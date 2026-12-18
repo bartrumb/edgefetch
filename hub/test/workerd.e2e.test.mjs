@@ -22,7 +22,7 @@ const ORIGIN = 'https://hub.example.com';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB replies, DO reset resilience, no hub-side fetches & SQLite bounds', async () => {
+test('node sockets, 413, 20 MiB replies, resets, no fetches from the hub, and database limits', async () => {
   const outboundUrls = [];
 
   const mf = new Miniflare(
@@ -352,7 +352,7 @@ test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB
   }
 });
 
-test('S1 workerd storage suite: optional ARTIFACTS R2 + META D1 + SEARCH D1 FTS5 migrations & conditional uploads', async () => {
+test('storage with and without its bindings, migrations and conditional uploads', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
 
@@ -1230,7 +1230,7 @@ async function waitForOtlpSpan(payloads, matches, timeoutMs = 5000) {
   }
 }
 
-test('F15.1 workerd E2E: /v1/scrape (SSR HTML, declarative YAML twin, 304 Not Modified) & multi-turn /v1/interact lifecycle', async () => {
+test('scrape of HTML, an API and a 304, and a browser session of several steps', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
   const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -1645,7 +1645,7 @@ test('F15.1 workerd E2E: /v1/scrape (SSR HTML, declarative YAML twin, 304 Not Mo
   }
 });
 
-test('F15.2 workerd E2E: GET /v1/extractors, POST /v1/jobs, POST /v1/catalog, & POST /v1/batch/scrape', async () => {
+test('extractors, jobs, catalog and batch scrape', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
 
@@ -1903,7 +1903,7 @@ test('F15.2 workerd E2E: GET /v1/extractors, POST /v1/jobs, POST /v1/catalog, & 
   }
 });
 
-test('F15.3 workerd E2E: /v1/agent autonomous LLM loop, SSE streaming, GET /trace, & DELETE cancellation', async () => {
+test('the agent: steps, streaming, trace and cancelling', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
   const OPENAI_CANARY = 'sk-workerd-agent-canary-secret-998877';
@@ -2134,7 +2134,7 @@ test('F15.3 workerd E2E: /v1/agent autonomous LLM loop, SSE streaming, GET /trac
   }
 });
 
-test('F15.4 workerd E2E: /v1/ingest-tab CORS & Auth + OAuth 2.1 PKCE S256 Full Lifecycle', async () => {
+test('tab ingest and the whole OAuth sign-in', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
 
@@ -2362,7 +2362,7 @@ test('F15.4 workerd E2E: /v1/ingest-tab CORS & Auth + OAuth 2.1 PKCE S256 Full L
   }
 });
 
-test('F15.5 workerd E2E: End-to-End OTLP Span Capture, W3C traceparent propagation, child spans, & zero leaked secrets', async () => {
+test('spans are exported with their parents and without secrets', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
 

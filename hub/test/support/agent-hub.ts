@@ -1,14 +1,5 @@
 // Test support: not part of the Worker.
-import {
-  type CooldownStore,
-  type AffinityPin,
-  parseExactRetryAfterMs,
-  MAX_COOLDOWN_MS,
-  DEFAULT_429_COOLDOWN_MS,
-} from '../../src/agent-hub.ts';
-
- // 30m sliding host -> site affinity (prevents single-store IP rotation)
-export const MIN_COOLDOWN_MS = 10_000;
+import { type CooldownStore, type AffinityPin } from '../../src/agent-hub.ts';
 
 export function createMemoryCooldownStore(): CooldownStore {
   const map = new Map<string, { host: string; siteId: string; expiresAt: number }>();
@@ -50,12 +41,4 @@ export function createMemoryCooldownStore(): CooldownStore {
       map.clear();
     },
   };
-}
-
-export function parseRetryAfterCooldownMs(rawRetryAfter: unknown, now: number): number {
-  const exact = parseExactRetryAfterMs(rawRetryAfter, now);
-  if (exact !== null) {
-    return Math.min(MAX_COOLDOWN_MS, Math.max(MIN_COOLDOWN_MS, exact));
-  }
-  return DEFAULT_429_COOLDOWN_MS;
 }

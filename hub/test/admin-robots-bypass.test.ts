@@ -13,7 +13,7 @@ const AGENT_SECRET = 'robots-bypass-agent-secret-0123456789abcdef';
 const VAULT_KEY = 'robots-bypass-vault-master-key-0123456789ab';
 const ORIGIN = 'https://hub.example.com';
 
-test('cloudflare hub admin robots_bypass_hosts: RBAC, CSRF, Go WASM validation, D1+DO persistence, live overflow & WS dispatch', async () => {
+test('admin robots bypass list: roles, CSRF, validation, storage, and use for live fetches', async () => {
   invalidateAccessPolicyCache();
   invalidateHubSecretsCache();
   invalidateRobotsBypassCache();

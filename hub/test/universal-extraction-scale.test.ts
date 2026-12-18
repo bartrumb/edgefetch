@@ -32,7 +32,7 @@ const htmlFragToMd = (frag: string, baseUrl?: string) => {
   return { markdown: doc.markdown, links: doc.links };
 };
 
-test('Tier 1A: Universal Schema.org JSON-LD extracts FAQPage, QAPage, DiscussionForumPosting, ItemList, Article, Event, SoftwareApplication & Dataset without false zeros', async () => {
+test('Schema.org: questions, discussions, lists, articles, events, software and data sets', async () => {
   assert.equal(SCRAPE_PIPELINE_VERSION, 51);
 
   // 1. FAQPage hydrates thin shell directly without triggering browser auto-render
@@ -290,7 +290,7 @@ test('Tier 1A: Universal Schema.org JSON-LD extracts FAQPage, QAPage, Discussion
   assert.equal(emptyFaq, null);
 });
 
-test('Tier 1A Security: Schema.org entity-encoded Unicode Tags, unsafe links & prompt-injection guard', async () => {
+test('Schema.org text is cleaned of invisible characters, unsafe links and injection', async () => {
   // Entity-encoded Unicode Tag characters (`&#xE0069;`), Bidi override (`&#x202E;`), nested `javascript:` link, `blob:` URL, and entity-encoded `<script>`
   const maliciousLdHtml = `<!doctype html><html><head><script type="application/ld+json">
     {
@@ -345,7 +345,7 @@ test('Tier 1A Security: Schema.org entity-encoded Unicode Tags, unsafe links & p
   assert.equal(blockedRes.body.error, 'SCRAPE_PROMPT_INJECTION_DETECTED');
 });
 
-test('Tier 1B: WordPress REST & Gatsby page-data auto-twins enforce strict same-origin HTTPS & SSRF guards', async () => {
+test('WordPress and Gatsby data is read from the same https site only', async () => {
   const wpShellHtml = `<!doctype html><html><head>
     <title>Engineering Blog</title>
     <link rel="alternate" type="application/json" href="https://blog.example.com/wp-json/wp/v2/posts/4242" />
@@ -500,7 +500,7 @@ test('Tier 1B: WordPress REST & Gatsby page-data auto-twins enforce strict same-
   assert.match(String(gatsbyRes.body.markdown), /Gatsby Static Data Architecture/);
 });
 
-test('Tier 2: Framework State Hydrator v2 handles linear RSC, Nuxt 3 devalue cycles/proto-guard, Angular ng-state, Wix, Substack & rejects nav chrome', async () => {
+test('page state of React, Nuxt, Angular, Wix and Substack, without menus', async () => {
   // 1. Nuxt 3 `devalue` flat index-pointer array with cyclic reference + `__proto__` pollution attempt + homogeneous records
   const nuxtDevalueTable = [
     ['ShallowReactive', 1], // 0
@@ -613,7 +613,7 @@ test('Tier 2: Framework State Hydrator v2 handles linear RSC, Nuxt 3 devalue cyc
   assert.ok(elapsedMs < 80 * PERF_SCALE, `Linear RSC scanner took ${elapsedMs.toFixed(2)}ms on 1MiB unclosed string (expected < 80ms)`);
 });
 
-test('Tier 3 (Phase 2): Hub distills Go CDP same-origin capturedJson[], drops cross-origin XHRs, and enforces checkPromptInjection', async () => {
+test('JSON a browser captured is used only from the same site and checked for injection', async () => {
   const captured = [
     // Cross-origin entry MUST be ignored by Hub defense-in-depth
     {
@@ -745,7 +745,7 @@ test('Tier 3 (Phase 2): Hub distills Go CDP same-origin capturedJson[], drops cr
   assert.equal(piRendered.body.error, 'SCRAPE_PROMPT_INJECTION_DETECTED');
 });
 
-test('Tier 4: D1 Gap Radar (GET /v1/hosts/gaps) & offline adapter:propose validator/generator', async () => {
+test('the list of sites without an adapter, and the adapter proposal tool', async () => {
   const mockRows = [
     {
       final_host: 'portal.unadapted-spa.example',
@@ -844,7 +844,7 @@ test('Tier 4: D1 Gap Radar (GET /v1/hosts/gaps) & offline adapter:propose valida
   assert.equal(proposal.fixture.adapterId, 'example-openings');
 });
 
-test('Security Audit Regressions (HIGH-1..HIGH-4, MEDIUM-1..MEDIUM-3, LOW-1..LOW-4)', async () => {
+test('universal extraction: unsafe input of every kind found by a security audit', async () => {
   // [HIGH-1] 320,000 escaped quotes (`\\\"`) inside an unclosed >250 KiB RSC string MUST run in single-pass O(N) (< 80 ms), never O(N^2)!
   const escapedPairsPayload = `self.__next_f.push([1,${JSON.stringify(`"${'\\"'.repeat(320_000)}unclosed_tail`)}]);`;
   const rscQuadraticHtml = `<!doctype html><html><body><script>${escapedPairsPayload}</script></body></html>`;
@@ -1208,7 +1208,7 @@ test('Security Audit Regressions (HIGH-1..HIGH-4, MEDIUM-1..MEDIUM-3, LOW-1..LOW
   );
 });
 
-test('Live Fleet Trace Audit Fixes (L1–L6): preferLlmsMarkdown, docs button chrome, nested anchor/em, Greenhouse metadata locs, fast SPA domain jobs, non-storefront catalog, and OAuth/R2 fast paths', async () => {
+test('llms.txt, button text, nested links, job locations, fast job domains and OAuth reads', async () => {
   resetJobsCacheForTests();
   resetCatalogStateForTests();
   resetRecentArtifactUploadsForTests();
@@ -1488,7 +1488,7 @@ test('Live Fleet Trace Audit Fixes (L1–L6): preferLlmsMarkdown, docs button ch
   assert.ok(hydratedJson.includes('Zero R2 Get Hydration'));
 });
 
-test('R1 & bun.sh Regression Suite: Vercel Greenhouse board promotion, Hippocratic AI multi-word Ashby slug, Visa SmartRecruiters rescue, and map seed redirect scope', async () => {
+test('board promotion, company names of several words, SmartRecruiters and map redirects', async () => {
   const { executeMapCall } = await import('../src/map-crawl');
   resetJobsCacheForTests();
 

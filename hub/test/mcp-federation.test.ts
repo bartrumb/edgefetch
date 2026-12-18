@@ -50,7 +50,7 @@ function makeInMemoryOAuthStore() {
   return { store: createSqliteOAuthStore(sqlLike), close: () => db.close() };
 }
 
-test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest header/domain parsing, SSRF filtering, and partial-source fallback', async () => {
+test('the official and Glama registries are merged, filtered and may fail one by one', async () => {
   resetMcpRegistryCacheForTests();
 
   const glamaAuthSeen: string[] = [];
@@ -244,7 +244,7 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
   assert.equal(bothDown.error, 'registry_unavailable');
 });
 
-test('MCP-FED-2: AES-256-GCM + HKDF-SHA256 Vault AAD pinning, cross-user decryption isolation, and SSRF URL checks', async () => {
+test('the vault encrypts per user and checks server URLs', async () => {
   // 1. Shared Interface Contract (`resolveCallerUserId`)
   assert.equal(resolveCallerUserId(undefined), 'owner');
   assert.equal(resolveCallerUserId({ principal: 'owner_token' }), 'owner');
@@ -341,7 +341,7 @@ test('MCP-FED-2: AES-256-GCM + HKDF-SHA256 Vault AAD pinning, cross-user decrypt
   assert.equal(isSafePublicHttpsUrl('https://hub.edgefetch.dev/mcp', 'hub.edgefetch.dev').ok, false);
 });
 
-test('MCP-FED-3: /admin Registry, Add Auth, Test Connection, Write-Only Secrets, CSRF Protection, and Downstream OAuth 2.1 PKCE + Auto-Refresh', async () => {
+test('the admin pages add, test and sign in to MCP servers without showing secrets', async () => {
   const { store: oauthStore, close: closeOAuth } = makeInMemoryOAuthStore();
   const vaultStore = createMemoryMcpVaultStore();
 
@@ -850,7 +850,7 @@ test('MCP-FED-3: /admin Registry, Add Auth, Test Connection, Write-Only Secrets,
   }
 });
 
-test('MCP-FED-4: /v1/agent MCP-First Domain Routing (BYO-LLM + Deterministic), visibility="private", and Live Portable Hub E2E (/mcp + /v1/mcp/*)', async () => {
+test('the agent asks a connected MCP server first and keeps the result private', async () => {
   const vaultStore = createMemoryMcpVaultStore();
   const sealed = await sealVaultCredentials({
     vaultMasterKey: TEST_VAULT_KEY,
@@ -1131,7 +1131,7 @@ test('MCP-FED-4: /v1/agent MCP-First Domain Routing (BYO-LLM + Deterministic), v
   }
 });
 
-test('MCP-FED-5: Cross-pillar GitHub Multi-User + AES-256-GCM Vault isolation (gh_1001 vs gh_2002 across /admin, /mcp query_mcp, and /v1/mcp/query)', async () => {
+test('two GitHub users cannot see or use each other\'s MCP servers', async () => {
   const { verifyAdminSessionCookie } = await import('../src/oauth.ts');
 
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-cross-pillar-mcp-'));
@@ -1472,7 +1472,7 @@ test('MCP-FED-5: Cross-pillar GitHub Multi-User + AES-256-GCM Vault isolation (g
   }
 });
 
-test('MCP-FED-VAULT-KAT: Native Go <-> WebCrypto Known-Answer Tests (v2 5-field, v2 2-field, v1, v2.7.0, P6/M8 downgrade, PKCE2, 12B getRandomValues nonces, subtle.verify HMAC & Go-owned AAD)', async () => {
+test('vault rows sealed in Go and WebCrypto can be read by each other, and downgrades fail', async () => {
   // Identical KAT vectors verified by native Go `TestVaultCrossImplKnownAnswerVectors` (`internal/mcpfed/vault_test.go`):
   const KAT_MASTER_KEY = 'ef_phase2_vault_master_key_32chars_minimum_ok';
   const KAT_V2_FIVE_FIELD =

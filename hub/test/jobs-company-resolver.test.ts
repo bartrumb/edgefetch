@@ -69,7 +69,7 @@ function boardHosts(body: Record<string, unknown>): string[] {
   return ((body.jobs as Array<{ url: string }>) ?? []).map((j) => new URL(j.url).hostname).sort();
 }
 
-test('jobs J3: company resolves through careers-page discovery to the same board as domains', async () => {
+test('a company is found through its careers page and reads the same board as its domain', async () => {
   resetJobsCacheForTests();
   const viaDomains = await executeJobsCall({
     payload: { domains: ['examplecorp.com'], query: 'Kubernetes' },
@@ -98,7 +98,7 @@ test('jobs J3: company resolves through careers-page discovery to the same board
   assert.ok(probed.includes('https://examplecorp.com/careers'), `careers page not probed: ${probed.join(', ')}`);
 });
 
-test('jobs J3: company without a careers-page board falls back to slug guesses with boardSource guess', async () => {
+test('a company without a board on its careers page is guessed and marked as a guess', async () => {
   resetJobsCacheForTests();
   const out = await executeJobsCall({
     payload: { company: 'Examplecorp', query: 'Kubernetes' },

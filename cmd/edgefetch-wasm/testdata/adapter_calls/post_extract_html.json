@@ -1,0 +1,2622 @@
+[
+ {
+  "name": "aca-prod.accela.com/SANDIEGO/Default.aspx",
+  "args": {
+   "baseUrl": "https://aca-prod.accela.com/SANDIEGO/Default.aspx"
+  },
+  "raw": "<!doctype html><html><head><title>Accela Citizen Access</title></head><body><h1>Message Bar</h1><form id=\"aspnetForm\"><input name=\"txtSearch\" /></form></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/spaces/DOCS/pages/56/Missing-Page-Debug",
+  "args": {
+   "baseUrl": "https://acme.atlassian.net/wiki/spaces/DOCS/pages/56/Missing-Page-Debug"
+  },
+  "raw": "<!doctype html><html><head><title>Debugging Missing Pages | Eng Wiki</title></head><body><div class=\"wiki-content\"><h1>Debugging Missing Pages</h1><p>If a user sees \"Sorry, this page could not be found.\" or \"We could not find the resource\", verify space permissions.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "confluence-public",
+    "title": "Debugging Missing Pages",
+    "markdown": "# Debugging Missing Pages\n\nIf a user sees \"Sorry, this page could not be found.\" or \"We could not find the resource\", verify space permissions."
+   }
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/spaces/DOCS/pages/995/Missing",
+  "args": {
+   "baseUrl": "https://acme.atlassian.net/wiki/spaces/DOCS/pages/995/Missing"
+  },
+  "raw": "<!doctype html><html><head><title>Confluence</title></head><body><div class=\"wiki-content\"><p>Sorry, this page could not be found.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/spaces/DOCS/pages/999/Missing",
+  "args": {
+   "baseUrl": "https://acme.atlassian.net/wiki/spaces/DOCS/pages/999/Missing"
+  },
+  "raw": "<!doctype html><html><head><title>Confluence</title></head><body><main><p>The page you are looking for could not be found.</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/spaces/DOCS/pages/999999999/Missing",
+  "args": {
+   "baseUrl": "https://acme.atlassian.net/wiki/spaces/DOCS/pages/999999999/Missing"
+  },
+  "raw": "<!doctype html><html><head><title>Page Not Found - Confluence</title><script>window.AJS_CLASSES = [\"wiki-content\", \"ak-renderer-document\"];</script></head><body><main><p>The page you are looking for could not be found.</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/spaces/ENG/pages/55/Cloud-Errors",
+  "args": {
+   "baseUrl": "https://acme.atlassian.net/wiki/spaces/ENG/pages/55/Cloud-Errors"
+  },
+  "raw": "<!doctype html><html><head><title>Troubleshooting Cloud Errors | Eng Wiki</title></head><body><div class=\"wiki-content\"><h1>Troubleshooting Cloud Errors</h1><p>Common error headings you may encounter in logs:</p><h2>Access Denied</h2><p>Check IAM role trust policy.</p><h2>Not Found</h2><p>Verify region endpoint.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "confluence-public",
+    "title": "Troubleshooting Cloud Errors",
+    "markdown": "# Troubleshooting Cloud Errors\n\nCommon error headings you may encounter in logs:\n\n## Access Denied\n\nCheck IAM role trust policy.\n\n## Not Found\n\nVerify region endpoint."
+   }
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/spaces/IT/overview",
+  "args": {
+   "baseUrl": "https://acme.atlassian.net/wiki/spaces/IT/overview"
+  },
+  "raw": "<!doctype html><html><head><title>Troubleshooting Access</title></head><body><div class=\"wiki-content\"><h1>Troubleshooting Access</h1><p>If users see \"You don't have permission to view this page\" or \"not permitted\", grant read access.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "confluence-public",
+    "title": "Troubleshooting Access",
+    "markdown": "# Troubleshooting Access\n\nIf users see \"You don't have permission to view this page\" or \"not permitted\", grant read access."
+   }
+  }
+ },
+ {
+  "name": "acme.atlassian.net/wiki/spaces/SEC/pages/999/Restricted",
+  "args": {
+   "baseUrl": "https://acme.atlassian.net/wiki/spaces/SEC/pages/999/Restricted"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Docs</title></head><body><div class=\"wiki-content\"><h1>403 Forbidden</h1><p>Access to this space is restricted.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "acme.example.com/about",
+  "args": {
+   "baseUrl": "https://acme.example.com/about"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Corporation</title><script type=\"application/ld+json\">{\"@type\":\"Organization\",\"name\":\"Acme Corporation\"}</script></head><body><a href=\"/press-releases\">Press Releases</a><article><p>About Acme Corporation.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "acme.lemonsqueezy.com/buy/pro-kit",
+  "args": {
+   "baseUrl": "https://acme.lemonsqueezy.com/buy/pro-kit"
+  },
+  "raw": "<!doctype html><html><head><title>Pro Kit | Lemon Squeezy</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Pro Kit\",\"offers\":{\"@type\":\"Offer\",\"price\":\"49.00\",\"priceCurrency\":\"USD\"}}</script></head><body><main><h1>Pro Kit</h1></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "creator-digital-stores",
+    "title": "Pro Kit",
+    "markdown": "# Pro Kit\n\n- **Price**: 49.00 USD",
+    "records": [
+     {
+      "currency": "USD",
+      "price": "49.00",
+      "title": "Pro Kit"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "acme.my.site.com/s/article/sso-setup",
+  "args": {
+   "baseUrl": "https://acme.my.site.com/s/article/sso-setup"
+  },
+  "raw": "<!doctype html><html><head><title>SSO Setup | Acme</title></head><body><header><a href=\"/s/login\">Log In</a></header><div class=\"selfServiceArticleLayout\"><h1>SSO Setup</h1><div class=\"forceCommunityRichText\"><p>Configure SAML SSO.</p></div></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "salesforce-knowledge",
+    "title": "SSO Setup",
+    "markdown": "# SSO Setup\n\nConfigure SAML SSO."
+   }
+  }
+ },
+ {
+  "name": "apps.irs.gov/app/eos",
+  "args": {
+   "baseUrl": "https://apps.irs.gov/app/eos/"
+  },
+  "raw": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>errors.edgesuite.net</p></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "arbitrary-bistro.square.site/shop/online-menu/ABC123",
+  "args": {
+   "baseUrl": "https://arbitrary-bistro.square.site/shop/online-menu/ABC123"
+  },
+  "raw": "<!doctype html><html><head><title>Online Menu | Arbitrary Bistro</title><meta property=\"og:site_name\" content=\"Arbitrary Bistro\"></head><body><!--square-online-featureflags--><div id=\"app\"></div><script>window.__BOOTSTRAP_STATE__ = {\"selectedVertical\":\"restaurant\",\"verticalV4\":\"quick-serve-restaurant\",\"squareMerchantId\":\"MLR1122\",\"storeInfo\":{\"name\":\"Arbitrary Bistro\",\"currency\":\"USD\",\"store_mode\":\"pickup\",\"accepting_orders\":true},\"commerceLinks\":{\"categories\":{\"1\":{\"name\":\"Online Menu\",\"site_link\":\"/shop/online-menu/ABC123\"}}}};</script></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "square-toast-menu",
+    "title": "Online Menu | Arbitrary Bistro",
+    "markdown": "# Online Menu | Arbitrary Bistro\n\n- **Restaurant**: Arbitrary Bistro\n\n- **Square Merchant ID**: `MLR1122`\n- **Vertical**: `quick-serve-restaurant`\n- **Currency**: `USD`\n- **Order Mode**: pickup\n\n## Menu Categories\n\n- [Online Menu](https://arbitrary-bistro.square.site/shop/online-menu/ABC123)",
+    "links": [
+     "https://arbitrary-bistro.square.site/shop/online-menu/ABC123"
+    ],
+    "records": [
+     {
+      "kind": "menu-category",
+      "name": "Online Menu",
+      "platform": "square-online-restaurant",
+      "url": "https://arbitrary-bistro.square.site/shop/online-menu/ABC123"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "auto.example.com/listings/civic-2023",
+  "args": {
+   "baseUrl": "https://auto.example.com/listings/civic-2023"
+  },
+  "raw": "<!doctype html><html><head><title>2023 Honda Civic</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":[\"Product\",\"Car\"],\"name\":\"2023 Honda Civic\",\"vehicleIdentificationNumber\":\"1HGCM826I3A004352\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Honda\"},\"model\":\"Civic\",\"vehicleModelDate\":\"2023\"}</script></head><body><h1>2023 Honda Civic</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-vehicle",
+    "title": "2023 Honda Civic",
+    "markdown": "# 2023 Honda Civic\n\n- **Schema Type**: Car\n- **Make**: Honda\n- **Model**: Civic\n- **Year**: 2023",
+    "records": [
+     {
+      "kind": "Vehicle",
+      "make": "Honda",
+      "model": "Civic",
+      "name": "2023 Honda Civic",
+      "schemaType": "Car",
+      "year": "2023"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "baking.example.org/apple-pie",
+  "args": {
+   "baseUrl": "https://baking.example.org/apple-pie"
+  },
+  "raw": "<!doctype html><html><head><title>Grandma Pie</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":[\"WebPage\",\"FAQPage\"],\"mainEntity\":[{\"@type\":\"Question\",\"name\":\"Can I freeze it?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes, up to 3 months.\"}}]},{\"@type\":\"Recipe\",\"name\":\"Grandma Apple Pie\",\"recipeIngredient\":[\"6 apples\",\"1 cup sugar\",\"2 pie crusts\"],\"recipeInstructions\":[{\"@type\":\"HowToStep\",\"text\":\"Bake at 375F for 45 minutes.\"}]}]}</script></head><body><h1>Grandma Apple Pie</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-recipe",
+    "title": "Grandma Apple Pie",
+    "markdown": "# Grandma Apple Pie\n\n## Ingredients\n\n- 6 apples\n- 1 cup sugar\n- 2 pie crusts\n\n## Instructions\n\n1. Bake at 375F for 45 minutes.",
+    "records": [
+     {
+      "ingredients": [
+       "6 apples",
+       "1 cup sugar",
+       "2 pie crusts"
+      ],
+      "instructions": [
+       "Bake at 375F for 45 minutes."
+      ],
+      "name": "Grandma Apple Pie"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "bistrobar.example.com/menu",
+  "args": {
+   "baseUrl": "https://bistrobar.example.com/menu"
+  },
+  "raw": "<!doctype html><html><head><title>Bistro Bar</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Restaurant\",\"name\":\"Bistro Bar\",\"telephone\":\"555-0202\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"20 Pine St\"}},{\"@type\":\"Menu\",\"hasMenuSection\":[{\"@type\":\"MenuSection\",\"name\":\"Mains\",\"hasMenuItem\":[{\"@type\":\"MenuItem\",\"name\":\"Pasta\"}]}]}]}</script></head><body><h1>Bistro Bar</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-menu",
+    "title": "Bistro Bar",
+    "markdown": "# Bistro Bar\n\n## Menu\n\n- **Pasta**",
+    "records": [
+     {
+      "kind": "MenuItem",
+      "name": "Pasta",
+      "section": "Mains"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "bistrofoo.example.com/menu",
+  "args": {
+   "baseUrl": "https://bistrofoo.example.com/menu"
+  },
+  "raw": "<!doctype html><html><head><title>Bistro Foo</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Restaurant\",\"name\":\"Bistro Foo\",\"telephone\":\"555-0101\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"10 Oak St\"},\"hasMenu\":{\"@type\":\"Menu\",\"hasMenuSection\":[{\"@type\":\"MenuSection\",\"name\":\"Mains\",\"hasMenuItem\":[{\"@type\":\"MenuItem\",\"name\":\"Steak\"}]}]}}</script></head><body><h1>Bistro Foo</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-menu",
+    "title": "Bistro Foo",
+    "markdown": "# Bistro Foo\n\n## Menu\n\n- **Steak**",
+    "records": [
+     {
+      "kind": "MenuItem",
+      "name": "Steak",
+      "section": "Mains"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "blog.example.org/decision",
+  "args": {
+   "baseUrl": "https://blog.example.org/decision"
+  },
+  "raw": "<!doctype html><html><head><title>Making a Decision</title><script type=\"application/ld+json\">{\"@type\":\"Article\",\"headline\":\"Making a Decision\"}</script></head><body><article><h1>Making a Decision</h1><p>Engineering decision with precision.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "careers.memorialhealth.org/jobs/123",
+  "args": {
+   "baseUrl": "https://careers.memorialhealth.org/jobs/123"
+  },
+  "raw": "<!doctype html><html lang=\"en\"><head><title>Registered Nurse | Memorial Health</title><script src=\"https://cdn.paradox.ai/olivia.js\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Registered Nurse\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Memorial Health\"},\"description\":\"<p>Provide patient care across inpatient units.</p>\"}</script></head><body><h1>Registered Nurse</h1><div>Powered by symplr legacy link</div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "paradox-olivia",
+    "title": "Registered Nurse — Memorial Health",
+    "author": "Memorial Health",
+    "markdown": "# Registered Nurse — Memorial Health\n\n- **Company**: Memorial Health\n- **URL**: https://careers.memorialhealth.org/jobs/123\n\n## Description\n\nProvide patient care across inpatient units.",
+    "links": [
+     "https://careers.memorialhealth.org/jobs/123"
+    ],
+    "records": [
+     {
+      "company": "Memorial Health",
+      "title": "Registered Nurse",
+      "url": "https://careers.memorialhealth.org/jobs/123"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "careers.symplr.com/jobs/2662",
+  "args": {
+   "baseUrl": "https://careers.symplr.com/jobs/2662"
+  },
+  "raw": "<!doctype html><html><head><title>symplr Careers</title><script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Senior DevOps Engineer\",\"description\":\"Manage cloud systems.\"}</script></head><body><h1>Senior DevOps Engineer</h1></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "chicago.taleo.net/careersection/100/jobdetail.ftl",
+  "args": {
+   "baseUrl": "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128"
+  },
+  "raw": "<!doctype html><html><head><title>Job Description - Municipal Budget Analyst</title></head><body><h1 class=\"titlepage\">Municipal Budget Analyst</h1><div class=\"mastercontentpanel3\"><p>Prepare and monitor multi-year municipal capital budgets across city departments.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "taleo-full",
+    "title": "Municipal Budget Analyst",
+    "markdown": "# Municipal Budget Analyst\n\n- **URL**: https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128\n\n## Description\n\nPrepare and monitor multi-year municipal capital budgets across city departments.",
+    "links": [
+     "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128"
+    ],
+    "records": [
+     {
+      "title": "Municipal Budget Analyst",
+      "url": "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "cityroasters.example.com/products/single-origin",
+  "args": {
+   "baseUrl": "https://cityroasters.example.com/products/single-origin"
+  },
+  "raw": "<!doctype html><html><head><title>Roast Beans</title><script>Shopify.shop = \"roaster.myshopify.com\";</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"LocalBusiness\",\"name\":\"City Roasters\",\"telephone\":\"555-0199\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"10 Main St\"}},{\"@type\":\"Product\",\"name\":\"Single Origin Roast\",\"offers\":{\"@type\":\"Offer\",\"price\":\"18.00\",\"priceCurrency\":\"USD\"}}]}</script></head><body><h1>Single Origin Roast</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Single Origin Roast",
+    "markdown": "# Single Origin Roast\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Single Origin Roast | - | USD 18.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "single-origin",
+      "images": [],
+      "options": [],
+      "origin": "https://cityroasters.example.com",
+      "platform": "shopify",
+      "productId": "single-origin",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Single Origin Roast",
+      "updatedAt": null,
+      "url": "https://cityroasters.example.com/products/single-origin",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 18,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "coffee.example.com/products/single-origin",
+  "args": {
+   "baseUrl": "https://coffee.example.com/products/single-origin"
+  },
+  "raw": "<!doctype html><html><head><title>Single Origin</title><script>Shopify.shop=\"coffee.myshopify.com\";var selling_plans_size = 0;</script><script src=\"https://static.rechargecdn.com/assets/js/widget.min.js?shop=coffee.myshopify.com\"></script><script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"Single Origin\",\"offers\":{\"@type\":\"Offer\",\"price\":\"18.00\",\"priceCurrency\":\"USD\"}}</script></head><body><h1>Single Origin</h1><p>Subscribe and save 10% on our newsletter!</p></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Single Origin",
+    "markdown": "# Single Origin\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Single Origin | - | USD 18.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "single-origin",
+      "images": [],
+      "options": [],
+      "origin": "https://coffee.example.com",
+      "platform": "shopify",
+      "productId": "single-origin",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Single Origin",
+      "updatedAt": null,
+      "url": "https://coffee.example.com/products/single-origin",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 18,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "community.broadcom.com/discussion/missing-2",
+  "args": {
+   "baseUrl": "https://community.broadcom.com/discussion/missing-2"
+  },
+  "raw": "<!doctype html><html><head><title>Community</title></head><body><h1 id=\"PageTitleH1\">Board</h1><ul id=\"DiscussionContentContainer\"><li><div class=\"messageContentColumn\">The discussion you requested could not be found. Error Code: 1234-abcd</div></li></ul></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "community.broadcom.com/vmware-cloud-foundation/discussion/nonexistent-999",
+  "args": {
+   "baseUrl": "https://community.broadcom.com/vmware-cloud-foundation/discussion/nonexistent-999"
+  },
+  "raw": "<!doctype html><html><head><title>Forum | Information</title></head><body><h1 id=\"PageTitleH1\">Information</h1><div>Error Code: 1234abcd-5678-90ef</div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "community.example.com/c/announcements/q4-roadmap-thread",
+  "args": {
+   "baseUrl": "https://community.example.com/c/announcements/q4-roadmap-thread"
+  },
+  "raw": "<!doctype html><html><head><title>Q4 Roadmap</title><script>window.CIRCLE_APP_VERSION=\"2.4.0\";window.CDN_HOST=\"https://assets-v2.circle.so\";</script></head><body><article class=\"post-card\"><h1 class=\"post-show__title\">Q4 Roadmap</h1><span class=\"post-author__name\">Elena</span><time datetime=\"2026-11-15T14:00:00Z\"></time><div class=\"post__body\"><p>Shipping offline mode.</p></div></article></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "modern-community-pack",
+    "title": "Q4 Roadmap",
+    "author": "Elena",
+    "publishedTime": "2026-11-15T14:00:00Z",
+    "markdown": "# Q4 Roadmap\n\n### Original Post — **Elena** · 2026-11-15T14:00:00Z\n\nShipping offline mode.",
+    "links": [
+     "https://community.example.com/c/announcements/q4-roadmap-thread"
+    ],
+    "records": [
+     {
+      "author": "Elena",
+      "excerpt": "Shipping offline mode.",
+      "platform": "circle",
+      "position": 1,
+      "publishedAt": "2026-11-15T14:00:00Z"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "community.flutterflow.io/discussions/post/how-to-build-story-viewer",
+  "args": {
+   "baseUrl": "https://community.flutterflow.io/discussions/post/how-to-build-story-viewer"
+  },
+  "raw": "<!doctype html><html><head><title>Story Viewer</title><script>window.BM=window.Tribe;window['__BM_DATA__']={\"accessToken\":\"eyJ.SECRET_BM_JWT.sig\"};</script></head><body><main><h1>How to Build Story Viewer</h1><div class=\"post-member-bar\"><a href=\"/member/jesse\">Jesse Glenelg</a></div><time dateTime=\"11/27/2026 9:46 AM\">18 hours ago</time><article class=\"prose\"><p>Use PageView controller.</p></article></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "modern-community-pack",
+    "title": "How to Build Story Viewer",
+    "author": "Jesse Glenelg",
+    "markdown": "# How to Build Story Viewer\n\n### Original Post — **Jesse Glenelg** · 11/27/2026 9:46 AM\n\nUse PageView controller.",
+    "links": [
+     "https://community.flutterflow.io/discussions/post/how-to-build-story-viewer"
+    ],
+    "records": [
+     {
+      "author": "Jesse Glenelg",
+      "excerpt": "Use PageView controller.",
+      "platform": "bettermode",
+      "position": 1
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "cornertaco.square.site/shop/online-menu/TACOS",
+  "args": {
+   "baseUrl": "https://cornertaco.square.site/shop/online-menu/TACOS"
+  },
+  "raw": "<!doctype html><html><head><title>Online Menu</title></head><body><!--square-online-featureflags--><div id=\"app\"></div><script>window.__BOOTSTRAP_STATE__ = {\"selectedVertical\":\"restaurant\",\"verticalV4\":\"quick-serve-restaurant\",\"squareMerchantId\":\"MLR9988\",\"storeInfo\":{\"name\":\"Corner Taco\",\"currency\":\"USD\",\"store_mode\":\"pickup\",\"accepting_orders\":true},\"commerceLinks\":{\"categories\":{\"1\":{\"name\":\"Online Menu\",\"site_link\":\"/shop/online-menu/TACOS\"}}}};</script></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "square-toast-menu",
+    "title": "Online Menu",
+    "markdown": "# Online Menu\n\n- **Restaurant**: Corner Taco\n\n- **Square Merchant ID**: `MLR9988`\n- **Vertical**: `quick-serve-restaurant`\n- **Currency**: `USD`\n- **Order Mode**: pickup\n\n## Menu Categories\n\n- [Online Menu](https://cornertaco.square.site/shop/online-menu/TACOS)",
+    "links": [
+     "https://cornertaco.square.site/shop/online-menu/TACOS"
+    ],
+    "records": [
+     {
+      "kind": "menu-category",
+      "name": "Online Menu",
+      "platform": "square-online-restaurant",
+      "url": "https://cornertaco.square.site/shop/online-menu/TACOS"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "custom-baking.example.org/cookies",
+  "args": {
+   "baseUrl": "https://custom-baking.example.org/cookies"
+  },
+  "raw": "<!doctype html><html><head><title>Cookies</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":[\"WebPage\",\"FAQPage\"],\"mainEntity\":[{\"@type\":\"Question\",\"name\":\"Why chill?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Less spread.\"}}]},{\"@type\":\"Recipe\",\"name\":\"Chocolate Chip Cookies\",\"recipeIngredient\":[\"2 cups flour\",\"1 cup chocolate chips\"],\"recipeInstructions\":[{\"@type\":\"HowToStep\",\"text\":\"Bake at 350F.\"}]}]}</script></head><body><h1>Chocolate Chip Cookies</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-recipe",
+    "title": "Chocolate Chip Cookies",
+    "markdown": "# Chocolate Chip Cookies\n\n## Ingredients\n\n- 2 cups flour\n- 1 cup chocolate chips\n\n## Instructions\n\n1. Bake at 350F.",
+    "records": [
+     {
+      "ingredients": [
+       "2 cups flour",
+       "1 cup chocolate chips"
+      ],
+      "instructions": [
+       "Bake at 350F."
+      ],
+      "name": "Chocolate Chip Cookies"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "cyclingblog.example.com/guides/tire-pressure",
+  "args": {
+   "baseUrl": "https://cyclingblog.example.com/guides/tire-pressure"
+  },
+  "raw": "<!doctype html><html><head><title>Gravel Tire Pressure</title><script src=\"https://widget.intercom.io/widget/abc\"></script><script src=\"https://js.intercomcdn.com/shim.latest.js\"></script></head><body><article><h1>Gravel Tire Pressure</h1><p>Run 35 psi for 40mm tires.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "data.cms.gov/dataset/mj5m-pzi6",
+  "args": {
+   "baseUrl": "https://data.cms.gov/dataset/mj5m-pzi6"
+  },
+  "raw": "<!doctype html><html><head><title>Dataset - DKAN</title><script type=\"application/ld+json\">{\"@type\":\"Dataset\",\"name\":\"Medicaid Rebate\",\"description\":\"Dataset summary.\"}</script></head><body><h1>Medicaid Rebate</h1></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html",
+  "args": {
+   "baseUrl": "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"
+  },
+  "raw": "<!doctype html><html><head><title>Making sure you're not a bot!</title><script id=\"anubis_version\" type=\"application/json\">\"v1.27.0\"</script><script id=\"anubis_challenge\" type=\"application/json\">{\"challenge\":\"x\"}</script></head><body><h1>Making sure you're not a bot!</h1></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "demo-shop.example.com/products/canvas-tote",
+  "args": {
+   "baseUrl": "https://demo-shop.example.com/products/canvas-tote"
+  },
+  "raw": "<!doctype html><html><head><title>Canvas Tote</title><script>Shopify.shop = \"demo.myshopify.com\";</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"LocalBusiness\",\"name\":\"Demo Store\",\"telephone\":\"555-0100\"},{\"@type\":\"Product\",\"name\":\"Canvas Tote\",\"offers\":{\"@type\":\"Offer\",\"price\":\"29.00\",\"priceCurrency\":\"USD\"}}]}</script></head><body><h1>Canvas Tote</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Canvas Tote",
+    "markdown": "# Canvas Tote\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Canvas Tote | - | USD 29.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "canvas-tote",
+      "images": [],
+      "options": [],
+      "origin": "https://demo-shop.example.com",
+      "platform": "shopify",
+      "productId": "canvas-tote",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Canvas Tote",
+      "updatedAt": null,
+      "url": "https://demo-shop.example.com/products/canvas-tote",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 29,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "demo.example.com/products/item",
+  "args": {
+   "baseUrl": "https://demo.example.com/products/item"
+  },
+  "raw": "<!doctype html><html><head><title>Item</title><script>Shopify.shop = \"demo.myshopify.com\";</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Product\",\"name\":\"Item\",\"offers\":{\"@type\":\"Offer\",\"price\":\"19.00\",\"priceCurrency\":\"USD\"}},{\"@type\":\"Dataset\",\"name\":\"Size Chart\"}]}</script></head><body><h1>Item</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Item",
+    "markdown": "# Item\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Item | - | USD 19.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "item",
+      "images": [],
+      "options": [],
+      "origin": "https://demo.example.com",
+      "platform": "shopify",
+      "productId": "item",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Item",
+      "updatedAt": null,
+      "url": "https://demo.example.com/products/item",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 19,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "demo.example.com/products/item (2)",
+  "args": {
+   "baseUrl": "https://demo.example.com/products/item"
+  },
+  "raw": "<!doctype html><html><head><title>Item</title><script>Shopify.shop = \"demo.myshopify.com\";</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Product\",\"name\":\"Item\",\"offers\":{\"@type\":\"Offer\",\"price\":\"19.00\",\"priceCurrency\":\"USD\"}},{\"@type\":\"SoftwareApplication\",\"name\":\"App\"}]}</script></head><body><h1>Item</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Item",
+    "markdown": "# Item\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Item | - | USD 19.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "item",
+      "images": [],
+      "options": [],
+      "origin": "https://demo.example.com",
+      "platform": "shopify",
+      "productId": "item",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Item",
+      "updatedAt": null,
+      "url": "https://demo.example.com/products/item",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 19,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "demo.example.com/products/item (3)",
+  "args": {
+   "baseUrl": "https://demo.example.com/products/item"
+  },
+  "raw": "<!doctype html><html><head><title>Item</title><script>Shopify.shop = \"demo.myshopify.com\";</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Product\",\"name\":\"Item\",\"offers\":{\"@type\":\"Offer\",\"price\":\"19.00\",\"priceCurrency\":\"USD\"}},{\"@type\":\"Vehicle\",\"name\":\"Rack Fitment\",\"vehicleIdentificationNumber\":\"1HGCM82633A004352\"}]}</script></head><body><h1>Item</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Item",
+    "markdown": "# Item\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Item | - | USD 19.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "item",
+      "images": [],
+      "options": [],
+      "origin": "https://demo.example.com",
+      "platform": "shopify",
+      "productId": "item",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Item",
+      "updatedAt": null,
+      "url": "https://demo.example.com/products/item",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 19,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "demo.sellfy.store/p/trail-preset-pack",
+  "args": {
+   "baseUrl": "https://demo.sellfy.store/p/trail-preset-pack/"
+  },
+  "raw": "<!doctype html><html><head><title>Trail LUT Preset Pack | Sellfy</title>\n    <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Trail LUT Preset Pack\",\"brand\":{\"@type\":\"Brand\",\"name\":\"TrailStudio\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"19.00\",\"priceCurrency\":\"USD\"}}</script>\n    </head><body><main><h1>Trail LUT Preset Pack</h1><p>20 color grading LUTs for trail footage.</p></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "creator-digital-stores",
+    "title": "Trail LUT Preset Pack",
+    "author": "TrailStudio",
+    "markdown": "# Trail LUT Preset Pack\n\n- **Creator / Brand**: TrailStudio\n- **Price**: 19.00 USD",
+    "records": [
+     {
+      "creator": "TrailStudio",
+      "currency": "USD",
+      "price": "19.00",
+      "title": "Trail LUT Preset Pack"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "docs.acme.helpscoutdocs.com/article/99-customize-404-page",
+  "args": {
+   "baseUrl": "https://docs.acme.helpscoutdocs.com/article/99-customize-404-page"
+  },
+  "raw": "<!doctype html><html><head><title>How to customize your 404 page | Help Scout</title></head><body><article id=\"fullArticle\"><h1 class=\"title\">How to customize your 404 page</h1><p>Open Docs Settings.</p></article></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "helpscout-docs",
+    "title": "How to customize your 404 page",
+    "markdown": "# How to customize your 404 page\n\nOpen Docs Settings.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "docs.acme.helpscoutdocs.com/article/999-bang",
+  "args": {
+   "baseUrl": "https://docs.acme.helpscoutdocs.com/article/999-bang"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Docs - Page Not Found!</title></head><body><article id=\"fullArticle\"><p>Missing article.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "docs.acme.helpscoutdocs.com/article/999-missing",
+  "args": {
+   "baseUrl": "https://docs.acme.helpscoutdocs.com/article/999-missing"
+  },
+  "raw": "<!doctype html><html><head><title>Acme | Article Not Found</title></head><body><article id=\"fullArticle\"><p>Missing.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "docs.acme.helpscoutdocs.com/article/999999-missing",
+  "args": {
+   "baseUrl": "https://docs.acme.helpscoutdocs.com/article/999999-missing"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Docs - Page Not Found</title></head><body><article id=\"fullArticle\"><p>Sorry, we could not find this help article.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "edgefetch.dev/concepts/search",
+  "args": {
+   "baseUrl": "https://edgefetch.dev/concepts/search/"
+  },
+  "raw": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\" data-theme=\"dark\" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/><title>How search works | EdgeFetch</title><link rel=\"canonical\" href=\"https://edgefetch.dev/concepts/search/\"/><link rel=\"sitemap\" href=\"/sitemap-index.xml\"/><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"/><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin/><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;display=swap\"/><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":\"EdgeFetch\",\"url\":\"https://edgefetch.dev\",\"applicationCategory\":\"DeveloperApplication\",\"operatingSystem\":\"Linux, macOS, Windows, FreeBSD, Docker, Home Assistant OS\",\"description\":\"Self-hosted polite web scraping, search, and federated MCP hub for AI agents with RFC 9309 robots.txt compliance and zero inbound ports.\",\"codeRepository\":\"https://github.com/bartrumb/edgefetch\"}</script><link rel=\"shortcut icon\" href=\"/favicon.png\" type=\"image/png\"/><meta name=\"generator\" content=\"Astro v7.4.13\"/><meta name=\"generator\" content=\"Starlight v0.43.1\"/><meta property=\"og:title\" content=\"How search works\"/><meta property=\"og:type\" content=\"article\"/><meta property=\"og:url\" content=\"https://edgefetch.dev/concepts/search/\"/><meta property=\"og:locale\" content=\"en\"/><meta property=\"og:description\" content=\"Search providers as YAML manifests, fusion, reranking, caching, budgets and telemetry, and how EdgeFetch compares with open-source search gateways.\"/><meta property=\"og:site_name\" content=\"EdgeFetch\"/><meta name=\"description\" content=\"Search providers as YAML manifests, fusion, reranking, caching, budgets and telemetry, and how EdgeFetch compares with open-source search gateways.\"/><meta property=\"og:image\" content=\"https://edgefetch.dev/og.png\"/><meta name=\"twitter:card\" content=\"summary_large_image\"/><meta name=\"theme-color\" content=\"#101c2c\"/><script>\n\t(() => {\n\t\tconst storedTheme =\n\t\t\ttypeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');\n\t\tconst theme =\n\t\t\tstoredTheme ||\n\t\t\t(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');\n\t\tdocument.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';\n\t})();\n</script><link rel=\"stylesheet\" href=\"/_astro/print.C9eyqPGL.css\" media=\"print\"><link rel=\"stylesheet\" href=\"/_astro/common.zz6qUvHw.css\"><script type=\"module\" src=\"/_astro/page.cNngjUgL.js\"></script></head><body data-astro-cid-g5ptsecz><a class=\"sl-skip-link\" href=\"#_top\" data-astro-cid-qb7clj6f>Skip to content</a><div class=\"page sl-flex\" data-astro-cid-yntsjkba><header class=\"header\" data-astro-cid-yntsjkba><div class=\"header\" data-astro-cid-by6fddyj><div class=\"title-wrapper sl-flex\" data-astro-cid-by6fddyj><a href=\"/\" class=\"site-title sl-flex\" data-astro-cid-6rvad3va><img alt=\"EdgeFetch\" src=\"/_astro/edgefetch-raven-mark.DdEugRLn.png\" width=\"128\" height=\"128\" data-astro-cid-6rvad3va><span translate=\"no\" data-astro-cid-6rvad3va>EdgeFetch</span></a></div><div class=\"sl-flex print:hidden\" data-astro-cid-by6fddyj><site-search data-translations=\"{&quot;placeholder&quot;:&quot;Search&quot;}\" data-astro-cid-b5kgnn7o=\"true\"><button data-open-modal disabled aria-label=\"Search\" aria-keyshortcuts=\"Control+K\" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z\"/></svg><span class=\"sl-hidden md:sl-block\" aria-hidden=\"true\" data-astro-cid-b5kgnn7o>Search</span><kbd class=\"sl-hidden md:sl-flex\" style=\"display: none\" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style=\"padding: 0\" aria-label=\"Search\" data-astro-cid-b5kgnn7o><div class=\"dialog-frame sl-flex\" data-astro-cid-b5kgnn7o><button data-close-modal class=\"sl-flex md:sl-hidden\" data-astro-cid-b5kgnn7o>Cancel</button><div class=\"search-container\" data-astro-cid-b5kgnn7o><div id=\"starlight__search\" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>\n\t(() => {\n\t\tconst openBtn = document.querySelector('button[data-open-modal]');\n\t\tconst shortcut = openBtn?.querySelector('kbd');\n\t\tif (!openBtn || !(shortcut instanceof HTMLElement)) return;\n\t\tconst platformKey = shortcut.querySelector('kbd');\n\t\tif (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {\n\t\t\tplatformKey.textContent = '⌘';\n\t\t\topenBtn.setAttribute('aria-keyshortcuts', 'Meta+K');\n\t\t}\n\t\tshortcut.style.display = '';\n\t})();\n</script><script type=\"module\" src=\"/_astro/Search.astro_astro_type_script_index_0_lang.CibB10mu.js\"></script></div><div class=\"sl-hidden md:sl-flex print:hidden right-group\" data-astro-cid-by6fddyj><div class=\"sl-flex social-icons\" data-astro-cid-by6fddyj><a href=\"https://github.com/bartrumb/edgefetch\" rel=\"me\" class=\"sl-flex\" data-astro-cid-n2mnl6yq><span class=\"sr-only\" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z\"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh=\"true\"><label style=\"--sl-select-width: 6.25em\" data-astro-cid-2z5xp7gb><span class=\"sr-only\" data-astro-cid-2z5xp7gb>Select theme</span><span class=\"icon label-icon\" data-astro-cid-2z5xp7gb><svg class=\"sl-theme-icon-dark\" data-astro-cid-smhvfpqh=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z\"/></svg><svg class=\"sl-theme-icon-light\" data-astro-cid-smhvfpqh=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z\"/></svg><svg class=\"sl-theme-icon-auto\" data-astro-cid-smhvfpqh=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z\"/></svg></span><select autocomplete=\"off\" data-astro-cid-2z5xp7gb><option value=\"dark\" data-astro-cid-2z5xp7gb>Dark</option><option value=\"light\" data-astro-cid-2z5xp7gb>Light</option><option value=\"auto\" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class=\"icon caret\" data-astro-cid-2z5xp7gb=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z\"/></svg></label></starlight-theme-select><script>(() => {\n\t\tconst theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));\n\t\tif (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });\n\t})();</script><script type=\"module\">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type=\"module\">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class=\"sidebar print:hidden\" aria-label=\"Main\" data-astro-cid-yntsjkba><button popovertarget=\"starlight__sidebar\" class=\"sl-menu-button sl-flex md:sl-hidden print:hidden\" data-astro-cid-r2osgdlg><svg class=\"open-menu\" data-astro-cid-r2osgdlg=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z\"/></svg><svg class=\"close-menu\" data-astro-cid-r2osgdlg=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z\"/></svg><span class=\"sr-only\" data-astro-cid-r2osgdlg>Menu</span></button><script type=\"module\">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id=\"starlight__sidebar\" class=\"sidebar-pane\" data-astro-cid-yntsjkba=\"true\"><div class=\"sidebar-content sl-flex\" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash=\"0blh24k\" data-astro-cid-ipdry5cl=\"true\"><script aria-hidden=\"true\">\n\t\t(() => {\n\t\t\ttry {\n\t\t\t\tif (!matchMedia('(min-width: 50em)').matches) return;\n\t\t\t\t/** @type {HTMLElement | null} */\n\t\t\t\tconst target = document.querySelector('sl-sidebar-state-persist');\n\t\t\t\tconst state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');\n\t\t\t\tif (!target || !state || target.dataset.hash !== state.hash) return;\n\t\t\t\twindow._starlightScrollRestore = state.scroll;\n\t\t\t\tcustomElements.define(\n\t\t\t\t\t'sl-sidebar-restore',\n\t\t\t\t\tclass SidebarRestore extends HTMLElement {\n\t\t\t\t\t\tconnectedCallback() {\n\t\t\t\t\t\t\ttry {\n\t\t\t\t\t\t\t\tconst idx = parseInt(this.dataset.index || '');\n\t\t\t\t\t\t\t\tconst details = this.closest('details');\n\t\t\t\t\t\t\t\tif (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];\n\t\t\t\t\t\t\t} catch {}\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t);\n\t\t\t} catch {}\n\t\t})();\n\t</script><ul class=\"top-level\" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class=\"group-label\" data-astro-cid-rmhv4bp6><span class=\"large\" data-astro-cid-rmhv4bp6>Start here</span></span><svg class=\"caret\" data-astro-cid-rmhv4bp6=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.25rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></summary><sl-sidebar-restore data-index=\"0\"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href=\"/start/quick-start/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Quick start</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/start/install/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/start/mcp-clients/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connect an MCP client</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class=\"group-label\" data-astro-cid-rmhv4bp6><span class=\"large\" data-astro-cid-rmhv4bp6>Deploy</span></span><svg class=\"caret\" data-astro-cid-rmhv4bp6=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.25rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></summary><sl-sidebar-restore data-index=\"1\"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href=\"/deploy/one-click/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>One-click deploys</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/guides/deploy-hub/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Deploy a hub</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/guides/workers/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Add worker nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/deploy/roll-your-own/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Roll your own</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class=\"group-label\" data-astro-cid-rmhv4bp6><span class=\"large\" data-astro-cid-rmhv4bp6>Guides</span></span><svg class=\"caret\" data-astro-cid-rmhv4bp6=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.25rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></summary><sl-sidebar-restore data-index=\"2\"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href=\"/guides/verify-release/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Verify a release</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/guides/troubleshooting/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshooting &amp; OTel traces</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class=\"group-label\" data-astro-cid-rmhv4bp6><span class=\"large\" data-astro-cid-rmhv4bp6>Adapters</span></span><svg class=\"caret\" data-astro-cid-rmhv4bp6=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.25rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></summary><sl-sidebar-restore data-index=\"3\"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href=\"/adapters/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Site adapters</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/adapters/directory/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Adapter directory</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/adapters/write/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Write an adapter</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/adapters/agent/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Write one with an AI agent</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class=\"group-label\" data-astro-cid-rmhv4bp6><span class=\"large\" data-astro-cid-rmhv4bp6>How it works</span></span><svg class=\"caret\" data-astro-cid-rmhv4bp6=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.25rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></summary><sl-sidebar-restore data-index=\"4\"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href=\"/concepts/architecture/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Architecture</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/concepts/politeness/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Politeness rules</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/concepts/search/\" aria-current=\"page\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>How search works</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/concepts/security/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security model</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class=\"group-label\" data-astro-cid-rmhv4bp6><span class=\"large\" data-astro-cid-rmhv4bp6>Reference</span></span><svg class=\"caret\" data-astro-cid-rmhv4bp6=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.25rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></summary><sl-sidebar-restore data-index=\"5\"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href=\"/reference/tools/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP tools</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/reference/api-keys/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>API keys &amp; secrets</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/reference/http-api/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>REST API &amp; OpenAPI 3.1</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/reference/github-docs/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Docs on GitHub</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class=\"group-label\" data-astro-cid-rmhv4bp6><span class=\"large\" data-astro-cid-rmhv4bp6>Project</span></span><svg class=\"caret\" data-astro-cid-rmhv4bp6=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.25rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></summary><sl-sidebar-restore data-index=\"6\"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href=\"/contributing/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/registries/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Registries and bot lists</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/site-owners/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>For website owners</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"/project/\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Status and contact</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"https://github.com/sponsors/bartrumb\" target=\"_blank\" rel=\"noopener\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Sponsor on GitHub</span></a></li><li data-astro-cid-rmhv4bp6><a href=\"https://merch.edgefetch.dev\" target=\"_blank\" rel=\"noopener\" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Raven merch shop</span></a></li></ul></details></li></ul><script aria-hidden=\"true\">\n\t\t(() => {\n\t\t\tconst scroller = document.getElementById('starlight__sidebar');\n\t\t\tif (!window._starlightScrollRestore || !scroller) return;\n\t\t\tscroller.scrollTop = window._starlightScrollRestore;\n\t\t\tdelete window._starlightScrollRestore;\n\t\t})();\n\t</script></sl-sidebar-state-persist><div class=\"md:sl-hidden\"><div class=\"mobile-preferences sl-flex\" data-astro-cid-p4azlveh><div class=\"social-icons\" data-astro-cid-p4azlveh><a href=\"https://github.com/bartrumb/edgefetch\" rel=\"me\" class=\"sl-flex\" data-astro-cid-n2mnl6yq><span class=\"sr-only\" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z\"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh=\"true\"><label style=\"--sl-select-width: 6.25em\" data-astro-cid-2z5xp7gb><span class=\"sr-only\" data-astro-cid-2z5xp7gb>Select theme</span><span class=\"icon label-icon\" data-astro-cid-2z5xp7gb><svg class=\"sl-theme-icon-dark\" data-astro-cid-smhvfpqh=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z\"/></svg><svg class=\"sl-theme-icon-light\" data-astro-cid-smhvfpqh=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z\"/></svg><svg class=\"sl-theme-icon-auto\" data-astro-cid-smhvfpqh=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z\"/></svg></span><select autocomplete=\"off\" data-astro-cid-2z5xp7gb><option value=\"dark\" data-astro-cid-2z5xp7gb>Dark</option><option value=\"light\" data-astro-cid-2z5xp7gb>Light</option><option value=\"auto\" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class=\"icon caret\" data-astro-cid-2z5xp7gb=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1em;\" data-astro-cid-hkc32dio><path d=\"M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z\"/></svg></label></starlight-theme-select><script>(() => {\n\t\tconst theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));\n\t\tif (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });\n\t})();</script></div></div></div></sl-sidebar-pane></nav><div class=\"main-frame\" data-astro-cid-yntsjkba><script type=\"module\">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class=\"lg:sl-flex\" data-astro-cid-lrzkfocr><aside class=\"right-sidebar-container print:hidden\" data-astro-cid-lrzkfocr><div class=\"right-sidebar\" data-astro-cid-lrzkfocr><div class=\"lg:sl-hidden\" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h=\"2\" data-max-h=\"3\" data-astro-cid-66cqc7ze=\"true\"><nav aria-labelledby=\"starlight__on-this-page--mobile\" data-astro-cid-66cqc7ze><details id=\"starlight__mobile-toc\" data-astro-cid-66cqc7ze><summary id=\"starlight__on-this-page--mobile\" class=\"sl-flex\" data-astro-cid-66cqc7ze><span class=\"toggle sl-flex\" data-astro-cid-66cqc7ze>On this page<svg class=\"caret\" data-astro-cid-66cqc7ze=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1rem;\" data-astro-cid-hkc32dio><path d=\"m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z\"/></svg></span><span class=\"display-current\" data-astro-cid-66cqc7ze></span></summary><div class=\"dropdown\" data-astro-cid-66cqc7ze><ul class=\"isMobile\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#_top\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Overview</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#providers-are-yaml-manifests\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Providers are YAML manifests</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#how-a-search-runs\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>How a search runs</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#measured-accuracy\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Measured accuracy</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#compared-with-open-source-search-gateways\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Compared with open-source search gateways</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type=\"module\" src=\"/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js\"></script></div><div class=\"right-sidebar-panel sl-hidden lg:sl-block\" data-astro-cid-qok35upx><div class=\"sl-container\" data-astro-cid-qok35upx><starlight-toc data-min-h=\"2\" data-max-h=\"3\"><nav aria-labelledby=\"starlight__on-this-page\"><h2 id=\"starlight__on-this-page\">On this page</h2><ul style=\"--depth: 0;\" data-astro-cid-jugkfwgx><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#_top\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Overview</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#providers-are-yaml-manifests\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Providers are YAML manifests</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#how-a-search-runs\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>How a search runs</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#measured-accuracy\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Measured accuracy</span></a></li><li style=\"--depth: 0;\" data-astro-cid-jugkfwgx><a href=\"#compared-with-open-source-search-gateways\" style=\"--depth: 0;\" data-astro-cid-jugkfwgx><span style=\"--depth: 0;\" data-astro-cid-jugkfwgx>Compared with open-source search gateways</span></a></li></ul></nav></starlight-toc><script type=\"module\" src=\"/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js\"></script></div></div></div></aside><div class=\"main-pane\" data-astro-cid-lrzkfocr><main data-pagefind-body lang=\"en\" dir=\"ltr\" data-astro-cid-g5ptsecz><div class=\"content-panel\" data-astro-cid-a7po4psb><div class=\"sl-container\" data-astro-cid-a7po4psb><h1 id=\"_top\" data-astro-cid-bebwqqxs>How search works</h1></div></div><div class=\"content-panel\" data-astro-cid-a7po4psb><div class=\"sl-container\" data-astro-cid-a7po4psb><div class=\"sl-markdown-content\"><p>EdgeFetch’s <code dir=\"auto\">search</code> tool and <code dir=\"auto\">POST /v1/search</code> fan a query out to the search providers your hub has keys for, merge\nthe results, optionally rerank them, and return snippets with their sources. Everything except the network calls\nlives in Go (<code dir=\"auto\">internal/websearch</code>), so the Cloudflare hub and the self-hosted Go hub behave the same.</p>\n<div class=\"sl-heading-wrapper level-h2\"><h2 id=\"providers-are-yaml-manifests\">Providers are YAML manifests</h2><a class=\"sl-anchor-link\" href=\"#providers-are-yaml-manifests\"><span aria-hidden=\"true\" class=\"sl-anchor-icon\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42\"></path></svg></span><span class=\"sr-only\" data-pagefind-ignore>Section titled “Providers are YAML manifests”</span></a></div>\n<p>Each provider is one file in\n<a href=\"https://github.com/bartrumb/edgefetch/tree/main/internal/websearch/providers\"><code dir=\"auto\">internal/websearch/providers/</code></a>:\nendpoint, request template, where the results are in the reply, list price per call, and capabilities (domain filter,\ntime filter, how fresh its index is). Today: Serper (Google), Brave, Tavily, SearXNG, Ceramic and Cloudflare Web\nSearch. Adding an HTTP provider is a YAML file; the hub only attaches the key named in the manifest and sends the\nrequest.</p>\n<div class=\"sl-heading-wrapper level-h2\"><h2 id=\"how-a-search-runs\">How a search runs</h2><a class=\"sl-anchor-link\" href=\"#how-a-search-runs\"><span aria-hidden=\"true\" class=\"sl-anchor-icon\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42\"></path></svg></span><span class=\"sr-only\" data-pagefind-ignore>Section titled “How a search runs”</span></a></div>\n<ol>\n<li><strong>Plan.</strong> The query gets a class: news, docs, academic, reference or general (rule-based; a time range always means\nnews). Direct search calls Serper and Brave in parallel; internal callers use a waterfall that asks the next\nprovider only while results are thin. Tavily is the paid fallback when results stay thin. News queries call the\nfreshest providers first and skip stale-index engines.</li>\n<li><strong>Health and budgets.</strong> A provider that fails five times in a row (errors, empty or very slow answers) is skipped\nfor 60 seconds, then tried once. A request can set <code dir=\"auto\">budgetUsd</code> and <code dir=\"auto\">timeoutMs</code>; an operator can cap each provider’s\nmonthly spend with <code dir=\"auto\">SEARCH_BUDGET_&lt;PROVIDER&gt;_USD_MONTH</code>.</li>\n<li><strong>Fusion.</strong> Reciprocal-rank fusion (k = 60). Each source counts once per result, at its best rank. Results are merged\non a normalized URL (host case, <code dir=\"auto\">www.</code>, default ports, dot segments, percent-encoding, tracking parameters). At\nmost two results per site lead the list. <code dir=\"auto\">detail: \"full\"</code> shows each result’s per-source score breakdown.</li>\n<li><strong>Rerank (optional).</strong> A cross-encoder through OpenRouter scores the top 25 and is blended 70/30 with the fused\norder. Any failure keeps the fused order.</li>\n<li><strong>Cache.</strong> Each provider’s results are cached on their own, keyed by the normalized query, for 1 hour (news),\n24 hours (most queries) or 7 days (reference questions). <code dir=\"auto\">noCache</code> and <code dir=\"auto\">cacheTtl</code> override it per request.</li>\n</ol>\n<p>Every response carries a <code dir=\"auto\">trace</code>: cache outcome, then each provider with a stable status code, time, hit count and\nlist-price cost. Provider error text never reaches callers. Operators can read spend per provider per day at\n<code dir=\"auto\">GET /v1/search/spend</code>.</p>\n<div class=\"sl-heading-wrapper level-h2\"><h2 id=\"measured-accuracy\">Measured accuracy</h2><a class=\"sl-anchor-link\" href=\"#measured-accuracy\"><span aria-hidden=\"true\" class=\"sl-anchor-icon\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42\"></path></svg></span><span class=\"sr-only\" data-pagefind-ignore>Section titled “Measured accuracy”</span></a></div>\n<p>On a 100-question public search benchmark (OpenBenchmarks company-news split), graded blind, with one run per arm on\nthe same deployment:</p>\n<table>\n<thead>\n<tr>\n<th>Arm</th>\n<th style=\"text-align: right\">Answer in top result (AR@1)</th>\n<th style=\"text-align: right\">Answer in top 5 (AR@5)</th>\n<th style=\"text-align: right\">Median latency</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>No rerank</td>\n<td style=\"text-align: right\">90%</td>\n<td style=\"text-align: right\">99%</td>\n<td style=\"text-align: right\">1.59 s</td>\n</tr>\n<tr>\n<td>Cohere <code dir=\"auto\">rerank-5-fast</code></td>\n<td style=\"text-align: right\"><strong>96%</strong></td>\n<td style=\"text-align: right\">100%</td>\n<td style=\"text-align: right\">1.78 s</td>\n</tr>\n<tr>\n<td>Voyage <code dir=\"auto\">rerank-2.5</code></td>\n<td style=\"text-align: right\">92%</td>\n<td style=\"text-align: right\">100%</td>\n<td style=\"text-align: right\">1.99 s</td>\n</tr>\n</tbody>\n</table>\n<p>With Cohere reranking, three results already contain the answer for 99% of questions. Reranking costs about\n$0.05 per 1,000 searches at list price. Per-question verdicts for each arm are published in\n<a href=\"https://github.com/bartrumb/edgefetch/tree/main/bench/compare/search/published\"><code dir=\"auto\">bench/compare/search/published</code></a>.</p>\n<div class=\"sl-heading-wrapper level-h2\"><h2 id=\"compared-with-open-source-search-gateways\">Compared with open-source search gateways</h2><a class=\"sl-anchor-link\" href=\"#compared-with-open-source-search-gateways\"><span aria-hidden=\"true\" class=\"sl-anchor-icon\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42\"></path></svg></span><span class=\"sr-only\" data-pagefind-ignore>Section titled “Compared with open-source search gateways”</span></a></div>\n<p>What each project does, from its source code as read in November 2026. EdgeFetch borrowed several of these ideas;\nthe right column says what it adds.</p>\n<table>\n<thead>\n<tr>\n<th>Project</th>\n<th>What it does</th>\n<th>What EdgeFetch adds</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Argus</td>\n<td>RRF fusion, site diversity, provider circuit breakers</td>\n<td>Shared persistent cache across callers, cross-encoder rerank with measured accuracy</td>\n</tr>\n<tr>\n<td>web-search-plus-mcp</td>\n<td>Provider health and budgets, a rule-based query classifier, compact and full detail levels</td>\n<td>Providers defined as data, per-provider cache lifetimes by query class</td>\n</tr>\n<tr>\n<td>mcp-omnisearch</td>\n<td>Many providers behind one MCP server, compact tool schemas</td>\n<td>Page extraction with 491 site adapters, robots.txt-checked fetching of results</td>\n</tr>\n<tr>\n<td>mcp-searxng</td>\n<td>SearXNG replicas with failover, HTML fallback</td>\n<td>The same, plus fusion with paid providers and reranking</td>\n</tr>\n<tr>\n<td>mcp-search-hub</td>\n<td>Routing and budgets across providers</td>\n<td>One Go implementation shared by the Cloudflare and self-hosted hubs, per-search telemetry and spend reporting</td>\n</tr>\n</tbody>\n</table>\n<p>Not adopted on purpose:</p>\n<ul>\n<li><strong>A semantic cache.</strong> Reusing the results of a “similar” query risks answering a different question.</li>\n<li><strong>Model-written code at request time.</strong> Running code an LLM wrote while serving a search request adds risk for no\ngain in retrieval quality.</li>\n</ul>\n</div><footer class=\"sl-flex\" data-astro-cid-ddtxxk7k><div class=\"meta sl-flex\" data-astro-cid-ddtxxk7k></div><div class=\"pagination-links print:hidden\" dir=\"ltr\" data-astro-cid-b5raizh3><a href=\"/concepts/politeness/\" rel=\"prev\" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.5rem;\" data-astro-cid-hkc32dio><path d=\"M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z\"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class=\"link-title\" data-astro-cid-b5raizh3>Politeness rules</span></span></a><a href=\"/concepts/security/\" rel=\"next\" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3=\"true\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"--sl-icon-size: 1.5rem;\" data-astro-cid-hkc32dio><path d=\"M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z\"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class=\"link-title\" data-astro-cid-b5raizh3>Security model</span></span></a></div></footer></div></div></main></div></div></div></div><script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092\" integrity=\"sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==\" data-cf-beacon='{\"version\":\"2024.11.0\",\"token\":\"7abe682e7e4649b09a6c908bdfa73319\",\"r\":1,\"spa\":2}' crossorigin=\"anonymous\"></script>\n</body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "energovweb.capecoral.gov/EnerGovProd/selfservice",
+  "args": {
+   "baseUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice"
+  },
+  "raw": "<!doctype html><html ng-app=\"app.main\"><head><title>SelfService Public Site</title></head><body><h1>Welcome to portal home</h1><div ui-view></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "example.com/guides/css",
+  "args": {
+   "baseUrl": "https://example.com/guides/css"
+  },
+  "raw": "<!doctype html><html><head><title>CSS Guide</title><style>.DocsArticle_box,.wiki-content,.article-content-wrapper,.hg-article-body,.forceCommunityRichText{display:block}</style></head><body><article><h1>CSS Guide</h1><p>Unrelated page.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "example.com/p/trail-preset-pack",
+  "args": {
+   "baseUrl": "https://example.com/p/trail-preset-pack/"
+  },
+  "raw": "<!doctype html><html><head><title>Trail LUT Preset Pack | Sellfy</title>\n    <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Trail LUT Preset Pack\",\"brand\":{\"@type\":\"Brand\",\"name\":\"TrailStudio\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"19.00\",\"priceCurrency\":\"USD\"}}</script>\n    </head><body><main><h1>Trail LUT Preset Pack</h1><p>20 color grading LUTs for trail footage.</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "example.com/used/books",
+  "args": {
+   "baseUrl": "https://example.com/used/books"
+  },
+  "raw": "<html><head><title>Used Books</title></head><body><h1>Used Books</h1><p>Fiction and non-fiction.</p></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "fccid.io/BCG-E3542A",
+  "args": {
+   "baseUrl": "https://fccid.io/BCG-E3542A"
+  },
+  "raw": "<!doctype html><html><head><title>FCC ID BCG-E3542A by Apple Inc.</title></head><body><main>\n    <h1>FCC ID BCG-E3542A</h1>\n    <p>Grantee: Apple Inc. Equipment Class: DTS Digital Transmission System.</p>\n    <a href=\"/BCG-E3542A/Test-Report/Test-Report-pdf-4905084\">Test Report PDF</a>\n    <a href=\"/BCG-E3542A/RF-Exposure-Info/RF-Exposure-pdf-4905085\">RF Exposure Info</a>\n  </main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "fcc-id",
+    "title": "FCC ID BCG-E3542A",
+    "description": "Grantee: Apple Inc. Equipment Class: DTS Digital Transmission System.",
+    "markdown": "# FCC ID BCG-E3542A\n\n- **FCC ID**: `BCG-E3542A`\n\nGrantee: Apple Inc. Equipment Class: DTS Digital Transmission System.\n\n## Exhibit & Test Report Links\n\n| Document | URL |\n| --- | --- |\n| Test Report PDF | https://fccid.io/BCG-E3542A/Test-Report/Test-Report-pdf-4905084 |\n| RF Exposure Info | https://fccid.io/BCG-E3542A/RF-Exposure-Info/RF-Exposure-pdf-4905085 |",
+    "links": [
+     "https://fccid.io/BCG-E3542A/Test-Report/Test-Report-pdf-4905084",
+     "https://fccid.io/BCG-E3542A/RF-Exposure-Info/RF-Exposure-pdf-4905085"
+    ],
+    "records": [
+     {
+      "fccId": "BCG-E3542A",
+      "title": "FCC ID BCG-E3542A"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "figshare.com",
+  "args": {
+   "baseUrl": "https://figshare.com/"
+  },
+  "raw": "",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "form.jotform.com/240912145384959",
+  "args": {
+   "baseUrl": "https://form.jotform.com/240912145384959"
+  },
+  "raw": "<!doctype html><html><head><title>Contact Us Form</title></head><body><h1 class=\"form-header\">Contact Us Form</h1><form><label class=\"form-label\">Full Name *</label><label class=\"form-label\">Email Address *</label><script>JotForm.paymentExtrasOnTheFly([{\"name\":\"fullName\",\"text\":\"Full Name\",\"type\":\"control_fullname\",\"required\":\"Yes\"},{\"name\":\"email\",\"text\":\"Email Address\",\"type\":\"control_email\",\"required\":\"Yes\"}]);</script></form></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "public-forms",
+    "title": "Contact Us Form",
+    "markdown": "# Contact Us Form\n\n## Fields\n\n| Field | Type | Required |\n| --- | --- | --- |\n| Full Name | control_fullname | yes |\n| Email Address | control_email | yes |",
+    "links": [
+     "https://form.jotform.com/240912145384959"
+    ],
+    "records": [
+     {
+      "label": "Full Name",
+      "platform": "jotform",
+      "required": true,
+      "source": "public-forms",
+      "type": "control_fullname"
+     },
+     {
+      "label": "Email Address",
+      "platform": "jotform",
+      "required": true,
+      "source": "public-forms",
+      "type": "control_email"
+     }
+    ],
+    "total": 2,
+    "returned": 2,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "forum.doom9.org/showthread.php",
+  "args": {
+   "baseUrl": "https://forum.doom9.org/showthread.php?t=999999999"
+  },
+  "raw": "<!doctype html><html><head><title>Doom9's Forum</title></head><body><table class=\"tborder\"><tr><td class=\"tcat\">vBulletin Message</td></tr><tr><td>No Thread specified.</td></tr></table></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "forum.image-line.com/viewtopic.php",
+  "args": {
+   "baseUrl": "https://forum.image-line.com/viewtopic.php?t=343634"
+  },
+  "raw": "<!doctype html><html><head><title>UDP</title></head><body><h2 class=\"topic-title\"><a href=\"./viewtopic.php?t=343634\">UDP Multicast</a></h2><div id=\"p2083941\" class=\"post has-profile\"><dl class=\"postprofile\"><dt><a class=\"username\">TCTBEATZ</a></dt></dl><div class=\"postbody\"><p class=\"author\"><a class=\"postedTime\">Sat Nov 21, 2026 1:21 pm</a></p><div id=\"post_content2083941\"><div class=\"content\"><p>Packet capture details.</p></div></div></div></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "classic-forum-pack",
+    "title": "UDP Multicast",
+    "author": "TCTBEATZ",
+    "markdown": "# UDP Multicast\n\n### Original Post — **TCTBEATZ** · 2026-11-21T13:21:00\n\nPacket capture details.",
+    "links": [
+     "https://forum.image-line.com/viewtopic.php?t=343634"
+    ],
+    "records": [
+     {
+      "author": "TCTBEATZ",
+      "excerpt": "Packet capture details.",
+      "id": "2083941",
+      "platform": "phpbb",
+      "position": 1,
+      "publishedAt": "2026-11-21T13:21:00"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "forum.onshape.com/discussion/32195/codes",
+  "args": {
+   "baseUrl": "https://forum.onshape.com/discussion/32195/codes"
+  },
+  "raw": "<!doctype html><html><head><title>Codes</title></head><body><div class=\"PageTitle\"><h1>Codes</h1></div><div id=\"Discussion_32195\" class=\"ItemDiscussion\"><span class=\"Author\"><a class=\"Username\">Alex</a></span><time datetime=\"2026-11-21T17:12:28+00:00\"></time><div class=\"Message userContent\"><p>HTML fallback discussion.</p></div></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "vanilla-forums",
+    "title": "Codes",
+    "author": "Alex",
+    "publishedTime": "2026-11-21T17:12:28+00:00",
+    "markdown": "# Codes\n\n### Original Post — **Alex** · 2026-11-21T17:12:28+00:00\n\nHTML fallback discussion.",
+    "links": [
+     "https://forum.onshape.com/discussion/32195/codes"
+    ],
+    "records": [
+     {
+      "author": "Alex",
+      "excerpt": "HTML fallback discussion.",
+      "id": "32195",
+      "position": 1,
+      "publishedAt": "2026-11-21T17:12:28+00:00"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "forums.electricbikereview.com/threads/test.123",
+  "args": {
+   "baseUrl": "https://forums.electricbikereview.com/threads/test.123/"
+  },
+  "raw": "<!doctype html><html><head><title>XF</title></head><body><h1 class=\"p-title-value\">XF Thread</h1><article class=\"message message--post\"><div class=\"bbWrapper\"><p>XF body</p></div></article></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "xenforo-thread",
+    "title": "XF Thread",
+    "markdown": "# XF Thread\n\n## Original Post\n\nXF body",
+    "links": [
+     "https://forums.electricbikereview.com/threads/test.123/"
+    ],
+    "records": [
+     {
+      "body": "XF body"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "gear.example.com/products/trail-pack",
+  "args": {
+   "baseUrl": "https://gear.example.com/products/trail-pack"
+  },
+  "raw": "<!doctype html><html><head><title>Trail Pack</title><script src=\"https://cdn.shopify.com/s/files/1/store.js\"></script><script async src=\"https://static.klaviyo.com/onsite/js/AbCdEf/klaviyo.js?company_id=AbCdEf\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Trail Pack\",\"offers\":{\"@type\":\"Offer\",\"price\":\"95.00\",\"priceCurrency\":\"USD\"}}</script></head><body><h1>Trail Pack</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Trail Pack",
+    "markdown": "# Trail Pack\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Trail Pack | - | USD 95.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "trail-pack",
+      "images": [],
+      "options": [],
+      "origin": "https://gear.example.com",
+      "platform": "shopify",
+      "productId": "trail-pack",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Trail Pack",
+      "updatedAt": null,
+      "url": "https://gear.example.com/products/trail-pack",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 95,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "gehirneimer.de",
+  "args": {
+   "baseUrl": "https://gehirneimer.de/"
+  },
+  "raw": "<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><script id=\"anubis_version\" type=\"application/json\">\"v1.27.0\"</script></head><body><p>Making sure you&#39;re not a bot!</p></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "healthdata.gov/dataset/my-dataset",
+  "args": {
+   "baseUrl": "https://healthdata.gov/dataset/my-dataset"
+  },
+  "raw": "<!doctype html><html><head><title>Dataset - DKAN</title><script type=\"application/ld+json\">{\"@type\":\"Dataset\",\"name\":\"Medicaid Rebate\",\"description\":\"Dataset summary.\"}</script></head><body><h1>Medicaid Rebate</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-dataset",
+    "title": "Medicaid Rebate",
+    "description": "Dataset summary.",
+    "markdown": "# Medicaid Rebate\n\n- **Schema Type**: Dataset\n\nDataset summary."
+   }
+  }
+ },
+ {
+  "name": "help.helpjuice.com/customization/custom-css",
+  "args": {
+   "baseUrl": "https://help.helpjuice.com/customization/custom-css"
+  },
+  "raw": "<!doctype html><html><head><title>Helpjuice</title></head><body><h1 class=\"intro center\">Modal Heading</h1><h1 class=\"article-title\">Custom CSS Guide</h1><div class=\"helpjuice-article-body-content\"><p>Customize your theme styles.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "kb-platform-pack",
+    "title": "Custom CSS Guide",
+    "markdown": "# Custom CSS Guide\n\nCustomize your theme styles.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "help.salesforce.com/s/articleView",
+  "args": {
+   "baseUrl": "https://help.salesforce.com/s/articleView?id=000391748&type=1"
+  },
+  "raw": "<!doctype html><html><head><title>Salesforce Help</title><script type=\"application/ld+json\">{\"@type\":\"WebSite\",\"name\":\"Salesforce Help\"}</script></head><body><script>/* markup://siteforce:communityApp */</script><div>Salesforce Help Loading × Sorry to interrupt CSS Error Refresh</div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "help.salesforce.com/s/articleView (2)",
+  "args": {
+   "baseUrl": "https://help.salesforce.com/s/articleView?id=999999999"
+  },
+  "raw": "<!doctype html><html><head><title>Page Not Found | Salesforce Help</title><script>window.__SF__ = \"forceCommunityRichText\";</script></head><body><div class=\"article-content\"><p>This article is no longer available.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "helpjuice.com/users/sign_in",
+  "args": {
+   "baseUrl": "https://helpjuice.com/users/sign_in"
+  },
+  "raw": "<!doctype html><html><head><title>Helpjuice Login</title><meta name=\"robots\" content=\"noindex\"></head><body><h1>Welcome Back!</h1><form action=\"/users/sign_in\"></form></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "jobs.jobvite.com/acme/job/oABCdef1",
+  "args": {
+   "baseUrl": "https://jobs.jobvite.com/acme/job/oABCdef1"
+  },
+  "raw": "<!doctype html><html><head><title>Jobvite</title></head><body><h2 class=\"jv-header\">Data Analyst</h2><div class=\"jv-job-detail-description\"><p>Analyze metrics.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "jobvite",
+    "title": "Data Analyst @ acme",
+    "markdown": "# Data Analyst @ acme\n\nAnalyze metrics."
+   }
+  }
+ },
+ {
+  "name": "jobs.myflorida.com/job/TALLAHASSEE-Role/123",
+  "args": {
+   "baseUrl": "https://jobs.myflorida.com/job/TALLAHASSEE-Role/123/"
+  },
+  "raw": "<!doctype html><html><head><title>Job Details</title></head><body><h1>Job Details</h1><main><p>Short</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "jobs.myflorida.com/job/TALLAHASSEE-Role/123 (2)",
+  "args": {
+   "baseUrl": "https://jobs.myflorida.com/job/TALLAHASSEE-Role/123/"
+  },
+  "raw": "<!doctype html><html><head><title>Careers</title></head><body><h1>Careers</h1><main><p>Short</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "jobs.myflorida.com/job/TALLAHASSEE-Role/123 (3)",
+  "args": {
+   "baseUrl": "https://jobs.myflorida.com/job/TALLAHASSEE-Role/123/"
+  },
+  "raw": "<!doctype html><html><head><title>Review Vacancy</title></head><body><h1>Review Vacancy</h1><main><p>Short</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "jobs.myflorida.com/job/TALLAHASSEE-Role/123 (4)",
+  "args": {
+   "baseUrl": "https://jobs.myflorida.com/job/TALLAHASSEE-Role/123/"
+  },
+  "raw": "<!doctype html><html><head><title>Job Opportunities</title></head><body><h1>Job Opportunities</h1><main><p>Short</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "jobs.myflorida.com/job/TALLAHASSEE-Role/123 (5)",
+  "args": {
+   "baseUrl": "https://jobs.myflorida.com/job/TALLAHASSEE-Role/123/"
+  },
+  "raw": "<!doctype html><html><head><title>Careers Home</title></head><body><h1>Careers Home</h1><main><p>Short</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "jobs.myflorida.com/job/TALLAHASSEE-Role/123 (6)",
+  "args": {
+   "baseUrl": "https://jobs.myflorida.com/job/TALLAHASSEE-Role/123/"
+  },
+  "raw": "<!doctype html><html><head><title>Open Positions</title></head><body><h1>Open Positions</h1><main><p>Short</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "jobs.smartrecruiters.com/Visa/744000012345678-staff-engineer",
+  "args": {
+   "baseUrl": "https://jobs.smartrecruiters.com/Visa/744000012345678-staff-engineer"
+  },
+  "raw": "<!doctype html><html><head><title>Visa</title><script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Staff Engineer\",\"hiringOrganization\":{\"name\":\"Visa\"},\"description\":\"Build payment rails.\"}</script></head><body><h1 class=\"job-title\">Staff Engineer</h1><div itemprop=\"description\"><p>Build payment rails.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "smartrecruiters",
+    "title": "Staff Engineer @ Visa",
+    "markdown": "# Staff Engineer @ Visa\n\nBuild payment rails."
+   }
+  }
+ },
+ {
+  "name": "jsr.io/%40std/path",
+  "args": {
+   "baseUrl": "https://jsr.io/%40std/path"
+  },
+  "raw": "",
+  "markdown": "Skip to main content [Packages](/p)\n# @std/path\nPublished 1.0.0\n[Overview](/o) [Docs](/d)\nReal docs",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "jsr-io",
+    "markdown": "# @std/path\nReal docs"
+   }
+  }
+ },
+ {
+  "name": "jsr.io/@std/path",
+  "args": {
+   "baseUrl": "https://jsr.io/@std/path"
+  },
+  "raw": "",
+  "markdown": "Skip to main content [Packages](/p)\n# @std/path\nPublished 1.0.0\n[Overview](/o) [Docs](/d)\nReal docs",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "jsr-io",
+    "markdown": "# @std/path\nReal docs"
+   }
+  }
+ },
+ {
+  "name": "kb.custom.example.com/support/solutions/articles/1-valid",
+  "args": {
+   "baseUrl": "https://kb.custom.example.com/support/solutions/articles/1-valid"
+  },
+  "raw": "<!doctype html><html><head><title>Valid Guide</title><!-- <script> --></head><body><div class=\"article-content-wrapper\"><h1>Valid Guide</h1><p>Real Freshdesk KB content.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "freshdesk-portal",
+    "title": "Valid Guide",
+    "markdown": "# Valid Guide\n\nReal Freshdesk KB content.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "lit.example.org/devices",
+  "args": {
+   "baseUrl": "https://lit.example.org/devices"
+  },
+  "raw": "<!doctype html><html><head><title>Poetic Devices</title></head><body><article><p>Writers personify nature to evoke emotion.</p><ul><li>Metaphor</li></ul></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373",
+  "args": {
+   "baseUrl": "https://matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373"
+  },
+  "raw": "<!doctype html><html><head><title>Notion</title></head><body><div id=\"notion-app\"></div><script>__notion_html_async.push(\"requiredRedirectMetadata\",{});</script></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "migrated-district.k12.example.org/calendar",
+  "args": {
+   "baseUrl": "https://migrated-district.k12.example.org/calendar"
+  },
+  "raw": "<!doctype html><html><head><title>Calendar | District</title><link rel=\"stylesheet\" href=\"https://resources.finalsite.net/app.css\"></head><body><h1>District Calendar</h1><div class=\"fsElement fsCalendar\"><div class=\"fsCalendarEvent\"><a href=\"/fs/resource-manager/view/1\">Calendar PDF</a></div></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "finalsite",
+    "title": "District Calendar",
+    "markdown": "# District Calendar\n\n- **Platform**: Finalsite\n- **Source**: https://migrated-district.k12.example.org/calendar\n\n## Calendar Events\n\n- Calendar PDF\n\n## Resources\n\n- [Calendar PDF](https://migrated-district.k12.example.org/fs/resource-manager/view/1)",
+    "links": [
+     "https://migrated-district.k12.example.org/fs/resource-manager/view/1"
+    ],
+    "records": [
+     {
+      "kind": "event",
+      "title": "Calendar PDF",
+      "url": "https://migrated-district.k12.example.org/fs/resource-manager/view/1"
+     },
+     {
+      "kind": "resource",
+      "title": "Calendar PDF",
+      "url": "https://migrated-district.k12.example.org/fs/resource-manager/view/1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "northstar-mesh.example/docs/routing-policies",
+  "args": {
+   "baseUrl": "https://northstar-mesh.example/docs/routing-policies"
+  },
+  "raw": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Adaptive Routing Policies | Northstar Mesh Docs</title>\n  <link rel=\"canonical\" href=\"https://northstar-mesh.example/docs/routing-policies\">\n  <script type=\"application/ld+json\">{\n    \"@context\": \"https://schema.org\",\n    \"@type\": \"SoftwareApplication\",\n    \"name\": \"Northstar Mesh\",\n    \"url\": \"https://northstar-mesh.example/\",\n    \"applicationCategory\": \"DeveloperApplication\",\n    \"operatingSystem\": \"Linux, macOS, FreeBSD\",\n    \"softwareVersion\": \"4.2.0\",\n    \"description\": \"Zero-trust service mesh and L7 proxy for multi-cluster workloads.\"\n  }</script>\n</head>\n<body>\n  <header>\n    <nav>\n      <a href=\"/\">Northstar Mesh</a>\n      <a href=\"/docs/getting-started\">Getting Started</a>\n      <a href=\"/docs/routing-policies\">Routing Policies</a>\n    </nav>\n  </header>\n  <main>\n    <article>\n      <h1>Adaptive Routing Policies</h1>\n      <p>Northstar Mesh routes outbound RPC and HTTP traffic across regional endpoints using deterministic latency budgets, active health probes, and outlier ejection. Every route rule is compiled into an immutable snapshot before workers swap traffic tables atomically.</p>\n\n      <h2>Weighted Failover</h2>\n      <p>When a primary zone exceeds its configured p99 latency ceiling or returns consecutive 503 responses, traffic shifts smoothly to warm standby zones according to locality weights. Operators declare primary and secondary pools in declarative policy files rather than imperative scripts, ensuring every control-plane reload remains reproducible under load.</p>\n      <p>Each locality pool tracks sliding-window success ratios independently per upstream protocol. If a canary pool drops below ninety-eight percent healthy responses over ten seconds, the proxy drains new connections from that pool while allowing in-flight streams to finish within their request deadline.</p>\n\n      <h2>Circuit Breakers</h2>\n      <p>Per-upstream circuit breakers cap concurrent connections, pending request queues, and active retry budgets so a degraded downstream service cannot exhaust worker memory or file descriptors across healthy tenants. Once five consecutive connection timeouts occur, the breaker opens for sixty seconds and admits a single half-open probe request before restoring full concurrency.</p>\n      <p>Combine circuit breakers with idempotency keys and bounded per-try timeouts so retries never amplify cascading failures during regional network partitions or database leader elections.</p>\n\n      <h2>Observability and Canary Metrics</h2>\n      <p>Every route transition emits structured OpenTelemetry histograms tagged by upstream cluster, failure class, and retry ordinal without recording raw request headers or query parameters. Operators inspect canary health directly from standard Prometheus or OTLP dashboards before promoting policy revisions across production regions.</p>\n    </article>\n  </main>\n  <footer>\n    <p>Northstar Mesh Documentation</p>\n  </footer>\n</body>\n</html>\n",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "notes.example.com/doc/1",
+  "args": {
+   "baseUrl": "https://notes.example.com/doc/1"
+  },
+  "raw": "<!doctype html><html><head><title>Notes</title></head><body><main><article><div data-block-id=\"b1\"><p>BlockNote text.</p></div></article></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "packagephobia.com/result",
+  "args": {
+   "baseUrl": "https://packagephobia.com/result?p=lodash"
+  },
+  "raw": "<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>We are verifying your browser...</p></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "personalblog.example.com/hello",
+  "args": {
+   "baseUrl": "https://personalblog.example.com/hello"
+  },
+  "raw": "<!doctype html><html><head><title>Generic Blog</title><meta name=\"generator\" content=\"WordPress 6.6\"></head><body><article><h1>Hello</h1><p>Generic personal WordPress blog post.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "plain-remix.example.com",
+  "args": {
+   "baseUrl": "https://plain-remix.example.com/"
+  },
+  "raw": "<!doctype html><html><head><title>Plain Remix Blog</title><script>window.__remixContext = {\"basename\":\"/\",\"state\":{\"loaderData\":{\"root\":{\"title\":\"Plain Remix App\"}}}};</script></head><body><h1>Plain Remix Blog</h1></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "podcasts.apple.com/us/podcast/the-daily/id1200361736",
+  "args": {
+   "baseUrl": "https://podcasts.apple.com/us/podcast/the-daily/id1200361736"
+  },
+  "raw": "<!doctype html><html><head><title>The Daily</title><script id=\"schema:show\" type=\"application/ld+json\">{\"@type\":\"PodcastSeries\",\"name\":\"The Daily\",\"author\":{\"name\":\"The New York Times\"},\"description\":\"Twenty minutes a day.\"}</script><script id=\"serialized-server-data\" type=\"application/json\">[{\"data\":{\"feedUrl\":\"https://feeds.simplecast.com/54nAGcIl\"}}]</script></head><body><h1>The Daily</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "podcasts-apple-lookup",
+    "title": "The Daily",
+    "description": "Twenty minutes a day.",
+    "author": "The New York Times",
+    "markdown": "# The Daily\n\n- **Publisher**: The New York Times\n- **Feed URL**: https://feeds.simplecast.com/54nAGcIl\n\nTwenty minutes a day.",
+    "links": [
+     "https://feeds.simplecast.com/54nAGcIl"
+    ],
+    "records": [
+     {
+      "feedUrl": "https://feeds.simplecast.com/54nAGcIl",
+      "source": "podcasts-apple-lookup",
+      "title": "The Daily",
+      "url": "https://podcasts.apple.com/us/podcast/the-daily/id1200361736"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "ppubs.uspto.gov/pubwebapp",
+  "args": {
+   "baseUrl": "https://ppubs.uspto.gov/pubwebapp/"
+  },
+  "raw": "<!doctype html><html><head><title>Patent Public Search</title></head><body><div class=\"layout\"></div><noscript>Enable JavaScript</noscript></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "realtor.example.com",
+  "args": {
+   "baseUrl": "https://realtor.example.com/"
+  },
+  "raw": "<!doctype html><html><head><title>Entity Realty</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"RealEstateAgent\",\"name\":\"Entity Realty\",\"telephone\":\"555-0199\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"100 Main St\"}}</script></head><body><h1>Entity Realty</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-localbusiness",
+    "title": "Entity Realty",
+    "markdown": "# Entity Realty\n\n- **Type**: RealEstateAgent\n- **Address**: 100 Main St\n- **Phone**: 555-0199\n- **Website**: [https://realtor.example.com/](https://realtor.example.com/)",
+    "links": [
+     "https://realtor.example.com/"
+    ],
+    "records": [
+     {
+      "address": "100 Main St",
+      "name": "Entity Realty",
+      "telephone": "555-0199",
+      "type": "RealEstateAgent",
+      "url": "https://realtor.example.com/"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   }
+  }
+ },
+ {
+  "name": "records.hawaiicounty.gov/WebLink/Browse.aspx",
+  "args": {
+   "baseUrl": "https://records.hawaiicounty.gov/WebLink/Browse.aspx?dbid=1&cr=1"
+  },
+  "raw": "<!doctype html><html><head><title>STR_ERROR_PAGE_TITLE</title></head><body><p id=\"ErrorMsg\">INDEX_COOKIE_WARNING</p></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555",
+  "args": {
+   "baseUrl": "https://recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555/"
+  },
+  "raw": "<!doctype html><html><head><title>UKG</title><script>window.__PRELOADED_STATE__ = {\"opportunities\":[{\"Id\":\"opp-1\",\"Title\":\"Account Executive\",\"Location\":\"Austin, TX\"}]};</script></head><body><h1>Account Executive</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "ukg-paylocity-dover",
+    "title": "Account Executive",
+    "markdown": "# Account Executive\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Account Executive](https://recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555/) | Austin, TX | - |",
+    "links": [
+     "https://recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555/"
+    ],
+    "records": [
+     {
+      "applyUrl": "https://recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555/",
+      "id": "opp-1",
+      "location": "Austin, TX",
+      "locations": [
+       "Austin, TX"
+      ],
+      "source": "ukg",
+      "title": "Account Executive",
+      "url": "https://recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555/"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "registry.faa.gov/aircraftinquiry/NNum_results.asp",
+  "args": {
+   "baseUrl": "https://registry.faa.gov/aircraftinquiry/NNum_results.asp?NNumbertxt=N101"
+  },
+  "raw": "<html><body><h1>Old ASP</h1><td data-label=\"Serial Number\">123</td></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile",
+  "args": {
+   "baseUrl": "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
+  },
+  "raw": "<!doctype html><html><head><title>Bacon &amp; Bubbles 5K</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"SportsEvent\",\"name\":\"Bacon & Bubbles 5K\",\"startDate\":\"2027-06-12T09:00:00-04:00\",\"location\":{\"@type\":\"Place\",\"name\":\"DoubleTree\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Port Huron\",\"addressRegion\":\"MI\",\"postalCode\":\"48060\"}}}</script></head><body><h1>Bacon &amp; Bubbles 5K</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "runsignup",
+    "title": "Bacon & Bubbles 5K",
+    "markdown": "# Bacon & Bubbles 5K\n\n- **Platform**: RunSignup\n- **Start Date**: 2027-06-12\n- **Location**: DoubleTree (Port Huron, MI, 48060)\n- **Source**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile",
+    "records": [
+     {
+      "location": "DoubleTree (Port Huron, MI, 48060)",
+      "name": "Bacon & Bubbles 5K",
+      "startDate": "2027-06-12"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "shop.example.com/gear/trail-boots",
+  "args": {
+   "baseUrl": "https://shop.example.com/gear/trail-boots"
+  },
+  "raw": "<!doctype html><html><head><title>Trail Boots</title><meta property=\"og:type\" content=\"product\"><script>Shopify.shop=\"shop.myshopify.com\";</script><script src=\"https://cdn.shopify.com/s/files/1/app.js\"></script><script async src=\"https://static.klaviyo.com/onsite/js/AbCdEf/klaviyo.js?company_id=AbCdEf\"></script></head><body><h1>Trail Boots</h1></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "shop.example.com/products/trail-boots",
+  "args": {
+   "baseUrl": "https://shop.example.com/products/trail-boots"
+  },
+  "raw": "<!doctype html><html><head><title>Trail Boots</title><script>Shopify.shop=\"shop.myshopify.com\";</script><script src=\"https://cdn.shopify.com/s/files/1/app.js\"></script><script async src=\"https://static.klaviyo.com/onsite/js/AbCdEf/klaviyo.js?company_id=AbCdEf\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":[\"Thing\",\"https://schema.org/Product\"],\"name\":\"Trail Boots\",\"offers\":{\"@type\":\"Offer\",\"price\":\"120.00\",\"priceCurrency\":\"USD\"}}</script></head><body><h1>Trail Boots</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "Trail Boots",
+    "markdown": "# Trail Boots\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Trail Boots | - | USD 120.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "trail-boots",
+      "images": [],
+      "options": [],
+      "origin": "https://shop.example.com",
+      "platform": "shopify",
+      "productId": "trail-boots",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Trail Boots",
+      "updatedAt": null,
+      "url": "https://shop.example.com/products/trail-boots",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 120,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "support.acme.com/en/articles/999-missing",
+  "args": {
+   "baseUrl": "https://support.acme.com/en/articles/999-missing"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Help - Page Not Found</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"helpCenterSite\":{\"customDomain\":\"support.acme.com\"}}}}</script></head><body><article><h1>Page Not Found</h1><p>No article at this URL.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.acme.freshdesk.com/support/solutions/articles/102-debug-404",
+  "args": {
+   "baseUrl": "https://support.acme.freshdesk.com/support/solutions/articles/102-debug-404"
+  },
+  "raw": "<!doctype html><html><head><title>404 Error: How to Debug Missing Routes</title></head><body><div class=\"article-content-wrapper\"><h1>404 Error: How to Debug Missing Routes</h1><p>Check your ingress rewrite rules.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "freshdesk-portal",
+    "title": "404 Error: How to Debug Missing Routes",
+    "markdown": "# 404 Error: How to Debug Missing Routes\n\nCheck your ingress rewrite rules.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "support.acme.freshdesk.com/support/solutions/articles/103-nginx-403",
+  "args": {
+   "baseUrl": "https://support.acme.freshdesk.com/support/solutions/articles/103-nginx-403"
+  },
+  "raw": "<!doctype html><html><head><title>How to fix 403 Forbidden errors in nginx</title></head><body><div class=\"article-content-wrapper\"><h1>How to fix 403 Forbidden errors in nginx</h1><p>Check directory permissions and index directive.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "freshdesk-portal",
+    "title": "How to fix 403 Forbidden errors in nginx",
+    "markdown": "# How to fix 403 Forbidden errors in nginx\n\nCheck directory permissions and index directive.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "support.acme.freshdesk.com/support/solutions/articles/105-http-error-codes",
+  "args": {
+   "baseUrl": "https://support.acme.freshdesk.com/support/solutions/articles/105-http-error-codes"
+  },
+  "raw": "<!doctype html><html><head><title>Common HTTP API Error Codes | Acme Docs</title></head><body><div class=\"article-content-wrapper\"><h1>Common HTTP API Error Codes</h1><p>Use this reference to diagnose API responses.</p><h2>403 Forbidden</h2><p>Your API token lacks the required scope.</p><h2>404 Not Found</h2><p>The requested resource ID does not exist.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "freshdesk-portal",
+    "title": "Common HTTP API Error Codes",
+    "markdown": "# Common HTTP API Error Codes\n\nUse this reference to diagnose API responses.\n\n## 403 Forbidden\n\nYour API token lacks the required scope.\n\n## 404 Not Found\n\nThe requested resource ID does not exist.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "support.acme.freshdesk.com/support/solutions/articles/123-fix-404",
+  "args": {
+   "baseUrl": "https://support.acme.freshdesk.com/support/solutions/articles/123-fix-404"
+  },
+  "raw": "<!doctype html><html><head><title>How to fix 404 Not Found errors</title></head><body><div class=\"article-main\"><p class=\"page-title\">How to fix 404 Not Found errors</p><div class=\"article-content-wrapper fw-content--single-article\"><p>Verify DNS CNAME settings.</p></div></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "freshdesk-portal",
+    "title": "How to fix 404 Not Found errors",
+    "markdown": "# How to fix 404 Not Found errors\n\nVerify DNS CNAME settings.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "support.claude.com/en/articles/999-forbidden",
+  "args": {
+   "baseUrl": "https://support.claude.com/en/articles/999-forbidden"
+  },
+  "raw": "<!doctype html><html><head><title>403 Forbidden</title></head><body><article class=\"DocsArticle_body\"><h1>403 Forbidden</h1><p>You do not have access.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.claude.com/en/articles/999999999-missing",
+  "args": {
+   "baseUrl": "https://support.claude.com/en/articles/999999999-missing"
+  },
+  "raw": "<!doctype html><html><head><title>Page Not Found | Claude Help</title><script>window.__THEME__ = { articleClass: \"DocsArticle_container\" };</script></head><body><article><h1>Page Not Found</h1><p>We could not find the article you requested.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/995-missing",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/995-missing"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Support</title></head><body><div class=\"article-content-wrapper\"><p>Sorry, this page could not be found.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/996-missing",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/996-missing"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Support</title></head><body><div class=\"article-content-wrapper\"><p>We're sorry, we couldn't find that page.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/997-empty-h1",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/997-empty-h1"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Support</title></head><body><div class=\"article-content-wrapper\"><h1> </h1><h2>Page Not Found</h2><p>Missing article.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/999",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/999"
+  },
+  "raw": "<!doctype html><html><head><title>404 - Page Not Found | Acme Support</title><style>.article-content-wrapper { padding: 20px; }</style></head><body><article><h1>Page Not Found</h1><p>Sorry, we could not find that article.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/999 (2)",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/999"
+  },
+  "raw": "<!doctype html><html><head><title>Acme : Access Denied</title></head><body><div class=\"article-content-wrapper\"><p>Private.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/999 (3)",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/999"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Support</title></head><body><article><h1>Page Not Found</h1><p>Missing article.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/999-forbidden",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/999-forbidden"
+  },
+  "raw": "<!doctype html><html><head><title>403 Forbidden</title></head><body><div class=\"article-content-wrapper\"><p>You are not authorized to view this article.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/999-h2",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/999-h2"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Support</title></head><body><div class=\"article-content-wrapper\"><h2>Page Not Found</h2><p>The article you requested could not be found.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/999-restricted",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/999-restricted"
+  },
+  "raw": "<!doctype html><html><head><title>Acme Support</title></head><body><div class=\"article-content-wrapper\"><p>Sorry, you don't have permission to access this page.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.freshdesk.com/support/solutions/articles/999-svg",
+  "args": {
+   "baseUrl": "https://support.freshdesk.com/support/solutions/articles/999-svg"
+  },
+  "raw": "<!doctype html><html><head><svg><title>Logo</title></svg><title>Page Not Found | Acme</title></head><body><div class=\"article-content-wrapper\"><p>Missing article.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.knowledgeowl.com/help/iam-access-denied",
+  "args": {
+   "baseUrl": "https://support.knowledgeowl.com/help/iam-access-denied"
+  },
+  "raw": "<!doctype html><html><head><title>Access Denied: Troubleshooting IAM Roles</title></head><body class=\"hg-site\"><h1 class=\"hg-article-title\">Access Denied: Troubleshooting IAM Roles</h1><div class=\"hg-article-body\"><p>Attach the sts:AssumeRole policy.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "kb-platform-pack",
+    "title": "Access Denied: Troubleshooting IAM Roles",
+    "markdown": "# Access Denied: Troubleshooting IAM Roles\n\nAttach the sts:AssumeRole policy.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "support.knowledgeowl.com/help/missing-article",
+  "args": {
+   "baseUrl": "https://support.knowledgeowl.com/help/missing-article"
+  },
+  "raw": "<!doctype html><html><head><title>404 - Page Not Found | Acme Support</title><style>.hg-article-body { display: block; }</style></head><body class=\"hg-site\"><div class=\"hg-article-body\"><p>The article you requested could not be found.</p></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "support.knowledgeowl.com/help/s3-access-denied",
+  "args": {
+   "baseUrl": "https://support.knowledgeowl.com/help/s3-access-denied"
+  },
+  "raw": "<!doctype html><html><head><title>Troubleshooting Access Denied in S3</title></head><body class=\"hg-site\"><h1 class=\"hg-article-title\">Troubleshooting Access Denied in S3</h1><div class=\"hg-article-body\"><p>Check IAM bucket policies.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "kb-platform-pack",
+    "title": "Troubleshooting Access Denied in S3",
+    "markdown": "# Troubleshooting Access Denied in S3\n\nCheck IAM bucket policies.",
+    "returned": 0
+   }
+  }
+ },
+ {
+  "name": "support.servicenow.com/kb",
+  "args": {
+   "baseUrl": "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB999999999"
+  },
+  "raw": "<!doctype html><html ng-app=\"sn.$sp\"><head><title>Knowledge Article View - Now Support Portal</title></head><body><div>Loading...</div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "tartinebakery.com",
+  "args": {
+   "baseUrl": "https://tartinebakery.com/"
+  },
+  "raw": "<!doctype html><html><head><title>Tartine Bakery</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Restaurant\",\"name\":\"Tartine Bakery\",\"servesCuisine\":\"Bakery\"}</script></head><body><h1>Tartine</h1></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "techblog.example.com/reviews/top-helpdesks",
+  "args": {
+   "baseUrl": "https://techblog.example.com/reviews/top-helpdesks"
+  },
+  "raw": "<!doctype html><html><head><title>Helpdesk Review</title></head><body><article><h1>Top 5 Helpdesks</h1><p>Compare <a href=\"https://www.freshdesk.com\">freshdesk.com</a> with others.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "tools.example.org/tar-gz-info",
+  "args": {
+   "baseUrl": "https://tools.example.org/tar-gz-info"
+  },
+  "raw": "<!doctype html><html><head><title>Archive</title></head><body><div class=\"tar-gz-box\"><p>Compressed tar.gz archives.</p><ul><li>tar.gz</li></ul></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "ui.example.org/events",
+  "args": {
+   "baseUrl": "https://ui.example.org/events"
+  },
+  "raw": "<!doctype html><html><head><title>Grid Events</title></head><body><div class=\"gridevent-panel\"><p>Handle validevent and avoidevent callbacks.</p><ul><li>onClick</li></ul></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "usacycling.sport80.com/pub/e_locator/events/find",
+  "args": {
+   "baseUrl": "https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today"
+  },
+  "raw": "<!doctype html><html><head><title>Events</title></head><body><div id=\"app\" data-page=\"{&quot;component&quot;:&quot;Public/EventLocator/FindEventsPage&quot;,&quot;props&quot;:{&quot;_shared&quot;:{&quot;subdomain_data&quot;:{&quot;name&quot;:&quot;USA Cycling&quot;}},&quot;title&quot;:&quot;Events&quot;,&quot;result_count&quot;:56,&quot;events&quot;:[{&quot;id&quot;:&quot;15104&quot;,&quot;name&quot;:&quot;Sunshine State Criterium&quot;,&quot;location&quot;:&quot;Hypoluxo, FL&quot;,&quot;date&quot;:{&quot;month&quot;:&quot;Feb&quot;,&quot;day&quot;:&quot;22&quot;,&quot;year&quot;:&quot;2026&quot;}}]}}\"></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "bikereg-usacycling",
+    "title": "USA Cycling Events",
+    "markdown": "# USA Cycling Events\n\n- **Organization**: USA Cycling\n- **Platform**: Sport80 Inertia\n- **View**: `Public/EventLocator/FindEventsPage`\n- **Result Count**: 56\n- **Source**: https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today\n\n## Events\n\n| Event | Date | Location |\n|---|---|---|\n| Sunshine State Criterium | Feb 22 2026 | Hypoluxo, FL |",
+    "records": [
+     {
+      "date": "Feb 22 2026",
+      "location": "Hypoluxo, FL",
+      "name": "Sunshine State Criterium"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "uscode.house.gov/view.xhtml",
+  "args": {
+   "baseUrl": "https://uscode.house.gov/view.xhtml?req=missing"
+  },
+  "raw": "<!doctype html><html><head><title>Page Not Found - US Code</title></head><body><div id=\"content\"></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "wiki.custom.example.com/display/ENG/Runbook",
+  "args": {
+   "baseUrl": "https://wiki.custom.example.com/display/ENG/Runbook"
+  },
+  "raw": "<!doctype html><html><head><title>Runbook</title><!-- legacy <style> --></head><body><div class=\"wiki-content\"><h1>Runbook</h1><p>Real Confluence KB content.</p></div></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "confluence-public",
+    "title": "Runbook",
+    "markdown": "# Runbook\n\nReal Confluence KB content."
+   }
+  }
+ },
+ {
+  "name": "woo.example.com/shop/trail-boots",
+  "args": {
+   "baseUrl": "https://woo.example.com/shop/trail-boots/"
+  },
+  "raw": "<!doctype html><html><head><title>Trail Boots</title><script async src=\"https://static.klaviyo.com/onsite/js/AbCdEf/klaviyo.js?company_id=AbCdEf\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":[\"Thing\",\"Product\"],\"name\":\"Trail Boots\",\"offers\":{\"@type\":\"Offer\",\"price\":\"120.00\",\"priceCurrency\":\"USD\"}}</script></head><body class=\"woocommerce-page single-product\"><h1>Trail Boots</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "woocommerce",
+    "title": "Trail Boots",
+    "markdown": "# Trail Boots\n\n- **Price**: USD 120.00",
+    "links": [
+     "https://woo.example.com/shop/trail-boots/"
+    ],
+    "records": [
+     {
+      "handle": "trail-boots",
+      "images": [],
+      "options": [],
+      "origin": "https://woo.example.com",
+      "platform": "woocommerce",
+      "productId": "trail-boots",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "Trail Boots",
+      "updatedAt": null,
+      "url": "https://woo.example.com/shop/trail-boots/",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 120,
+        "sku": null,
+        "title": null,
+        "variantId": "trail-boots"
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.ceramics.example.com/product/ceramic-mug/12",
+  "args": {
+   "baseUrl": "https://www.ceramics.example.com/product/ceramic-mug/12"
+  },
+  "raw": "<!doctype html><html><head><title>Ceramic Mug</title></head><body><!--square-online-featureflags--><div id=\"app\"></div><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\":{\"merchant_id\":\"M998\",\"currency\":\"USD\",\"store_mode\":\"pickup\",\"accepting_orders\":true},\"commerceLinks\":{\"categories\":{\"1\":{\"name\":\"Ceramics\",\"site_link\":\"https://www.ceramics.example.com/shop/ceramics/1\"}}}};</script></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "square-online",
+    "title": "Ceramic Mug",
+    "markdown": "# Ceramic Mug\n\n- **Currency**: `USD`\n- **Store Mode**: pickup\n- **Accepting Orders**: Yes\n\n## Store Categories\n- [Ceramics](https://www.ceramics.example.com/shop/ceramics/1)",
+    "records": [
+     {
+      "handle": "ceramic mug",
+      "images": [],
+      "options": [],
+      "origin": "https://www.ceramics.example.com",
+      "platform": "square-online",
+      "productId": "M998",
+      "productType": null,
+      "publishedAt": null,
+      "tags": null,
+      "title": "Ceramic Mug",
+      "updatedAt": null,
+      "url": "https://www.ceramics.example.com/product/ceramic-mug/12",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": null,
+        "sku": null,
+        "title": "Ceramic Mug",
+        "variantId": "M998"
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.cisa.gov/known-exploited-vulnerabilities-catalog",
+  "args": {
+   "baseUrl": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+  },
+  "raw": "<!doctype html><html><head><title>Known Exploited Vulnerabilities Catalog | CISA</title></head><body><main><h1>Known Exploited Vulnerabilities Catalog</h1><p>CVE-2024-3094 Tukaani XZ Utils vulnerability.</p></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "cisa-kev",
+    "title": "Known Exploited Vulnerabilities Catalog",
+    "markdown": "# Known Exploited Vulnerabilities Catalog\n\nCVE-2024-3094 Tukaani XZ Utils vulnerability."
+   }
+  }
+ },
+ {
+  "name": "www.cisa.gov/news-events/ics-advisories/icsa-26-328-01",
+  "args": {
+   "baseUrl": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01"
+  },
+  "raw": "<!doctype html><html><head><title>ICSA-26-328-01 | CISA</title></head><body><main><h1>ICSA-26-328-01 Example PLC</h1><p>CVE-2026-41001 affects industrial controllers.</p></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "cisa-advisories-ics",
+    "title": "ICSA-26-328-01 Example PLC",
+    "markdown": "# ICSA-26-328-01 Example PLC\n\n- **CVEs Referenced**: `CVE-2026-41001`\n\n# ICSA-26-328-01 Example PLC\n\nCVE-2026-41001 affects industrial controllers.",
+    "records": [
+     {
+      "cves": [
+       "CVE-2026-41001"
+      ],
+      "title": "ICSA-26-328-01 Example PLC",
+      "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.continental-tires.com/products/bicycle/tires/grand-prix-5000",
+  "args": {
+   "baseUrl": "https://www.continental-tires.com/products/bicycle/tires/grand-prix-5000/"
+  },
+  "raw": "<!doctype html><html><head><title>Grand Prix 5000 - Continental</title></head><body><main>\n    <h1>Continental Grand Prix 5000</h1>\n    <p>Part codes 25-145, 96-160, and 40-700 must not parse as ETRTO. Available in 700 x 28C, 120 TPI, BlackChili Compound, Foldable bead, Tubeless Ready (TR).</p>\n    <table><thead><tr><th>Size</th><th>ETRTO</th><th>Weight</th></tr></thead><tbody>\n      <tr><td>700x28C</td><td>28-622</td><td>235 g</td></tr>\n      <tr><td>700x32C</td><td>32-622</td><td>290 g</td></tr>\n    </tbody></table>\n  </main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "bicycle-tire-specs",
+    "title": "Continental Grand Prix 5000",
+    "markdown": "# Continental Grand Prix 5000\n\n- **ETRTO (ISO 5775)**: 28-622, 32-622\n- **Wheel / Tire Sizes**: 700 x 28C, 700x28C, 700x32C\n- **TPI**: 120\n- **Compound**: BlackChili\n- **Bead**: Foldable\n- **Tubeless**: Tubeless Ready, TR\n- **Weights**: 235, 290\n\n## Size & Spec Tables\n\n| Size | ETRTO | Weight |\n| --- | --- | --- |\n| 700x28C | 28-622 | 235 g |\n| 700x32C | 32-622 | 290 g |",
+    "links": [
+     "https://www.continental-tires.com/products/bicycle/tires/grand-prix-5000/"
+    ],
+    "records": [
+     {
+      "beads": [
+       "Foldable"
+      ],
+      "compounds": [
+       "BlackChili"
+      ],
+      "etrtoSizes": [
+       "28-622",
+       "32-622"
+      ],
+      "source": "bicycle-tire-specs",
+      "tireSizes": [
+       "700 x 28C",
+       "700x28C",
+       "700x32C"
+      ],
+      "title": "Continental Grand Prix 5000",
+      "tpi": [
+       "120"
+      ],
+      "tubeless": [
+       "Tubeless Ready",
+       "TR"
+      ],
+      "url": "https://www.continental-tires.com/products/bicycle/tires/grand-prix-5000/"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.cpsc.gov/Recalls/2027/Cipton-Recalls-Bicycle-Helmets",
+  "args": {
+   "baseUrl": "https://www.cpsc.gov/Recalls/2027/Cipton-Recalls-Bicycle-Helmets"
+  },
+  "raw": "<!doctype html><html><head><title>Cipton Recalls Bicycle Helmets | CPSC.gov</title></head><body><main><h1>Cipton Recalls Bicycle Helmets</h1><p>Recall Number: 24-123</p><p>Consumers should stop using the helmets immediately due to impact hazard.</p></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "cpsc-recalls",
+    "title": "Cipton Recalls Bicycle Helmets",
+    "markdown": "# Cipton Recalls Bicycle Helmets\n\n- **Recall Number**: `24-123`\n\nRecall Number: 24-123\n\nConsumers should stop using the helmets immediately due to impact hazard."
+   }
+  }
+ },
+ {
+  "name": "www.cve.org/CVERecord",
+  "args": {
+   "baseUrl": "https://www.cve.org/CVERecord?id=CVE-2024-3094"
+  },
+  "raw": "<!doctype html><html><head><title>CVE Record</title></head><body><div id=\"app\"></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.depop.com/products/cyclist-vintage-jersey",
+  "args": {
+   "baseUrl": "https://www.depop.com/products/cyclist-vintage-jersey/"
+  },
+  "raw": "<!doctype html><html><head><title>Vintage Cycling Jersey | Depop</title>\n    <script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Vintage Cycling Jersey\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Castelli\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"65.00\",\"priceCurrency\":\"USD\"}}</script>\n    </head><body><main><h1>Vintage Cycling Jersey</h1><p>Medium size Italian wool jersey.</p></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "peer-resale-fashion",
+    "title": "Vintage Cycling Jersey",
+    "markdown": "# Vintage Cycling Jersey\n\n- **Brand**: Castelli\n- **Price**: 65.00 USD",
+    "records": [
+     {
+      "brand": "Castelli",
+      "currency": "USD",
+      "price": "65.00",
+      "title": "Vintage Cycling Jersey"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.eventbrite.com/e/tech-meetup-123456",
+  "args": {
+   "baseUrl": "https://www.eventbrite.com/e/tech-meetup-123456"
+  },
+  "raw": "<!doctype html><html><head><title>Event</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Event\",\"name\":\"Tech Meetup\",\"startDate\":\"2026-12-15T18:00:00Z\"}</script></head><body><h1>Tech Meetup</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "eventbrite",
+    "title": "Tech Meetup",
+    "publishedTime": "2026-12-15T18:00:00Z",
+    "markdown": "# Tech Meetup\n\n- **Type**: Event\n- **Start**: 2026-12-15T18:00:00Z",
+    "links": [
+     "https://www.eventbrite.com/e/tech-meetup-123456"
+    ],
+    "records": [
+     {
+      "eventType": "Event",
+      "name": "Tech Meetup",
+      "source": "eventbrite",
+      "startDate": "2026-12-15T18:00:00Z",
+      "url": "https://www.eventbrite.com/e/tech-meetup-123456"
+     }
+    ],
+    "total": 1,
+    "returned": 1,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "www.facebook.com/marketplace/sanfrancisco/bicycles",
+  "args": {
+   "baseUrl": "https://www.facebook.com/marketplace/sanfrancisco/bicycles"
+  },
+  "raw": "<!doctype html><html><head><title>Bicycles | Facebook Marketplace</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Facebook Marketplace\"}</script></head><body><noscript>Please enable JavaScript.</noscript><div id=\"mount_0_0\"></div></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.governmentjobs.com/careers/city/jobs/123",
+  "args": {
+   "baseUrl": "https://www.governmentjobs.com/careers/city/jobs/123"
+  },
+  "raw": "<html><body><h1>Engineer</h1><main><p>Job posting content that is long enough to extract normally.</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.healthdata.gov/dataset/my-dataset",
+  "args": {
+   "baseUrl": "https://www.healthdata.gov/dataset/my-dataset"
+  },
+  "raw": "<!doctype html><html><head><title>Dataset - DKAN</title><script type=\"application/ld+json\">{\"@type\":\"Dataset\",\"name\":\"Medicaid Rebate\",\"description\":\"Dataset summary.\"}</script></head><body><h1>Medicaid Rebate</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-dataset",
+    "title": "Medicaid Rebate",
+    "description": "Dataset summary.",
+    "markdown": "# Medicaid Rebate\n\n- **Schema Type**: Dataset\n\nDataset summary."
+   }
+  }
+ },
+ {
+  "name": "www.henryrose.com/products/the-layering-collection",
+  "args": {
+   "baseUrl": "https://www.henryrose.com/products/the-layering-collection"
+  },
+  "raw": "<!doctype html><html><head><title>The Layering Collection | Henry Rose</title><script src=\"https://cdn.shopify.com/s/files/1/app.js\"></script><script async src=\"https://static.klaviyo.com/onsite/js/QwhQKT/klaviyo.js?company_id=QwhQKT\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"The Layering Collection\",\"offers\":{\"@type\":\"Offer\",\"price\":\"45.00\",\"priceCurrency\":\"USD\"}}</script></head><body><h1>The Layering Collection</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "shopify",
+    "title": "The Layering Collection",
+    "markdown": "# The Layering Collection\n\n## Pricing & Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| The Layering Collection | - | USD 45.00 | - |",
+    "records": [
+     {
+      "descriptionText": "",
+      "handle": "the-layering-collection",
+      "images": [],
+      "options": [],
+      "origin": "https://www.henryrose.com",
+      "platform": "shopify",
+      "productId": "the-layering-collection",
+      "productType": null,
+      "publishedAt": null,
+      "tags": [],
+      "title": "The Layering Collection",
+      "updatedAt": null,
+      "url": "https://www.henryrose.com/products/the-layering-collection",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": 45,
+        "sku": null,
+        "title": null,
+        "variantId": ""
+       }
+      ],
+      "vendor": null
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137",
+  "args": {
+   "baseUrl": "https://www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137"
+  },
+  "raw": "<!doctype html><html><head><title>Power Tools</title></head><body><h1>Power Tools</h1><p>No Product JSON-LD present.</p></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.hondaofseattle.com/vdp/accord",
+  "args": {
+   "baseUrl": "https://www.hondaofseattle.com/vdp/accord"
+  },
+  "raw": "<!doctype html><html><head><title>2024 Honda Accord</title><script type=\"application/ld+json\">{\"@type\":[\"Product\",\"Car\"],\"name\":\"2024 Honda Accord\",\"vehicleIdentificationNumber\":\"1HGCV1F30RA000123\",\"brand\":\"Honda\",\"model\":\"Accord\",\"vehicleModelDate\":\"2024\"}</script></head><body><h1>2024 Honda Accord</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "schema-vehicle",
+    "title": "2024 Honda Accord",
+    "markdown": "# 2024 Honda Accord\n\n- **Schema Type**: Car\n- **VIN**: `1HGCV1F30RA000123`\n- **Make**: Honda\n- **Model**: Accord\n- **Year**: 2024",
+    "records": [
+     {
+      "kind": "Vehicle",
+      "make": "Honda",
+      "model": "Accord",
+      "name": "2024 Honda Accord",
+      "schemaType": "Car",
+      "vin": "1HGCV1F30RA000123",
+      "year": "2024"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.hubspot.com/nonexistent-page-999",
+  "args": {
+   "baseUrl": "https://www.hubspot.com/nonexistent-page-999"
+  },
+  "raw": "<!doctype html><html><head><title></title><meta name=\"generator\" content=\"HubSpot\"><script>var hsVars = { page_id: 0 };</script></head><body><main><p>No view mapper</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.lowes.com/pd/drill/12345",
+  "args": {
+   "baseUrl": "https://www.lowes.com/pd/drill/12345"
+  },
+  "raw": "<html><head><title>Drill</title><script type=\"application/ld+json\">{\"@type\":\"WebPage\",\"name\":\"Drill\"}</script></head><body><h1>Drill</h1></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.medrxiv.org/content/10.1101/2020.05.28.20116129v1",
+  "args": {
+   "baseUrl": "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1"
+  },
+  "raw": "<!doctype html><html><head><title>medRxiv Preprint</title><meta name=\"citation_title\" content=\"Clinical Trial Analysis\"><meta name=\"citation_doi\" content=\"10.1101/2020.05.28.20116129\"><meta name=\"citation_author\" content=\"Jane Doe\"></head><body><main><h1>Clinical Trial Analysis</h1><div class=\"section abstract\"><p>Detailed clinical trial study abstract and findings across cohorts.</p></div></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "biorxiv-medrxiv",
+    "title": "Clinical Trial Analysis",
+    "description": "Detailed clinical trial study abstract and findings across cohorts.",
+    "author": "Jane Doe",
+    "markdown": "# Clinical Trial Analysis\n\n- **Authors**: Jane Doe\n- **DOI**: `10.1101/2020.05.28.20116129`\n\n## Abstract\n\nDetailed clinical trial study abstract and findings across cohorts.",
+    "links": [
+     "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1",
+     "https://doi.org/10.1101/2020.05.28.20116129"
+    ],
+    "records": [
+     {
+      "authors": [
+       "Jane Doe"
+      ],
+      "doi": "10.1101/2020.05.28.20116129",
+      "source": "biorxiv-medrxiv",
+      "title": "Clinical Trial Analysis",
+      "url": "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1"
+     }
+    ],
+    "total": 1,
+    "returned": 1
+   }
+  }
+ },
+ {
+  "name": "www.paycomonline.net/v4/ats/web.php/jobs",
+  "args": {
+   "baseUrl": "https://www.paycomonline.net/v4/ats/web.php/jobs"
+  },
+  "raw": "<html><body><h1>Engineer</h1><main><p>Job posting content that is long enough to extract normally.</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.pessosices.com/product/ice-cream-gelato/92",
+  "args": {
+   "baseUrl": "https://www.pessosices.com/product/ice-cream-gelato/92"
+  },
+  "raw": "<!doctype html><html><head><title>Gelato</title><meta property=\"og:site_name\" content=\"Pesso's Ices\"></head><body><!--square-online-featureflags--><div id=\"app\"></div><script>window.__BOOTSTRAP_STATE__ = {\"storeInfo\":{\"merchant_id\":\"M123\",\"currency\":\"USD\",\"store_mode\":\"pickup\",\"accepting_orders\":true},\"commerceLinks\":{\"categories\":{\"1\":{\"name\":\"Gelato\",\"site_link\":\"https://www.pessosices.com/shop/gelato/2\"}}}};</script></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "square-online",
+    "title": "Gelato",
+    "author": "Pesso's Ices",
+    "markdown": "# Gelato\n\n- **Store**: Pesso's Ices\n- **Currency**: `USD`\n- **Store Mode**: pickup\n- **Accepting Orders**: Yes\n\n## Store Categories\n- [Gelato](https://www.pessosices.com/shop/gelato/2)",
+    "records": [
+     {
+      "handle": "ice cream gelato",
+      "images": [],
+      "options": [],
+      "origin": "https://www.pessosices.com",
+      "platform": "square-online",
+      "productId": "M123",
+      "productType": null,
+      "publishedAt": null,
+      "tags": null,
+      "title": "Gelato",
+      "updatedAt": null,
+      "url": "https://www.pessosices.com/product/ice-cream-gelato/92",
+      "variants": [
+       {
+        "available": null,
+        "compareAt": null,
+        "currency": "USD",
+        "grams": null,
+        "image": null,
+        "options": [],
+        "price": null,
+        "sku": null,
+        "title": "Gelato",
+        "variantId": "M123"
+       }
+      ],
+      "vendor": "Pesso's Ices"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.saferproducts.gov/PublicSearch",
+  "args": {
+   "baseUrl": "https://www.saferproducts.gov/PublicSearch?Term=ebike"
+  },
+  "raw": "<!doctype html><html><head><title>Public Search - SaferProducts</title></head><body><main><h1>Public Incident Search Results</h1><table id=\"tableResultsRefresh\"><thead><tr><th>Report No</th><th>Product</th><th>Date</th></tr></thead><tbody><tr><td>20260401-12345</td><td>Class 2 E-Bike Battery</td><td>2026-04-01</td></tr></tbody></table></main></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "cpsc-ebike-incidents",
+    "title": "Public Incident Search Results",
+    "markdown": "# Public Incident Search Results\n\n## SaferProducts Incident Results\n\n| Report No | Product | Date |\n| --- | --- | --- |\n| 20260401-12345 | Class 2 E-Bike Battery | 2026-04-01 |",
+    "records": [
+     {
+      "Date": "2026-04-01",
+      "Product": "Class 2 E-Bike Battery",
+      "Report No": "20260401-12345"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.saferproducts.gov/PublicSearch (2)",
+  "args": {
+   "baseUrl": "https://www.saferproducts.gov/PublicSearch?Term=Hoverboards&handler=TermClick"
+  },
+  "raw": "<!doctype html><html><head><title>Public Search - SaferProducts</title></head><body><form id=\"searchForm\"><div id=\"tableResultsRefresh\"><table><tbody></tbody></table></div></form></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.samsclub.com/ip/tnt-fireworks-revolution-rumble/20020700393",
+  "args": {
+   "baseUrl": "https://www.samsclub.com/ip/tnt-fireworks-revolution-rumble/20020700393"
+  },
+  "raw": "<!doctype html><html><head><title>TNT Fireworks Revolution Rumble - Samsclub.com</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"TNT Fireworks Revolution Rumble\",\"sku\":\"20020700393\",\"gtin13\":\"027736055883\",\"brand\":{\"@type\":\"Brand\",\"name\":\"TNT Fireworks\"},\"description\":\"Assorted fireworks fountain pack.\",\"offers\":[{\"@type\":\"Offer\",\"price\":\"49.98\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}]}</script></head><body><h1>TNT Fireworks Revolution Rumble</h1><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"initialData\":{\"data\":{\"product\":{\"usItemId\":\"20020700393\",\"name\":\"TNT Fireworks Revolution Rumble\",\"brand\":\"TNT Fireworks\",\"upc\":\"027736055883\",\"availabilityStatus\":\"IN_STOCK\",\"priceInfo\":{\"currentPrice\":{\"price\":49.98,\"currencyUnit\":\"USD\"}}}}}}}}</script></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "costco-sams-club",
+    "title": "TNT Fireworks Revolution Rumble",
+    "description": "Assorted fireworks fountain pack.",
+    "markdown": "# TNT Fireworks Revolution Rumble\n\n- **Brand**: TNT Fireworks\n- **SKU**: 20020700393\n- **GTIN**: 027736055883\n- **Price**: 49.98 USD\n- **Availability**: InStock\n\n## Description\n\nAssorted fireworks fountain pack.",
+    "records": [
+     {
+      "availability": "InStock",
+      "brand": "TNT Fireworks",
+      "currency": "USD",
+      "gtin": "027736055883",
+      "price": "49.98",
+      "sku": "20020700393",
+      "title": "TNT Fireworks Revolution Rumble",
+      "url": "https://www.samsclub.com/ip/tnt-fireworks-revolution-rumble/20020700393"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.servicenow.com/blogs/2026/enterprise-ai.html",
+  "args": {
+   "baseUrl": "https://www.servicenow.com/blogs/2026/enterprise-ai.html"
+  },
+  "raw": "<!doctype html><html><head><title>Enterprise AI</title><script type=\"application/ld+json\">{\"@type\":\"Article\",\"headline\":\"Enterprise AI\",\"articleBody\":\"<p>Marketing blog.</p>\"}</script></head><body><article><h1>Enterprise AI</h1><p>Marketing blog.</p></article></body></html>",
+  "want": {
+   "ok": false
+  }
+ },
+ {
+  "name": "www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633",
+  "args": {
+   "baseUrl": "https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633"
+  },
+  "raw": "<!doctype html><html><head><title>SlideShare Rebrand Announcement Deck 2025</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"slideshow\":{\"id\":\"283262633\",\"title\":\"SlideShare Rebrand Announcement Deck 2025\",\"description\":\"Introducing the refreshed SlideShare experience for 2025.\",\"username\":\"slideshare\",\"totalSlides\":12,\"createdAt\":\"2025-10-01T12:00:00Z\",\"canonicalUrl\":\"https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633\",\"transcript\":\"Welcome to the new SlideShare\\nFaster discovery for presentations\"}}}}</script></head><body><h1>SlideShare Rebrand Announcement Deck 2025</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "slide-decks",
+    "title": "SlideShare Rebrand Announcement Deck 2025",
+    "description": "Introducing the refreshed SlideShare experience for 2025.",
+    "author": "slideshare",
+    "publishedTime": "2025-10-01",
+    "markdown": "# SlideShare Rebrand Announcement Deck 2025\n\n- **Author**: slideshare\n- **Total Slides**: 12\n- **Published**: 2025-10-01\n- **URL**: https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633\n\nIntroducing the refreshed SlideShare experience for 2025.\n\n## Transcript\n\n- **Slide 1**: Welcome to the new SlideShare\n- **Slide 2**: Faster discovery for presentations",
+    "links": [
+     "https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633"
+    ],
+    "records": [
+     {
+      "platform": "slideshare",
+      "slide": 1,
+      "source": "slide-decks",
+      "text": "Welcome to the new SlideShare"
+     },
+     {
+      "platform": "slideshare",
+      "slide": 2,
+      "source": "slide-decks",
+      "text": "Faster discovery for presentations"
+     }
+    ],
+    "total": 2,
+    "returned": 2,
+    "truncated": false
+   }
+  }
+ },
+ {
+  "name": "www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils",
+  "args": {
+   "baseUrl": "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076"
+  },
+  "raw": "<!doctype html><html><head><title>UAM Pullover Hoodie : Target</title><script type=\"application/ld&#x2B;json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Campus Lab Pullover Hoodie\",\"sku\":\"1000000076\",\"gtin12\":\"012345678905\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Campus Lab\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"44.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>Campus Lab Pullover Hoodie</h1></body></html>",
+  "want": {
+   "ok": true,
+   "result": {
+    "extractorId": "target",
+    "title": "Campus Lab Pullover Hoodie",
+    "markdown": "# Campus Lab Pullover Hoodie\n\n- **Brand**: Campus Lab\n- **TCIN**: 1000000076\n- **GTIN**: 012345678905\n- **Price**: 44.99 USD\n- **Availability**: InStock",
+    "records": [
+     {
+      "availability": "InStock",
+      "brand": "Campus Lab",
+      "currency": "USD",
+      "gtin": "012345678905",
+      "price": "44.99",
+      "tcin": "1000000076",
+      "title": "Campus Lab Pullover Hoodie",
+      "url": "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "www.workintexas.com/vosnet/jobdetails.aspx",
+  "args": {
+   "baseUrl": "https://www.workintexas.com/vosnet/jobdetails.aspx"
+  },
+  "raw": "<html><body><h1>Engineer</h1><main><p>Job posting content that is long enough to extract normally.</p></main></body></html>",
+  "want": {
+   "ok": false
+  }
+ }
+]

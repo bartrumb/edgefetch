@@ -161,7 +161,7 @@ function assertFilteredLive(res: { status: number; body: Record<string, unknown>
   assert.equal(md(res).includes('Sales Role Bravo'), false, `${label}: filtered output must drop non-matching records: ${md(res).slice(0, 400)}`);
 }
 
-test('L-01: a jsonFilter scrape is not served the cached unfiltered result (options R2 cache + META D1 lookup)', async (t) => {
+test('a filtered scrape is not served the unfiltered cached page', async (t) => {
   const dirs: string[] = [];
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001Sql }]);
   t.after(() => {
@@ -230,7 +230,7 @@ test('L-01: a jsonFilter scrape is not served the cached unfiltered result (opti
   assert.equal(md(repeat).includes('Sales Role Bravo'), false, `cached filtered result must stay filtered: ${md(repeat).slice(0, 400)}`);
 });
 
-test('L-01: a jsonFilter scrape with maxAgeMs: 0 and a stored ETag is not served by R5 304 revalidation', async (t) => {
+test('nor by a 304 for a stored ETag', async (t) => {
   const dirs: string[] = [];
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001Sql }]);
   t.after(() => {
@@ -267,7 +267,7 @@ test('L-01: a jsonFilter scrape with maxAgeMs: 0 and a stored ETag is not served
   assertFilteredLive(filtered, 'filtered (R5)');
 });
 
-test('L-01: scrapeOptionsHash includes the trimmed jsonFilter and is unchanged without one', async (t) => {
+test('the options hash contains the trimmed filter and is unchanged without one', async (t) => {
   const dirs: string[] = [];
   t.after(() => {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -305,7 +305,7 @@ test('L-01: scrapeOptionsHash includes the trimmed jsonFilter and is unchanged w
   assert.equal(platformPadded, platform, 'the filter is trimmed before hashing');
 });
 
-test('L-01: a filtered result is never returned to a later unfiltered (or differently filtered) request', async (t) => {
+test('a filtered result is not returned for another filter or none', async (t) => {
   const dirs: string[] = [];
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001Sql }]);
   t.after(() => {
@@ -352,7 +352,7 @@ test('L-01: a filtered result is never returned to a later unfiltered (or differ
   }
 });
 
-test('TS-6: ocrMode and pdfParserOpts affect scrapeOptionsHash and do not collide in options cache', async (t) => {
+test('OCR and PDF options are part of the options hash', async (t) => {
   const dirs: string[] = [];
   t.after(() => {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -490,7 +490,7 @@ function jsonOriginStub(url: string, body: string) {
   };
 }
 
-test('K2 (R8): scrape formats ["json"] returns JSON (jsonFilter keeps JSON), never Markdown', async (t) => {
+test('the json format returns JSON and never Markdown', async (t) => {
   const dirs: string[] = [];
   t.after(() => {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -527,7 +527,7 @@ test('K2 (R8): scrape formats ["json"] returns JSON (jsonFilter keeps JSON), nev
   assert.equal(filtered.body.chunks, undefined, 'Markdown record chunks are not returned with formats ["json"]');
 });
 
-test('K2 (R8): a JSON scrape stores the raw body as its own artifact; paging it raw and joining reproduces the bytes exactly', async (t) => {
+test('a JSON scrape stores the raw body, and its pages join to the same bytes', async (t) => {
   const dirs: string[] = [];
   t.after(() => {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -577,7 +577,7 @@ test('K2 (R8): a JSON scrape stores the raw body as its own artifact; paging it 
   assert.equal(jsonRes.body.jsonArtifactId, rawId);
 });
 
-test('K2 (R8): a JSON scrape into a collection still indexes its readable Markdown into FTS5 (raw artifact must not suppress it)', async (t) => {
+test('a JSON scrape into a collection still indexes readable text', async (t) => {
   const dirs: string[] = [];
   const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: search0001Sql }]);
   t.after(() => {

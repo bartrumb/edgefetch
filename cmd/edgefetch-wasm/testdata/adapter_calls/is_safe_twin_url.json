@@ -1,0 +1,29 @@
+[
+ {
+  "name": "vtex-merchant.example.com/api/catalog_system/pub/products/search",
+  "args": {
+   "url": "https://vtex-merchant.example.com/api/catalog_system/pub/products/search?fq=productId:1001"
+  },
+  "want": {
+   "ok": true
+  }
+ },
+ {
+  "name": "vtexshop.example.com/api/catalog_system/pub/products/search/bike/p",
+  "args": {
+   "url": "https://vtexshop.example.com/api/catalog_system/pub/products/search/bike/p"
+  },
+  "want": {
+   "ok": true
+  }
+ },
+ {
+  "name": "www.kay.com/occ/v2/electronics/products/V-238867701",
+  "args": {
+   "url": "https://www.kay.com/occ/v2/electronics/products/V-238867701?fields=FULL"
+  },
+  "want": {
+   "ok": true
+  }
+ }
+]

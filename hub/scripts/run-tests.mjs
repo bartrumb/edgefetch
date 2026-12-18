@@ -6,15 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { build, stop as stopEsbuild } from 'esbuild';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 import { createNodeWasmPlugin, createWorkerdWasmExternalPlugin } from './esbuild-wasm-plugin.mjs';
-import { buildWorkerdBundle } from '../test/e2e-wave2/harness.mjs';
+import { buildWorkerdBundle } from '../test/e2e/harness.mjs';
 import { collectAndPrintCoverage } from './v8-coverage.mjs';
 import { printSlowest, runTestFiles } from './run-test-files.mjs';
 
 const args = process.argv.slice(2);
 const coverageEnabled = args.includes('--coverage') || process.env.EDGEFETCH_COVERAGE === '1';
 const includeSdk = args.includes('--include-sdk');
-const wave2Only = args.includes('--wave2-only');
-const includeWave2 = wave2Only || args.includes('--wave2') || args.includes('--include-wave2') || process.env.EDGEFETCH_E2E_WAVE2 === '1';
+const e2eOnly = args.includes('--e2e-only');
+const includeE2e = e2eOnly || args.includes('--include-e2e') || process.env.EDGEFETCH_E2E === '1';
 const jsonArg = args.find((a) => a.startsWith('--coverage-json='));
 const jsonOutPath = jsonArg ? jsonArg.slice('--coverage-json='.length) : process.env.EDGEFETCH_COVERAGE_JSON || null;
 const filterArg = args.find((a) => a.startsWith('--filter='));
@@ -95,9 +95,8 @@ const suiteSpecs = [
   ['test/telemetry-openapi-traces.test.ts', 'telemetry-openapi-traces.test.mjs'],
   ['test/otel-crawl-problem.test.ts', 'otel-crawl-problem.test.mjs'],
   ['test/wasm-memory-budget.test.ts', 'wasm-memory-budget.test.mjs'],
-  ['test/m7-core-regressions.test.ts', 'm7-core-regressions.test.mjs'],
   ['test/schema-software-app-header.test.ts', 'schema-software-app-header.test.mjs'],
-  ['test/sweep-fixes.test.ts', 'sweep-fixes.test.mjs'],
+  ['test/adapter-source-failures.test.ts', 'adapter-source-failures.test.mjs'],
   ['test/node-tokens.test.ts', 'node-tokens.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
@@ -108,56 +107,20 @@ const suiteSpecs = [
   ['test/challenge-final.test.ts', 'challenge-final.test.mjs'],
   ['test/twin-not-found.test.ts', 'twin-not-found.test.mjs'],
   ['test/artifact-set.test.ts', 'artifact-set.test.mjs'],
-  ['test/adapter-dsl-batch36.test.ts', 'adapter-dsl-batch36.test.mjs'],
-  ['test/adapter-dsl-batch37.test.ts', 'adapter-dsl-batch37.test.mjs'],
-  ['test/adapter-dsl-batch38.test.ts', 'adapter-dsl-batch38.test.mjs'],
-  ['test/adapter-dsl-batch39.test.ts', 'adapter-dsl-batch39.test.mjs'],
-  ['test/adapter-dsl-batch40.test.ts', 'adapter-dsl-batch40.test.mjs'],
-  ['test/adapter-dsl-batch41.test.ts', 'adapter-dsl-batch41.test.mjs'],
-  ['test/adapter-dsl-batch42.test.ts', 'adapter-dsl-batch42.test.mjs'],
   ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],
   ['test/adapter-dsl-date-layouts.test.ts', 'adapter-dsl-date-layouts.test.mjs'],
   ['test/adapter-dsl-page-state-primitives.test.ts', 'adapter-dsl-page-state-primitives.test.mjs'],
   ['test/adapter-dsl-record-objects.test.ts', 'adapter-dsl-record-objects.test.mjs'],
   ['test/adapter-dsl-rich-text-split-primitives.test.ts', 'adapter-dsl-rich-text-split-primitives.test.mjs'],
   ['test/scrape-chunks-inline-cap.test.ts', 'scrape-chunks-inline-cap.test.mjs'],
-  ['test/m2-adapters.test.ts', 'm2-adapters.test.mjs'],
-  ['test/m3-adapters.test.ts', 'm3-adapters.test.mjs'],
-  ['test/m4-adapters.test.ts', 'm4-adapters.test.mjs'],
-  ['test/wave2a-guardrails.test.ts', 'wave2a-guardrails.test.mjs'],
-  ['test/wave2a-multipliers.test.ts', 'wave2a-multipliers.test.mjs'],
-  ['test/wave2b-commerce.test.ts', 'wave2b-commerce.test.mjs'],
-  ['test/wave2b-search-reviews-locators.test.ts', 'wave2b-search-reviews-locators.test.mjs'],
-  ['test/wave2b-cycling.test.ts', 'wave2b-cycling.test.mjs'],
-  ['test/wave2b-help-centers.test.ts', 'wave2b-help-centers.test.mjs'],
-  ['test/wave2b-communities.test.ts', 'wave2b-communities.test.mjs'],
-  ['test/wave2b-status-changelog-cms.test.ts', 'wave2b-status-changelog-cms.test.mjs'],
-  ['test/wave2c-law.test.ts', 'wave2c-law.test.mjs'],
-  ['test/wave2c-money.test.ts', 'wave2c-money.test.mjs'],
-  ['test/wave2c-econ.test.ts', 'wave2c-econ.test.mjs'],
-  ['test/wave2c-health-transport.test.ts', 'wave2c-health-transport.test.mjs'],
-  ['test/wave2c-science.test.ts', 'wave2c-science.test.mjs'],
-  ['test/wave2c-ip-archives.test.ts', 'wave2c-ip-archives.test.mjs'],
-  ['test/wave2d-retail.test.ts', 'wave2d-retail.test.mjs'],
-  ['test/wave2d-media-video.test.ts', 'wave2d-media-video.test.mjs'],
-  ['test/wave2d-jobs.test.ts', 'wave2d-jobs.test.mjs'],
   ['test/jobs-coverage.test.ts', 'jobs-coverage.test.mjs'],
   ['test/jobs-company-resolver.test.ts', 'jobs-company-resolver.test.mjs'],
   ['test/jobs-search-backend.test.ts', 'jobs-search-backend.test.mjs'],
   ['test/jobs-fallback-search.test.ts', 'jobs-fallback-search.test.mjs'],
   ['test/jobs-strictpay-unenriched.test.ts', 'jobs-strictpay-unenriched.test.mjs'],
-  ['test/wave2d-dev.test.ts', 'wave2d-dev.test.mjs'],
-  ['test/wave2d-local.test.ts', 'wave2d-local.test.mjs'],
-  ['test/wave2d-sports-misc.test.ts', 'wave2d-sports-misc.test.mjs'],
-  ['test/wave3-b1-gov-edu-jobs.test.ts', 'wave3-b1-gov-edu-jobs.test.mjs'],
-  ['test/wave3-b2-schema-community-store.test.ts', 'wave3-b2-schema-community-store.test.mjs'],
-  ['test/wave3-b3-trade-regulators.test.ts', 'wave3-b3-trade-regulators.test.mjs'],
-  ['test/wave3-b4-research-security-dev.test.ts', 'wave3-b4-research-security-dev.test.mjs'],
-  ['test/wave3-b5-cycling-resale.test.ts', 'wave3-b5-cycling-resale.test.mjs'],
-  ['test/wave3-b6-gtin-media-finance-social.test.ts', 'wave3-b6-gtin-media-finance-social.test.mjs'],
-  ['test/mcp-part2-wave2e.test.ts', 'mcp-part2-wave2e.test.mjs'],
-  ['test/wave2-visibility-schema-where.test.ts', 'wave2-visibility-schema-where.test.mjs'],
-  ['test/wave2-security-fixes.test.ts', 'wave2-security-fixes.test.mjs'],
+  ['test/adapter-pipeline.test.ts', 'adapter-pipeline.test.mjs'],
+  ['test/keyed-adapters.test.ts', 'keyed-adapters.test.mjs'],
+  ['test/mcp-connections.test.ts', 'mcp-connections.test.mjs'],
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
   ['test/route-gates.test.ts', 'route-gates.test.mjs'],
   ['test/hub-policy-integration.test.ts', 'hub-policy-integration.test.mjs'],
@@ -175,11 +138,36 @@ const suiteSpecs = [
   ['test/mcp-session-redeploy.test.ts', 'mcp-session-redeploy.test.mjs'],
   ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
   ['test/template-prompt-injection-guard.test.ts', 'template-prompt-injection-guard.test.mjs'],
-  ['test/part-c-compiler-schema-tooling.test.ts', 'part-c-compiler-schema-tooling.test.mjs'],
-  ['test/part-e-fleet-wasm-parity.test.ts', 'part-e-fleet-wasm-parity.test.mjs'],
+  ['test/adapter-tooling.test.ts', 'adapter-tooling.test.mjs'],
+  ['test/fleet-plan-and-site-stats.test.ts', 'fleet-plan-and-site-stats.test.mjs'],
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
   ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
   ['test/superlinear-check.test.ts', 'superlinear-check.test.mjs'],
+  ['test/adapter-dsl-validation-cases.test.ts', 'adapter-dsl-validation-cases.test.mjs'],
+  ['test/adapter-politeness.test.ts', 'adapter-politeness.test.mjs'],
+  ['test/adapter-request-forwarding.test.ts', 'adapter-request-forwarding.test.mjs'],
+  ['test/compiler-errors-and-schema.test.ts', 'compiler-errors-and-schema.test.mjs'],
+  ['test/error-pages-and-budgets.test.ts', 'error-pages-and-budgets.test.mjs'],
+  ['test/fetch-decoding-and-retries.test.ts', 'fetch-decoding-and-retries.test.mjs'],
+  ['test/fetch-fallbacks.test.ts', 'fetch-fallbacks.test.mjs'],
+  ['test/large-adapter-pages.test.ts', 'large-adapter-pages.test.mjs'],
+  ['test/markdown-link-injection.test.ts', 'markdown-link-injection.test.mjs'],
+  ['test/markup-neutralization.test.ts', 'markup-neutralization.test.mjs'],
+  ['test/mcp-community-servers.test.ts', 'mcp-community-servers.test.mjs'],
+  ['test/nostr-relay.test.ts', 'nostr-relay.test.mjs'],
+  ['test/official-api-keys.test.ts', 'official-api-keys.test.mjs'],
+  ['test/official-api-requests.test.ts', 'official-api-requests.test.mjs'],
+  ['test/page-companion-fetches.test.ts', 'page-companion-fetches.test.mjs'],
+  ['test/page-key-twins.test.ts', 'page-key-twins.test.mjs'],
+  ['test/private-data-isolation.test.ts', 'private-data-isolation.test.mjs'],
+  ['test/request-guards.test.ts', 'request-guards.test.mjs'],
+  ['test/response-privacy-headers.test.ts', 'response-privacy-headers.test.mjs'],
+  ['test/scrape-cache-consistency.test.ts', 'scrape-cache-consistency.test.mjs'],
+  ['test/scrape-content-fallbacks.test.ts', 'scrape-content-fallbacks.test.mjs'],
+  ['test/session-cookie-rejection.test.ts', 'session-cookie-rejection.test.mjs'],
+  ['test/store-companion-fetches.test.ts', 'store-companion-fetches.test.mjs'],
+  ['test/structured-content-precedence.test.ts', 'structured-content-precedence.test.mjs'],
+  ['test/twin-redirect-trust.test.ts', 'twin-redirect-trust.test.mjs'],
   ['test/unused-code.test.ts', 'unused-code.test.mjs'],
 ];
 
@@ -193,49 +181,49 @@ if (unlisted.length > 0) {
 }
 
 try {
-  // Wave 2 adapter suites run as their own pass after the core suites: run together, the extra parallel CPU load
-  // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners. The adapter-dsl
-  // suites run there for the same reason (R11-M10's 100ms budget measured 122ms beside them).
-  const isAdapterSuite = (outName) =>
-    outName.startsWith('wave2') ||
-    outName.startsWith('wave3') ||
-    outName.startsWith('adapter-dsl-') ||
-    outName === 'mcp-part2-wave2e.test.mjs';
-  // security-audit and sanitizer-extraction hold unscaled wall-clock budgets and O(N) scaling ratios (SEC-AUDIT-5 M4:
-  // 350ms for 40k unclosed tags; R7-PI: 2 MiB within 16x of 256 KiB). Beside the other core files, test-file
-  // parallelism on a 4-vCPU runner moved M4's best-of-5 between ~300ms and ~460ms for the same commit and pushed R7-PI
-  // to 16.06x on an unchanged scanner, so they run one file at a time in their own pass. Budgets are unchanged.
-  // The wave3 b4/b5/b6 adapter suites hold the same kind of unscaled budget (h1+unclosed-div-100k < 75ms): inside the
-  // 6-wide adapter pass a runner measured 76.3ms for unchanged code, so they join the one-at-a-time pass too.
+  // The adapter suites are CPU-heavy, so they run as their own pass after the core suites: run together, the extra load
+  // pushed the core files' wall-clock budgets over on 4-vCPU CI runners, and theirs (a 100ms budget measured 122ms).
+  const adapterSuiteOutNames = new Set([
+    'adapter-pipeline.test.mjs',
+    'keyed-adapters.test.mjs',
+    'mcp-community-servers.test.mjs',
+    'mcp-connections.test.mjs',
+    'official-api-requests.test.mjs',
+    'page-key-twins.test.mjs',
+  ]);
+  const isAdapterSuite = (outName) => outName.startsWith('adapter-dsl-') || adapterSuiteOutNames.has(outName);
+  // These hold unscaled wall-clock budgets and O(N) scaling ratios (350ms for 40k unclosed tags; 2 MiB within 16x of
+  // 256 KiB; 100k unclosed divs < 75ms). Beside other files, test-file parallelism on a 4-vCPU runner moved the first
+  // between ~300ms and ~460ms for the same commit, and the last to 76.3ms for unchanged code, so they run one file at
+  // a time in their own pass. Budgets are unchanged.
   const perfIsolatedOutNames = new Set([
     'security-audit.test.mjs',
     'sanitizer-extraction.test.mjs',
-    'm7-core-regressions.test.mjs',
-    'wave3-b4-research-security-dev.test.mjs',
-    'wave3-b5-cycling-resale.test.mjs',
-    'wave3-b6-gtin-media-finance-social.test.mjs',
+    'large-adapter-pages.test.mjs',
+    'official-api-keys.test.mjs',
+    'twin-redirect-trust.test.mjs',
   ]);
   const isPerfIsolated = (outName) => perfIsolatedOutNames.has(outName);
   const activeSpecs = filterSubstr ? suiteSpecs.filter(([e, o]) => e.includes(filterSubstr) || o.includes(filterSubstr)) : suiteSpecs;
-  const nodeTestFiles = wave2Only
+  const nodeTestFiles = e2eOnly
     ? []
     : activeSpecs.filter(([, o]) => !isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
-  const perfIsolatedFiles = wave2Only ? [] : activeSpecs.filter(([, o]) => isPerfIsolated(o)).map(([, o]) => join(dir, o));
-  const adapterSuiteFiles = wave2Only
+  const perfIsolatedFiles = e2eOnly ? [] : activeSpecs.filter(([, o]) => isPerfIsolated(o)).map(([, o]) => join(dir, o));
+  const adapterSuiteFiles = e2eOnly
     ? []
     : activeSpecs.filter(([, o]) => isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
-  const wave2Outfile = join(dir, 'workerd-wave2-entry.mjs');
-  const wave2Dir = resolve('test/e2e-wave2');
-  const wave2TestFiles =
-    includeWave2 && existsSync(wave2Dir)
-      ? readdirSync(wave2Dir)
+  const e2eOutfile = join(dir, 'workerd-e2e-entry.mjs');
+  const e2eDir = resolve('test/e2e');
+  const e2eTestFiles =
+    includeE2e && existsSync(e2eDir)
+      ? readdirSync(e2eDir)
           .filter((name) => name.endsWith('.test.mjs'))
           .sort()
-          .map((name) => join(wave2Dir, name))
+          .map((name) => join(e2eDir, name))
       : [];
 
   const buildTasks = [];
-  if (!wave2Only) {
+  if (!e2eOnly) {
     buildTasks.push(
       ...activeSpecs.map(([entry, outName]) => () => buildNodeTestBundle(entry, join(dir, outName))),
       ...(filterSubstr
@@ -256,8 +244,8 @@ try {
           ]),
     );
   }
-  if (wave2TestFiles.length > 0) {
-    buildTasks.push(() => buildWorkerdBundle(wave2Outfile));
+  if (e2eTestFiles.length > 0) {
+    buildTasks.push(() => buildWorkerdBundle(e2eOutfile));
   }
 
   // Bounded build concurrency, then stop the esbuild service. Started all at once, the ~88 bundles (each with the hub
@@ -273,7 +261,7 @@ try {
   await stopEsbuild();
 
   const covDir = join(dir, 'v8-coverage');
-  if (coverageEnabled && !wave2Only) {
+  if (coverageEnabled && !e2eOnly) {
     mkdirSync(covDir, { recursive: true });
   }
 
@@ -283,7 +271,7 @@ try {
     EDGEFETCH_WASM_PATH: coreWasmPath,
     EDGEFETCH_HUB_ROOT: resolve('.'),
   };
-  if (coverageEnabled && !wave2Only) {
+  if (coverageEnabled && !e2eOnly) {
     childEnv.NODE_V8_COVERAGE = covDir;
   }
 
@@ -308,7 +296,7 @@ try {
   };
   let testErr = null;
   try {
-    if (!wave2Only) {
+    if (!e2eOnly) {
       await runPass('core suites', nodeTestFiles, testConcurrency);
       await runPass('perf-isolated suites', perfIsolatedFiles, 1);
       if (!filterSubstr) {
@@ -316,13 +304,13 @@ try {
       }
       await runPass('adapter suites', adapterSuiteFiles, testConcurrency);
     }
-    await runPass('e2e-wave2', wave2TestFiles, testConcurrency, { ...childEnv, EDGEFETCH_WORKERD_BUNDLE: wave2Outfile });
+    await runPass('e2e', e2eTestFiles, testConcurrency, { ...childEnv, EDGEFETCH_WORKERD_BUNDLE: e2eOutfile });
   } catch (err) {
     testErr = err;
   }
   printSlowest(timings);
 
-  if (coverageEnabled && !wave2Only) {
+  if (coverageEnabled && !e2eOnly) {
     const covStart = Date.now();
     const rssMiB = () => (process.memoryUsage().rss / 1024 ** 2).toFixed(0);
     console.log(`[test-runner] merging V8 coverage (rss ${rssMiB()} MiB)`);

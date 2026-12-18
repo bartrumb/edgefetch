@@ -167,7 +167,7 @@ func TestTheCollectorKnowsEveryWord(t *testing.T) {
 			t.Errorf("the collector does not know %q", c.class)
 		}
 	}
-	if !strings.Contains(collector, "/"+spanNamePattern.String()+"/") {
+	if !strings.Contains(collector, "/"+spanNamePattern().String()+"/") {
 		t.Error("the collector takes other span names")
 	}
 }

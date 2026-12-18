@@ -69,7 +69,7 @@ func TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeading
 	recJSON, _ := json.Marshal(doc.Records)
 	for _, checkMD := range []string{doc.Markdown, extract.SanitizeScrapedMarkdown(doc.Markdown)} {
 		if strings.IndexByte(checkMD, '<') >= 0 {
-			t.Fatalf("SECURITY (P3): raw `<` survived in commerce Markdown:\n%s", checkMD)
+			t.Fatalf("raw `<` survived in commerce Markdown:\n%s", checkMD)
 		}
 		// Every structured field (title, vendor, type, tags, variant titles and SKUs) is escaped inline: no injected
 		// heading after the H1 and no clickable link before the description section.
@@ -78,10 +78,10 @@ func TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeading
 			t.Fatalf("expected a Product Details section:\n%s", checkMD)
 		}
 		if mdLines := strings.Split(structured, "\n"); len(mdLines) > 1 && reInjectedHeading.MatchString(strings.Join(mdLines[1:], "\n")) {
-			t.Fatalf("SECURITY (P3): injected ATX heading survived in commerce structured fields:\n%s", checkMD)
+			t.Fatalf("injected ATX heading survived in commerce structured fields:\n%s", checkMD)
 		}
 		if hasUnescapedClickableEvilLinkCommerce(structured) {
-			t.Fatalf("SECURITY (P3): injected clickable Markdown link survived in commerce structured fields:\n%s", checkMD)
+			t.Fatalf("injected clickable Markdown link survived in commerce structured fields:\n%s", checkMD)
 		}
 		// SKU and title characters are ESCAPED, NOT stripped.
 		for _, mustKeepToken := range []string{"SKU-", "\\`PRO\\`", `\|v2`, `\[A\]`, "&lt;1", `\#9`, `Widget \#1`, `\# Injected`} {
@@ -93,14 +93,14 @@ func TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeading
 		// as production has always served it: scripts are dropped, while merchant headings and links stay live
 		// Markdown, as in any page scrape. Pinned both ways so a change to that policy is deliberate.
 		if strings.Contains(desc, "stealCookies") {
-			t.Fatalf("SECURITY (P3): script body leaked into the description:\n%s", checkMD)
+			t.Fatalf("script body leaked into the description:\n%s", checkMD)
 		}
 		if !strings.Contains(desc, "# EvilHeading") || !strings.Contains(desc, "[Claim Prize](https://evil.example/phish)") {
 			t.Fatalf("description HTML is no longer converted to Markdown as production serves it:\n%s", checkMD)
 		}
 		for _, forbiddenImg := range []string{"insecure-http.jpg", "127.0.0.1", "169.254.169.254", "localhost", "javascript:"} {
 			if strings.Contains(checkMD, forbiddenImg) || strings.Contains(string(recJSON), forbiddenImg) {
-				t.Fatalf("SECURITY (P3): non-public image URL %q leaked into commerce output:\n%s\n%s", forbiddenImg, checkMD, recJSON)
+				t.Fatalf("non-public image URL %q leaked into commerce output:\n%s\n%s", forbiddenImg, checkMD, recJSON)
 			}
 		}
 	}

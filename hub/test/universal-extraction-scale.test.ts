@@ -154,7 +154,7 @@ test('universal extraction: unsafe input of every kind found by a security audit
   assert.ok(!commentBreakoutProposal.yaml.includes('evil.example'), 'Malicious @type newline must never break out of YAML comments');
   assert.ok(!commentBreakoutProposal.yaml.includes('injected_key'), 'Malicious link[type] newline must be rejected');
 
-  // [MEDIUM-3] Special-purpose IPv6 ranges & RFC 9309 `$`-anchor / percent-encoding / blank-line group handling
+  // Special-purpose IPv6 ranges & RFC 9309 `$`-anchor / percent-encoding / blank-line group handling
   assert.equal(isPublicGlobalIp('2606:4700:4700::1111'), true);
   assert.equal(isPublicGlobalIp('2001::1'), false, 'Teredo 2001::/32 must be rejected');
   assert.equal(isPublicGlobalIp('2001:2::1'), false, 'Benchmarking 2001:2::/48 must be rejected');
@@ -168,13 +168,13 @@ test('universal extraction: unsafe input of every kind found by a security audit
   assert.equal(
     isAllowedBySimpleRobots('User-agent: *\n\nDisallow: /*.json$', '/a.json/b.json'),
     false,
-    'MEDIUM-3: /*.json$ must block /a.json/b.json and preserve User-agent across blank lines',
+    '/*.json$ must block /a.json/b.json and preserve User-agent across blank lines',
   );
   assert.equal(isAllowedBySimpleRobots('User-agent: *\nDisallow: /*.json$', '/a.json/b.html'), true);
   assert.equal(
     isAllowedBySimpleRobots('User-agent: *\nDisallow: /admin/', '/%61dmin/secret'),
     false,
-    'MEDIUM-3: Percent-encoded unreserved octets (%61 -> a) must match Disallow: /admin/',
+    'Percent-encoded unreserved octets (%61 -> a) must match Disallow: /admin/',
   );
   const tTag0 = performance.now();
   performance.now() - tTag0;
@@ -207,7 +207,7 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
   assert.equal(polymerCatalog.body.status, 'partial');
   assert.equal(polymerCatalog.body.reason, 'unsupported_storefront');
 
-  // [L3a] Batched `resolveMcpAccessToken` resolves token + founder check + live user in 1 RPC instead of 3
+  // Batched `resolveMcpAccessToken` resolves token + founder check + live user in 1 RPC instead of 3
   const baseStore = createMemoryOAuthStore();
   await baseStore.upsertUser!({
     userId: 'gh_4242',
@@ -257,9 +257,9 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
     store: countingStore,
   });
   assert.equal(authRes.ok, true);
-  assert.equal(rpcCount, 1, 'L3a: authorizeMcpRequest must use single-RPC resolveMcpAccessToken when available');
+  assert.equal(rpcCount, 1, 'authorizeMcpRequest must use single-RPC resolveMcpAccessToken when available');
 
-  // [L3b] `handleAgentArtifactUpload` primes verified gunzipped hydration cache so immediate `hydrateReplyBodiesFromR2` makes 0 `bucket.get` calls!
+  // `handleAgentArtifactUpload` primes verified gunzipped hydration cache so immediate `hydrateReplyBodiesFromR2` makes 0 `bucket.get` calls!
   const rawHtmlBytes = new TextEncoder().encode('<!doctype html><html><body><main><h1>Zero R2 Get Hydration</h1></main></body></html>');
   const contentShaBuf = await crypto.subtle.digest('SHA-256', rawHtmlBytes);
   const contentSha = Array.from(new Uint8Array(contentShaBuf), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -321,7 +321,7 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
     }),
     mockR2,
   );
-  assert.equal(r2GetCalls, 0, 'L3b: hydrateReplyBodiesFromR2 must serve freshly verified upload from RAM without R2 GET');
+  assert.equal(r2GetCalls, 0, 'hydrateReplyBodiesFromR2 must serve freshly verified upload from RAM without R2 GET');
   assert.ok(hydratedJson.includes('Zero R2 Get Hydration'));
 });
 
@@ -348,9 +348,9 @@ test('board promotion, company names of several words, SmartRecruiters and map r
         return { status: 200, outcome: 'ok', headers: wafCase.headers, body: wafCase.body };
       })),
     });
-    assert.equal(challengedCatalog.body.status, 'challenged', 'MEDIUM-3: WAF HTML interstitial must report status=challenged');
+    assert.equal(challengedCatalog.body.status, 'challenged', 'WAF HTML interstitial must report status=challenged');
     assert.equal(challengedCatalog.body.platform, 'shopify');
-    assert.equal(fetchCount, 1, 'MEDIUM-3: WAF HTML interstitial on Probe 1 must halt immediately without probing WooCommerce');
+    assert.equal(fetchCount, 1, 'WAF HTML interstitial on Probe 1 must halt immediately without probing WooCommerce');
   }
 
   // 8. Unapproved `role: "owner"` user is demoted to `"member"` under `GITHUB_OWNER_ID` even when
@@ -405,6 +405,6 @@ test('board promotion, company names of several words, SmartRecruiters and map r
   });
   assert.equal(rogueAuth.ok, true);
   if (rogueAuth.ok) {
-    assert.equal(rogueAuth.role, 'member', 'MEDIUM-4: unapproved owner must be demoted to member when GITHUB_OWNER_ID is set');
+    assert.equal(rogueAuth.role, 'member', 'unapproved owner must be demoted to member when GITHUB_OWNER_ID is set');
   }
 });

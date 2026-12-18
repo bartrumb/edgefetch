@@ -1,27 +1,7 @@
 /**
- * EdgeFetch Milestone M5 — Cross-Process Full-Stack OTLP E2E & Bidirectional
- * Go <-> TypeScript RFC 9421 Web Bot Auth Contract (`test/fullstack-otel.e2e.mjs`).
- *
- * Features verified end-to-end:
- *  - F16: Cross-Process Full-Stack OTLP E2E (`EdgeFetchClient` -> `startPortableHub`
- *         -> WebSocket `dispatch` -> compiled Go `edgefetch --mode=agent --allow-private`
- *         -> local HTTP mock origins -> local HTTP mock OTLP collector) across:
- *         1) `scrape` (with `?api_key=super-secret-do-not-leak` secret redaction check),
- *         2) `jobs` (Greenhouse ATS board discovery + JSON feed),
- *         3) `catalog` (Shopify `/products.json` pagination),
- *         4) `search` (FTS5 collection + mocked SearXNG JSON search),
- *         5) `Content-Signal: ai-input=no` policy enforcement,
- *         6) HTTP `402 Payment Required` (`x402`) handling.
- *  - F17: Bidirectional Go <-> TypeScript IETF RFC 9421 Web Bot Auth Contract:
- *         1) TypeScript sign (`signOutboundBotHeaders` + `signDirectoryResponse` +
- *            live Portable Hub directory) -> Go `internal/botauth` (`VerifyRequest` +
- *            `VerifyDirectoryResponse` + `ComputeJWKThumbprint`),
- *         2) Go sign (`edgefetch --mode=agent` outbound crawler + `edgefetch --mode=hub`
- *            directory self-signature) -> TypeScript `verifyBotRequestSignature` +
- *            `verifyDirectoryResponseSignature`.
- *
- * Cross-platform: runs seamlessly on both Ubuntu Linux CI (`go` on PATH) and Windows
- * hosts (native `GOOS=windows GOARCH=amd64` cross-compile via WSL Go fallback).
+ * Runs the TypeScript client, the hub and a compiled Go node against local sites and a local trace collector, and checks
+ * that each request is one trace across all three. Also checks that Go and TypeScript accept each other's Web Bot Auth
+ * signatures (RFC 9421). Without Go on the path, Windows builds the node through WSL.
  */
 
 import test, { after, before, describe } from 'node:test';
@@ -958,10 +938,10 @@ after(async () => {
 });
 
 // ===========================================================================
-// F16 — Cross-Process Full-Stack OTLP E2E
+// Cross-Process Full-Stack OTLP E2E
 // ===========================================================================
 
-describe('F16: Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> Go --mode=agent -> Collector)', () => {
+describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> Go --mode=agent -> Collector)', () => {
   test('propagates W3C traceparent across scrape, jobs, catalog, search, Content-Signal: ai-input=no & 402 with exact parentSpanId linkage and zero secret leaks', async () => {
     const {
       startPortableHub,
@@ -1538,10 +1518,10 @@ describe('F16: Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hu
 });
 
 // ===========================================================================
-// F17 — Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract
+// Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract
 // ===========================================================================
 
-describe('F17: Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () => {
+describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () => {
   test('Test 1 (TS Sign -> Go Verify): TypeScript request & directory signatures verify cleanly in Go internal/botauth', async () => {
     const {
       startPortableHub,

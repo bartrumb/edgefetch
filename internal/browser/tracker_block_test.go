@@ -242,7 +242,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 	t.Parallel()
 	allowAll := func(*url.URL) error { return nil }
 
-	// --- Acceptance 7 (part B): Agent with NO tracker list blocks nothing ---
+	// --- Agent with NO tracker list blocks nothing ---
 	rNoList := NewRemoteRenderer("ws://127.0.0.1:1", allowAll, "EdgeFetch/2.7")
 	defer rNoList.Close()
 	outNoList, recNoList := runMockCDPTrackerRender(t, rNoList, Task{
@@ -255,7 +255,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 		t.Fatalf("agent with no list must block nothing: BlockedTrackers=%d aborted=%v", outNoList.BlockedTrackers, recNoList.aborted)
 	}
 
-	// --- Acceptance 3: Page on example.test loading listed third-party tracker vs first-party, target-is-tracker, iframe Document, shared hosting & unknown suffix ---
+	// --- Page on example.test loading listed third-party tracker vs first-party, target-is-tracker, iframe Document, shared hosting & unknown suffix ---
 	r := NewRemoteRenderer("ws://127.0.0.1:1", allowAll, "EdgeFetch/2.7")
 	defer r.Close()
 	r.SetTrackerList("2026112401", []string{
@@ -264,7 +264,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 		"example.test",        // Even if the page's own host is in the list, first-party requests MUST NOT be blocked!
 		"tracker.github.io",   // Shared-hosting suffix -> uncertain registrable domain -> MUST NOT be blocked!
 		"tracker.unknown-tld", // Unknown suffix -> uncertain registrable domain -> MUST NOT be blocked!
-		// Acceptance 4 defense-in-depth: never-block hosts MUST NOT be blocked even if present in SetTrackerList!
+		// never-block hosts MUST NOT be blocked even if present in SetTrackerList!
 		"challenges.cloudflare.com",
 		"datadome.co",
 		"captcha-delivery.com",
@@ -299,7 +299,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 		// Uncertain registrable domain (shared hosting & unknown suffix) -> MUST NOT block!
 		{requestID: "sr-shared-host", resourceType: "Script", reqURL: "https://tracker.github.io/collect.js"},
 		{requestID: "sr-unknown-tld", resourceType: "Script", reqURL: "https://tracker.unknown-tld/collect.js"},
-		// Acceptance 4: Never-block allow-list hosts -> MUST NOT block!
+		// Never-block allow-list hosts -> MUST NOT block!
 		{requestID: "sr-cf-chal", resourceType: "Script", reqURL: "https://challenges.cloudflare.com/turnstile/v0/api.js"},
 		{requestID: "sr-datadome", resourceType: "Script", reqURL: "https://js.datadome.co/tags.js"},
 		{requestID: "sr-px", resourceType: "Script", reqURL: "https://client.perimeterx.net/PX123/main.min.js"},
@@ -337,7 +337,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 		}
 	}
 
-	// --- Acceptance 3 (sub-bullet 3): A listed host as the scrape target itself is fetched normally (and its own subresources are not blocked) ---
+	// --- A listed host as the scrape target itself is fetched normally (and its own subresources are not blocked) ---
 	outTargetIsListed, recTargetIsListed := runMockCDPTrackerRender(t, r, Task{
 		URL:       "https://www.google-analytics.com/about",
 		WaitForMs: 10,
@@ -350,7 +350,7 @@ func TestAcceptance3_4_5_7_TrackerBlockingInRenderer(t *testing.T) {
 			outTargetIsListed.BlockedTrackers, recTargetIsListed.aborted)
 	}
 
-	// --- Acceptance 5: `BlockTrackers: false` disables blocking for THAT request only; subsequent default request still blocks! ---
+	// --- `BlockTrackers: false` disables blocking for THAT request only; subsequent default request still blocks! ---
 	disable := false
 	outOptOut, recOptOut := runMockCDPTrackerRender(t, r, Task{
 		URL:           "https://example.test/article",

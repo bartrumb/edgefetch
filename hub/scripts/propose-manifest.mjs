@@ -137,7 +137,7 @@ export function isPublicGlobalIp(ip) {
     }
     // Strictly require IANA Global Unicast `2000::/3` (`(w[0] & 0xe000) === 0x2000`), automatically rejecting
     // `::/128`, `::1/128`, IPv4-compatible `::/96`, `64:ff9b::/96` & `64:ff9b:1::/48` NAT64, `100::/64` discard,
-    // `fc00::/7` ULA, `fe80::/10` link-local, `fec0::/10` site-local, and `ff00::/8` multicast (`MEDIUM-3`).
+    // `fc00::/7` ULA, `fe80::/10` link-local, `fec0::/10` site-local, and `ff00::/8` multicast.
     if ((w[0] & 0xe000) !== 0x2000) return false;
     // Reject `2001:0000::/23` (IANA Special-Purpose: Teredo `2001::/32`, Benchmarking `2001:2::/48`, ORCHID/v2 `2001:10::/28`, `2001:20::/28`)
     if (w[0] === 0x2001 && w[1] < 0x0200) return false;
@@ -332,7 +332,7 @@ function isUnreservedAsciiByte(b) {
   );
 }
 
-/** Normalizes percent-encoding in `/robots.txt` rules and target paths per RFC 9309 §2.2.2 (`MEDIUM-3`). */
+/** Normalizes percent-encoding in `/robots.txt` rules and target paths per RFC 9309 §2.2.2. */
 function normalizeRobotsUri(raw) {
   const bytes = Buffer.from(String(raw ?? ''), 'utf8');
   let out = '';

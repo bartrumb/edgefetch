@@ -379,7 +379,7 @@ test('Collector enforces <= 30 req/min per-IP token-bucket rate limit (including
   }
 });
 
-test('Round 8: Collector resists 40-minute 3-address count>=2 pinning attack & stores 200/200 new genuine errors', async () => {
+test('Collector resists 40-minute 3-address count>=2 pinning attack & stores 200/200 new genuine errors', async () => {
   resetCollectorRateLimiters();
   const prevAllowClock = process.env.EDGEFETCH_ALLOW_TEST_CLOCK;
   process.env.EDGEFETCH_ALLOW_TEST_CLOCK = '1';

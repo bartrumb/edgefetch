@@ -14,7 +14,7 @@ type fleetGoldenVector struct {
 	Expected PlanResponse `json:"expected"`
 }
 
-func TestPartEFleet3NodeReconnectHibernationBusySimulation300Dispatches(t *testing.T) {
+func TestThreeNodesThatReconnectSleepAndGetBusy(t *testing.T) {
 	// 3 primary worker nodes: two sharing one NAT public IP (198.51.100.10) during re-NAT windows and one on an
 	// independent WAN IP (203.0.113.20) + a third WAN IP (192.0.2.30). Over 300 dispatches we inject:
 	//   - periodic busy states on the last-dispatched node,
@@ -151,7 +151,7 @@ func TestPartEFleet3NodeReconnectHibernationBusySimulation300Dispatches(t *testi
 		persisted[chosen] = st
 	}
 
-	t.Logf("[Part E Fleet 300-dispatch simulation] nodeDispatches=%v ipDispatches=%v finalStamp=%d",
+	t.Logf("300 dispatches: nodeDispatches=%v ipDispatches=%v finalStamp=%d",
 		nodeDispatches, ipDispatches, lastStamp)
 
 	// Every node and every public IP must receive substantial, unstarved share across 300 dispatches:
@@ -171,7 +171,7 @@ func TestPartEFleet3NodeReconnectHibernationBusySimulation300Dispatches(t *testi
 	}
 }
 
-func TestPartEFleetGoldenVectorsAndEdgeBranches(t *testing.T) {
+func TestFleetEdgeCases(t *testing.T) {
 	// Exercise remaining IP & ShardOrder edge cases for full branch coverage.
 	if isLoopbackOrUnspecifiedIP("not-an-ip") {
 		t.Fatal("invalid IP must not report loopback/unspecified")

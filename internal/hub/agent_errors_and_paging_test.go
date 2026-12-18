@@ -17,7 +17,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
-func TestPartEReadArtifactPagingConcatMatchesOriginalByteForByte(t *testing.T) {
+func TestReadArtifactPagesJoinToTheOriginal(t *testing.T) {
 	var htmlBuilder strings.Builder
 	htmlBuilder.WriteString("<!doctype html><html><head><title>Large Paged Spec</title></head><body><main><h1>Distributed Architecture Spec</h1>")
 	for i := 1; i <= 260; i++ {
@@ -173,7 +173,7 @@ func TestPartEReadArtifactPagingConcatMatchesOriginalByteForByte(t *testing.T) {
 	}
 }
 
-func TestPartE50AgentRunsInjectedErrorsAndTimeoutsZeroSessionLeaks(t *testing.T) {
+func TestAgentRunsThatFailLeakNoSessions(t *testing.T) {
 	var (
 		mu            sync.Mutex
 		openBackend   = map[string]bool{}
@@ -326,7 +326,7 @@ func TestPartE50AgentRunsInjectedErrorsAndTimeoutsZeroSessionLeaks(t *testing.T)
 	leakedHubEntries := len(rte.handler.mem.interactSessions)
 	rte.handler.mem.mu.Unlock()
 
-	t.Logf("[Part E 50-run chaos] totalMinted=%d totalClosed=%d leakedBackend=%d leakedHubEntries=%d",
+	t.Logf("50 runs: totalMinted=%d totalClosed=%d leakedBackend=%d leakedHubEntries=%d",
 		minted, closed, leakedBackend, leakedHubEntries)
 	if minted != 50 || closed != 50 || leakedBackend != 0 || leakedHubEntries != 0 {
 		t.Fatalf("expected 50/50 sessions minted & closed with 0 leaks; got minted=%d closed=%d leakedBackend=%d leakedHubEntries=%d",

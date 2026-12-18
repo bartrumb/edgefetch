@@ -11,11 +11,18 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
 - **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
   client, including the keys of other servers.
-- **With `NODE_PROCESSING=on`, nodes answer every request that reads a page**, not only the owner's `scrape`: `extract`, `map`,
-  `interact`, `jobs`, `company` and `catalog`, for members too. The hub keeps all API keys; it asks keyed APIs and search
-  providers itself and sends a node only their answers. It also still stores pages, screenshots and collections, and runs
-  the language model. Requests go to nodes on 2.9.4 or later, and pages that need a browser only to nodes with one. Long
-  pages that a node cuts can now be read with `read_artifact`; their IDs used to lead nowhere.
+- **Nodes do all the reading; the Cloudflare hub no longer has a page reader of its own.** A node answers every `scrape`,
+  `extract`, `map`, `interact`, `jobs`, `company`, `catalog`, crawl and batch request. The hub keeps accounts, quotas, API keys,
+  stored pages and the language model. It asks keyed APIs and search providers itself and sends a node only their answers.
+  **Before you deploy this hub:**
+  - Update your nodes to 2.9.4 or later. Without one, these requests get a 503.
+  - Move the settings for OCR, Firecrawl, Crawl4AI and page keys from the hub to your nodes. The hub's `/admin` no longer
+    shows those keys, and the answers no longer have `pdfOcr`, `spaFallback` and `spaFallbacks`.
+  - Signed adapter packs are no longer loaded by the hub. Adapters come with each release.
+- **Answers from nodes differ in a few ways.** A site's error on `scrape` is a 422. `interact` without a node that has a browser
+  is a 503 (`no_agents`). A page over 4 MiB is read instead of refused. A site that asks not to be used as AI input
+  (`Content-Signal`) is a 451. `changes` compares with your last request that asked for `changes`. Addresses such as
+  `co.uk` and `github.io` are read like any other.
 - **`scrape` on the self-hosted hub and in `edgefetch serve` answers in the same shape as the Cloudflare hub.** It reads
   shops, content systems, recalls, GitHub pages, job postings and schema.org data from the sources that the Cloudflare hub
   uses, opens a browser when a page has no text without one, and adds `author`, `publishedTime`, `modifiedTime`, `siteName`,
@@ -38,6 +45,17 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **`POST /fetch/batch` with `urls` works.** The hub left out a field that every node requires, so nodes refused the batch.
+- **A bot check sent with status 200 is reported as blocked**, not as the page's text.
+- **A page larger than the 2 MiB that are read of it says so**, with a warning and `sourceTruncated`. `rawBase64` returns the
+  whole file, up to about 9.7 MiB through the Cloudflare hub.
+- **Safer addresses.** Private addresses that a page's script or redirect reports are dropped from answers. `extract` and an
+  `interact` step refuse them. A site's API, and the Markdown copy of a page, may not redirect to another host;
+  that is checked before the second request.
+- **Requests with `ephemeral` leave no record** in the request history.
+- **`Retry-After` of a site is passed on** in scrape answers, and a refusal is not followed by a second request.
+- **Kept answers follow each site's terms**, such as a day for Yelp, and cost no request to an API with a key. An API that
+  works only with a key is not asked without one.
 - **A site adapter that cannot reach its source says so.** The answer used to be the bare page without a word. When the page
   has no text either, the answer is a 503 (`adapter_unavailable`) that can be retried, not an empty success.
 - **Scrape options on the self-hosted hub.** It accepted `redactPii`, `includeTags`, `excludeTags`, `checkPromptInjection`,

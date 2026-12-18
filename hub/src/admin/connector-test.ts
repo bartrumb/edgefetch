@@ -1,6 +1,6 @@
 /** `POST /admin/api/mcp/test`: `initialize` + `tools/list` against a stored or an unsaved connector. */
 import { classifyClosedApiMcpTarget } from '../mcp-catalog';
-import { testAndListRemoteMcpTools } from '../mcp-federation';
+import { testAndListRemoteMcpTools } from '../mcp-remote';
 import { isCommunityMcpBlocked, isSafePublicHttpsUrl } from '../mcp-registry';
 import {
   sanitizeSecretHeadersInput,

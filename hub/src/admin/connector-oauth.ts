@@ -1,7 +1,7 @@
 /** OAuth 2.1 (PKCE) connection to a downstream MCP server: start (link or dashboard button) and callback. */
 import { sameBytes } from '../auth';
 import { classifyClosedApiMcpTarget } from '../mcp-catalog';
-import { testAndListRemoteMcpTools } from '../mcp-federation';
+import { testAndListRemoteMcpTools } from '../mcp-remote';
 import { isCommunityMcpBlocked } from '../mcp-registry';
 import {
   completeDownstreamMcpOAuthCallback,

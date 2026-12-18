@@ -151,8 +151,6 @@ func writeCanonicalJSON(buf *bytes.Buffer, v any, depth int) error {
 	case uint64:
 		buf.WriteString(strconv.FormatUint(x, 10))
 		return nil
-	case SpecialSentinel:
-		return fmt.Errorf("non-canonical JSON sentinel %q", x.Kind)
 	case OrderedObject:
 		if depth+1 > MaxCanonicalJSONDepth {
 			return errors.New("JSON nesting depth exceeded limit")

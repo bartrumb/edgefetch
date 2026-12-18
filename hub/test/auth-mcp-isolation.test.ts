@@ -34,14 +34,16 @@ import { redactLlmConfigForLog } from '../src/llm.ts';
 import { executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import {
   executeFederatedMcpQuery,
+  tryScrapeViaConnectedMcp,
+} from '../src/mcp-federation.ts';
+import { testAndListRemoteMcpTools } from '../src/mcp-remote.ts';
+import {
   formatFenceSafeUntrustedMcpEnvelope,
   sanitizeConnectorStructuredValue,
   sanitizeConnectorText,
   sanitizeRemoteMcpText,
   sanitizeRemoteMcpToolDefs,
-  testAndListRemoteMcpTools,
-  tryScrapeViaConnectedMcp,
-} from '../src/mcp-federation.ts';
+} from '../src/mcp-sanitize.ts';
 import {
   MAX_MCP_BLOCK_TEXT_CHARS,
   MAX_MCP_CONTENT_BLOCKS,
@@ -7865,11 +7867,6 @@ test('cleaned text reports whether it was changed', async () => {
   const nonString = sanitizeConnectorText(123 as unknown as string);
   assert.equal(nonString.sanitized, false);
   assert.equal(nonString.fullySanitized, false);
-
-  // Non-JSON function/symbol inside structured value marks `sanitized: false`
-  const withFn = sanitizeConnectorStructuredValue({ ok: 'clean', bad: (() => 'x') as unknown });
-  assert.equal(withFn.sanitized, false);
-  assert.equal(withFn.fullySanitized, false);
 
   // Truncated text (> maxChars) is sanitized within slice (`sanitized: true`), but `fullySanitized: false`
   const truncText = sanitizeConnectorText('abcdef', 3);

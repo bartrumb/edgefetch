@@ -2,7 +2,8 @@
 import { listSharedServersFor } from '../access-policy';
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
 import { officialVendorDirectory } from '../mcp-catalog';
-import { executeFederatedMcpQuery, type QueryMcpCallInput, sanitizeConnectorStructuredValue } from '../mcp-federation';
+import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../mcp-federation';
+import { sanitizeConnectorStructuredValue } from '../mcp-sanitize';
 import { discoverMcps } from '../mcp-registry';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';

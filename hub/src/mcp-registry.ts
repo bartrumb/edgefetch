@@ -9,10 +9,7 @@
  *  4. PulseMCP Directory (`https://api.pulsemcp.com/v0/servers` with fallback to `https://www.pulsemcp.com/servers`, trustTier: "community", untrusted: true)
  */
 
-import {
-  searchVendorDirectory,
-  type VendorDirectoryEntry,
-} from './mcp-catalog';
+import { classifyClosedApiMcpTarget, searchVendorDirectory, type VendorDirectoryEntry } from './mcp-catalog';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
@@ -228,6 +225,23 @@ export function isCommunityMcpBlocked(params: {
     source,
   }).blocked;
   return primaryBlocked;
+}
+
+/** Why a server may not be used at all, or null when it may: a closed API, or a community directory entry. */
+export function serverRefusal(server: {
+  slug: string;
+  name?: string;
+  remoteUrl: string;
+  remoteOrigin?: string;
+}): { error: string; message: string; target?: string } | null {
+  const closed = classifyClosedApiMcpTarget(server);
+  if (closed.refused) return { error: closed.error, message: closed.guidance, target: closed.target };
+  // A row that came from a directory says so in fields of its own, which are read here too.
+  if (!isCommunityMcpBlocked(server)) return null;
+  return {
+    error: 'community_mcp_vault_blocked',
+    message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+  };
 }
 
 export function fuseRegistryEntries(

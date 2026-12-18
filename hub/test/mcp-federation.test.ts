@@ -10,9 +10,9 @@ import { handleAdminRoute } from '../src/admin.ts';
 import { loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import {
   executeFederatedMcpQuery,
-  parseSseJsonRpcResponse,
-  sanitizeRemoteMcpText,
 } from '../src/mcp-federation.ts';
+import { parseSseJsonRpcResponse } from '../src/mcp-remote.ts';
+import { sanitizeRemoteMcpText } from '../src/mcp-sanitize.ts';
 import {
   discoverMcps,
   isSafePublicHttpsUrl,

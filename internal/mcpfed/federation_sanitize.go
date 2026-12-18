@@ -736,25 +736,6 @@ func SanitizeConnectorStructuredValue(rawValue any, opts StructuredSanitizeOptio
 				return nil
 			}
 			return v
-		case SpecialSentinel:
-			switch v.Kind {
-			case "cycle":
-				truncated = true
-				return "[truncated]"
-			case "bigint":
-				s := SanitizeConnectorTextWithExtra(v.Raw, 128, opts.BaseURL, opts.ApplyRedact, opts.RedactSecret, opts.ExtraSecrets...)
-				totalProcessedChars += utf16Len(s.Text)
-				if !s.Sanitized {
-					allLeavesSanitized = false
-				}
-				if s.Truncated {
-					truncated = true
-				}
-				return s.Text
-			default:
-				allLeavesSanitized = false
-				return nil
-			}
 		case string:
 			remChars := maxStringChars
 			if opts.MaxTotalChars != nil {

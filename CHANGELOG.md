@@ -63,6 +63,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   EUC-KR. Their accents and characters used to come out broken. `fetch_url` still returns the original bytes.
 - **A cancelled `agent` run stays cancelled on the self-hosted hub.** The run could finish later and overwrite that, and
   without a data directory it could not be cancelled at all.
+- **Connected MCP servers.** Servers of vendors with long tool lists, such as Google Maps, can list their tools again: the
+  higher size limit for them was not applied everywhere. When listing the tools failed right after a token was renewed, the
+  old token was saved again. A server that someone shares with you no longer gets the recent answers of your own server with
+  the same name, or the other way round. An expired sign-in that cannot be renewed is reported as `oauth_refresh_failed`
+  when you list tools too.
 - **Titles of links survive broken markup**, such as a missing end tag.
 - **A `robots.txt` that does not arrive no longer blocks the page.** A timeout or a failed connection used to count as
   "everything disallowed" for a minute. Now the page is read, and only rules that did arrive count. A server that answers

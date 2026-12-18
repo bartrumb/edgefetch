@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"math"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -1986,12 +1985,3 @@ func hasLeadingMarkdownH1HydrateGo(s string) bool {
 	}
 	return s[1] == ' ' || s[1] == '\t'
 }
-
-func minIntHydrateGo(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-var _ = sort.Strings

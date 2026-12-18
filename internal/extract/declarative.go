@@ -1732,7 +1732,7 @@ func CheckApprovedWildcardDomains(m *DeclarativeAdapterManifest) error {
 	for _, rawDom := range m.Domains {
 		normDom := strings.ToLower(strings.TrimSpace(rawDom))
 		if strings.Contains(normDom, "*") && !approvedWildcardDomainPatternsGo[normDom] {
-			return fmt.Errorf("[%s] Unapproved wildcard domain pattern %q is forbidden — must be allowlisted in APPROVED_WILDCARD_DOMAIN_PATTERNS", m.ID, rawDom)
+			return fmt.Errorf("[%s] Unapproved wildcard domain pattern %q is forbidden: it must be listed in approvedWildcardDomainPatternsGo", m.ID, rawDom)
 		}
 	}
 	return nil
@@ -7828,8 +7828,6 @@ func detectDeclarativeFenceLang(filePath string) (string, bool) {
 	}
 	return ext, false
 }
-
-var _ = io.EOF
 
 // MaterializeDSLV2Specs decodes every `dslV2` spec of m (manifest, then routes, then htmlRoutes) and returns
 // the first decode error. `dslV2` fields are *dsl.LazySpec, whose UnmarshalJSON only records the JSON bytes so the

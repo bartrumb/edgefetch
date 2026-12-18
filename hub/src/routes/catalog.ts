@@ -1,5 +1,5 @@
 /** Shopify and WooCommerce catalogs: start, records and status. */
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { type CatalogCallPayload, executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../catalog';
 import { resolveCallerUserId } from '../mcp-vault';

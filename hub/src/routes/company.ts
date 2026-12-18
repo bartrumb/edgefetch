@@ -1,5 +1,5 @@
 /** `POST /v1/company` and `POST /v1/salaries`. */
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';

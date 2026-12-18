@@ -21,13 +21,7 @@ import { authorizeAgent, callerToken, isCallerAuthorized, isValidSecretMatch } f
 import { handleAdminRoute } from '../src/admin.ts';
 import {
   type AgentHubEngine,
-  extractDistinctHostsFromBody,
-  extractPrimaryHost,
-  MAX_CALL_UTF8_BYTES,
   MAX_COOLDOWN_MS,
-  MAX_HOST_QUEUE_DEPTH,
-  MAX_WS_FRAME_BYTES,
-  parseExactRetryAfterMs,
   parseFetchTarget,
   readAgentReplyBody,
   routeFetchToNodes,
@@ -35,6 +29,9 @@ import {
   type AgentAttachment,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
+import { MAX_CALL_UTF8_BYTES, MAX_WS_FRAME_BYTES, parseExactRetryAfterMs } from '../src/fetch-dispatch.ts';
+import { HostQueue, MAX_HOST_QUEUE_DEPTH } from '../src/job-queue.ts';
+import { extractDistinctHostsFromBody, extractPrimaryHost } from '../src/request-host.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import {
   computeEd25519JwkThumbprint,
@@ -2032,7 +2029,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   assert.deepEqual(extractDistinctHostsFromBody('{bad'), []);
   assert.deepEqual(extractDistinctHostsFromBody('{}'), []);
 
-  // 3. Engine lifecycle: registerAgent, updateAgentHello, handleDisconnect, activeSocketsBySite, listAgents, clearAffinities, hostLocks, waitForHostWindow
+  // 3. Engine lifecycle: registerAgent, updateAgentHello, handleDisconnect, activeSocketsBySite, listAgents, clearAffinities, hostLocks
   let nowTs = 1_700_000_000_000;
   let seq = 0;
   const sockets: HubSocketLike[] = [];
@@ -2086,42 +2083,34 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   const updHello = engine.updateAgentHello(ws1New, { version: '2.7.1', goVersion: 'go1.25', browserVersion: 'Chrome 131', browserSandbox: 'off', arch: 'x86_64', capabilities: ['browser-v1', 'artifacts-v1'] });
   assert.equal(updHello?.browserSandbox, 'off');
 
-  engine.recordHostOutcome({ host: 'h.test', status: 200, outcome: 'ok' });
+  engine.hostHealth.recordOutcome({ host: 'h.test', status: 200, outcome: 'ok', now: nowTs });
   assert.equal(engine.listHostHealth().length, 1);
   assert.equal(engine.listAffinities().length, 0);
   engine.clearAffinities('site1');
   engine.clearAffinities();
   assert.equal(engine.listHostHealth().length, 0);
 
-  // waitForHostWindow: empty hosts, budget exceeded, active wait with default sleep
-  assert.deepEqual(await engine.waitForHostWindow([]), { ok: true });
-  const realSleepEngine = createTestHubEngine({ getSockets: () => [ws1New], cooldowns: createMemoryCooldownStore() });
-  // Trigger a small 5ms window wait using real Date.now + setTimeout sleep
-  await realSleepEngine.waitForHostWindow(['sleep.test'], 15);
-  assert.deepEqual(await realSleepEngine.waitForHostWindow(['sleep.test'], 15), { ok: true });
-  assert.equal((await realSleepEngine.waitForHostWindow(['sleep.test'], 100, Date.now() - 10)).ok, false);
-
-  // withHostLocks depth limit (16) and timeout
+  // A host's line: depth limit and deadlines
   let releaseBlocker!: () => void;
   const blocker = new Promise<void>((r) => {
     releaseBlocker = r;
   });
   const queuedLocks: Array<Promise<unknown>> = [];
   for (let i = 0; i < MAX_HOST_QUEUE_DEPTH; i++) {
-    queuedLocks.push(engine.withHostLocks(['lock.test'], () => blocker));
+    queuedLocks.push(engine.hostLocks.run(['lock.test'], () => blocker));
   }
-  await assert.rejects(() => engine.withHostLocks(['lock.test'], async () => 'x'), /queue depth/);
+  await assert.rejects(() => engine.hostLocks.run(['lock.test'], async () => 'x'), /queue depth/);
   releaseBlocker();
   await Promise.all(queuedLocks);
 
-  await assert.rejects(() => engine.withHostLocks(['t.test'], async () => 'x', nowTs - 1), /deadline expired before/);
-  // Real-clock timeout while queued inside Promise.race
+  await assert.rejects(() => engine.hostLocks.run(['t.test'], async () => 'x', nowTs - 1), /deadline expired before/);
+  const realTime = new HostQueue(1, Date.now);
   let relRace!: () => void;
   const raceGate = new Promise<void>((r) => {
     relRace = r;
   });
-  const firstHolder = realSleepEngine.withHostLocks(['race.test'], () => raceGate);
-  await assert.rejects(() => realSleepEngine.withHostLocks(['race.test'], async () => 'x', Date.now() + 15), /timed out waiting/);
+  const firstHolder = realTime.run(['race.test'], () => raceGate);
+  await assert.rejects(() => realTime.run(['race.test'], async () => 'x', Date.now() + 15), /timed out waiting/);
   relRace();
   await firstHolder;
 
@@ -2534,7 +2523,7 @@ test('all security modules: rare branches', async () => {
 
   // Pre-dispatch waitMs > budgetDeadlineAt -> 429 rate_limited (lines 1157-1160, 1365-1375)
   const slowHostEngine = createTestHubEngine({ getSockets: () => [wsA2], cooldowns: createMemoryCooldownStore(), now: () => ahNow });
-  await slowHostEngine.waitForHostWindow(['paced.example.com'], 20_000);
+  slowHostEngine.recordHostPacing('paced.example.com', ahNow + 20_000);
   const pacedBlocked = await slowHostEngine.dispatchFetch(JSON.stringify({ maxSeconds: 5, requests: [{ id: 'p1', url: 'https://paced.example.com/x' }] }));
   assert.equal(pacedBlocked.ok, false);
   if (!pacedBlocked.ok) assert.equal(pacedBlocked.status, 429);
@@ -2560,12 +2549,12 @@ test('all security modules: rare branches', async () => {
   noArtEngine.completeJob(noArtJobId, noArtNonce, 'noart', JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] }));
   await pendingNoArt;
 
-  // withHostLocks deadline expired while queued (lines 666-667) & dispatchFetch PermanentJobError catch (lines 1411-1418)
+  // The deadline passes while the call waits for the host
   let relQueue!: () => void;
   const qGate = new Promise<void>((r) => {
     relQueue = r;
   });
-  const qFirst = ahEngine.withHostLocks(['qdead.example.com'], () => qGate);
+  const qFirst = ahEngine.hostLocks.run(['qdead.example.com'], () => qGate);
   const qWaiter = ahEngine.dispatchFetch(JSON.stringify({ maxSeconds: 1, requests: [{ id: 'q1', url: 'https://qdead.example.com/' }] }), {}, { timeoutMs: 500 });
   ahNow += 2_000; // advance virtual clock while queued!
   relQueue();
@@ -2705,9 +2694,9 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
   const errFoOut = await foEngine.dispatchFetch(JSON.stringify({ maxSeconds: 30, requests: [{ id: '1', url: 'https://errfo.example.com/' }] }));
   assert.equal(errFoOut.ok, true);
 
-  // Non-PermanentJobError from withHostLocks -> 503 hub_unavailable (lines 1419-1422)
+  // A failure of the hub's own queue
   const throwLockEngine = createTestHubEngine({ getSockets: () => [wsSecond], cooldowns: createMemoryCooldownStore() });
-  (throwLockEngine as unknown as { withHostLocks: () => Promise<never> }).withHostLocks = async () => {
+  throwLockEngine.hostLocks.run = async () => {
     throw new Error('unexpected_lock_err');
   };
   const lockErrRes = await throwLockEngine.dispatchFetch(JSON.stringify({ requests: [{ id: '1', url: 'https://lk.example.com/' }] }));

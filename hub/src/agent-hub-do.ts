@@ -334,17 +334,6 @@ export class AgentHubDO extends DurableObject<Env> {
     return this.engine.listHostHealth(limit);
   }
 
-  async recordHostOutcome(params: {
-    host: string;
-    status: number;
-    outcome: string;
-    ttfbMs?: number;
-    retryAfterMs?: number;
-    wafVendor?: string;
-  }): Promise<void> {
-    this.engine.recordHostOutcome(params);
-  }
-
   async recordHubEvents(events: HubEventInput[]): Promise<void> {
     for (const ev of events) {
       await this.activity.recordEvent(ev);
@@ -392,14 +381,6 @@ export class AgentHubDO extends DurableObject<Env> {
         : await this.activity.listEvents(150),
       users: await this.oauth.listUsers(),
     };
-  }
-
-  async waitForHostWindow(
-    hosts: string[],
-    pauseMs?: number,
-    budgetDeadlineAt?: number,
-  ): Promise<{ ok: true } | { ok: false; retryAfterWaitMs: number }> {
-    return this.engine.waitForHostWindow(hosts, pauseMs, budgetDeadlineAt);
   }
 
   async dispatchFetch(

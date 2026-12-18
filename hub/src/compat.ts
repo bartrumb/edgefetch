@@ -3,7 +3,7 @@
  * `new Firecrawl({ apiUrl: "https://<hub>" })` works unchanged.
  */
 
-import { MAX_CALL_UTF8_BYTES } from './agent-hub';
+import { MAX_CALL_UTF8_BYTES } from './fetch-dispatch';
 import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from './agent-runner';
 import { isValidSecretMatch } from './auth';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';

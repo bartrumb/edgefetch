@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { MAX_CALL_UTF8_BYTES } from '../src/agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../src/fetch-dispatch';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../src/ingest';
 import { createCrawlJob } from '../src/crawl-job';
 import { readBodyTextCapped } from '../src/safe-input';

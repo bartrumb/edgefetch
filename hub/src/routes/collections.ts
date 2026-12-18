@@ -1,5 +1,5 @@
 /** Full-text search in a saved collection. */
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';

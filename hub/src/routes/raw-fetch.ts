@@ -1,5 +1,6 @@
 /** The raw owner routes: `/fetch`, `/fetch/batch` and the node list at `/agents`. */
-import { MAX_CALL_UTF8_BYTES, parseFetchTarget } from '../agent-hub';
+import { parseFetchTarget } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { refuseCookies } from '../caller-input';
 import { authorizeRawCallerRequest } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';

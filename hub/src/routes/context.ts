@@ -1,6 +1,6 @@
 /** What a route gets to work with. Built once per request, in two steps: node routes run before the stores exist. */
 import type { ActivityStore } from '../activity-log';
-import { extractPrimaryHost } from '../agent-hub';
+import { extractPrimaryHost } from '../request-host';
 import type { ApiKeyVaultStore } from '../api-key-store';
 import type { Env } from '../env';
 import { resolveSessionSecret } from '../github-auth';

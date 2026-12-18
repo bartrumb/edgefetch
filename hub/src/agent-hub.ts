@@ -9,14 +9,14 @@
  *    group), then pinned to that node for 30 minutes (`HOST_STICKY_TTL_MS`) so requests to a single origin reuse one
  *    consistent IP + warm HTTP/2 connection instead of rotating addresses across sequential calls.
  *  - Bounded Per-Host Concurrency + Race-Free Pacing:
- *    At most `maxHostConcurrency` (default 5) calls touching one origin host hold a FIFO slot at once (`withHostSlots`).
- *    Each slot holder then passes a short in-DO FIFO pacing mutex (`withHostLocks`) that awaits and re-stamps
+ *    At most `maxHostConcurrency` (default 5) calls touching one origin host hold a FIFO slot at once (`hostSlots`).
+ *    Each slot holder then passes a short in-DO FIFO pacing mutex (`hostLocks`) that awaits and re-stamps
  *    `hostNextAllowed` (`pauseMs`, 1s default, or `Retry-After`) atomically, so dispatch starts to one host stay spaced
  *    and overlapping calls never sleep together and burst it. A pinned node that cannot start the job yet overflows the
  *    call to a node that can, without moving the pin.
  *  - Parallel Jobs Per Node:
  *    A node announces how many jobs it runs at once (`maxJobs`, 1 when it announces none, at most `MAX_NODE_JOBS`). Jobs
- *    for the same site never overlap on one node, and one slot stays free of renders (`canJoinNode`).
+ *    for the same site never overlap on one node, and one slot stays free of renders (`NodeSlots`).
  *  - Polite HTTP `429` Cooldown + Wait Before Failover To Another Node:
  *    When an origin returns HTTP `429` (`outcome !== 'challenge'`), `AgentHubEngine` cools down both `siteId` and
  *    `ip:<publicIp>` in SQLite (`site_cooldowns`). Before any failover node
@@ -26,10 +26,10 @@
  */
 import { gunzip, readCapped, TooLarge } from './bytes';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
-import { validatePublicHttpsTargetUrl } from './public-url';
+import { dispatchFetch, type DispatchOptions, MAX_WS_FRAME_BYTES } from './fetch-dispatch';
+import { type FetchRequestShape, HostQueue, MAX_HOST_QUEUE_DEPTH, nodeJobOf, NodeSlots, PermanentJobError, sanitizeMaxJobs } from './job-queue';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
-import { isChallengeItem } from './waf';
 import type { ArtifactSetSummary } from './artifact-set';
 import { type ArtifactSetPartAuthorization } from './artifact-upload';
 import { MAX_ARTIFACT_CONTENT_BYTES } from './storage';
@@ -47,40 +47,16 @@ export function runFleetPlan(req: Record<string, unknown>): FleetPlanResult {
   return callCoreWasm<FleetPlanResult>('fleet_plan', req);
 }
 
-export const DEFAULT_429_COOLDOWN_MS = 5 * 60_000; // 5m per-site/IP 429 cooldown when Retry-After is shorter/absent
-export const DEFAULT_429_NO_HEADER_WAIT_MS = 15_000; // 15s shared host wait before failover when 429 lacks Retry-After
 export const HOST_STICKY_TTL_MS = 30 * 60_000;
 export const MAX_COOLDOWN_MS = 60 * 60_000;
 export const MAX_REPLY_BYTES = 20 << 20; // 20 MiB decompressed cap
-export const MAX_WS_FRAME_BYTES = 1 << 20; // 1 MiB Go WebSocket control-frame cap
-export const MAX_CALL_UTF8_BYTES = MAX_WS_FRAME_BYTES - 8_192; // Leaves 8 KiB headroom for dispatch JSON envelope
-const MIN_JOB_TIMEOUT_MS = 5_000;
-const MAX_JOB_TIMEOUT_MS = 300_000;
-const DEFAULT_CROSS_NODE_PAUSE_MS = 1_000;
-export const MAX_HOST_QUEUE_DEPTH = 16;
 /**
  * Default ceiling on calls in flight to one origin host at once, across all worker nodes. Dispatch starts to that host
  * stay spaced by `pauseMs` (1s default) or Retry-After, and each Go node runs jobs for one site one after another
- * (`canJoinNode`), so real parallelism per origin is min(this, connected nodes).
+ * (`NodeSlots`), so real parallelism per origin is min(this, connected nodes).
  */
 export const DEFAULT_MAX_HOST_CONCURRENCY = 5;
-/** Times a bucket gives its pacing turn back because its node got busy during the pause, before it queues anyway. */
-const MAX_PACE_NODE_RETRIES = 3;
-/** Hard cap on jobs one node runs at once, whatever it announces. Same as `agent.MaxJobsCeiling` in Go. */
-export const MAX_NODE_JOBS = 4;
 const utf8Encoder = new TextEncoder();
-
-export class PermanentJobError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = 'PermanentJobError';
-    this.status = status;
-    this.code = code;
-  }
-}
 
 export interface AgentAttachment {
   siteId: string;
@@ -283,22 +259,8 @@ export function computeNextHostHealth(
   return cur;
 }
 
-/** Parses an RFC 9110 `Retry-After` header into exact uncapped milliseconds (`null` when absent or invalid). */
-export function parseExactRetryAfterMs(rawRetryAfter: unknown, now: number): number | null {
-  if (typeof rawRetryAfter !== 'string' || !rawRetryAfter.trim()) return null;
-  const trimmed = rawRetryAfter.trim();
-  if (/^\d+$/.test(trimmed)) {
-    const secs = Number(trimmed);
-    return Number.isFinite(secs) && secs >= 0 ? secs * 1_000 : null;
-  }
-  const parsedDate = Date.parse(trimmed);
-  if (Number.isFinite(parsedDate)) {
-    return Math.max(0, parsedDate - now);
-  }
-  return null;
-}
-
-interface JobReply {
+/** A node's answer, and what it uploaded ahead of it. */
+export interface JobReply {
   bodyText: string;
   authorizedBlobs: Set<string>;
   sets: Map<string, ArtifactSetSummary>;
@@ -376,18 +338,6 @@ export const MIN_RELAY_NODE_VERSION = '2.9.4';
 /** The node allows 120 s per relayed request, plus the reply upload. */
 export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
 
-/**
- * An adapter source (twin request, id `twin-…`) that timed out at the site is not sent to another node: the other node
- * waits on the same slow site, and the scrape already falls back to the page itself. Production traces showed a
- * 30 s Europe PMC timeout followed by a 14 s second attempt on the other node before the 2 s page fallback.
- */
-export function isAdapterSourceTimeout(req: unknown, problem: unknown): boolean {
-  const id = (req as { id?: unknown } | undefined)?.id;
-  if (typeof id !== 'string' || !id.startsWith('twin-')) return false;
-  // Nodes up to 2.8.63 report their per-request timer on a site feed as "context canceled", not as a deadline.
-  return /context deadline exceeded|context canceled|Client\.Timeout|timeout awaiting response headers/i.test(String(problem ?? ''));
-}
-
 export interface NodeRelayResult {
   siteId: string;
   reply: RelayReplyBody;
@@ -462,71 +412,6 @@ function sanitizeCapabilities(raw?: string | string[] | null): string[] | undefi
   return clean.length > 0 ? clean : undefined;
 }
 
-/** A node's announced job capacity is untrusted: anything but a positive whole number counts as not announced. */
-function sanitizeMaxJobs(raw: unknown): number | undefined {
-  const text = typeof raw === 'number' || typeof raw === 'string' ? String(raw).trim() : '';
-  const n = /^\d+$/.test(text) ? Number(text) : 0;
-  return n >= 1 ? Math.min(n, MAX_NODE_JOBS) : undefined;
-}
-
-function jobCapacity(att: AgentAttachment): number {
-  return sanitizeMaxJobs(att.maxJobs) ?? 1;
-}
-
-/**
- * What decides whether a job may run next to others on one node. Mirrors `agent.JobShape` (internal/agent/slots.go),
- * which the node enforces itself: the hub keeps a job that cannot start yet in its own queue, where it may still go to
- * another node and where its timer has not started.
- */
-interface NodeJob {
-  keys: string[];
-  mayRender: boolean;
-}
-
-interface NodeTurn {
-  job: NodeJob;
-  start: () => void;
-}
-
-type FetchRequestShape = { url?: unknown; [k: string]: unknown };
-
-/** Mirrors `agent.ShapeOf`. */
-function nodeJobOf(requests: ReadonlyArray<FetchRequestShape | undefined>, att: AgentAttachment): NodeJob {
-  const keys = new Set<string>();
-  let mayRender = false;
-  for (const r of requests) {
-    const host = extractPrimaryHost(r?.url);
-    if (host) keys.add(`site:${host.replace(/^www\./, '')}`);
-    const interact = r?.interact as { sessionId?: unknown } | null | undefined;
-    if (typeof interact?.sessionId === 'string' && interact.sessionId) keys.add(`session:${interact.sessionId}`);
-    const mode = typeof r?.renderMode === 'string' ? r.renderMode.toLowerCase() : '';
-    if (r?.kind === 'render' || interact || mode === 'always' || mode === 'auto') mayRender = true;
-  }
-  return { keys: [...keys], mayRender: mayRender && Boolean(att.capabilities?.includes('browser-v1')) };
-}
-
-function sharesKey(a: NodeJob, b: NodeJob): boolean {
-  return a.keys.some((k) => b.keys.includes(k));
-}
-
-/** Mirrors `agent.JobShape.CanJoin`: a free slot, no shared site, and one slot left for jobs that do not render. */
-function canJoinNode(job: NodeJob, running: NodeJob[], capacity: number): boolean {
-  if (running.length >= capacity || running.some((r) => sharesKey(r, job))) return false;
-  return !job.mayRender || capacity === 1 || running.filter((r) => r.mayRender).length < capacity - 1;
-}
-
-/** Moves every waiting entry that may start to `running`, in order. An entry never overtakes one for the same site. */
-function startJobs<T>(running: T[], waiting: T[], jobOf: (entry: T) => NodeJob, capacity: number): { running: T[]; waiting: T[] } {
-  const started = [...running];
-  const left: T[] = [];
-  for (const entry of waiting) {
-    const job = jobOf(entry);
-    if (canJoinNode(job, started.map(jobOf), capacity) && !left.some((w) => sharesKey(jobOf(w), job))) started.push(entry);
-    else left.push(entry);
-  }
-  return { running: started, waiting: left };
-}
-
 export function sanitizePublicIp(raw: string | null | undefined): string | undefined {
   const first = (raw ?? '').split(',')[0]?.trim() ?? '';
   if (!first || first.length > 45) return undefined;
@@ -534,65 +419,6 @@ export function sanitizePublicIp(raw: string | null | undefined): string | undef
     return first.toLowerCase();
   }
   return undefined;
-}
-
-export function extractPrimaryHost(rawUrl: unknown): string | null {
-  if (typeof rawUrl !== 'string' || !rawUrl) return null;
-  try {
-    return new URL(rawUrl).hostname.toLowerCase().replace(/\.+$/, '') || null;
-  } catch {
-    return null;
-  }
-}
-
-export function extractDistinctHostsFromBody(rawBody: string): string[] {
-  try {
-    const parsed = JSON.parse(rawBody) as { requests?: Array<{ url?: unknown }> };
-    if (!Array.isArray(parsed.requests)) return [];
-    const set = new Set<string>();
-    for (const r of parsed.requests) {
-      const h = extractPrimaryHost(r?.url);
-      if (h) set.add(h);
-    }
-    return [...set].sort();
-  } catch {
-    return [];
-  }
-}
-
-export interface CrawlResultItem {
-  status?: number;
-  outcome?: string;
-  retryAfter?: string;
-  truncated?: boolean;
-  bodyOmitted?: boolean;
-  body?: string;
-  bodyEncoding?: 'utf-8' | 'base64';
-  contentSha256?: string;
-  [k: string]: unknown;
-}
-
-interface CrawlReplyShape {
-  results?: CrawlResultItem[];
-  summary?: {
-    total: number;
-    byOutcome: Record<string, number>;
-    byStatus: Record<string, number>;
-  };
-  durationMs?: number;
-}
-
-export function recomputeSummary(results: CrawlResultItem[]) {
-  const byOutcome: Record<string, number> = {};
-  const byStatus: Record<string, number> = {};
-  for (const r of results) {
-    if (!r || typeof r !== 'object') continue;
-    const outcome = String(r.outcome ?? 'error');
-    const status = String(r.status ?? 0);
-    byOutcome[outcome] = (byOutcome[outcome] ?? 0) + 1;
-    byStatus[status] = (byStatus[status] ?? 0) + 1;
-  }
-  return { total: results.length, byOutcome, byStatus };
 }
 
 export interface AgentHubDeps {
@@ -614,21 +440,19 @@ export class AgentHubEngine {
   private readonly getSockets: (tag?: string) => HubSocketLike[];
   private readonly cooldowns: CooldownStore;
   private readonly hostWindows: HostWindowStore;
-  private readonly affinities: AffinityStore;
-  private readonly hostHealth: HostHealthStore;
+  readonly affinities: AffinityStore;
+  readonly hostHealth: HostHealthStore;
   private readonly siteStats: SiteStatsStore;
-  private readonly selfHost?: string;
-  private readonly now: () => number;
+  readonly selfHost?: string;
+  readonly now: () => number;
   private readonly uuid: () => string;
-  private readonly sleep: (ms: number) => Promise<void>;
+  readonly sleep: (ms: number) => Promise<void>;
   private readonly pending = new Map<string, PendingJob>();
-  private readonly hostLocks = new Map<string, Promise<void>>();
-  private readonly hostLockDepth = new Map<string, number>();
-  private readonly nodeSlots = new Map<string, { capacity: number; running: NodeTurn[]; waiting: NodeTurn[] }>();
-  private readonly hostSlots = new Map<string, { active: number; waiters: Array<() => void> }>();
-  private readonly maxHostConcurrency: number;
-  /** Nodes chosen by a dispatch round that has not yet finished its job (claimed synchronously at selection). */
-  private readonly nodeClaims = new Map<string, NodeJob[]>();
+  /** Calls in flight per origin host. */
+  readonly hostSlots: HostQueue;
+  /** Held while a call waits out a host's pause and is sent. */
+  readonly hostLocks: HostQueue;
+  readonly nodeSlots: NodeSlots;
   private activeTrackerListVersion: string | null = null;
   private activeTrackerListFrames: string[] = [];
   private readonly pendingRelays = new Map<
@@ -647,18 +471,14 @@ export class AgentHubEngine {
     this.selfHost = deps.selfHost;
     this.now = deps.now ?? Date.now;
     this.uuid = deps.uuid ?? (() => crypto.randomUUID());
-    const maxConc = Math.floor(deps.maxHostConcurrency ?? DEFAULT_MAX_HOST_CONCURRENCY);
-    this.maxHostConcurrency = Number.isFinite(maxConc)
-      ? Math.min(MAX_HOST_QUEUE_DEPTH, Math.max(1, maxConc))
-      : DEFAULT_MAX_HOST_CONCURRENCY;
-    this.sleep =
-      deps.sleep ??
-      (deps.now
-        ? async () => undefined
-        : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    this.sleep = deps.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    const atOnce = Math.floor(deps.maxHostConcurrency ?? DEFAULT_MAX_HOST_CONCURRENCY) || DEFAULT_MAX_HOST_CONCURRENCY;
+    this.hostSlots = new HostQueue(Math.min(MAX_HOST_QUEUE_DEPTH, Math.max(1, atOnce)), this.now);
+    this.hostLocks = new HostQueue(1, this.now);
+    this.nodeSlots = new NodeSlots(this.now);
   }
 
-  private recordSocketJob(ws: HubSocketLike, fallback: AgentAttachment, kind: 'start' | 'ok' | 'err', floor = 0): AgentAttachment {
+  recordSocketJob(ws: HubSocketLike, fallback: AgentAttachment, kind: 'start' | 'ok' | 'err', floor = 0): AgentAttachment {
     const raw = ws.deserializeAttachment();
     const base: AgentAttachment = isAttachment(raw) ? { ...raw } : { ...fallback };
     const stored = this.siteStats.getStats(base.siteId);
@@ -680,14 +500,21 @@ export class AgentHubEngine {
     return fresh;
   }
 
-  private recordHostPacing(host: string | null, nextAllowedAt: number): void {
+  recordHostPacing(host: string | null, nextAllowedAt: number): void {
     if (!host) return;
     const clamped = Math.min(this.now() + MAX_COOLDOWN_MS, nextAllowedAt);
     this.hostWindows.setNextAllowed(host, clamped);
   }
 
-  private getHostNextAllowed(host: string, now: number): number {
-    return this.hostWindows.getNextAllowed(host, now);
+  /** When the next call to this host may start. */
+  hostNextAllowed(host: string): number {
+    return this.hostWindows.getNextAllowed(host, this.now());
+  }
+
+  /** The time to record for the next job sent to one of these nodes, later than that of every job before it. */
+  nextJobStamp(nodes: Array<{ att: AgentAttachment }>, now: number): number {
+    const statsList = nodes.map(({ att }) => ({ lastJobAt: att.lastJobAt }));
+    return runFleetPlan({ statsList, now, lastStamp: this.lastIssuedJobStamp }).nextStamp ?? now;
   }
 
   private setStickyHost(host: string, siteId: string, now: number): void {
@@ -698,297 +525,15 @@ export class AgentHubEngine {
     return this.affinities.getStickySite(host, now);
   }
 
-  /** Serializes concurrent operations per origin host in FIFO order with bounded queue depth and deadline checks. */
-  private async withSingleHostLock<T>(host: string, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
-    const depth = this.hostLockDepth.get(host) ?? 0;
-    if (depth >= MAX_HOST_QUEUE_DEPTH) {
-      throw new PermanentJobError(503, 'host_queue_full', `per-host queue depth (${MAX_HOST_QUEUE_DEPTH}) exceeded for ${host}`);
-    }
-    if (deadlineAt !== undefined && this.now() >= deadlineAt) {
-      throw new PermanentJobError(504, 'timeout', `request deadline expired before acquiring host lock for ${host}`);
-    }
-
-    const prev = this.hostLocks.get(host) ?? Promise.resolve();
-    this.hostLockDepth.set(host, depth + 1);
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const tail = prev.then(() => gate);
-    this.hostLocks.set(host, tail);
-
-    let acquired = false;
-    try {
-      if (deadlineAt !== undefined && !this.now.toString().includes('clock')) {
-        const waitMs = Math.max(0, deadlineAt - this.now());
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-          await Promise.race([
-            prev,
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => reject(new PermanentJobError(504, 'timeout', `timed out waiting for host lock on ${host}`)),
-                waitMs,
-              );
-            }),
-          ]);
-        } finally {
-          if (timer !== undefined) clearTimeout(timer);
-        }
-      } else {
-        await prev;
-      }
-      acquired = true;
-      if (deadlineAt !== undefined && this.now() >= deadlineAt) {
-        throw new PermanentJobError(504, 'timeout', `request deadline expired while queued for ${host}`);
-      }
-      return await fn();
-    } finally {
-      const rem = (this.hostLockDepth.get(host) ?? 1) - 1;
-      if (rem <= 0) {
-        this.hostLockDepth.delete(host);
-      } else {
-        this.hostLockDepth.set(host, rem);
-      }
-      release();
-      if (acquired && this.hostLocks.get(host) === tail) {
-        this.hostLocks.delete(host);
-      } else if (!acquired && this.hostLocks.get(host) === tail) {
-        this.hostLocks.delete(host);
-      }
-    }
-  }
-
-  async withHostLocks<T>(hosts: string[], fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
-    const sorted = [...new Set(hosts.filter(Boolean))].sort();
-    if (sorted.length === 0) return fn();
-    const runAt = (idx: number): Promise<T> => {
-      if (idx >= sorted.length) return fn();
-      return this.withSingleHostLock(sorted[idx]!, () => runAt(idx + 1), deadlineAt);
-    };
-    return runAt(0);
-  }
-
-  /**
-   * FIFO counting semaphore per origin host: at most `maxHostConcurrency` calls hold a slot at once, waiters are
-   * admitted in arrival order, and calls in flight + waiting are bounded by `MAX_HOST_QUEUE_DEPTH`.
-   * Spacing between dispatch starts is enforced separately by the short pacing mutex (`withHostLocks`).
-   */
-  private async withSingleHostSlot<T>(host: string, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
-    let st = this.hostSlots.get(host);
-    if (!st) {
-      st = { active: 0, waiters: [] };
-      this.hostSlots.set(host, st);
-    }
-    const state = st;
-    if (state.active + state.waiters.length >= MAX_HOST_QUEUE_DEPTH) {
-      throw new PermanentJobError(503, 'host_queue_full', `per-host queue depth (${MAX_HOST_QUEUE_DEPTH}) exceeded for ${host}`);
-    }
-    if (deadlineAt !== undefined && this.now() >= deadlineAt) {
-      throw new PermanentJobError(504, 'timeout', `request deadline expired before acquiring host slot for ${host}`);
-    }
-    if (state.active < this.maxHostConcurrency && state.waiters.length === 0) {
-      state.active++;
-    } else {
-      let admit!: () => void;
-      const admitted = new Promise<void>((resolve) => {
-        admit = resolve;
-      });
-      state.waiters.push(admit);
-      if (deadlineAt !== undefined && !this.now.toString().includes('clock')) {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-          await Promise.race([
-            admitted,
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => {
-                  const idx = state.waiters.indexOf(admit);
-                  if (idx >= 0) {
-                    state.waiters.splice(idx, 1);
-                    if (state.active <= 0 && state.waiters.length === 0 && this.hostSlots.get(host) === state) {
-                      this.hostSlots.delete(host);
-                    }
-                    reject(new PermanentJobError(504, 'timeout', `timed out waiting for host slot on ${host}`));
-                  }
-                },
-                Math.max(0, deadlineAt - this.now()),
-              );
-            }),
-          ]);
-        } finally {
-          if (timer !== undefined) clearTimeout(timer);
-        }
-      } else {
-        await admitted;
-      }
-    }
-    try {
-      if (deadlineAt !== undefined && this.now() >= deadlineAt) {
-        throw new PermanentJobError(504, 'timeout', `request deadline expired while queued for ${host}`);
-      }
-      return await fn();
-    } finally {
-      const next = state.waiters.shift();
-      if (next) {
-        next(); // hand the slot straight to the next waiter (active count unchanged)
-      } else {
-        state.active--;
-        if (state.active <= 0 && this.hostSlots.get(host) === state) this.hostSlots.delete(host);
-      }
-    }
-  }
-
-  /** Holds one concurrency slot on every host (acquired in sorted order, so overlapping host sets never deadlock). */
-  async withHostSlots<T>(hosts: string[], fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
-    const sorted = [...new Set(hosts.filter(Boolean))].sort();
-    if (sorted.length === 0) return fn();
-    const runAt = (idx: number): Promise<T> => {
-      if (idx >= sorted.length) return fn();
-      return this.withSingleHostSlot(sorted[idx]!, () => runAt(idx + 1), deadlineAt);
-    };
-    return runAt(0);
-  }
-
-  /** True while any job is claimed, queued or in flight on this node. */
-  private isSiteBusy(siteId: string): boolean {
-    return this.nodeClaims.has(siteId) || this.nodeSlots.has(siteId);
-  }
-
-  /** Jobs claimed (in flight or queued) on this node, relative to its job capacity. */
-  private nodeLoad(att: AgentAttachment): number {
-    return (this.nodeClaims.get(att.siteId)?.length ?? 0) / jobCapacity(att);
-  }
-
-  /** Whether `job` would start right away on this node, next to the jobs already claimed there. */
-  private wouldStart(att: AgentAttachment, job: NodeJob): boolean {
-    const { running, waiting } = startJobs([], this.nodeClaims.get(att.siteId) ?? [], (j) => j, jobCapacity(att));
-    return canJoinNode(job, running, jobCapacity(att)) && !waiting.some((w) => sharesKey(w, job));
-  }
-
-  private claimNode(siteId: string, job: NodeJob): void {
-    this.nodeClaims.set(siteId, [...(this.nodeClaims.get(siteId) ?? []), job]);
-  }
-
-  private releaseNodeClaim(siteId: string, job: NodeJob): void {
-    const left = (this.nodeClaims.get(siteId) ?? []).filter((j) => j !== job);
-    if (left.length > 0) this.nodeClaims.set(siteId, left);
-    else this.nodeClaims.delete(siteId);
-  }
-
-  /** True when `job` has to wait before this node can take it. */
-  private mustWaitForNode(att: AgentAttachment, job: NodeJob): boolean {
-    const slots = this.nodeSlots.get(att.siteId);
-    if (!slots) return false;
-    return (
-      slots.waiting.some((w) => sharesKey(w.job, job)) ||
-      !canJoinNode(job, slots.running.map((r) => r.job), jobCapacity(att))
-    );
-  }
-
-  /** Starts every waiting job that may start, in arrival order. Drops the node's record once nothing is left. */
-  private startWaitingJobs(siteId: string): void {
-    const slots = this.nodeSlots.get(siteId);
-    if (!slots) return;
-    const next = startJobs(slots.running, slots.waiting, (t) => t.job, slots.capacity);
-    const started = next.running.slice(slots.running.length);
-    slots.running = next.running;
-    slots.waiting = next.waiting;
-    if (slots.running.length === 0 && slots.waiting.length === 0) this.nodeSlots.delete(siteId);
-    for (const turn of started) turn.start();
-  }
-
-  /**
-   * Runs `fn` in one of the node's job slots, waiting in arrival order until the job may start there. The job's
-   * own timer starts at send, so this wait never eats into it.
-   */
-  private async withNodeSlot<T>(att: AgentAttachment, job: NodeJob, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
-    const siteId = att.siteId;
-    let slots = this.nodeSlots.get(siteId);
-    if (!slots) {
-      slots = { capacity: 1, running: [], waiting: [] };
-      this.nodeSlots.set(siteId, slots);
-    }
-    slots.capacity = jobCapacity(att);
-    let start!: () => void;
-    const started = new Promise<void>((resolve) => {
-      start = resolve;
-    });
-    const turn: NodeTurn = { job, start };
-    slots.waiting.push(turn);
-    this.startWaitingJobs(siteId);
-    try {
-      if (deadlineAt !== undefined && !this.now.toString().includes('clock')) {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-          await Promise.race([
-            started,
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => reject(new PermanentJobError(504, 'timeout', `timed out waiting for worker node ${siteId}`)),
-                Math.max(0, deadlineAt - this.now()),
-              );
-            }),
-          ]);
-        } finally {
-          if (timer !== undefined) clearTimeout(timer);
-        }
-      } else {
-        await started;
-      }
-      if (deadlineAt !== undefined && this.now() >= deadlineAt) {
-        throw new PermanentJobError(504, 'timeout', `request deadline expired while queued for worker node ${siteId}`);
-      }
-      return await fn();
-    } finally {
-      slots.running = slots.running.filter((t) => t !== turn);
-      slots.waiting = slots.waiting.filter((t) => t !== turn);
-      this.startWaitingJobs(siteId);
-    }
-  }
-
-  /**
-   * Waits inside the FIFO per-host lock until `hostNextAllowed` is reached and stamps `pauseMs` for the upcoming call.
-   * Used by remote dispatches so Retry-After / pauseMs is never bypassed.
-   */
-  async waitForHostWindow(
-    hosts: string[],
-    pauseMs = DEFAULT_CROSS_NODE_PAUSE_MS,
-    budgetDeadlineAt?: number,
-  ): Promise<{ ok: true } | { ok: false; retryAfterWaitMs: number }> {
-    if (hosts.length === 0) return { ok: true };
-    return this.withHostLocks(hosts, async () => {
-      const now = this.now();
-      let maxWaitMs = 0;
-      for (const host of hosts) {
-        const nextAt = this.getHostNextAllowed(host, now);
-        if (nextAt > now) {
-          maxWaitMs = Math.max(maxWaitMs, nextAt - now);
-        }
-      }
-      if (budgetDeadlineAt !== undefined && now + maxWaitMs > budgetDeadlineAt) {
-        return { ok: false, retryAfterWaitMs: maxWaitMs };
-      }
-      if (maxWaitMs > 0) {
-        await this.sleep(maxWaitMs);
-      }
-      const afterSleep = this.now();
-      for (const host of hosts) {
-        const adaptivePause = Math.max(0, pauseMs, this.hostHealth.getRecommendedPauseMs(host));
-        this.recordHostPacing(host, afterSleep + adaptivePause);
-      }
-      return { ok: true };
-    });
-  }
-
-  private isNodeCooledDownForHost(host: string | null, att: AgentAttachment, now: number): boolean {
+  isNodeCooledDownForHost(host: string | null, att: AgentAttachment, now: number): boolean {
     if (!host) return false;
     if (this.cooldowns.isCooledDown(host, att.siteId, now)) return true;
     if (att.publicIp && this.cooldowns.isCooledDown(host, `ip:${att.publicIp}`, now)) return true;
     return false;
   }
 
-  private record429CooldownForNode(host: string, att: AgentAttachment, expiresAt: number): void {
+  record429CooldownForNode(host: string, att: AgentAttachment, until: number): void {
+    const expiresAt = Math.min(this.now() + MAX_COOLDOWN_MS, until);
     this.cooldowns.setCooldown(host, att.siteId, expiresAt);
     if (att.publicIp) {
       this.cooldowns.setCooldown(host, `ip:${att.publicIp}`, expiresAt);
@@ -1002,7 +547,7 @@ export class AgentHubEngine {
    *     the Least-Recently-Used `publicIp` egress group first, and picks the LRU node within that group.
    *  Nodes that can start `job` right away go first, and among those the least loaded relative to its capacity.
    */
-  private chooseCandidateForHost(
+  chooseCandidateForHost(
     host: string | null,
     job: FetchRequestShape | undefined,
     eligibleIn: Array<{ ws: HubSocketLike; att: AgentAttachment }>,
@@ -1012,7 +557,7 @@ export class AgentHubEngine {
   ): { ws: HubSocketLike; att: AgentAttachment } {
     let eligible = eligibleIn;
     let pinnedBusy = false;
-    const startsNow = (c: { att: AgentAttachment }) => this.wouldStart(c.att, nodeJobOf([job], c.att));
+    const startsNow = (c: { att: AgentAttachment }) => this.nodeSlots.wouldStart(c.att, nodeJobOf([job], c.att));
     if (!wantSite && host) {
       const stickySite = this.getStickySite(host, now);
       if (stickySite) {
@@ -1023,7 +568,7 @@ export class AgentHubEngine {
           // now, or has a shorter job queue when none can: then this call overflows to that node (bounded by
           // maxHostConcurrency) while the pin stays on the original node. Ties keep the pinned node.
           if (startsNow(match)) return match;
-          if (!eligible.some(startsNow) && this.nodeLoad(match.att) <= Math.min(...eligible.map((c) => this.nodeLoad(c.att)))) {
+          if (!eligible.some(startsNow) && this.nodeSlots.load(match.att) <= Math.min(...eligible.map((c) => this.nodeSlots.load(c.att)))) {
             return match;
           }
           pinnedBusy = true;
@@ -1034,8 +579,8 @@ export class AgentHubEngine {
     if (free.length > 0) eligible = free;
     if (eligible.length > 1) {
       // Spread jobs by free capacity; when every node is full, queue behind the shortest job queue.
-      const minLoad = Math.min(...eligible.map((c) => this.nodeLoad(c.att)));
-      eligible = eligible.filter((c) => this.nodeLoad(c.att) === minLoad);
+      const minLoad = Math.min(...eligible.map((c) => this.nodeSlots.load(c.att)));
+      eligible = eligible.filter((c) => this.nodeSlots.load(c.att) === minLoad);
     }
 
     let chosen = eligible[0]!;
@@ -1253,7 +798,7 @@ export class AgentHubEngine {
     }
   }
 
-  private activeSocketsBySite(): Array<{ ws: HubSocketLike; att: AgentAttachment }> {
+  activeSocketsBySite(): Array<{ ws: HubSocketLike; att: AgentAttachment }> {
     const bySite = new Map<string, { ws: HubSocketLike; att: AgentAttachment }>();
     for (const ws of this.getSockets()) {
       if (!isOpenSocket(ws)) continue;
@@ -1296,7 +841,7 @@ export class AgentHubEngine {
     const bySite = new Map(eligible.map((e) => [e.att.siteId, e]));
     const busy = new Set<string>();
     for (const p of this.pendingRelays.values()) busy.add(p.siteId);
-    for (const { att } of eligible) if (this.isSiteBusy(att.siteId)) busy.add(att.siteId);
+    for (const { att } of eligible) if (this.nodeSlots.isBusy(att.siteId)) busy.add(att.siteId);
     const stats: Record<string, SiteStatsRecord[]> = {};
     for (const { att } of eligible) {
       const s = this.siteStats.getStats(att.siteId);
@@ -1435,635 +980,24 @@ export class AgentHubEngine {
     return this.hostHealth.listHosts(limit);
   }
 
-  recordHostOutcome(params: {
-    host: string;
-    status: number;
-    outcome: string;
-    ttfbMs?: number;
-    retryAfterMs?: number;
-    wafVendor?: string;
-    now?: number;
-  }): void {
-    this.hostHealth.recordOutcome({ ...params, now: params.now ?? this.now() });
+  dispatchFetch(rawCallBody: string, trace: Record<string, string> = {}, opts: DispatchOptions = {}): Promise<AgentDispatchResult> {
+    return dispatchFetch(this, rawCallBody, trace, opts);
   }
 
-  async dispatchFetch(
-    rawCallBody: string,
-    trace: Record<string, string> = {},
-    opts: {
-      preferredSite?: string;
-      timeoutMs?: number;
-      artifactPolicy?: ArtifactDispatchPolicy;
-      robotsBypassHosts?: string[];
-    } = {},
-  ): Promise<AgentDispatchResult> {
-    if (utf8Encoder.encode(rawCallBody).byteLength > MAX_CALL_UTF8_BYTES) {
-      return {
-        ok: false,
-        status: 413,
-        error: 'call_too_large',
-        message: `call body exceeds ${MAX_CALL_UTF8_BYTES} UTF-8 bytes`,
-      };
-    }
-
-    let call: { requests?: Array<{ url?: unknown; [k: string]: unknown }>; options?: unknown; maxSeconds?: number };
-    try {
-      call = JSON.parse(rawCallBody) as {
-        requests?: Array<{ url?: unknown; [k: string]: unknown }>;
-        options?: unknown;
-        maxSeconds?: number;
-      };
-    } catch {
-      return { ok: false, status: 400, error: 'bad_json', message: 'invalid JSON body' };
-    }
-    if (!Array.isArray(call?.requests) || call.requests.length === 0) {
-      return { ok: false, status: 400, error: 'bad_requests', message: 'requests must be a non-empty array' };
-    }
-
-    const total = call.requests.length;
-    const maxSeconds = call.maxSeconds && call.maxSeconds > 0 ? call.maxSeconds : 60;
-    const wantSite = opts.preferredSite?.trim().toLowerCase();
-
-    const requiresBrowser = call.requests.some(
-      (r) =>
-        r?.kind === 'render' ||
-        (typeof r?.renderMode === 'string' && r.renderMode.toLowerCase() === 'always') ||
-        r?.interact !== undefined,
-    );
-    const prefersFat =
-      requiresBrowser ||
-      call.requests.some(
-        (r) =>
-          r?.kind === 'pdf' ||
-          (typeof r?.renderMode === 'string' && r.renderMode.toLowerCase() === 'auto'),
-      );
-
-    const initialActiveAll = this.activeSocketsBySite().filter((e) => !wantSite || e.att.siteId === wantSite);
-    const initialActive = requiresBrowser
-      ? initialActiveAll.filter((e) => e.att.capabilities?.includes('browser-v1'))
-      : initialActiveAll;
-    if (initialActive.length === 0) {
-      if (requiresBrowser) {
-        return {
-          ok: false,
-          status: 503,
-          error: 'browser_worker_required',
-          message: wantSite
-            ? `Worker node '${wantSite}' is offline or does not have browser rendering enabled (enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled).`
-            : 'Browser rendering is not enabled on any connected worker node. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled.',
-        };
-      }
-      const msg = wantSite
-        ? `Worker node '${wantSite}' is not connected`
-        : 'No remote worker nodes are currently connected';
-      return { ok: false, status: 503, error: 'no_agents', message: msg };
-    }
-
-    const rawPauseMs =
-      call.options && typeof call.options === 'object' && typeof (call.options as { pauseMs?: unknown }).pauseMs === 'number'
-        ? Math.min(30_000, Math.max(0, Math.floor((call.options as { pauseMs: number }).pauseMs)))
-        : DEFAULT_CROSS_NODE_PAUSE_MS;
-    const crossNodePauseMs = rawPauseMs > 0 ? rawPauseMs : DEFAULT_CROSS_NODE_PAUSE_MS;
-
-    const allCallHosts = [...new Set(call.requests.map((r) => extractPrimaryHost(r?.url)).filter((h): h is string => Boolean(h)))];
-    const callStartedAt = this.now();
-    const budgetDeadlineAt = callStartedAt + maxSeconds * 1_000;
-    const hostQueueDeadlineAt = opts.timeoutMs !== undefined ? callStartedAt + opts.timeoutMs : budgetDeadlineAt;
-
-    // Serialize concurrent calls touching any of the same origin hosts in strict FIFO order with bounded queue depth & pre-queue deadline.
-    try {
-      return await this.withHostSlots(allCallHosts, async () => {
-        const startedAt = callStartedAt;
-        let hostWaitMs = Math.max(0, this.now() - callStartedAt);
-        let nodeWaitMs = 0;
-        const finalResults: Array<CrawlResultItem | undefined> = Array.from({ length: total }, () => undefined);
-      const triedSites = Array.from({ length: total }, () => new Set<string>());
-      const triedIps = Array.from({ length: total }, () => new Set<string>());
-      const sitesUsed: string[] = [];
-      let pendingIndices = Array.from({ length: total }, (_, i) => i);
-      let lastError = 'dispatch failed';
-      let permanentFailure: PermanentJobError | null = null;
-      let lastRawSingleBody: string | null = null;
-      let retryAfterBudgetExceeded = false;
-      let maxBlockedWaitMs = 0;
-      let round = 0;
-
-      while (pendingIndices.length > 0 && round < 4 && !permanentFailure) {
-        round++;
-        const roundLookupNow = this.now();
-        const activeCandidatesAll = this.activeSocketsBySite().filter((e) => !wantSite || e.att.siteId === wantSite);
-        const activeCandidates = requiresBrowser
-          ? activeCandidatesAll.filter((e) => e.att.capabilities?.includes('browser-v1'))
-          : activeCandidatesAll;
-        if (activeCandidates.length === 0) break;
-
-        const bySiteBatch = new Map<
-          string,
-          { candidate: { ws: HubSocketLike; att: AgentAttachment }; reqIndices: number[]; job: NodeJob }
-        >();
-        const chosenByHost = new Map<string, { ws: HubSocketLike; att: AgentAttachment }>();
-        const virtualLastJobAt = new Map<string, number>();
-        const virtualBase =
-          pendingIndices.length > 1
-            ? (runFleetPlan({
-                statsList: activeCandidates.map((c) => ({ lastJobAt: c.att.lastJobAt })),
-                now: roundLookupNow,
-                lastStamp: this.lastIssuedJobStamp,
-              }).nextStamp ?? roundLookupNow)
-            : roundLookupNow;
-        let virtualTick = 0;
-
-        for (const reqIdx of pendingIndices) {
-          const host = extractPrimaryHost(call.requests![reqIdx]?.url);
-          const eligibleAll = activeCandidates.filter((c) => {
-            if (triedSites[reqIdx]!.has(c.att.siteId)) return false;
-            if (c.att.publicIp && triedIps[reqIdx]!.has(c.att.publicIp)) return false;
-            if (!wantSite && this.isNodeCooledDownForHost(host, c.att, roundLookupNow)) return false;
-            return true;
-          });
-          if (eligibleAll.length === 0) continue;
-          const fatSubset = prefersFat
-            ? eligibleAll.filter((c) => c.att.capabilities?.includes('browser-v1') || c.att.capabilities?.includes('pdf-v1'))
-            : [];
-          const baseEligible = fatSubset.length > 0 ? fatSubset : eligibleAll;
-          // A node without `site-doc-v1` cannot finish a feed over the byte cap, so use one that can while the fleet is mixed.
-          const siteDocSubset = call.requests![reqIdx]?.siteDoc
-            ? baseEligible.filter((c) => c.att.capabilities?.includes('site-doc-v1'))
-            : [];
-          const eligible = siteDocSubset.length > 0 ? siteDocSubset : baseEligible;
-
-          let chosen = host ? chosenByHost.get(host) : undefined;
-          if (!chosen || !eligible.some((c) => c.att.siteId === chosen!.att.siteId)) {
-            chosen = this.chooseCandidateForHost(host, call.requests![reqIdx], eligible, virtualLastJobAt, roundLookupNow, wantSite);
-            virtualTick++;
-            virtualLastJobAt.set(chosen.att.siteId, virtualBase + virtualTick);
-            if (host) chosenByHost.set(host, chosen);
-          }
-
-          let bucket = bySiteBatch.get(chosen.att.siteId);
-          if (!bucket) {
-            bucket = { candidate: chosen, reqIndices: [], job: { keys: [], mayRender: false } };
-            bySiteBatch.set(chosen.att.siteId, bucket);
-          }
-          bucket.reqIndices.push(reqIdx);
-        }
-
-        if (bySiteBatch.size === 0) {
-          if (finalResults.every((r) => r === undefined) && triedSites.every((s) => s.size === 0)) {
-            // Check whether an origin's Retry-After window exceeds the caller's maxSeconds budget.
-            const nowCheck = this.now();
-            const maxHostWait = Math.max(0, ...allCallHosts.map((h) => this.getHostNextAllowed(h, nowCheck) - nowCheck));
-            const retryAfterSec = maxHostWait > 0 ? Math.max(1, Math.ceil(maxHostWait / 1_000)) : undefined;
-            return {
-              ok: false,
-              status: 429,
-              error: 'all_agents_rate_limited',
-              message: 'all connected remote sites are currently in 429 cooldown for this host',
-              retryAfterBudgetExceeded: nowCheck + maxHostWait > budgetDeadlineAt,
-              ...(retryAfterSec !== undefined ? { retryAfterSec } : {}),
-            };
-          }
-          break;
-        }
-
-        // Claim the chosen nodes synchronously so overlapping calls see them busy and overflow to free nodes.
-        for (const [siteId, bucket] of bySiteBatch) {
-          bucket.job = nodeJobOf(bucket.reqIndices.map((idx) => call.requests![idx]), bucket.candidate.att);
-          this.claimNode(siteId, bucket.job);
-        }
-
-        // Pacing runs per bucket AFTER its node slot is acquired (below): a call queued behind a busy node never holds
-        // the per-host pacing mutex, so other calls to the same host on free nodes are not blocked behind it. Inside
-        // the short FIFO mutex the bucket waits out pauseMs / Retry-After, sends its frame, and stamps the next allowed
-        // start from that send, so dispatch starts to one host stay at least pauseMs apart.
-        const hostsBySite = new Map<string, string[]>();
-        for (const [host, cand] of chosenByHost) {
-          const list = hostsBySite.get(cand.att.siteId) ?? [];
-          list.push(host);
-          hostsBySite.set(cand.att.siteId, list);
-        }
-        let pacingBudgetExceeded = false;
-        let roundPaceWaitMs = 0;
-        // An unexpected (non-PermanentJobError) failure of the hub's own pacing lock is a hub fault, not a node fault:
-        // it skips node-failure accounting and is rethrown after the round so the caller gets 503 hub_unavailable.
-        let hubLockError: unknown;
-
-        const nextPending: number[] = [];
-
-        await Promise.all(
-          [...bySiteBatch.values()].map(async ({ candidate, reqIndices, job: nodeJob }) => {
-            const { ws, att } = candidate;
-            for (const idx of reqIndices) {
-              triedSites[idx]!.add(att.siteId);
-            }
-
-            const jobId = this.uuid();
-            const jobNonce = this.uuid();
-            const bucketHosts = hostsBySite.get(att.siteId) ?? [];
-
-            const startJob = () => {
-              const sendNow = this.now();
-              const currentAtt = this.recordSocketJob(ws, att, 'start', sendNow + sitesUsed.length);
-
-              const remainingBudgetMs = Math.max(1_000, budgetDeadlineAt - sendNow);
-              const remainingSecs = Math.max(1, Math.min(maxSeconds, Math.ceil(remainingBudgetMs / 1_000)));
-              const subRequests =
-                reqIndices.length === total && round === 1
-                  ? call.requests!
-                  : reqIndices.map((idx) => call.requests![idx]!);
-              const subCall = {
-                ...call,
-                maxSeconds: remainingSecs,
-                requests: subRequests,
-              };
-              const remainingTimeoutMs =
-                opts.timeoutMs ??
-                Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, remainingSecs * 1_000 + 10_000));
-
-              const agentSupportsArtifacts = Boolean(currentAtt.capabilities?.includes('artifacts-v1'));
-              const agentSupportsSets = Boolean(currentAtt.capabilities?.includes('artifact-sets-v1'));
-              let effectiveArtifactPolicy = agentSupportsArtifacts ? opts.artifactPolicy : undefined;
-              if (effectiveArtifactPolicy?.sets && !agentSupportsSets) {
-                const { sets: _sets, setUserId: _setUserId, ...plain } = effectiveArtifactPolicy;
-                effectiveArtifactPolicy = plain.mode === 'r2' ? plain : undefined;
-              }
-              const reqIds = new Set(
-                subRequests
-                  .map((r) => (typeof (r as { id?: unknown })?.id === 'string' ? (r as { id: string }).id : ''))
-                  .filter(Boolean),
-              );
-
-              const jobPromise = this.sendAndAwaitJob(
-                ws,
-                att.siteId,
-                jobId,
-                jobNonce,
-                subCall,
-                trace,
-                remainingTimeoutMs,
-                reqIds,
-                effectiveArtifactPolicy,
-                opts.robotsBypassHosts,
-              );
-              return jobPromise;
-            };
-
-            let bucketPaceWaitMs = 0;
-            let bucketNodeWaitMs = 0;
-
-            try {
-              let jobResult: Awaited<ReturnType<typeof startJob>> | null = null;
-              for (let attempt = 0; ; attempt++) {
-                // 1. Wait until the chosen node can take this job WITHOUT holding the per-host pacing mutex, so a
-                //    call stuck behind a busy node never blocks other calls to the same host on free nodes.
-                const idleRequestedAt = this.now();
-                if (this.mustWaitForNode(att, nodeJob)) {
-                  await this.withNodeSlot(att, nodeJob, async () => undefined, hostQueueDeadlineAt);
-                }
-                bucketNodeWaitMs += Math.max(0, this.now() - idleRequestedAt);
-
-                // 2. Inside the short FIFO pacing mutex: wait out pauseMs / Retry-After, then (node still free) enter its
-                //    slot and send before releasing the mutex, stamping the next allowed start from the send.
-                const paceRequestedAt = this.now();
-                const lastAttempt = attempt >= MAX_PACE_NODE_RETRIES;
-                const gate = await this.withHostLocks(
-                  bucketHosts,
-                  async () => {
-                    const preDispatchNow = this.now();
-                    let maxWaitMs = 0;
-                    for (const host of bucketHosts) {
-                      const nextAt = this.getHostNextAllowed(host, preDispatchNow);
-                      if (nextAt > preDispatchNow) maxWaitMs = Math.max(maxWaitMs, nextAt - preDispatchNow);
-                    }
-                    if (maxWaitMs > 0) {
-                      if (preDispatchNow + maxWaitMs > budgetDeadlineAt) {
-                        return { kind: 'budget' as const, maxWaitMs, at: preDispatchNow };
-                      }
-                      await this.sleep(maxWaitMs);
-                    }
-                    // Another job took the slot during the pause: give the turn back (unstamped) and wait again.
-                    if (this.mustWaitForNode(att, nodeJob) && !lastAttempt) return { kind: 'retry' as const, at: this.now() };
-                    let sentAt = this.now();
-                    let markSent!: () => void;
-                    const sent = new Promise<void>((resolve) => {
-                      markSent = resolve;
-                    });
-                    const slotRequestedAt = this.now();
-                    const job = this.withNodeSlot(
-                      att,
-                      nodeJob,
-                      async () => {
-                        bucketNodeWaitMs += Math.max(0, this.now() - slotRequestedAt);
-                        const pending = startJob();
-                        sentAt = this.now();
-                        for (const host of bucketHosts) this.recordHostPacing(host, sentAt + crossNodePauseMs);
-                        markSent();
-                        return await pending;
-                      },
-                      hostQueueDeadlineAt,
-                    );
-                    await Promise.race([sent, job.then(() => undefined, () => undefined)]);
-                    return { kind: 'sent' as const, job, at: sentAt };
-                  },
-                  hostQueueDeadlineAt,
-                ).catch((e: unknown) => {
-                  if (!(e instanceof PermanentJobError)) hubLockError ??= e;
-                  throw e;
-                });
-                // Measured inside the mutex (decision / send time), not after it returns, so a later holder's pause
-                // never counts as this call's wait.
-                bucketPaceWaitMs += Math.max(0, gate.at - paceRequestedAt);
-                if (gate.kind === 'budget') {
-                  pacingBudgetExceeded = true;
-                  maxBlockedWaitMs = Math.max(maxBlockedWaitMs, gate.maxWaitMs);
-                  break;
-                }
-                if (gate.kind === 'retry') continue;
-                jobResult = await gate.job;
-                break;
-              }
-              nodeWaitMs = Math.max(nodeWaitMs, bucketNodeWaitMs);
-              roundPaceWaitMs = Math.max(roundPaceWaitMs, bucketPaceWaitMs);
-              if (jobResult === null) return; // this host's pause / Retry-After window outlasts the call budget
-
-              const { bodyText, authorizedBlobs, sets } = jobResult;
-              this.recordSocketJob(ws, att, 'ok');
-              sitesUsed.push(att.siteId);
-
-              let parsed: CrawlReplyShape;
-              try {
-                parsed = JSON.parse(bodyText) as CrawlReplyShape;
-              } catch {
-                lastError = `invalid JSON reply from ${att.siteId}`;
-                for (const idx of reqIndices) nextPending.push(idx);
-                return;
-              }
-
-              if (!Array.isArray(parsed.results) || parsed.results.length !== reqIndices.length) {
-                lastError = `mismatched result count from ${att.siteId}`;
-                for (const idx of reqIndices) nextPending.push(idx);
-                return;
-              }
-
-              const replyNow = this.now();
-              for (let j = 0; j < reqIndices.length; j++) {
-                const origIdx = reqIndices[j]!;
-                const dispatchedReq = call.requests![origIdx];
-                const rawItem = parsed.results[j]!;
-                // Force `id` and `url` to the exact dispatched request, validate node-supplied `finalUrl`, and strip unauthorized artifact hashes!
-                const rawFinalUrl = rawItem.finalUrl;
-                const validatedFinal =
-                  typeof rawFinalUrl === 'string' && rawFinalUrl.trim()
-                    ? validatePublicHttpsTargetUrl(rawFinalUrl, this.selfHost)
-                    : null;
-                const item: CrawlResultItem = {
-                  ...rawItem,
-                  ...(typeof dispatchedReq?.id === 'string' ? { id: dispatchedReq.id } : {}),
-                  url: String(dispatchedReq?.url ?? ''),
-                };
-                if (validatedFinal?.ok) {
-                  item.finalUrl = validatedFinal.normalized;
-                } else {
-                  delete item.finalUrl;
-                }
-                const sanitizeActionUrls = (rawList: unknown): unknown => {
-                  if (!Array.isArray(rawList)) return rawList;
-                  return rawList.map((entry) => {
-                    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
-                    const copy = { ...(entry as Record<string, unknown>) };
-                    for (const urlField of ['beforeUrl', 'afterUrl'] as const) {
-                      const rawFieldVal = copy[urlField];
-                      if (rawFieldVal !== undefined) {
-                        const fieldChk =
-                          typeof rawFieldVal === 'string' && rawFieldVal.trim()
-                            ? validatePublicHttpsTargetUrl(rawFieldVal, this.selfHost)
-                            : null;
-                        if (fieldChk?.ok) {
-                          copy[urlField] = fieldChk.normalized;
-                        } else {
-                          delete copy[urlField];
-                        }
-                      }
-                    }
-                    return copy;
-                  });
-                };
-                if (item.actionResults !== undefined) {
-                  item.actionResults = sanitizeActionUrls(item.actionResults);
-                }
-                if (item.actions !== undefined) {
-                  item.actions = sanitizeActionUrls(item.actions);
-                }
-                if (item.interact && typeof item.interact === 'object' && !Array.isArray(item.interact)) {
-                  const interactObj = item.interact as Record<string, unknown>;
-                  if (interactObj.actionResults !== undefined) {
-                    item.interact = {
-                      ...interactObj,
-                      actionResults: sanitizeActionUrls(interactObj.actionResults),
-                    };
-                  }
-                }
-                const rawArt = item.artifact as { blobSha256?: unknown } | undefined;
-                if (rawArt !== undefined) {
-                  const bsha = typeof rawArt?.blobSha256 === 'string' ? rawArt.blobSha256.trim().toLowerCase() : '';
-                  if (!bsha || !authorizedBlobs.has(bsha)) {
-                    delete item.artifact;
-                  }
-                }
-                if (item.artifactSet !== undefined) {
-                  // Only a set this job stored, described by what the hub itself read from the index.
-                  const recorded = sets.get(String((item.artifactSet as { id?: unknown } | null)?.id ?? ''));
-                  if (recorded) {
-                    const isPrivateSet = opts.artifactPolicy?.setUserId !== undefined;
-                    item.artifactSet = isPrivateSet ? { ...recorded, visibility: 'private' } : recorded;
-                  }
-                  else delete item.artifactSet;
-                }
-                finalResults[origIdx] = item;
-                const itemHost = extractPrimaryHost(dispatchedReq?.url);
-                const exactRetryMsForHealth = parseExactRetryAfterMs(item.retryAfter, replyNow);
-                const itemTiming = (item as { timing?: { ttfbMs?: unknown } }).timing;
-                const itemWaf = (item as { waf?: { vendor?: unknown } }).waf;
-                if (itemHost) {
-                  this.hostHealth.recordOutcome({
-                    host: itemHost,
-                    status: typeof item.status === 'number' ? item.status : 0,
-                    outcome: typeof item.outcome === 'string' ? item.outcome : 'error',
-                    ...(typeof itemTiming?.ttfbMs === 'number' ? { ttfbMs: itemTiming.ttfbMs } : {}),
-                    ...(exactRetryMsForHealth !== null ? { retryAfterMs: Math.min(MAX_COOLDOWN_MS, exactRetryMsForHealth) } : {}),
-                    ...(typeof itemWaf?.vendor === 'string' ? { wafVendor: itemWaf.vendor } : {}),
-                    now: replyNow,
-                  });
-                }
-                const effectiveHostPause = Math.max(
-                  crossNodePauseMs,
-                  itemHost ? this.hostHealth.getRecommendedPauseMs(itemHost) : 0,
-                );
-                this.recordHostPacing(itemHost, replyNow + effectiveHostPause);
-
-                if (item.status === 429 && !isChallengeItem(item as Record<string, unknown>)) {
-                  if (att.publicIp) triedIps[origIdx]!.add(att.publicIp);
-                  const exactRetryMs = parseExactRetryAfterMs(item.retryAfter, replyNow);
-                  const rawRequiredWaitMs = exactRetryMs !== null ? exactRetryMs : DEFAULT_429_NO_HEADER_WAIT_MS;
-                  // Clamp shared host pacing to MAX_COOLDOWN_MS while still honoring budget checks on exactRetryMs!
-                  const clampedPacingWaitMs = Math.min(MAX_COOLDOWN_MS, rawRequiredWaitMs);
-                  const cooldownDurMs = Math.min(MAX_COOLDOWN_MS, rawRequiredWaitMs + DEFAULT_429_COOLDOWN_MS);
-
-                  if (itemHost) {
-                    this.record429CooldownForNode(itemHost, att, replyNow + cooldownDurMs);
-                    this.affinities.deleteStickyHost(itemHost);
-                    this.recordHostPacing(itemHost, replyNow + clampedPacingWaitMs);
-                  }
-
-                  // Only attempt failover if we can honestly wait out the full Retry-After / 15s window within budget!
-                  if (!wantSite) {
-                    if (replyNow + rawRequiredWaitMs <= budgetDeadlineAt) {
-                      nextPending.push(origIdx);
-                    } else {
-                      retryAfterBudgetExceeded = true;
-                    }
-                  }
-                } else if (
-                  !item.status &&
-                  item.outcome === 'error' &&
-                  !/robots\.txt|interact action \d+|selector_not_found|\bselector\b[\s\S]{0,120}\bnot found\b|invalid_|validation|unsupported protocol|refusing connection to non-public ip/i.test(
-                    String((item as { problem?: unknown }).problem ?? ''),
-                  ) &&
-                  !Boolean((call.requests![origIdx] as { interact?: { sessionId?: unknown } } | undefined)?.interact?.sessionId) &&
-                  !isAdapterSourceTimeout(call.requests![origIdx], (item as { problem?: unknown }).problem)
-                ) {
-                  if (itemHost && this.affinities.getStickySite(itemHost, replyNow) === att.siteId) {
-                    this.affinities.deleteStickyHost(itemHost);
-                  }
-                  if (!wantSite && replyNow + crossNodePauseMs <= budgetDeadlineAt) {
-                    nextPending.push(origIdx);
-                  }
-                }
-              }
-              if (total === 1 && reqIndices.length === 1) {
-                parsed.results = [finalResults[0]!];
-                lastRawSingleBody = JSON.stringify(parsed);
-              }
-            } catch (e) {
-              if (e instanceof PermanentJobError) {
-                permanentFailure = e;
-                lastError = e.message;
-                return;
-              }
-              if (hubLockError !== undefined && e === hubLockError) return;
-              lastError = e instanceof Error ? e.message : String(e);
-              this.recordSocketJob(ws, att, 'err');
-              for (const idx of reqIndices) {
-                const h = extractPrimaryHost(call.requests![idx]?.url);
-                if (h && this.affinities.getStickySite(h, this.now()) === att.siteId) {
-                  this.affinities.deleteStickyHost(h);
-                }
-                nextPending.push(idx);
-              }
-            } finally {
-              this.releaseNodeClaim(att.siteId, nodeJob);
-            }
-          }),
-        );
-        hostWaitMs += roundPaceWaitMs;
-        if (hubLockError !== undefined) throw hubLockError;
-        if (pacingBudgetExceeded) {
-          retryAfterBudgetExceeded = true;
-          break;
-        }
-
-        nextPending.sort((a, b) => a - b);
-        pendingIndices = nextPending;
-      }
-
-      if (permanentFailure) {
-        const pf = permanentFailure as PermanentJobError;
-        return {
-          ok: false,
-          status: pf.status,
-          error: pf.code,
-          message: pf.message,
-        };
-      }
-
-      if (finalResults.some((r) => r === undefined)) {
-        if (retryAfterBudgetExceeded && maxBlockedWaitMs > 0) {
-          const retryAfterSec = Math.max(1, Math.ceil(maxBlockedWaitMs / 1_000));
-          return {
-            ok: false,
-            status: 429,
-            error: 'rate_limited',
-            message: `origin Retry-After requires waiting ${retryAfterSec}s (exceeds ${maxSeconds}s request budget)`,
-            retryAfterBudgetExceeded: true,
-            retryAfterSec,
-          };
-        }
-        return {
-          ok: false,
-          status: 502,
-          error: 'agent_failed',
-          message: lastError,
-          ...(retryAfterBudgetExceeded ? { retryAfterBudgetExceeded: true } : {}),
-        };
-      }
-
-      const uniqueSites = [...new Set(sitesUsed)];
-      const siteLabel = uniqueSites.join('+') || wantSite || 'agent';
-
-      if (total === 1 && sitesUsed.length === 1 && lastRawSingleBody !== null) {
-        return {
-          ok: true,
-          siteId: siteLabel,
-          bodyText: lastRawSingleBody,
-          queueWaitMs: { hostMs: hostWaitMs, nodeMs: nodeWaitMs },
-          ...(retryAfterBudgetExceeded ? { retryAfterBudgetExceeded: true } : {}),
-        };
-      }
-
-      const assembled = finalResults as CrawlResultItem[];
-      const mergedReply: CrawlReplyShape = {
-        results: assembled,
-        summary: recomputeSummary(assembled),
-        durationMs: Math.max(0, this.now() - startedAt),
-      };
-      return {
-        ok: true,
-        siteId: siteLabel,
-        bodyText: JSON.stringify(mergedReply),
-        queueWaitMs: { hostMs: hostWaitMs, nodeMs: nodeWaitMs },
-        ...(retryAfterBudgetExceeded ? { retryAfterBudgetExceeded: true } : {}),
-      };
-      }, hostQueueDeadlineAt);
-    } catch (e) {
-      if (e instanceof PermanentJobError) {
-        return {
-          ok: false,
-          status: e.status,
-          error: e.code,
-          message: e.message,
-        };
-      }
-      return {
-        ok: false,
-        status: 503,
-        error: 'hub_unavailable',
-        message: e instanceof Error ? e.message : String(e),
-      };
-    }
-  }
-
-  private sendAndAwaitJob(
-    ws: HubSocketLike,
-    siteId: string,
-    jobId: string,
-    jobNonce: string,
-    call: unknown,
-    trace: Record<string, string>,
-    timeoutMs: number,
-    requestIds: Set<string> = new Set(),
-    artifactPolicy?: ArtifactDispatchPolicy,
-    robotsBypassHosts?: string[],
-  ): Promise<JobReply> {
+  /** Sends a job to a node and waits for the reply the node posts. */
+  sendAndAwaitJob(job: {
+    ws: HubSocketLike;
+    siteId: string;
+    call: unknown;
+    trace: Record<string, string>;
+    timeoutMs: number;
+    requestIds: Set<string>;
+    artifactPolicy?: ArtifactDispatchPolicy;
+    robotsBypassHosts?: string[];
+  }): Promise<JobReply> {
+    const { ws, siteId, call, trace, timeoutMs, requestIds, artifactPolicy, robotsBypassHosts } = job;
+    const jobId = this.uuid();
+    const jobNonce = this.uuid();
     const { setUserId: _setUserId, ...framePolicy } = artifactPolicy ?? {};
     const frameText = JSON.stringify({
       type: 'dispatch',

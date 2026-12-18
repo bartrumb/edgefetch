@@ -1,5 +1,5 @@
 /** Agent runs: start, trace, status and cancel. */
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../agent-runner';
 import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { resolveCallerUserId } from '../mcp-vault';

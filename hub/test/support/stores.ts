@@ -79,6 +79,9 @@ export const createMemoryAffinityStore = (clock?: () => number) => memoryHubStor
 export const createMemoryHostHealthStore = () => memoryHubStores().hostHealth;
 export const createMemorySiteStatsStore = (clock?: () => number) => memoryHubStores(clock).siteStats;
 
-/** The hub's dispatcher on stores of its own, unless the test passes the ones it wants to look into. */
+/**
+ * The hub's dispatcher on stores of its own, unless the test passes the ones it wants to look into. With a clock of the
+ * test's own, a pause ends at once.
+ */
 export const createTestHubEngine = (deps: Omit<AgentHubDeps, keyof HubStores> & Partial<HubStores>): AgentHubEngine =>
-  new AgentHubEngine({ ...memoryHubStores(deps.now), ...deps });
+  new AgentHubEngine({ ...memoryHubStores(deps.now), ...(deps.now ? { sleep: async () => undefined } : {}), ...deps });

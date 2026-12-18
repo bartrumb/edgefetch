@@ -3892,7 +3892,7 @@ test('five calls to one site run at once at most, spread over idle nodes, one st
   let peak = 0;
   await Promise.all(
     [1, 2, 3].map(() =>
-      strict.withHostSlots(['one.example.com'], async () => {
+      strict.hostSlots.run(['one.example.com'], async () => {
         inFlight++;
         peak = Math.max(peak, inFlight);
         await new Promise((r) => setImmediate(r));
@@ -4000,6 +4000,25 @@ test('a call waiting for a busy node does not hold up its site', async () => {
   assert.ok(freeOut.ok && freeOut.queueWaitMs!.hostMs < 1_000, 'the free-node call barely waited for the host');
   const queuedOut = outs[1]!;
   assert.ok(queuedOut.ok && queuedOut.queueWaitMs!.nodeMs >= 0);
+});
+
+test('two nodes that share a call still take turns at the site', async () => {
+  const hub = makeFakeHub(2);
+  hub.engine.updateAgentHello(hub.sockets[1]!, { capabilities: ['site-doc-v1'] });
+  // Only site-2 can finish the feed, so the call is split although both requests go to one host.
+  const out = hub.engine.dispatchFetch(
+    JSON.stringify({
+      requests: [
+        { id: 'page', url: 'https://docs.example.com/a', kind: 'page' },
+        { id: 'feed', url: 'https://docs.example.com/feed', kind: 'page', siteDoc: true },
+      ],
+    }),
+  );
+  await hub.settle();
+  assert.deepEqual(hub.sends.map((s) => s.site).sort(), ['site-1', 'site-2']);
+  assert.ok(hub.sends[1]!.at - hub.sends[0]!.at >= 1_000, `${hub.sends[1]!.at - hub.sends[0]!.at} ms apart`);
+  for (const s of hub.sends) s.release();
+  assert.ok((await out).ok);
 });
 
 test('when every node is busy, a call waits on the one with the least work', async () => {

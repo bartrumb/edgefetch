@@ -29,13 +29,12 @@ import { CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
 import hubWorker from './helpers/worker-with-node';
 import {
   type AgentHubEngine,
-  DEFAULT_429_NO_HEADER_WAIT_MS,
-  extractPrimaryHost,
   routeFetchToNodes,
   runFleetPlan,
   type CooldownStore,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
+import { extractPrimaryHost } from '../src/request-host.ts';
 import { authorizeAgent } from '../src/auth.ts';
 import { handleBotTransparencyRoutes } from '../src/bot-auth.ts';
 import {
@@ -357,7 +356,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   assert.deepEqual(slept, [45_000], 'must wait the full 45s Retry-After before the peer node');
   assert.equal(((await resA.json()) as { results: Array<{ status: number }> }).results[0]?.status, 429);
 
-  // Case B: No Retry-After header -> waits DEFAULT_429_NO_HEADER_WAIT_MS (15,000ms), never 2s!
+  // Case B: No Retry-After header -> waits 15 s
   slept.length = 0;
   retryHeader = undefined;
   await routeFetchToNodes({
@@ -365,7 +364,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
     trace: {},
     callAgent: (body, trace, site) => engine.dispatchFetch(body, trace, { preferredSite: site }),
   });
-  assert.deepEqual(slept, [DEFAULT_429_NO_HEADER_WAIT_MS]);
+  assert.deepEqual(slept, [15_000]);
 
   // Case C: Retry-After = 300s (> maxSeconds = 60s) -> NEVER sneaks around via a peer! Returns 429 directly.
   slept.length = 0;
@@ -1765,9 +1764,9 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
     getSockets: () => [],
     now: () => r7Clock,
   });
-  r7Engine.recordHostOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 180 });
+  r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 180, now: r7Clock });
   r7Clock += 1_000;
-  r7Engine.recordHostOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 220 });
+  r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 220, now: r7Clock });
   const escalated = r7Engine.listHostHealth(10)[0]!;
   assert.equal(escalated.host, 'rate-sensitive.example.com');
   assert.equal(escalated.rateLimit429Count, 2);
@@ -1775,7 +1774,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
 
   for (let i = 0; i < 6; i++) {
     r7Clock += 1_000;
-    r7Engine.recordHostOutcome({ host: 'rate-sensitive.example.com', status: 200, outcome: 'ok', ttfbMs: 95 });
+    r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 200, outcome: 'ok', ttfbMs: 95, now: r7Clock });
   }
   const decayed = r7Engine.listHostHealth(10)[0]!;
   assert.ok(decayed.recommendedPauseMs < escalated.recommendedPauseMs, 'consecutive 200 OKs must decay recommendedPauseMs');
@@ -3695,15 +3694,13 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     assert.ok(mockAgent.sentMessages.includes('pong'));
 
     // Exercise namespace RPCs & SQLite stores
-    await stub.recordHostOutcome({ host: 'h1.example.com', outcome: 'ok', status: 200, ttfbMs: 50 });
-    await stub.recordHostOutcome({ host: 'h1.example.com', outcome: 'rate_limit', status: 429, ttfbMs: 120 });
+    coord.engine.hostHealth.recordOutcome({ host: 'h1.example.com', outcome: 'ok', status: 200, ttfbMs: 50, now: Date.now() });
     const healthList = (await stub.listHostHealth(10)) as Array<{ host: string }>;
     assert.equal(healthList.length, 1);
     await stub.recordHubEvents([{ level: 'info', category: 'admin', event: 'test', summary: 's' }]);
     await stub.recordMcpCall({ principal: 'c1', authType: 'bearer_token', userAgent: 'ua/1.0', method: 'tools/call' });
     const portalState = (await stub.getPortalState(Date.now())) as { agents: unknown[] };
     assert.equal(portalState.agents.length, 1);
-    await stub.waitForHostWindow(['h1.example.com'], 10);
     await stub.clearAffinities();
     await stub.clearHubEvents();
     const upgradeRes = (await stub.fetch(new Request('https://hub.example.com/agent/ws'))) as Response;
@@ -4087,12 +4084,11 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
       JSON.stringify({ type: 'hello', siteId: 'site-do-1', arch: 'arm64', version: '2.7.1', wanIp: '198.51.100.2' }),
     );
     assert.equal((await hubDo.listAgents()).connected, 1);
-    await hubDo.recordHostOutcome({ host: 'example.com', status: 429, outcome: 'rate_limited', retryAfterMs: 5_000 });
+    coordinator.engine.hostHealth.recordOutcome({ host: 'example.com', status: 429, outcome: 'rate_limited', retryAfterMs: 5_000, now: Date.now() });
     await hubDo.recordHubEvents([{ ts: Date.now(), level: 'info', category: 'agent', event: 'connected', summary: 'ok' }]);
     await hubDo.recordMcpCall({ principal: 'do-p', authType: 'oauth', userAgent: 'ua', method: 'ping', now: Date.now() });
     assert.ok((await hubDo.listHostHealth()).length >= 1);
     assert.ok((await hubDo.getPortalState(Date.now())).connected >= 1);
-    assert.equal((await hubDo.waitForHostWindow(['slow.example.com'], 100)).ok, true);
     await hubDo.oauthPutClient({
       clientId: 'cid-do-1',
       clientName: 'DO Test',
@@ -5540,8 +5536,8 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     const coord = new LocalAgentHubCoordinator(':memory:');
     const ns = coord.asNamespace() as { get(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> };
     const stub = ns.get('global');
-    await stub.recordHostOutcome({ host: '', outcome: 'ok', status: 200 });
-    await stub.recordHostOutcome({ host: 'waf.example.com', outcome: 'challenge', status: 403, wafVendor: 'cloudflare' });
+    coord.engine.hostHealth.recordOutcome({ host: '', outcome: 'ok', status: 200, now: Date.now() });
+    coord.engine.hostHealth.recordOutcome({ host: 'waf.example.com', outcome: 'challenge', status: 403, wafVendor: 'cloudflare', now: Date.now() });
     assert.equal((await stub.listHostHealth(5)).length, 1);
     assert.equal(coord.engine.listAgents().connected, 0);
     coord.close();
@@ -6207,7 +6203,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
     doSqlite.exec("INSERT OR REPLACE INTO host_windows (host, next_allowed_at) VALUES ('exp.com', 1)");
     doSqlite.exec("INSERT OR REPLACE INTO host_affinities (host, site_id, expires_at) VALUES ('exp.com', 's1', 1)");
     assert.deepEqual(await hubDo.listAffinities(), []);
-    assert.equal((await hubDo.waitForHostWindow(['exp.com'], 10)).ok, true);
+    assert.equal(coordinator.engine.hostNextAllowed('exp.com'), 0);
     const wsB2 = coordinator.connectNode({ siteId: 's-b2', arch: 'amd64', version: '2.7' }).socket;
     await hubDo.webSocketMessage(wsB2 as unknown as WebSocket, 'ping');
     await hubDo.webSocketMessage(wsB2 as unknown as WebSocket, 'not-json');
@@ -7076,30 +7072,11 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
   const doSqlite = new DatabaseSync(':memory:');
 
   try {
-    // 1) LocalAgentHubCoordinator SQLite cooldowns, hostWindows & hostHealth
-    const coord = new LocalAgentHubCoordinator(join(workDir, 'coord.sqlite'));
-    try {
-      const stub = (coord.asNamespace() as { get: (id: unknown) => Record<string, (...a: unknown[]) => unknown> }).get(
-        'global',
-      );
-      await stub.waitForHostWindow(['comb.example.com'], 20, Date.now() + 2000);
-      await stub.waitForHostWindow(['comb.example.com'], 20, Date.now() + 2000);
-      await stub.recordHostOutcome({ host: 'comb.example.com', status: 429, ok: false, ttfbMs: 50, retryAfterMs: 5000 });
-      await stub.recordHostOutcome({ host: 'comb.example.com', status: 200, ok: true, ttfbMs: 40 });
-    } finally {
-      coord.close();
-    }
-
     // 3) src/index.ts: AgentHubDO SQLite cooldowns/hostWindows/affinities/hostHealth + Worker routes & MCP edge cases
     const coordinator = new LocalAgentHubCoordinator(doSqlite);
     const doInst = coordinator.hub;
     const nowMs = Date.now();
     // Seed cooldowns, host_windows, affinities, host_health directly via storage sql and exercise via AgentHubDO methods
-    await doInst.waitForHostWindow(['win.example.com'], 25, nowMs + 2000);
-    await doInst.waitForHostWindow(['win.example.com'], 10, nowMs + 2000);
-    await doInst.recordHostOutcome({ host: '', status: 200, ok: true, ttfbMs: 10 });
-    await doInst.recordHostOutcome({ host: 'hlth.example.com', status: 200, ok: true, ttfbMs: 100 });
-    await doInst.recordHostOutcome({ host: 'hlth.example.com', status: 429, ok: false, ttfbMs: 250, wafVendor: 'cloudflare' });
     doSqlite.exec(
       `INSERT OR REPLACE INTO site_cooldowns (host, site_id, expires_at) VALUES ('cd.example.com', 's1', ${nowMs + 60_000}), ('cdold.example.com', 's2', ${nowMs - 1000});`,
     );
@@ -8269,7 +8246,6 @@ test('coordinator cooldowns, host affinity and the file bucket', async () => {
       await stub.clearHubEvents!();
       await stub.recordMcpCall!({ principal: 'p1', authType: 'bearer_token', userAgent: 'ua', method: 'ping' });
       await stub.getPortalState!(Date.now());
-      await stub.waitForHostWindow!(['coord.example.com'], 5, Date.now() + 1000);
       await stub.clearAffinities!();
 
       // NodeFsR2Bucket get helpers & null/ArrayBuffer/Blob/ReadableStream put + sha256 mismatch

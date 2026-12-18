@@ -1,5 +1,5 @@
 /** `POST /v1/scrape`. */
-import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
+import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
 import { tryScrapeViaConnectedMcp } from '../mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from '../mcp-vault';

@@ -1,4 +1,5 @@
 import prodWorker, { AgentHubDO as ProdAgentHubDO, CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
+import type { AgentHubEngine } from '../src/agent-hub.ts';
 import { envWithNode } from './helpers/workerd-node.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, pruneExpiredFetchHistory, writeJobManifestToR2 } from '../src/ingest.ts';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook.ts';
@@ -22,7 +23,7 @@ export class AgentHubDO extends ProdAgentHubDO {
   async __testSeedHosts(count: number): Promise<void> {
     const base = Date.now() + 2_000;
     for (let i = 0; i < count; i++) {
-      await this.waitForHostWindow([`h${i}.example.com`], 0, base + 60_000);
+      (this as unknown as { engine: AgentHubEngine }).engine.recordHostPacing(`h${i}.example.com`, base);
       this.ctx.storage.sql.exec(
         'INSERT OR REPLACE INTO host_windows (host, next_allowed_at) VALUES (?, ?)',
         `raw-${i}.example.com`,

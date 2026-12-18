@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
+	"github.com/bartrumb/edgefetch/v2/internal/charset"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -422,6 +423,10 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			res.BodyEncoding = ""
 		}
 		return
+	}
+
+	if !utf8.Valid(rawBody) {
+		rawBody = []byte(charset.Text(rawBody, res.ContentType))
 	}
 
 	if isOriginMarkdown {

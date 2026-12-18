@@ -62,7 +62,7 @@ jobs:
 
       - name: Run Go vet, staticcheck & race test suite
         env:  # identical to ci.yml's
-          SINGLE_THREADED_TESTS: '^Test(DSLV2Batch[0-9]+|Batch[0-9]+DSLV2|AllPureDataRoutesV1ToV2ByteIdentical$|ReplyStaysUnderTheInlineCap$)'
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
         run: |
           go vet ./...
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -71,7 +71,7 @@ jobs:
           # These comparisons start no goroutines, so -race cannot find anything in them; it only made them ten times slower.
           set -o pipefail
           go test -v -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./... | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
-          test "$(grep -c '^--- PASS: ' single-threaded.log)" -ge 39
+          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 4
 
       - name: Run Hub adapter check, unit/E2E tests, type-check & deploy dry-run
         working-directory: hub

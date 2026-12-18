@@ -39,7 +39,7 @@ function resolveCompatSpanMeta(pathname: string): { spanName: string; flavor: 'f
 export async function handleCompat(c: RouteContext): Promise<Response | null> {
   const {
     url, withRouteSpan, accessPolicyStore, accessPolicyCacheKey, authorizeMcpRequest, request, env, oauthStore,
-    trackedCtx, flushTracerWithTelemetry, rootTracer, vaultStore, apiKeyVaultStore, executeHubFetch, ctx,
+    trackedCtx, flushTracerWithTelemetry, rootTracer, vaultStore, askNode, ctx,
   } = c;
 
   const compatMeta = resolveCompatSpanMeta(url.pathname);
@@ -161,8 +161,7 @@ export async function handleCompat(c: RouteContext): Promise<Response | null> {
           env,
           oauthStore,
           vaultStore,
-          ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-          executeHubFetch,
+          askNode,
           waitUntil: compatWaitUntil,
           tracer: getActiveRequestTracer() ?? rootTracer,
           ...(preReadBody ? { preReadBody } : {}),

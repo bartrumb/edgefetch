@@ -1,7 +1,7 @@
 /** Reads and checks an `interact` request, and signs the session ids it hands out. */
 
 import type { HubFetchExecutor } from '../map-crawl';
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer, type TraceContext } from '../otel';
 import { validatePublicHttpsTargetUrl } from '../overflow';
 import { normalizeInlineBrowserActions } from '../scrape-advanced';

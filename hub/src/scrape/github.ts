@@ -1,6 +1,6 @@
 /** GitHub blob and commit pages, read from the raw file or the patch. */
 
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { SCRAPE_PIPELINE_VERSION } from '../storage';
 import { isTrustedTwinRedirectUrl } from '../twin-transport';
 import { MAX_WASM_INPUT_BYTES } from '../wasm-bridge';

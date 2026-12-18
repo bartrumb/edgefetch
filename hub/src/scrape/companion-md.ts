@@ -1,6 +1,6 @@
 /** Pages with a published `.md` twin. */
 
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { SCRAPE_PIPELINE_VERSION } from '../storage';
 import { isTrustedTwinRedirectUrl } from '../twin-transport';
 import { deleteOptionsScrapeCacheIfNoCache, putDerivedMarkdownForScrape } from './cache';

@@ -1,6 +1,6 @@
 /** Crawl jobs: preview, start, status and cancel. */
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
-import { cancelCrawlJob, createCrawlJob, executeCrawlJob, getCrawlJobStatus, previewCrawlParams } from '../map-crawl';
+import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from '../crawl-job';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { appendAdapterPackTrace, getActiveAdapterPackSeq } from '../pack-verify';
@@ -78,7 +78,7 @@ export async function handleCrawlPreview(c: RouteContext): Promise<Response | nu
 export async function handleCrawlStart(c: RouteContext): Promise<Response | null> {
   const {
     request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, resolveEffectiveBypassAllowlist,
-    executeHubFetch, trackedCtx,
+    askNode, trackedCtx,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/crawl') {
@@ -171,59 +171,29 @@ export async function handleCrawlStart(c: RouteContext): Promise<Response | null
           },
         );
       }
-      let startedViaWorkflow = false;
-      let syncCrawlTrace: Array<Record<string, unknown>> | undefined;
-      if (payload.sync !== true && env.CRAWL) {
-        try {
-          await env.CRAWL.create({
-            id: created.crawlId,
-            params: {
-              crawlId: created.crawlId,
-              rootUrl: created.rootUrl,
-              userId: auth.userId,
-              options: created.options,
-              selfHost: url.hostname,
-            },
-          });
-          startedViaWorkflow = true;
-        } catch {
-          startedViaWorkflow = false;
-        }
-      }
-      if (!startedViaWorkflow) {
-        const jobPromise = executeCrawlJob({
-          crawlId: created.crawlId,
-          rootUrl: created.rootUrl,
-          userId: auth.userId,
-          options: created.options,
-          env,
-          executeHubFetch,
-          selfHost: url.hostname,
-        });
-        if (payload.sync === true) {
-          const syncOut = await jobPromise;
-          syncCrawlTrace = syncOut.trace;
-        } else if (trackedCtx?.waitUntil) {
-          trackedCtx.waitUntil(jobPromise);
-        } else {
-          await jobPromise;
-        }
-      }
+      const outcome = await startCrawl({
+        crawl: created,
+        userId: auth.userId,
+        env,
+        askNode,
+        selfHost: url.hostname,
+        sync: payload.sync === true,
+        waitUntil: trackedCtx?.waitUntil ? (p) => trackedCtx.waitUntil(p) : undefined,
+      });
       const crawlPackSeq = getActiveAdapterPackSeq(env);
-      const mergedCrawlTrace =
-        crawlPackSeq > 0 ? appendAdapterPackTrace(syncCrawlTrace, crawlPackSeq) : syncCrawlTrace;
+      const trace = crawlPackSeq > 0 ? appendAdapterPackTrace(outcome?.trace, crawlPackSeq) : outcome?.trace;
       return Response.json(
         {
           ok: true,
           packSeq: crawlPackSeq,
           ...(isPrivateReq ? { visibility: 'private' as const } : {}),
           id: created.crawlId,
-          status: payload.sync === true ? 'completed' : 'queued',
+          status: outcome?.status ?? 'queued',
           collectionId: displayCollectionId ?? created.options.collectionId,
           url: `${url.origin}/v1/crawl/${created.crawlId}`,
-          ...(mergedCrawlTrace && mergedCrawlTrace.length > 0 ? { trace: mergedCrawlTrace } : {}),
+          ...(trace && trace.length > 0 ? { trace } : {}),
         },
-        { status: payload.sync === true ? 200 : 202, headers: crawlHdrs },
+        { status: outcome ? 200 : 202, headers: crawlHdrs },
       );
     });
   }

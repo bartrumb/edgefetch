@@ -7,8 +7,8 @@ import type { RouteContext } from '../context';
 
 export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAgent']> {
   const {
-    env, trackedCtx, flushTracerWithTelemetry, rootTracer, executeHubFetch, url, sessionSecret, vaultStore,
-    apiKeyVaultStore, federationPolicyOpts,
+    env, trackedCtx, flushTracerWithTelemetry, rootTracer, askNode, url, vaultStore,
+    federationPolicyOpts,
   } = c;
 
   return async ({ args, principal, userId }) => {
@@ -70,13 +70,11 @@ export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAg
     const out = await startOrExecuteAgentCall({
       payload: effectiveArgs,
       env,
-      executeHubFetch,
+      askNode,
       selfHost: url.hostname,
       principal: principal ?? 'mcp',
       userId: effectiveUserId,
-      sessionSigningSecret: sessionSecret,
       vaultStore,
-      ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
       ...federationPolicyOpts(),
       waitUntil: mcpAgentWaitUntil,
     });

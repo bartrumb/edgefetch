@@ -3,7 +3,6 @@
  * version seen before, and run the language model on it. Those need the hub's storage or keys, so the hub takes them out
  * of the request before a node gets it, and does them on the whole page the node sends back.
  */
-import { sha256HexString } from './ingest';
 import { extractJsonWithOptionalLlm, resolveLlmConfig, type ResolvedLlmConfig, summarizeMarkdownWithOptionalLlm } from './llm';
 import { computeMarkdownChanges } from './map-crawl';
 import { sanitizeRecordUrlsDeep } from './scrape';
@@ -15,6 +14,7 @@ import {
   r2DerivedKey,
   r2PrivateDerivedKey,
   sanitizeStorageUserId,
+  sha256HexString,
   SCRAPE_PIPELINE_VERSION,
 } from './storage';
 
@@ -143,9 +143,9 @@ export async function addHubPart(params: {
 }
 
 /** Adds a page to a collection. `owner` is set for a page only that user may find. */
-async function indexPage(
+export async function indexPage(
   db: D1Database,
-  params: { collectionId: string; page: NodePage; owner: string; now: number; body: Record<string, unknown> },
+  params: { collectionId: string; page: NodePage; owner: string; now: number; body?: Record<string, unknown> },
 ): Promise<void> {
   const { collectionId, page, owner, now, body } = params;
   if (!page.markdown.trim() || NOT_A_PAGE.has(String(page.contentState))) return;
@@ -162,7 +162,7 @@ async function indexPage(
     });
   } catch (err) {
     console.warn(JSON.stringify({ msg: 'edgefetch.node_page_not_indexed', error: err instanceof Error ? err.message : String(err) }));
-    addWarning(body, 'The page could not be added to the collection.');
+    if (body) addWarning(body, 'The page could not be added to the collection.');
   }
 }
 

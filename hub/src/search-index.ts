@@ -96,7 +96,7 @@ import {
   type TraceContext,
 } from './otel';
 import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
-import { sha256HexString } from './ingest';
+import { sha256HexString } from './storage';
 import {
   cleanPdfMarkdown,
   decodeHtmlEntities,

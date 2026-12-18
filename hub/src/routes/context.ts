@@ -4,7 +4,7 @@ import { extractPrimaryHost } from '../agent-hub';
 import type { ApiKeyVaultStore } from '../api-keys';
 import type { Env } from '../env';
 import { resolveSessionSecret } from '../github-auth';
-import { createAskNode } from '../node-processing';
+import { type AskNode, createAskNode } from '../node-processing';
 import { hubActivityProxy, hubApiKeyVaultStore, hubMcpVaultStore, hubOAuthStore } from '../hub-rpc-stores';
 import type { McpVaultStore } from '../mcp-vault';
 import type { OAuthStore } from '../oauth';
@@ -35,6 +35,7 @@ export interface RouteContext extends HubContext {
   vaultStore: McpVaultStore;
   apiKeyVaultStore: ApiKeyVaultStore | undefined;
   activity: ActivityStore;
+  askNode: AskNode;
   safePublicFetch: typeof fetch;
   sessionSecret: ReturnType<typeof resolveSessionSecret>;
 }
@@ -64,7 +65,6 @@ export function createHubContext(params: RequestParams): HubContext {
     ctx,
     hub,
     dispatchAcrossShards: shards.dispatchAcrossShards,
-    askNode: createAskNode(env, (u) => shards.rotatedShardNames(extractPrimaryHost(u) ?? undefined).map((n) => shards.hubShard(n)), resolveEffectiveBypassAllowlist),
     trackedCtx: telemetry.trackedCtx,
     flushTracerWithTelemetry: telemetry.flushTracerWithTelemetry,
     resolveEffectiveBypassAllowlist,
@@ -74,7 +74,7 @@ export function createHubContext(params: RequestParams): HubContext {
 }
 
 export function withStores(base: HubContext): RouteContext {
-  const { env, hub } = base;
+  const { env, hub, trackedCtx } = base;
   const oauthStore = hubOAuthStore(hub);
   const vaultCacheScope =
     (env.AGENT_HUB as unknown as object | undefined) ??
@@ -95,5 +95,14 @@ export function withStores(base: HubContext): RouteContext {
   const activity = hubActivityProxy(hub);
   const safePublicFetch = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch;
   const sessionSecret = resolveSessionSecret(env);
-  return { ...base, oauthStore, vaultStore, apiKeyVaultStore, activity, safePublicFetch, sessionSecret };
+  const askNode = createAskNode({
+    env,
+    shardsFor: (u) => base.rotatedShardNames(extractPrimaryHost(u) ?? undefined).map((n) => base.hubShard(n)),
+    robotsBypassHosts: base.resolveEffectiveBypassAllowlist,
+    selfHost: base.url.hostname,
+    keys: { apiKeys: apiKeyVaultStore, mcp: vaultStore },
+    recordEvents: (events) => hub().recordHubEvents(events),
+    waitUntil: trackedCtx ? (work) => trackedCtx.waitUntil(work) : undefined,
+  });
+  return { ...base, askNode, oauthStore, vaultStore, apiKeyVaultStore, activity, safePublicFetch, sessionSecret };
 }

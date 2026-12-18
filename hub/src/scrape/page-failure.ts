@@ -1,6 +1,6 @@
 /** Replies for pages that could not be fetched, after the fallbacks that may still read them. */
 
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { buildBlockedInfo } from '../jobs';
 import { setActiveSpanAttribute } from '../otel';
 import {

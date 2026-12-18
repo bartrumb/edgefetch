@@ -1,7 +1,7 @@
 /** Job boards: reads a posting or board from its official API instead of the page. */
 
 import type { ArtifactSetSummary } from '../artifact-set';
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { chunkJsonRecords, resolveAtsPreFetchSpec, type AtsFormattedDoc, type AtsPreFetchSpec } from '../jobs';
 import { setActiveSpanAttribute } from '../otel';
 import { detectPromptInjection } from '../scrape-advanced';

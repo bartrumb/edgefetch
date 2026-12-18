@@ -5,7 +5,7 @@ import type { TwinFormattedDoc } from '../extractors/registry';
 import { scrubTwinUrlSecrets } from '../extractors/twin-companions';
 import type { SiteExtractorTwin } from '../extractors/types';
 import { detectSiteFrameworkLinear } from '../framework-detect';
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { extractJobPostingJsonLd } from '../jobs';
 import {
   extractJsonWithOptionalLlm,

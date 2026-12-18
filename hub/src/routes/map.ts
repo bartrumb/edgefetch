@@ -1,14 +1,11 @@
 /** `POST /v1/map`. */
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
 import {
-  executeMapCall,
-  type MapRequestPayload,
   MAX_CONCURRENT_MAPS_PER_USER,
   tryAcquireUserMapSlot,
-} from '../map-crawl';
+} from '../caller-limits';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
-import { processingHeader } from '../node-processing';
 import { readBodyTextCapped } from '../safe-input';
 import {
   buildSessionCookieRejectedBody,
@@ -21,7 +18,7 @@ import type { RouteContext } from './context';
 import { userQuotaExceededResponse } from './quotas';
 
 export async function handleMap(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch } = c;
+  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, askNode } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/map') {
     return withRouteSpan('edgefetch.map', {}, async () => {
@@ -51,7 +48,7 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
           { status: cappedMap.error === 'too_large' ? 413 : 400, headers: callerHdrs },
         );
       }
-      let payload: MapRequestPayload;
+      let payload: Record<string, unknown>;
       try {
         const parsed = JSON.parse(cappedMap.text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -60,7 +57,7 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
             { status: 400, headers: callerHdrs },
           );
         }
-        payload = parsed as MapRequestPayload;
+        payload = parsed as Record<string, unknown>;
       } catch {
         return Response.json(
           { error: 'bad_json', ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
@@ -82,20 +79,13 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
         );
       }
       try {
-        const out = await executeMapCall({
-          payload,
-          executeHubFetch,
-          selfHost: url.hostname,
-          source: `map:${auth.principal}`,
-          userId: callerUserId,
-          env,
-        });
+        const out = await askNode({ path: '/v1/map', payload, userId: callerUserId, source: `map:${auth.principal}` });
         const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
         return Response.json(
           { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
           {
             status: out.status,
-            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...processingHeader(out) },
+            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}) },
           },
         );
       } finally {

@@ -1,5 +1,6 @@
 /** The daily cron: adapter packs, fetch history and the tracker list. */
 import type { Env } from './env';
+import { hubShardNames } from './hub-shards';
 import { pruneExpiredFetchHistory } from './ingest';
 import { isRemoteAdapterPacksEnabled, maybeSyncRemoteAdapterPack } from './pack-verify';
 import {
@@ -19,15 +20,11 @@ export async function runScheduled(env: Env): Promise<void> {
   }
   const trackerBucket = env.ARTIFACTS ?? env.TRACKER_BUCKET;
   if (trackerBucket && !isTrackerListDisabled(env)) {
-    const shardNames = (env.HUB_SHARDS ?? 'global')
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => /^[a-z0-9_-]{1,32}$/i.test(s));
-    if (shardNames.length === 0) shardNames.push('global');
+    const shardNames = hubShardNames(env.HUB_SHARDS);
     let settingVal: string | null = null;
     if (env.AGENT_HUB) {
       try {
-        const primaryStub = env.AGENT_HUB.get(env.AGENT_HUB.idFromName(shardNames[0]!)) as unknown as {
+        const primaryStub = env.AGENT_HUB.get(env.AGENT_HUB.idFromName(shardNames[0])) as unknown as {
           getHubSetting?: (k: string) => Promise<string | null>;
         };
         if (typeof primaryStub.getHubSetting === 'function') {

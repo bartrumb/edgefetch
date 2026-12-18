@@ -1,6 +1,6 @@
 /** PDF helpers and the optional OCR container fallback. */
 
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { computeMarkdownChanges, type HubFetchExecutor } from '../map-crawl';
 import { resolveValidatedFinalUrl } from '../overflow';
 import { cutMarkdownToSanitizerBudget, detectPromptInjection } from '../scrape-advanced';

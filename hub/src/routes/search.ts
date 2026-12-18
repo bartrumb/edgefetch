@@ -14,7 +14,7 @@ import { executeSearchCall, type SearchRequestPayload } from '../web-search';
 import type { RouteContext } from './context';
 
 export async function handleSearch(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch } = c;
+  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, askNode } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/search') {
     return withRouteSpan('edgefetch.search', {}, async () => {
@@ -71,12 +71,11 @@ export async function handleSearch(c: RouteContext): Promise<Response | null> {
       const out = await executeSearchCall({
         payload,
         env,
-        executeHubFetch,
         source: `search:${auth.principal}`,
         defaultMode: 'rrf',
         userId: auth.userId,
         // crawl:read may search; only crawl:fetch may make the hub fetch caller-chosen sites (as /v1/map requires).
-        allowLiveFetch: auth.scopes.includes('crawl:fetch'),
+        askNode: auth.scopes.includes('crawl:fetch') ? askNode : undefined,
       });
       const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
       // `via` (the upstream search providers used) in the body too, matching the MCP search tool.

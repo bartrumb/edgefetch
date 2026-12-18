@@ -5,12 +5,10 @@ import {
   MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
   MAX_CONCURRENT_EXTRACTS_PER_USER,
   tryAcquireUserExtractSlots,
-} from '../map-crawl';
+} from '../caller-limits';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
-import { processingHeader } from '../node-processing';
 import { readBodyTextCapped } from '../safe-input';
-import { executeExtractCall, type ExtractRequestPayload } from '../search-index';
 import {
   buildSessionCookieRejectedBody,
   hasInboundHttpCookieHeader,
@@ -22,7 +20,7 @@ import { userQuotaExceededResponse } from './quotas';
 
 export async function handleExtract(c: RouteContext): Promise<Response | null> {
   const {
-    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, apiKeyVaultStore, vaultStore,
+    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, askNode,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/extract') {
@@ -64,7 +62,7 @@ export async function handleExtract(c: RouteContext): Promise<Response | null> {
           },
         );
       }
-      let payload: ExtractRequestPayload;
+      let payload: Record<string, unknown>;
       try {
         const parsed = JSON.parse(cappedExtract.text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -73,7 +71,7 @@ export async function handleExtract(c: RouteContext): Promise<Response | null> {
             { status: 400, headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' } },
           );
         }
-        payload = parsed as ExtractRequestPayload;
+        payload = parsed as Record<string, unknown>;
       } catch {
         return Response.json(
           { error: 'bad_json', ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
@@ -94,23 +92,14 @@ export async function handleExtract(c: RouteContext): Promise<Response | null> {
         );
       }
       try {
-        const out = await executeExtractCall({
-          payload,
-          env,
-          executeHubFetch,
-          selfHost: url.hostname,
-          source: `extract:${auth.principal}`,
-          userId: callerUserId,
-          ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-          mcpVaultStore: vaultStore,
-        });
+        const out = await askNode({ path: '/v1/extract', payload, userId: callerUserId, source: `extract:${auth.principal}` });
         const isPrivateExtract =
           (out.body as { visibility?: string }).visibility === 'private' || isPrivateExtractReq;
         return Response.json(out.body, {
           status: out.status,
           headers: {
             'cache-control': isPrivateExtract ? 'private, no-store' : 'no-store',
-            'x-crawler-via': out.via, ...processingHeader(out),
+            'x-crawler-via': out.via,
             ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
           },
         });

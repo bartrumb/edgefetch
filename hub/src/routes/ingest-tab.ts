@@ -1,5 +1,5 @@
 /** `/v1/ingest-tab`: the page open in a browser, sent in by the clipper. */
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { sanitizeUrlForSpan, setActiveSpanAttribute } from '../otel';

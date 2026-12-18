@@ -1,6 +1,6 @@
 /** The replies of an `interact` turn. */
 
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { analyzeUrlRedirect, buildBlockedInfo } from '../jobs';
 import { setActiveSpanAttribute, type RequestTracer } from '../otel';
 import {

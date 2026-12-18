@@ -17,7 +17,7 @@ import { wrapSseResponseWithFlush } from './telemetry';
 export async function handleAgentStart(c: RouteContext): Promise<Response | null> {
   const {
     request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, trackedCtx, flushTracerWithTelemetry,
-    rootTracer, executeHubFetch, sessionSecret, vaultStore, apiKeyVaultStore, federationPolicyOpts, ctx,
+    rootTracer, askNode, vaultStore, federationPolicyOpts, ctx,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/agent') {
@@ -82,13 +82,11 @@ export async function handleAgentStart(c: RouteContext): Promise<Response | null
       const out = await startOrExecuteAgentCall({
         payload,
         env,
-        executeHubFetch,
+        askNode,
         selfHost: url.hostname,
         principal: auth.principal,
         userId: callerUserId,
-        sessionSigningSecret: sessionSecret,
         vaultStore,
-        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
         ...federationPolicyOpts(),
         wantSseStream: wantSse,
         waitUntil: agentWaitUntil,

@@ -1,6 +1,6 @@
 /** Stores and bounds the screenshots a browser node returns. */
 
-import { MAX_ARTIFACT_CONTENT_BYTES, writeArtifactToR2 } from '../storage';
+import { MAX_ARTIFACT_CONTENT_BYTES, writeArtifactToR2 } from './storage';
 
 export async function storeScreenshotArtifactIfEnabled(params: {
   screenshotBase64: string;

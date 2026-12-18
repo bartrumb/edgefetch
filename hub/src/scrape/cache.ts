@@ -1,7 +1,8 @@
 /** Scrape caches: the verified public page cache, the options-scoped cache, the private cache and revalidation. */
 
 import { discoverPlatformCompanionTwin } from '../extractors/twin-companions';
-import { isContentVerifiedInMetaD1, sha256HexString } from '../ingest';
+import { isContentVerifiedInMetaD1 } from '../ingest';
+import { sha256HexString } from '../storage';
 import {
   primeSanitizedMarkdownCache,
   r2DerivedKey,

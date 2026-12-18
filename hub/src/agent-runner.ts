@@ -11,8 +11,6 @@
 
 import { progressOf, runArtifactQuestion, startArtifactQuestion } from './agent-artifact';
 import type { AdapterCategory } from './extractors/types';
-import type { ApiKeyVaultStore } from './api-keys';
-import { executeJobsCall, type JobsToolPayload } from './jobs';
 import {
   classifyClosedApiMcpTarget,
   filterVendorListedTools,
@@ -56,7 +54,7 @@ import {
   type LlmToolDefinition,
   type ResolvedLlmConfig,
 } from './llm';
-import { deliverSignedWebhook, executeMapCall, type HubFetchExecutor, type WebhookConfig } from './map-crawl';
+import type { AskNode } from './node-processing';
 import { validatePublicHttpsTargetUrl } from './overflow';
 import {
   getActiveRequestTracer,
@@ -66,7 +64,7 @@ import {
   type RequestTracer,
   type TraceContext,
 } from './otel';
-import { executeInteractCall, executeScrapeCall, extractStructuredJsonFromPage, type ScrapeRequestPayload } from './scrape';
+import { extractStructuredJsonFromPage } from './scrape';
 import {
   chunkMarkdownForSearch,
   D1FtsSearchIndex,
@@ -85,6 +83,7 @@ import {
   type OptionalStorageBindings,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
+import { deliverSignedWebhook, type WebhookConfig } from './webhook';
 import { executeSearchCall, type SearchBindings, type SearchRequestPayload } from './web-search';
 
 export type AgentEffort = 'low' | 'medium' | 'high';
@@ -476,13 +475,11 @@ export async function startOrExecuteAgentCall(params: {
       SAFE_PUBLIC_FETCH?: typeof fetch;
       SAFE_FETCH?: typeof fetch;
     };
-  executeHubFetch: HubFetchExecutor;
+  askNode: AskNode;
   selfHost?: string;
   principal?: string;
   userId?: string;
-  sessionSigningSecret?: string;
   vaultStore?: McpVaultStore;
-  apiKeyVaultStore?: ApiKeyVaultStore;
   /** Hub access policy: lets the run use MCP servers other users shared with the caller (owner keeps credentials). */
   accessPolicy?: AccessPolicyStore;
   accessPolicyCacheKey?: string | object;
@@ -497,12 +494,10 @@ export async function startOrExecuteAgentCall(params: {
   const {
     payload,
     env,
-    executeHubFetch,
+    askNode,
     selfHost,
     principal = 'api',
-    sessionSigningSecret,
     vaultStore,
-    apiKeyVaultStore,
     waitUntil,
     wantSseStream = false,
     llmFetchFn,
@@ -950,18 +945,16 @@ export async function startOrExecuteAgentCall(params: {
         const current = activeInteractSession;
         activeInteractSession = null;
         if (!current) return;
-        await executeInteractCall({
+        await askNode({
+          path: '/v1/interact',
           payload: {
             sessionId: current.sessionId,
             closeSession: true,
             ...(zeroDataRetention || record.visibility === 'private' ? { visibility: 'private' as const } : {}),
           },
-          env: zeroDataRetention ? {} : env,
-          executeHubFetch,
-          selfHost,
+          keepNothing: zeroDataRetention,
           principal,
           userId,
-          ...(sessionSigningSecret ? { sessionSigningSecret } : {}),
           source: `agent:${principal}:interact`,
         }).catch(() => undefined);
       };
@@ -1033,7 +1026,7 @@ export async function startOrExecuteAgentCall(params: {
             const sOut = await executeSearchCall({
               payload: sPayload,
               env,
-              executeHubFetch,
+              askNode,
               source: `agent:${principal}:search`,
               userId,
               ...(sTracer ? { tracer: sTracer } : {}),
@@ -1078,47 +1071,13 @@ export async function startOrExecuteAgentCall(params: {
           }
           record.pagesRead++;
           return withToolSpan(async (toolSpan) => {
-            const jTracer = getLoopTracer();
             const isPrivateRun = zeroDataRetention || record.visibility === 'private';
-            const jOut = await executeJobsCall({
-              payload: { ...(args as JobsToolPayload), ...(isPrivateRun ? { visibility: 'private' as const } : {}) },
-              env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
-              ...(jTracer ? { tracer: jTracer } : {}),
-              askNode: async (call) => (await executeHubFetch.askNode?.(zeroDataRetention ? { ...call, env: {} } : call)) ?? null,
+            const jOut = await askNode({
+              path: '/v1/jobs',
+              payload: { ...args, ...(isPrivateRun ? { visibility: 'private' as const } : {}) },
               userId,
-              selfHost,
-              executeSearch: async (sArgs) => {
-                const sRes = await executeSearchCall({
-                  payload: {
-                    ...(sArgs as SearchRequestPayload),
-                    ...(zeroDataRetention || record.visibility === 'private' ? { visibility: 'private' as const } : {}),
-                  },
-                  env,
-                  executeHubFetch,
-                  source: `agent:${principal}:jobs-search`,
-                  userId,
-                  ...(getLoopTracer() ? { tracer: getLoopTracer()! } : {}),
-                });
-                return { status: sRes.status, body: sRes.body };
-              },
-              executeScrape: async (scArgs) => {
-                const scRes = await executeScrapeCall({
-                  payload: {
-                    ...(scArgs as ScrapeRequestPayload),
-                    ...(zeroDataRetention ? { ephemeral: true } : {}),
-                    ...(record.visibility === 'private' ? { visibility: 'private' as const } : {}),
-                  },
-                  env: zeroDataRetention ? {} : env,
-                  executeHubFetch,
-                  selfHost,
-                  userId,
-                  source: `agent:${principal}:jobs-scrape`,
-                  ...(!zeroDataRetention && apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-                  ...(!zeroDataRetention && vaultStore ? { mcpVaultStore: vaultStore } : {}),
-                  ...(getLoopTracer() ? { tracer: getLoopTracer()! } : {}),
-                });
-                return { status: scRes.status, body: scRes.body };
-              },
+              source: `agent:${principal}:jobs`,
+              keepNothing: zeroDataRetention,
             });
             const jobsList = Array.isArray(jOut.body.jobs) ? (jOut.body.jobs as Array<Record<string, unknown>>) : [];
             const atsSources = new Set<string>();
@@ -1157,18 +1116,16 @@ export async function startOrExecuteAgentCall(params: {
             return { ok: false, summaryForLlm: JSON.stringify({ error: 'url_outside_strict_constraint', allowedUrls: seedUrls }) };
           }
           return withToolSpan(async (toolSpan) => {
-            const mTracer = getLoopTracer();
-            const mOut = await executeMapCall({
+            const mOut = await askNode({
+              path: '/v1/map',
               payload: {
                 url: targetUrl,
                 search: args.search,
                 limit: typeof args.limit === 'number' ? Math.min(60, Math.max(1, Math.floor(args.limit))) : 30,
               },
-              executeHubFetch,
-              selfHost,
               source: `agent:${principal}:map`,
+              keepNothing: zeroDataRetention,
               userId,
-              ...(mTracer ? { tracer: mTracer } : {}),
             });
             const rawLinks = Array.isArray(mOut.body.links) ? (mOut.body.links as string[]) : [];
             const links = rawLinks.filter((l) => isUrlAllowedByConstraint(l, seedUrls, strictConstrainToURLs));
@@ -1216,8 +1173,8 @@ export async function startOrExecuteAgentCall(params: {
             const effectiveUrl = rawTargetUrl || activeInteractSession?.url || '';
             record.pagesRead++;
             return withToolSpan(async (toolSpan) => {
-              const iTracer = getLoopTracer();
-              const iOut = await executeInteractCall({
+              const iOut = await askNode({
+                path: '/v1/interact',
                 payload: {
                   ...(sendUrl ? { url: sendUrl } : {}),
                   ...(hasActiveSession ? { sessionId: activeInteractSession!.sessionId } : {}),
@@ -1226,14 +1183,10 @@ export async function startOrExecuteAgentCall(params: {
                   formats: ['markdown'],
                   ...(zeroDataRetention || record.visibility === 'private' ? { visibility: 'private' as const } : {}),
                 },
-                env: zeroDataRetention ? {} : env,
-                executeHubFetch,
-                selfHost,
+                keepNothing: zeroDataRetention,
                 principal,
                 userId,
-                ...(sessionSigningSecret ? { sessionSigningSecret } : {}),
                 source: `agent:${principal}:interact`,
-                ...(iTracer ? { tracer: iTracer } : {}),
               });
               const md = typeof iOut.body.markdown === 'string' ? iOut.body.markdown : '';
               const title = (iOut.body.metadata as { title?: string } | undefined)?.title;
@@ -1676,28 +1629,23 @@ export async function startOrExecuteAgentCall(params: {
             }
           }
 
-          const scTracer = getLoopTracer();
           const isPrivateRun = zeroDataRetention || record.visibility === 'private';
-          const scOut = await executeScrapeCall({
+          const scOut = await askNode({
+            path: '/v1/scrape',
             payload: {
               url: targetUrl,
               formats: schema ? ['markdown', { type: 'json', schema }] : ['markdown'],
               ...(typeof args.renderMode === 'string' ? { renderMode: args.renderMode } : {}),
               ...(acceptLanguageHeader ? { headers: { 'Accept-Language': acceptLanguageHeader } } : {}),
-              ...(isPrivateRun ? { ephemeral: true } : {}),
+              ...(isPrivateRun ? { ephemeral: true, visibility: 'private' as const } : {}),
               // Fetch the whole page once and focus it below with the model's query AND the user's request. Passing
               // the model's query to scrape instead kept only scrape's top 5 passages for that narrow query, so
               // each run saw a different slice of a long page (e.g. one release-notes section but not another).
               maxChars: 200_000,
             },
-            env: isPrivateRun ? {} : env,
-            executeHubFetch,
-            selfHost,
+            keepNothing: isPrivateRun,
             userId,
             source: `agent:${principal}:scrape`,
-            ...(!zeroDataRetention && apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-            ...(!zeroDataRetention && vaultStore ? { mcpVaultStore: vaultStore } : {}),
-            ...(scTracer ? { tracer: scTracer } : {}),
           });
           const fullMd = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';
           const modelPageQuery = typeof args.query === 'string' && args.query.trim() ? args.query.trim() : undefined;

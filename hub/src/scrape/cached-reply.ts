@@ -1,6 +1,6 @@
 /** Replies served without a page fetch: the stored copy of a page. */
 
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import { sanitizeUrlForSpan } from '../otel';
 import { SCRAPE_PIPELINE_VERSION } from '../storage';
 import {

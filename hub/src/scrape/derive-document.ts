@@ -8,7 +8,8 @@
  */
 
 import { discoverPlatformCompanionTwin } from '../extractors/twin-companions';
-import { isContentVerifiedInMetaD1, sha256HexString } from '../ingest';
+import { isContentVerifiedInMetaD1 } from '../ingest';
+import { sha256HexString } from '../storage';
 import { capExtractedTitleLength, sanitizeExtractedTitle } from '../search-index';
 import { isValidSha256Hex, r2DerivedKey, readVerifiedArtifactFromR2, SCRAPE_PIPELINE_VERSION } from '../storage';
 import { extractHtmlDocument } from './html-document';

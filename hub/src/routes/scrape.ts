@@ -2,10 +2,8 @@
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
 import { tryScrapeViaConnectedMcp } from '../mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from '../mcp-vault';
-import { processingHeader } from '../node-processing';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
-import { executeScrapeCall, type ScrapeRequestPayload } from '../scrape';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -24,7 +22,7 @@ import {
 export async function handleScrape(c: RouteContext): Promise<Response | null> {
   const {
     request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, vaultStore,
-    federationPolicyOpts, safePublicFetch, executeHubFetch, apiKeyVaultStore,
+    federationPolicyOpts, safePublicFetch, askNode,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/scrape') {
@@ -66,7 +64,7 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
           },
         );
       }
-      let payload: ScrapeRequestPayload;
+      let payload: Record<string, unknown>;
       try {
         const parsed = JSON.parse(cappedScrape.text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -75,7 +73,7 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
             { status: 400, headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' } },
           );
         }
-        payload = parsed as ScrapeRequestPayload;
+        payload = parsed as Record<string, unknown>;
       } catch {
         return Response.json(
           { error: 'bad_json', ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
@@ -137,7 +135,7 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
         if (cleanScrapeObj.auth || cleanScrapeObj.preferMcp === true || callerUserId !== 'owner') {
           cleanScrapeObj.visibility = 'private';
         }
-        const cleanPayload = cleanScrapeObj as ScrapeRequestPayload;
+        const cleanPayload = cleanScrapeObj as Record<string, unknown>;
         if (
           hasMcpCallScope &&
           typeof cleanPayload.url === 'string' &&
@@ -169,16 +167,7 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
             });
           }
         }
-        const out = await executeScrapeCall({
-          payload: cleanPayload,
-          env,
-          executeHubFetch,
-          selfHost: url.hostname,
-          source: `scrape:${auth.principal}`,
-          userId: auth.userId,
-          ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
-          mcpVaultStore: vaultStore,
-        });
+        const out = await askNode({ path: '/v1/scrape', payload: cleanPayload, userId: auth.userId, source: `scrape:${auth.principal}` });
         const isPrivateScrape =
           (out.body as { visibility?: string }).visibility === 'private' ||
           isPrivateRequestPayload(cleanPayload, callerUserId);
@@ -187,7 +176,7 @@ export async function handleScrape(c: RouteContext): Promise<Response | null> {
           status: out.status,
           headers: {
             'cache-control': isPrivateScrape ? 'private, no-store' : 'no-store',
-            'x-crawler-via': out.via, ...processingHeader(out),
+            'x-crawler-via': out.via,
             ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
           },
         });

@@ -20,7 +20,7 @@ import { buildDetectOnlyErrorResponse, classifyDetectOnly, type DetectOnlyClassi
 import { hasHtmlSiteAdapterForHost, resolveSiteExtractorTwin } from '../extractors/registry';
 import { checkUnboundedTwinEndpointGuard } from '../extractors/twin-companions';
 import type { SiteExtractorTwin } from '../extractors/types';
-import { sha256HexString } from '../ingest';
+import { sha256HexString } from '../storage';
 import type { McpVaultStore } from '../mcp-vault';
 import { setActiveSpanAttribute, type RequestTracer } from '../otel';
 import { validatePublicHttpsTargetUrl } from '../overflow';

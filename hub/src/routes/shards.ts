@@ -8,19 +8,16 @@ import {
   runFleetPlan,
 } from '../agent-hub';
 import type { Env } from '../env';
+import { hubShardNames } from '../hub-shards';
 
 let multiShardCursor = 0;
 
 export type Shards = ReturnType<typeof createShards>;
 
 export function createShards(env: Env) {
-  const shardNames = (env.HUB_SHARDS ?? 'global')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^[a-z0-9_-]{1,32}$/i.test(s));
-  if (shardNames.length === 0) shardNames.push('global');
-  const hubShard = (name = shardNames[0]!) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
-  const hub = () => hubShard(shardNames[0]!);
+  const shardNames = hubShardNames(env.HUB_SHARDS);
+  const hubShard = (name = shardNames[0]) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
+  const hub = () => hubShard();
 
   const rotatedShardNames = (hostHint?: string, preferredSite?: string): string[] =>
     shardNames.length <= 1 || preferredSite

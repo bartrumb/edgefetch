@@ -18,6 +18,9 @@ import {
   isValidSha256Hex,
   r2ArtifactKey,
   r2ManifestKey,
+  bytesToHex,
+  sha256HexBytes,
+  sha256HexString,
   type ArtifactRetention,
   type IngestWorkflowParams,
   type OptionalStorageBindings,
@@ -60,23 +63,6 @@ export interface JobManifest {
   collectionId?: string;
   fetchedAt: number;
   results: ManifestResultItem[];
-}
-
-function bytesToHex(buf: ArrayBuffer | Uint8Array): string {
-  const view = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  let out = '';
-  for (let i = 0; i < view.length; i++) out += view[i]!.toString(16).padStart(2, '0');
-  return out;
-}
-
-export async function sha256HexString(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return bytesToHex(digest);
-}
-
-export async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as unknown as BufferSource);
-  return bytesToHex(digest);
 }
 
 function classifyRobotsDecision(outcome?: string, problem?: string): 'allowed' | 'disallowed' | 'unreachable' | 'not_checked' {

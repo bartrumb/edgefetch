@@ -144,7 +144,7 @@ const MAX_RELAY_SEARCH_BYTES = 16 << 10;
  * the caller of that request, whom this hub knows. It never fetches a site: that would wait for a node again.
  */
 export async function handleNodeRelaySearch(c: HubContext): Promise<Response | null> {
-  const { request, url, env, executeHubFetch, shardNames, hubShard } = c;
+  const { request, url, env, shardNames, hubShard } = c;
 
   if (request.method === 'POST' && url.pathname === '/agent/relay-search') {
     const auth = await authorizeNode(c, '/agent/relay-search');
@@ -179,10 +179,8 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
     const out = await executeSearchCall({
       payload: { query, maxResults, ...(mode === 'serper' ? { mode } : {}), ...(asker.isPrivate ? { visibility: 'private' } : {}) },
       env,
-      executeHubFetch,
       source: `node-search:${auth.siteId}`,
       userId: asker.userId,
-      allowLiveFetch: false,
     });
     const body = out.body as { ok?: unknown; results?: unknown; providerErrors?: unknown };
     const results = Array.isArray(body.results) ? (body.results as Array<Record<string, unknown>>) : [];

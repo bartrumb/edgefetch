@@ -54,6 +54,9 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		if !req.KeepNothing {
 			caller.StoreArtifact = pages.add
 		}
+		if req.WantPage {
+			caller.KeepPage = pages.keep
+		}
 		ctx = hub.WithRelayCaller(ctx, caller)
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))
 		if err != nil {
@@ -79,6 +82,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			Headers:   agent.FilterRelayResponseHeaders(rec.header),
 			BodyB64:   base64.StdEncoding.EncodeToString(rec.buf.Bytes()),
 			Artifacts: pages.list(),
+			Page:      pages.whole,
 		}
 	}
 }
@@ -89,6 +93,7 @@ type relayPages struct {
 	pages []agent.RelayArtifact
 	seen  map[string]int
 	size  int
+	whole *agent.RelayPage
 }
 
 // add keeps a page and returns its ID on the forwarding hub, or "" when the reply has no room for it.
@@ -111,6 +116,16 @@ func (p *relayPages) add(markdown, visibility string) string {
 	p.size += len(markdown)
 	p.pages = append(p.pages, agent.RelayArtifact{Markdown: markdown, Private: visibility == "private"})
 	return id
+}
+
+// keep takes the whole page a scrape read, unless the reply has no room for it.
+func (p *relayPages) keep(title, markdown string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.size+len(markdown) <= agent.MaxRelayArtifactBytes {
+		p.size += len(markdown)
+		p.whole = &agent.RelayPage{Title: title, Markdown: markdown}
+	}
 }
 
 func (p *relayPages) list() []agent.RelayArtifact {

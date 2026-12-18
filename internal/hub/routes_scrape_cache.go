@@ -181,6 +181,7 @@ func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, raw
 			return refusal
 		}
 	}
+	keepPage(ctx, out, req.RedactPII)
 	if md := strField(out["markdown"]); req.Query != "" && md != "" {
 		out["markdown"] = extract.RerankPassages(md, req.Query, req.MaxChars)
 	}

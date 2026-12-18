@@ -45,6 +45,8 @@ type RelayRequest struct {
 	UserID string `json:"userId,omitempty"`
 	// KeepNothing tells the node to return no page to store, and to name none in its answer.
 	KeepNothing bool `json:"keepNothing,omitempty"`
+	// WantPage asks for the whole page a scrape read, for what only the hub can do with it.
+	WantPage bool `json:"wantPage,omitempty"`
 }
 
 // RelayResponse is the node's answer to a RelayRequest.
@@ -54,6 +56,14 @@ type RelayResponse struct {
 	BodyB64 string            `json:"bodyB64,omitempty"`
 	// Artifacts are the pages the hub must store, so that it can serve the IDs named in the body.
 	Artifacts []RelayArtifact `json:"artifacts,omitempty"`
+	// Page is the whole page, when the request asked for it and it fits.
+	Page *RelayPage `json:"page,omitempty"`
+}
+
+// RelayPage is the page a scrape read: after redaction, before the query and maxChars.
+type RelayPage struct {
+	Title    string `json:"title,omitempty"`
+	Markdown string `json:"markdown"`
 }
 
 // RelayArtifact is one stored page. Its ID is "md:" and the SHA-256 of Markdown. The hub decides who owns it.

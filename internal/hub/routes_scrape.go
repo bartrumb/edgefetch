@@ -209,7 +209,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		return map[string]any{"ok": false, "error": "robots_required", "message": "request 0: disabling robots.txt is not permitted on interact sessions", "via": "hub"}, "hub", statusOut
 	}
 	askedFormats := opts.formats
-	cacheable := req.mayCache(opts) && respectRobots
+	cacheable := req.mayCache(opts) && respectRobots && (req.Query == "" || !wantsWholePage(ctx))
 
 	var maxAgeMs int64
 	if req.MaxAgeMs != nil {
@@ -228,6 +228,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		if hit, cStatus, cVia := h.checkScrapeCache(ctx, req.cacheURL(u, opts), ownerID, maxAgeMs, ifNoneMatch); cStatus != 0 {
 			statusOut = cStatus
 			if hit != nil && cStatus == http.StatusOK {
+				keepPage(ctx, hit, false)
 				h.cutToMaxChars(ctx, hit, req, ownerID)
 				projectScrapeFormats(hit, askedFormats)
 			}
@@ -327,6 +328,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		cp["revalidated"] = true
 		cp["status"] = http.StatusOK
 		cp["via"] = "cache:r2-d1"
+		keepPage(ctx, cp, false)
 		h.cutToMaxChars(ctx, cp, req, ownerID)
 		projectScrapeFormats(cp, askedFormats)
 		return cp, "cache:r2-d1", http.StatusOK

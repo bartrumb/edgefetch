@@ -122,4 +122,16 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 	if res.Status != http.StatusOK || len(res.Artifacts) != 0 || strings.Contains(string(raw), "md:") {
 		t.Fatalf("status %d, %d pages: %.300s", res.Status, len(res.Artifacts), raw)
 	}
+
+	// A hub that indexes the page gets all of it, whatever part the caller asked for, from the site and from the cache.
+	for _, opts := range []string{`"noCache":true,"maxChars":50`, `"maxAge":60000,"maxChars":50`, `"query":"nothing here"`} {
+		res = relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", WantPage: true,
+			Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/guide",` + opts + `}`)),
+		})
+		if res.Page == nil || len(res.Page.Markdown) < 200 {
+			t.Fatalf("%s: page %+v", opts, res.Page)
+		}
+	}
 }

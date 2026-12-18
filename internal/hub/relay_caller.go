@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 // RelayCaller is the person whose request another hub handed to this one. The other hub has checked who they are and
@@ -14,6 +16,8 @@ type RelayCaller struct {
 	// StoreArtifact keeps a page for a later read_artifact, which that hub answers, and returns its ID. It returns ""
 	// when it cannot take the page.
 	StoreArtifact func(markdown, visibility string) string
+	// KeepPage receives the whole page a scrape read, before the query and maxChars. Nil when that hub has no use for it.
+	KeepPage func(title, markdown string)
 }
 
 type relayCallerKey struct{}
@@ -41,6 +45,26 @@ func (c RelayCaller) store(markdown, visibility string) string {
 		return ""
 	}
 	return c.StoreArtifact(markdown, visibility)
+}
+
+// keepPage hands the whole page to the hub that asked for it.
+func keepPage(ctx context.Context, out map[string]any, redact bool) {
+	md := strField(out["markdown"])
+	c, _ := relayCallerOf(ctx)
+	if c.KeepPage == nil || out["ok"] != true || !utf8.ValidString(md) {
+		return
+	}
+	title := strField(out["title"])
+	if redact {
+		title, md = extract.RedactPIIMarkdownSafe(title), extract.RedactPIIMarkdownSafe(md)
+	}
+	c.KeepPage(title, md)
+}
+
+// wantsWholePage reports that keepPage has a taker. A cached answer to a query is not the whole page.
+func wantsWholePage(ctx context.Context) bool {
+	c, _ := relayCallerOf(ctx)
+	return c.KeepPage != nil
 }
 
 // isPrivateResult reports whether only the caller may see or reuse an answer: everything a member reads, and what a

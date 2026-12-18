@@ -160,7 +160,7 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 4194304
-    # PRIMITIVES-RFC P11: the delimited reader projects the lower-cased header, keeps rows with a valid CVE ID
+    # The delimited reader projects the lower-cased header, keeps rows with a valid CVE ID
     # (`where`) and counts every match over the whole bounded body (`matchedRows`); `?cve=` narrows the rows.
     dslV2:
       guard: { requireVars: [ hasOutput ] }

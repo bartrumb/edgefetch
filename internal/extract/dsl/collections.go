@@ -11,7 +11,7 @@ import (
 
 // ── P6 Collection Sources: `arrayPaths`, `asArray`, `unnest`, `concat` ──────────────────────────
 //
-// A named collection is built in a fixed order (PRIMITIVES-RFC P6):
+// A named collection is built in a fixed order:
 //
 //	source -> unnest -> concat -> filter -> dedupeBy -> sort -> limit
 //

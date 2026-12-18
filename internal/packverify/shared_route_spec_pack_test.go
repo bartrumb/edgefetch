@@ -11,7 +11,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// sharedSpecPackManifestJSON is a manifest whose nine routes inherit one top-level dslV2 (PRIMITIVES-RFC P35): a
+// sharedSpecPackManifestJSON is a manifest whose nine routes inherit one top-level dslV2: a
 // 198-byte defaults bullet label plus `variants` titles of `branchLen` bytes. Authored literal bytes:
 // 198 + variants*branchLen. Merged into every variant on every route (the pre-P35 count): 9*variants*(198+branchLen).
 func sharedSpecPackManifestJSON(variants, branchLen int) json.RawMessage {

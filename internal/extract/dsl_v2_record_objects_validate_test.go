@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2RecordObjectsValidation runs the shared PRIMITIVES-RFC P1 `type: objects` case table through the Go spec
+// TestDSLV2RecordObjectsValidation runs the shared `type: objects` case table through the Go spec
 // validator. hub/test/adapter-dsl-record-objects.test.ts runs the same table through the manifest compiler, so both
 // validators accept and reject the same specs, and both rejection messages contain `error`.
 func TestDSLV2RecordObjectsValidation(t *testing.T) {

@@ -43,11 +43,11 @@ var dslV2PrimitiveCoverage = map[string]dslV2Coverage{
 	"xml-feed-namespaces":     {Fields: []string{"source.xml.namespaces", "source.xml.fields"}},
 }
 
-// needsCodeDescriptions explains the `needs-code:*` classes, which stay in Go (see `docs/dsl/PRIMITIVES-RFC.md` section 5).
+// needsCodeDescriptions explains the `needs-code:*` classes, which stay in Go.
 var needsCodeDescriptions = map[string]string{
 	"needs-code:binary-or-pdf":                  "Binary formats (PDF, zip/gzip sniffing) decoded in Go",
 	"needs-code:complex-graph-or-state-machine": "Recursive tree walks, schema-agnostic auto-renderers, or multi-pass state machines",
-	"needs-code:cryptographic-or-checksum":      "Check-digit or checksum math (GTIN/GS1); RFC P8 would cover the GTIN case",
+	"needs-code:cryptographic-or-checksum":      "Check-digit or checksum math (GTIN/GS1) beyond the `checkDigit` step",
 	"needs-code:custom-markup-parser":           "Hand-written line or markup-dialect parsers (security.txt, BBCode, KML)",
 	"needs-code:streaming-partial-json":         "Streaming JSON token decoding of bodies larger than the DSL JSON byte cap",
 }
@@ -221,7 +221,7 @@ func renderDSLV2MigrationSection(b io.Writer, rep *InventoryReport) {
 	io.WriteString(b, "### DSL v2 Migration Status\n\n")
 	fmt.Fprintf(b, "> DSL v2 (`dsl: 2`) already implements %d of the %d classifier primitives above (see `cmd/adapterinv/dslv2_coverage.go`). "+
 		"An entry point is `needs-migration` when every primitive it needs exists in DSL v2, and `needs-new-primitive` when it needs a capability DSL v2 lacks "+
-		"(an uncovered primitive, or a gap from `docs/dsl/PRIMITIVES-RFC.md` detected in its Go code).\n\n", m.CoveredPrimitives, m.ClassifierPrimitives)
+		"(an uncovered primitive, or a gap listed in `cmd/adapterinv/dslv2_gaps.go` and detected in its Go code).\n\n", m.CoveredPrimitives, m.ClassifierPrimitives)
 	io.WriteString(b, "| Migration Status | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |\n")
 	io.WriteString(b, "| --- | ---: | ---: | ---: | ---: |\n")
 	total := rep.Summary.DistinctEntryPoints.Total

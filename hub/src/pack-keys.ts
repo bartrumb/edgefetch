@@ -3,9 +3,8 @@
  *
  * Mirrors `internal/extract/pack_keys.go` 1:1.
  *
- * DARK LAUNCH CONTRACT (`docs/adapters/PACKS-RFC.md` §1):
- * No production signing key exists yet. `PRODUCTION_PACK_KEYS` stays empty until pure-data route share
- * reaches >= 70% (Phase 2.3) and a maintainer explicitly approves generating a protected release key.
+ * No production signing key exists yet, so every pack is refused (`docs/adapters/DSL.md`). `PRODUCTION_PACK_KEYS` stays
+ * empty until a maintainer explicitly approves generating a protected release key.
  */
 
 export interface PackSigningKey {

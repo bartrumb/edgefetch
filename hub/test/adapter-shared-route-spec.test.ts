@@ -10,7 +10,7 @@ import {
   SHARED_ROUTE_DSLV2_ERRORS,
 } from '../scripts/compile-manifests.mjs';
 
-// Shared route spec (PRIMITIVES-RFC P35). The same case table drives TestSharedRouteSpecValidationCases in Go, so
+// Shared route spec. The same case table drives TestSharedRouteSpecValidationCases in Go, so
 // the manifest compiler and the Go validator accept and reject exactly the same manifests, with the same message,
 // and agree on which routes inherit the manifest's top-level dslV2.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());

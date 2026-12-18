@@ -114,7 +114,7 @@ htmlRoutes:
     match:
       exactSegments: false
     mode: dsl_v2
-    # Companion no-op (was legacy/yext_locator_html): `guard: { never: true }` (DSL-V2-RFC §3.2.3), so the
+    # Companion no-op (was legacy/yext_locator_html): `guard: { never: true }`, so the
     # route never emits and the page falls through to the twin upgrades and primary extractors.
     dslV2:
       guard: { never: true }

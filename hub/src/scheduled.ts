@@ -10,7 +10,7 @@ import {
 } from './tracker-list';
 
 export async function runScheduled(env: Env): Promise<void> {
-  // DARK BY DEFAULT (`PACKS-RFC` §1): zero R2/HTTP remote pack reads unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'`.
+  // DARK BY DEFAULT: zero R2/HTTP remote pack reads unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'`.
   if (isRemoteAdapterPacksEnabled(env)) {
     await maybeSyncRemoteAdapterPack(env).catch(() => null);
   }

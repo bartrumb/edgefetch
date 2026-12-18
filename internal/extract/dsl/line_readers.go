@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P11 line readers: one bounded text source for non-JSON, non-HTML bodies.
+// Line readers: one bounded text source for non-JSON, non-HTML bodies.
 //
 //   - `source.kind: delimited` reads CSV / TSV through encoding/csv with header projection (key case, required
 //     headers, minimum width), comment lines, skipped descriptor rows, strict quote / field-count modes, a per-row
@@ -63,7 +63,7 @@ const (
 	MaxDelimitedScanRows = 100000
 )
 
-// LineReaderSpec configures `text.mode: lines` and `text.mode: keyValue` (PRIMITIVES-RFC P11).
+// LineReaderSpec configures `text.mode: lines` and `text.mode: keyValue`.
 type LineReaderSpec struct {
 	MaxLines        int             `json:"maxLines,omitempty"`        // physical lines read (<= MaxTextLines; default MaxTextLines)
 	CommentPrefixes []string        `json:"commentPrefixes,omitempty"` // lines starting with any of these are skipped

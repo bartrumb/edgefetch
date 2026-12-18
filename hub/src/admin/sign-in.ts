@@ -1,7 +1,8 @@
 /** GitHub sign-in, owner-token login, logout, and the `/admin` page itself. */
+import { sha256Base64Url } from '../bytes';
 import { sameBytes } from '../auth';
-import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../github-auth';
-import { ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, formatCookie, sha256Base64Url } from '../oauth';
+import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../github-sign-in';
+import { ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, formatCookie } from '../oauth';
 import { normalizeClientRateLimitIp, readBodyTextCapped } from '../safe-input';
 import type { AdminMutationOp, AdminRequestContext, AdminSignInContext } from './context';
 import { renderDashboardHtml } from './dashboard';
@@ -42,8 +43,6 @@ export async function handleGitHubSignIn(c: AdminRequestContext): Promise<Respon
         env: ghEnv,
         oauthStore: deps.oauthStore,
         ...(deps.metaDb ? { metaDb: deps.metaDb } : {}),
-        ...(deps.getHubSetting ? { getHubSetting: deps.getHubSetting } : {}),
-        ...(deps.setHubSetting ? { setHubSetting: deps.setHubSetting } : {}),
         serviceName: deps.serviceName,
         publicOrigin: deps.publicOrigin,
         ...(deps.onEvent ? { onEvent: deps.onEvent } : {}),

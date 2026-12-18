@@ -1,4 +1,5 @@
 /** `/v1/ingest-tab`: the page open in a browser, sent in by the clipper. */
+import { sha256Hex } from '../bytes';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { sanitizeUrlForSpan, setActiveSpanAttribute } from '../otel';
@@ -12,7 +13,6 @@ import {
   r2PrivateDerivedKey,
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
-  sha256HexString,
 } from '../storage';
 import type { RouteContext } from './context';
 
@@ -150,10 +150,10 @@ export async function handleIngestTab(c: RouteContext): Promise<Response | null>
         );
       }
 
-      const contentSha256 = await sha256HexString(markdown);
+      const contentSha256 = await sha256Hex(markdown);
       const pageIdSeed =
         clipVisibility === 'private' ? `${sanitizeStorageUserId(auth.userId)}:${cleanUrl}` : cleanUrl;
-      const pageId = (await sha256HexString(pageIdSeed)).slice(0, 32);
+      const pageId = (await sha256Hex(pageIdSeed)).slice(0, 32);
       const documentId = `clip:${contentSha256.slice(0, 32)}`;
       const nowMs = Date.now();
 

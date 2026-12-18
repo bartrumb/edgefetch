@@ -11,6 +11,7 @@
  *    outbound request signing (`signOutboundBotHeaders`), directory response signing (`signDirectoryResponse`),
  *    and cryptographic verification (`verifyBotRequestSignature` & `verifyDirectoryResponseSignature`).
  */
+import { base64ToBytes, bytesToBase64, bytesToBase64Url } from './bytes.ts'; // test/ loads this file without a bundler
 
 export const DEFAULT_BOT_KEY_NBF = 1_767_225_600; // 2026-01-01T00:00:00Z deterministic cache-friendly default
 
@@ -37,27 +38,6 @@ const ED25519_PKCS8_PREFIX = new Uint8Array([
   0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
 ]);
 
-export function toBase64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export function toBase64Std(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
-  return btoa(bin);
-}
-
-export function fromFlexibleBase64(encoded: string): Uint8Array<ArrayBuffer> {
-  const clean = encoded.trim().replace(/-/g, '+').replace(/_/g, '/');
-  const padded = clean + '='.repeat((4 - (clean.length % 4)) % 4);
-  const bin = atob(padded);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 function resolveValidityBounds(env?: BotAuthEnv): { nbf: number; exp?: number } {
   const rawNbf = env?.BOT_KEY_NBF?.trim() ? Number(env.BOT_KEY_NBF.trim()) : NaN;
   const nbf = Number.isInteger(rawNbf) && rawNbf > 0 ? rawNbf : DEFAULT_BOT_KEY_NBF;
@@ -75,10 +55,10 @@ export async function computeEd25519JwkThumbprint(pubKeyBytes: Uint8Array): Prom
   if (pubKeyBytes.byteLength !== 32) {
     throw new Error(`Expected 32-byte Ed25519 public key, got ${pubKeyBytes.byteLength}`);
   }
-  const x = toBase64Url(pubKeyBytes);
+  const x = bytesToBase64Url(pubKeyBytes);
   const canonical = `{"crv":"Ed25519","kty":"OKP","x":"${x}"}`;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
-  return toBase64Url(new Uint8Array(digest));
+  return bytesToBase64Url(new Uint8Array(digest));
 }
 
 export async function importEd25519Seed(
@@ -93,7 +73,7 @@ export async function importEd25519Seed(
   if (!exportedJwk.x) {
     throw new Error('WebCrypto Ed25519 JWK export missing public coordinate x');
   }
-  const pubBytes = fromFlexibleBase64(exportedJwk.x);
+  const pubBytes = base64ToBytes(exportedJwk.x);
   const kid = await computeEd25519JwkThumbprint(pubBytes);
   return {
     privateKey,
@@ -101,7 +81,7 @@ export async function importEd25519Seed(
       kty: 'OKP',
       crv: 'Ed25519',
       kid,
-      x: toBase64Url(pubBytes),
+      x: bytesToBase64Url(pubBytes),
       nbf: bounds.nbf,
       ...(bounds.exp !== undefined ? { exp: bounds.exp } : {}),
     },
@@ -115,7 +95,7 @@ export async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicE
 
   if (env.BOT_SIGNING_PRIVATE_KEY?.trim()) {
     try {
-      const raw = fromFlexibleBase64(env.BOT_SIGNING_PRIVATE_KEY);
+      const raw = base64ToBytes(env.BOT_SIGNING_PRIVATE_KEY);
       const seed = raw.byteLength === 64 ? raw.subarray(0, 32) : raw;
       if (seed.byteLength === 32) {
         const { publicJwk } = await importEd25519Seed(seed, bounds);
@@ -131,14 +111,14 @@ export async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicE
       const trimmed = part.trim();
       if (!trimmed) continue;
       try {
-        const pubBytes = fromFlexibleBase64(trimmed);
+        const pubBytes = base64ToBytes(trimmed);
         if (pubBytes.byteLength === 32) {
           const kid = await computeEd25519JwkThumbprint(pubBytes);
           seen.set(kid, {
             kty: 'OKP',
             crv: 'Ed25519',
             kid,
-            x: toBase64Url(pubBytes),
+            x: bytesToBase64Url(pubBytes),
             nbf: bounds.nbf,
             ...(bounds.exp !== undefined ? { exp: bounds.exp } : {}),
           });
@@ -154,7 +134,7 @@ export async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicE
 
 /** 32 random bytes as standard base64: the `nonce` signature parameter Cloudflare recommends. */
 export function newNonce(): string {
-  return toBase64Std(crypto.getRandomValues(new Uint8Array(32)));
+  return bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 /**
@@ -171,7 +151,7 @@ export async function signDirectoryResponse(params: {
   nowMs?: number;
   ttlSeconds?: number;
 }): Promise<Record<string, string>> {
-  const raw = fromFlexibleBase64(params.privateKeyEncoded);
+  const raw = base64ToBytes(params.privateKeyEncoded);
   const seed = raw.byteLength === 64 ? raw.subarray(0, 32) : raw;
   if (seed.byteLength !== 32) {
     throw new Error(`Invalid Ed25519 private key length: ${raw.byteLength}`);
@@ -179,7 +159,7 @@ export async function signDirectoryResponse(params: {
   const { privateKey, publicJwk } = await importEd25519Seed(seed);
   const bodyBytes = new TextEncoder().encode(params.body);
   const shaBuf = await crypto.subtle.digest('SHA-256', bodyBytes);
-  const contentDigest = `sha-256=:${toBase64Std(new Uint8Array(shaBuf))}:`;
+  const contentDigest = `sha-256=:${bytesToBase64(new Uint8Array(shaBuf))}:`;
 
   const authority = params.authority.trim().toLowerCase();
   const created = Math.floor((params.nowMs ?? Date.now()) / 1_000);
@@ -191,7 +171,7 @@ export async function signDirectoryResponse(params: {
   return {
     'content-digest': contentDigest,
     'signature-input': `sig1=${sigParams}`,
-    signature: `sig1=:${toBase64Std(new Uint8Array(sigBuf))}:`,
+    signature: `sig1=:${bytesToBase64(new Uint8Array(sigBuf))}:`,
   };
 }
 

@@ -1,4 +1,5 @@
 /** What happens to a node's reply: filling in or storing bodies, trace notes, spans, and recording the fetch. */
+import { base64ToBytes } from '../bytes';
 import { buildCrawlActivityEvents } from '../activity-log';
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
@@ -71,9 +72,7 @@ async function storePrivateBodies(
         }
         let rawBytes: Uint8Array;
         if (item.bodyEncoding === 'base64') {
-          const bin = atob(item.body);
-          rawBytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) rawBytes[i] = bin.charCodeAt(i);
+          rawBytes = base64ToBytes(item.body);
         } else {
           rawBytes = new TextEncoder().encode(item.body);
         }

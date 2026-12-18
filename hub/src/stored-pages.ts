@@ -2,8 +2,9 @@
  * Pages that were saved earlier, as Markdown: what a raw fetch stored, and what the browser extension clipped. Go does the
  * conversion (internal/docformat). Markdown made from a stored artifact is kept in `ARTIFACTS` under its content hash.
  */
+import { sha256Hex } from './bytes';
 import { isContentVerifiedInMetaD1 } from './ingest';
-import { isValidSha256Hex, r2DerivedKey, readVerifiedArtifactFromR2, SCRAPE_PIPELINE_VERSION, sha256HexString } from './storage';
+import { isValidSha256Hex, r2DerivedKey, readVerifiedArtifactFromR2, SCRAPE_PIPELINE_VERSION } from './storage';
 import { callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
 export interface StoredPage {
@@ -96,7 +97,7 @@ export async function deriveMarkdownDocument(params: {
 
   const { title, language, markdown, state } = page;
   const r2Key = r2DerivedKey(pipelineVersion, 'markdown', contentSha256);
-  const documentId = `doc_${(await sha256HexString(`${contentSha256}:markdown:${pipelineVersion}`)).slice(0, 32)}`;
+  const documentId = `doc_${(await sha256Hex(`${contentSha256}:markdown:${pipelineVersion}`)).slice(0, 32)}`;
   const out = new TextEncoder().encode(markdown);
   await bucket.put(r2Key, out, {
     httpMetadata: { contentType: 'text/markdown; charset=utf-8' },

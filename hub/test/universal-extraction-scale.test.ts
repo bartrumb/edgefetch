@@ -1,3 +1,4 @@
+import { sha256Base64Url } from '../src/bytes';
 import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import { queryHostGapRadar } from '../src/gap-radar';
 import hubWorker from './helpers/worker-with-node';
 import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
 
-import { authorizeMcpRequest, sha256Base64Url } from '../src/oauth';
+import { authorizeMcpRequest } from '../src/oauth';
 
 import { handleAgentArtifactUpload, hydrateReplyBodiesFromR2, resetRecentArtifactUploadsForTests } from '../src/storage';
 import {

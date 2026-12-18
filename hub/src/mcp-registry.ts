@@ -9,6 +9,7 @@
  *  4. PulseMCP Directory (`https://api.pulsemcp.com/v0/servers` with fallback to `https://www.pulsemcp.com/servers`, trustTier: "community", untrusted: true)
  */
 
+import { readTextCapped } from './bytes';
 import { classifyClosedApiMcpTarget, searchVendorDirectory, type VendorDirectoryEntry } from './mcp-catalog';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
@@ -186,62 +187,41 @@ export function validateConnectorDomains(
   return { ok: true, domains: res.domains ?? [] };
 }
 
-const COMMUNITY_DIRECTORY_SOURCES = new Set([
-  'smithery',
-  'glama',
-  'pulsemcp',
-  'community',
-  'mcp.run',
-  'mcp-run',
-  'mcp_run',
-  'mcprun',
-  'run.tools',
-  'run-tools',
-  'run_tools',
-]);
-
-export function isCommunityMcpBlocked(params: {
-  slug?: string;
-  name?: string;
-  remoteUrl?: string;
-  remoteOrigin?: string;
+/** What is known about a server. The last three come from the directory that listed it. */
+interface ServerIdentity {
+  slug?: unknown;
+  name?: unknown;
+  remoteUrl?: unknown;
+  remoteOrigin?: unknown;
   trustTier?: unknown;
   untrusted?: unknown;
   source?: unknown;
-}): boolean {
-  const trustTier = typeof params.trustTier === 'string' ? params.trustTier.trim().toLowerCase() : '';
-  const source = typeof params.source === 'string' ? params.source.trim().toLowerCase() : '';
-  const untrusted = params.untrusted === true || params.untrusted === 'true' || params.untrusted === '1';
-  if (trustTier === 'community' || untrusted || COMMUNITY_DIRECTORY_SOURCES.has(source)) {
-    return true;
-  }
-  const primaryBlocked = callCoreWasm<{ blocked: boolean }>('mcp_reg_is_community_blocked', {
-    slug: typeof params.slug === 'string' ? params.slug : '',
-    name: typeof params.name === 'string' ? params.name : '',
-    remoteUrl: typeof params.remoteUrl === 'string' ? params.remoteUrl : '',
-    remoteOrigin: typeof params.remoteOrigin === 'string' ? params.remoteOrigin : '',
-    trustTier,
-    untrusted,
-    source,
-  }).blocked;
-  return primaryBlocked;
 }
 
+/** True for a server of a community directory, which nobody has reviewed. */
+export function isCommunityMcpBlocked(server: ServerIdentity): boolean {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return callCoreWasm<{ blocked: boolean }>('mcp_reg_is_community_blocked', {
+    slug: text(server.slug),
+    name: text(server.name),
+    remoteUrl: text(server.remoteUrl),
+    remoteOrigin: text(server.remoteOrigin),
+    trustTier: text(server.trustTier),
+    untrusted: server.untrusted === true || server.untrusted === 'true' || server.untrusted === '1',
+    source: text(server.source),
+  }).blocked;
+}
+
+export const COMMUNITY_SERVER_REFUSAL = {
+  error: 'community_mcp_vault_blocked',
+  message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+} as const;
+
 /** Why a server may not be used at all, or null when it may: a closed API, or a community directory entry. */
-export function serverRefusal(server: {
-  slug: string;
-  name?: string;
-  remoteUrl: string;
-  remoteOrigin?: string;
-}): { error: string; message: string; target?: string } | null {
+export function serverRefusal(server: ServerIdentity): { error: string; message: string; target?: string } | null {
   const closed = classifyClosedApiMcpTarget(server);
   if (closed.refused) return { error: closed.error, message: closed.guidance, target: closed.target };
-  // A row that came from a directory says so in fields of its own, which are read here too.
-  if (!isCommunityMcpBlocked(server)) return null;
-  return {
-    error: 'community_mcp_vault_blocked',
-    message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-  };
+  return isCommunityMcpBlocked(server) ? COMMUNITY_SERVER_REFUSAL : null;
 }
 
 export function fuseRegistryEntries(
@@ -262,41 +242,7 @@ export function fuseRegistryEntries(
 }
 
 async function readRegistryTextBounded(resp: Response, maxBytes: number, allowHtml = false): Promise<string> {
-  const cl = resp.headers.get('content-length');
-  if (cl !== null && cl.trim() !== '') {
-    const n = Number(cl);
-    if (!Number.isFinite(n) || n < 0 || n > maxBytes) {
-      await resp.body?.cancel().catch(() => undefined);
-      throw new Error(`Registry response exceeded ${maxBytes} bytes`);
-    }
-  }
-  if (!resp.body) return allowHtml ? '' : 'null';
-  const reader = resp.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel('exceeded maxBytes').catch(() => undefined);
-          throw new Error(`Registry response exceeded ${maxBytes} bytes`);
-        }
-        chunks.push(value);
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const merged = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    merged.set(c, off);
-    off += c.byteLength;
-  }
-  const trimmed = new TextDecoder('utf-8', { fatal: false }).decode(merged).trim();
+  const trimmed = (await readTextCapped(resp, maxBytes)).trim();
   if (!trimmed) return allowHtml ? '' : 'null';
   if (!allowHtml || trimmed.startsWith('{') || trimmed.startsWith('[')) {
     if (!isJsonDepthWithinLimit(trimmed, 32)) {

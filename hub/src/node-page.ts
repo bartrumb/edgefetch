@@ -3,6 +3,7 @@
  * version seen before, and run the language model on it. Those need the hub's storage or keys, so the hub takes them out
  * of the request before a node gets it, and does them on the whole page the node sends back.
  */
+import { sha256Hex } from './bytes';
 import { extractJsonWithOptionalLlm, resolveLlmConfig, type ResolvedLlmConfig, summarizeMarkdownWithOptionalLlm } from './llm';
 import type { NodePage } from './node-relay';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
@@ -12,7 +13,6 @@ import {
   r2DerivedKey,
   r2PrivateDerivedKey,
   sanitizeStorageUserId,
-  sha256HexString,
   SCRAPE_PIPELINE_VERSION,
 } from './storage';
 
@@ -152,8 +152,8 @@ export async function indexPage(
   try {
     await new D1FtsSearchIndex(db).replacePageChunks({
       collectionId,
-      documentId: `${owner ? 'pdoc' : 'doc'}_${(await sha256HexString(scope + page.markdown)).slice(0, 32)}`,
-      pageId: `pg_${(await sha256HexString(scope + page.url)).slice(0, 32)}`,
+      documentId: `${owner ? 'pdoc' : 'doc'}_${(await sha256Hex(scope + page.markdown)).slice(0, 32)}`,
+      pageId: `pg_${(await sha256Hex(scope + page.url)).slice(0, 32)}`,
       url: page.url,
       title: page.title || page.url,
       markdown: page.markdown,
@@ -175,7 +175,7 @@ async function swapLastVersion(
   page: { url: string; userId: string; isPrivate: boolean; markdown: string },
 ): Promise<string | null> {
   if (!bucket) return null;
-  const urlSha = await sha256HexString(page.url);
+  const urlSha = await sha256Hex(page.url);
   const key = page.isPrivate
     ? r2PrivateDerivedKey(page.userId, SCRAPE_PIPELINE_VERSION, 'last-version', urlSha)
     : r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'last-version', urlSha);

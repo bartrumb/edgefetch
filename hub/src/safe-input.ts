@@ -1,6 +1,5 @@
 /** Reads request bodies and other untrusted input within fixed limits. */
-
-const utf8Decoder = new TextDecoder();
+import { readCapped, TooLarge } from './bytes';
 
 /**
  * Streams `request.body` up to `maxBytes` UTF-8 bytes (`M6`), aborting immediately as soon as
@@ -36,49 +35,12 @@ export async function readBodyTextCapped(
       return { ok: false, error: 'too_large' };
     }
   }
-  if (!request.body) {
-    return { ok: true, text: '', byteLength: 0 };
-  }
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          // Do not await reader.cancel(): cancelling one branch of a WHATWG ReadableStreamTee
-          // (e.g., request.clone()) waits indefinitely on the unconsumed sibling branch in Node.js.
-          void reader.cancel('body exceeds maxBytes').catch(() => undefined);
-          return { ok: false, error: 'too_large' };
-        }
-        chunks.push(value);
-      }
-    }
-  } catch {
-    void reader.cancel().catch(() => undefined);
-    return { ok: false, error: 'read_error' };
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // ignore
-    }
+    const bytes = await readCapped(request.body, maxBytes);
+    return { ok: true, text: new TextDecoder().decode(bytes), byteLength: bytes.byteLength };
+  } catch (err) {
+    return { ok: false, error: err instanceof TooLarge ? 'too_large' : 'read_error' };
   }
-
-  if (chunks.length === 0) return { ok: true, text: '', byteLength: 0 };
-  if (chunks.length === 1) {
-    return { ok: true, text: utf8Decoder.decode(chunks[0]!), byteLength: total };
-  }
-  const joined = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    joined.set(c, off);
-    off += c.byteLength;
-  }
-  return { ok: true, text: utf8Decoder.decode(joined), byteLength: total };
 }
 
 /**

@@ -3,6 +3,7 @@
  * and answers queries about the products.
  */
 
+import { gunzip, readCapped, TooLarge } from './bytes';
 import { cloudflareNativeSpanSink } from './cf-native-spans';
 import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
@@ -633,39 +634,13 @@ function generateCatalogId(): string {
   return `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 }
 
-async function readStreamUtf8Bounded(stream: ReadableStream<Uint8Array>, maxBytes: number): Promise<string> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value && value.byteLength > 0) {
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel('R2 artifact exceeds decompressed byte limit').catch(() => undefined);
-        throw new Error(`Catalog R2 artifact exceeds ${maxBytes} bytes limit`);
-      }
-      chunks.push(value);
-    }
-  }
-  const merged = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    merged.set(c, off);
-    off += c.byteLength;
-  }
-  return new TextDecoder('utf-8', { fatal: false }).decode(merged);
-}
-
 async function readR2ObjectTextBounded(obj: R2ObjectBodyLike, key: string): Promise<string> {
   const bytes = new Uint8Array(await obj.arrayBuffer());
   const isGzip = (bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) || key.endsWith('.gz');
   if (isGzip) {
-    const ds = new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
-    return readStreamUtf8Bounded((new Blob([bytes]).stream() as ReadableStream<Uint8Array>).pipeThrough(ds), MAX_R2_DECOMPRESSED_BYTES);
+    return new TextDecoder().decode(await readCapped(gunzip(bytes), MAX_R2_DECOMPRESSED_BYTES));
   }
-  if (bytes.byteLength > MAX_R2_DECOMPRESSED_BYTES) throw new Error(`Catalog R2 artifact exceeds ${MAX_R2_DECOMPRESSED_BYTES} bytes limit`);
+  if (bytes.byteLength > MAX_R2_DECOMPRESSED_BYTES) throw new TooLarge(MAX_R2_DECOMPRESSED_BYTES);
   return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
 }
 

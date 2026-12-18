@@ -2,6 +2,7 @@
  * Pins every route of the Worker with the gate it requires, by calling it as different callers. A new route needs a row
  * here, and moving a route or loosening its gate fails. The gates are checked from outside, through the Worker.
  */
+import { sha256Base64Url } from '../src/bytes.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,7 +11,7 @@ import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { generateCallerKey, type CallerKeyScope } from '../src/caller-keys.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import worker from '../src/index.ts';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 
 const ORIGIN = 'https://hub.example.com';

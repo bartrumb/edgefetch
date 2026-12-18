@@ -6,48 +6,10 @@
  * the running Hub version and connected Go worker fleet versions (`X-Agent-Version` / `agent_hello`),
  * rendering `"Up to date (vX.Y.Z)"` or `"Update available (vX.Y.Z)"` in `/admin`.
  */
+import { readTextCapped } from './bytes';
 import hubPkg from '../package.json';
 import { isDoNotTrackEnabled } from './dev-telemetry';
 import { validatePublicHttpsTargetUrl } from './public-url';
-
-async function readResponseTextCapped(res: Response, maxBytes: number): Promise<string> {
-  const cl = res.headers.get('content-length');
-  if (cl !== null && cl.trim() !== '') {
-    const n = Number(cl);
-    if (!Number.isFinite(n) || n < 0 || n > maxBytes) {
-      await res.body?.cancel().catch(() => undefined);
-      throw new Error('too_large');
-    }
-  }
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel('exceeds maxBytes').catch(() => undefined);
-          throw new Error('too_large');
-        }
-        chunks.push(value);
-      }
-    }
-  } catch (err) {
-    await reader.cancel().catch(() => undefined);
-    throw err;
-  }
-  const merged = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    merged.set(c, off);
-    off += c.byteLength;
-  }
-  return new TextDecoder().decode(merged);
-}
 
 export const GITHUB_LATEST_RELEASE_URL = 'https://api.github.com/repos/bartrumb/edgefetch/releases/latest';
 export const UPDATE_CHECK_TTL_MS = 60 * 60_000; // 1 hour positive cache TTL
@@ -273,7 +235,7 @@ export async function checkHubUpdateStatus(params: {
       await res.body?.cancel().catch(() => undefined);
       throw new Error(`HTTP ${res.status}`);
     }
-    const rawText = await readResponseTextCapped(res, 65_536);
+    const rawText = await readTextCapped(res, 65_536);
     const parsed = JSON.parse(rawText) as {
       tag_name?: unknown;
       html_url?: unknown;

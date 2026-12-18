@@ -7,7 +7,7 @@
  *  - Every D1 write uses unique constraints (`ON CONFLICT DO UPDATE`) so Workflow retries and duplicate runs are 100% idempotent.
  *  - `fetches` never stores URL query strings or bodies (linking to `pages.id`).
  */
-import { sha256HexBytes } from './bytes';
+import { base64ToBytes, bytesToHex, sha256Hex } from './bytes';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NOT_A_PAGE } from './node-page';
@@ -19,8 +19,6 @@ import {
   isValidSha256Hex,
   r2ArtifactKey,
   r2ManifestKey,
-  bytesToHex,
-  sha256HexString,
   type ArtifactRetention,
   type IngestWorkflowParams,
   type OptionalStorageBindings,
@@ -132,27 +130,21 @@ export async function writeJobManifestToR2(params: {
       if (typeof r.body === 'string' && r.body.length > 0) {
         if (r.bodyEncoding === 'base64') {
           try {
-            const bin = atob(r.body);
-            const bytes = new Uint8Array(bin.length);
-            for (let b = 0; b < bin.length; b++) bytes[b] = bin.charCodeAt(b);
-            resolvedContentSha256 = await sha256HexBytes(bytes);
+            resolvedContentSha256 = await sha256Hex(base64ToBytes(r.body));
           } catch {
             // Ignore malformed base64
           }
         } else {
-          resolvedContentSha256 = await sha256HexString(r.body);
+          resolvedContentSha256 = await sha256Hex(r.body);
         }
       } else if (typeof r.bodyBase64 === 'string' && r.bodyBase64.length > 0) {
         try {
-          const bin = atob(r.bodyBase64);
-          const bytes = new Uint8Array(bin.length);
-          for (let b = 0; b < bin.length; b++) bytes[b] = bin.charCodeAt(b);
-          resolvedContentSha256 = await sha256HexBytes(bytes);
+          resolvedContentSha256 = await sha256Hex(base64ToBytes(r.bodyBase64));
         } catch {
           // Ignore malformed base64
         }
       } else if (typeof r.body === 'string' && r.body.length === 0 && r.bodyOmitted !== true && status >= 200 && status < 300) {
-        resolvedContentSha256 = await sha256HexString('');
+        resolvedContentSha256 = await sha256Hex('');
       }
     }
 
@@ -229,8 +221,8 @@ export async function trackManifestChunkInMetaD1(
     }
     if (!host) continue;
 
-    const pageId = `pg_${(await sha256HexString(item.url)).slice(0, 32)}`;
-    const fetchId = `ft_${(await sha256HexString(`${manifest.jobId}:${item.id}`)).slice(0, 32)}`;
+    const pageId = `pg_${(await sha256Hex(item.url)).slice(0, 32)}`;
+    const fetchId = `ft_${(await sha256Hex(`${manifest.jobId}:${item.id}`)).slice(0, 32)}`;
     const artifactContentSha = item.artifact?.contentSha256 ?? null;
     const contentSha =
       artifactContentSha ?? (isValidSha256Hex(item.contentSha256) ? item.contentSha256 : null);
@@ -757,7 +749,7 @@ export async function executeIngestPipeline(
           ...(item.url ? { url: item.url } : {}),
         });
         if (item.url && item.outcome === 'ok') {
-          const pageId = `pg_${(await sha256HexString(item.url)).slice(0, 32)}`;
+          const pageId = `pg_${(await sha256Hex(item.url)).slice(0, 32)}`;
           pageMap.set(pageId, {
             pageId,
             url: item.url,

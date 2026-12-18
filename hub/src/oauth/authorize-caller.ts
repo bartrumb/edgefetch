@@ -1,4 +1,5 @@
 /** Authenticates callers of `/mcp`, `/v1/*` and the raw owner routes. */
+import { sha256Base64Url } from '../bytes';
 import { callerToken, isValidSecretMatch } from '../auth';
 import {
   type CallerKeyScope,
@@ -8,7 +9,6 @@ import {
   noteLegacyCallerTokenUse,
   parseCallerKeyPrefix,
   requiredCallerKeyScope,
-  sha256Base64UrlOf,
 } from '../caller-keys';
 import {
   GITHUB_ORG_REVERIFY_TTL_MS,
@@ -21,7 +21,6 @@ import {
   reverifyGitHubOrgAdmission,
 } from '../github-auth';
 import { callerAuthAls, noteCallerAuthFailure, setActiveCallerAuthContext } from './caller-context';
-import { sha256Base64Url } from './encoding';
 import { normalizeRoleForUser } from './store/schema';
 import {
   type HubUserRecord,
@@ -53,7 +52,7 @@ async function resolveCallerKeyForRequest(params: {
 }): Promise<{ status: 'ok'; id: string; prefix: string } | { status: 'scope_denied'; prefix: string } | { status: 'invalid' }> {
   const prefix = parseCallerKeyPrefix(params.token);
   if (!prefix) return { status: 'invalid' };
-  const keyHash = await sha256Base64UrlOf(params.token);
+  const keyHash = await sha256Base64Url(params.token);
   const countUse = claimRequestUseCount(params.request);
   const r = await params.store.resolveCallerKey({
     prefix,

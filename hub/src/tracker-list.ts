@@ -13,7 +13,7 @@
  *  - Hardcoded never-block allow-list for bot-challenge/WAF hosts, feature-flag/A-B SDKs, `selfHost`, and `EDGEFETCH_PUBLIC_ORIGIN`.
  */
 
-import { bytesToBase64, sha256HexBytes } from './bytes';
+import { bytesToBase64, gunzip, readCapped, sha256Hex } from './bytes';
 import { callCoreWasmRaw } from './wasm-bridge';
 
 export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.txt';
@@ -241,37 +241,6 @@ async function gzipBytes(raw: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(ab);
 }
 
-async function gunzipBytesCapped(gz: Uint8Array, maxBytes: number): Promise<Uint8Array> {
-  const ds = new DecompressionStream('gzip');
-  const writer = ds.writable.getWriter();
-  void writer
-    .write(gz as unknown as BufferSource)
-    .then(() => writer.close())
-    .catch(() => undefined);
-  const reader = ds.readable.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel('gunzip cap exceeded').catch(() => undefined);
-        throw new Error('stored tracker list exceeds decompression cap');
-      }
-      chunks.push(value);
-    }
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    out.set(c, offset);
-    offset += c.byteLength;
-  }
-  return out;
-}
-
 export function buildTrackerListWsFrames(
   stored: StoredTrackerList,
   extraNeverBlockHosts?: string[],
@@ -332,8 +301,8 @@ export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): 
       return null;
     }
     const gzBytes = new Uint8Array(await gzObj.arrayBuffer());
-    const rawUtf8 = await gunzipBytesCapped(gzBytes, 16 * 1024 * 1024);
-    const actualSha = await sha256HexBytes(rawUtf8);
+    const rawUtf8 = await readCapped(gunzip(gzBytes), 16 * 1024 * 1024);
+    const actualSha = await sha256Hex(rawUtf8);
     if (actualSha !== meta.sha256.toLowerCase()) {
       return null;
     }
@@ -379,43 +348,17 @@ async function readCappedBodyBytes(
   res: Response,
   maxBytes: number,
 ): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; reason: string }> {
-  const clHdr = res.headers.get('content-length');
-  if (clHdr) {
-    const cl = Number(clHdr);
-    if (Number.isFinite(cl) && cl > maxBytes) {
-      await res.body?.cancel('content-length exceeds maxBytes').catch(() => undefined);
-      return { ok: false, reason: `content-length (${cl}) exceeds ${maxBytes} bytes` };
-    }
+  const declared = Number(res.headers.get('content-length') ?? 0);
+  if (declared > maxBytes) {
+    await res.body?.cancel().catch(() => undefined);
+    return { ok: false, reason: `content-length (${declared}) exceeds ${maxBytes} bytes` };
   }
-  if (!res.body) {
-    return { ok: false, reason: 'empty response body' };
-  }
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
+  if (!res.body) return { ok: false, reason: 'empty response body' };
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          await reader.cancel('tracker list exceeds maxBytes').catch(() => undefined);
-          return { ok: false, reason: `streamed response exceeds ${maxBytes} bytes` };
-        }
-        chunks.push(value);
-      }
-    }
+    return { ok: true, bytes: await readCapped(res.body, maxBytes) };
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };
   }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    out.set(c, offset);
-    offset += c.byteLength;
-  }
-  return { ok: true, bytes: out };
 }
 
 export interface RefreshTrackerListParams {
@@ -577,7 +520,7 @@ export async function refreshHubTrackerList(params: RefreshTrackerListParams): P
 
   const joined = validated.hosts.join('\n');
   const joinedBytes = new TextEncoder().encode(joined);
-  const sha256 = await sha256HexBytes(joinedBytes);
+  const sha256 = await sha256Hex(joinedBytes);
   const gzBytes = await gzipBytes(joinedBytes);
   const hostsGzipB64 = bytesToBase64(gzBytes);
 

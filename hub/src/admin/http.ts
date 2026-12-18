@@ -1,4 +1,5 @@
 /** Response headers, JSON helpers, body reading and the audit span shared by the admin routes. */
+import { serverRefusal } from '../mcp-registry';
 import { type ActiveSpanHandle, getActiveRequestTracer } from '../otel';
 import { readBodyTextCapped } from '../safe-input';
 
@@ -37,6 +38,20 @@ export async function readAdminJsonObject(
 
 export function adminJson(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: ADMIN_JSON_HEADERS });
+}
+
+/** The answer for an MCP server that may not be connected, or null when it may. */
+export function refuseConnector(
+  server: Parameters<typeof serverRefusal>[0],
+  extra: Record<string, unknown> = {},
+): Response | null {
+  const refusal = serverRefusal(server);
+  if (!refusal) return null;
+  const { error, message, target } = refusal;
+  return adminJson(
+    { ok: false, ...extra, error, message, ...(target !== undefined ? { status: 'closed_api_refusal', target, guidance: message } : {}) },
+    403,
+  );
 }
 
 export type AdminAuditSpan = Pick<ActiveSpanHandle, 'setAttribute' | 'setAttributes' | 'setStatus'>;

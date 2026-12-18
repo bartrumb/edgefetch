@@ -1,3 +1,4 @@
+import { sha256Base64Url } from '../bytes';
 import { sameBytes } from '../auth';
 import {
   GITHUB_ORG_REVERIFY_TTL_MS,
@@ -8,7 +9,7 @@ import {
   reverifyGitHubOrgAdmission,
 } from '../github-auth';
 import { type OAuthEndpointContext, oauthJson, parseFormOrJson, withOAuthAuditSpan } from './context';
-import { hmacSha256Base64Url, randomUrlToken, sha256Base64Url } from './encoding';
+import { hmacSha256Base64Url, randomUrlToken } from './encoding';
 import { ACCESS_TOKEN_TTL_MS, REFRESH_TOKEN_TTL_MS } from './limits';
 import { rotateTokens } from './refresh';
 import { normalizeResource } from './request-params';

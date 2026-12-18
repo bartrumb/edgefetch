@@ -1,3 +1,4 @@
+import { sha256Base64Url } from '../bytes';
 import { isValidSecretMatch, sameBytes } from '../auth';
 import { normalizeClientRateLimitIp } from '../safe-input';
 import {
@@ -18,7 +19,7 @@ import {
   parseFormOrJson,
   withOAuthAuditSpan,
 } from './context';
-import { randomUrlToken, readCookie, sha256Base64Url } from './encoding';
+import { randomUrlToken, readCookie } from './encoding';
 import { AUTH_CODE_TTL_MS, RATE_LIMIT_MAX_FAILURES, RATE_LIMIT_WINDOW_MS } from './limits';
 import { isLoopbackRedirectUri, isValidRedirectUri, matchesRegisteredRedirectUri } from './redirects';
 import { normalizeResource, parseRequestedScopes } from './request-params';

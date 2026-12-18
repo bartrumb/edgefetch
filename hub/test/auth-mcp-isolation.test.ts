@@ -1,4 +1,5 @@
 
+import { sha256Base64Url } from '../src/bytes.ts';
 import { nodeReading } from './helpers/ask-node';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,15 +21,14 @@ import { executeCatalogCall, getCatalogRecords, getCatalogStatus, resetCatalogSt
 import {
   GITHUB_ORG_REVERIFY_TTL_MS,
   type GitHubAuthEnv,
-  handleGitHubOAuthCallback,
   isGitHubUserDeAllowlisted,
   mintSessionJwt,
   parseGitHubAllowlist,
   reconcileUpgradedFounderOwners,
   reverifyGitHubOrgAdmission,
   sealGitHubUserAccessToken,
-  startGitHubOAuthFlow,
 } from '../src/github-auth.ts';
+import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../src/github-sign-in.ts';
 import hubWorker from './helpers/worker-with-node';
 import { redactLlmConfigForLog } from '../src/llm.ts';
 import { executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
@@ -56,24 +56,21 @@ import {
   resetMcpRegistryCacheForTests,
   validateConnectorDomains,
 } from '../src/mcp-registry.ts';
+import { completeDownstreamMcpOAuthCallback, probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
 import {
-  completeDownstreamMcpOAuthCallback,
-  createSqliteMcpVaultStore,
   filterSafeCachedMcpTools,
   isSafeMcpIdentifier,
   isValidMcpConnectorSlug,
   normalizeMcpConnectorSlug,
   parseAllowedMcpTools,
-  probeRemoteMcpOAuthMetadata,
   sanitizeSecretHeadersInput,
   sealVaultCredentials,
-  startDownstreamMcpOAuth,
   unsealVaultCredentials,
-  type SqlStorageLike as VaultSqlStorageLike,
 } from '../src/mcp-vault.ts';
+import { createSqliteMcpVaultStore } from '../src/mcp-vault-store.ts';
 import { handleMcpRequest, isMcpRootRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
-import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type HubUserRecord, type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
@@ -5271,7 +5268,7 @@ const TEST_VAULT_KEY = 'ef_r10_vault_master_key_32chars_minimum_secure';
 const TEST_GH_CLIENT_ID = 'Iv1.r10testclientid';
 const TEST_GH_CLIENT_SECRET = 'ghs_r10_client_secret_at_least_24_chars_long';
 
-function createNodeSqlStorage(db: DatabaseSync): SqlStorageLike & VaultSqlStorageLike {
+function createNodeSqlStorage(db: DatabaseSync): SqlStorageLike {
   return {
     exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]): { toArray(): T[] } {
       const trimmed = query.trim();

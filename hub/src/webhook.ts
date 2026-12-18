@@ -1,4 +1,5 @@
 /** Signed webhooks for crawls and agent runs. */
+import { bytesToHex } from './bytes';
 import { getActiveRequestTracer, type RequestTracer, sanitizeUrlForSpan, type TraceContext } from './otel';
 import { validatePublicHttpsTargetUrl } from './public-url';
 
@@ -24,7 +25,7 @@ export async function signWebhookPayload(secret: string, timestampSec: number, r
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(`${timestampSec}.${rawJson}`));
-  return [...new Uint8Array(sigBuf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return bytesToHex(sigBuf);
 }
 
 /** Delivers an SSRF-validated, HMAC-SHA256 signed webhook event (`X-EdgeFetch-Signature: sha256=<hex>`). */

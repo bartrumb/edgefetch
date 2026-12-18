@@ -1,21 +1,11 @@
 /**
- * Drop-in Firecrawl v2 (`/v2/*` AND `/compat/firecrawl/v2/*`) and Tavily (`/compat/tavily/*`) compatibility routes.
- *
- * Allows unmodified `new Firecrawl({ apiUrl: "https://<hub>" })` / `FirecrawlApp(api_url=...)` / Tavily SDK callers
- * to point directly at a self-hosted EdgeFetch Hub with zero path prefix or client code rewrites.
+ * Firecrawl v2 (`/v2/*` and `/compat/firecrawl/v2/*`) and Tavily (`/compat/tavily/*`) as their SDKs expect them, so that
+ * `new Firecrawl({ apiUrl: "https://<hub>" })` works unchanged.
  */
 
 import { MAX_CALL_UTF8_BYTES } from './agent-hub';
-import {
-  cancelAgentRun,
-  formatPublicAgentResponse,
-  loadAgentRun,
-  startOrExecuteAgentCall,
-} from './agent-runner';
+import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from './agent-runner';
 import { isValidSecretMatch } from './auth';
-import type { GitHubAuthEnv } from './github-auth';
-import type { LlmEnvBindings } from './llm';
-import type { McpVaultStore } from './mcp-vault';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';
 import {
   countExtractPayloadUrls,
@@ -26,6 +16,9 @@ import {
   tryAcquireUserMapSlot,
 } from './caller-limits';
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from './crawl-job';
+import type { GitHubAuthEnv } from './github-auth';
+import type { LlmEnvBindings } from './llm';
+import type { McpVaultStore } from './mcp-vault';
 import type { AskNode } from './node-processing';
 import { authorizeMcpRequest, type OAuthStore } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
@@ -41,7 +34,9 @@ import {
 } from './storage';
 import { executeSearchCall, type SearchBindings } from './web-search';
 
-export async function handleCompatRoutes(params: {
+type Json = Record<string, unknown>;
+
+interface CompatParams {
   request: Request;
   url: URL;
   env: OptionalStorageBindings &
@@ -60,785 +55,374 @@ export async function handleCompatRoutes(params: {
   waitUntil?: (p: Promise<unknown>) => void;
   tracer?: RequestTracer | TraceContext;
   preReadBody?: { ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' };
-}): Promise<Response | null> {
-  const { request, url, env, oauthStore, vaultStore, askNode, waitUntil } = params;
-  const activeTracer = getActiveRequestTracer(params.tracer);
-  const runCompat = async (): Promise<Response | null> => {
-  const p = url.pathname;
-  const isDirectFirecrawlV2 = p.startsWith('/v2/');
-  const isPrefixedFirecrawlV2 = p.startsWith('/compat/firecrawl/v2/');
-  const isTavily = p.startsWith('/compat/tavily/');
-  if (!isDirectFirecrawlV2 && !isPrefixedFirecrawlV2 && !isTavily) {
-    return null;
-  }
+}
 
-  // Authenticate header-based callers BEFORE buffering POST request bodies!
-  // Only Tavily SDKs pass `{ api_key: "tvly-..." }` inside the JSON body; for Tavily without header auth, cap pre-auth body at 64 KiB.
-  let authorized = false;
+interface Caller {
+  userId: string | undefined;
+  principal: string;
+  /** Not the owner of the hub: every reply is for this caller alone. */
+  isMember: boolean;
+  body: Json;
+}
+
+interface CompatCall extends Omit<CompatParams, 'tracer'>, Caller {
+  tracer: RequestTracer | null;
+  /** The request asks for a private result, or comes from a member. */
+  isPrivate: boolean;
+  /** `/v2` or `/compat/firecrawl/v2`, for the addresses in replies. */
+  prefix: string;
+  /** The decoded ID in the path. */
+  id: string;
+}
+
+interface CompatRoute {
+  method: 'GET' | 'POST' | 'DELETE';
+  path: RegExp;
+  /** Where session cookies are refused. Routes that only check the header pass the body to a route that checks it. */
+  cookies?: 'header' | 'header and body';
+  run: (c: CompatCall) => Promise<Response>;
+}
+
+const noStore = (isPrivate: boolean) => ({ 'cache-control': isPrivate ? 'private, no-store' : 'no-store' });
+const isMarkedPrivate = (body: unknown) => (body as { visibility?: string }).visibility === 'private';
+const retryAfter = (out: { retryAfter?: string }): Record<string, string> => (out.retryAfter ? { 'retry-after': out.retryAfter } : {});
+const retrySoon = (status: number): Record<string, string> => (status === 429 ? { 'retry-after': '2' } : {});
+
+function reply(body: object, isPrivate: boolean, status = 200, headers: Record<string, string> = {}): Response {
+  return Response.json(
+    { ...body, ...(isPrivate ? { visibility: 'private' } : {}) },
+    { status, headers: { ...noStore(isPrivate), ...headers } },
+  );
+}
+
+const fail = (error: string, isPrivate: boolean, status: number) => reply({ success: false, error }, isPrivate, status);
+
+// ── Firecrawl v2 ──
+
+async function scrape(c: CompatCall): Promise<Response> {
+  const maxAgeMs = typeof c.body.maxAge === 'number' ? c.body.maxAge : c.body.maxAgeMs;
+  const out = await c.askNode({
+    path: '/v1/scrape',
+    payload: { ...c.body, maxAgeMs },
+    userId: c.userId,
+    source: 'compat:firecrawl:scrape',
+  });
+  const body = out.status === 200 ? { success: true, data: out.body } : { success: false, ...out.body };
+  return Response.json(body, {
+    status: out.status,
+    headers: { ...noStore(c.isPrivate || isMarkedPrivate(out.body)), ...retryAfter(out) },
+  });
+}
+
+async function map(c: CompatCall): Promise<Response> {
+  return withMapSlot(c, async () => {
+    const out = await c.askNode({ path: '/v1/map', payload: c.body, source: 'compat:firecrawl:map', userId: c.userId });
+    const body = out.status === 200 ? { success: true, links: out.body.links, entries: out.body.entries } : { success: false, ...out.body };
+    return reply(body, c.isPrivate, out.status);
+  });
+}
+
+async function withMapSlot(c: CompatCall, run: () => Promise<Response>): Promise<Response> {
+  const release = tryAcquireUserMapSlot(c.userId);
+  return withSlot(c, release, `Per-user concurrent map limit (${MAX_CONCURRENT_MAPS_PER_USER}) exceeded.`, run);
+}
+
+async function withExtractSlots(c: CompatCall, run: () => Promise<Response>): Promise<Response> {
+  const { urls } = c.body;
+  const isValid = Array.isArray(urls) && urls.length > 0 && urls.length <= 20;
+  const release = isValid ? tryAcquireUserExtractSlots(c.userId, countExtractPayloadUrls(c.body)) : () => undefined;
+  const limits = `${MAX_CONCURRENT_EXTRACTS_PER_USER} requests / ${MAX_CONCURRENT_EXTRACT_URLS_PER_USER} URLs`;
+  return withSlot(c, release, `Per-user concurrent extract limit (${limits}) exceeded.`, run);
+}
+
+async function withSlot(
+  c: CompatCall,
+  release: (() => void) | null,
+  message: string,
+  run: () => Promise<Response>,
+): Promise<Response> {
+  if (!release) return reply({ ok: false, success: false, error: 'user_quota_exceeded', message }, c.isPrivate, 429, retrySoon(429));
+  try {
+    return await run();
+  } finally {
+    release();
+  }
+}
+
+async function previewCrawl(c: CompatCall): Promise<Response> {
+  const preview = previewCrawlParams(c.body, c.url.hostname);
+  return reply(preview.body, c.isPrivate, preview.status);
+}
+
+async function crawl(c: CompatCall): Promise<Response> {
+  const { env, askNode, isPrivate, userId, waitUntil } = c;
+  const selfHost = c.url.hostname;
+  const payload: Json = { ...c.body };
+  if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
+    const scoped = resolveUserCollectionId(payload.collectionId, userId, isPrivate ? 'private' : 'public');
+    if (!scoped.ok) return fail(scoped.error, isPrivate, scoped.status);
+    payload.collectionId = scoped.scopedId;
+  }
+  if (isPrivate) payload.visibility = 'private';
+  const created = await createCrawlJob({ payload, metaDb: env.META, selfHost, userId });
+  if (!created.ok) {
+    const { error, message, status } = created;
+    return reply({ success: false, error, message }, isPrivate, status, retrySoon(status));
+  }
+  await startCrawl({ crawl: created, userId, env, askNode, selfHost, sync: c.body.sync === true, waitUntil });
+  const { crawlId } = created;
+  return reply({ success: true, id: crawlId, url: `${c.url.origin}${c.prefix}/crawl/${crawlId}` }, isPrivate);
+}
+
+async function crawlStatus(c: CompatCall): Promise<Response> {
+  const number = (name: string, fallback: number) => {
+    const n = Number(c.url.searchParams.get(name) ?? fallback);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const st = await getCrawlJobStatus({
+    crawlId: c.id,
+    metaDb: c.env.META,
+    bucket: c.env.ARTIFACTS,
+    offset: number('offset', 0),
+    limit: number('limit', 25),
+    userId: c.userId,
+  });
+  if (!st.ok) return fail(st.error, c.isMember, st.status);
+  return reply({ success: true, ...st.crawl }, c.isMember || isMarkedPrivate(st.crawl));
+}
+
+async function cancelCrawl(c: CompatCall): Promise<Response> {
+  const del = await cancelCrawlJob(c.id, c.env.META, c.userId);
+  return reply({ success: del.ok, status: 'cancelled' }, c.isMember || isMarkedPrivate(del), del.status);
+}
+
+async function batchScrape(c: CompatCall): Promise<Response> {
+  const out = await startOrExecuteBatchScrape({
+    payload: c.body,
+    selfHost: c.url.hostname,
+    userId: c.userId,
+    executeScrape: async (payload) => {
+      const res = await c.askNode({ path: '/v1/scrape', payload, userId: c.userId, source: 'compat:firecrawl:batch-scrape' });
+      return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
+    },
+    ...(c.waitUntil ? { waitUntil: c.waitUntil } : {}),
+    ...(c.tracer ? { tracer: c.tracer } : {}),
+  });
+  if (!out.ok) {
+    return reply({ success: false, error: out.error, message: out.message }, c.isPrivate, out.status, retrySoon(out.status));
+  }
+  const { id, status, total, completed, data } = out.job;
+  const url = `${c.url.origin}${c.prefix}/batch/scrape/${id}`;
+  return reply({ success: true, id, url, ...(c.body.sync === true ? { status, total, completed, data } : {}) }, c.isPrivate);
+}
+
+async function batchStatus(c: CompatCall): Promise<Response> {
+  const job = getBatchScrapeStatus(c.id, c.userId);
+  if (!job) return fail('batch_not_found', c.isMember, 404);
+  const { status, total, completed, data, errors } = job;
+  const expiresAt = new Date(job.expiresAt).toISOString();
+  const body = { success: true, status, total, completed, creditsUsed: 0, expiresAt, data, ...(errors.length > 0 ? { errors } : {}) };
+  return reply(body, c.isMember || isMarkedPrivate(job));
+}
+
+async function cancelBatch(c: CompatCall): Promise<Response> {
+  const job = getBatchScrapeStatus(c.id, c.userId);
+  const ok = cancelBatchScrape(c.id, c.userId);
+  const message = ok ? 'Batch scrape job cancelled' : 'Batch not found';
+  return reply({ success: ok, message }, c.isMember || job?.visibility === 'private', ok ? 200 : 404);
+}
+
+async function search(c: CompatCall): Promise<Response> {
+  const out = await runSearch(c, 'compat:firecrawl:search');
+  const body = out.status === 200 ? { success: true, data: out.body.results, ...out.body } : { success: false, ...out.body };
+  return reply(body, c.isPrivate || isMarkedPrivate(out.body), out.status);
+}
+
+function runSearch(c: CompatCall, source: string) {
+  return executeSearchCall({
+    payload: c.body,
+    env: c.env,
+    askNode: c.askNode,
+    userId: c.userId,
+    source,
+    defaultMode: 'rrf',
+    ...(c.tracer ? { tracer: c.tracer } : {}),
+  });
+}
+
+async function extract(c: CompatCall): Promise<Response> {
+  return withExtractSlots(c, async () => {
+    const { query, prompt } = c.body;
+    const payload = typeof query !== 'string' && typeof prompt === 'string' ? { ...c.body, query: prompt } : c.body;
+    const out = await c.askNode({ path: '/v1/extract', payload, userId: c.userId, source: 'compat:firecrawl:extract' });
+    const body = out.status === 200 ? { success: true, data: out.body, ...out.body } : { success: false, ...out.body };
+    return reply(body, c.isPrivate || isMarkedPrivate(out.body), out.status, retryAfter(out));
+  });
+}
+
+async function agent(c: CompatCall): Promise<Response> {
+  const { body } = c;
+  const wantSseStream = (c.request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream');
+  // Firecrawl runs an agent in the background unless the call says otherwise.
+  const inBackground =
+    body.async === undefined && body.sync !== true && body.stream !== true && !wantSseStream && body.zeroDataRetention !== true;
+  const out = await startOrExecuteAgentCall({
+    payload: inBackground ? { ...body, async: true } : body,
+    env: c.env,
+    askNode: c.askNode,
+    selfHost: c.url.hostname,
+    principal: c.principal,
+    userId: c.userId,
+    ...(c.vaultStore ? { vaultStore: c.vaultStore } : {}),
+    wantSseStream,
+    ...(c.waitUntil ? { waitUntil: c.waitUntil } : {}),
+    ...(c.tracer ? { tracer: c.tracer } : {}),
+  });
+  if (out.kind === 'sse') return out.response;
+  return reply(out.body, c.isPrivate || isMarkedPrivate(out.body), out.status, retrySoon(out.status));
+}
+
+async function agentStatus(c: CompatCall): Promise<Response> {
+  const run = await loadAgentRun(c.id, c.env.META, c.userId);
+  if (!run) return fail('agent_not_found', c.isMember, 404);
+  return reply(formatPublicAgentResponse(run, false), c.isMember || isMarkedPrivate(run));
+}
+
+async function agentTrace(c: CompatCall): Promise<Response> {
+  const run = await loadAgentRun(c.id, c.env.META, c.userId);
+  if (!run) return fail('agent_not_found', c.isMember, 404);
+  const { id, threadId, status, trace } = run;
+  const body = { success: true, id, threadId, status, count: trace.length, spans: trace, trace, events: trace };
+  return reply(body, c.isMember || isMarkedPrivate(run));
+}
+
+async function cancelAgent(c: CompatCall): Promise<Response> {
+  const cancelled = await cancelAgentRun(c.id, c.env.META, c.userId);
+  return reply({ success: cancelled.ok }, c.isMember || isMarkedPrivate(cancelled), cancelled.status);
+}
+
+// ── Tavily ──
+
+async function tavilySearch(c: CompatCall): Promise<Response> {
+  const out = await runSearch(c, 'compat:tavily:search');
+  return reply(out.body, c.isPrivate || isMarkedPrivate(out.body), out.status);
+}
+
+async function tavilyExtract(c: CompatCall): Promise<Response> {
+  return withExtractSlots(c, async () => {
+    const out = await c.askNode({ path: '/v1/extract', payload: c.body, userId: c.userId, source: 'compat:tavily:extract' });
+    const body = out.status === 200 ? { results: out.body.results, failed_results: out.body.failedResults } : out.body;
+    return reply(body, c.isPrivate || isMarkedPrivate(out.body), out.status, retryAfter(out));
+  });
+}
+
+async function tavilyMap(c: CompatCall): Promise<Response> {
+  return withMapSlot(c, async () => {
+    const out = await c.askNode({ path: '/v1/map', payload: c.body, source: 'compat:tavily:map', userId: c.userId });
+    const body = out.status === 200 ? { base_url: out.body.url, results: out.body.links } : out.body;
+    return reply(body, c.isPrivate, out.status);
+  });
+}
+
+const FIRECRAWL_ROUTES: CompatRoute[] = [
+  { method: 'POST', path: /^\/scrape$/, cookies: 'header', run: scrape },
+  { method: 'POST', path: /^\/map$/, cookies: 'header and body', run: map },
+  { method: 'POST', path: /^\/crawl\/params-preview$/, run: previewCrawl },
+  { method: 'POST', path: /^\/crawl$/, cookies: 'header and body', run: crawl },
+  { method: 'GET', path: /^\/crawl\/(?!params-preview$)([^/]+)$/, run: crawlStatus },
+  { method: 'DELETE', path: /^\/crawl\/(?!params-preview$)([^/]+)$/, run: cancelCrawl },
+  { method: 'POST', path: /^\/batch\/scrape$/, cookies: 'header and body', run: batchScrape },
+  { method: 'GET', path: /^\/batch\/scrape\/([^/]+)$/, run: batchStatus },
+  { method: 'DELETE', path: /^\/batch\/scrape\/([^/]+)$/, run: cancelBatch },
+  { method: 'POST', path: /^\/search$/, cookies: 'header and body', run: search },
+  { method: 'POST', path: /^\/extract$/, cookies: 'header', run: extract },
+  { method: 'POST', path: /^\/agent$/, cookies: 'header and body', run: agent },
+  { method: 'GET', path: /^\/agent\/([^/]+)$/, run: agentStatus },
+  { method: 'DELETE', path: /^\/agent\/([^/]+)$/, run: cancelAgent },
+  { method: 'GET', path: /^\/agent\/([^/]+)\/trace$/, run: agentTrace },
+];
+
+const TAVILY_ROUTES: CompatRoute[] = [
+  { method: 'POST', path: /^\/search$/, cookies: 'header and body', run: tavilySearch },
+  { method: 'POST', path: /^\/extract$/, cookies: 'header', run: tavilyExtract },
+  { method: 'POST', path: /^\/map$/, cookies: 'header and body', run: tavilyMap },
+];
+
+const SURFACES = [
+  { prefix: '/v2', routes: FIRECRAWL_ROUTES },
+  { prefix: '/compat/firecrawl/v2', routes: FIRECRAWL_ROUTES },
+  { prefix: '/compat/tavily', routes: TAVILY_ROUTES },
+];
+
+export async function handleCompatRoutes(params: CompatParams): Promise<Response | null> {
+  const surface = SURFACES.find(({ prefix }) => params.url.pathname.startsWith(`${prefix}/`));
+  if (!surface) return null;
+  const tracer = getActiveRequestTracer(params.tracer);
+  const run = async () => {
+    const caller = await identifyCaller(params, surface.routes === TAVILY_ROUTES);
+    if (caller instanceof Response) return caller;
+    return dispatch({ ...params, ...caller, tracer, prefix: surface.prefix }, surface.routes);
+  };
+  return tracer ? tracer.run(run) : run();
+}
+
+async function dispatch(c: Omit<CompatCall, 'isPrivate' | 'id'>, routes: CompatRoute[]): Promise<Response> {
+  const path = c.url.pathname.slice(c.prefix.length);
+  for (const route of routes) {
+    const match = c.request.method === route.method ? route.path.exec(path) : null;
+    if (!match) continue;
+    const id = safeDecodeURIComponent(match[1] ?? '');
+    if (id === null) return fail('bad_request', c.isMember, 400);
+    const isPrivate = isPrivateRequestPayload(c.body, c.userId);
+    const hasCookies =
+      (route.cookies && hasInboundHttpCookieHeader(c.request)) ||
+      (route.cookies === 'header and body' && findCallerCookieRejection(c.body).rejected);
+    if (hasCookies) return reply(buildSessionCookieRejectedBody(isPrivate), isPrivate, 400);
+    return route.run({ ...c, isPrivate, id });
+  }
+  return fail('not_found', c.isMember, 404);
+}
+
+/** Who calls, and the body of the call. The body is read only after the headers are found good. */
+async function identifyCaller(params: CompatParams, isTavily: boolean): Promise<Caller | Response> {
+  const { request, url, env } = params;
   const auth = await authorizeMcpRequest({
     request,
     origin: url.origin,
     ownerSecret: env.CALLER_TOKEN,
     mcpToken: env.MCP_TOKEN,
-    store: oauthStore,
+    store: params.oauthStore,
   });
-  const isAuthCallerPrivate = auth.ok && sanitizeStorageUserId(auth.userId) !== 'owner';
-  const bodyErrHeaders = { 'cache-control': isAuthCallerPrivate ? 'private, no-store' : 'no-store' };
-  if (auth.ok && auth.scopes.includes('crawl:fetch')) {
-    authorized = true;
-  } else if (auth.ok && !isTavily) {
+  const isMember = auth.ok && sanitizeStorageUserId(auth.userId) !== 'owner';
+  const mayFetch = auth.ok && auth.scopes.includes('crawl:fetch');
+  const isShortOfScope = auth.ok || auth.error === 'insufficient_scope';
+  const refusal = () => (isShortOfScope ? fail('insufficient_scope', isMember, 403) : fail('unauthorized', false, 401));
+
+  // Tavily SDKs send their key in the body. A caller key in the header that lacks the scope is refused all the same.
+  const mayHaveKeyInBody = isTavily && (auth.ok || (!isShortOfScope && request.method === 'POST'));
+  if (!mayFetch && !mayHaveKeyInBody) {
     void request.body?.cancel().catch(() => undefined);
-    return Response.json(
-      {
-        success: false,
-        error: 'insufficient_scope',
-        ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-      },
-      { status: 403, headers: bodyErrHeaders },
-    );
-  } else if (!auth.ok && auth.error === 'insufficient_scope') {
-    // A named caller key without the `fetch` scope: refuse outright (no Tavily body-key fallback).
-    void request.body?.cancel().catch(() => undefined);
-    return Response.json({ success: false, error: 'insufficient_scope' }, { status: 403, headers: { 'cache-control': 'no-store' } });
-  } else if (!isTavily || request.method !== 'POST') {
-    void request.body?.cancel().catch(() => undefined);
-    return Response.json({ success: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } });
+    return refusal();
   }
 
-  let bodyObj: Record<string, unknown> = {};
+  let body: Json = {};
   if (request.method === 'POST') {
-    const maxBytes = authorized ? MAX_CALL_UTF8_BYTES : 64 * 1024;
-    const capped = params.preReadBody ?? (await readBodyTextCapped(request, maxBytes));
-    if (!capped.ok) {
-      const isTooLarge = capped.error === 'too_large';
-      return Response.json(
-        {
-          success: false,
-          error: isTooLarge ? 'too_large' : 'bad_json',
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-        },
-        { status: isTooLarge ? 413 : 400, headers: bodyErrHeaders },
-      );
-    }
-    try {
-      const parsed = JSON.parse(capped.text);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return Response.json(
-          {
-            success: false,
-            error: 'bad_json',
-            ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-          },
-          { status: 400, headers: bodyErrHeaders },
-        );
-      }
-      bodyObj = parsed as Record<string, unknown>;
-    } catch {
-      return Response.json(
-        {
-          success: false,
-          error: 'bad_json',
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-        },
-        { status: 400, headers: bodyErrHeaders },
-      );
-    }
+    const capped = params.preReadBody ?? (await readBodyTextCapped(request, mayFetch ? MAX_CALL_UTF8_BYTES : 64 * 1024));
+    if (!capped.ok && capped.error === 'too_large') return fail('too_large', isMember, 413);
+    const parsed = capped.ok ? parseObject(capped.text) : null;
+    if (!parsed) return fail('bad_json', isMember, 400);
+    body = parsed;
   }
+  const key = isTavily && typeof body.api_key === 'string' ? body.api_key.trim() : '';
+  if (!mayFetch && !(key && isValidSecretMatch(key, env.CALLER_TOKEN, env.MCP_TOKEN))) return refusal();
+  return { userId: auth.ok ? auth.userId : 'owner', principal: auth.ok ? auth.principal : 'compat', isMember, body };
+}
 
-  if (
-    !authorized &&
-    isTavily &&
-    typeof bodyObj.api_key === 'string' &&
-    isValidSecretMatch(bodyObj.api_key.trim(), env.CALLER_TOKEN, env.MCP_TOKEN)
-  ) {
-    authorized = true;
+function parseObject(text: string): Json | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Json) : null;
+  } catch {
+    return null;
   }
-
-  if (!authorized) {
-    if (auth.ok) {
-      return Response.json(
-        {
-          success: false,
-          error: 'insufficient_scope',
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-        },
-        { status: 403, headers: bodyErrHeaders },
-      );
-    }
-    return Response.json({ success: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } });
-  }
-  const callerUserId = auth.ok ? auth.userId : 'owner';
-
-  // Normalize `/v2/<subpath>` and `/compat/firecrawl/v2/<subpath>` into one canonical subpath
-  const fcPrefix = isDirectFirecrawlV2 ? '/v2' : '/compat/firecrawl/v2';
-  const fcSubpath = isDirectFirecrawlV2 ? p.slice('/v2'.length) : isPrefixedFirecrawlV2 ? p.slice('/compat/firecrawl/v2'.length) : '';
-
-  // ── Firecrawl v2 Compatibility Surface (`/v2/*` & `/compat/firecrawl/v2/*`) ──
-  if (fcSubpath === '/scrape' && request.method === 'POST') {
-    const isPrivateScrapeReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    if (hasInboundHttpCookieHeader(request)) {
-      return Response.json(
-        { success: false, ...buildSessionCookieRejectedBody(isPrivateScrapeReq) },
-        { status: 400, headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' } },
-      );
-    }
-    const out = await askNode({
-      path: '/v1/scrape',
-      payload: {
-        ...bodyObj,
-        maxAgeMs: typeof bodyObj.maxAge === 'number' ? bodyObj.maxAge : bodyObj.maxAgeMs,
-      },
-      userId: callerUserId,
-      source: 'compat:firecrawl:scrape',
-    });
-    const isPrivateScrape =
-      (out.body as { visibility?: string }).visibility === 'private' ||
-      isPrivateRequestPayload(bodyObj, callerUserId);
-    const headers: Record<string, string> = {
-      'cache-control': isPrivateScrape ? 'private, no-store' : 'no-store',
-      ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
-    };
-    if (out.status !== 200) {
-      return Response.json({ success: false, ...out.body }, { status: out.status, headers });
-    }
-    return Response.json({ success: true, data: out.body }, { status: 200, headers });
-  }
-
-  if (fcSubpath === '/map' && request.method === 'POST') {
-    const isPrivateMapReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    const mapHeaders = { 'cache-control': isPrivateMapReq ? 'private, no-store' : 'no-store' };
-    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
-      return Response.json(buildSessionCookieRejectedBody(isPrivateMapReq), { status: 400, headers: mapHeaders });
-    }
-    const releaseMapSlot = tryAcquireUserMapSlot(callerUserId);
-    if (!releaseMapSlot) {
-      return Response.json(
-        {
-          ok: false,
-          success: false,
-          ...(isPrivateMapReq ? { visibility: 'private' as const } : {}),
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent map limit (${MAX_CONCURRENT_MAPS_PER_USER}) exceeded.`,
-        },
-        { status: 429, headers: { ...mapHeaders, 'retry-after': '2' } },
-      );
-    }
-    try {
-      const out = await askNode({
-        path: '/v1/map',
-        payload: bodyObj,
-        source: 'compat:firecrawl:map',
-        userId: callerUserId,
-      });
-      return Response.json(
-        out.status === 200
-          ? {
-              success: true,
-              ...(isPrivateMapReq ? { visibility: 'private' as const } : {}),
-              links: out.body.links,
-              entries: out.body.entries,
-            }
-          : {
-              success: false,
-              ...(isPrivateMapReq ? { visibility: 'private' as const } : {}),
-              ...out.body,
-            },
-        { status: out.status, headers: mapHeaders },
-      );
-    } finally {
-      releaseMapSlot();
-    }
-  }
-
-  if (fcSubpath === '/crawl/params-preview' && request.method === 'POST') {
-    const isPrivatePreview = isPrivateRequestPayload(bodyObj, callerUserId);
-    const prev = previewCrawlParams(bodyObj, url.hostname);
-    return Response.json(
-      {
-        ...prev.body,
-        ...(isPrivatePreview ? { visibility: 'private' as const } : {}),
-      },
-      {
-        status: prev.status,
-        headers: { 'cache-control': isPrivatePreview ? 'private, no-store' : 'no-store' },
-      },
-    );
-  }
-
-  if (fcSubpath === '/crawl' && request.method === 'POST') {
-    const isPrivateCrawlReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    const crawlHeaders = { 'cache-control': isPrivateCrawlReq ? 'private, no-store' : 'no-store' };
-    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
-      return Response.json(buildSessionCookieRejectedBody(isPrivateCrawlReq), { status: 400, headers: crawlHeaders });
-    }
-    const crawlPayload = { ...bodyObj };
-    if (typeof crawlPayload.collectionId === 'string' && crawlPayload.collectionId.trim()) {
-      const scoped = resolveUserCollectionId(
-        crawlPayload.collectionId,
-        callerUserId,
-        isPrivateCrawlReq ? 'private' : 'public',
-      );
-      if (!scoped.ok) {
-        return Response.json(
-          { success: false, ...(isPrivateCrawlReq ? { visibility: 'private' as const } : {}), error: scoped.error },
-          { status: scoped.status, headers: crawlHeaders },
-        );
-      }
-      crawlPayload.collectionId = scoped.scopedId;
-    }
-    if (isPrivateCrawlReq && crawlPayload.visibility !== 'private') {
-      crawlPayload.visibility = 'private';
-    }
-    const created = await createCrawlJob({ payload: crawlPayload, metaDb: env.META, selfHost: url.hostname, userId: callerUserId });
-    if (!created.ok) {
-      return Response.json(
-        {
-          success: false,
-          ...(isPrivateCrawlReq ? { visibility: 'private' as const } : {}),
-          error: created.error,
-          message: created.message,
-        },
-        {
-          status: created.status,
-          headers: {
-            ...crawlHeaders,
-            ...(created.status === 429 ? { 'retry-after': '2' } : {}),
-          },
-        },
-      );
-    }
-    await startCrawl({ crawl: created, userId: callerUserId, env, askNode, selfHost: url.hostname, sync: bodyObj.sync === true, waitUntil });
-    return Response.json(
-      {
-        success: true,
-        ...(isPrivateCrawlReq ? { visibility: 'private' as const } : {}),
-        id: created.crawlId,
-        url: `${url.origin}${fcPrefix}/crawl/${created.crawlId}`,
-      },
-      { headers: crawlHeaders },
-    );
-  }
-
-  const fcCrawlMatch = /^\/crawl\/([^/]+)$/.exec(fcSubpath);
-  if (fcCrawlMatch && fcCrawlMatch[1] !== 'params-preview') {
-    const crawlIdHeaders = { 'cache-control': isAuthCallerPrivate ? 'private, no-store' : 'no-store' };
-    const crawlId = safeDecodeURIComponent(fcCrawlMatch[1] ?? '');
-    if (crawlId === null) {
-      return Response.json(
-        {
-          success: false,
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-          error: 'bad_request',
-        },
-        { status: 400, headers: crawlIdHeaders },
-      );
-    }
-    if (request.method === 'GET') {
-      const rawOffset = Number(url.searchParams.get('offset') ?? 0);
-      const rawLimit = Number(url.searchParams.get('limit') ?? 25);
-      const st = await getCrawlJobStatus({
-        crawlId,
-        metaDb: env.META,
-        bucket: env.ARTIFACTS,
-        offset: Number.isFinite(rawOffset) ? rawOffset : 0,
-        limit: Number.isFinite(rawLimit) ? rawLimit : 25,
-        userId: callerUserId,
-      });
-      if (!st.ok) {
-        return Response.json(
-          {
-            success: false,
-            ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-            error: st.error,
-          },
-          { status: st.status, headers: crawlIdHeaders },
-        );
-      }
-      const isCrawlPrivate = isAuthCallerPrivate || st.crawl.visibility === 'private';
-      const crawlGetHeaders = { 'cache-control': isCrawlPrivate ? 'private, no-store' : 'no-store' };
-      return Response.json(
-        {
-          success: true,
-          ...(isCrawlPrivate ? { visibility: 'private' as const } : {}),
-          ...st.crawl,
-        },
-        { headers: crawlGetHeaders },
-      );
-    }
-    if (request.method === 'DELETE') {
-      const del = await cancelCrawlJob(crawlId, env.META, callerUserId);
-      const isCrawlPrivate = isAuthCallerPrivate || del.visibility === 'private';
-      return Response.json(
-        {
-          success: del.ok,
-          ...(isCrawlPrivate ? { visibility: 'private' as const } : {}),
-          status: 'cancelled',
-        },
-        { status: del.status, headers: { 'cache-control': isCrawlPrivate ? 'private, no-store' : 'no-store' } },
-      );
-    }
-  }
-
-  if (fcSubpath === '/batch/scrape' && request.method === 'POST') {
-    const isPrivateBatchReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    const batchHeaders = { 'cache-control': isPrivateBatchReq ? 'private, no-store' : 'no-store' };
-    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
-      return Response.json(buildSessionCookieRejectedBody(isPrivateBatchReq), { status: 400, headers: batchHeaders });
-    }
-    const batchOut = await startOrExecuteBatchScrape({
-      payload: bodyObj,
-      selfHost: url.hostname,
-      userId: callerUserId,
-      executeScrape: async (scArgs) => {
-        const res = await askNode({
-          path: '/v1/scrape',
-          payload: scArgs,
-          userId: callerUserId,
-          source: 'compat:firecrawl:batch-scrape',
-        });
-        return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
-      },
-      ...(waitUntil ? { waitUntil } : {}),
-      ...(activeTracer ? { tracer: activeTracer } : {}),
-    });
-    if (!batchOut.ok) {
-      return Response.json(
-        {
-          success: false,
-          ...(isPrivateBatchReq ? { visibility: 'private' as const } : {}),
-          error: batchOut.error,
-          message: batchOut.message,
-        },
-        {
-          status: batchOut.status,
-          headers: {
-            ...batchHeaders,
-            ...(batchOut.status === 429 ? { 'retry-after': '2' } : {}),
-          },
-        },
-      );
-    }
-    return Response.json(
-      {
-        success: true,
-        ...(isPrivateBatchReq ? { visibility: 'private' as const } : {}),
-        id: batchOut.job.id,
-        url: `${url.origin}${fcPrefix}/batch/scrape/${batchOut.job.id}`,
-        ...(bodyObj.sync === true ? { status: batchOut.job.status, total: batchOut.job.total, completed: batchOut.job.completed, data: batchOut.job.data } : {}),
-      },
-      { status: 200, headers: batchHeaders },
-    );
-  }
-
-  const fcBatchMatch = /^\/batch\/scrape\/([^/]+)$/.exec(fcSubpath);
-  if (fcBatchMatch) {
-    const batchIdHeaders = { 'cache-control': isAuthCallerPrivate ? 'private, no-store' : 'no-store' };
-    const batchId = safeDecodeURIComponent(fcBatchMatch[1] ?? '');
-    if (batchId === null) {
-      return Response.json(
-        {
-          success: false,
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-          error: 'bad_request',
-        },
-        { status: 400, headers: batchIdHeaders },
-      );
-    }
-    if (request.method === 'GET') {
-      const job = getBatchScrapeStatus(batchId, callerUserId);
-      if (!job) {
-        return Response.json(
-          {
-            success: false,
-            ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-            error: 'batch_not_found',
-          },
-          { status: 404, headers: batchIdHeaders },
-        );
-      }
-      const isPrivBatch = isAuthCallerPrivate || job.visibility === 'private';
-      return Response.json(
-        {
-          success: true,
-          ...(isPrivBatch ? { visibility: 'private' as const } : {}),
-          status: job.status,
-          total: job.total,
-          completed: job.completed,
-          creditsUsed: 0,
-          expiresAt: new Date(job.expiresAt).toISOString(),
-          data: job.data,
-          ...(job.errors.length > 0 ? { errors: job.errors } : {}),
-        },
-        { headers: { 'cache-control': isPrivBatch ? 'private, no-store' : 'no-store' } },
-      );
-    }
-    if (request.method === 'DELETE') {
-      const existingJob = getBatchScrapeStatus(batchId, callerUserId);
-      const ok = cancelBatchScrape(batchId, callerUserId);
-      const isPrivBatch = isAuthCallerPrivate || existingJob?.visibility === 'private';
-      return Response.json(
-        {
-          success: ok,
-          ...(isPrivBatch ? { visibility: 'private' as const } : {}),
-          message: ok ? 'Batch scrape job cancelled' : 'Batch not found',
-        },
-        { status: ok ? 200 : 404, headers: { 'cache-control': isPrivBatch ? 'private, no-store' : 'no-store' } },
-      );
-    }
-  }
-
-  if (fcSubpath === '/search' && request.method === 'POST') {
-    const isPrivateSearchReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
-      return Response.json(buildSessionCookieRejectedBody(isPrivateSearchReq), {
-        status: 400,
-        headers: { 'cache-control': isPrivateSearchReq ? 'private, no-store' : 'no-store' },
-      });
-    }
-    const out = await executeSearchCall({
-      payload: bodyObj,
-      env,
-      askNode,
-      userId: callerUserId,
-      source: 'compat:firecrawl:search',
-      defaultMode: 'rrf',
-      ...(activeTracer ? { tracer: activeTracer } : {}),
-    });
-    const isPrivateSearch = (out.body as { visibility?: string }).visibility === 'private' || isPrivateSearchReq;
-    return Response.json(
-      out.status === 200
-        ? { success: true, ...(isPrivateSearch ? { visibility: 'private' as const } : {}), data: out.body.results, ...out.body }
-        : { success: false, ...(isPrivateSearch ? { visibility: 'private' as const } : {}), ...out.body },
-      {
-        status: out.status,
-        headers: { 'cache-control': isPrivateSearch ? 'private, no-store' : 'no-store' },
-      },
-    );
-  }
-
-  if (fcSubpath === '/extract' && request.method === 'POST') {
-    const isPrivateExtractReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    if (hasInboundHttpCookieHeader(request)) {
-      return Response.json(
-        { success: false, ...buildSessionCookieRejectedBody(isPrivateExtractReq) },
-        { status: 400, headers: { 'cache-control': isPrivateExtractReq ? 'private, no-store' : 'no-store' } },
-      );
-    }
-    const hasInvalidUrls =
-      !Array.isArray(bodyObj.urls) || bodyObj.urls.length === 0 || bodyObj.urls.length > 20;
-    const releaseExtractSlots = hasInvalidUrls
-      ? () => undefined
-      : tryAcquireUserExtractSlots(callerUserId, countExtractPayloadUrls(bodyObj));
-    if (!releaseExtractSlots) {
-      return Response.json(
-        {
-          ok: false,
-          success: false,
-          ...(isPrivateExtractReq ? { visibility: 'private' } : {}),
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent extract limit (${MAX_CONCURRENT_EXTRACTS_PER_USER} requests / ${MAX_CONCURRENT_EXTRACT_URLS_PER_USER} URLs) exceeded.`,
-        },
-        { status: 429, headers: { 'cache-control': isPrivateExtractReq ? 'private, no-store' : 'no-store', 'retry-after': '2' } },
-      );
-    }
-    try {
-      const out = await askNode({
-        path: '/v1/extract',
-        payload: {
-          ...bodyObj,
-          ...(typeof bodyObj.query !== 'string' && typeof bodyObj.prompt === 'string' ? { query: bodyObj.prompt } : {}),
-        },
-        userId: callerUserId,
-        source: 'compat:firecrawl:extract',
-      });
-      const isPrivateExtract =
-        (out.body as { visibility?: string }).visibility === 'private' || isPrivateExtractReq;
-      return Response.json(
-        out.status === 200
-          ? { success: true, ...(isPrivateExtract ? { visibility: 'private' as const } : {}), data: out.body, ...out.body }
-          : { success: false, ...(isPrivateExtract ? { visibility: 'private' as const } : {}), ...out.body },
-        {
-          status: out.status,
-          headers: {
-            'cache-control': isPrivateExtract ? 'private, no-store' : 'no-store',
-            ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
-          },
-        },
-      );
-    } finally {
-      releaseExtractSlots();
-    }
-  }
-
-  // ── Firecrawl `/v2/agent` Drop-In Compatibility (with SSE + BYO-LLM + Dynamic Adapter Router) ──
-  if (fcSubpath === '/agent' && request.method === 'POST') {
-    const isPrivateAgentReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    const agentHeaders = { 'cache-control': isPrivateAgentReq ? 'private, no-store' : 'no-store' };
-    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
-      return Response.json(buildSessionCookieRejectedBody(isPrivateAgentReq), { status: 400, headers: agentHeaders });
-    }
-    const wantSse = (request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream');
-    // Firecrawl POST /v2/agent defaults to async job creation unless zeroDataRetention=true or sync=true/stream=true
-    const effectivePayload =
-      bodyObj.async === undefined && bodyObj.sync !== true && bodyObj.stream !== true && !wantSse && bodyObj.zeroDataRetention !== true
-        ? { ...bodyObj, async: true }
-        : bodyObj;
-    const out = await startOrExecuteAgentCall({
-      payload: effectivePayload,
-      env,
-      askNode,
-      selfHost: url.hostname,
-      principal: auth.ok ? auth.principal : 'compat',
-      userId: callerUserId,
-      ...(vaultStore ? { vaultStore } : {}),
-      wantSseStream: wantSse,
-      ...(waitUntil ? { waitUntil } : {}),
-      ...(activeTracer ? { tracer: activeTracer } : {}),
-    });
-    if (out.kind === 'sse') return out.response;
-    const isPrivAgentOut =
-      isPrivateAgentReq || (out.body as { visibility?: string }).visibility === 'private';
-    return Response.json(
-      {
-        ...out.body,
-        ...(isPrivAgentOut ? { visibility: 'private' as const } : {}),
-      },
-      {
-        status: out.status,
-        headers: {
-          'cache-control': isPrivAgentOut ? 'private, no-store' : 'no-store',
-          ...(out.status === 429 ? { 'retry-after': '2' } : {}),
-        },
-      },
-    );
-  }
-
-  const fcAgentTraceMatch = /^\/agent\/([^/]+)\/trace$/.exec(fcSubpath);
-  if (fcAgentTraceMatch && request.method === 'GET') {
-    const agentIdHeaders = { 'cache-control': isAuthCallerPrivate ? 'private, no-store' : 'no-store' };
-    const agentId = safeDecodeURIComponent(fcAgentTraceMatch[1] ?? '');
-    if (agentId === null) {
-      return Response.json(
-        {
-          success: false,
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-          error: 'bad_request',
-        },
-        { status: 400, headers: agentIdHeaders },
-      );
-    }
-    const rec = await loadAgentRun(agentId, env.META, callerUserId);
-    if (!rec) {
-      return Response.json(
-        {
-          success: false,
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-          error: 'agent_not_found',
-        },
-        { status: 404, headers: agentIdHeaders },
-      );
-    }
-    const isPrivTrace = isAuthCallerPrivate || rec.visibility === 'private';
-    return Response.json(
-      {
-        success: true,
-        ...(isPrivTrace ? { visibility: 'private' as const } : {}),
-        id: rec.id,
-        threadId: rec.threadId,
-        status: rec.status,
-        count: rec.trace.length,
-        spans: rec.trace,
-        trace: rec.trace,
-        events: rec.trace,
-      },
-      { headers: { 'cache-control': isPrivTrace ? 'private, no-store' : 'no-store' } },
-    );
-  }
-
-  const fcAgentMatch = /^\/agent\/([^/]+)$/.exec(fcSubpath);
-  if (fcAgentMatch) {
-    const agentIdHeaders = { 'cache-control': isAuthCallerPrivate ? 'private, no-store' : 'no-store' };
-    const agentId = safeDecodeURIComponent(fcAgentMatch[1] ?? '');
-    if (agentId === null) {
-      return Response.json(
-        {
-          success: false,
-          ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-          error: 'bad_request',
-        },
-        { status: 400, headers: agentIdHeaders },
-      );
-    }
-    if (request.method === 'GET') {
-      const rec = await loadAgentRun(agentId, env.META, callerUserId);
-      if (!rec) {
-        return Response.json(
-          {
-            success: false,
-            ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-            error: 'agent_not_found',
-          },
-          { status: 404, headers: agentIdHeaders },
-        );
-      }
-      const pub = formatPublicAgentResponse(rec, false);
-      const isPrivGet = isAuthCallerPrivate || rec.visibility === 'private';
-      return Response.json(
-        { ...pub, ...(isPrivGet ? { visibility: 'private' as const } : {}) },
-        { headers: { 'cache-control': isPrivGet ? 'private, no-store' : 'no-store' } },
-      );
-    }
-    if (request.method === 'DELETE') {
-      const cRes = await cancelAgentRun(agentId, env.META, callerUserId);
-      const isPrivCancel = isAuthCallerPrivate || cRes.visibility === 'private';
-      return Response.json(
-        {
-          success: cRes.ok,
-          ...(isPrivCancel ? { visibility: 'private' as const } : {}),
-        },
-        { status: cRes.status, headers: { 'cache-control': isPrivCancel ? 'private, no-store' : 'no-store' } },
-      );
-    }
-  }
-
-  // ── Tavily Compatibility Surface ──
-  if (p === '/compat/tavily/search' && request.method === 'POST') {
-    const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
-    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
-      return Response.json(buildSessionCookieRejectedBody(isPrivateTavily), {
-        status: 400,
-        headers: { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' },
-      });
-    }
-    const out = await executeSearchCall({
-      payload: bodyObj,
-      env,
-      askNode,
-      userId: callerUserId,
-      source: 'compat:tavily:search',
-      defaultMode: 'rrf',
-      ...(activeTracer ? { tracer: activeTracer } : {}),
-    });
-    const isPrivOut = isPrivateTavily || (out.body as { visibility?: string }).visibility === 'private';
-    return Response.json(
-      { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
-      { status: out.status, headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store' } },
-    );
-  }
-
-  if (p === '/compat/tavily/extract' && request.method === 'POST') {
-    const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
-    const tavilyHeaders = { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' };
-    if (hasInboundHttpCookieHeader(request)) {
-      return Response.json(
-        { success: false, ...buildSessionCookieRejectedBody(isPrivateTavily) },
-        { status: 400, headers: tavilyHeaders },
-      );
-    }
-    const hasInvalidUrls =
-      !Array.isArray(bodyObj.urls) || bodyObj.urls.length === 0 || bodyObj.urls.length > 20;
-    const releaseExtractSlots = hasInvalidUrls
-      ? () => undefined
-      : tryAcquireUserExtractSlots(callerUserId, countExtractPayloadUrls(bodyObj));
-    if (!releaseExtractSlots) {
-      return Response.json(
-        {
-          ok: false,
-          success: false,
-          ...(isPrivateTavily ? { visibility: 'private' as const } : {}),
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent extract limit (${MAX_CONCURRENT_EXTRACTS_PER_USER} requests / ${MAX_CONCURRENT_EXTRACT_URLS_PER_USER} URLs) exceeded.`,
-        },
-        { status: 429, headers: { ...tavilyHeaders, 'retry-after': '2' } },
-      );
-    }
-    try {
-      const out = await askNode({
-        path: '/v1/extract',
-        payload: bodyObj,
-        userId: callerUserId,
-        source: 'compat:tavily:extract',
-      });
-      const isPrivOut = isPrivateTavily || (out.body as { visibility?: string }).visibility === 'private';
-      return Response.json(
-        out.status === 200
-          ? {
-              ...(isPrivOut ? { visibility: 'private' as const } : {}),
-              results: out.body.results,
-              failed_results: out.body.failedResults,
-            }
-          : {
-              ...out.body,
-              ...(isPrivOut ? { visibility: 'private' as const } : {}),
-            },
-        {
-          status: out.status,
-          headers: {
-            'cache-control': isPrivOut ? 'private, no-store' : 'no-store',
-            ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
-          },
-        },
-      );
-    } finally {
-      releaseExtractSlots();
-    }
-  }
-
-  if (p === '/compat/tavily/map' && request.method === 'POST') {
-    const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
-    const tavilyHeaders = { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' };
-    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
-      return Response.json(buildSessionCookieRejectedBody(isPrivateTavily), {
-        status: 400,
-        headers: tavilyHeaders,
-      });
-    }
-    const releaseMapSlot = tryAcquireUserMapSlot(callerUserId);
-    if (!releaseMapSlot) {
-      return Response.json(
-        {
-          ok: false,
-          success: false,
-          ...(isPrivateTavily ? { visibility: 'private' as const } : {}),
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent map limit (${MAX_CONCURRENT_MAPS_PER_USER}) exceeded.`,
-        },
-        { status: 429, headers: { ...tavilyHeaders, 'retry-after': '2' } },
-      );
-    }
-    try {
-      const out = await askNode({
-        path: '/v1/map',
-        payload: bodyObj,
-        source: 'compat:tavily:map',
-        userId: callerUserId,
-      });
-      return Response.json(
-        out.status === 200
-          ? {
-              ...(isPrivateTavily ? { visibility: 'private' as const } : {}),
-              base_url: out.body.url,
-              results: out.body.links,
-            }
-          : {
-              ...out.body,
-              ...(isPrivateTavily ? { visibility: 'private' as const } : {}),
-            },
-        { status: out.status, headers: tavilyHeaders },
-      );
-    } finally {
-      releaseMapSlot();
-    }
-  }
-
-  return Response.json(
-    {
-      success: false,
-      ...(isAuthCallerPrivate ? { visibility: 'private' as const } : {}),
-      error: 'not_found',
-    },
-    { status: 404, headers: bodyErrHeaders },
-  );
-  };
-  return activeTracer ? activeTracer.run(runCompat) : runCompat();
 }

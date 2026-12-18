@@ -29,14 +29,8 @@ import {
   virtualServerForRow,
 } from '../src/mcp-virtual.ts';
 import { callCoreWasm } from '../src/wasm-bridge.ts';
-import {
-  completeDownstreamMcpOAuthCallback,
-  probeRemoteMcpOAuthMetadata,
-  sanitizeSecretHeadersInput,
-  sealVaultCredentials,
-  startDownstreamMcpOAuth,
-  type PendingMcpOAuthStateRow,
-} from '../src/mcp-vault.ts';
+import { completeDownstreamMcpOAuthCallback, probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
+import { sanitizeSecretHeadersInput, sealVaultCredentials, type PendingMcpOAuthStateRow } from '../src/mcp-vault.ts';
 import {
   RequestTracer,
   isNonSuppressibleAuditSpanName,

@@ -6,6 +6,7 @@
  * operating unchanged when `ARTIFACTS` / `META` / `SEARCH` / `INGEST` are unconfigured.
  */
 
+import { base64ToBytes, gunzip, readCapped, sha256Hex, TooLarge } from './bytes';
 import { hasExplicitCallerApiKeys } from './api-keys';
 import {
   artifactSetSha,
@@ -70,18 +71,6 @@ export const INLINE_HYDRATION_BUDGET_BYTES = 18 << 20; // 18 MiB inline body hyd
 export const DEFAULT_ARTIFACT_PAGE_LIMIT = 65_536;
 export const MAX_ARTIFACT_PAGE_LIMIT = 1 << 20; // 1 MiB per paged read
 const UPLOAD_ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
-
-export function bytesToHex(buf: ArrayBuffer | Uint8Array): string {
-  const view = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  let out = '';
-  for (let i = 0; i < view.length; i++) out += view[i]!.toString(16).padStart(2, '0');
-  return out;
-}
-
-export async function sha256HexString(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return bytesToHex(digest);
-}
 
 export function isValidSha256Hex(raw: unknown): raw is string {
   return typeof raw === 'string' && SHA256_HEX_RE.test(raw);
@@ -347,10 +336,10 @@ export async function writePrivateArtifactToR2(params: {
   retention?: ArtifactRetention;
 }): Promise<{ blobSha256: string; contentSha256: string; key: string }> {
   const { bucket, userId, rawBytes, retention = 'stored' } = params;
-  const contentSha256 = bytesToHex(await crypto.subtle.digest('SHA-256', rawBytes as unknown as BufferSource));
+  const contentSha256 = await sha256Hex(rawBytes);
   const gzStream = new Blob([rawBytes as unknown as BlobPart]).stream().pipeThrough(new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
   const gzBytes = new Uint8Array(await new Response(gzStream).arrayBuffer());
-  const blobSha256 = bytesToHex(await crypto.subtle.digest('SHA-256', gzBytes));
+  const blobSha256 = await sha256Hex(gzBytes);
   const key = r2PrivateArtifactKey(userId, retention, blobSha256);
   await bucket.put(key, gzBytes, {
     sha256: blobSha256,
@@ -377,10 +366,10 @@ export async function writeArtifactToR2(params: {
   if (privateOnly || sanitizeStorageUserId(userId) !== 'owner') {
     return writePrivateArtifactToR2({ bucket, userId, rawBytes, retention });
   }
-  const contentSha256 = bytesToHex(await crypto.subtle.digest('SHA-256', rawBytes as unknown as BufferSource));
+  const contentSha256 = await sha256Hex(rawBytes);
   const gzStream = new Blob([rawBytes as unknown as BlobPart]).stream().pipeThrough(new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
   const gzBytes = new Uint8Array(await new Response(gzStream).arrayBuffer());
-  const blobSha256 = bytesToHex(await crypto.subtle.digest('SHA-256', gzBytes));
+  const blobSha256 = await sha256Hex(gzBytes);
   const key = r2ArtifactKey(retention, blobSha256);
   await bucket.put(key, gzBytes, {
     sha256: blobSha256,
@@ -399,7 +388,7 @@ export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; 
   const { bucket, userId, markdown } = params;
   const isPrivate = params.privateOnly || sanitizeStorageUserId(userId) !== 'owner';
   const bytes = new TextEncoder().encode(markdown);
-  const sha = bytesToHex(await crypto.subtle.digest('SHA-256', bytes));
+  const sha = await sha256Hex(bytes);
   const key = isPrivate
     ? r2PrivateDerivedKey(userId, SCRAPE_PIPELINE_VERSION, 'markdown', sha)
     : r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha);
@@ -822,49 +811,26 @@ export async function handleAgentArtifactUpload(params: {
     return Response.json({ error: 'content_length_mismatch' }, { status: 400 });
   }
   step('read');
-  const actualBlobShaBuf = await crypto.subtle.digest('SHA-256', fullPayload);
-  const actualBlobSha = Array.from(new Uint8Array(actualBlobShaBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+  const actualBlobSha = await sha256Hex(fullPayload);
   if (actualBlobSha !== blobSha256) {
     return Response.json({ error: 'blob_sha256_mismatch' }, { status: 400 });
   }
 
   // Cryptographically verify gunzipped payload length (`contentBytes`) and `SHA-256(gunzipped) === contentSha256` BEFORE
   // confirming on the job or writing/updating R2 metadata (`EF-BLIND-02` — prevents `customMetadata.contentSha256` poisoning!).
-  let gunzippedTotal = 0;
-  const gunzipChunks: Uint8Array[] = [];
+  let gunzippedPayload: Uint8Array;
   try {
-    const gzStream = new Blob([fullPayload])
-      .stream()
-      .pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
-    const gzReader = gzStream.getReader();
-    for (;;) {
-      const { done, value } = await gzReader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        gunzippedTotal += value.byteLength;
-        if (gunzippedTotal > MAX_ARTIFACT_CONTENT_BYTES || gunzippedTotal > contentBytes) {
-          await gzReader.cancel('uncompressed size exceeded').catch(() => undefined);
-          return Response.json(
-            { error: gunzippedTotal > MAX_ARTIFACT_CONTENT_BYTES ? 'content_bytes_exceeds_limit' : 'content_bytes_mismatch' },
-            { status: gunzippedTotal > MAX_ARTIFACT_CONTENT_BYTES ? 413 : 400 },
-          );
-        }
-        gunzipChunks.push(value);
-      }
-    }
-  } catch {
-    return Response.json({ error: 'corrupt_gzip' }, { status: 400 });
+    gunzippedPayload = await readCapped(gunzip(fullPayload), Math.min(contentBytes, MAX_ARTIFACT_CONTENT_BYTES));
+  } catch (err) {
+    if (!(err instanceof TooLarge)) return Response.json({ error: 'corrupt_gzip' }, { status: 400 });
+    return contentBytes > MAX_ARTIFACT_CONTENT_BYTES
+      ? Response.json({ error: 'content_bytes_exceeds_limit' }, { status: 413 })
+      : Response.json({ error: 'content_bytes_mismatch' }, { status: 400 });
   }
-  if (gunzippedTotal !== contentBytes) {
+  if (gunzippedPayload.byteLength !== contentBytes) {
     return Response.json({ error: 'content_bytes_mismatch' }, { status: 400 });
   }
-  const gunzippedPayload = new Uint8Array(gunzippedTotal);
-  let gzOff = 0;
-  for (const chunk of gunzipChunks) {
-    gunzippedPayload.set(chunk, gzOff);
-    gzOff += chunk.byteLength;
-  }
-  const actualContentSha = bytesToHex(await crypto.subtle.digest('SHA-256', gunzippedPayload));
+  const actualContentSha = await sha256Hex(gunzippedPayload);
   if (actualContentSha !== contentSha256) {
     return Response.json({ error: 'content_sha256_mismatch' }, { status: 400 });
   }
@@ -1126,35 +1092,16 @@ export async function readVerifiedObject(
   expectedContentSha256: string | undefined,
   maxContentBytes: number,
 ): Promise<{ ok: true; bytes: Uint8Array; contentSha256: string } | Extract<ReadArtifactResult, { ok: false }>> {
-  const stream = obj.body.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
+  let bytes: Uint8Array;
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        total += value.byteLength;
-        if (total > maxContentBytes) {
-          await reader.cancel('decompression bomb cap exceeded').catch(() => undefined);
-          return { ok: false, status: 413, error: 'decompression_limit_exceeded' };
-        }
-        chunks.push(value);
-      }
-    }
-  } catch {
-    return { ok: false, status: 422, error: 'corrupt_gzip' };
+    bytes = await readCapped(gunzip(obj.body), maxContentBytes);
+  } catch (err) {
+    return err instanceof TooLarge
+      ? { ok: false, status: 413, error: 'decompression_limit_exceeded' }
+      : { ok: false, status: 422, error: 'corrupt_gzip' };
   }
 
-  const bytes = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    bytes.set(c, off);
-    off += c.byteLength;
-  }
-
-  const actualSha = bytesToHex(await crypto.subtle.digest('SHA-256', bytes));
+  const actualSha = await sha256Hex(bytes);
   const metaSha = expectedContentSha256 ?? obj.customMetadata?.contentSha256;
   if (metaSha && isValidSha256Hex(metaSha) && actualSha !== metaSha) {
     return { ok: false, status: 422, error: 'content_hash_mismatch' };
@@ -1295,7 +1242,7 @@ export async function storeMissingReplyArtifacts(
     let rawBytes: Uint8Array;
     if (item.bodyEncoding === 'base64') {
       try {
-        rawBytes = decodeBase64ToBytesForArtifact(item.body);
+        rawBytes = base64ToBytes(item.body);
       } catch {
         continue;
       }
@@ -1319,13 +1266,6 @@ export async function storeMissingReplyArtifacts(
     }
   }
   return mutated ? JSON.stringify(parsed) : replyText;
-}
-
-function decodeBase64ToBytesForArtifact(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
 }
 
 export interface ArtifactPageSlice {
@@ -1458,30 +1398,13 @@ function upsertSanitizedMarkdownCache(
   return entry;
 }
 
-type NodeCryptoModule = {
-  createHash: (alg: string) => { update: (data: Uint8Array) => { digest: (enc: 'hex') => string } };
-};
-
-const NODE_CRYPTO_MOD: NodeCryptoModule | null = (() => {
-  const g = globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } };
-  const mod = typeof g.process?.getBuiltinModule === 'function' ? g.process.getBuiltinModule('node:crypto') : null;
-  return mod && typeof (mod as NodeCryptoModule).createHash === 'function' ? (mod as NodeCryptoModule) : null;
-})();
-
-async function sha256BytesHexNative(rawBytes: Uint8Array): Promise<string> {
-  if (NODE_CRYPTO_MOD) {
-    return NODE_CRYPTO_MOD.createHash('sha256').update(rawBytes).digest('hex');
-  }
-  return bytesToHex(await crypto.subtle.digest('SHA-256', rawBytes as unknown as BufferSource));
-}
-
 async function getOrSanitizeCachedMarkdownForBytes(
   scope: SanitizedMdCacheScope | null,
   docKey: string,
   rawBytes: Uint8Array,
   alreadySanitized = false,
 ): Promise<CachedSanitizedMarkdownEntry> {
-  const rawSha256 = await sha256BytesHexNative(rawBytes);
+  const rawSha256 = await sha256Hex(rawBytes);
   if (scope) {
     const pool = getSanitizedMdPoolForScope(scope, false);
     const hit = pool?.entries.get(docKey);

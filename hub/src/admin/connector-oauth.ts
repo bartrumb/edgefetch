@@ -1,18 +1,11 @@
 /** OAuth 2.1 (PKCE) connection to a downstream MCP server: start (link or dashboard button) and callback. */
 import { sameBytes } from '../auth';
-import { classifyClosedApiMcpTarget } from '../mcp-catalog';
+import { completeDownstreamMcpOAuthCallback, startDownstreamMcpOAuth } from '../mcp-oauth';
 import { testAndListRemoteMcpTools } from '../mcp-remote';
-import { isCommunityMcpBlocked } from '../mcp-registry';
-import {
-  completeDownstreamMcpOAuthCallback,
-  startDownstreamMcpOAuth,
-  toPublicMcpServerSummary,
-  unsealVaultCredentials,
-} from '../mcp-vault';
+import { toPublicMcpServerSummary, unsealVaultCredentials } from '../mcp-vault';
 import { formatCookie } from '../oauth';
-import { readBodyTextCapped } from '../safe-input';
 import type { AdminSessionContext } from './context';
-import { ADMIN_JSON_HEADERS, adminJson, readCookieFromHeader, withAdminAuditSpan } from './http';
+import { ADMIN_JSON_HEADERS, adminJson, readAdminJsonObject, readCookieFromHeader, refuseConnector, withAdminAuditSpan } from './http';
 
 /** The link form of start. A GET cannot carry the CSRF header, so the token is in the query. */
 export async function handleConnectorOAuthStartLink(c: AdminSessionContext): Promise<Response | null> {
@@ -31,32 +24,15 @@ export async function handleConnectorOAuthStartLink(c: AdminSessionContext): Pro
       const qTrustTier = url.searchParams.get('trustTier') ?? undefined;
       const qUntrusted = url.searchParams.get('untrusted') ?? undefined;
       const qSource = url.searchParams.get('source') ?? undefined;
-      const closedGet = classifyClosedApiMcpTarget({ slug: qSlug, name: qName, remoteUrl: qRemoteUrl });
-      if (closedGet.refused) {
-        return adminJson(
-          { ok: false, status: 'closed_api_refusal', error: closedGet.error, target: closedGet.target, guidance: closedGet.guidance, message: closedGet.guidance },
-          closedGet.status,
-        );
-      }
-      if (
-        isCommunityMcpBlocked({
-          slug: qSlug,
-          name: qName,
-          remoteUrl: qRemoteUrl,
-          trustTier: qTrustTier,
-          untrusted: qUntrusted,
-          source: qSource,
-        })
-      ) {
-        return adminJson(
-          {
-            ok: false,
-            error: 'community_mcp_vault_blocked',
-            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-          },
-          403,
-        );
-      }
+      const refused = refuseConnector({
+        slug: qSlug,
+        name: qName,
+        remoteUrl: qRemoteUrl,
+        trustTier: qTrustTier,
+        untrusted: qUntrusted,
+        source: qSource,
+      });
+      if (refused) return refused;
       const rawDomainsParam = url.searchParams.get('domains');
       const parsedDomains = rawDomainsParam
         ? rawDomainsParam
@@ -190,18 +166,9 @@ export async function handleConnectorOAuthStart(c: AdminSessionContext): Promise
   if (path === '/admin/mcp/oauth/start') {
     return withAdminAuditSpan('mcp_oauth', async () => {
       if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
-      const capped = await readBodyTextCapped(request, 32_768);
-      if (!capped.ok) return adminJson({ ok: false, error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
-      let body: Record<string, unknown> = {};
-      try {
-        const parsed = JSON.parse(capped.text || '{}') as unknown;
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          return adminJson({ ok: false, error: 'bad_json' }, 400);
-        }
-        body = parsed as Record<string, unknown>;
-      } catch {
-        return adminJson({ ok: false, error: 'invalid_json' }, 400);
-      }
+      const read = await readAdminJsonObject(request, 32_768);
+      if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
+      const body = read.value;
       if (body.slug !== undefined && typeof body.slug !== 'string') {
         return adminJson(
           {
@@ -212,36 +179,8 @@ export async function handleConnectorOAuthStart(c: AdminSessionContext): Promise
           400,
         );
       }
-      const closedStart = classifyClosedApiMcpTarget({
-        slug: body.slug,
-        name: body.name,
-        remoteUrl: body.remoteUrl,
-      });
-      if (closedStart.refused) {
-        return adminJson(
-          { ok: false, status: 'closed_api_refusal', error: closedStart.error, target: closedStart.target, guidance: closedStart.guidance, message: closedStart.guidance },
-          closedStart.status,
-        );
-      }
-      if (
-        isCommunityMcpBlocked({
-          slug: typeof body.slug === 'string' ? body.slug : undefined,
-          name: typeof body.name === 'string' ? body.name : undefined,
-          remoteUrl: typeof body.remoteUrl === 'string' ? body.remoteUrl : '',
-          trustTier: body.trustTier,
-          untrusted: body.untrusted,
-          source: body.source,
-        })
-      ) {
-        return adminJson(
-          {
-            ok: false,
-            error: 'community_mcp_vault_blocked',
-            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-          },
-          403,
-        );
-      }
+      const refused = refuseConnector(body);
+      if (refused) return refused;
       const started = await startDownstreamMcpOAuth({
         userId,
         sessionCsrf: session.csrf,

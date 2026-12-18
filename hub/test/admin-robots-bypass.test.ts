@@ -1,10 +1,11 @@
+import { sha256Base64Url } from '../src/bytes.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { invalidateHubSecretsCache } from '../src/hub-secrets.ts';
 import hubWorker from './helpers/worker-with-node';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { invalidateRobotsBypassCache } from '../src/robots-bypass.ts';
 import { LocalAgentHubCoordinator, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 

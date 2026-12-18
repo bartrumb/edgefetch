@@ -66,12 +66,11 @@ import {
   type HubSecretsStore,
 } from './hub-secrets';
 import {
-  createSqliteMcpVaultStore,
-  MCP_VAULT_SQLITE_SCHEMA,
   type McpVaultStore,
   type PendingMcpOAuthStateRow,
   type StoredMcpServerRow,
 } from './mcp-vault';
+import { createSqliteMcpVaultStore, MCP_VAULT_SQLITE_SCHEMA } from './mcp-vault-store';
 import type { RelayOptions, RelayReplyBody, RelayRequestBody } from './node-relay';
 import {
   createSqliteNodeTokenStore,

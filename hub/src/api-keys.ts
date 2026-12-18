@@ -8,6 +8,7 @@
  * resolution, and origin-pinned `fetch()` / `robots.txt` / host-lock I/O.
  */
 
+import { base64ToBytes, bytesToBase64Url, bytesToHex, sha256Hex } from './bytes';
 import {
   DEFAULT_EDGEFETCH_UA,
   isValidUserAgentHeaderValue,
@@ -15,7 +16,8 @@ import {
   resolveUserAgentProfile,
 } from './adapter-policy';
 import { isSafePublicHttpsUrl } from './mcp-registry';
-import { validateVaultMasterKey, unsealVaultCredentials, type McpVaultStore, type SqlStorageLike } from './mcp-vault';
+import { validateVaultMasterKey, unsealVaultCredentials, type McpVaultStore } from './mcp-vault';
+import type { SqlStorageLike } from './oauth';
 import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
 import { checkRobotsTxt } from './robots';
 import { callCoreWasm, callCoreWasmRawString } from './wasm-bridge';
@@ -222,49 +224,15 @@ export async function resolveOfficialApiExtraHeadersAsync(params: {
       'SHA-1',
       apiKeyEncoder.encode(`${params.apiKey}${res.podcastIndexApiSecret}${authDate}`),
     );
-    const view = new Uint8Array(digest);
-    let authHash = '';
-    for (let i = 0; i < view.length; i++) {
-      authHash += view[i]!.toString(16).padStart(2, '0');
-    }
     out['X-Auth-Key'] = params.apiKey;
     out['X-Auth-Date'] = authDate;
-    out['Authorization'] = authHash;
+    out['Authorization'] = bytesToHex(digest);
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
 const apiKeyEncoder = new TextEncoder();
 const apiKeyDecoder = new TextDecoder();
-
-function bytesToB64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    bin += String.fromCharCode(bytes[i]!);
-  }
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function b64UrlToBytes(raw: string): Uint8Array {
-  const b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
-  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
-  const bin = atob(padded);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', apiKeyEncoder.encode(input));
-  const view = new Uint8Array(digest);
-  let hex = '';
-  for (let i = 0; i < view.length; i++) {
-    hex += view[i]!.toString(16).padStart(2, '0');
-  }
-  return hex;
-}
 
 async function deriveApiKeyVaultAesKey(cleanMasterKey: string, salt: Uint8Array): Promise<CryptoKey> {
   const baseKey = await crypto.subtle.importKey(
@@ -362,9 +330,9 @@ export async function sealUserApiKey(params: {
   const envelope = JSON.stringify({
     v: 1,
     alg: 'HKDF-SHA256-AES-256-GCM',
-    salt: bytesToB64Url(salt),
-    iv: bytesToB64Url(iv),
-    ct: bytesToB64Url(new Uint8Array(ct)),
+    salt: bytesToBase64Url(salt),
+    iv: bytesToBase64Url(iv),
+    ct: bytesToBase64Url(new Uint8Array(ct)),
   });
   return {
     ok: true,
@@ -395,9 +363,9 @@ export async function unsealUserApiKey(params: {
     return { ok: false, status: 500, error: 'vault_corrupt_ciphertext', message: 'Encrypted API key envelope has invalid format.' };
   }
   try {
-    const salt = b64UrlToBytes(envObj.salt);
-    const iv = b64UrlToBytes(envObj.iv);
-    const ct = b64UrlToBytes(envObj.ct);
+    const salt = base64ToBytes(envObj.salt);
+    const iv = base64ToBytes(envObj.iv);
+    const ct = base64ToBytes(envObj.ct);
     const aesKey = await deriveApiKeyVaultAesKey(mk.key, salt);
     const aad = buildApiKeyVaultAad(safeUser, safeProvider, params.secretVersion ?? 1);
     const pt = await crypto.subtle.decrypt(

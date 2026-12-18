@@ -1,5 +1,6 @@
 /** Stores and bounds the screenshots a browser node returns. */
 
+import { base64ToBytes } from './bytes';
 import { MAX_ARTIFACT_CONTENT_BYTES, writeArtifactToR2 } from './storage';
 
 export async function storeScreenshotArtifactIfEnabled(params: {
@@ -15,12 +16,8 @@ export async function storeScreenshotArtifactIfEnabled(params: {
     return undefined;
   }
   try {
-    const bin = atob(trimmed);
-    if (bin.length === 0 || bin.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
-    const pngBytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) {
-      pngBytes[i] = bin.charCodeAt(i);
-    }
+    const pngBytes = base64ToBytes(trimmed);
+    if (pngBytes.length === 0 || pngBytes.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
     const stored = await writeArtifactToR2({
       bucket,
       rawBytes: pngBytes,
@@ -75,12 +72,8 @@ export async function storeActionScreenshotArtifacts(params: {
     const trimmed = shot.trim();
     if (!trimmed || trimmed.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) return undefined;
     try {
-      const bin = atob(trimmed);
-      if (bin.length === 0 || bin.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
-      const imgBytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) {
-        imgBytes[i] = bin.charCodeAt(i);
-      }
+      const imgBytes = base64ToBytes(trimmed);
+      if (imgBytes.length === 0 || imgBytes.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
       const stored = await writeArtifactToR2({ bucket, rawBytes: imgBytes, retention: 'transient', userId, privateOnly: true });
       refs.push({ artifactId: stored.blobSha256, mimeType: sniffScreenshotMimeType(imgBytes), bytes: imgBytes.byteLength });
     } catch {

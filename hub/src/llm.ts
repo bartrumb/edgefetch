@@ -8,6 +8,7 @@
  * `Workers AI` binding execution, and zero-secret OpenTelemetry span instrumentation.
  */
 
+import { readTextCapped } from './bytes';
 import {
   getActiveRequestTracer,
   sanitizeErrorMessageForSpan,
@@ -89,41 +90,6 @@ export interface LlmChatCompletionResult {
     totalTokens?: number;
   };
   error?: string;
-}
-
-async function readResponseTextCapped(res: Response, maxBytes = MAX_LLM_RESPONSE_BYTES): Promise<string> {
-  const cl = res.headers.get('content-length');
-  if (cl !== null && cl.trim() !== '') {
-    const n = Number(cl);
-    if (Number.isFinite(n) && n > maxBytes) {
-      await res.body?.cancel().catch(() => undefined);
-      throw new Error(`LLM response Content-Length (${n}) exceeds ${maxBytes} byte limit`);
-    }
-  }
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value && value.byteLength > 0) {
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel('LLM response too large').catch(() => undefined);
-        throw new Error(`LLM response body exceeds ${maxBytes} byte limit`);
-      }
-      chunks.push(value);
-    }
-  }
-  if (chunks.length === 0) return '';
-  const joined = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    joined.set(c, off);
-    off += c.byteLength;
-  }
-  return new TextDecoder().decode(joined);
 }
 
 export function redactLlmConfigForLog(
@@ -315,7 +281,7 @@ export async function completeLlmTurn(params: {
           '',
         );
       }
-      const rawText = await readResponseTextCapped(res);
+      const rawText = await readTextCapped(res, MAX_LLM_RESPONSE_BYTES);
       return callCoreWasmRaw<LlmChatCompletionResult>(
         'llm_parse_response',
         { provider: config.provider, status: res.status, allowedToolNames },

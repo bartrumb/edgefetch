@@ -91,20 +91,10 @@ func matchesRawElemSelectorStructDeclHTML(tag scannedTagFullDocGo, sel RawElemen
 	return true
 }
 
-// ExtractFirstRawElementHTML returns the raw outer HTML slice of the first balanced
-// element matching any selector in selectors in document order (comment-aware,
-// quote-aware, void-tag-safe, skipping <script>/<style>/<noscript>/<template>/<svg>).
-// Returns ("", false) when no selector matches or tags are unbalanced.
-func ExtractFirstRawElementHTML(rawHTML string, selectors ...RawElementSelector) (string, bool) {
-	sp, ok := extractFirstRawElementHTMLInternal(rawHTML, false, selectors...)
-	return sp.html, ok
-}
-
-// ExtractFirstRawElementOrBoundedHTML behaves like ExtractFirstRawElementHTML when
-// the matched element is balanced, and on unbalanced inner tags slices raw HTML from
-// the matched opening tag up to the next enclosing ancestor closing tag (e.g., </main>,
-// </section>, </article>, </body>), structural sibling boundary (<footer, <aside), or
-// bounded EOF, without x/net/html round-tripping.
+// ExtractFirstRawElementOrBoundedHTML returns the raw outer HTML of the first element, in document order, that matches
+// any selector. It knows about comments, quotes and void tags, and skips <script>, <style>, <noscript>, <template> and
+// <svg>. When inner tags are unbalanced, it slices from the opening tag to the closing tag of the enclosing element
+// (for example </main> or </body>), a structural sibling (<footer, <aside) or a bounded end.
 func ExtractFirstRawElementOrBoundedHTML(rawHTML string, selectors ...RawElementSelector) (string, bool) {
 	sp, ok := extractFirstRawElementHTMLInternal(rawHTML, true, selectors...)
 	return sp.html, ok

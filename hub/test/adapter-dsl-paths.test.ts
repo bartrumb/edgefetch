@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { isDslV2PathKey, validateDslV2PathExpr, validateDslV2Spec } from '../scripts/adapter-schema-and-docs.mjs';
 
-// PRIMITIVES-RFC P5 path bounds. The same case table drives TestDSLV2PathValidation in Go, so the manifest
+// Path bounds. The same case table drives TestDSLV2PathValidation in Go, so the manifest
 // compiler and the Go runtime validator must accept and reject exactly the same specs.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const casesPath = resolve(hubRoot, '..', 'internal', 'extract', 'dsl', 'testdata', 'path_validation_cases.json');

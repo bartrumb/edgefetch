@@ -12,7 +12,7 @@ func init() {
 
 // handleCompanyRPC exposes internal/company to the Worker. The hub only orchestrates fetches:
 // company_plan -> fetch -> company_followups -> fetch entities -> company_pick_wikidata ->
-// (company_entity_followups) -> fetch SEC / labels -> company_places_query (optional Maps search) ->
+// fetch SEC / labels -> company_places_query (optional Maps search) ->
 // company_merge.
 func handleCompanyRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
@@ -40,13 +40,6 @@ func handleCompanyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return company.PickWikidataEntity(p), true, nil
-
-	case "company_entity_followups", "company_sec_urls":
-		var p company.EntityFollowupsInput
-		if err := unmarshalCompanyPayload(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return company.EntityFollowupsFor(p), true, nil
 
 	case "company_places_query":
 		var p company.PlacesQueryInput

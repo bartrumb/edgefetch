@@ -471,8 +471,6 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 			return map[string]any{"reqId": jobs.ExtractWorkdayReqID(p.URL)}, true, nil
 		case "label_stale":
 			return map[string]any{"stale": jobs.IsJobLabelKnownStale(p.Label, p.MaxDays)}, true, nil
-		case "strip_plain":
-			return map[string]any{"out": jobs.StripTagsPlain(p.Snippet)}, true, nil
 		default:
 			return map[string]any{"ok": false}, true, nil
 		}

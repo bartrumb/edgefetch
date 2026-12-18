@@ -13,7 +13,7 @@ import (
 
 // TestSharedRouteSpecValidationCases runs the case table the hub compiler also runs
 // (hub/test/adapter-shared-route-spec.test.ts), so both sides accept and reject the same manifests with the
-// same message, and pins which routes inherit the shared spec (PRIMITIVES-RFC P35).
+// same message, and pins which routes inherit the shared spec.
 func TestSharedRouteSpecValidationCases(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "shared_route_spec_validation_cases.json"))
 	if err != nil {

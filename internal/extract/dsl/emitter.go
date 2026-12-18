@@ -259,7 +259,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				return nil, false
 			}
 		}
-		// PRIMITIVES-RFC P27: once requireVars hold, a blank `fallbackUnlessVars` var hands the page to the fallback.
+		// Once requireVars hold, a blank `fallbackUnlessVars` var hands the page to the fallback.
 		// requireVars is therefore a precondition of the whole chain below this spec.
 		for _, fbVar := range spec.Guard.FallbackUnlessVars {
 			if strings.TrimSpace(lookup(fbVar)) == "" {
@@ -1701,7 +1701,7 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 				totalVal = len(arr)
 			}
 		} else if s := strings.TrimSpace(lookup(pag.TotalVar)); s != "" {
-			// PRIMITIVES-RFC P2: a computed total (e.g. `math max` over a meta total and `lenOf`).
+			// A computed total (e.g. `math max` over a meta total and `lenOf`).
 			totalVal = s
 		}
 		if tf, ok := ValueToFloat(totalVal); ok && tf >= 0 && !math.IsInf(tf, 0) {
@@ -1727,7 +1727,7 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		doc.Total = &tot
 		trunc := tot > ret || forceTrunc
 		if pag.PageSize > 0 {
-			// PRIMITIVES-RFC P21: truncated means the total exceeds what one page can hold (or truncatedVar is set).
+			// Truncated means the total exceeds what one page can hold (or truncatedVar is set).
 			trunc = tot > pag.PageSize || ret > pag.PageSize || forceTrunc
 		}
 		if trunc || !pag.OmitFalseTruncated {
@@ -1741,7 +1741,7 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		doc.Truncated = nil
 	}
 	if pag.TotalOnly {
-		// PRIMITIVES-RFC P9 enabling option: a page that knows its total but reports no returned count
+		// A page that knows its total but reports no returned count
 		// (and so no truncation). ValidatePagination rejects the returned/truncation options alongside it.
 		doc.Returned = nil
 		doc.Truncated = nil

@@ -6751,11 +6751,19 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 			}
 		}
 		work = withoutCommentsAndScripts
+		if onlyMainContent && len(includeTags) == 0 {
+			work = stripHackerNewsChrome(work, baseURL)
+		}
 
 		if onlyMainContent && len(includeTags) == 0 && indexFoldASCIIExtract(work, "<h1") >= 0 {
+			primaryH1IsSiteName := false
 			h1ScanSrc := stripHTMLTagsLinearFullDocGo(work, []string{"nav", "footer", "aside", "dialog", "menu"}, "", maxHTMLScanCharsFullDocGo)
 			replacePairedHTMLElementsLinearFullDocGo(h1ScanSrc, []string{"h1"}, func(_, _, _, hInner string) string {
-				if primaryH1Text == "" {
+				if primaryH1Text == "" || primaryH1IsSiteName {
+					isSiteName := isSiteNameHeading(hInner, baseURL)
+					if primaryH1Text != "" && isSiteName {
+						return ""
+					}
 					strippedChrome := replacePairedHTMLElementsLinearFullDocGo(hInner, []string{"span", "a"}, func(sf, st, sa, si string) string {
 						if st == "span" && (hasClassTokenFullDocGo(sa, "mw-editsection") || hasClassTokenFullDocGo(sa, "mw-editsection-bracket") || hasClassTokenFullDocGo(sa, "mw-editsection-divider")) {
 							return ""
@@ -6773,7 +6781,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 						return sf
 					}, 2048, 2048)
 					if cleaned := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(strippedChrome)); cleaned != "" {
-						primaryH1Text = cleaned
+						primaryH1Text, primaryH1IsSiteName = cleaned, isSiteName
 					}
 				}
 				return ""
@@ -7629,7 +7637,10 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 		}
 		md = strings.TrimSpace(collapseExcessBlankLinesGo(md))
 
-		if primaryH1Text != "" && onlyMainContent && len(includeTags) == 0 && ytMeta == nil && hnExtracted == nil && md != "" && !reAnyH1LineFullDocGo.MatchString(md) {
+		if onlyMainContent && len(includeTags) == 0 {
+			md = dropLeadingPageChrome(md, baseURL)
+		}
+		if primaryH1Text != "" && onlyMainContent && len(includeTags) == 0 && ytMeta == nil && hnExtracted == nil && md != "" && firstH1Offset(md) < 0 {
 			md = "# " + primaryH1Text + "\n\n" + md
 		}
 	}

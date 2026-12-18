@@ -505,6 +505,11 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	if (len(opts.includeTags) > 0 || len(opts.excludeTags) > 0) && !res.ContentScopingApplied && docformat.LooksLikeHTML(rawBody, res.ContentType) {
 		res.Markdown, res.Text = "", "" // the node read the whole page: read only the chosen parts of it here
 	}
+	if res.ContentSource == "origin-markdown" || (res.Llms != nil && res.Llms.UsedCompanionMd) {
+		title, description, body := extract.OriginMarkdown(res.Markdown)
+		res.Markdown = body
+		res.Title, res.Description = firstNonEmpty(res.Title, title), firstNonEmpty(res.Description, description)
+	}
 	md := extract.SanitizeScrapedMarkdown(res.Markdown)
 	txt := extract.SanitizeScrapedMarkdown(res.Text)
 	title := extract.SanitizeScrapedMeta(res.Title)

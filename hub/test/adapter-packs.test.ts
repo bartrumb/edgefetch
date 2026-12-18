@@ -1,17 +1,17 @@
 /**
- * Phase 3 Signed, Versioned Adapter Packs Suite (`docs/adapters/PACKS-RFC.md`).
+ * Signed, Versioned Adapter Packs Suite (`docs/adapters/DSL.md`).
  *
  * Exercises:
  *  1. Shared cross-language `internal/packverify/testdata/pack_vectors.json` (identical byte-for-byte fixture executed
  *     in Go `internal/packverify/packverify_test.go` AND here via WebCrypto Ed25519 + SHA-256 + bounded `<= 8 MiB`
  *     `DecompressionStream('gzip')` + WASM `LoadVerifiedAdapterPackJSON`):
  *       `valid`, `tampered`, `expired`, `wrong_kid`, `oversized`, `rollback`.
- *  2. Strictly DARK default sequencing (`PACKS-RFC` §1): empty production key ring (`PRODUCTION_PACK_KEYS`), zero R2 or
+ *  2. Strictly DARK default sequencing: empty production key ring (`PRODUCTION_PACK_KEYS`), zero R2 or
  *     HTTP reads when `EDGEFETCH_ENABLE_REMOTE_PACKS` is unset/`false`, and immediate kill-switch fallback to baseline.
  *  3. Malicious prompt-injection & literal-cap template packs rejected (`rejected_prompt_injection`).
  *  4. All 5 narrow-only baseline-loosening packs rejected (`rejected_widens_baseline`).
  *  5. Silent host match-capture hijack rejected (`rejected_unapproved_host_match_change`), approved diff accepted.
- *  6. Two-State Expiry Rule (`PACKS-RFC` §5.1): expired candidate pack rejected (`rejected_expired`); already-active pack
+ *  6. Two-State Expiry Rule: expired candidate pack rejected (`rejected_expired`); already-active pack
  *     passing `expiresAt` later keeps serving with zero cliff outage while reporting `packExpired: true` + alert, and
  *     `GET /health` makes 0 WASM calls.
  *  7. First-class `packSeq` (`0` on baseline, active `packSeq` + `adapter_pack` trace step + `edgefetch.pack_seq` OTel
@@ -34,7 +34,7 @@ import hubWorker from './helpers/worker-with-node';
 import {
   getEffectiveAdapterPackKeys,
   PRODUCTION_PACK_KEYS,
-  setTestAdapterPackKeys,
+  setAdapterPackKeysForTests,
   type PackSigningKey,
 } from '../src/pack-keys.ts';
 import {
@@ -252,7 +252,7 @@ test('PACKS-1: Dark launch defaults — production key ring is empty and remote 
 
 test('PACKS-2: Shared cross-language pack_vectors.json executes identically in Cloudflare WebCrypto + WASM across all 11 cases', async () => {
   resetAdapterPackStateForTests();
-  const restoreKeys = setTestAdapterPackKeys(vectorsFixture.testKeys);
+  const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
   try {
     const requiredIds = [
       'valid',
@@ -331,7 +331,7 @@ test('PACKS-2: Shared cross-language pack_vectors.json executes identically in C
 test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline loosenings, and unapproved host hijacks are rejected', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   const cloneBase = (): DeclarativeAdapterManifest[] =>
     JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
 
@@ -602,7 +602,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
 
 test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class packSeq across /health, /fetch, /v1/scrape, /v1/extract, /v1/crawl, /v1/map', async () => {
   resetAdapterPackStateForTests();
-  const restoreKeys = setTestAdapterPackKeys(vectorsFixture.testKeys);
+  const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
 
   const coordinator = new LocalAgentHubCoordinator(':memory:');
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
@@ -772,7 +772,7 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
       'OTLP spans must carry edgefetch.pack_seq=1042',
     );
 
-    // D. Two-State Expiry Rule (`PACKS-RFC` §5.1):
+    // D. Two-State Expiry Rule:
     // Advance clock past `2027-03-02T06:00:00Z` -> active pack 1042 MUST KEEP SERVING (`packSeq: 1042`)
     // while reporting `packExpired: true` + `adapter_pack_expired` alert!
     const alerts: Array<{ packSeq: number; alertEvent: string }> = [];
@@ -810,7 +810,7 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
 test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-rollback across kill-switch + WASM eviction, pointer SHA-256 & URL password guards, and SemVer prerelease precedence', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-pack-hardening-k1');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   try {
     const baseManifests: DeclarativeAdapterManifest[] = JSON.parse(JSON.stringify(baselineBundle.manifests));
     const signed50 = await signer.signPack(baseManifests, { packSeq: 50 });
@@ -898,10 +898,10 @@ test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-
   }
 });
 
-test('PACKS-6: Shared route spec (PRIMITIVES-RFC P35) packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
+test('PACKS-6: Shared route spec packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   const cloneBase = (): DeclarativeAdapterManifest[] =>
     JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
   // One shared spec: a 198-byte defaults bullet label plus `variants` titles of `branchLen` bytes, inherited by nine

@@ -23,7 +23,7 @@ func isWave2bJSONMode(mode string) bool {
 		// bike_index_json is pure-data dslV2 (DSL v2 batch 22); the name stays for packs.
 		"bike_index_json",
 		"trailforks_api_json",
-		"confluence_public", // runs the confluence-public adapter's dslV2 route (PRIMITIVES-RFC P3)
+		"confluence_public", // runs the confluence-public adapter's dslV2 route
 		"notion_public_site",
 		"vanilla_forums",
 		"status_page_pack",

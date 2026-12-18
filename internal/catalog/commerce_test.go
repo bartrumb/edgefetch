@@ -189,9 +189,9 @@ func TestWooCommerceNormalizationTwinsAndDeclarativeSpec(t *testing.T) {
 		t.Fatalf("unexpected scaled Woo prices: %+v", r0.Variants[0])
 	}
 
-	listDoc := FormatWCStoreAPIListTwin("["+wooRaw+"]", "https://shop.example.org/wp-json/wc/store/v1/products?per_page=1&page=1")
+	listDoc := FormatWCStoreAPIListTwinWithOptions("["+wooRaw+"]", "https://shop.example.org/wp-json/wc/store/v1/products?per_page=1&page=1", "")
 	if listDoc == nil || listDoc.Pagination == nil || !listDoc.Pagination.HasMore {
-		t.Fatalf("unexpected FormatWCStoreAPIListTwin: %+v", listDoc)
+		t.Fatalf("unexpected FormatWCStoreAPIListTwinWithOptions: %+v", listDoc)
 	}
 	enrichDoc := EnrichWooCommerceProductFromStoreAPI(WooEnrichParams{
 		RawJSON:        "[" + wooRaw + "]",

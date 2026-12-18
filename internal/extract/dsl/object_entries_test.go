@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// PRIMITIVES-RFC P24: `objectEntries.valueField` turns scalar map entries into {key, value} rows.
+// `objectEntries.valueField` turns scalar map entries into {key, value} rows.
 
 func TestObjectEntriesValueField(t *testing.T) {
 	root := map[string]any{"m": map[string]any{

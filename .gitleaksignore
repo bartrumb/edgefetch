@@ -27,3 +27,5 @@ fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:generic-api-key:144
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:41
 fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:171
+# Made-up values in the vault redaction test (commit c5b74179); that line now carries a gitleaks:allow marker.
+c5b741794f5d98042738a89c89dc504da6080548:internal/mcpfed/federation_test.go:generic-api-key:295

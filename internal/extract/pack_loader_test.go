@@ -281,7 +281,7 @@ dslV2:
 			}
 		}
 
-		// Two-State Expiry Rule (`PACKS-RFC` §5.1):
+		// Two-State Expiry Rule:
 		// When wall-clock advances past active pack's `expiresAt` (`2027-03-02T06:00:00Z`), the active pack
 		// MUST KEEP SERVING (zero cliff outage!) while reporting `PackExpired: true` and `AlertEvent: "adapter_pack_expired"`!
 		var alertCaptured AdapterPackStatus
@@ -422,7 +422,7 @@ func TestNarrowOnlyPolicyGateRejectsAllFiveLoosenings(t *testing.T) {
 		}
 	}
 
-	// 4. Loosening `auth_mode` across every forbidden transition in `PACKS-RFC` §2.2.4 -> `rejected_widens_baseline`
+	// 4. Loosening `auth_mode` across every forbidden transition -> `rejected_widens_baseline`
 	{
 		// Direct unit matrix for complete lattice coverage:
 		forbiddenTransitions := [][2]string{

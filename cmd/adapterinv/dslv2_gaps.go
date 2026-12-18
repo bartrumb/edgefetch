@@ -8,14 +8,14 @@ import (
 	"strings"
 )
 
-// dslV2GapDescriptions names capabilities that DSL v2 (`dsl: 2`) lacks today and that the classifier's DSL v1
-// primitive vocabulary (`primitiveDescriptions`) does not name, keyed after the `docs/dsl/PRIMITIVES-RFC.md` proposal
-// that would add them. They are never in `dslV2PrimitiveCoverage` until that proposal lands, so an entry point that
-// needs one reports `needs-new-primitive`.
+// dslV2GapDescriptions names Go patterns that the classifier's DSL v1 primitive vocabulary (`primitiveDescriptions`)
+// does not name. An entry point that uses one reports `needs-new-primitive`, as a sign that moving it needs more than
+// `dslV2PrimitiveCoverage`. The DSL covers the usual cases with `recordTypes`, `regex` and `math`
+// (`docs/adapters/DSL.md`), so read the Go code before adding a primitive.
 var dslV2GapDescriptions = map[string]string{
-	"typed-record-fields": "Structured Records with number, bool, array, or object values; DSL v2 `recordFields` are string templates only (RFC P1)",
-	"regex-capture-step":  "Regex capture or replace on a JSON/text/XML value; DSL v2 `regexExtract` reads the raw HTML body only (RFC P2 `regex`)",
-	"arithmetic-step":     "Arithmetic between two computed numbers (ratios, differences, sums); DSL v2 formatters only scale by a constant (RFC P2 `math`)",
+	"typed-record-fields": "Structured Records with number, bool, array, or object values (see `recordTypes`)",
+	"regex-capture-step":  "Regex capture or replace on a JSON/text/XML value (see the `regex` step)",
+	"arithmetic-step":     "Arithmetic between two computed numbers (ratios, differences, sums; see the `math` step)",
 }
 
 // detectDSLV2Gaps reports the `dslV2GapDescriptions` capabilities that an entry point's reachable Go code uses.

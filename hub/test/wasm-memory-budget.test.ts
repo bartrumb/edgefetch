@@ -13,9 +13,9 @@ import {
   callCoreWasmRawPair,
   callCoreWasmRawString,
   compileWasmRe2,
-  getIsolateBudgetStats,
+  getIsolateBudgetStatsForTests,
   getWasmReactorStats,
-  getWasmRuntimeMemStats,
+  getWasmMemStatsForTests,
   isWasmInputBudgetExceededError,
   isWasmRe2RecompileError,
   MAX_ISOLATE_IN_FLIGHT_BYTES,
@@ -204,7 +204,7 @@ function generateCorpusPayload(kind: CorpusKind, targetBytes: number): {
 
 test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right after _initialize()', (t) => {
   resetWasmReactor();
-  const memStats = getWasmRuntimeMemStats();
+  const memStats = getWasmMemStatsForTests();
   const reactorStats = getWasmReactorStats();
   t.diagnostic(
     `[WASM Baseline] linearMemory=${(reactorStats.initialMemoryBytes / (1024 * 1024)).toFixed(2)} MiB (${reactorStats.initialMemoryBytes} B), ` +
@@ -658,12 +658,12 @@ test('Step 3: Per-isolate 12 MiB bytesInFlight semaphore queues brief spikes and
   const lease2 = await acquireIsolateByteBudget(4 * 1024 * 1024, 200);
   const lease3 = await acquireIsolateByteBudget(4 * 1024 * 1024, 200);
   assert.ok(lease1 && lease2 && lease3);
-  assert.equal(getIsolateBudgetStats().inFlightBytes, MAX_ISOLATE_IN_FLIGHT_BYTES);
+  assert.equal(getIsolateBudgetStatsForTests().inFlightBytes, MAX_ISOLATE_IN_FLIGHT_BYTES);
 
   setTimeout(() => lease1.release(), 30);
   const queuedLease = await acquireIsolateByteBudget(4 * 1024 * 1024, 200);
   assert.ok(queuedLease, '4th 4 MiB request must acquire slot cleanly when an in-flight call finishes within 200ms');
-  assert.ok(getIsolateBudgetStats().inFlightBytes <= MAX_ISOLATE_IN_FLIGHT_BYTES);
+  assert.ok(getIsolateBudgetStatsForTests().inFlightBytes <= MAX_ISOLATE_IN_FLIGHT_BYTES);
 
   // 2) Sustained saturation (> 200ms): `executeScrapeCall` rejects with HTTP 429 `isolate_memory_busy` rather than stacking!
   const sample2MiB = generateCorpusPayload('html', 2 * 1024 * 1024);
@@ -695,7 +695,7 @@ test('Step 3: Per-isolate 12 MiB bytesInFlight semaphore queues brief spikes and
   lease2.release();
   lease3.release();
   queuedLease.release();
-  assert.equal(getIsolateBudgetStats().inFlightBytes, 0);
+  assert.equal(getIsolateBudgetStatsForTests().inFlightBytes, 0);
 });
 
 test('Batch scrape retries isolate_memory_busy siblings (real 12 MiB semaphore) instead of counting them as failed', async () => {
@@ -744,7 +744,7 @@ test('Batch scrape retries isolate_memory_busy siblings (real 12 MiB semaphore) 
   assert.equal(calls, 2 + sleeps.length, 'each busy item is retried exactly once after the semaphore frees');
   // Retry-After: 1 => 1000 ms, plus a per-item stagger (100 ms * chunk index) so siblings do not collide again.
   assert.ok(sleeps.every((ms) => ms === 1000 || ms === 1100), `sleeps=${JSON.stringify(sleeps)}`);
-  assert.equal(getIsolateBudgetStats().inFlightBytes, 0);
+  assert.equal(getIsolateBudgetStatsForTests().inFlightBytes, 0);
 });
 
 test('Batch scrape: persistent isolate_memory_busy is bounded and surfaced as retryable (with retryAfter), not failed', async () => {
@@ -1002,8 +1002,8 @@ test('Step 3b: a timed-out head waiter does not block smaller waiters behind it 
   assert.ok(Date.now() - start < 200, 'small waiter must be granted right after the head times out');
   smallLease.release();
   held.release();
-  assert.equal(getIsolateBudgetStats().inFlightBytes, 0);
-  assert.equal(getIsolateBudgetStats().queuedWaiters, 0);
+  assert.equal(getIsolateBudgetStatsForTests().inFlightBytes, 0);
+  assert.equal(getIsolateBudgetStatsForTests().queuedWaiters, 0);
 });
 
 test('Step 5: Manifest twin maxBytes inheritance/validation + default lite Greenhouse board with top-posting pay enrichment', async () => {

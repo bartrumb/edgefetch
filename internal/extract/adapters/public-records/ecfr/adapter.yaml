@@ -1115,28 +1115,164 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-  # eCFR refuses automated reads of its web pages, so /current/ URLs use the
-  # search API filtered to the section, part or title the URL names.
+  # eCFR refuses automated reads of its web pages, and its robots.txt closes both full-text APIs
+  # (/api/renderer/v1/content/, /api/versioner/v1/full/). The search API gives only a section's heading,
+  # so a /current/ section URL reads the section text from the annual CFR edition on GovInfo instead: the
+  # link service redirects title/part/section to that edition's section XML. A section number without a
+  # dot (no part) does not match here and falls through to the part and title search routes below.
   - match:
       exactSegments: false
       pathSegments:
         - current
         - param: title
-          charset: alnum_dash
+          charset: digits
           stripPrefix: title-
           minLen: 1
-          maxLen: 12
+          maxLen: 3
       scanSegment:
         param: section
         charset: pkg
         stripPrefix: section-
         requirePrefix: true
         maxLen: 40
+      derivedParams:
+        part:
+          fromParam: section
+          transform: leading_digits
+        sectionNum:
+          fromParam: section
+          transform: after_first_dot
     twin:
-      fetchUrl: https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D={title}&hierarchy%5Bsection%5D={section}&date=current&order=hierarchy&per_page=100
-      kind: json
-      accept: application/json
+      fetchUrl: https://www.govinfo.gov/link/cfr/{title}/{part}?sectionnum={sectionNum}&year=mostrecent&link-type=xml
+      kind: text
+      accept: application/xml
       maxBytes: 4194304
+    dslV2:
+      guard:
+        requireAnyProbe: [ "<cfrgranule" ]
+        requireVars: [ sectNo, hasBody ]
+      source:
+        kind: xml
+        xml:
+          mode: tree
+          tree:
+            foldCase: true
+            # Paragraphs flatten their inline markup. A table row and its header box flatten every text run with "¦":
+            # runs split by whitespace-only runs are separate cells, runs that touch are inline markup in one cell
+            # (8 <FR>1/2</FR>), so the cell steps below can tell the two apart.
+            mixedText: { p: "", fp: "", hd: "", subject: "", sectno: "", ttitle: "", boxhd: "¦", row: "¦" }
+            alwaysArray: [ row ]
+            select:
+              blocks: { tags: [ hd, p, fp, gpotable ], maxItems: 1000 }
+      vars:
+        sectNo:
+          paths: [ cfrgranule.section.sectno, cfrgranule.section.0.sectno ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, maxChars: 40 }, { op: trimPrefix, prefix: "§" }, { op: trim } ]
+        subject:
+          paths: [ cfrgranule.section.subject, cfrgranule.section.0.subject ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 300 } ]
+        cfrTitle:
+          paths: [ cfrgranule.fdsys.cfrtitle ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, maxChars: 8 } ]
+        edition:
+          paths: [ cfrgranule.fdsys.date ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 20 } ]
+        cite:
+          whenVars: [ cfrTitle, sectNo ]
+          template: "{cfrTitle} CFR {sectNo}"
+        heading:
+          coalesceVars: [ cite ]
+          steps: [ { op: plainField, maxChars: 80 } ]
+        hierarchy:
+          paths: [ cfrgranule.fdsys.ancestors.parent ]
+          join: " > "
+          each:
+            paths: [ "@heading" ]
+            pathTypes: [ string ]
+            steps: [ { op: plainField, maxChars: 80 } ]
+        body:
+          paths: [ blocks ]
+          join: "\n\n"
+          markdownFormatted: true
+          eachVars:
+            para:
+              paths: [ "#text" ]
+              pathTypes: [ string, number ]
+              steps: [ { op: plainField, maxChars: 20000 } ]
+            tTitle:
+              paths: [ ttitle ]
+              pathTypes: [ string ]
+              steps: [ { op: plainField, maxChars: 300 } ]
+            tHead:
+              paths: [ boxhd ]
+              pathTypes: [ string ]
+              steps:
+                - { op: regex, mode: replace, pattern: "¦\\s*¦", to: "‖" }
+                - { op: regex, mode: replace, pattern: "‖\\s*¦|¦\\s*‖", to: "‖" }
+                - { op: regex, mode: replace, pattern: "\\s*[¦‖]*\\s*␞\\s*[¦‖]*\\s*", to: "␞" }
+                - { op: regex, mode: replace, pattern: "^\\s*[¦‖]+|[¦‖]+\\s*$", to: "" }
+                - { op: replaceLiteral, from: "¦", to: " " }
+                - { op: plainField, maxChars: 20000 }
+                - { op: regex, mode: replace, pattern: "\\s*‖\\s*", to: " | " }
+            tSep:
+              coalesceVars: [ tHead ]
+              steps: [ { op: regex, mode: replace, pattern: "[^|]+", to: "---" } ]
+            # Rows are joined with a sentinel so plainField can clean them in one pass, then split back into lines.
+            tRows:
+              paths: [ row ]
+              join: " ␞ "
+              steps:
+                - { op: regex, mode: replace, pattern: "¦\\s*¦", to: "‖" }
+                - { op: regex, mode: replace, pattern: "‖\\s*¦|¦\\s*‖", to: "‖" }
+                - { op: regex, mode: replace, pattern: "\\s*[¦‖]*\\s*␞\\s*[¦‖]*\\s*", to: "␞" }
+                - { op: regex, mode: replace, pattern: "^\\s*[¦‖]+|[¦‖]+\\s*$", to: "" }
+                - { op: replaceLiteral, from: "¦", to: " " }
+                - { op: plainField, maxChars: 20000 }
+                - { op: regex, mode: replace, pattern: "\\s*‖\\s*", to: " | " }
+                - { op: regex, mode: replace, pattern: "\\s*␞\\s*", to: " |\n| " }
+                - { op: regex, mode: replace, pattern: "(?s)^(.+)$", to: "| ${1} |" }
+            tHeadRow:
+              whenVars: [ tHead, tSep ]
+              template: "| {tHead} |\n|{tSep}|\n"
+            tTitleLine:
+              whenVars: [ tTitle ]
+              template: "**{tTitle}**\n\n"
+            table:
+              whenVars: [ tRows ]
+              template: "{tTitleLine}{tHeadRow}{tRows}"
+              markdownFormatted: true
+            out:
+              coalesceVars: [ table, para ]
+              markdownFormatted: true
+          each:
+            template: "{out}"
+            whenVars: [ out ]
+        hasBody:
+          coalesceVars: [ body ]
+          steps: [ { op: plainField, maxChars: 8 } ]
+        editionNote:
+          whenVars: [ edition ]
+          template: "Annual edition revised as of {edition} (GovInfo). eCFR is updated daily, so amendments after that date are not included; the current text is at {requestUrl}."
+      emit:
+        titleTemplate: "{heading} {subject}"
+        descriptionVar: subject
+        bullets:
+          - { label: Citation, template: "{cite}", whenVar: cite }
+          - { label: Hierarchy, template: "{hierarchy}", whenVar: hierarchy }
+          - { label: Edition, template: "{edition}", whenVar: edition }
+        sections:
+          - { heading: Edition, textVar: editionNote, whenVar: editionNote }
+          - { heading: Text, textVar: body, whenVar: body }
+        recordFields:
+          citation: "{cite}"
+          heading: "{subject}"
+          editionDate: "{edition}"
+          source: "govinfo-cfr-annual"
+          type: "Section"
   - match:
       exactSegments: false
       pathSegments:

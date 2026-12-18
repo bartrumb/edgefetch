@@ -131,16 +131,25 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	for path, filter := range map[string]string{
 		"title-16":            "",
 		"title-16/chapter-II": "",
-		"title-16/chapter-II/subchapter-B/part-1512":                          "&hierarchy%5Bpart%5D=1512",
-		"title-16/part-1512/subpart-A":                                        "&hierarchy%5Bpart%5D=1512",
-		"title-16/chapter-II/subchapter-C/part-1512/subpart-A/section-1512.2": "&hierarchy%5Bsection%5D=1512.2",
-		"title-16/section-1512.2":                                             "&hierarchy%5Bsection%5D=1512.2",
-		"title-16/subpart-B":                                                  "",
-		"title-16/part-":                                                      "",
+		"title-16/chapter-II/subchapter-B/part-1512": "&hierarchy%5Bpart%5D=1512",
+		"title-16/part-1512/subpart-A":               "&hierarchy%5Bpart%5D=1512",
+		"title-16/subpart-B":                         "",
+		"title-16/part-":                             "",
 	} {
 		tm, ok := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/current/"+path)
 		if want := ecfrSearch + filter + ecfrTail; !ok || tm.FetchURL != want {
 			t.Errorf("ecfr /current/%s: ok=%v tm=%+v, want %s", path, ok, tm, want)
+		}
+	}
+	// Section pages read the section text from GovInfo's annual edition (eCFR's full-text APIs are robots-disallowed).
+	const ecfrSectionText = "https://www.govinfo.gov/link/cfr/16/1512?sectionnum=2&year=mostrecent&link-type=xml"
+	for _, path := range []string{
+		"title-16/chapter-II/subchapter-C/part-1512/subpart-A/section-1512.2",
+		"title-16/section-1512.2",
+	} {
+		tm, ok := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/current/"+path)
+		if !ok || tm == nil || tm.FetchURL != ecfrSectionText {
+			t.Errorf("ecfr /current/%s: ok=%v tm=%+v, want %s", path, ok, tm, ecfrSectionText)
 		}
 	}
 

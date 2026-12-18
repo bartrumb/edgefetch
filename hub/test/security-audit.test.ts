@@ -1668,7 +1668,7 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   assert.equal(ctxTracer.getTraceHeaders()['x-trace-id'], 'a'.repeat(32));
   assert.equal(await ctxTracer.bindPromise(Promise.resolve(99)), 99);
 
-  const rootSpan = healthTracer.startSpan('root');
+  const rootSpan = scrapeTracer.startSpan('root');
   rootSpan.setAttributes({ a: 1 });
   rootSpan.setStatus(false, 'oops');
   rootSpan.setStatus(true);
@@ -1678,36 +1678,36 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   rootSpan.setStatus(false, 'after');
   rootSpan.end();
 
-  assert.equal(await healthTracer.withSpan('two-arg', async (_s, child) => {
+  assert.equal(await scrapeTracer.withSpan('two-arg', async (_s, child) => {
     assert.equal(getActiveRequestTracer()?.spanId, child.spanId);
     setActiveSpanAttribute('inner', 'val');
     return 7;
   }), 7);
-  await assert.rejects(() => healthTracer.withSpan('err-non', () => { throw 'non_err_str'; }));
+  await assert.rejects(() => scrapeTracer.withSpan('err-non', () => { throw 'non_err_str'; }));
 
-  healthTracer.recordSpans([{ traceId: '', spanId: 'd'.repeat(16), name: 'rec', startTimeMs: 1, endTimeMs: 2 }]);
-  assert.ok(healthTracer.getRecordedSpans().length >= 2);
+  scrapeTracer.recordSpans([{ traceId: '', spanId: 'd'.repeat(16), name: 'rec', startTimeMs: 1, endTimeMs: 2 }]);
+  assert.ok(scrapeTracer.getRecordedSpans().length >= 2);
   let waitUntilPromise: Promise<unknown> | null = null;
-  const flushedWu = await healthTracer.flush({
+  const flushedWu = await scrapeTracer.flush({
     env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' },
     fetchFn: async () => new Response('ok', { status: 200 }),
     ctx: { waitUntil: (p) => { waitUntilPromise = p; } },
   });
   assert.equal(flushedWu, true);
   await waitUntilPromise;
-  assert.equal(await healthTracer.flush({ env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' } }), false);
-  healthTracer.setAttribute('no-span', 1);
+  assert.equal(await scrapeTracer.flush({ env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' } }), false);
+  scrapeTracer.setAttribute('no-span', 1);
   assert.equal(getActiveRequestTracer(), null);
   assert.equal(getActiveRequestTracer({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true })?.traceId, 'a'.repeat(32));
   setActiveSpanAttribute('noop', 1);
 
   const immuResp = Response.redirect('https://example.com/next', 302);
-  const tracedRedirect = injectTraceHeaders(immuResp, healthTracer.context);
-  assert.equal(tracedRedirect.headers.get('x-trace-id'), healthTracer.traceId);
+  const tracedRedirect = injectTraceHeaders(immuResp, scrapeTracer.context);
+  assert.equal(tracedRedirect.headers.get('x-trace-id'), scrapeTracer.traceId);
   const wsLikeResp = new Response(null, { status: 200 });
   Object.defineProperty(wsLikeResp, 'webSocket', { value: {} });
   Object.defineProperty(wsLikeResp.headers, 'set', { value: () => { throw new TypeError('immutable'); } });
-  assert.equal(injectTraceHeaders(wsLikeResp, healthTracer), wsLikeResp);
+  assert.equal(injectTraceHeaders(wsLikeResp, scrapeTracer), wsLikeResp);
 });
 
 test('an Azure firewall 406 is recognized, and other 406 replies are not', async () => {

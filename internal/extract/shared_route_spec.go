@@ -1,6 +1,6 @@
 package extract
 
-// Shared route spec (PRIMITIVES-RFC P35).
+// Shared route spec.
 //
 // P10 `defaults` lets the branches of one spec share definitions. P35 lifts the same inheritance one level up:
 // the routes of one manifest share one spec. A manifest that declares `routes[]` and a top-level `dslV2`, with no

@@ -715,11 +715,3 @@ func ExtractBigCommerceHTML(rawURL, rawHTML, _ string, extractorID string) *Post
 		Records:     records,
 	}
 }
-
-// FormatBigCommerceXMLSitemap delegates BigCommerce `/xmlsitemap.php` formatting to the pure-data `bigcommerce-store` dslV2 manifest.
-func FormatBigCommerceXMLSitemap(rawBody, origURL string) *TwinFormattedDoc {
-	if originFromURLStr(origURL) == "" {
-		return nil
-	}
-	return formatCommerceViaAdapterDSLV2("bigcommerce-store", rawBody, origURL)
-}

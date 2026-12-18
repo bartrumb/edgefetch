@@ -108,7 +108,7 @@ interface CachedFailureEntry {
 const releaseCache = new Map<string, CachedReleaseEntry>();
 const failureCache = new Map<string, CachedFailureEntry>();
 
-export function clearUpdateCheckCache(): void {
+export function resetUpdateCheckCacheForTests(): void {
   releaseCache.clear();
   failureCache.clear();
 }

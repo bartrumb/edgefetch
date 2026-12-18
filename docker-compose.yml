@@ -7,7 +7,8 @@
 #   export AGENT_TOKEN="$(openssl rand -hex 24)"
 #   export VAULT_MASTER_KEY="$(openssl rand -hex 24)"   # optional: encrypts stored MCP/provider credentials
 #   docker compose up --build -d
-#   curl -s -H "Authorization: Bearer $CALLER_TOKEN" -H 'Content-Type: application/json' #     -d '{"url":"https://example.com"}' http://127.0.0.1:8787/v1/scrape
+#   curl -s -H "Authorization: Bearer $CALLER_TOKEN" -H 'Content-Type: application/json' \
+#     -d '{"url":"https://example.com"}' http://127.0.0.1:8787/v1/scrape
 services:
   hub:
     build:

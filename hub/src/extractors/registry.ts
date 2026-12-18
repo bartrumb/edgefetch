@@ -1,5 +1,5 @@
 /**
- * Modular Site Adapter Registry (`SCRAPE_PIPELINE_VERSION = 21`).
+ * Modular site adapter registry.
  *
  *  - O(1) exact-domain lookup (`Map<hostname, SiteAdapter[]>`) + suffix/prefix wildcard matchers +
  *    universal multi-domain platform engines (Socrata, Shopify, ArcGIS, Discourse, Mastodon, MediaWiki, Jibe/RMK).

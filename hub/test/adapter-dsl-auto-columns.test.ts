@@ -10,7 +10,7 @@ import {
 } from '../scripts/adapter-schema-and-docs.mjs';
 
 // The same case table drives TestDSLV2AutoColumnsValidation in Go, so the manifest compiler and the Go runtime
-// validator must accept and reject exactly the same PRIMITIVES-RFC P7 `autoColumns` specs, with the same message.
+// validator must accept and reject exactly the same `autoColumns` specs, with the same message.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const dslDir = resolve(hubRoot, '..', 'internal', 'extract', 'dsl');
 const casesPath = resolve(dslDir, 'testdata', 'auto_columns_validation_cases.json');

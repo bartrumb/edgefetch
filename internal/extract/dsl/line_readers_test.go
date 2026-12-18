@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// PRIMITIVES-RFC P11 line readers: CSV/TSV `delimited` header projection and `text.mode: lines | keyValue`.
+// Line readers: CSV/TSV `delimited` header projection and `text.mode: lines | keyValue`.
 
 func lineReaderRoot(t *testing.T, src SourceSpec, body string) map[string]any {
 	t.Helper()

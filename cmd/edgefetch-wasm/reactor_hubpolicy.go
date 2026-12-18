@@ -139,19 +139,6 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"names": mcpfed.FilterAllowedToolNames(p.Rules, p.Caller, p.Names)}, true, nil
 
-	case "access_policy_evaluate_share":
-		var p struct {
-			Rules        []mcpfed.AccessRule     `json:"rules"`
-			Shares       []mcpfed.MCPServerShare `json:"shares"`
-			CallerUserID string                  `json:"callerUserId"`
-			OwnerUserID  string                  `json:"ownerUserId"`
-			Slug         string                  `json:"slug"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.EvaluateSharedServerAccess(p.Rules, p.Shares, p.CallerUserID, p.OwnerUserID, p.Slug), true, nil
-
 	case "access_policy_list_shared":
 		var p struct {
 			Rules        []mcpfed.AccessRule     `json:"rules"`

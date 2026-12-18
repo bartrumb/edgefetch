@@ -261,13 +261,6 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 			writeJSON(w, 200, map[string]any{
 				"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": `{"summary":"Example Corp builds tools."}`}}},
 			})
-		case strings.Contains(r.URL.Path, "/v0/servers"):
-			writeJSON(w, 200, map[string]any{"servers": []any{map[string]any{
-				"name": "io.github.test/docs", "description": "Docs MCP", "version": "1.0.0",
-				"remotes": []any{map[string]any{"type": "streamable-http", "url": "https://mcp.example.com/mcp"}},
-			}}})
-		case strings.Contains(r.URL.Path, "/api/mcp/v1/servers"):
-			writeJSON(w, 200, map[string]any{"servers": []any{}})
 		case r.URL.Path == "/remote-mcp":
 			var rpc map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&rpc)
@@ -288,8 +281,6 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 
 	rte := newRouteTestEnv(t, mockAuxSrv.Client())
 	rte.mu.Lock()
-	rte.env["MCP_OFFICIAL_REGISTRY_URL"] = mockAuxSrv.URL + "/v0/servers"
-	rte.env["MCP_GLAMA_REGISTRY_URL"] = mockAuxSrv.URL + "/api/mcp/v1/servers"
 	rte.env["MOCK_FED_MCP_URL"] = mockAuxSrv.URL + "/remote-mcp"
 	rte.env["EDGEFETCH_ALLOW_LOCAL_LLM_OVERRIDE"] = "true"
 	rte.env["EDGEFETCH_LLM_PROVIDER"] = "openai"
@@ -451,14 +442,6 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 
 func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	fedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/v0/servers") {
-			writeJSON(w, 200, map[string]any{"servers": []any{map[string]any{"name": "io.test/srv", "description": "Srv", "remotes": []any{map[string]any{"type": "streamable-http", "url": "https://mcp.example.com/sse"}}}}})
-			return
-		}
-		if strings.Contains(r.URL.Path, "/api/mcp/v1/servers") {
-			writeJSON(w, 200, map[string]any{"servers": []any{}})
-			return
-		}
 		var rpc map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&rpc)
 		writeJSON(w, 200, map[string]any{"jsonrpc": "2.0", "id": rpc["id"], "result": map[string]any{
@@ -470,8 +453,6 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	rte := newRouteTestEnv(t, fedSrv.Client())
 	rte.mu.Lock()
 	rte.hasBrowser = true
-	rte.env["MCP_OFFICIAL_REGISTRY_URL"] = fedSrv.URL + "/v0/servers"
-	rte.env["MCP_GLAMA_REGISTRY_URL"] = fedSrv.URL + "/api/mcp/v1/servers"
 	rte.env["MOCK_FED_MCP_URL"] = fedSrv.URL + "/mcp"
 	rte.mu.Unlock()
 	artID := rte.handler.persistArtifact(context.Background(), "Stored artifact content", "owner", "public")
@@ -576,7 +557,12 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 
 	// Call every canonical tool in one JSON-RPC batch. The public APIs that company asks answer 404.
 	realClient := rte.handler.pubCli
-	rte.handler.pubCli = &http.Client{Transport: &fakeAPIs{}}
+	rte.handler.pubCli = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Hostname() == "registry.modelcontextprotocol.io" {
+			return textResponse(r, http.StatusOK, `{"servers":[]}`), nil
+		}
+		return (&fakeAPIs{}).RoundTrip(r)
+	})}
 	toolCalls := []struct {
 		name string
 		args map[string]any

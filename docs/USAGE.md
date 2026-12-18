@@ -383,7 +383,7 @@ both.
 | `HUB_SHARDS` | `global` | Names of several Durable Objects, for nodes that connect with `?shard=<name>`. | CF |
 | `SEC_CONTACT` | none | Your email address, for the public APIs that `company` calls. | CF |
 | `GOOGLE_MAPS_API_KEY` | none | Business locations in `company`. | CF |
-| `GLAMA_API_KEY` | none | Adds the Glama directory to `discover_mcps`. | CF |
+| `GLAMA_API_KEY` | none | Adds the Glama directory to `discover_mcps`. | both |
 
 To let several people sign in with GitHub, create a GitHub OAuth app and set `GITHUB_CLIENT_ID` and
 `GITHUB_CLIENT_SECRET`. Set `GITHUB_OWNER_ID` to your numeric GitHub user ID, and list others in `GITHUB_ALLOWED_USERS`

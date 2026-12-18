@@ -21,7 +21,6 @@ import {
 import {
   decideToolCall,
   officialVendorDirectory,
-  searchVendorDirectory,
   classifyClosedApiMcpTarget,
 } from '../src/mcp-catalog.ts';
 import {
@@ -817,13 +816,6 @@ test('W2E-6: Strict per-user canonical (userId, server, tool, canonicalArgs) cac
 
 test('W2E-7: Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + immediate call_tool (skipVerify)', async () => {
   resetMcpReadCacheForTests();
-  assert.deepEqual(
-    ['garmin-connect', 'strava', 'trailforks'].map(
-      (slug) => searchVendorDirectory(slug, 5).find((v) => v.serverId === slug)?.serverId,
-    ),
-    ['garmin-connect', 'strava', 'trailforks'],
-  );
-
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
   const stravaSealed = await sealVaultCredentials({

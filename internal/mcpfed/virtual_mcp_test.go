@@ -1,71 +1,20 @@
 package mcpfed
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
-func TestListAndLookupVirtualMCPFacades(t *testing.T) {
-	pub := ListVirtualMCPFacades()
-	if len(pub) != 3 {
-		t.Fatalf("expected exactly 3 public virtual MCP facades, got %d", len(pub))
+func TestVirtualMCPFacades(t *testing.T) {
+	if len(publicVirtualMCPFacades) != 3 {
+		t.Fatalf("expected 3 virtual MCP servers, got %d", len(publicVirtualMCPFacades))
 	}
-
-	expected := map[string]struct {
-		mcpEndpoint string
-		restBase    string
-		roTools     []string
-		writeTools  []string
-	}{
-		"strava": {
-			mcpEndpoint: "https://www.strava.com/mcp",
-			restBase:    "https://www.strava.com/api/v3",
-			roTools:     []string{"get_athlete", "list_activities", "get_activity", "list_routes", "get_segment", "explore_segments"},
-			writeTools:  []string{"create_activity", "update_activity"},
-		},
-		"trailforks": {
-			mcpEndpoint: "https://www.trailforks.com/mcp",
-			restBase:    "https://www.trailforks.com/api/1",
-			roTools:     []string{"get_trail", "search_trails", "get_trail_reports", "list_routes"},
-			writeTools:  []string{"submit_trail_report"},
-		},
-		"garmin-connect": {
-			mcpEndpoint: "https://apis.garmin.com/mcp",
-			restBase:    "https://apis.garmin.com/wellness-api/rest",
-			roTools:     []string{"list_activities", "get_wellness_summary", "get_route"},
-			writeTools:  []string{"upload_course"},
-		},
-	}
-
-	seen := make(map[string]bool, len(pub))
-	for _, f := range pub {
-		seen[f.ServerID] = true
-		want, ok := expected[f.ServerID]
-		if !ok {
-			t.Fatalf("unexpected public virtual MCP facade %q", f.ServerID)
+	for _, f := range publicVirtualMCPFacades {
+		if !IsSafePublicHTTPSURL(f.MCPEndpoint, "").OK || !IsSafePublicHTTPSURL(f.RESTBaseURL, "").OK {
+			t.Errorf("%s: endpoints must be public HTTPS URLs: %q, %q", f.ServerID, f.MCPEndpoint, f.RESTBaseURL)
 		}
-		if f.MCPEndpoint != want.mcpEndpoint || f.RESTBaseURL != want.restBase {
-			t.Fatalf("%s endpoints mismatch: got (%q, %q), want (%q, %q)",
-				f.ServerID, f.MCPEndpoint, f.RESTBaseURL, want.mcpEndpoint, want.restBase)
+		for _, tool := range f.Tools {
+			if tool.ReadOnly != (tool.Endpoint.Method == "GET") {
+				t.Errorf("%s/%s: read-only=%v but it sends %s", f.ServerID, tool.Name, tool.ReadOnly, tool.Endpoint.Method)
+			}
 		}
-		if strings.Join(f.ReadOnlyTools, ",") != strings.Join(want.roTools, ",") {
-			t.Fatalf("%s readOnlyTools mismatch: got %v want %v", f.ServerID, f.ReadOnlyTools, want.roTools)
-		}
-		if strings.Join(f.WriteTools, ",") != strings.Join(want.writeTools, ",") {
-			t.Fatalf("%s writeTools mismatch: got %v want %v", f.ServerID, f.WriteTools, want.writeTools)
-		}
-	}
-	for id := range expected {
-		if !seen[id] {
-			t.Fatalf("missing expected public virtual MCP facade %q", id)
-		}
-	}
-
-	// Mutating returned slice must not mutate internal catalog state.
-	pub[0].ReadOnlyTools[0] = "mutated_tool"
-	pubAgain := ListVirtualMCPFacades()
-	if pubAgain[0].ReadOnlyTools[0] == "mutated_tool" {
-		t.Fatal("ListVirtualMCPFacades must return deep-cloned specs")
 	}
 
 	// Lookup by slug, MCP endpoint, REST base, and domain.
@@ -201,6 +150,11 @@ func TestClosedAPIMCPRefusals(t *testing.T) {
 		{slug: "zillow", want: "zillow"},
 		{remoteURL: "https://zillow.com/mcp", want: "zillow"},
 		{remoteURL: "https://api.zillow.com/mcp", want: "zillow"},
+		{remoteURL: "https://static.licdn.com/mcp", want: "linkedin"},
+		{remoteURL: "https://lnkd.in/abc", want: "linkedin"},
+		{remoteURL: "https://www.glassdoor.co.uk/mcp", want: "glassdoor"},
+		{remoteURL: "https://zillowgroup.com/mcp", want: "zillow"},
+		{remoteURL: "https://bridge.example.com/indeed", want: "indeed"},
 	}
 
 	for _, tc := range cases {
@@ -223,6 +177,7 @@ func TestClosedAPIMCPRefusals(t *testing.T) {
 		{slug: "trailforks", name: "Trailforks", remoteURL: "https://www.trailforks.com/mcp"},
 		{slug: "garmin-connect", name: "Garmin Connect", remoteURL: "https://apis.garmin.com/mcp"},
 		{slug: "github", name: "GitHub", remoteURL: "https://api.githubcopilot.com/mcp/"},
+		{slug: "notes", name: "Notes", remoteURL: "https://notindeed.com/mcp"},
 	} {
 		if res := CheckClosedAPIMCPTarget(allowed.slug, allowed.name, allowed.remoteURL); res.Refused {
 			t.Fatalf("expected %+v not to be refused, got %+v", allowed, res)

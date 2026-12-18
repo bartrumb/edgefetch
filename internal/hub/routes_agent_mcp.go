@@ -347,41 +347,7 @@ func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query str
 			break
 		}
 	}
-	vendorCatalog := make([]map[string]any, 0, 32)
-	for _, vc := range mcpfed.OfficialVendorMCPCatalog() {
-		hay := strings.ToLower(vc.ServerID + " " + vc.DisplayName + " " + vc.Category + " " + strings.Join(vc.Aliases, " ") + " " + strings.Join(vc.Domains, " "))
-		if qLow != "" && !strings.Contains(hay, qLow) {
-			continue
-		}
-		vendorCatalog = append(vendorCatalog, map[string]any{
-			"id": vc.ServerID, "serverId": vc.ServerID, "slug": vc.ServerID, "name": vc.ServerID,
-			"title": vc.DisplayName, "category": vc.Category, "trustTier": "official", "untrusted": false,
-			"readOnlyOnly": vc.ReadOnlyOnly, "hasRemote": true,
-			"remotes": []map[string]any{{"type": vc.Transport, "url": vc.Endpoint, "headers": []any{}}},
-			"domains": vc.Domains,
-		})
-		if len(vendorCatalog) >= limit {
-			break
-		}
-	}
-	if len(vendorCatalog) < limit {
-		for _, vf := range mcpfed.ListVirtualMCPFacades() {
-			hay := strings.ToLower(vf.ServerID + " " + vf.DisplayName + " " + strings.Join(vf.Domains, " "))
-			if qLow != "" && !strings.Contains(hay, qLow) {
-				continue
-			}
-			vendorCatalog = append(vendorCatalog, map[string]any{
-				"id": vf.ServerID, "serverId": vf.ServerID, "slug": vf.ServerID, "name": vf.ServerID,
-				"title": vf.DisplayName, "category": vf.Kind, "trustTier": "official", "untrusted": false,
-				"readOnlyOnly": false, "hasRemote": true,
-				"remotes": []map[string]any{{"type": vf.Transport, "url": vf.MCPEndpoint, "headers": []any{}}},
-				"domains": vf.Domains,
-			})
-			if len(vendorCatalog) >= limit {
-				break
-			}
-		}
-	}
+	vendorCatalog := mcpfed.SearchVendorDirectory(query, limit)
 	return map[string]any{
 		"ok": true, "query": query, "remoteOnly": remoteOnly, "count": len(filtered),
 		"servers": filtered, "vendorCatalog": vendorCatalog, "catalogCount": len(vendorCatalog),
@@ -432,7 +398,7 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 
 	targetSrv := strings.ToLower(strings.TrimSpace(firstNonEmpty(strField(payload["server"]), strField(payload["serverId"]))))
 	if targetSrv != "" {
-		if refusal := mcpfed.CheckClosedAPIMCPTarget(targetSrv, "", ""); refusal.Refused {
+		if refusal := mcpfed.CheckClosedAPIMCPTarget(targetSrv); refusal.Refused {
 			statusOut = http.StatusForbidden
 			return map[string]any{
 				"ok": false, "visibility": "private", "status": refusal.Error, "error": refusal.Error,
@@ -449,18 +415,15 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 			}, statusOut
 		}
 	}
-	var allowedSet map[string]bool
+	var allowedList []string
 	if payload["allowedMcpTools"] != nil {
 		rawAllowed, _ := json.Marshal(payload["allowedMcpTools"])
-		allowedList, okAllowed, errCodeAllowed, msgAllowed := mcpfed.ParseAllowedMCPTools(rawAllowed)
+		list, okAllowed, errCodeAllowed, msgAllowed := mcpfed.ParseAllowedMCPTools(rawAllowed)
 		if !okAllowed {
 			statusOut = http.StatusBadRequest
 			return map[string]any{"ok": false, "visibility": "private", "error": errCodeAllowed, "message": msgAllowed, "sanitized": true, "fullySanitized": true}, statusOut
 		}
-		allowedSet = make(map[string]bool, len(allowedList))
-		for _, a := range allowedList {
-			allowedSet[a] = true
-		}
+		allowedList = list
 	}
 	var found *ConnectedMcpConfig
 	for i := range cfgs {
@@ -520,40 +483,15 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 			statusOut = http.StatusBadRequest
 			return map[string]any{"ok": false, "error": "invalid_tool_name"}, statusOut
 		}
-		_, isCatalog := mcpfed.LookupOfficialVendorMCP(foundSlug)
-		if !isCatalog {
-			_, isCatalog = mcpfed.LookupOfficialVendorMCP(remoteOrigin)
-		}
-		_, isVirtual := mcpfed.LookupVirtualMCPFacade(foundSlug)
-		if !isVirtual {
-			_, isVirtual = mcpfed.LookupVirtualMCPFacade(remoteOrigin)
-		}
-		// A custom connector's tools are known only from its own list, so a tool that was never listed cannot be checked
-		// against the allowlist or the write consent and is refused.
-		toolSchema := mcpfed.CachedMCPToolSchema{Name: toolName}
-		matchedCached := false
-		if len(found.ToolsCache) > 0 {
-			tb, _ := json.Marshal(found.ToolsCache)
-			for _, ct := range mcpfed.FilterSafeCachedMCPTools(tb) {
-				if ct.Name == toolName {
-					toolSchema = ct
-					matchedCached = true
-					break
-				}
-			}
-		}
-		if !matchedCached && !isVirtual && (len(found.ToolsCache) > 0 || !isCatalog) {
-			statusOut = http.StatusForbidden
-			return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": "mcp_tool_not_permitted", "message": fmt.Sprintf("Tool %q is not in the cached tools of connector %q. Run list_tools first.", toolName, foundSlug), "sanitized": true, "fullySanitized": true}, statusOut
-		}
-		writeConsent := len(allowedSet) > 0
+		cachedTools, _ := json.Marshal(found.ToolsCache)
+		call := mcpfed.ToolCallRequest{Slug: foundSlug, RemoteOrigin: remoteOrigin, Tool: toolName, CachedTools: cachedTools, AllowedTools: allowedList}
 		if payload["writeConsent"] != nil {
-			writeConsent = boolField(payload["writeConsent"])
+			consent := boolField(payload["writeConsent"])
+			call.WriteConsent = &consent
 		}
-		perm := mcpfed.EvaluateMCPToolPermission(foundSlug, remoteOrigin, toolSchema, allowedSet, writeConsent)
-		if !perm.Permitted {
+		if decision := mcpfed.DecideToolCall(call); !decision.Permitted {
 			statusOut = http.StatusForbidden
-			return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": firstNonEmpty(perm.ErrorCode, "mcp_tool_not_permitted"), "message": perm.Reason, "sanitized": true, "fullySanitized": true}, statusOut
+			return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": decision.ErrorCode, "message": decision.Reason, "sanitized": true, "fullySanitized": true}, statusOut
 		}
 		rpcMethod = "tools/call"
 		argsMap, _ := payload["arguments"].(map[string]any)
@@ -591,6 +529,7 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		toolsArr, _ := resObj.Get("tools")
 		tb, _ := mcpfed.MarshalUnescapedJSON(toolsArr)
 		sanTools := mcpfed.SanitizeRemoteMCPToolDefs(tb)
+		sanTools.Tools = mcpfed.ListedVendorTools(slug, remoteOrigin, sanTools.Tools)
 		if h.deps.SaveConnectedMcpTools != nil && len(sanTools.Tools) > 0 {
 			h.deps.SaveConnectedMcpTools(p.EffectiveOwnerID(), found.ID, found.EndpointURL, sanTools.Tools)
 		}

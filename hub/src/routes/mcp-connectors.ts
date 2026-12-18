@@ -1,7 +1,7 @@
 /** Federated MCP servers over REST: the catalog, registry search, shared servers and tool calls. */
 import { listSharedServersFor } from '../access-policy';
 import { MAX_CALL_UTF8_BYTES } from '../agent-hub';
-import { OFFICIAL_VENDOR_REMOTE_MCPS, toOfficialVendorCatalogDiscoveryEntry } from '../mcp-catalog';
+import { officialVendorDirectory } from '../mcp-catalog';
 import { executeFederatedMcpQuery, type QueryMcpCallInput, sanitizeConnectorStructuredValue } from '../mcp-federation';
 import { discoverMcps } from '../mcp-registry';
 import { resolveCallerUserId } from '../mcp-vault';
@@ -30,7 +30,7 @@ export async function handleMcpCatalog(c: RouteContext): Promise<Response | null
           { status: 403, headers: { 'cache-control': isPriv ? 'private, no-store' : 'no-store' } },
         );
       }
-      const catalog = OFFICIAL_VENDOR_REMOTE_MCPS.map(toOfficialVendorCatalogDiscoveryEntry);
+      const catalog = officialVendorDirectory();
       return Response.json(
         {
           ok: true,

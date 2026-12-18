@@ -505,6 +505,15 @@ func lowercasePercentHex(s string) string {
 	return b.String()
 }
 
+// JavaScript's encodeURIComponent and encodeURI leave more characters as they are than Go's escaping does.
+var (
+	encodeURIComponentKeeps = strings.NewReplacer("%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")
+	encodeURIKeeps          = strings.NewReplacer(
+		"%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*", "%3B", ";", "%2C", ",", "%2F", "/", "%3F", "?",
+		"%3A", ":", "%40", "@", "%26", "&", "%3D", "=", "%2B", "+", "%24", "$", "%23", "#",
+	)
+)
+
 func appendSecretVariants(seen map[string]bool, out *[]string, rawVal string) {
 	trimmed := strings.TrimSpace(rawVal)
 	if utf16Len(trimmed) < 4 {
@@ -521,6 +530,10 @@ func appendSecretVariants(seen map[string]bool, out *[]string, rawVal string) {
 		lowercasePercentHex(uriCompEsc),
 		pathEsc,
 		lowercasePercentHex(pathEsc),
+		encodeURIComponentKeeps.Replace(uriCompEsc),
+		lowercasePercentHex(encodeURIComponentKeeps.Replace(uriCompEsc)),
+		encodeURIKeeps.Replace(uriCompEsc),
+		lowercasePercentHex(encodeURIKeeps.Replace(uriCompEsc)),
 	}
 	for _, c := range candidates {
 		if utf16Len(c) >= 4 && !seen[c] {

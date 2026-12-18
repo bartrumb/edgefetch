@@ -8,15 +8,13 @@
 
 import {
   classifyClosedApiMcpTarget,
-  evaluateVendorMcpToolPolicy,
+  decideToolCall,
   filterVendorListedTools,
-  lookupOfficialVendorMcp,
 } from './mcp-catalog';
 import { isCommunityMcpBlocked, isJsonDepthWithinLimit, isSafePublicHttpsUrl } from './mcp-registry';
 import {
   buildMaskedAuthSummary,
   filterSafeCachedMcpTools,
-  isCachedMcpToolPermitted,
   isSafeMcpIdentifier,
   isValidMcpConnectorSlug,
   parseAllowedMcpTools,
@@ -29,7 +27,7 @@ import {
   type StoredMcpServerRow,
   type VaultSecretPayload,
 } from './mcp-vault';
-import { executeVirtualMcpRestCall, isVirtualMcpRestMode, lookupVirtualOAuthMcp } from './mcp-virtual';
+import { executeVirtualMcpRestCall, virtualServerForRow } from './mcp-virtual';
 import {
   listCallableServersForCaller,
   listSharedServersFor,
@@ -2356,21 +2354,16 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
   }
 
   // Virtual OAuth MCP direct REST API mode (e.g., Strava /api/v3, Trailforks, Garmin Connect wellness REST)
-  if (isVirtualMcpRestMode(serverRow)) {
+  const virtualServer = virtualServerForRow(serverRow);
+  if (virtualServer) {
     const vAction = action;
     const vToolName = typeof params.input.tool === 'string' ? params.input.tool.trim() : '';
     const vArgs =
       params.input.arguments && typeof params.input.arguments === 'object' && !Array.isArray(params.input.arguments)
         ? params.input.arguments
         : {};
-    const virtualDef =
-      lookupVirtualOAuthMcp(serverRow.slug) ??
-      lookupVirtualOAuthMcp(serverRow.remoteOrigin) ??
-      lookupVirtualOAuthMcp(serverRow.remoteUrl);
     const isVirtualReadOnly =
-      vAction === 'call_tool' &&
-      Boolean(virtualDef?.readOnlyTools.includes(vToolName)) &&
-      !virtualDef?.writeTools.includes(vToolName);
+      vAction === 'call_tool' && virtualServer.tools.some((t) => t.name === vToolName && t.readOnlyHint === true);
 
     let vCacheKey: string | null = null;
     if (isVirtualReadOnly) {
@@ -2392,18 +2385,17 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
       const rawOut = await executeVirtualMcpRestCall({
         userId: params.userId,
         serverRow,
+        server: virtualServer,
         action: vAction,
-        ...(vToolName ? { toolName: vToolName } : {}),
+        toolName: vToolName,
         arguments: vArgs,
-        allowedMcpTools: [...effectiveAllowedTools],
+        allowedMcpTools: effectiveAllowedTools,
         ...(params.input.writeConsent !== undefined ? { writeConsent: params.input.writeConsent } : {}),
-        vaultStore: params.vaultStore,
         vaultMasterKey: params.vaultMasterKey,
         apiKeyVaultStore: params.apiKeyVaultStore,
         fetchFn,
         selfHost: params.selfHost,
         timeoutMs: params.timeoutMs,
-        now,
       });
       return postScrubCallOutput(rawOut, extraSecrets);
     };
@@ -2646,15 +2638,12 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
       };
     }
 
-    const safeCachedTools = filterSafeCachedMcpTools(serverRow.cachedTools);
-    const cachedTool = safeCachedTools.find((t) => t.name === toolName);
-    const vendorEntry = lookupOfficialVendorMcp(serverRow.slug) ?? lookupOfficialVendorMcp(serverRow.remoteOrigin);
-    const virtualEntry =
-      lookupVirtualOAuthMcp(serverRow.slug) ??
-      lookupVirtualOAuthMcp(serverRow.remoteOrigin) ??
-      lookupVirtualOAuthMcp(serverRow.remoteUrl);
-
-    if (!cachedTool && (serverRow.cachedTools.length > 0 || (!vendorEntry && !virtualEntry))) {
+    const decision = decideToolCall(serverRow, {
+      tool: toolName,
+      allowedTools: effectiveAllowedTools,
+      ...(params.input.writeConsent !== undefined ? { writeConsent: params.input.writeConsent } : {}),
+    });
+    if (!decision.permitted) {
       return {
         status: 403,
         body: {
@@ -2662,53 +2651,9 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
           visibility: 'private',
           server: serverRow.slug,
           tool: toolName,
-          error: 'mcp_tool_not_permitted',
-          message: `Tool "${toolName}" is not in cached tools for connector "${serverRow.slug}". Run list_tools first.`,
-          sanitized: true,
-          fullySanitized: true,
-        },
-      };
-    }
-
-    const effectiveToolMeta: CachedMcpToolSchema = cachedTool ?? {
-      name: toolName,
-      readOnlyHint: Boolean(
-        vendorEntry?.readOnlyTools.includes(toolName) || virtualEntry?.readOnlyTools.includes(toolName),
-      ),
-      destructiveHint: false,
-      inputSchema: { type: 'object' },
-    };
-
-    const vendorPolicy = evaluateVendorMcpToolPolicy({
-      slug: serverRow.slug,
-      remoteOrigin: serverRow.remoteOrigin,
-      remoteUrl: serverRow.remoteUrl,
-      toolName,
-      toolMeta: effectiveToolMeta,
-      allowedMcpTools: effectiveAllowedTools,
-      writeConsent: params.input.writeConsent,
-    });
-    const wasmPermitted = isCachedMcpToolPermitted(
-      serverRow.slug,
-      effectiveToolMeta,
-      effectiveAllowedTools,
-      serverRow.remoteOrigin,
-      params.input.writeConsent,
-    );
-
-    if (!vendorPolicy.permitted || !wasmPermitted) {
-      return {
-        status: vendorPolicy.permitted ? 403 : vendorPolicy.status,
-        body: {
-          ok: false,
-          visibility: 'private',
-          server: serverRow.slug,
-          tool: toolName,
-          error: vendorPolicy.error ?? 'mcp_tool_not_permitted',
-          message:
-            vendorPolicy.reason ??
-            `Tool "${serverRow.slug}/${toolName}" requires readOnlyHint=true and destructiveHint!=true unless explicitly allow-listed via allowedMcpTools as "${serverRow.slug}/${toolName}".`,
-          ...(vendorPolicy.readOnlyOnly ? { readOnlyOnly: true } : {}),
+          error: decision.errorCode ?? 'mcp_tool_not_permitted',
+          message: decision.reason ?? 'The tool call is not permitted.',
+          ...(decision.readOnlyOnly ? { readOnlyOnly: true } : {}),
           sanitized: true,
           fullySanitized: true,
         },
@@ -2720,14 +2665,8 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
         ? params.input.arguments
         : {};
 
-    const isReadOnlyCall =
-      effectiveToolMeta.readOnlyHint === true &&
-      effectiveToolMeta.destructiveHint !== true &&
-      !vendorEntry?.writeTools.includes(toolName) &&
-      !virtualEntry?.writeTools.includes(toolName);
-
     let callCacheKey: string | null = null;
-    if (isReadOnlyCall) {
+    if (decision.readOnly) {
       callCacheKey = await computeFederatedCallCacheKeyHash({
         userId: userKey,
         serverSlug: serverRow.slug,
@@ -2926,7 +2865,7 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
 
       const scrubbedOut = postScrubCallOutput(finalOut, extraSecrets, activeSecret);
       if (
-        isReadOnlyCall &&
+        decision.readOnly &&
         callCacheKey &&
         scrubbedOut.status === 200 &&
         scrubbedOut.body.ok === true &&
@@ -2951,7 +2890,7 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
               'mcp.server': serverRow.slug,
               'mcp.tool': toolName,
               'mcp.transport': serverRow.transport,
-              'mcp.read_only': isReadOnlyCall,
+              'mcp.read_only': decision.readOnly,
               'mcp.refresh': Boolean(params.input.refresh),
             },
           },

@@ -288,7 +288,7 @@ func EvaluateMCPToolPermission(
 	writeConsent bool,
 ) VendorToolPolicyResult {
 	cleanSlug := strings.ToLower(strings.TrimSpace(slug))
-	if refusal := CheckClosedAPIMCPTarget(cleanSlug, "", remoteOrigin); refusal.Refused {
+	if refusal := CheckClosedAPIMCPTarget(cleanSlug, remoteOrigin); refusal.Refused {
 		return VendorToolPolicyResult{
 			Permitted: false,
 			ErrorCode: refusal.Error,
@@ -320,13 +320,13 @@ func EvaluateMCPToolPermission(
 			effectiveAllowed[facade.ServerID+"/"+tool.Name] = true
 		}
 		vres := EvaluateVirtualMCPToolPolicy(facade.ServerID, tool.Name, effectiveAllowed, writeConsent)
-		if vres.Permitted && tool.DestructiveHint != nil && *tool.DestructiveHint {
+		if vres.Permitted && !isReadOnlyByHints(tool) {
 			hasConsent := effectiveAllowed[facade.ServerID+"/"+tool.Name] && writeConsent
 			if !hasConsent {
 				return VendorToolPolicyResult{
 					Permitted:            false,
 					ErrorCode:            "mcp_tool_not_permitted",
-					Reason:               fmt.Sprintf("destructive tool %q on virtual MCP %q requires explicit consent", tool.Name, facade.ServerID),
+					Reason:               fmt.Sprintf("tool %q on virtual MCP %q is not declared read-only and requires explicit consent", tool.Name, facade.ServerID),
 					RequiresWriteConsent: true,
 					MatchedVendor:        facade.ServerID,
 				}

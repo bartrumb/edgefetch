@@ -287,6 +287,82 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"permitted": mcpfed.IsCachedMCPToolPermitted(p.ServerSlug, p.Tool, allowedSet)}, true, nil
 
+	case "mcp_vendor_directory":
+		var p struct {
+			Query        string `json:"query"`
+			Limit        int    `json:"limit"`
+			OfficialOnly bool   `json:"officialOnly"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		if p.OfficialOnly {
+			return map[string]any{"entries": mcpfed.OfficialVendorDirectory()}, true, nil
+		}
+		return map[string]any{"entries": mcpfed.SearchVendorDirectory(p.Query, p.Limit)}, true, nil
+
+	case "mcp_closed_api":
+		var p struct {
+			Identifiers []string `json:"identifiers"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return mcpfed.CheckClosedAPIMCPTarget(p.Identifiers...), true, nil
+
+	case "mcp_listed_tools":
+		var p struct {
+			Slug         string                       `json:"slug"`
+			RemoteOrigin string                       `json:"remoteOrigin"`
+			Tools        []mcpfed.CachedMCPToolSchema `json:"tools"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"tools": mcpfed.ListedVendorTools(p.Slug, p.RemoteOrigin, p.Tools)}, true, nil
+
+	case "mcp_decide_tool_call":
+		var p mcpfed.ToolCallRequest
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return mcpfed.DecideToolCall(p), true, nil
+
+	case "mcp_virtual_server":
+		var p struct {
+			Slug        string `json:"slug"`
+			RemoteURL   string `json:"remoteUrl"`
+			CachedTools int    `json:"cachedTools"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		server, ok := mcpfed.VirtualServerForRow(p.Slug, p.RemoteURL, p.CachedTools)
+		if !ok {
+			return map[string]any{"server": nil}, true, nil
+		}
+		return map[string]any{"server": server}, true, nil
+
+	case "mcp_virtual_plan":
+		var p mcpfed.VirtualCallRequest
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return mcpfed.PlanVirtualCall(p), true, nil
+
+	case "mcp_virtual_credential":
+		var p struct {
+			Secret json.RawMessage `json:"secret"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		credential, ok := mcpfed.RESTCredentialFor(decodeOptionalVaultSecret(p.Secret))
+		if !ok {
+			return map[string]any{"credential": nil}, true, nil
+		}
+		return map[string]any{"credential": credential}, true, nil
+
 	case "mcp_vault_resolve_user_id":
 		var p struct {
 			UserID    string `json:"userId"`
@@ -771,6 +847,25 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 		status, body := mcpfed.SanitizeCallToolRPCResponseWithExtra(
 			rpcObj, m.ServerSlug, m.ServerName, m.RemoteOrigin, m.ToolName,
 			m.SanitizeBaseURL, m.SelfHost, m.TokenRefreshed, decodeOptionalVaultSecret(m.ActiveSecret), m.ExtraSecrets...,
+		)
+		return map[string]any{"status": status, "body": body}, true, nil
+
+	case "mcp_virtual_sanitize_answer":
+		var m struct {
+			ServerSlug   string          `json:"serverSlug"`
+			ServerName   string          `json:"serverName"`
+			RemoteOrigin string          `json:"remoteOrigin"`
+			ToolName     string          `json:"toolName"`
+			SelfHost     string          `json:"selfHost"`
+			Secret       json.RawMessage `json:"secret"`
+			ExtraSecrets []string        `json:"extraSecrets"`
+		}
+		if err := json.Unmarshal(meta, &m); err != nil {
+			return nil, true, err
+		}
+		status, body := mcpfed.SanitizeVirtualRESTAnswer(
+			rawStr, m.ServerSlug, m.ServerName, m.RemoteOrigin, m.ToolName, m.SelfHost,
+			decodeOptionalVaultSecret(m.Secret), m.ExtraSecrets...,
 		)
 		return map[string]any{"status": status, "body": body}, true, nil
 

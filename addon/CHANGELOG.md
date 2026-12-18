@@ -41,6 +41,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`agent` runs the same code on both hubs.** The self-hosted hub now reads several pages at once, uses the `threadId` of an
   earlier run, shows the model the parts of a page that matter for the question, ends with an answer when a run reaches
   its limits, and sends the same progress events. It keeps no pages of private runs.
+- **Both hubs apply the same rules to tools of connected MCP servers.** A tool that does not say whether it only reads
+  now needs your consent on either hub, and the self-hosted hub lists only the read-only tools of a vendor that is limited
+  to reading.
+- **The Strava, Trailforks and Garmin Connect tools show the arguments they take** and use all of them. `page`, `region`,
+  `rows` and time ranges used to be dropped. A Garmin route ID that is not valid is now an error.
 - **Adapter files describe a site with rules, not with names of built-in Go code.** `jsonMode`, `textMode`, `commerceMode`,
   `icimsPortal` and `pathParam` under `extract` are gone; a file of your own that has one is refused with the field's name.
 - **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and

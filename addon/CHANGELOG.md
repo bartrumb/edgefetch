@@ -9,6 +9,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   one you probably meant, and `edgefetch` with no arguments or settings shows the help. These used to end in a JSON error
   about server security. When a site refuses a page, the message now says why and what to try.
   Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
+- **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
+  client, including the keys of other servers.
+- **Plain output starts with the page title** when the page has no main heading of its own.
 
 ### Fixed
 - **`edgefetch crawl` reads more than ten pages of a level.** It dropped the others without a word, so `--limit=50` rarely

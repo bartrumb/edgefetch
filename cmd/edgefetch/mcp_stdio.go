@@ -747,7 +747,16 @@ func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Wri
 		}
 
 		if dryRun {
-			_, _ = fmt.Fprintf(stdout, "# %s (%s)\n%s", t.client, t.path, string(outBytes))
+			// Show only our own entry: the rest of the file can hold other servers' keys.
+			added := []byte(upsertCodexTomlMCP("", exePath, enableDevTelemetry))
+			if t.format != "toml" {
+				added, _ = json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"edgefetch": entry}}, "", "  ")
+			}
+			verb := "create"
+			if readErr == nil {
+				verb = "add to"
+			}
+			_, _ = fmt.Fprintf(stdout, "%s: would %s %s\n%s\n\n", t.client, verb, t.path, bytes.TrimSpace(added))
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(t.path), 0o755); err != nil {

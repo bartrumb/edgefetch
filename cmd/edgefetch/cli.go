@@ -685,7 +685,7 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		return 1
 	}
 
-	out := res.Markdown
+	out := withTitle(res.Title, res.Markdown)
 	if out == "" {
 		out = res.Text
 	}
@@ -694,6 +694,15 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 	}
 	_, _ = fmt.Fprintln(stdout, strings.TrimSpace(out))
 	return 0
+}
+
+// withTitle puts the page title above Markdown that has no top-level heading, so that plain output names the page.
+func withTitle(title, markdown string) string {
+	title = extract.SanitizePlainMetadataText(title, 300)
+	if title == "" || markdown == "" || strings.Contains("\n"+markdown, "\n# ") {
+		return markdown
+	}
+	return "# " + title + "\n\n" + markdown
 }
 
 // failureHint explains in plain words why a page could not be read, and what can be done about it.

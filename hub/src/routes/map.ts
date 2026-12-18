@@ -8,6 +8,7 @@ import {
 } from '../map-crawl';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
+import { answerOnNode } from '../node-processing';
 import { readBodyTextCapped } from '../safe-input';
 import {
   buildSessionCookieRejectedBody,
@@ -20,7 +21,7 @@ import type { RouteContext } from './context';
 import { userQuotaExceededResponse } from './quotas';
 
 export async function handleMap(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch } = c;
+  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, rotatedShardNames, hubShard } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/map') {
     return withRouteSpan('edgefetch.map', {}, async () => {
@@ -81,6 +82,11 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
         );
       }
       try {
+        const onNode = await answerOnNode({
+          env, request, url, payload: payload as unknown as Record<string, unknown>, callerUserId,
+          shards: () => rotatedShardNames().map((n) => hubShard(n)),
+        });
+        if (onNode) return onNode;
         const out = await executeMapCall({
           payload,
           executeHubFetch,

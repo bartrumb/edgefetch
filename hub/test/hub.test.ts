@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { nodeProcessingEnabled, scrapeNeedsHub } from '../src/node-processing.ts';
+import { nodeProcessingEnabled, requestNeedsHub } from '../src/node-processing.ts';
 import { gzipSync } from 'node:zlib';
 import { readRouteSources } from './helpers/route-sources';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
@@ -14091,17 +14091,19 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   assert.match(atob(timedOut!.reply.bodyB64!), /relay_timeout/);
 });
 
-test('node processing: off unless NODE_PROCESSING=on; only owner-level scrapes with no hub-only fields leave the hub', () => {
+test('node processing: off unless NODE_PROCESSING=on; only owner-level requests with no hub-only fields leave the hub', () => {
   assert.equal(nodeProcessingEnabled({}), false);
   assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: 'off' }), false);
   for (const v of ['on', 'ON', '1', 'true', 'yes']) assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: v }), true, v);
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/' }, 'owner'), null);
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/' }, 'gh_101'), 'member_caller');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', preferMcp: true }, 'owner'), 'hub_only_field:preferMcp');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', preferMcp: false }, 'owner'), null);
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }, 'owner'), 'hub_only_field:collectionId');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }, 'owner'), 'hub_only_field:allowedMcpTools');
-  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', visibility: 'private' }, 'owner'), 'private_visibility');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/' }, 'owner'), null);
+  assert.equal(requestNeedsHub({ url: 'https://example.com/' }, 'gh_101'), 'member_caller');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: true }, 'owner'), 'hub_only_field:preferMcp');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', preferMcp: false }, 'owner'), null);
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }, 'owner'), 'hub_only_field:collectionId');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }, 'owner'), 'hub_only_field:allowedMcpTools');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', visibility: 'private' }, 'owner'), 'private_visibility');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }, 'owner'), 'hub_only_field:site');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', cookies: 'a=b' }, 'owner'), 'caller_cookies');
 });
 
 test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects and DO hibernation', async () => {

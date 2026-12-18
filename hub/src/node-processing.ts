@@ -4,12 +4,13 @@
  * with the Go hub built into every node since v2.8.37 (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`), so the
  * extraction runs once, in Go, on the node.
  *
- * Phase 1 forwards only requests a node can answer completely on its own:
+ * `/v1/scrape`, `/v1/extract` and `/v1/map` are handed over, when a node can answer the request completely on its own:
  * - owner-level callers (CALLER_TOKEN, named caller keys, the owner's OAuth): a node's built-in hub acts as the owner;
- * - no hub-only features (connected MCP servers, hub collections, private visibility).
+ * - no hub-only features (connected MCP servers, hub collections, private visibility, a node chosen by the caller).
  * Everything else, and every request while no node can take it, is processed on the hub exactly as before.
  */
 import { buildRelayRequest, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { findCallerCookieRejection } from './storage';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
@@ -21,17 +22,18 @@ export function nodeProcessingEnabled(env: { NODE_PROCESSING?: string }): boolea
   return raw === 'on' || raw === '1' || raw === 'true' || raw === 'yes';
 }
 
-/** Payload fields that need the Cloudflare hub itself (its MCP vault, D1 collections or per-user storage). */
-const HUB_ONLY_SCRAPE_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId'] as const;
+/** Payload fields that need the Cloudflare hub itself (its MCP vault, D1 collections or choice of node). */
+const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId', 'site'] as const;
 
-/** Why a scrape must stay on the hub, or null when a node can answer it on its own. */
-export function scrapeNeedsHub(payload: Record<string, unknown>, callerUserId: string): string | null {
+/** Why a request must stay on the hub, or null when a node can answer it on its own. */
+export function requestNeedsHub(payload: Record<string, unknown>, callerUserId: string): string | null {
   if (callerUserId !== 'owner') return 'member_caller';
   if (payload.respectRobots === false || payload.robots === false) return 'robots_bypass_policy';
-  for (const f of HUB_ONLY_SCRAPE_FIELDS) {
+  for (const f of HUB_ONLY_FIELDS) {
     if (payload[f] !== undefined && payload[f] !== false) return `hub_only_field:${f}`;
   }
   if (payload.visibility === 'private') return 'private_visibility';
+  if (findCallerCookieRejection(payload).rejected) return 'caller_cookies'; // the hub refuses these
   return null;
 }
 
@@ -39,7 +41,7 @@ export function scrapeNeedsHub(payload: Record<string, unknown>, callerUserId: s
  * Sends the (already authenticated, already validated) request to a node. Tries each hub shard in turn, since nodes
  * connect to one shard each. Returns null when no node took it, so the caller processes on the hub.
  */
-export async function processOnNode(params: {
+async function processOnNode(params: {
   shards: NodeRelayStub[];
   url: URL;
   method: string;
@@ -71,4 +73,26 @@ export async function processOnNode(params: {
     return new Response(res.body, { status: res.status, headers });
   }
   return null;
+}
+
+/**
+ * Answers an API request on a node. Returns null when the switch is off, the request needs the hub or no node took it,
+ * and the caller then processes it here.
+ */
+export async function answerOnNode(params: {
+  env: { NODE_PROCESSING?: string };
+  request: Request;
+  url: URL;
+  payload: Record<string, unknown>;
+  callerUserId: string;
+  shards: () => NodeRelayStub[];
+}): Promise<Response | null> {
+  const { env, request, url, payload, callerUserId } = params;
+  if (!nodeProcessingEnabled(env) || requestNeedsHub(payload, callerUserId) !== null) return null;
+  const headers = new Headers({ 'content-type': 'application/json' });
+  for (const h of ['accept', 'traceparent', 'tracestate']) {
+    const v = request.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  return processOnNode({ shards: params.shards(), url, method: 'POST', headers, bodyText: JSON.stringify(payload) });
 }

@@ -690,7 +690,7 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
   }
 });
 
-test('node processing: with NODE_PROCESSING=on an owner scrape is answered by a 2.8.37+ node through /agent/relay-reply', async () => {
+test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps are answered by a 2.8.37+ node through /agent/relay-reply', async () => {
   const h = await setup();
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
@@ -736,6 +736,26 @@ test('node processing: with NODE_PROCESSING=on an owner scrape is answered by a 
     const sentBody = JSON.parse(atob(env.bodyB64!)) as Record<string, unknown>;
     assert.equal(sentBody.url, 'https://example.com/');
     assert.ok(!('interact' in sentBody), 'smuggled fields are stripped before forwarding');
+
+    for (const [path, payload] of [
+      ['/v1/extract', { urls: ['https://example.com/'], query: 'anything' }],
+      ['/v1/map', { url: 'https://example.com/' }],
+    ] as const) {
+      const send = (body: Record<string, unknown>) =>
+        h.call(path, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const answered = await send(payload);
+      assert.equal(answered.headers.get('x-edgefetch-processing'), 'node', path);
+      assert.deepEqual(await answered.json(), nodeAnswer, path);
+      assert.equal(relayed.at(-1)!.relay.path, path);
+      const before = relayed.length;
+      const withCookies = await send({ ...payload, cookies: 'session=1' });
+      assert.equal(withCookies.status, 400, `${path} refuses caller cookies`);
+      assert.equal(relayed.length, before, `${path} with caller cookies never reaches a node`);
+    }
 
     const wrong = await Promise.all(wrongReplies);
     for (const w of wrong) assert.equal(w.status, 404, 'only the right node with the right nonce can answer');

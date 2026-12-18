@@ -52,7 +52,9 @@ type twinCandidate struct {
 	notFoundText string
 	// trustsFinalURL checks a redirected feed URL for a document the node already formatted.
 	trustsFinalURL func(finalURL string) bool
-	format         func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
+	// format formats a twin body; headers are the response's (a storefront's priced currency, see
+	// extract.DeclarativeTwinMatch.WithResponseHeaders).
+	format func(rawBody, finalURL string, headers map[string]string) (title, desc, author, pub, md string, links []string, ok bool)
 }
 
 func resolveTwinCandidate(u string) (twinCandidate, bool) {
@@ -79,11 +81,11 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 			companionAccept:   twin.CompanionAccept,
 			companionMaxBytes: twin.CompanionMaxBytes,
 			kind:              twin.Kind,
-			format: func(rawBody, finalURL string) (string, string, string, string, string, []string, bool) {
+			format: func(rawBody, finalURL string, headers map[string]string) (string, string, string, string, string, []string, bool) {
 				if !twin.ValidateRedirectTarget(finalURL) {
 					return "", "", "", "", "", nil, false
 				}
-				doc, ok := twin.Format(rawBody)
+				doc, ok := twin.WithResponseHeaders(headers).Format(rawBody)
 				if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 					return "", "", "", "", "", nil, false
 				}
@@ -97,7 +99,7 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 			fetchURL: "https://" + wiki.Host + "/api/rest_v1/page/summary/" + wiki.EncodedTitle,
 			accept:   "application/json",
 			kind:     classify.KindJSON,
-			format: func(rawBody, finalURL string) (string, string, string, string, string, []string, bool) {
+			format: func(rawBody, finalURL string, _ map[string]string) (string, string, string, string, string, []string, bool) {
 				fu, fErr := url.Parse(finalURL)
 				if fErr != nil || fu.Scheme != "https" || !strings.EqualFold(fu.Hostname(), wiki.Host) {
 					return "", "", "", "", "", nil, false
@@ -269,7 +271,7 @@ func cloneStringMap(m map[string]string) map[string]string {
 // is accepted only from the adapter this hub resolved for the page.
 func formatTwinReply(cand twinCandidate, res crawl.Result, body, finalURL string) (title, desc, author, pub, md string, links []string, ok bool) {
 	if len(res.SiteDoc) == 0 {
-		return cand.format(body, finalURL)
+		return cand.format(body, finalURL, res.ResponseHeaders)
 	}
 	var doc extract.DeclarativeFormattedDoc
 	if res.SiteDocAdapter != cand.id || cand.trustsFinalURL == nil || !cand.trustsFinalURL(finalURL) || json.Unmarshal(res.SiteDoc, &doc) != nil {

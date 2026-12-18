@@ -1495,6 +1495,27 @@ dslV2:
                 op: truthy
               then: "1"
               else: ""
+        # The currency the store priced this response in, reported by the node from Shopify's cart_currency cookie.
+        prodCur:
+          template: "{currency}"
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              pattern: ^[A-Z]{3}$
+        prodCurPre:
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: prodCur
+                    op: truthy
+                  - var: prodCur
+                    op: notEquals
+                    value: USD
+              then: "{prodCur} "
+              else: $
         prodTitle:
           paths:
             - title
@@ -1790,6 +1811,9 @@ dslV2:
           - label: Tags
             template: "{pTagsDisplay}"
             whenVar: pTagsDisplay
+          - label: Currency
+            template: "{prodCur}"
+            whenVar: prodCur
         sections:
           - heading: Variants & Pricing
             arrayPath: validVars
@@ -1901,7 +1925,7 @@ dslV2:
               vPriceCell:
                 whenVars:
                   - vP2f
-                template: ${vP2f}
+                template: "{prodCurPre}{vP2f}"
                 default: "-"
               cNum:
                 paths:
@@ -1965,7 +1989,7 @@ dslV2:
               vCmpCell:
                 whenVars:
                   - vCmp2f
-                template: ${vCmp2f}
+                template: "{prodCurPre}{vCmp2f}"
                 default: "-"
               vAv:
                 paths:
@@ -2433,6 +2457,7 @@ dslV2:
                 keepEmpty: true
               currency:
                 type: string
+                template: "{prodCur}"
                 keepEmpty: true
               available:
                 type: bool
@@ -2611,6 +2636,8 @@ routes:
       fetchUrl: https://{host}/products/{handle}.js
       kind: json
       accept: application/json
+      forwardQueryParams:
+        - { name: country, charset: alnum, minLen: 2, maxLen: 2, transform: upper }
   - match:
       excludeHosts:
         - upway.co
@@ -2644,6 +2671,8 @@ routes:
       fetchUrl: https://{host}/products/{handle}.json
       kind: json
       accept: application/json
+      forwardQueryParams:
+        - { name: country, charset: alnum, minLen: 2, maxLen: 2, transform: upper }
   - match:
       hosts:
         - "*.myshopify.com"
@@ -2667,6 +2696,8 @@ routes:
       fetchUrl: https://{host}/collections/{handle}/products.json?limit=50
       kind: json
       accept: application/json
+      forwardQueryParams:
+        - { name: country, charset: alnum, minLen: 2, maxLen: 2, transform: upper }
       maxBytes: 4194304
 htmlRoutes:
   - id: shopify

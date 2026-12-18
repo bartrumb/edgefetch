@@ -174,6 +174,8 @@ export interface DeclarativeTwinSpec {
   overridePathIf?: DeclarativePathOverrideSpec;
   setQueryParams?: Record<string, string>;
   defaultQueryParams?: Record<string, string>;
+  /** Query parameters copied from the page URL onto a templated fetchUrl when valid (e.g. Shopify's `country`). */
+  forwardQueryParams?: Array<{ name: string; charset?: string; allowValues?: string[]; minLen?: number; maxLen?: number; transform?: string }>;
   kind: 'json' | 'text';
   accept: string;
   method?: 'GET' | 'POST';
@@ -1351,7 +1353,7 @@ function buildTwinFromResolvedWasm(
     ...(resolved.allowTruncatedStream ? { allowTruncatedStream: true } : {}),
     // Every twin, commerceMode included, formats in Go (DeclarativeTwinMatch.Format), so the Worker, the Go node and
     // the self-hosted Go hub return byte-identical documents for one URL.
-    formatTwin: (rawBody: string, originalUrl: string) => {
+    formatTwin: (rawBody: string, originalUrl: string, _htmlToMd?: unknown, responseHeaders?: Record<string, string>) => {
       const fmt = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
         'manifest_format_twin',
         {
@@ -1359,6 +1361,7 @@ function buildTwinFromResolvedWasm(
           url: reqUrl,
           origUrl: String(originalUrl || reqUrl),
           allowPageKeyTwins,
+          ...(responseHeaders && Object.keys(responseHeaders).length > 0 ? { responseHeaders } : {}),
         },
         String(rawBody ?? ''),
       );

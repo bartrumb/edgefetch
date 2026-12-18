@@ -810,7 +810,8 @@ const SCHEMA_KEYS = {
   splitOnSegment: new Set(['delimiter', 'leftParam', 'leftMinSegs', 'afterLiteral', 'rightParam', 'tailParam']),
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
-    'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept',
+    'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'forwardQueryParams',
+    'kind', 'accept',
     'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl', 'notFoundText', 'companion',
     'requires_page_key_opt_in', 'auth_mode',
   ]),
@@ -818,6 +819,7 @@ const SCHEMA_KEYS = {
     'official_api', 'recommended_mcp', 'handoff_adapter', 'allow_json_ld_fallback', 'reason', 'guidance',
   ]),
   overridePathIf: new Set(['matchPaths', 'newPath']),
+  forwardQueryParam: new Set(['name', 'charset', 'allowValues', 'minLen', 'maxLen', 'transform']),
   extract: new Set([
     'commerceMode', 'jsonMode', 'icimsPortal', 'textMode', 'pathParam', 'xml', 'jsonSource',
     'wrapRootArrayAs', 'unwrapFirstArrayElement', 'rootPath', 'rejectIfFieldTruthy',
@@ -1158,6 +1160,16 @@ function validateTwin(manifest, twin, ctxPath) {
   }
   if (twin.overridePathIf) {
     assertAllowedKeys(twin.overridePathIf, SCHEMA_KEYS.overridePathIf, `${ctxPath}.overridePathIf`);
+  }
+  if (twin.forwardQueryParams !== undefined) {
+    if (!Array.isArray(twin.forwardQueryParams)) throw new Error(`${ctxPath}.forwardQueryParams: must be an array`);
+    for (const [i, fq] of twin.forwardQueryParams.entries()) {
+      const at = `${ctxPath}.forwardQueryParams[${i}]`;
+      assertAllowedKeys(fq, SCHEMA_KEYS.forwardQueryParam, at);
+      if (typeof fq.name !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(fq.name)) throw new Error(`${at}.name: required query parameter name`);
+      assertOptionalEnum(fq.charset, VALID_CHARSET_SET, at, 'charset');
+      assertOptionalEnum(fq.transform, VALID_PARAM_TRANSFORM_SET, at, 'transform');
+    }
   }
   const fu = twin.fetchUrl;
   if (typeof fu !== 'string' || !fu.trim()) {

@@ -31,6 +31,18 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 		}
 		return map[string]any{"currency": cur}, true, nil
 
+	case "commerce_response_currency":
+		var m struct {
+			Headers map[string]string `json:"headers"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		if cur := extract.ResponseCurrency(m.Headers); cur != "" {
+			return map[string]any{"currency": cur}, true, nil
+		}
+		return map[string]any{"currency": nil}, true, nil
+
 	case "commerce_enrich_shopify_json":
 		var m struct {
 			ProductURL string `json:"productUrl"`

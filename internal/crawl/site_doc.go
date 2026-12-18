@@ -121,7 +121,11 @@ func spoolLargeBody(r Request, resp *http.Response, prefix []byte, store SetStor
 		}
 		return &spooledResult{bytes: size, set: set, text: text}, nil
 	}
-	id, doc := formatSiteFeed(*r.SiteDoc, r.URL, f, size)
+	var priced map[string]string
+	if cur := cartCurrencyFromSetCookie(resp.Header); cur != "" {
+		priced = map[string]string{CartCurrencyHeader: cur}
+	}
+	id, doc := formatSiteFeed(*r.SiteDoc, r.URL, f, size, priced)
 	if doc == nil {
 		return nil, nil
 	}
@@ -134,8 +138,9 @@ func spoolLargeBody(r Request, resp *http.Response, prefix []byte, store SetStor
 }
 
 // formatSiteFeed resolves the adapter for spec.PageURL and formats the feed fetched from feedURL. The adapter must
-// trust feedURL, so a caller cannot pair one site's page with another site's response.
-func formatSiteFeed(spec SiteDocSpec, feedURL string, feed io.Reader, size int64) (string, any) {
+// trust feedURL, so a caller cannot pair one site's page with another site's response. headers carries what the
+// adapter may read from the response (the storefront currency, see extract.DeclarativeTwinMatch.WithResponseHeaders).
+func formatSiteFeed(spec SiteDocSpec, feedURL string, feed io.Reader, size int64, headers map[string]string) (string, any) {
 	if spec.Source == "ats" {
 		ats := jobs.ResolveATSPreFetchSpec(spec.PageURL)
 		if ats == nil || !sameHTTPSHost(ats.FetchURL, feedURL) {
@@ -152,7 +157,7 @@ func formatSiteFeed(spec SiteDocSpec, feedURL string, feed io.Reader, size int64
 	if !ok || twin == nil || !twin.ValidateRedirectTarget(feedURL) {
 		return "", nil
 	}
-	if doc, ok := twin.FormatReader(feed, size); ok && doc != nil && strings.TrimSpace(doc.Markdown) != "" {
+	if doc, ok := twin.WithResponseHeaders(headers).FormatReader(feed, size); ok && doc != nil && strings.TrimSpace(doc.Markdown) != "" {
 		return twin.ID, doc
 	}
 	return "", nil

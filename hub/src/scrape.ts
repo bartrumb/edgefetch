@@ -37,6 +37,7 @@ import {
   decodeBase64ArchiveMagicPrefix,
   decodeBoundedGzipTsvFromBase64,
   decodeWireItemBodyText,
+  wireItemHeaders,
   evaluateTwinResponseRedirect,
   executeKeyedTwinOfficialFetch,
   fetchNostrRelayNip01Events,
@@ -53,6 +54,7 @@ import {
   enrichShopifyProductFromJson,
   enrichWooCommerceProductFromStoreApi,
   extractShopifyCurrencyFromHtml,
+  responseCurrency,
   extractWooCommerceCatalogHtml,
   formatMagento2RenderInfoJson,
   formatSfccProductVariationJson,
@@ -5273,7 +5275,7 @@ export async function executeScrapeCall(params: {
           twinBody = keyOut.body;
           twinItem = keyOut.item;
           if (twinBody.trim().length > 0) {
-            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd, wireItemHeaders(twinItem));
           }
         }
       } else if (
@@ -5407,7 +5409,7 @@ export async function executeScrapeCall(params: {
             // request (npm: zod's 4.18 MB packument). Treat that as no result, so fallbackFetchUrl below gets its turn
             // instead of the whole adapter failing as twin_exception.
             try {
-              formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+              formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd, wireItemHeaders(twinItem));
             } catch {
               formatted = null;
             }
@@ -5441,7 +5443,7 @@ export async function executeScrapeCall(params: {
           trustAdapterId: registryTwin.id,
         }).catch(() => null);
         if (fbReply && fbReply.body.trim()) {
-          const fbFmt = registryTwin.formatTwin(fbReply.body, normalizedUrl, htmlFragToMd);
+          const fbFmt = registryTwin.formatTwin(fbReply.body, normalizedUrl, htmlFragToMd, wireItemHeaders(fbReply.item));
           if (fbFmt && fbFmt.markdown.trim()) {
             formatted = fbFmt;
             twinItem = fbReply.item;
@@ -5489,7 +5491,9 @@ export async function executeScrapeCall(params: {
               companion: companionText,
             });
             const withCompanion =
-              merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
+              merged.merged && merged.body
+                ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd, wireItemHeaders(twinItem))
+                : null;
             if (withCompanion && withCompanion.markdown.trim()) {
               formatted = withCompanion;
               twinBody = merged.body!;
@@ -7694,7 +7698,12 @@ export async function executeScrapeCall(params: {
       text: ytWatchStaticMeta.markdown,
     };
   }
-  const fetchCommerceTwinBody = async (epUrl: string, tag: string, trustAdapterId?: string): Promise<string> => {
+  const fetchCommerceTwinBody = async (
+    epUrl: string,
+    tag: string,
+    trustAdapterId?: string,
+    onReply?: (item: Record<string, unknown>) => void,
+  ): Promise<string> => {
     const epRes = await executeHubFetch(
       target,
       JSON.stringify({
@@ -7717,6 +7726,7 @@ export async function executeScrapeCall(params: {
     const epParsed = JSON.parse(epRes.bodyText) as { results?: Array<Record<string, unknown>> };
     const epItem = epParsed.results?.[0];
     if (!epItem || !isTrustedTwinRedirectUrl(trustAdapterId, epUrl, epItem, selfHost)) return '';
+    if (epItem.outcome === 'ok') onReply?.(epItem);
     return epItem.outcome === 'ok' && typeof epItem.body === 'string' && epItem.bodyEncoding !== 'base64'
       ? epItem.body
       : '';
@@ -7737,10 +7747,16 @@ export async function executeScrapeCall(params: {
     isShopifyHtmlOrHeaders(rawBodyStr, readItemHeaders())
   ) {
     const htmlCurrency = extractShopifyCurrencyFromHtml(rawBodyStr);
+    // Price the twin in the currency its own response was served in (Shopify's cart_currency, reported by the node);
+    // the page's currency is the fallback for a node that does not report it.
+    let twinCurrency: string | null = null;
+    const noteTwinCurrency = (reply: Record<string, unknown>) => {
+      twinCurrency ??= responseCurrency(wireItemHeaders(reply));
+    };
     const shopTwin = resolveCustomDomainShopifyProductTwinUrl(finalUrl);
     if (shopTwin) {
       try {
-        const jsonBody = await fetchCommerceTwinBody(shopTwin.jsonUrl, 'shopify-product-json', undefined);
+        const jsonBody = await fetchCommerceTwinBody(shopTwin.jsonUrl, 'shopify-product-json', undefined, noteTwinCurrency);
         if (jsonBody.trim()) {
           let needsJsEnrich = true;
           try {
@@ -7762,7 +7778,7 @@ export async function executeScrapeCall(params: {
             rawJson: jsonBody,
             productUrl: finalUrl,
             htmlToMd: htmlFragToMd,
-            currency: htmlCurrency,
+            currency: twinCurrency ?? htmlCurrency,
             ...(jsBody.trim() ? { ajaxJsBody: jsBody } : {}),
           });
           if (customShopifyDoc) {
@@ -7770,13 +7786,13 @@ export async function executeScrapeCall(params: {
             customCommerceLiveTwin = true;
           }
         } else {
-          const jsBody = await fetchCommerceTwinBody(shopTwin.jsUrl, 'shopify-product-js', undefined).catch(() => '');
+          const jsBody = await fetchCommerceTwinBody(shopTwin.jsUrl, 'shopify-product-js', undefined, noteTwinCurrency).catch(() => '');
           if (jsBody.trim()) {
             customShopifyDoc = enrichShopifyProductFromJson({
               rawJson: jsBody,
               productUrl: finalUrl,
               htmlToMd: htmlFragToMd,
-              currency: htmlCurrency,
+              currency: twinCurrency ?? htmlCurrency,
               isAjaxJs: true,
             });
             if (customShopifyDoc) {
@@ -7792,11 +7808,11 @@ export async function executeScrapeCall(params: {
       const shopColTwin = resolveCustomDomainShopifyCollectionTwinUrl(finalUrl);
       if (shopColTwin) {
         try {
-          const jsonBody = await fetchCommerceTwinBody(shopColTwin.jsonUrl, 'shopify-collection-json', undefined);
+          const jsonBody = await fetchCommerceTwinBody(shopColTwin.jsonUrl, 'shopify-collection-json', undefined, noteTwinCurrency);
           if (jsonBody.trim()) {
             const formattedCol = formatShopifyProductsFeedTwin(jsonBody, finalUrl, {
               twinUrl: shopColTwin.jsonUrl,
-              currency: htmlCurrency,
+              currency: twinCurrency ?? htmlCurrency,
             });
             if (formattedCol && Array.isArray(formattedCol.records) && formattedCol.records.length > 0) {
               customShopifyDoc = formattedCol;

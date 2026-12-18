@@ -3107,7 +3107,7 @@ func FormatDeclarativeTwinByURLWithOptions(requestURL, rawBody, origURL string, 
 	if strings.TrimSpace(origURL) != "" {
 		m.origURL = strings.TrimSpace(origURL)
 	}
-	return m.Format(rawBody)
+	return m.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
 }
 
 // FormatYAMLFrontmatterCard parses YAML model/dataset card frontmatter (e.g. Hugging Face README.md) into a sanitized GFM metadata table + Markdown body.
@@ -3206,7 +3206,7 @@ func FormatTwinOnValidatedManifestWithOptions(m *DeclarativeAdapterManifest, req
 	if strings.TrimSpace(origURL) != "" {
 		tm.origURL = strings.TrimSpace(origURL)
 	}
-	return tm.Format(rawBody)
+	return tm.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
 }
 
 // FormatTwinOnManifest resolves and formats a twin body against an explicit DeclarativeAdapterManifest.
@@ -3223,7 +3223,7 @@ func FormatTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, requestURL, 
 	if strings.TrimSpace(origURL) != "" {
 		tm.origURL = strings.TrimSpace(origURL)
 	}
-	return tm.Format(rawBody)
+	return tm.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
 }
 
 // ExtractHTMLOnManifest executes HTMLRoutes against an explicit DeclarativeAdapterManifest.

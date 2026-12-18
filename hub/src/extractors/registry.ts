@@ -15,6 +15,7 @@ import {
   extractMagento2ProductHtml,
   extractSfccProductHtml,
   extractShopifyCurrencyFromHtml,
+  responseCurrency,
   extractShopware6ProductHtml,
   extractSquarespaceCommerceHtml,
   extractWooCommerceCatalogHtml,
@@ -83,6 +84,7 @@ export {
   extractMagento2ProductHtml,
   extractSfccProductHtml,
   extractShopifyCurrencyFromHtml,
+  responseCurrency,
   extractShopware6ProductHtml,
   extractSquarespaceCommerceHtml,
   extractWooCommerceCatalogHtml,
@@ -335,11 +337,11 @@ export function resolveSiteExtractorTwin(
         ? { companion: twin.companion }
         : { companion: undefined }),
       accept: normalizeTwinAcceptForGo(twin.kind, twin.accept),
-      formatTwin: (rawBody, originalUrl, htmlToMd) => {
+      formatTwin: (rawBody, originalUrl, htmlToMd, responseHeaders) => {
         const fmtRes = runAdapterSyncInBulkhead(
           adapterId,
-          (inp) => rawFormat(inp.rawBody, inp.originalUrl, inp.htmlToMd),
-          { rawBody, originalUrl, htmlToMd },
+          (inp) => rawFormat(inp.rawBody, inp.originalUrl, inp.htmlToMd, inp.responseHeaders),
+          { rawBody, originalUrl, htmlToMd, responseHeaders },
         );
         // Fault-isolated bulkhead: if an upstream JSON schema changes or adapter throws (including network attempts),
         // return null so EdgeFetch automatically falls back to standard HTML / JSON-LD / SSR / CDP extraction!

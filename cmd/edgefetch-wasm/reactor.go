@@ -750,6 +750,7 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			URL               string                              `json:"url"`
 			OrigURL           string                              `json:"origUrl"`
 			AllowPageKeyTwins *bool                               `json:"allowPageKeyTwins"`
+			ResponseHeaders   map[string]string                   `json:"responseHeaders"`
 		}
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
 			return nil, err
@@ -757,7 +758,7 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
-		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
+		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins, ResponseHeaders: p.ResponseHeaders}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
 		if p.AdapterID != "" {
@@ -1782,6 +1783,7 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			RawBody           string                              `json:"rawBody"`
 			OrigURL           string                              `json:"origUrl"`
 			AllowPageKeyTwins *bool                               `json:"allowPageKeyTwins"`
+			ResponseHeaders   map[string]string                   `json:"responseHeaders"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
@@ -1789,7 +1791,7 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
-		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
+		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins, ResponseHeaders: p.ResponseHeaders}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
 		if p.AdapterID != "" {

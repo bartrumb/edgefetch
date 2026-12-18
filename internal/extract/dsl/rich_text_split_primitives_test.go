@@ -7,7 +7,7 @@ import (
 	"unicode/utf16"
 )
 
-// PRIMITIVES-RFC P31-P34 runtime behaviour. Compile-time rules are covered by the shared
+// Runtime behaviour. Compile-time rules are covered by the shared
 // testdata/rich_text_split_primitives_validation_cases.json table (Go and hub).
 
 // richTextTestConverter stands in for the host's no-images HTML-to-Markdown converter: it records the largest

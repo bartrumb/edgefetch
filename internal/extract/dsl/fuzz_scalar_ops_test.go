@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLScalarOps drives the PRIMITIVES-RFC P2 scalar steps (`regex`, `math`, `joinNonEmpty`,
+// FuzzDSLScalarOps drives the scalar steps (`regex`, `math`, `joinNonEmpty`,
 // `urlEncode` / `urlDecode`) with arbitrary patterns, operands and inputs.
 // Invariants: nothing panics; every output stays within MaxScalarOutputBytes; `math` never emits NaN, Inf or
 // a value that does not parse back as a finite float; `decimals` output has exactly that many fraction

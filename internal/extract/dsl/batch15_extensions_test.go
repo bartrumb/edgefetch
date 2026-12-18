@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestSectionCollectLinkVarsSplitsJoinedFanOut covers the PRIMITIVES-RFC P5 section extension: a
+// TestSectionCollectLinkVarsSplitsJoinedFanOut covers the section extension: a
 // `collectLinkVars` item var that `join`s an `each` (or a `[*]` fan-out) contributes each joined item as its
 // own link, while a plain item var is still pushed whole.
 func TestSectionCollectLinkVarsSplitsJoinedFanOut(t *testing.T) {
@@ -52,7 +52,7 @@ func TestSectionCollectLinkVarsSplitsJoinedFanOut(t *testing.T) {
 	}
 }
 
-// TestConditionFieldTypes covers the PRIMITIVES-RFC P3 `fieldTypes` leaf option: a value of an unlisted JSON
+// TestConditionFieldTypes covers the `fieldTypes` leaf option: a value of an unlisted JSON
 // type (or a missing value) fails the leaf before `op` runs, and `not` negates the whole leaf.
 func TestConditionFieldTypes(t *testing.T) {
 	cases := []struct {

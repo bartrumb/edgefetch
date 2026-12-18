@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// PRIMITIVES-RFC P3 bounds for structured conditions.
+// Bounds for structured conditions.
 const (
 	MaxConditionDepth      = 3        // nesting levels of all/any groups below the root condition
 	MaxConditionLeaves     = 16       // comparison leaves per condition tree

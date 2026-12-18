@@ -223,7 +223,7 @@ export const DSL_V2_STEP_OPS = new Set([
 ]);
 
 export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array', 'objects', 'object', 'map']);
-// PRIMITIVES-RFC P1 `type: objects`, `type: object` & `type: map` bounds; mirrored by dsl.ValidateRecordTypeSpec (MaxRecordObjectFields,
+// `type: objects`, `type: object` & `type: map` bounds; mirrored by dsl.ValidateRecordTypeSpec (MaxRecordObjectFields,
 // MaxRecordObjectDepth, MaxRecordArrayItems, MaxRecordObjectKeyBytes, MaxRecordObjectCells, MaxRecordMapKeys,
 // MaxRecordMapExcludeKeys), pinned by hub/test/adapter-dsl-record-objects.test.ts & adapter-dsl-validation-cases.test.ts.
 export const DSL_V2_RECORD_OBJECT_LIMITS = {
@@ -237,7 +237,7 @@ export const DSL_V2_RECORD_OBJECT_LIMITS = {
   maxMapKeys: 64,
   maxMapExcludeKeys: 8,
 };
-// PRIMITIVES-RFC P2 bounds; mirrored by dsl.ValidateScalarStep (pinned by TestDSLV2ScalarOpsSchemaAndCompilerAgree).
+// Bounds; mirrored by dsl.ValidateScalarStep (pinned by TestDSLV2ScalarOpsSchemaAndCompilerAgree).
 export const DSL_V2_SCALAR_LIMITS = {
   regexPatternBytes: 512,
   regexToBytes: 256,
@@ -250,7 +250,7 @@ export const DSL_V2_SCALAR_LIMITS = {
   treeTextKeyBytes: 64,
 };
 export const DSL_V2_REGEX_MODES = new Set(['match', 'capture', 'replace', 'findAll']);
-// PRIMITIVES-RFC P14-P16 messages; equal to the Go constants in internal/extract/dsl (ops_scalar.go,
+// Messages; equal to the Go constants in internal/extract/dsl (ops_scalar.go,
 // small_primitives.go), pinned by hub/test/adapter-dsl-small-primitives.test.ts.
 export const DSL_V2_SMALL_PRIMITIVE_ERRORS = Object.freeze({
   findAllLimit: 'must be 0..4096',
@@ -272,7 +272,7 @@ export const DSL_V2_URL_SLUG_STOP_WORDS = Object.freeze([
   'api', 'v1', 'v2', 'v3', 'pub', 'products', 'catalog', 'indexes', 'ccstore',
   'occ', 'wcs', 'resources',
 ]);
-// PRIMITIVES-RFC P19-P22 listing-primitive messages and bounds; equal to the Go constants in
+// Listing-primitive messages and bounds; equal to the Go constants in
 // internal/extract/dsl/listing_primitives.go and find_array.go, pinned by hub/test/adapter-dsl-listing-primitives.test.ts.
 export const DSL_V2_LISTING_PRIMITIVE_ERRORS = Object.freeze({
   conditionCaseInsensitive: 'requires field',
@@ -403,7 +403,7 @@ export const DSL_V2_URL_QUERY_MODES = new Set(['get', 'set', 'delete']);
 export const DSL_V2_TREE_TEXT_MODES = new Set(['editorjs']);
 export const DSL_V2_PLAIN_FIELD_MODES = new Set(['escapeMarkdown', 'richMarkdown', 'textLines']);
 export const DSL_V2_RESOLVE_URL_MODES = new Set(['encode']);
-// PRIMITIVES-RFC P8; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
+// Check-digit schemes; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
 export const DSL_V2_CHECK_DIGIT_SCHEMES = new Set(['gtin', 'isbn10', 'isbn13', 'issn', 'luhn']);
 export const DSL_V2_CHECK_DIGIT_NORMALIZE = new Set(['gtin14']);
 
@@ -415,7 +415,7 @@ export const DSL_V2_CONDITION_OPS = new Set([
   'prerelease',
 ]);
 
-// PRIMITIVES-RFC P9 version ordering. Mirrors `internal/extract/dsl/version.go` (`ValidSortType`, the Max* bounds,
+// Version ordering. Mirrors `internal/extract/dsl/version.go` (`ValidSortType`, the Max* bounds,
 // `ValidateSortKeys`, `ValidatePagination`); `version_validation_cases.json` drives both validators, down to the message.
 export const DSL_V2_SORT_TYPES = new Set(['str', 'num', 'date', 'bool', 'version', 'semverCore']);
 export const DSL_V2_VERSION_LIMITS = Object.freeze({
@@ -432,7 +432,7 @@ export const DSL_V2_SORT_LIMITS = Object.freeze({
   maxPlainChars: 32000,
 });
 
-// PRIMITIVES-RFC P9 extension (DSL v2 batch 23): `max` / `min` list aggregation. Mirrors
+// `max` / `min` list aggregation. Mirrors
 // `internal/extract/dsl/aggregate.go` (`AggregateTypes`, `ValidateAggregateStep`, `ValidateAggregateVar`); the
 // messages are shared through `version_validation_cases.json`.
 export const DSL_V2_AGGREGATE_TYPES = new Set(['str', 'num', 'date', 'version', 'semverCore']);
@@ -601,7 +601,7 @@ export function validatePaginationV2(pg) {
   return '';
 }
 
-// P6 collection-source bounds (PRIMITIVES-RFC). Mirrors `internal/extract/dsl/types.go`
+// P6 collection-source bounds. Mirrors `internal/extract/dsl/types.go`
 // (`MaxCollectionArrayPaths`, `MaxUnnestStages`, `MaxUnnestParentFields`, `MaxConcatSources`, `MaxEmptyRecordFields`);
 // `TestDSLV2CollectionSourcesSchemaAndCompilerAgree` keeps the two in sync.
 export const DSL_V2_COLLECTION_LIMITS = Object.freeze({
@@ -653,7 +653,7 @@ export function dslV2CollectionDependencies(name, cols) {
  * `asArray` needs a path, `unnest` stage/parentFields bounds, `concat` names declared collections, no cycles.
  * Returns '' when valid, else a message relative to the spec.
  */
-// PRIMITIVES-RFC P24 `objectEntries.valueField` (scalar entries become rows). Mirrors Go `dsl.ValidateObjectEntries`;
+// `objectEntries.valueField` (scalar entries become rows). Mirrors Go `dsl.ValidateObjectEntries`;
 // the shared case table is internal/extract/dsl/testdata/object_entries_validation_cases.json.
 export const DSL_V2_OBJECT_ENTRIES_VALUE_FIELD_MAX = 64;
 
@@ -888,7 +888,7 @@ export function validateSectionRecordLimitV2(sec) {
   return '';
 }
 
-// P7 `autoColumns` bounds (PRIMITIVES-RFC). Mirrors `internal/extract/dsl/auto_columns.go` (`MaxAutoColumns`,
+// P7 `autoColumns` bounds. Mirrors `internal/extract/dsl/auto_columns.go` (`MaxAutoColumns`,
 // `MaxAutoColumnsFirstN`, `MaxAutoColumnsListEntries`, `MaxAutoColumnsChars`, `MaxAutoColumnsRecordFields`);
 // hub/test/adapter-dsl-auto-columns.test.ts keeps the two in sync.
 export const DSL_V2_AUTO_COLUMNS_LIMITS = Object.freeze({
@@ -1196,7 +1196,7 @@ export function validateJsonParseJsonFieldsV2(fields) {
   return '';
 }
 
-// `source.xml.mode: tree` bounds (PRIMITIVES-RFC P12 XML tree source). Mirrors
+// `source.xml.mode: tree` bounds (XML tree source). Mirrors
 // `internal/extract/dsl/xml_tree.go` (`MaxXMLTreeBytes`, `MaxXMLTreeDepth`, `MaxXMLTreeNodes`, `MaxXMLTreeAttrs`,
 // `MaxXMLTreeNameLen`, `MaxXMLTreeNames`, `MaxXMLTreeNamespaces`, `MaxXMLTreeSelects`, `MaxXMLTreeSepLen`,
 // `MaxXMLItems`); hub/test/adapter-dsl-xml-tree.test.ts keeps the two in sync.
@@ -1444,7 +1444,7 @@ export function validateSectionAutoColumnsV2(sec) {
   return '';
 }
 
-// P11 line-reader bounds (PRIMITIVES-RFC). Mirrors `internal/extract/dsl/line_readers.go` and the delimited caps in
+// P11 line-reader bounds. Mirrors `internal/extract/dsl/line_readers.go` and the delimited caps in
 // `types.go`; hub/test/adapter-dsl-line-readers.test.ts keeps the two in sync.
 export const DSL_V2_LINE_READER_LIMITS = Object.freeze({
   maxDelimitedRows: 2000,
@@ -1623,14 +1623,14 @@ export function validateLineReaderSourceV2(source) {
   return '';
 }
 
-// PRIMITIVES-RFC P3 bounds (mirrors dsl.MaxConditionDepth / MaxConditionLeaves / MaxConditionRegexBytes).
+// Bounds (mirrors dsl.MaxConditionDepth / MaxConditionLeaves / MaxConditionRegexBytes).
 export const DSL_V2_CONDITION_MAX_DEPTH = 3;
 export const DSL_V2_CONDITION_MAX_LEAVES = 16;
 export const DSL_V2_CONDITION_MAX_REGEX_BYTES = 512;
 
 // P4 `each` bounds (mirror internal/extract/dsl/each.go).
 export const DSL_V2_EACH_MAX_DEPTH = 2;
-// PRIMITIVES-RFC P28 cap; equal to dsl.MaxEachVars.
+// Cap; equal to dsl.MaxEachVars.
 export const DSL_V2_EACH_MAX_VARS = 16;
 const DSL_V2_EACH_CONFLICT_KEYS = ['subField', 'subFieldsJoin', 'domObjectScalar', 'preferWhere', 'firstNonMatchingKey', 'nestedSubValues'];
 export const DSL_V2_EACH_VALUE_FORMATS = new Set([
@@ -1666,7 +1666,7 @@ export function validateEachSpecV2(v, depth = 0) {
     if (v.eachEntries === true) return 'eachEntries requires each';
     return '';
   }
-  // PRIMITIVES-RFC P28: element-local vars, mirrored from dsl.ValidateEachSpec.
+  // Element-local vars, mirrored from dsl.ValidateEachSpec.
   if (eachVarNames.length > DSL_V2_EACH_MAX_VARS) return `eachVars allows at most ${DSL_V2_EACH_MAX_VARS} entries`;
   for (const name of eachVarNames) {
     const ev = v.eachVars[name] ?? {};
@@ -2061,7 +2061,7 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
     throw new Error(`${ctxPath}.dsl: must be 2 when specified inside dslV2`);
   }
 
-  // PRIMITIVES-RFC P10: `defaults` is merged into every branch by the Go decoder (dsl.Spec.UnmarshalJSON),
+  // `defaults` is merged into every branch by the Go decoder (dsl.Spec.UnmarshalJSON),
   // which then validates the merged branches. Here we only check the block's keys and relax the
   // per-branch `source` / `emit` requirements that the block can satisfy.
   const inh = { source: Boolean(inherited?.source), emit: Boolean(inherited?.emit) };
@@ -2143,7 +2143,7 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
   }
 }
 
-// PRIMITIVES-RFC P5 path bounds (mirror of dsl.ValidatePathExpr / validateDSLV2PathsGo in Go).
+// Path bounds (mirror of dsl.ValidatePathExpr / validateDSLV2PathsGo in Go).
 export const DSL_V2_MAX_PATH_FAN_OUTS = 2;
 
 // Field names that hold dot-path expressions: `path`, `paths`, `*Path`, `*Paths`, `lenOf`.
@@ -2179,7 +2179,7 @@ function validateDslV2PathExprs(v, ctxPath, inPath) {
   }
 }
 
-// PRIMITIVES-RFC P10: `defaults: { guard, source, collections, vars, emit, section }`.
+// `defaults: { guard, source, collections, vars, emit, section }`.
 function validateDslV2Defaults(d, ctxPath, assertKeysFn, meta) {
   if (d === null || typeof d !== 'object' || Array.isArray(d)) {
     throw new Error(`${ctxPath}: must be an object of { guard, source, collections, vars, emit, section }`);
@@ -2254,7 +2254,7 @@ function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
   if (guard.requireArrayItemField !== undefined) {
     assertKeysFn(guard.requireArrayItemField, DSL_V2_SCHEMA_KEYS.arrayFieldGate, `${ctxPath}.requireArrayItemField`);
   }
-  // PRIMITIVES-RFC P3: guard conditions run before vars exist, so var/valueVar are rejected.
+  // Guard conditions run before vars exist, so var/valueVar are rejected.
   for (const key of ['rejectWhen', 'requireWhen']) {
     if (guard[key] === undefined) continue;
     if (!Array.isArray(guard[key])) throw new Error(`${ctxPath}.${key}: must be an array of conditions`);
@@ -2307,7 +2307,7 @@ function validateDslV2Collections(collections, ctxPath, assertKeysFn, meta) {
       assertKeysFn(us, DSL_V2_SCHEMA_KEYS.unnest, `${ctxPath}.collections.${ck}.unnest[${ui}]`);
     }
   }
-  // PRIMITIVES-RFC P6: arrayPaths/unnest/concat shape, references and cycles (shared with Go dsl.ValidateCollections).
+  // arrayPaths/unnest/concat shape, references and cycles (shared with Go dsl.ValidateCollections).
   const colErr = validateCollectionsV2(collections);
   if (colErr) throw new Error(`${ctxPath}.${colErr}`);
 }
@@ -2987,7 +2987,7 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
 }
 
 export const DSL_V2_REGEX_EXTRACT_SOURCES = new Set(['', 'doc_text_and_img_alts', 'probe', 'raw', 'markup']);
-// PRIMITIVES-RFC P29 cap; equal to dsl.MaxPlainFieldChars.
+// Cap; equal to dsl.MaxPlainFieldChars.
 export const DSL_V2_MAX_PLAIN_FIELD_CHARS = 32000;
 
 // Mirrors dsl.ValidateTextSanitizeStep: returns a reason string, or '' when valid.
@@ -3014,7 +3014,7 @@ export function validateTextSanitizeStepV2(st) {
   return '';
 }
 
-// PRIMITIVES-RFC P31 / P32 bounds; equal to dsl.MaxRichTextChars and dsl.MaxRichTextItems.
+// Bounds; equal to dsl.MaxRichTextChars and dsl.MaxRichTextItems.
 export const DSL_V2_MAX_RICH_TEXT_CHARS = 32000;
 export const DSL_V2_MAX_RICH_TEXT_ITEMS = 8;
 
@@ -3298,7 +3298,7 @@ export function validateUrlQueryStepV2(st) {
   }
 }
 
-// PRIMITIVES-RFC P33 bounds; equal to dsl.MaxRegexSplitParts, dsl.MaxRegexSplitTemplateBytes and
+// Bounds; equal to dsl.MaxRegexSplitParts, dsl.MaxRegexSplitTemplateBytes and
 // dsl.MaxRegexPatternBytes.
 export const DSL_V2_REGEX_SPLIT_LIMITS = Object.freeze({ maxParts: 64, maxTemplateBytes: 512, maxPatternBytes: 512 });
 
@@ -3331,7 +3331,7 @@ export function validateRegexSplitV2(v) {
   return '';
 }
 
-// PRIMITIVES-RFC P34 modes; equal to dsl.ValidateToIntStep.
+// Modes; equal to dsl.ValidateToIntStep.
 export const DSL_V2_TO_INT_MODES = new Set(['strict', 'truncate']);
 
 // DSL v2 batch 16 `formatDate` layout table: the names of dsl.DateLayoutTable, in order (a hub test pins the match).
@@ -3401,7 +3401,7 @@ export function validateDateFormatV2(ds) {
   return '';
 }
 
-// PRIMITIVES-RFC P30 JSON type names; equal to dsl.ValidatePathTypes.
+// JSON type names; equal to dsl.ValidatePathTypes.
 export const DSL_V2_PATH_TYPES = Object.freeze(['string', 'number', 'bool', 'array', 'object']);
 
 // Mirrors dsl.validateJSONTypeList: the shared P30 type-name list check (`pathTypes`, P3 `fieldTypes`).
@@ -3426,7 +3426,7 @@ export function validatePathTypesV2(v) {
   return validateJSONTypeListV2('pathTypes', pt);
 }
 
-// Mirrors dsl.ValidateConditionFieldTypes (PRIMITIVES-RFC P3 `fieldTypes`): returns a reason string, or ''.
+// Mirrors dsl.ValidateConditionFieldTypes (`fieldTypes`): returns a reason string, or ''.
 export function validateConditionFieldTypesV2(c) {
   const ft = c?.fieldTypes;
   if (ft === undefined || ft === null || (Array.isArray(ft) && ft.length === 0)) return '';
@@ -3436,7 +3436,7 @@ export function validateConditionFieldTypesV2(c) {
   return validateJSONTypeListV2('fieldTypes', ft);
 }
 
-// Mirrors dsl.ValidateFallbackUnlessVars (PRIMITIVES-RFC P27): returns a reason string, or '' when valid.
+// Mirrors dsl.ValidateFallbackUnlessVars: returns a reason string, or '' when valid.
 export function validateFallbackUnlessVarsV2(spec) {
   const list = spec?.guard?.fallbackUnlessVars;
   if (!Array.isArray(list) || list.length === 0) return '';
@@ -3453,7 +3453,7 @@ export function validateFallbackUnlessVarsV2(spec) {
   return '';
 }
 
-// PRIMITIVES-RFC P25/P26 caps; equal to the constants in internal/extract/dsl/script_state.go.
+// Caps; equal to the constants in internal/extract/dsl/script_state.go.
 export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
   jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
   jsonLdRefPaths: 12, jsonLdRefPathSegments: 4, jsonLdRefPathChars: 128,
@@ -3802,7 +3802,7 @@ function validateDslV2StepsList(steps, ctxPath, maxSteps, assertKeysFn, meta) {
   }
 }
 
-// PRIMITIVES-RFC P1: `recordTypes` maps a record key to a type string or `{ type, path, paths, steps, sep, keepEmpty, omitEmpty }`,
+// `recordTypes` maps a record key to a type string or `{ type, path, paths, steps, sep, keepEmpty, omitEmpty }`,
 // or a `type: objects` spec `{ type, path, paths, unwrapField, fields, maxItems, keepEmpty }` whose sub-fields are typed the same way.
 // Mirrors dsl.ValidateRecordTypeSpec; internal/extract/dsl/testdata/record_objects_validation_cases.json pins both.
 export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn, meta = null) {
@@ -4193,7 +4193,7 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
   }
 }
 
-// PRIMITIVES-RFC P2: mirrors dsl.ValidateScalarStep (Go). RE2 syntax itself is only checked by the Go compiler
+// Mirrors dsl.ValidateScalarStep (Go). RE2 syntax itself is only checked by the Go compiler
 // (the manifest Go tests compile every pattern); JS rejects obviously unsupported lookaround/backreferences.
 function validateDslV2ScalarStep(st, sPath) {
   const L = DSL_V2_SCALAR_LIMITS;
@@ -4581,7 +4581,7 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
     let notesCell = '-';
     if (!isGo) {
       const ver = r.dslV2 || manifest.dsl === 2 ? 'DSL v2' : 'DSL v1';
-      // PRIMITIVES-RFC P35: a route without extract / dslV2 / uses runs the manifest's shared dslV2.
+      // A route without extract / dslV2 / uses runs the manifest's shared dslV2.
       const shared = !r.dslV2 && !r.extract && manifest.dslV2 && !manifest.match ? ', shared `dslV2`' : '';
       implCell = `Pure Data (\`${ver}\`${shared}, \`${r.twin?.kind ?? 'json'}\` twin)`;
     } else {
@@ -4888,7 +4888,7 @@ export function generateAdapterSchemaObject({
         ],
       },
       {
-        // A top-level dslV2 next to routes[] / htmlRoutes[] is the shared spec (PRIMITIVES-RFC P35), not the shorthand.
+        // A top-level dslV2 next to routes[] / htmlRoutes[] is the shared spec, not the shorthand.
         if: {
           anyOf: [
             { required: ['match'] },
@@ -5315,7 +5315,7 @@ export function generateAdapterSchemaObject({
           dsl: { type: 'integer', const: 2 },
           defaults: {
             description:
-              'PRIMITIVES-RFC P10: shared definitions merged into every branch (variants[].extract, fallback, own body). ' +
+              'shared definitions merged into every branch (variants[].extract, fallback, own body). ' +
               'Branch keys win; collections/vars/recordFields/recordTypes/itemVars merge by entry; lists are replaced.',
             type: 'object',
             additionalProperties: false,
@@ -5872,7 +5872,7 @@ export function generateAdapterSchemaObject({
               inline: { type: 'boolean' },
               fields: {
                 type: 'object',
-                description: 'type objects only: sub-field name -> record type, each read at its path relative to the element (PRIMITIVES-RFC P1).',
+                description: 'type objects only: sub-field name -> record type, each read at its path relative to the element.',
                 minProperties: 1,
                 maxProperties: DSL_V2_RECORD_OBJECT_LIMITS.maxFields,
                 propertyNames: { minLength: 1, maxLength: DSL_V2_RECORD_OBJECT_LIMITS.maxKeyBytes },
@@ -5933,7 +5933,7 @@ export function generateAdapterSchemaObject({
             type: 'object',
             additionalProperties: false,
             required: ['template', 'pattern', 'limit'],
-            description: 'PRIMITIVES-RFC P33: split an expanded template on an RE2 separator into the element list of `each`.',
+            description: 'split an expanded template on an RE2 separator into the element list of `each`.',
             properties: propsFromSet(DSL_V2_SCHEMA_KEYS.regexSplit, {
               template: { type: 'string', minLength: 1, maxLength: DSL_V2_REGEX_SPLIT_LIMITS.maxTemplateBytes },
               pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_REGEX_SPLIT_LIMITS.maxPatternBytes },

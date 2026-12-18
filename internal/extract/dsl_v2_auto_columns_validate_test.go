@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2AutoColumnsValidation runs the shared PRIMITIVES-RFC P7 `autoColumns` case table through the Go spec
+// TestDSLV2AutoColumnsValidation runs the shared `autoColumns` case table through the Go spec
 // validator. hub/test/adapter-dsl-auto-columns.test.ts runs the same table through the manifest compiler, so
 // the two validators must agree case by case, down to the rejection message (`error`).
 func TestDSLV2AutoColumnsValidation(t *testing.T) {

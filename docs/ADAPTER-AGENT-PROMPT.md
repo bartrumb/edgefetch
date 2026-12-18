@@ -7,7 +7,7 @@ merge anything.
 New adapters are pure declarative data: a YAML manifest in
 `internal/extract/adapters/<category>/<id>/adapter.yaml` (validated by `docs/adapters/adapter.schema.json`) is compiled
 to `compiled.json` and run by the Go engine (the Cloudflare hub runs the same engine as WebAssembly). See
-[ADAPTERS.md](ADAPTERS.md) and [docs/adapters/DSL-V2-RFC.md](adapters/DSL-V2-RFC.md) for the `dsl: 2` format and the
+[ADAPTERS.md](ADAPTERS.md) and [docs/adapters/DSL.md](adapters/DSL.md) for the `dsl: 2` format and the
 Ring 1 guarantees every adapter gets (SSRF checks, robots, bounded sizes, linear-time parsing).
 
 Outside contributors: code pull requests need an invitation (`.github/VOUCHED.td`, see
@@ -48,7 +48,8 @@ step that fails, saying why.
    c) Structured data inside the HTML: JSON-LD, __NEXT_DATA__, __NUXT_DATA__, SSR state. Use `htmlRoutes` with
       `mode: dsl_v2` (`source.kind: html` or `source.kind: hydration`).
    d) CSS selectors, `<table>`, or `<dl>` on server-rendered HTML. Use `htmlRoutes` with `mode: dsl_v2`.
-   Start from the proposer or `adapter:new` scaffold and refine it against `docs/adapters/adapter.schema.json`:
+   Start from the proposer or `adapter:new` scaffold. `docs/adapters/DSL.md` describes every field, and
+   `docs/adapters/adapter.schema.json` checks them in the editor:
      cd hub && npm run adapter:propose -- <url>            (dry run: prints a draft manifest)
      cd hub && npm run adapter:new <category>/<id>         (scaffolds pure-data `dsl: 2` twin; add `--html` for HTML)
 
@@ -91,8 +92,9 @@ step that fails, saying why.
    node scripts/build-wasm.mjs.
 
 5. Deliver a pull request; never merge it.
-   - Branch adapter/<id>. Stage only `internal/extract/adapters/<category>/<id>/` (`adapter.yaml`, `README.md`,
-     `fixtures/`), `internal/extract/manifests/compiled.json`, and (if changed) the allowlist / inventory files.
+   - Branch adapter/<id>. Stage only `adapter.yaml` and `fixtures/` under `internal/extract/adapters/<category>/<id>/`,
+     and the allowlist files if you changed them. Do not commit generated files (`compiled.json`, the schema, the
+     inventory, adapter READMEs): a CI check refuses them. `bash scripts/generate.sh --list` names them.
    - git commit -s.
    - Pull request body: the source and why; the robots.txt result; a before/after sample (HTML extraction vs adapter);
      the test results; risks (rate limits, likely upstream changes).

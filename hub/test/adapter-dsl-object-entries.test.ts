@@ -9,7 +9,7 @@ import {
 } from '../scripts/adapter-schema-and-docs.mjs';
 
 // The same case table drives TestDSLV2ObjectEntriesValidation in Go, so the manifest compiler and the Go runtime
-// validator must accept and reject exactly the same PRIMITIVES-RFC P24 `objectEntries.valueField` specs.
+// validator must accept and reject exactly the same `objectEntries.valueField` specs.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const dslDir = resolve(hubRoot, '..', 'internal', 'extract', 'dsl');
 const casesPath = resolve(dslDir, 'testdata', 'object_entries_validation_cases.json');

@@ -11,7 +11,7 @@ import (
 // small spec from expanding into a very large one.
 const MaxDefaultsExpandedBytes = 1 << 20
 
-// DefaultsSpec is a spec-level block of shared definitions (`defaults`, PRIMITIVES-RFC P10).
+// DefaultsSpec is a spec-level block of shared definitions (`defaults`).
 //
 // It is resolved when the spec is decoded, so the runtime never sees it. Every branch the spec can run
 // inherits it: each `variants[].extract`, the `fallback`, and the spec's own body. `Section` is merged
@@ -47,7 +47,7 @@ var (
 	defaultsSectionEntryMapKeys = map[string]bool{"itemVars": true, "recordFields": true, "recordTypes": true}
 )
 
-// UnmarshalJSON decodes a Spec and resolves its `defaults` block (PRIMITIVES-RFC P10) into its branches.
+// UnmarshalJSON decodes a Spec and resolves its `defaults` block into its branches.
 func (s *Spec) UnmarshalJSON(b []byte) error {
 	type plain Spec
 	if !bytes.Contains(b, []byte(`"defaults"`)) {

@@ -108,6 +108,13 @@ type AgentRunRecord struct {
 	ExpiresAt             int64            `json:"expiresAt"`
 	Trace                 []AgentTraceSpan `json:"trace"`
 	ThreadMemory          string           `json:"threadMemory,omitempty"`
+
+	// Set only on artifact runs (ArtifactQA).
+	ArtifactID       string          `json:"artifactId,omitempty"`
+	ArtifactChars    int             `json:"artifactChars,omitempty"`
+	OutputTokens     int             `json:"outputTokens,omitempty"`
+	Citations        []AgentCitation `json:"citations,omitempty"`
+	CitationsDropped int             `json:"citationsDropped,omitempty"`
 }
 
 // CachedMCPToolSpec describes a cached MCP tool schema on an enabled connector.

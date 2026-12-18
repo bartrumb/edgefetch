@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 )
@@ -268,6 +269,26 @@ func handlePhase2AgentRPC(op string, payload json.RawMessage) (any, bool, error)
 		return map[string]any{
 			"message": agentloop.BuildBudgetFinalAnswerMessage(),
 		}, true, nil
+
+	case "agent_artifact_step":
+		// One step of an artifact question: start, or the previous state with the outcome of its action.
+		var p struct {
+			Start *agentloop.ArtifactQAInput `json:"start"`
+			State *agentloop.ArtifactQA      `json:"state"`
+			Event agentloop.ArtifactQAEvent  `json:"event"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		if p.Start != nil {
+			state, action := agentloop.StartArtifactQA(*p.Start)
+			return map[string]any{"state": state, "action": action}, true, nil
+		}
+		if p.State == nil {
+			return nil, true, errors.New("state or start is required")
+		}
+		action := p.State.Step(p.Event)
+		return map[string]any{"state": p.State, "action": action}, true, nil
 
 	case "agent_cap_tool_results":
 		var p struct {

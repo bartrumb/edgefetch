@@ -39,6 +39,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [2.9.1] - 2026-12-17
 
 ### Added
+- **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
 - **Enable anti-bot evasion from the Home Assistant add-on and the Hub Control Center.** The add-on gains
   `evasion`, `evasion_proxies`, and `evasion_max_attempts` options (mapping to `EDGEFETCH_EVASION=1` and its
   companions), and the `/admin` Control Center gains an owner-only **Anti-Bot Evasion** toggle that applies

@@ -499,6 +499,13 @@ func FormatPublicAgentResponse(rec AgentRunRecord, includeTrace bool) map[string
 	if rec.FinishedAt != nil && *rec.FinishedAt > 0 {
 		out["finishedAt"] = formatEpochMillisISO(*rec.FinishedAt)
 	}
+	if rec.ArtifactID != "" {
+		out["artifactId"] = rec.ArtifactID
+		out["artifactChars"] = rec.ArtifactChars
+		out["outputTokens"] = rec.OutputTokens
+		out["citationsDropped"] = rec.CitationsDropped
+		out["citations"] = append([]AgentCitation{}, rec.Citations...)
+	}
 	if includeTrace {
 		trace := rec.Trace
 		if trace == nil {

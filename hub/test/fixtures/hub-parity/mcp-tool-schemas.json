@@ -3,6 +3,7 @@
   "tools": {
     "agent": [
       "agentId",
+      "artifactId",
       "cancel",
       "effort",
       "llm",

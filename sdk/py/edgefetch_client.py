@@ -277,6 +277,7 @@ class EdgeFetchClient:
         return self._request_json("POST", "/v1/crawl/params-preview", {"url": url, "prompt": prompt}, traceparent=traceparent)
 
     def agent(self, prompt: str, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]:
+        """Runs an agent. ``artifactId="set:..."`` asks the prompt about that one stored artifact; see ``citations``."""
         return self._request_json("POST", "/v1/agent", {"prompt": prompt, **options}, traceparent=traceparent)
 
     def get_agent(self, agent_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]:

@@ -432,11 +432,14 @@ export class EdgeFetchClient {
   agent(params: {
     prompt: string;
     urls?: string[];
+    /** Ask `prompt` about this stored artifact only; the reply adds `citations`, `citationsDropped` and `artifactChars`. */
+    artifactId?: string;
     strictConstrainToURLs?: boolean;
     schema?: Record<string, unknown>;
     effort?: 'low' | 'medium' | 'high';
     maxSteps?: number;
     maxPages?: number;
+    maxCredits?: number;
     threadId?: string;
     zeroDataRetention?: boolean;
     async?: boolean;

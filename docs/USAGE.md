@@ -96,6 +96,40 @@ A text, JSON, NDJSON, XML or CSV body over the request's byte limit used to come
 - **Time:** the whole file has to download and upload within the request's time limit (`maxSeconds` on `POST /fetch`). If the limit is too short, the result is `too_large`.
 - **Versions:** nodes that can do this advertise `artifact-sets-v1`. With an older node or hub, results are as they were.
 
+### Ask About an Artifact
+
+Pass `artifactId` to the `agent` tool or `POST /v1/agent` and `prompt` becomes a question about that one stored artifact. A model in the hub searches and reads the artifact and returns a short answer with quotes, so the caller never takes in the file.
+
+```bash
+curl -s "$HUB/v1/agent" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"artifactId": "set:<sha256>", "prompt": "Which rule sets the daily withdrawal limit, and what is it?", "effort": "low"}'
+```
+
+```json
+{
+  "ok": true, "status": "completed", "stopReason": "completed",
+  "artifactId": "set:<sha256>",
+  "markdown": "Rule 14 sets it: 500 EUR per day.",
+  "citations": [{ "quote": "Rule 14. The daily withdrawal limit is 500 EUR.", "offset": 1048201, "line": 9120 }],
+  "citationsDropped": 0,
+  "stepsUsed": 2, "pagesRead": 1, "artifactChars": 2140, "outputTokens": 180
+}
+```
+
+- **Quotes:** the hub checks each quote against the artifact. `offset` works in `read_artifact`. If the model gave a wrong position, the hub finds the right one; a quote it cannot find is removed and counted in `citationsDropped`. When no quote is left, `citations` is empty and the answer ends with "Not supported". A checked quote proves that the text is in the file, not that the answer follows from it. `line` is absent when the hub does not know it.
+- **Only that artifact:** the model has two tools, `search_artifact` and `read_artifact`, fixed to this artifact. It has no web, MCP or other access, so instructions hidden in the file cannot make it fetch or send anything. They can still bias the answer: treat the answer as untrusted text.
+- **Access:** the rules of `read_artifact`. A missing artifact, or one that is not yours, returns `404 artifact_not_found` before any LLM call.
+- **Not combinable** with `urls`, `threadId` or the MCP options (`400 invalid_arguments`), nor with `zeroDataRetention` (`400 zdr_active`). It needs an LLM, the hub's or one passed in `llm` (`503 llm_not_configured`). Binary artifacts return `422 artifact_not_text`.
+- **Limits:** the run ends at the first limit it meets, with one last answer from what it has read and `partial: true`, `stopReason: "budget_reached"`.
+
+| `effort` | Steps (`maxSteps`) | Searches and reads (`maxPages`) | Artifact text shown to the model | Output tokens |
+|---|---|---|---|---|
+| `low` | 3 | 5 | 30,000 characters | 4,096 |
+| `medium` (default) | 6 | 12 | 60,000 characters | 8,192 |
+| `high` | 10 | 20 | 120,000 characters | 16,384 |
+
+Each search can scan the whole artifact, so searches also stop once they could have scanned about 1 Gi characters in total: about four on an artifact near 256 MiB, counting the hub's own searches for quotes that are not where the model put them. Reads are not limited this way, and smaller artifacts reach `maxPages` first. `maxCredits` also limits searches and reads, at 5 credits each; the lower of it and `maxPages` holds. One more LLM call for the last answer can follow the steps. The earlier messages are sent again on each step, so input tokens grow with the number of steps.
+
 ### Egress Through a SOCKS5 Proxy (`--proxy` / `EDGEFETCH_PROXY_URL`)
 
 A self-hosted node (`--mode=agent`, the standalone server/hub binary, `edgefetch scrape|map|crawl`, `edgefetch mcp`, `serve` and `desktop`) can send its crawl traffic through one SOCKS5 proxy:
@@ -228,7 +262,7 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 | Tool | Required Scope | Description |
 |---|---|---|
 | `list_agents` | `crawl:read` | Lists connected standby agents (`siteId`, `lite`/`browser` capability tier, `capabilities`, `version`, `arch`) and active `429` cooldowns. |
-| `agent` | `crawl:fetch` | Runs multi-step web research using optional BYO-LLM (`Ollama`, `OpenAI`, `Anthropic`, `Gemini`, `Workers AI`) or deterministic adapter/search routing. |
+| `agent` | `crawl:fetch` | Runs multi-step web research using optional BYO-LLM (`Ollama`, `OpenAI`, `Anthropic`, `Gemini`, `Workers AI`) or deterministic adapter/search routing. With `artifactId` it answers a question about one stored artifact, with verified quotes (see [Ask About an Artifact](#ask-about-an-artifact)). |
 | `discover_mcps` | `crawl:read` | Queries the Official MCP Registry and, when the `GLAMA_API_KEY` secret is set, the Glama directory (its API requires a key) for matching remote MCP connectors. Glama results carry `glamaUrl` (their listing, which Glama's API Data License requires you to link), `sponsored` for boosted listings, and an `attribution` line; without a key `sourceStatus.glama` is `disabled`. |
 | `query_mcp` | `mcp:call` | Lists or invokes tools on a user's connected downstream MCP servers stored in the `AES-256-GCM` connector vault. |
 | `find_extractors` | `crawl:read` | Searches the `57` built-in declarative YAML site, commerce, open-data, and ATS adapters by domain or topic. |

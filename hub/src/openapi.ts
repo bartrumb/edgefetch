@@ -1254,7 +1254,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'runAgent',
           summary: 'Run autonomous multi-step web research and structured JSON extraction',
           description:
-            `Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all ${keylessAdapterCount} keyless site adapters with optional JSON Schema validation, SSE streaming (\`Accept: text/event-stream\`), and Zero Data Retention.`,
+            `Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all ${keylessAdapterCount} keyless site adapters with optional JSON Schema validation, SSE streaming (\`Accept: text/event-stream\`), and Zero Data Retention. With \`artifactId\` it answers \`prompt\` from that one stored artifact only and adds \`citations\` (\`quote\`, \`offset\`, \`line\`), \`citationsDropped\`, \`artifactChars\` and \`outputTokens\`.`,
           security: authFetchSecurity(),
           requestBody: {
             required: true,
@@ -1826,11 +1826,16 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           properties: {
             prompt: agentProps.prompt!,
             urls: agentProps.urls!,
+            artifactId: agentProps.artifactId!,
             strictConstrainToURLs: agentProps.strictConstrainToURLs!,
             schema: agentProps.schema!,
             effort: agentProps.effort!,
             maxSteps: agentProps.maxSteps!,
             maxPages: agentProps.maxPages!,
+            maxCredits: {
+              type: 'number',
+              description: 'Spending cap: 5 credits allow one page or, with artifactId, one artifact search or read. With artifactId the lower of maxPages and this holds.',
+            },
             threadId: agentProps.threadId!,
             zeroDataRetention: agentProps.zeroDataRetention!,
             visibility: agentProps.visibility!,

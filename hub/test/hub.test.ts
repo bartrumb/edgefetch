@@ -2704,6 +2704,10 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
   };
   assert.equal(botDoc.version, '2.4.0');
   assert.equal(botDoc.policies.robotsTxt, 'strict-rfc9309');
+  const exemptRes = await handleBotTransparencyRoutes(new Request(botDocUrl), new URL(botDocUrl), {}, '2.4.0', async () => ['docs.example.com']);
+  const exemptDoc = (await exemptRes!.json()) as { userAgent: string; policies: { robotsTxt: string } };
+  assert.equal(exemptDoc.policies.robotsTxt, 'rfc9309-except-hosts-exempted-by-operator');
+  assert.equal(exemptDoc.userAgent, 'EdgeFetch (bot@edgefetch.dev)');
   assert.equal(botDoc.policies.antiBotChallenges, 'halt-immediately-never-bypass');
   assert.deepEqual(botDoc.webBotAuth.activeKeyIds, [kp.kid]);
 

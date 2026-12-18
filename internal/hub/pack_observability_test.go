@@ -279,3 +279,18 @@ func TestGoHubPackSeqHealthOpenAPIAndScrapeTraces(t *testing.T) {
 		t.Fatalf("expected Go OTLP spans to record edgefetch.pack_seq=1042, got %s", joinedOTLP)
 	}
 }
+
+func TestBotPageNamesTheRobotsExemption(t *testing.T) {
+	for want, hosts := range map[string][]string{
+		"strict-rfc9309":                            nil,
+		"rfc9309-except-hosts-exempted-by-operator": {"docs.example.com"},
+	} {
+		srv := NewServer(Config{CallerToken: "test-caller-token-0123456789abcdef", AgentToken: "test-agent-token-0123456789abcdef", RobotsBypassHosts: hosts})
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/.well-known/edgefetch-bot.json", nil))
+		srv.Close()
+		if !strings.Contains(rec.Body.String(), `"robotsTxt":"`+want+`"`) && !strings.Contains(rec.Body.String(), `"robotsTxt": "`+want+`"`) {
+			t.Errorf("hosts %v: want %q in %s", hosts, want, rec.Body.String())
+		}
+	}
+}

@@ -417,7 +417,7 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 		checks = append(checks, doctorCheck{
 			Name:   "pdftotext",
 			Status: "optional",
-			Detail: "not installed (pure-Go FlateDecode PDF fallback active)",
+			Detail: "not installed; the built-in PDF reader is used",
 		})
 	}
 

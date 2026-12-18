@@ -311,7 +311,7 @@ func DecompressPackGzipBounded(gzBytes []byte, maxBytes int) ([]byte, string, er
 	return raw, "", nil
 }
 
-// DecodePackEnvelope strictly decodes a `.sig.json` PackEnvelope (`<= 16 KiB`, `DisallowUnknownFields`, no trailing data).
+// DecodePackEnvelope strictly decodes a `.sig.json` PackEnvelope (`<= 64 KiB`, `DisallowUnknownFields`, no trailing data).
 const maxSafeJSInteger = uint64(9007199254740991) // 2^53 - 1
 
 var (

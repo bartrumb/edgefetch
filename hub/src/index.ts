@@ -2355,7 +2355,7 @@ export default {
       if (openApiRes) return openApiRes;
       const faviconRes = handleFaviconRoute(request, url);
       if (faviconRes) return faviconRes;
-      const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION);
+      const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION, resolveEffectiveBypassAllowlist);
       if (botRes) return botRes;
       if (url.pathname === '/agent/ws') {
         const auth = await authorizeNode('/agent/ws');

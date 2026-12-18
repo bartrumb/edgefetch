@@ -2,7 +2,7 @@
  * Public-target URL guards & RFC 9309 `robots.txt` evaluator (`H-S4`, `A4`, `A5`).
  *
  * Security & Politeness Invariants:
- *  - `RobotsMaxBytes = 524_288` (`512 KiB`, >= RFC 9309 §2.5 500 KiB minimum) with UTF-8 BOM stripping,
+ *  - `ROBOTS_MAX_BYTES` is 1 MiB (RFC 9309 §2.5 asks for at least 500 KiB) with UTF-8 BOM stripping,
  *    RFC 9309 §2.2.2 percent-encoding normalization, exact product-token matching, and iterative O(P*T) wildcard matching.
  *  - `redirect: 'manual'` up to 5 hops: EVERY hop re-validates `https://` on port `443`, blocks credentials / IP literals /
  *    recursive self-hub hostnames, enforces per-host `pauseMs` / `Crawl-delay`, and re-checks `/robots.txt` BEFORE fetching.

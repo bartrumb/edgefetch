@@ -15,6 +15,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -93,8 +94,8 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 			outBody["visibility"] = "private"
 		}
 	}()
-	if payloadHasCallerCookies(payload) {
-		return sessionCookiesRefused(), "hub", http.StatusBadRequest
+	if fetchtool.HasCookies(payload) {
+		return fetchtool.CookiesRefused(true), "hub", http.StatusBadRequest
 	}
 	rawSess := strings.TrimSpace(strField(payload["sessionId"]))
 	if rawSess == "" && strings.TrimSpace(strField(payload["url"])) == "" {

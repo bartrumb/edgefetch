@@ -14,6 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -133,12 +134,8 @@ func (h *RouteHandler) ExecuteMap(ctx context.Context, payload map[string]any, h
 }
 
 func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, hdr http.Header) (map[string]any, string, int) {
-	if payloadHasCallerCookies(payload) {
-		return map[string]any{
-			"ok": false, "success": false, "error": "session_cookies_not_supported",
-			"message":    "Caller session cookies (payload.cookies / Cookie header) are never accepted or replayed by EdgeFetch.",
-			"visibility": "private",
-		}, "hub", http.StatusBadRequest
+	if fetchtool.HasCookies(payload) {
+		return fetchtool.CookiesRefused(true), "hub", http.StatusBadRequest
 	}
 	rootURL, badURL := h.mapValidateRootURL(payload["url"])
 	if rootURL == nil {

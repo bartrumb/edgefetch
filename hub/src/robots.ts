@@ -1,7 +1,6 @@
 /** robots.txt for the requests the hub makes itself (APIs that need the owner's key). Nodes have their own check in Go. */
-import { DNS_NOT_FOUND_MESSAGE, isDnsNotFoundError, scrubResolverIpFromError } from './fetch-errors';
 import { validatePublicHttpsTargetUrl } from './public-url';
-import { callCoreWasmRaw } from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const MAX_BYTES = 1024 * 1024; // what internal/politeness reads; RFC 9309 asks for at least 500 KiB
 const TIMEOUT_MS = 10_000;
@@ -39,10 +38,10 @@ export async function checkRobotsTxt(
   try {
     return await Promise.race([readAndCheck(page, userAgent, fetchFn, deadlineAt, selfHost, controller.signal, progress), deadline]);
   } catch (e) {
-    const message = scrubResolverIpFromError(e instanceof Error ? e.message : String(e));
     // Only the site's own missing DNS name means the site is gone; a redirect to a dead host does not.
-    if (progress.redirects === 0 && isDnsNotFoundError(undefined, message)) {
-      return { allowed: false, reason: DNS_NOT_FOUND_MESSAGE, dnsNotFound: true };
+    if (progress.redirects === 0) {
+      const { reason } = callCoreWasm<{ reason: string }>('fetch_dns_not_found', { problem: e instanceof Error ? e.message : String(e) });
+      if (reason) return { allowed: false, reason, dnsNotFound: true };
     }
     const text = progress.received?.() ?? '';
     return checkRules(page, userAgent, text.slice(0, text.lastIndexOf('\n') + 1));

@@ -18,7 +18,6 @@ import {
 import { computeCatalogSnapshotDiff, executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../src/catalog';
 import { handleCompatRoutes } from '../src/compat';
 
-import { filterSafeResponseHeaders } from '../src/framework-detect';
 import {
   buildDeterministicSummary,
   completeLlmTurn,
@@ -668,10 +667,6 @@ test('language model calls of four providers, agent spans and compatibility rout
 });
 
 test('agent, crawl, search, catalog and framework detection: main paths', async () => {
-  const safeHdrs = filterSafeResponseHeaders({ 'x-shopify-stage': 'prod', 'set-cookie': 'secret=1', 'x-powered-by': 'Next.js', server: 'cloudflare', 'x-wp-total': '12' });
-  assert.equal(safeHdrs['set-cookie'], undefined);
-  assert.equal(safeHdrs['x-powered-by'], 'Next.js');
-
   // 2. llm.ts (Anthropic, Gemini, OpenAI, Ollama, schema validation, summarize, extract)
   for (const [provider, urlHint] of [
     ['anthropic', 'https://api.anthropic.com/v1'],

@@ -127,18 +127,3 @@ func TestRobotsAlternativeHint(t *testing.T) {
 		}
 	}
 }
-
-func TestRetryAfterSeconds(t *testing.T) {
-	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	for in, want := range map[string]string{
-		"":                              "",
-		"30":                            "30",
-		"Tue, 01 Dec 2026 00:01:00 GMT": "60",
-		"Mon, 30 Nov 2026 00:00:00 GMT": "0",
-		"soon":                          "",
-	} {
-		if got := retryAfterSeconds(in, now); got != want {
-			t.Errorf("retryAfterSeconds(%q) = %q, want %q", in, got, want)
-		}
-	}
-}

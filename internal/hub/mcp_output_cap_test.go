@@ -99,8 +99,10 @@ func TestMCPFetchURLCapsInlineBodyUnlessAllowLarge(t *testing.T) {
 	ctx := WithPrincipal(context.Background(), fullScopeMCPPrincipal())
 	for _, tool := range []string{"fetch_url", "fetch_batch"} {
 		args := map[string]any{"url": "https://example.com/big.txt"}
+		large := len(body)
 		if tool == "fetch_batch" {
-			args = map[string]any{"urls": []any{"https://example.com/big.txt"}}
+			args = map[string]any{"urls": []any{"https://example.com/big.txt"}, "includeBody": true, "previewBytes": 1e6}
+			large = 64 << 10
 		}
 		out := decodeMCPToolText(t, rte.handler.executeMCPToolCall(ctx, http.Header{}, tool, args, fullScopeMCPPrincipal()))
 		results, _ := out["results"].([]any)
@@ -121,8 +123,8 @@ func TestMCPFetchURLCapsInlineBodyUnlessAllowLarge(t *testing.T) {
 		}
 		outL := decodeMCPToolText(t, rte.handler.executeMCPToolCall(ctx, http.Header{}, tool, largeArgs, fullScopeMCPPrincipal()))
 		rL := outL["results"].([]any)[0].(map[string]any)
-		if got := len(strField(rL["body"])); got != len(body) {
-			t.Fatalf("%s allowLarge: expected full %d-char body, got %d", tool, len(body), got)
+		if got := len(strField(rL["body"])); got != large {
+			t.Fatalf("%s allowLarge: expected %d chars of the body, got %d", tool, large, got)
 		}
 	}
 }

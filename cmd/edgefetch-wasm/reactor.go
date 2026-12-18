@@ -104,6 +104,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleJobsRPC,
 	handleCatalogRPC,
 	handleAgentRPC,
+	handleFetchToolRPC,
 	handleMcpRPC,
 	handleHubPolicyRPC,
 	handleAdapterRPC,
@@ -674,13 +675,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return extract.ResolveAdapterPolicyForURL(p.URL), nil
 		}
 		return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
-
-	case "refine_blocked_map":
-		var p classify.RefineBlockedMapInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"result": classify.RefineBlockedInfoMap(p)}, nil
 
 	case "official_api_helper":
 		var p struct {

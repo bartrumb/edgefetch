@@ -81,7 +81,7 @@ func (h *RouteHandler) readPDFWithOCR(ctx context.Context, u, mode string, r scr
 		}
 		outcome := firstNonEmpty(string(res.Outcome), string(classify.OutcomeError))
 		return nil, &scrapeAnswer{
-			body: map[string]any{"ok": false, "url": u, "outcome": outcome, "status": res.Status, "problem": firstNonEmpty(scrubResolverIP(res.Problem), ocrDownloadFailed)},
+			body: map[string]any{"ok": false, "url": u, "outcome": outcome, "status": res.Status, "problem": firstNonEmpty(classify.ScrubResolverIP(res.Problem), ocrDownloadFailed)},
 			via:  via, status: status, problem: outcome, outcome: outcome,
 		}
 	}

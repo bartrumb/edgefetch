@@ -46,7 +46,6 @@ import {
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
 import { sha256HexString } from '../src/storage.ts';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS, sanitizeFleetForMcp } from '../src/mcp-tools.ts';
-import { defaultTextAccept, inferKindForUrl, textAcceptFor, truncateResultBodies } from '../src/mcp-fetch.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
@@ -1150,11 +1149,6 @@ test('search uses the site map for site: queries, fuses two providers, and falls
 });
 
 test('generics in code, notebooks, OpenAPI and foreign locales', async () => {
-
-  // 4. URL kind & Accept inference
-  assert.equal(inferKindForUrl('https://raw.githubusercontent.com/org/repo/main/demo.ipynb'), 'json');
-  assert.equal(inferKindForUrl('https://raw.githubusercontent.com/org/repo/main/main.go'), 'text');
-  assert.equal(defaultTextAccept('https://raw.githubusercontent.com/org/repo/main/main.go'), 'text/plain');
 
   // 5. Foreign locale mirror demotion/deduplication in search when English query has enough canonical results
   const locSearch = await executeSearchCall({
@@ -4318,10 +4312,6 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
       ownerSecret: 'mcp-secret-0123456789abcd',
     };
     const mcpAuth = { authorization: 'Bearer mcp-secret-0123456789abcd', 'content-type': 'application/json' };
-    assert.equal(textAcceptFor('json', 'https://api.example.com/', undefined).ok, true);
-    assert.equal(textAcceptFor('text', 'https://example.com/doc.txt', 'invalid/mime').ok, false);
-    assert.equal(defaultTextAccept('not a url'), 'text/html');
-    assert.equal(inferKindForUrl('https://pypi.org/pypi/httpx/json'), 'json');
     for (const [m, p] of [
       ['server/discover', {}],
       ['initialize', { protocolVersion: '2024-11-05', clientInfo: { name: 'c', version: '1' } }],
@@ -5685,13 +5675,6 @@ test('MCP, OAuth and routing: edge cases', async () => {
     assert.equal(compatCrawlNoCtx?.status, 200);
 
     // ── 2. src/mcp.ts helpers + all 15 tools + SEP-2243 modern era + scope/error branches ──
-    assert.equal(defaultTextAccept('https://example.com/page'), 'text/html');
-    assert.equal(inferKindForUrl('not-a-valid-url'), 'page');
-    assert.equal(inferKindForUrl('https://raw.githubusercontent.com/o/r/main/README.md'), 'text');
-    assert.equal(inferKindForUrl('https://gitlab.example.com/g/r/-/raw/main/file.go'), 'text');
-    assert.equal(textAcceptFor('page', 'https://example.com/', 'invalid/accept').ok, false);
-    assert.equal(textAcceptFor('page', 'https://example.com/', 'text/plain').accept, 'text/plain');
-
     const sanitizedFleet = sanitizeFleetForMcp({
       connected: 1,
       agents: [{ siteId: 's1', arch: 'amd64', connectedAt: 1, publicIp: '1.2.3.4', lastError: 'dial 10.0.0.1:8080 and [2001:db8::1]:443 failed' } as never],
@@ -5699,74 +5682,6 @@ test('MCP, OAuth and routing: edge cases', async () => {
     });
     assert.match(String(sanitizedFleet.agents[0]?.lastError), /\[redacted-ip\]/);
     assert.equal((sanitizedFleet.agents[0] as Record<string, unknown>).publicIp, undefined);
-
-    const truncOut = truncateResultBodies(
-      {
-        results: [
-          null,
-          {
-            id: 'r1',
-            url: 'https://example.com/search?q=rust',
-            finalUrl: 'https://example.com/login',
-            status: 200,
-            outcome: 'error',
-            truncated: true,
-            headers: ['bad-array'],
-            artifact: { blobSha256: 'a'.repeat(64), retention: 'stored' },
-            body: 'short',
-          },
-          {
-            id: 'r2',
-            url: 'https://example.com/api',
-            status: 200,
-            outcome: 'skip',
-            kindAuto: true,
-            contentType: 'application/json',
-            body: '{"ok":true}',
-          },
-          {
-            id: 'r3',
-            url: 'https://example.com/img',
-            status: 200,
-            outcome: 'skip',
-            contentType: 'image/png',
-          },
-          {
-            id: 'r4',
-            url: 'https://example.com/err-skip',
-            status: 404,
-            outcome: 'skip',
-          },
-          {
-            id: 'r5',
-            url: 'https://example.com/rl',
-            status: 429,
-            outcome: 'rate_limited',
-            body: '<span id="cf-footer-ip">198.51.100.99</span>',
-          },
-          {
-            id: 'r6',
-            url: 'https://example.com/omitted',
-            status: 200,
-            outcome: 'ok',
-            bodyOmitted: true,
-            artifact: { blobSha256: 'b'.repeat(64), retention: 'stored' },
-          },
-        ],
-        summary: { total: 6, byOutcome: { error: 1, skip: 1, ok: 1 } },
-      },
-      256,
-      true,
-    );
-    const truncResults = truncOut.results as Array<Record<string, unknown>>;
-    assert.equal(truncResults[1]?.outcome, 'ok');
-    assert.equal(truncResults[1]?.artifactId, 'a'.repeat(64));
-    assert.equal(truncResults[2]?.outcome, 'ok');
-    assert.match(String(truncResults[3]?.problem), /non-HTML/);
-    assert.match(String(truncResults[4]?.problem), /HTTP 404 skipped/);
-    assert.equal(truncResults[5]?.rateLimited, true);
-    assert.ok(String(truncResults[5]?.body).includes('[redacted]'));
-    assert.equal(truncResults[6]?.hasMore, true);
 
     const mcpOauth = createMemoryOAuthStore();
     const mcpOwner = 'mcp-b2-owner-token-0123456789abcd';
@@ -6760,16 +6675,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       assert.equal(pipeB5.verifiedCount, 1);
     }
 
-    // ── 3. src/mcp.ts: truncateResultBodies long body & bodyOmitted + aborted request body ──
-    const truncRes = truncateResultBodies({
-      results: [
-        { id: '1', url: 'https://example.com', status: 200, outcome: 'ok', body: 'A'.repeat(200) },
-        { id: '2', url: 'https://example.com/b', status: 200, outcome: 'ok', bodyOmitted: true, artifact: { blobSha256: 'a'.repeat(64) } },
-      ],
-    }, 50);
-    assert.equal(truncRes.results[0]!.truncated, true);
-    assert.equal(truncRes.results[1]!.hasMore, true);
-
+    // ── 3. src/mcp.ts: aborted request body ──
     const errBodyReq = new Request('https://hub.example.com/mcp', {
       method: 'POST',
       headers: { authorization: 'Bearer tok-mcp-b5-secret-1234567890', 'content-type': 'application/json' },
@@ -7523,98 +7429,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
   try {
-    // 1) src/mcp.ts: inferKindForUrl, defaultTextAccept, textAcceptFor, truncateResultBodies
-    assert.equal(inferKindForUrl('https://raw.githubusercontent.com/org/repo/main/README'), 'text');
-    assert.equal(inferKindForUrl('https://gist.githubusercontent.com/user/123/raw/notes'), 'text');
-    assert.equal(inferKindForUrl('https://git.example.com/org/repo/-/raw/main/file'), 'text');
-    assert.equal(inferKindForUrl('https://pypi.org/pypi/edgefetch/json'), 'json');
-    assert.equal(inferKindForUrl('https://example.com/api/v1/items'), 'json');
-    assert.equal(inferKindForUrl('https://example.com/api/index.html'), 'page');
-    // R12: only REST-shaped API paths infer json; a bare /api/ segment deeper in a docs path stays a page.
-    assert.equal(inferKindForUrl('https://example.com/v2/api/v3/things'), 'json');
-    assert.equal(inferKindForUrl('https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/'), 'page');
-    assert.equal(inferKindForUrl('https://developer.mozilla.org/en-US/docs/Web/API/fetch'), 'page');
-    assert.equal(inferKindForUrl('https://example.com/feed/'), 'text');
-    assert.equal(inferKindForUrl('https://example.com/atom/'), 'text');
-    assert.equal(inferKindForUrl('https://example.com/events.ics'), 'text');
-    assert.equal(inferKindForUrl('not a valid url'), 'page');
-
-    assert.equal(defaultTextAccept('not a valid url'), 'text/html');
-    assert.equal(defaultTextAccept('https://example.com/sitemap.xml.gz'), 'application/xml');
-    assert.equal(defaultTextAccept('https://example.com/feed.rss'), 'application/rss+xml');
-    assert.equal(defaultTextAccept('https://example.com/atom/'), 'application/atom+xml');
-    assert.equal(defaultTextAccept('https://example.com/api/items'), 'application/json');
-    assert.equal(defaultTextAccept('https://example.com/cal.ics'), 'text/calendar');
-    assert.equal(defaultTextAccept('https://gist.githubusercontent.com/u/1/raw/a'), 'text/plain');
-    assert.equal(defaultTextAccept('https://git.example.com/a/b/-/raw/main/Dockerfile'), 'text/plain');
-
-    assert.equal(textAcceptFor('text', 'https://example.com/a.txt', '').ok, true);
-    assert.equal(textAcceptFor('text', 'https://example.com/a.txt', 'text/plain').ok, true);
-    assert.equal(textAcceptFor('text', 'https://example.com/a.txt', 'bad/type').ok, false);
-    assert.equal(textAcceptFor('page', 'https://example.com/', '').ok, true);
-    assert.equal(textAcceptFor('page', 'https://example.com/', 'text/html').ok, true);
-    assert.equal(textAcceptFor('page', 'https://example.com/', 'bad/type').ok, false);
-    assert.equal(textAcceptFor('json', 'https://example.com/a.json', 'anything').ok, true);
-
-    const truncOut = truncateResultBodies(
-      {
-        summary: { byOutcome: { ok: 0, error: 1, skip: 1 } },
-        results: [
-          null,
-          {
-            url: 'https://example.com/search?q=1',
-            finalUrl: 'https://example.com/home',
-            status: 206,
-            outcome: 'error',
-            truncated: true,
-            headers: 'invalid-headers',
-            body: 'partial',
-          },
-          {
-            url: 'https://example.com/api/data',
-            status: 200,
-            outcome: 'skip',
-            contentType: 'application/json',
-            kindAuto: true,
-            body: '{"ok":true}',
-          },
-          {
-            url: 'https://example.com/blocked',
-            status: 429,
-            outcome: 'rate_limited',
-            headers: { 'set-cookie': 'secret=1' },
-            body: '<div><span id="cf-footer-ip">203.0.113.9</span></div>',
-          },
-          {
-            url: 'https://example.com/skip304',
-            status: 304,
-            outcome: 'skip',
-            contentType: '',
-            bodyOmitted: true,
-            artifact: { blobSha256: 'a'.repeat(64), retention: 'stored' },
-          },
-          {
-            url: 'https://example.com/longbody',
-            status: 200,
-            outcome: 'ok',
-            headers: { 'content-type': 'text/html', etag: '"v1"' },
-            body: 'x'.repeat(120),
-          },
-        ],
-      },
-      100,
-      true,
-    );
-    const truncResults = truncOut.results as Array<Record<string, unknown>>;
-    assert.equal(truncResults[1]?.outcome, 'ok');
-    assert.equal(truncResults[1]?.headers, undefined);
-    assert.equal(truncResults[2]?.outcome, 'ok');
-    assert.ok(String(truncResults[3]?.body).includes('[redacted]'));
-    assert.equal(truncResults[4]?.hasMore, true);
-    assert.equal(truncResults[5]?.truncated, true);
-    assert.equal((truncOut.summary as { byOutcome: Record<string, number> }).byOutcome.ok, 2);
-
-    // 2) JSON-RPC batches: callTool checks the scope of every call in the batch
+    // JSON-RPC batches: callTool checks the scope of every call in the batch
     const oauthStore = createMemoryOAuthStore();
     const zeroScopeAccessToken = 'efa_zero_scope_batch_test_token_1234567890';
     const zeroAccessHash = await sha256Base64Url(zeroScopeAccessToken);

@@ -16,6 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -229,8 +230,8 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 }
 
 func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string, span *otel.ActiveSpan) *scrapeAnswer {
-	if payloadHasCallerCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
-		return &scrapeAnswer{body: sessionCookiesRefused(), via: "hub", status: http.StatusBadRequest, problem: "session_cookies_not_supported"}
+	if fetchtool.HasCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
+		return &scrapeAnswer{body: fetchtool.CookiesRefused(true), via: "hub", status: http.StatusBadRequest, problem: "session_cookies_not_supported"}
 	}
 	r := scrapeRun{req: req, opts: req.options(), u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots(), failed: &failedSource{}}
 	if r.req.MaxChars <= 0 {
@@ -598,7 +599,7 @@ func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxCha
 		"markdown": md, "text": md, "metadata": map[string]any{"sourceURL": u, "contentType": res.ContentType},
 		"contentSha256": set.ContentSHA256, "artifactId": set.ID, "artifactSet": set,
 		"truncated": true, "totalChars": set.Bytes, "nextOffset": next, "remainingChars": set.Bytes - next,
-		"warnings": []string{mcpLargeTextHint + " Other formats and filters were not applied."},
+		"warnings": []string{fetchtool.LargeTextHint + " Other formats and filters were not applied."},
 	}
 	if len(res.Trace) > 0 {
 		out["trace"] = res.Trace

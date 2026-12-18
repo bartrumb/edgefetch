@@ -37,7 +37,6 @@ var (
 	reX402AuthScheme       = newLazyRegexp(`(?i)^(?:x402|l402|lsat)$`)
 
 	reContentSignalProb = newLazyRegexp(`(?i)content-signal|ai-input\s*=\s*no`)
-	reDNSNotFoundProb   = newLazyRegexp(`(?i)\b(?:enotfound|nxdomain|dns_not_found|eai_noname)\b|no such host|name or service not known|nodename nor servname provided|domain does not exist`)
 	reRobotsProb        = newLazyRegexp(`(?i)robots\.txt`)
 	reChallengeProb     = newLazyRegexp(`(?i)challenge|cf-mitigated|turnstile|captcha|verify you are human`)
 	reChallenge403Prob  = newLazyRegexp(`(?i)cloudflare|bot|forbidden`)

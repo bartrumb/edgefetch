@@ -103,7 +103,6 @@ const suiteSpecs = [
   ['test/node-tokens.test.ts', 'node-tokens.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/catalog-market-currency.test.ts', 'catalog-market-currency.test.mjs'],
-  ['test/safe-response-headers.test.ts', 'safe-response-headers.test.mjs'],
   ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
   ['test/artifact-set.test.ts', 'artifact-set.test.mjs'],
   ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],

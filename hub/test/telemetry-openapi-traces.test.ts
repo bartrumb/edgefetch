@@ -62,7 +62,6 @@ import { USERS_LEGACY_COLUMN_MIGRATIONS } from '../src/github-auth.ts';
 
 import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/storage.ts';
 import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search.ts';
-import { resetWikipediaStateForTests } from '../src/wikipedia.ts';
 import collectorWorker, {
   type D1DatabaseLike,
   type D1PreparedStatementLike,
@@ -2161,7 +2160,6 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
 });
 
 test('Wikipedia: cleanup, redirects, other languages, robots advice, cache and quota', async () => {
-  resetWikipediaStateForTests();
   resetSearchProviderPacingForTests();
 
   // #4: Tier 2 resolver (`wikipedia: true`) returns `/wiki/Robots.txt` in top 3, drops Special:/Talk:/w/:/api/, and makes ZERO origin/map requests!
@@ -2245,9 +2243,6 @@ test('Wikipedia: cleanup, redirects, other languages, robots advice, cache and q
   assert.match(t5Json.blocked?.suggestion ?? '', /Wikipedia search and API paths are robots-disallowed/);
   assert.match(t5Json.blocked?.suggestion ?? '', /site:en\.wikipedia\.org/);
 
-  // #7: 201st live article request in an hour from one caller -> `outcome: "use_bulk_channel"`
-  resetWikipediaStateForTests();
-  resetWikipediaStateForTests();
 });
 
 test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and expected failures are not reported', async () => {
@@ -2296,27 +2291,14 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
 
   // Wikipedia article addresses, and the hourly limit of articles for each caller.
   const wikiMod = await import('../src/wikipedia');
-  wikiMod.resetWikipediaStateForTests();
   assert.equal(wikiMod.parseWikipediaArticleUrl('not-a-url'), null);
   assert.equal(wikiMod.parseWikipediaArticleUrl('ftp://en.wikipedia.org/wiki/HTTP'), null);
   assert.equal(wikiMod.parseWikipediaArticleUrl('https://en.wikipedia.org/w/api.php'), null);
   assert.equal(wikiMod.parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/HTTP/2?action=edit'), null);
   assert.equal(wikiMod.parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/%E0%A4%A')?.canonicalUrl.startsWith('https://en.wikipedia.org/wiki/'), true);
-  const q1 = wikiMod.checkAndRecordWikipediaArticleQuota({ callerKey: 'u1', host: 'en.wikipedia.org', now: 1_000, limitPerHour: 2 });
-  const q2 = wikiMod.checkAndRecordWikipediaArticleQuota({ callerKey: 'u1', host: 'en.wikipedia.org', now: 2_000, limitPerHour: 2 });
-  const q3 = wikiMod.checkAndRecordWikipediaArticleQuota({ callerKey: 'u1', host: 'en.wikipedia.org', now: 3_000, limitPerHour: 2 });
-  const qAfterHour = wikiMod.checkAndRecordWikipediaArticleQuota({
-    callerKey: 'u1',
-    host: 'en.wikipedia.org',
-    now: 3_605_000,
-    limitPerHour: 2,
-  });
-  assert.equal(q1.allowed, true);
-  assert.equal(q2.allowed, true);
-  assert.equal(q3.allowed, false);
-  if (!q3.allowed) assert.equal(q3.block.outcome, 'use_bulk_channel');
-  assert.equal(qAfterHour.allowed, true);
-  wikiMod.resetWikipediaStateForTests();
+  for (let i = 0; i < 200; i++) assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/wiki/HTTP', 'telemetry-test'), null);
+  assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/wiki/HTTP', 'telemetry-test')?.outcome, 'use_bulk_channel');
+  assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/w/api.php', 'telemetry-test'), null);
 
   // `scrubSpanToDevErrorReport` ignores expected `not_found`, `blocked`, `skip`, and wrapper `mcp_tool_error` spans
   const { scrubSpanToDevErrorReport } = await import('../src/dev-telemetry');

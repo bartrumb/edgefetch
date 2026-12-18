@@ -4,7 +4,6 @@
  */
 
 import { cloudflareNativeSpanSink } from './cf-native-spans';
-import type { BlockedSuggestion } from './blocked';
 import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
@@ -102,7 +101,7 @@ export interface CatalogStatusSummary {
   artifactId?: string;
   diff?: CatalogSnapshotDiff | null;
   ucp?: CatalogUcpMetadata;
-  blocked?: BlockedSuggestion;
+  blocked?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 }

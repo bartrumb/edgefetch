@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -38,8 +39,8 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 	defer func() { span.End(status < 400, "") }()
 
 	private := isPrivateResult(p.EffectiveOwnerID(), strField(payload["visibility"]), payload["headers"])
-	if payloadHasCallerCookies(payload) {
-		out = sessionCookiesRefused()
+	if fetchtool.HasCookies(payload) {
+		out = fetchtool.CookiesRefused(true)
 		if !private {
 			delete(out, "visibility")
 		}

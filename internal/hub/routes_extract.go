@@ -13,6 +13,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
@@ -58,9 +59,9 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		span.End(statusOut < 400, "")
 	}()
 
-	if payloadHasCallerCookies(payload) {
+	if fetchtool.HasCookies(payload) {
 		statusOut = http.StatusBadRequest
-		return sessionCookiesRefused(), "hub", statusOut
+		return fetchtool.CookiesRefused(true), "hub", statusOut
 	}
 	urls := stringSliceField(payload["urls"])
 	if len(urls) == 0 {

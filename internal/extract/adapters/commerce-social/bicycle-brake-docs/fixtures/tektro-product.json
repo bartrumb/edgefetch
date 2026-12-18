@@ -1,0 +1,13 @@
+{
+  "adapterId": "bicycle-brake-docs",
+  "mode": "html",
+  "inputUrl": "https://tektro.com/en/product/315",
+  "mockPayload": "<!DOCTYPE html><html lang=\"zh-TW\"><head><meta charset=\"UTF-8\"><title>TEKTRO BRAKE SYSTEMS</title><meta name=\"description\" content=\"TEKTRO BRAKE SYSTEMS\"><meta name=\"author\" content=\"TEKTRO\"></head><body><section class=\"breadcrumb\"><div class=\"container\"><div class=\"row justify-content-center\"><div class=\"col-10 col-lg-12\"><h2 class=\"breadcrumb_title\">EVO PRO</h2><ul class=\"breadcrumb_nav\"><li><a href=\"https://tektro.com/en\" class=\"text-white-50\">Home</a></li><li class=\"text-white-50\">Product</li><li><a href=\"https://tektro.com/en/brand/2\" class=\"text-white-50\">TRP</a></li><li><a href=\"https://tektro.com/en/category/15\" class=\"text-white-50\">Hydraulic Disc</a></li><li class=\"text-white text-truncate\">EVO PRO</li></ul></div></div></div></section><div class=\"row mb-5\"><div class=\"col-md-6\"><h2 class=\"fs-2 fw-bold\">EVO PRO</h2><p class=\"fs-7 fs-md-5 text-secondary mb-3 mb-md-4\">HD-M9040</p><p><b>The EVO PRO was designed for serious Downhill, Enduro, Trail &amp; E-MTB riders.</b></p><p>Hydraulic Disc / MTB</p></div></div><ul><li><b>+&nbsp;</b>High-flow 4-piston caliper for strong, reliable braking performance.</li><li><b>+&nbsp;</b>Post Mount caliper.</li><li><b>+&nbsp;</b>Rotor: RS05E / RC03E / RC04E</li><li><b>+&nbsp;</b>Pads: P-Q12RS / Q20.11</li></ul><a href=\"https://tektro.com/en/support/all\">Technical Document</a><a href=\"https://tektro.com/en/product/177\"><h2 class=\"box_title\">Basic Bleed Kit</h2></a></body></html>",
+  "expectTitleIncludes": "EVO PRO",
+  "expectMarkdownIncludes": [
+    "# EVO PRO",
+    "4-piston",
+    "Post Mount",
+    "Technical Document"
+  ]
+}

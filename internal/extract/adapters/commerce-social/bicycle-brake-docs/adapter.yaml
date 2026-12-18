@@ -207,10 +207,23 @@ htmlRoutes:
                 - search
                 - kenda tire | corporate | error
                 - kenda tire|corporate|error
+        # Tektro/TRP product pages have no h1 or og:title, and every <title> is the site name; the product is the breadcrumb heading.
+        breadcrumbTitle:
+          cssText:
+            - .breadcrumb_title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
         docTitle:
           coalesceVars:
             - h1Clean
             - ogTitleClean
+            - breadcrumbTitle
             - htmlTitleClean
         metaDesc:
           metaKeys:

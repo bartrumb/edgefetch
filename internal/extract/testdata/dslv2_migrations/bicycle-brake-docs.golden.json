@@ -56,5 +56,30 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "tektro-product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EVO PRO",
+      "description": "TEKTRO BRAKE SYSTEMS",
+      "markdown": "# EVO PRO\n\n- **Caliper Pistons**: 4-piston\n- **Mount Standard**: Post Mount\n\nTEKTRO BRAKE SYSTEMS\n\n## Service \u0026 Bleed Manuals\n\n- [Technical Document](https://tektro.com/en/support/all)\n- [Basic Bleed Kit](https://tektro.com/en/product/177)",
+      "links": [
+        "https://tektro.com/en/product/315",
+        "https://tektro.com/en/support/all",
+        "https://tektro.com/en/product/177"
+      ],
+      "records": [
+        {
+          "pistons": [
+            "4"
+          ],
+          "source": "bicycle-brake-docs",
+          "title": "EVO PRO",
+          "url": "https://tektro.com/en/product/315"
+        }
+      ]
+    }
   }
 ]

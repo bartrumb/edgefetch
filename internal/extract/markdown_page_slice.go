@@ -1,0 +1,433 @@
+package extract
+
+import (
+	"sort"
+	"strings"
+)
+
+// SanitizeMarkdownPageSliceUTF16 is SanitizeMarkdownPageSlice for an offset in UTF-16 code units, as JavaScript counts
+// them.
+func SanitizeMarkdownPageSliceUTF16(
+	rawFullMD string,
+	utf16Offset int,
+	rawSliceInput string,
+	allowPdfPageMarkers bool,
+	checkpoints []MarkdownSliceCheckpoint,
+) string {
+	byteOff := UTF16OffsetToByteOffset(rawFullMD, utf16Offset)
+	return SanitizeMarkdownPageSlice(rawFullMD, byteOff, rawSliceInput, allowPdfPageMarkers, checkpoints)
+}
+
+// SanitizeMarkdownPageSlice makes one page of a long document safe to show by itself. rawSliceInput is the page and
+// safeOffset the byte offset in rawFullMD where it starts. A page can start inside a code block or in the middle of a
+// line, so the document before it decides how its first line is read. checkpoints, in ascending order, save reading the
+// document from the start.
+func SanitizeMarkdownPageSlice(
+	rawFullMD string,
+	safeOffset int,
+	rawSliceInput string,
+	allowPdfPageMarkers bool,
+	checkpoints []MarkdownSliceCheckpoint,
+) string {
+	if rawSliceInput == "" {
+		return ""
+	}
+	doc := newSlicedDocument(rawFullMD, safeOffset, checkpoints)
+	page := markdownPage{
+		text:  doc.text,
+		fence: RecognizeMarkdownFencesOptions{Harden: true, PreserveCrLf: true},
+	}
+	if rawSliceInput != rawFullMD {
+		page.text, _ = normalizeSliceLineEndingsSliceGo(stripHiddenCharacters(rawSliceInput))
+	}
+	if page.text == "" {
+		return ""
+	}
+	if doc.offset > 0 && doc.text != "" {
+		page.continueFrom(doc)
+	}
+
+	out := page.sanitize(allowPdfPageMarkers)
+	if safeOffset > 0 && (page.needsBlankLine || startsWithTopLevelFenceSliceGo(out)) {
+		switch {
+		case strings.HasPrefix(out, "\n\n"):
+		case strings.HasPrefix(out, "\n"):
+			out = "\n" + out
+		default:
+			out = "\n\n" + out
+		}
+	}
+	return out
+}
+
+func stripHiddenCharacters(s string) string {
+	return stripInvisibleSmugglingCharsGo(stripAllNulBytesSliceGo(s))
+}
+
+// slicedDocument is the cleaned document that a page comes from.
+type slicedDocument struct {
+	text        string
+	offset      int // where the page starts in text
+	checkpoints []MarkdownSliceCheckpoint
+}
+
+func newSlicedDocument(raw string, offset int, checkpoints []MarkdownSliceCheckpoint) slicedDocument {
+	offset = max(offset, 0)
+	visible := stripHiddenCharacters(raw)
+	if visible != raw {
+		offset = len(stripHiddenCharacters(raw[:min(offset, len(raw))]))
+		checkpoints = nil // their positions are those of the raw text
+	}
+	text, isShorter := normalizeSliceLineEndingsSliceGo(visible)
+	if isShorter {
+		before, _ := normalizeSliceLineEndingsSliceGo(visible[:min(offset, len(visible))])
+		offset = len(before)
+	}
+	return slicedDocument{text: text, offset: min(offset, len(text)), checkpoints: checkpoints}
+}
+
+// firstLine returns the position of the line in which the page starts, and the state of the fence recognizer there.
+func (d slicedDocument) firstLine() (pos int, state mdFenceRecognizerStateGo) {
+	state.prevLineWasASCIIBlank = true
+	after := sort.Search(len(d.checkpoints), func(i int) bool { return d.checkpoints[i].Pos > d.offset })
+	if after > 0 {
+		cp := &d.checkpoints[after-1]
+		pos = cp.Pos
+		state = fromExportedFenceStateSliceGo(&MarkdownFenceRecognizerState{
+			InFence:               cp.InFence,
+			FenceChar:             cp.FenceChar,
+			FenceLen:              cp.FenceLen,
+			EffectiveFenceLen:     max(cp.FenceLen, cp.EffectiveFenceLen),
+			PrevLineWasAsciiBlank: cp.PrevLineWasAsciiBlank || !cp.PrevLineWasParagraph,
+			PossiblyInList:        cp.PossiblyInList || cp.ActiveListIndent > 0,
+			EscapedUntrusted:      cp.EscapedUntrusted,
+		})
+	}
+	for {
+		length := strings.IndexByte(d.text[pos:], '\n')
+		if length < 0 || pos+length >= d.offset {
+			return pos, state
+		}
+		stepCanonicalMarkdownFenceLineGo(strings.TrimSuffix(d.text[pos:pos+length], "\r"), &state, true)
+		pos += length + 1
+	}
+}
+
+// markdownPage is a page on its way to becoming safe.
+type markdownPage struct {
+	text           string
+	fence          RecognizeMarkdownFencesOptions // how the page starts: in prose or in a code block
+	needsBlankLine bool                           // what comes before the page must not run into its first line
+}
+
+// continueFrom sets how the page starts and changes the rest of a broken line so that it reads as it did in doc.
+func (p *markdownPage) continueFrom(doc slicedDocument) {
+	lineStart, state := doc.firstLine()
+	line, _, _ := strings.Cut(doc.text[lineStart:], "\n")
+	lineEnd := lineStart + len(line)
+	line, hasCR := strings.CutSuffix(line, "\r")
+
+	before := toExportedFenceStateSliceGo(state)
+	step := stepCanonicalMarkdownFenceLineGo(line, &state, true)
+	after := toExportedFenceStateSliceGo(state)
+	reopened := &ReopenedMarkdownFence{
+		Ch:           string(state.fenceChar),
+		Len:          state.fenceLen,
+		EffectiveLen: max(state.fenceLen, state.effectiveFenceLen),
+	}
+	head, rest := p.text, ""
+	if nl := strings.IndexByte(p.text, '\n'); nl >= 0 {
+		head, rest = p.text[:nl], p.text[nl:]
+	}
+	isAtLineStart := doc.offset == lineStart
+	isAtLineEnd := (doc.offset == lineEnd && strings.HasPrefix(p.text, "\n")) ||
+		(hasCR && doc.offset == lineEnd-1 && strings.HasPrefix(p.text, "\r\n"))
+
+	switch {
+	case step.kind == fenceStepOpenTrustedGo:
+		p.needsBlankLine = true
+		if isAtLineStart {
+			p.fence.InitialState = &before
+		} else if rest != "" {
+			p.text = rest[1:]
+			p.fence.InitialReopenedFence = reopened
+		} else {
+			fence := strings.Repeat(reopened.Ch, reopened.EffectiveLen)
+			p.text = "\n" + fence + "\n" + fence
+		}
+	case step.kind == fenceStepCloseTrustedGo:
+		p.needsBlankLine = true
+		p.text = escapeLeadingTicksOrTildesSliceGo(head, 1) + rest
+		p.startAfterLine(after)
+	case before.InFence && step.kind == fenceStepInTrustedGo:
+		p.needsBlankLine = true
+		p.fence.InitialReopenedFence = reopened
+	case isAtLineStart:
+		p.fence.InitialState = &before
+	case isAtLineEnd:
+		p.startAfterLine(after)
+	default:
+		body, hasCR := strings.CutSuffix(head, "\r")
+		body = escapeMidLineProseSliceHeadSliceGo(body)
+		if hasCR {
+			body += "\r"
+		}
+		p.text = body + rest
+		p.startAfterLine(after)
+	}
+}
+
+func (p *markdownPage) startAfterLine(state MarkdownFenceRecognizerState) {
+	p.fence.InitialState = &state
+	p.fence.SkipLeadingSeparatorEmptyLine = true
+}
+
+func (p *markdownPage) sanitize(allowPdfPageMarkers bool) string {
+	_, segments := RecognizeAndHardenMarkdownFences(p.text, p.fence)
+	p.fence.InitialReopenedFence = nil // the text has its opening fence from here on
+
+	last := len(segments) - 1
+	if last >= 0 && last%2 == 0 { // the page ends in prose
+		if closed := closeCodeSpan(segments[last]); closed != segments[last] {
+			segments[last] = closed
+			_, segments = RecognizeAndHardenMarkdownFences(strings.Join(segments, ""), p.fence)
+		}
+	}
+	out := sanitizeSliceSegmentsSliceGo(segments, allowPdfPageMarkers)
+	if strings.Contains(out, "```") || strings.Contains(out, "~~~") {
+		// Sanitizing the prose can make or break a fence.
+		_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
+		out = sanitizeSliceSegmentsSliceGo(segments, allowPdfPageMarkers)
+	}
+	return out
+}
+
+// closeCodeSpan adds the missing end of a code span that the page cuts in two.
+func closeCodeSpan(prose string) string {
+	if strings.IndexByte(prose, '`') < 0 {
+		return prose
+	}
+	ticks := openCodeSpanTicks(prose[findLastBlankParagraphStartSliceGo(prose):])
+	if ticks == 0 {
+		return prose
+	}
+	end := trailingBlankLinesStart(prose)
+	closing := strings.Repeat("`", ticks)
+	if strings.HasSuffix(prose[:end], "`") {
+		closing = " " + closing
+	}
+	return prose[:end] + closing + prose[end:]
+}
+
+// openCodeSpanTicks returns how many backticks start the code span that has no end in the paragraph, or 0.
+func openCodeSpanTicks(paragraph string) int {
+	hasBackslash := strings.IndexByte(paragraph, '\\') >= 0
+	pos := 0
+	for {
+		start, end := nextBacktickRun(paragraph, pos)
+		if start < 0 {
+			return 0
+		}
+		if hasBackslash && isBackslashEscapedAt(paragraph, start) {
+			pos = start + 1
+			continue
+		}
+		ticks := end - start
+		for pos = end; ; {
+			start, end = nextBacktickRun(paragraph, pos)
+			if start < 0 {
+				return ticks
+			}
+			pos = end
+			if end-start == ticks {
+				break
+			}
+		}
+	}
+}
+
+func nextBacktickRun(s string, pos int) (start, end int) {
+	offset := strings.IndexByte(s[pos:], '`')
+	if offset < 0 {
+		return -1, -1
+	}
+	start = pos + offset
+	end = start + 1
+	for end < len(s) && s[end] == '`' {
+		end++
+	}
+	return start, end
+}
+
+func trailingBlankLinesStart(s string) int {
+	end := len(s)
+	for {
+		line := strings.TrimRight(s[:end], " \t")
+		if !strings.HasSuffix(line, "\n") && !strings.HasSuffix(line, "\r") {
+			return end
+		}
+		end = len(line) - 1
+	}
+}
+
+func stripAllNulBytesSliceGo(s string) string {
+	if strings.IndexByte(s, 0) < 0 {
+		return s
+	}
+	return strings.ReplaceAll(s, "\x00", "")
+}
+
+func escapeLeadingTicksOrTildesSliceGo(head string, minRun int) string {
+	i := 0
+	for i < len(head) && (head[i] == ' ' || head[i] == '\t') {
+		i++
+	}
+	if i >= len(head) || (head[i] != '`' && head[i] != '~') {
+		return head
+	}
+	ch := head[i]
+	j := i
+	for j < len(head) && head[j] == ch {
+		j++
+	}
+	runLen := j - i
+	if runLen < minRun {
+		return head
+	}
+	var sb strings.Builder
+	sb.Grow(len(head) + runLen)
+	sb.WriteString(head[:i])
+	for k := 0; k < runLen; k++ {
+		sb.WriteByte('\\')
+		sb.WriteByte(ch)
+	}
+	sb.WriteString(head[j:])
+	return sb.String()
+}
+
+func escapeMidLineProseSliceHeadSliceGo(firstHeadBody string) string {
+	escapedBody := escapeLeadingTicksOrTildesSliceGo(firstHeadBody, 3)
+
+	// Escape `^([ \t]*)(?:([-+*])|(\d{1,9})([.)]))(?=[ \t]|$)`
+	ws := 0
+	for ws < len(escapedBody) && (escapedBody[ws] == ' ' || escapedBody[ws] == '\t') {
+		ws++
+	}
+	if ws < len(escapedBody) {
+		c := escapedBody[ws]
+		if (c == '-' || c == '+' || c == '*') && (ws+1 == len(escapedBody) || escapedBody[ws+1] == ' ' || escapedBody[ws+1] == '\t') {
+			escapedBody = escapedBody[:ws] + `\` + escapedBody[ws:]
+		} else if c >= '0' && c <= '9' {
+			d := ws
+			for d < len(escapedBody) && d-ws < 9 && escapedBody[d] >= '0' && escapedBody[d] <= '9' {
+				d++
+			}
+			if d > ws && d < len(escapedBody) && (escapedBody[d] == '.' || escapedBody[d] == ')') &&
+				(d+1 == len(escapedBody) || escapedBody[d+1] == ' ' || escapedBody[d+1] == '\t') {
+				escapedBody = escapedBody[:d] + `\` + escapedBody[d:]
+			}
+		}
+	}
+
+	ws = 0
+	for ws < len(escapedBody) && (escapedBody[ws] == ' ' || escapedBody[ws] == '\t') {
+		ws++
+	}
+	if ws < len(escapedBody) && escapedBody[ws] == '>' {
+		escapedBody = escapedBody[:ws] + `\>` + escapedBody[ws+1:]
+	}
+
+	// Escape `^ {0,3}(?=\[)` unclosed bracket or empty reference definition
+	sp := 0
+	for sp < len(escapedBody) && sp < 4 && escapedBody[sp] == ' ' {
+		sp++
+	}
+	if sp <= 3 && sp < len(escapedBody) && escapedBody[sp] == '[' {
+		bIdx := sp
+		tail := escapedBody[bIdx:]
+		qLimit := minIntSliceGo(len(tail), 1024)
+		closeIdx := -1
+		for q := 1; q < qLimit; q++ {
+			qc := tail[q]
+			if qc == '\\' {
+				q++
+				continue
+			}
+			if qc == ']' {
+				closeIdx = q
+				break
+			}
+		}
+		if closeIdx < 0 && len(tail) < 1024 {
+			escapedBody = escapedBody[:bIdx] + `\` + tail
+		} else if closeIdx >= 0 && closeIdx+1 < len(tail) && tail[closeIdx+1] == ':' && isAsciiSpaceOrTabOnlySliceGo(tail, closeIdx+2, len(tail)) {
+			escapedBody = escapedBody[:bIdx] + tail[:closeIdx+1] + `\` + tail[closeIdx+1:]
+		}
+	}
+	return escapedBody
+}
+
+func findLastBlankParagraphStartSliceGo(s string) int {
+	tailParaStart := 0
+	pos := 0
+	n := len(s)
+	for pos < n {
+		rel := strings.IndexByte(s[pos:], '\n')
+		if rel < 0 {
+			break
+		}
+		nl1 := pos + rel
+		p := nl1 + 1
+		for p < n && (s[p] == ' ' || s[p] == '\t') {
+			p++
+		}
+		if p < n && s[p] == '\r' && p+1 < n && s[p+1] == '\n' {
+			tailParaStart = p + 2
+			pos = p + 2
+			continue
+		}
+		if p < n && s[p] == '\n' {
+			tailParaStart = p + 1
+			pos = p + 1
+			continue
+		}
+		pos = nl1 + 1
+	}
+	return tailParaStart
+}
+
+func startsWithTopLevelFenceSliceGo(s string) bool {
+	p := 0
+	for p < len(s) && p < 4 && (s[p] == ' ' || s[p] == '\t') {
+		p++
+	}
+	if p > 3 || p+3 > len(s) {
+		return false
+	}
+	ch := s[p]
+	if ch != '`' && ch != '~' {
+		return false
+	}
+	return s[p+1] == ch && s[p+2] == ch
+}
+
+func sanitizeSliceSegmentsSliceGo(segs []string, allowPdfPageMarkers bool) string {
+	var sb strings.Builder
+	total := 0
+	for _, s := range segs {
+		total += len(s)
+	}
+	sb.Grow(total)
+	for idx, seg := range segs {
+		if idx%2 == 1 {
+			sb.WriteString(seg)
+			continue
+		}
+		cleanProse := stripInvisibleSmugglingCharsGo(seg)
+		cleanProse = escapeGfmTaskListCheckboxesLinearGo(cleanProse)
+		cleanProse = neutralizeAllUnsafeMarkdownLinksLinearGo(cleanProse)
+		cleanProse = escapeAllResidualLtInProseLinearGo(cleanProse, allowPdfPageMarkers)
+		sb.WriteString(cleanProse)
+	}
+	return sb.String()
+}

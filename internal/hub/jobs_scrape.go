@@ -14,7 +14,7 @@ func (h *RouteHandler) scrapeJobsPage(ctx context.Context, page jobs.PageRequest
 	if err != nil {
 		return 0, nil, err
 	}
-	req := ScrapeRequest{Visibility: visibility, forJobs: true}
+	req := ScrapeRequest{Visibility: visibility, forJobs: true, skipRouteSpan: true}
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return 0, nil, err
 	}

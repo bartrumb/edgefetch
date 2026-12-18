@@ -65,7 +65,7 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 	case "tmdb_json",
 		"tvmaze_json",
 		"musicbrainz_json",
-		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route (PRIMITIVES-RFC P1)
+		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route
 		"discogs_json",
 		"podcast_index_json",
 		"spotify_api_json", // runs the spotify-web-api adapter's api.spotify.com dslV2 route (DSL v2 batch 17)
@@ -139,7 +139,7 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		return nil, false
 	}
 	if mode == "coverart_archive_json" {
-		// Migrated to the musicbrainz-coverart adapter's coverartarchive.org dslV2 route (PRIMITIVES-RFC P1). The mode
+		// Migrated to the musicbrainz-coverart adapter's coverartarchive.org dslV2 route. The mode
 		// name stays so packs and manifests that still say `uses: legacy/coverart_archive_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2HostRouteJSON("musicbrainz-coverart", "coverartarchive.org", trimmed, origURL)
 	}

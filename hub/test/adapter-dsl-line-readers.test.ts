@@ -12,7 +12,7 @@ import {
 } from '../scripts/adapter-schema-and-docs.mjs';
 
 // The same case table drives TestDSLV2LineReadersValidation in Go, so the manifest compiler and the Go runtime
-// validator must accept and reject exactly the same PRIMITIVES-RFC P11 line-reader specs, with the same message.
+// validator must accept and reject exactly the same line-reader specs, with the same message.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const dslDir = resolve(hubRoot, '..', 'internal', 'extract', 'dsl');
 const casesPath = resolve(dslDir, 'testdata', 'line_readers_validation_cases.json');

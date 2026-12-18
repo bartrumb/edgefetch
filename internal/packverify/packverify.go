@@ -123,7 +123,7 @@ func HashApprovedHostMatchChanges(list []extract.ApprovedHostMatchChange) (strin
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// BuildCanonicalSigningInput constructs the exact ASCII preimage specified in `PACKS-RFC` §3:
+// BuildCanonicalSigningInput constructs the exact ASCII that an adapter pack signature covers:
 //
 //	edgefetch-adapter-pack-v1\n
 //	packSeq:<uint64>\n
@@ -311,7 +311,7 @@ func DecompressPackGzipBounded(gzBytes []byte, maxBytes int) ([]byte, string, er
 	return raw, "", nil
 }
 
-// DecodePackEnvelope strictly decodes a `.sig.json` PackEnvelope (`<= 16 KiB`, `DisallowUnknownFields`, no trailing data).
+// DecodePackEnvelope strictly decodes a `.sig.json` PackEnvelope (`<= 64 KiB`, `DisallowUnknownFields`, no trailing data).
 const maxSafeJSInteger = uint64(9007199254740991) // 2^53 - 1
 
 var (
@@ -856,7 +856,7 @@ func fetchBoundedHTTPSBytes(ctx context.Context, client *http.Client, rawURL str
 	return data, nil
 }
 
-// SyncRemoteAdapterPack is DARK by default (`PACKS-RFC` §1): unless `EDGEFETCH_ENABLE_REMOTE_PACKS=true`
+// SyncRemoteAdapterPack is DARK by default: unless `EDGEFETCH_ENABLE_REMOTE_PACKS=true`
 // (and `EDGEFETCH_DISABLE_REMOTE_PACKS != "1"`), it performs ZERO network/disk reads and returns `skipped_dark_default`.
 func SyncRemoteAdapterPack(ctx context.Context, pointerURL string, client *http.Client, getenv func(string) string, now time.Time) extract.PackLoadResult {
 	if getenv == nil {

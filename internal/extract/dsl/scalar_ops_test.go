@@ -9,7 +9,7 @@ import (
 
 func intp(i int) *int { return &i }
 
-// TestScalarOpsTable covers the PRIMITIVES-RFC P2 step family: regex, math, joinNonEmpty, urlEncode/urlDecode.
+// TestScalarOpsTable covers the step family: regex, math, joinNonEmpty, urlEncode/urlDecode.
 func TestScalarOpsTable(t *testing.T) {
 	vars := map[string]string{"total": "40", "itemsLen": "25", "city": "Springfield", "state": "", "zip": "97401", "neg": "-2.5", "bad": "abc", "nan": "NaN", "inf": "+Inf"}
 	lookup := func(k string) string { return vars[k] }

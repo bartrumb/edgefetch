@@ -15,7 +15,7 @@ import {
 } from '../scripts/adapter-schema-and-docs.mjs';
 
 // The same case table drives TestDSLV2VersionOrderValidation in Go, so the manifest compiler and the Go runtime
-// validator must accept and reject exactly the same PRIMITIVES-RFC P9 specs (`sort` keys incl. `type: version`,
+// validator must accept and reject exactly the same specs (`sort` keys incl. `type: version`,
 // collection `scalarRows`, the `prerelease` condition op, `pagination.totalOnly` and the `max` / `min` steps),
 // with the same message.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());

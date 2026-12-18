@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P25 graph options (batch 46): `exactTypes`, `nested` and `resolveRefs`.
+// Graph options (batch 46): `exactTypes`, `nested` and `resolveRefs`.
 const (
 	// DefaultJSONLdExactNodes is the visit limit of an `exactTypes` entry without maxNodes: the reader's own ceiling,
 	// because such an entry returns only the nodes of the named types.

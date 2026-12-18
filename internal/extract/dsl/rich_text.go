@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// PRIMITIVES-RFC P31 `cssRichText` field reader and P32 `selectAll.keepEmpty` bounds.
+// Bounds of the `cssRichText` field reader and `selectAll.keepEmpty`.
 const (
 	// MaxRichTextChars caps a cssRichText field's maxChars (UTF-16 code units), like the plainField step.
 	MaxRichTextChars = MaxPlainFieldChars

@@ -152,7 +152,7 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	}
 	switch mode {
 	case "algolia_search", "searchspring_search", "constructor_io", "bloomreach_discovery", "klevu", "coveo":
-		// Migrated to the site-search widget adapters' dslV2 specs (PRIMITIVES-RFC P10 policy). The mode names
+		// Migrated to the site-search widget adapters' dslV2 specs. The mode names
 		// stay so the platform companion twins and packs that still say `uses: legacy/<mode>` keep working.
 		return formatAdapterDSLV2CompanionJSON(siteSearchWidgetDSLV2AdapterIDs[mode], rawBytes, origURL)
 	case "bazaarvoice_reviews":
@@ -174,7 +174,7 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "storerocket_locations":
 		return formatAdapterDSLV2CompanionJSON("storerocket", rawBytes, origURL)
 	case "yext_locator":
-		// Migrated to the yext-locator adapter's dslV2 spec (PRIMITIVES-RFC P6). The mode name stays so the
+		// Migrated to the yext-locator adapter's dslV2 spec. The mode name stays so the
 		// platform companion twin and packs that still say `uses: legacy/yext_locator` keep working.
 		return formatAdapterDSLV2CompanionJSON("yext-locator", rawBytes, origURL)
 	case "khoros_message":
@@ -214,7 +214,7 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// DSL v2 batch 25: the BLOX twin route uses pure-data dslV2 (`urlSlugTitle`).
 		return formatAdapterDSLV2CompanionJSON("townnews-blox", rawBytes, origURL)
 	case "confluence_public":
-		// Migrated to the confluence-public adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs
+		// Migrated to the confluence-public adapter's dslV2 spec. The mode name stays so packs
 		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("confluence-public", rawBytes, origURL)
 	case "okendo_reviews":
@@ -231,8 +231,8 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// stays for the platform twin (`json:headless_cms_doc`) and packs that still say `uses: legacy/headless_cms_doc`.
 		return formatAdapterDSLV2CompanionJSON("headless-cms-delivery", rawBytes, origURL)
 	case "small_search":
-		// DSL v2 batch 20: the four small-search twin routes inherit one shared pure-data dslV2 spec (PRIMITIVES-RFC
-		// P35). The mode name stays for the platform twin (`json:small_search`) and packs that still say
+		// DSL v2 batch 20: the four small-search twin routes inherit one shared pure-data dslV2
+		// spec. The mode name stays for the platform twin (`json:small_search`) and packs that still say
 		// `uses: legacy/small_search`.
 		return formatAdapterDSLV2CompanionJSON("small-search", rawBytes, origURL)
 	case "bike_index_json":
@@ -363,7 +363,7 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 
 // FormatAdapterDSLV2Twin runs a registered adapter's pure-data `dslV2` twin spec against rawBody and origURL.
 // Legacy commerceMode wrappers in internal/catalog delegate migrated modes here so callers that invoke
-// FormatWave2aCommerceMode / FormatWave2bCommerceMode / FormatBigCommerceXMLSitemap directly share the single
+// FormatWave2aCommerceMode / FormatWave2bCommerceMode directly share the single
 // manifest dslV2 source of truth.
 func FormatAdapterDSLV2Twin(adapterID, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return FormatAdapterDSLV2TwinWithFetchURL(adapterID, rawBody, origURL, "")

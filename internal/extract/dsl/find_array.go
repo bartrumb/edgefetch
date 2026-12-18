@@ -2,7 +2,7 @@ package dsl
 
 import "strings"
 
-// ── PRIMITIVES-RFC P22: `findArray` collection source ───────────────────────────────────────────
+// ── `findArray` collection source ───────────────────────────────────────────
 //
 // Job-board and listing APIs nest the same row array under different envelopes: `{"jobs": [...]}`,
 // `{"data": {"jobs": [...]}}`, `{"props": {"pageProps": {"jobBoard": {"positions": [...]}}}}`. `findArray`

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P25 (`source.html.jsonLd`) and P26 (`source.html.jsObjects`) bounds.
+// Bounds of `source.html.jsonLd` and `source.html.jsObjects`.
 const (
 	// MaxJSONLdSpecs caps the named jsonLd entries of one HTML source.
 	MaxJSONLdSpecs = 4

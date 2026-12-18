@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2PathValidation checks the PRIMITIVES-RFC P5 path bounds (at most 2 `[*]` fan-outs per path,
+// TestDSLV2PathValidation checks the path bounds (at most 2 `[*]` fan-outs per path,
 // no `[*][*]`) on every path-ish field. hub/test/adapter-dsl-paths.test.ts runs the same table through
 // the manifest compiler, so the two validators must agree case by case.
 func TestDSLV2PathValidation(t *testing.T) {

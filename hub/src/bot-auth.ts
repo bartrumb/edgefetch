@@ -201,6 +201,7 @@ export async function handleBotTransparencyRoutes(
   url: URL,
   env: BotAuthEnv,
   version: string,
+  robotsBypassHosts: () => Promise<string[]> = async () => [],
 ): Promise<Response | null> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
 
@@ -231,7 +232,7 @@ export async function handleBotTransparencyRoutes(
 
   if (url.pathname === '/.well-known/edgefetch-bot.json') {
     const keys = await resolveConfiguredBotJwks(env);
-    const ua = env.USER_AGENT?.trim() || 'EdgeFetch/2.7 (bot@edgefetch.dev)';
+    const ua = env.USER_AGENT?.trim() || 'EdgeFetch (bot@edgefetch.dev)';
     const contact = env.BOT_CONTACT_URL?.trim() || 'https://github.com/bartrumb/edgefetch';
     const doc = {
       bot: 'EdgeFetch',
@@ -240,7 +241,8 @@ export async function handleBotTransparencyRoutes(
       userAgent: ua,
       operatorContact: contact,
       policies: {
-        robotsTxt: 'strict-rfc9309',
+        // The owner may exempt sites of their own (ROBOTS_BYPASS_HOSTS or /admin), and this page must say so.
+        robotsTxt: (await robotsBypassHosts()).length > 0 ? 'rfc9309-except-hosts-exempted-by-operator' : 'strict-rfc9309',
         contentSignals: 'honored (ai-input)',
         crawlDelay: 'honored',
         retryAfter: 'honored',

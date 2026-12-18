@@ -1,18 +1,5 @@
 package catalog
 
-import (
-	"net/url"
-	"strings"
-)
-
-func originFromURLStr(rawURL string) string {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return ""
-	}
-	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
-}
-
 // FormatWave2aCommerceMode dispatches Wave 2A commerce twin modes for Go WASM & declarative manifests.
 func FormatWave2aCommerceMode(mode, rawJSON, origURL string) *TwinFormattedDoc {
 	switch mode {

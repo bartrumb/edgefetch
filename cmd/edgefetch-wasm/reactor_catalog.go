@@ -188,50 +188,6 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 		}
 		return map[string]any{"doc": catalog.FormatSquarespaceCommerceJSON(rawStr, m.OrigURL)}, true, nil
 
-	case "commerce_extract_squarespace_html":
-		var m struct {
-			URL             string `json:"url"`
-			CurrentMarkdown string `json:"currentMarkdown"`
-			ExtractorID     string `json:"extractorId"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{
-			"result": extract.ApplyAdapterDSLV2HTMLAs("squarespace-commerce", rawStr, m.URL, m.ExtractorID),
-		}, true, nil
-
-	case "commerce_is_bigcommerce_html":
-		var m struct {
-			Headers map[string]string `json:"headers"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{"ok": catalog.IsBigCommerceHTMLOrHeaders(rawStr, m.Headers)}, true, nil
-
-	case "commerce_extract_bigcommerce_html":
-		var m struct {
-			URL             string `json:"url"`
-			CurrentMarkdown string `json:"currentMarkdown"`
-			ExtractorID     string `json:"extractorId"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{
-			"result": catalog.ExtractBigCommerceHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
-		}, true, nil
-
-	case "commerce_format_bigcommerce_sitemap":
-		var m struct {
-			OrigURL string `json:"origUrl"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{"doc": catalog.FormatBigCommerceXMLSitemap(rawStr, m.OrigURL)}, true, nil
-
 	case "commerce_is_sfcc_html":
 		var m struct {
 			Headers map[string]string `json:"headers"`
@@ -261,19 +217,6 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 		}
 		return map[string]any{"doc": catalog.FormatSFCCProductVariationJSON(rawStr, m.OrigURL, m.FallbackHTML, m.FallbackMD)}, true, nil
 
-	case "commerce_extract_sfcc_html":
-		var m struct {
-			URL             string `json:"url"`
-			CurrentMarkdown string `json:"currentMarkdown"`
-			ExtractorID     string `json:"extractorId"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{
-			"result": extract.ApplyAdapterDSLV2HTMLAs("sfcc-demandware", rawStr, m.URL, m.ExtractorID),
-		}, true, nil
-
 	case "commerce_is_magento2_html":
 		var m struct {
 			Headers map[string]string `json:"headers"`
@@ -282,15 +225,6 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 			_ = json.Unmarshal(meta, &m)
 		}
 		return map[string]any{"ok": catalog.IsMagento2HTMLOrHeaders(rawStr, m.Headers)}, true, nil
-
-	case "commerce_is_shopware6_html":
-		var m struct {
-			Headers map[string]string `json:"headers"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{"ok": catalog.IsShopware6HTMLOrHeaders(rawStr, m.Headers)}, true, nil
 
 	case "commerce_resolve_magento2_twin":
 		var m struct {
@@ -324,32 +258,6 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 			_ = json.Unmarshal(meta, &m)
 		}
 		return map[string]any{"doc": catalog.FormatWave2aCommerceMode(m.Mode, rawStr, m.OrigURL)}, true, nil
-
-	case "commerce_extract_magento2_html":
-		var m struct {
-			URL             string `json:"url"`
-			CurrentMarkdown string `json:"currentMarkdown"`
-			ExtractorID     string `json:"extractorId"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{
-			"result": catalog.ExtractMagento2ProductHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
-		}, true, nil
-
-	case "commerce_extract_shopware6_html":
-		var m struct {
-			URL             string `json:"url"`
-			CurrentMarkdown string `json:"currentMarkdown"`
-			ExtractorID     string `json:"extractorId"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return map[string]any{
-			"result": catalog.ExtractShopware6ProductHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
-		}, true, nil
 
 	case "commerce_spec_parse_page":
 		var m struct {

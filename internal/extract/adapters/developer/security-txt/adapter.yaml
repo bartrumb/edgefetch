@@ -23,7 +23,7 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 262144
-    # PRIMITIVES-RFC P11: `text.mode: keyValue` skips the OpenPGP cleartext armor (`skipBlocks`), strips dash-escaping
+    # `text.mode: keyValue` skips the OpenPGP cleartext armor (`skipBlocks`), strips dash-escaping
     # and keeps the RFC 9116 directives (`allowKeys`); a valid Contact scheme is required.
     dslV2:
       guard:

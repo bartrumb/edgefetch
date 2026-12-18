@@ -418,7 +418,7 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 		checks = append(checks, doctorCheck{
 			Name:   "pdftotext",
 			Status: "optional",
-			Detail: "not installed (pure-Go FlateDecode PDF fallback active)",
+			Detail: "not installed; the built-in PDF reader is used",
 		})
 	}
 
@@ -750,7 +750,14 @@ func sanitizeStandaloneCrawlResult(res *crawl.Result) {
 	if baseURL == "" {
 		baseURL = res.URL
 	}
-	res.Markdown = extract.SanitizeMarkdown(res.Markdown, baseURL)
+	title, description, body := extract.OriginMarkdown(res.Markdown)
+	if res.Title == "" {
+		res.Title = title
+	}
+	if res.Description == "" {
+		res.Description = description
+	}
+	res.Markdown = extract.SanitizeMarkdown(body, baseURL)
 }
 
 func runKeygenBotAuth(args []string, stdout, stderr io.Writer) int {

@@ -115,10 +115,10 @@ func TestWasmReactorExportsRoundTrip(t *testing.T) {
 	}
 	_ = efOutPtr()
 
-	rpcReq := `{"op":"sanitize_meta","payload":{"text":"Hello <script>x</script>"}}`
+	rpcReq := `{"op":"is_disallowed_link","payload":{"href":"javascript:alert(1)"}}`
 	copy(wasmInBuf, rpcReq)
 	callLen := efCall(uint32(len(rpcReq)))
-	if callLen == 0 || !strings.Contains(string(wasmOutBuf[:callLen]), "&lt;script>") {
+	if callLen == 0 || !strings.Contains(string(wasmOutBuf[:callLen]), `"disallowed":true`) {
 		t.Fatalf("unexpected efCall output: %q", string(wasmOutBuf[:callLen]))
 	}
 

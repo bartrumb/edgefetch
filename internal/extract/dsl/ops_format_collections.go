@@ -1802,7 +1802,7 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
 		rawArr, tupleCols = collectionSourceRowsWithTuple(rootObj, cp, hooks)
 	} else if cp.FindArray != nil {
-		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive) // PRIMITIVES-RFC P22
+		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive)
 	} else if cp.TreeWalk != nil {
 		emitStopCap := 0
 		if cp.Limit > 0 && !cp.KeepLast && len(cp.Unnest) == 0 && len(cp.Concat) == 0 && cp.Join == nil &&

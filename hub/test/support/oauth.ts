@@ -1,35 +1,37 @@
 // Test support: not part of the Worker.
 import { resolvePinnedGitHubOwnerId, parseGitHubAllowlist, normalizeSignupMode } from '../../src/github-auth';
+import { callerAuthAls } from '../../src/oauth/caller-context';
 import {
-  type OAuthStore,
-  type OAuthClientRecord,
-  type OAuthCodeRecord,
-  type OAuthTokenRecord,
-  type HubUserRecord,
-  type OAuthAdmissionQuotaTier,
-  callerAuthAls,
   AUTH_CODE_TTL_MS,
+  MAX_AUTH_FAILURE_BUCKETS,
+  MAX_OAUTH_CODES_GLOBAL,
+  MAX_OAUTH_CODES_OPEN_GLOBAL,
   MAX_OAUTH_CODES_PER_OPEN_USER,
   MAX_OAUTH_CODES_PER_USER,
-  MAX_OAUTH_CODES_OPEN_GLOBAL,
-  MAX_OAUTH_CODES_GLOBAL,
-  OAuthQuotaExceededError,
-  normalizeRoleForUser,
   MAX_OAUTH_GRANTS_PER_OPEN_USER,
   MAX_OAUTH_GRANTS_PER_USER,
+  MAX_OAUTH_TOKENS_GLOBAL,
+  MAX_OAUTH_TOKENS_NON_OWNER_GLOBAL,
+  MAX_OAUTH_TOKENS_OPEN_GLOBAL,
   MAX_OAUTH_TOKENS_PER_OPEN_USER,
   MAX_OAUTH_TOKENS_PER_USER,
-  MAX_OAUTH_TOKENS_GLOBAL,
-  MAX_OAUTH_TOKENS_OPEN_GLOBAL,
-  MAX_OAUTH_TOKENS_NON_OWNER_GLOBAL,
   MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW,
-  REFRESH_RATE_LIMIT_WINDOW_MS,
-  type OAuthGrantSummary,
-  type UserRole,
   RATE_LIMIT_MAX_FAILURES,
-  MAX_AUTH_FAILURE_BUCKETS,
-  parseRequestedScopes,
-} from '../../src/oauth.ts';
+  REFRESH_RATE_LIMIT_WINDOW_MS,
+} from '../../src/oauth/limits';
+import { parseRequestedScopes } from '../../src/oauth/request-params';
+import { normalizeRoleForUser } from '../../src/oauth/store/schema';
+import {
+  type HubUserRecord,
+  type OAuthAdmissionQuotaTier,
+  type OAuthClientRecord,
+  type OAuthCodeRecord,
+  type OAuthGrantSummary,
+  OAuthQuotaExceededError,
+  type OAuthStore,
+  type OAuthTokenRecord,
+  type UserRole,
+} from '../../src/oauth/types';
 import { createMemoryCallerKeyMethods } from './caller-keys.ts';
 
 export function createMemoryOAuthStore(): OAuthStore {

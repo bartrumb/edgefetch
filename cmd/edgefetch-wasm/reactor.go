@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strings"
-	"unicode/utf8"
 	"unsafe"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -23,7 +21,6 @@ const (
 	maxWasmInputBytes   = (4 << 20) + (64 << 10) // 4 MiB raw payload ceiling + 64 KiB RPC metadata allowance
 	shrinkBufCapBytes   = 8 << 20                // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
 	baseBufCapBytes     = 64 << 10
-	re2RingCapacity     = 1024
 	wasmRawStrUnchanged = ^uint32(0)
 )
 
@@ -62,28 +59,9 @@ func memStatsSnapshot(ms *runtime.MemStats) map[string]uint64 {
 	}
 }
 
-type re2Slot struct {
-	id int32
-	re *regexp.Regexp
-}
-
 var (
 	wasmInBuf  []byte
 	wasmOutBuf []byte
-
-	re2Table  [re2RingCapacity]re2Slot
-	re2NextID int32 = 1
-
-	jobsRPC       func(op string, payload json.RawMessage) (any, bool, error)
-	jobsRawRPC    func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	catalogRPC    func(op string, payload json.RawMessage) (any, bool, error)
-	catalogRawRPC func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	agentRPC      func(op string, payload json.RawMessage) (any, bool, error)
-	agentRawRPC   func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	mcpRPC        func(op string, payload json.RawMessage) (any, bool, error)
-	mcpRawRPC     func(op string, meta json.RawMessage, rawStr string) (any, bool, error)
-	companyRPC    func(op string, payload json.RawMessage) (any, bool, error)
-	salaryRPC     func(op string, payload json.RawMessage) (any, bool, error)
 )
 
 //go:wasmexport ef_in_ptr
@@ -118,128 +96,29 @@ func efOutPtr() uint32 {
 	return uint32(uintptr(unsafe.Pointer(&wasmOutBuf[0])))
 }
 
-//go:wasmexport ef_out_len
-func efOutLen() uint32 {
-	return uint32(len(wasmOutBuf))
+// handlers are asked in turn for the operations that dispatchWasmRPC does not serve itself. Each reports whether the
+// operation is one of its own.
+var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
+	handleJobsRPC,
+	handleCatalogRPC,
+	handleAgentRPC,
+	handleMcpRPC,
+	handleHubPolicyRPC,
+	handleAdapterRPC,
+	handleArtifactSearchRPC,
+	handleFleetRPC,
+	handleCompanyRPC,
+	handleSalaryRPC,
 }
 
-//go:wasmexport ef_re2_compile
-func efRe2Compile(patLen uint32) int32 {
-	if patLen > uint32(len(wasmInBuf)) {
-		return 0
-	}
-	pat := string(wasmInBuf[:patLen])
-	re, err := regexp.Compile(pat)
-	if err != nil {
-		return 0
-	}
-	id := re2NextID
-	re2NextID++
-	if re2NextID <= 0 {
-		re2NextID = 1
-	}
-	slot := int((id - 1) % re2RingCapacity)
-	re2Table[slot] = re2Slot{id: id, re: re}
-	return id
-}
-
-func lookupRe2Handle(id int32) *regexp.Regexp {
-	if id <= 0 {
-		return nil
-	}
-	slot := &re2Table[int((id-1)%re2RingCapacity)]
-	if slot.id != id {
-		return nil
-	}
-	return slot.re
-}
-
-//go:wasmexport ef_re2_test
-func efRe2Test(id int32, subjLen uint32) int32 {
-	re := lookupRe2Handle(id)
-	if re == nil {
-		return -1
-	}
-	if subjLen > uint32(len(wasmInBuf)) {
-		return 0
-	}
-	if re.Match(wasmInBuf[:subjLen]) {
-		return 1
-	}
-	return 0
-}
-
-func byteOffsetToUTF16Index(b []byte, byteOff int) int {
-	if byteOff <= 0 {
-		return 0
-	}
-	if byteOff > len(b) {
-		byteOff = len(b)
-	}
-	u16 := 0
-	i := 0
-	for i < byteOff {
-		c := b[i]
-		if c < 0x80 {
-			u16++
-			i++
-			continue
-		}
-		r, width := utf8.DecodeRune(b[i:byteOff])
-		if width <= 0 {
-			break
-		}
-		if r >= 0x10000 {
-			u16 += 2
-		} else {
-			u16++
-		}
-		i += width
-	}
-	return u16
-}
-
-//go:wasmexport ef_re2_exec
-func efRe2Exec(id int32, subjLen uint32) uint32 {
-	re := lookupRe2Handle(id)
-	if re == nil || subjLen > uint32(len(wasmInBuf)) {
-		wasmOutBuf = wasmOutBuf[:0]
-		return 0
-	}
-	subj := wasmInBuf[:subjLen]
-	locs := re.FindSubmatchIndex(subj)
-	if locs == nil {
-		wasmOutBuf = wasmOutBuf[:0]
-		return 0
-	}
-	groups := make([]*string, len(locs)/2)
-	subNames := re.SubexpNames()
-	var named map[string]*string
-	for g := 0; g*2+1 < len(locs); g++ {
-		s, e := locs[g*2], locs[g*2+1]
-		var ptr *string
-		if s >= 0 && e >= s {
-			val := string(subj[s:e])
-			ptr = &val
-			groups[g] = ptr
-		}
-		if g > 0 && g < len(subNames) && subNames[g] != "" {
-			if named == nil {
-				named = make(map[string]*string)
-			}
-			named[subNames[g]] = ptr
-		}
-	}
-	out := map[string]any{
-		"matched": true,
-		"index":   byteOffsetToUTF16Index(subj, locs[0]),
-		"groups":  groups,
-	}
-	if named != nil {
-		out["namedGroups"] = named
-	}
-	writeWasmJSON(out)
-	return uint32(len(wasmOutBuf))
+// rawHandlers do the same for dispatchWasmRawRPC, whose operations get one large text next to their JSON.
+var rawHandlers = []func(op string, meta json.RawMessage, text string) (any, bool, error){
+	handleCatalogRawRPC,
+	handleAgentRawRPC,
+	handleMcpRawRPC,
+	handleArtifactSearchRawRPC,
+	handleArtifactSetRawRPC,
+	handleHubTextRawRPC,
 }
 
 type wasmRPCEnvelope struct {
@@ -467,16 +346,9 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
 
 	default:
-		for _, fn := range []func(string, json.RawMessage, string) (any, bool, error){
-			jobsRawRPC,
-			catalogRawRPC,
-			agentRawRPC,
-			mcpRawRPC,
-		} {
-			if fn != nil {
-				if out, handled, err := fn(env.Op, env.Meta, rawStr); handled {
-					return out, err
-				}
+		for _, handle := range rawHandlers {
+			if out, handled, err := handle(env.Op, env.Meta, rawStr); handled {
+				return out, err
 			}
 		}
 		return nil, fmt.Errorf("unknown raw op %q", env.Op)
@@ -517,18 +389,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"isKnown":           isKnown,
 		}, nil
 
-	case "slice_checkpoints":
-		var p struct {
-			FullMD    string `json:"fullMd"`
-			StepChars int    `json:"stepChars"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"checkpoints": extract.ComputeMarkdownSliceCheckpoints(p.FullMD, p.StepChars),
-		}, nil
-
 	case "sanitize_slice":
 		var p struct {
 			FullMD              string                            `json:"fullMd"`
@@ -563,78 +423,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"out": extract.StripInvisibleSmugglingChars(p.Text)}, nil
-
-	case "detect_prompt_injection":
-		var p struct {
-			Markdown string `json:"markdown"`
-			RawHTML  string `json:"rawHtml"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return extract.DetectPromptInjection(p.Markdown, p.RawHTML), nil
-
-	case "resolve_twin":
-		var p struct {
-			URL               string `json:"url"`
-			AllowPageKeyTwins *bool  `json:"allowPageKeyTwins"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		m, ok := extract.ResolveDeclarativeTwinWithOptions(p.URL, extract.DeclarativeResolveOptions{
-			AllowPageKeyTwins: p.AllowPageKeyTwins,
-		})
-		if !ok || m == nil {
-			return map[string]any{"matched": false}, nil
-		}
-		out := map[string]any{
-			"matched":                   true,
-			"id":                        m.ID,
-			"adapterId":                 m.AdapterID,
-			"fetchUrl":                  m.FetchURL,
-			"kind":                      string(m.Kind),
-			"accept":                    m.Accept,
-			"rawAccept":                 m.RawAccept(),
-			"maxBytes":                  m.EffectiveMaxBytes(),
-			"commerceMode":              m.CommerceMode(),
-			"requiresPageKeyOptIn":      m.RequiresPageKeyOptIn,
-			"authMode":                  m.AuthMode,
-			"userAgentProfile":          m.UserAgentProfile,
-			"minIntervalMs":             m.MinIntervalMs,
-			"maxCacheTtlMs":             m.MaxCacheTtlMs,
-			"maxConcurrent":             m.MaxConcurrent,
-			"strictRobots":              m.StrictRobots,
-			"allowCrossOriginRedirects": m.AllowCrossOriginRedirects(),
-			"allowTruncatedStream":      m.AllowTruncatedStream(),
-		}
-		if m.FallbackFetchURL != "" {
-			out["fallbackFetchUrl"] = m.FallbackFetchURL
-		}
-		if t := m.NotFoundText(); t != "" {
-			out["notFoundText"] = t
-		}
-		if m.CompanionURL != "" {
-			out["companion"] = map[string]any{
-				"fetchUrl":  m.CompanionURL,
-				"intoField": m.CompanionField,
-				"accept":    m.CompanionAccept,
-				"maxBytes":  m.CompanionMaxBytes,
-			}
-		}
-		if m.Method != "" {
-			out["method"] = m.Method
-		}
-		if m.RequestBody != "" {
-			out["requestBody"] = m.RequestBody
-		}
-		if m.ContentType != "" {
-			out["contentType"] = m.ContentType
-		}
-		if len(m.Headers) > 0 {
-			out["headers"] = m.Headers
-		}
-		return out, nil
 
 	case "rerank_prepare":
 		// Builds the OpenRouter /api/v1/rerank body for the first rerank.Head(n) fused search hits; the Worker only
@@ -1028,18 +816,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 
 	default:
-		for _, fn := range []func(string, json.RawMessage) (any, bool, error){
-			jobsRPC,
-			catalogRPC,
-			agentRPC,
-			mcpRPC,
-			companyRPC,
-			salaryRPC,
-		} {
-			if fn != nil {
-				if out, handled, err := fn(env.Op, env.Payload); handled {
-					return out, err
-				}
+		for _, handle := range handlers {
+			if out, handled, err := handle(env.Op, env.Payload); handled {
+				return out, err
 			}
 		}
 		return nil, fmt.Errorf("unknown wasm op %q", env.Op)

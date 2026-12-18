@@ -51,11 +51,6 @@ import {
   UNAUTH_OTLP_EXPORT_CAPACITY,
 } from '../src/otel.ts';
 import {
-  fetchOverflowRobots,
-  isRobotsAllowed,
-  parseOverflowRobotsTxt,
-} from '../src/overflow.ts';
-import {
   computeMarkdownSliceCheckpoints,
   sanitizeFullMarkdownDocumentForArtifact,
   sanitizeMarkdownPageSlice,
@@ -809,83 +804,6 @@ test('one user\'s catalogs in memory cannot push out another\'s', async () => {
   } finally {
     resetCatalogStateForTests();
   }
-});
-
-test('a robots.txt redirect to a dead host blocks the external renderer, and Go and TypeScript agree', async () => {
-  const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
-  const corpus = JSON.parse(
-    readFileSync(resolve(hubDir, 'test', 'fixtures', 'robots-parity-corpus.json'), 'utf8'),
-  ) as Array<{
-    id: string;
-    robots: string;
-    ua: string;
-    crawlDelayMs: number;
-    disallowAiInput: boolean;
-    checks: Array<{ path: string; allowed: boolean }>;
-  }>;
-
-  // 1. Shared Go/TS corpus check (`internal/politeness/parity_corpus_test.go` runs this exact JSON file in Go!)
-  let totalChecks = 0;
-  for (const tc of corpus) {
-    const parsed = parseOverflowRobotsTxt(tc.robots, tc.ua);
-    assert.equal(parsed.crawlDelayMs, tc.crawlDelayMs, `[${tc.id}] crawlDelayMs`);
-    assert.equal(Boolean(parsed.disallowAiInput), tc.disallowAiInput, `[${tc.id}] disallowAiInput`);
-    for (const chk of tc.checks) {
-      totalChecks++;
-      assert.equal(isRobotsAllowed(parsed, chk.path), chk.allowed, `[${tc.id}] isRobotsAllowed(${JSON.stringify(chk.path)})`);
-    }
-  }
-  assert.ok(totalChecks >= 60);
-
-  // Also check 1 MiB (`1_048_576` bytes) partial-line truncation parity in `parseOverflowRobotsTxt`!
-  const hdr = 'User-agent: *\nDisallow: /\n';
-  const padLen = 1_048_576 - hdr.length - 'Allow: /'.length;
-  const truncBody = `${hdr}${'#'.repeat(padLen - 1)}\nAllow: /public-docs`;
-  const truncParsed = parseOverflowRobotsTxt(truncBody, 'edgefetch');
-  assert.equal(
-    isRobotsAllowed(truncParsed, '/secret'),
-    false,
-    'Partial Allow line split across 1 MiB boundary must be dropped identically to Go ParseRobotsTxt',
-  );
-
-  // 2. `/robots.txt` redirecting (`302`) to a host with no DNS (`ENOTFOUND`) MUST be `unreachable: true` (disallowed!)
-  let crawl4AiCalled = 0;
-  const mockPublicFetch = (async (input: RequestInfo | URL): Promise<Response> => {
-    const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    if (u === 'https://spa-origin.example/robots.txt') {
-      return new Response(null, {
-        status: 302,
-        headers: { location: 'https://missing-cdn.example/robots.txt' },
-      });
-    }
-    if (u === 'https://missing-cdn.example/robots.txt') {
-      throw new Error('getaddrinfo ENOTFOUND missing-cdn.example');
-    }
-    if (u.includes('crawl4ai.example')) {
-      crawl4AiCalled++;
-      return Response.json({ success: true, results: [{ markdown: '# External Rendered', status_code: 200 }] });
-    }
-    return new Response('<html><head><script src="/app.js"></script></head><body><div id="root"></div></body></html>', {
-      status: 200,
-      headers: { 'content-type': 'text/html; charset=utf-8' },
-    });
-  }) as typeof fetch;
-
-  const robRedirectNx = await fetchOverflowRobots(
-    'https://spa-origin.example',
-    'EdgeFetch/2.7.3',
-    mockPublicFetch,
-    Date.now() + 5_000,
-  );
-  assert.equal(robRedirectNx.unreachable, true, 'Redirect of /robots.txt to NXDOMAIN host must set unreachable: true');
-  assert.equal(Boolean(robRedirectNx.dnsNotFound), false, 'Origin itself exists; redirect target NXDOMAIN must not set dnsNotFound');
-  assert.equal(isRobotsAllowed(robRedirectNx, '/app'), false, 'isRobotsAllowed must return false when /robots.txt redirect target has no DNS');
-  assert.equal(crawl4AiCalled, 0, 'External SPA fallback must NEVER be called when /robots.txt redirects to NXDOMAIN!');
-});
-
-test('robots.txt checks refuse the fetch when the engine cannot answer', () => {
-  const tooLargeForOneCall = Array.from({ length: 5 }, (_, i) => ({ pattern: `/${i}${'a'.repeat(1 << 20)}`, allow: true }));
-  assert.equal(isRobotsAllowed({ unreachable: false, crawlDelayMs: 0, rules: tooLargeForOneCall }, '/'), false);
 });
 
 // ── Real Mutation-Verified OpenAPI 3.1.0 Contract Validator ──────────────────────────────────────────────────────────

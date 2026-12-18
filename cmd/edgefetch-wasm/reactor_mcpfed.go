@@ -8,11 +8,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
-func init() {
-	mcpRPC = handleMcpRPC
-	mcpRawRPC = handleMcpRawRPC
-}
-
 func decodeOptionalVaultSecret(raw json.RawMessage) *mcpfed.VaultSecretPayload {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" || trimmed == "null" {
@@ -598,7 +593,7 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"blocked": blocked}, true, nil
 
 	default:
-		return handleHubPolicyRPC(op, payload)
+		return nil, false, nil
 	}
 }
 
@@ -841,6 +836,6 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 		return map[string]any{"entries": entries}, true, nil
 
 	default:
-		return handleArtifactSearchRawRPC(op, meta, rawStr)
+		return nil, false, nil
 	}
 }

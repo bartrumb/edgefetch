@@ -2,7 +2,7 @@
 /**
  * WASM first-manifest-hit linear memory budget (runs after `check-wasm-startup-memory.mjs` in `npm run wasm:check-budget`).
  *
- * Instantiates `hub/src/edgefetch-core.wasm`, runs `_initialize()`, then makes one `resolve_twin` call, which loads
+ * Instantiates `hub/src/edgefetch-core.wasm`, runs `_initialize()`, then makes one `keyed_api_for_page` call, which loads
  * the embedded adapter manifest registry (`loadBaselineRegistry`). WebAssembly.Memory never shrinks, so the linear
  * memory after that first manifest lookup is what every warm isolate keeps. `dslV2` specs stay raw JSON until a
  * route runs them (`dsl.LazySpec`), so this figure should not grow as adapters migrate to DSL v2:
@@ -41,7 +41,7 @@ if (simArg) {
   ex._initialize();
   startupBytes = ex.memory.buffer.byteLength;
 
-  const req = new TextEncoder().encode(JSON.stringify({ op: 'resolve_twin', payload: { url: 'https://example.com/' } }));
+  const req = new TextEncoder().encode(JSON.stringify({ op: 'keyed_api_for_page', payload: { url: 'https://example.com/' } }));
   const inPtr = ex.ef_in_ptr(req.byteLength);
   if (!inPtr) {
     console.error('[WASM First-Hit Budget] ef_in_ptr refused the request buffer');
@@ -53,7 +53,7 @@ if (simArg) {
   firstHitMs = performance.now() - t0;
   const out = JSON.parse(new TextDecoder().decode(new Uint8Array(ex.memory.buffer, ex.ef_out_ptr(), outLen)));
   if (out.error) {
-    console.error(`[WASM First-Hit Budget] resolve_twin failed: ${out.error}`);
+    console.error(`[WASM First-Hit Budget] keyed_api_for_page failed: ${out.error}`);
     process.exit(2);
   }
   firstHitBytes = ex.memory.buffer.byteLength;

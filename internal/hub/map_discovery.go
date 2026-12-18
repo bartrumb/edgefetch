@@ -155,7 +155,7 @@ func matchesSingleScopedHost(candidateHost, scopeHost string, allowSubdomains, e
 	return matchesHostScope(candidateHost, scopeHost, allowSubdomains)
 }
 
-// mapTargetCheck validates a discovered URL like validatePublicHttpsTargetUrl (hub/src/overflow.ts): public https on
+// mapTargetCheck validates a discovered URL like validatePublicHttpsTargetUrl (hub/src/public-url.ts): public https on
 // port 443 without credentials, accepted by the node's URL policy. It returns the parsed URL and its serialization.
 type mapTargetCheck func(raw string) (*url.URL, string, bool)
 

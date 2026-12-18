@@ -17,7 +17,7 @@ func handleArtifactSetRawRPC(op string, meta json.RawMessage, raw string) (any, 
 	switch op {
 	case "artifact_set_check", "artifact_set_page", "artifact_set_search_start":
 	default:
-		return handleHubTextRawRPC(op, meta, raw)
+		return nil, false, nil
 	}
 	x, err := artifactset.Parse([]byte(raw))
 	if err != nil {

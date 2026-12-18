@@ -6,10 +6,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/company"
 )
 
-func init() {
-	companyRPC = handleCompanyRPC
-}
-
 // handleCompanyRPC exposes internal/company to the Worker. The hub only orchestrates fetches:
 // company_plan -> fetch -> company_followups -> fetch entities -> company_pick_wikidata ->
 // fetch SEC / labels -> company_places_query (optional Maps search) ->

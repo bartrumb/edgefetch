@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Target URL rejections. The Cloudflare hub gives the same ones (validatePublicHttpsTargetUrl in hub/src/overflow.ts).
+// Target URL rejections. The Cloudflare hub gives the same ones (validatePublicHttpsTargetUrl in hub/src/public-url.ts).
 // Callers answer them as `400 invalid_url` with the message.
 const (
 	targetURLInvalid     = "invalid_url"

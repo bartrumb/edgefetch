@@ -272,7 +272,7 @@ caller token as `Authorization: Bearer` or `x-api-key`.
 | `GET /v1/artifacts/{id}/search` | `search_artifact` | Finds text, a pattern or JSON records in a stored file. |
 | `POST /v1/jobs` | `jobs` | Job postings. See [below](#jobs). |
 | `POST /v1/catalog` | `catalog` | Product catalogs of Shopify and WooCommerce stores. |
-| `POST /v1/company`, `POST /v1/salaries` | `company`, `salaries` | Company profiles and pay data. Cloudflare hub only. |
+| `POST /v1/company`, `POST /v1/salaries` | `company`, `salaries` | Company profiles and pay data. |
 | `POST /fetch` | `fetch_url`, `fetch_batch` | The raw response with headers and timing. |
 | `GET /agents` | `list_agents` | Connected nodes. |
 | `GET /v1/mcp/registry`, `POST /v1/mcp/query` | `discover_mcps`, `query_mcp` | Finds and calls other MCP servers. |

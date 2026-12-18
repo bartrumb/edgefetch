@@ -62,6 +62,8 @@ func runAdapterCall(op string, c adapterCall) (json.RawMessage, error) {
 		resp = map[string]any{"doc": catalog.FormatCommerceMode(a.Mode, raw, a.OrigURL)}
 	case "extract_structured_product":
 		resp = map[string]any{"product": extract.ExtractStructuredProduct(raw, a.FinalURL, a.FallbackTitle, a.FallbackDescription)}
+	case "resolve_twin":
+		resp = resolvedTwin(a)
 	case "is_safe_twin_url":
 		resp = map[string]any{"ok": extract.IsSafeDeclarativeTwinURL(a.URL)}
 	case "sanitize_schema_url":
@@ -91,6 +93,59 @@ func runAdapterCall(op string, c adapterCall) (json.RawMessage, error) {
 		}
 	}
 	return marshalAdapterCallJSON(resp, "")
+}
+
+// resolvedTwin describes the request an adapter makes for a page.
+func resolvedTwin(a adapterCallArgs) map[string]any {
+	m, ok := extract.ResolveDeclarativeTwinWithOptions(a.URL, extract.DeclarativeResolveOptions{AllowPageKeyTwins: a.AllowPageKeyTwins})
+	if !ok || m == nil {
+		return map[string]any{"matched": false}
+	}
+	out := map[string]any{
+		"matched":              true,
+		"id":                   m.ID,
+		"adapterId":            m.AdapterID,
+		"fetchUrl":             m.FetchURL,
+		"kind":                 string(m.Kind),
+		"accept":               m.Accept,
+		"rawAccept":            m.RawAccept(),
+		"maxBytes":             m.EffectiveMaxBytes(),
+		"requiresPageKeyOptIn": m.RequiresPageKeyOptIn,
+		"authMode":             m.AuthMode,
+		"userAgentProfile":     m.UserAgentProfile,
+		"minIntervalMs":        m.MinIntervalMs,
+		"maxCacheTtlMs":        m.MaxCacheTtlMs,
+		"maxConcurrent":        m.MaxConcurrent,
+		"strictRobots":         m.StrictRobots,
+		"allowTruncatedStream": m.AllowTruncatedStream(),
+	}
+	if m.FallbackFetchURL != "" {
+		out["fallbackFetchUrl"] = m.FallbackFetchURL
+	}
+	if t := m.NotFoundText(); t != "" {
+		out["notFoundText"] = t
+	}
+	if m.CompanionURL != "" {
+		out["companion"] = map[string]any{
+			"fetchUrl":  m.CompanionURL,
+			"intoField": m.CompanionField,
+			"accept":    m.CompanionAccept,
+			"maxBytes":  m.CompanionMaxBytes,
+		}
+	}
+	if m.Method != "" {
+		out["method"] = m.Method
+	}
+	if m.RequestBody != "" {
+		out["requestBody"] = m.RequestBody
+	}
+	if m.ContentType != "" {
+		out["contentType"] = m.ContentType
+	}
+	if len(m.Headers) > 0 {
+		out["headers"] = m.Headers
+	}
+	return out
 }
 
 func marshalAdapterCallJSON(v any, indent string) ([]byte, error) {

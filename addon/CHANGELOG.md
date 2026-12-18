@@ -36,6 +36,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`catalog` on the self-hosted hub** no longer repeats the products in the answer to a POST; read them from the run. It
   waits between pages, follows a shop's rate limit, and compares only runs that finished.
 - **Plain output starts with the page title** when the page has no main heading of its own.
+- **Both hubs check `includePaths` and `excludePaths` with the same code.** The Cloudflare hub used to refuse some valid
+  patterns, such as `(a|b)+`, because it judged how long they could take. Every pattern now runs in linear time.
 - **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
   `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the
   result. A crawl now starts from the sitemap, follows `excludePaths`, `allowExternalLinks`, `sitemap` and `delay`, and
@@ -49,6 +51,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`POST /fetch/batch` with `urls` works.** The hub left out a field that every node requires, so nodes refused the batch.
 - **Nodes and the self-hosted hub read pages in old encodings**, such as Latin-1, Windows-1251, Shift_JIS, GBK, Big5 and
   EUC-KR. Their accents and characters used to come out broken. `fetch_url` still returns the original bytes.
+- **Titles of links survive broken markup**, such as a missing end tag.
+- **A `robots.txt` that stops arriving halfway refuses the request** that the Cloudflare hub makes with an API key. The half
+  that had arrived used to count as the whole file.
 - **A bot check sent with status 200 is reported as blocked**, not as the page's text.
 - **A page larger than the 2 MiB that are read of it says so**, with a warning and `sourceTruncated`. `rawBase64` returns the
   whole file, up to about 9.7 MiB through the Cloudflare hub.

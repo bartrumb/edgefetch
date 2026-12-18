@@ -1,8 +1,7 @@
 // Package passages splits extracted Markdown into heading-aware chunks and ranks them against a query with BM25.
 // It backs `POST /v1/extract` ("BM25-ranked passages across 1..20 URLs").
 //
-// The Cloudflare hub splits the pages of a collection in the same way (hub/src/search-index.ts). Lengths count runes,
-// which matches its UTF-16 lengths for all text outside the astral planes.
+// Both hubs split the pages of a collection with it. Lengths count characters.
 package passages
 
 import (

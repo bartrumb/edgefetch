@@ -294,8 +294,7 @@ export function recordChildSpans(call: HubFetchCall, spans: DispatchSpans, via: 
               // A guessed Workday site answering its unknown-site 422 (or another definitive CXS miss)
               // is an expected probe result, not a fetch error (Go: jobs.IsWorkdayDefinitiveMiss).
               isExpectedMiss: (it: { status: number; contentType: string; body: string }) =>
-                callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
-                  kind: 'workday_definitive_miss',
+                callCoreWasm<{ ok: boolean }>('jobs_workday_miss', {
                   specId: workdaySpecForSpans,
                   status: it.status,
                   contentType: it.contentType,

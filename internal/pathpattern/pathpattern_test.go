@@ -42,7 +42,7 @@ func TestValidate(t *testing.T) {
 func TestHostilePatternsMatchInLinearTime(t *testing.T) {
 	set := Compile([]string{"(a+)+$", "(a|aa)+$", "a*(b)?aa*(b)?aa*$", "^(([a-z])+.)+[A-Z]([a-z])+$"})
 	started := time.Now()
-	if set.Match("/" + strings.Repeat("a", 5000) + "!") {
+	if set.Match("/" + strings.Repeat("a", maxSubjectBytes-2) + "!") {
 		t.Error("matched")
 	}
 	if took := time.Since(started); took > time.Second {

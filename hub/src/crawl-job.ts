@@ -27,6 +27,7 @@ import {
   SCRAPE_PIPELINE_VERSION,
   sha256HexString,
 } from './storage';
+import { callCoreWasm } from './wasm-bridge';
 import { deliverSignedWebhook, type WebhookConfig, type WebhookEventType } from './webhook';
 
 /** A node reads pages for this long before it hands them over. */

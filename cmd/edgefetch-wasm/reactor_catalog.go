@@ -6,11 +6,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 )
 
-func init() {
-	catalogRPC = handleCatalogRPC
-	catalogRawRPC = handleCatalogRawRPC
-}
-
 func handleCatalogRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
 	case "catalog_parse_ndjson":

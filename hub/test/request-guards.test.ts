@@ -13,7 +13,7 @@ import { AgentHubEngine, type HubSocketLike } from '../src/agent-hub';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
-import { isSafePublicHostname, validatePublicHttpsTargetUrl } from '../src/overflow';
+import { isSafePublicHostname, validatePublicHttpsTargetUrl } from '../src/public-url';
 import { MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';

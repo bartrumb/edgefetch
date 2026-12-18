@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/passages"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -20,6 +21,20 @@ func handleHubTextRawRPC(op string, meta json.RawMessage, text string) (any, boo
 		}
 		rules := politeness.ParseRobotsTxt(text, p.UserAgent, time.Time{})
 		return map[string]any{"allowed": rules.Allowed(p.Path), "aiInputBlocked": rules.ContentSignalBlocked()}, true, nil
+
+	case "passages": // the passages of a Markdown page and, with a query, the best 20
+		var p struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(meta, &p); err != nil {
+			return nil, true, err
+		}
+		all := passages.Split(text, passages.DefaultChunkChars, passages.DefaultChunkOverlap)
+		out := map[string]any{"passages": all}
+		if p.Query != "" {
+			out["ranked"] = passages.Rank(all, p.Query, 20)
+		}
+		return out, true, nil
 	}
 	return nil, false, nil
 }

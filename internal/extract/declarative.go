@@ -862,22 +862,6 @@ type DeclarativeTwinMatch struct {
 	universalEngine bool
 }
 
-// CommerceMode returns the matched route's commerceMode (if any).
-func (m *DeclarativeTwinMatch) CommerceMode() string {
-	if m == nil {
-		return ""
-	}
-	if m.route.Extract.CommerceMode != "" {
-		return m.route.Extract.CommerceMode
-	}
-	if m.route.Uses != "" {
-		if ext, ok, err := resolveTwinUsesToExtractGo(m.route.Uses, m.route.Twin.Kind); err == nil && ok {
-			return ext.CommerceMode
-		}
-	}
-	return ""
-}
-
 // RawAccept returns the raw un-normalized Accept string declared on the matched twin route.
 func (m *DeclarativeTwinMatch) RawAccept() string {
 	if m == nil {
@@ -900,24 +884,6 @@ func (m *DeclarativeTwinMatch) EffectiveMaxBytes() int {
 		return 2 << 20
 	}
 	return 4 << 20
-}
-
-// AllowCrossOriginRedirects reports whether this twin route is vetted to follow a trusted cross-origin CDN/S3 redirect.
-func (m *DeclarativeTwinMatch) AllowCrossOriginRedirects() bool {
-	if m == nil {
-		return false
-	}
-	id := m.AdapterID
-	if id == "" {
-		id = m.ID
-	}
-	if (id == "ofac-sdn" || m.ID == "ofac-sdn") && isOfacSdnTrustedSourceURLGo(m.FetchURL) {
-		return true
-	}
-	if (id == "musicbrainz-coverart" || m.ID == "musicbrainz-coverart") && isCoverArtArchiveSourceURLGo(m.FetchURL) {
-		return true
-	}
-	return false
 }
 
 // maxTwinNotFoundTextChars caps `twin.notFoundText`.

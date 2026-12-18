@@ -8,11 +8,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 )
 
-func init() {
-	agentRPC = handleAgentRPC
-	agentRawRPC = handleAgentRawRPC
-}
-
 func handleAgentRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
 	case "llm_parse_loose_json":

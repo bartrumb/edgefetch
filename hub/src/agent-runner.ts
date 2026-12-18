@@ -64,10 +64,9 @@ import {
   type TraceContext,
 } from './otel';
 import {
-  chunkMarkdownForSearch,
   D1FtsSearchIndex,
-  rankChunksInMemory,
   resolveUserCollectionId,
+  splitPassages,
 } from './search-index';
 import {
   buildSessionCookieRejectedBody,
@@ -386,8 +385,8 @@ export function focusPageForAgent(markdown: string, focus: string, budget: numbe
   let head = markdown.slice(0, AGENT_PAGE_HEAD_CHARS);
   const paraEnd = head.lastIndexOf('\n\n');
   if (paraEnd > AGENT_PAGE_HEAD_CHARS / 2) head = head.slice(0, paraEnd);
-  const chunks = chunkMarkdownForSearch(markdown);
-  const ranked = rankChunksInMemory(chunks, focus, 20).filter((c) => c.score > 0);
+  const { passages: chunks, ranked: best } = splitPassages(markdown, focus);
+  const ranked = best.filter((c) => c.score > 0);
   const focusTerms = [...new Set(focus.toLowerCase().split(/\s+/).filter(Boolean))];
 
   // Sections whose heading names the request: first chunk of each, most matched terms first.

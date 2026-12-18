@@ -4,37 +4,14 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
-
-func init() {
-	jobsRPC = handleJobsRPC
-	jobsRawRPC = handleJobsRawRPC
-}
-
-func handleJobsRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
-	switch op {
-	default:
-		return nil, false, nil
-	}
-}
 
 func handleJobsRPC(op string, payload json.RawMessage) (any, bool, error) {
 	if !strings.HasPrefix(op, "jobs_") {
 		return nil, false, nil
 	}
 	switch op {
-	case "jobs_is_legal_boilerplate":
-		var p struct {
-			Text    string `json:"text"`
-			Heading string `json:"heading"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"boilerplate": jobs.IsJobLegalBoilerplateChunk(p.Text, p.Heading)}, true, nil
-
 	case "jobs_analyze_redirect":
 		var p struct {
 			RequestedURL string `json:"requestedUrl"`
@@ -59,12 +36,9 @@ func handleJobsRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"blocked": jobs.BuildBlockedInfo(p.URL, p.Outcome, p.Problem, p.Status, p.Headers, p.RawBody)}, true, nil
 
-	case "jobs_probe_policy":
-		// Failover / probe-miss policy for the Worker's jobs and scrape glue (single Go source of truth).
+	case "jobs_workday_miss": // does this reply mean that the Workday board does not exist?
 		var p struct {
-			Kind        string `json:"kind"`
 			Status      int    `json:"status"`
-			Outcome     string `json:"outcome"`
 			SpecID      string `json:"specId"`
 			ContentType string `json:"contentType"`
 			Body        string `json:"body"`
@@ -72,13 +46,7 @@ func handleJobsRPC(op string, payload json.RawMessage) (any, bool, error) {
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		switch p.Kind {
-		case "retry_other_executor":
-			return map[string]any{"retry": classify.RetryOnAnotherExecutor(p.Status, p.Outcome)}, true, nil
-		case "workday_definitive_miss":
-			return map[string]any{"ok": jobs.IsWorkdayDefinitiveMiss(p.SpecID, p.Status, p.ContentType, p.Body)}, true, nil
-		}
-		return map[string]any{"error": "unknown jobs_probe_policy kind"}, true, nil
+		return map[string]any{"ok": jobs.IsWorkdayDefinitiveMiss(p.SpecID, p.Status, p.ContentType, p.Body)}, true, nil
 
 	default:
 		return nil, false, nil

@@ -106,7 +106,7 @@ func jsonLDProduct(ld map[string]any, finalURL, fallbackTitle, fallbackDescripti
 		offers = offers[:min(len(offers), maxProductVariants)]
 		variants := make([]map[string]any, 0, len(offers))
 		for _, o := range offers {
-			variants = append(variants, productVariant(o, o["price"], stringOr(o["priceCurrency"], "")))
+			variants = append(variants, productVariant(o, stringOr(o["priceCurrency"], "")))
 		}
 		out["variants"] = variants
 	}
@@ -145,11 +145,11 @@ func offerPrice(offer map[string]any) any {
 }
 
 // productVariant turns one offer of a product with several offers into a variant.
-func productVariant(offer map[string]any, price any, currency string) productFields {
+func productVariant(offer map[string]any, currency string) productFields {
 	variant := productFields{}
 	variant.setText("name", SanitizePlainMetadataText(stringOr(offer["name"], ""), 240))
 	variant.setText("sku", SanitizePlainMetadataText(stringOr(offer["sku"], ""), 160))
-	if price != nil {
+	if price := offerPrice(offer); price != nil {
 		if parsed, ok := parseVariantPriceValueSliceGo(price); ok {
 			variant["price"] = parsed
 		}

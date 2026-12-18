@@ -38,8 +38,9 @@ type htmlPage struct {
 	// Set by buildGenericBody.
 	genericBuilt   bool
 	noscriptChunks []string
-	visibleHTML    string // html without comments, scripts and other elements that show no text
-	body           string // the part of visibleHTML that became md
+	visibleHTML    string   // html without comments, scripts and other elements that show no text
+	body           string   // the part of visibleHTML that became md
+	bodyCode       []string // what the placeholders in body stand for
 	primaryH1      string
 }
 
@@ -87,19 +88,14 @@ func hasTagBrackets(s string) bool {
 	return strings.IndexByte(s, '<') >= 0 && strings.IndexByte(s, '>') >= 0
 }
 
-// dropReservedText removes NULs and the prefixes of the placeholders that stand for stashed code, so that a page cannot
-// write a placeholder of its own.
+// dropReservedText removes NULs and breaks up the placeholders that stand for stashed code, so that a page cannot write
+// one of its own. Removing them instead could join the text around them to a new one.
 func dropReservedText(s string) string {
 	if strings.IndexByte(s, 0) >= 0 {
 		s = strings.ReplaceAll(s, "\x00", "")
 	}
-	if strings.Contains(s, "@@EF") {
-		s = strings.ReplaceAll(s, "@@EF", "")
-	}
-	if strings.Contains(s, "@@HNCODE_") {
-		s = strings.ReplaceAll(s, "@@HNCODE_", "")
-	}
-	return s
+	s = strings.ReplaceAll(s, "@@EF", "@@ EF")
+	return strings.ReplaceAll(s, "@@HNCODE_", "@@ HNCODE_")
 }
 
 // readPreformattedPage reads a page that is one <pre> block, and returns the HTML to read metadata from: the page
@@ -527,7 +523,7 @@ func (p *htmlPage) sanitizedText() (md, text string) {
 		case textIsMarkdown:
 			text = p.md
 		default:
-			text = cleanPlainHTMLTextFullDocGo(p.body)
+			text = restoreInlineCode(restoreTasksAndCode(cleanPlainHTMLTextFullDocGo(p.body), p.bodyCode), p.bodyCode)
 		}
 	}
 	md = p.md

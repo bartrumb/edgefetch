@@ -647,22 +647,12 @@ func blockListItemText(html string) string {
 
 // finish puts the stashed code back and cleans up the prose around it.
 func (w *htmlMarkdownWriter) finish(md string) string {
-	if strings.Contains(md, "@@EFTASK") {
-		md = strings.ReplaceAll(md, "@@EFTASKX@@", "[x]")
-		md = strings.ReplaceAll(md, "@@EFTASKO@@", "[ ]")
-	}
-	if len(w.stash) > 0 {
-		md = replaceSentinelPrefixFullDocGo(md, fencePlaceholder, "@@", w.stash)
-		md = replaceSentinelPrefixFullDocGo(md, codePlaceholder, "@@", w.stash)
-	}
+	md = restoreTasksAndCode(md, w.stash)
 	parts := SplitMarkdownByCodeFences(md)
 	for i := 0; i < len(parts); i += 2 { // odd parts are code
 		parts[i] = w.cleanProse(parts[i])
 	}
-	md = strings.Join(parts, "")
-	if len(w.stash) > 0 {
-		md = replaceSentinelPrefixFullDocGo(md, "`"+inlinePlaceholder, "@@`", w.stash)
-	}
+	md = restoreInlineCode(strings.Join(parts, ""), w.stash)
 	if strings.Contains(md, "```") {
 		md = replaceMdnLangHeadersLinearFullDocGo(md)
 	}
@@ -670,6 +660,19 @@ func (w *htmlMarkdownWriter) finish(md string) string {
 		md = reHelpImproveMdnFullDocGo.ReplaceAllString(md, "")
 	}
 	return strings.TrimSpace(collapseExcessBlankLinesGo(md))
+}
+
+func restoreTasksAndCode(md string, stash []string) string {
+	if strings.Contains(md, "@@EFTASK") {
+		md = strings.ReplaceAll(md, "@@EFTASKX@@", "[x]")
+		md = strings.ReplaceAll(md, "@@EFTASKO@@", "[ ]")
+	}
+	md = replaceSentinelPrefixFullDocGo(md, fencePlaceholder, "@@", stash)
+	return replaceSentinelPrefixFullDocGo(md, codePlaceholder, "@@", stash)
+}
+
+func restoreInlineCode(md string, stash []string) string {
+	return replaceSentinelPrefixFullDocGo(md, "`"+inlinePlaceholder, "@@`", stash)
 }
 
 func (w *htmlMarkdownWriter) cleanProse(prose string) string {

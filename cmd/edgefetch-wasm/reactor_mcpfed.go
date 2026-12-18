@@ -28,620 +28,355 @@ func decodeOptionalVaultSecret(raw json.RawMessage) *mcpfed.VaultSecretPayload {
 	return &sec
 }
 
+// handled marks an operation's answer as served by this handler.
+func handled(out any, err error) (any, bool, error) { return out, true, err }
+
 func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "mcp_vault_validate_master_key":
-		var p struct {
-			VaultMasterKey string `json:"vaultMasterKey"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		clean, ok, msg := mcpfed.ValidateVaultMasterKey(p.VaultMasterKey)
-		if !ok {
-			return map[string]any{
-				"ok":      false,
-				"status":  503,
-				"error":   "vault_master_key_unconfigured",
-				"message": msg,
-			}, true, nil
-		}
-		return map[string]any{"ok": true, "key": clean}, true, nil
-
+		return handled(mcpVaultValidateMasterKey(payload))
 	case "mcp_vault_prepare_seal":
-		var p struct {
-			VaultMasterKey string               `json:"vaultMasterKey"`
-			UserID         string               `json:"userId"`
-			RemoteOrigin   string               `json:"remoteOrigin"`
-			ID             *string              `json:"id"`
-			ServerID       *string              `json:"serverId"`
-			Slug           *string              `json:"slug"`
-			AuthType       *string              `json:"authType"`
-			Payload        mcpfed.OrderedObject `json:"payload"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.PrepareSealVaultEnvelope(mcpfed.SealVaultParams{
-			VaultMasterKey: p.VaultMasterKey,
-			UserID:         p.UserID,
-			RemoteOrigin:   p.RemoteOrigin,
-			ID:             p.ID,
-			ServerID:       p.ServerID,
-			Slug:           p.Slug,
-			AuthType:       p.AuthType,
-			Payload:        p.Payload,
-		}), true, nil
-
+		return handled(mcpVaultPrepareSeal(payload))
 	case "mcp_vault_prepare_unseal":
-		var p struct {
-			VaultMasterKey string  `json:"vaultMasterKey"`
-			UserID         string  `json:"userId"`
-			RemoteOrigin   string  `json:"remoteOrigin"`
-			RemoteURL      string  `json:"remoteUrl"`
-			ID             *string `json:"id"`
-			ServerID       *string `json:"serverId"`
-			Slug           *string `json:"slug"`
-			AuthType       *string `json:"authType"`
-			SecretVersion  *int    `json:"secretVersion"`
-			Ciphertext     string  `json:"ciphertext"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.PrepareUnsealVaultEnvelope(mcpfed.UnsealVaultParams{
-			VaultMasterKey: p.VaultMasterKey,
-			UserID:         p.UserID,
-			RemoteOrigin:   p.RemoteOrigin,
-			RemoteURL:      p.RemoteURL,
-			ID:             p.ID,
-			ServerID:       p.ServerID,
-			Slug:           p.Slug,
-			AuthType:       p.AuthType,
-			SecretVersion:  p.SecretVersion,
-			Ciphertext:     p.Ciphertext,
-		}), true, nil
-
+		return handled(mcpVaultPrepareUnseal(payload))
 	case "mcp_vault_verify_unseal":
-		var p struct {
-			VaultMasterKey      string  `json:"vaultMasterKey"`
-			UserID              string  `json:"userId"`
-			RemoteOrigin        string  `json:"remoteOrigin"`
-			RemoteURL           string  `json:"remoteUrl"`
-			ID                  *string `json:"id"`
-			ServerID            *string `json:"serverId"`
-			Slug                *string `json:"slug"`
-			AuthType            *string `json:"authType"`
-			SecretVersion       *int    `json:"secretVersion"`
-			Ciphertext          string  `json:"ciphertext"`
-			Plaintext           string  `json:"plaintext"`
-			AttemptShouldReseal bool    `json:"attemptShouldReseal"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.VerifyUnsealedVaultPlaintext(mcpfed.UnsealVaultParams{
-			VaultMasterKey: p.VaultMasterKey,
-			UserID:         p.UserID,
-			RemoteOrigin:   p.RemoteOrigin,
-			RemoteURL:      p.RemoteURL,
-			ID:             p.ID,
-			ServerID:       p.ServerID,
-			Slug:           p.Slug,
-			AuthType:       p.AuthType,
-			SecretVersion:  p.SecretVersion,
-			Ciphertext:     p.Ciphertext,
-		}, []byte(p.Plaintext), p.AttemptShouldReseal), true, nil
-
+		return handled(mcpVaultVerifyUnseal(payload))
 	case "mcp_vault_prepare_pkce_unseal":
-		var p struct {
-			UserID       string `json:"userId"`
-			RemoteOrigin string `json:"remoteOrigin"`
-			Ciphertext   string `json:"ciphertext"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		hkdfInfo, aad, saltB64, ivB64, ctB64, _, _, _, ok := mcpfed.PreparePKCEStateUnseal(p.UserID, p.RemoteOrigin, p.Ciphertext)
-		if !ok {
-			return map[string]any{"ok": false}, true, nil
-		}
-		return map[string]any{
-			"ok":       true,
-			"hkdfInfo": hkdfInfo,
-			"aad":      aad,
-			"saltB64":  saltB64,
-			"ivB64":    ivB64,
-			"ctB64":    ctB64,
-		}, true, nil
-
+		return handled(mcpVaultPreparePKCEUnseal(payload))
 	case "mcp_vault_verify_pkce_unseal":
-		var p struct {
-			Plaintext string `json:"plaintext"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		blob, ok := mcpfed.VerifyPKCEStatePlaintext([]byte(p.Plaintext))
-		if !ok {
-			return map[string]any{"ok": false}, true, nil
-		}
-		return map[string]any{"ok": true, "blob": blob}, true, nil
-
+		return handled(mcpVaultVerifyPKCEUnseal(payload))
 	case "mcp_vault_prepare_oauth_bind":
-		var p struct {
-			VaultMasterKey string `json:"vaultMasterKey"`
-			UserID         string `json:"userId"`
-			State          string `json:"state"`
-			SessionCSRF    string `json:"sessionCsrf"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		macKey, macMsg := mcpfed.BuildOAuthBindMACInputs(p.VaultMasterKey, p.UserID, p.State, p.SessionCSRF)
-		return map[string]any{"ok": true, "macKey": macKey, "macMessage": macMsg}, true, nil
-
+		return handled(mcpVaultPrepareOAuthBind(payload))
 	case "mcp_vault_prepare_oauth_pkce_init":
-		var p struct {
-			UserID                string   `json:"userId"`
-			RemoteOrigin          string   `json:"remoteOrigin"`
-			AuthorizationEndpoint string   `json:"authorizationEndpoint"`
-			TokenEndpoint         string   `json:"tokenEndpoint"`
-			ClientID              string   `json:"clientId"`
-			ClientSecret          string   `json:"clientSecret"`
-			RedirectURI           string   `json:"redirectUri"`
-			Scope                 string   `json:"scope"`
-			ScopesSupported       []string `json:"scopesSupported"`
-			Resource              string   `json:"resource"`
-			ConfirmedAuthOrigin   string   `json:"confirmedAuthOrigin"`
-			Issuer                string   `json:"issuer"`
-			CodeVerifier          string   `json:"codeVerifier"`
-			CodeChallenge         string   `json:"codeChallenge"`
-			State                 string   `json:"state"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		blob, authURLStr, err := mcpfed.BuildPKCEAuthorizationInit(
-			p.AuthorizationEndpoint, p.TokenEndpoint, p.ClientID, p.ClientSecret,
-			p.RedirectURI, p.Scope, p.ScopesSupported, p.Resource,
-			p.ConfirmedAuthOrigin, p.Issuer, p.CodeVerifier, p.CodeChallenge, p.State,
-		)
-		if err != nil {
-			return nil, true, err
-		}
-		hkdfInfo, aad, plain, err := mcpfed.PreparePKCEStateSeal(p.UserID, p.RemoteOrigin, blob)
-		if err != nil {
-			return nil, true, err
-		}
-		return map[string]any{
-			"ok":               true,
-			"authorizationUrl": authURLStr,
-			"hkdfInfo":         hkdfInfo,
-			"aad":              aad,
-			"plaintext":        plain,
-		}, true, nil
-
+		return handled(mcpVaultPrepareOAuthPKCEInit(payload))
 	case "mcp_vault_is_safe_id":
-		var p struct {
-			Raw string `json:"raw"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"ok": mcpfed.IsSafeMCPIdentifier(p.Raw)}, true, nil
-
+		return handled(mcpVaultIsSafeID(payload))
 	case "mcp_vault_is_valid_slug":
-		var p struct {
-			Raw string `json:"raw"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"ok": mcpfed.IsValidMCPConnectorSlug(p.Raw)}, true, nil
-
+		return handled(mcpVaultIsValidSlug(payload))
 	case "mcp_vault_normalize_slug":
-		var p struct {
-			RawName string `json:"rawName"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"slug": mcpfed.NormalizeMCPConnectorSlug(p.RawName)}, true, nil
-
+		return handled(mcpVaultNormalizeSlug(payload))
 	case "mcp_vault_parse_allowed_tools":
-		var p struct {
-			Raw json.RawMessage `json:"raw"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		allowed, ok, errCode, msg := mcpfed.ParseAllowedMCPTools(p.Raw)
-		if !ok {
-			return map[string]any{"ok": false, "error": errCode, "message": msg}, true, nil
-		}
-		return map[string]any{"ok": true, "allowed": allowed}, true, nil
-
+		return handled(mcpVaultParseAllowedTools(payload))
 	case "mcp_vault_is_tool_permitted":
-		var p struct {
-			ServerSlug   string                     `json:"serverSlug"`
-			RemoteOrigin string                     `json:"remoteOrigin"`
-			Tool         mcpfed.CachedMCPToolSchema `json:"tool"`
-			Allowed      []string                   `json:"allowed"`
-			WriteConsent *bool                      `json:"writeConsent"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		allowedSet := make(map[string]bool, len(p.Allowed))
-		for _, a := range p.Allowed {
-			allowedSet[a] = true
-		}
-		if p.RemoteOrigin != "" || p.WriteConsent != nil {
-			wc := len(allowedSet) > 0
-			if p.WriteConsent != nil {
-				wc = *p.WriteConsent
-			}
-			res := mcpfed.EvaluateMCPToolPermission(p.ServerSlug, p.RemoteOrigin, p.Tool, allowedSet, wc)
-			return map[string]any{"permitted": res.Permitted, "result": res}, true, nil
-		}
-		return map[string]any{"permitted": mcpfed.IsCachedMCPToolPermitted(p.ServerSlug, p.Tool, allowedSet)}, true, nil
-
+		return handled(mcpVaultIsToolPermitted(payload))
 	case "mcp_vendor_directory":
-		return map[string]any{"entries": mcpfed.OfficialVendorDirectory()}, true, nil
-
+		return handled(mcpVendorDirectory())
 	case "mcp_closed_api":
-		var p struct {
-			Identifiers []string `json:"identifiers"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.CheckClosedAPIMCPTarget(p.Identifiers...), true, nil
-
+		return handled(mcpClosedAPI(payload))
 	case "mcp_listed_tools":
-		var p struct {
-			Slug         string                       `json:"slug"`
-			RemoteOrigin string                       `json:"remoteOrigin"`
-			Tools        []mcpfed.CachedMCPToolSchema `json:"tools"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"tools": mcpfed.ListedVendorTools(p.Slug, p.RemoteOrigin, p.Tools)}, true, nil
-
+		return handled(mcpListedTools(payload))
 	case "mcp_decide_tool_call":
-		var p mcpfed.ToolCallRequest
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.DecideToolCall(p), true, nil
-
+		return handled(mcpDecideToolCall(payload))
 	case "mcp_virtual_server":
-		var p struct {
-			Slug        string `json:"slug"`
-			RemoteURL   string `json:"remoteUrl"`
-			CachedTools int    `json:"cachedTools"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		server, ok := mcpfed.VirtualServerForRow(p.Slug, p.RemoteURL, p.CachedTools)
-		if !ok {
-			return map[string]any{"server": nil}, true, nil
-		}
-		return map[string]any{"server": server}, true, nil
-
+		return handled(mcpVirtualServer(payload))
 	case "mcp_virtual_plan":
-		var p mcpfed.VirtualCallRequest
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.PlanVirtualCall(p), true, nil
-
+		return handled(mcpVirtualPlan(payload))
 	case "mcp_virtual_credential":
-		var p struct {
-			Secret json.RawMessage `json:"secret"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		credential, ok := mcpfed.RESTCredentialFor(decodeOptionalVaultSecret(p.Secret))
-		if !ok {
-			return map[string]any{"credential": nil}, true, nil
-		}
-		return map[string]any{"credential": credential}, true, nil
-
+		return handled(mcpVirtualCredential(payload))
 	case "mcp_vault_resolve_user_id":
-		var p struct {
-			UserID    string `json:"userId"`
-			Principal string `json:"principal"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"userId": mcpfed.ResolveCallerUserID(p.UserID, p.Principal)}, true, nil
-
+		return handled(mcpVaultResolveUserID(payload))
 	case "mcp_vault_public_summary":
-		var p struct {
-			Row mcpfed.StoredMCPServerRow `json:"row"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"summary": mcpfed.ToPublicMCPServerSummary(p.Row)}, true, nil
-
+		return handled(mcpVaultPublicSummary(payload))
 	case "mcp_vault_sanitize_headers":
-		var p struct {
-			BearerToken *string         `json:"bearerToken"`
-			Headers     json.RawMessage `json:"headers"`
-			HasHeaders  bool            `json:"hasHeaders"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		hdrs, ok, errMsg := mcpfed.SanitizeSecretHeadersInput(p.BearerToken, p.Headers, p.HasHeaders)
-		if !ok {
-			return map[string]any{"ok": false, "error": errMsg}, true, nil
-		}
-		return map[string]any{"ok": true, "headers": hdrs}, true, nil
-
+		return handled(mcpVaultSanitizeHeaders(payload))
 	case "mcp_vault_masked_auth_summary":
-		var p struct {
-			Payload json.RawMessage `json:"payload"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		sec := decodeOptionalVaultSecret(p.Payload)
-		var val mcpfed.VaultSecretPayload
-		if sec != nil {
-			val = *sec
-		}
-		return map[string]any{"summary": mcpfed.BuildMaskedAuthSummary(val)}, true, nil
-
+		return handled(mcpVaultMaskedAuthSummary(payload))
 	case "mcp_vault_filter_cached_tools":
-		var p struct {
-			Tools json.RawMessage `json:"tools"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"tools": mcpfed.FilterSafeCachedMCPTools(p.Tools)}, true, nil
-
+		return handled(mcpVaultFilterCachedTools(payload))
 	case "mcp_vault_oauth_prepare_probe":
-		var p struct {
-			RemoteURL           string `json:"remoteUrl"`
-			ConfirmedAuthOrigin string `json:"confirmedAuthOrigin"`
-			SelfHost            string `json:"selfHost"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"plan": mcpfed.PrepareOAuthProbe(p.RemoteURL, p.ConfirmedAuthOrigin, p.SelfHost)}, true, nil
-
+		return handled(mcpOAuthPrepareProbe(payload))
 	case "mcp_vault_oauth_validate_prm":
-		var p struct {
-			PRM                 json.RawMessage `json:"prm"`
-			RemoteURL           string          `json:"remoteUrl"`
-			ConfirmedAuthOrigin string          `json:"confirmedAuthOrigin"`
-			SelfHost            string          `json:"selfHost"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{
-			"result": mcpfed.ValidateOAuthProtectedResource(p.PRM, p.RemoteURL, p.ConfirmedAuthOrigin, p.SelfHost),
-		}, true, nil
-
+		return handled(mcpOAuthValidatePRM(payload))
 	case "mcp_vault_oauth_validate_asm":
-		var p struct {
-			ASM               json.RawMessage `json:"asm"`
-			ExpectedIssuerURL string          `json:"expectedIssuerUrl"`
-			AllowedAuthOrigin string          `json:"allowedAuthOrigin"`
-			ConnectorOrigin   string          `json:"connectorOrigin"`
-			ResourceURI       string          `json:"resourceUri"`
-			PRScopes          []string        `json:"prScopes"`
-			SelfHost          string          `json:"selfHost"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		meta, abort := mcpfed.ValidateOAuthAuthorizationServer(
-			p.ASM, p.ExpectedIssuerURL, p.AllowedAuthOrigin, p.ConnectorOrigin, p.ResourceURI, p.PRScopes, p.SelfHost,
-		)
-		return map[string]any{"meta": meta, "abort": abort}, true, nil
-
+		return handled(mcpOAuthValidateASM(payload))
 	case "mcp_vault_oauth_validate_token_ep":
-		var p struct {
-			TokenEndpoint       string `json:"tokenEndpoint"`
-			ExpectedIssuer      string `json:"expectedIssuer"`
-			ConfirmedAuthOrigin string `json:"confirmedAuthOrigin"`
-			RemoteOrigin        string `json:"remoteOrigin"`
-			SelfHost            string `json:"selfHost"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.ValidateOAuthTokenEndpoint(
-			p.TokenEndpoint, p.ExpectedIssuer, p.ConfirmedAuthOrigin, p.RemoteOrigin, p.SelfHost,
-		), true, nil
-
+		return handled(mcpOAuthValidateTokenEndpoint(payload))
 	case "mcp_fed_neutralize_boundary_tags":
-		var p struct {
-			Input string `json:"input"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"out": mcpfed.NeutralizeUntrustedMCPBoundaryTags(p.Input)}, true, nil
-
+		return handled(mcpFedNeutralizeBoundaryTags(payload))
 	case "mcp_fed_format_envelope":
-		var p struct {
-			Tag        string               `json:"tag"`
-			Attributes mcpfed.OrderedObject `json:"attributes"`
-			Content    string               `json:"content"`
-			MaxChars   int                  `json:"maxChars"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{
-			"out": mcpfed.FormatFenceSafeUntrustedMCPEnvelope(p.Tag, p.Attributes, p.Content, p.MaxChars),
-		}, true, nil
-
+		return handled(mcpFedFormatEnvelope(payload))
 	case "mcp_fed_extract_markdown":
-		var p struct {
-			Body json.RawMessage `json:"body"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"markdown": mcpfed.ExtractMarkdownFromQueryMCPBody(p.Body)}, true, nil
-
+		return handled(mcpFedExtractMarkdown(payload))
 	case "mcp_fed_match_context":
-		var p struct {
-			Servers []mcpfed.StoredMCPServerRow `json:"servers"`
-			Query   string                      `json:"query"`
-			URLs    []string                    `json:"urls"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"matches": mcpfed.MatchConnectedMCPsForContext(p.Servers, p.Query, p.URLs)}, true, nil
-
+		return handled(mcpFedMatchContext(payload))
 	case "mcp_fed_select_scrape_tool":
-		var p struct {
-			Servers                     []mcpfed.StoredMCPServerRow `json:"servers"`
-			TargetURL                   string                      `json:"targetUrl"`
-			Query                       string                      `json:"query"`
-			PreferMCP                   bool                        `json:"preferMcp"`
-			HasAllowedServerIDs         bool                        `json:"hasAllowedServerIds"`
-			AllowedServerIDs            []string                    `json:"allowedServerIds"`
-			AllowedTools                []string                    `json:"allowedTools"`
-			RequireExplicitReadOnlyHint bool                        `json:"requireExplicitReadOnlyHint"`
-			SelfHost                    string                      `json:"selfHost"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		srvSet := make(map[string]bool, len(p.AllowedServerIDs))
-		for _, id := range p.AllowedServerIDs {
-			srvSet[id] = true
-		}
-		toolSet := make(map[string]bool, len(p.AllowedTools))
-		for _, t := range p.AllowedTools {
-			toolSet[t] = true
-		}
-		plan := mcpfed.SelectScrapeMCPCandidate(
-			p.Servers, p.TargetURL, p.Query, p.PreferMCP,
-			p.HasAllowedServerIDs, srvSet, toolSet, p.RequireExplicitReadOnlyHint, p.SelfHost,
-		)
-		return map[string]any{"plan": plan}, true, nil
-
+		return handled(mcpFedSelectScrapeTool(payload))
 	case "mcp_fed_build_outbound_headers":
-		var p struct {
-			Secret       json.RawMessage `json:"secret"`
-			TargetOrigin string          `json:"targetOrigin"`
-			SessionID    string          `json:"sessionId"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		hdrs, ok, errMsg := mcpfed.BuildPinnedOutboundHeaders(decodeOptionalVaultSecret(p.Secret), p.TargetOrigin, p.SessionID)
-		if !ok {
-			return map[string]any{"ok": false, "error": errMsg}, true, nil
-		}
-		return map[string]any{"ok": true, "headers": hdrs}, true, nil
-
+		return handled(mcpFedBuildOutboundHeaders(payload))
 	case "mcp_fed_canonical_cache_key":
-		var p struct {
-			UserID     string          `json:"userId"`
-			ServerSlug string          `json:"serverSlug"`
-			ToolName   string          `json:"toolName"`
-			Arguments  json.RawMessage `json:"arguments"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		key, err := mcpfed.BuildFederatedMCPCacheKey(p.UserID, p.ServerSlug, p.ToolName, p.Arguments)
-		if err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, true, nil
-		}
-		return map[string]any{"ok": true, "key": key}, true, nil
-
+		return handled(mcpFedCanonicalCacheKey(payload))
 	case "mcp_reg_strip_smuggling":
-		var p struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"out": mcpfed.StripMCPSmugglingChars(p.Text)}, true, nil
-
+		return handled(mcpRegistryStripSmuggling(payload))
 	case "mcp_reg_check_https_url":
-		var p struct {
-			RawURL   string `json:"rawUrl"`
-			SelfHost string `json:"selfHost"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.IsSafePublicHTTPSURL(p.RawURL, p.SelfHost), true, nil
-
+		return handled(mcpRegistryCheckHTTPSURL(payload))
 	case "mcp_reg_validate_domains":
-		var p struct {
-			RawDomains            json.RawMessage `json:"rawDomains"`
-			RemoteOrigin          string          `json:"remoteOrigin"`
-			AllowUnrelatedDomains bool            `json:"allowUnrelatedDomains"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		doms, ok, errMsg := mcpfed.ValidateConnectorDomains(p.RawDomains, p.RemoteOrigin, p.AllowUnrelatedDomains)
-		if !ok {
-			return map[string]any{"ok": false, "error": errMsg}, true, nil
-		}
-		return map[string]any{"ok": true, "domains": doms}, true, nil
-
+		return handled(mcpRegistryValidateDomains(payload))
 	case "mcp_directory_requests":
-		var search mcpfed.DirectorySearch
-		if err := json.Unmarshal(payload, &search); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"search": search.Normalized(), "requests": search.Requests()}, true, nil
-
+		return handled(mcpDirectoryRequests(payload))
 	case "mcp_directory_merge":
-		var p struct {
-			Search  mcpfed.DirectorySearch   `json:"search"`
-			Answers []mcpfed.DirectoryAnswer `json:"answers"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return p.Search.Merge(p.Answers), true, nil
-
+		return handled(mcpDirectoryMerge(payload))
 	case "mcp_reg_is_community_blocked":
-		var p struct {
-			Slug         string `json:"slug"`
-			Name         string `json:"name"`
-			RemoteURL    string `json:"remoteUrl"`
-			RemoteOrigin string `json:"remoteOrigin"`
-			TrustTier    string `json:"trustTier"`
-			Untrusted    bool   `json:"untrusted"`
-			Source       string `json:"source"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		blocked := mcpfed.IsCommunityDirectoryMcpBlocked(
-			p.Slug, p.Name, p.RemoteURL, p.RemoteOrigin, p.TrustTier, p.Untrusted, p.Source,
-		)
-		return map[string]any{"blocked": blocked}, true, nil
-
+		return handled(mcpRegistryIsCommunityBlocked(payload))
 	default:
 		return nil, false, nil
 	}
+}
+
+func mcpVendorDirectory() (any, error) {
+	return map[string]any{"entries": mcpfed.OfficialVendorDirectory()}, nil
+}
+
+func mcpClosedAPI(payload json.RawMessage) (any, error) {
+	var p struct {
+		Identifiers []string `json:"identifiers"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return mcpfed.CheckClosedAPIMCPTarget(p.Identifiers...), nil
+}
+
+func mcpListedTools(payload json.RawMessage) (any, error) {
+	var p struct {
+		Slug         string                       `json:"slug"`
+		RemoteOrigin string                       `json:"remoteOrigin"`
+		Tools        []mcpfed.CachedMCPToolSchema `json:"tools"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"tools": mcpfed.ListedVendorTools(p.Slug, p.RemoteOrigin, p.Tools)}, nil
+}
+
+func mcpDecideToolCall(payload json.RawMessage) (any, error) {
+	var p mcpfed.ToolCallRequest
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return mcpfed.DecideToolCall(p), nil
+}
+
+func mcpVirtualServer(payload json.RawMessage) (any, error) {
+	var p struct {
+		Slug        string `json:"slug"`
+		RemoteURL   string `json:"remoteUrl"`
+		CachedTools int    `json:"cachedTools"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	server, ok := mcpfed.VirtualServerForRow(p.Slug, p.RemoteURL, p.CachedTools)
+	if !ok {
+		return map[string]any{"server": nil}, nil
+	}
+	return map[string]any{"server": server}, nil
+}
+
+func mcpVirtualPlan(payload json.RawMessage) (any, error) {
+	var p mcpfed.VirtualCallRequest
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return mcpfed.PlanVirtualCall(p), nil
+}
+
+func mcpVirtualCredential(payload json.RawMessage) (any, error) {
+	var p struct {
+		Secret json.RawMessage `json:"secret"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	credential, ok := mcpfed.RESTCredentialFor(decodeOptionalVaultSecret(p.Secret))
+	if !ok {
+		return map[string]any{"credential": nil}, nil
+	}
+	return map[string]any{"credential": credential}, nil
+}
+
+func mcpFedNeutralizeBoundaryTags(payload json.RawMessage) (any, error) {
+	var p struct {
+		Input string `json:"input"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"out": mcpfed.NeutralizeUntrustedMCPBoundaryTags(p.Input)}, nil
+}
+
+func mcpFedFormatEnvelope(payload json.RawMessage) (any, error) {
+	var p struct {
+		Tag        string               `json:"tag"`
+		Attributes mcpfed.OrderedObject `json:"attributes"`
+		Content    string               `json:"content"`
+		MaxChars   int                  `json:"maxChars"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"out": mcpfed.FormatFenceSafeUntrustedMCPEnvelope(p.Tag, p.Attributes, p.Content, p.MaxChars),
+	}, nil
+}
+
+func mcpFedExtractMarkdown(payload json.RawMessage) (any, error) {
+	var p struct {
+		Body json.RawMessage `json:"body"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"markdown": mcpfed.ExtractMarkdownFromQueryMCPBody(p.Body)}, nil
+}
+
+func mcpFedMatchContext(payload json.RawMessage) (any, error) {
+	var p struct {
+		Servers []mcpfed.StoredMCPServerRow `json:"servers"`
+		Query   string                      `json:"query"`
+		URLs    []string                    `json:"urls"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"matches": mcpfed.MatchConnectedMCPsForContext(p.Servers, p.Query, p.URLs)}, nil
+}
+
+func mcpFedSelectScrapeTool(payload json.RawMessage) (any, error) {
+	var p struct {
+		Servers                     []mcpfed.StoredMCPServerRow `json:"servers"`
+		TargetURL                   string                      `json:"targetUrl"`
+		Query                       string                      `json:"query"`
+		PreferMCP                   bool                        `json:"preferMcp"`
+		HasAllowedServerIDs         bool                        `json:"hasAllowedServerIds"`
+		AllowedServerIDs            []string                    `json:"allowedServerIds"`
+		AllowedTools                []string                    `json:"allowedTools"`
+		RequireExplicitReadOnlyHint bool                        `json:"requireExplicitReadOnlyHint"`
+		SelfHost                    string                      `json:"selfHost"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	srvSet := make(map[string]bool, len(p.AllowedServerIDs))
+	for _, id := range p.AllowedServerIDs {
+		srvSet[id] = true
+	}
+	toolSet := make(map[string]bool, len(p.AllowedTools))
+	for _, t := range p.AllowedTools {
+		toolSet[t] = true
+	}
+	plan := mcpfed.SelectScrapeMCPCandidate(
+		p.Servers, p.TargetURL, p.Query, p.PreferMCP,
+		p.HasAllowedServerIDs, srvSet, toolSet, p.RequireExplicitReadOnlyHint, p.SelfHost,
+	)
+	return map[string]any{"plan": plan}, nil
+}
+
+func mcpFedBuildOutboundHeaders(payload json.RawMessage) (any, error) {
+	var p struct {
+		Secret       json.RawMessage `json:"secret"`
+		TargetOrigin string          `json:"targetOrigin"`
+		SessionID    string          `json:"sessionId"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	hdrs, ok, errMsg := mcpfed.BuildPinnedOutboundHeaders(decodeOptionalVaultSecret(p.Secret), p.TargetOrigin, p.SessionID)
+	if !ok {
+		return map[string]any{"ok": false, "error": errMsg}, nil
+	}
+	return map[string]any{"ok": true, "headers": hdrs}, nil
+}
+
+func mcpFedCanonicalCacheKey(payload json.RawMessage) (any, error) {
+	var p struct {
+		UserID     string          `json:"userId"`
+		ServerSlug string          `json:"serverSlug"`
+		ToolName   string          `json:"toolName"`
+		Arguments  json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	key, err := mcpfed.BuildFederatedMCPCacheKey(p.UserID, p.ServerSlug, p.ToolName, p.Arguments)
+	if err != nil {
+		return map[string]any{"ok": false, "error": err.Error()}, nil
+	}
+	return map[string]any{"ok": true, "key": key}, nil
+}
+
+func mcpRegistryStripSmuggling(payload json.RawMessage) (any, error) {
+	var p struct {
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"out": mcpfed.StripMCPSmugglingChars(p.Text)}, nil
+}
+
+func mcpRegistryCheckHTTPSURL(payload json.RawMessage) (any, error) {
+	var p struct {
+		RawURL   string `json:"rawUrl"`
+		SelfHost string `json:"selfHost"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return mcpfed.IsSafePublicHTTPSURL(p.RawURL, p.SelfHost), nil
+}
+
+func mcpRegistryValidateDomains(payload json.RawMessage) (any, error) {
+	var p struct {
+		RawDomains            json.RawMessage `json:"rawDomains"`
+		RemoteOrigin          string          `json:"remoteOrigin"`
+		AllowUnrelatedDomains bool            `json:"allowUnrelatedDomains"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	doms, ok, errMsg := mcpfed.ValidateConnectorDomains(p.RawDomains, p.RemoteOrigin, p.AllowUnrelatedDomains)
+	if !ok {
+		return map[string]any{"ok": false, "error": errMsg}, nil
+	}
+	return map[string]any{"ok": true, "domains": doms}, nil
+}
+
+func mcpDirectoryRequests(payload json.RawMessage) (any, error) {
+	var search mcpfed.DirectorySearch
+	if err := json.Unmarshal(payload, &search); err != nil {
+		return nil, err
+	}
+	return map[string]any{"search": search.Normalized(), "requests": search.Requests()}, nil
+}
+
+func mcpDirectoryMerge(payload json.RawMessage) (any, error) {
+	var p struct {
+		Search  mcpfed.DirectorySearch   `json:"search"`
+		Answers []mcpfed.DirectoryAnswer `json:"answers"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return p.Search.Merge(p.Answers), nil
+}
+
+func mcpRegistryIsCommunityBlocked(payload json.RawMessage) (any, error) {
+	var p struct {
+		Slug         string `json:"slug"`
+		Name         string `json:"name"`
+		RemoteURL    string `json:"remoteUrl"`
+		RemoteOrigin string `json:"remoteOrigin"`
+		TrustTier    string `json:"trustTier"`
+		Untrusted    bool   `json:"untrusted"`
+		Source       string `json:"source"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	blocked := mcpfed.IsCommunityDirectoryMcpBlocked(
+		p.Slug, p.Name, p.RemoteURL, p.RemoteOrigin, p.TrustTier, p.Untrusted, p.Source,
+	)
+	return map[string]any{"blocked": blocked}, nil
 }
 
 func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {

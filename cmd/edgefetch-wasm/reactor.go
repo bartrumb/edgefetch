@@ -15,8 +15,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
-	"github.com/bartrumb/edgefetch/v2/internal/rerank"
-	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 const (
@@ -378,306 +376,55 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 
 	switch env.Op {
 	case "sanitize_slice":
-		var p struct {
-			FullMD              string                            `json:"fullMd"`
-			SafeOffset          int                               `json:"safeOffset"`
-			SliceInput          string                            `json:"sliceInput"`
-			AllowPdfPageMarkers bool                              `json:"allowPdfPageMarkers"`
-			Checkpoints         []extract.MarkdownSliceCheckpoint `json:"checkpoints"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, p.SafeOffset, p.SliceInput, p.AllowPdfPageMarkers, p.Checkpoints),
-		}, nil
-
+		return sanitizeSlice(env.Payload)
 	case "full_artifact_markdown":
-		var p struct {
-			FullMD string `json:"fullMd"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"out": extract.SanitizeFullMarkdownDocumentForArtifact(p.FullMD),
-		}, nil
-
+		return fullArtifactMarkdown(env.Payload)
 	case "strip_invisible":
-		var p struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.StripInvisibleSmugglingChars(p.Text)}, nil
-
+		return stripInvisible(env.Payload)
 	case "rerank_prepare":
-		// Builds the OpenRouter /api/v1/rerank body for the first rerank.Head(n) fused search hits; the Worker only
-		// sends it. An unsupported model, empty query or fewer than two hits returns ok=false (keep fused order).
-		var p struct {
-			Model      string             `json:"model"`
-			Query      string             `json:"query"`
-			Candidates []rerank.Candidate `json:"candidates"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		body, err := rerank.BuildRequest(p.Model, p.Query, p.Candidates)
-		if err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		return map[string]any{"ok": true, "body": string(body), "n": rerank.Head(len(p.Candidates)), "endpoint": rerank.Endpoint}, nil
-
+		return prepareRerank(env.Payload)
 	case "rerank_blend":
-		// Validates the rerank reply and returns the blended order of the n candidates sent (indexes into the fused
-		// order). A malformed reply returns ok=false so the Worker keeps the fused order.
-		var p struct {
-			N      int     `json:"n"`
-			Reply  string  `json:"reply"`
-			Weight float64 `json:"weight"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		scores, err := rerank.ParseResponse([]byte(p.Reply), p.N)
-		if err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		order, blended := rerank.Blend(p.N, scores, p.Weight)
-		return map[string]any{"ok": true, "order": order, "scores": blended}, nil
-
+		return blendRerank(env.Payload)
 	case "search_plan":
-		// Resolves a search request into providers, phases, per-provider inputs and filters (websearch.MakePlan).
-		var p websearch.PlanInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return websearch.MakePlan(p), nil
-
+		return planSearch(env.Payload)
 	case "search_provider_request":
-		// Builds one provider call from its manifest; the Worker attaches the secret named by secretEnv and sends it.
-		var p struct {
-			Provider string          `json:"provider"`
-			Input    websearch.Input `json:"input"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		req, err := websearch.BuildRequest(p.Provider, p.Input)
-		if err != nil {
-			return map[string]any{"ok": false, "error": err.Error()}, nil
-		}
-		return map[string]any{"ok": true, "request": req}, nil
-
+		return buildSearchProviderRequest(env.Payload)
 	case "search_provider_reply":
-		// Parses one provider reply (status, Retry-After, body) into normalized hits or an error.
-		var p struct {
-			Provider   string          `json:"provider"`
-			Input      websearch.Input `json:"input"`
-			Status     int             `json:"status"`
-			RetryAfter string          `json:"retryAfter"`
-			Body       string          `json:"body"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return websearch.ParseReply(p.Provider, p.Input, p.Status, p.RetryAfter, []byte(p.Body)), nil
-
+		return parseSearchProviderReply(env.Payload)
 	case "search_provider_html_reply":
-		// Parses a provider's HTML results page (its manifest's htmlFallback), used when JSON output is unavailable.
-		var p struct {
-			Provider string          `json:"provider"`
-			Input    websearch.Input `json:"input"`
-			Status   int             `json:"status"`
-			Body     string          `json:"body"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return websearch.ParseHTMLReply(p.Provider, p.Input, p.Status, []byte(p.Body)), nil
-
+		return parseSearchProviderHTMLReply(env.Payload)
 	case "search_count":
-		// Distinct filtered hits (the waterfall's thin-results check) and Wikipedia article hits.
-		var p struct {
-			Lists   []websearch.List  `json:"lists"`
-			Filters websearch.Filters `json:"filters"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"matching":          websearch.CountMatching(p.Lists, p.Filters),
-			"wikipediaArticles": websearch.CountWikipediaArticles(p.Lists),
-		}, nil
-
+		return countSearchHits(env.Payload)
 	case "search_shape_collection":
-		var p struct {
-			Hits    []websearch.CollectionHit `json:"hits"`
-			Filters websearch.Filters         `json:"filters"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"items": websearch.ShapeCollectionHits(p.Hits, p.Filters)}, nil
-
+		return shapeCollectionHits(env.Payload)
 	case "search_shape_edgemap":
-		var p struct {
-			Entries     []websearch.MapEntry  `json:"entries"`
-			Spec        websearch.EdgeMapSpec `json:"spec"`
-			HasExternal bool                  `json:"hasExternal"`
-			Domain      string                `json:"domain"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"items": websearch.ShapeEdgeMapEntries(p.Entries, p.Spec, p.HasExternal, p.Domain)}, nil
-
+		return shapeEdgeMapEntries(env.Payload)
 	case "search_fuse":
-		// Reciprocal-rank fusion of all source lists into the candidate pool (websearch.Fuse).
-		var p websearch.FuseInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"pool": websearch.Fuse(p)}, nil
-
+		return fuseSearchLists(env.Payload)
 	case "search_finalize":
-		// Top results from the pool, in rerank order when given, with their scores.
-		var p struct {
-			Pool       []websearch.Entry `json:"pool"`
-			MaxResults int               `json:"maxResults"`
-			Order      []int             `json:"order"`
-			Scores     []float64         `json:"scores"`
-			Diversity  bool              `json:"diversity"`
-			Detail     string            `json:"detail"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"results": websearch.Finalize(p.Pool, p.MaxResults, p.Order, p.Scores, websearch.FinalizeOptions{Diversity: p.Diversity, Detail: p.Detail})}, nil
-
+		return finalizeSearch(env.Payload)
 	case "search_record":
-		// Updates a provider's circuit with one call's outcome (hard failure, or an empty / slow answer).
-		var p struct {
-			State websearch.BreakerState `json:"state"`
-			Call  websearch.CallRecord   `json:"call"`
-			NowMs int64                  `json:"nowMs"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		failed := p.Call.Code != "" || websearch.SoftFailure(p.Call)
-		next := websearch.BreakerRecord(p.State, failed, p.NowMs)
-		return map[string]any{"state": next, "breaker": websearch.BreakerLabel(next, p.NowMs), "code": websearch.ErrorCode(p.Call.Code)}, nil
-
+		return recordSearchCall(env.Payload)
 	case "search_summarize":
-		// One search's telemetry row (without the query) and the compact trace returned to the caller.
-		var p websearch.SummaryInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return websearch.Summarize(p), nil
-
+		return summarizeSearch(env.Payload)
 	case "rerank_choose":
-		// Resolves a search request's loose `rerank` option against SEARCH_RERANK_MODEL (see rerank.Choose).
-		var p struct {
-			Option          json.RawMessage `json:"option"`
-			OperatorDefault string          `json:"operatorDefault"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return rerank.Choose(p.Option, p.OperatorDefault), nil
-
+		return chooseRerank(env.Payload)
 	case "eval_adapter_fixture":
-		var p adapterFixtureEvalInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return evalAdapterFixture(p, defaultHTMLToMD), nil
-
+		return evalAdapterFixtureOp(env.Payload)
 	case "wasm_mem_stats":
-		var cur runtime.MemStats
-		runtime.ReadMemStats(&cur)
-		return map[string]any{
-			"init":    memStatsSnapshot(&initMemStats),
-			"current": memStatsSnapshot(&cur),
-		}, nil
-
+		return wasmMemStats()
 	case "path_patterns":
-		var p struct {
-			Patterns any    `json:"patterns"`
-			Field    string `json:"field"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		patterns, msg, ok := pathpattern.Validate(p.Patterns, p.Field)
-		return map[string]any{"ok": ok, "patterns": patterns, "message": msg}, nil
-
+		return validatePathPatterns(env.Payload)
 	case "wiki_parse_url":
-		var p struct {
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"article": extract.ParseWikipediaArticleURL(p.URL)}, nil
-
+		return parseWikiURL(env.Payload)
 	case "classify_waf":
-		var p classify.WAFChallengeInput
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
-
+		return classifyWAF(env.Payload)
 	case "check_public_url":
-		var p struct {
-			URL      string `json:"url"`
-			SelfHost string `json:"selfHost"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		u, err := url.Parse(p.URL)
-		if err != nil {
-			return map[string]any{"reason": publichost.Invalid, "message": "invalid URL"}, nil
-		}
-		reason, message := publichost.CheckURL(u, p.SelfHost)
-		return map[string]any{"reason": reason, "message": message}, nil
-
+		return checkPublicURL(env.Payload)
 	case "resolve_user_agent_profile":
-		var p struct {
-			Profile  string `json:"profile"`
-			Host     string `json:"host"`
-			Fallback string `json:"fallback"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"userAgent": extract.ResolveEffectiveUserAgent(p.Profile, p.Host, p.Fallback),
-		}, nil
-
+		return resolveUserAgentProfile(env.Payload)
 	case "resolve_adapter_policy":
-		var p struct {
-			AdapterID string `json:"adapterId"`
-			URL       string `json:"url"`
-			MaxAgeMs  *int   `json:"maxAgeMs"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		if p.MaxAgeMs != nil {
-			return map[string]any{
-				"clampedMaxAgeMs": extract.ClampMaxAgeMsByPolicy(*p.MaxAgeMs, p.URL, p.AdapterID),
-			}, nil
-		}
-		if strings.TrimSpace(p.URL) != "" {
-			return extract.ResolveAdapterPolicyForURL(p.URL), nil
-		}
-		return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
-
+		return resolveAdapterPolicy(env.Payload)
 	default:
 		for _, handle := range handlers {
 			if out, handled, err := handle(env.Op, env.Payload); handled {
@@ -686,4 +433,139 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return nil, fmt.Errorf("unknown wasm op %q", env.Op)
 	}
+}
+
+func sanitizeSlice(payload json.RawMessage) (any, error) {
+	var p struct {
+		FullMD              string                            `json:"fullMd"`
+		SafeOffset          int                               `json:"safeOffset"`
+		SliceInput          string                            `json:"sliceInput"`
+		AllowPdfPageMarkers bool                              `json:"allowPdfPageMarkers"`
+		Checkpoints         []extract.MarkdownSliceCheckpoint `json:"checkpoints"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, p.SafeOffset, p.SliceInput, p.AllowPdfPageMarkers, p.Checkpoints),
+	}, nil
+}
+
+func fullArtifactMarkdown(payload json.RawMessage) (any, error) {
+	var p struct {
+		FullMD string `json:"fullMd"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"out": extract.SanitizeFullMarkdownDocumentForArtifact(p.FullMD),
+	}, nil
+}
+
+func stripInvisible(payload json.RawMessage) (any, error) {
+	var p struct {
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"out": extract.StripInvisibleSmugglingChars(p.Text)}, nil
+}
+
+func evalAdapterFixtureOp(payload json.RawMessage) (any, error) {
+	var p adapterFixtureEvalInput
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return evalAdapterFixture(p, defaultHTMLToMD), nil
+}
+
+func wasmMemStats() (any, error) {
+	var cur runtime.MemStats
+	runtime.ReadMemStats(&cur)
+	return map[string]any{
+		"init":    memStatsSnapshot(&initMemStats),
+		"current": memStatsSnapshot(&cur),
+	}, nil
+}
+
+func validatePathPatterns(payload json.RawMessage) (any, error) {
+	var p struct {
+		Patterns any    `json:"patterns"`
+		Field    string `json:"field"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	patterns, msg, ok := pathpattern.Validate(p.Patterns, p.Field)
+	return map[string]any{"ok": ok, "patterns": patterns, "message": msg}, nil
+}
+
+func parseWikiURL(payload json.RawMessage) (any, error) {
+	var p struct {
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"article": extract.ParseWikipediaArticleURL(p.URL)}, nil
+}
+
+func classifyWAF(payload json.RawMessage) (any, error) {
+	var p classify.WAFChallengeInput
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
+}
+
+func checkPublicURL(payload json.RawMessage) (any, error) {
+	var p struct {
+		URL      string `json:"url"`
+		SelfHost string `json:"selfHost"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	u, err := url.Parse(p.URL)
+	if err != nil {
+		return map[string]any{"reason": publichost.Invalid, "message": "invalid URL"}, nil
+	}
+	reason, message := publichost.CheckURL(u, p.SelfHost)
+	return map[string]any{"reason": reason, "message": message}, nil
+}
+
+func resolveUserAgentProfile(payload json.RawMessage) (any, error) {
+	var p struct {
+		Profile  string `json:"profile"`
+		Host     string `json:"host"`
+		Fallback string `json:"fallback"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"userAgent": extract.ResolveEffectiveUserAgent(p.Profile, p.Host, p.Fallback),
+	}, nil
+}
+
+func resolveAdapterPolicy(payload json.RawMessage) (any, error) {
+	var p struct {
+		AdapterID string `json:"adapterId"`
+		URL       string `json:"url"`
+		MaxAgeMs  *int   `json:"maxAgeMs"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	if p.MaxAgeMs != nil {
+		return map[string]any{
+			"clampedMaxAgeMs": extract.ClampMaxAgeMsByPolicy(*p.MaxAgeMs, p.URL, p.AdapterID),
+		}, nil
+	}
+	if strings.TrimSpace(p.URL) != "" {
+		return extract.ResolveAdapterPolicyForURL(p.URL), nil
+	}
+	return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
 }

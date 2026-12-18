@@ -95,7 +95,7 @@ export function readYouTubeWatchPage(page: FetchedPage, docs: PageDocuments): vo
 }
 
 /** The body read as a feed, calendar, contact card, JSON, table, patch or source file. All null for HTML and PDF. */
-interface StructuredText {
+export interface StructuredText {
   structuredTextFormatted: { title?: string; markdown: string } | null;
   feedFormatted: { title?: string; description?: string; markdown: string; links: string[] } | null;
   vcardFormatted: { title?: string; markdown: string } | null;

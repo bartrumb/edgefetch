@@ -122,11 +122,7 @@ test('telemetry: the adapter id allowlist matches the one derived from the full 
   assert.deepEqual([...getKnownTelemetryAdapterIds()].sort(), [...expected].sort());
 });
 
-test('openapi: the keyless adapter count matches the full compiled.json', async () => {
-  const { getKeylessAdapterCount, buildOpenApiSpec } = await import('../src/openapi.ts');
-  const expected = fullBundle.manifests.filter((m) => m.auth_mode !== 'key').length;
-  assert.equal(getKeylessAdapterCount(), expected);
-  const spec = buildOpenApiSpec({ origin: 'https://edgefetch.dev' }) as { info: { description: string } };
-  assert.ok(spec.info.description.includes(`and ${expected} keyless site adapters`));
-  // docs/openapi.json byte parity for the whole document is pinned in hub.test.ts.
+test('openapi: the text states no adapter count, which would go stale', async () => {
+  const { buildOpenApiSpec } = await import('../src/openapi.ts');
+  assert.doesNotMatch(JSON.stringify(buildOpenApiSpec()), /\d+ (?:built-in )?keyless site adapters/);
 });

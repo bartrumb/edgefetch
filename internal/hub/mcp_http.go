@@ -395,7 +395,7 @@ func (h *RouteHandler) dispatchMCPMessage(
 		}), http.StatusOK
 
 	case "tools/list":
-		res := addModern(map[string]any{"tools": buildMCPCanonicalToolDefinitions()})
+		res := addModern(map[string]any{"tools": mcpToolDefinitions})
 		if isModern {
 			res["ttlMs"] = mcpToolsListCacheTTLMs
 			res["cacheScope"] = "private"

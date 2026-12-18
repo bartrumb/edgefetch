@@ -740,7 +740,7 @@ func TestExecuteFederatedMcpQueryWriteConsentAndCommunityMetadataParity(t *testi
 
 	// 5. query_mcp (formerly call_connected_mcp) inputSchema includes allowedMcpTools, writeConsent, and refresh
 	var callConnectedSchema map[string]any
-	for _, def := range buildMCPCanonicalToolDefinitions() {
+	for _, def := range mcpToolDefinitions {
 		if def["name"] == "query_mcp" {
 			callConnectedSchema, _ = def["inputSchema"].(map[string]any)
 			break

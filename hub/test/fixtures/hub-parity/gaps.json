@@ -4,9 +4,7 @@
     "mcp tools/list": [
       "extra $[] \"read_artifact\"",
       "extra $[] \"search_artifact\"",
-      "extra $[] \"search_collection\"",
-      "missing $[] \"company\"",
-      "missing $[] \"salaries\""
+      "extra $[] \"search_collection\""
     ],
     "openapi operations": [
       "missing $[] \"DELETE /v1/agent/{agentId}\"",

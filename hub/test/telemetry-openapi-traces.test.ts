@@ -6,7 +6,7 @@
 import { fakeNodeFetch, resetOverflowRobotsCacheForTests, withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { readRouteSources } from './helpers/route-sources';
 import compiledBundleJson from '../../internal/extract/manifests/compiled.json';
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
@@ -1528,7 +1529,7 @@ function assertOpenApiSourceAndSchemaContract(params: {
 test('the OpenAPI document matches the code and the replies, and ten planted errors are found', async () => {
   const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
   const pkg = JSON.parse(readFileSync(resolve(hubDir, 'package.json'), 'utf8')) as { version: string };
-  const indexSrc = readFileSync(resolve(hubDir, 'src', 'index.ts'), 'utf8');
+  const indexSrc = readRouteSources(resolve(hubDir, 'src'));
   const compatSrc = readFileSync(resolve(hubDir, 'src', 'compat.ts'), 'utf8');
   const botAuthSrc = readFileSync(resolve(hubDir, 'src', 'bot-auth.ts'), 'utf8');
   const oauthSrc = readFileSync(resolve(hubDir, 'src', 'oauth.ts'), 'utf8');
@@ -2576,7 +2577,8 @@ test('the users table is updated with one query and no error spans', async () =>
 
   // Regression guard: no blind `ALTER TABLE users ADD COLUMN ... .run().catch(...)` left in sign-in/admin paths.
   const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  for (const file of ['github-auth.ts', 'admin.ts']) {
+  const adminFiles = readdirSync(resolve(hubDir, 'src', 'admin')).filter((f) => f.endsWith('.ts'));
+  for (const file of ['github-auth.ts', 'admin.ts', ...adminFiles.map((f) => `admin/${f}`)]) {
     const src = readFileSync(resolve(hubDir, 'src', file), 'utf8');
     assert.doesNotMatch(src, /prepare\(\s*['"`]ALTER TABLE[^'"`]*['"`]\s*\)\s*\.run\(\)\s*\.catch/, `${file} has a blind ALTER`);
   }

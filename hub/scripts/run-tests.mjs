@@ -186,7 +186,6 @@ try {
     'keyed-adapters.test.mjs',
     'mcp-community-servers.test.mjs',
     'mcp-connections.test.mjs',
-    'official-api-keys.test.mjs',
     'official-api-requests.test.mjs',
     'page-key-twins.test.mjs',
   ]);
@@ -199,6 +198,7 @@ try {
     'security-audit.test.mjs',
     'sanitizer-extraction.test.mjs',
     'large-adapter-pages.test.mjs',
+    'official-api-keys.test.mjs',
     'twin-redirect-trust.test.mjs',
   ]);
   const isPerfIsolated = (outName) => perfIsolatedOutNames.has(outName);

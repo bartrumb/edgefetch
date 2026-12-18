@@ -141,12 +141,15 @@ func PublicTemplateHost(template string) (string, bool) {
 	return host, !IsPublicOrPrivateSuffix(host) && !HasPrivateSharedHostingSuffix(host)
 }
 
-// ApprovedWildcardsFor lists the reviewed wildcard domains that cover host.
-func ApprovedWildcardsFor(host string) []string {
+// WildcardsCovering lists the wildcard domains that cover host: those an adapter may claim, and those reserved for the
+// built-in job boards.
+func WildcardsCovering(host string) []string {
 	out := []string{}
-	for _, pattern := range slices.Sorted(maps.Keys(approvedWildcardDomainPatternsGo)) {
-		if MatchesApprovedWildcard(pattern, host) {
-			out = append(out, pattern)
+	for _, patterns := range []map[string]bool{approvedWildcardDomainPatternsGo, reservedCoreATSDomainsGo} {
+		for _, pattern := range slices.Sorted(maps.Keys(patterns)) {
+			if MatchesApprovedWildcard(pattern, host) {
+				out = append(out, pattern)
+			}
 		}
 	}
 	return out

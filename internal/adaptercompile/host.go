@@ -8,7 +8,7 @@ type Host struct {
 	Registrable string `json:"registrable"`
 	// SharedHosting hosts belong to customers of a hosting service, such as "acme.github.io".
 	SharedHosting bool `json:"sharedHosting"`
-	// Wildcards are the approved wildcard domains that cover the host.
+	// Wildcards are the wildcard domains of adapters and of the built-in job boards that cover the host.
 	Wildcards []string `json:"wildcards"`
 }
 
@@ -17,6 +17,6 @@ func DescribeHost(host string) Host {
 	return Host{
 		Registrable:   extract.GetRegistrableDomain(host),
 		SharedHosting: extract.HasPrivateSharedHostingSuffix(host),
-		Wildcards:     extract.ApprovedWildcardsFor(host),
+		Wildcards:     extract.WildcardsCovering(host),
 	}
 }

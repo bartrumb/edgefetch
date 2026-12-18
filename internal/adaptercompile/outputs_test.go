@@ -209,4 +209,7 @@ func TestDescribeHost(t *testing.T) {
 	if h := DescribeHost("en.wikipedia.org"); strings.Join(h.Wildcards, " ") != "*.wikipedia.org" {
 		t.Errorf("en.wikipedia.org: %+v", h)
 	}
+	if h := DescribeHost("acme.wd5.myworkdayjobs.com"); strings.Join(h.Wildcards, " ") != "*.myworkdayjobs.com" {
+		t.Errorf("acme.wd5.myworkdayjobs.com: %+v", h)
+	}
 }

@@ -129,8 +129,8 @@ func validXMLTreeKey(s string) bool {
 }
 
 // ValidateXMLTree checks `source.xml` when `mode` is `tree` (and that `tree` is not set for other modes). It
-// returns "" or the first problem relative to the spec. The hub compiler (validateXmlTreeV2) returns the same
-// messages; both run testdata/xml_tree_validation_cases.json.
+// returns "" or the first problem relative to the spec.
+// testdata/xml_tree_validation_cases.json lists examples.
 func ValidateXMLTree(xs *XMLFeedSpec) string {
 	if xs == nil {
 		return ""

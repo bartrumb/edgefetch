@@ -144,7 +144,6 @@ var (
 )
 
 // ValidateTitleStep checks `rejectNegativeTitle` and `cleanCompositeTitle` step options (`""` when valid).
-// Mirrored by validateTitleStepV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateTitleStep(st StepSpec) string {
 	if st.Op != "rejectNegativeTitle" && st.Op != "cleanCompositeTitle" {
 		if st.ValuesVar != "" {
@@ -325,7 +324,6 @@ func isValidSelectAllIdent(s string) bool {
 }
 
 // ValidateSelectAllExcludeCSS checks `excludeCss`, `withinCss`, `parentHeading` and each field's `cssHtmlToMdExclude` on a `selectAll` spec (`""` when valid or absent).
-// Mirrored by validateSelectAllExcludeCssV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateSelectAllExcludeCSS(sa HTMLSelectAllSpec) string {
 	for _, name := range sortedMapKeys(sa.Fields) {
 		if msg := validateHTMLToMdExclude(sa.Fields[name].CSSHTMLToMd, sa.Fields[name].CSSHTMLToMdExclude); msg != "" {

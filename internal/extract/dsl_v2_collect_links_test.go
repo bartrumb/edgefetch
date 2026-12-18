@@ -9,9 +9,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2CollectLinksValidation runs the shared collectLinks case table through the Go spec validator.
-// hub/test/adapter-dsl-collect-links.test.ts runs the same table through the manifest compiler, so the two
-// validators must agree case by case.
+// TestDSLV2CollectLinksValidation runs the collectLinks case table through the Go spec validator.
 func TestDSLV2CollectLinksValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "collect_links_validation_cases.json"))
 	if err != nil {

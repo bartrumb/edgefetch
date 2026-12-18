@@ -10,9 +10,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2AutoColumnsValidation runs the shared `autoColumns` case table through the Go spec
-// validator. hub/test/adapter-dsl-auto-columns.test.ts runs the same table through the manifest compiler, so
-// the two validators must agree case by case, down to the rejection message (`error`).
+// TestDSLV2AutoColumnsValidation runs the `autoColumns` case table through the Go spec
+// validator.
 func TestDSLV2AutoColumnsValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "auto_columns_validation_cases.json"))
 	if err != nil {

@@ -295,8 +295,7 @@ func eachPageScopedKeys(v VarSpec) []string {
 
 // ValidateEachSpec checks the compile-time rules for a var that uses `each` (or `dedupe`).
 // depth is the number of enclosing `each` scopes (0 for a top-level var). It returns a short
-// reason, or "" when the var is valid. Shared by the Go compiler check and the tests; the
-// hub compiler (adapter-schema-and-docs.mjs) mirrors the same rules.
+// reason, or "" when the var is valid.
 func ValidateEachSpec(v VarSpec, depth int) string {
 	if depth > 0 {
 		if keys := eachPageScopedKeys(v); len(keys) > 0 {

@@ -65,7 +65,7 @@ var semverCorePrereleaseRx = regexp.MustCompile(semverCorePrereleasePattern)
 // AggregateTypes lists the accepted `max` / `min` `type` values ("" means str).
 var aggregateTypes = []string{"str", "num", "date", "version", "semverCore"}
 
-// Validation messages shared with validateAggregateStepV2 in hub/scripts/adapter-schema-and-docs.mjs.
+// Messages of ValidateAggregateStep.
 const (
 	AggregateErrType     = `type must be one of str, num, date, version, semverCore`
 	AggregateErrTypeOnly = `type is only valid on max and min`

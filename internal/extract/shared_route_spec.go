@@ -12,8 +12,7 @@ package extract
 // spec cannot refer to another spec or to a route, so there is nothing to recurse into, and the fan-out is the
 // route count.
 
-// Validation messages shared with the hub compiler (`SHARED_ROUTE_DSLV2_ERRORS` in
-// hub/scripts/compile-manifests.mjs); `shared_route_spec_validation_cases.json` pins both sides.
+// Validation messages. `shared_route_spec_validation_cases.json` expects them.
 const (
 	SharedRouteDSLV2ErrNeedsDSL2 = "top-level dslV2 shared by routes requires dsl: 2"
 	SharedRouteDSLV2ErrUnused    = "top-level dslV2 is not inherited by any route (a route inherits it when it sets none of extract, dslV2 or uses)"

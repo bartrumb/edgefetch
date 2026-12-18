@@ -204,7 +204,6 @@ func filterPublicHTTPSMarkdownImages(md string, hooks *SanitizerHooks) string {
 }
 
 // ValidateURLQueryStep checks `op: "urlQuery"` and rejects `key`/`ifAbsent` on other step ops.
-// Mirrored by validateUrlQueryStepV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateURLQueryStep(st StepSpec) string {
 	if st.Op != "urlQuery" {
 		if st.Key != "" || st.IfAbsent {
@@ -298,7 +297,6 @@ func evalURLQueryStep(raw string, st StepSpec, varLookup func(string) string) st
 }
 
 // ValidateResolveRefs validates `source.json.resolveRefs` (`""` when valid or empty).
-// Mirrored by validateJsonResolveRefsV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateResolveRefs(refs []ResolveRefSpec) string {
 	const base = "source.json.resolveRefs"
 	if len(refs) > MaxResolveRefs {
@@ -653,7 +651,6 @@ func resolveRefsOnScopeObject(scopeObj map[string]any, r ResolveRefSpec, globalI
 }
 
 // ValidateTreeWalk validates `collections.<name>.treeWalk` (`""` when valid or nil).
-// Mirrored by validateTreeWalkV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateTreeWalk(name string, cp CollectionPipelineSpec) string {
 	tw := cp.TreeWalk
 	if tw == nil {
@@ -904,7 +901,6 @@ func evalTreeWalk(rootObj map[string]any, tw *TreeWalkSpec, emitStopCap int) []m
 }
 
 // ValidateCollectionJoin validates `collections.<name>.join` (`""` when valid or nil).
-// Mirrored by validateCollectionJoinV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateCollectionJoin(name string, j *CollectionJoinSpec, cols map[string]CollectionPipelineSpec) string {
 	if j == nil {
 		return ""
@@ -1030,7 +1026,6 @@ func applyCollectionJoin(rows []map[string]any, rootObj map[string]any, j *Colle
 }
 
 // ValidateSelectAllStructuredFields checks `dlKv` and `cssAllAttr` on `selectAll` fields (`""` when valid).
-// Mirrored by validateSelectAllStructuredFieldsV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateSelectAllStructuredFields(sa HTMLSelectAllSpec) string {
 	for _, name := range sortedMapKeys(sa.Fields) {
 		fs := sa.Fields[name]

@@ -8,7 +8,7 @@ import (
 // maxCodeFileLines bounds the lines `cssAllText.codeFile` reads from one file.
 const maxCodeFileLines = 2000
 
-// validateCodeFile is mirrored by validateSelectAllStructuredFieldsV2 in hub/scripts/adapter-schema-and-docs.mjs.
+// validateCodeFile returns "" or what is wrong with a `codeFile` field.
 func validateCodeFile(ca CSSAllTextSpec) string {
 	switch {
 	case ca.CodeFile == "":

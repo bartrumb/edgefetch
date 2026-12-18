@@ -745,7 +745,7 @@ function isExemptPathDisjointExactClaim(ownerA, ownerB, exactDom) {
   return APPROVED_PATH_DISJOINT_EXACT_EXEMPTIONS.has(`${pair}:${exactDom}`);
 }
 
-// Shared route spec (PRIMITIVES-RFC P35). The messages are Go's SharedRouteDSLV2Err* constants
+// Shared route spec. The messages are Go's SharedRouteDSLV2Err* constants
 // (internal/extract/shared_route_spec.go); internal/extract/testdata/shared_route_spec_validation_cases.json pins both.
 export const SHARED_ROUTE_DSLV2_ERRORS = Object.freeze({
   needsDsl2: 'top-level dslV2 shared by routes requires dsl: 2',
@@ -1434,8 +1434,8 @@ function validateManifestInner(m, fileLabel, meta) {
     }
   }
 
-  // A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec
-  // (PRIMITIVES-RFC P35), not the single-route shorthand. Go: manifestSharesRouteDSLV2.
+  // A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec,
+  // not the single-route shorthand. Go: manifestSharesRouteDSLV2.
   const sharedRouteSpec = manifestSharesRouteDslV2(m);
   const singleImplCount =
     Number(m.extract !== undefined) + Number(m.dslV2 !== undefined && !sharedRouteSpec) + Number(m.uses !== undefined);

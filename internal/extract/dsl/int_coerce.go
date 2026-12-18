@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P34 `toInt` step bounds.
+// `toInt` step bounds.
 const (
 	// MaxToIntInputBytes caps the value one toInt step reads; a longer value coerces to "".
 	MaxToIntInputBytes = 4096

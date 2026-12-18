@@ -10,7 +10,7 @@ import (
 )
 
 // dslV2ScalarMigrationGoldenAdapters lists adapters whose Go formatters were migrated to `dsl: 2` by the
-// PRIMITIVES-RFC P2 scalar ops. Each golden was captured from the legacy Go formatter on the adapter's recorded
+// scalar ops. Each golden was captured from the legacy Go formatter on the adapter's recorded
 // fixtures BEFORE the switch, so this test proves the DSL output is byte-identical.
 //
 // Regenerate only on purpose: UPDATE_DSLV2_SCALAR_GOLDEN=1 go test ./internal/extract -run TestDSLV2ScalarMigrationGolden

@@ -570,8 +570,8 @@ func TestWave2dJobsNormalizeTimestampUnixHandles64BitValues(t *testing.T) {
 	}
 }
 
-// TestUSAJobsJSONLDScalarPathTypes pins the usajobs level-1 JSON-LD reads to scalar values (PRIMITIVES-RFC P30
-// `pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). Legacy wave2dJobsNormalizeJobPostingLD
+// TestUSAJobsJSONLDScalarPathTypes pins the usajobs level-1 JSON-LD reads to scalar values
+// (`pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). Legacy wave2dJobsNormalizeJobPostingLD
 // read every field through a scalar switch, so an array- or object-valued `title`, `name`, location part, salary
 // field, date or URL read "" there and must read "" here too, instead of the DSL's first-element path read.
 func TestUSAJobsJSONLDScalarPathTypes(t *testing.T) {

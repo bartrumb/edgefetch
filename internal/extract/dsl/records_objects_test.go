@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// PRIMITIVES-RFC P1 `type: objects`: typed arrays of objects in records.
+// `type: objects`: typed arrays of objects in records.
 
 func execObjectsSpec(t *testing.T, body string, rt map[string]RecordTypeSpec) []map[string]any {
 	t.Helper()
@@ -189,7 +189,7 @@ func TestValidateRecordTypeSpecTable(t *testing.T) {
 	}
 }
 
-// FuzzDSLRecordObjects drives `type: objects` (PRIMITIVES-RFC P1) with arbitrary JSON bodies, element paths, and
+// FuzzDSLRecordObjects drives `type: objects` with arbitrary JSON bodies, element paths, and
 // maxItems. Hard bounds: no panic; deterministic output; every objects value has <= maxItems (<= 256) elements of
 // <= 32 sub-fields, nests <= 2 levels, spends <= MaxRecordObjectCells cells per record; strings are Stage 3 clean;
 // and one execution finishes well inside a second.

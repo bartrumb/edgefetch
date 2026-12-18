@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// ── PRIMITIVES-RFC P9: version ordering (`sort.type: version`) and the `prerelease` condition op ──
+// ── version ordering (`sort.type: version`) and the `prerelease` condition op ──
 //
 // A version is, after trimming:
 //
@@ -36,7 +36,7 @@ import (
 // parseable versions always come before values that do not parse, in both directions, and values that
 // do not parse keep their input order (like `type: num`).
 
-// PRIMITIVES-RFC P9 bounds. hub/test/adapter-dsl-version-order.test.ts pins the hub copies.
+// Bounds. hub/test/adapter-dsl-version-order.test.ts pins the hub copies.
 const (
 	MaxVersionBytes        = 256 // trimmed input; longer values do not parse
 	MaxVersionSegments     = 16  // numeric core segments

@@ -1,16 +1,16 @@
 /**
  * Signed, Versioned Adapter Pack WebCrypto Verifier & Dark-Gated Loader (`hub/src/pack-verify.ts`).
  *
- * Enforces `docs/adapters/PACKS-RFC.md`:
+ * Enforces the rules in `docs/adapters/DSL.md`:
  *  - Zero Go stdlib `crypto/*` in `edgefetch-core.wasm` (`<= 16.00 MiB` WASM linearMemory invariant):
  *    Ed25519 signature verification (`crypto.subtle.verify('Ed25519', ...)`), SHA-256 digest verification
  *    (`crypto.subtle.digest('SHA-256', ...)`), and bounded `<= 8 MiB` streaming gzip decompression
  *    (`DecompressionStream('gzip')`) run in thin WebCrypto platform glue BEFORE any JSON parsing or WASM call.
  *  - All manifest schema, M2/H7 host-claim, narrow-only baseline policy, prompt-injection & literal cap,
  *    match-capture diff, version/formatter, and atomic swap gates run in Go (`LoadVerifiedAdapterPackJSON`) via WASM.
- *  - Strictly DARK by default (`PACKS-RFC` §1): remote pack reads are disabled everywhere unless
+ *  - Strictly DARK by default: remote pack reads are disabled everywhere unless
  *    `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'` and `EDGEFETCH_DISABLE_REMOTE_PACKS` is not truthy.
- *  - Two-State Expiry Rule (`PACKS-RFC` §5.1): candidate packs already past `expiresAt` are rejected (`rejected_expired`),
+ *  - Two-State Expiry Rule: candidate packs already past `expiresAt` are rejected (`rejected_expired`),
  *    whereas an already-active pack passing `expiresAt` later keeps serving with zero cliff outage while reporting
  *    `packExpired: true` + `adapter_pack_expired` warning/OTel alert.
  */
@@ -194,7 +194,7 @@ export function isRemotePacksKillSwitchActive(env?: PackEnvFlags): boolean {
 }
 
 /**
- * DARK DEFAULT (`PACKS-RFC` §1): remote adapter packs are disabled everywhere unless
+ * DARK DEFAULT: remote adapter packs are disabled everywhere unless
  * `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'` AND kill-switch is not active.
  */
 export function isRemoteAdapterPacksEnabled(env?: PackEnvFlags): boolean {
@@ -253,7 +253,7 @@ export function appendAdapterPackTrace(
 }
 
 /**
- * Pure-JS zero-WASM-call health snapshot enforcing the Two-State Expiry Rule (`PACKS-RFC` §5.1).
+ * Pure-JS zero-WASM-call health snapshot enforcing the Two-State Expiry Rule.
  */
 export function getActiveAdapterPackHealthStatus(
   env?: PackEnvFlags,
@@ -453,7 +453,7 @@ export async function hashApprovedHostMatchChanges(list: readonly ApprovedHostMa
 }
 
 /**
- * Constructs the exact canonical ASCII preimage defined in `docs/adapters/PACKS-RFC.md` §3 (`BuildCanonicalSigningInput` in Go).
+ * Constructs the exact canonical ASCII preimage defined in `docs/adapters/DSL.md` (`BuildCanonicalSigningInput` in Go).
  */
 export async function buildCanonicalSigningInput(env: PackEnvelope): Promise<Uint8Array> {
   if (env.schemaVersion !== 1) {
@@ -860,7 +860,7 @@ export async function decompressPackGzipBounded(
 
 /**
  * Verifies Ed25519 signature, `<= 8 MiB` bounded gzip decompression, `payloadBytes`, and `payloadSha256`
- * BEFORE any JSON parsing of the decompressed payload (`PACKS-RFC` §3).
+ * BEFORE any JSON parsing of the decompressed payload.
  */
 export async function verifyPackGzipCryptographic(
   gzPayload: Uint8Array,
@@ -1090,7 +1090,7 @@ function parseValidatedRemotePointer(rawText: string): RemotePackPointer | null 
 }
 
 /**
- * DARK BY DEFAULT (`PACKS-RFC` §1):
+ * DARK BY DEFAULT:
  * Unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'` (and kill-switch is not active), performs ZERO R2 or HTTP reads
  * and returns `status: 'skipped_dark_default'`.
  */

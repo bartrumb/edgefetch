@@ -13,7 +13,7 @@ import {
   validateDslV2Spec,
 } from '../scripts/adapter-schema-and-docs.mjs';
 
-// PRIMITIVES-RFC P31-P34 (and the depth-4 fallback / variants nesting rule). The same case table drives
+// Rich text, `regexSplit`, `toInt` and the depth-4 nesting rule. The same case table drives
 // TestDSLV2RichTextSplitPrimitivesValidation in Go, so the manifest compiler and the Go runtime validator accept and
 // reject the same specs, and both messages contain `error`.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());

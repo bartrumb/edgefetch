@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestMigratedLegacyModeNamesStayCompiledIn: a PRIMITIVES-RFC migration deletes the Go formatter but keeps the
+// TestMigratedLegacyModeNamesStayCompiledIn: a `dsl: 2` migration deletes the Go formatter but keeps the
 // legacy mode name, dispatching it to the adapter's dslV2 route. Signed packs (including the frozen
 // pack_vectors.json baseline) and older manifests still say `uses: legacy/<mode>`, so removing the name would
 // make the pack loader reject them with skipped_missing_formatter / "unknown legacy twin formatter mode".
@@ -103,7 +103,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cms_hpt_txt", "research-health/cms-price-transparency", []string{"hpt-multi-location.json", "hpt-many-locations.json", "hpt-hospital-name.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
 		{"javadoc_element_list_text", "developer/javadoc-dokka", []string{"element-list.json", "dokka-package-list.json", "package-list-plain.json"}, textModeForTest(FormatWave2dDevTextDoc)},
 		{"opengtindb_text", "commerce-social/open-product-wikidata-gtin", []string{"default.json", "gtin-only.json", "name-invalid-gtin-field.json"}, textModeForTest(FormatWave3GTINIdentityTextDoc)},
-		// Site-search widget companion modes (PRIMITIVES-RFC P10 policy).
+		// Site-search widget companion modes.
 		{"bloomreach_discovery", "commerce-social/bloomreach-discovery", []string{"default.json"}, formatWave2aJSONModeForTest},
 		{"constructor_io", "commerce-social/constructor-io", []string{"default.json"}, formatWave2aJSONModeForTest},
 		{"coveo", "developer/coveo", []string{"default.json"}, formatWave2aJSONModeForTest},
@@ -153,7 +153,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"irs_teos_json", "public-records/irs-teos", []string{"default.json", "all-search.json"}, FormatWave2cMoneyJSONDoc},
 		{"opencorporates_json", "public-records/opencorporates", []string{"api-company.json"}, FormatWave2cMoneyJSONDoc},
 		{"state_sos_json", "public-records/state-sos-business", []string{"api-records.json"}, FormatWave2cMoneyJSONDoc},
-		// PRIMITIVES-RFC P14-P17 small primitives: RSS CVE lists (findAll), case-insensitive feed keys,
+		// Small primitives: RSS CVE lists (findAll), case-insensitive feed keys,
 		// headingTemplate store catalogs.
 		{"cisa_advisories_rss", "developer/cisa-advisories-ics", []string{"default.json", "rss-feed.json", "rss-untitled-channel.json"}, textModeForTest(FormatWave3SecurityIntelTextDoc)},
 		{"exploit_db_rss", "developer/exploit-db", []string{"rss-feed.json", "rss-untitled-channel.json"}, textModeForTest(FormatWave3SecurityIntelTextDoc)},
@@ -171,7 +171,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"tyler_energov_json", "public-records/tyler-energov", []string{"api-entities.json", "api-result-entities.json", "api-result-single.json", "api-results.json", "api-single-object.json"}, FormatWave3GovJSONDoc},
 		{"arcgis_hub_json", "public-records/arcgis-hub", []string{"default.json", "search-geojson-capped.json", "search-geojson-multi.json", "v3-dataset-single.json", "v3-datasets-list.json"}, FormatWave3GovJSONDoc},
 		{"junar_tyler_json", "public-records/junar-tyler-data", []string{"catalog-results.json", "catalog-single-result.json", "datastream-guid-only.json", "datastream-single.json"}, FormatWave3GovJSONDoc},
-		// DSL v2 batch 8: wave2d / wave3 jobs twins (PRIMITIVES-RFC P19-P22). Modes whose specs read route params
+		// DSL v2 batch 8: wave2d / wave3 jobs twins. Modes whose specs read route params
 		// (cluster, slug, host, jobId) run through the resolved twin, as the runtime does.
 		{"paycom_json", "jobs/midmarket-career-portals", []string{"paycom-com-root-array.json", "paycom-net-envelope.json"}, FormatWave2dJobsJSONDoc},
 		{"adp_wfn_json", "jobs/midmarket-career-portals", []string{"default.json", "adp-address-location.json"}, FormatWave2dJobsJSONDoc},
@@ -387,7 +387,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"accela_html", "public-records/accela-citizen-access", []string{"default.json", "permit-number-only.json", "permit-type-only.json"}},
 		{"tyler_energov_html", "public-records/tyler-energov", []string{"default.json", "html-case-detail-title-fallback.json", "html-main-fallback.json"}},
 		{"arcgis_hub_html", "public-records/arcgis-hub", []string{"html-catalog-titletag.json", "html-dataset-jsonld.json", "html-main-ogtitle.json"}},
-		// DSL v2 batch 9 (PRIMITIVES-RFC P23-P24): the wave2c generic gov / portal HTML fallbacks. These names are
+		// DSL v2 batch 9: the wave2c generic gov / portal HTML fallbacks. These names are
 		// dispatched by the wave2c family runners (wave2cGenericHTMLModeRunner), not the external mode registry.
 		{"airnow_html", "research-health/airnow", []string{"html-page.json"}},
 		{"noaa_ncei_html", "research-health/noaa-ncei-cdo", []string{"html-page.json"}},
@@ -420,9 +420,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usda_fdc_html", "research-health/usda-nass-fdc", []string{"html-page.json"}},
 		{"college_scorecard_html", "public-records/college-scorecard", []string{"html-page.json"}},
 		{"nces_ipeds_html", "public-records/nces-ipeds", []string{"html-page.json"}},
-		// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30): dispatched by Wave2dJobsRunHTML after its structural preamble.
+		// DSL v2 batch 11: dispatched by Wave2dJobsRunHTML after its structural preamble.
 		{"usajobs_html", "jobs/usajobs", []string{"html-duties-view.json", "html-jobposting-graph.json", "html-jobposting-itemlist.json", "html-jobposting-ld.json", "html-jsonld-generic-cards.json", "html-search-cards.json"}},
-		// DSL v2 batch 12 (PRIMITIVES-RFC P31-P34): dispatched by Wave2dJobsRunHTML after its structural preamble.
+		// DSL v2 batch 12: dispatched by Wave2dJobsRunHTML after its structural preamble.
 		{"enterprise_ats_full_html", "jobs/enterprise-ats-full", []string{"html-avature-board-brand.json", "html-avature-board.json", "html-avature-detail-body.json", "html-avature-detail-candidates.json", "html-avature-jobdetail.json", "html-cornerstone-article.json", "html-cornerstone-generic.json", "html-cornerstone-jsonld-pascal.json", "html-jsonld-posting.json", "html-phenom-ddo-board-many.json", "html-phenom-ddo-board.json", "html-phenom-ddo-detail.json", "html-phenom-ddo-key.json"}},
 		// DSL v2 batch 41: retired wave2c_health_transport (4), wave2c_science (2), wave2d_media_video (14), and wave2d_local (3) HTML modes.
 		{"dailymed_html", "research-health/dailymed", []string{"html-fallback.json"}},

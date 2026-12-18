@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// fuzzLineReaderSpecs exercise every PRIMITIVES-RFC P11 reader option: CSV header projection with `where`,
+// fuzzLineReaderSpecs exercise every reader option: CSV header projection with `where`,
 // partial-line dropping and strict quotes; `text.mode: lines` with set/sticky/reject; `keyValue` with PGP skip
 // blocks, allow-listed keys and blank-line blocks.
 var fuzzLineReaderSpecs = []Spec{

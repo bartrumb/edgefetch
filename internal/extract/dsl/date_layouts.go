@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// `formatDate` layout table and range bounds (DSL v2 batch 16; PRIMITIVES-RFC "Batch 16: the date family").
+// `formatDate` layout table and range bounds.
 //
 // `date.layouts` is an ordered list of names from DateLayoutTable. FormatDateValue tries them in order and uses the
 // first that parses; with `layouts` set, nothing else is tried (no built-in fallback list, no `inputLayouts`).

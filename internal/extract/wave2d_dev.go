@@ -58,10 +58,10 @@ func IsWave2dDevJSONMode(mode string) bool {
 	switch mode {
 	case "deps_dev_json",
 		"libraries_io_json",
-		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route (PRIMITIVES-RFC P9)
+		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route
 		"snapcraft_json",
 		"aur_json",    // runs the os-package-pack aur.archlinux.org dslV2 route (DSL v2 batch 16)
-		"winget_json", // runs the os-package-pack api.winget.run dslV2 route (PRIMITIVES-RFC P9)
+		"winget_json", // runs the os-package-pack api.winget.run dslV2 route
 		"repology_json",
 		"mcp_registry_json",
 		"smithery_registry_json",
@@ -83,7 +83,7 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
-	// Migrated to dslV2 routes (PRIMITIVES-RFC P9 version ordering). The mode names stay so packs and manifests
+	// Migrated to dslV2 routes (version ordering). The mode names stay so packs and manifests
 	// that still say `uses: legacy/anaconda_json` or `uses: legacy/winget_json` (the frozen pack baseline) validate.
 	switch mode {
 	case "anaconda_json":
@@ -151,7 +151,7 @@ func FormatWave2dDevTextDoc(mode string, rawBody string, params map[string]strin
 	}
 	switch mode {
 	case "javadoc_element_list_text":
-		// Migrated to the javadoc-dokka adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// Migrated to the javadoc-dokka adapter's dslV2 spec (line readers). The mode name
 		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
 		return formatAdapterDSLV2CompanionText("javadoc-dokka", "", rawBody, origURL)
 	case "chocolatey_xml":

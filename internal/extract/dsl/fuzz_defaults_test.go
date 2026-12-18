@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// FuzzDSLDefaults drives `defaults` resolution (PRIMITIVES-RFC P10) with arbitrary spec JSON and payloads.
+// FuzzDSLDefaults drives `defaults` resolution with arbitrary spec JSON and payloads.
 // Invariants: decoding never panics; a decoded spec has no unresolved Defaults; resolution is idempotent
 // (re-encoding a resolved spec and decoding it again yields the same JSON); the expanded spec stays within
 // MaxDefaultsExpandedBytes; and executing the resolved spec never panics.

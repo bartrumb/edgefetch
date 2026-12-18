@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// dslV2MigrationGoldenAdapters lists adapters whose Go formatters were migrated to `dsl: 2` by a
-// PRIMITIVES-RFC primitive PR. Each golden file was captured from the legacy Go formatter on the
+// dslV2MigrationGoldenAdapters lists adapters whose Go formatters were migrated to `dsl: 2`.
+// Each golden file was captured from the legacy Go formatter on the
 // adapter's recorded fixtures BEFORE the switch, so this test proves the DSL output is byte-identical.
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden

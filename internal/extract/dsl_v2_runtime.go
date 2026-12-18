@@ -475,7 +475,7 @@ var (
 	dslResolveRefSpecType = reflect.TypeOf(dsl.ResolveRefSpec{})
 )
 
-// validateDSLV2ConditionsGo walks a spec and checks every ConditionSpec against the PRIMITIVES-RFC P3 bounds
+// validateDSLV2ConditionsGo walks a spec and checks every ConditionSpec against its bounds
 // (op, depth, leaves, RE2 pattern). Guard rejectWhen/requireWhen and variant when.condition run before
 // vars exist, so they may not use var/valueVar.
 func validateDSLV2ConditionsGo(v reflect.Value, path string, allowVars bool) error {
@@ -547,7 +547,7 @@ func isDSLV2PathField(name string) bool {
 		strings.HasSuffix(name, "Path") || strings.HasSuffix(name, "Paths")
 }
 
-// validateDSLV2PathsGo walks a spec and checks every path-ish string against the PRIMITIVES-RFC P5
+// validateDSLV2PathsGo walks a spec and checks every path-ish string against the path
 // bounds (dsl.ValidatePathExpr). inPath is true below a path-ish field (e.g. the elements of `paths`).
 func validateDSLV2PathsGo(v reflect.Value, path string, inPath bool) error {
 	return walkDSLV2Paths(v, newWalkPath(path), inPath)
@@ -605,7 +605,7 @@ func walkDSLV2Paths(v reflect.Value, path *walkPath, inPath bool) error {
 	return nil
 }
 
-// validateDSLV2RecordTypesGo mirrors validateDslV2RecordTypes in hub/scripts/adapter-schema-and-docs.mjs (PRIMITIVES-RFC P1).
+// validateDSLV2RecordTypesGo mirrors validateDslV2RecordTypes in hub/scripts/adapter-schema-and-docs.mjs.
 func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) error {
 	if len(rt) > 64 {
 		return fmt.Errorf("%s: at most 64 typed record fields", scope)
@@ -662,7 +662,7 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		return fmt.Errorf("%s.dsl (%d) must be 2 when set", scope, spec.DSL)
 	}
 	if spec.Defaults != nil {
-		// PRIMITIVES-RFC P10: dsl.Spec.UnmarshalJSON merges `defaults` into the branches validated below.
+		// dsl.Spec.UnmarshalJSON merges `defaults` into the branches validated below.
 		return fmt.Errorf("%s.defaults must be resolved by decoding the spec from JSON", scope)
 	}
 	if len(spec.Variants) > dsl.MaxVariants {
@@ -1082,7 +1082,7 @@ func executeDSLV2HTMLRouteGo(
 	}, false)
 }
 
-// dslPlainFieldHookGo backs the PRIMITIVES-RFC P29 `plainField` step with the Schema.org plain-field sanitizer
+// dslPlainFieldHookGo backs the `plainField` step with the Schema.org plain-field sanitizer
 // the legacy Go formatters use, so a migrated route keeps the same tag stripping, entity decoding, invisible-char
 // removal, whitespace collapse, Markdown-link neutralization and cap.
 func dslPlainFieldHookGo(s string, maxChars int) string {

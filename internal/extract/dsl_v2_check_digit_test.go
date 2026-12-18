@@ -8,7 +8,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2CheckDigitSchemaAndCompilerAgree pins the PRIMITIVES-RFC P8 enums in the JS schema generator to
+// TestDSLV2CheckDigitSchemaAndCompilerAgree pins the enums in the JS schema generator to
 // what dsl.ValidateScalarStep accepts, in both directions.
 func TestDSLV2CheckDigitSchemaAndCompilerAgree(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))

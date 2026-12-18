@@ -13,7 +13,7 @@ import (
 
 func TestEveryListedToolCanBeCalled(t *testing.T) {
 	for _, name := range CanonicalMCPToolNames {
-		if !isDispatchableMCPTool(name) || requiredScopeForMCPTool(name) == "" {
+		if !isDispatchableMCPTool(name) || requiredScopeForMCPTool(name, nil) == "" {
 			t.Errorf("%s is listed but cannot be called", name)
 		}
 	}
@@ -22,10 +22,8 @@ func TestEveryListedToolCanBeCalled(t *testing.T) {
 // Every operation the Go hub describes must reach a handler, not the router's not_found.
 func TestGoHubServesEveryOperationItDescribes(t *testing.T) {
 	const token = "test-caller-token-0123456789abcdef"
-	srv, err := New(Config{CallerToken: token, DataDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	srv := NewServer(Config{CallerToken: token, AgentToken: "test-agent-token-0123456789abcdef", DataDir: t.TempDir()})
+	defer srv.Close()
 	var spec struct {
 		Paths map[string]map[string]any `json:"paths"`
 	}

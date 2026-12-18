@@ -133,7 +133,6 @@ const suiteSpecs = [
   ['test/adapter-politeness.test.ts', 'adapter-politeness.test.mjs'],
   ['test/compiler-errors-and-schema.test.ts', 'compiler-errors-and-schema.test.mjs'],
   ['test/error-pages-and-budgets.test.ts', 'error-pages-and-budgets.test.mjs'],
-  ['test/fetch-decoding-and-retries.test.ts', 'fetch-decoding-and-retries.test.mjs'],
   ['test/fetch-fallbacks.test.ts', 'fetch-fallbacks.test.mjs'],
   ['test/large-adapter-pages.test.ts', 'large-adapter-pages.test.mjs'],
   ['test/markup-neutralization.test.ts', 'markup-neutralization.test.mjs'],

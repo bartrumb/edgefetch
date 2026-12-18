@@ -33,7 +33,7 @@ import {
 } from '../src/llm';
 
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../src/batch-scrape';
-import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCrawlJobStatus, previewCrawlParams, validateCrawlPathPatterns } from '../src/crawl-job';
+import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCrawlJobStatus, previewCrawlParams } from '../src/crawl-job';
 import { computeMarkdownChanges } from '../src/node-page';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
@@ -48,7 +48,7 @@ import {
 import { createMemoryOAuthStore } from './support/oauth.ts';
 import { AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
 
-import { chunkMarkdownForSearch, D1FtsSearchIndex, rankChunksInMemory } from '../src/search-index';
+import { D1FtsSearchIndex, splitPassages } from '../src/search-index';
 import { classifyWafAndChallenge } from '../src/waf';
 import {
   executeSearchCall,
@@ -747,8 +747,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
       nested: { type: 'object', properties: { k: { type: 'number' } } },
     },
   }).valid, true);
-  const patCheck = validateCrawlPathPatterns(['/docs/*', '^/api/v1/.*']);
-  assert.equal(patCheck.ok, true);
   assert.equal(computeMarkdownChanges('line1\nline2', 'line1\nline2\nline3').status, 'changed');
   assert.equal(computeMarkdownChanges(null, 'new').status, 'new');
 
@@ -789,11 +787,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
     getBatchScrapeStatus(batchCreated.job.id);
     cancelBatchScrape(batchCreated.job.id);
   }
-  const chunks = chunkMarkdownForSearch('# Title\n\n' + 'paragraph words '.repeat(140), 250, 30);
-  assert.ok(chunks.length >= 2);
-  const ranked = rankChunksInMemory(chunks, 'paragraph', 3);
-  assert.ok(ranked.length >= 1);
-
   resetSearchProviderPacingForTests();
   const wsRes = await executeSearchCall({
     payload: { query: 'site:docs.example.com guide', mode: 'rrf', limit: 5, includeAnswer: true, includeRawContent: true },
@@ -1488,12 +1481,12 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
     '~~~python',
     'print("unclosed fence")',
   ].join('\n');
-  const chunks = chunkMarkdownForSearch(richMd, 240, 40);
-  assert.ok(chunks.length >= 6);
-  assert.ok(chunks.some((c) => c.text.includes('| ColA | ColB |')));
-  assert.ok(chunks.some((c) => c.text.includes('```ts')));
-  assert.equal(chunkMarkdownForSearch('   ').length, 0);
-  assert.ok(rankChunksInMemory(chunks, 'row_15', 3).length >= 1);
+  const { passages, ranked } = splitPassages(richMd, 'row_15');
+  assert.ok(passages.length >= 2);
+  assert.ok(passages.some((c) => c.text.includes('| ColA | ColB |')));
+  assert.ok(passages.some((c) => c.text.includes('```ts')));
+  assert.ok(ranked[0]?.text.includes('row_15'));
+  assert.equal(splitPassages('   ').passages.length, 0);
 
   // 2. D1FtsSearchIndex: multi-batch (>40 chunks), capacity warning callback, capacity_reached initial & mid-loop
   let warnedSize = 0;
@@ -2177,11 +2170,13 @@ test('search index and agent: fallback items, JSON records, job headers and erro
 });
 
 test('crawl and search index: other paths', async () => {
-  assert.equal(validateCrawlPathPatterns('not-array', 'includePaths').ok, false);
-  assert.equal(validateCrawlPathPatterns(Array.from({ length: 21 }, (_, i) => `/p${i}`), 'includePaths').ok, false);
-  assert.equal(validateCrawlPathPatterns([''], 'excludePaths').ok, false);
-  assert.equal(validateCrawlPathPatterns(['x'.repeat(161)], 'excludePaths').ok, false);
-  assert.equal(validateCrawlPathPatterns(['(unclosed'], 'includePaths').ok, false);
+  for (const bad of ['not-array', Array.from({ length: 21 }, (_, i) => `/p${i}`), [''], ['x'.repeat(161)], ['^(unclosed']]) {
+    for (const field of ['includePaths', 'excludePaths']) {
+      const refused = await createCrawlJob({ payload: { url: 'https://docs.example.com/', [field]: bad } });
+      assert.ok(!refused.ok && refused.status === 400 && refused.error === 'invalid_pattern', `${field}: ${JSON.stringify(refused)}`);
+      assert.ok(refused.message.includes(field), refused.message);
+    }
+  }
 
   // A crawl that stored nothing for ten minutes has stopped. It is completed if it has pages, else failed.
   const metaDb = new NodeSqliteD1Database(':memory:', [resolve('migrations/meta/0001_tracking.sql')]);
@@ -2225,41 +2220,6 @@ test('crawl and search index: other paths', async () => {
     const stopped = await statusOf('stopped');
     assert.equal(stopped.status, 'completed');
     assert.deepEqual((stopped.data as Array<{ markdown?: string }>).map((p) => p.markdown), ['# From the bucket', '# From the row', undefined]);
-
-    // search-index.ts: chunkMarkdownForSearch oversized sentence + blockquote + rankChunksInMemory boilerplate & empty terms
-    const megaSentence =
-      'Introductory clause with ``inline `code` `` and [nested link](https://example.com/a(b)) ' +
-      Array.from({ length: 240 }, (_, i) => `tokenWord${i}`).join(' ') +
-      ' ending clause.';
-    const richChunks = chunkMarkdownForSearch(
-      `> Quoted wisdom line 1\n> Quoted wisdom line 2\n\n${megaSentence}`,
-      350,
-      40,
-    );
-    assert.ok(richChunks.length >= 2);
-
-    const rankedEmpty = rankChunksInMemory(
-      [
-        { ordinal: 0, heading: 'Table of Contents', text: '[A](https://ex.com/a) [B](https://ex.com/b) [C](https://ex.com/c)', charLength: 60 },
-        { ordinal: 1, heading: 'Legal', text: 'Was this page helpful? All rights reserved.', charLength: 42 },
-        { ordinal: 2, heading: 'Schema', text: '{"@context": "https://schema.org", "name": "Demo"}', charLength: 50 },
-        { ordinal: 3, heading: 'Content', text: 'Genuine distributed search systems engineering guide with benchmarks.', charLength: 68 },
-      ],
-      '!',
-      3,
-    );
-    assert.equal(rankedEmpty.length, 3);
-    const rankedTerms = rankChunksInMemory(
-      [
-        { ordinal: 0, heading: 'Table of Contents', text: '[systems](https://ex.com/a) [systems](https://ex.com/b)', charLength: 56 },
-        { ordinal: 1, heading: 'Footer', text: 'Was this page helpful? Distributed systems', charLength: 42 },
-        { ordinal: 2, heading: 'Schema', text: '{"@context": "https://schema.org", "name": "systems"}', charLength: 53 },
-        { ordinal: 3, heading: 'Systems', text: 'Genuine distributed search systems engineering guide.', charLength: 53 },
-      ],
-      'distributed systems',
-      4,
-    );
-    assert.equal(rankedTerms[0]?.ordinal, 3);
   } finally {
     metaDb.close();
     try {
@@ -3113,13 +3073,6 @@ test('web search: rare paths', async () => {
 });
 
 test('search index and crawl: rare paths', async () => {
-  // ── 1. search-index.ts ──
-  // splitOversizedBlockIntoSafeUnits with closing quote/paren `."` + chunkMarkdownForSearch multi-sentence overlapCarry
-  const overlapText =
-    'First sentence ends with "a quote." Second sentence ends with (paren.) Third sentence has plenty of extra descriptive text so the total exceeds two hundred characters easily. Fourth sentence wraps up the section cleanly with additional details. Fifth sentence ensures chunking triggers overlap carry over.';
-  const ovChunks = chunkMarkdownForSearch(overlapText, 220, 70);
-  assert.ok(ovChunks.length >= 2);
-
   assert.equal(computeMarkdownChanges('Line 1\r\nLine 2', 'Line 1\nLine 2').status, 'same');
   assert.equal((await deliverSignedWebhook({ webhook: { url: 'http://127.0.0.1/bad' }, event: 'crawl.started', crawlId: 'c1', data: {} })).delivered, false);
 
@@ -3425,29 +3378,6 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
       }) as unknown as typeof fetch,
     });
     assert.equal(noTracerRun.status, 200);
-
-    // ── 2. search-index.ts: overlapSeed.unshift (L588-590), splitOversizedBlockIntoSafeUnits branches, extractJsonWithOptionalLlm / summarizeMarkdownWithOptionalLlm without fetchFn ──
-    const shortSents = [
-      'Sentence one is thirty chars.',
-      'Sentence two is thirty chars.',
-      'Sentence three is thirty chars.',
-      'Sentence four is thirty chars.',
-      'Sentence five is thirty chars.',
-      'Sentence six is thirty chars.',
-      'Sentence seven is thirty chars.',
-      'Sentence eight is thirty chars.',
-    ].join(' ');
-    const ovRes = chunkMarkdownForSearch(shortSents, 210, 70);
-    assert.ok(ovRes.length >= 2);
-    assert.ok(ovRes[1]!.text.startsWith('Sentence'));
-
-    // splitOversizedBlockIntoSafeUnits: abbreviation, decimal, unclosed quotes, inline code ticks, nested parens
-    const complexProse =
-      'See e.g. v3.14 and ``inline `ticks` `` with [my link](https://example.com/a(b)) plus `unclosed and ' +
-      Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ') +
-      ' and ending.';
-    const complexChunks = chunkMarkdownForSearch(complexProse, 210, 40);
-    assert.ok(complexChunks.length >= 2);
 
     // ── 3. web-search.ts: writeCachedExternalLists non-prune `else` (L772-773), edge-map seed/homepage skip (L1017-1018), concurrent cooldown race (L256-257), collection sitePrefix filter (L946-949) ──
     resetSearchProviderPacingForTests();

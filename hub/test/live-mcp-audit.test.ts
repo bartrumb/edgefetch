@@ -23,7 +23,7 @@ import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   isDnsNotFoundError,
   scrubResolverIpFromError,
-} from '../src/overflow.ts';
+} from '../src/fetch-errors.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import { handleArtifactGetRequest, readArtifactPage, writeArtifactToR2 } from '../src/storage.ts';
 import { HUB_VERSION } from '../src/update-check.ts';

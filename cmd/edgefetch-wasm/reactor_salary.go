@@ -6,10 +6,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
-func init() {
-	salaryRPC = handleSalaryRPC
-}
-
 // handleSalaryRPC serves the salary aggregation ops. All normalization and statistics live in
 // internal/jobs/salary.go; the Worker only persists observations (one per posting URL) and calls these.
 func handleSalaryRPC(op string, payload json.RawMessage) (any, bool, error) {

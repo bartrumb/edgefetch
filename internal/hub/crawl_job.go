@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 )
 
 const (
@@ -38,8 +39,8 @@ type crawlOptions struct {
 	deduplicateSimilarURLs bool
 	sitemap                string
 	delay                  time.Duration
-	includePaths           []string
-	excludePaths           []string
+	includePaths           pathpattern.Set
+	excludePaths           pathpattern.Set
 	renderMode             string
 	target, site           string
 	collectionID           string
@@ -151,8 +152,8 @@ func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]
 	}
 	var msg string
 	var ok bool
-	if o.includePaths, msg, ok = validateCrawlPathPatterns(payload["includePaths"], "includePaths"); ok {
-		o.excludePaths, msg, ok = validateCrawlPathPatterns(payload["excludePaths"], "excludePaths")
+	if o.includePaths, msg, ok = readPathPatterns(payload, "includePaths"); ok {
+		o.excludePaths, msg, ok = readPathPatterns(payload, "excludePaths")
 	}
 	if !ok {
 		return o, map[string]any{"ok": false, "error": "invalid_pattern", "message": msg}
@@ -278,7 +279,7 @@ func (h *RouteHandler) crawlLink(o crawlOptions, pageURL, raw string) string {
 // sortUnderRoot puts pages below the start page's path first, so that a crawl of /docs reads the docs before the rest.
 func sortUnderRoot(urls []string, o crawlOptions) {
 	prefix := strings.TrimRight(jsPathname(o.root), "/") + "/"
-	if prefix == "/" || len(o.includePaths) > 0 {
+	if prefix == "/" || !o.includePaths.Empty() {
 		return
 	}
 	outside := func(raw string) int {

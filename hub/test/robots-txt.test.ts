@@ -1,52 +1,149 @@
-// The hub reads robots.txt for the few requests it makes itself. Nodes have their own reader in Go.
+// The hub reads robots.txt only for the requests it makes with an API key. Nodes read it for all others. Both use the
+// rules in Go's internal/politeness, whose tests run the same corpus.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { fetchOverflowRobots, isRobotsAllowed, parseOverflowRobotsTxt } from '../src/overflow.ts';
+import { checkRobotsTxt } from '../src/robots.ts';
 
 const AGENT = 'EdgeFetch/2.7';
-const parse = (text: string) => parseOverflowRobotsTxt(text, AGENT);
+const UNREACHABLE = /^robots_unreachable: /;
 
-test('robots.txt with invisible characters and odd spellings', () => {
-  assert.equal(Boolean(parse('User-agent: *\nContent-Signal: ai-input=no\0\n').disallowAiInput), false);
-  assert.equal(parse('User-agent: *\nContent-Signal: ai-input=no\0, ai-input=no\n').disallowAiInput, true);
-  assert.equal(parse('User-agent: *\n\ufeffContent-Signal: ai-input=no\n').disallowAiInput, true);
-  assert.equal(Boolean(parse('User-agent: *\nCONTENT-S\u0130GNAL: ai-input=no\n').disallowAiInput), false);
-  assert.equal(parse('User-agent: *\nCrawl-delay: 1_0\n').crawlDelayMs, 0);
-});
+type Answer = () => Response | Promise<Response>;
 
-test('a path cannot be spelled around a robots.txt rule', () => {
-  const rules = parse('\u200bUser-agent: *\n\u200bDisallow: /secret\n');
-  for (const path of ['/secret', 'secret', '//secret', '/secret;v=1/x', '/secret#frag', '/public/../secret', '/secret/../public']) {
-    assert.equal(isRobotsAllowed(rules, path), false, path);
+/** Asks for /page of a site whose robots.txt requests get these answers in turn; the last one repeats. */
+async function check(answers: Answer | Answer[], { path = '/page', ms = 5_000, agent = AGENT, selfHost = '', origin = 'https://shop.example.com' } = {}) {
+  const asked: string[] = [];
+  const list = [answers].flat();
+  const fetchFn = (async (input: string) => {
+    asked.push(input);
+    return list[Math.min(asked.length, list.length) - 1]!();
+  }) as typeof fetch;
+  return { verdict: await checkRobotsTxt(new URL(path, origin), agent, fetchFn, Date.now() + ms, selfHost), asked };
+}
+
+const file = (text: string): Answer => () => new Response(text);
+const status = (code: number): Answer => () => new Response(null, { status: code });
+const redirect = (location?: string): Answer => () => new Response(null, { status: 302, headers: location ? { location } : {} });
+
+test('Go decides what robots.txt allows', async () => {
+  const corpus = JSON.parse(
+    readFileSync(resolve(process.env.EDGEFETCH_HUB_ROOT ?? process.cwd(), 'test', 'fixtures', 'robots-parity-corpus.json'), 'utf8'),
+  ) as Array<{ id: string; robots: string; ua: string; disallowAiInput: boolean; checks: Array<{ path: string; allowed: boolean }> }>;
+  let checks = 0;
+  for (const tc of corpus) {
+    for (const { path, allowed } of tc.checks) {
+      // As a page address has it: a leading slash, "." and ".." resolved, no fragment.
+      if (!path.startsWith('/') || path.startsWith('//') || new URL(path, 'https://shop.example.com').pathname !== path) continue;
+      const { verdict } = await check(file(tc.robots), { path, agent: tc.ua });
+      assert.equal(verdict.allowed, allowed, `[${tc.id}] ${path}`);
+      checks++;
+    }
   }
-  assert.equal(isRobotsAllowed(rules, '/public/../open'), true);
-
-  const trailing = parse('User-agent: *\nDisallow: /secret\u200b\n');
-  assert.equal(isRobotsAllowed(trailing, '/secret'), true);
-  assert.equal(isRobotsAllowed(trailing, '/secret%E2%80%8B'), false);
+  assert.ok(checks >= 40, `only ${checks} checks`);
 });
 
-test('a robots.txt that never ends is given up at the deadline, and a 503 is tried once more', async () => {
+test('a refusal says why', async () => {
+  const rules = 'User-agent: *\nDisallow: /private\n';
+  assert.deepEqual((await check(file(rules), { path: '/private/a?b=1' })).verdict, { allowed: false, reason: 'robots.txt disallowed /private/a' });
+  assert.deepEqual((await check(file(rules), { path: '/open' })).verdict, { allowed: true });
+  assert.deepEqual((await check(file('User-agent: *\nAllow: /\nContent-Signal: search=yes, ai-input=no\n'))).verdict, {
+    allowed: false,
+    reason: 'content-signal: ai-input=no in robots.txt',
+  });
+});
+
+test('a missing robots.txt allows the page, and so does one that cannot be reached; a busy server refuses it', async () => {
+  for (const code of [400, 401, 403, 404, 410]) assert.equal((await check(status(code))).verdict.allowed, true, String(code));
+  assert.equal((await check(() => new Response('made', { status: 201 }))).verdict.allowed, true);
+  for (const code of [304, 429, 500, 503]) {
+    const { verdict } = await check(status(code));
+    assert.equal(verdict.allowed, false, String(code));
+    assert.match(verdict.reason, UNREACHABLE);
+    assert.match(verdict.reason, new RegExp(`HTTP ${code} `));
+  }
+  for (const problem of [new Error('connection reset'), 'not an Error']) {
+    assert.deepEqual((await check(() => Promise.reject(problem))).verdict, { allowed: true });
+  }
+});
+
+test('a busy server is asked once more', async () => {
+  const flaky = await check([status(503), file('User-agent: *\nAllow: /\n')]);
+  assert.equal(flaky.verdict.allowed, true);
+  assert.equal(flaky.asked.length, 2);
+  assert.equal((await check(status(502))).asked.length, 2);
+  assert.equal((await check(status(500))).asked.length, 1);
+  assert.equal((await check(status(503), { ms: 300 })).asked.length, 1, 'no time left for a second try');
+});
+
+test('redirects are followed to public https addresses, five at most', async () => {
+  const followed = await check([redirect('/rules/robots.txt'), file('User-agent: *\nDisallow: /\n')]);
+  assert.equal(followed.verdict.allowed, false);
+  assert.deepEqual(followed.asked, ['https://shop.example.com/robots.txt', 'https://shop.example.com/rules/robots.txt']);
+
+  const endless = await check(redirect('https://shop.example.com/again'));
+  assert.equal(endless.asked.length, 6);
+  assert.equal(endless.verdict.allowed, true, 'RFC 9309, 2.3.1.2');
+
+  for (const nowhere of [undefined, 'http://[bad']) assert.deepEqual((await check(redirect(nowhere))).verdict, { allowed: true });
+  for (const target of ['http://shop.example.com/', 'https://127.0.0.1/', 'https://shop.example.com:8443/', 'https://u:p@shop.example.com/', 'https://hub.example.net/']) {
+    const { verdict, asked } = await check(redirect(target), { selfHost: 'hub.example.net' });
+    assert.ok(!verdict.allowed && UNREACHABLE.test(verdict.reason), String(target));
+    assert.equal(asked.length, 1, String(target));
+  }
+});
+
+test('only the missing DNS name of the site itself means that the site is gone', async () => {
+  const gone: Answer = () => Promise.reject(new Error('getaddrinfo ENOTFOUND shop.example.com'));
+  const own = (await check(gone)).verdict;
+  assert.ok(!own.allowed && own.dnsNotFound === true);
+  assert.deepEqual((await check([redirect('https://cdn.example.net/robots.txt'), gone])).verdict, { allowed: true });
+});
+
+test('a robots.txt that does not arrive in time blocks nothing, but whole lines that arrived count', async () => {
   const never = () => new Promise<never>(() => {});
   const started = performance.now();
-  const noAnswer = await fetchOverflowRobots('https://slow-headers.example.com', AGENT, never, Date.now() + 100);
-  await fetchOverflowRobots(
-    'https://slow-body.example.com',
-    AGENT,
-    async () => new Response(new ReadableStream({ pull: never }), { headers: { 'content-type': 'text/plain' } }),
-    Date.now() + 100,
-  );
-  assert.equal(noAnswer.unreachable, true);
-  assert.ok(performance.now() - started < 1_500);
+  const half = (text: string) => () => {
+    let sent = false;
+    return new Response(
+      new ReadableStream({
+        pull(c) {
+          if (sent) return never();
+          sent = true;
+          c.enqueue(new TextEncoder().encode(text));
+        },
+      }),
+    );
+  };
+  const silent = () => new Response(new ReadableStream({ pull: never }));
+  for (const answer of [never, silent, half('User-agent: *\nAllow: /\n'), half('User-agent: *\nDisallow: /')]) {
+    assert.deepEqual((await check(answer, { ms: 100 })).verdict, { allowed: true });
+  }
+  assert.equal((await check(half('User-agent: *\nDisallow: /page\nDisal'), { ms: 100 })).verdict.allowed, false);
+  assert.ok(performance.now() - started < 2_000);
 
-  let tries = 0;
-  const flaky = await fetchOverflowRobots(
-    'https://flaky.example.com',
-    AGENT,
-    async () => (++tries === 1 ? new Response('busy', { status: 503 }) : new Response('User-agent: *\nAllow: /\n')),
-    Date.now() + 5_000,
-  );
-  assert.equal(tries, 2);
-  assert.equal(flaky.unreachable, false);
+  const late = await check(file(''), { ms: -10 });
+  assert.equal(late.verdict.allowed, true);
+  assert.equal(late.asked.length, 0);
+});
+
+test('a file over 1 MiB counts up to its last whole line', async () => {
+  const start = 'User-agent: *\nDisallow: /\n';
+  const filler = '#'.repeat(1_048_576 - start.length - 'Allow: /'.length - 1);
+  // The limit falls after "Allow: /", which would open the whole site.
+  assert.equal((await check(file(`${start}${filler}\nAllow: /public-docs`), { path: '/secret' })).verdict.allowed, false);
+
+  let pulled = 0;
+  const endless = () =>
+    new Response(
+      new ReadableStream({
+        pull(c) {
+          pulled++;
+          c.enqueue(new TextEncoder().encode(`${'#'.repeat(65_535)}\n`));
+        },
+      }),
+    );
+  assert.equal((await check(endless)).verdict.allowed, true);
+  assert.ok(pulled < 30, `read ${pulled} parts`);
 });

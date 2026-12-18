@@ -859,5 +859,31 @@
    "trusted": true,
    "valid": true
   }
+ },
+ {
+  "name": "cover art index on archive.org",
+  "args": {
+   "twinId": "musicbrainz-coverart",
+   "initialFetchUrl": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+   "finalUrl": "https://ia800503.us.archive.org/16/items/mbid-76df3287/index.json"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": true,
+   "valid": true
+  }
+ },
+ {
+  "name": "cover art index on another host",
+  "args": {
+   "twinId": "musicbrainz-coverart",
+   "initialFetchUrl": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+   "finalUrl": "https://archive.org.example.com/16/items/mbid-76df3287/index.json"
+  },
+  "want": {
+   "errorPage": false,
+   "trusted": false,
+   "valid": false
+  }
  }
 ]

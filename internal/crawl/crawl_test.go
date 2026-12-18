@@ -205,7 +205,7 @@ func TestRobotsRFC9309Unreachable4295xxAnd404(t *testing.T) {
 		t.Fatalf("RFC 9309: 429 on /robots.txt must disallow crawl by default (hitPage=%v, res=%+v)", hitPage, res429[0])
 	}
 
-	// 2. robots.txt failing with a transport error must assume disallow (OutcomeStop).
+	// 2. A connection that fails does not count as a refusal by robots.txt: the page is asked for and reports the failure.
 	deadTr := &http.Transport{
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
 			return nil, io.ErrUnexpectedEOF
@@ -216,8 +216,8 @@ func TestRobotsRFC9309Unreachable4295xxAnd404(t *testing.T) {
 	resDead := cDead.Run(context.Background(), []Request{
 		{ID: "r2", URL: "https://unreachable.test/page", Kind: classify.KindPage},
 	}, Options{RespectRobots: Bool(true)})
-	if resDead[0].Outcome != classify.OutcomeStop || !strings.Contains(resDead[0].Problem, "robots.txt unreachable") {
-		t.Fatalf("RFC 9309: unreachable /robots.txt must stop host, got %+v", resDead[0])
+	if resDead[0].Outcome != classify.OutcomeError || strings.Contains(resDead[0].Problem, "robots") {
+		t.Fatalf("a dead host must report its own failure, got %+v", resDead[0])
 	}
 
 	// 3. robots.txt returning 404 means unavailable -> allow crawl (OutcomeOK).
@@ -1315,13 +1315,15 @@ func TestCuratedSafeResponseHeadersAndWarmUp(t *testing.T) {
 	}
 }
 
-func TestRobotsSlowDripTarpitBoundedWithoutRetry(t *testing.T) {
+// A robots.txt that never ends costs its five seconds once, and the page is read. Rules that arrived count.
+func TestRobotsThatNeverEndsDoesNotBlockThePage(t *testing.T) {
 	var robotsHits atomic.Int32
 	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/robots.txt" {
 			robotsHits.Add(1)
 			w.Header().Set("Content-Type", "text/plain")
 			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /private\nDisallow: /pa"))
 			flusher, _ := w.(http.Flusher)
 			if flusher != nil {
 				flusher.Flush()
@@ -1350,8 +1352,8 @@ func TestRobotsSlowDripTarpitBoundedWithoutRetry(t *testing.T) {
 	}, Options{PauseMs: 1})
 	elapsed := time.Since(start)
 
-	if len(res) != 1 || res[0].Outcome != classify.OutcomeStop || !strings.HasPrefix(res[0].Problem, "robots_unreachable: ") {
-		t.Fatalf("expected tarpit /robots.txt to fail closed with robots_unreachable, got %+v", res)
+	if len(res) != 1 || res[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("the page must be read when /robots.txt never ends, got %+v", res)
 	}
 	if robotsHits.Load() != 1 {
 		t.Fatalf("expected zero retries on /robots.txt tarpit timeout, got %d hits", robotsHits.Load())
@@ -1360,14 +1362,15 @@ func TestRobotsSlowDripTarpitBoundedWithoutRetry(t *testing.T) {
 		t.Fatalf("expected /robots.txt tarpit bounded to ~5s RobotsTimeout, took %v", elapsed)
 	}
 
-	// Subsequent request must fail fast via cached Distressed state without re-hitting tarpit!
+	// The next pages do not wait for the file again.
 	start2 := time.Now()
 	res2 := c.Run(context.Background(), []Request{
 		{ID: "tarpit-2", URL: "http://tarpit-robots.test/page2", Kind: classify.KindPage},
+		{ID: "tarpit-3", URL: "http://tarpit-robots.test/private/a", Kind: classify.KindPage},
 	}, Options{PauseMs: 1})
 	elapsed2 := time.Since(start2)
-	if len(res2) != 1 || res2[0].Outcome != classify.OutcomeStop || robotsHits.Load() != 1 || elapsed2 > 5*time.Second {
-		t.Fatalf("expected cached tarpit distress to fail fast without second /robots.txt hit (hits=%d, elapsed=%v, res=%+v)", robotsHits.Load(), elapsed2, res2)
+	if len(res2) != 2 || res2[0].Outcome != classify.OutcomeOK || res2[1].Outcome != classify.OutcomeSkip || robotsHits.Load() != 1 || elapsed2 > 3*time.Second {
+		t.Fatalf("hits=%d, elapsed=%v, res=%+v", robotsHits.Load(), elapsed2, res2)
 	}
 }
 
@@ -1935,12 +1938,12 @@ func TestNXDOMAINNotFound404AndSSRFBlockedMetadata(t *testing.T) {
 		t.Fatalf("expected direct NXDOMAIN -> dns_not_found, got %+v", nxDirectRes[0])
 	}
 
-	// DNS timeout keeps robots_unreachable OutcomeStop while redacting 127.0.0.11:53 and 172.17.0.2!
+	// A DNS timeout is the page's own failure, with the resolver address taken out: 127.0.0.11:53 and 172.17.0.2!
 	toRes := cDNS.Run(context.Background(), []Request{
 		{ID: "dns-to", URL: "https://dns-timeout.invalid/doc", Kind: classify.KindPage},
 	}, Options{PauseMs: 1})
-	if toRes[0].Outcome != classify.OutcomeStop || !strings.HasPrefix(toRes[0].Problem, "robots_unreachable:") {
-		t.Fatalf("expected DNS timeout to remain robots_unreachable stop, got %+v", toRes[0])
+	if toRes[0].Outcome != classify.OutcomeError || strings.Contains(toRes[0].Problem, "robots") {
+		t.Fatalf("DNS timeout: got %+v", toRes[0])
 	}
 	if strings.Contains(toRes[0].Problem, "127.0.0.11") || strings.Contains(toRes[0].Problem, "172.17.0.2") || !strings.Contains(toRes[0].Problem, "[redacted-resolver]:53") {
 		t.Fatalf("SECURITY: DNS timeout leaked internal resolver IP: %q", toRes[0].Problem)

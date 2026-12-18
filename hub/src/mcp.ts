@@ -21,19 +21,17 @@ import { authorizeMcpRequest, getActiveCallerAuthContext, isTrustedMcpBrowserOri
 import { formatFenceSafeUntrustedMcpEnvelope, sanitizeConnectorStructuredValue } from './mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from './mcp-vault';
 import { getActiveRequestTracer, setActiveSpanAttribute, type RequestTracer } from './otel';
-import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
+import { extractRobotsBypassHostsFromTrace, isHostInAllowlist } from './robots-bypass';
 import {
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
-  isHostInAllowlist,
   isSchemeDowngradeError,
   isSsrfBlockedError,
   SCHEME_DOWNGRADE_BLOCKED_INFO,
   scrubResolverIpFromError,
   SSRF_BLOCKED_INFO,
-  validatePublicHttpsTargetUrl,
-  type TargetUrlRejectionReason,
-} from './overflow';
+} from './fetch-errors';
+import { type TargetUrlRejectionReason, validatePublicHttpsTargetUrl } from './public-url';
 import { readBodyTextCapped } from './safe-input';
 import { callCoreWasm } from './wasm-bridge';
 import {

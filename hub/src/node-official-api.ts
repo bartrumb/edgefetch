@@ -17,7 +17,7 @@ import {
 } from './api-keys';
 import type { McpVaultStore } from './mcp-vault';
 import type { RelayRequestBody } from './node-relay';
-import { validatePublicHttpsTargetUrl } from './overflow';
+import { validatePublicHttpsTargetUrl } from './public-url';
 import type { OptionalStorageBindings } from './storage';
 
 /** Where a user's own keys are kept. */

@@ -16,6 +16,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 )
 
 func testMapCheck() mapTargetCheck { return newMapTargetCheck(crawl.PublicHTTPS) }
@@ -93,35 +94,7 @@ func TestExtractRobotsSitemaps(t *testing.T) {
 	}
 }
 
-func TestValidateCrawlPathPatternsAndPathAllowed(t *testing.T) {
-	for _, tc := range []struct {
-		raw  any
-		msg  string
-		want []string
-	}{
-		{nil, "", []string{}},
-		{[]any{"/docs", " ^/blog/.*$ ", "(?i)/API/"}, "", []string{"/docs", "^/blog/.*$", "(?i)/API/"}},
-		{"/docs", "includePaths must be an array of pattern strings", nil},
-		{[]any{"/ok", 3}, "includePaths[1] must be a non-empty pattern string up to 160 characters", nil},
-		{[]any{"  "}, "includePaths[0] must be a non-empty pattern string up to 160 characters", nil},
-		{[]any{"/" + strings.Repeat("a", 160)}, "includePaths[0] must be a non-empty pattern string up to 160 characters", nil},
-		{[]any{"(unclosed"}, "includePaths[0] is an invalid or unsafe regular expression: (unclosed", nil},
-		{[]any{`(a)\1`}, `includePaths[0] is an invalid or unsafe regular expression: (a)\1`, nil},
-		{[]any{"/x(?=y)"}, "includePaths[0] is an invalid or unsafe regular expression: /x(?=y)", nil},
-	} {
-		got, msg, ok := validateCrawlPathPatterns(tc.raw, "includePaths")
-		if msg != tc.msg || ok != (tc.msg == "") || (ok && !reflect.DeepEqual(got, tc.want)) {
-			t.Errorf("validate(%v) = %q, %q, %v", tc.raw, got, msg, ok)
-		}
-	}
-	tooMany := make([]any, 21)
-	for i := range tooMany {
-		tooMany[i] = "/a"
-	}
-	if _, msg, ok := validateCrawlPathPatterns(tooMany, "excludePaths"); ok || msg != "excludePaths exceeds maximum of 20 patterns" {
-		t.Fatalf("21 patterns: %q %v", msg, ok)
-	}
-
+func TestPathAllowed(t *testing.T) {
 	u, _ := url.Parse("https://a.example.com/docs/api/intro?x=1")
 	for _, tc := range []struct {
 		inc, exc []string
@@ -138,7 +111,7 @@ func TestValidateCrawlPathPatternsAndPathAllowed(t *testing.T) {
 		{nil, []string{`x=1$`}, false, true},
 		{[]string{"^https://a\\.example\\.com/docs"}, nil, true, true},
 	} {
-		if got := pathAllowed(u, tc.inc, tc.exc, tc.full); got != tc.want {
+		if got := pathAllowed(u, pathpattern.Compile(tc.inc), pathpattern.Compile(tc.exc), tc.full); got != tc.want {
 			t.Errorf("pathAllowed(inc=%q exc=%q full=%v) = %v, want %v", tc.inc, tc.exc, tc.full, got, tc.want)
 		}
 	}

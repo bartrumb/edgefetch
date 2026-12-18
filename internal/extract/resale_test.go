@@ -123,15 +123,14 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 		t.Fatalf("used-bikes-shopify flags mismatch: %+v", ubs)
 	}
 	if tmTPC, okTPC := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm"); !okTPC ||
-		tmTPC.FetchURL != "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm.js" ||
-		tmTPC.CommerceMode() != "" {
+		tmTPC.FetchURL != "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm.js" {
 		t.Fatalf("TPC product route failed: ok=%v tm=%+v", okTPC, tmTPC)
 	}
-	if tmTPCJson, okTPCJson := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson || tmTPCJson.CommerceMode() != "" {
-		t.Fatalf("TPC .json route failed: ok=%v tm=%+v", okTPCJson, tmTPCJson)
+	if _, okTPCJson := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson {
+		t.Fatalf("TPC .json route failed")
 	}
-	if tmTPCCat, okTPCCat := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat || tmTPCCat.CommerceMode() != "" {
-		t.Fatalf("TPC catalog route failed: ok=%v", okTPCCat)
+	if _, okTPCCat := resaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat {
+		t.Fatalf("TPC catalog route failed")
 	}
 	for _, upwayURL := range []string{
 		"https://upway.co/products/lane-lane-express-uaa01",
@@ -328,7 +327,6 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 
 		start := time.Now()
 		var gotTitle, gotMD string
-		formattedElsewhere := false
 		if fx.Mode == "twin" {
 			tm, ok := resaleResolveManifest(t, m, fx.InputURL)
 			if !ok || tm == nil {
@@ -343,11 +341,6 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 					t.Fatalf("%s: FormatResaleJSONDoc(%s) failed", id, tm.ExtractMode())
 				}
 				gotTitle, gotMD = doc.Title, doc.Markdown
-			} else if tm.CommerceMode() != "" {
-				// commerceMode twins format with internal/catalog, which this package cannot import; the formatted
-				// fixture (title and Markdown expectations included) is pinned by TestCommerceTwinAdapterFixtures in
-				// internal/catalog. The negative cases below still run here.
-				formattedElsewhere = true
 			} else {
 				doc, okDoc := tm.Format(fx.MockPayload)
 				if !okDoc || doc == nil {
@@ -374,11 +367,11 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 		if elapsed := time.Since(start); elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s: golden extraction took %v (> 25ms)", id, elapsed)
 		}
-		if !formattedElsewhere && fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
+		if fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
 			t.Fatalf("%s: title %q missing %q", id, gotTitle, fx.ExpectTitleIncludes)
 		}
 		for _, sub := range fx.ExpectMarkdownIncludes {
-			if !formattedElsewhere && !strings.Contains(gotMD, sub) {
+			if !strings.Contains(gotMD, sub) {
 				t.Fatalf("%s: markdown missing %q\nmarkdown:\n%s", id, sub, gotMD)
 			}
 		}

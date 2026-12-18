@@ -77,7 +77,7 @@ import { createMemoryOAuthStore } from './support/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
   validatePublicHttpsTargetUrl,
-} from '../src/overflow.ts';
+} from '../src/public-url.ts';
 import {
   detectPromptInjection,
   sanitizeFullMarkdownDocumentForArtifact,

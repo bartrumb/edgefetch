@@ -15,7 +15,8 @@ import (
 //   - 2xx: parse rules and cache for Cache-Control max-age clamped to [60s, RobotsCacheTTL (24h)].
 //   - 4xx except 429 (e.g. 404, 403, 410): "unavailable" -> allow all for clamped Cache-Control max-age / RobotsCacheTTL (24h).
 //   - NXDOMAIN (`IsNotFound` / `"no such host"` without timeout): `DNSNotFound: true` -> `"dns_not_found"` (never `robots_unreachable`).
-//   - Network/timeout error, SSRF redirect failure, body read error, 429, or 5xx: "unreachable" -> disallow all for RobotsDistressTTL (60s).
+//   - 429, 5xx or a redirect to a forbidden address: "unreachable" -> disallow all for RobotsDistressTTL (60s).
+//   - No answer (timeout, network error): allow all for RobotsDistressTTL. A file cut off midway counts up to its last whole line.
 func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness.RobotsEntry, time.Duration) {
 	return c.fetchRobotsWithUA(ctx, target, c.userAgent)
 }

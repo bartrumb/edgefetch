@@ -272,7 +272,7 @@ caller token as `Authorization: Bearer` or `x-api-key`.
 | `GET /v1/artifacts/{id}/search` | `search_artifact` | Finds text, a pattern or JSON records in a stored file. |
 | `POST /v1/jobs` | `jobs` | Job postings. See [below](#jobs). |
 | `POST /v1/catalog` | `catalog` | Product catalogs of Shopify and WooCommerce stores. |
-| `POST /v1/company`, `POST /v1/salaries` | `company`, `salaries` | Company profiles and pay data. Cloudflare hub only. |
+| `POST /v1/company`, `POST /v1/salaries` | `company`, `salaries` | Company profiles and pay data. |
 | `POST /fetch` | `fetch_url`, `fetch_batch` | The raw response with headers and timing. |
 | `GET /agents` | `list_agents` | Connected nodes. |
 | `GET /v1/mcp/registry`, `POST /v1/mcp/query` | `discover_mcps`, `query_mcp` | Finds and calls other MCP servers. |
@@ -288,7 +288,8 @@ self-hosted hub keeps large downloads for 24 hours, up to 4 GiB in total.
 checks each quote in the answer against it. This needs a [language model](#search-and-language-models).
 
 **Your own sites.** `respectRobots: false` is accepted only for hosts listed in `ROBOTS_BYPASS_HOSTS` on the hub or
-under **Settings** in `/admin`; others get `400 robots_required`. List only sites you own or have permission to crawl.
+under **Settings** in `/admin`; others get `400 robots_required`. `example.com` and `*.example.com` both cover the site
+and all its subdomains. List only sites you own or have permission to crawl.
 EdgeFetch does not check this. The node also needs the host in `EDGEFETCH_ROBOTS_BYPASS_HOSTS`.
 
 **Keys per caller.** On the Cloudflare hub, create them in `/admin` under **Access**. Each key has scopes (`fetch`,

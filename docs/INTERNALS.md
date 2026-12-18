@@ -78,7 +78,9 @@ caller gets the answer and the hub records a cooldown for that node and host.
 
 ## robots.txt
 
-Matching follows RFC 9309: the longest rule wins and a tie goes to `Allow`. The result of fetching the file matters as
+Matching follows RFC 9309: the longest rule wins and a tie goes to `Allow`. One thing differs. The RFC assumes
+"everything disallowed" when the file cannot be reached. EdgeFetch reads pages that a person asked for, so silence does
+not refuse them. The result of fetching the file matters as
 much as its content:
 
 | Answer for `/robots.txt` | Effect |
@@ -86,10 +88,12 @@ much as its content:
 | 2xx | parsed and cached for up to 24 hours |
 | 4xx other than 429 | everything allowed |
 | more than five redirects | everything allowed |
-| 429, 5xx, timeout or network error | everything disallowed for 60 seconds |
+| timeout or network error | everything allowed; the file is asked for again after 60 seconds |
+| cut off midway | the whole lines that arrived count, for 60 seconds |
+| 429 or 5xx | everything disallowed for 60 seconds |
 
 - The fetch does not inherit the caller's cancellation (`context.WithoutCancel`), but it has its own five-second
-  budget. Without this, a caller with a short deadline could cache "unreachable" for everybody else.
+  budget. Without this, a caller with a short deadline could cache a missing file for everybody else.
 - Both the path as written and its normalized form are checked, and either can block. Servers disagree about `//`,
   dot segments and `;params`, so checking one form leaves a way around the rule.
 - A matching call has a scan budget of 4 MiB. When it runs out the answer is "disallowed". Patterns come from the site,

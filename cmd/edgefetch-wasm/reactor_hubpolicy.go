@@ -8,8 +8,7 @@ import (
 )
 
 // handleHubPolicyRPC serves hub_secrets_* (admin-managed secret overrides) and access_policy_* (tool/route
-// policy + MCP server shares) ops for hub/src/hub-secrets.ts and hub/src/access-policy.ts. Dispatched from
-// handleMcpRPC's default branch so reactor.go's hook list is untouched.
+// policy + MCP server shares) ops for hub/src/hub-secrets.ts and hub/src/access-policy.ts.
 func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "hub_secrets_catalog":
@@ -236,9 +235,6 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"chars": chars, "clamped": clamped, "safeCap": extract.MCPSafeInlineChars}, true, nil
 
 	default:
-		if out, ok, err := handleAdapterRPC(op, payload); ok {
-			return out, ok, err
-		}
-		return handleArtifactSearchRPC(op, payload)
+		return nil, false, nil
 	}
 }

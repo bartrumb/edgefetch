@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 )
 
 // jsLen is a string's length in UTF-16 code units, like JavaScript's `String.prototype.length`.
@@ -153,7 +155,7 @@ func matchesSingleScopedHost(candidateHost, scopeHost string, allowSubdomains, e
 	return matchesHostScope(candidateHost, scopeHost, allowSubdomains)
 }
 
-// mapTargetCheck validates a discovered URL like validatePublicHttpsTargetUrl (hub/src/overflow.ts): public https on
+// mapTargetCheck validates a discovered URL like validatePublicHttpsTargetUrl (hub/src/public-url.ts): public https on
 // port 443 without credentials, accepted by the node's URL policy. It returns the parsed URL and its serialization.
 type mapTargetCheck func(raw string) (*url.URL, string, bool)
 
@@ -356,113 +358,18 @@ func decodeXMLOrGzipBody(body, bodyEncoding, urlHint string) string {
 	return strings.ToValidUTF8(string(raw), string(utf8.RuneError))
 }
 
-// validateCrawlPathPatterns checks includePaths/excludePaths: at most 20 non-empty strings up to 160 characters,
-// each a plain `/prefix` or a safe regular expression. msg is the 400 message when ok is false.
-func validateCrawlPathPatterns(raw any, field string) (patterns []string, msg string, ok bool) {
-	if raw == nil {
-		return []string{}, "", true
-	}
-	list, isList := raw.([]any)
-	if !isList {
-		if ss, isStrs := raw.([]string); isStrs {
-			for _, s := range ss {
-				list = append(list, s)
-			}
-			isList = true
-		}
-	}
-	if !isList {
-		return nil, field + " must be an array of pattern strings", false
-	}
-	if len(list) > 20 {
-		return nil, field + " exceeds maximum of 20 patterns", false
-	}
-	patterns = make([]string, 0, len(list))
-	for i, item := range list {
-		p, isStr := item.(string)
-		if !isStr || strings.TrimSpace(p) == "" || jsLen(p) > 160 {
-			return nil, fmt.Sprintf("%s[%d] must be a non-empty pattern string up to 160 characters", field, i), false
-		}
-		trimmed := strings.TrimSpace(p)
-		if !(strings.HasPrefix(trimmed, "/") && !strings.ContainsAny(trimmed, `\^$*+?()[]{}|`)) && compileSafePathRegex(trimmed) == nil {
-			return nil, fmt.Sprintf("%s[%d] is an invalid or unsafe regular expression: %s", field, i, jsSliceUTF16(trimmed, 80)), false
-		}
-		patterns = append(patterns, trimmed)
-	}
-	return patterns, "", true
-}
-
-var (
-	reUnsafeRegexConstructs = regexp.MustCompile(`(?i)\\[1-9]|\\k<|\(\?<[=!]|\(\?[=!]`)
-	safePathRegexCache      sync.Map // pattern -> *regexp.Regexp (nil entries stored as false)
-)
-
-// compileSafePathRegex compiles a caller pattern (optional leading `(?i)`, at most 256 characters) with Go's RE2,
-// which runs in linear time; backreferences and lookarounds (which RE2 cannot run) are rejected.
-func compileSafePathRegex(pattern string) *regexp.Regexp {
-	if pattern == "" || jsLen(pattern) > 256 {
-		return nil
-	}
-	if v, ok := safePathRegexCache.Load(pattern); ok {
-		re, _ := v.(*regexp.Regexp)
-		return re
-	}
-	body := strings.TrimPrefix(pattern, "(?i)")
-	var re *regexp.Regexp
-	if body != "" && !reUnsafeRegexConstructs.MatchString(body) {
-		if strings.HasPrefix(pattern, "(?i)") {
-			body = "(?i)" + body
-		}
-		if c, err := regexp.Compile(body); err == nil {
-			re = c
-		}
-	}
-	if re == nil {
-		safePathRegexCache.Store(pattern, false)
-	} else {
-		safePathRegexCache.Store(pattern, re)
-	}
-	return re
-}
-
-func isPlainSlashPrefixPattern(p string) bool {
-	return strings.HasPrefix(p, "/") && !strings.ContainsAny(p[1:], `\^$*+?()[]{}|`)
-}
-
-func matchesCrawlPatternList(subject string, patterns []string) bool {
-	if len(subject) > 2048 {
-		subject = subject[:2048]
-	}
-	for _, p := range patterns {
-		if p == "" || jsLen(p) > 160 {
-			continue
-		}
-		if isPlainSlashPrefixPattern(p) {
-			if strings.HasPrefix(subject, p) {
-				return true
-			}
-			continue
-		}
-		if re := compileSafePathRegex(p); re != nil && re.MatchString(subject) {
-			return true
-		}
-	}
-	return false
+func readPathPatterns(payload map[string]any, field string) (set pathpattern.Set, msg string, ok bool) {
+	patterns, msg, ok := pathpattern.Validate(payload[field], field)
+	return pathpattern.Compile(patterns), msg, ok
 }
 
 // pathAllowed applies includePaths/excludePaths to a URL's path (or the full URL when regexOnFullURL).
-func pathAllowed(u *url.URL, includePaths, excludePaths []string, regexOnFullURL bool) bool {
+func pathAllowed(u *url.URL, includePaths, excludePaths pathpattern.Set, regexOnFullURL bool) bool {
 	subject := jsPathname(u)
 	if regexOnFullURL {
 		subject = u.String()
 	}
-	if len(excludePaths) > 0 && matchesCrawlPatternList(subject, excludePaths) {
-		return false
-	}
-	if len(includePaths) == 0 {
-		return true
-	}
-	return matchesCrawlPatternList(subject, includePaths)
+	return !excludePaths.Match(subject) && (includePaths.Empty() || includePaths.Match(subject))
 }
 
 func isTrackingParam(k string) bool {

@@ -60,13 +60,13 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 		return res, true, nil
 
 	default:
-		return handleFleetRPC(op, payload)
+		return nil, false, nil
 	}
 }
 
 func handleArtifactSearchRawRPC(op string, meta json.RawMessage, chunk string) (any, bool, error) {
 	if op != "artifact_search_feed" {
-		return handleArtifactSetRawRPC(op, meta, chunk)
+		return nil, false, nil
 	}
 	var m struct {
 		State json.RawMessage `json:"state"`

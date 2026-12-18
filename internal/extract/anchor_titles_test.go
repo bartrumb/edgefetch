@@ -2,6 +2,7 @@ package extract
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -24,5 +25,27 @@ func TestExtractAnchorTitlesFromHTML(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("titles = %#v\nwant     %#v", got, want)
+	}
+}
+
+func TestAnchorTitlesOnBrokenMarkup(t *testing.T) {
+	long := strings.Repeat("w", 700)
+	for _, c := range []struct{ html, want string }{
+		{`<a href="/1"><<b>Bold</b></a>`, "/1=< Bold"},                    // the first "<" is text
+		{`<a href="/1"><x<b>Label text</a>`, "/1=Label text"},             // `<x<b>` is one tag
+		{`<a href="/1">` + long + `<a href="/2">Docs</a>`, "/2=Docs"},     // too long, the next link still counts
+		{`<svg><a href="/1">Home</a>`, "/1=Home"},                         // an unclosed svg hides nothing
+		{`<a href="/1">Home</a><script><a href="/2">Docs</a>`, "/1=Home"}, // an unclosed script hides the rest
+		{`<template><a href="/1">Home</a></template><a href="/2">Docs</a>`, "/2=Docs"},
+		{`<a class="x>y" href="/1">Home</a>`, "/1=Home"},
+		{`<a href="/1">Home`, ""},
+	} {
+		var got []string
+		for _, a := range AnchorTitles(c.html) {
+			got = append(got, a.Href+"="+a.Label)
+		}
+		if s := strings.Join(got, ","); s != c.want {
+			t.Errorf("AnchorTitles(%.60q) = %q, want %q", c.html, s, c.want)
+		}
 	}
 }

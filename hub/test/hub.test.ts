@@ -81,20 +81,15 @@ import {
   sanitizeUrlForSpan,
   setActiveSpanAttribute,
 } from '../src/otel.ts';
-import {
-  encodeBodyForWire,
-  isRobotsAllowed,
-  parseOverflowRobotsTxt,
-  validateCallRobotsPolicy,
-} from '../src/overflow.ts';
+import { encodeBodyForWire } from '../src/bytes.ts';
+import { validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 import { stripInvisibleSmugglingChars } from '../src/scrape-advanced.ts';
-import { compileSafeUserRegex } from '../src/safe-input.ts';
 
 import { executeCatalogCall } from '../src/catalog.ts';
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
-import { chunkMarkdownForSearch, D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.ts';
+import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.ts';
 import {
   buildCapabilities,
   handleAgentArtifactUpload,
@@ -448,7 +443,7 @@ test('MCP cross-language contract emits respectRobots matching Go FetchCall wire
   assert.equal(fixture.canonicalReply.results[1]?.body, 'Y2Fm6Q==');
   assert.equal(fixture.canonicalReply.results[2]?.bodyOmitted, true);
 
-  // Verify TS overflow helper produces identical base64 wire encoding for non-UTF-8 bytes (caf\xe9 -> Y2Fm6Q==).
+  // encodeBodyForWire produces identical base64 wire encoding for non-UTF-8 bytes (caf\xe9 -> Y2Fm6Q==).
   const latin1Encoded = encodeBodyForWire(new Uint8Array([0x63, 0x61, 0x66, 0xe9]));
   assert.deepEqual(latin1Encoded, { body: 'Y2Fm6Q==', bodyEncoding: 'base64' });
 
@@ -493,18 +488,7 @@ test('MCP cross-language contract emits respectRobots matching Go FetchCall wire
   assert.equal('robots' in sent.options, false);
 });
 
-test('the test node follows no redirects, checks robots.txt on every hop and decodes text', async () => {
-  // 1. BOM + percent-encoding + exact product token in overflow robots parser.
-  const bomEntry = parseOverflowRobotsTxt('\uFEFFUser-agent: *\nDisallow: /\n', 'EdgeFetch/1.0');
-  assert.equal(isRobotsAllowed(bomEntry, '/x'), false);
-
-  const pctEntry = parseOverflowRobotsTxt('User-agent: *\nDisallow: /caf%C3%A9\n', 'EdgeFetch/1.0');
-  assert.equal(isRobotsAllowed(pctEntry, '/caf%c3%a9/menu'), false);
-
-  const tokenEntry = parseOverflowRobotsTxt('User-agent: notedgefetchbot\nDisallow: /\n\nUser-agent: *\nAllow: /\n', 'EdgeFetch/1.0');
-  assert.equal(isRobotsAllowed(tokenEntry, '/public'), true);
-
-  // 2. Disabling robots.txt is rejected unless allowlisted.
+test('turning robots.txt off is refused unless the host is on the list', () => {
   const denied = validateCallRobotsPolicy(
     JSON.stringify({ options: { respectRobots: false }, requests: [{ url: 'https://store.example.com/' }] }),
     [],
@@ -1406,26 +1390,7 @@ test('the browser extension can index a tab', async () => {
   }
 });
 
-test('passages keep links whole, and fetch_batch runs four at a time and names stored bodies', async () => {
-  // --- P6: Block-boundary & link/sentence-safe chunking (`chunkMarkdownForSearch`) ---
-  const linkHeavyMd = [
-    '# Cloudflare Agents Architecture',
-    'Durable Objects provide single-threaded coordination with WebSocket hibernation. Read the [Model Context Protocol Guide](https://developers.cloudflare.com/agents/model-context-protocol/) to expose tools cleanly. Every Worker isolate validates incoming bearer tokens before routing requests to stateful actors.',
-    'State persistence combines SQLite storage inside [Durable Objects](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) with zero-egress object blobs in [Cloudflare R2](https://developers.cloudflare.com/r2/api/workers/workers-api-usage/). Outbound crawlers honor [RFC 9309 robots.txt](https://www.rfc-editor.org/rfc/rfc9309) on every hop.',
-    '- First bullet with [Transport Spec](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports) and complete context.',
-    '- Second bullet with [OAuth 2.1 PKCE](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-12) and token rotation.',
-  ].join('\n\n');
-  const p6Chunks = chunkMarkdownForSearch(linkHeavyMd, 260, 80);
-  assert.equal(p6Chunks.length >= 3, true);
-  for (const ch of p6Chunks) {
-    assert.doesNotMatch(ch.text, /^\]\(/, `chunk must never start with dangling link tail: ${ch.text}`);
-    assert.doesNotMatch(ch.text, /^[a-z]/, `chunk must never start mid-sentence with lowercase word: ${ch.text}`);
-    // Every `[` link opener in the chunk must have its matching `)` closer intact in the same chunk!
-    const openLinks = (ch.text.match(/\[[^\]]+\]\(/g) ?? []).length;
-    const fullLinks = (ch.text.match(/\[[^\]]+\]\(https:\/\/[^)]+\)/g) ?? []).length;
-    assert.equal(openLinks, fullLinks, `every Markdown link must remain intact in chunk: ${ch.text}`);
-  }
-
+test('fetch_batch runs four at a time and names stored bodies', async () => {
   // --- P12: MCP `fetch_batch` sends `concurrency: 4` and surfaces `stageTimingsMs` ---
   let capturedBatchConcurrency = 0;
   const p12Db = new DatabaseSync(':memory:');
@@ -4705,8 +4670,6 @@ test('scrape and safe input: formats, companions, cache, documents and scanners'
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
 
   try {
-    assert.equal(compileSafeUserRegex('^docs/.*', 'i')?.test('DOCS/a'), true);
-    assert.equal(compileSafeUserRegex('(a+)+$', ''), null);
     assert.equal(stripInvisibleSmugglingChars('hi\u200B\u{E0041}ok'), 'hiok');
 
     // 3. extractHtmlDocument rich HTML structures (GFM alerts, MathJax, tables, figures, details, nav pruning, JSON/Inertia)

@@ -99,9 +99,10 @@ import {
 } from '../src/otel.ts';
 
 import { executeSearchCall } from '../src/web-search.ts';
-import { encodeBodyForWire, fetchOverflowRobots, isHostInAllowlist, isRobotsAllowed, isSafePublicHostname, normalizeRobotsURI, parseHostAllowlist, parseOverflowRobotsTxt, parseRobotsCacheControlTtlMs, ROBOTS_MAX_BYTES, validateCallRobotsPolicy, validatePublicHttpsTargetUrl } from '../src/overflow.ts';
-import { matchRobotsPattern } from './support/overflow.ts';
-import { compileSafeUserRegex, normalizeClientRateLimitIp, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
+import { encodeBodyForWire } from '../src/bytes.ts';
+import { isSafePublicHostname, validatePublicHttpsTargetUrl } from '../src/public-url.ts';
+import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
+import { normalizeClientRateLimitIp, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
 import { detectPromptInjection } from '../src/scrape-advanced.ts';
@@ -404,23 +405,7 @@ test('a node can answer only for its own job and stored files', async () => {
   }
 });
 
-test('linear HTML scanners, safe user patterns, allowed browser actions, robots blanks and IPv6 blocks', async () => {
-
-  // 2. M5: Nested/quantified groups & backreferences rejected in < 10ms; metacharacters in schema propName escaped!
-  assert.equal(compileSafeUserRegex('((a+))+$'), null);
-  assert.equal(compileSafeUserRegex('(a|aa)+$'), null);
-  assert.equal(compileSafeUserRegex('(a+)\\1$'), null);
-  assert.notEqual(compileSafeUserRegex('^/docs/[a-z0-9-]+$'), null);
-
-  performance.now();
-
-  // 3. Low: `parseOverflowRobotsTxt` keeps User-agent group open across blank lines and splits `\r`-only lines!
-  const blankGroup = parseOverflowRobotsTxt('User-agent: *\n\nDisallow: /internal/\n\nAllow: /internal/public\n', 'edgefetch');
-  assert.equal(isRobotsAllowed(blankGroup, '/internal/secret'), false);
-  assert.equal(isRobotsAllowed(blankGroup, '/internal/public'), true);
-
-  const crOnly = parseOverflowRobotsTxt('User-agent: *\rDisallow: /cr-private\r', 'edgefetch');
-  assert.equal(isRobotsAllowed(crOnly, '/cr-private/doc'), false);
+test('rate limits count an IPv6 /64 block as one client', async () => {
 
   // 4. Low: IPv6 `/64` rate-limit bucket normalization!
   assert.equal(normalizeClientRateLimitIp('2001:db8:abcd:1234:9999:8888:7777:6666'), '2001:0db8:abcd:1234::/64');
@@ -511,13 +496,6 @@ test('unclosed tags and injection text take under 500 ms in all', () => {
   const elapsedMs = performance.now() - t0;
   assert.equal(typeof inj.detected, 'boolean');
   assert.ok(elapsedMs < 500, `Expected < 500ms total for H1 adversarial corpus, took ${elapsedMs.toFixed(1)}ms`);
-});
-
-test('user patterns that could take exponential or polynomial time are refused', () => {
-  for (const evil of ['(a?a?)+$', '(aa?)+$', '([\\w-]?[\\w-]?)+#', '(a\\b?a?)+$', 'a*a*a*a*b', '(a|b)+$']) {
-    assert.equal(compileSafeUserRegex(evil), null, `Expected compileSafeUserRegex to reject ${evil}`);
-  }
-  assert.notEqual(compileSafeUserRegex('^https://docs\\.example\\.com/v[0-9]{1,4}/guide$'), null);
 });
 
 test('keys are bound to a path prefix, local models to loopback, and thinking text is cut in linear time', async () => {
@@ -715,27 +693,6 @@ test('error logs are separate per site, the issuer is fixed, and admin revocatio
 
 test('Markdown from the site, Content-Signal and payment required', async () => {
 
-  // --- G2: Cloudflare Content Signals (`Content-Signal: ai-input=no`) ---
-  const robotsWildcardDeny = parseOverflowRobotsTxt(
-    ['User-agent: *', 'Allow: /', 'Content-Signal: search=yes, ai-input=no, ai-train=no'].join('\n'),
-  );
-  assert.equal(robotsWildcardDeny.disallowAiInput, true);
-  assert.equal(isRobotsAllowed(robotsWildcardDeny, '/public-article'), false);
-
-  const robotsEdgefetchAllow = parseOverflowRobotsTxt(
-    [
-      'User-agent: *',
-      'Allow: /',
-      'Content-Signal: search=yes, ai-input=no, ai-train=no',
-      '',
-      'User-agent: edgefetch',
-      'Allow: /',
-      'Content-Signal: search=yes, ai-input=yes, ai-train=no',
-    ].join('\n'),
-  );
-  assert.equal(Boolean(robotsEdgefetchAllow.disallowAiInput), false);
-  assert.equal(isRobotsAllowed(robotsEdgefetchAllow, '/public-article'), true);
-
   const botTransparencyRes = await handleBotTransparencyRoutes(
     new Request('https://hub.example.com/.well-known/edgefetch-bot.json'),
     new URL('https://hub.example.com/.well-known/edgefetch-bot.json'),
@@ -784,14 +741,6 @@ test('linear HTML scanners, tags split to make script, and safe patterns', async
   performance.now();
 
   performance.now();
-
-  // 4. `compileSafeUserRegex` accepts `^/[^/]+/[^/]+$` & `.*/blog/.*`, rejects stacked quantifiers `a{0,32}{5}$` & `a*a?{8}$`, and `map` returns `400 invalid_pattern`
-  const safePathRe1 = compileSafeUserRegex('^/[^/]+/[^/]+$');
-  const safePathRe2 = compileSafeUserRegex('.*/blog/.*');
-  assert.ok(safePathRe1 && safePathRe1.test('/docs/getting-started'));
-  assert.ok(safePathRe2 && safePathRe2.test('https://example.com/blog/v260'));
-  assert.equal(compileSafeUserRegex('a{0,32}{5}$'), null, 'Stacked {m,n}{k} quantifier must be rejected');
-  assert.equal(compileSafeUserRegex('a*a?{8}$'), null, 'Adjacent overlapping quantifiers must be rejected');
 });
 
 test('Markdown from the site is cleaned and checked, and payment terms are parsed safely', async () => {
@@ -803,58 +752,15 @@ test('Markdown from the site is cleaned and checked, and payment terms are parse
   assert.equal(zwCheck.detected, true);
 });
 
-test('robots.txt rules, repeated 429, content kinds and safe headers', async () => {
+test('an unreachable robots.txt, repeated 429, content kinds and safe headers', async () => {
 
-  // 1. `Content-Signal` quoted + `;foo=bar` params (`ai-input="NO";foo=bar`), pre-group `Content-Signal`, and `*` inherited by `edgefetch` group
-  const quotedSemiRobots = parseOverflowRobotsTxt('User-agent: *\nAllow: /\nContent-Signal: ai-input="NO";foo=bar, search=yes\n');
-  assert.equal(quotedSemiRobots.disallowAiInput, true);
-  assert.equal(isRobotsAllowed(quotedSemiRobots, '/docs'), false);
-
-  const preGroupRobots = parseOverflowRobotsTxt('Content-Signal: ai-input=no, search=yes\nUser-agent: *\nAllow: /\n');
-  assert.equal(preGroupRobots.disallowAiInput, true);
-  assert.equal(isRobotsAllowed(preGroupRobots, '/'), false);
-
-  const inheritedSignalRobots = parseOverflowRobotsTxt(
-    ['User-agent: *', 'Disallow: /private', 'Content-Signal: ai-input=no', '', 'User-agent: edgefetch', 'Allow: /'].join('\n'),
-    'EdgeFetch/2.6.0',
-  );
-  assert.equal(inheritedSignalRobots.disallowAiInput, true, 'edgefetch group without ai-input must inherit * Content-Signal ai-input=no');
-  assert.equal(isRobotsAllowed(inheritedSignalRobots, '/'), false);
-
-  // 2. RFC 9309 §2.3.1.2: `> 5` consecutive valid public `https://` `/robots.txt` redirects -> treated as unavailable (allow all)
-  let redirHops = 0;
-  const sixHopRobots = await fetchOverflowRobots(
-    'https://redir-robots.example.com',
-    'EdgeFetch/2.6.0',
-    (async () => {
-      redirHops++;
-      return new Response(null, {
-        status: 302,
-        headers: { location: `https://redir-robots.example.com/robots-${redirHops}.txt` },
-      });
-    }) as typeof fetch,
-    Date.now() + 10_000,
-    'hub.example.com',
-  );
-  assert.equal(redirHops, 6);
-  assert.equal(sixHopRobots.unreachable, false);
-  assert.equal(isRobotsAllowed(sixHopRobots, '/any-page'), true);
-
-  // 3. `robots_unreachable` labelling when `/robots.txt` returns HTTP 503
-  const unreachableRobots = await fetchOverflowRobots(
-    'https://down-robots.example.com',
-    'EdgeFetch/2.6.0',
-    (async () => new Response('Service Unavailable', { status: 503 })) as typeof fetch,
-    Date.now() + 10_000,
-    'hub.example.com',
-  );
-  assert.equal(unreachableRobots.unreachable, true);
+  const unreachable = 'robots_unreachable: robots.txt returned HTTP 503 (disallow assumed per RFC 9309)';
   const refinedUnreachable = refineBlockedInfo({
     url: 'https://down-robots.example.com/page',
     outcome: 'stop',
-    problem: unreachableRobots.reason,
+    problem: unreachable,
     status: 0,
-    baseBlocked: buildBlockedInfo('https://down-robots.example.com/page', 'stop', unreachableRobots.reason, 0),
+    baseBlocked: buildBlockedInfo('https://down-robots.example.com/page', 'stop', unreachable, 0),
   });
   assert.equal(refinedUnreachable?.reason, 'robots_unreachable');
 
@@ -1124,15 +1030,10 @@ test('linear scanners, script in links, prose kept as it is, and job search fixe
 
   performance.now();
 
-  // 2. Safe user regex guard rejects multi-unbounded polynomial pattern with $ anchor
-  assert.equal(compileSafeUserRegex('a*(b)?aa*(b)?aa*$'), null, 'polynomial regex must be rejected');
 });
 
 test('forged markers, hostile hosts, and cleaning after conversion', async () => {
   assert.equal(SCRAPE_PIPELINE_VERSION, 51);
-
-  // Optional group before `$` (`(a*aaa*)?$`) rejected by `compileSafeUserRegex`
-  assert.equal(compileSafeUserRegex('(a*aaa*)?$'), null);
 
   // 3. Byte budget, R2 flush, per-principal concurrency `429`, sleep budget, and `maxBytes` forwarding
   const r2Store = new Map<string, string>();
@@ -1275,11 +1176,6 @@ test('forged markers, hostile hosts, and cleaning after conversion', async () =>
   } finally {
     r5Coord.close();
   }
-
-  // `overflow.ts`: empty `User-agent:` closes preceding group that saw directives (matching Go `politeness.ParseRobotsTxt`)
-  const emptyUaRobots = parseOverflowRobotsTxt('User-agent: *\nDisallow: /secret\nUser-agent:\nDisallow: /not-in-wildcard\n');
-  assert.equal(isRobotsAllowed(emptyUaRobots, '/secret'), false);
-  assert.equal(isRobotsAllowed(emptyUaRobots, '/not-in-wildcard'), true);
 
   // `llm.ts`: `redactLlmConfigForLog` strips query string (`?key=...`) and hash fragments from `baseUrl`
   const redactedLlm = redactLlmConfigForLog({
@@ -1500,16 +1396,6 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
     '2.7.0',
   );
   assert.equal(headWellKnown?.status, 200);
-  assert.equal(matchRobotsPattern('/docs/*.md$', '/docs/intro.md'), true);
-  assert.equal(matchRobotsPattern('/docs/*.md$', '/docs/intro.md/x'), false);
-  assert.equal(parseRobotsCacheControlTtlMs('public, max-age=120'), 120_000);
-  const deniedBySignal = parseOverflowRobotsTxt('\uFEFFContent-Signal: ai-input=no\nUser-agent: EdgeFetch\nAllow: /ok\nDisallow: /priv\nCrawl-delay: 2\n');
-  assert.equal(isRobotsAllowed(deniedBySignal, '/ok'), false);
-  const parsedRob = parseOverflowRobotsTxt('\uFEFFUser-agent: EdgeFetch\nContent-Signal: ai-input="yes", search=\'yes\'\nAllow: /ok\nDisallow: /priv\nCrawl-delay: 2\n');
-  assert.equal(isRobotsAllowed(parsedRob, '/ok'), true);
-  assert.equal(isRobotsAllowed(parsedRob, '/priv'), false);
-  const robFetched = await fetchOverflowRobots('https://rob.example.com', 'EdgeFetch/2.7', async () => new Response('User-agent: *\nDisallow:\n', { status: 200, headers: { 'cache-control': 'max-age=60' } }), Date.now() + 5_000);
-  assert.equal(isRobotsAllowed(robFetched, '/anything'), true);
 
   // 7. safe-input.ts & scrape-advanced.ts & otel.ts
   const bigBodyReq = new Request('https://hub.example.com/x', {
@@ -1533,10 +1419,6 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
   const okChunks = await readBodyTextCapped(twoChunks, 1000);
   assert.equal(okChunks.ok && okChunks.text, 'hello world');
   assert.equal(safeDecodeURIComponent('%zz'), null);
-  const re2 = compileSafeUserRegex('foo(\\d+)', 'i')!;
-  assert.equal(re2.exec('FOO42')?.[1], '42');
-  assert.equal(re2.toString(), '/foo(\\d+)/i');
-  assert.equal(compileSafeUserRegex('abc', 'y'), null);
   assert.equal(normalizeClientRateLimitIp('::ffff:c000:0201'), '192.0.2.1');
   assert.equal(normalizeClientRateLimitIp('2001:db8:1:2::5%eth0'), '2001:0db8:0001:0002::/64');
   assert.equal(
@@ -1963,6 +1845,34 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   assert.equal(injectTraceHeaders(wsLikeResp, healthTracer), wsLikeResp);
 });
 
+test('an Azure firewall 406 is recognized, and other 406 replies are not', async () => {
+  const azureHtml406 =
+    '<!doctype html><html><head><title>406 Not Acceptable</title></head>' +
+    '<body><h1>406</h1><p>Bad request. Reference: 0.abc123.1732800000.1234abcd</p></body></html>';
+  const wafHtml = classifyWafAndChallenge({ status: 406, rawBody: azureHtml406 });
+  assert.ok(wafHtml);
+  assert.equal(wafHtml.vendor, 'generic');
+  assert.equal(wafHtml.category, 'waf_block');
+
+  const wafText = classifyWafAndChallenge({
+    status: 406,
+    rawBody: 'Bad request. Reference: 12345abcde',
+  });
+  assert.ok(wafText);
+  assert.equal(wafText.category, 'waf_block');
+
+  // Plain 406 MIME negotiation error without Azure Reference or header must NOT false-positive
+  assert.equal(
+    classifyWafAndChallenge({
+      status: 406,
+      rawBody: '<!doctype html><html><head><title>Not Acceptable</title></head><body><h1>406</h1></body></html>',
+    }),
+    null,
+  );
+  // HTTP 200 docs discussing Azure 406 reference string must NOT false-positive
+  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: azureHtml406 }), null);
+});
+
 test('firewall and scrape options: edge cases', async () => {
   // --- 1. Layer 1 headers (Headers object + plain record), vetoes, DOM vendors, iframe, contentState, SSR hydration, wayback, refineBlockedInfo ---
   assert.equal(classifyWafAndChallenge({ status: 403, headers: new Headers({ 'cf-mitigated': 'block' }) })?.category, 'waf_block');
@@ -2103,34 +2013,6 @@ test('framework detection and Cloudflare fetches: edge cases', async () => {
   assert.equal(filterSafeResponseHeaders(undefined), undefined);
   assert.equal(filterSafeResponseHeaders({ 'x-not-allowed': '1', server: '   ' }), undefined);
   assert.equal(filterSafeResponseHeaders({ server: 'x'.repeat(600) })?.server?.length, 512);
-  assert.equal(normalizeRobotsURI('/café/%7euser/%2f'), '/caf%C3%A9/~user/%2F');
-  assert.equal(matchRobotsPattern('/docs/*', '/docs/a/b'), true);
-  assert.equal(matchRobotsPattern('/docs/*$', '/docs/a/b'), true);
-  assert.equal(matchRobotsPattern('/a*b$', '/a123b'), true);
-  assert.equal(matchRobotsPattern('/a*b$', '/x123b'), false);
-  assert.equal(matchRobotsPattern('/a*b*c', '/a123'), false);
-
-  assert.equal(parseRobotsCacheControlTtlMs(null, 120_000), 120_000);
-  assert.equal(parseRobotsCacheControlTtlMs('max-age=5'), 60_000);
-
-  const complexRobots = parseOverflowRobotsTxt(
-    'Content-Signal: search=yes, ai-train=no\r\n' +
-      'bad\0field: 1\n' +
-      'User-agent: *\n' +
-      'Content-Signal: ai-input=yes\n' +
-      'Disallow: /admin\n' +
-      'User-agent: \n' +
-      'User-agent: EdgeFetch\n' +
-      'Allow: /admin/public\n' +
-      'Disallow:\n' +
-      'Crawl-delay: 1.5\n' +
-      'User-agent: EdgeFetch\n' +
-      'Content-Signal: ai-input=yes, ai-input=no\n',
-    'EdgeFetch/2.7',
-  );
-  assert.equal(isRobotsAllowed(complexRobots, '/admin/public'), false);
-  assert.equal(complexRobots.crawlDelayMs, 1500);
-
   const allowlist = parseHostAllowlist('*,none,*.Allowed.Example.com.');
   assert.deepEqual(allowlist, ['allowed.example.com']);
   assert.equal(isHostInAllowlist('sub.allowed.example.com', allowlist), true);
@@ -2156,100 +2038,6 @@ test('framework detection and Cloudflare fetches: edge cases', async () => {
   assert.equal(validatePublicHttpsTargetUrl('https://127.0.0.1/').ok, false);
 
   assert.equal(encodeBodyForWire(new Uint8Array([0xff, 0xfe])).bodyEncoding, 'base64');
-
-  // fetchOverflowRobots paths: budget exhausted, redirect no-loc, invalid loc, disallowed loc, >5 hops, 429/500, 404, 200 large body, fetchFn throw
-  assert.equal((await fetchOverflowRobots('https://a.example.com', 'EdgeFetch', async () => new Response(''), Date.now() - 10)).unreachable, true);
-  assert.equal(
-    (await fetchOverflowRobots('https://127.0.0.1', 'EdgeFetch', async () => new Response(''), Date.now() + 5_000)).unreachable,
-    true,
-  );
-  assert.equal(
-    (await fetchOverflowRobots('https://a.example.com', 'EdgeFetch', async () => new Response('', { status: 302 }), Date.now() + 5_000)).unreachable,
-    true,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://a.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 302, headers: { location: 'http://[bad' } }),
-        Date.now() + 5_000,
-      )
-    ).unreachable,
-    true,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://a.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 302, headers: { location: 'http://127.0.0.1/robots.txt' } }),
-        Date.now() + 5_000,
-      )
-    ).unreachable,
-    true,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://a.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 302, headers: { location: 'https://a.example.com/robots-next.txt' } }),
-        Date.now() + 5_000,
-      )
-    ).unreachable,
-    false,
-  );
-  assert.equal(
-    (await fetchOverflowRobots('https://a.example.com', 'EdgeFetch', async () => new Response('', { status: 503 }), Date.now() + 5_000)).unreachable,
-    true,
-  );
-  assert.equal(
-    (await fetchOverflowRobots('https://a.example.com', 'EdgeFetch', async () => new Response('', { status: 404 }), Date.now() + 5_000)).unreachable,
-    false,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://a.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 205 }),
-        Date.now() + 5_000,
-      )
-    ).unreachable,
-    true,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://a.example.com',
-        'EdgeFetch',
-        async () => {
-          throw new Error('rob_net_err');
-        },
-        Date.now() + 5_000,
-      )
-    ).unreachable,
-    true,
-  );
-  // Truncated > ROBOTS_MAX_BYTES robots.txt
-  const hugeRob = await fetchOverflowRobots(
-    'https://a.example.com',
-    'EdgeFetch',
-    async () =>
-      new Response(
-        new ReadableStream({
-          start(c) {
-            c.enqueue(new Uint8Array(ROBOTS_MAX_BYTES - 10));
-            c.enqueue(new Uint8Array(100));
-            c.close();
-          },
-        }),
-        { status: 200 },
-      ),
-    Date.now() + 5_000,
-  );
-  assert.equal(hugeRob.unreachable, false);
 });
 
 test('the hub object: locks, dispatch, artifacts, failover and reply bodies', async () => {
@@ -2688,72 +2476,6 @@ test('scanners, code escapes, user patterns and IPv6: edge cases', async () => {
   );
   assert.equal(safeDecodeURIComponent('a%20b'), 'a b');
 
-  // --- 4. compileSafeUserRegex ---
-  assert.equal(compileSafeUserRegex('(?i)'), null);
-  assert.equal(compileSafeUserRegex('['), null);
-  assert.equal(compileSafeUserRegex('abc', 'yy'), null);
-  assert.equal(compileSafeUserRegex('(a)\\1'), null);
-  assert.equal(compileSafeUserRegex(123 as unknown as string), null);
-  assert.equal(compileSafeUserRegex('a', 123 as unknown as string), null);
-  const ciRe = compileSafeUserRegex('(?i)hello', 'g')!;
-  assert.equal(ciRe.test('HELLO'), true);
-
-  assert.equal(compileSafeUserRegex(''), null);
-  assert.equal(compileSafeUserRegex('a', '123456789'), null);
-  assert.equal(compileSafeUserRegex('(?i)'), null);
-  assert.equal(compileSafeUserRegex('a', 'v'), null);
-  assert.equal(compileSafeUserRegex('a\\1'), null);
-  assert.equal(compileSafeUserRegex('*a'), null);
-  assert.equal(compileSafeUserRegex('{1,2}a'), null);
-  assert.ok(compileSafeUserRegex('{literal}')?.test('{literal}'));
-
-  // Escapes & char classes
-  const complexSafe = compileSafeUserRegex(
-    '\\b\\d\\D\\w\\W\\s\\S\\t\\n\\v\\f\\r\\0\\x41\\xzz\\u0042\\u{43}\\u{1F600}\\uzz\\p{L}\\P{L}\\cA\\c1[\\d\\w\\s\\t\\n\\v\\f\\r\\0\\x41\\u0041\\cA][^\\D\\W\\S][^é][^\\d-a][😀]',
-    'iu',
-  );
-  assert.ok(complexSafe !== null);
-  assert.ok(compileSafeUserRegex('\\p{L}', '') !== null); // non-unicode \p literal
-  assert.ok(compileSafeUserRegex('\\u017f\\u212a', 'iu') !== null);
-  assert.equal(compileSafeUserRegex('\\'), null);
-  assert.equal(compileSafeUserRegex('\\p{unclosed'), null);
-  assert.equal(compileSafeUserRegex('['), null);
-  assert.equal(compileSafeUserRegex('[z-a]'), null);
-  assert.equal(compileSafeUserRegex('[\\]'), null);
-  assert.equal(compileSafeUserRegex('[a-'), null);
-
-  // Groups, lookarounds, quantifiers, AST safety rejections
-  assert.equal(compileSafeUserRegex('(?:a)(?<nm>b)')?.test('ab'), true);
-  assert.equal(compileSafeUserRegex('(?:a)(?=c)(?!d)'), null);
-  assert.equal(compileSafeUserRegex('(?<1bad>a)'), null);
-  assert.equal(compileSafeUserRegex('(?<unclosed'), null);
-  assert.equal(compileSafeUserRegex('(?#comment)'), null);
-  assert.equal(compileSafeUserRegex('(unclosed'), null);
-  assert.equal(compileSafeUserRegex('unmatched)'), null);
-  assert.equal(compileSafeUserRegex('((((((((((((((((((a))))))))))))))))))'), null); // depth > 16
-  assert.equal(compileSafeUserRegex('a|b|c|d|e|f|g|h|i|j|k|l'), null); // > 10 alternations
-  assert.equal(compileSafeUserRegex('a+b+c+d+e+f+g+h+i+j+k+'), null); // > 10 quantifiers
-  assert.equal(compileSafeUserRegex('a{0}'), null);
-  assert.equal(compileSafeUserRegex('a{33}'), null);
-  assert.equal(compileSafeUserRegex('a{5,2}'), null);
-  assert.equal(compileSafeUserRegex('(?:a{1,2}?)')?.test('aa'), true);
-  assert.equal(compileSafeUserRegex('a**'), null);
-  assert.equal(compileSafeUserRegex('(a^?)+'), null);
-  assert.equal(compileSafeUserRegex('(?=a)+'), null);
-  assert.equal(compileSafeUserRegex('(a+)+'), null);
-  assert.equal(compileSafeUserRegex('(?=(a+))(?=(b+))'), null);
-  assert.equal(compileSafeUserRegex('(?:(?=a*)b){2}'), null);
-  assert.equal(compileSafeUserRegex('^/items/\\d+(\\?.*)?$')?.test('/items/42?x=1'), true);
-  assert.equal(compileSafeUserRegex('^/blog/.*/comments/.*$')?.test('/blog/a/comments/b'), true);
-  assert.equal(compileSafeUserRegex('.*a.*'), null);
-  assert.equal(compileSafeUserRegex('(a+|b){1}') !== null, true);
-  assert.equal(compileSafeUserRegex('(a+|b){2}'), null);
-  assert.equal(compileSafeUserRegex('(a|b){2}'), null);
-  assert.equal(compileSafeUserRegex('(a|b){1}') !== null, true);
-  assert.equal(compileSafeUserRegex('(aa|bb){1}') !== null, true);
-  assert.equal(compileSafeUserRegex('(a|bb){1}') !== null, true);
-  assert.equal(compileSafeUserRegex('(a{0,32})(a{0,32})'), null);
-
   // --- 5. normalizeClientRateLimitIp ---
   assert.equal(normalizeClientRateLimitIp(null), 'local');
   assert.equal(normalizeClientRateLimitIp('[2001:db8:1:2::9]:8443'), '2001:0db8:0001:0002::/64');
@@ -2769,11 +2491,6 @@ test('scanners, code escapes, user patterns and IPv6: edge cases', async () => {
 });
 
 test('all security modules: rare branches', async () => {
-  assert.ok(compileSafeUserRegex('[a-\u0100]') !== null);
-  assert.equal(compileSafeUserRegex('(?i)abc', 'g')?.test('ABC'), true);
-  assert.equal(compileSafeUserRegex('(?:a{1,})')?.test('aaa'), true);
-  assert.equal(compileSafeUserRegex('(?=(a+))b'), null);
-
   // --- 2. Signed bot directory and traces ---
   const kpDir = await generateBotAuthKeyPair();
   const dirSigned = await handleBotTransparencyRoutes(
@@ -2797,7 +2514,7 @@ test('all security modules: rare branches', async () => {
     true,
   );
 
-  // --- 5. overflow.ts remaining lines (440-444, 547, 586, 634-649, 665, 868-881, 958-961, 1049-1050) ---
+  // --- 5. Refused host names ---
   assert.equal(isSafePublicHostname('bad:host.com'), false);
   assert.equal(isSafePublicHostname('metadata.goog'), false);
 
@@ -3022,30 +2739,6 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
   );
   assert.deepEqual(minReqVerify, { ok: true });
 
-  // --- 4. overflow.ts branches (586, 634-636, 868-870, 958-961, 994-995) ---
-  // readBoundedBytes signal abort during slow robots.txt stream (line 586)
-  const slowRob = await fetchOverflowRobots(
-    'https://slowrob.example.com',
-    'EdgeFetch',
-    async (_u, init) =>
-      new Response(
-        new ReadableStream({
-          pull() {
-            return new Promise((resolve, rej) => {
-              const keepAlive = setTimeout(resolve, 1_000);
-              init?.signal?.addEventListener('abort', () => {
-                clearTimeout(keepAlive);
-                rej(new Error('aborted'));
-              });
-            });
-          },
-        }),
-        { status: 200 },
-      ),
-    Date.now() + 25,
-  );
-  assert.equal(slowRob.unreachable, false);
-
   // --- 5. agent-hub.ts remaining lines (1304, 1312-1323, 1419-1422, 1793-1794) ---
   let foNow = 1_700_000_000_000;
   let foId = 0;
@@ -3201,50 +2894,7 @@ test('scrape options: injection, selectors, products, actions and PDF', () => {
   assert.equal(entityTrick.detected, true);
 });
 
-test('Cloudflare fetches: URLs, robots.txt, signals and refused addresses', async () => {
-  assert.equal(normalizeRobotsURI('/%41%7A%30%2D%2E%5F%7E%2F%ZZ'), '/Az0-._~%2F%ZZ');
-  assert.equal(matchRobotsPattern('/exact$', '/exact'), true);
-  assert.equal(matchRobotsPattern('/exact$', '/exact/more'), false);
-  assert.equal(parseRobotsCacheControlTtlMs('no-cache'), 3_600_000);
-  assert.equal(parseRobotsCacheControlTtlMs('max-age=999999999'), 86_400_000);
-
-  // parseOverflowRobotsTxt edge cases: empty/numeric UA, NUL field, invalid Allow/Disallow, Crawl-delay, pre-group & multi-group Content-Signal
-  const longCs = 'x=1;'.repeat(131_080);
-  const robotsTxt = [
-    'Content-Signal:   ',
-    'Bad\0Field: /x',
-    'User-agent: OtherBot',
-    'Content-Signal: search=yes',
-    'User-agent: 123invalid',
-    'User-agent:',
-    'User-agent: *',
-    'Allow: relative-no-slash',
-    'Disallow: relative-no-slash',
-    'Crawl-delay: not-a-number',
-    `Content-Signal: ai-input="no"; ai-train='yes'; bad=maybe; noeq; ${longCs}`,
-    'User-agent: *',
-    'Content-Signal: ai-input=yes',
-  ].join('\n');
-  const parsedRob = parseOverflowRobotsTxt(robotsTxt, '');
-  assert.equal(parsedRob.disallowAiInput, true);
-  assert.equal(parsedRob.contentSignals?.aiTrain, true);
-
-  assert.equal(
-    isRobotsAllowed(
-      {
-        unreachable: false,
-        crawlDelayMs: 0,
-        rules: [
-          { pattern: '', allow: false },
-          { pattern: '/a', allow: false },
-          { pattern: '/a', allow: true },
-        ],
-      },
-      '',
-    ),
-    true,
-  );
-
+test('robots.txt policy and refused addresses', async () => {
   assert.deepEqual(parseHostAllowlist('*, none, .Example.Com., *.sub.test'), ['example.com', 'sub.test']);
   assert.equal(isHostInAllowlist('', ['example.com']), false);
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { robots: false } }), []).ok, true);
@@ -3258,80 +2908,6 @@ test('Cloudflare fetches: URLs, robots.txt, signals and refused addresses', asyn
   assert.equal(isSafePublicHostname('-bad.com'), false);
   assert.equal(isSafePublicHostname('bad-.com'), false);
   assert.equal(isSafePublicHostname('a..b.com'), false);
-
-  // fetchOverflowRobots: 301 w/o Location, invalid Location, 429, 404, 5x redirect, non-Error throw
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://rob1.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 301 }),
-        Date.now() + 5000,
-      )
-    ).unreachable,
-    true,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://rob2.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 301, headers: { location: 'http://[' } }),
-        Date.now() + 5000,
-      )
-    ).unreachable,
-    true,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://rob3.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 429 }),
-        Date.now() + 5000,
-      )
-    ).unreachable,
-    true,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://rob4.example.com',
-        'EdgeFetch',
-        async () => new Response('', { status: 404 }),
-        Date.now() + 5000,
-      )
-    ).unreachable,
-    false,
-  );
-  let redirHop = 0;
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://rob5.example.com',
-        'EdgeFetch',
-        async () => {
-          redirHop++;
-          return new Response('', { status: 302, headers: { location: `https://rob5.example.com/r${redirHop}` } });
-        },
-        Date.now() + 5000,
-      )
-    ).unreachable,
-    false,
-  );
-  assert.equal(
-    (
-      await fetchOverflowRobots(
-        'https://rob6.example.com',
-        'EdgeFetch',
-        async () => {
-          throw 'non-error-throw';
-        },
-        Date.now() + 5000,
-      )
-    ).unreachable,
-    true,
-  );
 });
 
 test('firewalls: vendor rules, frames, job pages, hydration and the archive', async () => {
@@ -3499,56 +3075,6 @@ test('safe input: body limit, scanners, split tags, code, patterns and IPv6', as
   );
   assert.equal(!errRead.ok && errRead.error, 'read_error');
 
-  // compileSafeUserRegex: lookaround w/ unbounded (lines 1648-1655!), branchProduct > 64, escapes, char classes, groups, quantifiers
-  assert.equal(compileSafeUserRegex('(?=a+)b'), null); // executes 1648-1655 (RE2JS rejects lookahead afterwards)
-  assert.equal(compileSafeUserRegex('a{0,3}(?=b+)'), null); // executes 1652 (branchProduct = 128 > 64)
-  assert.equal(compileSafeUserRegex('(?=a+)(?=b+)'), null); // executes 1647 (globalUnclosedUnbounded >= 1)
-  assert.equal(compileSafeUserRegex('(?i)'), null);
-  assert.equal(compileSafeUserRegex('a', 'v'), null);
-  assert.equal(compileSafeUserRegex('a', '123456789'), null);
-  assert.equal(compileSafeUserRegex('(?<=a)b'), null);
-  assert.equal(compileSafeUserRegex('(?=a)+'), null);
-  assert.equal(compileSafeUserRegex('(^)+'), null);
-  assert.equal(compileSafeUserRegex('a{0}'), null);
-  assert.equal(compileSafeUserRegex('a{33}'), null);
-  assert.equal(compileSafeUserRegex('a{2,1}'), null);
-  assert.equal(compileSafeUserRegex('a{1,33}'), null);
-  assert.equal(compileSafeUserRegex('a**'), null);
-  assert.equal(compileSafeUserRegex('a{1,2}{1,2}'), null);
-  assert.equal(compileSafeUserRegex('(?<1bad>a)'), null);
-  assert.equal(compileSafeUserRegex('(?<unclosed'), null);
-  assert.equal(compileSafeUserRegex('(?#comment)'), null);
-  assert.equal(compileSafeUserRegex(')'), null);
-  assert.equal(compileSafeUserRegex('{1,2}'), null);
-  assert.equal(compileSafeUserRegex('\\p{unclosed'), null);
-  assert.equal(compileSafeUserRegex('[z-a]'), null);
-  assert.equal(compileSafeUserRegex('[unclosed'), null);
-  assert.equal(compileSafeUserRegex('a\\'), null);
-  assert.equal(compileSafeUserRegex('('.repeat(18) + 'a' + ')'.repeat(18)), null);
-  assert.equal(compileSafeUserRegex('a|b|c|d|e|f|g|h|i|j|k|l'), null);
-  assert.equal(compileSafeUserRegex('a?b?c?d?e?f?g?h?i?j?k?'), null);
-  assert.equal(compileSafeUserRegex('(?:a|b)?(?:c|d)?(?:e|f)?(?:g|h)?(?:i|j)?(?:k|l)?(?:m|n)?'), null);
-  assert.equal(compileSafeUserRegex('a.*b.*c'), null);
-
-  // Valid compileSafeUserRegex exercises: (?i), /iu (\u017f, \u212a, \w, \W), escapes, char classes, named group, lazy quantifier, barrier, 2-wildcard
-  const validPatterns: Array<[string, string, string]> = [
-    ['(?i)^/items/\\d+(\\?.*)?$', '', '/items/42?q=1'],
-    ['^/blog/.*/comments/.*$', '', '/blog/2026/comments/1'],
-    ['(?:aa|bb)?', '', 'aabb'],
-    ['(?:a|bb)?', '', 'abb'],
-    ['(?:a|bb){1}', '', 'bb'],
-    ['(?<seg>[a-z]{1,3}?)\\b', '', 'abc'],
-    ['\\x41\\xZZ\\u0042\\u{43}\\u{ZZZZ}\\uZZ\\cA\\c1\\t\\n\\v\\f\\r\\0\\B\\D\\W\\S', '', 'A'],
-    ['\\p{L}+', 'u', 'abc'],
-    ['\\p{L}', '', 'p'],
-    ['[^\\D\\p{L}][^a-\\u0100][\\t-\\r][\\w-a]\\u017f\\u212a\\w\\W\\{', 'iu', ''],
-  ];
-  for (const [pat, fl, sample] of validPatterns) {
-    const compiled = compileSafeUserRegex(pat, fl);
-    assert.ok(compiled, `expected valid compileSafeUserRegex for ${pat}`);
-    compiled.test(sample);
-  }
-
   // normalizeClientRateLimitIp & expandIpv6Hextets edge cases
   assert.equal(normalizeClientRateLimitIp(null), 'local');
   assert.equal(normalizeClientRateLimitIp('1.2.3.4:8080, 5.6.7.8'), '1.2.3.4');
@@ -3620,32 +3146,13 @@ test('framework detection, scrape options, firewalls and safe input: rare branch
     'Clean suggestion',
   );
 
-  // 4. overflow.ts remaining branches
-  assert.equal(
-    parseOverflowRobotsTxt('Allow: /\nUser-agent: 123\nContent-Signal: search=yes\nUser-agent: *\nContent-Signal: search=yes; ai-input=no # comment', '   ').disallowAiInput,
-    true,
-  );
-  assert.equal(parseRobotsCacheControlTtlMs(`max-age=${'9'.repeat(400)}`), 3_600_000);
-  assert.equal(
-    isRobotsAllowed({ unreachable: false, crawlDelayMs: 0, rules: [{ pattern: '/long/path', allow: true }, { pattern: '/a', allow: false }] }, '/long/path'),
-    true,
-  );
+  // 4. Host lists and addresses
   assert.deepEqual(parseHostAllowlist(', ,'), []);
   assert.equal(isSafePublicHostname('nodot'), false);
   assert.equal(isSafePublicHostname('a\nb.com'), false);
   assert.equal(isSafePublicHostname('foo]'), false);
   assert.equal(validatePublicHttpsTargetUrl('https://user:pass@example.com/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://example.com:8443/').ok, false);
-
-  // fetchOverflowRobots with 201 + 404 null body
-  assert.equal(
-    (await fetchOverflowRobots('https://r7.example.com', 'EdgeFetch', async () => new Response('created', { status: 201 }), Date.now() + 5000)).unreachable,
-    false,
-  );
-  assert.equal(
-    (await fetchOverflowRobots('https://r8.example.com', 'EdgeFetch', async () => new Response(null, { status: 404 }), Date.now() + 5000)).unreachable,
-    false,
-  );
 
   // 6. safe-input.ts remaining branches
   assert.equal(
@@ -3672,13 +3179,6 @@ test('framework detection, scrape options, firewalls and safe input: rare branch
     (await readBodyTextCapped(new Request('https://x.test/', { method: 'POST', body: emptyChunkStream, duplex: 'half' } as RequestInit), 100)).ok,
     true,
   );
-
-  assert.ok(compileSafeUserRegex('(?i)abc', 'i'));
-  assert.ok(compileSafeUserRegex('^a.*bc$', 'm'));
-  assert.ok(compileSafeUserRegex('a.*bc$'));
-  assert.ok(compileSafeUserRegex('(?:a|b)?'));
-  assert.ok(compileSafeUserRegex('a{2}a{1,2}'));
-  assert.ok(compileSafeUserRegex('[^a-z][^a-\\u0100][\\w-a]'));
 
   assert.equal(normalizeClientRateLimitIp('256.0.0.1'), '256.0.0.1');
   assert.equal(normalizeClientRateLimitIp('::ffff:192.0.2.999'), '::ffff:192.0.2.999');

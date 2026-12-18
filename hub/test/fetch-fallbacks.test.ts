@@ -31,8 +31,7 @@ test('fetch spans record an unknown Workday site as not_found and not as an erro
     ],
   });
   const isExpectedMiss = (it: { status: number; contentType: string; body: string }) =>
-    callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
-      kind: 'workday_definitive_miss',
+    callCoreWasm<{ ok: boolean }>('jobs_workday_miss', {
       specId: 'workday-board',
       status: it.status,
       contentType: it.contentType,

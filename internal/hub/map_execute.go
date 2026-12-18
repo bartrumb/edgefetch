@@ -153,11 +153,11 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 		}
 		return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, "hub", http.StatusBadRequest
 	}
-	includePaths, msg, ok := validateCrawlPathPatterns(payload["includePaths"], "includePaths")
+	includePaths, msg, ok := readPathPatterns(payload, "includePaths")
 	if !ok {
 		return map[string]any{"ok": false, "status": http.StatusBadRequest, "error": "invalid_pattern", "message": msg}, "hub", http.StatusBadRequest
 	}
-	excludePaths, msg, ok := validateCrawlPathPatterns(payload["excludePaths"], "excludePaths")
+	excludePaths, msg, ok := readPathPatterns(payload, "excludePaths")
 	if !ok {
 		return map[string]any{"ok": false, "status": http.StatusBadRequest, "error": "invalid_pattern", "message": msg}, "hub", http.StatusBadRequest
 	}
@@ -804,7 +804,7 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 	if subpathPrefix != "" && !includeOutsidePath {
 		filterItems(func(e *mapEntry) bool { return isUnderSubpath(e.URL) })
 	}
-	if len(includePaths) > 0 || len(excludePaths) > 0 {
+	if !includePaths.Empty() || !excludePaths.Empty() {
 		filterItems(func(e *mapEntry) bool {
 			u, ok := jsParseURL(e.URL, "")
 			return ok && pathAllowed(u, includePaths, excludePaths, regexOnFullURL)

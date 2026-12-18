@@ -12,10 +12,8 @@ import { indexPage } from './node-page';
 import { type AskNode, createAskNode, type NodeRelayStub } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
-import { validateCallRobotsPolicy } from './overflow';
 import { validatePublicHttpsUrl } from './public-url';
-import { extractRobotsBypassHostsFromTrace, getEffectiveRobotsBypassHosts } from './robots-bypass';
-import { compileSafeUserRegex } from './safe-input';
+import { extractRobotsBypassHostsFromTrace, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
 import { COLLECTION_ID_RE, ensureD1ColumnIfMissing, INTERNAL_COLLECTION_ID_RE, resolveUserCollectionId } from './search-index';
 import {
   type ArtifactVisibility,
@@ -29,6 +27,7 @@ import {
   SCRAPE_PIPELINE_VERSION,
   sha256HexString,
 } from './storage';
+import { callCoreWasm } from './wasm-bridge';
 import { deliverSignedWebhook, type WebhookConfig, type WebhookEventType } from './webhook';
 
 /** A node reads pages for this long before it hands them over. */
@@ -64,53 +63,14 @@ export interface CrawlJobOptions {
   site?: string;
 }
 
-export function validateCrawlPathPatterns(
-  rawList: unknown,
-  fieldName: 'includePaths' | 'excludePaths',
+function validateCrawlPathPatterns(
+  patterns: unknown,
+  field: 'includePaths' | 'excludePaths',
 ): { ok: true; patterns: string[] } | { ok: false; status: 400; error: 'invalid_pattern'; message: string } {
-  if (rawList === undefined || rawList === null) {
-    return { ok: true, patterns: [] };
-  }
-  if (!Array.isArray(rawList)) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'invalid_pattern',
-      message: `${fieldName} must be an array of pattern strings`,
-    };
-  }
-  if (rawList.length > 20) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'invalid_pattern',
-      message: `${fieldName} exceeds maximum of 20 patterns`,
-    };
-  }
-  const patterns: string[] = [];
-  for (let i = 0; i < rawList.length; i++) {
-    const p = rawList[i];
-    if (typeof p !== 'string' || !p.trim() || p.length > 160) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'invalid_pattern',
-        message: `${fieldName}[${i}] must be a non-empty pattern string up to 160 characters`,
-      };
-    }
-    const trimmed = p.trim();
-    const isPlainPrefix = trimmed.startsWith('/') && !/[\\^$*+?()[\]{}|]/.test(trimmed);
-    if (!isPlainPrefix && !compileSafeUserRegex(trimmed)) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'invalid_pattern',
-        message: `${fieldName}[${i}] is an invalid or unsafe regular expression: ${trimmed.slice(0, 80)}`,
-      };
-    }
-    patterns.push(trimmed);
-  }
-  return { ok: true, patterns };
+  const checked = callCoreWasm<{ ok: boolean; patterns: string[]; message: string }>('path_patterns', { patterns, field });
+  return checked.ok
+    ? { ok: true, patterns: checked.patterns }
+    : { ok: false, status: 400, error: 'invalid_pattern', message: checked.message };
 }
 
 async function ensureCrawlsUserIdColumn(metaDb: D1Database): Promise<void> {

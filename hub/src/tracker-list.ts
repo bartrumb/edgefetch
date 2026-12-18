@@ -13,6 +13,7 @@
  *  - Hardcoded never-block allow-list for bot-challenge/WAF hosts, feature-flag/A-B SDKs, `selfHost`, and `EDGEFETCH_PUBLIC_ORIGIN`.
  */
 
+import { bytesToBase64, sha256HexBytes } from './bytes';
 import { callCoreWasmRaw } from './wasm-bridge';
 
 export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.txt';
@@ -213,11 +214,6 @@ export function parseAndValidateEasyPrivacyList(
   };
 }
 
-async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as unknown as BufferSource);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 function countNonEmptyNewlineLines(bytes: Uint8Array): number {
   let count = 0;
   let lineLen = 0;
@@ -274,15 +270,6 @@ async function gunzipBytesCapped(gz: Uint8Array, maxBytes: number): Promise<Uint
     offset += c.byteLength;
   }
   return out;
-}
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  let bin = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(bin);
 }
 
 export function buildTrackerListWsFrames(
@@ -361,7 +348,7 @@ export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): 
         licenseUrl: EASYPRIVACY_LICENCE_URL,
       },
       hosts: [],
-      hostsGzipB64: uint8ToBase64(gzBytes),
+      hostsGzipB64: bytesToBase64(gzBytes),
     };
     memoryCacheByBucket.set(bucket, loaded);
     return loaded;
@@ -592,7 +579,7 @@ export async function refreshHubTrackerList(params: RefreshTrackerListParams): P
   const joinedBytes = new TextEncoder().encode(joined);
   const sha256 = await sha256HexBytes(joinedBytes);
   const gzBytes = await gzipBytes(joinedBytes);
-  const hostsGzipB64 = uint8ToBase64(gzBytes);
+  const hostsGzipB64 = bytesToBase64(gzBytes);
 
   const respLastMod = res.headers.get('last-modified')?.trim() || validated.headerLastModified || null;
   const respEtag = res.headers.get('etag')?.trim() || null;

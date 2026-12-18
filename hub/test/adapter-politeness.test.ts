@@ -13,7 +13,7 @@ import { executeCatalogCall } from '../src/catalog';
 import { classifyDetectOnly } from '../src/detect-only';
 
 import { handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp';
-import { validateCallRobotsPolicy } from '../src/overflow';
+import { validateCallRobotsPolicy } from '../src/robots-bypass';
 
 
 import { buildSessionCookieRejectedBody, findCallerCookieRejection } from '../src/storage';

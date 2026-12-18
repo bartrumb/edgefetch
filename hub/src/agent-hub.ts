@@ -25,7 +25,7 @@
  *    is returned directly to the caller without failing over to another IP.
  */
 import { sameBytes, SITE_ID_PATTERN } from './auth';
-import { validatePublicHttpsTargetUrl } from './overflow';
+import { validatePublicHttpsTargetUrl } from './public-url';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
 import { isChallengeItem } from './waf';

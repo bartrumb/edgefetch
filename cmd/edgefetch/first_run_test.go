@@ -93,7 +93,7 @@ func TestFailureHint(t *testing.T) {
 		want     string
 	}{
 		{crawl.Result{Outcome: classify.OutcomeError, Problem: "robots.txt disallowed /r/golang/"}, false, "asks automated readers not to"},
-		{crawl.Result{Outcome: classify.OutcomeStop, Problem: "robots_unreachable: timed out fetching /robots.txt"}, false, "could not be read"},
+		{crawl.Result{Outcome: classify.OutcomeStop, Problem: "robots_unreachable: /robots.txt returned HTTP 503"}, false, "could not be read"},
 		{crawl.Result{Outcome: classify.OutcomeStop, Status: 403}, false, "refused the request"},
 		{crawl.Result{Outcome: classify.OutcomeChallenge, Status: 403}, false, "bot check"},
 		{crawl.Result{Outcome: classify.OutcomeError, Status: 500}, false, "server error"},

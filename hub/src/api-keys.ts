@@ -17,14 +17,7 @@ import {
 import { isSafePublicHttpsUrl } from './mcp-registry';
 import { validateVaultMasterKey, unsealVaultCredentials, type McpVaultStore, type SqlStorageLike } from './mcp-vault';
 import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
-import {
-  acquireOverflowHostLock,
-  DNS_NOT_FOUND_MESSAGE,
-  fetchOverflowRobots,
-  getProcessHostLastFetchAt,
-  isRobotsAllowed,
-  recordProcessHostFetch,
-} from './overflow';
+import { checkRobotsTxt } from './robots';
 import { callCoreWasm, callCoreWasmRawString } from './wasm-bridge';
 
 export const API_KEYS_VAULT_SQLITE_SCHEMA = `
@@ -1144,10 +1137,40 @@ async function readLimitedText(
   return { text: apiKeyDecoder.decode(merged), truncated };
 }
 
+// One keyed request at a time, with a pause between them, for hosts whose policy asks for it.
+const MAX_TRACKED_HOSTS = 512;
+const lastKeyedFetchAt = new Map<string, number>();
+const hostLocks = new Map<string, Promise<void>>();
+
+async function lockHost(host: string): Promise<() => void> {
+  const prev = hostLocks.get(host) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current, () => current);
+  hostLocks.set(host, chained);
+  await prev;
+  return () => {
+    release();
+    if (hostLocks.get(host) === chained) {
+      hostLocks.delete(host);
+    }
+  };
+}
+
+function recordKeyedFetch(host: string, atMs: number): void {
+  if (lastKeyedFetchAt.size >= MAX_TRACKED_HOSTS && !lastKeyedFetchAt.has(host)) {
+    const oldest = lastKeyedFetchAt.keys().next().value;
+    if (oldest !== undefined) lastKeyedFetchAt.delete(oldest);
+  }
+  lastKeyedFetchAt.set(host, atMs);
+}
+
 /**
  * Origin-pinned authenticated official API fetch:
  *  - Validates public HTTPS URL (`isSafePublicHttpsUrl`).
- *  - Enforces RFC 9309 `robots.txt` via `fetchOverflowRobots` + `isRobotsAllowed` using host UA profile.
+ *  - Checks robots.txt for the host's user agent.
  *  - Injects API key ONLY on the pinned origin request (`redirect: 'manual'`), blocking 3xx / cross-origin redirects.
  *  - Scrubs secret keys from any error message and never exposes secret query parameters in `finalUrl`.
  */
@@ -1209,33 +1232,29 @@ export async function fetchWithOfficialApiKey(params: {
   let releaseHostLock: (() => void) | undefined;
   try {
     if (serializeHost) {
-      releaseHostLock = await acquireOverflowHostLock(host);
+      releaseHostLock = await lockHost(host);
     }
 
     if (params.respectRobots !== false || hostPolicy.strictRobots === true) {
-      const robots = await fetchOverflowRobots(
-        parsedUrl.origin,
+      const robots = await checkRobotsTxt(
+        parsedUrl,
         effectiveUa,
         fetchFn,
         Date.now() + Math.min(timeoutMs, 10_000),
         params.selfHost ?? '',
       );
-      if (robots.dnsNotFound) {
-        return { ok: false, status: 422, error: 'dns_not_found', message: DNS_NOT_FOUND_MESSAGE };
-      }
-      const pathAndQuery = `${parsedUrl.pathname || '/'}${parsedUrl.search || ''}`;
-      if (!isRobotsAllowed(robots, pathAndQuery)) {
+      if (!robots.allowed) {
         return {
           ok: false,
           status: 422,
-          error: 'robots_disallowed',
-          message: scrubSecretFromText(robots.reason ?? `robots.txt disallowed ${parsedUrl.pathname || '/'}`, secretsToScrub),
+          error: robots.dnsNotFound ? 'dns_not_found' : 'robots_disallowed',
+          message: scrubSecretFromText(robots.reason, secretsToScrub),
         };
       }
     }
 
     if (policyMinIntervalMs > 0) {
-      const prevDone = getProcessHostLastFetchAt(host);
+      const prevDone = lastKeyedFetchAt.get(host);
       if (prevDone !== undefined) {
         const wait = prevDone + policyMinIntervalMs - Date.now();
         if (wait > 0) {
@@ -1283,7 +1302,7 @@ export async function fetchWithOfficialApiKey(params: {
         signal,
       });
     } catch (e) {
-      if (policyMinIntervalMs > 0) recordProcessHostFetch(host, Date.now());
+      if (policyMinIntervalMs > 0) recordKeyedFetch(host, Date.now());
       return {
         ok: false,
         status: 502,
@@ -1291,7 +1310,7 @@ export async function fetchWithOfficialApiKey(params: {
         message: scrubSecretFromText(e instanceof Error ? e.message : String(e), secretsToScrub),
       };
     }
-    if (policyMinIntervalMs > 0) recordProcessHostFetch(host, Date.now());
+    if (policyMinIntervalMs > 0) recordKeyedFetch(host, Date.now());
 
     // Strictly block 3xx redirects so API keys (in headers or query params) can NEVER be forwarded to redirect targets.
     if (resp.status >= 300 && resp.status < 400) {

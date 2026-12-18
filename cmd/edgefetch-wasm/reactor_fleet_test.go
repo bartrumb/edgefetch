@@ -25,7 +25,7 @@ func TestReactorFleetPlanOp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, handled, rErr := handleHubPolicyRPC("fleet_plan", payload)
+	res, handled, rErr := handleFleetRPC("fleet_plan", payload)
 	if !handled || rErr != nil {
 		t.Fatalf("fleet_plan failed: handled=%v err=%v", handled, rErr)
 	}

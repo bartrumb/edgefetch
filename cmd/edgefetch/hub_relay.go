@@ -81,7 +81,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			caller.RobotsBypassHosts = mcpfed.SanitizeDispatchedRobotsBypassHosts(req.RobotsBypassHosts, false)
 			ctx = crawl.WithJobRobotsBypassHosts(ctx, caller.RobotsBypassHosts)
 		}
-		ctx = hub.WithRelayCaller(ctx, caller)
+		ctx = crawl.WithReporter(hub.WithRelayCaller(ctx, caller), pages.report)
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))
 		if err != nil {
 			return relayJSONError(http.StatusBadRequest, "relay_bad_request")
@@ -112,6 +112,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			Pages:     slices.Clone(pages.whole),
 			Salaries:  pages.salaries,
 			Catalog:   pages.catalog,
+			Fetches:   slices.Clone(pages.fetches),
 		}
 	}
 }
@@ -152,6 +153,15 @@ type relayPages struct {
 	// salaries holds []jobs.SalaryObservation, or nil so that the reply leaves it out.
 	salaries any
 	catalog  *agent.RelayCatalog
+	fetches  []crawl.FetchReport
+}
+
+func (p *relayPages) report(f crawl.FetchReport) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.fetches) < agent.MaxRelayFetches {
+		p.fetches = append(p.fetches, f)
+	}
 }
 
 // add keeps a page and returns its ID on the forwarding hub, or "" when the reply has no room for it.

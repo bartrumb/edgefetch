@@ -27,6 +27,8 @@ const (
 	// MaxRelayArtifactBytes caps the pages sent along with one response. A page over the cap is cut without a stored
 	// copy. Together with the largest response it stays below what the hub reads of a reply.
 	MaxRelayArtifactBytes = 8 << 20
+	// MaxRelayFetches caps how many fetches one response reports.
+	MaxRelayFetches = 500
 	// maxRelayReplyBytes is the hub's limit for the whole reply (MAX_RELAY_REPLY_BYTES in hub/src/node-relay.ts).
 	maxRelayReplyBytes = 24 << 20
 	// maxConcurrentRelays bounds in-flight relayed requests per node. One more waits relayQueueWait for its turn, then
@@ -128,6 +130,8 @@ type RelayResponse struct {
 	Salaries any `json:"salaries,omitempty"`
 	// Catalog is what a catalog request read, for the hub to keep.
 	Catalog *RelayCatalog `json:"catalog,omitempty"`
+	// Fetches say how each request to a site went, for the hub's activity log and traces.
+	Fetches []crawl.FetchReport `json:"fetches,omitempty"`
 }
 
 // RelayCatalog holds a shop's products, one JSON object on each line, and the hashes that tell the next run what changed.

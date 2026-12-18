@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -99,6 +100,12 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 		t.Fatalf("a member's page must come back as one private page: %+v %+v", res.Artifacts, out)
 	}
 	sum := sha256.Sum256([]byte(res.Artifacts[0].Markdown))
+	// The hub learns how the page was fetched, for its activity log.
+	if i := slices.IndexFunc(res.Fetches, func(f crawl.FetchReport) bool { return f.URL == "https://docs.example.com/guide" }); i < 0 {
+		t.Fatalf("the fetch of the page is not reported: %+v", res.Fetches)
+	} else if f := res.Fetches[i]; f.Status != 200 || f.Outcome != "ok" || f.Bytes == 0 || len(f.ContentSHA256) != 64 {
+		t.Fatalf("fetch report: %+v", f)
+	}
 	if id := "md:" + hex.EncodeToString(sum[:]); out["markdownArtifactId"] != id || out["totalChars"] != float64(len(res.Artifacts[0].Markdown)) {
 		t.Fatalf("the body names %v, the page is %s", out["markdownArtifactId"], id)
 	}
@@ -110,7 +117,7 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 	}
 	// From the cache, the page is sent again: the hub may no longer have it.
 	out, res = scrape("owner", `{"url":"https://docs.example.com/guide","maxAge":60000,"maxChars":50}`)
-	if out["cached"] != true || len(res.Artifacts) != 1 || res.Artifacts[0].Private {
+	if out["cached"] != true || len(res.Artifacts) != 1 || res.Artifacts[0].Private || len(res.Fetches) != 0 {
 		t.Fatalf("cached: %+v %+v", out, res.Artifacts)
 	}
 

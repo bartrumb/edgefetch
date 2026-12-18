@@ -934,6 +934,7 @@ func (c *Crawler) RunWithSink(ctx context.Context, reqs []Request, opts Options,
 				res.traceSpanID = fetchSpanID
 				res.traceStart = reqStart
 				res.traceEnd = reqEnd
+				reportFetch(ctx, res)
 				if sink != nil {
 					res = sink(i, res)
 				}

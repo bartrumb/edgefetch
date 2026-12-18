@@ -89,7 +89,7 @@ func TestRendererActionScreenshotsCountAndByteCaps(t *testing.T) {
 		}
 		return nil
 	}
-	r := NewMockRenderer(wsURL, allowHTTPS, "UA")
+	r := NewRemoteRenderer(wsURL, allowHTTPS, "UA")
 	defer r.Close()
 
 	// 1. Count cap: 20 screenshot actions -> capped at 16.

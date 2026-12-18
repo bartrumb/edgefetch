@@ -164,7 +164,7 @@ export type RotateRefreshResult =
       clientId?: string;
     };
 
-export interface OAuthStore extends Partial<CallerKeyStoreMethods> {
+export interface OAuthStore extends CallerKeyStoreMethods {
   putClient(client: OAuthClientRecord): Promise<void> | void;
   getClient(clientId: string): Promise<OAuthClientRecord | null> | OAuthClientRecord | null;
   putCode(code: OAuthCodeRecord): Promise<void> | void;
@@ -185,7 +185,7 @@ export interface OAuthStore extends Partial<CallerKeyStoreMethods> {
   }): Promise<void> | void;
   getAccessToken(tokenHash: string, now: number): Promise<OAuthTokenRecord | null> | OAuthTokenRecord | null;
   consumeRefreshToken(tokenHash: string, now: number): Promise<OAuthTokenRecord | null> | OAuthTokenRecord | null;
-  getRefreshTokenLineageHint?(
+  getRefreshTokenLineageHint(
     refreshHash: string,
     now: number,
   ): Promise<{ grantId: string; rotationCounter: number } | null> | { grantId: string; rotationCounter: number } | null;
@@ -193,13 +193,13 @@ export interface OAuthStore extends Partial<CallerKeyStoreMethods> {
   listGrants(now: number, userId?: string): Promise<OAuthGrantSummary[]> | OAuthGrantSummary[];
   revokeGrant(grantId: string, userId?: string): Promise<boolean> | boolean;
   revokeByTokenHash(tokenHash: string): Promise<void> | void;
-  upsertUser?(user: HubUserRecord): Promise<HubUserRecord> | HubUserRecord;
-  getUser?(userId: string): Promise<HubUserRecord | null> | HubUserRecord | null;
-  listUsers?(): Promise<HubUserRecord[]> | HubUserRecord[];
-  countUsers?(): Promise<number> | number;
-  updateUserRole?(userId: string, role: UserRole, promotedByOwnerId?: string | null): Promise<boolean> | boolean;
-  enforcePinnedFounderOwners?(pinnedOwnerId: string): Promise<number> | number;
-  resolveMcpAccessToken?(params: {
+  upsertUser(user: HubUserRecord): Promise<HubUserRecord> | HubUserRecord;
+  getUser(userId: string): Promise<HubUserRecord | null> | HubUserRecord | null;
+  listUsers(): Promise<HubUserRecord[]> | HubUserRecord[];
+  countUsers(): Promise<number> | number;
+  updateUserRole(userId: string, role: UserRole, promotedByOwnerId?: string | null): Promise<boolean> | boolean;
+  enforcePinnedFounderOwners(pinnedOwnerId: string): Promise<number> | number;
+  resolveMcpAccessToken(params: {
     tokenHash: string;
     now: number;
     pinnedOwnerId?: string | null;

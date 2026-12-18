@@ -102,7 +102,7 @@ async function exchangeAuthorizationCode(c: OAuthEndpointContext, params: Record
     let grantUserRole = normalizeRoleForUser(grantUserId, record.userRole);
     if (grantUserId !== 'owner') {
       await reconcileUpgradedFounderOwners({ store: deps.store, env: deps.githubAuthEnv });
-      let liveUser = (await deps.store.getUser?.(grantUserId)) ?? null;
+      let liveUser = await deps.store.getUser(grantUserId);
       if (!liveUser || liveUser.disabled || isGitHubUserDeAllowlisted(liveUser, deps.githubAuthEnv)) {
         span.setAttributes({ 'oauth.outcome': 'user_revoked', 'http.response.status_code': 400 });
         span.setStatus(false, 'user_revoked');
@@ -128,7 +128,7 @@ async function exchangeAuthorizationCode(c: OAuthEndpointContext, params: Record
           span.setStatus(false, 'org_membership_revoked');
           return oauthJson({ error: 'invalid_grant', error_description: 'GitHub organization membership is no longer active' }, 400, cors);
         }
-        liveUser = (await deps.store.getUser?.(grantUserId)) ?? null;
+        liveUser = await deps.store.getUser(grantUserId);
         if (!liveUser || liveUser.disabled || (liveUser.sessionEpoch ?? 1) !== initialEpoch) {
           span.setAttributes({ 'oauth.outcome': 'user_revoked', 'http.response.status_code': 400 });
           span.setStatus(false, 'user_revoked');

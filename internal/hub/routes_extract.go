@@ -239,6 +239,11 @@ func extractedPage(rawURL string, page readPage) map[string]any {
 	if title := scrapeTitle(page.out); title != "" {
 		item["title"] = title
 	}
+	for _, k := range []string{"sourceTruncated", "warnings"} {
+		if v, ok := page.out[k]; ok {
+			item[k] = v
+		}
+	}
 	for _, k := range []string{"extractorId", "contentState", "contentSource", "renderedVia"} {
 		if v := strField(page.out[k]); v != "" {
 			item[k] = v

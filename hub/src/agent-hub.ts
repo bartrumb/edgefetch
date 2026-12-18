@@ -55,7 +55,6 @@ export const MAX_CALL_UTF8_BYTES = MAX_WS_FRAME_BYTES - 8_192; // Leaves 8 KiB h
 const MIN_JOB_TIMEOUT_MS = 5_000;
 const MAX_JOB_TIMEOUT_MS = 300_000;
 const DEFAULT_CROSS_NODE_PAUSE_MS = 1_000;
-const MAX_TRACKED_HOSTS = 512;
 export const MAX_HOST_QUEUE_DEPTH = 16;
 /**
  * Default ceiling on calls in flight to one origin host at once, across all worker nodes. Dispatch starts to that host
@@ -280,136 +279,6 @@ export function computeNextHostHealth(
   }
   cur.updatedAt = params.now;
   return cur;
-}
-
-export function createMemoryHostHealthStore(): HostHealthStore {
-  const map = new Map<string, HostHealthRecord>();
-  return {
-    recordOutcome(params) {
-      const k = params.host.toLowerCase();
-      if (!k) return;
-      const updated = computeNextHostHealth(map.get(k), params);
-      map.delete(k);
-      map.set(k, updated);
-      while (map.size > MAX_TRACKED_HOSTS) {
-        const oldest = map.keys().next().value;
-        if (oldest === undefined) break;
-        map.delete(oldest);
-      }
-    },
-    getRecommendedPauseMs(host) {
-      return map.get(host.toLowerCase())?.recommendedPauseMs ?? 0;
-    },
-    listHosts(limit = 100) {
-      return [...map.values()]
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, Math.max(1, Math.min(500, limit)));
-    },
-    clearAll() {
-      map.clear();
-    },
-  };
-}
-
-export function createMemorySiteStatsStore(): SiteStatsStore {
-  const map = new Map<string, SiteStatsRecord>();
-  return {
-    getStats(siteId) {
-      const hit = map.get(siteId.trim().toLowerCase());
-      return hit ? { ...hit } : null;
-    },
-    setStats(record) {
-      const k = record.siteId.trim().toLowerCase();
-      if (!k) return;
-      const prev = map.get(k);
-      const folded = runFleetPlan({ statsList: prev ? [prev, record] : [record] }).foldedStats;
-      map.delete(k);
-      map.set(k, {
-        siteId: k,
-        lastJobAt: folded?.lastJobAt ?? Math.max(0, Math.floor(record.lastJobAt || 0)),
-        jobsOk: folded?.jobsOk ?? Math.max(0, Math.floor(record.jobsOk || 0)),
-        jobsErr: folded?.jobsErr ?? Math.max(0, Math.floor(record.jobsErr || 0)),
-      });
-      while (map.size > MAX_TRACKED_HOSTS) {
-        const oldest = map.keys().next().value;
-        if (oldest === undefined) break;
-        map.delete(oldest);
-      }
-    },
-    clearAll() {
-      map.clear();
-    },
-  };
-}
-
-export function createMemoryAffinityStore(): AffinityStore {
-  const map = new Map<string, { siteId: string; expiresAt: number }>();
-  return {
-    getStickySite(host, now) {
-      const k = host.toLowerCase();
-      const pin = map.get(k);
-      if (!pin) return null;
-      if (pin.expiresAt <= now) {
-        map.delete(k);
-        return null;
-      }
-      return pin.siteId;
-    },
-    setStickyHost(host, siteId, expiresAt) {
-      const k = host.toLowerCase();
-      map.delete(k);
-      map.set(k, { siteId: siteId.toLowerCase(), expiresAt });
-      while (map.size > MAX_TRACKED_HOSTS) {
-        const oldest = map.keys().next().value;
-        if (oldest === undefined) break;
-        map.delete(oldest);
-      }
-    },
-    deleteStickyHost(host) {
-      map.delete(host.toLowerCase());
-    },
-    clearSite(siteId) {
-      const want = siteId.toLowerCase();
-      for (const [k, v] of map.entries()) {
-        if (v.siteId === want) map.delete(k);
-      }
-    },
-    clearAll() {
-      map.clear();
-    },
-  };
-}
-
-export function createMemoryHostWindowStore(): HostWindowStore {
-  const map = new Map<string, number>();
-  return {
-    getNextAllowed(host, now) {
-      const k = host.toLowerCase();
-      const nextAt = map.get(k);
-      if (nextAt === undefined) return 0;
-      if (nextAt <= now) {
-        map.delete(k);
-        return 0;
-      }
-      return nextAt;
-    },
-    setNextAllowed(host, nextAllowedAt) {
-      const k = host.toLowerCase();
-      const prev = map.get(k) ?? 0;
-      if (nextAllowedAt > prev) {
-        map.delete(k);
-        map.set(k, nextAllowedAt);
-      }
-      while (map.size > MAX_TRACKED_HOSTS) {
-        const oldest = map.keys().next().value;
-        if (oldest === undefined) break;
-        map.delete(oldest);
-      }
-    },
-    clearAll() {
-      map.clear();
-    },
-  };
 }
 
 /** Parses an RFC 9110 `Retry-After` header into exact uncapped milliseconds (`null` when absent or invalid). */
@@ -727,10 +596,10 @@ export function recomputeSummary(results: CrawlResultItem[]) {
 export interface AgentHubDeps {
   getSockets: (tag?: string) => HubSocketLike[];
   cooldowns: CooldownStore;
-  hostWindows?: HostWindowStore;
-  affinities?: AffinityStore;
-  hostHealth?: HostHealthStore;
-  siteStats?: SiteStatsStore;
+  hostWindows: HostWindowStore;
+  affinities: AffinityStore;
+  hostHealth: HostHealthStore;
+  siteStats: SiteStatsStore;
   selfHost?: string;
   now?: () => number;
   uuid?: () => string;
@@ -769,10 +638,10 @@ export class AgentHubEngine {
   constructor(deps: AgentHubDeps) {
     this.getSockets = deps.getSockets;
     this.cooldowns = deps.cooldowns;
-    this.hostWindows = deps.hostWindows ?? createMemoryHostWindowStore();
-    this.affinities = deps.affinities ?? createMemoryAffinityStore();
-    this.hostHealth = deps.hostHealth ?? createMemoryHostHealthStore();
-    this.siteStats = deps.siteStats ?? createMemorySiteStatsStore();
+    this.hostWindows = deps.hostWindows;
+    this.affinities = deps.affinities;
+    this.hostHealth = deps.hostHealth;
+    this.siteStats = deps.siteStats;
     this.selfHost = deps.selfHost;
     this.now = deps.now ?? Date.now;
     this.uuid = deps.uuid ?? (() => crypto.randomUUID());

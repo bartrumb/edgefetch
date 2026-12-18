@@ -369,12 +369,12 @@ func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role s
 		settingsCard = `<section class="card" id="robots-bypass-card">` +
 			`<h2><span>Owned-Host <code>robots.txt</code> Bypass (<code>robots_bypass_hosts</code>)</span> ` +
 			`<span class="badge" id="robots-bypass-count">0 effective</span></h2>` +
-			`<div class="warn-banner"><strong>Warning (Owner Attestation — Unverified Domain Trust Boundary):</strong> Strictly for domains you own and operate (or hold explicit written authorization to crawl). EdgeFetch does <strong>not</strong> perform cryptographic or automated domain-ownership verification (such as DNS TXT or <code>/.well-known</code> challenges) today — adding a domain relies on Hub owner attestation. External public domains only — never bypasses SSRF or private/LAN network restrictions. Never bypasses DNS-rebinding or redirect IP checks, and never overrides <code>strict_robots: true</code> site adapters. Wildcards, IP literals, internal/LAN hosts, and public/shared-hosting suffixes are rejected. Every bypassed fetch is recorded in both the caller-visible response <code>trace</code> (<code>robots_bypass</code>) and Hub audit logs / OTel traces (<code>robots_bypass_used</code>).</div>` +
+			`<div class="warn-banner"><strong>Only for sites you own or have permission to crawl.</strong> EdgeFetch does not check this. A request must still ask to ignore <code>robots.txt</code>, and each time it does is recorded in the answer's trace and in the hub's log. IP addresses, internal hosts and shared-hosting domains such as <code>github.io</code> are refused.</div>` +
 			`<div style="margin-bottom:10px"><div class="muted">Configured via environment / add-on (read-only):</div>` +
 			`<div class="chips" id="robots-bypass-env-chips"><span class="muted">None configured via environment / add-on.</span></div></div>` +
 			`<form id="robots-bypass-form">` +
-			`<label for="robots-bypass-input">Admin Console Owned Hosts (one hostname per line or comma-separated, max 64)</label>` +
-			`<textarea id="robots-bypass-input" rows="4" placeholder="staging.example.com&#10;internal-docs.example.com"></textarea>` +
+			`<label for="robots-bypass-input">Admin Console Owned Hosts (one per line or comma-separated, max 64; subdomains are included, so <code>example.com</code> and <code>*.example.com</code> are the same)</label>` +
+			`<textarea id="robots-bypass-input" rows="4" placeholder="example.com&#10;*.example.org"></textarea>` +
 			`<div style="display:flex;gap:10px;align-items:center;margin-top:8px">` +
 			`<button type="submit" id="robots-bypass-save-btn">Save Bypass Hosts</button>` +
 			`<span id="robots-bypass-status" class="muted" aria-live="polite"></span></div></form></section>`

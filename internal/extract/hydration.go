@@ -1703,11 +1703,7 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 		entry := inputs[i]
 		respURL := strings.TrimSpace(entry.URL)
 		bodyStr := strings.TrimSpace(entry.Body)
-		status := entry.Status
-		if status == 0 {
-			status = 200
-		}
-		if respURL == "" || bodyStr == "" || len(bodyStr) > 512*1024 || status != 200 {
+		if respURL == "" || bodyStr == "" || len(bodyStr) > 512*1024 || entry.Status != 200 {
 			continue
 		}
 

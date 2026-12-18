@@ -74,11 +74,11 @@ func TestAccessPolicyWasmOps(t *testing.T) {
 }
 
 func TestRobotsBypassWasmOps(t *testing.T) {
-	valOK := callHubPolicyOp(t, "robots_bypass_validate", map[string]any{"hosts": []string{"Staging.Owned.COM", "münchen.de"}})
+	valOK := callHubPolicyOp(t, "robots_bypass_validate", map[string]any{"hosts": []string{"*.Staging.Owned.COM", "münchen.de"}})
 	if valOK["ok"] != true {
 		t.Fatalf("expected robots_bypass_validate ok: %+v", valOK)
 	}
-	for _, bad := range []string{"*", "*.example.com", "com", "github.io", "https://example.com/a", "example.com:8080", "127.0.0.1", "nas.local"} {
+	for _, bad := range []string{"*", "a.*.example.com", "com", "github.io", "https://example.com/a", "example.com:8080", "127.0.0.1", "nas.local"} {
 		res := callHubPolicyOp(t, "robots_bypass_validate", map[string]any{"hosts": []string{bad}})
 		if res["ok"] != false {
 			t.Fatalf("expected %q to fail validation, got %+v", bad, res)

@@ -8,10 +8,10 @@ import test from 'node:test';
 
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import { handleMcpRequest, type McpServerDeps } from '../src/mcp';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import { handleArtifactGetRequest, r2DerivedKey, readArtifactPage, searchArtifact, writeArtifactToR2 } from '../src/storage';
 import { countWasmCallsForTests } from '../src/wasm-bridge';
+import { createMemoryOAuthStore } from './support/stores.ts';
 
 interface Found {
   matches: Array<{ offset: number; line: number; length: number; text: string; textOffset: number; textTruncated?: boolean }>;

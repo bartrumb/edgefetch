@@ -23,14 +23,13 @@ import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
 import { isVirtualMcpRestMode } from '../src/mcp-virtual';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
-import { RequestTracer, sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/otel';
+import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/otel';
 
 
 import { normalizeVisibility } from '../src/storage';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
-import { createInMemoryApiKeyVaultStore } from './support/api-keys';
-import { createMemoryMcpVaultStore } from './support/mcp-vault';
+import { createMemoryApiKeyVaultStore, createMemoryMcpVaultStore } from './support/stores.ts';
 
 const TEST_MASTER_KEY = 'wave2a-test-vault-master-key-0123456789abcdef';
 
@@ -38,37 +37,6 @@ const VAULT_MASTER_KEY = 'vault-master-key-sec-fixes-test-0123456789abcdef';
 
 function requestUrl(input: RequestInfo | URL): URL {
   return new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
-}
-
-function createMemoryR2Bucket() {
-  const objects = new Map<string, { body: string; customMetadata?: Record<string, string> }>();
-  return {
-    objects,
-    async get(key: string) {
-      const hit = objects.get(key);
-      if (!hit) return null;
-      return {
-        body: new ReadableStream({
-          start(c) {
-            c.enqueue(new TextEncoder().encode(hit.body));
-            c.close();
-          },
-        }),
-        text: async () => hit.body,
-        json: async () => JSON.parse(hit.body),
-      };
-    },
-    async put(key: string, value: string | ArrayBuffer | ArrayBufferView, opts?: { customMetadata?: Record<string, string> }) {
-      const body =
-        typeof value === 'string'
-          ? value
-          : new TextDecoder().decode(value instanceof ArrayBuffer ? value : value.buffer);
-      objects.set(key, { body, customMetadata: opts?.customMetadata });
-    },
-    async delete(key: string) {
-      objects.delete(key);
-    },
-  } as unknown as R2Bucket & { objects: Map<string, { body: string; customMetadata?: Record<string, string> }> };
 }
 
 test('keys are encrypted for one user, chosen in order vault, request, environment, and never leak', async () => {
@@ -127,7 +95,7 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
   assert.equal(crossUnseal.status, 403);
 
   // Tampered SQLite user_id fails closed inside resolveOfficialApiKey (never falls back to env!)
-  const memStore = createInMemoryApiKeyVaultStore();
+  const memStore = createMemoryApiKeyVaultStore();
   const sealedAlice = await sealUserApiKey({
     vaultMasterKey: TEST_MASTER_KEY,
     userId: 'alice',
@@ -648,7 +616,7 @@ test('key hints hide short keys', async () => {
 
 test('NASA falls back to the demo key, and a stored key wins', async () => {
   const masterKey = 'wave2c_science_vault_master_key_32chars_min';
-  const vaultStore = createInMemoryApiKeyVaultStore();
+  const vaultStore = createMemoryApiKeyVaultStore();
   await vaultStore.setApiKey({
     userId: 'user-nasa-vault',
     provider: 'nasa-apis',

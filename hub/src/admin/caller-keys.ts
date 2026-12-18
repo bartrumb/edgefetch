@@ -8,8 +8,7 @@ export async function handleCallerKeyList(c: AdminSessionContext): Promise<Respo
 
   if (path === '/admin/api/caller-keys' && request.method === 'GET') {
     if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
-    if (typeof deps.oauthStore.listCallerKeys !== 'function') return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
-    const legacy = typeof deps.oauthStore.listLegacyCallerTokenUsage === 'function' ? await deps.oauthStore.listLegacyCallerTokenUsage() : [];
+    const legacy = await deps.oauthStore.listLegacyCallerTokenUsage();
     return adminJson({ ok: true, keys: await deps.oauthStore.listCallerKeys(), legacy }, 200);
   }
 
@@ -21,7 +20,6 @@ export async function handleCallerKeyEvents(c: AdminSessionContext): Promise<Res
 
   if (path === '/admin/api/caller-keys/events' && request.method === 'GET') {
     if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
-    if (typeof deps.oauthStore.listCallerKeyEvents !== 'function') return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
     const limit = Number(new URL(request.url).searchParams.get('limit') ?? '100');
     return adminJson({ ok: true, events: await deps.oauthStore.listCallerKeyEvents(Number.isFinite(limit) ? limit : 100) }, 200);
   }
@@ -45,16 +43,6 @@ export async function handleCallerKeyMutation(c: AdminSessionContext): Promise<R
     return withAdminAuditSpan(callerKeyOp, async (span) => {
       span.setAttribute('admin.user_id', session.userId);
       const store = deps.oauthStore;
-      if (
-        typeof store.createCallerKey !== 'function' ||
-        typeof store.listCallerKeys !== 'function' ||
-        typeof store.revokeCallerKey !== 'function' ||
-        typeof store.renameCallerKey !== 'function'
-      ) {
-        span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
-        span.setStatus(false, 'unsupported');
-        return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
-      }
       const now = Date.now();
       const id = callerKeyPathMatch[1] ?? '';
       if (callerKeyOp === 'caller_key_revoke') {

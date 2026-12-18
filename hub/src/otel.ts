@@ -201,32 +201,17 @@ function sanitizeInboundRequestId(raw: string | null | undefined): string | null
   return trimmed;
 }
 
-function hasHeaderValue(headers: Headers | undefined, name: string): boolean {
-  if (!headers || typeof headers.get !== 'function') return false;
-  const val = headers.get(name);
-  return typeof val === 'string' && val.trim().length > 0;
-}
-
 function isNonSuppressibleAuditRequest(request: Request): boolean {
-  if (hasHeaderValue(request.headers, 'x-agent-token')) {
-    return true;
-  }
-  try {
-    const pathname = new URL(request.url).pathname;
-    if (
-      pathname === '/admin' ||
-      pathname.startsWith('/admin/') ||
-      pathname.startsWith('/oauth/') ||
-      pathname === '/mcp' ||
-      pathname.startsWith('/mcp/') ||
-      pathname.startsWith('/agent/')
-    ) {
-      return true;
-    }
-  } catch {
-    // ignore malformed URLs in synthetic unit-test Request stubs
-  }
-  return false;
+  if (request.headers.get('x-agent-token')?.trim()) return true;
+  const { pathname } = new URL(request.url);
+  return (
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/') ||
+    pathname.startsWith('/oauth/') ||
+    pathname === '/mcp' ||
+    pathname.startsWith('/mcp/') ||
+    pathname.startsWith('/agent/')
+  );
 }
 
 export function isNonSuppressibleAuditSpanName(name: string): boolean {
@@ -245,7 +230,7 @@ export function createRequestTraceContext(request: Request): {
   context: TraceContext;
   headers: Record<string, string>;
 } {
-  const parsed = parseTraceparent(request.headers?.get?.('traceparent'));
+  const parsed = parseTraceparent(request.headers.get('traceparent'));
   const forceSampled = isNonSuppressibleAuditRequest(request);
   const context: TraceContext = parsed
     ? {
@@ -258,8 +243,8 @@ export function createRequestTraceContext(request: Request): {
         sampled: true,
       };
   const ray =
-    sanitizeInboundRequestId(request.headers?.get?.('cf-ray')) ??
-    sanitizeInboundRequestId(request.headers?.get?.('x-request-id')) ??
+    sanitizeInboundRequestId(request.headers.get('cf-ray')) ??
+    sanitizeInboundRequestId(request.headers.get('x-request-id')) ??
     context.spanId;
   return {
     context,

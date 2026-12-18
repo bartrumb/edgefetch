@@ -288,7 +288,8 @@ self-hosted hub keeps large downloads for 24 hours, up to 4 GiB in total.
 checks each quote in the answer against it. This needs a [language model](#search-and-language-models).
 
 **Your own sites.** `respectRobots: false` is accepted only for hosts listed in `ROBOTS_BYPASS_HOSTS` on the hub or
-under **Settings** in `/admin`; others get `400 robots_required`. List only sites you own or have permission to crawl.
+under **Settings** in `/admin`; others get `400 robots_required`. `example.com` and `*.example.com` both cover the site
+and all its subdomains. List only sites you own or have permission to crawl.
 EdgeFetch does not check this. The node also needs the host in `EDGEFETCH_ROBOTS_BYPASS_HOSTS`.
 
 **Keys per caller.** On the Cloudflare hub, create them in `/admin` under **Access**. Each key has scopes (`fetch`,

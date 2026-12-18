@@ -289,7 +289,7 @@ interface HubBindingEnv {
 /** Primary-shard `AgentHubDO` stub as a `HubSecretsStore` (its RPC method names match the port), or null. */
 export function hubSecretsStoreFromBinding(env: object): HubSecretsStore | null {
   const e = env as HubBindingEnv;
-  if (!e.AGENT_HUB || typeof e.AGENT_HUB.idFromName !== 'function' || typeof e.AGENT_HUB.get !== 'function') return null;
+  if (!e.AGENT_HUB) return null;
   const [shard] = hubShardNames(e.HUB_SHARDS);
   return e.AGENT_HUB.get(e.AGENT_HUB.idFromName(shard)) as HubSecretsStore;
 }

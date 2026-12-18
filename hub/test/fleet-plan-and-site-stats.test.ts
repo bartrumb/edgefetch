@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { createMemorySiteStatsStore } from '../src/agent-hub';
 import { callCoreWasm } from '../src/wasm-bridge';
+import { createMemorySiteStatsStore } from './support/stores.ts';
 
 interface GoldenVector {
   name: string;
@@ -24,7 +24,8 @@ test('the fleet plan in WASM is identical to Go for every golden vector', () => 
 });
 
 test('site statistics only grow, and are pruned above 512 entries', () => {
-  const store = createMemorySiteStatsStore();
+  let now = 1_700_000_000_000;
+  const store = createMemorySiteStatsStore(() => ++now);
 
   // Populate exactly 512 entries — zero entries may be evicted at or below the cap.
   for (let i = 1; i <= 512; i++) {
@@ -44,15 +45,15 @@ test('site statistics only grow, and are pruned above 512 entries', () => {
   });
   assert.equal(store.getStats('node-0001')?.lastJobAt, 10_001, 'updating existing entry at 512 must not evict oldest');
 
-  // Adding 8 new sites (520 total > 512 cap) evicts strictly the 8 oldest entries (node-0001..node-0008).
-  for (let i = 513; i <= 520; i++) {
+  // The store prunes on every 64th write, down to the 512 entries written last: 513 writes so far, 63 more.
+  for (let i = 513; i <= 575; i++) {
     const siteId = `node-${String(i).padStart(4, '0')}`;
     store.setStats({ siteId, lastJobAt: 10_000 + i, jobsOk: i, jobsErr: 0 });
   }
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 63; i++) {
     const evicted = `node-${String(i).padStart(4, '0')}`;
     assert.equal(store.getStats(evicted), null, `expected oldest entry ${evicted} evicted above 512 cap`);
   }
-  assert.equal(store.getStats('node-0009')?.lastJobAt, 10_009);
-  assert.equal(store.getStats('node-0520')?.lastJobAt, 10_520);
+  assert.equal(store.getStats('node-0064')?.lastJobAt, 10_064);
+  assert.equal(store.getStats('node-0575')?.lastJobAt, 10_575);
 });

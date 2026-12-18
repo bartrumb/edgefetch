@@ -506,6 +506,9 @@ func newCoverageMockOrigin(t *testing.T) (cliDeps, *http.Transport) {
 		case "/empty":
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusOK)
+		case "/large":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html><body><main><h1>Large</h1>" + strings.Repeat("<p>A row of text.</p>", 150_000) + "</main></body></html>"))
 		default:
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(`<html><body><main><a href="https://docs.example.com/blog">Blog</a><a href="https://docs.example.com/blog#sec">Dup</a></main></body></html>`))
@@ -532,6 +535,16 @@ func newCoverageMockOrigin(t *testing.T) (cliDeps, *http.Transport) {
 		},
 	}
 	return deps, mockTr
+}
+
+func TestScrapeSaysThatAPageWasCut(t *testing.T) {
+	deps, _ := newCoverageMockOrigin(t)
+	for path, cut := range map[string]bool{"/large": true, "/utf8": false} {
+		var out, notes bytes.Buffer
+		if code := runScrapeCLI(t.Context(), []string{"https://docs.example.com" + path}, &out, &notes, deps); code != 0 || strings.Contains(notes.String(), "only its first 2 MiB were read") != cut {
+			t.Errorf("%s: exit %d, %s", path, code, notes.String())
+		}
+	}
 }
 
 func TestCLISubcommandsMapCrawlScrapeBugReportAndDoctorEdges(t *testing.T) {

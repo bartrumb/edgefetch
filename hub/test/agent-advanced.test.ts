@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 import { primeSanitizedMarkdownCache, r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import {
@@ -45,8 +45,7 @@ import {
   unknownToolArgumentsWarning,
   type McpServerDeps,
 } from '../src/mcp';
-import { createMemoryOAuthStore } from './support/oauth.ts';
-import { AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
+import { type AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
 
 import { D1FtsSearchIndex, splitPassages } from '../src/search-index';
 import { classifyWafAndChallenge } from '../src/waf';
@@ -54,6 +53,7 @@ import {
   executeSearchCall,
   resetSearchProviderPacingForTests,
 } from '../src/web-search';
+import { createMemoryOAuthStore, createTestHubEngine } from './support/stores.ts';
 
 /** The internet for a node, as a function that answers one address at a time. */
 // biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs
@@ -916,75 +916,23 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   assert.equal(multiTurnAgent.status, 200);
 });
 
-function createMockCatalogD1AndR2() {
-  const catalogRows = new Map<string, Record<string, unknown>>();
-  const searchCacheRows = new Map<string, { payload_json: string; created_at: number; expires_at: number }>();
-  const r2Objects = new Map<string, string>();
-  const makeStmt = (sql: string, args: unknown[] = []) => ({
-    bind: (...b: unknown[]) => makeStmt(sql, b),
-    run: async () => {
-      if (/INSERT OR REPLACE INTO catalog_runs/i.test(sql)) {
-        if (args.length >= 14) {
-          const [catalog_id, user_id, origin, platform, collection, status, products_count, variants_count, pages_read, artifact_id, hashes_json, summary_json, created_at, updated_at] = args;
-          catalogRows.set(String(catalog_id), { catalog_id, user_id, origin, platform, collection, status, products_count, variants_count, pages_read, artifact_id, hashes_json, summary_json, created_at, updated_at });
-        } else {
-          const [catalog_id, origin, platform, collection, status, products_count, variants_count, pages_read, artifact_id, hashes_json, summary_json, created_at, updated_at] = args;
-          catalogRows.set(String(catalog_id), { catalog_id, origin, platform, collection, status, products_count, variants_count, pages_read, artifact_id, hashes_json, summary_json, created_at, updated_at });
-        }
-      } else if (/INSERT INTO search_cache/i.test(sql)) {
-        const [cache_key, payload_json, created_at, expires_at] = args;
-        searchCacheRows.set(String(cache_key), { payload_json: String(payload_json), created_at: Number(created_at), expires_at: Number(expires_at) });
-      } else if (/DELETE FROM search_cache/i.test(sql)) {
-        const now = Number(args[0]);
-        for (const [k, v] of searchCacheRows.entries()) {
-          if (v.expires_at <= now) searchCacheRows.delete(k);
-        }
-      }
-      return { success: true, results: [] };
-    },
-    first: async <T = Record<string, unknown>>() => {
-      if (/FROM catalog_runs WHERE catalog_id/i.test(sql)) {
-        const row = catalogRows.get(String(args[0]));
-        return (row ?? null) as T | null;
-      }
-      if (/FROM search_cache WHERE cache_key/i.test(sql)) {
-        const row = searchCacheRows.get(String(args[0]));
-        if (!row || row.expires_at <= Number(args[1])) return null;
-        return { payload_json: row.payload_json } as unknown as T;
-      }
-      return null;
-    },
-    all: async <T = Record<string, unknown>>() => {
-      if (/FROM catalog_runs\s+WHERE/i.test(sql)) {
-        const [user_id, origin, collection, excludeId] = args.length >= 4 ? args : ['owner', ...args];
-        const matches = [...catalogRows.values()]
-          .filter((r) => (!r.user_id || r.user_id === user_id) && r.origin === origin && r.collection === collection && r.status === 'complete' && r.catalog_id !== excludeId)
-          .reverse();
-        return { success: true, results: matches as T[] };
-      }
-      return { success: true, results: [] as T[] };
-    },
+/** A hub's own database and bucket, in a folder that goes with the test. */
+function catalogStorage(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), 'ef-catalog-'));
+  const migrations = ['0001_tracking', '0002_multiuser'].map((name) => resolve(`migrations/meta/${name}.sql`));
+  const meta = new NodeSqliteD1Database(':memory:', migrations);
+  const bucket = new NodeFsR2Bucket(join(dir, 'r2'));
+  t.after(() => {
+    meta.close();
+    rmSync(dir, { recursive: true, force: true });
   });
-  const db = {
-    prepare: (sql: string) => makeStmt(sql),
-    batch: async (stmts: Array<{ run: () => Promise<unknown> }>) => Promise.all(stmts.map((s) => s.run())),
-  };
-  const r2 = {
-    put: async (k: string, v: string) => {
-      r2Objects.set(k, v);
-    },
-    get: async (k: string) => {
-      const val = r2Objects.get(k);
-      if (val === undefined) return null;
-      return { text: async () => val };
-    },
-  };
-  return { db, r2, catalogRows, searchCacheRows, r2Objects };
+  const count = (sql: string, ...args: string[]) => (meta.db.prepare(sql).get(...args) as { n: number }).n;
+  return { meta, bucket, count };
 }
 
-test('catalog: limits, eviction, storage, filters, fallback, cooldown and the shrink guard', async () => {
-  const { db, r2, catalogRows, r2Objects } = createMockCatalogD1AndR2();
-  const env = { META: db, ARTIFACTS: r2 } as never;
+test('catalog: limits, eviction, storage, filters, fallback, cooldown and the shrink guard', async (t) => {
+  const { meta, bucket, count } = catalogStorage(t);
+  const env = { META: meta, ARTIFACTS: bucket } as never;
 
   // 1. Validation & missing IDs
   assert.equal((await getCatalogStatus({ catalogId: '   ', env })).status, 400);
@@ -1028,7 +976,7 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
   assert.equal(run1.status, 200);
   const catId1 = String(run1.body.catalogId);
   assert.equal(run1.body.status, 'complete');
-  assert.ok(r2Objects.has(`catalog/${catId1}.ndjson`));
+  assert.ok(await bucket.head(`catalog/${catId1}.ndjson`));
 
   // Poll status & filtered records via executeCatalogCall (including vendor, productType, availableOnly, query, offset, limit)
   assert.equal((await executeCatalogCall({ payload: { catalogId: catId1 }, env, askNode: nodeReading(pages(async () => ({ status: 404 })), { env }) })).status, 200);
@@ -1193,7 +1141,7 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
       askNode: nodeReading(pages(async (req) => ({ url: req.url, status: 200, outcome: 'ok', body: JSON.stringify({ products: [{ id: i + 1, title: `P${i}`, handle: `p-${i}`, variants: [{ id: i + 100, price: '5.00', available: true }] }] }) })), { env }),
     });
   }
-  assert.ok(catalogRows.has(catId1));
+  assert.equal(count('SELECT COUNT(*) AS n FROM catalog_runs WHERE catalog_id = ?', catId1), 1);
   assert.equal((await getCatalogStatus({ catalogId: catId1, env })).status, 200);
   const r2FallbackRecs = await getCatalogRecords({ catalogId: catId1, env });
   assert.equal(r2FallbackRecs.status, 200);
@@ -1336,8 +1284,8 @@ test('language models: base URLs, key isolation, provider errors, redirects, too
   assert.equal(validateDataAgainstJsonSchema('x', { type: 'string', enum: ['y'] }).valid, false);
 });
 
-test('web search: providers, cache, cooldown, time range, locales and the local index', async () => {
-  const { db, searchCacheRows } = createMockCatalogD1AndR2();
+test('web search: providers, cache, cooldown, time range, locales and the local index', async (t) => {
+  const { meta, count } = catalogStorage(t);
   resetSearchProviderPacingForTests();
 
   // 1. Validation & unconfigured 503
@@ -1346,7 +1294,7 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
 
   // 2. All 4 providers (Serper + knowledgeGraph, Brave, Tavily, SearXNG) + timeRange + includeDomains/excludeDomains + D1 search_cache write & hit
   const mockSearchEnv = {
-    META: db,
+    META: meta,
     SERPER_API_KEY: 'serper-1',
     BRAVE_API_KEY: 'brave-1',
     TAVILY_API_KEY: 'tavily-1',
@@ -1398,7 +1346,7 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
       askNode: nodeReading(mockExecHub, { env: mockSearchEnv }),
     });
     assert.equal(writeCacheRes.status, 200);
-    assert.ok(searchCacheRows.size >= 1);
+    assert.ok(count('SELECT COUNT(*) AS n FROM search_cache') >= 1);
 
     globalThis.fetch = async () => new Response('should hit cache', { status: 500 });
     const cacheHitRes = await executeSearchCall({
@@ -3828,7 +3776,7 @@ test('dispatch reports waiting for the host and waiting for a node separately', 
   };
   sockets.push(ws);
   const pins = new Map<string, number>();
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: () => sockets,
     cooldowns: {
       isCooledDown: (host, siteId, now) => (pins.get(`${host}|${siteId}`) ?? 0) > now,
@@ -3936,7 +3884,7 @@ test('five calls to one site run at once at most, spread over idle nodes, one st
     sockets.push(ws);
     return ws;
   };
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns: {
       isCooledDown: () => false,
@@ -3985,7 +3933,7 @@ test('five calls to one site run at once at most, spread over idle nodes, one st
   assert.ok(last.ok && last.queueWaitMs!.hostMs >= 5_000, 'the queued call reports its per-host wait');
 
   // maxHostConcurrency: 1 restores strict per-origin serialization.
-  const strict = new AgentHubEngine({
+  const strict = createTestHubEngine({
     getSockets: () => [],
     cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
     maxHostConcurrency: 1,
@@ -4036,7 +3984,7 @@ const makeFakeHub = (siteCount: number, meta: { maxJobs?: string | number; capab
     sockets.push(ws);
     return ws;
   };
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
     cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
     now: () => clock,

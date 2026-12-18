@@ -27,7 +27,6 @@ import {
   type HubUserRecord,
   MCP_SCOPES,
   type OAuthStore,
-  type OAuthTokenRecord,
   SUPPORTED_MCP_SCOPES,
   type UserRole,
 } from './types';
@@ -53,7 +52,7 @@ async function resolveCallerKeyForRequest(params: {
   now: number;
 }): Promise<{ status: 'ok'; id: string; prefix: string } | { status: 'scope_denied'; prefix: string } | { status: 'invalid' }> {
   const prefix = parseCallerKeyPrefix(params.token);
-  if (!prefix || typeof params.store?.resolveCallerKey !== 'function') return { status: 'invalid' };
+  if (!prefix) return { status: 'invalid' };
   const keyHash = await sha256Base64UrlOf(params.token);
   const countUse = claimRequestUseCount(params.request);
   const r = await params.store.resolveCallerKey({
@@ -235,19 +234,7 @@ export async function authorizeMcpRequest(params: {
     noteCallerAuthFailure('token_rejected', tokenHash);
     return { ok: false, status: 401, wwwAuthenticate };
   }
-  let record: OAuthTokenRecord | null;
-  let preloadedUser: HubUserRecord | null | undefined;
-  if (typeof params.store.resolveMcpAccessToken === 'function') {
-    const resolved = await params.store.resolveMcpAccessToken({
-      tokenHash,
-      now: nowMs,
-      pinnedOwnerId,
-    });
-    record = resolved.token;
-    preloadedUser = resolved.user;
-  } else {
-    record = await params.store.getAccessToken(tokenHash, nowMs);
-  }
+  const { token: record, user } = await params.store.resolveMcpAccessToken({ tokenHash, now: nowMs, pinnedOwnerId });
   if (!record || record.resource.toLowerCase() !== `${params.origin.toLowerCase()}/mcp`) {
     noteCallerAuthFailure('token_rejected', tokenHash);
     return { ok: false, status: 401, wwwAuthenticate };
@@ -255,11 +242,11 @@ export async function authorizeMcpRequest(params: {
   const userId = record.userId ?? 'owner';
   let role = normalizeRoleForUser(userId, record.userRole);
   if (userId !== 'owner') {
-    if (preloadedUser === undefined || isUnapprovedPinnedOwner(preloadedUser)) {
+    let liveUser = user;
+    if (isUnapprovedPinnedOwner(liveUser)) {
       await reconcileUpgradedFounderOwners({ store: params.store, env: effectiveGhEnv });
-      preloadedUser = undefined;
+      liveUser = await params.store.getUser(userId);
     }
-    let liveUser = preloadedUser !== undefined ? preloadedUser : ((await params.store.getUser?.(userId)) ?? null);
     if (!liveUser || liveUser.disabled || isGitHubUserDeAllowlisted(liveUser, effectiveGhEnv)) {
       await params.store.revokeGrant(record.grantId);
       noteCallerAuthFailure('grant_revoked', tokenHash);
@@ -284,7 +271,7 @@ export async function authorizeMcpRequest(params: {
         noteCallerAuthFailure('grant_revoked', tokenHash);
         return { ok: false, status: 401, wwwAuthenticate };
       }
-      liveUser = (await params.store.getUser?.(userId)) ?? null;
+      liveUser = await params.store.getUser(userId);
       if (!liveUser || liveUser.disabled || (liveUser.sessionEpoch ?? 1) !== initialEpoch) {
         await params.store.revokeGrant(record.grantId);
         noteCallerAuthFailure('grant_revoked', tokenHash);

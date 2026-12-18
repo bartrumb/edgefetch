@@ -21,7 +21,8 @@ import { classifyDetectOnly } from '../src/detect-only';
 import { RequestTracer } from '../src/otel';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { nodeReading } from './helpers/ask-node';
-import { createInMemoryApiKeyVaultStore, resolveOfficialApiExtraHeaders } from './support/api-keys';
+import { resolveOfficialApiExtraHeaders } from './support/api-keys';
+import { createMemoryApiKeyVaultStore } from './support/stores.ts';
 
 const reqUrl = (input: RequestInfo | URL): URL => new URL(input instanceof Request ? input.url : String(input));
 const ALLOW_ALL = () => new Response('User-agent: *\nAllow: /\n');
@@ -41,7 +42,7 @@ interface Ask {
 /** Sends a request the way the hub does, with the test as the API. The page's own site answers with `PAGE`. */
 async function askWith({ url, path = '/v1/scrape', apiKeys, env = {}, vaultKey, answer }: Ask) {
   const sent: Array<{ url: URL; headers: Headers }> = [];
-  const vault = createInMemoryApiKeyVaultStore();
+  const vault = createMemoryApiKeyVaultStore();
   if (vaultKey) await vault.setApiKey({ userId: 'user-1', provider: vaultKey, apiKey: KEY, vaultMasterKey: MASTER_KEY });
   const fetchFn: typeof fetch = async (input, init) => {
     const request = { url: reqUrl(input), headers: new Headers(init?.headers) };

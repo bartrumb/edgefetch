@@ -2,7 +2,6 @@ package hub
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 	"path"
 	"regexp"
@@ -158,7 +157,7 @@ func (h *RouteHandler) gitHubAnswer(ctx context.Context, r scrapeRun) *scrapeAns
 	}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u,
-		"status": firstPositiveStatus(res.Status, http.StatusOK), "via": via, "markdown": md, "text": extract.SanitizeScrapedMarkdown(text), "metadata": meta,
+		"status": res.Status, "via": via, "markdown": md, "text": extract.SanitizeScrapedMarkdown(text), "metadata": meta,
 		"contentSha256": sha256HexStr(text),
 	}
 	return finishedAnswer(h.finishScrape(ctx, out, answerSource{rawBody: text}, r.req, r.opts, r.u, r.ownerID, ""), via, "")

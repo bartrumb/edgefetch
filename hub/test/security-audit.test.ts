@@ -20,10 +20,7 @@ import {
 import { authorizeAgent, callerToken, isCallerAuthorized, isValidSecretMatch } from '../src/auth.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import {
-  AgentHubEngine,
-  createMemoryAffinityStore,
-  createMemoryHostHealthStore,
-  createMemoryHostWindowStore,
+  type AgentHubEngine,
   extractDistinctHostsFromBody,
   extractPrimaryHost,
   MAX_CALL_UTF8_BYTES,
@@ -38,7 +35,6 @@ import {
   type AgentAttachment,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
-import { createMemoryCooldownStore } from './support/agent-hub.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import {
   computeEd25519JwkThumbprint,
@@ -66,7 +62,6 @@ import {
   createAdminSessionValue,
   mcpAuthFailureResponse,
 } from '../src/oauth.ts';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 import {
   CALLER_KEY_LAST_USED_WRITE_MS,
   callerRouteLabel,
@@ -79,7 +74,6 @@ import {
   resetLegacyCallerTokenUsageBufferForTests,
   type CallerKeyScope,
 } from '../src/caller-keys.ts';
-import { createMemoryCallerKeyMethods } from './support/caller-keys.ts';
 import {
   buildCrawlChildSpans,
   buildOtlpTracePayload,
@@ -109,6 +103,8 @@ import { detectPromptInjection } from '../src/scrape-advanced.ts';
 import { r2ArtifactKey } from '../src/storage.ts';
 import { classifyWafAndChallenge, refineBlockedInfo } from '../src/waf.ts';
 import { assertFastAsync, assertFastSync } from './perf-budget.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { createMemoryAffinityStore, createMemoryCallerKeyMethods, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createTestHubEngine, sqlStorage } from './support/stores.ts';
 
 /** The internet for a node, as a function that answers one address at a time. */
 // biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs
@@ -322,7 +318,7 @@ test('a node can answer only for its own job and stored files', async () => {
     },
     deserializeAttachment: () => structuredClone(currentAttachment) as AgentAttachment | null,
   };
-  engine = new AgentHubEngine({
+  engine = createTestHubEngine({
     getSockets: () => [fakeSocket],
     cooldowns: {
       isCooledDown: (host, site, now) => {
@@ -625,7 +621,7 @@ test('error logs are separate per site, the issuer is fixed, and admin revocatio
   // 2. M9: LocalAgentHubCoordinator preserves verified siteId, throttles agent_ready, and isolates warn/error vs info rings.
   const coord = new LocalAgentHubCoordinator(':memory:');
   try {
-    const mockAgent = coord.connectMockAgent({
+    const mockAgent = coord.connectNode({
       siteId: 'verified-node-1',
       arch: 'linux-amd64',
       version: '2.6.0',
@@ -951,7 +947,7 @@ test('framework detection, contained adapters and the browser sandbox', async ()
 
   // 7. `AgentHubEngine` persists `browserVersion` & `browserSandbox` from headers and `agent_hello`
   const sockets: HubSocketLike[] = [];
-  const engine = new AgentHubEngine({
+  const engine = createTestHubEngine({
     getSockets: () => sockets,
     cooldowns: createMemoryCooldownStore(),
   });
@@ -1036,19 +1032,11 @@ test('forged markers, hostile hosts, and cleaning after conversion', async () =>
   assert.equal(SCRAPE_PIPELINE_VERSION, 51);
 
   // 3. Byte budget, R2 flush, per-principal concurrency `429`, sleep budget, and `maxBytes` forwarding
-  const r2Store = new Map<string, string>();
-  const mockR2 = {
-    async put(key: string, val: string) {
-      r2Store.set(key, val);
-    },
-    async get(key: string) {
-      const v = r2Store.get(key);
-      return v !== undefined ? { async text() { return v; } } : null;
-    },
-  };
+  const r2Dir = mkdtempSync(join(tmpdir(), 'ef-catalog-r2-'));
+  const catalogBucket = new NodeFsR2Bucket(r2Dir);
   const r2CatRun = await executeCatalogCall({
     payload: { url: 'https://r2-shop.example.com', pauseMs: 1 },
-    env: { ARTIFACTS: mockR2 as unknown as R2Bucket },
+    env: { ARTIFACTS: catalogBucket as unknown as R2Bucket },
     askNode: nodeReading(pages(async ({ url }) => {
       if (url.includes('page=1')) {
         return {
@@ -1066,10 +1054,11 @@ test('forged markers, hostile hosts, and cleaning after conversion', async () =>
   assert.ok(String(r2CatRun.body.artifactId).startsWith('catalog/'));
   const r2Reloaded = await getCatalogRecords({
     catalogId: String(r2CatRun.body.catalogId),
-    env: { ARTIFACTS: mockR2 as unknown as R2Bucket },
+    env: { ARTIFACTS: catalogBucket as unknown as R2Bucket },
   });
   assert.equal(r2Reloaded.status, 200);
   assert.equal(r2Reloaded.body.totalProducts, 1);
+  rmSync(r2Dir, { recursive: true, force: true });
 
   // Per-run 16 MiB byte budget halts cleanly with `reason: 'byte_budget'` & `truncated: true`
   const bigDesc = 'X'.repeat(55_000);
@@ -1782,12 +1771,12 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
     false,
   );
 
-  const badUrlHealthTracer = RequestTracer.fromRequest({
+  const scrapeTracer = RequestTracer.fromRequest({
     method: 'GET',
-    url: 'not-a-url',
+    url: 'https://hub.example.com/v1/scrape',
     headers: new Headers(),
   } as unknown as Request, { suppressWhenUnsampledHealth: true });
-  assert.equal(badUrlHealthTracer.suppressed, false);
+  assert.equal(scrapeTracer.suppressed, false);
 
   const healthTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/health'), { suppressWhenUnsampledHealth: true });
   assert.equal(healthTracer.suppressed, true);
@@ -2061,7 +2050,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
     return ws;
   };
 
-  // 1. Memory stores: HostHealthStore, AffinityStore, HostWindowStore, CooldownStore
+  // 1. The hub's stores: HostHealthStore, AffinityStore, HostWindowStore, CooldownStore
   const hh = createMemoryHostHealthStore();
   hh.recordOutcome({ host: '', status: 200, outcome: 'ok', now: 1 });
   hh.recordOutcome({ host: 'h.test', status: 429, outcome: 'rate_limited', retryAfterMs: 4_000, ttfbMs: 50, now: 100 });
@@ -2081,7 +2070,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   hh.clearAll();
   assert.equal(hh.listHosts().length, 0);
 
-  const aff = createMemoryAffinityStore();
+  const aff = createMemoryAffinityStore(() => 0);
   aff.setStickyHost('a.test', 's1', 100);
   assert.equal(aff.getStickySite('a.test', 50), 's1');
   assert.equal(aff.getStickySite('a.test', 150), null);
@@ -2092,7 +2081,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   aff.clearAll();
   assert.equal(aff.getStickySite('h519.test', 1), null);
 
-  const hw = createMemoryHostWindowStore();
+  const hw = createMemoryHostWindowStore(() => 0);
   hw.setNextAllowed('a.test', 1000);
   hw.setNextAllowed('a.test', 500); // lower ignored
   assert.equal(hw.getNextAllowed('a.test', 500), 1000);
@@ -2127,7 +2116,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   let nowTs = 1_700_000_000_000;
   let seq = 0;
   const sockets: HubSocketLike[] = [];
-  const engine = new AgentHubEngine({
+  const engine = createTestHubEngine({
     getSockets: (tag) => {
       if (!tag) return sockets;
       const want = tag.replace(/^site:/, '');
@@ -2186,7 +2175,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
 
   // waitForHostWindow: empty hosts, budget exceeded, active wait with default sleep
   assert.deepEqual(await engine.waitForHostWindow([]), { ok: true });
-  const realSleepEngine = new AgentHubEngine({ getSockets: () => [ws1New], cooldowns: createMemoryCooldownStore() });
+  const realSleepEngine = createTestHubEngine({ getSockets: () => [ws1New], cooldowns: createMemoryCooldownStore() });
   // Trigger a small 5ms window wait using real Date.now + setTimeout sleep
   await realSleepEngine.waitForHostWindow(['sleep.test'], 15);
   assert.deepEqual(await realSleepEngine.waitForHostWindow(['sleep.test'], 15), { ok: true });
@@ -2221,7 +2210,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   assert.equal((await engine.dispatchFetch('{bad')).status, 400);
   assert.equal((await engine.dispatchFetch(JSON.stringify({ requests: [] }))).status, 400);
 
-  const emptyEngine = new AgentHubEngine({ getSockets: () => [], cooldowns: createMemoryCooldownStore() });
+  const emptyEngine = createTestHubEngine({ getSockets: () => [], cooldowns: createMemoryCooldownStore() });
   assert.equal((await emptyEngine.dispatchFetch(JSON.stringify({ requests: [{ url: 'https://a.com/', kind: 'render' }] }))).error, 'browser_worker_required');
   assert.equal((await emptyEngine.dispatchFetch(JSON.stringify({ requests: [{ url: 'https://a.com/', kind: 'render' }] }), {}, { preferredSite: 's1' })).error, 'browser_worker_required');
   assert.equal((await emptyEngine.dispatchFetch(JSON.stringify({ requests: [{ url: 'https://a.com/' }] }), {}, { preferredSite: 's1' })).error, 'no_agents');
@@ -2234,7 +2223,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
     capturedJobId = String(frame.jobId);
     capturedNonce = String(frame.jobNonce);
   });
-  const holdEngine = new AgentHubEngine({
+  const holdEngine = createTestHubEngine({
     getSockets: () => [wsHold],
     cooldowns: createMemoryCooldownStore(),
     now: () => nowTs,
@@ -2303,7 +2292,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   holdEngine.registerAgent(wsFlaky, 'holdsite', 'amd64');
   // Replace wsHold with wsFlaky in holdEngine's getSockets via a shared array:
   const dynSockets: HubSocketLike[] = [wsFlaky];
-  const dynEngine = new AgentHubEngine({
+  const dynEngine = createTestHubEngine({
     getSockets: () => dynSockets,
     cooldowns: createMemoryCooldownStore(),
     now: () => nowTs,
@@ -2544,7 +2533,7 @@ test('all security modules: rare branches', async () => {
       },
     } as HubSocketLike;
   };
-  const ahEngine = new AgentHubEngine({
+  const ahEngine = createTestHubEngine({
     getSockets: () => ahSockets,
     cooldowns: createMemoryCooldownStore(),
     now: () => ahNow,
@@ -2624,7 +2613,7 @@ test('all security modules: rare branches', async () => {
   assert.equal(multiDispatch.ok, true);
 
   // Pre-dispatch waitMs > budgetDeadlineAt -> 429 rate_limited (lines 1157-1160, 1365-1375)
-  const slowHostEngine = new AgentHubEngine({ getSockets: () => [wsA2], cooldowns: createMemoryCooldownStore(), now: () => ahNow });
+  const slowHostEngine = createTestHubEngine({ getSockets: () => [wsA2], cooldowns: createMemoryCooldownStore(), now: () => ahNow });
   await slowHostEngine.waitForHostWindow(['paced.example.com'], 20_000);
   const pacedBlocked = await slowHostEngine.dispatchFetch(JSON.stringify({ maxSeconds: 5, requests: [{ id: 'p1', url: 'https://paced.example.com/x' }] }));
   assert.equal(pacedBlocked.ok, false);
@@ -2632,7 +2621,7 @@ test('all security modules: rare branches', async () => {
 
   // sendAndAwaitJob timeoutMs firing (lines 1456-1457)
   n1Mode = 'timeout';
-  const timedOutEngine = new AgentHubEngine({ getSockets: () => [wsA1], cooldowns: createMemoryCooldownStore() });
+  const timedOutEngine = createTestHubEngine({ getSockets: () => [wsA1], cooldowns: createMemoryCooldownStore() });
   const toRes = await timedOutEngine.dispatchFetch(JSON.stringify({ requests: [{ id: 't1', url: 'https://to.example.com/' }] }), {}, { timeoutMs: 25 });
   assert.equal(toRes.ok, false);
 
@@ -2643,7 +2632,7 @@ test('all security modules: rare branches', async () => {
     noArtJobId = String(frame.jobId);
     noArtNonce = String(frame.jobNonce);
   });
-  const noArtEngine = new AgentHubEngine({ getSockets: () => [wsNoArt], cooldowns: createMemoryCooldownStore() });
+  const noArtEngine = createTestHubEngine({ getSockets: () => [wsNoArt], cooldowns: createMemoryCooldownStore() });
   noArtEngine.registerAgent(wsNoArt, 'noart', 'amd64');
   const pendingNoArt = noArtEngine.dispatchFetch(JSON.stringify({ requests: [{ id: 'r1', url: 'https://noart.example.com/' }] }));
   await new Promise((r) => setTimeout(r, 10));
@@ -2743,7 +2732,7 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
   let foNow = 1_700_000_000_000;
   let foId = 0;
   const foSockets: HubSocketLike[] = [];
-  const foEngine = new AgentHubEngine({
+  const foEngine = createTestHubEngine({
     getSockets: () => foSockets,
     cooldowns: createMemoryCooldownStore(),
     now: () => foNow,
@@ -2797,7 +2786,7 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
   assert.equal(errFoOut.ok, true);
 
   // Non-PermanentJobError from withHostLocks -> 503 hub_unavailable (lines 1419-1422)
-  const throwLockEngine = new AgentHubEngine({ getSockets: () => [wsSecond], cooldowns: createMemoryCooldownStore() });
+  const throwLockEngine = createTestHubEngine({ getSockets: () => [wsSecond], cooldowns: createMemoryCooldownStore() });
   (throwLockEngine as unknown as { withHostLocks: () => Promise<never> }).withHostLocks = async () => {
     throw new Error('unexpected_lock_err');
   };
@@ -3225,22 +3214,9 @@ test('search without crawl:fetch never reads a site the caller chose', async () 
 // ---------------------------------------------------------------------------------------------------------------
 // Named caller keys (admin Access tab): format, constant-time lookup, scopes, usage buffering, events, no key leaks.
 
-async function callerKeyBackends() {
-  const { DatabaseSync } = await import('node:sqlite');
+function callerKeyStore() {
   const db = new DatabaseSync(':memory:');
-  const sql = {
-    exec: <T = Record<string, unknown>>(query: string, ...bindings: unknown[]) => {
-      const stmt = db.prepare(query);
-      const upper = query.trimStart().toUpperCase();
-      if (upper.startsWith('SELECT')) return { toArray: () => stmt.all(...(bindings as never[])) as T[] };
-      stmt.run(...(bindings as never[]));
-      return { toArray: () => [] as T[] };
-    },
-  };
-  return [
-    { label: 'sqlite', methods: createSqliteCallerKeyMethods(sql), db },
-    { label: 'memory', methods: createMemoryCallerKeyMethods(), db: null },
-  ] as const;
+  return { methods: createSqliteCallerKeyMethods(sqlStorage(db)), db };
 }
 
 async function newCallerKey(methods: ReturnType<typeof createMemoryCallerKeyMethods>, scopes: CallerKeyScope[], now = 1_000) {
@@ -3273,64 +3249,56 @@ test('caller keys: ef_<prefix>_<secret> with a 12-char public prefix and 32 rand
   assert.equal(callerRouteLabel(new Request('https://hub.test/fetch?url=https%3A%2F%2Fsecret.example%2F&token=x', { method: 'POST' })), 'POST /fetch', 'no query string in usage records');
 });
 
-test('caller keys: lookup is by prefix with a constant-time hash compare; wrong secret, revoked key and missing scope never authorize (sqlite + memory)', async () => {
-  for (const { label, methods } of await callerKeyBackends()) {
-    const k = await newCallerKey(methods, ['fetch']);
-    const base = { prefix: k.prefix, scope: 'fetch' as const, route: 'POST /fetch', now: 2_000, countUse: false };
-    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash })).status, 'ok', label);
-    const forged = createHash('sha256').update(`ef_${k.prefix}_${'A'.repeat(43)}`).digest('base64url');
-    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: forged })).status, 'invalid', `${label}: right prefix, wrong secret`);
-    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash.slice(0, -1) })).status, 'invalid', `${label}: length mismatch`);
-    assert.equal((await methods.resolveCallerKey({ ...base, prefix: 'ZZZZZZZZZZZZ', keyHash: k.keyHash })).status, 'invalid', `${label}: unknown prefix`);
-    const denied = await methods.resolveCallerKey({ ...base, scope: 'mcp', keyHash: k.keyHash });
-    assert.equal(denied.status, 'scope_denied', label);
-    assert.ok(await methods.revokeCallerKey(k.id, 3_000, 'owner'));
-    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash })).status, 'invalid', `${label}: revoked`);
-    assert.equal(await methods.revokeCallerKey(k.id, 3_001, 'owner'), false, `${label}: revoke is one-shot`);
-  }
+test('caller keys: lookup is by prefix with a constant-time hash compare; wrong secret, revoked key and missing scope never authorize', async () => {
+  const { methods } = callerKeyStore();
+  const k = await newCallerKey(methods, ['fetch']);
+  const base = { prefix: k.prefix, scope: 'fetch' as const, route: 'POST /fetch', now: 2_000, countUse: false };
+  assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash })).status, 'ok');
+  const forged = createHash('sha256').update(`ef_${k.prefix}_${'A'.repeat(43)}`).digest('base64url');
+  assert.equal((await methods.resolveCallerKey({ ...base, keyHash: forged })).status, 'invalid', 'right prefix, wrong secret');
+  assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash.slice(0, -1) })).status, 'invalid', 'length mismatch');
+  assert.equal((await methods.resolveCallerKey({ ...base, prefix: 'ZZZZZZZZZZZZ', keyHash: k.keyHash })).status, 'invalid', 'unknown prefix');
+  const denied = await methods.resolveCallerKey({ ...base, scope: 'mcp', keyHash: k.keyHash });
+  assert.equal(denied.status, 'scope_denied');
+  assert.ok(await methods.revokeCallerKey(k.id, 3_000, 'owner'));
+  assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash })).status, 'invalid', 'revoked');
+  assert.equal(await methods.revokeCallerKey(k.id, 3_001, 'owner'), false, 'revoke is one-shot');
   const src = readFileSync(join(process.cwd(), 'src/caller-keys.ts'), 'utf8');
   assert.match(src, /sameBytes\(p\.keyHash, String\(r\.key_hash\)\)/, 'sqlite compares hashes with sameBytes');
-  const memorySrc = readFileSync(join(process.cwd(), 'test/support/caller-keys.ts'), 'utf8');
-  assert.match(memorySrc, /sameBytes\(p\.keyHash, k\.keyHash\)/, 'memory compares hashes with sameBytes');
   assert.doesNotMatch(src, /WHERE key_hash = \?/, 'never look a key up by its hash in SQL');
 });
 
 test('caller keys: use counts are buffered in memory and flushed with the once-a-minute last-used write; events are append-only', async () => {
-  for (const { label, methods, db } of await callerKeyBackends()) {
-    const k = await newCallerKey(methods, ['fetch', 'mcp']);
-    const use = (now: number, route: string, countUse = true) =>
-      methods.resolveCallerKey({ prefix: k.prefix, keyHash: k.keyHash, scope: 'fetch', route, now, countUse });
-    await use(10_000, 'POST /fetch');
-    await use(10_001, 'POST /fetch/batch');
-    await use(10_002, 'GET /v1/capabilities');
-    await use(10_003, 'GET /v1/capabilities', false);
-    let row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
-    assert.equal(row.useCount, 3, `${label}: listed count includes buffered uses`);
-    assert.equal(row.lastUsedAt, 10_000, `${label}: last-used write is throttled`);
-    assert.equal(row.lastUsedRoute, 'GET /v1/capabilities', `${label}: listed route is the latest`);
-    if (db) {
-      const stored = db.prepare('SELECT use_count, last_used_route FROM caller_keys WHERE id = ?').get(k.id) as { use_count: number; last_used_route: string };
-      assert.equal(stored.use_count, 1, 'sqlite: only the first use is written before the interval passes');
-      assert.equal(stored.last_used_route, 'POST /fetch');
-    }
-    await use(10_000 + CALLER_KEY_LAST_USED_WRITE_MS, 'POST /fetch');
-    row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
-    assert.equal(row.useCount, 4, label);
-    assert.equal(row.lastUsedAt, 10_000 + CALLER_KEY_LAST_USED_WRITE_MS, label);
-    if (db) {
-      const stored = db.prepare('SELECT use_count FROM caller_keys WHERE id = ?').get(k.id) as { use_count: number };
-      assert.equal(stored.use_count, 4, 'sqlite: the flush writes the buffered count');
-    }
-    await use(10_000 + CALLER_KEY_LAST_USED_WRITE_MS + 1, 'POST /fetch');
-    assert.ok(await methods.renameCallerKey(k.id, 'renamed', 80_000, 'owner'));
-    assert.ok(await methods.revokeCallerKey(k.id, 90_000, 'owner'));
-    row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
-    assert.equal(row.useCount, 5, `${label}: revoking flushes buffered uses`);
-    assert.equal(row.revokedBy, 'owner');
-    const events = (await methods.listCallerKeyEvents(50)).filter((e) => e.keyId === k.id);
-    assert.deepEqual(events.map((e) => e.event), ['revoked', 'renamed', 'first_use', 'created'], `${label}: newest first, first_use once`);
-    assert.ok(events.every((e) => e.prefix === k.prefix));
-  }
+  const { methods, db } = callerKeyStore();
+  const k = await newCallerKey(methods, ['fetch', 'mcp']);
+  const use = (now: number, route: string, countUse = true) =>
+    methods.resolveCallerKey({ prefix: k.prefix, keyHash: k.keyHash, scope: 'fetch', route, now, countUse });
+  await use(10_000, 'POST /fetch');
+  await use(10_001, 'POST /fetch/batch');
+  await use(10_002, 'GET /v1/capabilities');
+  await use(10_003, 'GET /v1/capabilities', false);
+  let row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
+  assert.equal(row.useCount, 3, 'listed count includes buffered uses');
+  assert.equal(row.lastUsedAt, 10_000, 'last-used write is throttled');
+  assert.equal(row.lastUsedRoute, 'GET /v1/capabilities', 'listed route is the latest');
+  const stored = db.prepare('SELECT use_count, last_used_route FROM caller_keys WHERE id = ?').get(k.id) as { use_count: number; last_used_route: string };
+  assert.equal(stored.use_count, 1, 'only the first use is written before the interval passes');
+  assert.equal(stored.last_used_route, 'POST /fetch');
+  await use(10_000 + CALLER_KEY_LAST_USED_WRITE_MS, 'POST /fetch');
+  row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
+  assert.equal(row.useCount, 4);
+  assert.equal(row.lastUsedAt, 10_000 + CALLER_KEY_LAST_USED_WRITE_MS);
+  const flushed = db.prepare('SELECT use_count FROM caller_keys WHERE id = ?').get(k.id) as { use_count: number };
+  assert.equal(flushed.use_count, 4, 'the flush writes the buffered count');
+  await use(10_000 + CALLER_KEY_LAST_USED_WRITE_MS + 1, 'POST /fetch');
+  assert.ok(await methods.renameCallerKey(k.id, 'renamed', 80_000, 'owner'));
+  assert.ok(await methods.revokeCallerKey(k.id, 90_000, 'owner'));
+  row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
+  assert.equal(row.useCount, 5, 'revoking flushes buffered uses');
+  assert.equal(row.revokedBy, 'owner');
+  const events = (await methods.listCallerKeyEvents(50)).filter((e) => e.keyId === k.id);
+  assert.deepEqual(events.map((e) => e.event), ['revoked', 'renamed', 'first_use', 'created'], 'newest first, first_use once');
+  assert.ok(events.every((e) => e.prefix === k.prefix));
   const src = readFileSync(join(process.cwd(), 'src/caller-keys.ts'), 'utf8');
   assert.doesNotMatch(src, /UPDATE\s+caller_key_events|DELETE\s+FROM\s+caller_key_events/i, 'caller_key_events is append-only');
 });

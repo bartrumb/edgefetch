@@ -283,6 +283,7 @@ type Result struct {
 	RetryAfterMs       int64              `json:"retryAfterMs,omitempty"`
 	Bytes              int                `json:"bytes"`
 	Truncated          bool               `json:"truncated,omitempty"`
+	SourceTruncated    bool               `json:"sourceTruncated,omitempty"` // only the first extract.MaxHTMLBytes of the page were read
 	BodyOmitted        bool               `json:"bodyOmitted,omitempty"`
 	ExtractedOnNode    bool               `json:"extractedOnNode,omitempty"`
 	MarkdownOverBudget bool               `json:"markdownOverBudget,omitempty"`
@@ -2366,6 +2367,9 @@ func robotsCacheHit(r Request, cur *url.URL, entry *politeness.RobotsEntry, opts
 	return res, true
 }
 
+// fetchRobotsWithUA reads a site's robots.txt. A file that does not arrive blocks nothing: the page is read, and its own
+// request says what is wrong if the whole site is down. A server that answers 429 or 5xx, and a redirect into a private
+// network, still refuse the page.
 func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAgent string) (*politeness.RobotsEntry, time.Duration) {
 	if strings.TrimSpace(userAgent) == "" {
 		userAgent = c.userAgent
@@ -2432,7 +2436,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 					ExpiresAt:   c.Now().Add(politeness.RobotsDistressTTL),
 				}, 0
 			}
-			if hop == 0 && isSSRFBlockError(err) {
+			if isSSRFBlockError(err) {
 				return &politeness.RobotsEntry{
 					Distressed:  true,
 					SSRFBlocked: true,
@@ -2440,15 +2444,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 					ExpiresAt:   c.Now().Add(politeness.RobotsDistressTTL),
 				}, 0
 			}
-			prefixMsg := "robots_unreachable: robots.txt unreachable (disallow assumed per RFC 9309): "
-			if errors.Is(err, context.DeadlineExceeded) || strings.Contains(strings.ToLower(err.Error()), "timeout") {
-				prefixMsg = "robots_unreachable: timed out fetching /robots.txt (disallow assumed per RFC 9309): "
-			}
-			return &politeness.RobotsEntry{
-				Distressed: true,
-				Reason:     prefixMsg + RedactEmbeddedURLs(err.Error()),
-				ExpiresAt:  c.Now().Add(politeness.RobotsDistressTTL),
-			}, politeness.DefaultThrottlePause
+			return &politeness.RobotsEntry{ExpiresAt: c.Now().Add(politeness.RobotsDistressTTL)}, 0
 		}
 
 		now := c.Now()
@@ -2456,20 +2452,9 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 			loc := strings.TrimSpace(resp.Header.Get("Location"))
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 			_ = resp.Body.Close()
-			if loc == "" {
-				return &politeness.RobotsEntry{
-					Distressed: true,
-					Reason:     fmt.Sprintf("robots_unreachable: robots.txt redirect HTTP %d missing Location", resp.StatusCode),
-					ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
-				}, politeness.DefaultThrottlePause
-			}
 			locURL, parseErr := url.Parse(loc)
-			if parseErr != nil {
-				return &politeness.RobotsEntry{
-					Distressed: true,
-					Reason:     "robots_unreachable: robots.txt invalid redirect Location: " + RedactEmbeddedURLs(parseErr.Error()),
-					ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
-				}, politeness.DefaultThrottlePause
+			if loc == "" || parseErr != nil { // leads nowhere, so there are no rules
+				return &politeness.RobotsEntry{ExpiresAt: now.Add(politeness.RobotsDistressTTL)}, 0
 			}
 			nextURL := curURL.ResolveReference(locURL)
 			if upgraded := sameHostHTTPSUpgrade(curURL, nextURL); upgraded != nil {
@@ -2536,17 +2521,11 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
 			}, politeness.DefaultThrottlePause
 		}
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
+		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
 		_ = resp.Body.Close()
-		if err != nil {
-			return &politeness.RobotsEntry{
-				Distressed: true,
-				Reason:     "robots_unreachable: /robots.txt read failed (disallow assumed per RFC 9309): " + RedactEmbeddedURLs(err.Error()),
-				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
-			}, politeness.DefaultThrottlePause
-		}
-		if len(raw) > politeness.RobotsMaxBytes {
-			raw = raw[:politeness.RobotsMaxBytes]
+		if len(raw) > politeness.RobotsMaxBytes || readErr != nil {
+			// The last line may be cut, so only whole lines count.
+			raw = raw[:min(len(raw), politeness.RobotsMaxBytes)]
 			if nl := strings.LastIndexAny(string(raw), "\r\n\u0085\u2028\u2029"); nl >= 0 {
 				raw = raw[:nl]
 			} else {
@@ -2558,6 +2537,9 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 		uaProduct := strings.ToLower(userAgent)
 		if slash := strings.IndexByte(uaProduct, '/'); slash > 0 {
 			uaProduct = uaProduct[:slash]
+		}
+		if readErr != nil {
+			return politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(politeness.RobotsDistressTTL)), 0
 		}
 		entry := politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(ttl))
 		if len(raw) <= politeness.RobotsRawCacheMaxBytes && utf8.Valid(raw) {

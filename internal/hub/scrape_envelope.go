@@ -40,10 +40,6 @@ type scrapeEnvelopeInput struct {
 // scrapeEnvelope builds a successful scrape answer with every content field. projectScrapeFormats later keeps only
 // the formats the caller asked for, so the cached copy can answer any later request.
 func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
-	status := in.Status
-	if status == 0 {
-		status = 200
-	}
 	ct := in.ContentType
 	if strings.Contains(strings.ToLower(ct), "application/pdf") {
 		ct = "application/pdf"
@@ -53,7 +49,7 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 	meta := map[string]any{}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion,
-		"url": in.URL, "finalUrl": in.FinalURL, "status": status, "via": in.Via,
+		"url": in.URL, "finalUrl": in.FinalURL, "status": in.Status, "via": in.Via,
 		"rendered": in.Rendered || in.RenderedVia != "", "metadata": meta,
 		"markdown": in.Markdown, "text": in.Text, "links": nonNilStrings(in.Links), "images": in.Images,
 	}
@@ -75,7 +71,7 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 	}
 	addRedirect(out, in.URL, in.FinalURL)
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
-		Status: status, URL: in.URL, FinalURL: in.FinalURL, Title: in.Title, Markdown: in.Markdown,
+		Status: in.Status, URL: in.URL, FinalURL: in.FinalURL, Title: in.Title, Markdown: in.Markdown,
 		RawHTML: rawBodyForContentState(in.RawBody, in.ContentType), Rendered: in.Rendered || in.RenderedVia != "",
 		ValidThrough: in.ValidThrough, NowMs: time.Now().UnixMilli(),
 	})

@@ -482,7 +482,8 @@ func deduplicateRobotsRules(rules []RobotsRule) []RobotsRule {
 }
 
 // RobotsEntry caches parsed `/robots.txt` rules, Content Signals, and `Crawl-delay` for one origin.
-// When `Distressed` is true (RFC 9309 §2.3.1.4 unreachable: network error, 429, or 5xx), all paths are treated as disallowed.
+// When `Distressed` is true (the server answered 429 or 5xx, or redirected to a forbidden address), all paths are disallowed.
+// A file that did not arrive is an entry without rules, which allows everything.
 // When `DisallowAIInput` is true (`Content-Signal: ai-input=no`), all paths are disallowed for user-triggered agent retrieval.
 type RobotsEntry struct {
 	Rules           []RobotsRule

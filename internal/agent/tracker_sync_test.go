@@ -124,7 +124,7 @@ func TestAcceptance7_AgentReceivesTrackerListOnConnectReconnectAndGoHubReportsUn
 	}))
 	defer mockHub.Close()
 
-	r := browser.NewMockRenderer("ws://127.0.0.1:1", func(*url.URL) error { return nil }, "EdgeFetch/2.7")
+	r := browser.NewRemoteRenderer("ws://127.0.0.1:1", func(*url.URL) error { return nil }, "EdgeFetch/2.7")
 	defer r.Close()
 	c := crawl.NewCrawler(http.DefaultTransport, func(*url.URL) error { return nil }, "EdgeFetch/2.7", nil)
 	c.SetRenderer(r)
@@ -272,7 +272,7 @@ func TestTrackerListChunkOutOfOrderReassemblyAndSHA256Enforcement(t *testing.T) 
 	}))
 	defer mockHub.Close()
 
-	r := browser.NewMockRenderer("ws://127.0.0.1:1", func(*url.URL) error { return nil }, "EdgeFetch/2.7")
+	r := browser.NewRemoteRenderer("ws://127.0.0.1:1", func(*url.URL) error { return nil }, "EdgeFetch/2.7")
 	defer r.Close()
 	c := crawl.NewCrawler(http.DefaultTransport, func(*url.URL) error { return nil }, "EdgeFetch/2.7", nil)
 	c.SetRenderer(r)

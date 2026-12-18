@@ -166,9 +166,7 @@ interface D1DatabaseLike {
   prepare(query: string): D1PreparedStatementLike;
 }
 interface R2ObjectBodyLike {
-  body?: ReadableStream<Uint8Array>;
-  arrayBuffer?(): Promise<ArrayBuffer>;
-  text(): Promise<string>;
+  arrayBuffer(): Promise<ArrayBuffer>;
 }
 interface R2BucketLike {
   put(key: string, value: string | Uint8Array | ArrayBuffer, options?: Record<string, unknown>): Promise<unknown>;
@@ -488,13 +486,11 @@ function rememberRunInMemory(catalogId: string, entry: StoredCatalogRun): void {
 }
 
 function getMetaD1(env?: OptionalStorageBindings & Record<string, unknown>): D1DatabaseLike | null {
-  const cand = env?.META as D1DatabaseLike | undefined;
-  return cand && typeof cand.prepare === 'function' ? cand : null;
+  return (env?.META as D1DatabaseLike | undefined) ?? null;
 }
 
 function getArtifactsR2(env?: OptionalStorageBindings & Record<string, unknown>): R2BucketLike | null {
-  const cand = env?.ARTIFACTS as R2BucketLike | undefined;
-  return cand && typeof cand.put === 'function' && typeof cand.get === 'function' ? cand : null;
+  return (env?.ARTIFACTS as R2BucketLike | undefined) ?? null;
 }
 
 async function ensureCatalogRunsTable(db: D1DatabaseLike): Promise<void> {
@@ -635,11 +631,7 @@ async function findPreviousCompleteCatalogRun(
 }
 
 function generateCatalogId(): string {
-  const rand =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
-      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  return `cat_${rand}`;
+  return `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 }
 
 async function readStreamUtf8Bounded(stream: ReadableStream<Uint8Array>, maxBytes: number): Promise<string> {
@@ -668,26 +660,14 @@ async function readStreamUtf8Bounded(stream: ReadableStream<Uint8Array>, maxByte
 }
 
 async function readR2ObjectTextBounded(obj: R2ObjectBodyLike, key: string): Promise<string> {
-  if (typeof obj.arrayBuffer === 'function') {
-    const ab = await obj.arrayBuffer();
-    const bytes = new Uint8Array(ab);
-    const isGzip = (bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) || key.endsWith('.gz');
-    if (isGzip && typeof DecompressionStream === 'function') {
-      const ds = new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
-      return readStreamUtf8Bounded((new Blob([bytes]).stream() as ReadableStream<Uint8Array>).pipeThrough(ds), MAX_R2_DECOMPRESSED_BYTES);
-    }
-    if (bytes.byteLength > MAX_R2_DECOMPRESSED_BYTES) throw new Error(`Catalog R2 artifact exceeds ${MAX_R2_DECOMPRESSED_BYTES} bytes limit`);
-    return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-  }
-  if (obj.body && key.endsWith('.gz') && typeof DecompressionStream === 'function') {
+  const bytes = new Uint8Array(await obj.arrayBuffer());
+  const isGzip = (bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) || key.endsWith('.gz');
+  if (isGzip) {
     const ds = new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
-    return readStreamUtf8Bounded(obj.body.pipeThrough(ds), MAX_R2_DECOMPRESSED_BYTES);
+    return readStreamUtf8Bounded((new Blob([bytes]).stream() as ReadableStream<Uint8Array>).pipeThrough(ds), MAX_R2_DECOMPRESSED_BYTES);
   }
-  const txt = await obj.text();
-  if (new TextEncoder().encode(txt).byteLength > MAX_R2_DECOMPRESSED_BYTES) {
-    throw new Error(`Catalog R2 artifact exceeds ${MAX_R2_DECOMPRESSED_BYTES} bytes limit`);
-  }
-  return txt;
+  if (bytes.byteLength > MAX_R2_DECOMPRESSED_BYTES) throw new Error(`Catalog R2 artifact exceeds ${MAX_R2_DECOMPRESSED_BYTES} bytes limit`);
+  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
 }
 
 /** Reads stored products, in pieces that fit the WASM input limit. */
@@ -1151,7 +1131,7 @@ export async function executeCatalogCall(params: {
     else ACTIVE_CATALOG_BY_PRINCIPAL.set(concurrencyBucketKey, curCount - 1);
   };
 
-  const wantAsync = payload.sync === false && typeof params.ctx?.waitUntil === 'function';
+  const wantAsync = payload.sync === false && params.ctx !== undefined;
   if (!wantAsync || plan.rawPlatform !== 'auto' || plan.initialPlatform === 'woocommerce') {
     activeTracer?.setAttribute('edgefetch.adapter_id', plan.initialPlatform);
   }

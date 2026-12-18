@@ -51,3 +51,13 @@ func TestLargePages(t *testing.T) {
 		})
 	}
 }
+
+func TestExtractSaysThatAPageWasCut(t *testing.T) {
+	large := page("text/html", "<html><body><main><h1>Large</h1>"+strings.Repeat("<p>A row about blue widgets.</p>", 100_000)+"</main></body></html>")
+	h := internetHandler(t, internet{"docs.example.com/large": large})
+	out, _, status := h.ExecuteExtract(t.Context(), map[string]any{"urls": []any{"https://docs.example.com/large"}, "query": "widgets"}, http.Header{}, "owner")
+	results, _ := out["results"].([]map[string]any)
+	if status != http.StatusOK || len(results) != 1 || results[0]["sourceTruncated"] != true || len(stringSliceField(results[0]["warnings"])) != 1 {
+		t.Fatalf("%d: %v", status, out)
+	}
+}

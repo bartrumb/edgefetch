@@ -302,7 +302,7 @@ func TestCanonicalizeRobotsBypassHostDeterministicPairs(t *testing.T) {
 		"co.uk",
 		"github.io",
 		"myshopify.com",
-		"*.example.com",
+		"a.*.example.com",
 		"*",
 		"owned.example.com:8443",
 		"evil.com@owned.example.com",

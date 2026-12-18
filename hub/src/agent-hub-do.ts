@@ -104,6 +104,8 @@ import {
 
 const DAILY_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
 
+type NodeHello = Parameters<AgentHubEngine['registerAgent']> extends [unknown, unknown, ...infer About] ? About : never;
+
 export class AgentHubDO extends DurableObject<Env> {
   private readonly engine: AgentHubEngine;
   private readonly oauth: OAuthStore;
@@ -257,34 +259,16 @@ export class AgentHubDO extends DurableObject<Env> {
       return Response.json({ error: 'upgrade_required' }, { status: 426 });
     }
     await this.ensureTrackerListHydrated();
-    const siteId = (request.headers.get('x-verified-site') ?? '').trim().toLowerCase();
-    const arch = request.headers.get('x-agent-arch');
-    const version = request.headers.get('x-agent-version');
-    const browserVersion = request.headers.get('x-agent-browser-version');
-    const browserSandbox = request.headers.get('x-agent-browser-sandbox');
-    const capabilities = request.headers.get('x-agent-capabilities');
-    const maxJobs = request.headers.get('x-agent-max-jobs');
-    const publicIp = request.headers.get('x-verified-ip') ?? request.headers.get('cf-connecting-ip');
-
+    const { headers } = request;
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server, [`site:${siteId}`]);
-    const att = this.engine.registerAgent(server as unknown as HubSocketLike, siteId, arch, {
-      version,
-      browserVersion,
-      browserSandbox,
-      publicIp,
-      capabilities,
-      maxJobs,
-    });
-    server.send(JSON.stringify({ type: 'hello', siteId: att.siteId }));
-    this.engine.sendCurrentTrackerListToSocket(server as unknown as HubSocketLike);
-    await this.activity.recordEvent({
-      level: 'info',
-      category: 'agent',
-      event: 'agent_ws_connected',
-      summary: `Remote node "${att.siteId}" (${att.version ? `v${att.version}, ` : ''}${att.arch}) connected over WebSocket`,
-      details: sanitizeDetails({ siteId: att.siteId, arch: att.arch, version: att.version ?? null }),
+    await this.admitNode(server, (headers.get('x-verified-site') ?? '').trim().toLowerCase(), headers.get('x-agent-arch'), {
+      version: headers.get('x-agent-version'),
+      browserVersion: headers.get('x-agent-browser-version'),
+      browserSandbox: headers.get('x-agent-browser-sandbox'),
+      publicIp: headers.get('x-verified-ip') ?? headers.get('cf-connecting-ip'),
+      capabilities: headers.get('x-agent-capabilities'),
+      maxJobs: headers.get('x-agent-max-jobs'),
     });
     const selectedProto = (request.headers.get('sec-websocket-protocol') ?? '')
       .split(',')
@@ -294,6 +278,21 @@ export class AgentHubDO extends DurableObject<Env> {
       status: 101,
       webSocket: client,
       ...(selectedProto ? { headers: { 'sec-websocket-protocol': selectedProto } } : {}),
+    });
+  }
+
+  private async admitNode(server: WebSocket, siteId: string, ...about: NodeHello): Promise<void> {
+    this.ctx.acceptWebSocket(server, [`site:${siteId}`]);
+    const socket = server as unknown as HubSocketLike;
+    const att = this.engine.registerAgent(socket, siteId, ...about);
+    server.send(JSON.stringify({ type: 'hello', siteId: att.siteId }));
+    this.engine.sendCurrentTrackerListToSocket(socket);
+    await this.activity.recordEvent({
+      level: 'info',
+      category: 'agent',
+      event: 'agent_ws_connected',
+      summary: `Remote node "${att.siteId}" (${att.version ? `v${att.version}, ` : ''}${att.arch}) connected over WebSocket`,
+      details: sanitizeDetails({ siteId: att.siteId, arch: att.arch, version: att.version ?? null }),
     });
   }
 
@@ -368,14 +367,7 @@ export class AgentHubDO extends DurableObject<Env> {
   }
 
   async recordMcpTurn(params: McpTurnRecordInput): Promise<void> {
-    if (this.activity.recordMcpTurn) {
-      await this.activity.recordMcpTurn(params);
-      return;
-    }
-    await this.activity.recordMcpCall(params);
-    if (params.event) {
-      await this.activity.recordEvent(params.event);
-    }
+    await this.activity.recordMcpTurn(params);
   }
 
   async getPortalState(now: number): Promise<{
@@ -399,7 +391,7 @@ export class AgentHubDO extends DurableObject<Env> {
       events: this.activity.listPortalEvents
         ? await this.activity.listPortalEvents(75, 75)
         : await this.activity.listEvents(150),
-      users: this.oauth.listUsers ? await this.oauth.listUsers() : [],
+      users: await this.oauth.listUsers(),
     };
   }
 
@@ -484,7 +476,7 @@ export class AgentHubDO extends DurableObject<Env> {
     h: string,
     now: number,
   ): Promise<{ grantId: string; rotationCounter: number } | null> {
-    return (await this.oauth.getRefreshTokenLineageHint?.(h, now)) ?? null;
+    return await this.oauth.getRefreshTokenLineageHint(h, now);
   }
   async oauthRotateRefreshToken(params: RotateRefreshParams): Promise<RotateRefreshResult> {
     return await this.oauth.rotateRefreshToken(params);
@@ -496,28 +488,28 @@ export class AgentHubDO extends DurableObject<Env> {
     return await this.oauth.revokeGrant(id, userId);
   }
   async oauthCreateCallerKey(k: CallerKeyRow): Promise<void> {
-    await this.oauth.createCallerKey?.(k);
+    await this.oauth.createCallerKey(k);
   }
   async oauthListCallerKeys(): Promise<CallerKeySummary[]> {
-    return (await this.oauth.listCallerKeys?.()) ?? [];
+    return await this.oauth.listCallerKeys();
   }
   async oauthRevokeCallerKey(id: string, now: number, actor: string): Promise<boolean> {
-    return (await this.oauth.revokeCallerKey?.(id, now, actor)) ?? false;
+    return await this.oauth.revokeCallerKey(id, now, actor);
   }
   async oauthRenameCallerKey(id: string, name: string, now: number, actor: string): Promise<boolean> {
-    return (await this.oauth.renameCallerKey?.(id, name, now, actor)) ?? false;
+    return await this.oauth.renameCallerKey(id, name, now, actor);
   }
   async oauthResolveCallerKey(params: ResolveCallerKeyParams): Promise<CallerKeyResolution> {
-    return (await this.oauth.resolveCallerKey?.(params)) ?? { status: 'invalid' };
+    return await this.oauth.resolveCallerKey(params);
   }
   async oauthListCallerKeyEvents(limit: number): Promise<CallerKeyEvent[]> {
-    return (await this.oauth.listCallerKeyEvents?.(limit)) ?? [];
+    return await this.oauth.listCallerKeyEvents(limit);
   }
   async oauthRecordLegacyCallerTokenUse(batch: LegacyCallerTokenUseBatch): Promise<void> {
-    await this.oauth.recordLegacyCallerTokenUse?.(batch);
+    await this.oauth.recordLegacyCallerTokenUse(batch);
   }
   async oauthListLegacyCallerTokenUsage(): Promise<LegacyCallerTokenUsage[]> {
-    return (await this.oauth.listLegacyCallerTokenUsage?.()) ?? [];
+    return await this.oauth.listLegacyCallerTokenUsage();
   }
   async oauthRevokeByTokenHash(h: string): Promise<void> {
     await this.oauth.revokeByTokenHash(h);
@@ -541,23 +533,22 @@ export class AgentHubDO extends DurableObject<Env> {
     await this.oauth.clearAuthFailures(bucket);
   }
   async oauthUpsertUser(u: HubUserRecord): Promise<HubUserRecord> {
-    if (!this.oauth.upsertUser) return u;
     return await this.oauth.upsertUser(u);
   }
   async oauthGetUser(id: string): Promise<HubUserRecord | null> {
-    return this.oauth.getUser ? await this.oauth.getUser(id) : null;
+    return await this.oauth.getUser(id);
   }
   async oauthListUsers(): Promise<HubUserRecord[]> {
-    return this.oauth.listUsers ? await this.oauth.listUsers() : [];
+    return await this.oauth.listUsers();
   }
   async oauthCountUsers(): Promise<number> {
-    return this.oauth.countUsers ? await this.oauth.countUsers() : 0;
+    return await this.oauth.countUsers();
   }
   async oauthUpdateUserRole(id: string, role: UserRole, promotedByOwnerId?: string | null): Promise<boolean> {
-    return this.oauth.updateUserRole ? await this.oauth.updateUserRole(id, role, promotedByOwnerId) : false;
+    return await this.oauth.updateUserRole(id, role, promotedByOwnerId);
   }
   async oauthEnforcePinnedFounderOwners(pinnedOwnerId: string): Promise<number> {
-    return this.oauth.enforcePinnedFounderOwners ? await this.oauth.enforcePinnedFounderOwners(pinnedOwnerId) : 0;
+    return await this.oauth.enforcePinnedFounderOwners(pinnedOwnerId);
   }
 
   async oauthResolveMcpAccessToken(params: {
@@ -569,10 +560,10 @@ export class AgentHubDO extends DurableObject<Env> {
     if (!token) return { token: null, user: null };
     const uid = token.userId ?? 'owner';
     if (uid === 'owner') return { token, user: null };
-    if (params.pinnedOwnerId && this.oauth.enforcePinnedFounderOwners) {
+    if (params.pinnedOwnerId) {
       await this.oauth.enforcePinnedFounderOwners(params.pinnedOwnerId);
     }
-    const user = this.oauth.getUser ? await this.oauth.getUser(uid) : null;
+    const user = await this.oauth.getUser(uid);
     return { token, user };
   }
 
@@ -587,12 +578,9 @@ export class AgentHubDO extends DurableObject<Env> {
     await this.mcpVault.upsertServer(row);
   }
   async vaultResealServerSecret(
-    params: Parameters<NonNullable<McpVaultStore['resealServerSecret']>>[0],
+    params: Parameters<McpVaultStore['resealServerSecret']>[0],
   ): Promise<boolean> {
-    if (typeof this.mcpVault.resealServerSecret === 'function') {
-      return await this.mcpVault.resealServerSecret(params);
-    }
-    return false;
+    return await this.mcpVault.resealServerSecret(params);
   }
   async vaultDeleteServer(userId: string, slug: string): Promise<boolean> {
     return await this.mcpVault.deleteServer(userId, slug);

@@ -9,7 +9,7 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 
 import { handleAdminRoute } from '../src/admin';
-import { AgentHubEngine, type HubSocketLike } from '../src/agent-hub';
+import { type HubSocketLike } from '../src/agent-hub';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
@@ -20,9 +20,7 @@ import search0001Sql from '../migrations/search/0001_fts.sql';
 import type { TestBrowser } from './helpers/test-browser';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { createMemoryCooldownStore } from './support/agent-hub';
-import { createMemoryMcpVaultStore } from './support/mcp-vault';
-import { createMemoryOAuthStore } from './support/oauth';
+import { createMemoryCooldownStore, createMemoryMcpVaultStore, createMemoryOAuthStore, createTestHubEngine } from './support/stores.ts';
 
 test('binary bodies, bad JSON, job-board redirects and read errors', async (t) => {
   // TS-2, TS-3, TS-7: Full worker HTTP integration tests for bad_json non-object rejection, privacy headers, 429 Retry-After, and compat stream read_error.
@@ -426,6 +424,11 @@ test('private errors look the same on every route', async () => {
       remoteOrigin: 'https://mcp-r3ts4.example.com',
       authType: 'oauth2',
       authSummary: 'oauth2',
+      transport: 'streamable-http',
+      autoRouteScrape: false,
+      toolCount: 1,
+      lastVerifiedAt: 1_000,
+      lastError: null,
       encryptedCredentials: sealed.ciphertext,
       secretVersion: sealed.secretVersion,
       domains: ['mcp-r3ts4.example.com'],
@@ -495,7 +498,7 @@ test('wiki cache scope, unsafe host names, OCR text and the final URL a node rep
       attState = next;
     },
   } as unknown as HubSocketLike & { sent: string[] };
-  const engine = new AgentHubEngine({
+  const engine = createTestHubEngine({
     getSockets: () => [fakeSocket],
     cooldowns: createMemoryCooldownStore(),
     selfHost: 'hub.example.com',

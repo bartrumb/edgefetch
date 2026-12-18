@@ -1871,10 +1871,10 @@ type Renderer struct {
 	requireSandbox bool
 	allowNoSandbox bool
 
-	// Optional hooks allowing unit/E2E tests to attach a mock CDP WebSocket URL or custom proxy dialer.
-	dialOverrideWS string
-	proxyDial      func(ctx context.Context, network, addr string) (net.Conn, error)
-	extraFlags     []string
+	// remoteWS is the DevTools address of a browser this process did not start.
+	remoteWS   string
+	proxyDial  func(ctx context.Context, network, addr string) (net.Conn, error)
+	extraFlags []string
 
 	probeOnce        sync.Once
 	mu               sync.Mutex
@@ -2196,14 +2196,14 @@ func NewRenderer(chromeBin string, allow func(*url.URL) error, userAgent string,
 	return r
 }
 
-// NewMockRenderer creates a Renderer backed by an in-memory/loopback CDP WebSocket URL for deterministic unit tests.
-func NewMockRenderer(wsURL string, allow func(*url.URL) error, userAgent string) *Renderer {
+// NewRemoteRenderer drives a browser that is already running, at its DevTools WebSocket address.
+func NewRemoteRenderer(wsURL string, allow func(*url.URL) error, userAgent string) *Renderer {
 	r := NewRenderer("", allow, userAgent, 2, nil)
-	r.dialOverrideWS = wsURL
+	r.remoteWS = wsURL
 	return r
 }
 
-// Available reports whether a headless browser binary (or test override) is available and permitted by sandbox policy.
+// Available reports whether a headless browser binary (or a remote one) is available and permitted by sandbox policy.
 func (r *Renderer) Available() bool {
 	if r == nil {
 		return false
@@ -2211,7 +2211,7 @@ func (r *Renderer) Available() bool {
 	r.mu.Lock()
 	disabled := r.disabledByPolicy
 	r.mu.Unlock()
-	return !disabled && (r.chromeBin != "" || r.dialOverrideWS != "")
+	return !disabled && (r.chromeBin != "" || r.remoteWS != "")
 }
 
 // SetUpstreamDial routes the loopback CONNECT proxy's upstream TCP dials through fn instead of the default direct
@@ -2275,7 +2275,7 @@ func (r *Renderer) BrowserInfo() (version string, sandbox string) {
 // ProbeStartup pre-populates r.browserVersion via `<chromeBin> --version` and probes OS sandbox support on Linux.
 // When EDGEFETCH_REQUIRE_BROWSER_SANDBOX is set and the OS sandbox is "off", Available() becomes false.
 func (r *Renderer) ProbeStartup(ctx context.Context) {
-	if r == nil || r.chromeBin == "" || r.dialOverrideWS != "" || ctx.Err() != nil {
+	if r == nil || r.chromeBin == "" || r.remoteWS != "" || ctx.Err() != nil {
 		return
 	}
 	r.probeOnce.Do(func() {
@@ -2352,7 +2352,7 @@ func (r *Renderer) CloseSession(ctx context.Context, sessionID string) bool {
 func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr error) {
 	if task.CloseSession && task.URL == "" && len(task.Actions) == 0 {
 		_ = r.CloseSession(ctx, task.SessionID)
-		return Output{SessionID: task.SessionID, Status: http.StatusOK}, nil
+		return Output{SessionID: task.SessionID}, nil
 	}
 	if len(task.Actions) > MaxInteractActions {
 		return Output{}, fmt.Errorf("interact actions count %d exceeds maximum of %d", len(task.Actions), MaxInteractActions)
@@ -2638,7 +2638,6 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 			blockTrackersStep:   wantBlockTrackers,
 			stepTargetURL:       initTargetURL,
 			lastUsed:            time.Now(),
-			lastStatus:          http.StatusOK,
 			lastHeaders:         make(http.Header),
 		}
 
@@ -3071,10 +3070,33 @@ func navigateAndWait(
 		_ = waitForSPADOMQuiescence(ctx, cdp, sessionID)
 	}
 
-	if status == 0 {
-		status = http.StatusOK
+	if status == 0 && navOut.LoaderID != "" {
+		status = navigationTimingStatus(ctx, cdp, sessionID)
 	}
 	return status, hdrs, nil
+}
+
+// navigationTimingStatus asks the page for the HTTP status of its own load. Chrome's response event can be missed on
+// a busy connection; its navigation timing entry keeps the status. 0 means the browser does not know it.
+func navigationTimingStatus(ctx context.Context, cdp *cdpConn, sessionID string) int {
+	var out struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+	}
+	qctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := cdp.call(qctx, sessionID, "Runtime.evaluate", map[string]any{
+		"expression":    `performance.getEntriesByType("navigation")[0]?.responseStatus ?? 0`,
+		"returnByValue": true,
+	}, &out); err != nil {
+		return 0
+	}
+	status := 0
+	if json.Unmarshal(out.Result.Value, &status) != nil || status < 100 || status > 599 {
+		return 0
+	}
+	return status
 }
 
 func waitForCSSSelector(ctx context.Context, cdp *cdpConn, sessionID, selector string, maxWait time.Duration) error {
@@ -5333,8 +5355,8 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 	}
 	r.shutdownLocked()
 
-	if r.dialOverrideWS != "" {
-		conn, err := dialCDP(ctx, r.dialOverrideWS)
+	if r.remoteWS != "" {
+		conn, err := dialCDP(ctx, r.remoteWS)
 		if err != nil {
 			return nil, err
 		}

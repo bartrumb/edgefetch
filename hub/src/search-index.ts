@@ -14,7 +14,7 @@ import {
 } from './otel';
 import { cutMarkdownToSanitizerBudget } from './scrape-advanced';
 import { sanitizeFtsQuery, sanitizeStorageUserId, type ArtifactVisibility } from './storage';
-import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
+import { callCoreWasmRaw } from './wasm-bridge';
 
 export const SEARCH_BATCH_INSERT_LIMIT = 45; // <= 46 statements per db.batch() including initial DELETE
 export const WARN_SEARCH_DB_BYTES = 7 * 1024 * 1024 * 1024; // 7 GB warning threshold

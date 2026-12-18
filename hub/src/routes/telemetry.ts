@@ -27,8 +27,7 @@ export function createRequestTelemetry({ env, ctx, rootTracer, hub }: TelemetryP
       if (hit && hit.expiresAt > now) return hit.value;
     }
     try {
-      const stub = hub() as unknown as { getHubSetting?: (k: string) => Promise<string | null> };
-      const val = typeof stub.getHubSetting === 'function' ? await stub.getHubSetting(DEV_TELEMETRY_SETTING_KEY) : null;
+      const val = await hub().getHubSetting(DEV_TELEMETRY_SETTING_KEY);
       if (cacheKey) {
         devTelemetrySettingCache.set(cacheKey, { value: val, expiresAt: now + 30_000 });
       }
@@ -56,7 +55,7 @@ export function createRequestTelemetry({ env, ctx, rootTracer, hub }: TelemetryP
           ctx.waitUntil(wrapped);
         },
         passThroughOnException() {
-          ctx.passThroughOnException?.();
+          ctx.passThroughOnException();
         },
       } as unknown as ExecutionContext)
     : undefined;

@@ -246,11 +246,7 @@ export function findCallerCookieRejection(payload: unknown): { rejected: boolean
 }
 
 export function hasInboundHttpCookieHeader(request: Request): boolean {
-  const c1 = request.headers?.get?.('cookie');
-  if (typeof c1 === 'string' && c1.trim().length > 0) return true;
-  const c2 = request.headers?.get?.('cookie2');
-  if (typeof c2 === 'string' && c2.trim().length > 0) return true;
-  return false;
+  return Boolean(request.headers.get('cookie')?.trim() || request.headers.get('cookie2')?.trim());
 }
 
 export function buildSessionCookieRejectedBody(isPrivate = false): Record<string, unknown> {
@@ -1670,13 +1666,10 @@ async function loadArtifactDocument(
     }
 
     const readDerivedObjBytes = async (
-      obj: { arrayBuffer?: () => Promise<ArrayBuffer>; text: () => Promise<string>; customMetadata?: Record<string, string> },
+      obj: { arrayBuffer: () => Promise<ArrayBuffer>; customMetadata?: Record<string, string> },
     ): Promise<{ rawBytes: Uint8Array; trustedPipelineVer: boolean }> => {
       const customVer = Number(obj.customMetadata?.pipelineVersion ?? 0);
-      const rawBytes =
-        typeof obj.arrayBuffer === 'function'
-          ? new Uint8Array(await obj.arrayBuffer())
-          : SHARED_UTF8_ENCODER.encode(await obj.text());
+      const rawBytes = new Uint8Array(await obj.arrayBuffer());
       return { rawBytes, trustedPipelineVer: customVer >= requiredVer };
     };
 

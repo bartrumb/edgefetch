@@ -75,7 +75,7 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u,
-		"status": firstPositiveStatus(doc.Result.Status, http.StatusOK), "via": doc.Via, "extractorId": doc.AdapterID, "contentSource": twinSourcePrefix + doc.AdapterID,
+		"status": doc.Result.Status, "via": doc.Via, "extractorId": doc.AdapterID, "contentSource": twinSourcePrefix + doc.AdapterID,
 		"detected": detectedSite(extract.DetectSiteFrameworkParams{URL: r.u, Headers: doc.Result.ResponseHeaders}, doc.AdapterID, true),
 		"rendered": false, "contentState": state.State, "metadata": meta, "markdown": doc.Markdown, "text": doc.Markdown, "links": doc.Links,
 	}

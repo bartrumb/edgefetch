@@ -29,14 +29,7 @@ function policyRoutePathFor(pathname: string): string | null {
 export type AccessGate = ReturnType<typeof createAccessGate>;
 
 export function createAccessGate({ request, url, env, hub }: { request: Request; url: URL; env: Env; hub: Shards['hub'] }) {
-  const accessPolicyStore = (): AccessPolicyStore | null => {
-    if (!env.AGENT_HUB) return null;
-    const stub = hub() as unknown as Partial<AccessPolicyStore>;
-    // Real DO stubs expose every RPC; minimal test doubles without the policy RPCs mean "no policy configured".
-    return typeof stub.listAccessPolicyRules === 'function' && typeof stub.listMcpServerShares === 'function'
-      ? (stub as AccessPolicyStore)
-      : null;
-  };
+  const accessPolicyStore = (): AccessPolicyStore | null => (env.AGENT_HUB ? (hub() as unknown as AccessPolicyStore) : null);
   const accessPolicyCacheKey = (env.AGENT_HUB as unknown as object | undefined) ?? 'default';
   /** Spread into executeFederatedMcpQuery / tryScrapeViaConnectedMcp so shared MCP servers resolve for members. */
   const federationPolicyOpts = (): { accessPolicy?: AccessPolicyStore; accessPolicyCacheKey?: string | object } => {

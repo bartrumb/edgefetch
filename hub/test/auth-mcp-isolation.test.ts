@@ -69,11 +69,9 @@ import {
   unsealVaultCredentials,
   type SqlStorageLike as VaultSqlStorageLike,
 } from '../src/mcp-vault.ts';
-import { createMemoryMcpVaultStore } from './support/mcp-vault.ts';
 import { handleMcpRequest, isMcpRootRequest, type McpServerDeps, truncateResultBodies } from '../src/mcp.ts';
 import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type HubUserRecord, type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
-import { createMemoryOAuthStore } from './support/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
   validatePublicHttpsTargetUrl,
@@ -96,6 +94,7 @@ import {
   fetchPolitePublicHttps,
 } from '../scripts/propose-manifest.mjs';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { createMemoryMcpVaultStore, createMemoryOAuthStore } from './support/stores.ts';
 
 /** A node that answers only after `gate`, however many pages it is asked for. Without a gate the test node answers. */
 function withSlowNode(coordinator: LocalAgentHubCoordinator, gate: () => Promise<void> | null) {

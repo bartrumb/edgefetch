@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P33 `regexSplit` bounds.
+// `regexSplit` bounds.
 const (
 	// MaxRegexSplitParts caps `regexSplit.limit`, the most parts one split yields.
 	MaxRegexSplitParts = 64
@@ -15,7 +15,7 @@ const (
 	MaxRegexSplitTemplateBytes = 512
 )
 
-// RegexSplitSpec (PRIMITIVES-RFC P33) is a `VarSpec` element source for `each`: Template is expanded against the
+// RegexSplitSpec is a `VarSpec` element source for `each`: Template is expanded against the
 // vars, then split on the RE2 separator Pattern into at most Limit parts, exactly as Go's regexp.Split(s, Limit)
 // does (the last part keeps the unsplit rest). Each part is one `each` element, exposed as `_value`.
 type RegexSplitSpec struct {
@@ -48,7 +48,7 @@ func evalRegexSplit(spec RegexSplitSpec, varLookup func(string) string) []any {
 	return out
 }
 
-// ValidateRegexSplit checks the P33 rules of a var and returns "" or a short reason: a non-blank template of at
+// ValidateRegexSplit checks the rules of a var and returns "" or a short reason: a non-blank template of at
 // most MaxRegexSplitTemplateBytes, a compilable pattern of 1..MaxRegexPatternBytes bytes that does not match the
 // empty string, limit 1..MaxRegexSplitParts, a required `each`, and no other value selector on the same var.
 func ValidateRegexSplit(v VarSpec) string {

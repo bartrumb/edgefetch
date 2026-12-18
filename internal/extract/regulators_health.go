@@ -112,7 +112,7 @@ func FormatRegulatorsHealthTextDoc(mode, rawBody string, params map[string]strin
 	}
 	switch mode {
 	case "everycrs_csv":
-		// Migrated to the everycrsreport adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// Migrated to the everycrsreport adapter's dslV2 spec (line readers). The mode name
 		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
 		return formatAdapterDSLV2CompanionText("everycrsreport", "/reports.csv", rawBody, origURL)
 	case "cms_hpt_txt":

@@ -149,7 +149,7 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("ror twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 P12 tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
+	// dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 XML tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
 	dblp := byID["dblp"]
 	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)

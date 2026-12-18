@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2LineReadersValidation runs the shared PRIMITIVES-RFC P11 line-reader case table (`delimited`,
+// TestDSLV2LineReadersValidation runs the shared line-reader case table (`delimited`,
 // `text.mode: lines | keyValue`, section `recordLimit`) through the Go spec validator.
 // hub/test/adapter-dsl-line-readers.test.ts runs the same table through the manifest compiler, so the two
 // validators must agree case by case, down to the rejection message (`error`).

@@ -557,7 +557,7 @@ func TestCyclingOEMsRegressionsAndPerfBudget(t *testing.T) {
 }
 
 // cyclingOEMsCPSCTwinFormat formats a SaferProducts REST payload through the cpsc-ebike-incidents
-// dsl:2 twin route (P4 `each` migration of the former cpsc_ebike_incidents_json Go formatter).
+// dsl:2 twin route (`each` migration of the former cpsc_ebike_incidents_json Go formatter).
 func cyclingOEMsCPSCTwinFormat(t *testing.T, rawURL, payload string) (*DeclarativeFormattedDoc, bool) {
 	t.Helper()
 	tm, ok := ResolveDeclarativeTwinWithOptions(rawURL, DeclarativeResolveOptions{})

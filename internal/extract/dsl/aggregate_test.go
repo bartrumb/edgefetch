@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestEvalAggregate covers the PRIMITIVES-RFC P9 `max` / `min` list aggregation for every `type`.
+// TestEvalAggregate covers the `max` / `min` list aggregation for every `type`.
 func TestEvalAggregate(t *testing.T) {
 	num := func(s string) any { return json.Number(s) }
 	cases := []struct {

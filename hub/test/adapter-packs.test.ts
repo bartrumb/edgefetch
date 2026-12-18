@@ -1,17 +1,17 @@
 /**
- * Phase 3 Signed, Versioned Adapter Packs Suite (`docs/adapters/PACKS-RFC.md`).
+ * Signed, Versioned Adapter Packs Suite (`docs/adapters/DSL.md`).
  *
  * Exercises:
  *  1. Shared cross-language `internal/packverify/testdata/pack_vectors.json` (identical byte-for-byte fixture executed
  *     in Go `internal/packverify/packverify_test.go` AND here via WebCrypto Ed25519 + SHA-256 + bounded `<= 8 MiB`
  *     `DecompressionStream('gzip')` + WASM `LoadVerifiedAdapterPackJSON`):
  *       `valid`, `tampered`, `expired`, `wrong_kid`, `oversized`, `rollback`.
- *  2. Strictly DARK default sequencing (`PACKS-RFC` §1): empty production key ring (`PRODUCTION_PACK_KEYS`), zero R2 or
+ *  2. Strictly DARK default sequencing: empty production key ring (`PRODUCTION_PACK_KEYS`), zero R2 or
  *     HTTP reads when `EDGEFETCH_ENABLE_REMOTE_PACKS` is unset/`false`, and immediate kill-switch fallback to baseline.
  *  3. Malicious prompt-injection & literal-cap template packs rejected (`rejected_prompt_injection`).
  *  4. All 5 narrow-only baseline-loosening packs rejected (`rejected_widens_baseline`).
  *  5. Silent host match-capture hijack rejected (`rejected_unapproved_host_match_change`), approved diff accepted.
- *  6. Two-State Expiry Rule (`PACKS-RFC` §5.1): expired candidate pack rejected (`rejected_expired`); already-active pack
+ *  6. Two-State Expiry Rule: expired candidate pack rejected (`rejected_expired`); already-active pack
  *     passing `expiresAt` later keeps serving with zero cliff outage while reporting `packExpired: true` + alert, and
  *     `GET /health` makes 0 WASM calls.
  *  7. First-class `packSeq` (`0` on baseline, active `packSeq` + `adapter_pack` trace step + `edgefetch.pack_seq` OTel
@@ -772,7 +772,7 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
       'OTLP spans must carry edgefetch.pack_seq=1042',
     );
 
-    // D. Two-State Expiry Rule (`PACKS-RFC` §5.1):
+    // D. Two-State Expiry Rule:
     // Advance clock past `2027-03-02T06:00:00Z` -> active pack 1042 MUST KEEP SERVING (`packSeq: 1042`)
     // while reporting `packExpired: true` + `adapter_pack_expired` alert!
     const alerts: Array<{ packSeq: number; alertEvent: string }> = [];
@@ -898,7 +898,7 @@ test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-
   }
 });
 
-test('PACKS-6: Shared route spec (PRIMITIVES-RFC P35) packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
+test('PACKS-6: Shared route spec packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
   const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);

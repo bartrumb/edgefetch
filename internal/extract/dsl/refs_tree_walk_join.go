@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// bounds for relational `source.json.resolveRefs`, recursive `collections[].treeWalk`, collection `join`, `urlQuery`
+// Bounds for relational `source.json.resolveRefs`, recursive `collections[].treeWalk`, collection `join`, `urlQuery`
 // scalar step, and scoped `selectAll` `dlKv` / `cssAllAttr` field readers.
 const (
 	MaxResolveRefs     = 4

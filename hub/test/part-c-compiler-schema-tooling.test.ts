@@ -22,7 +22,7 @@ function sha256Hex(buf: Buffer | string): string {
 function isPureDataTwinManifestRoute(m: Record<string, any>, r: Record<string, any>): boolean {
   if (r.uses) return false;
   if (r.dslV2) return true;
-  // PRIMITIVES-RFC P35: a route without extract / dslV2 / uses inherits the manifest's shared top-level dslV2.
+  // A route without extract / dslV2 / uses inherits the manifest's shared top-level dslV2.
   if (manifestSharesRouteDslV2(m) && routeInheritsSharedDslV2(r)) return true;
   const ext = r.extract;
   if (!ext) return false;

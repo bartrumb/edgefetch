@@ -259,7 +259,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				return nil, false
 			}
 		}
-		// PRIMITIVES-RFC P27: once requireVars hold, a blank `fallbackUnlessVars` var hands the page to the fallback.
+		// Once requireVars hold, a blank `fallbackUnlessVars` var hands the page to the fallback.
 		// requireVars is therefore a precondition of the whole chain below this spec.
 		for _, fbVar := range spec.Guard.FallbackUnlessVars {
 			if strings.TrimSpace(lookup(fbVar)) == "" {
@@ -330,7 +330,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 	}
 
-	// P5 (sections): a `collectLinkVars` item var that `join`s an `each` or a `[*]` fan-out contributes each
+	// In sections, a `collectLinkVars` item var that `join`s an `each` or a `[*]` fan-out contributes each
 	// joined item as its own link, the same rule `linksVars` applies to top-level vars.
 	pushSectionLinkVar := func(itemVars map[string]VarSpec, lv string, rowLookupFn func(string) string) {
 		got := rowLookupFn(lv)
@@ -360,7 +360,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	totalPreLimitRows := 0
 	var lastEmittedRow map[string]any
 
-	// P6 `emptyRecordFields`: a collection-backed section that emits no rows contributes one fallback record.
+	// `emptyRecordFields`: a collection-backed section that emits no rows contributes one fallback record.
 	// The check runs when the next section starts (or after the last one), so every `continue` path is covered.
 	var pendingEmptyRecord map[string]string
 	pendingKeepEmpty := false
@@ -556,7 +556,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if sec.Reverse {
 			rawArr = ApplyReverse(rawArr)
 		}
-		// P23 `autoColumns.from: headerRow`: the first row labels the columns and is not a data row.
+		// `autoColumns.from: headerRow`: the first row labels the columns and is not a data row.
 		var headerRowObj map[string]any
 		if sec.AutoColumns != nil && sec.AutoColumns.From == AutoColumnsFromHeaderRow && len(rawArr) > 0 {
 			headerRowObj = rawArr[0]
@@ -611,7 +611,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		} else if lim <= 0 || lim > 500 {
 			lim = 500
 		}
-		// P20 `limitAfterRequire`: every row is evaluated and `limit` / `limitVar` caps the rows that pass requireItemVar.
+		// `limitAfterRequire`: every row is evaluated and `limit` / `limitVar` caps the rows that pass requireItemVar.
 		keepLimit := 0
 		keptRows := 0
 		if sec.LimitAfterRequire {
@@ -634,8 +634,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			}
 			sliced = rawArr[:scanLim]
 		}
-		// `rowNumberVar` (P20 extension): the 1-based ordinal of the rows this section keeps, i.e. the rows that
-		// passed requireItemVar and the P20 limit, counted across groups. Set before cells, templates and records
+		// `rowNumberVar` (extension): the 1-based ordinal of the rows this section keeps, i.e. the rows that
+		// passed requireItemVar and the limit, counted across groups. Set before cells, templates and records
 		// read the row, after itemVars were evaluated (so itemVars never see it).
 		rowOrdinal := 0
 		numberRow := func(itemMap map[string]string) {
@@ -748,7 +748,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			return rows, len(rows)
 		}
 
-		// P7 `autoColumns`: the column keys and headers come from the rows (and an optional labels map).
+		// `autoColumns`: the column keys and headers come from the rows (and an optional labels map).
 		if sec.AutoColumns != nil {
 			ac := sec.AutoColumns
 			var tbl autoColumnsTable
@@ -763,13 +763,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				}
 				tbl = resolveAutoColumnsWithTuple(ac, rawArr, rootObj, docKeys, tupleColOrder[sec.ArrayPath])
 			}
-			// P23 `skipEmptyRows`: blank rows do not use a `limit` slot, so walk every row and stop at the limit.
+			// `skipEmptyRows`: blank rows do not use a `limit` slot, so walk every row and stop at the limit.
 			rowSrc := sliced
 			if ac.SkipEmptyRows {
 				rowSrc = rawArr
 			}
 			var rows [][]string
-			acRecords := 0 // P11 `recordLimit` (also on autoColumns tables)
+			acRecords := 0 // `recordLimit` (also on autoColumns tables)
 			if len(tbl.keys) > 0 {
 				for i, itemObj := range rowSrc {
 					if ac.SkipEmptyRows && len(rows) >= lim {
@@ -1701,7 +1701,7 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 				totalVal = len(arr)
 			}
 		} else if s := strings.TrimSpace(lookup(pag.TotalVar)); s != "" {
-			// PRIMITIVES-RFC P2: a computed total (e.g. `math max` over a meta total and `lenOf`).
+			// A computed total (e.g. `math max` over a meta total and `lenOf`).
 			totalVal = s
 		}
 		if tf, ok := ValueToFloat(totalVal); ok && tf >= 0 && !math.IsInf(tf, 0) {
@@ -1727,7 +1727,7 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		doc.Total = &tot
 		trunc := tot > ret || forceTrunc
 		if pag.PageSize > 0 {
-			// PRIMITIVES-RFC P21: truncated means the total exceeds what one page can hold (or truncatedVar is set).
+			// Truncated means the total exceeds what one page can hold (or truncatedVar is set).
 			trunc = tot > pag.PageSize || ret > pag.PageSize || forceTrunc
 		}
 		if trunc || !pag.OmitFalseTruncated {
@@ -1741,7 +1741,7 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		doc.Truncated = nil
 	}
 	if pag.TotalOnly {
-		// PRIMITIVES-RFC P9 enabling option: a page that knows its total but reports no returned count
+		// A page that knows its total but reports no returned count
 		// (and so no truncation). ValidatePagination rejects the returned/truncation options alongside it.
 		doc.Returned = nil
 		doc.Truncated = nil

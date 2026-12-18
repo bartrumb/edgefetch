@@ -2,7 +2,7 @@ package dsl
 
 import "strings"
 
-// ── PRIMITIVES-RFC P22: `findArray` collection source ───────────────────────────────────────────
+// ── `findArray` collection source ───────────────────────────────────────────
 //
 // Job-board and listing APIs nest the same row array under different envelopes: `{"jobs": [...]}`,
 // `{"data": {"jobs": [...]}}`, `{"props": {"pageProps": {"jobBoard": {"positions": [...]}}}}`. `findArray`
@@ -19,7 +19,7 @@ import "strings"
 // twice (the second visit could only fail again). Each JSON node is visited at most once, so the cost is
 // linear in the document.
 
-// FindArraySpec configures the P22 `findArray` source.
+// FindArraySpec configures the `findArray` source.
 type FindArraySpec struct {
 	Keys     []string `json:"keys"`
 	Descend  []string `json:"descend,omitempty"`
@@ -27,7 +27,7 @@ type FindArraySpec struct {
 	MaxDepth int      `json:"maxDepth,omitempty"`
 }
 
-// P22 bounds.
+// `findArray` bounds.
 const (
 	// MaxFindArrayDepth caps how deep `findArray` searches (and is the default depth).
 	MaxFindArrayDepth = 8

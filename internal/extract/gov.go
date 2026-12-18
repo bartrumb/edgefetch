@@ -63,7 +63,7 @@ func FormatGovJSONDoc(mode string, raw []byte, params map[string]string, origURL
 		return nil, false
 	}
 	if mode == "opengov_json" {
-		// Migrated to the opengov-portals adapter's dslV2 spec (PRIMITIVES-RFC P6). The mode name stays so packs and
+		// Migrated to the opengov-portals adapter's dslV2 spec. The mode name stays so packs and
 		// manifests that still say `uses: legacy/opengov_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("opengov-portals", trimmed, origURL)
 	}

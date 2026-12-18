@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// PRIMITIVES-RFC P5: negative indices, `[*]` fan-out, and the `*` map-key segment.
+// Negative indices, `[*]` fan-out, and the `*` map-key segment.
 
 func decodeP5(t *testing.T, raw string) any {
 	t.Helper()

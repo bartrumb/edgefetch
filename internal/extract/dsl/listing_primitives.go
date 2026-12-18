@@ -1,11 +1,11 @@
 package dsl
 
-// PRIMITIVES-RFC P19-P22 listing primitives: shared validation messages and rules.
+// Listing primitives: shared validation messages and rules.
 //
-//   - P19 `caseInsensitive` on a condition leaf's `field` (ops_guards_text.go evalConditionLeaf)
-//   - P20 section `limitAfterRequire` (emitter.go), and its extension `rowNumberVar` (kept-row ordinal)
-//   - P21 `pagination.pageSize` (emitter.go applyPaginationMeta)
-//   - P22 `findArray` collection source (find_array.go)
+//   - `caseInsensitive` on a condition leaf's `field` (ops_guards_text.go evalConditionLeaf)
+//   - section `limitAfterRequire` (emitter.go), and its extension `rowNumberVar` (kept-row ordinal)
+//   - `pagination.pageSize` (emitter.go applyPaginationMeta)
+//   - `findArray` collection source (find_array.go)
 //
 // hub/scripts/adapter-schema-and-docs.mjs mirrors these rules; testdata/listing_primitives_validation_cases.json is
 // the case table both validators run.
@@ -47,7 +47,7 @@ const (
 	ListStyleErrItemTemplate = "requires itemTemplate"
 )
 
-// ValidateConditionCaseInsensitive reports the P19 rule for one condition leaf.
+// ValidateConditionCaseInsensitive reports the rule for one condition leaf.
 func ValidateConditionCaseInsensitive(c ConditionSpec) string {
 	if c.CaseInsensitive && c.Field == "" && len(c.Fields) == 0 {
 		return "caseInsensitive " + ConditionCaseInsensitiveErr
@@ -55,7 +55,7 @@ func ValidateConditionCaseInsensitive(c ConditionSpec) string {
 	return ""
 }
 
-// ValidateLimitAfterRequire reports the P20 rule for a section ("" when valid or unused).
+// ValidateLimitAfterRequire reports the rule for a section ("" when valid or unused).
 func ValidateLimitAfterRequire(sec SectionSpec) string {
 	if !sec.LimitAfterRequire {
 		return ""
@@ -123,7 +123,7 @@ func ValidateListStyle(sec SectionSpec) string {
 	return ""
 }
 
-// ValidatePageSize reports the P21 rule for pagination ("" when valid or unused).
+// ValidatePageSize reports the rule for pagination ("" when valid or unused).
 func ValidatePageSize(pg *PaginationSpec) string {
 	if pg == nil || pg.PageSize == 0 {
 		return ""

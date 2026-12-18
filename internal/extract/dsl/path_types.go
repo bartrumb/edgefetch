@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// MaxPathTypes caps the P30 `pathTypes` list (one entry per JSON type).
+// MaxPathTypes caps the `pathTypes` list (one entry per JSON type).
 const MaxPathTypes = 5
 
 // jsonTypeName names the JSON type of a decoded value: string, number, bool, array or object ("" for null and
@@ -26,7 +26,7 @@ func jsonTypeName(v any) string {
 	return ""
 }
 
-// jsonTypeListed reports whether v's JSON type is one of types (P30 `pathTypes`).
+// jsonTypeListed reports whether v's JSON type is one of types (`pathTypes`).
 func jsonTypeListed(v any, types []string) bool {
 	name := jsonTypeName(v)
 	if name == "" {
@@ -40,7 +40,7 @@ func jsonTypeListed(v any, types []string) bool {
 	return false
 }
 
-// ValidatePathTypes checks the P30 `pathTypes` list and returns "" or a short reason.
+// ValidatePathTypes checks the `pathTypes` list and returns "" or a short reason.
 func ValidatePathTypes(v VarSpec) string {
 	if len(v.PathTypes) == 0 {
 		return ""
@@ -51,7 +51,7 @@ func ValidatePathTypes(v VarSpec) string {
 	return validateJSONTypeList("pathTypes", v.PathTypes)
 }
 
-// validateJSONTypeList checks a P30 type-name list (`pathTypes`, P3 `fieldTypes`): at most MaxPathTypes
+// validateJSONTypeList checks a type-name list (`pathTypes`, `fieldTypes`): at most MaxPathTypes
 // entries, each one of string, number, bool, array or object, without repeats.
 func validateJSONTypeList(name string, types []string) string {
 	if len(types) > MaxPathTypes {
@@ -72,7 +72,7 @@ func validateJSONTypeList(name string, types []string) string {
 	return ""
 }
 
-// ValidateConditionFieldTypes checks the P3 `fieldTypes` option on a condition leaf ("" when valid or unused).
+// ValidateConditionFieldTypes checks the `fieldTypes` option on a condition leaf ("" when valid or unused).
 func ValidateConditionFieldTypes(c ConditionSpec) string {
 	if len(c.FieldTypes) == 0 {
 		return ""

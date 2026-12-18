@@ -26,7 +26,7 @@ func FormatFinraESPNJSONDoc(mode string, raw []byte, params map[string]string, o
 		return formatAdapterDSLV2CompanionJSON("ncaa-espn", raw, origURL)
 	}
 	if mode == "finra_brokercheck_json" {
-		// All three finra-brokercheck twin routes inherit one shared pure-data dslV2 spec (`parseJsonFields`, P35).
+		// All three finra-brokercheck twin routes inherit one shared pure-data dslV2 spec (`parseJsonFields`).
 		return formatAdapterDSLV2CompanionJSONParams("finra-brokercheck", raw, origURL, params)
 	}
 	return nil, false

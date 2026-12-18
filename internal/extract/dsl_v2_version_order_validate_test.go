@@ -12,7 +12,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2VersionOrderValidation runs the shared PRIMITIVES-RFC P9 case table (`sort` keys incl.
+// TestDSLV2VersionOrderValidation runs the shared case table (`sort` keys incl.
 // `type: version`, collection `scalarRows`, the `prerelease` condition op and `pagination.totalOnly`) through
 // the Go spec validator. hub/test/adapter-dsl-version-order.test.ts runs the same table through the manifest
 // compiler, so the two validators must agree case by case, down to the rejection message (`error`).
@@ -56,7 +56,7 @@ func TestDSLV2VersionOrderValidation(t *testing.T) {
 	}
 }
 
-// TestDSLV2VersionOrderSchemaAndCompilerAgree pins the JS sort types and P9 bounds to the Go ones.
+// TestDSLV2VersionOrderSchemaAndCompilerAgree pins the JS sort types and bounds to the Go ones.
 func TestDSLV2VersionOrderSchemaAndCompilerAgree(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))
 	if err != nil {

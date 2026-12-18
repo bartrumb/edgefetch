@@ -56,7 +56,7 @@ func IsSecurityIntelJSONMode(mode string) bool {
 		"cert_transparency_json",
 		"rdap_bootstrap_json",
 		"rdap_json",
-		"bgp_asn_ripe_json": // runs the bgp-asn adapter's dslV2 route (PRIMITIVES-RFC P1)
+		"bgp_asn_ripe_json": // runs the bgp-asn adapter's dslV2 route
 		return true
 	default:
 		return false
@@ -96,11 +96,11 @@ func FormatSecurityIntelJSONDoc(mode string, raw []byte, params map[string]strin
 		return nil, false
 	}
 	if mode == "bgp_asn_ripe_json" {
-		// Migrated to the bgp-asn adapter's dslV2 spec (PRIMITIVES-RFC P1). The mode name stays so packs and
+		// Migrated to the bgp-asn adapter's dslV2 spec. The mode name stays so packs and
 		// manifests that still say `uses: legacy/bgp_asn_ripe_json` (the frozen pack baseline) keep validating.
 		return formatAdapterDSLV2CompanionJSON("bgp-asn", trimmed, origURL)
 	}
-	// These modes run their adapters' dslV2 twin routes (PRIMITIVES-RFC P10 policy keeps the names compiled in for
+	// These modes run their adapters' dslV2 twin routes (the names stay compiled in for
 	// packs and manifests that still say `uses: legacy/<mode>`).
 	switch mode {
 	case "cisa_kev_json":
@@ -110,7 +110,7 @@ func FormatSecurityIntelJSONDoc(mode string, raw []byte, params map[string]strin
 	case "cert_transparency_json":
 		return formatAdapterDSLV2CompanionJSON("certificate-transparency", trimmed, origURL)
 	case "mitre_cwe_json":
-		// Migrated to the mitre-cwe-capec adapter's dslV2 spec (P10 variants + P7 pagination.returnedVar).
+		// Migrated to the mitre-cwe-capec adapter's dslV2 spec (variants + pagination.returnedVar).
 		return formatAdapterDSLV2CompanionJSON("mitre-cwe-capec", trimmed, origURL)
 	case "vendor_csaf_json":
 		// developer/vendor-csaf is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
@@ -141,7 +141,7 @@ func FormatSecurityIntelTextDoc(mode, rawBody string, params map[string]string, 
 	}
 	switch mode {
 	case "cisa_kev_csv":
-		// Migrated to the cisa-kev adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// Migrated to the cisa-kev adapter's dslV2 spec (line readers). The mode name
 		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
 		// cisa-kev has two dslV2 routes (JSON feed and CSV), so pick the CSV one by path.
 		return formatAdapterDSLV2CompanionText("cisa-kev", "/sites/default/files/csv/known_exploited_vulnerabilities.csv", rawBody, origURL)
@@ -150,7 +150,7 @@ func FormatSecurityIntelTextDoc(mode, rawBody string, params map[string]string, 
 	case "exploit_db_csv":
 		return formatAdapterDSLV2CompanionText("exploit-db", "", rawBody, origURL)
 	case "cisa_advisories_rss":
-		// Migrated to the adapters' RSS dslV2 routes (PRIMITIVES-RFC P14 findAll for the CVE list).
+		// Migrated to the adapters' RSS dslV2 routes (findAll for the CVE list).
 		return formatAdapterDSLV2XMLRoute("cisa-advisories-ics", []byte(rawBody), origURL)
 	case "exploit_db_rss":
 		return formatAdapterDSLV2XMLRoute("exploit-db", []byte(rawBody), origURL)

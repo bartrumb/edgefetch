@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// ── PRIMITIVES-RFC P9: version ordering (`sort.type: version`) and the `prerelease` condition op ──
+// ── version ordering (`sort.type: version`) and the `prerelease` condition op ──
 //
 // A version is, after trimming:
 //
@@ -36,7 +36,7 @@ import (
 // parseable versions always come before values that do not parse, in both directions, and values that
 // do not parse keep their input order (like `type: num`).
 
-// PRIMITIVES-RFC P9 bounds. hub/test/adapter-dsl-version-order.test.ts pins the hub copies.
+// Bounds. hub/test/adapter-dsl-version-order.test.ts pins the hub copies.
 const (
 	MaxVersionBytes        = 256 // trimmed input; longer values do not parse
 	MaxVersionSegments     = 16  // numeric core segments
@@ -56,7 +56,7 @@ var versionPrereleaseWords = map[string]bool{
 	"experimental": true, "unstable": true,
 }
 
-// ParsedVersion is a parsed P9 version. The zero value (OK false) is a value that does not parse.
+// ParsedVersion is the result of ParseVersion. The zero value (OK false) is a value that does not parse.
 type ParsedVersion struct {
 	OK   bool
 	core []string // numeric segments with leading zeros stripped ("" is zero)
@@ -72,7 +72,7 @@ func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 func isASCIILetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
-// ParseVersion parses s by the P9 grammar in linear time.
+// ParseVersion parses s in linear time.
 func ParseVersion(s string) ParsedVersion {
 	s = strings.TrimSpace(s)
 	if s == "" || len(s) > MaxVersionBytes {
@@ -160,7 +160,7 @@ func ParseVersion(s string) ParsedVersion {
 	return out
 }
 
-// IsPrereleaseVersion reports whether s parses as a P9 version with a pre-release tag. Values that do not
+// IsPrereleaseVersion reports whether s parses as a version with a pre-release tag. Values that do not
 // parse are not pre-releases.
 func IsPrereleaseVersion(s string) bool { return ParseVersion(s).Prerelease() }
 
@@ -317,7 +317,7 @@ func ValidateSortKeys(keys []SortKeySpec) string {
 	return ""
 }
 
-// ValidatePagination checks the P11 `truncatedVar` bound and the P9 `totalOnly` option ("" when valid or unused). It mirrors
+// ValidatePagination checks the `truncatedVar` bound and the `totalOnly` option ("" when valid or unused). It mirrors
 // validatePaginationV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidatePagination(pg *PaginationSpec) string {
 	if pg == nil {

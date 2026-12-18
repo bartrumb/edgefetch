@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLAutoColumns drives PRIMITIVES-RFC P7 `autoColumns` with arbitrary JSON bodies and specs. Every spec the
+// FuzzDSLAutoColumns drives `autoColumns` with arbitrary JSON bodies and specs. Every spec the
 // validator accepts runs over every body. Invariants: no panic; deterministic Markdown and records (key order
 // never depends on map iteration); a table never wider than `maxCols` (<= MaxAutoColumns); records never wider
 // than their cap; valid UTF-8 output.
@@ -20,7 +20,7 @@ func FuzzDSLAutoColumns(f *testing.F) {
 		{`{"data":[]}`, `{"from":"firstRowKeys"}`},
 		{`{"data":{"a":1}}`, `{"from":"firstRowKeys","maxCols":32}`},
 		{`[{"a":1}]`, `{"from":"firstRowKeys"}`},
-		// PRIMITIVES-RFC P23 headerRow / headerFallback / skipEmptyRows.
+		// headerRow / headerFallback / skipEmptyRows.
 		{`{"data":[{"col0":"Name","col1":"","col2":"<i>Score</i>"},{"col0":"a","col2":"1"},{"col0":"","col1":""},{"col1":"|"}]}`, `{"from":"headerRow","maxCols":2,"headerFallback":"Col {n}","skipEmptyRows":true}`},
 		{`{"data":[{"col0":"H"}]}`, `{"from":"headerRow","headerFallback":"{n}{n}","cellMaxChars":1}`},
 		{`{"data":[{"x":"no col keys"},{"x":"y"}]}`, `{"from":"headerRow","skipEmptyRows":true}`},

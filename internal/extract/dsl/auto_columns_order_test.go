@@ -76,7 +76,7 @@ func TestAutoColumnsDocumentOrderSingleObject(t *testing.T) {
 	}
 }
 
-// TestAutoColumnsRecordLimit covers P11 `recordLimit` on an autoColumns table with `records`: every row up to `limit`
+// TestAutoColumnsRecordLimit covers `recordLimit` on an autoColumns table with `records`: every row up to `limit`
 // renders and only the first recordLimit rows emit records.
 func TestAutoColumnsRecordLimit(t *testing.T) {
 	spec := autoColumnsSpec(t, `{"from": "firstRowKeys", "records": {"keys": "columns"}}`, `, "limit": 4, "recordLimit": 2`)

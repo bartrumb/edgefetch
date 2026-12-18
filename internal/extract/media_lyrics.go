@@ -40,7 +40,7 @@ func IsMediaLyricsJSONMode(mode string) bool {
 	case "tmdb_json",
 		"tvmaze_json",
 		"musicbrainz_json",
-		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route (PRIMITIVES-RFC P1)
+		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route
 		"discogs_json",
 		"podcast_index_json",
 		"spotify_api_json", // runs the spotify-web-api adapter's api.spotify.com dslV2 route
@@ -114,7 +114,7 @@ func FormatMediaLyricsJSONDoc(mode string, raw []byte, params map[string]string,
 		return nil, false
 	}
 	if mode == "coverart_archive_json" {
-		// Migrated to the musicbrainz-coverart adapter's coverartarchive.org dslV2 route (PRIMITIVES-RFC P1). The mode
+		// Migrated to the musicbrainz-coverart adapter's coverartarchive.org dslV2 route. The mode
 		// name stays so packs and manifests that still say `uses: legacy/coverart_archive_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2HostRouteJSON("musicbrainz-coverart", "coverartarchive.org", trimmed, origURL)
 	}
@@ -143,7 +143,7 @@ func FormatMediaLyricsJSONDoc(mode string, raw []byte, params map[string]string,
 		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "ws.audioscrobbler.com", trimmed, origURL)
 	}
 	if mode == "setlist_fm_json" {
-		// Migrated to the setlist-lastfm adapter's api.setlist.fm dslV2 route (songs are a P6 unnest numbered by the
+		// Migrated to the setlist-lastfm adapter's api.setlist.fm dslV2 route (songs are an unnest numbered by the
 		// section rowNumberVar). Its guard mirrors the media JSON error rules. The mode name stays for packs and manifests
 		// that still say `uses: legacy/setlist_fm_json`.
 		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "api.setlist.fm", trimmed, origURL)

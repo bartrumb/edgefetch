@@ -1789,7 +1789,7 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
 		rawArr, tupleCols = collectionSourceRowsWithTuple(rootObj, cp, hooks)
 	} else if cp.FindArray != nil {
-		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive) // PRIMITIVES-RFC P22
+		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive)
 	} else if cp.TreeWalk != nil {
 		emitStopCap := 0
 		if cp.Limit > 0 && !cp.KeepLast && len(cp.Unnest) == 0 && len(cp.Concat) == 0 && cp.Join == nil &&
@@ -2099,8 +2099,8 @@ func convertHTMLScalarToMarkdown(s, origURL string, opts ExecuteOptions) string 
 	return stripTagsInlineLinear(stripScriptsStylesNoscriptLinear(s))
 }
 
-// varKeepsFanOutList reports whether a var consumes a P5 `[*]` fan-out as the whole list: `join`
-// (and `linksVars` over such a var), P4 `each`, and the list aggregations `count`, `sum`, `max` and `min`.
+// varKeepsFanOutList reports whether a var consumes a `[*]` fan-out as the whole list: `join`
+// (and `linksVars` over such a var), `each`, and the list aggregations `count`, `sum`, `max` and `min`.
 // Every other var takes the first non-empty fan-out value.
 func varKeepsFanOutList(spec VarSpec) bool {
 	if spec.Join != "" || spec.Each != nil || spec.PreferWhere != nil {
@@ -2128,7 +2128,7 @@ func varStepsTakeRawValue(spec VarSpec) bool {
 	}
 }
 
-// varHasFanOutPath reports whether any of the var's `paths` contains a P5 `[*]` fan-out.
+// varHasFanOutPath reports whether any of the var's `paths` contains a `[*]` fan-out.
 func varHasFanOutPath(spec VarSpec) bool {
 	for _, p := range spec.Paths {
 		if PathHasFanOut(p) {
@@ -2570,7 +2570,7 @@ func evalStage2Var(
 		}
 	} else {
 		// 1. Standard JSON/Map paths (when Steps begins with non-scalar ops like parseJson/count/sum, pass raw value directly!)
-		// selectValue renders one selected raw value: P4 `each` maps it per element, otherwise the
+		// selectValue renders one selected raw value: `each` maps it per element, otherwise the
 		// classic array/scalar projection in formatExtractedValue applies.
 		selectValue := func(raw any, fs VarSpec) string {
 			if spec.Each != nil {

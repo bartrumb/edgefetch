@@ -13,7 +13,7 @@ import (
 
 // TestSharedRouteSpecValidationCases runs the case table the hub compiler also runs
 // (hub/test/adapter-shared-route-spec.test.ts), so both sides accept and reject the same manifests with the
-// same message, and pins which routes inherit the shared spec (PRIMITIVES-RFC P35).
+// same message, and pins which routes inherit the shared spec.
 func TestSharedRouteSpecValidationCases(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "shared_route_spec_validation_cases.json"))
 	if err != nil {
@@ -254,7 +254,7 @@ func sharedSpecCapManifest(nRoutes, nVariants int, label, branch string, shared 
 		`"domains":["api.cap-case.example"],"exampleUrls":["https://api.cap-case.example/r0/1"],"dsl":2,%s"routes":[%s]}`, top, strings.Join(routes, ",")))
 }
 
-// expandedPackLiteralBytes is the pre-P35 count: every route's spec scanned with its defaults merged into every branch.
+// expandedPackLiteralBytes is the size without sharing: every route's spec scanned with its defaults merged into every branch.
 func expandedPackLiteralBytes(t testing.TB, m *DeclarativeAdapterManifest) int {
 	t.Helper()
 	sc := &packTemplateScanner{manifestID: m.ID}

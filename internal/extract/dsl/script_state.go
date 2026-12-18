@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P25 (`source.html.jsonLd`) and P26 (`source.html.jsObjects`) bounds.
+// Bounds of `source.html.jsonLd` and `source.html.jsObjects`.
 const (
 	// MaxJSONLdSpecs caps the named jsonLd entries of one HTML source.
 	MaxJSONLdSpecs = 4
@@ -43,7 +43,7 @@ const (
 	MaxNuxtDataDerefDepth  = 4
 )
 
-// readJSONLdNamed evaluates one P25 entry: every visited node whose `@type` contains a wanted type, in visit order.
+// readJSONLdNamed evaluates one entry: every visited node whose `@type` contains a wanted type, in visit order.
 // It returns an empty (non-nil) slice when nothing matches, so `lenOf` / `count` read 0.
 func readJSONLdNamed(body string, spec HTMLJSONLdSpec) []any {
 	capNodes := spec.MaxNodes
@@ -384,7 +384,7 @@ func balancedDelimEnd(src string, open int, openCh, closeCh byte, maxBytes int) 
 	return -1
 }
 
-// ValidateHTMLScriptState holds the compile-time rules for P25 `jsonLd` and P26 `jsObjects` (mirrored in
+// ValidateHTMLScriptState holds the compile-time rules for `jsonLd` and `jsObjects` (mirrored in
 // hub/scripts/adapter-schema-and-docs.mjs). scope names the spec for error messages.
 func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 	if hs == nil {

@@ -75,7 +75,7 @@ func FormatFinanceJSONDoc(mode string, raw []byte, params map[string]string, ori
 		return formatAdapterDSLV2CompanionJSONParams("nasdaq-data-link", trimmed, origURL, params)
 	}
 	if mode == "ffiec_cdr_json" {
-		// finance/ffiec-cdr twin routes share one P35 pure-data dslV2 spec.
+		// finance/ffiec-cdr twin routes share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSONParams("ffiec-cdr", trimmed, origURL, params)
 	}
 	if mode == "sec_xbrl_frames_json" && trimmed[0] == '{' && len(trimmed) > 65_536 {

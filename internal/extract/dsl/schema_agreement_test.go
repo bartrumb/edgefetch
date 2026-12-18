@@ -30,7 +30,7 @@ func sortedCopy(in []string) []string {
 	return out
 }
 
-// TestDSLV2EachSchemaAndCompilerAgree keeps the P4 `each` rule lists in the hub schema generator
+// TestDSLV2EachSchemaAndCompilerAgree keeps the `each` rule lists in the hub schema generator
 // (validateEachSpecV2) in lockstep with ValidateEachSpec.
 func TestDSLV2EachSchemaAndCompilerAgree(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))

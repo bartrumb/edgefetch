@@ -40,7 +40,7 @@ type LazySpec struct {
 }
 
 // AsAuthored returns a copy of a raw-backed spec whose MarshalJSON emits the recorded JSON instead of re-encoding the
-// decoded spec. Decoding merges P10 `defaults` into the spec body, every `variants[].extract` and the `fallback`, so a
+// decoded spec. Decoding merges `defaults` into the spec body, every `variants[].extract` and the `fallback`, so a
 // re-encoded spec carries one copy of `defaults` per branch (transitland-gtfs: 10 KB authored, 62 KB re-encoded).
 // Decoding the authored JSON resolves the same `defaults` again, so the copy validates and runs identically. Only the
 // WASM validate_manifest reply uses it; pack signing and every other encoder keep the decoded form. A nil or pinned

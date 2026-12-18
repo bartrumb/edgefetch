@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-// PRIMITIVES-RFC P2 scalar step family: `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`.
+// Scalar step family: `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`.
 //
 // All four are pure strings / strconv / net/url / RE2 (linear time, no backtracking). None loops over its
 // own output, and the 16-step pipeline cap and the 64 KiB scalar output cap still apply.
@@ -64,7 +64,7 @@ func compileStepRegex(pattern string, ignoreCase bool) (*regexp.Regexp, error) {
 	return re, nil
 }
 
-// ValidateScalarStep checks the compile-time bounds of a P2 / P8 step. Other ops return nil.
+// ValidateScalarStep checks the compile-time bounds of a step. Other ops return nil.
 // It is shared by the Go manifest validator; hub/scripts/adapter-schema-and-docs.mjs mirrors it.
 func ValidateScalarStep(st StepSpec) error {
 	switch st.Op {
@@ -177,7 +177,7 @@ func ValidateScalarStep(st StepSpec) error {
 	return nil
 }
 
-// PRIMITIVES-RFC P14 validation messages, shared with hub/scripts/adapter-schema-and-docs.mjs through
+// Validation messages, shared with hub/scripts/adapter-schema-and-docs.mjs through
 // testdata/small_primitives_validation_cases.json.
 const (
 	RegexFindAllErrLimit      = "must be 0..4096"
@@ -346,7 +346,7 @@ func evalTreeText(in any, st StepSpec, origURL string, opts ExecuteOptions) stri
 	return out
 }
 
-// evalRegexFindAll applies a P14 `regex` step with `mode: findAll`: it scans at most MaxMatches (default and
+// evalRegexFindAll applies a `regex` step with `mode: findAll`: it scans at most MaxMatches (default and
 // max MaxRegexReplacements) leftmost non-overlapping matches, takes capture `group`, applies `case`
 // (upper|lower), drops empty and (with `dedupe`) repeated strings, and keeps the first `limit` (0 = all).
 // The result is a list ([]any of string) that `join`, `count`, records and `each` consume. Inputs over
@@ -413,10 +413,10 @@ func evalRegexFindAll(in string, st StepSpec) []any {
 	return out
 }
 
-// untrustedSchemeRx matches the script-capable URL schemes the P17 `sanitizeUntrusted` step neutralizes.
+// untrustedSchemeRx matches the script-capable URL schemes the `sanitizeUntrusted` step neutralizes.
 var untrustedSchemeRx = regexp.MustCompile(`(?i)(?:javascript|vbscript|data|file|blob):`)
 
-// evalSanitizeUntrustedStep applies the PRIMITIVES-RFC P17 `sanitizeUntrusted` step to free text written by
+// evalSanitizeUntrustedStep applies the `sanitizeUntrusted` step to free text written by
 // third parties (social posts, newsletter bodies): strip invisible / smuggling characters, strip inline tags
 // when the text has `<`, unescape HTML entities when it has `&`, rewrite javascript:/vbscript:/data:/file:/blob:
 // to "blocked:", run the scraped-Markdown sanitizer (SanitizerHooks.SanitizeUntrustedMarkdown; without the
@@ -672,7 +672,7 @@ func lenOfValue(v any) string {
 	return ""
 }
 
-// PRIMITIVES-RFC P8: `checkDigit` validates a published identifier checksum. Spaces and hyphens are stripped;
+// `checkDigit` validates a published identifier checksum. Spaces and hyphens are stripped;
 // any other character that is not a digit (or the ISBN-10 / ISSN trailing `X`) rejects the value. A valid
 // value is returned compact (digits, upper-case `X`); `normalize: gtin14` left-pads a valid GTIN to 14
 // digits. An invalid or over-long value yields "".

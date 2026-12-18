@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P11 line readers: one bounded text source for non-JSON, non-HTML bodies.
+// Line readers: one bounded text source for non-JSON, non-HTML bodies.
 //
 //   - `source.kind: delimited` reads CSV / TSV through encoding/csv with header projection (key case, required
 //     headers, minimum width), comment lines, skipped descriptor rows, strict quote / field-count modes, a per-row
@@ -25,7 +25,7 @@ import (
 // utf8BOM is the byte order mark the readers strip from the start of a body.
 const utf8BOM = "\xef\xbb\xbf"
 
-// P11 bounds.
+// Line reader bounds.
 const (
 	// MaxTextLines caps the physical lines a `lines` / `keyValue` reader visits.
 	MaxTextLines = 5000
@@ -63,7 +63,7 @@ const (
 	MaxDelimitedScanRows = 100000
 )
 
-// LineReaderSpec configures `text.mode: lines` and `text.mode: keyValue` (PRIMITIVES-RFC P11).
+// LineReaderSpec configures `text.mode: lines` and `text.mode: keyValue`.
 type LineReaderSpec struct {
 	MaxLines        int             `json:"maxLines,omitempty"`        // physical lines read (<= MaxTextLines; default MaxTextLines)
 	CommentPrefixes []string        `json:"commentPrefixes,omitempty"` // lines starting with any of these are skipped
@@ -776,7 +776,7 @@ func validateLineReaderList(scope string, list []string, max int) string {
 	return ""
 }
 
-// ValidateLineReaderSource checks the P11 options of `source.delimited` and `source.text`. It returns "" when they
+// ValidateLineReaderSource checks the options of `source.delimited` and `source.text`. It returns "" when they
 // are valid or unused, else a message relative to the spec. The hub compiler (validateLineReaderSourceV2) returns
 // the same messages from the shared case table testdata/line_readers_validation_cases.json.
 func ValidateLineReaderSource(src SourceSpec) string {
@@ -957,7 +957,7 @@ func ValidateLineReaderSource(src SourceSpec) string {
 // MaxSectionRecordLimit bounds SectionSpec.RecordLimit (the emitter's section row cap).
 const MaxSectionRecordLimit = 500
 
-// ValidateSectionRecordLimit checks the P11 section `recordLimit` and returns an empty message when it is valid
+// ValidateSectionRecordLimit checks the section `recordLimit` and returns an empty message when it is valid
 // or unset. The hub mirror is validateSectionRecordLimitV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateSectionRecordLimit(sec SectionSpec) string {
 	if sec.RecordLimit == 0 {
@@ -967,7 +967,7 @@ func ValidateSectionRecordLimit(sec SectionSpec) string {
 		return fmt.Sprintf("recordLimit (%d) out of range 0..%d", sec.RecordLimit, MaxSectionRecordLimit)
 	}
 	columnsRecords := len(sec.Columns) > 0 && (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0)
-	// a P7 autoColumns table that emits `records` takes the same cap.
+	// An autoColumns table that emits `records` takes the same cap.
 	autoColumnsRecords := sec.AutoColumns != nil && sec.AutoColumns.Records != nil
 	if !columnsRecords && !autoColumnsRecords {
 		return "recordLimit requires columns with recordFields or recordTypes, or autoColumns with records"

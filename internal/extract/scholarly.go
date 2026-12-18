@@ -47,7 +47,7 @@ func IsScholarlyJSONMode(mode string) bool {
 		"ror_json",
 		"nasa_ads_json",
 		"nih_reporter_json",
-		"nsf_awards_json", // runs the nsf-awards adapter's dslV2 route (PRIMITIVES-RFC P3)
+		"nsf_awards_json", // runs the nsf-awards adapter's dslV2 route
 		"doe_osti_json",
 		"research_repo_pack_json": // runs the research-repo-pack adapter's shared dslV2 spec
 		return true
@@ -71,7 +71,7 @@ func FormatScholarlyJSONDoc(mode string, raw []byte, params map[string]string, o
 		return nil, false
 	}
 	if mode == "nsf_awards_json" {
-		// Migrated to the nsf-awards adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs and
+		// Migrated to the nsf-awards adapter's dslV2 spec. The mode name stays so packs and
 		// manifests that still say `uses: legacy/nsf_awards_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("nsf-awards", trimmed, origURL)
 	}
@@ -112,7 +112,7 @@ func FormatScholarlyTextDoc(mode, rawBody string, params map[string]string, orig
 		return nil, false
 	}
 	if mode == "dblp_xml" {
-		// Migrated to the dblp adapter's record-XML dslV2 route (PRIMITIVES-RFC P12 XML tree). The mode name stays so
+		// Migrated to the dblp adapter's record-XML dslV2 route (XML tree). The mode name stays so
 		// packs and manifests that still say `uses: legacy/dblp_xml` validate.
 		return formatAdapterDSLV2XMLRoute("dblp", []byte(rawBody), origURL)
 	}

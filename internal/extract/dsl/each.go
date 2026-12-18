@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// P4 per-element mapping (`VarSpec.Each`) bounds.
+// Per-element mapping (`VarSpec.Each`) bounds.
 const (
 	// MaxEachDepth is the deepest `each` nesting allowed (an `each` inside an `each`).
 	MaxEachDepth = 2
@@ -17,7 +17,7 @@ const (
 	EachScalarKey = "_value"
 	// EachEntryKey is the element-scope name an `eachEntries: true` object key is exposed under.
 	EachEntryKey = "_key"
-	// MaxEachVars caps the P28 element-local vars of one `each`.
+	// MaxEachVars caps the element-local vars of one `each`.
 	MaxEachVars = 16
 )
 
@@ -83,7 +83,7 @@ func eachElementLookup(scope map[string]any, outer func(string) string) func(str
 	}
 }
 
-// eachVarsLookup resolves P28 element-local vars: a name declared in vars is evaluated against the element scope
+// eachVarsLookup resolves element-local vars: a name declared in vars is evaluated against the element scope
 // (once per element, memoized), any other name falls through to base. A name met again while it is still being
 // evaluated (a reference cycle) resolves to "".
 func eachVarsLookup(scope map[string]any, vars map[string]VarSpec, base func(string) string, origURL string, opts ExecuteOptions) func(string) string {
@@ -124,7 +124,7 @@ func evalEachValue(raw any, spec VarSpec, outer func(string) string, origURL str
 	}
 	opts.eachDepth++
 
-	// PRIMITIVES-RFC P9 list aggregation: a first `max` / `min` step reduces the kept results to one, so the
+	// List aggregation: a first `max` / `min` step reduces the kept results to one, so the
 	// list is bounded by MaxAggregateItems rather than the join cap MaxEachItems.
 	agg := eachAggregateStep(spec)
 	maxItems := MaxEachItems

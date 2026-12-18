@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLJSObjects drives P26 `jsObjects` locators over arbitrary bodies. Invariants: no panic; every locator the
+// FuzzDSLJSObjects drives `jsObjects` locators over arbitrary bodies. Invariants: no panic; every locator the
 // validator accepts yields nil or an object; the result is deterministic and re-encodes as JSON; a body over
 // MaxHTMLBytes is never read past the cap.
 func FuzzDSLJSObjects(f *testing.F) {
@@ -56,7 +56,7 @@ func FuzzDSLJSObjects(f *testing.F) {
 	})
 }
 
-// FuzzDSLJSONLdNamed drives P25 `jsonLd` over arbitrary bodies and type lists. Invariants: no panic; the result is
+// FuzzDSLJSONLdNamed drives `jsonLd` over arbitrary bodies and type lists. Invariants: no panic; the result is
 // never nil; at most MaxJSONLdNodes nodes; every node is an object whose @type contains a wanted type.
 func FuzzDSLJSONLdNamed(f *testing.F) {
 	seeds := []struct{ body, types, contains string }{
@@ -105,7 +105,7 @@ func FuzzDSLJSONLdNamed(f *testing.F) {
 	})
 }
 
-// FuzzDSLElementVars drives P28 `eachVars`, P29 `plainField` and P30 `pathTypes` through Execute with arbitrary
+// FuzzDSLElementVars drives `eachVars`, `plainField` and `pathTypes` through Execute with arbitrary
 // JSON bodies and element-var specs. Invariants: no panic; deterministic; valid UTF-8 title.
 func FuzzDSLElementVars(f *testing.F) {
 	seeds := []struct{ body, eachVars string }{

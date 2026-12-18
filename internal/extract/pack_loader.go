@@ -26,7 +26,7 @@ import (
 // IMPORTANT: `internal/extract` MUST remain 100% free of `crypto/*` imports for WASM memory budget compliance.
 const DefaultEngineVersion = "2.9.3"
 
-// Hard size, DSL, and template literal bounds for signed adapter packs (`docs/adapters/PACKS-RFC.md`).
+// Hard size, DSL, and template literal bounds for signed adapter packs (`docs/adapters/DSL.md`).
 const (
 	MaxAdapterPackPayloadBytes  = 8 << 20  // 8 MiB uncompressed compiled.json cap
 	MaxAdapterPackEnvelopeBytes = 64 << 10 // 64 KiB .sig.json envelope cap (covers full pre-migration requiredFormatters list)
@@ -52,7 +52,7 @@ type ApprovedHostMatchChange struct {
 	NewAdapterID string `json:"newAdapterId"`
 }
 
-// PackEnvelope represents the signed `.sig.json` metadata accompanying a `compiled.json` adapter pack (`PACKS-RFC` §3).
+// PackEnvelope represents the signed `.sig.json` metadata accompanying a `compiled.json` adapter pack.
 type PackEnvelope struct {
 	SchemaVersion            int                       `json:"schemaVersion"`
 	PackVersion              string                    `json:"packVersion"`
@@ -81,7 +81,7 @@ type PackLoadResult struct {
 	HostMatchDiffs    []ApprovedHostMatchChange `json:"hostMatchDiffs,omitempty"`
 }
 
-// AdapterPackStatus reports the active adapter pack state and two-state expiry observability (`PACKS-RFC` §5).
+// AdapterPackStatus reports the active adapter pack state and two-state expiry observability.
 type AdapterPackStatus struct {
 	PackSeq            uint64 `json:"packSeq"`
 	PackVersion        string `json:"packVersion,omitempty"`
@@ -110,7 +110,7 @@ var (
 	highestSeenPackSeq uint64 // protected by packLoadMu (read via snapshot helper)
 
 	// packNarrowingBaselineOverride, when set, replaces the embedded compiled.json as the baseline for the
-	// narrow-only (§2.2) and match-capture (§2.4) gates. Test-only: it lets the frozen cross-language vectors in
+	// narrow-only and match-capture gates. Test-only: it lets the frozen cross-language vectors in
 	// internal/packverify/testdata activate without depending on the live adapter manifest.
 	packNarrowingBaselineOverride atomic.Pointer[declarativeRegistry]
 
@@ -184,7 +184,7 @@ func isRemotePacksKillSwitchActiveEnv() bool {
 }
 
 // IsRemoteAdapterPacksEnabled reports whether remote adapter pack fetching/syncing is enabled.
-// DARK DEFAULT (`PACKS-RFC` §1): returns false everywhere unless `EDGEFETCH_ENABLE_REMOTE_PACKS=true`
+// DARK DEFAULT: returns false everywhere unless `EDGEFETCH_ENABLE_REMOTE_PACKS=true`
 // AND `EDGEFETCH_DISABLE_REMOTE_PACKS` is not truthy (`1`/`true`/`yes`/`on`).
 func IsRemoteAdapterPacksEnabled(getenv func(string) string) bool {
 	if getenv == nil {
@@ -248,8 +248,8 @@ func ActiveAdapterPackSeq() uint64 {
 	return rec.env.PackSeq
 }
 
-// ActiveAdapterPackStatus returns the current adapter pack observability snapshot, applying the Two-State Expiry Rule
-// (`PACKS-RFC` §5.1): if an already-active pack passes `expiresAt`, it keeps serving (`PackSeq > 0`) with zero cliff
+// ActiveAdapterPackStatus returns the current adapter pack observability snapshot, applying the two-state expiry rule:
+// if an already-active pack passes `expiresAt`, it keeps serving (`PackSeq > 0`) with zero cliff
 // outage while reporting `PackExpired: true` and emitting `adapter_pack_expired` warning/alert once per packSeq.
 func ActiveAdapterPackStatus(now time.Time) AdapterPackStatus {
 	return ActiveAdapterPackStatusWithHooks(now, slog.Default(), nil)
@@ -407,7 +407,7 @@ func compareSemverDetailed(a, b parsedSemver) int {
 
 // LoadVerifiedAdapterPackJSON validates all runtime security, version, formatter, schema, narrow-only, template
 // prompt-injection, and host match-capture invariants on cryptographically verified compiled.json bytes, and
-// atomically swaps the active adapter registry on success (`docs/adapters/PACKS-RFC.md` §2 & §5).
+// atomically swaps the active adapter registry on success (`docs/adapters/DSL.md`).
 func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now time.Time) PackLoadResult {
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -470,7 +470,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_envelope", "maxDslVersion must be >= 1")
 	}
 
-	// 3. Two-State Time Window (`PACKS-RFC` §5.1):
+	// 3. Two-State Time Window:
 	//    - Reject candidate packs whose `issuedAt` is in the future beyond 5m clock-skew tolerance (`rejected_not_yet_valid`).
 	//    - NEVER activate an already-expired candidate pack (`rejected_expired`).
 	if now.Add(MaxPackIssuedAtClockSkew).Before(issuedAt) {
@@ -527,7 +527,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_manifest", err.Error())
 	}
 
-	// 7. Template Literal Cap & Prompt-Injection Guard (`ValidatePackTemplates`, `PACKS-RFC` §2.3)
+	// 7. Template Literal Cap & Prompt-Injection Guard (`ValidatePackTemplates`)
 	//    runs BEFORE `ValidateDeclarativeManifests` so prompt-injection literals report `rejected_prompt_injection`.
 	if err := ValidatePackTemplates(bundle.Manifests); err != nil {
 		return reject("rejected_prompt_injection", err.Error())
@@ -544,7 +544,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_manifest", err.Error())
 	}
 
-	// 9. Narrow-Only Policy Gate (`VerifyPackDoesNotWidenBaseline`, `PACKS-RFC` §2.2).
+	// 9. Narrow-Only Policy Gate (`VerifyPackDoesNotWidenBaseline`).
 	narrowReg := baseReg
 	if override := packNarrowingBaselineOverride.Load(); override != nil {
 		narrowReg = override
@@ -560,7 +560,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_manifest", regErr.Error())
 	}
 
-	// 10. Match-Capture Guard (`VerifyPackMatchCaptureDiff`, `PACKS-RFC` §2.4).
+	// 10. Match-Capture Guard (`VerifyPackMatchCaptureDiff`).
 	unapprovedDiffs, matchErr := verifyPackMatchCaptureDiffWithRegistries(narrowReg, candReg, env.ApprovedHostMatchChanges)
 	if matchErr != nil {
 		res := reject("rejected_unapproved_host_match_change", matchErr.Error())
@@ -1039,7 +1039,7 @@ func findUndeclaredPackFormatters(manifests []DeclarativeAdapterManifest, declar
 	return missing
 }
 
-// ── Gate 8: Narrow-Only Policy Gate (`VerifyPackDoesNotWidenBaseline`, `PACKS-RFC` §2.2) ────────
+// ── Gate 8: Narrow-Only Policy Gate (`VerifyPackDoesNotWidenBaseline`) ────────
 
 func authModeStrictnessRank(mode string) (int, bool) {
 	switch strings.TrimSpace(mode) {
@@ -1241,7 +1241,7 @@ func comparePolicyPair(scope string, base, cand *DeclarativeAdapterManifest, sam
 	return nil
 }
 
-// VerifyPackDoesNotWidenBaseline enforces `PACKS-RFC` §2.2: relative to the embedded baseline manifests,
+// VerifyPackDoesNotWidenBaseline checks that, relative to the embedded baseline manifests,
 // a candidate pack may only keep or tighten `min_interval_ms`, `max_concurrent`, `strict_robots`, `auth_mode`,
 // and `requires_page_key_opt_in` (including wildcard-to-exact host overrides, route-level twin policies, and dropped domains).
 func VerifyPackDoesNotWidenBaseline(baseline, candidate []DeclarativeAdapterManifest) error {
@@ -1345,7 +1345,7 @@ func VerifyPackDoesNotWidenBaseline(baseline, candidate []DeclarativeAdapterMani
 	return nil
 }
 
-// ── Gate 9: Template Literal Cap & Prompt-Injection Guard (`ValidatePackTemplates`, `PACKS-RFC` §2.3) ──
+// ── Gate 9: Template Literal Cap & Prompt-Injection Guard (`ValidatePackTemplates`) ──
 
 var packPromptInjectionPhrases = []string{
 	"ignore previous instruction",
@@ -2247,7 +2247,7 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 	return nil
 }
 
-// scanDSLV2Defaults scans the literals of a spec's `defaults` block (PRIMITIVES-RFC P10) once. Only an
+// scanDSLV2Defaults scans the literals of a spec's `defaults` block once. Only an
 // authored spec still has one; Spec.UnmarshalJSON merges it into the branches and clears it.
 func (sc *packTemplateScanner) scanDSLV2Defaults(scope string, d *dsl.DefaultsSpec) error {
 	if d == nil {
@@ -2383,10 +2383,10 @@ func (sc *packTemplateScanner) scanDSLV2Section(sScope string, sec dsl.SectionSp
 	return nil
 }
 
-// ValidatePackTemplates enforces `PACKS-RFC` §2.3 across every `dsl: 1` and `dsl: 2` manifest:
+// ValidatePackTemplates checks every `dsl: 1` and `dsl: 2` manifest:
 //  1. Each non-`{var}` literal segment <= 256 bytes and total literal template bytes per manifest <= 2,048 bytes.
-//     Bytes are counted as the manifest carries them: one `dslV2` spec shared by several routes (PRIMITIVES-RFC
-//     P35, or identical copies) counts once, and a P10 `defaults` block counts once, not once per branch. Repeated
+//     Bytes are counted as the manifest carries them: one `dslV2` spec shared by several routes
+//     (or identical copies) counts once, and a `defaults` block counts once, not once per branch. Repeated
 //     `{ref}`s of a pure-static var still count per extra reference.
 //  2. Rejects Unicode tag/bidi smuggling runes and instruction-like prompt-injection phrases across all templates,
 //     lookup values, literal replacements, headings, labels, and manifest metadata.
@@ -2435,7 +2435,7 @@ func scanPackManifestTemplates(m *DeclarativeAdapterManifest) (int, error) {
 		}
 	}
 	// The top-level dslV2 is either the single-route shorthand's spec or the spec that every route without its
-	// own extract/dslV2/uses inherits (shared route spec, PRIMITIVES-RFC P35). Either way it is one definition:
+	// own extract/dslV2/uses inherits (shared route spec). Either way it is one definition:
 	// it is scanned once, and routes that inherit it (or carry an identical copy) are not counted again.
 	if err := sc.scanLazySpecOnce("dslV2", m.DSLV2); err != nil {
 		return 0, err
@@ -2469,7 +2469,7 @@ func scanPackManifestTemplates(m *DeclarativeAdapterManifest) (int, error) {
 	return sc.totalLitByte, nil
 }
 
-// ── Gate 10: Match-Capture Guard (`VerifyPackMatchCaptureDiff`, `PACKS-RFC` §2.4) ────────────────
+// ── Gate 10: Match-Capture Guard (`VerifyPackMatchCaptureDiff`) ────────────────
 
 func probeHostForManifestDomain(rawDom string) string {
 	d := strings.ToLower(strings.TrimSpace(rawDom))
@@ -2743,7 +2743,7 @@ func DiffPackHostMatches(baseline, candidate []DeclarativeAdapterManifest) ([]Ap
 }
 
 // VerifyPackMatchCaptureDiff verifies that every `(host, oldAdapterId, newAdapterId)` change between baseline and
-// candidate manifests is explicitly listed in `approved` (`PACKS-RFC` §2.4).
+// candidate manifests is explicitly listed in `approved`.
 func VerifyPackMatchCaptureDiff(
 	baseline, candidate []DeclarativeAdapterManifest,
 	approved []ApprovedHostMatchChange,

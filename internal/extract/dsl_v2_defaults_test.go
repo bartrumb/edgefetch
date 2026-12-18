@@ -103,7 +103,7 @@ func TestValidateDSLV2DefaultsValidatesMergedBranches(t *testing.T) {
 }
 
 // TestLocatorCompanionModesUseAdapterDSL: the platform-companion modes run the same `dslV2` spec as the
-// adapter twin routes (the legacy Go locator formatters were deleted in the P10 migration).
+// adapter twin routes (the legacy Go locator formatters were deleted in the migration).
 func TestLocatorCompanionModesUseAdapterDSL(t *testing.T) {
 	for _, tc := range []struct{ mode, adapter, fixture string }{
 		{"stockist_locations", "stockist", "envelope.json"},

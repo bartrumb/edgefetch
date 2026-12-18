@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLRecordTypes drives typed record coercion (`recordTypes`, PRIMITIVES-RFC P1) and the Stage 3 record
+// FuzzDSLRecordTypes drives typed record coercion (`recordTypes`) and the Stage 3 record
 // backstop with arbitrary JSON values, types, and separators. Invariants: no panic, bounded arrays,
 // finite numbers only, valid UTF-8 strings with no raw `<`/newlines, and no executable URI schemes survive Stage 3.
 func FuzzDSLRecordTypes(f *testing.F) {

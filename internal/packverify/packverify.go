@@ -115,7 +115,7 @@ func HashApprovedHostMatchChanges(list []extract.ApprovedHostMatchChange) (strin
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// BuildCanonicalSigningInput constructs the exact ASCII preimage specified in `PACKS-RFC` §3:
+// BuildCanonicalSigningInput constructs the exact ASCII that an adapter pack signature covers:
 //
 //	edgefetch-adapter-pack-v1\n
 //	packSeq:<uint64>\n

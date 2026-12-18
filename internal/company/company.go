@@ -181,7 +181,7 @@ func cand(v, src string) [2]string { return [2]string{v, src} }
 //   - description, logo, socials: homepage JSON-LD first, homepage meta / links next, Wikidata last;
 //   - display name: Wikidata label, JSON-LD name, og:site_name, input name, SEC name, page title.
 //
-// Wikidata is used only when it is corroborated by the domain (P856) or no domain was given; SEC only when
+// Wikidata is used only when it is corroborated by the domain or no domain was given; SEC only when
 // its CIK equals the accepted Wikidata P5531; GitHub only when its blog domain, a homepage/JSON-LD link, or
 // Wikidata P2037 corroborates the login.
 func Merge(in MergeInput) Profile {

@@ -6,14 +6,14 @@ import (
 	"strings"
 )
 
-// ── PRIMITIVES-RFC P9 extension: `max` / `min` list aggregation ──
+// ── `max` / `min` list aggregation ──
 //
 // `{op: max, type: T}` and `{op: min, type: T}` reduce a list to its greatest or least element. They are list
 // aggregations like `count` and `sum`, and read their list the same way:
 //
-//   - as the first step of a var with `paths`, the raw selected value: an array, or a P5 `[*]` fan-out kept as the
+//   - as the first step of a var with `paths`, the raw selected value: an array, or a `[*]` fan-out kept as the
 //     whole list (varKeepsFanOutList). A lone scalar is a one-element list.
-//   - as the first step of a var with P4 `each`, the kept element results before any join. `limit` still counts
+//   - as the first step of a var with `each`, the kept element results before any join. `limit` still counts
 //     kept results; without it the list is bounded by MaxAggregateItems instead of MaxEachItems, because the output
 //     is one value. A var whose first step is `max` / `min` cannot set `join` or `itemWrap`.
 //   - at any later step, the current value: the list from `split` or `regex` `mode: findAll`, or a scalar as a
@@ -26,7 +26,7 @@ import (
 //   - `str` (the default): bytewise.
 //   - `num`: the element as a finite number (as `sort` `type: num`); other elements are skipped.
 //   - `date`: ParseNormalizedDate to the millisecond (as `sort` `type: date`); other elements are skipped.
-//   - `version`: P9 version precedence (CompareParsedVersions); elements that do not parse are skipped.
+//   - `version`: version precedence (CompareParsedVersions); elements that do not parse are skipped.
 //   - `semverCore`: the core-then-stability order below. It orders every string, so nothing is skipped.
 //
 // Each element is parsed once and the reduction is one pass, so a step is O(total element bytes).
@@ -43,12 +43,12 @@ import (
 //     segment by segment (a missing segment is 0, so "1.0" and "1.0.0" tie here), then a stable value ranks
 //     above a pre-release, then the texts compare bytewise. Two unparsed cores compare bytewise.
 //
-// semverCore is a total order, so `max` over a set does not depend on element order. Unlike P9 `version` it
+// semverCore is a total order, so `max` over a set does not depend on element order. Unlike `version` it
 // compares pre-release tags bytewise ("rc.10" < "rc.2"), keeps post-release qualifiers in the bytewise tie-break,
 // and caps the core at six segments. Use it to reproduce output that was defined by that order; prefer
 // `version` for new specs.
 
-// P9 list aggregation bounds.
+// List aggregation bounds.
 const (
 	// MaxAggregateItems caps the elements one `max` / `min` step reads.
 	MaxAggregateItems = MaxCollectionItems
@@ -72,7 +72,7 @@ const (
 	AggregateErrJoin     = `a var whose first step is max or min cannot set join or itemWrap`
 )
 
-// IsAggregateOp reports whether op is a P9 list aggregation step (`max` / `min`).
+// IsAggregateOp reports whether op is a list aggregation step (`max` / `min`).
 func IsAggregateOp(op string) bool { return op == "max" || op == "min" }
 
 // ValidateAggregateStep checks the `type` option ("" when valid). It runs for every step: `type` is rejected

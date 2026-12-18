@@ -336,7 +336,7 @@ func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
 	missingFmtEnvJSON, missingFmtPre := signClone(missingFmtEnv, "test-ef-pack-2026-q4", activePriv)
 
 	return PackVectorsFixture{
-		Notice:        "TEST-ONLY CROSS-LANGUAGE ADAPTER PACK VERIFICATION VECTORS — deterministic Ed25519 test keys only; NO production signing key exists (PACKS-RFC §1 & §3).",
+		Notice:        "TEST-ONLY CROSS-LANGUAGE ADAPTER PACK VERIFICATION VECTORS — deterministic Ed25519 test keys only; NO production signing key exists.",
 		Now:           "2026-12-15T12:00:00Z",
 		EngineVersion: packVectorEngineVersion,
 		TestKeys:      testKeys,
@@ -672,7 +672,7 @@ func TestDualSignatureKeyRotationAndRevokedKeyRejection(t *testing.T) {
 		t.Fatalf("BuildUnsignedPack: %v", err)
 	}
 
-	// Dual-sign with both old (revoked/retired) and new (active) keys (`PACKS-RFC` §6.1).
+	// Dual-sign with both old (revoked/retired) and new (active) keys.
 	if err := SignPackEnvelope(&env, "ef-old-retired", oldPriv); err != nil {
 		t.Fatalf("SignPackEnvelope(old): %v", err)
 	}

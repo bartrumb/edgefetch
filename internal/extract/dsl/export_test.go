@@ -35,7 +35,7 @@ func CheckWAFProbe(lowProbe64K string) bool {
 
 // collectionSourceRows resolves the `arrayPath` / `arrayPaths` (+ `asArray`, `scalarRows`, `tupleRows`) source: the first
 // candidate that yields at least one row wins. With a single legacy `arrayPath` and neither option this is
-// exactly the pre-P6 behaviour.
+// the plain rows.
 func collectionSourceRows(rootObj map[string]any, cp CollectionPipelineSpec) []map[string]any {
 	rows, _ := collectionSourceRowsWithTuple(rootObj, cp, nil)
 	return rows
@@ -71,14 +71,14 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 	return buildRecordWithOpts(fields, types, keepEmpty, lookup, obj, "", ExecuteOptions{})
 }
 
-// readJSObject evaluates one P26 entry: the object from the first locator that yields one, else nil.
+// readJSObject evaluates one entry: the object from the first locator that yields one, else nil.
 func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
 	spec.AllowArray = false
 	obj, _ := readJSValue(body, spec).(map[string]any)
 	return obj
 }
 
-// readJSValue evaluates one P26 entry: a map[string]any (or []any when spec.AllowArray is true) from the first
+// readJSValue evaluates one entry: a map[string]any (or []any when spec.AllowArray is true) from the first
 // locator that yields one, else nil.
 func readJSValue(body string, spec HTMLJSObjectSpec) any { return readJSValueWith(body, spec, nil) }
 
@@ -89,7 +89,7 @@ func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) 
 	return readJSValueIn(body, spec, jsLiteral)
 }
 
-// CompareVersions orders two strings by P9 precedence. Values that parse sort above values that do not;
+// CompareVersions orders two strings by precedence. Values that parse sort above values that do not;
 // two values that do not parse compare equal.
 func CompareVersions(a, b string) int {
 	pa, pb := ParseVersion(a), ParseVersion(b)

@@ -5997,7 +5997,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return formatAdapterDSLV2CompanionJSONParams("nuget-gallery", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode == "paylocity_feed" {
-		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route (PRIMITIVES-RFC P15).
+		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route.
 		return formatAdapterDSLV2CompanionJSONParams("ukg-paylocity-dover", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode != "" && isSiteToolJSONMode(ext.JSONMode) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P34 `toInt` step bounds.
+// `toInt` step bounds.
 const (
 	// MaxToIntInputBytes caps the value one toInt step reads; a longer value coerces to "".
 	MaxToIntInputBytes = 4096
@@ -47,7 +47,7 @@ func evalToIntStep(in string, st StepSpec) string {
 	return strconv.FormatInt(int64(t), 10)
 }
 
-// ValidateToIntStep checks a P34 step: mode must be "", "strict" or "truncate".
+// ValidateToIntStep checks a `toInt` step: mode must be "", "strict" or "truncate".
 func ValidateToIntStep(st StepSpec) string {
 	switch st.Mode {
 	case "", "strict", "truncate":

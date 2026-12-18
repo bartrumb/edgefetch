@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// PRIMITIVES-RFC P31 `cssRichText` field reader and P32 `selectAll.keepEmpty` bounds.
+// Bounds of the `cssRichText` field reader and `selectAll.keepEmpty`.
 const (
 	// MaxRichTextChars caps a cssRichText field's maxChars (UTF-16 code units), like the plainField step.
 	MaxRichTextChars = MaxPlainFieldChars
@@ -18,7 +18,7 @@ const (
 	MaxRichTextInputBytes = 512 << 10
 )
 
-// readRichTextField reads the P31 rich text of nd (or of its first descendant matching spec.Selector):
+// readRichTextField reads the rich text of nd (or of its first descendant matching spec.Selector):
 //
 //  1. the inner HTML, cut to MaxRichTextInputBytes and trimmed; blank reads "";
 //  2. when it holds a tag (`<` followed by an ASCII letter, `!` or `/`), the no-images HTML-to-Markdown
@@ -76,7 +76,7 @@ func hasHTMLTagProbe(s string) bool {
 	return false
 }
 
-// ValidateSelectAllRichText checks the P31 / P32 rules of one selectAll entry and returns "" or a short reason:
+// ValidateSelectAllRichText checks the rules of one selectAll entry and returns "" or a short reason:
 // a cssRichText field needs maxChars 1..MaxRichTextChars and no other reader on the same field, its selector must
 // be non-blank when set, and the entry's maxItems must be 1..MaxRichTextItems.
 func ValidateSelectAllRichText(sa HTMLSelectAllSpec) string {

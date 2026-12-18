@@ -1,11 +1,11 @@
 package extract
 
-// Shared route spec (PRIMITIVES-RFC P35).
+// Shared route spec.
 //
-// P10 `defaults` lets the branches of one spec share definitions. P35 lifts the same inheritance one level up:
+// `defaults` lets the branches of one spec share definitions. A shared route spec lifts the same inheritance one level up:
 // the routes of one manifest share one spec. A manifest that declares `routes[]` and a top-level `dslV2`, with no
 // single-route `match` / `twin` / `extract` / `uses`, holds that spec once. Every route that sets none of
-// `extract`, `dslV2` or `uses` inherits it whole, the way a P10 branch inherits a key it does not set. A route
+// `extract`, `dslV2` or `uses` inherits it whole, the way a branch inherits a key it does not set. A route
 // that sets its own `dslV2` (or `uses`, or `extract`) keeps it; nothing is merged field by field.
 //
 // Bounds: inheritance is one pointer per route, resolved once when the manifest is validated or registered. A
@@ -89,7 +89,7 @@ func resolveSharedRouteDSLV2(m *DeclarativeAdapterManifest) int {
 // idempotent, so the result validates and resolves again. m and its routes slices are not modified.
 //
 // Every remaining dslV2 spec (top-level, route and HTML route) is also handed back as authored (dsl.LazySpec
-// AsAuthored), so P10 `defaults` stay one block instead of one merged copy per variant. A six-variant route-level
+// AsAuthored), so `defaults` stay one block instead of one merged copy per variant. A six-variant route-level
 // spec re-encoded to 62 KB and pushed the full-bundle validate_manifest_set request past that budget.
 func SharedRouteDSLV2AsAuthored(m *DeclarativeAdapterManifest) *DeclarativeAdapterManifest {
 	if m == nil {

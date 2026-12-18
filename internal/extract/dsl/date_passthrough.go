@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// DateOutputISOPassThrough is the `formatDate` `output: isoPassThrough` mode (PRIMITIVES-RFC "Batch 19: formatDate
-// isoPassThrough"). It validates rather than reformats ISO values:
+// DateOutputISOPassThrough is the `formatDate` `output: isoPassThrough` mode.
+// It validates rather than reformats ISO values:
 //
 //   - A value with an ISO calendar-date prefix (`YYYY-MM-DD`, optionally followed by a `T` time with seconds,
 //     fraction and zone, or a space and `HH:MM[:SS]`) is kept byte for byte when the date is a real calendar day

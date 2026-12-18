@@ -1011,7 +1011,7 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 
 	switch ts.Mode {
 	case "lines", "keyValue":
-		// PRIMITIVES-RFC P11 (line_readers.go): rows for Stage 2, not a direct document.
+		// line_readers.go: rows for Stage 2, not a direct document.
 		return readLineSource(cleanRaw, ts.Mode, ts.Lines)
 
 	case "yaml_frontmatter_card":

@@ -40,13 +40,13 @@ func scalarJSSetEntries(t *testing.T, src []byte, re string) []string {
 }
 
 // TestDSLV2ScalarOpsSchemaAndCompilerAgree keeps the JS schema generator and the Go compiler in lockstep for the
-// PRIMITIVES-RFC P2 scalar ops: step op names, step / pagination keys, enums and numeric bounds.
+// scalar ops: step op names, step / pagination keys, enums and numeric bounds.
 func TestDSLV2ScalarOpsSchemaAndCompilerAgree(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))
 	if err != nil {
 		t.Fatalf("read schema generator: %v", err)
 	}
-	// 1. Every JS step op is accepted by the Go compiler, and the P2 ops are present.
+	// 1. Every JS step op is accepted by the Go compiler, and the scalar ops are present.
 	jsOps := scalarJSSetEntries(t, src, `export const DSL_V2_STEP_OPS = new Set\(\[([^\]]*)\]\)`)
 	for _, op := range jsOps {
 		err := validateDSLV2VarGo("t", dsl.VarSpec{Steps: []dsl.StepSpec{p2MinimalStep(op)}})
@@ -124,7 +124,7 @@ func TestDSLV2ScalarOpsSchemaAndCompilerAgree(t *testing.T) {
 	}
 }
 
-// TestValidateDSLV2ScalarOps: the Go compiler enforces the P2 bounds (bad specs never reach the runtime).
+// TestValidateDSLV2ScalarOps: the Go compiler enforces the bounds (bad specs never reach the runtime).
 func TestValidateDSLV2ScalarOps(t *testing.T) {
 	bad := []dsl.VarSpec{
 		{Steps: []dsl.StepSpec{{Op: "regex", Pattern: "(?=x)"}}},

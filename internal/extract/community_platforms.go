@@ -53,7 +53,7 @@ func FormatCommunityJSONDoc(mode string, raw []byte, params map[string]string, o
 		return formatAdapterDSLV2CompanionJSONParams("lemmy", payload, origURL, params)
 	}
 	if mode == "runsignup_json" {
-		// commerce-social/runsignup is 100% pure-data dslV2 (both twin routes inherit the shared P35 spec).
+		// commerce-social/runsignup is 100% pure-data dslV2 (both twin routes inherit the shared spec).
 		return formatAdapterDSLV2CompanionJSONParams("runsignup", payload, origURL, params)
 	}
 	if mode == "bikereg_json" {

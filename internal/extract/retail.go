@@ -77,7 +77,7 @@ func FormatRetailTextDoc(mode string, rawBody string, params map[string]string, 
 	if len(rawBody) == 0 || len(rawBody) > retailMaxXMLBytes {
 		return nil, false
 	}
-	// commerce-social/google-shopping-feed is 100% pure-data dslV2 (P12 XML tree).
+	// commerce-social/google-shopping-feed is 100% pure-data dslV2 (XML tree).
 	return formatAdapterDSLV2CompanionText("google-shopping-feed", "", rawBody, origURL)
 }
 

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestMigratedLegacyModeNamesStayCompiledIn: a PRIMITIVES-RFC migration deletes the Go formatter but keeps the
+// TestMigratedLegacyModeNamesStayCompiledIn: a `dsl: 2` migration deletes the Go formatter but keeps the
 // legacy mode name, dispatching it to the adapter's dslV2 route. Signed packs (including the frozen
 // pack_vectors.json baseline) and older manifests still say `uses: legacy/<mode>`, so removing the name would
 // make the pack loader reject them with skipped_missing_formatter / "unknown legacy twin formatter mode".
@@ -37,7 +37,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usgs_water_json", "research-health/usgs-water", []string{"default.json", "nwis-site-multi.json", "nwis-truncated.json", "ogc-features.json", "ogc-collections.json", "ogc-single-collection.json"}, FormatScienceJSONDoc},
 		// Only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
 		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json", "appreviews.json", "appreviews-summary-only.json", "news.json"}, FormatMediaLyricsJSONDoc},
-		// P9 version ordering / pagination.totalOnly: each mode dispatches to the adapter's dslV2 route for its API host.
+		// version ordering / pagination.totalOnly: each mode dispatches to the adapter's dslV2 route for its API host.
 		{"anaconda_json", "developer/lang-registry-pack", []string{"anaconda-api.json", "anaconda-page.json", "anaconda-prerelease-only.json", "anaconda-no-versions.json"}, FormatDevJSONDoc},
 		{"winget_json", "developer/os-package-pack", []string{"winget-api.json", "winget-run-prerelease-only.json", "winget-version-field.json"}, FormatDevJSONDoc},
 		{"mcp_registry_json", "developer/mcp-registry", []string{"default.json", "servers-many.json", "server-envelope.json"}, FormatDevJSONDoc},
@@ -71,7 +71,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"ncaa_espn_json", "commerce-social/ncaa-espn", []string{"scoreboard.json", "scoreboard-many.json", "standings.json", "standings-no-teams.json", "core-league.json", "core-team.json", "ncaa-cas-entity.json"}, FormatFinraESPNJSONDoc},
 		// The four regulations-gov twin routes share one spec (law jsonMode).
 		{"regulations_gov_json", "public-records/regulations-gov", []string{"default.json", "docket-single.json", "comment-single.json", "api-document-scalars.json", "api-list.json", "api-list-many.json", "api-list-empty.json"}, legacyJSONModeViaTwinForTest},
-		// The nine congress-gov twin routes inherit one shared spec (P35, law jsonMode).
+		// The nine congress-gov twin routes inherit one shared spec (law jsonMode).
 		{"congress_gov_json", "public-records/congress-gov", []string{"default.json", "bill-senate-fallbacks.json", "bills-list.json", "bills-empty.json", "amendment.json", "member.json", "nomination.json", "committee.json", "summaries.json"}, legacyJSONModeViaTwinForTest},
 		// The three courtlistener twin routes (REST v4, opinion and docket pages) share one spec.
 		{"courtlistener_v4_json", "public-records/courtlistener", []string{"default.json", "api-court.json", "cluster-citations.json", "docket.json", "opinion-html.json", "opinion-plain.json", "person.json", "search-list.json", "search-empty.json"}, legacyJSONModeViaTwinForTest},
@@ -82,7 +82,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"igdb_json", "commerce-social/igdb", []string{"default.json", "api-games-multi.json", "api-single-kept.json", "api-object.json", "api-many.json"}, FormatMediaLyricsJSONDoc},
 		{"setlist_fm_json", "commerce-social/setlist-lastfm", []string{"setlist-single.json", "setlist-many-songs.json", "setlist-search.json"}, FormatMediaLyricsJSONDoc},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatDevInfraJSONDoc},
-		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
+		// autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatMoneyJSONDoc},
 		{"cms_data_json", "research-health/cms-data", []string{"default.json", "dataset-page.json", "datastore-query.json", "data-api-rows.json"}, FormatHealthTransportJSONDoc},
 		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatGovJSONDoc},
@@ -96,7 +96,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatSiteToolJSON(mode, raw, origURL, nil)
 		}},
-		// P11 line readers: CSV/TSV `delimited` header projection and `text.mode: lines | keyValue`.
+		// line readers: CSV/TSV `delimited` header projection and `text.mode: lines | keyValue`.
 		{"cisa_kev_csv", "developer/cisa-kev", []string{"csv-catalog.json", "csv-truncated.json", "csv-cve-filter-hit.json", "csv-cve-filter-miss.json"}, textModeForTest(FormatSecurityIntelTextDoc)},
 		{"security_txt_text", "developer/security-txt", []string{"default.json", "pgp-signed.json", "minimal-tel.json"}, textModeForTest(FormatSecurityIntelTextDoc)},
 		{"exploit_db_csv", "developer/exploit-db", []string{"csv-index.json", "csv-many.json", "csv-terminated.json"}, textModeForTest(FormatSecurityIntelTextDoc)},
@@ -104,7 +104,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cms_hpt_txt", "research-health/cms-price-transparency", []string{"hpt-multi-location.json", "hpt-many-locations.json", "hpt-hospital-name.json"}, textModeForTest(FormatRegulatorsHealthTextDoc)},
 		{"javadoc_element_list_text", "developer/javadoc-dokka", []string{"element-list.json", "dokka-package-list.json", "package-list-plain.json"}, textModeForTest(FormatDevTextDoc)},
 		{"opengtindb_text", "commerce-social/open-product-wikidata-gtin", []string{"default.json", "gtin-only.json", "name-invalid-gtin-field.json"}, textModeForTest(FormatGTINIdentityTextDoc)},
-		// Site-search widget companion modes (PRIMITIVES-RFC P10 policy).
+		// Site-search widget companion modes.
 		{"bloomreach_discovery", "commerce-social/bloomreach-discovery", []string{"default.json"}, formatJSONModeForTest},
 		{"constructor_io", "commerce-social/constructor-io", []string{"default.json"}, formatJSONModeForTest},
 		{"coveo", "developer/coveo", []string{"default.json"}, formatJSONModeForTest},
@@ -121,9 +121,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cert_transparency_json", "developer/certificate-transparency", []string{"default.json", "crt-sh.json"}, FormatSecurityIntelJSONDoc},
 		// HTML selection over a JSON string field (`source.json.htmlFragments`): both judge-me shapes.
 		{"judgeme_reviews", "commerce-social/judge-me", []string{"default.json", "api-reviews-json.json", "widget-html-many.json", "widget-html-no-product.json", "widget-json-product-title.json"}, formatJSONModeForTest},
-		// Root-array list and Weaknesses / Categories / Views objects (P7 pagination.returnedVar).
+		// Root-array list and Weaknesses / Categories / Views objects (pagination.returnedVar).
 		{"mitre_cwe_json", "developer/mitre-cwe-capec", []string{"default.json", "cwe-list-root-array.json", "weakness-mitigations.json", "category-unnamed.json", "view-definition-page.json"}, FormatSecurityIntelJSONDoc},
-		// P12 XML tree (`source.xml.mode: tree`): text modes dispatch to the adapter's XML dslV2 route.
+		// XML tree (`source.xml.mode: tree`): text modes dispatch to the adapter's XML dslV2 route.
 		{"medlineplus_xml", "research-health/medlineplus", []string{"default.json", "search-many-truncated.json", "search-no-term.json"}, func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatHealthTransportTextDoc(mode, string(raw), params, origURL)
 		}},
@@ -154,7 +154,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"irs_teos_json", "public-records/irs-teos", []string{"default.json", "all-search.json"}, FormatMoneyJSONDoc},
 		{"opencorporates_json", "public-records/opencorporates", []string{"api-company.json"}, FormatMoneyJSONDoc},
 		{"state_sos_json", "public-records/state-sos-business", []string{"api-records.json"}, FormatMoneyJSONDoc},
-		// PRIMITIVES-RFC P14-P17 small primitives: RSS CVE lists (findAll), case-insensitive feed keys,
+		// RSS CVE lists (findAll), case-insensitive feed keys,
 		// headingTemplate store catalogs.
 		{"cisa_advisories_rss", "developer/cisa-advisories-ics", []string{"default.json", "rss-feed.json", "rss-untitled-channel.json"}, textModeForTest(FormatSecurityIntelTextDoc)},
 		{"exploit_db_rss", "developer/exploit-db", []string{"rss-feed.json", "rss-untitled-channel.json"}, textModeForTest(FormatSecurityIntelTextDoc)},
@@ -172,7 +172,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"tyler_energov_json", "public-records/tyler-energov", []string{"api-entities.json", "api-result-entities.json", "api-result-single.json", "api-results.json", "api-single-object.json"}, FormatGovJSONDoc},
 		{"arcgis_hub_json", "public-records/arcgis-hub", []string{"default.json", "search-geojson-capped.json", "search-geojson-multi.json", "v3-dataset-single.json", "v3-datasets-list.json"}, FormatGovJSONDoc},
 		{"junar_tyler_json", "public-records/junar-tyler-data", []string{"catalog-results.json", "catalog-single-result.json", "datastream-guid-only.json", "datastream-single.json"}, FormatGovJSONDoc},
-		// jobs twins (PRIMITIVES-RFC P19-P22). Modes whose specs read route params (cluster, slug, host, jobId) run
+		// Jobs twins. Modes whose specs read route params (cluster, slug, host, jobId) run
 		// through the resolved twin, as the runtime does.
 		{"paycom_json", "jobs/midmarket-career-portals", []string{"paycom-com-root-array.json", "paycom-net-envelope.json"}, FormatJobsJSONDoc},
 		{"adp_wfn_json", "jobs/midmarket-career-portals", []string{"default.json", "adp-address-location.json"}, FormatJobsJSONDoc},
@@ -389,7 +389,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"accela_html", "public-records/accela-citizen-access", []string{"default.json", "permit-number-only.json", "permit-type-only.json"}},
 		{"tyler_energov_html", "public-records/tyler-energov", []string{"default.json", "html-case-detail-title-fallback.json", "html-main-fallback.json"}},
 		{"arcgis_hub_html", "public-records/arcgis-hub", []string{"html-catalog-titletag.json", "html-dataset-jsonld.json", "html-main-ogtitle.json"}},
-		// PRIMITIVES-RFC P23-P24: the generic gov / portal HTML fallbacks. These names are dispatched by the family
+		// The generic gov / portal HTML fallbacks. These names are dispatched by the family
 		// runners (genericHTMLModeRunner), not the external mode registry.
 		{"airnow_html", "research-health/airnow", []string{"html-page.json"}},
 		{"noaa_ncei_html", "research-health/noaa-ncei-cdo", []string{"html-page.json"}},
@@ -422,9 +422,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usda_fdc_html", "research-health/usda-nass-fdc", []string{"html-page.json"}},
 		{"college_scorecard_html", "public-records/college-scorecard", []string{"html-page.json"}},
 		{"nces_ipeds_html", "public-records/nces-ipeds", []string{"html-page.json"}},
-		// PRIMITIVES-RFC P25-P30: dispatched by JobsRunHTML after its structural preamble.
+		// Dispatched by JobsRunHTML after its structural preamble.
 		{"usajobs_html", "jobs/usajobs", []string{"html-duties-view.json", "html-jobposting-graph.json", "html-jobposting-itemlist.json", "html-jobposting-ld.json", "html-jsonld-generic-cards.json", "html-search-cards.json"}},
-		// PRIMITIVES-RFC P31-P34: dispatched by JobsRunHTML after its structural preamble.
+		// Dispatched by JobsRunHTML after its structural preamble.
 		{"enterprise_ats_full_html", "jobs/enterprise-ats-full", []string{"html-avature-board-brand.json", "html-avature-board.json", "html-avature-detail-body.json", "html-avature-detail-candidates.json", "html-avature-jobdetail.json", "html-cornerstone-article.json", "html-cornerstone-generic.json", "html-cornerstone-jsonld-pascal.json", "html-jsonld-posting.json", "html-phenom-ddo-board-many.json", "html-phenom-ddo-board.json", "html-phenom-ddo-detail.json", "html-phenom-ddo-key.json"}},
 		// Health, transport, science, media and local pages.
 		{"dailymed_html", "research-health/dailymed", []string{"html-fallback.json"}},

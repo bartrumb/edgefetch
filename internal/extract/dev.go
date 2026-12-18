@@ -57,10 +57,10 @@ func IsDevJSONMode(mode string) bool {
 	switch mode {
 	case "deps_dev_json",
 		"libraries_io_json",
-		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route (PRIMITIVES-RFC P9)
+		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route
 		"snapcraft_json",
 		"aur_json",    // runs the os-package-pack aur.archlinux.org dslV2 route
-		"winget_json", // runs the os-package-pack api.winget.run dslV2 route (PRIMITIVES-RFC P9)
+		"winget_json", // runs the os-package-pack api.winget.run dslV2 route
 		"repology_json",
 		"mcp_registry_json",
 		"smithery_registry_json",
@@ -82,7 +82,7 @@ func FormatDevJSONDoc(mode string, raw []byte, params map[string]string, origURL
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
-	// Migrated to dslV2 routes (PRIMITIVES-RFC P9 version ordering). The mode names stay so packs and manifests
+	// Migrated to dslV2 routes (version ordering). The mode names stay so packs and manifests
 	// that still say `uses: legacy/anaconda_json` or `uses: legacy/winget_json` (the frozen pack baseline) validate.
 	switch mode {
 	case "anaconda_json":
@@ -90,7 +90,7 @@ func FormatDevJSONDoc(mode string, raw []byte, params map[string]string, origURL
 	case "winget_json":
 		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "api.winget.run", payload, origURL)
 	case "mcp_registry_json":
-		// P3 `fieldTypes` mirrors the type-aware legacy error keys; P5 section link fan-out.
+		// `fieldTypes` mirrors the type-aware legacy error keys; section link fan-out.
 		return formatAdapterDSLV2CompanionJSON("mcp-registry", payload, origURL)
 	case "smithery_registry_json":
 		// The three Smithery routes share one spec; records keep untrusted=true and remotes[].
@@ -99,7 +99,7 @@ func FormatDevJSONDoc(mode string, raw []byte, params map[string]string, origURL
 		// `formatDate` layout table (epoch s/ms auto-detect, 2000..2100 window) and `urlEncode` path.
 		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "aur.archlinux.org", payload, origURL)
 	case "libraries_io_json":
-		// P9 `max` / `min` list aggregation (`type: semverCore`) picks the newest stable version.
+		// `max` / `min` list aggregation (`type: semverCore`) picks the newest stable version.
 		return formatAdapterDSLV2CompanionJSON("libraries-io", payload, origURL)
 	case "deps_dev_json":
 		// `sort` (`type: semverCore`), `reverse`, and `pinFirst` over `versions[]` + single-version variant.
@@ -111,7 +111,7 @@ func FormatDevJSONDoc(mode string, raw []byte, params map[string]string, origURL
 		// `sort` (`order` status table + `type: semverCore`) over root repository array.
 		return formatAdapterDSLV2CompanionJSON("repology", payload, origURL)
 	case "kaggle_json":
-		// Root dataset array table and single dataset detail variants on shared P35 dslV2 spec.
+		// Root dataset array table and single dataset detail variants on shared dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("kaggle", payload, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
@@ -150,14 +150,14 @@ func FormatDevTextDoc(mode string, rawBody string, params map[string]string, ori
 	}
 	switch mode {
 	case "javadoc_element_list_text":
-		// Migrated to the javadoc-dokka adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// Migrated to the javadoc-dokka adapter's dslV2 spec (line readers). The mode name
 		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
 		return formatAdapterDSLV2CompanionText("javadoc-dokka", "", rawBody, origURL)
 	case "chocolatey_xml":
-		// P12 `source.xml.mode: tree` + `sort` (`when`, `paths`, `pattern`, `type: semverCore`).
+		// `source.xml.mode: tree` + `sort` (`when`, `paths`, `pattern`, `type: semverCore`).
 		return formatAdapterDSLV2XMLRoute("os-package-pack", []byte(rawBody), origURL)
 	case "edge_cloud_changelog_xml":
-		// P12 `source.xml.mode: tree` RSS 2.0 / Atom 1.0 feed across all six changelog routes.
+		// `source.xml.mode: tree` RSS 2.0 / Atom 1.0 feed across all six changelog routes.
 		return formatAdapterDSLV2XMLRoute("edge-cloud-changelogs", []byte(rawBody), origURL)
 	}
 	return nil, false

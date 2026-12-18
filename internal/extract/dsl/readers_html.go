@@ -36,7 +36,7 @@ type htmlReadContext struct {
 	ldObj        map[string]any
 	embeddedObj  map[string]any
 	htmlToMD     HTMLToMarkdownFunc
-	// htmlToMDNoImages and sanitizer back the P31 cssRichText field reader.
+	// htmlToMDNoImages and sanitizer back the cssRichText field reader.
 	htmlToMDNoImages HTMLToMarkdownFunc
 	jsLiteralToJSON  func(string) (string, bool)
 	sanitizer        *SanitizerHooks
@@ -655,7 +655,7 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 				}
 			}
 		}
-		// P32 keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
+		// keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
 		// later step can tell "the element exists" from "nothing matched".
 		if hasAny || len(fieldNames) == 0 || spec.KeepEmpty {
 			out = append(out, item)
@@ -1926,7 +1926,7 @@ func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 	return extractJSONLDObjectsOpts(rawHTML, maxEntities, false, "")
 }
 
-// extractJSONLDObjectsOpts is extractJSONLDObjects with the P25 options: expandItemLists also visits each
+// extractJSONLDObjectsOpts is extractJSONLDObjects with options: expandItemLists also visits each
 // `itemListElement` entry (its `item` when present), and scriptContains (lowercase ASCII, may be "") skips scripts
 // whose text lacks it before they are decoded.
 func extractJSONLDObjectsOpts(rawHTML string, maxEntities int, expandItemLists bool, scriptContains string) []map[string]any {

@@ -13,7 +13,7 @@ import {
   validateDslV2Spec,
 } from '../scripts/adapter-schema-and-docs.mjs';
 
-// PRIMITIVES-RFC P25-P30 (and the P20 itemBlockTemplate extension). The same case table drives
+// Page-state primitives and `itemBlockTemplate`. The same case table drives
 // TestDSLV2PageStatePrimitivesValidation in Go, so the manifest compiler and the Go runtime validator accept and
 // reject the same specs, and both messages contain `error`.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());

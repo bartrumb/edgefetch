@@ -237,7 +237,7 @@ func TestRetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testin
 					send(map[string]any{"sessionId": navSID, "method": "Page.loadEventFired", "params": map[string]any{}})
 
 				case 2:
-					// Step 2 (Core P2 Bug): Navigate to slow `/page-b` with `Bearer STEP2_SECRET`.
+					// Step 2 (Core Bug): Navigate to slow `/page-b` with `Bearer STEP2_SECRET`.
 					// BEFORE `Page.frameNavigated` commits `/page-b`, tainted Page A fires timer & beforeunload same-origin fetches!
 					send(map[string]any{
 						"sessionId": navSID,

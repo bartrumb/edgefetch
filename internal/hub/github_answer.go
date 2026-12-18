@@ -7,6 +7,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -121,7 +122,7 @@ func (h *RouteHandler) fetchGitHubText(ctx context.Context, r scrapeRun, g *gitH
 	})
 	trusted, _ := extract.ValidateTwinRedirectFull("", g.url, res.FinalURL, "")
 	text := decodeReplyBodyString(res)
-	if !ok || !trusted || res.BodyEncoding == "base64" || strings.TrimSpace(text) == "" || (!g.commit && reHTMLStart.MatchString(text)) {
+	if !ok || !trusted || !utf8.ValidString(text) || strings.TrimSpace(text) == "" || (!g.commit && reHTMLStart.MatchString(text)) {
 		return "", res, via
 	}
 	return text, res, via

@@ -43,7 +43,7 @@ func (h *RouteHandler) executeJobsVerify(
 			skipRouteSpan: true,
 		}, hdr, ownerID)
 		finalU := firstNonEmpty(strField(scOut["finalUrl"]), rawURL)
-		title := strField(scOut["title"])
+		title := scrapeTitle(scOut)
 		md := strField(scOut["markdown"])
 		cState := classify.ClassifyContentState(st, "", md, finalU, title).State
 

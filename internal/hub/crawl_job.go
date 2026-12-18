@@ -364,7 +364,7 @@ func sortUnderRoot(urls []string, o crawlOptions) {
 }
 
 func (h *RouteHandler) keepCrawledPage(ctx context.Context, o crawlOptions, pageURL string, page map[string]any, id, ownerID string, code int) {
-	title, markdown := strField(page["title"]), strField(page["markdown"])
+	title, markdown := scrapeTitle(page), strField(page["markdown"])
 	h.ingestCollectionDoc(ctx, CollectionDocInput{
 		CollectionID: o.collectionID, OwnerID: ownerID, Visibility: o.visibility, DocumentID: "crawl:" + sha256HexStr(pageURL)[:24], PageID: sha256HexStr(pageURL)[:24],
 		URL: pageURL, Title: firstNonEmpty(title, pageURL), Markdown: markdown, FetchedAtMs: time.Now().UnixMilli(),

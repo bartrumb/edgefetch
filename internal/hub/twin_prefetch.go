@@ -32,6 +32,12 @@ type PreFetchTwinDoc struct {
 	PublishedTime string
 	Markdown      string
 	Links         []string
+	// Doc has every field of the formatted document, with Markdown and text as the adapter wrote them.
+	Doc extract.DeclarativeFormattedDoc
+	// Kind is the kind of document the twin is.
+	Kind classify.Kind
+	// Body is the twin's text that Doc was made from. It is empty when the node formatted the twin.
+	Body string
 	// Result is the raw twin fetch result (timing, ETag, headers).
 	Result crawl.Result
 }
@@ -46,6 +52,7 @@ type twinCandidate struct {
 	// (see extract.TwinNeedsCompanion and extract.MergeTwinCompanion).
 	companionURL, companionField, companionAccept string
 	companionMaxBytes                             int
+	pageKeyTwins                                  *bool
 	// allowPrefix: the adapter can format the prefix of a body over the size cap (DeclarativeTwinMatch.AllowTruncatedStream).
 	allowPrefix bool
 	// notFoundText marks a 404 that says the entry does not exist (DeclarativeTwinMatch.NotFoundText).
@@ -54,12 +61,13 @@ type twinCandidate struct {
 	trustsFinalURL func(finalURL string) bool
 	// format formats a twin body; headers are the response's (a storefront's priced currency, see
 	// extract.DeclarativeTwinMatch.WithResponseHeaders).
-	format func(rawBody, finalURL string, headers map[string]string) (title, desc, author, pub, md string, links []string, ok bool)
+	format func(rawBody, finalURL string, headers map[string]string) (*extract.DeclarativeFormattedDoc, bool)
 }
 
-func resolveTwinCandidate(u string) (twinCandidate, bool) {
-	if twin, ok := extract.ResolveDeclarativeTwin(u); ok {
+func resolveTwinCandidate(u string, pageKeyTwins *bool) (twinCandidate, bool) {
+	if twin, ok := extract.ResolveDeclarativeTwinWithOptions(u, extract.DeclarativeResolveOptions{AllowPageKeyTwins: pageKeyTwins}); ok {
 		return twinCandidate{
+			pageKeyTwins:   pageKeyTwins,
 			allowPrefix:    twin.AllowTruncatedStream(),
 			notFoundText:   twin.NotFoundText(),
 			trustsFinalURL: twin.ValidateRedirectTarget,
@@ -81,15 +89,12 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 			companionAccept:   twin.CompanionAccept,
 			companionMaxBytes: twin.CompanionMaxBytes,
 			kind:              twin.Kind,
-			format: func(rawBody, finalURL string, headers map[string]string) (string, string, string, string, string, []string, bool) {
+			format: func(rawBody, finalURL string, headers map[string]string) (*extract.DeclarativeFormattedDoc, bool) {
 				if !twin.ValidateRedirectTarget(finalURL) {
-					return "", "", "", "", "", nil, false
+					return nil, false
 				}
 				doc, ok := twin.WithResponseHeaders(headers).Format(rawBody)
-				if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-					return "", "", "", "", "", nil, false
-				}
-				return doc.Title, doc.Description, doc.Author, doc.PublishedTime, doc.Markdown, doc.Links, true
+				return doc, ok && doc != nil && strings.TrimSpace(doc.Markdown) != ""
 			},
 		}, true
 	}
@@ -99,10 +104,10 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 			fetchURL: "https://" + wiki.Host + "/api/rest_v1/page/summary/" + wiki.EncodedTitle,
 			accept:   "application/json",
 			kind:     classify.KindJSON,
-			format: func(rawBody, finalURL string, _ map[string]string) (string, string, string, string, string, []string, bool) {
+			format: func(rawBody, finalURL string, _ map[string]string) (*extract.DeclarativeFormattedDoc, bool) {
 				fu, fErr := url.Parse(finalURL)
 				if fErr != nil || fu.Scheme != "https" || !strings.EqualFold(fu.Hostname(), wiki.Host) {
-					return "", "", "", "", "", nil, false
+					return nil, false
 				}
 				var sum struct {
 					Title       string `json:"title"`
@@ -110,9 +115,12 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 					Extract     string `json:"extract"`
 				}
 				if json.Unmarshal([]byte(rawBody), &sum) != nil || strings.TrimSpace(sum.Extract) == "" {
-					return "", "", "", "", "", nil, false
+					return nil, false
 				}
-				return sum.Title, sum.Description, "", "", "# " + sum.Title + "\n\n" + extract.CleanMediaWikiMarkdown(sum.Extract), []string{wiki.CanonicalURL}, true
+				return &extract.DeclarativeFormattedDoc{
+					Title: sum.Title, Description: sum.Description, Links: []string{wiki.CanonicalURL},
+					Markdown: "# " + sum.Title + "\n\n" + extract.CleanMediaWikiMarkdown(sum.Extract),
+				}, true
 			},
 		}, true
 	}
@@ -125,13 +133,19 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 // when no adapter matches or neither URL produces content, so callers fall back to fetching the page itself. A document
 // returned with false is a final answer: a bot challenge on the page's own host, or an entry that does not exist.
 func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
+	return resolvePreFetchTwin(ctx, u, nil, allow, fetch, exp)
+}
+
+// resolvePreFetchTwin is ResolvePreFetchTwin with pageKeyTwins false to leave out adapters that use the key a site puts
+// in its public pages.
+func resolvePreFetchTwin(ctx context.Context, u string, pageKeyTwins *bool, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
 	if fetch == nil {
 		return nil, false
 	}
 	if allow == nil {
 		allow = crawl.PublicHTTPS
 	}
-	cand, ok := resolveTwinCandidate(u)
+	cand, ok := resolveTwinCandidate(u, pageKeyTwins)
 	if !ok || cand.id == "" || cand.fetchURL == "" {
 		return nil, false
 	}
@@ -164,7 +178,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		req = crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept, UserAgentProfile: cand.request.UserAgentProfile, MinIntervalMs: cand.request.MinIntervalMs}
 	}
 	if cand.companionURL == "" { // a companion fills a gap in the raw feed, so the node must not finish without it
-		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL}
+		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL, AllowPageKeyTwins: cand.pageKeyTwins}
 		req.StoreLarge = true
 	}
 	rep, via, err := fetch(twinCtx, crawl.FetchCall{
@@ -214,9 +228,12 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 			}
 		}
 	}
-	title, desc, author, pub, rawMD, links, fmtOK := formatTwinReply(cand, tRes, body, finalURL)
-	cleanMD := strings.TrimSpace(extract.SanitizeScrapedMarkdown(rawMD))
-	if !fmtOK || cleanMD == "" {
+	doc, fmtOK := formatTwinReply(cand, tRes, body, finalURL)
+	cleanMD := ""
+	if fmtOK {
+		cleanMD = strings.TrimSpace(extract.SanitizeScrapedMarkdown(doc.Markdown))
+	}
+	if cleanMD == "" {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_format_failed")
 		return nil, false
@@ -230,12 +247,15 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		FetchURL:      fetchURL,
 		FinalURL:      finalURL,
 		Via:           via,
-		Title:         extract.SanitizeScrapedMeta(title),
-		Description:   extract.SanitizeScrapedMeta(desc),
-		Author:        extract.SanitizeScrapedMeta(author),
-		PublishedTime: extract.SanitizeScrapedMeta(pub),
+		Title:         extract.SanitizeScrapedMeta(doc.Title),
+		Description:   extract.SanitizeScrapedMeta(doc.Description),
+		Author:        extract.SanitizeScrapedMeta(doc.Author),
+		PublishedTime: extract.SanitizeScrapedMeta(doc.PublishedTime),
 		Markdown:      cleanMD,
-		Links:         nonNilStrings(links),
+		Links:         nonNilStrings(doc.Links),
+		Doc:           *doc,
+		Kind:          cand.kind,
+		Body:          body,
 		Result:        tRes,
 	}, true
 }
@@ -269,15 +289,15 @@ func cloneStringMap(m map[string]string) map[string]string {
 
 // formatTwinReply formats a twin reply. A feed over the byte cap arrives already formatted by the node (SiteDoc), and
 // is accepted only from the adapter this hub resolved for the page.
-func formatTwinReply(cand twinCandidate, res crawl.Result, body, finalURL string) (title, desc, author, pub, md string, links []string, ok bool) {
+func formatTwinReply(cand twinCandidate, res crawl.Result, body, finalURL string) (*extract.DeclarativeFormattedDoc, bool) {
 	if len(res.SiteDoc) == 0 {
 		return cand.format(body, finalURL, res.ResponseHeaders)
 	}
 	var doc extract.DeclarativeFormattedDoc
 	if res.SiteDocAdapter != cand.id || cand.trustsFinalURL == nil || !cand.trustsFinalURL(finalURL) || json.Unmarshal(res.SiteDoc, &doc) != nil {
-		return "", "", "", "", "", nil, false
+		return nil, false
 	}
-	return doc.Title, doc.Description, doc.Author, doc.PublishedTime, doc.Markdown, doc.Links, true
+	return &doc, true
 }
 
 // fetchTwinCompanion fetches cand's companion document (robots-checked, size-capped) and returns its text when the

@@ -21,10 +21,10 @@ import { executeScrapeCall } from '../src/scrape';
 import { r2ArtifactKey, readArtifactPage } from '../src/storage';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 
-// `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape (unchanged since v2.8.2 except the pipeline v35..v48 bumps).
+// `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape (unchanged since v2.8.2 except the pipeline v35..v51 bumps).
 // Requests without `jsonFilter` must keep this exact value so the release invalidates no existing cache entry.
-// The hash includes SCRAPE_PIPELINE_VERSION (49 here), so it changes only on a deliberate bump.
-const V282_DEFAULT_OPTIONS_HASH = 'f1f5ac7015eb05808ff7e81af07170570c175c64fadbf6ca8cb3aa177249eec4';
+// The hash includes SCRAPE_PIPELINE_VERSION (51 here), so it changes only on a deliberate bump.
+const V282_DEFAULT_OPTIONS_HASH = 'adf27440c7ff8d0008519d6c1c02d3ecdc442acee18fd56f8bc742a71208307b';
 
 const JSON_URL = 'https://api.example.com/roles.json';
 const RECORDS = [

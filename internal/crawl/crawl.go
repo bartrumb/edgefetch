@@ -297,7 +297,8 @@ type Result struct {
 	Body                  string           `json:"body,omitempty"`
 	BodyEncoding          string           `json:"bodyEncoding,omitempty"`
 	Artifact              *ArtifactRef     `json:"artifact,omitempty"`
-	// SiteDoc is the document a site adapter produced on the node from a feed over the request's byte cap, and
+	// SiteDoc is the document a site adapter produced on the node from a feed over the request's byte cap or from a
+	// Nostr relay's events, and
 	// SiteDocAdapter the adapter that produced it. The raw feed is not returned (BodyOmitted).
 	SiteDoc           json.RawMessage                `json:"siteDoc,omitempty"`
 	SiteDocAdapter    string                         `json:"siteDocAdapter,omitempty"`
@@ -1873,6 +1874,11 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 		} else {
 			res.WAF = classify.ClassifyWAF(status, header, body)
 			res.Outcome, res.Problem = classify.ClassifyAuto(r.Kind, r.KindAuto, status, header, body)
+			if res.Outcome == classify.OutcomeOK {
+				if doc := c.readNostrEvents(ctx, r, body); doc != nil {
+					res.SiteDoc, res.SiteDocAdapter = doc, nostrAdapterID
+				}
+			}
 		}
 		finalBody = body
 		if pdfStream == nil && opts.IncludeBody {

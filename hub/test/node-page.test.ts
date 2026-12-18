@@ -258,3 +258,17 @@ test('node page: a kept browser session goes back to the node that holds it', as
   const lost = await gone({ path: '/v1/interact', payload: { sessionId: `home-2.${id}` }, userId: 'owner', selfHost: undefined, env: {} });
   assert.deepEqual([lost?.status, lost?.body.error], [503, 'session_node_unavailable']);
 });
+
+test('node page: the hub keeps the screenshots a node took, unless the scrape keeps nothing', async () => {
+  await withHub(async (h) => {
+    const shot = btoa('\x89PNG page');
+    h.setPage(undefined, { screenshotBase64: shot, actionScreenshots: [btoa('\xff\xd8\xff step')] });
+    const kept = await h.ask({ formats: ['screenshot'] });
+    assert.deepEqual([kept.screenshotMimeType, kept.screenshotBytes, kept.screenshotBase64], ['image/png', 9, shot]);
+    assert.match(String(kept.screenshotArtifactId), /^[0-9a-f]{64}$/);
+    assert.deepEqual((kept.actionScreenshotArtifacts as Array<{ mimeType: string; bytes: number }>).map((a) => [a.mimeType, a.bytes]), [['image/jpeg', 8]]);
+
+    const dropped = await h.ask({ formats: ['screenshot'], ephemeral: true });
+    assert.deepEqual([dropped.screenshotArtifactId, dropped.actionScreenshotArtifacts], [undefined, undefined]);
+  });
+});

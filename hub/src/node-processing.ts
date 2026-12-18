@@ -14,6 +14,7 @@ import { askOfficialApis, type KeyStores, type RefusedPage, withoutCallerKeys } 
 import { addHubPart, splitPayload } from './node-page';
 import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayCatalog, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { getActiveRequestTracer, type RequestTracer, setActiveSpanAttribute } from './otel';
+import { storeNodeScreenshots } from './scrape/screenshots';
 import { type SalaryObservation, storeSalaryObservations } from './salaries';
 import {
   buildSessionCookieRejectedBody,
@@ -199,7 +200,13 @@ export function createAskNode(
       const parsed = (await res.json().catch(() => null)) as unknown;
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
       const body = parsed as Record<string, unknown>;
-      if (callEnv.ARTIFACTS) await storePages(callEnv.ARTIFACTS, userId, isPrivate, result.reply);
+      if (callEnv.ARTIFACTS) {
+        await storePages(callEnv.ARTIFACTS, userId, isPrivate, result.reply);
+        if (payload.ephemeral !== true) {
+          // What a browser session shows belongs to its caller.
+          await storeNodeScreenshots(body, { bucket: callEnv.ARTIFACTS, userId, isPrivate: isPrivate || path === '/v1/interact' });
+        }
+      }
       if (part) await addHubPart({ part, payload, body, pages: result.reply.pages ?? [], env: callEnv, userId, isPrivate });
       if (Array.isArray(result.reply.salaries)) await storeSalaryObservations(callEnv.META, result.reply.salaries as SalaryObservation[]);
       if (refused.length > 0 && Array.isArray(body.failedResults)) {

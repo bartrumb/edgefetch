@@ -40,6 +40,8 @@ type PreFetchTwinDoc struct {
 	Body string
 	// Result is the raw twin fetch result (timing, ETag, headers).
 	Result crawl.Result
+	// SourceFailed: the twin could not be fetched, so the page itself has to answer. Only Result says why.
+	SourceFailed bool
 }
 
 type twinCandidate struct {
@@ -131,7 +133,8 @@ func resolveTwinCandidate(u string, pageKeyTwins *bool) (twinCandidate, bool) {
 // (robots-checked like any fetch), retries the adapter's fallbackFetchUrl when the primary yields nothing (for
 // example a response over the adapter's size cap), and formats the result as sanitized Markdown. It returns false
 // when no adapter matches or neither URL produces content, so callers fall back to fetching the page itself. A document
-// returned with false is a final answer: a bot challenge on the page's own host, or an entry that does not exist.
+// returned with false is a final answer, unless it has SourceFailed: a bot challenge on the page's own host, or an
+// entry that does not exist.
 func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
 	return resolvePreFetchTwin(ctx, u, nil, allow, fetch, exp)
 }
@@ -149,19 +152,32 @@ func resolvePreFetchTwin(ctx context.Context, u string, pageKeyTwins *bool, allo
 	if !ok || cand.id == "" || cand.fetchURL == "" {
 		return nil, false
 	}
+	var failed *PreFetchTwinDoc // an attempt that says why the adapter has no answer
 	for _, fetchURL := range []string{cand.fetchURL, cand.fallbackURL} {
 		if fetchURL == "" {
 			continue
 		}
 		doc, ok := fetchTwinURL(ctx, cand, u, fetchURL, allow, fetch, exp)
 		if ok {
+			addCompanionSection(ctx, doc, u, allow, fetch)
 			return doc, true
 		}
-		if doc != nil && (doc.Result.Outcome == classify.OutcomeNotFound || sameSiteHost(fetchURL, u)) {
+		if doc != nil && !doc.SourceFailed && (doc.Result.Outcome == classify.OutcomeNotFound || sameSiteHost(fetchURL, u)) {
 			return doc, false
 		}
+		if doc != nil {
+			doc.SourceFailed = true // a challenge on another host says nothing about the page
+			failed = doc
+		}
 	}
-	return nil, false
+	if summary := govInfoSummaryURL(u); cand.id == govInfoAdapterID && summary != "" {
+		if short, ok := resolveTwinCandidate(summary, pageKeyTwins); ok {
+			if doc, ok := fetchTwinURL(ctx, short, summary, short.fetchURL, allow, fetch, exp); ok {
+				return doc, true
+			}
+		}
+	}
+	return failed, false
 }
 
 func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
@@ -188,7 +204,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if err != nil || len(rep.Results) == 0 {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_fetch_failed")
-		return nil, false
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, Via: via, Result: crawl.Result{Outcome: classify.OutcomeError}, SourceFailed: true}, false
 	}
 	markChallengeResults(&rep)
 	tRes := rep.Results[0]
@@ -209,7 +225,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || !twinStatusOK(tRes.Status, req.Headers) || (tRes.Outcome != classify.OutcomeOK && !usablePrefix) {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_non_200")
-		return nil, false
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes, SourceFailed: true}, false
 	}
 	body := decodeReplyBodyString(tRes)
 	if text, ok := extract.DecodeBoundedGzipText([]byte(body), extract.MaxGzipTwinTextBytes); ok {

@@ -116,9 +116,9 @@ func TestNeedsBrowserRenderAndChallengeDetection(t *testing.T) {
 
 func TestPureGoCompressedPDFExtraction(t *testing.T) {
 	pdf := buildMinimalFlatePDF(t, "BT /F1 12 Tf 72 712 Td (Shimano EP801 Torque Table: 50 Nm) Tj ET")
-	text, _, err := ExtractPDFText(context.Background(), pdf, 10)
+	text, _, err := ReadPDF(context.Background(), pdf, PDFReadOptions{MaxPages: 10})
 	if err != nil {
-		t.Fatalf("ExtractPDFText failed: %v", err)
+		t.Fatalf("ReadPDF failed: %v", err)
 	}
 	if !strings.Contains(text, "Shimano EP801 Torque Table: 50 Nm") {
 		t.Fatalf("unexpected PDF extracted text: %q", text)

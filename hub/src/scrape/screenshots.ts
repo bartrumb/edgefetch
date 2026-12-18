@@ -38,6 +38,22 @@ export async function storeScreenshotArtifactIfEnabled(params: {
   }
 }
 
+/** Stores the screenshots in a node's answer, which has no storage of its own, and adds their references to the answer. */
+export async function storeNodeScreenshots(
+  body: Record<string, unknown>,
+  owner: { bucket: R2Bucket; userId: string; isPrivate: boolean },
+): Promise<void> {
+  const { bucket, userId, isPrivate } = owner;
+  if (typeof body.screenshotBase64 === 'string') {
+    Object.assign(body, await storeScreenshotArtifactIfEnabled({ screenshotBase64: body.screenshotBase64, bucket, userId, privateOnly: isPrivate }));
+  }
+  if (Array.isArray(body.actionScreenshots)) {
+    const shots = body.actionScreenshots.filter((s): s is string => typeof s === 'string');
+    const refs = await storeActionScreenshotArtifacts({ shots, bucket, userId });
+    if (refs) body.actionScreenshotArtifacts = refs;
+  }
+}
+
 function sniffScreenshotMimeType(bytes: Uint8Array): 'image/png' | 'image/jpeg' {
   return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'image/jpeg' : 'image/png';
 }

@@ -79,55 +79,55 @@ func TestHasPDFToTextAndPopplerSubprocess(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	txt, usedPoppler, err := ExtractPDFFileText(context.Background(), pdfFile, 0)
+	txt, usedPoppler, err := ReadPDFFile(context.Background(), pdfFile, PDFReadOptions{MaxPages: 0})
 	if err != nil || !usedPoppler || txt != "Hello PDF\n\nWorld" {
-		t.Fatalf("ExtractPDFFileText happy = (%q, %v, %v)", txt, usedPoppler, err)
+		t.Fatalf("ReadPDFFile happy = (%q, %v, %v)", txt, usedPoppler, err)
 	}
-	txt2, usedPoppler2, err2 := ExtractPDFText(context.Background(), pdfBytes, 999)
+	txt2, usedPoppler2, err2 := ReadPDF(context.Background(), pdfBytes, PDFReadOptions{MaxPages: 999})
 	if err2 != nil || !usedPoppler2 || txt2 != "Hello PDF\n\nWorld" {
-		t.Fatalf("ExtractPDFText happy = (%q, %v, %v)", txt2, usedPoppler2, err2)
+		t.Fatalf("ReadPDF happy = (%q, %v, %v)", txt2, usedPoppler2, err2)
 	}
 
 	// 2. Empty/whitespace output from Poppler
 	writeExecutableScript(t, fakeDir, "pdftotext", "#!/bin/sh\nprintf '   \\n\\n '\n")
-	if _, used, err := ExtractPDFFileText(context.Background(), pdfFile, 999); err == nil || !used {
+	if _, used, err := ReadPDFFile(context.Background(), pdfFile, PDFReadOptions{MaxPages: 999}); err == nil || !used {
 		t.Fatalf("expected scanned image PDF error with usedPoppler=true, got used=%v err=%v", used, err)
 	}
-	if txtEmpty, used, err := ExtractPDFText(context.Background(), pdfBytes, 0); err != nil || !used || txtEmpty != "" {
-		t.Fatalf("ExtractPDFText empty poppler = (%q, %v, %v)", txtEmpty, used, err)
+	if txtEmpty, used, err := ReadPDF(context.Background(), pdfBytes, PDFReadOptions{MaxPages: 0}); err != nil || !used || txtEmpty != "" {
+		t.Fatalf("ReadPDF empty poppler = (%q, %v, %v)", txtEmpty, used, err)
 	}
 
 	// 3. > 8 MiB stdout capping & process kill (`exec` ensures Kill() terminates the sole process holding stderr)
 	writeExecutableScript(t, fakeDir, "pdftotext", "#!/bin/sh\nexec /usr/bin/tr '\\0' 'a' < /dev/zero\n")
-	cappedFile, usedCapFile, errCapFile := ExtractPDFFileText(context.Background(), pdfFile, 10)
+	cappedFile, usedCapFile, errCapFile := ReadPDFFile(context.Background(), pdfFile, PDFReadOptions{MaxPages: 10})
 	if errCapFile != nil || !usedCapFile || len(cappedFile) != maxPDFTextOutputBytes {
-		t.Fatalf("ExtractPDFFileText >8MiB cap = (len=%d, used=%v, err=%v)", len(cappedFile), usedCapFile, errCapFile)
+		t.Fatalf("ReadPDFFile >8MiB cap = (len=%d, used=%v, err=%v)", len(cappedFile), usedCapFile, errCapFile)
 	}
-	cappedMem, usedCapMem, errCapMem := ExtractPDFText(context.Background(), pdfBytes, 10)
+	cappedMem, usedCapMem, errCapMem := ReadPDF(context.Background(), pdfBytes, PDFReadOptions{MaxPages: 10})
 	if errCapMem != nil || !usedCapMem || len(cappedMem) != maxPDFTextOutputBytes {
-		t.Fatalf("ExtractPDFText >8MiB cap = (len=%d, used=%v, err=%v)", len(cappedMem), usedCapMem, errCapMem)
+		t.Fatalf("ReadPDF >8MiB cap = (len=%d, used=%v, err=%v)", len(cappedMem), usedCapMem, errCapMem)
 	}
 
 	// 4. Non-zero exit falls back to pure-Go
 	writeExecutableScript(t, fakeDir, "pdftotext", "#!/bin/sh\nexit 1\n")
-	fbFile, usedFBFile, errFBFile := ExtractPDFFileText(context.Background(), pdfFile, 10)
+	fbFile, usedFBFile, errFBFile := ReadPDFFile(context.Background(), pdfFile, PDFReadOptions{MaxPages: 10})
 	if errFBFile != nil || usedFBFile || fbFile != "Fallback Text" {
-		t.Fatalf("ExtractPDFFileText exit-1 fallback = (%q, %v, %v)", fbFile, usedFBFile, errFBFile)
+		t.Fatalf("ReadPDFFile exit-1 fallback = (%q, %v, %v)", fbFile, usedFBFile, errFBFile)
 	}
-	fbMem, usedFBMem, errFBMem := ExtractPDFText(context.Background(), pdfBytes, 10)
+	fbMem, usedFBMem, errFBMem := ReadPDF(context.Background(), pdfBytes, PDFReadOptions{MaxPages: 10})
 	if errFBMem != nil || usedFBMem || fbMem != "Fallback Text" {
-		t.Fatalf("ExtractPDFText exit-1 fallback = (%q, %v, %v)", fbMem, usedFBMem, errFBMem)
+		t.Fatalf("ReadPDF exit-1 fallback = (%q, %v, %v)", fbMem, usedFBMem, errFBMem)
 	}
 
 	// 5. cmd.Start() failure via invalid shebang falls back cleanly
 	writeExecutableScript(t, fakeDir, "pdftotext", "#!/nonexistent/edgefetch_interp\n")
-	fbStartFile, usedStartFile, errStartFile := ExtractPDFFileText(context.Background(), pdfFile, 10)
+	fbStartFile, usedStartFile, errStartFile := ReadPDFFile(context.Background(), pdfFile, PDFReadOptions{MaxPages: 10})
 	if errStartFile != nil || usedStartFile || fbStartFile != "Fallback Text" {
-		t.Fatalf("ExtractPDFFileText start-err fallback = (%q, %v, %v)", fbStartFile, usedStartFile, errStartFile)
+		t.Fatalf("ReadPDFFile start-err fallback = (%q, %v, %v)", fbStartFile, usedStartFile, errStartFile)
 	}
-	fbStartMem, usedStartMem, errStartMem := ExtractPDFText(context.Background(), pdfBytes, 10)
+	fbStartMem, usedStartMem, errStartMem := ReadPDF(context.Background(), pdfBytes, PDFReadOptions{MaxPages: 10})
 	if errStartMem != nil || usedStartMem || fbStartMem != "Fallback Text" {
-		t.Fatalf("ExtractPDFText start-err fallback = (%q, %v, %v)", fbStartMem, usedStartMem, errStartMem)
+		t.Fatalf("ReadPDF start-err fallback = (%q, %v, %v)", fbStartMem, usedStartMem, errStartMem)
 	}
 }
 
@@ -135,12 +135,12 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 
 	// Nonexistent file -> os.Open error
-	if _, _, err := ExtractPDFFileText(context.Background(), filepath.Join(t.TempDir(), "missing.pdf"), 5); err == nil {
+	if _, _, err := ReadPDFFile(context.Background(), filepath.Join(t.TempDir(), "missing.pdf"), PDFReadOptions{MaxPages: 5}); err == nil {
 		t.Fatal("expected os.Open error on missing PDF path")
 	}
 
 	// Directory path -> io.ReadAll error (EISDIR on Linux)
-	if _, _, err := ExtractPDFFileText(context.Background(), t.TempDir(), 5); err == nil {
+	if _, _, err := ReadPDFFile(context.Background(), t.TempDir(), PDFReadOptions{MaxPages: 5}); err == nil {
 		t.Fatal("expected ReadAll error on directory path")
 	}
 
@@ -149,7 +149,7 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 	if err := os.WriteFile(noTextFile, []byte("%PDF-1.7\n%%EOF"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := ExtractPDFFileText(context.Background(), noTextFile, 5); err == nil {
+	if _, _, err := ReadPDFFile(context.Background(), noTextFile, PDFReadOptions{MaxPages: 5}); err == nil {
 		t.Fatal("expected error for PDF file with no text streams")
 	}
 
@@ -159,12 +159,12 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 	if err := os.WriteFile(multiFile, multiPDF, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got, used, err := ExtractPDFFileText(context.Background(), multiFile, 2); err != nil || used || got != "Page two"+pdfPagesOmittedNote(2) {
+	if got, used, err := ReadPDFFile(context.Background(), multiFile, PDFReadOptions{MaxPages: 2}); err != nil || used || got != "Page two"+pdfPagesOmittedNote(2) {
 		t.Fatalf("two pages: used=%v err=%v text=%q", used, err, got)
 	}
 
-	// ExtractPDFText error paths & IsPDFBytes > 1024 window
-	if _, _, err := ExtractPDFText(context.Background(), []byte("not-a-pdf"), 5); err == nil {
+	// ReadPDF error paths & IsPDFBytes > 1024 window
+	if _, _, err := ReadPDF(context.Background(), []byte("not-a-pdf"), PDFReadOptions{MaxPages: 5}); err == nil {
 		t.Fatal("expected non-%PDF- error")
 	}
 	if IsPDFBytes(append(bytes.Repeat([]byte(" "), 1025), []byte("%PDF-1.7")...)) {
@@ -173,7 +173,7 @@ func TestPDFPureGoFallbacksAndEdgeCases(t *testing.T) {
 	if !IsPDFBytes(append([]byte("%PDF-1.7"), bytes.Repeat([]byte(" "), 1025)...)) {
 		t.Fatal("expected %PDF- within 1024-byte header window to return true")
 	}
-	if _, _, err := ExtractPDFText(context.Background(), []byte("%PDF-1.7\n%%EOF"), 5); err == nil {
+	if _, _, err := ReadPDF(context.Background(), []byte("%PDF-1.7\n%%EOF"), PDFReadOptions{MaxPages: 5}); err == nil {
 		t.Fatal("expected error for in-memory PDF with no text streams")
 	}
 }
@@ -185,11 +185,11 @@ func TestPDFTextSaysWhenPagesAreLeftOut(t *testing.T) {
 	writeExecutableScript(t, dir, "pdftotext", "#!/bin/sh\nprintf 'de\357\254\201ne\\n\\ftwo\\n\\f'\n")
 	pdf := buildMinimalFlatePDF(t, "BT /F1 10 Tf (unused) Tj ET")
 
-	if got, _, err := ExtractPDFText(context.Background(), pdf, 2); err != nil || got != "define\ntwo" {
+	if got, _, err := ReadPDF(context.Background(), pdf, PDFReadOptions{MaxPages: 2}); err != nil || got != "define\ntwo" {
 		t.Errorf("all pages: %q, %v", got, err)
 	}
 	want := "define\n\n[This PDF continues. Reading stopped after page 1. Set maxPages to read up to 500.]"
-	if got, _, err := ExtractPDFText(context.Background(), pdf, 1); err != nil || got != want {
+	if got, _, err := ReadPDF(context.Background(), pdf, PDFReadOptions{MaxPages: 1}); err != nil || got != want {
 		t.Errorf("first page: %q, %v", got, err)
 	}
 }

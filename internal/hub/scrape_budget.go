@@ -33,7 +33,7 @@ func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, re
 	cutRecords(out, "jobs", room)
 	budget := min(maxListBudget, max(minListBudget, req.MaxChars))
 	cutChunks(out, budget)
-	cutJSONText(out, budget)
+	h.cutJSONText(ctx, out, budget, req, ownerID)
 }
 
 // cutMarkdown cuts the Markdown to the page that starts at the caller's offset.
@@ -122,8 +122,9 @@ func cutChunks(out map[string]any, budget int) {
 	out["chunksHint"] = fmt.Sprintf("chunks[] trimmed to %d of %d to fit maxChars %d. %s", keep, len(items), budget, hint)
 }
 
-// cutJSONText leaves out a JSON body that is larger than budget: a part of it would not be valid JSON.
-func cutJSONText(out map[string]any, budget int) {
+// cutJSONText leaves out a JSON body that is larger than budget: a part of it would not be valid JSON. The caller can
+// read it from where it is stored.
+func (h *RouteHandler) cutJSONText(ctx context.Context, out map[string]any, budget int, req ScrapeRequest, ownerID string) {
 	text, ok := out["jsonText"].(string)
 	chars := utf16Len(text)
 	if !ok || chars <= budget {
@@ -131,6 +132,13 @@ func cutJSONText(out map[string]any, budget int) {
 	}
 	delete(out, "jsonText")
 	out["jsonTruncated"], out["jsonChars"] = true, chars
+	if !req.Ephemeral {
+		if id := h.persistArtifact(ctx, text, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
+			out["jsonArtifactId"] = id
+			addScrapeWarnings(out, fmt.Sprintf(`JSON (%d chars) is larger than maxChars; page it with read_artifact({ artifactId: jsonArtifactId, format: "raw" }) and join the pages.`, chars))
+			return
+		}
+	}
 	addScrapeWarnings(out, fmt.Sprintf("JSON (%d chars) is larger than maxChars and could not be stored; raise maxChars or narrow jsonFilter.", chars))
 }
 

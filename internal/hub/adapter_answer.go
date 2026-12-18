@@ -44,6 +44,10 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	}
 	doc, ok := resolvePreFetchTwin(ctx, r.u, r.opts.pageKeyTwins, h.allowURL, fetch, h.deps.OtelExporter)
 	if !ok {
+		if doc != nil && doc.SourceFailed {
+			r.failed.adapterID, r.failed.outcome = doc.AdapterID, string(doc.Result.Outcome)
+			return nil
+		}
 		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound) {
 			return nil
 		}

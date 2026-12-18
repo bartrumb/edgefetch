@@ -2,7 +2,9 @@ package hub
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -75,6 +77,27 @@ func (r scrapeRun) browserCall(id, u string, settleMs int) crawl.FetchCall {
 		req.Headers = nil // the caller's headers are for the site it named
 	}
 	return call
+}
+
+// explainFailedSource says that the page had to answer in place of a site's API. When the page is empty too, it
+// returns a refusal, because an empty page must not look like a success.
+func explainFailedSource(r scrapeRun, out map[string]any, res crawl.Result, via string) *scrapeAnswer {
+	if r.failed == nil || r.failed.adapterID == "" || out["ok"] != true {
+		return nil
+	}
+	id, reason := r.failed.adapterID, "twin_"+r.failed.outcome
+	if strings.TrimSpace(strField(out["markdown"])) != "" || out["records"] != nil {
+		addScrapeWarnings(out, fmt.Sprintf("The %s adapter could not read its source (%s); this result is the page itself.", id, reason))
+		return nil
+	}
+	return &scrapeAnswer{
+		body: map[string]any{
+			"ok": false, "success": false, "outcome": "adapter_unavailable", "error": "adapter_unavailable", "adapter": id, "extractorId": id,
+			"retryable": true, "upstreamStatus": firstPositiveStatus(res.Status, http.StatusOK), "via": via,
+			"message": fmt.Sprintf("The %s adapter could not read its source (%s) and the page itself had no content (HTTP %d); retry shortly.", id, reason, res.Status),
+		},
+		via: via, status: http.StatusServiceUnavailable, problem: "adapter_unavailable", adapterID: id,
+	}
 }
 
 // addRedirect says that the answer is from another address than the one asked for, and what that may have lost.

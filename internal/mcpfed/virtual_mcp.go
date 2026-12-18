@@ -26,20 +26,6 @@ type VirtualMCPToolSpec struct {
 	InputSchema OrderedObject `json:"inputSchema"`
 }
 
-// ToCachedToolSchema converts a VirtualMCPToolSpec into a CachedMCPToolSchema with readOnlyHint/destructiveHint.
-func (t VirtualMCPToolSpec) ToCachedToolSchema() CachedMCPToolSchema {
-	ro := t.ReadOnly
-	dh := t.Destructive
-	return CachedMCPToolSchema{
-		Name:            t.Name,
-		Title:           t.Title,
-		Description:     t.Description,
-		InputSchema:     cloneOrderedObject(t.InputSchema),
-		ReadOnlyHint:    &ro,
-		DestructiveHint: &dh,
-	}
-}
-
 // VirtualMCPFacadeSpec describes a Virtual OAuth MCP facade (or internal-only hook when explicitly requested).
 type VirtualMCPFacadeSpec struct {
 	ServerID          string               `json:"serverId"`

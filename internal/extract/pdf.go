@@ -51,11 +51,6 @@ type PDFReadOptions struct {
 	PageBreaks bool // put a form feed between the pages, for SplitPDFPagesAndMarkers
 }
 
-// ExtractPDFFileText is ReadPDFFile without page breaks.
-func ExtractPDFFileText(ctx context.Context, pdfPath string, maxPages int) (text string, usedPoppler bool, err error) {
-	return ReadPDFFile(ctx, pdfPath, PDFReadOptions{MaxPages: maxPages})
-}
-
 // ReadPDFFile returns the text of the first pages of a PDF file. It uses `pdftotext` (poppler-utils) when that is
 // installed, and the built-in reader (package pdftext) otherwise. Poppler can seek in a file, so it does not hold a large
 // manual in memory.
@@ -79,11 +74,6 @@ func ReadPDFFile(ctx context.Context, pdfPath string, opts PDFReadOptions) (text
 	}
 	text, err = extractPDFTextPureGo(ctx, buf, opts)
 	return text, false, err
-}
-
-// ExtractPDFText is ReadPDF without page breaks.
-func ExtractPDFText(ctx context.Context, pdfBytes []byte, maxPages int) (text string, usedPoppler bool, err error) {
-	return ReadPDF(ctx, pdfBytes, PDFReadOptions{MaxPages: maxPages})
 }
 
 // ReadPDF is ReadPDFFile for a PDF in memory. It writes no temporary files.

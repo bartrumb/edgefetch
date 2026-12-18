@@ -140,7 +140,11 @@ type scrapeRun struct {
 	hdr           http.Header
 	ownerID       string
 	respectRobots bool
+	failed        *failedSource // filled in when a site's API could not be read and the page has to answer
 }
+
+// failedSource names an adapter whose source could not be fetched, and what happened.
+type failedSource struct{ adapterID, outcome string }
 
 // scrapeAnswer is the end of a scrape. problem, outcome and adapterID go to the trace.
 type scrapeAnswer struct {
@@ -223,7 +227,7 @@ func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, 
 	if payloadHasCallerCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
 		return &scrapeAnswer{body: sessionCookiesRefused(), via: "hub", status: http.StatusBadRequest, problem: "session_cookies_not_supported"}
 	}
-	r := scrapeRun{req: req, opts: req.options(), u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots()}
+	r := scrapeRun{req: req, opts: req.options(), u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots(), failed: &failedSource{}}
 	if r.req.MaxChars <= 0 {
 		r.req.MaxChars = req.DefaultMaxChars
 	}
@@ -268,6 +272,15 @@ func (h *RouteHandler) scrapeRequestRefusal(ctx context.Context, r scrapeRun) *s
 	}
 	if reason, msg := validateTargetURL(r.u, h.allowURL); reason != "" {
 		return refuse(reason, "invalid_url", msg)
+	}
+	if tooBig, msg := extract.CheckUnboundedTwinEndpointGuard(r.u); tooBig {
+		return &scrapeAnswer{
+			body: map[string]any{
+				"ok": false, "url": r.u, "finalUrl": r.u, "outcome": string(classify.OutcomeSkip), "code": "UNBOUNDED_ENDPOINT_BLOCKED",
+				"error": "unbounded_endpoint_blocked", "message": msg, "via": "hub",
+			},
+			via: "hub", status: http.StatusUnprocessableEntity, problem: "unbounded_endpoint_blocked", outcome: string(classify.OutcomeSkip),
+		}
 	}
 	if r.respectRobots || IsRobotBypassedHost(r.u, h.effectiveRobotsBypassHosts(ctx)) {
 		return nil
@@ -448,6 +461,9 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	}
 	if r.req.interactSpec == nil {
 		delete(out, "_backendSessionId")
+	}
+	if refused := explainFailedSource(r, out, res, finalVia); refused != nil {
+		return refused
 	}
 	return finishedAnswer(out, finalVia, strField(out["extractorId"]))
 }

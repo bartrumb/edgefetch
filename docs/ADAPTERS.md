@@ -26,8 +26,6 @@ coding agent write an adapter, give it [ADAPTER-AGENT-PROMPT.md](ADAPTER-AGENT-P
 
    ```bash
    ./edgefetch adapter-where https://rubygems.org/gems/rails
-   # or, without a binary:
-   npm --prefix hub run adapter:where -- https://rubygems.org/gems/rails
    ```
 
 2. Read the site's `robots.txt`. If it disallows the API path, use `htmlRoutes` on the public pages. If it disallows
@@ -74,7 +72,7 @@ Adapter requests and reports of broken adapters are welcome as GitHub issues. Co
 - The compiler rejects duplicate IDs, two adapters on one host, and wildcards over a public suffix such as `*.co.uk`.
 
 A few adapters call a Go function through `uses: legacy/<name>`, for documents that the DSL does not cover.
-[adapters/INVENTORY.md](adapters/INVENTORY.md) lists them. New adapters do not use this without a maintainer's agreement.
+[go_formatters.go](../internal/extract/go_formatters.go) lists them. New adapters do not use this without a maintainer's agreement.
 
 A read-only check fetches a page through every adapter each day. Results are on the
 [adapter status page](https://edgefetch.dev/adapters/status/).
@@ -87,13 +85,13 @@ candidates, the route that won, the URL that will be fetched and the HTML routes
 ```bash
 ./edgefetch adapter-where https://www.congress.gov/bill/118th-congress/house-bill/50
 ./edgefetch adapter-where rubygems
-./edgefetch adapter-where --json FormatBigCartelJSON
+./edgefetch adapter-where --json formatSECXBRL
 ```
 
 ## Generated files
 
-`bash scripts/generate.sh --list` names the generated files: both `compiled.json` files, `adapter.schema.json`,
-`INVENTORY.{json,md}` and every adapter `README.md`. Pull requests must not change them, and the *Generated Files Guard*
+`bash scripts/generate.sh --list` names the generated files: both `compiled.json` files, `adapter.schema.json`
+and every adapter `README.md`. Pull requests must not change them, and the *Generated Files Guard*
 check fails if they do. This keeps adapter pull requests from conflicting with each other. CI generates them before it runs
 the tests.
 
@@ -114,6 +112,4 @@ maintainer, and CI checks that regenerating changes nothing.
 npm --prefix hub run adapter:compile       # validate all adapters and write the generated files
 npm --prefix hub run adapter:check         # check that they are current, and scan fixtures for secrets
 npm --prefix hub run adapter:test          # recorded, damaged and hostile pages, for every adapter
-go run ./cmd/adapterinv                    # write the inventory of Go-backed routes
-go run ./cmd/adapterinv --check            # check it
 ```

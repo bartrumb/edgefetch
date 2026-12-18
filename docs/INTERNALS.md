@@ -199,7 +199,7 @@ live in `internal/extract/adapters/`, one directory each.
 - Adapters that match on page content and not on a host are tried against many pages. A marker that is too broad
   claims articles that only mention the product, and each such adapter takes space in that 64-entry cache. Test with
   a neutral article.
-- Compiled manifests, the schema, the inventory and adapter READMEs are generated. Pull requests should not contain
+- Compiled manifests, the schema and adapter READMEs are generated. Pull requests should not contain
   them; CI regenerates them. `bash scripts/generate.sh --list` prints the paths.
 
 If the output of a scrape changes for the same input, raise `SCRAPE_PIPELINE_VERSION` in `hub/src/storage.ts` and

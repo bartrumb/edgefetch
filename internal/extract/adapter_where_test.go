@@ -2,6 +2,7 @@ package extract
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -47,21 +48,15 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 		t.Fatalf("expected ManifestPath=%s, got %q", wantNpmPath, npmRep.WinningTwin.ManifestPath)
 	}
 
-	// 3. Go-backed URL trace with INVENTORY.json Go symbol resolution
-	congressRep, err := WhereAdapter("https://www.congress.gov/bill/118th-congress/house-bill/50", AdapterWhereOptions{RepoRoot: repoRoot})
+	// 3. A route that Go code formats names the function and where it is.
+	secRep, err := WhereAdapter("https://data.sec.gov/api/xbrl/frames/us-gaap/Revenues/USD/CY2023Q1.json", AdapterWhereOptions{RepoRoot: repoRoot})
 	if err != nil {
-		t.Fatalf("WhereAdapter(congress URL): %v", err)
+		t.Fatal(err)
 	}
-	if !congressRep.InventorySymbolsLoaded {
-		t.Fatal("expected InventorySymbolsLoaded=true when RepoRoot points to repository root")
-	}
-	if len(congressRep.HTMLCandidateChain) == 0 && congressRep.WinningTwin == nil {
-		t.Fatalf("expected congress.gov candidate match, got %#v", congressRep)
-	}
-	if congressRep.WinningTwin != nil && congressRep.WinningTwin.Tier == "go-backed" {
-		if congressRep.WinningTwin.GoSymbol == nil || congressRep.WinningTwin.GoSymbol.StartLine <= 0 {
-			t.Fatalf("expected GoSymbol with line numbers on congress winning twin, got %#v", congressRep.WinningTwin)
-		}
+	win := secRep.WinningTwin
+	if win == nil || win.Tier != "go-backed" || win.GoSymbol == nil || win.GoSymbol.Function != "formatSECXBRL" ||
+		!strings.HasPrefix(win.GoSymbol.Location, "internal/extract/finance.go:") {
+		t.Fatalf("unexpected winning twin: %+v", win)
 	}
 
 	// 4. Skipped route reason trace on non-matching path under claimed host
@@ -92,12 +87,60 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WhereAdapter(formatSECXBRL): %v", err)
 	}
-	if len(fnRep.FormatterSymbols) == 0 || fnRep.FormatterSymbols[0].Mode != "sec_xbrl_frames_json" {
+	if len(fnRep.Adapters) == 0 || len(fnRep.FormatterSymbols) == 0 || fnRep.FormatterSymbols[0].Name != "sec_xbrl_frames_json" {
 		t.Fatalf("expected sec_xbrl_frames_json symbol from Go function lookup, got %#v", fnRep.FormatterSymbols)
 	}
 
 	// 6. Unknown identifier returns clean error
 	if _, err := WhereAdapter("nonexistent_formatter_xyz_999", AdapterWhereOptions{RepoRoot: repoRoot}); err == nil {
 		t.Fatal("expected error for unknown formatter/adapter identifier")
+	}
+}
+
+func TestWhereAdapterNamesTheAdapterOfAURL(t *testing.T) {
+	t.Parallel()
+	for url, want := range map[string]string{
+		"https://rubygems.org/gems/rails":                                                         "developer/rubygems",
+		"https://crates.io/crates/serde":                                                          "developer/crates-io",
+		"https://www.npmjs.com/package/@cfworker/json-schema":                                     "developer/npm-registry",
+		"https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct":                                  "genai/huggingface",
+		"https://openrouter.ai/anthropic/claude-sonnet-5.5":                                       "genai/openrouter",
+		"https://replicate.com/meta/meta-llama-3-8b-instruct":                                     "genai/model-hub-pack",
+		"https://posthog.bamboohr.com/careers":                                                    "jobs/bamboohr-breezy-recruitee",
+		"https://jobs.smartrecruiters.com/Canva/6000000001554828-enterprise-security-manager-":    "jobs/enterprise-ats",
+		"https://data.usajobs.gov/api/search?Keyword=software":                                    "jobs/usajobs",
+		"https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON":                   "finance/bea",
+		"https://www.consumerfinance.gov/data-research/consumer-complaints/search/detail/3204968": "finance/cfpb-complaints",
+		"https://polymarket.com/event/fed-decision-in-december":                                   "finance/polymarket",
+		"https://www.federalregister.gov/documents/2024/05/07/2024-09171/non-compete-clause-rule": "public-records/federal-register",
+		"https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallNumber=24123":     "public-records/cpsc-recalls",
+		"https://bikeindex.org/api/v3/search?page=1&per_page=5":                                   "public-records/bike-index",
+		"https://arxiv.org/abs/1706.03762":                                                        "research-health/arxiv",
+		"https://api.ror.org/v2/organizations/03yrm5c26":                                          "research-health/ror",
+		"https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json":               "research-health/biorxiv-medrxiv",
+		"https://news.ycombinator.com/item?id=41000000":                                           "commerce-social/hackernews",
+		"https://apnews.com/hub/us-news":                                                          "commerce-social/ap-news",
+	} {
+		rep, err := WhereAdapter(url, AdapterWhereOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		winner := rep.WinningTwin
+		for i := range rep.HTMLCandidateChain {
+			h := &rep.HTMLCandidateChain[i]
+			if winner == nil && h.Matched && slices.ContainsFunc(rep.HostCandidates, func(c WhereHostCandidate) bool { return c.AdapterID == h.AdapterID }) {
+				winner = h
+			}
+		}
+		if winner == nil || winner.Category+"/"+winner.AdapterID != want || winner.RouteID == "" {
+			t.Errorf("%s: got %+v, want %s", url, winner, want)
+		} else if !strings.Contains(FormatAdapterWhereText(rep), winner.AdapterID) {
+			t.Errorf("%s: the text does not name %s", url, winner.AdapterID)
+		}
+	}
+
+	rep, err := WhereAdapter("https://unclaimed-domain.example.org/unknown", AdapterWhereOptions{})
+	if err != nil || len(rep.HostCandidates) != 0 || rep.WinningTwin != nil {
+		t.Fatalf("a site without an adapter: %+v, %v", rep, err)
 	}
 }

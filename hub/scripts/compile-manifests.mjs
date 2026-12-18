@@ -20,7 +20,7 @@ import {
   formatDidYouMean,
   formatLocPrefix,
   generateAdapterSchemaObject,
-  loadInventoryIndex,
+  loadGoFormatterSources,
   PURE_DATA_HTML_MODES,
   renderAdapterReadme,
   scopeDisplayName,
@@ -1457,7 +1457,7 @@ if (isMainModule) {
   const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
   const canonicalGzip = deterministicGzip(canonicalJson);
   const canonicalSchemaJson = getCanonicalAdapterSchemaJson();
-  const invIndex = loadInventoryIndex(repoRoot);
+  const goFormatters = loadGoFormatterSources(repoRoot);
 
   if (checkOnly) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
@@ -1476,7 +1476,7 @@ if (isMainModule) {
     }
     for (const entry of parsedEntries) {
       if (entry.layout === 'new' && entry.readmePath) {
-        const expectedReadme = renderAdapterReadme(entry.obj, { repoRoot, invIndex });
+        const expectedReadme = renderAdapterReadme(entry.obj, { repoRoot, goFormatters });
         const actualReadme = existsSync(entry.readmePath)
           ? readFileSync(entry.readmePath, 'utf8').replace(/\r\n/g, '\n')
           : '';
@@ -1503,7 +1503,7 @@ if (isMainModule) {
     }
     for (const entry of parsedEntries) {
       if (entry.layout === 'new' && entry.readmePath) {
-        const expectedReadme = renderAdapterReadme(entry.obj, { repoRoot, invIndex });
+        const expectedReadme = renderAdapterReadme(entry.obj, { repoRoot, goFormatters });
         const actualReadme = existsSync(entry.readmePath)
           ? readFileSync(entry.readmePath, 'utf8').replace(/\r\n/g, '\n')
           : '';

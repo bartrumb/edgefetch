@@ -7,7 +7,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { isMap, isPair, isScalar, isSeq } from 'yaml';
-import { loadGoEntrySpans } from './go-entry-spans.mjs';
 
 // The values of an HTML route's `mode`.
 export const PURE_DATA_HTML_MODES = new Set([
@@ -4326,31 +4325,20 @@ export function validateRouteUsesSpec({
   }
 }
 
-/**
- * Loads Go entry-point metadata from `docs/adapters/INVENTORY.json` indexed by `${kind}:${mode}` and `${mode}`.
- */
-export function loadInventoryIndex(repoRoot) {
-  const byKey = new Map();
-  const byMode = new Map();
-  if (!repoRoot) return { byKey, byMode };
-  const invPath = join(repoRoot, 'docs', 'adapters', 'INVENTORY.json');
-  if (!existsSync(invPath)) return { byKey, byMode };
-  let parsed;
-  try {
-    parsed = JSON.parse(readFileSync(invPath, 'utf8'));
-  } catch {
-    // Ignore unreadable inventory in minimal environments
-    return { byKey, byMode };
+/** Maps each Go formatter name to its function and source file, from the switches in go_formatters.go. */
+export function loadGoFormatterSources(repoRoot) {
+  const sources = new Map();
+  const dir = join(repoRoot, 'internal', 'extract');
+  if (!existsSync(join(dir, 'go_formatters.go'))) return sources;
+  const files = readdirSync(dir)
+    .filter((n) => n.endsWith('.go') && !n.endsWith('_test.go'))
+    .map((name) => ({ name, text: readFileSync(join(dir, name), 'utf8') }));
+  const table = files.find((f) => f.name === 'go_formatters.go').text;
+  for (const [, name, fn] of table.matchAll(/case "([a-z0-9_]+)":\s+return (\w+)/g)) {
+    const file = files.find((f) => f.text.includes(`\nfunc ${fn}(`));
+    if (file) sources.set(name, { fn, file: `internal/extract/${file.name}` });
   }
-  // INVENTORY.json has no line spans; Go supplies them for README `#Lstart-Lend` links.
-  const spans = loadGoEntrySpans(repoRoot);
-  for (const ep of parsed.entryPoints ?? []) {
-    const span = spans.get(ep.id);
-    if (span) Object.assign(ep, { startLine: span.startLine, endLine: span.endLine });
-    byKey.set(ep.id, ep);
-    if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
-  }
-  return { byKey, byMode };
+  return sources;
 }
 
 function summarizeMatchPatternForReadme(match) {
@@ -4388,19 +4376,15 @@ function summarizeMatchPatternForReadme(match) {
   return parts.length > 0 ? parts.join(', ') : '`*`';
 }
 
-function resolveInventoryEntryForRoute(stage, route, invIndex) {
-  const uses = typeof route.uses === 'string' ? route.uses.trim() : '';
-  if (!uses.startsWith('legacy/')) return null;
-  const name = uses.slice('legacy/'.length);
-  const kind = stage === 'html' ? 'htmlMode' : route.twin?.kind === 'text' ? 'textMode' : 'jsonMode';
-  return invIndex.byKey.get(`${kind}:${name}`) ?? null;
+function goFormatterCell(uses, adapterRelDir, sources) {
+  const source = sources.get(uses.slice('legacy/'.length));
+  return source ? `\`${uses}\` ([${source.fn}](${posix.relative(adapterRelDir, source.file)}))` : `\`${uses}\``;
 }
 
 /**
  * Deterministically renders `internal/extract/adapters/<category>/<id>/README.md`.
  */
-export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}) {
-  const resolvedInv = invIndex ?? loadInventoryIndex(repoRoot);
+export function renderAdapterReadme(manifest, { repoRoot, goFormatters = loadGoFormatterSources(repoRoot) }) {
   const adapterRelDir = `internal/extract/adapters/${manifest.category}/${manifest.id}`;
 
   const twinRoutes =
@@ -4427,7 +4411,6 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
   twinRoutes.forEach((r, idx) => {
     const routeId = r.twin?.id || (twinRoutes.length === 1 ? manifest.id : `${manifest.id}#twin-${idx}`);
     const matchDesc = summarizeMatchPatternForReadme(r.match);
-    const ep = resolveInventoryEntryForRoute('twin', r, resolvedInv);
     const isGo = Boolean(r.uses);
     if (isGo) hasGoRoute = true;
 
@@ -4439,21 +4422,8 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
       const shared = !r.dslV2 && !r.extract && manifest.dslV2 && !manifest.match ? ', shared `dslV2`' : '';
       implCell = `Pure Data (\`${ver}\`${shared}, \`${r.twin?.kind ?? 'json'}\` twin)`;
     } else {
-      if (ep?.file && ep?.startLine) {
-        const relTarget = posix.relative(adapterRelDir, ep.file.replace(/\\/g, '/'));
-        const shortFn = String(ep.function ?? r.uses).split('.').pop();
-        implCell = `\`${r.uses}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
-      } else {
-        implCell = `\`${r.uses}\``;
-      }
-      const notes = [];
-      if (ep?.expressibility && (ep.expressibility === 'already-expressible' || ep.expressibility.startsWith('needs-primitive:'))) {
-        notes.push(`Migrate me: \`${ep.expressibility}\``);
-      } else if (ep?.expressibility) {
-        notes.push(`\`${ep.expressibility}\``);
-      }
-      if (r.justification) notes.push(r.justification);
-      if (notes.length > 0) notesCell = notes.join(' — ');
+      implCell = goFormatterCell(r.uses, adapterRelDir, goFormatters);
+      if (r.justification) notesCell = r.justification;
     }
     routeRows.push(`| \`twin\` | \`${routeId}\` | ${matchDesc} | ${implCell} | ${notesCell} |`);
   });
@@ -4461,7 +4431,6 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
   htmlRoutes.forEach((hr, idx) => {
     const routeId = hr.id || (htmlRoutes.length === 1 ? manifest.id : `${manifest.id}#html-${idx}`);
     const matchDesc = summarizeMatchPatternForReadme(hr.match);
-    const ep = resolveInventoryEntryForRoute('html', hr, resolvedInv);
     const isPure = !hr.uses;
     if (!isPure) hasGoRoute = true;
 
@@ -4471,21 +4440,8 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
       const ver = hr.mode === 'dsl_v2' || hr.dslV2 || manifest.dsl === 2 ? 'DSL v2' : `DSL v1 \`${hr.mode}\``;
       implCell = `Pure Data (${ver})`;
     } else {
-      if (ep?.file && ep?.startLine) {
-        const relTarget = posix.relative(adapterRelDir, ep.file.replace(/\\/g, '/'));
-        const shortFn = String(ep.function ?? hr.uses).split('.').pop();
-        implCell = `\`${hr.uses}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
-      } else {
-        implCell = `\`${hr.uses}\``;
-      }
-      const notes = [];
-      if (ep?.expressibility && (ep.expressibility === 'already-expressible' || ep.expressibility.startsWith('needs-primitive:'))) {
-        notes.push(`Migrate me: \`${ep.expressibility}\``);
-      } else if (ep?.expressibility) {
-        notes.push(`\`${ep.expressibility}\``);
-      }
-      if (hr.justification) notes.push(hr.justification);
-      if (notes.length > 0) notesCell = notes.join(' — ');
+      implCell = goFormatterCell(hr.uses, adapterRelDir, goFormatters);
+      if (hr.justification) notesCell = hr.justification;
     }
     routeRows.push(`| \`html\` | \`${routeId}\` | ${matchDesc} | ${implCell} | ${notesCell} |`);
   });

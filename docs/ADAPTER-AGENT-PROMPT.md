@@ -29,7 +29,7 @@ Input: example URLs for one site (and optionally what today's output is missing)
 step that fails, saying why.
 
 1. Permission & existing coverage check.
-   - Run `./edgefetch adapter-where <url>` (or `cd hub && npm run adapter:where -- <url>`) on each example URL first!
+   - Run `./edgefetch adapter-where <url>` on each example URL first!
      A platform adapter or universal engine (Shopify, WooCommerce, Schema.org, Zendesk, ...) may already cover the host;
      claiming the host in a new manifest takes it away from that adapter.
    - Fetch https://<host>/robots.txt and read the group for the "edgefetch" user agent, or "*" when there is none.
@@ -89,13 +89,13 @@ step that fails, saying why.
    npm run adapter:test
    npm run adapter:check
    node scripts/run-tests.mjs --e2e-only
-   If you changed Go or the cross-domain allowlist: go run ./cmd/adapterinv && go test ./internal/extract/... and
+   If you changed Go or the cross-domain allowlist: go test ./internal/extract/... and
    node scripts/build-wasm.mjs.
 
 5. Deliver a pull request; never merge it.
    - Branch adapter/<id>. Stage only `adapter.yaml` and `fixtures/` under `internal/extract/adapters/<category>/<id>/`,
-     the adapter's golden file, and the allowlist files if you changed them. Do not commit generated files (`compiled.json`, the schema, the
-     inventory, adapter READMEs): a CI check refuses them. `bash scripts/generate.sh --list` names them.
+     the adapter's golden file, and the allowlist files if you changed them. Do not commit generated files (`compiled.json`, the schema,
+     adapter READMEs): a CI check refuses them. `bash scripts/generate.sh --list` names them.
    - git commit -s.
    - Pull request body: the source and why; the robots.txt result; a before/after sample (HTML extraction vs adapter);
      the test results; risks (rate limits, likely upstream changes).

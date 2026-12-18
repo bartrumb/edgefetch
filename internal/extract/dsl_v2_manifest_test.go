@@ -96,7 +96,7 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 
 	regCur := loadRegistry()
 	opts := AdapterWhereOptions{}
-	idx := buildWhereMetadataIndex(opts)
+	symbols := goFormatterSymbols("")
 
 	seenExampleURLs := make(map[string]bool)
 	var exampleURLs []string
@@ -154,14 +154,14 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	var changed []string
 	for _, exURL := range exampleURLs {
 		if wantTwin, ok := intendedTwinChanges[exURL]; ok {
-			repCur, errCur := whereAdapterByURL(exURL, regCur, idx, opts)
+			repCur, errCur := whereAdapterByURL(exURL, regCur, symbols, opts)
 			if errCur != nil || repCur.WinningTwin == nil || repCur.WinningTwin.AdapterID != wantTwin {
 				changed = append(changed, exURL+": intended winningTwin "+wantTwin+" not resolved")
 			}
 			continue
 		}
-		repV42, errV42 := whereAdapterByURL(exURL, regV42, idx, opts)
-		repCur, errCur := whereAdapterByURL(exURL, regCur, idx, opts)
+		repV42, errV42 := whereAdapterByURL(exURL, regV42, symbols, opts)
+		repCur, errCur := whereAdapterByURL(exURL, regCur, symbols, opts)
 		if (errV42 != nil) != (errCur != nil) {
 			changed = append(changed, exURL+": error mismatch")
 			continue

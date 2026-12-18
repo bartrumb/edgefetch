@@ -838,7 +838,7 @@ HTML routes with a `mode` other than `dsl_v2` (`dom`, `embedded_json`, `xml_item
 
 A route with `uses: legacy/<name>` calls a Go function. About a dozen adapters have one, for documents that the DSL
 does not cover, such as hospital price files and STIX bundles. `uses` excludes `extract` and `dslV2`.
-[INVENTORY.md](INVENTORY.md) lists them with the Go function behind each.
+[go_formatters.go](../../internal/extract/go_formatters.go) lists them.
 
 To convert either form:
 

@@ -49,7 +49,7 @@ func TestPageScreenAgreesWithExecute(t *testing.T) {
 	}
 	rejected, passed, unknown := 0, 0, 0
 	for _, m := range loadEmbeddedManifestsForTest(t) {
-		for i, hr := range htmlRoutesLikeInventory(&m) {
+		for i, hr := range allHTMLRoutes(&m) {
 			if hr.DSLV2 == nil {
 				continue
 			}

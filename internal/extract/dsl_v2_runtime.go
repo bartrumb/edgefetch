@@ -53,22 +53,6 @@ func isZeroDeclarativeExtractSpec(e DeclarativeExtractSpec) bool {
 	return reflect.ValueOf(e).IsZero()
 }
 
-// ResolveRouteUsesKindAndMode returns the Go formatter a route's `uses:` names and what it formats: "htmlMode" for a
-// page, "textMode" or "jsonMode" for an API answer. Any other `uses:` value comes back unchanged with kind "uses".
-func ResolveRouteUsesKindAndMode(uses string, isHTML bool, twinKind string) (kind, mode string) {
-	name, isGo := strings.CutPrefix(uses, goFormatterPrefix)
-	switch {
-	case !isGo:
-	case isHTML && goPageReader(name) != nil:
-		return "htmlMode", name
-	case !isHTML && goTwinFormatter(name) != nil && twinKind == "text":
-		return "textMode", name
-	case !isHTML && goTwinFormatter(name) != nil:
-		return "jsonMode", name
-	}
-	return "uses", uses
-}
-
 func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, justification string, isHTML bool) error {
 	if !isValidRouteUsesGo(uses) {
 		return fmt.Errorf("%s.uses %q must match %s", scope, uses, routeUsesPattern)

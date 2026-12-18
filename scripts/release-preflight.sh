@@ -7,7 +7,7 @@
 # overflowed on 32-bit GoReleaser targets; v2.9.2's first release PR: the version bump rewrote a dependency pin). This
 # runs the release-only checks plus the CI gates in one place and prints one line per step:
 #
-#   generated files fresh, version lockstep, release-version.mjs tests, adapter inventory ratchet,
+#   generated files fresh, version lockstep, release-version.mjs tests,
 #   hub budget/adapter/PSL checks and the hostile-input adapter test, telemetry collector test,
 #   `go build` for every GoReleaser target (incl. linux/arm v7 and linux/mipsle softfloat) and 32-bit `go vet`,
 #   gofmt, go vet, the CI-pinned staticcheck and govulncheck, `go test -race`,
@@ -77,7 +77,6 @@ step generated-fresh bash -c 'before=$(git status --porcelain); bash scripts/gen
 step version-lockstep node scripts/release-version.mjs check
 step release-version-test node --test scripts/release-version.test.mjs
 step changelog-addon-copy cmp CHANGELOG.md addon/CHANGELOG.md
-step adapter-inventory bash -c "go run ./cmd/adapterinv --check --min-pure-data-pct=$(sed -n 's/.*--min-pure-data-pct=\([0-9.]*\).*/\1/p' .github/workflows/ci.yml | head -n 1)"
 step hub-static-checks bash -c 'cd hub && npm run adapter:check && npm run psl:check && npm run wasm:check-budget'
 step adapter-hostile-input bash -c 'cd hub && npm run adapter:test'
 step telemetry-collector node --test telemetry/test/collector.test.ts

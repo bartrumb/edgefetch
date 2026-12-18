@@ -19,6 +19,7 @@ import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import { getRegistrableDomain, hasPrivateSharedHostingSuffix, isPublicOrPrivateSuffix } from './psl';
 import {
   compileSafeUserRegex,
+  compileSafeUserRegexes,
   compileSafeUserRegexUnion,
   MAX_HTML_SCAN_CHARS,
 } from './safe-input';
@@ -1588,27 +1589,33 @@ export function validateCrawlPathPatterns(
     };
   }
   const patterns: string[] = [];
-  for (let i = 0; i < rawList.length; i++) {
-    const p = rawList[i];
-    if (typeof p !== 'string' || !p.trim() || p.length > 160) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'invalid_pattern',
-        message: `${fieldName}[${i}] must be a non-empty pattern string up to 160 characters`,
-      };
-    }
-    const trimmed = p.trim();
-    const isPlainPrefix = trimmed.startsWith('/') && !/[\\^$*+?()[\]{}|]/.test(trimmed);
-    if (!isPlainPrefix && !compileSafeUserRegex(trimmed)) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'invalid_pattern',
-        message: `${fieldName}[${i}] is an invalid or unsafe regular expression: ${trimmed.slice(0, 80)}`,
-      };
-    }
-    patterns.push(trimmed);
+  for (const p of rawList) {
+    if (typeof p !== 'string' || !p.trim() || p.length > 160) break;
+    patterns.push(p.trim());
+  }
+  const regexes = patterns.filter((p) => !isPlainSlashPrefixPattern(p));
+  let checked: ReturnType<typeof compileSafeUserRegexes>;
+  try {
+    checked = compileSafeUserRegexes(regexes);
+  } catch {
+    checked = regexes.map(() => null); // unchecked patterns are refused
+  }
+  const unsafe = regexes.find((_, i) => checked[i] === null);
+  if (unsafe !== undefined) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'invalid_pattern',
+      message: `${fieldName}[${patterns.indexOf(unsafe)}] is an invalid or unsafe regular expression: ${unsafe.slice(0, 80)}`,
+    };
+  }
+  if (patterns.length < rawList.length) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'invalid_pattern',
+      message: `${fieldName}[${patterns.length}] must be a non-empty pattern string up to 160 characters`,
+    };
   }
   return { ok: true, patterns };
 }

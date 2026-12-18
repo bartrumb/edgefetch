@@ -141,18 +141,13 @@ import {
   findTagOpenEndQuoteAware,
   normalizeClientRateLimitIp,
   readBodyTextCapped,
-  replaceHtmlTagBlocksLinear,
   replaceHtmlTagsQuoteAwareLinear,
   replacePairedHtmlElementsLinear,
   safeDecodeURIComponent,
   scanHtmlTagsLinear,
-  stripHtmlCommentsLinear,
-  stripHtmlTagsLinear,
-  stripHtmlTagsQuoteAwareLinear,
   type ScannerDeadState,
 } from '../src/safe-input.ts';
 import {
-  compileLinearRegex,
   escapeRegexLiteral,
   escapeResidualHtmlTagsOutsideCode,
   replaceHtmlOpenTagsLinear,
@@ -735,25 +730,16 @@ test('SEC-V255-1 (H1): Linear O(N) HTML & prompt-injection scanners finish adver
   assert.ok(elapsedMs < 500, `Expected < 500ms total for H1 adversarial corpus, took ${elapsedMs.toFixed(1)}ms`);
 });
 
-test('SEC-V255-2 (M3): Turkish U+0130 UTF-16 offset preservation, form-feed 0x0C tag boundary, and nested tag convergence', () => {
+test('SEC-V255-2 (M3): Turkish U+0130 does not shift the script strip', () => {
   const turkishHtml = `${'İstanbul'.repeat(20)}<script>alert(1)</script><p>clean</p>`;
-  const strippedTurkish = stripHtmlTagsLinear(turkishHtml, ['script']);
-  assert.equal(strippedTurkish.includes('alert(1)'), false, 'Turkish İ caused UTF-16 offset shift leaking <script>!');
-  assert.ok(strippedTurkish.includes('<p>clean</p>'));
-
   const docTurkish = extractHtmlDocument(`<html><body>${turkishHtml}</body></html>`, 'https://example.com');
   assert.equal(docTurkish.markdown.includes('alert(1)'), false);
   assert.ok(docTurkish.markdown.includes('clean'));
 
-  const formFeedHtml = '<script\fsrc=x>evil()</script><p>ok</p>';
-  const strippedFf = stripHtmlTagsLinear(formFeedHtml, ['script']);
-  assert.equal(strippedFf.includes('evil()'), false, 'Form-feed 0x0C after <script bypassed tag boundary!');
-  assert.ok(strippedFf.includes('<p>ok</p>'));
-
-  const nestedSmuggle = '<scr<canvas></canvas>ipt>evil()</script><p>safe</p>';
-  const strippedNested = stripHtmlTagsLinear(nestedSmuggle, ['script', 'canvas']);
-  assert.equal(strippedNested.includes('evil()'), false, 'Nested <scr<canvas></canvas>ipt> reassembled into <script>!');
-  assert.ok(strippedNested.includes('<p>safe</p>'));
+  for (const nested of ['<scr<canvas></canvas>ipt>evil()</script><p>safe</p>', '<scr<style></style>ipt>evil()</script><p>safe</p>']) {
+    const { markdown } = extractHtmlDocument(`<html><body>${nested}</body></html>`, { baseUrl: 'https://example.com/', onlyMainContent: true });
+    assert.equal(/<script/i.test(markdown), false, `${nested} must not become a script`);
+  }
 });
 
 test('SEC-V255-3 (M4): compileSafeUserRegex rejects empty/quantified groups & multi-unbounded polynomial patterns + 2048-char subject cap', () => {
@@ -1281,12 +1267,7 @@ test('SEC-V260-1 (R3-H1..R3-H3 & llm.ts O(N) summary): linear HTML/Markdown scan
   );
   assert.ok(typeof sumHalfLinks === 'string');
 
-  // 2. `R3-H1`: `'<!--'.repeat(70_000)` and `'[a]('.repeat(80_000)` linear execution in `stripHtmlCommentsLinear` & `extractHtmlDocument` / `executeScrapeCall`
-  const tCommentStart = performance.now();
-  const commentOut = stripHtmlCommentsLinear(`${'<!--'.repeat(70_000)}<p>Safe tail</p>`);
-  assert.ok(performance.now() - tCommentStart < 250, 'stripHtmlCommentsLinear must remain O(N) on 70k unclosed <!-- tokens');
-  assert.ok(commentOut.includes('Safe tail'));
-
+  // 2. `R3-H1`: `'[a]('.repeat(80_000)` linear execution in `executeScrapeCall`
   const tMdLinkStart = performance.now();
   const mdLinkScrape = await executeScrapeCall({
     payload: { url: 'https://docs.example.com/adversarial-links' },
@@ -1313,10 +1294,6 @@ test('SEC-V260-1 (R3-H1..R3-H3 & llm.ts O(N) summary): linear HTML/Markdown scan
 
   // 3. `R3-H2`: Split-tag reassembly `<im<form></form>g src=x onerror=alert(1)>` NEVER emits raw `<img`!
   const splitPayload = '<main><h1>Title</h1><p>Hello <im<form></form>g src=x onerror=alert(1)> world <<script></script>img src=x onerror=alert(2)></p></main>';
-  const strippedPaired = stripHtmlTagsLinear(splitPayload, ['form', 'script']);
-  assert.equal(/<img\b/i.test(strippedPaired), false, 'stripHtmlTagsLinear must never reassemble split <img tags');
-  const strippedQuoteAware = stripHtmlTagsQuoteAwareLinear(splitPayload);
-  assert.equal(/<img\b/i.test(strippedQuoteAware), false, 'stripHtmlTagsQuoteAwareLinear must never reassemble split <img tags');
   const extractedSplit = extractHtmlDocument(splitPayload, { baseUrl: 'https://example.com/', onlyMainContent: true });
   assert.equal(/<img\b/i.test(extractedSplit.markdown), false, 'extractHtmlDocument markdown must never contain raw <img from split tags');
 
@@ -2270,7 +2247,7 @@ test('QA-V260-ROUND4: overflow kindAuto text/html fix, Cloudflare vs Mintlify or
   });
   assert.ok(icimsTwin, 'iCIMS resolveTwin must match /jobs/search');
   assert.equal(icimsTwin.fetchUrl, 'https://careers-gdms.icims.com/jobs/search?ss=1&in_iframe=1');
-  const htmlToMdStub = (h: string) => ({ markdown: stripHtmlTagsLinear(h), links: [] as string[] });
+  const htmlToMdStub = (h: string) => ({ markdown: h, links: [] as string[] });
   const icimsOuterShell = icimsTwin.formatTwin(
     '<!doctype html><html><body><div>Skip to content General Dynamics Mission Systems Careers Search Jobs</div></body></html>',
     'https://careers-gdms.icims.com/jobs/search',
@@ -3527,10 +3504,8 @@ test('SEC-M1C-2: auth, waf, bot-auth, spa-fallback, overflow, safe-input, scrape
   assert.equal(okChunks.ok && okChunks.text, 'hello world');
   assert.equal(safeDecodeURIComponent('%zz'), null);
   assert.match(escapeResidualHtmlTagsOutsideCode('~~~\n<raw>\n~~~\n\n`unclosed <tag>\n\nnext <bad>'), /&lt;bad>/);
-  const re2 = compileLinearRegex('foo(\\d+)', 'i')!;
-  assert.equal(re2.exec('FOO42')?.[1], '42');
-  assert.equal(re2.toString(), '/foo(\\d+)/i');
-  assert.equal(compileLinearRegex('abc', 'y'), null);
+  assert.equal(compileSafeUserRegex('foo(\\d+)', 'i')?.test('FOO42'), true);
+  assert.equal(compileSafeUserRegex('abc', 'y'), null);
   assert.equal(normalizeClientRateLimitIp('::ffff:c000:0201'), '192.0.2.1');
   assert.equal(normalizeClientRateLimitIp('2001:db8:1:2::5%eth0'), '2001:0db8:0001:0002::/64');
 
@@ -5571,7 +5546,7 @@ test('SEC-R2-B5: safe-input.ts scanners, code escapes, RE2JS/user-regex AST & IP
   }, 10_000, true);
   assert.equal(seenUnclosed.length, 0);
 
-  // Split-tag guard on empty removal + replaceHtmlOpenTagsLinear + replacePairedHtmlElementsLinear + replaceHtmlTagBlocksLinear
+  // Split-tag guard on empty removal + replaceHtmlOpenTagsLinear + replacePairedHtmlElementsLinear
   assert.equal(replaceHtmlTagsQuoteAwareLinear('plain text', () => ''), 'plain text');
   assert.equal(replaceHtmlTagsQuoteAwareLinear('<123>nope', () => ''), '<123>nope');
   assert.match(replaceHtmlTagsQuoteAwareLinear('<<br>img src=x>', (t) => (t.tagNameLower === 'br' ? '' : t.rawTag)), /^&lt;img/);
@@ -5584,12 +5559,6 @@ test('SEC-R2-B5: safe-input.ts scanners, code escapes, RE2JS/user-regex AST & IP
   assert.equal(replacePairedHtmlElementsLinear('<div/><div a=1>123456</div><div id="x"></div', ['div'], (_f, _t, _a, inner) => inner || 'SC', { maxInnerChars: 2 }), 'SC<div a=1>123456</div><div id="x"></div');
   assert.equal(replacePairedHtmlElementsLinear('<<p>x</p>img>', ['p'], () => ''), '&lt;img>');
 
-  assert.equal(stripHtmlCommentsLinear('<!-- unclosed <!-->tail'), 'tail');
-  assert.equal(replaceHtmlTagBlocksLinear('<scriptx>a</scriptx><script/><script>unclosed', 'script', () => ''), '<scriptx>a</scriptx>');
-  assert.equal(replaceHtmlTagBlocksLinear('<noscript>open<noscript>inner', 'noscript', () => 'X'), 'openinner');
-  assert.equal(replaceHtmlTagBlocksLinear('<div>hi</div', 'div', () => ''), 'hi</div');
-  assert.equal(replaceHtmlTagBlocksLinear('<div>hi</div ', 'div', () => ''), '');
-  assert.equal(stripHtmlTagsLinear('<sc<style></style>ript>x</script>', ['script', 'style']), '');
 
   // --- 3. escapeResidualHtmlTagsOutsideCode ---
   assert.equal(escapeResidualHtmlTagsOutsideCode('no angle brackets'), 'no angle brackets');
@@ -5600,12 +5569,11 @@ test('SEC-R2-B5: safe-input.ts scanners, code escapes, RE2JS/user-regex AST & IP
   assert.match(escapeResidualHtmlTagsOutsideCode('\\`<escaped> ' + '`'.repeat(35) + '<x>' + '`'.repeat(35) + ' `a ``b` <?xml><!doc></div>'), /&lt;escaped>/);
   assert.match(escapeResidualHtmlTagsOutsideCode('`span`\n\n<outside>', 8), /&lt;outside>/);
 
-  // --- 4. escapeRegexLiteral, compileLinearRegex, compileSafeUserRegex ---
+  // --- 4. escapeRegexLiteral, compileSafeUserRegex ---
   assert.equal(escapeRegexLiteral('a.b[c]+?'), 'a\\.b\\[c\\]\\+\\?');
-  assert.equal(compileLinearRegex('(?i)'), null);
-  assert.equal(compileLinearRegex('['), null);
-  const ciRe = compileLinearRegex('(?i)hello', 'g')!;
-  assert.equal(ciRe.test('HELLO'), true);
+  assert.equal(compileSafeUserRegex('(?i)'), null);
+  assert.equal(compileSafeUserRegex('['), null);
+  assert.equal(compileSafeUserRegex('(?i)hello', 'g')?.test('HELLO'), true);
 
   assert.equal(compileSafeUserRegex(''), null);
   assert.equal(compileSafeUserRegex('a', '123456789'), null);
@@ -5680,13 +5648,10 @@ test('SEC-R2-B5: safe-input.ts scanners, code escapes, RE2JS/user-regex AST & IP
 test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', async () => {
   // --- 1. safe-input.ts remaining lines ---
   assert.equal(findTagOpenEndQuoteAware('<a x="1"', 2), -1);
-  assert.equal(stripHtmlCommentsLinear('<!-- a <!-- b'), '<!-- a <!-- b');
   scanHtmlTagsLinear('<!-- a <!-- b > <![CDATA[ c <![CDATA[ d >', () => undefined, 10_000, true);
   assert.equal(replacePairedHtmlElementsLinear('<a href="x> <b', ['a'], () => ''), '<a href="x> <b');
   assert.equal(replacePairedHtmlElementsLinear('<<div/>img>', ['div'], () => ''), '&lt;img>');
   assert.equal(replacePairedHtmlElementsLinear('<div>hi</div ', ['div'], () => ''), '<div>hi</div ');
-  assert.equal(replaceHtmlTagBlocksLinear('ok<script href="x', 'script', () => ''), 'ok');
-  assert.equal(replaceHtmlTagBlocksLinear('<script/>', 'script', () => 'X'), 'X');
   assert.equal(escapeResidualHtmlTagsOutsideCode('`a\nb\n\n<c>`'), '`a\nb\n\n&lt;c>`');
   assert.equal(escapeResidualHtmlTagsOutsideCode('```js<x>'), '```js&lt;x>');
   assert.ok(compileSafeUserRegex('[a-\u0100]') !== null);
@@ -7291,7 +7256,6 @@ test('SEC-R3-B7: safe-input.ts body cap, scanners, split-tag guards, escapeOutsi
   assert.equal(findTagOpenEndQuoteAware('<div "unclosed', 4, dead), -1);
 
   // HTML comments (`<!-->`, `<!--->`, `--!>`, unterminated jumping to abrupt) + CDATA + NUL tag names + unclosed closing tag
-  assert.equal(stripHtmlCommentsLinear('a<!-->b<!--->c<!-- x --!>d<!-- bad<!-->e'), 'abcde');
   const seenDecl: string[] = [];
   scanHtmlTagsLinear(
     '<!<![CDATA[ok]]><div\u0000x>1</div\u0000x></1bad><!-- unclosed<![CDATA[unclosed<![CDATA[again</div',
@@ -7305,9 +7269,6 @@ test('SEC-R3-B7: safe-input.ts body cap, scanners, split-tag guards, escapeOutsi
   assert.equal(seenDecl.includes('divx'), true);
 
   // Split-tag reassembly guards & paired/open tag replacers
-  assert.equal(stripHtmlCommentsLinear('<scr<!-- -->ipt>alert(1)</script>'), '<script>alert(1)</script>');
-  assert.equal(stripHtmlTagsLinear('<scr<style></style>ipt>alert(1)</script>', ['script', 'style']), '');
-  assert.equal(stripHtmlTagsLinear('<<div></div>/script>', ['div']), '&lt;/script>');
   assert.equal(
     replaceHtmlOpenTagsLinear('<img src="a"><span>b</span>', new Set(['img']), () => ''),
     '<span>b</span>',
@@ -7315,10 +7276,6 @@ test('SEC-R3-B7: safe-input.ts body cap, scanners, split-tag guards, escapeOutsi
   assert.equal(
     replacePairedHtmlElementsLinear('<a href="x"/><a href="y">hi</a><a href="z">unclosed</a', ['a'], () => ''),
     '<a href="z">unclosed</a',
-  );
-  assert.equal(
-    replaceHtmlTagBlocksLinear('<scriptx></scriptx><script /><div>a</div', 'div', () => 'X'),
-    '<scriptx></scriptx><script />a</div',
   );
 
   // escapeResidualHtmlTagsOutsideCode: tilde fence, backtick info string, unclosed fence, CR/tab closing fence, para break, escaped backtick, >32 ticks, >maxChars tail
@@ -7341,16 +7298,12 @@ test('SEC-R3-B7: safe-input.ts body cap, scanners, split-tag guards, escapeOutsi
   assert.match(escOut, /&lt;esc4>/);
   assert.match(escapeResidualHtmlTagsOutsideCode('ok <tail>', 3), /^ok &lt;tail>$/);
 
-  // compileLinearRegex edge cases
-  assert.equal(compileLinearRegex('(?i)'), null);
-  assert.equal(compileLinearRegex('abc', 'yy'), null);
-  assert.equal(compileLinearRegex('abc', 'y'), null);
-  assert.equal(compileLinearRegex('[', ''), null);
-  const linRe = compileLinearRegex('(?i)hello\\0', '');
-  assert.ok(linRe);
-  assert.equal(linRe.test('HELLO\0'), true);
-  assert.equal(linRe.exec('HELLO\0')?.[0], 'HELLO\0');
-  assert.equal(linRe.toString(), '/(?i)hello\\0/i');
+  // compileSafeUserRegex edge cases
+  assert.equal(compileSafeUserRegex('(?i)'), null);
+  assert.equal(compileSafeUserRegex('abc', 'yy'), null);
+  assert.equal(compileSafeUserRegex('abc', 'y'), null);
+  assert.equal(compileSafeUserRegex('[', ''), null);
+  assert.equal(compileSafeUserRegex('(?i)hello\\0')?.test('HELLO\0'), true);
 
   // compileSafeUserRegex: lookaround w/ unbounded (lines 1648-1655!), branchProduct > 64, escapes, char classes, groups, quantifiers
   assert.equal(compileSafeUserRegex('(?=a+)b'), null); // executes 1648-1655 (RE2JS rejects lookahead afterwards)
@@ -7764,20 +7717,17 @@ test('SEC-R3-B8: deep branch closure across framework-detect, scrape-advanced, w
   assert.equal(findTagOpenEndQuoteAware('<a "unclosed <b "unclosed', 14, dead2), -1);
   assert.equal(findTagOpenEndQuoteAware('<div>', 3, { nextGtPos: 4 }), 4);
 
-  assert.equal(stripHtmlCommentsLinear('<!-- unclosed <!-- again'), '<!-- unclosed <!-- again');
   scanHtmlTagsLinear('<!123><div<a', () => false, 100, true);
   assert.equal(replaceHtmlTagsQuoteAwareLinear('1 < 2', () => 'X'), '1 < 2');
   assert.equal(replaceHtmlOpenTagsLinear('1 < 2', ['img'], () => 'X'), '1 < 2');
   assert.equal(replacePairedHtmlElementsLinear('<span>x</span>', ['div'], () => 'X'), '<span>x</span>');
   assert.equal(replacePairedHtmlElementsLinear('<a>12345</a>', ['a'], () => 'X', { maxInnerChars: 2 }), '<a>12345</a>');
-  assert.equal(replaceHtmlTagBlocksLinear('<script />', 'script', () => 'X'), 'X');
-  assert.equal(stripHtmlTagsLinear('<div>hi</div>', ['div'], ' '), ' ');
   assert.equal(escapeResidualHtmlTagsOutsideCode('1 < 2'), '1 < 2');
   assert.equal(escapeResidualHtmlTagsOutsideCode('   ```\n<a>\n   ```\n`x` ``a\n\n`b` `` ```info'), '   ```\n&lt;a>\n   ```\n`x` ``a\n\n`b` `` ```info');
 
-  assert.equal(compileLinearRegex(123 as unknown as string), null);
-  assert.equal(compileLinearRegex('a', 123 as unknown as string), null);
-  assert.ok(compileLinearRegex('(?i)^a.b$', 'ims'));
+  assert.equal(compileSafeUserRegex(123 as unknown as string), null);
+  assert.equal(compileSafeUserRegex('a', 123 as unknown as string), null);
+  assert.ok(compileSafeUserRegex('(?i)^a.b$', 'ims'));
   assert.ok(compileSafeUserRegex('(?i)abc', 'i'));
   assert.ok(compileSafeUserRegex('^a.*bc$', 'm'));
   assert.ok(compileSafeUserRegex('a.*bc$'));

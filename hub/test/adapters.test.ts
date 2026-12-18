@@ -811,9 +811,9 @@ test('ADAPTER-7: Podcast & HN Hardening — Fault-isolated adapter bulkhead + In
   assert.ok(!/[\u{E0000}-\u{E007F}\u202A-\u202E]/u.test(doc.markdown));
 });
 
-test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinearRegex (re2js) & Shared Go+TS Declarative Manifests', async () => {
+test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileWasmRe2 (RE2) & Shared Go+TS Declarative Manifests', async () => {
   const { parseHtmlDoc } = await import('./support/extractors/utils.ts');
-  const { compileLinearRegex } = await import('./support/safe-input.ts');
+  const { compileWasmRe2 } = await import('../src/wasm-bridge');
   const { getDeclarativeSiteAdapters } = await import('../src/extractors/declarative.ts');
 
   // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly and contain zero detect-only manifests
@@ -850,8 +850,8 @@ test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinea
     ['Lite', '8 MB'],
   ]);
 
-  // 3. `compileLinearRegex` executes classic exponential backtracking pattern `(a+)+$` in guaranteed O(N) time via re2js
-  const linRe = compileLinearRegex('(a+)+$');
+  // 3. `compileWasmRe2` executes classic exponential backtracking pattern `(a+)+$` in guaranteed O(N) time via re2js
+  const linRe = compileWasmRe2('(a+)+$');
   assert.ok(linRe, 're2js must compile (a+)+$ into a linear automaton');
   const t0 = performance.now();
   assert.equal(linRe.test(`${'a'.repeat(5_000)}!`), false);

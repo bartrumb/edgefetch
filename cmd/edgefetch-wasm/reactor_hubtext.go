@@ -2,12 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/passages"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/saferegex"
 	"github.com/bartrumb/edgefetch/v2/internal/sitemap"
 )
 
@@ -75,6 +77,26 @@ func handleHubTextRawRPC(op string, meta json.RawMessage, rawStr string) (any, b
 
 	case "anchor_titles":
 		return map[string]any{"titles": extract.AnchorTitles(rawStr)}, true, nil
+
+	case "user_regex": // the JSON list of patterns is the raw text; null stands for a refused one
+		var p struct {
+			Flags string `json:"flags"`
+		}
+		var patterns []string
+		if err := errors.Join(json.Unmarshal(meta, &p), json.Unmarshal([]byte(rawStr), &patterns)); err != nil {
+			return nil, true, err
+		}
+		type compiled struct {
+			RE2  string `json:"re2"`
+			Hint string `json:"hint"`
+		}
+		out := make([]*compiled, len(patterns))
+		for i, pattern := range patterns {
+			if re2, hint, ok := saferegex.Compile(pattern, p.Flags); ok {
+				out[i] = &compiled{re2, hint}
+			}
+		}
+		return map[string]any{"patterns": out}, true, nil
 
 	default:
 		return nil, false, nil

@@ -164,7 +164,7 @@ export interface WasmReactorStats {
   initialMemoryBytes: number;
 }
 
-export function getWasmReactorStats(): WasmReactorStats {
+export function getWasmReactorStatsForTests(): WasmReactorStats {
   return {
     active: cachedReactor !== null,
     generation: reactorGeneration,

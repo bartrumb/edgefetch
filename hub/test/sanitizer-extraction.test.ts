@@ -55,7 +55,6 @@ import {
   parseOverflowRobotsTxt,
 } from '../src/overflow.ts';
 import { compileSafeUserRegex, compileSafeUserRegexUnion } from '../src/safe-input.ts';
-import { compileLinearRegex } from './support/safe-input.ts';
 import * as scrapeAdvancedExports from '../src/scrape-advanced.ts';
 import * as scrapeAdvancedModule from '../src/scrape-advanced.ts';
 import {
@@ -578,20 +577,20 @@ await t.test('M1: Selector engine dlMap linear colon trim & DOM depth/visit cap 
 });
 
 await t.test('M10: RE2JS LRU cache, JS \\s / \\S Unicode whitespace parity, bounded-repetition guard, and 40x2000 URL filter < 50ms', async () => {
-  // 1. LRU cache hit returns cached compiled instance for `compileSafeUserRegex` & `compileLinearRegex`
+  // 1. LRU cache hit returns cached compiled instance for `compileSafeUserRegex`
   const r1 = compileSafeUserRegex('^/docs/[a-z0-9-]+$');
   const r2 = compileSafeUserRegex('^/docs/[a-z0-9-]+$');
   assert.ok(r1);
   assert.equal(r1, r2, 'compileSafeUserRegex must return LRU-cached RegExp wrapper');
 
-  const l1 = compileLinearRegex('^/v[0-9]+/items$', 'i');
-  const l2 = compileLinearRegex('^/v[0-9]+/items$', 'i');
+  const l1 = compileSafeUserRegex('^/v[0-9]+/items$', 'i');
+  const l2 = compileSafeUserRegex('^/v[0-9]+/items$', 'i');
   assert.ok(l1);
-  assert.equal(l1, l2, 'compileLinearRegex must return LRU-cached RegExp wrapper');
+  assert.equal(l1, l2, 'compileSafeUserRegex must return LRU-cached RegExp wrapper');
 
-  // 2. Bounded-repetition state explosion rejected in `compileLinearRegex` (`r6A/re2c.mjs`)
-  assert.equal(compileLinearRegex('a{1000}'), null);
-  assert.equal(compileLinearRegex('((a{100}){100}){100}'), null);
+  // 2. Bounded-repetition state explosion rejected (`r6A/re2c.mjs`)
+  assert.equal(compileSafeUserRegex('a{1000}'), null);
+  assert.equal(compileSafeUserRegex('((a{100}){100}){100}'), null);
 
   // 3. `\s` and `\S` Unicode whitespace semantics (`r6A/re2a.mjs`, `r6A/re2b.mjs`, `r6A/refuzz6.mjs`)
   const jsSpaceChars = ['\t', '\n', '\x0b', '\f', '\r', ' ', '\u00a0', '\u1680', '\u2000', '\u200a', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff'];
@@ -614,7 +613,7 @@ await t.test('M10: RE2JS LRU cache, JS \\s / \\S Unicode whitespace parity, boun
 
   // `.` without `/s` must NOT match `\r`, `\n`, `\u2028`, or `\u2029` (matching JS RegExp semantics)
   const dotNoS = compileSafeUserRegex('^.$');
-  const dotWithS = compileLinearRegex('^.$', 's');
+  const dotWithS = compileSafeUserRegex('^.$', 's');
   assert.ok(dotNoS && dotWithS);
   assert.equal(dotNoS.test('\r'), false);
   assert.equal(dotNoS.test('\u2028'), false);

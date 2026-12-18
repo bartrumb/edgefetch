@@ -1322,18 +1322,17 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         callCoreWasmRawMetaPair,
         callCoreWasmRawPair,
         compileWasmRe2,
-        getWasmReactorStats,
+        getWasmReactorStatsForTests,
         resetWasmReactor,
       } = await import('../src/wasm-bridge');
       const { compileSafeUserRegex, compileSafeUserRegexUnion } = await import('../src/safe-input');
-  const { compileLinearRegex } = await import('./support/safe-input.ts');
       const { tryParseJsonPayloadForScrape } = await import('../src/scrape');
 
       // Test 1: Oversized (>8 MiB) WASM calls evict `cachedReactor` immediately after decoding output so grown
       // `WebAssembly.Memory` pages are freed and the next call spawns a fresh baseline reactor instance.
       resetWasmReactor();
       compileWasmRe2('^warmup-gen$')?.test('warmup-gen');
-      const statsBeforeOversized = getWasmReactorStats();
+      const statsBeforeOversized = getWasmReactorStatsForTests();
       assert.equal(statsBeforeOversized.active, true);
       assert.ok(statsBeforeOversized.initialMemoryBytes > 0);
 
@@ -1348,12 +1347,12 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
 
       // `3M` `<` (`2.86 MiB` in <= `4 MiB` budget -> `12.00 MB` `&lt;` out > `8 MiB` `WASM_EVICT_IO_BYTES`) evicts `cachedReactor`!
       assert.equal(sanitizeInline2M('<'.repeat(3_000_000)).length, 12_000_000);
-      const statsAfterOversized = getWasmReactorStats();
+      const statsAfterOversized = getWasmReactorStatsForTests();
       assert.equal(statsAfterOversized.active, false, '>8 MiB WASM output must evict cachedReactor');
       assert.equal(statsAfterOversized.memoryBytes, 0);
 
       compileWasmRe2('^post-evict$')?.test('post-evict');
-      const statsFreshInstance = getWasmReactorStats();
+      const statsFreshInstance = getWasmReactorStatsForTests();
       assert.equal(statsFreshInstance.active, true);
       assert.equal(statsFreshInstance.generation, statsBeforeOversized.generation + 1);
       assert.ok(
@@ -1365,12 +1364,12 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       // Ordinary 2 MB documents (`2M` `<` sanitize -> `~50 MiB` total) must NOT trigger reactor rebuilds across
       // 12 consecutive calls (`generation` stays constant, zero `~50 ms` rebuild stalls or dual-instance overlap).
       const twoMillionLt = '<'.repeat(2_000_000);
-      const genBefore2M = getWasmReactorStats().generation;
+      const genBefore2M = getWasmReactorStatsForTests().generation;
       for (let runIdx = 0; runIdx < 12; runIdx++) {
         const sanitized2M = sanitizeInline2M(twoMillionLt);
         assert.equal(sanitized2M.length, 8_000_000);
       }
-      const statsAfter2M = getWasmReactorStats();
+      const statsAfter2M = getWasmReactorStatsForTests();
       assert.equal(statsAfter2M.active, true, '12 consecutive 2M `<` sanitize calls must keep cachedReactor active');
       assert.equal(
         statsAfter2M.generation,
@@ -1380,14 +1379,14 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.ok(statsAfter2M.memoryBytes <= 64 * 1024 * 1024);
 
       // Oversized (>4 MiB) WASM inputs are rejected BEFORE touching WASM memory (`0` extra pages, `0` retry instances)!
-      const genBeforeOverBudget = getWasmReactorStats().generation;
+      const genBeforeOverBudget = getWasmReactorStatsForTests().generation;
       assert.throws(
         () => callCoreWasmRawPair('detect_prompt_injection', 'ok', 'z'.repeat(4 * 1024 * 1024 + 1024)),
         (err: unknown) => isWasmInputBudgetExceededError(err),
       );
-      assert.equal(getWasmReactorStats().active, true);
+      assert.equal(getWasmReactorStatsForTests().active, true);
       assert.equal(
-        getWasmReactorStats().generation,
+        getWasmReactorStatsForTests().generation,
         genBeforeOverBudget,
         'Over-budget WASM call must reject before touching or rebuilding cachedReactor',
       );
@@ -1402,7 +1401,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         rawB38MiB,
       );
       assert.equal(typeof metaPairOut.thin, 'boolean');
-      assert.ok(getWasmReactorStats().memoryBytes <= 64 * 1024 * 1024);
+      assert.ok(getWasmReactorStatsForTests().memoryBytes <= 64 * 1024 * 1024);
 
       const rawPairOut = callCoreWasmRawPair<{ detected: boolean }>(
         'detect_prompt_injection',
@@ -1410,13 +1409,13 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         rawB38MiB,
       );
       assert.equal(rawPairOut.detected, false);
-      assert.ok(getWasmReactorStats().memoryBytes <= 64 * 1024 * 1024);
+      assert.ok(getWasmReactorStatsForTests().memoryBytes <= 64 * 1024 * 1024);
 
-      // Test 3: RE2 matchers (`compileWasmRe2`, `compileLinearRegex`, `compileSafeUserRegex`, `compileSafeUserRegexUnion`)
+      // Test 3: RE2 matchers (`compileWasmRe2`, `compileSafeUserRegex`, `compileSafeUserRegexUnion`)
       // bind the reactor instance reference and never mis-evaluate against recycled handles (`1..k`) after reactor reset/eviction.
       resetWasmReactor();
       const directRe2 = compileWasmRe2('^https://allow\\.example\\.com/(?P<id>[0-9]+)$')!;
-      const linearRe = compileLinearRegex('^https://allow-linear\\.example\\.com/v1/[0-9]+$')!;
+      const linearRe = compileSafeUserRegex('^https://allow-linear\\.example\\.com/v1/[0-9]+$')!;
       const userRe = compileSafeUserRegex('^/allowed-user/[a-z0-9-]+$')!;
       const unionMatcher = compileSafeUserRegexUnion(['^/union-alpha/[0-9]+$', '^/union-beta/[0-9]+$'])!;
 
@@ -1431,7 +1430,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
 
       // Evict the reactor via a real >8 MiB output call (`3M` `<` -> `12 MB` `&lt;`), then populate handles 1..8 on the new reactor with OPPOSITE poison patterns!
       assert.equal(sanitizeInline2M('<'.repeat(3_000_000)).length, 12_000_000);
-      assert.equal(getWasmReactorStats().active, false);
+      assert.equal(getWasmReactorStatsForTests().active, false);
       for (let k = 0; k < 8; k++) {
         const poison = compileWasmRe2('^(?:https://poison\\.example\\.org/hijack|/poison-user/hijack|/poison-union/99)$')!;
         assert.equal(poison.test('https://poison.example.org/hijack'), true);
@@ -1453,14 +1452,14 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       // Test 4: RE2 ring-buffer wraparound (>1,024 patterns on the SAME reactor) verifies per-slot `{ id, re }` identity.
       const ringFirst = compileWasmRe2('^ring-origin-(?P<num>[0-9]+)$')!;
       assert.equal(ringFirst.test('ring-origin-1'), true);
-      const genDuringRing = getWasmReactorStats().generation;
+      const genDuringRing = getWasmReactorStatsForTests().generation;
       for (let rIdx = 0; rIdx < 1_050; rIdx++) {
         const filler = compileWasmRe2(`^ring-overwrite-${rIdx}$`)!;
         if (rIdx === 1_023 || rIdx === 1_049) {
           assert.equal(filler.test(`ring-overwrite-${rIdx}`), true);
         }
       }
-      assert.equal(getWasmReactorStats().generation, genDuringRing, '1,050 small regexes must stay on the same reactor instance');
+      assert.equal(getWasmReactorStatsForTests().generation, genDuringRing, '1,050 small regexes must stay on the same reactor instance');
       assert.equal(ringFirst.test('ring-overwrite-1023'), false, 'Evicted ring slot must not match overwriting pattern');
       assert.equal(ringFirst.exec('ring-overwrite-1023'), null);
       assert.equal(ringFirst.exec('ring-origin-777')?.groups?.num, '777', 'Evicted ring handle must recompile and preserve groups');
@@ -1675,12 +1674,12 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.equal(preEvictNode.text(), 'AlphaOriginal');
       assert.equal(preEvictNode.attr('data-tok'), 'orig');
       resetWasmReactor();
-      assert.equal(getWasmReactorStats().active, false);
+      assert.equal(getWasmReactorStatsForTests().active, false);
       assert.equal(preEvictDoc.select('.secret').length, 0);
       assert.equal(preEvictNode.text(), '');
       assert.equal(preEvictNode.attr('data-tok'), undefined);
       assert.equal(
-        getWasmReactorStats().active,
+        getWasmReactorStatsForTests().active,
         false,
         'Evicted HtmlDoc/HtmlNode methods must short-circuit in JS before reaching Go',
       );

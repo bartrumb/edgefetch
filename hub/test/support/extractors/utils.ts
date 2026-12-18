@@ -1,6 +1,6 @@
 // Test support: not part of the Worker.
 import { scanHtmlTagsLinear, findTagOpenEndQuoteAware } from '../../../src/safe-input';
-import { callCoreWasm, getWasmReactorStats, callCoreWasmRaw, callCoreWasmRawString } from '../../../src/wasm-bridge';
+import { callCoreWasm, getWasmReactorStatsForTests, callCoreWasmRaw, callCoreWasmRawString } from '../../../src/wasm-bridge';
 import { isWasmReactorGenerationCurrent } from '../wasm-bridge.ts';
 
 export class HtmlNode {
@@ -154,7 +154,7 @@ export function parseHtmlDoc(rawHtml: string, maxChars = 2 * 1024 * 1024): HtmlD
       reason = 'dom_parse returned no document handle';
       continue;
     }
-    const stats = getWasmReactorStats();
+    const stats = getWasmReactorStatsForTests();
     if (stats.active && isWasmReactorGenerationCurrent(stats.generation)) {
       return new HtmlDoc(res.docId, res.rootNodeId, stats.generation);
     }

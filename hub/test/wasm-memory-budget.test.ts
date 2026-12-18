@@ -14,7 +14,7 @@ import {
   callCoreWasmRawString,
   compileWasmRe2,
   getIsolateBudgetStatsForTests,
-  getWasmReactorStats,
+  getWasmReactorStatsForTests,
   getWasmMemStatsForTests,
   isWasmInputBudgetExceededError,
   isWasmRe2RecompileError,
@@ -205,7 +205,7 @@ function generateCorpusPayload(kind: CorpusKind, targetBytes: number): {
 test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right after _initialize()', (t) => {
   resetWasmReactor();
   const memStats = getWasmMemStatsForTests();
-  const reactorStats = getWasmReactorStats();
+  const reactorStats = getWasmReactorStatsForTests();
   t.diagnostic(
     `[WASM Baseline] linearMemory=${(reactorStats.initialMemoryBytes / (1024 * 1024)).toFixed(2)} MiB (${reactorStats.initialMemoryBytes} B), ` +
       `initHeapAlloc=${(memStats.init.heapAlloc / 1024).toFixed(1)} KiB, initSys=${(memStats.init.sys / (1024 * 1024)).toFixed(2)} MiB, ` +
@@ -315,7 +315,7 @@ test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all
     for (const kind of kinds) {
       resetWasmReactor();
       compileWasmRe2('^warmup$')?.test('warmup');
-      const before = getWasmReactorStats();
+      const before = getWasmReactorStatsForTests();
       const sample = generateCorpusPayload(kind, sizeSpec.bytes);
       const byteLen = enc.encode(sample.body).byteLength;
       assert.ok(
@@ -361,7 +361,7 @@ test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all
         assert.ok(md.includes('FINAL_MD_SENTINEL_OK'), '1MiB Markdown must preserve trailing sentinel without truncation');
       }
 
-      const after = getWasmReactorStats();
+      const after = getWasmReactorStatsForTests();
       const retainedGrowth = after.active ? after.memoryBytes - before.initialMemoryBytes : 0;
       t.diagnostic(
         `[Matrix ${sizeSpec.label} ${kind}] inBytes=${byteLen}, activeAfter=${after.active}, ` +
@@ -378,7 +378,7 @@ test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all
   // Verify automatic `> 8 MiB` output eviction (`3M` `<` = `2.86 MiB` in <= `4 MiB` budget -> `12.00 MB` `&lt;` out > `8 MiB` `WASM_EVICT_IO_BYTES`)!
   const threeMillionLtOut = sanitizeInlineHtmlInMarkdown('<'.repeat(3_000_000));
   assert.equal(threeMillionLtOut.length, 12_000_000);
-  assert.equal(getWasmReactorStats().active, false, '> 8 MiB WASM output must evict cachedReactor after decoding');
+  assert.equal(getWasmReactorStatsForTests().active, false, '> 8 MiB WASM output must evict cachedReactor after decoding');
 
   // ── 8 MiB (over-budget: > 4 MiB MAX_WASM_INPUT_BYTES) ──
   for (const kind of kinds) {
@@ -391,7 +391,7 @@ test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all
     //    cut at a line break to <= 4 MiB, sanitize the cut prefix in one pass, mark `truncated: true`, and NEVER return raw `<tag`!
     resetWasmReactor();
     compileWasmRe2('^guard$')?.test('guard');
-    const memBeforeReject = getWasmReactorStats().memoryBytes;
+    const memBeforeReject = getWasmReactorStatsForTests().memoryBytes;
     assert.throws(
       () => callCoreWasmRaw('extract_html_full', { baseUrl: over.url, onlyMainContent: true }, over.body),
       (err: unknown) => isWasmInputBudgetExceededError(err),
@@ -413,7 +413,7 @@ test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all
       (err: unknown) => isWasmInputBudgetExceededError(err),
     );
     assert.equal(
-      getWasmReactorStats().memoryBytes,
+      getWasmReactorStatsForTests().memoryBytes,
       memBeforeReject,
       `8MiB ${kind}: rejecting over-budget input must allocate 0 extra WebAssembly.Memory pages`,
     );
@@ -1154,16 +1154,16 @@ test('Step 7: parseHtmlDoc re-parses once when the reactor is replaced mid-dom_p
   t.after(() => setWasmForcedEvictionForTests(null));
   resetWasmReactor();
   parseHtmlDoc('<p>warmup</p>');
-  const genBefore = getWasmReactorStats().generation;
+  const genBefore = getWasmReactorStatsForTests().generation;
 
   // 1) One eviction right after `dom_parse`: the first handle is dead on arrival, the retry lands on the fresh reactor.
   setWasmForcedEvictionForTests('dom_parse', 1);
   const doc = parseHtmlDoc('<div><p class="x">Hello reactor</p><a href="/next">n</a></div>');
   assert.equal(doc.text('p.x'), 'Hello reactor', 'retried parse must yield a live, queryable doc');
   assert.equal(doc.attrOf('a', 'href'), '/next');
-  const genAfter = getWasmReactorStats().generation;
+  const genAfter = getWasmReactorStatsForTests().generation;
   assert.ok(genAfter > genBefore, 'retry must run on a new reactor generation');
-  assert.equal(getWasmReactorStats().active, true);
+  assert.equal(getWasmReactorStatsForTests().active, true);
 
   // 2) Evicted during both attempts: explicit typed error, never an empty doc that reads as "no content".
   setWasmForcedEvictionForTests('dom_parse', 2);
@@ -1187,7 +1187,7 @@ test('Step 7b: dom_parse at the full 4 MiB input budget can never trip the 8 MiB
   assert.ok(MAX_WASM_INPUT_BYTES < WASM_EVICT_OUT_BYTES);
   resetWasmReactor();
   parseHtmlDoc('<p>warmup</p>');
-  const gen = getWasmReactorStats().generation;
+  const gen = getWasmReactorStatsForTests().generation;
 
   // Largest request `callCoreWasm('dom_parse')` accepts: ~4 MiB of ASCII HTML inside the JSON envelope
   // (unquoted attributes so JSON escaping does not inflate the request past the budget).
@@ -1196,7 +1196,7 @@ test('Step 7b: dom_parse at the full 4 MiB input budget can never trip the 8 MiB
   const html = `<ul id=big>${body}</ul><p id=tail>TAIL_OK</p>`;
   assert.ok(enc.encode(html).byteLength > MAX_WASM_INPUT_BYTES - 8192);
   const doc = parseHtmlDoc(html, MAX_WASM_INPUT_BYTES);
-  const stats = getWasmReactorStats();
+  const stats = getWasmReactorStatsForTests();
   assert.equal(stats.active, true, 'max-budget dom_parse must not evict the reactor');
   assert.equal(stats.generation, gen, 'max-budget dom_parse must not replace the reactor');
   assert.ok(doc.select('li.r', 3).length === 3, 'doc handle from a max-budget parse must stay queryable');
@@ -1206,7 +1206,7 @@ test('Step 7b: dom_parse at the full 4 MiB input budget can never trip the 8 MiB
     () => parseHtmlDoc('x'.repeat(MAX_WASM_INPUT_BYTES + 1), MAX_WASM_INPUT_BYTES + 1),
     (err: unknown) => isWasmInputBudgetExceededError(err),
   );
-  assert.equal(getWasmReactorStats().generation, gen);
+  assert.equal(getWasmReactorStatsForTests().generation, gen);
   assert.equal(doc.select('li.r', 1).length, 1);
 });
 

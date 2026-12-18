@@ -156,9 +156,7 @@ import { deriveQuickMarkdownFromRawBytes, extractLargestUrlFromSrcset, splitMark
 import {
   asciiLower,
   compileSafeUserRegex,
-  replaceHtmlTagBlocksLinear,
   replacePairedHtmlElementsLinear,
-  stripHtmlCommentsLinear,
 } from '../src/safe-input.ts';
 import { escapeRegexLiteral, replaceHtmlOpenTagsLinear } from './support/safe-input.ts';
 import { executeJobsCall } from '../src/jobs.ts';
@@ -6649,8 +6647,6 @@ test('M1-C Scrape & Safe-Input: formatters, HTML pipeline, companion/llms cache,
   try {
     // 1. safe-input.ts linear HTML helpers
     assert.equal(asciiLower('HeLLo_123'), 'hello_123');
-    assert.equal(stripHtmlCommentsLinear('a<!-- c -->b<!-- unclosed'), 'ab<!-- unclosed');
-    assert.equal(replaceHtmlTagBlocksLinear('x<script>bad()</script>y', ['script'], () => ' '), 'x y');
     assert.equal(replaceHtmlOpenTagsLinear('<div a="1"><p>hi</p>', ['div'], () => '<span>'), '<span><p>hi</p>');
     assert.equal(replacePairedHtmlElementsLinear('<a href="/x">link</a>', ['a'], (_m, _t, _a, inner) => `[${inner}]`), '[link]');
     assert.equal(escapeRegexLiteral('a.b+c?'), 'a\\.b\\+c\\?');

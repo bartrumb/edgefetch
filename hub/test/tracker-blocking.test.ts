@@ -202,7 +202,7 @@ test('Acceptance 1 & 2: Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h po
     assert.ok(!loadedV1.current.hosts.includes('tracker-with-path.example.com'));
     assert.ok(!loadedV1.current.hosts.includes('tracker-with-opt.example.com'));
     assert.ok(!loadedV1.current.hosts.includes('exception-host.example.com'));
-    assert.ok((lastReqHeaders?.get('user-agent') ?? '').startsWith('EdgeFetch/'));
+    assert.equal(lastReqHeaders?.get('user-agent'), 'EdgeFetch');
 
     // Polling again within < 6 hours must NOT make any outbound HTTP request!
     const callsBeforeRateLimitCheck = fetchCalls;

@@ -13,7 +13,7 @@ import {
   validateDslV2Spec,
 } from '../scripts/adapter-schema-and-docs.mjs';
 
-// PRIMITIVES-RFC P14-P17. The same case table drives TestDSLV2SmallPrimitivesValidation in Go, so the manifest
+// Small primitives. The same case table drives TestDSLV2SmallPrimitivesValidation in Go, so the manifest
 // compiler and the Go runtime validator accept and reject the same specs, and both messages contain `error`.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const dslDir = resolve(hubRoot, '..', 'internal', 'extract', 'dsl');

@@ -9,7 +9,7 @@ import {
   validateDslV2Spec,
 } from '../scripts/adapter-schema-and-docs.mjs';
 
-// PRIMITIVES-RFC P1 `type: objects`. The same case table drives TestDSLV2RecordObjectsValidation in Go, so the
+// `type: objects`. The same case table drives TestDSLV2RecordObjectsValidation in Go, so the
 // manifest compiler and the Go runtime validator accept and reject the same specs, and both messages contain `error`.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const dslDir = resolve(hubRoot, '..', 'internal', 'extract', 'dsl');

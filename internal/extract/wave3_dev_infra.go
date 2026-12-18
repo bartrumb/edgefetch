@@ -59,8 +59,8 @@ func isWave3DevInfraJSONMode(mode string) bool {
 	case "jira_public_json",
 		"wordpress_plugin_json",
 		"artifact_hub_json",
-		"puppet_forge_json", // runs the ansible-puppet-forge forgeapi dslV2 route (PRIMITIVES-RFC P3)
-		"apis_guru_json",    // runs the apis-guru /v2/*.json dslV2 route (PRIMITIVES-RFC P9)
+		"puppet_forge_json", // runs the ansible-puppet-forge forgeapi dslV2 route
+		"apis_guru_json",    // runs the apis-guru /v2/*.json dslV2 route
 		"endoflife_json",
 		"web_compat_json",
 		"bundlephobia_json",
@@ -151,12 +151,12 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		return nil, false
 	}
 	if mode == "puppet_forge_json" {
-		// Migrated to the ansible-puppet-forge adapter's forgeapi.puppet.com dslV2 route (PRIMITIVES-RFC P3). The mode
+		// Migrated to the ansible-puppet-forge adapter's forgeapi.puppet.com dslV2 route. The mode
 		// name stays so packs and manifests that still say `uses: legacy/puppet_forge_json` (the frozen pack
 		// baseline) validate.
 		return formatAdapterDSLV2HostRouteJSON("ansible-puppet-forge", "forgeapi.puppet.com", trimmed, origURL)
 	}
-	// Migrated to dslV2 routes (DSL v2 batch 2; apis-guru: PRIMITIVES-RFC P9 `pagination.totalOnly`). The mode
+	// Migrated to dslV2 routes (DSL v2 batch 2; apis-guru: `pagination.totalOnly`). The mode
 	// names stay so packs and manifests that still say `uses: legacy/<mode>` (the frozen pack baseline) validate;
 	// each runs its adapter's matching dslV2 route.
 	switch mode {

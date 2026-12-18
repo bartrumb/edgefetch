@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLPaths drives PRIMITIVES-RFC P5 path resolution (negative indices, `[*]` fan-out, `*` map segment)
+// FuzzDSLPaths drives path resolution (negative indices, `[*]` fan-out, `*` map segment)
 // with arbitrary JSON bodies and path strings, both directly and through var `paths` / `join`, typed array
 // records, and table columns. Invariants: no panic, deterministic results (the `*` segment never depends
 // on map iteration order), fan-out lists capped at MaxPathFanOutResults with no nil elements, never more

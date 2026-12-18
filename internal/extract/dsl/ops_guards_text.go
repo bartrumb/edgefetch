@@ -894,7 +894,7 @@ func demoteLeadingMarkdownH1(md string) string {
 // ── Stage 2.4: Logic, Lookup & Condition Evaluation (`#10`) ─────────────────────────────────────
 
 // EvalCondition evaluates a typed comparison predicate on `target` (or `activeObj[cond.Field]` / `varLookup(cond.Var)`),
-// including `all` / `any` groups and `not` (PRIMITIVES-RFC P3).
+// including `all` / `any` groups and `not`.
 func EvalCondition(cond ConditionSpec, currentVal any, activeObj map[string]any, varLookup func(string) string) bool {
 	var obj any
 	if activeObj != nil {
@@ -911,12 +911,12 @@ func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup fu
 	} else if cond.Field != "" && obj != nil {
 		target = GetByDotPath(obj, cond.Field)
 		if target == nil && cond.CaseInsensitive {
-			// PRIMITIVES-RFC P19: the exact path missed; retry with case-insensitive object keys.
+			// The exact path missed; retry with case-insensitive object keys.
 			target = GetByDotPathFold(obj, cond.Field)
 		}
 	}
 	if len(cond.FieldTypes) > 0 && (cond.Field == "" || cond.Var != "" || !jsonTypeListed(target, cond.FieldTypes)) {
-		// PRIMITIVES-RFC P3 `fieldTypes`: a value of an unlisted JSON type fails the leaf.
+		// `fieldTypes`: a value of an unlisted JSON type fails the leaf.
 		return false
 	}
 
@@ -934,7 +934,7 @@ func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup fu
 		return conditionRegexMatch(cond.Value, cond.IgnoreCase, strVal)
 	}
 	if cond.Op == "prerelease" {
-		// PRIMITIVES-RFC P9: a parseable version with a pre-release tag; values that do not parse are false.
+		// A parseable version with a pre-release tag; values that do not parse are false.
 		return IsPrereleaseVersion(strVal)
 	}
 	if cond.Op == "lenEq" || cond.Op == "lenGte" || cond.Op == "lenLte" {

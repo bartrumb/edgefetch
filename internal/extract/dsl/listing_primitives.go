@@ -1,6 +1,6 @@
 package dsl
 
-// PRIMITIVES-RFC P19-P22 listing primitives: shared validation messages and rules.
+// Listing primitives: shared validation messages and rules.
 //
 //   - P19 `caseInsensitive` on a condition leaf's `field` (ops_guards_text.go evalConditionLeaf)
 //   - P20 section `limitAfterRequire` (emitter.go), and its batch 22 extension `rowNumberVar` (kept-row ordinal)

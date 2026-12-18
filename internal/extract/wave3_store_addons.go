@@ -81,7 +81,7 @@ func FormatWave3StoreAddonsJSONDoc(mode string, raw []byte, params map[string]st
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
-	// Both modes migrated to the adapters' JSON dslV2 routes (PRIMITIVES-RFC P16 headingTemplate). The mode
+	// Both modes migrated to the adapters' JSON dslV2 routes (headingTemplate). The mode
 	// names stay so packs and manifests that still say `uses: legacy/<mode>` validate.
 	switch mode {
 	case "shopify_filter_apps_json":

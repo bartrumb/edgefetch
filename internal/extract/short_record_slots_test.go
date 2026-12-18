@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestPartEShortColourAndLocationSlotsKeptWhileNavFooterChromeExcluded(t *testing.T) {
+func TestShortColourAndLocationSlotsKeptWhileNavFooterChromeExcluded(t *testing.T) {
 	t.Run("short_colour_and_location_slots_extracted", func(t *testing.T) {
 		html := `<!doctype html><html><body>
 <header>

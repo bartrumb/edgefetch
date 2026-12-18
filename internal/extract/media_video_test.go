@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func wave2dTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
+func testResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	t.Helper()
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -20,7 +20,7 @@ func wave2dTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawU
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, opts)
 }
 
-func TestWave2dMediaVideoModePredicates(t *testing.T) {
+func TestMediaVideoModePredicates(t *testing.T) {
 	jsonModes := []string{
 		"nyt_api_json",
 		"medium_json",
@@ -29,12 +29,12 @@ func TestWave2dMediaVideoModePredicates(t *testing.T) {
 		"rumble_odysee_json",
 	}
 	for _, m := range jsonModes {
-		if !IsWave2dMediaVideoJSONMode(m) {
-			t.Fatalf("IsWave2dMediaVideoJSONMode(%q) = false, want true", m)
+		if !IsMediaVideoJSONMode(m) {
+			t.Fatalf("IsMediaVideoJSONMode(%q) = false, want true", m)
 		}
 	}
-	if IsWave2dMediaVideoJSONMode("unknown_json") {
-		t.Fatalf("IsWave2dMediaVideoJSONMode(unknown_json) = true, want false")
+	if IsMediaVideoJSONMode("unknown_json") {
+		t.Fatalf("IsMediaVideoJSONMode(unknown_json) = true, want false")
 	}
 
 	textModes := []string{
@@ -45,12 +45,12 @@ func TestWave2dMediaVideoModePredicates(t *testing.T) {
 		"newswire_rss_xml",
 	}
 	for _, m := range textModes {
-		if !IsWave2dMediaVideoTextMode(m) {
-			t.Fatalf("IsWave2dMediaVideoTextMode(%q) = false, want true", m)
+		if !IsMediaVideoTextMode(m) {
+			t.Fatalf("IsMediaVideoTextMode(%q) = false, want true", m)
 		}
 	}
-	if IsWave2dMediaVideoTextMode("unknown_text") {
-		t.Fatalf("IsWave2dMediaVideoTextMode(unknown_text) = true, want false")
+	if IsMediaVideoTextMode("unknown_text") {
+		t.Fatalf("IsMediaVideoTextMode(unknown_text) = true, want false")
 	}
 
 	htmlModes := []string{
@@ -70,16 +70,16 @@ func TestWave2dMediaVideoModePredicates(t *testing.T) {
 		"rumble_odysee_html",
 	}
 	for _, m := range htmlModes {
-		if !IsWave2dMediaVideoHTMLMode(m) {
-			t.Fatalf("IsWave2dMediaVideoHTMLMode(%q) = false, want true", m)
+		if !IsMediaVideoHTMLMode(m) {
+			t.Fatalf("IsMediaVideoHTMLMode(%q) = false, want true", m)
 		}
 	}
-	if IsWave2dMediaVideoHTMLMode("unknown_html") {
-		t.Fatalf("IsWave2dMediaVideoHTMLMode(unknown_html) = true, want false")
+	if IsMediaVideoHTMLMode("unknown_html") {
+		t.Fatalf("IsMediaVideoHTMLMode(unknown_html) = true, want false")
 	}
 }
 
-func TestWave2dMediaVideoManifestsAndRoutingGuards(t *testing.T) {
+func TestMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 	slugs := []string{
 		"brightspot",
 		"gannett-usatoday-network",
@@ -124,86 +124,86 @@ func TestWave2dMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 	}
 
 	// #149 wordpress-vip-newspack: routes /wp-json/wp/v2/posts/*, never WooCommerce /wp-json/wc/
-	if m, ok := wave2dTestResolveManifest(t, manifests["wordpress-vip-newspack"], "https://calmatters.org/wp-json/wp/v2/posts/516249", DeclarativeResolveOptions{}); !ok || m == nil {
+	if m, ok := testResolveManifest(t, manifests["wordpress-vip-newspack"], "https://calmatters.org/wp-json/wp/v2/posts/516249", DeclarativeResolveOptions{}); !ok || m == nil {
 		t.Fatalf("expected wordpress-vip-newspack to resolve wp/v2/posts/516249")
 	}
-	if _, ok := wave2dTestResolveManifest(t, manifests["wordpress-vip-newspack"], "https://shop.example.com/wp-json/wc/store/v1/products/42", DeclarativeResolveOptions{}); ok {
+	if _, ok := testResolveManifest(t, manifests["wordpress-vip-newspack"], "https://shop.example.com/wp-json/wc/store/v1/products/42", DeclarativeResolveOptions{}); ok {
 		t.Fatalf("wordpress-vip-newspack must not match WooCommerce /wp-json/wc/ routes")
 	}
 
 	// #153 medium routing
-	if m, ok := wave2dTestResolveManifest(t, manifests["medium"], "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4?format=json" {
+	if m, ok := testResolveManifest(t, manifests["medium"], "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4?format=json" {
 		t.Fatalf("unexpected medium @handle twin: ok=%v m=%+v", ok, m)
 	}
-	if m, ok := wave2dTestResolveManifest(t, manifests["medium"], "https://medium.com/p/62edea66ffa4", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://medium.com/p/62edea66ffa4?format=json" {
+	if m, ok := testResolveManifest(t, manifests["medium"], "https://medium.com/p/62edea66ffa4", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://medium.com/p/62edea66ffa4?format=json" {
 		t.Fatalf("unexpected medium /p/ twin: ok=%v m=%+v", ok, m)
 	}
 
 	// #154 newsletter-archives must NOT match generic /feed/ on arbitrary domains (avoids #144 product-feed-discovery collision)
-	if _, ok := wave2dTestResolveManifest(t, manifests["newsletter-archives"], "https://shop.example.com/feed/", DeclarativeResolveOptions{}); ok {
+	if _, ok := testResolveManifest(t, manifests["newsletter-archives"], "https://shop.example.com/feed/", DeclarativeResolveOptions{}); ok {
 		t.Fatalf("newsletter-archives must not match generic /feed/ on arbitrary domain")
 	}
-	if _, ok := wave2dTestResolveManifest(t, manifests["newsletter-archives"], "https://milkroad.beehiiv.com/feed", DeclarativeResolveOptions{}); !ok {
+	if _, ok := testResolveManifest(t, manifests["newsletter-archives"], "https://milkroad.beehiiv.com/feed", DeclarativeResolveOptions{}); !ok {
 		t.Fatalf("newsletter-archives should match .beehiiv.com/feed")
 	}
-	if _, ok := wave2dTestResolveManifest(t, manifests["newsletter-archives"], "https://demo.example.com/ghost/api/content/posts/?key=abc", DeclarativeResolveOptions{}); !ok {
+	if _, ok := testResolveManifest(t, manifests["newsletter-archives"], "https://demo.example.com/ghost/api/content/posts/?key=abc", DeclarativeResolveOptions{}); !ok {
 		t.Fatalf("newsletter-archives should match /ghost/api/content/posts/")
 	}
 
 	// #156 podcasts-apple-lookup: itunes.apple.com/lookup resolves, podcasts.apple.com uses htmlRoutes only
-	if _, ok := wave2dTestResolveManifest(t, manifests["podcasts-apple-lookup"], "https://itunes.apple.com/lookup?id=1200361736&entity=podcast", DeclarativeResolveOptions{}); !ok {
+	if _, ok := testResolveManifest(t, manifests["podcasts-apple-lookup"], "https://itunes.apple.com/lookup?id=1200361736&entity=podcast", DeclarativeResolveOptions{}); !ok {
 		t.Fatalf("expected itunes.apple.com/lookup to resolve twin")
 	}
-	if _, ok := wave2dTestResolveManifest(t, manifests["podcasts-apple-lookup"], "https://podcasts.apple.com/us/podcast/the-daily/id1200361736", DeclarativeResolveOptions{}); ok {
+	if _, ok := testResolveManifest(t, manifests["podcasts-apple-lookup"], "https://podcasts.apple.com/us/podcast/the-daily/id1200361736", DeclarativeResolveOptions{}); ok {
 		t.Fatalf("podcasts.apple.com must use htmlRoutes, not a cross-domain twin")
 	}
 
 	// #158 wistia: /embed/iframe -> /embed/medias/*.json, NOT /oembed
-	if m, ok := wave2dTestResolveManifest(t, manifests["wistia"], "https://fast.wistia.com/embed/iframe/29b0fbf547", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://fast.wistia.com/embed/medias/29b0fbf547.json" {
+	if m, ok := testResolveManifest(t, manifests["wistia"], "https://fast.wistia.com/embed/iframe/29b0fbf547", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://fast.wistia.com/embed/medias/29b0fbf547.json" {
 		t.Fatalf("unexpected wistia iframe twin: ok=%v m=%+v", ok, m)
 	}
-	if _, ok := wave2dTestResolveManifest(t, manifests["wistia"], "https://fast.wistia.com/oembed?url=https://fast.wistia.com/medias/29b0fbf547", DeclarativeResolveOptions{}); ok {
+	if _, ok := testResolveManifest(t, manifests["wistia"], "https://fast.wistia.com/oembed?url=https://fast.wistia.com/medias/29b0fbf547", DeclarativeResolveOptions{}); ok {
 		t.Fatalf("wistia must not match disallowed /oembed")
 	}
 
 	// #159 brightcove: page-key defaults ON; opt-out when AllowPageKeyTwins=false
 	bcURL := "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
-	if _, ok := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); ok {
+	if _, ok := testResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); ok {
 		t.Fatalf("brightcove page-key twin must be disabled when AllowPageKeyTwins=false")
 	}
-	if mDef, okDef := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{}); !okDef || mDef == nil || !mDef.RequiresPageKeyOptIn {
+	if mDef, okDef := testResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{}); !okDef || mDef == nil || !mDef.RequiresPageKeyOptIn {
 		t.Fatalf("brightcove page-key twin failed with default AllowPageKeyTwins: ok=%v m=%+v", okDef, mDef)
 	}
-	if m, ok := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); !ok || m == nil || !m.RequiresPageKeyOptIn {
+	if m, ok := testResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); !ok || m == nil || !m.RequiresPageKeyOptIn {
 		t.Fatalf("brightcove page-key twin failed when AllowPageKeyTwins=true: ok=%v m=%+v", ok, m)
 	}
 
 	// #162 rumble-odysee: 2-segment Odysee video claim -> same-origin /$/oembed, 1-segment channel -> no twin, rumble /api/ -> no twin
-	if m, ok := wave2dTestResolveManifest(t, manifests["rumble-odysee"], "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json" {
+	if m, ok := testResolveManifest(t, manifests["rumble-odysee"], "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e", DeclarativeResolveOptions{}); !ok || m == nil || m.FetchURL != "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json" {
 		t.Fatalf("unexpected odysee video oEmbed fetchUrl: ok=%v m=%+v", ok, m)
 	}
-	if _, ok := wave2dTestResolveManifest(t, manifests["rumble-odysee"], "https://odysee.com/@Odysee:8", DeclarativeResolveOptions{}); ok {
+	if _, ok := testResolveManifest(t, manifests["rumble-odysee"], "https://odysee.com/@Odysee:8", DeclarativeResolveOptions{}); ok {
 		t.Fatalf("odysee channel URL without video claim must fall back to HTML")
 	}
-	if _, ok := wave2dTestResolveManifest(t, manifests["rumble-odysee"], "https://rumble.com/api/Media/oembed.json", DeclarativeResolveOptions{}); ok {
+	if _, ok := testResolveManifest(t, manifests["rumble-odysee"], "https://rumble.com/api/Media/oembed.json", DeclarativeResolveOptions{}); ok {
 		t.Fatalf("rumble /api/ must never resolve twin")
 	}
 }
 
-func TestWave2dMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
+func TestMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 	// #153 Medium anti-XSSI linear strip + HTML rejection + textMode alias
 	mediumRaw := "])}while(1);</x>{\"success\":true,\"payload\":{\"value\":{\"id\":\"62edea66ffa4\",\"title\":\"Updating our rules\",\"creatorId\":\"u1\",\"firstPublishedAt\":1687305600000,\"virtuals\":{\"subtitle\":\"June 2023 update\",\"readingTime\":3.5},\"canonicalUrl\":\"https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4\",\"content\":{\"bodyModel\":{\"paragraphs\":[{\"type\":1,\"text\":\"We are updating our Medium rules.\"}]}}},\"references\":{\"User\":{\"u1\":{\"name\":\"Medium Staff\"}}}}}"
-	doc, ok := FormatWave2dMediaVideoJSONDoc("medium_json", []byte(mediumRaw), nil, "https://medium.com/p/62edea66ffa4?format=json")
+	doc, ok := FormatMediaVideoJSONDoc("medium_json", []byte(mediumRaw), nil, "https://medium.com/p/62edea66ffa4?format=json")
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "Updating our rules") || !strings.Contains(doc.Markdown, "Medium Staff") {
 		t.Fatalf("medium_json failed: ok=%v doc=%+v", ok, doc)
 	}
-	if txtDoc, txtOK := FormatWave2dMediaVideoTextDoc("medium_xssi_json", "\xEF\xBB\xBF  "+mediumRaw, nil, "https://medium.com/p/62edea66ffa4?format=json"); !txtOK || txtDoc == nil || txtDoc.Title != "Updating our rules" {
+	if txtDoc, txtOK := FormatMediaVideoTextDoc("medium_xssi_json", "\xEF\xBB\xBF  "+mediumRaw, nil, "https://medium.com/p/62edea66ffa4?format=json"); !txtOK || txtDoc == nil || txtDoc.Title != "Updating our rules" {
 		t.Fatalf("medium_xssi_json failed: ok=%v doc=%+v", txtOK, txtDoc)
 	}
-	if _, htmlErr := FormatWave2dMediaVideoJSONDoc("medium_json", []byte("<!doctype html><html><title>403 Forbidden</title></html>"), nil, "https://medium.com/p/bad"); htmlErr {
+	if _, htmlErr := FormatMediaVideoJSONDoc("medium_json", []byte("<!doctype html><html><title>403 Forbidden</title></html>"), nil, "https://medium.com/p/bad"); htmlErr {
 		t.Fatalf("medium_json must reject HTML payloads")
 	}
-	if _, errEnv := FormatWave2dMediaVideoJSONDoc("medium_json", []byte(`])}while(1);</x>{"success":false,"error":"Not found"}`), nil, "https://medium.com/p/bad"); errEnv {
+	if _, errEnv := FormatMediaVideoJSONDoc("medium_json", []byte(`])}while(1);</x>{"success":false,"error":"Not found"}`), nil, "https://medium.com/p/bad"); errEnv {
 		t.Fatalf("medium_json must reject success=false error payloads")
 	}
 
@@ -241,16 +241,16 @@ func TestWave2dMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 
 	// #150 nyt_api_json
 	nytPayload := `{"status":"OK","section":"Home","num_results":1,"results":[{"section":"U.S.","title":"Major Policy Shift","abstract":"Details on the policy announcement.","url":"https://www.nytimes.com/2026/11/28/us/policy.html","byline":"By Alice Smith","published_date":"2026-11-28T06:00:00-05:00"}]}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(nytPayload), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); !ok || !strings.Contains(d.Markdown, "Major Policy Shift") {
+	if d, ok := FormatMediaVideoJSONDoc("nyt_api_json", []byte(nytPayload), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); !ok || !strings.Contains(d.Markdown, "Major Policy Shift") {
 		t.Fatalf("nyt_api_json failed: ok=%v d=%+v", ok, d)
 	}
-	if _, nytErr := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(`{"fault":{"faultstring":"Invalid ApiKey"}}`), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); nytErr {
+	if _, nytErr := FormatMediaVideoJSONDoc("nyt_api_json", []byte(`{"fault":{"faultstring":"Invalid ApiKey"}}`), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); nytErr {
 		t.Fatalf("nyt_api_json must reject fault envelope")
 	}
 
 	// #154 newsletter_ghost_json
 	ghostPayload := `{"posts":[{"title":"Ghost Editor Release","slug":"editor-release","published_at":"2026-11-15T10:00:00.000Z","url":"https://ghost.org/changelog/editor-release/","primary_author":{"name":"Ghost Team"},"html":"<p>New visibility controls.</p>"}]}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("newsletter_ghost_json", []byte(ghostPayload), nil, "https://demo.ghost.io/ghost/api/content/posts/"); !ok || !strings.Contains(d.Markdown, "Ghost Editor Release") {
+	if d, ok := FormatMediaVideoJSONDoc("newsletter_ghost_json", []byte(ghostPayload), nil, "https://demo.ghost.io/ghost/api/content/posts/"); !ok || !strings.Contains(d.Markdown, "Ghost Editor Release") {
 		t.Fatalf("newsletter_ghost_json failed: ok=%v d=%+v", ok, d)
 	}
 
@@ -293,53 +293,53 @@ func TestWave2dMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 
 	// #161 twitch_kick_json (Kick v2 + Twitch Helix)
 	kickPayload := `{"id":1,"slug":"kick","followers_count":500000,"user":{"username":"Kick"},"livestream":{"session_title":"Featured Stream","viewer_count":1200}}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("twitch_kick_json", []byte(kickPayload), nil, "https://kick.com/api/v2/channels/kick"); !ok || !strings.Contains(d.Markdown, "Featured Stream") {
+	if d, ok := FormatMediaVideoJSONDoc("twitch_kick_json", []byte(kickPayload), nil, "https://kick.com/api/v2/channels/kick"); !ok || !strings.Contains(d.Markdown, "Featured Stream") {
 		t.Fatalf("twitch_kick_json kick v2 failed: ok=%v d=%+v", ok, d)
 	}
 	twitchPayload := `{"data":[{"id":"12826","login":"twitch","display_name":"Twitch","description":"Official Twitch channel"}]}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("twitch_kick_json", []byte(twitchPayload), nil, "https://api.twitch.tv/helix/users?login=twitch"); !ok || !strings.Contains(d.Markdown, "Twitch") {
+	if d, ok := FormatMediaVideoJSONDoc("twitch_kick_json", []byte(twitchPayload), nil, "https://api.twitch.tv/helix/users?login=twitch"); !ok || !strings.Contains(d.Markdown, "Twitch") {
 		t.Fatalf("twitch_kick_json helix failed: ok=%v d=%+v", ok, d)
 	}
 
 	// #162 rumble_odysee_json + oEmbed error reject
 	odyseePayload := `{"type":"video","title":"Channel Roundup May 2026","author_name":"Odysee","author_url":"https://odysee.com/@Odysee:8","provider_name":"Odysee"}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("rumble_odysee_json", []byte(odyseePayload), nil, "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e"); !ok || !strings.Contains(d.Markdown, "Channel Roundup May 2026") {
+	if d, ok := FormatMediaVideoJSONDoc("rumble_odysee_json", []byte(odyseePayload), nil, "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e"); !ok || !strings.Contains(d.Markdown, "Channel Roundup May 2026") {
 		t.Fatalf("rumble_odysee_json failed: ok=%v d=%+v", ok, d)
 	}
-	if _, odErr := FormatWave2dMediaVideoJSONDoc("rumble_odysee_json", []byte(`{"error":"The URL is not associated with a video claim."}`), nil, "https://odysee.com/@Odysee:8"); odErr {
+	if _, odErr := FormatMediaVideoJSONDoc("rumble_odysee_json", []byte(`{"error":"The URL is not associated with a video claim."}`), nil, "https://odysee.com/@Odysee:8"); odErr {
 		t.Fatalf("rumble_odysee_json must reject oEmbed error")
 	}
 }
 
-func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
+func TestMediaVideoRSSAndHTMLModes(t *testing.T) {
 	rssXML := `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>NPR News</title><link>https://www.npr.org</link><item><title>Morning Edition</title><link>https://www.npr.org/2026/11/28/1</link><pubDate>Sat, 28 Nov 2026 06:00:00 +0000</pubDate><description>Top headlines.</description></item></channel></rss>`
 	for _, tm := range []string{"npr_pbs_rss_xml", "medium_rss_xml", "newsletter_rss_xml", "newswire_rss_xml"} {
-		d, ok := FormatWave2dMediaVideoTextDoc(tm, rssXML, nil, "https://feeds.npr.org/1001/rss.xml")
+		d, ok := FormatMediaVideoTextDoc(tm, rssXML, nil, "https://feeds.npr.org/1001/rss.xml")
 		if !ok || d == nil || !strings.Contains(d.Markdown, "Morning Edition") {
 			t.Fatalf("%s failed: ok=%v d=%+v", tm, ok, d)
 		}
-		if _, htmlErr := FormatWave2dMediaVideoTextDoc(tm, "<html><body>403 Forbidden</body></html>", nil, "https://feeds.npr.org/1001/rss.xml"); htmlErr {
+		if _, htmlErr := FormatMediaVideoTextDoc(tm, "<html><body>403 Forbidden</body></html>", nil, "https://feeds.npr.org/1001/rss.xml"); htmlErr {
 			t.Fatalf("%s must reject HTML payloads", tm)
 		}
 	}
 
 	// #149 wp_vip_newspack_html must ignore WooCommerce & generic WordPress, accept Newspack
 	wooHTML := `<!doctype html><html><head><title>Woo Product</title></head><body class="woocommerce"><div class="wc-block-grid">Buy widget</div></body></html>`
-	if res := Wave2dMediaVideoRunHTML("wp_vip_newspack_html", wooHTML, "https://shop.example.com/product/widget", "wordpress-vip-newspack"); res != nil {
+	if res := MediaVideoRunHTML("wp_vip_newspack_html", wooHTML, "https://shop.example.com/product/widget", "wordpress-vip-newspack"); res != nil {
 		t.Fatalf("wp_vip_newspack_html must return nil on WooCommerce pages")
 	}
 	genericWP := `<!doctype html><html><head><title>Plain Blog</title><meta name="generator" content="WordPress 6.6"></head><body><article><h1>Hello World</h1><p>Just a generic personal WordPress blog post.</p></article></body></html>`
-	if res := Wave2dMediaVideoRunHTML("wp_vip_newspack_html", genericWP, "https://personalblog.example.com/hello-world", "wordpress-vip-newspack"); res != nil {
+	if res := MediaVideoRunHTML("wp_vip_newspack_html", genericWP, "https://personalblog.example.com/hello-world", "wordpress-vip-newspack"); res != nil {
 		t.Fatalf("wp_vip_newspack_html must return nil on generic WordPress pages")
 	}
 	newspackHTML := `<!doctype html><html><head><title>CalMatters Story</title><link rel="stylesheet" href="/wp-content/themes/newspack-theme/style.css"><script type="application/ld+json">{"@type":"NewsArticle","headline":"State Budget Update","author":{"name":"Staff Reporter"},"datePublished":"2026-11-27T10:00:00Z","articleBody":"Lawmakers reviewed the budget update on Friday."}</script></head><body><article><h1>State Budget Update</h1></article></body></html>`
-	if res := Wave2dMediaVideoRunHTML("wp_vip_newspack_html", newspackHTML, "https://calmatters.org/politics/budget-update/", "wordpress-vip-newspack"); res == nil || !strings.Contains(res.Markdown, "State Budget Update") {
+	if res := MediaVideoRunHTML("wp_vip_newspack_html", newspackHTML, "https://calmatters.org/politics/budget-update/", "wordpress-vip-newspack"); res == nil || !strings.Contains(res.Markdown, "State Budget Update") {
 		t.Fatalf("wp_vip_newspack_html failed on Newspack page: %+v", res)
 	}
 
 	// #156 podcasts_apple_html schema:show + serialized-server-data
 	appleHTML := `<!doctype html><html><head><title>The Daily</title><script id="schema:show" type="application/ld+json">{"@type":"PodcastSeries","name":"The Daily","author":{"name":"The New York Times"},"genre":"News","description":"Twenty minutes a day.","workExample":[{"name":"Episode One","datePublished":"2026-11-28","url":"https://podcasts.apple.com/us/podcast/episode-one/id1200361736"}]}</script><script id="serialized-server-data" type="application/json">[{"data":{"feedUrl":"https://feeds.simplecast.com/54nAGcIl"}}]</script></head><body><h1>The Daily</h1></body></html>`
-	if res := Wave2dMediaVideoRunHTML("podcasts_apple_html", appleHTML, "https://podcasts.apple.com/us/podcast/the-daily/id1200361736", "podcasts-apple-lookup"); res == nil || !strings.Contains(res.Markdown, "https://feeds.simplecast.com/54nAGcIl") || !strings.Contains(res.Markdown, "Episode One") {
+	if res := MediaVideoRunHTML("podcasts_apple_html", appleHTML, "https://podcasts.apple.com/us/podcast/the-daily/id1200361736", "podcasts-apple-lookup"); res == nil || !strings.Contains(res.Markdown, "https://feeds.simplecast.com/54nAGcIl") || !strings.Contains(res.Markdown, "Episode One") {
 		t.Fatalf("podcasts_apple_html failed: %+v", res)
 	}
 
@@ -357,7 +357,7 @@ func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
 	}
 
 	// #158 wistia_html login wall rejection & #148 Access Restricted rejection & #152 Cloudflare rejection
-	if res := Wave2dMediaVideoRunHTML("wistia_html", `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`, "https://fast.wistia.com/medias/29b0fbf547", "wistia"); res != nil {
+	if res := MediaVideoRunHTML("wistia_html", `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`, "https://fast.wistia.com/medias/29b0fbf547", "wistia"); res != nil {
 		t.Fatalf("wistia_html must reject Wistia login wall")
 	}
 	if _, ok := ExtractHTMLOnManifest(loadMediaManifest("gannett-usatoday-network"), `<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access.</p></body></html>`, "https://www.usatoday.com/", "", nil); ok {
@@ -369,20 +369,20 @@ func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
 
 	// #159 brightcove_html fallback + #147 brightspot_html + #154 newsletter_archives_html
 	bcHTML := `<!doctype html><html><head><title>Tiger Clip</title><meta property="og:title" content="Tiger Clip"><meta property="og:description" content="Sample Brightcove player video."></head><body><video-js data-account="1752604059001" data-video-id="4093643993001"></video-js></body></html>`
-	if res := Wave2dMediaVideoRunHTML("brightcove_html", bcHTML, "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001", "brightcove"); res == nil || !strings.Contains(res.Markdown, "4093643993001") {
+	if res := MediaVideoRunHTML("brightcove_html", bcHTML, "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001", "brightcove"); res == nil || !strings.Contains(res.Markdown, "4093643993001") {
 		t.Fatalf("brightcove_html failed: %+v", res)
 	}
 	bsHTML := `<!doctype html><html><head><title>LA Guides</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Los Angeles Neighborhood Guides","articleBody":"Explore neighborhoods across Los Angeles."}</script></head><body><div class="RichTextArticleBody"><p>Explore neighborhoods across Los Angeles.</p></div></body></html>`
-	if res := Wave2dMediaVideoRunHTML("brightspot_html", bsHTML, "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides", "brightspot"); res == nil || !strings.Contains(res.Markdown, "Los Angeles Neighborhood Guides") {
+	if res := MediaVideoRunHTML("brightspot_html", bsHTML, "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides", "brightspot"); res == nil || !strings.Contains(res.Markdown, "Los Angeles Neighborhood Guides") {
 		t.Fatalf("brightspot_html failed: %+v", res)
 	}
 	// #154 non-newsletter site must return nil
-	if res := Wave2dMediaVideoRunHTML("newsletter_archives_html", `<!doctype html><html><head><title>Generic Store</title></head><body><article><h1>Widgets</h1><p>Buy widgets online today.</p></article></body></html>`, "https://store.example.com/about", "newsletter-archives"); res != nil {
+	if res := MediaVideoRunHTML("newsletter_archives_html", `<!doctype html><html><head><title>Generic Store</title></head><body><article><h1>Widgets</h1><p>Buy widgets online today.</p></article></body></html>`, "https://store.example.com/about", "newsletter-archives"); res != nil {
 		t.Fatalf("newsletter_archives_html must return nil on unrelated site")
 	}
 
 	// Verify JSON serialization works cleanly for all structs
-	rawOut, err := json.Marshal(Wave2dMediaVideoRunHTML("npr_pbs_html", `<!doctype html><html><head><title>NPR Text Story</title></head><body><h1>NPR Text Story</h1><div class="story-text"><p>Clean text story body.</p></div></body></html>`, "https://text.npr.org/nx-s1-6037854", "npr-pbs"))
+	rawOut, err := json.Marshal(MediaVideoRunHTML("npr_pbs_html", `<!doctype html><html><head><title>NPR Text Story</title></head><body><h1>NPR Text Story</h1><div class="story-text"><p>Clean text story body.</p></div></body></html>`, "https://text.npr.org/nx-s1-6037854", "npr-pbs"))
 	if err != nil || !strings.Contains(string(rawOut), "Clean text story body.") {
 		t.Fatalf("npr_pbs_html text.npr.org failed: err=%v out=%s", err, string(rawOut))
 	}
@@ -413,23 +413,23 @@ func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
 		{"rumble_odysee_html", "https://odysee.com/@Odysee:8", "rumble-odysee", `<!doctype html><html><head><title>Odysee Channel</title><script type="application/ld+json">{"@type":"VideoObject","name":"Odysee Channel Roundup","description":"Monthly creator roundup."}</script></head><body></body></html>`, "Monthly creator roundup."},
 	}
 	for _, tc := range htmlChecks {
-		res := Wave2dMediaVideoRunHTML(tc.mode, tc.html, tc.url, tc.id)
+		res := MediaVideoRunHTML(tc.mode, tc.html, tc.url, tc.id)
 		if res == nil || !strings.Contains(res.Markdown, tc.contains) {
 			t.Fatalf("%s failed: got %+v", tc.mode, res)
 		}
 	}
-	if res := Wave2dMediaVideoRunHTML("medium_html", `<!doctype html><html><head><title>Unrelated</title></head><body><article><h1>Unrelated Blog</h1><p>No medium markers.</p></article></body></html>`, "https://unrelated.example.com/post", "medium"); res != nil {
+	if res := MediaVideoRunHTML("medium_html", `<!doctype html><html><head><title>Unrelated</title></head><body><article><h1>Unrelated Blog</h1><p>No medium markers.</p></article></body></html>`, "https://unrelated.example.com/post", "medium"); res != nil {
 		t.Fatalf("medium_html must return nil on unrelated domain without Medium markers")
 	}
-	if res := Wave2dMediaVideoRunHTML("twitch_kick_html", `<!doctype html><html><head><title>Twitch</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`, "https://www.twitch.tv/twitch", "twitch-kick"); res != nil {
+	if res := MediaVideoRunHTML("twitch_kick_html", `<!doctype html><html><head><title>Twitch</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`, "https://www.twitch.tv/twitch", "twitch-kick"); res != nil {
 		t.Fatalf("twitch_kick_html must reject empty SPA shell")
 	}
-	if res := Wave2dMediaVideoRunHTML("rumble_odysee_html", `<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><div>Cloudflare check</div></body></html>`, "https://rumble.com/", "rumble-odysee"); res != nil {
+	if res := MediaVideoRunHTML("rumble_odysee_html", `<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><div>Cloudflare check</div></body></html>`, "https://rumble.com/", "rumble-odysee"); res != nil {
 		t.Fatalf("rumble_odysee_html must reject Cloudflare challenge")
 	}
 }
 
-func TestWave2dMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
+func TestMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 	// 1. Non-Medium pages with outbound https://medium.com/... hyperlinks, data-post-id, or miro.medium.com images
 	// must NOT match medium_html.
 	calMattersLikeHTML := `<!doctype html><html><head>
@@ -442,10 +442,10 @@ func TestWave2dMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		<footer><a href="https://medium.com/@calmatters">Follow us on Medium</a><img src="https://miro.medium.com/v2/resize:fit:600/promo.png" alt="promo"></footer>
 	</body></html>`
 
-	if res := Wave2dMediaVideoRunHTML("medium_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "medium"); res != nil {
+	if res := MediaVideoRunHTML("medium_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "medium"); res != nil {
 		t.Fatalf("medium_html must NOT match non-Medium pages linking to medium.com/, got: %+v", res)
 	}
-	if res := Wave2dMediaVideoRunHTML("wp_vip_newspack_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "wordpress-vip-newspack"); res == nil || res.ExtractorID != "wordpress-vip-newspack" {
+	if res := MediaVideoRunHTML("wp_vip_newspack_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "wordpress-vip-newspack"); res == nil || res.ExtractorID != "wordpress-vip-newspack" {
 		t.Fatalf("wp_vip_newspack_html must match CalMatters even with jetpack-woocommerce-stats-pkg importmap, got: %+v", res)
 	}
 	fullCal, okCal := ApplyDeclarativeHTMLExtractor(calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "", nil)
@@ -475,14 +475,14 @@ func TestWave2dMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		},
 	}
 	for _, tc := range nonMediumPages {
-		if res := Wave2dMediaVideoRunHTML("medium_html", tc.html, tc.url, "medium"); res != nil {
+		if res := MediaVideoRunHTML("medium_html", tc.html, tc.url, "medium"); res != nil {
 			t.Fatalf("%s must NOT match medium_html, got: %+v", tc.name, res)
 		}
 	}
 
 	// Custom-domain Medium blog with reversed attribute order MUST still match.
 	customMediumReversed := `<!doctype html><html><head><title>Custom Medium</title><meta content="Medium" property="al:ios:app_name"><script type="application/ld+json">{"@type":"BlogPosting","headline":"Distributed Queues","articleBody":"Designing bounded work queues with clear backpressure guarantees."}</script></head><body><article><h1>Distributed Queues</h1></article></body></html>`
-	if res := Wave2dMediaVideoRunHTML("medium_html", customMediumReversed, "https://eng.customblog.example/queues", "medium"); res == nil || res.ExtractorID != "medium" {
+	if res := MediaVideoRunHTML("medium_html", customMediumReversed, "https://eng.customblog.example/queues", "medium"); res == nil || res.ExtractorID != "medium" {
 		t.Fatalf("custom Medium domain with reversed al:ios:app_name must match medium_html, got: %+v", res)
 	}
 
@@ -492,7 +492,7 @@ func TestWave2dMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		fmt.Fprintf(&itemsBuf, "<item><title>Post %d</title><link>https://newsletter.example.com/p/%d</link><description><![CDATA[<p>Summary <b>%d</b> body.</p>]]></description></item>", i, i, i)
 	}
 	largeRSS := `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Big Feed</title><link>https://newsletter.example.com/</link>` + itemsBuf.String() + `</channel></rss>`
-	feedDoc, okFeed := FormatWave2dMediaVideoTextDoc("newsletter_rss_xml", largeRSS, nil, "https://newsletter.example.com/rss")
+	feedDoc, okFeed := FormatMediaVideoTextDoc("newsletter_rss_xml", largeRSS, nil, "https://newsletter.example.com/rss")
 	if !okFeed || feedDoc == nil || len(feedDoc.Records) != 25 || feedDoc.Total == nil || *feedDoc.Total != 35 || feedDoc.Truncated == nil || !*feedDoc.Truncated {
 		t.Fatalf("large RSS feed cap/total mismatch: ok=%v doc=%+v", okFeed, feedDoc)
 	}
@@ -502,7 +502,7 @@ func TestWave2dMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
 		`<script id=schema:show type="application/ld+json">{"@type":"PodcastSeries","name":"Tech Show","author":{"name":"Host Org"},"description":"Weekly engineering conversations."}</script>` +
 		`<script id="serialized-server-data" type="application/json">[{"blob":"` + strings.Repeat("x", 250000) + `","data":{"feedUrl":"https://feeds.example.org/tech-show.xml"}}]</script>` +
 		`</head><body><h1>Tech Show</h1></body></html>`
-	podRes := Wave2dMediaVideoRunHTML("podcasts_apple_html", largeAppleHTML, "https://podcasts.apple.com/us/podcast/tech-show/id999", "podcasts-apple-lookup")
+	podRes := MediaVideoRunHTML("podcasts_apple_html", largeAppleHTML, "https://podcasts.apple.com/us/podcast/tech-show/id999", "podcasts-apple-lookup")
 	if podRes == nil || podRes.Title != "Tech Show" || !strings.Contains(podRes.Markdown, "https://feeds.example.org/tech-show.xml") {
 		t.Fatalf("large Apple Podcasts linear extraction failed: %+v", podRes)
 	}

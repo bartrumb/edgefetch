@@ -499,7 +499,7 @@ extract:
 	}
 }
 
-func TestRound6YAMLAndSanitizerHardening(t *testing.T) {
+func TestYAMLAndSanitizerHardening(t *testing.T) {
 	// 1. Nested "- - !" tag inside sequence MUST return error cleanly and NEVER panic (R6-Low).
 	if _, err := ParseDeclarativeYAML([]byte("- - !\n")); err == nil {
 		t.Fatal("expected '- - !' YAML tag to return error")
@@ -1116,7 +1116,7 @@ func TestDeclarativeHelpersAndSyntheticTwinCoverage(t *testing.T) {
 	}
 }
 
-func TestR8VendoredPSLAndMatchesApprovedWildcard(t *testing.T) {
+func TestVendoredPSLAndMatchesApprovedWildcard(t *testing.T) {
 	// 1. Mozilla PSL exact, wildcard (*.ck, *.kobe.jp, *.platformsh.site, *.run.app), exception (!www.ck, !city.kobe.jp), IDN punycode, & PRIVATE DOMAINS
 	cases := []struct {
 		host     string
@@ -1197,7 +1197,7 @@ func TestR8VendoredPSLAndMatchesApprovedWildcard(t *testing.T) {
 	}
 }
 
-func TestR8ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *testing.T) {
+func TestValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *testing.T) {
 	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {
 		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
@@ -1335,7 +1335,7 @@ func TestR8ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *test
 	}
 }
 
-func TestR8HardenedChromiumSeccompProfileInvariants(t *testing.T) {
+func TestHardenedChromiumSeccompProfileInvariants(t *testing.T) {
 	seccompPath := filepath.Join("..", "..", "deploy", "seccomp", "chromium-sandbox.json")
 	raw, err := os.ReadFile(seccompPath)
 	if err != nil {
@@ -1435,7 +1435,7 @@ func TestR8HardenedChromiumSeccompProfileInvariants(t *testing.T) {
 	}
 }
 
-func TestR10P3ManifestFetchURLStrictHostAndOriginBinding(t *testing.T) {
+func TestManifestFetchURLStrictHostAndOriginBinding(t *testing.T) {
 	buildManifestJSON := func(domains []string, fetchURL string) ([]byte, DeclarativeManifest) {
 		rawMap := map[string]any{
 			"id":          "r10-binding-check",
@@ -1546,7 +1546,7 @@ func TestR10P3ManifestFetchURLStrictHostAndOriginBinding(t *testing.T) {
 	}
 }
 
-func hasUnescapedClickableEvilLinkR10(s string) bool {
+func hasUnescapedClickableEvilLink(s string) bool {
 	// Match `[label](https://evil.example...)` ONLY when neither `[` nor `]` is backslash-escaped (`\[` / `\]`).
 	reUnescapedLink := regexp.MustCompile(`(?:^|[^\\])\[[^\]\\\n]*\](?:\\)*\(\s*https?://evil\.example`)
 	return reUnescapedLink.MatchString(s)
@@ -1646,7 +1646,7 @@ connected</pre>
 	}
 }
 
-func TestEurLexCaseInsensitiveURIQueryParamGO6(t *testing.T) {
+func TestEurLexCaseInsensitiveURIQueryParam(t *testing.T) {
 	t.Parallel()
 	upperTwin, okUpper := ResolveDeclarativeTwin("https://eur-lex.europa.eu/legal-content/EN/TXT/?URI=CELEX:32016R0679")
 	if !okUpper || upperTwin == nil || upperTwin.ID != "eur-lex" {
@@ -1661,7 +1661,7 @@ func TestEurLexCaseInsensitiveURIQueryParamGO6(t *testing.T) {
 	}
 }
 
-func TestTier5R4GO1AndR4GO3_DeclarativeSSRFAndEscaping(t *testing.T) {
+func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 	// R4-GO-1: isSafePublicHostnameGo parity with IsSafePublicHostname
 	badHosts := []string{
 		"metadata.goog",
@@ -1708,7 +1708,7 @@ func TestTier5R4GO1AndR4GO3_DeclarativeSSRFAndEscaping(t *testing.T) {
 	if !okFdaFmt || fdaDoc == nil {
 		t.Fatal("expected openfda format to succeed")
 	}
-	if hasUnescapedClickableEvilLinkR10(fdaDoc.Markdown) || strings.Contains(fdaDoc.Markdown, "\n## Fake Section") {
+	if hasUnescapedClickableEvilLink(fdaDoc.Markdown) || strings.Contains(fdaDoc.Markdown, "\n## Fake Section") {
 		t.Fatalf("R4-GO-3b: openfda leaked unescaped Markdown link or heading:\n%s", fdaDoc.Markdown)
 	}
 
@@ -1733,7 +1733,7 @@ func TestTier5R4GO1AndR4GO3_DeclarativeSSRFAndEscaping(t *testing.T) {
 	if !okPlainSub || plainSubDoc == nil {
 		t.Fatal("expected plain SubsectionBodyVar format to succeed")
 	}
-	if hasUnescapedClickableEvilLinkR10(plainSubDoc.Markdown) || strings.Contains(plainSubDoc.Markdown, "\n## Injected") {
+	if hasUnescapedClickableEvilLink(plainSubDoc.Markdown) || strings.Contains(plainSubDoc.Markdown, "\n## Injected") {
 		t.Fatalf("R4-GO-3b: plain SubsectionBodyVar leaked link or heading:\n%s", plainSubDoc.Markdown)
 	}
 
@@ -1753,7 +1753,7 @@ func TestTier5R4GO1AndR4GO3_DeclarativeSSRFAndEscaping(t *testing.T) {
 	if !okCb || cbDoc == nil {
 		t.Fatal("expected codeberg extraction")
 	}
-	if hasUnescapedClickableEvilLinkR10(cbDoc.Markdown) || strings.Contains(cbDoc.Markdown, "\n## Fake") {
+	if hasUnescapedClickableEvilLink(cbDoc.Markdown) || strings.Contains(cbDoc.Markdown, "\n## Fake") {
 		t.Fatalf("R4-GO-3c: gitlab-forgejo BlockquoteTemplate leaked link/heading:\n%s", cbDoc.Markdown)
 	}
 
@@ -1762,12 +1762,12 @@ func TestTier5R4GO1AndR4GO3_DeclarativeSSRFAndEscaping(t *testing.T) {
 	if !okJv || jvDoc == nil {
 		t.Fatal("expected jobvite extraction")
 	}
-	if hasUnescapedClickableEvilLinkR10(jvDoc.Markdown) || !strings.Contains(jvDoc.Markdown, `\*bad\*\*`) {
+	if hasUnescapedClickableEvilLink(jvDoc.Markdown) || !strings.Contains(jvDoc.Markdown, `\*bad\*\*`) {
 		t.Fatalf("R4-GO-3c: jobvite MetaItalicTemplate leaked link or asterisk breakout:\n%s", jvDoc.Markdown)
 	}
 }
 
-func TestDeclarativePageKeyOptInAndWave2SchemaFields(t *testing.T) {
+func TestDeclarativePageKeyOptInAndSchemaFields(t *testing.T) {
 	yamlManifest := `
 id: sample-pagekey
 name: Sample PageKey Adapter
@@ -1849,7 +1849,7 @@ detect_only:
 	}
 }
 
-func TestWave2dPolicyDefaultsAurAndYelp(t *testing.T) {
+func TestPolicyDefaultsAurAndYelp(t *testing.T) {
 	aur := ResolveHostPolicyDefaults("aur.archlinux.org")
 	if aur.AdapterID != "os-package-pack" || aur.MinIntervalMs < 2000 || !aur.StrictRobots {
 		t.Fatalf("expected aur.archlinux.org policy os-package-pack >=2000ms strictRobots, got %+v", aur)

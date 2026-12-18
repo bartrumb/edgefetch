@@ -6,29 +6,29 @@ import (
 	"testing"
 )
 
-func TestWave2aJSONFormattersAndSecurity(t *testing.T) {
+func TestSearchAndReviewJSONFormatters(t *testing.T) {
 	// 1. Algolia search
-	doc, ok := FormatWave2aJSONPublic("algolia_search", []byte(`{"query":"gravel tires","nbHits":1,"hits":[{"objectID":"ALG-1","title":"Pathfinder <script>alert(1)</script>","sku":"ALG-1","brand":"Spec","price":55}]}`), "https://shop.example.com/search?q=gravel", nil)
+	doc, ok := FormatSiteToolJSON("algolia_search", []byte(`{"query":"gravel tires","nbHits":1,"hits":[{"objectID":"ALG-1","title":"Pathfinder <script>alert(1)</script>","sku":"ALG-1","brand":"Spec","price":55}]}`), "https://shop.example.com/search?q=gravel", nil)
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "ALG-1") || strings.Contains(doc.Markdown, "<script>") {
 		t.Fatalf("algolia_search format/sanitize failed: ok=%v doc=%+v", ok, doc)
 	}
 
 	// 2. Searchspring
-	doc, ok = FormatWave2aJSONPublic("searchspring_search", []byte(`{"pagination":{"totalResults":2},"results":[{"uid":"SS-1","sku":"SS-1","name":"Hydration Pack","price":"120.00"}]}`), "https://shop.example.com", nil)
+	doc, ok = FormatSiteToolJSON("searchspring_search", []byte(`{"pagination":{"totalResults":2},"results":[{"uid":"SS-1","sku":"SS-1","name":"Hydration Pack","price":"120.00"}]}`), "https://shop.example.com", nil)
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "Hydration Pack") {
 		t.Fatalf("searchspring_search failed: ok=%v", ok)
 	}
 
 	// 3. Bazaarvoice, PowerReviews, Yotpo
-	doc, ok = FormatWave2aJSONPublic("bazaarvoice_reviews", []byte(`{"TotalResults":1,"Includes":{"Products":{"P1":{"Name":"Cooler 45QT","ReviewStatistics":{"AverageOverallRating":4.9}}}},"Results":[{"Id":"r1","Title":"Great","ReviewText":"Kept ice 5 days","Rating":5,"UserNickname":"Maya"}]}`), "https://shop.example.com", nil)
+	doc, ok = FormatSiteToolJSON("bazaarvoice_reviews", []byte(`{"TotalResults":1,"Includes":{"Products":{"P1":{"Name":"Cooler 45QT","ReviewStatistics":{"AverageOverallRating":4.9}}}},"Results":[{"Id":"r1","Title":"Great","ReviewText":"Kept ice 5 days","Rating":5,"UserNickname":"Maya"}]}`), "https://shop.example.com", nil)
 	if !ok || !strings.Contains(doc.Markdown, "Maya") || !strings.Contains(doc.Markdown, "Cooler 45QT") {
 		t.Fatalf("bazaarvoice_reviews failed: ok=%v", ok)
 	}
-	doc, ok = FormatWave2aJSONPublic("powerreviews_reviews", []byte(`{"productName":"Trekking Poles","results":[{"rollup":{"average_rating":4.8,"review_count":5},"reviews":[{"ugc_id":"u1","details":{"headline":"Light","comments":"Zero rattle","nickname":"Devon"},"metrics":{"rating":5}}]}]}`), "https://shop.example.com", nil)
+	doc, ok = FormatSiteToolJSON("powerreviews_reviews", []byte(`{"productName":"Trekking Poles","results":[{"rollup":{"average_rating":4.8,"review_count":5},"reviews":[{"ugc_id":"u1","details":{"headline":"Light","comments":"Zero rattle","nickname":"Devon"},"metrics":{"rating":5}}]}]}`), "https://shop.example.com", nil)
 	if !ok || !strings.Contains(doc.Markdown, "Devon") {
 		t.Fatalf("powerreviews_reviews failed: ok=%v", ok)
 	}
-	doc, ok = FormatWave2aJSONPublic("yotpo_reviews", []byte(`{"response":{"bottomline":{"average_score":4.7,"total_review":3},"products":[{"name":"GPS Computer"}],"reviews":[{"id":1,"title":"Crisp","content":"30h battery","score":5,"user":{"display_name":"Elena"}}]}}`), "https://shop.example.com", nil)
+	doc, ok = FormatSiteToolJSON("yotpo_reviews", []byte(`{"response":{"bottomline":{"average_score":4.7,"total_review":3},"products":[{"name":"GPS Computer"}],"reviews":[{"id":1,"title":"Crisp","content":"30h battery","score":5,"user":{"display_name":"Elena"}}]}}`), "https://shop.example.com", nil)
 	if !ok || !strings.Contains(doc.Markdown, "Elena") {
 		t.Fatalf("yotpo_reviews failed: ok=%v", ok)
 	}
@@ -44,34 +44,34 @@ func TestWave2aJSONFormattersAndSecurity(t *testing.T) {
 		{"storerocket_locations", `{"results":{"locations":[{"id":3,"name":"Moab Outfitter","city":"Moab","state":"UT","postcode":"84532"}]}}`, "Moab Outfitter"},
 		{"yext_locator", `{"response":{"entities":[{"meta":{"id":"y1"},"name":"Mile High Center","address":{"line1":"1600 Blake","city":"Denver","region":"CO","postalCode":"80202"}}]}}`, "Mile High Center"},
 	} {
-		d, okLoc := FormatWave2aJSONPublic(tc.mode, []byte(tc.body), "https://loc.example.com", nil)
+		d, okLoc := FormatSiteToolJSON(tc.mode, []byte(tc.body), "https://loc.example.com", nil)
 		if !okLoc || d == nil || !strings.Contains(d.Markdown, tc.want) || len(d.Records) != 1 {
 			t.Fatalf("%s failed: ok=%v doc=%+v", tc.mode, okLoc, d)
 		}
 	}
 
 	// 5. Khoros, Statuspage, Arc XP, TownNews BLOX
-	doc, ok = FormatWave2aJSONPublic("khoros_message", []byte(`{"data":{"id":"51","subject":"PKCE Best Practices","author":{"login":"Mod1"},"body":"<p>Use S256.</p>"}}`), "https://comm.example.com", nil)
+	doc, ok = FormatSiteToolJSON("khoros_message", []byte(`{"data":{"id":"51","subject":"PKCE Best Practices","author":{"login":"Mod1"},"body":"<p>Use S256.</p>"}}`), "https://comm.example.com", nil)
 	if !ok || !strings.Contains(doc.Markdown, "Use S256.") {
 		t.Fatalf("khoros_message failed")
 	}
-	doc, ok = FormatWave2aJSONPublic("statuspage_v2", []byte(`{"page":{"name":"Core API"},"status":{"indicator":"none","description":"All Systems Operational"},"components":[{"id":"c1","name":"Gateway","status":"operational"}]}`), "https://status.example.com", nil)
+	doc, ok = FormatSiteToolJSON("statuspage_v2", []byte(`{"page":{"name":"Core API"},"status":{"indicator":"none","description":"All Systems Operational"},"components":[{"id":"c1","name":"Gateway","status":"operational"}]}`), "https://status.example.com", nil)
 	if !ok || !strings.Contains(doc.Markdown, "Gateway") {
 		t.Fatalf("statuspage_v2 failed")
 	}
-	doc, ok = FormatWave2aJSONPublic("arc_xp_ans", []byte(`{"_id":"a1","headlines":{"basic":"Grid Record"},"content_elements":[{"type":"text","content":"Battery dispatch hit record."}]}`), "https://news.example.com", nil)
+	doc, ok = FormatSiteToolJSON("arc_xp_ans", []byte(`{"_id":"a1","headlines":{"basic":"Grid Record"},"content_elements":[{"type":"text","content":"Battery dispatch hit record."}]}`), "https://news.example.com", nil)
 	if !ok || !strings.Contains(doc.Markdown, "Battery dispatch hit record.") {
 		t.Fatalf("arc_xp_ans failed")
 	}
-	doc, ok = FormatWave2aJSONPublic("townnews_blox_json", []byte(`{"asset":{"uuid":"b1","title":"Bikeway Approved","body":"<p>Spring construction.</p>"}}`), "https://news.example.com", nil)
+	doc, ok = FormatSiteToolJSON("townnews_blox_json", []byte(`{"asset":{"uuid":"b1","title":"Bikeway Approved","body":"<p>Spring construction.</p>"}}`), "https://news.example.com", nil)
 	if !ok || !strings.Contains(doc.Markdown, "Spring construction.") {
 		t.Fatalf("townnews_blox_json failed")
 	}
 }
 
-func TestWave2aAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
+func TestAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 	// Non-AEM JSON must be rejected so AEM falls back cleanly to HTML.
-	if _, ok := FormatWave2aJSONPublic("aem_model", []byte(`{"hello":"world"}`), "https://example.com/page.model.json", nil); ok {
+	if _, ok := FormatSiteToolJSON("aem_model", []byte(`{"hello":"world"}`), "https://example.com/page.model.json", nil); ok {
 		t.Fatal("expected non-AEM JSON to return false")
 	}
 
@@ -82,7 +82,7 @@ func TestWave2aAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 	}
 	deep["title"] = "Deep AEM Root"
 	deepBytes, _ := json.Marshal(deep)
-	parsedDoc, ok := FormatWave2aJSONPublic("aem_model", deepBytes, "https://example.com/content/site/en/home.model.json", nil)
+	parsedDoc, ok := FormatSiteToolJSON("aem_model", deepBytes, "https://example.com/content/site/en/home.model.json", nil)
 	if !ok || parsedDoc == nil || parsedDoc.Title != "Deep AEM Root" {
 		t.Fatalf("expected bounded deep AEM walk to succeed cleanly, got ok=%v doc=%+v", ok, parsedDoc)
 	}
@@ -93,7 +93,7 @@ func TestWave2aAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 	}
 	tooDeep["title"] = "Too Deep AEM Root"
 	tooDeepBytes, _ := json.Marshal(tooDeep)
-	if _, okDeep := FormatWave2aJSONPublic("aem_model", tooDeepBytes, "https://example.com/content/site/en/home.model.json", nil); okDeep {
+	if _, okDeep := FormatSiteToolJSON("aem_model", tooDeepBytes, "https://example.com/content/site/en/home.model.json", nil); okDeep {
 		t.Fatal("expected >32 JSON nesting depth to fail closed cleanly")
 	}
 
@@ -110,7 +110,7 @@ func TestWave2aAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 	}
 }
 
-func TestWave2aDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
+func TestDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
 	// 1. Page-key defaults ON (omitted/nil or true) for same-origin; AllowPageKeyTwins=false opts out.
 	//    Rule 7: Cross-domain companion discovery from third-party storefronts MUST ALWAYS return Matched=false
 	//    even when AllowPageKeyTwins is ON (strict same-origin ch == ph).
@@ -193,7 +193,7 @@ func TestWave2aDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
 	}
 }
 
-func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
+func TestHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	// 1. statuspage_html: blog post mentioning statuspage.io must NOT wipe prose or claim extractorId
 	spBlogHTML := `<!doctype html><html><body><main><h1>Incident Postmortem</h1><p>We migrated our public dashboard away from statuspage.io last quarter. Here is the full 300-word postmortem covering database failover.</p></main></body></html>`
 	spDoc := ExtractHTMLDocumentFull(spBlogHTML, FullExtractOptions{BaseURL: "https://engblog.example.com/postmortem", OnlyMainContent: true})
@@ -365,7 +365,7 @@ func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	}
 }
 
-func TestWave2aRules1_4_5_6_7_9(t *testing.T) {
+func TestStrictGTINAndHelperRules(t *testing.T) {
 	// 1. NormalizeStrictGTIN accepts 8/12/13/14-digit numerics only; rejects store IDs, hex, SKUs, 9/10/11-digit, ISBN-10
 	validGTINs := []string{"12345678", "601479130405", "7892597452545", "00012345678905"}
 	for _, g := range validGTINs {
@@ -459,17 +459,17 @@ func TestWave2aRules1_4_5_6_7_9(t *testing.T) {
 		t.Fatalf("expected active unresolved incident to appear before resolved incident:\n%s", spDoc.Markdown)
 	}
 
-	// Impossible calendar dates must be rejected by normalizeISODateWave2a while valid leap dates pass
+	// Impossible calendar dates must be rejected by normalizeISODate while valid leap dates pass
 	for _, badDate := range []string{"2026-02-31", "2026-02-29", "2026-04-31T10:00:00Z", "2026-02-15T29:99:00Z"} {
-		if got := normalizeISODateWave2a(badDate); got != "" {
+		if got := normalizeISODate(badDate); got != "" {
 			t.Fatalf("expected invalid calendar date %q to return \"\", got %q", badDate, got)
 		}
 	}
-	if got := normalizeISODateWave2a("2024-02-29"); got != "2024-02-29" {
+	if got := normalizeISODate("2024-02-29"); got != "2024-02-29" {
 		t.Fatalf("expected valid leap date 2024-02-29, got %q", got)
 	}
-	if got := normalizeISODateWave2a("2026-10-14T16:22:00.000+00:00"); got == "" {
-		t.Fatal("expected valid RFC3339Nano date to pass normalizeISODateWave2a")
+	if got := normalizeISODate("2026-10-14T16:22:00.000+00:00"); got == "" {
+		t.Fatal("expected valid RFC3339Nano date to pass normalizeISODate")
 	}
 
 	// Empty Algolia results must NOT emit fabricated "Algolia Search Results"

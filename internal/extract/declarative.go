@@ -5823,56 +5823,56 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 	if ext.XML != nil {
 		return formatXMLTwinGo(rawBody, ext.XML, m.params)
 	}
-	if IsWave2cMoneyTextMode(ext.TextMode) {
-		return FormatWave2cMoneyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsMoneyTextMode(ext.TextMode) {
+		return FormatMoneyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2cHealthTransportTextMode(ext.TextMode) {
-		return FormatWave2cHealthTransportTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsHealthTransportTextMode(ext.TextMode) {
+		return FormatHealthTransportTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2cScienceTextMode(ext.TextMode) {
-		return FormatWave2cScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsScienceTextMode(ext.TextMode) {
+		return FormatScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dRetailTextMode(ext.TextMode) {
-		return FormatWave2dRetailTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsRetailTextMode(ext.TextMode) {
+		return FormatRetailTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dMediaVideoTextMode(ext.TextMode) {
-		return FormatWave2dMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsMediaVideoTextMode(ext.TextMode) {
+		return FormatMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dDevTextMode(ext.TextMode) {
-		return FormatWave2dDevTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsDevTextMode(ext.TextMode) {
+		return FormatDevTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dLocalTextMode(ext.TextMode) {
-		return FormatWave2dLocalTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsLocalTextMode(ext.TextMode) {
+		return FormatLocalTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave2dSportsMiscTextMode(ext.TextMode) {
-		return FormatWave2dSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsSportsMiscTextMode(ext.TextMode) {
+		return FormatSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3GovTextMode(ext.TextMode) {
-		return FormatWave3GovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsGovTextMode(ext.TextMode) {
+		return FormatGovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3TradeTextMode(ext.TextMode) {
-		return FormatWave3TradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsTradeTextMode(ext.TextMode) {
+		return FormatTradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3RegulatorsHealthTextMode(ext.TextMode) {
-		return FormatWave3RegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsRegulatorsHealthTextMode(ext.TextMode) {
+		return FormatRegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3ScholarlyTextMode(ext.TextMode) {
-		return FormatWave3ScholarlyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsScholarlyTextMode(ext.TextMode) {
+		return FormatScholarlyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if isWave3SecurityIntelTextMode(ext.TextMode) {
-		return formatWave3SecurityIntelText(ext.TextMode, rawBody, m.params, m.origURL)
+	if isSecurityIntelTextMode(ext.TextMode) {
+		return formatSecurityIntelText(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3DevInfraTextMode(ext.TextMode) {
-		return FormatWave3DevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsDevInfraTextMode(ext.TextMode) {
+		return FormatDevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3GTINIdentityTextMode(ext.TextMode) {
-		return FormatWave3GTINIdentityTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsGTINIdentityTextMode(ext.TextMode) {
+		return FormatGTINIdentityTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3MediaLyricsTextMode(ext.TextMode) {
-		return FormatWave3MediaLyricsTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsMediaLyricsTextMode(ext.TextMode) {
+		return FormatMediaLyricsTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3FinanceTextMode(ext.TextMode) {
-		return FormatWave3FinanceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	if IsFinanceTextMode(ext.TextMode) {
+		return FormatFinanceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
@@ -5999,108 +5999,108 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route (PRIMITIVES-RFC P15).
 		return formatAdapterDSLV2CompanionJSONParams("ukg-paylocity-dover", rawBytes, m.origURL, m.params)
 	}
-	if ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode) {
-		return formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if ext.JSONMode != "" && isSiteToolJSONMode(ext.JSONMode) {
+		return formatSiteToolJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cLawJSONMode(ext.JSONMode) {
-		if len(rawBytes) == 0 || len(rawBytes) > wave2cLawMaxJSONBytes {
+	if IsLawJSONMode(ext.JSONMode) {
+		if len(rawBytes) == 0 || len(rawBytes) > lawMaxJSONBytes {
 			return nil, false
 		}
-		return wave2cLawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
+		return lawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
 	}
-	if IsWave2cMoneyJSONMode(ext.JSONMode) {
-		doc, okMoney := FormatWave2cMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsMoneyJSONMode(ext.JSONMode) {
+		doc, okMoney := FormatMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 		if !okMoney || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 			return nil, false
 		}
 		return doc, true
 	}
-	if IsWave2cEconJSONMode(ext.JSONMode) {
-		return wave2cEconFormatJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsEconJSONMode(ext.JSONMode) {
+		return econFormatJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cHealthTransportJSONMode(ext.JSONMode) {
-		return FormatWave2cHealthTransportJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsHealthTransportJSONMode(ext.JSONMode) {
+		return FormatHealthTransportJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cScienceJSONMode(ext.JSONMode) {
-		return FormatWave2cScienceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsScienceJSONMode(ext.JSONMode) {
+		return FormatScienceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2cIpArchivesJSONMode(ext.JSONMode) {
-		return FormatWave2cIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsIpArchivesJSONMode(ext.JSONMode) {
+		return FormatIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dRetailJSONMode(ext.JSONMode) {
-		return FormatWave2dRetailJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsRetailJSONMode(ext.JSONMode) {
+		return FormatRetailJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dMediaVideoJSONMode(ext.JSONMode) {
-		return FormatWave2dMediaVideoJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsMediaVideoJSONMode(ext.JSONMode) {
+		return FormatMediaVideoJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dJobsJSONMode(ext.JSONMode) {
-		return FormatWave2dJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsJobsJSONMode(ext.JSONMode) {
+		return FormatJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dDevJSONMode(ext.JSONMode) {
-		return FormatWave2dDevJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsDevJSONMode(ext.JSONMode) {
+		return FormatDevJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dLocalJSONMode(ext.JSONMode) {
-		return FormatWave2dLocalJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsLocalJSONMode(ext.JSONMode) {
+		return FormatLocalJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2dSportsMiscJSONMode(ext.JSONMode) {
-		return FormatWave2dSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsSportsMiscJSONMode(ext.JSONMode) {
+		return FormatSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsRound2JSONMode(ext.JSONMode) {
-		return FormatRound2JSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsCivicPlatformJSONMode(ext.JSONMode) {
+		return FormatCivicPlatformJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	if IsBoschEbikeErrorCodeJSONMode(ext.JSONMode) {
 		return FormatBoschEbikeErrorCodeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave2UpgradedJSONMode(ext.JSONMode) {
-		return FormatWave2UpgradedJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsFinraESPNJSONMode(ext.JSONMode) {
+		return FormatFinraESPNJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3GovJSONMode(ext.JSONMode) {
-		return FormatWave3GovJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsGovJSONMode(ext.JSONMode) {
+		return FormatGovJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3EduJSONMode(ext.JSONMode) {
-		return FormatWave3EduJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsEduJSONMode(ext.JSONMode) {
+		return FormatEduJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3JobsPublicJSONMode(ext.JSONMode) {
-		return FormatWave3JobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsJobsPublicJSONMode(ext.JSONMode) {
+		return FormatJobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3CommunityJSONMode(ext.JSONMode) {
-		return FormatWave3CommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsCommunityJSONMode(ext.JSONMode) {
+		return FormatCommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3StoreAddonsJSONMode(ext.JSONMode) {
-		return FormatWave3StoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsStoreAddonsJSONMode(ext.JSONMode) {
+		return FormatStoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3TradeJSONMode(ext.JSONMode) {
-		return FormatWave3TradeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsTradeJSONMode(ext.JSONMode) {
+		return FormatTradeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3RegulatorsJSONMode(ext.JSONMode) {
-		return FormatWave3RegulatorsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsRegulatorsJSONMode(ext.JSONMode) {
+		return FormatRegulatorsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3RegulatorsHealthJSONMode(ext.JSONMode) {
-		return FormatWave3RegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsRegulatorsHealthJSONMode(ext.JSONMode) {
+		return FormatRegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3ScholarlyJSONMode(ext.JSONMode) {
-		return FormatWave3ScholarlyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsScholarlyJSONMode(ext.JSONMode) {
+		return FormatScholarlyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if isWave3SecurityIntelJSONMode(ext.JSONMode) {
-		return formatWave3SecurityIntelJSON(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if isSecurityIntelJSONMode(ext.JSONMode) {
+		return formatSecurityIntelJSON(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3DevInfraJSONMode(ext.JSONMode) {
-		return FormatWave3DevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsDevInfraJSONMode(ext.JSONMode) {
+		return FormatDevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3CyclingComponentsJSONMode(ext.JSONMode) {
-		return FormatWave3CyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsCyclingComponentsJSONMode(ext.JSONMode) {
+		return FormatCyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3GTINIdentityJSONMode(ext.JSONMode) {
-		return FormatWave3GTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsGTINIdentityJSONMode(ext.JSONMode) {
+		return FormatGTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3MediaLyricsJSONMode(ext.JSONMode) {
-		return FormatWave3MediaLyricsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsMediaLyricsJSONMode(ext.JSONMode) {
+		return FormatMediaLyricsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3FinanceJSONMode(ext.JSONMode) {
-		return FormatWave3FinanceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsFinanceJSONMode(ext.JSONMode) {
+		return FormatFinanceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3SocialCreatorJSONMode(ext.JSONMode) {
-		return FormatWave3SocialCreatorJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	if IsSocialCreatorJSONMode(ext.JSONMode) {
+		return FormatSocialCreatorJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

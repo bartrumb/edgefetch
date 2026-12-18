@@ -7,15 +7,15 @@ import (
 )
 
 const (
-	wave2dMaxJSONBytes = maxSiteJSONBytes
-	wave2dMaxXMLBytes  = 4 * 1024 * 1024
-	wave2dMaxHTMLBytes = 1024 * 1024
+	mediaVideoMaxJSONBytes = maxSiteJSONBytes
+	maxXMLBytes            = 4 * 1024 * 1024
+	maxHTMLBytes           = 1024 * 1024
 )
 
-// wave2dMediaVideoDSLV2HTMLModes maps every M4A Group B HTML mode migrated to its adapter's `mode: dsl_v2`
+// mediaVideoDSLV2HTMLModes maps every M4A Group B HTML mode migrated to its adapter's `mode: dsl_v2`
 // htmlRoute (DSL v2 batch 41). The names stay valid so packs and older manifests that still say
 // `uses: legacy/<mode>` keep loading and produce the adapter route's output.
-var wave2dMediaVideoDSLV2HTMLModes = map[string]string{
+var mediaVideoDSLV2HTMLModes = map[string]string{
 	"brightspot_html":          "brightspot",
 	"wp_vip_newspack_html":     "wordpress-vip-newspack",
 	"nyt_html":                 "nyt-api",
@@ -32,8 +32,8 @@ var wave2dMediaVideoDSLV2HTMLModes = map[string]string{
 	"rumble_odysee_html":       "rumble-odysee",
 }
 
-// IsWave2dMediaVideoJSONMode reports whether mode is handled by M4A Group B (US News & Video) JSON formatters.
-func IsWave2dMediaVideoJSONMode(mode string) bool {
+// IsMediaVideoJSONMode reports whether mode is handled by M4A Group B (US News & Video) JSON formatters.
+func IsMediaVideoJSONMode(mode string) bool {
 	switch mode {
 	case "nyt_api_json",
 		"medium_json",
@@ -47,8 +47,8 @@ func IsWave2dMediaVideoJSONMode(mode string) bool {
 	}
 }
 
-// IsWave2dMediaVideoTextMode reports whether mode is handled by M4A Group B text/XML formatters.
-func IsWave2dMediaVideoTextMode(mode string) bool {
+// IsMediaVideoTextMode reports whether mode is handled by M4A Group B text/XML formatters.
+func IsMediaVideoTextMode(mode string) bool {
 	switch mode {
 	case "npr_pbs_rss_xml",
 		"medium_xssi_json",
@@ -61,15 +61,15 @@ func IsWave2dMediaVideoTextMode(mode string) bool {
 	}
 }
 
-// IsWave2dMediaVideoHTMLMode reports whether mode is handled by M4A Group B HTML fallback extractors.
-func IsWave2dMediaVideoHTMLMode(mode string) bool {
-	_, ok := wave2dMediaVideoDSLV2HTMLModes[mode]
+// IsMediaVideoHTMLMode reports whether mode is handled by M4A Group B HTML fallback extractors.
+func IsMediaVideoHTMLMode(mode string) bool {
+	_, ok := mediaVideoDSLV2HTMLModes[mode]
 	return ok
 }
 
-// FormatWave2dMediaVideoJSONDoc formats an M4A Group B JSON twin payload (including Medium linear anti-XSSI stripping).
-func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dMediaVideoJSONMode(mode) || len(raw) == 0 || len(raw) > wave2dMaxJSONBytes {
+// FormatMediaVideoJSONDoc formats an M4A Group B JSON twin payload (including Medium linear anti-XSSI stripping).
+func FormatMediaVideoJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsMediaVideoJSONMode(mode) || len(raw) == 0 || len(raw) > mediaVideoMaxJSONBytes {
 		return nil, false
 	}
 	if mode == "medium_json" {
@@ -97,9 +97,9 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 	return nil, false
 }
 
-// FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.
-func FormatWave2dMediaVideoTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dMediaVideoTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2dMaxXMLBytes {
+// FormatMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.
+func FormatMediaVideoTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsMediaVideoTextMode(mode) || len(rawBody) == 0 || len(rawBody) > maxXMLBytes {
 		return nil, false
 	}
 	switch mode {
@@ -117,9 +117,9 @@ func FormatWave2dMediaVideoTextDoc(mode string, rawBody string, params map[strin
 	return nil, false
 }
 
-// Wave2dMediaVideoRunHTML executes an M4A Group B post-fetch HTML extractor.
-func Wave2dMediaVideoRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2dMediaVideoDSLV2HTMLModes[mode]
+// MediaVideoRunHTML executes an M4A Group B post-fetch HTML extractor.
+func MediaVideoRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := mediaVideoDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -127,8 +127,8 @@ func Wave2dMediaVideoRunHTML(mode string, rawHTML string, baseURL string, extrac
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	if len(rawHTML) > wave2dMaxHTMLBytes {
-		rawHTML = rawHTML[:wave2dMaxHTMLBytes]
+	if len(rawHTML) > maxHTMLBytes {
+		rawHTML = rawHTML[:maxHTMLBytes]
 	}
 	if extractorID == "" {
 		extractorID = adapterID

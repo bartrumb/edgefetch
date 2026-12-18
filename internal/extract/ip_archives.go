@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-const wave2cIpArchivesMaxJSONBytes = maxSiteJSONBytes
+const ipArchivesMaxJSONBytes = maxSiteJSONBytes
 
-var wave2cIpArchivesDSLV2HTMLModes = map[string]string{
+var ipArchivesDSLV2HTMLModes = map[string]string{
 	"uspto_patentsview_html":       "uspto-patentsview",
 	"uspto_tsdr_html":              "uspto-tsdr",
 	"uspto_ppubs_html":             "uspto-ppubs",
@@ -19,8 +19,8 @@ var wave2cIpArchivesDSLV2HTMLModes = map[string]string{
 	"smithsonian_open_access_html": "smithsonian-open-access",
 }
 
-// IsWave2cIpArchivesJSONMode reports whether mode is handled by Group C IP, Archives & Culture JSON formatters.
-func IsWave2cIpArchivesJSONMode(mode string) bool {
+// IsIpArchivesJSONMode reports whether mode is handled by Group C IP, Archives & Culture JSON formatters.
+func IsIpArchivesJSONMode(mode string) bool {
 	switch mode {
 	case "uspto_patentsview_json",
 		"uspto_tsdr_json",
@@ -36,12 +36,12 @@ func IsWave2cIpArchivesJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2cIpArchivesJSONDoc formats a Group C JSON twin payload into a DeclarativeFormattedDoc.
-func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2cIpArchivesJSONMode(mode) {
+// FormatIpArchivesJSONDoc formats a Group C JSON twin payload into a DeclarativeFormattedDoc.
+func FormatIpArchivesJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsIpArchivesJSONMode(mode) {
 		return nil, false
 	}
-	if len(raw) == 0 || len(raw) > wave2cIpArchivesMaxJSONBytes {
+	if len(raw) == 0 || len(raw) > ipArchivesMaxJSONBytes {
 		return nil, false
 	}
 	trimmedBytes := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")))
@@ -69,14 +69,14 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 	return nil, false
 }
 
-// IsWave2cIpArchivesHTMLMode reports whether mode is handled by Group C IP, Archives & Culture HTML extractors.
-func IsWave2cIpArchivesHTMLMode(mode string) bool {
-	_, ok := wave2cIpArchivesDSLV2HTMLModes[mode]
+// IsIpArchivesHTMLMode reports whether mode is handled by Group C IP, Archives & Culture HTML extractors.
+func IsIpArchivesHTMLMode(mode string) bool {
+	_, ok := ipArchivesDSLV2HTMLModes[mode]
 	return ok
 }
 
-func wave2cIpArchivesRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2cIpArchivesDSLV2HTMLModes[mode]
+func ipArchivesRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := ipArchivesDSLV2HTMLModes[mode]
 	if !ok || ctx == nil || strings.TrimSpace(ctx.rawHTML) == "" {
 		return nil
 	}

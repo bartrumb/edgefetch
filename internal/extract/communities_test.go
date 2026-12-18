@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestWave2bVanillaForums(t *testing.T) {
+func TestVanillaForums(t *testing.T) {
 	// 1. Pre-fetch twin resolution + bare /discussions non-match (avoid Bettermode hijack)
 	m, ok := ResolveDeclarativeTwin("https://forum.onshape.com/discussion/32195/new-feature-codes")
 	if !ok || m == nil || m.AdapterID != "vanilla-forums" {
@@ -63,7 +63,7 @@ func TestWave2bVanillaForums(t *testing.T) {
 	}
 }
 
-func TestWave2bClassicForumPack(t *testing.T) {
+func TestClassicForumPack(t *testing.T) {
 	// 1. Invision Community (IPS) with Pinned badge & quote
 	ipsHTML := `<!doctype html><html><head><title>Topic</title></head><body><h1 class="ipsType_pageTitle"><span class="ipsBadge">Pinned</span> Guide to Setup</h1><article id="elComment_101" class="cPost ipsComment"><div class="cAuthorPane_author"><a href="/u/1">RiderOne</a></div><time datetime="2026-11-11T21:10:35Z"></time><div data-role="commentContent" class="ipsType_richText"><blockquote class="ipsQuote" data-ipsquote-username="PrevUser"><div class="ipsQuote_citation">PrevUser said:</div><div class="ipsQuote_contents"><p>Prior claim.</p></div></blockquote><p>Verified answer.</p></div></article></body></html>`
 	ipsRes, okIPS := ApplyDeclarativeHTMLExtractor(ipsHTML, "https://gtaforums.com/topic/1007946-guide/", "", nil)
@@ -107,7 +107,7 @@ func TestWave2bClassicForumPack(t *testing.T) {
 	}
 }
 
-func TestWave2bModernCommunityPack(t *testing.T) {
+func TestModernCommunityPack(t *testing.T) {
 	// 1. Higher Logic: `.messagetitle` preferred over `#PageTitleH1` board name + HTTP 200 soft-404 rejection
 	hlHTML := `<!doctype html><html><head><title>Black screen after upgrade</title></head><body><h1 id="PageTitleH1">VMware Workstation</h1><div class="messagetitle-container"><span class="messagetitle">Black screen after upgrade</span></div><ul id="DiscussionContentContainer"><li class="depth0"><a id="NameLink1" biobubblekey="1">BurkSchu</a><span class="timeAgoFormat">Posted 3 days ago</span><div class="messageContentColumn"><p>Disable 3D acceleration.</p></div></li></ul></body></html>`
 	hlRes, okHL := ApplyDeclarativeHTMLExtractor(hlHTML, "https://community.broadcom.com/vmware-cloud-foundation/discussion/black-screen", "", nil)
@@ -156,7 +156,7 @@ func TestWave2bModernCommunityPack(t *testing.T) {
 	}
 }
 
-func TestWave2bClassicForumPostCapAndVerticalScopeIsolation(t *testing.T) {
+func TestClassicForumPostCapAndVerticalScopeIsolation(t *testing.T) {
 	// 1. An 80-post phpBB thread still counts Total=80 while capping rendered/extracted records at 60
 	var sb strings.Builder
 	sb.WriteString(`<!doctype html><html><head><title>Long Topic</title></head><body><h2 class="topic-title">Long Topic</h2>`)

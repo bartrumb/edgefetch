@@ -10,7 +10,7 @@ import (
 // Fixtures in testdata/round2 are trimmed live responses captured on 2026-11-28 with a plain
 // EdgeFetch UA, one request at a time, after checking robots.txt.
 
-func round2Fixture(t *testing.T, name string) string {
+func civicFixture(t *testing.T, name string) string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", "round2", name))
 	if err != nil {
@@ -19,7 +19,7 @@ func round2Fixture(t *testing.T, name string) string {
 	return string(raw)
 }
 
-func round2MustContain(t *testing.T, label, md string, needles ...string) {
+func civicMustContain(t *testing.T, label, md string, needles ...string) {
 	t.Helper()
 	for _, n := range needles {
 		if !strings.Contains(md, n) {
@@ -28,7 +28,7 @@ func round2MustContain(t *testing.T, label, md string, needles ...string) {
 	}
 }
 
-type round2TwinCase struct {
+type civicTwinCase struct {
 	name         string
 	reqURL       string
 	fixture      string
@@ -40,8 +40,8 @@ type round2TwinCase struct {
 	needles      []string
 }
 
-func TestRound2JSONTwins(t *testing.T) {
-	cases := []round2TwinCase{
+func TestJSONTwins(t *testing.T) {
+	cases := []civicTwinCase{
 		{
 			name:        "dkan-metastore-list",
 			reqURL:      "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false",
@@ -123,7 +123,7 @@ func TestRound2JSONTwins(t *testing.T) {
 			if tc.fixture == "" {
 				return
 			}
-			doc, ok := m.Format(round2Fixture(t, tc.fixture))
+			doc, ok := m.Format(civicFixture(t, tc.fixture))
 			if !ok || doc == nil {
 				t.Fatalf("Format returned no doc")
 			}
@@ -133,12 +133,12 @@ func TestRound2JSONTwins(t *testing.T) {
 			if tc.wantTitle != "" && doc.Title != tc.wantTitle {
 				t.Errorf("title = %q, want %q", doc.Title, tc.wantTitle)
 			}
-			round2MustContain(t, tc.name, doc.Markdown, tc.needles...)
+			civicMustContain(t, tc.name, doc.Markdown, tc.needles...)
 		})
 	}
 }
 
-func TestRound2ShopifyStorefrontRequestBody(t *testing.T) {
+func TestShopifyStorefrontRequestBody(t *testing.T) {
 	m, ok := ResolveDeclarativeTwin("https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection")
 	if !ok {
 		t.Fatal("expected twin")
@@ -158,7 +158,7 @@ func TestRound2ShopifyStorefrontRequestBody(t *testing.T) {
 	}
 }
 
-func TestRound2TaleoHeadersAndBody(t *testing.T) {
+func TestTaleoHeadersAndBody(t *testing.T) {
 	m, ok := ResolveDeclarativeTwin("https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233")
 	if !ok {
 		t.Fatal("expected twin")
@@ -174,7 +174,7 @@ func TestRound2TaleoHeadersAndBody(t *testing.T) {
 	}
 }
 
-type round2HTMLCase struct {
+type civicHTMLCase struct {
 	name        string
 	pageURL     string
 	fixture     string
@@ -184,8 +184,8 @@ type round2HTMLCase struct {
 	needles     []string
 }
 
-func TestRound2HTMLAdapters(t *testing.T) {
-	cases := []round2HTMLCase{
+func TestHTMLAdapters(t *testing.T) {
+	cases := []civicHTMLCase{
 		{
 			name: "civicplus-agendacenter", pageURL: "https://www.gulfshoresal.gov/AgendaCenter", fixture: "civicplus_agendacenter.html",
 			wantID: "civicplus", wantRecords: 4, wantTitle: "Agenda Center — Gulf Shores, AL",
@@ -246,7 +246,7 @@ func TestRound2HTMLAdapters(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			out, ok := ApplyDeclarativeHTMLExtractor(round2Fixture(t, tc.fixture), tc.pageURL, "", nil)
+			out, ok := ApplyDeclarativeHTMLExtractor(civicFixture(t, tc.fixture), tc.pageURL, "", nil)
 			if !ok || out == nil {
 				t.Fatalf("no adapter result for %s", tc.pageURL)
 			}
@@ -259,15 +259,15 @@ func TestRound2HTMLAdapters(t *testing.T) {
 			if tc.wantTitle != "" && out.Title != tc.wantTitle {
 				t.Errorf("title = %q, want %q", out.Title, tc.wantTitle)
 			}
-			round2MustContain(t, tc.name, out.Markdown, tc.needles...)
+			civicMustContain(t, tc.name, out.Markdown, tc.needles...)
 		})
 	}
 }
 
 // schema-localbusiness is exercised at the mode level: its live sample (Chipotle, a Yext page)
 // is owned by yext-locator when routed by host, which correctly takes priority.
-func TestRound2SchemaLocalBusinessMode(t *testing.T) {
-	out := runSchemaHTMLMode(t, "schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"),
+func TestSchemaLocalBusinessMode(t *testing.T) {
+	out := runSchemaHTMLMode(t, "schema_localbusiness_html", civicFixture(t, "schema_localbusiness.html"),
 		"https://locations.chipotle.com/co/boulder/1650-28th-st", "")
 	if out == nil {
 		t.Fatal("expected LocalBusiness result")
@@ -275,15 +275,15 @@ func TestRound2SchemaLocalBusinessMode(t *testing.T) {
 	if out.ExtractorID != "schema-localbusiness" || out.Title != "Chipotle Mexican Grill" {
 		t.Fatalf("unexpected result %q %q", out.ExtractorID, out.Title)
 	}
-	round2MustContain(t, "localbusiness", out.Markdown, "**Type**: Restaurant", "1650 28th St, Boulder, CO, 80301, US",
+	civicMustContain(t, "localbusiness", out.Markdown, "**Type**: Restaurant", "1650 28th St, Boulder, CO, 80301, US",
 		"**Phone**: +17204060500", "Mo,Tu,We,Th,Fr,Sa,Su 10:45-23:00", "## Amenities", "Free WiFi")
 	// Universal mode on a custom domain also works.
-	if runSchemaHTMLMode(t, "schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
+	if runSchemaHTMLMode(t, "schema_localbusiness_html", civicFixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
 		t.Fatal("expected universal match on any host")
 	}
 }
 
-func TestRound2UniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
+func TestUniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
 	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
 	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html", "schema_recipe_html", "chambermaster_html", "civicplus_agenda_html", "courseleaf_courses_html", "job_boards_jsonld_html"} {
@@ -310,25 +310,25 @@ func TestSchemaRecipeDuration(t *testing.T) {
 	}
 }
 
-func TestRound2BOMPrefixedBodies(t *testing.T) {
+func TestOMPrefixedBodies(t *testing.T) {
 	m, ok := ResolveDeclarativeTwin("https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3")
 	if !ok {
 		t.Fatal("expected twin")
 	}
-	body := round2BOM + round2Fixture(t, "opendatasoft_records.json")
+	body := utf8BOM + civicFixture(t, "opendatasoft_records.json")
 	if doc, ok := m.Format(body); !ok || doc == nil || len(doc.Records) != 3 {
 		t.Fatalf("BOM-prefixed JSON must still format")
 	}
-	html := round2BOM + round2Fixture(t, "schema_recipe.html")
+	html := utf8BOM + civicFixture(t, "schema_recipe.html")
 	if out := ApplyAdapterDSLV2HTML("schema-recipe", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"); out == nil {
 		t.Fatal("BOM-prefixed HTML must still extract")
 	}
-	if round2BOM != "\xef\xbb\xbf" {
-		t.Fatalf("round2BOM must be the UTF-8 BOM, got %q", round2BOM)
+	if utf8BOM != "\xef\xbb\xbf" {
+		t.Fatalf("utf8BOM must be the UTF-8 BOM, got %q", utf8BOM)
 	}
 }
 
-func TestRound2LaserficheWebLink(t *testing.T) {
+func TestLaserficheWebLink(t *testing.T) {
 	doc, ok := ResolveDeclarativeTwin("https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&dbid=1&repo=Clerk")
 	if !ok || doc.AdapterID != "laserfiche-weblink" {
 		t.Fatalf("expected laserfiche twin, got %+v", doc)
@@ -344,11 +344,11 @@ func TestRound2LaserficheWebLink(t *testing.T) {
 			t.Fatal("laserfiche twin must never send cookies")
 		}
 	}
-	out, ok := doc.Format(round2Fixture(t, "laserfiche_docinfo.json"))
+	out, ok := doc.Format(civicFixture(t, "laserfiche_docinfo.json"))
 	if !ok || out == nil || len(out.Records) != 1 || out.Title != "PUBLIC RECORDS - DRAFT ONLY" {
 		t.Fatalf("doc format failed: %+v", out)
 	}
-	round2MustContain(t, "laserfiche-doc", out.Markdown, "**Folder Path**: Policies / PUBLIC RECORDS - DRAFT ONLY", "**Template**: City Clerk",
+	civicMustContain(t, "laserfiche-doc", out.Markdown, "**Folder Path**: Policies / PUBLIC RECORDS - DRAFT ONLY", "**Template**: City Clerk",
 		"**Pages**: 5", "https://cc-publicdocs.santa-ana.org/WebLink/Browse.aspx?id=82479&repo=Clerk")
 	// Wrong repository or unknown id: WebLink returns an all-null shell, which must fall back.
 	if o, ok := doc.Format(`{"data":{"name":null,"id":82504,"metadata":null,"pageCount":0}}`); ok && o != nil {
@@ -359,11 +359,11 @@ func TestRound2LaserficheWebLink(t *testing.T) {
 	if !ok || folder.FetchURL != "https://cc-publicdocs.santa-ana.org/WebLink/FolderListingService.aspx/GetFolderListing2" {
 		t.Fatalf("expected folder twin, got %+v", folder)
 	}
-	fout, ok := folder.Format(round2Fixture(t, "laserfiche_folder.json"))
+	fout, ok := folder.Format(civicFixture(t, "laserfiche_folder.json"))
 	if !ok || fout == nil || len(fout.Records) != 4 || fout.Title != "Policies" {
 		t.Fatalf("folder format failed: %+v", fout)
 	}
-	round2MustContain(t, "laserfiche-folder", fout.Markdown, "16 (showing 4)",
+	civicMustContain(t, "laserfiche-folder", fout.Markdown, "16 (showing 4)",
 		"[Budget and Financial Policies_rev June 2017](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570&repo=Clerk)",
 		"| Document | 5 | 8/3/2017 12:32:54 AM |", "City Clerk")
 
@@ -373,13 +373,13 @@ func TestRound2LaserficheWebLink(t *testing.T) {
 	}
 }
 
-func TestRound2LaserficheMissingRepoError(t *testing.T) {
-	page := round2Fixture(t, "laserfiche_cookie_error.html")
+func TestLaserficheMissingRepoError(t *testing.T) {
+	page := civicFixture(t, "laserfiche_cookie_error.html")
 	out, ok := ApplyDeclarativeHTMLExtractor(page, "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&dbid=1", "", nil)
 	if !ok || out == nil || out.ExtractorID != "laserfiche-weblink" {
 		t.Fatalf("expected laserfiche missing-repo error, got %+v", out)
 	}
-	round2MustContain(t, "missing-repo", out.Markdown, "missing `repo` parameter", "&repo=REPOSITORY_NAME", "`82504`")
+	civicMustContain(t, "missing-repo", out.Markdown, "missing `repo` parameter", "&repo=REPOSITORY_NAME", "`82504`")
 	if len(out.Records) != 1 || out.Records[0]["error"] != "missing_repo_parameter" {
 		t.Fatalf("expected a machine-readable error record, got %+v", out.Records)
 	}
@@ -396,7 +396,7 @@ func TestRound2LaserficheMissingRepoError(t *testing.T) {
 
 // Universal engines must never claim a host owned by a detect-only adapter (#195 ncaa-espn): that host's
 // bounded JSON-LD fallback is its only extraction path, so a SportsEvent page there must not become schema-event.
-func TestRound2UniversalEnginesSkipDetectOnlyHosts(t *testing.T) {
+func TestUniversalEnginesSkipDetectOnlyHosts(t *testing.T) {
 	page := `<!doctype html><html><head><title>Colorado vs. Utah</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsEvent","name":"Colorado vs. Utah","startDate":"2026-11-28T19:00:00Z","location":{"@type":"Place","name":"Folsom Field","address":{"@type":"PostalAddress","addressLocality":"Boulder","addressRegion":"CO"}}}</script></head><body><p>Game</p></body></html>`
 	if out, ok := ApplyDeclarativeHTMLExtractor(page, "https://www.espn.com/college-football/game/_/gameId/1", "", nil); ok && out != nil && out.ExtractorID == "schema-event" {
 		t.Fatalf("schema-event claimed a detect-only ESPN page: %q", out.Markdown)

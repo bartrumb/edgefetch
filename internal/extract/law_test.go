@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
+func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 	slugs := []string{
 		"congress-gov",
 		"regulations-gov",
@@ -172,14 +172,14 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	}
 }
 
-func TestWave2cLawJSONExtractorsAndNegatives(t *testing.T) {
-	if !IsWave2cLawJSONMode("congress_gov_json") || !IsWave2cLawJSONMode("ecfr_api_json") || IsWave2cLawJSONMode("unknown_json") {
-		t.Fatalf("IsWave2cLawJSONMode mismatch")
+func TestLawJSONExtractorsAndNegatives(t *testing.T) {
+	if !IsLawJSONMode("congress_gov_json") || !IsLawJSONMode("ecfr_api_json") || IsLawJSONMode("unknown_json") {
+		t.Fatalf("IsLawJSONMode mismatch")
 	}
 
 	mustDecode := func(mode, raw, origURL string) DeclarativeFormattedDoc {
 		t.Helper()
-		outStr, ok := FormatWave2cLawJSONMode(mode, []byte(raw), nil, origURL)
+		outStr, ok := FormatLawJSONMode(mode, []byte(raw), nil, origURL)
 		if !ok || outStr == "" {
 			t.Fatalf("%s failed on %s", mode, origURL)
 		}
@@ -256,20 +256,20 @@ func TestWave2cLawJSONExtractorsAndNegatives(t *testing.T) {
 		{"state_legislatures_json", `{"detail":"Must provide API Key as ?apikey or X-API-KEY"}`, "https://v3.openstates.org/jurisdictions"},
 	}
 	for _, tc := range negatives {
-		if got, ok := FormatWave2cLawJSONMode(tc.mode, []byte(tc.body), nil, tc.url); ok || got != "" {
+		if got, ok := FormatLawJSONMode(tc.mode, []byte(tc.body), nil, tc.url); ok || got != "" {
 			t.Fatalf("%s expected error payload rejection, got ok=%v out=%s", tc.mode, ok, got)
 		}
 	}
 }
 
-func TestWave2cLawHTMLExtractorsAndNegatives(t *testing.T) {
-	if !IsWave2cLawHTMLMode("supremecourt_html") || !IsWave2cLawHTMLMode("uscode_house_html") || IsWave2cLawHTMLMode("unknown_html") {
-		t.Fatalf("IsWave2cLawHTMLMode mismatch")
+func TestLawHTMLExtractorsAndNegatives(t *testing.T) {
+	if !IsLawHTMLMode("supremecourt_html") || !IsLawHTMLMode("uscode_house_html") || IsLawHTMLMode("unknown_html") {
+		t.Fatalf("IsLawHTMLMode mismatch")
 	}
 
 	mustHTML := func(mode, rawHTML, baseURL string) DeclarativePostFetchResult {
 		t.Helper()
-		outStr, ok := RunWave2cLawHTMLMode(mode, rawHTML, baseURL)
+		outStr, ok := RunLawHTMLMode(mode, rawHTML, baseURL)
 		if !ok || outStr == "" {
 			t.Fatalf("%s failed on %s", mode, baseURL)
 		}
@@ -348,7 +348,7 @@ func TestWave2cLawHTMLExtractorsAndNegatives(t *testing.T) {
 		{"ecode360_html", `<html><head><title>Error</title></head><body><h1>Error</h1><p>Request failed.</p></body></html>`, "https://ecode360.com/error"},
 	}
 	for _, tc := range negHTML {
-		if got, ok := RunWave2cLawHTMLMode(tc.mode, tc.html, tc.url); ok || got != "" {
+		if got, ok := RunLawHTMLMode(tc.mode, tc.html, tc.url); ok || got != "" {
 			t.Fatalf("%s expected negative shell rejection for %s, got ok=%v out=%s", tc.mode, tc.url, ok, got)
 		}
 	}

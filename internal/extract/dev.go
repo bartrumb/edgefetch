@@ -10,33 +10,33 @@ import (
 )
 
 const (
-	wave2dDevMaxRecords   = 25
-	wave2dDevMaxJSONBytes = maxSiteJSONBytes
-	wave2dDevMaxXMLBytes  = 4 * 1024 * 1024
-	wave2dDevMaxHTMLBytes = 1024 * 1024
+	devMaxRecords   = 25
+	devMaxJSONBytes = maxSiteJSONBytes
+	devMaxXMLBytes  = 4 * 1024 * 1024
+	devMaxHTMLBytes = 1024 * 1024
 )
 
 var (
-	wave2dDevJSONErrorOpts = waveJSONErrorOpts{
+	devJSONErrorOpts = jsonErrorOpts{
 		CheckGRPCErrorCodes: true,
 		CheckDataStatus:     true,
 	}
-	wave2dDevFinalizeOpts = waveFinalizeOpts{
-		MaxRecords:        wave2dDevMaxRecords,
+	devFinalizeOpts = finalizeDocOpts{
+		MaxRecords:        devMaxRecords,
 		SanitizeScrapedMD: true,
 		PublishedMeta:     true,
 	}
 )
 
-type wave2dHTMLRouteTarget struct {
+type htmlRouteTarget struct {
 	adapterID string
 	routeIdx  int
 }
 
-// wave2dDevDSLV2HTMLModes maps every M4B Group A HTML mode migrated to its adapter's `mode: dsl_v2`
+// devDSLV2HTMLModes maps every M4B Group A HTML mode migrated to its adapter's `mode: dsl_v2`
 // htmlRoute (DSL v2 batch 42). The names stay valid so packs and older manifests that still say
 // `uses: legacy/<mode>` keep loading and produce the adapter route's output.
-var wave2dDevDSLV2HTMLModes = map[string]wave2dHTMLRouteTarget{
+var devDSLV2HTMLModes = map[string]htmlRouteTarget{
 	"deps_dev_html":             {adapterID: "deps-dev", routeIdx: 0},
 	"cran_html":                 {adapterID: "lang-registry-pack", routeIdx: 0},
 	"cocoapods_html":            {adapterID: "lang-registry-pack", routeIdx: 1},
@@ -53,8 +53,8 @@ var wave2dDevDSLV2HTMLModes = map[string]wave2dHTMLRouteTarget{
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
 
-// IsWave2dDevJSONMode reports whether mode is handled by M4B Group A (Developer Ecosystem) JSON formatters.
-func IsWave2dDevJSONMode(mode string) bool {
+// IsDevJSONMode reports whether mode is handled by M4B Group A (Developer Ecosystem) JSON formatters.
+func IsDevJSONMode(mode string) bool {
 	switch mode {
 	case "deps_dev_json",
 		"libraries_io_json",
@@ -73,9 +73,9 @@ func IsWave2dDevJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2dDevJSONDoc formats an M4B Group A JSON twin payload into a DeclarativeFormattedDoc.
-func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dDevJSONMode(mode) || len(raw) == 0 || len(raw) > wave2dDevMaxJSONBytes {
+// FormatDevJSONDoc formats an M4B Group A JSON twin payload into a DeclarativeFormattedDoc.
+func FormatDevJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsDevJSONMode(mode) || len(raw) == 0 || len(raw) > devMaxJSONBytes {
 		return nil, false
 	}
 	payload := bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF"))
@@ -124,16 +124,16 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	var handled bool
 	switch mode {
 	case "openapi_postman_json":
-		doc, handled = wave2dDevFormatOpenAPIPostmanJSON(parsed, origURL)
+		doc, handled = devFormatOpenAPIPostmanJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave2dDevFinalizeOpts), true
+	return commonFinalizeDoc(doc, devFinalizeOpts), true
 }
 
-// IsWave2dDevTextMode reports whether mode is handled by M4B Group A text/XML formatters.
-func IsWave2dDevTextMode(mode string) bool {
+// IsDevTextMode reports whether mode is handled by M4B Group A text/XML formatters.
+func IsDevTextMode(mode string) bool {
 	switch mode {
 	case "javadoc_element_list_text",
 		"chocolatey_xml",
@@ -144,9 +144,9 @@ func IsWave2dDevTextMode(mode string) bool {
 	}
 }
 
-// FormatWave2dDevTextDoc formats an M4B Group A text/XML payload into a DeclarativeFormattedDoc.
-func FormatWave2dDevTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dDevTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2dDevMaxXMLBytes {
+// FormatDevTextDoc formats an M4B Group A text/XML payload into a DeclarativeFormattedDoc.
+func FormatDevTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsDevTextMode(mode) || len(rawBody) == 0 || len(rawBody) > devMaxXMLBytes {
 		return nil, false
 	}
 	switch mode {
@@ -164,15 +164,15 @@ func FormatWave2dDevTextDoc(mode string, rawBody string, params map[string]strin
 	return nil, false
 }
 
-// IsWave2dDevHTMLMode reports whether mode is handled by M4B Group A HTML extractors.
-func IsWave2dDevHTMLMode(mode string) bool {
-	_, ok := wave2dDevDSLV2HTMLModes[mode]
+// IsDevHTMLMode reports whether mode is handled by M4B Group A HTML extractors.
+func IsDevHTMLMode(mode string) bool {
+	_, ok := devDSLV2HTMLModes[mode]
 	return ok
 }
 
-// Wave2dDevRunHTML executes an M4B Group A post-fetch HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	target, ok := wave2dDevDSLV2HTMLModes[mode]
+// DevRunHTML executes an M4B Group A post-fetch HTML extractor via its pure-data dslV2 htmlRoute.
+func DevRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	target, ok := devDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -180,8 +180,8 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	if len(rawHTML) > wave2dDevMaxHTMLBytes {
-		rawHTML = rawHTML[:wave2dDevMaxHTMLBytes]
+	if len(rawHTML) > devMaxHTMLBytes {
+		rawHTML = rawHTML[:devMaxHTMLBytes]
 	}
 	if extractorID == "" {
 		extractorID = target.adapterID
@@ -212,21 +212,21 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 
 // ── Shared Helpers ──────────────────────────────────────────────────────────────────────────────
 
-func wave2dDevIntPtr(n int) *int {
+func devIntPtr(n int) *int {
 	v := n
 	return &v
 }
 
-func wave2dDevBoolPtr(b bool) *bool {
+func devBoolPtr(b bool) *bool {
 	v := b
 	return &v
 }
 
-func wave2dDevPlain(v any, maxLen int) string {
+func devPlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(jsonScalarToString(v), maxLen)
 }
 
-func wave2dDevFirstNonEmpty(vals ...string) string {
+func devFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
@@ -235,7 +235,7 @@ func wave2dDevFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave2dDevValidHTTPS(raw string) string {
+func devValidHTTPS(raw string) string {
 	s := strings.TrimSpace(raw)
 	if isSafePublicHTTPSFeedURL(s) {
 		return s
@@ -245,18 +245,18 @@ func wave2dDevValidHTTPS(raw string) string {
 
 // ── #179 API Docs Portals (OpenAPI/Postman JSON & Redocly/Postman/Stoplight HTML) ───────────────
 
-func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
+func devFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
+	if !ok || commonIsJSONError(obj, &devJSONErrorOpts) {
 		return nil, false
 	}
 
 	// Case 1: Postman Collection v2.x
 	if info, okInfo := obj["info"].(map[string]any); okInfo {
-		schema := wave2dDevPlain(info["schema"], 200)
+		schema := devPlain(info["schema"], 200)
 		if _, hasPM := info["_postman_id"]; hasPM || strings.Contains(strings.ToLower(schema), "getpostman.com") {
-			title := wave2dDevFirstNonEmpty(wave2dDevPlain(info["name"], 200), "Postman Collection")
-			desc := wave2dDevPlain(info["description"], 800)
+			title := devFirstNonEmpty(devPlain(info["name"], 200), "Postman Collection")
+			desc := devPlain(info["description"], 800)
 			var recs []map[string]any
 			var rows [][]string
 			var walkItems func(items []any, depth int)
@@ -265,7 +265,7 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 					return
 				}
 				for _, el := range items {
-					if len(recs) >= wave2dDevMaxRecords {
+					if len(recs) >= devMaxRecords {
 						return
 					}
 					im, okIM := el.(map[string]any)
@@ -276,15 +276,15 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 						walkItems(sub, depth+1)
 						continue
 					}
-					reqName := wave2dDevPlain(im["name"], 160)
+					reqName := devPlain(im["name"], 160)
 					reqMap, _ := im["request"].(map[string]any)
-					method := strings.ToUpper(wave2dDevPlain(reqMap["method"], 16))
+					method := strings.ToUpper(devPlain(reqMap["method"], 16))
 					rawURL := ""
 					switch uv := reqMap["url"].(type) {
 					case string:
-						rawURL = wave2dDevPlain(uv, 300)
+						rawURL = devPlain(uv, 300)
 					case map[string]any:
-						rawURL = wave2dDevPlain(uv["raw"], 300)
+						rawURL = devPlain(uv["raw"], 300)
 					}
 					if reqName == "" && rawURL == "" {
 						continue
@@ -292,11 +292,11 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 					recs = append(recs, map[string]any{
 						"source": "api-docs-portals",
 						"format": "postman",
-						"method": wave2dDevFirstNonEmpty(method, "GET"),
+						"method": devFirstNonEmpty(method, "GET"),
 						"name":   reqName,
 						"url":    rawURL,
 					})
-					rows = append(rows, []string{wave2dDevFirstNonEmpty(method, "GET"), wave2dDevFirstNonEmpty(rawURL, "-"), wave2dDevFirstNonEmpty(reqName, "-")})
+					rows = append(rows, []string{devFirstNonEmpty(method, "GET"), devFirstNonEmpty(rawURL, "-"), devFirstNonEmpty(reqName, "-")})
 				}
 			}
 			if items, okItems := obj["item"].([]any); okItems {
@@ -318,29 +318,29 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 				Description: sliceRunesMax(desc, 300),
 				Markdown:    strings.Join(blocks, "\n\n"),
 				Records:     recs,
-				Total:       wave2dDevIntPtr(len(recs)),
-				Returned:    wave2dDevIntPtr(len(recs)),
-				Truncated:   wave2dDevBoolPtr(false),
+				Total:       devIntPtr(len(recs)),
+				Returned:    devIntPtr(len(recs)),
+				Truncated:   devBoolPtr(false),
 			}, true
 		}
 	}
 
 	// Case 2: OpenAPI 3.x or Swagger 2.0 JSON
-	oaVer := wave2dDevPlain(obj["openapi"], 32)
-	swVer := wave2dDevPlain(obj["swagger"], 32)
+	oaVer := devPlain(obj["openapi"], 32)
+	swVer := devPlain(obj["swagger"], 32)
 	if oaVer == "" && swVer == "" {
 		return nil, false
 	}
 	info, _ := obj["info"].(map[string]any)
-	title := wave2dDevFirstNonEmpty(wave2dDevPlain(info["title"], 200), "OpenAPI Specification")
-	apiVer := wave2dDevPlain(info["version"], 48)
-	desc := wave2dDevPlain(info["description"], 800)
+	title := devFirstNonEmpty(devPlain(info["title"], 200), "OpenAPI Specification")
+	apiVer := devPlain(info["version"], 48)
+	desc := devPlain(info["description"], 800)
 
 	var serverURLs []string
 	if srvs, okS := obj["servers"].([]any); okS {
 		for _, el := range srvs {
 			if sm, okSM := el.(map[string]any); okSM {
-				if su := wave2dDevValidHTTPS(wave2dDevPlain(sm["url"], 300)); su != "" {
+				if su := devValidHTTPS(devPlain(sm["url"], 300)); su != "" {
 					serverURLs = append(serverURLs, su)
 				}
 			}
@@ -369,10 +369,10 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 				continue
 			}
 			totalOps++
-			if len(recs) >= wave2dDevMaxRecords {
+			if len(recs) >= devMaxRecords {
 				continue
 			}
-			summary := wave2dDevFirstNonEmpty(wave2dDevPlain(op["summary"], 160), wave2dDevPlain(op["operationId"], 120))
+			summary := devFirstNonEmpty(devPlain(op["summary"], 160), devPlain(op["operationId"], 120))
 			recs = append(recs, map[string]any{
 				"source":  "api-docs-portals",
 				"format":  "openapi",
@@ -380,7 +380,7 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 				"path":    p,
 				"summary": summary,
 			})
-			rows = append(rows, []string{strings.ToUpper(meth), "`" + p + "`", wave2dDevFirstNonEmpty(summary, "-")})
+			rows = append(rows, []string{strings.ToUpper(meth), "`" + p + "`", devFirstNonEmpty(summary, "-")})
 		}
 	}
 	if len(recs) == 0 {
@@ -436,9 +436,9 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 		Markdown:    outMd,
 		Links:       serverURLs,
 		Records:     recs,
-		Total:       wave2dDevIntPtr(total),
-		Returned:    wave2dDevIntPtr(len(recs)),
-		Truncated:   wave2dDevBoolPtr(truncated),
+		Total:       devIntPtr(total),
+		Returned:    devIntPtr(len(recs)),
+		Truncated:   devBoolPtr(truncated),
 	}
 	if truncated {
 		doc.NextCursor = strconv.Itoa(len(recs))

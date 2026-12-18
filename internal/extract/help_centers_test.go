@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestWave2bHelpCenters_TwinResolutionAndNotionRequestBody(t *testing.T) {
+func TestHelpCenters_TwinResolutionAndNotionRequestBody(t *testing.T) {
 	// #49 confluence-public: space page -> same-origin REST v1 twin
 	confURL := "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module"
 	mConf, okConf := ResolveDeclarativeTwin(confURL)
@@ -95,7 +95,7 @@ func TestWave2bHelpCenters_TwinResolutionAndNotionRequestBody(t *testing.T) {
 	}
 }
 
-func TestWave2bHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
+func TestHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
 	// #43 Freshdesk article (no <h1>, .page-title, hidden .plans-table stripped, Modified on date)
 	fdHTML := `<!doctype html><html><head><title>Gmail Guide</title><meta property="og:site_name" content="Freshdesk"></head><body>
 <main id="fw-main-content" class="fw-main-wrapper">
@@ -176,7 +176,7 @@ func TestWave2bHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
 	}
 }
 
-func TestWave2bHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
+func TestHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
 	// #47 ServiceNow TechArticle JSON-LD + KB999999999 soft-404 rejection
 	snHTML := `<!doctype html><html ng-app="sn.$sp"><head><title>KB0963589 - Now Support Portal</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Troubleshooting Mid Server Connectivity","dateModified":"2026-10-12T08:30:00Z","keywords":"mid-server,connectivity","author":{"@type":"Person","name":"Now Support"},"articleBody":"<p>Verify outbound port 443 TLS connectivity.</p>"}</script></head><body><div>Loading...</div></body></html>`
 	resSN, okSN := ApplyDeclarativeHTMLExtractor(snHTML, "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB0963589", "", nil)
@@ -241,7 +241,7 @@ func TestWave2bHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
 	}
 }
 
-func TestWave2bHelpCenters_RemediationRegressions(t *testing.T) {
+func TestHelpCentersLeaveOtherSitesAlone(t *testing.T) {
 	// 1. Zero non-KB preemption across universal-engine extractors
 	intercomWidgetBlog := `<!doctype html><html><head><title>Gravel Tire Pressure</title><script src="https://widget.intercom.io/widget/abc123"></script><script src="https://js.intercomcdn.com/shim.latest.js"></script></head><body><article><h1>Gravel Tire Pressure</h1><p>Run 35 psi for 40mm tubeless tires on mixed gravel roads.</p></article></body></html>`
 	if res, ok := ApplyDeclarativeHTMLExtractor(intercomWidgetBlog, "https://cyclingblog.example.com/guides/tire-pressure", "", nil); ok && res != nil && res.ExtractorID == "intercom-help" {
@@ -362,7 +362,7 @@ func TestWave2bHelpCenters_RemediationRegressions(t *testing.T) {
 	}
 }
 
-func TestWave2bHelpCenters_Group5C_404BypassAndStyleScriptGating(t *testing.T) {
+func TestHelpCentersRejectErrorPagesAndGateStyleScript(t *testing.T) {
 	// All 7 Group 5C 404-bypass payloads + separator-anchored error titles must be rejected
 	for _, tc := range []struct {
 		name string
@@ -454,7 +454,7 @@ func TestWave2bHelpCenters_Group5C_404BypassAndStyleScriptGating(t *testing.T) {
 	}
 }
 
-func TestWave2bHelpCenters_Group6_CommentSkip403AndTitleEdgeFixes(t *testing.T) {
+func TestHelpCentersCommentSkipAndErrorTitles(t *testing.T) {
 	// 1. stripHTMLDropTagsDeclHTML skips HTML comments containing <script> / <style> without truncating body
 	for _, tc := range []struct {
 		name      string
@@ -582,7 +582,7 @@ func TestWave2bHelpCenters_Group6_CommentSkip403AndTitleEdgeFixes(t *testing.T) 
 	}
 }
 
-func TestWave2bHelpCenters_Group7_H2SubsectionsAndPortalWrapperSoft404(t *testing.T) {
+func TestHelpCentersSubsectionsAndPortalWrapperSoft404(t *testing.T) {
 	// 1. Multi-section KB articles with valid <h1> and <h2> error-status subheadings must extract cleanly
 	for _, tc := range []struct {
 		name      string
@@ -661,7 +661,7 @@ func TestWave2bHelpCenters_Group7_H2SubsectionsAndPortalWrapperSoft404(t *testin
 	}
 }
 
-func TestWave2bIntercomIntlAndConfluenceLargeStyles(t *testing.T) {
+func TestIntercomIntlAndConfluenceLargeStyles(t *testing.T) {
 	// 1. Intercom Next.js intl bundle contains "Uh oh." / "That page doesn't exist." translation strings on valid articles
 	intercomIntlHTML := `<!doctype html><html><head><title>Using Claude | Claude Help Center</title></head><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"intl":{"messages":{"errors.not_found":"Uh oh. That page doesn't exist."}},"articleContent":{"title":"Using Claude","description":"Starter guide.","blocks":[{"type":"paragraph","text":"Ask Claude a question."}]}}}}</script><article><div class="intercom-interblocks"><h1>Using Claude</h1><p>Ask Claude a question.</p></div></article></body></html>`
 	resI, okI := ApplyDeclarativeHTMLExtractor(intercomIntlHTML, "https://support.claude.com/en/articles/7996845-using-claude", "", nil)

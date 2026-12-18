@@ -426,7 +426,7 @@ func TestFailedKeepSessionDisposesSlotAndExtraHeadersClearedAfterNavigate(t *tes
 	}
 }
 
-func TestR8TopNavAndSubresourceSecFetchSiteHeaderResidual(t *testing.T) {
+func TestTopNavAndSubresourceSecFetchSiteHeaderResidual(t *testing.T) {
 	t.Parallel()
 	const boundOrigin = "https://victim.example.com:443"
 
@@ -667,7 +667,7 @@ func TestR8TopNavAndSubresourceSecFetchSiteHeaderResidual(t *testing.T) {
 	}
 }
 
-func TestR8LiveChromeNestedGrandchildTopNavBlocked(t *testing.T) {
+func TestLiveChromeNestedGrandchildTopNavBlocked(t *testing.T) {
 	t.Parallel()
 	bin := FindChromeBinary()
 	if bin == "" {
@@ -770,7 +770,7 @@ func TestR8LiveChromeNestedGrandchildTopNavBlocked(t *testing.T) {
 	}
 }
 
-func TestR9H8All15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
+func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 	t.Parallel()
 	// Part A: Deterministic Mock-CDP harness exercising all 15 Round 9 H8 scenarios across isolated sessions.
 	runScenario := func(t *testing.T, name string, emit func(navSID string, send func(any), waitCont func(string))) map[string]bool {

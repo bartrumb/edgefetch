@@ -424,7 +424,7 @@ func TestWorkflowsPinExact40HexCommitSHAs(t *testing.T) {
 	}
 }
 
-func TestR7UpdateDowngradeGuardAndAtomicCrashRecovery(t *testing.T) {
+func TestUpdateDowngradeGuardAndAtomicCrashRecovery(t *testing.T) {
 	t.Parallel()
 	priv, pubPEM := generateTestSigningKeyPEM(t)
 
@@ -701,7 +701,7 @@ func TestMCPBackgroundUpdateCheckDefaultOffAndOptInInvariants(t *testing.T) {
 	}
 }
 
-func TestR9UpdateFloorFailClosedOnBuildMetaDevAndUnparseableVersions(t *testing.T) {
+func TestUpdateFloorFailClosedOnBuildMetaDevAndUnparseableVersions(t *testing.T) {
 	t.Parallel()
 	priv, pubPEM := generateTestSigningKeyPEM(t)
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestWave2bCyclingHostPoliciesAndStrictRobots(t *testing.T) {
+func TestCyclingHostPoliciesAndStrictRobots(t *testing.T) {
 	cases := []struct {
 		url           string
 		minInterval   int
@@ -36,7 +36,7 @@ func TestWave2bCyclingHostPoliciesAndStrictRobots(t *testing.T) {
 	}
 }
 
-func TestWave2bCyclingBikeIndexJSONAndHTML(t *testing.T) {
+func TestCyclingBikeIndexJSONAndHTML(t *testing.T) {
 	// 1. Single bike twin resolution
 	match, ok := ResolveDeclarativeTwinWithOptions("https://bikeindex.org/bikes/3550041", DeclarativeResolveOptions{})
 	if !ok || match == nil || match.ID != "bike-index" {
@@ -52,7 +52,7 @@ func TestWave2bCyclingBikeIndexJSONAndHTML(t *testing.T) {
 		items = append(items, fmt.Sprintf(`{"id":%d,"title":"Bike %d","serial":"SER%03d","manufacturer_name":"Trek","frame_model":"Domane","year":2024,"stolen":true,"date_stolen":1710460800,"stolen_location":"Madison, WI"}`, i, i, i))
 	}
 	searchJSON := `{"bikes":[` + strings.Join(items, ",") + `]}`
-	doc, ok := FormatWave2aJSONPublic("bike_index_json", []byte(searchJSON), "https://bikeindex.org/api/v3/search?page=1&per_page=30&query=domane", nil)
+	doc, ok := FormatSiteToolJSON("bike_index_json", []byte(searchJSON), "https://bikeindex.org/api/v3/search?page=1&per_page=30&query=domane", nil)
 	if !ok || doc == nil {
 		t.Fatalf("bike_index_json search failed")
 	}
@@ -64,7 +64,7 @@ func TestWave2bCyclingBikeIndexJSONAndHTML(t *testing.T) {
 	}
 
 	// 3. Reject JSON error payloads
-	if _, errOK := FormatWave2aJSONPublic("bike_index_json", []byte(`{"error":"Not found"}`), "https://bikeindex.org/api/v3/bikes/999", nil); errOK {
+	if _, errOK := FormatSiteToolJSON("bike_index_json", []byte(`{"error":"Not found"}`), "https://bikeindex.org/api/v3/bikes/999", nil); errOK {
 		t.Fatalf("expected error payload to be rejected")
 	}
 
@@ -76,7 +76,7 @@ func TestWave2bCyclingBikeIndexJSONAndHTML(t *testing.T) {
 	}
 }
 
-func TestWave2bCyclingSpecializedZeroJsonLdAndNegatives(t *testing.T) {
+func TestCyclingSpecializedZeroJsonLdAndNegatives(t *testing.T) {
 	specHTML := `<!doctype html><html><head><title>S-Works Tarmac SL9</title></head><body><main>
 		<h1>S-Works Tarmac SL9 - SRAM RED AXS</h1>
 		<div data-testid="pdp-pricing">$$13,999.99</div>
@@ -144,7 +144,7 @@ func TestWave2bCyclingSpecializedZeroJsonLdAndNegatives(t *testing.T) {
 	}
 }
 
-func TestWave2bCyclingOutdoorRetailSpecsAndWAFRejection(t *testing.T) {
+func TestCyclingOutdoorRetailSpecsAndWAFRejection(t *testing.T) {
 	reiHTML := `<!doctype html><html><head><title>Co-op ADV 2.2</title><script type="application/ld+json">{"@type":"Product","name":"Co-op ADV 2.2","sku":"230456","gtin":"123456789","gtin12":"601479130405","offers":{"price":"1399.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head><body><h1>Co-op ADV 2.2</h1><table class="tech-specs"><tr><th>Weight</th><td>23 lbs 6 oz</td></tr></table></body></html>`
 	out, ok := ApplyDeclarativeHTMLExtractor(reiHTML, "https://www.rei.com/product/230456/co-op-adv-22", "", nil)
 	if !ok || out == nil || out.ExtractorID != "outdoor-retail-specs" {
@@ -161,15 +161,15 @@ func TestWave2bCyclingOutdoorRetailSpecsAndWAFRejection(t *testing.T) {
 	}
 }
 
-func TestWave2bCyclingTrailforksAndMtbProject(t *testing.T) {
+func TestCyclingTrailforksAndMtbProject(t *testing.T) {
 	// 1. E2E {"return": {...}} payload shape
-	retDoc, retOK := FormatWave2aJSONPublic("trailforks_api_json", []byte(`{"return":{"trailid":"40401","title":"Betasso Preserve","difficulty":"Blue Square","distance_km":5.15,"status":"Open / Dry"}}`), "https://www.trailforks.com/api/1/trail?id=40401", nil)
+	retDoc, retOK := FormatSiteToolJSON("trailforks_api_json", []byte(`{"return":{"trailid":"40401","title":"Betasso Preserve","difficulty":"Blue Square","distance_km":5.15,"status":"Open / Dry"}}`), "https://www.trailforks.com/api/1/trail?id=40401", nil)
 	if !retOK || retDoc == nil || !strings.Contains(retDoc.Markdown, "Betasso Preserve") {
 		t.Fatalf("expected trailforks return payload to parse, got ok=%v doc=%+v", retOK, retDoc)
 	}
 
 	// 2. Trailforks error shape rejected
-	if _, errOK := FormatWave2aJSONPublic("trailforks_api_json", []byte(`{"error":1,"message":"Invalid API key","data":null}`), "https://www.trailforks.com/api/1/trail?id=40401", nil); errOK {
+	if _, errOK := FormatSiteToolJSON("trailforks_api_json", []byte(`{"error":1,"message":"Invalid API key","data":null}`), "https://www.trailforks.com/api/1/trail?id=40401", nil); errOK {
 		t.Fatalf("expected trailforks error JSON to be rejected")
 	}
 
@@ -187,7 +187,7 @@ func TestWave2bCyclingTrailforksAndMtbProject(t *testing.T) {
 	}
 }
 
-func TestWave2bCyclingEbikeStateLawsAndBikeLeagueEmptyCheck(t *testing.T) {
+func TestCyclingEbikeStateLawsAndBikeLeagueEmptyCheck(t *testing.T) {
 	// Critical BikeLeague negative check: 200 OK with empty #lab-state-content MUST return nil
 	emptyLab := `<!doctype html><html><head><title>State Bike Laws | League of American Bicyclists</title></head><body><main><div id="lab-state-content"></div></main></body></html>`
 	if badOut, badOK := ApplyDeclarativeHTMLExtractor(emptyLab, "https://bikeleague.org/bike-laws/state-bike-laws/?state=Atlantis", "", nil); badOK || badOut != nil {
@@ -201,7 +201,7 @@ func TestWave2bCyclingEbikeStateLawsAndBikeLeagueEmptyCheck(t *testing.T) {
 	}
 }
 
-func TestWave2bCyclingULBatteryAndNoDomainCollision(t *testing.T) {
+func TestCyclingULBatteryAndNoDomainCollision(t *testing.T) {
 	// 1. Live-verified UL 2849 route extracts cleanly
 	ulHTML := `<!doctype html><html><head><title>E-Bikes Certification: Evaluating and Testing to UL 2849 | UL Solutions</title></head><body><main><article><h1>E-Bikes Certification: Evaluating and Testing to UL 2849</h1><p>ANSI/CAN/UL 2849 tests electrical drive train safety alongside UL 2271 battery packs for e-bikes and micromobility.</p></article></main></body></html>`
 	out, ok := ApplyDeclarativeHTMLExtractor(ulHTML, "https://www.ul.com/services/e-bikes-certificationevaluating-and-testing-ul-2849", "", nil)
@@ -221,7 +221,7 @@ func TestWave2bCyclingULBatteryAndNoDomainCollision(t *testing.T) {
 	}
 }
 
-func TestWave2bCyclingErrorShellAndExtendedWAFProbe(t *testing.T) {
+func TestCyclingErrorShellAndExtendedWAFProbe(t *testing.T) {
 	// 1. /error URLs with substantive <meta description>, <p>, and <table> MUST still be rejected
 	errCases := []struct {
 		url  string

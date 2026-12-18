@@ -5,14 +5,14 @@ import (
 )
 
 const (
-	wave3ScholarlyMaxHTMLBytes = 2 * 1024 * 1024
-	wave3ScholarlyMaxJSONBytes = maxSiteJSONBytes
+	scholarlyMaxHTMLBytes = 2 * 1024 * 1024
+	scholarlyMaxJSONBytes = maxSiteJSONBytes
 )
 
-// wave3ScholarlyDSLV2HTMLModes maps every Category L Research & Scholarly HTML mode migrated to its adapter's
+// scholarlyDSLV2HTMLModes maps every Category L Research & Scholarly HTML mode migrated to its adapter's
 // `mode: dsl_v2` htmlRoute (DSL v2 batch 43). Keeping the mode names registered allows signed packs and older
 // manifests using `uses: legacy/<mode>` to validate and run identically.
-var wave3ScholarlyDSLV2HTMLModes = map[string]string{
+var scholarlyDSLV2HTMLModes = map[string]string{
 	"semantic_scholar_html":   "semantic-scholar",
 	"unpaywall_html":          "unpaywall",
 	"core_ac_html":            "core-ac",
@@ -28,17 +28,17 @@ var wave3ScholarlyDSLV2HTMLModes = map[string]string{
 	"datacite_html":           "datacite",
 }
 
-func registerBuiltinHTMLModesWave3Scholarly() {
-	RegisterWave3ScholarlyHTMLModes()
+func registerBuiltinHTMLModesScholarly() {
+	RegisterScholarlyHTMLModes()
 }
 
-// RegisterWave3ScholarlyHTMLModes registers all Category L Research & Scholarly legacy HTML mode dispatchers.
-func RegisterWave3ScholarlyHTMLModes() {
-	registerDSLV2DispatchHTMLModes(wave3ScholarlyDSLV2HTMLModes)
+// RegisterScholarlyHTMLModes registers all Category L Research & Scholarly legacy HTML mode dispatchers.
+func RegisterScholarlyHTMLModes() {
+	registerDSLV2DispatchHTMLModes(scholarlyDSLV2HTMLModes)
 }
 
-// IsWave3ScholarlyJSONMode reports whether mode is one of the Category L JSON formatters (#301-#313).
-func IsWave3ScholarlyJSONMode(mode string) bool {
+// IsScholarlyJSONMode reports whether mode is one of the Category L JSON formatters (#301-#313).
+func IsScholarlyJSONMode(mode string) bool {
 	switch mode {
 	case "semantic_scholar_json",
 		"unpaywall_json",
@@ -56,14 +56,14 @@ func IsWave3ScholarlyJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3ScholarlyTextMode reports whether mode is a Category L text/XML formatter (`dblp_xml`).
-func IsWave3ScholarlyTextMode(mode string) bool {
+// IsScholarlyTextMode reports whether mode is a Category L text/XML formatter (`dblp_xml`).
+func IsScholarlyTextMode(mode string) bool {
 	return mode == "dblp_xml"
 }
 
-// FormatWave3ScholarlyJSONDoc formats a Category L JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3ScholarlyJSONMode(mode) || len(raw) == 0 || len(raw) > wave3ScholarlyMaxJSONBytes {
+// FormatScholarlyJSONDoc formats a Category L JSON twin payload into DeclarativeFormattedDoc.
+func FormatScholarlyJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsScholarlyJSONMode(mode) || len(raw) == 0 || len(raw) > scholarlyMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -106,9 +106,9 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 	return nil, false
 }
 
-// FormatWave3ScholarlyTextDoc formats a Category L text/XML twin payload (`dblp_xml`).
-func FormatWave3ScholarlyTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3ScholarlyTextMode(mode) || len(rawBody) == 0 {
+// FormatScholarlyTextDoc formats a Category L text/XML twin payload (`dblp_xml`).
+func FormatScholarlyTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsScholarlyTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
 	if mode == "dblp_xml" {

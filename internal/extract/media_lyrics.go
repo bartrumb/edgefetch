@@ -5,16 +5,16 @@ import (
 )
 
 const (
-	wave3MediaMaxJSONBytes = maxSiteJSONBytes
-	wave3MediaMaxTextBytes = 4 * 1024 * 1024
+	mediaMaxJSONBytes = maxSiteJSONBytes
+	mediaMaxTextBytes = 4 * 1024 * 1024
 )
 
-// registerBuiltinHTMLModesWave3MediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3MediaLyrics() {
-	registerWave3MediaLyricsHTMLModes()
+// registerBuiltinHTMLModesMediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesMediaLyrics() {
+	registerMediaLyricsHTMLModes()
 }
 
-func registerWave3MediaLyricsHTMLModes() {
+func registerMediaLyricsHTMLModes() {
 	for _, mode := range []string{
 		"tmdb_html",
 		"imdb_datasets_html",
@@ -29,13 +29,13 @@ func registerWave3MediaLyricsHTMLModes() {
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3MediaLyricsRunHTML(m, rawHTML, baseURL, extractorID)
+			return MediaLyricsRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}
 }
 
-// IsWave3MediaLyricsJSONMode reports whether mode is one of the Category R JSON formatters.
-func IsWave3MediaLyricsJSONMode(mode string) bool {
+// IsMediaLyricsJSONMode reports whether mode is one of the Category R JSON formatters.
+func IsMediaLyricsJSONMode(mode string) bool {
 	switch mode {
 	case "tmdb_json",
 		"tvmaze_json",
@@ -54,12 +54,12 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3MediaLyricsTextMode reports whether mode is handled by Category R text formatters (`imdb_datasets_tsv`).
-func IsWave3MediaLyricsTextMode(mode string) bool {
+// IsMediaLyricsTextMode reports whether mode is handled by Category R text formatters (`imdb_datasets_tsv`).
+func IsMediaLyricsTextMode(mode string) bool {
 	return mode == "imdb_datasets_tsv"
 }
 
-func wave3MediaDefaultExtractorID(mode string) string {
+func mediaDefaultExtractorID(mode string) string {
 	switch mode {
 	case "tmdb_html", "tmdb_json":
 		return "tmdb"
@@ -90,23 +90,23 @@ func wave3MediaDefaultExtractorID(mode string) string {
 	}
 }
 
-// Wave3MediaLyricsRunHTML executes a Category R HTML extractor and returns DeclarativePostFetchResult.
-func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+// MediaLyricsRunHTML executes a Category R HTML extractor and returns DeclarativePostFetchResult.
+func MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
 	case "tmdb_html", "discogs_html", "podcast_index_html", "spotify_html", "setlist_lastfm_html", "igdb_html", "imdb_datasets_html", "bandcamp_html",
 		"musicbrainz_html", "genius_lyrics_html":
 		// Migrated to the adapter's `mode: dsl_v2` htmlRoute (DSL v2 batches 47, 53 and 54); the mode name stays as a dispatcher.
 		if extractorID == "" {
-			extractorID = wave3MediaDefaultExtractorID(mode)
+			extractorID = mediaDefaultExtractorID(mode)
 		}
-		return dispatchLegacyHTMLModeToDSLV2(wave3MediaDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
+		return dispatchLegacyHTMLModeToDSLV2(mediaDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
 	}
 	return nil
 }
 
-// FormatWave3MediaLyricsJSONDoc formats a Category R JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3MediaLyricsJSONMode(mode) || len(raw) == 0 || len(raw) > wave3MediaMaxJSONBytes {
+// FormatMediaLyricsJSONDoc formats a Category R JSON twin payload into DeclarativeFormattedDoc.
+func FormatMediaLyricsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsMediaLyricsJSONMode(mode) || len(raw) == 0 || len(raw) > mediaMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -171,13 +171,13 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	return nil, false
 }
 
-// FormatWave3MediaLyricsTextDoc formats a Category R text twin payload (`imdb_datasets_tsv`).
-func FormatWave3MediaLyricsTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3MediaLyricsTextMode(mode) || len(rawBody) == 0 {
+// FormatMediaLyricsTextDoc formats a Category R text twin payload (`imdb_datasets_tsv`).
+func FormatMediaLyricsTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsMediaLyricsTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
-	if len(rawBody) > wave3MediaMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3MediaMaxTextBytes)
+	if len(rawBody) > mediaMaxTextBytes {
+		rawBody = truncateUTF8SafeFullDocGo(rawBody, mediaMaxTextBytes)
 	}
 	// DSL v2 batch 36: imdb-datasets TSV twin route runs on pure-data dslV2 (`source.delimited` raw TSV mode).
 	return formatAdapterDSLV2DelimitedRouteParams("imdb-datasets", rawBody, origURL, params)

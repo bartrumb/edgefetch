@@ -59,18 +59,18 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 		fmt.Fprintf(&b, "| `internal/catalog` Non-Test Go Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
 			s.CatalogPackageStats.LOC, s.CatalogPackageStats.Files, s.CatalogPackageStats.Functions, formatCommaInt(s.CatalogPackageStats.Bytes))
 		fmt.Fprintf(&b, "| `internal/extract/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-			s.WaveFilesStats.ExtractWaveLOC, s.WaveFilesStats.ExtractWaveFiles, s.WaveFilesStats.ExtractWaveFunctions, formatCommaInt(s.WaveFilesStats.ExtractWaveBytes))
+			s.ModeFilesStats.ExtractModeLOC, s.ModeFilesStats.ExtractModeFiles, s.ModeFilesStats.ExtractModeFunctions, formatCommaInt(s.ModeFilesStats.ExtractModeBytes))
 		fmt.Fprintf(&b, "| `internal/extract/round2_*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-			s.WaveFilesStats.ExtractRound2LOC, s.WaveFilesStats.ExtractRound2Files, s.WaveFilesStats.ExtractRound2Funcs, formatCommaInt(s.WaveFilesStats.ExtractRound2Bytes))
+			s.ModeFilesStats.ExtractCivicLOC, s.ModeFilesStats.ExtractCivicFiles, s.ModeFilesStats.ExtractCivicFuncs, formatCommaInt(s.ModeFilesStats.ExtractCivicBytes))
 		fmt.Fprintf(&b, "| `internal/catalog/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-			s.WaveFilesStats.CatalogWaveLOC, s.WaveFilesStats.CatalogWaveFiles, s.WaveFilesStats.CatalogWaveFunctions, formatCommaInt(s.WaveFilesStats.CatalogWaveBytes))
+			s.ModeFilesStats.CatalogModeLOC, s.ModeFilesStats.CatalogModeFiles, s.ModeFilesStats.CatalogModeFunctions, formatCommaInt(s.ModeFilesStats.CatalogModeBytes))
 		fmt.Fprintf(&b, "| `wave*` Guard/Regex Copies Audited | %d | %d total LOC across 15 guard & regex roles |\n",
-			s.WaveGuardHelperTotalCopies, s.WaveGuardHelperTotalLOC)
+			s.GuardHelperTotalCopies, s.GuardHelperTotalLOC)
 		fmt.Fprintf(&b, "| Duplicate Clusters Detected | %d | %d removable functions · %d removable LOC (AST clones + helper islands) |\n",
 			s.TotalDuplicateClusters, s.TotalRemovableFunctions, s.TotalRemovableLoc)
 	} else {
 		fmt.Fprintf(&b, "| `wave*` Guard/Regex Copies Audited | %d | across 15 guard & regex roles |\n",
-			s.WaveGuardHelperTotalCopies)
+			s.GuardHelperTotalCopies)
 		fmt.Fprintf(&b, "| Duplicate Clusters Detected | %d | %d removable functions (AST clones + helper islands) |\n",
 			s.TotalDuplicateClusters, s.TotalRemovableFunctions)
 	}
@@ -144,7 +144,7 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 		b.WriteString("| Role | Kind | Copies | Distinct Variants | Common Core Tokens | Adapter-Specific Tokens |\n")
 		b.WriteString("| --- | --- | ---: | ---: | ---: | ---: |\n")
 	}
-	for _, g := range rep.WaveGuardRegexDiffs {
+	for _, g := range rep.GuardRegexDiffs {
 		if full {
 			fmt.Fprintf(&b, "| `%s` | `%s` | %d | %d | %d | %d | %d | %d |\n",
 				g.Role, g.Kind, g.CopyCount, g.DistinctVariants, g.TotalLOC, g.RemovableLOC,
@@ -156,7 +156,7 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 	}
 	b.WriteString("\n")
 
-	for _, g := range rep.WaveGuardRegexDiffs {
+	for _, g := range rep.GuardRegexDiffs {
 		if full {
 			fmt.Fprintf(&b, "### `%s` (%d copies, %d variants, -%d LOC)\n\n", g.Role, g.CopyCount, g.DistinctVariants, g.RemovableLOC)
 		} else {
@@ -300,7 +300,7 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 	if full {
 		b.WriteString("| File | Functions | LOC | Bytes |\n")
 		b.WriteString("| --- | ---: | ---: | ---: |\n")
-		for _, wf := range s.WaveFilesStats.PerFile {
+		for _, wf := range s.ModeFilesStats.PerFile {
 			fmt.Fprintf(&b, "| `%s` | %d | %d | %s |\n", wf.File, wf.Functions, wf.LOC, formatCommaInt(wf.Bytes))
 		}
 	} else {

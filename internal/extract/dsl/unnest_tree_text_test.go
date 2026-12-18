@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestBatch37UnnestIncludeParentAndKeepLast(t *testing.T) {
+func TestUnnestIncludeParentAndKeepLast(t *testing.T) {
 	rawSpec := `{
 		"source": { "kind": "json" },
 		"collections": {
@@ -59,7 +59,7 @@ func TestBatch37UnnestIncludeParentAndKeepLast(t *testing.T) {
 	}
 }
 
-func TestBatch37RecordTypesMapAndTreeText(t *testing.T) {
+func TestRecordTypesMapAndTreeText(t *testing.T) {
 	rawSpec := `{
 		"source": { "kind": "json" },
 		"vars": {
@@ -125,7 +125,7 @@ func TestBatch37RecordTypesMapAndTreeText(t *testing.T) {
 	}
 }
 
-func TestBatch37XMLTreeAncestorFieldsAndDelimitedPreamble(t *testing.T) {
+func TestXMLTreeAncestorFieldsAndDelimitedPreamble(t *testing.T) {
 	xmlSpecRaw := `{
 		"source": {
 			"kind": "xml",
@@ -212,7 +212,7 @@ func TestBatch37XMLTreeAncestorFieldsAndDelimitedPreamble(t *testing.T) {
 	}
 }
 
-func FuzzBatch37Primitives(f *testing.F) {
+func FuzzUnnestAndTreeText(f *testing.F) {
 	f.Add(`{"adf":{"content":[{"text":"hi"}]},"values":{"k":"v"},"children":[{"id":"a","children":[{"id":"b"}]}]}`)
 	f.Add(`{"adf":["a",{"content":[{"content":[{"text":"deep"}]}]}],"values":{"bad":"javascript:evil()"}}`)
 	var spec Spec
@@ -260,7 +260,7 @@ func FuzzBatch37Primitives(f *testing.F) {
 	})
 }
 
-func TestBatch37MapInlineAndStopWhere(t *testing.T) {
+func TestMapInlineAndStopWhere(t *testing.T) {
 	var spec Spec
 	if err := json.Unmarshal([]byte(`{
 		"source": { "kind": "json" },

@@ -24,7 +24,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-func newR10MockCDPServer(t *testing.T, onMsg func(send func(any), raw []byte)) *httptest.Server {
+func newMockCDPServer(t *testing.T, onMsg func(send func(any), raw []byte)) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)
@@ -52,7 +52,7 @@ func newR10MockCDPServer(t *testing.T, onMsg func(send func(any), raw []byte)) *
 	return srv
 }
 
-func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testing.T) {
+func TestRetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	gotAuth := make(map[string]string)
@@ -73,7 +73,7 @@ func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *t
 	curDocURL.Store("https://app.example.test/page-a")
 	var stepNum atomic.Int32
 
-	cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+	cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 		var req struct {
 			ID        int64           `json:"id"`
 			SessionID string          `json:"sessionId"`
@@ -554,7 +554,7 @@ func TestR10P2RetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *t
 	}
 }
 
-func TestR10P2FrameMapsBoundedAndEvictedOnDetachAndCommit(t *testing.T) {
+func TestFrameMapsBoundedAndEvictedOnDetachAndCommit(t *testing.T) {
 	t.Parallel()
 	initOrig := canonicalURLOrigin("https://app.example.test")
 	sess := &retainedSession{
@@ -646,7 +646,7 @@ func TestR10P2FrameMapsBoundedAndEvictedOnDetachAndCommit(t *testing.T) {
 	}
 }
 
-func TestR10P2LiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *testing.T) {
+func TestLiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		return
@@ -824,7 +824,7 @@ func TestR10P2LiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *t
 	}
 }
 
-func TestR11S4ResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
+func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 	t.Parallel()
 	var (
 		mu          sync.Mutex
@@ -849,7 +849,7 @@ func TestR11S4ResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T
 	curLoaderID.Store("loader-blank")
 	var fetchEnabled atomic.Bool
 
-	cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+	cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 		var req struct {
 			ID        int64           `json:"id"`
 			SessionID string          `json:"sessionId"`
@@ -1301,7 +1301,7 @@ func TestR11S4ResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T
 	}
 }
 
-func TestR11S4LiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T) {
+func TestLiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		return
@@ -1429,7 +1429,7 @@ func TestR11S4LiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T)
 	}
 }
 
-func TestR11M4FullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
+func TestFullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 	t.Parallel()
 	// 1. Unit check on clampScreenshotClip for 100,000px height, wide pages, retina DPR=2, and zero/NaN fallback.
 	clipTall := clampScreenshotClip(1366, 100_000, 1366, 900, 1.0)
@@ -1455,7 +1455,7 @@ func TestR11M4FullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 		failShot       bool
 		capturedParams []map[string]any
 	)
-	cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+	cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 		var req struct {
 			ID        int64           `json:"id"`
 			SessionID string          `json:"sessionId"`
@@ -1559,7 +1559,7 @@ func TestR11M4FullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 	}
 }
 
-func TestR11M4CDPOversizedReplyIsolationOnPipeAndWebSocket(t *testing.T) {
+func TestDPOversizedReplyIsolationOnPipeAndWebSocket(t *testing.T) {
 	t.Parallel()
 	// Direct chunk-boundary & escape edge cases for cdpStreamingIDScanner fast-forward path.
 	{
@@ -1770,7 +1770,7 @@ func TestR11M4CDPOversizedReplyIsolationOnPipeAndWebSocket(t *testing.T) {
 	})
 }
 
-func TestR11M4LiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testing.T) {
+func TestLiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		return
@@ -1828,7 +1828,7 @@ func TestR11M4LiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testin
 	}
 }
 
-func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
+func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 	t.Parallel()
 	// 1. Finding 1: Queueing > maxSessionNetEntries (512) benign OR tainted requests MUST NEVER wipe taintedNetReqs
 	//    or allow an earlier 3rd-party-script-initiated request ("net-evil-1") to receive caller Headers or be harvested.
@@ -1838,7 +1838,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 			mu          sync.Mutex
 			evilHeaders []any
 		)
-		cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+		cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 			var req struct {
 				ID        int64           `json:"id"`
 				SessionID string          `json:"sessionId"`
@@ -2025,7 +2025,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 			currentTreeURL   = "about:blank"
 			failGetFrameTree bool
 		)
-		cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+		cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 			var req struct {
 				ID        int64           `json:"id"`
 				SessionID string          `json:"sessionId"`
@@ -2155,7 +2155,7 @@ func TestR11S4AuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T
 			mu      sync.Mutex
 			treeURL = "about:blank"
 		)
-		cdpSrv := newR10MockCDPServer(t, func(send func(any), raw []byte) {
+		cdpSrv := newMockCDPServer(t, func(send func(any), raw []byte) {
 			var req struct {
 				ID        int64           `json:"id"`
 				SessionID string          `json:"sessionId"`

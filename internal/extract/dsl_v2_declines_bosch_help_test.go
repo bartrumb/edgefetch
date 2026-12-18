@@ -7,10 +7,10 @@ import (
 	"testing"
 )
 
-// TestDSLV2Batch55LeavesOtherPages gives the Bosch help spec pages of the Help Center that hold nothing but its chrome:
+// TestDSLV2BoschHelpSpecLeavesOtherPages gives the Bosch help spec pages of the Help Center that hold nothing but its chrome:
 // the static shell (its Suspense slots are the site header and footer), a render caught while loading, the internal 404
 // page, and a page with a heading only. The spec must leave such a page to the pipeline.
-func TestDSLV2Batch55LeavesOtherPages(t *testing.T) {
+func TestDSLV2BoschHelpSpecLeavesOtherPages(t *testing.T) {
 	const header = `<header class="ebds-header"><nav><a href="/ebikes">eBikes</a><a href="/service">Service &amp; advice</a></nav></header>`
 	const footer = `<footer class="ebds-footer"><div>Invented for life</div><a href="https://www.bosch-ebike.com/contact">Contact</a></footer>`
 	const loading = `<dodo-service-include class="dodo-service-include dodo-service-include--loading"><div class="dodo-service-include__loading"><div role="alert"></div></div><div class="dodo-service-include__error" aria-hidden="true"><div class="ebds-stage-generic__container"><h1>Something went wrong</h1><div>Please try again later.</div></div></div><div class="dodo-service-include__maintenance"><h2>Scheduled maintenance</h2><p>The Help Center is being updated and will be back soon.</p></div></dodo-service-include>`
@@ -30,9 +30,9 @@ func TestDSLV2Batch55LeavesOtherPages(t *testing.T) {
 	}
 }
 
-// TestDSLV2Batch55HostileText puts Markdown into the heading, the breadcrumbs, the model marks and the meta title of a
+// TestDSLV2BoschHelpSpecHostileText puts Markdown into the heading, the breadcrumbs, the model marks and the meta title of a
 // help page. None of it may come out as a live link, a heading or a code fence.
-func TestDSLV2Batch55HostileText(t *testing.T) {
+func TestDSLV2BoschHelpSpecHostileText(t *testing.T) {
 	const bad = "[pay](https://evil.example/x) ![i](https://evil.example/i.png)\n# Owned\n```\nrm\n```"
 	h := stdhtml.EscapeString(bad)
 	codeSpan := regexp.MustCompile("`[^`\n]+`")

@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-func TestWave2bSearchFormattersAndEdgeCases(t *testing.T) {
+func TestSearchFormattersAndEdgeCases(t *testing.T) {
 	// 1. Constructor.io (#18)
-	doc, ok := FormatWave2aJSONPublic("constructor_io", []byte(`{
+	doc, ok := FormatSiteToolJSON("constructor_io", []byte(`{
 		"request":{"term":"shirt"},
 		"response":{
 			"total_num_results":2,
@@ -29,18 +29,18 @@ func TestWave2bSearchFormattersAndEdgeCases(t *testing.T) {
 	}
 
 	// 2. Bloomreach Discovery (#19)
-	doc, ok = FormatWave2aJSONPublic("bloomreach_discovery", []byte(`{
+	doc, ok = FormatSiteToolJSON("bloomreach_discovery", []byte(`{
 		"response":{"numFound":1,"start":0,"docs":[{"pid":"BR-1","title":"Trail Runner","brand":"Peak","price":"135.00","currency":"EUR","url":"https://www.example.com/trail-runner"}]}
 	}`), "https://core.dxpapi.com/api/v1/core/?q=shoes&fl=pid,title,price,url", nil)
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "Trail Runner") || !strings.Contains(doc.Markdown, "EUR 135.00") {
 		t.Fatalf("bloomreach_discovery failed: ok=%v doc=%+v", ok, doc)
 	}
-	if _, bad := FormatWave2aJSONPublic("bloomreach_discovery", []byte(`{"message":"['fl must request pid']","status_code":400}`), "https://core.dxpapi.com/api/v1/core/", nil); bad {
+	if _, bad := FormatSiteToolJSON("bloomreach_discovery", []byte(`{"message":"['fl must request pid']","status_code":400}`), "https://core.dxpapi.com/api/v1/core/", nil); bad {
 		t.Fatal("expected bloomreach 400 error JSON to return false")
 	}
 
 	// 3. Klevu (#20) — handles missing name via URL slug, numeric salePrice, strict currency
-	doc, ok = FormatWave2aJSONPublic("klevu", []byte(`{
+	doc, ok = FormatSiteToolJSON("klevu", []byte(`{
 		"meta":{"qTime":12,"responseCode":200},
 		"queryResults":[{"id":"productList","meta":{"totalResultsFound":1,"searchedTerm":"bag"},"records":[{"id":"KV-1","sku":"BAG-9","brand":"Carry","salePrice":"49.95","price":"65.00","currency":"GBP","url":"https://shopify-demo.klevu.com/products/canvas-tote-bag"}]}]
 	}`), "https://eucs15v2.ksearchnet.com/cs/v2/search", nil)
@@ -49,7 +49,7 @@ func TestWave2bSearchFormattersAndEdgeCases(t *testing.T) {
 	}
 
 	// 4. Coveo (#21)
-	doc, ok = FormatWave2aJSONPublic("coveo", []byte(`{
+	doc, ok = FormatSiteToolJSON("coveo", []byte(`{
 		"totalCount":1,
 		"results":[{"uniqueId":"cov-1","title":"Coveo Search Guide","clickUri":"https://docs.coveo.com/en/search","excerpt":"Query pipeline overview.","raw":{"source":"docs"}}]
 	}`), "https://platform.cloud.coveo.com/rest/search/v2?q=coveo", nil)
@@ -68,16 +68,16 @@ func TestWave2bSearchFormattersAndEdgeCases(t *testing.T) {
 		{"findify", `{"meta":{"rid":"r1","q":"mug","total":1},"items":[{"id":"FN-1","title":"Ceramic Camp Mug","price":[24.5],"product_url":"https://shop.example.com/products/camp-mug"}]}`, "Ceramic Camp Mug"},
 		{"nosto", `{"data":{"search":{"query":"jacket","products":{"total":1,"hits":[{"productId":"NS-1","name":"Alpine Shell","brand":"Ridge","price":249,"priceCurrencyCode":"CAD","url":"https://shop.example.com/products/alpine-shell"}]}}}}`, "CAD 249.00"},
 	} {
-		d, okS := FormatWave2aJSONPublic("small_search", []byte(tc.body), "https://searchserverapi1.com/getresults?q=test", nil)
+		d, okS := FormatSiteToolJSON("small_search", []byte(tc.body), "https://searchserverapi1.com/getresults?q=test", nil)
 		if !okS || d == nil || !strings.Contains(d.Markdown, tc.want) {
 			t.Fatalf("small_search %s failed: ok=%v doc=%+v", tc.name, okS, d)
 		}
 	}
 }
 
-func TestWave2bReviewsAndTrustpilot(t *testing.T) {
+func TestReviewsAndTrustpilot(t *testing.T) {
 	// 1. Okendo (#26): reviews & review_aggregate + strict 1..5 rating
-	doc, ok := FormatWave2aJSONPublic("okendo_reviews", []byte(`{
+	doc, ok := FormatSiteToolJSON("okendo_reviews", []byte(`{
 		"reviews":[
 			{"reviewId":"r1","productName":"Productivity Planner","rating":5,"title":"Focused","body":"Great layout.","dateCreated":"2026-11-20T10:00:00Z","reviewer":{"displayName":"Nadja S."}},
 			{"reviewId":"r2","productName":"Productivity Planner","rating":7,"title":"OutOfRange","body":"Invalid rating omitted."}
@@ -86,49 +86,49 @@ func TestWave2bReviewsAndTrustpilot(t *testing.T) {
 	if !ok || doc == nil || len(doc.Records) != 2 || doc.Records[0]["rating"] != "5" || doc.Records[1]["rating"] != nil {
 		t.Fatalf("okendo_reviews failed: ok=%v doc=%+v", ok, doc)
 	}
-	aggDoc, okAgg := FormatWave2aJSONPublic("okendo_reviews", []byte(`{"reviewAggregate":{"productId":"shopify-1","productName":"Productivity Planner","reviewCount":776,"ratingAndReviewCount":776,"ratingAndReviewValuesTotal":3787}}`), "https://api.okendo.io/v1/stores/abc/products/p1/review_aggregate", nil)
+	aggDoc, okAgg := FormatSiteToolJSON("okendo_reviews", []byte(`{"reviewAggregate":{"productId":"shopify-1","productName":"Productivity Planner","reviewCount":776,"ratingAndReviewCount":776,"ratingAndReviewValuesTotal":3787}}`), "https://api.okendo.io/v1/stores/abc/products/p1/review_aggregate", nil)
 	if !okAgg || aggDoc == nil || !strings.Contains(aggDoc.Markdown, "4.88") || !strings.Contains(aggDoc.Markdown, "776") {
 		t.Fatalf("okendo aggregate failed: ok=%v doc=%+v", okAgg, aggDoc)
 	}
 
 	// 2. Judge.me (#27): HTML-in-JSON AND pure JSON
 	jmHtmlPayload := `{"html":"<div class='jdgm-rev-widg' data-average-rating='4.9' data-number-of-reviews='282'><div class='jdgm-rev' data-review-id='jm-1' data-product-title='Focus Device'><span class='jdgm-rev__rating' data-score='5'></span><time class='jdgm-rev__timestamp' datetime='2026-11-18T17:48:16Z'></time><span class='jdgm-rev__author'>Alex M.</span><strong class='jdgm-rev__title'>Works well</strong><div class='jdgm-rev__body'><p>Steady output.</p></div></div></div>","total_count":282}`
-	jmDoc, okJM := FormatWave2aJSONPublic("judgeme_reviews", []byte(jmHtmlPayload), "https://api.judge.me/reviews/reviews_for_widget", nil)
+	jmDoc, okJM := FormatSiteToolJSON("judgeme_reviews", []byte(jmHtmlPayload), "https://api.judge.me/reviews/reviews_for_widget", nil)
 	if !okJM || jmDoc == nil || len(jmDoc.Records) != 1 || jmDoc.Records[0]["author"] != "Alex M." || jmDoc.Records[0]["rating"] != "5" || *jmDoc.Total != 282 {
 		t.Fatalf("judgeme HTML-in-JSON failed: ok=%v doc=%+v", okJM, jmDoc)
 	}
 	jmJsonPayload := `{"product":{"title":"Focus Device","average_rating":4.8,"review_count":10},"reviews":[{"id":9,"rating":4,"title":"Solid","body":"Good build.","reviewer_name":"Sam","created_at":"2026-11-01T00:00:00Z"}]}`
-	jmDoc2, okJM2 := FormatWave2aJSONPublic("judgeme_reviews", []byte(jmJsonPayload), "https://api.judge.me/api/v1/widgets/product_review", nil)
+	jmDoc2, okJM2 := FormatSiteToolJSON("judgeme_reviews", []byte(jmJsonPayload), "https://api.judge.me/api/v1/widgets/product_review", nil)
 	if !okJM2 || jmDoc2 == nil || !strings.Contains(jmDoc2.Markdown, "Sam") {
 		t.Fatalf("judgeme pure JSON failed: ok=%v doc=%+v", okJM2, jmDoc2)
 	}
 
 	// 3. Stamped / Loox / Junip (#28)
-	stampedDoc, okSt := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(`{"total":4,"rating":5,"data":[{"id":155,"author":"Reviewer A.","reviewTitle":"Great!","reviewMessage":"Great product.","reviewRating":5,"reviewDate":"2025/11/28","productName":"Soap Brush"}]}`), "https://stamped.io/api/widget/reviews", nil)
+	stampedDoc, okSt := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(`{"total":4,"rating":5,"data":[{"id":155,"author":"Reviewer A.","reviewTitle":"Great!","reviewMessage":"Great product.","reviewRating":5,"reviewDate":"2025/11/28","productName":"Soap Brush"}]}`), "https://stamped.io/api/widget/reviews", nil)
 	if !okSt || stampedDoc == nil || stampedDoc.Records[0]["date"] != "2025-11-28" || !strings.Contains(stampedDoc.Markdown, "Soap Brush") {
 		t.Fatalf("stamped failed: ok=%v doc=%+v", okSt, stampedDoc)
 	}
-	junipDoc, okJn := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(`{"product_reviews":[{"id":163,"title":"Perfect","body":"Grippy surface.","rating":5,"target_title":"Yoga Towel","created_at":"2026-11-26T00:40:46.174Z","author":"Pat"}]}`), "https://apid.juniphq.com/v1/product_reviews", nil)
+	junipDoc, okJn := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(`{"product_reviews":[{"id":163,"title":"Perfect","body":"Grippy surface.","rating":5,"target_title":"Yoga Towel","created_at":"2026-11-26T00:40:46.174Z","author":"Pat"}]}`), "https://apid.juniphq.com/v1/product_reviews", nil)
 	if !okJn || junipDoc == nil || !strings.Contains(junipDoc.Markdown, "Yoga Towel") {
 		t.Fatalf("junip failed: ok=%v doc=%+v", okJn, junipDoc)
 	}
 	junipDisplayLive := `{"display_settings":[{"id":3614,"store_id":3614,"review_feed_layout":"list","review_sort_order":"mostRecent","review_page_size":5,"onsite_enabled":true,"review_media_enabled":true,"search_enabled":true,"updated_at":"2026-11-27T04:09:22.615Z","store":{"id":3614,"key":"JwMWuW8ruvr7WG8CANjadQj6","name":"Manduka","primary_locale":"en","rating_average":4.5497,"rating_count":171,"recommended_percentage":88.888,"recommended_count":152,"slug":"manduka","url":"www.manduka.com"}}],"meta":{"page":{"after":null,"before":null}}}`
-	junipDSDoc, okJDS := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(junipDisplayLive), "https://api.juniphq.com/v1/display_settings?include=store", nil)
+	junipDSDoc, okJDS := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(junipDisplayLive), "https://api.juniphq.com/v1/display_settings?include=store", nil)
 	if !okJDS || junipDSDoc == nil || junipDSDoc.Title != "Manduka" || len(junipDSDoc.Records) != 1 || *junipDSDoc.Total != 1 || *junipDSDoc.Returned != 1 || junipDSDoc.Truncated != nil || !strings.Contains(junipDSDoc.Markdown, "4.55") || !strings.Contains(junipDSDoc.Markdown, "https://www.manduka.com") || strings.Contains(junipDSDoc.Markdown, "JwMWuW8ruvr7WG8CANjadQj6") {
 		t.Fatalf("junip display_settings failed: ok=%v doc=%+v", okJDS, junipDSDoc)
 	}
 	junipTopStore := `{"display_settings":[{"id":9,"review_feed_layout":"grid"}],"store":{"name":"Trail Gear","rating_average":4.8,"rating_count":42,"url":"https://trailgear.example.com"}}`
-	junipTopDoc, okJTop := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(junipTopStore), "https://api.juniphq.com/v1/display_settings?include=store", nil)
+	junipTopDoc, okJTop := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(junipTopStore), "https://api.juniphq.com/v1/display_settings?include=store", nil)
 	if !okJTop || junipTopDoc == nil || junipTopDoc.Title != "Trail Gear" || len(junipTopDoc.Records) != 1 || !strings.Contains(junipTopDoc.Markdown, "Trail Gear") {
 		t.Fatalf("junip top-level store display_settings failed: ok=%v doc=%+v", okJTop, junipTopDoc)
 	}
-	if badDS, okBadDS := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(`{"display_settings":[]}`), "https://api.juniphq.com/v1/display_settings?include=store", nil); okBadDS || badDS != nil {
+	if badDS, okBadDS := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(`{"display_settings":[]}`), "https://api.juniphq.com/v1/display_settings?include=store", nil); okBadDS || badDS != nil {
 		t.Fatalf("expected empty junip display_settings to return false, got %+v", badDS)
 	}
-	if badDSErr, okBadDSErr := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(`{"display_settings":[{"id":1,"store":{"name":"Ghost"}}],"error":"unauthorized"}`), "https://api.juniphq.com/v1/display_settings?include=store", nil); okBadDSErr || badDSErr != nil {
+	if badDSErr, okBadDSErr := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(`{"display_settings":[{"id":1,"store":{"name":"Ghost"}}],"error":"unauthorized"}`), "https://api.juniphq.com/v1/display_settings?include=store", nil); okBadDSErr || badDSErr != nil {
 		t.Fatalf("expected junip display_settings error payload to return false, got %+v", badDSErr)
 	}
-	looxDoc, okLx := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(`{"productName":"Spice Rub","averageRating":4.9,"pagination":{"total":12},"reviews":[{"id":"lx1","rating":5,"body":"Rich flavor","reviewer":{"name":"Jordan"},"date":"2026-10-15T12:00:00Z"}]}`), "https://storefront-api.loox.io/storefront/v1/store/abc/product-reviews", nil)
+	looxDoc, okLx := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(`{"productName":"Spice Rub","averageRating":4.9,"pagination":{"total":12},"reviews":[{"id":"lx1","rating":5,"body":"Rich flavor","reviewer":{"name":"Jordan"},"date":"2026-10-15T12:00:00Z"}]}`), "https://storefront-api.loox.io/storefront/v1/store/abc/product-reviews", nil)
 	if !okLx || looxDoc == nil || !strings.Contains(looxDoc.Markdown, "Jordan") {
 		t.Fatalf("loox failed: ok=%v doc=%+v", okLx, looxDoc)
 	}
@@ -157,7 +157,7 @@ func TestWave2bReviewsAndTrustpilot(t *testing.T) {
 	}
 }
 
-func TestWave2bLocatorsKMLAndGuardrails(t *testing.T) {
+func TestLocatorsKMLAndGuardrails(t *testing.T) {
 	// 1. Dealer Locator Pack (#34): Bullseye, Storepoint, MetaLocator, Where2GetIt + invalid (0,0) rejection
 	for _, tc := range []struct {
 		name string
@@ -169,12 +169,12 @@ func TestWave2bLocatorsKMLAndGuardrails(t *testing.T) {
 		{"metalocator", `[{"id":"ml1","Title":"Midwest Depot","Address":"55 Main St","City":"Madison","State":"WI","PostalCode":"53703","Latitude":43.0731,"Longitude":-89.4012,"Phone":"608-555-0140","WebSite":"https://midwest.example.com"}]`, "Midwest Depot"},
 		{"where2getit", `{"response":{"collection":[{"name":"Atlantic Showroom","address1":"900 Market St","city":"Philadelphia","state":"PA","postalcode":"19107","latitude":39.9526,"longitude":-75.1652,"phone":"215-555-0199"}]}}`, "Atlantic Showroom"},
 	} {
-		d, ok := FormatWave2aJSONPublic("dealer_locator_pack", []byte(tc.body), "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2", nil)
+		d, ok := FormatSiteToolJSON("dealer_locator_pack", []byte(tc.body), "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2", nil)
 		if !ok || d == nil || !strings.Contains(d.Markdown, tc.want) || d.Records[0]["lat"] == nil || d.Records[0]["lng"] == nil {
 			t.Fatalf("dealer_locator_pack %s failed: ok=%v doc=%+v", tc.name, ok, d)
 		}
 	}
-	zeroCoordDoc, okZero := FormatWave2aJSONPublic("dealer_locator_pack", []byte(`[{"id":"z1","Title":"Zero Island","Latitude":0,"Longitude":0}]`), "https://api.metalocator.com/api/search", nil)
+	zeroCoordDoc, okZero := FormatSiteToolJSON("dealer_locator_pack", []byte(`[{"id":"z1","Title":"Zero Island","Latitude":0,"Longitude":0}]`), "https://api.metalocator.com/api/search", nil)
 	if !okZero || zeroCoordDoc == nil || zeroCoordDoc.Records[0]["lat"] != nil || zeroCoordDoc.Records[0]["lng"] != nil {
 		t.Fatalf("expected (0,0) coordinates to be rejected, got %+v", zeroCoordDoc)
 	}

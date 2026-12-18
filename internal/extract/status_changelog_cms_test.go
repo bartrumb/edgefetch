@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestWave2bStatusPagePack(t *testing.T) {
+func TestStatusPagePack(t *testing.T) {
 	// 1. Instatus /summary.json & /v2/components.json + __next_error__ rejection
 	mInstatus, ok := ResolveDeclarativeTwin("https://deno.instatus.com/v2/components.json")
 	if !ok || mInstatus == nil || mInstatus.AdapterID != "status-page-pack" {
@@ -56,7 +56,7 @@ func TestWave2bStatusPagePack(t *testing.T) {
 	}
 }
 
-func TestWave2bChangelogRoadmapPack(t *testing.T) {
+func TestChangelogRoadmapPack(t *testing.T) {
 	// 1. Canny with :undefined JS literal outside strings
 	cannyHTML := `<!doctype html><html><head><title>Feedback Changelog</title><script>window.__data = {"subscriberCount":undefined,"note":"keep:undefined string","changelogEntries":{"v2-release":{"_id":"cl1","title":"Launch v2","details":"Added faster builds.","created":"2026-11-20T00:00:00Z"}}};</script></head><body><h1>Changelog</h1></body></html>`
 	cRes, okC := ApplyDeclarativeHTMLExtractor(cannyHTML, "https://feedback.canny.io/changelog", "", nil)
@@ -90,7 +90,7 @@ func TestWave2bChangelogRoadmapPack(t *testing.T) {
 		t.Fatalf("expected Beamer companion /loadMoreNews upgrade, got %+v", cand)
 	}
 	beamerFrag := `<div class="feature" data-description-id="182023664" data-post-title="Search Filters"><div class="featureDate"><div class="category">Improvement</div><span>2026-11-22</span></div><h3 class="featureTitle"><a href="/p/1">Search Filters</a></h3><div class="featureContent"><p>Filter by tag.</p></div></div>`
-	bDoc, okBDoc := FormatWave2aJSONPublic("changelog_beamer_html", []byte(beamerFrag), "https://app.getbeamer.com/beamer/changelog", nil)
+	bDoc, okBDoc := FormatSiteToolJSON("changelog_beamer_html", []byte(beamerFrag), "https://app.getbeamer.com/beamer/changelog", nil)
 	if !okBDoc || bDoc == nil || !strings.Contains(bDoc.Markdown, "Search Filters") || !strings.Contains(bDoc.Markdown, "Filter by tag.") {
 		t.Fatalf("unexpected Beamer /loadMoreNews format: ok=%v doc=%+v", okBDoc, bDoc)
 	}
@@ -103,7 +103,7 @@ func TestWave2bChangelogRoadmapPack(t *testing.T) {
 	}
 }
 
-func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
+func TestHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 	singleDocURLs := []string{
 		"https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D",
 		"https://nextjs-starter-prismic-blog.cdn.prismic.io/api/v2/documents/search?ref=ZuGtnBkAAEcAW15g&q=%5B%5B%3Ad+%3D+at%28document.id%2C+%22YlcmoRMAACMAI0gs%22%29+%5D%5D",
@@ -252,7 +252,7 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 	}
 }
 
-func TestWave2bHubSpotCMS(t *testing.T) {
+func TestHubSpotCMS(t *testing.T) {
 	// 1. Same-origin HubDB v3 & v2 twins + error JSON rejection
 	mV3, okV3 := ResolveDeclarativeTwin("https://www.hubspot.com/_hcms/api/hubdb/v3/tables/12345/rows")
 	if !okV3 || mV3 == nil || mV3.AdapterID != "hubspot-cms" {
@@ -278,7 +278,7 @@ func TestWave2bHubSpotCMS(t *testing.T) {
 	}
 }
 
-func TestWave2bChangelogAndHubSpotRegressions(t *testing.T) {
+func TestChangelogAndHubSpotRegressions(t *testing.T) {
 	// 1. changelog-roadmap-pack: extracts Beamer data-description-id entries and skips unrelated pages without triggering Beamer regexes
 	beamerHTML := `<!doctype html><html><head><title>Acme Product Changelog</title></head><body><main><div class="feature" data-description-id="98123"><div class="featureDate">Nov 18, 2026</div><h2 class="featureTitle">SSO Support</h2><div class="featureContent"><p>SAML 2.0 single sign-on is now live.</p></div></div></main></body></html>`
 	resB, okB := ApplyDeclarativeHTMLExtractor(beamerHTML, "https://app.getbeamer.com/acme/en", "", nil)

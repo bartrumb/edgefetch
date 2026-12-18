@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	reWave2bCommOrdinalDate = newLazyRegexp(`(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+`)
+	reCommOrdinalDate = newLazyRegexp(`(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+`)
 )
 
 func normalizeCommunityDate(raw string) string {
@@ -16,15 +16,15 @@ func normalizeCommunityDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if iso := normalizeISODateWave2a(s); iso != "" {
+	if iso := normalizeISODate(s); iso != "" {
 		return iso
 	}
 	if hc := normalizeHelpCenterDate(s); hc != "" {
 		return hc
 	}
 	// Strip vBulletin ordinal suffixes ("21st November 2026, 22:02" -> "21 November 2026, 22:02")
-	noOrd := reWave2bCommOrdinalDate.ReplaceAllString(s, "$1 ")
-	noOrd = reWave2bHCTZAbbrev.ReplaceAllString(noOrd, "")
+	noOrd := reCommOrdinalDate.ReplaceAllString(s, "$1 ")
+	noOrd = reHCTZAbbrev.ReplaceAllString(noOrd, "")
 	noOrd = strings.TrimSpace(noOrd)
 	for _, layout := range []string{
 		"2 January 2006, 15:04",

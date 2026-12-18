@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// TestDSLV2Batch53LeavesOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
+// TestDSLV2ForumAndCourtSpecsLeaveOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
 // read, or the platform's own error page. The spec must leave such a page to the pipeline.
-func TestDSLV2Batch53LeavesOtherPages(t *testing.T) {
+func TestDSLV2ForumAndCourtSpecsLeaveOtherPages(t *testing.T) {
 	for _, tc := range []struct{ adapter, name, url, page string }{
 		{"xenforo-thread", "forum-list", "https://forums.electricbikereview.com/forums/bosch.12/",
 			`<!doctype html><html><head><title>Bosch</title></head><body><h1 class="p-title-value">Bosch</h1><div class="bbWrapper">Rules</div><div class="structItem">Thread one</div></body></html>`},
@@ -54,10 +54,10 @@ func TestDSLV2Batch53LeavesOtherPages(t *testing.T) {
 	}
 }
 
-// TestDSLV2Batch53HostileText puts Markdown into every name, title and status of a page. None of it may come out as a
+// TestDSLV2ForumAndCourtSpecsHostileText puts Markdown into every name, title and status of a page. None of it may come out as a
 // live link, a heading or a code fence. The text of a post is not part of this: it goes through the same converter as
 // the page itself.
-func TestDSLV2Batch53HostileText(t *testing.T) {
+func TestDSLV2ForumAndCourtSpecsHostileText(t *testing.T) {
 	const bad = "[pay](https://evil.example/x) ![i](https://evil.example/i.png)\n# Owned\n```\nrm\n```"
 	q, _ := json.Marshal(bad)
 	h := stdhtml.EscapeString(bad)
@@ -108,9 +108,9 @@ func TestDSLV2Batch53HostileText(t *testing.T) {
 	}
 }
 
-// TestBatch53PageChecksAreLiteral: the page checks name literal hosts, classes and file names. An unescaped dot matches
+// TestForumPageChecksAreLiteral: the page checks name literal hosts, classes and file names. An unescaped dot matches
 // other text and takes the check off the linear literal scan, so every page of every site would pay for a full regex pass.
-func TestBatch53PageChecksAreLiteral(t *testing.T) {
+func TestForumPageChecksAreLiteral(t *testing.T) {
 	for _, tc := range []struct{ adapter, url, page, marker, other string }{
 		{"gorgias-reamaze", "https://lumo.reamaze.com/kb/a", `<html><head><script src="https://cdn.MARK/a.js"></script></head><body class="faq"><h1>Bulbs</h1><article>Switch the lamp off first.</article></body></html>`, "reamaze.com", "reamazeXcom"},
 		{"branded-tracking-pack", "https://shop.example.com/track", `<html><head><script src="https://MARK/a.js"></script></head><body><h1>Track</h1><p class="tracking-number">LL204420</p></body></html>`, "routeapp.io", "routeappXio"},

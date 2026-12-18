@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestBatch39TwinFetchURLAndURLQuery(t *testing.T) {
+func TestTwinFetchURLAndURLQuery(t *testing.T) {
 	spec := Spec{
 		DSL:    Version2,
 		Source: SourceSpec{Kind: "json"},
@@ -58,7 +58,7 @@ func TestBatch39TwinFetchURLAndURLQuery(t *testing.T) {
 	}
 }
 
-func TestBatch39ResolveRefsAndPublicHTTPSImages(t *testing.T) {
+func TestResolveRefsAndPublicHTTPSImages(t *testing.T) {
 	spec := Spec{
 		DSL:   Version2,
 		Guard: &GuardSpec{RejectStrictJSONError: true},
@@ -163,7 +163,7 @@ func TestBatch39ResolveRefsAndPublicHTTPSImages(t *testing.T) {
 	}
 }
 
-func TestBatch39TreeWalkSelectAllDLKvAndCollectionJoin(t *testing.T) {
+func TestTreeWalkSelectAllDLKvAndCollectionJoin(t *testing.T) {
 	treeSpec := Spec{
 		DSL:    Version2,
 		Source: SourceSpec{Kind: "json"},
@@ -262,7 +262,7 @@ func TestBatch39TreeWalkSelectAllDLKvAndCollectionJoin(t *testing.T) {
 	}
 }
 
-func FuzzBatch39Primitives(f *testing.F) {
+func FuzzRefsTreeWalkAndJoin(f *testing.F) {
 	f.Add(`{"data":{"id":"1","type":"product","attributes":{"name":"Bike"},"relationships":{"variants":{"data":[{"id":"2","type":"variant"}]}}},"included":[{"id":"2","type":"variant","attributes":{"sku":"B1"}}]}`, "https://shop.example.com/p?in_iframe=1", "https://shop.example.com/api/p?limit=20")
 	f.Add(`{"errors":["bad"],"status":500}`, "https://shop.example.com/", "")
 	f.Add(`{"a":{"b":{"__compat":{"mdn_url":"https://developer.mozilla.org/x"}}}}`, "https://example.org/bcd.json", "")

@@ -95,9 +95,9 @@ func b50Readings() (out []b50Reading) {
 
 var b50GTINLine = regexp.MustCompile(`(?m)^- \*\*GTIN\*\*`)
 
-// TestDSLV2Batch50StorefrontReadings runs every storefront over the same readings, so that a clause lost from one
+// TestDSLV2StorefrontReadings runs every storefront over the same readings, so that a clause lost from one
 // spec shows although its own pages never use it.
-func TestDSLV2Batch50StorefrontReadings(t *testing.T) {
+func TestDSLV2StorefrontReadings(t *testing.T) {
 	for _, s := range b50Shops {
 		for _, r := range b50Readings() {
 			got := ApplyAdapterDSLV2HTML(s.adapter, b50ShopPage(s, r.product), s.url)

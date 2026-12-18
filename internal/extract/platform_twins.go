@@ -492,7 +492,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if strings.TrimSpace(cfg.Endpoint) != "" {
 					target = validatePlatformCandidateURL("algolia", cfg.Endpoint, pageHost, in.SelfHost)
 				} else if cfg.AppID != "" {
-					idxName := firstNonEmptyWave2a(cfg.Index, "products")
+					idxName := firstNonEmpty(cfg.Index, "products")
 					cand := fmt.Sprintf("https://%s-dsn.algolia.net/1/indexes/%s/query", strings.ToLower(cfg.AppID), url.PathEscape(idxName))
 					target = validatePlatformCandidateURL("algolia", cand, pageHost, in.SelfHost)
 				}
@@ -564,7 +564,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if strings.TrimSpace(cfg.Endpoint) != "" {
 					target = validatePlatformCandidateURL("powerreviews", cfg.Endpoint, pageHost, in.SelfHost)
 				} else if cfg.APIKey != "" && cfg.AppID != "" && cfg.PageID != "" {
-					loc := firstNonEmptyWave2a(cfg.Locale, "en_US")
+					loc := firstNonEmpty(cfg.Locale, "en_US")
 					cand := fmt.Sprintf("https://readservices-b2c.powerreviews.com/m/%s/l/%s/product/%s/reviews?apikey=%s",
 						url.PathEscape(cfg.AppID), url.PathEscape(loc), url.PathEscape(cfg.PageID), url.QueryEscape(cfg.APIKey))
 					target = validatePlatformCandidateURL("powerreviews", cand, pageHost, in.SelfHost)
@@ -665,7 +665,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 			case "klevu":
 				if strings.TrimSpace(cfg.Endpoint) != "" {
 					if target := validatePlatformCandidateURL("klevu", cfg.Endpoint, pageHost, in.SelfHost); target != "" {
-						qText := firstNonEmptyWave2a(pageU.Query().Get("q"), pageU.Query().Get("query"))
+						qText := firstNonEmpty(pageU.Query().Get("q"), pageU.Query().Get("query"))
 						reqBody, _ := json.Marshal(map[string]any{
 							"context": map[string]any{"apiKeys": []string{cfg.APIKey}},
 							"recordQueries": []map[string]any{
@@ -1030,7 +1030,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 	// #17 searchspring
 	if strings.Contains(markerSlice, "searchspring.net/") || strings.Contains(markerSlice, "searchspring.io/") || strings.Contains(markerSlice, "data-searchspring-site") {
 		if sm := reSearchspringSite.FindStringSubmatch(configSlice); len(sm) == 2 {
-			qText := firstNonEmptyWave2a(pageU.Query().Get("q"), pageU.Query().Get("query"))
+			qText := firstNonEmpty(pageU.Query().Get("q"), pageU.Query().Get("query"))
 			cand := fmt.Sprintf("https://api.searchspring.net/api/search/search.json?siteId=%s&q=%s&resultsFormat=native", url.QueryEscape(sm[1]), url.QueryEscape(qText))
 			if target := validatePlatformCandidateURL("searchspring", cand, pageHost, in.SelfHost); target != "" {
 				return PlatformTwinCandidate{Matched: true, AdapterID: "searchspring", FetchURL: target, Accept: "application/json", FormatMode: "json:searchspring_search"}
@@ -1042,7 +1042,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 	if strings.Contains(markerSlice, "staticw2.yotpo.com/") || strings.Contains(markerSlice, "yotpo.com/v1/loader/") || strings.Contains(markerSlice, "yotpo-main-widget") {
 		var appKey string
 		if sm := reYotpoScript.FindStringSubmatch(configSlice); len(sm) >= 3 {
-			appKey = firstNonEmptyWave2a(sm[1], sm[2])
+			appKey = firstNonEmpty(sm[1], sm[2])
 		} else if am := reYotpoAppKey.FindStringSubmatch(configSlice); len(am) == 2 {
 			appKey = am[1]
 		}
@@ -1183,7 +1183,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 	// #57 changelog-roadmap-pack (Beamer empty .feature.mockup skeleton -> same-origin /loadMoreNews)
 	if (strings.Contains(markerSlice, "feature mockup") || strings.Contains(markerSlice, "Powered by Beamer") || strings.Contains(markerSlice, "getbeamer.com")) &&
 		!strings.Contains(lowPath, "/loadmorenews") &&
-		!reWave2bBeamerIDAttr.MatchString(markerSlice) {
+		!reBeamerIDAttr.MatchString(markerSlice) {
 		if pm := reBeamerProductID.FindStringSubmatch(configSlice); len(pm) == 2 {
 			lang := "EN"
 			if lm := reBeamerLanguage.FindStringSubmatch(configSlice); len(lm) == 2 {
@@ -1198,7 +1198,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 
 	// #60 hubspot-cms (strictly same-origin HubDB table endpoint; never target api.hubapi.com)
 	if (strings.Contains(markerSlice, `content="HubSpot"`) || strings.Contains(markerSlice, `content='HubSpot'`) || strings.Contains(markerSlice, "hsVars") || strings.Contains(markerSlice, "hs_cos_wrapper")) &&
-		!reWave2bHubSpotZeroPageID.MatchString(configSlice) &&
+		!reHubSpotZeroPageID.MatchString(configSlice) &&
 		!strings.Contains(lowPath, "/hubdb/") {
 		if hm := reHubSpotHubDBPath.FindStringSubmatch(configSlice); len(hm) == 2 {
 			cand := fmt.Sprintf("https://%s%s", pageHost, hm[1])

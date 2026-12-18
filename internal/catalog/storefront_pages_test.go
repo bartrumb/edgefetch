@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestM3ShopifyCollectionAndSKUColumn(t *testing.T) {
+func TestShopifyCollectionAndSKUColumn(t *testing.T) {
 	colTwin := ResolveCustomDomainShopifyCollectionTwinURL("https://shop.example.com/en-us/collections/electric-bikes/")
 	if colTwin == nil || colTwin.Handle != "electric-bikes" || colTwin.JSONURL != "https://shop.example.com/collections/electric-bikes/products.json?limit=50" {
 		t.Fatalf("unexpected Shopify collection twin: %+v", colTwin)
@@ -36,7 +36,7 @@ func TestM3ShopifyCollectionAndSKUColumn(t *testing.T) {
 	}
 }
 
-func TestM3WooCommerceCategoryAndShopTwins(t *testing.T) {
+func TestWooCommerceCategoryAndShopTwins(t *testing.T) {
 	catTwin := ResolveCustomDomainWooCommerceCatalogTwinURL("https://bikes.example.com/product-category/bikes/electric-bikes/")
 	if catTwin == nil || catTwin.Kind != "category" || catTwin.Slug != "electric-bikes" ||
 		catTwin.StoreAPIURL != "https://bikes.example.com/wp-json/wc/store/v1/products?category=electric-bikes&per_page=50" {
@@ -73,7 +73,7 @@ func TestM3WooCommerceCategoryAndShopTwins(t *testing.T) {
 	}
 }
 
-func TestM3SquarespaceCommerce(t *testing.T) {
+func TestSquarespaceCommerce(t *testing.T) {
 	sqBlog := `<html><head><script>Static = {}; Static.SQUARESPACE_CONTEXT = {"website":{}};</script></head><body><article class="blog-item">Hello world</article></body></html>`
 	if IsSquarespaceCommerceHTMLOrHeaders(sqBlog, nil) {
 		t.Fatal("non-commerce Squarespace blog must NOT match commerce fingerprint")
@@ -128,7 +128,7 @@ func TestM3SquarespaceCommerce(t *testing.T) {
 	}
 }
 
-func TestM3BigCommerceHTMLAndSitemap(t *testing.T) {
+func TestBigCommerceHTMLAndSitemap(t *testing.T) {
 	bcHTML := `<!doctype html><html><head>
 		<script src="https://cdn11.bigcommerce.com/s-demo123/stencil.js"></script>
 		<script>window.BCData = {"product_attributes":{"sku":"BC-FRAME-1","upc":"123456789012","instock":true,"stock":12,"price":{"without_tax":{"value":899.5,"currency":"USD"}}}};</script>
@@ -265,7 +265,7 @@ func TestM3BigCommerceHTMLAndSitemap(t *testing.T) {
 	}
 }
 
-func TestM3SFCCDemandwareStructuralAndFailOpen(t *testing.T) {
+func TestSFCCDemandwareStructuralAndFailOpen(t *testing.T) {
 	sfccHTML := `<!doctype html><html><head>
 		<link rel="stylesheet" href="/on/demandware.static/Sites-BikesUS-Site/-/en_US/v1/css/global.css" />
 	</head><body>
@@ -320,7 +320,7 @@ func TestM3SFCCDemandwareStructuralAndFailOpen(t *testing.T) {
 	}
 }
 
-func TestM3Magento2AndShopware6Structural(t *testing.T) {
+func TestMagento2AndShopware6Structural(t *testing.T) {
 	magHTML := `<!doctype html><html><body>
 		<h1 class="page-title"><span>Magura MT7 Pro</span></h1>
 		<div data-role="swatch-options" data-product-id="4242"></div>
@@ -396,7 +396,7 @@ func TestM3Magento2AndShopware6Structural(t *testing.T) {
 	}
 }
 
-func TestM3MarkdownLinkInjectionPrevention(t *testing.T) {
+func TestMarkdownLinkInjectionPrevention(t *testing.T) {
 	// 1. FormatMarkdownLinkCommerce label escaping (backslashes, brackets, angle brackets) & idempotency.
 	l1 := FormatMarkdownLinkCommerce(`Foo\\]`, "https://ex.com/a)[xss](https://evil.com)")
 	if strings.Contains(l1, "](https://evil.com)") || l1 != `[Foo\\\]](https://ex.com/a%29%5Bxss%5D%28https://evil.com%29)` {
@@ -482,7 +482,7 @@ func TestM3MarkdownLinkInjectionPrevention(t *testing.T) {
 	}
 }
 
-func TestM3Iteration4CommerceContracts(t *testing.T) {
+func TestStorefrontEmptyAndVariantContracts(t *testing.T) {
 	// 1. F02.T2.2: Shopify empty products: [] pre-fetch twin fails open, while direct .json returns empty message.
 	emptyTwin := FormatShopifyProductsFeedTwin(
 		`{"products":[]}`,
@@ -629,7 +629,7 @@ func TestM3Iteration4CommerceContracts(t *testing.T) {
 	}
 }
 
-func TestM3Iteration6BigCommerceAndShopwareHardening(t *testing.T) {
+func TestBigCommerceAndShopwareHardening(t *testing.T) {
 	// 1. BigCommerce & Shopware 6 raw description slicing: neutralize entity-encoded [xss](evil.com)
 	// and preserve semicolonless query parameters (&currentTime=45&section=2&region=us).
 	bcRawHTML := `<!doctype html><html><head><script src="https://cdn11.bigcommerce.com/s-abc/stencil.js"></script></head><body>
@@ -728,7 +728,7 @@ func TestM3Iteration6BigCommerceAndShopwareHardening(t *testing.T) {
 	}
 }
 
-func TestM3Iteration8UnbalancedContainersAndRadioPromptLabel(t *testing.T) {
+func TestUnbalancedContainersAndRadioPromptLabel(t *testing.T) {
 	// 1. BigCommerce unbalanced inner <div> inside #tab-description and .productView-description:
 	// must NOT fall back to x/net/html dNode.HTML() (which decodes &#91;/&lsqb; and &currentTime/&section/&region).
 	bcUnbalTab := `<!doctype html><html><head><script src="https://cdn11.bigcommerce.com/s-abc/stencil.js"></script></head><body>
@@ -844,7 +844,7 @@ func TestM3Iteration8UnbalancedContainersAndRadioPromptLabel(t *testing.T) {
 	}
 }
 
-func TestM3Iteration9BigCommerceMixedForAndIDLessRadios(t *testing.T) {
+func TestBigCommerceMixedForAndIDLessRadios(t *testing.T) {
 	// Probe 4.1f: mixed for-linked + id-less radio inside the same <fieldset><legend>
 	// with leading prompt <label class="form-label">Select finish:</label>.
 	bcMixedHTML := `<!doctype html><html><head><script src="https://cdn11.bigcommerce.com/s-abc/stencil.js"></script></head><body>
@@ -892,7 +892,7 @@ func TestM3Iteration9BigCommerceMixedForAndIDLessRadios(t *testing.T) {
 	}
 }
 
-func TestM3Iteration10BigCommerceNodeKeyMixedRadios(t *testing.T) {
+func TestBigCommerceNodeKeyMixedRadios(t *testing.T) {
 	assertExactValues := func(t *testing.T, label string, got []string, want []string) {
 		t.Helper()
 		if len(got) != len(want) {

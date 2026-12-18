@@ -158,7 +158,7 @@ func AnalyzeAllEntryPoints(idx *CodebaseIndex, res *ManifestResolutionResult) (f
 			if hfn == nil || sharedInfraFiles[hfn.File] {
 				continue
 			}
-			if classifyWaveGuardFuncRole(hfn) != "" {
+			if classifyGuardFuncRole(hfn) != "" {
 				continue
 			}
 			if helperEntryReachCount[hk] <= 2 {
@@ -185,7 +185,7 @@ func AnalyzeAllEntryPoints(idx *CodebaseIndex, res *ManifestResolutionResult) (f
 		if t.InlineInSwitch && t.InlineNode != nil {
 			hashNode = t.InlineNode
 		}
-		ep.ASTNormalizedHash = normalizeFuncASTHash(idx, hashNode, false)
+		ep.ASTNormalizedHash = normalizeFuncASTHash(idx, hashNode)
 	}
 
 	// Load and execute all recorded adapter fixtures in hub/test/fixtures/adapters/*.json!
@@ -343,7 +343,7 @@ func gatherEntryASTScope(
 			continue
 		}
 		hfn := idx.Funcs[hk]
-		if hfn == nil || hfn.Decl == nil || hfn.Decl.Body == nil || classifyWaveGuardFuncRole(hfn) != "" {
+		if hfn == nil || hfn.Decl == nil || hfn.Decl.Body == nil || classifyGuardFuncRole(hfn) != "" {
 			continue
 		}
 		nodes = append(nodes, hfn.Decl.Body)

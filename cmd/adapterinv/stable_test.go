@@ -10,21 +10,21 @@ func sampleInventoryReport() *InventoryReport {
 	return &InventoryReport{
 		SchemaVersion: 1,
 		Summary: SummaryMetrics{
-			TotalAdapters:              2,
-			ExtractPackageStats:        PackageCodeStats{Files: 10, Functions: 100, LOC: 5000, Bytes: 150000},
-			CatalogPackageStats:        PackageCodeStats{Files: 2, Functions: 20, LOC: 900, Bytes: 30000},
-			WaveFilesStats:             WaveCodeStats{ExtractWaveFiles: 1, ExtractWaveLOC: 300, PerFile: []WaveFileStat{{File: "internal/extract/wave1.go", Functions: 3, LOC: 300, Bytes: 9000}}},
-			WaveGuardHelperTotalCopies: 2,
-			WaveGuardHelperTotalLOC:    40,
-			TotalDuplicateClusters:     1,
-			TotalRemovableFunctions:    1,
-			TotalRemovableLoc:          25,
-			FormatterRemovableLoc:      25,
-			HelperIslandRemovableLoc:   0,
+			TotalAdapters:            2,
+			ExtractPackageStats:      PackageCodeStats{Files: 10, Functions: 100, LOC: 5000, Bytes: 150000},
+			CatalogPackageStats:      PackageCodeStats{Files: 2, Functions: 20, LOC: 900, Bytes: 30000},
+			ModeFilesStats:           ModeCodeStats{ExtractModeFiles: 1, ExtractModeLOC: 300, PerFile: []ModeFileStat{{File: "internal/extract/wave1.go", Functions: 3, LOC: 300, Bytes: 9000}}},
+			GuardHelperTotalCopies:   2,
+			GuardHelperTotalLOC:      40,
+			TotalDuplicateClusters:   1,
+			TotalRemovableFunctions:  1,
+			TotalRemovableLoc:        25,
+			FormatterRemovableLoc:    25,
+			HelperIslandRemovableLoc: 0,
 		},
-		WaveGuardRegexDiffs: []WaveGuardRoleDiff{{
+		GuardRegexDiffs: []GuardRoleDiff{{
 			Role: "not-found-title", Kind: "regex", CopyCount: 2, TotalLOC: 4, RemovableLOC: 2,
-			DeltaTokensByVariant: []WaveGuardVariantDiff{{
+			DeltaTokensByVariant: []GuardVariantDiff{{
 				VariantID:   "v1",
 				Count:       2,
 				Occurrences: []string{"internal/extract/wave1.go:17 (rxNotFound)", "internal/extract/wave2.go:230 (rxNotFound)"},
@@ -47,12 +47,12 @@ func shiftVolatile(rep *InventoryReport) {
 	rep.Summary.ExtractPackageStats.LOC += 7
 	rep.Summary.ExtractPackageStats.Bytes += 300
 	rep.Summary.ExtractPackageStats.Functions++
-	rep.Summary.WaveFilesStats.PerFile[0].LOC += 7
-	rep.Summary.WaveGuardHelperTotalLOC++
+	rep.Summary.ModeFilesStats.PerFile[0].LOC += 7
+	rep.Summary.GuardHelperTotalLOC++
 	rep.Summary.TotalRemovableLoc += 3
 	rep.Summary.FormatterRemovableLoc += 3
-	rep.WaveGuardRegexDiffs[0].TotalLOC++
-	rep.WaveGuardRegexDiffs[0].DeltaTokensByVariant[0].Occurrences = []string{"internal/extract/wave1.go:24 (rxNotFound)", "internal/extract/wave2.go:237 (rxNotFound)"}
+	rep.GuardRegexDiffs[0].TotalLOC++
+	rep.GuardRegexDiffs[0].DeltaTokensByVariant[0].Occurrences = []string{"internal/extract/wave1.go:24 (rxNotFound)", "internal/extract/wave2.go:237 (rxNotFound)"}
 	rep.DuplicateClusters[0].RemovableLOC += 3
 	rep.DuplicateClusters[0].Members = []string{"internal/extract/a.go:14-27 (helperA, 14 LOC)", "b"}
 	rep.ClassifierManualAudit.Samples[0].Lines = "17-50"
@@ -94,7 +94,7 @@ func TestStableInventoryViewIgnoresSourcePositionsAndSizes(t *testing.T) {
 	}
 
 	// The full (git-ignored) view keeps every position and metric, and the input report is not modified.
-	if a.EntryPoints[0].StartLine != 10 || a.Summary.ExtractPackageStats.LOC != 5000 || !strings.Contains(a.WaveGuardRegexDiffs[0].DeltaTokensByVariant[0].Occurrences[0], ":17") {
+	if a.EntryPoints[0].StartLine != 10 || a.Summary.ExtractPackageStats.LOC != 5000 || !strings.Contains(a.GuardRegexDiffs[0].DeltaTokensByVariant[0].Occurrences[0], ":17") {
 		t.Fatal("stableInventoryView modified its input")
 	}
 	fullA, err := marshalDeterministicJSON(a)

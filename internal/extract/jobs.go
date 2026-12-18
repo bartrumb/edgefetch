@@ -5,12 +5,12 @@ import (
 )
 
 const (
-	wave2dJobsMaxJSONBytes = maxSiteJSONBytes
-	wave2dJobsMaxHTMLBytes = 512 * 1024
+	jobsMaxJSONBytes = maxSiteJSONBytes
+	jobsMaxHTMLBytes = 512 * 1024
 )
 
-// IsWave2dJobsJSONMode reports whether mode is handled by Category S US Jobs JSON formatters (#164, #166).
-func IsWave2dJobsJSONMode(mode string) bool {
+// IsJobsJSONMode reports whether mode is handled by Category S US Jobs JSON formatters (#164, #166).
+func IsJobsJSONMode(mode string) bool {
 	switch mode {
 	case "paycom_json",
 		"adp_wfn_json",
@@ -22,14 +22,14 @@ func IsWave2dJobsJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2dJobsJSONDoc formats a Category S US Jobs JSON payload into a DeclarativeFormattedDoc. Every mode was
+// FormatJobsJSONDoc formats a Category S US Jobs JSON payload into a DeclarativeFormattedDoc. Every mode was
 // migrated to its adapter's `dslV2` twin route (DSL v2 batch 8); the names stay registered so packs and older
 // manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
-func FormatWave2dJobsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dJobsJSONMode(mode) {
+func FormatJobsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsJobsJSONMode(mode) {
 		return nil, false
 	}
-	if len(raw) == 0 || len(raw) > wave2dJobsMaxJSONBytes {
+	if len(raw) == 0 || len(raw) > jobsMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := []byte(strings.TrimSpace(string(raw)))
@@ -48,9 +48,9 @@ func FormatWave2dJobsJSONDoc(mode string, raw []byte, params map[string]string, 
 	}
 }
 
-// wave2dJobsDSLV2HTMLModes maps every Category S US Jobs HTML mode migrated to its adapter's `mode: dsl_v2`
+// jobsDSLV2HTMLModes maps every Category S US Jobs HTML mode migrated to its adapter's `mode: dsl_v2`
 // htmlRoute (DSL v2 batches 11-12 & batch 42).
-var wave2dJobsDSLV2HTMLModes = map[string]string{
+var jobsDSLV2HTMLModes = map[string]string{
 	"usajobs_html":                "usajobs",
 	"enterprise_ats_full_html":    "enterprise-ats-full",
 	"midmarket_career_html":       "midmarket-career-portals",
@@ -59,15 +59,15 @@ var wave2dJobsDSLV2HTMLModes = map[string]string{
 	"state_workforce_boards_html": "state-workforce-boards",
 }
 
-// IsWave2dJobsHTMLMode reports whether mode is handled by Category S US Jobs HTML extractors (#163-#168).
-func IsWave2dJobsHTMLMode(mode string) bool {
-	_, ok := wave2dJobsDSLV2HTMLModes[mode]
+// IsJobsHTMLMode reports whether mode is handled by Category S US Jobs HTML extractors (#163-#168).
+func IsJobsHTMLMode(mode string) bool {
+	_, ok := jobsDSLV2HTMLModes[mode]
 	return ok
 }
 
-// Wave2dJobsRunHTML executes a Category S HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave2dJobsRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2dJobsDSLV2HTMLModes[mode]
+// JobsRunHTML executes a Category S HTML extractor via its pure-data dslV2 htmlRoute.
+func JobsRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := jobsDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -75,8 +75,8 @@ func Wave2dJobsRunHTML(mode string, rawHTML string, baseURL string, extractorID 
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	if len(rawHTML) > wave2dJobsMaxHTMLBytes*4 {
-		rawHTML = rawHTML[:wave2dJobsMaxHTMLBytes*4]
+	if len(rawHTML) > jobsMaxHTMLBytes*4 {
+		rawHTML = rawHTML[:jobsMaxHTMLBytes*4]
 	}
 	if extractorID == "" {
 		extractorID = adapterID

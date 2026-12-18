@@ -669,10 +669,10 @@ func ResolveOfficialAPIProviderSpecForURL(providerOrAdapter, targetURL string) O
 		out.DefaultInjection = &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "}
 		return out
 	}
-	return resolveWave3ProviderSpecForHostGo(base, host)
+	return resolveProviderSpecForHostGo(base, host)
 }
 
-func resolveWave3ProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) OfficialAPIKeyProviderSpec {
+func resolveProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) OfficialAPIKeyProviderSpec {
 	if base.Provider == "carrier-tracking-official" {
 		if host == "apis.usps.com" || host == "apis-tem.usps.com" {
 			return OfficialAPIKeyProviderSpec{

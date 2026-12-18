@@ -9,7 +9,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func TestWave3PropRestIRModesRegistered(t *testing.T) {
+func TestPropRestIRModesRegistered(t *testing.T) {
 	modes := []string{
 		"multifamily_portals_html",
 		"idx_broker_showcase_html",
@@ -28,7 +28,7 @@ func TestWave3PropRestIRModesRegistered(t *testing.T) {
 	}
 }
 
-func TestWave3PropRestIRHTMLPositiveAndGuards(t *testing.T) {
+func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 	loadPRIR := func(slug string) *DeclarativeAdapterManifest {
 		t.Helper()
 		raw, err := os.ReadFile(resolveManifestPath(slug))
@@ -69,22 +69,22 @@ func TestWave3PropRestIRHTMLPositiveAndGuards(t *testing.T) {
 
 	// #253 multifamily-portals (Jonah/RentCafe + .ashx guard)
 	mfHTML := `<!doctype html><html><head><title>Floor Plans | Canvas at Midlothian</title><meta name="generator" content="Jonah Systems"></head><body><div class="floorplan-details__toggle"><h2 class="floorplan-name">The Oakwood</h2><div class="lease-term-wrap__item">$1,725/mo | 2 Bed | 2 Bath | 1,080 sq ft</div></div></body></html>`
-	mfRes := Wave3PropRestIRRunHTML("multifamily_portals_html", mfHTML, "https://www.canvasatmidlothian.com/", "")
+	mfRes := PropRestIRRunHTML("multifamily_portals_html", mfHTML, "https://www.canvasatmidlothian.com/", "")
 	if mfRes == nil || mfRes.ExtractorID != "multifamily-portals" || !strings.Contains(mfRes.Markdown, "The Oakwood") {
 		t.Fatalf("multifamily-portals failed: %+v", mfRes)
 	}
-	if ashx := Wave3PropRestIRRunHTML("multifamily_portals_html", mfHTML, "https://www.rentcafe.com/availableunits.ashx", ""); ashx != nil {
+	if ashx := PropRestIRRunHTML("multifamily_portals_html", mfHTML, "https://www.rentcafe.com/availableunits.ashx", ""); ashx != nil {
 		t.Fatalf("multifamily-portals must reject .ashx URLs disallowed by robots.txt")
 	}
 
 	// #254 idx-broker-showcase (Showcase IDX + IDX Broker)
 	sidxHTML := `<!doctype html><html><head><title>Featured Homes | Entity Realty</title><script src="https://search.showcaseidx.com/js/app-1234.js"></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"RealEstateAgent","name":"Entity Realty","telephone":"(512) 555-0199","url":"https://entityrealty.com/"}</script></head><body><div class="sidx-listing" data-mls="ATX99812"><h2 class="sidx-address">410 Barton Springs Rd</h2><p>$685,000 | 3 Bed | 2.5 Bath | 2,140 sq ft</p></div></body></html>`
-	idxRes := Wave3PropRestIRRunHTML("idx_broker_showcase_html", sidxHTML, "https://entityrealty.com/", "")
+	idxRes := PropRestIRRunHTML("idx_broker_showcase_html", sidxHTML, "https://entityrealty.com/", "")
 	if idxRes == nil || idxRes.ExtractorID != "idx-broker-showcase" || !strings.Contains(idxRes.Markdown, "ATX99812") || !strings.Contains(idxRes.Markdown, "Entity Realty") {
 		t.Fatalf("idx-broker-showcase Showcase failed: %+v", idxRes)
 	}
 	idxBrokerHTML := `<!doctype html><html><head><title>Home Search</title></head><body><div id="IDX-main"><div class="IDX-resultsCell"><span class="IDX-resultsAddress">88 Pine St</span><span class="IDX-resultsMLS">MLS100</span><p>$540,000 | 3 Bed | 2 Bath</p><a href="/idx/details/listing/a001/100">View</a></div></div></body></html>`
-	idxBRes := Wave3PropRestIRRunHTML("idx_broker_showcase_html", idxBrokerHTML, "https://demo.idxbroker.com/idx/results/listings", "")
+	idxBRes := PropRestIRRunHTML("idx_broker_showcase_html", idxBrokerHTML, "https://demo.idxbroker.com/idx/results/listings", "")
 	if idxBRes == nil || !strings.Contains(idxBRes.Markdown, "88 Pine St") {
 		t.Fatalf("idx-broker-showcase IDX Broker failed: %+v", idxBRes)
 	}
@@ -105,55 +105,55 @@ func TestWave3PropRestIRHTMLPositiveAndGuards(t *testing.T) {
 
 	// #257 square-toast-menu (Square restaurant + Toast order.toasttab.com)
 	sqRestHTML := `<!doctype html><html><head><title>Online Menu</title><meta property="og:site_name" content="Rincon MX Restaurant"></head><body><!--square-online-featureflags--><div id="app"></div><script>window.__BOOTSTRAP_STATE__ = {"selectedVertical":"restaurant","verticalV4":"quick-serve-restaurant","squareMerchantId":"MLR998877","storeInfo":{"name":"Rincon MX Restaurant","currency":"USD","store_mode":"pickup","accepting_orders":true},"commerceLinks":{"categories":{"1":{"name":"Online Menu","site_link":"/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR"},"2":{"name":"Tacos & Bowls","site_link":"/shop/tacos-bowls/2"}}}};</script></body></html>`
-	sqRes := Wave3PropRestIRRunHTML("square_toast_menu_html", sqRestHTML, "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR", "")
+	sqRes := PropRestIRRunHTML("square_toast_menu_html", sqRestHTML, "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR", "")
 	if sqRes == nil || sqRes.ExtractorID != "square-toast-menu" || !strings.Contains(sqRes.Markdown, "Rincon MX Restaurant") || !strings.Contains(sqRes.Markdown, "Tacos & Bowls") {
 		t.Fatalf("square-toast-menu Square failed: %+v", sqRes)
 	}
 	toastHTML := `<!doctype html><html><head><title>Order Online | Over the Counter</title><meta property="og:site_name" content="Over the Counter"></head><body><div data-testid="menu-group"><div data-testid="menu-item"><h3 data-testid="item-name">Classic Smash Burger</h3><span data-testid="price">$14.50</span><p class="description">Double patty, cheddar, house sauce</p></div></div></body></html>`
-	toastRes := Wave3PropRestIRRunHTML("square_toast_menu_html", toastHTML, "https://order.toasttab.com/online/over-the-counter-3", "")
+	toastRes := PropRestIRRunHTML("square_toast_menu_html", toastHTML, "https://order.toasttab.com/online/over-the-counter-3", "")
 	if toastRes == nil || toastRes.ExtractorID != "square-toast-menu" || !strings.Contains(toastRes.Markdown, "Classic Smash Burger") {
 		t.Fatalf("square-toast-menu Toast failed: %+v", toastRes)
 	}
 
 	// #258 schema-menu (Menu JSON-LD positive + plain Restaurant non-hijack guard)
 	menuLD := `<!doctype html><html><head><title>Menu | Chili's</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Menu","name":"Chili's Menu","hasMenuSection":[{"@type":"MenuSection","name":"Appetizers","hasMenuItem":[{"@type":"MenuItem","name":"Skillet Queso","description":"Warm beef queso","offers":{"@type":"Offer","price":"11.29","priceCurrency":"USD"}}]}]}]}</script></head><body><h1>Chili's Menu</h1></body></html>`
-	smRes := Wave3PropRestIRRunHTML("schema_menu_html", menuLD, "https://www.chilis.com/menu", "")
+	smRes := PropRestIRRunHTML("schema_menu_html", menuLD, "https://www.chilis.com/menu", "")
 	if smRes == nil || smRes.ExtractorID != "schema-menu" || !strings.Contains(smRes.Markdown, "Skillet Queso") || !strings.Contains(smRes.Markdown, "USD 11.29") {
 		t.Fatalf("schema-menu positive failed: %+v", smRes)
 	}
 	plainRestaurantLD := `<!doctype html><html><head><title>Tartine Bakery</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"Tartine Bakery","servesCuisine":"Bakery"}</script></head><body><h1>Tartine</h1></body></html>`
-	if hijacked := Wave3PropRestIRRunHTML("schema_menu_html", plainRestaurantLD, "https://tartinebakery.com/", ""); hijacked != nil {
+	if hijacked := PropRestIRRunHTML("schema_menu_html", plainRestaurantLD, "https://tartinebakery.com/", ""); hijacked != nil {
 		t.Fatalf("schema-menu MUST NOT hijack plain Restaurant without Menu/MenuSection/MenuItem/hasMenu, got %+v", hijacked)
 	}
 
 	// #259 q4-ir HTML
 	q4HTML := `<!doctype html><html><head><title>News | Braze IR</title><script src="https://s202.q4cdn.com/app.js"></script></head><body><div class="module_item"><a class="module_headline" href="/news/q3-results">Braze Reports Q3 Fiscal Results</a><span class="module_date-text">12/04/2026</span></div></body></html>`
-	q4Res := Wave3PropRestIRRunHTML("q4_ir_html", q4HTML, "https://investors.braze.com/news", "")
+	q4Res := PropRestIRRunHTML("q4_ir_html", q4HTML, "https://investors.braze.com/news", "")
 	if q4Res == nil || q4Res.ExtractorID != "q4-ir" || !strings.Contains(q4Res.Markdown, "Braze Reports Q3 Fiscal Results") {
 		t.Fatalf("q4-ir HTML failed: %+v", q4Res)
 	}
 
 	// #260 ir-portal-pack HTML (Notified/Intrado + Equisolve)
 	irNotified := `<!doctype html><html><head><title>Press Releases | Iridium</title></head><body><div class="wd_newsfeed_releases"><div class="wd_item"><div class="wd_title"><a href="/2026-11-10-Iridium-Update">Iridium Expands Direct-to-Device Network</a></div><div class="wd_date">Nov 10, 2026</div><div class="wd_subtitle">New satellite constellation milestones achieved.</div></div></div></body></html>`
-	irRes := Wave3PropRestIRRunHTML("ir_portal_pack_html", irNotified, "https://investor.iridium.com/press-releases", "")
+	irRes := PropRestIRRunHTML("ir_portal_pack_html", irNotified, "https://investor.iridium.com/press-releases", "")
 	if irRes == nil || irRes.ExtractorID != "ir-portal-pack" || !strings.Contains(irRes.Markdown, "Iridium Expands Direct-to-Device Network") {
 		t.Fatalf("ir-portal-pack HTML failed: %+v", irRes)
 	}
 
 	// #261 company-newsrooms HTML (Prowly)
 	prowlyHTML := `<!doctype html><html><head><title>Residence Newsroom</title><link rel="alternate" type="application/rss+xml" href="https://residence.prowly.com/rss"></head><body><div class="pr-story"><h2 class="pr-story-title"><a href="/12345-anthology">Residence Launches New Anthology</a></h2><time>2026-11-10</time><p class="pr-story-lead">Annual Nordic design book.</p></div></body></html>`
-	cnRes := Wave3PropRestIRRunHTML("company_newsrooms_html", prowlyHTML, "https://residence.prowly.com/", "")
+	cnRes := PropRestIRRunHTML("company_newsrooms_html", prowlyHTML, "https://residence.prowly.com/", "")
 	if cnRes == nil || cnRes.ExtractorID != "company-newsrooms" || !strings.Contains(cnRes.Markdown, "Residence Launches New Anthology") {
 		t.Fatalf("company-newsrooms HTML failed: %+v", cnRes)
 	}
 
-	// RunWave3PropRestIRHTMLMode smoke test
-	if encoded, okEnc := RunWave3PropRestIRHTMLMode("schema_menu_html", menuLD, "https://www.chilis.com/menu"); !okEnc || !json.Valid([]byte(encoded)) {
-		t.Fatalf("RunWave3PropRestIRHTMLMode failed: ok=%v", okEnc)
+	// RunPropRestIRHTMLMode smoke test
+	if encoded, okEnc := RunPropRestIRHTMLMode("schema_menu_html", menuLD, "https://www.chilis.com/menu"); !okEnc || !json.Valid([]byte(encoded)) {
+		t.Fatalf("RunPropRestIRHTMLMode failed: ok=%v", okEnc)
 	}
 }
 
-func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
+func TestPropRestIRJSONAndRSSModes(t *testing.T) {
 	// #259 q4-ir dsl:2 PressRelease + Event + empty rejection
 	q4Raw, errQ4 := os.ReadFile(resolveManifestPath("q4-ir"))
 	if errQ4 != nil {
@@ -215,7 +215,7 @@ func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
 	}
 }
 
-func TestWave3PropRestIRNegativeShellsAcrossAllModes(t *testing.T) {
+func TestPropRestIRNegativeShellsAcrossAllModes(t *testing.T) {
 	modes := []string{
 		"multifamily_portals_html",
 		"idx_broker_showcase_html",
@@ -269,7 +269,7 @@ func TestWave3PropRestIRNegativeShellsAcrossAllModes(t *testing.T) {
 
 	for _, m := range modes {
 		for _, tc := range negShells {
-			if got := Wave3PropRestIRRunHTML(m, tc.html, tc.url, ""); got != nil {
+			if got := PropRestIRRunHTML(m, tc.html, tc.url, ""); got != nil {
 				t.Fatalf("mode %q leaked on negative shell %q: %+v", m, tc.name, got)
 			}
 		}
@@ -288,29 +288,29 @@ func TestWave3PropRestIRNegativeShellsAcrossAllModes(t *testing.T) {
 	}
 }
 
-func TestWave3PropRestIRNonHijackAndCisionRegressions(t *testing.T) {
+func TestPropRestIRNonHijackAndCisionRegressions(t *testing.T) {
 	// Finding 1: company-newsrooms MUST NOT hijack articles containing "decision", "precision", etc.
 	for _, word := range []string{"decision", "precision", "incision"} {
 		articleHTML := `<!doctype html><html><head><title>Editorial on ` + word + `</title><script type="application/ld+json">{"@type":"Article","headline":"Making a ` + word + `"}</script></head><body><article><h1>Making a ` + word + `</h1><p>Thoughtful analysis on ` + word + ` making in engineering.</p></article></body></html>`
-		if got := Wave3PropRestIRRunHTML("company_newsrooms_html", articleHTML, "https://blog.example.org/post", ""); got != nil {
+		if got := PropRestIRRunHTML("company_newsrooms_html", articleHTML, "https://blog.example.org/post", ""); got != nil {
 			t.Fatalf("company-newsrooms hijacked unrelated article containing %q: %+v", word, got)
 		}
 	}
 	// Positive Cision newsroom MUST still match via Cision-specific markers or host
 	cisionHTML := `<!doctype html><html><head><title>Newsroom | Tietoevry</title><meta name="generator" content="Powered by Cision"></head><body><div class="cision-article"><h2><a href="/release/1">Tietoevry Reports Q3</a></h2><p>Strong cloud revenue growth.</p></div></body></html>`
-	if got := Wave3PropRestIRRunHTML("company_newsrooms_html", cisionHTML, "https://news.cision.com/tietoevry", ""); got == nil || got.ExtractorID != "company-newsrooms" {
+	if got := PropRestIRRunHTML("company_newsrooms_html", cisionHTML, "https://news.cision.com/tietoevry", ""); got == nil || got.ExtractorID != "company-newsrooms" {
 		t.Fatalf("company-newsrooms Cision positive failed: %+v", got)
 	}
 
 	// Finding 2: ir-portal-pack MUST NOT hijack corporate pages mentioning "corporation" and "press-releases"
 	corpHTML := `<!doctype html><html><head><title>About Acme Corporation</title><script type="application/ld+json">{"@type":"Organization","name":"Acme Corporation"}</script></head><body><nav><a href="/press-releases">Press Releases</a></nav><article><h1>About Acme Corporation</h1><p>Founded in 1980.</p></article></body></html>`
-	if got := Wave3PropRestIRRunHTML("ir_portal_pack_html", corpHTML, "https://www.acme.example.com/about", ""); got != nil {
+	if got := PropRestIRRunHTML("ir_portal_pack_html", corpHTML, "https://www.acme.example.com/about", ""); got != nil {
 		t.Fatalf("ir-portal-pack hijacked generic corporation + press-releases page: %+v", got)
 	}
 
 	// Finding 3: idx-broker-showcase MUST NOT hijack standalone RealEstateAgent or Product JSON-LD without IDX/MLS markers
 	standaloneAgentHTML := `<!doctype html><html><head><title>Jane Doe Realty</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"RealEstateAgent","name":"Jane Doe Realty","telephone":"(555) 123-4567","address":{"@type":"PostalAddress","streetAddress":"100 Main St","addressLocality":"Austin","addressRegion":"TX"}}</script></head><body><h1>Jane Doe Realty</h1></body></html>`
-	if got := Wave3PropRestIRRunHTML("idx_broker_showcase_html", standaloneAgentHTML, "https://janedoerealty.example.com/", ""); got != nil {
+	if got := PropRestIRRunHTML("idx_broker_showcase_html", standaloneAgentHTML, "https://janedoerealty.example.com/", ""); got != nil {
 		t.Fatalf("idx-broker-showcase hijacked standalone RealEstateAgent without IDX markers: %+v", got)
 	}
 	// Standalone RealEstateAgent MUST resolve cleanly to schema-localbusiness
@@ -319,24 +319,24 @@ func TestWave3PropRestIRNonHijackAndCisionRegressions(t *testing.T) {
 	}
 }
 
-func TestWave3PropRestIRM7ProwlyAndCisionCards(t *testing.T) {
+func TestPropRestIRProwlyAndCisionCards(t *testing.T) {
 	// 1. Prowly newsroom with <h5 class="header-font pr-story__header"> inside .pr-story (residence.prowly.com)
 	prowlyHTML := `<!doctype html><html><head><title>Residence Newsroom</title></head><body><div class="pr-story"><a href="/301-spring-collection"><h5 class="header-font pr-story__header">Residence Launches Spring Collection</h5></a><p class="pr-story-lead">Architectural lighting debuts in Stockholm.</p></div></body></html>`
-	pRes := Wave3PropRestIRRunHTML("company_newsrooms_html", prowlyHTML, "https://residence.prowly.com/", "company-newsrooms")
+	pRes := PropRestIRRunHTML("company_newsrooms_html", prowlyHTML, "https://residence.prowly.com/", "company-newsrooms")
 	if pRes == nil || pRes.ExtractorID != "company-newsrooms" || len(pRes.Records) != 1 || !strings.Contains(pRes.Markdown, "Residence Launches Spring Collection") || !strings.Contains(pRes.Markdown, "https://residence.prowly.com/301-spring-collection") {
 		t.Fatalf("company-newsrooms Prowly .pr-story__header/h5 failed: %+v", pRes)
 	}
 
 	// 2. Cision newsroom with .container-card / .card-information (news.cision.com/tietoevry)
 	cisionCardHTML := `<!doctype html><html><head><title>Tietoevry Newsroom</title></head><body><div class="container-card"><div class="card-information"><h3><a href="/tietoevry/r/tietoevry-q4-report,c4100001">Tietoevry Publishes Q4 Interim Report</a></h3><time>2025-02-14</time><p>Cloud engineering revenue grew 12 percent.</p></div></div></body></html>`
-	cRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cisionCardHTML, "https://news.cision.com/tietoevry", "company-newsrooms")
+	cRes := PropRestIRRunHTML("company_newsrooms_html", cisionCardHTML, "https://news.cision.com/tietoevry", "company-newsrooms")
 	if cRes == nil || cRes.ExtractorID != "company-newsrooms" || len(cRes.Records) != 1 || !strings.Contains(cRes.Markdown, "Tietoevry Publishes Q4 Interim Report") || !strings.Contains(cRes.Markdown, "2025-02-14") {
 		t.Fatalf("company-newsrooms Cision .container-card/.card-information failed: %+v", cRes)
 	}
 
 	// 3. Cision standalone .card-information fallback
 	cisionInfoOnlyHTML := `<!doctype html><html><head><title>Tietoevry Newsroom</title></head><body><div class="card-information"><h4><a href="/tietoevry/r/ai-platform,c4100002">Tietoevry Launches AI Platform</a></h4><p>Enterprise AI governance update.</p></div></body></html>`
-	ciRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cisionInfoOnlyHTML, "https://news.cision.com/tietoevry", "company-newsrooms")
+	ciRes := PropRestIRRunHTML("company_newsrooms_html", cisionInfoOnlyHTML, "https://news.cision.com/tietoevry", "company-newsrooms")
 	if ciRes == nil || len(ciRes.Records) != 1 || !strings.Contains(ciRes.Markdown, "Tietoevry Launches AI Platform") {
 		t.Fatalf("company-newsrooms standalone .card-information failed: %+v", ciRes)
 	}
@@ -344,11 +344,11 @@ func TestWave3PropRestIRM7ProwlyAndCisionCards(t *testing.T) {
 	// 4. Cision SSR newsroom with passive Cloudflare challenge-platform JS detection script + real cards MUST succeed;
 	// small <16KB challenge-platform shell without body markers MUST still be rejected.
 	cisionWithCF := `<!doctype html><html><head><title>Tietoevry Newsroom</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><h1>Tietoevry Newsroom</h1><div class="container-card"><div class="card-information"><h3><a href="/tietoevry/r/q1,c4100003">Tietoevry Announces Q1 Results</a></h3><time>2026-04-22</time><p>Strong digital engineering performance.</p></div></div></body></html>`
-	if cfRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cisionWithCF, "https://news.cision.com/tietoevry", "company-newsrooms"); cfRes == nil || len(cfRes.Records) != 1 {
+	if cfRes := PropRestIRRunHTML("company_newsrooms_html", cisionWithCF, "https://news.cision.com/tietoevry", "company-newsrooms"); cfRes == nil || len(cfRes.Records) != 1 {
 		t.Fatalf("company-newsrooms must allow valid Cision SSR page with passive challenge-platform script, got: %+v", cfRes)
 	}
 	cfNeg := `<!doctype html><html><head><title>Security Check</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><div id="cf"></div></body></html>`
-	if cfNegRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cfNeg, "https://news.cision.com/tietoevry", "company-newsrooms"); cfNegRes != nil {
+	if cfNegRes := PropRestIRRunHTML("company_newsrooms_html", cfNeg, "https://news.cision.com/tietoevry", "company-newsrooms"); cfNegRes != nil {
 		t.Fatalf("company-newsrooms must reject small challenge-platform shell without body markers, got: %+v", cfNegRes)
 	}
 }

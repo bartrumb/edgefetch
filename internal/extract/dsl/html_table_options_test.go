@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-func TestBatch41HTMLTableAllTablesAndSlidingPairs(t *testing.T) {
+func TestHTMLTableAllTablesAndSlidingPairs(t *testing.T) {
 	htmlBody := `<!doctype html><html><body>
 		<table class="banner"><tr><td>Navigation</td></tr></table>
 		<table class="summary">
@@ -60,7 +60,7 @@ func TestBatch41HTMLTableAllTablesAndSlidingPairs(t *testing.T) {
 	}
 }
 
-func FuzzBatch41HTMLTableAllTablesAndSlidingPairs(f *testing.F) {
+func FuzzHTMLTableAllTablesAndSlidingPairs(f *testing.F) {
 	f.Add(`<table><tr><td></td><th>Key A:</th><td>Val 1</td></tr></table><table><tr><th>Key B:</th><td>Val 2</td></tr></table>`)
 	f.Add(`<table><tr><td><table><tr><th>Nested:</th><td>Inner</td></tr></table></td></tr></table>`)
 	f.Add(`<table><tr><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td></tr></table>`)

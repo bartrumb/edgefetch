@@ -7,33 +7,33 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-func TestWave2aCommerceFormatters(t *testing.T) {
+func TestCommerceModeFormatters(t *testing.T) {
 	// 1. VTEX
-	vtexDoc := FormatWave2aCommerceMode("vtex_product", `[{"productId":"1001","productName":"Alpine Carbon Gravel","brand":"AlpineWorks","items":[{"itemId":"VTEX-1","nameComplete":"Alpine Carbon M","sellers":[{"commertialOffer":{"Price":2899.0,"AvailableQuantity":5}}]}]}]`, "https://store.example.com/alpine/p")
+	vtexDoc := FormatCommerceMode("vtex_product", `[{"productId":"1001","productName":"Alpine Carbon Gravel","brand":"AlpineWorks","items":[{"itemId":"VTEX-1","nameComplete":"Alpine Carbon M","sellers":[{"commertialOffer":{"Price":2899.0,"AvailableQuantity":5}}]}]}]`, "https://store.example.com/alpine/p")
 	if vtexDoc == nil || vtexDoc.Title != "Alpine Carbon Gravel" || len(vtexDoc.Records) != 1 || !strings.Contains(vtexDoc.Markdown, "VTEX-1") {
 		t.Fatalf("vtex_product failed: %+v", vtexDoc)
 	}
 
 	// 2. SAP Commerce OCC
-	sapDoc := FormatWave2aCommerceMode("sap_occ_product", `{"code":"SAP-2002","name":"Torque Wrench Pro","manufacturer":"PrecisionMech","price":{"value":349.5,"currencyIso":"USD"},"stock":{"stockLevelStatus":"inStock"}}`, "https://store.example.com/occ/v2/electronics/products/SAP-2002")
+	sapDoc := FormatCommerceMode("sap_occ_product", `{"code":"SAP-2002","name":"Torque Wrench Pro","manufacturer":"PrecisionMech","price":{"value":349.5,"currencyIso":"USD"},"stock":{"stockLevelStatus":"inStock"}}`, "https://store.example.com/occ/v2/electronics/products/SAP-2002")
 	if sapDoc == nil || !strings.Contains(sapDoc.Markdown, "SAP-2002") || len(sapDoc.Records) != 1 {
 		t.Fatalf("sap_occ_product failed: %+v", sapDoc)
 	}
 
 	// 3. Oracle Commerce
-	oraDoc := FormatWave2aCommerceMode("oracle_commerce_product", `{"id":"OCC-3003","displayName":"Rack Cabinet 42U","brand":"RackVault","listPrice":1240.0}`, "https://store.example.com/ccstore/v1/products/OCC-3003")
+	oraDoc := FormatCommerceMode("oracle_commerce_product", `{"id":"OCC-3003","displayName":"Rack Cabinet 42U","brand":"RackVault","listPrice":1240.0}`, "https://store.example.com/ccstore/v1/products/OCC-3003")
 	if oraDoc == nil || !strings.Contains(oraDoc.Markdown, "RackVault") || len(oraDoc.Records) != 1 {
 		t.Fatalf("oracle_commerce_product failed: %+v", oraDoc)
 	}
 
 	// 4. HCL WebSphere Commerce
-	hclDoc := FormatWave2aCommerceMode("hcl_wcs_product", `{"catalogEntryView":[{"partNumber":"WCS-4004","name":"Hydraulic Floor Jack","manufacturer":"ShopLift","price":[{"usage":"Offer","value":"219.99","currency":"USD"}]}]}`, "https://store.example.com/wcs/resources/store/10151/productview/byPartNumber/WCS-4004")
+	hclDoc := FormatCommerceMode("hcl_wcs_product", `{"catalogEntryView":[{"partNumber":"WCS-4004","name":"Hydraulic Floor Jack","manufacturer":"ShopLift","price":[{"usage":"Offer","value":"219.99","currency":"USD"}]}]}`, "https://store.example.com/wcs/resources/store/10151/productview/byPartNumber/WCS-4004")
 	if hclDoc == nil || !strings.Contains(hclDoc.Markdown, "WCS-4004") || len(hclDoc.Records) != 1 {
 		t.Fatalf("hcl_wcs_product failed: %+v", hclDoc)
 	}
 
 	// 5. Lightspeed eCom
-	lsDoc := FormatWave2aCommerceMode("lightspeed_ecom_json", `{"product":{"id":5005,"code":"LS-5005","title":"Merino Jersey","brand":{"title":"NorthTrail"},"price":{"price":165.0}}}`, "https://store.example.com/jersey.html?format=json")
+	lsDoc := FormatCommerceMode("lightspeed_ecom_json", `{"product":{"id":5005,"code":"LS-5005","title":"Merino Jersey","brand":{"title":"NorthTrail"},"price":{"price":165.0}}}`, "https://store.example.com/jersey.html?format=json")
 	if lsDoc == nil || !strings.Contains(lsDoc.Markdown, "NorthTrail") || len(lsDoc.Records) != 1 {
 		t.Fatalf("lightspeed_ecom_json failed: %+v", lsDoc)
 	}
@@ -58,7 +58,7 @@ func TestSmartEtailingHTMLAndNegativeGuard(t *testing.T) {
 	}
 }
 
-func TestWave2aCommerceHTMLFalsePositiveGuards(t *testing.T) {
+func TestCommerceHTMLFalsePositiveGuards(t *testing.T) {
 	// 1. hcl_wcs_html: Win32 WC_NO_BEST_FIT_CHARS & WooCommerce WC_Cart must NOT match or wipe prose
 	win32HTML := `<!doctype html><html><body><main><h1>Win32 WideCharToMultiByte Flags</h1><p>Use <code>WC_NO_BEST_FIT_CHARS</code> when converting legacy code pages.</p></main></body></html>`
 	win32Doc := extract.ExtractHTMLDocumentFull(win32HTML, extract.FullExtractOptions{BaseURL: "https://devdocs.example.com/win32/wc", OnlyMainContent: true})
@@ -158,7 +158,7 @@ func TestWave2aCommerceHTMLFalsePositiveGuards(t *testing.T) {
 	}
 }
 
-func TestWave2aCommerceRules1_4_5_6(t *testing.T) {
+func TestOracleCommerceAttributesAndPriceFallbacks(t *testing.T) {
 	// 1. Oracle Commerce: 1-element []any attributes + records[0].attributes + listPrices fallback + childSKUs
 	oracleNested := `{
 		"records": [{

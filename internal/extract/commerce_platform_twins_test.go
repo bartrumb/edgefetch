@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestWave2bCommerceRoutingCollisionsAndPlatformTwins(t *testing.T) {
+func TestCommerceRoutingCollisionsAndPlatformTwins(t *testing.T) {
 	// 1. CRITICAL COLLISION GUARD: big-cartel sorts before shopify, MUST NOT steal custom-domain Shopify `/products.json`!
 	for _, shopifyURL := range []string{
 		"https://allbirds.myshopify.com/products.json?limit=30&page=1",

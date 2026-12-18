@@ -11,21 +11,21 @@ import (
 )
 
 const (
-	wave3DevMaxJSONBytes = maxSiteJSONBytes
-	wave3DevMaxTextBytes = 4 * 1024 * 1024
-	wave3DevMaxRecords   = 25
+	devInfraMaxJSONBytes = maxSiteJSONBytes
+	devInfraMaxTextBytes = 4 * 1024 * 1024
+	devInfraMaxRecords   = 25
 )
 
 var (
-	wave3DevFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3DevMaxRecords}
+	devInfraFinalizeOpts = finalizeDocOpts{MaxRecords: devInfraMaxRecords}
 )
 
-// registerBuiltinHTMLModesWave3DevInfra registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3DevInfra() {
-	registerWave3DevInfraHTMLModes()
+// registerBuiltinHTMLModesDevInfra registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesDevInfra() {
+	registerDevInfraHTMLModes()
 }
 
-func registerWave3DevInfraHTMLModes() {
+func registerDevInfraHTMLModes() {
 	for _, mode := range []string{
 		"bitbucket_html",
 		"sourceforge_launchpad_html",
@@ -39,17 +39,17 @@ func registerWave3DevInfraHTMLModes() {
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3DevInfraRunHTML(m, rawHTML, baseURL, extractorID)
+			return DevInfraRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}
 }
 
-// IsWave3DevInfraJSONMode reports whether mode is handled by Category N JSON formatters.
-func IsWave3DevInfraJSONMode(mode string) bool {
-	return isWave3DevInfraJSONMode(mode)
+// IsDevInfraJSONMode reports whether mode is handled by Category N JSON formatters.
+func IsDevInfraJSONMode(mode string) bool {
+	return isDevInfraJSONMode(mode)
 }
 
-func isWave3DevInfraJSONMode(mode string) bool {
+func isDevInfraJSONMode(mode string) bool {
 	switch mode {
 	case "jira_public_json",
 		"wordpress_plugin_json",
@@ -66,12 +66,12 @@ func isWave3DevInfraJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3DevInfraTextMode reports whether mode is handled by Category N text/streaming formatters (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`, `web_compat_json`).
-func IsWave3DevInfraTextMode(mode string) bool {
-	return isWave3DevInfraTextMode(mode)
+// IsDevInfraTextMode reports whether mode is handled by Category N text/streaming formatters (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`, `web_compat_json`).
+func IsDevInfraTextMode(mode string) bool {
+	return isDevInfraTextMode(mode)
 }
 
-func isWave3DevInfraTextMode(mode string) bool {
+func isDevInfraTextMode(mode string) bool {
 	switch mode {
 	case "gerrit_json",
 		"apis_guru_list_bounded",
@@ -83,7 +83,7 @@ func isWave3DevInfraTextMode(mode string) bool {
 	}
 }
 
-func wave3DevDefaultExtractorID(mode string) string {
+func devInfraDefaultExtractorID(mode string) string {
 	switch mode {
 	case "bitbucket_html":
 		return "bitbucket-cloud"
@@ -118,27 +118,27 @@ func wave3DevDefaultExtractorID(mode string) string {
 	}
 }
 
-// Wave3DevInfraRunHTML executes a Category N HTML extractor and returns DeclarativePostFetchResult.
-func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+// DevInfraRunHTML executes a Category N HTML extractor and returns DeclarativePostFetchResult.
+func DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
 	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html", "bundle_packagephobia_html",
 		"bugzilla_html", "vscode_marketplace_html", "chrome_web_store_html", "puppet_forge_html":
 		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
 		if extractorID == "" {
-			extractorID = wave3DevDefaultExtractorID(mode)
+			extractorID = devInfraDefaultExtractorID(mode)
 		}
-		return dispatchLegacyHTMLModeToDSLV2(wave3DevDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
+		return dispatchLegacyHTMLModeToDSLV2(devInfraDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
 	}
 	return nil
 }
 
-// FormatWave3DevInfraJSONDoc formats a Category N JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3DevInfraJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return formatWave3DevInfraJSON(mode, raw, params, origURL)
+// FormatDevInfraJSONDoc formats a Category N JSON twin payload into DeclarativeFormattedDoc.
+func FormatDevInfraJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return formatDevInfraJSON(mode, raw, params, origURL)
 }
 
-func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !isWave3DevInfraJSONMode(mode) || len(raw) == 0 || len(raw) > wave3DevMaxJSONBytes {
+func formatDevInfraJSON(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !isDevInfraJSONMode(mode) || len(raw) == 0 || len(raw) > devInfraMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -179,17 +179,17 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	return nil, false
 }
 
-// FormatWave3DevInfraTextDoc formats a Category N text/streaming twin payload (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`).
-func FormatWave3DevInfraTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return formatWave3DevInfraText(mode, rawBody, params, origURL)
+// FormatDevInfraTextDoc formats a Category N text/streaming twin payload (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`).
+func FormatDevInfraTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return formatDevInfraText(mode, rawBody, params, origURL)
 }
 
-func formatWave3DevInfraText(mode, rawBody string, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !isWave3DevInfraTextMode(mode) || len(rawBody) == 0 {
+func formatDevInfraText(mode, rawBody string, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !isDevInfraTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
-	if len(rawBody) > wave3DevMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3DevMaxTextBytes)
+	if len(rawBody) > devInfraMaxTextBytes {
+		rawBody = truncateUTF8SafeFullDocGo(rawBody, devInfraMaxTextBytes)
 	}
 
 	if mode == "gerrit_json" {
@@ -201,22 +201,22 @@ func formatWave3DevInfraText(mode, rawBody string, _ map[string]string, origURL 
 	var handled bool
 	switch mode {
 	case "apis_guru_list_bounded":
-		doc, handled = wave3DevFormatAPIsGuruListBounded(rawBody, origURL)
+		doc, handled = devInfraFormatAPIsGuruListBounded(rawBody, origURL)
 	case "web_compat_bounded", "web_compat_json":
-		doc, handled = wave3DevFormatWebCompatText(rawBody, origURL)
+		doc, handled = devInfraFormatWebCompatText(rawBody, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave3DevFinalizeOpts), true
+	return commonFinalizeDoc(doc, devInfraFinalizeOpts), true
 }
 
 // ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
 
-func wave3DevIntPtr(n int) *int    { return &n }
-func wave3DevBoolPtr(b bool) *bool { return &b }
+func devInfraIntPtr(n int) *int    { return &n }
+func devInfraBoolPtr(b bool) *bool { return &b }
 
-func wave3DevStringVal(v any) string {
+func devInfraStringVal(v any) string {
 	switch tv := v.(type) {
 	case string:
 		return strings.TrimSpace(tv)
@@ -244,11 +244,11 @@ func wave3DevStringVal(v any) string {
 	}
 }
 
-func wave3DevPlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(wave3DevStringVal(v), maxLen)
+func devInfraPlain(v any, maxLen int) string {
+	return SanitizeSchemaPlainField(devInfraStringVal(v), maxLen)
 }
 
-func wave3DevFirstNonEmpty(vals ...string) string {
+func devInfraFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
@@ -257,7 +257,7 @@ func wave3DevFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave3DevAddLink(links *[]string, seen map[string]bool, raw, base string) {
+func devInfraAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	u := SanitizeSchemaHTTPSURL(raw, base)
 	if u != "" && !seen[u] {
 		seen[u] = true
@@ -265,7 +265,7 @@ func wave3DevAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	}
 }
 
-func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
+func devInfraNestedMap(obj map[string]any, keys ...string) map[string]any {
 	cur := obj
 	for _, k := range keys {
 		if cur == nil {
@@ -290,7 +290,7 @@ func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 
 // ── #336 Ansible Galaxy & Puppet Forge ───────────────────────────────────────────────────────────
 
-func wave3DevSkipJSONValue(dec *json.Decoder) error {
+func devInfraSkipJSONValue(dec *json.Decoder) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
@@ -318,8 +318,8 @@ func wave3DevSkipJSONValue(dec *json.Decoder) error {
 
 // ── #337 APIs.guru (metrics.json, <provider>.json & bounded Range list.json) ─────────────────────
 
-// wave3DevFormatAPIsGuruListBounded scans Range-truncated list.json linearly up to 25 complete top-level provider entries.
-func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+// devInfraFormatAPIsGuruListBounded scans Range-truncated list.json linearly up to 25 complete top-level provider entries.
+func devInfraFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	s := strings.TrimSpace(strings.TrimPrefix(rawBody, "\xEF\xBB\xBF"))
 	if len(s) < 2 || s[0] != '{' {
 		return nil, false
@@ -360,7 +360,7 @@ func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 		return "", n, false
 	}
 
-	for i < n && len(recs) < wave3DevMaxRecords {
+	for i < n && len(recs) < devInfraMaxRecords {
 		skipWS()
 		if i >= n || s[i] == '}' {
 			break
@@ -430,12 +430,12 @@ func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 		if !okMap {
 			continue
 		}
-		preferred := wave3DevPlain(entry["preferred"], 48)
+		preferred := devInfraPlain(entry["preferred"], 48)
 		var apiTitle, swURL string
-		if versMap := wave3DevNestedMap(entry, "versions"); versMap != nil {
+		if versMap := devInfraNestedMap(entry, "versions"); versMap != nil {
 			var vObj map[string]any
 			if preferred != "" {
-				vObj = wave3DevNestedMap(versMap, preferred)
+				vObj = devInfraNestedMap(versMap, preferred)
 			}
 			if vObj == nil {
 				for _, rv := range versMap {
@@ -446,18 +446,18 @@ func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 				}
 			}
 			if vObj != nil {
-				if info := wave3DevNestedMap(vObj, "info"); info != nil {
-					apiTitle = wave3DevPlain(info["title"], 140)
+				if info := devInfraNestedMap(vObj, "info"); info != nil {
+					apiTitle = devInfraPlain(info["title"], 140)
 				}
-				swURL = SanitizeSchemaHTTPSURL(wave3DevStringVal(vObj["swaggerUrl"]), origURL)
-				wave3DevAddLink(&links, seen, swURL, origURL)
+				swURL = SanitizeSchemaHTTPSURL(devInfraStringVal(vObj["swaggerUrl"]), origURL)
+				devInfraAddLink(&links, seen, swURL, origURL)
 			}
 		}
-		apiTitle = wave3DevFirstNonEmpty(apiTitle, apiKey)
+		apiTitle = devInfraFirstNonEmpty(apiTitle, apiKey)
 		rows = append(rows, []string{
 			escapeDeclMarkdownBrackets(apiKey),
 			escapeDeclMarkdownBrackets(apiTitle),
-			wave3DevFirstNonEmpty(preferred, "-"),
+			devInfraFirstNonEmpty(preferred, "-"),
 		})
 		rec := map[string]any{"apiKey": apiKey, "title": apiTitle, "preferred": preferred}
 		if swURL != "" {
@@ -475,8 +475,8 @@ func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 			return &DeclarativeFormattedDoc{
 				Title:     title,
 				Markdown:  md,
-				Returned:  wave3DevIntPtr(0),
-				Truncated: wave3DevBoolPtr(true),
+				Returned:  devInfraIntPtr(0),
+				Truncated: devInfraBoolPtr(true),
 			}, true
 		}
 		return nil, false
@@ -493,15 +493,15 @@ func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 		Markdown:   md,
 		Links:      links,
 		Records:    recs,
-		Returned:   wave3DevIntPtr(len(recs)),
-		Truncated:  wave3DevBoolPtr(isTruncated),
+		Returned:   devInfraIntPtr(len(recs)),
+		Truncated:  devInfraBoolPtr(isTruncated),
 		NextCursor: nextCur,
 	}, true
 }
 
 // ── #339 Web Compatibility Data (webstatus.dev, MDN BCD, CanIUse JSON, web-features, caniuse HTML) ─
 
-func wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+func devInfraFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\xEF\xBB\xBF"))
 	if len(trimmed) < 2 || trimmed[0] != '{' {
 		return nil, false
@@ -541,7 +541,7 @@ func wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormatted
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			if s := wave3DevStringVal(v); s != "" {
+			if s := devInfraStringVal(v); s != "" {
 				sawTopError = true
 			}
 		case "browsers":
@@ -576,7 +576,7 @@ func wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormatted
 				goto doneStream
 			}
 			for dec.More() {
-				if len(recs) >= wave3DevMaxRecords {
+				if len(recs) >= devInfraMaxRecords {
 					sawMoreFeatures = true
 					goto doneStream
 				}
@@ -597,13 +597,13 @@ func wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormatted
 				if fm == nil {
 					continue
 				}
-				fname := wave3DevFirstNonEmpty(wave3DevPlain(fm["name"], 120), fk)
+				fname := devInfraFirstNonEmpty(devInfraPlain(fm["name"], 120), fk)
 				var baseStr string
-				if st := wave3DevNestedMap(fm, "status"); st != nil {
-					baseStr = wave3DevPlain(st["baseline"], 32)
+				if st := devInfraNestedMap(fm, "status"); st != nil {
+					baseStr = devInfraPlain(st["baseline"], 32)
 				}
-				desc := wave3DevFirstNonEmpty(wave3DevPlain(fm["description"], 160), "-")
-				rows = append(rows, []string{fk, escapeDeclMarkdownBrackets(fname), wave3DevFirstNonEmpty(baseStr, "-"), escapeDeclMarkdownBrackets(desc)})
+				desc := devInfraFirstNonEmpty(devInfraPlain(fm["description"], 160), "-")
+				rows = append(rows, []string{fk, escapeDeclMarkdownBrackets(fname), devInfraFirstNonEmpty(baseStr, "-"), escapeDeclMarkdownBrackets(desc)})
 				recs = append(recs, map[string]any{"featureId": fk, "name": fname, "baseline": baseStr})
 			}
 			// Consumed all features in the object; try reading closing '}'.
@@ -614,7 +614,7 @@ func wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormatted
 			}
 			goto doneStream
 		default:
-			if wave3DevSkipJSONValue(dec) != nil {
+			if devInfraSkipJSONValue(dec) != nil {
 				goto doneStream
 			}
 		}
@@ -654,8 +654,8 @@ doneStream:
 			Title:     title,
 			Markdown:  md.String(),
 			Records:   recs,
-			Returned:  wave3DevIntPtr(len(recs)),
-			Truncated: wave3DevBoolPtr(sawMoreFeatures),
+			Returned:  devInfraIntPtr(len(recs)),
+			Truncated: devInfraBoolPtr(sawMoreFeatures),
 		}
 		if sawMoreFeatures {
 			doc.NextCursor = strconv.Itoa(len(recs))
@@ -664,7 +664,7 @@ doneStream:
 	}
 
 	// Non-`features` web-compat payloads (`api.webstatus.dev`, `caniuse`, `@mdn/browser-compat-data`) when complete JSON.
-	if len(trimmed) <= wave3DevMaxJSONBytes {
+	if len(trimmed) <= devInfraMaxJSONBytes {
 		return formatAdapterDSLV2AnyRouteJSON("web-compat-data", []byte(trimmed), origURL)
 	}
 	return nil, false

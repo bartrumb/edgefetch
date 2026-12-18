@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	phase2CompanyRPC = handleCompanyRPC
+	companyRPC = handleCompanyRPC
 }
 
 // handleCompanyRPC exposes internal/company to the Worker. The hub only orchestrates fetches:

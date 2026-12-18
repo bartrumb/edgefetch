@@ -10,11 +10,11 @@ import (
 )
 
 func init() {
-	phase2JobsRPC = handlePhase2JobsRPC
-	phase2JobsRawRPC = handlePhase2JobsRawRPC
+	jobsRPC = handleJobsRPC
+	jobsRawRPC = handleJobsRawRPC
 }
 
-func handlePhase2JobsRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
+func handleJobsRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
 	case "jobs_inspect_jsonld":
 		return jobs.InspectRawJobPostingJSONLDLinear(rawStr), true, nil
@@ -141,7 +141,7 @@ func handlePhase2JobsRawRPC(op string, meta json.RawMessage, rawStr string) (any
 	}
 }
 
-func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) {
+func handleJobsRPC(op string, payload json.RawMessage) (any, bool, error) {
 	if !strings.HasPrefix(op, "jobs_") {
 		return nil, false, nil
 	}

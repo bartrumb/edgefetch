@@ -74,9 +74,9 @@ func dispatchLegacyHTMLModeToDSLV2Route(adapterID string, routeIdx int, rawHTML,
 	return nil
 }
 
-// registerBuiltinHTMLModesBatch51 registers the cycling, status page and public catalog modes that moved to dslV2 routes
+// registerBuiltinHTMLModesCyclingStatusCatalogs registers the cycling, status page and public catalog modes that moved to dslV2 routes
 // in DSL v2 batch 51; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesBatch51() {
+func registerBuiltinHTMLModesCyclingStatusCatalogs() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"specialized_html":          "specialized",
 		"outdoor_retail_specs_html": "outdoor-retail-specs",
@@ -95,18 +95,18 @@ func registerBuiltinHTMLModesBatch51() {
 	})
 }
 
-// registerBuiltinHTMLModesBatch55 registers the Bosch eBike help mode that moved to a dslV2 route in DSL v2 batch 55;
+// registerBuiltinHTMLModesBoschHelp registers the Bosch eBike help mode that moved to a dslV2 route in DSL v2 batch 55;
 // called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesBatch55() {
+func registerBuiltinHTMLModesBoschHelp() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"bosch_help_html": "bosch-ebike-help",
 	})
 }
 
-// registerBuiltinHTMLModesBatch54 registers the changelog, Reddit, sports and job board modes that moved to dslV2 routes
+// registerBuiltinHTMLModesChangelogSportsJobs registers the changelog, Reddit, sports and job board modes that moved to dslV2 routes
 // in DSL v2 batch 54; called once by ensureBuiltinHTMLModesRegistered. The other modes of that batch stay in the tables
 // of their own files.
-func registerBuiltinHTMLModesBatch54() {
+func registerBuiltinHTMLModesChangelogSportsJobs() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"changelog_roadmap_html": "changelog-roadmap-pack",
 		"reddit_shreddit":        "reddit-thread",
@@ -115,10 +115,10 @@ func registerBuiltinHTMLModesBatch54() {
 	})
 }
 
-// registerBuiltinHTMLModesBatch53 registers the forum, gist, news, directory and court modes that moved to dslV2 routes in
+// registerBuiltinHTMLModesForumsNewsCourts registers the forum, gist, news, directory and court modes that moved to dslV2 routes in
 // DSL v2 batch 53; called once by ensureBuiltinHTMLModesRegistered. The store and media modes of that batch stay in the
 // tables of their own files.
-func registerBuiltinHTMLModesBatch53() {
+func registerBuiltinHTMLModesForumsNewsCourts() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"xenforo_html":                 "xenforo-thread",
 		"vanilla_forums_html":          "vanilla-forums",
@@ -133,9 +133,9 @@ func registerBuiltinHTMLModesBatch53() {
 	})
 }
 
-// registerBuiltinHTMLModesBatch52 registers the help center, schema.org and big-box retail modes that moved to dslV2
+// registerBuiltinHTMLModesHelpCentersBigBoxRetail registers the help center, schema.org and big-box retail modes that moved to dslV2
 // routes in DSL v2 batch 52; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesBatch52() {
+func registerBuiltinHTMLModesHelpCentersBigBoxRetail() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"costco_sams_club_html":     "costco-sams-club",
 		"target_html":               "target",

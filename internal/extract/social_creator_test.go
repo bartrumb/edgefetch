@@ -12,7 +12,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func wave3SocialResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+func socialResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
 	t.Helper()
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -23,7 +23,7 @@ func wave3SocialResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, raw
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
+func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 	catTIDs := []string{
 		"youtube-data-api",
 		"threads-api",
@@ -116,7 +116,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=PL123",
 		"https://www.googleapis.com/youtube/v3/search?part=snippet&q=go",
 	} {
-		tm, ok := wave3SocialResolveManifest(t, yt, goodYT)
+		tm, ok := socialResolveManifest(t, yt, goodYT)
 		// DSL v2 batch 31: youtube-data-api inherits the manifest's pure-data dslV2 spec instead of legacy/youtube_data_api_json.
 		if !ok || tm == nil || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 			t.Fatalf("youtube-data-api failed to match %s: ok=%v tm=%+v", goodYT, ok, tm)
@@ -132,27 +132,27 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://www.googleapis.com/drive/v3/files",
 		"https://console.cloud.google.com/",
 	} {
-		if tm, ok := wave3SocialResolveManifest(t, yt, badYT); ok || tm != nil {
+		if tm, ok := socialResolveManifest(t, yt, badYT); ok || tm != nil {
 			t.Fatalf("youtube-data-api must NOT match %s: %+v", badYT, tm)
 		}
 	}
 
 	// #394 threads-api: graph.threads.net /v1.0/ (key) + threads.net/threads.com HTML
 	th := byID["threads-api"]
-	if tm, ok := wave3SocialResolveManifest(t, th, "https://graph.threads.net/v1.0/me?fields=id,username"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
+	if tm, ok := socialResolveManifest(t, th, "https://graph.threads.net/v1.0/me?fields=id,username"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("threads-api graph route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SocialResolveManifest(t, th, "https://www.threads.net/@threads"); ok || tm != nil {
+	if tm, ok := socialResolveManifest(t, th, "https://www.threads.net/@threads"); ok || tm != nil {
 		t.Fatalf("threads.net HTML must not match twin routes")
 	}
 
 	// #395 tumblr: api.tumblr.com + www.tumblr.com ONLY (NO *.tumblr.com), /dashboard excluded
 	// DSL v2 batch 31: tumblr's api.tumblr.com twin route inherits the manifest's pure-data dslV2 spec instead of legacy/tumblr_api_json.
 	tb := byID["tumblr"]
-	if tm, ok := wave3SocialResolveManifest(t, tb, "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
+	if tm, ok := socialResolveManifest(t, tb, "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 		t.Fatalf("tumblr API route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SocialResolveManifest(t, tb, "https://staff.tumblr.com/"); ok || tm != nil {
+	if tm, ok := socialResolveManifest(t, tb, "https://staff.tumblr.com/"); ok || tm != nil {
 		t.Fatalf("tumblr must NOT match PoW *.tumblr.com subdomain")
 	}
 
@@ -161,10 +161,10 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	if !fc.UniversalEngine {
 		t.Fatalf("farcaster-hub must set universalEngine: true")
 	}
-	if tm, ok := wave3SocialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
+	if tm, ok := socialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("farcaster-hub Neynar route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SocialResolveManifest(t, fc, "https://fnames.farcaster.xyz/transfers?fid=3"); !ok || tm.AuthMode != "pub" || tm.route.DSLV2 == nil {
+	if tm, ok := socialResolveManifest(t, fc, "https://fnames.farcaster.xyz/transfers?fid=3"); !ok || tm.AuthMode != "pub" || tm.route.DSLV2 == nil {
 		t.Fatalf("farcaster-hub fnames route failed: ok=%v tm=%+v", ok, tm)
 	}
 	for _, univURL := range []string{
@@ -172,7 +172,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://hub.example-hubble.org/v1/castById?fid=3&hash=0x123",
 		"https://hub.example-hubble.org/v1/userDataByFid?fid=3",
 	} {
-		if tm, ok := wave3SocialResolveManifest(t, fc, univURL); !ok || tm.AuthMode != "pub" || tm.route.DSLV2 == nil {
+		if tm, ok := socialResolveManifest(t, fc, univURL); !ok || tm.AuthMode != "pub" || tm.route.DSLV2 == nil {
 			t.Fatalf("farcaster-hub universal route failed for %s: ok=%v tm=%+v", univURL, ok, tm)
 		}
 	}
@@ -181,7 +181,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://client.farcaster.xyz/v1/castsByFid?fid=3",
 		"https://snapchain.farcaster.xyz/v1/castsByFid?fid=3",
 	} {
-		if tm, ok := wave3SocialResolveManifest(t, fc, badFC); ok || tm != nil {
+		if tm, ok := socialResolveManifest(t, fc, badFC); ok || tm != nil {
 			t.Fatalf("farcaster-hub must exclude %s", badFC)
 		}
 	}
@@ -189,35 +189,35 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	// #397 nostr-relays: relay roots (including with and without trailing slash) -> pure-data dslV2
 	nr := byID["nostr-relays"]
 	for _, relayURL := range []string{"https://nos.lol/", "https://nos.lol", "https://purplepag.es/", "https://relay.primal.net/", "https://relay.damus.io/"} {
-		tm, ok := wave3SocialResolveManifest(t, nr, relayURL)
+		tm, ok := socialResolveManifest(t, nr, relayURL)
 		if !ok || tm == nil || tm.Accept != "application/nostr+json" || (tm.route.DSLV2 == nil && nr.DSLV2 == nil) || tm.ExtractMode() != "" {
 			t.Fatalf("nostr-relays root route failed for %s: ok=%v tm=%+v", relayURL, ok, tm)
 		}
 	}
-	if tm, ok := wave3SocialResolveManifest(t, nr, "https://nos.lol/about"); ok || tm != nil {
+	if tm, ok := socialResolveManifest(t, nr, "https://nos.lol/about"); ok || tm != nil {
 		t.Fatalf("nostr-relays twin route must only match root /, not /about")
 	}
 
 	// #398 product-hunt: POST /v2/api/graphql
 	ph := byID["product-hunt"]
-	if tm, ok := wave3SocialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
+	if tm, ok := socialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("product-hunt GraphQL route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #399 substack-notes-beehiiv: api.beehiiv.com (key) + substack.com htmlRoutes (no /notes/post/*, no *.beehiiv.com)
 	// DSL v2 batch 31: substack-notes-beehiiv's api.beehiiv.com twin route inherits the manifest's pure-data dslV2 spec instead of legacy/beehiiv_api_json.
 	sb := byID["substack-notes-beehiiv"]
-	if tm, ok := wave3SocialResolveManifest(t, sb, "https://api.beehiiv.com/v2/publications/pub_123/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
+	if tm, ok := socialResolveManifest(t, sb, "https://api.beehiiv.com/v2/publications/pub_123/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 		t.Fatalf("substack-notes-beehiiv Beehiiv route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SocialResolveManifest(t, sb, "https://rss.beehiiv.com/feeds/abc.xml"); ok || tm != nil {
+	if tm, ok := socialResolveManifest(t, sb, "https://rss.beehiiv.com/feeds/abc.xml"); ok || tm != nil {
 		t.Fatalf("substack-notes-beehiiv must NOT match rss.beehiiv.com")
 	}
 	if len(sb.HTMLRoutes) != 1 {
 		t.Fatalf("substack-notes-beehiiv must have 1 htmlRoute")
 	}
 	// Verify /notes/post/123 is excluded while /@hamish and /@hamish/note/c-123 match
-	registerWave3SocialCreatorHTMLModes()
+	registerSocialCreatorHTMLModes()
 	ssHTML := `<!doctype html><html><head><title>Hamish | Substack</title><script id="preloads-json" type="application/json">{"publicProfile":{"name":"Hamish","handle":"hamish","bio":"Writing on Substack"},"notes":[{"comment":{"id":"1","name":"Hamish","handle":"hamish","date":"2026-11-22T10:00:00Z","body":"Hello notes"}}]}</script></head><body><h1>Hamish</h1></body></html>`
 	if _, ok := ExtractHTMLOnManifest(sb, ssHTML, "https://substack.com/@hamish", "", nil); !ok {
 		t.Fatalf("substack-notes-beehiiv failed to match /@hamish")
@@ -249,9 +249,9 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	}
 }
 
-func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
-	registerWave3SocialCreatorHTMLModes()
-	RegisterWave3SocialCreatorHTMLModes()
+func TestSocialCreatorJSONAndHTMLModes(t *testing.T) {
+	registerSocialCreatorHTMLModes()
+	RegisterSocialCreatorHTMLModes()
 
 	expectedHTMLModes := []string{
 		"threads_html",
@@ -263,8 +263,8 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 		if getExternalHTMLModeLazy(hm) == nil {
 			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
 		}
-		if !IsWave3SocialCreatorHTMLMode(hm) {
-			t.Fatalf("IsWave3SocialCreatorHTMLMode(%q) = false", hm)
+		if !IsSocialCreatorHTMLMode(hm) {
+			t.Fatalf("IsSocialCreatorHTMLMode(%q) = false", hm)
 		}
 	}
 
@@ -291,32 +291,32 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 		"beehiiv_api_json",
 	}
 	for _, jm := range expectedJSONModes {
-		if !IsWave3SocialCreatorJSONMode(jm) {
-			t.Fatalf("IsWave3SocialCreatorJSONMode(%q) = false", jm)
+		if !IsSocialCreatorJSONMode(jm) {
+			t.Fatalf("IsSocialCreatorJSONMode(%q) = false", jm)
 		}
 	}
 
 	// #393 YouTube channel + search JSON
 	ytSearch := []byte(`{"kind":"youtube#searchListResponse","nextPageToken":"CAUQAA","pageInfo":{"totalResults":100},"items":[{"kind":"youtube#searchResult","id":{"kind":"youtube#video","videoId":"abc123"},"snippet":{"title":"Go WASI Tutorial","channelTitle":"Systems Lab","publishedAt":"2026-10-01T12:00:00Z","description":"Building fast WASI modules."}}]}`)
-	ytRaw, okYT := FormatWave3SocialCreatorJSONMode("youtube_data_api_json", ytSearch, nil, "https://www.googleapis.com/youtube/v3/search?part=snippet&q=wasi")
+	ytRaw, okYT := FormatSocialCreatorJSONMode("youtube_data_api_json", ytSearch, nil, "https://www.googleapis.com/youtube/v3/search?part=snippet&q=wasi")
 	if !okYT || !strings.Contains(ytRaw, "Go WASI Tutorial") || !strings.Contains(ytRaw, "https://www.youtube.com/watch?v=abc123") {
 		t.Fatalf("youtube_data_api_json failed: ok=%v raw=%s", okYT, ytRaw)
 	}
 
 	// #394 Threads list JSON + HTML fallback
 	thList := []byte(`{"data":[{"id":"101","username":"builder","text":"Hello from Threads API","media_type":"TEXT_POST","timestamp":"2026-11-28T10:00:00+0000","permalink":"https://www.threads.net/@builder/post/101"}],"paging":{"cursors":{"after":"CUR2"}}}`)
-	thDoc, okTH := FormatWave3SocialCreatorJSONDoc("threads_api_json", thList, nil, "https://graph.threads.net/v1.0/me/threads")
+	thDoc, okTH := FormatSocialCreatorJSONDoc("threads_api_json", thList, nil, "https://graph.threads.net/v1.0/me/threads")
 	if !okTH || thDoc.NextCursor != "CUR2" || !strings.Contains(thDoc.Markdown, "Hello from Threads API") {
 		t.Fatalf("threads_api_json list failed: ok=%v doc=%+v", okTH, thDoc)
 	}
 	thHTML := `<!doctype html><html><head><title>Builder on Threads</title><meta property="og:title" content="@builder on Threads"><meta property="og:description" content="Sharing notes about open social protocols."></head><body><main><h1>@builder</h1></main></body></html>`
-	if resTH := Wave3SocialCreatorRunHTML("threads_html", thHTML, "https://www.threads.net/@builder", "threads-api"); resTH == nil || !strings.Contains(resTH.Markdown, "Sharing notes about open social protocols.") {
+	if resTH := SocialCreatorRunHTML("threads_html", thHTML, "https://www.threads.net/@builder", "threads-api"); resTH == nil || !strings.Contains(resTH.Markdown, "Sharing notes about open social protocols.") {
 		t.Fatalf("threads_html failed: %+v", resTH)
 	}
 
 	// #395 Tumblr API v2 JSON + PoW HTML rejection
 	tbAPI := []byte(`{"meta":{"status":200,"msg":"OK"},"response":{"blog":{"name":"engineering","title":"Tumblr Engineering","description":"Systems notes"},"total_posts":1,"posts":[{"id_string":"9001","blog_name":"engineering","post_url":"https://www.tumblr.com/engineering/9001/scaling-feeds","type":"text","date":"2026-11-15 10:00:00 GMT","title":"Scaling Feeds","body":"<p>How we partition timeline writes.</p>","note_count":42}]}}`)
-	tbDoc, okTB := FormatWave3SocialCreatorJSONDoc("tumblr_api_json", tbAPI, nil, "https://api.tumblr.com/v2/blog/engineering.tumblr.com/posts")
+	tbDoc, okTB := FormatSocialCreatorJSONDoc("tumblr_api_json", tbAPI, nil, "https://api.tumblr.com/v2/blog/engineering.tumblr.com/posts")
 	if !okTB || !strings.Contains(tbDoc.Markdown, "Scaling Feeds") || !strings.Contains(tbDoc.Markdown, "partition timeline writes") {
 		t.Fatalf("tumblr_api_json failed: ok=%v doc=%+v", okTB, tbDoc)
 	}
@@ -326,18 +326,18 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 
 	// #396 Farcaster Hubble castsByFid (Farcaster epoch timestamp) + farcaster_html
 	fcHubble := []byte(`{"messages":[{"data":{"type":"MESSAGE_TYPE_CAST_ADD","fid":3,"timestamp":120000000,"castAddBody":{"text":"Hello Farcaster Hub!","embeds":[{"url":"https://farcaster.xyz"}]}},"hash":"0xabc123"}],"nextPageToken":"page2"}`)
-	fcDoc, okFC := FormatWave3SocialCreatorJSONDoc("farcaster_hub_json", fcHubble, nil, "https://hub.example-hubble.org/v1/castsByFid?fid=3")
+	fcDoc, okFC := FormatSocialCreatorJSONDoc("farcaster_hub_json", fcHubble, nil, "https://hub.example-hubble.org/v1/castsByFid?fid=3")
 	if !okFC || fcDoc.NextCursor != "page2" || !strings.Contains(fcDoc.Markdown, "Hello Farcaster Hub!") || !strings.Contains(fcDoc.Markdown, "2024-") {
 		t.Fatalf("farcaster_hub_json Hubble castsByFid failed: ok=%v doc=%+v", okFC, fcDoc)
 	}
 	fcHTML := `<!doctype html><html><head><title>dwr on Farcaster</title><meta property="og:title" content="Dan Romero (@dwr)"><meta property="og:description" content="Working on Farcaster."></head><body><main><h1>dwr</h1></main></body></html>`
-	if resFC := Wave3SocialCreatorRunHTML("farcaster_html", fcHTML, "https://farcaster.xyz/dwr", "farcaster-hub"); resFC == nil || !strings.Contains(resFC.Markdown, "Working on Farcaster.") {
+	if resFC := SocialCreatorRunHTML("farcaster_html", fcHTML, "https://farcaster.xyz/dwr", "farcaster-hub"); resFC == nil || !strings.Contains(resFC.Markdown, "Working on Farcaster.") {
 		t.Fatalf("farcaster_html failed: %+v", resFC)
 	}
 
 	// #397 Nostr plain NIP-11 + NIP-01 envelope sanitization + 20-event cap + njump HTML
 	plainNIP11 := []byte(`{"name":"relay.primal.net","description":"Primal public Nostr relay","pubkey":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","supported_nips":[1,11,42],"software":"https://github.com/PrimalHQ/primal-server","version":"2.1"}`)
-	nip11Doc, okN11 := FormatWave3SocialCreatorJSONDoc("nostr_relay_json", plainNIP11, nil, "https://relay.primal.net/")
+	nip11Doc, okN11 := FormatSocialCreatorJSONDoc("nostr_relay_json", plainNIP11, nil, "https://relay.primal.net/")
 	if !okN11 || nip11Doc.Title != "relay.primal.net" || !strings.Contains(nip11Doc.Markdown, "Primal public Nostr relay") {
 		t.Fatalf("nostr_relay_json plain NIP-11 failed: ok=%v doc=%+v", okN11, nip11Doc)
 	}
@@ -353,7 +353,7 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 		})
 	}
 	envBytes, _ := json.Marshal(map[string]any{"relay": "https://nos.lol/", "nip11": map[string]any{"name": "nos.lol"}, "events": evObjs})
-	envDoc, okEnv := FormatWave3SocialCreatorJSONDoc("nostr_relay_json", envBytes, nil, "https://nos.lol/")
+	envDoc, okEnv := FormatSocialCreatorJSONDoc("nostr_relay_json", envBytes, nil, "https://nos.lol/")
 	if !okEnv || len(envDoc.Records) != 20 || strings.Contains(envDoc.Markdown, "<script>") || strings.Contains(envDoc.Markdown, "javascript:alert") {
 		t.Fatalf("nostr_relay_json envelope safety/cap failed: ok=%v len=%d md=%s", okEnv, len(envDoc.Records), envDoc.Markdown)
 	}
@@ -364,13 +364,13 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 
 	// #398 Product Hunt HTML JSON-LD + CF challenge rejection
 	phHTML := `<!doctype html><html><head><title>Claude 3.5 Sonnet - Product Hunt</title><script type="application/ld+json">{"@type":"SoftwareApplication","name":"Claude 3.5 Sonnet","description":"Fast frontier intelligence model.","author":{"@type":"Organization","name":"Anthropic"}}</script></head><body><h1>Claude 3.5 Sonnet</h1></body></html>`
-	if resPH := Wave3SocialCreatorRunHTML("product_hunt_html", phHTML, "https://www.producthunt.com/posts/claude-3-5-sonnet", "product-hunt"); resPH == nil || !strings.Contains(resPH.Markdown, "Fast frontier intelligence model.") {
+	if resPH := SocialCreatorRunHTML("product_hunt_html", phHTML, "https://www.producthunt.com/posts/claude-3-5-sonnet", "product-hunt"); resPH == nil || !strings.Contains(resPH.Markdown, "Fast frontier intelligence model.") {
 		t.Fatalf("product_hunt_html failed: %+v", resPH)
 	}
 
 	// #399 Beehiiv API v2 JSON + Substack Note permalink preloads-json
 	bhAPI := []byte(`{"data":[{"id":"post_1","title":"Weekly Systems Digest","subtitle":"Deep dive into edge workers","authors":["Ada Lovelace"],"status":"confirmed","publish_date":1732838400,"web_url":"https://digest.example.com/p/weekly-systems"}],"total_results":1}`)
-	if bhDoc, okBH := FormatWave3SocialCreatorJSONDoc("beehiiv_api_json", bhAPI, nil, "https://api.beehiiv.com/v2/publications/pub_1/posts"); !okBH || !strings.Contains(bhDoc.Markdown, "Weekly Systems Digest") {
+	if bhDoc, okBH := FormatSocialCreatorJSONDoc("beehiiv_api_json", bhAPI, nil, "https://api.beehiiv.com/v2/publications/pub_1/posts"); !okBH || !strings.Contains(bhDoc.Markdown, "Weekly Systems Digest") {
 		t.Fatalf("beehiiv_api_json failed: ok=%v doc=%+v", okBH, bhDoc)
 	}
 	ssNoteHTML := `<!doctype html><html><head><title>Note by Hamish | Substack</title><script id="preloads-json" type="application/json">{"initialComment":{"id":"c-696062135","name":"Hamish McKenzie","handle":"hamish","date":"2026-11-22T18:10:00Z","body":"Readers deserve direct control over their feeds."}}</script></head><body></body></html>`
@@ -379,8 +379,8 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 	}
 }
 
-func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
-	registerWave3SocialCreatorHTMLModes()
+func TestSocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
+	registerSocialCreatorHTMLModes()
 
 	type fixtureNeg struct {
 		Name     string `json:"name"`
@@ -442,17 +442,17 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 		start := time.Now()
 		var gotTitle, gotMD string
 		if fx.Mode == "twin" {
-			tm, ok := wave3SocialResolveManifest(t, m, fx.InputURL)
+			tm, ok := socialResolveManifest(t, m, fx.InputURL)
 			if !ok || tm == nil {
 				t.Fatalf("%s: failed to resolve twin for %s", id, fx.InputURL)
 			}
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			if tm.ExtractMode() != "" && IsWave3SocialCreatorJSONMode(tm.ExtractMode()) {
-				doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
+			if tm.ExtractMode() != "" && IsSocialCreatorJSONMode(tm.ExtractMode()) {
+				doc, okDoc := FormatSocialCreatorJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
 				if !okDoc || doc == nil {
-					t.Fatalf("%s: FormatWave3SocialCreatorJSONDoc(%s) failed", id, tm.ExtractMode())
+					t.Fatalf("%s: FormatSocialCreatorJSONDoc(%s) failed", id, tm.ExtractMode())
 				}
 				gotTitle, gotMD = doc.Title, doc.Markdown
 			} else {
@@ -471,7 +471,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 			if htmlMode == "dsl_v2" {
 				res, _ = ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
 			} else {
-				res = Wave3SocialCreatorRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
+				res = SocialCreatorRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
 			}
 			if res == nil {
 				t.Fatalf("%s: HTML extraction (%s) returned nil on golden payload", id, htmlMode)
@@ -496,7 +496,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 			if m.HTMLRoutes[0].EffectiveMode() == "dsl_v2" {
 				_, _ = ExtractHTMLOnManifest(m, hostileHTML, fx.InputURL, "", nil)
 			} else {
-				_ = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), hostileHTML, fx.InputURL, id)
+				_ = SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), hostileHTML, fx.InputURL, id)
 			}
 			if hElapsed := time.Since(hStart); hElapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 				t.Fatalf("%s: hostile unclosed-div HTML took %v (> 75ms)", id, hElapsed)
@@ -515,15 +515,15 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 				if m.HTMLRoutes[0].EffectiveMode() == "dsl_v2" {
 					res, _ = ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil)
 				} else {
-					res = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id)
+					res = SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id)
 				}
 				if res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
-			if tm, ok := wave3SocialResolveManifest(t, m, negURL); ok && tm != nil {
+			if tm, ok := socialResolveManifest(t, m, negURL); ok && tm != nil {
 				if tm.ExtractMode() != "" {
-					if doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
+					if doc, okDoc := FormatSocialCreatorJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
 						t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
 					}
 				} else if tm.route.DSLV2 != nil {
@@ -547,7 +547,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 					Markdown: ext.Markdown,
 					URL:      fx.InputURL,
 					FinalURL: negURL,
-					Title:    waveCommonExtractTitleBounded(nc.Payload),
+					Title:    commonExtractTitleBounded(nc.Payload),
 				})
 				if cs.State == "active" {
 					t.Fatalf("%s:%s (status=%d): ClassifyContentStateFull unexpectedly returned active (%s)", id, nc.Name, st, cs.Reason)
@@ -557,8 +557,8 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 	}
 }
 
-func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
-	registerWave3SocialCreatorHTMLModes()
+func TestSocialCreatorMarkdownHardening(t *testing.T) {
+	registerSocialCreatorHTMLModes()
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+InjectedHeading`)
 
 	// 1. #397 nostr_relay_json: NIP-11 name/description + NIP-01 event content
@@ -582,11 +582,11 @@ func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal(nostr): %v", err)
 	}
-	nostrDoc, okNostr := FormatWave3SocialCreatorJSONDoc("nostr_relay_json", nostrPayload, nil, "https://nos.lol/")
+	nostrDoc, okNostr := FormatSocialCreatorJSONDoc("nostr_relay_json", nostrPayload, nil, "https://nos.lol/")
 	if !okNostr || nostrDoc == nil {
 		t.Fatalf("nostr_relay_json R7 payload failed: ok=%v doc=%+v", okNostr, nostrDoc)
 	}
-	if hasUnescapedClickableEvilLinkR10(nostrDoc.Markdown) || strings.Contains(nostrDoc.Markdown, "[Phish](") || !strings.Contains(nostrDoc.Markdown, `\[Phish\]`) {
+	if hasUnescapedClickableEvilLink(nostrDoc.Markdown) || strings.Contains(nostrDoc.Markdown, "[Phish](") || !strings.Contains(nostrDoc.Markdown, `\[Phish\]`) {
 		t.Fatalf("nostr_relay_json leaked unescaped Markdown link:\n%s", nostrDoc.Markdown)
 	}
 	for _, wantEsc := range []string{
@@ -624,11 +624,11 @@ func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal(threadsSingle): %v", err)
 	}
-	thDoc, okTH := FormatWave3SocialCreatorJSONDoc("threads_api_json", threadsSingle, nil, "https://graph.threads.net/v1.0/th-1")
+	thDoc, okTH := FormatSocialCreatorJSONDoc("threads_api_json", threadsSingle, nil, "https://graph.threads.net/v1.0/th-1")
 	if !okTH || thDoc == nil {
 		t.Fatalf("threads_api_json R7 single failed")
 	}
-	if hasUnescapedClickableEvilLinkR10(thDoc.Markdown) || strings.Contains(thDoc.Markdown, "[Phish](") || !strings.Contains(thDoc.Markdown, `\[Phish\]`) || reInjectedHeading.MatchString(thDoc.Markdown) {
+	if hasUnescapedClickableEvilLink(thDoc.Markdown) || strings.Contains(thDoc.Markdown, "[Phish](") || !strings.Contains(thDoc.Markdown, `\[Phish\]`) || reInjectedHeading.MatchString(thDoc.Markdown) {
 		t.Fatalf("threads_api_json single leaked unescaped Markdown or injected heading:\n%s", thDoc.Markdown)
 	}
 	if !strings.Contains(thDoc.Title, "[Phish]") {
@@ -652,8 +652,8 @@ func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal(threadsList): %v", err)
 	}
-	thListDoc, okTHL := FormatWave3SocialCreatorJSONDoc("threads_api_json", threadsList, nil, "https://graph.threads.net/v1.0/me/threads")
-	if !okTHL || thListDoc == nil || hasUnescapedClickableEvilLinkR10(thListDoc.Markdown) || strings.Contains(thListDoc.Markdown, "[Phish](") || !strings.Contains(thListDoc.Markdown, `\[Phish\]`) {
+	thListDoc, okTHL := FormatSocialCreatorJSONDoc("threads_api_json", threadsList, nil, "https://graph.threads.net/v1.0/me/threads")
+	if !okTHL || thListDoc == nil || hasUnescapedClickableEvilLink(thListDoc.Markdown) || strings.Contains(thListDoc.Markdown, "[Phish](") || !strings.Contains(thListDoc.Markdown, `\[Phish\]`) {
 		t.Fatalf("threads_api_json list leaked unescaped Markdown:\n%+v", thListDoc)
 	}
 
@@ -689,7 +689,7 @@ func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
 	if !okSS || ssRes == nil {
 		t.Fatalf("substack-notes-beehiiv R7 returned nil")
 	}
-	if hasUnescapedClickableEvilLinkR10(ssRes.Markdown) || strings.Contains(ssRes.Markdown, "[Phish](") || !strings.Contains(ssRes.Markdown, `\[Phish\]`) || reInjectedHeading.MatchString(ssRes.Markdown) {
+	if hasUnescapedClickableEvilLink(ssRes.Markdown) || strings.Contains(ssRes.Markdown, "[Phish](") || !strings.Contains(ssRes.Markdown, `\[Phish\]`) || reInjectedHeading.MatchString(ssRes.Markdown) {
 		t.Fatalf("substack-notes-beehiiv leaked unescaped Markdown or injected heading:\n%s", ssRes.Markdown)
 	}
 	if !strings.Contains(ssRes.Title, "[Phish]") {

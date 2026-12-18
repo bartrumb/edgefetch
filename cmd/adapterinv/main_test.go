@@ -229,8 +229,8 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	if rep1.Summary.DistinctEntryPoints.Total < 35 {
 		t.Fatalf("expected >= 35 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
-	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
-		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)
+	if len(rep1.GuardRegexDiffs) == 0 || rep1.Summary.GuardHelperTotalCopies < 6 || rep1.Summary.GuardHelperTotalCopies > 25 {
+		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.GuardRegexDiffs), rep1.Summary.GuardHelperTotalCopies)
 	}
 	if rep1.ClassifierManualAudit.SampleSize != 20 || len(rep1.ClassifierManualAudit.Samples) != 20 {
 		t.Fatalf("expected 20 manual audit samples, got %d", rep1.ClassifierManualAudit.SampleSize)

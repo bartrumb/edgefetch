@@ -271,6 +271,6 @@ func TestPropertyStage3OutputNeverContainsRawHTMLOrScripts(t *testing.T) {
 		if !ok || doc == nil {
 			t.Fatalf("case %d: expected Execute to return sanitized document", i)
 		}
-		assertCleanStage3Document(t, fmt.Sprintf("property-case-%d", i), doc)
+		assertSanitizedDocument(t, fmt.Sprintf("property-case-%d", i), doc)
 	}
 }

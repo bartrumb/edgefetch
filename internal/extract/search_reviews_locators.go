@@ -4,11 +4,11 @@ import (
 	"strings"
 )
 
-var wave2bJSONErrorOpts = waveJSONErrorOpts{
+var searchReviewJSONErrorOpts = jsonErrorOpts{
 	CheckMetaResponseCode: true,
 }
 
-func isWave2bJSONMode(mode string) bool {
+func isWidgetJSONMode(mode string) bool {
 	switch mode {
 	case "constructor_io",
 		"bloomreach_discovery",
@@ -37,8 +37,8 @@ func isWave2bJSONMode(mode string) bool {
 	}
 }
 
-func isWave2aOr2bJSONMode(mode string) bool {
-	if isWave2bJSONMode(mode) {
+func isSiteToolJSONMode(mode string) bool {
+	if isWidgetJSONMode(mode) {
 		return true
 	}
 	switch mode {
@@ -62,22 +62,22 @@ func isWave2aOr2bJSONMode(mode string) bool {
 	}
 }
 
-func formatWave2bJSONMode(mode string, parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+func formatNotionJSONMode(mode string, parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	switch mode {
 	case "notion_public_site":
-		return formatWave2bHelpCenterJSONMode(mode, parsed, params, origURL)
+		return formatHelpCenterJSONMode(mode, parsed, params, origURL)
 	default:
 		return nil, false
 	}
 }
 
-func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+func runNotionHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	if ctx == nil || ctx.rawHTML == "" {
 		return nil
 	}
 	switch mode {
 	case "notion_public_site_html":
-		return runWave2bHelpCenterHTMLMode(mode, ctx, extractorID)
+		return runHelpCenterHTMLMode(mode, ctx, extractorID)
 	default:
 		return nil
 	}

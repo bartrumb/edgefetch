@@ -10,18 +10,18 @@ import (
 )
 
 const (
-	wave3SecMaxHTMLBytes  = 2 * 1024 * 1024
-	wave3SecBGPHEMaxBytes = 1 * 1024 * 1024
-	wave3SecMaxJSONBytes  = maxSiteJSONBytes
-	wave3SecMaxTextBytes  = 4 * 1024 * 1024
-	wave3SecMaxRecords    = 25
+	secMaxHTMLBytes  = 2 * 1024 * 1024
+	secBGPHEMaxBytes = 1 * 1024 * 1024
+	secMaxJSONBytes  = maxSiteJSONBytes
+	secMaxTextBytes  = 4 * 1024 * 1024
+	secMaxRecords    = 25
 )
 
-var wave3SecFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3SecMaxRecords}
+var secFinalizeOpts = finalizeDocOpts{MaxRecords: secMaxRecords}
 
-// wave3SecurityIntelDSLV2HTMLModes maps every Category M Cybersecurity & Threat Intelligence HTML mode migrated
+// securityIntelDSLV2HTMLModes maps every Category M Cybersecurity & Threat Intelligence HTML mode migrated
 // to its adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 44).
-var wave3SecurityIntelDSLV2HTMLModes = map[string]string{
+var securityIntelDSLV2HTMLModes = map[string]string{
 	"cisa_kev_html":          "cisa-kev",
 	"mitre_attack_html":      "mitre-attack",
 	"mitre_cwe_capec_html":   "mitre-cwe-capec",
@@ -32,21 +32,21 @@ var wave3SecurityIntelDSLV2HTMLModes = map[string]string{
 	"bgp_he_html":            "bgp-asn",
 }
 
-// registerBuiltinHTMLModesWave3SecurityIntel registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3SecurityIntel() {
-	registerWave3SecurityIntelHTMLModes()
+// registerBuiltinHTMLModesSecurityIntel registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesSecurityIntel() {
+	registerSecurityIntelHTMLModes()
 }
 
-func registerWave3SecurityIntelHTMLModes() {
-	registerDSLV2DispatchHTMLModes(wave3SecurityIntelDSLV2HTMLModes)
+func registerSecurityIntelHTMLModes() {
+	registerDSLV2DispatchHTMLModes(securityIntelDSLV2HTMLModes)
 }
 
-func isWave3SecurityIntelJSONMode(mode string) bool {
-	return IsWave3SecurityIntelJSONMode(mode)
+func isSecurityIntelJSONMode(mode string) bool {
+	return IsSecurityIntelJSONMode(mode)
 }
 
-// IsWave3SecurityIntelJSONMode reports whether mode is one of the Category M JSON formatters (#315-#326).
-func IsWave3SecurityIntelJSONMode(mode string) bool {
+// IsSecurityIntelJSONMode reports whether mode is one of the Category M JSON formatters (#315-#326).
+func IsSecurityIntelJSONMode(mode string) bool {
 	switch mode {
 	case "cisa_kev_json",
 		"first_epss_json",
@@ -63,12 +63,12 @@ func IsWave3SecurityIntelJSONMode(mode string) bool {
 	}
 }
 
-func isWave3SecurityIntelTextMode(mode string) bool {
-	return IsWave3SecurityIntelTextMode(mode)
+func isSecurityIntelTextMode(mode string) bool {
+	return IsSecurityIntelTextMode(mode)
 }
 
-// IsWave3SecurityIntelTextMode reports whether mode is one of the Category M text/CSV/STIX/RSS formatters.
-func IsWave3SecurityIntelTextMode(mode string) bool {
+// IsSecurityIntelTextMode reports whether mode is one of the Category M text/CSV/STIX/RSS formatters.
+func IsSecurityIntelTextMode(mode string) bool {
 	switch mode {
 	case "cisa_kev_csv",
 		"mitre_attack_stix_bundle",
@@ -82,13 +82,13 @@ func IsWave3SecurityIntelTextMode(mode string) bool {
 	}
 }
 
-func formatWave3SecurityIntelJSON(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return FormatWave3SecurityIntelJSONDoc(mode, raw, params, origURL)
+func formatSecurityIntelJSON(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return FormatSecurityIntelJSONDoc(mode, raw, params, origURL)
 }
 
-// FormatWave3SecurityIntelJSONDoc formats a Category M JSON payload into DeclarativeFormattedDoc.
-func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3SecurityIntelJSONMode(mode) || len(raw) == 0 || len(raw) > wave3SecMaxJSONBytes {
+// FormatSecurityIntelJSONDoc formats a Category M JSON payload into DeclarativeFormattedDoc.
+func FormatSecurityIntelJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsSecurityIntelJSONMode(mode) || len(raw) == 0 || len(raw) > secMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -130,13 +130,13 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 	return nil, false
 }
 
-func formatWave3SecurityIntelText(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return FormatWave3SecurityIntelTextDoc(mode, rawBody, params, origURL)
+func formatSecurityIntelText(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return FormatSecurityIntelTextDoc(mode, rawBody, params, origURL)
 }
 
-// FormatWave3SecurityIntelTextDoc formats a Category M text/CSV/STIX/RSS payload into DeclarativeFormattedDoc.
-func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3SecurityIntelTextMode(mode) || len(rawBody) == 0 {
+// FormatSecurityIntelTextDoc formats a Category M text/CSV/STIX/RSS payload into DeclarativeFormattedDoc.
+func FormatSecurityIntelTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsSecurityIntelTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
 	switch mode {
@@ -155,8 +155,8 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 	case "exploit_db_rss":
 		return formatAdapterDSLV2XMLRoute("exploit-db", []byte(rawBody), origURL)
 	}
-	if len(rawBody) > wave3SecMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3SecMaxTextBytes)
+	if len(rawBody) > secMaxTextBytes {
+		rawBody = truncateUTF8SafeFullDocGo(rawBody, secMaxTextBytes)
 	}
 	rawBody = strings.TrimPrefix(rawBody, "\xEF\xBB\xBF")
 
@@ -164,18 +164,18 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 	var handled bool
 	switch mode {
 	case "mitre_attack_stix_bundle":
-		doc, handled = wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL)
+		doc, handled = secFormatMitreAttackSTIXBundle(rawBody, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave3SecFinalizeOpts), true
+	return commonFinalizeDoc(doc, secFinalizeOpts), true
 }
 
-func wave3SecIntPtr(n int) *int    { return &n }
-func wave3SecBoolPtr(b bool) *bool { return &b }
+func secIntPtr(n int) *int    { return &n }
+func secBoolPtr(b bool) *bool { return &b }
 
-func wave3SecStringVal(v any) string {
+func secStringVal(v any) string {
 	switch tv := v.(type) {
 	case string:
 		return strings.TrimSpace(tv)
@@ -203,11 +203,11 @@ func wave3SecStringVal(v any) string {
 	}
 }
 
-func wave3SecPlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(wave3SecStringVal(v), maxLen)
+func secPlain(v any, maxLen int) string {
+	return SanitizeSchemaPlainField(secStringVal(v), maxLen)
 }
 
-func wave3SecAddLink(links *[]string, seen map[string]bool, raw, base string) {
+func secAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	u := SanitizeSchemaHTTPSURL(raw, base)
 	if u != "" && !seen[u] {
 		seen[u] = true
@@ -215,7 +215,7 @@ func wave3SecAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	}
 }
 
-func wave3SecFirstNonEmpty(vals ...string) string {
+func secFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
@@ -224,7 +224,7 @@ func wave3SecFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave3SecNormalizeDate(raw string) string {
+func secNormalizeDate(raw string) string {
 	s := SanitizeSchemaPlainField(raw, 48)
 	if s == "" {
 		return ""
@@ -232,13 +232,13 @@ func wave3SecNormalizeDate(raw string) string {
 	if len(s) >= 10 && s[4] == '-' && s[7] == '-' {
 		return s[:10]
 	}
-	if iso := waveCommonFindISODateInText(s, true); len(iso) >= 10 {
+	if iso := commonFindISODateInText(s, true); len(iso) >= 10 {
 		return iso[:10]
 	}
 	return s
 }
 
-func wave3SecSkipJSONValue(dec *json.Decoder) error {
+func secSkipJSONValue(dec *json.Decoder) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
@@ -266,7 +266,7 @@ func wave3SecSkipJSONValue(dec *json.Decoder) error {
 	return nil
 }
 
-func wave3SecStreamTruncatedMitreCollection(rawObjPrefix string) (colName, colVersion, colModified, colDesc string, records []map[string]any, rows [][]string, ok bool) {
+func secStreamTruncatedMitreCollection(rawObjPrefix string) (colName, colVersion, colModified, colDesc string, records []map[string]any, rows [][]string, ok bool) {
 	dec := json.NewDecoder(strings.NewReader(rawObjPrefix))
 	dec.UseNumber()
 	tok, err := dec.Token()
@@ -298,25 +298,25 @@ func wave3SecStreamTruncatedMitreCollection(rawObjPrefix string) (colName, colVe
 			if dec.Decode(&s) != nil {
 				goto done
 			}
-			colName = wave3SecFirstNonEmpty(colName, wave3SecPlain(s, 160))
+			colName = secFirstNonEmpty(colName, secPlain(s, 160))
 		case "x_mitre_version":
 			var v any
 			if dec.Decode(&v) != nil {
 				goto done
 			}
-			colVersion = wave3SecFirstNonEmpty(colVersion, wave3SecPlain(v, 32))
+			colVersion = secFirstNonEmpty(colVersion, secPlain(v, 32))
 		case "modified":
 			var s string
 			if dec.Decode(&s) != nil {
 				goto done
 			}
-			colModified = wave3SecFirstNonEmpty(colModified, wave3SecNormalizeDate(s))
+			colModified = secFirstNonEmpty(colModified, secNormalizeDate(s))
 		case "description":
 			var s string
 			if dec.Decode(&s) != nil {
 				goto done
 			}
-			colDesc = wave3SecFirstNonEmpty(colDesc, wave3SecPlain(s, 500))
+			colDesc = secFirstNonEmpty(colDesc, secPlain(s, 500))
 		case "x_mitre_contents":
 			arrTok, arrErr := dec.Token()
 			if arrErr != nil {
@@ -325,13 +325,13 @@ func wave3SecStreamTruncatedMitreCollection(rawObjPrefix string) (colName, colVe
 			if ad, isAD := arrTok.(json.Delim); !isAD || ad != '[' {
 				goto done
 			}
-			for dec.More() && len(records) < wave3SecMaxRecords {
+			for dec.More() && len(records) < secMaxRecords {
 				var entry map[string]any
 				if errE := dec.Decode(&entry); errE != nil {
 					break
 				}
-				objRef := wave3SecPlain(entry["object_ref"], 96)
-				objMod := wave3SecNormalizeDate(wave3SecStringVal(entry["object_modified"]))
+				objRef := secPlain(entry["object_ref"], 96)
+				objMod := secNormalizeDate(secStringVal(entry["object_modified"]))
 				if objRef == "" {
 					continue
 				}
@@ -347,15 +347,15 @@ func wave3SecStreamTruncatedMitreCollection(rawObjPrefix string) (colName, colVe
 				}
 				records = append(records, rec)
 				rows = append(rows, []string{
-					wave3SecFirstNonEmpty(refType, "-"),
+					secFirstNonEmpty(refType, "-"),
 					"x-mitre-content-ref",
 					objRef,
-					wave3SecFirstNonEmpty(objMod, "-"),
+					secFirstNonEmpty(objMod, "-"),
 				})
 			}
 			goto done
 		default:
-			if wave3SecSkipJSONValue(dec) != nil {
+			if secSkipJSONValue(dec) != nil {
 				goto done
 			}
 		}
@@ -367,7 +367,7 @@ done:
 	return colName, colVersion, colModified, colDesc, records, rows, len(records) > 0 || colName != ""
 }
 
-func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+func secFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	trimmed := strings.TrimSpace(rawBody)
 	if len(trimmed) < 20 || trimmed[0] != '{' {
 		return nil, false
@@ -437,7 +437,7 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 			sawTruncated = true
 			break
 		}
-		if len(records) >= wave3SecMaxRecords {
+		if len(records) >= secMaxRecords {
 			sawTruncated = true
 			break
 		}
@@ -488,12 +488,12 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 			continue
 		}
 		completeObjects++
-		stixType := wave3SecPlain(stixObj["type"], 64)
+		stixType := secPlain(stixObj["type"], 64)
 		if stixType == "x-mitre-collection" {
-			colName = wave3SecFirstNonEmpty(colName, wave3SecPlain(stixObj["name"], 160))
-			colVersion = wave3SecFirstNonEmpty(colVersion, wave3SecPlain(stixObj["x_mitre_version"], 32))
-			colModified = wave3SecFirstNonEmpty(colModified, wave3SecNormalizeDate(wave3SecStringVal(stixObj["modified"])))
-			colDesc = wave3SecFirstNonEmpty(colDesc, wave3SecPlain(stixObj["description"], 500))
+			colName = secFirstNonEmpty(colName, secPlain(stixObj["name"], 160))
+			colVersion = secFirstNonEmpty(colVersion, secPlain(stixObj["x_mitre_version"], 32))
+			colModified = secFirstNonEmpty(colModified, secNormalizeDate(secStringVal(stixObj["modified"])))
+			colDesc = secFirstNonEmpty(colDesc, secPlain(stixObj["description"], 500))
 			continue
 		}
 		switch stixType {
@@ -509,11 +509,11 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 				if !okRM {
 					continue
 				}
-				src := wave3SecPlain(rm["source_name"], 48)
-				extID := wave3SecPlain(rm["external_id"], 48)
-				extURL := SanitizeSchemaHTTPSURL(wave3SecStringVal(rm["url"]), origURL)
+				src := secPlain(rm["source_name"], 48)
+				extID := secPlain(rm["external_id"], 48)
+				extURL := SanitizeSchemaHTTPSURL(secStringVal(rm["url"]), origURL)
 				if extURL != "" && len(links) < 20 {
-					wave3SecAddLink(&links, seenLinks, extURL, origURL)
+					secAddLink(&links, seenLinks, extURL, origURL)
 				}
 				if attackID == "" && extID != "" && (strings.Contains(strings.ToLower(src), "mitre") || src == "") {
 					attackID = extID
@@ -521,13 +521,13 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 			}
 		}
 
-		name := wave3SecPlain(stixObj["name"], 160)
-		stixID := wave3SecPlain(stixObj["id"], 80)
-		desc := wave3SecPlain(stixObj["description"], 260)
+		name := secPlain(stixObj["name"], 160)
+		stixID := secPlain(stixObj["id"], 80)
+		desc := secPlain(stixObj["description"], 260)
 		var platforms []string
 		if pArr, okP := stixObj["x_mitre_platforms"].([]any); okP {
 			for _, p := range pArr {
-				if ps := wave3SecPlain(p, 48); ps != "" {
+				if ps := secPlain(p, 48); ps != "" {
 					platforms = append(platforms, ps)
 				}
 			}
@@ -546,19 +546,19 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 		}
 		records = append(records, rec)
 		rows = append(rows, []string{
-			wave3SecFirstNonEmpty(attackID, "-"),
+			secFirstNonEmpty(attackID, "-"),
 			stixType,
-			wave3SecFirstNonEmpty(name, stixID),
-			wave3SecFirstNonEmpty(strings.Join(platforms, ", "), "-"),
+			secFirstNonEmpty(name, stixID),
+			secFirstNonEmpty(strings.Join(platforms, ", "), "-"),
 		})
 	}
 
 	if completeObjects == 0 && firstObjStart >= 0 && firstObjStart < len(trimmed) {
-		if sName, sVer, sMod, sDesc, sRecs, sRows, sOK := wave3SecStreamTruncatedMitreCollection(trimmed[firstObjStart:]); sOK {
-			colName = wave3SecFirstNonEmpty(colName, sName)
-			colVersion = wave3SecFirstNonEmpty(colVersion, sVer)
-			colModified = wave3SecFirstNonEmpty(colModified, sMod)
-			colDesc = wave3SecFirstNonEmpty(colDesc, sDesc)
+		if sName, sVer, sMod, sDesc, sRecs, sRows, sOK := secStreamTruncatedMitreCollection(trimmed[firstObjStart:]); sOK {
+			colName = secFirstNonEmpty(colName, sName)
+			colVersion = secFirstNonEmpty(colVersion, sVer)
+			colModified = secFirstNonEmpty(colModified, sMod)
+			colDesc = secFirstNonEmpty(colDesc, sDesc)
 			records = append(records, sRecs...)
 			rows = append(rows, sRows...)
 			completeObjects = 1
@@ -580,7 +580,7 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 		return nil, false
 	}
 
-	title := wave3SecFirstNonEmpty(colName, "MITRE ATT&CK STIX 2.1 Bundle")
+	title := secFirstNonEmpty(colName, "MITRE ATT&CK STIX 2.1 Bundle")
 	if colVersion != "" {
 		title = fmt.Sprintf("%s (v%s)", title, colVersion)
 	}
@@ -612,8 +612,8 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 		Markdown:      md.String(),
 		Links:         links,
 		Records:       records,
-		Total:         wave3SecIntPtr(len(records)),
-		Returned:      wave3SecIntPtr(len(records)),
-		Truncated:     wave3SecBoolPtr(trunc),
+		Total:         secIntPtr(len(records)),
+		Returned:      secIntPtr(len(records)),
+		Truncated:     secBoolPtr(trunc),
 	}, true
 }

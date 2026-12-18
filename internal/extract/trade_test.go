@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func wave3TradeDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
+func tradeDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	t.Helper()
 	var doc DeclarativeFormattedDoc
 	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
@@ -18,7 +18,7 @@ func wave3TradeDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	return &doc
 }
 
-func wave3TradeResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+func tradeResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
 	t.Helper()
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -29,7 +29,7 @@ func wave3TradeResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawU
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
+func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 	catJIDs := []string{
 		"usitc-hts",
 		"cbp-cross-rulings",
@@ -98,34 +98,34 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 
 	// #271 usitc-hts routes (shared dslV2 spec since DSL v2 batch 21)
 	hts := byID["usitc-hts"]
-	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.route.DSLV2 == nil {
+	if tm, ok := tradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("usitc-hts search route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"); !ok || tm.route.DSLV2 == nil {
+	if tm, ok := tradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("usitc-hts exportList route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #272 cbp-cross-rulings routes
 	cbp := byID["cbp-cross-rulings"]
-	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
+	if tm, ok := tradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("cbp-cross-rulings API route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/search?term=bicycle"); ok || tm != nil {
+	if tm, ok := tradeResolveManifest(t, cbp, "https://rulings.cbp.gov/search?term=bicycle"); ok || tm != nil {
 		t.Fatalf("cbp-cross-rulings HTML search URL should fall through to htmlRoutes: %+v", tm)
 	}
 
 	// #274 ustr-301 RSS route
 	ustr := byID["ustr-301"]
-	if tm, ok := wave3TradeResolveManifest(t, ustr, "https://ustr.gov/rss.xml"); !ok || tm.route.DSLV2 == nil {
+	if tm, ok := tradeResolveManifest(t, ustr, "https://ustr.gov/rss.xml"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("ustr-301 rss route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #275 trade-gov-csl keyed API + HTML fallback
 	csl := byID["trade-gov-csl"]
-	if tm, ok := wave3TradeResolveManifest(t, csl, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.route.Twin.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
+	if tm, ok := tradeResolveManifest(t, csl, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.route.Twin.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("trade-gov-csl API route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3TradeResolveManifest(t, csl, "https://www.trade.gov/consolidated-screening-list"); ok || tm != nil {
+	if tm, ok := tradeResolveManifest(t, csl, "https://www.trade.gov/consolidated-screening-list"); ok || tm != nil {
 		t.Fatalf("trade-gov-csl www.trade.gov URL must fall through to htmlRoutes: %+v", tm)
 	}
 
@@ -135,7 +135,7 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 		"https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
 		"https://sanctionslistservice.ofac.treas.gov/api/publicationpreview/exports/sdn.xml",
 	} {
-		tm, ok := wave3TradeResolveManifest(t, ofac, sdnURL)
+		tm, ok := tradeResolveManifest(t, ofac, sdnURL)
 		if !ok || tm.EffectiveMaxBytes() != 2097152 || tm.RouteExtractTextMode() != "ofac_sdn_xml" {
 			t.Fatalf("ofac-sdn route failed for %s: ok=%v tm=%+v", sdnURL, ok, tm)
 		}
@@ -145,46 +145,46 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 	}
 }
 
-func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
+func TestTradeJSONAndXMLFormatters(t *testing.T) {
 	// 1. #271 usitc_hts_json
 	htsPayload := `[{"htsno":"8712.00.15.00","indent":"1","description":"Bicycles having both wheels not exceeding 63.5 cm in diameter","units":["No."],"general":"11%","special":"Free (A+,AU)","other":"30%","footnotes":[{"columns":["general"],"marker":"1","value":"See 9903.88.15."}],"additionalDuties":"See 9903.88.15"}]`
-	htsRaw, ok := FormatWave3TradeJSONMode("usitc_hts_json", []byte(htsPayload), nil, "https://hts.usitc.gov/reststop/search?keyword=bicycle")
+	htsRaw, ok := FormatTradeJSONMode("usitc_hts_json", []byte(htsPayload), nil, "https://hts.usitc.gov/reststop/search?keyword=bicycle")
 	if !ok {
 		t.Fatalf("usitc_hts_json failed")
 	}
-	htsDoc := wave3TradeDecodeDoc(t, htsRaw)
+	htsDoc := tradeDecodeDoc(t, htsRaw)
 	if len(htsDoc.Records) != 1 || !strings.Contains(htsDoc.Markdown, "8712.00.15.00") || !strings.Contains(htsDoc.Markdown, "9903.88.15") {
 		t.Fatalf("unexpected usitc_hts_json output: %+v", htsDoc)
 	}
-	if _, negOK := FormatWave3TradeJSONMode("usitc_hts_json", []byte(`[]`), nil, "https://hts.usitc.gov/reststop/search?keyword=none"); negOK {
+	if _, negOK := FormatTradeJSONMode("usitc_hts_json", []byte(`[]`), nil, "https://hts.usitc.gov/reststop/search?keyword=none"); negOK {
 		t.Fatalf("usitc_hts_json must reject empty array")
 	}
 
 	// 2. #272 cbp_cross_json (single ruling + search error rejection)
 	cbpPayload := `{"rulingNumber":"N328640","rulingDate":"2022-10-18","category":"Classification","tariffs":["8712.00.1500"],"subject":"Bicycle frame assemblies","fullText":"Classified under subheading 8712.00.1500."}`
-	cbpRaw, ok := FormatWave3TradeJSONMode("cbp_cross_json", []byte(cbpPayload), nil, "https://rulings.cbp.gov/api/ruling/N328640")
+	cbpRaw, ok := FormatTradeJSONMode("cbp_cross_json", []byte(cbpPayload), nil, "https://rulings.cbp.gov/api/ruling/N328640")
 	if !ok {
 		t.Fatalf("cbp_cross_json failed")
 	}
-	cbpDoc := wave3TradeDecodeDoc(t, cbpRaw)
+	cbpDoc := tradeDecodeDoc(t, cbpRaw)
 	if !strings.Contains(cbpDoc.Title, "N328640") || !strings.Contains(cbpDoc.Markdown, "8712.00.1500") {
 		t.Fatalf("unexpected cbp_cross_json output: %+v", cbpDoc)
 	}
-	if _, negOK := FormatWave3TradeJSONMode("cbp_cross_json", []byte(`{"message":"Security parameters are missing from this request context."}`), nil, "https://rulings.cbp.gov/api/search?term=bicycle"); negOK {
+	if _, negOK := FormatTradeJSONMode("cbp_cross_json", []byte(`{"message":"Security parameters are missing from this request context."}`), nil, "https://rulings.cbp.gov/api/search?term=bicycle"); negOK {
 		t.Fatalf("cbp_cross_json must reject 403 security parameters error")
 	}
 
 	// 3. #275 trade_gov_csl_json
 	cslPayload := `{"total":2,"offset":0,"results":[{"id":"100","entity_number":"100","name":"EXAMPLE TECH LTD","type":"Entity","source":"Entity List (EL) - BIS","programs":["EAR"],"alt_names":["Example Tech"],"addresses":[{"country":"CN"}],"source_information_url":"https://www.bis.gov/regulations/ear/744"}]}`
-	cslRaw, ok := FormatWave3TradeJSONMode("trade_gov_csl_json", []byte(cslPayload), nil, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example")
+	cslRaw, ok := FormatTradeJSONMode("trade_gov_csl_json", []byte(cslPayload), nil, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example")
 	if !ok {
 		t.Fatalf("trade_gov_csl_json failed")
 	}
-	cslDoc := wave3TradeDecodeDoc(t, cslRaw)
+	cslDoc := tradeDecodeDoc(t, cslRaw)
 	if len(cslDoc.Records) != 1 || !strings.Contains(cslDoc.Markdown, "EXAMPLE TECH LTD") {
 		t.Fatalf("unexpected trade_gov_csl_json output: %+v", cslDoc)
 	}
-	if _, negOK := FormatWave3TradeJSONMode("trade_gov_csl_json", []byte(`{"statusCode":401,"message":"Access denied due to missing subscription key."}`), nil, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); negOK {
+	if _, negOK := FormatTradeJSONMode("trade_gov_csl_json", []byte(`{"statusCode":401,"message":"Access denied due to missing subscription key."}`), nil, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); negOK {
 		t.Fatalf("trade_gov_csl_json must reject 401 missing subscription key")
 	}
 
@@ -200,13 +200,13 @@ func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
 	}
 	// Plus a truncated entry at the end
 	xmlBuf.WriteString(`<sdnEntry><uid>99999</uid><lastName>TRUNCATED_ENTRY`)
-	ofacRaw, ok := FormatWave3TradeTextMode("ofac_sdn_xml", xmlBuf.String(), nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML")
+	ofacRaw, ok := FormatTradeTextMode("ofac_sdn_xml", xmlBuf.String(), nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML")
 	if !ok {
 		t.Fatalf("ofac_sdn_xml failed")
 	}
-	ofacDoc := wave3TradeDecodeDoc(t, ofacRaw)
-	if len(ofacDoc.Records) != wave3TradeMaxOFACRecords {
-		t.Fatalf("expected %d OFAC records, got %d", wave3TradeMaxOFACRecords, len(ofacDoc.Records))
+	ofacDoc := tradeDecodeDoc(t, ofacRaw)
+	if len(ofacDoc.Records) != tradeMaxOFACRecords {
+		t.Fatalf("expected %d OFAC records, got %d", tradeMaxOFACRecords, len(ofacDoc.Records))
 	}
 	if !strings.Contains(ofacDoc.Markdown, "2026-11-23") || !strings.Contains(ofacDoc.Markdown, "CUBA") || !strings.Contains(ofacDoc.Markdown, "Cuba") {
 		t.Fatalf("ofac_sdn_xml missing publish date/program/country: %s", ofacDoc.Markdown)
@@ -220,15 +220,15 @@ func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
 
 	// Specifically test 1 complete entry + 1 truncated trailing entry (below cap)
 	partialXML := `<?xml version="1.0"?><sdnList><publshInformation><Publish_Date>11/23/2026</Publish_Date><Record_Count>2</Record_Count></publshInformation><sdnEntry><uid>36</uid><lastName>AEROCARIBBEAN AIRLINES</lastName><sdnType>Entity</sdnType><programList><program>CUBA</program></programList></sdnEntry><sdnEntry><uid>173</uid><lastName>INCOMPLETE_TAIL`
-	partialRaw, ok := FormatWave3TradeTextMode("ofac_sdn_xml", partialXML, nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML")
+	partialRaw, ok := FormatTradeTextMode("ofac_sdn_xml", partialXML, nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML")
 	if !ok {
 		t.Fatalf("ofac_sdn_xml partial tail failed")
 	}
-	partialDoc := wave3TradeDecodeDoc(t, partialRaw)
+	partialDoc := tradeDecodeDoc(t, partialRaw)
 	if len(partialDoc.Records) != 1 || strings.Contains(partialDoc.Markdown, "INCOMPLETE_TAIL") {
 		t.Fatalf("expected exactly 1 complete record without INCOMPLETE_TAIL: %+v", partialDoc)
 	}
-	if _, negOK := FormatWave3TradeTextMode("ofac_sdn_xml", `<?xml version="1.0"?><sdnList><publshInformation><Publish_Date>11/23/2026</Publish_Date><Record_Count>0</Record_Count></publshInformation></sdnList>`, nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML"); negOK {
+	if _, negOK := FormatTradeTextMode("ofac_sdn_xml", `<?xml version="1.0"?><sdnList><publshInformation><Publish_Date>11/23/2026</Publish_Date><Record_Count>0</Record_Count></publshInformation></sdnList>`, nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML"); negOK {
 		t.Fatalf("ofac_sdn_xml must reject empty sdnList")
 	}
 
@@ -242,7 +242,7 @@ func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
 	}
 	twoMiBSrc := (twoMiB.String() + `<sdnEntry><uid>99</uid><lastName>CUT` + strings.Repeat("A", 512))[:2*1024*1024]
 	tStart := time.Now()
-	twoMiBRaw, twoMiBOK := FormatWave3TradeTextMode("ofac_sdn_xml", twoMiBSrc, nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML")
+	twoMiBRaw, twoMiBOK := FormatTradeTextMode("ofac_sdn_xml", twoMiBSrc, nil, "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML")
 	tElapsed := time.Since(tStart)
 	if !twoMiBOK {
 		t.Fatalf("ofac_sdn_xml 2 MiB failed")
@@ -250,9 +250,9 @@ func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
 	if tElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("ofac_sdn_xml 2 MiB exceeded 25ms Go budget: %v", tElapsed)
 	}
-	twoMiBDoc := wave3TradeDecodeDoc(t, twoMiBRaw)
-	if len(twoMiBDoc.Records) != wave3TradeMaxOFACRecords {
-		t.Fatalf("expected %d records from 2 MiB OFAC XML, got %d", wave3TradeMaxOFACRecords, len(twoMiBDoc.Records))
+	twoMiBDoc := tradeDecodeDoc(t, twoMiBRaw)
+	if len(twoMiBDoc.Records) != tradeMaxOFACRecords {
+		t.Fatalf("expected %d records from 2 MiB OFAC XML, got %d", tradeMaxOFACRecords, len(twoMiBDoc.Records))
 	}
 
 	// 5. #274 ustr-301 RSS (dsl: 2)
@@ -272,7 +272,7 @@ func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
 	}
 }
 
-func TestWave3TradeHTMLExtractorsAndGuardrails(t *testing.T) {
+func TestTradeHTMLExtractorsAndGuardrails(t *testing.T) {
 	modes := []string{
 		"usitc_hts_html",
 		"cbp_cross_html",
@@ -332,13 +332,13 @@ func TestWave3TradeHTMLExtractorsAndGuardrails(t *testing.T) {
 		if fx.Mode == "html" {
 			modeName := ""
 			for _, candidate := range modes {
-				if wave3TradeDefaultExtractorID(candidate) == slug {
+				if tradeDefaultExtractorID(candidate) == slug {
 					modeName = candidate
 					break
 				}
 			}
 			start := time.Now()
-			out, ok := RunWave3TradeHTMLMode(modeName, fx.MockPayload, fx.InputURL)
+			out, ok := RunTradeHTMLMode(modeName, fx.MockPayload, fx.InputURL)
 			elapsed := time.Since(start)
 			if !ok {
 				t.Fatalf("%s HTML golden failed", slug)
@@ -359,7 +359,7 @@ func TestWave3TradeHTMLExtractorsAndGuardrails(t *testing.T) {
 				if u == "" {
 					u = fx.InputURL
 				}
-				if _, negOK := RunWave3TradeHTMLMode(modeName, nc.Payload, u); negOK {
+				if _, negOK := RunTradeHTMLMode(modeName, nc.Payload, u); negOK {
 					t.Fatalf("%s negative case %q must be rejected", slug, nc.Name)
 				}
 			}
@@ -370,14 +370,14 @@ func TestWave3TradeHTMLExtractorsAndGuardrails(t *testing.T) {
 	largeAppRoot := "<!doctype html><html><head><title>Customs Rulings Online Search System (CROSS)</title><style>" +
 		strings.Repeat(".mat-option{color:#000}", 3500) +
 		"</style></head><body><app-root></app-root></body></html>"
-	if _, ok := RunWave3TradeHTMLMode("cbp_cross_html", largeAppRoot, "https://rulings.cbp.gov/search?term=bicycle"); ok {
+	if _, ok := RunTradeHTMLMode("cbp_cross_html", largeAppRoot, "https://rulings.cbp.gov/search?term=bicycle"); ok {
 		t.Fatalf("cbp_cross_html must reject 78KB unhydrated <app-root></app-root> shell")
 	}
 
 	// Non-matching unrelated HTML must be rejected by cheap prefilter in < 1ms
 	unrelated := "<!doctype html><html><head><title>Example Blog</title></head><body><main><h1>Hello World</h1><p>Just a blog post.</p></main></body></html>"
 	for _, m := range modes {
-		if _, ok := RunWave3TradeHTMLMode(m, unrelated, "https://blog.example.org/post"); ok {
+		if _, ok := RunTradeHTMLMode(m, unrelated, "https://blog.example.org/post"); ok {
 			t.Fatalf("%s must not match unrelated host/content", m)
 		}
 	}
@@ -386,11 +386,11 @@ func TestWave3TradeHTMLExtractorsAndGuardrails(t *testing.T) {
 func TestCensusIntlTradeEnrichment(t *testing.T) {
 	// 1. 2D intltrade matrix
 	intlMatrix := `[["CTY_CODE","CTY_NAME","I_COMMODITY","E_COMMODITY","GEN_VAL_MO","CON_VAL_MO","ALL_VAL_MO","time"],["5700","CHINA","871200","","12345678","12000000","12500000","2024-01"]]`
-	raw, ok := FormatWave2cEconJSONMode("census_json", []byte(intlMatrix), nil, "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=CTY_CODE,CTY_NAME,I_COMMODITY,E_COMMODITY,GEN_VAL_MO,CON_VAL_MO,ALL_VAL_MO&time=2024-01")
+	raw, ok := FormatEconJSONMode("census_json", []byte(intlMatrix), nil, "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=CTY_CODE,CTY_NAME,I_COMMODITY,E_COMMODITY,GEN_VAL_MO,CON_VAL_MO,ALL_VAL_MO&time=2024-01")
 	if !ok {
 		t.Fatalf("census_json intltrade matrix failed")
 	}
-	doc := wave3TradeDecodeDoc(t, raw)
+	doc := tradeDecodeDoc(t, raw)
 	if !strings.Contains(doc.Title, "International Trade") || len(doc.Records) != 1 || doc.Records[0]["dataset"] != "intltrade" || doc.Records[0]["CTY_NAME"] != "CHINA" {
 		t.Fatalf("unexpected intltrade doc: %+v", doc)
 	}
@@ -400,11 +400,11 @@ func TestCensusIntlTradeEnrichment(t *testing.T) {
 
 	// 2. DCAT intltrade catalog JSON
 	dcat := `{"dataset":[{"title":"Time Series International Trade: Monthly U.S. Imports by HS Code","identifier":"https://api.census.gov/data/timeseries/intltrade/imports/hs","c_dataset":["timeseries","intltrade","imports","hs"],"c_variablesLink":"https://api.census.gov/data/timeseries/intltrade/imports/hs/variables.json","landingPage":"https://www.census.gov/foreign-trade/"}]}`
-	dRaw, dOK := FormatWave2cEconJSONMode("census_json", []byte(dcat), nil, "https://api.census.gov/data/timeseries/intltrade/imports/hs.json")
+	dRaw, dOK := FormatEconJSONMode("census_json", []byte(dcat), nil, "https://api.census.gov/data/timeseries/intltrade/imports/hs.json")
 	if !dOK {
 		t.Fatalf("census_json intltrade DCAT failed")
 	}
-	dDoc := wave3TradeDecodeDoc(t, dRaw)
+	dDoc := tradeDecodeDoc(t, dRaw)
 	if len(dDoc.Records) != 1 || dDoc.Records[0]["datasetPath"] != "timeseries/intltrade/imports/hs" {
 		t.Fatalf("expected datasetPath on intltrade DCAT record: %+v", dDoc)
 	}

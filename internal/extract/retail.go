@@ -5,14 +5,14 @@ import (
 )
 
 const (
-	wave2dRetailMaxJSONBytes = maxSiteJSONBytes
-	wave2dRetailMaxXMLBytes  = 4 * 1024 * 1024
-	wave2dRetailMaxHTMLBytes = 512 * 1024
+	retailMaxJSONBytes = maxSiteJSONBytes
+	retailMaxXMLBytes  = 4 * 1024 * 1024
+	retailMaxHTMLBytes = 512 * 1024
 )
 
-// wave2dRetailDSLV2HTMLModes maps every Category P Retail HTML mode migrated to its adapter's
+// retailDSLV2HTMLModes maps every Category P Retail HTML mode migrated to its adapter's
 // `mode: dsl_v2` htmlRoute (DSL v2 batch 42).
-var wave2dRetailDSLV2HTMLModes = map[string]string{
+var retailDSLV2HTMLModes = map[string]string{
 	"home_depot_lowes_html":         "home-depot-lowes",
 	"electronics_retail_specs_html": "electronics-retail-specs",
 	"home_goods_jsonld_html":        "home-goods-jsonld",
@@ -22,8 +22,8 @@ var wave2dRetailDSLV2HTMLModes = map[string]string{
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
 
-// IsWave2dRetailJSONMode reports whether mode is handled by Wave 2D Category P JSON formatters (#131-135).
-func IsWave2dRetailJSONMode(mode string) bool {
+// IsRetailJSONMode reports whether mode is handled by Wave 2D Category P JSON formatters (#131-135).
+func IsRetailJSONMode(mode string) bool {
 	switch mode {
 	case "bestbuy_json",
 		"walmart_json",
@@ -36,12 +36,12 @@ func IsWave2dRetailJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2dRetailJSONDoc formats a Category P retail API JSON payload into a DeclarativeFormattedDoc.
-func FormatWave2dRetailJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dRetailJSONMode(mode) {
+// FormatRetailJSONDoc formats a Category P retail API JSON payload into a DeclarativeFormattedDoc.
+func FormatRetailJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsRetailJSONMode(mode) {
 		return nil, false
 	}
-	if len(raw) == 0 || len(raw) > wave2dRetailMaxJSONBytes {
+	if len(raw) == 0 || len(raw) > retailMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := strings.TrimSpace(strings.TrimPrefix(string(raw), "\ufeff"))
@@ -65,32 +65,32 @@ func FormatWave2dRetailJSONDoc(mode string, raw []byte, params map[string]string
 	}
 }
 
-// IsWave2dRetailTextMode reports whether mode is handled by Wave 2D Category P XML/Atom feed formatters (#143).
-func IsWave2dRetailTextMode(mode string) bool {
+// IsRetailTextMode reports whether mode is handled by Wave 2D Category P XML/Atom feed formatters (#143).
+func IsRetailTextMode(mode string) bool {
 	return mode == "google_shopping_feed_xml"
 }
 
-// FormatWave2dRetailTextDoc formats a Category P XML/Atom/RSS feed payload into a DeclarativeFormattedDoc.
-func FormatWave2dRetailTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dRetailTextMode(mode) {
+// FormatRetailTextDoc formats a Category P XML/Atom/RSS feed payload into a DeclarativeFormattedDoc.
+func FormatRetailTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsRetailTextMode(mode) {
 		return nil, false
 	}
-	if len(rawBody) == 0 || len(rawBody) > wave2dRetailMaxXMLBytes {
+	if len(rawBody) == 0 || len(rawBody) > retailMaxXMLBytes {
 		return nil, false
 	}
 	// DSL v2 batch 32: commerce-social/google-shopping-feed is 100% pure-data dslV2 (P12 XML tree).
 	return formatAdapterDSLV2CompanionText("google-shopping-feed", "", rawBody, origURL)
 }
 
-// IsWave2dRetailHTMLMode reports whether mode is handled by Wave 2D Category P HTML extractors (#137, #139-142).
-func IsWave2dRetailHTMLMode(mode string) bool {
-	_, ok := wave2dRetailDSLV2HTMLModes[mode]
+// IsRetailHTMLMode reports whether mode is handled by Wave 2D Category P HTML extractors (#137, #139-142).
+func IsRetailHTMLMode(mode string) bool {
+	_, ok := retailDSLV2HTMLModes[mode]
 	return ok
 }
 
-// Wave2dRetailRunHTML executes a Category P HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave2dRetailRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2dRetailDSLV2HTMLModes[mode]
+// RetailRunHTML executes a Category P HTML extractor via its pure-data dslV2 htmlRoute.
+func RetailRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := retailDSLV2HTMLModes[mode]
 	if !ok || ctx == nil || ctx.rawHTML == "" || strings.IndexByte(ctx.rawHTML, '<') < 0 || strings.IndexByte(ctx.rawHTML, '>') < 0 {
 		return nil
 	}
@@ -99,8 +99,8 @@ func Wave2dRetailRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractor
 		return nil
 	}
 	rawHTML := ctx.rawHTML
-	if len(rawHTML) > wave2dRetailMaxHTMLBytes {
-		rawHTML = rawHTML[:wave2dRetailMaxHTMLBytes]
+	if len(rawHTML) > retailMaxHTMLBytes {
+		rawHTML = rawHTML[:retailMaxHTMLBytes]
 	}
 	if extractorID == "" {
 		extractorID = adapterID

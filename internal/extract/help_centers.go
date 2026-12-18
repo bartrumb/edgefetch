@@ -6,36 +6,36 @@ import (
 )
 
 const (
-	wave2bHelpCenterMaxRecords   = 25
-	wave2bHelpCenterMaxHTMLBytes = 512 * 1024
-	wave2bHelpCenterMaxBlocks    = 500
-	wave2bHelpCenterMaxDepth     = 12
+	helpCenterMaxRecords   = 25
+	helpCenterMaxHTMLBytes = 512 * 1024
+	helpCenterMaxBlocks    = 500
+	helpCenterMaxDepth     = 12
 )
 
 var (
-	reWave2bHCExactErrorHeading = newLazyRegexp(`(?i)^(?:404(?:\s*[-|:\x{2013}\x{2014}]\s*(?:(?:page|article)\s+)?not\s+found|\s*(?:(?:page|article)\s+)?not\s+found|\s*error)?|403(?:\s*[-|:\x{2013}\x{2014}]\s*forbidden|\s+forbidden)?|forbidden|(?:page|article)\s+not\s+found|not\s+found|access\s+denied|error\s*40[34]|4o.?4!?)[.!?]?$`)
+	reHCExactErrorHeading = newLazyRegexp(`(?i)^(?:404(?:\s*[-|:\x{2013}\x{2014}]\s*(?:(?:page|article)\s+)?not\s+found|\s*(?:(?:page|article)\s+)?not\s+found|\s*error)?|403(?:\s*[-|:\x{2013}\x{2014}]\s*forbidden|\s+forbidden)?|forbidden|(?:page|article)\s+not\s+found|not\s+found|access\s+denied|error\s*40[34]|4o.?4!?)[.!?]?$`)
 
-	wave2bHelpCenterNegShellOpts = waveNegativeShellOpts{
-		URL: waveNegativeURLOpts{
+	helpCenterNegShellOpts = negativeShellOpts{
+		URL: negativeURLOpts{
 			ExtraURLSubstrings: []string{
 				"/not-authorized", "/users/sign_in", "/s/login", "/login/normal/",
 				"/support/login-verification", "nav_to.do", "login.do", "ec=302",
 			},
 			ExtraPathSuffixes: []string{"/login"},
 		},
-		Title: waveNegativeTitleOpts{
+		Title: negativeTitleOpts{
 			HelpCenterStrictTitle: true,
 		},
 		GatePermissionOnDOM:  true,
 		ExtraRichBodyMarkers: []string{"d360-article"},
 		SPAShellMaxBytes:     4096,
 	}
-	reWave2bHCDatePrefix = newLazyRegexp(`(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*`)
-	reWave2bHCTZAbbrev   = newLazyRegexp(`\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$`)
-	reWave2bHCAtTime     = newLazyRegexp(`(?i)\s+at\s+`)
+	reHCDatePrefix = newLazyRegexp(`(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*`)
+	reHCTZAbbrev   = newLazyRegexp(`\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$`)
+	reHCAtTime     = newLazyRegexp(`(?i)\s+at\s+`)
 )
 
-func formatWave2bHelpCenterJSONMode(mode string, parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+func formatHelpCenterJSONMode(mode string, parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	switch mode {
 	case "notion_public_site":
 		return formatNotionPublicSiteJSON(parsed, params, origURL)
@@ -44,7 +44,7 @@ func formatWave2bHelpCenterJSONMode(mode string, parsed any, params map[string]s
 	}
 }
 
-func runWave2bHelpCenterHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+func runHelpCenterHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	if ctx == nil || ctx.rawHTML == "" {
 		return nil
 	}
@@ -55,7 +55,7 @@ func runWave2bHelpCenterHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, e
 	default:
 		return nil
 	}
-	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || waveCommonIsNegativeTitle(res.Title, &wave2bHelpCenterNegShellOpts.Title)) {
+	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || commonIsNegativeTitle(res.Title, &helpCenterNegShellOpts.Title)) {
 		return nil
 	}
 	return res
@@ -66,7 +66,7 @@ func isHelpCenterExactErrorHeading(s string) bool {
 	if clean == "" {
 		return false
 	}
-	return reWave2bHCExactErrorHeading.MatchString(clean)
+	return reHCExactErrorHeading.MatchString(clean)
 }
 
 func isHelpCenterTitleNodeInSVG(node *HTMLNode) bool {
@@ -111,7 +111,7 @@ func hasHelpCenterErrorHeadingInDoc(doc *HTMLDoc) bool {
 			continue
 		}
 		pageTitle := SanitizeSchemaPlainField(t.Text(), 280)
-		if waveCommonIsNegativeTitle(pageTitle, &wave2bHelpCenterNegShellOpts.Title) || isHelpCenterExactErrorHeading(pageTitle) {
+		if commonIsNegativeTitle(pageTitle, &helpCenterNegShellOpts.Title) || isHelpCenterExactErrorHeading(pageTitle) {
 			return true
 		}
 	}
@@ -316,7 +316,7 @@ func isHelpCenterErrorBodyNode(node *HTMLNode, isBareFallback bool) bool {
 }
 
 func hasNonErrorHelpCenterBodyDOM(rawHTML string) bool {
-	doc := ParseHTMLDoc(rawHTML, wave2bHelpCenterMaxHTMLBytes)
+	doc := ParseHTMLDoc(rawHTML, helpCenterMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return false
 	}
@@ -425,12 +425,12 @@ func normalizeHelpCenterDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	s = strings.TrimSpace(reWave2bHCDatePrefix.ReplaceAllString(s, ""))
-	if iso := normalizeISODateWave2a(s); iso != "" {
+	s = strings.TrimSpace(reHCDatePrefix.ReplaceAllString(s, ""))
+	if iso := normalizeISODate(s); iso != "" {
 		return iso
 	}
-	norm := reWave2bHCAtTime.ReplaceAllString(s, " ")
-	norm = reWave2bHCTZAbbrev.ReplaceAllString(norm, "")
+	norm := reHCAtTime.ReplaceAllString(s, " ")
+	norm = reHCTZAbbrev.ReplaceAllString(norm, "")
 	norm = strings.TrimSpace(norm)
 	for _, layout := range []string{
 		"Mon, 2 Jan, 2006 3:04 PM",
@@ -460,7 +460,7 @@ func normalizeHelpCenterDate(raw string) string {
 func extractHelpCenterJSONLDArticles(rawHTML string, wantedTypes ...string) []map[string]any {
 	scripts := extractLinearScriptByPredDeclHTML(rawHTML, func(attrStr string) bool {
 		return strings.Contains(asciiLowerExtractString(attrStr), "application/ld+json")
-	}, wave2bHelpCenterMaxHTMLBytes)
+	}, helpCenterMaxHTMLBytes)
 	var matches []map[string]any
 	var walk func(v any, depth int)
 	walk = func(v any, depth int) {
@@ -493,7 +493,7 @@ func extractHelpCenterJSONLDArticles(rawHTML string, wantedTypes ...string) []ma
 }
 
 func extractHelpCenterTitleFallback(primary, ogTitle, ogSiteName, pageTitle, baseURL string) string {
-	return SanitizeSchemaPlainField(firstNonEmptyWave2a(
+	return SanitizeSchemaPlainField(firstNonEmpty(
 		primary,
 		ogTitle,
 		ogSiteName,
@@ -502,7 +502,7 @@ func extractHelpCenterTitleFallback(primary, ogTitle, ogSiteName, pageTitle, bas
 	), 280)
 }
 
-func sanitizeWave2bCodeBlockText(raw string, maxRunes int) string {
+func sanitizeCodeBlockText(raw string, maxRunes int) string {
 	if maxRunes <= 0 {
 		maxRunes = 16000
 	}
@@ -628,7 +628,7 @@ func renderNotionBlockTree(
 	totalRecs *int,
 	truncated *bool,
 ) {
-	if blockID == "" || visited[blockID] || depth > wave2bHelpCenterMaxDepth || *blockCount >= wave2bHelpCenterMaxBlocks {
+	if blockID == "" || visited[blockID] || depth > helpCenterMaxDepth || *blockCount >= helpCenterMaxBlocks {
 		return
 	}
 	blk := blocks[blockID]
@@ -649,7 +649,7 @@ func renderNotionBlockTree(
 	}
 	pushRecord := func(rec map[string]any) {
 		*totalRecs++
-		if len(*recs) >= wave2bHelpCenterMaxRecords {
+		if len(*recs) >= helpCenterMaxRecords {
 			*truncated = true
 			return
 		}
@@ -717,7 +717,7 @@ func renderNotionBlockTree(
 		}
 	case "code":
 		if props != nil {
-			codeRaw := sanitizeWave2bCodeBlockText(renderNotionRawPlain(props["title"]), 16000)
+			codeRaw := sanitizeCodeBlockText(renderNotionRawPlain(props["title"]), 16000)
 			if codeRaw != "" {
 				lang := ""
 				if langArr, ok := props["language"].([]any); ok && len(langArr) > 0 {
@@ -737,7 +737,7 @@ func renderNotionBlockTree(
 	case "bookmark":
 		if props != nil {
 			bURL := SanitizeSchemaHTTPSURL(renderNotionRawPlain(props["link"]), origURL)
-			bTitle := firstNonEmptyWave2a(titleText, bURL)
+			bTitle := firstNonEmpty(titleText, bURL)
 			if bURL != "" {
 				collectLink(bURL)
 				*mdParts = append(*mdParts, "- ["+escapeDeclMarkdownBrackets(bTitle)+"]("+bURL+")")
@@ -787,7 +787,7 @@ func renderNotionRawPlain(raw any) string {
 
 func formatNotionPublicSiteJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
+	if !ok || obj == nil || commonIsJSONError(obj, &searchReviewJSONErrorOpts) {
 		return nil, false
 	}
 	rawBlocks, okBlocks := getByDotPath(obj, "recordMap.block").(map[string]any)
@@ -855,10 +855,10 @@ func formatNotionPublicSiteJSON(parsed any, params map[string]string, origURL st
 		Records:  recs,
 	}
 	if len(recs) > 0 {
-		doc.Total = wave2aIntPtr(totalRecs)
-		doc.Returned = wave2aIntPtr(len(recs))
+		doc.Total = newInt(totalRecs)
+		doc.Returned = newInt(len(recs))
 		if truncated {
-			doc.Truncated = wave2aBoolPtr(true)
+			doc.Truncated = newBool(true)
 		}
 	}
 	return doc, true
@@ -866,8 +866,8 @@ func formatNotionPublicSiteJSON(parsed any, params map[string]string, origURL st
 
 func runNotionPublicSiteHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	slice := ctx.rawHTML
-	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
-		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
+	if len(slice) > helpCenterMaxHTMLBytes {
+		slice = slice[:helpCenterMaxHTMLBytes]
 	}
 	// Require .notion.site / notion.so host OR Notion-specific SSR classes; never match bare data-block-id + <main>/<article> on unrelated hosts.
 	hostHit := strings.HasSuffix(ctx.host, ".notion.site") || ctx.host == "notion.so" || strings.HasSuffix(ctx.host, ".notion.so")
@@ -893,7 +893,7 @@ func runNotionPublicSiteHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 		return nil
 	}
 
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bHelpCenterMaxHTMLBytes)
+	doc := ParseHTMLDoc(ctx.rawHTML, helpCenterMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) || isHelpCenterExactErrorHeading(doc.Text(".notion-header-block")) {
 		return nil
 	}
@@ -914,7 +914,7 @@ func runNotionPublicSiteHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 		return nil
 	}
 	bodyHTML := serializeHTMLNodeExcluding(bodyNode, map[string]bool{"script": true, "style": true, "noscript": true}, nil)
-	bodyMD, links := wave2aHTMLToMD(bodyHTML, ctx.baseURL, ctx.htmlToMD)
+	bodyMD, links := convertHTMLFragment(bodyHTML, ctx.baseURL, ctx.htmlToMD)
 	if strings.TrimSpace(bodyMD) == "" {
 		return nil
 	}
@@ -925,7 +925,7 @@ func runNotionPublicSiteHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 		pageTitle = ""
 	}
 	title := extractHelpCenterTitleFallback(
-		firstNonEmptyWave2a(doc.Text(".notion-header-block"), doc.Text("h1")),
+		firstNonEmpty(doc.Text(".notion-header-block"), doc.Text("h1")),
 		ogTitle,
 		ogSite,
 		pageTitle,

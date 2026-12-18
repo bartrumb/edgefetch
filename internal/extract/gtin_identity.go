@@ -6,17 +6,17 @@ import (
 )
 
 const (
-	wave3GTINMaxJSONBytes = maxSiteJSONBytes
-	wave3GTINMaxTextBytes = 2 * 1024 * 1024
+	gtinMaxJSONBytes = maxSiteJSONBytes
+	gtinMaxTextBytes = 2 * 1024 * 1024
 )
 
-// registerBuiltinHTMLModesWave3GtinIdentity registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3GtinIdentity() {
-	registerWave3GTINIdentityHTMLModes()
+// registerBuiltinHTMLModesGtinIdentity registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesGtinIdentity() {
+	registerGTINIdentityHTMLModes()
 }
 
-// wave3GTINDSLV2HTMLModes are the HTML modes whose extraction lives in the adapter's dslV2 route (DSL v2 batches 48 and 54).
-var wave3GTINDSLV2HTMLModes = map[string]string{
+// gtinDSLV2HTMLModes are the HTML modes whose extraction lives in the adapter's dslV2 route (DSL v2 batches 48 and 54).
+var gtinDSLV2HTMLModes = map[string]string{
 	"gs1_us_html":                  "gs1-us-datahub",
 	"open_icecat_html":             "open-icecat",
 	"upcitemdb_barcodelookup_html": "upcitemdb-barcodelookup",
@@ -27,12 +27,12 @@ var wave3GTINDSLV2HTMLModes = map[string]string{
 	"prop65_warnings_html":         "prop65-warnings",
 }
 
-func registerWave3GTINIdentityHTMLModes() {
-	registerDSLV2DispatchHTMLModes(wave3GTINDSLV2HTMLModes)
+func registerGTINIdentityHTMLModes() {
+	registerDSLV2DispatchHTMLModes(gtinDSLV2HTMLModes)
 }
 
-// IsWave3GTINIdentityJSONMode reports whether mode is one of the Category Q JSON formatters.
-func IsWave3GTINIdentityJSONMode(mode string) bool {
+// IsGTINIdentityJSONMode reports whether mode is one of the Category Q JSON formatters.
+func IsGTINIdentityJSONMode(mode string) bool {
 	switch mode {
 	case "gs1_us_json",
 		"open_icecat_json", // runs the open-icecat adapter's dslV2 route (DSL v2 batch 17)
@@ -46,14 +46,14 @@ func IsWave3GTINIdentityJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3GTINIdentityTextMode reports whether mode is one of the Category Q text formatters.
-func IsWave3GTINIdentityTextMode(mode string) bool {
+// IsGTINIdentityTextMode reports whether mode is one of the Category Q text formatters.
+func IsGTINIdentityTextMode(mode string) bool {
 	return mode == "opengtindb_text"
 }
 
-// FormatWave3GTINIdentityJSONDoc formats a Category Q JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3GTINIdentityJSONMode(mode) || len(raw) == 0 || len(raw) > wave3GTINMaxJSONBytes {
+// FormatGTINIdentityJSONDoc formats a Category Q JSON twin payload into DeclarativeFormattedDoc.
+func FormatGTINIdentityJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsGTINIdentityJSONMode(mode) || len(raw) == 0 || len(raw) > gtinMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -89,9 +89,9 @@ func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]s
 	return nil, false
 }
 
-// FormatWave3GTINIdentityTextDoc formats a Category Q text twin payload (`opengtindb_text`) into DeclarativeFormattedDoc.
-func FormatWave3GTINIdentityTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3GTINIdentityTextMode(mode) || len(rawBody) == 0 {
+// FormatGTINIdentityTextDoc formats a Category Q text twin payload (`opengtindb_text`) into DeclarativeFormattedDoc.
+func FormatGTINIdentityTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsGTINIdentityTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
 	// Migrated to the open-product-wikidata-gtin adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode

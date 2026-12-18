@@ -5,11 +5,11 @@ import (
 )
 
 const (
-	wave2cHTMaxJSONBytes = maxSiteJSONBytes
+	healthTransportMaxJSONBytes = maxSiteJSONBytes
 )
 
-// IsWave2cHealthTransportJSONMode reports whether mode is handled by Group A Health & Transport JSON formatters.
-func IsWave2cHealthTransportJSONMode(mode string) bool {
+// IsHealthTransportJSONMode reports whether mode is handled by Group A Health & Transport JSON formatters.
+func IsHealthTransportJSONMode(mode string) bool {
 	switch mode {
 	case "nppes_npi_json",
 		"cms_data_json",
@@ -27,8 +27,8 @@ func IsWave2cHealthTransportJSONMode(mode string) bool {
 	}
 }
 
-// IsWave2cHealthTransportTextMode reports whether mode is handled by Group A Health & Transport text/XML formatters.
-func IsWave2cHealthTransportTextMode(mode string) bool {
+// IsHealthTransportTextMode reports whether mode is handled by Group A Health & Transport text/XML formatters.
+func IsHealthTransportTextMode(mode string) bool {
 	switch mode {
 	case "dailymed_spl_xml",
 		"medlineplus_xml":
@@ -38,10 +38,10 @@ func IsWave2cHealthTransportTextMode(mode string) bool {
 	}
 }
 
-// wave2cHTDSLV2HTMLModes maps every Group A HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute
+// healthTransportDSLV2HTMLModes maps every Group A HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute
 // (DSL v2 batches 9 & 41). The names stay valid so packs and older manifests that still say `uses: legacy/<mode>`
 // keep loading and produce the adapter route's output.
-var wave2cHTDSLV2HTMLModes = map[string]string{
+var healthTransportDSLV2HTMLModes = map[string]string{
 	"nppes_npi_html":     "nppes-npi",
 	"cms_data_html":      "cms-data",
 	"dailymed_html":      "dailymed",
@@ -54,15 +54,15 @@ var wave2cHTDSLV2HTMLModes = map[string]string{
 	"auto_dealer_html":   "auto-dealer-inventory",
 }
 
-// IsWave2cHealthTransportHTMLMode reports whether mode is handled by Group A Health & Transport HTML extractors.
-func IsWave2cHealthTransportHTMLMode(mode string) bool {
-	_, ok := wave2cHTDSLV2HTMLModes[mode]
+// IsHealthTransportHTMLMode reports whether mode is handled by Group A Health & Transport HTML extractors.
+func IsHealthTransportHTMLMode(mode string) bool {
+	_, ok := healthTransportDSLV2HTMLModes[mode]
 	return ok
 }
 
-// FormatWave2cHealthTransportJSONDoc formats a Group A Health & Transport JSON payload into a DeclarativeFormattedDoc.
-func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2cHealthTransportJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cHTMaxJSONBytes {
+// FormatHealthTransportJSONDoc formats a Group A Health & Transport JSON payload into a DeclarativeFormattedDoc.
+func FormatHealthTransportJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsHealthTransportJSONMode(mode) || len(raw) == 0 || len(raw) > healthTransportMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := strings.TrimSpace(string(raw))
@@ -95,9 +95,9 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	}
 }
 
-// FormatWave2cHealthTransportTextDoc formats a Group A Health & Transport XML/text twin payload into a DeclarativeFormattedDoc.
-func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2cHealthTransportTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2cHTMaxJSONBytes {
+// FormatHealthTransportTextDoc formats a Group A Health & Transport XML/text twin payload into a DeclarativeFormattedDoc.
+func FormatHealthTransportTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsHealthTransportTextMode(mode) || len(rawBody) == 0 || len(rawBody) > healthTransportMaxJSONBytes {
 		return nil, false
 	}
 	if mode == "medlineplus_xml" {
@@ -109,8 +109,8 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 	return nil, false
 }
 
-func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2cHTDSLV2HTMLModes[mode]
+func healthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := healthTransportDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}

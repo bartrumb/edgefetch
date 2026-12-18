@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestBatch26SortExtensions(t *testing.T) {
+func TestSortExtensions(t *testing.T) {
 	items := []map[string]any{
 		{"id": "a", "risk": "edge", "ver": "2.0.0-alpha.1", "latest": "false"},
 		{"id": "b", "risk": "CANDIDATE", "verObj": map[string]any{"#text": "1.9.1"}, "latest": "false"},
@@ -57,7 +57,7 @@ func TestBatch26SortExtensions(t *testing.T) {
 	}
 }
 
-func TestBatch26ReverseAndPinFirst(t *testing.T) {
+func TestReverseAndPinFirst(t *testing.T) {
 	rows := []map[string]any{
 		{"v": "1.0.0", "def": false},
 		{"v": "1.1.0", "def": true},
@@ -98,7 +98,7 @@ func TestBatch26ReverseAndPinFirst(t *testing.T) {
 	}
 }
 
-func TestBatch26SortAndCollectionProperties(t *testing.T) {
+func TestSortAndCollectionProperties(t *testing.T) {
 	rng := rand.New(rand.NewSource(26))
 	ranks := []string{"stable", "candidate", "beta", "edge"}
 	vers := []string{"1.0.0", "1.0.0-rc.1", "1.2.0", "v2.0.0", "2.0.0-alpha.2", "10.0.1", "unparsed"}
@@ -134,7 +134,7 @@ func TestBatch26SortAndCollectionProperties(t *testing.T) {
 	}
 }
 
-func FuzzDSLSortBatch26(f *testing.F) {
+func FuzzDSLSort(f *testing.F) {
 	f.Add("stable|1.2.0\nedge|2.0.0-rc.1\ncandidate|1.2.0\nmystery|bad", "stable,candidate,beta,edge", true)
 	f.Add("true|v1.0\nfalse|1.0.0\ntrue|0.9.0-alpha", "true", false)
 	f.Fuzz(func(t *testing.T, rawRows, rawOrder string, desc bool) {

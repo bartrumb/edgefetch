@@ -36,7 +36,7 @@ func TestNYTAPIModeUsesAdapterDSL(t *testing.T) {
 			t.Fatalf("%s: twin not resolved", f)
 		}
 		want, okWant := tm.Format(fx.MockPayload)
-		got, okGot := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(fx.MockPayload), nil, fx.InputURL)
+		got, okGot := FormatMediaVideoJSONDoc("nyt_api_json", []byte(fx.MockPayload), nil, fx.InputURL)
 		if !okWant || !okGot || !reflect.DeepEqual(want, got) {
 			t.Errorf("%s: nyt_api_json output differs from the adapter route (okWant=%v okGot=%v)", f, okWant, okGot)
 		}
@@ -50,7 +50,7 @@ func TestNYTAPIModeUsesAdapterDSL(t *testing.T) {
 		"title-less docs":      `{"status":"OK","response":{"docs":[{"headline":{"print_headline":"x"}}]}}`,
 		"empty results + docs": `{"status":"OK","results":[],"response":{"docs":[]}}`,
 	} {
-		if _, ok := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(payload), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); ok {
+		if _, ok := FormatMediaVideoJSONDoc("nyt_api_json", []byte(payload), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); ok {
 			t.Errorf("nyt_api_json accepted %s", name)
 		}
 	}

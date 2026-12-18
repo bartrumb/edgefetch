@@ -594,7 +594,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 	}
 
 	// If fn forwards its first string parameter (mode) to a single inner extractor/dispatcher function
-	// (e.g. formatWave3SecurityIntelText -> FormatWave3SecurityIntelTextDoc or RunWave3* -> Wave3*RunHTML), trace through it!
+	// (e.g. formatSecurityIntelText -> FormatSecurityIntelTextDoc or RunWave3* -> Wave3*RunHTML), trace through it!
 	var modeForwardCallees []*FuncInfo
 	seenFwd := make(map[string]bool)
 	for _, stmt := range fn.Decl.Body.List {
@@ -624,7 +624,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 }
 
 // narrowCandidatesToMode picks the callee that handles modeVal when a matched mode branch calls several extractors.
-// A family branch such as `if IsWave2cLawJSONMode(ext.JSONMode) { ... }` can hold a nested special case for one
+// A family branch such as `if IsLawJSONMode(ext.JSONMode) { ... }` can hold a nested special case for one
 // sibling mode (a migrated mode dispatched to its dslV2 spec) next to the family dispatcher. Only the callees whose
 // body names the mode literal, directly or through a string-keyed helper they call, handle it. When exactly one
 // does, it is the candidate; otherwise the list is returned unchanged (the caller then keeps the branch inline).
@@ -782,7 +782,7 @@ func exprMatchesMode(idx *CodebaseIndex, pp *ParsedPackage, expr ast.Expr, modeV
 				return true
 			}
 		case token.LAND:
-			// e.g. `ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode)`
+			// e.g. `ext.JSONMode != "" && isSiteToolJSONMode(ext.JSONMode)`
 			return exprMatchesMode(idx, pp, e.X, modeVal) || exprMatchesMode(idx, pp, e.Y, modeVal)
 		case token.LOR:
 			return exprMatchesMode(idx, pp, e.X, modeVal) || exprMatchesMode(idx, pp, e.Y, modeVal)
@@ -931,7 +931,7 @@ func exprTypeIdentName(expr ast.Expr) string {
 var wrapperAdapterFuncs = map[string]bool{
 	"extract.sanitizePostFetchResultDeclHTML":         true,
 	"extract.sanitizePostFetchResultDeclHTMLWithOpts": true,
-	"extract.waveCommonFinalizeDoc":                   true,
+	"extract.commonFinalizeDoc":                       true,
 	"extract.waveCommonFormatJSONBytesMode":           true,
 	"extract.waveCommonFormatTextMode":                true,
 	"extract.FormatYAMLFrontmatterCard":               true,

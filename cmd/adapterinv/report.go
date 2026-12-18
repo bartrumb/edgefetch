@@ -24,7 +24,7 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	guardDiffs, guardCopies, guardLOC := AnalyzeWaveGuardAndRegexDiffs(idx)
+	guardDiffs, guardCopies, guardLOC := AnalyzeGuardAndRegexDiffs(idx)
 	clusters, fmtRemFuncs, fmtRemLOC, helperRemFuncs, helperRemLOC := ComputeDuplicateClusters(idx, res, guardDiffs)
 	topPrims := ComputeTopMissingPrimitives(res.EntryPoints, res.CombinedRoutes)
 
@@ -104,9 +104,9 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 		UniqueGoExtractorFunctions: len(uniqGoFuncs),
 		ExtractPackageStats:        idx.ExtractStats,
 		CatalogPackageStats:        idx.CatalogStats,
-		WaveFilesStats:             idx.WaveStats,
-		WaveGuardHelperTotalCopies: guardCopies,
-		WaveGuardHelperTotalLOC:    guardLOC,
+		ModeFilesStats:             idx.ModeStats,
+		GuardHelperTotalCopies:     guardCopies,
+		GuardHelperTotalLOC:        guardLOC,
 		DuplicateClusterCounts:     clusterCounts,
 		TotalDuplicateClusters:     len(clusters),
 		TotalRemovableFunctions:    fmtRemFuncs + helperRemFuncs,
@@ -127,7 +127,7 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 		Summary:               summary,
 		TopMissingDSLPrims:    topPrims,
 		DSLV2Migration:        BuildDSLV2MigrationReport(res.EntryPoints, 10),
-		WaveGuardRegexDiffs:   guardDiffs,
+		GuardRegexDiffs:       guardDiffs,
 		DuplicateClusters:     clusters,
 		ClassifierManualAudit: audit,
 		EntryPoints:           outEps,
@@ -208,7 +208,7 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 
 // manualAuditAnnotations stores human-verified source inspection verdicts & notes keyed by EntryPoint.ID.
 // During initial audit on this 20-sample set, manual code reading caught and fixed 4 systematic bugs in cmd/adapterinv:
-// (1) 1-line pass-through wrapper tracing (`formatWave3SecurityIntelText` -> `wave3SecFormatExploitDBCSV`),
+// (1) 1-line pass-through wrapper tracing (`formatSecurityIntelText` -> `wave3SecFormatExploitDBCSV`),
 // (2) camelCase word-boundary tokenization (`wave2dSportsValidHTTPS` substring `"sportsv"` falsely matching `"tsv"`),
 // (3) RangeStmt visitor invocation enabling candidate-envelope-key loop detection (`opengov_json`, `transitland_json`), and
 // (4) map-key identifier check (`keyIdent != "_"`) preventing `kv-object-table` false positives on first-value lookups (`bazaarvoice_reviews`).

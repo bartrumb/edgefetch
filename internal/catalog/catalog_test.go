@@ -335,7 +335,7 @@ func TestCatalogStoreBoundedLRUConcurrencyAndSingleflightGzip(t *testing.T) {
 	}
 }
 
-func TestCustomDomainTwinResolversRejectUnsafeHostnamesGO1(t *testing.T) {
+func TestCustomDomainTwinResolversRejectUnsafeHostnames(t *testing.T) {
 	unsafeHosts := []string{
 		"127.0.0.1",
 		"localhost",

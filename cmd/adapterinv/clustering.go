@@ -6,23 +6,13 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
-	"regexp"
 	"sort"
 	"strings"
 )
 
-var reWaveIdentPrefix = regexp.MustCompile(`^(?:wave[23][a-dA-Z0-9]*|Wave[23][a-dA-Z0-9]*|reWave[23][a-dA-Z0-9]*|round2|Round2)([A-Z].*)$`)
-
-func stripWavePrefixIdent(name string) (string, bool) {
-	if m := reWaveIdentPrefix.FindStringSubmatch(name); len(m) == 2 && len(m[1]) >= 3 {
-		return m[1], true
-	}
-	return name, false
-}
-
 // normalizeASTTokens converts an AST subtree into a deterministic structural token slice,
 // canonicalizing local identifiers and replacing string/number literals with typed placeholders.
-func normalizeASTTokens(idx *CodebaseIndex, root ast.Node, stripWavePrefixes bool) []string {
+func normalizeASTTokens(idx *CodebaseIndex, root ast.Node) []string {
 	if root == nil {
 		return nil
 	}
@@ -222,12 +212,6 @@ func normalizeASTTokens(idx *CodebaseIndex, root ast.Node, stripWavePrefixes boo
 				tokens = append(tokens, mapped)
 			} else if isGoBuiltinOrParamCandidate(x.Name) {
 				tokens = append(tokens, "ID:"+x.Name)
-			} else if stripWavePrefixes {
-				if stripped, changed := stripWavePrefixIdent(x.Name); changed {
-					tokens = append(tokens, "WAVEFN:"+stripped)
-				} else {
-					tokens = append(tokens, "ID:"+x.Name)
-				}
 			} else {
 				tokens = append(tokens, "ID:"+x.Name)
 			}
@@ -247,7 +231,7 @@ func normalizeASTTokens(idx *CodebaseIndex, root ast.Node, stripWavePrefixes boo
 	return tokens
 }
 
-func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.Node, stripWavePrefixes bool) []string {
+func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.Node) []string {
 	target := ast.Node(nil)
 	paramMap := make(map[string]string)
 	if fn != nil && fn.Decl != nil {
@@ -267,7 +251,7 @@ func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.No
 	if inlineNode != nil {
 		target = inlineNode
 	}
-	rawToks := normalizeASTTokens(idx, target, stripWavePrefixes)
+	rawToks := normalizeASTTokens(idx, target)
 	for i, tok := range rawToks {
 		if strings.HasPrefix(tok, "ID:") {
 			nm := tok[3:]
@@ -288,8 +272,8 @@ func isGoBuiltinOrParamCandidate(name string) bool {
 	return false
 }
 
-func normalizeFuncASTHash(idx *CodebaseIndex, root ast.Node, stripWavePrefixes bool) string {
-	toks := normalizeASTTokens(idx, root, stripWavePrefixes)
+func normalizeFuncASTHash(idx *CodebaseIndex, root ast.Node) string {
+	toks := normalizeASTTokens(idx, root)
 	sum := sha256.Sum256([]byte(strings.Join(toks, " ")))
 	return hex.EncodeToString(sum[:])
 }
@@ -299,7 +283,7 @@ func normalizeFuncASTHash(idx *CodebaseIndex, root ast.Node, stripWavePrefixes b
 func ComputeDuplicateClusters(
 	idx *CodebaseIndex,
 	res *ManifestResolutionResult,
-	guardDiffs []WaveGuardRoleDiff,
+	guardDiffs []GuardRoleDiff,
 ) (
 	clusters []DuplicateCluster,
 	fmtRemovableFuncs int,
@@ -370,16 +354,13 @@ func ComputeDuplicateClusters(
 		}
 		seenFuncSpan[spanKey] = true
 
-		toks := normalizeFuncDeclTokens(idx, t.Func, t.InlineNode, true)
+		toks := normalizeFuncDeclTokens(idx, t.Func, t.InlineNode)
 		if len(toks) < 20 {
 			continue
 		}
 		sum := sha256.Sum256([]byte(strings.Join(toks, " ")))
 		h := hex.EncodeToString(sum[:])
-		// Re-update ep.ASTNormalizedHash with parameter-canonicalized strict hash too.
-		strictToks := normalizeFuncDeclTokens(idx, t.Func, t.InlineNode, false)
-		strictSum := sha256.Sum256([]byte(strings.Join(strictToks, " ")))
-		ep.ASTNormalizedHash = hex.EncodeToString(strictSum[:])
+		ep.ASTNormalizedHash = h
 
 		tokItems = append(tokItems, epTokInfo{
 			ep:     ep,
@@ -435,7 +416,7 @@ func ComputeDuplicateClusters(
 			RouteCount:         routes,
 			RemovableFunctions: 0,
 			RemovableLOC:       remLOC,
-			DifferencesSummary: "Identical nil-returning HTML companion stub cases in runWave2bHTMLMode; replaceable by omitting htmlRoutes on companion-only manifests",
+			DifferencesSummary: "Identical nil-returning HTML companion stub cases in runNotionHTMLMode; replaceable by omitting htmlRoutes on companion-only manifests",
 			ProposedSharedFormatter: ProposedSharedFormatter{
 				Name:   "companion_twin_only_manifest",
 				Params: []string{"adapterId"},
@@ -619,7 +600,7 @@ func ComputeDuplicateClusters(
 	}
 
 	// 4. Duplicate Helper Islands across wave*.go / round2_*.go!
-	helperClusters, hRemFuncs, hRemLOC := buildWaveHelperIslandClusters(idx, res, guardDiffs)
+	helperClusters, hRemFuncs, hRemLOC := buildHelperIslandClusters(idx, res, guardDiffs)
 	helperRemovableFuncs = hRemFuncs
 	helperRemovableLOC = hRemLOC
 	clusters = append(clusters, helperClusters...)
@@ -676,10 +657,10 @@ func ComputeDuplicateClusters(
 	return clusters, fmtRemovableFuncs, fmtRemovableLOC, helperRemovableFuncs, helperRemovableLOC
 }
 
-func buildWaveHelperIslandClusters(
+func buildHelperIslandClusters(
 	idx *CodebaseIndex,
 	res *ManifestResolutionResult,
-	guardDiffs []WaveGuardRoleDiff,
+	guardDiffs []GuardRoleDiff,
 ) ([]DuplicateCluster, int, int) {
 	var out []DuplicateCluster
 	remFuncs := 0
@@ -693,7 +674,7 @@ func buildWaveHelperIslandClusters(
 		}
 	}
 
-	// 4a. Guard function roles from AnalyzeWaveGuardAndRegexDiffs.
+	// 4a. Guard function roles from AnalyzeGuardAndRegexDiffs.
 	for _, gd := range guardDiffs {
 		if gd.Kind != "guard-func" || gd.CopyCount < 2 {
 			continue
@@ -723,7 +704,7 @@ func buildWaveHelperIslandClusters(
 
 	// Mark guard functions as counted.
 	for _, fn := range idx.SortedFuncs {
-		if classifyWaveGuardFuncRole(fn) != "" {
+		if classifyGuardFuncRole(fn) != "" {
 			countedFuncs[fn.Key] = true
 		}
 	}
@@ -734,22 +715,18 @@ func buildWaveHelperIslandClusters(
 		desc   string
 		params []string
 	}
-	classifyWaveUtil := func(fn *FuncInfo) *utilRole {
+	classifyUtilFunc := func(fn *FuncInfo) *utilRole {
 		base := filepathBase(fn.File)
-		if !strings.HasPrefix(base, "wave") && !strings.HasPrefix(base, "round2_") {
+		if !isModeFile(base) {
 			return nil
 		}
-		if countedFuncs[fn.Key] || strings.HasPrefix(fn.Name, "Is") || strings.HasPrefix(fn.Name, "isWave") && strings.Contains(fn.Name, "Mode") {
+		if countedFuncs[fn.Key] || strings.HasPrefix(fn.Name, "common") || strings.HasPrefix(fn.Name, "Is") || strings.HasPrefix(fn.Name, "is") && strings.Contains(fn.Name, "Mode") {
 			return nil
 		}
-		if strings.Contains(fn.Name, "RunHTML") || strings.Contains(fn.Name, "FormatWave") || strings.Contains(fn.Name, "FormatRound2") || strings.HasPrefix(fn.Name, "register") || strings.HasPrefix(fn.Name, "Register") || strings.Contains(fn.Name, "DefaultExtractorID") {
+		if strings.Contains(fn.Name, "RunHTML") || strings.HasPrefix(fn.Name, "Format") || strings.HasPrefix(fn.Name, "format") || strings.HasPrefix(fn.Name, "register") || strings.HasPrefix(fn.Name, "Register") || strings.Contains(fn.Name, "DefaultExtractorID") {
 			return nil
 		}
-		stripped, ok := stripWavePrefixIdent(fn.Name)
-		if !ok {
-			return nil
-		}
-		low := strings.ToLower(stripped)
+		low := strings.ToLower(fn.Name)
 		switch {
 		case low == "str" || low == "jsonstr" || low == "firststr" || low == "pickstr" || low == "strslice" || low == "dot" || low == "dotstr" || low == "getpath":
 			return &utilRole{id: "wave_json_string_and_path_getters", desc: "Duplicated JSON map string/dot-path/first-non-empty lookup helpers across wave*.go", params: []string{"obj", "paths..."}}
@@ -778,7 +755,7 @@ func buildWaveHelperIslandClusters(
 	utilGroups := make(map[string][]*FuncInfo)
 	utilMeta := make(map[string]utilRole)
 	for _, fn := range idx.SortedFuncs {
-		if ur := classifyWaveUtil(fn); ur != nil {
+		if ur := classifyUtilFunc(fn); ur != nil {
 			utilGroups[ur.id] = append(utilGroups[ur.id], fn)
 			utilMeta[ur.id] = *ur
 		}

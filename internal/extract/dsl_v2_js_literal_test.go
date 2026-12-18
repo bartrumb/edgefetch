@@ -74,8 +74,8 @@ func FuzzDSLJSLiteralToJSON(f *testing.F) {
 	})
 }
 
-// TestDSLV2Batch49LongNextDataBoard: a board with more jobs than are listed still reports how many it has.
-func TestDSLV2Batch49LongNextDataBoard(t *testing.T) {
+// TestDSLV2LongNextDataBoard: a board with more jobs than are listed still reports how many it has.
+func TestDSLV2LongNextDataBoard(t *testing.T) {
 	row := `{"title":"Crew Member","location":"Austin, TX","url":"/jobs/1"}`
 	page := `<html><head><title>Jobs | Example</title></head><body>olivia paradox.ai<script id="__NEXT_DATA__" type="application/json">{"props":{"jobs":[` +
 		strings.Repeat(row+",", 129) + row + `]}}</script></body></html>`

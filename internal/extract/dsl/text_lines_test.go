@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-func TestBatch49TextLines(t *testing.T) {
+func TestTextLines(t *testing.T) {
 	for in, want := range map[string]string{
 		"":                              "",
 		"plain  text":                   "plain text",
@@ -37,7 +37,7 @@ func TestBatch49TextLines(t *testing.T) {
 	}
 }
 
-func TestBatch49TextLinesIsLinear(t *testing.T) {
+func TestTextLinesIsLinear(t *testing.T) {
 	start := time.Now()
 	for _, unit := range []string{"<script>", "<script></", "<a b='", "<", "<svg><p>", "</script>", "&lt;style&gt;"} {
 		evalTextLinesPlainField(strings.Repeat(unit, 1_000_000/len(unit)), MaxPlainFieldChars, nil)
@@ -47,7 +47,7 @@ func TestBatch49TextLinesIsLinear(t *testing.T) {
 	}
 }
 
-func TestBatch49HeadingOfUntitledDocument(t *testing.T) {
+func TestHeadingOfUntitledDocument(t *testing.T) {
 	spec := Spec{
 		Source: SourceSpec{Kind: "json"},
 		Vars:   map[string]VarSpec{"name": {Paths: []string{"name"}}, "text": {Paths: []string{"text"}}},
@@ -59,7 +59,7 @@ func TestBatch49HeadingOfUntitledDocument(t *testing.T) {
 	}
 }
 
-func TestBatch49JSLiteralLocator(t *testing.T) {
+func TestJSLiteralLocator(t *testing.T) {
 	page := `<script>window.state = {a: 1}; window.state = {"a": 2};</script>`
 	spec := func(literal bool) HTMLJSObjectSpec {
 		return HTMLJSObjectSpec{Locate: []JSObjectLocator{{Anchor: "window.state", Assign: true, JSLiteral: literal, MaxOccurrences: 4}}}
@@ -96,7 +96,7 @@ func TestBatch49JSLiteralLocator(t *testing.T) {
 	}
 }
 
-func FuzzBatch49TextLines(f *testing.F) {
+func FuzzTextLines(f *testing.F) {
 	f.Add("<p>One</p><ul><li>a &lt;b</li></ul>", 40)
 	f.Add("&lt;script&gt;x&lt;/script&gt;<svg", 5)
 	f.Fuzz(func(t *testing.T, in string, n int) {

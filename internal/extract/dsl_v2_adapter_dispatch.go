@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	wave2aMaxJSONBytes       = maxSiteJSONBytes
-	maxWave2aExtractRecords  = 25
-	wave2aCompactRecordChars = 400
+	searchReviewMaxJSONBytes = maxSiteJSONBytes
+	maxExtractRecords        = 25
+	compactRecordChars       = 400
 )
 
 // ExtractSlugTitleFromURL derives an honest human-readable fallback title from the URL path slug or hostname.
@@ -55,12 +55,12 @@ func ExtractSlugTitleFromURL(rawURL string) string {
 	return ""
 }
 
-func normalizeISODateWave2a(raw string) string {
+func normalizeISODate(raw string) string {
 	s := SanitizeSchemaPlainField(raw, 64)
 	if s == "" {
 		return ""
 	}
-	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
+	if _, ok := commonMatchISODatePrefix(s, false); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err != nil {
 			return ""
 		}
@@ -91,12 +91,12 @@ func normalizeISODateWave2a(raw string) string {
 	return ""
 }
 
-func wave2aBoolPtr(b bool) *bool {
+func newBool(b bool) *bool {
 	v := b
 	return &v
 }
 
-func firstNonEmptyWave2a(vals ...string) string {
+func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if strings.TrimSpace(v) != "" {
 			return strings.TrimSpace(v)
@@ -105,7 +105,7 @@ func firstNonEmptyWave2a(vals ...string) string {
 	return ""
 }
 
-func wave2aHTMLToMD(frag, baseURL string, htmlToMD func(frag, base string) (string, []string)) (string, []string) {
+func convertHTMLFragment(frag, baseURL string, htmlToMD func(frag, base string) (string, []string)) (string, []string) {
 	trimmed := strings.TrimSpace(frag)
 	if trimmed == "" {
 		return "", nil
@@ -125,7 +125,7 @@ func wave2aHTMLToMD(frag, baseURL string, htmlToMD func(frag, base string) (stri
 	return ext.Markdown, ext.Links
 }
 
-func wave2aIntPtr(n int) *int {
+func newInt(n int) *int {
 	v := n
 	return &v
 }
@@ -141,9 +141,9 @@ var siteSearchWidgetDSLV2AdapterIDs = map[string]string{
 	"coveo":                "coveo",
 }
 
-// formatWave2aJSONMode dispatches Wave 2A jsonMode twin formatters.
-func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if mode == "" || !isWave2aOr2bJSONMode(mode) || len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
+// formatSiteToolJSONMode dispatches Wave 2A jsonMode twin formatters.
+func formatSiteToolJSONMode(mode string, rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode == "" || !isSiteToolJSONMode(mode) || len(rawBytes) == 0 || len(rawBytes) > searchReviewMaxJSONBytes {
 		return nil, false
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
@@ -218,7 +218,7 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("confluence-public", rawBytes, origURL)
 	case "okendo_reviews":
-		// Migrated to the okendo adapter's dslV2 spec (DSL v2 batch 2). The mode name stays in isWave2bJSONMode so
+		// Migrated to the okendo adapter's dslV2 spec (DSL v2 batch 2). The mode name stays in isWidgetJSONMode so
 		// packs that still say `uses: legacy/okendo_reviews` keep validating and formatting.
 		return formatAdapterDSLV2CompanionJSON("okendo", rawBytes, origURL)
 	case "judgeme_reviews":
@@ -240,25 +240,25 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// name stays for packs that still say `uses: legacy/bike_index_json`.
 		return formatAdapterDSLV2CompanionJSON("bike-index", rawBytes, origURL)
 	default:
-		return formatWave2bJSONMode(mode, parsed, params, origURL)
+		return formatNotionJSONMode(mode, parsed, params, origURL)
 	}
 }
 
-// FormatWave2aJSONPublic exposes Wave 2A jsonMode formatting for companion twin pipelines.
-func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
-	if mode == "" || len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
+// FormatSiteToolJSON exposes Wave 2A jsonMode formatting for companion twin pipelines.
+func FormatSiteToolJSON(mode string, rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
+	if mode == "" || len(rawBytes) == 0 || len(rawBytes) > searchReviewMaxJSONBytes {
 		return nil, false
 	}
 	if mode == "changelog_beamer_html" {
 		return formatChangelogBeamerHTML(rawBytes, origURL, htmlToMD)
 	}
-	if IsRound2JSONMode(mode) {
-		return FormatRound2JSONDoc(mode, rawBytes, nil, origURL)
+	if IsCivicPlatformJSONMode(mode) {
+		return FormatCivicPlatformJSONDoc(mode, rawBytes, nil, origURL)
 	}
-	if IsWave3StoreAddonsJSONMode(mode) {
-		return FormatWave3StoreAddonsJSONDoc(mode, rawBytes, nil, origURL)
+	if IsStoreAddonsJSONMode(mode) {
+		return FormatStoreAddonsJSONDoc(mode, rawBytes, nil, origURL)
 	}
-	if !isWave2aOr2bJSONMode(mode) {
+	if !isSiteToolJSONMode(mode) {
 		return nil, false
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
@@ -269,7 +269,7 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	case "aem_model":
 		return formatAdapterDSLV2CompanionJSON("aem", rawBytes, origURL)
 	default:
-		return formatWave2aJSONMode(mode, rawBytes, nil, origURL)
+		return formatSiteToolJSONMode(mode, rawBytes, nil, origURL)
 	}
 }
 
@@ -363,7 +363,7 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 
 // FormatAdapterDSLV2Twin runs a registered adapter's pure-data `dslV2` twin spec against rawBody and origURL.
 // Legacy commerceMode wrappers in internal/catalog delegate migrated modes here so callers that invoke
-// FormatWave2aCommerceMode / FormatWave2bCommerceMode / FormatBigCommerceXMLSitemap directly share the single
+// FormatCommerceMode / FormatCommerceMode / FormatBigCommerceXMLSitemap directly share the single
 // manifest dslV2 source of truth.
 func FormatAdapterDSLV2Twin(adapterID, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return FormatAdapterDSLV2TwinWithFetchURL(adapterID, rawBody, origURL, "")

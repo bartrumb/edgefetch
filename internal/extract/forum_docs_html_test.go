@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestM3XenForoExtractorAndPathExclusions(t *testing.T) {
+func TestXenForoExtractorAndPathExclusions(t *testing.T) {
 	xfHTML := `<!doctype html><html><body>
 		<h1 class="p-title-value">Bosch Gen4 Noise Fix</h1>
 		<div class="p-body">
@@ -79,7 +79,7 @@ func TestM3XenForoExtractorAndPathExclusions(t *testing.T) {
 	}
 }
 
-func TestM3SramDocsAndBoschHelpOver2MiBAndSuspense(t *testing.T) {
+func TestSramDocsAndBoschHelpOver2MiBAndSuspense(t *testing.T) {
 	// Build a > 2.2 MiB HTML payload (within 4 MiB HardMaxHTMLDocChars) with a huge data:image/png;base64 blob BEFORE main content.
 	bigBase64 := strings.Repeat("A", 2_250_000)
 	sramHTML := `<!doctype html><html><body>
@@ -148,7 +148,7 @@ func TestM3SramDocsAndBoschHelpOver2MiBAndSuspense(t *testing.T) {
 	}
 }
 
-func TestM3BoschHelpReact18SuspenseInsideMain(t *testing.T) {
+func TestBoschHelpReact18SuspenseInsideMain(t *testing.T) {
 	// Case A: <main> has >= 20 chars shell + <template id="B:0"></template>, <div hidden id="S:0"> outside </main>.
 	caseA := `<!doctype html><html><body>
 		<main><h1>Bosch eBike Help Center</h1><p>Please wait while loading article details...</p><!--$?--><template id="B:0"></template><!--/$--></main>
@@ -238,7 +238,7 @@ func TestM3BoschHelpReact18SuspenseInsideMain(t *testing.T) {
 	}
 }
 
-func TestM3BoschHelpOrphanS0NestedS2Once(t *testing.T) {
+func TestBoschHelpOrphanS0NestedS2Once(t *testing.T) {
 	// With <main> and missing <template id="B:0">, S:0 wraps nested B:2 -> S:2.
 	withMain := `<!doctype html><html><body>
 		<main><h1>Missing Template Nested</h1><p>Main shell text over twenty characters.</p></main>
@@ -276,7 +276,7 @@ func TestM3BoschHelpOrphanS0NestedS2Once(t *testing.T) {
 	}
 }
 
-func TestM3BodyMarkdownLinkInjectionAndBalancedParens(t *testing.T) {
+func TestBodyMarkdownLinkInjectionAndBalancedParens(t *testing.T) {
 	reUnescapedInjected := regexp.MustCompile(`(?:^|[^\\])(?:\[xss\]|\])\s*\(\s*https?://evil\.com`)
 	assertNoInjectedLink := func(t *testing.T, label, md, baseURL string, links []string) {
 		t.Helper()
@@ -377,7 +377,7 @@ func TestM3BodyMarkdownLinkInjectionAndBalancedParens(t *testing.T) {
 	}
 }
 
-func TestM3MultiPassEntityLinkInjectionAndBadgeHardening(t *testing.T) {
+func TestMultiPassEntityLinkInjectionAndBadgeHardening(t *testing.T) {
 	reUnescapedInjected := regexp.MustCompile(`(?:^|[^\\])(?:\[xss\]|\])\s*\(\s*https?://evil\.com`)
 	assertCleanDoc := func(t *testing.T, label string, doc ExtractedDocumentFull, baseURL string) {
 		t.Helper()
@@ -547,7 +547,7 @@ func TestM3MultiPassEntityLinkInjectionAndBadgeHardening(t *testing.T) {
 	}
 }
 
-func TestM3Iteration6VerifierHardening(t *testing.T) {
+func TestForumPagesRejectHostileLinks(t *testing.T) {
 	reEvilLink := regexp.MustCompile(`(?:^|[^\\])(?:\[xss\]|\])\s*\(\s*https?://evil\.com`)
 	assertNoEvil := func(t *testing.T, label, md, baseURL string) {
 		t.Helper()
@@ -675,7 +675,7 @@ func TestM3Iteration6VerifierHardening(t *testing.T) {
 	assertNoEvil(t, "inertia-triple-amp", inertiaDoc.Markdown, "https://docs.sram.com/page")
 }
 
-func TestM3Iteration7MetaCommentSkipping(t *testing.T) {
+func TestMetaCommentSkipping(t *testing.T) {
 	headHTML := `<!doctype html><html><head>
 		<!-- <meta property="og:title" content="COMMENTED_OG"> -->
 		<meta property="og:title" content="REAL_OG &#91;xss&#93;(https://evil.com)">
@@ -696,7 +696,7 @@ func TestM3Iteration7MetaCommentSkipping(t *testing.T) {
 	}
 }
 
-func TestM3Iteration8BoundedRawElementFallback(t *testing.T) {
+func TestBoundedRawElementFallback(t *testing.T) {
 	// 1. Unbalanced inner <div> inside <main> slices up to </main> without dropping inner <section>/<blockquote><footer>.
 	unbalMain := `<main class="sw-product-detail"><div class="product-detail-description-text"><p>Safe &#91;xss&#93;&#40;https://evil.com&#41;</p><section><p>InnerSec</p></section><blockquote><footer>QuoteFooter</footer></blockquote><div><span>Unclosed<a href="https://videos.example/watch?v=1&currentTime=45&section=2&region=us">Watch</a></div></main><footer>PageFooter</footer>`
 	if _, ok := ExtractFirstRawElementHTML(unbalMain, RawElementSelector{Class: "product-detail-description-text"}); ok {
@@ -734,7 +734,7 @@ func TestM3Iteration8BoundedRawElementFallback(t *testing.T) {
 	}
 }
 
-func TestM3Iteration9UnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
+func TestUnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
 	assertCleanBounded := func(t *testing.T, label, md string, mustContain []string, mustNotContain []string) {
 		t.Helper()
 		if strings.Contains(md, "[xss](https://evil.com)") || strings.Contains(md, "[xss2](https://evil.com)") {
@@ -907,7 +907,7 @@ func TestM3Iteration9UnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
 	}
 }
 
-func TestM3Iteration10BoschScriptSkipAndFallbackInnerEnd(t *testing.T) {
+func TestBoschScriptSkipAndFallbackInnerEnd(t *testing.T) {
 	// 1. boschD_rc_with_closing_div_in_js: inline <script> containing "</div></div>" after $RC(...)
 	// must NOT decrement sStack depth or close S:0 mid-<script>, preserving <main> tail content.
 	boschDivInJS := `<!doctype html><html><body>
@@ -1055,7 +1055,7 @@ func TestM3Iteration10BoschScriptSkipAndFallbackInnerEnd(t *testing.T) {
 	}
 }
 
-func TestM3XenForoVerticalScopeAndSramManualData(t *testing.T) {
+func TestXenForoVerticalScopeAndSramManualData(t *testing.T) {
 	// 1. VerticalScope XenForo 2 thread (MessageCard.js-post) extracts author + post and rejects soft-404
 	vsHTML := `<!doctype html><html><head><title>Kids MTB Fork</title></head><body><h1 class="MessageCard__thread-title">Kids MTB Fork</h1><div class="MessageCard js-post" id="post-111" data-author="TrailDad"><time class="u-dt" datetime="2026-04-02T10:15:00Z">Apr 2, 2026</time><div class="bbWrapper"><p>Check air pressure for lightweight riders.</p></div></div></body></html>`
 	docVS := ExtractHTMLDocumentFull(vsHTML, FullExtractOptions{
@@ -1085,7 +1085,7 @@ func TestM3XenForoVerticalScopeAndSramManualData(t *testing.T) {
 	}
 }
 
-func TestM3SramDocsRejectsJSONAndHostileAngles(t *testing.T) {
+func TestSramDocsRejectsJSONAndHostileAngles(t *testing.T) {
 	u, err := url.Parse("https://docs.sram.com/en-US/publications/2eIzVnWuTRM7vhoKQjadQr")
 	if err != nil {
 		t.Fatalf("url.Parse failed: %v", err)

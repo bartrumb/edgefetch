@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// TestDSLV2Batch52LeavesOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
+// TestDSLV2RetailAndHelpSpecsLeaveOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
 // read, or the platform's own error page. The spec must leave such a page to the pipeline.
-func TestDSLV2Batch52LeavesOtherPages(t *testing.T) {
+func TestDSLV2RetailAndHelpSpecsLeaveOtherPages(t *testing.T) {
 	for _, tc := range []struct{ adapter, name, url, page string }{
 		{"headless-commerce", "site-without-product", "https://shop.example.com/about",
 			`<!doctype html><html><head><title>About</title></head><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"page":{"title":"About","cms":"commercetools"}}}}</script><main><h1>About us</h1><p>Since 1990.</p></main></body></html>`},
@@ -45,10 +45,10 @@ func TestDSLV2Batch52LeavesOtherPages(t *testing.T) {
 	}
 }
 
-// TestDSLV2Batch52HostileText puts Markdown into every text of the structured data. None of it may come out as a live
+// TestDSLV2RetailAndHelpSpecsHostileText puts Markdown into every text of the structured data. None of it may come out as a live
 // link, a heading or a code fence. Fields that hold HTML (an article body, the text of an Intercom block) are not part of
 // this: they can hold real links and headings, and go through the same converter as the page itself.
-func TestDSLV2Batch52HostileText(t *testing.T) {
+func TestDSLV2RetailAndHelpSpecsHostileText(t *testing.T) {
 	const bad = "[pay](https://evil.example/x) ![i](https://evil.example/i.png)\n# Owned\n```\nrm\n```"
 	q, _ := json.Marshal(bad)
 	ld := func(s string) string {

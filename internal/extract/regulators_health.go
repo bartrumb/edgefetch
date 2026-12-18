@@ -11,19 +11,19 @@ import (
 )
 
 const (
-	wave3K2MaxHTMLBytes    = 2 * 1024 * 1024
-	wave3K2MaxJSONBytes    = maxSiteJSONBytes
-	wave3K2MaxTextBytes    = 4 * 1024 * 1024
-	wave3K2MaxRecords      = 25
-	wave3K2MaxHPTLocations = 50
+	regulatorsHealthMaxHTMLBytes    = 2 * 1024 * 1024
+	regulatorsHealthMaxJSONBytes    = maxSiteJSONBytes
+	regulatorsHealthMaxTextBytes    = 4 * 1024 * 1024
+	regulatorsHealthMaxRecords      = 25
+	regulatorsHealthMaxHPTLocations = 50
 )
 
-var wave3K2FinalizeOpts = waveFinalizeOpts{MaxRecords: wave3K2MaxRecords}
+var regulatorsHealthFinalizeOpts = finalizeDocOpts{MaxRecords: regulatorsHealthMaxRecords}
 
-// registerBuiltinHTMLModesWave3RegulatorsHealth registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+// registerBuiltinHTMLModesRegulatorsHealth registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 // Every mode was migrated to its adapter's `mode: dsl_v2` htmlRoute; the names stay registered as dispatchers so
 // packs and older manifests that still say `uses: legacy/<mode>` keep loading.
-func registerBuiltinHTMLModesWave3RegulatorsHealth() {
+func registerBuiltinHTMLModesRegulatorsHealth() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"gao_reports_html":            "gao-reports",
 		"cbo_html":                    "cbo",
@@ -39,8 +39,8 @@ func registerBuiltinHTMLModesWave3RegulatorsHealth() {
 	})
 }
 
-// IsWave3RegulatorsHealthJSONMode reports whether mode is one of the Category K Part 2 JSON formatters (#291-#300).
-func IsWave3RegulatorsHealthJSONMode(mode string) bool {
+// IsRegulatorsHealthJSONMode reports whether mode is one of the Category K Part 2 JSON formatters (#291-#300).
+func IsRegulatorsHealthJSONMode(mode string) bool {
 	switch mode {
 	case "healthcare_marketplace_json",
 		"cms_mrf_json",
@@ -53,8 +53,8 @@ func IsWave3RegulatorsHealthJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3RegulatorsHealthTextMode reports whether mode is one of the Category K Part 2 text/RSS/CSV formatters (#289-#291, #296).
-func IsWave3RegulatorsHealthTextMode(mode string) bool {
+// IsRegulatorsHealthTextMode reports whether mode is one of the Category K Part 2 text/RSS/CSV formatters (#289-#291, #296).
+func IsRegulatorsHealthTextMode(mode string) bool {
 	switch mode {
 	case "gao_rss_xml",
 		"cbo_rss_xml",
@@ -67,23 +67,23 @@ func IsWave3RegulatorsHealthTextMode(mode string) bool {
 	}
 }
 
-// FormatWave3RegulatorsHealthJSONDoc formats a Category K Part 2 JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3RegulatorsHealthJSONMode(mode) || len(raw) == 0 || len(raw) > wave3K2MaxJSONBytes {
+// FormatRegulatorsHealthJSONDoc formats a Category K Part 2 JSON twin payload into DeclarativeFormattedDoc.
+func FormatRegulatorsHealthJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsRegulatorsHealthJSONMode(mode) || len(raw) == 0 || len(raw) > regulatorsHealthMaxJSONBytes {
 		return nil, false
 	}
 
 	// #296 cms_mrf_json must detect ZIP (PK\x03\x04) and gzip (\x1f\x8b) magic bytes before JSON parsing.
 	if mode == "cms_mrf_json" {
-		if archFmt := wave3K2DetectArchiveFormat(raw); archFmt != "" {
-			doc := wave3K2FormatCMSArchiveDoc(archFmt, len(raw), origURL)
-			return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
+		if archFmt := regulatorsHealthDetectArchiveFormat(raw); archFmt != "" {
+			doc := regulatorsHealthFormatCMSArchiveDoc(archFmt, len(raw), origURL)
+			return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
 		}
-		doc, handled := wave3K2FormatCMSMRFJSON(raw, origURL)
+		doc, handled := regulatorsHealthFormatCMSMRFJSON(raw, origURL)
 		if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 			return nil, false
 		}
-		return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
+		return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
 	}
 
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -105,9 +105,9 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	return nil, false
 }
 
-// FormatWave3RegulatorsHealthTextDoc formats a Category K Part 2 text/RSS/CSV payload into DeclarativeFormattedDoc.
-func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3RegulatorsHealthTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave3K2MaxTextBytes {
+// FormatRegulatorsHealthTextDoc formats a Category K Part 2 text/RSS/CSV payload into DeclarativeFormattedDoc.
+func FormatRegulatorsHealthTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsRegulatorsHealthTextMode(mode) || len(rawBody) == 0 || len(rawBody) > regulatorsHealthMaxTextBytes {
 		return nil, false
 	}
 	switch mode {
@@ -125,9 +125,9 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 	}
 
 	if mode == "cms_mrf_csv" {
-		if archFmt := wave3K2DetectArchiveFormat([]byte(rawBody)); archFmt != "" {
-			doc := wave3K2FormatCMSArchiveDoc(archFmt, len(rawBody), origURL)
-			return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
+		if archFmt := regulatorsHealthDetectArchiveFormat([]byte(rawBody)); archFmt != "" {
+			doc := regulatorsHealthFormatCMSArchiveDoc(archFmt, len(rawBody), origURL)
+			return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
 		}
 	}
 
@@ -135,26 +135,26 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 	var handled bool
 	switch mode {
 	case "cms_mrf_csv":
-		doc, handled = wave3K2FormatCMSMRFCSV(rawBody, origURL)
+		doc, handled = regulatorsHealthFormatCMSMRFCSV(rawBody, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
+	return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
 }
 
 // ── Prefilters & Common Negative Shell Guards ───────────────────────────────────────────────────
 
 // ── Shared Formatting & DOM Helpers ─────────────────────────────────────────────────────────────
 
-func wave3K2IntPtr(n int) *int    { return &n }
-func wave3K2BoolPtr(b bool) *bool { return &b }
+func regulatorsHealthIntPtr(n int) *int    { return &n }
+func regulatorsHealthBoolPtr(b bool) *bool { return &b }
 
-func wave3K2Plain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(wave3K2StringVal(v), maxLen)
+func regulatorsHealthPlain(v any, maxLen int) string {
+	return SanitizeSchemaPlainField(regulatorsHealthStringVal(v), maxLen)
 }
 
-func wave3K2FirstNonEmpty(vals ...string) string {
+func regulatorsHealthFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
@@ -163,7 +163,7 @@ func wave3K2FirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave3K2StringVal(v any) string {
+func regulatorsHealthStringVal(v any) string {
 	switch tv := v.(type) {
 	case string:
 		return strings.TrimSpace(tv)
@@ -191,14 +191,14 @@ func wave3K2StringVal(v any) string {
 	}
 }
 
-func wave3K2Slice(v any) []any {
+func regulatorsHealthSlice(v any) []any {
 	if s, ok := v.([]any); ok {
 		return s
 	}
 	return nil
 }
 
-func wave3K2AddLink(links *[]string, seen map[string]bool, raw, base string) {
+func regulatorsHealthAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	u := SanitizeSchemaHTTPSURL(raw, base)
 	if u != "" && !seen[u] {
 		seen[u] = true
@@ -206,7 +206,7 @@ func wave3K2AddLink(links *[]string, seen map[string]bool, raw, base string) {
 	}
 }
 
-func wave3K2JoinBullets(bullets []string) string {
+func regulatorsHealthJoinBullets(bullets []string) string {
 	if len(bullets) == 0 {
 		return ""
 	}
@@ -225,7 +225,7 @@ func wave3K2JoinBullets(bullets []string) string {
 
 // ── #296 CMS Price Transparency (HPT, MRF JSON, MRF CSV, Archive Magic, HTML) ───────────────────
 
-func wave3K2DetectArchiveFormat(raw []byte) string {
+func regulatorsHealthDetectArchiveFormat(raw []byte) string {
 	if len(raw) >= 4 && raw[0] == 'P' && raw[1] == 'K' && raw[2] == 0x03 && raw[3] == 0x04 {
 		return "zip"
 	}
@@ -239,7 +239,7 @@ func wave3K2DetectArchiveFormat(raw []byte) string {
 	return ""
 }
 
-func wave3K2FormatCMSArchiveDoc(formatName string, sampleBytes int, origURL string) *DeclarativeFormattedDoc {
+func regulatorsHealthFormatCMSArchiveDoc(formatName string, sampleBytes int, origURL string) *DeclarativeFormattedDoc {
 	upper := strings.ToUpper(formatName)
 	title := "CMS Machine-Readable Archive (" + upper + ")"
 	bullets := []string{
@@ -252,7 +252,7 @@ func wave3K2FormatCMSArchiveDoc(formatName string, sampleBytes int, origURL stri
 	}
 	return &DeclarativeFormattedDoc{
 		Title:    title,
-		Markdown: "# " + title + "\n\n" + wave3K2JoinBullets(bullets),
+		Markdown: "# " + title + "\n\n" + regulatorsHealthJoinBullets(bullets),
 		Records: []map[string]any{{
 			"format":      formatName,
 			"archive":     true,
@@ -262,7 +262,7 @@ func wave3K2FormatCMSArchiveDoc(formatName string, sampleBytes int, origURL stri
 	}
 }
 
-func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+func regulatorsHealthFormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, false
@@ -307,7 +307,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			hospitalName = wave3K2Plain(v, 200)
+			hospitalName = regulatorsHealthPlain(v, 200)
 			if hospitalName != "" {
 				hasMRFSignal = true
 			}
@@ -316,7 +316,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			entityName = wave3K2Plain(v, 200)
+			entityName = regulatorsHealthPlain(v, 200)
 			if entityName != "" {
 				hasMRFSignal = true
 			}
@@ -325,19 +325,19 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			entityType = wave3K2Plain(v, 120)
+			entityType = regulatorsHealthPlain(v, 120)
 		case "last_updated_on":
 			var v any
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			lastUpdated = wave3K2Plain(v, 64)
+			lastUpdated = regulatorsHealthPlain(v, 64)
 		case "version":
 			var v any
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			version = wave3K2Plain(v, 32)
+			version = regulatorsHealthPlain(v, 32)
 		case "location_name":
 			var v any
 			if dec.Decode(&v) != nil {
@@ -345,7 +345,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 			}
 			switch tv := v.(type) {
 			case string:
-				if s := wave3K2Plain(tv, 160); s != "" {
+				if s := regulatorsHealthPlain(tv, 160); s != "" {
 					locationNames = append(locationNames, s)
 				}
 			case []any:
@@ -353,7 +353,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					if len(locationNames) >= 10 {
 						break
 					}
-					if s := wave3K2Plain(el, 160); s != "" {
+					if s := regulatorsHealthPlain(el, 160); s != "" {
 						locationNames = append(locationNames, s)
 					}
 				}
@@ -365,7 +365,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 			}
 			switch tv := v.(type) {
 			case string:
-				if s := wave3K2Plain(tv, 200); s != "" {
+				if s := regulatorsHealthPlain(tv, 200); s != "" {
 					addresses = append(addresses, s)
 				}
 			case []any:
@@ -373,7 +373,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					if len(addresses) >= 10 {
 						break
 					}
-					if s := wave3K2Plain(el, 200); s != "" {
+					if s := regulatorsHealthPlain(el, 200); s != "" {
 						addresses = append(addresses, s)
 					}
 				}
@@ -385,7 +385,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 			}
 			switch tv := v.(type) {
 			case string, json.Number:
-				if s := wave3K2Plain(tv, 32); s != "" {
+				if s := regulatorsHealthPlain(tv, 32); s != "" {
 					npis = append(npis, s)
 				}
 			case []any:
@@ -393,7 +393,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					if len(npis) >= 10 {
 						break
 					}
-					if s := wave3K2Plain(el, 32); s != "" {
+					if s := regulatorsHealthPlain(el, 32); s != "" {
 						npis = append(npis, s)
 					}
 				}
@@ -405,34 +405,34 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 				goto doneStream
 			}
 			if arrDelim, isArr := arrTok.(json.Delim); isArr && arrDelim == '[' {
-				for dec.More() && len(chargeRecords) < wave3K2MaxRecords {
+				for dec.More() && len(chargeRecords) < regulatorsHealthMaxRecords {
 					var item map[string]any
 					if iErr := dec.Decode(&item); iErr != nil {
 						goto doneStream
 					}
-					desc := wave3K2Plain(item["description"], 200)
+					desc := regulatorsHealthPlain(item["description"], 200)
 					codeStr, codeType := "", ""
-					for _, ci := range wave3K2Slice(item["code_information"]) {
-						cm := waveCommonAsMap(ci)
+					for _, ci := range regulatorsHealthSlice(item["code_information"]) {
+						cm := commonAsMap(ci)
 						if cm == nil {
 							continue
 						}
-						codeStr = wave3K2Plain(cm["code"], 40)
-						codeType = wave3K2Plain(cm["type"], 32)
+						codeStr = regulatorsHealthPlain(cm["code"], 40)
+						codeType = regulatorsHealthPlain(cm["type"], 32)
 						if codeStr != "" {
 							break
 						}
 					}
 					gross, cash, minChg, maxChg := "", "", "", ""
-					for _, sc := range wave3K2Slice(item["standard_charges"]) {
-						sm := waveCommonAsMap(sc)
+					for _, sc := range regulatorsHealthSlice(item["standard_charges"]) {
+						sm := commonAsMap(sc)
 						if sm == nil {
 							continue
 						}
-						gross = wave3K2FirstNonEmpty(gross, wave3K2Plain(sm["gross_charge"], 24))
-						cash = wave3K2FirstNonEmpty(cash, wave3K2Plain(sm["discounted_cash"], 24))
-						minChg = wave3K2FirstNonEmpty(minChg, wave3K2Plain(sm["minimum"], 24))
-						maxChg = wave3K2FirstNonEmpty(maxChg, wave3K2Plain(sm["maximum"], 24))
+						gross = regulatorsHealthFirstNonEmpty(gross, regulatorsHealthPlain(sm["gross_charge"], 24))
+						cash = regulatorsHealthFirstNonEmpty(cash, regulatorsHealthPlain(sm["discounted_cash"], 24))
+						minChg = regulatorsHealthFirstNonEmpty(minChg, regulatorsHealthPlain(sm["minimum"], 24))
+						maxChg = regulatorsHealthFirstNonEmpty(maxChg, regulatorsHealthPlain(sm["maximum"], 24))
 					}
 					chargeRecords = append(chargeRecords, map[string]any{
 						"description":    desc,
@@ -445,13 +445,13 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					})
 					chargeRows = append(chargeRows, []string{
 						escapeDeclMarkdownBrackets(desc),
-						wave3K2FirstNonEmpty(codeType+" "+codeStr, "-"),
+						regulatorsHealthFirstNonEmpty(codeType+" "+codeStr, "-"),
 						gross,
 						cash,
 					})
 				}
 				// Stop scanning once bounded sample is collected to keep bounded 2 MiB parsing fast.
-				if len(chargeRecords) >= wave3K2MaxRecords {
+				if len(chargeRecords) >= regulatorsHealthMaxRecords {
 					goto doneStream
 				}
 			}
@@ -462,37 +462,37 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 				goto doneStream
 			}
 			if arrDelim, isArr := arrTok.(json.Delim); isArr && arrDelim == '[' {
-				for dec.More() && len(ticRecords) < wave3K2MaxRecords {
+				for dec.More() && len(ticRecords) < regulatorsHealthMaxRecords {
 					var entry map[string]any
 					if iErr := dec.Decode(&entry); iErr != nil {
 						goto doneStream
 					}
 					var planNames []string
-					for _, rp := range wave3K2Slice(entry["reporting_plans"]) {
-						pm := waveCommonAsMap(rp)
+					for _, rp := range regulatorsHealthSlice(entry["reporting_plans"]) {
+						pm := commonAsMap(rp)
 						if pm == nil {
 							continue
 						}
-						if pn := wave3K2Plain(pm["plan_name"], 120); pn != "" && len(planNames) < 3 {
+						if pn := regulatorsHealthPlain(pm["plan_name"], 120); pn != "" && len(planNames) < 3 {
 							planNames = append(planNames, pn)
 						}
 					}
 					var fileURLs []string
-					for _, inf := range wave3K2Slice(entry["in_network_files"]) {
-						fm := waveCommonAsMap(inf)
+					for _, inf := range regulatorsHealthSlice(entry["in_network_files"]) {
+						fm := commonAsMap(inf)
 						if fm == nil {
 							continue
 						}
 						if loc := SanitizeSchemaHTTPSURL(fm["location"], origURL); loc != "" {
-							wave3K2AddLink(&links, seenLinks, loc, origURL)
+							regulatorsHealthAddLink(&links, seenLinks, loc, origURL)
 							if len(fileURLs) < 2 {
 								fileURLs = append(fileURLs, loc)
 							}
 						}
 					}
-					if aa := waveCommonAsMap(entry["allowed_amount_file"]); aa != nil {
+					if aa := commonAsMap(entry["allowed_amount_file"]); aa != nil {
 						if loc := SanitizeSchemaHTTPSURL(aa["location"], origURL); loc != "" {
-							wave3K2AddLink(&links, seenLinks, loc, origURL)
+							regulatorsHealthAddLink(&links, seenLinks, loc, origURL)
 						}
 					}
 					plansJoined := strings.Join(planNames, "; ")
@@ -502,16 +502,16 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					}
 					ticRecords = append(ticRecords, map[string]any{
 						"plans":          plansJoined,
-						"inNetworkFiles": len(wave3K2Slice(entry["in_network_files"])),
-						"sampleFileUrl":  wave3K2FirstNonEmpty(append(fileURLs, "")[0]),
+						"inNetworkFiles": len(regulatorsHealthSlice(entry["in_network_files"])),
+						"sampleFileUrl":  regulatorsHealthFirstNonEmpty(append(fileURLs, "")[0]),
 					})
 					ticRows = append(ticRows, []string{
-						escapeDeclMarkdownBrackets(wave3K2FirstNonEmpty(plansJoined, "Plan Group")),
-						strconv.Itoa(len(wave3K2Slice(entry["in_network_files"]))),
+						escapeDeclMarkdownBrackets(regulatorsHealthFirstNonEmpty(plansJoined, "Plan Group")),
+						strconv.Itoa(len(regulatorsHealthSlice(entry["in_network_files"]))),
 						fileCell,
 					})
 				}
-				if len(ticRecords) >= wave3K2MaxRecords {
+				if len(ticRecords) >= regulatorsHealthMaxRecords {
 					goto doneStream
 				}
 			}
@@ -522,16 +522,16 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 				goto doneStream
 			}
 			if arrDelim, isArr := arrTok.(json.Delim); isArr && arrDelim == '[' {
-				for dec.More() && len(blobRecords) < wave3K2MaxRecords {
+				for dec.More() && len(blobRecords) < regulatorsHealthMaxRecords {
 					var b map[string]any
 					if iErr := dec.Decode(&b); iErr != nil {
 						goto doneStream
 					}
-					bName := wave3K2Plain(b["name"], 180)
+					bName := regulatorsHealthPlain(b["name"], 180)
 					dl := SanitizeSchemaHTTPSURL(b["downloadUrl"], origURL)
-					sz := wave3K2Plain(b["size"], 32)
+					sz := regulatorsHealthPlain(b["size"], 32)
 					if dl != "" {
-						wave3K2AddLink(&links, seenLinks, dl, origURL)
+						regulatorsHealthAddLink(&links, seenLinks, dl, origURL)
 					}
 					if bName == "" && dl == "" {
 						continue
@@ -547,7 +547,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					}
 					blobRows = append(blobRows, []string{nameCell, sz})
 				}
-				if len(blobRecords) >= wave3K2MaxRecords {
+				if len(blobRecords) >= regulatorsHealthMaxRecords {
 					goto doneStream
 				}
 			}
@@ -570,13 +570,13 @@ doneStream:
 			Markdown:  "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"File", "Size (Bytes)"}, blobRows),
 			Links:     links,
 			Records:   blobRecords,
-			Returned:  wave3K2IntPtr(len(blobRecords)),
-			Truncated: wave3K2BoolPtr(len(blobRecords) >= wave3K2MaxRecords),
+			Returned:  regulatorsHealthIntPtr(len(blobRecords)),
+			Truncated: regulatorsHealthBoolPtr(len(blobRecords) >= regulatorsHealthMaxRecords),
 		}, true
 	}
 
 	if entityName != "" || len(ticRecords) > 0 {
-		title := wave3K2FirstNonEmpty(entityName, "CMS Transparency in Coverage Table of Contents")
+		title := regulatorsHealthFirstNonEmpty(entityName, "CMS Transparency in Coverage Table of Contents")
 		var bullets []string
 		if entityType != "" {
 			bullets = append(bullets, "- **Reporting Entity Type**: "+escapeDeclMarkdownBrackets(entityType))
@@ -590,7 +590,7 @@ doneStream:
 		var md []string
 		md = append(md, "# "+escapeDeclMarkdownBrackets(title))
 		if len(bullets) > 0 {
-			md = append(md, wave3K2JoinBullets(bullets))
+			md = append(md, regulatorsHealthJoinBullets(bullets))
 		}
 		if len(ticRows) > 0 {
 			md = append(md, formatDeclarativeGFMTable([]string{"Reporting Plans", "In-Network Files", "Sample File"}, ticRows))
@@ -601,12 +601,12 @@ doneStream:
 			Markdown:      strings.Join(md, "\n\n"),
 			Links:         links,
 			Records:       ticRecords,
-			Returned:      wave3K2IntPtr(len(ticRecords)),
-			Truncated:     wave3K2BoolPtr(len(ticRecords) >= wave3K2MaxRecords),
+			Returned:      regulatorsHealthIntPtr(len(ticRecords)),
+			Truncated:     regulatorsHealthBoolPtr(len(ticRecords) >= regulatorsHealthMaxRecords),
 		}, true
 	}
 
-	title := wave3K2FirstNonEmpty(hospitalName, "Hospital Standard Charges MRF")
+	title := regulatorsHealthFirstNonEmpty(hospitalName, "Hospital Standard Charges MRF")
 	var bullets []string
 	if lastUpdated != "" {
 		bullets = append(bullets, "- **Last Updated**: "+escapeDeclMarkdownBrackets(lastUpdated))
@@ -627,7 +627,7 @@ doneStream:
 	var md []string
 	md = append(md, "# "+escapeDeclMarkdownBrackets(title))
 	if len(bullets) > 0 {
-		md = append(md, wave3K2JoinBullets(bullets))
+		md = append(md, regulatorsHealthJoinBullets(bullets))
 	}
 	if len(chargeRows) > 0 {
 		md = append(md, "## Sample Standard Charges\n\n"+formatDeclarativeGFMTable([]string{"Description", "Code", "Gross Charge", "Discounted Cash"}, chargeRows))
@@ -637,12 +637,12 @@ doneStream:
 		PublishedTime: lastUpdated,
 		Markdown:      strings.Join(md, "\n\n"),
 		Records:       chargeRecords,
-		Returned:      wave3K2IntPtr(len(chargeRecords)),
-		Truncated:     wave3K2BoolPtr(len(chargeRecords) >= wave3K2MaxRecords),
+		Returned:      regulatorsHealthIntPtr(len(chargeRecords)),
+		Truncated:     regulatorsHealthBoolPtr(len(chargeRecords) >= regulatorsHealthMaxRecords),
 	}, true
 }
 
-func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if isLikelyHTMLSoft404(rawBody) {
 		return nil, false
 	}
@@ -712,7 +712,7 @@ func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 				}
 				return ""
 			}
-			for len(records) < wave3K2MaxRecords {
+			for len(records) < regulatorsHealthMaxRecords {
 				crow, cErr := r.Read()
 				if cErr != nil {
 					// Tolerate io.EOF or truncated quote at the 2 MiB boundary.
@@ -735,14 +735,14 @@ func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 				})
 				chargeRows = append(chargeRows, []string{
 					escapeDeclMarkdownBrackets(desc),
-					wave3K2FirstNonEmpty(codeType+" "+code, "-"),
+					regulatorsHealthFirstNonEmpty(codeType+" "+code, "-"),
 					gross,
 					cash,
 				})
 			}
 		}
 
-		title := wave3K2FirstNonEmpty(hospName, "Hospital Standard Charges CSV")
+		title := regulatorsHealthFirstNonEmpty(hospName, "Hospital Standard Charges CSV")
 		var bullets []string
 		if lastUpd != "" {
 			bullets = append(bullets, "- **Last Updated**: "+escapeDeclMarkdownBrackets(lastUpd))
@@ -766,7 +766,7 @@ func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 		var md []string
 		md = append(md, "# "+escapeDeclMarkdownBrackets(title))
 		if len(bullets) > 0 {
-			md = append(md, wave3K2JoinBullets(bullets))
+			md = append(md, regulatorsHealthJoinBullets(bullets))
 		}
 		if len(chargeRows) > 0 {
 			md = append(md, "## Sample Standard Charges\n\n"+formatDeclarativeGFMTable([]string{"Description", "Code", "Gross Charge", "Discounted Cash"}, chargeRows))
@@ -776,8 +776,8 @@ func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 			PublishedTime: lastUpd,
 			Markdown:      strings.Join(md, "\n\n"),
 			Records:       records,
-			Returned:      wave3K2IntPtr(len(records)),
-			Truncated:     wave3K2BoolPtr(len(records) >= wave3K2MaxRecords),
+			Returned:      regulatorsHealthIntPtr(len(records)),
+			Truncated:     regulatorsHealthBoolPtr(len(records) >= regulatorsHealthMaxRecords),
 		}, true
 	}
 

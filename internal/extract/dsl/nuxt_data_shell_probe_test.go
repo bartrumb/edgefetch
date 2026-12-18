@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestBatch45SelectAllParentHeadingAndCompactGroupBy(t *testing.T) {
+func TestSelectAllParentHeadingAndCompactGroupBy(t *testing.T) {
 	spec := Spec{
 		DSL: 2,
 		Source: SourceSpec{
@@ -92,7 +92,7 @@ func TestBatch45SelectAllParentHeadingAndCompactGroupBy(t *testing.T) {
 	}
 }
 
-func TestBatch45NuxtDataFlatArrayHydration(t *testing.T) {
+func TestNuxtDataFlatArrayHydration(t *testing.T) {
 	html := `<!doctype html><html><head><title>Courses | Pratt</title>
 	<script id="__NUXT_DATA__" type="application/json">[{"data":1},["Reactive",2],{"course":3},{"code":4,"longName":5,"credits":6},"ARCH-101","Architectural Design I",3]</script>
 	</head><body><h1>Courses</h1></body></html>`
@@ -119,7 +119,7 @@ func TestBatch45NuxtDataFlatArrayHydration(t *testing.T) {
 	}
 }
 
-func TestBatch45AutoColumnsDefaultFirstHeaderAndWAFRealBody(t *testing.T) {
+func TestAutoColumnsDefaultFirstHeaderAndWAFRealBody(t *testing.T) {
 	sec := SectionSpec{
 		ArrayPath: "rows",
 		AutoColumns: &AutoColumnsSpec{
@@ -156,7 +156,7 @@ func TestBatch45AutoColumnsDefaultFirstHeaderAndWAFRealBody(t *testing.T) {
 	}
 }
 
-func FuzzBatch45NuxtDataAndParentHeading(f *testing.F) {
+func FuzzNuxtDataAndParentHeading(f *testing.F) {
 	f.Add(`<script id="__NUXT_DATA__">[{"a":1},"hello"]</script><div class="p"><h2>H</h2><div class="c"><span>X</span></div></div>`)
 	f.Add(`<script id="__NUXT_DATA__">[0,1,2,["Reactive",0],{"self":4}]</script>`)
 	f.Fuzz(func(t *testing.T, body string) {
@@ -180,7 +180,7 @@ func FuzzBatch45NuxtDataAndParentHeading(f *testing.F) {
 	})
 }
 
-func TestBatch45RejectShellProbe(t *testing.T) {
+func TestRejectShellProbe(t *testing.T) {
 	needles := []string{"Salesforce/Aura"}
 	shell := asciiLowerString(`<html><head><script src="/s/sfsites/auraFW/javascript/salesforce/aura/app.js"></script></head><body><div id="auraErrorMessage"></div></body></html>`)
 	if !CheckRejectShellProbe(shell, needles) {
@@ -207,7 +207,7 @@ func TestBatch45RejectShellProbe(t *testing.T) {
 }
 
 // Property: a rejection always means the needle is present and no rich-body marker is.
-func TestBatch45RejectShellProbeProperty(t *testing.T) {
+func TestRejectShellProbeProperty(t *testing.T) {
 	parts := []string{"salesforce/aura", "<h1", "<div>", "<table", "text", "__nuxt", "<article", "aura", "application/ld+json", ""}
 	needles := []string{"salesforce/aura"}
 	for i := 0; i < 20000; i++ {
@@ -224,7 +224,7 @@ func TestBatch45RejectShellProbeProperty(t *testing.T) {
 	}
 }
 
-func TestBatch45TitleStepValuesVar(t *testing.T) {
+func TestTitleStepValuesVar(t *testing.T) {
 	lookup := func(name string) string {
 		if name == "_generic" {
 			return "search\n  Log In  \n\n" + strings.Repeat("x", MaxTitleStepValueBytes+1)

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestM2AllTwelveManifestsRegisteredAndValid(t *testing.T) {
+func TestAdapterManifestsRegisteredAndValid(t *testing.T) {
 	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {
 		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
@@ -57,7 +57,7 @@ func TestM2AllTwelveManifestsRegisteredAndValid(t *testing.T) {
 	}
 }
 
-func TestM2Tier1AdaptersResolutionAndFormatting(t *testing.T) {
+func TestRegistryAdaptersResolutionAndFormatting(t *testing.T) {
 	// 1. zendesk-hc: article, section, category + draft fail-open
 	zdArt, ok := ResolveDeclarativeTwin("https://acme.zendesk.com/hc/EN-US/articles/4408886858138-Getting-Started")
 	if !ok || zdArt.ID != "zendesk-hc" {
@@ -164,7 +164,7 @@ func TestM2Tier1AdaptersResolutionAndFormatting(t *testing.T) {
 	}
 }
 
-func TestM2Tier3AndTier4AdaptersResolutionAndFormatting(t *testing.T) {
+func TestDocsAndForumAdaptersResolutionAndFormatting(t *testing.T) {
 	// 6. terraform-registry
 	tfMod, ok := ResolveDeclarativeTwin("https://registry.terraform.io/modules/terraform-aws-modules/vpc/aws/5.1.0")
 	if !ok || tfMod.FetchURL != "https://registry.terraform.io/v1/modules/terraform-aws-modules/vpc/aws/5.1.0" {
@@ -273,7 +273,7 @@ func TestM2Tier3AndTier4AdaptersResolutionAndFormatting(t *testing.T) {
 	}
 }
 
-func TestM2RegressionFixesChallengerRound1(t *testing.T) {
+func TestAdapterRoutesRejectMalformedIdentifiers(t *testing.T) {
 	// 1. cpsc-recalls: reject dashes-only, single-alnum-after-strip, underscore, and duplicate/mixed-case RecallNumber
 	for _, badCpsc := range []string{
 		"https://www.saferproducts.gov/RestWebServices/Recall?RecallNumber=--",

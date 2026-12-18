@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-func TestR7ArcgisAndXMLUnicodeFoldNoPanic(t *testing.T) {
+func TestArcgisAndXMLUnicodeFoldNoPanic(t *testing.T) {
 	// Regression for r7D fuzz-fail.out: invalid UTF-8 / multi-byte Unicode whose strings.ToLower changes byte length
 	// ("İ" -> "i\u0307", or "\x80" -> "\ufffd" in older paths) before "/rest/serviCes/0".
 	inputs := []string{
@@ -41,7 +41,7 @@ func TestR7ArcgisAndXMLUnicodeFoldNoPanic(t *testing.T) {
 	}
 }
 
-func TestR7DeterministicEvalRowMapAndAbstractOrder(t *testing.T) {
+func TestDeterministicEvalRowMapAndAbstractOrder(t *testing.T) {
 	// 1. ReconstructInvertedAbstract deterministic ordering on tie/duplicate word positions.
 	inv := map[string]any{
 		"zeta":  []any{float64(0)},
@@ -113,7 +113,7 @@ func TestR7DeterministicEvalRowMapAndAbstractOrder(t *testing.T) {
 	}
 }
 
-func TestR7XMLFeedStrictPublicHTTPSLinks(t *testing.T) {
+func TestXMLFeedStrictPublicHTTPSLinks(t *testing.T) {
 	res, ok := ResolveDeclarativeTwin("https://weworkremotely.com/remote-jobs")
 	if !ok || res == nil {
 		t.Fatal("expected weworkremotely adapter resolution")
@@ -307,7 +307,7 @@ func stripValidCommonMarkCodeForAudit(md string) string {
 	return strings.Join(paragraphs, "\n\n")
 }
 
-func TestR7SanitizeScrapedMarkdownAllCorpusVectorsAndIdempotency(t *testing.T) {
+func TestSanitizeScrapedMarkdownAllCorpusVectorsAndIdempotency(t *testing.T) {
 	const img = "<img src=x onerror=alert(1)>"
 	const js = "javascript:alert(1)"
 
@@ -417,7 +417,7 @@ func TestR7SanitizeScrapedMarkdownAllCorpusVectorsAndIdempotency(t *testing.T) {
 	}
 }
 
-func TestRound8FailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
+func TestFailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
 	const xssImg = "<img src=x onerror=alert(1)>"
 	const xssScript = "<script>alert(1)</script>"
 	const xssJs = "javascript:alert(1)"
@@ -523,7 +523,7 @@ func TestRound8FailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
 	}
 }
 
-func TestRound8H8LinearCPUBudgetsUnder40ms(t *testing.T) {
+func TestLinearCPUBudgetsUnder40ms(t *testing.T) {
 	_ = extractRaceSlowdown
 	const antiQuadraticGuard = 5 * time.Second
 
@@ -640,7 +640,7 @@ func charEditDistanceGo(a, b string) int {
 	return prev[n]
 }
 
-func TestRound8Legitimate12DocumentAlterationSuite(t *testing.T) {
+func TestLegitimate12DocumentAlterationSuite(t *testing.T) {
 	type legitDoc struct {
 		id            string
 		baseURL       string
@@ -911,7 +911,7 @@ func TestRound8Legitimate12DocumentAlterationSuite(t *testing.T) {
 	}
 }
 
-func TestRound8HeldOutLinearHtmlCommentsAndParity(t *testing.T) {
+func TestHeldOutLinearHtmlCommentsAndParity(t *testing.T) {
 	// 1. HTML5 abrupt comments + entity <a href> + nested GFM checkboxes + bare //host.tld parity
 	if got := SanitizeMarkdown("<!-->hello-->", "https://docs.example.com/guide"); got != "hello-->" {
 		t.Fatalf("abrupt comment mismatch: got %q, want %q", got, "hello-->")
@@ -949,7 +949,7 @@ func TestRound8HeldOutLinearHtmlCommentsAndParity(t *testing.T) {
 	}
 }
 
-func assertNoProseRawLtOrBadLinksR10(t *testing.T, label, input, got string) {
+func assertNoProseRawLtOrBadLinks(t *testing.T, label, input, got string) {
 	t.Helper()
 	reInlineDest := regexp.MustCompile(`\]\(\s*(?:<([^>\n]*)>|([^\s)]+))`)
 	reRefDest := regexp.MustCompile(`\]:[ \t]*(?:\r?\n[ \t>0-9.*+-]*)?(?:<([^>\n]*)>|([^\s]+))`)
@@ -985,7 +985,7 @@ func assertNoProseRawLtOrBadLinksR10(t *testing.T, label, input, got string) {
 	}
 }
 
-func TestR10S4UnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation(t *testing.T) {
+func TestUnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation(t *testing.T) {
 	const fenceBody = "<img src=x onerror=alert(1)>\n[xss](javascript:alert(1))"
 	unclosedOpeners := []struct {
 		name   string
@@ -1009,12 +1009,12 @@ func TestR10S4UnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation
 		// Case A1 (R11-S1/S3): Without a preceding blank line, the fence is treated as prose and its payload is escaped/stripped.
 		mdNoBlank := "Intro paragraph " + tc.opener + "\n```html\n" + fenceBody + "\n```\nAfter prose <script>alert(2)</script>"
 		gotNoBlank := SanitizeMarkdown(mdNoBlank, "https://example.com/docs/")
-		assertNoProseRawLtOrBadLinksR10(t, tc.name+"_no_blank", mdNoBlank, gotNoBlank)
+		assertNoProseRawLtOrBadLinks(t, tc.name+"_no_blank", mdNoBlank, gotNoBlank)
 
 		// Case A2: Preceding paragraph text + unclosed tag/comment + blank line before a top-level fenced code block.
 		mdAfterPara := "Intro paragraph " + tc.opener + "\n\n```html\n" + fenceBody + "\n```\nAfter prose <script>alert(2)</script>"
 		gotAfterPara := SanitizeMarkdown(mdAfterPara, "https://example.com/docs/")
-		assertNoProseRawLtOrBadLinksR10(t, tc.name+"_after_para", mdAfterPara, gotAfterPara)
+		assertNoProseRawLtOrBadLinks(t, tc.name+"_after_para", mdAfterPara, gotAfterPara)
 
 		parts := splitMarkdownByCodeFencesGo(gotAfterPara)
 		if len(parts) < 3 {
@@ -1027,7 +1027,7 @@ func TestR10S4UnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation
 		// Case B: Unclosed tag/comment at the very start of the document + blank line before a tilde fence.
 		mdAtStart := tc.opener + "\n\n~~~html\n" + fenceBody + "\n~~~\nTail `inline <T>`"
 		gotAtStart := SanitizeMarkdown(mdAtStart, "https://example.com/docs/")
-		assertNoProseRawLtOrBadLinksR10(t, tc.name+"_at_start", mdAtStart, gotAtStart)
+		assertNoProseRawLtOrBadLinks(t, tc.name+"_at_start", mdAtStart, gotAtStart)
 		partsStart := splitMarkdownByCodeFencesGo(gotAtStart)
 		if len(partsStart) < 3 || !strings.Contains(partsStart[1], fenceBody) {
 			t.Fatalf("[%s_at_start] expected tilde fence to remain intact on its own line, got:\n%q", tc.name, gotAtStart)
@@ -1036,7 +1036,7 @@ func TestR10S4UnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation
 		// Case C: Unclosed tag/comment sandwiched between two blank-line-separated fenced code blocks.
 		mdBetween := "```js\nconst a = 1 < 2;\n```\n\nMiddle text " + tc.opener + "\n\n```html\n" + fenceBody + "\n```"
 		gotBetween := SanitizeMarkdown(mdBetween, "https://example.com/docs/")
-		assertNoProseRawLtOrBadLinksR10(t, tc.name+"_between_fences", mdBetween, gotBetween)
+		assertNoProseRawLtOrBadLinks(t, tc.name+"_between_fences", mdBetween, gotBetween)
 		partsBetween := splitMarkdownByCodeFencesGo(gotBetween)
 		if len(partsBetween) < 5 {
 			t.Fatalf("[%s_between_fences] expected both fenced code blocks to remain separate fences, got parts=%d:\n%q", tc.name, len(partsBetween), gotBetween)
@@ -1050,14 +1050,14 @@ func TestR10S4UnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation
 	}
 	for _, in := range inlineCases {
 		got := SanitizeMarkdown(in, "https://example.com/")
-		assertNoProseRawLtOrBadLinksR10(t, "inline_code_lt", in, got)
+		assertNoProseRawLtOrBadLinks(t, "inline_code_lt", in, got)
 		if !strings.Contains(got, "&lt;") {
 			t.Fatalf("expected inline code `<` to be escaped as `&lt;`, got %q", got)
 		}
 	}
 }
 
-func TestR10S4StrictASCIIBlankLineRejectsNBSP(t *testing.T) {
+func TestStrictASCIIBlankLineRejectsNBSP(t *testing.T) {
 	// U+00A0 (NBSP) is NOT whitespace/blank in CommonMark!
 	nbspCases := map[string]string{
 		"nbsp_before_setext_and_fence":    "Paragraph\n\u00a0\n===\n```\n<img src=x onerror=alert(1)>\n```",
@@ -1068,17 +1068,17 @@ func TestR10S4StrictASCIIBlankLineRejectsNBSP(t *testing.T) {
 	}
 	for name, md := range nbspCases {
 		got := SanitizeMarkdown(md, "https://example.com/")
-		assertNoProseRawLtOrBadLinksR10(t, name, md, got)
+		assertNoProseRawLtOrBadLinks(t, name, md, got)
 	}
 
 	// Specifically verify ```\u00a0 does NOT close a fence early in our splitter when followed by payload,
 	// OR if outer fence is hardened, payload outside any real fence never keeps raw `<`.
 	closerNBSP := "```\ninside\n```\u00a0\n```\n<img src=x onerror=alert(1)>"
 	gotCloser := SanitizeMarkdown(closerNBSP, "https://example.com/")
-	assertNoProseRawLtOrBadLinksR10(t, "closer_nbsp_desync", closerNBSP, gotCloser)
+	assertNoProseRawLtOrBadLinks(t, "closer_nbsp_desync", closerNBSP, gotCloser)
 }
 
-func TestR10S5TabIndentedFenceClosersAndOpenersInsideListItems(t *testing.T) {
+func TestTabIndentedFenceClosersAndOpenersInsideListItems(t *testing.T) {
 	cases := map[string]string{
 		// Classic S5 exploit: `- item` has content col 2; `\t```` advances to tab stop col 4;
 		// remaining indent is 4 - 2 = 2 (<= 3), closing the fence in CommonMark!
@@ -1099,14 +1099,14 @@ func TestR10S5TabIndentedFenceClosersAndOpenersInsideListItems(t *testing.T) {
 
 	for name, md := range cases {
 		got := SanitizeMarkdown(md, "https://example.com/")
-		assertNoProseRawLtOrBadLinksR10(t, name, md, got)
+		assertNoProseRawLtOrBadLinks(t, name, md, got)
 	}
 
 	// Direct check on the canonical S5 payload under R11-S1/S3: list-item fences are treated as prose (escaping/stripping `<KeepInsideFence>`),
 	// AND `<img ...>` after `\t```` is stripped/sanitized as live prose while inline `<int>` is escaped to `&lt;int>`!
 	canonical := "- item\n  ```\n  safe_code(a < b)\n\t```\nAfter fence: <img src=x onerror=alert(1)> and `Vec<int>`"
 	gotCanonical := SanitizeMarkdown(canonical, "https://example.com/")
-	assertNoProseRawLtOrBadLinksR10(t, "canonical_s5", canonical, gotCanonical)
+	assertNoProseRawLtOrBadLinks(t, "canonical_s5", canonical, gotCanonical)
 	if !strings.Contains(gotCanonical, "safe_code(a &lt; b)") {
 		t.Fatalf("expected list-item fence body `<` to be escaped per R11-S1/S3, got:\n%s", gotCanonical)
 	}
@@ -1118,7 +1118,7 @@ func TestR10S5TabIndentedFenceClosersAndOpenersInsideListItems(t *testing.T) {
 	}
 }
 
-func TestR10BlindLazyContinuationBeforeOrderedMarkerCannotOpenFakeFence(t *testing.T) {
+func TestBlindLazyContinuationBeforeOrderedMarkerCannotOpenFakeFence(t *testing.T) {
 	cases := map[string]string{
 		"four_space_lazy_cont_then_10_dot": "Paragraph line\n    indented lazy continuation\n10. item\n    ```\n    <x-go-probe>\n    ```",
 		"outer_list_lazy_dedent_10_dot":    "- outer paragraph line\n10. lazy continuation at col 0\n    ```\n    <x-go-lazy-list>\n    ```",
@@ -1126,14 +1126,14 @@ func TestR10BlindLazyContinuationBeforeOrderedMarkerCannotOpenFakeFence(t *testi
 	}
 	for name, md := range cases {
 		got := SanitizeMarkdown(md, "https://example.com/")
-		assertNoProseRawLtOrBadLinksR10(t, name, md, got)
+		assertNoProseRawLtOrBadLinks(t, name, md, got)
 		if strings.Contains(got, "<x-go-") {
 			t.Fatalf("[%s] raw <x-go-*> tag survived SanitizeMarkdown:\n%q", name, got)
 		}
 	}
 }
 
-func TestR11S3ContainerAndTabIndentedFencesFailClosed(t *testing.T) {
+func TestContainerAndTabIndentedFencesFailClosed(t *testing.T) {
 	const payload = "<script>alert(1)</script>\n<img src=x onerror=alert(1)>\n[xss](javascript:alert(1))\n[ref]: data:text/html,<svg/onload=alert(1)>"
 
 	untrustedVectors := map[string]string{
@@ -1170,7 +1170,7 @@ func TestR11S3ContainerAndTabIndentedFencesFailClosed(t *testing.T) {
 
 	for name, md := range untrustedVectors {
 		got := SanitizeMarkdown(md, "https://example.com/docs/")
-		assertNoProseRawLtOrBadLinksR10(t, name, md, got)
+		assertNoProseRawLtOrBadLinks(t, name, md, got)
 		if name != "polarity_tab_open_space_close" {
 			if strings.Contains(got, "<script") || strings.Contains(got, "<img") || strings.Contains(got, "onerror=") || strings.Contains(got, "javascript:") {
 				t.Fatalf("[%s] untrusted container/non-blank fence failed to sanitize payload!\nin:\n%s\nout:\n%s", name, md, got)
@@ -1194,14 +1194,14 @@ func TestR11S3ContainerAndTabIndentedFencesFailClosed(t *testing.T) {
 	}
 	for name, md := range trustedTopLevel {
 		got := SanitizeMarkdown(md, "https://example.com/docs/")
-		assertNoProseRawLtOrBadLinksR10(t, name, md, got)
+		assertNoProseRawLtOrBadLinks(t, name, md, got)
 		if !strings.Contains(got, "<") {
 			t.Fatalf("[%s] expected top-level blank-preceded fence to preserve raw `<`, got:\n%s", name, got)
 		}
 	}
 }
 
-func TestR11M3InvalidUTF8AndEntityDecodedInvisibleSmuggling(t *testing.T) {
+func TestInvalidUTF8AndEntityDecodedInvisibleSmuggling(t *testing.T) {
 	// 1. Truncated / ill-formed UTF-8 bytes before `<` or invisible chars must be healed via U+FFFD and NEVER mask `<` or leave invalid UTF-8
 	invalidUTF8Inputs := map[string]string{
 		"overlong_c0_before_script":     "\xc0<script>alert(1)</script>safe",
@@ -1225,7 +1225,7 @@ func TestR11M3InvalidUTF8AndEntityDecodedInvisibleSmuggling(t *testing.T) {
 		if !utf8.ValidString(got) {
 			t.Fatalf("[%s] SanitizeMarkdown returned invalid UTF-8: %q", name, got)
 		}
-		assertNoProseRawLtOrBadLinksR10(t, name, raw, got)
+		assertNoProseRawLtOrBadLinks(t, name, raw, got)
 		if strings.Contains(got, "onerror=") || strings.Contains(got, "javascript:") || strings.Contains(got, "<script") {
 			t.Fatalf("[%s] dangerous payload survived invalid UTF-8 prefix: %q", name, got)
 		}
@@ -1255,7 +1255,7 @@ func TestR11M3InvalidUTF8AndEntityDecodedInvisibleSmuggling(t *testing.T) {
 
 	for name, md := range entitySmuggling {
 		got := SanitizeMarkdown(md, "https://example.com/")
-		assertNoProseRawLtOrBadLinksR10(t, name, md, got)
+		assertNoProseRawLtOrBadLinks(t, name, md, got)
 		if strings.IndexFunc(got, forbiddenRunes) >= 0 {
 			t.Fatalf("[%s] entity-decoded invisible/bidi/tag rune survived SanitizeMarkdown: %+q", name, got)
 		}
@@ -1266,7 +1266,7 @@ func TestR11M3InvalidUTF8AndEntityDecodedInvisibleSmuggling(t *testing.T) {
 	}
 }
 
-func TestM3MultiPassEntitySanitizeMarkdownAndPerf(t *testing.T) {
+func TestMultiPassEntitySanitizeMarkdownAndPerf(t *testing.T) {
 	base := "https://docs.sram.com/en-US/publications/7E6x3h"
 	reUnescapedInjected := regexp.MustCompile(`(?:^|[^\\])(?:\[xss\]|\])\s*\(\s*https?://evil\.com`)
 
@@ -1398,7 +1398,7 @@ func TestM3MultiPassEntitySanitizeMarkdownAndPerf(t *testing.T) {
 	}
 }
 
-func TestM3Iteration7AmpChainAndCommentHardening(t *testing.T) {
+func TestAmpChainAndCommentHardening(t *testing.T) {
 	base := "https://docs.sram.com/en-US/publications/7E6x3h"
 	reUnescapedInjected := regexp.MustCompile(`(?:^|[^\\])(?:\[xss\]|\])\s*\(\s*https?://evil\.com`)
 

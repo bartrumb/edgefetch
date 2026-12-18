@@ -11,41 +11,41 @@ import (
 )
 
 const (
-	wave3FinanceMaxHTMLBytes = 2 * 1024 * 1024
-	wave3FinanceMaxJSONBytes = maxSiteJSONBytes
-	wave3FinanceMaxTextBytes = 2 * 1024 * 1024
-	wave3FinanceMaxRecords   = 25
+	financeMaxHTMLBytes = 2 * 1024 * 1024
+	financeMaxJSONBytes = maxSiteJSONBytes
+	financeMaxTextBytes = 2 * 1024 * 1024
+	financeMaxRecords   = 25
 )
 
 var (
-	wave3FinJSONErrorOpts = waveJSONErrorOpts{
+	financeJSONErrorOpts = jsonErrorOpts{
 		ExtraPresenceErrorKeys: []string{"quandl_error", "Error Message"},
 		CheckStatusFailWords:   true,
 		CheckMessageMaxKeys:    4,
 		ExtraMessageSubstrings: []string{"supply a token", "not provided", "subscription"},
 	}
-	wave3FinFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3FinanceMaxRecords}
+	financeFinalizeOpts = finalizeDocOpts{MaxRecords: financeMaxRecords}
 )
 
-// wave3FinanceDSLV2HTMLModes maps every Category S Finance & Market Data HTML mode migrated to its adapter's
+// financeDSLV2HTMLModes maps every Category S Finance & Market Data HTML mode migrated to its adapter's
 // `mode: dsl_v2` htmlRoute (DSL v2 batch 44).
-var wave3FinanceDSLV2HTMLModes = map[string]string{
+var financeDSLV2HTMLModes = map[string]string{
 	"fed_h15_html":   "fed-h15-datadownload",
 	"msrb_emma_html": "msrb-emma",
 	"ffiec_cdr_html": "ffiec-cdr",
 }
 
-// registerBuiltinHTMLModesWave3Finance registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3Finance() {
-	registerWave3FinanceHTMLModes()
+// registerBuiltinHTMLModesFinance registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesFinance() {
+	registerFinanceHTMLModes()
 }
 
-func registerWave3FinanceHTMLModes() {
-	registerDSLV2DispatchHTMLModes(wave3FinanceDSLV2HTMLModes)
+func registerFinanceHTMLModes() {
+	registerDSLV2DispatchHTMLModes(financeDSLV2HTMLModes)
 }
 
-// IsWave3FinanceJSONMode reports whether mode is one of the Category S JSON formatters (#388, #390, #392).
-func IsWave3FinanceJSONMode(mode string) bool {
+// IsFinanceJSONMode reports whether mode is one of the Category S JSON formatters (#388, #390, #392).
+func IsFinanceJSONMode(mode string) bool {
 	switch mode {
 	case "nasdaq_data_link_json",
 		"sec_xbrl_frames_json",
@@ -56,14 +56,14 @@ func IsWave3FinanceJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3FinanceTextMode reports whether mode is one of the Category S text/CSV formatters (#387).
-func IsWave3FinanceTextMode(mode string) bool {
+// IsFinanceTextMode reports whether mode is one of the Category S text/CSV formatters (#387).
+func IsFinanceTextMode(mode string) bool {
 	return mode == "fed_h15_csv"
 }
 
-// FormatWave3FinanceJSONDoc formats a Category S JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3FinanceJSONMode(mode) || len(raw) == 0 || len(raw) > wave3FinanceMaxJSONBytes {
+// FormatFinanceJSONDoc formats a Category S JSON twin payload into DeclarativeFormattedDoc.
+func FormatFinanceJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsFinanceJSONMode(mode) || len(raw) == 0 || len(raw) > financeMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -84,8 +84,8 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 			headProbe = headProbe[:16_384]
 		}
 		if bytes.Contains(headProbe, []byte(`"facts"`)) && !bytes.Contains(headProbe, []byte(`"data"`)) {
-			if doc, handled := wave3FinFormatSECCompanyFactsStream(trimmed, origURL); handled && doc != nil && strings.TrimSpace(doc.Markdown) != "" {
-				return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
+			if doc, handled := financeFormatSECCompanyFactsStream(trimmed, origURL); handled && doc != nil && strings.TrimSpace(doc.Markdown) != "" {
+				return commonFinalizeDoc(doc, financeFinalizeOpts), true
 			}
 		}
 	}
@@ -94,7 +94,7 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 		return nil, false
 	}
 	if obj, isObj := parsed.(map[string]any); isObj {
-		if waveCommonIsJSONError(obj, &wave3FinJSONErrorOpts) {
+		if commonIsJSONError(obj, &financeJSONErrorOpts) {
 			return nil, false
 		}
 	}
@@ -103,33 +103,33 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	var handled bool
 	switch mode {
 	case "sec_xbrl_frames_json":
-		doc, handled = wave3FinFormatSECXBRLFramesJSON(parsed, origURL)
+		doc, handled = financeFormatSECXBRLFramesJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
+	return commonFinalizeDoc(doc, financeFinalizeOpts), true
 }
 
-// FormatWave3FinanceTextDoc formats a Category S text/CSV twin payload (`fed_h15_csv`).
-func FormatWave3FinanceTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3FinanceTextMode(mode) || len(rawBody) == 0 {
+// FormatFinanceTextDoc formats a Category S text/CSV twin payload (`fed_h15_csv`).
+func FormatFinanceTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsFinanceTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
-	if len(rawBody) > wave3FinanceMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3FinanceMaxTextBytes)
+	if len(rawBody) > financeMaxTextBytes {
+		rawBody = truncateUTF8SafeFullDocGo(rawBody, financeMaxTextBytes)
 	}
 	// DSL v2 batch 37: finance/fed-h15-datadownload CSV twin route uses pure-data dslV2 (`source.delimited` preamble headers).
 	return formatAdapterDSLV2DelimitedRouteParams("fed-h15-datadownload", rawBody, origURL, params)
 }
 
-func wave3FinIntPtr(n int) *int    { return &n }
-func wave3FinBoolPtr(b bool) *bool { return &b }
+func financeIntPtr(n int) *int    { return &n }
+func financeBoolPtr(b bool) *bool { return &b }
 
-func wave3FinPlain(v any, maxLen int) string {
+func financePlain(v any, maxLen int) string {
 	switch tv := v.(type) {
 	case string:
-		return SanitizeSchemaPlainField(waveCommonCleanText(tv), maxLen)
+		return SanitizeSchemaPlainField(commonCleanText(tv), maxLen)
 	case json.Number:
 		return SanitizeSchemaPlainField(tv.String(), maxLen)
 	case float64:
@@ -151,7 +151,7 @@ func wave3FinPlain(v any, maxLen int) string {
 	}
 }
 
-func wave3FinFloatVal(v any) (float64, bool) {
+func financeFloatVal(v any) (float64, bool) {
 	switch tv := v.(type) {
 	case float64:
 		if math.IsNaN(tv) || math.IsInf(tv, 0) {
@@ -183,7 +183,7 @@ func wave3FinFloatVal(v any) (float64, bool) {
 	}
 }
 
-func wave3FinFirstNonEmpty(vals ...string) string {
+func financeFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
@@ -192,7 +192,7 @@ func wave3FinFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave3FinSortedStringKeys(m map[string]any) []string {
+func financeSortedStringKeys(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -201,7 +201,7 @@ func wave3FinSortedStringKeys(m map[string]any) []string {
 	return keys
 }
 
-func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
+func financeFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
 	if !ok {
 		return nil, false
@@ -209,38 +209,38 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 
 	// 1. /api/xbrl/frames/{taxonomy}/{tag}/{unit}/{period}.json
 	if dataArr, hasData := obj["data"].([]any); hasData {
-		taxonomy := wave3FinPlain(obj["taxonomy"], 40)
-		tag := wave3FinPlain(obj["tag"], 120)
-		label := wave3FinPlain(obj["label"], 200)
-		desc := wave3FinPlain(obj["description"], 400)
-		ccp := wave3FinPlain(obj["ccp"], 40)
-		uom := wave3FinPlain(obj["uom"], 40)
+		taxonomy := financePlain(obj["taxonomy"], 40)
+		tag := financePlain(obj["tag"], 120)
+		label := financePlain(obj["label"], 200)
+		desc := financePlain(obj["description"], 400)
+		ccp := financePlain(obj["ccp"], 40)
+		uom := financePlain(obj["uom"], 40)
 		if tag == "" && len(dataArr) == 0 {
 			return nil, false
 		}
 		totalPts := len(dataArr)
-		if pts, ok := wave3FinFloatVal(obj["pts"]); ok && int(pts) > totalPts {
+		if pts, ok := financeFloatVal(obj["pts"]); ok && int(pts) > totalPts {
 			totalPts = int(pts)
 		}
-		title := fmt.Sprintf("%s (%s) — SEC XBRL Frame %s", wave3FinFirstNonEmpty(label, tag, "XBRL Frame"), tag, ccp)
+		title := fmt.Sprintf("%s (%s) — SEC XBRL Frame %s", financeFirstNonEmpty(label, tag, "XBRL Frame"), tag, ccp)
 		title = strings.TrimSpace(title)
 
 		var tblRows [][]string
 		var records []map[string]any
 		for i, item := range dataArr {
-			if i >= wave3FinanceMaxRecords {
+			if i >= financeMaxRecords {
 				break
 			}
 			m, ok := item.(map[string]any)
 			if !ok {
 				continue
 			}
-			entity := wave3FinPlain(m["entityName"], 160)
-			cik := wave3FinPlain(m["cik"], 20)
-			loc := wave3FinPlain(m["loc"], 20)
-			end := wave3FinPlain(m["end"], 24)
-			val := wave3FinPlain(m["val"], 40)
-			accn := wave3FinPlain(m["accn"], 40)
+			entity := financePlain(m["entityName"], 160)
+			cik := financePlain(m["cik"], 20)
+			loc := financePlain(m["loc"], 20)
+			end := financePlain(m["end"], 24)
+			val := financePlain(m["val"], 40)
+			accn := financePlain(m["accn"], 40)
 			tblRows = append(tblRows, []string{entity, cik, loc, end, val, accn})
 			records = append(records, map[string]any{
 				"entityName": entity,
@@ -281,18 +281,18 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 			md.WriteByte('\n')
 		}
 		md.WriteString("\n## Filers (Bounded Sample)\n\n")
-		md.WriteString(waveCommonBuildGFMTable([]string{"Entity", "CIK", "Location", "Period End", "Value", "Accession"}, tblRows))
+		md.WriteString(commonBuildGFMTable([]string{"Entity", "CIK", "Location", "Period End", "Value", "Accession"}, tblRows))
 
 		doc := &DeclarativeFormattedDoc{
 			Title:       title,
 			Description: desc,
 			Markdown:    md.String(),
 			Records:     records,
-			Total:       wave3FinIntPtr(totalPts),
-			Returned:    wave3FinIntPtr(len(records)),
+			Total:       financeIntPtr(totalPts),
+			Returned:    financeIntPtr(len(records)),
 		}
 		if totalPts > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
+			doc.Truncated = financeBoolPtr(true)
 			doc.NextCursor = strconv.Itoa(len(records))
 		}
 		return doc, true
@@ -300,14 +300,14 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 
 	// 2. /api/xbrl/companyconcept/CIK{cik}/{taxonomy}/{tag}.json
 	if unitsMap, hasUnits := obj["units"].(map[string]any); hasUnits && len(unitsMap) > 0 {
-		entity := wave3FinPlain(obj["entityName"], 160)
-		cik := wave3FinPlain(obj["cik"], 20)
-		taxonomy := wave3FinPlain(obj["taxonomy"], 40)
-		tag := wave3FinPlain(obj["tag"], 120)
-		label := wave3FinPlain(obj["label"], 200)
-		desc := wave3FinPlain(obj["description"], 400)
+		entity := financePlain(obj["entityName"], 160)
+		cik := financePlain(obj["cik"], 20)
+		taxonomy := financePlain(obj["taxonomy"], 40)
+		tag := financePlain(obj["tag"], 120)
+		label := financePlain(obj["label"], 200)
+		desc := financePlain(obj["description"], 400)
 
-		unitKeys := wave3FinOrderSECUnits(unitsMap)
+		unitKeys := financeOrderSECUnits(unitsMap)
 		var totalObs int
 		var tblRows [][]string
 		var records []map[string]any
@@ -317,18 +317,18 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 				continue
 			}
 			totalObs += len(obsArr)
-			for i := len(obsArr) - 1; i >= 0 && len(records) < wave3FinanceMaxRecords; i-- {
+			for i := len(obsArr) - 1; i >= 0 && len(records) < financeMaxRecords; i-- {
 				m, ok := obsArr[i].(map[string]any)
 				if !ok {
 					continue
 				}
-				end := wave3FinPlain(m["end"], 24)
-				val := wave3FinPlain(m["val"], 40)
-				fy := wave3FinPlain(m["fy"], 12)
-				fp := wave3FinPlain(m["fp"], 12)
-				form := wave3FinPlain(m["form"], 20)
-				filed := wave3FinPlain(m["filed"], 24)
-				accn := wave3FinPlain(m["accn"], 40)
+				end := financePlain(m["end"], 24)
+				val := financePlain(m["val"], 40)
+				fy := financePlain(m["fy"], 12)
+				fp := financePlain(m["fp"], 12)
+				form := financePlain(m["form"], 20)
+				filed := financePlain(m["filed"], 24)
+				accn := financePlain(m["accn"], 40)
 				tblRows = append(tblRows, []string{uk, end, val, form, fy + " " + fp, filed})
 				records = append(records, map[string]any{
 					"unit":  uk,
@@ -346,7 +346,7 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 		if len(records) == 0 {
 			return nil, false
 		}
-		title := fmt.Sprintf("%s — %s (%s)", wave3FinFirstNonEmpty(entity, "CIK "+cik), wave3FinFirstNonEmpty(label, tag), tag)
+		title := fmt.Sprintf("%s — %s (%s)", financeFirstNonEmpty(entity, "CIK "+cik), financeFirstNonEmpty(label, tag), tag)
 		var md strings.Builder
 		md.WriteString("# ")
 		md.WriteString(escapeDeclMarkdownBrackets(title))
@@ -372,18 +372,18 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 			md.WriteByte('\n')
 		}
 		md.WriteString("\n## Concept Observations\n\n")
-		md.WriteString(waveCommonBuildGFMTable([]string{"Unit", "Period End", "Value", "Form", "Fiscal", "Filed"}, tblRows))
+		md.WriteString(commonBuildGFMTable([]string{"Unit", "Period End", "Value", "Form", "Fiscal", "Filed"}, tblRows))
 
 		doc := &DeclarativeFormattedDoc{
 			Title:       title,
 			Description: desc,
 			Markdown:    md.String(),
 			Records:     records,
-			Total:       wave3FinIntPtr(totalObs),
-			Returned:    wave3FinIntPtr(len(records)),
+			Total:       financeIntPtr(totalObs),
+			Returned:    financeIntPtr(len(records)),
 		}
 		if totalObs > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
+			doc.Truncated = financeBoolPtr(true)
 			doc.NextCursor = strconv.Itoa(len(records))
 		}
 		return doc, true
@@ -391,9 +391,9 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 
 	// 3. /api/xbrl/companyfacts/CIK{cik}.json
 	if factsMap, hasFacts := obj["facts"].(map[string]any); hasFacts && len(factsMap) > 0 {
-		entity := wave3FinPlain(obj["entityName"], 160)
-		cik := wave3FinPlain(obj["cik"], 20)
-		taxKeys := wave3FinSortedStringKeys(factsMap)
+		entity := financePlain(obj["entityName"], 160)
+		cik := financePlain(obj["cik"], 20)
+		taxKeys := financeSortedStringKeys(factsMap)
 		totalConcepts := 0
 		var tblRows [][]string
 		var records []map[string]any
@@ -402,28 +402,28 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 			if !ok {
 				continue
 			}
-			conceptKeys := wave3FinSortedStringKeys(conceptsMap)
+			conceptKeys := financeSortedStringKeys(conceptsMap)
 			totalConcepts += len(conceptKeys)
 			for _, tag := range conceptKeys {
-				if len(records) >= wave3FinanceMaxRecords {
+				if len(records) >= financeMaxRecords {
 					continue
 				}
 				cObj, ok := conceptsMap[tag].(map[string]any)
 				if !ok {
 					continue
 				}
-				label := wave3FinPlain(cObj["label"], 160)
+				label := financePlain(cObj["label"], 160)
 				unitsMap, _ := cObj["units"].(map[string]any)
-				unitKeys := wave3FinOrderSECUnits(unitsMap)
+				unitKeys := financeOrderSECUnits(unitsMap)
 				unitName, end, val, form := "", "", "", ""
 				for _, uk := range unitKeys {
 					obsArr, ok := unitsMap[uk].([]any)
 					if ok && len(obsArr) > 0 {
 						if last, ok := obsArr[len(obsArr)-1].(map[string]any); ok {
 							unitName = uk
-							end = wave3FinPlain(last["end"], 24)
-							val = wave3FinPlain(last["val"], 40)
-							form = wave3FinPlain(last["form"], 20)
+							end = financePlain(last["end"], 24)
+							val = financePlain(last["val"], 40)
+							form = financePlain(last["form"], 20)
 							break
 						}
 					}
@@ -446,28 +446,28 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 		if len(records) == 0 {
 			return nil, false
 		}
-		title := fmt.Sprintf("%s (CIK %s) — SEC XBRL Company Facts", wave3FinFirstNonEmpty(entity, "Company Facts"), cik)
+		title := fmt.Sprintf("%s (CIK %s) — SEC XBRL Company Facts", financeFirstNonEmpty(entity, "Company Facts"), cik)
 		var md strings.Builder
 		md.WriteString("# ")
 		md.WriteString(escapeDeclMarkdownBrackets(title))
 		md.WriteString("\n\n")
-		md.WriteString(fmt.Sprintf("- **Entity:** %s\n", escapeDeclMarkdownBrackets(wave3FinFirstNonEmpty(entity, cik))))
+		md.WriteString(fmt.Sprintf("- **Entity:** %s\n", escapeDeclMarkdownBrackets(financeFirstNonEmpty(entity, cik))))
 		if cik != "" {
 			md.WriteString(fmt.Sprintf("- **CIK:** `%s`\n", sanitizeDeclInlineCodeVal(cik)))
 		}
 		md.WriteString(fmt.Sprintf("- **Total Concepts:** %d (showing %d)\n\n", totalConcepts, len(records)))
 		md.WriteString("## Company Facts (Bounded Sample)\n\n")
-		md.WriteString(waveCommonBuildGFMTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
+		md.WriteString(commonBuildGFMTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
 
 		doc := &DeclarativeFormattedDoc{
 			Title:    title,
 			Markdown: md.String(),
 			Records:  records,
-			Total:    wave3FinIntPtr(totalConcepts),
-			Returned: wave3FinIntPtr(len(records)),
+			Total:    financeIntPtr(totalConcepts),
+			Returned: financeIntPtr(len(records)),
 		}
 		if totalConcepts > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
+			doc.Truncated = financeBoolPtr(true)
 			doc.NextCursor = strconv.Itoa(len(records))
 		}
 		return doc, true
@@ -476,7 +476,7 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 	return nil, false
 }
 
-func wave3FinSkipJSONValue(dec *json.Decoder) error {
+func financeSkipJSONValue(dec *json.Decoder) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
@@ -502,7 +502,7 @@ func wave3FinSkipJSONValue(dec *json.Decoder) error {
 	return nil
 }
 
-func wave3FinFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+func financeFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
 	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.UseNumber()
 
@@ -535,7 +535,7 @@ func wave3FinFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*Decla
 			if dec.Decode(&v) != nil {
 				return nil, false
 			}
-			if wave3FinPlain(v, 128) != "" {
+			if financePlain(v, 128) != "" {
 				return nil, false
 			}
 		case "data", "units":
@@ -545,13 +545,13 @@ func wave3FinFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*Decla
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			cik = wave3FinPlain(v, 20)
+			cik = financePlain(v, 20)
 		case "entityName":
 			var v any
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			entity = wave3FinPlain(v, 160)
+			entity = financePlain(v, 160)
 		case "facts":
 			fTok, fErr := dec.Token()
 			if fErr != nil {
@@ -574,13 +574,13 @@ func wave3FinFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*Decla
 					goto doneStream
 				}
 				if cd, okCD := cTok.(json.Delim); !okCD || cd != '{' {
-					if wave3FinSkipJSONValue(dec) != nil {
+					if financeSkipJSONValue(dec) != nil {
 						goto doneStream
 					}
 					continue
 				}
 				for dec.More() {
-					if len(records) >= wave3FinanceMaxRecords {
+					if len(records) >= financeMaxRecords {
 						sawMoreConcepts = true
 						goto doneStream
 					}
@@ -600,18 +600,18 @@ func wave3FinFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*Decla
 					if cObj == nil {
 						continue
 					}
-					label := wave3FinPlain(cObj["label"], 160)
+					label := financePlain(cObj["label"], 160)
 					unitsMap, _ := cObj["units"].(map[string]any)
-					unitKeys := wave3FinOrderSECUnits(unitsMap)
+					unitKeys := financeOrderSECUnits(unitsMap)
 					unitName, end, val, form := "", "", "", ""
 					for _, uk := range unitKeys {
 						obsArr, okObs := unitsMap[uk].([]any)
 						if okObs && len(obsArr) > 0 {
 							if last, okL := obsArr[len(obsArr)-1].(map[string]any); okL {
 								unitName = uk
-								end = wave3FinPlain(last["end"], 24)
-								val = wave3FinPlain(last["val"], 40)
-								form = wave3FinPlain(last["form"], 20)
+								end = financePlain(last["end"], 24)
+								val = financePlain(last["val"], 40)
+								form = financePlain(last["form"], 20)
 								break
 							}
 						}
@@ -637,7 +637,7 @@ func wave3FinFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*Decla
 			}
 			goto doneStream
 		default:
-			if wave3FinSkipJSONValue(dec) != nil {
+			if financeSkipJSONValue(dec) != nil {
 				goto doneStream
 			}
 		}
@@ -647,12 +647,12 @@ doneStream:
 	if len(records) == 0 {
 		return nil, false
 	}
-	title := fmt.Sprintf("%s (CIK %s) — SEC XBRL Company Facts", wave3FinFirstNonEmpty(entity, "Company Facts"), cik)
+	title := fmt.Sprintf("%s (CIK %s) — SEC XBRL Company Facts", financeFirstNonEmpty(entity, "Company Facts"), cik)
 	var md strings.Builder
 	md.WriteString("# ")
 	md.WriteString(escapeDeclMarkdownBrackets(title))
 	md.WriteString("\n\n")
-	md.WriteString(fmt.Sprintf("- **Entity:** %s\n", escapeDeclMarkdownBrackets(wave3FinFirstNonEmpty(entity, cik))))
+	md.WriteString(fmt.Sprintf("- **Entity:** %s\n", escapeDeclMarkdownBrackets(financeFirstNonEmpty(entity, cik))))
 	if cik != "" {
 		md.WriteString(fmt.Sprintf("- **CIK:** `%s`\n", sanitizeDeclInlineCodeVal(cik)))
 	}
@@ -662,29 +662,29 @@ doneStream:
 		md.WriteString(fmt.Sprintf("- **Total Concepts:** %d (showing %d)\n\n", totalConcepts, len(records)))
 	}
 	md.WriteString("## Company Facts (Bounded Sample)\n\n")
-	md.WriteString(waveCommonBuildGFMTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
+	md.WriteString(commonBuildGFMTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
 
 	doc := &DeclarativeFormattedDoc{
 		Title:    title,
 		Markdown: md.String(),
 		Records:  records,
-		Returned: wave3FinIntPtr(len(records)),
+		Returned: financeIntPtr(len(records)),
 	}
 	if sawMoreConcepts {
-		doc.Truncated = wave3FinBoolPtr(true)
+		doc.Truncated = financeBoolPtr(true)
 		doc.NextCursor = strconv.Itoa(len(records))
 	} else {
-		doc.Total = wave3FinIntPtr(totalConcepts)
+		doc.Total = financeIntPtr(totalConcepts)
 		if totalConcepts > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
+			doc.Truncated = financeBoolPtr(true)
 			doc.NextCursor = strconv.Itoa(len(records))
 		}
 	}
 	return doc, true
 }
 
-func wave3FinOrderSECUnits(unitsMap map[string]any) []string {
-	keys := wave3FinSortedStringKeys(unitsMap)
+func financeOrderSECUnits(unitsMap map[string]any) []string {
+	keys := financeSortedStringKeys(unitsMap)
 	if len(keys) <= 1 {
 		return keys
 	}

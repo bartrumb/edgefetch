@@ -9,16 +9,16 @@ import (
 )
 
 const (
-	wave3SocialMaxJSONBytes   = maxSiteJSONBytes
-	wave3SocialMaxNostrEvents = 20
+	socialMaxJSONBytes   = maxSiteJSONBytes
+	socialMaxNostrEvents = 20
 )
 
-// registerBuiltinHTMLModesWave3SocialCreator registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3SocialCreator() {
-	registerWave3SocialCreatorHTMLModes()
+// registerBuiltinHTMLModesSocialCreator registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesSocialCreator() {
+	registerSocialCreatorHTMLModes()
 }
 
-func registerWave3SocialCreatorHTMLModes() {
+func registerSocialCreatorHTMLModes() {
 	for _, mode := range []string{
 		"threads_html",
 		"farcaster_html",
@@ -27,13 +27,13 @@ func registerWave3SocialCreatorHTMLModes() {
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3SocialCreatorRunHTML(m, rawHTML, baseURL, extractorID)
+			return SocialCreatorRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}
 }
 
-// IsWave3SocialCreatorJSONMode reports whether mode is one of the 7 Category T JSON modes (#393-#399).
-func IsWave3SocialCreatorJSONMode(mode string) bool {
+// IsSocialCreatorJSONMode reports whether mode is one of the 7 Category T JSON modes (#393-#399).
+func IsSocialCreatorJSONMode(mode string) bool {
 	switch mode {
 	case "youtube_data_api_json",
 		"threads_api_json",
@@ -48,7 +48,7 @@ func IsWave3SocialCreatorJSONMode(mode string) bool {
 	}
 }
 
-func wave3SocialDefaultExtractorID(mode string) string {
+func socialDefaultExtractorID(mode string) string {
 	switch mode {
 	case "youtube_data_api_json":
 		return "youtube-data-api"
@@ -71,22 +71,22 @@ func wave3SocialDefaultExtractorID(mode string) string {
 	}
 }
 
-// Wave3SocialCreatorRunHTML executes a Category T HTML extractor and returns DeclarativePostFetchResult.
-func Wave3SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+// SocialCreatorRunHTML executes a Category T HTML extractor and returns DeclarativePostFetchResult.
+func SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
 	case "threads_html", "farcaster_html", "product_hunt_html", "patreon_public_html":
 		// Migrated to the adapter's `mode: dsl_v2` htmlRoute (DSL v2 batches 47 and 54); the mode name stays as a dispatcher.
 		if extractorID == "" {
-			extractorID = wave3SocialDefaultExtractorID(mode)
+			extractorID = socialDefaultExtractorID(mode)
 		}
-		return dispatchLegacyHTMLModeToDSLV2(wave3SocialDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
+		return dispatchLegacyHTMLModeToDSLV2(socialDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
 	}
 	return nil
 }
 
-// FormatWave3SocialCreatorJSONDoc formats a Category T JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3SocialCreatorJSONMode(mode) || len(raw) == 0 || len(raw) > wave3SocialMaxJSONBytes {
+// FormatSocialCreatorJSONDoc formats a Category T JSON twin payload into DeclarativeFormattedDoc.
+func FormatSocialCreatorJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsSocialCreatorJSONMode(mode) || len(raw) == 0 || len(raw) > socialMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -278,8 +278,8 @@ func PrepareNostrNIP01(rawURL, selfHost, subID string, maxEvents int) NostrNIP01
 // ParseNostrNIP01Frames extracts validated NIP-01 EVENT objects matching subID from raw WebSocket frames.
 func ParseNostrNIP01Frames(subID string, frames []string, maxEvents int) []any {
 	capEv := maxEvents
-	if capEv <= 0 || capEv > wave3SocialMaxNostrEvents {
-		capEv = wave3SocialMaxNostrEvents
+	if capEv <= 0 || capEv > socialMaxNostrEvents {
+		capEv = socialMaxNostrEvents
 	}
 	events := make([]any, 0, len(frames))
 	for _, raw := range frames {

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func batch51Rows(body string, spec HTMLSelectAllSpec) string {
+func selectAllRows(body string, spec HTMLSelectAllSpec) string {
 	if spec.MaxItems == 0 {
 		spec.MaxItems = 20
 	}
@@ -26,7 +26,7 @@ func TestSelectAllLabelField(t *testing.T) {
 		{"one without a partner is dropped", `<div><p>Intro</p></div><div><p>Fork</p><p>Carbon</p><p>Tail</p></div>`, "<nil>/Fork=Carbon"},
 		{"other elements between do not matter", `<div><p>Fork</p><hr><p>Carbon</p></div>`, "<nil>/Fork=Carbon"},
 	} {
-		if got := batch51Rows(c.body, spec); got != c.want {
+		if got := selectAllRows(c.body, spec); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -35,7 +35,7 @@ func TestSelectAllLabelField(t *testing.T) {
 func TestSelectAllPrecedingHeading(t *testing.T) {
 	spec := HTMLSelectAllSpec{CSS: "li", ParentHeading: &HTMLParentHeadingSpec{HeadingCSS: "h2, h3", IntoField: "group"}, Fields: map[string]HTMLFieldReadSpec{"text": {CSSText: []string{":scope"}}}}
 	body := `<ul><li>a</li></ul><h2>One</h2><ul><li>b</li><li>c</li></ul><div><h3>Two</h3></div><section><ul><li>d</li></ul></section>`
-	if got, want := batch51Rows(body, spec), "<nil>/<nil>=a; One/<nil>=b; One/<nil>=c; Two/<nil>=d"; got != want {
+	if got, want := selectAllRows(body, spec), "<nil>/<nil>=a; One/<nil>=b; One/<nil>=c; Two/<nil>=d"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -67,11 +67,11 @@ func TestSerializedTextCannotFormALink(t *testing.T) {
 	}
 }
 
-func TestBatch51ReadersAreLinear(t *testing.T) {
+func TestSelectAllReadersAreLinear(t *testing.T) {
 	start := time.Now()
 	body := "<h2>h</h2><div>" + strings.Repeat("<p>&#93;</p><p>(</p>", MaxHTMLBytes/20) + "</div>"
 	spec := HTMLSelectAllSpec{CSS: "p", LabelField: "label", MaxItems: MaxSelectAllItems, ParentHeading: &HTMLParentHeadingSpec{HeadingCSS: "h2, p", IntoField: "group"}, Fields: map[string]HTMLFieldReadSpec{"text": {CSSText: []string{":scope"}}}}
-	batch51Rows(body, spec)
+	selectAllRows(body, spec)
 	parseHTMLDoc(strings.Repeat("&#93;(", MaxHTMLBytes/6), MaxHTMLBytes).innerHTML("body")
 	if d := time.Since(start); d > 4*time.Second {
 		t.Errorf("took %s", d)

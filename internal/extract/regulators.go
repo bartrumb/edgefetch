@@ -5,14 +5,14 @@ import (
 )
 
 const (
-	wave3K1MaxHTMLBytes = 4 * 1024 * 1024
-	wave3K1MaxJSONBytes = maxSiteJSONBytes
+	regulatorsMaxHTMLBytes = 4 * 1024 * 1024
+	regulatorsMaxJSONBytes = maxSiteJSONBytes
 )
 
-// wave3RegulatorsDSLV2HTMLModes maps every Category K Part 1 Federal Regulatory Enforcement & Dockets HTML mode
+// regulatorsDSLV2HTMLModes maps every Category K Part 1 Federal Regulatory Enforcement & Dockets HTML mode
 // migrated to its adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 44). Keeping the mode names registered allows
 // signed packs and older manifests using `uses: legacy/<mode>` to validate and run identically.
-var wave3RegulatorsDSLV2HTMLModes = map[string]string{
+var regulatorsDSLV2HTMLModes = map[string]string{
 	"dol_enforcement_html":      "dol-enforcement",
 	"osha_establishment_html":   "osha-establishment",
 	"nlrb_cases_html":           "nlrb-cases",
@@ -25,12 +25,12 @@ var wave3RegulatorsDSLV2HTMLModes = map[string]string{
 	"oversight_gov_html":        "oversight-gov",
 }
 
-func registerBuiltinHTMLModesWave3Regulators() {
-	registerDSLV2DispatchHTMLModes(wave3RegulatorsDSLV2HTMLModes)
+func registerBuiltinHTMLModesRegulators() {
+	registerDSLV2DispatchHTMLModes(regulatorsDSLV2HTMLModes)
 }
 
-// IsWave3RegulatorsJSONMode reports whether mode is one of the Category K Part 1 JSON formatters.
-func IsWave3RegulatorsJSONMode(mode string) bool {
+// IsRegulatorsJSONMode reports whether mode is one of the Category K Part 1 JSON formatters.
+func IsRegulatorsJSONMode(mode string) bool {
 	switch mode {
 	case "dol_enforcement_json",
 		"fcc_uls_json":
@@ -40,9 +40,9 @@ func IsWave3RegulatorsJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave3RegulatorsJSONDoc formats a Category K Part 1 JSON payload into DeclarativeFormattedDoc.
-func FormatWave3RegulatorsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3RegulatorsJSONMode(mode) || len(raw) == 0 || len(raw) > wave3K1MaxJSONBytes {
+// FormatRegulatorsJSONDoc formats a Category K Part 1 JSON payload into DeclarativeFormattedDoc.
+func FormatRegulatorsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsRegulatorsJSONMode(mode) || len(raw) == 0 || len(raw) > regulatorsMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))

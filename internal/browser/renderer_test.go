@@ -1040,7 +1040,7 @@ func TestMockRendererEmitsBrowserRenderChildSpan(t *testing.T) {
 	}
 }
 
-func TestR6InitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
+func TestInitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
 	t.Parallel()
 	var (
 		mu          sync.Mutex
@@ -1326,7 +1326,7 @@ func TestR6InitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) 
 	}
 }
 
-func TestR6DirectPipeCDPTransportFramingAndCaps(t *testing.T) {
+func TestDirectPipeCDPTransportFramingAndCaps(t *testing.T) {
 	t.Parallel()
 	// 1. Multi-frame + byte-by-byte + escaped \u0000 + empty \0\0\0 handling.
 	{
@@ -1413,7 +1413,7 @@ func TestR6DirectPipeCDPTransportFramingAndCaps(t *testing.T) {
 	}
 }
 
-func TestR7NestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
+func TestNestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 	t.Parallel()
 	var (
 		mu          sync.Mutex
@@ -1675,7 +1675,7 @@ func TestR7NestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 	}
 }
 
-func TestR7LiveHeadlessChromeNestedSubframeNoReferrerAndPositiveControls(t *testing.T) {
+func TestLiveHeadlessChromeNestedSubframeNoReferrerAndPositiveControls(t *testing.T) {
 	t.Parallel()
 	bin := FindChromeBinary()
 	if bin == "" {
@@ -1906,7 +1906,7 @@ document.body.appendChild(gc2);
 	}
 }
 
-func TestV271ResolveCDPKeySpecUnit(t *testing.T) {
+func TestResolveCDPKeySpecUnit(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		raw      string
@@ -1940,7 +1940,7 @@ func TestV271ResolveCDPKeySpecUnit(t *testing.T) {
 	}
 }
 
-func TestV271LiveHeadlessChromeFormEnterSubmitClickNavSSRFAndNoEffect(t *testing.T) {
+func TestLiveHeadlessChromeFormEnterSubmitClickNavSSRFAndNoEffect(t *testing.T) {
 	t.Parallel()
 	bin := FindChromeBinary()
 	if bin == "" {

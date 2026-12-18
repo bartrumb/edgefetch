@@ -11,7 +11,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func wave2UpgradedDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
+func upgradedDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	t.Helper()
 	var doc DeclarativeFormattedDoc
 	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
@@ -20,7 +20,7 @@ func wave2UpgradedDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	return &doc
 }
 
-func wave2UpgradedResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+func upgradedResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
 	t.Helper()
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -31,7 +31,7 @@ func wave2UpgradedResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, r
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
+func TestUpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	entries := readAllManifestYAMLsForTest(t)
 	var all []DeclarativeAdapterManifest
 	byID := make(map[string]*DeclarativeAdapterManifest)
@@ -76,10 +76,10 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	if espn == nil || espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) == 0 || len(espn.HTMLRoutes) == 0 {
 		t.Fatalf("ncaa-espn contract mismatch: %+v", espn)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || tm != nil {
+	if tm, ok := upgradedResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || tm != nil {
 		t.Fatalf("ncaa-espn must NOT rewrite www.espn.com HTML to site.api.espn.com, got %+v", tm)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
+	if tm, ok := upgradedResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("ncaa-espn sports.core.api.espn.com twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -87,10 +87,10 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	if finra == nil || finra.AuthMode != "pub" || finra.MinIntervalMs < 1000 || len(finra.Routes) < 3 || len(finra.HTMLRoutes) == 0 {
 		t.Fatalf("finra-brokercheck contract mismatch: %+v", finra)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/individual/summary/810315"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/individual/810315" || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
+	if tm, ok := upgradedResolveManifest(t, finra, "https://brokercheck.finra.org/individual/summary/810315"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/individual/810315" || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("finra individual twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/firm/summary/79"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/firm/79" {
+	if tm, ok := upgradedResolveManifest(t, finra, "https://brokercheck.finra.org/firm/summary/79"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/firm/79" {
 		t.Fatalf("finra firm twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -110,7 +110,7 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	}
 }
 
-func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
+func TestUpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 	modes := []string{
 		"ncaa_espn_html",
 	}
@@ -219,31 +219,31 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 	}
 }
 
-func TestWave2UpgradedJSONFormattersAndNegatives(t *testing.T) {
-	if !IsWave2UpgradedJSONMode("finra_brokercheck_json") || !IsWave2UpgradedJSONMode("ncaa_espn_json") || IsWave2UpgradedJSONMode("unknown") {
-		t.Fatalf("IsWave2UpgradedJSONMode predicate mismatch")
+func TestUpgradedJSONFormattersAndNegatives(t *testing.T) {
+	if !IsFinraESPNJSONMode("finra_brokercheck_json") || !IsFinraESPNJSONMode("ncaa_espn_json") || IsFinraESPNJSONMode("unknown") {
+		t.Fatalf("IsFinraESPNJSONMode predicate mismatch")
 	}
 
 	// 1. FINRA individual + firm detail (stringified _source.content) + search list
 	finraInd := `{"hits":{"total":1,"hits":[{"_source":{"content":"{\"basicInformation\":{\"individualId\":810315,\"firstName\":\"Jane\",\"lastName\":\"Advisor\",\"bcScope\":\"Active\",\"iaScope\":\"Active\",\"daysInIndustry\":4200},\"currentEmployments\":[{\"firmId\":79,\"firmName\":\"Summit Wealth Advisors LLC\"}],\"disclosureFlag\":\"N\",\"examsCount\":3,\"registeredStates\":[{\"state\":\"CA\"},{\"state\":\"NY\"}]}"}}]}}`
-	rawInd, okInd := FormatWave2UpgradedJSONMode("finra_brokercheck_json", []byte(finraInd), map[string]string{"crd": "810315"}, "https://brokercheck.finra.org/individual/summary/810315")
+	rawInd, okInd := FormatFinraESPNJSONMode("finra_brokercheck_json", []byte(finraInd), map[string]string{"crd": "810315"}, "https://brokercheck.finra.org/individual/summary/810315")
 	if !okInd {
 		t.Fatalf("finra_brokercheck_json individual failed")
 	}
-	docInd := wave2UpgradedDecodeDoc(t, rawInd)
+	docInd := upgradedDecodeDoc(t, rawInd)
 	if docInd.Title != "Jane Advisor" || !strings.Contains(docInd.Markdown, "Summit Wealth Advisors LLC") || docInd.Records[0]["crd"] != "810315" {
 		t.Fatalf("unexpected FINRA individual doc: %+v", docInd)
 	}
 
 	finraFirm := `{"hits":{"total":1,"hits":[{"_source":{"content":"{\"basicInformation\":{\"firmId\":79,\"firmName\":\"J.P. MORGAN SECURITIES LLC\",\"bcScope\":\"Active\",\"iaScope\":\"Active\",\"firmStatus\":\"Active\",\"bdSECNumber\":\"8-35008\",\"formedState\":\"DE\",\"districtName\":\"New York\"},\"disclosures\":[]}"}}]}}`
-	rawFirm, okFirm := FormatWave2UpgradedJSONMode("finra_brokercheck_json", []byte(finraFirm), map[string]string{"crd": "79"}, "https://brokercheck.finra.org/firm/summary/79")
+	rawFirm, okFirm := FormatFinraESPNJSONMode("finra_brokercheck_json", []byte(finraFirm), map[string]string{"crd": "79"}, "https://brokercheck.finra.org/firm/summary/79")
 	if !okFirm || !strings.Contains(rawFirm, "J.P. MORGAN SECURITIES LLC") || !strings.Contains(rawFirm, "8-35008") {
 		t.Fatalf("finra_brokercheck_json firm failed: ok=%v raw=%s", okFirm, rawFirm)
 	}
 
 	// 2. ESPN Core API JSON
 	espnCore := `{"$ref":"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl","id":"28","name":"National Football League","displayName":"National Football League","abbreviation":"NFL","slug":"nfl","season":{"year":2026,"displayName":"2026"}}`
-	rawCore, okCore := FormatWave2UpgradedJSONMode("ncaa_espn_json", []byte(espnCore), nil, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl")
+	rawCore, okCore := FormatFinraESPNJSONMode("ncaa_espn_json", []byte(espnCore), nil, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl")
 	if !okCore || !strings.Contains(rawCore, "National Football League") || !strings.Contains(rawCore, "NFL") {
 		t.Fatalf("ncaa_espn_json core league failed: ok=%v raw=%s", okCore, rawCore)
 	}
@@ -258,13 +258,13 @@ func TestWave2UpgradedJSONFormattersAndNegatives(t *testing.T) {
 		{"ncaa_espn_json", `{"error":{"code":404,"message":"Not found"}}`},
 		{"ncaa_espn_json", `{"events":[]}`},
 	} {
-		if _, ok := FormatWave2UpgradedJSONMode(neg.mode, []byte(neg.body), nil, "https://example.org/"); ok {
+		if _, ok := FormatFinraESPNJSONMode(neg.mode, []byte(neg.body), nil, "https://example.org/"); ok {
 			t.Fatalf("%s unexpectedly accepted negative JSON %s", neg.mode, neg.body)
 		}
 	}
 }
 
-func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
+func TestUpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 	type fxNeg struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -320,7 +320,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 		}
 
 		if fx.Mode == "twin" {
-			m, ok := wave2UpgradedResolveManifest(t, manifest, fx.InputURL)
+			m, ok := upgradedResolveManifest(t, manifest, fx.InputURL)
 			if !ok || (fx.ExpectedFetchURL != "" && m.FetchURL != fx.ExpectedFetchURL) {
 				t.Fatalf("%s twin mismatch: ok=%v m=%+v", slug, ok, m)
 			}
@@ -382,7 +382,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 	}
 }
 
-func TestWave2StateCourtPortalsNestedDivContent(t *testing.T) {
+func TestStateCourtPortalsNestedDivContent(t *testing.T) {
 	txHTML := `<!doctype html><html><head><title>TJB | SC | Orders &amp; Opinions</title></head><body><div class="container-fluid" id="content"><div id="pageName" class="subsite-name">Supreme Court</div><div class="orders-section"><h1>Orders &amp; Opinions</h1><p>The Supreme Court of Texas issues weekly orders and opinions on Friday mornings throughout the term.</p></div></div></body></html>`
 	res := ApplyAdapterDSLV2HTML("state-court-portals", txHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
 	if res == nil {

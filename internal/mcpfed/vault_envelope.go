@@ -177,7 +177,7 @@ func BuildPerUserOriginHKDFInfo(userID, remoteOrigin, purpose string) string {
 	return "edgefetch-mcp-vault-v1:" + scopedPair
 }
 
-func buildLegacyV270HKDFInfo(userID, remoteOrigin string) string {
+func buildLegacyHKDFInfo(userID, remoteOrigin string) string {
 	return "edgefetch-mcp-vault-v1:" + userID + ":" + strings.ToLower(remoteOrigin)
 }
 
@@ -416,7 +416,7 @@ func PrepareUnsealVaultEnvelope(params UnsealVaultParams) PreparedVaultUnseal {
 		})
 		if !strings.Contains(params.UserID, "|") && !strings.Contains(params.UserID, ":") {
 			attempts = append(attempts, VaultUnsealAttempt{
-				HKDFInfo:     buildLegacyV270HKDFInfo(params.UserID, canonicalOrigin),
+				HKDFInfo:     buildLegacyHKDFInfo(params.UserID, canonicalOrigin),
 				AAD:          params.UserID + "|" + canonicalOrigin,
 				ShouldReseal: true,
 				FailMessage:  "AES-256-GCM authentication failed (wrong user_id, tampered origin, or rotated VAULT_MASTER_KEY)",

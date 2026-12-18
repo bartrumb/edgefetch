@@ -10,15 +10,15 @@ import (
 // receives secrets or a network handle; twins are resolved and fetched by the shared declarative engine.
 
 const (
-	round2MaxJSONBytes = maxSiteJSONBytes
-	round2MaxColumns   = 8
+	civicMaxJSONBytes = maxSiteJSONBytes
+	civicMaxColumns   = 8
 )
 
-// round2BOM is the UTF-8 byte order mark (U+FEFF) some portals prepend to JSON and HTML bodies.
-var round2BOM = string(rune(0xFEFF))
+// utf8BOM is the UTF-8 byte order mark (U+FEFF) some portals prepend to JSON and HTML bodies.
+var utf8BOM = string(rune(0xFEFF))
 
-// IsRound2JSONMode reports whether mode is handled by the round-2 JSON formatters.
-func IsRound2JSONMode(mode string) bool {
+// IsCivicPlatformJSONMode reports whether mode is handled by the round-2 JSON formatters.
+func IsCivicPlatformJSONMode(mode string) bool {
 	switch mode {
 	case "dkan_metastore_json",
 		"dkan_datastore_json",
@@ -35,12 +35,12 @@ func IsRound2JSONMode(mode string) bool {
 	}
 }
 
-// FormatRound2JSONDoc formats a round-2 JSON twin payload into a DeclarativeFormattedDoc.
-func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsRound2JSONMode(mode) || len(raw) == 0 || len(raw) > round2MaxJSONBytes {
+// FormatCivicPlatformJSONDoc formats a round-2 JSON twin payload into a DeclarativeFormattedDoc.
+func FormatCivicPlatformJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsCivicPlatformJSONMode(mode) || len(raw) == 0 || len(raw) > civicMaxJSONBytes {
 		return nil, false
 	}
-	payload := []byte(strings.TrimSpace(strings.TrimPrefix(string(raw), round2BOM)))
+	payload := []byte(strings.TrimSpace(strings.TrimPrefix(string(raw), utf8BOM)))
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}

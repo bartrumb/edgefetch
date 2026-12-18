@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestBatch38OriginAndRecordPrimitives(t *testing.T) {
+func TestOriginAndRecordPrimitives(t *testing.T) {
 	spec := Spec{
 		DSL:    Version2,
 		Source: SourceSpec{Kind: "json"},
@@ -110,7 +110,7 @@ func TestBatch38OriginAndRecordPrimitives(t *testing.T) {
 	}
 }
 
-func TestBatch38PaginationCursorAndPageInfo(t *testing.T) {
+func TestPaginationCursorAndPageInfo(t *testing.T) {
 	spec := Spec{
 		DSL:    Version2,
 		Source: SourceSpec{Kind: "json"},
@@ -180,7 +180,7 @@ func TestBatch38PaginationCursorAndPageInfo(t *testing.T) {
 	}
 }
 
-func TestBatch38TreeTextEditorJS(t *testing.T) {
+func TestTreeTextEditorJS(t *testing.T) {
 	spec := Spec{
 		DSL:    Version2,
 		Source: SourceSpec{Kind: "json"},
@@ -211,7 +211,7 @@ func TestBatch38TreeTextEditorJS(t *testing.T) {
 	}
 }
 
-func TestBatch38PlainFieldEscapeMarkdown(t *testing.T) {
+func TestPlainFieldEscapeMarkdown(t *testing.T) {
 	spec := Spec{
 		DSL:    Version2,
 		Source: SourceSpec{Kind: "json"},
@@ -251,7 +251,7 @@ func TestBatch38PlainFieldEscapeMarkdown(t *testing.T) {
 
 func intPtrTest(v int) *int { return &v }
 
-func FuzzBatch38Primitives(f *testing.F) {
+func FuzzRecordOriginAndPagination(f *testing.F) {
 	f.Add(`{"title":"Item","description":"{\"blocks\":[{\"type\":\"paragraph\",\"data\":{\"text\":\"Hello <b>world</b>\"}}]}","variants":[{"id":"1","amount":500}]}`, "https://shop.example.com/p/1")
 	f.Add(`{"title":"Empty","description":"<p>HTML fallback</p>","variants":[]}`, "https://example.org/items")
 	f.Add(`{"title":"X","description":"Plain text","total":10,"nextUrl":"http://127.0.0.1/admin"}`, "not-a-url")

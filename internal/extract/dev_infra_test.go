@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func wave3DevDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
+func devInfraDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	t.Helper()
 	var doc DeclarativeFormattedDoc
 	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
@@ -19,7 +19,7 @@ func wave3DevDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	return &doc
 }
 
-func wave3DevResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+func devInfraResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
 	t.Helper()
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -30,7 +30,7 @@ func wave3DevResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
+func TestDevInfraManifestsAndRouting(t *testing.T) {
 	catNIDs := []string{
 		"bitbucket-cloud",
 		"sourceforge-launchpad",
@@ -108,52 +108,52 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 	if !gerrit.UniversalEngine || gerrit.MinIntervalMs != 2000 {
 		t.Fatalf("gerrit must have universalEngine=true and min_interval_ms=2000: %+v", gerrit)
 	}
-	if tm, ok := wave3DevResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.route.DSLV2 == nil {
+	if tm, ok := devInfraResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.route.DSLV2 == nil {
 		t.Fatalf("gerrit /r/changes/ route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #330 bugzilla: must NOT rewrite /show_bug.cgi -> /rest/bug/
 	bz := byID["bugzilla"]
-	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.kernel.org/rest/bug/218000"); !ok || tm.route.DSLV2 == nil {
+	if tm, ok := devInfraResolveManifest(t, bz, "https://bugzilla.kernel.org/rest/bug/218000"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("bugzilla /rest/bug/ route failed: ok=%v", ok)
 	}
-	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"); ok || tm != nil {
+	if tm, ok := devInfraResolveManifest(t, bz, "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"); ok || tm != nil {
 		t.Fatalf("bugzilla /show_bug.cgi must NOT rewrite to twin route: %+v", tm)
 	}
 
 	// #331 jira-public: must NOT rewrite /browse/ -> /rest/api/
 	jira := byID["jira-public"]
-	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
+	if tm, ok := devInfraResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("jira /rest/api/2/issue/ route failed: ok=%v", ok)
 	}
-	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/browse/MDEV-30000"); ok || tm != nil {
+	if tm, ok := devInfraResolveManifest(t, jira, "https://jira.mariadb.org/browse/MDEV-30000"); ok || tm != nil {
 		t.Fatalf("jira /browse/ must NOT rewrite to twin route: %+v", tm)
 	}
 
 	// #332 wordpress-org-plugins: must NOT upgrade wordpress.org/plugins/ -> api.wordpress.org
 	wp := byID["wordpress-org-plugins"]
-	if tm, ok := wave3DevResolveManifest(t, wp, "https://wordpress.org/plugins/akismet/"); ok || tm != nil {
+	if tm, ok := devInfraResolveManifest(t, wp, "https://wordpress.org/plugins/akismet/"); ok || tm != nil {
 		t.Fatalf("wordpress.org/plugins/ must fall through to htmlRoutes (api.wordpress.org robots disallow): %+v", tm)
 	}
 
 	// #334 browser-addons-amo-cws: optionalLeadingLocale on AMO
 	amo := byID["browser-addons-amo-cws"]
-	if tm, ok := wave3DevResolveManifest(t, amo, "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/"); !ok || tm.FetchURL != "https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/" {
+	if tm, ok := devInfraResolveManifest(t, amo, "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/"); !ok || tm.FetchURL != "https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/" {
 		t.Fatalf("AMO locale route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #336 ansible-puppet-forge: must NOT upgrade forge.puppet.com -> forgeapi.puppet.com
 	forge := byID["ansible-puppet-forge"]
-	if tm, ok := wave3DevResolveManifest(t, forge, "https://forge.puppet.com/modules/puppetlabs/stdlib"); ok || tm != nil {
+	if tm, ok := devInfraResolveManifest(t, forge, "https://forge.puppet.com/modules/puppetlabs/stdlib"); ok || tm != nil {
 		t.Fatalf("forge.puppet.com must fall through to htmlRoutes (forgeapi.puppet.com robots disallow): %+v", tm)
 	}
-	if tm, ok := wave3DevResolveManifest(t, forge, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"); !ok || tm.route.DSLV2 == nil {
+	if tm, ok := devInfraResolveManifest(t, forge, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("galaxy.ansible.com route failed: ok=%v", ok)
 	}
 
 	// #337 apis-guru: list.json Range + maxBytes=2097152 + textMode=apis_guru_list_bounded
 	ag := byID["apis-guru"]
-	if tm, ok := wave3DevResolveManifest(t, ag, "https://api.apis.guru/v2/list.json"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" || tm.RouteExtractTextMode() != "apis_guru_list_bounded" {
+	if tm, ok := devInfraResolveManifest(t, ag, "https://api.apis.guru/v2/list.json"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" || tm.RouteExtractTextMode() != "apis_guru_list_bounded" {
 		t.Fatalf("apis-guru list.json route failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -169,28 +169,28 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 		"https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json",
 		"https://api.webstatus.dev/v1/features/aborting",
 	} {
-		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.ExtractMode() != "" {
+		if tm, ok := devInfraResolveManifest(t, wcd, u); !ok || tm.ExtractMode() != "" {
 			t.Fatalf("web-compat-data route failed for %s: ok=%v", u, ok)
 		}
 	}
-	if tm, ok := wave3DevResolveManifest(t, wcd, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !ok || tm.Kind != "text" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" || tm.RouteExtractTextMode() != "web_compat_json" {
+	if tm, ok := devInfraResolveManifest(t, wcd, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !ok || tm.Kind != "text" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" || tm.RouteExtractTextMode() != "web_compat_json" {
 		t.Fatalf("web-compat-data web-features streaming route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3DevResolveManifest(t, wcd, "https://caniuse.com/css-grid"); ok || tm != nil {
+	if tm, ok := devInfraResolveManifest(t, wcd, "https://caniuse.com/css-grid"); ok || tm != nil {
 		t.Fatalf("caniuse.com/css-grid must NOT resolve to cross-domain twin (Rule 7): %+v", tm)
 	}
 
 	// #340 bundlephobia-packagephobia: scoped and unscoped npm package routing
 	bp := byID["bundlephobia-packagephobia"]
-	if tm, ok := wave3DevResolveManifest(t, bp, "https://bundlephobia.com/package/@babel/core@7.24.0"); !ok || tm.FetchURL != "https://bundlephobia.com/api/size?package=%40babel%2Fcore%407.24.0" {
+	if tm, ok := devInfraResolveManifest(t, bp, "https://bundlephobia.com/package/@babel/core@7.24.0"); !ok || tm.FetchURL != "https://bundlephobia.com/api/size?package=%40babel%2Fcore%407.24.0" {
 		t.Fatalf("bundlephobia scoped package route failed: ok=%v tm=%+v", ok, tm)
 	}
 }
 
-func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
+func TestDevInfraJSONAndTextFormatters(t *testing.T) {
 	// Verify all registration and dispatch helpers
-	registerWave3DevInfraHTMLModes()
-	RegisterWave3DevInfraHTMLModes()
+	registerDevInfraHTMLModes()
+	RegisterDevInfraHTMLModes()
 	for _, hm := range []string{
 		"bitbucket_html", "sourceforge_launchpad_html", "bugzilla_html",
 		"vscode_marketplace_html", "chrome_web_store_html", "artifact_hub_html",
@@ -203,15 +203,15 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 
 	// #329 gerrit XSSI stripping (`)]}'\r\n` array + object)
 	gerritArr := ")]}'\r\n[{\"_number\":1010181,\"project\":\"openstack/nova\",\"branch\":\"master\",\"subject\":\"Fix scheduler\",\"status\":\"MERGED\",\"updated\":\"2026-11-12 08:45:19.000000000\"}]"
-	rawG, ok := FormatWave3DevInfraTextMode("gerrit_json", gerritArr, nil, "https://review.opendev.org/changes/?q=status:merged")
+	rawG, ok := FormatDevInfraTextMode("gerrit_json", gerritArr, nil, "https://review.opendev.org/changes/?q=status:merged")
 	if !ok {
 		t.Fatalf("gerrit_json CRLF XSSI array failed")
 	}
-	gDoc := wave3DevDecodeDoc(t, rawG)
+	gDoc := devInfraDecodeDoc(t, rawG)
 	if len(gDoc.Records) != 1 || !strings.Contains(gDoc.Markdown, "openstack/nova") {
 		t.Fatalf("unexpected gerrit_json output: %+v", gDoc)
 	}
-	if _, negOK := FormatWave3DevInfraTextMode("gerrit_json", "<!doctype html><html><title>Gerrit</title><gr-app></gr-app></html>", nil, "https://review.opendev.org/"); negOK {
+	if _, negOK := FormatDevInfraTextMode("gerrit_json", "<!doctype html><html><title>Gerrit</title><gr-app></gr-app></html>", nil, "https://review.opendev.org/"); negOK {
 		t.Fatalf("gerrit_json must reject HTML shell")
 	}
 
@@ -229,7 +229,7 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 
 	// #332 wordpress_plugin_json
-	wpRaw, ok := FormatWave3DevInfraJSONMode("wordpress_plugin_json", []byte(`{"name":"Akismet","slug":"akismet","version":"5.3.5","author":"Automattic","active_installs":5000000,"last_updated":"2026-11-01 12:00pm GMT","sections":{"description":"<p>Anti-spam protection.</p>"}}`), nil, "https://api.wordpress.org/plugins/info/1.2/")
+	wpRaw, ok := FormatDevInfraJSONMode("wordpress_plugin_json", []byte(`{"name":"Akismet","slug":"akismet","version":"5.3.5","author":"Automattic","active_installs":5000000,"last_updated":"2026-11-01 12:00pm GMT","sections":{"description":"<p>Anti-spam protection.</p>"}}`), nil, "https://api.wordpress.org/plugins/info/1.2/")
 	if !ok || !strings.Contains(wpRaw, "5.3.5") {
 		t.Fatalf("wordpress_plugin_json failed")
 	}
@@ -245,10 +245,10 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 
 	// #337 apis_guru_json (metrics + provider) & apis_guru_list_bounded (2 MiB partial JSON)
-	if mRaw, okM := FormatWave3DevInfraJSONMode("apis_guru_json", []byte(`{"numSpecs":4000,"numAPIs":2500,"numEndpoints":90000,"stars":6500}`), nil, "https://api.apis.guru/v2/metrics.json"); !okM || !strings.Contains(mRaw, "4000") {
+	if mRaw, okM := FormatDevInfraJSONMode("apis_guru_json", []byte(`{"numSpecs":4000,"numAPIs":2500,"numEndpoints":90000,"stars":6500}`), nil, "https://api.apis.guru/v2/metrics.json"); !okM || !strings.Contains(mRaw, "4000") {
 		t.Fatalf("apis_guru_json metrics failed")
 	}
-	if pRaw, okP := FormatWave3DevInfraJSONMode("apis_guru_json", []byte(`{"apis":{"github.com":{"added":"2016-01-01","info":{"title":"GitHub v3 REST API","version":"1.1.4","x-providerName":"github.com"},"swaggerUrl":"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json"}}}`), nil, "https://api.apis.guru/v2/github.com.json"); !okP || !strings.Contains(pRaw, "GitHub v3 REST API") {
+	if pRaw, okP := FormatDevInfraJSONMode("apis_guru_json", []byte(`{"apis":{"github.com":{"added":"2016-01-01","info":{"title":"GitHub v3 REST API","version":"1.1.4","x-providerName":"github.com"},"swaggerUrl":"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json"}}}`), nil, "https://api.apis.guru/v2/github.com.json"); !okP || !strings.Contains(pRaw, "GitHub v3 REST API") {
 		t.Fatalf("apis_guru_json provider failed")
 	}
 
@@ -262,38 +262,38 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 	listBuf.WriteString(`,"cut.example.org":{"preferred":"1.0.0","versions":{"1.0.0":{"info":{"title":"TRUNCATED_TAIL`)
 	start := time.Now()
-	agRaw, okAG := FormatWave3DevInfraTextMode("apis_guru_list_bounded", listBuf.String(), nil, "https://api.apis.guru/v2/list.json")
+	agRaw, okAG := FormatDevInfraTextMode("apis_guru_list_bounded", listBuf.String(), nil, "https://api.apis.guru/v2/list.json")
 	if time.Since(start) > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("apis_guru_list_bounded exceeded 50ms budget: %v", time.Since(start))
 	}
 	if !okAG {
 		t.Fatalf("apis_guru_list_bounded failed")
 	}
-	agDoc := wave3DevDecodeDoc(t, agRaw)
-	if len(agDoc.Records) != wave3DevMaxRecords || strings.Contains(agDoc.Markdown, "TRUNCATED_TAIL") || agDoc.Truncated == nil || !*agDoc.Truncated {
+	agDoc := devInfraDecodeDoc(t, agRaw)
+	if len(agDoc.Records) != devInfraMaxRecords || strings.Contains(agDoc.Markdown, "TRUNCATED_TAIL") || agDoc.Truncated == nil || !*agDoc.Truncated {
 		t.Fatalf("apis_guru_list_bounded unexpected output: recs=%d trunc=%v", len(agDoc.Records), agDoc.Truncated)
 	}
 	// #337 apis_guru_list_bounded: clean end with < 25 entries -> Truncated=false, NextCursor=""
 	cleanSmallList := `{"github.com":{"preferred":"1.1.4","versions":{"1.1.4":{"info":{"title":"GitHub v3 REST API"},"swaggerUrl":"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json"}}}}`
-	agSmallRaw, okAGSmall := FormatWave3DevInfraTextMode("apis_guru_list_bounded", cleanSmallList, nil, "https://api.apis.guru/v2/list.json")
+	agSmallRaw, okAGSmall := FormatDevInfraTextMode("apis_guru_list_bounded", cleanSmallList, nil, "https://api.apis.guru/v2/list.json")
 	if !okAGSmall {
 		t.Fatalf("apis_guru_list_bounded clean small list failed")
 	}
-	agSmallDoc := wave3DevDecodeDoc(t, agSmallRaw)
+	agSmallDoc := devInfraDecodeDoc(t, agSmallRaw)
 	if len(agSmallDoc.Records) != 1 || agSmallDoc.Truncated == nil || *agSmallDoc.Truncated || agSmallDoc.NextCursor != "" {
 		t.Fatalf("apis_guru_list_bounded clean small list must report Truncated=false and empty NextCursor, got trunc=%v cursor=%q", agSmallDoc.Truncated, agSmallDoc.NextCursor)
 	}
 	// #337 apis_guru_list_bounded: 0-complete-entry truncated prefix -> handled=true with Returned=0 & Truncated=true (not raw fallback)
 	truncZero := `{"onlypartial.com":{"preferred":"1.0.0","versions":{"1.0.0":{"info":{"title":"TRUNCATED`
-	agZeroRaw, okAGZero := FormatWave3DevInfraTextMode("apis_guru_list_bounded", truncZero, nil, "https://api.apis.guru/v2/list.json")
+	agZeroRaw, okAGZero := FormatDevInfraTextMode("apis_guru_list_bounded", truncZero, nil, "https://api.apis.guru/v2/list.json")
 	if !okAGZero {
 		t.Fatalf("apis_guru_list_bounded 0-entry truncated prefix must be handled cleanly")
 	}
-	agZeroDoc := wave3DevDecodeDoc(t, agZeroRaw)
+	agZeroDoc := devInfraDecodeDoc(t, agZeroRaw)
 	if len(agZeroDoc.Records) != 0 || agZeroDoc.Returned == nil || *agZeroDoc.Returned != 0 || agZeroDoc.Truncated == nil || !*agZeroDoc.Truncated || !strings.Contains(agZeroDoc.Markdown, "No complete API entries fit") {
 		t.Fatalf("unexpected 0-entry truncated apis_guru_list_bounded doc: %+v", agZeroDoc)
 	}
-	if _, negErrOK := FormatWave3DevInfraTextMode("apis_guru_list_bounded", `{"error":"not found"}`, nil, "https://api.apis.guru/v2/list.json"); negErrOK {
+	if _, negErrOK := FormatDevInfraTextMode("apis_guru_list_bounded", `{"error":"not found"}`, nil, "https://api.apis.guru/v2/list.json"); negErrOK {
 		t.Fatalf("apis_guru_list_bounded must still reject complete error JSON objects")
 	}
 
@@ -308,27 +308,27 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 	}
 
 	// #339 web_compat_json (MDN BCD, caniuse JSON, web-features)
-	bcdRaw, okBCD := FormatWave3DevInfraJSONMode("web_compat_json", []byte(`{"api":{"AbortController":{"__compat":{"mdn_url":"https://developer.mozilla.org/docs/Web/API/AbortController","spec_url":"https://dom.spec.whatwg.org/#interface-abortcontroller","support":{"chrome":{"version_added":"66"},"firefox":{"version_added":"57"},"safari":{"version_added":"12.1"}}}}}}`), nil, "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json")
+	bcdRaw, okBCD := FormatDevInfraJSONMode("web_compat_json", []byte(`{"api":{"AbortController":{"__compat":{"mdn_url":"https://developer.mozilla.org/docs/Web/API/AbortController","spec_url":"https://dom.spec.whatwg.org/#interface-abortcontroller","support":{"chrome":{"version_added":"66"},"firefox":{"version_added":"57"},"safari":{"version_added":"12.1"}}}}}}`), nil, "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json")
 	if !okBCD || !strings.Contains(bcdRaw, "api.AbortController") || !strings.Contains(bcdRaw, "66") {
 		t.Fatalf("web_compat_json BCD failed: %s", bcdRaw)
 	}
-	ciuRaw, okCIU := FormatWave3DevInfraJSONMode("web_compat_json", []byte(`{"title":"CSS Grid Layout","description":"Two-dimensional grid layout","spec":"https://www.w3.org/TR/css-grid-1/","status":"cr","stats":{"chrome":{"57":"y","58":"y"},"firefox":{"52":"y"}}}`), nil, "https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json")
+	ciuRaw, okCIU := FormatDevInfraJSONMode("web_compat_json", []byte(`{"title":"CSS Grid Layout","description":"Two-dimensional grid layout","spec":"https://www.w3.org/TR/css-grid-1/","status":"cr","stats":{"chrome":{"57":"y","58":"y"},"firefox":{"52":"y"}}}`), nil, "https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json")
 	if !okCIU || !strings.Contains(ciuRaw, "CSS Grid Layout") {
 		t.Fatalf("web_compat_json caniuse failed: %s", ciuRaw)
 	}
-	wfRaw, okWF := FormatWave3DevInfraJSONMode("web_compat_json", []byte(`{"features":{"aborting":{"name":"AbortController","description":"Abort fetch operations","status":{"baseline":"high"}}}}`), nil, "https://cdn.jsdelivr.net/npm/web-features/data.json")
+	wfRaw, okWF := FormatDevInfraJSONMode("web_compat_json", []byte(`{"features":{"aborting":{"name":"AbortController","description":"Abort fetch operations","status":{"baseline":"high"}}}}`), nil, "https://cdn.jsdelivr.net/npm/web-features/data.json")
 	if !okWF || !strings.Contains(wfRaw, "AbortController") {
 		t.Fatalf("web_compat_json web-features failed: %s", wfRaw)
 	}
 
 	// #340 packagephobia_json
-	ppRaw, okPP := FormatWave3DevInfraJSONMode("packagephobia_json", []byte(`{"name":"lodash","version":"4.17.21","install":{"bytes":1412345},"publish":{"bytes":1412345}}`), nil, "https://packagephobia.com/v2/api.json?p=lodash")
+	ppRaw, okPP := FormatDevInfraJSONMode("packagephobia_json", []byte(`{"name":"lodash","version":"4.17.21","install":{"bytes":1412345},"publish":{"bytes":1412345}}`), nil, "https://packagephobia.com/v2/api.json?p=lodash")
 	if !okPP || !strings.Contains(ppRaw, "lodash@4.17.21") {
 		t.Fatalf("packagephobia_json failed")
 	}
 }
 
-func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
+func TestDevInfraHTMLAndCWSScan(t *testing.T) {
 	// #334 Chrome Web Store: 900 KB HTML where <title>, <h1>, and AF_initDataCallback appear past byte 262144
 	pad := strings.Repeat("<!-- padding -->", 22000) // ~352 KB
 	cwsHTML := `<!doctype html><html><head><meta charset="utf-8">` + pad +
@@ -338,7 +338,7 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 		`</head><body><h1>Bitwarden Password Manager</h1><div>4,000,000+ users</div>` +
 		`<div>Version</div><div>2026.11.1</div>` +
 		`<script>AF_initDataCallback({key: 'ds:0'});</script></body></html>`
-	res := Wave3DevInfraRunHTML("chrome_web_store_html", cwsHTML, "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb", "browser-addons-amo-cws")
+	res := DevInfraRunHTML("chrome_web_store_html", cwsHTML, "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb", "browser-addons-amo-cws")
 	if res == nil || !strings.Contains(res.Title, "Bitwarden Password Manager") || !strings.Contains(res.Markdown, "2026.11.1") || !strings.Contains(res.Markdown, "4,000,000+") {
 		t.Fatalf("CWS >262KB HTML scan failed: %+v", res)
 	}
@@ -356,7 +356,7 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 		t.Fatalf("expected >= 1.55 MB CWS payload, got %d", len(cws163HTML))
 	}
 	tCWS := time.Now()
-	res163 := Wave3DevInfraRunHTML("chrome_web_store_html", cws163HTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
+	res163 := DevInfraRunHTML("chrome_web_store_html", cws163HTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
 	elapsed163 := time.Since(tCWS)
 	if res163 == nil || !strings.Contains(res163.Title, "uBlock Origin") || !strings.Contains(res163.Markdown, "1.61.2") || !strings.Contains(res163.Markdown, "30,000,000+") {
 		t.Fatalf("CWS 1.63 MiB HTML extraction failed: %+v", res163)
@@ -376,7 +376,7 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 		`</head><body><h1>uBlock Origin</h1><div>30,000,000+ users</div>` +
 		`<div>Version</div><div>1.61.2</div>` +
 		`<script>AF_initDataCallback({key: 'ds:0'});</script></body></html>`
-	resNoiseVer := Wave3DevInfraRunHTML("chrome_web_store_html", cwsNoiseVerHTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
+	resNoiseVer := DevInfraRunHTML("chrome_web_store_html", cwsNoiseVerHTML, "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm", "browser-addons-amo-cws")
 	if resNoiseVer == nil || !strings.Contains(resNoiseVer.Markdown, "1.61.2") {
 		t.Fatalf("CWS version extraction failed with 12+ preceding version comments: %+v", resNoiseVer)
 	}
@@ -386,7 +386,7 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 
 	// #340 Vercel Security Checkpoint rejection
 	vercelShell := `<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>Failed to verify your browser</p></body></html>`
-	if vRes := Wave3DevInfraRunHTML("bundle_packagephobia_html", vercelShell, "https://packagephobia.com/result?p=lodash", "bundlephobia-packagephobia"); vRes != nil {
+	if vRes := DevInfraRunHTML("bundle_packagephobia_html", vercelShell, "https://packagephobia.com/result?p=lodash", "bundlephobia-packagephobia"); vRes != nil {
 		t.Fatalf("Vercel Security Checkpoint must be rejected, got: %+v", vRes)
 	}
 
@@ -405,14 +405,14 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 		"puppet_forge_html", "apis_guru_html", "bundle_packagephobia_html",
 	} {
 		t0 := time.Now()
-		_ = Wave3DevInfraRunHTML(hm, adv, "https://example.org/", "")
+		_ = DevInfraRunHTML(hm, adv, "https://example.org/", "")
 		if elapsed := time.Since(t0); elapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s adversarial 100KB payload took %v (>50ms)", hm, elapsed)
 		}
 	}
 }
 
-func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
+func TestDevInfraFixturesGoldenAndNegative(t *testing.T) {
 	type negCase struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -471,7 +471,7 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 		}
 
 		if fx.Mode == "twin" {
-			tm, ok := wave3DevResolveManifest(t, man, fx.InputURL)
+			tm, ok := devInfraResolveManifest(t, man, fx.InputURL)
 			if !ok || tm == nil {
 				t.Fatalf("%s: expected twin match for %s", id, fx.InputURL)
 			}
@@ -517,7 +517,7 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 			if nc.FinalURL != "" {
 				ncURL = nc.FinalURL
 			}
-			if tm, ok := wave3DevResolveManifest(t, man, ncURL); ok && tm != nil {
+			if tm, ok := devInfraResolveManifest(t, man, ncURL); ok && tm != nil {
 				negDoc, negOK := tm.Format(nc.Payload)
 				if negOK && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
 					t.Fatalf("%s:%s twin negative case unexpectedly succeeded: %+v", id, nc.Name, negDoc)
@@ -530,7 +530,7 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 	}
 }
 
-func TestWave3DevM7StreamingAndLatencyFixes(t *testing.T) {
+func TestDevInfraStreamingAndLatencyFixes(t *testing.T) {
 	// 1. #336 puppet_forge_html: 971 KB HTML with 700 KB __NEXT_DATA__ (large readme/releases) runs < 25ms
 	bigReadme := strings.Repeat("Puppet module documentation line with parameters and examples.\n", 8000)
 	nextJSON := fmt.Sprintf(`{"props":{"pageProps":{"releases":[%s],"module":{"name":"stdlib","slug":"puppetlabs-stdlib","owner":{"username":"puppetlabs"},"downloads":123456789,"feedback_score":98,"supported":true,"updated_at":"2026-11-01","homepage_url":"https://github.com/puppetlabs/puppetlabs-stdlib","current_release":{"version":"9.6.0","created_at":"2026-10-15","readme":%q,"metadata":{"summary":"Standard library of resources for Puppet modules.","license":"Apache-2.0","source":"https://github.com/puppetlabs/puppetlabs-stdlib"}}}}}}`,
@@ -539,7 +539,7 @@ func TestWave3DevM7StreamingAndLatencyFixes(t *testing.T) {
 	)
 	puppetHTML := `<!doctype html><html><head><title>puppetlabs/stdlib - Puppet Forge</title></head><body><h1>puppetlabs/stdlib</h1><script id="__NEXT_DATA__" type="application/json">` + nextJSON + `</script></body></html>`
 	startPF := time.Now()
-	pfRes := Wave3DevInfraRunHTML("puppet_forge_html", puppetHTML, "https://forge.puppet.com/modules/puppetlabs/stdlib/readme", "ansible-puppet-forge")
+	pfRes := DevInfraRunHTML("puppet_forge_html", puppetHTML, "https://forge.puppet.com/modules/puppetlabs/stdlib/readme", "ansible-puppet-forge")
 	elapsedPF := time.Since(startPF)
 	if pfRes == nil || !strings.Contains(pfRes.Markdown, "puppetlabs-stdlib") || !strings.Contains(pfRes.Markdown, "9.6.0") {
 		t.Fatalf("puppet_forge_html streaming __NEXT_DATA__ failed: %+v", pfRes)
@@ -548,7 +548,7 @@ func TestWave3DevM7StreamingAndLatencyFixes(t *testing.T) {
 		t.Fatalf("puppet_forge_html exceeded %v latency budget: %v", budget, elapsedPF)
 	}
 
-	// 2. #339 web-compat-data: Wave3DevFormatWebCompatText on 524 KiB truncated web-features/data.json prefix < 25ms
+	// 2. #339 web-compat-data: DevInfraFormatWebCompatText on 524 KiB truncated web-features/data.json prefix < 25ms
 	var wfBuf strings.Builder
 	wfBuf.WriteString(`{"browsers":{"chrome":{"name":"Chrome"},"firefox":{"name":"Firefox"}},"groups":{"css":{"name":"CSS"}},"features":{`)
 	for i := 0; i < 400; i++ {
@@ -562,18 +562,18 @@ func TestWave3DevM7StreamingAndLatencyFixes(t *testing.T) {
 		truncWF = truncWF[:524288]
 	}
 	startWF := time.Now()
-	wfDoc, okWF := Wave3DevFormatWebCompatText(truncWF, "https://cdn.jsdelivr.net/npm/web-features/data.json")
+	wfDoc, okWF := DevInfraFormatWebCompatText(truncWF, "https://cdn.jsdelivr.net/npm/web-features/data.json")
 	elapsedWF := time.Since(startWF)
 	if !okWF || wfDoc == nil || len(wfDoc.Records) != 25 || wfDoc.Truncated == nil || !*wfDoc.Truncated {
-		t.Fatalf("Wave3DevFormatWebCompatText truncated prefix failed: ok=%v doc=%+v", okWF, wfDoc)
+		t.Fatalf("DevInfraFormatWebCompatText truncated prefix failed: ok=%v doc=%+v", okWF, wfDoc)
 	}
 	if !strings.Contains(wfDoc.Markdown, "chrome, firefox") || !strings.Contains(wfDoc.Markdown, "feat-000") {
-		t.Fatalf("Wave3DevFormatWebCompatText missing metadata/features:\n%s", wfDoc.Markdown)
+		t.Fatalf("DevInfraFormatWebCompatText missing metadata/features:\n%s", wfDoc.Markdown)
 	}
 	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedWF > budget {
-		t.Fatalf("Wave3DevFormatWebCompatText exceeded %v latency budget: %v", budget, elapsedWF)
+		t.Fatalf("DevInfraFormatWebCompatText exceeded %v latency budget: %v", budget, elapsedWF)
 	}
-	if rawMode, okMode := FormatWave3DevInfraTextMode("web_compat_json", truncWF, nil, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !okMode || !strings.Contains(rawMode, "feat-000") {
-		t.Fatalf("FormatWave3DevInfraTextMode(web_compat_json) failed")
+	if rawMode, okMode := FormatDevInfraTextMode("web_compat_json", truncWF, nil, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !okMode || !strings.Contains(rawMode, "feat-000") {
+		t.Fatalf("FormatDevInfraTextMode(web_compat_json) failed")
 	}
 }

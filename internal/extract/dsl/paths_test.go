@@ -128,8 +128,8 @@ func TestFirstNonEmptyPathValue(t *testing.T) {
 	}
 }
 
-// TestP5FanOutConsumers pins which consumers take the whole fan-out list and which take the first value.
-func TestP5FanOutConsumers(t *testing.T) {
+// TestFanOutConsumers pins which consumers take the whole fan-out list and which take the first value.
+func TestFanOutConsumers(t *testing.T) {
 	raw := `{
 		"source": {"kind": "json"},
 		"vars": {

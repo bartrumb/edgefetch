@@ -96,7 +96,7 @@ func TestClassifyContentStateVisibleHTMLSoft404Guardrails(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave2CM3BRemediations(t *testing.T) {
+func TestClassifyContentStateEmptyAndErrorPages(t *testing.T) {
 	// 1. Empty JSON & XML shells MUST classify as empty_shell even when generic formatter produces words > 0 Markdown.
 	emptyShellCases := []struct {
 		name string
@@ -264,7 +264,7 @@ func TestClassifyContentStateWave2CM3BRemediations(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave2DM4ARemediations(t *testing.T) {
+func TestClassifyContentStateMaintenanceAndRestrictedPages(t *testing.T) {
 	// 1. HTTP 503 maintenance & 402 Access Restricted HTML pages must classify as temporarily_unavailable.
 	unavailCases := []struct {
 		name   string
@@ -415,17 +415,17 @@ func TestClassifyContentStateWave2DM4ARemediations(t *testing.T) {
 	}
 
 	// 5. SEC-R3-B8 plain-text 404 without rawHTML/soft-404 cues must remain active.
-	secR3B8 := ClassifyContentStateFull(ContentStateInput{
+	plainText404 := ClassifyContentStateFull(ContentStateInput{
 		Status:   404,
 		Markdown: "plain active text",
 		Rendered: true,
 	})
-	if secR3B8.State != "active" {
-		t.Fatalf("SEC-R3-B8 plain-text 404: got state=%q (%s), want active", secR3B8.State, secR3B8.Reason)
+	if plainText404.State != "active" {
+		t.Fatalf("SEC-R3-B8 plain-text 404: got state=%q (%s), want active", plainText404.State, plainText404.Reason)
 	}
 }
 
-func TestWave2dRedirectShellsWithLongBody(t *testing.T) {
+func TestRedirectShellsWithLongBody(t *testing.T) {
 	longBody := strings.Repeat("Explore community segments routes clubs challenges and sign up free today. ", 25)
 	stravaRes := ClassifyContentStateFull(ContentStateInput{
 		Status:   200,
@@ -734,7 +734,7 @@ func TestClassifyContentStateSalesforceAuraCSRShell(t *testing.T) {
 	}
 }
 
-func TestClassifyWave3B4EmptyShellsAndSoft404s(t *testing.T) {
+func TestClassifyB4EmptyShellsAndSoft404s(t *testing.T) {
 	cases := []struct {
 		name      string
 		url       string

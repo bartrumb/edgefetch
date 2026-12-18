@@ -2,9 +2,9 @@ package extract
 
 import "testing"
 
-// TestDSLV2Batch51LeavesOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
+// TestDSLV2CyclingAndStatusSpecsLeaveOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
 // read. The spec must leave such a page to the pipeline.
-func TestDSLV2Batch51LeavesOtherPages(t *testing.T) {
+func TestDSLV2CyclingAndStatusSpecsLeaveOtherPages(t *testing.T) {
 	for _, tc := range []struct{ adapter, name, url, page string }{
 		{"arc-xp", "arc-page-without-article", "https://www.clickondetroit.com/news/2026/01/02/lumo-opens/",
 			`<!doctype html><html><head><title>Weather</title><link href="/pf/resources/app.css"></head><body><h1>Weather</h1><p>Sunny.</p></body></html>`},

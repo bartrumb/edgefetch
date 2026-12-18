@@ -11,7 +11,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
+func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 	// 1. #234 schema-recipe (including HowToSection + HowToStep, nutrition, aggregateRating)
 	recipeHTML := `<!doctype html><html><head><title>Chewy Cookies</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
@@ -255,7 +255,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 	}
 }
 
-func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
+func TestSchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 	// 1. schema-faq-howto (`f` < `r`) MUST yield when @graph contains Recipe, Product, JobPosting, Course, SoftwareApplication, MedicalWebPage, MedicalCondition
 	sallyShape := `<!doctype html><html><head><title>Cookies</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
@@ -339,7 +339,7 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 	}
 }
 
-func TestWave3SchemaManifestRouteExecution(t *testing.T) {
+func TestSchemaManifestRouteExecution(t *testing.T) {
 	// Verify explicit manifest dispatch through ExtractHTMLOnManifest (including excludeHosts on schema-event)
 	eventManifest := &DeclarativeAdapterManifest{
 		ID:              "schema-event",
@@ -381,7 +381,7 @@ func runSchemaHTMLMode(t *testing.T, mode, rawHTML, baseURL, extractorID string)
 	return run(rawHTML, baseURL, nil, extractorID)
 }
 
-func TestWave3SchemaNegativeShellsAndSafety(t *testing.T) {
+func TestSchemaNegativeShellsAndSafety(t *testing.T) {
 	modes := []string{
 		"schema_vehicle_html",
 		"schema_faq_howto_html",
@@ -446,7 +446,7 @@ func TestWave3SchemaNegativeShellsAndSafety(t *testing.T) {
 	}
 }
 
-func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
+func TestSchemaRemediationPreemptionGuards(t *testing.T) {
 	// Finding 6: schema-localbusiness MUST yield when Menu/MenuSection/MenuItem or hasMenu object is present
 	restHasMenu := `<!doctype html><html><head><title>Bistro Foo</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
@@ -459,7 +459,7 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 	if got := runSchemaHTMLMode(t, "schema_localbusiness_html", restHasMenu, "https://bistrofoo.example.com/menu", ""); got != nil {
 		t.Fatalf("schema-localbusiness MUST yield on Restaurant+hasMenu, got %+v", got)
 	}
-	if menuOut := Wave3PropRestIRRunHTML("schema_menu_html", restHasMenu, "https://bistrofoo.example.com/menu", ""); menuOut == nil || menuOut.ExtractorID != "schema-menu" {
+	if menuOut := PropRestIRRunHTML("schema_menu_html", restHasMenu, "https://bistrofoo.example.com/menu", ""); menuOut == nil || menuOut.ExtractorID != "schema-menu" {
 		t.Fatalf("schema-menu must extract Restaurant+hasMenu, got %+v", menuOut)
 	}
 
@@ -517,7 +517,7 @@ func readSoftwareAppFixture(t *testing.T, name string) string {
 	return string(raw)
 }
 
-func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
+func TestSchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	// (a) Docs subpage with site-root SoftwareApplication JSON-LD and substantial <main>/<article> prose -> yield to article extraction.
 	docsHTML := readSoftwareAppFixture(t, "docs_subpage_site_root_jsonld.html")
 	docsURL := "https://northstar-mesh.example/docs/routing-policies"
@@ -615,10 +615,10 @@ func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	}
 }
 
-// TestWave3SchemaSoftwareAppHomepageKeepsMainBody pins v2.8.44 live-bench finding #6: the edgefetch.dev homepage
+// TestSchemaSoftwareAppHomepageKeepsMainBody pins v2.8.44 live-bench finding #6: the edgefetch.dev homepage
 // (site-root SoftwareApplication JSON-LD, ~500 words of landing-page prose) collapsed to a 55-word app card. The
 // card must keep the page's main body alongside the structured fields and render each structured bullet once.
-func TestWave3SchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {
+func TestSchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("adapters", "developer", "schema-software-app", "fixtures", "edgefetch-dev.json"))
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)

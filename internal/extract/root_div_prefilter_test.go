@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// The literal pre-check in wave3HasEmptyRootDivShell must never change the regex's answer: it only skips text that
+// The literal pre-check in hasEmptyRootDivShell must never change the regex's answer: it only skips text that
 // cannot match. It also keeps hostile pages (thousands of unterminated `<div` starts) from running the regex at all.
-func TestWave3EmptyRootDivPrefilterKeepsRegexResult(t *testing.T) {
+func TestEmptyRootDivPrefilterKeepsRegexResult(t *testing.T) {
 	cases := []struct {
 		html string
 		main bool
@@ -26,10 +26,10 @@ func TestWave3EmptyRootDivPrefilterKeepsRegexResult(t *testing.T) {
 	}
 	for i, c := range cases {
 		probe := asciiLowerExtractString(c.html)
-		got := wave3HasEmptyRootDivShell(c.html, probe, c.main)
-		rx := wave3RxEmptyRootDiv
+		got := hasEmptyRootDivShell(c.html, probe, c.main)
+		rx := rxEmptyRootDiv
 		if c.main {
-			rx = wave3RxEmptyRootDivMain
+			rx = rxEmptyRootDivMain
 		}
 		if want := rx.MatchString(probe); got != want || got != c.want {
 			t.Errorf("case %d: shell=%v regex=%v want=%v", i, got, want, c.want)

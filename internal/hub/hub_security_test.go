@@ -221,7 +221,7 @@ func TestGoHubAtomicAgentReplyClaimAndResultIntegrity(t *testing.T) {
 	}
 }
 
-func TestR10P4HubTwinRedirectEnforcesValidateRedirectTarget(t *testing.T) {
+func TestHubTwinRedirectEnforcesValidateRedirectTarget(t *testing.T) {
 	// Static guard: verify `isSameTwinOriginDomain` has been deleted and `ValidateRedirectTarget` is wired.
 	hubSrc, err := os.ReadFile("hub.go")
 	if err != nil {

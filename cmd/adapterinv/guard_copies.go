@@ -91,7 +91,31 @@ var guardRoleOrder = []guardRoleSpec{
 	},
 }
 
-func classifyWaveRegexRole(varName, pat string) string {
+// The files with legacy mode dispatchers and their page guards, by base name. The inventory counts them and looks for
+// duplicated guards and helpers in them.
+var extractModeFiles = map[string]bool{
+	"communities.go": true, "community_platforms.go": true, "cycling_components.go": true,
+	"cycling_oems.go": true, "dev.go": true, "dev_infra.go": true, "dsl_v2_adapter_dispatch.go": true,
+	"econ.go": true, "edu.go": true, "finance.go": true, "finra_espn.go": true, "gov.go": true,
+	"gtin_identity.go": true, "health_transport.go": true, "help_centers.go": true, "ip_archives.go": true,
+	"jobs.go": true, "jobs_public.go": true, "law.go": true, "local.go": true, "media_lyrics.go": true,
+	"media_video.go": true, "money.go": true, "page_guards.go": true, "prop_rest_ir.go": true,
+	"regulators.go": true, "regulators_health.go": true, "resale.go": true, "retail.go": true,
+	"schema_org_pages.go": true, "scholarly.go": true, "science.go": true, "search_reviews_locators.go": true,
+	"security_intel.go": true, "social_creator.go": true, "sports_misc.go": true, "status_changelog_cms.go": true,
+	"store_addons.go": true, "trade.go": true,
+}
+
+const (
+	civicModeFile   = "civic_platforms.go"
+	catalogModeFile = "commerce_modes.go"
+)
+
+func isModeFile(base string) bool {
+	return extractModeFiles[base] || base == civicModeFile || base == catalogModeFile
+}
+
+func classifyGuardRegexRole(varName, pat string) string {
 	low := strings.ToLower(varName)
 	switch {
 	case strings.Contains(low, "notfoundtitle"):
@@ -120,9 +144,9 @@ func classifyWaveRegexRole(varName, pat string) string {
 	}
 }
 
-func classifyWaveGuardFuncRole(fn *FuncInfo) string {
+func classifyGuardFuncRole(fn *FuncInfo) string {
 	base := filepathBase(fn.File)
-	if !strings.HasPrefix(base, "wave") && !strings.HasPrefix(base, "round2_") {
+	if !isModeFile(base) {
 		return ""
 	}
 	low := strings.ToLower(fn.Name)
@@ -149,9 +173,9 @@ func filepathBase(slashPath string) string {
 	return slashPath
 }
 
-// AnalyzeWaveGuardAndRegexDiffs extracts every wave* guard regex & helper function, computes exact token deltas,
+// AnalyzeGuardAndRegexDiffs extracts every wave* guard regex & helper function, computes exact token deltas,
 // and synthesizes the strictest safe Phase 1.4 union specification.
-func AnalyzeWaveGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []WaveGuardRoleDiff, totalCopies int, totalLOC int) {
+func AnalyzeGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []GuardRoleDiff, totalCopies int, totalLOC int) {
 	type rawItem struct {
 		occurrence string
 		sig        string
@@ -163,13 +187,13 @@ func AnalyzeWaveGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []WaveGuardRoleDif
 	// 1. Collect all wave* regex vars.
 	for _, v := range idx.SortedVars {
 		base := filepathBase(v.File)
-		if !strings.HasPrefix(base, "wave") && !strings.HasPrefix(base, "round2_") {
+		if !isModeFile(base) {
 			continue
 		}
 		if !v.IsRegex || v.RegexPat == "" {
 			continue
 		}
-		role := classifyWaveRegexRole(v.Name, v.RegexPat)
+		role := classifyGuardRegexRole(v.Name, v.RegexPat)
 		if role == "" {
 			continue
 		}
@@ -185,12 +209,12 @@ func AnalyzeWaveGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []WaveGuardRoleDif
 
 	// 2. Collect all wave* guard/clean helper functions.
 	for _, fn := range idx.SortedFuncs {
-		role := classifyWaveGuardFuncRole(fn)
+		role := classifyGuardFuncRole(fn)
 		if role == "" {
 			continue
 		}
 		toks := extractFuncCheckTokens(idx, fn)
-		sig := fmt.Sprintf("normHash:%s (tokens:%d)", normalizeFuncASTHash(idx, fn.Decl.Body, true)[:12], len(toks))
+		sig := fmt.Sprintf("normHash:%s (tokens:%d)", normalizeFuncASTHash(idx, fn.Decl.Body)[:12], len(toks))
 		occ := fmt.Sprintf("%s:%d-%d (%s, %d LOC)", fn.File, fn.StartLine, fn.EndLine, fn.DisplayName, fn.LOC)
 		byRole[role] = append(byRole[role], rawItem{
 			occurrence: occ,
@@ -285,7 +309,7 @@ func AnalyzeWaveGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []WaveGuardRoleDif
 			commonSet[ct] = true
 		}
 
-		var variants []WaveGuardVariantDiff
+		var variants []GuardVariantDiff
 		for vIdx, vg := range vList {
 			var added []string
 			for _, t := range sortedBoolMapKeys(vg.tokens) {
@@ -299,7 +323,7 @@ func AnalyzeWaveGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []WaveGuardRoleDif
 					missing = append(missing, ut)
 				}
 			}
-			variants = append(variants, WaveGuardVariantDiff{
+			variants = append(variants, GuardVariantDiff{
 				VariantID:    fmt.Sprintf("%s#v%d", spec.role, vIdx+1),
 				Count:        len(vg.occs),
 				PatternOrSig: vg.sig,
@@ -319,7 +343,7 @@ func AnalyzeWaveGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []WaveGuardRoleDif
 			removable = 0
 		}
 
-		diffs = append(diffs, WaveGuardRoleDiff{
+		diffs = append(diffs, GuardRoleDiff{
 			Role:                  spec.role,
 			Kind:                  spec.kind,
 			CopyCount:             len(items),

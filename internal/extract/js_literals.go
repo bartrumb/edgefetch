@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-func caseInsensitiveFieldM4(obj map[string]any, keys ...string) any {
+func caseInsensitiveField(obj map[string]any, keys ...string) any {
 	for _, k := range keys {
 		if v, ok := obj[k]; ok && v != nil {
 			return v
@@ -27,8 +27,8 @@ func caseInsensitiveFieldM4(obj map[string]any, keys ...string) any {
 	return nil
 }
 
-func strFieldM4(obj map[string]any, keys ...string) string {
-	return strings.TrimSpace(jsonScalarToString(caseInsensitiveFieldM4(obj, keys...)))
+func strFieldFold(obj map[string]any, keys ...string) string {
+	return strings.TrimSpace(jsonScalarToString(caseInsensitiveField(obj, keys...)))
 }
 
 func escapeMarkdownBracketsOnlyGo(s string) string {
@@ -52,7 +52,7 @@ func escapeMarkdownBracketsOnlyGo(s string) string {
 	return sb.String()
 }
 
-func escapeTableCellM4(s string) string {
+func escapeTableCell(s string) string {
 	s = strings.ReplaceAll(s, "\r", " ")
 	s = strings.ReplaceAll(s, "\n", " ")
 	s = strings.TrimSpace(s)
@@ -68,15 +68,15 @@ func escapeTableCellM4(s string) string {
 	return s
 }
 
-func isJSIdentStartM4(b byte) bool {
+func isJSIdentStart(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b == '$'
 }
 
-func isJSIdentCharM4(b byte) bool {
-	return isJSIdentStartM4(b) || (b >= '0' && b <= '9')
+func isJSIdentChar(b byte) bool {
+	return isJSIdentStart(b) || (b >= '0' && b <= '9')
 }
 
-func isJSRegexPrefixByteM4(b byte) bool {
+func isJSRegexPrefixByte(b byte) bool {
 	switch b {
 	case 0, '{', '[', '(', ',', ':', ';', '=', '!', '&', '|', '?', '+', '-', '*', '%', '^', '~', '<', '>':
 		return true
@@ -85,7 +85,7 @@ func isJSRegexPrefixByteM4(b byte) bool {
 	}
 }
 
-func isJSRegexKeywordM4(ident string) bool {
+func isJSRegexKeyword(ident string) bool {
 	switch ident {
 	case "return", "typeof", "void", "delete", "in", "of", "throw", "case", "else", "do", "yield", "await", "new", "instanceof":
 		return true
@@ -94,7 +94,7 @@ func isJSRegexKeywordM4(ident string) bool {
 	}
 }
 
-func scanJSQuotedStringM4(src string, quotePos, limit int) int {
+func scanJSQuotedString(src string, quotePos, limit int) int {
 	quote := src[quotePos]
 	i := quotePos + 1
 	for i < limit {
@@ -121,7 +121,7 @@ type jsScanBudget struct {
 	depth int
 }
 
-const maxJSTemplateDepthM4 = 64
+const maxJSTemplateDepth = 64
 
 func newJSScanBudget(n int) *jsScanBudget { return &jsScanBudget{left: 16*n + 64<<10} }
 
@@ -129,8 +129,8 @@ func (b *jsScanBudget) charge(n int) { b.left -= n }
 
 func (b *jsScanBudget) spent() bool { return b.left < 0 }
 
-// scanJSRegexLiteralM4 returns the index after the regex literal that starts at slashPos.
-func scanJSRegexLiteralM4(bud *jsScanBudget, src string, slashPos, limit int) (int, bool) {
+// scanJSRegexLiteral returns the index after the regex literal that starts at slashPos.
+func scanJSRegexLiteral(bud *jsScanBudget, src string, slashPos, limit int) (int, bool) {
 	if bud.spent() {
 		return 0, false
 	}
@@ -162,8 +162,8 @@ func scanJSRegexLiteralM4(bud *jsScanBudget, src string, slashPos, limit int) (i
 	return 0, false
 }
 
-func scanJSBacktickLiteralM4(bud *jsScanBudget, src string, tickPos, limit int) int {
-	if bud.depth >= maxJSTemplateDepthM4 {
+func scanJSBacktickLiteral(bud *jsScanBudget, src string, tickPos, limit int) int {
+	if bud.depth >= maxJSTemplateDepth {
 		bud.left = -1
 	}
 	if bud.spent() {
@@ -192,14 +192,14 @@ func scanJSBacktickLiteralM4(bud *jsScanBudget, src string, tickPos, limit int) 
 			for i < limit && exprDepth > 0 {
 				ec := src[i]
 				if ec == '"' || ec == '\'' {
-					i = scanJSQuotedStringM4(src, i, limit)
+					i = scanJSQuotedString(src, i, limit)
 					lastNonWS = ec
 					lastIdent = ""
 					stmtHeaderJustClosed = false
 					continue
 				}
 				if ec == '`' {
-					i = scanJSBacktickLiteralM4(bud, src, i, limit)
+					i = scanJSBacktickLiteral(bud, src, i, limit)
 					lastNonWS = '`'
 					lastIdent = ""
 					stmtHeaderJustClosed = false
@@ -224,8 +224,8 @@ func scanJSBacktickLiteralM4(bud *jsScanBudget, src string, tickPos, limit int) 
 					}
 					continue
 				}
-				if ec == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-					if end, ok := scanJSRegexLiteralM4(bud, src, i, limit); ok {
+				if ec == '/' && (isJSRegexPrefixByte(lastNonWS) || isJSRegexKeyword(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
+					if end, ok := scanJSRegexLiteral(bud, src, i, limit); ok {
 						i = end
 						lastNonWS = '/'
 						lastIdent = ""
@@ -233,9 +233,9 @@ func scanJSBacktickLiteralM4(bud *jsScanBudget, src string, tickPos, limit int) 
 						continue
 					}
 				}
-				if isJSIdentStartM4(ec) {
+				if isJSIdentStart(ec) {
 					j := i + 1
-					for j < limit && isJSIdentCharM4(src[j]) {
+					for j < limit && isJSIdentChar(src[j]) {
 						j++
 					}
 					ident := src[i:j]
@@ -288,7 +288,7 @@ func scanJSBacktickLiteralM4(bud *jsScanBudget, src string, tickPos, limit int) 
 	return limit
 }
 
-func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote int) []byte {
+func appendNormalizedJSString(out []byte, raw string, quotePos, endAfterQuote int) []byte {
 	quote := raw[quotePos]
 	if quote == '`' {
 		// Decode template literal escapes into a Go string and marshal as JSON string.
@@ -409,8 +409,8 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 				out = append(out, '\\', nx)
 				i += 2
 			case 'x':
-				if i+3 < endInner && isHexByteM4(raw[i+2]) && isHexByteM4(raw[i+3]) {
-					out = append(out, '\\', 'u', '0', '0', lowerHexByteM4(raw[i+2]), lowerHexByteM4(raw[i+3]))
+				if i+3 < endInner && isHexByte(raw[i+2]) && isHexByte(raw[i+3]) {
+					out = append(out, '\\', 'u', '0', '0', lowerHexByte(raw[i+2]), lowerHexByte(raw[i+3]))
 					i += 4
 				} else {
 					out = append(out, 'x')
@@ -422,25 +422,25 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 						if cp, err := strconv.ParseUint(raw[i+3:i+3+closeRel], 16, 32); err == nil && cp <= 0x10FFFF {
 							if cp <= 0xFFFF {
 								out = append(out, '\\', 'u',
-									hexDigitsM4[(cp>>12)&0xf],
-									hexDigitsM4[(cp>>8)&0xf],
-									hexDigitsM4[(cp>>4)&0xf],
-									hexDigitsM4[cp&0xf],
+									hexDigits[(cp>>12)&0xf],
+									hexDigits[(cp>>8)&0xf],
+									hexDigits[(cp>>4)&0xf],
+									hexDigits[cp&0xf],
 								)
 							} else {
 								adj := cp - 0x10000
 								hi := 0xD800 + (adj >> 10)
 								lo := 0xDC00 + (adj & 0x3FF)
 								out = append(out, '\\', 'u',
-									hexDigitsM4[(hi>>12)&0xf],
-									hexDigitsM4[(hi>>8)&0xf],
-									hexDigitsM4[(hi>>4)&0xf],
-									hexDigitsM4[hi&0xf],
+									hexDigits[(hi>>12)&0xf],
+									hexDigits[(hi>>8)&0xf],
+									hexDigits[(hi>>4)&0xf],
+									hexDigits[hi&0xf],
 									'\\', 'u',
-									hexDigitsM4[(lo>>12)&0xf],
-									hexDigitsM4[(lo>>8)&0xf],
-									hexDigitsM4[(lo>>4)&0xf],
-									hexDigitsM4[lo&0xf],
+									hexDigits[(lo>>12)&0xf],
+									hexDigits[(lo>>8)&0xf],
+									hexDigits[(lo>>4)&0xf],
+									hexDigits[lo&0xf],
 								)
 							}
 							i += 4 + closeRel
@@ -449,7 +449,7 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 					}
 					out = append(out, 'u')
 					i += 2
-				} else if i+5 < endInner && isHexByteM4(raw[i+2]) && isHexByteM4(raw[i+3]) && isHexByteM4(raw[i+4]) && isHexByteM4(raw[i+5]) {
+				} else if i+5 < endInner && isHexByte(raw[i+2]) && isHexByte(raw[i+3]) && isHexByte(raw[i+4]) && isHexByte(raw[i+5]) {
 					out = append(out, '\\', 'u', raw[i+2], raw[i+3], raw[i+4], raw[i+5])
 					i += 6
 				} else {
@@ -471,7 +471,7 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 						val = nextVal
 						j++
 					}
-					out = append(out, '\\', 'u', '0', '0', hexDigitsM4[val>>4], hexDigitsM4[val&0x0f])
+					out = append(out, '\\', 'u', '0', '0', hexDigits[val>>4], hexDigits[val&0x0f])
 					i = j
 				}
 			case '\r':
@@ -484,7 +484,7 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 				i += 2
 			default:
 				if nx < 0x20 {
-					out = append(out, '\\', 'u', '0', '0', hexDigitsM4[nx>>4], hexDigitsM4[nx&0x0f])
+					out = append(out, '\\', 'u', '0', '0', hexDigits[nx>>4], hexDigits[nx&0x0f])
 				} else {
 					out = append(out, nx)
 				}
@@ -501,7 +501,7 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 		} else if ch == '\t' {
 			out = append(out, '\\', 't')
 		} else if ch < 0x20 {
-			out = append(out, '\\', 'u', '0', '0', hexDigitsM4[ch>>4], hexDigitsM4[ch&0x0f])
+			out = append(out, '\\', 'u', '0', '0', hexDigits[ch>>4], hexDigits[ch&0x0f])
 		} else {
 			out = append(out, ch)
 		}
@@ -511,20 +511,20 @@ func appendNormalizedJSStringM4(out []byte, raw string, quotePos, endAfterQuote 
 	return out
 }
 
-const hexDigitsM4 = "0123456789abcdef"
+const hexDigits = "0123456789abcdef"
 
-func isHexByteM4(b byte) bool {
+func isHexByte(b byte) bool {
 	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
 }
 
-func lowerHexByteM4(b byte) byte {
+func lowerHexByte(b byte) byte {
 	if b >= 'A' && b <= 'F' {
 		return b + ('a' - 'A')
 	}
 	return b
 }
 
-func scanValidJSONNumberM4(raw string, pos, limit int) (int, bool) {
+func scanValidJSONNumber(raw string, pos, limit int) (int, bool) {
 	i := pos
 	if i < limit && raw[i] == '-' {
 		i++
@@ -563,13 +563,13 @@ func scanValidJSONNumberM4(raw string, pos, limit int) (int, bool) {
 			i++
 		}
 	}
-	if i < limit && (isJSIdentCharM4(raw[i]) || raw[i] == '.') {
+	if i < limit && (isJSIdentChar(raw[i]) || raw[i] == '.') {
 		return pos, false
 	}
 	return i, true
 }
 
-func skipJSValueExprM4(bud *jsScanBudget, raw string, pos, limit int) int {
+func skipJSValueExpr(bud *jsScanBudget, raw string, pos, limit int) int {
 	depth := 0
 	lastNonWS := byte(0)
 	lastIdent := ""
@@ -582,14 +582,14 @@ func skipJSValueExprM4(bud *jsScanBudget, raw string, pos, limit int) int {
 			return i
 		}
 		if ch == '"' || ch == '\'' {
-			i = scanJSQuotedStringM4(raw, i, limit)
+			i = scanJSQuotedString(raw, i, limit)
 			lastNonWS = ch
 			lastIdent = ""
 			stmtHeaderJustClosed = false
 			continue
 		}
 		if ch == '`' {
-			i = scanJSBacktickLiteralM4(bud, raw, i, limit)
+			i = scanJSBacktickLiteral(bud, raw, i, limit)
 			lastNonWS = '`'
 			lastIdent = ""
 			stmtHeaderJustClosed = false
@@ -614,8 +614,8 @@ func skipJSValueExprM4(bud *jsScanBudget, raw string, pos, limit int) int {
 			}
 			continue
 		}
-		if ch == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-			if end, ok := scanJSRegexLiteralM4(bud, raw, i, limit); ok {
+		if ch == '/' && (isJSRegexPrefixByte(lastNonWS) || isJSRegexKeyword(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
+			if end, ok := scanJSRegexLiteral(bud, raw, i, limit); ok {
 				i = end
 				lastNonWS = '/'
 				lastIdent = ""
@@ -623,9 +623,9 @@ func skipJSValueExprM4(bud *jsScanBudget, raw string, pos, limit int) int {
 				continue
 			}
 		}
-		if isJSIdentStartM4(ch) {
+		if isJSIdentStart(ch) {
 			j := i + 1
-			for j < limit && isJSIdentCharM4(raw[j]) {
+			for j < limit && isJSIdentChar(raw[j]) {
 				j++
 			}
 			ident := raw[i:j]
@@ -674,7 +674,7 @@ func skipJSValueExprM4(bud *jsScanBudget, raw string, pos, limit int) int {
 	return limit
 }
 
-func scanBalancedJSDelimitedM4(bud *jsScanBudget, raw string, startPos int, openB, closeB byte, limit int) (int, bool) {
+func scanBalancedJSDelimited(bud *jsScanBudget, raw string, startPos int, openB, closeB byte, limit int) (int, bool) {
 	if bud.spent() || startPos < 0 || startPos >= limit || raw[startPos] != openB {
 		return 0, false
 	}
@@ -688,14 +688,14 @@ func scanBalancedJSDelimitedM4(bud *jsScanBudget, raw string, startPos int, open
 	for i < limit {
 		ch := raw[i]
 		if ch == '"' || ch == '\'' {
-			i = scanJSQuotedStringM4(raw, i, limit)
+			i = scanJSQuotedString(raw, i, limit)
 			lastNonWS = ch
 			lastIdent = ""
 			stmtHeaderJustClosed = false
 			continue
 		}
 		if ch == '`' {
-			i = scanJSBacktickLiteralM4(bud, raw, i, limit)
+			i = scanJSBacktickLiteral(bud, raw, i, limit)
 			lastNonWS = '`'
 			lastIdent = ""
 			stmtHeaderJustClosed = false
@@ -720,8 +720,8 @@ func scanBalancedJSDelimitedM4(bud *jsScanBudget, raw string, startPos int, open
 			}
 			continue
 		}
-		if ch == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-			if end, ok := scanJSRegexLiteralM4(bud, raw, i, limit); ok {
+		if ch == '/' && (isJSRegexPrefixByte(lastNonWS) || isJSRegexKeyword(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
+			if end, ok := scanJSRegexLiteral(bud, raw, i, limit); ok {
 				i = end
 				lastNonWS = '/'
 				lastIdent = ""
@@ -729,9 +729,9 @@ func scanBalancedJSDelimitedM4(bud *jsScanBudget, raw string, startPos int, open
 				continue
 			}
 		}
-		if isJSIdentStartM4(ch) {
+		if isJSIdentStart(ch) {
 			j := i + 1
-			for j < limit && isJSIdentCharM4(raw[j]) {
+			for j < limit && isJSIdentChar(raw[j]) {
 				j++
 			}
 			ident := raw[i:j]
@@ -776,11 +776,11 @@ func scanBalancedJSDelimitedM4(bud *jsScanBudget, raw string, startPos int, open
 	return 0, false
 }
 
-func skipBalancedJSParensAndBlockM4(bud *jsScanBudget, raw string, openParenPos, limit int) (int, bool) {
+func skipBalancedJSParensAndBlock(bud *jsScanBudget, raw string, openParenPos, limit int) (int, bool) {
 	if openParenPos < 0 || openParenPos >= limit || raw[openParenPos] != '(' {
 		return 0, false
 	}
-	afterParens, okP := scanBalancedJSDelimitedM4(bud, raw, openParenPos, '(', ')', limit)
+	afterParens, okP := scanBalancedJSDelimited(bud, raw, openParenPos, '(', ')', limit)
 	if !okP {
 		return 0, false
 	}
@@ -815,7 +815,7 @@ func skipBalancedJSParensAndBlockM4(bud *jsScanBudget, raw string, openParenPos,
 	if i >= limit || raw[i] != '{' {
 		return 0, false
 	}
-	return scanBalancedJSDelimitedM4(bud, raw, i, '{', '}', limit)
+	return scanBalancedJSDelimited(bud, raw, i, '{', '}', limit)
 }
 
 func normalizeJSObjectLiteralToJSONM4(raw string) string {
@@ -853,12 +853,12 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		return pos
 	}
 
-	type jsCtxFrameM4 struct {
+	type jsCtxFrame struct {
 		kind     byte
 		isVal    bool
 		outStart int
 	}
-	var ctxStack []jsCtxFrameM4
+	var ctxStack []jsCtxFrame
 	lastNonWS := byte(0)
 	expectValue := false
 	computedCount := 0
@@ -908,7 +908,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 						out = append(out, "null"...)
 						lastNonWS = 'l'
 						expectValue = false
-						i = skipJSValueExprM4(bud, raw, i+1, n)
+						i = skipJSValueExpr(bud, raw, i+1, n)
 						continue
 					}
 				}
@@ -933,7 +933,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 
 		if expectValue {
 			if c == '{' {
-				ctxStack = append(ctxStack, jsCtxFrameM4{kind: '{', isVal: len(ctxStack) > 0, outStart: len(out)})
+				ctxStack = append(ctxStack, jsCtxFrame{kind: '{', isVal: len(ctxStack) > 0, outStart: len(out)})
 				out = append(out, '{')
 				lastNonWS = '{'
 				expectValue = false
@@ -941,7 +941,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 				continue
 			}
 			if c == '[' {
-				ctxStack = append(ctxStack, jsCtxFrameM4{kind: '[', isVal: len(ctxStack) > 0, outStart: len(out)})
+				ctxStack = append(ctxStack, jsCtxFrame{kind: '[', isVal: len(ctxStack) > 0, outStart: len(out)})
 				out = append(out, '[')
 				lastNonWS = '['
 				expectValue = true
@@ -951,24 +951,24 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			if c == '"' || c == '\'' || c == '`' {
 				var endPos int
 				if c == '`' {
-					endPos = scanJSBacktickLiteralM4(bud, raw, i, n)
+					endPos = scanJSBacktickLiteral(bud, raw, i, n)
 				} else {
-					endPos = scanJSQuotedStringM4(raw, i, n)
+					endPos = scanJSQuotedString(raw, i, n)
 				}
 				k := skipWSAndComments(endPos)
 				if k >= n || raw[k] == ',' || raw[k] == '}' || raw[k] == ']' {
-					out = appendNormalizedJSStringM4(out, raw, i, endPos)
+					out = appendNormalizedJSString(out, raw, i, endPos)
 					i = endPos
 				} else {
 					out = append(out, "null"...)
-					i = skipJSValueExprM4(bud, raw, i, n)
+					i = skipJSValueExpr(bud, raw, i, n)
 				}
 				lastNonWS = '"'
 				expectValue = false
 				continue
 			}
 			if c == '/' {
-				if endPos, closed := scanJSRegexLiteralM4(bud, raw, i, n); closed {
+				if endPos, closed := scanJSRegexLiteral(bud, raw, i, n); closed {
 					k := skipWSAndComments(endPos)
 					if k >= n || raw[k] == ',' || raw[k] == '}' || raw[k] == ']' {
 						if enc, err := json.Marshal(raw[i:endPos]); err == nil {
@@ -981,14 +981,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					}
 				}
 				out = append(out, "null"...)
-				i = skipJSValueExprM4(bud, raw, i, n)
+				i = skipJSValueExpr(bud, raw, i, n)
 				lastNonWS = 'l'
 				expectValue = false
 				continue
 			}
-			if isJSIdentStartM4(c) {
+			if isJSIdentStart(c) {
 				j := i + 1
-				for j < n && isJSIdentCharM4(raw[j]) {
+				for j < n && isJSIdentChar(raw[j]) {
 					j++
 				}
 				ident := raw[i:j]
@@ -1002,14 +1002,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					i = j
 				} else {
 					out = append(out, "null"...)
-					i = skipJSValueExprM4(bud, raw, i, n)
+					i = skipJSValueExpr(bud, raw, i, n)
 				}
 				lastNonWS = 'l'
 				expectValue = false
 				continue
 			}
 			if c == '-' || (c >= '0' && c <= '9') {
-				if numEnd, okNum := scanValidJSONNumberM4(raw, i, n); okNum {
+				if numEnd, okNum := scanValidJSONNumber(raw, i, n); okNum {
 					k := skipWSAndComments(numEnd)
 					if k >= n || raw[k] == ',' || raw[k] == '}' || raw[k] == ']' {
 						out = append(out, raw[i:numEnd]...)
@@ -1021,7 +1021,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 				}
 			}
 			out = append(out, "null"...)
-			i = skipJSValueExprM4(bud, raw, i, n)
+			i = skipJSValueExpr(bud, raw, i, n)
 			lastNonWS = 'l'
 			expectValue = false
 			continue
@@ -1030,7 +1030,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		// Non-value position: key or punctuation
 		isObjKeyPos := (lastNonWS == '{' || lastNonWS == ',') && len(ctxStack) > 0 && ctxStack[len(ctxStack)-1].kind == '{'
 		if isObjKeyPos && c == '.' && i+2 < n && raw[i+1] == '.' && raw[i+2] == '.' {
-			spreadEnd := skipJSValueExprM4(bud, raw, i+3, n)
+			spreadEnd := skipJSValueExpr(bud, raw, i+3, n)
 			k := skipWSAndComments(spreadEnd)
 			if k < n && raw[k] == ',' {
 				i = k + 1
@@ -1049,14 +1049,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		if c == '"' || c == '\'' || c == '`' {
 			var endPos int
 			if c == '`' {
-				endPos = scanJSBacktickLiteralM4(bud, raw, i, n)
+				endPos = scanJSBacktickLiteral(bud, raw, i, n)
 			} else {
-				endPos = scanJSQuotedStringM4(raw, i, n)
+				endPos = scanJSQuotedString(raw, i, n)
 			}
-			out = appendNormalizedJSStringM4(out, raw, i, endPos)
+			out = appendNormalizedJSString(out, raw, i, endPos)
 			k := skipWSAndComments(endPos)
 			if isObjKeyPos && k < n && raw[k] == '(' {
-				if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k, n); okM {
+				if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k, n); okM {
 					out = append(out, ":null"...)
 					lastNonWS = 'l'
 					expectValue = false
@@ -1069,7 +1069,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			continue
 		}
 		if c == '{' {
-			ctxStack = append(ctxStack, jsCtxFrameM4{kind: '{', isVal: false, outStart: len(out)})
+			ctxStack = append(ctxStack, jsCtxFrame{kind: '{', isVal: false, outStart: len(out)})
 			out = append(out, '{')
 			lastNonWS = '{'
 			expectValue = false
@@ -1078,10 +1078,10 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		}
 		if c == '[' {
 			if isObjKeyPos {
-				if bEnd, okB := scanBalancedJSDelimitedM4(bud, raw, i, '[', ']', n); okB {
+				if bEnd, okB := scanBalancedJSDelimited(bud, raw, i, '[', ']', n); okB {
 					k := skipWSAndComments(bEnd)
 					if k < n && raw[k] == '(' {
-						if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k, n); okM {
+						if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k, n); okM {
 							appendComputedKey()
 							out = append(out, ":null"...)
 							lastNonWS = 'l'
@@ -1096,7 +1096,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					continue
 				}
 			}
-			ctxStack = append(ctxStack, jsCtxFrameM4{kind: '[', isVal: false, outStart: len(out)})
+			ctxStack = append(ctxStack, jsCtxFrame{kind: '[', isVal: false, outStart: len(out)})
 			out = append(out, '[')
 			lastNonWS = '['
 			expectValue = true
@@ -1105,14 +1105,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 		}
 		if c == '*' && isObjKeyPos {
 			k := skipWSAndComments(i + 1)
-			if k < n && isJSIdentStartM4(raw[k]) {
+			if k < n && isJSIdentStart(raw[k]) {
 				j := k + 1
-				for j < n && isJSIdentCharM4(raw[j]) {
+				for j < n && isJSIdentChar(raw[j]) {
 					j++
 				}
 				k2 := skipWSAndComments(j)
 				if k2 < n && raw[k2] == '(' {
-					if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
+					if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k2, n); okM {
 						out = append(out, '"')
 						out = append(out, raw[k:j]...)
 						out = append(out, "\":null"...)
@@ -1125,14 +1125,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			} else if k < n && (raw[k] == '"' || raw[k] == '\'' || raw[k] == '`') {
 				var endPos int
 				if raw[k] == '`' {
-					endPos = scanJSBacktickLiteralM4(bud, raw, k, n)
+					endPos = scanJSBacktickLiteral(bud, raw, k, n)
 				} else {
-					endPos = scanJSQuotedStringM4(raw, k, n)
+					endPos = scanJSQuotedString(raw, k, n)
 				}
 				k2 := skipWSAndComments(endPos)
 				if k2 < n && raw[k2] == '(' {
-					if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
-						out = appendNormalizedJSStringM4(out, raw, k, endPos)
+					if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k2, n); okM {
+						out = appendNormalizedJSString(out, raw, k, endPos)
 						out = append(out, ":null"...)
 						lastNonWS = 'l'
 						expectValue = false
@@ -1141,10 +1141,10 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					}
 				}
 			} else if k < n && raw[k] == '[' {
-				if bEnd, okB := scanBalancedJSDelimitedM4(bud, raw, k, '[', ']', n); okB {
+				if bEnd, okB := scanBalancedJSDelimited(bud, raw, k, '[', ']', n); okB {
 					k2 := skipWSAndComments(bEnd)
 					if k2 < n && raw[k2] == '(' {
-						if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
+						if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k2, n); okM {
 							appendComputedKey()
 							out = append(out, ":null"...)
 							lastNonWS = 'l'
@@ -1201,9 +1201,9 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			i++
 			continue
 		}
-		if isJSIdentStartM4(c) {
+		if isJSIdentStart(c) {
 			j := i + 1
-			for j < n && isJSIdentCharM4(raw[j]) {
+			for j < n && isJSIdentChar(raw[j]) {
 				j++
 			}
 			ident := raw[i:j]
@@ -1218,7 +1218,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 			}
 			if isObjKeyPos {
 				if k < n && raw[k] == '(' {
-					if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k, n); okM {
+					if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k, n); okM {
 						out = append(out, '"')
 						out = append(out, ident...)
 						out = append(out, "\":null"...)
@@ -1233,15 +1233,15 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					if ident == "async" && mk < n && raw[mk] == '*' {
 						mk = skipWSAndComments(mk + 1)
 					}
-					if mk < n && isJSIdentStartM4(raw[mk]) {
+					if mk < n && isJSIdentStart(raw[mk]) {
 						j2 := mk + 1
-						for j2 < n && isJSIdentCharM4(raw[j2]) {
+						for j2 < n && isJSIdentChar(raw[j2]) {
 							j2++
 						}
 						ident2 := raw[mk:j2]
 						k2 := skipWSAndComments(j2)
 						if k2 < n && raw[k2] == '(' {
-							if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
+							if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k2, n); okM {
 								out = append(out, '"')
 								out = append(out, ident2...)
 								out = append(out, "\":null"...)
@@ -1254,14 +1254,14 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 					} else if mk < n && (raw[mk] == '"' || raw[mk] == '\'' || raw[mk] == '`') {
 						var endPos int
 						if raw[mk] == '`' {
-							endPos = scanJSBacktickLiteralM4(bud, raw, mk, n)
+							endPos = scanJSBacktickLiteral(bud, raw, mk, n)
 						} else {
-							endPos = scanJSQuotedStringM4(raw, mk, n)
+							endPos = scanJSQuotedString(raw, mk, n)
 						}
 						k2 := skipWSAndComments(endPos)
 						if k2 < n && raw[k2] == '(' {
-							if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
-								out = appendNormalizedJSStringM4(out, raw, mk, endPos)
+							if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k2, n); okM {
+								out = appendNormalizedJSString(out, raw, mk, endPos)
 								out = append(out, ":null"...)
 								lastNonWS = 'l'
 								expectValue = false
@@ -1270,10 +1270,10 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 							}
 						}
 					} else if mk < n && raw[mk] == '[' {
-						if bEnd, okB := scanBalancedJSDelimitedM4(bud, raw, mk, '[', ']', n); okB {
+						if bEnd, okB := scanBalancedJSDelimited(bud, raw, mk, '[', ']', n); okB {
 							k2 := skipWSAndComments(bEnd)
 							if k2 < n && raw[k2] == '(' {
-								if methodEnd, okM := skipBalancedJSParensAndBlockM4(bud, raw, k2, n); okM {
+								if methodEnd, okM := skipBalancedJSParensAndBlock(bud, raw, k2, n); okM {
 									appendComputedKey()
 									out = append(out, ":null"...)
 									lastNonWS = 'l'
@@ -1316,7 +1316,7 @@ func normalizeJSObjectLiteralToJSONM4(raw string) string {
 	return string(out)
 }
 
-func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string, int, bool) {
+func extractBalancedJSObjectAt(src string, startIdx, maxScanChars int) (string, int, bool) {
 	if maxScanChars <= 0 {
 		maxScanChars = 1_500_000
 	}
@@ -1361,14 +1361,14 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 	for i := start; i < limit; {
 		ch := src[i]
 		if ch == '"' || ch == '\'' {
-			i = scanJSQuotedStringM4(src, i, limit)
+			i = scanJSQuotedString(src, i, limit)
 			lastNonWS = ch
 			lastIdent = ""
 			stmtHeaderJustClosed = false
 			continue
 		}
 		if ch == '`' {
-			i = scanJSBacktickLiteralM4(bud, src, i, limit)
+			i = scanJSBacktickLiteral(bud, src, i, limit)
 			lastNonWS = '`'
 			lastIdent = ""
 			stmtHeaderJustClosed = false
@@ -1393,8 +1393,8 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 			}
 			continue
 		}
-		if ch == '/' && (isJSRegexPrefixByteM4(lastNonWS) || isJSRegexKeywordM4(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
-			if end, ok := scanJSRegexLiteralM4(bud, src, i, limit); ok {
+		if ch == '/' && (isJSRegexPrefixByte(lastNonWS) || isJSRegexKeyword(lastIdent) || (lastNonWS == ')' && stmtHeaderJustClosed)) {
+			if end, ok := scanJSRegexLiteral(bud, src, i, limit); ok {
 				i = end
 				lastNonWS = '/'
 				lastIdent = ""
@@ -1402,9 +1402,9 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 				continue
 			}
 		}
-		if isJSIdentStartM4(ch) {
+		if isJSIdentStart(ch) {
 			j := i + 1
-			for j < limit && isJSIdentCharM4(src[j]) {
+			for j < limit && isJSIdentChar(src[j]) {
 				j++
 			}
 			ident := src[i:j]
@@ -1449,7 +1449,7 @@ func extractBalancedJSObjectAtM4(src string, startIdx, maxScanChars int) (string
 	return "", 0, false
 }
 
-func escapeMarkdownBracketsM4(s string) string {
+func escapeMarkdownBrackets(s string) string {
 	if s == "" {
 		return ""
 	}
@@ -1457,8 +1457,8 @@ func escapeMarkdownBracketsM4(s string) string {
 	return strings.NewReplacer("\r", " ", "\n", " ", "](", `\]\(`, "[", `\[`, "]", `\]`).Replace(clean)
 }
 
-func escapeMarkdownBlockM4(s string) string {
-	out := strings.TrimSpace(escapeMarkdownBracketsM4(s))
+func escapeMarkdownBlock(s string) string {
+	out := strings.TrimSpace(escapeMarkdownBrackets(s))
 	if strings.HasPrefix(out, "#") {
 		out = `\` + out
 	}
@@ -1477,23 +1477,23 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 	if err := json.Unmarshal([]byte(strings.TrimSpace(inner)), &root); err != nil || root == nil {
 		return nil
 	}
-	props, _ := caseInsensitiveFieldM4(root, "props").(map[string]any)
-	pageProps, _ := caseInsensitiveFieldM4(props, "pageProps").(map[string]any)
-	layoutData, _ := caseInsensitiveFieldM4(pageProps, "layoutData").(map[string]any)
-	sitecore, _ := caseInsensitiveFieldM4(layoutData, "sitecore").(map[string]any)
-	route, _ := caseInsensitiveFieldM4(sitecore, "route").(map[string]any)
-	placeholders, _ := caseInsensitiveFieldM4(route, "placeholders").(map[string]any)
+	props, _ := caseInsensitiveField(root, "props").(map[string]any)
+	pageProps, _ := caseInsensitiveField(props, "pageProps").(map[string]any)
+	layoutData, _ := caseInsensitiveField(pageProps, "layoutData").(map[string]any)
+	sitecore, _ := caseInsensitiveField(layoutData, "sitecore").(map[string]any)
+	route, _ := caseInsensitiveField(sitecore, "route").(map[string]any)
+	placeholders, _ := caseInsensitiveField(route, "placeholders").(map[string]any)
 	if len(placeholders) == 0 {
 		return nil
 	}
 
 	unwrapVal := func(fields map[string]any, key string) any {
-		raw := caseInsensitiveFieldM4(fields, key)
+		raw := caseInsensitiveField(fields, key)
 		if raw == nil {
 			return nil
 		}
 		if m, okM := raw.(map[string]any); okM {
-			if val := caseInsensitiveFieldM4(m, "value"); val != nil {
+			if val := caseInsensitiveField(m, "value"); val != nil {
 				return val
 			}
 		}
@@ -1532,7 +1532,7 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 				return strings.TrimSpace(md)
 			}
 		}
-		return escapeMarkdownBlockM4(stripTagsInlineLinear(trimmed))
+		return escapeMarkdownBlock(stripTagsInlineLinear(trimmed))
 	}
 
 	var links []string
@@ -1572,8 +1572,8 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 				continue
 			}
 			visited++
-			fields, _ := caseInsensitiveFieldM4(comp, "fields").(map[string]any)
-			compName := strFieldM4(comp, "componentName")
+			fields, _ := caseInsensitiveField(comp, "fields").(map[string]any)
+			compName := strFieldFold(comp, "componentName")
 			if fields != nil {
 				if strings.EqualFold(compName, "PageTitle") {
 					t := SanitizeScrapedMeta(toMD(unwrapStr(fields, "title", "heading")))
@@ -1581,13 +1581,13 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 					if t != "" && docTitle == "" {
 						docTitle = t
 					} else if t != "" {
-						blocks = append(blocks, "## "+escapeMarkdownBracketsM4(t))
+						blocks = append(blocks, "## "+escapeMarkdownBrackets(t))
 					}
 					if sub != "" {
 						blocks = append(blocks, sub)
 					}
 				} else {
-					heading := escapeMarkdownBracketsM4(SanitizeScrapedMeta(toMD(unwrapStr(fields, "heading", "title"))))
+					heading := escapeMarkdownBrackets(SanitizeScrapedMeta(toMD(unwrapStr(fields, "heading", "title"))))
 					body := toBodyMD(unwrapStr(fields, "content", "body", "text", "description"))
 					if heading != "" {
 						blocks = append(blocks, "## "+heading)
@@ -1596,13 +1596,13 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 						blocks = append(blocks, body)
 					}
 				}
-				if items, okI := caseInsensitiveFieldM4(fields, "items").([]any); okI {
+				if items, okI := caseInsensitiveField(fields, "items").([]any); okI {
 					for _, itemEl := range items {
 						itemMap, okIM := itemEl.(map[string]any)
 						if !okIM {
 							continue
 						}
-						ih := escapeMarkdownBracketsM4(SanitizeScrapedMeta(toMD(unwrapStr(itemMap, "heading", "title"))))
+						ih := escapeMarkdownBrackets(SanitizeScrapedMeta(toMD(unwrapStr(itemMap, "heading", "title"))))
 						ib := toBodyMD(unwrapStr(itemMap, "body", "content", "text", "description"))
 						if ih != "" && ib != "" {
 							blocks = append(blocks, "### "+ih+"\n\n"+ib)
@@ -1615,17 +1615,17 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 				}
 				for _, linkKey := range []string{"ctaLink", "videoUrl", "link", "url"} {
 					if lv, okL := unwrapVal(fields, linkKey).(map[string]any); okL {
-						href := strFieldM4(lv, "href", "url")
-						lText := strFieldM4(lv, "text", "title")
+						href := strFieldFold(lv, "href", "url")
+						lText := strFieldFold(lv, "text", "title")
 						if href != "" {
 							if resolvedHref, okH := pushLink(href); okH && lText != "" {
-								blocks = append(blocks, fmt.Sprintf("- [%s](%s)", escapeTableCellM4(lText), PercentEncodeUnsafeRecordURLChars(resolvedHref)))
+								blocks = append(blocks, fmt.Sprintf("- [%s](%s)", escapeTableCell(lText), PercentEncodeUnsafeRecordURLChars(resolvedHref)))
 							}
 						}
 					}
 				}
 			}
-			if subPH, okPH := caseInsensitiveFieldM4(comp, "placeholders").(map[string]any); okPH {
+			if subPH, okPH := caseInsensitiveField(comp, "placeholders").(map[string]any); okPH {
 				for _, pk := range sortedMapKeys(subPH) {
 					if subArr, okSA := subPH[pk].([]any); okSA {
 						renderComponents(subArr, depth+1)
@@ -1635,7 +1635,7 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 		}
 	}
 
-	if mainPH, okMain := caseInsensitiveFieldM4(placeholders, "storefront-main").([]any); okMain && len(mainPH) > 0 {
+	if mainPH, okMain := caseInsensitiveField(placeholders, "storefront-main").([]any); okMain && len(mainPH) > 0 {
 		renderComponents(mainPH, 0)
 	}
 	if len(blocks) == 0 && docTitle == "" {
@@ -1659,7 +1659,7 @@ func runSitecoreJSSHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extrac
 	if docTitle == "" {
 		docTitle = "NFPA Standard"
 	}
-	fullBlocks := append([]string{"# " + escapeMarkdownBracketsM4(docTitle)}, blocks...)
+	fullBlocks := append([]string{"# " + escapeMarkdownBrackets(docTitle)}, blocks...)
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       docTitle,

@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	reM3CurrencyCodeWord = newLazyRegexp(`(?i)\b(USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR)\b`)
+	reCurrencyCodeWord = newLazyRegexp(`(?i)\b(USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR)\b`)
 )
 
 func init() {
@@ -250,7 +250,7 @@ func parseCommercePriceAndCurrency(raw string) (*float64, *string) {
 		return nil, nil
 	}
 	var cur string
-	if m := reM3CurrencyCodeWord.FindStringSubmatch(trimmed); len(m) >= 2 {
+	if m := reCurrencyCodeWord.FindStringSubmatch(trimmed); len(m) >= 2 {
 		cur = strings.ToUpper(m[1])
 	} else {
 		up := strings.ToUpper(trimmed)

@@ -69,7 +69,7 @@ func wafNeedleIsIncidental(lowProbe64K, needle string) bool {
 }
 
 // ProbeHasRichBody reports whether an already-lowercased 64 KiB body prefix carries a rich-content marker
-// (JSON-LD, <h1>, <article>, <table>, Next.js or Nuxt hydration state), matching `waveCommonHasNegativeShell`'s
+// (JSON-LD, <h1>, <article>, <table>, Next.js or Nuxt hydration state), matching `commonHasNegativeShell`'s
 // hasRealBody. guard.gateChallengePlatform and guard.rejectShellProbe use it to tell a content page from an empty shell.
 func ProbeHasRichBody(lowProbe64K string) bool {
 	return strings.Contains(lowProbe64K, "application/ld+json") ||
@@ -96,7 +96,7 @@ func CheckRejectShellProbe(lowProbe64K string, needles []string) bool {
 
 // CheckWAFProbeOpts evaluates `guard.rejectWafProbe`, additionally exempting passive `challenge-platform` / `cf-turnstile`
 // script embeds on >= 16 KiB pages or pages with rich content markers when `gateChallengePlatform` is true
-// (`waveCommonHasNegativeShell` `GateChallengePlatform`).
+// (`commonHasNegativeShell` `GateChallengePlatform`).
 func CheckWAFProbeOpts(lowProbe64K string, gateChallengePlatform bool) bool {
 	if lowProbe64K == "" {
 		return false

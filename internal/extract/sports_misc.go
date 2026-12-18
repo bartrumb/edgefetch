@@ -7,14 +7,14 @@ import (
 )
 
 const (
-	wave2dSportsMaxJSONBytes = maxSiteJSONBytes
-	wave2dSportsMaxTextBytes = 2 * 1024 * 1024
-	wave2dSportsMaxHTMLBytes = 1024 * 1024
+	sportsMaxJSONBytes = maxSiteJSONBytes
+	sportsMaxTextBytes = 2 * 1024 * 1024
+	sportsMaxHTMLBytes = 1024 * 1024
 )
 
-// wave2dSportsMiscDSLV2HTMLModes maps every Category V Sports & Misc HTML mode migrated to its adapter's
+// sportsMiscDSLV2HTMLModes maps every Category V Sports & Misc HTML mode migrated to its adapter's
 // `mode: dsl_v2` htmlRoute (DSL v2 batch 42).
-var wave2dSportsMiscDSLV2HTMLModes = map[string]wave2dHTMLRouteTarget{
+var sportsMiscDSLV2HTMLModes = map[string]htmlRouteTarget{
 	"mlb_statsapi_html": {adapterID: "mlb-statsapi", routeIdx: 0},
 	"nhl_api_html":      {adapterID: "nhl-api", routeIdx: 0},
 	"slideshare_html":   {adapterID: "slide-decks", routeIdx: 0},
@@ -26,8 +26,8 @@ var wave2dSportsMiscDSLV2HTMLModes = map[string]wave2dHTMLRouteTarget{
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
 
-// IsWave2dSportsMiscJSONMode reports whether mode is handled by Category V Sports & Misc JSON formatters (#193-#200).
-func IsWave2dSportsMiscJSONMode(mode string) bool {
+// IsSportsMiscJSONMode reports whether mode is handled by Category V Sports & Misc JSON formatters (#193-#200).
+func IsSportsMiscJSONMode(mode string) bool {
 	switch mode {
 	case "mlb_statsapi_json",
 		"nhl_api_json",
@@ -40,9 +40,9 @@ func IsWave2dSportsMiscJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2dSportsMiscJSONDoc formats a Category V Sports & Misc JSON payload into a DeclarativeFormattedDoc.
-func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dSportsMiscJSONMode(mode) || len(raw) == 0 || len(raw) > wave2dSportsMaxJSONBytes {
+// FormatSportsMiscJSONDoc formats a Category V Sports & Misc JSON payload into a DeclarativeFormattedDoc.
+func FormatSportsMiscJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsSportsMiscJSONMode(mode) || len(raw) == 0 || len(raw) > sportsMaxJSONBytes {
 		return nil, false
 	}
 	payload := bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF"))
@@ -70,29 +70,29 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 	return nil, false
 }
 
-// IsWave2dSportsMiscTextMode reports whether mode is handled by Category V Sports & Misc text/CSV formatters (#198).
-func IsWave2dSportsMiscTextMode(mode string) bool {
+// IsSportsMiscTextMode reports whether mode is handled by Category V Sports & Misc text/CSV formatters (#198).
+func IsSportsMiscTextMode(mode string) bool {
 	return mode == "public_share_csv"
 }
 
-// FormatWave2dSportsMiscTextDoc formats a Category V text/CSV payload into a DeclarativeFormattedDoc.
-func FormatWave2dSportsMiscTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if mode != "public_share_csv" || len(rawBody) == 0 || len(rawBody) > wave2dSportsMaxTextBytes {
+// FormatSportsMiscTextDoc formats a Category V text/CSV payload into a DeclarativeFormattedDoc.
+func FormatSportsMiscTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode != "public_share_csv" || len(rawBody) == 0 || len(rawBody) > sportsMaxTextBytes {
 		return nil, false
 	}
 	// DSL v2 batch 35: commerce-social/public-share-links CSV twin routes are pure-data dslV2; the kept legacy mode name dispatches to them.
 	return formatAdapterDSLV2DelimitedRouteParams("public-share-links", rawBody, origURL, params)
 }
 
-// IsWave2dSportsMiscHTMLMode reports whether mode is handled by Category V Sports & Misc HTML extractors (#193-#200).
-func IsWave2dSportsMiscHTMLMode(mode string) bool {
-	_, ok := wave2dSportsMiscDSLV2HTMLModes[mode]
+// IsSportsMiscHTMLMode reports whether mode is handled by Category V Sports & Misc HTML extractors (#193-#200).
+func IsSportsMiscHTMLMode(mode string) bool {
+	_, ok := sportsMiscDSLV2HTMLModes[mode]
 	return ok
 }
 
-// Wave2dSportsMiscRunHTML executes a Category V Sports & Misc HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave2dSportsMiscRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	target, ok := wave2dSportsMiscDSLV2HTMLModes[mode]
+// SportsMiscRunHTML executes a Category V Sports & Misc HTML extractor via its pure-data dslV2 htmlRoute.
+func SportsMiscRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	target, ok := sportsMiscDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -100,8 +100,8 @@ func Wave2dSportsMiscRunHTML(mode string, rawHTML string, baseURL string, extrac
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	if len(rawHTML) > wave2dSportsMaxHTMLBytes*2 {
-		rawHTML = rawHTML[:wave2dSportsMaxHTMLBytes*2]
+	if len(rawHTML) > sportsMaxHTMLBytes*2 {
+		rawHTML = rawHTML[:sportsMaxHTMLBytes*2]
 	}
 	trimmedBase := strings.TrimSpace(baseURL)
 	u, err := url.Parse(trimmedBase)

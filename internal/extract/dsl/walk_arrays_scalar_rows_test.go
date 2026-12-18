@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestBatch42RecordTypeSingleObject(t *testing.T) {
+func TestRecordTypeSingleObject(t *testing.T) {
 	body := `{"sku":"BRK-100","fitments":[{"year":"2020","make":"Toyota","model":"Camry","engine":"2.5L"},{"year":"2021","make":"Honda","model":"Accord"}]}`
 	spec := Spec{
 		DSL:    2,
@@ -67,7 +67,7 @@ func TestBatch42RecordTypeSingleObject(t *testing.T) {
 	}
 }
 
-func TestBatch42JSObjectAllowArray(t *testing.T) {
+func TestJSObjectAllowArray(t *testing.T) {
 	htmlBody := `<!doctype html><html><body>
 		<script>
 			JotForm.paymentExtrasOnTheFly([null, {"name":"fullName","qid":"3","text":"Full Name (])","type":"control_fullname","required":"Yes"}, {"name":"email","qid":"4","text":"Work Email","type":"control_email","required":"No"}]);
@@ -123,7 +123,7 @@ func TestBatch42JSObjectAllowArray(t *testing.T) {
 	}
 }
 
-func TestBatch42TreeWalkWalkArrays(t *testing.T) {
+func TestTreeWalkWalkArrays(t *testing.T) {
 	body := `{"props":{"pageProps":{"trpcState":{"json":{"queries":[{"state":{"data":{"id":42,"name":"SDXL Lightning","type":"Checkpoint","modelVersions":[{"name":"v1.0"}]}}}]}}}}}`
 	spec := Spec{
 		DSL:    2,
@@ -164,7 +164,7 @@ func TestBatch42TreeWalkWalkArrays(t *testing.T) {
 	}
 }
 
-func TestBatch42ScalarRowsSplitSep(t *testing.T) {
+func TestScalarRowsSplitSep(t *testing.T) {
 	spec := Spec{
 		DSL:    2,
 		Source: SourceSpec{Kind: "json"},
@@ -220,7 +220,7 @@ func TestBatch42ScalarRowsSplitSep(t *testing.T) {
 	}
 }
 
-func FuzzBatch42Primitives(f *testing.F) {
+func FuzzWalkArraysAndScalarRows(f *testing.F) {
 	f.Add(`<script>fn([{"a":"1","b":{"c":"x"}}, null, {"a":"javascript:alert(1)"}]);</script>`, `{"q":[{"d":[{"k":"v"}]}]}`)
 	f.Add(`<script>window.CFG = {"items":[1,2,{"a":"ok"}]};</script>`, `{"a":{"b":[[[{"k":"deep"}]]]}}`)
 	f.Add(`<script>fn([[[[[[[`, `{"arr":[null,true,123,{"x":"<script>"}]}`)
@@ -285,7 +285,7 @@ func FuzzBatch42Primitives(f *testing.F) {
 	})
 }
 
-func TestBatch42ConditionFieldsMultiFieldOR(t *testing.T) {
+func TestConditionFieldsMultiFieldOR(t *testing.T) {
 	spec := Spec{
 		DSL:    Version2,
 		Source: SourceSpec{Kind: "json"},

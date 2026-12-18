@@ -6,13 +6,13 @@ import (
 )
 
 const (
-	wave2bStatusCMSMaxRecords   = 25
-	wave2bStatusCMSMaxHTMLBytes = 512 * 1024
+	statusCMSMaxRecords   = 25
+	statusCMSMaxHTMLBytes = 512 * 1024
 )
 
 var (
-	reWave2bHubSpotZeroPageID = newLazyRegexp(`"page_id"\s*:\s*0\b|\bpage_id\s*:\s*0\b`)
-	reWave2bBeamerIDAttr      = newLazyRegexp(`(?i)data-description-id\s*=`)
+	reHubSpotZeroPageID = newLazyRegexp(`"page_id"\s*:\s*0\b|\bpage_id\s*:\s*0\b`)
+	reBeamerIDAttr      = newLazyRegexp(`(?i)data-description-id\s*=`)
 )
 
 // -----------------------------------------------------------------------------
@@ -21,11 +21,11 @@ var (
 
 func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
 	rawHTML := string(rawBytes)
-	if len(rawHTML) > wave2bStatusCMSMaxHTMLBytes {
-		rawHTML = rawHTML[:wave2bStatusCMSMaxHTMLBytes]
+	if len(rawHTML) > statusCMSMaxHTMLBytes {
+		rawHTML = rawHTML[:statusCMSMaxHTMLBytes]
 	}
 	cleaned := stripScriptsStylesNoscriptDeclHTML(rawHTML)
-	doc := ParseHTMLDoc(cleaned, wave2bStatusCMSMaxHTMLBytes)
+	doc := ParseHTMLDoc(cleaned, statusCMSMaxHTMLBytes)
 	features := doc.Select(".feature", 40)
 	if len(features) == 0 {
 		return nil, false
@@ -55,7 +55,7 @@ func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(fr
 			fTitle = SanitizeSchemaPlainField(dtAttr, 240)
 		}
 		if fTitle == "" {
-			fTitle = SanitizeSchemaPlainField(firstNonEmptyWave2a(
+			fTitle = SanitizeSchemaPlainField(firstNonEmpty(
 				f.Text(".featureTitle a"),
 				f.Text(".featureTitle"),
 			), 240)
@@ -65,7 +65,7 @@ func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(fr
 		if contentEl != nil {
 			cHTML := serializeHTMLNodeExcluding(contentEl, map[string]bool{"script": true, "style": true}, nil)
 			var cLinks []string
-			bodyMD, cLinks = wave2aHTMLToMD(cHTML, origURL, htmlToMD)
+			bodyMD, cLinks = convertHTMLFragment(cHTML, origURL, htmlToMD)
 			for _, lk := range cLinks {
 				appendCommunityLink(&links, seenLinks, lk, origURL)
 			}
@@ -77,7 +77,7 @@ func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(fr
 			fTitle = "Changelog Update"
 		}
 		total++
-		if len(recs) >= wave2bStatusCMSMaxRecords {
+		if len(recs) >= statusCMSMaxRecords {
 			continue
 		}
 		cat := SanitizeSchemaPlainField(f.Text(".featureDate .category"), 64)
@@ -124,16 +124,16 @@ func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(fr
 	if len(recs) == 0 {
 		return nil, false
 	}
-	title := firstNonEmptyWave2a(ExtractSlugTitleFromURL(origURL), "Beamer Changelog")
+	title := firstNonEmpty(ExtractSlugTitleFromURL(origURL), "Beamer Changelog")
 	md := "# " + escapeMarkdownBracketsOnlyGo(title) + "\n\n" + strings.Join(blocks, "\n\n")
 	docOut := &DeclarativeFormattedDoc{
 		Title:     title,
 		Markdown:  md,
 		Links:     links,
 		Records:   recs,
-		Total:     wave2aIntPtr(total),
-		Returned:  wave2aIntPtr(len(recs)),
-		Truncated: wave2aBoolPtr(total > len(recs)),
+		Total:     newInt(total),
+		Returned:  newInt(len(recs)),
+		Truncated: newBool(total > len(recs)),
 	}
 	if total > len(recs) {
 		docOut.NextCursor = strconv.Itoa(len(recs))

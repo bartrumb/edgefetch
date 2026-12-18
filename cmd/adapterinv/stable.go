@@ -29,8 +29,8 @@ func stableInventoryView(rep *InventoryReport) *InventoryReport {
 	s := rep.Summary
 	s.ExtractPackageStats = PackageCodeStats{}
 	s.CatalogPackageStats = PackageCodeStats{}
-	s.WaveFilesStats = WaveCodeStats{}
-	s.WaveGuardHelperTotalLOC = 0
+	s.ModeFilesStats = ModeCodeStats{}
+	s.GuardHelperTotalLOC = 0
 	s.TotalRemovableLoc = 0
 	s.HelperIslandRemovableLoc = 0
 	s.FormatterRemovableLoc = 0
@@ -42,10 +42,10 @@ func stableInventoryView(rep *InventoryReport) *InventoryReport {
 		out.EntryPoints[i] = ep
 	}
 
-	out.WaveGuardRegexDiffs = make([]WaveGuardRoleDiff, len(rep.WaveGuardRegexDiffs))
-	for i, g := range rep.WaveGuardRegexDiffs {
+	out.GuardRegexDiffs = make([]GuardRoleDiff, len(rep.GuardRegexDiffs))
+	for i, g := range rep.GuardRegexDiffs {
 		g.TotalLOC, g.RemovableLOC = 0, 0
-		variants := make([]WaveGuardVariantDiff, len(g.DeltaTokensByVariant))
+		variants := make([]GuardVariantDiff, len(g.DeltaTokensByVariant))
 		for j, v := range g.DeltaTokensByVariant {
 			occs := make([]string, len(v.Occurrences))
 			for k, o := range v.Occurrences {
@@ -55,7 +55,7 @@ func stableInventoryView(rep *InventoryReport) *InventoryReport {
 			variants[j] = v
 		}
 		g.DeltaTokensByVariant = variants
-		out.WaveGuardRegexDiffs[i] = g
+		out.GuardRegexDiffs[i] = g
 	}
 
 	out.DuplicateClusters = make([]DuplicateCluster, len(rep.DuplicateClusters))

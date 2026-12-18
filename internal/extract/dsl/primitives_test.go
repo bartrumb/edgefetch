@@ -722,7 +722,7 @@ func TestStage3UnconditionalSanitizerGate(t *testing.T) {
 	}
 }
 
-func TestPhase23BoundedParityOptions(t *testing.T) {
+func TestBoundedParityOptions(t *testing.T) {
 	emptyCell := ""
 	segIdx := 2
 	defTotal := 1

@@ -8,18 +8,18 @@ import (
 )
 
 const (
-	wave3TradeMaxHTMLBytes   = 2 * 1024 * 1024
-	wave3TradeMaxJSONBytes   = maxSiteJSONBytes
-	wave3TradeMaxTextBytes   = 4 * 1024 * 1024
-	wave3TradeMaxRecords     = 25
-	wave3TradeMaxOFACRecords = 25
+	tradeMaxHTMLBytes   = 2 * 1024 * 1024
+	tradeMaxJSONBytes   = maxSiteJSONBytes
+	tradeMaxTextBytes   = 4 * 1024 * 1024
+	tradeMaxRecords     = 25
+	tradeMaxOFACRecords = 25
 )
 
-var wave3TradeFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3TradeMaxRecords}
+var tradeFinalizeOpts = finalizeDocOpts{MaxRecords: tradeMaxRecords}
 
-// wave3TradeDSLV2HTMLModes maps every Category J Trade, Tariffs & Sanctions HTML mode migrated to its adapter's
+// tradeDSLV2HTMLModes maps every Category J Trade, Tariffs & Sanctions HTML mode migrated to its adapter's
 // `mode: dsl_v2` htmlRoute (DSL v2 batch 43).
-var wave3TradeDSLV2HTMLModes = map[string]string{
+var tradeDSLV2HTMLModes = map[string]string{
 	"usitc_hts_html":               "usitc-hts",
 	"cbp_cross_html":               "cbp-cross-rulings",
 	"census_foreign_trade_html":    "census-foreign-trade",
@@ -30,12 +30,12 @@ var wave3TradeDSLV2HTMLModes = map[string]string{
 	"import_alerts_fda_aphis_html": "import-alerts-aphis-fda",
 }
 
-func registerBuiltinHTMLModesWave3Trade() {
-	registerDSLV2DispatchHTMLModes(wave3TradeDSLV2HTMLModes)
+func registerBuiltinHTMLModesTrade() {
+	registerDSLV2DispatchHTMLModes(tradeDSLV2HTMLModes)
 }
 
-// IsWave3TradeJSONMode reports whether mode is handled by Category J JSON formatters (#271, #272, #275).
-func IsWave3TradeJSONMode(mode string) bool {
+// IsTradeJSONMode reports whether mode is handled by Category J JSON formatters (#271, #272, #275).
+func IsTradeJSONMode(mode string) bool {
 	switch mode {
 	case "usitc_hts_json",
 		"cbp_cross_json",
@@ -46,14 +46,14 @@ func IsWave3TradeJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3TradeTextMode reports whether mode is handled by Category J XML/text formatters (#276).
-func IsWave3TradeTextMode(mode string) bool {
+// IsTradeTextMode reports whether mode is handled by Category J XML/text formatters (#276).
+func IsTradeTextMode(mode string) bool {
 	return mode == "ofac_sdn_xml"
 }
 
-// FormatWave3TradeJSONDoc formats a Category J JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3TradeJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3TradeJSONMode(mode) || len(raw) == 0 || len(raw) > wave3TradeMaxJSONBytes {
+// FormatTradeJSONDoc formats a Category J JSON twin payload into DeclarativeFormattedDoc.
+func FormatTradeJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsTradeJSONMode(mode) || len(raw) == 0 || len(raw) > tradeMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -76,31 +76,31 @@ func FormatWave3TradeJSONDoc(mode string, raw []byte, params map[string]string, 
 	}
 }
 
-// FormatWave3TradeTextDoc formats a Category J XML/text twin payload (`ofac_sdn_xml`).
-func FormatWave3TradeTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3TradeTextMode(mode) || len(rawBody) == 0 {
+// FormatTradeTextDoc formats a Category J XML/text twin payload (`ofac_sdn_xml`).
+func FormatTradeTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsTradeTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
-	if len(rawBody) > wave3TradeMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3TradeMaxTextBytes)
+	if len(rawBody) > tradeMaxTextBytes {
+		rawBody = truncateUTF8SafeFullDocGo(rawBody, tradeMaxTextBytes)
 	}
 
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
 	case "ofac_sdn_xml":
-		doc, handled = wave3TradeFormatOFACSDNXML(rawBody, origURL)
+		doc, handled = tradeFormatOFACSDNXML(rawBody, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave3TradeFinalizeOpts), true
+	return commonFinalizeDoc(doc, tradeFinalizeOpts), true
 }
 
-func wave3TradeIntPtr(n int) *int    { return &n }
-func wave3TradeBoolPtr(b bool) *bool { return &b }
+func tradeIntPtr(n int) *int    { return &n }
+func tradeBoolPtr(b bool) *bool { return &b }
 
-func wave3TradeFirstNonEmpty(vals ...string) string {
+func tradeFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
@@ -109,12 +109,12 @@ func wave3TradeFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave3TradeNormalizeDate(raw string) string {
+func tradeNormalizeDate(raw string) string {
 	s := SanitizeSchemaPlainField(raw, 48)
 	if s == "" {
 		return ""
 	}
-	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+	if mm, dd, yyyy, _, ok := commonParseUSSlashDate(s, false); ok {
 		mo, _ := strconv.Atoi(mm)
 		da, _ := strconv.Atoi(dd)
 		if mo >= 1 && mo <= 12 && da >= 1 && da <= 31 {
@@ -187,7 +187,7 @@ func indexOFACSDNCloseGo(s string) int {
 	return -1
 }
 
-func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	probe := rawBody
 	if len(probe) > 8192 {
 		probe = probe[:8192]
@@ -215,8 +215,8 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 	pubDate := ""
 	declaredTotal := 0
 	if pubInfo != "" {
-		pubDate = wave3TradeNormalizeDate(waveCommonCleanText(extractXMLTagTextGo(pubInfo, "Publish_Date")))
-		if rcStr := waveCommonCleanText(extractXMLTagTextGo(pubInfo, "Record_Count")); rcStr != "" {
+		pubDate = tradeNormalizeDate(commonCleanText(extractXMLTagTextGo(pubInfo, "Publish_Date")))
+		if rcStr := commonCleanText(extractXMLTagTextGo(pubInfo, "Record_Count")); rcStr != "" {
 			if rc, err := strconv.Atoi(rcStr); err == nil && rc > 0 {
 				declaredTotal = rc
 			}
@@ -228,7 +228,7 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 	var recs []map[string]any
 	var rows [][]string
 	truncatedTail := false
-	for len(recs) < wave3TradeMaxOFACRecords && pos < len(rawBody) {
+	for len(recs) < tradeMaxOFACRecords && pos < len(rawBody) {
 		relOpen := indexOFACSDNOpenGo(rawBody[pos:])
 		if relOpen < 0 {
 			break
@@ -259,11 +259,11 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 		entryXML := rawBody[bodyStart : bodyStart+closeRel]
 		pos = bodyStart + closeRel + len("</sdnEntry>")
 
-		uid := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(entryXML, "uid")), 32)
-		firstName := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(entryXML, "firstName")), 120)
-		lastName := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(entryXML, "lastName")), 160)
+		uid := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "uid")), 32)
+		firstName := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "firstName")), 120)
+		lastName := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "lastName")), 160)
 		fullName := strings.TrimSpace(strings.TrimSpace(firstName + " " + lastName))
-		sdnType := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(entryXML, "sdnType")), 48)
+		sdnType := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "sdnType")), 48)
 		if fullName == "" && uid == "" {
 			continue
 		}
@@ -272,7 +272,7 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 		seenProg := make(map[string]bool)
 		if progList, _, okP := findLinearElementInnerGo(entryXML, "programlist", 0); okP {
 			for _, pInner := range findAllLinearElementInnersGo(progList, "program", 8) {
-				p := SanitizeSchemaPlainField(waveCommonCleanText(pInner), 48)
+				p := SanitizeSchemaPlainField(commonCleanText(pInner), 48)
 				if p != "" && !seenProg[p] {
 					seenProg[p] = true
 					programs = append(programs, p)
@@ -283,8 +283,8 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 		var akas []string
 		if akaList, _, okA := findLinearElementInnerGo(entryXML, "akalist", 0); okA {
 			for _, aInner := range findAllLinearElementInnersGo(akaList, "aka", 4) {
-				af := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(aInner, "firstName")), 80)
-				al := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(aInner, "lastName")), 100)
+				af := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(aInner, "firstName")), 80)
+				al := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(aInner, "lastName")), 100)
 				aName := strings.TrimSpace(strings.TrimSpace(af + " " + al))
 				if aName != "" {
 					akas = append(akas, aName)
@@ -296,7 +296,7 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 		seenCountry := make(map[string]bool)
 		if addrList, _, okAddr := findLinearElementInnerGo(entryXML, "addresslist", 0); okAddr {
 			for _, addrInner := range findAllLinearElementInnersGo(addrList, "address", 4) {
-				country := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(addrInner, "country")), 64)
+				country := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(addrInner, "country")), 64)
 				if country != "" && !seenCountry[country] {
 					seenCountry[country] = true
 					countries = append(countries, country)
@@ -323,11 +323,11 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 		}
 		recs = append(recs, rec)
 		rows = append(rows, []string{
-			wave3TradeFirstNonEmpty(uid, "-"),
-			wave3TradeFirstNonEmpty(fullName, "-"),
-			wave3TradeFirstNonEmpty(sdnType, "-"),
-			wave3TradeFirstNonEmpty(strings.Join(programs, ", "), "-"),
-			wave3TradeFirstNonEmpty(strings.Join(countries, ", "), "-"),
+			tradeFirstNonEmpty(uid, "-"),
+			tradeFirstNonEmpty(fullName, "-"),
+			tradeFirstNonEmpty(sdnType, "-"),
+			tradeFirstNonEmpty(strings.Join(programs, ", "), "-"),
+			tradeFirstNonEmpty(strings.Join(countries, ", "), "-"),
 		})
 	}
 
@@ -369,9 +369,9 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 		Markdown:  strings.Join(blocks, "\n\n"),
 		Links:     []string{origURL},
 		Records:   recs,
-		Total:     wave3TradeIntPtr(totalCount),
-		Returned:  wave3TradeIntPtr(len(recs)),
-		Truncated: wave3TradeBoolPtr(truncated),
+		Total:     tradeIntPtr(totalCount),
+		Returned:  tradeIntPtr(len(recs)),
+		Truncated: tradeBoolPtr(truncated),
 	}
 	if truncated {
 		doc.NextCursor = strconv.Itoa(len(recs))

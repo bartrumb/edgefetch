@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func assertCleanStage3Document(t *testing.T, label string, doc *Document) {
+func assertSanitizedDocument(t *testing.T, label string, doc *Document) {
 	t.Helper()
 	if doc == nil {
 		t.Fatalf("%s: nil Document", label)
@@ -72,11 +72,11 @@ func assertCleanStage3Document(t *testing.T, label string, doc *Document) {
 	}
 }
 
-// TestUnconditionalStage3SanitizerAcrossAllRouteShapes verifies that Stage 3 sanitization runs
+// TestSanitizerRunsOnAllRouteShapes verifies that Stage 3 sanitization runs
 // unconditionally across every Stage 1 route shape (JSON twin, HTML DOM, JSON-LD, SSR hydration, XML)
 // against javascript: links, <script> tags, Markdown link injection, zero-width & bidi controls,
 // and extremely long (120 KiB) lines, even when SanitizerHooks is nil or uses no-op callbacks.
-func TestUnconditionalStage3SanitizerAcrossAllRouteShapes(t *testing.T) {
+func TestSanitizerRunsOnAllRouteShapes(t *testing.T) {
 	longLine120K := strings.Repeat("LongSegment_", 10_000) // 120,000 bytes
 	adversarialTitle := "Prod\u200BTitle\u202Egpj.exe <script>alert(1)</script> [click](javascript:alert(1))"
 	adversarialSummary := "Summary ](javascript:alert(2)) [inject](data:text/html,<script>x</script>) <img src=x onerror=alert(3)> \u2066BIDI\u2069 \U000E0061\x07 " + longLine120K
@@ -294,7 +294,7 @@ func TestUnconditionalStage3SanitizerAcrossAllRouteShapes(t *testing.T) {
 				if !ok || doc == nil {
 					t.Fatalf("%s (%s): expected Execute to succeed", sh.name, hookMode.label)
 				}
-				assertCleanStage3Document(t, sh.name+"_"+hookMode.label, doc)
+				assertSanitizedDocument(t, sh.name+"_"+hookMode.label, doc)
 			})
 		}
 	}

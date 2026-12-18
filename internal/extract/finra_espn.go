@@ -1,11 +1,11 @@
 package extract
 
 const (
-	wave2UpgradedMaxJSONBytes = maxSiteJSONBytes
+	finraESPNMaxJSONBytes = maxSiteJSONBytes
 )
 
-// IsWave2UpgradedJSONMode reports whether mode is handled by the upgraded Wave 2 JSON formatters (`finra_brokercheck_json`, `ncaa_espn_json`).
-func IsWave2UpgradedJSONMode(mode string) bool {
+// IsFinraESPNJSONMode reports whether mode is handled by the upgraded Wave 2 JSON formatters (`finra_brokercheck_json`, `ncaa_espn_json`).
+func IsFinraESPNJSONMode(mode string) bool {
 	switch mode {
 	case "finra_brokercheck_json", "ncaa_espn_json":
 		return true
@@ -14,9 +14,9 @@ func IsWave2UpgradedJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2UpgradedJSONDoc formats a JSON twin payload for `finra_brokercheck_json` or `ncaa_espn_json`.
-func FormatWave2UpgradedJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2UpgradedJSONMode(mode) || len(raw) == 0 || len(raw) > wave2UpgradedMaxJSONBytes {
+// FormatFinraESPNJSONDoc formats a JSON twin payload for `finra_brokercheck_json` or `ncaa_espn_json`.
+func FormatFinraESPNJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsFinraESPNJSONMode(mode) || len(raw) == 0 || len(raw) > finraESPNMaxJSONBytes {
 		return nil, false
 	}
 	if mode == "ncaa_espn_json" {

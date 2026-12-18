@@ -1709,7 +1709,7 @@ func TestExecuteCallWithTraceBrowserRenderAndBotAuthSpans(t *testing.T) {
 	})
 }
 
-func TestR6RedactAll30VectorsLinearSpeed429HoldCapAndRobotsPathNorm(t *testing.T) {
+func TestRedactAll30VectorsLinearSpeed429HoldCapAndRobotsPathNorm(t *testing.T) {
 	uerr := func(raw string) string { return (&url.Error{Op: "Get", URL: raw, Err: io.EOF}).Error() }
 	jsonWrap := func(s string) string {
 		b, _ := json.Marshal(map[string]string{"problem": s})
@@ -1819,7 +1819,7 @@ func TestR6RedactAll30VectorsLinearSpeed429HoldCapAndRobotsPathNorm(t *testing.T
 	}
 }
 
-func TestR7HTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
+func TestHTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
 	var payHits, rateHits atomic.Int32
 	oversized := strings.Repeat("P", 16384)
 	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1869,7 +1869,7 @@ func TestR7HTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
 	}
 }
 
-func TestV271NXDOMAINNotFound404AndSSRFBlockedMetadata(t *testing.T) {
+func TestNXDOMAINNotFound404AndSSRFBlockedMetadata(t *testing.T) {
 	// 1. NXDOMAIN on /robots.txt AND direct page fetch -> OutcomeDNSNotFound ("dns_not_found"),
 	//    Status 0, Problem "domain does not exist (DNS NXDOMAIN)", zero 127.0.0.11:53 leak, zero retries!
 	var nxDials, timeoutDials atomic.Int32

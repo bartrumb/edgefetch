@@ -2,9 +2,9 @@ package extract
 
 import "testing"
 
-// TestBatch45HTMLRoutesRejectUnrelatedLivePages covers live pages the batch 45 routes must decline. They are not fixture
+// TestHTMLRoutesRejectUnrelatedLivePages covers live pages the batch 45 routes must decline. They are not fixture
 // negativeCases because those also assert that the whole page is dead, while these pages are live but not the adapter's.
-func TestBatch45HTMLRoutesRejectUnrelatedLivePages(t *testing.T) {
+func TestHTMLRoutesRejectUnrelatedLivePages(t *testing.T) {
 	cases := []struct{ adapter, name, url, html string }{
 		{`company-newsrooms`, `unrelated-article`, `https://blog.example.org/post`, `<!doctype html><html><head><title>Editorial on precision</title><script type="application/ld+json">{"@type":"Article","headline":"Making a precision tool"}</script></head><body><article><h1>Making a precision tool</h1></article></body></html>`},
 		{`used-bikes-shopify`, `upway-js-404-path`, `https://upway.co/products/specialized-turbo-vado-4.js`, `<!doctype html><html><head><title>2023 Specialized Turbo Vado 4.0 | Upway</title></head><body data-upway-hydrogen=""><h1>Electric Bikes for Sale</h1></body></html>`},

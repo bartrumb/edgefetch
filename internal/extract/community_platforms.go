@@ -5,13 +5,13 @@ import (
 )
 
 const (
-	wave3CommMaxHTMLBytes = 2 * 1024 * 1024
-	wave3CommMaxJSONBytes = maxSiteJSONBytes
+	communityMaxHTMLBytes = 2 * 1024 * 1024
+	communityMaxJSONBytes = maxSiteJSONBytes
 )
 
-// wave3CommunityDSLV2HTMLModes maps every Category E Community HTML mode migrated to its adapter's
+// communityDSLV2HTMLModes maps every Category E Community HTML mode migrated to its adapter's
 // `mode: dsl_v2` htmlRoute (DSL v2 batch 43).
-var wave3CommunityDSLV2HTMLModes = map[string]string{
+var communityDSLV2HTMLModes = map[string]string{
 	"wild_apricot_html":       "wild-apricot",
 	"association_ams_html":    "association-ams-pack",
 	"bikereg_usacycling_html": "bikereg-usacycling",
@@ -19,12 +19,12 @@ var wave3CommunityDSLV2HTMLModes = map[string]string{
 	"fediverse_pack_html":     "fediverse-pack",
 }
 
-func registerBuiltinHTMLModesWave3Community() {
-	registerDSLV2DispatchHTMLModes(wave3CommunityDSLV2HTMLModes)
+func registerBuiltinHTMLModesCommunity() {
+	registerDSLV2DispatchHTMLModes(communityDSLV2HTMLModes)
 }
 
-// IsWave3CommunityJSONMode reports whether mode is handled by Category E Community JSON formatters (#245-#250).
-func IsWave3CommunityJSONMode(mode string) bool {
+// IsCommunityJSONMode reports whether mode is handled by Category E Community JSON formatters (#245-#250).
+func IsCommunityJSONMode(mode string) bool {
 	switch mode {
 	case "runsignup_json",
 		"bikereg_json",
@@ -36,9 +36,9 @@ func IsWave3CommunityJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave3CommunityJSONDoc formats a Category E Community JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3CommunityJSONMode(mode) || len(raw) == 0 || len(raw) > wave3CommMaxJSONBytes {
+// FormatCommunityJSONDoc formats a Category E Community JSON twin payload into DeclarativeFormattedDoc.
+func FormatCommunityJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsCommunityJSONMode(mode) || len(raw) == 0 || len(raw) > communityMaxJSONBytes {
 		return nil, false
 	}
 	payload := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))

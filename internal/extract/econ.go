@@ -4,9 +4,9 @@ import (
 	"strings"
 )
 
-const wave2cEconMaxJSONBytes = maxSiteJSONBytes
+const econMaxJSONBytes = maxSiteJSONBytes
 
-var wave2cEconDSLV2HTMLModes = map[string]string{
+var econDSLV2HTMLModes = map[string]string{
 	"fred_html":              "fred",
 	"bls_html":               "bls",
 	"bea_html":               "bea",
@@ -17,8 +17,8 @@ var wave2cEconDSLV2HTMLModes = map[string]string{
 	"nces_ipeds_html":        "nces-ipeds",
 }
 
-// IsWave2cEconJSONMode reports whether mode is handled by the Category K Economy & Statistics JSON formatter.
-func IsWave2cEconJSONMode(mode string) bool {
+// IsEconJSONMode reports whether mode is handled by the Category K Economy & Statistics JSON formatter.
+func IsEconJSONMode(mode string) bool {
 	switch mode {
 	case "bls_json", "census_json", "eia_json", "usda_fdc_json", "usda_nass_json":
 		return true
@@ -27,14 +27,14 @@ func IsWave2cEconJSONMode(mode string) bool {
 	}
 }
 
-// IsWave2cEconHTMLMode reports whether mode is handled by the Category K Economy & Statistics HTML extractor.
-func IsWave2cEconHTMLMode(mode string) bool {
-	_, ok := wave2cEconDSLV2HTMLModes[mode]
+// IsEconHTMLMode reports whether mode is handled by the Category K Economy & Statistics HTML extractor.
+func IsEconHTMLMode(mode string) bool {
+	_, ok := econDSLV2HTMLModes[mode]
 	return ok
 }
 
-func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2cEconJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cEconMaxJSONBytes {
+func econFormatJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsEconJSONMode(mode) || len(raw) == 0 || len(raw) > econMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := strings.TrimSpace(string(raw))
@@ -56,8 +56,8 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 	return nil, false
 }
 
-func wave2cEconRunHTMLResult(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2cEconDSLV2HTMLModes[mode]
+func econRunHTMLResult(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := econDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}

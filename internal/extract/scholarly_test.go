@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-func wave3ScholarlyDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
+func scholarlyDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	t.Helper()
 	var doc DeclarativeFormattedDoc
 	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
@@ -19,7 +19,7 @@ func wave3ScholarlyDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc 
 	return &doc
 }
 
-func wave3ScholarlyResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+func scholarlyResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
 	t.Helper()
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -30,7 +30,7 @@ func wave3ScholarlyResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, 
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
+func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	catLIDs := []string{
 		"semantic-scholar",
 		"unpaywall",
@@ -109,7 +109,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #301 semantic-scholar
 	s2 := byID["semantic-scholar"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, s2, "https://www.semanticscholar.org/paper/Attention-is-All-you-Need-Vaswani-Shazeer/204e3073870fae3d05bcbc2f6a8e263d9b72e776"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, s2, "https://www.semanticscholar.org/paper/Attention-is-All-you-Need-Vaswani-Shazeer/204e3073870fae3d05bcbc2f6a8e263d9b72e776"); !ok ||
 		tm.route.DSLV2 == nil ||
 		!strings.HasPrefix(tm.FetchURL, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776") {
 		t.Fatalf("semantic-scholar paper twin failed: ok=%v tm=%+v", ok, tm)
@@ -121,7 +121,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		"https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2",
 		"https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=personal.user@gmail.com",
 	} {
-		tm, ok := wave3ScholarlyResolveManifest(t, upw, u)
+		tm, ok := scholarlyResolveManifest(t, upw, u)
 		if !ok || tm.route.DSLV2 == nil {
 			t.Fatalf("unpaywall resolve failed for %s: ok=%v tm=%+v", u, ok, tm)
 		}
@@ -132,7 +132,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #303 core-ac: auth_mode=key
 	core := byID["core-ac"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, core, "https://core.ac.uk/works/11689643"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, core, "https://core.ac.uk/works/11689643"); !ok ||
 		tm.route.Twin.AuthMode != "key" ||
 		tm.FetchURL != "https://api.core.ac.uk/v3/works/11689643" {
 		t.Fatalf("core-ac work twin failed: ok=%v tm=%+v", ok, tm)
@@ -140,42 +140,42 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #304 orcid
 	orc := byID["orcid"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, orc, "https://orcid.org/0000-0002-1825-0097"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, orc, "https://orcid.org/0000-0002-1825-0097"); !ok ||
 		tm.FetchURL != "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record" {
 		t.Fatalf("orcid twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #305 ror
 	ror := byID["ror"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, ror, "https://ror.org/03yrm5c26"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, ror, "https://ror.org/03yrm5c26"); !ok ||
 		tm.FetchURL != "https://api.ror.org/v2/organizations/03yrm5c26" {
 		t.Fatalf("ror twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #306 dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 P12 tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
 	dblp := byID["dblp"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
+	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Spec().Source.Kind != "xml" {
+	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Spec().Source.Kind != "xml" {
 		t.Fatalf("dblp xml route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"); ok || tm != nil {
+	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"); ok || tm != nil {
 		t.Fatalf("dblp .html must NOT upgrade to /rec/*.xml (robots.txt disallowed): %+v", tm)
 	}
 
 	// #307 biorxiv-medrxiv: Rule 7 — www.medrxiv.org MUST NOT twin-fetch api.biorxiv.org
 	bio := byID["biorxiv-medrxiv"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"); !ok || tm.route.DSLV2 == nil {
+	if tm, ok := scholarlyResolveManifest(t, bio, "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("biorxiv-medrxiv direct API failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1"); ok || tm != nil {
+	if tm, ok := scholarlyResolveManifest(t, bio, "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1"); ok || tm != nil {
 		t.Fatalf("Rule 7 violation: www.medrxiv.org must route via htmlRoutes, not twin-fetch api.biorxiv.org: %+v", tm)
 	}
 
 	// #308 nasa-ads: auth_mode=key
 	ads := byID["nasa-ads"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, ads, "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, ads, "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract"); !ok ||
 		tm.route.Twin.AuthMode != "key" ||
 		!strings.HasPrefix(tm.FetchURL, "https://api.adsabs.harvard.edu/v1/search/query") {
 		t.Fatalf("nasa-ads twin failed: ok=%v tm=%+v", ok, tm)
@@ -183,7 +183,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #309 nih-reporter: POST twin
 	nih := byID["nih-reporter"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, nih, "https://reporter.nih.gov/project-details/10476325"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, nih, "https://reporter.nih.gov/project-details/10476325"); !ok ||
 		tm.Method != "POST" ||
 		tm.ContentType != "application/json" ||
 		!strings.Contains(tm.RequestBody, "10476325") {
@@ -192,27 +192,27 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #310 nsf-awards
 	nsf := byID["nsf-awards"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, nsf, "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, nsf, "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346"); !ok ||
 		tm.FetchURL != "https://api.nsf.gov/services/v1/awards/2535346.json" {
 		t.Fatalf("nsf-awards twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #311 doe-osti
 	osti := byID["doe-osti"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, osti, "https://www.osti.gov/biblio/1800000"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, osti, "https://www.osti.gov/biblio/1800000"); !ok ||
 		tm.FetchURL != "https://www.osti.gov/api/v1/records/1800000" {
 		t.Fatalf("doe-osti twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #312 research-repo-pack: Zenodo /records & OSF HTML must NOT upgrade to API; Figshare upgrades to api.figshare.com
 	repo := byID["research-repo-pack"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, repo, "https://zenodo.org/records/24485086"); ok || tm != nil {
+	if tm, ok := scholarlyResolveManifest(t, repo, "https://zenodo.org/records/24485086"); ok || tm != nil {
 		t.Fatalf("zenodo.org/records must NOT upgrade to /api/records (robots.txt Disallow: /api): %+v", tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, repo, "https://osf.io/k7thf/"); ok || tm != nil {
+	if tm, ok := scholarlyResolveManifest(t, repo, "https://osf.io/k7thf/"); ok || tm != nil {
 		t.Fatalf("osf.io must NOT upgrade to api.osf.io (robots.txt Disallow: /): %+v", tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, repo, "https://figshare.com/articles/dataset/Global_Climate/35148283"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, repo, "https://figshare.com/articles/dataset/Global_Climate/35148283"); !ok ||
 		tm.FetchURL != "https://api.figshare.com/v2/articles/35148283" {
 		t.Fatalf("figshare article twin failed: ok=%v tm=%+v", ok, tm)
 	}
@@ -222,60 +222,60 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	if _, claimedDOI := claimedDomains["doi.org"]; claimedDOI {
 		t.Fatalf("datacite must NOT claim doi.org")
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, dc, "https://commons.datacite.org/doi.org/10.5281/zenodo.24485086"); !ok ||
+	if tm, ok := scholarlyResolveManifest(t, dc, "https://commons.datacite.org/doi.org/10.5281/zenodo.24485086"); !ok ||
 		tm.FetchURL != "https://api.datacite.org/dois/10.5281/zenodo.24485086" {
 		t.Fatalf("datacite commons twin failed: ok=%v tm=%+v", ok, tm)
 	}
 }
 
-func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
+func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 	// #301 semantic_scholar_json
-	s2Raw, ok := FormatWave3ScholarlyJSONMode("semantic_scholar_json", []byte(`{"paperId":"204e3073870fae3d05bcbc2f6a8e263d9b72e776","title":"Attention Is All You Need","year":2017,"venue":"NeurIPS","citationCount":95000,"externalIds":{"DOI":"10.48550/arXiv.1706.03762"},"openAccessPdf":{"url":"https://arxiv.org/pdf/1706.03762.pdf"},"authors":[{"name":"Author Example"}],"abstract":"Transformer sequence transduction."}`), nil, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776")
+	s2Raw, ok := FormatScholarlyJSONMode("semantic_scholar_json", []byte(`{"paperId":"204e3073870fae3d05bcbc2f6a8e263d9b72e776","title":"Attention Is All You Need","year":2017,"venue":"NeurIPS","citationCount":95000,"externalIds":{"DOI":"10.48550/arXiv.1706.03762"},"openAccessPdf":{"url":"https://arxiv.org/pdf/1706.03762.pdf"},"authors":[{"name":"Author Example"}],"abstract":"Transformer sequence transduction."}`), nil, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776")
 	if !ok {
 		t.Fatalf("semantic_scholar_json failed")
 	}
-	s2Doc := wave3ScholarlyDecodeDoc(t, s2Raw)
+	s2Doc := scholarlyDecodeDoc(t, s2Raw)
 	if !strings.Contains(s2Doc.Markdown, "Author Example") || !strings.Contains(s2Doc.Markdown, "10.48550/arXiv.1706.03762") {
 		t.Fatalf("unexpected semantic_scholar_json output: %+v", s2Doc)
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("semantic_scholar_json", []byte(`{"error":"Paper not found"}`), nil, "https://api.semanticscholar.org/graph/v1/paper/bad"); neg {
+	if _, neg := FormatScholarlyJSONMode("semantic_scholar_json", []byte(`{"error":"Paper not found"}`), nil, "https://api.semanticscholar.org/graph/v1/paper/bad"); neg {
 		t.Fatalf("semantic_scholar_json must reject error")
 	}
 
 	// #302 unpaywall_json
-	upwRaw, ok := FormatWave3ScholarlyJSONMode("unpaywall_json", []byte(`{"doi":"10.1038/s41586-021-03819-2","title":"AlphaFold","is_oa":true,"oa_status":"hybrid","journal_name":"Nature","published_date":"2021-07-15","best_oa_location":{"url_for_pdf":"https://www.nature.com/articles/s41586-021-03819-2.pdf","license":"cc-by"},"z_authors":[{"given":"Author","family":"One"}]}`), nil, "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev")
+	upwRaw, ok := FormatScholarlyJSONMode("unpaywall_json", []byte(`{"doi":"10.1038/s41586-021-03819-2","title":"AlphaFold","is_oa":true,"oa_status":"hybrid","journal_name":"Nature","published_date":"2021-07-15","best_oa_location":{"url_for_pdf":"https://www.nature.com/articles/s41586-021-03819-2.pdf","license":"cc-by"},"z_authors":[{"given":"Author","family":"One"}]}`), nil, "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev")
 	if !ok {
 		t.Fatalf("unpaywall_json failed")
 	}
-	upwDoc := wave3ScholarlyDecodeDoc(t, upwRaw)
+	upwDoc := scholarlyDecodeDoc(t, upwRaw)
 	if !strings.Contains(upwDoc.Markdown, "hybrid") || !strings.Contains(upwDoc.Markdown, "Author One") {
 		t.Fatalf("unexpected unpaywall_json output: %+v", upwDoc)
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("unpaywall_json", []byte(`{"error":true,"HTTP_status_code":404}`), nil, "https://api.unpaywall.org/v2/10.9999/bad?email=bot@edgefetch.dev"); neg {
+	if _, neg := FormatScholarlyJSONMode("unpaywall_json", []byte(`{"error":true,"HTTP_status_code":404}`), nil, "https://api.unpaywall.org/v2/10.9999/bad?email=bot@edgefetch.dev"); neg {
 		t.Fatalf("unpaywall_json must reject 404")
 	}
 
 	// #303 core_ac_json
-	if _, ok := FormatWave3ScholarlyJSONMode("core_ac_json", []byte(`{"id":11689643,"title":"Solar Grid Study","doi":"10.1016/j.solener.2020.01.001","yearPublished":2020,"authors":[{"name":"Elena Vance"}]}`), nil, "https://api.core.ac.uk/v3/works/11689643"); !ok {
+	if _, ok := FormatScholarlyJSONMode("core_ac_json", []byte(`{"id":11689643,"title":"Solar Grid Study","doi":"10.1016/j.solener.2020.01.001","yearPublished":2020,"authors":[{"name":"Elena Vance"}]}`), nil, "https://api.core.ac.uk/v3/works/11689643"); !ok {
 		t.Fatalf("core_ac_json failed")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("core_ac_json", []byte(`{"results":[]}`), nil, "https://api.core.ac.uk/v3/search/works?q=none"); neg {
+	if _, neg := FormatScholarlyJSONMode("core_ac_json", []byte(`{"results":[]}`), nil, "https://api.core.ac.uk/v3/search/works?q=none"); neg {
 		t.Fatalf("core_ac_json must reject empty results")
 	}
 
 	// #304 orcid_json
-	if _, ok := FormatWave3ScholarlyJSONMode("orcid_json", []byte(`{"orcid-identifier":{"path":"0000-0002-1825-0097"},"person":{"name":{"credit-name":{"value":"Josiah Carberry"}}}}`), nil, "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record"); !ok {
+	if _, ok := FormatScholarlyJSONMode("orcid_json", []byte(`{"orcid-identifier":{"path":"0000-0002-1825-0097"},"person":{"name":{"credit-name":{"value":"Josiah Carberry"}}}}`), nil, "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record"); !ok {
 		t.Fatalf("orcid_json failed")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("orcid_json", []byte(`{"error-code":9016,"developer-message":"not found"}`), nil, "https://pub.orcid.org/v3.0/bad/record"); neg {
+	if _, neg := FormatScholarlyJSONMode("orcid_json", []byte(`{"error-code":9016,"developer-message":"not found"}`), nil, "https://pub.orcid.org/v3.0/bad/record"); neg {
 		t.Fatalf("orcid_json must reject error-code")
 	}
 
 	// #305 ror_json
-	if _, ok := FormatWave3ScholarlyJSONMode("ror_json", []byte(`{"id":"https://ror.org/03yrm5c26","status":"active","names":[{"types":["ror_display"],"value":"California Digital Library"}],"domains":["cdlib.org"]}`), nil, "https://api.ror.org/v2/organizations/03yrm5c26"); !ok {
+	if _, ok := FormatScholarlyJSONMode("ror_json", []byte(`{"id":"https://ror.org/03yrm5c26","status":"active","names":[{"types":["ror_display"],"value":"California Digital Library"}],"domains":["cdlib.org"]}`), nil, "https://api.ror.org/v2/organizations/03yrm5c26"); !ok {
 		t.Fatalf("ror_json failed")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("ror_json", []byte(`{"errors":["not found"]}`), nil, "https://api.ror.org/v2/organizations/000000000"); neg {
+	if _, neg := FormatScholarlyJSONMode("ror_json", []byte(`{"errors":["not found"]}`), nil, "https://api.ror.org/v2/organizations/000000000"); neg {
 		t.Fatalf("ror_json must reject errors")
 	}
 
@@ -287,10 +287,10 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	if _, ok := dblpMatch.Format(`{"result":{"hits":{"@total":"1","hit":[{"info":{"title":"Attention Is All You Need","authors":{"author":[{"text":"Author Example"}]},"venue":"NIPS","year":"2017"}}]}}}`); !ok {
 		t.Fatalf("dblp DSL v2 failed")
 	}
-	if _, ok := FormatWave3ScholarlyTextMode("dblp_xml", `<?xml version="1.0"?><dblp><inproceedings key="conf/nips/VaswaniSPUJGKP17"><author>Author Example</author><title>Attention Is All You Need.</title><booktitle>NIPS</booktitle><year>2017</year></inproceedings></dblp>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok {
+	if _, ok := FormatScholarlyTextMode("dblp_xml", `<?xml version="1.0"?><dblp><inproceedings key="conf/nips/VaswaniSPUJGKP17"><author>Author Example</author><title>Attention Is All You Need.</title><booktitle>NIPS</booktitle><year>2017</year></inproceedings></dblp>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok {
 		t.Fatalf("dblp_xml failed")
 	}
-	if _, neg := FormatWave3ScholarlyTextMode("dblp_xml", `<html><head><title>Making sure you're not a bot!</title><script id="anubis_version">"v1.27.0"</script></head></html>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); neg {
+	if _, neg := FormatScholarlyTextMode("dblp_xml", `<html><head><title>Making sure you're not a bot!</title><script id="anubis_version">"v1.27.0"</script></head></html>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); neg {
 		t.Fatalf("dblp_xml must reject Anubis PoW HTML")
 	}
 
@@ -307,43 +307,43 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	}
 
 	// #308 nasa_ads_json
-	if _, ok := FormatWave3ScholarlyJSONMode("nasa_ads_json", []byte(`{"response":{"numFound":1,"docs":[{"bibcode":"2017arXiv170603762V","title":["Attention Is All You Need"],"author":["Example, Author"],"year":"2017","citation_count":95000}]}}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); !ok {
+	if _, ok := FormatScholarlyJSONMode("nasa_ads_json", []byte(`{"response":{"numFound":1,"docs":[{"bibcode":"2017arXiv170603762V","title":["Attention Is All You Need"],"author":["Example, Author"],"year":"2017","citation_count":95000}]}}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); !ok {
 		t.Fatalf("nasa_ads_json failed")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("nasa_ads_json", []byte(`{"message":"Missing \"Authorization\" in headers."}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); neg {
+	if _, neg := FormatScholarlyJSONMode("nasa_ads_json", []byte(`{"message":"Missing \"Authorization\" in headers."}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); neg {
 		t.Fatalf("nasa_ads_json must reject 401 unauthorized")
 	}
 
 	// #309 nih_reporter_json
-	if _, ok := FormatWave3ScholarlyJSONMode("nih_reporter_json", []byte(`{"meta":{"total":1},"results":[{"appl_id":10476325,"project_num":"5R01CA242003-04","project_title":"Cancer Biomarkers","award_amount":485000,"organization":{"org_name":"STANFORD UNIVERSITY"}}]}`), nil, "https://api.reporter.nih.gov/v2/projects/search"); !ok {
+	if _, ok := FormatScholarlyJSONMode("nih_reporter_json", []byte(`{"meta":{"total":1},"results":[{"appl_id":10476325,"project_num":"5R01CA242003-04","project_title":"Cancer Biomarkers","award_amount":485000,"organization":{"org_name":"STANFORD UNIVERSITY"}}]}`), nil, "https://api.reporter.nih.gov/v2/projects/search"); !ok {
 		t.Fatalf("nih_reporter_json failed")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("nih_reporter_json", []byte(`{"meta":{"total":0},"results":[]}`), nil, "https://api.reporter.nih.gov/v2/projects/search"); neg {
+	if _, neg := FormatScholarlyJSONMode("nih_reporter_json", []byte(`{"meta":{"total":0},"results":[]}`), nil, "https://api.reporter.nih.gov/v2/projects/search"); neg {
 		t.Fatalf("nih_reporter_json must reject empty results")
 	}
 
 	// #311 doe_osti_json (both array and single object!)
-	if _, ok := FormatWave3ScholarlyJSONMode("doe_osti_json", []byte(`[{"osti_id":"1800000","title":"Wigner Solid Melting","doi":"10.1103/physrevlett.125.036601","publication_date":"2020-07-14T00:00:00Z"}]`), nil, "https://www.osti.gov/api/v1/records/1800000"); !ok {
+	if _, ok := FormatScholarlyJSONMode("doe_osti_json", []byte(`[{"osti_id":"1800000","title":"Wigner Solid Melting","doi":"10.1103/physrevlett.125.036601","publication_date":"2020-07-14T00:00:00Z"}]`), nil, "https://www.osti.gov/api/v1/records/1800000"); !ok {
 		t.Fatalf("doe_osti_json root array failed")
 	}
-	if _, ok := FormatWave3ScholarlyJSONMode("doe_osti_json", []byte(`{"osti_id":"1800000","title":"Wigner Solid Melting","doi":"10.1103/physrevlett.125.036601"}`), nil, "https://www.osti.gov/api/v1/records/1800000"); !ok {
+	if _, ok := FormatScholarlyJSONMode("doe_osti_json", []byte(`{"osti_id":"1800000","title":"Wigner Solid Melting","doi":"10.1103/physrevlett.125.036601"}`), nil, "https://www.osti.gov/api/v1/records/1800000"); !ok {
 		t.Fatalf("doe_osti_json single object failed")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("doe_osti_json", []byte(`[]`), nil, "https://www.osti.gov/api/v1/records/0"); neg {
+	if _, neg := FormatScholarlyJSONMode("doe_osti_json", []byte(`[]`), nil, "https://www.osti.gov/api/v1/records/0"); neg {
 		t.Fatalf("doe_osti_json must reject empty array")
 	}
 
 	// #312 research_repo_pack_json (Zenodo, Figshare, Dryad, OSF)
-	if _, ok := FormatWave3ScholarlyJSONMode("research_repo_pack_json", []byte(`{"id":24485086,"doi":"10.5281/zenodo.24485086","metadata":{"title":"Zenodo Corpus","publication_date":"2025-01-10","creators":[{"name":"Doe, Jane"}]}}`), nil, "https://zenodo.org/api/records/24485086"); !ok {
+	if _, ok := FormatScholarlyJSONMode("research_repo_pack_json", []byte(`{"id":24485086,"doi":"10.5281/zenodo.24485086","metadata":{"title":"Zenodo Corpus","publication_date":"2025-01-10","creators":[{"name":"Doe, Jane"}]}}`), nil, "https://zenodo.org/api/records/24485086"); !ok {
 		t.Fatalf("research_repo_pack_json zenodo failed")
 	}
-	if _, ok := FormatWave3ScholarlyJSONMode("research_repo_pack_json", []byte(`{"id":35148283,"title":"Figshare Dataset","doi":"10.6084/m9.figshare.35148283","authors":[{"full_name":"Alice"}]}`), nil, "https://api.figshare.com/v2/articles/35148283"); !ok {
+	if _, ok := FormatScholarlyJSONMode("research_repo_pack_json", []byte(`{"id":35148283,"title":"Figshare Dataset","doi":"10.6084/m9.figshare.35148283","authors":[{"full_name":"Alice"}]}`), nil, "https://api.figshare.com/v2/articles/35148283"); !ok {
 		t.Fatalf("research_repo_pack_json figshare failed")
 	}
-	if _, ok := FormatWave3ScholarlyJSONMode("research_repo_pack_json", []byte(`{"id":99,"identifier":"doi:10.5061/dryad.7rh4625","title":"Dryad Ecological Data","publicationDate":"2024-03-01","storageSize":1024}`), nil, "https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625"); !ok {
+	if _, ok := FormatScholarlyJSONMode("research_repo_pack_json", []byte(`{"id":99,"identifier":"doi:10.5061/dryad.7rh4625","title":"Dryad Ecological Data","publicationDate":"2024-03-01","storageSize":1024}`), nil, "https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625"); !ok {
 		t.Fatalf("research_repo_pack_json dryad failed")
 	}
-	if _, ok := FormatWave3ScholarlyJSONMode("research_repo_pack_json", []byte(`{"data":{"id":"k7thf","type":"nodes","attributes":{"title":"OSF Preprint Project","description":"Open Science Framework study"}}}`), nil, "https://api.osf.io/v2/nodes/k7thf/"); !ok {
+	if _, ok := FormatScholarlyJSONMode("research_repo_pack_json", []byte(`{"data":{"id":"k7thf","type":"nodes","attributes":{"title":"OSF Preprint Project","description":"Open Science Framework study"}}}`), nil, "https://api.osf.io/v2/nodes/k7thf/"); !ok {
 		t.Fatalf("research_repo_pack_json osf failed")
 	}
 
@@ -360,7 +360,7 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 	}
 }
 
-func TestWave3ScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
+func TestScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
 	// Positive HTML checks (ssrn-nber via DSL v2)
 	start := time.Now()
 	nberHTML := `<!doctype html><html><head><title>Macroeconomic Effects | NBER</title><meta name="citation_title" content="Macroeconomic Effects"><meta name="citation_author" content="Alice Economist"><meta name="citation_publication_date" content="2022/04/25"><meta name="citation_doi" content="10.3386/w30000"><meta name="citation_technical_report_number" content="w30000"></head><body><main><h1>Macroeconomic Effects</h1><div class="page-header__intro"><p>We analyze supply chain bottlenecks and inflation dynamics across sectors.</p></div></main></body></html>`
@@ -376,12 +376,12 @@ func TestWave3ScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
 	}
 
 	zenodoHTML := `<!doctype html><html><head><title>Open Corpus | Zenodo</title><meta name="citation_title" content="Open Corpus"><meta name="citation_author" content="Jane Doe"><meta name="citation_doi" content="10.5281/zenodo.24485086"><meta name="citation_publication_date" content="2025-01-10"></head><body><main><h1>Open Corpus</h1><div id="description"><p>Curated open dataset for benchmark evaluation.</p></div></main></body></html>`
-	if out, zOK := RunWave3ScholarlyHTMLMode("research_repo_pack_html", zenodoHTML, "https://zenodo.org/records/24485086"); !zOK || !strings.Contains(out, "Zenodo") {
+	if out, zOK := RunScholarlyHTMLMode("research_repo_pack_html", zenodoHTML, "https://zenodo.org/records/24485086"); !zOK || !strings.Contains(out, "Zenodo") {
 		t.Fatalf("research_repo_pack_html Zenodo failed: ok=%v out=%s", zOK, out)
 	}
 
 	bioHTML := `<!doctype html><html><head><meta name="citation_title" content="Viral Genomics"><meta name="citation_author" content="Smith, A."><meta name="citation_doi" content="10.1101/2020.09.02.278911"></head><body><main><h1>Viral Genomics</h1><div class="pane-biorxiv-abstract"><p>Genomic surveillance reveals transmission clusters across regions.</p></div></main></body></html>`
-	if out, bOK := RunWave3ScholarlyHTMLMode("biorxiv_medrxiv_html", bioHTML, "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1"); !bOK || !strings.Contains(out, "10.1101/2020.09.02.278911") {
+	if out, bOK := RunScholarlyHTMLMode("biorxiv_medrxiv_html", bioHTML, "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1"); !bOK || !strings.Contains(out, "10.1101/2020.09.02.278911") {
 		t.Fatalf("biorxiv_medrxiv_html failed: ok=%v out=%s", bOK, out)
 	}
 
@@ -403,13 +403,13 @@ func TestWave3ScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
 	}
 
 	for _, nc := range negCases {
-		if out, negOK := RunWave3ScholarlyHTMLMode(nc.mode, nc.html, nc.url); negOK {
+		if out, negOK := RunScholarlyHTMLMode(nc.mode, nc.html, nc.url); negOK {
 			t.Fatalf("%s must reject negative shell for %s, got: %s", nc.mode, nc.url, out)
 		}
 	}
 }
 
-func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
+func TestScholarlyFixturesGoldenAndNegative(t *testing.T) {
 	catLIDs := []string{
 		"semantic-scholar",
 		"unpaywall",
@@ -468,7 +468,7 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 		}
 
 		if fx.Mode == "twin" {
-			tm, ok := wave3ScholarlyResolveManifest(t, m, fx.InputURL)
+			tm, ok := scholarlyResolveManifest(t, m, fx.InputURL)
 			if !ok {
 				t.Fatalf("%s: expected twin resolution for %s", id, fx.InputURL)
 			}
@@ -520,7 +520,7 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			}
 			trim := strings.TrimSpace(nc.Payload)
 			if strings.HasPrefix(trim, "{") || strings.HasPrefix(trim, "[") {
-				if tm, ok := wave3ScholarlyResolveManifest(t, m, ncURL); ok {
+				if tm, ok := scholarlyResolveManifest(t, m, ncURL); ok {
 					if _, negOK := tm.Format(nc.Payload); negOK {
 						t.Fatalf("%s:%s negative JSON unexpectedly succeeded", id, nc.Name)
 					}
@@ -534,15 +534,15 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 	}
 }
 
-func TestWave3ScholarlyUTF8SafeDescriptionTruncation(t *testing.T) {
+func TestScholarlyUTF8SafeDescriptionTruncation(t *testing.T) {
 	// Place a 3-byte UTF-8 rune ("—") straddling byte offset 260 (bytes 259..261).
 	abstract := strings.Repeat("a", 259) + "—" + strings.Repeat("b", 50)
 	payload := `{"paperId":"p1","title":"UTF-8 Abstract Paper","abstract":"` + abstract + `","year":2026,"authors":[{"name":"Ada Lovelace"}]}`
-	raw, ok := FormatWave3ScholarlyJSONMode("semantic_scholar_json", []byte(payload), nil, "https://api.semanticscholar.org/graph/v1/paper/p1")
+	raw, ok := FormatScholarlyJSONMode("semantic_scholar_json", []byte(payload), nil, "https://api.semanticscholar.org/graph/v1/paper/p1")
 	if !ok {
 		t.Fatalf("expected semantic_scholar_json to format UTF-8 abstract")
 	}
-	doc := wave3ScholarlyDecodeDoc(t, raw)
+	doc := scholarlyDecodeDoc(t, raw)
 	if !utf8.ValidString(doc.Description) || strings.ContainsRune(doc.Description, '\uFFFD') {
 		t.Fatalf("description contains invalid UTF-8 or replacement rune: %q", doc.Description)
 	}
@@ -551,7 +551,7 @@ func TestWave3ScholarlyUTF8SafeDescriptionTruncation(t *testing.T) {
 	}
 }
 
-func TestWave3ScholarlyDryadJSONLDRepoPack(t *testing.T) {
+func TestScholarlyDryadJSONLDRepoPack(t *testing.T) {
 	// #312 research-repo-pack Dryad page with @id DOI, []any description, and creator (no citation_* meta tags)
 	dryadHTML := `<!doctype html><html><head><title>Cenozoic marine diversification</title><meta property="og:title" content="Cenozoic marine diversification"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","@id":"https://doi.org/10.5061/dryad.7rh4625","url":"https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625","name":"Cenozoic marine diversification","description":["Over the Cenozoic, marine biodiversity shifted dramatically.","Includes fossil occurrence tables."],"creator":[{"@type":"Person","name":"Jane Paleontologist"},{"@type":"Person","givenName":"Alan","familyName":"Grant"}]}</script></head><body><h1>Cenozoic marine diversification</h1></body></html>`
 	declRes, okDecl := ApplyDeclarativeHTMLExtractor(dryadHTML, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "", nil)
@@ -573,7 +573,7 @@ func TestWave3ScholarlyDryadJSONLDRepoPack(t *testing.T) {
 	}
 	// Thin <16KB AWS WAF challenge shell without real body markers MUST still be rejected
 	thinWAF := `<!doctype html><html><head><title>Verification</title><script src="https://16077a4ae659.us-west-2.captcha-sdk.awswaf.com/16077a4ae659/jsapi.js"></script></head><body><div id="challenge"></div></body></html>`
-	if negRes := Wave3ScholarlyRunHTML("research_repo_pack_html", thinWAF, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "research-repo-pack"); negRes != nil {
+	if negRes := ScholarlyRunHTML("research_repo_pack_html", thinWAF, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "research-repo-pack"); negRes != nil {
 		t.Fatalf("expected thin awswaf shell without body markers to be rejected, got %+v", negRes)
 	}
 }

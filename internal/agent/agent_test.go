@@ -930,7 +930,7 @@ func TestSessionReconnectDoesNotBlockOnInFlightDispatch(t *testing.T) {
 	}
 }
 
-func TestR6QueueFullNonBlockingReconnectAndSupersededNonceDrop(t *testing.T) {
+func TestQueueFullNonBlockingReconnectAndSupersededNonceDrop(t *testing.T) {
 	originSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/robots.txt" {
 			w.WriteHeader(http.StatusNotFound)

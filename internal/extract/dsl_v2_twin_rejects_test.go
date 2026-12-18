@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// TestDSLV2Batch1TwinRejects pins payloads that a migrated twin must refuse to
+// TestDSLV2TwinRejects pins payloads that a migrated twin must refuse to
 // render, but that look like live content to the hub's raw-payload classifier
 // (a records array with rows that lack names or IDs, an error code inside a
 // 200 envelope, and so on). Fixture negativeCases also have to classify as
 // non-active pages (hub ADAPTER-2), so these live here instead. Every case was
 // pinned as {"ok": false} from the legacy Go formatter before migration.
-func TestDSLV2Batch1TwinRejects(t *testing.T) {
+func TestDSLV2TwinRejects(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "twin_rejects.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -617,7 +617,7 @@ func TestParseRetryAfterEdgeCases(t *testing.T) {
 	}
 }
 
-func TestR6RobotsCanonicalPathBOMTruncationAndSub25msComplexity(t *testing.T) {
+func TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity(t *testing.T) {
 	exp := time.Now().Add(time.Hour)
 
 	// 1. Dot-segment, double-slash, encoded dot, and matrix-parameter canonicalization against Disallow: /private.
@@ -909,7 +909,7 @@ func BenchmarkParseRetryAfter(b *testing.B) {
 	}
 }
 
-func TestR7ZeroWidthBeforeDirectivesAndRobotsParity153(t *testing.T) {
+func TestZeroWidthBeforeDirectivesAndRobotsParity153(t *testing.T) {
 	exp := time.Now().Add(time.Hour)
 
 	if MaxRobotsFetchTimeout != 10*time.Second {

@@ -6,22 +6,22 @@ import (
 )
 
 const (
-	wave2dLocalMaxJSONBytes = maxSiteJSONBytes
-	wave2dLocalMaxCSVBytes  = 4 * 1024 * 1024
-	wave2dLocalMaxHTMLBytes = 1024 * 1024
+	localMaxJSONBytes = maxSiteJSONBytes
+	localMaxCSVBytes  = 4 * 1024 * 1024
+	localMaxHTMLBytes = 1024 * 1024
 )
 
-// wave2dLocalDSLV2HTMLModes maps every Wave 2D Category U HTML mode migrated to its adapter's `mode: dsl_v2`
+// localDSLV2HTMLModes maps every Wave 2D Category U HTML mode migrated to its adapter's `mode: dsl_v2`
 // htmlRoute (DSL v2 batch 41). The names stay valid so packs and older manifests that still say
 // `uses: legacy/<mode>` keep loading and produce the adapter route's output.
-var wave2dLocalDSLV2HTMLModes = map[string]string{
+var localDSLV2HTMLModes = map[string]string{
 	"ticketmaster_html":    "ticketmaster-discovery",
 	"county_assessor_html": "county-assessor",
 	"hud_fhfa_html":        "hud-fhfa",
 }
 
-// IsWave2dLocalJSONMode reports whether mode is handled by Wave 2D Category U (Local & Events) JSON formatters (#183-187, #192).
-func IsWave2dLocalJSONMode(mode string) bool {
+// IsLocalJSONMode reports whether mode is handled by Wave 2D Category U (Local & Events) JSON formatters (#183-187, #192).
+func IsLocalJSONMode(mode string) bool {
 	switch mode {
 	case "yelp_fusion_json",
 		"google_places_json",
@@ -36,9 +36,9 @@ func IsWave2dLocalJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2dLocalJSONDoc formats a Category U local/events/housing API JSON payload into a DeclarativeFormattedDoc.
-func FormatWave2dLocalJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dLocalJSONMode(mode) || len(raw) == 0 || len(raw) > wave2dLocalMaxJSONBytes {
+// FormatLocalJSONDoc formats a Category U local/events/housing API JSON payload into a DeclarativeFormattedDoc.
+func FormatLocalJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsLocalJSONMode(mode) || len(raw) == 0 || len(raw) > localMaxJSONBytes {
 		return nil, false
 	}
 	payload := bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF"))
@@ -66,28 +66,28 @@ func FormatWave2dLocalJSONDoc(mode string, raw []byte, params map[string]string,
 	}
 }
 
-// IsWave2dLocalTextMode reports whether mode is handled by Wave 2D Category U text/CSV formatters (#192).
-func IsWave2dLocalTextMode(mode string) bool {
+// IsLocalTextMode reports whether mode is handled by Wave 2D Category U text/CSV formatters (#192).
+func IsLocalTextMode(mode string) bool {
 	return mode == "fhfa_hpi_csv"
 }
 
-// FormatWave2dLocalTextDoc formats a Category U text/CSV payload into a DeclarativeFormattedDoc.
-func FormatWave2dLocalTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dLocalTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2dLocalMaxCSVBytes {
+// FormatLocalTextDoc formats a Category U text/CSV payload into a DeclarativeFormattedDoc.
+func FormatLocalTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsLocalTextMode(mode) || len(rawBody) == 0 || len(rawBody) > localMaxCSVBytes {
 		return nil, false
 	}
 	return formatAdapterDSLV2DelimitedRouteParams("hud-fhfa", rawBody, origURL, params)
 }
 
-// IsWave2dLocalHTMLMode reports whether mode is handled by Wave 2D Category U HTML extractors (#186-189, #191-192).
-func IsWave2dLocalHTMLMode(mode string) bool {
-	_, ok := wave2dLocalDSLV2HTMLModes[mode]
+// IsLocalHTMLMode reports whether mode is handled by Wave 2D Category U HTML extractors (#186-189, #191-192).
+func IsLocalHTMLMode(mode string) bool {
+	_, ok := localDSLV2HTMLModes[mode]
 	return ok
 }
 
-// Wave2dLocalRunHTML executes a Category U post-fetch HTML extractor and returns DeclarativePostFetchResult.
-func Wave2dLocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2dLocalDSLV2HTMLModes[mode]
+// LocalRunHTML executes a Category U post-fetch HTML extractor and returns DeclarativePostFetchResult.
+func LocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := localDSLV2HTMLModes[mode]
 	if !ok || ctx == nil || ctx.rawHTML == "" || strings.IndexByte(ctx.rawHTML, '<') < 0 || strings.IndexByte(ctx.rawHTML, '>') < 0 {
 		return nil
 	}
@@ -96,8 +96,8 @@ func Wave2dLocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	if len(rawHTML) > wave2dLocalMaxHTMLBytes {
-		rawHTML = rawHTML[:wave2dLocalMaxHTMLBytes]
+	if len(rawHTML) > localMaxHTMLBytes {
+		rawHTML = rawHTML[:localMaxHTMLBytes]
 	}
 	if extractorID == "" {
 		extractorID = adapterID

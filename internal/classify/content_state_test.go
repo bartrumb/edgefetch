@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
+func TestClassifyContentStateGovernmentAndJobPages(t *testing.T) {
 	// 1. #212 public-bid-portals: concise (<65w) public BidNet solicitation with header .loginWindow password input stays "active"
 	conciseBidNetHTML := `<!doctype html><html><head><title>RFP-2026-101 - Snow Plowing</title></head><body><header><div class="loginWindow"><input type="password" name="pwd"/><a href="/login">Login</a></div></header><main><h1>RFP-2026-101 - Snow Plowing</h1><div class="mets-field"><div class="mets-field-label">Reference Number</div><div class="mets-field-body">0000443657</div></div><div class="mets-field"><div class="mets-field-label">Closing Date</div><div class="mets-field-body">2026-12-20</div></div><div class="mets-field"><div class="mets-field-label">Location</div><div class="mets-field-body">Denver, CO</div></div></main></body></html>`
 	conciseBidNetMD := "# RFP-2026-101 - Snow Plowing\n\n- **Platform**: bidnet\n- **Reference Number**: 0000443657\n- **Closing Date**: 2026-12-20\n- **Location**: Denver, CO\n"
@@ -368,7 +368,7 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3B2NegativeShells(t *testing.T) {
+func TestClassifyContentStateNegativeShells(t *testing.T) {
 	// 1. Anubis PoW: encoded apostrophe &#39; / &#x27; + id="anubis_version" / id="anubis_challenge" / /.within.website/x/xess/
 	anubisRaw := `<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><link rel="stylesheet" href="/.within.website/x/xess/xess.min.css"><script id="anubis_version" type="application/json">"v1.27.0"</script><script id="anubis_challenge" type="application/json">{"challenge":"abc"}</script></head><body><p>Making sure you&#39;re not a bot!</p></body></html>`
 	if wm := ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: 445, RawHTML: anubisRaw}); wm == nil || wm.Category != "challenge" {
@@ -470,7 +470,7 @@ func TestClassifyContentStateWave3B2NegativeShells(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3B5HardenedShells(t *testing.T) {
+func TestClassifyContentStateHardenedShells(t *testing.T) {
 	cases := []struct {
 		name      string
 		status    int
@@ -591,7 +591,7 @@ func TestClassifyContentStateWave3B5HardenedShells(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3B6Remediations(t *testing.T) {
+func TestClassifyContentStateProofOfWorkAndSocialShells(t *testing.T) {
 	// 1. HASHCASH_CONFIG PoW interstitials (HTTP 200 / 403 / 429) must classify as challenge / temporarily_unavailable
 	powCases := []struct {
 		name     string
@@ -737,7 +737,7 @@ func TestClassifyContentStateWave3B6Remediations(t *testing.T) {
 	}
 }
 
-func TestClassifyContentStateWave3M7Remediations(t *testing.T) {
+func TestClassifyContentStateLoginPortalsAndShells(t *testing.T) {
 	// 1. PCL login portal (> 150 words) -> login_wall
 	pclLongHelp := strings.Repeat("Public access to federal court electronic records via PACER Case Locator requires registration and account credentials. ", 14)
 	pclHTML := `<!doctype html><html><head><title>PACER Case Locator</title></head><body><h1>Log in to PACER Systems</h1><p>Log in to PCL to search national federal court records.</p><form><input type="text" name="login"/><input type="password" name="pw"/></form><p>` + pclLongHelp + `</p></body></html>`

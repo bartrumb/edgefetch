@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-func mustUnmarshalBatch35Spec(t *testing.T, raw string) Spec {
+func mustUnmarshalSpec(t *testing.T, raw string) Spec {
 	t.Helper()
 	var s Spec
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
@@ -18,8 +18,8 @@ func mustUnmarshalBatch35Spec(t *testing.T, raw string) Spec {
 	return s
 }
 
-func TestBatch35DelimitedDocumentColumnOrder(t *testing.T) {
-	spec := mustUnmarshalBatch35Spec(t, `{
+func TestDelimitedDocumentColumnOrder(t *testing.T) {
+	spec := mustUnmarshalSpec(t, `{
 		"source": {
 			"kind": "delimited",
 			"delimited": { "sep": ",", "header": true, "maxRows": 50 }
@@ -45,9 +45,9 @@ func TestBatch35DelimitedDocumentColumnOrder(t *testing.T) {
 	}
 }
 
-func TestBatch35DelimitedOrderProperty(t *testing.T) {
+func TestDelimitedOrderProperty(t *testing.T) {
 	rng := rand.New(rand.NewSource(3501))
-	spec := mustUnmarshalBatch35Spec(t, `{
+	spec := mustUnmarshalSpec(t, `{
 		"source": {
 			"kind": "delimited",
 			"delimited": { "sep": "\t", "header": true, "maxRows": 20 }
@@ -83,13 +83,13 @@ func TestBatch35DelimitedOrderProperty(t *testing.T) {
 	}
 }
 
-func TestBatch35SectionListStyleModes(t *testing.T) {
+func TestSectionListStyleModes(t *testing.T) {
 	body := `{
 		"tools":[{"text":"Chain Tool"},{"text":"Master Link Pliers"}],
 		"steps":[{"title":"","note":"Skip"},{"title":"Open Link"},{"title":"Install Chain"}],
 		"groups":[{"cat":"A","name":"First"},{"cat":"A","name":"Second"},{"cat":"B","name":"Only"}]
 	}`
-	spec := mustUnmarshalBatch35Spec(t, `{
+	spec := mustUnmarshalSpec(t, `{
 		"source": { "kind": "json" },
 		"emit": {
 			"titleTemplate": "Repair Guide",
@@ -147,7 +147,7 @@ func TestBatch35SectionListStyleModes(t *testing.T) {
 	}
 }
 
-func TestBatch35ValidateListStyle(t *testing.T) {
+func TestValidateListStyle(t *testing.T) {
 	if msg := ValidateListStyle(SectionSpec{ItemTemplate: "{a}", ListStyle: ListStyleOrdered}); msg != "" {
 		t.Fatalf("unexpected error: %s", msg)
 	}
@@ -159,8 +159,8 @@ func TestBatch35ValidateListStyle(t *testing.T) {
 	}
 }
 
-func TestBatch35EachEntriesSortedObjectMap(t *testing.T) {
-	spec := mustUnmarshalBatch35Spec(t, `{
+func TestEachEntriesSortedObjectMap(t *testing.T) {
+	spec := mustUnmarshalSpec(t, `{
 		"source": { "kind": "json" },
 		"vars": {
 			"summary": {
@@ -193,8 +193,8 @@ func TestBatch35EachEntriesSortedObjectMap(t *testing.T) {
 	}
 }
 
-func TestBatch35RecordPreserveNewlinesAndSecurity(t *testing.T) {
-	spec := mustUnmarshalBatch35Spec(t, `{
+func TestRecordPreserveNewlinesAndSecurity(t *testing.T) {
+	spec := mustUnmarshalSpec(t, `{
 		"source": { "kind": "json" },
 		"vars": {
 			"title": { "paths": ["title"] },
@@ -246,7 +246,7 @@ func TestBatch35RecordPreserveNewlinesAndSecurity(t *testing.T) {
 	}
 }
 
-func FuzzBatch35MultilineRecordStringInvariants(f *testing.F) {
+func FuzzMultilineRecordStringInvariants(f *testing.F) {
 	f.Add("Line 1\n\nLine 2")
 	f.Add("hello\r\n<script>alert(1)</script>\tworld")
 	f.Add("javascript:alert(1)")

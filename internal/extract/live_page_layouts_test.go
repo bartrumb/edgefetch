@@ -8,7 +8,7 @@ import (
 
 // A home page or product list names the sizes of many products. The v2.8.58 live check found them reported as the specs
 // of a single product called "Products".
-func TestLiveCheck2858ListsAreNotProducts(t *testing.T) {
+func TestListsAreNotProducts(t *testing.T) {
 	brake := `<html><head><title>Disc brakes</title></head><body><main><h1>Products</h1><p>4-piston and 2-piston calipers for 180 mm, 203 mm and 220 mm rotors, all running on mineral oil for long descents and wet days.</p></main></body></html>`
 	tire := `<html><head><title>Bike tires</title></head><body><main><h1>Bike tires</h1><p>Sizes 64-622, 55-622 and 60-584 with a folding bead, tubeless ready, in several compounds for trail and road riding.</p></main></body></html>`
 	for _, tc := range []struct {
@@ -81,7 +81,7 @@ func extractMain(body, url string) string {
 }
 
 // Scroll-reveal scripts keep the product grid at opacity 0 until the reader scrolls to it.
-func TestLiveCheck2858RevealListing(t *testing.T) {
+func TestRevealListing(t *testing.T) {
 	card := func(n string) string {
 		return `<div class="card"><a href="/collections/` + n + `"><h3><a href="/collections/` + n + `">Bike ` + n + `</a></h3></a><p>From $5,199</p></div>`
 	}
@@ -104,7 +104,7 @@ func TestLiveCheck2858RevealListing(t *testing.T) {
 }
 
 // Some themes print the whole menu a second time in a slide-in block outside <nav>.
-func TestLiveCheck2858SlideInMenu(t *testing.T) {
+func TestSlideInMenu(t *testing.T) {
 	links := `<ul><li><a href="/about/1">Group Introduction</a></li><li><a href="/about/2">Brands</a></li><li><a href="/news">News</a></li><li><a href="/faq">FAQ</a></li><li><a href="/contact">Contact</a></li></ul>`
 	page := func(class, inner string) string {
 		return `<html><body><div class="` + class + `">` + inner + `</div><div class="list"><h2>Disc brakes</h2><p>Calipers for trail and downhill bikes.</p></div></body></html>`
@@ -115,7 +115,7 @@ func TestLiveCheck2858SlideInMenu(t *testing.T) {
 	checkText(t, "page content", extractMain(page("mobile-menu", "<h1>Site guide</h1>"+links), url), []string{"Site guide", "Group Introduction"}, nil)
 }
 
-func TestLiveCheck2858BoschHelp(t *testing.T) {
+func TestBoschHelpLivePages(t *testing.T) {
 	body := `<html><head><title>How long does charging take?</title></head><body><app-root><main class="ebds-page"><a class="back-button" href="/">Back</a>` +
 		`<h1>How long does charging take?</h1><div class="ebds-rte"><p>A PowerPack 300 is half full after one hour and full after two and a half hours with the standard charger.</p></div>` +
 		`<div class="product-asset__card-content"><span class="ebds-sr-only">share icon</span><h3>Tell a friend</h3><button>Share link</button></div>` +
@@ -141,7 +141,7 @@ func TestLiveCheck2858BoschHelp(t *testing.T) {
 	}
 }
 
-func TestLiveCheck2858Pages(t *testing.T) {
+func TestLivePageLayouts(t *testing.T) {
 	course := func(code, name, hours, rest string) string {
 		return `<div class="courseblock"><p class="cols courseblocktitle noindent"> <span>` + code + `</span> <span>` + name + `</span> <span>` + hours + `</span> </p>` + rest + `</div>`
 	}
@@ -187,7 +187,7 @@ func TestLiveCheck2858Pages(t *testing.T) {
 }
 
 // Status.io names the page only by its ID. An Instatus summary without components says less than the page it stands for.
-func TestLiveCheck2858StatusFeeds(t *testing.T) {
+func TestStatusFeeds(t *testing.T) {
 	m, ok := ResolveDeclarativeTwin("https://status.gitlab.com/1.0/status/5b36dc6502d06804c08349f7")
 	if !ok {
 		t.Fatal("no twin for status.gitlab.com")
@@ -201,10 +201,10 @@ func TestLiveCheck2858StatusFeeds(t *testing.T) {
 	if doc, ok := m.Format(quiet); !ok || !strings.Contains(doc.Markdown, "UP") {
 		t.Errorf("summary.json asked for by its own address: %+v", doc)
 	}
-	if doc, ok := FormatWave2aJSONPublic("status_page_pack", []byte(quiet), "https://deno.instatus.com/", nil); ok {
+	if doc, ok := FormatSiteToolJSON("status_page_pack", []byte(quiet), "https://deno.instatus.com/", nil); ok {
 		t.Errorf("an empty summary replaces the status page: %+v", doc)
 	}
-	if _, ok := FormatWave2aJSONPublic("status_page_pack", []byte(`{"page":{"name":"deno","status":"HASISSUES"},"incidents":[{"name":"Slow builds","status":"INVESTIGATING"}]}`), "https://deno.instatus.com/", nil); !ok {
+	if _, ok := FormatSiteToolJSON("status_page_pack", []byte(`{"page":{"name":"deno","status":"HASISSUES"},"incidents":[{"name":"Slow builds","status":"INVESTIGATING"}]}`), "https://deno.instatus.com/", nil); !ok {
 		t.Error("a summary with an incident is refused")
 	}
 	m, _ = ResolveDeclarativeTwin("https://www.githubstatus.com/api/v2/summary.json")
@@ -215,13 +215,13 @@ func TestLiveCheck2858StatusFeeds(t *testing.T) {
 }
 
 // A published spreadsheet draws its whole grid; the columns after the data are blank.
-func TestLiveCheck2858SpreadsheetColumns(t *testing.T) {
+func TestSpreadsheetColumns(t *testing.T) {
 	md := extractMain(`<html><body><main><h1>Sheet</h1><table><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td>1</td><td>Name</td><td>State</td><td></td><td></td></tr><tr><td>2</td><td>Anna</td><td>NC</td><td></td><td></td></tr></table><table><tr><th>Size</th><th>Color</th><th>Note</th></tr><tr><td>M</td><td>Red</td><td></td></tr></table></main></body></html>`, "https://sheets.example.com/a")
 	checkText(t, "sheet", md, []string{"| | A | B |\n", "| 2 | Anna | NC |\n", "| Size | Color | Note |"}, []string{"| C |"})
 }
 
 // A form script that every page of a shop loads does not make each page a description of that form.
-func TestLiveCheck2858KlaviyoHomeOnly(t *testing.T) {
+func TestKlaviyoHomeOnly(t *testing.T) {
 	body := `<html><head><title>Lumo</title><script src="https://static.klaviyo.com/onsite/js/SGbLCc/klaviyo.js"></script></head><body><h1>Beds</h1><p>Explore our range of beds and mattresses.</p></body></html>`
 	for url, want := range map[string]bool{
 		"https://shop.example.com/": true, "https://shop.example.com/en-us/": true, "https://shop.example.com/?utm_source=x": true,
@@ -235,7 +235,7 @@ func TestLiveCheck2858KlaviyoHomeOnly(t *testing.T) {
 
 // The SAP job feed is asked for by address only on career hosts. Elsewhere the page that was read is recognized, so a
 // plain sitemap is not requested twice.
-func TestLiveCheck2858SitemapIsNotAskedTwice(t *testing.T) {
+func TestSitemapIsNotAskedTwice(t *testing.T) {
 	for url, want := range map[string]bool{"https://jobs.eastman.com/sitemap.xml": true, "https://careers.acme.com/sitemap.xml": true, "https://www.example.com/sitemap.xml": false, "https://docs.example.org/a/sitemap.xml": false} {
 		if m, ok := ResolveDeclarativeTwin(url); (ok && m != nil) != want {
 			t.Errorf("twin for %s = %v, want %v", url, ok, want)
@@ -248,7 +248,7 @@ func TestLiveCheck2858SitemapIsNotAskedTwice(t *testing.T) {
 	}
 }
 
-func TestLiveCheck2858SchemaHeaderMerge(t *testing.T) {
+func TestSchemaHeaderMerge(t *testing.T) {
 	const byline = "**Author**: ESPN · **Publisher**: ESPN · **Published**: 2026-12-02"
 	for _, tc := range []struct{ header, page, want string }{
 		{byline, "# Trades\n\n- **Publisher**: ESPN\n- **Author**: ESPN\n- **Published**: 2026-12-02\n\nText", ""},

@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func TestBatch44AutoColumnsHeaderRecordsAndRowHref(t *testing.T) {
+func TestAutoColumnsHeaderRecordsAndRowHref(t *testing.T) {
 	fFalse := false
 
 	t.Run("headers_with_col0Key", func(t *testing.T) {
@@ -171,7 +171,7 @@ func TestBatch44AutoColumnsHeaderRecordsAndRowHref(t *testing.T) {
 	})
 }
 
-func FuzzBatch44AutoColumnsHeaderRecordsAndRowHref(f *testing.F) {
+func FuzzAutoColumnsHeaderRecordsAndRowHref(f *testing.F) {
 	f.Add(`<table><tr><th>Instrument</th><th>Rate</th></tr><tr><td><a href="/h15/item">SOFR</a></td><td>4.55</td></tr></table>`)
 	f.Add(`<table><tr><th>__proto__</th><th>constructor</th><th>#</th></tr><tr><td><a href="javascript:alert(1)">x</a></td><td><a href="https://example.com/a">ok</a></td><td>3</td></tr></table>`)
 	f.Add(`<table><tr><td>only-one</td></tr></table>`)

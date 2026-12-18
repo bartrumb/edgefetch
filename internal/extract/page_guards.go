@@ -10,39 +10,39 @@ import (
 )
 
 // Shared lazy guard & utility regex bank for wave*.go and round2_*.go (Phase 1.4).
-// CRITICAL: waveCommonRxGenericTitle contains ONLY universal empty-shell titles.
+// CRITICAL: commonRxGenericTitle contains ONLY universal empty-shell titles.
 // Never add bare brand, domain, or portal names here; pass per-wave/adapter titles
-// via waveNegativeTitleOpts.ExtraGenericTitles.
+// via negativeTitleOpts.ExtraGenericTitles.
 var (
-	waveCommonRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn'?t\s+find\s+that(?:\s+page)?|we'?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:'|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)`)
-	waveCommonRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	waveCommonRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	waveCommonRxGenericTitle  = newLazyRegexp(`(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$`)
-	waveCommonRxLoginTitle    = newLazyRegexp(`(?i)^(?:log\s*in|sign\s+in|login|member\s+login|account\s+login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|central\s+authentication)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
+	commonRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn'?t\s+find\s+that(?:\s+page)?|we'?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:'|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)`)
+	commonRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
+	commonRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
+	commonRxGenericTitle  = newLazyRegexp(`(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$`)
+	commonRxLoginTitle    = newLazyRegexp(`(?i)^(?:log\s*in|sign\s+in|login|member\s+login|account\s+login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|central\s+authentication)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
 
-	waveCommonRxISODate   = newLazyRegexp(`^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
-	waveCommonRxSlashDate = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?$`)
+	commonRxISODate   = newLazyRegexp(`^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
+	commonRxSlashDate = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?$`)
 
-	wave3RxEmptyRootDiv     = newLazyRegexp(`(?i)<div\b[^>]*\bid=["'](?:root|app|__next|react-root)["'][^>]*>\s*</div>`)
-	wave3RxEmptyRootDivMain = newLazyRegexp(`(?i)<div\b[^>]*\bid=["'](?:root|app|__next|react-root|main-content)["'][^>]*>\s*</div>`)
+	rxEmptyRootDiv     = newLazyRegexp(`(?i)<div\b[^>]*\bid=["'](?:root|app|__next|react-root)["'][^>]*>\s*</div>`)
+	rxEmptyRootDivMain = newLazyRegexp(`(?i)<div\b[^>]*\bid=["'](?:root|app|__next|react-root|main-content)["'][^>]*>\s*</div>`)
 )
 
-// wave3RootDivIDLiterals are the only `id=` values the empty-root-div regexes accept, quoted either way.
-var wave3RootDivIDLiterals = []string{
+// rootDivIDLiterals are the only `id=` values the empty-root-div regexes accept, quoted either way.
+var rootDivIDLiterals = []string{
 	`id="root"`, `id='root'`, `id="app"`, `id='app'`, `id="__next"`, `id='__next'`, `id="react-root"`, `id='react-root'`,
 }
 
-var wave3MainContentIDLiterals = []string{`id="main-content"`, `id='main-content'`}
+var mainContentIDLiterals = []string{`id="main-content"`, `id='main-content'`}
 
-func wave3HasRootDivIDLiteral(s string, includeMainContent bool) bool {
+func hasRootDivIDLiteral(s string, includeMainContent bool) bool {
 	has := func(lit string) bool { return indexFoldASCIIExtract(s, lit) >= 0 }
-	for _, lit := range wave3RootDivIDLiterals {
+	for _, lit := range rootDivIDLiterals {
 		if has(lit) {
 			return true
 		}
 	}
 	if includeMainContent {
-		for _, lit := range wave3MainContentIDLiterals {
+		for _, lit := range mainContentIDLiterals {
 			if has(lit) {
 				return true
 			}
@@ -51,17 +51,17 @@ func wave3HasRootDivIDLiteral(s string, includeMainContent bool) bool {
 	return false
 }
 
-func wave3HasEmptyRootDivShell(rawHTML, probeLower string, includeMainContent bool) bool {
-	rx := wave3RxEmptyRootDiv
+func hasEmptyRootDivShell(rawHTML, probeLower string, includeMainContent bool) bool {
+	rx := rxEmptyRootDiv
 	if includeMainContent {
-		rx = wave3RxEmptyRootDivMain
+		rx = rxEmptyRootDivMain
 	}
-	if strings.Contains(probeLower, "<div") && wave3HasRootDivIDLiteral(probeLower, includeMainContent) && rx.MatchString(probeLower) {
+	if strings.Contains(probeLower, "<div") && hasRootDivIDLiteral(probeLower, includeMainContent) && rx.MatchString(probeLower) {
 		return true
 	}
 	if len(rawHTML) > 65536 && len(rawHTML) <= 262144 {
 		tail := rawHTML[65400:]
-		if indexFoldASCIIExtract(tail, "<div") >= 0 && wave3HasRootDivIDLiteral(tail, includeMainContent) && rx.MatchString(tail) {
+		if indexFoldASCIIExtract(tail, "<div") >= 0 && hasRootDivIDLiteral(tail, includeMainContent) && rx.MatchString(tail) {
 			return true
 		}
 	}
@@ -76,9 +76,9 @@ func runCompanionNoOpHTML() *DeclarativePostFetchResult {
 
 // ── Linear Text, Tag, Whitespace, Date, and Currency Primitives ──────────────────
 
-// waveCommonStripHTMLTags is the exact O(N) linear equivalent of `<[^>]+>.ReplaceAllString(s, sep)`
+// commonStripHTMLTags is the exact O(N) linear equivalent of `<[^>]+>.ReplaceAllString(s, sep)`
 // where sep is " " when space is true and "" when space is false.
-func waveCommonStripHTMLTags(s string, space bool) string {
+func commonStripHTMLTags(s string, space bool) string {
 	if strings.IndexByte(s, '<') < 0 || strings.IndexByte(s, '>') < 0 {
 		return s
 	}
@@ -110,8 +110,8 @@ func waveCommonStripHTMLTags(s string, space bool) string {
 	return sb.String()
 }
 
-// waveCommonHasHTMLTagProbe is the exact O(N) linear equivalent of `<[a-zA-Z!/]`.
-func waveCommonHasHTMLTagProbe(s string) bool {
+// commonHasHTMLTagProbe is the exact O(N) linear equivalent of `<[a-zA-Z!/]`.
+func commonHasHTMLTagProbe(s string) bool {
 	for i := 0; i+1 < len(s); i++ {
 		if s[i] == '<' {
 			c := s[i+1]
@@ -123,8 +123,8 @@ func waveCommonHasHTMLTagProbe(s string) bool {
 	return false
 }
 
-// waveCommonCollapseSpace is the exact O(N) linear equivalent of `[ \t\r\n]+.ReplaceAllString(s, " ")`.
-func waveCommonCollapseSpace(s string) string {
+// commonCollapseSpace is the exact O(N) linear equivalent of `[ \t\r\n]+.ReplaceAllString(s, " ")`.
+func commonCollapseSpace(s string) string {
 	if s == "" {
 		return ""
 	}
@@ -167,26 +167,26 @@ func waveCommonCollapseSpace(s string) string {
 	return sb.String()
 }
 
-// waveCommonCleanText strips HTML tags with space separation, decodes HTML entities,
+// commonCleanText strips HTML tags with space separation, decodes HTML entities,
 // strips any newly decoded tags, collapses ASCII whitespace, and trims ends.
-func waveCommonCleanText(s string) string {
+func commonCleanText(s string) string {
 	if s == "" {
 		return ""
 	}
 	if strings.IndexByte(s, '<') >= 0 {
-		s = waveCommonStripHTMLTags(s, true)
+		s = commonStripHTMLTags(s, true)
 	}
 	if strings.IndexByte(s, '&') >= 0 {
 		s = stdhtml.UnescapeString(s)
 		if strings.IndexByte(s, '<') >= 0 {
-			s = waveCommonStripHTMLTags(s, true)
+			s = commonStripHTMLTags(s, true)
 		}
 	}
-	return strings.TrimSpace(waveCommonCollapseSpace(s))
+	return strings.TrimSpace(commonCollapseSpace(s))
 }
 
-func waveCommonMatchISODatePrefix(s string, strictSpaceTimeEnd bool) (string, bool) {
-	m := waveCommonRxISODate.FindStringSubmatch(s)
+func commonMatchISODatePrefix(s string, strictSpaceTimeEnd bool) (string, bool) {
+	m := commonRxISODate.FindStringSubmatch(s)
 	if len(m) < 2 {
 		return "", false
 	}
@@ -199,8 +199,8 @@ func waveCommonMatchISODatePrefix(s string, strictSpaceTimeEnd bool) (string, bo
 	return m[1], true
 }
 
-func waveCommonParseUSSlashDate(s string, allowTime bool) (mm, dd, yyyy, hhmm string, ok bool) {
-	m := waveCommonRxSlashDate.FindStringSubmatch(s)
+func commonParseUSSlashDate(s string, allowTime bool) (mm, dd, yyyy, hhmm string, ok bool) {
+	m := commonRxSlashDate.FindStringSubmatch(s)
 	if len(m) < 4 {
 		return "", "", "", "", false
 	}
@@ -213,7 +213,7 @@ func waveCommonParseUSSlashDate(s string, allowTime bool) (mm, dd, yyyy, hhmm st
 	return m[1], m[2], m[3], hhmm, true
 }
 
-func waveCommonFindISODateInText(s string, includeTime bool) string {
+func commonFindISODateInText(s string, includeTime bool) string {
 	isDigit := func(b byte) bool { return b >= '0' && b <= '9' }
 	isWord := func(b byte) bool {
 		return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_'
@@ -262,7 +262,7 @@ func waveCommonFindISODateInText(s string, includeTime bool) string {
 
 // ── Shared Negative URL, Negative Title, and Negative HTML Shell Guards ──────────
 
-type waveNegativeURLOpts struct {
+type negativeURLOpts struct {
 	DisableDefaultURLCheck bool
 	SkipDefault404AndMaint bool // e.g. wave2c_health_transport only checks path suffixes /404, /404.html, /error*
 	RejectError1           bool
@@ -279,7 +279,7 @@ type waveNegativeURLOpts struct {
 	PathExemptions         []string
 }
 
-func waveCommonExtractURLPathLower(uLower string) string {
+func commonExtractURLPathLower(uLower string) string {
 	pathOnly := uLower
 	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
 		rest := pathOnly[idx+3:]
@@ -295,7 +295,7 @@ func waveCommonExtractURLPathLower(uLower string) string {
 	return pathOnly
 }
 
-func waveCommonIsNegativeURL(rawURL string, opts *waveNegativeURLOpts) bool {
+func commonIsNegativeURL(rawURL string, opts *negativeURLOpts) bool {
 	uLower := strings.ToLower(strings.TrimSpace(rawURL))
 	if uLower == "" {
 		return false
@@ -351,7 +351,7 @@ func waveCommonIsNegativeURL(rawURL string, opts *waveNegativeURLOpts) bool {
 		}
 	}
 
-	pathOnly := waveCommonExtractURLPathLower(uLower)
+	pathOnly := commonExtractURLPathLower(uLower)
 	if strings.HasSuffix(pathOnly, "/error") ||
 		strings.Contains(pathOnly, "/error/") ||
 		strings.HasSuffix(pathOnly, "/error.html") ||
@@ -385,7 +385,7 @@ func waveCommonIsNegativeURL(rawURL string, opts *waveNegativeURLOpts) bool {
 	return false
 }
 
-type waveNegativeTitleOpts struct {
+type negativeTitleOpts struct {
 	DisallowTrailingErrorSep  bool
 	HelpCenterStrictTitle     bool
 	CheckLoginTitle           bool
@@ -401,7 +401,7 @@ type waveNegativeTitleOpts struct {
 	ExtraGenericTitlePrefixes []string // lowercase whitespace-collapsed prefixes
 }
 
-func waveCommonContainsWordBounded(normLower, phraseLower string) bool {
+func commonContainsWordBounded(normLower, phraseLower string) bool {
 	if phraseLower == "" {
 		return false
 	}
@@ -426,7 +426,7 @@ func waveCommonContainsWordBounded(normLower, phraseLower string) bool {
 	return false
 }
 
-func waveCommonHasTrailingErrorSep(normLower string, extraSuffixes []string) bool {
+func commonHasTrailingErrorSep(normLower string, extraSuffixes []string) bool {
 	checkBeforeSep := func(s string) bool {
 		for _, sep := range []string{"|", "-", "\u2013", "\u2014", ":"} {
 			if idx := strings.LastIndex(s, sep); idx >= 0 {
@@ -446,18 +446,18 @@ func waveCommonHasTrailingErrorSep(normLower string, extraSuffixes []string) boo
 	return checkBeforeSep(normLower)
 }
 
-func waveCommonIsGenericTitle(title string, opts *waveNegativeTitleOpts) bool {
+func commonIsGenericTitle(title string, opts *negativeTitleOpts) bool {
 	t := strings.TrimSpace(title)
 	if t == "" {
 		return false
 	}
-	if waveCommonRxGenericTitle.MatchString(t) {
+	if commonRxGenericTitle.MatchString(t) {
 		return true
 	}
 	if opts == nil {
 		return false
 	}
-	norm := strings.ToLower(strings.TrimSpace(waveCommonCollapseSpace(t)))
+	norm := strings.ToLower(strings.TrimSpace(commonCollapseSpace(t)))
 	normTrim := norm
 	if opts.AllowTrailingPunctGeneric {
 		normTrim = strings.TrimSpace(strings.TrimRight(norm, ":.!"))
@@ -478,9 +478,9 @@ func waveCommonIsGenericTitle(title string, opts *waveNegativeTitleOpts) bool {
 	return false
 }
 
-func waveCommonMatchesHelpCenterTitle(norm string) bool {
+func commonMatchesHelpCenterTitle(norm string) bool {
 	// Strict help-center title rejection preserving Bosch eBike legitimate "Error Code 500" / "Error: ..." titles.
-	if waveCommonRxMaintTitle.MatchString(norm) {
+	if commonRxMaintTitle.MatchString(norm) {
 		return true
 	}
 	for _, sub := range []string{
@@ -499,14 +499,14 @@ func waveCommonMatchesHelpCenterTitle(norm string) bool {
 	if strings.Contains(norm, "uh oh.") && strings.Contains(norm, "exist") {
 		return true
 	}
-	if waveCommonContainsWordBounded(norm, "helpjuice login") ||
-		waveCommonContainsWordBounded(norm, "log in to atlassian") ||
+	if commonContainsWordBounded(norm, "helpjuice login") ||
+		commonContainsWordBounded(norm, "log in to atlassian") ||
 		strings.Contains(norm, "sign in -") || strings.Contains(norm, "sign in |") || strings.Contains(norm, "sign in :") || strings.Contains(norm, "sign in:") ||
 		strings.Contains(norm, "login -") || strings.Contains(norm, "login |") || strings.Contains(norm, "login :") || strings.Contains(norm, "login:") ||
 		strings.Contains(norm, "welcome back!") {
 		return true
 	}
-	if waveCommonHasTrailingErrorSep(norm, nil) {
+	if commonHasTrailingErrorSep(norm, nil) {
 		return true
 	}
 	// Prefix error check WITHOUT colon separator on bare "error" (so "Error: E500" or "Error Code 500" does not match).
@@ -556,34 +556,34 @@ func waveCommonMatchesHelpCenterTitle(norm string) bool {
 	return false
 }
 
-func waveCommonIsNegativeTitle(title string, opts *waveNegativeTitleOpts) bool {
+func commonIsNegativeTitle(title string, opts *negativeTitleOpts) bool {
 	t := strings.TrimSpace(title)
 	if t == "" {
 		return false
 	}
-	norm := strings.ToLower(strings.TrimSpace(waveCommonCollapseSpace(t)))
+	norm := strings.ToLower(strings.TrimSpace(commonCollapseSpace(t)))
 	if opts != nil && opts.HelpCenterStrictTitle {
-		return waveCommonMatchesHelpCenterTitle(norm)
+		return commonMatchesHelpCenterTitle(norm)
 	}
-	if waveCommonRxNotFoundTitle.MatchString(t) ||
-		waveCommonRxMaintTitle.MatchString(t) ||
-		waveCommonRxErrorTitle.MatchString(t) {
+	if commonRxNotFoundTitle.MatchString(t) ||
+		commonRxMaintTitle.MatchString(t) ||
+		commonRxErrorTitle.MatchString(t) {
 		return true
 	}
 	if opts == nil {
-		return waveCommonHasTrailingErrorSep(norm, nil)
+		return commonHasTrailingErrorSep(norm, nil)
 	}
-	if !opts.DisallowTrailingErrorSep && waveCommonHasTrailingErrorSep(norm, opts.ExtraErrorSuffixes) {
+	if !opts.DisallowTrailingErrorSep && commonHasTrailingErrorSep(norm, opts.ExtraErrorSuffixes) {
 		return true
 	}
-	if opts.CheckLoginTitle && waveCommonRxLoginTitle.MatchString(t) {
+	if opts.CheckLoginTitle && commonRxLoginTitle.MatchString(t) {
 		return true
 	}
-	if opts.CheckGenericTitleInNeg && waveCommonIsGenericTitle(t, opts) {
+	if opts.CheckGenericTitleInNeg && commonIsGenericTitle(t, opts) {
 		return true
 	}
 	for _, wt := range opts.ExtraNotFoundWordTokens {
-		if waveCommonContainsWordBounded(norm, wt) {
+		if commonContainsWordBounded(norm, wt) {
 			return true
 		}
 	}
@@ -619,9 +619,9 @@ func waveCommonIsNegativeTitle(title string, opts *waveNegativeTitleOpts) bool {
 	return false
 }
 
-type waveNegativeShellOpts struct {
-	URL                     waveNegativeURLOpts
-	Title                   waveNegativeTitleOpts
+type negativeShellOpts struct {
+	URL                     negativeURLOpts
+	Title                   negativeTitleOpts
 	AllowEmptyRawHTML       bool
 	RequireAngleBracket     bool
 	GateChallengePlatform   bool // only reject challenge-platform / cf-turnstile when small & !hasRealBodyMarkers
@@ -636,7 +636,7 @@ type waveNegativeShellOpts struct {
 	HardBodyMarkers         []string
 	ConditionalMaintMaxB    int
 	SPAShellMaxBytes        int  // < 0 disables SPA shell check; 0 = unbounded when !hasRealBodyMarkers; > 0 = byte cap
-	UseRootDivRegex         bool // check wave3HasEmptyRootDivShell
+	UseRootDivRegex         bool // check hasEmptyRootDivShell
 	IncludeMainContentDiv   bool
 	CheckAppRootPrefix      bool // also match `<app-root ` / `<app-root>`
 	ExtraSPAShellMarkers    []string
@@ -645,7 +645,7 @@ type waveNegativeShellOpts struct {
 	CustomCheck             func(mode, rawHTML, probeLower, baseURL, title string, hasRealBody bool) bool
 }
 
-var waveDefaultHardWAFMarkers = []string{
+var defaultHardWAFMarkers = []string{
 	"cf-browser-verification",
 	"_cf_chl_opt",
 	"cf_chl_opt",
@@ -655,7 +655,7 @@ var waveDefaultHardWAFMarkers = []string{
 	"<title>403 forbidden</title>",
 }
 
-func waveCommonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, opts *waveNegativeShellOpts) bool {
+func commonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, opts *negativeShellOpts) bool {
 	if opts == nil || !opts.AllowEmptyRawHTML {
 		if strings.TrimSpace(rawHTML) == "" {
 			return true
@@ -664,13 +664,13 @@ func waveCommonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, op
 	if opts != nil && opts.RequireAngleBracket && strings.IndexByte(rawHTML, '>') < 0 {
 		return true
 	}
-	var urlOpts *waveNegativeURLOpts
-	var titleOpts *waveNegativeTitleOpts
+	var urlOpts *negativeURLOpts
+	var titleOpts *negativeTitleOpts
 	if opts != nil {
 		urlOpts = &opts.URL
 		titleOpts = &opts.Title
 	}
-	if waveCommonIsNegativeURL(baseURL, urlOpts) {
+	if commonIsNegativeURL(baseURL, urlOpts) {
 		return true
 	}
 
@@ -683,7 +683,7 @@ func waveCommonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, op
 		probeLower = asciiLowerExtractString(probe)
 	}
 
-	for _, m := range waveDefaultHardWAFMarkers {
+	for _, m := range defaultHardWAFMarkers {
 		if strings.Contains(probeLower, m) {
 			return true
 		}
@@ -715,17 +715,17 @@ func waveCommonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, op
 		}
 	}
 
-	title := waveCommonExtractTitleBounded(rawHTML)
-	if waveCommonIsNegativeTitle(title, titleOpts) {
+	title := commonExtractTitleBounded(rawHTML)
+	if commonIsNegativeTitle(title, titleOpts) {
 		return true
 	}
 	if opts != nil && opts.CheckH1Negative {
-		if h1 := waveCommonExtractH1Bounded(probe); h1 != "" && waveCommonIsNegativeTitle(h1, titleOpts) {
+		if h1 := commonExtractH1Bounded(probe); h1 != "" && commonIsNegativeTitle(h1, titleOpts) {
 			return true
 		}
 	}
 	if opts != nil && opts.CheckOGURL404 {
-		if canon := strings.ToLower(waveCommonExtractMetaBounded(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
+		if canon := strings.ToLower(commonExtractMetaBounded(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
 			return true
 		}
 	}
@@ -797,7 +797,7 @@ func waveCommonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, op
 			}
 		}
 		if opts.CheckLoginTitleMaxBytes > 0 && title != "" && len(rawHTML) < opts.CheckLoginTitleMaxBytes && !hasJSONLD {
-			if waveCommonRxLoginTitle.MatchString(strings.TrimSpace(title)) {
+			if commonRxLoginTitle.MatchString(strings.TrimSpace(title)) {
 				return true
 			}
 		}
@@ -841,7 +841,7 @@ func waveCommonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, op
 			if opts.CheckAppRootPrefix && (strings.Contains(rawLower, "<app-root ") || strings.Contains(rawLower, "<app-root>")) {
 				isSPA = true
 			}
-			if !isSPA && opts.UseRootDivRegex && wave3HasEmptyRootDivShell(rawHTML, probeLower, opts.IncludeMainContentDiv) {
+			if !isSPA && opts.UseRootDivRegex && hasEmptyRootDivShell(rawHTML, probeLower, opts.IncludeMainContentDiv) {
 				isSPA = true
 			}
 			if !isSPA {
@@ -868,7 +868,7 @@ func waveCommonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, op
 
 // ── Shared JSON Error-Envelope Guard ─────────────────────────────────────────────
 
-type waveJSONErrorOpts struct {
+type jsonErrorOpts struct {
 	AllowNilMap              bool // wave3_jobs_public returns false on nil map
 	CaseInsensitiveKeys      bool // wave3_jobs_public case-insensitive key lookup
 	IgnoreErrorsWhenDataPres bool // wave3_social_creator: ignore error/errors when data or items is non-nil
@@ -890,7 +890,7 @@ type waveJSONErrorOpts struct {
 	CustomCheck              func(obj map[string]any) bool
 }
 
-func waveCommonIsJSONError(obj map[string]any, opts *waveJSONErrorOpts) bool {
+func commonIsJSONError(obj map[string]any, opts *jsonErrorOpts) bool {
 	if obj == nil {
 		return !(opts != nil && opts.AllowNilMap)
 	}
@@ -902,7 +902,7 @@ func waveCommonIsJSONError(obj map[string]any, opts *waveJSONErrorOpts) bool {
 			return v, true
 		}
 		if opts != nil && opts.CaseInsensitiveKeys {
-			if v := caseInsensitiveFieldM4(obj, k); v != nil {
+			if v := caseInsensitiveField(obj, k); v != nil {
 				return v, true
 			}
 		}
@@ -1053,7 +1053,7 @@ func waveCommonIsJSONError(obj map[string]any, opts *waveJSONErrorOpts) bool {
 			}
 		}
 		if opts.CheckTitleNeg {
-			if t := strings.TrimSpace(jsonScalarToString(obj["title"])); t != "" && waveCommonIsNegativeTitle(t, nil) {
+			if t := strings.TrimSpace(jsonScalarToString(obj["title"])); t != "" && commonIsNegativeTitle(t, nil) {
 				return true
 			}
 		}
@@ -1110,7 +1110,7 @@ func waveCommonIsJSONError(obj map[string]any, opts *waveJSONErrorOpts) bool {
 
 // ── Shared HTML <title>, <meta>, <h1>, __NEXT_DATA__, JSON-LD, Links & Tables ───
 
-func waveCommonExtractTitleBounded(rawHTML string) string {
+func commonExtractTitleBounded(rawHTML string) string {
 	if rawHTML == "" {
 		return ""
 	}
@@ -1136,7 +1136,7 @@ func waveCommonExtractTitleBounded(rawHTML string) string {
 		if !cOk || cStart < open.openEnd || cStart-open.openEnd > 2048 {
 			return ""
 		}
-		return waveCommonCleanText(src[open.openEnd:cStart])
+		return commonCleanText(src[open.openEnd:cStart])
 	}
 	head := rawHTML
 	if len(head) > 65536 {
@@ -1158,9 +1158,9 @@ func waveCommonExtractTitleBounded(rawHTML string) string {
 	return ""
 }
 
-func waveCommonExtractMetaBounded(rawHTML, targetKey string) string {
+func commonExtractMetaBounded(rawHTML, targetKey string) string {
 	if val := extractMetaContentDeclHTML(rawHTML, targetKey); val != "" {
-		return waveCommonCleanText(val)
+		return commonCleanText(val)
 	}
 	if len(rawHTML) <= 120_000 {
 		return ""
@@ -1185,29 +1185,29 @@ func waveCommonExtractMetaBounded(rawHTML, targetKey string) string {
 			end = len(rawHTML)
 		}
 		if val := extractMetaContentDeclHTML(rawHTML[start:end], targetKey); val != "" {
-			return waveCommonCleanText(val)
+			return commonCleanText(val)
 		}
 		searchFrom = abs + len(lowerKey)
 	}
 	return ""
 }
 
-func waveCommonExtractH1(rawHTML string) string {
+func commonExtractH1(rawHTML string) string {
 	inner, ok := findElementInnerLinearDeclHTML(rawHTML, "h1", nil, 0)
 	if !ok {
 		return ""
 	}
-	return waveCommonCleanText(inner)
+	return commonCleanText(inner)
 }
 
-func waveCommonExtractH1Bounded(probe string) string {
+func commonExtractH1Bounded(probe string) string {
 	if indexFoldASCIIExtract(probe, "<h1") < 0 {
 		return ""
 	}
-	return waveCommonExtractH1(probe)
+	return commonExtractH1(probe)
 }
 
-func waveCommonIsJSONLDScriptAttr(attrStr string) bool {
+func commonIsJSONLDScriptAttr(attrStr string) bool {
 	if attrStr == "" {
 		return false
 	}
@@ -1221,7 +1221,7 @@ func waveCommonIsJSONLDScriptAttr(attrStr string) bool {
 	return decoded != attrStr && IsJSONLDScriptAttr(decoded)
 }
 
-func waveCommonExtractJSONLDObjects(rawHTML string, maxEntities int, rawFilter func(string) bool, expandItemList bool) []map[string]any {
+func commonExtractJSONLDObjects(rawHTML string, maxEntities int, rawFilter func(string) bool, expandItemList bool) []map[string]any {
 	if rawHTML == "" {
 		return nil
 	}
@@ -1284,7 +1284,7 @@ func waveCommonExtractJSONLDObjects(rawHTML string, maxEntities int, rawFilter f
 
 	pos := 0
 	for pos < len(src) && len(results) < capCount {
-		open, ok := findOpenTagLinearDeclHTML(src, "script", waveCommonIsJSONLDScriptAttr, pos)
+		open, ok := findOpenTagLinearDeclHTML(src, "script", commonIsJSONLDScriptAttr, pos)
 		if !ok {
 			break
 		}
@@ -1317,14 +1317,14 @@ func waveCommonExtractJSONLDObjects(rawHTML string, maxEntities int, rawFilter f
 
 // ── Shared JSON Casts, Safe URL Resolvers, GFM Table, and Doc Finalizer ──────────
 
-func waveCommonAsMap(v any) map[string]any {
+func commonAsMap(v any) map[string]any {
 	if m, ok := v.(map[string]any); ok {
 		return m
 	}
 	return nil
 }
 
-func waveCommonSafeHTTPSURL(raw, baseURL string) string {
+func commonSafeHTTPSURL(raw, baseURL string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return ""
@@ -1348,7 +1348,7 @@ func waveCommonSafeHTTPSURL(raw, baseURL string) string {
 	return ""
 }
 
-func waveCommonEscapeCell(s string, maxRunes int) string {
+func commonEscapeCell(s string, maxRunes int) string {
 	if maxRunes > 0 {
 		s = SanitizeSchemaPlainField(s, maxRunes)
 	} else {
@@ -1360,7 +1360,7 @@ func waveCommonEscapeCell(s string, maxRunes int) string {
 	return strings.TrimSpace(s)
 }
 
-func waveCommonBuildGFMTable(headers []string, rows [][]string) string {
+func commonBuildGFMTable(headers []string, rows [][]string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
@@ -1368,7 +1368,7 @@ func waveCommonBuildGFMTable(headers []string, rows [][]string) string {
 	sb.WriteByte('|')
 	for _, h := range headers {
 		sb.WriteByte(' ')
-		sb.WriteString(waveCommonEscapeCell(h, 0))
+		sb.WriteString(commonEscapeCell(h, 0))
 		sb.WriteString(" |")
 	}
 	sb.WriteByte('\n')
@@ -1382,7 +1382,7 @@ func waveCommonBuildGFMTable(headers []string, rows [][]string) string {
 		for i := range headers {
 			val := ""
 			if i < len(row) {
-				val = waveCommonEscapeCell(row[i], 0)
+				val = commonEscapeCell(row[i], 0)
 			}
 			sb.WriteByte(' ')
 			sb.WriteString(val)
@@ -1393,7 +1393,7 @@ func waveCommonBuildGFMTable(headers []string, rows [][]string) string {
 	return strings.TrimRight(sb.String(), "\n")
 }
 
-type waveFinalizeOpts struct {
+type finalizeDocOpts struct {
 	MaxRecords                int
 	MaxBodyChars              int
 	MaxLinks                  int
@@ -1407,7 +1407,7 @@ type waveFinalizeOpts struct {
 	KeepOnEmptyMD             bool // return doc even if sanitizeDeclarativeFormattedDocGo reports empty Markdown
 }
 
-func waveCommonFinalizeDoc(doc *DeclarativeFormattedDoc, opts waveFinalizeOpts) *DeclarativeFormattedDoc {
+func commonFinalizeDoc(doc *DeclarativeFormattedDoc, opts finalizeDocOpts) *DeclarativeFormattedDoc {
 	if doc == nil {
 		return nil
 	}

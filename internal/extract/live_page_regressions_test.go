@@ -9,7 +9,7 @@ import (
 
 // Trimmed copies of the real pages behind the defects of the v2.8.57 live check.
 
-func liveCheck2857Page(t *testing.T, name string) string {
+func livePageFixture(t *testing.T, name string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "livecheck2857", name))
 	if err != nil {
@@ -18,7 +18,7 @@ func liveCheck2857Page(t *testing.T, name string) string {
 	return string(b)
 }
 
-func liveCheck2857Check(t *testing.T, name, md string, want, reject []string) {
+func checkLivePageText(t *testing.T, name, md string, want, reject []string) {
 	t.Helper()
 	for _, w := range want {
 		if !strings.Contains(md, w) {
@@ -35,10 +35,10 @@ func liveCheck2857Check(t *testing.T, name, md string, want, reject []string) {
 	}
 }
 
-func TestLiveCheck2857Twins(t *testing.T) {
+func TestLivePageTwins(t *testing.T) {
 	inline := func(body string) func(*testing.T) string { return func(*testing.T) string { return body } }
 	file := func(name string) func(*testing.T) string {
-		return func(t *testing.T) string { return liveCheck2857Page(t, name) }
+		return func(t *testing.T) string { return livePageFixture(t, name) }
 	}
 	for _, tc := range []struct {
 		name, url    string
@@ -94,12 +94,12 @@ func TestLiveCheck2857Twins(t *testing.T) {
 			if !ok || doc == nil {
 				t.Fatal("no output")
 			}
-			liveCheck2857Check(t, tc.name, doc.Markdown, tc.want, tc.reject)
+			checkLivePageText(t, tc.name, doc.Markdown, tc.want, tc.reject)
 		})
 	}
 }
 
-func TestLiveCheck2857Pages(t *testing.T) {
+func TestLivePageRegressions(t *testing.T) {
 	for _, tc := range []struct {
 		name, file, url, id string // id "" = no site adapter may claim the page
 		want, reject        []string
@@ -130,18 +130,18 @@ func TestLiveCheck2857Pages(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			doc := ExtractHTMLDocumentFull(liveCheck2857Page(t, tc.file), FullExtractOptions{BaseURL: tc.url, OnlyMainContent: true})
+			doc := ExtractHTMLDocumentFull(livePageFixture(t, tc.file), FullExtractOptions{BaseURL: tc.url, OnlyMainContent: true})
 			if doc.ExtractorID != tc.id {
 				t.Errorf("extractor = %q, want %q", doc.ExtractorID, tc.id)
 			}
 			if strings.Contains(doc.Title, "icon") {
 				t.Errorf("title %q comes from an icon", doc.Title)
 			}
-			liveCheck2857Check(t, tc.name, doc.Markdown, tc.want, tc.reject)
+			checkLivePageText(t, tc.name, doc.Markdown, tc.want, tc.reject)
 		})
 	}
 	// The listing is a Medusa page by its markers, but has no product of its own.
-	if got := ApplyAdapterDSLV2HTML("medusa", liveCheck2857Page(t, "medusa_listing.html"), "https://www.mattsleeps.com/en/beds"); got != nil {
+	if got := ApplyAdapterDSLV2HTML("medusa", livePageFixture(t, "medusa_listing.html"), "https://www.mattsleeps.com/en/beds"); got != nil {
 		t.Errorf("medusa claims the listing:\n%s", got.Markdown)
 	}
 	// A posting at a job URL without JSON-LD is still read.
@@ -153,7 +153,7 @@ func TestLiveCheck2857Pages(t *testing.T) {
 	}
 }
 
-func TestLiveCheck2857SmallFixes(t *testing.T) {
+func TestLivePageDetails(t *testing.T) {
 	long := strings.Repeat("word ", 40)
 	sphinx := `<html data-content_root="./"><head><title>NumPy: the absolute basics for beginners — NumPy Manual</title></head><body><article class="bd-article"><h1>NumPy: the absolute basics for beginners<a class="headerlink" href="#x">#</a></h1><p>` + long + `</p></article></body></html>`
 	if got := ApplyAdapterDSLV2HTML("readthedocs-sphinx", sphinx, "https://numpy.org/doc/stable/user/absolute_beginners.html"); got == nil || got.Title != "NumPy: the absolute basics for beginners" {

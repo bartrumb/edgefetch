@@ -4,9 +4,9 @@ import (
 	"strings"
 )
 
-const wave2cMoneyMaxJSONBytes = maxSiteJSONBytes
+const moneyMaxJSONBytes = maxSiteJSONBytes
 
-var wave2cMoneyDSLV2HTMLModes = map[string]string{
+var moneyDSLV2HTMLModes = map[string]string{
 	"irs_teos_html":             "irs-teos",
 	"fec_html":                  "fec",
 	"senate_lda_html":           "senate-lda",
@@ -22,7 +22,7 @@ var wave2cMoneyDSLV2HTMLModes = map[string]string{
 	"state_sos_html":            "state-sos-business",
 }
 
-var wave2cMoneyJSONModeAdapters = map[string]string{
+var moneyJSONModeAdapters = map[string]string{
 	"fec_json":                  "fec",
 	"senate_lda_json":           "senate-lda",
 	"grants_gov_json":           "grants-gov",
@@ -32,30 +32,30 @@ var wave2cMoneyJSONModeAdapters = map[string]string{
 	"state_sos_json":            "state-sos-business",
 }
 
-// IsWave2cMoneyJSONMode reports whether mode is handled by Category J JSON dispatch.
-func IsWave2cMoneyJSONMode(mode string) bool {
+// IsMoneyJSONMode reports whether mode is handled by Category J JSON dispatch.
+func IsMoneyJSONMode(mode string) bool {
 	switch mode {
 	case "treasury_fiscal_json", "fpds_sam_awards_json", "sam_gov_json":
 		return true
 	}
-	_, ok := wave2cMoneyJSONModeAdapters[mode]
+	_, ok := moneyJSONModeAdapters[mode]
 	return ok
 }
 
-// IsWave2cMoneyTextMode reports whether mode is handled by Category J text/XML dispatch.
-func IsWave2cMoneyTextMode(mode string) bool {
+// IsMoneyTextMode reports whether mode is handled by Category J text/XML dispatch.
+func IsMoneyTextMode(mode string) bool {
 	return mode == "fpds_atom_xml"
 }
 
-// IsWave2cMoneyHTMLMode reports whether mode is handled by Category J HTML fallback dispatch.
-func IsWave2cMoneyHTMLMode(mode string) bool {
-	_, ok := wave2cMoneyDSLV2HTMLModes[mode]
+// IsMoneyHTMLMode reports whether mode is handled by Category J HTML fallback dispatch.
+func IsMoneyHTMLMode(mode string) bool {
+	_, ok := moneyDSLV2HTMLModes[mode]
 	return ok
 }
 
-// FormatWave2cMoneyJSONDoc formats a Category J JSON twin payload into a full DeclarativeFormattedDoc.
-func FormatWave2cMoneyJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2cMoneyJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cMoneyMaxJSONBytes {
+// FormatMoneyJSONDoc formats a Category J JSON twin payload into a full DeclarativeFormattedDoc.
+func FormatMoneyJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsMoneyJSONMode(mode) || len(raw) == 0 || len(raw) > moneyMaxJSONBytes {
 		return nil, false
 	}
 	switch mode {
@@ -66,25 +66,25 @@ func FormatWave2cMoneyJSONDoc(mode string, raw []byte, params map[string]string,
 	case "sam_gov_json":
 		return formatAdapterDSLV2HostRouteJSON("sam-gov", "api.sam.gov", raw, origURL)
 	}
-	if adapterID := wave2cMoneyJSONModeAdapters[mode]; adapterID != "" {
+	if adapterID := moneyJSONModeAdapters[mode]; adapterID != "" {
 		return formatAdapterDSLV2CompanionJSON(adapterID, raw, origURL)
 	}
 	return nil, false
 }
 
-// FormatWave2cMoneyTextDoc formats a Category J text/XML twin payload into a full DeclarativeFormattedDoc.
-func FormatWave2cMoneyTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if mode != "fpds_atom_xml" || len(rawBody) == 0 || len(rawBody) > wave2cMoneyMaxJSONBytes {
+// FormatMoneyTextDoc formats a Category J text/XML twin payload into a full DeclarativeFormattedDoc.
+func FormatMoneyTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode != "fpds_atom_xml" || len(rawBody) == 0 || len(rawBody) > moneyMaxJSONBytes {
 		return nil, false
 	}
 	return formatAdapterDSLV2XMLRouteParams("fpds-sam-contract-awards", []byte(rawBody), origURL, params)
 }
 
-func wave2cMoneyRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+func moneyRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	if ctx == nil || strings.TrimSpace(ctx.rawHTML) == "" {
 		return nil
 	}
-	adapterID, ok := wave2cMoneyDSLV2HTMLModes[mode]
+	adapterID, ok := moneyDSLV2HTMLModes[mode]
 	if !ok {
 		return nil
 	}

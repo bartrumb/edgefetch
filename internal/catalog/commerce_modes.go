@@ -13,8 +13,35 @@ func originFromURLStr(rawURL string) string {
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
 }
 
-// FormatWave2aCommerceMode dispatches Wave 2A commerce twin modes for Go WASM & declarative manifests.
-func FormatWave2aCommerceMode(mode, rawJSON, origURL string) *TwinFormattedDoc {
+func containsFoldASCII(haystack, needle string) bool {
+	n := len(needle)
+	if n == 0 {
+		return true
+	}
+	if len(haystack) < n {
+		return false
+	}
+	firstLo := needle[0]
+	if firstLo >= 'A' && firstLo <= 'Z' {
+		firstLo += 'a' - 'A'
+	}
+	firstHi := firstLo - ('a' - 'A')
+	isLetter := firstLo >= 'a' && firstLo <= 'z'
+	limit := len(haystack) - n
+	for i := 0; i <= limit; i++ {
+		b := haystack[i]
+		if b != firstLo && (!isLetter || b != firstHi) {
+			continue
+		}
+		if strings.EqualFold(haystack[i:i+n], needle) {
+			return true
+		}
+	}
+	return false
+}
+
+// FormatCommerceMode formats a commerce twin body by its legacy mode name.
+func FormatCommerceMode(mode, rawJSON, origURL string) *TwinFormattedDoc {
 	switch mode {
 	case "vtex_product":
 		return FormatVTEXProductJSON(rawJSON, origURL)
@@ -26,8 +53,20 @@ func FormatWave2aCommerceMode(mode, rawJSON, origURL string) *TwinFormattedDoc {
 		return FormatHCLWCSProductJSON(rawJSON, origURL)
 	case "lightspeed_ecom_json":
 		return FormatLightspeedEcomJSON(rawJSON, origURL)
+	case "ecwid_v3_json":
+		return formatCommerceViaAdapterDSLV2("ecwid", rawJSON, origURL)
+	case "big_cartel_json":
+		return formatCommerceViaAdapterDSLV2("big-cartel", rawJSON, origURL)
+	case "spree_solidus_json":
+		return formatCommerceViaAdapterDSLV2("spree-solidus", rawJSON, origURL)
+	case "medusa_product":
+		return formatCommerceViaAdapterDSLV2("medusa", rawJSON, origURL)
+	case "saleor_graphql":
+		return formatCommerceViaAdapterDSLV2("saleor", rawJSON, origURL)
+	case "prestashop_quickview":
+		return FormatPrestaShopQuickviewJSON(rawJSON, origURL)
 	default:
-		return FormatWave2bCommerceMode(mode, rawJSON, origURL)
+		return nil
 	}
 }
 
@@ -54,4 +93,9 @@ func FormatHCLWCSProductJSON(rawJSON, origURL string) *TwinFormattedDoc {
 // FormatLightspeedEcomJSON delegates Lightspeed eCom JSON formatting to the pure-data `lightspeed-ecom` dslV2 manifest.
 func FormatLightspeedEcomJSON(rawJSON, origURL string) *TwinFormattedDoc {
 	return formatCommerceViaAdapterDSLV2("lightspeed-ecom", rawJSON, origURL)
+}
+
+// FormatPrestaShopQuickviewJSON delegates PrestaShop quickview JSON formatting to the pure-data `prestashop` dslV2 manifest.
+func FormatPrestaShopQuickviewJSON(rawJSON, origURL string) *TwinFormattedDoc {
+	return formatCommerceViaAdapterDSLV2("prestashop", rawJSON, origURL)
 }

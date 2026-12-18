@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// registerBuiltinHTMLModesWave3Schema registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3Schema() {
+// registerBuiltinHTMLModesSchema registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesSchema() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"schema_localbusiness_html": "schema-localbusiness",
 		"schema_vehicle_html":       "schema-vehicle",

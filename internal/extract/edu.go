@@ -5,12 +5,12 @@ import (
 )
 
 const (
-	wave3EduMaxHTMLBytes = 2 * 1024 * 1024
-	wave3EduMaxJSONBytes = maxSiteJSONBytes
+	eduMaxHTMLBytes = 2 * 1024 * 1024
+	eduMaxJSONBytes = maxSiteJSONBytes
 )
 
-// wave3EduDSLV2HTMLModes maps Category B Education HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).
-var wave3EduDSLV2HTMLModes = map[string]string{
+// eduDSLV2HTMLModes maps Category B Education HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).
+var eduDSLV2HTMLModes = map[string]string{
 	"finalsite_html":         "finalsite",
 	"blackboard_wcm_html":    "blackboard-wcm",
 	"edlio_thrillshare_html": "edlio-thrillshare",
@@ -21,19 +21,19 @@ var wave3EduDSLV2HTMLModes = map[string]string{
 	"schema_course_html":     "schema-course",
 }
 
-// registerBuiltinHTMLModesWave3Edu registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesWave3Edu() {
-	registerDSLV2DispatchHTMLModes(wave3EduDSLV2HTMLModes)
+// registerBuiltinHTMLModesEdu registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesEdu() {
+	registerDSLV2DispatchHTMLModes(eduDSLV2HTMLModes)
 }
 
-// IsWave3EduJSONMode reports whether mode is handled by Category B Education JSON formatters (#222-#224).
-func IsWave3EduJSONMode(mode string) bool {
+// IsEduJSONMode reports whether mode is handled by Category B Education JSON formatters (#222-#224).
+func IsEduJSONMode(mode string) bool {
 	return mode == "coursedog_json"
 }
 
-// FormatWave3EduJSONDoc formats a Category B Education JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3EduJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3EduJSONMode(mode) || len(raw) == 0 || len(raw) > wave3EduMaxJSONBytes {
+// FormatEduJSONDoc formats a Category B Education JSON twin payload into DeclarativeFormattedDoc.
+func FormatEduJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsEduJSONMode(mode) || len(raw) == 0 || len(raw) > eduMaxJSONBytes {
 		return nil, false
 	}
 	payload := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))

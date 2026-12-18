@@ -9,17 +9,8 @@ import (
 	"unicode/utf8"
 )
 
-func mustUnmarshalBatch36Spec(t *testing.T, raw string) Spec {
-	t.Helper()
-	var s Spec
-	if err := json.Unmarshal([]byte(raw), &s); err != nil {
-		t.Fatalf("json.Unmarshal(spec): %v", err)
-	}
-	return s
-}
-
-func TestBatch36ParseJSONFields(t *testing.T) {
-	spec := mustUnmarshalBatch36Spec(t, `{
+func TestParseJSONFields(t *testing.T) {
+	spec := mustUnmarshalSpec(t, `{
 		"source": {
 			"kind": "json",
 			"json": {
@@ -53,8 +44,8 @@ func TestBatch36ParseJSONFields(t *testing.T) {
 	}
 }
 
-func TestBatch36DelimitedRawTSVOptions(t *testing.T) {
-	spec := mustUnmarshalBatch36Spec(t, `{
+func TestDelimitedRawTSVOptions(t *testing.T) {
+	spec := mustUnmarshalSpec(t, `{
 		"source": {
 			"kind": "delimited",
 			"delimited": {
@@ -112,9 +103,9 @@ func TestBatch36DelimitedRawTSVOptions(t *testing.T) {
 	}
 }
 
-func TestBatch36TupleRowsModesAndProperty(t *testing.T) {
+func TestTupleRowsModesAndProperty(t *testing.T) {
 	// 1. Census-style headerFromFirstRow + keepEmptyValues on ragged matrix.
-	censusSpec := mustUnmarshalBatch36Spec(t, `{
+	censusSpec := mustUnmarshalSpec(t, `{
 		"source": {
 			"kind": "json",
 			"json": { "wrapRootArrayAs": "items" }
@@ -157,7 +148,7 @@ func TestBatch36TupleRowsModesAndProperty(t *testing.T) {
 	}
 
 	// 2. Laserfiche-style tupleField + columnsPath.
-	lfSpec := mustUnmarshalBatch36Spec(t, `{
+	lfSpec := mustUnmarshalSpec(t, `{
 		"source": { "kind": "json" },
 		"collections": {
 			"entries": {
@@ -210,9 +201,9 @@ func TestBatch36TupleRowsModesAndProperty(t *testing.T) {
 	}
 }
 
-func TestBatch36AutoColumnsLabelFieldAndRecordTypesExtensions(t *testing.T) {
+func TestAutoColumnsLabelFieldAndRecordTypesExtensions(t *testing.T) {
 	// Wildcard labelsPath `schema.*.fields` + `labelField: description` when `schema` also has a non-map sibling key.
-	dkanSpec := mustUnmarshalBatch36Spec(t, `{
+	dkanSpec := mustUnmarshalSpec(t, `{
 		"source": { "kind": "json" },
 		"emit": {
 			"titleTemplate": "DKAN",
@@ -285,7 +276,7 @@ func TestBatch36AutoColumnsLabelFieldAndRecordTypesExtensions(t *testing.T) {
 	}
 }
 
-func FuzzBatch36TupleRowsAndParseJSON(f *testing.F) {
+func FuzzTupleRowsAndParseJSON(f *testing.F) {
 	f.Add(`{"inner":"{\"rows\":[[\"A\",\"B\"],[\"1\",\"2\"]]}","items":[["H1","H2"],["x","y"]]}`)
 	f.Add(`{"inner":"[1,2,3]","items":[["",""],["a"]]}`)
 	f.Add(`{"inner":"invalid","items":[]}`)
@@ -343,7 +334,7 @@ func FuzzBatch36TupleRowsAndParseJSON(f *testing.F) {
 	})
 }
 
-func FuzzBatch36DelimitedRawTSV(f *testing.F) {
+func FuzzDelimitedRawTSV(f *testing.F) {
 	f.Add("a\tb\tc\n1\t\"2\t\\N\n")
 	f.Add("h1\th2\nshort\nx\ty\tz\n")
 	f.Add("\xef\xbb\xbfcol1\tcol2\n\\N\tval\n")

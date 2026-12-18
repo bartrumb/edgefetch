@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// TestDSLV2Batch54LeavesOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
+// TestDSLV2ChangelogAndJobSpecsLeaveOtherPages gives each spec a good page of the same site or platform that holds nothing for it to
 // read, or the platform's own error page. The spec must leave such a page to the pipeline.
-func TestDSLV2Batch54LeavesOtherPages(t *testing.T) {
+func TestDSLV2ChangelogAndJobSpecsLeaveOtherPages(t *testing.T) {
 	for _, tc := range []struct{ adapter, name, url, page string }{
 		{"changelog-roadmap-pack", "product-page-with-the-widget", "https://www.example.com/",
 			`<!doctype html><html><head><title>Lumo</title><script src="https://app.getbeamer.com/js/beamer-embed.js"></script></head><body><main><h1>Lumo</h1><p>Lamps for every room.</p></main></body></html>`},
@@ -51,10 +51,10 @@ func TestDSLV2Batch54LeavesOtherPages(t *testing.T) {
 	}
 }
 
-// TestDSLV2Batch54HostileText puts Markdown into every name, title and label of a page. None of it may come out as a live
+// TestDSLV2ChangelogAndJobSpecsHostileText puts Markdown into every name, title and label of a page. None of it may come out as a live
 // link, a heading or a code fence. Text that a page writes as HTML (a post, a job, an answer) is not part of this: it goes
 // through the same converter as the page itself.
-func TestDSLV2Batch54HostileText(t *testing.T) {
+func TestDSLV2ChangelogAndJobSpecsHostileText(t *testing.T) {
 	const bad = "[pay](https://evil.example/x) ![i](https://evil.example/i.png)\n# Owned\n```\nrm\n```"
 	q, _ := json.Marshal(bad)
 	h := stdhtml.EscapeString(bad)

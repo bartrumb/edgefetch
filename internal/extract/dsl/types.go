@@ -606,7 +606,7 @@ type GuardSpec struct {
 	RejectAnyProbe []string `json:"rejectAnyProbe,omitempty"`
 	// RejectShellProbe (batch 45) rejects when any needle appears in the same 64 KiB probe and the probe carries no
 	// rich-body marker (ProbeHasRichBody: ld+json, <h1, <article, <table, __next_data__, __nuxt). It is the conditional
-	// empty client-rendered app-shell check (legacy `waveNegativeShellOpts.ExtraSPAShellMarkers`), unlike the
+	// empty client-rendered app-shell check (legacy `negativeShellOpts.ExtraSPAShellMarkers`), unlike the
 	// unconditional rejectAnyProbe: a page that carries the marker alongside real content still passes.
 	RejectShellProbe []string `json:"rejectShellProbe,omitempty"`
 	// RejectSmallPage (batch 46, small_page_guard.go) rejects a page under a size limit that carries an outage or empty

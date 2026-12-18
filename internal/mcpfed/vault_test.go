@@ -233,15 +233,15 @@ func TestVaultV2CrossVectorSealUnsealAndDowngradePrevention(t *testing.T) {
 	}
 
 	// Legacy v2.7.0 fallback works for clean userId, refused when userId contains ':' or '|'
-	v270Ct := buildWebCryptoEquivalentCiphertext(t, testMasterKey, "v270", "", "gh_1001", "https://mcp.linear.app", "gh_1001|https://mcp.linear.app", fixedSalt, fixedIV, v1Inner)
-	v270Ok := UnsealVaultCredentials(UnsealVaultParams{
+	legacyCt := buildWebCryptoEquivalentCiphertext(t, testMasterKey, "v270", "", "gh_1001", "https://mcp.linear.app", "gh_1001|https://mcp.linear.app", fixedSalt, fixedIV, v1Inner)
+	legacyOk := UnsealVaultCredentials(UnsealVaultParams{
 		VaultMasterKey: testMasterKey,
 		UserID:         "gh_1001",
 		RemoteOrigin:   "https://mcp.linear.app",
-		Ciphertext:     v270Ct,
+		Ciphertext:     legacyCt,
 	})
-	if !v270Ok.OK || !strings.HasPrefix(v270Ok.ResealedCiphertext, "v2.") {
-		t.Fatalf("expected v2.7.0 fallback to decrypt and reseal, got %+v", v270Ok)
+	if !legacyOk.OK || !strings.HasPrefix(legacyOk.ResealedCiphertext, "v2.") {
+		t.Fatalf("expected v2.7.0 fallback to decrypt and reseal, got %+v", legacyOk)
 	}
 }
 
@@ -373,7 +373,7 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 		katV2FiveField  = "v2.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.ThW41skD9EZIY8WR3mTcg46ojnbEPhpj8oty1o3nH-_Wh3oeNwSzpG0TibQHDiLvZlfAjJ3aYrNsS7UB7ctAsw2Xi_kBSyUD06Sx7SYl4JONM0PIFWSL6Th84zYm5CoS0wzn9Q2QdOHKKVXDWAj0kL0t9pzPYJzWmxMd7PIQS2a3SBkyIQQnikvfVVAQlnkNRoEyWCBt7rVClAA836bcBZ_XYeLb5GjtV5bY7Rs_rc-orq-LIB5XglX94A9Xxk50oIRij-YgN1O_zSZScgULalXaoSj4GtU6tr7wRglsRcl83ZlSR41qkvOv0TKg7H3t9Qevj7yLKcT_YlrdnUh_EREFBgKYxn23U0K5biWK-MHe9JkXtGe6WH0C"
 		katV2TwoField   = "v2.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.ThW41skD9EZIY8WR3mTcg46ojnbEPhpj8oty1o3nH-_Wh3oeNwSzpG0TibQHDiLvZlfAjJ3aYrNsS7UZ4cRKsxux269YU0Ye07iu7HVwroqHLAOGRiis7Ssg5zR2py4f_Fj5iFeTfODDP3mVDRj0rOR77obPeYnEilhIoKVZDFaNRAgnDFcukVPlURF1hm4LUIEocz1j6aMOyzkikw68edDbz1BfN8GPHWk"
 		katV1LengthPref = "v1.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.5GO5JdzXAJINsO2v72Vpm5RHB3VmYjKaYz__olQEXSutfgJqLIHNJBtH--1vA001U-pypOEBscqX1UBzKYDRlG4BJh87Dyfl7IQZ-7fa5th3T3sjdaLRybYckqGn5zUjifA84B_qiiT0eQvDq5wb65dBreGsK9G3KptPSys"
-		katV270Legacy   = "v1.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.3xPoth6GY96_i-hybHp46TVh82W5J1XAtNR9M3tGIeeR20k62QZ2z8Jtp576fkjqtJCeCZmYTB0d6OSRsSq8T_UtGLE0DH1KuoE9iTcqhlpJvKl8l_ZF8Yis7mZ5eBAtV8ZhibQnmFZCufTJ51929BpA_qzdqFJvfZvUMg0"
+		katLegacy       = "v1.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.3xPoth6GY96_i-hybHp46TVh82W5J1XAtNR9M3tGIeeR20k62QZ2z8Jtp576fkjqtJCeCZmYTB0d6OSRsSq8T_UtGLE0DH1KuoE9iTcqhlpJvKl8l_ZF8Yis7mZ5eBAtV8ZhibQnmFZCufTJ51929BpA_qzdqFJvfZvUMg0"
 		katPKCE2        = "pkce2.MDEyMzQ1Njc4OWFiY2RlZg.ZmVkY2JhOTg3NjU0.rIWg0dVMH4e26w-GR4-YcTbPInQjS7GJ9_DidnaKtcflpWRI5VQD1NsOhP4ut8ICUYIsKwFBkn60l4pAoyFNNUFIMwH-aWwUEH9wXhvUUpphInkveed1oaAsaXfVWN6rF83KkdcX6GwFYuM3sDPYO75cHLjs98wEVbTfXIDIF6J30KVc5-_kse72aX5WvNyIXwkceBBe4JOGdpudCPF1cru443o2NatN9-d9Qe6KzGsppm-T029CyFfPaC71UymyLbVY-01b5N6DqSM8Cd4ue2Ep9ZChBXbQGbrG_iEZ7U5mrFD_9C87Nl2zludfFyW4Haac9o-5VBtr9NO0Hjc7AShu0lPjwdZ5SFFyANtMY91d3TQPCRLOl7BlqOgIQvh3eoIgMjHIHdOFEABUONi9-OSXglnDkoai2bA4wn84QLl67lanpa85QkKTx3qNspkJJTAcqew"
 		katBindHMAC     = "y-yn6kpxWI0KrlHLiKia91MfSooumt-wbb79IbRSQ5g"
 	)
@@ -428,7 +428,7 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 	}{
 		{"v2_2field", katV2TwoField},
 		{"v1_len_prefixed", katV1LengthPref},
-		{"v270_legacy", katV270Legacy},
+		{"v270_legacy", katLegacy},
 	} {
 		// Downgrade to legacy ciphertext on a row already at SecretVersion=2 MUST fail closed (P6/M8)!
 		down := UnsealVaultCredentials(UnsealVaultParams{

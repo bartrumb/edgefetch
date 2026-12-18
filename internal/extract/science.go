@@ -5,11 +5,11 @@ import (
 )
 
 const (
-	wave2cScienceMaxJSONBytes = maxSiteJSONBytes
+	scienceMaxJSONBytes = maxSiteJSONBytes
 )
 
-// IsWave2cScienceJSONMode reports whether mode is handled by the Group B Science, Weather & Places JSON formatter.
-func IsWave2cScienceJSONMode(mode string) bool {
+// IsScienceJSONMode reports whether mode is handled by the Group B Science, Weather & Places JSON formatter.
+func IsScienceJSONMode(mode string) bool {
 	switch mode {
 	case "weather_gov_json",
 		"noaa_ncei_cdo_json",
@@ -29,9 +29,9 @@ func IsWave2cScienceJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2cScienceJSONDoc formats a Group B JSON/GeoJSON payload into a DeclarativeFormattedDoc.
-func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2cScienceJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cScienceMaxJSONBytes {
+// FormatScienceJSONDoc formats a Group B JSON/GeoJSON payload into a DeclarativeFormattedDoc.
+func FormatScienceJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsScienceJSONMode(mode) || len(raw) == 0 || len(raw) > scienceMaxJSONBytes {
 		return nil, false
 	}
 	trimmed := strings.TrimSpace(string(raw))
@@ -71,23 +71,23 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 	}
 }
 
-// IsWave2cScienceTextMode reports whether mode is handled by the Group B text formatter (e.g. usgs_water_rdb).
-func IsWave2cScienceTextMode(mode string) bool {
+// IsScienceTextMode reports whether mode is handled by the Group B text formatter (e.g. usgs_water_rdb).
+func IsScienceTextMode(mode string) bool {
 	return mode == "usgs_water_rdb"
 }
 
-// FormatWave2cScienceTextDoc formats a Group B text payload (usgs_water_rdb) into a DeclarativeFormattedDoc.
-func FormatWave2cScienceTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if mode != "usgs_water_rdb" || len(rawBody) == 0 || len(rawBody) > wave2cScienceMaxJSONBytes {
+// FormatScienceTextDoc formats a Group B text payload (usgs_water_rdb) into a DeclarativeFormattedDoc.
+func FormatScienceTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode != "usgs_water_rdb" || len(rawBody) == 0 || len(rawBody) > scienceMaxJSONBytes {
 		return nil, false
 	}
 	return formatAdapterDSLV2DelimitedRouteParams("usgs-water", rawBody, origURL, params)
 }
 
-// wave2cScienceDSLV2HTMLModes maps every Group B HTML mode migrated to its adapter's `mode: dsl_v2`
+// scienceDSLV2HTMLModes maps every Group B HTML mode migrated to its adapter's `mode: dsl_v2`
 // htmlRoute (DSL v2 batches 9 & 41). The names stay valid so packs and older manifests that still say
 // `uses: legacy/<mode>` keep loading and produce the adapter route's output.
-var wave2cScienceDSLV2HTMLModes = map[string]string{
+var scienceDSLV2HTMLModes = map[string]string{
 	"weather_gov_html":    "weather-gov",
 	"noaa_ncei_html":      "noaa-ncei-cdo",
 	"noaa_tides_html":     "noaa-tides-currents",
@@ -98,14 +98,14 @@ var wave2cScienceDSLV2HTMLModes = map[string]string{
 	"openstreetmap_html":  "openstreetmap",
 }
 
-// IsWave2cScienceHTMLMode reports whether mode is handled by the Group B HTML fallback extractor.
-func IsWave2cScienceHTMLMode(mode string) bool {
-	_, ok := wave2cScienceDSLV2HTMLModes[mode]
+// IsScienceHTMLMode reports whether mode is handled by the Group B HTML fallback extractor.
+func IsScienceHTMLMode(mode string) bool {
+	_, ok := scienceDSLV2HTMLModes[mode]
 	return ok
 }
 
-func wave2cScienceRunHTMLResult(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2cScienceDSLV2HTMLModes[mode]
+func scienceRunHTMLResult(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := scienceDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func wave3CyclingResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+func cyclingOEMsResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
 	t.Helper()
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -23,7 +23,7 @@ func wave3CyclingResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, ra
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func TestWave3CyclingOEMsManifestsAndDisjointness(t *testing.T) {
+func TestCyclingOEMsManifestsAndDisjointness(t *testing.T) {
 	catO2IDs := []struct {
 		id       string
 		category string
@@ -114,31 +114,31 @@ func TestWave3CyclingOEMsManifestsAndDisjointness(t *testing.T) {
 	}
 	incM := byID["cpsc-ebike-incidents"]
 
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil {
+	if tm, ok := cyclingOEMsResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil {
 		t.Fatalf("cpsc-ebike-incidents ProductType route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=ebike"); !ok || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike" {
+	if tm, ok := cyclingOEMsResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=ebike"); !ok || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike" {
 		t.Fatalf("cpsc-ebike-incidents ProductDescription route failed: ok=%v tm=%+v", ok, tm)
 	}
 	// RecallNumber must NOT match cpsc-ebike-incidents and MUST match cpsc-recalls.
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallNumber=24123"); ok || tm != nil {
+	if tm, ok := cyclingOEMsResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallNumber=24123"); ok || tm != nil {
 		t.Fatalf("cpsc-ebike-incidents must NOT match RecallNumber queries: %+v", tm)
 	}
-	if tm, ok := wave3CyclingResolveManifest(t, recallsM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallNumber=24123"); !ok || tm == nil {
+	if tm, ok := cyclingOEMsResolveManifest(t, recallsM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallNumber=24123"); !ok || tm == nil {
 		t.Fatalf("cpsc-recalls must still match RecallNumber queries")
 	}
 	// Unfiltered Recall dump must match NEITHER.
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json"); ok || tm != nil {
+	if tm, ok := cyclingOEMsResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json"); ok || tm != nil {
 		t.Fatalf("cpsc-ebike-incidents must NOT match unfiltered Recall dump: %+v", tm)
 	}
-	if tm, ok := wave3CyclingResolveManifest(t, recallsM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json"); ok || tm != nil {
+	if tm, ok := cyclingOEMsResolveManifest(t, recallsM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json"); ok || tm != nil {
 		t.Fatalf("cpsc-recalls must NOT match unfiltered Recall dump: %+v", tm)
 	}
 }
 
-func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
-	registerWave3CyclingOEMsHTMLModes()
-	RegisterWave3CyclingOEMsHTMLModes()
+func TestCyclingOEMsModesAndExtractors(t *testing.T) {
+	registerCyclingOEMsHTMLModes()
+	RegisterCyclingOEMsHTMLModes()
 
 	expectedHTMLModes := []string{
 		"qbp_frame_brands_html",
@@ -150,8 +150,8 @@ func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
 		"cpsc_ebike_incidents_html",
 	}
 	for _, hm := range expectedHTMLModes {
-		if !IsWave3CyclingOEMsHTMLMode(hm) {
-			t.Fatalf("IsWave3CyclingOEMsHTMLMode(%q) = false", hm)
+		if !IsCyclingOEMsHTMLMode(hm) {
+			t.Fatalf("IsCyclingOEMsHTMLMode(%q) = false", hm)
 		}
 		if getExternalHTMLModeLazy(hm) == nil {
 			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
@@ -160,20 +160,20 @@ func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
 
 	// #353 Yeti __NUXT_DATA__ & window.__NUXT__ hydration extraction
 	yetiNuxt := `<!doctype html><html><head><title>Yeti Cycles SB140 | 140mm All-Mountain Bike</title><meta name="description" content="Yeti SB140 trail bike."></head><body><main><p>C2 90 $5,000.00 SRAM 90</p></main><script>window.__NUXT__=(function(){return {reach:480,stack:622,headTubeAngle:65.4,seatTubeAngle:77.5,chainstay:437,wheelbase:1239};})();</script></body></html>`
-	yRes := Wave3CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiNuxt, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
+	yRes := CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiNuxt, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
 	if yRes == nil || !strings.Contains(yRes.Markdown, "480") || !strings.Contains(yRes.Markdown, "1239") {
 		t.Fatalf("Yeti __NUXT__ extraction failed: %+v", yRes)
 	}
 
 	// #354 GeometryGeeks (skipping <noscript> and .compare-select-bar) + 99spokes __NEXT_DATA__
 	ggHTML := `<!doctype html><html><head><title>Geometry Details: Specialized Stumpjumper EVO 2021</title></head><body><h1>Specialized Stumpjumper EVO 2021</h1><table class="table bike-geometry-table"><thead><tr><th>&nbsp;</th><th><strong>S3</strong></th><th><strong>S4</strong></th></tr><noscript><tr><th colspan="3">To view geometry data you must use a web browser</th></tr></noscript></thead><tbody><tr class="compare-select-bar"><td><strong>Add to Compare</strong></td><td></td><td></td></tr><tr><td>Reach</td><td>448</td><td>475</td></tr><tr><td>Stack</td><td>620</td><td>629</td></tr><tr><td>Head Angle</td><td>64.5</td><td>64.5</td></tr><tr><td>Chainstay</td><td>438</td><td>443</td></tr><tr><td>Wheelbase</td><td>1218</td><td>1253</td></tr></tbody></table></body></html>`
-	ggRes := Wave3CyclingOEMsRunHTML("geometrygeeks_99spokes_html", ggHTML, "https://geometrygeeks.bike/bike/specialized-stumpjumper-evo-2021/", "geometrygeeks-99spokes")
+	ggRes := CyclingOEMsRunHTML("geometrygeeks_99spokes_html", ggHTML, "https://geometrygeeks.bike/bike/specialized-stumpjumper-evo-2021/", "geometrygeeks-99spokes")
 	if ggRes == nil || !strings.Contains(ggRes.Markdown, "448") || !strings.Contains(ggRes.Markdown, "1253") || strings.Contains(ggRes.Markdown, "Add to Compare") || strings.Contains(ggRes.Markdown, "must use a web browser") {
 		t.Fatalf("GeometryGeeks extraction failed: %+v", ggRes)
 	}
 
 	spokesHTML := `<!doctype html><html><head><title>2024 Specialized Stumpjumper Comp – 99 Spokes</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"bike":{"name":"2024 Specialized Stumpjumper Comp","maker":"Specialized","year":2024,"category":"trail","msrp":4000,"sizes":[{"name":"S3","reach":455,"stack":621,"headTubeAngle":65.0,"seatTubeAngle":76.5,"chainstayLength":432,"wheelbase":1205}],"components":{"fork":"FOX FLOAT 34 Rhythm","drivetrain":"Shimano SLX 12-speed"}}}}}</script></body></html>`
-	spRes := Wave3CyclingOEMsRunHTML("geometrygeeks_99spokes_html", spokesHTML, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp", "geometrygeeks-99spokes")
+	spRes := CyclingOEMsRunHTML("geometrygeeks_99spokes_html", spokesHTML, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp", "geometrygeeks-99spokes")
 	if spRes == nil || !strings.Contains(spRes.Markdown, "455") || !strings.Contains(spRes.Markdown, "FOX FLOAT 34 Rhythm") {
 		t.Fatalf("99spokes __NEXT_DATA__ extraction failed: %+v", spRes)
 	}
@@ -188,7 +188,7 @@ func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
 		{"cf-mitigated", `<html><head><title>Blocked</title></head><body><p>cf-mitigated challenge</p></body></html>`, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp"},
 		{"empty-next", `<html><head><title>99 Spokes</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{}}}</script></body></html>`, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp"},
 	} {
-		if r := Wave3CyclingOEMsRunHTML("geometrygeeks_99spokes_html", neg.html, neg.url, "geometrygeeks-99spokes"); r != nil {
+		if r := CyclingOEMsRunHTML("geometrygeeks_99spokes_html", neg.html, neg.url, "geometrygeeks-99spokes"); r != nil {
 			t.Fatalf("#354 must reject %s, got: %+v", neg.name, r)
 		}
 	}
@@ -198,7 +198,7 @@ func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
 		`<html><head><title>Warning: Blocked - UL Prospector</title></head><body><h1>Access Denied</h1></body></html>`,
 		`<html><head><title>CNAME Cross-User Banned | Cloudflare</title></head><body><p>Error 1014</p></body></html>`,
 	} {
-		if r := Wave3CyclingOEMsRunHTML("ul_product_iq_html", neg, "https://productiq.ulprospector.com/", "ul-product-iq"); r != nil {
+		if r := CyclingOEMsRunHTML("ul_product_iq_html", neg, "https://productiq.ulprospector.com/", "ul-product-iq"); r != nil {
 			t.Fatalf("#356 must reject blocked shell, got: %+v", r)
 		}
 	}
@@ -218,26 +218,26 @@ func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
 	}
 	rawBig, _ := json.Marshal(items)
 	const cpscRecallURL = "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"
-	doc, ok := wave3CyclingCPSCTwinFormat(t, cpscRecallURL, string(rawBig))
+	doc, ok := cyclingOEMsCPSCTwinFormat(t, cpscRecallURL, string(rawBig))
 	if !ok {
 		t.Fatalf("cpsc-ebike-incidents dsl:2 twin failed on 30-item array")
 	}
 	if len(doc.Records) != 25 || doc.Total == nil || *doc.Total != 30 || doc.Truncated == nil || !*doc.Truncated || doc.NextCursor != "25" {
 		t.Fatalf("cpsc_ebike_incidents_json pagination mismatch: total=%v returned=%v truncated=%v cursor=%q len=%d", doc.Total, doc.Returned, doc.Truncated, doc.NextCursor, len(doc.Records))
 	}
-	if _, negOK := wave3CyclingCPSCTwinFormat(t, cpscRecallURL, `{"Message":"No HTTP resource was found."}`); negOK {
+	if _, negOK := cyclingOEMsCPSCTwinFormat(t, cpscRecallURL, `{"Message":"No HTTP resource was found."}`); negOK {
 		t.Fatalf("cpsc_ebike_incidents_json must reject error object")
 	}
-	if r := Wave3CyclingOEMsRunHTML("cpsc_ebike_incidents_html", `<html><head><title>Search Result - SaferProducts</title></head><body><form id="searchResult"><div id="tableResultsRefresh">Refreshing table results. Please wait.</div></form></body></html>`, "https://www.saferproducts.gov/PublicSearch?Term=Hoverboards", "cpsc-ebike-incidents"); r != nil {
+	if r := CyclingOEMsRunHTML("cpsc_ebike_incidents_html", `<html><head><title>Search Result - SaferProducts</title></head><body><form id="searchResult"><div id="tableResultsRefresh">Refreshing table results. Please wait.</div></form></body></html>`, "https://www.saferproducts.gov/PublicSearch?Term=Hoverboards", "cpsc-ebike-incidents"); r != nil {
 		t.Fatalf("cpsc_ebike_incidents_html must reject unhydrated PublicSearch form shell: %+v", r)
 	}
 	spHTML := `<html><head><title>Search Result - SaferProducts</title></head><body><main><h1>SaferProducts Search Results</h1><table><thead><tr><th>Report #</th><th>Product</th><th>Hazard</th></tr></thead><tbody><tr><td>20250501-ABC</td><td>48V E-Bike Battery</td><td>Overheating and smoke</td></tr></tbody></table></main></body></html>`
-	if r := Wave3CyclingOEMsRunHTML("cpsc_ebike_incidents_html", spHTML, "https://www.saferproducts.gov/PublicSearch?Term=ebike", "cpsc-ebike-incidents"); r == nil || !strings.Contains(r.Markdown, "20250501-ABC") {
+	if r := CyclingOEMsRunHTML("cpsc_ebike_incidents_html", spHTML, "https://www.saferproducts.gov/PublicSearch?Term=ebike", "cpsc-ebike-incidents"); r == nil || !strings.Contains(r.Markdown, "20250501-ABC") {
 		t.Fatalf("cpsc_ebike_incidents_html failed on populated result table: %+v", r)
 	}
 }
 
-func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
+func TestCyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 	type negCase struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -288,7 +288,7 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 			}
 			return res
 		}
-		return Wave3CyclingOEMsRunHTML(mode, payload, rawURL, id)
+		return CyclingOEMsRunHTML(mode, payload, rawURL, id)
 	}
 
 	for id, mode := range modeForID {
@@ -320,7 +320,7 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 
 		start := time.Now()
 		if fx.Mode == "twin" {
-			doc, ok := wave3CyclingCPSCTwinFormat(t, fx.InputURL, fx.MockPayload)
+			doc, ok := cyclingOEMsCPSCTwinFormat(t, fx.InputURL, fx.MockPayload)
 			if !ok {
 				t.Fatalf("%s golden dsl:2 twin failed", id)
 			}
@@ -334,7 +334,7 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 			}
 			for _, nc := range fx.NegativeCases {
 				// The twin route is resolved from the request URL; redirect targets only change the body.
-				if _, negOK := wave3CyclingCPSCTwinFormat(t, fx.InputURL, nc.Payload); negOK {
+				if _, negOK := cyclingOEMsCPSCTwinFormat(t, fx.InputURL, nc.Payload); negOK {
 					t.Fatalf("%s negativeCase %q must not succeed", id, nc.Name)
 				}
 			}
@@ -381,8 +381,8 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 	}
 }
 
-func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *testing.T) {
-	registerWave3CyclingOEMsHTMLModes()
+func TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *testing.T) {
+	registerCyclingOEMsHTMLModes()
 
 	adversarialHTML := "<!doctype html><html><head><title>Bike</title></head><body><h1>Bike</h1>" +
 		strings.Repeat(`<div class="x" `, 6500) + "</body></html>"
@@ -420,7 +420,7 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 		if mc.mode == "dsl_v2" {
 			_, _ = ExtractHTMLOnManifest(m, adversarialHTML, mc.url, "", nil)
 		} else {
-			_ = Wave3CyclingOEMsRunHTML(mc.mode, adversarialHTML, mc.url, mc.id)
+			_ = CyclingOEMsRunHTML(mc.mode, adversarialHTML, mc.url, mc.id)
 		}
 		elapsed := time.Since(start)
 		t.Logf("h1+unclosed-div-100k %s: %v", mc.id, elapsed)
@@ -438,10 +438,10 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 	if err != nil {
 		t.Fatalf("ParseDeclarativeYAMLManifest(cpsc-ebike-incidents.yaml): %v", err)
 	}
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductType=Electric%20Scooter"); !ok || tm == nil || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Electric%20Scooter" {
+	if tm, ok := cyclingOEMsResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductType=Electric%20Scooter"); !ok || tm == nil || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Electric%20Scooter" {
 		t.Fatalf("cpsc-ebike-incidents Electric%%20Scooter failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=lithium%20battery"); !ok || tm == nil || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=lithium%20battery" {
+	if tm, ok := cyclingOEMsResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=lithium%20battery"); !ok || tm == nil || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=lithium%20battery" {
 		t.Fatalf("cpsc-ebike-incidents lithium%%20battery failed: ok=%v tm=%+v", ok, tm)
 	}
 	for _, bad := range []string{
@@ -457,14 +457,14 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 		"https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=a",
 		"https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=bad%27quote",
 	} {
-		if tm, ok := wave3CyclingResolveManifest(t, incM, bad); ok || tm != nil {
+		if tm, ok := cyclingOEMsResolveManifest(t, incM, bad); ok || tm != nil {
 			t.Fatalf("cpsc-ebike-incidents must reject invalid query %q, got %+v", bad, tm)
 		}
 	}
 }
 
-func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
-	registerWave3CyclingOEMsHTMLModes()
+func TestCyclingOEMsRegressionsAndPerfBudget(t *testing.T) {
+	registerCyclingOEMsHTMLModes()
 	loadM := func(slug string) *DeclarativeAdapterManifest {
 		t.Helper()
 		raw, err := os.ReadFile(resolveManifestPath(slug))
@@ -500,7 +500,7 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 
 	// 2. e-bike-state-laws: redirect host content.leg.colorado.gov
 	coHTML := `<!doctype html><html><head><title>Electric Bicycles | Colorado General Assembly</title><meta name="description" content="Colorado Class 1, Class 2, and Class 3 e-bike definitions under C.R.S. § 42-1-102."></head><body><main><h1>Electric Bicycles</h1><p>Colorado defines Class 1, Class 2, and Class 3 electrical assisted bicycles under C.R.S. § 42-1-102 with a 750W motor limit and 28 mph assisted speed cap.</p></main></body></html>`
-	coRes := Wave3CyclingOEMsRunHTML("e_bike_state_laws_html", coHTML, "https://content.leg.colorado.gov/content/electric-bicycles", "e-bike-state-laws")
+	coRes := CyclingOEMsRunHTML("e_bike_state_laws_html", coHTML, "https://content.leg.colorado.gov/content/electric-bicycles", "e-bike-state-laws")
 	if coRes == nil || !strings.Contains(coRes.Markdown, "Colorado") || !strings.Contains(coRes.Markdown, "42-1-102") {
 		t.Fatalf("e_bike_state_laws_html failed on content.leg.colorado.gov: %+v", coRes)
 	}
@@ -513,7 +513,7 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	nuxtData := `[{"data":1},` + strings.Join(nuxtItems, ",") + `,{"reach":485,"stack":628,"headTubeAngle":64.5,"seatTubeAngle":77.2,"chainstay":436,"wheelbase":1242}]`
 	yetiBloated := `<!doctype html><html><head><title>SB140 | Yeti Cycles</title><meta name="description" content="Yeti SB140 trail bike."><script type="application/ld+json">{"@type":"Product","name":"Yeti SB140","brand":{"@type":"Brand","name":"Yeti Cycles"},"offers":{"@type":"Offer","price":"6200","priceCurrency":"USD"}}</script><style>` + strings.Repeat(".cls{color:#000;}", 4000) + `</style></head><body><svg>` + strings.Repeat(`<path d="M0 0 L10 10"/>`, 4000) + `</svg><main><h1>Yeti SB140</h1><p>Switch Infinity all-mountain trail bike.</p></main><script id="__NUXT_DATA__" type="application/json">` + nuxtData + `</script></body></html>`
 	t0 := time.Now()
-	yRes := Wave3CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiBloated, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
+	yRes := CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiBloated, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
 	yElapsed := time.Since(t0)
 	if yRes == nil || !strings.Contains(yRes.Markdown, "485") || !strings.Contains(yRes.Markdown, "1242") {
 		t.Fatalf("yeticycles bloated __NUXT_DATA__ extraction failed: %+v", yRes)
@@ -556,9 +556,9 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	}
 }
 
-// wave3CyclingCPSCTwinFormat formats a SaferProducts REST payload through the cpsc-ebike-incidents
+// cyclingOEMsCPSCTwinFormat formats a SaferProducts REST payload through the cpsc-ebike-incidents
 // dsl:2 twin route (P4 `each` migration of the former cpsc_ebike_incidents_json Go formatter).
-func wave3CyclingCPSCTwinFormat(t *testing.T, rawURL, payload string) (*DeclarativeFormattedDoc, bool) {
+func cyclingOEMsCPSCTwinFormat(t *testing.T, rawURL, payload string) (*DeclarativeFormattedDoc, bool) {
 	t.Helper()
 	tm, ok := ResolveDeclarativeTwinWithOptions(rawURL, DeclarativeResolveOptions{})
 	if !ok || tm == nil || tm.AdapterID != "cpsc-ebike-incidents" {

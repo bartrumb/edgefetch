@@ -4,9 +4,9 @@ import (
 	"strings"
 )
 
-const wave2cLawMaxJSONBytes = maxSiteJSONBytes
+const lawMaxJSONBytes = maxSiteJSONBytes
 
-var wave2cLawSharedSpecAdapterIDs = map[string]string{
+var lawSharedSpecAdapterIDs = map[string]string{
 	"regulations_gov_json":    "regulations-gov",
 	"congress_gov_json":       "congress-gov",
 	"courtlistener_v4_json":   "courtlistener",
@@ -14,7 +14,7 @@ var wave2cLawSharedSpecAdapterIDs = map[string]string{
 	"ecfr_api_json":           "ecfr",
 }
 
-var wave2cLawDSLV2HTMLModes = map[string]string{
+var lawDSLV2HTMLModes = map[string]string{
 	"congress_gov_html":       "congress-gov",
 	"regulations_gov_html":    "regulations-gov",
 	"courtlistener_html":      "courtlistener",
@@ -26,20 +26,20 @@ var wave2cLawDSLV2HTMLModes = map[string]string{
 	"amlegal_html":            "american-legal-publishing",
 }
 
-// IsWave2cLawJSONMode reports whether mode is handled by Category I Federal Law & Courts JSON extractors.
-func IsWave2cLawJSONMode(mode string) bool {
-	_, ok := wave2cLawSharedSpecAdapterIDs[mode]
+// IsLawJSONMode reports whether mode is handled by Category I Federal Law & Courts JSON extractors.
+func IsLawJSONMode(mode string) bool {
+	_, ok := lawSharedSpecAdapterIDs[mode]
 	return ok
 }
 
-// IsWave2cLawHTMLMode reports whether mode is handled by Category I Federal Law & Courts HTML extractors.
-func IsWave2cLawHTMLMode(mode string) bool {
-	_, ok := wave2cLawDSLV2HTMLModes[mode]
+// IsLawHTMLMode reports whether mode is handled by Category I Federal Law & Courts HTML extractors.
+func IsLawHTMLMode(mode string) bool {
+	_, ok := lawDSLV2HTMLModes[mode]
 	return ok
 }
 
-func wave2cLawFormatSharedSpecDSL(mode string, raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
-	adapterID, okID := wave2cLawSharedSpecAdapterIDs[mode]
+func lawFormatSharedSpecDSL(mode string, raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	adapterID, okID := lawSharedSpecAdapterIDs[mode]
 	if !okID {
 		return nil, false
 	}
@@ -50,8 +50,8 @@ func wave2cLawFormatSharedSpecDSL(mode string, raw []byte, origURL string) (*Dec
 	return doc, true
 }
 
-func wave2cLawRunHTMLCtx(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave2cLawDSLV2HTMLModes[mode]
+func lawRunHTMLCtx(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := lawDSLV2HTMLModes[mode]
 	if !ok || ctx == nil || strings.TrimSpace(ctx.rawHTML) == "" {
 		return nil
 	}

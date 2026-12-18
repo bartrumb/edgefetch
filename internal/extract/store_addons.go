@@ -5,12 +5,12 @@ import (
 )
 
 const (
-	wave3StoreMaxJSONBytes = maxSiteJSONBytes
+	storeMaxJSONBytes = maxSiteJSONBytes
 )
 
-// registerBuiltinHTMLModesWave3StoreAddons registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+// registerBuiltinHTMLModesStoreAddons registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 
-func registerBuiltinHTMLModesWave3StoreAddons() {
+func registerBuiltinHTMLModesStoreAddons() {
 	for _, mode := range []string{
 		"shopify_filter_apps_html",
 		"rebuy_searchanise_html",
@@ -19,11 +19,11 @@ func registerBuiltinHTMLModesWave3StoreAddons() {
 			return runCompanionNoOpHTML()
 		})
 	}
-	registerDSLV2DispatchHTMLModes(wave3StoreDSLV2Modes)
+	registerDSLV2DispatchHTMLModes(storeDSLV2Modes)
 }
 
-// wave3StoreDSLV2Modes maps the modes that DSL v2 batches 50 and 53 replaced to the adapters that read their pages now.
-var wave3StoreDSLV2Modes = map[string]string{
+// storeDSLV2Modes maps the modes that DSL v2 batches 50 and 53 replaced to the adapters that read their pages now.
+var storeDSLV2Modes = map[string]string{
 	"shopify_hydrogen_html":            "shopify-hydrogen",
 	"recharge_bold_subscriptions_html": "recharge-bold-subscriptions",
 	"klaviyo_attentive_forms_html":     "klaviyo-attentive-forms",
@@ -32,8 +32,8 @@ var wave3StoreDSLV2Modes = map[string]string{
 	"gorgias_reamaze_html":             "gorgias-reamaze",
 }
 
-// IsWave3StoreAddonsJSONMode reports whether mode is handled by Category I Store Add-Ons JSON formatters (#265, #266).
-func IsWave3StoreAddonsJSONMode(mode string) bool {
+// IsStoreAddonsJSONMode reports whether mode is handled by Category I Store Add-Ons JSON formatters (#265, #266).
+func IsStoreAddonsJSONMode(mode string) bool {
 	switch mode {
 	case "shopify_filter_apps_json",
 		"rebuy_searchanise_json":
@@ -43,9 +43,9 @@ func IsWave3StoreAddonsJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave3StoreAddonsJSONDoc formats a Category I Store Add-Ons JSON payload into DeclarativeFormattedDoc.
-func FormatWave3StoreAddonsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3StoreAddonsJSONMode(mode) || len(raw) == 0 || len(raw) > wave3StoreMaxJSONBytes {
+// FormatStoreAddonsJSONDoc formats a Category I Store Add-Ons JSON payload into DeclarativeFormattedDoc.
+func FormatStoreAddonsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsStoreAddonsJSONMode(mode) || len(raw) == 0 || len(raw) > storeMaxJSONBytes {
 		return nil, false
 	}
 	payload := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))

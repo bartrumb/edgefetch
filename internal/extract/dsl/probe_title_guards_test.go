@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestBatch40WAFProbe(t *testing.T) {
+func TestWAFProbe(t *testing.T) {
 	if CheckWAFProbe("") {
 		t.Fatal("empty probe must not trigger")
 	}
@@ -35,7 +35,7 @@ func TestBatch40WAFProbe(t *testing.T) {
 	}
 }
 
-func TestBatch40RejectNegativeTitle(t *testing.T) {
+func TestRejectNegativeTitle(t *testing.T) {
 	st := StepSpec{Op: "rejectNegativeTitle", Values: []string{"search", "uspto"}}
 	for _, neg := range []string{
 		"404 Not Found",
@@ -62,7 +62,7 @@ func TestBatch40RejectNegativeTitle(t *testing.T) {
 	}
 }
 
-func TestBatch40CleanCompositeTitle(t *testing.T) {
+func TestCleanCompositeTitle(t *testing.T) {
 	st := StepSpec{Op: "cleanCompositeTitle", Values: []string{"careers", "job details"}, MaxChars: 120}
 	cases := []struct {
 		in   string
@@ -82,7 +82,7 @@ func TestBatch40CleanCompositeTitle(t *testing.T) {
 	}
 }
 
-func TestBatch40SelectAllExcludeCSSAndWildcardJSONLdAndDottedHumanDate(t *testing.T) {
+func TestSelectAllExcludeCSSAndWildcardJSONLdAndDottedHumanDate(t *testing.T) {
 	rawHTML := `<!doctype html><html><head>
 <script type="application/ld+json">{"@context":"https://schema.org","name":"Any Node","datePublished":"Sep. 14, 2010"}</script>
 </head><body>
@@ -147,7 +147,7 @@ func TestBatch40SelectAllExcludeCSSAndWildcardJSONLdAndDottedHumanDate(t *testin
 	}
 }
 
-func FuzzBatch40TitleStepsAndExcludeCSS(f *testing.F) {
+func FuzzTitleStepsAndExcludeCSS(f *testing.F) {
 	f.Add("GDP | FRED | Home", "search", "<div><nav><p>skip</p></nav><main><p>keep</p></main></div>")
 	f.Add("404 Not Found\nPortal", "portal", "<p>hello</p>")
 	f.Add("", "", "")

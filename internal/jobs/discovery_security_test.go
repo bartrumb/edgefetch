@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestM4DiscoverUkgPaylocityDoverAndInferCompany(t *testing.T) {
+func TestDiscoverUkgPaylocityDoverAndInferCompany(t *testing.T) {
 	html := `<!doctype html><html><body>
 		<a href="https://recruiting.ultipro.com/UKG1001/JobBoard/11111111-2222-3333-4444-555555555555/">UKG Board</a>
 		<a href="https://recruiting.ultipro.com/UKG1001/JobBoardView/123">Blocked View</a>
@@ -52,7 +52,7 @@ func TestM4DiscoverUkgPaylocityDoverAndInferCompany(t *testing.T) {
 	}
 }
 
-func TestWorkdayATSRejectsPathTraversalGO2(t *testing.T) {
+func TestWorkdayATSRejectsPathTraversal(t *testing.T) {
 	malicious := []string{
 		"https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/../admin",
 		"https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/./admin",
@@ -81,7 +81,7 @@ func TestWorkdayATSRejectsPathTraversalGO2(t *testing.T) {
 	}
 }
 
-func TestWorkdayATSRejectsDoubleEncodedTraversalR2GO2(t *testing.T) {
+func TestWorkdayATSRejectsDoubleEncodedTraversal(t *testing.T) {
 	doubleEncoded := []string{
 		"https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Remote/Eng_%252e%252e_admin",
 		"https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/%252e%252e/secret",
@@ -116,7 +116,7 @@ func TestWorkdayATSRejectsDoubleEncodedTraversalR2GO2(t *testing.T) {
 	}
 }
 
-func TestATSFleetAndFeedsSanitizeMarkdownAndHTMLR2GO1(t *testing.T) {
+func TestATSFleetAndFeedsSanitizeMarkdownAndHTML(t *testing.T) {
 	now := time.Unix(1700000000, 0).UTC()
 	assertSafeATSOutput := func(label string, res *ATSFormattedResult) {
 		t.Helper()
@@ -251,7 +251,7 @@ func TestATSFleetAndFeedsSanitizeMarkdownAndHTMLR2GO1(t *testing.T) {
 	assertSafeATSOutput("workingnomads-feed", FormatATSResponse("https://www.workingnomads.com/api/exposed_jobs/", string(wnPayload), "https://www.workingnomads.com/api/exposed_jobs/", nil, now))
 }
 
-func TestTier5R3GO1to3_ATSSanitizationAndWorkdayGuards(t *testing.T) {
+func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 	now := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 
 	// R3-GO-1: Ashby jobUrl & applyUrl must route through sanitizeATSHttpsURL
@@ -361,7 +361,7 @@ func TestTier5R3GO1to3_ATSSanitizationAndWorkdayGuards(t *testing.T) {
 	}
 }
 
-func TestTier5R4GO2_R4GO3a_R4GO4_JSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
+func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 	now := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 
 	// R4-GO-2: ExtractJobPostingJSONLD rejects unsafe/SSRF/http/userinfo jp["url"] into ApplyURL

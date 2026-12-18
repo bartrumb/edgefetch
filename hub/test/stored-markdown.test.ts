@@ -9,11 +9,11 @@ import test, { type TestContext } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
 import {
-  primeSanitizedMarkdownCache,
   r2ArtifactKey,
   r2DerivedKey,
   readArtifactPage,
   SCRAPE_PIPELINE_VERSION,
+  storeMarkdown,
 } from '../src/storage.ts';
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 
@@ -114,20 +114,18 @@ test('a document that changed in the middle is cleaned again', async (t) => {
 });
 
 test('private documents are cached per user and never reach the public cache', async (t) => {
-  const { read, page, put } = store(t);
-  const victim = sha256('victim');
-  await primeSanitizedMarkdownCache(victim, '# Private notes of the victim', { userId: 'gh_victim', privateOnly: true });
-  for (let i = 0; i < 100; i++) {
-    await primeSanitizedMarkdownCache(sha256(`flood ${i}`), `# Flood ${i}`, { userId: 'gh_other', privateOnly: true });
-  }
+  const { bucket, read } = store(t);
+  const keep = async (userId: string, markdown: string) => {
+    const id = await storeMarkdown({ bucket, userId, privateOnly: true, markdown });
+    const own = await read(id.slice(3), { userId, visibility: 'private' });
+    assert.ok(own.ok && own.page.content === markdown, 'its user reads it, which caches it');
+    return id.slice(3);
+  };
+  const victim = await keep('gh_victim', '# Private notes of the victim');
+  for (let i = 0; i < 100; i++) await keep('gh_other', `# Flood ${i}`);
   assert.equal((await read(victim)).ok, false, 'no public read');
   assert.equal((await read(victim, { userId: 'gh_other', visibility: 'private' })).ok, false, 'no read by another user');
-
-  // A private document without a user belongs to nobody, so it is not cached at all.
-  const orphan = sha256('orphan');
-  await primeSanitizedMarkdownCache(orphan, '# Secret without a user', { userId: '', privateOnly: true });
-  await primeSanitizedMarkdownCache(orphan, '# Secret without a user', { privateOnly: true });
-  assert.equal((await read(orphan)).ok, false);
-  await put(orphan, '# Public text');
-  assert.equal((await page(orphan)).content, '# Public text');
+  // A private read that names no user finds nothing.
+  assert.equal((await read(victim, { visibility: 'private' })).ok, false);
+  assert.equal((await read(victim, { userId: '', visibility: 'private' })).ok, false);
 });

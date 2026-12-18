@@ -1,7 +1,6 @@
 package agentloop
 
 import (
-	"context"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -319,14 +318,38 @@ func TestProviderCodecsLinearPerfAndSchemaValidation(t *testing.T) {
 	if val.Valid || !val.PartialValid {
 		t.Fatalf("expected valid=false partialValid=true, got %+v", val)
 	}
+}
 
-	// Callback-driven Summarize & ExtractJSON
-	ctx := context.Background()
-	cfg := &ResolvedLLMConfig{Provider: ProviderOpenAI, BaseURL: "https://api.openai.com/v1", Model: "gpt-4o-mini"}
-	data, via := ExtractJSONWithOptionalLLM(ctx, "# Pricing\nFree $0", "Pricing", "https://example.com", "get price", nil, map[string]any{"base": true}, cfg, func(_ context.Context, _ LLMTransportRequest) (LLMTransportResponse, error) {
-		return LLMTransportResponse{Status: 200, Body: []byte(`{"choices":[{"message":{"content":"{\"price\":0}"}}]}`)}, nil
-	})
-	if !via || data["price"] != float64(0) || data["base"] != true {
-		t.Fatalf("unexpected ExtractJSONWithOptionalLLM: via=%v data=%+v", via, data)
+func TestValidateDataAgainstJSONSchema(t *testing.T) {
+	full := `{"type":"object","required":["a","n"],"properties":{"a":{"type":"string","enum":["x","y"]},"n":{"type":"integer"},` +
+		`"list":{"type":"array","items":{"type":"string"}},"flag":{"type":"boolean"},"nested":{"type":"object","properties":{"k":{"type":"number"}}}}}`
+	for _, tc := range []struct {
+		name, data, schema string // no data: the answer holds none
+		valid, partial     bool
+	}{
+		{"all fields", `{"a":"x","n":5,"list":["a"],"flag":true,"nested":{"k":1}}`, full, true, true},
+		{"a required field is missing", `{"a":"x"}`, full, false, true},
+		{"a field is there with the wrong type", `{"n":"five"}`, full, false, true},
+		{"not one of the values", `"x"`, `{"type":"string","enum":["y"]}`, false, false},
+		{"one of two types", `42`, `{"type":["integer","null"]}`, true, true},
+		{"null is allowed", `null`, `{"type":["string","null"]}`, true, true},
+		{"a list", `["a"]`, `{"type":"array","items":{"type":"string"}}`, true, true},
+		{"a property without a schema", `{}`, `{"type":"object","required":["a"],"properties":{"a":null}}`, false, false},
+		{"no data", ``, `{"type":"object"}`, false, false},
+	} {
+		var data any
+		if tc.data != "" {
+			if err := json.Unmarshal([]byte(tc.data), &data); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var schema map[string]any
+		if err := json.Unmarshal([]byte(tc.schema), &schema); err != nil {
+			t.Fatal(err)
+		}
+		got := ValidateDataAgainstJSONSchema(data, tc.data != "", schema)
+		if got.Valid != tc.valid || got.PartialValid != tc.partial {
+			t.Errorf("%s: valid=%v partial=%v (%v), want %v %v", tc.name, got.Valid, got.PartialValid, got.Errors, tc.valid, tc.partial)
+		}
 	}
 }

@@ -67,8 +67,6 @@ export interface MarkdownChunk {
   text: string;
 }
 
-type RankedChunk = MarkdownChunk & { score: number };
-
 export interface SearchChunkHit {
   collectionId: string;
   pageId: string;
@@ -131,12 +129,11 @@ export function capExtractedTitleLength(title: string, maxChars: number): string
   return sliced.trim();
 }
 
-/** Splits Markdown into passages at headings, blocks and sentences; with a query, also ranks the best 20 (Go `internal/passages`). */
-export function splitPassages(markdown: string, query = ''): { passages: MarkdownChunk[]; ranked: RankedChunk[] } {
-  if (!markdown.trim()) return { passages: [], ranked: [] };
+/** Splits Markdown into passages at headings, blocks and sentences (Go `internal/passages`). */
+export function splitPassages(markdown: string): MarkdownChunk[] {
+  if (!markdown.trim()) return [];
   const { text } = cutMarkdownToSanitizerBudget(markdown);
-  const found = callCoreWasmRaw<{ passages: MarkdownChunk[] | null; ranked: RankedChunk[] | null }>('passages', { query }, text);
-  return { passages: found.passages ?? [], ranked: found.ranked ?? [] };
+  return callCoreWasmRaw<{ passages: MarkdownChunk[] | null }>('passages', {}, text).passages ?? [];
 }
 
 function buildCompactQuerySnippet(text: string, queryTerms: readonly string[], maxLen = 200): string | undefined {
@@ -234,7 +231,7 @@ export class D1FtsSearchIndex implements SearchIndex {
       };
     }
 
-    const chunks = splitPassages(markdown).passages;
+    const chunks = splitPassages(markdown);
     const safeTitle = capExtractedTitleLength(title, 300);
 
     // Batch 0 ALWAYS starts with `DELETE FROM chunks WHERE collection_id = ? AND page_id = ?` so old FTS tokens are purged atomically.

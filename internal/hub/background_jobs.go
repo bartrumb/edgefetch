@@ -11,12 +11,13 @@ import (
 )
 
 const (
-	jobRunning   = "running"
-	jobScraping  = "scraping"
-	jobQueued    = "queued"
-	jobCompleted = "completed"
-	jobCancelled = "cancelled"
-	jobFailed    = "failed"
+	jobRunning    = "running"
+	jobScraping   = "scraping"
+	jobQueued     = "queued"
+	jobProcessing = "processing" // an agent run
+	jobCompleted  = "completed"
+	jobCancelled  = "cancelled"
+	jobFailed     = "failed"
 
 	maxJobRuntime           = 30 * time.Minute
 	maxMemberJobsPerMinute  = 20
@@ -26,7 +27,7 @@ const (
 )
 
 func jobIsActive(status string) bool {
-	return status == jobQueued || status == jobRunning || status == jobScraping
+	return status == jobQueued || status == jobRunning || status == jobScraping || status == jobProcessing
 }
 
 // liveJob is a job this process is working on. The stored record is written when it starts and when it ends, so

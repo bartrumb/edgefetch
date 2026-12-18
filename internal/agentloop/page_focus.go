@@ -80,20 +80,30 @@ func clipAtParagraph(text string, limit int) string {
 	return strings.TrimRight(cut, " \t\r\n") + "…"
 }
 
-// focusPage returns the part of a page that a request is about, in at most budget characters. A longer page is its
-// opening plus, in page order, the start of each section whose heading names the request, then the best-ranked
-// passages that still fit. Ranking alone misses short sections of links, which it takes for navigation.
-func focusPage(markdown, focus string, budget int) (text string, focused bool) {
-	whole := sliceRunesMax(markdown, budget)
-	if len(whole) == len(markdown) || strings.TrimSpace(focus) == "" {
+// pageFocus finds the parts of one page that a request is about. The page is split and ranked once, for all its views.
+type pageFocus struct {
+	markdown, focus  string
+	split            bool
+	sections, ranked []passages.Chunk
+}
+
+// view returns at most budget characters of the page. A longer page is its opening plus, in page order, the start of
+// each section whose heading names the request, then the best-ranked passages that still fit. Ranking alone misses
+// short sections of links, which it takes for navigation.
+func (p *pageFocus) view(budget int) (text string, focused bool) {
+	whole := sliceRunesMax(p.markdown, budget)
+	if len(whole) == len(p.markdown) || strings.TrimSpace(p.focus) == "" {
 		return whole, false
 	}
-	head := sliceRunesMax(markdown, pageHeadChars)
+	if !p.split {
+		p.split = true
+		chunks := passages.Split(p.markdown, passages.DefaultChunkChars, passages.DefaultChunkOverlap)
+		p.sections, p.ranked = sectionsNaming(chunks, p.focus), passages.Rank(chunks, p.focus, 20)
+	}
+	head := sliceRunesMax(p.markdown, pageHeadChars)
 	if i := strings.LastIndex(head, "\n\n"); i > len(head)/2 {
 		head = head[:i]
 	}
-	chunks := passages.Split(markdown, passages.DefaultChunkChars, passages.DefaultChunkOverlap)
-
 	room := budget - utf8.RuneCountInString(head) - utf8.RuneCountInString(longPageNote)
 	picked := map[int]passages.Chunk{}
 	take := func(c passages.Chunk, limit int) {
@@ -114,10 +124,10 @@ func focusPage(markdown, focus string, budget int) (text string, focused bool) {
 		}
 	}
 	// One long section must not crowd out short ones.
-	for _, c := range sectionsNaming(chunks, focus) {
+	for _, c := range p.sections {
 		take(c, max(600, budget/8))
 	}
-	for _, c := range passages.Rank(chunks, focus, 20) {
+	for _, c := range p.ranked {
 		if c.Score > 0 {
 			take(c, room)
 		}

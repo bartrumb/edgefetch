@@ -692,23 +692,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"result": classify.RefineBlockedInfoMap(p)}, nil
 
-	case "extract_structured_json":
-		var p struct {
-			RawHTML string                        `json:"rawHtml"`
-			Doc     extract.ExtractedDocumentFull `json:"doc"`
-			Schema  map[string]any                `json:"schema"`
-			Prompt  string                        `json:"prompt"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		res, matched, unfilled := extract.ExtractStructuredJSONFromPageWithDiagnostics(p.RawHTML, p.Doc, p.Schema, p.Prompt)
-		return map[string]any{
-			"result":         res,
-			"matchedFields":  matched,
-			"unfilledFields": unfilled,
-		}, nil
-
 	case "adapter_where":
 		var p struct {
 			Target            string            `json:"target"`

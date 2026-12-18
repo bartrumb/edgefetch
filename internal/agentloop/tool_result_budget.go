@@ -62,7 +62,7 @@ func (b ToolResultBudget) normalized() ToolResultBudget {
 }
 
 // logLikeAgentTools lists successful tools whose output is log/status shaped (tail matters most). The built-in agent
-// tools all return documents or result lists today; executors may also set AgentToolExecutionOutput.ResultKind.
+// tools all return documents or result lists today; a result may also set its Kind.
 var logLikeAgentTools = map[string]bool{}
 
 // ToolResultKindFor decides head-vs-tail truncation from the tool kind and outcome, never from the text itself:

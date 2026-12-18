@@ -120,17 +120,14 @@ func TestSearchArtifactMCPAndAgentTools(t *testing.T) {
 		t.Fatal("crawl:read must be required")
 	}
 
-	call := agentloop.AgentToolInvocation{}
-	call.ToolCall.Name = "search_artifact"
-	call.ToolCall.Arguments = map[string]any{"artifactId": artID, "filter": "status=open", "limit": 100}
-	ag := rte.handler.executeAgentTool(ctx, call, nil, owner, false, &agentInteractState{})
-	if !ag.OK || len([]rune(ag.SummaryForLLM)) > agentloop.DefaultToolResultMaxChars || !strings.Contains(ag.SummaryForLLM, `"nextCursor":"s1.`) || len(ag.Evidence) != 1 {
-		t.Fatalf("agent tool: ok %v, %d chars, evidence %d", ag.OK, len(ag.SummaryForLLM), len(ag.Evidence))
+	call := agentloop.ResearchCall{Op: "search_artifact", Payload: map[string]any{"artifactId": artID, "filter": "status=open", "limit": 100}}
+	ag := rte.handler.agentCall(ctx, call, nil, owner)
+	matches, _ := ag.Body["matches"].([]any)
+	if b, _ := json.Marshal(ag.Body); ag.Status != http.StatusOK || len(b) > agentloop.DefaultToolResultMaxChars || ag.Body["nextCursor"] == nil || len(matches) == 0 {
+		t.Fatalf("agent tool: status %d, %d bytes, %d matches", ag.Status, len(b), len(matches))
 	}
-	if r := rte.handler.executeAgentTool(ctx, call, nil, owner, false, &agentInteractState{strictConstrain: true}); r.OK || !strings.Contains(r.SummaryForLLM, "artifact_out_of_scope") {
-		t.Fatalf("constrained run: %+v", r)
-	}
-	if r := rte.handler.executeAgentTool(ctx, call, nil, owner, true, nil); r.OK {
-		t.Fatal("zero-data-retention runs have no artifacts")
+	call.Payload["artifactId"] = strings.Repeat("0", 64)
+	if r := rte.handler.agentCall(ctx, call, nil, owner); r.Status != http.StatusNotFound || r.Body["error"] != "artifact_not_found" {
+		t.Fatalf("unknown artifact: %+v", r)
 	}
 }

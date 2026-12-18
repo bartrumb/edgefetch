@@ -1,7 +1,6 @@
 package agentloop
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -331,68 +330,6 @@ func TestCapStepToolResultsTotalBudget(t *testing.T) {
 	}
 	if total > DefaultStepToolResultMaxChars {
 		t.Fatalf("default step total %d exceeds %d", total, DefaultStepToolResultMaxChars)
-	}
-}
-
-func TestRunAgentLoopCapsToolResultsBeforeModel(t *testing.T) {
-	var secondTurn []byte
-	turn := 0
-	huge := "URL: https://example.com/big\n\n" + numberedLines(5000, 50)
-	_, err := RunAgentLoop(context.Background(), RunAgentLoopInput{
-		AgentID:           "agt_cap",
-		Prompt:            "summarize the big page",
-		SeedURLs:          []string{"https://example.com/big"},
-		ZeroDataRetention: true,
-		MaxSteps:          2,
-		MaxPages:          5,
-		ToolResultBudget:  ToolResultBudget{MaxChars: 4000},
-		LLMConfig: &ResolvedLLMConfig{
-			Provider: ProviderOllama, BaseURL: "http://127.0.0.1:11434/v1", Model: "m", IsOfflineLocal: true,
-		},
-	}, AgentLoopCallbacks{
-		LLMTransport: func(_ context.Context, req LLMTransportRequest) (LLMTransportResponse, error) {
-			turn++
-			if turn == 1 {
-				return LLMTransportResponse{Status: 200, Body: []byte(`{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[
-					{"id":"tc_big","type":"function","function":{"name":"scrape_url","arguments":"{\"url\":\"https://example.com/big\"}"}}]}}]}`)}, nil
-			}
-			if req.HTTP != nil {
-				secondTurn = []byte(req.HTTP.Body)
-			}
-			return LLMTransportResponse{Status: 200, Body: []byte(`{"choices":[{"message":{"role":"assistant","content":"done"}}]}`)}, nil
-		},
-		ExecuteTool: func(_ context.Context, _ AgentToolInvocation) (AgentToolExecutionOutput, error) {
-			return AgentToolExecutionOutput{OK: true, SummaryForLLM: huge, ArtifactID: "art_big"}, nil
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var body struct {
-		Messages []struct {
-			Role       string `json:"role"`
-			Content    string `json:"content"`
-			ToolCallID string `json:"tool_call_id"`
-		} `json:"messages"`
-	}
-	if err := json.Unmarshal(secondTurn, &body); err != nil {
-		t.Fatalf("decode second turn: %v", err)
-	}
-	found := false
-	for _, m := range body.Messages {
-		if m.Role == "tool" {
-			found = true
-			if m.ToolCallID != "tc_big" {
-				t.Fatalf("tool_call_id lost: %q", m.ToolCallID)
-			}
-			assertWithinBudget(t, m.Content, 4000, DefaultToolResultMaxLines)
-			if !strings.Contains(m.Content, "artifactId=art_big") {
-				t.Fatal("artifact hint missing from capped tool message")
-			}
-		}
-	}
-	if !found {
-		t.Fatal("no tool message reached the model")
 	}
 }
 

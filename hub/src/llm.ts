@@ -434,18 +434,3 @@ export async function extractJsonWithOptionalLlm(params: {
   }
   return { data: heuristicFallback, viaLlm: false };
 }
-
-export function validateDataAgainstJsonSchema(
-  data: unknown,
-  schema?: Record<string, unknown>,
-): { valid: boolean; partialValid: boolean; errors: string[] } {
-  const validSchema = schema && typeof schema === 'object' && !Array.isArray(schema) ? schema : undefined;
-  if (!validSchema && data !== null && data !== undefined && typeof data !== 'object') {
-    return { valid: true, partialValid: true, errors: [] };
-  }
-  return callCoreWasm<{ valid: boolean; partialValid: boolean; errors: string[] }>('llm_validate_schema', {
-    hasData: data !== undefined,
-    ...(data !== undefined ? { data } : {}),
-    ...(validSchema ? { schema: validSchema } : {}),
-  });
-}

@@ -228,8 +228,8 @@ func (p *shopifyProduct) variant(own map[string]any) CatalogVariantRecord {
 		Barcode:           sanitizeCommerceSKU(raw["barcode"]),
 		Title:             cleanVariantTitle(raw["title"]),
 		Options:           shopifyVariantOptions(raw),
-		InventoryQuantity: wholeNumber(raw["inventory_quantity"], math.Trunc),
-		Grams:             wholeNumber(raw["grams"], math.Round),
+		InventoryQuantity: convertNumber(raw["inventory_quantity"], math.Trunc),
+		Grams:             convertNumber(raw["grams"], math.Round),
 		Image:             strPtrOrNil(p.variantImage(id, raw)),
 	}
 	v.Price, _ = parseShopifyMoney(raw["price"], p.inCents)
@@ -264,8 +264,8 @@ func shopifyVariantOptions(raw map[string]any) []string {
 	return shopifyOptionValues(options)
 }
 
-// wholeNumber leaves out numbers given as text.
-func wholeNumber(raw any, toWhole func(float64) float64) *int {
+// convertNumber leaves out numbers given as text.
+func convertNumber(raw any, toWhole func(float64) float64) *int {
 	number, ok := jsonNumberToFloatCommerce(raw)
 	if !ok {
 		return nil

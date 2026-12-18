@@ -66,6 +66,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **Price files keep what follows their price list.** A hospital or insurer file that listed fewer than 25 prices or plans
+  before its name lost the name.
 - **A job that is open in two cities shows both.** `jobs` listed a title once per company and named only the first city.
 - **The plain text of a page holds its code.** `text` showed internal marks such as `@@EFCODE_0@@` in the place of
   highlighted code, code in notes and the checkboxes of task lists.

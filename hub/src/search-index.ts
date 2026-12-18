@@ -1279,7 +1279,7 @@ export async function executeExtractCall(params: {
   const onNode = hasBudget
     ? null
     : await params.executeHubFetch.askNode?.({
-        path: '/v1/extract', payload: params.payload, userId: params.userId, selfHost: params.selfHost, bucket: params.env.ARTIFACTS,
+        path: '/v1/extract', payload: params.payload, userId: params.userId, selfHost: params.selfHost, env: params.env,
       });
   if (onNode) return onNode;
   const runExtract = async (): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> => {

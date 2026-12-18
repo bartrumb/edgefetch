@@ -168,6 +168,7 @@ const suiteSpecs = [
   ['test/adapter-diagnostics.test.ts', 'adapter-diagnostics.test.mjs'],
   ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
   ['test/node-relay.test.ts', 'node-relay.test.mjs'],
+  ['test/node-page.test.ts', 'node-page.test.mjs'],
   ['test/hub-parity.test.ts', 'hub-parity.test.mjs'],
   ['test/mcp-schema-parity.test.ts', 'mcp-schema-parity.test.mjs'],
   ['test/mcp-session-redeploy.test.ts', 'mcp-session-redeploy.test.mjs'],

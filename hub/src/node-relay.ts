@@ -20,6 +20,8 @@ export interface RelayRequestBody {
   userId?: string;
   /** Keep no page, and name no stored page in the answer. */
   keepNothing?: boolean;
+  /** Send back the whole page a scrape read, for what only this hub can do with it. */
+  wantPage?: boolean;
 }
 
 export interface RelayReplyBody {
@@ -28,6 +30,8 @@ export interface RelayReplyBody {
   bodyB64?: string;
   /** Pages this hub must store, so that it can serve the `md:<sha256>` IDs named in the body. */
   artifacts?: Array<{ markdown: string; private?: boolean }>;
+  /** The whole page, when the request asked for it and it fits. */
+  page?: { title?: string; markdown: string };
 }
 
 function bytesToB64(bytes: Uint8Array): string {

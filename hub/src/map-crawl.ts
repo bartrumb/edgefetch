@@ -466,7 +466,7 @@ export async function executeMapCall(params: {
   userId?: string;
 }): Promise<{ status: number; via: string; body: Record<string, unknown>; processing?: 'node' }> {
   const { payload, executeHubFetch, selfHost, source = 'map' } = params;
-  const onNode = await executeHubFetch.askNode?.({ path: '/v1/map', payload, userId: params.userId, selfHost, bucket: undefined });
+  const onNode = await executeHubFetch.askNode?.({ path: '/v1/map', payload, userId: params.userId, selfHost, env: {} });
   if (onNode) return onNode;
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runMap = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {

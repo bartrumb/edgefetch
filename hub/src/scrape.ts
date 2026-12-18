@@ -3348,7 +3348,7 @@ export async function executeScrapeCall(params: {
 }): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string; processing?: 'node' }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const onNode = await params.executeHubFetch.askNode?.({
-    path: '/v1/scrape', payload: params.payload, userId: params.userId, selfHost: params.selfHost, bucket: params.env.ARTIFACTS,
+    path: '/v1/scrape', payload: params.payload, userId: params.userId, selfHost: params.selfHost, env: params.env,
   });
   if (onNode) return onNode;
   const runScrape = async (): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> => {
@@ -10211,7 +10211,7 @@ export async function executeInteractCall(params: {
 }): Promise<{ status: number; via: string; body: Record<string, unknown>; processing?: 'node' }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const onNode = await params.executeHubFetch.askNode?.({
-    path: '/v1/interact', payload: params.payload, userId: params.userId, selfHost: params.selfHost, bucket: params.env.ARTIFACTS,
+    path: '/v1/interact', payload: params.payload, userId: params.userId, selfHost: params.selfHost, env: params.env,
   });
   if (onNode) return onNode;
   const runInteract = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {

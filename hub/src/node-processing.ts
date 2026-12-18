@@ -4,15 +4,23 @@
  * built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`), so the extraction runs once, in Go.
  *
  * The node acts for the caller this hub names, and sends back the pages to store. This hub decides who owns them.
- * A request that needs something only this hub has, and every request while no node can take it, is processed here.
+ * What needs this hub's storage or keys is added to a scrape's answer here (node-page.ts). A request that needs more than
+ * that from this hub, and every request while no node can take it, is processed here.
  *
  * The shared scrape, extract, map and interact functions ask a node themselves, so every route and tool that reads a
  * page goes the same way.
  */
 import { hasExplicitCallerApiKeys } from './api-keys';
+import { addHubPart, splitScrapePayload } from './node-page';
 import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { getActiveRequestTracer, type RequestTracer, setActiveSpanAttribute } from './otel';
-import { findCallerCookieRejection, isPrivateRequestPayload, sanitizeStorageUserId, storeMarkdown } from './storage';
+import {
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  type OptionalStorageBindings,
+  sanitizeStorageUserId,
+  storeMarkdown,
+} from './storage';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody, opts?: { needsBrowser?: boolean }): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
@@ -98,8 +106,8 @@ export interface NodeCall {
   payload: object;
   userId: string | undefined;
   selfHost: string | undefined;
-  /** Where the pages it reads are kept. Nothing is kept without one, and the answer then names no stored page. */
-  bucket: R2Bucket | undefined;
+  /** The storage and language model the call may use. Without a bucket no page is kept, and the answer names none. */
+  env: OptionalStorageBindings;
 }
 
 export interface NodeAnswer {
@@ -107,7 +115,7 @@ export interface NodeAnswer {
   via: string;
   body: Record<string, unknown>;
   retryAfter?: string;
-  processing: 'node';
+  processing?: 'node';
 }
 
 /** Asks a node to answer a call. Null means that the hub must process it. */
@@ -127,26 +135,41 @@ export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url
     const payload = call.payload as Record<string, unknown>;
     const isInteract = call.path === '/v1/interact';
     if (!nodeProcessingEnabled(env) || asksForHubItself(payload, call.selfHost)) return null;
-    if ((isInteract ? interactNeedsHub(payload) : requestNeedsHub(payload)) !== null) return null;
+    const userId = sanitizeStorageUserId(call.userId);
+    const isPrivate = isPrivateRequestPayload(payload, userId);
+    const { env: callEnv, selfHost } = call;
+    const split =
+      call.path === '/v1/scrape'
+        ? splitScrapePayload(payload, { env: callEnv, userId, isPrivate, selfHost })
+        : { ok: true as const, forNode: payload, part: null };
+    if (!split.ok) {
+      return { status: split.status, via: 'hub', body: { ok: false, error: split.error, message: 'Invalid or unauthorized collectionId' } };
+    }
+    const { forNode, part } = split;
+    if ((isInteract ? interactNeedsHub(forNode) : requestNeedsHub(forNode)) !== null) return null;
     const tracer: RequestTracer | null = getActiveRequestTracer();
     const envelope = await buildRelayRequest(
       new Request(`https://node.invalid${call.path}`, {
         method: 'POST',
         headers: { accept: 'application/json', 'content-type': 'application/json', ...tracer?.getTraceHeaders() },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(forNode),
       }),
     );
     if (!envelope) return null; // over the relay's 4 MiB request cap
-    const userId = sanitizeStorageUserId(call.userId);
+    Object.assign(envelope, { userId, ...(callEnv.ARTIFACTS ? {} : { keepNothing: true }), ...(part ? { wantPage: true } : {}) });
     for (const shard of shardsFor(payload.url)) {
       const result = await shard
-        .relayToNode({ ...envelope, userId, ...(call.bucket ? {} : { keepNothing: true }) }, { needsBrowser: isInteract || asksForBrowser(payload) })
+        .relayToNode(envelope, { needsBrowser: isInteract || asksForBrowser(payload) })
         .catch(() => null);
       if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
       const res = relayReplyToResponse(result.reply);
       const body = (await res.json().catch(() => null)) as unknown;
       if (!body || typeof body !== 'object' || Array.isArray(body)) continue;
-      if (call.bucket) await storePages(call.bucket, userId, isPrivateRequestPayload(payload, userId), result.reply);
+      if (callEnv.ARTIFACTS) await storePages(callEnv.ARTIFACTS, userId, isPrivate, result.reply);
+      if (part) {
+        const page = result.reply.page;
+        await addHubPart({ part, payload, body: body as Record<string, unknown>, page, env: callEnv, userId, isPrivate });
+      }
       setActiveSpanAttribute('edgefetch.processing', 'node');
       const retryAfter = res.headers.get('retry-after');
       return {

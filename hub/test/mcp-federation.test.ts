@@ -22,7 +22,7 @@ import {
 import { completeDownstreamMcpOAuthCallback, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
 import { resolveCallerUserId, sealVaultCredentials, unsealVaultCredentials } from '../src/mcp-vault.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
-import { detectPromptInjection } from '../src/scrape-advanced.ts';
+import { detectPromptInjection } from '../src/markdown-checks.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
 
@@ -740,7 +740,7 @@ test('the admin pages add, test and sign in to MCP servers without showing secre
     assert.ok(!/[\u{E0000}-\u{E007F}]/u.test(md));
     assert.equal((callOut.body.promptInjection as { detected: boolean; scrubbed: boolean }).detected, true);
     assert.equal((callOut.body.promptInjection as { detected: boolean; scrubbed: boolean }).scrubbed, true);
-    assert.equal(detectPromptInjection({ markdown: md }).detected, false);
+    assert.equal(detectPromptInjection(md).detected, false);
 
     // 6. Verify Cross-Origin Redirect Blocking & > 4 MiB Cap
     await handleAdminRoute(

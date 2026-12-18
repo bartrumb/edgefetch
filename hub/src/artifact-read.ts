@@ -8,8 +8,8 @@ import {
 } from './artifact-set';
 import { encodeBodyForWire } from './bytes';
 import { cleanMarkdown } from './clean-markdown';
+import { type Checkpoint, cleanPage } from './markdown-checks';
 import { getActiveCallerAuthContext } from './oauth';
-import { type MarkdownSliceCheckpoint, sanitizeMarkdownPageSlice } from './scrape-advanced';
 import {
   type ArtifactRetention,
   type ArtifactVisibility,
@@ -61,13 +61,15 @@ interface ArtifactDocument {
   text: string;
   totalBytes: number;
   bodyEncoding: 'utf-8' | 'base64';
-  checkpoints?: MarkdownSliceCheckpoint[];
+  checkpoints?: Checkpoint[];
+  /** Only the first 4 MB of the stored Markdown are in `text`. */
+  sourceTruncated?: true;
 }
 
 /** The text at `[start, end)` as callers may see it: a page that starts inside a Markdown fence opens it again. */
 function sliceOf(doc: ArtifactDocument, start: number, end: number): string {
   const slice = doc.text.slice(start, end);
-  return doc.format === 'markdown' ? sanitizeMarkdownPageSlice(doc.text, start, slice, false, doc.checkpoints) : slice;
+  return doc.format === 'markdown' ? cleanPage({ text: doc.text, checkpoints: doc.checkpoints ?? [] }, start, slice) : slice;
 }
 
 interface Access {
@@ -119,6 +121,7 @@ async function findMarkdown(
     totalBytes: clean.byteLength,
     bodyEncoding: 'utf-8',
     checkpoints: clean.checkpoints,
+    ...(clean.sourceTruncated ? { sourceTruncated: true } : {}),
   };
 }
 
@@ -187,6 +190,7 @@ interface ArtifactPage {
   nextOffset: number | null;
   hasMore: boolean;
   bodyEncoding: 'utf-8' | 'base64';
+  sourceTruncated?: true;
   content: string;
 }
 
@@ -280,7 +284,7 @@ export async function searchArtifact(
     ({ state, done } = fed);
     windows = fed.windows ?? windows;
   }
-  return finishSearch({
+  const searched = finishSearch({
     state,
     artifactId: doc.blobSha256,
     format: doc.format,
@@ -288,6 +292,8 @@ export async function searchArtifact(
     agent: forAgent,
     ...(doc.format === 'markdown' ? { texts: windows.map((w) => sliceOf(doc, w.offset, w.offset + w.length)) } : {}),
   });
+  if (searched.ok && doc.sourceTruncated) searched.result.sourceTruncated = true;
+  return searched;
 }
 
 function finishSearch(params: Record<string, unknown>): { ok: true; result: Record<string, unknown> } | ReadFailure {
@@ -354,6 +360,7 @@ export async function handleArtifactGetRequest(params: {
       'x-artifact-total-bytes': String(page.totalBytes),
       'x-artifact-total-chars': String(page.totalChars),
       'x-artifact-has-more': String(page.hasMore),
+      ...(page.sourceTruncated ? { 'x-artifact-source-truncated': 'true' } : {}),
       ...(page.nextOffset !== null ? { 'x-artifact-next-offset': String(page.nextOffset) } : {}),
     },
   });

@@ -6527,6 +6527,10 @@
           },
           "totalChars": {
             "type": "integer"
+          },
+          "sourceTruncated": {
+            "type": "boolean",
+            "description": "True when the stored Markdown is over 4 MB: only its start can be read or searched as Markdown. The raw artifact is complete."
           }
         }
       },
@@ -6604,6 +6608,10 @@
           "skippedRecords": {
             "type": "integer",
             "description": "Records over 1 MiB that were not tested (`filter` only)."
+          },
+          "sourceTruncated": {
+            "type": "boolean",
+            "description": "True when the stored Markdown is over 4 MB: only its start can be read or searched as Markdown. The raw artifact is complete."
           }
         }
       },

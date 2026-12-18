@@ -52,10 +52,10 @@ import {
   UNAUTH_OTLP_EXPORT_CAPACITY,
 } from '../src/otel.ts';
 import {
-  computeMarkdownSliceCheckpoints,
-  sanitizeFullMarkdownDocumentForArtifact,
-  sanitizeMarkdownPageSlice,
-} from '../src/scrape-advanced.ts';
+  checkpointsOf,
+  cleanDocument,
+  cleanPage,
+} from '../src/markdown-checks.ts';
 
 import { ensureD1ColumnIfMissing } from '../src/search-index.ts';
 import { ensureD1ColumnsIfMissing } from '../src/d1-schema.ts';
@@ -2077,7 +2077,7 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
     '',
     'Normal prose outside code block.',
   ].join('\n');
-  const cleanListDoc = sanitizeFullMarkdownDocumentForArtifact(docC2);
+  const cleanListDoc = cleanDocument(docC2);
   assert.ok(cleanListDoc.includes('&lt;b>RAW_HTML_MARKER&lt;/b>'));
   const afterListProse = cleanListDoc.slice(cleanListDoc.indexOf('Normal prose outside code block.'));
   assert.ok(!afterListProse.includes('```'), `Trailing prose outside code block must NOT be wrapped in an inverted fence: ${cleanListDoc}`);
@@ -2091,11 +2091,12 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
     '',
     'Normal prose outside code block.',
   ].join('\n');
-  const cleanFull = sanitizeFullMarkdownDocumentForArtifact(topFenceDoc);
-  const cps = computeMarkdownSliceCheckpoints(cleanFull, 32);
+  const cleanFull = cleanDocument(topFenceDoc);
+  const checkpoints = checkpointsOf(cleanFull, 32);
+  assert.ok(checkpoints.length > 1);
   const markerIdx = cleanFull.indexOf('<b>RAW_HTML_MARKER</b>');
   assert.ok(markerIdx > 0);
-  const slicedMd = sanitizeMarkdownPageSlice(cleanFull, markerIdx, cleanFull.slice(markerIdx), false, cps);
+  const slicedMd = cleanPage({ text: cleanFull, checkpoints }, markerIdx, cleanFull.slice(markerIdx));
   assert.ok(slicedMd.includes('<b>RAW_HTML_MARKER</b>'), `Literal code inside reopened top-level fence should not be escaped: ${slicedMd}`);
   const afterProse = slicedMd.slice(slicedMd.indexOf('Normal prose outside code block.'));
   assert.ok(!afterProse.includes('```'), `Trailing prose outside code block must NOT be wrapped in an inverted fence: ${slicedMd}`);

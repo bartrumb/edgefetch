@@ -78,9 +78,9 @@ import {
 } from '../src/public-url.ts';
 import {
   detectPromptInjection,
-  sanitizeFullMarkdownDocumentForArtifact,
-  sanitizeMarkdownPageSlice,
-} from '../src/scrape-advanced.ts';
+  cleanDocument,
+  cleanPage,
+} from '../src/markdown-checks.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import { parseWikipediaArticleUrl } from '../src/wikipedia.ts';
 import { validateManifest } from '../scripts/compile-manifests.mjs';
@@ -771,7 +771,7 @@ test('oversized tool lists are refused, tool schemas are cleaned, and the agent 
     ).detected,
     true,
   );
-  assert.equal(detectPromptInjection({ markdown: INJ }).detected, true);
+  assert.equal(detectPromptInjection(INJ).detected, true);
 });
 
 test('founder, sessions, scopes, private cache, crawls, batches, catalogs and hosts are separate per user', async () => {
@@ -5225,10 +5225,10 @@ test('fixes for reported bugs, and the dashboard counters', async () => {
   assert.match(sameOriginNullLogin?.headers.get('set-cookie') ?? '', /^__Host-ef_admin_session=/);
 
   // Blind verifier regressions:
-  // (a) Bare `\r` (`U+000D`) inside `sanitizeFullMarkdownDocumentForArtifact` & `sanitizeMarkdownPageSlice`
+  // (a) Bare `\r` (`U+000D`) in a whole document and in a page of it
   const crFenceDoc = '```\ncode\r```\r<script>1</script>\r[bad](javascript:void(0))\n```';
-  const sanCrFull = sanitizeFullMarkdownDocumentForArtifact(crFenceDoc);
-  const sanCrSlice = sanitizeMarkdownPageSlice(crFenceDoc, 0, crFenceDoc);
+  const sanCrFull = cleanDocument(crFenceDoc);
+  const sanCrSlice = cleanPage({ text: crFenceDoc, checkpoints: [] }, 0, crFenceDoc);
   assert.equal(sanCrFull.includes('<script>'), false, `Bare CR fence desync in full artifact: ${sanCrFull}`);
   assert.equal(sanCrFull.includes('javascript:'), false, `Bare CR scheme leak in full artifact: ${sanCrFull}`);
   assert.equal(sanCrSlice.includes('<script>'), false, `Bare CR fence desync in slice: ${sanCrSlice}`);

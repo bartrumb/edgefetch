@@ -327,20 +327,7 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		return extract.ParseAndValidateEasyPrivacyGo(rawStr, byteLen, p.PreviousHostCount, p.ExtraNeverBlockHosts), nil
 
 	case "detect_prompt_injection":
-		if len(env.Meta) == 0 || string(env.Meta) == "null" {
-			return extract.DetectPromptInjection(rawStr, ""), nil
-		}
-		var p struct {
-			MDByteLen int `json:"mdByteLen"`
-		}
-		_ = json.Unmarshal(env.Meta, &p)
-		split := p.MDByteLen
-		if split < 0 {
-			split = 0
-		} else if split > len(rawStr) {
-			split = len(rawStr)
-		}
-		return extract.DetectPromptInjection(rawStr[:split], rawStr[split:]), nil
+		return extract.DetectPromptInjection(rawStr, ""), nil
 
 	case "classify_waf":
 		var p classify.WAFChallengeInput
@@ -379,38 +366,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 	switch env.Op {
 	case "sanitize_slice":
 		var p struct {
-			FullMD              string                            `json:"fullMd"`
-			SafeOffset          int                               `json:"safeOffset"`
-			SliceInput          string                            `json:"sliceInput"`
-			AllowPdfPageMarkers bool                              `json:"allowPdfPageMarkers"`
-			Checkpoints         []extract.MarkdownSliceCheckpoint `json:"checkpoints"`
+			FullMD      string                            `json:"fullMd"`
+			SafeOffset  int                               `json:"safeOffset"`
+			SliceInput  string                            `json:"sliceInput"`
+			Checkpoints []extract.MarkdownSliceCheckpoint `json:"checkpoints"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
 		return map[string]any{
-			"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, p.SafeOffset, p.SliceInput, p.AllowPdfPageMarkers, p.Checkpoints),
+			"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, p.SafeOffset, p.SliceInput, false, p.Checkpoints),
 		}, nil
-
-	case "full_artifact_markdown":
-		var p struct {
-			FullMD string `json:"fullMd"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"out": extract.SanitizeFullMarkdownDocumentForArtifact(p.FullMD),
-		}, nil
-
-	case "strip_invisible":
-		var p struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"out": extract.StripInvisibleSmugglingChars(p.Text)}, nil
 
 	case "rerank_prepare":
 		// Builds the OpenRouter /api/v1/rerank body for the first rerank.Head(n) fused search hits; the Worker only

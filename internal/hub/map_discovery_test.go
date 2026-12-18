@@ -391,3 +391,11 @@ func TestExecuteMapAllSourcesNotTried(t *testing.T) {
 		t.Fatalf("sources = %v", out["sources"])
 	}
 }
+
+func TestAPackedSitemapIsReadUpToFourMegabytes(t *testing.T) {
+	entry := "<url><loc>https://maptest.example.com/p</loc></url>"
+	got := decodeXMLOrGzipBody(gzipBase64(t, strings.Repeat(entry, 100_000)), "base64", "https://maptest.example.com/sitemap.xml.gz")
+	if len(got) != 4<<20 || !strings.HasPrefix(got, entry) {
+		t.Fatalf("got %d bytes", len(got))
+	}
+}

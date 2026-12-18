@@ -64,6 +64,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **`read_artifact` and `search_artifact` say when they cannot show a whole document.** Stored Markdown over 4 MB was cut
+  without a word. The answer now has `sourceTruncated: true`; the raw artifact is complete.
 - **`POST /fetch/batch` with `urls` works.** The hub left out a field that every node requires, so nodes refused the batch.
 - **Nodes and the self-hosted hub read pages in old encodings**, such as Latin-1, Windows-1251, Shift_JIS, GBK, Big5 and
   EUC-KR. Their accents and characters used to come out broken. `fetch_url` still returns the original bytes.

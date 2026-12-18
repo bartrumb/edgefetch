@@ -12,7 +12,7 @@ import {
   type RequestTracer,
   type TraceContext,
 } from './otel';
-import { cutMarkdownToSanitizerBudget } from './scrape-advanced';
+import { fitOneCall } from './markdown-checks';
 import { sanitizeStorageUserId, type ArtifactVisibility } from './storage';
 import { callCoreWasmRaw } from './wasm-bridge';
 
@@ -132,8 +132,7 @@ export function capExtractedTitleLength(title: string, maxChars: number): string
 /** Splits Markdown into passages at headings, blocks and sentences (Go `internal/passages`). */
 export function splitPassages(markdown: string): MarkdownChunk[] {
   if (!markdown.trim()) return [];
-  const { text } = cutMarkdownToSanitizerBudget(markdown);
-  return callCoreWasmRaw<{ passages: MarkdownChunk[] | null }>('passages', {}, text).passages ?? [];
+  return callCoreWasmRaw<{ passages: MarkdownChunk[] | null }>('passages', {}, fitOneCall(markdown)).passages ?? [];
 }
 
 function buildCompactQuerySnippet(text: string, queryTerms: readonly string[], maxLen = 200): string | undefined {

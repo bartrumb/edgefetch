@@ -10,7 +10,7 @@ import {
   toPublicMcpServerSummary,
   type VaultSecretPayload,
 } from '../mcp-vault';
-import { stripInvisibleSmugglingChars } from '../scrape-advanced';
+import { stripInvisible } from '../markdown-checks';
 import type { AdminSessionContext } from './context';
 import { adminJson, readAdminJsonObject, refuseConnector, withAdminAuditSpan } from './http';
 
@@ -53,7 +53,7 @@ export async function handleConnectorConnect(c: AdminSessionContext): Promise<Re
         : { kind: 'none', pinnedOrigin: urlCheck.origin, pinnedUrl: urlCheck.normalized };
 
       const cleanName =
-        stripInvisibleSmugglingChars(typeof body.name === 'string' ? body.name : '').trim().slice(0, 120) ||
+        stripInvisible(typeof body.name === 'string' ? body.name : '').trim().slice(0, 120) ||
         urlCheck.url.hostname;
       if (body.slug !== undefined && typeof body.slug !== 'string') {
         return adminJson({ ok: false, error: 'invalid_slug', message: 'Connector slug must be a string.' }, 400);

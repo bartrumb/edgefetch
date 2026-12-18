@@ -1758,7 +1758,7 @@ test('vault rows sealed in Go and WebCrypto can be read by each other, and downg
   }
 });
 
-test('MCP-FED-GLAMA: Glama is skipped without GLAMA_API_KEY and a rejected key is reported clearly', async () => {
+test('Glama is skipped without GLAMA_API_KEY and a rejected key is reported clearly', async () => {
   resetMcpRegistryCacheForTests();
   const requested: string[] = [];
   const official = {

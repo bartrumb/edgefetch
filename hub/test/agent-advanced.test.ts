@@ -1817,7 +1817,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
         headers: { 'content-type': 'application/json' },
       });
     }
-    // Empty final assistant text so line 1309-1320 (summarizeMarkdownWithOptionalLlm) runs!
+    // Empty final assistant text so summarizeMarkdownWithOptionalLlm runs
     return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '' } }] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -2048,7 +2048,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
 
 test('search index and agent: fallback items, JSON records, job headers and errors', async () => {
 
-  // 4) agent-runner.ts runLoop catch span (lines 1466-1486) via throwing tracer span on synthesis
+  // 4) agent-runner.ts runLoop catch span via throwing tracer span on synthesis
   const boomTracer = RequestTracer.fromRequest(new Request('https://hub.example/v1/agent'));
   const origWithSpan = boomTracer.withSpan.bind(boomTracer);
   (boomTracer as unknown as { withSpan: typeof boomTracer.withSpan }).withSpan = async (name, opts, fn) => {
@@ -2566,7 +2566,7 @@ test('language models: rare paths', async () => {
     assert.equal(rToolCallsObj.toolCalls.length, 3);
     assert.equal(rToolCallsObj.toolCalls[0]?.arguments.url, 'https://example.com/b');
 
-    // 3. Native OpenAI tool_calls with object `arguments` (lines 1077-1079) + missing id
+    // 3. Native OpenAI tool_calls with object `arguments` + missing id
     const rNativeObj = await completeLlmTurn({
       config: oaiCfg.config,
       messages: [{ role: 'user', content: 'go' }],
@@ -2905,7 +2905,7 @@ test('web search: rare paths', async () => {
     });
     assert.equal(r429.status, 200);
 
-    // Second call immediately hits cooldownUntil > nowCheck (lines 239-241)
+    // Second call immediately hits cooldownUntil > nowCheck
     const rCooldown = await executeSearchCall({
       payload: { query: 'test query 2', mode: 'rrf' },
       env: { SERPER_API_KEY: 's-k' },
@@ -2915,7 +2915,7 @@ test('web search: rare paths', async () => {
     assert.ok(Array.isArray(rCooldown.body.providerErrors));
 
     resetSearchProviderPacingForTests();
-    // Concurrent pacing queue (nextAt > now -> lines 259-261) + sitePrefixes (`site:example.com/docs/`) + malformed %E0%A4%A title
+    // Concurrent pacing queue (nextAt > now) + sitePrefixes (`site:example.com/docs/`) + malformed %E0%A4%A title
     const [c1, c2] = await Promise.all([
       executeSearchCall({
         payload: { query: 'site:example.com/docs guide' },
@@ -2941,7 +2941,7 @@ test('web search: rare paths', async () => {
     });
     assert.equal(rInvalidSearx.status, 200);
 
-    // 3) D1 search_cache non-pruning write (calling >1 times hits `else` branch at line 771-773) + edge-map seed/homepage skip
+    // 3) D1 search_cache non-pruning write (calling >1 times hits `else` branch) + edge-map seed/homepage skip
     const workDir = mkdtempSync(join(tmpdir(), 'ef-ws17-'));
     const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
     try {

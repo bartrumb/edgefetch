@@ -326,7 +326,7 @@ function untrustedReply(attributes: Record<string, string>, payload: Record<stri
 }
 
 /**
- * Strips private/residential HAOS WAN IPs (`publicIp`) and internal LAN socket tuples in `lastError` before returning
+ * Strips nodes' own WAN IPs (`publicIp`) and internal LAN socket tuples in `lastError` before returning
  * `list_agents` over the public `/mcp` surface (preserving private origin shielding while keeping `/admin` diagnostics).
  */
 export function sanitizeFleetForMcp(fleet: {

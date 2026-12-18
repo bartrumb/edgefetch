@@ -1,5 +1,5 @@
 /**
- * Pure coordination engine for outbound Home Assistant OS remote crawler nodes (`AgentHubEngine`) and the router that
+ * Pure coordination engine for the remote crawler nodes (`AgentHubEngine`) and the router that
  * hands every fetch call to them (`routeFetchToNodes`). The hub itself never requests a site.
  *
  * Routing, Public-IP Load Splitting, Sticky Host Affinity & Polite 429 Failover:
@@ -307,7 +307,7 @@ export type AgentDispatchResult =
       retryAfterBudgetExceeded?: boolean;
       /**
        * Time this call spent queued before a node worked on it: `hostMs` behind other calls to the same origin
-       * (FIFO per-host lock + `pauseMs` / Retry-After pacing, H5) and `nodeMs` behind other jobs on the chosen
+       * (FIFO per-host lock + `pauseMs` / Retry-After pacing) and `nodeMs` behind other jobs on the chosen
        * worker node. Lets callers tell politeness queueing apart from a slow fetch.
        */
       queueWaitMs?: { hostMs: number; nodeMs: number };
@@ -604,7 +604,7 @@ export class AgentHubEngine {
     return chosen;
   }
 
-  /** Attaches metadata onto a newly accepted HAOS site WebSocket, retiring any stale duplicate socket for that siteId. */
+  /** Attaches metadata onto a newly accepted node WebSocket, retiring any stale duplicate socket for that siteId. */
   registerAgent(
     ws: HubSocketLike,
     siteId: string,
@@ -761,7 +761,7 @@ export class AgentHubEngine {
     return this.activeTrackerListVersion;
   }
 
-  /** Called from `webSocketClose` / `webSocketError` so in-flight jobs fail over immediately to another HAOS site. */
+  /** Called from `webSocketClose` / `webSocketError` so in-flight jobs fail over immediately to another node. */
   handleDisconnect(ws: HubSocketLike, reason = 'socket_closed'): void {
     const raw = ws.deserializeAttachment();
     this.abortJobsForSocket(ws, reason);
@@ -940,7 +940,7 @@ export class AgentHubEngine {
     return true;
   }
 
-  /** Lists all currently connected HAOS remote agents and their health, version, and publicIp metadata. */
+  /** Lists all currently connected nodes and their health, version, and publicIp metadata. */
   listAgents(): {
     connected: number;
     distinctPublicIps: number;

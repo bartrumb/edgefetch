@@ -6,13 +6,13 @@ import test from 'node:test';
 import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes } from '../src/otel';
 
 test('label templates, redirects to error pages, record limits, cookie headers and encoded secrets', async (t) => {
-  // 1. Rule 2: compile-manifests validateManifest rejects `{...}` in `label:` across routes & htmlRoutes
+  // 1. compile-manifests validateManifest rejects `{...}` in `label:` across routes & htmlRoutes
   const { validateManifest } = await import('../scripts/compile-manifests.mjs');
   const baseManifest = {
     id: 'rule2-test-adapter',
     name: 'Rule2 Test Adapter',
     category: 'developer',
-    description: 'Test manifest for Rule 2 label template rejection.',
+    description: 'Test manifest for label template rejection.',
     domains: ['rule2.example.com'],
     exampleUrls: ['https://rule2.example.com/items/1'],
     auth_mode: 'pub',
@@ -34,7 +34,7 @@ test('label templates, redirects to error pages, record limits, cookie headers a
     id: 'rule2-html-test',
     name: 'Rule2 HTML Test',
     category: 'developer',
-    description: 'Test HTML manifest for Rule 2 label template rejection.',
+    description: 'Test HTML manifest for label template rejection.',
     domains: ['rule2html.example.com'],
     exampleUrls: ['https://rule2html.example.com/items/1'],
     auth_mode: 'html',

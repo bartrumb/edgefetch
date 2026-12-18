@@ -393,7 +393,7 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
 });
 
 test('BEA user ids are scrubbed from traces, and older environment names still work', async () => {
-  // Fix 4: UserID scrubbing vs userId / admin.user_id preservation
+  // UserID scrubbing vs userId / admin.user_id preservation
   const sanAttrs = sanitizeSpanAttributes({
     UserID: 'SECRET_BEA_KEY_1',
     'bea.UserID': 'SECRET_BEA_KEY_2',
@@ -415,7 +415,7 @@ test('BEA user ids are scrubbed from traces, and older environment names still w
   assert.match(sanErr, /UserID=\[redacted\]/);
   assert.match(sanErr, /admin\.user_id=bob_456/);
 
-  // Fix 5: Tier-3 env lookup honors uppercase spec.aliases (LEGISCAN_API_KEY, USDA_FDC_API_KEY)
+  // Tier-3 env lookup honors uppercase spec.aliases (LEGISCAN_API_KEY, USDA_FDC_API_KEY)
   const legiscanRes = await resolveOfficialApiKey({
     adapterId: 'state-legislatures',
     userId: 'owner',

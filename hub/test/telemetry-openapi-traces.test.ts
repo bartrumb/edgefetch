@@ -1944,7 +1944,7 @@ test('the users table is updated with one query and no error spans', async () =>
 });
 
 test('stored catalogs get their currency, and fixes of a blind audit', async () => {
-  // EF-BLIND-02: `handleAgentArtifactUpload` cryptographically verifies `x-content-sha256` + `x-content-bytes` against gunzipped payload
+  // `handleAgentArtifactUpload` cryptographically verifies `x-content-sha256` + `x-content-bytes` against gunzipped payload
   // and deduplicates `'transient'` uploads after `META.artifacts` promotes `retention = 'stored'`.
   resetRecentArtifactUploadsForTests();
   const rawBytes = new TextEncoder().encode('verified payload for EF-BLIND-02');
@@ -2050,7 +2050,7 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
   assert.equal(putCalls, 1, 'Transient upload after stored promotion must deduplicate without re-PUTting');
   assert.equal(headCalls, 1);
 
-  // EF-BLIND-04: `sanitizeErrorMessageForSpan` & `sanitizeSpanAttributes` scrub ws://, wss://, JSON-escaped https:\/\/, schemeless userinfo, colon tokens, and password=
+  // `sanitizeErrorMessageForSpan` & `sanitizeSpanAttributes` scrub ws://, wss://, JSON-escaped https:\/\/, schemeless userinfo, colon tokens, and password=
   const secretSamples = [
     'WebSocket dial failed wss://agent:TEST_SECRET_123@hub.example.com/agent/ws?token=TEST_SECRET_456',
     'connect ws://user:TEST_SECRET_123@198.51.100.10:8080/ws?sig=TEST_SECRET_456 refused',
@@ -2066,7 +2066,7 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
     assert.ok(!String(cleanAttrs.detail).includes('TEST_SECRET_'), `sanitizeSpanAttributes leaked secret in: ${String(cleanAttrs.detail)}`);
   }
 
-  // EF-BLIND-05 + R11-S1/S2: List-container fences escape `<` as prose without inverting trailing prose, while top-level blank-line fences preserve raw code across checkpoints
+  // List-container fences escape `<` as prose without inverting trailing prose, while top-level blank-line fences preserve raw code across checkpoints
   const docC2 = [
     '1. first',
     '   - nested',

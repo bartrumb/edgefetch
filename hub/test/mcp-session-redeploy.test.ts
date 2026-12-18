@@ -1,4 +1,4 @@
-// MCP sessions across a hub redeploy (v2.8.45 field report R9).
+// MCP sessions across a hub redeploy.
 //
 // A client initializes, caches tools/list, and keeps calling tools for days. A deploy replaces the Worker isolate and
 // the Durable Object's in-memory state, so nothing the hub remembered about that client survives. The hub must still

@@ -145,7 +145,7 @@ export const STATE_SCRIPT = `    function renderLogs() {
       el('kpi-sites').textContent = data.connected + ' online';
       el('kpi-sites-sub').textContent = agents.length
         ? distinctIps + ' egress IP' + (distinctIps === 1 ? '' : 's') + ' · ' + agents.map((a) => a.siteId + (a.version ? ' v' + a.version : '')).join(', ')
-        : 'Waiting for HAOS check-in';
+        : 'Waiting for a node to connect';
       el('fleet-ip-summary').textContent = agents.length
         ? distinctIps + ' distinct public IP' + (distinctIps === 1 ? '' : 's') + ' · 15s poll'
         : 'Hibernation-friendly 15s poll';

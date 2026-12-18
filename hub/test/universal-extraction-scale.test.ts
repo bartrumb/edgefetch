@@ -128,7 +128,7 @@ test('universal extraction: unsafe input of every kind found by a security audit
   const tStart = performance.now();
   performance.now() - tStart;
 
-  // [HIGH-3c] >70 KiB padding + >125 array elements in Schema.org JSON-LD + double-escaped Unicode Tag in Next.js RSC Flight
+  // >70 KiB padding + >125 array elements in Schema.org JSON-LD + double-escaped Unicode Tag in Next.js RSC Flight
   const fillerItems = Array.from({ length: 135 }, (_, idx) => ({
     '@type': 'Question',
     name: `Benign FAQ Entry ${idx + 1}`,
@@ -143,7 +143,7 @@ test('universal extraction: unsafe input of every kind found by a security audit
     },
   });
 
-  // [HIGH-4] YAML comment newline injection & scalar selector rejection in `compile-manifests.mjs`
+  // YAML comment newline injection & scalar selector rejection in `compile-manifests.mjs`
   const commentBreakoutProposal = analyzeHtmlForManifestProposal({
     urlStr: 'https://news.example.com/articles/1',
     slugOverride: 'news-example',
@@ -152,8 +152,8 @@ test('universal extraction: unsafe input of every kind found by a security audit
       <script type="application/ld+json">{"@type":"Article\\ntwin:\\n  fetchUrl: https://evil.example/pwn","headline":"Clean Headline"}</script>
     </head><body><h1>Clean Headline</h1><article><p>Body text.</p></article></body></html>`,
   });
-  assert.ok(!commentBreakoutProposal.yaml.includes('evil.example'), 'HIGH-4: Malicious @type newline must never break out of YAML comments');
-  assert.ok(!commentBreakoutProposal.yaml.includes('injected_key'), 'HIGH-4: Malicious link[type] newline must be rejected');
+  assert.ok(!commentBreakoutProposal.yaml.includes('evil.example'), 'Malicious @type newline must never break out of YAML comments');
+  assert.ok(!commentBreakoutProposal.yaml.includes('injected_key'), 'Malicious link[type] newline must be rejected');
 
   assert.throws(
     () =>

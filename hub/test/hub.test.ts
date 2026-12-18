@@ -1495,7 +1495,7 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
 });
 
 test('signed bots, bot walls, error pages that are not indexed, and the pause per host', async () => {
-  // --- R1: Verified Bot Registration & RFC 9421 Web Bot Auth ---
+  // --- Verified Bot Registration & RFC 9421 Web Bot Auth ---
   const kp = await generateBotAuthKeyPair();
   assert.equal(kp.jwk.kty, 'OKP');
   assert.equal(kp.jwk.crv, 'Ed25519');
@@ -1587,7 +1587,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
   assert.equal(botDoc.policies.antiBotChallenges, 'halt-immediately-never-bypass');
   assert.deepEqual(botDoc.webBotAuth.activeKeyIds, [kp.kid]);
 
-  // --- R2 & R3: 7-Vendor WAF Signature Catalog + 4-Layer Anti-False-Positive Guardrails ---
+  // --- 7-Vendor WAF Signature Catalog + 4-Layer Anti-False-Positive Guardrails ---
   assert.equal(
     classifyWafAndChallenge({ status: 403, headers: { 'cf-mitigated': 'challenge' }, rawBody: '<html>Just a moment...</html>' })?.vendor,
     'cloudflare',
@@ -1758,7 +1758,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
     rmSync(tmpR5Dir, { recursive: true, force: true });
   }
 
-  // --- R7: Adaptive Per-Host Politeness & Health Ledger (`host_health` + `GET /v1/hosts` + SDK `hosts()`) ---
+  // --- Adaptive Per-Host Politeness & Health Ledger (`host_health` + `GET /v1/hosts` + SDK `hosts()`) ---
   let r7Clock = 1_795_100_000_000;
   const r7Engine = createTestHubEngine({
     getSockets: () => [],
@@ -5635,7 +5635,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
     );
     forceRlDeny = false;
 
-    // compat.ts /v2/crawl without waitUntil and sync!==true (hits lines 167-168)
+    // compat.ts /v2/crawl without waitUntil and sync!==true
     const compatCrawlNoCtx = await handleCompatRoutes({
       request: new Request('https://hub.example.com/v2/crawl', {
         method: 'POST',
@@ -6508,7 +6508,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       .bind(artBlobSha, artContentSha, artKey, 'stored', 'gzip', artGz.byteLength, artRaw.byteLength, nowStorage, nowStorage, nowStorage)
       .run();
 
-    // Deduped hit WITH metaDb (lines 375-380) and WITHOUT metaDb (lines 388-391)
+    // Deduped hit WITH metaDb and WITHOUT metaDb
     const mkArtPut = (sha: string, cSha: string, cBytes: number, gz: Uint8Array) =>
       new Request(`https://hub.example.com/agent/artifacts/${sha}`, {
         method: 'PUT',
@@ -6544,7 +6544,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     });
     assert.equal(((await upNoMetaDedupe.json()) as { deduplicated?: boolean }).deduplicated, true);
 
-    // Concurrent R2 put collision fallback (lines 413-419): put throws non-digest error while head sees existing object
+    // Concurrent R2 put collision fallback: put throws non-digest error while head sees existing object
     const raceBlobRaw = Buffer.from('race collision content');
     const raceGz = gzipSync(raceBlobRaw);
     const raceContentSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raceBlobRaw))).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -6724,7 +6724,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       globalThis.fetch = origFetch;
     }
 
-    // Wrong resource token rejected in authorizeMcpRequest (lines 1968-1970)
+    // Wrong resource token rejected in authorizeMcpRequest
     await memOauth.putTokenPair({
       grantId: 'g-wrong-res',
       accessHash: await sha256Base64Url('efa_wrong_res_123'),
@@ -6900,7 +6900,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     const wCtx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
     const wAuth = { authorization: `Bearer ${adminSecret}`, 'content-type': 'application/json' };
 
-    // Multi-shard PUT /agent/artifacts/:sha (lines 1160-1175)
+    // Multi-shard PUT /agent/artifacts/:sha
     assert.equal(
       (await hubWorker.fetch(
         new Request(`https://hub.example.com/agent/artifacts/${'0'.repeat(64)}`, {
@@ -7316,7 +7316,7 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
         includeMarkdown: false,
       });
       assert.ok(res.status === 'derived' || res.status === 'cached' || res.status === 'unsupported');
-      // Call a second time with cached doc in D1 & includeMarkdown: false to hit bucket.head cached path (lines 3706-3717)
+      // Call a second time with cached doc in D1 & includeMarkdown: false to hit bucket.head cached path
       if (res.status === 'derived') {
         const res2 = await deriveMarkdownDocument({
           metaDb: metaDb as unknown as D1Database,
@@ -7537,7 +7537,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     const batchErrJson = (await batchErrRes.json()) as Array<{ id: number; result: { isError?: boolean } }>;
     assert.equal(batchErrJson.length, 2 + optionalTools.length);
 
-    // 2026-07-28 plain ASCII Mcp-Name (decodeMcpHeaderValue line 287), invalid base64, invalid UTF-8, invalid batch lengths, notification-only batch
+    // 2026-07-28 plain ASCII Mcp-Name (decodeMcpHeaderValue), invalid base64, invalid UTF-8, invalid batch lengths, notification-only batch
     const plainAsciiReq = new Request('https://hub.example.com/mcp', {
       method: 'POST',
       headers: {
@@ -7630,7 +7630,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       });
       assert.equal(upRes.status, 200);
     }
-    // Re-upload item #0 (now evicted from recentArtifactUploads) WITHOUT metaDb -> triggers bucket.head() dedup path (lines 389-391)
+    // Re-upload item #0 (now evicted from recentArtifactUploads) WITHOUT metaDb -> triggers bucket.head() dedup path
     const reupReq = new Request(`https://hub.example.com/agent/artifacts/${firstUploadKeyMeta!.blobSha}`, {
       method: 'PUT',
       headers: {
@@ -7656,7 +7656,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     const reupJson = (await reupRes.json()) as { deduplicated: boolean };
     assert.equal(reupJson.deduplicated, true);
 
-    // readArtifactPage: md:<rawBlobSha> without metaDb when markdown is cached under rawFallback.contentSha256 (lines 742-746)
+    // readArtifactPage: md:<rawBlobSha> without metaDb when markdown is cached under rawFallback.contentSha256
     const mdRawHtml = new TextEncoder().encode('<html><body><h1>MD Fallback</h1><p>Content</p></body></html>');
     const mdRawContentSha = createHash('sha256').update(mdRawHtml).digest('hex');
     const mdRawGz = gzipSync(mdRawHtml);
@@ -7673,7 +7673,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       assert.match(mdFallbackPage.page.content, /Cached markdown/);
     }
 
-    // readArtifactPage: non-artifact_expired error (corrupt gzip -> line 807)
+    // readArtifactPage: non-artifact_expired error (corrupt gzip)
     const corruptRaw = new TextEncoder().encode('not-gzip-bytes');
     const corruptBlobSha = createHash('sha256').update(corruptRaw).digest('hex');
     await bucket.put(r2ArtifactKey('stored', corruptBlobSha), corruptRaw);
@@ -7700,7 +7700,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       .bind(bigBlobSha, bigSha, r2ArtifactKey('stored', bigBlobSha), bigGz.byteLength, bigHtml.byteLength, now, now)
       .run();
 
-    // captureBytesMax: 20 -> hits line 535-536 (capturedChunks = null)
+    // captureBytesMax: 20 (capturedChunks = null)
     const capVerify = await verifyStoredArtifact({
       bucket: bucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,
@@ -7715,7 +7715,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       assert.equal(capVerify.uncompressedBytes, undefined);
     }
 
-    // Honest blob with false expectedContentSha256 -> preserves blob & stamps verified_at (lines 560-571)
+    // Honest blob with false expectedContentSha256 -> preserves blob & stamps verified_at
     const honest2Bytes = new TextEncoder().encode('<html><body><h1>Honest Unverified</h1></body></html>');
     const honest2Sha = createHash('sha256').update(honest2Bytes).digest('hex');
     const honest2Gz = gzipSync(honest2Bytes);
@@ -7739,7 +7739,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.equal(honestPreserve.reason, 'content_hash_mismatch');
     assert.ok((await bucket.head(r2ArtifactKey('stored', honest2BlobSha))) !== null);
 
-    // Poisoned blob where existingRow.content_sha256 !== actualSha256 -> deletes poisoned blob (lines 573-580)
+    // Poisoned blob where existingRow.content_sha256 !== actualSha256 -> deletes poisoned blob
     const poisonBytes = new TextEncoder().encode('poisoned-content');
     const poisonGz = gzipSync(poisonBytes);
     const poisonBlobSha = createHash('sha256').update(poisonGz).digest('hex');
@@ -7762,7 +7762,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.equal(poisonRes.reason, 'content_hash_mismatch');
     assert.equal(await bucket.head(r2ArtifactKey('stored', poisonBlobSha)), null);
 
-    // executeIngestPipeline: pre-derived cached markdown (lines 795-797) + search capacity_reached (lines 815-817, 858-859)
+    // executeIngestPipeline: pre-derived cached markdown + search capacity_reached
     const pipeHtml = new TextEncoder().encode('<html><head><title>Pipe Doc</title></head><body><h1>Pipeline Title</h1><p>Searchable body content for capacity test.</p></body></html>');
     const pipeSha = createHash('sha256').update(pipeHtml).digest('hex');
     const pipeGz = gzipSync(pipeHtml);
@@ -8065,7 +8065,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     assert.ok(portalAfterPoison.events.some((e) => e.event === 'artifact_verification_failed'));
     s1.close();
 
-    // /v2/unknown -> resolveCompatSpanMeta fallback (line 776) -> 404
+    // /v2/unknown -> resolveCompatSpanMeta fallback -> 404
     const compatUnknownRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v2/nonexistent-endpoint', {
         method: 'POST',
@@ -8104,7 +8104,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     );
     assert.equal(badBatchRes.status, 400);
 
-    // POST /v1/crawl with sync: true (line 2303) AND without ctx (lines 2307-2308)
+    // POST /v1/crawl with sync: true AND without ctx
     const crawlSyncRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v1/crawl', {
         method: 'POST',
@@ -8126,7 +8126,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     );
     assert.equal(crawlNoCtxRes.status, 202);
 
-    // GET /v1/catalog/:id/records?productType=shoes (lines 2569-2570)
+    // GET /v1/catalog/:id/records?productType=shoes
     const catRecRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v1/catalog/cat_missing/records?productType=shoes&vendor=acme', {
         method: 'GET',
@@ -8299,7 +8299,7 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
     const overLock = await memOauth.recordAuthFailure!('oauth:1.2.3.4', now, 60_000, 5);
     assert.equal(overLock.allowed, false);
 
-    // Sqlite OAuthStore recordAuthFailure > maxFailures (lines 527-528)
+    // Sqlite OAuthStore recordAuthFailure > maxFailures
     const oauthSqlDb = new DatabaseSync(':memory:');
     oauthSqlDb.exec(OAUTH_SQLITE_SCHEMA);
     const sqlOauth = createSqliteOAuthStore({
@@ -8360,7 +8360,7 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
     const csrfCookieVal = /edgefetch_oauth_csrf=([^;]+)/.exec(setCookie)?.[1] ?? '';
     const sealedVal = /name="sealed" value="([^"]+)"/.exec(html)?.[1] ?? '';
     const csrfVal = /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? '';
-    // Now POST with empty redirectAllowlist -> hits lines 1630-1633 (Disallowed redirect_uri)
+    // Now POST with empty redirectAllowlist (Disallowed redirect_uri)
     const authPostDisallowed = await handleOAuthRoute(
       new Request('https://hub.example.com/oauth/authorize', {
         method: 'POST',

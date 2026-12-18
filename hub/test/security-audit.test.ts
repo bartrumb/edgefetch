@@ -2417,7 +2417,7 @@ test('all security modules: rare branches', async () => {
   assert.equal(validatePublicHttpsTargetUrl('https://metadata.goog/').ok, false);
 
   // --- 6. agent-hub.ts remaining lines ---
-  // Cooldown listPins expired cleanup (line 352)
+  // Cooldown listPins expired cleanup
   const cdExp = createMemoryCooldownStore();
   cdExp.setCooldown('exp.test', 's1', 50);
   assert.deepEqual(cdExp.listPins(100), []);
@@ -2484,10 +2484,10 @@ test('all security modules: rare branches', async () => {
 
   ahEngine.registerAgent(wsA1, 'sa1', 'arm64', { publicIp: '198.51.100.10', browserSandbox: 'bogus', capabilities: ['artifacts-v1'] });
   ahNow += 10;
-  ahEngine.registerAgent(wsA2, 'sa2', 'arm64', { publicIp: '198.51.100.10' }); // same publicIp -> lines 803-805!
+  ahEngine.registerAgent(wsA2, 'sa2', 'arm64', { publicIp: '198.51.100.10' }); // same publicIp
   ahNow += 10;
   ahEngine.registerAgent(wsA3, 'sa3', 'arm64', { publicIp: '198.51.100.20' });
-  // Also add an older socket for sa1 BEFORE wsA1 to exercise lines 936-938!
+  // Also add an older socket for sa1 BEFORE wsA1, which must be retired
   const wsA1Old = makeHubWs('sa1', () => {});
   wsA1Old.serializeAttachment({ siteId: 'sa1', arch: 'arm64', connectedAt: 1, lastJobAt: 0, jobsOk: 0, jobsErr: 0 });
   ahSockets.push(wsA1Old, wsA1, wsA2, wsA3);
@@ -2514,27 +2514,27 @@ test('all security modules: rare branches', async () => {
   const fo429 = await ahEngine.dispatchFetch(JSON.stringify({ maxSeconds: 30, requests: [{ id: 'r1', url: 'https://fo429.example.com/1' }] }));
   assert.equal(fo429.ok, true);
 
-  // Multi-request dispatch (mergedReply lines 1397-1408)
+  // Multi-request dispatch (mergedReply)
   n1Mode = 'ok';
   const multiDispatch = await ahEngine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'm1', url: 'https://m1.example.com/a' }, { id: 'm2', url: 'https://m2.example.com/b' }] }),
   );
   assert.equal(multiDispatch.ok, true);
 
-  // Pre-dispatch waitMs > budgetDeadlineAt -> 429 rate_limited (lines 1157-1160, 1365-1375)
+  // Pre-dispatch waitMs > budgetDeadlineAt -> 429 rate_limited
   const slowHostEngine = createTestHubEngine({ getSockets: () => [wsA2], cooldowns: createMemoryCooldownStore(), now: () => ahNow });
   slowHostEngine.recordHostPacing('paced.example.com', ahNow + 20_000);
   const pacedBlocked = await slowHostEngine.dispatchFetch(JSON.stringify({ maxSeconds: 5, requests: [{ id: 'p1', url: 'https://paced.example.com/x' }] }));
   assert.equal(pacedBlocked.ok, false);
   if (!pacedBlocked.ok) assert.equal(pacedBlocked.status, 429);
 
-  // sendAndAwaitJob timeoutMs firing (lines 1456-1457)
+  // sendAndAwaitJob timeoutMs firing
   n1Mode = 'timeout';
   const timedOutEngine = createTestHubEngine({ getSockets: () => [wsA1], cooldowns: createMemoryCooldownStore() });
   const toRes = await timedOutEngine.dispatchFetch(JSON.stringify({ requests: [{ id: 't1', url: 'https://to.example.com/' }] }), {}, { timeoutMs: 25 });
   assert.equal(toRes.ok, false);
 
-  // authorizeArtifactUpload without artifactPolicy (lines 1506-1507)
+  // authorizeArtifactUpload without artifactPolicy
   let noArtJobId = '';
   let noArtNonce = '';
   const wsNoArt = makeHubWs('noart', (frame) => {

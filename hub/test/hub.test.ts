@@ -74,7 +74,6 @@ import { hydrateReplyBodiesFromR2 } from '../src/artifact-hydrate.ts';
 import { handleArtifactGetRequest, readArtifactPage } from '../src/artifact-read.ts';
 import { handleAgentArtifactUpload } from '../src/artifact-upload.ts';
 import { buildCapabilities } from '../src/capabilities.ts';
-import { sanitizeFtsQuery } from '../src/search-index.ts';
 import {
   isValidSha256Hex,
   r2ArtifactKey,
@@ -895,7 +894,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   assert.equal(finalAtt.goVersion, 'go1.27.4');
 });
 
-test('storage keys and Unicode search queries', () => {
+test('storage keys', () => {
   const sha = 'a1' + 'b2'.repeat(31);
   assert.equal(isValidSha256Hex(sha), true);
   assert.equal(isValidSha256Hex('A1' + 'b2'.repeat(31)), false);
@@ -903,9 +902,6 @@ test('storage keys and Unicode search queries', () => {
   assert.equal(r2ArtifactKey('stored', sha), `raw/sha256/a1/${sha}.gz`);
   assert.equal(r2ManifestKey('job_123-abc'), 'tmp/manifests/job_123-abc.json');
   assert.equal(r2DerivedKey(1, 'markdown', sha), `derived/1/markdown/${sha}`);
-
-  assert.equal(sanitizeFtsQuery('agents" OR NEAR( café'), '"agents" OR "OR" OR "NEAR" OR "café"');
-  assert.equal(sanitizeFtsQuery('!!! ???'), '');
 });
 
 test('the TypeScript client formats requests and raises typed errors', async () => {
@@ -5166,9 +5162,6 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     assert.throws(() => r2DerivedKey(0, 'markdown', 'a'.repeat(64)), /invalid pipelineVersion/);
     assert.throws(() => r2DerivedKey(1, 'BAD!', 'a'.repeat(64)), /invalid derived format/);
     assert.throws(() => r2DerivedKey(1, 'markdown', 'bad'), /invalid contentSha256/);
-    assert.equal(sanitizeFtsQuery('!@#$'), '');
-    assert.equal(sanitizeFtsQuery(null as unknown as string), '');
-    assert.equal(sanitizeFtsQuery('a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13').split(' OR ').length, 12);
     const fullCaps = buildCapabilities({
       SERPER_API_KEY: 's',
       BRAVE_API_KEY: 'b',

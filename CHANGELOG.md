@@ -5,6 +5,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Changed
+- **Collections are searched the same way on both hubs.** The Go hub now cuts a page at its headings and sentences, with
+  some overlap, like the Cloudflare hub. Pages that are already stored keep their old passages until they are saved again.
 - **The command line works the way you first try it.** `edgefetch example.com` reads the page, a mistyped command names the
   one you probably meant, and `edgefetch` with no arguments or settings shows the help. These used to end in a JSON error
   about server security. When a site refuses a page, the message now says why and what to try.

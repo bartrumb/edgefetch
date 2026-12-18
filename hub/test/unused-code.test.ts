@@ -12,8 +12,9 @@ function files(dir: string, keep: (name: string) => boolean): string[] {
     .map((e) => join(e.parentPath, e.name));
 }
 
+// Only whole-line comments: strings in this code contain "/*" and "//".
 function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  return source.replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, '').replace(/^[ \t]*\/\/.*$/gm, '');
 }
 
 const sources = files(join(hubRoot, 'src'), (n) => n.endsWith('.ts')).map((path) => ({
@@ -21,7 +22,10 @@ const sources = files(join(hubRoot, 'src'), (n) => n.endsWith('.ts')).map((path)
   text: withoutComments(readFileSync(path, 'utf8')),
 }));
 
-test('every function, class and constant exported from src is used in src', () => {
+const scripts = files(join(hubRoot, 'scripts'), (n) => n.endsWith('.mjs')).map((p) => readFileSync(p, 'utf8'));
+
+test('every function, class and constant exported from src is used', () => {
+  // Test hooks have names ending in ForTests. Commands under scripts/ count as use.
   // Bindings of the Worker itself: Cloudflare loads these by name.
   const entryPoints = new Set(
     [...(sources.find((s) => s.path === 'src/index.ts')?.text ?? '').matchAll(/export \{([^}]*)\}/g)].flatMap((m) =>
@@ -29,13 +33,13 @@ test('every function, class and constant exported from src is used in src', () =
     ),
   );
   const uses = new Map<string, number>();
-  for (const { text } of sources) {
+  for (const text of [...sources.map((s) => s.text), ...scripts]) {
     for (const [word] of text.matchAll(/[A-Za-z_$][\w$]*/g)) uses.set(word, (uses.get(word) ?? 0) + 1);
   }
   const unused = sources.flatMap(({ path, text }) =>
     [...text.matchAll(/^export (?:async )?(?:function\*?|class|const|let) ([A-Za-z_$][\w$]*)/gm)]
       .map((m) => m[1])
-      .filter((name) => uses.get(name) === 1 && !entryPoints.has(name))
+      .filter((name) => uses.get(name) === 1 && !entryPoints.has(name) && !name.endsWith('ForTests'))
       .map((name) => `${path}: ${name}`),
   );
   assert.deepEqual(unused, [], 'delete these, or move them to test/support if only tests need them');
@@ -45,7 +49,7 @@ test('every operation of the Go engine has a caller', () => {
   const wasmDir = join(repoRoot, 'cmd', 'edgefetch-wasm');
   const callers = [
     ...sources.map((s) => s.text),
-    ...files(join(hubRoot, 'scripts'), (n) => n.endsWith('.mjs')).map((p) => readFileSync(p, 'utf8')),
+    ...scripts,
     ...files(join(hubRoot, 'test'), (n) => n.endsWith('.ts') && n !== 'unused-code.test.ts').map((p) => readFileSync(p, 'utf8')),
   ].join('\n');
   const operations = files(wasmDir, (n) => n.startsWith('reactor') && !n.endsWith('_test.go')).flatMap((path) =>

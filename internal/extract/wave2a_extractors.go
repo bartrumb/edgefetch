@@ -363,7 +363,7 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 
 // FormatAdapterDSLV2Twin runs a registered adapter's pure-data `dslV2` twin spec against rawBody and origURL.
 // Legacy commerceMode wrappers in internal/catalog delegate migrated modes here so callers that invoke
-// FormatWave2aCommerceMode / FormatWave2bCommerceMode / FormatBigCommerceXMLSitemap directly share the single
+// FormatWave2aCommerceMode / FormatWave2bCommerceMode directly share the single
 // manifest dslV2 source of truth.
 func FormatAdapterDSLV2Twin(adapterID, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return FormatAdapterDSLV2TwinWithFetchURL(adapterID, rawBody, origURL, "")

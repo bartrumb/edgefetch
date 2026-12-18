@@ -34,7 +34,7 @@ import hubWorker from './helpers/worker-with-node';
 import {
   getEffectiveAdapterPackKeys,
   PRODUCTION_PACK_KEYS,
-  setTestAdapterPackKeys,
+  setAdapterPackKeysForTests,
   type PackSigningKey,
 } from '../src/pack-keys.ts';
 import {
@@ -252,7 +252,7 @@ test('PACKS-1: Dark launch defaults — production key ring is empty and remote 
 
 test('PACKS-2: Shared cross-language pack_vectors.json executes identically in Cloudflare WebCrypto + WASM across all 11 cases', async () => {
   resetAdapterPackStateForTests();
-  const restoreKeys = setTestAdapterPackKeys(vectorsFixture.testKeys);
+  const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
   try {
     const requiredIds = [
       'valid',
@@ -331,7 +331,7 @@ test('PACKS-2: Shared cross-language pack_vectors.json executes identically in C
 test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline loosenings, and unapproved host hijacks are rejected', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   const cloneBase = (): DeclarativeAdapterManifest[] =>
     JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
 
@@ -602,7 +602,7 @@ test('PACKS-3: Malicious prompt-injection templates, all 5 narrow-only baseline 
 
 test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class packSeq across /health, /fetch, /v1/scrape, /v1/extract, /v1/crawl, /v1/map', async () => {
   resetAdapterPackStateForTests();
-  const restoreKeys = setTestAdapterPackKeys(vectorsFixture.testKeys);
+  const restoreKeys = setAdapterPackKeysForTests(vectorsFixture.testKeys);
 
   const coordinator = new LocalAgentHubCoordinator(':memory:');
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
@@ -810,7 +810,7 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
 test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-rollback across kill-switch + WASM eviction, pointer SHA-256 & URL password guards, and SemVer prerelease precedence', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-pack-hardening-k1');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   try {
     const baseManifests: DeclarativeAdapterManifest[] = JSON.parse(JSON.stringify(baselineBundle.manifests));
     const signed50 = await signer.signPack(baseManifests, { packSeq: 50 });
@@ -901,7 +901,7 @@ test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-
 test('PACKS-6: Shared route spec (PRIMITIVES-RFC P35) packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
   resetAdapterPackStateForTests();
   const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
-  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const restoreKeys = setAdapterPackKeysForTests([signer.pubKeyEntry]);
   const cloneBase = (): DeclarativeAdapterManifest[] =>
     JSON.parse(JSON.stringify(compactLiveBaseline)) as DeclarativeAdapterManifest[];
   // One shared spec: a 198-byte defaults bullet label plus `variants` titles of `branchLen` bytes, inherited by nine

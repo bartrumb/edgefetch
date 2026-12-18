@@ -291,10 +291,9 @@ func TestRedactVaultSecretsHardeningAndExtraSecrets(t *testing.T) {
 		}
 	}
 
-	// Backward-compatible signature also applies built-in scrubbing
-	compatOut := RedactVaultSecretsFromText("VAULT_MASTER_KEY=abc_123_secret sk_live_secret_987654", nil)
-	if strings.Contains(compatOut, "abc_123_secret") || strings.Contains(compatOut, "sk_live_secret_987654") {
-		t.Fatalf("RedactVaultSecretsFromText did not scrub expected secrets: %q", compatOut)
+	noSecret := RedactVaultSecretsWithExtra("VAULT_MASTER_KEY=abc_123_secret sk_live_secret_987654", nil)
+	if strings.Contains(noSecret, "abc_123_secret") || strings.Contains(noSecret, "sk_live_secret_987654") {
+		t.Fatalf("known secret patterns must be removed even without a vault secret: %q", noSecret)
 	}
 }
 

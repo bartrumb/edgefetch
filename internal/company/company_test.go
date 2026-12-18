@@ -289,12 +289,9 @@ func TestPickWikidataEntity(t *testing.T) {
 }
 
 func TestEntityFollowupsNoDomain(t *testing.T) {
-	f := EntityFollowupsFor(EntityFollowupsInput{EntityJSON: wdEntities(acmeEntity())})
+	f := entityFollowups(parseWikidataEntities(wdEntities(acmeEntity()))["Q900002"], "")
 	if f.QID != "Q900002" || f.HomepageURL != "https://www.acmewidgets.com/" || f.SECCompanyFactsURL == "" {
 		t.Errorf("%+v", f)
-	}
-	if e := EntityFollowupsFor(EntityFollowupsInput{EntityJSON: wdEntities(acmeEntity(), decoyEntity())}); e.QID != "" {
-		t.Errorf("ambiguous entity without qid should yield nothing: %+v", e)
 	}
 }
 

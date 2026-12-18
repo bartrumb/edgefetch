@@ -295,11 +295,6 @@ func IsDisallowedMarkdownLinkDestination(rawHref string) bool {
 	return false
 }
 
-// EscapeGfmTaskListCheckboxes escapes GFM task-list checkboxes (`- [ ] `, `* [x] `, `1. [X] `) in linear O(N) time.
-func EscapeGfmTaskListCheckboxes(prose string) string {
-	return escapeGfmTaskListCheckboxesLinearGo(prose)
-}
-
 // EscapeAllResidualLtInProse escapes every `<` to `&lt;` outside verified standalone PDF page markers.
 func EscapeAllResidualLtInProse(prose string, allowPdfPageMarkers bool) string {
 	return escapeAllResidualLtInProseLinearGo(prose, allowPdfPageMarkers)
@@ -309,11 +304,6 @@ func EscapeAllResidualLtInProse(prose string, allowPdfPageMarkers bool) string {
 // zero-width characters, ANSI CSI sequences, and raw C0/C1 control bytes.
 func StripInvisibleSmugglingChars(s string) string {
 	return stripInvisibleSmugglingCharsGo(s)
-}
-
-// CleanFenceInfoString sanitizes fenced code block info strings in linear time.
-func CleanFenceInfoString(rawInfo string) string {
-	return cleanFenceInfoStringLinearGo(rawInfo)
 }
 
 func normalizeMarkdownLineEndingsUpfrontSliceGo(raw string) string {
@@ -3047,38 +3037,3 @@ func ExtractStructuredProduct(rawBody, finalURL, fallbackTitle, fallbackDescript
 	return nil
 }
 
-// SplitPDFPagesAndMarkers splits form-feed (`\f`) separated PDF text into trimmed non-empty pages
-// (capped at maxPages when maxPages > 0) and constructs `<!-- page N -->` marked Markdown.
-func SplitPDFPagesAndMarkers(rawText string, maxPages int) (pages []string, markedMarkdown string) {
-	if rawText == "" {
-		return []string{}, ""
-	}
-	var rawPages []string
-	if strings.IndexByte(rawText, '\f') >= 0 {
-		for _, p := range strings.Split(rawText, "\f") {
-			trimmed := strings.TrimSpace(p)
-			if trimmed != "" {
-				rawPages = append(rawPages, trimmed)
-			}
-		}
-	} else {
-		rawPages = []string{strings.TrimSpace(rawText)}
-	}
-	if maxPages > 0 && len(rawPages) > maxPages {
-		rawPages = rawPages[:maxPages]
-	}
-	if len(rawPages) == 0 {
-		return []string{}, ""
-	}
-	var sb strings.Builder
-	for idx, p := range rawPages {
-		if idx > 0 {
-			sb.WriteString("\n\n")
-		}
-		sb.WriteString("<!-- page ")
-		sb.WriteString(strconv.Itoa(idx + 1))
-		sb.WriteString(" -->\n\n")
-		sb.WriteString(p)
-	}
-	return rawPages, sb.String()
-}

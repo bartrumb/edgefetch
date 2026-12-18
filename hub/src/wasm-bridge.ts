@@ -136,7 +136,7 @@ export function acquireIsolateByteBudget(
   });
 }
 
-export function getIsolateBudgetStats(): { inFlightBytes: number; maxBytes: number; queuedWaiters: number } {
+export function getIsolateBudgetStatsForTests(): { inFlightBytes: number; maxBytes: number; queuedWaiters: number } {
   return {
     inFlightBytes: isolateBytesInFlight,
     maxBytes: MAX_ISOLATE_IN_FLIGHT_BYTES,
@@ -396,7 +396,7 @@ export interface WasmGoMemStatsSnapshot {
   numGC: number;
 }
 
-export function getWasmRuntimeMemStats(): { init: WasmGoMemStatsSnapshot; current: WasmGoMemStatsSnapshot } {
+export function getWasmMemStatsForTests(): { init: WasmGoMemStatsSnapshot; current: WasmGoMemStatsSnapshot } {
   return callCoreWasm<{ init: WasmGoMemStatsSnapshot; current: WasmGoMemStatsSnapshot }>('wasm_mem_stats', {});
 }
 

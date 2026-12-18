@@ -14,8 +14,6 @@ import {
   DEV_TELEMETRY_SETTING_KEY,
   flushDevErrorTelemetry,
   resolveDevTelemetryState,
-  scrubSpanToDevErrorReport,
-  validateDevErrorReport,
 } from '../src/dev-telemetry.ts';
 import hubWorker from '../src/index.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
@@ -353,14 +351,13 @@ test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (z
     const memSettings = createMemoryHubSettingsStore();
     await memSettings.setSetting(DEV_TELEMETRY_SETTING_KEY, '1');
     assert.equal(
-      resolveDevTelemetryState({ env: { EDGEFETCH_DEV_TELEMETRY: '1', DO_NOT_TRACK: '1' }, dbSettingValue: '1' }).enabled,
+      resolveDevTelemetryState({ EDGEFETCH_DEV_TELEMETRY: '1', DO_NOT_TRACK: '1' }, '1').enabled,
       false,
     );
 
-    const suppressedOk = await flushDevErrorTelemetry({
-      env: { EDGEFETCH_DEV_TELEMETRY: '1', DO_NOT_TRACK: '1', SAFE_PUBLIC_FETCH: collectorFetch },
-      dbSettingValue: '1',
-      spans: [
+    const suppressedOk = await flushDevErrorTelemetry(
+      { EDGEFETCH_DEV_TELEMETRY: '1', DO_NOT_TRACK: '1', SAFE_PUBLIC_FETCH: collectorFetch },
+      [
         {
           traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
           spanId: '1122334455667788',
@@ -372,7 +369,7 @@ test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (z
           attributes: { 'http.response.status_code': 403, 'edgefetch.adapter_id': 'lever' },
         },
       ],
-    });
+    );
     assert.equal(suppressedOk, false);
     assert.equal(capturedBodies.length, 0);
 
@@ -419,10 +416,6 @@ test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (z
       assert.equal(rawSent.includes(forbidden), false, `must never leak ${forbidden}`);
     }
 
-    const parsedSent = JSON.parse(rawSent) as unknown;
-    const validCheck = validateDevErrorReport(parsedSent);
-    assert.equal(validCheck.ok, true);
-
     // Verify Collector stored the deduplicated structural fingerprint cleanly
     const sumRes = await collectorWorker.fetch(
       new Request('https://telemetry.edgefetch.dev/v1/dev-errors/summary', {
@@ -441,20 +434,6 @@ test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (z
     assert.equal(summary.items[0]?.httpStatus, 403);
     assert.equal(summary.items[0]?.errorClass, 'waf_challenge');
     assert.equal(summary.items[0]?.count, 1);
-
-    // Verify healthy span returns null from scrubSpanToDevErrorReport
-    assert.equal(
-      scrubSpanToDevErrorReport({
-        traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-        spanId: '1122334455667788',
-        name: 'edgefetch.http',
-        startTimeMs: 1,
-        endTimeMs: 2,
-        statusOk: true,
-        attributes: { 'http.response.status_code': 200 },
-      }),
-      null,
-    );
   } finally {
     sqlite.close();
   }

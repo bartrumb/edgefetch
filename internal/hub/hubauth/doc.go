@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -316,7 +317,7 @@ func NewManager(cfg Config) (*Manager, error) {
 			return nil, err
 		}
 	}
-	if m.st.TelemetryOptIn != nil && !otel.IsDoNotTrack(m.getenv("DO_NOT_TRACK")) && cfg.Callbacks.OnTelemetryToggle != nil {
+	if m.st.TelemetryOptIn != nil && !errorreport.DoNotTrack(m.getenv("DO_NOT_TRACK")) && cfg.Callbacks.OnTelemetryToggle != nil {
 		cfg.Callbacks.OnTelemetryToggle(*m.st.TelemetryOptIn)
 	}
 	return m, nil

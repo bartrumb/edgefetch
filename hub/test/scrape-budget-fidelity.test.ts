@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { cutMarkdownToSanitizerBudget } from '../src/scrape-advanced';
-
 import { hydrateReplyBodiesFromR2, INLINE_HYDRATION_BUDGET_BYTES } from '../src/artifact-hydrate';
-import { writeArtifactToR2 } from '../src/storage';
+import { readArtifactPage } from '../src/artifact-read';
+import { fitOneCall } from '../src/markdown-checks';
+import { sha256Hex } from '../src/bytes';
+import { r2DerivedKey, SCRAPE_PIPELINE_VERSION, writeArtifactToR2 } from '../src/storage';
 import { MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
 import { NodeFsR2Bucket } from './stubs/cf-storage-mocks';
 
@@ -17,27 +18,36 @@ function tempBucket(dirs: string[]): NodeFsR2Bucket {
   return new NodeFsR2Bucket(dir);
 }
 
-test('cutMarkdownToSanitizerBudget keeps long single-line documents instead of snapping back to an early line break', () => {
-  // A short first line followed by multi-MiB minified content: the only `\n` is at offset 7.
-  const minified = `# Data\n${'{"k":"v","n":1},'.repeat(400_000)}`;
-  assert.ok(minified.length > MAX_WASM_INPUT_BYTES);
-  const ascii = cutMarkdownToSanitizerBudget(minified);
-  assert.equal(ascii.cut, true);
-  assert.ok(ascii.text.length > 3 * 1024 * 1024, `ASCII cut kept only ${ascii.text.length} chars`);
+test('a text over the limit is cut near the limit, at a line break or between characters', () => {
+  // The only line break is at the start, so the cut must not move back to it.
+  const oneLine = fitOneCall(`# Data\n${'{"k":"v","n":1},'.repeat(400_000)}`);
+  assert.equal(oneLine.length, MAX_WASM_INPUT_BYTES - 16_384);
 
-  // Same with non-ASCII content (encodeInto path), including a surrogate pair at the boundary region.
-  const wide = `# Données\n${'é😀'.repeat(1_200_000)}`;
-  const cutWide = cutMarkdownToSanitizerBudget(wide);
-  assert.equal(cutWide.cut, true);
-  assert.ok(cutWide.text.length > 1024 * 1024, `non-ASCII cut kept only ${cutWide.text.length} chars`);
-  const last = cutWide.text.charCodeAt(cutWide.text.length - 1);
-  assert.equal(last >= 0xd800 && last <= 0xdbff, false, 'cut must not end on a lone high surrogate');
-  assert.ok(new TextEncoder().encode(cutWide.text).byteLength <= MAX_WASM_INPUT_BYTES);
+  const wide = fitOneCall(`# Données\n${'é😀'.repeat(1_200_000)}`);
+  const bytes = new TextEncoder().encode(wide).byteLength;
+  assert.ok(bytes <= MAX_WASM_INPUT_BYTES - 16_384 && bytes > MAX_WASM_INPUT_BYTES - 16_400, `${bytes} bytes`);
+  assert.equal(wide.isWellFormed(), true, 'no half of an emoji at the end');
 
-  // A nearby line break is still preferred.
-  const lined = `${'line of prose\n'.repeat(400_000)}`;
-  const cutLined = cutMarkdownToSanitizerBudget(lined);
-  assert.equal(cutLined.text.endsWith('line of prose'), true);
+  assert.ok(fitOneCall('line of prose\n'.repeat(400_000)).endsWith('line of prose'));
+  const fits = 'line of prose\n'.repeat(200_000);
+  assert.equal(fitOneCall(fits), fits);
+});
+
+test('stored Markdown over 4 MB says that only its start can be read', async (t) => {
+  const dirs: string[] = [];
+  t.after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  const bucket = tempBucket(dirs) as unknown as R2Bucket;
+  const read = async (markdown: string) => {
+    const sha = await sha256Hex(markdown);
+    await bucket.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha), markdown);
+    const out = await readArtifactPage({ bucket, blobSha256: `md:${sha}`, limit: 100 });
+    assert.ok(out.ok);
+    return out.page;
+  };
+  const long = await read('line of prose\n'.repeat(400_000));
+  assert.equal(long.sourceTruncated, true);
+  assert.ok(long.totalChars > 4_000_000 && long.totalChars < 5_600_000);
+  assert.equal('sourceTruncated' in (await read('line of prose\n'.repeat(1_000))), false);
 });
 
 test('rawBase64 reads files over 4 MiB up to the inline limit', async (t) => {

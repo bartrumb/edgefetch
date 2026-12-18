@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -462,7 +463,7 @@ func NewExporterFromEnv(getenv func(string) string, defaultService, version stri
 // flag is set at startup, so `/admin` runtime opt-in (`SetRuntimeDevTelemetry(true)`) works live without restart while
 // incurring zero channel/network work while idle (`DO_NOT_TRACK=1` still returns `nil`).
 func NewStandbyDevTelemetryExporter(getenv func(string) string, defaultService, version string, transport http.RoundTripper) *Exporter {
-	if getenv != nil && IsDoNotTrack(getenv("DO_NOT_TRACK")) {
+	if getenv != nil && errorreport.DoNotTrack(getenv("DO_NOT_TRACK")) {
 		return nil
 	}
 	svc := defaultService
@@ -507,7 +508,10 @@ func newExporterFromEnv(
 	if !strings.EqualFold(rawEndpoint, "stdout") && !strings.EqualFold(rawEndpoint, "stderr") {
 		tracesURL = ResolveTracesURL(rawEndpoint)
 	}
-	devTelURL := ResolveDevTelemetryURL(getenv)
+	devTelURL := ""
+	if IsDevTelemetryEnabled(getenv) {
+		devTelURL = errorreport.Endpoint(DevTelemetryEndpoint(getenv))
+	}
 	if tracesURL == "" && !wantStdout && devTelURL == "" {
 		return nil
 	}
@@ -663,7 +667,7 @@ func (e *Exporter) loop() {
 }
 
 func (e *Exporter) sendBatch(ctx context.Context, spans []Span) error {
-	e.sendDevErrorBatch(ctx, spans)
+	e.sendErrorReports(ctx, spans)
 	bodyBytes, err := BuildOTLPJSON(e.serviceName, e.serviceVersion, spans)
 	if err != nil {
 		return err

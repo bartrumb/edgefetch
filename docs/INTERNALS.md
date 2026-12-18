@@ -218,8 +218,8 @@ memory grows but never shrinks. Most rules here follow from that.
   then does the encryption with WebCrypto, using inputs prepared by Go.
 - Do not compile regular expressions in package variables in these packages. Use the lazy helpers; each compiled
   expression costs memory at startup.
-- One call takes at most 4 MiB of input, and an isolate admits 12 MiB of calls at once. The instance is replaced when its
-  memory passes 64 MiB. State kept in Go globals can therefore disappear between calls.
+- One call takes at most 4 MiB of input, and calls run one after the other. The instance is replaced when its memory
+  passes 64 MiB or a reply passes 8 MiB. State kept in Go globals can therefore disappear between calls.
 - CI enforces budgets for startup memory, memory after the first adapter lookup, and upload size
   (`hub/scripts/check-*.mjs`). Cloudflare refuses an upload above 10 MiB compressed, and we fail at 9.9.
 - Text offsets are bytes in the Go hub and UTF-16 code units in the Worker. Code shared by both must be told

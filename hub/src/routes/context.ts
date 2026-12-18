@@ -47,7 +47,7 @@ export function createHubContext(params: RequestParams): HubContext {
   const rootTracer = RequestTracer.fromRequest(request, { suppressWhenUnsampledHealth: true });
   const shards = createShards(env);
   const { hub } = shards;
-  const telemetry = createRequestTelemetry({ env, ctx, rootTracer, hub });
+  const telemetry = createRequestTelemetry({ env, ctx, rootTracer });
   const resolveEffectiveBypassAllowlist = async (): Promise<string[]> =>
     getEffectiveRobotsBypassHosts({
       ...(env.AGENT_HUB ? { getHubSetting: (k: string) => hub().getHubSetting(k) } : {}),

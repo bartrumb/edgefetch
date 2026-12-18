@@ -2,7 +2,7 @@
 import type { AgentHubDO } from './agent-hub-do';
 import type { BotAuthEnv } from './bot-auth';
 import type { GitHubAuthEnv } from './github-auth';
-import type { OtelEnvConfig } from './otel';
+import type { OtelEnvConfig } from './otlp-export';
 import type { OptionalStorageBindings } from './storage';
 import type { TrackerBucketLike } from './tracker-list';
 

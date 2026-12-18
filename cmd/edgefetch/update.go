@@ -31,7 +31,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
-	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 )
 
 // ReleaseSigningPublicKeyPEM is the pinned Ed25519 SPKI public key (`keys/release-signing-pub.pem`)
@@ -836,7 +836,7 @@ func ShouldCheckBackgroundUpdates(getenv func(string) string) bool {
 	if getenv == nil {
 		return false
 	}
-	if otel.IsDoNotTrack(getenv("DO_NOT_TRACK")) {
+	if errorreport.DoNotTrack(getenv("DO_NOT_TRACK")) {
 		return false
 	}
 	if isTruthyEnv(getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")) {

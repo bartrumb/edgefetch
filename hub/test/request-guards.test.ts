@@ -14,7 +14,7 @@ import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 import { validatePublicHttpsTargetUrl } from '../src/public-url';
-import { MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
+
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
 import type { TestBrowser } from './helpers/test-browser';
@@ -461,14 +461,6 @@ test('private errors look the same on every route', async () => {
     assert.equal(callRes.status, 502, `OAuth call_tool body=${badBody} must return 502 cleanly without TypeError`);
     assert.equal(callRes.body.error, 'oauth_refresh_failed');
   }
-
-  // decodeXmlOrGzipBody streams DecompressionStream('gzip') with 4 MiB cap
-  const headUrls = Array.from({ length: 10 }, (_, i) => `<url><loc>https://gz-r3ts5.example.com/p/${i}</loc></url>`).join('');
-  const padEntry = '<url><loc>https://gz-r3ts5.example.com/pad/' + 'a'.repeat(900) + '</loc></url>';
-  const tailUrl = '<url><loc>https://gz-r3ts5.example.com/after-4mib</loc></url>';
-  const bigXml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${headUrls}${padEntry.repeat(4800)}${tailUrl}</urlset>`;
-  assert.ok(Buffer.byteLength(bigXml, 'utf8') > MAX_WASM_INPUT_BYTES, 'fixture must decompress > 4 MiB');
-  gzipSync(Buffer.from(bigXml, 'utf8')).toString('base64');
 });
 
 test('wiki cache scope, unsafe host names, OCR text and the final URL a node reports', async () => {

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes } from '../src/otel';
+import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes } from '../src/span-redaction';
 
 test('label templates, redirects to error pages, record limits, cookie headers and encoded secrets', async (t) => {
   // 1. compile-manifests validateManifest rejects `{...}` in `label:` across routes & htmlRoutes

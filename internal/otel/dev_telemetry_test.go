@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 )
 
 func TestDevTelemetryDefaultOffDoNotTrackOverrideAndZeroUrlScrubbing(t *testing.T) {
@@ -68,7 +70,7 @@ func TestDevTelemetryDefaultOffDoNotTrackOverrideAndZeroUrlScrubbing(t *testing.
 	var (
 		mu          sync.Mutex
 		rawPayloads []string
-		received    []DevErrorReport
+		received    []errorreport.Report
 	)
 	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/dev-errors" {
@@ -76,7 +78,7 @@ func TestDevTelemetryDefaultOffDoNotTrackOverrideAndZeroUrlScrubbing(t *testing.
 			return
 		}
 		b, _ := io.ReadAll(r.Body)
-		var single DevErrorReport
+		var single errorreport.Report
 		mu.Lock()
 		rawPayloads = append(rawPayloads, string(b))
 		if err := json.Unmarshal(b, &single); err == nil && single.SchemaVersion == 1 {
@@ -183,6 +185,6 @@ func TestDevTelemetryDefaultOffDoNotTrackOverrideAndZeroUrlScrubbing(t *testing.
 	if got.SchemaVersion != 1 || got.Version != "2.7.0" || got.Runtime != "go" || got.Mode != "agent" ||
 		got.SpanName != "edgefetch.go.fetch.scrape" || got.AdapterID != "greenhouse" ||
 		got.WAFVendor != "cloudflare" || got.HTTPStatus != 403 || got.ErrorClass != "waf_challenge" {
-		t.Fatalf("unexpected scrubbed DevErrorReport: %+v", got)
+		t.Fatalf("unexpected scrubbed errorreport.Report: %+v", got)
 	}
 }

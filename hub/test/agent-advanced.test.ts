@@ -16,7 +16,7 @@ import {
   loadAgentRun,
   startOrExecuteAgentCall,
 } from '../src/agent-runner';
-import { computeCatalogSnapshotDiff, executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../src/catalog';
+import { diffOf, executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../src/catalog';
 import { handleCompatRoutes } from '../src/compat';
 
 import {
@@ -34,7 +34,8 @@ import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCraw
 import { computeMarkdownChanges } from '../src/node-page';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
-import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer, type OtlpSpanInput } from '../src/otel';
+import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer } from '../src/otel';
+import type { OtlpSpanInput } from '../src/otlp-export';
 import { buildCanonicalMcpToolSchemas, findUnknownToolArguments, unknownToolArgumentsWarning } from '../src/mcp-tools';
 import { handleMcpRequest } from '../src/mcp';
 import { type McpServerDeps } from '../src/mcp-call';
@@ -771,8 +772,7 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   });
   assert.equal(wsRes.status, 200);
 
-  // 5. catalog.ts (compute hashes/diff, UCP discovery, getCatalogStatus/Records 404, executeCatalogCall)
-  assert.equal(computeCatalogSnapshotDiff({ products: { a: '1', b: '2' }, variants: { v1: '1' } }, { products: { a: '1', c: '3' }, variants: { v1: '2', v2: '1' } }).added, 1);
+  // 5. catalog.ts
   assert.equal((await getCatalogStatus({ catalogId: 'missing-cat', env: {} })).status, 404);
   assert.equal((await getCatalogRecords({ catalogId: 'missing-cat', env: {} })).status, 404);
   const catOut = await executeCatalogCall({
@@ -891,6 +891,26 @@ function catalogStorage(t: TestContext) {
   const count = (sql: string, ...args: string[]) => (meta.db.prepare(sql).get(...args) as { n: number }).n;
   return { meta, bucket, count };
 }
+
+test('catalog: runs of a large shop are compared in several calls to Go', () => {
+  const hashesOf = (count: number, hash: (i: number) => string) => {
+    const entries = Array.from({ length: count }, (_, i) => [`${1_000_000_000_000 + i}`, hash(i)] as const);
+    return JSON.stringify({
+      products: Object.fromEntries(entries.slice(0, 1000)),
+      variants: Object.fromEntries(entries.map(([id, h]) => [`7000000000000::${id}`, h])),
+    });
+  };
+  const same = (i: number) => i.toString(16).padStart(16, '0');
+  const before = hashesOf(50_000, same);
+  const now = hashesOf(49_990, (i) => (i % 100 === 0 ? 'f'.repeat(16) : same(i)));
+  assert.ok(before.length + now.length > 4 * 1024 * 1024, 'too much for one call');
+  assert.deepEqual(diffOf(before, now), {
+    added: 0,
+    removed: 0,
+    changed: 10,
+    variantDiff: { added: 0, removed: 10, changed: 500 },
+  });
+});
 
 test('catalog: limits, eviction, storage, filters, fallback, cooldown and the shrink guard', async (t) => {
   const { meta, bucket, count } = catalogStorage(t);
@@ -1095,7 +1115,7 @@ test('catalog: limits, eviction, storage, filters, fallback, cooldown and the sh
   unblockHold();
   await Promise.all(pendingWait);
 
-  // Evict catId1 from MEMORY_CATALOG_RUNS by running 34 tiny runs, then verify D1 + R2 fallback works!
+  // A run is still there after many others.
   for (let i = 0; i < 34; i++) {
     await executeCatalogCall({
       payload: { url: `https://evict-${i}.example.com/`, maxPages: 1 },
@@ -2812,11 +2832,10 @@ test('catalog: rare paths', async () => {
     });
     assert.equal(secondRun.status, 200);
 
-    // getCatalogStatus D1 catch & 404
     const st404 = await getCatalogStatus({ catalogId: 'cat_missing', env: { META: badMeta as unknown as D1Database } });
-    assert.equal(st404.status, 404);
+    assert.equal(st404.status, 503, 'a database that fails does not mean that the run is gone');
 
-    // getCatalogRecords D1 hit -> R2 corrupt NDJSON line + R2 error
+    // Products that cannot be read are an error, not an empty shop.
     await metaDb
       .prepare(
         `INSERT INTO catalog_runs (catalog_id, origin, platform, collection, status, products_count, variants_count, pages_read, artifact_id, hashes_json, summary_json, created_at, updated_at)
@@ -2830,19 +2849,19 @@ test('catalog: rare paths', async () => {
       productType: 'PT',
       query: 'T',
     });
-    assert.equal(recCorrupt.status, 200);
-    assert.equal(recCorrupt.body.returned, 1);
+    assert.equal(recCorrupt.status, 503);
+    assert.equal(recCorrupt.body.error, 'catalog_records_unavailable');
 
     const recR2Err = await getCatalogRecords({
       catalogId: 'cat_r2_corrupt',
       env: { META: metaDb as unknown as D1Database, ARTIFACTS: badR2 as unknown as R2Bucket },
     });
-    assert.equal(recR2Err.status, 200);
+    assert.equal(recR2Err.status, 503);
     const recD1Err = await getCatalogRecords({
       catalogId: 'cat_missing',
       env: { META: badMeta as unknown as D1Database },
     });
-    assert.equal(recD1Err.status, 404);
+    assert.equal(recD1Err.status, 503);
   } finally {
     metaDb.close();
     try {

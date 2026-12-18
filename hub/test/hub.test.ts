@@ -51,25 +51,22 @@ import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
 import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
+import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
 import {
   RequestTracer,
-  buildCrawlChildSpans,
   createRequestTraceContext,
-  flushOtlpSpans,
   getActiveRequestTracer,
   injectTraceHeaders,
-  parseOtlpHeaders,
   parseTraceparent,
-  resolveOtlpTracesUrl,
-  sanitizeSpanAttributes,
-  sanitizeUrlForSpan,
   setActiveSpanAttribute,
 } from '../src/otel.ts';
+import { flushOtlpSpans, parseOtlpHeaders, resolveOtlpTracesUrl } from '../src/otlp-export.ts';
+import { sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
 import { encodeBodyForWire } from '../src/bytes.ts';
 import { validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
-import { stripInvisibleSmugglingChars } from '../src/scrape-advanced.ts';
+import { stripInvisible } from '../src/markdown-checks.ts';
 
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.ts';
@@ -1975,7 +1972,7 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
   assert.equal(patchedRedirect.status, 302);
   assert.equal(patchedRedirect.headers.get('location'), 'https://example.com/cb');
   assert.equal(patchedRedirect.headers.get('x-trace-id'), t1.traceId);
-  assert.equal(patchedRedirect.headers.get('traceparent'), t1.getRootTraceHeaders().traceparent);
+  assert.equal(patchedRedirect.headers.get('traceparent'), t1.getTraceHeaders().traceparent);
 
   const fakeWsResponse = {
     status: 101,
@@ -4355,7 +4352,7 @@ test('scrape and safe input: formats, companions, cache, documents and scanners'
   const bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
 
   try {
-    assert.equal(stripInvisibleSmugglingChars('hi\u200B\u{E0041}ok'), 'hiok');
+    assert.equal(stripInvisible('hi\u200B\u{E0041}ok'), 'hiok');
 
     // 3. extractHtmlDocument rich HTML structures (GFM alerts, MathJax, tables, figures, details, nav pruning, JSON/Inertia)
     const richHtml = `<!doctype html><html><head><title>Rich Doc</title><meta name="description" content="Desc"><link rel="canonical" href="https://docs.example.com/rich"><meta property="og:image" content="https://docs.example.com/og.png"></head><body>

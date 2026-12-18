@@ -2,38 +2,13 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gzipSync } from 'node:zlib';
 
 import { resolveAdapterPolicyForUrl, resolveUserAgentProfile } from '../src/adapter-policy';
 
 import { classifyWafAndChallenge } from '../src/waf';
 import { PERF_SCALE } from './perf-budget';
 
-test('gzipped IMDb files are unpacked up to a limit, also when cut', async () => {
-
-  // 1. #376 imdb-datasets: full gzip AND mid-stream truncated gzip base64 -> TSV + nonCommercialLicense: true
-  const tsvText = [
-    'tconst\taverageRating\tnumVotes',
-    'tt0000001\t5.7\t2244',
-    'tt0000002\t5.5\t308',
-    'tt0000003\t6.5\t2286',
-  ].join('\n');
-  gzipSync(Buffer.from(tsvText, 'utf8')).toString('base64');
-
-  // Large multi-row gzipped TSV sliced before trailer (simulating HTTP 206 Range chunk)
-  const manyRows = ['tconst\taverageRating\tnumVotes'];
-  for (let i = 1; i <= 500; i++) {
-    manyRows.push(`tt${String(i).padStart(7, '0')}\t${((i % 9) + 1).toFixed(1)}\t${100 + i}`);
-  }
-  const fullManyGz = gzipSync(Buffer.from(`${manyRows.join('\n')}\n`, 'utf8'));
-  fullManyGz.subarray(0, Math.max(40, fullManyGz.byteLength - 16)).toString('base64');
-
-  // Bounded <= 2 MiB decompression cap check
-  const bigRow = 'tt0000001\t8.8\t123456\t' + 'abcdefghij'.repeat(20) + '\n';
-  const over2MiBText = 'tconst\taverageRating\tnumVotes\textra\n' + bigRow.repeat(12_000);
-  gzipSync(Buffer.from(over2MiBText, 'utf8')).toString('base64');
-
-  // 2. #378 MusicBrainz UA profile, rate limit policy, and /__meb_verify PoW prose shell rejection
+test('MusicBrainz is asked one request at a time, a second apart, under its own name', () => {
   const mbPol = resolveAdapterPolicyForUrl('https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json');
   assert.equal(mbPol.adapterId, 'musicbrainz-coverart');
   assert.equal(mbPol.userAgentProfile, 'musicbrainz');

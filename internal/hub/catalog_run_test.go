@@ -51,8 +51,8 @@ func TestCatalogFindsCurrencyAndAgentEndpoint(t *testing.T) {
 		t.Errorf("ucp %v", out["ucp"])
 	}
 	got, _ := h.ExecuteCatalog(context.Background(), map[string]any{"catalogId": out["catalogId"], "fields": "lean"}, http.Header{}, AuthPrincipal{Kind: "owner_token", Role: "owner"})
-	recs, _ := got["records"].([]catalog.LeanCatalogRecord)
-	if len(recs) != 1 || recs[0].Currency == nil || *recs[0].Currency != "CAD" {
+	recs, _ := got["records"].([]any)
+	if len(recs) != 1 || recs[0].(map[string]any)["currency"] != "CAD" {
 		t.Errorf("records %v", got)
 	}
 	if got, _ := h.ExecuteCatalog(context.Background(), map[string]any{"catalogId": out["catalogId"]}, http.Header{}, AuthPrincipal{Kind: "owner_token", Role: "owner"}); got["products"] != 1.0 || got["records"] != nil {

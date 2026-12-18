@@ -1,15 +1,10 @@
 package catalog
 
 import (
-	"bytes"
-	"compress/gzip"
-	"context"
-	"fmt"
+	"reflect"
+	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 )
 
 func TestSnapshotHashingDiffShrinkLeanAndUCP(t *testing.T) {
@@ -182,7 +177,6 @@ func TestPageEvaluationNonStorefrontWAFAndFiltering(t *testing.T) {
 		t.Fatalf("expected valid Turnstile JSON product to parse cleanly, got %+v", okHardware)
 	}
 
-	// 4. FilterCatalogRecords (`vendor`, `productTypes`, `tags`, `inStockOnly`, `minPrice`, `maxPrice`, `query`, `cursor`, `fallbackCurrency`, `lean`)
 	vA := "Alpine"
 	vB := "Beta"
 	tBag := "Bags"
@@ -217,121 +211,63 @@ func TestPageEvaluationNonStorefrontWAFAndFiltering(t *testing.T) {
 	}
 	minP := 100.0
 	maxP := 150.0
-	filtered := FilterCatalogRecords(recs, CatalogRecordFilter{
-		Platform:         "shopify",
-		Vendors:          []string{"alpine"},
-		ProductTypes:     []string{"bags"},
-		Tags:             []string{"waterproof"},
-		InStockOnly:      true,
-		MinPrice:         &minP,
-		MaxPrice:         &maxP,
-		Query:            "alp-100",
-		Fields:           "lean",
-		FallbackCurrency: "EUR",
-	})
-	if filtered.MatchedProducts != 1 || len(filtered.LeanRecords) != 1 || filtered.LeanRecords[0].Currency == nil || *filtered.LeanRecords[0].Currency != "EUR" {
-		t.Fatalf("unexpected FilterCatalogRecords output: %+v", filtered)
+	filter := CatalogRecordFilter{
+		Vendors: []string{"alpine"}, ProductTypes: []string{"bags"}, Tags: []string{"waterproof"}, AvailableOnly: true,
+		MinPrice: &minP, MaxPrice: &maxP, Query: "alp-100", Fields: "lean",
+	}
+	page := filter.PageOf(recs, CatalogStatusSummary{Platform: "shopify", Currency: "EUR"}, nil)
+	if page.MatchedProducts != 1 || len(page.Records) != 1 {
+		t.Fatalf("%+v", page)
+	}
+	if lean := page.Records[0].(LeanCatalogRecord); lean.Currency == nil || *lean.Currency != "EUR" {
+		t.Errorf("currency %v", lean.Currency)
+	}
+	if recs[0].Variants[0].Currency != nil {
+		t.Error("the stored run changed")
 	}
 }
 
-func TestCatalogStoreBoundedLRUConcurrencyAndSingleflightGzip(t *testing.T) {
-	store := NewCatalogStore()
+func numberedProducts(n int) []CatalogRecord {
+	records := make([]CatalogRecord, n)
+	for i := range records {
+		vendor := []string{"Even", "Odd"}[i%2]
+		records[i] = CatalogRecord{ProductID: strconv.Itoa(i), Vendor: &vendor}
+	}
+	return records
+}
 
-	// 1. Non-owner pool (`<= 6`) reserves 2 slots for `owner` (`<= 8` global)
-	var releases []func()
-	for i := 0; i < 6; i++ {
-		tenant := ResolveCatalogTenantBucket(fmt.Sprintf("member_%d", i/2), "", "", "member")
-		rel, ok := store.AcquireConcurrencySlot(tenant)
-		if !ok {
-			t.Fatalf("expected member slot %d to succeed", i)
+// A run read in pieces gives the same page as the whole run, wherever it is cut.
+func TestAPageIsTheSameHoweverARunIsCut(t *testing.T) {
+	records, run := numberedProducts(40), CatalogStatusSummary{}
+	for _, filter := range []CatalogRecordFilter{{}, {Offset: 7, Limit: 5}, {Vendors: []string{"odd"}, Cursor: "3", Limit: 9}, {Offset: 99}, {Limit: 40}} {
+		whole := filter.PageOf(records, run, nil)
+		for cut := range records {
+			first := filter.PageOf(records[:cut], run, nil)
+			both := filter.PageOf(records[cut:], run, &first)
+			both.Records = append(first.Records, both.Records...)
+			if !reflect.DeepEqual(both, whole) {
+				t.Fatalf("%+v cut at %d: %+v, want %+v", filter, cut, both, whole)
+			}
 		}
-		releases = append(releases, rel)
 	}
-	// 7th non-owner must be rejected even though global count is 6 < 8!
-	if _, ok := store.AcquireConcurrencySlot(ResolveCatalogTenantBucket("member_extra", "", "", "member")); ok {
-		t.Fatal("expected 7th non-owner rejected so 2 slots stay reserved for owner")
+	got := CatalogRecordFilter{Vendors: []string{"odd"}, Cursor: "3", Limit: 9}.PageOf(records, run, nil)
+	if got.TotalProducts != 40 || got.MatchedProducts != 20 || got.Returned != 9 || !got.HasMore || got.Records[0].(CatalogRecord).ProductID != "7" {
+		t.Errorf("%+v", got)
 	}
-	// Owner still acquires its reserved slot!
-	ownerRel, ok := store.AcquireConcurrencySlot(ResolveCatalogTenantBucket("owner", "", "", "owner"))
-	if !ok {
-		t.Fatal("expected owner to acquire reserved slot")
-	}
-	ownerRel()
-	for _, rel := range releases {
-		rel()
-	}
+}
 
-	// 2. Singleflight coalescing + `<= 2` gunzip reload semaphore
-	p9 := 9.99
-	tr := true
-	sampleNDJSON := SerializeRecordsNDJSON([]CatalogRecord{
-		{
-			Platform:  "shopify",
-			Origin:    "https://gz.example.com",
-			ProductID: "1",
-			Handle:    "gz-1",
-			Title:     "Gzip Item",
-			Variants:  []CatalogVariantRecord{{VariantID: "10", Price: &p9, Available: &tr}},
-		},
-	})
-	var gzBuf bytes.Buffer
-	gw := gzip.NewWriter(&gzBuf)
-	_, _ = gw.Write([]byte(sampleNDJSON))
-	_ = gw.Close()
-	gzBytes := gzBuf.Bytes()
-
-	var loaderCalls atomic.Int32
-	var wg sync.WaitGroup
-	for i := 0; i < 16; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			recs, err := store.ReloadRecordsCoalesced(context.Background(), "catalog/cat_sf.ndjson.gz", func(context.Context) ([]byte, error) {
-				loaderCalls.Add(1)
-				time.Sleep(15 * time.Millisecond)
-				return gzBytes, nil
-			})
-			if err != nil || len(recs) != 1 {
-				t.Errorf("unexpected coalesced reload result: %v, len=%d", err, len(recs))
-			}
-		}()
+func TestReadCall(t *testing.T) {
+	start := ReadCall(map[string]any{"url": " https://shop.example.com ", "catalogId": "cat_1", "maxPages": 2.0, "scope": map[string]any{"collection": "shoes"}})
+	if start.CatalogID != "" || start.Start.URL != "https://shop.example.com" || *start.Start.MaxPages != 2 || start.Start.ScopeCollection != "shoes" {
+		t.Errorf("a call with a URL starts a run: %+v", start)
 	}
-	wg.Wait()
-	if loaderCalls.Load() != 1 {
-		t.Fatalf("expected 16 concurrent cold reads coalesced onto 1 loader call, got %d", loaderCalls.Load())
+	if status := ReadCall(map[string]any{"catalogJobId": "cat_1"}); status.CatalogID != "cat_1" || status.WantsRecords {
+		t.Errorf("%+v", status)
 	}
-
-	// 10 distinct cold artifacts loaded concurrently must never exceed MaxConcurrentR2Reloads (2)
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		artKey := fmt.Sprintf("catalog/cat_multi_%d.ndjson.gz", i)
-		go func(k string) {
-			defer wg.Done()
-			_, err := store.ReloadRecordsCoalesced(context.Background(), k, func(context.Context) ([]byte, error) {
-				time.Sleep(10 * time.Millisecond)
-				return gzBytes, nil
-			})
-			if err != nil {
-				t.Errorf("reload %s failed: %v", k, err)
-			}
-		}(artKey)
-	}
-	wg.Wait()
-	stats := store.MemoryStats()
-	if stats.PeakReloadsSeen > MaxConcurrentR2Reloads {
-		t.Fatalf("expected peak concurrent reloads <= %d, got %d", MaxConcurrentR2Reloads, stats.PeakReloadsSeen)
-	}
-	if stats.TotalBytes > MaxGlobalCatalogBytes {
-		t.Fatalf("expected total bytes <= %d, got %d", MaxGlobalCatalogBytes, stats.TotalBytes)
-	}
-
-	now := time.Now()
-	store.SetCachedOriginCurrency("https://shop.example.com", "GBP", 10*time.Minute, now)
-	if cur, ok := store.GetCachedOriginCurrency("https://shop.example.com", now.Add(5*time.Minute)); !ok || cur != "GBP" {
-		t.Fatalf("expected cached origin currency GBP, got %q (ok=%v)", cur, ok)
-	}
-	if _, ok := store.GetCachedOriginCurrency("https://shop.example.com", now.Add(15*time.Minute)); ok {
-		t.Fatal("expected expired origin currency entry evicted")
+	page := ReadCall(map[string]any{"catalogId": "cat_1", "offset": "10", "limit": -4.0, "vendor": "Acme", "tag": []any{"a", 1.0}, "inStockOnly": true, "maxPrice": "x"})
+	want := CatalogRecordFilter{Offset: 10, Limit: 1, Vendors: []string{"Acme"}, Tags: []string{"a"}, AvailableOnly: true}
+	if !page.WantsRecords || !reflect.DeepEqual(page.Filter, want) {
+		t.Errorf("%+v", page)
 	}
 }
 

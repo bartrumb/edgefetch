@@ -1,7 +1,7 @@
 /** `/oauth` and `/admin`: what the two need from this request. Their own gates are in `../oauth` and `../admin`. */
 import { sanitizeDetails } from '../activity-log';
 import { handleAdminRoute } from '../admin';
-import { DEV_TELEMETRY_SETTING_KEY, resolveDevTelemetryState } from '../dev-telemetry';
+import { DEV_TELEMETRY_SETTING_KEY, rememberDevTelemetrySetting, resolveDevTelemetryState } from '../dev-telemetry';
 import { isGitHubAuthConfigured } from '../github-auth';
 import type { HubSecretsStore } from '../hub-secrets';
 import type { NodeTokenStore } from '../node-tokens';
@@ -16,7 +16,6 @@ import {
 import { checkHubUpdateStatus, HUB_VERSION } from '../update-check';
 import type { RouteContext } from './context';
 import { ALLOWED_TARGETS } from './targets';
-import { devTelemetrySettingCache } from './telemetry';
 
 export async function handleOAuth(c: RouteContext): Promise<Response | null> {
   const { request, url, oauthStore, env, sessionSecret, activity } = c;
@@ -96,16 +95,13 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
     },
     refreshTrackerList: () => refreshTrackerList(c),
     getTelemetrySettings: async () =>
-      resolveDevTelemetryState({ env, dbSettingValue: await hub().getHubSetting(DEV_TELEMETRY_SETTING_KEY) }),
+      resolveDevTelemetryState(env, await hub().getHubSetting(DEV_TELEMETRY_SETTING_KEY)),
     getHubSetting: (k) => hub().getHubSetting(k),
     setHubSetting: (k, v) => hub().setHubSetting(k, v),
     setTelemetryOptIn: async (enabled) => {
       const val = enabled ? '1' : '0';
       await hub().setHubSetting(DEV_TELEMETRY_SETTING_KEY, val);
-      const cacheKey = (env.AGENT_HUB as unknown as object | undefined) ?? null;
-      if (cacheKey) {
-        devTelemetrySettingCache.set(cacheKey, { value: val, expiresAt: Date.now() + 30_000 });
-      }
+      rememberDevTelemetrySetting(env, val);
       await activity.recordEvent({
         level: 'info',
         category: 'agent',
@@ -113,7 +109,7 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
         summary: `Opt-in dev error telemetry set to ${enabled ? 'ON' : 'OFF'} via /admin`,
         details: { enabled },
       });
-      return resolveDevTelemetryState({ env, dbSettingValue: val });
+      return resolveDevTelemetryState(env, val);
     },
     clearAffinities: (siteId) => hub().clearAffinities(siteId),
     clearEvents: () => hub().clearHubEvents(),

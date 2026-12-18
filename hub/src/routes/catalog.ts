@@ -1,7 +1,7 @@
 /** Shopify and WooCommerce catalogs: start, records and status. */
 import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { isPrivateRequestPayload, refuseCookies } from '../caller-input';
-import { type CatalogCallPayload, executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../catalog';
+import { executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../catalog';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';
@@ -10,7 +10,7 @@ import type { RouteContext } from './context';
 
 export async function handleCatalogStart(c: RouteContext): Promise<Response | null> {
   const {
-    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, getCachedDevTelemetrySetting, trackedCtx,
+    request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, trackedCtx,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/catalog') {
@@ -41,7 +41,7 @@ export async function handleCatalogStart(c: RouteContext): Promise<Response | nu
           { status: cappedCat.error === 'too_large' ? 413 : 400, headers: callerHdrs },
         );
       }
-      let payload: CatalogCallPayload;
+      let payload: Record<string, unknown>;
       try {
         const parsed = JSON.parse(cappedCat.text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -50,7 +50,7 @@ export async function handleCatalogStart(c: RouteContext): Promise<Response | nu
             { status: 400, headers: callerHdrs },
           );
         }
-        payload = parsed as CatalogCallPayload;
+        payload = parsed as Record<string, unknown>;
       } catch {
         return Response.json(
           { error: 'bad_json', ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
@@ -68,7 +68,6 @@ export async function handleCatalogStart(c: RouteContext): Promise<Response | nu
         selfHost: url.hostname,
         principal: auth.principal,
         userId: auth.userId,
-        devTelemetrySetting: getCachedDevTelemetrySetting,
         ...(trackedCtx?.waitUntil ? { ctx: { waitUntil: (p: Promise<unknown>) => trackedCtx.waitUntil(p) } } : {}),
       });
       const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
@@ -124,24 +123,16 @@ export async function handleCatalogRecords(c: RouteContext): Promise<Response | 
         );
       }
       const catalogId = rawCatalogId.trim();
-      const vendors = url.searchParams.getAll('vendor').filter(Boolean);
-      const productTypes = url.searchParams.getAll('productType').filter(Boolean);
-      const rawOffset = url.searchParams.get('offset');
-      const rawLimit = url.searchParams.get('limit');
-      const rawAvail = url.searchParams.get('availableOnly');
-      const query = url.searchParams.get('query') ?? url.searchParams.get('q') ?? undefined;
+      const query = url.searchParams;
       const out = await getCatalogRecords({
+        offset: query.get('offset') ?? 0,
+        limit: query.get('limit') ?? undefined,
+        vendor: query.getAll('vendor'),
+        productType: query.getAll('productType'),
+        availableOnly: ['true', '1'].includes(query.get('availableOnly') ?? ''),
+        query: query.get('query') ?? query.get('q') ?? undefined,
+        fields: query.get('fields') ?? undefined,
         catalogId,
-        ...(rawOffset !== null && Number.isFinite(Number(rawOffset)) ? { offset: Number(rawOffset) } : {}),
-        ...(rawLimit !== null && Number.isFinite(Number(rawLimit)) ? { limit: Number(rawLimit) } : {}),
-        ...(vendors.length > 1 ? { vendor: vendors } : vendors.length === 1 ? { vendor: vendors[0] } : {}),
-        ...(productTypes.length > 1
-          ? { productType: productTypes }
-          : productTypes.length === 1
-            ? { productType: productTypes[0] }
-            : {}),
-        ...(rawAvail === 'true' || rawAvail === '1' ? { availableOnly: true } : {}),
-        ...(query ? { query } : {}),
         userId: auth.userId,
         env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
       });

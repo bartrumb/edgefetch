@@ -51,7 +51,7 @@ func newCatalogRun(h *RouteHandler, plan *catalog.CatalogPullPlan, reqPauseMs *i
 		h: h, plan: plan, reqPauseMs: reqPauseMs, ownerKey: ownerKey, private: private, started: now,
 		maxBytes: catalog.MaxCatalogInMemoryBytes, position: map[string]int{}, size: map[string]int{},
 		sum: catalog.CatalogStatusSummary{
-			OK: true, CatalogID: catalog.GenerateCatalogID(), Status: catalog.StatusRunning, Platform: plan.InitialPlatform,
+			OK: true, CatalogID: "cat_" + randomHex(8), Status: catalog.StatusRunning, Platform: plan.InitialPlatform,
 			Origin: plan.Origin, Collection: plan.Collection, Country: plan.Country, PauseMs: plan.EffectivePauseMs,
 			CreatedAt: isoTime(now), UpdatedAt: isoTime(now),
 		},
@@ -314,7 +314,7 @@ func (r *catalogRun) shopCurrency(ctx context.Context) string {
 	if r.plan.Country != "" {
 		key += "#" + r.plan.Country
 	}
-	if cur, ok := r.h.catSt.GetCachedOriginCurrency(key, time.Now()); ok {
+	if cur, ok := r.h.catSt.currencyOf(key, time.Now()); ok {
 		return cur
 	}
 	for _, path := range []string{"/meta.json", "/cart.js"} {
@@ -324,7 +324,7 @@ func (r *catalogRun) shopCurrency(ctx context.Context) string {
 			continue
 		}
 		if cur := catalog.ParseShopifyCurrencyProbe(decodeReplyBodyString(res)); cur != "" {
-			r.h.catSt.SetCachedOriginCurrency(key, cur, 30*time.Minute, time.Now())
+			r.h.catSt.setCurrency(key, cur, 30*time.Minute, time.Now())
 			return cur
 		}
 	}
@@ -342,7 +342,7 @@ func (r *catalogRun) finish() {
 		r.handOver(catalog.SerializeRecordsNDJSON(r.records), hashes)
 		return
 	}
-	if products, old, ok := r.h.catSt.FindPreviousCompleteBaseline(r.ownerKey, r.plan.Origin, r.plan.Collection, r.sum.CatalogID, r.private); ok {
+	if products, old, ok := r.h.catSt.lastComplete(r.ownerKey, r.plan.Origin, r.plan.Collection, r.sum.CatalogID, r.private); ok {
 		if warning, previous, shrunk := catalog.EvaluateShrinkGuard(products, len(r.records)); shrunk {
 			r.sum.Warning, r.sum.PreviousProducts = warning, &previous
 		}
@@ -350,9 +350,7 @@ func (r *catalogRun) finish() {
 			r.sum.Diff = ptr(catalog.ComputeCatalogSnapshotDiff(*old, hashes))
 		}
 	}
-	r.h.catSt.RememberRun(catalog.StoredCatalogRun{
-		UserID: r.ownerKey, Summary: r.sum, Hashes: &hashes, Records: r.records, HasRecords: true, RetainedBytes: r.bytes,
-	})
+	r.h.catSt.remember(storedCatalogRun{UserID: r.ownerKey, Summary: r.sum, Hashes: &hashes, Records: r.records, Bytes: r.bytes})
 }
 
 // remember keeps the progress of a run, so that its status can be asked for. The products follow at the end.
@@ -361,5 +359,5 @@ func (r *catalogRun) remember() {
 		return
 	}
 	r.sum.DurationMs, r.sum.UpdatedAt = time.Since(r.started).Milliseconds(), isoTime(time.Now())
-	r.h.catSt.RememberRun(catalog.StoredCatalogRun{UserID: r.ownerKey, Summary: r.sum})
+	r.h.catSt.remember(storedCatalogRun{UserID: r.ownerKey, Summary: r.sum})
 }

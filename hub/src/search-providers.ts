@@ -4,7 +4,8 @@
  * one provider apart, and remembers which providers fail.
  */
 
-import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan, type ActiveSpanHandle, type RequestTracer } from './otel';
+import type { ActiveSpanHandle, RequestTracer } from './otel';
+import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './span-redaction';
 import type { OptionalStorageBindings } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 

@@ -46,27 +46,14 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 		}
 		return out, http.StatusBadRequest
 	}
-	if id := strings.TrimSpace(firstNonEmpty(strField(payload["catalogId"]), strField(payload["catalogJobId"]))); id != "" && rawURL == "" {
-		if filter, asked := catalogFilterOf(payload); asked {
-			return h.catalogRecords(id, filter, p)
+	call := catalog.ReadCall(payload)
+	if call.CatalogID != "" {
+		if call.WantsRecords {
+			return h.catalogRecords(call.CatalogID, call.Filter, p)
 		}
-		return h.catalogStatus(id, p)
+		return h.catalogStatus(call.CatalogID, p)
 	}
-
-	req := catalog.CatalogInitRequest{
-		URL: rawURL, Platform: strField(payload["platform"]), Collection: strField(payload["collection"]),
-		Country: strField(payload["country"]), Fields: strField(payload["fields"]),
-	}
-	if scope, ok := payload["scope"].(map[string]any); ok {
-		req.ScopeCollection = strField(scope["collection"])
-	}
-	if n, ok := floatField(payload["maxPages"]); ok {
-		req.MaxPages = ptr(int(n))
-	}
-	if n, ok := floatField(payload["pauseMs"]); ok {
-		req.PauseMs = ptr(int(n))
-	}
-	plan, invalid := catalog.InitCatalogPullPlan(req)
+	plan, invalid := catalog.InitCatalogPullPlan(call.Start)
 	if invalid != nil {
 		return map[string]any{"ok": false, "error": invalid.ErrorCode, "message": invalid.Message}, http.StatusBadRequest
 	}
@@ -77,7 +64,7 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 		return map[string]any{"ok": false, "error": "hub_unavailable"}, http.StatusServiceUnavailable
 	}
 	tenant := catalogTenant(p)
-	release, free := h.catSt.AcquireConcurrencySlot(tenant)
+	release, free := h.catSt.acquire(tenant)
 	if !free {
 		return map[string]any{
 			"ok": false, "error": "catalog_busy",
@@ -85,7 +72,7 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 		}, http.StatusTooManyRequests
 	}
 
-	run := newCatalogRun(h, plan, req.PauseMs, tenant.OwnerKey, private)
+	run := newCatalogRun(h, plan, call.Start.PauseMs, tenant.OwnerKey, private)
 	run.target, run.site, run.hdr = strField(payload["target"]), strField(payload["site"]), hdr
 	if c, _ := relayCallerOf(ctx); c.KeepCatalog != nil {
 		run.handOver, run.maxBytes = c.KeepCatalog, maxRelayedCatalogBytes
@@ -145,11 +132,11 @@ func (h *RouteHandler) HandleCatalogRecords(w http.ResponseWriter, r *http.Reque
 }
 
 // storedCatalog finds one of the caller's runs. Without a run it returns the error to answer with.
-func (h *RouteHandler) storedCatalog(catalogID string, p AuthPrincipal) (*catalog.StoredCatalogRun, map[string]any, int) {
+func (h *RouteHandler) storedCatalog(catalogID string, p AuthPrincipal) (*storedCatalogRun, map[string]any, int) {
 	if !catalog.IsValidCatalogID(catalogID) {
 		return nil, map[string]any{"ok": false, "error": "invalid_catalog_id", "message": "Malformed `catalogId`."}, http.StatusBadRequest
 	}
-	run, ok := h.catSt.GetRun(catalogID, catalogTenant(p).OwnerKey)
+	run, ok := h.catSt.find(catalogID, catalogTenant(p).OwnerKey)
 	if !ok {
 		return nil, map[string]any{
 			"ok": false, "error": "catalog_not_found", "message": fmt.Sprintf("No catalog run found with id %q.", catalogID),
@@ -171,59 +158,10 @@ func (h *RouteHandler) catalogRecords(catalogID string, filter catalog.CatalogRe
 	if run == nil {
 		return out, status
 	}
-	filter.Platform = run.Summary.Platform
-	filter.Fields = firstNonEmpty(filter.Fields, run.Summary.Fields, "full")
-	found := catalog.FilterCatalogRecords(run.Records, filter)
-	var records any = found.FullRecords
-	if filter.Fields == "lean" {
-		lean := found.LeanRecords
-		if lean == nil { // the filter leaves products without a currency as they are
-			lean = make([]catalog.LeanCatalogRecord, 0, len(found.FullRecords))
-			for _, rec := range found.FullRecords {
-				lean = append(lean, catalog.ProjectLeanCatalogRecord(rec))
-			}
-		}
-		records = lean
-	}
-	out = map[string]any{
-		"ok": true, "catalogId": catalogID, "status": run.Summary.Status, "platform": run.Summary.Platform, "origin": run.Summary.Origin,
-		"totalProducts": found.TotalProducts, "matchedProducts": found.MatchedProducts,
-		"offset": found.Offset, "limit": found.Limit, "returned": found.Returned, "hasMore": found.HasMore, "records": records,
-	}
+	out = structToMap(filter.PageOf(run.Records, run.Summary, nil))
+	out["ok"], out["catalogId"], out["status"], out["platform"], out["origin"] = true, catalogID, run.Summary.Status, run.Summary.Platform, run.Summary.Origin
 	if run.Summary.Visibility != "" {
 		out["visibility"] = run.Summary.Visibility
 	}
 	return out, status
-}
-
-// catalogFilterOf reads the product filter of a call, and reports whether the call names any.
-func catalogFilterOf(payload map[string]any) (catalog.CatalogRecordFilter, bool) {
-	asked := false
-	for _, name := range []string{
-		"offset", "cursor", "limit", "vendor", "productType", "tag", "availableOnly", "inStockOnly", "minPrice", "maxPrice", "query",
-	} {
-		asked = asked || payload[name] != nil
-	}
-	list := func(v any) []string {
-		if s := strField(v); s != "" {
-			return []string{s}
-		}
-		return stringSliceField(v)
-	}
-	price := func(v any) *float64 {
-		if f, ok := floatField(v); ok {
-			return &f
-		}
-		return nil
-	}
-	f := catalog.CatalogRecordFilter{
-		Offset: intField(payload["offset"], 0, 0, 1<<30), Cursor: strField(payload["cursor"]), Limit: intField(payload["limit"], 50, 1, 250),
-		Vendors: list(payload["vendor"]), ProductTypes: list(payload["productType"]), Tags: list(payload["tag"]),
-		AvailableOnly: boolField(payload["availableOnly"]), InStockOnly: boolField(payload["inStockOnly"]),
-		MinPrice: price(payload["minPrice"]), MaxPrice: price(payload["maxPrice"]), Query: strField(payload["query"]),
-	}
-	if fields := strField(payload["fields"]); fields == "lean" || fields == "full" {
-		f.Fields, asked = fields, true
-	}
-	return f, asked
 }

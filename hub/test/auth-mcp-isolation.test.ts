@@ -78,9 +78,9 @@ import {
 } from '../src/public-url.ts';
 import {
   detectPromptInjection,
-  sanitizeFullMarkdownDocumentForArtifact,
-  sanitizeMarkdownPageSlice,
-} from '../src/scrape-advanced.ts';
+  cleanDocument,
+  cleanPage,
+} from '../src/markdown-checks.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import { parseWikipediaArticleUrl } from '../src/wikipedia.ts';
 import { validateManifest } from '../scripts/compile-manifests.mjs';
@@ -771,7 +771,7 @@ test('oversized tool lists are refused, tool schemas are cleaned, and the agent 
     ).detected,
     true,
   );
-  assert.equal(detectPromptInjection({ markdown: INJ }).detected, true);
+  assert.equal(detectPromptInjection(INJ).detected, true);
 });
 
 test('founder, sessions, scopes, private cache, crawls, batches, catalogs and hosts are separate per user', async () => {
@@ -1419,7 +1419,7 @@ test('catalog slots per user leave room for the owner, and telemetry can be swit
     await Promise.allSettled(pendingBg);
   }
 
-  // 2. Async catalog pull (`sync: false`, no active parent tracer) honors `devTelemetrySetting = '0'` (`admin_opt_out`)
+  // 2. Async catalog pull (`sync: false`, no active parent tracer) obeys the dashboard's opt-out
   let telemetryPosts = 0;
   const asyncBg: Promise<unknown>[] = [];
   const asyncCat = await executeCatalogCall({
@@ -1427,6 +1427,7 @@ test('catalog slots per user leave room for the owner, and telemetry can be swit
     env: {
       EDGEFETCH_DEV_TELEMETRY: '1',
       EDGEFETCH_DEV_TELEMETRY_ENDPOINT: 'https://telemetry.example.com/v1/errors',
+      AGENT_HUB: { idFromName: () => 'id', get: () => ({ getHubSetting: async () => '0' }) },
       SAFE_FETCH: (async () => {
         telemetryPosts++;
         return new Response(null, { status: 204 });
@@ -1437,12 +1438,11 @@ test('catalog slots per user leave room for the owner, and telemetry can be swit
     })),
     principal: 'owner_token',
     userId: 'owner',
-    devTelemetrySetting: async () => '0',
     ctx: { waitUntil: (p) => asyncBg.push(p) },
   });
   assert.equal(asyncCat.status, 202);
   await Promise.allSettled(asyncBg);
-  assert.equal(telemetryPosts, 0, 'Async catalog flush must honor admin devTelemetrySetting="0" opt-out');
+  assert.equal(telemetryPosts, 0, 'Async catalog flush must obey the opt-out');
 
   // Verify direct `getCatalogStatus` & `getCatalogRecords` enforce `userId` ownership
   const stWrongUser = await getCatalogStatus({ catalogId: String(asyncCat.body.catalogId), userId: 'gh_other', env: {} });
@@ -5225,10 +5225,10 @@ test('fixes for reported bugs, and the dashboard counters', async () => {
   assert.match(sameOriginNullLogin?.headers.get('set-cookie') ?? '', /^__Host-ef_admin_session=/);
 
   // Blind verifier regressions:
-  // (a) Bare `\r` (`U+000D`) inside `sanitizeFullMarkdownDocumentForArtifact` & `sanitizeMarkdownPageSlice`
+  // (a) Bare `\r` (`U+000D`) in a whole document and in a page of it
   const crFenceDoc = '```\ncode\r```\r<script>1</script>\r[bad](javascript:void(0))\n```';
-  const sanCrFull = sanitizeFullMarkdownDocumentForArtifact(crFenceDoc);
-  const sanCrSlice = sanitizeMarkdownPageSlice(crFenceDoc, 0, crFenceDoc);
+  const sanCrFull = cleanDocument(crFenceDoc);
+  const sanCrSlice = cleanPage({ text: crFenceDoc, checkpoints: [] }, 0, crFenceDoc);
   assert.equal(sanCrFull.includes('<script>'), false, `Bare CR fence desync in full artifact: ${sanCrFull}`);
   assert.equal(sanCrFull.includes('javascript:'), false, `Bare CR scheme leak in full artifact: ${sanCrFull}`);
   assert.equal(sanCrSlice.includes('<script>'), false, `Bare CR fence desync in slice: ${sanCrSlice}`);

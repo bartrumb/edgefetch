@@ -11,7 +11,7 @@ import { sha256Hex } from './bytes';
 import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import type { AskNode } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
-import { detectPromptInjection } from './scrape-advanced';
+import { detectPromptInjection } from './markdown-checks';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
 import {
   breakerStates,
@@ -737,7 +737,7 @@ function flagPromptInjection(results: SearchResultEntry[]): number {
   let flagged = 0;
   for (const r of results) {
     const markdown = [r.title, r.content, r.rawContent].filter(Boolean).join('\n');
-    const found = markdown ? detectPromptInjection({ markdown }) : null;
+    const found = markdown ? detectPromptInjection(markdown) : null;
     if (!found?.detected) continue;
     r.promptInjection = { detected: true, triggers: found.triggers };
     flagged++;

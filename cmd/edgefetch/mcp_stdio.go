@@ -26,6 +26,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -693,7 +694,7 @@ func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Wri
 	//  - Hard disabled when `DO_NOT_TRACK=1` (even if `--telemetry` or `EDGEFETCH_DEV_TELEMETRY=1` is set).
 	//  - Strictly skipped when `stdin` is non-TTY (piped/CI/unattended) or `--dry-run` / `--no-telemetry` is passed.
 	enableDevTelemetry := false
-	if !otel.IsDoNotTrack(deps.getenv("DO_NOT_TRACK")) && !explicitTelemetryOff {
+	if !errorreport.DoNotTrack(deps.getenv("DO_NOT_TRACK")) && !explicitTelemetryOff {
 		if explicitTelemetryOn || otel.IsDevTelemetryEnabled(deps.getenv) {
 			enableDevTelemetry = true
 		} else if !dryRun && stdin != nil && isInteractiveStdinTTY(stdin, deps) {

@@ -1,496 +1,134 @@
 /**
- * Full-store catalogs. A node reads the store (internal/catalog); this hub keeps the runs, compares each with the one before
- * and answers queries about the products.
+ * Catalogs of whole shops. A node reads the shop, and internal/catalog reads calls, filters products and compares runs.
+ * This file keeps the runs: the summary in D1, the products and hashes as files in R2. What cannot be stored there stays in
+ * this isolate's memory.
  */
-
-import { gunzip, readCapped, TooLarge } from './bytes';
 import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { cloudflareNativeSpanSink } from './cf-native-spans';
 import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
-import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
+import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
+import type { OtelEnvConfig } from './otlp-export';
 import { ensureD1ColumnIfMissing } from './search-index';
 import { sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
-import {
-  callCoreWasm,
-  callCoreWasmRaw,
-} from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
-export interface CatalogVariantRecord {
-  variantId: string;
-  sku: string | null;
-  barcode?: string | null;
-  title: string | null;
-  options: string[];
-  price: number | null;
-  compareAt: number | null;
-  currency: string | null;
-  available: boolean | null;
-  inventoryPolicy?: 'deny' | 'continue' | null;
-  inventoryQuantity?: number | null;
-  grams: number | null;
-  image: string | null;
-}
+type Env = OptionalStorageBindings & Record<string, unknown>;
+type Answer = { status: number; body: Record<string, unknown> };
 
-export interface CatalogRecord {
-  platform: string;
-  origin: string;
-  productId: string;
-  handle: string;
-  url: string;
-  title: string;
-  vendor: string | null;
-  productType: string | null;
-  tags: string[];
-  descriptionText?: string;
-  publishedAt: string | null;
-  updatedAt: string | null;
-  images?: string[];
-  options: Array<{ name: string; values: string[] }>;
-  variants: CatalogVariantRecord[];
-}
-
-export type CatalogRunStatus = 'running' | 'cooling_down' | 'complete' | 'partial' | 'challenged';
-
-export interface CatalogVariantDiffCounts {
-  added: number;
-  removed: number;
-  changed: number;
-}
-
-export interface CatalogSnapshotDiff {
-  added: number;
-  removed: number;
-  changed: number;
-  variantDiff?: CatalogVariantDiffCounts;
-}
-
-export interface CatalogUcpMetadata {
-  advertised: boolean;
-  endpoint: string;
-}
-
-export interface CatalogStatusSummary {
+/** internal/catalog.CatalogStatusSummary */
+interface Summary {
   ok: boolean;
   visibility?: 'private';
   catalogId: string;
-  status: CatalogRunStatus;
+  status: 'running' | 'cooling_down' | 'complete' | 'partial' | 'challenged';
   platform: string;
   origin: string;
   collection?: string;
-  /** Shopify market pinned with `?country=` (ISO 3166-1 alpha-2). */
   country?: string;
-  /** Currency the store priced this run in (Shopify), as reported by the node or the store's cart. */
   currency?: string;
-  fields?: 'full' | 'lean';
+  fields?: string;
   products: number;
   variants: number;
   pages: number;
   pagesRead: number;
   pauseMs: number;
   durationMs: number;
-  truncated?: boolean;
   reason?: string;
-  resumeAt?: string;
-  warning?: 'shrink';
+  warning?: string;
   previousProducts?: number;
   artifactId?: string;
-  diff?: CatalogSnapshotDiff | null;
-  ucp?: CatalogUcpMetadata;
-  blocked?: Record<string, unknown>;
+  diff?: Diff | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface CatalogRecordsResult {
-  ok: boolean;
-  visibility?: 'private';
-  catalogId: string;
-  status: CatalogRunStatus;
-  platform: string;
-  origin: string;
-  totalProducts: number;
-  matchedProducts: number;
-  offset: number;
-  limit: number;
-  returned: number;
-  hasMore: boolean;
-  records: Array<CatalogRecord | Record<string, unknown>>;
+interface Counts {
+  added: number;
+  removed: number;
+  changed: number;
 }
+type Diff = Counts & { variantDiff: Counts };
 
-export interface CatalogCallPayload {
-  url?: unknown;
-  platform?: unknown;
-  collection?: unknown;
-  country?: unknown;
-  scope?: unknown;
-  fields?: unknown;
-  maxPages?: unknown;
-  pauseMs?: unknown;
-  sync?: unknown;
-  catalogId?: unknown;
-  catalogJobId?: unknown;
-  offset?: unknown;
-  cursor?: unknown;
-  limit?: unknown;
-  vendor?: unknown;
-  productType?: unknown;
-  tag?: unknown;
-  availableOnly?: unknown;
-  inStockOnly?: unknown;
-  minPrice?: unknown;
-  maxPrice?: unknown;
-  query?: unknown;
-  target?: unknown;
-  site?: unknown;
-  visibility?: unknown;
-  headers?: unknown;
-  cookies?: unknown;
-  useConnectedMcp?: unknown;
-  preferMcp?: unknown;
-  auth?: unknown;
-}
-
-interface D1PreparedStatementLike {
-  bind(...values: unknown[]): D1PreparedStatementLike;
-  run(): Promise<unknown>;
-  first<T = Record<string, unknown>>(): Promise<T | null>;
-  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
-}
-interface D1DatabaseLike {
-  prepare(query: string): D1PreparedStatementLike;
-}
-interface R2ObjectBodyLike {
-  arrayBuffer(): Promise<ArrayBuffer>;
-}
-interface R2BucketLike {
-  put(key: string, value: string | Uint8Array | ArrayBuffer, options?: Record<string, unknown>): Promise<unknown>;
-  get(key: string): Promise<R2ObjectBodyLike | null>;
-}
-interface SnapshotHashBundle {
-  products: Record<string, string>;
-  variants: Record<string, string>;
-}
-interface StoredCatalogRun {
+interface Run {
   userId: string;
-  summary: CatalogStatusSummary;
-  hashes: SnapshotHashBundle | null;
-  hashesBytes: number;
-  hashesArtifactId?: string;
-  records: CatalogRecord[] | null;
-  retainedBytes: number;
-}
-export const MAX_GLOBAL_CATALOG_BYTES = 32 * 1024 * 1024;
-export const MAX_PER_USER_CATALOG_BYTES = 8 * 1024 * 1024;
-export const MAX_CACHED_CATALOG_RUNS = 16;
-export const MAX_CACHED_CATALOG_RUNS_PER_USER = 4;
-export const MAX_CONCURRENT_CATALOG_PER_PRINCIPAL = 2;
-export const MAX_CONCURRENT_CATALOG_GLOBAL = 8;
-export const MAX_CONCURRENT_CATALOG_NON_OWNER_GLOBAL = 6;
-export const MAX_CONCURRENT_R2_RELOADS = 2;
-
-const MAX_R2_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
-const MAX_R2_CACHEABLE_ARTIFACT_BYTES = 8 * 1024 * 1024;
-const MAX_COMPACT_HISTORY_RUNS = 256;
-const MAX_COMPACT_HISTORY_RUNS_PER_USER = 32;
-const VALID_CATALOG_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
-
-const MEMORY_CATALOG_RUNS = new Map<string, StoredCatalogRun>();
-const R2_RELOAD_LRU_CACHE = new Map<string, { records: CatalogRecord[]; bytes: number }>();
-const INFLIGHT_R2_RELOADS = new Map<string, Promise<unknown>>();
-
-let activeR2Reloads = 0;
-let peakR2ReloadsSeen = 0;
-const r2ReloadWaitQueue: Array<() => void> = [];
-const ACTIVE_CATALOG_BY_PRINCIPAL = new Map<string, number>();
-let activeCatalogGlobal = 0;
-let activeCatalogNonOwnerGlobal = 0;
-const D1_INIT_CACHE = new WeakSet<object>();
-
-export function projectLeanCatalogRecord(rec: CatalogRecord): Record<string, unknown> {
-  return callCoreWasm<{ lean: Record<string, unknown> }>('catalog_project_lean', { record: rec }).lean;
+  summary: Summary;
+  /** The products, one JSON document per line. Only set when no file holds them. */
+  products?: string;
+  /** The hashes as JSON. Only set when no file holds them. */
+  hashes?: string;
 }
 
-const MAX_CATALOG_WASM_BATCH_JSON_BYTES = 1_572_864;
-
-function splitCatalogRecordsForWasm(records: CatalogRecord[]): CatalogRecord[][] {
-  if (records.length <= 1) return [records];
-  const batches: CatalogRecord[][] = [];
-  let current: CatalogRecord[] = [];
-  let currentBytes = 64;
-  for (const rec of records) {
-    const approx = JSON.stringify(rec).length * 2 + 64;
-    if (current.length > 0 && currentBytes + approx > MAX_CATALOG_WASM_BATCH_JSON_BYTES) {
-      batches.push(current);
-      current = [];
-      currentBytes = 64;
-    }
-    current.push(rec);
-    currentBytes += approx;
-  }
-  if (current.length > 0) batches.push(current);
-  return batches;
+interface Caller {
+  env?: Env | undefined;
+  userId?: string | undefined;
+  principal?: string | undefined;
 }
 
-export function approxHashBundleBytes(hashes: SnapshotHashBundle | null): number {
-  return hashes ? callCoreWasm<{ bytes: number }>('catalog_approx_hash_bytes', { hashes }).bytes : 0;
-}
-
-export function computeCatalogSnapshotDiff(prev: SnapshotHashBundle, curr: SnapshotHashBundle): CatalogSnapshotDiff {
-  return callCoreWasm<{ diff: CatalogSnapshotDiff }>('catalog_snapshot_diff', { prev, curr }).diff;
-}
-
-export function resetCatalogStateForTests(): void {
-  MEMORY_CATALOG_RUNS.clear();
-  R2_RELOAD_LRU_CACHE.clear();
-  INFLIGHT_R2_RELOADS.clear();
-  ACTIVE_CATALOG_BY_PRINCIPAL.clear();
-  activeCatalogGlobal = 0;
-  activeCatalogNonOwnerGlobal = 0;
-  peakR2ReloadsSeen = 0;
-}
-
-function resolveCatalogTenantKey(params?: { userId?: string; principal?: string }) {
-  const activeAuth = getActiveCallerAuthContext();
-  const cleanUserId = typeof params?.userId === 'string' && params.userId.trim() ? sanitizeStorageUserId(params.userId.trim()) : '';
-  const activeUserId = activeAuth ? sanitizeStorageUserId(activeAuth.userId) : '';
-  return callCoreWasm<{ ownerKey: string; concurrencyBucketKey: string; isOwner: boolean }>('catalog_resolve_tenant', {
-    cleanUserId,
-    principal: String(params?.principal ?? ''),
-    activeUserId,
-    activeRole: activeAuth ? activeAuth.role : '',
-  });
-}
-
-function withR2ReloadSemaphore<T>(fn: () => Promise<T>): Promise<T> {
-  return new Promise<T>((resolveSlot, rejectSlot) => {
-    const runTask = () => {
-      activeR2Reloads++;
-      if (activeR2Reloads > peakR2ReloadsSeen) peakR2ReloadsSeen = activeR2Reloads;
-      Promise.resolve()
-        .then(fn)
-        .then(resolveSlot, rejectSlot)
-        .finally(() => {
-          activeR2Reloads = Math.max(0, activeR2Reloads - 1);
-          r2ReloadWaitQueue.shift()?.();
-        });
+type ReadCall =
+  | { ok: false; error: string; message: string }
+  | { ok: true; catalogId: string; wantsRecords: boolean; filter: object }
+  | {
+      ok: true;
+      catalogId?: undefined;
+      plan: { origin: string; collection?: string; country?: string; fields: string; rawPlatform: string; initialPlatform: string; effectivePauseMs: number };
     };
-    if (activeR2Reloads < MAX_CONCURRENT_R2_RELOADS) runTask();
-    else r2ReloadWaitQueue.push(runTask);
+
+const readCall = (call: object, selfHost = '') => callCoreWasm<ReadCall>('catalog_read_call', { call, selfHost });
+
+function tenantOf({ userId, principal }: Caller) {
+  const active = getActiveCallerAuthContext();
+  return callCoreWasm<{ ownerKey: string; concurrencyBucketKey: string; isOwner: boolean }>('catalog_resolve_tenant', {
+    cleanUserId: userId?.trim() ? sanitizeStorageUserId(userId.trim()) : '',
+    principal: principal ?? '',
+    activeUserId: active ? sanitizeStorageUserId(active.userId) : '',
+    activeRole: active?.role ?? '',
   });
 }
 
-function coalesceSingleflightR2Reload<T>(key: string, loader: () => Promise<T>): Promise<T> {
-  const existing = INFLIGHT_R2_RELOADS.get(key) as Promise<T> | undefined;
-  if (existing) return existing;
-  const p = withR2ReloadSemaphore(loader).finally(() => {
-    if (INFLIGHT_R2_RELOADS.get(key) === p) INFLIGHT_R2_RELOADS.delete(key);
-  });
-  INFLIGHT_R2_RELOADS.set(key, p);
-  return p;
-}
+// ── Runs that only this isolate has ──────────────────────────────────────────────────────────────────────────────────
 
-function enforceGlobalCatalogMemoryBudget(protectedCatalogId?: string): void {
-  const protectedEntry = protectedCatalogId ? MEMORY_CATALOG_RUNS.get(protectedCatalogId) : undefined;
-  const activeUserId = protectedEntry?.userId;
+const MAX_CHARS = 32 * 1024 * 1024;
+const MAX_CHARS_PER_MEMBER = 8 * 1024 * 1024;
+const MAX_RUNS = 256;
+const MAX_RUNS_PER_USER = 32;
 
-  if (activeUserId) {
-    const perUserCachedCap = activeUserId === 'owner' ? MAX_CACHED_CATALOG_RUNS_PER_USER * 2 : MAX_CACHED_CATALOG_RUNS_PER_USER;
-    const perUserByteCap = activeUserId === 'owner' ? MAX_GLOBAL_CATALOG_BYTES : MAX_PER_USER_CATALOG_BYTES;
-    let userRunCount = 0;
-    let userCachedBodyRuns = 0;
-    let userBytes = 0;
-    for (const v of MEMORY_CATALOG_RUNS.values()) {
-      if (v.userId !== activeUserId) continue;
-      userRunCount++;
-      if (v.records !== null) {
-        userCachedBodyRuns++;
-        userBytes += v.retainedBytes;
-      }
-      if (v.hashes !== null) userBytes += v.hashesBytes;
-    }
-    if (userCachedBodyRuns > perUserCachedCap || userBytes > perUserByteCap) {
-      for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-        if (k === protectedCatalogId || v.userId !== activeUserId || v.records === null) continue;
-        userBytes -= v.retainedBytes;
-        userCachedBodyRuns--;
-        v.records = null;
-        v.retainedBytes = 0;
-        if (userCachedBodyRuns <= perUserCachedCap && userBytes <= perUserByteCap) break;
-      }
-    }
-    if (userBytes > perUserByteCap) {
-      for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-        if (k === protectedCatalogId || v.userId !== activeUserId || v.hashes === null) continue;
-        userBytes -= v.hashesBytes;
-        v.hashes = null;
-        v.hashesBytes = 0;
-        if (userBytes <= perUserByteCap) break;
-      }
-    }
-    if (userRunCount > MAX_COMPACT_HISTORY_RUNS_PER_USER) {
-      for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-        if (k === protectedCatalogId || v.userId !== activeUserId) continue;
-        MEMORY_CATALOG_RUNS.delete(k);
-        if (--userRunCount <= MAX_COMPACT_HISTORY_RUNS_PER_USER) break;
-      }
-    }
-  }
+/** By catalog ID, oldest first. */
+const RUNS = new Map<string, Run>();
 
-  let cachedBodyRuns = 0;
-  let globalBytes = 0;
-  const cachedRunsByUser = new Map<string, number>();
-  const bytesByUser = new Map<string, number>();
-  for (const v of MEMORY_CATALOG_RUNS.values()) {
-    if (v.records !== null) {
-      cachedBodyRuns++;
-      globalBytes += v.retainedBytes;
-      cachedRunsByUser.set(v.userId, (cachedRunsByUser.get(v.userId) ?? 0) + 1);
-      bytesByUser.set(v.userId, (bytesByUser.get(v.userId) ?? 0) + v.retainedBytes);
-    }
-    if (v.hashes !== null) {
-      globalBytes += v.hashesBytes;
-      bytesByUser.set(v.userId, (bytesByUser.get(v.userId) ?? 0) + v.hashesBytes);
-    }
-  }
-  for (const c of R2_RELOAD_LRU_CACHE.values()) globalBytes += c.bytes;
+const sizeOf = (runs: Run[]) => runs.reduce((sum, run) => sum + (run.products?.length ?? 0) + (run.hashes?.length ?? 0), 0);
+const runsOf = (userId: string) => [...RUNS.values()].filter((run) => run.userId === userId);
 
-  if (globalBytes > MAX_GLOBAL_CATALOG_BYTES) {
-    for (const [rk, rv] of R2_RELOAD_LRU_CACHE.entries()) {
-      globalBytes -= rv.bytes;
-      R2_RELOAD_LRU_CACHE.delete(rk);
-      if (globalBytes <= MAX_GLOBAL_CATALOG_BYTES) break;
-    }
-  }
-
-  while (cachedBodyRuns > MAX_CACHED_CATALOG_RUNS || globalBytes > MAX_GLOBAL_CATALOG_BYTES) {
-    let heaviestUser: string | null = null;
-    let maxUserCached = 1;
-    for (const [uid, cnt] of cachedRunsByUser) {
-      if (cnt > maxUserCached) {
-        maxUserCached = cnt;
-        heaviestUser = uid;
-      }
-    }
-    let victimRun: StoredCatalogRun | null = null;
-    for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-      if (k !== protectedCatalogId && v.records !== null && (heaviestUser === null || v.userId === heaviestUser)) {
-        victimRun = v;
-        break;
-      }
-    }
-    if (!victimRun) {
-      for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-        if (k !== protectedCatalogId && v.records !== null) {
-          victimRun = v;
-          break;
-        }
-      }
-    }
-    if (!victimRun) break;
-    globalBytes -= victimRun.retainedBytes;
-    cachedBodyRuns--;
-    cachedRunsByUser.set(victimRun.userId, Math.max(0, (cachedRunsByUser.get(victimRun.userId) ?? 1) - 1));
-    bytesByUser.set(victimRun.userId, Math.max(0, (bytesByUser.get(victimRun.userId) ?? 0) - victimRun.retainedBytes));
-    victimRun.records = null;
-    victimRun.retainedBytes = 0;
-  }
-
-  while (globalBytes > MAX_GLOBAL_CATALOG_BYTES) {
-    let heaviestByteUser: string | null = null;
-    let maxBytes = 0;
-    for (const [uid, b] of bytesByUser) {
-      if (b > maxBytes) {
-        maxBytes = b;
-        heaviestByteUser = uid;
-      }
-    }
-    let victimHashRun: StoredCatalogRun | null = null;
-    for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-      if (k !== protectedCatalogId && v.hashes !== null && (heaviestByteUser === null || v.userId === heaviestByteUser)) {
-        victimHashRun = v;
-        break;
-      }
-    }
-    if (!victimHashRun) {
-      for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-        if (k !== protectedCatalogId && v.hashes !== null) {
-          victimHashRun = v;
-          break;
-        }
-      }
-    }
-    if (!victimHashRun) break;
-    globalBytes -= victimHashRun.hashesBytes;
-    bytesByUser.set(victimHashRun.userId, Math.max(0, (bytesByUser.get(victimHashRun.userId) ?? 0) - victimHashRun.hashesBytes));
-    victimHashRun.hashes = null;
-    victimHashRun.hashesBytes = 0;
-  }
-
-  if (globalBytes > MAX_GLOBAL_CATALOG_BYTES && protectedCatalogId) {
-    const prot = MEMORY_CATALOG_RUNS.get(protectedCatalogId);
-    if (prot) {
-      if (prot.records !== null && prot.summary.artifactId) {
-        globalBytes -= prot.retainedBytes;
-        prot.records = null;
-        prot.retainedBytes = 0;
-      }
-      if (globalBytes > MAX_GLOBAL_CATALOG_BYTES && prot.hashes !== null) {
-        prot.hashes = null;
-        prot.hashesBytes = 0;
-      }
-    }
-  }
-
-  while (MEMORY_CATALOG_RUNS.size > MAX_COMPACT_HISTORY_RUNS) {
-    const totalByUser = new Map<string, number>();
-    for (const v of MEMORY_CATALOG_RUNS.values()) totalByUser.set(v.userId, (totalByUser.get(v.userId) ?? 0) + 1);
-    let heaviestUser: string | null = null;
-    let heaviestCnt = 1;
-    for (const [uid, cnt] of totalByUser) {
-      if (cnt > heaviestCnt) {
-        heaviestCnt = cnt;
-        heaviestUser = uid;
-      }
-    }
-    let victimKey: string | undefined;
-    for (const [k, v] of MEMORY_CATALOG_RUNS.entries()) {
-      if (k !== protectedCatalogId && (heaviestUser === null || v.userId === heaviestUser)) {
-        victimKey = k;
-        break;
-      }
-    }
-    if (victimKey === undefined) {
-      for (const k of MEMORY_CATALOG_RUNS.keys()) {
-        if (k !== protectedCatalogId) {
-          victimKey = k;
-          break;
-        }
-      }
-    }
-    if (victimKey === undefined) break;
-    MEMORY_CATALOG_RUNS.delete(victimKey);
+/**
+ * Keeps a run and forgets old ones when there is no room. A run is forgotten as a whole: one without its products would
+ * look like an empty shop.
+ */
+function rememberRun(run: Run): void {
+  RUNS.delete(run.summary.catalogId);
+  RUNS.set(run.summary.catalogId, run);
+  const forgetOldest = (runs: Run[]): boolean => {
+    const oldest = runs.find((other) => other !== run);
+    return oldest !== undefined && RUNS.delete(oldest.summary.catalogId);
+  };
+  const isTooMuch = (runs: Run[], maxRuns: number, maxChars: number) => runs.length > maxRuns || sizeOf(runs) > maxChars;
+  const maxChars = run.userId === 'owner' ? MAX_CHARS : MAX_CHARS_PER_MEMBER;
+  while (isTooMuch(runsOf(run.userId), MAX_RUNS_PER_USER, maxChars) && forgetOldest(runsOf(run.userId)));
+  while (isTooMuch([...RUNS.values()], MAX_RUNS, MAX_CHARS)) {
+    const perUser = [...new Set([...RUNS.values()].map((other) => other.userId))].map(runsOf);
+    const heaviest = perUser.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a));
+    if (!forgetOldest(heaviest) && !forgetOldest([...RUNS.values()])) return;
   }
 }
 
-function rememberRunInMemory(catalogId: string, entry: StoredCatalogRun): void {
-  entry.hashesBytes = entry.hashes ? approxHashBundleBytes(entry.hashes) : 0;
-  if (MEMORY_CATALOG_RUNS.has(catalogId)) MEMORY_CATALOG_RUNS.delete(catalogId);
-  MEMORY_CATALOG_RUNS.set(catalogId, entry);
-  enforceGlobalCatalogMemoryBudget(catalogId);
-}
+// ── Runs in D1 and R2 ────────────────────────────────────────────────────────────────────────────────────────────────
 
-function getMetaD1(env?: OptionalStorageBindings & Record<string, unknown>): D1DatabaseLike | null {
-  return (env?.META as D1DatabaseLike | undefined) ?? null;
-}
+const HAS_TABLE = new WeakSet<object>();
+/** D1 refuses a value over 2 MB. */
+const MAX_HASHES_COLUMN_CHARS = 1_000_000;
 
-function getArtifactsR2(env?: OptionalStorageBindings & Record<string, unknown>): R2BucketLike | null {
-  return (env?.ARTIFACTS as R2BucketLike | undefined) ?? null;
-}
-
-async function ensureCatalogRunsTable(db: D1DatabaseLike): Promise<void> {
-  const key = db as unknown as object;
-  if (D1_INIT_CACHE.has(key)) return;
+async function catalogTable(env: Env | undefined): Promise<D1Database | undefined> {
+  const db = env?.META as D1Database | undefined;
+  if (!db || HAS_TABLE.has(db)) return db;
   await db
     .prepare(
       `CREATE TABLE IF NOT EXISTS catalog_runs (
@@ -508,614 +146,275 @@ async function ensureCatalogRunsTable(db: D1DatabaseLike): Promise<void> {
     column: 'user_id',
     alterSql: "ALTER TABLE catalog_runs ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'",
   });
-  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_catalog_runs_origin_status ON catalog_runs(origin, collection, status, created_at)`).run().catch(() => null);
-  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_catalog_runs_user ON catalog_runs(user_id, created_at DESC)`).run().catch(() => null);
-  D1_INIT_CACHE.add(key);
+  HAS_TABLE.add(db);
+  return db;
 }
 
-function parseStoredCatalogSummary(rawJson: string): { summary: CatalogStatusSummary; ownerUserId: string } | null {
-  try {
-    const parsed = JSON.parse(rawJson) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const ownerUserId = typeof parsed._ownerUserId === 'string' && parsed._ownerUserId.trim() ? parsed._ownerUserId.trim() : 'owner';
-    const { _ownerUserId: _omitOwner, ...cleanSummary } = parsed;
-    return { summary: cleanSummary as unknown as CatalogStatusSummary, ownerUserId };
-  } catch {
-    return null;
-  }
-}
-
-async function persistCatalogRun(env: (OptionalStorageBindings & Record<string, unknown>) | undefined, entry: StoredCatalogRun): Promise<void> {
-  rememberRunInMemory(entry.summary.catalogId, entry);
-  const db = getMetaD1(env);
-  if (!db) return;
-  try {
-    await ensureCatalogRunsTable(db);
-    const s = entry.summary;
-    const persistedSummaryJson = JSON.stringify({ ...s, _ownerUserId: entry.userId });
-    await db
-      .prepare(
-        `INSERT OR REPLACE INTO catalog_runs (
-          catalog_id, user_id, origin, platform, collection, status,
-          products_count, variants_count, pages_read, artifact_id,
-          hashes_json, summary_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        s.catalogId,
-        entry.userId,
-        s.origin,
-        s.platform,
-        s.collection ?? '',
-        s.status,
-        s.products,
-        s.variants,
-        s.pagesRead,
-        s.artifactId ?? null,
-        entry.hashes ? JSON.stringify(entry.hashes) : null,
-        persistedSummaryJson,
-        s.createdAt,
-        s.updatedAt,
-      )
-      .run();
-  } catch {
-    // Non-fatal fallback to in-memory store
-  }
-}
-
-async function findPreviousCompleteCatalogRun(
-  env: (OptionalStorageBindings & Record<string, unknown>) | undefined,
-  userId: string,
-  origin: string,
-  collection: string,
-  excludeCatalogId: string,
-  isPrivateCatalog: boolean,
-): Promise<{ productsCount: number; hashes: SnapshotHashBundle | null } | null> {
-  const db = getMetaD1(env);
-  if (db) {
-    try {
-      await ensureCatalogRunsTable(db);
-      const rowsRes = await db
-        .prepare(
-          `SELECT catalog_id, user_id, products_count, hashes_json, summary_json FROM catalog_runs
-           WHERE user_id = ? AND origin = ? AND collection = ? AND status = 'complete' AND catalog_id != ?
-           ORDER BY created_at DESC LIMIT 50`,
+/** Saves a run's present state. It stays in memory too, unless D1 and R2 have all of it. */
+async function saveRun(env: Env | undefined, run: Run): Promise<void> {
+  const s = run.summary;
+  const hashes = run.hashes && run.hashes.length <= MAX_HASHES_COLUMN_CHARS ? run.hashes : null;
+  const isInD1 = await catalogTable(env)
+    .then((db) =>
+      db
+        ?.prepare(
+          `INSERT OR REPLACE INTO catalog_runs (
+            catalog_id, user_id, origin, platform, collection, status, products_count, variants_count, pages_read,
+            artifact_id, hashes_json, summary_json, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(userId, origin, collection, excludeCatalogId)
-        .all<{ catalog_id: string; user_id?: string; products_count: number; hashes_json: string | null; summary_json: string }>();
-      for (const row of rowsRes.results ?? []) {
-        if (row.user_id && row.user_id !== userId) continue;
-        const parsedEntry = parseStoredCatalogSummary(row.summary_json);
-        if (parsedEntry && parsedEntry.ownerUserId !== userId) continue;
-        if (!parsedEntry && userId !== 'owner') continue;
-        if (Boolean(parsedEntry?.summary.visibility === 'private') !== isPrivateCatalog) continue;
-        if (parsedEntry?.summary.warning === 'shrink') continue;
-        let hashes: SnapshotHashBundle | null = null;
-        if (row.hashes_json) {
-          try {
-            hashes = JSON.parse(row.hashes_json) as SnapshotHashBundle;
-          } catch {
-            hashes = null;
-          }
-        }
-        return { productsCount: Number(row.products_count) || 0, hashes };
-      }
-    } catch {
-      // Fall through to in-memory lookup
-    }
-  }
-  for (const item of [...MEMORY_CATALOG_RUNS.values()].reverse()) {
-    if (
-      item.userId === userId &&
-      Boolean(item.summary.visibility === 'private') === isPrivateCatalog &&
-      item.summary.catalogId !== excludeCatalogId &&
-      item.summary.origin === origin &&
-      (item.summary.collection ?? '') === collection &&
-      item.summary.status === 'complete' &&
-      item.summary.warning !== 'shrink'
-    ) {
-      let hashes = item.hashes;
-      if (!hashes && item.hashesArtifactId) {
-        const r2 = getArtifactsR2(env);
-        if (r2) hashes = await reloadHashBundleFromR2(r2, item.hashesArtifactId);
-      }
-      return { productsCount: item.summary.products, hashes };
-    }
-  }
-  return null;
+        .bind(
+          s.catalogId, run.userId, s.origin, s.platform, s.collection ?? '', s.status, s.products, s.variants, s.pagesRead,
+          s.artifactId ?? null, hashes, JSON.stringify({ ...s, _ownerUserId: run.userId }), s.createdAt, s.updatedAt,
+        )
+        .run(),
+    )
+    .catch((err: unknown) => {
+      console.warn(JSON.stringify({ msg: 'edgefetch.catalog_not_stored', error: err instanceof Error ? err.message : String(err) }));
+      return undefined;
+    });
+  if (isInD1 && run.products === undefined && run.hashes === undefined) RUNS.delete(s.catalogId);
+  else rememberRun(run);
 }
 
-function generateCatalogId(): string {
-  return `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+/** Rows from before the user_id column have their owner only in the summary. */
+const ROW_IS_OF_USER = `user_id = ? AND coalesce(json_extract(summary_json, '$._ownerUserId'), 'owner') = user_id`;
+
+async function findRun(env: Env | undefined, catalogId: string, userId: string): Promise<Run | undefined> {
+  const run = RUNS.get(catalogId);
+  if (run) return run.userId === userId ? run : undefined;
+  const db = await catalogTable(env);
+  const row = await db
+    ?.prepare(`SELECT summary_json FROM catalog_runs WHERE catalog_id = ? AND json_valid(summary_json) AND ${ROW_IS_OF_USER}`)
+    .bind(catalogId, userId)
+    .first<{ summary_json: string }>();
+  if (!row) return undefined;
+  const { _ownerUserId, ...summary } = JSON.parse(row.summary_json) as Summary & { _ownerUserId?: string };
+  return { userId, summary };
 }
 
-async function readR2ObjectTextBounded(obj: R2ObjectBodyLike, key: string): Promise<string> {
-  const bytes = new Uint8Array(await obj.arrayBuffer());
-  const isGzip = (bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) || key.endsWith('.gz');
-  if (isGzip) {
-    return new TextDecoder().decode(await readCapped(gunzip(bytes), MAX_R2_DECOMPRESSED_BYTES));
-  }
-  if (bytes.byteLength > MAX_R2_DECOMPRESSED_BYTES) throw new TooLarge(MAX_R2_DECOMPRESSED_BYTES);
-  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+const readText = async (env: Env | undefined, key: string) => (await (env?.ARTIFACTS as R2Bucket | undefined)?.get(key))?.text();
+const hashesKeyOf = (productsKey: string) => productsKey.replace(/\.ndjson$/, '.hashes.json');
+
+/** The caller's last complete run of the same shop. */
+async function runBefore(env: Env | undefined, { userId, summary }: Run): Promise<{ products: number; hashes?: string | undefined } | undefined> {
+  const { origin, collection = '', visibility = '', catalogId } = summary;
+  const db = await catalogTable(env).catch(() => undefined);
+  const row = await db
+    ?.prepare(
+      `SELECT products_count, artifact_id, hashes_json FROM catalog_runs
+       WHERE origin = ? AND collection = ? AND status = 'complete' AND catalog_id != ? AND json_valid(summary_json) AND ${ROW_IS_OF_USER}
+         AND coalesce(json_extract(summary_json, '$.visibility'), '') = ? AND coalesce(json_extract(summary_json, '$.warning'), '') != 'shrink'
+       ORDER BY created_at DESC LIMIT 1`,
+    )
+    .bind(origin, collection, catalogId, userId, visibility)
+    .first<{ products_count: number; artifact_id: string | null; hashes_json: string | null }>()
+    .catch(() => null);
+  const hashesIn = async (file: string | null | undefined) => (file ? readText(env, hashesKeyOf(file)).catch(() => undefined) : undefined);
+  if (row) return { products: row.products_count, hashes: row.hashes_json ?? (await hashesIn(row.artifact_id)) };
+  const run = runsOf(userId)
+    .reverse()
+    .find(({ summary: s }) =>
+      s.catalogId !== catalogId && s.origin === origin && (s.collection ?? '') === collection && (s.visibility ?? '') === visibility &&
+      s.status === 'complete' && s.warning !== 'shrink');
+  return run && { products: run.summary.products, hashes: run.hashes ?? (await hashesIn(run.summary.artifactId)) };
 }
 
-/** Reads stored products, in pieces that fit the WASM input limit. */
-function parseCatalogNdjson(ndjson: string): { records: CatalogRecord[]; bytes: number } {
-  const records: CatalogRecord[] = [];
-  let bytes = 64;
-  for (let start = 0; start < ndjson.length; ) {
-    let end = Math.min(ndjson.length, start + 2 * 1024 * 1024);
-    if (end < ndjson.length) {
-      const lineEnd = ndjson.lastIndexOf('\n', end - 1);
-      if (lineEnd >= start) end = lineEnd + 1;
-    }
-    const piece = ndjson.slice(start, end);
-    start = end;
-    if (!piece.trim()) continue;
-    const parsed = callCoreWasmRaw<{ records: CatalogRecord[]; bytes: number }>('catalog_parse_ndjson', null, piece);
-    for (const record of parsed.records ?? []) records.push(record);
-    bytes += Math.max(0, (parsed.bytes ?? 64) - 64);
-  }
-  return { records, bytes };
+/** Compares the hashes of two runs, in as many calls as Go's input limit needs. */
+export function diffOf(before: string, now: string): Diff {
+  const call = (a: string, b: string) => callCoreWasmRaw<Diff>('catalog_diff', null, `${a}\n${b}`);
+  const parts = Math.ceil(((before.length + now.length) * 3) / MAX_WASM_INPUT_BYTES);
+  if (parts <= 1) return call(before, now);
+  // The same product or variant is in the same part of both runs.
+  const isInPart = (id: string, part: number) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % parts === part;
+  const pick = (hashes: object, part: number) => Object.fromEntries(Object.entries(hashes).filter(([id]) => isInPart(id, part)));
+  const partOf = (json: string, part: number) => {
+    const { products, variants } = JSON.parse(json) as NonNullable<NodeAnswer['catalog']>['hashes'];
+    return JSON.stringify({ products: pick(products, part), variants: pick(variants, part) });
+  };
+  const add = (a: Counts, b: Counts): Counts => ({ added: a.added + b.added, removed: a.removed + b.removed, changed: a.changed + b.changed });
+  return Array.from({ length: parts }, (_, part) => call(partOf(before, part), partOf(now, part))).reduce((a, b) => ({
+    ...add(a, b),
+    variantDiff: add(a.variantDiff, b.variantDiff),
+  }));
 }
 
-async function reloadCatalogRecordsFromR2(r2: R2BucketLike, artifactId: string): Promise<CatalogRecord[]> {
-  const cached = R2_RELOAD_LRU_CACHE.get(artifactId);
-  if (cached) {
-    R2_RELOAD_LRU_CACHE.delete(artifactId);
-    R2_RELOAD_LRU_CACHE.set(artifactId, cached);
-    return cached.records;
+// ── Looking at a run ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const refusal = (status: number, error: string, message: string): Answer => ({ status, body: { ok: false, error, message } });
+
+async function withRun(caller: Caller, call: object, answer: (run: Run, read: ReadCall & { catalogId: string }) => Promise<Answer>): Promise<Answer> {
+  const read = readCall(call);
+  if (!read.ok) return refusal(400, read.error, read.message);
+  if (read.catalogId === undefined) return refusal(400, 'missing_catalog_id', 'Provide `catalogId`.');
+  let run: Run | undefined;
+  try {
+    run = await findRun(caller.env, read.catalogId, tenantOf(caller).ownerKey);
+  } catch {
+    return refusal(503, 'storage_unavailable', 'The stored catalog runs cannot be read at the moment. Try again later.');
   }
-  return coalesceSingleflightR2Reload(`records:${artifactId}`, async () => {
-    const hitAfterWait = R2_RELOAD_LRU_CACHE.get(artifactId);
-    if (hitAfterWait) return hitAfterWait.records;
-    let loaded: CatalogRecord[] = [];
-    let approxBytes = 64;
+  return run ? answer(run, read) : refusal(404, 'catalog_not_found', `No catalog run found with id "${read.catalogId}".`);
+}
+
+const isPrivateRun = ({ userId, summary }: Run) => userId !== 'owner' || summary.visibility === 'private';
+
+export async function getCatalogStatus({ catalogId, ...caller }: Caller & { catalogId: string }): Promise<Answer> {
+  return withRun(caller, { catalogId }, async (run) => ({
+    status: 200,
+    body: { ...run.summary, ...(isPrivateRun(run) ? { visibility: 'private' } : {}) },
+  }));
+}
+
+/** Whole lines of a stored file, in pieces that fit one call to Go. */
+async function* piecesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const decoder = new TextDecoder();
+  let text = '';
+  for await (const chunk of body) {
+    text += decoder.decode(chunk, { stream: true });
+    const end = text.length > 1024 * 1024 ? text.lastIndexOf('\n') + 1 : 0;
+    if (end > 0) yield text.slice(0, end);
+    text = text.slice(end);
+  }
+  yield text + decoder.decode();
+}
+
+interface RecordsPage {
+  records: unknown[];
+  [count: string]: unknown;
+}
+
+/** A page of a run's products. The other fields of the call are the filter. */
+export async function getCatalogRecords({ env, userId, principal, ...call }: Caller & { catalogId: string; [filter: string]: unknown }): Promise<Answer> {
+  return withRun({ env, userId, principal }, call, async (run, read) => {
+    const { summary } = run;
+    const { artifactId, catalogId, status, platform, origin } = summary;
+    const unavailable = refusal(503, 'catalog_records_unavailable', 'The products of this run cannot be read. Try again later, or run the catalog again.');
     try {
-      const obj = await r2.get(artifactId);
-      if (obj) {
-        const ndjson = await readR2ObjectTextBounded(obj, artifactId);
-        ({ records: loaded, bytes: approxBytes } = parseCatalogNdjson(ndjson));
+      const stored = artifactId ? (await (env?.ARTIFACTS as R2Bucket | undefined)?.get(artifactId))?.body : undefined;
+      const body = stored ?? (run.products !== undefined || summary.products === 0 ? new Blob([run.products ?? '']).stream() : undefined);
+      if (!body) return unavailable;
+      let before: Omit<RecordsPage, 'records'> | undefined;
+      const records: unknown[] = [];
+      for await (const piece of piecesOf(body as ReadableStream<Uint8Array>)) {
+        const { filter } = read as { filter: object };
+        const { records: found, ...page } = callCoreWasmRaw<RecordsPage>('catalog_page', { filter, run: summary, before }, piece);
+        records.push(...found);
+        before = page;
       }
+      const visibility = isPrivateRun(run) ? { visibility: 'private' } : {};
+      return { status: 200, body: { ok: true, ...visibility, catalogId, status, platform, origin, ...before, records } };
     } catch {
-      // ignore R2 read/decompression errors -> return partial/empty cleanly
+      return unavailable;
     }
-    if (loaded.length > 0 && approxBytes <= MAX_R2_CACHEABLE_ARTIFACT_BYTES) {
-      R2_RELOAD_LRU_CACHE.delete(artifactId);
-      R2_RELOAD_LRU_CACHE.set(artifactId, { records: loaded, bytes: approxBytes });
-      enforceGlobalCatalogMemoryBudget();
-    }
-    return loaded;
   });
 }
 
-async function reloadHashBundleFromR2(r2: R2BucketLike, hashesArtifactId: string): Promise<SnapshotHashBundle | null> {
-  return coalesceSingleflightR2Reload(`hashes:${hashesArtifactId}`, async () => {
-    try {
-      const obj = await r2.get(hashesArtifactId);
-      if (!obj) return null;
-      const parsed = JSON.parse(await readR2ObjectTextBounded(obj, hashesArtifactId)) as SnapshotHashBundle;
-      if (parsed && typeof parsed === 'object' && parsed.products && parsed.variants) return parsed;
-    } catch {
-      // ignore
-    }
-    return null;
-  });
+// ── Making a run ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const MAX_ACTIVE = 8;
+const MAX_ACTIVE_OF_MEMBERS = 6;
+const MAX_ACTIVE_PER_CALLER = 2;
+/** No node works on a catalog for this long. A run that is older was cut off before it could end. */
+const MAX_ACTIVE_MS = 5 * 60_000;
+const ACTIVE = new Set<{ bucket: string; isOwner: boolean; since: number }>();
+
+function hasRoomFor(bucket: string, isOwner: boolean): boolean {
+  const active = [...ACTIVE].filter((run) => Date.now() - run.since < MAX_ACTIVE_MS);
+  return (
+    active.length < MAX_ACTIVE &&
+    (isOwner || active.filter((run) => !run.isOwner).length < MAX_ACTIVE_OF_MEMBERS) &&
+    active.filter((run) => run.bucket === bucket).length < MAX_ACTIVE_PER_CALLER
+  );
 }
 
-export async function getCatalogStatus(params: {
-  catalogId: string;
-  userId?: string;
-  principal?: string;
-  env?: OptionalStorageBindings & Record<string, unknown>;
-}): Promise<{ status: number; body: Record<string, unknown> }> {
-  const catalogId = params.catalogId.trim();
-  if (!catalogId) return { status: 400, body: { ok: false, error: 'missing_catalog_id', message: 'Provide `catalogId`.' } };
-  if (!VALID_CATALOG_ID_RE.test(catalogId)) return { status: 400, body: { ok: false, error: 'invalid_catalog_id', message: 'Malformed `catalogId`.' } };
-  const { ownerKey } = resolveCatalogTenantKey({ userId: params.userId, principal: params.principal });
-  const notFound = { status: 404, body: { ok: false, error: 'catalog_not_found', message: `No catalog run found with id "${catalogId}".` } };
-
-  const mem = MEMORY_CATALOG_RUNS.get(catalogId);
-  if (mem) {
-    if (mem.userId !== ownerKey) return notFound;
-    const isPriv = ownerKey !== 'owner' || mem.summary.visibility === 'private';
-    return { status: 200, body: { ...mem.summary, ...(isPriv ? { visibility: 'private' as const } : {}) } };
-  }
-
-  const db = getMetaD1(params.env);
-  if (db) {
-    try {
-      await ensureCatalogRunsTable(db);
-      const row = await db.prepare(`SELECT user_id, summary_json FROM catalog_runs WHERE catalog_id = ?`).bind(catalogId).first<{ user_id?: string; summary_json: string }>();
-      if (row?.summary_json && (!row.user_id || row.user_id === ownerKey)) {
-        const parsed = parseStoredCatalogSummary(row.summary_json);
-        if (parsed && parsed.ownerUserId === ownerKey) {
-          const isPriv = ownerKey !== 'owner' || parsed.summary.visibility === 'private';
-          return { status: 200, body: { ...parsed.summary, ...(isPriv ? { visibility: 'private' as const } : {}) } };
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }
-  return notFound;
-}
-
-function toStringArrayFilter(v?: string | string[]): string[] {
-  if (Array.isArray(v)) return v.filter((s): s is string => typeof s === 'string');
-  return typeof v === 'string' && v.trim() ? [v] : [];
-}
-
-export async function getCatalogRecords(params: {
-  catalogId: string;
-  userId?: string;
-  principal?: string;
-  offset?: number;
-  cursor?: string;
-  limit?: number;
-  vendor?: string | string[];
-  productType?: string | string[];
-  tag?: string | string[];
-  availableOnly?: boolean;
-  inStockOnly?: boolean;
-  minPrice?: number;
-  maxPrice?: number;
-  query?: string;
-  fields?: 'full' | 'lean';
-  env?: OptionalStorageBindings & Record<string, unknown>;
-}): Promise<{ status: number; body: Record<string, unknown> }> {
-  const catalogId = params.catalogId.trim();
-  if (!catalogId) return { status: 400, body: { ok: false, error: 'missing_catalog_id', message: 'Provide `catalogId`.' } };
-  if (!VALID_CATALOG_ID_RE.test(catalogId)) return { status: 400, body: { ok: false, error: 'invalid_catalog_id', message: 'Malformed `catalogId`.' } };
-  const { ownerKey } = resolveCatalogTenantKey({ userId: params.userId, principal: params.principal });
-  const notFound = { status: 404, body: { ok: false, error: 'catalog_not_found', message: `No catalog run found with id "${catalogId}".` } };
-
-  let summary: CatalogStatusSummary | null = null;
-  let records: CatalogRecord[] | null = null;
-  const mem = MEMORY_CATALOG_RUNS.get(catalogId);
-  if (mem) {
-    if (mem.userId !== ownerKey) return notFound;
-    summary = mem.summary;
-    records = mem.records;
-  }
-
-  const db = getMetaD1(params.env);
-  if (!summary && db) {
-    try {
-      await ensureCatalogRunsTable(db);
-      const row = await db.prepare(`SELECT user_id, summary_json FROM catalog_runs WHERE catalog_id = ?`).bind(catalogId).first<{ user_id?: string; summary_json: string }>();
-      if (row?.summary_json && (!row.user_id || row.user_id === ownerKey)) {
-        const parsed = parseStoredCatalogSummary(row.summary_json);
-        if (parsed && parsed.ownerUserId === ownerKey) summary = parsed.summary;
-      }
-    } catch {
-      // ignore
-    }
-  }
-  if (!summary) return notFound;
-  if (!records) {
-    const r2 = getArtifactsR2(params.env);
-    records = r2 && summary.artifactId ? await reloadCatalogRecordsFromR2(r2, summary.artifactId) : [];
-  }
-
-  const effectiveFields = params.fields ?? summary.fields ?? 'full';
-  const baseFilter = {
-    platform: summary.platform,
-    offset: typeof params.offset === 'number' && Number.isFinite(params.offset) ? Math.max(0, Math.floor(params.offset)) : 0,
-    ...(typeof params.cursor === 'string' && params.cursor.trim() ? { cursor: params.cursor.trim() } : {}),
-    limit: typeof params.limit === 'number' && Number.isFinite(params.limit) ? Math.min(250, Math.max(1, Math.floor(params.limit))) : 50,
-    vendors: toStringArrayFilter(params.vendor),
-    productTypes: toStringArrayFilter(params.productType),
-    tags: toStringArrayFilter(params.tag),
-    availableOnly: params.availableOnly === true,
-    inStockOnly: params.inStockOnly === true,
-    ...(typeof params.minPrice === 'number' && Number.isFinite(params.minPrice) ? { minPrice: params.minPrice } : {}),
-    ...(typeof params.maxPrice === 'number' && Number.isFinite(params.maxPrice) ? { maxPrice: params.maxPrice } : {}),
-    query: typeof params.query === 'string' ? params.query : '',
-    fields: effectiveFields,
-  };
-
-  type FilterOut = {
-    totalProducts: number;
-    matchedProducts: number;
-    offset: number;
-    limit: number;
-    returned: number;
-    hasMore: boolean;
-    needsShopifyCurrency?: boolean;
-    fullRecords?: CatalogRecord[];
-    leanRecords?: Array<Record<string, unknown>>;
-  };
-
-  const runCatalogFilterBounded = (flt: typeof baseFilter & { fallbackCurrency?: string }): FilterOut => {
-    const batches = splitCatalogRecordsForWasm(records);
-    if (batches.length <= 1) {
-      return callCoreWasm<FilterOut>('catalog_filter_records', { records, filter: flt });
-    }
-    let resolvedOff = flt.offset;
-    if (resolvedOff <= 0 && flt.cursor) {
-      const parsedOff = Number.parseInt(flt.cursor, 10);
-      if (Number.isFinite(parsedOff) && parsedOff > 0) resolvedOff = parsedOff;
-    }
-    resolvedOff = Math.max(0, resolvedOff);
-    const resolvedLim = Math.min(250, Math.max(1, flt.limit || 50));
-
-    let matchedTotal = 0;
-    let anyNeedsCurrency = false;
-    const windowFull: CatalogRecord[] = [];
-    const windowLean: Array<Record<string, unknown>> = [];
-
-    for (const batch of batches) {
-      let batchCursor = 0;
-      while (batchCursor < batch.length) {
-        const subOut = callCoreWasm<FilterOut>('catalog_filter_records', {
-          records: batch,
-          filter: { ...flt, offset: batchCursor, cursor: '', limit: 250 },
-        });
-        if (subOut.needsShopifyCurrency) anyNeedsCurrency = true;
-        if (batchCursor === 0) {
-          matchedTotal += subOut.matchedProducts;
-        }
-        const subItems = flt.fields === 'lean' ? (subOut.leanRecords ?? []) : (subOut.fullRecords ?? []);
-        if (subItems.length === 0) break;
-        const globalStart = matchedTotal - subOut.matchedProducts + batchCursor;
-        for (let idx = 0; idx < subItems.length; idx++) {
-          const gPos = globalStart + idx;
-          if (gPos >= resolvedOff && gPos < resolvedOff + resolvedLim) {
-            if (flt.fields === 'lean') windowLean.push(subItems[idx] as Record<string, unknown>);
-            else windowFull.push(subItems[idx] as CatalogRecord);
-          }
-        }
-        if (!subOut.hasMore) break;
-        batchCursor += subItems.length;
-      }
-    }
-    const returnedCount = flt.fields === 'lean' ? windowLean.length : windowFull.length;
-    return {
-      totalProducts: records.length,
-      matchedProducts: matchedTotal,
-      offset: resolvedOff,
-      limit: resolvedLim,
-      returned: returnedCount,
-      hasMore: resolvedOff + returnedCount < matchedTotal,
-      ...(anyNeedsCurrency ? { needsShopifyCurrency: true } : {}),
-      ...(flt.fields === 'lean' ? { leanRecords: windowLean } : { fullRecords: windowFull }),
-    };
-  };
-
-  let filteredOut = runCatalogFilterBounded(baseFilter);
-  if (filteredOut.needsShopifyCurrency) {
-    if (summary.currency) {
-      filteredOut = runCatalogFilterBounded({ ...baseFilter, fallbackCurrency: summary.currency });
-    } else if (effectiveFields === 'lean' && filteredOut.fullRecords) {
-      filteredOut.leanRecords = filteredOut.fullRecords.map(projectLeanCatalogRecord);
-    }
-  }
-
-  const isPriv = ownerKey !== 'owner' || summary.visibility === 'private';
-  const result: CatalogRecordsResult = {
-    ok: true,
-    ...(isPriv ? { visibility: 'private' as const } : {}),
-    catalogId,
-    status: summary.status,
-    platform: summary.platform,
-    origin: summary.origin,
-    totalProducts: filteredOut.totalProducts,
-    matchedProducts: filteredOut.matchedProducts,
-    offset: filteredOut.offset,
-    limit: filteredOut.limit,
-    returned: filteredOut.returned,
-    hasMore: filteredOut.hasMore,
-    records: effectiveFields === 'lean' ? (filteredOut.leanRecords ?? []) : (filteredOut.fullRecords ?? []),
-  };
-  return { status: 200, body: result as unknown as Record<string, unknown> };
-}
-
-/** Stores a run's products and hashes as files. Without a bucket, or when a write fails, the IDs are missing. */
-async function storeCatalogFiles(
-  env: (OptionalStorageBindings & Record<string, unknown>) | undefined,
-  entry: StoredCatalogRun,
-  ndjson: string,
-  hashes: SnapshotHashBundle,
-  isPrivate: boolean,
-): Promise<{ artifactId?: string; hashesArtifactId?: string }> {
-  const r2 = getArtifactsR2(env);
-  if (!r2 || !ndjson) return {};
-  const { userId } = entry;
-  const prefix = isPrivate || (userId !== 'owner' && userId !== 'anonymous') ? `private/${sanitizeStorageUserId(userId)}/catalog` : 'catalog';
-  const put = async (name: string, text: string, contentType: string): Promise<string | undefined> => {
-    const key = `${prefix}/${entry.summary.catalogId}.${name}`;
-    return r2.put(key, text, { httpMetadata: { contentType: `${contentType}; charset=utf-8` } }).then(
-      () => key,
-      () => undefined,
-    );
-  };
-  const artifactId = await put('ndjson', ndjson, 'application/x-ndjson');
-  const hashesArtifactId = await put('hashes.json', JSON.stringify(hashes), 'application/json');
-  return { ...(artifactId ? { artifactId } : {}), ...(hashesArtifactId ? { hashesArtifactId } : {}) };
-}
-
-/** Keeps the run a node made, and compares it with the caller's last complete run. */
-async function keepNodeRun(
-  env: (OptionalStorageBindings & Record<string, unknown>) | undefined,
-  entry: StoredCatalogRun,
-  answer: NodeAnswer,
-  isPrivate: boolean,
-): Promise<void> {
-  const { catalogId, createdAt, origin, collection = '' } = entry.summary;
-  // What was asked for, and the run's name, are this hub's to say.
-  const asked = { catalogId, createdAt, origin, ...(collection ? { collection } : {}), ...(isPrivate ? { visibility: 'private' as const } : {}) };
+/** Keeps what a node answered, compared with the caller's last complete run. */
+async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): Promise<void> {
+  const { catalogId, createdAt, origin, collection, visibility } = run.summary;
   if (answer.status !== 200 || !answer.catalog) {
     const reason = typeof answer.body.error === 'string' ? answer.body.error : `http_${answer.status}`;
-    entry.summary = { ...entry.summary, ok: false, status: 'partial', reason, updatedAt: new Date().toISOString() };
-    return persistCatalogRun(env, entry);
+    run.summary = { ...run.summary, ok: false, status: 'partial', reason, updatedAt: new Date().toISOString() };
+    return saveRun(env, run);
   }
-  const { products, hashes } = answer.catalog;
-  const summary = { ...(answer.body as unknown as CatalogStatusSummary), ...asked };
-  const before = await findPreviousCompleteCatalogRun(env, entry.userId, origin, collection, catalogId, isPrivate);
-  if (before && summary.products * 2 < before.productsCount) {
+  // What was asked for, and the run's name, are this hub's to say.
+  const asked = { catalogId, createdAt, origin, ...(collection ? { collection } : {}), ...(visibility ? { visibility } : {}) };
+  const summary = { ...(answer.body as unknown as Summary), ...asked };
+  const products = answer.catalog.products;
+  const hashes = JSON.stringify(answer.catalog.hashes);
+  const before = await runBefore(env, run);
+  if (before && summary.products * 2 < before.products) {
     summary.warning = 'shrink';
-    summary.previousProducts = before.productsCount;
+    summary.previousProducts = before.products;
   }
-  summary.diff = before?.hashes && summary.status === 'complete' ? computeCatalogSnapshotDiff(before.hashes, hashes) : null;
-  const { artifactId, hashesArtifactId } = await storeCatalogFiles(env, entry, products, hashes, isPrivate);
-  if (artifactId) summary.artifactId = artifactId;
-  if (hashesArtifactId) entry.hashesArtifactId = hashesArtifactId;
-  entry.summary = summary;
-  entry.hashes = hashes;
-  const kept = artifactId ? { records: null, bytes: 0 } : parseCatalogNdjson(products);
-  entry.records = kept.records;
-  entry.retainedBytes = kept.bytes;
-  await persistCatalogRun(env, entry);
+  summary.diff = null;
+  if (before?.hashes && summary.status === 'complete') {
+    try {
+      summary.diff = diffOf(before.hashes, hashes);
+    } catch (err) {
+      console.warn(JSON.stringify({ msg: 'edgefetch.catalog_not_compared', error: err instanceof Error ? err.message : String(err) }));
+    }
+  }
+
+  const bucket = env?.ARTIFACTS as R2Bucket | undefined;
+  const isShared = !visibility && (run.userId === 'owner' || run.userId === 'anonymous');
+  const key = `${isShared ? 'catalog' : `private/${sanitizeStorageUserId(run.userId)}/catalog`}/${catalogId}.ndjson`;
+  const put = async (name: string, text: string, type: string) =>
+    Boolean(await bucket?.put(name, text, { httpMetadata: { contentType: `${type}; charset=utf-8` } }).then(() => true, () => false));
+  if (products && (await put(key, products, 'application/x-ndjson'))) summary.artifactId = key;
+  const hasHashesFile = summary.artifactId !== undefined && (await put(hashesKeyOf(key), hashes, 'application/json'));
+  run.summary = summary;
+  if (products && !summary.artifactId) run.products = products;
+  if (products && !hasHashesFile) run.hashes = hashes;
+  await saveRun(env, run);
 }
 
-export async function executeCatalogCall(params: {
-  payload: CatalogCallPayload;
-  env?: OptionalStorageBindings & Record<string, unknown>;
+export async function executeCatalogCall(params: Caller & {
+  payload: object;
   askNode: AskNode;
   /** What the activity log calls the request. */
   source?: string;
   selfHost?: string;
-  principal?: string;
-  userId?: string;
-  devTelemetrySetting?: string | boolean | null | (() => Promise<string | boolean | null>);
   ctx?: { waitUntil?: (promise: Promise<unknown>) => void };
   tracer?: RequestTracer | TraceContext;
-}): Promise<{ status: number; body: Record<string, unknown> }> {
-  const { payload, env, askNode } = params;
-  const activeTracer = getActiveRequestTracer(params.tracer);
+}): Promise<Answer> {
+  const { env, askNode } = params;
+  const payload = params.payload as Record<string, unknown>;
+  const refused = cookiesRefused(payload);
+  if (refused) return { status: 400, body: refused };
 
-  const refusal = cookiesRefused(payload);
-  if (refusal) return { status: 400, body: refusal };
-
-  const existingId =
-    typeof payload.catalogId === 'string' && payload.catalogId.trim()
-      ? payload.catalogId.trim()
-      : typeof payload.catalogJobId === 'string' && payload.catalogJobId.trim()
-        ? payload.catalogJobId.trim()
-        : '';
-
-  if (existingId && !payload.url) {
-    const wantsRecords =
-      payload.offset !== undefined ||
-      payload.cursor !== undefined ||
-      payload.limit !== undefined ||
-      payload.vendor !== undefined ||
-      payload.productType !== undefined ||
-      payload.tag !== undefined ||
-      payload.availableOnly !== undefined ||
-      payload.inStockOnly !== undefined ||
-      payload.minPrice !== undefined ||
-      payload.maxPrice !== undefined ||
-      payload.query !== undefined ||
-      payload.fields === 'lean' ||
-      payload.fields === 'full';
-    if (wantsRecords) {
-      return getCatalogRecords({
-        catalogId: existingId,
-        userId: params.userId,
-        principal: params.principal,
-        offset: typeof payload.offset === 'number' ? payload.offset : undefined,
-        cursor: typeof payload.cursor === 'string' ? payload.cursor : undefined,
-        limit: typeof payload.limit === 'number' ? payload.limit : undefined,
-        vendor: typeof payload.vendor === 'string' || Array.isArray(payload.vendor) ? (payload.vendor as string | string[]) : undefined,
-        productType: typeof payload.productType === 'string' || Array.isArray(payload.productType) ? (payload.productType as string | string[]) : undefined,
-        tag: typeof payload.tag === 'string' || Array.isArray(payload.tag) ? (payload.tag as string | string[]) : undefined,
-        availableOnly: payload.availableOnly === true,
-        inStockOnly: payload.inStockOnly === true,
-        minPrice: typeof payload.minPrice === 'number' ? payload.minPrice : undefined,
-        maxPrice: typeof payload.maxPrice === 'number' ? payload.maxPrice : undefined,
-        query: typeof payload.query === 'string' ? payload.query : undefined,
-        fields: payload.fields === 'lean' ? 'lean' : payload.fields === 'full' ? 'full' : undefined,
-        env,
-      });
-    }
-    return getCatalogStatus({ catalogId: existingId, userId: params.userId, principal: params.principal, env });
+  const read = readCall(payload, params.selfHost);
+  if (!read.ok) return refusal(400, read.error, read.message);
+  const caller = { env, userId: params.userId, principal: params.principal };
+  if (read.catalogId !== undefined) {
+    const { catalogId } = read;
+    return read.wantsRecords ? getCatalogRecords({ ...payload, ...caller, catalogId }) : getCatalogStatus({ ...caller, catalogId });
   }
 
-  const scopeObj = payload.scope && typeof payload.scope === 'object' ? (payload.scope as Record<string, unknown>) : undefined;
-  const reqPause = typeof payload.pauseMs === 'number' && Number.isFinite(payload.pauseMs) ? Math.floor(payload.pauseMs) : undefined;
-  const reqMaxPages = typeof payload.maxPages === 'number' && Number.isFinite(payload.maxPages) ? Math.floor(payload.maxPages) : undefined;
-
-  const initRes = callCoreWasm<{
-    ok: boolean;
-    error?: string;
-    message?: string;
-    plan?: {
-      origin: string;
-      originWithCollection: string;
-      collection?: string;
-      fields: 'full' | 'lean';
-      rawPlatform: string;
-      initialPlatform: string;
-      effectivePauseMs: number;
-      maxPages: number;
-      callerExplicitMaxPages: boolean;
-      firstPageUrl: string;
-      country?: string;
-    };
-  }>('catalog_init_pull', {
-    url: typeof payload.url === 'string' ? payload.url : '',
-    platform: typeof payload.platform === 'string' ? payload.platform : 'auto',
-    collection: typeof payload.collection === 'string' ? payload.collection : '',
-    scopeCollection: typeof scopeObj?.collection === 'string' ? scopeObj.collection : '',
-    country: typeof payload.country === 'string' ? payload.country : '',
-    fields: payload.fields === 'lean' ? 'lean' : 'full',
-    ...(reqMaxPages !== undefined ? { maxPages: reqMaxPages } : {}),
-    ...(reqPause !== undefined ? { pauseMs: reqPause } : {}),
-    selfHost: params.selfHost ?? '',
-  });
-
-  if (!initRes.ok || !initRes.plan) {
-    return { status: 400, body: { ok: false, error: initRes.error || 'invalid_url', message: initRes.message || 'Invalid catalog request.' } };
+  const { plan } = read;
+  const { ownerKey, concurrencyBucketKey: bucket, isOwner } = tenantOf(caller);
+  if (!hasRoomFor(bucket, isOwner)) {
+    return refusal(429, 'catalog_busy', 'Too many concurrent catalog pulls are active. Wait for an active run to finish or poll its catalogId.');
   }
-  const plan = initRes.plan;
+  const slot = { bucket, isOwner, since: Date.now() };
+  ACTIVE.add(slot);
 
-  const { ownerKey, concurrencyBucketKey, isOwner } = resolveCatalogTenantKey({ userId: params.userId, principal: params.principal });
-  const isPrivateCatalog = isPrivateRequestPayload(payload, ownerKey);
-  const activeForPrincipal = ACTIVE_CATALOG_BY_PRINCIPAL.get(concurrencyBucketKey) ?? 0;
-  const nonOwnerPoolFull = !isOwner && activeCatalogNonOwnerGlobal >= MAX_CONCURRENT_CATALOG_NON_OWNER_GLOBAL;
-  if (activeCatalogGlobal >= MAX_CONCURRENT_CATALOG_GLOBAL || nonOwnerPoolFull || activeForPrincipal >= MAX_CONCURRENT_CATALOG_PER_PRINCIPAL) {
-    return {
-      status: 429,
-      body: { ok: false, error: 'catalog_busy', message: 'Too many concurrent catalog pulls are active. Wait for an active run to finish or poll its catalogId.' },
-    };
+  const tracer = getActiveRequestTracer(params.tracer);
+  const waitUntil = payload.sync === false ? params.ctx?.waitUntil : undefined;
+  if (!waitUntil || plan.rawPlatform !== 'auto' || plan.initialPlatform === 'woocommerce') {
+    tracer?.setAttribute('edgefetch.adapter_id', plan.initialPlatform);
   }
-  activeCatalogGlobal++;
-  if (!isOwner) activeCatalogNonOwnerGlobal++;
-  ACTIVE_CATALOG_BY_PRINCIPAL.set(concurrencyBucketKey, activeForPrincipal + 1);
-  let releasedConcurrencySlot = false;
-  const releaseConcurrencySlot = () => {
-    if (releasedConcurrencySlot) return;
-    releasedConcurrencySlot = true;
-    activeCatalogGlobal = Math.max(0, activeCatalogGlobal - 1);
-    if (!isOwner) activeCatalogNonOwnerGlobal = Math.max(0, activeCatalogNonOwnerGlobal - 1);
-    const curCount = ACTIVE_CATALOG_BY_PRINCIPAL.get(concurrencyBucketKey) ?? 0;
-    if (curCount <= 1) ACTIVE_CATALOG_BY_PRINCIPAL.delete(concurrencyBucketKey);
-    else ACTIVE_CATALOG_BY_PRINCIPAL.set(concurrencyBucketKey, curCount - 1);
-  };
+  tracer?.setAttribute('edgefetch.catalog.sync', payload.sync !== false);
 
-  const wantAsync = payload.sync === false && params.ctx !== undefined;
-  if (!wantAsync || plan.rawPlatform !== 'auto' || plan.initialPlatform === 'woocommerce') {
-    activeTracer?.setAttribute('edgefetch.adapter_id', plan.initialPlatform);
-  }
-  activeTracer?.setAttribute('edgefetch.catalog.sync', payload.sync !== false);
-
-  const collection = plan.collection ?? '';
-  const catalogId = generateCatalogId();
-  const startedAtMs = Date.now();
-  const createdAt = new Date(startedAtMs).toISOString();
-
-  const currentEntry: StoredCatalogRun = {
+  const now = new Date().toISOString();
+  const run: Run = {
     userId: ownerKey,
     summary: {
       ok: true,
-      ...(isPrivateCatalog ? { visibility: 'private' as const } : {}),
-      catalogId,
+      ...(isPrivateRequestPayload(payload, ownerKey) ? { visibility: 'private' as const } : {}),
+      catalogId: `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       status: 'running',
       platform: plan.initialPlatform,
       origin: plan.origin,
-      ...(collection ? { collection } : {}),
+      ...(plan.collection ? { collection: plan.collection } : {}),
       ...(plan.country ? { country: plan.country } : {}),
       ...(plan.fields === 'lean' ? { fields: 'lean' } : {}),
       products: 0,
@@ -1124,66 +423,53 @@ export async function executeCatalogCall(params: {
       pagesRead: 0,
       pauseMs: plan.effectivePauseMs,
       durationMs: 0,
-      createdAt,
-      updatedAt: createdAt,
+      createdAt: now,
+      updatedAt: now,
     },
-    hashes: { products: {}, variants: {} },
-    hashesBytes: 64,
-    records: [],
-    retainedBytes: 0,
   };
-  await persistCatalogRun(env, currentEntry);
 
-  const runPull = async (pullTracer?: RequestTracer | TraceContext): Promise<CatalogStatusSummary> => {
-    const resolvedPullTracer = getActiveRequestTracer(pullTracer);
+  const pull = async (pullTracer?: RequestTracer | TraceContext): Promise<void> => {
     try {
       const { sync: _sync, catalogId: _id, catalogJobId: _jobId, ...forNode } = payload; // a node answers once, when done
       const answer = await askNode({ path: '/v1/catalog', payload: forNode, userId: ownerKey, source: params.source ?? 'catalog' });
-      await keepNodeRun(env, currentEntry, answer, isPrivateCatalog);
-      const { summary } = currentEntry;
-      resolvedPullTracer?.setAttribute('edgefetch.adapter_id', summary.platform);
-      resolvedPullTracer?.setAttribute('edgefetch.catalog.status', summary.status);
-      resolvedPullTracer?.setAttribute('edgefetch.catalog.pages_read', summary.pagesRead);
-      resolvedPullTracer?.setAttribute('edgefetch.catalog.products', summary.products);
-      return summary;
+      await keepAnswer(env, run, answer);
+      const span = getActiveRequestTracer(pullTracer);
+      span?.setAttribute('edgefetch.adapter_id', run.summary.platform);
+      span?.setAttribute('edgefetch.catalog.status', run.summary.status);
+      span?.setAttribute('edgefetch.catalog.pages_read', run.summary.pagesRead);
+      span?.setAttribute('edgefetch.catalog.products', run.summary.products);
     } finally {
-      releaseConcurrencySlot();
+      ACTIVE.delete(slot);
     }
   };
 
-  if (wantAsync) {
-    const runWithTrace = () => {
-      const execPull = () =>
-        activeTracer
-          ? activeTracer.withSpan(
-              'edgefetch.catalog.run',
-              { kind: 1, attributes: { 'edgefetch.adapter_id': plan.initialPlatform, 'edgefetch.catalog.sync': false } },
-              (_runSpan, runTracer) => runPull(runTracer),
-            )
-          : runPull();
-      return execPull().finally(async () => {
-        if (activeTracer && env) {
-          const otelEnv = env as OtelEnvConfig & { SAFE_FETCH?: typeof fetch; SAFE_PUBLIC_FETCH?: typeof fetch };
-          const resolvedDevTel =
-            typeof params.devTelemetrySetting === 'function'
-              ? await Promise.resolve(params.devTelemetrySetting()).catch(() => null)
-              : params.devTelemetrySetting;
-          const nativeSpanSink = cloudflareNativeSpanSink(env as { EDGEFETCH_CF_NATIVE_SPANS?: string });
-          await activeTracer
-            .flush({
-              env: otelEnv,
-              devTelemetrySetting: resolvedDevTel,
-              ...(otelEnv.SAFE_FETCH ? { fetchFn: otelEnv.SAFE_FETCH } : {}),
-              ...(nativeSpanSink ? { nativeSpanSink } : {}),
-            })
-            .catch(() => false);
-        }
-      });
-    };
-    params.ctx!.waitUntil!(runWithTrace());
-    return { status: 202, body: { ...currentEntry.summary } };
+  await saveRun(env, run);
+  if (!waitUntil) {
+    await (tracer ? tracer.run(() => pull(tracer)) : pull());
+    return { status: 200, body: { ...run.summary } };
   }
+  const started = { ...run.summary };
+  const attributes = { 'edgefetch.adapter_id': plan.initialPlatform, 'edgefetch.catalog.sync': false };
+  const traced = tracer ? tracer.withSpan('edgefetch.catalog.run', { kind: 1, attributes }, (_span, runTracer) => pull(runTracer)) : pull();
+  waitUntil(traced.finally(() => sendSpans(env, tracer)));
+  return { status: 202, body: started };
+}
 
-  const completedSummary = await (activeTracer ? activeTracer.run(() => runPull(activeTracer)) : runPull());
-  return { status: 200, body: { ...completedSummary } };
+/** Sends the spans of a run that went on after its request was answered. */
+async function sendSpans(env: Env | undefined, tracer: RequestTracer | null): Promise<void> {
+  if (!tracer || !env) return;
+  const otelEnv = env as OtelEnvConfig & { SAFE_FETCH?: typeof fetch };
+  const nativeSpanSink = cloudflareNativeSpanSink(env as { EDGEFETCH_CF_NATIVE_SPANS?: string });
+  await tracer
+    .flush({
+      env: otelEnv,
+      ...(otelEnv.SAFE_FETCH ? { fetchFn: otelEnv.SAFE_FETCH } : {}),
+      ...(nativeSpanSink ? { nativeSpanSink } : {}),
+    })
+    .catch(() => false);
+}
+
+export function resetCatalogStateForTests(): void {
+  RUNS.clear();
+  ACTIVE.clear();
 }

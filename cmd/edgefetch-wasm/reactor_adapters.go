@@ -25,22 +25,16 @@ func handleAdapterRPC(op string, payload json.RawMessage) (any, bool, error) {
 		Category string `json:"category"`
 		URL      string `json:"url"`
 	}
-	switch op {
-	case "list_adapters", "adapter_ids", "keyed_api_for_page":
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-	default:
+	if op != "list_adapters" && op != "keyed_api_for_page" {
 		return nil, false, nil
 	}
-	switch op {
-	case "list_adapters":
-		return map[string]any{"adapters": extract.ListAdapters(p.Category)}, true, nil
-	case "adapter_ids":
-		return map[string]any{"ids": extract.AdapterIDs()}, true, nil
-	default:
-		return map[string]any{"api": keyedAPIForPage(p.URL)}, true, nil
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, true, err
 	}
+	if op == "list_adapters" {
+		return map[string]any{"adapters": extract.ListAdapters(p.Category)}, true, nil
+	}
+	return map[string]any{"api": keyedAPIForPage(p.URL)}, true, nil
 }
 
 // keyedAPIForPage returns nil for a page whose adapter needs no key. Job boards have public APIs.

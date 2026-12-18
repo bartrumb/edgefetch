@@ -30,10 +30,7 @@ import {
 import { callCoreWasm } from '../src/wasm-bridge.ts';
 import { completeDownstreamMcpOAuthCallback, probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
 import { sanitizeSecretHeadersInput, sealVaultCredentials, type PendingMcpOAuthStateRow } from '../src/mcp-vault.ts';
-import {
-  RequestTracer,
-  isNonSuppressibleAuditSpanName,
-} from '../src/otel.ts';
+import { RequestTracer, isNonSuppressibleAuditSpanName } from '../src/otel.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryMcpVaultStore } from './support/stores.ts';

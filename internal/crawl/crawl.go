@@ -1634,35 +1634,8 @@ func isPermanentFetchError(err error) bool {
 
 const maxCuratedResponseHeaderBytes = 512
 
-var safeResponseHeaderAllowlist = []string{
-	"server",
-	"powered-by",
-	"x-powered-by",
-	"x-generator",
-	"x-shopid",
-	"x-shopify-stage",
-	"x-wix-request-id",
-	"x-drupal-cache",
-	"x-drupal-dynamic-cache",
-	"x-nextjs-cache",
-	"x-remix-response",
-	"x-vercel-id",
-	"x-nf-request-id",
-	"x-github-request-id",
-	"x-hs-hub-id",
-	"x-typo3-parsetime",
-	"cf-ray",
-	"cf-cache-status",
-	"cf-mitigated",
-	"via",
-	"vary",
-	"link",
-	"x-robots-tag",
-	"content-signal",
-	"x-markdown-tokens",
-	"cache-control",
-	"content-language",
-}
+// safeResponseHeaderAllowlist is the one list of origin headers a node reports (extract.SafeResponseHeaderAllowlist).
+var safeResponseHeaderAllowlist = extract.SafeResponseHeaderAllowlist
 
 // CartCurrencyHeader carries the ISO currency a storefront priced the response in, taken from Shopify's
 // `Set-Cookie: cart_currency=XXX`. Only that 3-letter code leaves the node; cookies themselves are never forwarded.

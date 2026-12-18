@@ -6,6 +6,7 @@ import { callCoreWasm } from './wasm-bridge';
 
 export const FRAMEWORK_DETECT_WINDOW_CHARS = 65_536;
 
+/** Go's `SafeResponseHeaderAllowlist` plus `CartCurrencyHeader`; test/safe-response-headers.test.ts keeps them equal. */
 export const SAFE_RESPONSE_HEADER_ALLOWLIST: readonly string[] = [
   'server',
   'powered-by',
@@ -33,6 +34,9 @@ export const SAFE_RESPONSE_HEADER_ALLOWLIST: readonly string[] = [
   'content-signal',
   'x-markdown-tokens',
   'cache-control',
+  'content-language',
+  // Added by the node (Go extract.CartCurrencyHeader): the currency a storefront priced this response in.
+  'x-edgefetch-cart-currency',
 ] as const;
 
 export interface BrowserFrameworkGlobals {

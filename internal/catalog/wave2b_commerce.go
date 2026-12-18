@@ -51,11 +51,6 @@ func FormatWave2bCommerceMode(mode, rawJSON, origURL string) *TwinFormattedDoc {
 	}
 }
 
-// FormatSpreeSolidusJSON delegates Spree/Solidus JSON:API formatting to the pure-data `spree-solidus` dslV2 manifest.
-func FormatSpreeSolidusJSON(rawJSON, origURL string) *TwinFormattedDoc {
-	return formatCommerceViaAdapterDSLV2("spree-solidus", rawJSON, origURL)
-}
-
 // FormatPrestaShopQuickviewJSON delegates PrestaShop quickview JSON formatting to the pure-data `prestashop` dslV2 manifest.
 func FormatPrestaShopQuickviewJSON(rawJSON, origURL string) *TwinFormattedDoc {
 	return formatCommerceViaAdapterDSLV2("prestashop", rawJSON, origURL)

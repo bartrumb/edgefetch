@@ -38,11 +38,6 @@ var defaultURLSlugStopSet = func() map[string]bool {
 
 var urlSlugExtensions = []string{".html", ".htm", ".json", ".xml"}
 
-// DefaultURLSlugStopWords returns the built-in URL path stop-words in documentation order.
-func DefaultURLSlugStopWords() []string {
-	return append([]string(nil), defaultURLSlugStopWords...)
-}
-
 // ValidateURLSlugTitleStep checks a `urlSlugTitle` step's options and returns "" when valid.
 // Mirrored by validateUrlSlugTitleStepV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateURLSlugTitleStep(st StepSpec) string {

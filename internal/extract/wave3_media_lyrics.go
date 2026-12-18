@@ -160,23 +160,6 @@ func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 	return nil
 }
 
-// RunWave3MediaLyricsHTMLMode executes a Category R HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3MediaLyricsHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, wave3MediaDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3MediaLyricsJSONDoc formats a Category R JSON twin payload into DeclarativeFormattedDoc.
 func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3MediaLyricsJSONMode(mode) || len(raw) == 0 || len(raw) > wave3MediaMaxJSONBytes {
@@ -267,19 +250,6 @@ func FormatWave3MediaLyricsTextDoc(mode, rawBody string, params map[string]strin
 	}
 	// DSL v2 batch 36: imdb-datasets TSV twin route runs on pure-data dslV2 (`source.delimited` raw TSV mode).
 	return formatAdapterDSLV2DelimitedRouteParams("imdb-datasets", rawBody, origURL, params)
-}
-
-// FormatWave3MediaLyricsTextMode formats a Category R text payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3MediaLyricsTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3MediaLyricsTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────

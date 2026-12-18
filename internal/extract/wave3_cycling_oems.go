@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
 	"net/url"
 	"strings"
 )
@@ -78,21 +77,4 @@ func Wave3CyclingOEMsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
-}
-
-// RunWave3CyclingOEMsHTMLMode executes a Category O2 HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3CyclingOEMsHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3CyclingOEMsRunHTML(mode, rawHTML, baseURL, wave3CyclingDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }

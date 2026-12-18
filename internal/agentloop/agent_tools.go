@@ -496,24 +496,6 @@ func SanitizeRemoteToolSchemaJSON(rawNode json.RawMessage, depth int) map[string
 	return sanitizeRemoteSchemaMap(src, rawFields, depth)
 }
 
-// SanitizeRemoteToolSchemaForLLM sanitizes an in-memory remote tool parameter schema map.
-func SanitizeRemoteToolSchemaForLLM(rawNode any, depth int) map[string]any {
-	if depth > 5 || rawNode == nil {
-		if depth == 0 {
-			return map[string]any{"type": "object", "properties": map[string]any{}}
-		}
-		return map[string]any{}
-	}
-	b, err := json.Marshal(rawNode)
-	if err != nil {
-		if depth == 0 {
-			return map[string]any{"type": "object", "properties": map[string]any{}}
-		}
-		return map[string]any{}
-	}
-	return SanitizeRemoteToolSchemaJSON(b, depth)
-}
-
 func sanitizeRemoteSchemaMap(src map[string]any, rawFields map[string]json.RawMessage, depth int) map[string]any {
 	out := map[string]any{}
 

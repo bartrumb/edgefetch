@@ -1012,11 +1012,6 @@ func lookupPubchemTocField(obj map[string]any, targetHeading string, depth int) 
 
 // ── Stage 2.6: Bounded Collection Operators (`maxItems <= 2000`, `maxGroups <= 50`) ─────────────
 
-// SelectPreferWhere narrows an array value to the best matching element (`#13`).
-func SelectPreferWhere(arr []any, pw *PreferWhereSpec) any {
-	return SelectPreferWhereWithVars(arr, pw, nil)
-}
-
 var emptyNonNilConditionScope any = struct{}{}
 
 // SelectPreferWhereWithVars narrows an array value to the first element matching `pw.When` or `pw.Path == pw.Equals`,
@@ -1320,10 +1315,6 @@ func sortKeyRawValue(it map[string]any, sk SortKeySpec) any {
 
 func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 	return ApplySortWithOptions(items, keys, nil, nil)
-}
-
-func ApplySortWithLookup(items []map[string]any, keys []SortKeySpec, varLookup func(string) string) []map[string]any {
-	return ApplySortWithOptions(items, keys, varLookup, nil)
 }
 
 func ApplySortWithOptions(items []map[string]any, keys []SortKeySpec, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {

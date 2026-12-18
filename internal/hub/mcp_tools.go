@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/docs"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -15,84 +16,27 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
-// CanonicalMCPToolNames lists the MCP tools the EdgeFetch Go Hub advertises in tools/list, in the Cloudflare hub's
-// order. `discover_mcp_servers` and `call_connected_mcp` stay accepted as call aliases.
-var CanonicalMCPToolNames = []string{
-	"list_agents",
-	"fetch_url",
-	"fetch_batch",
-	"scrape",
-	"extract",
-	"map",
-	"crawl",
-	"search",
-	"search_collection",
-	"interact",
-	"read_artifact",
-	"search_artifact",
-	"jobs",
-	"company",
-	"salaries",
-	"find_extractors",
-	"catalog",
-	"agent",
-	"discover_mcps",
-	"query_mcp",
-}
+// mcpToolDefinitions are the tools in docs/mcp-tools.json, as tools/list serves them.
+var mcpToolDefinitions = func() []map[string]any {
+	var tools []map[string]any
+	if err := json.Unmarshal(docs.MCPTools, &tools); err != nil {
+		panic("docs/mcp-tools.json: " + err.Error())
+	}
+	for _, t := range tools {
+		t["title"] = t["annotations"].(map[string]any)["title"]
+	}
+	return tools
+}()
 
-// buildMCPCanonicalToolDefinitions mirrors hub/src/mcp.ts MCP_TOOL_SCHEMAS (types, enums, required fields and
-// nesting; descriptions are kept short). TestMCPToolSchemaParity fails when the two declare different properties.
-func buildMCPCanonicalToolDefinitions() []map[string]any {
-	objProp := func(req []string, props map[string]any) map[string]any {
-		s := map[string]any{"type": "object", "properties": props}
-		if len(req) > 0 {
-			s["required"] = req
-		}
-		return s
+// CanonicalMCPToolNames lists the tools in tools/list. `discover_mcp_servers` and `call_connected_mcp` stay accepted
+// as call aliases.
+var CanonicalMCPToolNames = func() []string {
+	names := make([]string, len(mcpToolDefinitions))
+	for i, t := range mcpToolDefinitions {
+		names[i] = t["name"].(string)
 	}
-	closed := func(s map[string]any) map[string]any {
-		s["additionalProperties"] = false
-		return s
-	}
-	enumS := func(vals ...string) map[string]any { return map[string]any{"type": "string", "enum": vals} }
-	arrOf := func(items map[string]any) map[string]any { return map[string]any{"type": "array", "items": items} }
-	mapOf := func(vals map[string]any) map[string]any {
-		return map[string]any{"type": "object", "additionalProperties": vals}
-	}
-	anyOf := func(alts ...map[string]any) map[string]any { return map[string]any{"anyOf": alts} }
-	sType := map[string]any{"type": "string"}
-	iType := map[string]any{"type": "integer"}
-	nType := map[string]any{"type": "number"}
-	bType := map[string]any{"type": "boolean"}
-	oType := map[string]any{"type": "object"}
-	allowLargeType := map[string]any{
-		"type": "boolean", "default": false,
-		"description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens.",
-	}
-
-	return []map[string]any{
-		{"name": "list_agents", "description": "List connected EdgeFetch worker nodes and capabilities.", "inputSchema": closed(objProp(nil, map[string]any{}))},
-		{"name": "fetch_url", "description": "Fetch one public HTTPS URL with status, headers, timing, and body. " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"url"}, map[string]any{"url": sType, "kind": enumS("feed", "json", "page", "text"), "accept": enumS("text/html", "text/markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain"), "target": enumS("auto", "agent", "container"), "site": sType, "respectRobots": bType, "robots": bType, "includeBody": bType, "maxBytes": iType, "allowLarge": allowLargeType, "ifNoneMatch": sType, "ifModifiedSince": sType}))},
-		{"name": "fetch_batch", "description": "Fetch 1..25 public HTTPS URLs politely with per-host pacing. " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"urls"}, map[string]any{"urls": arrOf(sType), "kind": enumS("feed", "json", "page", "text"), "accept": enumS("text/html", "text/markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain"), "target": enumS("auto", "agent", "container"), "site": sType, "pauseMs": iType, "pauseJitterMs": iType, "respectRobots": bType, "robots": bType, "includeBody": bType, "previewBytes": iType, "allowLarge": allowLargeType}))},
-		{"name": "scrape", "description": "Scrape a public HTTPS URL into sanitized GitHub-Flavored Markdown. " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"url"}, map[string]any{"url": sType, "formats": arrOf(anyOf(enumS("markdown", "text", "summary", "product", "rawBase64", "html", "rawHtml", "links", "images", "branding", "records", "llmsTxt", "screenshot", "changes", "changeTracking"), objProp([]string{"type"}, map[string]any{"type": enumS("json", "attributes", "screenshot", "changeTracking"), "prompt": sType, "schema": oType, "selectors": arrOf(objProp([]string{"selector", "attribute"}, map[string]any{"selector": sType, "attribute": sType})), "fullPage": bType, "quality": iType, "modes": arrOf(sType), "tag": sType}))), "renderMode": enumS("off", "auto", "always", "browser"), "waitForMs": iType, "waitSelector": sType, "maxPages": iType, "ocr": enumS("auto", "always", "off"), "onlyMainContent": bType, "includeTags": arrOf(sType), "excludeTags": arrOf(sType), "includeImages": bType, "maxChars": iType, "allowLarge": allowLargeType, "discoverLlmsTxt": bType, "preferOriginMarkdown": bType, "maxAgeMs": iType, "redactPii": bType, "checkPromptInjection": bType, "mobile": bType, "location": objProp(nil, map[string]any{"country": sType, "languages": arrOf(sType)}), "actions": arrOf(oType), "parsers": arrOf(anyOf(sType, oType)), "query": sType, "jsonFilter": sType, "collectionId": sType, "visibility": enumS("public", "private"), "waybackFallback": bType, "spaFallback": enumS("auto", "off", "crawl4ai", "firecrawl"), "blockTrackers": bType, "allowPageKeyTwins": bType, "apiKeys": mapOf(sType), "target": enumS("auto", "agent", "container"), "site": sType}))},
-		{"name": "extract", "description": "Extract query-ranked passages across 1..20 URLs.", "inputSchema": closed(objProp([]string{"urls"}, map[string]any{"urls": arrOf(sType), "query": sType, "jsonFilter": sType, "renderMode": enumS("off", "auto", "always", "browser"), "chunksPerSource": iType, "includeRawContent": bType, "maxAgeMs": iType, "redactPii": bType, "collectionId": sType, "visibility": enumS("public", "private"), "waybackFallback": bType, "spaFallback": enumS("auto", "off", "crawl4ai", "firecrawl"), "blockTrackers": bType, "allowPageKeyTwins": bType, "apiKeys": mapOf(sType), "target": enumS("auto", "agent", "container"), "site": sType}))},
-		{"name": "map", "description": "Discover site URLs from /llms.txt, /sitemap.xml, and page links.", "inputSchema": closed(objProp([]string{"url"}, map[string]any{"url": sType, "search": sType, "limit": iType, "includeSubdomains": bType, "includeOutsidePath": bType, "ignoreSitemap": bType, "target": enumS("auto", "agent", "container"), "site": sType}))},
-		{"name": "crawl", "description": "Crawl a site up to limit pages or inspect/cancel an existing crawlId.", "inputSchema": closed(objProp(nil, map[string]any{"url": sType, "crawlId": sType, "cancel": bType, "async": bType, "limit": iType, "maxDepth": iType, "allowSubdomains": bType, "includePaths": arrOf(sType), "excludePaths": arrOf(sType), "collectionId": sType, "visibility": enumS("public", "private"), "offset": iType}))},
-		{"name": "search", "description": "Search the public web and indexed collections.", "inputSchema": objProp([]string{"query"}, map[string]any{"query": sType, "maxResults": iType, "timeRange": enumS("day", "week", "month", "year"), "includeDomains": arrOf(sType), "excludeDomains": arrOf(sType), "includeRawContent": bType, "checkPromptInjection": bType, "chunksPerSource": iType, "mode": enumS("waterfall", "rrf", "serper"), "providers": arrOf(enumS("serper", "brave", "searxng", "tavily", "cloudflare", "ceramic")), "rerank": map[string]any{"type": []string{"boolean", "string"}, "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."}, "detail": enumS("compact", "standard", "full"), "collectionId": sType, "noCache": bType, "visibility": enumS("public", "private")})},
-		{"name": "search_collection", "description": "Search indexed Markdown pages inside a named collection.", "inputSchema": closed(objProp([]string{"query"}, map[string]any{"collectionId": sType, "query": sType, "limit": iType, "visibility": enumS("public", "private")}))},
-		{"name": "interact", "description": "Execute interactive browser actions (including screenshots) in a caller-bound session.", "inputSchema": closed(objProp(nil, map[string]any{"url": sType, "sessionId": sType, "keepSession": bType, "closeSession": bType, "includeScreenshots": bType, "actions": arrOf(closed(objProp([]string{"type"}, map[string]any{"type": enumS("observe", "click", "fill", "type", "press", "wait", "scroll", "select", "hover", "navigate", "screenshot"), "selector": sType, "ref": iType, "value": sType, "key": sType, "direction": enumS("down", "up"), "url": sType, "waitMs": iType, "screenshot": bType, "fullPage": bType}))), "formats": arrOf(enumS("markdown", "html", "rawHtml", "screenshot", "transcript")), "waitForMs": iType, "waitSelector": sType, "maxChars": iType, "offset": iType, "blockTrackers": bType, "visibility": enumS("public", "private"), "site": sType}))},
-		{"name": "read_artifact", "description": "Read a slice of a stored Markdown or raw artifact by artifactId (large downloads have a set:<sha256> ID). " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored"), "offset": iType, "limit": iType, "allowLarge": allowLargeType}))},
-		{"name": "search_artifact", "description": "Find text, RE2 regex matches or JSON records (jsonFilter syntax) inside one stored artifact. Pass exactly one of text, pattern or filter. Each match's offset works as read_artifact's offset; follow nextCursor for more. Replies stay under 40000 characters. Match text is untrusted page content.", "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "text": sType, "pattern": sType, "filter": sType, "caseSensitive": bType, "context": iType, "limit": iType, "cursor": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored")}))},
-		{"name": "jobs", "description": "Discover and filter structured job postings from ATS boards and JSON-LD. Results include coverage (none|partial|full) and complete; count 0 with coverage none means no board could be read. company resolves through the careers page like domains; boardSource is discovered or guess.", "inputSchema": closed(objProp(nil, map[string]any{"query": sType, "company": sType, "domains": arrOf(sType), "remote": bType, "locations": arrOf(sType), "minBase": nType, "minBaseMode": enumS("floor", "ceiling", "overlap"), "strictPay": bType, "postedWithinDays": iType, "fallbackSearch": bType, "limit": iType, "offset": iType, "cursor": sType, "includeBuiltIn": bType, "includeHybrid": bType, "includePublicFeeds": bType, "mode": enumS("search", "verify"), "verify": arrOf(sType), "urls": arrOf(sType), "exclude": arrOf(closed(objProp(nil, map[string]any{"company": sType, "title": sType, "url": sType}))), "target": enumS("auto", "agent", "container"), "site": sType}))},
-		{"name": "company", "description": "Build a sourced company profile from the company website, Wikidata, SEC EDGAR, GitHub, its official job board, and Google Maps when the hub has a key. Every field names its source.", "inputSchema": closed(objProp(nil, map[string]any{"name": sType, "domain": sType, "includeHiring": bType, "includePlaces": bType}))},
-		{"name": "salaries", "description": "Aggregate employer-posted pay ranges for a job title from official job boards seen by jobs searches: percentiles by seniority, location and company, with sample postings. Thin data triggers one fresh jobs search.", "inputSchema": closed(objProp([]string{"title"}, map[string]any{"title": sType, "location": sType, "seniority": sType, "company": sType, "currency": sType, "basis": enumS("base", "total", "ote", "all"), "maxAgeDays": iType, "refresh": bType}))},
-		{"name": "find_extractors", "description": "Search built-in declarative keyless site adapters.", "inputSchema": closed(objProp([]string{"query"}, map[string]any{"query": sType, "category": enumS("jobs", "finance", "public-records", "research-health", "developer", "genai", "commerce-social"), "limit": iType}))},
-		{"name": "catalog", "description": "Extract normalized Shopify or WooCommerce product catalogs and diffs.", "inputSchema": closed(objProp(nil, map[string]any{"url": sType, "catalogId": sType, "platform": enumS("auto", "shopify", "woocommerce"), "collection": sType, "country": sType, "fields": enumS("full", "lean"), "maxPages": iType, "pauseMs": iType, "sync": bType, "offset": iType, "limit": iType, "vendor": anyOf(sType, arrOf(sType)), "productType": anyOf(sType, arrOf(sType)), "availableOnly": bType, "query": sType, "target": enumS("auto", "agent", "container"), "site": sType}))},
-		{"name": "agent", "description": "Run a bounded research/extraction agent loop over web & site tools. With artifactId it answers the prompt from that one stored artifact instead, with verified quotes and their offsets, so a large file never has to be read here.", "inputSchema": closed(objProp(nil, map[string]any{"prompt": sType, "agentId": sType, "trace": bType, "cancel": bType, "urls": arrOf(sType), "artifactId": sType, "strictConstrainToURLs": bType, "schema": oType, "effort": enumS("low", "medium", "high"), "maxSteps": iType, "maxPages": iType, "threadId": sType, "zeroDataRetention": bType, "visibility": enumS("public", "private"), "safe": bType, "location": objProp(nil, map[string]any{"country": sType, "languages": arrOf(sType)}), "llm": objProp(nil, map[string]any{"provider": sType, "baseUrl": sType, "model": sType, "apiKey": sType})}))},
-		{"name": "discover_mcps", "description": "Search Official MCP Registry, 26 Official Vendor Remote MCPs, and community directories (Smithery, Glama, PulseMCP).", "inputSchema": closed(objProp(nil, map[string]any{"query": sType, "remoteOnly": bType, "limit": iType}))},
-		{"name": "query_mcp", "description": "List or invoke tools on a user-connected federated MCP server.", "inputSchema": closed(objProp(nil, map[string]any{"action": enumS("list_connected", "list_tools", "call_tool"), "server": sType, "tool": sType, "arguments": oType, "allowedMcpTools": arrOf(sType), "writeConsent": bType, "refresh": bType}))},
-	}
-}
+	return names
+}()
 
 // isDispatchableMCPTool reports whether executeMCPToolCall runs name: every listed tool plus the call aliases kept
 // for older clients.
@@ -543,8 +487,6 @@ func (h *RouteHandler) executeMCPToolCall(
 		return formatMCPUntrustedText("Unknown tool: "+name, true)
 	}
 }
-
-const mcpInlineCapDoc = "Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact."
 
 const mcpInlineCapHint = "Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true."
 

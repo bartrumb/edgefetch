@@ -158,7 +158,7 @@ Started 2026-12-01. The plan said to rerun the existing hub suites with the swit
 | Batch scrape | `202`, `status: scraping`, a status URL on the hub's public origin | finishes inline (`200`, `completed`); status URL on `relay.invalid` | open; the status URL needs the hub's origin forwarded (phase 3 covers batch status) |
 | Search with no provider configured | `503 search_backend_unavailable` (was `search_providers_not_configured`) | `200 ok` | **fixed**: the node keeps no collection index (`NoLocalCollections`; collections live on the hub), so the shared search plan answers `503` as on the hub, and the Go routes pass the error body through (`/v1`, `/v2`, Tavily). Web search no longer needs a collection index to work at all |
 | MCP tools | does not list `read_artifact`, `search_artifact` and `search_collection` when storage is off | lists them | **fixed**: `company` and `salaries` now run in Go (`internal/company/build.go`, `internal/hub/routes_company.go`), and `TestMCPToolSchemaParity` holds every Go tool's input properties to `MCP_TOOL_SCHEMAS`. The three extra tools stay pinned: the corpus runs the Cloudflare hub without storage |
-| OpenAPI | full operation list | 37 operations missing, including `POST /v1/extract`, `/v1/crawl`, `/v1/batch/scrape` and `/v2/search` | open |
+| OpenAPI | full operation list | leaves out `/v1/mcp/catalog` and `/v1/mcp/shared`, which only the Cloudflare hub serves | **fixed**: both hubs serve `docs/openapi.json` and `docs/mcp-tools.json`, and a test checks that the Go hub serves every operation it describes |
 
 Also seen: the node fetches `/llms.txt` and `/.well-known/llms.txt` on every scrape; the Cloudflare hub does not. The corpus does not pin request counts yet.
 

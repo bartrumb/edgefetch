@@ -38,7 +38,6 @@ export const LOCKSTEP_FILES = [
   'hub/package.json',
   'hub/src/dev-telemetry.ts',
   'hub/src/mcp-federation.ts',
-  'hub/src/openapi.ts',
   'hub/src/otel.ts',
   'hub/src/storage.ts',
   'hub/src/update-check.ts',

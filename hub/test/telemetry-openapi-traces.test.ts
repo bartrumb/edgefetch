@@ -4828,11 +4828,6 @@ test('Job-Hunt-Kit Parity Retest (Items Aâ€“E) & Clean-Room Security Audit (F1â€
 
 // v2.8.44 live-bench finding #8: the OpenAPI description hard-coded "49+ keyless site adapters" long after the
 // manifest bundle grew past 400. The count must come from the generated manifest bundle.
-test('OpenAPI adapter counts are derived from compiled.json, never a stale hard-coded "49+"', () => {
-  const manifests = (compiledBundleJson as { manifests: Array<{ auth_mode?: string }> }).manifests;
-  const keyless = manifests.filter((m) => m.auth_mode !== 'key').length;
-  assert.ok(keyless > 49, `expected far more than 49 keyless adapters, got ${keyless}`);
-  const specText = JSON.stringify(buildOpenApiSpec({ origin: 'https://edgefetch.dev', version: '0.0.0' }));
-  assert.equal(specText.includes('49+'), false, 'OpenAPI spec still contains a hard-coded "49+" adapter count');
-  assert.ok(specText.includes(`${keyless} keyless site adapters`), `OpenAPI spec must cite ${keyless} keyless site adapters`);
+test('the API description states no adapter count, which would go stale', () => {
+  assert.doesNotMatch(JSON.stringify(buildOpenApiSpec()), /\d+\+? (?:built-in )?keyless site adapters/);
 });

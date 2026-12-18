@@ -5,7 +5,7 @@
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
     "version": "2.9.3",
-    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 422 keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
+    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
       "url": "https://edgefetch.dev"
@@ -361,7 +361,7 @@
         ],
         "operationId": "listExtractors",
         "summary": "List built-in keyless site and API adapters",
-        "description": "Lists EdgeFetch’s 422 built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).",
+        "description": "Lists EdgeFetch’s built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).",
         "security": [
           {
             "bearerAuth": []
@@ -3004,7 +3004,7 @@
         ],
         "operationId": "runAgent",
         "summary": "Run autonomous multi-step web research and structured JSON extraction",
-        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 422 keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention. With `artifactId` it answers `prompt` from that one stored artifact only and adds `citations` (`quote`, `offset`, `line`), `citationsDropped`, `artifactChars` and `outputTokens`.",
+        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across the keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention. With `artifactId` it answers `prompt` from that one stored artifact only and adds `citations` (`quote`, `offset`, `line`), `citationsDropped`, `artifactChars` and `outputTokens`.",
         "security": [
           {
             "bearerAuth": []
@@ -5515,7 +5515,7 @@
           "includePlaces": {
             "type": "boolean",
             "default": true,
-            "description": "Include Google Maps place details when a Google Maps MCP server is connected."
+            "description": "Include Google Maps place details when Google Maps is connected."
           }
         },
         "additionalProperties": false
@@ -8642,7 +8642,7 @@
       },
       "McpTool_CompanyInput": {
         "title": "Company Profile (Sourced) (MCP company)",
-        "description": "Builds a sourced company profile from official and public sources: the company website (schema.org Organization, socials), Wikidata (founded, HQ, industry, employees, ticker), SEC EDGAR (legal name, SIC, latest annual revenue), GitHub, its official ATS job board (open roles, locations), and Google Maps place details when a Google Maps MCP is connected. Every field carries its source.",
+        "description": "Builds a sourced company profile from official and public sources: the company website (schema.org Organization, socials), Wikidata (founded, HQ, industry, employees, ticker), SEC EDGAR (legal name, SIC, latest annual revenue), GitHub, its official ATS job board (open roles, locations), and Google Maps place details when Google Maps is connected. Every field carries its source.",
         "type": "object",
         "properties": {
           "name": {
@@ -8661,7 +8661,7 @@
           "includePlaces": {
             "type": "boolean",
             "default": true,
-            "description": "Include Google Maps place details when a Google Maps MCP server is connected."
+            "description": "Include Google Maps place details when Google Maps is connected."
           }
         },
         "additionalProperties": false

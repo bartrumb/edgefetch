@@ -43,7 +43,7 @@ const (
 	MaxNuxtDataDerefDepth  = 4
 )
 
-// readJSONLdNamed evaluates one P25 entry: every visited node whose `@type` contains a wanted type, in visit order.
+// readJSONLdNamed evaluates one entry: every visited node whose `@type` contains a wanted type, in visit order.
 // It returns an empty (non-nil) slice when nothing matches, so `lenOf` / `count` read 0.
 func readJSONLdNamed(body string, spec HTMLJSONLdSpec) []any {
 	capNodes := spec.MaxNodes
@@ -74,24 +74,6 @@ func readJSONLdNamed(body string, spec HTMLJSONLdSpec) []any {
 		}
 	}
 	return out
-}
-
-// readJSObject evaluates one P26 entry: the object from the first locator that yields one, else nil.
-func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
-	spec.AllowArray = false
-	obj, _ := readJSValue(body, spec).(map[string]any)
-	return obj
-}
-
-// readJSValue evaluates one P26 entry: a map[string]any (or []any when spec.AllowArray is true) from the first
-// locator that yields one, else nil.
-func readJSValue(body string, spec HTMLJSObjectSpec) any { return readJSValueWith(body, spec, nil) }
-
-func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) (string, bool)) any {
-	if spec.NextFlight {
-		body = nextFlightText(body)
-	}
-	return readJSValueIn(body, spec, jsLiteral)
 }
 
 // readJSValueIn is readJSValueWith for a caller that already joined the page's `nextFlight` stream.
@@ -402,7 +384,7 @@ func balancedDelimEnd(src string, open int, openCh, closeCh byte, maxBytes int) 
 	return -1
 }
 
-// ValidateHTMLScriptState holds the compile-time rules for P25 `jsonLd` and P26 `jsObjects` (mirrored in
+// ValidateHTMLScriptState holds the compile-time rules for `jsonLd` and `jsObjects` (mirrored in
 // hub/scripts/adapter-schema-and-docs.mjs). scope names the spec for error messages.
 func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 	if hs == nil {

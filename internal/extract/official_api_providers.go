@@ -45,11 +45,6 @@ func DataGovAdapterIDs() []string {
 	return out
 }
 
-// IsDataGovAdapterID reports whether id is a registered api.data.gov adapter ID.
-func IsDataGovAdapterID(id string) bool {
-	return dataGovAdapterIDSet[strings.TrimSpace(strings.ToLower(id))]
-}
-
 var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 	"api-data-gov": {
 		Provider:         "api-data-gov",
@@ -674,10 +669,10 @@ func ResolveOfficialAPIProviderSpecForURL(providerOrAdapter, targetURL string) O
 		out.DefaultInjection = &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "}
 		return out
 	}
-	return resolveWave3ProviderSpecForHostGo(base, host)
+	return resolveProviderSpecForHostGo(base, host)
 }
 
-func resolveWave3ProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) OfficialAPIKeyProviderSpec {
+func resolveProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) OfficialAPIKeyProviderSpec {
 	if base.Provider == "carrier-tracking-official" {
 		if host == "apis.usps.com" || host == "apis-tem.usps.com" {
 			return OfficialAPIKeyProviderSpec{

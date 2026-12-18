@@ -8,9 +8,9 @@ import (
 )
 
 // The recorded Qwen2.5-Coder model card has two fences that directly follow a paragraph line ("...the following
-// error:" then ``` and "...to enable YaRN:" then ```json). The fail-closed sanitizer (R11-S1/S3) trusts a fence only
-// after a blank line, so without the huggingface reader's `blankLineBeforeFences` option both came out as escaped
-// \`\`\` text with their code bodies treated as prose.
+// error:" then ``` and "...to enable YaRN:" then ```json). The fail-closed sanitizer trusts a fence only after a
+// blank line, so without the huggingface reader's `blankLineBeforeFences` option both came out as escaped \`\`\` text
+// with their code bodies treated as prose.
 func TestHuggingFaceCardFencesAfterParagraphsAreTrusted(t *testing.T) {
 	raw, err := os.ReadFile("adapters/genai/huggingface/fixtures/default.json")
 	if err != nil {

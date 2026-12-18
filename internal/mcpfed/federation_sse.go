@@ -382,7 +382,7 @@ type ScrapeMCPPlan struct {
 	ToolArguments    OrderedObject `json:"toolArguments,omitempty"`
 }
 
-// SelectScrapeMCPCandidate evaluates H1/S6 opt-in scrape routing rules and selects a permitted read-oriented URL tool.
+// SelectScrapeMCPCandidate evaluates opt-in scrape routing rules and selects a permitted read-oriented URL tool.
 func SelectScrapeMCPCandidate(
 	allRows []StoredMCPServerRow,
 	targetURL string,

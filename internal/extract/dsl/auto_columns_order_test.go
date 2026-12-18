@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-// TestAutoColumnsDocumentOrder covers `autoColumns.order: document` (DSL v2 batch 18): firstRowKeys keep the
-// first row's source key order, after `exclude`, first occurrence of a duplicate key only; a row that a filter or
-// sort moved still traces to its source element; a first row whose keys are all excluded runs the (sorted)
-// fallback; singleObjectPath reads the object's own order.
+// TestAutoColumnsDocumentOrder covers `autoColumns.order: document`: firstRowKeys keep the first row's source key
+// order, after `exclude`, first occurrence of a duplicate key only; a row that a filter or sort moved still traces to
+// its source element; a first row whose keys are all excluded runs the (sorted) fallback; singleObjectPath reads the
+// object's own order.
 func TestAutoColumnsDocumentOrder(t *testing.T) {
 	ex := `"exclude": {"prefixes": ["_", "geo_"], "keys": ["geometry"]}`
 	cases := []struct {
@@ -76,8 +76,8 @@ func TestAutoColumnsDocumentOrderSingleObject(t *testing.T) {
 	}
 }
 
-// TestAutoColumnsRecordLimit covers P11 `recordLimit` on an autoColumns table with `records` (DSL v2 batch 18):
-// every row up to `limit` renders and only the first recordLimit rows emit records.
+// TestAutoColumnsRecordLimit covers `recordLimit` on an autoColumns table with `records`: every row up to `limit`
+// renders and only the first recordLimit rows emit records.
 func TestAutoColumnsRecordLimit(t *testing.T) {
 	spec := autoColumnsSpec(t, `{"from": "firstRowKeys", "records": {"keys": "columns"}}`, `, "limit": 4, "recordLimit": 2`)
 	if msg := ValidateSectionRecordLimit(spec.Emit.Sections[0]); msg != "" {
@@ -96,8 +96,8 @@ func TestAutoColumnsRecordLimit(t *testing.T) {
 	}
 }
 
-// TestAutoColumnsRecordsKeepEmpty covers `autoColumns.records.keepEmpty` (DSL v2 batch 18): a rendered row with
-// no value still emits `{}`, so records stay aligned with the table rows (and count toward recordLimit).
+// TestAutoColumnsRecordsKeepEmpty covers `autoColumns.records.keepEmpty`: a rendered row with no value still emits
+// `{}`, so records stay aligned with the table rows (and count toward recordLimit).
 func TestAutoColumnsRecordsKeepEmpty(t *testing.T) {
 	body := `{"rows": [{"a": 1}, {"a": null}, {"a": {"o": 1}}, {"a": 4}]}`
 	plain := runAutoColumns(t, autoColumnsSpec(t, `{"from": "firstRowKeys", "records": {"keys": "columns"}}`, ""), body)

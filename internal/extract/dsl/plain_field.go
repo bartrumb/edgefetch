@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// MaxPlainFieldChars caps the P29 `plainField` step's maxChars.
+// MaxPlainFieldChars caps the `plainField` step's maxChars.
 const MaxPlainFieldChars = 32_000
 
 var (
@@ -145,7 +145,7 @@ func evalEscapeMarkdownPlainField(in string, maxChars int) string {
 	return s
 }
 
-// evalPlainFieldStep runs the P29 `plainField` step: SanitizerHooks.SanitizePlainField when wired, else the DSL's
+// evalPlainFieldStep runs the `plainField` step: SanitizerHooks.SanitizePlainField when wired, else the DSL's
 // own tag strip + entity decode + whitespace collapse, capped at maxChars runes.
 func evalPlainFieldStep(in string, maxChars int, hooks *SanitizerHooks) string {
 	if strings.TrimSpace(in) == "" {
@@ -164,7 +164,7 @@ func evalPlainFieldStep(in string, maxChars int, hooks *SanitizerHooks) string {
 	return s
 }
 
-// ValidateTextSanitizeStep checks the P29 step options and returns "" or a short reason.
+// ValidateTextSanitizeStep checks the step options and returns "" or a short reason.
 func ValidateTextSanitizeStep(st StepSpec) string {
 	if st.NoImages && st.Op != "htmlToMd" {
 		return "noImages applies only to op htmlToMd"
@@ -189,7 +189,7 @@ func ValidateTextSanitizeStep(st StepSpec) string {
 	return ""
 }
 
-// ValidateFallbackUnlessVars checks P27 `guard.fallbackUnlessVars`: the spec must declare a fallback and every
+// ValidateFallbackUnlessVars checks `guard.fallbackUnlessVars`: the spec must declare a fallback and every
 // listed var, and a name may appear once. It returns "" or a short reason.
 func ValidateFallbackUnlessVars(spec Spec) string {
 	if spec.Guard == nil || len(spec.Guard.FallbackUnlessVars) == 0 {

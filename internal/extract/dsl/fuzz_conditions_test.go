@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// FuzzDSLConditions drives the P3 ConditionSpec surface (leaf ops incl. matches/len*, valueVar, not, all/any
+// FuzzDSLConditions drives the ConditionSpec surface (leaf ops incl. matches/len*, valueVar, not, all/any
 // nesting) with arbitrary condition JSON and payloads. Invariants: no panic, validation never accepts a tree
 // over the depth/leaf caps, and evaluation of any decoded tree (valid or not) terminates and fails closed past
 // MaxConditionDepth.
@@ -46,7 +46,7 @@ func FuzzDSLConditions(f *testing.F) {
 				t.Fatalf("validator accepted %d fieldTypes (max %d)", len(c.FieldTypes), MaxPathTypes)
 			}
 		}
-		// P3 `fieldTypes`: a leaf whose field value has an unlisted JSON type never holds (before `not`).
+		// `fieldTypes`: a leaf whose field value has an unlisted JSON type never holds (before `not`).
 		if !isConditionGroup(c) && len(c.FieldTypes) > 0 && c.Var == "" && c.Field != "" {
 			if !jsonTypeListed(GetByDotPath(root, c.Field), c.FieldTypes) && !c.CaseInsensitive && evalConditionLeaf(c, root, root, lookup) {
 				t.Fatalf("fieldTypes leaf held for an unlisted type: %s on %s", condJSON, body)

@@ -27,7 +27,7 @@ const (
 )
 
 // markdownCleanAdapters tidy the Markdown of a page that was already converted, so they have no page fixtures. Their tests
-// are in wave2d_dev_test.go and m3_html_modes_test.go.
+// are in dev_test.go and forum_docs_html_test.go.
 var markdownCleanAdapters = map[string]bool{"jsr-io": true, "mediawiki": true}
 
 type adapterGoldenCase struct {

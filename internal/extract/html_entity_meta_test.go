@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestDecodeHTMLEntitiesHTML5NamedFallback(t *testing.T) {
+func TestDecodeHTMLEntitiesHTMNamedFallback(t *testing.T) {
 	cases := map[string]string{
 		"&Eacute;monda":               "Émonda",
 		"caf&eacute; cr&egrave;me":    "café crème",
@@ -23,7 +23,7 @@ func TestDecodeHTMLEntitiesHTML5NamedFallback(t *testing.T) {
 	}
 }
 
-func TestSanitizeScrapedMetaHTML5NamedEntities(t *testing.T) {
+func TestSanitizeScrapedMetaHTMNamedEntities(t *testing.T) {
 	if got := SanitizeScrapedMeta("&Eacute;monda ALR"); got != "Émonda ALR" {
 		t.Fatalf("named entity: got %q", got)
 	}

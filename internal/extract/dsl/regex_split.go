@@ -48,7 +48,7 @@ func evalRegexSplit(spec RegexSplitSpec, varLookup func(string) string) []any {
 	return out
 }
 
-// ValidateRegexSplit checks the P33 rules of a var and returns "" or a short reason: a non-blank template of at
+// ValidateRegexSplit checks the rules of a var and returns "" or a short reason: a non-blank template of at
 // most MaxRegexSplitTemplateBytes, a compilable pattern of 1..MaxRegexPatternBytes bytes that does not match the
 // empty string, limit 1..MaxRegexSplitParts, a required `each`, and no other value selector on the same var.
 func ValidateRegexSplit(v VarSpec) string {

@@ -35,4 +35,3 @@ func (l *lazyRegexp) ReplaceAllString(src, repl string) string {
 func (l *lazyRegexp) ReplaceAllStringFunc(src string, repl func(string) string) string {
 	return l.get().ReplaceAllStringFunc(src, repl)
 }
-func (l *lazyRegexp) String() string { return l.pat }

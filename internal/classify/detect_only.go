@@ -13,8 +13,8 @@ type DetectOnlyResult struct {
 	AllowJSONLDFallback bool   `json:"allowJsonLdFallback,omitempty"`
 }
 
-// ClassifyDetectOnly is retired in Round 2 (M0): pre-fetch `detect-only` policy refusals
-// are disabled across the scraper/extractor so no public URL is blocked pre-fetch.
+// ClassifyDetectOnly is retired: pre-fetch `detect-only` policy refusals are disabled across the
+// scraper/extractor so no public URL is blocked pre-fetch.
 // Virtual OAuth MCP `closed_api_refusal` lives separately in `internal/mcpfed`.
 func ClassifyDetectOnly(_, _ string) DetectOnlyResult {
 	return DetectOnlyResult{Matched: false}

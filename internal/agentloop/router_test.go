@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The v2.8.44 live bench routed six unrelated adapters (readthedocs-sphinx, tmdb, weather-gov, used-bikes-shopify, ...)
+// A live run once routed six unrelated adapters (readthedocs-sphinx, tmdb, weather-gov, used-bikes-shopify, ...)
 // for a plain "what version / how many are listed on this site" prompt: filler words such as "version", "site",
 // "total" and "listed" substring-matched adapter names and their weak hits summed past every real signal.
 func TestFindRelevantAdaptersRoutingIgnoresFillerWords(t *testing.T) {

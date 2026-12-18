@@ -142,7 +142,7 @@ func conditionRegexMatch(pattern string, ignoreCase bool, subject string) bool {
 	return re.MatchString(subject)
 }
 
-// ValidateConditionTree enforces the P3 compile-time bounds. allowVars=false (guards, variants) rejects
+// ValidateConditionTree enforces the compile-time bounds. allowVars=false (guards, variants) rejects
 // `var` / `valueVar`, which cannot resolve before Stage 2.
 func ValidateConditionTree(c ConditionSpec, allowVars bool) error {
 	leaves := 0

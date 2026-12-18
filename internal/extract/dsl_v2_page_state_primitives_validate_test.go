@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2PageStatePrimitivesValidation runs the shared case table (and the P20
+// TestDSLV2PageStatePrimitivesValidation runs the shared case table (and the
 // itemBlockTemplate extension) through the Go spec validator. hub/test/adapter-dsl-page-state-primitives.test.ts
 // runs the same table through the manifest compiler, so both validators accept and reject the same specs, and both
 // rejection messages contain `error`.

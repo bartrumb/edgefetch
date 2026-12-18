@@ -446,6 +446,11 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 	for _, k := range keys {
 		kids = append(kids, k.Kid)
 	}
+	// The owner may exempt sites of their own, and this page must say so.
+	robotsPolicy := "strict-rfc9309"
+	if len(s.effectiveRobotsBypassHosts()) > 0 {
+		robotsPolicy = "rfc9309-except-hosts-exempted-by-operator"
+	}
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"bot":             "EdgeFetch",
@@ -454,7 +459,7 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 		"userAgent":       ua,
 		"operatorContact": contact,
 		"policies": map[string]any{
-			"robotsTxt":         "strict-rfc9309",
+			"robotsTxt":         robotsPolicy,
 			"contentSignals":    "honored (ai-input)",
 			"crawlDelay":        "honored",
 			"retryAfter":        "honored",
@@ -676,7 +681,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 			}
 			if dec.Status == http.StatusUnauthorized {
-				// H9: suppress OTLP export on unauthenticated 401 traffic while preserving response trace headers.
+				// suppress OTLP export on unauthenticated 401 traffic while preserving response trace headers.
 				httpSpan.Suppress()
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "valid Bearer or x-api-key token required"})
 				return
@@ -1900,21 +1905,6 @@ func hostOfURL(raw string) string {
 		return ""
 	}
 	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-}
-
-func clientIPOf(r *http.Request) string {
-	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
-		return cf
-	}
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		return strings.TrimSpace(first)
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
-		return host
-	}
-	return strconv.Itoa(len(r.RemoteAddr))
 }
 
 func splitCSV(raw string) []string {

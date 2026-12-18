@@ -206,10 +206,6 @@ func SanitizeURL(raw string) string {
 	return politeness.SanitizeURL(raw)
 }
 
-func scrubRawURL(raw string) string {
-	return politeness.SanitizeURL(raw)
-}
-
 // RedactEmbeddedURLs delegates directly to `politeness.RedactEmbeddedURLs` so OTLP span error strings have 100%
 // redaction parity across `http://`, `https://`, `ws://`, `wss://`, `ftp://`, schemeless userinfo, percent-encoded
 // credentials, JSON-escaped slashes, query strings, `#fragments`, and inline Bearer/Basic/token secrets.

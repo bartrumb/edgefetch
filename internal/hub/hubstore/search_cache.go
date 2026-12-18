@@ -52,10 +52,3 @@ func cachePut(key string, hits []websearch.Hit, ttl time.Duration, now time.Time
 	}
 	searchCache.entries[key] = cachedList{hits: hits, created: now, expires: now.Add(ttl)}
 }
-
-// resetSearchCacheForTests empties the cache.
-func resetSearchCacheForTests() {
-	searchCache.mu.Lock()
-	defer searchCache.mu.Unlock()
-	searchCache.entries = map[string]cachedList{}
-}

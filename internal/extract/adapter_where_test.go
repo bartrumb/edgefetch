@@ -77,7 +77,8 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 5. Identifier lookup by mode name and Go function name
-	// congress_gov_json (batch 21) and ecfr_api_json (batch 37) moved to pure-data dslV2 specs; sec_xbrl_frames_json is still a Go formatter mode.
+	// congress_gov_json and ecfr_api_json moved to pure-data dslV2 specs; sec_xbrl_frames_json is still a Go
+	// formatter mode.
 	modeRep, err := WhereAdapter("sec_xbrl_frames_json", AdapterWhereOptions{RepoRoot: repoRoot})
 	if err != nil {
 		t.Fatalf("WhereAdapter(sec_xbrl_frames_json): %v", err)
@@ -89,9 +90,9 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 		t.Fatalf("expected sec_xbrl_frames_json in text output:\n%s", FormatAdapterWhereText(modeRep))
 	}
 
-	fnRep, err := WhereAdapter("wave3FinFormatSECCompanyFactsStream", AdapterWhereOptions{RepoRoot: repoRoot})
+	fnRep, err := WhereAdapter("financeFormatSECCompanyFactsStream", AdapterWhereOptions{RepoRoot: repoRoot})
 	if err != nil {
-		t.Fatalf("WhereAdapter(wave3FinFormatSECCompanyFactsStream): %v", err)
+		t.Fatalf("WhereAdapter(financeFormatSECCompanyFactsStream): %v", err)
 	}
 	if len(fnRep.FormatterSymbols) == 0 || fnRep.FormatterSymbols[0].Mode != "sec_xbrl_frames_json" {
 		t.Fatalf("expected sec_xbrl_frames_json symbol from Go function lookup, got %#v", fnRep.FormatterSymbols)

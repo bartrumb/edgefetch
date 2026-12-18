@@ -99,7 +99,7 @@ func TestUniversalEngineDeclaringHostStillRunsAlongsideExplicitOwner(t *testing.
 }
 
 // Trimmed live captures (2026-11-29) of every host status-page-pack declares, with the title and the number of records
-// each must give. Since DSL v2 batch 51 the title is the name of the page (the Go used the state, "All services are
+// each must give. The title is the name of the page (the Go used the state, "All services are
 // online", and on Cachet the heading "Past Incidents"), Cachet gives every component and not only the group names, and
 // the Better Stack v2 and Status.io pages, which the Go refused, are read. Instatus pages list their components.
 func TestStatusPagePackHTMLLiveCaptureFingerprints(t *testing.T) {

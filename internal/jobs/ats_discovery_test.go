@@ -29,7 +29,7 @@ func TestATSPreFetchSpecsAndFormatters(t *testing.T) {
 		t.Fatalf("expected empty Ashby board total=0, got %+v", fmtEmpty)
 	}
 
-	// 2. Greenhouse US & EU + `?error=true` guard + HIGH-1 location XSS/link sanitization
+	// 2. Greenhouse US & EU + `?error=true` guard + location XSS/link sanitization
 	if ResolveATSPreFetchSpec("https://job-boards.greenhouse.io/vercel?error=true") != nil {
 		t.Fatal("Greenhouse ?error=true must return nil spec")
 	}

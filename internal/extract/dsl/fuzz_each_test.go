@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// FuzzDSLEach drives P4 `each` with arbitrary JSON documents and element templates.
+// FuzzDSLEach drives `each` with arbitrary JSON documents and element templates.
 // Invariants: no panic, deterministic output, the scalar output cap holds, no invisible
 // smuggling characters survive, and the end-to-end Execute path stays sanitized.
 func FuzzDSLEach(f *testing.F) {

@@ -185,11 +185,7 @@ func TestShardOrderTable(t *testing.T) {
 	}
 }
 
-func TestPlanEndToEndAndPublicIPCheck(t *testing.T) {
-	if !IsRoutablePublicIP("70.131.10.25") || IsRoutablePublicIP("127.0.0.1") || IsRoutablePublicIP("192.168.1.5") || IsRoutablePublicIP("not-an-ip") {
-		t.Fatal("unexpected IsRoutablePublicIP classification")
-	}
-
+func TestPlanEndToEnd(t *testing.T) {
 	out := Plan(PlanRequest{
 		Candidates: []Candidate{
 			{SiteID: "site-arm64", PublicIP: "70.131.10.132", LastJobAt: 0, ConnectedAt: 10},

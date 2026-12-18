@@ -29,8 +29,8 @@ func fullScopeMCPPrincipal() AuthPrincipal {
 	return AuthPrincipal{Authenticated: true, Kind: "owner", UserID: "owner", Scopes: []string{"crawl:read", "crawl:fetch"}}
 }
 
-// K1 / R7: MCP clients cap a tool result near 25K tokens, so read_artifact must not return 256K characters
-// unless the caller opts in with allowLarge:true.
+// MCP clients cap a tool result near 25K tokens, so read_artifact must not return 256K characters unless the caller
+// opts in with allowLarge:true.
 func TestMCPReadArtifactClampsLimitUnlessAllowLarge(t *testing.T) {
 	rte := newRouteTestEnv(t, nil)
 	ctx := WithPrincipal(context.Background(), fullScopeMCPPrincipal())

@@ -9,8 +9,8 @@ import (
 )
 
 func init() {
-	phase2McpRPC = handlePhase2McpRPC
-	phase2McpRawRPC = handlePhase2McpRawRPC
+	mcpRPC = handleMcpRPC
+	mcpRawRPC = handleMcpRawRPC
 }
 
 func decodeOptionalVaultSecret(raw json.RawMessage) *mcpfed.VaultSecretPayload {
@@ -33,7 +33,7 @@ func decodeOptionalVaultSecret(raw json.RawMessage) *mcpfed.VaultSecretPayload {
 	return &sec
 }
 
-func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
+func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "mcp_vault_validate_master_key":
 		var p struct {
@@ -645,7 +645,7 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 	}
 }
 
-func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
+func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
 	case "mcp_fed_sanitize_markdown":
 		var m struct {

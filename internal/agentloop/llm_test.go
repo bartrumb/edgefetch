@@ -27,7 +27,7 @@ func TestResolveLLMConfigAndKeyIsolation(t *testing.T) {
 		t.Fatalf("expected canonical openai operator key, got %+v", canon)
 	}
 
-	// 2. C1: Caller-overridden custom baseUrl NEVER receives operator env keys
+	// 2. Caller-overridden custom baseUrl NEVER receives operator env keys
 	for _, prov := range []string{"", "openai", "anthropic", "gemini", "openrouter"} {
 		reqMap := map[string]any{"baseUrl": "https://attacker.example/v1"}
 		if prov != "" {
@@ -43,7 +43,7 @@ func TestResolveLLMConfigAndKeyIsolation(t *testing.T) {
 		}
 	}
 
-	// 3. M1: Shared-origin AI Gateway path-prefix isolation (case-sensitive account segment!)
+	// 3. Shared-origin AI Gateway path-prefix isolation (case-sensitive account segment!)
 	cfGwEnv := LLMEnvConfig{
 		EdgeFetchLLMProvider: "openai",
 		EdgeFetchLLMBaseURL:  "https://gateway.ai.cloudflare.com/v1/OPERATOR_ACCT/gw/openai",
@@ -263,7 +263,6 @@ func TestProviderCodecsLinearPerfAndSchemaValidation(t *testing.T) {
 		t.Fatalf("unexpected Anthropic parse: %+v", anthResp)
 	}
 
-	// Gemini functionCall
 	gemResp := ParseProviderHTTPResponse(ProviderGemini, 200, []byte(`{
 		"candidates":[{"content":{"parts":[{"functionCall":{"name":"scrape_url","args":{"url":"https://g.com"}}}]}}]
 	}`), []string{"scrape_url"})
@@ -279,7 +278,7 @@ func TestProviderCodecsLinearPerfAndSchemaValidation(t *testing.T) {
 		t.Fatalf("unexpected Ollama fallback parse: %+v", ollResp)
 	}
 
-	// M12: 80,000 unclosed <think> and <tool_call> tags anti-O(N^2) guard (exact latency measured in llm_bench_test.go)
+	// 80,000 unclosed <think> and <tool_call> tags anti-O(N^2) guard (exact latency measured in llm_bench_test.go)
 	raw80kThink := strings.Repeat("<think>", 80000)
 	t1Direct := time.Now()
 	if got := StripThinkBlocksLinear(raw80kThink); got != raw80kThink || time.Since(t1Direct) > 5*time.Second {

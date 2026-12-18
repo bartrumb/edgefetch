@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// v2.8.44 live-bench finding #8: Reverb listings whose `model` already starts with the `make` rendered
+// Reverb listings whose `model` already starts with the `make` rendered
 // "Make / Model: Fender Fender Stratocaster".
 func TestReverbMakeModelNotDoublePrefixed(t *testing.T) {
 	const listingURL = "https://reverb.com/item/1234567-synthetic-guitar"

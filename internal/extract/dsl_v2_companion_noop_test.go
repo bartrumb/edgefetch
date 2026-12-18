@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// companionNoOpHTMLRoutes maps each companion adapter to the legacy no-op HTML mode its htmlRoute used before DSL v2
-// batch 3. The legacy mode returned nil for every page (runCompanionNoOpHTML), so a page on those hosts fell through
-// to the twin upgrades and the primary storefront / generic extractors. The dslV2 route must do the same.
+// companionNoOpHTMLRoutes maps each companion adapter to the legacy no-op HTML mode its htmlRoute used. The legacy
+// mode returned nil for every page (runCompanionNoOpHTML), so a page on those hosts fell through to the twin upgrades
+// and the primary storefront / generic extractors. The dslV2 route must do the same.
 var companionNoOpHTMLRoutes = map[string]string{
 	"aem":                  "aem_html",
 	"algolia":              "algolia_html",

@@ -144,7 +144,7 @@ func TestParseSSEJSONRPCResponseIDMatching(t *testing.T) {
 	}
 }
 
-func TestR9H3Adversarial240KBPerformanceBudget(t *testing.T) {
+func TestAdversarial240KBPerformanceBudget(t *testing.T) {
 	bracketBomb := strings.Repeat("[", 60000) + strings.Repeat("![alt](", 10000) + " [xss](javascript:alert(1)) "
 	oversizedBlock := bracketBomb + strings.Repeat("A", 90000)
 	blocks := make([]any, 0, 100)

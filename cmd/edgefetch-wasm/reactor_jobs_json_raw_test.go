@@ -9,7 +9,7 @@ import (
 
 func TestJobsFilterJSONRecordsRawWasmOp(t *testing.T) {
 	body := `[{"id":"1","title":"Engineer"},{"id":"2","title":"Analyst"}]`
-	out, handled, err := handlePhase2JobsRawRPC("jobs_filter_json_records_raw", json.RawMessage(`{"jsonFilter":"id=2"}`), body)
+	out, handled, err := handleJobsRawRPC("jobs_filter_json_records_raw", json.RawMessage(`{"jsonFilter":"id=2"}`), body)
 	if err != nil || !handled {
 		t.Fatalf("handled=%v err=%v", handled, err)
 	}

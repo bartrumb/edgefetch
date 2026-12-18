@@ -7,20 +7,6 @@ import (
 
 var safeResourceMimeRe = newLazyRegexp(`^(?:text/(?:plain|markdown|csv|xml)|application/(?:json|ld\+json))(?:\s*;.*)?$`)
 
-// SanitizeCallToolRPCResponse sanitizes a complete downstream JSON-RPC tools/call response (result or error)
-// in a single Go pass, enforcing H3/M10 block, byte, depth, and secret-redaction budgets.
-func SanitizeCallToolRPCResponse(
-	rpcObj OrderedObject,
-	serverSlug, serverName, remoteOrigin, toolName, sanitizeBaseURL, selfHost string,
-	tokenRefreshed bool,
-	activeSecret *VaultSecretPayload,
-) (status int, body OrderedObject) {
-	return SanitizeCallToolRPCResponseWithExtra(
-		rpcObj, serverSlug, serverName, remoteOrigin, toolName,
-		sanitizeBaseURL, selfHost, tokenRefreshed, activeSecret,
-	)
-}
-
 // SanitizeCallToolRPCResponseWithExtra sanitizes a downstream JSON-RPC tools/call response while scrubbing
 // both vault credentials and explicit extraSecrets (such as VAULT_MASTER_KEY) from all text and structured fields.
 func SanitizeCallToolRPCResponseWithExtra(

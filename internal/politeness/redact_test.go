@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func TestR8RedactEmbeddedURLsLinear1MiBUnder15ms(t *testing.T) {
+func TestRedactEmbeddedURLsLinear1MiBUnder15ms(t *testing.T) {
 	inputs := []struct {
 		name      string
 		payload   string
@@ -62,7 +62,7 @@ func TestR8RedactEmbeddedURLsLinear1MiBUnder15ms(t *testing.T) {
 	}
 }
 
-func TestR8RedactEmbeddedURLsSchemelessUserinfoParity(t *testing.T) {
+func TestRedactEmbeddedURLsSchemelessUserinfoParity(t *testing.T) {
 	cases := []struct {
 		in   string
 		want string
@@ -109,7 +109,7 @@ func BenchmarkRedactEmbeddedURLsLinear1MiB(b *testing.B) {
 	}
 }
 
-func TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB(t *testing.T) {
+func TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB(t *testing.T) {
 	const canary = "CANARY_R9_987654"
 	urlErr := func(op, raw string) string {
 		return (&url.Error{Op: op, URL: raw, Err: errors.New("connection refused")}).Error()

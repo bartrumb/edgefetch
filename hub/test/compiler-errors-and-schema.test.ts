@@ -267,7 +267,7 @@ test('adapter READMEs link to the code', () => {
   // moved to dslV2 specs), so the route links its own formatter (never formatJSONBytesTwin) and carries a plain note.
   assert.match(
     readmeGo,
-    /`legacy\/sec_xbrl_frames_json` \(\[wave3FinFormatSECCompanyFactsStream\]\(\.\.\/\.\.\/\.\.\/wave3_finance\.go#L\d+-L\d+\)\)/,
+    /`legacy\/sec_xbrl_frames_json` \(\[financeFormatSECCompanyFactsStream\]\(\.\.\/\.\.\/\.\.\/finance\.go#L\d+-L\d+\)\)/,
   );
   assert.match(readmeGo, /\| `needs-code:[a-z0-9-]+` \|/);
   assert.doesNotMatch(readmeGo, /declarative\.go#L/);

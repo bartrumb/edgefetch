@@ -663,7 +663,7 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 			return err
 		}
 		if r.DSLV2 != nil && r.DSLV2 == m.DSLV2 {
-			// Routes that inherit the manifest's shared spec (P35) hold the same pointer: check it once.
+			// Routes that inherit the manifest's shared spec hold the same pointer: check it once.
 			if sharedChecked == r.DSLV2 {
 				continue
 			}

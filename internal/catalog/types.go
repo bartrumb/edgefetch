@@ -228,19 +228,6 @@ type CatalogSnapshotDiff struct {
 	VariantDiff *CatalogVariantDiffCounts `json:"variantDiff,omitempty"`
 }
 
-// DetailedCatalogSnapshotDiff extends CatalogSnapshotDiff with price/availability breakdown and shrink guard.
-type DetailedCatalogSnapshotDiff struct {
-	Added               int                      `json:"added"`
-	Removed             int                      `json:"removed"`
-	Changed             int                      `json:"changed"`
-	PriceChanged        int                      `json:"priceChanged"`
-	AvailabilityChanged int                      `json:"availabilityChanged"`
-	Unchanged           int                      `json:"unchanged"`
-	VariantDiff         CatalogVariantDiffCounts `json:"variantDiff"`
-	ShrunkOver50Pct     bool                     `json:"shrunkOver50Pct"`
-	PreviousProducts    int                      `json:"previousProducts,omitempty"`
-}
-
 // CatalogUCPMetadata describes advertised Universal Commerce Protocol (UCP) endpoints in robots.txt.
 type CatalogUCPMetadata struct {
 	Advertised bool   `json:"advertised"`

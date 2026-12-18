@@ -265,7 +265,7 @@ func StopsHost(kind Kind, o Outcome) bool {
 	return false
 }
 
-// DefaultAgentPageAccept negotiates Markdown for Agents first (`G1`), falling back cleanly to HTML.
+// DefaultAgentPageAccept negotiates Markdown for Agents first, falling back cleanly to HTML.
 const DefaultAgentPageAccept = "text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7"
 
 // maxJSONFamilyAcceptLen bounds a caller-requested `KindJSON` Accept header.

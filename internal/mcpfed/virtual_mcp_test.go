@@ -1,29 +1,9 @@
 package mcpfed
 
 import (
-	"fmt"
 	"strings"
-	"sync"
 	"testing"
 )
-
-type stubDealerPortalProvider struct {
-	id      string
-	domains []string
-}
-
-func (s stubDealerPortalProvider) ProviderID() string { return s.id }
-func (s stubDealerPortalProvider) Domains() []string  { return s.domains }
-func (s stubDealerPortalProvider) Query(req DealerPortalQueryRequest) (DealerPortalQueryResponse, error) {
-	return DealerPortalQueryResponse{
-		Provider: s.id,
-		OK:       true,
-		Data: OrderedObject{
-			{Key: "sku", Value: req.SKU},
-			{Key: "operation", Value: req.Operation},
-		},
-	}, nil
-}
 
 func TestListAndLookupVirtualMCPFacadesPublicVsInternal(t *testing.T) {
 	pub := ListVirtualMCPFacades(false)
@@ -131,36 +111,29 @@ func TestListAndLookupVirtualMCPFacadesPublicVsInternal(t *testing.T) {
 	}
 }
 
-func TestVirtualMCPToolPolicyAndRESTMappings(t *testing.T) {
+func TestVirtualMCPToolPolicy(t *testing.T) {
 	// Read-only tools succeed without consent.
 	for _, tc := range []struct {
 		target string
 		tool   string
-		method string
-		path   string
 	}{
-		{"strava", "get_athlete", "GET", "/athlete"},
-		{"https://www.strava.com/api/v3", "list_activities", "GET", "/athlete/activities"},
-		{"strava", "get_activity", "GET", "/activities/{id}"},
-		{"strava", "list_routes", "GET", "/athlete/routes"},
-		{"strava", "get_segment", "GET", "/segments/{id}"},
-		{"strava", "explore_segments", "GET", "/segments/explore"},
-		{"trailforks", "get_trail", "GET", "/trail"},
-		{"https://www.trailforks.com/api/1", "search_trails", "GET", "/trails"},
-		{"trailforks", "get_trail_reports", "GET", "/reports"},
-		{"trailforks", "list_routes", "GET", "/routes"},
-		{"garmin-connect", "list_activities", "GET", "/activities"},
-		{"https://apis.garmin.com/wellness-api/rest", "get_wellness_summary", "GET", "/dailies"},
-		{"garmin-connect", "get_route", "GET", "/routes/{id}"},
+		{"strava", "get_athlete"},
+		{"https://www.strava.com/api/v3", "list_activities"},
+		{"strava", "get_activity"},
+		{"strava", "list_routes"},
+		{"strava", "get_segment"},
+		{"strava", "explore_segments"},
+		{"trailforks", "get_trail"},
+		{"https://www.trailforks.com/api/1", "search_trails"},
+		{"trailforks", "get_trail_reports"},
+		{"trailforks", "list_routes"},
+		{"garmin-connect", "list_activities"},
+		{"https://apis.garmin.com/wellness-api/rest", "get_wellness_summary"},
+		{"garmin-connect", "get_route"},
 	} {
 		pol := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, false, false)
 		if !pol.Permitted || !pol.IsReadOnly {
 			t.Fatalf("expected read-only virtual tool %s/%s permitted, got %+v", tc.target, tc.tool, pol)
-		}
-		mapping, ok := ResolveVirtualMCPRESTMapping(tc.target, tc.tool)
-		if !ok || !mapping.Matched || mapping.Method != tc.method || mapping.Path != tc.path || !mapping.ReadOnly {
-			t.Fatalf("ResolveVirtualMCPRESTMapping(%q, %q) = (%+v, %v), want method=%s path=%s",
-				tc.target, tc.tool, mapping, ok, tc.method, tc.path)
 		}
 	}
 
@@ -168,13 +141,11 @@ func TestVirtualMCPToolPolicyAndRESTMappings(t *testing.T) {
 	for _, tc := range []struct {
 		target string
 		tool   string
-		method string
-		path   string
 	}{
-		{"strava", "create_activity", "POST", "/activities"},
-		{"strava", "update_activity", "PUT", "/activities/{id}"},
-		{"trailforks", "submit_trail_report", "POST", "/report"},
-		{"garmin-connect", "upload_course", "POST", "/courses"},
+		{"strava", "create_activity"},
+		{"strava", "update_activity"},
+		{"trailforks", "submit_trail_report"},
+		{"garmin-connect", "upload_course"},
 	} {
 		blocked := EvaluateVirtualMCPToolPolicy(tc.target, tc.tool, nil, false, false)
 		if blocked.Permitted || !blocked.RequiresWriteConsent || blocked.ErrorCode != "mcp_tool_not_permitted" {
@@ -210,12 +181,6 @@ func TestVirtualMCPToolPolicyAndRESTMappings(t *testing.T) {
 		if evalEmpty.Permitted || evalEmpty.ErrorCode != "mcp_tool_not_permitted" {
 			t.Fatalf("expected EvaluateMCPToolPermission empty allowlist + writeConsent=true for %s/%s to be denied, got %+v", tc.target, tc.tool, evalEmpty)
 		}
-
-		mapping, ok := ResolveVirtualMCPRESTMapping(tc.target, tc.tool)
-		if !ok || mapping.Method != tc.method || mapping.Path != tc.path || mapping.ReadOnly {
-			t.Fatalf("ResolveVirtualMCPRESTMapping(%q, %q) = (%+v, %v), want write method=%s path=%s",
-				tc.target, tc.tool, mapping, ok, tc.method, tc.path)
-		}
 	}
 
 	// Unknown and unsafe tool identifiers must be rejected.
@@ -224,9 +189,6 @@ func TestVirtualMCPToolPolicyAndRESTMappings(t *testing.T) {
 	}
 	if res := EvaluateVirtualMCPToolPolicy("strava", "__proto__", map[string]bool{"strava/__proto__": true}, true, false); res.Permitted || res.ErrorCode != "invalid_tool_identifier" {
 		t.Fatalf("unsafe tool identifier must be rejected: %+v", res)
-	}
-	if _, ok := ResolveVirtualMCPRESTMapping("dealer-portal-internal", "lookup_sku"); ok {
-		t.Fatal("ResolveVirtualMCPRESTMapping must never expose internal dealer portal")
 	}
 }
 
@@ -273,59 +235,6 @@ func TestInternalDealerPortalHookNeverExposedPublicly(t *testing.T) {
 		t.Fatalf("unexpected internal spec: (%+v, %v)", internalSpec, ok)
 	}
 
-	// Register/lookup/unregister internal DealerPortalProvider safely under concurrency.
-	for _, pid := range []string{"qbp", "jbi", "hlc"} {
-		UnregisterInternalDealerPortalProvider(pid)
-	}
-	if err := RegisterInternalDealerPortalProvider(nil); err == nil {
-		t.Fatal("expected nil DealerPortalProvider to fail registration")
-	}
-	if err := RegisterInternalDealerPortalProvider(stubDealerPortalProvider{id: "invalid__id"}); err == nil {
-		t.Fatal("expected invalid provider ID to fail registration")
-	}
-
-	providers := []stubDealerPortalProvider{
-		{id: "qbp", domains: []string{"qbp.com", "b2b.qbp.com"}},
-		{id: "jbi", domains: []string{"jbi.bike"}},
-		{id: "hlc", domains: []string{"hlc.bike"}},
-	}
-	for _, p := range providers {
-		if err := RegisterInternalDealerPortalProvider(p); err != nil {
-			t.Fatalf("RegisterInternalDealerPortalProvider(%q): %v", p.id, err)
-		}
-		defer UnregisterInternalDealerPortalProvider(p.id)
-	}
-
-	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func(idx int) {
-			defer wg.Done()
-			p, found := LookupInternalDealerPortalProvider("https://b2b.qbp.com/orders")
-			if !found || p.ProviderID() != "qbp" {
-				t.Errorf("goroutine %d failed to lookup qbp provider", idx)
-				return
-			}
-			resp, err := p.Query(DealerPortalQueryRequest{
-				Provider:  "qbp",
-				Operation: "lookup_sku",
-				SKU:       fmt.Sprintf("SKU-%d", idx),
-			})
-			if err != nil || !resp.OK || resp.Provider != "qbp" {
-				t.Errorf("goroutine %d query failed: resp=%+v err=%v", idx, resp, err)
-			}
-		}(i)
-	}
-	wg.Wait()
-
-	if p, ok := LookupInternalDealerPortalProvider("jbi.bike"); !ok || p.ProviderID() != "jbi" {
-		t.Fatalf("expected jbi lookup by domain, got (%v, %v)", p, ok)
-	}
-	if p, ok := LookupInternalDealerPortalProvider("hlc"); !ok || p.ProviderID() != "hlc" {
-		t.Fatalf("expected hlc lookup by ID, got (%v, %v)", p, ok)
-	}
-
-	// Registering internal providers must STILL keep ListVirtualMCPFacades(false) free of internal targets.
 	for _, f := range ListVirtualMCPFacades(false) {
 		if IsInternalOnlyDealerPortalTarget(f.ServerID) {
 			t.Fatalf("public facade list leaked internal target %q", f.ServerID)

@@ -138,7 +138,7 @@ func (ctx *htmlExtractContextDeclHTML) getLowerProbe512K() string {
 
 func (ctx *htmlExtractContextDeclHTML) getHelpCenterNeg() bool {
 	if !ctx.helpCenterNegChecked {
-		ctx.helpCenterNegResult = waveCommonHasNegativeShell("", ctx.rawHTML, ctx.getLowerProbe64K(), ctx.baseURL, &wave2bHelpCenterNegShellOpts)
+		ctx.helpCenterNegResult = commonHasNegativeShell("", ctx.rawHTML, ctx.getLowerProbe64K(), ctx.baseURL, &helpCenterNegShellOpts)
 		ctx.helpCenterNegChecked = true
 	}
 	return ctx.helpCenterNegResult
@@ -1455,10 +1455,6 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 	}
 }
 
-// ── Mode 5, 6, 7: Gist, StackExchange HTML, Reddit Shreddit ─────────────────────────────────────
-
-// ── Mode 9 & 10: Shopify & WooCommerce Product HTML (`commerce-engine.ts` 1:1) ──────────────────
-
 // ── Mode 1: Declarative DOM Route (`runDomHtmlRoute` 1:1) ───────────────────────────────────────
 
 func formatDomRawDeclHTML(raw any, spec DeclarativeHTMLVarSpec) string {
@@ -2219,31 +2215,31 @@ var builtinHTMLModesOnce sync.Once
 func ensureBuiltinHTMLModesRegistered() {
 	builtinHTMLModesOnce.Do(func() {
 		registerBuiltinHTMLModesStorefronts()
-		registerBuiltinHTMLModesBatch51()
-		registerBuiltinHTMLModesBatch52()
-		registerBuiltinHTMLModesBatch53()
-		registerBuiltinHTMLModesBatch54()
-		registerBuiltinHTMLModesBatch55()
-		registerBuiltinHTMLModesWave3Community()
-		registerBuiltinHTMLModesWave3CyclingComponents()
-		registerBuiltinHTMLModesWave3CyclingOems()
-		registerBuiltinHTMLModesWave3DevInfra()
-		registerBuiltinHTMLModesWave3Edu()
-		registerBuiltinHTMLModesWave3Finance()
-		registerBuiltinHTMLModesWave3Gov()
-		registerBuiltinHTMLModesWave3GtinIdentity()
-		registerBuiltinHTMLModesWave3JobsPublic()
-		registerBuiltinHTMLModesWave3MediaLyrics()
-		registerBuiltinHTMLModesWave3PropRestIr()
-		registerBuiltinHTMLModesWave3Regulators()
-		registerBuiltinHTMLModesWave3RegulatorsHealth()
-		registerBuiltinHTMLModesWave3Resale()
-		registerBuiltinHTMLModesWave3Schema()
-		registerBuiltinHTMLModesWave3Scholarly()
-		registerBuiltinHTMLModesWave3SecurityIntel()
-		registerBuiltinHTMLModesWave3SocialCreator()
-		registerBuiltinHTMLModesWave3StoreAddons()
-		registerBuiltinHTMLModesWave3Trade()
+		registerBuiltinHTMLModesCyclingStatusCatalogs()
+		registerBuiltinHTMLModesHelpCentersBigBoxRetail()
+		registerBuiltinHTMLModesForumsNewsCourts()
+		registerBuiltinHTMLModesChangelogSportsJobs()
+		registerBuiltinHTMLModesBoschHelp()
+		registerBuiltinHTMLModesCommunity()
+		registerBuiltinHTMLModesCyclingComponents()
+		registerBuiltinHTMLModesCyclingOems()
+		registerBuiltinHTMLModesDevInfra()
+		registerBuiltinHTMLModesEdu()
+		registerBuiltinHTMLModesFinance()
+		registerBuiltinHTMLModesGov()
+		registerBuiltinHTMLModesGtinIdentity()
+		registerBuiltinHTMLModesJobsPublic()
+		registerBuiltinHTMLModesMediaLyrics()
+		registerBuiltinHTMLModesPropRestIr()
+		registerBuiltinHTMLModesRegulators()
+		registerBuiltinHTMLModesRegulatorsHealth()
+		registerBuiltinHTMLModesResale()
+		registerBuiltinHTMLModesSchema()
+		registerBuiltinHTMLModesScholarly()
+		registerBuiltinHTMLModesSecurityIntel()
+		registerBuiltinHTMLModesSocialCreator()
+		registerBuiltinHTMLModesStoreAddons()
+		registerBuiltinHTMLModesTrade()
 	})
 }
 
@@ -2340,36 +2336,36 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		"storerocket_html", "yext_locator_html", "yotpo_html":
 		return runCompanionNoOpHTML()
 	case "notion_public_site_html":
-		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
+		out = runNotionHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)
 	case "dom":
 		out = runDomRouteDeclHTML(hr, ctx, params, extractorID)
 	default:
-		if IsWave2cLawHTMLMode(hr.Mode) {
-			out = wave2cLawRunHTMLCtx(hr.Mode, ctx, extractorID)
-		} else if IsWave2cMoneyHTMLMode(hr.Mode) {
-			out = wave2cMoneyRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsWave2cEconHTMLMode(hr.Mode) {
-			out = wave2cEconRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsWave2cHealthTransportHTMLMode(hr.Mode) {
-			out = wave2cHealthTransportRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsWave2cScienceHTMLMode(hr.Mode) {
-			out = wave2cScienceRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsWave2cIpArchivesHTMLMode(hr.Mode) {
-			out = wave2cIpArchivesRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsWave2dRetailHTMLMode(hr.Mode) {
-			out = Wave2dRetailRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsWave2dMediaVideoHTMLMode(hr.Mode) {
-			out = Wave2dMediaVideoRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsWave2dJobsHTMLMode(hr.Mode) {
-			out = Wave2dJobsRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsWave2dDevHTMLMode(hr.Mode) {
-			out = Wave2dDevRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsWave2dLocalHTMLMode(hr.Mode) {
-			out = Wave2dLocalRunHTML(hr.Mode, ctx, extractorID)
-		} else if IsWave2dSportsMiscHTMLMode(hr.Mode) {
-			out = Wave2dSportsMiscRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		if IsLawHTMLMode(hr.Mode) {
+			out = lawRunHTMLCtx(hr.Mode, ctx, extractorID)
+		} else if IsMoneyHTMLMode(hr.Mode) {
+			out = moneyRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsEconHTMLMode(hr.Mode) {
+			out = econRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsHealthTransportHTMLMode(hr.Mode) {
+			out = healthTransportRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsScienceHTMLMode(hr.Mode) {
+			out = scienceRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsIpArchivesHTMLMode(hr.Mode) {
+			out = ipArchivesRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsRetailHTMLMode(hr.Mode) {
+			out = RetailRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsMediaVideoHTMLMode(hr.Mode) {
+			out = MediaVideoRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsJobsHTMLMode(hr.Mode) {
+			out = JobsRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsDevHTMLMode(hr.Mode) {
+			out = DevRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsLocalHTMLMode(hr.Mode) {
+			out = LocalRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsSportsMiscHTMLMode(hr.Mode) {
+			out = SportsMiscRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
 		} else if extFn := getExternalHTMLModeLazy(hr.Mode); extFn != nil {
 			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.getMD, extractorID)
 		} else {
@@ -2672,7 +2668,7 @@ func applyDeclarativeHTMLExtractorLazy(
 	// whose twin fetch can fail and fall back to the HTML page), so the unmatched-host universal sweep is skipped.
 	// Universal engines that declare the host themselves (shopify `*.myshopify.com`, bigcommerce `ascolour.com`,
 	// sap-rmk-jibe `jobs.*.com`) were already pushed by the host match above and still run in their declared order.
-	// Detect-only adapters are non-universal, so this subsumes the narrower detect-only guard (#195 ncaa-espn).
+	// Detect-only adapters are non-universal, so this subsumes the narrower detect-only guard (ncaa-espn).
 	explicitOwnerHost := false
 	push := func(a *DeclarativeAdapterManifest) {
 		if !a.UniversalEngine || a.AuthMode == "detect-only" {
@@ -2901,11 +2897,6 @@ func LookupBuiltInManifest(id string) *DeclarativeAdapterManifest {
 	return reg.byID[id]
 }
 
-// ResolveTwinOnManifest evaluates twin resolution against an explicit (ad-hoc or custom) DeclarativeAdapterManifest.
-func ResolveTwinOnManifest(m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
-	return ResolveTwinOnManifestWithOptions(m, rawURL, DeclarativeResolveOptions{})
-}
-
 // ResolveTwinOnManifestWithOptions evaluates twin resolution against an explicit DeclarativeAdapterManifest under the given options.
 func ResolveTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	if m == nil {
@@ -2959,11 +2950,6 @@ func FormatTwinOnValidatedManifestWithOptions(m *DeclarativeAdapterManifest, req
 		tm.origURL = strings.TrimSpace(origURL)
 	}
 	return tm.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
-}
-
-// FormatTwinOnManifest resolves and formats a twin body against an explicit DeclarativeAdapterManifest.
-func FormatTwinOnManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return FormatTwinOnManifestWithOptions(m, requestURL, rawBody, origURL, DeclarativeResolveOptions{})
 }
 
 // FormatTwinOnManifestWithOptions resolves and formats a twin body against an explicit DeclarativeAdapterManifest under the given options.

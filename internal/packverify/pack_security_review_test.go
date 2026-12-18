@@ -3,14 +3,11 @@ package packverify
 import (
 	"bytes"
 	"compress/gzip"
-	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -255,7 +252,7 @@ dslV2:
 	})
 
 	t.Run("F04_F08_F09_RemotePointerSHA256DecompressBoundAndPrereleaseSemver", func(t *testing.T) {
-		// F-09: Engine at 2.9.0-rc.1 must treat itself as older than minEngineVersion 2.9.0
+		// Engine at 2.9.0-rc.1 must treat itself as older than minEngineVersion 2.9.0
 		prevEng := extract.SetEngineVersionForTests("2.9.0-rc.1")
 		rawBase, _ := extract.EmbeddedCompiledManifestJSON()
 		rawBaseSum := sha256.Sum256(rawBase)
@@ -277,7 +274,7 @@ dslV2:
 			t.Fatalf("expected prerelease engine 2.9.0-rc.1 to reject minEngineVersion 2.9.0 with skipped_engine_too_old, got %+v", rcRes)
 		}
 
-		// F-08: Decompression bounded by signed env.PayloadBytes (not full 8 MiB) when signed envelope claims 16 bytes
+		// Decompression bounded by signed env.PayloadBytes (not full 8 MiB) when signed envelope claims 16 bytes
 		pub, priv := deterministicTestKeypair("f08-bound-test")
 		restore := extract.SetTestAdapterPackKeys([]extract.PackSigningKey{
 			{Kid: "f08-k", Alg: "Ed25519", PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(pub), NotBeforeSeq: 1},
@@ -312,35 +309,6 @@ dslV2:
 		_, _, st, vErr := VerifyPackGzipCryptographic(bigGz.Bytes(), sigJSON)
 		if vErr == nil || st != "rejected_oversized" {
 			t.Fatalf("expected gzip payload exceeding signed env.PayloadBytes to abort with rejected_oversized, got status=%q err=%v", st, vErr)
-		}
-
-		// F-04: SyncRemoteAdapterPack rejects pointer trailing JSON tokens and pointer payloadSha256 mismatch
-		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			switch r.URL.Path {
-			case "/trailing.json":
-				_, _ = w.Write([]byte(`{"packSeq":10,"payloadSha256":"` + env.PayloadSHA256 + `","payloadUrl":"https://example.com/p.gz","signatureUrl":"https://example.com/p.sig"}{"extra":1}`))
-			case "/mismatch.json":
-				_, _ = w.Write([]byte(`{"packSeq":10,"payloadSha256":"` + strings.Repeat("0", 64) + `","payloadUrl":"https://` + r.Host + `/p.gz","signatureUrl":"https://` + r.Host + `/p.sig"}`))
-			case "/p.sig":
-				_, _ = w.Write(sigJSON)
-			case "/p.gz":
-				_, _ = w.Write(bigGz.Bytes())
-			}
-		}))
-		defer srv.Close()
-		enableEnv := func(k string) string {
-			if k == "EDGEFETCH_ENABLE_REMOTE_PACKS" {
-				return "true"
-			}
-			return ""
-		}
-		resTrail := SyncRemoteAdapterPack(context.Background(), srv.URL+"/trailing.json", srv.Client(), enableEnv, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
-		if resTrail.OK || resTrail.Status != "rejected_invalid_envelope" {
-			t.Fatalf("expected trailing tokens in pointer JSON to fail with rejected_invalid_envelope, got %+v", resTrail)
-		}
-		resMis := SyncRemoteAdapterPack(context.Background(), srv.URL+"/mismatch.json", srv.Client(), enableEnv, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
-		if resMis.OK || resMis.Status != "rejected_tampered" {
-			t.Fatalf("expected pointer payloadSha256 mismatch to fail with rejected_tampered, got %+v", resMis)
 		}
 	})
 }

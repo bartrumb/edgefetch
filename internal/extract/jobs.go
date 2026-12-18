@@ -1,0 +1,88 @@
+package extract
+
+import (
+	"strings"
+)
+
+const (
+	jobsMaxJSONBytes = maxSiteJSONBytes
+	jobsMaxHTMLBytes = 512 * 1024
+)
+
+// IsJobsJSONMode reports whether mode is handled by US Jobs JSON formatters.
+func IsJobsJSONMode(mode string) bool {
+	switch mode {
+	case "paycom_json",
+		"adp_wfn_json",
+		"eightfold_job_json",
+		"eightfold_board_json":
+		return true
+	default:
+		return false
+	}
+}
+
+// FormatJobsJSONDoc formats a US Jobs JSON payload into a DeclarativeFormattedDoc. Every mode was migrated to its
+// adapter's `dslV2` twin route; the names stay registered so packs and older manifests that still say `uses:
+// legacy/<mode>` keep loading and produce the adapter route's output.
+func FormatJobsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsJobsJSONMode(mode) {
+		return nil, false
+	}
+	if len(raw) == 0 || len(raw) > jobsMaxJSONBytes {
+		return nil, false
+	}
+	trimmed := []byte(strings.TrimSpace(string(raw)))
+	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
+		return nil, false
+	}
+	switch mode {
+	case "paycom_json":
+		return formatAdapterDSLV2CompanionJSONParams("midmarket-career-portals", trimmed, origURL, params)
+	case "adp_wfn_json":
+		return formatAdapterDSLV2HostRouteJSON("midmarket-career-portals", "workforcenow.adp.com", trimmed, origURL)
+	case "eightfold_job_json":
+		return formatAdapterDSLV2CompanionJSONParams("enterprise-ats-full", trimmed, origURL, params)
+	default: // eightfold_board_json: the board routes come after the two position routes.
+		return formatAdapterDSLV2PickRouteJSON("enterprise-ats-full", dslV2RouteHasPathEquals("/api/pcsx/search"), trimmed, origURL, params)
+	}
+}
+
+// jobsDSLV2HTMLModes maps every US Jobs HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
+var jobsDSLV2HTMLModes = map[string]string{
+	"usajobs_html":                "usajobs",
+	"enterprise_ats_full_html":    "enterprise-ats-full",
+	"midmarket_career_html":       "midmarket-career-portals",
+	"hourly_smb_ats_html":         "hourly-smb-ats",
+	"tech_job_boards_jsonld_html": "tech-job-boards-jsonld",
+	"state_workforce_boards_html": "state-workforce-boards",
+}
+
+// IsJobsHTMLMode reports whether mode is handled by US Jobs HTML extractors.
+func IsJobsHTMLMode(mode string) bool {
+	_, ok := jobsDSLV2HTMLModes[mode]
+	return ok
+}
+
+// JobsRunHTML executes a US jobs HTML extractor via its pure-data dslV2 htmlRoute.
+func JobsRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
+	adapterID, ok := jobsDSLV2HTMLModes[mode]
+	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+		return nil
+	}
+	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
+	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
+		return nil
+	}
+	if len(rawHTML) > jobsMaxHTMLBytes*4 {
+		rawHTML = rawHTML[:jobsMaxHTMLBytes*4]
+	}
+	if extractorID == "" {
+		extractorID = adapterID
+	}
+	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
+	if out == nil || strings.TrimSpace(out.Markdown) == "" {
+		return nil
+	}
+	return sanitizePostFetchResultDeclHTML(out)
+}

@@ -7,7 +7,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-// Regression tests for the bosch-ebike-help adapter on help.bosch-ebike.com (production v2.8.30).
+// Regression tests for the bosch-ebike-help adapter on help.bosch-ebike.com.
 //
 // The Help Center is a hash-routed SPA: /en/help-center/errorcodes and /en/help-center/error/<code> both 302 to
 // /#/help-center/..., the static HTML is the dodo-service-include shell, and error codes are rendered from the

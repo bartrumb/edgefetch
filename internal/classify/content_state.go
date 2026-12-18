@@ -47,7 +47,7 @@ type ContentStateInput struct {
 	NowMs        int64  `json:"nowMs,omitempty"`
 }
 
-// ContentStateResult describes the semantic availability state of a scraped 2xx page (`R4`).
+// ContentStateResult describes the semantic availability state of a scraped 2xx page.
 type ContentStateResult struct {
 	State      string  `json:"state"`
 	Reason     string  `json:"reason,omitempty"`
@@ -856,8 +856,8 @@ func stripMarkdownFencesOnlyCSGo(text string) string {
 }
 
 // ClassifyWAFAndChallengeFull evaluates HTTP status, headers, raw HTML, Markdown, and visible text against the full
-// 10-vendor WAF & Challenge Signature Catalog (`cloudflare`, `akamai`, `datadome`, `perimeterx`, `aws-waf`, `imperva`,
-// `vercel`, `fastly`, `kasada`, `generic`) while enforcing all 4 Anti-False-Positive Guardrails (`R2` & `R3`).
+// 10-vendor WAF & Challenge Signature Catalog (`cloudflare`, `akamai`, `datadome`, `perimeterx`, `aws-waf`,
+// `imperva`, `vercel`, `fastly`, `kasada`, `generic`) while enforcing all 4 Anti-False-Positive Guardrails.
 func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 	status := in.Status
 

@@ -118,18 +118,18 @@ func isKnownJSONModeGo(mode string) bool {
 	case "nuget_registration", "paylocity_feed":
 		return true
 	}
-	return isWave2aOr2bJSONMode(mode) || IsWave2cLawJSONMode(mode) || IsWave2cMoneyJSONMode(mode) ||
-		IsWave2cEconJSONMode(mode) || IsWave2cHealthTransportJSONMode(mode) || IsWave2cScienceJSONMode(mode) ||
-		IsWave2cIpArchivesJSONMode(mode) || IsWave2dRetailJSONMode(mode) || IsWave2dMediaVideoJSONMode(mode) ||
-		IsWave2dJobsJSONMode(mode) || IsWave2dDevJSONMode(mode) || IsWave2dLocalJSONMode(mode) ||
-		IsWave2dSportsMiscJSONMode(mode) || IsRound2JSONMode(mode) || IsBoschEbikeErrorCodeJSONMode(mode) ||
-		IsWave2UpgradedJSONMode(mode) || IsWave3GovJSONMode(mode) || IsWave3EduJSONMode(mode) ||
-		IsWave3JobsPublicJSONMode(mode) || IsWave3CommunityJSONMode(mode) ||
-		IsWave3StoreAddonsJSONMode(mode) || IsWave3TradeJSONMode(mode) || IsWave3RegulatorsJSONMode(mode) ||
-		IsWave3RegulatorsHealthJSONMode(mode) || IsWave3ScholarlyJSONMode(mode) || isWave3SecurityIntelJSONMode(mode) ||
-		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) ||
-		IsWave3GTINIdentityJSONMode(mode) || IsWave3MediaLyricsJSONMode(mode) ||
-		IsWave3FinanceJSONMode(mode) || IsWave3SocialCreatorJSONMode(mode)
+	return isSiteToolJSONMode(mode) || IsLawJSONMode(mode) || IsMoneyJSONMode(mode) ||
+		IsEconJSONMode(mode) || IsHealthTransportJSONMode(mode) || IsScienceJSONMode(mode) ||
+		IsIpArchivesJSONMode(mode) || IsRetailJSONMode(mode) || IsMediaVideoJSONMode(mode) ||
+		IsJobsJSONMode(mode) || IsDevJSONMode(mode) || IsLocalJSONMode(mode) ||
+		IsSportsMiscJSONMode(mode) || IsCivicPlatformJSONMode(mode) || IsBoschEbikeErrorCodeJSONMode(mode) ||
+		IsFinraESPNJSONMode(mode) || IsGovJSONMode(mode) || IsEduJSONMode(mode) ||
+		IsJobsPublicJSONMode(mode) || IsCommunityJSONMode(mode) ||
+		IsStoreAddonsJSONMode(mode) || IsTradeJSONMode(mode) || IsRegulatorsJSONMode(mode) ||
+		IsRegulatorsHealthJSONMode(mode) || IsScholarlyJSONMode(mode) || isSecurityIntelJSONMode(mode) ||
+		IsDevInfraJSONMode(mode) || IsCyclingComponentsJSONMode(mode) ||
+		IsGTINIdentityJSONMode(mode) || IsMediaLyricsJSONMode(mode) ||
+		IsFinanceJSONMode(mode) || IsSocialCreatorJSONMode(mode)
 }
 
 func isKnownTextModeGo(mode string) bool {
@@ -141,12 +141,12 @@ func isKnownTextModeGo(mode string) bool {
 		"frontmatter_card", "code_or_markdown_by_path", "git_patch":
 		return true
 	}
-	return IsWave2cMoneyTextMode(mode) || IsWave2cHealthTransportTextMode(mode) || IsWave2cScienceTextMode(mode) ||
-		IsWave2dRetailTextMode(mode) || IsWave2dMediaVideoTextMode(mode) || IsWave2dDevTextMode(mode) ||
-		IsWave2dLocalTextMode(mode) || IsWave2dSportsMiscTextMode(mode) || IsWave3GovTextMode(mode) ||
-		IsWave3TradeTextMode(mode) || IsWave3RegulatorsHealthTextMode(mode) ||
-		IsWave3ScholarlyTextMode(mode) || isWave3SecurityIntelTextMode(mode) || IsWave3DevInfraTextMode(mode) ||
-		IsWave3GTINIdentityTextMode(mode) || IsWave3MediaLyricsTextMode(mode) || IsWave3FinanceTextMode(mode)
+	return IsMoneyTextMode(mode) || IsHealthTransportTextMode(mode) || IsScienceTextMode(mode) ||
+		IsRetailTextMode(mode) || IsMediaVideoTextMode(mode) || IsDevTextMode(mode) ||
+		IsLocalTextMode(mode) || IsSportsMiscTextMode(mode) || IsGovTextMode(mode) ||
+		IsTradeTextMode(mode) || IsRegulatorsHealthTextMode(mode) ||
+		IsScholarlyTextMode(mode) || isSecurityIntelTextMode(mode) || IsDevInfraTextMode(mode) ||
+		IsGTINIdentityTextMode(mode) || IsMediaLyricsTextMode(mode) || IsFinanceTextMode(mode)
 }
 
 func isPureDataHTMLModeGo(mode string) bool {
@@ -181,10 +181,10 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		"notion_public_site_html":
 		return true
 	}
-	return IsWave2cLawHTMLMode(mode) || IsWave2cMoneyHTMLMode(mode) || IsWave2cEconHTMLMode(mode) ||
-		IsWave2cHealthTransportHTMLMode(mode) || IsWave2cScienceHTMLMode(mode) || IsWave2cIpArchivesHTMLMode(mode) ||
-		IsWave2dRetailHTMLMode(mode) || IsWave2dMediaVideoHTMLMode(mode) || IsWave2dJobsHTMLMode(mode) ||
-		IsWave2dDevHTMLMode(mode) || IsWave2dLocalHTMLMode(mode) || IsWave2dSportsMiscHTMLMode(mode) ||
+	return IsLawHTMLMode(mode) || IsMoneyHTMLMode(mode) || IsEconHTMLMode(mode) ||
+		IsHealthTransportHTMLMode(mode) || IsScienceHTMLMode(mode) || IsIpArchivesHTMLMode(mode) ||
+		IsRetailHTMLMode(mode) || IsMediaVideoHTMLMode(mode) || IsJobsHTMLMode(mode) ||
+		IsDevHTMLMode(mode) || IsLocalHTMLMode(mode) || IsSportsMiscHTMLMode(mode) ||
 		getExternalHTMLModeLazy(mode) != nil
 }
 
@@ -1118,7 +1118,7 @@ func dslEncodedHTTPSURLHookGo(raw, baseURL string) string {
 
 // dslJSLiteralToJSONGo backs `jsObjects` `jsLiteral`: the balanced object literal at the start of src as strict JSON.
 func dslJSLiteralToJSONGo(src string) (string, bool) {
-	raw, _, ok := extractBalancedJSObjectAtM4(src, 0, len(src))
+	raw, _, ok := extractBalancedJSObjectAt(src, 0, len(src))
 	if !ok {
 		return "", false
 	}
@@ -1160,7 +1160,7 @@ func dslExtractMainMarkdownNoImagesGo(rawHTML, baseURL string) (string, []string
 	return strings.TrimSpace(doc.Markdown), doc.Links
 }
 
-// dslHTMLToMarkdownNoImagesGo backs the P29 `htmlToMd` `noImages` option: an HTML fragment converted without
+// dslHTMLToMarkdownNoImagesGo backs the `htmlToMd` `noImages` option: an HTML fragment converted without
 // images and passed through the full scraped-Markdown sanitizer, as the legacy job formatters' rich text does.
 func dslHTMLToMarkdownNoImagesGo(frag, base string) (string, []string) {
 	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{

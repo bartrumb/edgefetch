@@ -64,7 +64,7 @@ func compileStepRegex(pattern string, ignoreCase bool) (*regexp.Regexp, error) {
 	return re, nil
 }
 
-// ValidateScalarStep checks the compile-time bounds of a P2 / P8 step. Other ops return nil.
+// ValidateScalarStep checks the compile-time bounds of a step. Other ops return nil.
 // It is shared by the Go manifest validator; hub/scripts/adapter-schema-and-docs.mjs mirrors it.
 func ValidateScalarStep(st StepSpec) error {
 	switch st.Op {
@@ -346,7 +346,7 @@ func evalTreeText(in any, st StepSpec, origURL string, opts ExecuteOptions) stri
 	return out
 }
 
-// evalRegexFindAll applies a P14 `regex` step with `mode: findAll`: it scans at most MaxMatches (default and
+// evalRegexFindAll applies a `regex` step with `mode: findAll`: it scans at most MaxMatches (default and
 // max MaxRegexReplacements) leftmost non-overlapping matches, takes capture `group`, applies `case`
 // (upper|lower), drops empty and (with `dedupe`) repeated strings, and keeps the first `limit` (0 = all).
 // The result is a list ([]any of string) that `join`, `count`, records and `each` consume. Inputs over
@@ -413,7 +413,7 @@ func evalRegexFindAll(in string, st StepSpec) []any {
 	return out
 }
 
-// untrustedSchemeRx matches the script-capable URL schemes the P17 `sanitizeUntrusted` step neutralizes.
+// untrustedSchemeRx matches the script-capable URL schemes the `sanitizeUntrusted` step neutralizes.
 var untrustedSchemeRx = regexp.MustCompile(`(?i)(?:javascript|vbscript|data|file|blob):`)
 
 // evalSanitizeUntrustedStep applies the `sanitizeUntrusted` step to free text written by

@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// `guard.rejectSmallPage` bounds (batch 46).
+// `guard.rejectSmallPage` bounds.
 const (
 	MaxSmallPageRules       = 4
 	MaxSmallPageNeedles     = 16

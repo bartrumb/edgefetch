@@ -16,7 +16,7 @@ const DefaultLazySpecCacheCapacity = 64
 
 // LazySpec holds a `dslV2` spec as its JSON bytes and decodes it on first use.
 //
-// Decoding every embedded `dslV2` spec eagerly (276 specs, 860 KB of JSON in v2.8.46) cost ~9 MiB of
+// Decoding every embedded `dslV2` spec eagerly (276 specs, 860 KB of JSON) cost ~9 MiB of
 // retained heap on the first manifest lookup in the WASM reactor, where linear memory never shrinks.
 // A LazySpec keeps only the raw JSON and decodes on demand into
 // a small process-wide LRU, so the footprint stays flat as adapters migrate to DSL v2.
@@ -40,7 +40,7 @@ type LazySpec struct {
 }
 
 // AsAuthored returns a copy of a raw-backed spec whose MarshalJSON emits the recorded JSON instead of re-encoding the
-// decoded spec. Decoding merges P10 `defaults` into the spec body, every `variants[].extract` and the `fallback`, so a
+// decoded spec. Decoding merges `defaults` into the spec body, every `variants[].extract` and the `fallback`, so a
 // re-encoded spec carries one copy of `defaults` per branch (transitland-gtfs: 10 KB authored, 62 KB re-encoded).
 // Decoding the authored JSON resolves the same `defaults` again, so the copy validates and runs identically. Only the
 // WASM validate_manifest reply uses it; pack signing and every other encoder keep the decoded form. A nil or pinned
@@ -50,11 +50,6 @@ func (l *LazySpec) AsAuthored() *LazySpec {
 		return l
 	}
 	return &LazySpec{raw: l.raw, authored: true}
-}
-
-// NewLazySpec wraps an already decoded spec. The spec stays resident (it has no bytes to re-decode from).
-func NewLazySpec(s Spec) *LazySpec {
-	return &LazySpec{pinned: &s}
 }
 
 // sharedRaw is the buffer UnmarshalSharingRaw decodes; nil otherwise.
@@ -168,30 +163,4 @@ func (c *lazySpecLRU) get(l *LazySpec) (*Spec, error) {
 		ev.decoded, ev.elem = nil, nil
 	}
 	return s, nil
-}
-
-// LazySpecCacheStats reports the number of decoded specs held and the total decodes so far.
-func LazySpecCacheStats() (resident int, decodes uint64) {
-	lazySpecCache.mu.Lock()
-	defer lazySpecCache.mu.Unlock()
-	return lazySpecCache.order.Len(), lazySpecCache.decodes
-}
-
-// SetLazySpecCacheCapacity changes the LRU bound (minimum 1), evicting as needed, and returns the old bound.
-func SetLazySpecCacheCapacity(n int) int {
-	if n < 1 {
-		n = 1
-	}
-	c := lazySpecCache
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	old := c.capacity
-	c.capacity = n
-	for c.order.Len() > c.capacity {
-		back := c.order.Back()
-		ev := back.Value.(*LazySpec)
-		c.order.Remove(back)
-		ev.decoded, ev.elem = nil, nil
-	}
-	return old
 }

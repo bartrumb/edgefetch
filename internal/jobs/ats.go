@@ -89,7 +89,7 @@ func ResolveATSPreFetchSpec(urlStr string) *ATSPreFetchSpec {
 	}
 	parts := splitCleanPathSegments(u.EscapedPath())
 
-	// P1: Ashby (`jobs.ashbyhq.com/{org}[/{jobId}[/application]]`)
+	// Ashby (`jobs.ashbyhq.com/{org}[/{jobId}[/application]]`)
 	if host == "jobs.ashbyhq.com" && len(parts) >= 1 {
 		orgDec, ok1 := DecodeURIComponent(parts[0])
 		if !ok1 {
@@ -129,7 +129,8 @@ func ResolveATSPreFetchSpec(urlStr string) *ATSPreFetchSpec {
 		}
 	}
 
-	// P2: Workday CXS (`{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}[/job/{externalPath}]` or `/wday/cxs/{tenant}/{site}/jobs`)
+	// Workday CXS (`{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}[/job/{externalPath}]` or
+	// `/wday/cxs/{tenant}/{site}/jobs`)
 	if wdMatch := reWorkdayHost.FindStringSubmatch(host); len(wdMatch) >= 2 && len(parts) >= 1 {
 		tenant := wdMatch[1]
 		site := ""
@@ -329,7 +330,6 @@ func ResolveATSPreFetchSpec(urlStr string) *ATSPreFetchSpec {
 		}
 	}
 
-	// Gem (`jobs.gem.com/<org>`)
 	if host == "jobs.gem.com" && len(parts) == 1 && reWorkableSlugIdent.MatchString(parts[0]) {
 		org := parts[0]
 		return &ATSPreFetchSpec{
@@ -412,16 +412,6 @@ func ResolveATSPreFetchSpec(urlStr string) *ATSPreFetchSpec {
 	}
 
 	return nil
-}
-
-// ResolveATSPreFetchLiteSpec returns the lightweight `?content=false` ATS pre-fetch spec for oversized
-// Greenhouse boards that exceed the 4 MiB `?content=true` response budget, or nil when no lite variant exists.
-func ResolveATSPreFetchLiteSpec(urlStr string) *ATSPreFetchSpec {
-	spec := ResolveATSPreFetchSpec(urlStr)
-	if spec == nil {
-		return nil
-	}
-	return spec.LiteFallbackSpec()
 }
 
 // LiteFallbackSpec returns a `?content=false` (`/jobs`) spec for `greenhouse-board` and `greenhouse-eu-board`

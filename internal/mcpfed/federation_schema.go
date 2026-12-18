@@ -41,7 +41,7 @@ type SanitizedToolDefsResult struct {
 	OversizedRejected       bool                  `json:"oversizedRejected,omitempty"`
 }
 
-// RebuildSafeMCPInputSchema rebuilds a downstream MCP tool inputSchema via a strict recursive allowlist walker (H3).
+// RebuildSafeMCPInputSchema rebuilds a downstream MCP tool inputSchema via a strict recursive allowlist walker.
 func RebuildSafeMCPInputSchema(rawNode any, depth int) (OrderedObject, bool) {
 	src, isObj := rawNode.(OrderedObject)
 	if !isObj || depth > 6 {
@@ -217,13 +217,13 @@ func RebuildSafeMCPInputSchema(rawNode any, depth int) (OrderedObject, bool) {
 	return out, scrubbed
 }
 
-// SanitizeRemoteMCPToolDefs validates and sanitizes a downstream tools/list array under a 16 KiB raw schema ceiling (H3).
+// SanitizeRemoteMCPToolDefs validates and sanitizes a downstream tools/list array under a 16 KiB raw schema ceiling.
 func SanitizeRemoteMCPToolDefs(rawToolsJSON []byte) SanitizedToolDefsResult {
 	return SanitizeRemoteMCPToolDefsForOrigin(rawToolsJSON, "")
 }
 
-// SanitizeRemoteMCPToolDefsForOrigin is SanitizeRemoteMCPToolDefs with the raw ceiling chosen by ToolSchemaLimitForOrigin:
-// 16 KiB (H3) for every server except verified first-party preset origins.
+// SanitizeRemoteMCPToolDefsForOrigin is SanitizeRemoteMCPToolDefs with the raw ceiling chosen by
+// ToolSchemaLimitForOrigin: 16 KiB for every server except verified first-party preset origins.
 func SanitizeRemoteMCPToolDefsForOrigin(rawToolsJSON []byte, origin string) SanitizedToolDefsResult {
 	maxBytes := ToolSchemaLimitForOrigin(origin)
 	parsedAny, err := ParseOrderedJSON(rawToolsJSON, 32)

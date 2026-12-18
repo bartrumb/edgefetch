@@ -58,6 +58,7 @@ export const VALID_PARAM_TRANSFORMS = [
   'leading_digits',
   'strip_dashes',
   'notion_uuid',
+  'after_first_dot',
 ];
 
 export const VALID_V1_FORMATS = [

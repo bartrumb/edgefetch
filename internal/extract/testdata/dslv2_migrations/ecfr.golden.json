@@ -256,21 +256,18 @@
     "case": "positive",
     "ok": true,
     "doc": {
-      "title": "eCFR Search: Changes in Title 16 :: Section 1512.4",
-      "markdown": "# eCFR Search: Changes in Title 16 :: Section 1512.4\n\n- **Returned**: 1 of 1\n\n## Results\n\n| Citation | Heading | Effective | Excerpt |\n| --- | --- | --- | --- |\n| 16 CFR 1512.4 | § 1512.4 Mechanical requirements. | 2024-05-01 | Every **bicycle** shall meet brake and steering requirements. |",
+      "title": "29 CFR 1910.37 Maintenance, safeguards, and operational features for exit routes.",
+      "description": "Maintenance, safeguards, and operational features for exit routes.",
+      "markdown": "# 29 CFR 1910.37 Maintenance, safeguards, and operational features for exit routes.\n\n- **Citation**: 29 CFR 1910.37\n- **Hierarchy**: Title 29 \u003e PART 1910 \u003e Subpart E\n- **Edition**: 2025-07-01\n\n## Edition\n\nAnnual edition revised as of 2025-07-01 (GovInfo). eCFR is updated daily, so amendments after that date are not included; the current text is at https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1910/subpart-E/section-1910.37.\n\n## Text\n\n(a) The danger to employees must be minimized. (1) Exit routes must be kept free of explosive or highly flammable furnishings or other decorations.\n\n(2) Each exit must be clearly visible and marked by a sign reading “Exit.”\n\n**Table G-16—Permissible Noise Exposures 1**\n\n| Duration per day, hours | Sound level dBA slow response |\n|---|---|\n| 8 | 90 |\n| 1 1/2 | 102 |\n| 1/4 or less | 115 |",
       "records": [
         {
-          "citation": "16 CFR 1512.4",
-          "excerpt": "Every **bicycle** shall meet brake and steering requirements.",
-          "heading": "§ 1512.4 Mechanical requirements.",
-          "source": "ecfr",
-          "startsOn": "2024-05-01",
+          "citation": "29 CFR 1910.37",
+          "editionDate": "2025-07-01",
+          "heading": "Maintenance, safeguards, and operational features for exit routes.",
+          "source": "govinfo-cfr-annual",
           "type": "Section"
         }
-      ],
-      "total": 1,
-      "returned": 1,
-      "truncated": false
+      ]
     }
   },
   {

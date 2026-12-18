@@ -61,7 +61,8 @@ export type DeclarativeParamTransform =
   | 'pad10_zero'
   | 'strip_leading_zeros'
   | 'leading_digits'
-  | 'strip_dashes';
+  | 'strip_dashes'
+  | 'after_first_dot';
 
 export interface DeclarativeParamSegment {
   param: string;

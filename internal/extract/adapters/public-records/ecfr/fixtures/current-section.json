@@ -1,12 +1,17 @@
 {
   "adapterId": "ecfr",
   "mode": "twin",
-  "inputUrl": "https://www.ecfr.gov/current/title-16/chapter-II/subchapter-C/part-1512/subpart-A/section-1512.4",
-  "expectedFetchUrl": "https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D=16&hierarchy%5Bsection%5D=1512.4&date=current&order=hierarchy&per_page=100",
-  "mockPayload": "{\"meta\":{\"total_count\":1,\"description\":\"Changes in Title 16 :: Section 1512.4\"},\"results\":[{\"starts_on\":\"2024-05-01\",\"type\":\"Section\",\"hierarchy\":{\"title\":\"16\",\"part\":\"1512\",\"section\":\"1512.4\"},\"headings\":{\"section\":\"§ 1512.4 Mechanical requirements.\"},\"full_text_excerpt\":\"<p>Every <strong>bicycle</strong> shall meet brake and steering requirements.</p>\"}]}",
-  "expectTitleIncludes": "eCFR Search",
+  "inputUrl": "https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1910/subpart-E/section-1910.37",
+  "expectedFetchUrl": "https://www.govinfo.gov/link/cfr/29/1910?sectionnum=37&year=mostrecent&link-type=xml",
+  "mockPayload": "<?xml version=\"1.0\"?>\n<?xml-stylesheet type=\"text/xsl\" href=\"cfr.xsl\"?>\n<CFRGRANULE xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"CFRMergedXML.xsd\">\n    <FDSYS>\n        <CFRTITLE>29</CFRTITLE>\n        <CFRTITLETEXT>Labor</CFRTITLETEXT>\n        <VOL>5</VOL>\n        <DATE>2025-07-01</DATE>\n        <COVERONLY>false</COVERONLY>\n        <ORIGINALDATE>2025-07-01</ORIGINALDATE>\n        <ANCESTORS>\n            <PARENT HEADING=\"Title 29\" SEQ=\"4\">Labor</PARENT>\n            <PARENT HEADING=\"PART 1910\" SEQ=\"1\">OCCUPATIONAL SAFETY AND HEALTH STANDARDS</PARENT>\n            <PARENT HEADING=\"Subpart E\" SEQ=\"0\">Exit Routes and Emergency Planning</PARENT>\n        </ANCESTORS>\n    </FDSYS>\n    <SECTION>\n        <SECTNO>§ 1910.37</SECTNO>\n        <SUBJECT>Maintenance, safeguards, and operational features for exit routes.</SUBJECT>\n        <P>\n            (a) \n            <E T=\"03\">The danger to employees must be minimized.</E>\n             (1) Exit routes must be kept free of explosive or highly flammable furnishings or other decorations.\n        </P>\n        <P>(2) Each exit must be clearly visible and marked by a sign reading “Exit.”<PRTPAGE P=\"155\"/></P>\n        <GPOTABLE COLS=\"2\" OPTS=\"L2\" CDEF=\"s50,9\">\n            <TTITLE>\n                Table G-16—Permissible Noise Exposures \n                <SU>1</SU>\n            </TTITLE>\n            <BOXHD>\n                <CHED H=\"1\">Duration per day, hours</CHED>\n                <CHED H=\"1\">Sound level dBA slow response</CHED>\n            </BOXHD>\n            <ROW>\n                <ENT I=\"01\">8</ENT>\n                <ENT>90</ENT>\n            </ROW>\n            <ROW>\n                <ENT I=\"01\">\n                    1\n                    <FR>1/2</FR>\n                </ENT>\n                <ENT>102</ENT>\n            </ROW>\n            <ROW>\n                <ENT I=\"01\">\n                    <FR>1/4</FR>\n                     or less\n                </ENT>\n                <ENT>115</ENT>\n            </ROW>\n        </GPOTABLE>\n    </SECTION>\n</CFRGRANULE>\n",
+  "expectTitleIncludes": "29 CFR 1910.37 Maintenance, safeguards",
   "expectMarkdownIncludes": [
-    "16 CFR 1512.4",
-    "Mechanical requirements"
+    "The danger to employees must be minimized.",
+    "(1) Exit routes must be kept free",
+    "marked by a sign reading",
+    "Annual edition revised as of 2025-07-01",
+    "PART 1910 > Subpart E",
+    "| Duration per day, hours | Sound level dBA slow response |",
+    "| 8 | 90 |"
   ]
 }

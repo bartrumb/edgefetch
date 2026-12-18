@@ -1125,6 +1125,7 @@ var reservedCoreATSDomainsGo = map[string]bool{
 var approvedCrossDomainTwinHostsGo = map[string]map[string]bool{
 	"cpsc-recalls":  {"www.saferproducts.gov": true},
 	"doi-crossref":  {"api.crossref.org": true},
+	"ecfr":          {"www.govinfo.gov": true},
 	"hackernews":    {"hn.algolia.com": true, "hacker-news.firebaseio.com": true},
 	"jazzhr":        {"app.jazz.co": true},
 	"maven-central": {"search.maven.org": true},
@@ -3705,6 +3706,13 @@ func applyParamTransformGo(val, transform string) string {
 		return val[:i]
 	case "strip_dashes":
 		return strings.ReplaceAll(val, "-", "")
+	case "after_first_dot":
+		// "1910.37" -> "37": the text after the first '.', or "" when there is none (a CFR section number's
+		// part and section are read separately with leading_digits and after_first_dot).
+		if i := strings.IndexByte(val, '.'); i >= 0 {
+			return val[i+1:]
+		}
+		return ""
 	case "notion_uuid":
 		hex32, ok := extractNotionPageUUID32(val)
 		if !ok {
@@ -4225,7 +4233,12 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 	}
 
 	for dk, dv := range spec.DerivedParams {
-		params[dk] = applyParamTransformGo(params[dv.FromParam], dv.Transform)
+		v := applyParamTransformGo(params[dv.FromParam], dv.Transform)
+		if v == "" {
+			// An empty derived value would leave a hole in the twin URL; let a later route match instead.
+			return nil, false
+		}
+		params[dk] = v
 	}
 
 	return params, true

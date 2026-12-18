@@ -581,6 +581,7 @@ const APPROVED_CROSS_DOMAIN_TWIN_HOSTS = Object.freeze(
   new Map([
     ['cpsc-recalls', Object.freeze(new Set(['www.saferproducts.gov']))],
     ['doi-crossref', Object.freeze(new Set(['api.crossref.org']))],
+    ['ecfr', Object.freeze(new Set(['www.govinfo.gov']))],
     ['hackernews', Object.freeze(new Set(['hn.algolia.com', 'hacker-news.firebaseio.com']))],
     ['jazzhr', Object.freeze(new Set(['app.jazz.co']))],
     ['maven-central', Object.freeze(new Set(['search.maven.org']))],

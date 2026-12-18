@@ -7957,7 +7957,7 @@ test('caller keys: raw /fetch auth takes CALLER_TOKEN, CALLER_TOKEN_PREVIOUS or 
   assert.deepEqual(await raw(mcpKey.key), { ok: false, status: 403, error: 'insufficient_scope' });
   assert.deepEqual(await raw(null), { ok: false, status: 401, error: 'unauthorized' });
   assert.deepEqual(await raw(`efa_${'x'.repeat(40)}`), { ok: false, status: 401, error: 'unauthorized' }, 'OAuth tokens are refused on raw routes');
-  const oauthSrc = readFileSync(join(process.cwd(), 'src/oauth.ts'), 'utf8');
+  const oauthSrc = readFileSync(join(process.cwd(), 'src/oauth/authorize-caller.ts'), 'utf8');
   const rawFn = oauthSrc.slice(oauthSrc.indexOf('export async function authorizeRawCallerRequest'), oauthSrc.indexOf('export function mcpAuthFailureResponse'));
   assert.doesNotMatch(rawFn, /getAccessToken|resolveMcpAccessToken/, 'raw auth never consults OAuth access tokens');
   const index = readFileSync(join(process.cwd(), 'src/index.ts'), 'utf8');

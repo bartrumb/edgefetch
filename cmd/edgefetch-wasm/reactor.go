@@ -2082,16 +2082,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"url": extract.ResolveWikipediaCanonicalFinalURLFull(p.RequestedURL, fin, p.Title, p.Markdown)}, nil
 
-	case "wiki_title_guess":
-		var p struct {
-			Query string `json:"query"`
-			Lang  string `json:"lang"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"url": extract.BuildWikipediaDirectTitleGuessURL(p.Query, p.Lang)}, nil
-
 	case "wiki_clean_markdown":
 		var p struct {
 			MD string `json:"md"`
@@ -2114,15 +2104,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"isWikimedia": extract.IsWikimediaHost(p.Host),
 			"lang":        extract.ExtractWikipediaLangFromHost(p.Host),
 		}, nil
-
-	case "wiki_is_disallowed_title":
-		var p struct {
-			Title string `json:"title"`
-		}
-		if err := json.Unmarshal(env.Payload, &p); err != nil {
-			return nil, err
-		}
-		return map[string]any{"disallowed": extract.IsDisallowedWikipediaTitle(p.Title)}, nil
 
 	case "detect_framework":
 		var p extract.DetectSiteFrameworkParams

@@ -680,19 +680,6 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 			rawStr, m.MaxChars, m.BaseURL, m.ApplyRedact, decodeOptionalVaultSecret(m.RedactSecret),
 		), true, nil
 
-	case "mcp_fed_measure_json_size":
-		var m struct {
-			MaxBytes int `json:"maxBytes"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		parsedAny, err := mcpfed.ParseOrderedJSON([]byte(rawStr), 64)
-		if err != nil {
-			return map[string]any{"size": m.MaxBytes + 1}, true, nil
-		}
-		return map[string]any{"size": mcpfed.MeasureOrderedJSONSizeCapped(parsedAny, m.MaxBytes)}, true, nil
-
 	case "mcp_fed_sanitize_structured":
 		var m struct {
 			BaseURL                string          `json:"baseUrl"`

@@ -1,0 +1,287 @@
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
+)
+
+// routeDeps connects the route handlers to the server's stores and accounts. A dependency without its store stays nil,
+// and the handlers then answer that it is unavailable.
+func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
+	s := w.s
+	deps := NewServerRouteDeps(s)
+	deps.OperatorClient = w.client
+	deps.Getenv = w.getenv
+	deps.RobotsBypassHosts = bypassHosts
+	deps.GetRobotsBypassHosts = s.effectiveRobotsBypassHosts
+	deps.SessionSecret = firstNonEmpty(w.sessionSecret, s.cfg.CallerToken)
+	deps.PublicOrigin = w.publicOrigin
+	deps.VaultMasterKey = w.vaultKey
+	deps.Capabilities = s.capabilitiesPayload
+	deps.CatalogStore = catalog.NewCatalogStore()
+
+	if s.store != nil {
+		deps.Salaries = hubstore.NewSalaryLog(s.store.DataDir())
+		deps.LookupScrapeCache = s.lookupScrapeCache
+		deps.StoreScrapeCache = s.storeScrapeCache
+		deps.PersistMarkdownArtifact = s.persistMarkdownArtifact
+		deps.OpenArtifactSet = s.openArtifactSet
+		deps.ReadArtifactPage = s.readArtifactPage
+		deps.OpenArtifactText = s.openArtifactText
+		deps.RecordHostTelemetry = s.recordHostTelemetry
+		deps.ListHosts = s.listHosts
+		deps.ListHostGaps = s.listHostGaps
+		deps.PutAsyncJob = s.putAsyncJob
+		deps.GetAsyncJob = s.getAsyncJob
+		deps.CancelAsyncJob = s.cancelAsyncJob
+	}
+	if s.colIndex != nil {
+		deps.IngestCollectionPage = s.ingestCollectionPage
+		deps.SearchCollection = s.searchCollection
+	}
+	// Web search works with or without a local collection index (a node answering forwarded requests has none).
+	deps.ExecuteWebSearch = w.executeWebSearch
+	if s.authMgr != nil {
+		deps.SaveConnectedMcpTools = s.authMgr.SaveMcpServerTools
+		deps.ListConnectedMcp = s.listConnectedMcp
+	}
+	return deps
+}
+
+func (s *Server) lookupScrapeCache(_ context.Context, rawURL, ownerID string, maxAgeMs int64, ifNoneMatch string) (ScrapeCacheLookup, error) {
+	key := ownerID + "|" + rawURL
+	payload, etag, notMod, hit := s.store.GetScrapeCache(key, maxAgeMs, ifNoneMatch)
+	return ScrapeCacheLookup{Hit: hit, NotModified: notMod, ETag: etag, Payload: payload}, nil
+}
+
+func (s *Server) storeScrapeCache(_ context.Context, entry ScrapeCacheEntry) error {
+	owner := firstNonEmpty(entry.OwnerID, "owner")
+	etag := s.store.PutScrapeCache(owner+"|"+entry.URL, entry.Payload)
+	if entry.Payload != nil {
+		entry.Payload["_etag"] = etag
+	}
+	return nil
+}
+
+func (s *Server) persistMarkdownArtifact(_ context.Context, md, ownerID, visibility string) (string, error) {
+	isPriv := visibility == "private" || (ownerID != "" && ownerID != "owner")
+	id, _, _, err := s.store.PersistMarkdownArtifact(firstNonEmpty(ownerID, "owner"), "", "", md, isPriv)
+	return id, err
+}
+
+func (s *Server) openArtifactSet(_ context.Context, req ArtifactSliceRequest, sha string) (*hubstore.ArtifactSet, bool) {
+	return s.store.OpenSet(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.Visibility == "private", sha)
+}
+
+func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error) {
+	pg, st, code := s.store.ReadArtifactPage(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID, req.Offset, req.Limit)
+	if st != http.StatusOK || pg == nil {
+		return nil, st, code, nil
+	}
+	content, _ := pg["content"].(string)
+	totalChars, _ := pg["totalChars"].(int)
+	hasMore, _ := pg["hasMore"].(bool)
+	offVal, _ := pg["offset"].(int)
+	var nextPtr *int
+	if hasMore {
+		if nxt, ok := pg["nextOffset"].(int); ok {
+			n := nxt
+			nextPtr = &n
+		}
+	}
+	return &ArtifactSlicePage{
+		ArtifactID:    req.ArtifactID,
+		Content:       content,
+		Format:        firstNonEmpty(req.Format, "markdown"),
+		TotalChars:    totalChars,
+		ReturnedChars: len(content),
+		Offset:        offVal,
+		Truncated:     hasMore,
+		NextOffset:    nextPtr,
+	}, http.StatusOK, "", nil
+}
+
+func (s *Server) openArtifactText(_ context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string) {
+	art, st, code := s.store.OpenArtifactText(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID)
+	if art == nil {
+		return nil, st, code
+	}
+	return &ArtifactDocument{Text: art.Text, Slice: art.Slice}, st, ""
+}
+
+func (s *Server) recordHostTelemetry(_ context.Context, ev HostTelemetryEvent) {
+	s.store.RecordHostTelemetry(ev.Host, ev.Outcome, ev.Status, "", "", ev.AdapterID, ev.DurationMs)
+}
+
+func (s *Server) listHosts(_ context.Context, limit int) ([]map[string]any, error) {
+	return s.store.ListHosts(limit), nil
+}
+
+func (s *Server) listHostGaps(_ context.Context, limit int) ([]map[string]any, error) {
+	return s.store.ListHostGaps(limit), nil
+}
+
+func (s *Server) putAsyncJob(_ context.Context, rec AsyncJobRecord) error {
+	b, _ := json.Marshal(rec)
+	var m map[string]any
+	_ = json.Unmarshal(b, &m)
+	s.store.PutJob(rec.Kind, rec.ID, firstNonEmpty(rec.OwnerID, "owner"), m)
+	return nil
+}
+
+func (s *Server) getAsyncJob(_ context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
+	isOwner := ownerID == "" || ownerID == "owner"
+	m, ok := s.store.GetJob(kind, id, firstNonEmpty(ownerID, "owner"), isOwner)
+	if !ok {
+		return nil, false
+	}
+	b, _ := json.Marshal(m)
+	var rec AsyncJobRecord
+	if json.Unmarshal(b, &rec) != nil {
+		return nil, false
+	}
+	return &rec, true
+}
+
+func (s *Server) cancelAsyncJob(_ context.Context, kind, id, ownerID string) bool {
+	isOwner := ownerID == "" || ownerID == "owner"
+	_, ok := s.store.DeleteOrCancelJob(kind, id, firstNonEmpty(ownerID, "owner"), isOwner)
+	return ok
+}
+
+func (s *Server) ingestCollectionPage(_ context.Context, doc CollectionDocInput) (int, error) {
+	isOwner := doc.OwnerID == "" || doc.OwnerID == "owner"
+	stKey, disp := hubstore.ResolveCollectionKey(doc.OwnerID, isOwner, doc.CollectionID)
+	n, _ := s.colIndex.ReplacePageChunks(stKey, disp, doc.URL, doc.Title, doc.Markdown)
+	return n, nil
+}
+
+func (s *Server) searchCollection(_ context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error) {
+	isOwner := ownerID == "" || ownerID == "owner"
+	stKey, disp := hubstore.ResolveCollectionKey(ownerID, isOwner, collectionID)
+	hits := s.colIndex.Search(stKey, query, limit, "")
+	out := make([]CollectionSearchHit, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, CollectionSearchHit{
+			CollectionID: disp,
+			URL:          h.URL,
+			Title:        h.Title,
+			Snippet:      h.Snippet,
+			Score:        h.Score,
+		})
+	}
+	return out, nil
+}
+
+func (s *Server) listConnectedMcp(_ context.Context, ownerID string) ([]ConnectedMcpConfig, error) {
+	srvList, err := s.authMgr.ListDecryptedMcpServers(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ConnectedMcpConfig, 0, len(srvList))
+	for _, srv := range srvList {
+		hdrs := make(map[string]string, len(srv.Headers))
+		for k, v := range srv.Headers {
+			hdrs[k] = v
+		}
+		if srv.OAuth != nil && srv.OAuth.AccessToken != "" {
+			hdrs["Authorization"] = "Bearer " + srv.OAuth.AccessToken
+		}
+		var toolsCache []map[string]any
+		if b, mErr := json.Marshal(srv.Tools); mErr == nil {
+			_ = json.Unmarshal(b, &toolsCache)
+		}
+		out = append(out, ConnectedMcpConfig{
+			ID:             srv.ID,
+			Name:           srv.Name,
+			EndpointURL:    srv.RemoteURL,
+			Transport:      srv.Transport,
+			AuthType:       srv.AuthType,
+			Enabled:        true,
+			DomainPatterns: srv.Domains,
+			ToolsCache:     toolsCache,
+			PlainHeaders:   hdrs,
+		})
+	}
+	return out, nil
+}
+
+// searchConfig reads the search providers' settings. Each search reads them again, so a change applies at once.
+func (w *hubWiring) searchConfig(collectionKey string) hubstore.SearchConfig {
+	disableBrave := strings.ToLower(strings.TrimSpace(w.getenv("SEARCH_DISABLE_BRAVE")))
+	return hubstore.SearchConfig{
+		SearxngURL:           w.getenv("SEARXNG_URL"),
+		SerperAPIKey:         w.getenv("SERPER_API_KEY"),
+		BraveAPIKey:          w.getenv("BRAVE_API_KEY"),
+		TavilyAPIKey:         w.getenv("TAVILY_API_KEY"),
+		CeramicAPIKey:        w.getenv("CERAMIC_API_KEY"),
+		CloudflareAccountID:  w.getenv("CLOUDFLARE_ACCOUNT_ID"),
+		CloudflareAPIToken:   w.getenv("CLOUDFLARE_WEBSEARCH_API_TOKEN"),
+		CloudflareEngine:     w.getenv("CLOUDFLARE_WEBSEARCH_PROVIDER"),
+		CloudflareGatewayID:  w.getenv("CLOUDFLARE_AI_GATEWAY_ID"),
+		CloudflareBYOKAlias:  w.getenv("CLOUDFLARE_WEBSEARCH_BYOK_ALIAS"),
+		CollectionIndex:      w.s.colIndex,
+		CollectionStorageKey: collectionKey,
+		OperatorClient:       w.client,
+		OtelExporter:         w.s.cfg.OtelExporter,
+		DefaultMode:          "rrf",
+		EnvDefaultMode:       w.getenv("SEARCH_DEFAULT_MODE"),
+		BraveDisabled:        disableBrave == "1" || disableBrave == "true",
+		OpenRouterAPIKey:     w.getenv("OPENROUTER_API_KEY"),
+		RerankModel:          w.getenv("SEARCH_RERANK_MODEL"),
+		MonthCapUSD:          searchMonthCaps(w.getenv),
+	}
+}
+
+func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+	isOwner := req.OwnerID == "" || req.OwnerID == "owner"
+	stKey, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, firstNonEmpty(req.Collection, "default"))
+	params := hubstore.SearchParams{
+		Query:      req.Query,
+		Limit:      req.Limit,
+		Sources:    req.Sources,
+		Collection: req.Collection,
+	}
+	if req.Payload != nil {
+		body := maps.Clone(req.Payload)
+		body["query"] = req.Query
+		body["maxResults"] = req.Limit
+		if b, mErr := json.Marshal(body); mErr == nil {
+			params.Payload = b
+		}
+	}
+	rawRes, err := hubstore.ExecuteWebSearch(ctx, w.searchConfig(stKey), params)
+	if err != nil {
+		return nil, err
+	}
+	var hits []WebSearchHit
+	if b, mErr := json.Marshal(rawRes["results"]); mErr == nil {
+		_ = json.Unmarshal(b, &hits)
+	}
+	prov := "collections"
+	if pu, ok := rawRes["providersUsed"].([]string); ok && len(pu) > 0 {
+		prov = strings.Join(pu, ",")
+	}
+	failed, _ := rawRes["providerErrors"].([]map[string]string)
+	return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits, FailedProviders: len(failed)}, nil
+}
+
+// searchMonthCaps reads SEARCH_BUDGET_<PROVIDER>_USD_MONTH for every known search provider.
+func searchMonthCaps(getenv func(string) string) map[string]float64 {
+	out := map[string]float64{}
+	for _, id := range websearch.IDs() {
+		raw := strings.TrimSpace(getenv("SEARCH_BUDGET_" + strings.ToUpper(id) + "_USD_MONTH"))
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v > 0 {
+			out[id] = v
+		}
+	}
+	return out
+}

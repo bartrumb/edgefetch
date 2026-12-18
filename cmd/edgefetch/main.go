@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -949,6 +950,17 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		cliArgs = args[1:]
 	}
 
+	if !isOneShotCLI(cliArgs) && !slices.ContainsFunc(cliArgs, func(a string) bool { return strings.HasPrefix(a, "--mode") }) {
+		if i := slices.IndexFunc(cliArgs, func(a string) bool { return !strings.HasPrefix(a, "-") }); i >= 0 {
+			pageURL, ok := bareURL(cliArgs[i])
+			if !ok {
+				_, _ = fmt.Fprint(stderr, unknownCommandMessage(cliArgs[i]))
+				return 2
+			}
+			cliArgs = slices.Concat([]string{"scrape"}, cliArgs[:i], []string{pageURL}, cliArgs[i+1:])
+		}
+	}
+
 	if isOneShotCLI(cliArgs) {
 		return runOneShotCLI(ctx, cliArgs, stdout, stderr, cliDeps{
 			getenv: deps.getenv,
@@ -957,10 +969,8 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		})
 	}
 
-	// Zero-setup Desktop Double-Click Experience (Windows / macOS): when launched with zero CLI args and no server/agent
-	// env vars or Home Assistant options.json configured, start the loopback-only Desktop Launchpad (`127.0.0.1:8787`)!
-	if len(args) <= 1 && (deps.goos == "windows" || deps.goos == "darwin") &&
-		!haOptionsFilePresent(deps.haPath) &&
+	// Without arguments or settings there is no server to start: open the launchpad on a desktop, show the help elsewhere.
+	if len(args) <= 1 && !haOptionsFilePresent(deps.haPath) &&
 		firstNonEmpty(
 			deps.getenv("EDGEFETCH_MODE"),
 			deps.getenv("CRAWLER_MODE"),
@@ -969,10 +979,16 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			deps.getenv("EDGEFETCH_SERVER_TOKEN"),
 			deps.getenv("EDGEFETCH_CALLER_TOKEN"),
 			deps.getenv("CALLER_TOKEN"),
+			deps.getenv("CRAWLER_TOKEN"),
+			deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"),
 			deps.getenv("EDGEFETCH_HUB_URL"),
 			deps.getenv("EDGEFETCH_HUB_URLS"),
 		) == "" {
-		return deps.runDesktop(ctx, nil, stdout, stderr)
+		if deps.goos == "windows" || deps.goos == "darwin" {
+			return deps.runDesktop(ctx, nil, stdout, stderr)
+		}
+		printUsage(stderr)
+		return 2
 	}
 
 	envMode := firstNonEmpty(deps.getenv("EDGEFETCH_MODE"), deps.getenv("CRAWLER_MODE"))

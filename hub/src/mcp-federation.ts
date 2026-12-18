@@ -45,8 +45,6 @@ import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 export const MAX_REMOTE_MCP_RESPONSE_BYTES = 4 * 1024 * 1024;
 export const MAX_MCP_CONTENT_BLOCKS = 64;
 export const MAX_MCP_BLOCK_TEXT_CHARS = 64 * 1024;
-export const MAX_MCP_LINK_LABEL_CHARS = 512;
-export const MAX_MCP_LINK_TARGET_CHARS = 2048;
 export const MAX_MCP_TOOL_SCHEMA_BYTES = 16 * 1024;
 /** Absolute raw tools/list pre-check ceiling; Go applies the per-origin limit (16 KiB except first-party presets). */
 const MAX_FIRST_PARTY_MCP_TOOL_SCHEMA_BYTES = 128 * 1024;
@@ -57,10 +55,6 @@ export const MAX_STRUCTURED_CONTAINER_ENTRIES = 256;
 export const MAX_STRUCTURED_NODE_BUDGET = 2_048;
 export const MAX_STRUCTURED_STRING_CHARS = 16 * 1024;
 export const MAX_MCP_RPC_ERROR_DATA_BYTES = 4 * 1024;
-export const MAX_MCP_RPC_ERROR_DATA_DEPTH = 4;
-export const MAX_MCP_RPC_ERROR_DATA_ENTRIES = 16;
-export const MAX_MCP_RPC_ERROR_DATA_NODES = 64;
-export const MAX_MCP_RPC_ERROR_DATA_STRING_CHARS = 512;
 
 const MAX_OAUTH_REFRESH_BYTES = 256 * 1024;
 const OAUTH_REFRESH_TIMEOUT_MS = 15_000;
@@ -528,16 +522,6 @@ export function sanitizeConnectorStructuredValue(
     },
     serialized,
   );
-}
-
-export function rebuildSafeMcpInputSchema(
-  rawNode: unknown,
-  depth = 0,
-): { schema: Record<string, unknown>; scrubbed: boolean } {
-  return callCoreWasm<{ schema: Record<string, unknown>; scrubbed: boolean }>('mcp_fed_rebuild_schema', {
-    rawNode: rawNode && typeof rawNode === 'object' && !Array.isArray(rawNode) ? rawNode : null,
-    depth,
-  });
 }
 
 export function sanitizeRemoteMcpToolDefs(

@@ -692,12 +692,6 @@ func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
 
 var reWikiTitleSuffixWikiGo = newLazyRegexp(`(?i)\s+[–—-]\s+(?:Wikipedia|Wikipédia|Wikipedie|Wikipédia,.*|Wikipedia,.*)$`)
 
-// ResolveWikipediaCanonicalFinalURL resolves the canonical `https://<lang>.wikipedia.org/wiki/<Title>` URL
-// from requestedURL and responseFinalURL.
-func ResolveWikipediaCanonicalFinalURL(requestedURL, responseFinalURL string) string {
-	return ResolveWikipediaCanonicalFinalURLFull(requestedURL, responseFinalURL, "", "")
-}
-
 // ResolveWikipediaCanonicalFinalURLFull resolves the canonical Wikipedia article URL from requestedURL,
 // storedFinalURL, cached title, and cached Markdown H1 (upgrading `oldid`/`curid` or redirect hits to canonical `/wiki/<Title>`).
 func ResolveWikipediaCanonicalFinalURLFull(requestedURL, storedFinalURL, title, markdown string) string {

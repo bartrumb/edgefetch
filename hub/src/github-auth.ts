@@ -21,7 +21,6 @@ import { ICON_LINK_TAGS } from './favicon';
 import {
   escapeHtml,
   formatCookie,
-  isEffectiveHttpsOrigin,
   randomUrlToken,
   readCookie,
   resolveAdminCookieAttrs,

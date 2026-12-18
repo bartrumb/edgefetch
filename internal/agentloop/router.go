@@ -226,16 +226,6 @@ func loadDefaultIndexedCatalog() []indexedAdapterEntry {
 	return cachedIndexedCatalog
 }
 
-// DefaultAdapterCatalog returns a copy of all embedded declarative + built-in ATS adapters.
-func DefaultAdapterCatalog() []AdapterCatalogItem {
-	src := loadDefaultIndexedCatalog()
-	out := make([]AdapterCatalogItem, len(src))
-	for i, e := range src {
-		out[i] = e.item
-	}
-	return out
-}
-
 // DefaultTotalIndexedAdapters returns the total count of indexed built-in keyless adapters.
 func DefaultTotalIndexedAdapters() int {
 	return len(loadDefaultIndexedCatalog())

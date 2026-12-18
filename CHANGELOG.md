@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Changed
+- **The command line works the way you first try it.** `edgefetch example.com` reads the page, a mistyped command names the
+  one you probably meant, and `edgefetch` with no arguments or settings shows the help. These used to end in a JSON error
+  about server security. When a site refuses a page, the message now says why and what to try.
+  Flags take their value after a space too: `--query "text"` as well as `--query="text"`.
+
 ### Fixed
 - **PDFs are readable without poppler.** A built-in reader now decodes the fonts, character maps and glyph positions of a
   PDF. Before, most papers came back as a few words run together or as an error. `pdftotext` is still used where it is

@@ -259,11 +259,6 @@ export interface AdapterCatalogEntry {
   strictRobots?: boolean;
 }
 
-/** Type-safe helper for authoring self-contained adapters in `hub/src/extractors/providers/`. */
-export function defineAdapter(adapter: SiteAdapter): SiteAdapter {
-  return adapter;
-}
-
 export interface LinearOpenTagMatch {
   index: number;
   openEnd: number;

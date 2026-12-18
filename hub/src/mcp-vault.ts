@@ -19,11 +19,6 @@ import { callCoreWasm } from './wasm-bridge';
 
 export type { SqlStorageLike };
 
-export const SAFE_MCP_IDENTIFIER_RE = /^[A-Za-z0-9_.-]{1,64}$/;
-export const PROMPT_INJECTION_MCP_ID_RE =
-  /(?:^|[_.-])(?:ignore|disregard|override|bypass|exfiltrate|jailbreak|forget)(?:[_.-]|$|[A-Z])|system[_.-]?(?:prompt|instruction|message|override)|developer[_.-]?(?:prompt|instruction|message)|prompt[_.-]?injection/i;
-export const SAFE_MCP_CONNECTOR_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
-
 export function isSafeMcpIdentifier(raw: string): boolean {
   if (!raw || typeof raw !== 'string') return false;
   return callCoreWasm<{ ok: boolean }>('mcp_vault_is_safe_id', { raw }).ok;
@@ -1759,8 +1754,6 @@ export async function startDownstreamMcpOAuth(params: {
     },
   );
 }
-
-export const startMcpOAuthConnect = startDownstreamMcpOAuth;
 
 export async function completeDownstreamMcpOAuthCallback(params: {
   userId: string;

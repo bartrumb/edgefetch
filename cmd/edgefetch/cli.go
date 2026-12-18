@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -68,6 +69,66 @@ func isOneShotCLI(args []string) bool {
 		return true
 	}
 	return isMCPModeFlag(args)
+}
+
+// oneShotCommands are the subcommands a person types. suggestCommand picks from them.
+var oneShotCommands = []string{
+	"scrape", "map", "crawl", "mcp", "init", "serve", "desktop", "doctor", "update", "version", "help",
+	"adapter-where", "bug-report", "install-mcp", "install-service", "keygen-bot-auth",
+}
+
+// bareURL reports whether arg is a page address, and gives it the https scheme (edgefetch example.com).
+func bareURL(arg string) (string, bool) {
+	if strings.HasPrefix(arg, "https://") {
+		return arg, true
+	}
+	arg = strings.TrimPrefix(arg, "http://")
+	host, _, _ := strings.Cut(arg, "/")
+	if u, err := url.Parse("https://" + arg); err != nil || u.Host != host || u.User != nil {
+		return "", false
+	}
+	if dot := strings.LastIndexByte(host, '.'); dot <= 0 || dot == len(host)-1 || strings.ContainsAny(host, " _") {
+		return "", false
+	}
+	return "https://" + arg, true
+}
+
+// unknownCommandMessage says that arg is no command and names the one that was probably meant.
+func unknownCommandMessage(arg string) string {
+	msg := fmt.Sprintf("edgefetch: unknown command %q\n", arg)
+	best, distance := "", 3
+	for _, c := range oneShotCommands {
+		if d := editDistance(strings.ToLower(arg), c); d < distance && d < len(c) {
+			best, distance = c, d
+		}
+	}
+	if best != "" {
+		msg += fmt.Sprintf("Did you mean \"edgefetch %s\"?\n", best)
+	}
+	return msg + "Run \"edgefetch help\" to see all commands.\n"
+}
+
+// editDistance is the number of single-character edits between a and b.
+func editDistance(a, b string) int {
+	if len(a) > 32 {
+		return len(a)
+	}
+	row := make([]int, len(b)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		prev := row[0]
+		row[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			prev, row[j] = row[j], min(row[j]+1, row[j-1]+1, prev+cost)
+		}
+	}
+	return row[len(b)]
 }
 
 func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
@@ -150,7 +211,7 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 			defer stopUpdateCheck()
 			return runMCPStdio(ctx, stdin, stdout, stderr, deps)
 		}
-		_, _ = fmt.Fprintf(stderr, "unknown subcommand %q (try 'edgefetch help')\n", args[0])
+		_, _ = fmt.Fprint(stderr, unknownCommandMessage(args[0]))
 		return 2
 	}
 }
@@ -179,26 +240,33 @@ func wantsSubcommandHelp(args []string) bool {
 }
 
 func printUsage(w io.Writer) {
-	_, _ = fmt.Fprintf(w, `EdgeFetch %s — Polite HTTP/2 + SSRF-Proxied Headless Chromium Web Crawler
+	_, _ = fmt.Fprintf(w, `EdgeFetch %s: read web pages as clean Markdown
 
-Usage:
-  edgefetch [flags]                              Start authenticated HTTP server (default --mode=server)
-  edgefetch --mode=agent                         Start outbound WebSocket worker (supports EDGEFETCH_HUB_URLS HA)
-  edgefetch --mode=hub                           Start self-hosted Go WebSocket Hub + /v1/scrape + /mcp controller
-  edgefetch --mode=hub,agent                     Hybrid mesh node: local standby Hub + outbound upstream Agent
-  edgefetch serve [--port=3002]                  Start local loopback /v1/* + /v2/* Firecrawl-compatible API server
-  edgefetch desktop [--port=8787]                Start loopback Desktop MCP Launchpad & open browser (Win/macOS/Linux)
-  edgefetch mcp                                  Run local stdio MCP server (zero ports/tokens — Claude/Cursor/Codex)
-  edgefetch init [--agent=all] [--dry-run]       Auto-configure MCP in Claude Code, Claude Desktop, Cursor, Windsurf, Gemini & Codex
-  edgefetch update [--check] [--version vX.Y.Z] [--allow-downgrade]  Verify Ed25519 signature + SHA-256 and atomically update binary
-  edgefetch scrape [flags] <https://url>         Scrape one public HTTPS URL to clean Markdown (or --json)
-  edgefetch map [flags] <https://url>            Discover URLs across /llms.txt, /sitemap.xml & homepage links
-  edgefetch crawl [flags] <https://url>          Breadth-first polite site crawl (supports --out=./pages Markdown export)
-  edgefetch adapter-where [--json] <url|name>    Trace winning adapter, manifest path, route trace & Go formatter line range
-  edgefetch bug-report [--render] [https://url]  Generate a token-scrubbed GitHub Issue bundle + sanitized OTel trace
-  edgefetch doctor [--json]                      Verify SSRF guard, loopback proxy, Chromium, pdftotext & config
-  edgefetch version [--json]                     Print binary version, Go toolchain, and host capabilities
-  edgefetch help                                 Show this help text
+Try it:
+  edgefetch https://example.com
+
+Commands:
+  edgefetch scrape [flags] <url>         Read one page as Markdown, or as JSON with --json
+  edgefetch map [flags] <url>            List the pages of a site
+  edgefetch crawl [flags] <url>          Read many pages of a site (--out=./pages saves them as files)
+  edgefetch init [--agent=all] [--dry-run]
+                                         Add EdgeFetch to Claude Code, Claude Desktop, Cursor, Windsurf, Gemini and Codex
+  edgefetch mcp                          Run as an MCP server over stdio, without ports or tokens
+  edgefetch doctor [--json]              Check what is installed and what is missing
+  edgefetch update [--check] [--version vX.Y.Z] [--allow-downgrade]
+                                         Update this program after checking its signature
+  edgefetch version [--json]             Show the version
+  edgefetch adapter-where [--json] <url|name>
+                                         Show which site adapter reads a URL
+  edgefetch bug-report [--render] [url]  Collect details for a bug report, without secrets
+
+Servers:
+  edgefetch serve [--port=3002]          API on this computer only, compatible with Firecrawl /v1 and /v2
+  edgefetch desktop [--port=8787]        Setup page for your MCP apps, opened in the browser
+  edgefetch --mode=server                API with a token, for other computers
+  edgefetch --mode=hub                   Hub that hands out work to nodes, with /v1/scrape and /mcp
+  edgefetch --mode=agent                 Node that works for a hub
+  edgefetch --mode=hub,agent             Hub and node in one
 
 Scrape Flags:
   --json               Emit structured crawl.Result JSON (status, httptrace timing, llms.txt, markdown)
@@ -435,7 +503,23 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 	return 0
 }
 
+// joinFlagValues rewrites "--name value" to "--name=value" for the named flags, so that both spellings work. A flag that
+// is last, or is followed by another flag, stays as it is.
+func joinFlagValues(args []string, names ...string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		if slices.Contains(names, args[i]) && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			out = append(out, args[i]+"="+args[i+1])
+			i++
+			continue
+		}
+		out = append(out, args[i])
+	}
+	return out
+}
+
 func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--query", "--max-chars", "--timeout-ms")
 	var (
 		jsonOut   bool
 		render    bool
@@ -576,6 +660,9 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 			msg = fmt.Sprintf("outcome=%s status=%d", res.Outcome, res.Status)
 		}
 		_, _ = fmt.Fprintf(stderr, "scrape failed (%s): %s\n", res.Outcome, msg)
+		if hint := failureHint(res, render); hint != "" {
+			_, _ = fmt.Fprintln(stderr, hint)
+		}
 		return 1
 	}
 
@@ -588,6 +675,37 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 	}
 	_, _ = fmt.Fprintln(stdout, strings.TrimSpace(out))
 	return 0
+}
+
+// failureHint explains in plain words why a page could not be read, and what can be done about it.
+func failureHint(res crawl.Result, rendered bool) string {
+	switch {
+	case strings.Contains(res.Problem, "robots_unreachable"):
+		return "The site's robots.txt could not be read, so EdgeFetch does not know whether it may read this page. Try again later."
+	case strings.Contains(res.Problem, "robots.txt"):
+		return "The site asks automated readers not to read this page, and EdgeFetch follows that. Look for an API or a feed of the site."
+	}
+	switch res.Outcome {
+	case classify.OutcomeChallenge:
+		return "The site answered with a bot check. EdgeFetch does not try to get past those. Look for an API or a feed of the site."
+	case classify.OutcomeStop:
+		return "The site refused the request. EdgeFetch does not try to get around that. Look for an API or a feed of the site."
+	case classify.OutcomeRateLimited:
+		return "The site asks for fewer requests. Wait a while and try again."
+	case classify.OutcomePaymentRequired:
+		return "The site wants payment for this page."
+	case classify.OutcomeDNSNotFound:
+		return "Check the address for a typo."
+	case classify.OutcomeError:
+		if res.Status >= 500 {
+			return "The site answered with a server error. Some sites do that to every automated request, so trying again may not help."
+		}
+	case classify.OutcomeSkip:
+		if !rendered {
+			return "The page may need JavaScript. Try again with --render."
+		}
+	}
+	return ""
 }
 
 func sanitizeStandaloneCrawlResult(res *crawl.Result) {
@@ -627,6 +745,7 @@ func runKeygenBotAuth(args []string, stdout, stderr io.Writer) int {
 }
 
 func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--search", "--limit")
 	var (
 		jsonOut   bool
 		search    string
@@ -768,6 +887,7 @@ func slugifyURLForFilename(rawURL string, idx int) string {
 }
 
 func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--limit", "--max-depth", "--out")
 	var (
 		jsonOut   bool
 		render    bool

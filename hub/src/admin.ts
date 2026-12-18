@@ -91,7 +91,6 @@ import {
 } from './tracker-list';
 import type { UpdateCheckStatus } from './update-check';
 import {
-  ADMIN_COOKIE_NAME,
   ADMIN_COOKIE_NAME_DEV,
   createAdminSessionValue,
   escapeHtml,

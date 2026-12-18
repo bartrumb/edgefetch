@@ -85,9 +85,6 @@ func NewDialer(p *Proxy, opts Options) *Dialer {
 	return &Dialer{proxy: p, opts: opts}
 }
 
-// Proxy returns the proxy this Dialer tunnels through.
-func (d *Dialer) Proxy() *Proxy { return d.proxy }
-
 // DialContext connects to address (`host:port`) through the proxy. Its signature matches `http.Transport.DialContext`.
 func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	switch network {

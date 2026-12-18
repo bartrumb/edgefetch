@@ -86,23 +86,6 @@ func Wave3ResaleRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RunWave3ResaleHTMLMode executes a Category P HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3ResaleHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3ResaleRunHTML(mode, rawHTML, baseURL, wave3ResaleDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3ResaleJSONDoc formats a Category P JSON twin payload into DeclarativeFormattedDoc via reverb's pure-data dslV2 routes.
 func FormatWave3ResaleJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3ResaleJSONMode(mode) || len(raw) == 0 || len(raw) > wave3ResaleMaxJSONBytes {

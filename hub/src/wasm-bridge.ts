@@ -44,7 +44,6 @@ export const MAX_WASM_INPUT_BYTES = 4 * 1024 * 1024;
 export const MAX_WASM_PACK_INPUT_BYTES = 8 * 1024 * 1024;
 export const MAX_ISOLATE_IN_FLIGHT_BYTES = 12 * 1024 * 1024;
 export const WASM_EVICT_IN_BYTES = 8 * 1024 * 1024;
-export const WASM_EVICT_IO_BYTES = WASM_EVICT_IN_BYTES;
 export const WASM_EVICT_OUT_BYTES = 8 * 1024 * 1024;
 export const WASM_MAX_TOTAL_MEMORY_BYTES = 64 * 1024 * 1024;
 export const WASM_STARTUP_WARN_BYTES = Math.round(14 * 1024 * 1024); // 14,680,064 B (14.00 MiB)

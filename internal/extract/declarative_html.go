@@ -2414,18 +2414,6 @@ var (
 	externalHTMLModesLazy = make(map[string]func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult)
 )
 
-// RegisterExternalHTMLMode registers an external HTML extractor mode (e.g. from internal/catalog)
-// without creating a Go package import cycle.
-func RegisterExternalHTMLMode(mode string, fn func(rawHTML, baseURL, currentMD, extractorID string) *DeclarativePostFetchResult) {
-	if mode == "" || fn == nil {
-		return
-	}
-	ensureBuiltinHTMLModesRegistered()
-	externalHTMLModesMu.Lock()
-	externalHTMLModes[mode] = fn
-	externalHTMLModesMu.Unlock()
-}
-
 // RegisterExternalHTMLModeLazy registers an external HTML extractor mode that receives a lazy
 // getter for currentMD, avoiding generic Readability+Markdown work when currentMD is unused.
 func RegisterExternalHTMLModeLazy(mode string, fn func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult) {
@@ -3155,11 +3143,6 @@ func ResolveTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, rawURL stri
 	return ResolveTwinOnValidatedManifestWithOptions(&cp, rawURL, opts)
 }
 
-// ResolveTwinOnValidatedManifest evaluates twin resolution against an already-validated DeclarativeAdapterManifest.
-func ResolveTwinOnValidatedManifest(cp *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
-	return ResolveTwinOnValidatedManifestWithOptions(cp, rawURL, DeclarativeResolveOptions{})
-}
-
 // ResolveTwinOnValidatedManifestWithOptions evaluates twin resolution against an already-validated DeclarativeAdapterManifest under the given options.
 func ResolveTwinOnValidatedManifestWithOptions(cp *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	if cp == nil {
@@ -3189,11 +3172,6 @@ func ResolveTwinOnValidatedManifestWithOptions(cp *DeclarativeAdapterManifest, r
 	}
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	return resolveManifestTwinOnParsedURL(cp, u, host, rawParts, opts)
-}
-
-// FormatTwinOnValidatedManifest resolves and formats a twin body against an already-validated DeclarativeAdapterManifest.
-func FormatTwinOnValidatedManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return FormatTwinOnValidatedManifestWithOptions(m, requestURL, rawBody, origURL, DeclarativeResolveOptions{})
 }
 
 // FormatTwinOnValidatedManifestWithOptions resolves and formats a twin body against an already-validated DeclarativeAdapterManifest under the given options.

@@ -5,7 +5,6 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 
-import { callCoreWasm } from '../src/wasm-bridge';
 import {
   getCanonicalAdapterSchemaJson,
   parseAndValidateManifestYaml,
@@ -235,7 +234,7 @@ test('adapter READMEs link to the code', () => {
       id: 'congress-demo',
       name: 'Congress Demo',
       category: 'public-records',
-      description: 'Demonstrates generated README links and expressibility hints.',
+      description: 'Demonstrates generated README links.',
       domains: ['congress.example.gov'],
       exampleUrls: ['https://congress.example.gov/bill/1'],
       routes: [
@@ -254,48 +253,7 @@ test('adapter READMEs link to the code', () => {
     { repoRoot },
   );
   assert.match(readmeGo, /\*\*Go-Backed\*\*/);
-  // The route links the formatter itself, and a note says why it needs code.
-  assert.match(
-    readmeGo,
-    /`legacy\/sec_xbrl_frames_json` \(\[formatSECXBRL\]\(\.\.\/\.\.\/\.\.\/finance\.go#L\d+-L\d+\)\)/,
-  );
-  assert.match(readmeGo, /\| `needs-code:[a-z0-9-]+` \|/);
-  assert.doesNotMatch(readmeGo, /(declarative|go_formatters)\.go#L/);
-
-  // "Migrate me" hints belong to needs-primitive entry points. Pick one from the inventory rather than pinning a
-  // name, because the set changes.
-  const inventory = JSON.parse(readFileSync(join(repoRoot, 'docs', 'adapters', 'INVENTORY.json'), 'utf8')) as {
-    entryPoints: Array<{ id: string; mode?: string; file?: string; expressibility?: string }>;
-  };
-  const primitiveEp = inventory.entryPoints.find(
-    (ep) =>
-      ep.id.startsWith('jsonMode:') &&
-      ep.expressibility?.startsWith('needs-primitive:') &&
-      /^internal\/extract\/[a-z0-9_]+\.go$/.test(ep.file ?? '') &&
-      ep.file !== 'internal/extract/declarative.go',
-  );
-  assert.ok(primitiveEp, 'INVENTORY.json lists at least one needs-primitive jsonMode entry point');
-  const primitiveMode = primitiveEp.id.slice('jsonMode:'.length);
-  const readmeMigrate = renderAdapterReadme(
-    {
-      id: 'migrate-demo',
-      name: 'Migrate Demo',
-      category: 'developer',
-      description: 'Demonstrates Migrate me hints for needs-primitive entry points.',
-      domains: ['migrate.example.com'],
-      exampleUrls: ['https://migrate.example.com/item/1'],
-      routes: [
-        {
-          match: { pathPrefix: '/item/' },
-          twin: { id: 'migrate-demo-item', fetchUrl: 'https://migrate.example.com/api/item/1.json', kind: 'json', accept: 'application/json' },
-          uses: `legacy/${primitiveMode}`,
-        },
-      ],
-    },
-    { repoRoot },
-  );
-  assert.match(readmeMigrate, /Migrate me: `needs-primitive:/);
-  assert.ok(readmeMigrate.includes(`../../../${String(primitiveEp.file).slice('internal/extract/'.length)}#L`), readmeMigrate);
+  assert.match(readmeGo, /`legacy\/sec_xbrl_frames_json` \(\[formatSECXBRL\]\(\.\.\/\.\.\/\.\.\/finance\.go\)\)/);
 
   const readmePure = renderAdapterReadme(
     {
@@ -314,18 +272,6 @@ test('adapter READMEs link to the code', () => {
   );
   assert.match(readmePure, /\*\*Pure Data \(YAML DSL\)\*\*/);
   assert.match(readmePure, /Pure Data \(`DSL v2`, `json` twin\)/);
-});
-
-test('adapters written in the current format run in the Worker, and adapter_where explains them', () => {
-
-  // Verify WASM `adapter_where` op
-  const whereRuby = callCoreWasm<{ ok: boolean; report?: any; text?: string }>('adapter_where', {
-    target: 'https://rubygems.org/gems/rails',
-  });
-  assert.equal(whereRuby.ok, true);
-  assert.equal(whereRuby.report?.winningTwin?.adapterId, 'rubygems');
-  assert.equal(whereRuby.report?.winningTwin?.fetchUrl, 'https://rubygems.org/api/v1/gems/rails.json');
-  assert.match(whereRuby.text ?? '', /Pure Data/);
 });
 
 test('the compiler checks key modes, User-Agents, pacing and cache limits', () => {

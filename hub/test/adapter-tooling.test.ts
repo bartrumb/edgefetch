@@ -6,9 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
-import { discoverManifestFiles, PURE_DATA_HTML_MODES } from '../scripts/adapter-schema-and-docs.mjs';
-import { manifestSharesRouteDslV2, routeInheritsSharedDslV2 } from '../scripts/compile-manifests.mjs';
+import { discoverManifestFiles } from '../scripts/adapter-schema-and-docs.mjs';
 
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const repoRoot = resolve(hubRoot, '..');
@@ -16,19 +14,6 @@ const coreWasmPath = resolve(process.env.EDGEFETCH_WASM_PATH || join(hubRoot, 's
 
 function sha256Hex(buf: Buffer | string): string {
   return createHash('sha256').update(buf).digest('hex');
-}
-
-function isPureDataTwinManifestRoute(m: Record<string, any>, r: Record<string, any>): boolean {
-  if (r.uses) return false;
-  if (r.dslV2) return true;
-  // A route without extract / dslV2 / uses inherits the manifest's shared top-level dslV2.
-  if (manifestSharesRouteDslV2(m) && routeInheritsSharedDslV2(r)) return true;
-  return Boolean(r.extract);
-}
-
-function isPureDataHtmlManifestRoute(hr: Record<string, any>): boolean {
-  if (hr.uses) return false;
-  return typeof hr.mode === 'string' && PURE_DATA_HTML_MODES.has(hr.mode);
 }
 
 test('compiling the adapters twice gives identical files', () => {
@@ -75,69 +60,25 @@ test('every adapter has a README whose links work, and --check finds a stale one
   const entries = discoverManifestFiles(repoRoot);
   assert.equal(entries.length, 491, `expected 491 adapters, found ${entries.length}`);
 
-  const goFileCache = new Map<string, string[]>();
-  const readGoLines = (absFile: string): string[] => {
-    let lines = goFileCache.get(absFile);
-    if (!lines) {
-      lines = readFileSync(absFile, 'utf8').replace(/\r\n/g, '\n').split('\n');
-      goFileCache.set(absFile, lines);
-    }
-    return lines;
-  };
-
-  let verifiedGoLinks = 0;
-  let verifiedFixtureLinks = 0;
-  const markdownLinkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
-
+  let goLinks = 0;
+  let fixtureLinks = 0;
   for (const entry of entries) {
     assert.ok(entry.readmePath && existsSync(entry.readmePath), `missing README.md for adapter ${entry.expectedId || entry.label}`);
-    const readmeDir = dirname(entry.readmePath);
-    const content = readFileSync(entry.readmePath, 'utf8');
-
-    let m: RegExpExecArray | null;
-    markdownLinkRe.lastIndex = 0;
-    while ((m = markdownLinkRe.exec(content)) !== null) {
-      const rawLabel = m[1].replace(/^`|`$/g, '').trim();
-      const rawHref = m[2].trim();
-      if (rawHref.startsWith('http://') || rawHref.startsWith('https://')) continue;
-
-      const [relFilePart, hashPart] = rawHref.split('#', 2);
-      const targetAbs = resolve(readmeDir, relFilePart);
-      assert.ok(existsSync(targetAbs), `${entry.label} README link target does not exist: ${rawHref} -> ${targetAbs}`);
-
-      if (relFilePart.endsWith('.go')) {
-        assert.ok(hashPart, `Go link in ${entry.label} README must include #Lstart-Lend: ${rawHref}`);
-        const lm = /^L(\d+)(?:-L(\d+))?$/.exec(hashPart);
-        assert.ok(lm, `Invalid Go line anchor in ${entry.label} README: #${hashPart}`);
-        const startLine = Number(lm[1]);
-        const endLine = lm[2] ? Number(lm[2]) : startLine;
-        const goLines = readGoLines(targetAbs);
-        assert.ok(
-          startLine >= 1 && endLine >= startLine && endLine <= goLines.length,
-          `${entry.label} Go link #${hashPart} out of bounds (file has ${goLines.length} lines): ${targetAbs}`,
-        );
-        const sliceText = goLines.slice(Math.max(0, startLine - 2), Math.min(goLines.length, endLine + 1)).join('\n');
-        const funcName = rawLabel.includes('.') ? rawLabel.split('.').pop()! : rawLabel;
-        assert.ok(
-          sliceText.includes(`func ${funcName}(`) ||
-            sliceText.includes(`) ${funcName}(`) ||
-            sliceText.includes(funcName),
-          `${entry.label} Go link [${rawLabel}](${rawHref}) lines ${startLine}-${endLine} did not contain "${funcName}"`,
-        );
-        verifiedGoLinks++;
-      } else if (relFilePart.endsWith('.json')) {
-        verifiedFixtureLinks++;
+    for (const [, label, href] of readFileSync(entry.readmePath, 'utf8').matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
+      if (/^https?:/.test(href)) continue;
+      const target = resolve(dirname(entry.readmePath), href);
+      assert.ok(existsSync(target), `${entry.label} README link target does not exist: ${href}`);
+      if (href.endsWith('.go')) {
+        assert.ok(readFileSync(target, 'utf8').includes(`\nfunc ${label}(`), `${entry.label}: ${href} has no function ${label}`);
+        goLinks++;
+      } else if (href.endsWith('.json')) {
+        fixtureLinks++;
       }
     }
   }
-
-  // Floor, not target: DSL v2 migrations intentionally replace Go-backed routes with pure-data dslV2 specs and
-  // shrink this count (DSL v2 batch 47 reached 1,014 pure-data routes: 120 -> 108 Go README #L links; batch 48 reached 1,031: 108 -> 91;
-  // batch 49 reached 1,041: 91 -> 81; batch 50 reached 1,052: 81 -> 70;
-  // batch 51 reached 1,066: 70 -> 57; batch 52 reached 1,081: 57 -> 42;
-  // batch 53 reached 1,096: 42 -> 27; batch 54 reached 1,106: 27 -> 18; batch 55 reached 1,108: 18 -> 17).
-  assert.ok(verifiedGoLinks >= 17, `expected >= 17 verified Go #Lstart-Lend links across READMEs, got ${verifiedGoLinks}`);
-  assert.ok(verifiedFixtureLinks >= 400, `expected >= 400 verified fixture links across READMEs, got ${verifiedFixtureLinks}`);
+  const usesGo = entries.flatMap((e) => readFileSync(e.fullPath, 'utf8').match(/^\s*uses: legacy\//gm) ?? []);
+  assert.equal(goLinks, usesGo.length, 'every route that uses a Go formatter links to it');
+  assert.ok(fixtureLinks >= 400, `expected >= 400 fixture links across READMEs, got ${fixtureLinks}`);
 
   // Verify `compile-manifests.mjs --check` fails in an isolated copy when any README.md is stale.
   const tmpRepo = mkdtempSync(join(tmpdir(), 'ef-partc-stale-readme-'));
@@ -234,81 +175,6 @@ test('adapter:new makes JSON and HTML adapters that compile and pass', () => {
   }
 });
 
-test('adapter-where finds the adapter of 20 URLs and explains why others have none', async () => {
-  const { runAdapterWhereWasm } = await import(pathToFileURL(join(hubRoot, 'scripts', 'where-adapter.mjs')).href);
-  const TWENTY_URLS: ReadonlyArray<{
-    url: string;
-    category: string;
-    expectedAdapter: string;
-  }> = [
-    // developer (3)
-    { url: 'https://rubygems.org/gems/rails', category: 'developer', expectedAdapter: 'rubygems' },
-    { url: 'https://crates.io/crates/serde', category: 'developer', expectedAdapter: 'crates-io' },
-    { url: 'https://www.npmjs.com/package/@cfworker/json-schema', category: 'developer', expectedAdapter: 'npm-registry' },
-    // genai (3)
-    { url: 'https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct', category: 'genai', expectedAdapter: 'huggingface' },
-    { url: 'https://openrouter.ai/anthropic/claude-sonnet-5.5', category: 'genai', expectedAdapter: 'openrouter' },
-    { url: 'https://replicate.com/meta/meta-llama-3-8b-instruct', category: 'genai', expectedAdapter: 'model-hub-pack' },
-    // jobs (3)
-    { url: 'https://posthog.bamboohr.com/careers', category: 'jobs', expectedAdapter: 'bamboohr-breezy-recruitee' },
-    { url: 'https://jobs.smartrecruiters.com/Canva/6000000001554828-enterprise-security-manager-', category: 'jobs', expectedAdapter: 'enterprise-ats' },
-    { url: 'https://data.usajobs.gov/api/search?Keyword=software', category: 'jobs', expectedAdapter: 'usajobs' },
-    // finance (3)
-    { url: 'https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON', category: 'finance', expectedAdapter: 'bea' },
-    { url: 'https://www.consumerfinance.gov/data-research/consumer-complaints/search/detail/3204968', category: 'finance', expectedAdapter: 'cfpb-complaints' },
-    { url: 'https://polymarket.com/event/fed-decision-in-december', category: 'finance', expectedAdapter: 'polymarket' },
-    // public-records (3)
-    { url: 'https://www.federalregister.gov/documents/2024/05/07/2024-09171/non-compete-clause-rule', category: 'public-records', expectedAdapter: 'federal-register' },
-    { url: 'https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallNumber=24123', category: 'public-records', expectedAdapter: 'cpsc-recalls' },
-    { url: 'https://bikeindex.org/api/v3/search?page=1&per_page=5', category: 'public-records', expectedAdapter: 'bike-index' },
-    // research-health (3)
-    { url: 'https://arxiv.org/abs/1706.03762', category: 'research-health', expectedAdapter: 'arxiv' },
-    { url: 'https://api.ror.org/v2/organizations/03yrm5c26', category: 'research-health', expectedAdapter: 'ror' },
-    { url: 'https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json', category: 'research-health', expectedAdapter: 'biorxiv-medrxiv' },
-    // commerce-social (2 -> total 20 across all 7 categories)
-    { url: 'https://news.ycombinator.com/item?id=41000000', category: 'commerce-social', expectedAdapter: 'hackernews' },
-    { url: 'https://apnews.com/hub/us-news', category: 'commerce-social', expectedAdapter: 'ap-news' },
-  ];
-
-  assert.equal(TWENTY_URLS.length, 20);
-  const categoriesCovered = new Set(TWENTY_URLS.map((u) => u.category));
-  assert.equal(categoriesCovered.size, 7, 'must cover all 7 adapter categories');
-
-  for (const item of TWENTY_URLS) {
-    const { report, text } = runAdapterWhereWasm(item.url, { repoRoot });
-    assert.equal(report.queryKind, 'url');
-    const hostIds = new Set((report.hostCandidates ?? []).map((hc: any) => hc.adapterId));
-    const matchedHtml = (report.htmlCandidateChain ?? []).find(
-      (h: any) => h.matched && hostIds.has(h.adapterId),
-    );
-    const winner = report.winningTwin ?? matchedHtml;
-    assert.ok(winner, `expected winningTwin or matched HTML route for ${item.url}`);
-    assert.equal(winner.adapterId, item.expectedAdapter, `adapter mismatch on ${item.url}`);
-    assert.equal(winner.category, item.category, `category mismatch on ${item.url}`);
-    assert.ok(winner.routeId, `expected routeId on ${item.url}`);
-    assert.ok(
-      winner.mode || winner.uses || winner.dslVersion === 2 || winner.tier === 'pure-data',
-      `expected formatter/tier metadata on ${item.url}`,
-    );
-    assert.ok(text.includes(item.expectedAdapter), `text output must name ${item.expectedAdapter} for ${item.url}`);
-  }
-
-  // Non-match Case 1: Claimed host (`rubygems.org`), non-matching path -> explains exact route skip reason.
-  const pathMiss = runAdapterWhereWasm('https://rubygems.org/nonexistent-section/foo/bar/baz', { repoRoot });
-  assert.equal(pathMiss.report.winningTwin ?? null, null, 'non-matching path must have no winningTwin');
-  assert.ok(
-    (pathMiss.report.routeTrace ?? []).some((t: any) => !t.matched && String(t.reason).includes('skipped:')),
-    'routeTrace must explain why candidate route was skipped',
-  );
-  assert.match(pathMiss.text, /skipped:/);
-
-  // Non-match Case 2: Unclaimed host -> explains 0 host candidates.
-  const hostMiss = runAdapterWhereWasm('https://unclaimed-domain-partc.example.org/unknown', { repoRoot });
-  assert.equal((hostMiss.report.hostCandidates ?? []).length, 0);
-  assert.equal(hostMiss.report.winningTwin ?? null, null);
-  assert.match(hostMiss.text, /none|0|no pre-fetch twin/i);
-});
-
 test('adapter:dev rebuilds after an edit within a second and prints the difference', async () => {
   const coreWasm = coreWasmPath;
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-partc-dev-watch-'));
@@ -385,74 +251,4 @@ test('adapter:dev rebuilds after an edit within a second and prints the differen
     child.kill();
     rmSync(tmpDir, { recursive: true, force: true });
   }
-});
-
-test('the share of pure-data adapters in the inventory matches a separate count', () => {
-  const inv = JSON.parse(readFileSync(join(repoRoot, 'docs', 'adapters', 'INVENTORY.json'), 'utf8'));
-  const compiled = JSON.parse(readFileSync(join(repoRoot, 'internal', 'extract', 'manifests', 'compiled.json'), 'utf8'));
-
-  let totalManifests = 0;
-  let pureDataAdapters = 0;
-  let goBackedAdapters = 0;
-  let twinTotal = 0;
-  let twinPure = 0;
-  let twinGo = 0;
-  let htmlTotal = 0;
-  let htmlPure = 0;
-  let htmlGo = 0;
-
-  for (const m of compiled.manifests) {
-    totalManifests++;
-    const twinRoutes =
-      Array.isArray(m.routes) && m.routes.length > 0
-        ? m.routes
-        : m.match && m.twin && (m.extract || m.dslV2 || m.uses)
-          ? [{ match: m.match, twin: m.twin, extract: m.extract, dslV2: m.dslV2, uses: m.uses }]
-          : [];
-    const htmlRoutes = Array.isArray(m.htmlRoutes) ? m.htmlRoutes : [];
-
-    let adapterHasGo = Boolean(m.catalog);
-    for (const r of twinRoutes) {
-      twinTotal++;
-      if (isPureDataTwinManifestRoute(m, r)) {
-        twinPure++;
-      } else {
-        twinGo++;
-        adapterHasGo = true;
-      }
-    }
-    for (const hr of htmlRoutes) {
-      htmlTotal++;
-      if (isPureDataHtmlManifestRoute(hr)) {
-        htmlPure++;
-      } else {
-        htmlGo++;
-        adapterHasGo = true;
-      }
-    }
-    if (adapterHasGo) {
-      goBackedAdapters++;
-    } else {
-      pureDataAdapters++;
-    }
-  }
-
-  const totalRoutes = twinTotal + htmlTotal;
-  const pureDataRoutes = twinPure + htmlPure;
-  const goBackedRoutes = twinGo + htmlGo;
-  const independentPct = Number(((pureDataRoutes / totalRoutes) * 100).toFixed(2));
-
-  assert.equal(inv.summary.totalAdapters, totalManifests);
-  assert.equal(inv.summary.twinRoutes.total, twinTotal);
-  assert.equal(inv.summary.twinRoutes.pureData, twinPure);
-  assert.equal(inv.summary.twinRoutes.goBacked, twinGo);
-  assert.equal(inv.summary.htmlRoutes.total, htmlTotal);
-  assert.equal(inv.summary.htmlRoutes.pureData, htmlPure);
-  assert.equal(inv.summary.htmlRoutes.goBacked, htmlGo);
-  assert.equal(inv.summary.combinedRoutes.total, totalRoutes);
-  assert.equal(inv.summary.combinedRoutes.pureData, pureDataRoutes);
-  assert.equal(inv.summary.combinedRoutes.goBacked, goBackedRoutes);
-  assert.equal(inv.summary.adaptersPureDataOnly, pureDataAdapters);
-  assert.equal(inv.summary.adaptersWithGoCode, goBackedAdapters);
-  assert.equal(Number(inv.summary.combinedRoutes.pureDataPct.toFixed(2)), independentPct);
 });

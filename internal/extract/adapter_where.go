@@ -1,39 +1,30 @@
 package extract
 
 import (
-	"encoding/json"
+	"bytes"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
 
-// AdapterWhereOptions configures filesystem/inventory enrichment for WhereAdapter.
+// AdapterWhereOptions configures WhereAdapter.
 type AdapterWhereOptions struct {
-	// RepoRoot is an optional path to the EdgeFetch repository root used to resolve
-	// exact manifest paths on disk and Go `file:startLine-endLine` spans from `docs/adapters/INVENTORY.json`.
+	// RepoRoot is the EdgeFetch source tree, where Go formatters are looked up. Empty means: search upward from the
+	// working directory.
 	RepoRoot string
-	// InventoryJSON optionally supplies raw `docs/adapters/INVENTORY.json` bytes (used by WASM/CLI callers).
-	InventoryJSON []byte
-	// ManifestPaths optionally supplies pre-discovered `adapterId -> relative manifest YAML path` mappings.
-	ManifestPaths map[string]string
 	// AllowPageKeyTwins controls whether `page-key` twin routes are eligible during URL resolution (defaults to true when nil).
 	AllowPageKeyTwins *bool
 }
 
-// WhereGoSymbol holds resolved Go function and source span metadata for a Go-backed route or engine.
+// WhereGoSymbol is the Go function behind a route's `uses: legacy/<name>`.
 type WhereGoSymbol struct {
-	EntryID        string `json:"entryId,omitempty"`
-	Kind           string `json:"kind,omitempty"`
-	Mode           string `json:"mode,omitempty"`
-	Function       string `json:"function"`
-	File           string `json:"file"`
-	StartLine      int    `json:"startLine"`
-	EndLine        int    `json:"endLine"`
-	Location       string `json:"location"`
-	Expressibility string `json:"expressibility,omitempty"`
+	Name     string `json:"name"`
+	Function string `json:"function"`
+	Location string `json:"location"` // file:line in the source tree
 }
 
 // WhereHostCandidate describes an adapter whose domain rules matched the target URL's host.
@@ -117,34 +108,6 @@ type AdapterWhereReport struct {
 	UniversalHTMLMatchCount int                  `json:"universalHtmlMatchCount,omitempty"`
 	Adapters                []WhereAdapterDetail `json:"adapters,omitempty"`
 	FormatterSymbols        []WhereGoSymbol      `json:"formatterSymbols,omitempty"`
-	InventorySymbolsLoaded  bool                 `json:"inventorySymbolsLoaded"`
-}
-
-type inventoryLiteBundle struct {
-	EntryPoints []struct {
-		ID             string `json:"id"`
-		Mode           string `json:"mode"`
-		Function       string `json:"function"`
-		Kind           string `json:"kind"`
-		File           string `json:"file"`
-		StartLine      int    `json:"startLine"`
-		EndLine        int    `json:"endLine"`
-		Expressibility string `json:"expressibility"`
-		Adapters       []struct {
-			AdapterID string   `json:"adapterId"`
-			Category  string   `json:"category"`
-			RouteIDs  []string `json:"routeIds"`
-		} `json:"adapters"`
-	} `json:"entryPoints"`
-}
-
-type whereMetadataIndex struct {
-	manifestPaths map[string]string
-	byEntryID     map[string]WhereGoSymbol
-	byMode        map[string][]WhereGoSymbol
-	byFunc        map[string][]WhereGoSymbol
-	adaptersByEP  map[string][]string
-	hasInventory  bool
 }
 
 func detectWhereRepoRoot(explicit string) string {
@@ -170,139 +133,56 @@ func detectWhereRepoRoot(explicit string) string {
 	return ""
 }
 
-func extractYAMLTopLevelIDQuick(raw []byte) string {
-	s := strings.ReplaceAll(string(raw), "\r\n", "\n")
-	for _, ln := range strings.Split(s, "\n") {
-		if strings.HasPrefix(ln, "id:") {
-			val := strings.TrimSpace(ln[3:])
-			if hash := strings.Index(val, " #"); hash >= 0 {
-				val = strings.TrimSpace(val[:hash])
-			}
-			val = strings.Trim(val, `"'`)
-			if val != "" {
-				return val
+// goFormatterSymbols finds the Go function behind each formatter name in the source tree. Outside a source tree it
+// returns nothing.
+func goFormatterSymbols(repoRoot string) map[string]WhereGoSymbol {
+	root := detectWhereRepoRoot(repoRoot)
+	if root == "" {
+		return nil
+	}
+	dir := filepath.Join(root, "internal", "extract")
+	table, err := os.ReadFile(filepath.Join(dir, "go_formatters.go"))
+	if err != nil {
+		return nil
+	}
+	formatterCase := regexp.MustCompile(`case "([a-z0-9_]+)":\s+return (\w+)`)
+	funcLine := regexp.MustCompile(`(?m)^func (\w+)[\[(]`)
+	nameOf := map[string]string{}
+	for _, m := range formatterCase.FindAllSubmatch(table, -1) {
+		nameOf[string(m[2])] = string(m[1])
+	}
+	symbols := map[string]WhereGoSymbol{}
+	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil || strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		for _, m := range funcLine.FindAllSubmatchIndex(src, -1) {
+			fn := string(src[m[2]:m[3]])
+			if name := nameOf[fn]; name != "" {
+				line := 1 + bytes.Count(src[:m[0]], []byte("\n"))
+				symbols[name] = WhereGoSymbol{Name: name, Function: fn,
+					Location: fmt.Sprintf("internal/extract/%s:%d", filepath.Base(file), line)}
 			}
 		}
 	}
-	return ""
+	return symbols
 }
 
-func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
-	idx := &whereMetadataIndex{
-		manifestPaths: make(map[string]string),
-		byEntryID:     make(map[string]WhereGoSymbol),
-		byMode:        make(map[string][]WhereGoSymbol),
-		byFunc:        make(map[string][]WhereGoSymbol),
-		adaptersByEP:  make(map[string][]string),
+// symbolOf returns the Go function behind a route's `uses:`, or nil when the source tree is not there.
+func symbolOf(symbols map[string]WhereGoSymbol, uses string) *WhereGoSymbol {
+	if s, ok := symbols[strings.TrimPrefix(uses, goFormatterPrefix)]; ok {
+		return &s
 	}
-	for k, v := range opts.ManifestPaths {
-		idx.manifestPaths[k] = v
-	}
-
-	repoRoot := detectWhereRepoRoot(opts.RepoRoot)
-	if repoRoot != "" && len(idx.manifestPaths) == 0 {
-		adaptersDir := filepath.Join(repoRoot, "internal", "extract", "adapters")
-		if cats, err := os.ReadDir(adaptersDir); err == nil {
-			for _, ce := range cats {
-				if !ce.IsDir() || ce.Name() == "all" {
-					continue
-				}
-				ids, err2 := os.ReadDir(filepath.Join(adaptersDir, ce.Name()))
-				if err2 != nil {
-					continue
-				}
-				for _, ie := range ids {
-					if !ie.IsDir() {
-						continue
-					}
-					yamlAbs := filepath.Join(adaptersDir, ce.Name(), ie.Name(), "adapter.yaml")
-					if st, err3 := os.Stat(yamlAbs); err3 == nil && !st.IsDir() {
-						idx.manifestPaths[ie.Name()] = fmt.Sprintf("internal/extract/adapters/%s/%s/adapter.yaml", ce.Name(), ie.Name())
-					}
-				}
-			}
-		}
-		manifestsDir := filepath.Join(repoRoot, "internal", "extract", "manifests")
-		if files, err := os.ReadDir(manifestsDir); err == nil {
-			for _, fe := range files {
-				if fe.IsDir() || (!strings.HasSuffix(fe.Name(), ".yaml") && !strings.HasSuffix(fe.Name(), ".yml")) {
-					continue
-				}
-				rel := "internal/extract/manifests/" + fe.Name()
-				stem := strings.TrimSuffix(strings.TrimSuffix(fe.Name(), ".yaml"), ".yml")
-				if _, exists := idx.manifestPaths[stem]; !exists {
-					idx.manifestPaths[stem] = rel
-				}
-				if raw, rErr := os.ReadFile(filepath.Join(manifestsDir, fe.Name())); rErr == nil {
-					if yamlID := extractYAMLTopLevelIDQuick(raw); yamlID != "" {
-						if _, exists := idx.manifestPaths[yamlID]; !exists {
-							idx.manifestPaths[yamlID] = rel
-						}
-					}
-				}
-			}
-		}
-	}
-
-	invBytes := opts.InventoryJSON
-	if len(invBytes) == 0 && repoRoot != "" {
-		if b, err := os.ReadFile(filepath.Join(repoRoot, "docs", "adapters", "INVENTORY.json")); err == nil {
-			invBytes = b
-		}
-	}
-	if len(invBytes) > 0 {
-		var bundle inventoryLiteBundle
-		if json.Unmarshal(invBytes, &bundle) == nil && len(bundle.EntryPoints) > 0 {
-			idx.hasInventory = true
-			spans := NewGoEntrySpanResolver(repoRoot)
-			for _, ep := range bundle.EntryPoints {
-				// The committed INVENTORY.json carries no line spans; derive them from the Go source when available.
-				if ep.StartLine <= 0 {
-					ep.StartLine, ep.EndLine = spans.Resolve(ep.File, ep.Function)
-				}
-				location := ep.File
-				if ep.StartLine > 0 {
-					location = fmt.Sprintf("%s:%d-%d", ep.File, ep.StartLine, ep.EndLine)
-				}
-				sym := WhereGoSymbol{
-					EntryID:        ep.ID,
-					Kind:           ep.Kind,
-					Mode:           ep.Mode,
-					Function:       ep.Function,
-					File:           ep.File,
-					StartLine:      ep.StartLine,
-					EndLine:        ep.EndLine,
-					Location:       location,
-					Expressibility: ep.Expressibility,
-				}
-				idx.byEntryID[ep.ID] = sym
-				idx.byMode[ep.Mode] = append(idx.byMode[ep.Mode], sym)
-				fnLow := strings.ToLower(ep.Function)
-				idx.byFunc[fnLow] = append(idx.byFunc[fnLow], sym)
-				if dot := strings.LastIndexByte(fnLow, '.'); dot >= 0 {
-					shortFn := fnLow[dot+1:]
-					if bracket := strings.IndexByte(shortFn, '['); bracket > 0 {
-						shortFn = shortFn[:bracket]
-					}
-					idx.byFunc[shortFn] = append(idx.byFunc[shortFn], sym)
-				}
-				for _, ar := range ep.Adapters {
-					idx.adaptersByEP[ep.ID] = append(idx.adaptersByEP[ep.ID], ar.AdapterID)
-				}
-			}
-		}
-	}
-	return idx
+	return nil
 }
 
-func (idx *whereMetadataIndex) manifestPathFor(m *DeclarativeAdapterManifest) string {
-	if p, ok := idx.manifestPaths[m.ID]; ok && p != "" {
-		return p
-	}
-	return "internal/extract/manifests/" + m.ID + ".yaml"
+func adapterFile(m *DeclarativeAdapterManifest) string {
+	return fmt.Sprintf("internal/extract/adapters/%s/%s/adapter.yaml", m.Category, m.ID)
 }
 
-func classifyTwinRouteMeta(m *DeclarativeAdapterManifest, r DeclarativeRouteSpec, rIdx int, idx *whereMetadataIndex) (routeID, tier, mode, uses string, dslVer int, sym *WhereGoSymbol) {
+func classifyTwinRouteMeta(m *DeclarativeAdapterManifest, r DeclarativeRouteSpec, rIdx int, symbols map[string]WhereGoSymbol) (routeID, tier, mode, uses string, dslVer int, sym *WhereGoSymbol) {
 	routeID = r.Twin.ID
 	if routeID == "" {
 		if len(m.Routes) <= 1 {
@@ -314,12 +194,8 @@ func classifyTwinRouteMeta(m *DeclarativeAdapterManifest, r DeclarativeRouteSpec
 	uses = strings.TrimSpace(r.Uses)
 	if uses != "" {
 		tier = "go-backed"
-		kind, mName := ResolveRouteUsesKindAndMode(uses, false, string(r.Twin.Kind))
-		mode = mName
-		if s, ok := idx.byEntryID[kind+":"+mName]; ok {
-			sc := s
-			sym = &sc
-		}
+		mode = strings.TrimPrefix(uses, goFormatterPrefix)
+		sym = symbolOf(symbols, uses)
 		return
 	}
 	tier = "pure-data"
@@ -337,7 +213,7 @@ func classifyTwinRouteMeta(m *DeclarativeAdapterManifest, r DeclarativeRouteSpec
 	return
 }
 
-func classifyHTMLRouteMeta(m *DeclarativeAdapterManifest, hr DeclarativeHTMLRouteSpec, hIdx int, idx *whereMetadataIndex) (routeID, tier, mode, uses string, dslVer int, sym *WhereGoSymbol) {
+func classifyHTMLRouteMeta(m *DeclarativeAdapterManifest, hr DeclarativeHTMLRouteSpec, hIdx int, symbols map[string]WhereGoSymbol) (routeID, tier, mode, uses string, dslVer int, sym *WhereGoSymbol) {
 	routeID = hr.ID
 	if routeID == "" {
 		if len(m.HTMLRoutes) <= 1 {
@@ -349,12 +225,8 @@ func classifyHTMLRouteMeta(m *DeclarativeAdapterManifest, hr DeclarativeHTMLRout
 	uses = strings.TrimSpace(hr.Uses)
 	if uses != "" {
 		tier = "go-backed"
-		kind, mName := ResolveRouteUsesKindAndMode(uses, true, "")
-		mode = mName
-		if s, ok := idx.byEntryID[kind+":"+mName]; ok {
-			sc := s
-			sym = &sc
-		}
+		mode = strings.TrimPrefix(uses, goFormatterPrefix)
+		sym = symbolOf(symbols, uses)
 		return
 	}
 	tier = "pure-data"
@@ -614,11 +486,11 @@ func diagnoseDeclarativeRouteMatch(spec DeclarativeMatchSpec, u *url.URL, host s
 	return nil, false, fmt.Sprintf("skipped: did not match (%s)", summarizeMatchPatternWhere(spec))
 }
 
-func buildAdapterDetailWhere(m *DeclarativeAdapterManifest, idx *whereMetadataIndex) WhereAdapterDetail {
+func buildAdapterDetailWhere(m *DeclarativeAdapterManifest, symbols map[string]WhereGoSymbol) WhereAdapterDetail {
 	var routes []WhereAdapterRouteDetail
 	hasGo := false
 	for rIdx, r := range m.Routes {
-		rID, tier, mode, uses, dslVer, sym := classifyTwinRouteMeta(m, r, rIdx, idx)
+		rID, tier, mode, uses, dslVer, sym := classifyTwinRouteMeta(m, r, rIdx, symbols)
 		if tier == "go-backed" {
 			hasGo = true
 		}
@@ -637,7 +509,7 @@ func buildAdapterDetailWhere(m *DeclarativeAdapterManifest, idx *whereMetadataIn
 		})
 	}
 	for hIdx, hr := range m.HTMLRoutes {
-		rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(m, hr, hIdx, idx)
+		rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(m, hr, hIdx, symbols)
 		if tier == "go-backed" {
 			hasGo = true
 		}
@@ -664,7 +536,7 @@ func buildAdapterDetailWhere(m *DeclarativeAdapterManifest, idx *whereMetadataIn
 		Tier:            overallTier,
 		AuthMode:        m.AuthMode,
 		UniversalEngine: m.UniversalEngine,
-		ManifestPath:    idx.manifestPathFor(m),
+		ManifestPath:    adapterFile(m),
 		Domains:         append([]string(nil), m.Domains...),
 		ExampleURLs:     append([]string(nil), m.ExampleURLs...),
 		Routes:          routes,
@@ -672,7 +544,7 @@ func buildAdapterDetailWhere(m *DeclarativeAdapterManifest, idx *whereMetadataIn
 }
 
 // WhereAdapter inspects either an `https://...` URL (tracing exact runtime host/wildcard/universal candidate
-// evaluation, winning pre-fetch twin, post-fetch HTML chain, manifest path, and Go `file:startLine-endLine`)
+// evaluation, winning pre-fetch twin, post-fetch HTML chain, manifest path, and Go `file:line`)
 // or an adapter ID / formatter mode / Go function name.
 func WhereAdapter(target string, opts AdapterWhereOptions) (*AdapterWhereReport, error) {
 	trimmed := strings.TrimSpace(target)
@@ -680,15 +552,15 @@ func WhereAdapter(target string, opts AdapterWhereOptions) (*AdapterWhereReport,
 		return nil, fmt.Errorf("adapter-where requires a <https://url>, <adapter-id>, or <formatter-name> argument")
 	}
 	reg := loadRegistry()
-	idx := buildWhereMetadataIndex(opts)
+	symbols := goFormatterSymbols(opts.RepoRoot)
 
 	if strings.HasPrefix(trimmed, "https://") || strings.HasPrefix(trimmed, "http://") {
-		return whereAdapterByURL(trimmed, reg, idx, opts)
+		return whereAdapterByURL(trimmed, reg, symbols, opts)
 	}
-	return whereAdapterByIdentifier(trimmed, reg, idx)
+	return whereAdapterByIdentifier(trimmed, reg, symbols)
 }
 
-func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetadataIndex, opts AdapterWhereOptions) (*AdapterWhereReport, error) {
+func whereAdapterByURL(rawURL string, reg *declarativeRegistry, symbols map[string]WhereGoSymbol, opts AdapterWhereOptions) (*AdapterWhereReport, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
 		return nil, fmt.Errorf("invalid URL %q: expected https://<public-host>/<path>", rawURL)
@@ -697,11 +569,10 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 	regDom := GetRegistrableDomain(host)
 
 	rep := &AdapterWhereReport{
-		Query:                  rawURL,
-		QueryKind:              "url",
-		Host:                   host,
-		RegistrableDomain:      regDom,
-		InventorySymbolsLoaded: idx.hasInventory,
+		Query:             rawURL,
+		QueryKind:         "url",
+		Host:              host,
+		RegistrableDomain: regDom,
 	}
 
 	seenHostCand := make(map[*DeclarativeAdapterManifest]string)
@@ -717,7 +588,7 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 			Category:        a.Category,
 			MatchKind:       matchKind,
 			MatchedPattern:  pattern,
-			ManifestPath:    idx.manifestPathFor(a),
+			ManifestPath:    adapterFile(a),
 			UniversalEngine: a.UniversalEngine,
 			TwinRouteCount:  len(a.Routes),
 			HTMLRouteCount:  len(a.HTMLRoutes),
@@ -765,7 +636,7 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 					Category:        a.Category,
 					MatchKind:       "registrable-domain-peer",
 					MatchedPattern:  regDom,
-					ManifestPath:    idx.manifestPathFor(a),
+					ManifestPath:    adapterFile(a),
 					UniversalEngine: a.UniversalEngine,
 					TwinRouteCount:  len(a.Routes),
 					HTMLRouteCount:  len(a.HTMLRoutes),
@@ -780,13 +651,13 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 	resOpts := DeclarativeResolveOptions{AllowPageKeyTwins: opts.AllowPageKeyTwins}
 
 	evalTwinRoute := func(adapter *DeclarativeAdapterManifest, route DeclarativeRouteSpec, rIdx int, candSrc string, evalU *url.URL, evalParts []string) WhereRouteEval {
-		rID, tier, mode, uses, dslVer, sym := classifyTwinRouteMeta(adapter, route, rIdx, idx)
+		rID, tier, mode, uses, dslVer, sym := classifyTwinRouteMeta(adapter, route, rIdx, symbols)
 		ev := WhereRouteEval{
 			Stage:           "twin",
 			CandidateSource: candSrc,
 			AdapterID:       adapter.ID,
 			Category:        adapter.Category,
-			ManifestPath:    idx.manifestPathFor(adapter),
+			ManifestPath:    adapterFile(adapter),
 			RouteID:         rID,
 			RouteIndex:      rIdx,
 			Tier:            tier,
@@ -941,14 +812,14 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 		seenHTMLAdapters[adapter] = true
 		candSrc := seenHostCand[adapter]
 		for hIdx, hr := range adapter.HTMLRoutes {
-			rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(adapter, hr, hIdx, idx)
+			rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(adapter, hr, hIdx, symbols)
 			params, matched, reason := diagnoseDeclarativeRouteMatch(hr.Match, u, host, rawParts)
 			ev := WhereRouteEval{
 				Stage:           "html",
 				CandidateSource: candSrc,
 				AdapterID:       adapter.ID,
 				Category:        adapter.Category,
-				ManifestPath:    idx.manifestPathFor(adapter),
+				ManifestPath:    adapterFile(adapter),
 				RouteID:         rID,
 				RouteIndex:      hIdx,
 				Matched:         matched,
@@ -986,13 +857,13 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 				rep.UniversalHTMLMatchCount++
 				// Include the first 12 URL-eligible universal HTML fallback candidates in HTMLCandidateChain so output stays crisp.
 				if len(rep.HTMLCandidateChain) < 12 {
-					rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(uEng, hr, hIdx, idx)
+					rID, tier, mode, uses, dslVer, sym := classifyHTMLRouteMeta(uEng, hr, hIdx, symbols)
 					ev := WhereRouteEval{
 						Stage:           "html",
 						CandidateSource: "universal-html-fallback",
 						AdapterID:       uEng.ID,
 						Category:        uEng.Category,
-						ManifestPath:    idx.manifestPathFor(uEng),
+						ManifestPath:    adapterFile(uEng),
 						RouteID:         rID,
 						RouteIndex:      hIdx,
 						Matched:         true,
@@ -1014,15 +885,19 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 	return rep, nil
 }
 
-func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *whereMetadataIndex) (*AdapterWhereReport, error) {
+func whereAdapterByIdentifier(query string, reg *declarativeRegistry, symbols map[string]WhereGoSymbol) (*AdapterWhereReport, error) {
 	qNorm := strings.TrimSpace(query)
 	qLow := strings.ToLower(qNorm)
-	formatterName := strings.TrimPrefix(qLow, "legacy/")
+	formatterName := strings.TrimPrefix(qLow, goFormatterPrefix)
+	for _, s := range symbols {
+		if strings.EqualFold(s.Function, qNorm) {
+			formatterName = s.Name
+		}
+	}
 
 	rep := &AdapterWhereReport{
-		Query:                  qNorm,
-		QueryKind:              "adapter",
-		InventorySymbolsLoaded: idx.hasInventory,
+		Query:     qNorm,
+		QueryKind: "adapter",
 	}
 
 	seenAdapter := make(map[string]bool)
@@ -1031,7 +906,7 @@ func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *where
 			return
 		}
 		seenAdapter[m.ID] = true
-		rep.Adapters = append(rep.Adapters, buildAdapterDetailWhere(m, idx))
+		rep.Adapters = append(rep.Adapters, buildAdapterDetailWhere(m, symbols))
 	}
 
 	// 1. Direct adapter ID match
@@ -1046,24 +921,18 @@ func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *where
 			if strings.EqualFold(r.Twin.ID, qNorm) {
 				addAdapter(m)
 			}
-			if r.Uses != "" {
-				_, uMode := ResolveRouteUsesKindAndMode(r.Uses, false, string(r.Twin.Kind))
-				if strings.EqualFold(r.Uses, qNorm) || (uMode != "" && strings.EqualFold(uMode, formatterName)) {
-					addAdapter(m)
-					matchedFormatterMode = true
-				}
+			if r.Uses == goFormatterPrefix+formatterName {
+				addAdapter(m)
+				matchedFormatterMode = true
 			}
 		}
 		for _, hr := range m.HTMLRoutes {
 			if strings.EqualFold(hr.ID, qNorm) {
 				addAdapter(m)
 			}
-			if hr.Uses != "" {
-				_, uMode := ResolveRouteUsesKindAndMode(hr.Uses, true, "")
-				if strings.EqualFold(hr.Uses, qNorm) || (uMode != "" && strings.EqualFold(uMode, formatterName)) {
-					addAdapter(m)
-					matchedFormatterMode = true
-				}
+			if hr.Uses == goFormatterPrefix+formatterName {
+				addAdapter(m)
+				matchedFormatterMode = true
 			}
 			if hr.Mode != "" && strings.EqualFold(hr.Mode, formatterName) {
 				addAdapter(m)
@@ -1072,41 +941,17 @@ func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *where
 		}
 	}
 
-	// 3. Match Go entry points in INVENTORY.json by EntryID, Mode, or Go Function name
-	seenSym := make(map[string]bool)
-	addSym := func(s WhereGoSymbol) {
-		if !seenSym[s.EntryID] {
-			seenSym[s.EntryID] = true
-			rep.FormatterSymbols = append(rep.FormatterSymbols, s)
-			for _, aid := range idx.adaptersByEP[s.EntryID] {
-				addAdapter(reg.byID[aid])
-			}
-		}
-	}
-	if s, ok := idx.byEntryID[qNorm]; ok {
-		matchedFormatterMode = true
-		addSym(s)
-	}
-	for _, s := range idx.byMode[formatterName] {
-		matchedFormatterMode = true
-		addSym(s)
-	}
-	for _, s := range idx.byFunc[qLow] {
-		matchedFormatterMode = true
-		addSym(s)
-	}
-
 	if matchedFormatterMode && reg.byID[qLow] == nil {
 		rep.QueryKind = "formatter"
+	}
+	if s, ok := symbols[formatterName]; ok {
+		rep.FormatterSymbols = append(rep.FormatterSymbols, s)
 	}
 
 	if len(rep.Adapters) == 0 && len(rep.FormatterSymbols) == 0 {
 		return nil, fmt.Errorf("no adapter, route, mode, or Go formatter found matching %q", query)
 	}
 
-	sort.Slice(rep.FormatterSymbols, func(i, j int) bool {
-		return rep.FormatterSymbols[i].EntryID < rep.FormatterSymbols[j].EntryID
-	})
 	return rep, nil
 }
 
@@ -1161,7 +1006,7 @@ func FormatAdapterWhereText(rep *AdapterWhereReport) string {
 			} else {
 				sb.WriteString(fmt.Sprintf("  Tier:             Go-Backed (%s, mode=%s)\n", w.Uses, w.Mode))
 				if w.GoSymbol != nil {
-					sb.WriteString(fmt.Sprintf("  Go Formatter:     %s (%s) [%s]\n", w.GoSymbol.Function, w.GoSymbol.Location, w.GoSymbol.Expressibility))
+					sb.WriteString(fmt.Sprintf("  Go Formatter:     %s (%s)\n", w.GoSymbol.Function, w.GoSymbol.Location))
 				}
 			}
 		}
@@ -1192,10 +1037,9 @@ func FormatAdapterWhereText(rep *AdapterWhereReport) string {
 	}
 
 	if len(rep.FormatterSymbols) > 0 {
-		sb.WriteString("Go Formatter / Engine Entry Points:\n")
+		sb.WriteString("Go Formatters:\n")
 		for _, s := range rep.FormatterSymbols {
-			sb.WriteString(fmt.Sprintf("  - %s -> %s (%s) [expressibility: %s]\n",
-				s.EntryID, s.Function, s.Location, valueOrDashWhere(s.Expressibility)))
+			sb.WriteString(fmt.Sprintf("  - %s -> %s (%s)\n", s.Name, s.Function, s.Location))
 		}
 		if len(rep.Adapters) > 0 {
 			sb.WriteString("\n")
@@ -1222,7 +1066,7 @@ func FormatAdapterWhereText(rep *AdapterWhereReport) string {
 			} else {
 				loc := ""
 				if r.GoSymbol != nil {
-					loc = fmt.Sprintf(" -> %s (%s) [%s]", r.GoSymbol.Function, r.GoSymbol.Location, r.GoSymbol.Expressibility)
+					loc = fmt.Sprintf(" -> %s (%s)", r.GoSymbol.Function, r.GoSymbol.Location)
 				}
 				sb.WriteString(fmt.Sprintf("  - [%-4s] %-24s Go-Backed (%s)%s match=%s\n",
 					strings.ToUpper(r.Stage), r.RouteID, r.Uses, loc, r.MatchSummary))

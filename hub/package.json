@@ -21,7 +21,6 @@
     "adapter:propose": "node scripts/propose-manifest.mjs",
     "adapter:dev": "node scripts/dev-adapter.mjs",
     "adapter:test": "node scripts/test-adapter.mjs",
-    "adapter:where": "node scripts/where-adapter.mjs",
     "deploy:dry": "node scripts/prepare-deploy.mjs && wrangler deploy --dry-run -c wrangler.toml --env=\"\" && wrangler deploy --dry-run -c wrangler.toml -e production",
     "deploy": "node scripts/prepare-deploy.mjs && wrangler deploy -c wrangler.toml",
     "deploy:production": "node scripts/prepare-deploy.mjs && wrangler deploy -c wrangler.toml -e production"

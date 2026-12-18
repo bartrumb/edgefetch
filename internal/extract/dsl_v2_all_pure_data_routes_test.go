@@ -88,9 +88,9 @@ func listRecordedAdapterFixtureFiles(t *testing.T) []recordedFixtureFile {
 	return out
 }
 
-// twinRoutesLikeInventory enumerates a manifest's twin routes exactly as `cmd/adapterinv` counts them:
+// allTwinRoutes lists a manifest's twin routes,
 // the single-route shorthand (match + twin + one of extract/dslV2/uses) first, then `routes[]`.
-func twinRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeRouteSpec {
+func allTwinRoutes(m *DeclarativeAdapterManifest) []DeclarativeRouteSpec {
 	var routes []DeclarativeRouteSpec
 	if m.Match != nil && m.Twin != nil && (m.Extract != nil || m.DSLV2 != nil || m.Uses != "") {
 		r := DeclarativeRouteSpec{Match: *m.Match, Twin: *m.Twin, DSLV2: m.DSLV2, Uses: m.Uses}
@@ -99,25 +99,20 @@ func twinRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeRouteSp
 		}
 		routes = append(routes, r)
 	}
-	// a route that sets none of extract / dslV2 / uses runs the manifest's shared dslV2, as adapterinv counts it.
+	// a route that sets none of extract / dslV2 / uses runs the manifest's shared dslV2.
 	// resolveSharedRouteDSLV2 copies the routes slice before writing, so m (decoded from compiled.json) is unchanged.
 	resolved := *m
 	resolveSharedRouteDSLV2(&resolved)
 	return append(routes, resolved.Routes...)
 }
 
-func htmlRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeHTMLRouteSpec {
+func allHTMLRoutes(m *DeclarativeAdapterManifest) []DeclarativeHTMLRouteSpec {
 	resolved := *m
 	resolveSharedRouteDSLV2(&resolved)
 	return resolved.HTMLRoutes
 }
 
-// isPureDataTwinRouteLikeInventory mirrors the `cmd/adapterinv` pure-data rule for twin routes (DSL v1 or v2).
-func isPureDataTwinRouteLikeInventory(r DeclarativeRouteSpec) bool {
-	return r.Uses == ""
-}
-
-// isPureDataDSLV2HTMLRoute mirrors the `cmd/adapterinv` pure-data rule for `mode: dsl_v2` HTML routes.
+// isPureDataDSLV2HTMLRoute reports whether an HTML route is described by v2 rules alone.
 func isPureDataDSLV2HTMLRoute(hr DeclarativeHTMLRouteSpec) bool {
 	return hr.Uses == "" && hr.Mode == "dsl_v2" && hr.DSLV2 != nil
 }
@@ -312,8 +307,7 @@ var dslV2RoutesWithoutRecordedPayload = map[string]string{
 
 const companionNoOpReason = "companion no-op HTML route: never emits, so there is no positive payload to record"
 
-// TestAllPureDataRoutesV1ToV2ByteIdentical covers EVERY pure-data route in `compiled.json`, computed with the same
-// rules as `cmd/adapterinv` (so the total must equal `docs/adapters/INVENTORY.json` summary.combinedRoutes.pureData):
+// TestAllPureDataRoutesV1ToV2ByteIdentical covers every route in `compiled.json` without a Go formatter:
 //
 //   - DSL v1 pure-data routes (twin + html): translated to `dsl: 2`, run on a synthesized matching URL and payload
 //     through BOTH engines, and asserted non-empty and byte-identical.
@@ -407,7 +401,7 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 			host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 			rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 			hIdx := -1
-			hrs := htmlRoutesLikeInventory(m)
+			hrs := allHTMLRoutes(m)
 			for i := range hrs {
 				if _, matched := matchDeclarativeRoute(hrs[i].Match, u, host, rawParts); matched {
 					if isPureDataDSLV2HTMLRoute(hrs[i]) {
@@ -446,8 +440,8 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 	for i := range bundle.Manifests {
 		m := &bundle.Manifests[i]
 
-		for rIdx, r := range twinRoutesLikeInventory(m) {
-			if !isPureDataTwinRouteLikeInventory(r) {
+		for rIdx, r := range allTwinRoutes(m) {
+			if r.Uses != "" {
 				continue
 			}
 			label := fmt.Sprintf("twin[%s#%d]", m.ID, rIdx)
@@ -489,7 +483,7 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 			}
 		}
 
-		for hIdx, hr := range htmlRoutesLikeInventory(m) {
+		for hIdx, hr := range allHTMLRoutes(m) {
 			label := fmt.Sprintf("html[%s#%d:%s]", m.ID, hIdx, hr.Mode)
 			switch {
 			case isPureDataHTMLRoute(hr):
@@ -545,18 +539,12 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 	total := v1Twin + v1HTML + v2Twin + v2HTML
 	t.Logf("[equivalence] %d pure-data routes: dsl:1 %d twin + %d html (byte-identical v1<->v2); dsl:2 %d twin + %d html (%d with %d recorded payloads, all deterministic and round-trip identical)",
 		total, v1Twin, v1HTML, v2Twin, v2HTML, v2Recorded, recordedPayloads)
-
-	want := inventoryPureDataRouteCount(t)
-	if total != want {
-		t.Fatalf("pure-data route count %d (dsl:1 %d twin + %d html, dsl:2 %d twin + %d html) != docs/adapters/INVENTORY.json summary.combinedRoutes.pureData %d; regenerate with `go run ./cmd/adapterinv` or align the pure-data rules",
-			total, v1Twin, v1HTML, v2Twin, v2HTML, want)
-	}
 }
 
-// dslV2TwinRouteIndex finds the inventory-order index of the resolved (normalized) dsl:2 twin route in the raw manifest.
+// dslV2TwinRouteIndex finds the index of the resolved (normalized) dsl:2 twin route in the raw manifest.
 func dslV2TwinRouteIndex(t *testing.T, label string, m *DeclarativeAdapterManifest, resolved DeclarativeRouteSpec) int {
 	t.Helper()
-	routes := twinRoutesLikeInventory(m)
+	routes := allTwinRoutes(m)
 	var sameID []int
 	for i, r := range routes {
 		if r.DSLV2 != nil && r.Twin.ID == resolved.Twin.ID {
@@ -573,26 +561,4 @@ func dslV2TwinRouteIndex(t *testing.T, label string, m *DeclarativeAdapterManife
 	}
 	t.Fatalf("%s: cannot map resolved dsl:2 twin route %q of %s back to compiled.json", label, resolved.Twin.ID, m.ID)
 	return -1
-}
-
-func inventoryPureDataRouteCount(t *testing.T) int {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "adapters", "INVENTORY.json"))
-	if err != nil {
-		t.Fatalf("ReadFile(docs/adapters/INVENTORY.json): %v", err)
-	}
-	var inv struct {
-		Summary struct {
-			CombinedRoutes struct {
-				PureData *int `json:"pureData"`
-			} `json:"combinedRoutes"`
-		} `json:"summary"`
-	}
-	if err := json.Unmarshal(raw, &inv); err != nil {
-		t.Fatalf("Unmarshal(docs/adapters/INVENTORY.json): %v", err)
-	}
-	if inv.Summary.CombinedRoutes.PureData == nil {
-		t.Fatalf("docs/adapters/INVENTORY.json has no summary.combinedRoutes.pureData")
-	}
-	return *inv.Summary.CombinedRoutes.PureData
 }

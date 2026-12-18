@@ -1,6 +1,6 @@
 name: Report stale generated files
 
-# Pull requests do not commit compiled manifests, the adapter schema, adapter READMEs or the inventory
+# Pull requests do not commit compiled manifests, the adapter schema or adapter READMEs
 # (scripts/generate.sh --list); CI regenerates them before testing. Fresh copies reach main only through the
 # maintainer's chore/regen-<sha> pull requests (scripts/regen-pr.sh): the main ruleset rejects direct pushes, and a pull
 # request opened with GITHUB_TOKEN starts no checks, so a bot cannot land them. This read-only workflow regenerates after

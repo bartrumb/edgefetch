@@ -77,9 +77,6 @@ Adapter requests and reports of broken adapters are welcome as GitHub issues. Co
 A few adapters call a Go function through `uses: legacy/<name>`, for documents that the DSL does not cover.
 [go_formatters.go](../internal/extract/go_formatters.go) lists them. New adapters do not use this without a maintainer's agreement.
 
-A read-only check fetches a page through every adapter each day. Results are on the
-[adapter status page](https://edgefetch.dev/adapters/status/).
-
 ## Find the adapter for a URL
 
 `adapter-where` takes a URL, an adapter ID, or the name of a formatter mode or Go function. For a URL it prints the

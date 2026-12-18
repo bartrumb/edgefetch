@@ -47,7 +47,7 @@ edgefetch crawl --limit=50 --out=./site https://example.com
 | `keygen-bot-auth` | Creates a key for [signed requests](#signed-requests). |
 | `version` | Prints the version and what this build can do. |
 
-`edgefetch help` lists every flag. Flags take the form `--name=value`. The common ones:
+`edgefetch help` lists every flag. Write a value as `--name=value` or `--name value`. The common ones:
 
 | Flag | Commands | Meaning |
 |---|---|---|
@@ -55,6 +55,7 @@ edgefetch crawl --limit=50 --out=./site https://example.com
 | `--render` | `scrape`, `crawl` | Load pages in Chromium. Needs Chrome, Edge or another Chromium browser. |
 | `--query=<text>` | `scrape` | Return only the passages that match best. |
 | `--max-chars=<n>` | `scrape` | Cut the output at this many characters. |
+| `--max-pages=<n>` | `scrape` | Read up to this many pages of a PDF. Default 60, at most 500. |
 | `--timeout-ms=<n>` | `scrape` | Time limit for the page. Default 30000. |
 | `--limit=<n>` | `map`, `crawl` | Number of URLs (default 100, at most 1000) or pages (default 20, at most 100). |
 | `--max-depth=<n>` | `crawl` | Link depth. Default 2, at most 5. |
@@ -77,7 +78,7 @@ challenges and payment walls; no flag changes that.
 ## MCP clients
 
 ```bash
-edgefetch init --dry-run       # show the changes
+edgefetch init --dry-run       # show the entry that would be added
 edgefetch init                 # make them
 edgefetch init --agent=codex   # one client only
 ```
@@ -155,8 +156,8 @@ survives a restart. A server that has no token refuses to listen on anything but
 ### Render
 
 [Deploy the blueprint](https://render.com/deploy?repo=https://github.com/bartrumb/edgefetch). It creates both tokens and a
-5 GB disk. Then change `EDGEFETCH_PUBLIC_ORIGIN` to the address of your service: the blueprint contains a placeholder,
-and OAuth sign-in fails while it is wrong.
+5 GB disk. The hub takes its public address from Render. If you use a domain of your own, set `EDGEFETCH_PUBLIC_ORIGIN` to
+it, or OAuth sign-in fails.
 
 ### Cloudflare
 
@@ -476,8 +477,9 @@ request.
 Error reports contain the version, platform, mode, adapter name, HTTP status and kind of error. They contain no URLs,
 host names or page content. `EDGEFETCH_DEV_TELEMETRY_URL` sends them to a server of yours instead.
 
-`DO_NOT_TRACK=1` overrides the error reports and the `edgefetch mcp` update check, even if they are turned on. It does not
-affect the check in `/admin` or the tracker list; use the settings in the table for those.
+`DO_NOT_TRACK=1` overrides the error reports and the `edgefetch mcp` update check, even if they are turned on. Any
+value but `0`, `false`, `no` or `off` counts. It does not affect the check in `/admin` or the tracker list; use the
+settings in the table for those.
 
 ### Tracing and logs
 

@@ -60,7 +60,7 @@ test('sites that were once refused up front are fetched', async () => {
 
   // MCP fetch_url proceeds to executeFetch instead of returning detect_only
   let mcpFetchCalls = 0;
-  const mcpSecret = 'wave2a-mcp-owner-secret-0123456789abcdef';
+  const mcpSecret = 'sample-mcp-owner-secret-0123456789abcdef';
   const mcpRes = await handleMcpRequest(
     new Request('https://hub.example.com/mcp', {
       method: 'POST',
@@ -124,12 +124,12 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
   assert.equal(resolveAdapterPolicyForUrl('https://nominatim.openstreetmap.org/search?q=boulder').minIntervalMs, 1000);
 
   // 3. Refused cookies
-  const dataDir = mkdtempSync(join(tmpdir(), 'ef-wave2a-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'ef-sample-'));
   const coord = new LocalAgentHubCoordinator(join(dataDir, 'hub.sqlite'));
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
   const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: search0001 }]);
   const bucket = new NodeFsR2Bucket(join(dataDir, 'r2'));
-  const ownerTok = 'wave2a-owner-token-0123456789abcdef';
+  const ownerTok = 'sample-owner-token-0123456789abcdef';
   t.after(() => {
     coord.close();
     metaDb.close();
@@ -158,7 +158,7 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
     SEARCH: searchDb,
     ARTIFACTS: bucket,
     CALLER_TOKEN: ownerTok,
-    AGENT_TOKEN: 'wave2a-agent-token-0123456789abcdef',
+    AGENT_TOKEN: 'sample-agent-token-0123456789abcdef',
     SAFE_PUBLIC_FETCH: async () => {
       throw new Error('HTTP endpoint cookie/detect-only block must not fetch');
     },

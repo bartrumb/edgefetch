@@ -35,26 +35,24 @@ var (
 	reHCAtTime     = newLazyRegexp(`(?i)\s+at\s+`)
 )
 
-func formatHelpCenterJSONMode(mode string, parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch mode {
-	case "notion_public_site":
-		return formatNotionPublicSiteJSON(parsed, params, origURL)
-	default:
+// formatNotionSite formats the record map behind a public Notion page.
+func formatNotionSite(body string, params map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(body) > maxSiteJSONBytes {
 		return nil, false
 	}
+	parsed, ok := decodeJSONWithNumbers([]byte(body))
+	if !ok || parsed == nil {
+		return nil, false
+	}
+	return formatNotionPublicSiteJSON(parsed, params, pageURL)
 }
 
-func runHelpCenterHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx == nil || ctx.rawHTML == "" {
+// readNotionSitePage reads a public Notion page from its HTML, unless the page is an error page.
+func readNotionSitePage(page *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	if page.rawHTML == "" {
 		return nil
 	}
-	var res *DeclarativePostFetchResult
-	switch mode {
-	case "notion_public_site_html":
-		res = runNotionPublicSiteHTML(ctx, extractorID)
-	default:
-		return nil
-	}
+	res := runNotionPublicSiteHTML(page, extractorID)
 	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || commonIsNegativeTitle(res.Title, &helpCenterNegShellOpts.Title)) {
 		return nil
 	}

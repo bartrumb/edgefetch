@@ -9,6 +9,7 @@ import { join, posix } from 'node:path';
 import { isMap, isPair, isScalar, isSeq } from 'yaml';
 import { loadGoEntrySpans } from './go-entry-spans.mjs';
 
+// The values of an HTML route's `mode`.
 export const PURE_DATA_HTML_MODES = new Set([
   'dom',
   'embedded_json',
@@ -17,7 +18,7 @@ export const PURE_DATA_HTML_MODES = new Set([
   'dsl_v2',
 ]);
 
-export const VALID_USES_RE = /^(shared|engines|self|legacy)\/([a-z0-9][a-zA-Z0-9_.:-]{0,95})$/;
+export const VALID_USES_RE = /^(shared|engines|self|legacy)\/([a-z0-9][a-z0-9_.-]{0,95})$/;
 
 export const VALID_CHARSETS = [
   'alnum',
@@ -88,96 +89,26 @@ export const VALID_V1_FORMATS = [
   'bytes_human',
 ];
 
-export const VALID_COMMERCE_MODES = new Set([
-  'big_cartel_json',
-  'bigcommerce_sitemap',
-  'ecwid_v3_json',
-  'hcl_wcs_product',
-  'lightspeed_ecom_json',
-  'magento2_render_info',
-  'medusa_product',
-  'oracle_commerce_product',
-  'prestashop_quickview',
-  'saleor_graphql',
-  'sap_occ_product',
-  'sfcc_variation',
-  'shopify_catalog_page',
-  'shopify_product',
-  'shopify_product_js',
-  'spree_solidus_json',
-  'squarespace_json',
-  'vtex_product',
-  'woocommerce_catalog_page',
-  'woocommerce_product',
+// The Go formatters a route can name with `uses: legacy/<name>`: these for API answers, GO_PAGE_READERS for pages.
+// internal/extract/go_formatters.go holds the same two lists, and a Go test compares them.
+export const GO_TWIN_FORMATTERS = new Set([
+  'apis_guru_list_bounded',
+  'cms_mrf_csv',
+  'cms_mrf_json',
+  'mitre_attack_stix_bundle',
+  'notion_public_site',
+  'ofac_sdn_xml',
+  'openapi_postman_json',
+  'sec_xbrl_frames_json',
+  'web_compat_json',
 ]);
 
-export const VALID_JSON_MODES = new Set([
-  'adp_wfn_json', 'aem_model', 'airnow_json', 'algolia_search', 'amo_addon_json', 'anaconda_json',
-  'ansible_galaxy_json', 'apis_guru_json', 'arc_xp_ans', 'arcgis_hub_json',
-  'artifact_hub_json', 'aur_json', 'barcodelookup_json', 'bazaarvoice_reviews', 'beehiiv_api_json',
-  'bestbuy_json', 'bike_index_json', 'bikereg_json', 'biorxiv_medrxiv_json',
-  'bitbucket_json', 'bloomreach_discovery', 'bls_json', 'bosch_ebike_error_code_json', 'brightcove_playback_json',
-  'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json',
-  'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
-  'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
-  'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
-  'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
-  'coursedog_json', 'courtlistener_v4_json', 'coveo',
-  'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
-  'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
-  'dpla_json', 'ebay_json', 'ecfr_api_json', 'eia_json', 'eightfold_board_json',
-  'eightfold_job_json', 'endoflife_json', 'energy_star_json', 'epa_envirofacts_json', 'etsy_json',
-  'eventbrite_json', 'everycrs_json', 'farcaster_hub_json', 'fcc_test_report_json',
-  'fcc_uls_json', 'fec_json', 'fediverse_pack_json', 'fema_openfema_json',
-  'ffiec_cdr_json', 'fhfa_hpi_json', 'finra_brokercheck_json', 'first_epss_json', 'flathub_json',
-  'fmcsa_safer_json', 'foursquare_places_json', 'fpds_sam_awards_json', 'fueleconomy_json',
-  'google_places_json', 'gov_wp_posts_json', 'grants_gov_json', 'gs1_us_json', 'gsa_site_scanning_json',
-  'hathitrust_json', 'headless_cms_doc', 'healthcare_marketplace_json', 'hubspot_hubdb_json', 'hud_user_json',
-  'ifixit_json', 'igdb_json', 'irs_teos_json', 'jira_public_json', 'judgeme_reviews', 'junar_tyler_json',
-  'jwplayer_json', 'kaggle_json', 'khoros_message', 'klevu', 'kroger_json', 'laserfiche_doc_json',
-  'laserfiche_folder_json', 'lastfm_json', 'launchpad_json', 'lemmy_json', 'libraries_io_json', 'loc_gov_json',
-  'manatal_jobs_json', 'mcp_registry_json', 'medicaid_nadac_json',
-  'medlineplus_connect_json', 'medium_json', 'mitre_attack_index_json', 'mitre_cwe_json', 'mlb_statsapi_json',
-  'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
-  'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'neogov_json',
-  'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
-  'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json',
-  'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
-  'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
-  'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
-  'podcast_index_json', 'powerreviews_reviews', 'product_hunt_json',
-  'propublica_nonprofit_json', 'pubdev_json', 'rdap_bootstrap_json',
-  'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
-  'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
-  'rxnorm_json', 'sam_gov_json', 'samhsa_locator_json', 'sba_dkan_json', 'searchspring_search',
-  'sec_xbrl_frames_json', 'semantic_scholar_json', 'senate_lda_json', 'setlist_fm_json',
-  'shopify_filter_apps_json', 'shopify_storefront_graphql_json', 'small_search', 'smb_ats_json',
-  'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json',
-  'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
-  'stamped_loox_junip_reviews', 'state_legislatures_json', 'state_sos_json', 'status_page_pack',
-  'statuspage_v2', 'steam_store_json', 'stockist_locations', 'storemapper_locations', 'storerocket_locations',
-  'strava_segments_json', 'taleo_searchjobs_json', 'threads_api_json', 'ticketmaster_json', 'tmdb_json',
-  'townnews_blox_json', 'trade_gov_csl_json', 'trailforks_api_json', 'transitland_json', 'treasury_fiscal_json',
-  'tumblr_api_json', 'tvmaze_json', 'twitch_kick_json', 'tyler_energov_json', 'typeform_json', 'unpaywall_json',
-  'upcitemdb_json', 'usajobs_json', 'usda_fdc_json', 'usda_nass_json', 'usfs_blm_trails_json',
-  'usgs_earthquakes_json', 'usgs_water_json', 'usitc_hts_json',
-  'uspto_patentsview_json', 'uspto_tsdr_json', 'va_facilities_json', 'vanilla_forums', 'vendor_csaf_json',
-  'vimeo_oembed_json', 'walmart_json', 'weather_gov_json', 'web_compat_json', 'wikidata_gtin_sparql_json',
-  'winget_json', 'wistia_media_json', 'wordpress_plugin_json', 'wp_vip_posts_json', 'yelp_fusion_json',
-  'yext_locator', 'yotpo_reviews', 'youtube_data_api_json',
-]);
-
-export const VALID_TEXT_MODES = new Set([
-  'apis_guru_list_bounded', 'boarddocs_text', 'cbo_rss_xml', 'chocolatey_xml', 'cisa_advisories_rss',
-  'cisa_kev_csv', 'cms_hpt_txt', 'cms_mrf_csv', 'code_by_path', 'code_or_markdown_by_path',
-  'company_newsroom_rss_xml', 'dailymed_spl_xml', 'dblp_xml', 'edge_cloud_changelog_xml', 'everycrs_csv',
-  'exploit_db_csv', 'exploit_db_rss', 'fed_h15_csv', 'fhfa_hpi_csv', 'fpds_atom_xml', 'frontmatter_card',
-  'gao_rss_xml', 'gerrit_json', 'git_patch', 'google_shopping_feed_xml', 'html_document',
-  'icimsPortal', 'ietf_rfc', 'imdb_datasets_tsv', 'javadoc_element_list_text',
-  'kml_placemarks', 'medium_rss_xml', 'medium_xssi_json', 'medlineplus_xml', 'mitre_attack_stix_bundle',
-  'newsletter_rss_xml', 'newswire_rss_xml', 'npr_pbs_rss_xml', 'ofac_sdn_xml', 'opengtindb_text',
-  'plain_markdown', 'product_feed_discovery_xml', 'public_share_csv', 'security_txt_text', 'usgs_water_rdb',
-  'ustr_301_rss_xml', 'web_compat_bounded', 'web_compat_json', 'yaml_frontmatter_card',
+export const GO_PAGE_READERS = new Set([
+  'bigcommerce_html',
+  'notion_public_site_html',
+  'shopware_magento_html',
+  'sitecore_jss_html',
+  'taleo_full_html',
 ]);
 
 export const VALID_UNIVERSAL_ENGINES = new Set([
@@ -4317,26 +4248,24 @@ function validateDslV2ScalarStep(st, sPath) {
 }
 
 /**
- * Validates route-level `uses`, `params`, and `justification` against disk layout and registered legacy/engine modes.
+ * Validates route-level `uses`, `params`, and `justification` against the files on disk and the known names.
  */
 export function validateRouteUsesSpec({
   uses,
   params,
   justification,
   isHtml,
-  twinKind,
   ctxPath,
-  validHtmlModes,
   repoRoot,
   manifestCategory,
   manifestId,
   meta,
 }) {
   const m = VALID_USES_RE.exec(String(uses ?? ''));
-  if (!m || (m[1] !== 'legacy' && /[A-Z:]/.test(m[2]))) {
+  if (!m) {
     const pfx = meta ? formatLocPrefix(meta.fileLabel, ctxPath, meta.locIndex, 'uses') : `${ctxPath}.uses`;
     throw new Error(
-      `${pfx}: invalid uses "${String(uses)}" — must match ^(?:legacy/[a-z0-9][a-zA-Z0-9_.:-]{0,95}|(?:shared|engines|self)/[a-z0-9][a-z0-9_.-]{0,95})$`,
+      `${pfx}: invalid uses "${String(uses)}" — must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.-]{0,95}$`,
     );
   }
   const [, prefix, targetName] = m;
@@ -4359,72 +4288,29 @@ export function validateRouteUsesSpec({
   }
 
   if (prefix === 'legacy') {
-    if (isHtml) {
-      let modeCand = targetName;
-      if (targetName.startsWith('htmlMode:')) {
-        modeCand = targetName.slice('htmlMode:'.length);
-      } else if (targetName.includes(':')) {
-        throw new Error(`${ctxPath}.uses: unsupported legacy HTML kind in "${uses}" (expected legacy/<html_mode>)`);
-      }
-      if (PURE_DATA_HTML_MODES.has(modeCand)) {
-        throw new Error(`${ctxPath}.uses: pure-data HTML mode "${modeCand}" must be set via mode: "${modeCand}" rather than uses`);
-      }
-      if (!validHtmlModes.has(modeCand) && !VALID_UNIVERSAL_ENGINES.has(modeCand)) {
-        const hint = formatDidYouMean(modeCand, [...validHtmlModes].filter((x) => !PURE_DATA_HTML_MODES.has(x)));
-        throw new Error(`${ctxPath}.uses: unknown legacy HTML formatter mode "${modeCand}" in "${uses}"${hint}`);
-      }
-      return;
-    }
-
-    // Twin legacy resolution
-    if (targetName.includes(':')) {
-      const [kindPart, modePart] = targetName.split(':', 2);
-      if (kindPart === 'commerceMode') {
-        if (!VALID_COMMERCE_MODES.has(modePart)) {
-          throw new Error(`${ctxPath}.uses: unknown legacy commerceMode "${modePart}"${formatDidYouMean(modePart, VALID_COMMERCE_MODES)}`);
-        }
-        return;
-      }
-      if (kindPart === 'jsonMode') {
-        if (!VALID_JSON_MODES.has(modePart)) {
-          throw new Error(`${ctxPath}.uses: unknown legacy jsonMode "${modePart}"${formatDidYouMean(modePart, VALID_JSON_MODES)}`);
-        }
-        return;
-      }
-      if (kindPart === 'textMode') {
-        if (!VALID_TEXT_MODES.has(modePart)) {
-          throw new Error(`${ctxPath}.uses: unknown legacy textMode "${modePart}"${formatDidYouMean(modePart, VALID_TEXT_MODES)}`);
-        }
-        return;
-      }
-      throw new Error(`${ctxPath}.uses: unsupported legacy kind "${kindPart}" in "${uses}"`);
-    }
-
-    const allTwinModes = new Set([...VALID_COMMERCE_MODES, ...VALID_JSON_MODES, ...VALID_TEXT_MODES]);
-    if (!allTwinModes.has(targetName)) {
-      throw new Error(`${ctxPath}.uses: unknown legacy twin formatter mode "${targetName}" in "${uses}"${formatDidYouMean(targetName, allTwinModes)}`);
+    const names = isHtml ? GO_PAGE_READERS : GO_TWIN_FORMATTERS;
+    if (!names.has(targetName)) {
+      throw new Error(`${ctxPath}.uses: "${uses}" names no Go formatter${formatDidYouMean(targetName, names)}`);
     }
     return;
   }
 
-  // Non-legacy (`shared/...`, `engines/...`, `self/...`) requires non-empty justification
+  // `shared/...`, `engines/...` and `self/...` need a justification.
   if (typeof justification !== 'string' || !justification.trim()) {
     throw new Error(`${ctxPath}.uses: "${uses}" requires a non-empty justification explaining why DSL v2 cannot express it`);
   }
 
   if (repoRoot) {
     if (prefix === 'shared') {
-      const fmtName = targetName.split(':')[0];
-      const sharedDir = join(repoRoot, 'internal', 'extract', 'formatters', fmtName);
+      const sharedDir = join(repoRoot, 'internal', 'extract', 'formatters', targetName);
       if (!existsSync(sharedDir)) {
-        throw new Error(`${ctxPath}.uses: shared formatter directory "internal/extract/formatters/${fmtName}" does not exist on disk`);
+        throw new Error(`${ctxPath}.uses: shared formatter directory "internal/extract/formatters/${targetName}" does not exist on disk`);
       }
     } else if (prefix === 'engines') {
-      const engName = targetName.split(':')[0];
-      const engineDir = join(repoRoot, 'internal', 'extract', 'engines', engName);
-      if (!existsSync(engineDir) && !VALID_UNIVERSAL_ENGINES.has(engName)) {
+      const engineDir = join(repoRoot, 'internal', 'extract', 'engines', targetName);
+      if (!existsSync(engineDir) && !VALID_UNIVERSAL_ENGINES.has(targetName)) {
         throw new Error(
-          `${ctxPath}.uses: engine "${engName}" neither exists at "internal/extract/engines/${engName}" nor matches a registered universal engine`,
+          `${ctxPath}.uses: engine "${targetName}" neither exists at "internal/extract/engines/${targetName}" nor matches a registered universal engine`,
         );
       }
     } else if (prefix === 'self' && manifestCategory && manifestId) {
@@ -4456,7 +4342,7 @@ export function loadInventoryIndex(repoRoot) {
     // Ignore unreadable inventory in minimal environments
     return { byKey, byMode };
   }
-  // INVENTORY.json no longer stores line spans; Go supplies them for README `#Lstart-Lend` links.
+  // INVENTORY.json has no line spans; Go supplies them for README `#Lstart-Lend` links.
   const spans = loadGoEntrySpans(repoRoot);
   for (const ep of parsed.entryPoints ?? []) {
     const span = spans.get(ep.id);
@@ -4504,36 +4390,10 @@ function summarizeMatchPatternForReadme(match) {
 
 function resolveInventoryEntryForRoute(stage, route, invIndex) {
   const uses = typeof route.uses === 'string' ? route.uses.trim() : '';
-  if (uses.startsWith('legacy/')) {
-    const raw = uses.slice('legacy/'.length);
-    if (raw.includes(':')) {
-      return invIndex.byKey.get(raw) ?? null;
-    }
-    if (stage === 'html') {
-      return invIndex.byKey.get(`htmlMode:${raw}`) ?? invIndex.byMode.get(raw) ?? null;
-    }
-    if (raw === 'web_compat_json') {
-      const k = route.twin?.kind === 'text' ? 'textMode:web_compat_json' : 'jsonMode:web_compat_json';
-      return invIndex.byKey.get(k) ?? null;
-    }
-    return (
-      invIndex.byKey.get(`commerceMode:${raw}`) ??
-      invIndex.byKey.get(`jsonMode:${raw}`) ??
-      invIndex.byKey.get(`textMode:${raw}`) ??
-      invIndex.byMode.get(raw) ??
-      null
-    );
-  }
-  if (stage === 'twin' && route.extract) {
-    if (route.extract.commerceMode) return invIndex.byKey.get(`commerceMode:${route.extract.commerceMode}`) ?? null;
-    if (route.extract.jsonMode) return invIndex.byKey.get(`jsonMode:${route.extract.jsonMode}`) ?? null;
-    if (route.extract.textMode) return invIndex.byKey.get(`textMode:${route.extract.textMode}`) ?? null;
-    if (route.extract.icimsPortal) return invIndex.byKey.get('textMode:icimsPortal') ?? null;
-  }
-  if (stage === 'html' && route.mode && !PURE_DATA_HTML_MODES.has(route.mode)) {
-    return invIndex.byKey.get(`htmlMode:${route.mode}`) ?? null;
-  }
-  return null;
+  if (!uses.startsWith('legacy/')) return null;
+  const name = uses.slice('legacy/'.length);
+  const kind = stage === 'html' ? 'htmlMode' : route.twin?.kind === 'text' ? 'textMode' : 'jsonMode';
+  return invIndex.byKey.get(`${kind}:${name}`) ?? null;
 }
 
 /**
@@ -4568,13 +4428,7 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
     const routeId = r.twin?.id || (twinRoutes.length === 1 ? manifest.id : `${manifest.id}#twin-${idx}`);
     const matchDesc = summarizeMatchPatternForReadme(r.match);
     const ep = resolveInventoryEntryForRoute('twin', r, resolvedInv);
-    const isGo = Boolean(
-      r.uses ||
-        r.extract?.commerceMode ||
-        r.extract?.jsonMode ||
-        r.extract?.textMode ||
-        r.extract?.icimsPortal,
-    );
+    const isGo = Boolean(r.uses);
     if (isGo) hasGoRoute = true;
 
     let implCell;
@@ -4585,15 +4439,12 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
       const shared = !r.dslV2 && !r.extract && manifest.dslV2 && !manifest.match ? ', shared `dslV2`' : '';
       implCell = `Pure Data (\`${ver}\`${shared}, \`${r.twin?.kind ?? 'json'}\` twin)`;
     } else {
-      const usesLabel =
-        r.uses ||
-        `legacy/${r.extract?.commerceMode || r.extract?.jsonMode || r.extract?.textMode || 'icimsPortal'}`;
       if (ep?.file && ep?.startLine) {
         const relTarget = posix.relative(adapterRelDir, ep.file.replace(/\\/g, '/'));
-        const shortFn = String(ep.function ?? usesLabel).split('.').pop();
-        implCell = `\`${usesLabel}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
+        const shortFn = String(ep.function ?? r.uses).split('.').pop();
+        implCell = `\`${r.uses}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
       } else {
-        implCell = `\`${usesLabel}\``;
+        implCell = `\`${r.uses}\``;
       }
       const notes = [];
       if (ep?.expressibility && (ep.expressibility === 'already-expressible' || ep.expressibility.startsWith('needs-primitive:'))) {
@@ -4611,7 +4462,7 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
     const routeId = hr.id || (htmlRoutes.length === 1 ? manifest.id : `${manifest.id}#html-${idx}`);
     const matchDesc = summarizeMatchPatternForReadme(hr.match);
     const ep = resolveInventoryEntryForRoute('html', hr, resolvedInv);
-    const isPure = !hr.uses && PURE_DATA_HTML_MODES.has(hr.mode) && !(hr.mode === 'embedded_json' && (hr.extract?.commerceMode || hr.extract?.jsonMode || hr.extract?.textMode || hr.extract?.icimsPortal));
+    const isPure = !hr.uses;
     if (!isPure) hasGoRoute = true;
 
     let implCell;
@@ -4620,13 +4471,12 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
       const ver = hr.mode === 'dsl_v2' || hr.dslV2 || manifest.dsl === 2 ? 'DSL v2' : `DSL v1 \`${hr.mode}\``;
       implCell = `Pure Data (${ver})`;
     } else {
-      const usesLabel = hr.uses || `legacy/${hr.mode}`;
       if (ep?.file && ep?.startLine) {
         const relTarget = posix.relative(adapterRelDir, ep.file.replace(/\\/g, '/'));
-        const shortFn = String(ep.function ?? usesLabel).split('.').pop();
-        implCell = `\`${usesLabel}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
+        const shortFn = String(ep.function ?? hr.uses).split('.').pop();
+        implCell = `\`${hr.uses}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
       } else {
-        implCell = `\`${usesLabel}\``;
+        implCell = `\`${hr.uses}\``;
       }
       const notes = [];
       if (ep?.expressibility && (ep.expressibility === 'already-expressible' || ep.expressibility.startsWith('needs-primitive:'))) {
@@ -4702,7 +4552,6 @@ export function generateAdapterSchemaObject({
   validCategories,
   validAuthModes,
   validCatalogPlatforms,
-  validHtmlModes,
   schemaKeys,
   repoRoot,
 }) {
@@ -4734,25 +4583,10 @@ export function generateAdapterSchemaObject({
   }
 
   const twinUsesSet = new Set(nonLegacySharedAndEngines);
-  for (const m of VALID_COMMERCE_MODES) {
-    twinUsesSet.add(`legacy/${m}`);
-    twinUsesSet.add(`legacy/commerceMode:${m}`);
-  }
-  for (const m of VALID_JSON_MODES) {
-    twinUsesSet.add(`legacy/${m}`);
-    twinUsesSet.add(`legacy/jsonMode:${m}`);
-  }
-  for (const m of VALID_TEXT_MODES) {
-    twinUsesSet.add(`legacy/${m}`);
-    twinUsesSet.add(`legacy/textMode:${m}`);
-  }
+  for (const name of GO_TWIN_FORMATTERS) twinUsesSet.add(`legacy/${name}`);
 
   const htmlUsesSet = new Set(nonLegacySharedAndEngines);
-  for (const m of new Set([...validHtmlModes, ...VALID_UNIVERSAL_ENGINES])) {
-    if (PURE_DATA_HTML_MODES.has(m)) continue;
-    htmlUsesSet.add(`legacy/${m}`);
-    htmlUsesSet.add(`legacy/htmlMode:${m}`);
-  }
+  for (const name of GO_PAGE_READERS) htmlUsesSet.add(`legacy/${name}`);
 
   const sortedTwinUses = [...twinUsesSet].sort((a, b) => a.localeCompare(b));
   const sortedHtmlUses = [...htmlUsesSet].sort((a, b) => a.localeCompare(b));
@@ -4937,10 +4771,10 @@ export function generateAdapterSchemaObject({
     $defs: {
       RouteUsesRef: {
         type: 'string',
-        pattern: '^(shared|engines|self|legacy)/[a-z0-9][a-zA-Z0-9_.:-]{0,95}$',
+        pattern: '^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.-]{0,95}$',
         oneOf: [{ enum: sortedAllUses }, selfUsesBranch],
         description:
-          'Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<mode>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`.',
+          'Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<name>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`.',
       },
       TwinRouteUsesRef: {
         $ref: '#/$defs/RouteUsesRef',
@@ -5207,10 +5041,6 @@ export function generateAdapterSchemaObject({
         type: 'object',
         additionalProperties: false,
         properties: propsFromSet(schemaKeys.extract, {
-          commerceMode: { type: 'string', enum: [...VALID_COMMERCE_MODES].sort((a, b) => a.localeCompare(b)) },
-          jsonMode: { type: 'string', enum: [...VALID_JSON_MODES].sort((a, b) => a.localeCompare(b)) },
-          textMode: { type: 'string', enum: [...VALID_TEXT_MODES].sort((a, b) => a.localeCompare(b)) },
-          icimsPortal: { type: 'boolean' },
           fallbackExtract: { $ref: '#/$defs/ExtractSpecV1' },
           vars: { type: 'object', additionalProperties: { $ref: '#/$defs/VarSpecV1' } },
           bullets: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
@@ -5290,7 +5120,7 @@ export function generateAdapterSchemaObject({
           match: { $ref: '#/$defs/MatchSpec' },
           mode: {
             type: 'string',
-            enum: [...validHtmlModes].sort((a, b) => a.localeCompare(b)),
+            enum: [...PURE_DATA_HTML_MODES].sort((a, b) => a.localeCompare(b)),
           },
           uses: { $ref: '#/$defs/HtmlRouteUsesRef' },
           params: { $ref: '#/$defs/RouteUsesParams' },

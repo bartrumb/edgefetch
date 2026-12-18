@@ -73,7 +73,7 @@ Adapter requests and reports of broken adapters are welcome as GitHub issues. Co
 - All output goes through one sanitizer. An adapter cannot emit raw HTML or a link that is not public `https`.
 - The compiler rejects duplicate IDs, two adapters on one host, and wildcards over a public suffix such as `*.co.uk`.
 
-A few older adapters still call a Go function through `uses: legacy/<name>`, for documents that the DSL does not cover.
+A few adapters call a Go function through `uses: legacy/<name>`, for documents that the DSL does not cover.
 [adapters/INVENTORY.md](adapters/INVENTORY.md) lists them. New adapters do not use this without a maintainer's agreement.
 
 A read-only check fetches a page through every adapter each day. Results are on the

@@ -13,7 +13,6 @@ import (
 
 const (
 	jobsPublicMaxRecords   = 25
-	jobsPublicMaxJSONBytes = maxSiteJSONBytes
 	jobsPublicMaxHTMLBytes = 512 * 1024
 )
 
@@ -94,74 +93,10 @@ var (
 	}
 )
 
-// jobsPublicDSLV2HTMLModes maps each HTML mode that moved to DSL v2 to the adapter whose spec runs it.
-var jobsPublicDSLV2HTMLModes = map[string]string{
-	"neogov_html":             "neogov",
-	"bullhorn_portal_html":    "bullhorn-career-portal",
-	"paradox_olivia_html":     "paradox-olivia",
-	"staffing_ats_pack_html":  "staffing-ats-pack",
-	"smb_ats_full_html":       "smb-ats-full",
-	"edu_job_boards_html":     "edu-job-boards",
-	"healthcare_careers_html": "healthcare-careers",
-}
-
-// registerBuiltinHTMLModesJobsPublic registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesJobsPublic() {
-	registerExternalHTMLModeLazyBuiltin("taleo_full_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-		return JobsPublicRunHTML("taleo_full_html", rawHTML, baseURL, extractorID)
-	})
-	registerDSLV2DispatchHTMLModes(jobsPublicDSLV2HTMLModes)
-}
-
-// IsJobsPublicJSONMode reports whether mode is handled by Public-Sector & Staffing Jobs JSON formatters.
-func IsJobsPublicJSONMode(mode string) bool {
-	switch mode {
-	case "neogov_json",
-		"bullhorn_joborder_json",
-		"staffing_ats_json",
-		"manatal_jobs_json",
-		"smb_ats_json":
-		return true
-	default:
-		return false
-	}
-}
-
-// FormatJobsPublicJSONDoc formats a public-sector and staffing jobs JSON payload into a DeclarativeFormattedDoc.
-// Every mode was migrated to its adapter's `dslV2` twin route; the names stay registered so packs and older manifests
-// that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
-func FormatJobsPublicJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsJobsPublicJSONMode(mode) {
-		return nil, false
-	}
-	if len(raw) == 0 || len(raw) > jobsPublicMaxJSONBytes {
-		return nil, false
-	}
-	trimmed := []byte(strings.TrimSpace(strings.TrimPrefix(string(raw), "\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return nil, false
-	}
-	switch mode {
-	case "neogov_json":
-		return formatAdapterDSLV2CompanionJSON("neogov", trimmed, origURL)
-	case "bullhorn_joborder_json":
-		return formatAdapterDSLV2CompanionJSONParams("bullhorn-career-portal", trimmed, origURL, params)
-	case "staffing_ats_json":
-		return formatAdapterDSLV2CompanionJSON("staffing-ats-pack", trimmed, origURL)
-	case "manatal_jobs_json":
-		return formatAdapterDSLV2CompanionJSONParams("smb-ats-full", trimmed, origURL, params)
-	default: // smb_ats_json: the Freshteam / Zoho route comes after the two Manatal routes.
-		return formatAdapterDSLV2PickRouteJSON("smb-ats-full", dslV2RouteHasTwinID("smb-ats-full-json"), trimmed, origURL, params)
-	}
-}
-
-// JobsPublicRunHTML executes a public-sector and staffing jobs HTML extractor and returns a
-// DeclarativePostFetchResult.
-func JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
-	if adapterID := jobsPublicDSLV2HTMLModes[mode]; adapterID != "" {
-		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
-	}
-	if mode != "taleo_full_html" || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+// readTaleoPage reads a job or a job list from a Taleo career site.
+func readTaleoPage(page *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	rawHTML := page.rawHTML
+	if strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
 	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
@@ -171,13 +106,13 @@ func JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extractorID 
 	if len(rawHTML) > jobsPublicMaxHTMLBytes*4 {
 		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, jobsPublicMaxHTMLBytes*4)
 	}
-	if commonHasNegativeShell("", rawHTML, "", baseURL, &jobsPublicNegShellOpts) {
+	if commonHasNegativeShell("", rawHTML, "", page.baseURL, &jobsPublicNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
 		extractorID = "taleo-full"
 	}
-	res := jobsPublicExtractTaleoHTML(rawHTML, baseURL, extractorID)
+	res := jobsPublicExtractTaleoHTML(rawHTML, page.baseURL, extractorID)
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
 	}

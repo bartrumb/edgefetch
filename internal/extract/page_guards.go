@@ -9,10 +9,9 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// Shared lazy guard & utility regex bank of the legacy mode dispatchers.
-// CRITICAL: commonRxGenericTitle contains ONLY universal empty-shell titles.
-// Never add bare brand, domain, or portal names here; pass per-wave/adapter titles
-// via negativeTitleOpts.ExtraGenericTitles.
+// Regular expressions shared by the page guards, compiled on first use.
+// commonRxGenericTitle holds only titles that mean an empty page on any site. Never add a brand, domain or portal name
+// to it: pass one adapter's titles through negativeTitleOpts.ExtraGenericTitles.
 var (
 	commonRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn'?t\s+find\s+that(?:\s+page)?|we'?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:'|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)`)
 	commonRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
@@ -66,12 +65,6 @@ func hasEmptyRootDivShell(rawHTML, probeLower string, includeMainContent bool) b
 		}
 	}
 	return false
-}
-
-// runCompanionNoOpHTML is the canonical shared HTML no-op stub for companion-only
-// manifests that must never preempt commerce/content HTML extractors or the generic fallbacks.
-func runCompanionNoOpHTML() *DeclarativePostFetchResult {
-	return nil
 }
 
 // ── Linear Text, Tag, Whitespace, Date, and Currency Primitives ──────────────────
@@ -397,7 +390,7 @@ type negativeTitleOpts struct {
 	ExtraErrorPrefixes        []string // matched at start before optional separator
 	ExtraErrorSuffixes        []string // matched after trailing separator
 	ExtraLoginSubstrings      []string
-	ExtraGenericTitles        []string // lowercase whitespace-collapsed exact titles (adapter/wave-scoped ONLY)
+	ExtraGenericTitles        []string // lowercase whitespace-collapsed exact titles of one adapter
 	ExtraGenericTitlePrefixes []string // lowercase whitespace-collapsed prefixes
 }
 

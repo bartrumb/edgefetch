@@ -18,66 +18,6 @@ func devTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL 
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, opts)
 }
 
-func TestDevModePredicates(t *testing.T) {
-	jsonModes := []string{
-		"deps_dev_json",
-		"libraries_io_json",
-		"anaconda_json",
-		"snapcraft_json",
-		"aur_json",
-		"winget_json",
-		"repology_json",
-		"mcp_registry_json",
-		"smithery_registry_json",
-		"openapi_postman_json",
-		"kaggle_json",
-	}
-	for _, m := range jsonModes {
-		if !IsDevJSONMode(m) {
-			t.Fatalf("IsDevJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsDevJSONMode("unknown_json") {
-		t.Fatalf("IsDevJSONMode(unknown_json) = true, want false")
-	}
-
-	textModes := []string{
-		"javadoc_element_list_text",
-		"chocolatey_xml",
-		"edge_cloud_changelog_xml",
-	}
-	for _, m := range textModes {
-		if !IsDevTextMode(m) {
-			t.Fatalf("IsDevTextMode(%q) = false, want true", m)
-		}
-	}
-	if IsDevTextMode("unknown_text") {
-		t.Fatalf("IsDevTextMode(unknown_text) = true, want false")
-	}
-
-	htmlModes := []string{
-		"deps_dev_html",
-		"cran_html",
-		"cocoapods_html",
-		"chocolatey_html",
-		"repology_html",
-		"mcp_directory_html",
-		"api_docs_portal_html",
-		"kaggle_html",
-		"replicate_html",
-		"civitai_html",
-		"edge_cloud_changelog_html",
-	}
-	for _, m := range htmlModes {
-		if !IsDevHTMLMode(m) {
-			t.Fatalf("IsDevHTMLMode(%q) = false, want true", m)
-		}
-	}
-	if IsDevHTMLMode("unknown_html") {
-		t.Fatalf("IsDevHTMLMode(unknown_html) = true, want false")
-	}
-}
-
 func TestDevManifestsAndRoutingGuards(t *testing.T) {
 	slugs := []string{
 		"deps-dev",
@@ -228,22 +168,22 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 func TestDevJSONFormattersAndRule4(t *testing.T) {
 	// deps_dev_json: prefers isDefault==true over newer alpha and older 0.14.0, handles %2F scoped names
 	depsPayload := `{"packageKey":{"system":"NPM","name":"@babel%2Fcore"},"versions":[{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"7.0.0"},"publishedAt":"2018-08-27T00:00:00Z","isDefault":false},{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"7.26.0"},"publishedAt":"2026-10-10T00:00:00Z","isDefault":true},{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"8.0.0-alpha.1"},"publishedAt":"2026-11-01T00:00:00Z","isDefault":false}]}`
-	dDoc, ok := FormatDevJSONDoc("deps_dev_json", []byte(depsPayload), nil, "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore")
+	dDoc, ok := formatTwin("deps-dev", []byte(depsPayload), nil, "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore")
 	if !ok || dDoc == nil || !strings.Contains(dDoc.Title, "@babel/core 7.26.0") || dDoc.Records[0]["version"] != "7.26.0" {
-		t.Fatalf("deps_dev_json failed: ok=%v doc=%+v", ok, dDoc)
+		t.Fatalf("deps-dev failed: ok=%v doc=%+v", ok, dDoc)
 	}
-	if _, errOK := FormatDevJSONDoc("deps_dev_json", []byte(`{"code":5,"message":"Not found"}`), nil, "https://api.deps.dev/v3/systems/npm/packages/none"); errOK {
-		t.Fatalf("deps_dev_json must reject gRPC error envelope")
+	if _, errOK := formatTwin("deps-dev", []byte(`{"code":5,"message":"Not found"}`), nil, "https://api.deps.dev/v3/systems/npm/packages/none"); errOK {
+		t.Fatalf("deps-dev must reject gRPC error envelope")
 	}
 
 	// libraries_io_json: prefers latest_stable_release_number over prerelease latest_release_number
 	libPayload := `{"name":"express","platform":"NPM","description":"Web framework","homepage":"https://expressjs.com/","normalized_licenses":["MIT"],"latest_stable_release_number":"5.1.0","latest_stable_release_published_at":"2026-09-10T14:20:00Z","latest_release_number":"5.2.0-beta.1"}`
-	lDoc, ok := FormatDevJSONDoc("libraries_io_json", []byte(libPayload), nil, "https://libraries.io/api/npm/express")
+	lDoc, ok := formatTwin("libraries-io", []byte(libPayload), nil, "https://libraries.io/api/npm/express")
 	if !ok || lDoc == nil || lDoc.Records[0]["version"] != "5.1.0" {
-		t.Fatalf("libraries_io_json failed: ok=%v doc=%+v", ok, lDoc)
+		t.Fatalf("libraries-io failed: ok=%v doc=%+v", ok, lDoc)
 	}
-	if _, errOK := FormatDevJSONDoc("libraries_io_json", []byte(`{"error":"Invalid API key"}`), nil, "https://libraries.io/api/npm/express"); errOK {
-		t.Fatalf("libraries_io_json must reject 401 error envelope")
+	if _, errOK := formatTwin("libraries-io", []byte(`{"error":"Invalid API key"}`), nil, "https://libraries.io/api/npm/express"); errOK {
+		t.Fatalf("libraries-io must reject 401 error envelope")
 	}
 
 	// pub.dev (dslV2) & anaconda_json: newest stable version
@@ -257,9 +197,9 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("pubdev dslV2 failed: ok=%v doc=%+v", ok, pDoc)
 	}
 	anaPayload := `{"name":"numpy","latest_version":"2.2.0rc1","versions":["1.26.4","2.1.3","2.2.0rc1"],"owner":{"login":"conda-forge"},"summary":"Array computing","license":"BSD-3-Clause"}`
-	aDoc, ok := FormatDevJSONDoc("anaconda_json", []byte(anaPayload), nil, "https://anaconda.org/conda-forge/numpy")
+	aDoc, ok := formatTwin("lang-registry-pack#2", []byte(anaPayload), nil, "https://anaconda.org/conda-forge/numpy")
 	if !ok || aDoc == nil || aDoc.Records[0]["version"] != "2.1.3" {
-		t.Fatalf("anaconda_json must prefer newest stable 2.1.3 over 2.2.0rc1: ok=%v doc=%+v", ok, aDoc)
+		t.Fatalf("lang-registry-pack must prefer newest stable 2.1.3 over 2.2.0rc1: ok=%v doc=%+v", ok, aDoc)
 	}
 
 	// flathub (dslV2), snapcraft (channel.risk==stable), aur, winget (non-preview semver)
@@ -272,16 +212,16 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("flathub dslV2 must prefer stable 133.0: ok=%v doc=%+v", ok, fDoc)
 	}
 	snapPayload := `{"name":"firefox","snap":{"title":"Firefox","summary":"Browser"},"channel-map":[{"channel":{"name":"latest/edge","risk":"edge"},"version":"135.0a1"},{"channel":{"name":"latest/stable","risk":"stable"},"version":"133.0.1"}]}`
-	if sDoc, ok := FormatDevJSONDoc("snapcraft_json", []byte(snapPayload), nil, "https://snapcraft.io/firefox"); !ok || sDoc.Records[0]["version"] != "133.0.1" {
-		t.Fatalf("snapcraft_json must prefer risk=stable: ok=%v doc=%+v", ok, sDoc)
+	if sDoc, ok := formatTwin("os-package-pack#2", []byte(snapPayload), nil, "https://snapcraft.io/firefox"); !ok || sDoc.Records[0]["version"] != "133.0.1" {
+		t.Fatalf("os-package-pack must prefer risk=stable: ok=%v doc=%+v", ok, sDoc)
 	}
 	aurPayload := `{"resultcount":1,"type":"multiinfo","results":[{"Name":"yay","Version":"12.4.2-1","Description":"Yet another yogurt","Maintainer":"jguer","License":["GPL3"],"NumVotes":2400,"LastModified":1730000000}]}`
-	if aurDoc, ok := FormatDevJSONDoc("aur_json", []byte(aurPayload), nil, "https://aur.archlinux.org/packages/yay"); !ok || aurDoc.Records[0]["version"] != "12.4.2-1" {
-		t.Fatalf("aur_json failed: ok=%v doc=%+v", ok, aurDoc)
+	if aurDoc, ok := formatTwin("os-package-pack#4", []byte(aurPayload), nil, "https://aur.archlinux.org/packages/yay"); !ok || aurDoc.Records[0]["version"] != "12.4.2-1" {
+		t.Fatalf("os-package-pack failed: ok=%v doc=%+v", ok, aurDoc)
 	}
 	wgPayload := `{"Package":{"Id":"Microsoft.PowerToys","Publisher":"Microsoft","Latest":{"Name":"PowerToys","License":"MIT"},"Versions":["0.85.0","0.86.0-preview","0.84.1"]}}`
-	if wDoc, ok := FormatDevJSONDoc("winget_json", []byte(wgPayload), nil, "https://winget.run/pkg/Microsoft/PowerToys"); !ok || wDoc.Records[0]["version"] != "0.85.0" {
-		t.Fatalf("winget_json must prefer newest non-preview 0.85.0: ok=%v doc=%+v", ok, wDoc)
+	if wDoc, ok := formatTwin("os-package-pack#6", []byte(wgPayload), nil, "https://winget.run/pkg/Microsoft/PowerToys"); !ok || wDoc.Records[0]["version"] != "0.85.0" {
+		t.Fatalf("os-package-pack must prefer newest non-preview 0.85.0: ok=%v doc=%+v", ok, wDoc)
 	}
 
 	// repology_json: newest first + <= 25 record cap
@@ -295,72 +235,72 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		}
 		repRows = append(repRows, `{"repo":"distro`+string(rune('a'+(i%26)))+`","visiblename":"python","version":"`+ver+`","status":"`+st+`"}`)
 	}
-	rDoc, ok := FormatDevJSONDoc("repology_json", []byte("["+strings.Join(repRows, ",")+"]"), nil, "https://repology.org/api/v1/project/python")
+	rDoc, ok := formatTwin("repology", []byte("["+strings.Join(repRows, ",")+"]"), nil, "https://repology.org/api/v1/project/python")
 	if !ok || len(rDoc.Records) != 25 || rDoc.Records[0]["status"] != "newest" || rDoc.Records[0]["version"] != "3.13.7" || !*rDoc.Truncated {
-		t.Fatalf("repology_json failed newest-first + 25 cap: ok=%v doc=%+v", ok, rDoc)
+		t.Fatalf("repology failed newest-first + 25 cap: ok=%v doc=%+v", ok, rDoc)
 	}
 
 	// mcp_registry_json (official) vs smithery_registry_json (community + untrusted)
 	mcpRegPayload := `{"servers":[{"server":{"name":"io.github.modelcontextprotocol/filesystem","title":"Filesystem MCP","description":"Official FS server","version":"1.0.2","remotes":[{"type":"streamable-http","url":"https://mcp.example.com/fs"}]}}],"metadata":{"count":1}}`
-	mDoc, ok := FormatDevJSONDoc("mcp_registry_json", []byte(mcpRegPayload), nil, "https://registry.modelcontextprotocol.io/v0/servers")
+	mDoc, ok := formatTwin("mcp-registry", []byte(mcpRegPayload), nil, "https://registry.modelcontextprotocol.io/v0/servers")
 	if !ok || mDoc.Records[0]["trustTier"] != "official" || mDoc.Records[0]["untrusted"] != false {
-		t.Fatalf("mcp_registry_json must set trustTier=official, untrusted=false: ok=%v rec=%+v", ok, mDoc)
+		t.Fatalf("mcp-registry must set trustTier=official, untrusted=false: ok=%v rec=%+v", ok, mDoc)
 	}
 
 	smPayload := `{"servers":[{"qualifiedName":"smithery-ai/github","displayName":"GitHub MCP","description":"Community server","homepage":"https://smithery.ai/server/smithery-ai/github"}],"pagination":{"totalCount":1}}`
-	smDoc, ok := FormatDevJSONDoc("smithery_registry_json", []byte(smPayload), nil, "https://registry.smithery.ai/servers")
+	smDoc, ok := formatTwin("mcp-directories", []byte(smPayload), nil, "https://registry.smithery.ai/servers")
 	if !ok || smDoc.Records[0]["trustTier"] != "community" || smDoc.Records[0]["untrusted"] != true {
-		t.Fatalf("smithery_registry_json must set trustTier=community, untrusted=true: ok=%v rec=%+v", ok, smDoc)
+		t.Fatalf("mcp-directories must set trustTier=community, untrusted=true: ok=%v rec=%+v", ok, smDoc)
 	}
 
 	// openapi_postman_json (OpenAPI + Postman + non-OpenAPI rejection)
 	oaPayload := `{"openapi":"3.0.4","info":{"title":"Swagger Petstore","version":"1.0.27"},"paths":{"/pet":{"post":{"summary":"Add pet"}}}}`
-	if oaDoc, ok := FormatDevJSONDoc("openapi_postman_json", []byte(oaPayload), nil, "https://petstore3.swagger.io/api/v3/openapi.json"); !ok || !strings.Contains(oaDoc.Markdown, "/pet") {
+	if oaDoc, ok := formatTwin("api-docs-portals", []byte(oaPayload), nil, "https://petstore3.swagger.io/api/v3/openapi.json"); !ok || !strings.Contains(oaDoc.Markdown, "/pet") {
 		t.Fatalf("openapi_postman_json OpenAPI failed: ok=%v doc=%+v", ok, oaDoc)
 	}
 	pmPayload := `{"info":{"_postman_id":"abc-123","name":"Public Workspace","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},"item":[{"name":"List Users","request":{"method":"GET","url":"https://api.example.com/users"}}]}`
-	if pmDoc, ok := FormatDevJSONDoc("openapi_postman_json", []byte(pmPayload), nil, "https://www.postman.com/collection.json"); !ok || !strings.Contains(pmDoc.Markdown, "List Users") {
+	if pmDoc, ok := formatTwin("api-docs-portals", []byte(pmPayload), nil, "https://www.postman.com/collection.json"); !ok || !strings.Contains(pmDoc.Markdown, "List Users") {
 		t.Fatalf("openapi_postman_json Postman failed: ok=%v doc=%+v", ok, pmDoc)
 	}
-	if _, badOA := FormatDevJSONDoc("openapi_postman_json", []byte(`{"hello":"world"}`), nil, "https://example.com/openapi.json"); badOA {
+	if _, badOA := formatTwin("api-docs-portals", []byte(`{"hello":"world"}`), nil, "https://example.com/openapi.json"); badOA {
 		t.Fatalf("openapi_postman_json must reject non-OpenAPI/Postman JSON")
 	}
 
 	kagPayload := `{"ref":"heptapod/titanic","titleNullable":"Titanic Dataset","creatorNameNullable":"Heptapod","licenseNameNullable":"CC0: Public Domain","usabilityRating":0.88,"currentVersionNumber":1}`
-	if kDoc, ok := FormatDevJSONDoc("kaggle_json", []byte(kagPayload), nil, "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic"); !ok || !strings.Contains(kDoc.Markdown, "Titanic Dataset") {
-		t.Fatalf("kaggle_json failed: ok=%v doc=%+v", ok, kDoc)
+	if kDoc, ok := formatTwin("kaggle", []byte(kagPayload), nil, "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic"); !ok || !strings.Contains(kDoc.Markdown, "Titanic Dataset") {
+		t.Fatalf("kaggle failed: ok=%v doc=%+v", ok, kDoc)
 	}
 }
 
 func TestDevTextAndHTMLModes(t *testing.T) {
 	// javadoc_element_list_text (Javadoc & Dokka)
 	elText := "module:java.base\njava.lang\njava.util\n"
-	if d, ok := FormatDevTextDoc("javadoc_element_list_text", elText, nil, "https://docs.oracle.com/en/java/javase/21/docs/api/element-list"); !ok || !strings.Contains(d.Markdown, "java.lang") {
-		t.Fatalf("javadoc_element_list_text failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("javadoc-dokka", elText, nil, "https://docs.oracle.com/en/java/javase/21/docs/api/element-list"); !ok || !strings.Contains(d.Markdown, "java.lang") {
+		t.Fatalf("javadoc-dokka failed: ok=%v d=%+v", ok, d)
 	}
 	dokkaText := "$dokka.format:html-v1\nkotlin\nkotlin.collections\n"
-	if d, ok := FormatDevTextDoc("javadoc_element_list_text", dokkaText, nil, "https://kotlinlang.org/api/core/package-list"); !ok || !strings.Contains(d.Markdown, "Dokka") {
-		t.Fatalf("javadoc_element_list_text Dokka failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("javadoc-dokka", dokkaText, nil, "https://kotlinlang.org/api/core/package-list"); !ok || !strings.Contains(d.Markdown, "Dokka") {
+		t.Fatalf("javadoc-dokka Dokka failed: ok=%v d=%+v", ok, d)
 	}
 
 	// chocolatey_xml OData Atom
 	chocoXML := `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices"><entry><m:properties><d:Id>git</d:Id><d:Version>2.56.1</d:Version><d:Title>Git</d:Title><d:IsLatestVersion>true</d:IsLatestVersion><d:Description>Distributed version control</d:Description></m:properties></entry></feed>`
-	if d, ok := FormatDevTextDoc("chocolatey_xml", chocoXML, nil, "https://community.chocolatey.org/api/v2/Packages()"); !ok || !strings.Contains(d.Markdown, "2.56.1") {
-		t.Fatalf("chocolatey_xml failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("os-package-pack#8", chocoXML, nil, "https://community.chocolatey.org/api/v2/Packages()"); !ok || !strings.Contains(d.Markdown, "2.56.1") {
+		t.Fatalf("os-package-pack failed: ok=%v d=%+v", ok, d)
 	}
 
 	// edge_cloud_changelog_xml (RSS 2.0 + Atom 1.0 + HTML reject)
 	atomXML := `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Vercel Changelog</title><entry><title>Fluid Compute GA</title><link href="https://vercel.com/changelog/fluid-compute"/><updated>2026-11-18T12:00:00Z</updated><summary>Faster serverless scaling.</summary></entry></feed>`
-	if d, ok := FormatDevTextDoc("edge_cloud_changelog_xml", atomXML, nil, "https://vercel.com/atom"); !ok || !strings.Contains(d.Markdown, "Fluid Compute GA") {
-		t.Fatalf("edge_cloud_changelog_xml Atom failed: ok=%v d=%+v", ok, d)
+	if d, ok := formatTwin("edge-cloud-changelogs", atomXML, nil, "https://vercel.com/atom"); !ok || !strings.Contains(d.Markdown, "Fluid Compute GA") {
+		t.Fatalf("edge-cloud-changelogs Atom failed: ok=%v d=%+v", ok, d)
 	}
-	if _, htmlErr := FormatDevTextDoc("edge_cloud_changelog_xml", "<html><body>404</body></html>", nil, "https://vercel.com/atom"); htmlErr {
-		t.Fatalf("edge_cloud_changelog_xml must reject HTML")
+	if _, htmlErr := formatTwin("edge-cloud-changelogs", "<html><body>404</body></html>", nil, "https://vercel.com/atom"); htmlErr {
+		t.Fatalf("edge-cloud-changelogs must reject HTML")
 	}
 
 	// deps_dev_html rejects 1.6KB SPA shell
-	if res := DevRunHTML("deps_dev_html", `<!doctype html><html><head><title>deps.dev</title></head><body><div id="app"></div><noscript>Enable JS</noscript></body></html>`, "https://deps.dev/npm/express", "deps-dev"); res != nil {
-		t.Fatalf("deps_dev_html must reject empty SPA shell")
+	if res := readPage("deps-dev", `<!doctype html><html><head><title>deps.dev</title></head><body><div id="app"></div><noscript>Enable JS</noscript></body></html>`, "https://deps.dev/npm/express", "deps-dev"); res != nil {
+		t.Fatalf("deps-dev must reject empty SPA shell")
 	}
 
 	// docs-rs dslV2 rejects disallowed /releases & extracts crate SSR HTML
@@ -376,38 +316,38 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 	if res, ok := ApplyDeclarativeHTMLExtractor(unrelatedHTML, "https://shop.example.com/mug", "", nil); ok && res != nil && (res.ExtractorID == "readthedocs-sphinx" || res.ExtractorID == "javadoc-dokka" || res.ExtractorID == "api-docs-portals") {
 		t.Fatalf("universal doc extractor must return nil on unrelated storefront HTML, got %+v", res)
 	}
-	if res := DevRunHTML("api_docs_portal_html", unrelatedHTML, "https://shop.example.com/mug", ""); res != nil {
-		t.Fatalf("api_docs_portal_html must return nil on unrelated storefront HTML")
+	if res := readPage("api-docs-portals", unrelatedHTML, "https://shop.example.com/mug", ""); res != nil {
+		t.Fatalf("api-docs-portals must return nil on unrelated storefront HTML")
 	}
 
 	// cran_html & cocoapods_html
 	cranHTML := `<!doctype html><html><head><meta name="citation_title" content="ggplot2: Create Elegant Data Visualisations"></head><body><h2>ggplot2</h2><p>Grammar of Graphics.</p><table><tr><td>Version:</td><td>4.0.4</td></tr><tr><td>Published:</td><td>2026-10-01</td></tr></table></body></html>`
-	if res := DevRunHTML("cran_html", cranHTML, "https://cran.r-project.org/web/packages/ggplot2/index.html", "lang-registry-pack"); res == nil || !strings.Contains(res.Markdown, "4.0.4") {
-		t.Fatalf("cran_html failed: %+v", res)
+	if res := readPage("lang-registry-pack#0", cranHTML, "https://cran.r-project.org/web/packages/ggplot2/index.html", "lang-registry-pack"); res == nil || !strings.Contains(res.Markdown, "4.0.4") {
+		t.Fatalf("lang-registry-pack failed: %+v", res)
 	}
 	podHTML := `<!doctype html><html><head><meta name="description" content="Elegant HTTP Networking in Swift"></head><body><h1>Alamofire <span>5.12.2</span></h1></body></html>`
-	if res := DevRunHTML("cocoapods_html", podHTML, "https://cocoapods.org/pods/Alamofire", "lang-registry-pack"); res == nil || !strings.Contains(res.Markdown, "5.12.2") {
-		t.Fatalf("cocoapods_html failed: %+v", res)
+	if res := readPage("lang-registry-pack#1", podHTML, "https://cocoapods.org/pods/Alamofire", "lang-registry-pack"); res == nil || !strings.Contains(res.Markdown, "5.12.2") {
+		t.Fatalf("lang-registry-pack failed: %+v", res)
 	}
 
 	// mcp_directory_html tags trustTier=community & untrusted=true
 	pulseHTML := `<!doctype html><html><head><title>PulseMCP Servers</title></head><body><h1>MCP Servers</h1><a href="/servers/github-mcp">GitHub MCP</a></body></html>`
-	if res := DevRunHTML("mcp_directory_html", pulseHTML, "https://www.pulsemcp.com/servers?q=github", "mcp-directories"); res == nil || len(res.Records) == 0 || res.Records[0]["trustTier"] != "community" || res.Records[0]["untrusted"] != true {
-		t.Fatalf("mcp_directory_html must tag trustTier=community, untrusted=true: %+v", res)
+	if res := readPage("mcp-directories", pulseHTML, "https://www.pulsemcp.com/servers?q=github", "mcp-directories"); res == nil || len(res.Records) == 0 || res.Records[0]["trustTier"] != "community" || res.Records[0]["untrusted"] != true {
+		t.Fatalf("mcp-directories must tag trustTier=community, untrusted=true: %+v", res)
 	}
 
 	// replicate_html & civitai_html
 	repHTML := `<!doctype html><html><head><title>Llama 3</title><script type="application/json">{"model":{"owner":"meta","name":"meta-llama-3-8b-instruct","description":"Llama 3 8B instruct model.","latest_version":{"id":"5a6809ca"}}}</script></head><body><h1>Llama 3</h1></body></html>`
-	if res := DevRunHTML("replicate_html", repHTML, "https://replicate.com/meta/meta-llama-3-8b-instruct", "model-hub-pack"); res == nil || !strings.Contains(res.Markdown, "5a6809ca") {
-		t.Fatalf("replicate_html failed: %+v", res)
+	if res := readPage("model-hub-pack#0", repHTML, "https://replicate.com/meta/meta-llama-3-8b-instruct", "model-hub-pack"); res == nil || !strings.Contains(res.Markdown, "5a6809ca") {
+		t.Fatalf("model-hub-pack failed: %+v", res)
 	}
 	civHTML := `<!doctype html><html><head><title>Realistic Vision</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"trpcState":{"model":{"name":"Realistic Vision V6.0","type":"Checkpoint","creator":{"username":"SG_161222"},"modelVersions":[{"name":"V6.0 B1","baseModel":"SD 1.5","status":"Published","publishedAt":"2025-01-01T00:00:00Z"}]}}}}}</script></head><body><h1>Realistic Vision</h1></body></html>`
-	if res := DevRunHTML("civitai_html", civHTML, "https://civitai.com/models/4201/realistic-vision-v60-b1", "model-hub-pack"); res == nil || !strings.Contains(res.Markdown, "Realistic Vision V6.0") {
-		t.Fatalf("civitai_html failed: %+v", res)
+	if res := readPage("model-hub-pack#1", civHTML, "https://civitai.com/models/4201/realistic-vision-v60-b1", "model-hub-pack"); res == nil || !strings.Contains(res.Markdown, "Realistic Vision V6.0") {
+		t.Fatalf("model-hub-pack failed: %+v", res)
 	}
 	civGate := `<!doctype html><html><head><title>Civitai</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{}}}</script></head><body><p>You must be logged in to view this content.</p></body></html>`
-	if res := DevRunHTML("civitai_html", civGate, "https://civitai.com/models/4201", "model-hub-pack"); res != nil {
-		t.Fatalf("civitai_html must reject login/NSFW gate shell")
+	if res := readPage("model-hub-pack#1", civGate, "https://civitai.com/models/4201", "model-hub-pack"); res != nil {
+		t.Fatalf("model-hub-pack must reject login/NSFW gate shell")
 	}
 }
 
@@ -415,9 +355,9 @@ func TestDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
 	// 1. Replicate SHA-256 latest_version.id goes to versionId only, NEVER rec["version"]
 	shaHash := "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0"
 	repHashHTML := `<!doctype html><html><head><title>Flux</title><script type="application/json">{"model":{"owner":"black-forest-labs","name":"flux-schnell","description":"Fast image model.","latest_version":{"id":"` + shaHash + `"}}}</script></head><body><h1>Flux</h1></body></html>`
-	resRepHash := DevRunHTML("replicate_html", repHashHTML, "https://replicate.com/black-forest-labs/flux-schnell", "model-hub-pack")
+	resRepHash := readPage("model-hub-pack#0", repHashHTML, "https://replicate.com/black-forest-labs/flux-schnell", "model-hub-pack")
 	if resRepHash == nil || len(resRepHash.Records) == 0 {
-		t.Fatalf("expected replicate_html result for SHA-256 version")
+		t.Fatalf("expected model-hub-pack result for SHA-256 version")
 	}
 	if gotID := resRepHash.Records[0]["versionId"]; gotID != shaHash {
 		t.Fatalf("expected versionId=%q, got %v", shaHash, gotID)
@@ -428,7 +368,7 @@ func TestDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
 
 	// Replicate with genuine semver populates both versionId and version
 	repSemverHTML := `<!doctype html><html><head><title>Model</title><script type="application/json">{"model":{"owner":"acme","name":"demo","description":"Demo model.","latest_version":{"id":"v1.2.3"}}}</script></head><body><h1>Model</h1></body></html>`
-	resRepSemver := DevRunHTML("replicate_html", repSemverHTML, "https://replicate.com/acme/demo", "model-hub-pack")
+	resRepSemver := readPage("model-hub-pack#0", repSemverHTML, "https://replicate.com/acme/demo", "model-hub-pack")
 	if resRepSemver == nil || len(resRepSemver.Records) == 0 || resRepSemver.Records[0]["version"] != "v1.2.3" {
 		t.Fatalf("expected valid semver version=\"v1.2.3\", got %+v", resRepSemver)
 	}
@@ -436,9 +376,9 @@ func TestDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
 	// 2. Civitai omits non-semver version ("V6.0 B1") from rec["version"] and keeps it in versionName, while valid
 	// semver populates version
 	civNonSemver := `<!doctype html><html><head><title>Realistic Vision</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"trpcState":{"model":{"name":"Realistic Vision V6.0","type":"Checkpoint","creator":{"username":"SG_161222"},"modelVersions":[{"name":"V6.0 B1","baseModel":"SD 1.5","status":"Published","publishedAt":"2025-01-01T00:00:00Z"}]}}}}}</script></head><body><h1>Realistic Vision</h1></body></html>`
-	resCivNS := DevRunHTML("civitai_html", civNonSemver, "https://civitai.com/models/4201", "model-hub-pack")
+	resCivNS := readPage("model-hub-pack#1", civNonSemver, "https://civitai.com/models/4201", "model-hub-pack")
 	if resCivNS == nil || len(resCivNS.Records) == 0 {
-		t.Fatalf("expected civitai_html result")
+		t.Fatalf("expected model-hub-pack result")
 	}
 	if _, hasVer := resCivNS.Records[0]["version"]; hasVer {
 		t.Fatalf("expected non-semver V6.0 B1 not to populate version, got %v", resCivNS.Records[0]["version"])
@@ -448,7 +388,7 @@ func TestDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
 	}
 
 	civSemver := `<!doctype html><html><head><title>Demo</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"trpcState":{"model":{"name":"Demo Model","type":"Checkpoint","creator":{"username":"alice"},"modelVersions":[{"name":"2.1.0","baseModel":"SDXL","status":"Published","publishedAt":"2026-01-01T00:00:00Z"}]}}}}}</script></head><body><h1>Demo</h1></body></html>`
-	resCivSem := DevRunHTML("civitai_html", civSemver, "https://civitai.com/models/999", "model-hub-pack")
+	resCivSem := readPage("model-hub-pack#1", civSemver, "https://civitai.com/models/999", "model-hub-pack")
 	if resCivSem == nil || len(resCivSem.Records) == 0 || resCivSem.Records[0]["version"] != "2.1.0" {
 		t.Fatalf("expected valid semver version=\"2.1.0\", got %+v", resCivSem)
 	}
@@ -456,12 +396,12 @@ func TestDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
 	// 3. Snapcraft >32KB page with footer/report cf-turnstile widget extracts while small Turnstile challenge shell rejects
 	snapBodyPad := strings.Repeat("<p>Firefox snap package details and confinement info.</p>", 800)
 	snapFullHTML := `<!doctype html><html><head><title>Install Firefox on Linux | Snap Store</title><script type="application/ld+json">{"@type":"SoftwareApplication","name":"firefox","softwareVersion":"146.0","description":"Mozilla Firefox web browser."}</script></head><body><main><h1>firefox</h1>` + snapBodyPad + `<div class="cf-turnstile" data-sitekey="abc"></div></main></body></html>`
-	resSnap := DevRunHTML("snapcraft_html", snapFullHTML, "https://snapcraft.io/firefox", "os-package-pack")
+	resSnap := readPage("os-package-pack#0", snapFullHTML, "https://snapcraft.io/firefox", "os-package-pack")
 	if resSnap == nil || !strings.Contains(resSnap.Title, "firefox") {
 		t.Fatalf("expected full >32KB Snapcraft page with modal cf-turnstile to extract, got %+v", resSnap)
 	}
 	snapChallenge := `<!doctype html><html><head><title>Verify you are human</title></head><body><div class="cf-turnstile" data-sitekey="abc"></div><p>Checking browser</p></body></html>`
-	if resChal := DevRunHTML("snapcraft_html", snapChallenge, "https://snapcraft.io/firefox", "os-package-pack"); resChal != nil {
+	if resChal := readPage("os-package-pack#0", snapChallenge, "https://snapcraft.io/firefox", "os-package-pack"); resChal != nil {
 		t.Fatalf("expected small Turnstile challenge shell to be rejected, got %+v", resChal)
 	}
 }

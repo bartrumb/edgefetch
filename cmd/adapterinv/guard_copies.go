@@ -91,28 +91,13 @@ var guardRoleOrder = []guardRoleSpec{
 	},
 }
 
-// The files with legacy mode dispatchers and their page guards, by base name. The inventory counts them and looks for
+// The files that hold Go formatters and their page guards, by base name. The inventory counts them and looks for
 // duplicated guards and helpers in them.
 var extractModeFiles = map[string]bool{
-	"communities.go": true, "community_platforms.go": true, "cycling_components.go": true,
-	"cycling_oems.go": true, "dev.go": true, "dev_infra.go": true, "dsl_v2_adapter_dispatch.go": true,
-	"econ.go": true, "edu.go": true, "finance.go": true, "finra_espn.go": true, "gov.go": true,
-	"gtin_identity.go": true, "health_transport.go": true, "help_centers.go": true, "ip_archives.go": true,
-	"jobs.go": true, "jobs_public.go": true, "law.go": true, "local.go": true, "media_lyrics.go": true,
-	"media_video.go": true, "money.go": true, "page_guards.go": true, "prop_rest_ir.go": true,
-	"regulators.go": true, "regulators_health.go": true, "resale.go": true, "retail.go": true,
-	"schema_org_pages.go": true, "scholarly.go": true, "science.go": true, "search_reviews_locators.go": true,
-	"security_intel.go": true, "social_creator.go": true, "sports_misc.go": true, "status_changelog_cms.go": true,
-	"store_addons.go": true, "trade.go": true,
-}
-
-const (
-	civicModeFile   = "civic_platforms.go"
-	catalogModeFile = "commerce_modes.go"
-)
-
-func isModeFile(base string) bool {
-	return extractModeFiles[base] || base == civicModeFile || base == catalogModeFile
+	"communities.go": true, "dev.go": true, "dev_infra.go": true, "dsl_v2_adapter_dispatch.go": true, "finance.go": true,
+	"help_centers.go": true, "jobs_public.go": true, "page_guards.go": true, "regulators_health.go": true,
+	"search_reviews_locators.go": true, "security_intel.go": true, "social_creator.go": true,
+	"status_changelog_cms.go": true, "trade.go": true,
 }
 
 func classifyGuardRegexRole(varName, pat string) string {
@@ -146,7 +131,7 @@ func classifyGuardRegexRole(varName, pat string) string {
 
 func classifyGuardFuncRole(fn *FuncInfo) string {
 	base := filepathBase(fn.File)
-	if !isModeFile(base) {
+	if !extractModeFiles[base] {
 		return ""
 	}
 	low := strings.ToLower(fn.Name)
@@ -187,7 +172,7 @@ func AnalyzeGuardAndRegexDiffs(idx *CodebaseIndex) (diffs []GuardRoleDiff, total
 	// 1. Guard regexes of the mode files.
 	for _, v := range idx.SortedVars {
 		base := filepathBase(v.File)
-		if !isModeFile(base) {
+		if !extractModeFiles[base] {
 			continue
 		}
 		if !v.IsRegex || v.RegexPat == "" {

@@ -658,7 +658,7 @@ func EnrichShopifyProductFromJSON(params ShopifyEnrichParams) *TwinFormattedDoc 
 				fetchHint = "https://shopify.invalid/products/x.json"
 			}
 		}
-		return formatCommerceViaAdapterDSLV2FetchParams("shopify", params.RawJSON, params.ProductURL, fetchHint, nil)
+		return formatStoreTwinWithParams("shopify", params.RawJSON, params.ProductURL, fetchHint, nil)
 	}
 
 	var ajaxVariantsByID map[string]map[string]any

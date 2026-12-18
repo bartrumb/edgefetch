@@ -90,7 +90,7 @@ func TestChangelogRoadmapPack(t *testing.T) {
 		t.Fatalf("expected Beamer companion /loadMoreNews upgrade, got %+v", cand)
 	}
 	beamerFrag := `<div class="feature" data-description-id="182023664" data-post-title="Search Filters"><div class="featureDate"><div class="category">Improvement</div><span>2026-11-22</span></div><h3 class="featureTitle"><a href="/p/1">Search Filters</a></h3><div class="featureContent"><p>Filter by tag.</p></div></div>`
-	bDoc, okBDoc := FormatSiteToolJSON("changelog_beamer_html", []byte(beamerFrag), "https://app.getbeamer.com/beamer/changelog", nil)
+	bDoc, okBDoc := FormatPlatformTwin(cand, beamerFrag, "https://app.getbeamer.com/beamer/changelog", nil)
 	if !okBDoc || bDoc == nil || !strings.Contains(bDoc.Markdown, "Search Filters") || !strings.Contains(bDoc.Markdown, "Filter by tag.") {
 		t.Fatalf("unexpected Beamer /loadMoreNews format: ok=%v doc=%+v", okBDoc, bDoc)
 	}

@@ -95,11 +95,9 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		if ep.Expressibility == "" {
 			t.Fatalf("entry point %s missing expressibility classification", ep.ID)
 		}
-		// A mode must resolve past the root twin dispatchers to its own formatter. A family branch that also holds a
-		// nested special case for a migrated sibling mode once made every law mode resolve to formatJSONBytesTwin (so
-		// READMEs linked declarative.go and the classifier saw the whole dispatcher).
-		if ep.Function == "(DeclarativeTwinMatch).formatJSONBytesTwin" || ep.Function == "(DeclarativeTwinMatch).formatTextTwinWithExt" {
-			t.Fatalf("entry point %s resolved to the root dispatcher %s", ep.ID, ep.Function)
+		// A name must resolve to its formatter, not to the switch that lists the formatters.
+		if ep.Function == "goTwinFormatter" || ep.Function == "goPageReader" {
+			t.Fatalf("entry point %s resolved to the table %s", ep.ID, ep.Function)
 		}
 	}
 

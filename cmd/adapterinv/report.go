@@ -40,7 +40,7 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 
 	outEps := make([]EntryPoint, 0, len(res.EntryPoints))
 	for _, ep := range res.EntryPoints {
-		if t := res.Targets[ep.ID]; t != nil && t.Func != nil && !ep.InlineInSwitch {
+		if t := res.Targets[ep.ID]; t != nil && t.Func != nil {
 			uniqGoFuncs[t.Func.Key] = true
 		} else {
 			uniqGoFuncs[ep.File+":"+ep.Function] = true
@@ -53,8 +53,6 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 			kindCounts.JSONMode++
 		case "textMode":
 			kindCounts.TextMode++
-		case "commerceMode":
-			kindCounts.CommerceMode++
 		case "universalEngine":
 			kindCounts.UniversalEngine++
 		}
@@ -136,8 +134,8 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 }
 
 // selectDeterministicSample20 picks 20 pseudo-random entry points using FNV-1a(seed + "|" + ep.ID),
-// stratified across dispatch kinds (9 htmlMode, 7 jsonMode, 2 textMode, 1 commerceMode, 1 universalEngine)
-// so every dispatch kind in proportion to its repository share is audited.
+// stratified across dispatch kinds (up to 9 htmlMode, 7 jsonMode, 2 textMode, 1 universalEngine)
+// so every kind is audited.
 func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 	quotas := []struct {
 		kind  string
@@ -146,7 +144,6 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 		{"htmlMode", 9},
 		{"jsonMode", 7},
 		{"textMode", 2},
-		{"commerceMode", 1},
 		{"universalEngine", 1},
 	}
 
@@ -181,8 +178,7 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 			pickedIDs[ep.ID] = true
 		}
 	}
-	// Backfill any quota shortfall (e.g. once DSL v2 migrations shrink remaining jsonMode entry points below 7)
-	// deterministically from the remaining unpicked entry points so the audit stays at 20 samples whenever len(eps) >= 20.
+	// Fill what the quotas left open from the remaining entry points, in the same order.
 	if len(picked) < 20 && len(eps) > len(picked) {
 		var rest []EntryPoint
 		for _, ep := range eps {
@@ -206,84 +202,11 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 	return picked
 }
 
-// manualAuditAnnotations stores human-verified source inspection verdicts & notes keyed by EntryPoint.ID.
-// During initial audit on this 20-sample set, manual code reading caught and fixed 4 systematic bugs in cmd/adapterinv:
-// (1) 1-line pass-through wrapper tracing (`formatSecurityIntelText` -> the CSV formatter),
-// (2) camelCase word-boundary tokenization (`sportsValidHTTPS` substring `"sportsv"` falsely matching `"tsv"`),
-// (3) RangeStmt visitor invocation enabling candidate-envelope-key loop detection (`opengov_json`, `transitland_json`), and
-// (4) map-key identifier check (`keyIdent != "_"`) preventing `kv-object-table` false positives on first-value lookups (`bazaarvoice_reviews`).
+// manualAuditAnnotations holds the verdicts of people who read the source, by EntryPoint.ID.
 var manualAuditAnnotations = map[string]struct {
 	verdict string
 	notes   string
 }{
-	"htmlMode:caniuse_html": {
-		verdict: "needs-primitive:negative-shell-guard",
-		notes:   "Verified wave3DevExtractCanIUseHTML (L3994-4024): extracts title, .feature-description / meta desc, and .support-list HTML-to-MD; dispatcher runs wave3DevHasCommonNegativeShell.",
-	},
-	"htmlMode:cisa_kev_html": {
-		verdict: "needs-primitive:array-filter",
-		notes:   "Edge case in wave3SecExtractCISAKEVHTML (L1075-1146): Markdown body only needs dom + negative-shell-guard, but L1120-1124 also priority-filters mainDoc.Links by 'known_exploited_vulnerabilities'/'cisa.gov' without a loop continue statement.",
-	},
-	"htmlMode:dol_enforcement_html": {
-		verdict: "needs-primitive:html-select-all",
-		notes:   "Verified wave3K1ExtractDOLHTML (L1126-1174): rejects empty data.dol.gov React shell + negative/generic titles, extracts main prose, and loops wave3K1ExtractLinks to emit filtered dataset Records.",
-	},
-	"htmlMode:fcc_test_report_html": {
-		verdict: "needs-primitive:html-table-kv",
-		notes:   "Verified wave3GTINExtractFCCTestReportHTML (L2327-2408): extracts 2-col table KV rows via doc.TableRows, scans exhibit <a> links with wave3GTINIsFCCExhibitLink filter, and extracts fcc_id via query/regex.",
-	},
-	"htmlMode:jira_public_html": {
-		verdict: "needs-primitive:negative-shell-guard",
-		notes:   "Verified wave3DevExtractJiraHTML (L1853-1908): reads fixed DOM IDs (#summary-val, #key-val, #type-val, #status-val, #priority-val, #resolution-val, #description-val) into KV bullets + prose; only blocked by negative-shell-guard.",
-	},
-	"htmlMode:ecode360_html": {
-		verdict: "needs-primitive:html-select-all",
-		notes:   "Verified wave2cLawRunEcode360HTML -> wave2cLawExtractMunicipalCodeHTML (L3424-3535): runs negative-shell guard and iterates doc.Select('div.section, div.code-section') into GFM section table + Records.",
-	},
-	"htmlMode:powerreviews_html": {
-		verdict: "already-expressible",
-		notes:   "Verified runWave2aHTMLMode case powerreviews_html (L1612-1618): intentional nil-returning companion-only HTML stub; expressible with zero Go code by omitting htmlRoutes on companion-only manifests.",
-	},
-	"htmlMode:deps_dev_html": {
-		verdict: "needs-primitive:negative-shell-guard",
-		notes:   "Verified wave2dDevRunDepsDevHTML (L904-926): enforces >=180-char bodyText CSR-shell guard + wave2dDevRxGenericTitle check, then formats h1/og:title + body text.",
-	},
-	"jsonMode:yelp_fusion_json": {
-		verdict: "needs-primitive:multi-shape-dispatch",
-		notes:   "Verified wave2dLocalFormatYelpFusionJSON (L618-805): dispatches across 3 distinct Yelp Fusion JSON shapes (businesses[] search table, reviews[] table with wave2dLocalNormalizeDate and 1-decimal rating format, and single-business profile bullets).",
-	},
-	"jsonMode:bazaarvoice_reviews": {
-		verdict: "needs-primitive:date-format",
-		notes:   "Verified formatBazaarvoiceReviewsJSON (L541-614): normalizes SubmissionTime via normalizeISODateWave2a, derives fallback title via ExtractSlugTitleFromURL, and formats review subsections.",
-	},
-	"jsonMode:opengov_json": {
-		verdict: "needs-primitive:multi-shape-dispatch",
-		notes:   "Verified wave3GovFormatOpenGovJSON (L2031-2095): probes 5 candidate array envelope keys (data/results/items/reports/datasets) with single-object wrap fallback into GFM table + Records.",
-	},
-	"jsonMode:typeform_json": {
-		verdict: "already-expressible",
-		notes:   "Verified wave2dSportsFormatTypeformJSON (L2385-2512): reads top-level form scalars + flat fields[] table with bool_map on validations.required and subField 'label' join on properties.choices—100% supported by DSL v1.",
-	},
-	"jsonMode:transitland_json": {
-		verdict: "needs-primitive:multi-shape-dispatch",
-		notes:   "Verified wave2cHTFormatTransitlandJSON (L2228-2326): loops over 6 GTFS endpoint envelope keys (feeds/operators/routes/stops/agencies/feed_versions) with dynamic title and single-vs-list rendering.",
-	},
-	"jsonMode:algolia_search": {
-		verdict: "needs-primitive:currency-format",
-		notes:   "Verified formatAlgoliaSearchJSON (L252-359): unwraps optional results[0], formats hits[].price via normalizePriceWave2a, and falls back to ExtractSlugTitleFromURL.",
-	},
-	"textMode:exploit_db_csv": {
-		verdict: "needs-primitive:csv-tsv-table",
-		notes:   "Verified wave3SecFormatExploitDBCSV (L2807-2906): Range-truncation-safe csv.NewReader header-indexed projection into 6-column GFM table + Records with wave3SecNormalizeDate.",
-	},
-	"textMode:dblp_xml": {
-		verdict: "needs-primitive:xml-feed-namespaces",
-		notes:   "Verified wave3ScholarlyFormatDBLPXML (L2129-2276): streaming xml.Decoder over 9 polymorphic DBLP record element tags (article/inproceedings/book/etc.), reading key attribute and multi-author list.",
-	},
-	"commerceMode:big_cartel_json": {
-		verdict: "needs-primitive:multi-shape-dispatch",
-		notes:   "Verified catalog.FormatBigCartelJSON (L672-894): dispatches root []any catalog list, {products: []any} envelope, and single-product variant table with ISO-4217 currency formatting.",
-	},
 	"universalEngine:universal_delimited_csv_tsv": {
 		verdict: "needs-code:custom-markup-parser",
 		notes:   "Verified FormatDelimitedTableToMarkdown (L2215-2437): universal RFC 4180 quote-aware delimiter auto-detection & streaming row state machine backing CSV/TSV extraction.",

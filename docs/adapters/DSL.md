@@ -836,7 +836,7 @@ A route with an `extract:` block uses the first version of the format. Its field
 
 HTML routes with a `mode` other than `dsl_v2` (`dom`, `embedded_json`, `xml_items_table`) convert in the same way.
 
-A route with `uses: legacy/<name>` calls a Go function. About a dozen adapters still have one, for documents that the DSL
+A route with `uses: legacy/<name>` calls a Go function. About a dozen adapters have one, for documents that the DSL
 does not cover, such as hospital price files and STIX bundles. `uses` excludes `extract` and `dslV2`.
 [INVENTORY.md](INVENTORY.md) lists them with the Go function behind each.
 

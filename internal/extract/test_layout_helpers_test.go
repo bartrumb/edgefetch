@@ -161,48 +161,26 @@ func resolveAdapterFixturePath(slug string) string {
 	return filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", clean+".json")
 }
 
-// EffectiveMode returns the HTML route's execution mode across both `mode:` and `uses: legacy/<mode>`.
+// EffectiveMode returns the page route's `mode`, or the name of the Go reader it uses.
 func (hr DeclarativeHTMLRouteSpec) EffectiveMode() string {
 	if hr.Mode != "" {
 		return hr.Mode
 	}
-	if hr.Uses != "" {
-		if m, ok, err := resolveHTMLUsesToLegacyModeGo(hr.Uses); err == nil && ok {
-			return m
-		}
-		return hr.Uses
-	}
-	return ""
+	return strings.TrimPrefix(hr.Uses, goFormatterPrefix)
 }
 
-// ExtractMode returns the matched twin route's JSON formatter mode across both `extract.jsonMode` and `uses: legacy/<mode>`.
+// ExtractMode returns the name of the Go formatter that the matched JSON route uses.
 func (m *DeclarativeTwinMatch) ExtractMode() string {
-	if m == nil {
+	if m == nil || m.route.Twin.Kind == "text" {
 		return ""
 	}
-	if m.route.Extract.JSONMode != "" {
-		return m.route.Extract.JSONMode
-	}
-	if m.route.Uses != "" {
-		if ext, ok, err := resolveTwinUsesToExtractGo(m.route.Uses, m.route.Twin.Kind); err == nil && ok {
-			return ext.JSONMode
-		}
-	}
-	return ""
+	return strings.TrimPrefix(m.route.Uses, goFormatterPrefix)
 }
 
-// RouteExtractTextMode returns the matched twin route's text formatter mode across both `extract.textMode` and `uses: legacy/<mode>`.
+// RouteExtractTextMode returns the name of the Go formatter that the matched text route uses.
 func (m *DeclarativeTwinMatch) RouteExtractTextMode() string {
-	if m == nil {
+	if m == nil || m.route.Twin.Kind != "text" {
 		return ""
 	}
-	if m.route.Extract.TextMode != "" {
-		return m.route.Extract.TextMode
-	}
-	if m.route.Uses != "" {
-		if ext, ok, err := resolveTwinUsesToExtractGo(m.route.Uses, m.route.Twin.Kind); err == nil && ok {
-			return ext.TextMode
-		}
-	}
-	return ""
+	return strings.TrimPrefix(m.route.Uses, goFormatterPrefix)
 }

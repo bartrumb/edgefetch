@@ -30,13 +30,7 @@ func jobsPublicTestMatchHTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, r
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	for _, hr := range m.HTMLRoutes {
 		if _, ok := matchDeclarativeRoute(hr.Match, u, host, rawParts); ok {
-			mode := hr.EffectiveMode()
-			for legacy, id := range jobsPublicDSLV2HTMLModes {
-				if mode == "dsl_v2" && id == m.ID {
-					mode = legacy // a migrated route still answers to its legacy name
-				}
-			}
-			return mode, true
+			return hr.EffectiveMode(), true
 		}
 	}
 	return "", false
@@ -58,46 +52,6 @@ func jobsPublicDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchR
 		t.Fatalf("failed to unmarshal DeclarativePostFetchResult JSON: %v\nraw=%s", err, raw)
 	}
 	return &res
-}
-
-func TestJobsPublicDispatchModePredicatesAndLazyRegistration(t *testing.T) {
-	jsonModes := []string{
-		"neogov_json",
-		"bullhorn_joborder_json",
-		"staffing_ats_json",
-		"manatal_jobs_json",
-		"smb_ats_json",
-	}
-	for _, m := range jsonModes {
-		if !IsJobsPublicJSONMode(m) {
-			t.Fatalf("IsJobsPublicJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsJobsPublicJSONMode("unknown_cat_c_json") {
-		t.Fatalf("IsJobsPublicJSONMode(unknown_cat_c_json) = true, want false")
-	}
-
-	htmlModes := []string{
-		"neogov_html",
-		"bullhorn_portal_html",
-		"taleo_full_html",
-		"paradox_olivia_html",
-		"staffing_ats_pack_html",
-		"smb_ats_full_html",
-		"edu_job_boards_html",
-		"healthcare_careers_html",
-	}
-	for _, m := range htmlModes {
-		if !IsJobsPublicHTMLMode(m) {
-			t.Fatalf("IsJobsPublicHTMLMode(%q) = false, want true", m)
-		}
-		if getExternalHTMLModeLazy(m) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing mode %q", m)
-		}
-	}
-	if IsJobsPublicHTMLMode("unknown_cat_c_html") {
-		t.Fatalf("IsJobsPublicHTMLMode(unknown_cat_c_html) = true, want false")
-	}
 }
 
 func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
@@ -178,7 +132,7 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 	if tm, ok := jobsPublicTestResolveManifest(t, neo, "https://www.governmentjobs.com/careers/lacounty/rss"); !ok || tm.Kind != "text" || tm.route.Extract.XML == nil {
 		t.Fatalf("neogov RSS twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
-	if mode, ok := jobsPublicTestMatchHTMLRoute(t, neo, "https://www.schooljobs.com/careers/lausd"); !ok || mode != "neogov_html" {
+	if mode, ok := jobsPublicTestMatchHTMLRoute(t, neo, "https://www.schooljobs.com/careers/lausd"); !ok || mode != "dsl_v2" {
 		t.Fatalf("neogov HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -237,7 +191,7 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 	if _, ok := jobsPublicTestMatchHTMLRoute(t, hc, "https://careers.symplr.com/jobs"); ok {
 		t.Fatalf("healthcare-careers must exclude careers.symplr.com")
 	}
-	if mode, ok := jobsPublicTestMatchHTMLRoute(t, hc, "https://pm.healthcaresource.com/CS/midwesthealth"); !ok || mode != "healthcare_careers_html" {
+	if mode, ok := jobsPublicTestMatchHTMLRoute(t, hc, "https://pm.healthcaresource.com/CS/midwesthealth"); !ok || mode != "dsl_v2" {
 		t.Fatalf("healthcare-careers HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 }
@@ -245,19 +199,19 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 	// Bullhorn: valid + errors.badCorpToken + empty data
 	bhPayload := `{"total":1,"start":0,"count":1,"data":[{"id":10421,"title":"Registered Nurse - ICU","employmentType":"Contract","publishedCategory":{"name":"Healthcare"},"address":{"city":"Denver","state":"CO","countryName":"United States"},"dateLastPublished":1795132800000}]}`
-	if raw, ok := FormatJobsPublicJSONMode("bullhorn_joborder_json", []byte(bhPayload), map[string]string{"cluster": "public-rest33"}, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder"); !ok {
-		t.Fatalf("bullhorn_joborder_json positive failed")
+	if raw, ok := formatTwinJSON("bullhorn-career-portal", []byte(bhPayload), map[string]string{"cluster": "public-rest33"}, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder"); !ok {
+		t.Fatalf("bullhorn-career-portal positive failed")
 	} else {
 		doc := jobsPublicDecodeFormattedDoc(t, raw)
 		if !strings.Contains(doc.Markdown, "Registered Nurse - ICU") || !strings.Contains(doc.Markdown, "Denver, CO, United States") {
-			t.Fatalf("bullhorn_joborder_json unexpected markdown: %s", doc.Markdown)
+			t.Fatalf("bullhorn-career-portal unexpected markdown: %s", doc.Markdown)
 		}
 	}
-	if _, ok := FormatJobsPublicJSONMode("bullhorn_joborder_json", []byte(`{"errorMessageKey":"errors.badCorpToken","errorMessage":"Invalid corpToken","errorCode":400}`), nil, "https://public-rest33.bullhornstaffing.com/rest-services/bad/search/JobOrder"); ok {
-		t.Fatalf("bullhorn_joborder_json must reject errors.badCorpToken")
+	if _, ok := formatTwinJSON("bullhorn-career-portal", []byte(`{"errorMessageKey":"errors.badCorpToken","errorMessage":"Invalid corpToken","errorCode":400}`), nil, "https://public-rest33.bullhornstaffing.com/rest-services/bad/search/JobOrder"); ok {
+		t.Fatalf("bullhorn-career-portal must reject errors.badCorpToken")
 	}
-	if _, ok := FormatJobsPublicJSONMode("bullhorn_joborder_json", []byte(`{"total":0,"data":[]}`), nil, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder"); ok {
-		t.Fatalf("bullhorn_joborder_json must reject empty data array")
+	if _, ok := formatTwinJSON("bullhorn-career-portal", []byte(`{"total":0,"data":[]}`), nil, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder"); ok {
+		t.Fatalf("bullhorn-career-portal must reject empty data array")
 	}
 
 	// Taleo searchjobs JSON (via pure-data DSL v2 twin manifest) + jobdetail.ftl HTML
@@ -281,70 +235,70 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		t.Fatalf("taleo-full DSL v2 must reject empty requisitionList")
 	}
 	talDetailHTML := `<!doctype html><html><head><title>Job Description - Municipal Budget Analyst</title></head><body><h1 class="titlepage">Municipal Budget Analyst</h1><div class="mastercontentpanel3"><p>Prepare and monitor multi-year municipal capital budgets across city departments.</p></div></body></html>`
-	if raw, ok := RunJobsPublicHTMLMode("taleo_full_html", talDetailHTML, "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128"); !ok || !strings.Contains(raw, "Municipal Budget Analyst") {
+	if raw, ok := readPageJSON("taleo-full", talDetailHTML, "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128"); !ok || !strings.Contains(raw, "Municipal Budget Analyst") {
 		t.Fatalf("taleo_full_html jobdetail.ftl failed: ok=%v raw=%s", ok, raw)
 	}
 	talFillListHTML := `<!doctype html><html><head><title>All Jobs</title><script>api.fillList('requisitionListInterface', 'listRequisition', ['false','false','false','209551','ATTORNEY - EXCLUDED','209551','ATTORNEY - EXCLUDED','209551','209551','209551','209551','209551','%24119,472','Nov 27, 2026','416856-1']);</script></head><body><table id="requisitionListInterface"></table></body></html>`
-	if raw, ok := RunJobsPublicHTMLMode("taleo_full_html", talFillListHTML, "https://chicago.taleo.net/careersection/100/joblist.ftl"); !ok || !strings.Contains(raw, "ATTORNEY - EXCLUDED") || !strings.Contains(raw, "jobdetail.ftl?job=209551") {
+	if raw, ok := readPageJSON("taleo-full", talFillListHTML, "https://chicago.taleo.net/careersection/100/joblist.ftl"); !ok || !strings.Contains(raw, "ATTORNEY - EXCLUDED") || !strings.Contains(raw, "jobdetail.ftl?job=209551") {
 		t.Fatalf("taleo_full_html joblist.ftl fillList failed: ok=%v raw=%s", ok, raw)
 	}
 	talFillDetailHTML := `<!doctype html><html><head><title></title><script>api.fillList('requisitionDescriptionInterface', 'descRequisition', ['209551','true','209551','false','Submission for the position: ATTORNEY - EXCLUDED','false','209551','false','true','ATTORNEY - EXCLUDED','416856-1','416856-1','!*!%3Cp%3ERepresent%20city%20departments%20in%20procurement%20matters.%3C%2Fp%3E','!*!%3Cp%3ERepresent%20city%20departments%20in%20procurement%20matters.%3C%2Fp%3E','!*!%3Cp%3EJuris%20Doctorate%20required.%3C%2Fp%3E','!*!%3Cp%3EJuris%20Doctorate%20required.%3C%2Fp%3E','Nov 27, 2026, 9:00:38 AM','Nov 27, 2026, 9:00:38 AM','Dec 11, 2026, 11:59:00 PM','Dec 11, 2026, 11:59:00 PM','00','00','%24119,472','%24119,472','Yearly','Yearly']);</script></head><body></body></html>`
-	if raw, ok := RunJobsPublicHTMLMode("taleo_full_html", talFillDetailHTML, "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=209551"); !ok || !strings.Contains(raw, "ATTORNEY - EXCLUDED") || !strings.Contains(raw, "procurement matters") || !strings.Contains(raw, "2026-11-27") {
+	if raw, ok := readPageJSON("taleo-full", talFillDetailHTML, "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=209551"); !ok || !strings.Contains(raw, "ATTORNEY - EXCLUDED") || !strings.Contains(raw, "procurement matters") || !strings.Contains(raw, "2026-11-27") {
 		t.Fatalf("taleo_full_html descRequisition fillList failed: ok=%v raw=%s", ok, raw)
 	}
 	talBlankSearchHTML := `<!doctype html><html><head><title>Job Search - Basic Search</title><script>api.fillList('requisitionListInterface', 'listRequisition', []);</script></head><body><form id="ftlform"><table id="requisitionListInterface"></table></form></body></html>`
-	if raw, ok := RunJobsPublicHTMLMode("taleo_full_html", talBlankSearchHTML, "https://chicago.taleo.net/careersection/100/jobsearch.ftl"); ok {
+	if raw, ok := readPageJSON("taleo-full", talBlankSearchHTML, "https://chicago.taleo.net/careersection/100/jobsearch.ftl"); ok {
 		t.Fatalf("taleo_full_html must reject blank jobsearch.ftl form, got %s", raw)
 	}
 
 	// Paradox Olivia: __NEXT_DATA__ board + non-Paradox universal isolation
 	paradoxNext := `<!doctype html><html><head><title>McDonald's Careers</title><script src="https://cdn.paradox.ai/olivia.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"jobs":[{"title":"Crew Member","location":"Chicago, IL","employmentType":"Part-Time","url":"https://jobs.mchire.com/job/101"}]}}}</script></head><body><div id="__next"></div></body></html>`
-	if raw, ok := RunJobsPublicHTMLMode("paradox_olivia_html", paradoxNext, "https://jobs.mchire.com/jobs"); !ok || !strings.Contains(raw, "Crew Member") {
-		t.Fatalf("paradox_olivia_html __NEXT_DATA__ failed: ok=%v raw=%s", ok, raw)
+	if raw, ok := readPageJSON("paradox-olivia", paradoxNext, "https://jobs.mchire.com/jobs"); !ok || !strings.Contains(raw, "Crew Member") {
+		t.Fatalf("paradox-olivia __NEXT_DATA__ failed: ok=%v raw=%s", ok, raw)
 	}
 	unrelatedHTML := `<!doctype html><html><head><title>Simpson's Paradox in Statistics</title></head><body><article><h1>Simpson's Paradox</h1><p>A statistical phenomenon in probability and data science.</p></article></body></html>`
-	if _, ok := RunJobsPublicHTMLMode("paradox_olivia_html", unrelatedHTML, "https://en.wikipedia.org/wiki/Simpson%27s_paradox"); ok {
-		t.Fatalf("paradox_olivia_html must not match unrelated pages mentioning paradox")
+	if _, ok := readPageJSON("paradox-olivia", unrelatedHTML, "https://en.wikipedia.org/wiki/Simpson%27s_paradox"); ok {
+		t.Fatalf("paradox-olivia must not match unrelated pages mentioning paradox")
 	}
 
 	// Staffing ATS: Organization Portal Disabled rejected
 	disabledHTML := `<!doctype html><html><head><title>Organization Portal Disabled</title></head><body><h1>Organization Portal Disabled</h1><p>This portal is currently disabled.</p></body></html>`
-	if _, ok := RunJobsPublicHTMLMode("staffing_ats_pack_html", disabledHTML, "https://jobs.crelate.com/portal/corapt"); ok {
-		t.Fatalf("staffing_ats_pack_html must reject Organization Portal Disabled")
+	if _, ok := readPageJSON("staffing-ats-pack", disabledHTML, "https://jobs.crelate.com/portal/corapt"); ok {
+		t.Fatalf("staffing-ats-pack must reject Organization Portal Disabled")
 	}
 
 	// SMB ATS: 404.homerun.co rejected + Manatal single & paginated nextCursor
-	if _, ok := RunJobsPublicHTMLMode("smb_ats_full_html", `<!doctype html><html><head><title>Vacancy Not Found</title></head><body><h1>Not Found</h1></body></html>`, "https://404.homerun.co/vacancies/jobs/homerun"); ok {
-		t.Fatalf("smb_ats_full_html must reject 404.homerun.co")
+	if _, ok := readPageJSON("smb-ats-full", `<!doctype html><html><head><title>Vacancy Not Found</title></head><body><h1>Not Found</h1></body></html>`, "https://404.homerun.co/vacancies/jobs/homerun"); ok {
+		t.Fatalf("smb-ats-full must reject 404.homerun.co")
 	}
 	manatalPage := `{"count":33,"next":"https://core.api.manatal.com/open/v3/career-page/manatal/jobs/?page=2","previous":null,"results":[{"id":2883259,"hash":"L9Y69V66","organization_name":"Manatal","position_name":"Backend Engineer","city":"Bangkok","country":"Thailand","is_remote":true,"contract_details":"Full-time","created_at":"2026-11-15T08:00:00Z"}]}`
-	if raw, ok := FormatJobsPublicJSONMode("manatal_jobs_json", []byte(manatalPage), map[string]string{"slug": "manatal"}, "https://api.manatal.com/open/v3/career-page/manatal/jobs/"); !ok {
-		t.Fatalf("manatal_jobs_json failed")
+	if raw, ok := formatTwinJSON("smb-ats-full", []byte(manatalPage), map[string]string{"slug": "manatal"}, "https://api.manatal.com/open/v3/career-page/manatal/jobs/"); !ok {
+		t.Fatalf("smb-ats-full failed")
 	} else {
 		doc := jobsPublicDecodeFormattedDoc(t, raw)
 		if doc.NextCursor != "https://core.api.manatal.com/open/v3/career-page/manatal/jobs/?page=2" || doc.Truncated == nil || !*doc.Truncated {
-			t.Fatalf("manatal_jobs_json pagination mismatch: %+v", doc)
+			t.Fatalf("smb-ats-full pagination mismatch: %+v", doc)
 		}
 	}
 
 	// Edu Job Boards: _Incapsula_Resource WAF & unhydrated <%- item. CSR rejected
 	incapsulaHTML := `<html><body><iframe src="/_Incapsula_Resource?SWJIYLWA=abc">Request unsuccessful. Incapsula incident ID: 1234</iframe></body></html>`
-	if _, ok := RunJobsPublicHTMLMode("edu_job_boards_html", incapsulaHTML, "https://www.higheredjobs.com/"); ok {
-		t.Fatalf("edu_job_boards_html must reject _Incapsula_Resource")
+	if _, ok := readPageJSON("edu-job-boards", incapsulaHTML, "https://www.higheredjobs.com/"); ok {
+		t.Fatalf("edu-job-boards must reject _Incapsula_Resource")
 	}
 	edjoinCSR := `<!doctype html><html><head><title>EdJoin</title></head><body><div class="job-card"><a href="/Home/JobPosting/<%- item.postingID %>"><%- item.positionTitle %></a></div></body></html>`
-	if _, ok := RunJobsPublicHTMLMode("edu_job_boards_html", edjoinCSR, "https://www.edjoin.org/Home/Jobs?keywords=teacher"); ok {
-		t.Fatalf("edu_job_boards_html must reject unhydrated Underscore CSR template")
+	if _, ok := readPageJSON("edu-job-boards", edjoinCSR, "https://www.edjoin.org/Home/Jobs?keywords=teacher"); ok {
+		t.Fatalf("edu-job-boards must reject unhydrated Underscore CSR template")
 	}
 
 	// Healthcare Careers: Application Error rejected + careers.symplr.com excluded
 	appErrHTML := `<!doctype html><html><head><title>Application Error</title></head><body><p>You have encountered a system error. Please verify that you have entered the correct URL .</p></body></html>`
-	if _, ok := RunJobsPublicHTMLMode("healthcare_careers_html", appErrHTML, "https://pm.healthcaresource.com/CS/henryford"); ok {
-		t.Fatalf("healthcare_careers_html must reject Application Error")
+	if _, ok := readPageJSON("healthcare-careers", appErrHTML, "https://pm.healthcaresource.com/CS/henryford"); ok {
+		t.Fatalf("healthcare-careers must reject Application Error")
 	}
 	symplrJibeHTML := `<!doctype html><html><head><title>symplr Careers</title><script type="application/ld+json">{"@type":"JobPosting","title":"Senior DevOps Engineer","description":"Manage cloud systems."}</script></head><body><h1>Senior DevOps Engineer</h1></body></html>`
-	if _, ok := RunJobsPublicHTMLMode("healthcare_careers_html", symplrJibeHTML, "https://careers.symplr.com/jobs/2662"); ok {
-		t.Fatalf("healthcare_careers_html must never extract on careers.symplr.com")
+	if _, ok := readPageJSON("healthcare-careers", symplrJibeHTML, "https://careers.symplr.com/jobs/2662"); ok {
+		t.Fatalf("healthcare-careers must never extract on careers.symplr.com")
 	}
 }
 
@@ -431,13 +385,12 @@ func TestJobsPublicFixtures(t *testing.T) {
 				}
 			}
 		} else {
-			htmlMode, ok := jobsPublicTestMatchHTMLRoute(t, manifest, fx.InputURL)
-			if !ok {
+			if _, ok := jobsPublicTestMatchHTMLRoute(t, manifest, fx.InputURL); !ok {
 				t.Fatalf("%s HTML route match failed for %s", slug, fx.InputURL)
 			}
-			outRaw, okHTML := RunJobsPublicHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+			outRaw, okHTML := readPageJSON(slug, fx.MockPayload, fx.InputURL)
 			if !okHTML {
-				t.Fatalf("%s RunJobsPublicHTMLMode failed", slug)
+				t.Fatalf("%s page extraction failed", slug)
 			}
 			res := jobsPublicDecodeHTMLResult(t, outRaw)
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
@@ -453,7 +406,7 @@ func TestJobsPublicFixtures(t *testing.T) {
 				if nc.FinalURL != "" {
 					targetURL = nc.FinalURL
 				}
-				if _, okNeg := RunJobsPublicHTMLMode(htmlMode, nc.Payload, targetURL); okNeg {
+				if _, okNeg := readPageJSON(slug, nc.Payload, targetURL); okNeg {
 					t.Fatalf("%s HTML negativeCase %q unexpectedly succeeded", slug, nc.Name)
 				}
 			}
@@ -466,11 +419,11 @@ func TestJobsHealthcareCareersDoesNotHijackParadoxOlivia(t *testing.T) {
 	paradoxHTML := `<!doctype html><html lang="en"><head><title>Registered Nurse | Memorial Health</title><script src="https://cdn.paradox.ai/olivia.js"></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Registered Nurse","hiringOrganization":{"@type":"Organization","name":"Memorial Health"},"description":"<p>Provide patient care across inpatient units.</p>"}</script></head><body><h1>Registered Nurse</h1><div>Powered by symplr legacy link</div></body></html>`
 	u := "https://careers.memorialhealth.org/jobs/123"
 
-	if raw, ok := RunJobsPublicHTMLMode("healthcare_careers_html", paradoxHTML, u); ok {
-		t.Fatalf("healthcare_careers_html must NOT hijack Paradox Olivia page with stray symplr mention: %s", raw)
+	if raw, ok := readPageJSON("healthcare-careers", paradoxHTML, u); ok {
+		t.Fatalf("healthcare-careers must NOT hijack Paradox Olivia page with stray symplr mention: %s", raw)
 	}
-	if _, ok := RunJobsPublicHTMLMode("paradox_olivia_html", paradoxHTML, u); !ok {
-		t.Fatalf("paradox_olivia_html should extract Paradox Olivia page")
+	if _, ok := readPageJSON("paradox-olivia", paradoxHTML, u); !ok {
+		t.Fatalf("paradox-olivia should extract Paradox Olivia page")
 	}
 	declRes, ok := ApplyDeclarativeHTMLExtractor(paradoxHTML, u, "", nil)
 	if !ok || declRes == nil || declRes.ExtractorID != "paradox-olivia" {
@@ -479,8 +432,8 @@ func TestJobsHealthcareCareersDoesNotHijackParadoxOlivia(t *testing.T) {
 
 	// Stray symplr mention on an arbitrary non-HealthcareSource host without HealthcareSource/symplr portal DOM markers must not match
 	strayHTML := `<!doctype html><html><head><title>Software Engineer | Example Corp</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Software Engineer","description":"Build backend APIs."}</script></head><body><h1>Software Engineer</h1><footer>Integrates with symplr scheduling</footer></body></html>`
-	if raw, ok := RunJobsPublicHTMLMode("healthcare_careers_html", strayHTML, "https://jobs.examplecorp.org/role/42"); ok {
-		t.Fatalf("healthcare_careers_html must NOT match arbitrary host with stray symplr text: %s", raw)
+	if raw, ok := readPageJSON("healthcare-careers", strayHTML, "https://jobs.examplecorp.org/role/42"); ok {
+		t.Fatalf("healthcare-careers must NOT match arbitrary host with stray symplr text: %s", raw)
 	}
 }
 
@@ -498,12 +451,12 @@ func TestJobsParadoxOliviaLatency(t *testing.T) {
 	})
 	paradoxHTML := `<!doctype html><html><head><title>Warehouse Package Handler - FedEx</title><script src="https://cdn.paradox.ai/olivia.js"></script><script type="application/ld+json">` + string(ldJSON) + `</script></head><body><h1>Warehouse Package Handler</h1>` + strings.Repeat("<div>nav</div>", 5000) + `</body></html>`
 	start := time.Now()
-	raw, ok := RunJobsPublicHTMLMode("paradox_olivia_html", paradoxHTML, "https://careers.fedex.com/jobs/12345")
+	raw, ok := readPageJSON("paradox-olivia", paradoxHTML, "https://careers.fedex.com/jobs/12345")
 	elapsed := time.Since(start)
 	if !ok || !strings.Contains(raw, "Warehouse Package Handler") || !strings.Contains(raw, "Weekly pay") {
-		t.Fatalf("paradox_olivia_html latency test failed: ok=%v", ok)
+		t.Fatalf("paradox-olivia latency test failed: ok=%v", ok)
 	}
 	if elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
-		t.Fatalf("paradox_olivia_html exceeded 25ms latency budget: %v", elapsed)
+		t.Fatalf("paradox-olivia exceeded 25ms latency budget: %v", elapsed)
 	}
 }

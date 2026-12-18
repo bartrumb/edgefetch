@@ -175,7 +175,7 @@ func TestWooCommerceNormalizationTwinsAndDeclarativeSpec(t *testing.T) {
 		"prices": {"price": "1999", "regular_price": "2499", "currency_code": "USD", "currency_minor_unit": 2},
 		"images": [{"src": "http://2130706433/ssrf.png"}, {"src": "https://shop.example.org/wp-content/uploads/cable.jpg"}]
 	}`
-	prodDoc := formatCommerceViaAdapterDSLV2("woocommerce", wooRaw, "https://shop.example.org/wp-json/wc/store/v1/products/303")
+	prodDoc := FormatStoreTwin("woocommerce", wooRaw, "https://shop.example.org/wp-json/wc/store/v1/products/303")
 	if prodDoc == nil || len(prodDoc.Records) != 1 {
 		t.Fatalf("expected the Store API product to format, got %+v", prodDoc)
 	}

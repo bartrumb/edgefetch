@@ -102,40 +102,10 @@ func TestValidateDSLV2DefaultsValidatesMergedBranches(t *testing.T) {
 	}
 }
 
-// TestLocatorCompanionModesUseAdapterDSL: the platform-companion modes run the same `dslV2` spec as the
-// adapter twin routes (the legacy Go locator formatters were deleted in the migration).
-func TestLocatorCompanionModesUseAdapterDSL(t *testing.T) {
-	for _, tc := range []struct{ mode, adapter, fixture string }{
-		{"stockist_locations", "stockist", "envelope.json"},
-		{"stockist_locations", "stockist", "stores-envelope.json"},
-		{"storemapper_locations", "storemapper", "multi.json"},
-		{"storerocket_locations", "storerocket", "multi.json"},
-		{"storerocket_locations", "storerocket", "root-array.json"},
-	} {
-		raw, err := os.ReadFile(filepath.Join("adapters", "commerce-social", tc.adapter, "fixtures", tc.fixture))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var fx struct {
-			InputURL    string `json:"inputUrl"`
-			MockPayload string `json:"mockPayload"`
-		}
-		if err := json.Unmarshal(raw, &fx); err != nil {
-			t.Fatal(err)
-		}
-		tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{})
-		if !ok {
-			t.Fatalf("%s/%s: twin not resolved", tc.adapter, tc.fixture)
-		}
-		want, okWant := tm.Format(fx.MockPayload)
-		got, okGot := FormatSiteToolJSON(tc.mode, []byte(fx.MockPayload), fx.InputURL, nil)
-		if !okWant || !okGot || !reflect.DeepEqual(want, got) {
-			t.Errorf("%s on %s/%s: companion output differs from the twin route (okWant=%v okGot=%v)", tc.mode, tc.adapter, tc.fixture, okWant, okGot)
-		}
-	}
-	for _, mode := range []string{"stockist_locations", "storemapper_locations", "storerocket_locations"} {
-		if _, ok := FormatSiteToolJSON(mode, []byte(`{"error":"not found"}`), "https://loc.example.com", nil); ok {
-			t.Errorf("%s accepted an error envelope", mode)
+func TestStoreLocatorsRejectErrorAnswers(t *testing.T) {
+	for _, ref := range []string{"stockist", "storemapper", "storerocket"} {
+		if _, ok := formatTwin(ref, []byte(`{"error":"not found"}`), nil, "https://loc.example.com"); ok {
+			t.Errorf("%s accepted an error envelope", ref)
 		}
 	}
 }

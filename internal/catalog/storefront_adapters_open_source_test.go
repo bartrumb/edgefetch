@@ -7,7 +7,7 @@ import (
 
 func TestOpenSourceCommerceFormatters(t *testing.T) {
 	// 1. ecwid_v3_json: single + list capped <= 25, strict GTIN, currency omitted when absent
-	ecwidSingle := FormatCommerceMode("ecwid_v3_json", `{"id":101,"sku":"ECW-101","name":"Ceramic Pour Over","price":34.50,"compareToPrice":42.00,"inStock":true,"gtin":"012345678905","description":"<p>Handcrafted brewer</p>"}`, "https://app.ecwid.com/api/v3/1003/products/101")
+	ecwidSingle := FormatStoreTwin("ecwid", `{"id":101,"sku":"ECW-101","name":"Ceramic Pour Over","price":34.50,"compareToPrice":42.00,"inStock":true,"gtin":"012345678905","description":"<p>Handcrafted brewer</p>"}`, "https://app.ecwid.com/api/v3/1003/products/101")
 	if ecwidSingle == nil || ecwidSingle.Title != "Ceramic Pour Over" || len(ecwidSingle.Records) != 1 {
 		t.Fatalf("ecwid_v3_json single failed: %+v", ecwidSingle)
 	}
@@ -33,43 +33,43 @@ func TestOpenSourceCommerceFormatters(t *testing.T) {
 		ecItems.WriteString(`","name":"Item","price":10,"inStock":true}`)
 	}
 	ecItems.WriteString(`]}`)
-	ecList := FormatCommerceMode("ecwid_v3_json", ecItems.String(), "https://app.ecwid.com/api/v3/1003/products")
+	ecList := FormatStoreTwin("ecwid", ecItems.String(), "https://app.ecwid.com/api/v3/1003/products")
 	if ecList == nil || len(ecList.Records) != 25 || ecList.Truncated == nil || !*ecList.Truncated || ecList.NextCursor != "25" {
 		t.Fatalf("ecwid list pagination failed: recs=%d truncated=%v next=%q", len(ecList.Records), ecList.Truncated, ecList.NextCursor)
 	}
 
 	// 2. big_cartel_json: array + single, omits Currency when absent
-	bcSingle := FormatCommerceMode("big_cartel_json", `{"id":12345,"name":"Artists Tote Bag","permalink":"buy-from-artists-tote-bag","url":"https://shop.bigcartel.com/product/buy-from-artists-tote-bag","status":"active","price":25.0,"default_price":25.0,"on_sale":false,"description":"Heavy cotton canvas tote.","options":[{"id":1,"name":"Natural","price":25.0,"sold_out":false}]}`, "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js")
+	bcSingle := FormatStoreTwin("big-cartel", `{"id":12345,"name":"Artists Tote Bag","permalink":"buy-from-artists-tote-bag","url":"https://shop.bigcartel.com/product/buy-from-artists-tote-bag","status":"active","price":25.0,"default_price":25.0,"on_sale":false,"description":"Heavy cotton canvas tote.","options":[{"id":1,"name":"Natural","price":25.0,"sold_out":false}]}`, "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js")
 	if bcSingle == nil || bcSingle.Title != "Artists Tote Bag" || len(bcSingle.Records) != 1 {
 		t.Fatalf("big_cartel_json single failed: %+v", bcSingle)
 	}
 	if bcSingle.Records[0].Variants[0].Currency != nil {
 		t.Fatalf("Rule 4 violation: big-cartel currency must be nil when absent, got %v", *bcSingle.Records[0].Variants[0].Currency)
 	}
-	bcArr := FormatCommerceMode("big_cartel_json", `[{"id":1,"name":"Tee","permalink":"tee","status":"sold-out","price":20.0,"default_price":20.0}]`, "https://shop.bigcartel.com/products.json")
+	bcArr := FormatStoreTwin("big-cartel", `[{"id":1,"name":"Tee","permalink":"tee","status":"sold-out","price":20.0,"default_price":20.0}]`, "https://shop.bigcartel.com/products.json")
 	if bcArr == nil || len(bcArr.Records) != 1 || bcArr.Records[0].Variants[0].Available == nil || *bcArr.Records[0].Variants[0].Available {
 		t.Fatalf("big_cartel_json array sold-out failed: %+v", bcArr)
 	}
-	if nonBC := FormatCommerceMode("big_cartel_json", `{"name":"api-gateway","status":"ok","uptime":12345}`, "https://customshop.example.com/product/status.js"); nonBC != nil {
+	if nonBC := FormatStoreTwin("big-cartel", `{"name":"api-gateway","status":"ok","uptime":12345}`, "https://customshop.example.com/product/status.js"); nonBC != nil {
 		t.Fatalf("expected non-commerce JSON with name+status to return nil, got %+v", nonBC)
 	}
 
 	// 3. spree_solidus_json: JSON:API data + included variants/images
 	spreePayload := `{"data":{"id":"1","type":"product","attributes":{"name":"Espresso Barista Kit","description":"<p>Complete espresso kit</p>","slug":"espresso-barista-kit","price":"89.99","currency":"USD","in_stock":true},"relationships":{"variants":{"data":[{"id":"10","type":"variant"}]},"images":{"data":[{"id":"20","type":"image"}]}}},"included":[{"id":"10","type":"variant","attributes":{"sku":"ESP-10","price":"89.99","in_stock":true,"options_text":"Color: Black"}},{"id":"20","type":"image","attributes":{"original_url":"https://demo.spreecommerce.org/img/kit.jpg"}}],"meta":{"total_count":1}}`
-	spreeDoc := FormatCommerceMode("spree_solidus_json", spreePayload, "https://store.example.com/api/v2/storefront/products/espresso-barista-kit")
+	spreeDoc := FormatStoreTwin("spree-solidus", spreePayload, "https://store.example.com/api/v2/storefront/products/espresso-barista-kit")
 	if spreeDoc == nil || spreeDoc.Title != "Espresso Barista Kit" || !strings.Contains(spreeDoc.Markdown, "ESP-10") {
 		t.Fatalf("spree_solidus_json failed: %+v", spreeDoc)
 	}
 
 	// 4. medusa_product: v1 cents vs v2 calculated_amount + NormalizeStrictGTIN
-	medV1 := FormatCommerceMode("medusa_product", `{"products":[{"id":"prod_01","title":"Mattress Topper","handle":"mattress-topper","variants":[{"id":"var_01","title":"Queen","sku":"14002","barcode":"7867694356973","inventory_quantity":12,"prices":[{"currency_code":"eur","amount":6230}]}]}],"count":1,"offset":0,"limit":25}`, "https://www.mattsleeps.com/store/products")
+	medV1 := FormatStoreTwin("medusa", `{"products":[{"id":"prod_01","title":"Mattress Topper","handle":"mattress-topper","variants":[{"id":"var_01","title":"Queen","sku":"14002","barcode":"7867694356973","inventory_quantity":12,"prices":[{"currency_code":"eur","amount":6230}]}]}],"count":1,"offset":0,"limit":25}`, "https://www.mattsleeps.com/store/products")
 	if medV1 == nil || len(medV1.Records) != 1 || medV1.Records[0].Variants[0].Price == nil || *medV1.Records[0].Variants[0].Price != 62.30 {
 		t.Fatalf("medusa v1 cents failed: %+v", medV1)
 	}
 	if medV1.Records[0].Variants[0].Barcode == nil || *medV1.Records[0].Variants[0].Barcode != "7867694356973" {
 		t.Fatalf("medusa barcode failed: %+v", medV1.Records[0].Variants[0].Barcode)
 	}
-	medV2 := FormatCommerceMode("medusa_product", `{"product":{"id":"prod_02","title":"Medusa Hoodie","handle":"hoodie","variants":[{"id":"var_02","title":"L","sku":"HD-L","barcode":"not-a-gtin","calculated_price":{"calculated_amount":49.99,"original_amount":59.99,"currency_code":"usd"}}]}}`, "https://next.medusajs.com/store/products/prod_02")
+	medV2 := FormatStoreTwin("medusa", `{"product":{"id":"prod_02","title":"Medusa Hoodie","handle":"hoodie","variants":[{"id":"var_02","title":"L","sku":"HD-L","barcode":"not-a-gtin","calculated_price":{"calculated_amount":49.99,"original_amount":59.99,"currency_code":"usd"}}]}}`, "https://next.medusajs.com/store/products/prod_02")
 	if medV2 == nil || len(medV2.Records) != 1 || medV2.Records[0].Variants[0].Price == nil || *medV2.Records[0].Variants[0].Price != 49.99 {
 		t.Fatalf("medusa v2 major units failed: %+v", medV2)
 	}
@@ -79,20 +79,20 @@ func TestOpenSourceCommerceFormatters(t *testing.T) {
 
 	// 5. saleor_graphql: EditorJS description + errors rejection
 	saleorPayload := `{"data":{"products":{"pageInfo":{"hasNextPage":true,"endCursor":"cur_2"},"edges":[{"node":{"id":"UHJvZHVjdDox","slug":"mighty-mug","name":"Mighty Mug","description":"{\"blocks\":[{\"type\":\"paragraph\",\"data\":{\"text\":\"Spillproof <b>travel</b> mug.\"}}]}","category":{"name":"Homewares"},"thumbnail":{"url":"https://storefront1.saleor.cloud/media/mug.png"},"pricing":{"priceRange":{"start":{"gross":{"amount":11.99,"currency":"USD"}}}},"variants":[{"id":"V1","name":"Blue","sku":"MM-BLUE","quantityAvailable":15,"pricing":{"price":{"gross":{"amount":11.99,"currency":"USD"}}}}]}}]}}}`
-	saleorDoc := FormatCommerceMode("saleor_graphql", saleorPayload, "https://storefront1.saleor.cloud/graphql/")
+	saleorDoc := FormatStoreTwin("saleor", saleorPayload, "https://storefront1.saleor.cloud/graphql/")
 	if saleorDoc == nil || saleorDoc.NextCursor != "cur_2" || len(saleorDoc.Records) != 1 || saleorDoc.Records[0].DescriptionText == nil || !strings.Contains(*saleorDoc.Records[0].DescriptionText, "Spillproof travel mug.") {
 		t.Fatalf("saleor_graphql list failed: %+v", saleorDoc)
 	}
-	saleorSingle := FormatCommerceMode("saleor_graphql", `{"data":{"product":{"id":"UHJvZHVjdDox","slug":"mighty-mug","name":"Mighty Mug","description":"{\"blocks\":[{\"type\":\"paragraph\",\"data\":{\"text\":\"Spillproof <b>travel</b> mug.\"}}]}","pricing":{"priceRange":{"start":{"gross":{"amount":11.99,"currency":"USD"}}}}}}}`, "https://storefront1.saleor.cloud/graphql/")
+	saleorSingle := FormatStoreTwin("saleor", `{"data":{"product":{"id":"UHJvZHVjdDox","slug":"mighty-mug","name":"Mighty Mug","description":"{\"blocks\":[{\"type\":\"paragraph\",\"data\":{\"text\":\"Spillproof <b>travel</b> mug.\"}}]}","pricing":{"priceRange":{"start":{"gross":{"amount":11.99,"currency":"USD"}}}}}}}`, "https://storefront1.saleor.cloud/graphql/")
 	if saleorSingle == nil || !strings.Contains(saleorSingle.Markdown, "Spillproof travel mug.") {
 		t.Fatalf("saleor_graphql single failed: %+v", saleorSingle)
 	}
-	if badSaleor := FormatCommerceMode("saleor_graphql", `{"errors":[{"message":"Channel required"}]}`, "https://storefront1.saleor.cloud/graphql/"); badSaleor != nil {
+	if badSaleor := FormatStoreTwin("saleor", `{"errors":[{"message":"Channel required"}]}`, "https://storefront1.saleor.cloud/graphql/"); badSaleor != nil {
 		t.Fatalf("expected errors-only Saleor GraphQL response to return nil, got %+v", badSaleor)
 	}
 
 	// 6. prestashop_quickview
-	psDoc := FormatCommerceMode("prestashop_quickview", `{"product":{"id":3364,"name":"Master-Touch GBS","reference":"WEB-01059","price_amount":339.15,"regular_price_amount":399.0,"quantity":8,"availability":"available","features":[{"name":"Surface","value":"57 cm"}]}}`, "https://www.esprit-barbecue.fr/barbecues/3364-master-touch.html?action=quickview")
+	psDoc := FormatStoreTwin("prestashop", `{"product":{"id":3364,"name":"Master-Touch GBS","reference":"WEB-01059","price_amount":339.15,"regular_price_amount":399.0,"quantity":8,"availability":"available","features":[{"name":"Surface","value":"57 cm"}]}}`, "https://www.esprit-barbecue.fr/barbecues/3364-master-touch.html?action=quickview")
 	if psDoc == nil || !strings.Contains(psDoc.Markdown, "WEB-01059") || !strings.Contains(psDoc.Markdown, "57 cm") {
 		t.Fatalf("prestashop_quickview failed: %+v", psDoc)
 	}

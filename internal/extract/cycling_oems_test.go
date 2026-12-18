@@ -137,43 +137,22 @@ func TestCyclingOEMsManifestsAndDisjointness(t *testing.T) {
 }
 
 func TestCyclingOEMsModesAndExtractors(t *testing.T) {
-	registerCyclingOEMsHTMLModes()
-	RegisterCyclingOEMsHTMLModes()
-
-	expectedHTMLModes := []string{
-		"qbp_frame_brands_html",
-		"mtb_geometry_brands_html",
-		"geometrygeeks_99spokes_html",
-		"sheldon_brown_html",
-		"ul_product_iq_html",
-		"e_bike_state_laws_html",
-		"cpsc_ebike_incidents_html",
-	}
-	for _, hm := range expectedHTMLModes {
-		if !IsCyclingOEMsHTMLMode(hm) {
-			t.Fatalf("IsCyclingOEMsHTMLMode(%q) = false", hm)
-		}
-		if getExternalHTMLModeLazy(hm) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
-		}
-	}
-
 	// Yeti __NUXT_DATA__ & window.__NUXT__ hydration extraction
 	yetiNuxt := `<!doctype html><html><head><title>Yeti Cycles SB140 | 140mm All-Mountain Bike</title><meta name="description" content="Yeti SB140 trail bike."></head><body><main><p>C2 90 $5,000.00 SRAM 90</p></main><script>window.__NUXT__=(function(){return {reach:480,stack:622,headTubeAngle:65.4,seatTubeAngle:77.5,chainstay:437,wheelbase:1239};})();</script></body></html>`
-	yRes := CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiNuxt, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
+	yRes := readPage("mtb-geometry-brands", yetiNuxt, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
 	if yRes == nil || !strings.Contains(yRes.Markdown, "480") || !strings.Contains(yRes.Markdown, "1239") {
 		t.Fatalf("Yeti __NUXT__ extraction failed: %+v", yRes)
 	}
 
 	// GeometryGeeks (skipping <noscript> and .compare-select-bar) + 99spokes __NEXT_DATA__
 	ggHTML := `<!doctype html><html><head><title>Geometry Details: Specialized Stumpjumper EVO 2021</title></head><body><h1>Specialized Stumpjumper EVO 2021</h1><table class="table bike-geometry-table"><thead><tr><th>&nbsp;</th><th><strong>S3</strong></th><th><strong>S4</strong></th></tr><noscript><tr><th colspan="3">To view geometry data you must use a web browser</th></tr></noscript></thead><tbody><tr class="compare-select-bar"><td><strong>Add to Compare</strong></td><td></td><td></td></tr><tr><td>Reach</td><td>448</td><td>475</td></tr><tr><td>Stack</td><td>620</td><td>629</td></tr><tr><td>Head Angle</td><td>64.5</td><td>64.5</td></tr><tr><td>Chainstay</td><td>438</td><td>443</td></tr><tr><td>Wheelbase</td><td>1218</td><td>1253</td></tr></tbody></table></body></html>`
-	ggRes := CyclingOEMsRunHTML("geometrygeeks_99spokes_html", ggHTML, "https://geometrygeeks.bike/bike/specialized-stumpjumper-evo-2021/", "geometrygeeks-99spokes")
+	ggRes := readPage("geometrygeeks-99spokes", ggHTML, "https://geometrygeeks.bike/bike/specialized-stumpjumper-evo-2021/", "geometrygeeks-99spokes")
 	if ggRes == nil || !strings.Contains(ggRes.Markdown, "448") || !strings.Contains(ggRes.Markdown, "1253") || strings.Contains(ggRes.Markdown, "Add to Compare") || strings.Contains(ggRes.Markdown, "must use a web browser") {
 		t.Fatalf("GeometryGeeks extraction failed: %+v", ggRes)
 	}
 
 	spokesHTML := `<!doctype html><html><head><title>2024 Specialized Stumpjumper Comp – 99 Spokes</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"bike":{"name":"2024 Specialized Stumpjumper Comp","maker":"Specialized","year":2024,"category":"trail","msrp":4000,"sizes":[{"name":"S3","reach":455,"stack":621,"headTubeAngle":65.0,"seatTubeAngle":76.5,"chainstayLength":432,"wheelbase":1205}],"components":{"fork":"FOX FLOAT 34 Rhythm","drivetrain":"Shimano SLX 12-speed"}}}}}</script></body></html>`
-	spRes := CyclingOEMsRunHTML("geometrygeeks_99spokes_html", spokesHTML, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp", "geometrygeeks-99spokes")
+	spRes := readPage("geometrygeeks-99spokes", spokesHTML, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp", "geometrygeeks-99spokes")
 	if spRes == nil || !strings.Contains(spRes.Markdown, "455") || !strings.Contains(spRes.Markdown, "FOX FLOAT 34 Rhythm") {
 		t.Fatalf("99spokes __NEXT_DATA__ extraction failed: %+v", spRes)
 	}
@@ -188,7 +167,7 @@ func TestCyclingOEMsModesAndExtractors(t *testing.T) {
 		{"cf-mitigated", `<html><head><title>Blocked</title></head><body><p>cf-mitigated challenge</p></body></html>`, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp"},
 		{"empty-next", `<html><head><title>99 Spokes</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{}}}</script></body></html>`, "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp"},
 	} {
-		if r := CyclingOEMsRunHTML("geometrygeeks_99spokes_html", neg.html, neg.url, "geometrygeeks-99spokes"); r != nil {
+		if r := readPage("geometrygeeks-99spokes", neg.html, neg.url, "geometrygeeks-99spokes"); r != nil {
 			t.Fatalf("#354 must reject %s, got: %+v", neg.name, r)
 		}
 	}
@@ -198,7 +177,7 @@ func TestCyclingOEMsModesAndExtractors(t *testing.T) {
 		`<html><head><title>Warning: Blocked - UL Prospector</title></head><body><h1>Access Denied</h1></body></html>`,
 		`<html><head><title>CNAME Cross-User Banned | Cloudflare</title></head><body><p>Error 1014</p></body></html>`,
 	} {
-		if r := CyclingOEMsRunHTML("ul_product_iq_html", neg, "https://productiq.ulprospector.com/", "ul-product-iq"); r != nil {
+		if r := readPage("ul-product-iq", neg, "https://productiq.ulprospector.com/", "ul-product-iq"); r != nil {
 			t.Fatalf("#356 must reject blocked shell, got: %+v", r)
 		}
 	}
@@ -228,12 +207,12 @@ func TestCyclingOEMsModesAndExtractors(t *testing.T) {
 	if _, negOK := cyclingOEMsCPSCTwinFormat(t, cpscRecallURL, `{"Message":"No HTTP resource was found."}`); negOK {
 		t.Fatalf("cpsc_ebike_incidents_json must reject error object")
 	}
-	if r := CyclingOEMsRunHTML("cpsc_ebike_incidents_html", `<html><head><title>Search Result - SaferProducts</title></head><body><form id="searchResult"><div id="tableResultsRefresh">Refreshing table results. Please wait.</div></form></body></html>`, "https://www.saferproducts.gov/PublicSearch?Term=Hoverboards", "cpsc-ebike-incidents"); r != nil {
-		t.Fatalf("cpsc_ebike_incidents_html must reject unhydrated PublicSearch form shell: %+v", r)
+	if r := readPage("cpsc-ebike-incidents", `<html><head><title>Search Result - SaferProducts</title></head><body><form id="searchResult"><div id="tableResultsRefresh">Refreshing table results. Please wait.</div></form></body></html>`, "https://www.saferproducts.gov/PublicSearch?Term=Hoverboards", "cpsc-ebike-incidents"); r != nil {
+		t.Fatalf("cpsc-ebike-incidents must reject unhydrated PublicSearch form shell: %+v", r)
 	}
 	spHTML := `<html><head><title>Search Result - SaferProducts</title></head><body><main><h1>SaferProducts Search Results</h1><table><thead><tr><th>Report #</th><th>Product</th><th>Hazard</th></tr></thead><tbody><tr><td>20250501-ABC</td><td>48V E-Bike Battery</td><td>Overheating and smoke</td></tr></tbody></table></main></body></html>`
-	if r := CyclingOEMsRunHTML("cpsc_ebike_incidents_html", spHTML, "https://www.saferproducts.gov/PublicSearch?Term=ebike", "cpsc-ebike-incidents"); r == nil || !strings.Contains(r.Markdown, "20250501-ABC") {
-		t.Fatalf("cpsc_ebike_incidents_html failed on populated result table: %+v", r)
+	if r := readPage("cpsc-ebike-incidents", spHTML, "https://www.saferproducts.gov/PublicSearch?Term=ebike", "cpsc-ebike-incidents"); r == nil || !strings.Contains(r.Markdown, "20250501-ABC") {
+		t.Fatalf("cpsc-ebike-incidents failed on populated result table: %+v", r)
 	}
 }
 
@@ -256,16 +235,17 @@ func TestCyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 		NegativeCases          []negCase `json:"negativeCases"`
 	}
 
-	modeForID := map[string]string{
-		"cargo-ebike-oems":       "dsl_v2",
-		"us-ebike-oems":          "dsl_v2",
-		"qbp-frame-brands":       "qbp_frame_brands_html",
-		"mtb-geometry-brands":    "mtb_geometry_brands_html",
-		"geometrygeeks-99spokes": "geometrygeeks_99spokes_html",
-		"sheldon-brown":          "sheldon_brown_html",
-		"ul-product-iq":          "ul_product_iq_html",
-		"e-bike-state-laws":      "e_bike_state_laws_html",
-		"cpsc-ebike-incidents":   "dsl_v2_twin",
+	// true: pick the route by URL; false: call the adapter's only route.
+	routeByURL := map[string]bool{
+		"cargo-ebike-oems":       true,
+		"us-ebike-oems":          true,
+		"qbp-frame-brands":       false,
+		"mtb-geometry-brands":    false,
+		"geometrygeeks-99spokes": false,
+		"sheldon-brown":          false,
+		"ul-product-iq":          false,
+		"e-bike-state-laws":      false,
+		"cpsc-ebike-incidents":   false,
 	}
 
 	loadO2Manifest := func(slug string) *DeclarativeAdapterManifest {
@@ -280,18 +260,7 @@ func TestCyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 		}
 		return m
 	}
-	runO2HTML := func(id, mode, payload, rawURL string) *DeclarativePostFetchResult {
-		if mode == "dsl_v2" {
-			res, ok := ExtractHTMLOnManifest(loadO2Manifest(id), payload, rawURL, "", nil)
-			if !ok {
-				return nil
-			}
-			return res
-		}
-		return CyclingOEMsRunHTML(mode, payload, rawURL, id)
-	}
-
-	for id, mode := range modeForID {
+	for id, byURL := range routeByURL {
 		raw, err := os.ReadFile(resolveAdapterFixturePath(id))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", id, err)
@@ -308,7 +277,7 @@ func TestCyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 		}
 
 		var preloadedM *DeclarativeAdapterManifest
-		if mode == "dsl_v2" {
+		if byURL {
 			preloadedM = loadO2Manifest(id)
 		}
 
@@ -340,13 +309,13 @@ func TestCyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 			}
 		} else {
 			var res *DeclarativePostFetchResult
-			if mode == "dsl_v2" {
+			if byURL {
 				res, _ = ExtractHTMLOnManifest(preloadedM, fx.MockPayload, fx.InputURL, "", nil)
 			} else {
-				res = runO2HTML(id, mode, fx.MockPayload, fx.InputURL)
+				res = readPage(id, fx.MockPayload, fx.InputURL, id)
 			}
 			if res == nil {
-				t.Fatalf("%s golden HTML mode returned nil", id)
+				t.Fatalf("%s golden page returned nil", id)
 			}
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", id, res.Title, fx.ExpectTitleIncludes)
@@ -365,10 +334,10 @@ func TestCyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 					ncURL = fx.InputURL
 				}
 				var negRes *DeclarativePostFetchResult
-				if mode == "dsl_v2" {
+				if byURL {
 					negRes, _ = ExtractHTMLOnManifest(preloadedM, nc.Payload, ncURL, "", nil)
 				} else {
-					negRes = runO2HTML(id, mode, nc.Payload, ncURL)
+					negRes = readPage(id, nc.Payload, ncURL, id)
 				}
 				if negRes != nil {
 					t.Fatalf("%s negativeCase %q must return nil, got: %+v", id, nc.Name, negRes)
@@ -382,30 +351,28 @@ func TestCyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 }
 
 func TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *testing.T) {
-	registerCyclingOEMsHTMLModes()
-
 	adversarialHTML := "<!doctype html><html><head><title>Bike</title></head><body><h1>Bike</h1>" +
 		strings.Repeat(`<div class="x" `, 6500) + "</body></html>"
 
-	modeCases := []struct {
-		id   string
-		mode string
-		url  string
+	cases := []struct {
+		id    string
+		byURL bool
+		url   string
 	}{
-		{"cargo-ebike-oems", "dsl_v2", "https://www.ternbicycles.com/en/bikes/473/gsd"},
-		{"us-ebike-oems", "dsl_v2", "https://www.gazellebikes.com/en-us/models/gazelle-arroyo"},
-		{"qbp-frame-brands", "qbp_frame_brands_html", "https://www.salsacycles.com/products/fargo"},
-		{"mtb-geometry-brands", "mtb_geometry_brands_html", "https://www.ibiscycles.com/bikes/ripmo"},
-		{"geometrygeeks-99spokes", "geometrygeeks_99spokes_html", "https://geometrygeeks.bike/bike/test/"},
-		{"sheldon-brown", "sheldon_brown_html", "https://www.sheldonbrown.com/gloss_e-f.html"},
-		{"ul-product-iq", "ul_product_iq_html", "https://iq.ul.com/"},
-		{"e-bike-state-laws", "e_bike_state_laws_html", "https://www.ncsl.org/transportation/electric-bicycles"},
-		{"cpsc-ebike-incidents", "cpsc_ebike_incidents_html", "https://www.saferproducts.gov/PublicSearch?Term=ebike"},
+		{"cargo-ebike-oems", true, "https://www.ternbicycles.com/en/bikes/473/gsd"},
+		{"us-ebike-oems", true, "https://www.gazellebikes.com/en-us/models/gazelle-arroyo"},
+		{"qbp-frame-brands", false, "https://www.salsacycles.com/products/fargo"},
+		{"mtb-geometry-brands", false, "https://www.ibiscycles.com/bikes/ripmo"},
+		{"geometrygeeks-99spokes", false, "https://geometrygeeks.bike/bike/test/"},
+		{"sheldon-brown", false, "https://www.sheldonbrown.com/gloss_e-f.html"},
+		{"ul-product-iq", false, "https://iq.ul.com/"},
+		{"e-bike-state-laws", false, "https://www.ncsl.org/transportation/electric-bicycles"},
+		{"cpsc-ebike-incidents", false, "https://www.saferproducts.gov/PublicSearch?Term=ebike"},
 	}
 
-	for _, mc := range modeCases {
+	for _, mc := range cases {
 		var m *DeclarativeAdapterManifest
-		if mc.mode == "dsl_v2" {
+		if mc.byURL {
 			rawM, errM := os.ReadFile(resolveManifestPath(mc.id))
 			if errM != nil {
 				t.Fatalf("read %s.yaml: %v", mc.id, errM)
@@ -417,10 +384,10 @@ func TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *testing
 			}
 		}
 		start := time.Now()
-		if mc.mode == "dsl_v2" {
+		if mc.byURL {
 			_, _ = ExtractHTMLOnManifest(m, adversarialHTML, mc.url, "", nil)
 		} else {
-			_ = CyclingOEMsRunHTML(mc.mode, adversarialHTML, mc.url, mc.id)
+			_ = readPage(mc.id, adversarialHTML, mc.url, mc.id)
 		}
 		elapsed := time.Since(start)
 		t.Logf("h1+unclosed-div-100k %s: %v", mc.id, elapsed)
@@ -464,7 +431,6 @@ func TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *testing
 }
 
 func TestCyclingOEMsRegressionsAndPerfBudget(t *testing.T) {
-	registerCyclingOEMsHTMLModes()
 	loadM := func(slug string) *DeclarativeAdapterManifest {
 		t.Helper()
 		raw, err := os.ReadFile(resolveManifestPath(slug))
@@ -500,9 +466,9 @@ func TestCyclingOEMsRegressionsAndPerfBudget(t *testing.T) {
 
 	// 2. e-bike-state-laws: redirect host content.leg.colorado.gov
 	coHTML := `<!doctype html><html><head><title>Electric Bicycles | Colorado General Assembly</title><meta name="description" content="Colorado Class 1, Class 2, and Class 3 e-bike definitions under C.R.S. § 42-1-102."></head><body><main><h1>Electric Bicycles</h1><p>Colorado defines Class 1, Class 2, and Class 3 electrical assisted bicycles under C.R.S. § 42-1-102 with a 750W motor limit and 28 mph assisted speed cap.</p></main></body></html>`
-	coRes := CyclingOEMsRunHTML("e_bike_state_laws_html", coHTML, "https://content.leg.colorado.gov/content/electric-bicycles", "e-bike-state-laws")
+	coRes := readPage("e-bike-state-laws", coHTML, "https://content.leg.colorado.gov/content/electric-bicycles", "e-bike-state-laws")
 	if coRes == nil || !strings.Contains(coRes.Markdown, "Colorado") || !strings.Contains(coRes.Markdown, "42-1-102") {
-		t.Fatalf("e_bike_state_laws_html failed on content.leg.colorado.gov: %+v", coRes)
+		t.Fatalf("e-bike-state-laws failed on content.leg.colorado.gov: %+v", coRes)
 	}
 
 	// 3. mtb-geometry-brands (yeticycles.com): 400KB __NUXT_DATA__ + <script>/<svg>/<style> bloat MUST extract under 25ms
@@ -513,7 +479,7 @@ func TestCyclingOEMsRegressionsAndPerfBudget(t *testing.T) {
 	nuxtData := `[{"data":1},` + strings.Join(nuxtItems, ",") + `,{"reach":485,"stack":628,"headTubeAngle":64.5,"seatTubeAngle":77.2,"chainstay":436,"wheelbase":1242}]`
 	yetiBloated := `<!doctype html><html><head><title>SB140 | Yeti Cycles</title><meta name="description" content="Yeti SB140 trail bike."><script type="application/ld+json">{"@type":"Product","name":"Yeti SB140","brand":{"@type":"Brand","name":"Yeti Cycles"},"offers":{"@type":"Offer","price":"6200","priceCurrency":"USD"}}</script><style>` + strings.Repeat(".cls{color:#000;}", 4000) + `</style></head><body><svg>` + strings.Repeat(`<path d="M0 0 L10 10"/>`, 4000) + `</svg><main><h1>Yeti SB140</h1><p>Switch Infinity all-mountain trail bike.</p></main><script id="__NUXT_DATA__" type="application/json">` + nuxtData + `</script></body></html>`
 	t0 := time.Now()
-	yRes := CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiBloated, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
+	yRes := readPage("mtb-geometry-brands", yetiBloated, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
 	yElapsed := time.Since(t0)
 	if yRes == nil || !strings.Contains(yRes.Markdown, "485") || !strings.Contains(yRes.Markdown, "1242") {
 		t.Fatalf("yeticycles bloated __NUXT_DATA__ extraction failed: %+v", yRes)

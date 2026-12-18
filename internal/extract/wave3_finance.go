@@ -118,23 +118,6 @@ func Wave3FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarativ
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RunWave3FinanceHTMLMode executes a Category S HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3FinanceHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3FinanceRunHTML(mode, rawHTML, baseURL, wave3FinDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3FinanceJSONDoc formats a Category S JSON twin payload into DeclarativeFormattedDoc.
 func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3FinanceJSONMode(mode) || len(raw) == 0 || len(raw) > wave3FinanceMaxJSONBytes {

@@ -62,29 +62,6 @@ func IsWave3GTINIdentityTextMode(mode string) bool {
 	return mode == "opengtindb_text"
 }
 
-func wave3GTINDefaultExtractorID(mode string) string {
-	switch mode {
-	case "gs1_us_html", "gs1_us_json":
-		return "gs1-us-datahub"
-	case "open_icecat_html", "open_icecat_json":
-		return "open-icecat"
-	case "upcitemdb_barcodelookup_html", "upcitemdb_json", "barcodelookup_json":
-		return "upcitemdb-barcodelookup"
-	case "open_product_wikidata_html", "wikidata_gtin_sparql_json", "opengtindb_text":
-		return "open-product-wikidata-gtin"
-	case "energy_star_html":
-		return "energy-star"
-	case "fcc_test_report_html", "fcc_test_report_json":
-		return "fcc-test-report"
-	case "fcc_id_html":
-		return "fcc-id"
-	case "prop65_warnings_html":
-		return "prop65-warnings"
-	default:
-		return ""
-	}
-}
-
 // Wave3GTINIdentityRunHTML executes a Category Q HTML extractor and returns DeclarativePostFetchResult.
 func Wave3GTINIdentityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if id := wave3GTINDSLV2HTMLModes[mode]; id != "" {
@@ -94,23 +71,6 @@ func Wave3GTINIdentityRunHTML(mode, rawHTML, baseURL, extractorID string) *Decla
 		return dispatchLegacyHTMLModeToDSLV2(id, rawHTML, baseURL, nil, extractorID)
 	}
 	return nil
-}
-
-// RunWave3GTINIdentityHTMLMode executes a Category Q HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3GTINIdentityHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3GTINIdentityRunHTML(mode, rawHTML, baseURL, wave3GTINDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // FormatWave3GTINIdentityJSONDoc formats a Category Q JSON twin payload into DeclarativeFormattedDoc.

@@ -511,17 +511,6 @@ func DistillStructuredRecordsFull(root any, baseURL string, maxRecords int) *Dis
 	return out
 }
 
-// DistillStructuredRecordsFromJSONTree walks an arbitrary JSON state or XHR payload tree
-// (`maxVisited = 2_500`, `maxDepth = 12`) to extract the highest-confidence homogeneous data record array
-// (`>= 3` items, capped at `maxRecords`), rejecting nav/menu chrome and returning `nil` when none matches.
-func DistillStructuredRecordsFromJSONTree(root any, baseURL string, maxRecords int) []map[string]any {
-	res := distillRecordsWithMetaHydrateGo(root, baseURL, maxRecords)
-	if res == nil || len(res.records) == 0 {
-		return nil
-	}
-	return res.records
-}
-
 // ExtractNextRSCFlight extracts prose and structured records from Next.js App Router RSC Flight streams
 // (`self.__next_f.push([1, "..."])`), including `$` Flight chunk reference resolution, in linear O(N) time.
 func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base string) (string, []string)) *HydratedFrameworkStateResult {

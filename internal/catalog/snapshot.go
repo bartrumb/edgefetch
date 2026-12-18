@@ -379,11 +379,6 @@ func ComputeDetailedCatalogSnapshotDiff(prevRecords, currRecords []CatalogRecord
 	return out
 }
 
-// ApproxUTF8Bytes returns the UTF-8 byte length of s.
-func ApproxUTF8Bytes(s string) int {
-	return len(s)
-}
-
 // ApproxHashBundleBytes estimates the in-memory footprint in bytes of a SnapshotHashBundle.
 func ApproxHashBundleBytes(hashes *SnapshotHashBundle) int {
 	if hashes == nil {

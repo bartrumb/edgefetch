@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Trimmed copies of the real pages behind the defects of the v2.8.57 live check.
+// Trimmed copies of the real pages behind the defects that a live check found.
 
 func livePageFixture(t *testing.T, name string) string {
 	t.Helper()

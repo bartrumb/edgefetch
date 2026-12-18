@@ -38,8 +38,8 @@ func (k PackSigningKey) DecodePublicKeyBytes() ([]byte, error) {
 }
 
 // DARK LAUNCH CONTRACT (`docs/adapters/PACKS-RFC.md` §1):
-// No production signing key exists yet. `productionPackKeys` stays empty until pure-data route share
-// reaches >= 70% (Phase 2.3) and a maintainer explicitly approves generating a protected release key.
+// No production signing key exists yet. `productionPackKeys` stays empty until pure-data route share reaches >= 70%
+// and a maintainer explicitly approves generating a protected release key.
 var productionPackKeys = []PackSigningKey{}
 
 var (
@@ -48,7 +48,7 @@ var (
 	hasTestKeys  bool
 )
 
-// EffectiveAdapterPackKeys returns a copy of the active Ed25519 public key ring (empty during Phase 3 dark launch
+// EffectiveAdapterPackKeys returns a copy of the active Ed25519 public key ring (empty until a signing key exists
 // unless overridden in tests via SetTestAdapterPackKeys).
 func EffectiveAdapterPackKeys() []PackSigningKey {
 	packKeysMu.RLock()

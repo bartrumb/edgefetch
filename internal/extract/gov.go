@@ -10,8 +10,7 @@ const (
 	govMaxTextBytes = 4 * 1024 * 1024
 )
 
-// govDSLV2HTMLModes maps every Category A Local Government HTML mode migrated to its adapter's `mode: dsl_v2`
-// htmlRoute (DSL v2 batches 7 & 44).
+// govDSLV2HTMLModes maps every Local Government HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
 var govDSLV2HTMLModes = map[string]string{
 	"boarddocs_html":     "boarddocs",
 	"civicclerk_html":    "civicclerk",
@@ -27,7 +26,7 @@ var govDSLV2HTMLModes = map[string]string{
 	"junar_tyler_html":   "junar-tyler-data",
 }
 
-// govDSLV2JSONModes maps the JSON modes migrated to their adapter's `dslV2` twin route (DSL v2 batch 7).
+// govDSLV2JSONModes maps the JSON modes migrated to their adapter's `dslV2` twin route.
 var govDSLV2JSONModes = map[string]string{
 	"civicclerk_json":    "civicclerk",
 	"tyler_energov_json": "tyler-energov",
@@ -40,7 +39,7 @@ func registerBuiltinHTMLModesGov() {
 	registerDSLV2DispatchHTMLModes(govDSLV2HTMLModes)
 }
 
-// IsGovJSONMode reports whether mode is one of the Category A Local Government JSON formatters.
+// IsGovJSONMode reports whether mode is one of the Local Government JSON formatters.
 func IsGovJSONMode(mode string) bool {
 	switch mode {
 	case "civicclerk_json",
@@ -54,7 +53,7 @@ func IsGovJSONMode(mode string) bool {
 	}
 }
 
-// FormatGovJSONDoc formats a Category A JSON twin payload into DeclarativeFormattedDoc.
+// FormatGovJSONDoc formats a local government JSON twin payload into DeclarativeFormattedDoc.
 func FormatGovJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsGovJSONMode(mode) || len(raw) == 0 || len(raw) > govMaxJSONBytes {
 		return nil, false
@@ -68,16 +67,16 @@ func FormatGovJSONDoc(mode string, raw []byte, params map[string]string, origURL
 		// manifests that still say `uses: legacy/opengov_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("opengov-portals", trimmed, origURL)
 	}
-	// Every other mode was migrated to its adapter's dslV2 twin route (DSL v2 batch 7).
+	// Every other mode was migrated to its adapter's dslV2 twin route.
 	return formatAdapterDSLV2CompanionJSON(govDSLV2JSONModes[mode], trimmed, origURL)
 }
 
-// IsGovTextMode reports whether mode is handled by Category A text/XML/mixed formatters (`boarddocs_text`).
+// IsGovTextMode reports whether mode is handled by local government text/XML/mixed formatters (`boarddocs_text`).
 func IsGovTextMode(mode string) bool {
 	return mode == "boarddocs_text"
 }
 
-// FormatGovTextDoc formats a Category A text/XML/JSON payload (BoardDocs Domino responses).
+// FormatGovTextDoc formats a local government text/XML/JSON payload (BoardDocs Domino responses).
 func FormatGovTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if mode != "boarddocs_text" || len(rawBody) == 0 {
 		return nil, false
@@ -85,7 +84,7 @@ func FormatGovTextDoc(mode, rawBody string, params map[string]string, origURL st
 	if len(rawBody) > govMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, govMaxTextBytes)
 	}
-	// DSL v2 batch 37: public-records/boarddocs is 100% pure-data dslV2 (JSON/XML/HTML multi-format twin spec).
+	// public-records/boarddocs is 100% pure-data dslV2 (JSON/XML/HTML multi-format twin spec).
 	if len(params) == 0 && origURL != "" {
 		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == "boarddocs" {
 			params = tm.params

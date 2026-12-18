@@ -17,8 +17,8 @@ const (
 
 var tradeFinalizeOpts = finalizeDocOpts{MaxRecords: tradeMaxRecords}
 
-// tradeDSLV2HTMLModes maps every Category J Trade, Tariffs & Sanctions HTML mode migrated to its adapter's
-// `mode: dsl_v2` htmlRoute (DSL v2 batch 43).
+// tradeDSLV2HTMLModes maps every Trade, Tariffs & Sanctions HTML mode migrated to its adapter's `mode: dsl_v2`
+// htmlRoute.
 var tradeDSLV2HTMLModes = map[string]string{
 	"usitc_hts_html":               "usitc-hts",
 	"cbp_cross_html":               "cbp-cross-rulings",
@@ -34,7 +34,7 @@ func registerBuiltinHTMLModesTrade() {
 	registerDSLV2DispatchHTMLModes(tradeDSLV2HTMLModes)
 }
 
-// IsTradeJSONMode reports whether mode is handled by Category J JSON formatters (#271, #272, #275).
+// IsTradeJSONMode reports whether mode is handled by trade and sanctions JSON formatters.
 func IsTradeJSONMode(mode string) bool {
 	switch mode {
 	case "usitc_hts_json",
@@ -46,12 +46,12 @@ func IsTradeJSONMode(mode string) bool {
 	}
 }
 
-// IsTradeTextMode reports whether mode is handled by Category J XML/text formatters (#276).
+// IsTradeTextMode reports whether mode is handled by trade and sanctions XML/text formatters.
 func IsTradeTextMode(mode string) bool {
 	return mode == "ofac_sdn_xml"
 }
 
-// FormatTradeJSONDoc formats a Category J JSON twin payload into DeclarativeFormattedDoc.
+// FormatTradeJSONDoc formats a trade and sanctions JSON twin payload into DeclarativeFormattedDoc.
 func FormatTradeJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsTradeJSONMode(mode) || len(raw) == 0 || len(raw) > tradeMaxJSONBytes {
 		return nil, false
@@ -62,21 +62,21 @@ func FormatTradeJSONDoc(mode string, raw []byte, params map[string]string, origU
 	}
 	switch mode {
 	case "usitc_hts_json":
-		// Migrated to the usitc-hts adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs and
-		// manifests that still say `uses: legacy/usitc_hts_json` keep validating.
+		// Migrated to the usitc-hts adapter's shared dslV2 spec. The mode name stays so packs and manifests that
+		// still say `uses: legacy/usitc_hts_json` keep validating.
 		return formatAdapterDSLV2CompanionJSON("usitc-hts", trimmed, origURL)
 	case "cbp_cross_json":
-		// DSL v2 batch 32: public-records/cbp-cross-rulings twin route is pure-data dslV2.
+		// public-records/cbp-cross-rulings twin route is pure-data dslV2.
 		return formatAdapterDSLV2CompanionJSON("cbp-cross-rulings", trimmed, origURL)
 	case "trade_gov_csl_json":
-		// DSL v2 batch 32: public-records/trade-gov-csl twin route is pure-data dslV2.
+		// public-records/trade-gov-csl twin route is pure-data dslV2.
 		return formatAdapterDSLV2CompanionJSON("trade-gov-csl", trimmed, origURL)
 	default:
 		return nil, false
 	}
 }
 
-// FormatTradeTextDoc formats a Category J XML/text twin payload (`ofac_sdn_xml`).
+// FormatTradeTextDoc formats a trade and sanctions XML/text twin payload (`ofac_sdn_xml`).
 func FormatTradeTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsTradeTextMode(mode) || len(rawBody) == 0 {
 		return nil, false

@@ -521,13 +521,13 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
 			return
 		}
-		// T2-C1 step 3: verify client_id BEFORE consuming or revoking!
+		// Verify client_id BEFORE consuming or revoking!
 		if grant.ClientID != clientID {
 			m.mu.Unlock()
 			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_client", "invalid_grant")
 			return
 		}
-		// T2-C1 step 5: replay of rotated generation revokes ENTIRE grant & all efa_* tokens!
+		// Replay of rotated generation revokes ENTIRE grant & all efa_* tokens!
 		if gen < grant.CurrentGen {
 			m.revokeGrantLocked(grantID)
 			_ = m.saveLocked()

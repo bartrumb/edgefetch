@@ -3,7 +3,7 @@ package mcpfed
 import "fmt"
 
 // SanitizeCallToolRPCResponse sanitizes a complete downstream JSON-RPC tools/call response (result or error)
-// in a single Go pass, enforcing H3/M10 block, byte, depth, and secret-redaction budgets.
+// in a single Go pass, enforcing block, byte, depth, and secret-redaction budgets.
 func SanitizeCallToolRPCResponse(
 	rpcObj OrderedObject,
 	serverSlug, serverName, remoteOrigin, toolName, sanitizeBaseURL, selfHost string,

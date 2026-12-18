@@ -44,7 +44,7 @@ func registerDevInfraHTMLModes() {
 	}
 }
 
-// IsDevInfraJSONMode reports whether mode is handled by Category N JSON formatters.
+// IsDevInfraJSONMode reports whether mode is handled by developer infrastructure JSON formatters.
 func IsDevInfraJSONMode(mode string) bool {
 	return isDevInfraJSONMode(mode)
 }
@@ -66,7 +66,8 @@ func isDevInfraJSONMode(mode string) bool {
 	}
 }
 
-// IsDevInfraTextMode reports whether mode is handled by Category N text/streaming formatters (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`, `web_compat_json`).
+// IsDevInfraTextMode reports whether mode is handled by developer infrastructure text/streaming formatters
+// (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`, `web_compat_json`).
 func IsDevInfraTextMode(mode string) bool {
 	return isDevInfraTextMode(mode)
 }
@@ -118,7 +119,7 @@ func devInfraDefaultExtractorID(mode string) string {
 	}
 }
 
-// DevInfraRunHTML executes a Category N HTML extractor and returns DeclarativePostFetchResult.
+// DevInfraRunHTML executes a developer infrastructure HTML extractor and returns DeclarativePostFetchResult.
 func DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
 	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html", "bundle_packagephobia_html",
@@ -132,7 +133,7 @@ func DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePos
 	return nil
 }
 
-// FormatDevInfraJSONDoc formats a Category N JSON twin payload into DeclarativeFormattedDoc.
+// FormatDevInfraJSONDoc formats a developer infrastructure JSON twin payload into DeclarativeFormattedDoc.
 func FormatDevInfraJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return formatDevInfraJSON(mode, raw, params, origURL)
 }
@@ -151,9 +152,9 @@ func formatDevInfraJSON(mode string, raw []byte, _ map[string]string, origURL st
 		// baseline) validate.
 		return formatAdapterDSLV2HostRouteJSON("ansible-puppet-forge", "forgeapi.puppet.com", trimmed, origURL)
 	}
-	// Migrated to dslV2 routes (DSL v2 batch 2; apis-guru: PRIMITIVES-RFC P9 `pagination.totalOnly`). The mode
-	// names stay so packs and manifests that still say `uses: legacy/<mode>` (the frozen pack baseline) validate;
-	// each runs its adapter's matching dslV2 route.
+	// Migrated to dslV2 routes (apis-guru: PRIMITIVES-RFC P9 `pagination.totalOnly`). The mode names stay so packs
+	// and manifests that still say `uses: legacy/<mode>` (the frozen pack baseline) validate; each runs its adapter's
+	// matching dslV2 route.
 	switch mode {
 	case "artifact_hub_json":
 		return formatAdapterDSLV2CompanionJSON("artifact-hub", trimmed, origURL)
@@ -164,22 +165,23 @@ func formatDevInfraJSON(mode string, raw []byte, _ map[string]string, origURL st
 	case "apis_guru_json":
 		return formatAdapterDSLV2HostRouteJSON("apis-guru", "api.apis.guru", trimmed, origURL)
 	case "wordpress_plugin_json":
-		// DSL v2 batch 5.
 		return formatAdapterDSLV2CompanionJSON("wordpress-org-plugins", trimmed, origURL)
 	case "endoflife_json":
 		// The v1 object and the root-array shapes live on separate routes; the mode accepts both.
 		return formatAdapterDSLV2AnyRouteJSON("endoflife-date", trimmed, origURL)
 	case "jira_public_json":
-		// DSL v2 batch 37: developer/jira-public twin route uses pure-data dslV2 (`op: treeText` for Jira v3 ADF).
+		// developer/jira-public twin route uses pure-data dslV2 (`op: treeText` for Jira v3 ADF).
 		return formatAdapterDSLV2CompanionJSON("jira-public", trimmed, origURL)
 	case "web_compat_json":
-		// DSL v2 batch 39: developer/web-compat-data non-streaming JSON routes share one pure-data dslV2 spec (`collections.treeWalk`).
+		// developer/web-compat-data non-streaming JSON routes share one pure-data dslV2 spec
+		// (`collections.treeWalk`).
 		return formatAdapterDSLV2AnyRouteJSON("web-compat-data", trimmed, origURL)
 	}
 	return nil, false
 }
 
-// FormatDevInfraTextDoc formats a Category N text/streaming twin payload (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`).
+// FormatDevInfraTextDoc formats a developer infrastructure text/streaming twin payload (`gerrit_json`,
+// `apis_guru_list_bounded`, `web_compat_bounded`).
 func FormatDevInfraTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return formatDevInfraText(mode, rawBody, params, origURL)
 }
@@ -193,7 +195,7 @@ func formatDevInfraText(mode, rawBody string, _ map[string]string, origURL strin
 	}
 
 	if mode == "gerrit_json" {
-		// DSL v2 batch 5: the gerrit adapter's dslV2 route strips the `)]}'` XSSI prefix (`embeddedFrom: xssi`).
+		// The gerrit adapter's dslV2 route strips the `)]}'` XSSI prefix (`embeddedFrom: xssi`).
 		return formatAdapterDSLV2CompanionText("gerrit", "", rawBody, origURL)
 	}
 
@@ -280,15 +282,7 @@ func devInfraNestedMap(obj map[string]any, keys ...string) map[string]any {
 	return cur
 }
 
-// ── #329 Gerrit Code Review (XSSI )]}' Stripper) ─────────────────────────────────────────────────
-
-// ── #331 Jira Public (`jira_public_json` migrated to pure-data dslV2 in batch 37; `jira_public_html` below) ──
-
-// ── #332 WordPress.org Plugins ───────────────────────────────────────────────────────────────────
-
-// ── #335 Artifact Hub: artifact_hub_json runs the artifact-hub adapter's dslV2 route (DSL v2 batch 2) ──
-
-// ── #336 Ansible Galaxy & Puppet Forge ───────────────────────────────────────────────────────────
+// ── Ansible Galaxy & Puppet Forge ───────────────────────────────────────────────────────────
 
 func devInfraSkipJSONValue(dec *json.Decoder) error {
 	tok, err := dec.Token()
@@ -316,7 +310,7 @@ func devInfraSkipJSONValue(dec *json.Decoder) error {
 	return nil
 }
 
-// ── #337 APIs.guru (metrics.json, <provider>.json & bounded Range list.json) ─────────────────────
+// ── APIs.guru (metrics.json, <provider>.json & bounded Range list.json) ─────────────────────
 
 // devInfraFormatAPIsGuruListBounded scans Range-truncated list.json linearly up to 25 complete top-level provider entries.
 func devInfraFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -499,7 +493,7 @@ func devInfraFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 	}, true
 }
 
-// ── #339 Web Compatibility Data (webstatus.dev, MDN BCD, CanIUse JSON, web-features, caniuse HTML) ─
+// ── Web Compatibility Data (webstatus.dev, MDN BCD, CanIUse JSON, web-features, caniuse HTML) ─
 
 func devInfraFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\xEF\xBB\xBF"))
@@ -669,7 +663,3 @@ doneStream:
 	}
 	return nil, false
 }
-
-// ── #338 endoflife.date ──────────────────────────────────────────────────────────────────────────
-
-// ── #340 Bundlephobia & Packagephobia ────────────────────────────────────────────────────────────

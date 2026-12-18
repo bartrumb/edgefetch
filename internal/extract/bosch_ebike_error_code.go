@@ -4,9 +4,9 @@ import "bytes"
 
 // Bosch eBike Help Center error-code JSON twin (`bosch-ebike-help` adapter).
 //
-// DSL v2 batch 34 migrated `bosch_ebike_error_code_json` to the pure-data dslV2 spec on
-// `developer/bosch-ebike-help/adapter.yaml`; the legacy mode name stays compiled in as a thin dispatcher
-// (forwarding caller/route params such as `code`) for signed packs and older manifests.
+// Migrated `bosch_ebike_error_code_json` to the pure-data dslV2 spec on `developer/bosch-ebike-help/adapter.yaml`;
+// the legacy mode name stays compiled in as a thin dispatcher (forwarding caller/route params such as `code`) for
+// signed packs and older manifests.
 
 const (
 	boschEbikeErrorCodeJSONMode = "bosch_ebike_error_code_json"

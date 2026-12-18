@@ -377,7 +377,7 @@ func TestSanitizeScrapedMarkdownAllCorpusVectorsAndIdempotency(t *testing.T) {
 		assertSanitizedMarkdownSafeAndIdempotent(t, name, input)
 	}
 
-	// H1 fail-closed rule: inline code spans escape `<` to `&lt;`, while recognized fenced code blocks preserve `<` verbatim!
+	// Fail-closed rule: inline code spans escape `<` to `&lt;`, while recognized fenced code blocks preserve `<` verbatim!
 	if got := SanitizeScrapedMarkdown("Returns `Promise<void>` over HTTP/2."); !strings.Contains(got, "`Promise&lt;void>`") {
 		t.Fatalf("expected `Promise&lt;void>` escaped fail-closed in inline code span, got %q", got)
 	}
@@ -1006,7 +1006,7 @@ func TestUnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation(t *t
 	}
 
 	for _, tc := range unclosedOpeners {
-		// Case A1 (R11-S1/S3): Without a preceding blank line, the fence is treated as prose and its payload is escaped/stripped.
+		// Case A1: Without a preceding blank line, the fence is treated as prose and its payload is escaped/stripped.
 		mdNoBlank := "Intro paragraph " + tc.opener + "\n```html\n" + fenceBody + "\n```\nAfter prose <script>alert(2)</script>"
 		gotNoBlank := SanitizeMarkdown(mdNoBlank, "https://example.com/docs/")
 		assertNoProseRawLtOrBadLinks(t, tc.name+"_no_blank", mdNoBlank, gotNoBlank)
@@ -1080,7 +1080,7 @@ func TestStrictASCIIBlankLineRejectsNBSP(t *testing.T) {
 
 func TestTabIndentedFenceClosersAndOpenersInsideListItems(t *testing.T) {
 	cases := map[string]string{
-		// Classic S5 exploit: `- item` has content col 2; `\t```` advances to tab stop col 4;
+		// Classic exploit: `- item` has content col 2; `\t```` advances to tab stop col 4;
 		// remaining indent is 4 - 2 = 2 (<= 3), closing the fence in CommonMark!
 		"ul_2col_tab_closer":                   "- item\n  ```\n\t```\n<img src=x onerror=alert(1)>",
 		"ul_2col_tab_closer_indented_xss":      "- item\n  ```\n\t```\n  <img src=x onerror=alert(1)>\n  [p](javascript:alert(1))",
@@ -1102,7 +1102,7 @@ func TestTabIndentedFenceClosersAndOpenersInsideListItems(t *testing.T) {
 		assertNoProseRawLtOrBadLinks(t, name, md, got)
 	}
 
-	// Direct check on the canonical S5 payload under R11-S1/S3: list-item fences are treated as prose (escaping/stripping `<KeepInsideFence>`),
+	// Direct check on the canonical payload: list-item fences are treated as prose (escaping/stripping `<KeepInsideFence>`),
 	// AND `<img ...>` after `\t```` is stripped/sanitized as live prose while inline `<int>` is escaped to `&lt;int>`!
 	canonical := "- item\n  ```\n  safe_code(a < b)\n\t```\nAfter fence: <img src=x onerror=alert(1)> and `Vec<int>`"
 	gotCanonical := SanitizeMarkdown(canonical, "https://example.com/")
@@ -1137,7 +1137,7 @@ func TestContainerAndTabIndentedFencesFailClosed(t *testing.T) {
 	const payload = "<script>alert(1)</script>\n<img src=x onerror=alert(1)>\n[xss](javascript:alert(1))\n[ref]: data:text/html,<svg/onload=alert(1)>"
 
 	untrustedVectors := map[string]string{
-		// S3: Tab-indented fence openers after empty or non-empty list items
+		// Tab-indented fence openers after empty or non-empty list items
 		"empty_ul_tab_fence":              "-\n\t```html\n\t" + payload + "\n\t```",
 		"empty_ul_trailing_ws_tab_fence":  "-   \n\t```html\n\t" + payload + "\n\t```",
 		"empty_ul_blank_line_tab_fence":   "-\n\n\t```html\n\t" + payload + "\n\t```",
@@ -1147,7 +1147,7 @@ func TestContainerAndTabIndentedFencesFailClosed(t *testing.T) {
 		"top_level_tab_indented_fence":    "\t```html\n" + payload + "\n\t```",
 		"space_then_tab_fence":            " \t```html\n" + payload + "\n \t```",
 
-		// S1/S3: All CommonMark container & non-blank-preceded fence edge cases
+		// All CommonMark container & non-blank-preceded fence edge cases
 		"list_tight_fence":                 "- item\n  ```html\n  " + payload + "\n  ```",
 		"list_loose_fence":                 "- item\n\n  ```html\n  " + payload + "\n  ```",
 		"blank_item_trailing_spaces_fence": "-    \n  ```html\n  " + payload + "\n  ```",

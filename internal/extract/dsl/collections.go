@@ -72,7 +72,7 @@ func collectionSourceRowsWithTuple(rootObj map[string]any, cp CollectionPipeline
 	if rows, cols := collectionSourceRowsWith(rootObj, cp, GetByDotPath, hooks); rows != nil || !cp.CaseInsensitive {
 		return rows, cols
 	}
-	// P15: every candidate missed with exact keys; retry them with case-insensitive keys.
+	// Every candidate missed with exact keys; retry them with case-insensitive keys.
 	return collectionSourceRowsWith(rootObj, cp, GetByDotPathFold, hooks)
 }
 

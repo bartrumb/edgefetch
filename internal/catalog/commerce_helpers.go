@@ -23,7 +23,7 @@ func init() {
 		return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(baseURL, rawHTML, "", extractorID))
 	})
 
-	// The Shopify / WooCommerce twins. Batch 39 migrated every commerceMode route to pure-data dslV2 manifests;
+	// The Shopify / WooCommerce twins. Every commerceMode route uses pure-data dslV2 manifests;
 	// these registry entries delegate directly to the pure-data adapter manifests for backwards compatibility.
 	extract.RegisterExternalCommerceMode("shopify_product", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
 		effFetch := fetchURL

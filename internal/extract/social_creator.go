@@ -32,7 +32,7 @@ func registerSocialCreatorHTMLModes() {
 	}
 }
 
-// IsSocialCreatorJSONMode reports whether mode is one of the 7 Category T JSON modes (#393-#399).
+// IsSocialCreatorJSONMode reports whether mode is one of the 7 social and creator JSON modes.
 func IsSocialCreatorJSONMode(mode string) bool {
 	switch mode {
 	case "youtube_data_api_json",
@@ -71,11 +71,11 @@ func socialDefaultExtractorID(mode string) string {
 	}
 }
 
-// SocialCreatorRunHTML executes a Category T HTML extractor and returns DeclarativePostFetchResult.
+// SocialCreatorRunHTML executes a social and creator HTML extractor and returns DeclarativePostFetchResult.
 func SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
 	case "threads_html", "farcaster_html", "product_hunt_html", "patreon_public_html":
-		// Migrated to the adapter's `mode: dsl_v2` htmlRoute (DSL v2 batches 47 and 54); the mode name stays as a dispatcher.
+		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
 		if extractorID == "" {
 			extractorID = socialDefaultExtractorID(mode)
 		}
@@ -84,7 +84,7 @@ func SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 	return nil
 }
 
-// FormatSocialCreatorJSONDoc formats a Category T JSON twin payload into DeclarativeFormattedDoc.
+// FormatSocialCreatorJSONDoc formats a social and creator JSON twin payload into DeclarativeFormattedDoc.
 func FormatSocialCreatorJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsSocialCreatorJSONMode(mode) || len(raw) == 0 || len(raw) > socialMaxJSONBytes {
 		return nil, false
@@ -93,8 +93,8 @@ func FormatSocialCreatorJSONDoc(mode string, raw []byte, params map[string]strin
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, false
 	}
-	// DSL v2 batches 31, 33 & 35: these six social/creator twin modes run their adapters' pure-data dslV2 specs; keep the
-	// legacy mode names compiled in so signed packs and older manifests that say `uses: legacy/<mode>` keep validating.
+	// These six social/creator twin modes run their adapters' pure-data dslV2 specs; keep the legacy mode names
+	// compiled in so signed packs and older manifests that say `uses: legacy/<mode>` keep validating.
 	switch mode {
 	case "youtube_data_api_json":
 		return formatAdapterDSLV2CompanionJSON("youtube-data-api", trimmed, origURL)
@@ -109,15 +109,13 @@ func FormatSocialCreatorJSONDoc(mode string, raw []byte, params map[string]strin
 	case "threads_api_json":
 		return formatAdapterDSLV2CompanionJSON("threads-api", trimmed, origURL)
 	case "nostr_relay_json":
-		// DSL v2 batch 37: commerce-social/nostr-relays is 100% pure-data dslV2 (NIP-11 metadata & NIP-01 frame envelopes).
+		// commerce-social/nostr-relays is 100% pure-data dslV2 (NIP-11 metadata & NIP-01 frame envelopes).
 		return formatAdapterDSLV2CompanionJSON("nostr-relays", trimmed, origURL)
 	}
 	return nil, false
 }
 
-// ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
-
-// ── #397 Nostr Relays (NIP-11 + NIP-01 Envelope) & njump.me (`nostr_relay_json` / `nostr_njump_html`) ──
+// ── Nostr Relays (NIP-11 + NIP-01 Envelope) & njump.me (`nostr_relay_json` / `nostr_njump_html`) ──
 
 // NostrNIP01Plan holds the Go-validated read-only NIP-01 REQ/CLOSE frames and relay endpoints for a Nostr URL.
 type NostrNIP01Plan struct {
@@ -329,5 +327,3 @@ func FormatNostrNIP01Frames(origURL, relayURL, subID, nip11Raw string, frames []
 	}
 	return formatAdapterDSLV2CompanionJSON("nostr-relays", envBytes, origURL)
 }
-
-// ── #400 Patreon Public Creator & Post Pages (`patreon_public_html`) ─────────────────────────────

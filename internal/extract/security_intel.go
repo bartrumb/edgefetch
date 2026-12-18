@@ -19,8 +19,8 @@ const (
 
 var secFinalizeOpts = finalizeDocOpts{MaxRecords: secMaxRecords}
 
-// securityIntelDSLV2HTMLModes maps every Category M Cybersecurity & Threat Intelligence HTML mode migrated
-// to its adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 44).
+// securityIntelDSLV2HTMLModes maps every Cybersecurity & Threat Intelligence HTML mode migrated to its adapter's
+// `mode: dsl_v2` htmlRoute.
 var securityIntelDSLV2HTMLModes = map[string]string{
 	"cisa_kev_html":          "cisa-kev",
 	"mitre_attack_html":      "mitre-attack",
@@ -45,7 +45,7 @@ func isSecurityIntelJSONMode(mode string) bool {
 	return IsSecurityIntelJSONMode(mode)
 }
 
-// IsSecurityIntelJSONMode reports whether mode is one of the Category M JSON formatters (#315-#326).
+// IsSecurityIntelJSONMode reports whether mode is one of the security intelligence JSON formatters.
 func IsSecurityIntelJSONMode(mode string) bool {
 	switch mode {
 	case "cisa_kev_json",
@@ -67,7 +67,7 @@ func isSecurityIntelTextMode(mode string) bool {
 	return IsSecurityIntelTextMode(mode)
 }
 
-// IsSecurityIntelTextMode reports whether mode is one of the Category M text/CSV/STIX/RSS formatters.
+// IsSecurityIntelTextMode reports whether mode is one of the security intelligence text/CSV/STIX/RSS formatters.
 func IsSecurityIntelTextMode(mode string) bool {
 	switch mode {
 	case "cisa_kev_csv",
@@ -86,7 +86,7 @@ func formatSecurityIntelJSON(mode string, raw []byte, params map[string]string, 
 	return FormatSecurityIntelJSONDoc(mode, raw, params, origURL)
 }
 
-// FormatSecurityIntelJSONDoc formats a Category M JSON payload into DeclarativeFormattedDoc.
+// FormatSecurityIntelJSONDoc formats a security intelligence JSON payload into DeclarativeFormattedDoc.
 func FormatSecurityIntelJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsSecurityIntelJSONMode(mode) || len(raw) == 0 || len(raw) > secMaxJSONBytes {
 		return nil, false
@@ -100,8 +100,8 @@ func FormatSecurityIntelJSONDoc(mode string, raw []byte, params map[string]strin
 		// manifests that still say `uses: legacy/bgp_asn_ripe_json` (the frozen pack baseline) keep validating.
 		return formatAdapterDSLV2CompanionJSON("bgp-asn", trimmed, origURL)
 	}
-	// DSL v2 batch 2: these modes run their adapters' dslV2 twin routes (PRIMITIVES-RFC P10 policy keeps the names
-	// compiled in for packs and manifests that still say `uses: legacy/<mode>`).
+	// These modes run their adapters' dslV2 twin routes (PRIMITIVES-RFC P10 policy keeps the names compiled in for
+	// packs and manifests that still say `uses: legacy/<mode>`).
 	switch mode {
 	case "cisa_kev_json":
 		return formatAdapterDSLV2CompanionJSON("cisa-kev", trimmed, origURL)
@@ -113,16 +113,16 @@ func FormatSecurityIntelJSONDoc(mode string, raw []byte, params map[string]strin
 		// Migrated to the mitre-cwe-capec adapter's dslV2 spec (P10 variants + P7 pagination.returnedVar).
 		return formatAdapterDSLV2CompanionJSON("mitre-cwe-capec", trimmed, origURL)
 	case "vendor_csaf_json":
-		// DSL v2 batch 31: developer/vendor-csaf is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		// developer/vendor-csaf is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("vendor-csaf", trimmed, origURL)
 	case "cve_org_json":
-		// DSL v2 batch 34: cve-org's cveawg.mitre.org /api/cve/{cveId} route runs its pure-data dslV2 spec.
+		// cve-org's cveawg.mitre.org /api/cve/{cveId} route runs its pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("cve-org", trimmed, origURL)
 	case "rdap_bootstrap_json":
-		// DSL v2 batch 36: developer/rdap routes[0] formats data.iana.org /rdap/*.json bootstrap registries via tupleRows.
+		// developer/rdap routes[0] formats data.iana.org /rdap/*.json bootstrap registries via tupleRows.
 		return formatAdapterDSLV2HostRouteJSON("rdap", "data.iana.org", trimmed, origURL)
 	case "rdap_json":
-		// DSL v2 batch 36: developer/rdap routes[1..2] inherit the top-level RFC 9083 RDAP object dslV2 spec (P35).
+		// developer/rdap routes[1..2] inherit the top-level RFC 9083 RDAP object dslV2 spec.
 		return formatAdapterDSLV2PickRouteJSON("rdap", func(r *DeclarativeRouteSpec) bool {
 			return len(r.Match.ExcludeHosts) > 0
 		}, trimmed, origURL, params)
@@ -134,7 +134,7 @@ func formatSecurityIntelText(mode, rawBody string, params map[string]string, ori
 	return FormatSecurityIntelTextDoc(mode, rawBody, params, origURL)
 }
 
-// FormatSecurityIntelTextDoc formats a Category M text/CSV/STIX/RSS payload into DeclarativeFormattedDoc.
+// FormatSecurityIntelTextDoc formats a security intelligence text/CSV/STIX/RSS payload into DeclarativeFormattedDoc.
 func FormatSecurityIntelTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsSecurityIntelTextMode(mode) || len(rawBody) == 0 {
 		return nil, false

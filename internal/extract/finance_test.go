@@ -119,14 +119,14 @@ func TestFinanceManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// Verify #387 fed-h15-datadownload routes + HTML routes
+	// Verify fed-h15-datadownload routes + HTML routes
 	fed := byID["fed-h15-datadownload"]
 	tmFed, okFed := financeResolveManifest(t, fed, "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&filetype=csv")
 	if !okFed || tmFed.route.Twin.Kind != "text" || tmFed.route.DSLV2 == nil || tmFed.RouteExtractTextMode() != "" || tmFed.route.Twin.MaxBytes != 2097152 {
 		t.Fatalf("fed-h15-datadownload Output.aspx route failed: ok=%v tm=%+v", okFed, tmFed)
 	}
 
-	// Verify #388 nasdaq-data-link
+	// Verify nasdaq-data-link
 	ndl := byID["nasdaq-data-link"]
 	if ndl.AuthMode != "key" {
 		t.Fatalf("nasdaq-data-link must have auth_mode=key, got %q", ndl.AuthMode)
@@ -141,7 +141,7 @@ func TestFinanceManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// Verify #389 market-quotes-pack across all 4 quote hosts
+	// Verify market-quotes-pack across all 4 quote hosts
 	mq := byID["market-quotes-pack"]
 	if mq.AuthMode != "key" {
 		t.Fatalf("market-quotes-pack must have auth_mode=key, got %q", mq.AuthMode)
@@ -159,7 +159,7 @@ func TestFinanceManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// Verify #390 sec-xbrl-frames collision fix + sec-edgar coexistence
+	// Verify sec-xbrl-frames collision fix + sec-edgar coexistence
 	secEdgarRaw, err := os.ReadFile(resolveManifestPath("sec-edgar"))
 	if err != nil {
 		t.Fatalf("read sec-edgar.yaml: %v", err)
@@ -187,7 +187,7 @@ func TestFinanceManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// Verify #392 ffiec-cdr JSON + HTML
+	// Verify ffiec-cdr JSON + HTML
 	ffiec := byID["ffiec-cdr"]
 	if tmF, okF := financeResolveManifest(t, ffiec, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods"); !okF || (tmF.route.DSLV2 == nil && ffiec.DSLV2 == nil) || tmF.ExtractMode() != "" || tmF.AuthMode != "key" {
 		t.Fatalf("ffiec-cdr azure-api.us route failed: ok=%v tm=%+v", okF, tmF)
@@ -217,7 +217,7 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		}
 	}
 
-	// 1. #387 fed_h15_csv (multi-series + >25 rows truncation + HTML rejection)
+	// 1. fed_h15_csv (multi-series + >25 rows truncation + HTML rejection)
 	var csvBuf strings.Builder
 	csvBuf.WriteString("\"Series Description\",\"10-Year Treasury\",\"Federal Funds Effective Rate\"\n")
 	csvBuf.WriteString("\"Unit:\",\"Percent:_Per_Year\",\"Percent:_Per_Year\"\n")
@@ -239,7 +239,7 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		t.Fatalf("fed_h15_csv must reject HTML responses")
 	}
 
-	// #387 fed_h15_html (#h15table + Choose.aspx)
+	// fed_h15_html (#h15table + Choose.aspx)
 	h15ReleaseHTML := `<!doctype html><html><head><title>Selected Interest Rates (Daily) - H.15</title></head><body><main><h1>Selected Interest Rates - H.15</h1><table id="h15table"><thead><tr><th>Instruments</th><th>2026 Nov 24</th><th>2026 Nov 25</th></tr></thead><tbody><tr><td>Federal funds (effective)</td><td>4.58</td><td>4.58</td></tr><tr><td>Treasury constant maturities 10-year</td><td>4.28</td><td>4.22</td></tr></tbody></table><a href="/datadownload/Choose.aspx?rel=H15">Data Download Program</a></main></body></html>`
 	h15Out := FinanceRunHTML("fed_h15_html", h15ReleaseHTML, "https://www.federalreserve.gov/releases/h15/", "fed-h15-datadownload")
 	if h15Out == nil || len(h15Out.Records) != 2 || !strings.Contains(h15Out.Markdown, "Federal funds (effective)") || !strings.Contains(h15Out.Markdown, "4.22") {
@@ -251,7 +251,7 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		t.Fatalf("fed_h15_html Choose.aspx failed: %+v", chooseOut)
 	}
 
-	// 2. #388 nasdaq_data_link_json (dataset + datatable + error rejection)
+	// 2. nasdaq_data_link_json (dataset + datatable + error rejection)
 	dtJSON := []byte(`{"datatable":{"data":[["AAPL","2026-09-30",94930000],["MSFT","2026-09-30",65585000]],"columns":[{"name":"ticker","type":"String"},{"name":"per_end_date","type":"Date"},{"name":"tot_rev","type":"BigDecimal"}]},"meta":{"next_cursor_id":"abc123"}}`)
 	dtDoc, okDT := FormatFinanceJSONDoc("nasdaq_data_link_json", dtJSON, nil, "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json")
 	if !okDT || dtDoc == nil || len(dtDoc.Records) != 2 || dtDoc.NextCursor != "abc123" || !strings.Contains(dtDoc.Markdown, "ZACKS/FC") {
@@ -261,7 +261,7 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		t.Fatalf("nasdaq_data_link_json must reject quandl_error")
 	}
 
-	// 3. #389 market-quotes-pack dsl:2 (AV Time Series + Polygon + Massive + Tiingo + error rejections)
+	// 3. market-quotes-pack dsl:2 (AV Time Series + Polygon + Massive + Tiingo + error rejections)
 	mqRaw, errMQ := os.ReadFile(resolveManifestPath("market-quotes-pack"))
 	if errMQ != nil {
 		t.Fatalf("read market-quotes-pack.yaml: %v", errMQ)
@@ -307,7 +307,7 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		}
 	}
 
-	// 4. #390 sec_xbrl_frames_json (frames + companyconcept + companyfacts bounded <= 25)
+	// 4. sec_xbrl_frames_json (frames + companyconcept + companyfacts bounded <= 25)
 	var factsItems []string
 	for i := 0; i < 30; i++ {
 		factsItems = append(factsItems, fmt.Sprintf(`"Concept%02d":{"label":"Concept %02d","units":{"USD":[{"end":"2025-12-31","val":%d,"form":"10-K"}]}}`, i, i, 1000+i))
@@ -324,13 +324,13 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		t.Fatalf("sec_xbrl_frames_json companyconcept failed: ok=%v doc=%+v", okCC, ccDoc)
 	}
 
-	// 5. #391 msrb_emma_html strict 403/awselb rejection
+	// 5. msrb_emma_html strict 403/awselb rejection
 	aws403 := `<html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr><center>awselb/2.0</center></body></html>`
 	if res403 := FinanceRunHTML("msrb_emma_html", aws403, "https://emma.msrb.org/Home/Index", "msrb-emma"); res403 != nil {
 		t.Fatalf("msrb_emma_html must reject awselb/2.0 403 Forbidden")
 	}
 
-	// 6. #392 ffiec_cdr_json + ffiec_cdr_html Error.aspx rejection
+	// 6. ffiec_cdr_json + ffiec_cdr_html Error.aspx rejection
 	cdrPeriods := []byte(`["12/31/2025","09/30/2025","06/30/2025"]`)
 	cdrDoc, okCDR := FormatFinanceJSONDoc("ffiec_cdr_json", cdrPeriods, nil, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods")
 	if !okCDR || cdrDoc == nil || len(cdrDoc.Records) != 3 || !strings.Contains(cdrDoc.Markdown, "12/31/2025") {

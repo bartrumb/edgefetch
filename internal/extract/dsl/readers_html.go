@@ -75,7 +75,7 @@ func (c *htmlReadContext) regexCorpus(source string) string {
 		}
 		return doc.text() + " " + strings.Join(alts, " ")
 	case "probe":
-		// P29: the raw body's first 64 KiB (scripts and attributes included), as the guards see it.
+		// The raw body's first 64 KiB (scripts and attributes included), as the guards see it.
 		return c.rawHTML[:min(len(c.rawHTML), 65536)]
 	}
 	ch := c.getCleanHTML()
@@ -707,8 +707,8 @@ func precedingHeadings(scope *htmlNode, nodes []*htmlNode, headingCSS string) ma
 
 func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) string {
 	if fs.CSSRichText != nil {
-		// P31: validation keeps cssRichText the only reader of its field; the result is returned uncut by a
-		// further TrimSpace so it stays byte-identical to the legacy rich-text helpers.
+		// validation keeps cssRichText the only reader of its field; the result is returned uncut by a further
+		// TrimSpace so it stays byte-identical to the legacy rich-text helpers.
 		return readRichTextField(nd, *fs.CSSRichText, hctx)
 	}
 	val := ""

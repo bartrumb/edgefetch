@@ -73,7 +73,7 @@ func TestIpArchivesDispatchModePredicates(t *testing.T) {
 }
 
 func TestIpArchivesPatentsViewAndTSDR(t *testing.T) {
-	// 1. #121 USPTO ODP patentFileWrapperDataBag capped at <= 25 with NextCursor
+	// 1. USPTO ODP patentFileWrapperDataBag capped at <= 25 with NextCursor
 	var bag []string
 	for i := 1; i <= 30; i++ {
 		bag = append(bag, fmt.Sprintf(`{"applicationNumberText":"163300%02d","applicationMetaData":{"inventionTitle":"Battery Thermal Control %d","patentNumber":"112233%02d","filingDate":"2020-05-01","grantDate":"2022-03-15","applicationStatusDescriptionText":"Patented Case","firstInventorName":"Alice Inventor","firstApplicantName":"Example Labs Inc."}}`, i, i, i))
@@ -105,7 +105,7 @@ func TestIpArchivesPatentsViewAndTSDR(t *testing.T) {
 		t.Fatalf("legacy patentsview_json failed: ok=%v doc=%+v", legOK, legDoc)
 	}
 
-	// 2. #122 TSDR JSON + live /statusview/ HTML
+	// 2. TSDR JSON + live /statusview/ HTML
 	tsdrJSON := `{"trademarks":[{"status":{"serialNumber":"78787878","usRegistrationNumber":"3197184","markIdentification":"MAC MEMPHIS ATHLETIC CAMPUS","tm5StatusDesc":"LIVE/REGISTRATION/Issued and Active","filingDate":"2006-01-09","registrationDate":"2007-01-09"}}]}`
 	tsdrDoc, tsdrOK := FormatIpArchivesJSONDoc("uspto_tsdr_json", []byte(tsdrJSON), nil, "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn78787878/info.json")
 	if !tsdrOK || tsdrDoc == nil || !strings.Contains(tsdrDoc.Markdown, "MAC MEMPHIS ATHLETIC CAMPUS") || !strings.Contains(tsdrDoc.Markdown, "78787878") {
@@ -127,7 +127,7 @@ func TestIpArchivesPatentsViewAndTSDR(t *testing.T) {
 }
 
 func TestIpArchivesPPUBSAndCopyrightOffice(t *testing.T) {
-	// 1. #123 PPUBS HTML positive & empty <div class="layout"> SPA shell negative
+	// 1. PPUBS HTML positive & empty <div class="layout"> SPA shell negative
 	ppubsBasicHTML := `<!doctype html><html><head><title>Patent Public Search Basic | USPTO</title><meta name="description" content="Search full-text U.S. patents and published applications."></head><body><main><h1>Patent Public Search Basic</h1><p>Enter search terms, patent numbers, or classification codes to retrieve U.S. patent documents.</p></main></body></html>`
 	ppRaw, ppOK := RunIpArchivesHTMLMode("uspto_ppubs_html", ppubsBasicHTML, "https://ppubs.uspto.gov/basic/")
 	if !ppOK {
@@ -141,7 +141,7 @@ func TestIpArchivesPPUBSAndCopyrightOffice(t *testing.T) {
 		t.Fatalf("expected PPUBS empty <div class=\"layout\"> SPA shell to be rejected")
 	}
 
-	// 2. #124 Copyright Office live JSON shape + negative checks (dsl: 2)
+	// 2. Copyright Office live JSON shape + negative checks (dsl: 2)
 	coRawMan, errCO := os.ReadFile(resolveManifestPath("copyright-office"))
 	if errCO != nil {
 		t.Fatalf("read copyright-office manifest: %v", errCO)
@@ -169,7 +169,7 @@ func TestIpArchivesPPUBSAndCopyrightOffice(t *testing.T) {
 }
 
 func TestIpArchivesLocGovAndChroniclingAmerica(t *testing.T) {
-	// #125 LOC single item ?fo=json
+	// LOC single item ?fo=json
 	locItem := `{"item":{"id":"https://www.loc.gov/item/2014645520/","title":"Abraham Lincoln papers: Series 1. General Correspondence.","date":"1863-01-01","call_number":"MSS30189","format_headings":["Manuscripts"],"subject":["Lincoln, Abraham","United States--History--Civil War"],"contributor_names":["Lincoln, Abraham"],"description":["Draft emancipation proclamation correspondence."]}}`
 	locDoc, locOK := FormatIpArchivesJSONDoc("loc_gov_json", []byte(locItem), nil, "https://www.loc.gov/item/2014645520/?fo=json")
 	if !locOK || locDoc == nil || !strings.Contains(locDoc.Markdown, "Abraham Lincoln") || !strings.Contains(locDoc.Markdown, "MSS30189") {
@@ -179,7 +179,7 @@ func TestIpArchivesLocGovAndChroniclingAmerica(t *testing.T) {
 		t.Fatalf("expected LOC 404 JSON to be rejected")
 	}
 
-	// #126 Chronicling America: both modern loc.gov collection ?fo=json AND legacy chroniclingamerica JSON
+	// Chronicling America: both modern loc.gov collection ?fo=json AND legacy chroniclingamerica JSON
 	caModern := `{"title":"Chronicling America","pagination":{"total":2},"results":[{"title":"New-York tribune. [volume]","date":"1866-04-10","id":"https://www.loc.gov/item/sn83030214/","contributor":["New York, N.Y."]}]}`
 	caDoc, caOK := FormatIpArchivesJSONDoc("chronicling_america_json", []byte(caModern), nil, "https://www.loc.gov/collections/chronicling-america/?fo=json")
 	if !caOK || caDoc == nil || !strings.Contains(caDoc.Markdown, "New-York tribune") {
@@ -194,7 +194,6 @@ func TestIpArchivesLocGovAndChroniclingAmerica(t *testing.T) {
 }
 
 func TestIpArchivesNaraDplaSmithsonianHathiTrust(t *testing.T) {
-	// #127 National Archives
 	naraPayload := `{"body":{"hits":{"total":{"value":1},"hits":[{"_source":{"naId":"1667751","title":"Constitution of the United States","levelOfDescription":"Item","recordGroup":"Record Group 11","scopeAndContentNote":"Original engrossed and signed Constitution."}}]}}}`
 	naraDoc, naraOK := FormatIpArchivesJSONDoc("national_archives_json", []byte(naraPayload), nil, "https://catalog.archives.gov/api/v2/records/search?q=constitution")
 	if !naraOK || naraDoc == nil || !strings.Contains(naraDoc.Markdown, "1667751") || !strings.Contains(naraDoc.Markdown, "Constitution of the United States") {
@@ -204,7 +203,6 @@ func TestIpArchivesNaraDplaSmithsonianHathiTrust(t *testing.T) {
 		t.Fatalf("expected empty NARA hits to be rejected")
 	}
 
-	// #128 DPLA
 	dplaPayload := `{"count":1,"docs":[{"id":"c3e08f4945e5b7d26386942a4a7f24a2","isShownAt":"https://digitalcollections.nypl.org/items/123","provider":{"name":"The New York Public Library"},"dataProvider":"NYPL","sourceResource":{"title":["Kittens playing"],"creator":["Unknown Studio"],"date":[{"displayDate":"1910"}],"type":["image"]}}]}`
 	dplaDoc, dplaOK := FormatIpArchivesJSONDoc("dpla_json", []byte(dplaPayload), nil, "https://api.dp.la/v2/items?q=kittens")
 	if !dplaOK || dplaDoc == nil || !strings.Contains(dplaDoc.Markdown, "Kittens playing") {
@@ -214,7 +212,6 @@ func TestIpArchivesNaraDplaSmithsonianHathiTrust(t *testing.T) {
 		t.Fatalf("expected DPLA invalid_api_key to be rejected")
 	}
 
-	// #129 Smithsonian Open Access
 	siPayload := `{"status":200,"responseCode":1,"response":{"rowCount":1,"rows":[{"id":"edanmdm-nasm_A19700102000","title":"Command Module, Apollo 11","unitCode":"NASM","type":"edanmdm","url":"apollo-11-command-module-columbia:nasm_A19700102000","content":{"descriptiveNonRepeating":{"data_source":"National Air and Space Museum","record_link":"https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000"},"freetext":{"date":[{"content":"1969"}],"topic":[{"content":"Spaceflight"}]}}}]}}`
 	siDoc, siOK := FormatIpArchivesJSONDoc("smithsonian_open_access_json", []byte(siPayload), nil, "https://api.si.edu/openaccess/api/v1.0/search?q=apollo")
 	if !siOK || siDoc == nil || !strings.Contains(siDoc.Markdown, "Command Module, Apollo 11") || !strings.Contains(siDoc.Markdown, "National Air and Space Museum") {
@@ -224,7 +221,7 @@ func TestIpArchivesNaraDplaSmithsonianHathiTrust(t *testing.T) {
 		t.Fatalf("expected Smithsonian API_KEY_MISSING to be rejected")
 	}
 
-	// #130 HathiTrust: valid + Rule 4 validation + empty {"records":{},"items":[]} rejection
+	// HathiTrust: valid + field validation + empty {"records":{},"items":[]} rejection
 	htPayload := `{"records":{"000578050":{"recordURL":"https://catalog.hathitrust.org/Record/000578050","titles":["Infinite series"],"isbns":["9780030110405","BAD-ISBN"],"issns":["0028-0836"],"oclcs":["424023"],"lccns":["62009520"],"publishDates":["1962"]}},"items":[{"orig":"University of Michigan","fromRecord":"000578050","htid":"mdp.39015025315527","itemURL":"https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527","rightsCode":"ic","lastUpdate":"20260305","usRightsString":"Limited (search-only)"}]}`
 	htDoc, htOK := FormatIpArchivesJSONDoc("hathitrust_json", []byte(htPayload), nil, "https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json")
 	if !htOK || htDoc == nil || !strings.Contains(htDoc.Markdown, "Infinite series") || !strings.Contains(htDoc.Markdown, "2026-03-05") {
@@ -264,7 +261,7 @@ func TestIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		"hathitrust",
 	}
 
-	// Validate all manifests across manifests/ and adapters/ together for zero M2/H7 collisions!
+	// Validate all manifests across manifests/ and adapters/ together for zero domain collisions!
 	var allManifests []DeclarativeAdapterManifest
 	byID := make(map[string]*DeclarativeAdapterManifest)
 	for _, ent := range readAllManifestYAMLsForTest(t) {
@@ -284,7 +281,7 @@ func TestIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		if !ok || m == nil {
 			t.Fatalf("missing manifest for Group C slug %q", slug)
 		}
-		// Rule 2: zero {...} in label:
+		// Zero {...} in label:
 		for _, r := range m.Routes {
 			for _, b := range r.Extract.Bullets {
 				if strings.ContainsAny(b.Label, "{}") {
@@ -311,7 +308,7 @@ func TestIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("chronicling-america must enforce universalEngine=true, strict_robots=true, min_interval_ms>=5000")
 	}
 
-	// #125 vs #126 partition checks
+	// vs partition checks
 	if locItemMatch, okLoc := ipTestResolveManifest(t, loc, "https://loc.gov/item/2014645520/"); !okLoc || locItemMatch.FetchURL != "https://www.loc.gov/item/2014645520/?fo=json" {
 		t.Fatalf("loc-gov failed rewriting loc.gov/item to www.loc.gov/?fo=json: ok=%v match=%+v", okLoc, locItemMatch)
 	}
@@ -328,11 +325,11 @@ func TestIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("chronicling-america failed rewriting lccn directly to www.loc.gov/item/sn83030214/?fo=json: ok=%v match=%+v", okCALccn, caLccnMatch)
 	}
 
-	// #128 DPLA Crawl-delay >= 2000ms
+	// DPLA Crawl-delay >= 2000ms
 	if byID["dpla"].MinIntervalMs < 2000 {
 		t.Fatalf("dpla min_interval_ms=%d, want >= 2000", byID["dpla"].MinIntervalMs)
 	}
-	// #130 HathiTrust strict_robots false (CF challenge on /robots.txt)
+	// HathiTrust strict_robots false (CF challenge on /robots.txt)
 	if byID["hathitrust"].StrictRobots {
 		t.Fatalf("hathitrust strict_robots should be false due to CF challenge on /robots.txt")
 	}

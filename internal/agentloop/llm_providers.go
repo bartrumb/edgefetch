@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// MaxLLMResponseBytes caps raw LLM API JSON responses at 4 MiB (H5).
+// MaxLLMResponseBytes caps raw LLM API JSON responses at 4 MiB.
 const MaxLLMResponseBytes = 4 * 1024 * 1024
 
 // LLMToolDefinition describes a structured tool declaration passed to an LLM provider.

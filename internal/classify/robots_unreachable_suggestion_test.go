@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// v2.8.44 live-bench finding #8: a /robots.txt that answered HTTP 429 was reported as "timed out or returned 5xx".
+// A /robots.txt that answered HTTP 429 was reported as "timed out or returned 5xx".
 func TestRobotsUnreachableSuggestionNamesRateLimit(t *testing.T) {
 	const u = "https://shop.example.com/products/widget"
 	cases := []struct {

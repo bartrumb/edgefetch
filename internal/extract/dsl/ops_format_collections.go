@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// ── Stage 2.5: Typed Deterministic Formatters (`#2`, `#5`, `#11`, `#16`) ────────────────────────
+// ── Stage 2.5: Typed Deterministic Formatters ────────────────────────
 
 var builtinDateLayouts = []string{
 	time.RFC3339Nano,
@@ -286,7 +286,7 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 	var t time.Time
 	var ok bool
 	if len(ds.Layouts) > 0 {
-		// DSL v2 batch 16: only the named DateLayoutTable rows, in order (date_layouts.go).
+		// Only the named DateLayoutTable rows, in order (date_layouts.go).
 		t, ok = parseDateLayouts(raw, ds.Layouts)
 	} else {
 		t, ok = ParseNormalizedDate(raw, ds.InputLayouts, ds.EpochUnit)
@@ -1060,7 +1060,7 @@ func SelectPreferWhereWithVars(arr []any, pw *PreferWhereSpec, varLookup func(st
 	return fallback
 }
 
-// ApplyFilter filters bounded `[]map[string]any` items in O(n) (`#13`).
+// ApplyFilter filters bounded `[]map[string]any` items in O(n).
 func ApplyFilter(items []map[string]any, flt *FilterSpec, params map[string]string, varLookup func(string) string) []map[string]any {
 	if flt == nil || len(items) == 0 {
 		return items
@@ -1160,7 +1160,7 @@ func ApplyStopWhere(items []map[string]any, cond *ConditionSpec, varLookup func(
 	return items[:capLen]
 }
 
-// ApplyDedupeBy deduplicates and merges items by `KeyPaths` (`#7`, `maxItems <= 2000`).
+// ApplyDedupeBy deduplicates and merges items by `KeyPaths` (`maxItems <= 2000`).
 func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 	if len(items) == 0 {
 		return items
@@ -1291,7 +1291,7 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 	return out
 }
 
-// ApplySort stably sorts up to `MaxCollectionItems` (`2,000`) items in O(n log n) (`#19`).
+// ApplySort stably sorts up to `MaxCollectionItems` (`2,000`) items in O(n log n).
 func sortKeyRawValue(it map[string]any, sk SortKeySpec) any {
 	if len(sk.Paths) > 0 {
 		capP := minInt(len(sk.Paths), MaxSortKeyPaths)
@@ -1599,7 +1599,7 @@ type GroupedItems struct {
 	Items []map[string]any
 }
 
-// ApplyGroupBy partitions items into ordered groups (`#20`, `maxGroups <= 50`).
+// ApplyGroupBy partitions items into ordered groups (`maxGroups <= 50`).
 func ApplyGroupBy(items []map[string]any, gb *GroupBySpec) []GroupedItems {
 	if gb == nil || gb.Field == "" || len(items) == 0 {
 		return nil
@@ -1798,7 +1798,7 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 		}
 		rawArr = evalTreeWalk(rootObj, cp.TreeWalk, emitStopCap)
 	}
-	// P6: source -> unnest -> concat -> join -> filter -> dedupe -> sort -> limit.
+	// source -> unnest -> concat -> join -> filter -> dedupe -> sort -> limit.
 	if len(cp.Unnest) > 0 {
 		rawArr = applyUnnest(rawArr, cp.Unnest)
 	}
@@ -2412,7 +2412,7 @@ func evalStage2Var(
 			}
 		}
 	} else if spec.RegexSplit != nil {
-		// P33: the split parts are the `each` element list (validation requires `each`).
+		// The split parts are the `each` element list (validation requires `each`).
 		if spec.Each != nil {
 			got, comp := evalEachValue(evalRegexSplit(*spec.RegexSplit, varLookup), spec, varLookup, origURL, opts)
 			if comp && got != "" {
@@ -2592,7 +2592,7 @@ func evalStage2Var(
 				}
 			}
 		}
-		// P15: with caseInsensitive, a second pass retries every path with case-insensitive keys.
+		// with caseInsensitive, a second pass retries every path with case-insensitive keys.
 		pathPasses := 1
 		if spec.CaseInsensitive {
 			pathPasses = 2
@@ -2605,7 +2605,7 @@ func evalStage2Var(
 			for _, p := range spec.Paths {
 				raw := getPath(activeObj, p)
 				if raw != nil && PathHasFanOut(p) && !varKeepsFanOutList(spec) {
-					raw = FirstNonEmptyPathValue(raw) // P5: a fan-out in `paths` yields its first non-empty value
+					raw = FirstNonEmptyPathValue(raw) // a fan-out in `paths` yields its first non-empty value
 				}
 				if raw == nil {
 					continue
@@ -2813,7 +2813,7 @@ func evalStage2Var(
 				doc := hctx.getDoc()
 				conv := hctx.htmlToMD
 				if spec.CSSHTMLToMdNoImages && opts.HTMLToMarkdownNoImages != nil {
-					conv = opts.HTMLToMarkdownNoImages // P29: images dropped, full scraped-Markdown sanitizer
+					conv = opts.HTMLToMarkdownNoImages // images dropped, full scraped-Markdown sanitizer
 				}
 				for _, sel := range cssHTMLToMd {
 					inner := doc.innerHTMLExcluding(sel, spec.CSSHTMLToMdExclude)

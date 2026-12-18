@@ -517,7 +517,7 @@ func sanitizeCodeBlockText(raw string, maxRunes int) string {
 	return sliceRunesMax(clean, maxRunes)
 }
 
-// #50 notion-public-site (POST /api/v3/loadCachedPageChunk JSON + fail-closed HTML)
+// notion-public-site (POST /api/v3/loadCachedPageChunk JSON + fail-closed HTML)
 func unwrapNotionBlockValue(raw any) map[string]any {
 	obj, ok := raw.(map[string]any)
 	if !ok || obj == nil {

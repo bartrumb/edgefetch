@@ -12,8 +12,7 @@ const (
 	sportsMaxHTMLBytes = 1024 * 1024
 )
 
-// sportsMiscDSLV2HTMLModes maps every Category V Sports & Misc HTML mode migrated to its adapter's
-// `mode: dsl_v2` htmlRoute (DSL v2 batch 42).
+// sportsMiscDSLV2HTMLModes maps every Sports & Misc HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
 var sportsMiscDSLV2HTMLModes = map[string]htmlRouteTarget{
 	"mlb_statsapi_html": {adapterID: "mlb-statsapi", routeIdx: 0},
 	"nhl_api_html":      {adapterID: "nhl-api", routeIdx: 0},
@@ -26,13 +25,13 @@ var sportsMiscDSLV2HTMLModes = map[string]htmlRouteTarget{
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
 
-// IsSportsMiscJSONMode reports whether mode is handled by Category V Sports & Misc JSON formatters (#193-#200).
+// IsSportsMiscJSONMode reports whether mode is handled by Sports & Misc JSON formatters.
 func IsSportsMiscJSONMode(mode string) bool {
 	switch mode {
 	case "mlb_statsapi_json",
 		"nhl_api_json",
 		"strava_segments_json",
-		// typeform_json is a pure-data dslV2 route (DSL v2 batch 18); the legacy name dispatches to it.
+		// typeform_json is a pure-data dslV2 route; the legacy name dispatches to it.
 		"typeform_json":
 		return true
 	default:
@@ -40,7 +39,7 @@ func IsSportsMiscJSONMode(mode string) bool {
 	}
 }
 
-// FormatSportsMiscJSONDoc formats a Category V Sports & Misc JSON payload into a DeclarativeFormattedDoc.
+// FormatSportsMiscJSONDoc formats a Sports & Misc JSON payload into a DeclarativeFormattedDoc.
 func FormatSportsMiscJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsSportsMiscJSONMode(mode) || len(raw) == 0 || len(raw) > sportsMaxJSONBytes {
 		return nil, false
@@ -51,46 +50,47 @@ func FormatSportsMiscJSONDoc(mode string, raw []byte, params map[string]string, 
 		return nil, false
 	}
 	if mode == "typeform_json" {
-		// DSL v2 batch 18: the three commerce-social/public-forms twin routes are pure-data dslV2; the kept legacy
-		// mode name dispatches to that spec.
+		// The three commerce-social/public-forms twin routes are pure-data dslV2; the kept legacy mode name
+		// dispatches to that spec.
 		return formatAdapterDSLV2CompanionJSONParams("public-forms", payload, origURL, params)
 	}
 	if mode == "strava_segments_json" {
-		// DSL v2 batch 29: commerce-social/strava-segments is pure-data dslV2; the kept legacy mode name dispatches to it.
+		// commerce-social/strava-segments is pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSONParams("strava-segments", payload, origURL, params)
 	}
 	if mode == "mlb_statsapi_json" {
-		// DSL v2 batch 30: commerce-social/mlb-statsapi is pure-data dslV2; the kept legacy mode name dispatches to it.
+		// commerce-social/mlb-statsapi is pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSONParams("mlb-statsapi", payload, origURL, params)
 	}
 	if mode == "nhl_api_json" {
-		// DSL v2 batch 35: commerce-social/nhl-api twin route is pure-data dslV2; the kept legacy mode name dispatches to it.
+		// commerce-social/nhl-api twin route is pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSONParams("nhl-api", payload, origURL, params)
 	}
 	return nil, false
 }
 
-// IsSportsMiscTextMode reports whether mode is handled by Category V Sports & Misc text/CSV formatters (#198).
+// IsSportsMiscTextMode reports whether mode is handled by Sports & Misc text/CSV formatters.
 func IsSportsMiscTextMode(mode string) bool {
 	return mode == "public_share_csv"
 }
 
-// FormatSportsMiscTextDoc formats a Category V text/CSV payload into a DeclarativeFormattedDoc.
+// FormatSportsMiscTextDoc formats a sports and forms text/CSV payload into a DeclarativeFormattedDoc.
 func FormatSportsMiscTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if mode != "public_share_csv" || len(rawBody) == 0 || len(rawBody) > sportsMaxTextBytes {
 		return nil, false
 	}
-	// DSL v2 batch 35: commerce-social/public-share-links CSV twin routes are pure-data dslV2; the kept legacy mode name dispatches to them.
+	// commerce-social/public-share-links CSV twin routes are pure-data dslV2; the kept legacy mode name dispatches to
+	// them.
 	return formatAdapterDSLV2DelimitedRouteParams("public-share-links", rawBody, origURL, params)
 }
 
-// IsSportsMiscHTMLMode reports whether mode is handled by Category V Sports & Misc HTML extractors (#193-#200).
+// IsSportsMiscHTMLMode reports whether mode is handled by Sports & Misc HTML extractors.
 func IsSportsMiscHTMLMode(mode string) bool {
 	_, ok := sportsMiscDSLV2HTMLModes[mode]
 	return ok
 }
 
-// SportsMiscRunHTML executes a Category V Sports & Misc HTML extractor via its pure-data dslV2 htmlRoute.
+// SportsMiscRunHTML executes a Sports & Misc HTML extractor via its pure-data dslV2 htmlRoute.
 func SportsMiscRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
 	target, ok := sportsMiscDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {

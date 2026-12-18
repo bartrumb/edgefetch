@@ -91,11 +91,10 @@ type pageKeyEmbeddedConfig struct {
 	PageID   string `json:"pageId"`
 }
 
-// Rule 7: Strictly enforce same-origin (`ch == ph`) for ALL platform companion twins so scraping a
-// third-party site never initiates unreviewed cross-domain egress. Cross-domain widget API hosts
-// (`algolia`, `searchspring`, `bazaarvoice`, `powerreviews`, `yotpo`, `stockist`, `storemapper`,
-// `storerocket`, `yext-locator`) only operate via same-origin direct manifest routes unless separately
-// security-reviewed.
+// Strictly enforce same-origin (`ch == ph`) for ALL platform companion twins so scraping a third-party site never
+// initiates unreviewed cross-domain egress. Cross-domain widget API hosts (`algolia`, `searchspring`, `bazaarvoice`,
+// `powerreviews`, `yotpo`, `stockist`, `storemapper`, `storerocket`, `yext-locator`) only operate via same-origin
+// direct manifest routes unless separately security-reviewed.
 func isAllowedPlatformTwinHost(adapterID, candHost, pageHost string) bool {
 	ch := strings.TrimSuffix(strings.ToLower(candHost), ".")
 	ph := strings.TrimSuffix(strings.ToLower(pageHost), ".")
@@ -801,7 +800,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				}
 			}
 		}
-		// #6 ecwid (strictly same-origin per Rule 7)
+		// ecwid (strictly same-origin)
 		if pageHost == "app.ecwid.com" && (strings.Contains(markerSlice, "app.ecwid.com/script.js") || strings.Contains(markerSlice, "xProductBrowser")) {
 			sm := reEcwidScriptStore.FindStringSubmatch(configSlice)
 			tm := reEcwidPublicTok.FindStringSubmatch(configSlice)
@@ -815,7 +814,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				}
 			}
 		}
-		// #11 medusa (strictly same-origin per Rule 7; passes x-publishable-api-key header)
+		// medusa (strictly same-origin; passes x-publishable-api-key header)
 		if strings.Contains(markerSlice, "_medusa_") || strings.Contains(markerSlice, "medusajs") ||
 			(strings.Contains(configSlice, "prod_01") && strings.Contains(configSlice, "variant_01")) {
 			if km := reMedusaPubKey.FindStringSubmatch(configSlice); len(km) == 2 {
@@ -833,7 +832,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				}
 			}
 		}
-		// #262 shopify-storefront-graphql (strictly same-origin per Rule 7; POST /api/<ver>/graphql.json)
+		// shopify-storefront-graphql (strictly same-origin; POST /api/<ver>/graphql.json)
 		if strings.Contains(markerSlice, "storefrontAccessToken") ||
 			strings.Contains(markerSlice, "StorefrontAccessToken") ||
 			strings.Contains(markerSlice, "x-shopify-storefront-access-token") ||
@@ -864,7 +863,6 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 
 	// --- Gate 2: Keyless (`pub`) platform multipliers ---
 
-	// #1 vtex
 	if readHeaderCIPlatform(in.Headers, "x-vtex-") ||
 		strings.Contains(markerSlice, "vtexassets.com") ||
 		strings.Contains(markerSlice, "vteximg.com.br") ||
@@ -886,7 +884,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #2 sap-commerce-occ
+	// sap-commerce-occ
 	if strings.Contains(markerSlice, "<cx-storefront") ||
 		strings.Contains(markerSlice, "occ-backend-base-url") ||
 		strings.Contains(markerSlice, "spartacus-") ||
@@ -922,7 +920,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #3 oracle-commerce
+	// oracle-commerce
 	if strings.Contains(markerSlice, "/ccstore/") || strings.Contains(markerSlice, "/ccstoreui/") || strings.Contains(markerSlice, "ccStorePageData") {
 		prodID := ""
 		if pm := reOracleProdPath.FindStringSubmatch(pageU.Path); len(pm) == 2 {
@@ -938,7 +936,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #4 hcl-websphere-commerce
+	// hcl-websphere-commerce
 	if strings.Contains(markerSlice, "/wcsstore/") ||
 		strings.Contains(markerSlice, "/wcs/resources/store/") ||
 		strings.Contains(markerSlice, "WC.Catalog") ||
@@ -957,7 +955,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #5 lightspeed-ecom
+	// lightspeed-ecom
 	if (strings.Contains(markerSlice, "cdn.shoplightspeed.com") ||
 		strings.Contains(markerSlice, "assets.shoplightspeed.com") ||
 		strings.Contains(markerSlice, "assets.webshopapp.com") ||
@@ -976,7 +974,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #7 big-cartel (same-origin `/product/<slug>.js` or `/products.json`)
+	// big-cartel (same-origin `/product/<slug>.js` or `/products.json`)
 	if pageHost != "www.bigcartel.com" && pageHost != "bigcartel.com" &&
 		pageHost != "api.bigcartel.com" && pageHost != "my.bigcartel.com" &&
 		pageHost != "developers.bigcartel.com" && pageHost != "blog.bigcartel.com" &&
@@ -998,7 +996,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #10 spree-solidus (same-origin `/api/v2/storefront/products/<slug>` when v2 API hint is present; skip demo.solidus.io where robots disallows /api)
+	// spree-solidus (same-origin `/api/v2/storefront/products/<slug>` when v2 API hint is present; skip demo.solidus.io where robots disallows /api)
 	if pageHost != "demo.solidus.io" &&
 		(strings.Contains(markerSlice, "spree_") || strings.Contains(markerSlice, `data-hook="product_`) || strings.Contains(markerSlice, "spree-product")) &&
 		strings.Contains(configSlice, "/api/v2/storefront") {
@@ -1010,7 +1008,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #12 saleor (strictly same-origin POST `/graphql/` when same-origin GraphQL hint is present; never cross-origin per Rule 7)
+	// saleor (strictly same-origin POST `/graphql/` when same-origin GraphQL hint is present; never cross-origin)
 	if (strings.Contains(markerSlice, "saleor-storefront") || strings.Contains(markerSlice, "@saleor/") || strings.Contains(pageHost, "saleor.")) &&
 		strings.Contains(configSlice, "/graphql") &&
 		!strings.Contains(configSlice, "storefront1.saleor.cloud") {
@@ -1027,7 +1025,6 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #17 searchspring
 	if strings.Contains(markerSlice, "searchspring.net/") || strings.Contains(markerSlice, "searchspring.io/") || strings.Contains(markerSlice, "data-searchspring-site") {
 		if sm := reSearchspringSite.FindStringSubmatch(configSlice); len(sm) == 2 {
 			qText := firstNonEmpty(pageU.Query().Get("q"), pageU.Query().Get("query"))
@@ -1038,7 +1035,6 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #25 yotpo
 	if strings.Contains(markerSlice, "staticw2.yotpo.com/") || strings.Contains(markerSlice, "yotpo.com/v1/loader/") || strings.Contains(markerSlice, "yotpo-main-widget") {
 		var appKey string
 		if sm := reYotpoScript.FindStringSubmatch(configSlice); len(sm) >= 3 {
@@ -1055,7 +1051,6 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #30 stockist
 	if strings.Contains(markerSlice, "stockist.co/api/") || strings.Contains(markerSlice, "stockist.co/embed/") || strings.Contains(markerSlice, "data-stockist-widget-tag") {
 		if tm := reStockistTag.FindStringSubmatch(configSlice); len(tm) == 2 {
 			cand := fmt.Sprintf("https://stockist.co/api/v1/%s/locations/all", url.PathEscape(tm[1]))
@@ -1065,7 +1060,6 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #31 storemapper
 	if strings.Contains(markerSlice, "storemapper.co/api/") || strings.Contains(markerSlice, "storemapper.co/js/") || strings.Contains(markerSlice, "data-storemapper") {
 		if sm := reStoremapperID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://www.storemapper.co/api/users/%s/stores.json", url.PathEscape(sm[1]))
@@ -1075,7 +1069,6 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #32 storerocket
 	if strings.Contains(markerSlice, "storerocket.io/api/") || strings.Contains(markerSlice, "cdn.storerocket.io/") || strings.Contains(markerSlice, "data-storerocket-id") {
 		if sm := reStoreRocketID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://storerocket.io/api/user/%s/locations", url.PathEscape(sm[1]))
@@ -1085,7 +1078,6 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #51 khoros-lithium
 	if strings.Contains(markerSlice, "lia-message") || strings.Contains(markerSlice, "LITHIUM.") {
 		if km := reKhorosMsgID.FindStringSubmatch(pageU.Path); len(km) == 2 {
 			cand := fmt.Sprintf("https://%s/api/2.0/messages/%s", pageHost, km[1])
@@ -1095,7 +1087,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #58 aem (excluding govinfo.gov and /content/pkg/)
+	// aem (excluding govinfo.gov and /content/pkg/)
 	if pageHost != "www.govinfo.gov" && pageHost != "govinfo.gov" &&
 		!strings.HasPrefix(strings.ToLower(pageU.Path), "/content/pkg/") &&
 		(strings.Contains(markerSlice, "/etc.clientlibs/") || strings.Contains(markerSlice, "aem-Grid") || strings.Contains(markerSlice, "data-cmp-is") || strings.Contains(markerSlice, "data-cq-")) {
@@ -1120,7 +1112,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #145 arc-xp (only if Fusion.globalContent was not already present inline)
+	// arc-xp (only if Fusion.globalContent was not already present inline)
 	if !strings.Contains(configSlice, "Fusion.globalContent") &&
 		(strings.Contains(markerSlice, "Fusion.contextPath") ||
 			strings.Contains(markerSlice, "/pf/resources/") ||
@@ -1133,7 +1125,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #146 townnews-blox
+	// townnews-blox
 	if (strings.Contains(markerSlice, "cdn.bloxcms.com") ||
 		strings.Contains(markerSlice, "bloxcms.com/shared-content/") ||
 		strings.Contains(markerSlice, "bloxcms.com/content/") ||
@@ -1151,7 +1143,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #56 status-page-pack (avoid Atlassian Statuspage markers)
+	// status-page-pack (avoid Atlassian Statuspage markers)
 	lowPath := strings.ToLower(pageU.Path)
 	if !strings.Contains(markerSlice, "cdn.statuspage.io") &&
 		!strings.Contains(markerSlice, "sp-container") &&
@@ -1180,7 +1172,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #57 changelog-roadmap-pack (Beamer empty .feature.mockup skeleton -> same-origin /loadMoreNews)
+	// changelog-roadmap-pack (Beamer empty .feature.mockup skeleton -> same-origin /loadMoreNews)
 	if (strings.Contains(markerSlice, "feature mockup") || strings.Contains(markerSlice, "Powered by Beamer") || strings.Contains(markerSlice, "getbeamer.com")) &&
 		!strings.Contains(lowPath, "/loadmorenews") &&
 		!reBeamerIDAttr.MatchString(markerSlice) {
@@ -1196,7 +1188,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
-	// #60 hubspot-cms (strictly same-origin HubDB table endpoint; never target api.hubapi.com)
+	// hubspot-cms (strictly same-origin HubDB table endpoint; never target api.hubapi.com)
 	if (strings.Contains(markerSlice, `content="HubSpot"`) || strings.Contains(markerSlice, `content='HubSpot'`) || strings.Contains(markerSlice, "hsVars") || strings.Contains(markerSlice, "hs_cos_wrapper")) &&
 		!reHubSpotZeroPageID.MatchString(configSlice) &&
 		!strings.Contains(lowPath, "/hubdb/") {

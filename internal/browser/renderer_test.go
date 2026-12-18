@@ -1189,7 +1189,7 @@ func TestInitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
 					<-chFor("noref-from-foreign-iframe")
 
 					// 3. Commit main-f on https://victim.test via Page.frameNavigated:
-					//    - Round 9 H8: no-Origin/no-Referer subresource on main-f MUST still be rejected (frameCommitted fallback deleted!),
+					//    - no-Origin/no-Referer subresource on main-f MUST still be rejected (frameCommitted fallback deleted!),
 					//    - Proven Referer subresource on untainted main-f DOES receive bound headers!
 					send(map[string]any{
 						"sessionId": navSID,
@@ -1541,7 +1541,7 @@ func TestNestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 						"params":    map[string]any{"frame": map[string]any{"id": "child-f", "parentId": "sub-f", "url": "https://example.com/benign", "securityOrigin": "https://example.com"}},
 					})
 
-					// 3. Medium #1 Attack: sub.example.com re-navigates `child-f` (whose frameOrigins["child-f"] == "https://example.com"!)
+					// 3. Medium Attack: sub.example.com re-navigates `child-f` (whose frameOrigins["child-f"] == "https://example.com"!)
 					//    to https://example.com/secret with `no-referrer` (omitting Referer & Origin, Sec-Fetch-Site: same-site)!
 					//    MUST NOT inject Authorization/Cookie/X-API-Key!
 					send(map[string]any{
@@ -1865,7 +1865,8 @@ document.body.appendChild(gc2);
 		sawbyPath[h.Path] = append(sawbyPath[h.Path], h)
 	}
 
-	// 1. Assert nested-iframe re-navigations, no-referrer subresources, and non-harness Document clicks NEVER received ANY bound caller header (Round 9 H8)!
+	// 1. Assert nested-iframe re-navigations, no-referrer subresources, and non-harness Document clicks NEVER
+	// received ANY bound caller header!
 	for _, forbiddenPath := range []string{
 		"/embed",
 		"/embed-port",

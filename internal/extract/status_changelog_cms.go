@@ -16,7 +16,7 @@ var (
 )
 
 // -----------------------------------------------------------------------------
-// #57 changelog-roadmap-pack (Canny, Productboard, Headway, Beamer, LaunchNotes)
+// changelog-roadmap-pack (Canny, Productboard, Headway, Beamer, LaunchNotes)
 // -----------------------------------------------------------------------------
 
 func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
@@ -142,5 +142,5 @@ func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(fr
 }
 
 // -----------------------------------------------------------------------------
-// #60 hubspot-cms (HubSpot CMS HTML; HubDB JSON twins migrated to pure-data dslV2 in batch 37)
+// hubspot-cms (HubSpot CMS HTML; HubDB JSON twins migrated to pure-data dslV2)
 // -----------------------------------------------------------------------------

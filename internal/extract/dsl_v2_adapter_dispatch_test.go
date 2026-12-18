@@ -112,7 +112,7 @@ func TestAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 
 func TestDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
 	// 1. Page-key defaults ON (omitted/nil or true) for same-origin; AllowPageKeyTwins=false opts out.
-	//    Rule 7: Cross-domain companion discovery from third-party storefronts MUST ALWAYS return Matched=false
+	//    Cross-domain companion discovery from third-party storefronts MUST ALWAYS return Matched=false
 	//    even when AllowPageKeyTwins is ON (strict same-origin ch == ph).
 	pageKeyHTML := `<!doctype html><html><head>
 		<script id="page-key-config" type="application/json">{"provider":"algolia","appId":"ALGDEMO16","apiKey":"secret_key_16","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query"}</script>
@@ -250,7 +250,7 @@ func TestHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 		t.Fatalf("expected same-host occ-backend-base-url to match sap-commerce-occ, got %+v", sapSameHost)
 	}
 
-	// 4. Single-quoted id='page-key-config' (same-origin allowed; cross-origin storefront blocked under Rule 7)
+	// 4. Single-quoted id='page-key-config' (same-origin allowed; cross-origin storefront blocked)
 	singleQuoteHTML := `<!doctype html><html><head><script id='page-key-config' type='application/json'>{"provider":"algolia","appId":"ALGDEMO16","apiKey":"sq_key_123456","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query"}</script></head></html>`
 	sqCross := DiscoverPlatformCompanionTwin(singleQuoteHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://shop.example.com/search?q=bikes",
@@ -267,7 +267,7 @@ func TestHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 		t.Fatalf("expected same-origin single-quoted id='page-key-config' to match, got %+v", sqCand)
 	}
 
-	// 5. Lowercase Algolia app ID in algoliasearch(...) (same-origin allowed; cross-origin blocked under Rule 7)
+	// 5. Lowercase Algolia app ID in algoliasearch(...) (same-origin allowed; cross-origin blocked)
 	lowerAlgHTML := `<script>const c = algoliasearch('latency', '6be0576ff61c053d5f9a3225e2a90f76');</script>`
 	if lowerCross := DiscoverPlatformCompanionTwin(lowerAlgHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://shop.example.com/search?q=tires",
@@ -380,7 +380,7 @@ func TestStrictGTINAndHelperRules(t *testing.T) {
 		}
 	}
 
-	// 2. Rule 7: Zero cross-domain companion discovery across all 9 deferred widget adapters even with AllowPageKeyTwins=true
+	// 2. Zero cross-domain companion discovery across all 9 deferred widget adapters even with AllowPageKeyTwins=true
 	crossDomainHTMLs := []struct {
 		name string
 		html string
@@ -405,7 +405,7 @@ func TestStrictGTINAndHelperRules(t *testing.T) {
 		}
 	}
 
-	// 3. Rule 1 regex fixes on same-origin URLs: searchspring catalog.js, yotpo v1/loader, stockist /locations/all
+	// 3. regex fixes on same-origin URLs: searchspring catalog.js, yotpo v1/loader, stockist /locations/all
 	if ss := DiscoverPlatformCompanionTwin(`<script src="https://api.searchspring.net/search/v3/js/searchspring.catalog.js?rn129l"></script>`, PlatformTwinDiscoveryInput{
 		PageURL: "https://api.searchspring.net/store",
 	}); !ss.Matched || !strings.Contains(ss.FetchURL, "siteId=rn129l") {
@@ -434,7 +434,8 @@ func TestStrictGTINAndHelperRules(t *testing.T) {
 		t.Fatalf("ScrubTwinURLSecrets failed to redact secret params cleanly: %q", scrubbed)
 	}
 
-	// 5. Rule 4/5/6 on wave2a_extractors: Statuspage prioritizes unresolved incidents over resolved, no generic titles, <=25 records
+	// 5. Statuspage prioritizes unresolved incidents over resolved, no generic titles,
+	// <=25 records
 	//    Also verify Statuspage `/` NEVER rewrites to robots.txt-disallowed `/api/v2/summary.json`, while explicit `/api/v2/summary.json` resolves.
 	if spRootTwin, okRoot := ResolveDeclarativeTwin("https://discord.statuspage.io/"); okRoot || spRootTwin != nil {
 		t.Fatalf("expected discord.statuspage.io/ NOT to rewrite to robots-disallowed /api/v2/summary.json, got %+v", spRootTwin)

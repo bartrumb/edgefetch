@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestFormatDateLayoutsTable covers each DateLayoutTable row, ordering, bounds and onInvalid (DSL v2 batch 16).
+// TestFormatDateLayoutsTable covers each DateLayoutTable row, ordering, bounds and onInvalid.
 func TestFormatDateLayoutsTable(t *testing.T) {
 	cases := []struct {
 		name string

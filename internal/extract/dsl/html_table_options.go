@@ -2,8 +2,8 @@ package dsl
 
 import "strings"
 
-// Batch 41 & Batch 44 `HTMLTableSpec` multi-table (`allTables`), spacer-tolerant KV (`slidingPairs`),
-// minimum column count (`minCols`), per-row first link capture (`rowHrefField`), and `css` syntax validation.
+// `HTMLTableSpec` multi-table (`allTables`), spacer-tolerant KV (`slidingPairs`), minimum column count
+// (`minCols`), per-row first link capture (`rowHrefField`), and `css` syntax validation.
 const (
 	HTMLTableErrSlidingRequiresKV = "slidingPairs requires mode \"kv\""
 	HTMLTableErrMinColsRange      = "minCols must be 0..32"

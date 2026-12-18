@@ -4,7 +4,7 @@ import (
 	"strings"
 )
 
-// PRIMITIVES-RFC P25 `microdata` (batch 48): Schema.org Microdata read into the same node shape as JSON-LD.
+// PRIMITIVES-RFC P25 `microdata`: Schema.org Microdata read into the same node shape as JSON-LD.
 const (
 	// MaxMicrodataItems caps the matching items one entry returns.
 	MaxMicrodataItems = 20

@@ -500,12 +500,12 @@ extract:
 }
 
 func TestYAMLAndSanitizerHardening(t *testing.T) {
-	// 1. Nested "- - !" tag inside sequence MUST return error cleanly and NEVER panic (R6-Low).
+	// 1. Nested "- - !" tag inside sequence MUST return error cleanly and NEVER panic.
 	if _, err := ParseDeclarativeYAML([]byte("- - !\n")); err == nil {
 		t.Fatal("expected '- - !' YAML tag to return error")
 	}
 
-	// 2. Mid-word apostrophe with trailing comment ("it's a # thing") strips comment cleanly (R6-H5).
+	// 2. Mid-word apostrophe with trailing comment ("it's a # thing") strips comment cleanly.
 	parsedMid, err := ParseDeclarativeYAML([]byte("note: it's a # trailing comment\n"))
 	if err != nil {
 		t.Fatalf("unexpected error on mid-word apostrophe scalar: %v", err)
@@ -514,12 +514,12 @@ func TestYAMLAndSanitizerHardening(t *testing.T) {
 		t.Fatalf("expected comment stripped after mid-word apostrophe, got %#v", parsedMid)
 	}
 
-	// 3. Compact map inside flow sequence ([b: c]) MUST be rejected (R6-H5).
+	// 3. Compact map inside flow sequence ([b: c]) MUST be rejected.
 	if _, err := ParseDeclarativeYAML([]byte("arr: [b: c]\n")); err == nil {
 		t.Fatal("expected compact map in flow sequence '[b: c]' to fail")
 	}
 
-	// 4. Case-folded / non-ASCII JSON keys (e.g. fetchurl vs fetchUrl, domain\u017f) MUST be rejected (R6-M8).
+	// 4. Case-folded / non-ASCII JSON keys (e.g. fetchurl vs fetchUrl, domain\u017f) MUST be rejected.
 	badCaseJSON := `{"id":"bad","name":"Bad","category":"developer","description":"desc","domains":["example.com"],"exampleUrls":["https://example.com/a"],"match":{"pathSegments":["a"]},"twin":{"fetchurl":"https://example.com/a.json","kind":"json","accept":"application/json"},"extract":{"titleTemplate":"x"}}`
 	if _, err := ParseDeclarativeManifest([]byte(badCaseJSON)); err == nil {
 		t.Fatal("expected lowercase fetchurl to be rejected by DisallowUnknownFields")
@@ -529,7 +529,7 @@ func TestYAMLAndSanitizerHardening(t *testing.T) {
 		t.Fatal("expected non-ASCII Kelvin/long-s key to be rejected")
 	}
 
-	// 5. Broad wildcard domains (*.com) & cross-origin {host} interpolation MUST be rejected (R6-M2).
+	// 5. Broad wildcard domains (*.com) & cross-origin {host} interpolation MUST be rejected.
 	broadWildcardJSON := `{"id":"broad","name":"Broad","category":"developer","description":"desc","domains":["*.com"],"exampleUrls":["https://example.com/a"],"match":{"pathSegments":["a"]},"twin":{"fetchUrl":"https://api.example.com/a.json","kind":"json","accept":"application/json"},"extract":{"titleTemplate":"x"}}`
 	if _, err := ParseDeclarativeManifest([]byte(broadWildcardJSON)); err == nil {
 		t.Fatal("expected broad '*.com' wildcard domain to be rejected")
@@ -539,7 +539,7 @@ func TestYAMLAndSanitizerHardening(t *testing.T) {
 		t.Fatal("expected cross-origin {host} interpolation with wildcard domain to be rejected")
 	}
 
-	// 6. Linear O(N) tag stripper finishes 160K '<' without quadratic blowup (R6-M7).
+	// 6. Linear O(N) tag stripper finishes 160K '<' without quadratic blowup.
 	adv := strings.Repeat("<x \"unclosed ", 12_500) // 162.5 KB of unclosed tags & quotes
 	t0 := time.Now()
 	out := stripTagsInlineLinear(adv)
@@ -551,7 +551,8 @@ func TestYAMLAndSanitizerHardening(t *testing.T) {
 		t.Fatal("expected literal fallback when no closing '>' exists")
 	}
 
-	// 7. SanitizeScrapedMarkdown & SanitizeScrapedMeta strip NULs, raw <script>/<img onerror>, and javascript: links while preserving code spans (R6-M6).
+	// 7. SanitizeScrapedMarkdown & SanitizeScrapedMeta strip NULs, raw <script>/<img onerror>, and javascript: links
+	// while preserving code spans.
 	hostileMd := "# Title\x00\n\nSafe `<script>inCode()</script>` and [xss](javascript:alert(1)) plus <img src=x onerror=alert(1)>!\n\n```html\n<script>fenced()</script>\n```"
 	cleanMd := SanitizeScrapedMarkdown(hostileMd)
 	if strings.ContainsRune(cleanMd, 0) {
@@ -792,7 +793,6 @@ func TestDeclarativeParsingSearchAndRealManifestBranches(t *testing.T) {
 }
 
 func TestDeclarativeHelpersAndSyntheticTwinCoverage(t *testing.T) {
-	// Nil match Format
 	var nilMatch *DeclarativeTwinMatch
 	if doc, ok := nilMatch.Format("{}"); ok || doc != nil {
 		t.Fatal("nil DeclarativeTwinMatch.Format must return nil, false")
@@ -1662,7 +1662,7 @@ func TestEurLexCaseInsensitiveURIQueryParam(t *testing.T) {
 }
 
 func TestDeclarativeSSRFAndEscaping(t *testing.T) {
-	// R4-GO-1: isSafePublicHostnameGo parity with IsSafePublicHostname
+	// isSafePublicHostnameGo parity with IsSafePublicHostname
 	badHosts := []string{
 		"metadata.goog",
 		"127.0.0.1.localtest.me",
@@ -1692,7 +1692,7 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 		t.Fatal("R4-GO-1: expected legitimate multi-label public domain example.co.uk to still resolve")
 	}
 
-	// R4-GO-3b: SubsectionSubkeys (openfda) & plain-text SubsectionBodyVar must neutralize Markdown link/heading injection
+	// SubsectionSubkeys (openfda) & plain-text SubsectionBodyVar must neutralize Markdown link/heading injection
 	fdaTwin, okFda := ResolveDeclarativeTwin("https://api.fda.gov/drug/label.json?limit=1")
 	if !okFda || fdaTwin == nil {
 		t.Fatal("expected openfda twin")
@@ -1747,7 +1747,7 @@ func TestDeclarativeSSRFAndEscaping(t *testing.T) {
 		t.Fatalf("R4-GO-3b: discourse html_to_md SubsectionBodyVar lost legitimate link:\n%+v", discDoc)
 	}
 
-	// R4-GO-3c: BlockquoteTemplate (gitlab-forgejo) & MetaItalicTemplate (enterprise-ats jobvite)
+	// BlockquoteTemplate (gitlab-forgejo) & MetaItalicTemplate (enterprise-ats jobvite)
 	cbHTML := `<!doctype html><html><head><meta name="og:description" content="Repo desc [Phish](https://evil.com/cb)&#10;## Fake"></head><body><div class="markup"><p>Forgejo README content for testing blockquote escaping across multiple words.</p></div></body></html>`
 	cbDoc, okCb := ApplyDeclarativeHTMLExtractor(cbHTML, "https://codeberg.org/forgejo/forgejo", "", nil)
 	if !okCb || cbDoc == nil {
@@ -1866,7 +1866,7 @@ func TestPolicyDefaultsAurAndYelp(t *testing.T) {
 }
 
 func TestSetQueryParamsPreservesOrderWhenMatching(t *testing.T) {
-	// Bug A2: already-matching SetQueryParams (e.g. format=jsonv2 on Nominatim) MUST preserve original query ordering.
+	// already-matching SetQueryParams (e.g. format=jsonv2 on Nominatim) MUST preserve original query ordering.
 	orig := "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=jsonv2&limit=1"
 	m, ok := ResolveDeclarativeTwin(orig)
 	if !ok || m == nil {

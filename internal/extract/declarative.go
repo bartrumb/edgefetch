@@ -251,9 +251,9 @@ type DeclarativeTwinSpec struct {
 	AuthMode             string                        `json:"auth_mode,omitempty"`
 }
 
-// DeclarativeTwinCompanionSpec is a bounded text fetch whose body is spliced into the twin's JSON object as
-// IntoField before formatting. Its host must be one of the manifest's domains or an approved cross-domain twin
-// host (H7), like any twin host.
+// DeclarativeTwinCompanionSpec is a bounded text fetch whose body is spliced into the twin's JSON object as IntoField
+// before formatting. Its host must be one of the manifest's domains or an approved cross-domain twin host, like any
+// twin host.
 type DeclarativeTwinCompanionSpec struct {
 	FetchURL  string `json:"fetchUrl"`
 	IntoField string `json:"intoField"`
@@ -1058,7 +1058,7 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.zendesk.com":        true,
 	"*.giant-bicycles.com": true,
 	"*.liv-cycling.com":    true,
-	// Wave 3 B1 Category A
+	// Local government
 	"*.civicclerk.com":      true,
 	"*.primegov.com":        true,
 	"*.escribemeetings.com": true,
@@ -1070,14 +1070,14 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.opendata.arcgis.com": true,
 	"*.opendatasoft.com":    true,
 	"*.junar.com":           true,
-	// Wave 3 B1 Category B
+	// Education
 	"*.edlio.com":             true,
 	"*.apptegy.us":            true,
 	"*.sites.thrillshare.com": true,
 	"*.acalog.com":            true,
 	"*.coursedog.com":         true,
 	"*.instructure.com":       true,
-	// Wave 3 B1 Category C
+	// Public-sector and staffing jobs
 	"*.governmentjobs.com":   true,
 	"*.schooljobs.com":       true,
 	"*.bullhornstaffing.com": true,
@@ -1089,13 +1089,13 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.freshteam.com":        true,
 	"*.homerun.co":           true,
 	"*.healthcaresource.com": true,
-	// Wave 3 B2 Category E
+	// Associations and communities
 	"*.chambermaster.com": true,
 	"*.growthzoneapp.com": true,
 	"*.wildapricot.org":   true,
 	"*.memberclicks.net":  true,
 	"*.site-ym.com":       true,
-	// Wave 3 B2 Categories F/G/H
+	// Property, restaurants and investor relations
 	"*.appfolio.com":       true,
 	"*.managebuilding.com": true,
 	"*.propertyware.com":   true,
@@ -1109,16 +1109,16 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.q4web.com":          true,
 	"*.prowly.com":         true,
 	"*.prezly.com":         true,
-	// Wave 3 B2 Category I
+	// Store add-ons
 	"*.aftership.com": true,
 	"*.narvar.com":    true,
 	"*.gorgias.help":  true,
 	"*.reamaze.com":   true,
-	// Wave 3 B5 Category P
+	// Marketplaces
 	"*.craigslist.org":   true,
 	"*.gumroad.com":      true,
 	"*.lemonsqueezy.com": true,
-	// Wave 3 B6 Category R
+	// Music
 	"*.bandcamp.com": true,
 }
 
@@ -1584,7 +1584,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		return fmt.Errorf("manifest %q has unsupported dsl version %d (expected 1 or 2)", m.ID, m.DSL)
 	}
 
-	// A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec (P35), not the shorthand.
+	// A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec, not the shorthand.
 	sharedRouteSpec := manifestSharesRouteDSLV2(m)
 	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil || (m.DSLV2 != nil && !sharedRouteSpec) || m.Uses != "" || len(m.Params) > 0 || m.Justification != ""
 	if sharedRouteSpec {
@@ -1789,7 +1789,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			if hasDSLV2 && hasExtract {
 				return fmt.Errorf("manifest %q route %d cannot combine dslV2 with extract (mutual exclusion)", m.ID, i)
 			}
-			// An inherited shared spec (P35) is one definition: validate it once, not once per route.
+			// An inherited shared spec is one definition: validate it once, not once per route.
 			inherited := sharedRouteSpec && r.DSLV2 == m.DSLV2
 			if hasDSLV2 && !(inherited && sharedSpecChecked) {
 				sharedSpecChecked = sharedSpecChecked || inherited
@@ -1807,7 +1807,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	return nil
 }
 
-// CheckApprovedWildcardDomains verifies that every wildcard domain pattern in m is on the pinned M2 allowlist.
+// CheckApprovedWildcardDomains verifies that every wildcard domain pattern in m is on the pinned allowlist.
 func CheckApprovedWildcardDomains(m *DeclarativeAdapterManifest) error {
 	if m == nil {
 		return nil
@@ -1852,7 +1852,8 @@ func ParseDeclarativeYAMLManifest(raw []byte) (*DeclarativeAdapterManifest, erro
 
 // ValidateDeclarativeManifests enforces full compiler-equivalent security invariants across a manifest slice:
 // per-manifest schema/host/twin/catalog validation, approved wildcard allowlist, reserved core ATS domains,
-// exactOwners uniqueness + MatchesApprovedWildcard collision rejection, and same-registrable-domain twin.fetchUrl checks (H7).
+// exactOwners uniqueness + MatchesApprovedWildcard collision rejection, and same-registrable-domain twin.fetchUrl
+// checks.
 func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error {
 	for i := range manifests {
 		m := manifests[i]
@@ -1865,8 +1866,8 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 
 // ValidateDeclarativeManifestSetClaims enforces cross-manifest and host-claim invariants across a manifest slice
 // whose per-manifest schema/DSL rules were already validated via ParseDeclarativeManifest / validateManifestRulesGo:
-// unique manifest and twin IDs (M2), catalog.platform uniqueness (H7), reserved core ATS domains (M2), approved
-// wildcard allowlist + exact/wildcard overlap rejection (H7), and same-registrable-domain twin/companion fetchUrl checks (H7).
+// unique manifest and twin IDs, catalog.platform uniqueness, reserved core ATS domains, approved wildcard allowlist +
+// exact/wildcard overlap rejection, and same-registrable-domain twin/companion fetchUrl checks.
 func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest) error {
 	seenIDs := make(map[string]bool, len(manifests))
 	twinOwners := make(map[string]string, len(manifests))
@@ -5817,7 +5818,7 @@ func extractInertiaDataPageBytesGo(rawHTML string) ([]byte, bool) {
 
 func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
 	if ext.IcimsPortal {
-		// DSL v2 batch 39: jobs/icims twin routes share one pure-data dslV2 spec.
+		// jobs/icims twin routes share one pure-data dslV2 spec.
 		return FormatAdapterDSLV2Twin("icims", rawBody, m.origURL)
 	}
 	if ext.XML != nil {
@@ -5882,7 +5883,7 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 		return m.formatJSONBytesTwin(jsonBytes, ext)
 	}
 	if ext.TextMode == "html_document" {
-		// DSL v2 batch 37: migrated to pure-data `source.html.cleanPreset: "html_document"`; legacy mode name kept for packs.
+		// Migrated to pure-data `source.html.cleanPreset: "html_document"`; legacy mode name kept for packs.
 		return formatDSLV2TwinRouteGo(dsl.Spec{
 			Source: dsl.SourceSpec{
 				Kind: "html",
@@ -5900,7 +5901,7 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 
 	switch ext.TextMode {
 	case "kml_placemarks":
-		// DSL v2 batch 37: migrated to pure-data `source.xml.mode: tree` (`ancestorFields`) on `google-my-maps-kml`.
+		// Migrated to pure-data `source.xml.mode: tree` (`ancestorFields`) on `google-my-maps-kml`.
 		return formatAdapterDSLV2XMLRouteParams("google-my-maps-kml", []byte(rawBody), m.origURL, m.params)
 	case "yaml_frontmatter_card":
 		card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
@@ -5992,7 +5993,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return formatCommerceTwinGo(rawBytes, ext.CommerceMode, m.origURL, m.FetchURL)
 	}
 	if ext.JSONMode == "nuget_registration" {
-		// DSL v2 batch 37: migrated to pure-data dslV2 (`collections.stopWhere`) on `nuget-gallery`.
+		// Migrated to pure-data dslV2 (`collections.stopWhere`) on `nuget-gallery`.
 		return formatAdapterDSLV2CompanionJSONParams("nuget-gallery", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode == "paylocity_feed" {
@@ -6894,7 +6895,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 			continue
 		}
 
-		// Filter
 		if sec.Filter != nil {
 			flt := sec.Filter
 			filtered := rawArr[:0]
@@ -6954,7 +6954,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 			}
 		}
 
-		// DedupeBy
 		if sec.DedupeBy != nil {
 			dd := sec.DedupeBy
 			type mergedEntry struct {
@@ -7055,7 +7054,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 			rawArr = deduped
 		}
 
-		// SortBy
 		if sec.SortBy != nil {
 			sb := sec.SortBy
 			sort.SliceStable(rawArr, func(i, j int) bool {

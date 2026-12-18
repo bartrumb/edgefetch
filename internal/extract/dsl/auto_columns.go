@@ -45,10 +45,10 @@ const (
 	AutoColumnsFromHeaderRow = "headerRow"
 )
 
-// AutoColumnsOrderDocument (`autoColumns.order: document`, DSL v2 batch 18) keeps `from: firstRowKeys` keys in the
-// order the first row's object spells them in the source JSON instead of sorting them. The order is read from the
-// raw body with the same bounded token walk as `kvTable` key order (at most 500 keys, duplicates dropped). Rows that
-// cannot be traced to the raw body (a reordered or rebuilt row, a non-JSON source) keep the sorted order.
+// AutoColumnsOrderDocument (`autoColumns.order: document`) keeps `from: firstRowKeys` keys in the order the first
+// row's object spells them in the source JSON instead of sorting them. The order is read from the raw body with the
+// same bounded token walk as `kvTable` key order (at most 500 keys, duplicates dropped). Rows that cannot be traced
+// to the raw body (a reordered or rebuilt row, a non-JSON source) keep the sorted order.
 const AutoColumnsOrderDocument = "document"
 
 // AutoColumnsExclude drops candidate keys before they become columns or row-mode record fields.
@@ -79,8 +79,8 @@ type AutoColumnsRecordsSpec struct {
 	MaxFields int `json:"maxFields,omitempty"`
 	// MaxChars truncates each value (default 160).
 	MaxChars int `json:"maxChars,omitempty"`
-	// KeepEmpty (DSL v2 batch 18) emits a record for every rendered row, `{}` when no field has a value, so
-	// records[i] stays the i-th table row. Without it a row with no values emits no record.
+	// KeepEmpty emits a record for every rendered row, `{}` when no field has a value, so records[i] stays the i-th
+	// table row. Without it a row with no values emits no record.
 	KeepEmpty bool `json:"keepEmpty,omitempty"`
 	// KeepEmptyValues emits `rec[k] = ""` whenever key `k` exists on the row object even when its value is blank,
 	// while still omitting keys that are absent from the row (ragged 2D matrix parity).
@@ -98,7 +98,7 @@ type AutoColumnsSpec struct {
 	FirstN   int                 `json:"firstN,omitempty"`
 	Exclude  *AutoColumnsExclude `json:"exclude,omitempty"`
 	PinFirst []string            `json:"pinFirst,omitempty"`
-	// Order (DSL v2 batch 18): see AutoColumnsKeySource.Order.
+	// Order: see AutoColumnsKeySource.Order.
 	Order string `json:"order,omitempty"`
 
 	Fallback *AutoColumnsKeySource `json:"fallback,omitempty"`
@@ -116,8 +116,8 @@ type AutoColumnsSpec struct {
 	// HeaderFallback (P23, `from: headerRow` only) labels a column whose header cell is blank. `{n}` expands to
 	// the 1-based column number ("Col {n}" -> "Col 2"). Unset, the positional key (`col1`) is the label.
 	HeaderFallback string `json:"headerFallback,omitempty"`
-	// SkipEmptyRows (P23) drops a row whose rendered cells are all blank. A dropped row neither renders, nor
-	// emits a record, nor uses a `limit` slot.
+	// SkipEmptyRows drops a row whose rendered cells are all blank. A dropped row neither renders, nor emits a
+	// record, nor uses a `limit` slot.
 	SkipEmptyRows bool `json:"skipEmptyRows,omitempty"`
 
 	Records *AutoColumnsRecordsSpec `json:"records,omitempty"`
@@ -600,7 +600,7 @@ func resolveAutoColumnsWithTuple(ac *AutoColumnsSpec, rows []map[string]any, roo
 }
 
 // headerRowKeys returns the positional keys `col0`, `col1`, ... that the header row carries, in column order,
-// stopping at the first missing index and at maxCols (P23).
+// stopping at the first missing index and at maxCols.
 func headerRowKeys(header map[string]any, maxCols int) []string {
 	keys := make([]string, 0, minInt(len(header), maxCols))
 	for i := 0; i < maxCols; i++ {
@@ -613,8 +613,8 @@ func headerRowKeys(header map[string]any, maxCols int) []string {
 	return keys
 }
 
-// resolveAutoColumnsHeaderRow picks the columns of a `from: headerRow` section (P23): the header row's positional
-// keys, labelled by its cells. A blank header cell takes `headerFallback` ({n} = 1-based column) or the key.
+// resolveAutoColumnsHeaderRow picks the columns of a `from: headerRow` section: the header row's positional keys,
+// labelled by its cells. A blank header cell takes `headerFallback` ({n} = 1-based column) or the key.
 func resolveAutoColumnsHeaderRow(ac *AutoColumnsSpec, header map[string]any) autoColumnsTable {
 	if header == nil {
 		return autoColumnsTable{}

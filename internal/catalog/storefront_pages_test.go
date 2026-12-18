@@ -483,7 +483,7 @@ func TestMarkdownLinkInjectionPrevention(t *testing.T) {
 }
 
 func TestStorefrontEmptyAndVariantContracts(t *testing.T) {
-	// 1. F02.T2.2: Shopify empty products: [] pre-fetch twin fails open, while direct .json returns empty message.
+	// 1. Shopify empty products: [] pre-fetch twin fails open, while direct .json returns empty message.
 	emptyTwin := FormatShopifyProductsFeedTwin(
 		`{"products":[]}`,
 		"https://sh-t2-2.myshopify.com/collections/empty-col",
@@ -500,7 +500,7 @@ func TestStorefrontEmptyAndVariantContracts(t *testing.T) {
 		t.Fatalf("expected direct .json feed to emit empty-page message, got %+v", directEmpty)
 	}
 
-	// 2. F10.2: BigCommerce Stencil [data-product-option-change] with plain <label> + Cornerstone nested guard + swatches
+	// 2. BigCommerce Stencil [data-product-option-change] with plain <label> + Cornerstone nested guard + swatches
 	bcOptChangeHTML := `<html><head><script>window.BCData = {"product_attributes":{"sku":"BC-101","price":{"without_tax":{"value":49.99,"currency":"USD"}}}};</script></head><body>
 		<h1 class="productView-title">Trailblazer Kit</h1>
 		<form data-cart-item-add>
@@ -548,7 +548,7 @@ func TestStorefrontEmptyAndVariantContracts(t *testing.T) {
 		t.Fatalf("expected swatch title fallback, got %+v", bcNestedRes.Records[0].Options[1].Values)
 	}
 
-	// 3. F11.4 & F11.T2.4: SFCC availability.inStock / ats / messages
+	// 3. SFCC availability.inStock / ats / messages
 	sfccInStock := FormatSFCCProductVariationJSON(
 		`{"product":{"id":"44751-54-BLK","productName":"Domane SL 6","price":{"sales":{"value":4699.99,"currency":"USD"}},"availability":{"inStock":true,"ats":7,"messages":["In Stock"]}}}`,
 		"https://bikes3.example.com/on/demandware.store/Sites-Bike-Site/en_US/Product-Variation?pid=44751-54-BLK",
@@ -577,7 +577,7 @@ func TestStorefrontEmptyAndVariantContracts(t *testing.T) {
 		t.Fatalf("expected SFCC 'Not in stock' message -> false, got %+v", sfccMsgNeg)
 	}
 
-	// 4. F12.1, F12.2, F12.T2.2: Magento 2 index-less options[].products[] + currencyFormat + ResolveMagento2RenderInfoTwinURL fallback
+	// 4. Magento 2 index-less options[].products[] + currencyFormat + ResolveMagento2RenderInfoTwinURL fallback
 	magIndexlessHTML := `<html><body>
 		<h1>Magura MT7 Pro Disc Brake</h1>
 		<div data-role="swatch-options"></div>

@@ -1625,10 +1625,11 @@ func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMe
 			!tabTainted && !frameUntrusted && !netTainted && !isPingOrBeacon && chainOK &&
 			hasPositiveSameOriginProof(paused.Request.Headers, initOrigin)
 		if baseAllow && (s.stepRotated || len(s.staleStepDocURLs) > 0) && reqLoader == "" {
-			// EF-BLIND-01 / EF-BLIND-01-R1: After any step rotation (`s.stepRotated`, including same-URL re-navigation),
-			// neither `Origin:` nor caller-JS-controllable `Referer:` (`RequestInit.referrer` or `referrerPolicy: "origin"` to `/`)
-			// can distinguish the newly committed document from an unloading prior document's `pagehide` `keepalive` fetch before
-			// `Network.requestWillBeSent` arrives. Always defer briefly off the CDP read loop until unforgeable `loaderId` arrives!
+			// After any step rotation (`s.stepRotated`, including same-URL re-navigation), neither
+			// `Origin:` nor caller-JS-controllable `Referer:` (`RequestInit.referrer` or `referrerPolicy: "origin"`
+			// to `/`) can distinguish the newly committed document from an unloading prior document's `pagehide`
+			// `keepalive` fetch before `Network.requestWillBeSent` arrives. Always defer briefly off the CDP read
+			// loop until unforgeable `loaderId` arrives!
 			needsAsyncLoaderProof = true
 			allowInject = false
 		} else {
@@ -4301,7 +4302,7 @@ func (h *jsonResponseHarvester) handleEvent(ev cdpEvent) {
 			h.rejectRequest(rw.RequestID)
 			return
 		}
-		// Reject any redirect hop with missing initial candidate or any cross-origin redirect hop permanently (`HIGH-2`).
+		// Reject any redirect hop with missing initial candidate or any cross-origin redirect hop permanently.
 		if rw.RedirectResponse != nil {
 			prev, exists := h.candidates[rw.RequestID]
 			if !exists {
@@ -4356,7 +4357,7 @@ func (h *jsonResponseHarvester) handleEvent(ev cdpEvent) {
 			delete(h.candidates, rr.RequestID)
 			return
 		}
-		// Never resurrect or synthesize a candidate on `responseReceived` without a vetted `requestWillBeSent` (`HIGH-2`).
+		// Never resurrect or synthesize a candidate on `responseReceived` without a vetted `requestWillBeSent`.
 		cand, exists := h.candidates[rr.RequestID]
 		if !exists {
 			h.rejectRequest(rr.RequestID)
@@ -4611,7 +4612,7 @@ func (r *Renderer) harvestSameOriginJSONBodies(
 		if strings.TrimSpace(cand.reqURL) == "" || canonicalURLOrigin(cand.reqURL) != committedOrigin {
 			continue
 		}
-		// Require non-empty main-frame documentURL matching committedOrigin (`HIGH-2`).
+		// Require non-empty main-frame documentURL matching committedOrigin.
 		if strings.TrimSpace(cand.documentURL) == "" || canonicalURLOrigin(cand.documentURL) != committedOrigin {
 			continue
 		}
@@ -4627,7 +4628,7 @@ func (r *Renderer) harvestSameOriginJSONBodies(
 		if r.allow != nil && r.allow(parsedU) != nil {
 			continue
 		}
-		// Enforce `robots.txt` politeness on every harvested XHR/Fetch JSON endpoint (`MEDIUM-1`).
+		// Enforce `robots.txt` politeness on every harvested XHR/Fetch JSON endpoint.
 		if r.CheckRobots != nil && r.CheckRobots(bctx, parsedU.String()) != nil {
 			continue
 		}
@@ -4708,7 +4709,7 @@ func (r *Renderer) harvestSameOriginJSONBodies(
 func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (htmlStr, finalURL string, err error) {
 	// Serialize full DOM including open Web Component shadowRoot trees while pruning computed-hidden <body> subtrees
 	// (display:none, visibility:hidden, aria-hidden="true", hidden, and zero-opacity pointer-events:none overlays),
-	// preserving <head>, JSON-LD / framework state <script> blocks, <details> disclosures, and challenge markers (`MEDIUM-2`).
+	// preserving <head>, JSON-LD / framework state <script> blocks, <details> disclosures, and challenge markers.
 	expr := `(() => {
 		const docElGetter = Object.getOwnPropertyDescriptor(Document.prototype, "documentElement")?.get;
 		const root = docElGetter ? docElGetter.call(document) : document.documentElement;
@@ -5031,7 +5032,7 @@ func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bo
 		"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
 		profileFlag,
 	)
-	// R6 Zero-TCP Pipe Transport: Use inherited OS pipes (FD 3 / FD 4) on Linux, macOS, and Windows so neither Go nor
+	// Pipe transport without TCP: use inherited OS pipes (FD 3 / FD 4) on Linux, macOS, and Windows so neither Go nor
 	// Chromium ever opens a listening TCP DevTools socket (eliminating loopback /json/version and bridge races).
 	args = append(args, "--remote-debugging-pipe")
 	if runtime.GOOS == "linux" {

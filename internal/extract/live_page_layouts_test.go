@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// A home page or product list names the sizes of many products. The v2.8.58 live check found them reported as the specs
+// A home page or product list names the sizes of many products. A live check found them reported as the specs
 // of a single product called "Products".
 func TestListsAreNotProducts(t *testing.T) {
 	brake := `<html><head><title>Disc brakes</title></head><body><main><h1>Products</h1><p>4-piston and 2-piston calipers for 180 mm, 203 mm and 220 mm rotors, all running on mineral oil for long descents and wet days.</p></main></body></html>`

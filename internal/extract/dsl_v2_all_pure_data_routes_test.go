@@ -99,7 +99,7 @@ func twinRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeRouteSp
 		}
 		routes = append(routes, r)
 	}
-	// P35: a route that sets none of extract / dslV2 / uses runs the manifest's shared dslV2, as adapterinv counts it.
+	// a route that sets none of extract / dslV2 / uses runs the manifest's shared dslV2, as adapterinv counts it.
 	// resolveSharedRouteDSLV2 copies the routes slice before writing, so m (decoded from compiled.json) is unchanged.
 	resolved := *m
 	resolveSharedRouteDSLV2(&resolved)
@@ -285,7 +285,7 @@ var dslV2RoutesWithoutRecordedPayload = map[string]string{
 	"twin:fred":               "excluded from the Phase 1 fixture pass (owned by another workstream)",
 	"twin:ncua-credit-unions": "robots.txt disallows /CreditUnionDetails and /api",
 	"twin:market-quotes-pack": "remaining routes (polygon, tiingo) require API keys",
-	// Companion no-op HTML routes (DSL v2 batch 3): they never emit by design, so no payload can be positive.
+	// Companion no-op HTML routes: they never emit by design, so no payload can be positive.
 	// TestDSLV2CompanionNoOpHTMLRoutes covers them instead.
 	"html:aem":                  companionNoOpReason,
 	"html:algolia":              companionNoOpReason,

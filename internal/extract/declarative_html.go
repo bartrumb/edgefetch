@@ -1455,10 +1455,6 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 	}
 }
 
-// ── Mode 5, 6, 7: Gist, StackExchange HTML, Reddit Shreddit ─────────────────────────────────────
-
-// ── Mode 9 & 10: Shopify & WooCommerce Product HTML (`commerce-engine.ts` 1:1) ──────────────────
-
 // ── Mode 1: Declarative DOM Route (`runDomHtmlRoute` 1:1) ───────────────────────────────────────
 
 func formatDomRawDeclHTML(raw any, spec DeclarativeHTMLVarSpec) string {
@@ -2672,7 +2668,7 @@ func applyDeclarativeHTMLExtractorLazy(
 	// whose twin fetch can fail and fall back to the HTML page), so the unmatched-host universal sweep is skipped.
 	// Universal engines that declare the host themselves (shopify `*.myshopify.com`, bigcommerce `ascolour.com`,
 	// sap-rmk-jibe `jobs.*.com`) were already pushed by the host match above and still run in their declared order.
-	// Detect-only adapters are non-universal, so this subsumes the narrower detect-only guard (#195 ncaa-espn).
+	// Detect-only adapters are non-universal, so this subsumes the narrower detect-only guard (ncaa-espn).
 	explicitOwnerHost := false
 	push := func(a *DeclarativeAdapterManifest) {
 		if !a.UniversalEngine || a.AuthMode == "detect-only" {

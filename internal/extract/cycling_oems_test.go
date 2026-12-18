@@ -77,7 +77,7 @@ func TestCyclingOEMsManifestsAndDisjointness(t *testing.T) {
 		byID[spec.id] = m
 	}
 
-	// #356 must NEVER claim ul.com / www.ul.com (owned by cpsc-ebike-battery.yaml).
+	// must NEVER claim ul.com / www.ul.com (owned by cpsc-ebike-battery.yaml).
 	for _, d := range byID["ul-product-iq"].Domains {
 		ld := strings.ToLower(strings.TrimSpace(d))
 		if ld == "ul.com" || ld == "www.ul.com" {
@@ -85,7 +85,7 @@ func TestCyclingOEMsManifestsAndDisjointness(t *testing.T) {
 		}
 	}
 
-	// Verify strict disjointness of #350-#357 against existing cycling & law manifests.
+	// Verify strict disjointness of against existing cycling & law manifests.
 	for _, existingID := range []string{"ebike-state-laws", "cpsc-ebike-battery", "cornell-lii", "state-legislatures", "specialized", "bike-index"} {
 		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
@@ -103,7 +103,7 @@ func TestCyclingOEMsManifestsAndDisjointness(t *testing.T) {
 		}
 	}
 
-	// #358 cpsc-ebike-incidents path/query-disjointness with cpsc-recalls.yaml.
+	// cpsc-ebike-incidents path/query-disjointness with cpsc-recalls.yaml.
 	rawRecalls, err := os.ReadFile(resolveManifestPath("cpsc-recalls"))
 	if err != nil {
 		t.Fatalf("read cpsc-recalls.yaml: %v", err)
@@ -158,14 +158,14 @@ func TestCyclingOEMsModesAndExtractors(t *testing.T) {
 		}
 	}
 
-	// #353 Yeti __NUXT_DATA__ & window.__NUXT__ hydration extraction
+	// Yeti __NUXT_DATA__ & window.__NUXT__ hydration extraction
 	yetiNuxt := `<!doctype html><html><head><title>Yeti Cycles SB140 | 140mm All-Mountain Bike</title><meta name="description" content="Yeti SB140 trail bike."></head><body><main><p>C2 90 $5,000.00 SRAM 90</p></main><script>window.__NUXT__=(function(){return {reach:480,stack:622,headTubeAngle:65.4,seatTubeAngle:77.5,chainstay:437,wheelbase:1239};})();</script></body></html>`
 	yRes := CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiNuxt, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
 	if yRes == nil || !strings.Contains(yRes.Markdown, "480") || !strings.Contains(yRes.Markdown, "1239") {
 		t.Fatalf("Yeti __NUXT__ extraction failed: %+v", yRes)
 	}
 
-	// #354 GeometryGeeks (skipping <noscript> and .compare-select-bar) + 99spokes __NEXT_DATA__
+	// GeometryGeeks (skipping <noscript> and .compare-select-bar) + 99spokes __NEXT_DATA__
 	ggHTML := `<!doctype html><html><head><title>Geometry Details: Specialized Stumpjumper EVO 2021</title></head><body><h1>Specialized Stumpjumper EVO 2021</h1><table class="table bike-geometry-table"><thead><tr><th>&nbsp;</th><th><strong>S3</strong></th><th><strong>S4</strong></th></tr><noscript><tr><th colspan="3">To view geometry data you must use a web browser</th></tr></noscript></thead><tbody><tr class="compare-select-bar"><td><strong>Add to Compare</strong></td><td></td><td></td></tr><tr><td>Reach</td><td>448</td><td>475</td></tr><tr><td>Stack</td><td>620</td><td>629</td></tr><tr><td>Head Angle</td><td>64.5</td><td>64.5</td></tr><tr><td>Chainstay</td><td>438</td><td>443</td></tr><tr><td>Wheelbase</td><td>1218</td><td>1253</td></tr></tbody></table></body></html>`
 	ggRes := CyclingOEMsRunHTML("geometrygeeks_99spokes_html", ggHTML, "https://geometrygeeks.bike/bike/specialized-stumpjumper-evo-2021/", "geometrygeeks-99spokes")
 	if ggRes == nil || !strings.Contains(ggRes.Markdown, "448") || !strings.Contains(ggRes.Markdown, "1253") || strings.Contains(ggRes.Markdown, "Add to Compare") || strings.Contains(ggRes.Markdown, "must use a web browser") {
@@ -178,7 +178,7 @@ func TestCyclingOEMsModesAndExtractors(t *testing.T) {
 		t.Fatalf("99spokes __NEXT_DATA__ extraction failed: %+v", spRes)
 	}
 
-	// #354 negative WAF / empty __next checks
+	// negative WAF / empty __next checks
 	for _, neg := range []struct {
 		name string
 		html string
@@ -193,7 +193,7 @@ func TestCyclingOEMsModesAndExtractors(t *testing.T) {
 		}
 	}
 
-	// #356 UL Product iQ negative WAF & CNAME checks
+	// UL Product iQ negative WAF & CNAME checks
 	for _, neg := range []string{
 		`<html><head><title>Warning: Blocked - UL Prospector</title></head><body><h1>Access Denied</h1></body></html>`,
 		`<html><head><title>CNAME Cross-User Banned | Cloudflare</title></head><body><p>Error 1014</p></body></html>`,
@@ -203,7 +203,7 @@ func TestCyclingOEMsModesAndExtractors(t *testing.T) {
 		}
 	}
 
-	// #358 SaferProducts bounded JSON (> 25 records truncated cleanly) & PublicSearch HTML shell rejection
+	// SaferProducts bounded JSON (> 25 records truncated cleanly) & PublicSearch HTML shell rejection
 	var items []map[string]any
 	for i := 1; i <= 30; i++ {
 		items = append(items, map[string]any{
@@ -429,7 +429,7 @@ func TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *testing
 		}
 	}
 
-	// #358 cpsc-ebike-incidents multi-word (%20) ProductType & ProductDescription
+	// cpsc-ebike-incidents multi-word (%20) ProductType & ProductDescription
 	rawInc, err := os.ReadFile(resolveManifestPath("cpsc-ebike-incidents"))
 	if err != nil {
 		t.Fatalf("read cpsc-ebike-incidents.yaml: %v", err)

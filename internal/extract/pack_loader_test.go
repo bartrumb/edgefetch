@@ -646,7 +646,7 @@ func TestMatchCaptureGuardRejectsSilentHostHijackAndAllowsApproved(t *testing.T)
 	_, baseBundle := loadEmbeddedBundleForPackTest(t)
 
 	// Simulate moving `rubygems.org` + `www.rubygems.org` from `rubygems` to a renamed adapter `rubygems-v2`
-	// while keeping `rubygems` on a secondary domain `legacy-gems.example.org` so M2 exactOwners stays valid.
+	// while keeping `rubygems` on a secondary domain `legacy-gems.example.org` so exactOwners stays valid.
 	var mutated []DeclarativeAdapterManifest
 	var rubygemsClone *DeclarativeAdapterManifest
 	b, _ := json.Marshal(baseBundle.Manifests)

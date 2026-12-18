@@ -9,7 +9,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// Shared lazy guard & utility regex bank for wave*.go and round2_*.go (Phase 1.4).
+// Shared lazy guard & utility regex bank of the legacy mode dispatchers.
 // CRITICAL: commonRxGenericTitle contains ONLY universal empty-shell titles.
 // Never add bare brand, domain, or portal names here; pass per-wave/adapter titles
 // via negativeTitleOpts.ExtraGenericTitles.
@@ -69,7 +69,7 @@ func hasEmptyRootDivShell(rawHTML, probeLower string, includeMainContent bool) b
 }
 
 // runCompanionNoOpHTML is the canonical shared HTML no-op stub for companion-only
-// manifests that must never preempt commerce/content HTML extractors or Tier 1A/1B fallbacks.
+// manifests that must never preempt commerce/content HTML extractors or the generic fallbacks.
 func runCompanionNoOpHTML() *DeclarativePostFetchResult {
 	return nil
 }
@@ -264,7 +264,7 @@ func commonFindISODateInText(s string, includeTime bool) string {
 
 type negativeURLOpts struct {
 	DisableDefaultURLCheck bool
-	SkipDefault404AndMaint bool // e.g. wave2c_health_transport only checks path suffixes /404, /404.html, /error*
+	SkipDefault404AndMaint bool // e.g. health_transport only checks path suffixes /404, /404.html, /error*
 	RejectError1           bool
 	Reject404Dot           bool
 	RejectPageNotFound     bool
@@ -625,8 +625,8 @@ type negativeShellOpts struct {
 	AllowEmptyRawHTML       bool
 	RequireAngleBracket     bool
 	GateChallengePlatform   bool // only reject challenge-platform / cf-turnstile when small & !hasRealBodyMarkers
-	GateTurnstileBodyMaxB   int  // e.g. 32768 for wave2d_dev (default 16384 when GateChallengePlatform is true)
-	GatePermissionOnDOM     bool // wave2b_help_centers visible permission check
+	GateTurnstileBodyMaxB   int  // e.g. 32768 for dev (default 16384 when GateChallengePlatform is true)
+	GatePermissionOnDOM     bool // help_centers visible permission check
 	CheckOGURL404           bool
 	CheckH1Negative         bool
 	CheckLoginTitleMaxBytes int
@@ -869,20 +869,20 @@ func commonHasNegativeShell(mode, rawHTML, preProbeLower, baseURL string, opts *
 // ── Shared JSON Error-Envelope Guard ─────────────────────────────────────────────
 
 type jsonErrorOpts struct {
-	AllowNilMap              bool // wave3_jobs_public returns false on nil map
-	CaseInsensitiveKeys      bool // wave3_jobs_public case-insensitive key lookup
-	IgnoreErrorsWhenDataPres bool // wave3_social_creator: ignore error/errors when data or items is non-nil
-	AllowNumericSuccessZero  bool // wave3_media_lyrics: success == 0 or status == false/"false"
-	CheckStatusCodeSmallSet  bool // wave3_media_lyrics: TMDB status_code in {6,7,34}
-	CheckGRPCErrorCodes      bool // wave2d_dev: integer code in {3,5,7,16} with non-empty message
-	CheckDevCode100          bool // wave3_dev_infra: code >= 100 when error != nil
-	CheckFCCErrorsSubErr     bool // wave3_regulators: Errors map only fails if Errors["Err"] is non-empty
-	CheckMetaResponseCode    bool // wave2b_search_reviews_locators: meta.responseCode >= 400
-	CheckDataStatus          bool // wave2d_dev / wave2d_media_video: data.status >= 400
+	AllowNilMap              bool // jobs_public returns false on nil map
+	CaseInsensitiveKeys      bool // jobs_public case-insensitive key lookup
+	IgnoreErrorsWhenDataPres bool // social_creator: ignore error/errors when data or items is non-nil
+	AllowNumericSuccessZero  bool // media_lyrics: success == 0 or status == false/"false"
+	CheckStatusCodeSmallSet  bool // media_lyrics: TMDB status_code in {6,7,34}
+	CheckGRPCErrorCodes      bool // dev: integer code in {3,5,7,16} with non-empty message
+	CheckDevCode100          bool // dev_infra: code >= 100 when error != nil
+	CheckFCCErrorsSubErr     bool // regulators: Errors map only fails if Errors["Err"] is non-empty
+	CheckMetaResponseCode    bool // search_reviews_locators: meta.responseCode >= 400
+	CheckDataStatus          bool // dev / media_video: data.status >= 400
 	CheckTypeError           bool // type == "error"
 	CheckStatusFailWords     bool // status in {"error","err","fail","failed","not_found","permission_denied","unauthenticated","notauthenticated","unauthorized","not_authorized","invalid_argument","forbidden"}
-	CheckTitleNeg            bool // wave2d_local: title matches negative title
-	CheckUnboundedDetail     bool // wave2c_ip_archives: any non-empty detail string
+	CheckTitleNeg            bool // local: title matches negative title
+	CheckUnboundedDetail     bool // ip_archives: any non-empty detail string
 	CheckMessageMaxKeys      int  // if > 0 (or -1 for unbounded), inspect message/detail for error substrings when len(obj) <= maxKeys
 	ExtraErrorKeys           []string
 	ExtraPresenceErrorKeys   []string // e.g. "quandl_error", "Error Message", "messageNumber"
@@ -1398,12 +1398,12 @@ type finalizeDocOpts struct {
 	MaxBodyChars              int
 	MaxLinks                  int
 	SanitizeScrapedMD         bool // use SanitizeScrapedMeta + SanitizeScrapedMarkdown + SanitizeSchemaHTTPSURL link dedupe
-	SanitizeScrapedBeforeDecl bool // wave2d_sports_misc: run SanitizeScrapedMarkdown before sanitizeDeclarativeFormattedDocGo
+	SanitizeScrapedBeforeDecl bool // sports_misc: run SanitizeScrapedMarkdown before sanitizeDeclarativeFormattedDocGo
 	EscapeRawHTML             bool // run escapeDangerousRawHTMLOutsideFencesDeclGo before SanitizeScrapedMarkdown
 	PublishedMeta             bool // sanitize PublishedTime with SanitizeScrapedMeta instead of SanitizeSchemaPlainField(..., 64)
-	PlainFieldsOnly           bool // wave3_gtin_identity: SanitizeSchemaPlainField on meta fields + cap Records/Links
-	SetReturnedTotal          bool // wave3_gov / wave3_regulators: set Returned & Total when len(Records) > 0
-	SocialStyle               bool // wave3_social_creator: set Truncated without NextCursor & set Returned when > 0
+	PlainFieldsOnly           bool // gtin_identity: SanitizeSchemaPlainField on meta fields + cap Records/Links
+	SetReturnedTotal          bool // gov / regulators: set Returned & Total when len(Records) > 0
+	SocialStyle               bool // social_creator: set Truncated without NextCursor & set Returned when > 0
 	KeepOnEmptyMD             bool // return doc even if sanitizeDeclarativeFormattedDocGo reports empty Markdown
 }
 

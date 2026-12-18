@@ -51,7 +51,7 @@ func TestUpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", vErr)
 	}
 
-	// Verify specific Rule 1 / Domain Coordination / Politeness invariants for all 7 upgraded manifests
+	// Verify the domain and politeness rules for all 7 upgraded manifests
 	costco := byID["costco-sams-club"]
 	if costco == nil || costco.AuthMode != "html" || costco.MinIntervalMs < 3000 || costco.MaxConcurrent != 1 || !costco.StrictRobots {
 		t.Fatalf("costco-sams-club policy mismatch: %+v", costco)
@@ -202,13 +202,13 @@ func TestUpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 		t.Fatalf("login-gated PACER classified as %q (%s), want login_wall", csLogin.State, csLogin.Reason)
 	}
 
-	// M7: Public pacer.uscourts.gov Drupal page with header nav link to csologin/login.jsf must extract cleanly
+	// Public pacer.uscourts.gov Drupal page with header nav link to csologin/login.jsf must extract cleanly
 	pacerHeaderNavHTML := `<!doctype html><html><head><title>Find a Case | PACER</title></head><body><header><nav><a href="https://pacer.login.uscourts.gov/csologin/login.jsf">Log in</a></nav></header><main><h1>Find a Case</h1><p>Use the PACER Case Locator to search federal appellate, district, and bankruptcy court dockets nationwide.</p></main></body></html>`
 	if got := ApplyAdapterDSLV2HTML("pacer-case-locator", pacerHeaderNavHTML, "https://pacer.uscourts.gov/find-case"); got == nil || !strings.Contains(got.Markdown, "Find a Case") {
 		t.Fatalf("pacer-case-locator must ignore csologin/login.jsf in header nav: %+v", got)
 	}
 
-	// M7: txcourts.gov >= 16 KB Umbraco court page with passive challenge-platform script must extract cleanly
+	// txcourts.gov >= 16 KB Umbraco court page with passive challenge-platform script must extract cleanly
 	txCourtsHTML := `<!doctype html><html><head><title>Orders &amp; Opinions | Texas Judicial Branch</title><script src="/cdn-cgi/challenge-platform/h/b/scripts/jsd/main.js"></script></head><body><main><div id="content"><h1>Orders &amp; Opinions</h1><p>` + strings.Repeat("The Supreme Court of Texas issued orders and opinions on pending appellate dockets today. ", 200) + `</p></div></main></body></html>`
 	resTX := ApplyAdapterDSLV2HTML("state-court-portals", txCourtsHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
 	if resTX == nil {

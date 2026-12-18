@@ -38,9 +38,9 @@ func IsHealthTransportTextMode(mode string) bool {
 	}
 }
 
-// healthTransportDSLV2HTMLModes maps every Group A HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute
-// (DSL v2 batches 9 & 41). The names stay valid so packs and older manifests that still say `uses: legacy/<mode>`
-// keep loading and produce the adapter route's output.
+// healthTransportDSLV2HTMLModes maps every HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute. The names
+// stay valid so packs and older manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter
+// route's output.
 var healthTransportDSLV2HTMLModes = map[string]string{
 	"nppes_npi_html":     "nppes-npi",
 	"cms_data_html":      "cms-data",

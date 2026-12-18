@@ -9,9 +9,9 @@ const (
 	scholarlyMaxJSONBytes = maxSiteJSONBytes
 )
 
-// scholarlyDSLV2HTMLModes maps every Category L Research & Scholarly HTML mode migrated to its adapter's
-// `mode: dsl_v2` htmlRoute (DSL v2 batch 43). Keeping the mode names registered allows signed packs and older
-// manifests using `uses: legacy/<mode>` to validate and run identically.
+// scholarlyDSLV2HTMLModes maps every Research & Scholarly HTML mode migrated to its adapter's `mode: dsl_v2`
+// htmlRoute. Keeping the mode names registered allows signed packs and older manifests using `uses: legacy/<mode>` to
+// validate and run identically.
 var scholarlyDSLV2HTMLModes = map[string]string{
 	"semantic_scholar_html":   "semantic-scholar",
 	"unpaywall_html":          "unpaywall",
@@ -32,36 +32,36 @@ func registerBuiltinHTMLModesScholarly() {
 	RegisterScholarlyHTMLModes()
 }
 
-// RegisterScholarlyHTMLModes registers all Category L Research & Scholarly legacy HTML mode dispatchers.
+// RegisterScholarlyHTMLModes registers all Research & Scholarly legacy HTML mode dispatchers.
 func RegisterScholarlyHTMLModes() {
 	registerDSLV2DispatchHTMLModes(scholarlyDSLV2HTMLModes)
 }
 
-// IsScholarlyJSONMode reports whether mode is one of the Category L JSON formatters (#301-#313).
+// IsScholarlyJSONMode reports whether mode is one of the research and scholarly JSON formatters.
 func IsScholarlyJSONMode(mode string) bool {
 	switch mode {
 	case "semantic_scholar_json",
 		"unpaywall_json",
 		"core_ac_json",
-		"orcid_json", // runs the orcid adapter's dslV2 route (DSL v2 batch 17)
+		"orcid_json", // runs the orcid adapter's dslV2 route
 		"ror_json",
 		"nasa_ads_json",
 		"nih_reporter_json",
 		"nsf_awards_json", // runs the nsf-awards adapter's dslV2 route (PRIMITIVES-RFC P3)
 		"doe_osti_json",
-		"research_repo_pack_json": // runs the research-repo-pack adapter's shared dslV2 spec (DSL v2 batch 20)
+		"research_repo_pack_json": // runs the research-repo-pack adapter's shared dslV2 spec
 		return true
 	default:
 		return false
 	}
 }
 
-// IsScholarlyTextMode reports whether mode is a Category L text/XML formatter (`dblp_xml`).
+// IsScholarlyTextMode reports whether mode is a research and scholarly text/XML formatter (`dblp_xml`).
 func IsScholarlyTextMode(mode string) bool {
 	return mode == "dblp_xml"
 }
 
-// FormatScholarlyJSONDoc formats a Category L JSON twin payload into DeclarativeFormattedDoc.
+// FormatScholarlyJSONDoc formats a research and scholarly JSON twin payload into DeclarativeFormattedDoc.
 func FormatScholarlyJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsScholarlyJSONMode(mode) || len(raw) == 0 || len(raw) > scholarlyMaxJSONBytes {
 		return nil, false
@@ -76,17 +76,17 @@ func FormatScholarlyJSONDoc(mode string, raw []byte, params map[string]string, o
 		return formatAdapterDSLV2CompanionJSON("nsf-awards", trimmed, origURL)
 	}
 	if mode == "orcid_json" {
-		// Migrated to the orcid adapter's dslV2 spec (DSL v2 batch 17); the mode name stays for packs and manifests
-		// that still say `uses: legacy/orcid_json`.
+		// Migrated to the orcid adapter's dslV2 spec; the mode name stays for packs and manifests that still say
+		// `uses: legacy/orcid_json`.
 		return formatAdapterDSLV2CompanionJSON("orcid", trimmed, origURL)
 	}
 	if mode == "research_repo_pack_json" {
-		// Migrated to the research-repo-pack adapter's shared dslV2 spec (DSL v2 batch 20); the mode name stays for
-		// packs and manifests that still say `uses: legacy/research_repo_pack_json`.
+		// Migrated to the research-repo-pack adapter's shared dslV2 spec; the mode name stays for packs and manifests
+		// that still say `uses: legacy/research_repo_pack_json`.
 		return formatAdapterDSLV2CompanionJSON("research-repo-pack", trimmed, origURL)
 	}
-	// DSL v2 batches 33-34: all remaining scholarly JSON twin modes run their adapters' shared pure-data dslV2
-	// specs; keep the legacy mode names compiled in so signed packs and older manifests keep validating.
+	// All remaining scholarly JSON twin modes run their adapters' shared pure-data dslV2 specs; keep the legacy mode
+	// names compiled in so signed packs and older manifests keep validating.
 	switch mode {
 	case "semantic_scholar_json":
 		return formatAdapterDSLV2CompanionJSON("semantic-scholar", trimmed, origURL)
@@ -106,7 +106,7 @@ func FormatScholarlyJSONDoc(mode string, raw []byte, params map[string]string, o
 	return nil, false
 }
 
-// FormatScholarlyTextDoc formats a Category L text/XML twin payload (`dblp_xml`).
+// FormatScholarlyTextDoc formats a research and scholarly text/XML twin payload (`dblp_xml`).
 func FormatScholarlyTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsScholarlyTextMode(mode) || len(rawBody) == 0 {
 		return nil, false

@@ -32,7 +32,7 @@ var canonicalIDToLegacyStem = map[string]string{
 
 // resolveManifestPath locates an adapter manifest across the unified
 // `internal/extract/adapters/<category>/<id>/adapter.yaml` layout first and
-// falls back to `internal/extract/manifests/<slug>.yaml` during Phase 1.5 coexistence.
+// falls back to `internal/extract/manifests/<slug>.yaml` where it still exists.
 func resolveManifestPath(slug string) string {
 	clean := strings.TrimSpace(slug)
 	clean = strings.TrimSuffix(strings.TrimSuffix(clean, ".yaml"), ".yml")

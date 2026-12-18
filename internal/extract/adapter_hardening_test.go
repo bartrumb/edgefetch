@@ -181,7 +181,6 @@ func TestLocaleAnyOfBummAndTqAndGiantWildcardAndNfpa(t *testing.T) {
 		t.Fatalf("expected bumm-de /products/detail/* extraction, got id=%q", bumm2.ExtractorID)
 	}
 
-	// tq-ebike /en/products/hpr50
 	tqDoc := ExtractHTMLDocumentFull(`<html><body><main><h1>HPR50 Drive Unit</h1><table><tr><th>Torque</th><td>50 Nm</td></tr></table></main></body></html>`, FullExtractOptions{
 		BaseURL:         "https://www.tq-ebike.com/en/products/hpr50",
 		OnlyMainContent: true,
@@ -206,7 +205,6 @@ func TestLocaleAnyOfBummAndTqAndGiantWildcardAndNfpa(t *testing.T) {
 		t.Fatal("giant /shop/* must not match giant-liv-bikes")
 	}
 
-	// nfpa Sitecore JSS __NEXT_DATA__
 	nfpaHTML := `<!doctype html><html><head><title>NFPA 70</title></head><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"layoutData":{"sitecore":{"route":{"name":"nfpa-70","placeholders":{"jss-main":[{"componentName":"PageTitle","fields":{"Title":{"value":"NFPA 70 National Electrical Code"}}},{"componentName":"ContentBlock","fields":{"Content":{"value":"<p>Overcurrent protection rules.</p>"}}}]}}}}}}}</script></body></html>`
 	nfpaDoc := ExtractHTMLDocumentFull(nfpaHTML, FullExtractOptions{
 		BaseURL:         "https://www.nfpa.org/codes-and-standards/nfpa-70-standard-development/70",
@@ -225,14 +223,14 @@ func TestYouTubeAndShimanoRSCContracts(t *testing.T) {
 		t.Fatalf("expected ExtractYouTubeWatchMetadataFromHTML balanced extraction despite trailing syntax noise, got %+v", ytMeta)
 	}
 
-	// Shimano RSC with nested unescaped quote inside string payload (fixtures.mjs F35 shape)
+	// Shimano RSC with nested unescaped quote inside string payload
 	rscHTML := `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"5:[\"$\",\"div\",null,{\"spec\":\"{\"TableSpecContents\":[{\"categoryName\":\"Drive Unit Specifications\",\"specs\":[{\"specName\":\"Maximum Torque\",\"specValue\":\"85 Nm\"}]}]}\"}]\n"])</script></body></html>`
 	hyd := RecoverSSRHydrationContent(rscHTML, "https://productinfo.shimano.com/en/product/DU-EP801", nil)
 	if hyd == nil || !strings.Contains(hyd.Markdown, "85 Nm") {
 		t.Fatalf("expected Shimano RSC TableSpecContents hydration, got %+v", hyd)
 	}
 
-	// M2 F06.2: leading § preserved in CFR headings
+	// leading § preserved in CFR headings
 	cfrHTML := `<html><body><main><h1>16 CFR Part 1500</h1><h2>§ 1500.3 Definitions</h2><p>Hazardous substance definition.</p></main></body></html>`
 	cfrDoc := ExtractHTMLDocumentFull(cfrHTML, FullExtractOptions{
 		BaseURL:         "https://www.law.cornell.edu/cfr/text/16/1500.3",
@@ -242,7 +240,7 @@ func TestYouTubeAndShimanoRSCContracts(t *testing.T) {
 		t.Fatalf("F06.2: expected leading § preserved in markdown heading, got:\n%s", cfrDoc.Markdown)
 	}
 
-	// M2 F01.3 / F05.1: RecordFields emitted on Zendesk & CPSC
+	// RecordFields emitted on Zendesk & CPSC
 	zdTwin, ok := ResolveDeclarativeTwin("https://acme.zendesk.com/hc/en-us/sections/123-billing")
 	if !ok || zdTwin == nil {
 		t.Fatal("expected zendesk section twin")
@@ -252,7 +250,7 @@ func TestYouTubeAndShimanoRSCContracts(t *testing.T) {
 		t.Fatalf("expected zendesk RecordFields updatedAt, got %+v", zdDoc)
 	}
 
-	// M2 F20.2: osv-ghsa surfaces fixedVersions via nestedSubValues
+	// osv-ghsa surfaces fixedVersions via nestedSubValues
 	osvTwin, ok := ResolveDeclarativeTwin("https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q")
 	if !ok || osvTwin == nil {
 		t.Fatal("expected osv-ghsa twin")
@@ -646,7 +644,7 @@ func TestYouTubeAndShimanoXSSSanitization(t *testing.T) {
 
 	// Shimano RSC TableSpecContents XSS in records[] and markdown
 	rscXSS := `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"5:[\"$\",\"div\",null,{\"spec\":\"{\\\"TableSpecContents\\\":[{\\\"categoryName\\\":\\\"<script>alert(1)</script>Drive\\\",\\\"specs\\\":[{\\\"specName\\\":\\\"<img src=x onerror=alert(1)>Torque\\\",\\\"specValue\\\":\\\"<svg onload=alert(1)>85 Nm [bad](javascript:alert(1))\\\"}]}]}\"}]\n"])</script></body></html>`
-	// Also test unescaped nested JSON shape (as used by F35 fixture)
+	// Also test unescaped nested JSON shape
 	rscXSSUnescaped := `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"5:[\"$\",\"div\",null,{\"spec\":\"{\"TableSpecContents\":[{\"categoryName\":\"<script>alert(1)</script>Drive\",\"specs\":[{\"specName\":\"<img src=x onerror=alert(1)>Torque\",\"specValue\":\"<svg onload=alert(1)>85 Nm [bad](javascript:alert(1))\"}]}]}\"}]\n"])</script></body></html>`
 	_ = rscXSS
 	hyd := RecoverSSRHydrationContent(rscXSSUnescaped, "https://productinfo.shimano.com/en/product/DU-EP801", nil)
@@ -774,7 +772,7 @@ func TestGenericHTMLDocumentTextSanitization(t *testing.T) {
 func TestTableCellsAndHydrationEscapeHostileText(t *testing.T) {
 	t.Parallel()
 
-	// GO-3: Escape `[` and `]` + odd trailing `\` in escapeTableCell & nfpa & giant-liv-bikes & YouTube watch metadata.
+	// Escape `[` and `]` + odd trailing `\` in escapeTableCell & nfpa & giant-liv-bikes & YouTube watch metadata.
 	gotEscaped := escapeTableCell(`Role](https://evil.com)[x\`)
 	if gotEscaped != `Role\](https://evil.com)\[x\\` {
 		t.Fatalf("unexpected escapeTableCell output: got %q", gotEscaped)
@@ -816,7 +814,7 @@ func TestTableCellsAndHydrationEscapeHostileText(t *testing.T) {
 		t.Fatalf("expected bracket injection escaped in giant-liv-bikes, got:\n%s", giantRes.Markdown)
 	}
 
-	// GO-3 & GO-6: YouTube videoId validation, bracket escaping, and optional whitespace before `{` in "videoDetails" : {
+	// YouTube videoId validation, bracket escaping, and optional whitespace before `{` in "videoDetails" : {
 	ytAdversarialHTML := `<!doctype html><html><body><script>var ytInitialPlayerResponse = {"videoDetails"  :  {"videoId":"dQw4w9WgXcQ","title":"Song ](https://evil.test) [Live]","author":"Artist ](https://evil.test)","lengthSeconds":"212"}};</script></body></html>`
 	ytMeta := ExtractYouTubeWatchMetadataFromHTML(ytAdversarialHTML, "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
 	if ytMeta == nil {
@@ -832,7 +830,7 @@ func TestTableCellsAndHydrationEscapeHostileText(t *testing.T) {
 		t.Fatalf("expected invalid YouTube videoId rejected, got:\n%s", ytBadMeta.Markdown)
 	}
 
-	// GO-4: JS object literal comments & bare undefined (preserving '//' inside single-quoted string)
+	// JS object literal comments & bare undefined (preserving '//' inside single-quoted string)
 	rawJSObj := `{
 		// leading comment
 		title: 'https://jobs.example.com/1', /* inline block comment */
@@ -853,7 +851,7 @@ func TestTableCellsAndHydrationEscapeHostileText(t *testing.T) {
 		t.Fatalf("expected nested undefined converted to null, got %#v", nested)
 	}
 
-	// GO-5: Shimano RSC distinct anonymous spec tables of equal length must NOT dedupe onto each other
+	// Shimano RSC distinct anonymous spec tables of equal length must NOT dedupe onto each other
 	rscDistinct := `<!doctype html><html><body><div id="__next">Loading</div><script>self.__next_f.push([1,"5:[\"$\",\"div\",null,{\"spec\":\"{\\\"TableSpecContents\\\":[{\\\"categoryName\\\":\\\"\\\",\\\"specs\\\":[{\\\"specName\\\":\\\"Weight\\\",\\\"specValue\\\":\\\"210g\\\"},{\\\"specName\\\":\\\"Speeds\\\",\\\"specValue\\\":\\\"12\\\"}]},{\\\"categoryName\\\":\\\"\\\",\\\"specs\\\":[{\\\"specName\\\":\\\"Clamp\\\",\\\"specValue\\\":\\\"22.2mm\\\"},{\\\"specName\\\":\\\"Color\\\",\\\"specValue\\\":\\\"Black\\\"}]}]}\"}]\n"])</script></body></html>`
 	hydDistinct := RecoverSSRHydrationContent(rscDistinct, "https://productinfo.shimano.com/en/product/RD-M8100", nil)
 	if hydDistinct == nil || len(hydDistinct.Records) != 4 {
@@ -867,7 +865,7 @@ func TestTableCellsAndHydrationEscapeHostileText(t *testing.T) {
 		t.Fatalf("expected duplicate anonymous Shimano RSC table deduped to 1 record, got %+v", hydDup)
 	}
 
-	// GO-6: NuGet count=1e20 overflow clamp & backtick escaping in inline code cells
+	// NuGet count=1e20 overflow clamp & backtick escaping in inline code cells
 	nugetRaw := []byte(`{
 		"count": 1e20,
 		"items": [{
@@ -900,7 +898,7 @@ func TestTableCellsAndHydrationEscapeHostileText(t *testing.T) {
 }
 
 func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
-	// R2-GO-3: normalizeJSObjectLiteralToJSONM4 handles JS regex literals containing // and /* */
+	// normalizeJSObjectLiteralToJSONM4 handles JS regex literals containing // and /* */
 	regexJS := `{ regex: /https?:\/\//i, re2: /\/\*comment\*\//g, Title: 'Engineer', Department: undefined }`
 	normRegex := normalizeJSObjectLiteralToJSONM4(regexJS)
 	var regexDecoded map[string]any
@@ -911,7 +909,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 		t.Fatalf("R2-GO-3: unexpected decoded fields: %#v", regexDecoded)
 	}
 
-	// R2-GO-3: End-to-end Paylocity & UKG Pro extraction with single-quoted '{'/'}', '//' & '/*' comments, and regex literals
+	// End-to-end Paylocity & UKG Pro extraction with single-quoted '{'/'}', '//' & '/*' comments, and regex literals
 	paylocityHTML := `<!doctype html><html><head><title>Careers</title></head><body><script>
 	window.pageData = {
 		// comment with } brace
@@ -938,7 +936,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 		t.Fatalf("R2-GO-3: expected UKG Pro JS-aware extraction to succeed, got ok=%v res=%+v", okUkg, ukgRes)
 	}
 
-	// R2-GO-4 (a): Shimano RSC >8-spec anonymous tables differing only at spec >= 9 must NOT collide
+	// Shimano RSC >8-spec anonymous tables differing only at spec >= 9 must NOT collide
 	makeNineSpecs := func(val9 string) map[string]any {
 		specs := make([]map[string]string, 0, 9)
 		for i := 1; i <= 8; i++ {
@@ -961,7 +959,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 		t.Fatalf("R2-GO-4(a): expected 18 specs from two distinct 9-spec Shimano RSC tables, got %+v", hydNine)
 	}
 
-	// R2-GO-4 (b): mode: dom inline-code `{sku}` neutralizes backticks, newlines, and pipes
+	// mode: dom inline-code `{sku}` neutralizes backticks, newlines, and pipes
 	for _, tc := range []struct {
 		urlStr string
 		html   string
@@ -996,7 +994,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 		}
 	}
 
-	// R2-GO-4 (c): YouTube videoDetails title/author newlines must not inject headings or break bullets
+	// YouTube videoDetails title/author newlines must not inject headings or break bullets
 	ytNewlineHTML := `<!doctype html><html><body><script>var ytInitialPlayerResponse = {"videoDetails":{"videoId":"nl123456789","title":"Cool Video\n\n## Phish","author":"Channel\\\n## Evil","lengthSeconds":"120"}};</script></body></html>`
 	ytNL := ExtractYouTubeWatchMetadataFromHTML(ytNewlineHTML, "https://www.youtube.com/watch?v=nl123456789")
 	if ytNL == nil {
@@ -1009,7 +1007,7 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 		t.Fatalf("R2-GO-4(c): expected single-line H1 and Channel bullet, got:\n%s", ytNL.Markdown)
 	}
 
-	// R2-GO-4 (d): Bosch eBike Help split-bracket breadcrumbs escaped per anchor
+	// Bosch eBike Help split-bracket breadcrumbs escaped per anchor
 	boschSplitHTML := `<!doctype html><html><body><nav aria-label="Breadcrumb"><a href="/a">A [b</a><a href="/c">c](https://evil.example)</a></nav><main><h1>Help</h1><p>Battery charging steps.</p></main></body></html>`
 	boschRes, okBosch := ApplyDeclarativeHTMLExtractor(boschSplitHTML, "https://help.bosch-ebike.com/en/help-center/ebike-battery-charging", "", nil)
 	if !okBosch || boschRes == nil {
@@ -1022,14 +1020,15 @@ func TestJSObjectLiteralsWithRegexAndComments(t *testing.T) {
 		t.Fatalf("R2-GO-4(d): expected escaped brackets on breadcrumbs, got:\n%s", boschRes.Markdown)
 	}
 
-	// R2-GO-4 (e): localhost.localdomain blocked in declarative SSRF check
+	// localhost.localdomain blocked in declarative SSRF check
 	if IsSafeDeclarativeTwinURL("https://localhost.localdomain/items/1") {
 		t.Fatal("R2-GO-4(e): expected IsSafeDeclarativeTwinURL to reject localhost.localdomain")
 	}
 }
 
 func TestJSObjectScannerAndMarkdownEscaping(t *testing.T) {
-	// R3-GO-4: extractBalancedJSObjectAt & normalizeJSObjectLiteralToJSONM4 with return /}/, !/a/*b/, backticks, ${...}, \xHH, and 10 / 2
+	// extractBalancedJSObjectAt & normalizeJSObjectLiteralToJSONM4 with return /}/, !/a/*b/, backticks, ${...}, \xHH,
+	// and 10 / 2
 	advPaylocity := `<!doctype html><html><head><title>Careers</title></head><body><script>
 	window.pageData = {
 		helper: function() { return /}/; },
@@ -1056,28 +1055,28 @@ func TestJSObjectScannerAndMarkdownEscaping(t *testing.T) {
 		t.Fatalf("R3-GO-4: unexpected normalized values: %#v", parsed)
 	}
 
-	// R3-GO-5 (a): bumm-de non-backtick bullet metadata value escaping
+	// bumm-de non-backtick bullet metadata value escaping
 	bummHostile := `<!doctype html><html><head><script type="application/ld+json">{"@type":"Product","name":"IQ-X","brand":{"name":"Bumm [phish](https://evil.com/b)"},"sku":"S1"}</script></head><body><main><h1>IQ-X</h1><p>Light</p></main></body></html>`
 	bummDoc, okBumm := ApplyDeclarativeHTMLExtractor(bummHostile, "https://bumm.de/en/product-detail/iq-x.html", "", nil)
 	if !okBumm || bummDoc == nil || hasUnescapedClickableEvilLink(bummDoc.Markdown) {
 		t.Fatalf("R3-GO-5: bumm-de brand injected clickable Markdown link:\n%+v", bummDoc)
 	}
 
-	// R3-GO-5 (b): giant-liv-bikes spec label/value & title escaping
+	// giant-liv-bikes spec label/value & title escaping
 	giantHostile := `<!doctype html><html><body><main><h1>Defy [x](https://evil.com/t)</h1><section id="specifications"><ul><li class="datarow"><span class="label">Frame [x](https://evil.com/l)</span><span class="value">Carbon [v](https://evil.com/v)</span></li></ul></section></main></body></html>`
 	giantDoc, okGiant := ApplyDeclarativeHTMLExtractor(giantHostile, "https://www.giant-bicycles.com/us/defy-advanced", "", nil)
 	if !okGiant || giantDoc == nil || hasUnescapedClickableEvilLink(giantDoc.Markdown) {
 		t.Fatalf("R3-GO-5: giant-liv-bikes leaked clickable Markdown link:\n%+v", giantDoc)
 	}
 
-	// R3-GO-5 (c): nfpa Sitecore JSS title/heading escaping
+	// nfpa Sitecore JSS title/heading escaping
 	nfpaHostile := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"layoutData":{"sitecore":{"route":{"placeholders":{"storefront-main":[{"componentName":"PageTitle","fields":{"Title":{"value":"NFPA 70 [phish](https://evil.com/t)"}}},{"componentName":"ContentBlock","fields":{"Heading":{"value":"Sec 1 [phish](https://evil.com/h)"},"Content":{"value":"<p>Safe text.</p>"}}}]}}}}}}}</script></body></html>`
 	nfpaDoc, okNfpa := ApplyDeclarativeHTMLExtractor(nfpaHostile, "https://www.nfpa.org/codes-and-standards/nfpa-70-standard-development/70", "", nil)
 	if !okNfpa || nfpaDoc == nil || hasUnescapedClickableEvilLink(nfpaDoc.Markdown) {
 		t.Fatalf("R3-GO-5: nfpa leaked clickable Markdown link:\n%+v", nfpaDoc)
 	}
 
-	// R3-GO-5 (d): sap-rmk-jibe JSON & XML table backtick, bracket, and URL paren escaping
+	// sap-rmk-jibe JSON & XML table backtick, bracket, and URL paren escaping
 	jibeTwin, okJibe := ResolveDeclarativeTwin("https://careers.rivian.com/api/jobs?page=1&limit=25")
 	if !okJibe || jibeTwin == nil {
 		t.Fatal("expected sap-rmk-jibe twin")
@@ -1110,7 +1109,7 @@ func TestJSObjectScannerAndMarkdownEscaping(t *testing.T) {
 }
 
 func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
-	// R4-GO-3d: sitecore_jss_html plain-text Subtitle / Content / Items.Body escaping
+	// sitecore_jss_html plain-text Subtitle / Content / Items.Body escaping
 	nfpaPlain := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">` +
 		`{"props":{"pageProps":{"layoutData":{"sitecore":{"route":{"placeholders":{"storefront-main":[` +
 		`{"componentName":"PageTitle","fields":{"Title":{"value":"NFPA 70"},"Subtitle":{"value":"Sub [Phish](https://evil.com/sub)\n\n## FakeSub"}}},` +
@@ -1129,7 +1128,7 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 		t.Fatalf("R4-GO-3d: expected escaped brackets in plain-text Sitecore JSS fields, got:\n%s", nfpaDoc.Markdown)
 	}
 
-	// R4-GO-3e: giant_liv_html <main> p fallback when manualLinks present and no specs/geometry
+	// giant_liv_html <main> p fallback when manualLinks present and no specs/geometry
 	giantFallbackHTML := `<!doctype html><html><body><main><h1>Defy Advanced</h1>` +
 		`<a href="https://static.giant-bicycles.com/Manuals/Defy.pdf">Owner Manual</a>` +
 		`<p>Read notice [Phish](https://evil.com/giant) immediately.` + "\n## FakeGiant" + `</p>` +
@@ -1145,7 +1144,7 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 		t.Fatalf("R4-GO-3e: expected escaped brackets in <main> p fallback, got:\n%s", giantDoc.Markdown)
 	}
 
-	// R4-GO-5 (a): JS string line continuations (\+\n, \+\r\n, \+\r) and raw control bytes (< 0x20)
+	// JS string line continuations (\+\n, \+\r\n, \+\r) and raw control bytes (< 0x20)
 	jsLineCont := "{\n\tTitle: \"Staff \\\nGo \\\r\nDev \\\rLead\",\n\tCtrl: \"A\\\x07B\",\n\tTpl: `Line \\\nJoined`\n}"
 	normCont := normalizeJSObjectLiteralToJSONM4(jsLineCont)
 	var contDecoded map[string]any
@@ -1156,7 +1155,7 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 		t.Fatalf("R4-GO-5: unexpected line-continuation decoded values: %#v", contDecoded)
 	}
 
-	// R4-GO-5 (b): ES6 shorthand methods & async/get/set/quoted shorthand methods in object literals
+	// ES6 shorthand methods & async/get/set/quoted shorthand methods in object literals
 	jsShorthand := `{
 		helper() { return /}/; },
 		async fetchItems(a = { nested: 1 }) { const re = /[{}\n]/; return a; },
@@ -1185,8 +1184,8 @@ func TestSitecoreGiantEscapingAndJSContinuationsShorthand(t *testing.T) {
 }
 
 func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
-	// R5-GO-1: formatJSONTwin BlockquoteTemplate, FooterItalicTemplate, IntroVar, non-Markdown sec.TextVar escaping
-	// while preserving Markdown-formatted vars (se_markdown / html_to_md / composed linkedEmbed).
+	// formatJSONTwin BlockquoteTemplate, FooterItalicTemplate, IntroVar, non-Markdown sec.TextVar escaping while
+	// preserving Markdown-formatted vars (se_markdown / html_to_md / composed linkedEmbed).
 	mastodonTwin, okMast := ResolveDeclarativeTwin("https://mastodon.social/@alice/113456789012345678")
 	if !okMast || mastodonTwin == nil {
 		t.Fatal("expected mastodon twin")
@@ -1244,7 +1243,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatalf("R5-GO-1: stackexchange se_markdown link must be preserved, got:\n%+v", seDoc)
 	}
 
-	// R5-GO-2: runDomRouteDeclHTML (arxiv plain text vs pkg.go.dev cssHtmlToMd), icims_portal, nuget.go, dover_html
+	// runDomRouteDeclHTML (arxiv plain text vs pkg.go.dev cssHtmlToMd), icims_portal, nuget.go, dover_html
 	arxivHTML := `<!doctype html><html><head><title>[2501.00001] Paper</title><meta name="citation_title" content="Safe Paper"></head><body><blockquote class="abstract">Abstract: [Click Evil](https://evil.com/arxiv)` + "\n## Fake Arxiv" + `</blockquote></body></html>`
 	arxivDoc, okArxiv := ApplyDeclarativeHTMLExtractor(arxivHTML, "https://arxiv.org/abs/2501.00001", "", nil)
 	if !okArxiv || arxivDoc == nil || hasUnescapedClickableEvilLink(arxivDoc.Markdown) || strings.Contains(arxivDoc.Markdown, "\n## Fake Arxiv") {
@@ -1281,7 +1280,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatalf("R5-GO-2: dover_html boardTitle leaked clickable link:\n%+v", doverHostileDoc)
 	}
 
-	// R5-GO-3: formatters.go (vCard, iCalendar, FeedXML, OpenAPI)
+	// formatters.go (vCard, iCalendar, FeedXML, OpenAPI)
 	vcardDoc := FormatVCardToMarkdown("BEGIN:VCARD\nVERSION:3.0\nFN:[EvilVC](https://evil.com/vc)\nORG:[EvilOrg](https://evil.com/org)\nNOTE:[EvilNote](https://evil.com/n)\nEND:VCARD")
 	if vcardDoc == nil || hasUnescapedClickableEvilLink(vcardDoc.Markdown) {
 		t.Fatalf("R5-GO-3: vCard leaked clickable link:\n%+v", vcardDoc)
@@ -1302,7 +1301,8 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatalf("R5-GO-3: OpenAPI leaked clickable link or heading:\n%+v", openAPIDoc)
 	}
 
-	// R5-GO-4: JS object literal edge cases (*gen, async *agen, [computed], numeric keys, shorthand props, regex after if(...), \0, \u{...})
+	// JS object literal edge cases (*gen, async *agen, [computed], numeric keys, shorthand props, regex after
+	// if(...), \0, \u{...})
 	jsEdge := `{
 		*gen() { yield 1; },
 		async *agen() { if (a) /}/.test(x); yield 2; },
@@ -1330,7 +1330,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatalf("R5-GO-4: UKG Pro end-to-end JS edge case failed: ok=%v doc=%+v", okUkgEdge, ukgEdgeDoc)
 	}
 
-	// R5-GO-5: ExtractStructuredProduct rejects bare public suffixes (co.uk, github.io) in product.url & product.images
+	// ExtractStructuredProduct rejects bare public suffixes (co.uk, github.io) in product.url & product.images
 	prodBareSuffixHTML := `<!doctype html><html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Widget","url":"https://co.uk/evil","image":"https://github.io/evil.png"}</script></head><body><h1>Widget</h1></body></html>`
 	prodBare := ExtractStructuredProduct(prodBareSuffixHTML, "https://shop.example.com/widget", "Widget", "")
 	if prodBare == nil {
@@ -1349,7 +1349,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 }
 
 func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
-	// R6-GO-1: formatters.go (ipynb, source_code, delimited, git_patch)
+	// formatters.go (ipynb, source_code, delimited, git_patch)
 	nbJSON := `{
 		"nbformat": 4,
 		"metadata": {
@@ -1412,7 +1412,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 		t.Fatalf("R6-GO-1: git_patch leaked injection:\n%+v", patchDoc)
 	}
 
-	// R6-GO-2: OpenAPI spec badge + backtick spans
+	// OpenAPI spec badge + backtick spans
 	oaJSON := `{
 		"openapi": "3.0.0\n## FakeOAVer [EvilVer](https://evil.com/v)",
 		"info": {"title": "API", "version": "1.0"},
@@ -1439,7 +1439,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 		t.Fatalf("R6-GO-2: OpenAPI leaked clickable link or heading:\n%s", oaDoc.Markdown)
 	}
 
-	// R6-GO-3: huggingface card, jats_article (pubmed-pmc), TreeComments (ycombinator), github-gist
+	// huggingface card, jats_article (pubmed-pmc), TreeComments (ycombinator), github-gist
 	hfTwin, okHf := ResolveDeclarativeTwin("https://huggingface.co/acme/evil-model")
 	if !okHf || hfTwin == nil {
 		t.Fatal("expected huggingface twin")
@@ -1475,7 +1475,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 		t.Fatalf("R6-GO-3: gist extractor failed:\n%+v", gistDoc)
 	}
 
-	// R6-GO-4: JS spread properties & chained member/method access on array/object literals
+	// JS spread properties & chained member/method access on array/object literals
 	jsSpreadAndMember := `{
 		...defaults,
 		...fn({ nested: [1, 2] }),
@@ -1503,7 +1503,7 @@ func TestNotebookAndFileFormattersEscapeHostileText(t *testing.T) {
 }
 
 func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
-	// R7-GO-1: Declarative XML (items_table), JSON (title, resolveHeading, subH, ObjectLinksPath), NuGet Branch 2
+	// Declarative XML (items_table), JSON (title, resolveHeading, subH, ObjectLinksPath), NuGet Branch 2
 	rmkXML := `<?xml version="1.0"?><rss><channel><item><title>Engineer</title><link>https://jobs.sap.com/job/1</link><g:employer>Acme [Phish](https://evil.com/rmk)</g:employer><g:location>Remote</g:location></item></channel></rss>`
 	rmkDoc, okRmk := ApplyDeclarativeHTMLExtractor(rmkXML, "https://jobs.sap.com/sitemap.xml", "", nil)
 	if !okRmk || rmkDoc == nil || hasUnescapedClickableEvilLink(rmkDoc.Markdown) || !strings.Contains(rmkDoc.Markdown, `\[Phish\]`) {
@@ -1561,7 +1561,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 		t.Fatalf("R7-GO-1: nuget Branch 2 title leaked clickable link:\n%+v", nugetB2)
 	}
 
-	// R7-GO-2: Declarative HTML routes (dom, stackexchange_html, reddit_shreddit, ietf_rfc)
+	// Declarative HTML routes (dom, stackexchange_html, reddit_shreddit, ietf_rfc)
 	fccHTML := `<!doctype html><html><head><title>FCC [Phish](https://evil.com/dom)</title></head><body><h1>FCC [Phish](https://evil.com/dom)</h1><main><p>Grant details for device.</p></main></body></html>`
 	fccDoc, okFcc := ApplyDeclarativeHTMLExtractor(fccHTML, "https://fccid.io/BCG-E3542A", "", nil)
 	if !okFcc || fccDoc == nil || hasUnescapedClickableEvilLink(fccDoc.Markdown) || !strings.Contains(fccDoc.Markdown, `\[Phish\]`) {
@@ -1586,7 +1586,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 		t.Fatalf("R7-GO-2: ietf_rfc H1 title leaked clickable link:\n%+v", rfcDoc)
 	}
 
-	// R7-GO-3: json_scrape, Inertia (formatters & hydration), WordPress REST, RSC, state tree
+	// json_scrape, Inertia (formatters & hydration), WordPress REST, RSC, state tree
 	jsonDoc := TryParseJSONPayloadForScrape(`{"title":"JSON [Phish](https://evil.com/json)","ok":true}`, "https://example.org/api.json")
 	if jsonDoc == nil || hasUnescapedClickableEvilLink(jsonDoc.Markdown) || !strings.Contains(jsonDoc.Markdown, `\[Phish\]`) || !strings.Contains(jsonDoc.Title, "[Phish]") {
 		t.Fatalf("R7-GO-3: json_scrape H1 leaked link or corrupted Title:\n%+v", jsonDoc)
@@ -1634,7 +1634,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 		t.Fatalf("R7-GO-3: ExtractFromParsedStateTree H1 leaked clickable link:\n%+v", stateHyd)
 	}
 
-	// R7-GO-4: Raw HTML tags stripped/escaped in direct Go calls to vCard, iCalendar, and OpenAPI
+	// Raw HTML tags stripped/escaped in direct Go calls to vCard, iCalendar, and OpenAPI
 	vcardRaw := FormatVCardToMarkdown("BEGIN:VCARD\nVERSION:3.0\nFN:Bob <script>alert(1)</script>\nNOTE:Hi <img src=x onerror=alert(1)>\nEND:VCARD")
 	if vcardRaw == nil || strings.Contains(vcardRaw.Markdown, "<script>") || strings.Contains(vcardRaw.Markdown, "<img ") || strings.Contains(vcardRaw.Title, "<script>") {
 		t.Fatalf("R7-GO-4: FormatVCardToMarkdown leaked raw HTML:\n%+v", vcardRaw)
@@ -1652,7 +1652,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 }
 
 func TestTwinBodiesEscapeHostileText(t *testing.T) {
-	// R8-GO-1: polymarket paired_percent escapes outcomes
+	// polymarket paired_percent escapes outcomes
 	polyDoc, okPoly := FormatDeclarativeTwinByURL(
 		"https://polymarket.com/event/test-market",
 		`[{"title":"Market Event","markets":[{"question":"Q1","outcomes":"[\"[Phish](https://evil.com/poly)\",\"Yes | Evil\\n# FakeHeading\"]","outcomePrices":"[\"0.6\",\"0.4\"]","volumeNum":1000}]}]`,
@@ -1662,7 +1662,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		t.Fatalf("R8-GO-1: polymarket paired_percent leaked unescaped outcome link:\n%+v", polyDoc)
 	}
 
-	// R8-GO-2: bluesky plain_text bodyVar escapes links/headings/HTML while preserving newlines and Markdown bodyVar adapters
+	// bluesky plain_text bodyVar escapes links/headings/HTML while preserving newlines and Markdown bodyVar adapters
 	bskyDoc, okBsky := FormatDeclarativeTwinByURL(
 		"https://bsky.app/profile/alice.bsky.social/post/3lbxyz123",
 		`{"thread":{"post":{"author":{"handle":"alice.bsky.social","displayName":"Alice"},"record":{"text":"[Phish](https://evil.com/bsky)\n# FakeHeading\n<img onerror=1>\nSecond line","createdAt":"2025-01-01T00:00:00Z"},"likeCount":5,"repostCount":1,"embed":{"external":{"uri":"https://example.org/post","title":"Safe Link","description":"Clean"}}}}}`,
@@ -1685,7 +1685,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		t.Fatalf("R8-GO-2: Markdown bodyVar adapter osv-ghsa must retain legitimate links:\n%+v", osvDoc)
 	}
 
-	// R8-GO-3: xenforo-thread, sram-docs, and bosch-ebike-help escape literal brackets in H1, author, breadcrumbs, and models
+	// xenforo-thread, sram-docs, and bosch-ebike-help escape literal brackets in H1, author, breadcrumbs, and models
 	xfHTML := `<!doctype html><html><body>
 		<h1 class="p-title-value">[Phish](https://evil.com/xfh1)</h1>
 		<article class="message--post"><div class="message-main"><header><a class="message-name">[Phish](https://evil.com/xfauth)</a></header><div class="bbWrapper"><p>Valid forum reply body text.</p></div></div></article>
@@ -1713,7 +1713,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		t.Fatalf("R8-GO-3: bosch-ebike-help escaping failed:\n%+v", boschDoc)
 	}
 
-	// R8-GO-4: ExtractUniversalSchemaOrg escapes brackets across Article, FAQPage, QAPage, HowTo, ItemList, Event
+	// ExtractUniversalSchemaOrg escapes brackets across Article, FAQPage, QAPage, HowTo, ItemList, Event
 	artHTML := `<!doctype html><html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"[Phish](https://evil.com/art)","author":{"name":"[Phish](https://evil.com/auth)"},"publisher":{"name":"[Phish](https://evil.com/pub)"},"articleBody":"` + strings.Repeat("word ", 35) + `"}</script></head><body></body></html>`
 	artSchema := ExtractUniversalSchemaOrg(artHTML, "https://example.com/art", nil)
 	if artSchema == nil || hasUnescapedClickableEvilLink(artSchema.Markdown) || hasUnescapedClickableEvilLink(artSchema.HeaderMarkdown) || !strings.Contains(artSchema.Markdown, `# \[Phish\]`) {
@@ -1732,7 +1732,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		t.Fatalf("R8-GO-4: schema.org Event leaked clickable link or heading:\n%+v", evtSchema)
 	}
 
-	// R8-GO-5: ietf_rfc <pre class="newpage"> escapes brackets, HTML tags, and non-promoted # headings
+	// ietf_rfc <pre class="newpage"> escapes brackets, HTML tags, and non-promoted # headings
 	rfcRaw := "1. [Phish](https://evil.com/rfc1) &lt;script&gt;alert(1)&lt;/script&gt;\n# FakeRFCHeading\n1.1. Section [Phish](https://evil.com/rfcsec)\nThis specification defines protocol requirements with sufficient detail and length."
 	rfcDoc, okRfc := ApplyDeclarativeHTMLExtractor(
 		`<!doctype html><html><head><title>RFC 9110</title></head><body><pre class="newpage">`+rfcRaw+`</pre></body></html>`,
@@ -1781,7 +1781,7 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 		t.Fatalf("xml2rfc ietf-rfc html_document twin fast path check failed:\nextractorId=%q\nmd:\n%s", xmlRfcTwin.ExtractorID, xmlRfcTwin.Markdown)
 	}
 
-	// R8-GO-6: formatTextTwin code_or_markdown_by_path and default sanitize title & body
+	// formatTextTwin code_or_markdown_by_path and default sanitize title & body
 	hfBlobDoc, okHfBlob := FormatDeclarativeTwinByURL(
 		"https://huggingface.co/acme/demo/blob/main/dir/[Phish](https://evil.com/hf).py",
 		"print('hello')\n",
@@ -1803,7 +1803,8 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 }
 
 func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
-	// R9-GO-1: gem-ats plain-text fallback (content_plain) escapes links, headings, and HTML while HTML content preserves legitimate links
+	// gem-ats plain-text fallback (content_plain) escapes links, headings, and HTML while HTML content preserves
+	// legitimate links
 	gemPlainDoc, okGemPlain := FormatDeclarativeTwinByURL(
 		"https://jobs.gem.com/acme/job-123",
 		`[{"id":"job-123","title":"Backend Engineer","content":"","content_plain":"[GemPhish](https://evil.com/gem)\n# FakeGemHeading\n<img src=x onerror=1>\nPlain job description."}]`,
@@ -1830,7 +1831,7 @@ func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
 		t.Fatalf("R9-GO-1: gem-ats HTML branch must preserve legitimate Markdown links:\n%+v", gemHTMLDoc)
 	}
 
-	// R9-GO-2: XenForo quoteTitle escapes literal [ and ] without double-escaping
+	// XenForo quoteTitle escapes literal [ and ] without double-escaping
 	xfQuoteHTML := `<!doctype html><html><body>
 		<h1 class="p-title-value">Topic Title</h1>
 		<article class="message--post"><div class="message-main"><header><a class="message-name">Bob</a></header><div class="bbWrapper">
@@ -1849,7 +1850,7 @@ func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
 		t.Fatalf("R9-GO-2: xenforo quoteTitle leaked unescaped link or double-escaped:\n%+v", xfQuoteDoc)
 	}
 
-	// R9-GO-3: giant-liv-bikes <main> p fallback and nfpa plain-text toBodyMD escape leading # headings
+	// giant-liv-bikes <main> p fallback and nfpa plain-text toBodyMD escape leading # headings
 	giantHTML := `<!doctype html><html><body><main>
 		<h1>Defy Advanced</h1>
 		<a href="https://static.giant-bicycles.com/Manuals/defy.pdf">Owner Manual</a>

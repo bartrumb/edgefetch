@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// Batch 40 HTML guard, title-hygiene scalar steps, and `selectAll.excludeCss` bounds.
+// HTML guard, title-hygiene scalar steps, and `selectAll.excludeCss` bounds.
 const (
 	MaxTitleStepValues      = 32
 	MaxTitleStepValueBytes  = 128

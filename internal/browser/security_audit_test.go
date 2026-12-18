@@ -135,7 +135,7 @@ func TestRendererLoopbackProxyBypassBlockedLiveIfChromeInstalled(t *testing.T) {
 		t.Fatalf("expected non-empty BrowserInfo after live Execute, got version=%q sandbox=%q", ver, sb)
 	}
 
-	// 2. Live WebRTC STUN UDP loopback leak check (M2): zero STUN UDP packets may reach 127.0.0.1.
+	// 2. Live WebRTC STUN UDP loopback leak check: zero STUN UDP packets may reach 127.0.0.1.
 	udpConn, uErr := net.ListenPacket("udp4", "127.0.0.1:0")
 	if uErr != nil {
 		t.Fatalf("listen udp4 loopback: %v", uErr)
@@ -430,7 +430,8 @@ func TestTopNavAndSubresourceSecFetchSiteHeaderResidual(t *testing.T) {
 	t.Parallel()
 	const boundOrigin = "https://victim.example.com:443"
 
-	// 1. Unit checks on hasPositiveSameOriginProof (Round 9 H8: positive Origin/Referer required; dead Sec-Fetch-Site clause removed):
+	// 1. Unit checks on hasPositiveSameOriginProof (positive Origin/Referer required; dead Sec-Fetch-Site clause
+	// removed):
 	if hasPositiveSameOriginProof(nil, boundOrigin) || hasPositiveSameOriginProof(map[string]any{"Accept": "text/html"}, boundOrigin) {
 		t.Fatal("SECURITY: missing Origin and Referer must fail closed")
 	}
@@ -772,7 +773,7 @@ func TestLiveChromeNestedGrandchildTopNavBlocked(t *testing.T) {
 
 func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 	t.Parallel()
-	// Part A: Deterministic Mock-CDP harness exercising all 15 Round 9 H8 scenarios across isolated sessions.
+	// Part A: Deterministic Mock-CDP harness exercising all 15 scenarios across isolated sessions.
 	runScenario := func(t *testing.T, name string, emit func(navSID string, send func(any), waitCont func(string))) map[string]bool {
 		t.Helper()
 		var (

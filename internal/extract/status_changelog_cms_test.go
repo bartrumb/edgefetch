@@ -144,7 +144,7 @@ func TestHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		}
 	}
 
-	// P0 Bypass regressions: Sanity nested filter/range/projection [0] and Prismic non-UID predicates without pageSize=1
+	// Bypass regressions: Sanity nested filter/range/projection [0] and Prismic non-UID predicates without pageSize=1
 	bypassRejectURLs := []string{
 		"https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5B_type%3D%3D%22post%22%20%26%26%20tags%5B0%5D%3D%3D%22news%22%5D",
 		"https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5B_type%3D%3D%22post%22%5D%5B0..50%5D%7Btitle%2Cbody%5B0%5D%7D",
@@ -152,7 +152,7 @@ func TestHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		"https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5B_type%3D%3D%22post%22%5D%7Btitle%2Cbody%5B0%5D%7D",
 		"https://myrepo.cdn.prismic.io/api/v2/documents/search?ref=R1&q=%5B%5Bat(my.blog.category%2C%22tech%22)%5D%5D",
 		"https://myrepo.cdn.prismic.io/api/v2/documents/search?ref=R1&q=%5B%5Bat(my.blog.category%2C%22tech%22)%5D%5D&pageSize=10",
-		// P1 Strapi non-CMS API route hijacks
+		// Strapi non-CMS API route hijacks
 		"https://shop.example.com/api/2024-01/graphql.json",
 		"https://api.example.com/api/v5/users",
 		"https://api.example.com/api/articles/search",
@@ -223,7 +223,7 @@ func TestHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		t.Fatalf("expected Storyblok stories array to be rejected")
 	}
 
-	// Rule 7: cross-origin page-key companion blocked on third-party site; same-origin allowed when opted in or default
+	// cross-origin page-key companion blocked on third-party site; same-origin allowed when opted in or default
 	crossHTML := `<!doctype html><html><head><title>CMS Page</title><script id="page-key-config" type="application/json">{"provider":"contentful","endpoint":"https://cdn.contentful.com/spaces/s1/environments/master/entries/e1?access_token=secret"}</script></head><body><main><p>HTML fallback.</p></main></body></html>`
 	if cCross := DiscoverPlatformCompanionTwin(crossHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://third-party.example.com/blog/post",

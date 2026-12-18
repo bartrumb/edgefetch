@@ -634,9 +634,9 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			}
 			sliced = rawArr[:scanLim]
 		}
-		// `rowNumberVar` (P20 extension, batch 22): the 1-based ordinal of the rows this section keeps, i.e. the rows
-		// that passed requireItemVar and the P20 limit, counted across groups. Set before cells, templates and
-		// records read the row, after itemVars were evaluated (so itemVars never see it).
+		// `rowNumberVar` (P20 extension): the 1-based ordinal of the rows this section keeps, i.e. the rows that
+		// passed requireItemVar and the P20 limit, counted across groups. Set before cells, templates and records
+		// read the row, after itemVars were evaluated (so itemVars never see it).
 		rowOrdinal := 0
 		numberRow := func(itemMap map[string]string) {
 			if sec.RowNumberVar != "" {
@@ -769,7 +769,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				rowSrc = rawArr
 			}
 			var rows [][]string
-			acRecords := 0 // P11 `recordLimit` (DSL v2 batch 18: also on autoColumns tables)
+			acRecords := 0 // P11 `recordLimit` (also on autoColumns tables)
 			if len(tbl.keys) > 0 {
 				for i, itemObj := range rowSrc {
 					if ac.SkipEmptyRows && len(rows) >= lim {
@@ -842,7 +842,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			continue
 		}
 
-		// `GroupBy` (`#20`): partitions `sliced` into ordered `### <Group>` sub-tables or sub-lists!
+		// `GroupBy`: partitions `sliced` into ordered `### <Group>` sub-tables or sub-lists!
 		if sec.GroupBy != nil {
 			groups := ApplyGroupBy(sliced, sec.GroupBy)
 			if len(groups) == 0 {
@@ -958,7 +958,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			}
 			rows, _ := renderTableRows(sliced)
 			if sec.LimitAfterRequire {
-				// P20: the section's pre-limit count is the rows that passed requireItemVar.
+				// The section's pre-limit count is the rows that passed requireItemVar.
 				totalPreLimitRows += keptRows - rawSourceLen
 			}
 			if len(rows) == 0 {
@@ -1061,7 +1061,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					continue
 				}
 				if sec.LimitAfterRequire {
-					// P20: `limit` / `limitVar` caps the blocks that passed requireItemVar.
+					// `limit` / `limitVar` caps the blocks that passed requireItemVar.
 					keptRows++
 					if keptRows > keepLimit {
 						continue
@@ -1113,7 +1113,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				}
 			}
 			if sec.LimitAfterRequire {
-				// P20: the section's pre-limit count is the blocks that passed requireItemVar.
+				// The section's pre-limit count is the blocks that passed requireItemVar.
 				totalPreLimitRows += keptRows - rawSourceLen
 			}
 			if len(itemBlocks) == 0 {
@@ -1281,7 +1281,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		title = strings.ReplaceAll(title, "{_total}", resolved["_total"])
 		title = sanitizeMetaField(title, opts.Sanitizer)
 	}
-	// P16: the H1 text, when emit.headingTemplate expands to something other than empty.
+	// The H1 text, when emit.headingTemplate expands to something other than empty.
 	heading := title
 	if emit.HeadingTemplate != "" {
 		h := expandPlainTemplate(emit.HeadingTemplate, titleLookup)
@@ -1524,7 +1524,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 	for _, lv := range emit.LinksVars {
 		got := lookup(lv)
-		// P5: a var that joins an `each` or a `[*]` fan-out contributes each joined item as its own link.
+		// a var that joins an `each` or a `[*]` fan-out contributes each joined item as its own link.
 		if vs, has := spec.Vars[lv]; has && vs.Join != "" && (vs.Each != nil || varHasFanOutPath(vs)) {
 			for _, item := range strings.Split(got, vs.Join) {
 				pushLink(item)
@@ -1569,7 +1569,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	return sanitizeEmittedDocument(doc, opts.Sanitizer)
 }
 
-// ── KV Object Table (`#14`), Table Cell Renderer & Pagination ───────────────────────────────────
+// ── KV Object Table, Table Cell Renderer & Pagination ───────────────────────────────────
 
 func renderKVTableBlock(
 	kvt KVTableSpec,
@@ -1676,7 +1676,7 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		ret = len(doc.Records)
 	}
 	if pag.ReturnedVar != "" && lookup != nil {
-		// P7: a computed returned count (e.g. one dataset record whose page also renders a distributions table).
+		// a computed returned count (e.g. one dataset record whose page also renders a distributions table).
 		if rf, ok := ValueToFloat(strings.TrimSpace(lookup(pag.ReturnedVar))); ok && rf >= 0 && rf < 2147483647 {
 			ret = int(math.Round(rf))
 		}
@@ -1872,7 +1872,7 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 	for _, p := range col.Paths {
 		raw := GetByDotPath(itemObj, p)
 		if raw != nil && PathHasFanOut(p) {
-			raw = FirstNonEmptyPathValue(raw) // P5: a fan-out in a column path yields its first non-empty value
+			raw = FirstNonEmptyPathValue(raw) // a fan-out in a column path yields its first non-empty value
 		}
 		if raw == nil {
 			continue

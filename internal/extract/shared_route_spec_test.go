@@ -185,9 +185,9 @@ func TestSharedRouteDSLV2AsAuthoredRoundTrips(t *testing.T) {
 	}
 }
 
-// TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults pins the batch 24 hand-back for route-level specs: `defaults` stay
-// one block instead of one merged copy per variant, the hand-back re-parses to the same resolved spec on every route,
-// and the validated manifest keeps marshalling the decoded (merged) form that pack signing relies on.
+// TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults pins the hand-back for route-level specs: `defaults` stay one
+// block instead of one merged copy per variant, the hand-back re-parses to the same resolved spec on every route, and
+// the validated manifest keeps marshalling the decoded (merged) form that pack signing relies on.
 func TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults(t *testing.T) {
 	m, err := ParseDeclarativeManifest(sharedSpecCapManifest(2, 6, strings.Repeat("Label", 40), "B", false))
 	if err != nil {
@@ -268,9 +268,9 @@ func expandedPackLiteralBytes(t testing.TB, m *DeclarativeAdapterManifest) int {
 	return sc.totalLitByte
 }
 
-// TestPackTemplateLiteralCapCountsAuthoredBytes is the regression for the batch 19 cap problem: a manifest whose
-// literals only exceed MaxPackManifestLiteralBytes when its defaults and its shared spec are expanded now passes,
-// and a manifest whose real literals exceed it still fails. The cap itself is unchanged.
+// TestPackTemplateLiteralCapCountsAuthoredBytes is the regression for the cap problem: a manifest whose literals only
+// exceed MaxPackManifestLiteralBytes when its defaults and its shared spec are expanded now passes, and a manifest
+// whose real literals exceed it still fails. The cap itself is unchanged.
 func TestPackTemplateLiteralCapCountsAuthoredBytes(t *testing.T) {
 	if MaxPackManifestLiteralBytes != 2048 {
 		t.Fatalf("the signed-pack literal cap moved to %d; it is a security control", MaxPackManifestLiteralBytes)

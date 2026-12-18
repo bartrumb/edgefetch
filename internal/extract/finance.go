@@ -27,8 +27,8 @@ var (
 	financeFinalizeOpts = finalizeDocOpts{MaxRecords: financeMaxRecords}
 )
 
-// financeDSLV2HTMLModes maps every Category S Finance & Market Data HTML mode migrated to its adapter's
-// `mode: dsl_v2` htmlRoute (DSL v2 batch 44).
+// financeDSLV2HTMLModes maps every Finance & Market Data HTML mode migrated to its adapter's `mode: dsl_v2`
+// htmlRoute.
 var financeDSLV2HTMLModes = map[string]string{
 	"fed_h15_html":   "fed-h15-datadownload",
 	"msrb_emma_html": "msrb-emma",
@@ -44,7 +44,7 @@ func registerFinanceHTMLModes() {
 	registerDSLV2DispatchHTMLModes(financeDSLV2HTMLModes)
 }
 
-// IsFinanceJSONMode reports whether mode is one of the Category S JSON formatters (#388, #390, #392).
+// IsFinanceJSONMode reports whether mode is one of the finance JSON formatters.
 func IsFinanceJSONMode(mode string) bool {
 	switch mode {
 	case "nasdaq_data_link_json",
@@ -56,12 +56,12 @@ func IsFinanceJSONMode(mode string) bool {
 	}
 }
 
-// IsFinanceTextMode reports whether mode is one of the Category S text/CSV formatters (#387).
+// IsFinanceTextMode reports whether mode is one of the finance text/CSV formatters.
 func IsFinanceTextMode(mode string) bool {
 	return mode == "fed_h15_csv"
 }
 
-// FormatFinanceJSONDoc formats a Category S JSON twin payload into DeclarativeFormattedDoc.
+// FormatFinanceJSONDoc formats a finance JSON twin payload into DeclarativeFormattedDoc.
 func FormatFinanceJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsFinanceJSONMode(mode) || len(raw) == 0 || len(raw) > financeMaxJSONBytes {
 		return nil, false
@@ -71,11 +71,11 @@ func FormatFinanceJSONDoc(mode string, raw []byte, params map[string]string, ori
 		return nil, false
 	}
 	if mode == "nasdaq_data_link_json" {
-		// DSL v2 batch 36: finance/nasdaq-data-link is 100% pure-data dslV2 (`tupleRows` dataset & datatable variants).
+		// finance/nasdaq-data-link is 100% pure-data dslV2 (`tupleRows` dataset & datatable variants).
 		return formatAdapterDSLV2CompanionJSONParams("nasdaq-data-link", trimmed, origURL, params)
 	}
 	if mode == "ffiec_cdr_json" {
-		// DSL v2 batch 37: finance/ffiec-cdr twin routes share one P35 pure-data dslV2 spec.
+		// finance/ffiec-cdr twin routes share one P35 pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSONParams("ffiec-cdr", trimmed, origURL, params)
 	}
 	if mode == "sec_xbrl_frames_json" && trimmed[0] == '{' && len(trimmed) > 65_536 {
@@ -111,7 +111,7 @@ func FormatFinanceJSONDoc(mode string, raw []byte, params map[string]string, ori
 	return commonFinalizeDoc(doc, financeFinalizeOpts), true
 }
 
-// FormatFinanceTextDoc formats a Category S text/CSV twin payload (`fed_h15_csv`).
+// FormatFinanceTextDoc formats a finance text/CSV twin payload (`fed_h15_csv`).
 func FormatFinanceTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsFinanceTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
@@ -119,7 +119,7 @@ func FormatFinanceTextDoc(mode, rawBody string, params map[string]string, origUR
 	if len(rawBody) > financeMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, financeMaxTextBytes)
 	}
-	// DSL v2 batch 37: finance/fed-h15-datadownload CSV twin route uses pure-data dslV2 (`source.delimited` preamble headers).
+	// finance/fed-h15-datadownload CSV twin route uses pure-data dslV2 (`source.delimited` preamble headers).
 	return formatAdapterDSLV2DelimitedRouteParams("fed-h15-datadownload", rawBody, origURL, params)
 }
 

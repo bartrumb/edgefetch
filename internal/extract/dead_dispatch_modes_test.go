@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// TestRemovedDispatchModesAreNotRecognized pins the removal of Go dispatch modes that no manifest selected
-// (Phase 2 item 12). chambermaster_growthzone_html and courseleaf_html were prefilter cases behind an
-// IsWave3*HTMLMode guard that never admitted them, so they have no predicate to assert on.
+// TestRemovedDispatchModesAreNotRecognized pins the removal of Go dispatch modes that no manifest selected.
+// chambermaster_growthzone_html and courseleaf_html were prefilter cases behind a mode guard that never
+// admitted them, so they have no predicate to assert on.
 func TestRemovedDispatchModesAreNotRecognized(t *testing.T) {
 	predicates := map[string]func(string) bool{
 		"IsSportsMiscJSONMode":      IsSportsMiscJSONMode,

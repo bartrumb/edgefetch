@@ -105,7 +105,7 @@ func IsInternalOnlyDealerPortalTarget(slugOrOriginOrText string) bool {
 	return internalDealerTargetRe.MatchString(lower)
 }
 
-// CheckClosedAPIMCPTarget enforces explicit Part 2 refusals for closed-API targets
+// CheckClosedAPIMCPTarget enforces explicit refusals for closed-API targets
 // (`linkedin`, `indeed`, `glassdoor`, `zillow`).
 func CheckClosedAPIMCPTarget(slug, name, remoteURL string) ClosedAPIRefusalResult {
 	if target := matchClosedAPIHost(remoteURL); target != "" {

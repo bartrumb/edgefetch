@@ -9,7 +9,7 @@ const (
 	eduMaxJSONBytes = maxSiteJSONBytes
 )
 
-// eduDSLV2HTMLModes maps Category B Education HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).
+// eduDSLV2HTMLModes maps Education HTML modes migrated to pure-data dslV2.
 var eduDSLV2HTMLModes = map[string]string{
 	"finalsite_html":         "finalsite",
 	"blackboard_wcm_html":    "blackboard-wcm",
@@ -26,12 +26,12 @@ func registerBuiltinHTMLModesEdu() {
 	registerDSLV2DispatchHTMLModes(eduDSLV2HTMLModes)
 }
 
-// IsEduJSONMode reports whether mode is handled by Category B Education JSON formatters (#222-#224).
+// IsEduJSONMode reports whether mode is handled by Education JSON formatters.
 func IsEduJSONMode(mode string) bool {
 	return mode == "coursedog_json"
 }
 
-// FormatEduJSONDoc formats a Category B Education JSON twin payload into DeclarativeFormattedDoc.
+// FormatEduJSONDoc formats an Education JSON twin payload into DeclarativeFormattedDoc.
 func FormatEduJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsEduJSONMode(mode) || len(raw) == 0 || len(raw) > eduMaxJSONBytes {
 		return nil, false

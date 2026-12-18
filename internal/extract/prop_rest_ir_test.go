@@ -42,7 +42,7 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		return m
 	}
 
-	// #251 appfolio-listings (list + detail + /page-not-found-sub rejection, migrated to dsl_v2)
+	// appfolio-listings (list + detail + /page-not-found-sub rejection, migrated to dsl_v2)
 	afManifest := loadPRIR("appfolio-listings")
 	afHTML := `<!doctype html><html><head><title>Rental Listings</title><meta property="og:site_name" content="LAPMG"></head><body><h1>Available Listings</h1><div class="js-listing-item listing-item"><h2 class="listing-item__title"><a class="js-link-to-detail" href="/listings/detail/1111-2222">1234 Sunset Blvd #204</a></h2><div class="listing-item__info">$2,450/mo | 2 bd | 1 ba | 920 sq ft</div></div></body></html>`
 	afRes, okAF := ExtractHTMLOnManifest(afManifest, afHTML, "https://lapmg.appfolio.com/listings", "", nil)
@@ -54,7 +54,7 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("appfolio-listings must reject /page-not-found-sub, got %+v", bad)
 	}
 
-	// #252 pm-listing-widgets (Buildium + Propertyware, migrated to dsl_v2)
+	// pm-listing-widgets (Buildium + Propertyware, migrated to dsl_v2)
 	pmManifest := loadPRIR("pm-listing-widgets")
 	pmHTML := `<!doctype html><html><head><title>Rentals | Portland PM</title></head><body><div class="rentals-filter"></div><div class="featured-listing"><a href="/Resident/public/rentals/4412"><h2 class="featured-listing__title">742 NW Flanders St, Unit 3B</h2></a><p>$1,895 / month | 2 Bed | 1 Bath | 860 sq ft</p></div></body></html>`
 	pmRes, okPM := ExtractHTMLOnManifest(pmManifest, pmHTML, "https://portland.managebuilding.com/Resident/public/rentals", "", nil)
@@ -67,7 +67,7 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("pm-listing-widgets Propertyware failed: %+v", pwRes)
 	}
 
-	// #253 multifamily-portals (Jonah/RentCafe + .ashx guard)
+	// multifamily-portals (Jonah/RentCafe + .ashx guard)
 	mfHTML := `<!doctype html><html><head><title>Floor Plans | Canvas at Midlothian</title><meta name="generator" content="Jonah Systems"></head><body><div class="floorplan-details__toggle"><h2 class="floorplan-name">The Oakwood</h2><div class="lease-term-wrap__item">$1,725/mo | 2 Bed | 2 Bath | 1,080 sq ft</div></div></body></html>`
 	mfRes := PropRestIRRunHTML("multifamily_portals_html", mfHTML, "https://www.canvasatmidlothian.com/", "")
 	if mfRes == nil || mfRes.ExtractorID != "multifamily-portals" || !strings.Contains(mfRes.Markdown, "The Oakwood") {
@@ -77,7 +77,7 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("multifamily-portals must reject .ashx URLs disallowed by robots.txt")
 	}
 
-	// #254 idx-broker-showcase (Showcase IDX + IDX Broker)
+	// idx-broker-showcase (Showcase IDX + IDX Broker)
 	sidxHTML := `<!doctype html><html><head><title>Featured Homes | Entity Realty</title><script src="https://search.showcaseidx.com/js/app-1234.js"></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"RealEstateAgent","name":"Entity Realty","telephone":"(512) 555-0199","url":"https://entityrealty.com/"}</script></head><body><div class="sidx-listing" data-mls="ATX99812"><h2 class="sidx-address">410 Barton Springs Rd</h2><p>$685,000 | 3 Bed | 2.5 Bath | 2,140 sq ft</p></div></body></html>`
 	idxRes := PropRestIRRunHTML("idx_broker_showcase_html", sidxHTML, "https://entityrealty.com/", "")
 	if idxRes == nil || idxRes.ExtractorID != "idx-broker-showcase" || !strings.Contains(idxRes.Markdown, "ATX99812") || !strings.Contains(idxRes.Markdown, "Entity Realty") {
@@ -89,21 +89,21 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("idx-broker-showcase IDX Broker failed: %+v", idxBRes)
 	}
 
-	// #255 popmenu (migrated to dsl_v2)
+	// popmenu (migrated to dsl_v2)
 	popHTML := `<!doctype html><html><head><title>Menu | Sample Bistro</title><meta property="og:site_name" content="Sample Bistro"></head><body><div class="pop-menu"><div class="pm-menu-item"><h3 class="item-title">Wood-Fired Margherita</h3><span class="item-price">$18.50</span><p class="item-description">San Marzano tomatoes and basil.</p></div></div></body></html>`
 	popRes, okPop := ExtractHTMLOnManifest(loadPRIR("popmenu"), popHTML, "https://samplebistro.popmenu.com/menu", "", nil)
 	if !okPop || popRes == nil || popRes.ExtractorID != "popmenu" || !strings.Contains(popRes.Markdown, "Wood-Fired Margherita") {
 		t.Fatalf("popmenu failed: %+v", popRes)
 	}
 
-	// #256 bentobox (migrated to dsl_v2)
+	// bentobox (migrated to dsl_v2)
 	bentoHTML := `<!doctype html><html><head><title>Menu | Gramercy Tavern</title><script src="https://assets.getbento.com/bento-analytics.js"></script></head><body><section class="menu-section"><h2 class="menu-section__header">First Courses</h2><div class="menu-item"><p class="menu-item__heading--name">Roasted Maitake Mushrooms</p><p class="menu-item__details--description">Brioche, egg yolk</p><p class="menu-item__details--price">$28</p></div></section></body></html>`
 	bentoRes, okBento := ExtractHTMLOnManifest(loadPRIR("bentobox"), bentoHTML, "https://www.gramercytavern.com/dining-room-menu/", "", nil)
 	if !okBento || bentoRes == nil || bentoRes.ExtractorID != "bentobox" || !strings.Contains(bentoRes.Markdown, "Roasted Maitake Mushrooms") {
 		t.Fatalf("bentobox failed: %+v", bentoRes)
 	}
 
-	// #257 square-toast-menu (Square restaurant + Toast order.toasttab.com)
+	// square-toast-menu (Square restaurant + Toast order.toasttab.com)
 	sqRestHTML := `<!doctype html><html><head><title>Online Menu</title><meta property="og:site_name" content="Rincon MX Restaurant"></head><body><!--square-online-featureflags--><div id="app"></div><script>window.__BOOTSTRAP_STATE__ = {"selectedVertical":"restaurant","verticalV4":"quick-serve-restaurant","squareMerchantId":"MLR998877","storeInfo":{"name":"Rincon MX Restaurant","currency":"USD","store_mode":"pickup","accepting_orders":true},"commerceLinks":{"categories":{"1":{"name":"Online Menu","site_link":"/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR"},"2":{"name":"Tacos & Bowls","site_link":"/shop/tacos-bowls/2"}}}};</script></body></html>`
 	sqRes := PropRestIRRunHTML("square_toast_menu_html", sqRestHTML, "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR", "")
 	if sqRes == nil || sqRes.ExtractorID != "square-toast-menu" || !strings.Contains(sqRes.Markdown, "Rincon MX Restaurant") || !strings.Contains(sqRes.Markdown, "Tacos & Bowls") {
@@ -115,7 +115,7 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("square-toast-menu Toast failed: %+v", toastRes)
 	}
 
-	// #258 schema-menu (Menu JSON-LD positive + plain Restaurant non-hijack guard)
+	// schema-menu (Menu JSON-LD positive + plain Restaurant non-hijack guard)
 	menuLD := `<!doctype html><html><head><title>Menu | Chili's</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Menu","name":"Chili's Menu","hasMenuSection":[{"@type":"MenuSection","name":"Appetizers","hasMenuItem":[{"@type":"MenuItem","name":"Skillet Queso","description":"Warm beef queso","offers":{"@type":"Offer","price":"11.29","priceCurrency":"USD"}}]}]}]}</script></head><body><h1>Chili's Menu</h1></body></html>`
 	smRes := PropRestIRRunHTML("schema_menu_html", menuLD, "https://www.chilis.com/menu", "")
 	if smRes == nil || smRes.ExtractorID != "schema-menu" || !strings.Contains(smRes.Markdown, "Skillet Queso") || !strings.Contains(smRes.Markdown, "USD 11.29") {
@@ -126,21 +126,19 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("schema-menu MUST NOT hijack plain Restaurant without Menu/MenuSection/MenuItem/hasMenu, got %+v", hijacked)
 	}
 
-	// #259 q4-ir HTML
 	q4HTML := `<!doctype html><html><head><title>News | Braze IR</title><script src="https://s202.q4cdn.com/app.js"></script></head><body><div class="module_item"><a class="module_headline" href="/news/q3-results">Braze Reports Q3 Fiscal Results</a><span class="module_date-text">12/04/2026</span></div></body></html>`
 	q4Res := PropRestIRRunHTML("q4_ir_html", q4HTML, "https://investors.braze.com/news", "")
 	if q4Res == nil || q4Res.ExtractorID != "q4-ir" || !strings.Contains(q4Res.Markdown, "Braze Reports Q3 Fiscal Results") {
 		t.Fatalf("q4-ir HTML failed: %+v", q4Res)
 	}
 
-	// #260 ir-portal-pack HTML (Notified/Intrado + Equisolve)
+	// ir-portal-pack HTML (Notified/Intrado + Equisolve)
 	irNotified := `<!doctype html><html><head><title>Press Releases | Iridium</title></head><body><div class="wd_newsfeed_releases"><div class="wd_item"><div class="wd_title"><a href="/2026-11-10-Iridium-Update">Iridium Expands Direct-to-Device Network</a></div><div class="wd_date">Nov 10, 2026</div><div class="wd_subtitle">New satellite constellation milestones achieved.</div></div></div></body></html>`
 	irRes := PropRestIRRunHTML("ir_portal_pack_html", irNotified, "https://investor.iridium.com/press-releases", "")
 	if irRes == nil || irRes.ExtractorID != "ir-portal-pack" || !strings.Contains(irRes.Markdown, "Iridium Expands Direct-to-Device Network") {
 		t.Fatalf("ir-portal-pack HTML failed: %+v", irRes)
 	}
 
-	// #261 company-newsrooms HTML (Prowly)
 	prowlyHTML := `<!doctype html><html><head><title>Residence Newsroom</title><link rel="alternate" type="application/rss+xml" href="https://residence.prowly.com/rss"></head><body><div class="pr-story"><h2 class="pr-story-title"><a href="/12345-anthology">Residence Launches New Anthology</a></h2><time>2026-11-10</time><p class="pr-story-lead">Annual Nordic design book.</p></div></body></html>`
 	cnRes := PropRestIRRunHTML("company_newsrooms_html", prowlyHTML, "https://residence.prowly.com/", "")
 	if cnRes == nil || cnRes.ExtractorID != "company-newsrooms" || !strings.Contains(cnRes.Markdown, "Residence Launches New Anthology") {
@@ -154,7 +152,7 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 }
 
 func TestPropRestIRJSONAndRSSModes(t *testing.T) {
-	// #259 q4-ir dsl:2 PressRelease + Event + empty rejection
+	// q4-ir dsl:2 PressRelease + Event + empty rejection
 	q4Raw, errQ4 := os.ReadFile(resolveManifestPath("q4-ir"))
 	if errQ4 != nil {
 		t.Fatalf("read q4-ir.yaml: %v", errQ4)
@@ -179,7 +177,7 @@ func TestPropRestIRJSONAndRSSModes(t *testing.T) {
 		t.Fatalf("q4-ir dsl:2 empty result must return false")
 	}
 
-	// #260 ir-portal-pack dsl:2 XML + #261 company-newsrooms dsl:2 XML
+	// ir-portal-pack dsl:2 XML + company-newsrooms dsl:2 XML
 	irRaw, errIR := os.ReadFile(resolveManifestPath("ir-portal-pack"))
 	if errIR != nil {
 		t.Fatalf("read ir-portal-pack.yaml: %v", errIR)
@@ -289,7 +287,7 @@ func TestPropRestIRNegativeShellsAcrossAllModes(t *testing.T) {
 }
 
 func TestPropRestIRNonHijackAndCisionRegressions(t *testing.T) {
-	// Finding 1: company-newsrooms MUST NOT hijack articles containing "decision", "precision", etc.
+	// company-newsrooms MUST NOT hijack articles containing "decision", "precision", etc.
 	for _, word := range []string{"decision", "precision", "incision"} {
 		articleHTML := `<!doctype html><html><head><title>Editorial on ` + word + `</title><script type="application/ld+json">{"@type":"Article","headline":"Making a ` + word + `"}</script></head><body><article><h1>Making a ` + word + `</h1><p>Thoughtful analysis on ` + word + ` making in engineering.</p></article></body></html>`
 		if got := PropRestIRRunHTML("company_newsrooms_html", articleHTML, "https://blog.example.org/post", ""); got != nil {
@@ -302,13 +300,13 @@ func TestPropRestIRNonHijackAndCisionRegressions(t *testing.T) {
 		t.Fatalf("company-newsrooms Cision positive failed: %+v", got)
 	}
 
-	// Finding 2: ir-portal-pack MUST NOT hijack corporate pages mentioning "corporation" and "press-releases"
+	// ir-portal-pack MUST NOT hijack corporate pages mentioning "corporation" and "press-releases"
 	corpHTML := `<!doctype html><html><head><title>About Acme Corporation</title><script type="application/ld+json">{"@type":"Organization","name":"Acme Corporation"}</script></head><body><nav><a href="/press-releases">Press Releases</a></nav><article><h1>About Acme Corporation</h1><p>Founded in 1980.</p></article></body></html>`
 	if got := PropRestIRRunHTML("ir_portal_pack_html", corpHTML, "https://www.acme.example.com/about", ""); got != nil {
 		t.Fatalf("ir-portal-pack hijacked generic corporation + press-releases page: %+v", got)
 	}
 
-	// Finding 3: idx-broker-showcase MUST NOT hijack standalone RealEstateAgent or Product JSON-LD without IDX/MLS markers
+	// idx-broker-showcase MUST NOT hijack standalone RealEstateAgent or Product JSON-LD without IDX/MLS markers
 	standaloneAgentHTML := `<!doctype html><html><head><title>Jane Doe Realty</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"RealEstateAgent","name":"Jane Doe Realty","telephone":"(555) 123-4567","address":{"@type":"PostalAddress","streetAddress":"100 Main St","addressLocality":"Austin","addressRegion":"TX"}}</script></head><body><h1>Jane Doe Realty</h1></body></html>`
 	if got := PropRestIRRunHTML("idx_broker_showcase_html", standaloneAgentHTML, "https://janedoerealty.example.com/", ""); got != nil {
 		t.Fatalf("idx-broker-showcase hijacked standalone RealEstateAgent without IDX markers: %+v", got)

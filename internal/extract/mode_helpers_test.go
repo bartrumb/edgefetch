@@ -20,7 +20,7 @@ func FormatFinraESPNJSONMode(mode string, raw []byte, params map[string]string, 
 	return string(encoded), true
 }
 
-// FormatEconJSONMode formats a Category K Economy & Statistics JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatEconJSONMode formats an Economy & Statistics JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatEconJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := econFormatJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
@@ -33,7 +33,8 @@ func FormatEconJSONMode(mode string, raw []byte, params map[string]string, origU
 	return string(encoded), true
 }
 
-// RunEconHTMLMode executes a Category K HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunEconHTMLMode executes an economy and statistics HTML fallback extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunEconHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	adapterID := econDSLV2HTMLModes[mode]
 	res := econRunHTMLResult(mode, rawHTML, baseURL, adapterID)
@@ -64,7 +65,8 @@ func FormatHealthTransportJSONMode(mode string, raw []byte, params map[string]st
 	return string(encoded), true
 }
 
-// RunHealthTransportHTMLMode executes a Group A HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunHealthTransportHTMLMode executes a HTML fallback extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunHealthTransportHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	res := healthTransportRunHTMLResult(mode, rawHTML, baseURL, healthTransportDSLV2HTMLModes[mode])
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -99,7 +101,7 @@ func RunIpArchivesHTMLMode(mode string, rawHTML string, baseURL string) (string,
 	return string(encoded), true
 }
 
-// FormatLawJSONMode formats a raw JSON twin payload for Category I Federal Law & Courts adapters.
+// FormatLawJSONMode formats a raw JSON twin payload for Federal Law & Courts adapters.
 func FormatLawJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	if !IsLawJSONMode(mode) || len(raw) == 0 || len(raw) > lawMaxJSONBytes {
 		return "", false
@@ -115,7 +117,7 @@ func FormatLawJSONMode(mode string, raw []byte, params map[string]string, origUR
 	return string(encoded), true
 }
 
-// RunLawHTMLMode runs a post-fetch HTML extractor for Category I Federal Law & Courts adapters.
+// RunLawHTMLMode runs a post-fetch HTML extractor for Federal Law & Courts adapters.
 func RunLawHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	adapterID, ok := lawDSLV2HTMLModes[mode]
 	if !ok || strings.TrimSpace(rawHTML) == "" {
@@ -133,7 +135,7 @@ func RunLawHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) 
 	return string(encoded), true
 }
 
-// FormatMoneyJSONMode formats a Category J JSON twin payload and returns rendered markdown.
+// FormatMoneyJSONMode formats a money and elections JSON twin payload and returns rendered markdown.
 func FormatMoneyJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatMoneyJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -142,7 +144,7 @@ func FormatMoneyJSONMode(mode string, raw []byte, params map[string]string, orig
 	return doc.Markdown, true
 }
 
-// FormatMoneyTextMode formats a Category J text/XML twin payload and returns rendered markdown.
+// FormatMoneyTextMode formats a money and elections text/XML twin payload and returns rendered markdown.
 func FormatMoneyTextMode(mode string, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatMoneyTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -151,7 +153,7 @@ func FormatMoneyTextMode(mode string, rawBody string, params map[string]string, 
 	return doc.Markdown, true
 }
 
-// RunMoneyHTMLMode runs a Category J HTML fallback extractor and returns rendered markdown.
+// RunMoneyHTMLMode runs a money and elections HTML fallback extractor and returns rendered markdown.
 func RunMoneyHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	res, ok := RunMoneyHTMLResult(mode, rawHTML, baseURL, "", nil, "")
 	if !ok || res == nil {
@@ -160,7 +162,8 @@ func RunMoneyHTMLMode(mode string, rawHTML string, baseURL string) (string, bool
 	return res.Markdown, true
 }
 
-// RunMoneyHTMLResult runs a Category J HTML fallback extractor and returns a full DeclarativePostFetchResult.
+// RunMoneyHTMLResult runs a money and elections HTML fallback extractor and returns a full
+// DeclarativePostFetchResult.
 func RunMoneyHTMLResult(
 	mode string,
 	rawHTML string,
@@ -207,7 +210,7 @@ func FormatScienceJSONMode(mode string, raw []byte, params map[string]string, or
 	return string(encoded), true
 }
 
-// RunScienceHTMLMode executes a Group B HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunScienceHTMLMode executes a HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunScienceHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	res := scienceRunHTMLResult(mode, rawHTML, baseURL, scienceDSLV2HTMLModes[mode])
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -224,7 +227,7 @@ func RunScienceHTMLMode(mode string, rawHTML string, baseURL string) (string, bo
 	return string(encoded), true
 }
 
-// FormatJobsJSONMode formats a Category S JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatJobsJSONMode formats a US jobs JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatJobsJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatJobsJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
@@ -237,7 +240,7 @@ func FormatJobsJSONMode(mode string, raw []byte, params map[string]string, origU
 	return string(encoded), true
 }
 
-// RunJobsHTMLMode executes a Category S HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunJobsHTMLMode executes a US jobs HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunJobsHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	res := JobsRunHTML(mode, rawHTML, baseURL, jobsDefaultExtractorID(mode))
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -273,7 +276,7 @@ func jobsDefaultExtractorID(mode string) string {
 	}
 }
 
-// RunLocalHTMLMode executes a Category U HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunLocalHTMLMode executes a local and events HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunLocalHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	adapterID, ok := localDSLV2HTMLModes[mode]
 	if !ok || strings.TrimSpace(rawHTML) == "" {
@@ -303,7 +306,7 @@ func RunLocalHTMLMode(mode string, rawHTML string, baseURL string) (string, bool
 	return string(encoded), true
 }
 
-// FormatRetailJSONMode formats a Category P JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatRetailJSONMode formats a retail JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatRetailJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatRetailJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -316,7 +319,7 @@ func FormatRetailJSONMode(mode string, raw []byte, params map[string]string, ori
 	return string(encoded), true
 }
 
-// FormatRetailTextMode formats a Category P XML/Atom feed payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatRetailTextMode formats a retail XML/Atom feed payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatRetailTextMode(mode string, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatRetailTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -329,7 +332,7 @@ func FormatRetailTextMode(mode string, rawBody string, params map[string]string,
 	return string(encoded), true
 }
 
-// RunRetailHTMLMode executes a Category P HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunRetailHTMLMode executes a retail HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunRetailHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	if !IsRetailHTMLMode(mode) || strings.TrimSpace(rawHTML) == "" {
 		return "", false
@@ -386,7 +389,8 @@ func retailDefaultExtractorID(mode string) string {
 	}
 }
 
-// FormatSportsMiscJSONMode formats a Category V JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatSportsMiscJSONMode formats a sports and forms JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatSportsMiscJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatSportsMiscJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
@@ -399,7 +403,8 @@ func FormatSportsMiscJSONMode(mode string, raw []byte, params map[string]string,
 	return string(encoded), true
 }
 
-// FormatSportsMiscTextMode formats a Category V text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatSportsMiscTextMode formats a sports and forms text/CSV payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatSportsMiscTextMode(mode string, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatSportsMiscTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
@@ -412,7 +417,8 @@ func FormatSportsMiscTextMode(mode string, rawBody string, params map[string]str
 	return string(encoded), true
 }
 
-// RunSportsMiscHTMLMode executes a Category V HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunSportsMiscHTMLMode executes a sports and forms HTML extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunSportsMiscHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	res := SportsMiscRunHTML(mode, rawHTML, baseURL, sportsDefaultExtractorID(mode))
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -442,13 +448,13 @@ func sportsDefaultExtractorID(mode string) string {
 	}
 }
 
-// IsCommunityHTMLMode reports whether mode is handled by Category E Community HTML extractors (#243-#250).
+// IsCommunityHTMLMode reports whether mode is handled by Community HTML extractors.
 func IsCommunityHTMLMode(mode string) bool {
 	_, ok := communityDSLV2HTMLModes[mode]
 	return ok
 }
 
-// CommunityRunHTML executes a Category E Community HTML extractor via its pure-data dslV2 htmlRoute.
+// CommunityRunHTML executes a Community HTML extractor via its pure-data dslV2 htmlRoute.
 func CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := communityDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -476,7 +482,7 @@ func CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePo
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// FormatCommunityJSONMode formats a Category E Community JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatCommunityJSONMode formats a Community JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatCommunityJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatCommunityJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -494,7 +500,7 @@ func RegisterCyclingComponentsHTMLModes() {
 	registerCyclingComponentsHTMLModes()
 }
 
-// IsCyclingComponentsHTMLMode reports whether mode is one of the 9 Category O1 HTML modes (#341-#349).
+// IsCyclingComponentsHTMLMode reports whether mode is one of the 9 bike component HTML modes.
 func IsCyclingComponentsHTMLMode(mode string) bool {
 	_, ok := cyclingComponentsDSLV2HTMLModes[mode]
 	return ok
@@ -569,12 +575,12 @@ func FormatCyclingComponentsJSONMode(mode string, raw []byte, params map[string]
 	return string(encoded), true
 }
 
-// RegisterCyclingOEMsHTMLModes registers all Category O2 HTML modes (#350-#358) lazily.
+// RegisterCyclingOEMsHTMLModes registers all bike maker HTML modes lazily.
 func RegisterCyclingOEMsHTMLModes() {
 	registerCyclingOEMsHTMLModes()
 }
 
-// IsCyclingOEMsHTMLMode reports whether mode is one of the Category O2 HTML modes (#352-#358).
+// IsCyclingOEMsHTMLMode reports whether mode is one of the bike maker HTML modes.
 func IsCyclingOEMsHTMLMode(mode string) bool {
 	_, ok := cyclingOEMsDSLV2HTMLModes[mode]
 	return ok
@@ -613,12 +619,13 @@ func CyclingOEMsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RegisterDevInfraHTMLModes registers all Category N Developer Infrastructure HTML modes lazily.
+// RegisterDevInfraHTMLModes registers all Developer Infrastructure HTML modes lazily.
 func RegisterDevInfraHTMLModes() {
 	registerDevInfraHTMLModes()
 }
 
-// FormatDevInfraJSONMode formats a Category N JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatDevInfraJSONMode formats a developer infrastructure JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatDevInfraJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := formatDevInfraJSON(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -631,7 +638,8 @@ func FormatDevInfraJSONMode(mode string, raw []byte, params map[string]string, o
 	return string(encoded), true
 }
 
-// FormatDevInfraTextMode formats a Category N text/streaming payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatDevInfraTextMode formats a developer infrastructure text/streaming payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatDevInfraTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := formatDevInfraText(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -655,13 +663,13 @@ func DevInfraFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormatted
 	return commonFinalizeDoc(doc, devInfraFinalizeOpts), true
 }
 
-// IsEduHTMLMode reports whether mode is handled by Category B Education HTML extractors (#217-#225).
+// IsEduHTMLMode reports whether mode is handled by Education HTML extractors.
 func IsEduHTMLMode(mode string) bool {
 	_, ok := eduDSLV2HTMLModes[mode]
 	return ok
 }
 
-// EduRunHTML executes a Category B Education HTML extractor via its pure-data dslV2 htmlRoute.
+// EduRunHTML executes an Education HTML extractor via its pure-data dslV2 htmlRoute.
 func EduRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := eduDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -689,7 +697,7 @@ func EduRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetc
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// FormatEduJSONMode formats a Category B Education JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatEduJSONMode formats an Education JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatEduJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatEduJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -702,18 +710,18 @@ func FormatEduJSONMode(mode string, raw []byte, params map[string]string, origUR
 	return string(encoded), true
 }
 
-// RegisterFinanceHTMLModes registers all Category S Finance & Market Data HTML mode dispatchers.
+// RegisterFinanceHTMLModes registers all Finance & Market Data HTML mode dispatchers.
 func RegisterFinanceHTMLModes() {
 	registerFinanceHTMLModes()
 }
 
-// IsFinanceHTMLMode reports whether mode is one of the Category S HTML modes (#387, #391, #392).
+// IsFinanceHTMLMode reports whether mode is one of the finance HTML modes.
 func IsFinanceHTMLMode(mode string) bool {
 	_, ok := financeDSLV2HTMLModes[mode]
 	return ok
 }
 
-// FinanceRunHTML executes a Category S HTML extractor via its pure-data dslV2 htmlRoute.
+// FinanceRunHTML executes a finance HTML extractor via its pure-data dslV2 htmlRoute.
 func FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := financeDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -741,7 +749,7 @@ func FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePost
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// FormatFinanceJSONMode formats a Category S JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatFinanceJSONMode formats a finance JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatFinanceJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatFinanceJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -754,7 +762,7 @@ func FormatFinanceJSONMode(mode string, raw []byte, params map[string]string, or
 	return string(encoded), true
 }
 
-// FormatFinanceTextMode formats a Category S text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatFinanceTextMode formats a finance text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatFinanceTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatFinanceTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -767,13 +775,13 @@ func FormatFinanceTextMode(mode, rawBody string, params map[string]string, origU
 	return string(encoded), true
 }
 
-// IsGovHTMLMode reports whether mode is one of the Category A Local Government HTML extractors (#202-#216).
+// IsGovHTMLMode reports whether mode is one of the Local Government HTML extractors.
 func IsGovHTMLMode(mode string) bool {
 	_, ok := govDSLV2HTMLModes[mode]
 	return ok
 }
 
-// RunGovHTMLMode executes a Category A HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunGovHTMLMode executes a local government HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunGovHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	if !IsGovHTMLMode(mode) || strings.TrimSpace(rawHTML) == "" {
 		return "", false
@@ -790,7 +798,7 @@ func RunGovHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// FormatGovJSONMode formats a Category A JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatGovJSONMode formats a local government JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatGovJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatGovJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -803,7 +811,7 @@ func FormatGovJSONMode(mode string, raw []byte, params map[string]string, origUR
 	return string(encoded), true
 }
 
-// FormatGovTextMode formats a Category A text payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatGovTextMode formats a local government text payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatGovTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatGovTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -874,17 +882,17 @@ func govRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *Declarative
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RegisterGTINIdentityHTMLModes registers all Category Q Product Identity & Data Pools HTML modes lazily.
+// RegisterGTINIdentityHTMLModes registers all Product Identity & Data Pools HTML modes lazily.
 func RegisterGTINIdentityHTMLModes() {
 	registerGTINIdentityHTMLModes()
 }
 
-// IsGTINIdentityHTMLMode reports whether mode is one of the Category Q HTML modes (#368-#374 + fcc-id).
+// IsGTINIdentityHTMLMode reports whether mode is one of the product identity HTML modes.
 func IsGTINIdentityHTMLMode(mode string) bool {
 	return gtinDSLV2HTMLModes[mode] != ""
 }
 
-// GTINIdentityRunHTML executes a Category Q HTML extractor and returns DeclarativePostFetchResult.
+// GTINIdentityRunHTML executes a product identity HTML extractor and returns DeclarativePostFetchResult.
 func GTINIdentityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if id := gtinDSLV2HTMLModes[mode]; id != "" {
 		if extractorID == "" {
@@ -895,7 +903,8 @@ func GTINIdentityRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarativ
 	return nil
 }
 
-// FormatGTINIdentityJSONMode formats a Category Q JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatGTINIdentityJSONMode formats a product identity JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatGTINIdentityJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatGTINIdentityJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -908,7 +917,8 @@ func FormatGTINIdentityJSONMode(mode string, raw []byte, params map[string]strin
 	return string(encoded), true
 }
 
-// FormatGTINIdentityTextMode formats a Category Q text payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatGTINIdentityTextMode formats a product identity text payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatGTINIdentityTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatGTINIdentityTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -921,7 +931,8 @@ func FormatGTINIdentityTextMode(mode, rawBody string, params map[string]string, 
 	return string(encoded), true
 }
 
-// FormatJobsPublicJSONMode formats a Category C JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatJobsPublicJSONMode formats a public-sector and staffing jobs JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatJobsPublicJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatJobsPublicJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
@@ -934,12 +945,13 @@ func FormatJobsPublicJSONMode(mode string, raw []byte, params map[string]string,
 	return string(encoded), true
 }
 
-// IsJobsPublicHTMLMode reports whether mode is handled by Category C Public-Sector & Staffing Jobs HTML extractors (#226-#233).
+// IsJobsPublicHTMLMode reports whether mode is handled by Public-Sector & Staffing Jobs HTML extractors.
 func IsJobsPublicHTMLMode(mode string) bool {
 	return mode == "taleo_full_html" || jobsPublicDSLV2HTMLModes[mode] != ""
 }
 
-// RunJobsPublicHTMLMode executes a Category C HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunJobsPublicHTMLMode executes a public-sector and staffing jobs HTML extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunJobsPublicHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
 	res := JobsPublicRunHTML(mode, rawHTML, baseURL, "")
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -956,12 +968,12 @@ func RunJobsPublicHTMLMode(mode string, rawHTML string, baseURL string) (string,
 	return string(encoded), true
 }
 
-// RegisterMediaLyricsHTMLModes registers all Category R Media & Entertainment / Lyrics HTML modes lazily.
+// RegisterMediaLyricsHTMLModes registers all Media & Entertainment / Lyrics HTML modes lazily.
 func RegisterMediaLyricsHTMLModes() {
 	registerMediaLyricsHTMLModes()
 }
 
-// IsMediaLyricsHTMLMode reports whether mode is one of the Category R HTML modes (#375-#386).
+// IsMediaLyricsHTMLMode reports whether mode is one of the media and lyrics HTML modes.
 func IsMediaLyricsHTMLMode(mode string) bool {
 	switch mode {
 	case "tmdb_html",
@@ -980,7 +992,8 @@ func IsMediaLyricsHTMLMode(mode string) bool {
 	}
 }
 
-// FormatMediaLyricsJSONMode formats a Category R JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatMediaLyricsJSONMode formats a media and lyrics JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatMediaLyricsJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatMediaLyricsJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -997,7 +1010,8 @@ func propRestIRDefaultExtractorID(mode string) string {
 	return propRestIRDSLV2HTMLModes[mode]
 }
 
-// PropRestIRRunHTML executes a Category F/G/H HTML extractor via its pure-data dslV2 htmlRoute.
+// PropRestIRRunHTML executes a property, restaurant and investor relations HTML extractor via its pure-data dslV2
+// htmlRoute.
 func PropRestIRRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := propRestIRDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -1025,7 +1039,8 @@ func PropRestIRRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativeP
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RunPropRestIRHTMLMode executes a Category F/G/H HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunPropRestIRHTMLMode executes a property, restaurant and investor relations HTML extractor and returns
+// JSON-marshaled DeclarativePostFetchResult.
 func RunPropRestIRHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	res := PropRestIRRunHTML(mode, rawHTML, baseURL, propRestIRDefaultExtractorID(mode))
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -1042,13 +1057,14 @@ func RunPropRestIRHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// IsRegulatorsHTMLMode reports whether mode is one of the 10 Category K Part 1 HTML extractors (#279-#288).
+// IsRegulatorsHTMLMode reports whether mode is one of the 10 federal regulator HTML extractors.
 func IsRegulatorsHTMLMode(mode string) bool {
 	_, ok := regulatorsDSLV2HTMLModes[mode]
 	return ok
 }
 
-// RunRegulatorsHTMLMode executes a Category K Part 1 HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunRegulatorsHTMLMode executes a federal regulator HTML extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunRegulatorsHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	if !IsRegulatorsHTMLMode(mode) || strings.TrimSpace(rawHTML) == "" {
 		return "", false
@@ -1065,7 +1081,8 @@ func RunRegulatorsHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// FormatRegulatorsJSONMode formats a Category K Part 1 JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatRegulatorsJSONMode formats a federal regulator JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatRegulatorsJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatRegulatorsJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -1132,7 +1149,7 @@ func regulatorsRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *Decl
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// IsRegulatorsHealthHTMLMode reports whether mode is one of the Category K Part 2 HTML extractors (#289-#300).
+// IsRegulatorsHealthHTMLMode reports whether mode is one of the health regulator HTML extractors.
 func IsRegulatorsHealthHTMLMode(mode string) bool {
 	switch mode {
 	case "gao_reports_html",
@@ -1183,7 +1200,8 @@ func regulatorsHealthDefaultExtractorID(mode string) string {
 	}
 }
 
-// RunRegulatorsHealthHTMLMode executes a Category K Part 2 HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunRegulatorsHealthHTMLMode executes a health regulator HTML extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunRegulatorsHealthHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	if !IsRegulatorsHealthHTMLMode(mode) {
 		return "", false
@@ -1203,7 +1221,8 @@ func RunRegulatorsHealthHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// FormatRegulatorsHealthJSONMode formats a Category K Part 2 JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatRegulatorsHealthJSONMode formats a health regulator JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatRegulatorsHealthJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatRegulatorsHealthJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -1216,7 +1235,8 @@ func FormatRegulatorsHealthJSONMode(mode string, raw []byte, params map[string]s
 	return string(encoded), true
 }
 
-// FormatRegulatorsHealthTextMode formats a Category K Part 2 text payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatRegulatorsHealthTextMode formats a health regulator text payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatRegulatorsHealthTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatRegulatorsHealthTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -1229,18 +1249,19 @@ func FormatRegulatorsHealthTextMode(mode, rawBody string, params map[string]stri
 	return string(encoded), true
 }
 
-// RegisterResaleHTMLModes registers all Category P Resale & Marketplaces HTML modes lazily.
+// RegisterResaleHTMLModes registers all Resale & Marketplaces HTML modes lazily.
 func RegisterResaleHTMLModes() {
 	registerResaleHTMLModes()
 }
 
-// IsResaleHTMLMode reports whether mode is handled by Category P HTML extractors (#361).
+// IsResaleHTMLMode reports whether mode is handled by resale HTML extractors.
 func IsResaleHTMLMode(mode string) bool {
 	_, ok := resaleDSLV2HTMLModes[mode]
 	return ok
 }
 
-// IsResaleJSONMode reports whether mode is one of the Category P JSON formatters (`reverb_listing_json`, `reverb_search_json`).
+// IsResaleJSONMode reports whether mode is one of the resale JSON formatters (`reverb_listing_json`,
+// `reverb_search_json`).
 func IsResaleJSONMode(mode string) bool {
 	switch mode {
 	case "reverb_listing_json", "reverb_search_json":
@@ -1250,7 +1271,7 @@ func IsResaleJSONMode(mode string) bool {
 	}
 }
 
-// ResaleRunHTML executes a Category P HTML extractor via its pure-data dslV2 htmlRoute.
+// ResaleRunHTML executes a resale HTML extractor via its pure-data dslV2 htmlRoute.
 func ResaleRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := resaleDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -1278,7 +1299,8 @@ func ResaleRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// FormatResaleJSONDoc formats a Category P JSON twin payload into DeclarativeFormattedDoc via reverb's pure-data dslV2 routes.
+// FormatResaleJSONDoc formats a resale JSON twin payload into DeclarativeFormattedDoc via reverb's pure-data dslV2
+// routes.
 func FormatResaleJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsResaleJSONMode(mode) || len(raw) == 0 || len(raw) > resaleMaxJSONBytes {
 		return nil, false
@@ -1297,7 +1319,7 @@ func FormatResaleJSONDoc(mode string, raw []byte, params map[string]string, orig
 	}
 }
 
-// FormatResaleJSONMode formats a Category P JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatResaleJSONMode formats a resale JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatResaleJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatResaleJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -1343,7 +1365,7 @@ func scholarlyDefaultExtractorID(mode string) string {
 	}
 }
 
-// ScholarlyRunHTML executes a Category L HTML extractor via its pure-data dslV2 htmlRoute.
+// ScholarlyRunHTML executes a research and scholarly HTML extractor via its pure-data dslV2 htmlRoute.
 func ScholarlyRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := scholarlyDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -1371,7 +1393,8 @@ func ScholarlyRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePo
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RunScholarlyHTMLMode executes a Category L HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunScholarlyHTMLMode executes a research and scholarly HTML extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunScholarlyHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	res := ScholarlyRunHTML(mode, rawHTML, baseURL, scholarlyDefaultExtractorID(mode))
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -1388,7 +1411,8 @@ func RunScholarlyHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// FormatScholarlyJSONMode formats a Category L JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatScholarlyJSONMode formats a research and scholarly JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatScholarlyJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatScholarlyJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -1401,7 +1425,8 @@ func FormatScholarlyJSONMode(mode string, raw []byte, params map[string]string, 
 	return string(encoded), true
 }
 
-// FormatScholarlyTextMode formats a Category L text/XML payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatScholarlyTextMode formats a research and scholarly text/XML payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatScholarlyTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatScholarlyTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -1445,7 +1470,7 @@ func secDefaultExtractorID(mode string) string {
 	}
 }
 
-// SecurityIntelRunHTML executes a Category M HTML extractor via its pure-data dslV2 htmlRoute.
+// SecurityIntelRunHTML executes a security intelligence HTML extractor via its pure-data dslV2 htmlRoute.
 func SecurityIntelRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := securityIntelDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -1477,7 +1502,8 @@ func SecurityIntelRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RunSecurityIntelHTMLMode executes a Category M HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunSecurityIntelHTMLMode executes a security intelligence HTML extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunSecurityIntelHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	res := SecurityIntelRunHTML(mode, rawHTML, baseURL, secDefaultExtractorID(mode))
 	res = sanitizePostFetchResultDeclHTML(res)
@@ -1491,7 +1517,8 @@ func RunSecurityIntelHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// FormatSecurityIntelJSONMode formats a Category M JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatSecurityIntelJSONMode formats a security intelligence JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatSecurityIntelJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatSecurityIntelJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -1504,7 +1531,8 @@ func FormatSecurityIntelJSONMode(mode string, raw []byte, params map[string]stri
 	return string(encoded), true
 }
 
-// FormatSecurityIntelTextMode formats a Category M text payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatSecurityIntelTextMode formats a security intelligence text payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatSecurityIntelTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatSecurityIntelTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {
@@ -1517,12 +1545,12 @@ func FormatSecurityIntelTextMode(mode, rawBody string, params map[string]string,
 	return string(encoded), true
 }
 
-// RegisterSocialCreatorHTMLModes registers all Category T Open Social & Creator HTML modes lazily.
+// RegisterSocialCreatorHTMLModes registers all Open Social & Creator HTML modes lazily.
 func RegisterSocialCreatorHTMLModes() {
 	registerSocialCreatorHTMLModes()
 }
 
-// IsSocialCreatorHTMLMode reports whether mode is one of the 7 Category T HTML modes (#394-#400).
+// IsSocialCreatorHTMLMode reports whether mode is one of the 7 social and creator HTML modes.
 func IsSocialCreatorHTMLMode(mode string) bool {
 	switch mode {
 	case "threads_html",
@@ -1535,7 +1563,8 @@ func IsSocialCreatorHTMLMode(mode string) bool {
 	}
 }
 
-// FormatSocialCreatorJSONMode formats a Category T JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatSocialCreatorJSONMode formats a social and creator JSON payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatSocialCreatorJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatSocialCreatorJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -1548,7 +1577,7 @@ func FormatSocialCreatorJSONMode(mode string, raw []byte, params map[string]stri
 	return string(encoded), true
 }
 
-// IsStoreAddonsHTMLMode reports whether mode is handled by Category I Store Add-Ons HTML extractors (#263-#270).
+// IsStoreAddonsHTMLMode reports whether mode is handled by Store Add-Ons HTML extractors.
 func IsStoreAddonsHTMLMode(mode string) bool {
 	switch mode {
 	case "shopify_hydrogen_html",
@@ -1565,8 +1594,8 @@ func IsStoreAddonsHTMLMode(mode string) bool {
 	}
 }
 
-// StoreAddonsRunHTML executes a Category I Store Add-Ons HTML extractor (#263-#270).
-// Companion-only modes (#265, #266) always return nil so they never preempt shopify_html.
+// StoreAddonsRunHTML executes a Store Add-Ons HTML extractor.
+// Companion-only modes always return nil so they never preempt shopify_html.
 func StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if mode == "shopify_filter_apps_html" || mode == "rebuy_searchanise_html" {
 		return runCompanionNoOpHTML()
@@ -1600,7 +1629,7 @@ func tradeDefaultExtractorID(mode string) string {
 	}
 }
 
-// TradeRunHTML executes a Category J HTML extractor via its pure-data dslV2 htmlRoute.
+// TradeRunHTML executes a trade and sanctions HTML extractor via its pure-data dslV2 htmlRoute.
 func TradeRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := tradeDSLV2HTMLModes[mode]
 	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -1635,7 +1664,8 @@ func TradeRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFe
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
-// RunTradeHTMLMode executes a Category J HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
+// RunTradeHTMLMode executes a trade and sanctions HTML extractor and returns JSON-marshaled
+// DeclarativePostFetchResult.
 func RunTradeHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	res := TradeRunHTML(mode, rawHTML, baseURL, tradeDefaultExtractorID(mode))
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -1652,7 +1682,7 @@ func RunTradeHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// FormatTradeJSONMode formats a Category J JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatTradeJSONMode formats a trade and sanctions JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
 func FormatTradeJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatTradeJSONDoc(mode, raw, params, origURL)
 	if !ok || doc == nil {
@@ -1665,7 +1695,8 @@ func FormatTradeJSONMode(mode string, raw []byte, params map[string]string, orig
 	return string(encoded), true
 }
 
-// FormatTradeTextMode formats a Category J XML/text payload and returns JSON-marshaled DeclarativeFormattedDoc.
+// FormatTradeTextMode formats a trade and sanctions XML/text payload and returns JSON-marshaled
+// DeclarativeFormattedDoc.
 func FormatTradeTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
 	doc, ok := FormatTradeTextDoc(mode, rawBody, params, origURL)
 	if !ok || doc == nil {

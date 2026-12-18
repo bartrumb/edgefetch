@@ -84,9 +84,9 @@ func FormatScienceTextDoc(mode string, rawBody string, params map[string]string,
 	return formatAdapterDSLV2DelimitedRouteParams("usgs-water", rawBody, origURL, params)
 }
 
-// scienceDSLV2HTMLModes maps every Group B HTML mode migrated to its adapter's `mode: dsl_v2`
-// htmlRoute (DSL v2 batches 9 & 41). The names stay valid so packs and older manifests that still say
-// `uses: legacy/<mode>` keep loading and produce the adapter route's output.
+// scienceDSLV2HTMLModes maps every HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute. The names stay valid
+// so packs and older manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's
+// output.
 var scienceDSLV2HTMLModes = map[string]string{
 	"weather_gov_html":    "weather-gov",
 	"noaa_ncei_html":      "noaa-ncei-cdo",
@@ -98,7 +98,7 @@ var scienceDSLV2HTMLModes = map[string]string{
 	"openstreetmap_html":  "openstreetmap",
 }
 
-// IsScienceHTMLMode reports whether mode is handled by the Group B HTML fallback extractor.
+// IsScienceHTMLMode reports whether mode is handled by the HTML fallback extractor.
 func IsScienceHTMLMode(mode string) bool {
 	_, ok := scienceDSLV2HTMLModes[mode]
 	return ok

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The pages below are cut down from production pages that v2.8.50 read badly.
+// The pages below are cut down from production pages that a release read badly.
 
 func TestProductionPageProseKeepsStructure(t *testing.T) {
 	const page = `<html><head><title>REVEL RELAUNCH! | Revel Bikes</title><meta name="description" content="We are back."></head><body>

@@ -28,7 +28,7 @@ func resolveAutoColumnKeys(src AutoColumnsKeySource, rows []map[string]any, labe
 
 // CheckWAFProbe evaluates `guard.rejectWafProbe` against an already-lowercased 64 KiB body prefix.
 // Embedded `cf-turnstile` form widgets on >= 32 KiB content pages (e.g. report/feedback modals) are exempted
-// unless another challenge marker is present, matching Wave 2D's `GateTurnstileBodyMaxB = 32768`.
+// unless another challenge marker is present, matching the page guards' `GateTurnstileBodyMaxB = 32768`.
 func CheckWAFProbe(lowProbe64K string) bool {
 	return CheckWAFProbeOpts(lowProbe64K, false)
 }

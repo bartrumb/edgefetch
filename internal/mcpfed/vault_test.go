@@ -131,7 +131,7 @@ func TestVaultV2CrossVectorSealUnsealAndDowngradePrevention(t *testing.T) {
 		t.Fatalf("unexpected seal results: s1=%+v s2=%+v", s1, s2)
 	}
 
-	// 4. Column-swap, separator-swap, version-swap, future secretVersion, and path-swap attacks MUST all fail closed (P6 & M8)
+	// 4. Column-swap, separator-swap, version-swap, future secretVersion, and path-swap attacks MUST all fail closed
 	for _, tc := range []struct {
 		name   string
 		params UnsealVaultParams
@@ -413,7 +413,7 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 	}
 
 	// 2. Native Go UnsealVaultCredentials opens WebCrypto KAT vectors (v2 5-field, v2 2-field, v1, v2.7.0)
-	//    and enforces P6/M8 version-downgrade rejection when SecretVersion=2!
+	//    and enforces version-downgrade rejection when SecretVersion=2!
 	u5 := UnsealVaultCredentials(UnsealVaultParams{
 		VaultMasterKey: testMasterKey, UserID: "gh_1001", RemoteOrigin: "https://mcp.linear.app", RemoteURL: "https://mcp.linear.app/mcp",
 		ID: strPtr("mcp_row_alpha"), Slug: strPtr("linear-prod"), AuthType: strPtr("headers"), SecretVersion: intPtr(2), Ciphertext: katV2FiveField,
@@ -430,7 +430,7 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 		{"v1_len_prefixed", katV1LengthPref},
 		{"v270_legacy", katLegacy},
 	} {
-		// Downgrade to legacy ciphertext on a row already at SecretVersion=2 MUST fail closed (P6/M8)!
+		// Downgrade to legacy ciphertext on a row already at SecretVersion=2 MUST fail closed!
 		down := UnsealVaultCredentials(UnsealVaultParams{
 			VaultMasterKey: testMasterKey, UserID: "gh_1001", RemoteOrigin: "https://mcp.linear.app",
 			ID: strPtr("mcp_row_alpha"), Slug: strPtr("linear-prod"), AuthType: strPtr("headers"), SecretVersion: intPtr(2), Ciphertext: legacyTC.ct,

@@ -9,9 +9,9 @@ const (
 	regulatorsMaxJSONBytes = maxSiteJSONBytes
 )
 
-// regulatorsDSLV2HTMLModes maps every Category K Part 1 Federal Regulatory Enforcement & Dockets HTML mode
-// migrated to its adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 44). Keeping the mode names registered allows
-// signed packs and older manifests using `uses: legacy/<mode>` to validate and run identically.
+// regulatorsDSLV2HTMLModes maps every Federal Regulatory Enforcement & Dockets HTML mode migrated to its adapter's
+// `mode: dsl_v2` htmlRoute. Keeping the mode names registered allows signed packs and older manifests using `uses:
+// legacy/<mode>` to validate and run identically.
 var regulatorsDSLV2HTMLModes = map[string]string{
 	"dol_enforcement_html":      "dol-enforcement",
 	"osha_establishment_html":   "osha-establishment",
@@ -29,7 +29,7 @@ func registerBuiltinHTMLModesRegulators() {
 	registerDSLV2DispatchHTMLModes(regulatorsDSLV2HTMLModes)
 }
 
-// IsRegulatorsJSONMode reports whether mode is one of the Category K Part 1 JSON formatters.
+// IsRegulatorsJSONMode reports whether mode is one of the federal regulator JSON formatters.
 func IsRegulatorsJSONMode(mode string) bool {
 	switch mode {
 	case "dol_enforcement_json",
@@ -40,7 +40,7 @@ func IsRegulatorsJSONMode(mode string) bool {
 	}
 }
 
-// FormatRegulatorsJSONDoc formats a Category K Part 1 JSON payload into DeclarativeFormattedDoc.
+// FormatRegulatorsJSONDoc formats a federal regulator JSON payload into DeclarativeFormattedDoc.
 func FormatRegulatorsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsRegulatorsJSONMode(mode) || len(raw) == 0 || len(raw) > regulatorsMaxJSONBytes {
 		return nil, false
@@ -49,8 +49,8 @@ func FormatRegulatorsJSONDoc(mode string, raw []byte, params map[string]string, 
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	// DSL v2 batches 33-34: both Category K Part 1 JSON modes run pure-data dslV2 specs; keep the legacy mode
-	// names compiled in for signed packs and older manifests.
+	// Both federal regulator JSON modes run pure-data dslV2 specs; keep the legacy mode names compiled in for signed
+	// packs and older manifests.
 	switch mode {
 	case "dol_enforcement_json":
 		return formatAdapterDSLV2CompanionJSON("dol-enforcement", trimmed, origURL)

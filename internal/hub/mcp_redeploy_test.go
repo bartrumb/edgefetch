@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestMCPSessionSurvivesRedeploy covers v2.8.45 field report R9 on the Go hub: a client that initialized against one
+// TestMCPSessionSurvivesRedeploy covers a hub redeploy on the Go hub: a client that initialized against one
 // hub process keeps calling tools after the hub restarts (a new RouteHandler, no shared state) without
 // re-initializing. Listed tools must still run, and a tool name this build does not have must get a JSON-RPC error
 // asking the client to re-initialize, never a bare "Unknown tool" result.

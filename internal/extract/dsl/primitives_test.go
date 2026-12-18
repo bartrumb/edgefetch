@@ -9,7 +9,7 @@ func intPtr(v int) *int           { return &v }
 func boolPtr(v bool) *bool        { return &v }
 func floatPtr(v float64) *float64 { return &v }
 
-// 1. Primitive #1: Multi-shape dispatch (`variants`)
+// Multi-shape dispatch (`variants`)
 func TestPrimitive01MultiShapeDispatch(t *testing.T) {
 	spec := Spec{
 		DSL: Version2,
@@ -77,7 +77,7 @@ func TestPrimitive01MultiShapeDispatch(t *testing.T) {
 	}
 }
 
-// 2. Primitive #2: Deterministic date formatting (`formatDate`)
+// Deterministic date formatting (`formatDate`)
 func TestPrimitive02DateFormat(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -104,7 +104,7 @@ func TestPrimitive02DateFormat(t *testing.T) {
 	}
 }
 
-// 3. Primitive #3: Prefilter & Negative-Shell / JSON-Error Guards (`guard`)
+// Prefilter & Negative-Shell / JSON-Error Guards (`guard`)
 func TestPrimitive03Guards(t *testing.T) {
 	htmlSpec := Spec{
 		DSL: Version2,
@@ -170,7 +170,7 @@ func TestPrimitive03Guards(t *testing.T) {
 	}
 }
 
-// 4 & 6. Primitives #4 (`selectAll`) and #6 (`htmlTable` rows/kv & `htmlDlKv`) + #14 (`kvTable`)
+// (`selectAll`) and (`htmlTable` rows/kv & `htmlDlKv`) + (`kvTable`)
 func TestPrimitives04And06And14HTMLSelectAllTablesAndDL(t *testing.T) {
 	rawHTML := `<!doctype html><html><body>
 		<h1>Trail Spec Sheet</h1>
@@ -283,7 +283,7 @@ func TestPrimitives04And06And14HTMLSelectAllTablesAndDL(t *testing.T) {
 	}
 }
 
-// 5, 11, 16. Primitives #5 (`formatCurrency`), #11 (`formatNumber`), #16 (`formatBytes`, `formatDuration`, `formatUnit`)
+// (`formatCurrency`), (`formatNumber`), (`formatBytes`, `formatDuration`, `formatUnit`)
 func TestPrimitives05And11And16TypedFormatters(t *testing.T) {
 	if got := FormatCurrencyValue(129950, &CurrencyFormatSpec{Currency: "USD", Scale: 0.01}, nil, nil); got != "$1,299.50" {
 		t.Fatalf("currency symbol cents: got %q", got)
@@ -317,7 +317,7 @@ func TestPrimitives05And11And16TypedFormatters(t *testing.T) {
 	}
 }
 
-// 8, 9, 10, 17. Primitives #8 (`split`/`join`), #9 (`slugToTitle`/`case`/`truncate`), #10 (`lookup`/`when`/`coalesce`), #17 (`parseJson`)
+// (`split`/`join`), (`slugToTitle`/`case`/`truncate`), (`lookup`/`when`/`coalesce`), (`parseJson`)
 func TestPrimitives08And09And10And17PipelineSteps(t *testing.T) {
 	spec := Spec{
 		DSL:    Version2,
@@ -528,9 +528,9 @@ func TestPrimitives07And13And19And20CollectionOps(t *testing.T) {
 	}
 }
 
-// 12, 15, 18. Primitives #12 (`hydrationJson`), #15 (`xmlFeed` namespaces), #18 (`delimited` CSV/TSV)
+// (`hydrationJson`), (`xmlFeed` namespaces), (`delimited` CSV/TSV)
 func TestPrimitives12And15And18HydrationXMLAndCSV(t *testing.T) {
-	// #12: Brace-balanced JS state assignment with braces inside string literals!
+	// Brace-balanced JS state assignment with braces inside string literals!
 	hydHTML := `<!doctype html><html><head><script>
 		window.__INITIAL_STATE__ = {"product":{"name":" Carbon }{\" Frame ","price":2499}}; console.log("done");
 	</script></head><body></body></html>`
@@ -557,7 +557,7 @@ func TestPrimitives12And15And18HydrationXMLAndCSV(t *testing.T) {
 		t.Fatalf("hydration balanced JSON failed: ok=%v doc=%+v", ok, hydDoc)
 	}
 
-	// #15: Namespaced Atom/RSS XML feed with custom xmlns prefix binding + CDATA + attr filter
+	// Namespaced Atom/RSS XML feed with custom xmlns prefix binding + CDATA + attr filter
 	xmlPayload := `<?xml version="1.0" encoding="UTF-8"?>
 	<feed xmlns="http://www.w3.org/2005/Atom" xmlns:creatorNS="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
 		<title>Security Advisories</title>
@@ -605,7 +605,7 @@ func TestPrimitives12And15And18HydrationXMLAndCSV(t *testing.T) {
 		t.Fatalf("namespaced xmlFeed failed: ok=%v doc=%+v", ok, xmlDoc)
 	}
 
-	// #18: Bounded CSV/TSV reader
+	// Bounded CSV/TSV reader
 	tsvPayload := "State\tSeries\tValue\nCO\tHPI\t412.8\nWA\tHPI\t489.1\n"
 	csvSpec := Spec{
 		DSL: Version2,

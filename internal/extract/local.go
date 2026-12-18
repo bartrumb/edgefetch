@@ -11,16 +11,16 @@ const (
 	localMaxHTMLBytes = 1024 * 1024
 )
 
-// localDSLV2HTMLModes maps every Wave 2D Category U HTML mode migrated to its adapter's `mode: dsl_v2`
-// htmlRoute (DSL v2 batch 41). The names stay valid so packs and older manifests that still say
-// `uses: legacy/<mode>` keep loading and produce the adapter route's output.
+// localDSLV2HTMLModes maps every local and events HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute. The
+// names stay valid so packs and older manifests that still say `uses: legacy/<mode>` keep loading and produce the
+// adapter route's output.
 var localDSLV2HTMLModes = map[string]string{
 	"ticketmaster_html":    "ticketmaster-discovery",
 	"county_assessor_html": "county-assessor",
 	"hud_fhfa_html":        "hud-fhfa",
 }
 
-// IsLocalJSONMode reports whether mode is handled by Wave 2D Category U (Local & Events) JSON formatters (#183-187, #192).
+// IsLocalJSONMode reports whether mode is handled by Local & Events JSON formatters.
 func IsLocalJSONMode(mode string) bool {
 	switch mode {
 	case "yelp_fusion_json",
@@ -36,7 +36,7 @@ func IsLocalJSONMode(mode string) bool {
 	}
 }
 
-// FormatLocalJSONDoc formats a Category U local/events/housing API JSON payload into a DeclarativeFormattedDoc.
+// FormatLocalJSONDoc formats a local/events/housing API JSON payload into a DeclarativeFormattedDoc.
 func FormatLocalJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsLocalJSONMode(mode) || len(raw) == 0 || len(raw) > localMaxJSONBytes {
 		return nil, false
@@ -66,12 +66,12 @@ func FormatLocalJSONDoc(mode string, raw []byte, params map[string]string, origU
 	}
 }
 
-// IsLocalTextMode reports whether mode is handled by Wave 2D Category U text/CSV formatters (#192).
+// IsLocalTextMode reports whether mode is handled by local and events text/CSV formatters.
 func IsLocalTextMode(mode string) bool {
 	return mode == "fhfa_hpi_csv"
 }
 
-// FormatLocalTextDoc formats a Category U text/CSV payload into a DeclarativeFormattedDoc.
+// FormatLocalTextDoc formats a local and events text/CSV payload into a DeclarativeFormattedDoc.
 func FormatLocalTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsLocalTextMode(mode) || len(rawBody) == 0 || len(rawBody) > localMaxCSVBytes {
 		return nil, false
@@ -79,13 +79,13 @@ func FormatLocalTextDoc(mode string, rawBody string, params map[string]string, o
 	return formatAdapterDSLV2DelimitedRouteParams("hud-fhfa", rawBody, origURL, params)
 }
 
-// IsLocalHTMLMode reports whether mode is handled by Wave 2D Category U HTML extractors (#186-189, #191-192).
+// IsLocalHTMLMode reports whether mode is handled by local and events HTML extractors.
 func IsLocalHTMLMode(mode string) bool {
 	_, ok := localDSLV2HTMLModes[mode]
 	return ok
 }
 
-// LocalRunHTML executes a Category U post-fetch HTML extractor and returns DeclarativePostFetchResult.
+// LocalRunHTML executes a local and events post-fetch HTML extractor and returns DeclarativePostFetchResult.
 func LocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := localDSLV2HTMLModes[mode]
 	if !ok || ctx == nil || ctx.rawHTML == "" || strings.IndexByte(ctx.rawHTML, '<') < 0 || strings.IndexByte(ctx.rawHTML, '>') < 0 {

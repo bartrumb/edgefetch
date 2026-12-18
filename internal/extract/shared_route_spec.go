@@ -83,14 +83,14 @@ func resolveSharedRouteDSLV2(m *DeclarativeAdapterManifest) int {
 	return used
 }
 
-// SharedRouteDSLV2AsAuthored returns m with the routes that inherit its shared dslV2 (P35) set back to no spec, as
-// they were authored. Marshalling a resolved manifest would emit one full copy of the shared spec per inheriting
-// route (the WASM validate_manifest round trip feeds validate_manifest_set, which has a 4 MiB input budget).
-// Resolution is idempotent, so the result validates and resolves again. m and its routes slices are not modified.
+// SharedRouteDSLV2AsAuthored returns m with the routes that inherit its shared dslV2 set back to no spec, as they
+// were authored. Marshalling a resolved manifest would emit one full copy of the shared spec per inheriting route
+// (the WASM validate_manifest round trip feeds validate_manifest_set, which has a 4 MiB input budget). Resolution is
+// idempotent, so the result validates and resolves again. m and its routes slices are not modified.
 //
 // Every remaining dslV2 spec (top-level, route and HTML route) is also handed back as authored (dsl.LazySpec
-// AsAuthored), so P10 `defaults` stay one block instead of one merged copy per variant. DSL v2 batch 24: a six-variant
-// route-level spec re-encoded to 62 KB and pushed the full-bundle validate_manifest_set request past that budget.
+// AsAuthored), so P10 `defaults` stay one block instead of one merged copy per variant. A six-variant route-level
+// spec re-encoded to 62 KB and pushed the full-bundle validate_manifest_set request past that budget.
 func SharedRouteDSLV2AsAuthored(m *DeclarativeAdapterManifest) *DeclarativeAdapterManifest {
 	if m == nil {
 		return m

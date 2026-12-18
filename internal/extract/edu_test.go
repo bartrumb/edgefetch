@@ -11,7 +11,7 @@ import (
 )
 
 func TestEduHTMLModesPositiveAndNegative(t *testing.T) {
-	// 1. #217 finalsite
+	// 1. finalsite
 	fsHTML := `<!doctype html><html><head><title>Calendar | Greenwich Public Schools</title><meta property="og:site_name" content="Greenwich Public Schools"><link rel="stylesheet" href="https://resources.finalsite.net/css/main.css"></head><body><h1>District Calendar</h1><div class="fsElement fsCalendar"><div class="fsCalendarEvent"><a href="/calendar/event-details/~occur-id/991">Board of Education Regular Meeting</a><span class="fsDate">2026-12-03</span></div></div><div class="fsElement fsResource"><a href="/fs/resource-manager/view/abc-123">2026-27 Academic Calendar PDF</a></div></body></html>`
 	fsRes := EduRunHTML("finalsite_html", fsHTML, "https://www.greenwichschools.org/calendar", "")
 	if fsRes == nil || fsRes.ExtractorID != "finalsite" {
@@ -24,7 +24,7 @@ func TestEduHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("finalsite expected >=2 records, got %d", len(fsRes.Records))
 	}
 
-	// 2. #218 blackboard-wcm (SchoolMessenger Presence + Blackboard WCM, and strictly excludes Finalsite /fs/)
+	// 2. blackboard-wcm (SchoolMessenger Presence + Blackboard WCM, and strictly excludes Finalsite /fs/)
 	bbHTML := `<!doctype html><html><head><title>District Calendar | Beverly Hills Unified</title><meta property="og:site_name" content="Beverly Hills Unified School District"><script type="application/ld+json">{"@context":"https://schema.org","@type":"EducationalOrganization","name":"Beverly Hills Unified School District"}</script></head><body><h1>Upcoming Events</h1><div class="cs-calendar"><div class="news-item"><a href="/media/filter/news/42">Winter Robotics Showcase</a></div></div></body></html>`
 	bbRes := EduRunHTML("blackboard_wcm_html", bbHTML, "https://www.bhusd.org/calendar", "")
 	if bbRes == nil || bbRes.ExtractorID != "blackboard-wcm" {
@@ -37,7 +37,7 @@ func TestEduHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("blackboard-wcm must exclude Finalsite /fs/ pages, got %+v", collision)
 	}
 
-	// 3. #219 edlio-thrillshare (Edlio + Apptegy Thrillshare)
+	// 3. edlio-thrillshare (Edlio + Apptegy Thrillshare)
 	edlioHTML := `<!doctype html><html><head><title>News | World Compass Academy</title><meta property="og:site_name" content="World Compass Academy"><script src="https://cdn.edliocdn.com/app.js"></script></head><body><h1>School News</h1><div class="news-article"><a href="/apps/news/article/2041">Science Fair Winners Announced</a><p>Congratulations to all middle school finalists.</p></div></body></html>`
 	edRes := EduRunHTML("edlio_thrillshare_html", edlioHTML, "https://www.worldcompassacademy.com/apps/news/", "")
 	if edRes == nil || edRes.ExtractorID != "edlio-thrillshare" || !strings.Contains(edRes.Markdown, "Science Fair Winners Announced") {
@@ -49,7 +49,7 @@ func TestEduHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("apptegy positive failed: %+v", appRes)
 	}
 
-	// 4. #220 acalog (course detail + /ajax/ disallowed guard)
+	// 4. acalog (course detail + /ajax/ disallowed guard)
 	acalogHTML := `<!doctype html><html><head><title>Course: CECS 328 - CSULB</title><script src="https://acalog-clients.s3.amazonaws.com/global/js/acalog.js"></script></head><body><table><tr><td class="block_content"><h1 id="course_preview_title">CECS 328 - Data Structures and Algorithms</h1><p>Credits: 3. Prerequisites: CECS 228. Study of trees, graphs, sorting, and algorithm analysis.</p><a href="/preview_course_nopop.php?catoid=12&coid=8888">CECS 329</a></td></tr></table></body></html>`
 	acRes := EduRunHTML("acalog_html", acalogHTML, "https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12&coid=1397", "")
 	if acRes == nil || acRes.ExtractorID != "acalog" || !strings.Contains(acRes.Markdown, "CECS 328") || !strings.Contains(acRes.Markdown, "3") {
@@ -59,21 +59,21 @@ func TestEduHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("acalog must reject /ajax/ paths disallowed by robots.txt")
 	}
 
-	// 5. #221 courseleaf HTML via Round2RunHTML(courseleaf_courses_html)
+	// 5. courseleaf HTML (courseleaf_courses_html)
 	clHTML := `<!doctype html><html><head><title>Computer Science (CSCI) | University of Colorado Boulder</title><script src="/js/courseleaf.js"></script></head><body><h1>Computer Science (CSCI)</h1><div class="courseblock"><p class="courseblocktitle"><strong>CSCI 1300. Computer Science 1: Starting Computing. 4 Credit Hours.</strong></p><p class="courseblockdesc">Teaches techniques for writing computer programs in higher level programming languages.</p></div></body></html>`
 	clRes := ApplyAdapterDSLV2HTML("courseleaf", clHTML, "https://catalog.colorado.edu/courses-a-z/csci/")
 	if clRes == nil || clRes.ExtractorID != "courseleaf" || !strings.Contains(clRes.Markdown, "CSCI 1300") || len(clRes.Records) != 1 {
 		t.Fatalf("courseleaf positive failed: %+v", clRes)
 	}
 
-	// 6. #222 coursedog SSR __NUXT_DATA__ + rendered DOM
+	// 6. coursedog SSR __NUXT_DATA__ + rendered DOM
 	cdHTML := `<!doctype html><html><head><title>Courses | Pratt Institute Catalog</title><link rel="preconnect" href="https://static.catalog.prod.coursedog.com"><script id="__NUXT_DATA__" type="application/json">[{"code":1,"longName":2,"description":3},"ARCH-101","Architectural Design I","Introduction to spatial composition and tectonic systems."]</script></head><body><h1>Courses</h1><main><a href="/courses/ARCH-101">ARCH-101 - Architectural Design I</a><p>Explore undergraduate and graduate studio offerings.</p></main></body></html>`
 	cdRes := EduRunHTML("coursedog_html", cdHTML, "https://catalog.pratt.edu/courses", "")
 	if cdRes == nil || cdRes.ExtractorID != "coursedog" || !strings.Contains(cdRes.Markdown, "ARCH-101") || !strings.Contains(cdRes.Markdown, "Architectural Design I") {
 		t.Fatalf("coursedog positive failed: %+v", cdRes)
 	}
 
-	// 7. #223 canvas-public-courses HTML (public syllabus vs SAML SSO & 503 maintenance)
+	// 7. canvas-public-courses HTML (public syllabus vs SAML SSO & 503 maintenance)
 	canvasHTML := `<!doctype html><html><head><title>Introduction to Distributed Systems | Canvas</title><script>var ENV = {"COURSE_ID":"44012"};</script></head><body class="ic-app"><h1>Introduction to Distributed Systems</h1><div id="course_syllabus"><p>Topics include consensus, Raft, Paxos, and fault-tolerant storage.</p><p>Weekly lab assignments and readings.</p></div></body></html>`
 	cvRes := EduRunHTML("canvas_public_html", canvasHTML, "https://ocw.instructure.com/courses/44012", "")
 	if cvRes == nil || cvRes.ExtractorID != "canvas-public-courses" || !strings.Contains(cvRes.Markdown, "Raft, Paxos") {
@@ -108,14 +108,14 @@ func TestEduHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("canvas 503 maintenance must never classify as active, got %q", cs503.State)
 	}
 
-	// 8. #224 edx-coursera HTML (Coursera Course JSON-LD)
+	// 8. edx-coursera HTML (Coursera Course JSON-LD)
 	courseraHTML := `<!doctype html><html><head><title>Machine Learning | Coursera</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"Supervised Machine Learning: Regression and Classification","description":"Build machine learning models in Python using NumPy and scikit-learn.","provider":{"@type":"Organization","name":"DeepLearning.AI"},"educationalCredentialAwarded":"Course Certificate","financialAidEligible":true}</script></head><body><h1>Supervised Machine Learning</h1></body></html>`
 	ecRes := EduRunHTML("edx_coursera_html", courseraHTML, "https://www.coursera.org/learn/machine-learning", "")
 	if ecRes == nil || ecRes.ExtractorID != "edx-coursera" || !strings.Contains(ecRes.Markdown, "DeepLearning.AI") {
 		t.Fatalf("edx-coursera HTML positive failed: %+v", ecRes)
 	}
 
-	// 9. #225 schema-course (Course, CourseInstance, EducationalOccupationalProgram)
+	// 9. schema-course (Course, CourseInstance, EducationalOccupationalProgram)
 	scCourseHTML := `<!doctype html><html><head><title>CS50 | Harvard PLL</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"CS50's Introduction to Computer Science","courseCode":"CS50","description":"An introduction to the intellectual enterprises of computer science.","provider":{"@type":"CollegeOrUniversity","name":"Harvard University"},"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"hasCourseInstance":{"@type":"CourseInstance","courseMode":"Online","startDate":"2026-01-15","instructor":{"@type":"Person","name":"David J. Malan"}}}</script></head><body><h1>CS50</h1></body></html>`
 	scRes := EduRunHTML("schema_course_html", scCourseHTML, "https://pll.harvard.edu/course/cs50-introduction-computer-science", "")
 	if scRes == nil || scRes.ExtractorID != "schema-course" || !strings.Contains(scRes.Markdown, "Harvard University") || !strings.Contains(scRes.Markdown, "David J. Malan") {
@@ -223,7 +223,7 @@ func TestEduNegativeShellsAcrossAllModes(t *testing.T) {
 }
 
 func TestEduFinalsiteAfterLargeHeaderExclusion(t *testing.T) {
-	// #218 blackboard-wcm vs #217 finalsite: >180 KB header padding before /fs/ fsElement markers
+	// blackboard-wcm vs finalsite: >180 KB header padding before /fs/ fsElement markers
 	pad := strings.Repeat("<!-- head-padding-0123456789abcdef -->", 5000) // ~190 KB
 	html := `<!doctype html><html><head><title>District News | Oakridge</title>` +
 		pad +
@@ -250,7 +250,7 @@ func TestEduCanvasFalsePositiveAndEdlioLatency(t *testing.T) {
 		t.Fatalf("canvas_public_html must NOT false-positive on OpenGov /reporting-classic-app/: %+v", res)
 	}
 
-	// 2. #219 edlio-thrillshare: 1.5 MiB HTML with heavy <script>/<style>/<svg> runs < 25ms
+	// 2. edlio-thrillshare: 1.5 MiB HTML with heavy <script>/<style>/<svg> runs < 25ms
 	edlioHTML := `<!doctype html><html><head><title>Eastern Upper Peninsula ISD</title><link rel="stylesheet" href="https://cdn.edliocdn.com/site.css"><script>` + strings.Repeat("window.x='abc';", 80000) + `</script><style>` + strings.Repeat(".a{padding:1px}", 20000) + `</style></head><body><h1>Eastern Upper Peninsula ISD</h1><svg>` + strings.Repeat(`<path d="M0 0"/>`, 10000) + `</svg><div class="news-article"><a href="/apps/news/article/1">Board Meeting Schedule</a></div><main><p>Serving regional public school districts across the Eastern Upper Peninsula.</p></main></body></html>`
 	start := time.Now()
 	resEd := EduRunHTML("edlio_thrillshare_html", edlioHTML, "https://www.eupschools.org/", "")

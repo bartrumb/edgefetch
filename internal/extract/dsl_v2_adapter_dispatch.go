@@ -141,7 +141,7 @@ var siteSearchWidgetDSLV2AdapterIDs = map[string]string{
 	"coveo":                "coveo",
 }
 
-// formatSiteToolJSONMode dispatches Wave 2A jsonMode twin formatters.
+// formatSiteToolJSONMode dispatches jsonMode twin formatters.
 func formatSiteToolJSONMode(mode string, rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if mode == "" || !isSiteToolJSONMode(mode) || len(rawBytes) == 0 || len(rawBytes) > searchReviewMaxJSONBytes {
 		return nil, false
@@ -156,16 +156,16 @@ func formatSiteToolJSONMode(mode string, rawBytes []byte, params map[string]stri
 		// stay so the platform companion twins and packs that still say `uses: legacy/<mode>` keep working.
 		return formatAdapterDSLV2CompanionJSON(siteSearchWidgetDSLV2AdapterIDs[mode], rawBytes, origURL)
 	case "bazaarvoice_reviews":
-		// Migrated to the bazaarvoice adapter's dslV2 spec (DSL v2 batch 2). The mode name stays so the platform
-		// companion twin and packs that still say `uses: legacy/bazaarvoice_reviews` keep working.
+		// Migrated to the bazaarvoice adapter's dslV2 spec. The mode name stays so the platform companion twin and
+		// packs that still say `uses: legacy/bazaarvoice_reviews` keep working.
 		return formatAdapterDSLV2CompanionJSON("bazaarvoice", rawBytes, origURL)
 	case "powerreviews_reviews":
-		// Migrated to the powerreviews adapter's dslV2 spec (DSL v2 batch 2); the mode name stays for the platform
-		// companion twin and packs that still say `uses: legacy/powerreviews_reviews`.
+		// Migrated to the powerreviews adapter's dslV2 spec; the mode name stays for the platform companion twin and
+		// packs that still say `uses: legacy/powerreviews_reviews`.
 		return formatAdapterDSLV2CompanionJSON("powerreviews", rawBytes, origURL)
 	case "yotpo_reviews":
-		// Migrated to the yotpo adapter's dslV2 spec (DSL v2 batch 2); the mode name stays for the platform
-		// companion twin and packs that still say `uses: legacy/yotpo_reviews`.
+		// Migrated to the yotpo adapter's dslV2 spec; the mode name stays for the platform companion twin and packs
+		// that still say `uses: legacy/yotpo_reviews`.
 		return formatAdapterDSLV2CompanionJSON("yotpo", rawBytes, origURL)
 	case "stockist_locations":
 		return formatAdapterDSLV2CompanionJSON("stockist", rawBytes, origURL)
@@ -178,48 +178,52 @@ func formatSiteToolJSONMode(mode string, rawBytes []byte, params map[string]stri
 		// platform companion twin and packs that still say `uses: legacy/yext_locator` keep working.
 		return formatAdapterDSLV2CompanionJSON("yext-locator", rawBytes, origURL)
 	case "khoros_message":
-		// DSL v2 batch 25: the four khoros-lithium twin routes inherit one shared pure-data dslV2 spec (P35).
+		// The four khoros-lithium twin routes inherit one shared pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("khoros-lithium", rawBytes, origURL)
 	case "statuspage_v2":
-		// DSL v2 batch 28: Atlassian Statuspage uses pure-data dslV2 (`SectionSpec.limitVar`).
+		// Atlassian Statuspage uses pure-data dslV2 (`SectionSpec.limitVar`).
 		return formatAdapterDSLV2CompanionJSON("atlassian-statuspage", rawBytes, origURL)
 	case "status_page_pack":
-		// DSL v2 batch 28: both status-page-pack twin routes and the platform twin (`json:status_page_pack`) share one pure-data dslV2 spec.
+		// Both status-page-pack twin routes and the platform twin (`json:status_page_pack`) share one pure-data dslV2
+		// spec.
 		return formatAdapterDSLV2CompanionJSON("status-page-pack", rawBytes, origURL)
 	case "stamped_loox_junip_reviews":
-		// DSL v2 batch 28: the three stamped-loox-junip twin routes share one pure-data dslV2 spec.
+		// The three stamped-loox-junip twin routes share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("stamped-loox-junip", rawBytes, origURL)
 	case "vanilla_forums":
-		// DSL v2 batch 28: the three vanilla-forums twin routes share one pure-data dslV2 spec.
+		// The three vanilla-forums twin routes share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("vanilla-forums", rawBytes, origURL)
 	case "aem_model":
-		// DSL v2 batch 39: developer/aem twin routes and platform twin (`json:aem_model`) share one pure-data dslV2 spec (`collections.treeWalk`).
+		// developer/aem twin routes and platform twin (`json:aem_model`) share one pure-data dslV2 spec
+		// (`collections.treeWalk`).
 		return formatAdapterDSLV2CompanionJSON("aem", rawBytes, origURL)
 	case "arc_xp_ans":
-		// DSL v2 batch 29: the arc-xp twin route, platform twin (`json:arc_xp_ans`), and `arc_xp_html` inline bridge share one pure-data dslV2 spec.
+		// The arc-xp twin route, platform twin (`json:arc_xp_ans`), and `arc_xp_html` inline bridge share one
+		// pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("arc-xp", rawBytes, origURL)
 	case "changelog_roadmap_json":
-		// DSL v2 batch 29: changelog-roadmap-pack uses pure-data dslV2.
+		// changelog-roadmap-pack uses pure-data dslV2.
 		return formatAdapterDSLV2CompanionJSON("changelog-roadmap-pack", rawBytes, origURL)
 	case "dealer_locator_pack":
-		// DSL v2 batch 29: dealer-locator-pack and the platform twin (`json:dealer_locator_pack`) share one pure-data dslV2 spec.
+		// dealer-locator-pack and the platform twin (`json:dealer_locator_pack`) share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("dealer-locator-pack", rawBytes, origURL)
 	case "trailforks_api_json":
-		// DSL v2 batch 29: both trailforks-mtb-project twin routes share one pure-data dslV2 spec.
+		// Both trailforks-mtb-project twin routes share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("trailforks-mtb-project", rawBytes, origURL)
 	case "hubspot_hubdb_json":
-		// DSL v2 batch 37: both hubspot-cms HubDB twin routes and the platform twin (`json:hubspot_hubdb_json`) share one pure-data dslV2 spec.
+		// Both hubspot-cms HubDB twin routes and the platform twin (`json:hubspot_hubdb_json`) share one pure-data
+		// dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("hubspot-cms", rawBytes, origURL)
 	case "townnews_blox_json":
-		// DSL v2 batch 25: the BLOX twin route uses pure-data dslV2 (`urlSlugTitle`).
+		// The BLOX twin route uses pure-data dslV2 (`urlSlugTitle`).
 		return formatAdapterDSLV2CompanionJSON("townnews-blox", rawBytes, origURL)
 	case "confluence_public":
 		// Migrated to the confluence-public adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs
 		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("confluence-public", rawBytes, origURL)
 	case "okendo_reviews":
-		// Migrated to the okendo adapter's dslV2 spec (DSL v2 batch 2). The mode name stays in isWidgetJSONMode so
-		// packs that still say `uses: legacy/okendo_reviews` keep validating and formatting.
+		// Migrated to the okendo adapter's dslV2 spec. The mode name stays in isWidgetJSONMode so packs that still
+		// say `uses: legacy/okendo_reviews` keep validating and formatting.
 		return formatAdapterDSLV2CompanionJSON("okendo", rawBytes, origURL)
 	case "judgeme_reviews":
 		// Migrated to the judge-me adapter's dslV2 spec (HTML selection over a JSON string field,
@@ -227,24 +231,24 @@ func formatSiteToolJSONMode(mode string, rawBytes []byte, params map[string]stri
 		// keep working.
 		return formatAdapterDSLV2CompanionJSON("judge-me", rawBytes, origURL)
 	case "headless_cms_doc":
-		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one pure-data dslV2 spec. The mode name
-		// stays for the platform twin (`json:headless_cms_doc`) and packs that still say `uses: legacy/headless_cms_doc`.
+		// The six headless-cms-delivery twin routes share one pure-data dslV2 spec. The mode name stays for the
+		// platform twin (`json:headless_cms_doc`) and packs that still say `uses: legacy/headless_cms_doc`.
 		return formatAdapterDSLV2CompanionJSON("headless-cms-delivery", rawBytes, origURL)
 	case "small_search":
-		// DSL v2 batch 20: the four small-search twin routes inherit one shared pure-data dslV2 spec (PRIMITIVES-RFC
-		// P35). The mode name stays for the platform twin (`json:small_search`) and packs that still say
-		// `uses: legacy/small_search`.
+		// The four small-search twin routes inherit one shared pure-data dslV2 spec (PRIMITIVES-RFC P35). The mode
+		// name stays for the platform twin (`json:small_search`) and packs that still say `uses:
+		// legacy/small_search`.
 		return formatAdapterDSLV2CompanionJSON("small-search", rawBytes, origURL)
 	case "bike_index_json":
-		// DSL v2 batch 22: the three bike-index twin routes inherit one shared pure-data dslV2 spec (P35). The mode
-		// name stays for packs that still say `uses: legacy/bike_index_json`.
+		// The three bike-index twin routes inherit one shared pure-data dslV2 spec. The mode name stays for packs
+		// that still say `uses: legacy/bike_index_json`.
 		return formatAdapterDSLV2CompanionJSON("bike-index", rawBytes, origURL)
 	default:
 		return formatNotionJSONMode(mode, parsed, params, origURL)
 	}
 }
 
-// FormatSiteToolJSON exposes Wave 2A jsonMode formatting for companion twin pipelines.
+// FormatSiteToolJSON exposes jsonMode formatting for companion twin pipelines.
 func FormatSiteToolJSON(mode string, rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
 	if mode == "" || len(rawBytes) == 0 || len(rawBytes) > searchReviewMaxJSONBytes {
 		return nil, false

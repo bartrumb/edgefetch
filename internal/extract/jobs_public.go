@@ -94,7 +94,7 @@ var (
 	}
 )
 
-// jobsPublicDSLV2HTMLModes maps each HTML mode that moved to DSL v2 (batch 49) to the adapter whose spec runs it.
+// jobsPublicDSLV2HTMLModes maps each HTML mode that moved to DSL v2 to the adapter whose spec runs it.
 var jobsPublicDSLV2HTMLModes = map[string]string{
 	"neogov_html":             "neogov",
 	"bullhorn_portal_html":    "bullhorn-career-portal",
@@ -113,7 +113,7 @@ func registerBuiltinHTMLModesJobsPublic() {
 	registerDSLV2DispatchHTMLModes(jobsPublicDSLV2HTMLModes)
 }
 
-// IsJobsPublicJSONMode reports whether mode is handled by Category C Public-Sector & Staffing Jobs JSON formatters (#226-#233).
+// IsJobsPublicJSONMode reports whether mode is handled by Public-Sector & Staffing Jobs JSON formatters.
 func IsJobsPublicJSONMode(mode string) bool {
 	switch mode {
 	case "neogov_json",
@@ -127,9 +127,9 @@ func IsJobsPublicJSONMode(mode string) bool {
 	}
 }
 
-// FormatJobsPublicJSONDoc formats a Category C JSON payload into a DeclarativeFormattedDoc. Every mode was
-// migrated to its adapter's `dslV2` twin route (DSL v2 batch 8); the names stay registered so packs and older
-// manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
+// FormatJobsPublicJSONDoc formats a public-sector and staffing jobs JSON payload into a DeclarativeFormattedDoc.
+// Every mode was migrated to its adapter's `dslV2` twin route; the names stay registered so packs and older manifests
+// that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
 func FormatJobsPublicJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsJobsPublicJSONMode(mode) {
 		return nil, false
@@ -155,7 +155,8 @@ func FormatJobsPublicJSONDoc(mode string, raw []byte, params map[string]string, 
 	}
 }
 
-// JobsPublicRunHTML executes a Category C HTML extractor and returns a DeclarativePostFetchResult.
+// JobsPublicRunHTML executes a public-sector and staffing jobs HTML extractor and returns a
+// DeclarativePostFetchResult.
 func JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
 	if adapterID := jobsPublicDSLV2HTMLModes[mode]; adapterID != "" {
 		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
@@ -768,11 +769,7 @@ func jobsPublicBuildListingsResult(title, baseURL, extractorID string, recs []ma
 	return res
 }
 
-// ── #226 NeoGov (`neogov_json` + `neogov_html`) ────────────────────────────────────────────────
-
-// ── #227 Bullhorn Career Portal (`bullhorn_joborder_json` + `bullhorn_portal_html`) ───────────────
-
-// ── #228 Oracle Taleo (`taleo_full_html` SSR FreeMarker fallback) ──────────────────────────────
+// ── Oracle Taleo (`taleo_full_html` SSR FreeMarker fallback) ──────────────────────────────
 
 func jobsPublicExtractTaleoHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	host := jobsPublicHostLower(baseURL)
@@ -1098,13 +1095,3 @@ func jobsPublicExtractTaleoFillList(rawHTML, baseURL, extractorID string) *Decla
 	}
 	return nil
 }
-
-// ── #229 Paradox Olivia (`paradox_olivia_html`) ────────────────────────────────────────────────
-
-// ── #230 Staffing ATS Pack (`staffing_ats_json` + `staffing_ats_pack_html`) ────────────────────
-
-// ── #231 SMB ATS Full (`manatal_jobs_json`, `smb_ats_json`, `smb_ats_full_html`) ──────────────
-
-// ── #232 Education Job Boards (`edu_job_boards_html`) ──────────────────────────────────────────
-
-// ── #233 Healthcare Careers (`healthcare_careers_html`) ────────────────────────────────────────

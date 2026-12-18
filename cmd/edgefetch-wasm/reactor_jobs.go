@@ -86,7 +86,7 @@ func handleJobsRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool
 		}, true, nil
 
 	case "jobs_filter_json_records_raw":
-		// K2 (R8): scrape format "json" keeps JSON as JSON (jsonFilter returns matching records as a JSON array).
+		// scrape format "json" keeps JSON as JSON (jsonFilter returns matching records as a JSON array).
 		var m struct {
 			JSONFilter string `json:"jsonFilter"`
 		}

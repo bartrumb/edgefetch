@@ -168,7 +168,7 @@ func TestRobotsRFC9309EdgeCasesBOMPercentEncodingProductTokenAnd500KiB(t *testin
 		t.Fatalf("RobotsDistressTTL = %s, want 60s", RobotsDistressTTL)
 	}
 
-	// 5. G2 Cloudflare Content Signals: ai-input=no blocks wildcard, while specific `edgefetch` group overrides `*`!
+	// 5. Cloudflare Content Signals: ai-input=no blocks wildcard, while specific `edgefetch` group overrides `*`!
 	cfWildBlocked := "User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no\nAllow: /\n"
 	wildBlockedEntry := ParseRobotsTxt(cfWildBlocked, "edgefetch", exp)
 	if !wildBlockedEntry.DisallowAIInput || !wildBlockedEntry.ContentSignalBlocked() || wildBlockedEntry.Allowed("/docs") {
@@ -331,12 +331,12 @@ func TestSSRFGuardBlocksPrivateLoopbackCGNATAndIPv6TransitionRanges(t *testing.T
 		"[::ffff:0:127.0.0.1]:443", // RFC 2765 SIIT IPv4-translated IPv6
 		"[100::1]:443",             // RFC 6666 discard prefix
 		"[2001:db8::1]:443",        // RFC 3849 documentation prefix
-		"192.88.99.1:443",          // RFC 7526 deprecated 6to4 relay anycast (A7)
-		"[3fff::1]:443",            // RFC 9637 IPv6 documentation prefix (A7)
-		"[2001:10::1]:443",         // RFC 4843 ORCHID (A7)
-		"[2001:20::1]:443",         // RFC 7343 ORCHIDv2 (A7)
-		"[5f00::1]:443",            // RFC 9602 SRv6 SIDs / outside 2000::/3 (A7)
-		"[4000::1]:443",            // IANA reserved IPv6 outside 2000::/3 global unicast (A7)
+		"192.88.99.1:443",          // RFC 7526 deprecated 6to4 relay anycast
+		"[3fff::1]:443",            // RFC 9637 IPv6 documentation prefix
+		"[2001:10::1]:443",         // RFC 4843 ORCHID
+		"[2001:20::1]:443",         // RFC 7343 ORCHIDv2
+		"[5f00::1]:443",            // RFC 9602 SRv6 SIDs / outside 2000::/3
+		"[4000::1]:443",            // IANA reserved IPv6 outside 2000::/3 global unicast
 	}
 	for _, addr := range blocked {
 		if err := CheckPublicPeerAddress(addr); err == nil {

@@ -188,7 +188,7 @@ func TestScrapeHTMLFallbackContentSignalX402TwinT2C6SpaAndPaging(t *testing.T) {
 		t.Fatalf("expected 402 payment_required, got %d %+v", rec402.Code, b402)
 	}
 
-	// 5. T2-C6 Invariant: Twin 500 & malformed JSON MUST NOT set edgefetch.adapter_id or extractorId!
+	// 5. Invariant: Twin 500 & malformed JSON MUST NOT set edgefetch.adapter_id or extractorId!
 	for _, badBody := range []struct {
 		status int
 		body   string
@@ -297,7 +297,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	rte.env["EDGEFETCH_LLM_MODEL"] = "gpt-4o-mini"
 	rte.mu.Unlock()
 
-	// 1. /v1/interact T2-A4: 503 when no browser capability, 200 + HMAC session + close when enabled
+	// 1. /v1/interact: 503 when no browser capability, 200 + HMAC session + close when enabled
 	rec503, b503 := doJSONReq(t, rte.handler, "POST", "/v1/interact", map[string]any{"url": "https://example.com"}, nil, nil)
 	if rec503.Code != 503 || b503["error"] != "browser_unavailable" {
 		t.Fatalf("expected 503 browser_unavailable, got %d %+v", rec503.Code, b503)
@@ -315,7 +315,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 		t.Fatalf("expected session close, got %d %+v", recClose.Code, bClose)
 	}
 
-	// 2. /v1/ingest-tab T2-A6: OPTIONS 204, javascript: 400, whitespace 400, 4.2MB 413, valid clip + collection search
+	// 2. /v1/ingest-tab: OPTIONS 204, javascript: 400, whitespace 400, 4.2MB 413, valid clip + collection search
 	recOpt, _ := doJSONReq(t, rte.handler, "OPTIONS", "/v1/ingest-tab", nil, nil, nil)
 	if recOpt.Code != 204 || recOpt.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Fatalf("expected 204 CORS on OPTIONS /v1/ingest-tab, got %d", recOpt.Code)

@@ -96,22 +96,22 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #375 tmdb: keyed API + movie/tv slug twin
+	// tmdb: keyed API + movie/tv slug twin
 	tmTmdb, okTmdb := mediaResolveManifest(t, byID["tmdb"], "https://www.themoviedb.org/movie/550-fight-club")
 	if !okTmdb || tmTmdb.FetchURL != "https://api.themoviedb.org/3/movie/550" ||
 		tmTmdb.route.DSLV2 == nil || tmTmdb.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("tmdb route failed: ok=%v tm=%+v", okTmdb, tmTmdb)
 	}
 
-	// #376 imdb-datasets: Range header + maxBytes 524288 + pure-data dslV2 delimited TSV spec (DSL v2 batch 36)
+	// imdb-datasets: Range header + maxBytes 524288 + pure-data dslV2 delimited TSV spec
 	tmImdb, okImdb := mediaResolveManifest(t, byID["imdb-datasets"], "https://datasets.imdbws.com/title.ratings.tsv.gz")
 	if !okImdb || tmImdb.route.Twin.Headers["Range"] != "bytes=0-262143" ||
 		tmImdb.EffectiveMaxBytes() != 524288 || tmImdb.route.DSLV2 == nil || tmImdb.RouteExtractTextMode() != "" {
 		t.Fatalf("imdb-datasets route failed: ok=%v tm=%+v", okImdb, tmImdb)
 	}
 
-	// #377 tvmaze: show slug resolves to api.tvmaze.com; reserved subpaths like /episodes do not rewrite.
-	// DSL v2 batch 31: both TVmaze twin routes inherit the manifest's shared dslV2 spec instead of legacy/tvmaze_json.
+	// tvmaze: show slug resolves to api.tvmaze.com; reserved subpaths like /episodes do not rewrite.
+	// Both TVmaze twin routes inherit the manifest's shared dslV2 spec instead of legacy/tvmaze_json.
 	tmTV, okTV := mediaResolveManifest(t, byID["tvmaze"], "https://www.tvmaze.com/shows/1/under-the-dome")
 	if !okTV || tmTV.FetchURL != "https://api.tvmaze.com/shows/1?embed=episodes" || tmTV.route.DSLV2 == nil {
 		t.Fatalf("tvmaze show route failed: ok=%v tm=%+v", okTV, tmTV)
@@ -120,7 +120,7 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("tvmaze /shows/1/episodes must not rewrite to show twin: %+v", tmTVEp)
 	}
 
-	// #378 musicbrainz-coverart: politeness flags + zero cross-domain twin
+	// musicbrainz-coverart: politeness flags + zero cross-domain twin
 	mb := byID["musicbrainz-coverart"]
 	if mb.MinIntervalMs < 1000 || mb.MaxConcurrent != 1 || mb.UserAgentProfile != "musicbrainz" || mb.StrictRobots {
 		t.Fatalf("musicbrainz-coverart flags mismatch: %+v", mb)
@@ -138,21 +138,21 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("musicbrainz.org/release/<mbid> must stay on HTML fallback, not twin: %+v", tmMBRel)
 	}
 
-	// #379 discogs: /release/{id}-slug -> api.discogs.com/releases/{id}
+	// discogs: /release/{id}-slug -> api.discogs.com/releases/{id}
 	tmDisc, okDisc := mediaResolveManifest(t, byID["discogs"], "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up")
-	// DSL v2 batch 20: every Discogs twin route inherits the manifest's shared dslV2 spec instead of legacy/discogs_json.
+	// Every Discogs twin route inherits the manifest's shared dslV2 spec instead of legacy/discogs_json.
 	if !okDisc || tmDisc.FetchURL != "https://api.discogs.com/releases/249504" || tmDisc.route.DSLV2 == nil {
 		t.Fatalf("discogs release route failed: ok=%v tm=%+v", okDisc, tmDisc)
 	}
 
-	// #381 spotify-web-api: /oembed is pub, /v1/ is key, open.spotify.com/track/ uses htmlRoutes
+	// spotify-web-api: /oembed is pub, /v1/ is key, open.spotify.com/track/ uses htmlRoutes
 	sp := byID["spotify-web-api"]
 	tmSpOembed, okSpOembed := mediaResolveManifest(t, sp, "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk")
 	if !okSpOembed || tmSpOembed.AuthMode != "pub" || tmSpOembed.route.DSLV2 == nil {
 		t.Fatalf("spotify oembed route failed: ok=%v tm=%+v", okSpOembed, tmSpOembed)
 	}
 	tmSpAPI, okSpAPI := mediaResolveManifest(t, sp, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk")
-	// DSL v2 batch 17: the /v1/ route runs its dslV2 spec instead of legacy/spotify_api_json.
+	// The /v1/ route runs its dslV2 spec instead of legacy/spotify_api_json.
 	if !okSpAPI || tmSpAPI.AuthMode != "key" || tmSpAPI.route.DSLV2 == nil { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("spotify api route failed: ok=%v tm=%+v", okSpAPI, tmSpAPI)
 	}
@@ -160,20 +160,19 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("open.spotify.com/track must stay on HTML fallback (api.spotify.com robots disallow), got %+v", tmSpHTML)
 	}
 
-	// #383 steam-store: /app/620/Portal_2/ -> appdetails?appids=620
 	tmSteam, okSteam := mediaResolveManifest(t, byID["steam-store"], "https://store.steampowered.com/app/620/Portal_2/")
 	if !okSteam || tmSteam.FetchURL != "https://store.steampowered.com/api/appdetails?appids=620" {
 		t.Fatalf("steam /app/ route failed: ok=%v tm=%+v", okSteam, tmSteam)
 	}
 
-	// #384 igdb: POST + text/plain + requestBody
+	// igdb: POST + text/plain + requestBody
 	tmIGDB, okIGDB := mediaResolveManifest(t, byID["igdb"], "https://www.igdb.com/games/portal-2")
 	if !okIGDB || tmIGDB.FetchURL != "https://api.igdb.com/v4/games" || tmIGDB.Method != "POST" ||
 		tmIGDB.ContentType != "text/plain" || !strings.Contains(tmIGDB.RequestBody, `where slug = "portal-2"`) {
 		t.Fatalf("igdb route failed: ok=%v tm=%+v", okIGDB, tmIGDB)
 	}
 
-	// #386 genius-lyrics: real html adapter (never detect-only)
+	// genius-lyrics: real html adapter (never detect-only)
 	if byID["genius-lyrics"].AuthMode != "html" {
 		t.Fatalf("genius-lyrics must be auth_mode: html, got %q", byID["genius-lyrics"].AuthMode)
 	}
@@ -204,7 +203,7 @@ func TestMediaJSONTextAndHTMLModes(t *testing.T) {
 		}
 	}
 
-	// #376 IMDb Datasets TSV + HTML MUST emit nonCommercialLicense: true and IMDb Non-Commercial Datasets notice
+	// IMDb Datasets TSV + HTML MUST emit nonCommercialLicense: true and IMDb Non-Commercial Datasets notice
 	tsvPayload := "tconst\taverageRating\tnumVotes\ntt0000001\t5.7\t2244\ntt0000002\t5.5\t308\ntt0000003\t6"
 	imdbDoc, okImdb := FormatMediaLyricsTextDoc("imdb_datasets_tsv", tsvPayload, nil, "https://datasets.imdbws.com/title.ratings.tsv.gz")
 	if !okImdb || imdbDoc == nil || len(imdbDoc.Records) != 2 {
@@ -226,7 +225,7 @@ func TestMediaJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("imdb_datasets_html missing nonCommercialLicense:true in record: %+v", imdbHRes.Records[0])
 	}
 
-	// #378 MusicBrainz WS2 JSON + PoW /__meb_verify rejection
+	// MusicBrainz WS2 JSON + PoW /__meb_verify rejection
 	mbJSON := `{"id":"5b11f4ce-a62d-471e-81fc-a69a8278c7da","name":"Nirvana","type":"Group","country":"US","life-span":{"begin":"1987","end":"1994"},"genres":[{"name":"grunge"},{"name":"rock"}]}`
 	mbOut, okMB := FormatMediaLyricsJSONMode("musicbrainz_json", []byte(mbJSON), nil, "https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json")
 	if !okMB || !strings.Contains(mbOut, "Nirvana") || !strings.Contains(mbOut, "grunge") {
@@ -237,14 +236,14 @@ func TestMediaJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("musicbrainz_html must reject /__meb_verify PoW challenge, got %+v", r)
 	}
 
-	// #381 Spotify HTML JSON-LD + og/music metas
+	// Spotify HTML JSON-LD + og/music metas
 	spHTML := `<!doctype html><html><head><title>The Joe Rogan Experience | Podcast on Spotify</title><meta property="og:title" content="The Joe Rogan Experience"><meta property="og:type" content="music.playlist"><meta property="og:description" content="Converse with friends and guests."><script type="application/ld+json">{"@context":"https://schema.org","@type":"PodcastSeries","name":"The Joe Rogan Experience","author":{"@type":"Person","name":"Joe Rogan"},"description":"Long-form conversations."}</script></head><body><div id="main"></div></body></html>`
 	spRes := MediaLyricsRunHTML("spotify_html", spHTML, "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk", "spotify-web-api")
 	if spRes == nil || !strings.Contains(spRes.Markdown, "Joe Rogan") {
 		t.Fatalf("spotify_html failed: %+v", spRes)
 	}
 
-	// #382 Setlist.fm + Last.fm Fastly challenge rejection + Setlist.fm JSON
+	// Setlist.fm + Last.fm Fastly challenge rejection + Setlist.fm JSON
 	slJSON := `{"id":"3ba45068","eventDate":"23-09-2023","artist":{"name":"Motionless in White"},"venue":{"name":"Mobile Civic Center","city":{"name":"Mobile"}},"sets":{"set":[{"name":"Main","song":[{"name":"Meltdown"},{"name":"Sign of Life"}]}]}}`
 	if slOut, okSL := FormatMediaLyricsJSONMode("setlist_fm_json", []byte(slJSON), nil, "https://api.setlist.fm/rest/1.0/setlist/3ba45068"); !okSL || !strings.Contains(slOut, "Meltdown") {
 		t.Fatalf("setlist_fm_json failed: ok=%v out=%s", okSL, slOut)
@@ -254,7 +253,7 @@ func TestMediaJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("setlist_lastfm_html must reject Fastly /_fs-ch- challenge")
 	}
 
-	// #383 Steam Store appreviews HTML redirect rejection + appdetails success:false rejection + ISteamNews JSON
+	// Steam Store appreviews HTML redirect rejection + appdetails success:false rejection + ISteamNews JSON
 	if _, okBadApp := FormatMediaLyricsJSONMode("steam_store_json", []byte(`{"99999999":{"success":false}}`), nil, "https://store.steampowered.com/api/appdetails?appids=99999999"); okBadApp {
 		t.Fatalf("steam_store_json must reject appdetails success:false")
 	}
@@ -266,7 +265,7 @@ func TestMediaJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("steam_store_json ISteamNews failed: ok=%v out=%s", okSN, snOut)
 	}
 
-	// #386 Genius Lyrics REAL extractor across Genius, AZLyrics, Musixmatch & SongMeanings
+	// Genius Lyrics REAL extractor across Genius, AZLyrics, Musixmatch & SongMeanings
 	// 1. Genius with JSON.parse('...') __PRELOADED_STATE__ + [data-lyrics-container="true"]
 	geniusHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | Genius Lyrics</title><script>window.__PRELOADED_STATE__ = JSON.parse('{\"songPage\":{\"song\":123},\"entities\":{\"songs\":{\"123\":{\"title\":\"Never Gonna Give You Up\",\"artistNames\":\"Rick Astley\",\"album\":{\"name\":\"Whenever You Need Somebody\"}}},\"referents\":{\"9\":{\"id\":9,\"fragment\":\"A paper boat\"}},\"annotations\":{\"9\":{\"id\":9,\"referentId\":9,\"body\":{\"plain\":\"Classic 1987 pop hook.\"}}}}}');</script></head><body><div data-lyrics-container="true">[Verse 1]<br/>A paper boat goes down the lane<br/>It counts the windows in the rain</div></body></html>`
 	gRes := MediaLyricsRunHTML("genius_lyrics_html", geniusHTML, "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics", "genius-lyrics")
@@ -496,7 +495,7 @@ func TestMediaLyricsMarkdownHardening(t *testing.T) {
 	registerMediaLyricsHTMLModes()
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+.*InjectedHeading`)
 
-	// 1. #386 genius_lyrics_html: title, artist, lyrics with [Verse 1], [Phish] link, and # InjectedHeading, plus annotation
+	// 1. genius_lyrics_html: title, artist, lyrics with [Verse 1], [Phish] link, and # InjectedHeading, plus annotation
 	preloadedInner, err := json.Marshal(map[string]any{
 		"songPage": map[string]any{"song": 42},
 		"entities": map[string]any{
@@ -557,7 +556,7 @@ func TestMediaLyricsMarkdownHardening(t *testing.T) {
 		t.Fatalf("genius_lyrics_html Records[0][lyrics] should remain unescaped, got %q", recLyrics)
 	}
 
-	// 2. #376 imdb_datasets_tsv: [Phish](https://evil.example/imdb) in TSV header and cell
+	// 2. imdb_datasets_tsv: [Phish](https://evil.example/imdb) in TSV header and cell
 	tsvPayload := "tconst\tprimaryTitle [Phish](https://evil.example/imdb)\tgenres\ntt0000001\tMovie [Phish](https://evil.example/imdb)\tDrama\n"
 	imdbDoc, okImdb := FormatMediaLyricsTextDoc("imdb_datasets_tsv", tsvPayload, nil, "https://datasets.imdbws.com/title.basics.tsv.gz")
 	if !okImdb || imdbDoc == nil {

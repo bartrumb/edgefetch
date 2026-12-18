@@ -234,7 +234,6 @@ func TestHubTokenlessLoopbackEdgeCases(t *testing.T) {
 		t.Fatalf("expected 200 for bare localhost without port pin, got %d: %s", recBare.Code, recBare.Body.String())
 	}
 
-	// Port-pinned server
 	sPinned := NewServer(Config{AllowedLoopbackPort: "8787"})
 	defer sPinned.Close()
 
@@ -342,7 +341,6 @@ func TestHubAgentWSLifecycleErrorsPingReplaceAndDisconnect(t *testing.T) {
 	srv := httptest.NewServer(s)
 	defer srv.Close()
 
-	// POST /agent/ws -> 405
 	reqPost := httptest.NewRequest(http.MethodPost, "/agent/ws", nil)
 	recPost := httptest.NewRecorder()
 	s.ServeHTTP(recPost, reqPost)
@@ -520,7 +518,6 @@ func TestHubArtifactPutEvictionHydrationAndReplyErrors(t *testing.T) {
 	s.pending[pj.jobID] = pj
 	s.mu.Unlock()
 
-	// 409 Conflict when uploading == true
 	pj.uploading = true
 	if _, code := s.acquirePendingJobArtifactSlot(pj.jobID, pj.jobNonce, pj.siteID); code != http.StatusConflict {
 		t.Fatalf("expected 409 Conflict, got %d", code)

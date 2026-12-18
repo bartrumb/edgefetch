@@ -10,8 +10,7 @@ const (
 	retailMaxHTMLBytes = 512 * 1024
 )
 
-// retailDSLV2HTMLModes maps every Category P Retail HTML mode migrated to its adapter's
-// `mode: dsl_v2` htmlRoute (DSL v2 batch 42).
+// retailDSLV2HTMLModes maps every Retail HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
 var retailDSLV2HTMLModes = map[string]string{
 	"home_depot_lowes_html":         "home-depot-lowes",
 	"electronics_retail_specs_html": "electronics-retail-specs",
@@ -22,7 +21,7 @@ var retailDSLV2HTMLModes = map[string]string{
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
 
-// IsRetailJSONMode reports whether mode is handled by Wave 2D Category P JSON formatters (#131-135).
+// IsRetailJSONMode reports whether mode is handled by retail JSON formatters.
 func IsRetailJSONMode(mode string) bool {
 	switch mode {
 	case "bestbuy_json",
@@ -36,7 +35,7 @@ func IsRetailJSONMode(mode string) bool {
 	}
 }
 
-// FormatRetailJSONDoc formats a Category P retail API JSON payload into a DeclarativeFormattedDoc.
+// FormatRetailJSONDoc formats a retail API JSON payload into a DeclarativeFormattedDoc.
 func FormatRetailJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsRetailJSONMode(mode) {
 		return nil, false
@@ -48,7 +47,7 @@ func FormatRetailJSONDoc(mode string, raw []byte, params map[string]string, orig
 	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	// DSL v2 batch 32: all five Category P retail JSON adapters are 100% pure-data dslV2.
+	// All five retail JSON adapters are 100% pure-data dslV2.
 	switch mode {
 	case "bestbuy_json":
 		return formatAdapterDSLV2CompanionJSON("bestbuy", []byte(trimmed), origURL)
@@ -65,12 +64,12 @@ func FormatRetailJSONDoc(mode string, raw []byte, params map[string]string, orig
 	}
 }
 
-// IsRetailTextMode reports whether mode is handled by Wave 2D Category P XML/Atom feed formatters (#143).
+// IsRetailTextMode reports whether mode is handled by retail XML/Atom feed formatters.
 func IsRetailTextMode(mode string) bool {
 	return mode == "google_shopping_feed_xml"
 }
 
-// FormatRetailTextDoc formats a Category P XML/Atom/RSS feed payload into a DeclarativeFormattedDoc.
+// FormatRetailTextDoc formats a retail XML/Atom/RSS feed payload into a DeclarativeFormattedDoc.
 func FormatRetailTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsRetailTextMode(mode) {
 		return nil, false
@@ -78,17 +77,17 @@ func FormatRetailTextDoc(mode string, rawBody string, params map[string]string, 
 	if len(rawBody) == 0 || len(rawBody) > retailMaxXMLBytes {
 		return nil, false
 	}
-	// DSL v2 batch 32: commerce-social/google-shopping-feed is 100% pure-data dslV2 (P12 XML tree).
+	// commerce-social/google-shopping-feed is 100% pure-data dslV2 (P12 XML tree).
 	return formatAdapterDSLV2CompanionText("google-shopping-feed", "", rawBody, origURL)
 }
 
-// IsRetailHTMLMode reports whether mode is handled by Wave 2D Category P HTML extractors (#137, #139-142).
+// IsRetailHTMLMode reports whether mode is handled by retail HTML extractors.
 func IsRetailHTMLMode(mode string) bool {
 	_, ok := retailDSLV2HTMLModes[mode]
 	return ok
 }
 
-// RetailRunHTML executes a Category P HTML extractor via its pure-data dslV2 htmlRoute.
+// RetailRunHTML executes a retail HTML extractor via its pure-data dslV2 htmlRoute.
 func RetailRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := retailDSLV2HTMLModes[mode]
 	if !ok || ctx == nil || ctx.rawHTML == "" || strings.IndexByte(ctx.rawHTML, '<') < 0 || strings.IndexByte(ctx.rawHTML, '>') < 0 {

@@ -14,13 +14,13 @@ func isWidgetJSONMode(mode string) bool {
 		"bloomreach_discovery",
 		"klevu",
 		"coveo",
-		// small_search is pure-data dslV2 (DSL v2 batch 20); the name stays for the platform twin and packs.
+		// small_search is pure-data dslV2; the name stays for the platform twin and packs.
 		"small_search",
 		"okendo_reviews",
 		"judgeme_reviews",
 		"stamped_loox_junip_reviews",
 		"dealer_locator_pack",
-		// bike_index_json is pure-data dslV2 (DSL v2 batch 22); the name stays for packs.
+		// bike_index_json is pure-data dslV2; the name stays for packs.
 		"bike_index_json",
 		"trailforks_api_json",
 		"confluence_public", // runs the confluence-public adapter's dslV2 route (PRIMITIVES-RFC P3)
@@ -28,7 +28,7 @@ func isWidgetJSONMode(mode string) bool {
 		"vanilla_forums",
 		"status_page_pack",
 		"changelog_roadmap_json",
-		// headless_cms_doc is pure-data dslV2 (DSL v2 batch 19); the name stays for the platform twin and packs.
+		// headless_cms_doc is pure-data dslV2; the name stays for the platform twin and packs.
 		"headless_cms_doc",
 		"hubspot_hubdb_json":
 		return true

@@ -10,7 +10,7 @@ import (
 // MaxRecordArrayItems caps the elements of a single `type: array` or `type: objects` record value.
 const MaxRecordArrayItems = 256
 
-// `type: objects` bounds (PRIMITIVES-RFC P1 extension, batch 14).
+// `type: objects` bounds (PRIMITIVES-RFC P1 extension).
 const (
 	// MaxRecordObjectFields caps the sub-fields of one `type: objects` spec.
 	MaxRecordObjectFields = 32

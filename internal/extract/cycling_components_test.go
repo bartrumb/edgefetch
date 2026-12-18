@@ -100,7 +100,7 @@ func TestCyclingComponentsManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #347 owns hopetech.com / www.hopetech.com exclusively; #348 must NOT claim it
+	// owns hopetech.com / www.hopetech.com exclusively; must NOT claim it
 	if owner := claimedDomains["hopetech.com"]; owner != "wheel-hub-specs" {
 		t.Fatalf("expected hopetech.com owner wheel-hub-specs, got %q", owner)
 	}
@@ -113,13 +113,13 @@ func TestCyclingComponentsManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #345 specialized-turbo-support claims support.specialized.com ONLY
+	// specialized-turbo-support claims support.specialized.com ONLY
 	sts := byID["specialized-turbo-support"]
 	if len(sts.Domains) != 1 || sts.Domains[0] != "support.specialized.com" {
 		t.Fatalf("specialized-turbo-support must claim support.specialized.com only, got %v", sts.Domains)
 	}
 
-	// #343 ifixit twin route resolution for guides & wikis
+	// ifixit twin route resolution for guides & wikis
 	ifx := byID["ifixit"]
 	if tm, ok := cyclingComponentsResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/guides/1"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("ifixit /api/2.0/guides/1 route failed: ok=%v tm=%+v", ok, tm)
@@ -159,7 +159,6 @@ func TestCyclingComponentsModeRegistrationAndIFixitJSON(t *testing.T) {
 		t.Fatalf("IsCyclingComponentsJSONMode check failed")
 	}
 
-	// Guide JSON
 	guidePayload := `{"guideid":41537,"title":"Bicycle Chain Replacement","category":"Bicycle","subject":"Chain","difficulty":"Moderate","time_required":"15 - 30 minutes","summary":"Replace a worn chain.","url":"https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537","tools":[{"text":"Chain Tool"}],"parts":[{"text":"11-Speed Chain"}],"steps":[{"stepid":1,"title":"Break Chain","lines":[{"text_raw":"Use chain tool to push pin."}]}]}`
 	rawDoc, ok := FormatCyclingComponentsJSONMode("ifixit_json", []byte(guidePayload), nil, "https://www.ifixit.com/api/2.0/guides/41537")
 	if !ok {
@@ -170,7 +169,6 @@ func TestCyclingComponentsModeRegistrationAndIFixitJSON(t *testing.T) {
 		t.Fatalf("unexpected ifixit guide output: %+v", doc)
 	}
 
-	// Wiki JSON
 	wikiPayload := `{"wikiid":12,"namespace":"CATEGORY","title":"Bicycle","description":"Bicycle repair hub","ancestors":["Root"],"contents_rendered":"<p>Maintain drivetrains, brakes, and wheels.</p>","url":"https://www.ifixit.com/Wiki/Bicycle"}`
 	wikiRaw, okW := FormatCyclingComponentsJSONMode("ifixit_json", []byte(wikiPayload), nil, "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle")
 	if !okW || !strings.Contains(wikiRaw, "Maintain drivetrains") {
@@ -184,7 +182,7 @@ func TestCyclingComponentsModeRegistrationAndIFixitJSON(t *testing.T) {
 }
 
 func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
-	// 2. #346 Teravail data-row ("700 x 40-700") & Maxxis false-positive ETRTO rejection
+	// 2. Teravail data-row ("700 x 40-700") & Maxxis false-positive ETRTO rejection
 	teravailHTML := `<!doctype html><html><head><title>Cannonball Gen 2 Tire | Teravail</title><script type="application/ld+json">{"@type":"Product","name":"Cannonball","sku":"TR7040","gtin":"1234567","gtin12":"708752291100","offers":{"price":"65.00","priceCurrency":"USD"}}</script></head><body><main><h1>Cannonball Gen 2</h1><div data-row="Black-Tan / Light &amp; Supple / 700 x 40-700">60 TPI / Light &amp; Supple / Tubeless Ready</div><p>Valid ETRTO 42-622, non-ETRTO SKU 25-145.</p></main></body></html>`
 	tRes := CyclingComponentsRunHTML("bicycle_tire_specs_html", teravailHTML, "https://www.teravail.com/products/cannonball-gen-2-tire", "bicycle-tire-specs")
 	if tRes == nil {
@@ -200,33 +198,33 @@ func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 		t.Fatalf("expected strict 12-digit GTIN fallback (ignoring 7-digit), got %+v", tRes.Records[0])
 	}
 
-	// 3. #341 FOX RideFOX
+	// 3. FOX RideFOX
 	foxHTML := `<!doctype html><html><head><title>2019 FACTORY SERIES FLOAT</title></head><body><main><h1>2019 FACTORY SERIES FLOAT</h1><p>Tune ID: DKC6, GRIP2 damper, 160 mm travel.</p><dl><dt>Service Interval</dt><dd>125 hours</dd></dl></main></body></html>`
 	foxRes, okFox := RunCyclingComponentsHTMLMode("fox_ridefox_html", foxHTML, "https://tech.ridefox.com/bike/search/code/DKC6")
 	if !okFox || !strings.Contains(foxRes, "DKC6") || !strings.Contains(foxRes, "125 hours") {
 		t.Fatalf("fox_ridefox_html failed: ok=%v res=%s", okFox, foxRes)
 	}
 
-	// 4. #342 Park Tool
+	// 4. Park Tool
 	ptHTML := `<!doctype html><html><head><title>Rear Derailleur Adjustment</title></head><body><article><h1>Rear Derailleur Adjustment</h1><ul class="tools-needed"><li>4mm Hex</li></ul><ol><li>Shift to smallest cog.</li><li>Set H-limit screw.</li></ol></article></body></html>`
 	ptRes, okPT := RunCyclingComponentsHTMLMode("park_tool_html", ptHTML, "https://www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment")
 	if !okPT || !strings.Contains(ptRes, "4mm Hex") || !strings.Contains(ptRes, "H-limit screw") {
 		t.Fatalf("park_tool_html failed: ok=%v res=%s", okPT, ptRes)
 	}
 
-	// 5. #343 iFixit HTML fallback
+	// 5. iFixit HTML fallback
 	ifxHTML := `<!doctype html><html><head><title>Chain Replacement - iFixit</title></head><body><main><h1>Bicycle Chain Replacement</h1><ul class="tools-list"><li>Chain Tool</li></ul><ol class="steps"><li>Open quick link.</li></ol></main></body></html>`
 	if ifxRes, okIfx := RunCyclingComponentsHTMLMode("ifixit_html", ifxHTML, "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"); !okIfx || !strings.Contains(ifxRes, "Chain Tool") {
 		t.Fatalf("ifixit_html failed: ok=%v res=%s", okIfx, ifxRes)
 	}
 
-	// 6. #344 E-Bike Drive Systems (including QORE with salesforce/aura + valid JSON-LD & content)
+	// 6. E-Bike Drive Systems (including QORE with salesforce/aura + valid JSON-LD & content)
 	qoreHTML := `<!doctype html><html><head><title>QORE by YMESG Drive System</title><script type="application/ld+json">{"@type":"Product","name":"QORE Drive Unit"}</script><script src="/aura/salesforce/aura.js"></script></head><body><main><h1>QORE Drive Unit</h1><p>95 Nm torque, 36 V, 725 Wh battery integration.</p></main></body></html>`
 	if qRes, okQ := RunCyclingComponentsHTMLMode("ebike_drive_systems_html", qoreHTML, "https://www.qore-system.de/"); !okQ || !strings.Contains(qRes, "95") || !strings.Contains(qRes, "725") {
 		t.Fatalf("ebike_drive_systems_html QORE failed: ok=%v res=%s", okQ, qRes)
 	}
 
-	// 7. #345 Specialized Turbo Support (rendered KB article succeeds; eGain launcher & API-GW 403 fail)
+	// 7. Specialized Turbo Support (rendered KB article succeeds; eGain launcher & API-GW 403 fail)
 	stsHTML := `<!doctype html><html><head><title>Turbo Diagnostic Codes</title></head><body><article class="kb-article"><h1>Turbo Diagnostic Codes</h1><p>Inspect MasterMind TCU battery LED codes.</p></article></body></html>`
 	if stsRes, okSTS := RunCyclingComponentsHTMLMode("specialized_turbo_support_html", stsHTML, "https://support.specialized.com/kb/sp_en-us/diagnostics"); !okSTS || !strings.Contains(stsRes, "MasterMind TCU") {
 		t.Fatalf("specialized_turbo_support_html failed: ok=%v res=%s", okSTS, stsRes)
@@ -239,7 +237,7 @@ func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 		t.Fatalf("specialized_turbo_support_html must reject API Gateway 403 JSON, got %+v", badGW)
 	}
 
-	// 8. #347, #348, #349 Cloudflare Turnstile script tag inside valid 200 product page MUST succeed,
+	// 8. #347, #348, Cloudflare Turnstile script tag inside valid 200 product page MUST succeed,
 	// while minimal "Just a moment..." challenge page MUST be rejected.
 	i9WithCF := `<!doctype html><html><head><title>Sector AL | Industry Nine</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></head><body><main><h1>Industry Nine Hydra Sector AL</h1><p>148 mm Boost spacing, 690 POE engagement, 28H, XD and Micro Spline freehubs.</p></main></body></html>`
 	if i9Res, okI9 := RunCyclingComponentsHTMLMode("wheel_hub_specs_html", i9WithCF, "https://industrynine.com/products/sector-al"); !okI9 || !strings.Contains(i9Res, "148") || !strings.Contains(i9Res, "Micro Spline") {

@@ -217,7 +217,7 @@ func TestBoschHelpReact18SuspenseInsideMain(t *testing.T) {
 		BaseURL:         "https://help.bosch-ebike.com/us/help-center/case-d",
 		OnlyMainContent: true,
 	})
-	// React's $RC removes a slot whose placeholder is missing, so a browser shows only <main>; so does the spec (batch 55).
+	// React's $RC removes a slot whose placeholder is missing, so a browser shows only <main>; so does the spec.
 	if !strings.Contains(docD.Markdown, "Shell text exceeding twenty chars.") || strings.Contains(docD.Markdown, "Fallback out-of-band slot") {
 		t.Fatalf("Case D: want <main> without the orphan slot:\n%s", docD.Markdown)
 	}
@@ -253,7 +253,7 @@ func TestBoschHelpOrphanS0NestedS2Once(t *testing.T) {
 	if docWithMain.ExtractorID != "bosch-ebike-help" {
 		t.Fatalf("expected bosch-ebike-help, got %q", docWithMain.ExtractorID)
 	}
-	// The orphan S:0 (and S:2 inside it) stands beside <main>; a browser drops it, and so does the spec (batch 55).
+	// The orphan S:0 (and S:2 inside it) stands beside <main>; a browser drops it, and so does the spec.
 	if !strings.Contains(docWithMain.Markdown, "Main shell text over twenty characters.") || strings.Contains(docWithMain.Markdown, "Orphan") {
 		t.Fatalf("with <main>: want <main> without the orphan slots:\n%s", docWithMain.Markdown)
 	}
@@ -829,8 +829,8 @@ func TestUnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
 	}
 	assertCleanBounded(t, "bosch-s0-empty-main", boschS0DocB.Markdown, []string{"Rescued suspense", "Unclosed inside S:0", "Nested S2 rescued", "Unclosed inside S:2"}, []string{"$RC("})
 
-	// (c3) orphan unbalanced S:0 (no <template id="B:0">) with non-empty <main>. React's $RC removes a slot without its
-	// placeholder, so the page is <main> alone (batch 55).
+	// (c3) orphan unbalanced S:0 (no <template id="B:0">) with non-empty <main>. React's $RC removes a slot without
+	// its placeholder, so the page is <main> alone.
 	boschS0Orphan := `<!doctype html><html><body>
 		<main><h1>Bosch Orphan Unbal</h1><p>Shell placeholder &#91;xss&#93;&#40;https://evil.com&#41; text with <a href="https://videos.example/watch?v=1&currentTime=45&section=2&region=us">Video</a>.</p></main>
 		<div hidden id="S:0">

@@ -85,7 +85,7 @@ func TestPlanDetailEnrichment_GlobalAndBoardCaps(t *testing.T) {
 
 // TestFilterAndRank_StrictPayExcludesUnknownPayAndSaysHowMany: under strictPay a posting whose pay is unknown is
 // never returned, whether its detail page was checked and lists no pay or it was past the detail-enrichment limit.
-// The v2.8.45 live test (strictPay, minBase 150000) returned 5 jobs that were all payUnknown/payVerified:false. A
+// A live search (strictPay, minBase 150000) returned 5 jobs that were all payUnknown/payVerified:false. A
 // count 0 is not silent, though: the result counts the dropped postings and Notes says how many were excluded.
 func TestFilterAndRank_StrictPayExcludesUnknownPayAndSaysHowMany(t *testing.T) {
 	cands := append(syntheticBoard("boarda", "Board A Synthetic", 15, 100), syntheticBoard("boardb", "Board B Synthetic", 6, 200)...)
@@ -146,7 +146,7 @@ func TestFilterAndRank_StrictPayExcludesUnknownPayAndSaysHowMany(t *testing.T) {
 	}
 }
 
-// Live v2.8.45 shape: postings that are payUnknown (no pay listed) plus non-USD pay are all excluded under strictPay.
+// Postings that are payUnknown (no pay listed) plus non-USD pay are all excluded under strictPay.
 func TestFilterAndRank_StrictPayExcludesNonUSDAndMissingPay(t *testing.T) {
 	collected := []StructuredJobRecord{
 		{Title: "Senior Engineer", Company: "SynthGrid", URL: "https://boards.example-ats.test/synthgrid/jobs/1"},

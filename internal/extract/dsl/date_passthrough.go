@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// DateOutputISOPassThrough is the `formatDate` `output: isoPassThrough` mode (DSL v2 batch 19, PRIMITIVES-RFC
-// "Batch 19: formatDate isoPassThrough"). It validates rather than reformats ISO values:
+// DateOutputISOPassThrough is the `formatDate` `output: isoPassThrough` mode (PRIMITIVES-RFC "Batch 19: formatDate
+// isoPassThrough"). It validates rather than reformats ISO values:
 //
 //   - A value with an ISO calendar-date prefix (`YYYY-MM-DD`, optionally followed by a `T` time with seconds,
 //     fraction and zone, or a space and `HH:MM[:SS]`) is kept byte for byte when the date is a real calendar day
@@ -18,7 +18,7 @@ import (
 //     the RFC layouts.
 //   - Any other value is parsed as RFC 3339 / 1123 / 822 and rendered as UTC `2006-01-02T15:04:05Z07:00`.
 //
-// DateOutputCommunityPassThrough is the `formatDate` `output: communityPassThrough` mode (DSL v2 batch 25):
+// DateOutputCommunityPassThrough is the `formatDate` `output: communityPassThrough` mode:
 //
 //   - ASP.NET `/Date(ms[±HHMM])/` (`HH <= 14`, `MM <= 59`, local year 1970..2035): renders `YYYY-MM-DD` when
 //     midnight in that zone, else `RFC3339` preserving the offset.

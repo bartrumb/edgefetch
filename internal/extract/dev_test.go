@@ -108,7 +108,7 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		manifests[slug] = m
 	}
 
-	// #169 deps-dev: unscoped + scoped npm (both raw @scope and %40scope) + direct API
+	// deps-dev: unscoped + scoped npm (both raw @scope and %40scope) + direct API
 	if tw, ok := devTestResolveManifest(t, manifests["deps-dev"], "https://deps.dev/npm/express", DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://api.deps.dev/v3/systems/npm/packages/express" {
 		t.Fatalf("deps-dev unscoped failed: ok=%v tw=%+v", ok, tw)
 	}
@@ -118,7 +118,7 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		}
 	}
 
-	// #170 libraries-io: auth_mode=key, no HTML fallback, scoped npm (@scope and %40scope) -> %40babel%2Fcore
+	// libraries-io: auth_mode=key, no HTML fallback, scoped npm (@scope and %40scope) -> %40babel%2Fcore
 	if manifests["libraries-io"].AuthMode != "key" || len(manifests["libraries-io"].HTMLRoutes) != 0 {
 		t.Fatalf("libraries-io must have auth_mode=key and no htmlRoutes")
 	}
@@ -139,12 +139,12 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		}
 	}
 
-	// #171 docs-rs: never resolve /json (application/zstd)
+	// docs-rs: never resolve /json (application/zstd)
 	if len(manifests["docs-rs"].Routes) != 0 {
 		t.Fatalf("docs-rs must not define JSON twin routes")
 	}
 
-	// #172 readthedocs-sphinx & #173 javadoc-dokka & #179 api-docs-portals: universalEngine + zero wildcard domains
+	// readthedocs-sphinx & javadoc-dokka & api-docs-portals: universalEngine + zero wildcard domains
 	for _, uSlug := range []string{"readthedocs-sphinx", "javadoc-dokka", "api-docs-portals"} {
 		if !manifests[uSlug].UniversalEngine {
 			t.Fatalf("%s must enable universalEngine", uSlug)
@@ -167,7 +167,7 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		}
 	}
 
-	// #174 lang-registry-pack: pub.dev + anaconda twins; cran/cocoapods HTML only; never trunk.cocoapods.org
+	// lang-registry-pack: pub.dev + anaconda twins; cran/cocoapods HTML only; never trunk.cocoapods.org
 	if tw, ok := devTestResolveManifest(t, manifests["lang-registry-pack"], "https://pub.dev/packages/http", DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://pub.dev/api/packages/http" {
 		t.Fatalf("pub.dev twin failed: ok=%v tw=%+v", ok, tw)
 	}
@@ -181,7 +181,7 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		t.Fatalf("cran.r-project.org must use htmlRoutes only")
 	}
 
-	// #175 os-package-pack: snapcraft header + AUR min_interval_ms + flathub + winget + chocolatey
+	// os-package-pack: snapcraft header + AUR min_interval_ms + flathub + winget + chocolatey
 	if manifests["os-package-pack"].MinIntervalMs < 2000 {
 		t.Fatalf("os-package-pack min_interval_ms = %d, want >= 2000 for AUR Crawl-delay", manifests["os-package-pack"].MinIntervalMs)
 	}
@@ -198,7 +198,7 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		t.Fatalf("winget twin failed: ok=%v tw=%+v", ok, tw)
 	}
 
-	// #176 repology, #177 mcp-registry, #178 mcp-directories, #180 kaggle, #182 edge-cloud-changelogs
+	// repology, mcp-registry, mcp-directories, kaggle, edge-cloud-changelogs
 	if tw, ok := devTestResolveManifest(t, manifests["repology"], "https://repology.org/project/python/versions", DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://repology.org/api/v1/project/python" {
 		t.Fatalf("repology twin failed: ok=%v tw=%+v", ok, tw)
 	}
@@ -226,7 +226,7 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 }
 
 func TestDevJSONFormattersAndRule4(t *testing.T) {
-	// #169 deps_dev_json: prefers isDefault==true over newer alpha and older 0.14.0, handles %2F scoped names
+	// deps_dev_json: prefers isDefault==true over newer alpha and older 0.14.0, handles %2F scoped names
 	depsPayload := `{"packageKey":{"system":"NPM","name":"@babel%2Fcore"},"versions":[{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"7.0.0"},"publishedAt":"2018-08-27T00:00:00Z","isDefault":false},{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"7.26.0"},"publishedAt":"2026-10-10T00:00:00Z","isDefault":true},{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"8.0.0-alpha.1"},"publishedAt":"2026-11-01T00:00:00Z","isDefault":false}]}`
 	dDoc, ok := FormatDevJSONDoc("deps_dev_json", []byte(depsPayload), nil, "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore")
 	if !ok || dDoc == nil || !strings.Contains(dDoc.Title, "@babel/core 7.26.0") || dDoc.Records[0]["version"] != "7.26.0" {
@@ -236,7 +236,7 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("deps_dev_json must reject gRPC error envelope")
 	}
 
-	// #170 libraries_io_json: prefers latest_stable_release_number over prerelease latest_release_number
+	// libraries_io_json: prefers latest_stable_release_number over prerelease latest_release_number
 	libPayload := `{"name":"express","platform":"NPM","description":"Web framework","homepage":"https://expressjs.com/","normalized_licenses":["MIT"],"latest_stable_release_number":"5.1.0","latest_stable_release_published_at":"2026-09-10T14:20:00Z","latest_release_number":"5.2.0-beta.1"}`
 	lDoc, ok := FormatDevJSONDoc("libraries_io_json", []byte(libPayload), nil, "https://libraries.io/api/npm/express")
 	if !ok || lDoc == nil || lDoc.Records[0]["version"] != "5.1.0" {
@@ -246,7 +246,7 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("libraries_io_json must reject 401 error envelope")
 	}
 
-	// #174 pub.dev (dslV2) & anaconda_json: newest stable version
+	// pub.dev (dslV2) & anaconda_json: newest stable version
 	pubPayload := `{"name":"http","latest":{"version":"1.6.0","published":"2026-10-12T08:00:00Z","pubspec":{"description":"HTTP client"}},"versions":[{"version":"0.2.7+0"},{"version":"1.6.0"},{"version":"2.0.0-dev.1"}]}`
 	pubMatch, okPubM := ResolveDeclarativeTwin("https://pub.dev/packages/http")
 	if !okPubM || pubMatch == nil {
@@ -262,7 +262,7 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("anaconda_json must prefer newest stable 2.1.3 over 2.2.0rc1: ok=%v doc=%+v", ok, aDoc)
 	}
 
-	// #175 flathub (dslV2), snapcraft (channel.risk==stable), aur, winget (non-preview semver)
+	// flathub (dslV2), snapcraft (channel.risk==stable), aur, winget (non-preview semver)
 	fhPayload := `{"id":"org.mozilla.firefox","name":"Firefox","summary":"Web Browser","releases":[{"version":"134.0b1","type":"beta","timestamp":1764000000},{"version":"133.0","type":"stable","timestamp":1763000000}]}`
 	fhMatch, okFhM := ResolveDeclarativeTwin("https://flathub.org/apps/org.mozilla.firefox")
 	if !okFhM || fhMatch == nil {
@@ -284,7 +284,7 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("winget_json must prefer newest non-preview 0.85.0: ok=%v doc=%+v", ok, wDoc)
 	}
 
-	// #176 repology_json: newest first + <= 25 record cap
+	// repology_json: newest first + <= 25 record cap
 	var repRows []string
 	for i := 1; i <= 30; i++ {
 		st := "outdated"
@@ -300,7 +300,7 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("repology_json failed newest-first + 25 cap: ok=%v doc=%+v", ok, rDoc)
 	}
 
-	// #177 mcp_registry_json (official) vs #178 smithery_registry_json (community + untrusted)
+	// mcp_registry_json (official) vs smithery_registry_json (community + untrusted)
 	mcpRegPayload := `{"servers":[{"server":{"name":"io.github.modelcontextprotocol/filesystem","title":"Filesystem MCP","description":"Official FS server","version":"1.0.2","remotes":[{"type":"streamable-http","url":"https://mcp.example.com/fs"}]}}],"metadata":{"count":1}}`
 	mDoc, ok := FormatDevJSONDoc("mcp_registry_json", []byte(mcpRegPayload), nil, "https://registry.modelcontextprotocol.io/v0/servers")
 	if !ok || mDoc.Records[0]["trustTier"] != "official" || mDoc.Records[0]["untrusted"] != false {
@@ -313,7 +313,7 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("smithery_registry_json must set trustTier=community, untrusted=true: ok=%v rec=%+v", ok, smDoc)
 	}
 
-	// #179 openapi_postman_json (OpenAPI + Postman + non-OpenAPI rejection)
+	// openapi_postman_json (OpenAPI + Postman + non-OpenAPI rejection)
 	oaPayload := `{"openapi":"3.0.4","info":{"title":"Swagger Petstore","version":"1.0.27"},"paths":{"/pet":{"post":{"summary":"Add pet"}}}}`
 	if oaDoc, ok := FormatDevJSONDoc("openapi_postman_json", []byte(oaPayload), nil, "https://petstore3.swagger.io/api/v3/openapi.json"); !ok || !strings.Contains(oaDoc.Markdown, "/pet") {
 		t.Fatalf("openapi_postman_json OpenAPI failed: ok=%v doc=%+v", ok, oaDoc)
@@ -326,7 +326,6 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("openapi_postman_json must reject non-OpenAPI/Postman JSON")
 	}
 
-	// #180 kaggle_json
 	kagPayload := `{"ref":"heptapod/titanic","titleNullable":"Titanic Dataset","creatorNameNullable":"Heptapod","licenseNameNullable":"CC0: Public Domain","usabilityRating":0.88,"currentVersionNumber":1}`
 	if kDoc, ok := FormatDevJSONDoc("kaggle_json", []byte(kagPayload), nil, "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic"); !ok || !strings.Contains(kDoc.Markdown, "Titanic Dataset") {
 		t.Fatalf("kaggle_json failed: ok=%v doc=%+v", ok, kDoc)
@@ -334,7 +333,7 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 }
 
 func TestDevTextAndHTMLModes(t *testing.T) {
-	// #173 javadoc_element_list_text (Javadoc & Dokka)
+	// javadoc_element_list_text (Javadoc & Dokka)
 	elText := "module:java.base\njava.lang\njava.util\n"
 	if d, ok := FormatDevTextDoc("javadoc_element_list_text", elText, nil, "https://docs.oracle.com/en/java/javase/21/docs/api/element-list"); !ok || !strings.Contains(d.Markdown, "java.lang") {
 		t.Fatalf("javadoc_element_list_text failed: ok=%v d=%+v", ok, d)
@@ -344,13 +343,13 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("javadoc_element_list_text Dokka failed: ok=%v d=%+v", ok, d)
 	}
 
-	// #175 chocolatey_xml OData Atom
+	// chocolatey_xml OData Atom
 	chocoXML := `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices"><entry><m:properties><d:Id>git</d:Id><d:Version>2.56.1</d:Version><d:Title>Git</d:Title><d:IsLatestVersion>true</d:IsLatestVersion><d:Description>Distributed version control</d:Description></m:properties></entry></feed>`
 	if d, ok := FormatDevTextDoc("chocolatey_xml", chocoXML, nil, "https://community.chocolatey.org/api/v2/Packages()"); !ok || !strings.Contains(d.Markdown, "2.56.1") {
 		t.Fatalf("chocolatey_xml failed: ok=%v d=%+v", ok, d)
 	}
 
-	// #182 edge_cloud_changelog_xml (RSS 2.0 + Atom 1.0 + HTML reject)
+	// edge_cloud_changelog_xml (RSS 2.0 + Atom 1.0 + HTML reject)
 	atomXML := `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Vercel Changelog</title><entry><title>Fluid Compute GA</title><link href="https://vercel.com/changelog/fluid-compute"/><updated>2026-11-18T12:00:00Z</updated><summary>Faster serverless scaling.</summary></entry></feed>`
 	if d, ok := FormatDevTextDoc("edge_cloud_changelog_xml", atomXML, nil, "https://vercel.com/atom"); !ok || !strings.Contains(d.Markdown, "Fluid Compute GA") {
 		t.Fatalf("edge_cloud_changelog_xml Atom failed: ok=%v d=%+v", ok, d)
@@ -359,12 +358,12 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("edge_cloud_changelog_xml must reject HTML")
 	}
 
-	// #169 deps_dev_html rejects 1.6KB SPA shell
+	// deps_dev_html rejects 1.6KB SPA shell
 	if res := DevRunHTML("deps_dev_html", `<!doctype html><html><head><title>deps.dev</title></head><body><div id="app"></div><noscript>Enable JS</noscript></body></html>`, "https://deps.dev/npm/express", "deps-dev"); res != nil {
 		t.Fatalf("deps_dev_html must reject empty SPA shell")
 	}
 
-	// #171 docs-rs dslV2 rejects disallowed /releases & extracts crate SSR HTML
+	// docs-rs dslV2 rejects disallowed /releases & extracts crate SSR HTML
 	if res, ok := ApplyDeclarativeHTMLExtractor(`<html><head><title>Releases</title></head><body><main><p>Recent crate releases list.</p></main></body></html>`, "https://docs.rs/releases", "", nil); ok || res != nil {
 		t.Fatalf("docs-rs must reject /releases disallowed path")
 	}
@@ -372,7 +371,7 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("docs-rs dslV2 failed: %+v", res)
 	}
 
-	// #172 readthedocs-sphinx, #173 javadoc-dokka, #179 api_docs_portal_html universal negative checks
+	// readthedocs-sphinx, javadoc-dokka, api_docs_portal_html universal negative checks
 	unrelatedHTML := `<!doctype html><html><head><title>Generic Storefront</title></head><body><main><h1>Coffee Mug</h1><p>Ceramic coffee mug for daily use.</p></main></body></html>`
 	if res, ok := ApplyDeclarativeHTMLExtractor(unrelatedHTML, "https://shop.example.com/mug", "", nil); ok && res != nil && (res.ExtractorID == "readthedocs-sphinx" || res.ExtractorID == "javadoc-dokka" || res.ExtractorID == "api-docs-portals") {
 		t.Fatalf("universal doc extractor must return nil on unrelated storefront HTML, got %+v", res)
@@ -381,7 +380,7 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("api_docs_portal_html must return nil on unrelated storefront HTML")
 	}
 
-	// #174 cran_html & cocoapods_html
+	// cran_html & cocoapods_html
 	cranHTML := `<!doctype html><html><head><meta name="citation_title" content="ggplot2: Create Elegant Data Visualisations"></head><body><h2>ggplot2</h2><p>Grammar of Graphics.</p><table><tr><td>Version:</td><td>4.0.4</td></tr><tr><td>Published:</td><td>2026-10-01</td></tr></table></body></html>`
 	if res := DevRunHTML("cran_html", cranHTML, "https://cran.r-project.org/web/packages/ggplot2/index.html", "lang-registry-pack"); res == nil || !strings.Contains(res.Markdown, "4.0.4") {
 		t.Fatalf("cran_html failed: %+v", res)
@@ -391,13 +390,13 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("cocoapods_html failed: %+v", res)
 	}
 
-	// #178 mcp_directory_html tags trustTier=community & untrusted=true
+	// mcp_directory_html tags trustTier=community & untrusted=true
 	pulseHTML := `<!doctype html><html><head><title>PulseMCP Servers</title></head><body><h1>MCP Servers</h1><a href="/servers/github-mcp">GitHub MCP</a></body></html>`
 	if res := DevRunHTML("mcp_directory_html", pulseHTML, "https://www.pulsemcp.com/servers?q=github", "mcp-directories"); res == nil || len(res.Records) == 0 || res.Records[0]["trustTier"] != "community" || res.Records[0]["untrusted"] != true {
 		t.Fatalf("mcp_directory_html must tag trustTier=community, untrusted=true: %+v", res)
 	}
 
-	// #181 replicate_html & civitai_html
+	// replicate_html & civitai_html
 	repHTML := `<!doctype html><html><head><title>Llama 3</title><script type="application/json">{"model":{"owner":"meta","name":"meta-llama-3-8b-instruct","description":"Llama 3 8B instruct model.","latest_version":{"id":"5a6809ca"}}}</script></head><body><h1>Llama 3</h1></body></html>`
 	if res := DevRunHTML("replicate_html", repHTML, "https://replicate.com/meta/meta-llama-3-8b-instruct", "model-hub-pack"); res == nil || !strings.Contains(res.Markdown, "5a6809ca") {
 		t.Fatalf("replicate_html failed: %+v", res)
@@ -413,7 +412,7 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 }
 
 func TestDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
-	// 1. Rule 4: Replicate SHA-256 latest_version.id goes to versionId only, NEVER rec["version"]
+	// 1. Replicate SHA-256 latest_version.id goes to versionId only, NEVER rec["version"]
 	shaHash := "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0"
 	repHashHTML := `<!doctype html><html><head><title>Flux</title><script type="application/json">{"model":{"owner":"black-forest-labs","name":"flux-schnell","description":"Fast image model.","latest_version":{"id":"` + shaHash + `"}}}</script></head><body><h1>Flux</h1></body></html>`
 	resRepHash := DevRunHTML("replicate_html", repHashHTML, "https://replicate.com/black-forest-labs/flux-schnell", "model-hub-pack")
@@ -434,7 +433,8 @@ func TestDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
 		t.Fatalf("expected valid semver version=\"v1.2.3\", got %+v", resRepSemver)
 	}
 
-	// 2. Rule 4: Civitai omits non-semver version ("V6.0 B1") from rec["version"] and keeps it in versionName, while valid semver populates version
+	// 2. Civitai omits non-semver version ("V6.0 B1") from rec["version"] and keeps it in versionName, while valid
+	// semver populates version
 	civNonSemver := `<!doctype html><html><head><title>Realistic Vision</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"trpcState":{"model":{"name":"Realistic Vision V6.0","type":"Checkpoint","creator":{"username":"SG_161222"},"modelVersions":[{"name":"V6.0 B1","baseModel":"SD 1.5","status":"Published","publishedAt":"2025-01-01T00:00:00Z"}]}}}}}</script></head><body><h1>Realistic Vision</h1></body></html>`
 	resCivNS := DevRunHTML("civitai_html", civNonSemver, "https://civitai.com/models/4201", "model-hub-pack")
 	if resCivNS == nil || len(resCivNS.Records) == 0 {

@@ -13,15 +13,15 @@ import (
 const (
 	// MaxRemoteMCPResponseBytes is the 4 MiB hard ceiling on downstream MCP responses.
 	MaxRemoteMCPResponseBytes = 4 * 1024 * 1024
-	// MaxMCPContentBlocks caps content[] blocks per downstream MCP response (H3).
+	// MaxMCPContentBlocks caps content[] blocks per downstream MCP response.
 	MaxMCPContentBlocks = 64
-	// MaxMCPBlockTextChars caps raw per-block text BEFORE sanitizing (64 KiB, H3).
+	// MaxMCPBlockTextChars caps raw per-block text BEFORE sanitizing (64 KiB).
 	MaxMCPBlockTextChars = 64 * 1024
 	// MaxMCPLinkLabelChars caps Markdown link label length in linear dangerous-link stripping.
 	MaxMCPLinkLabelChars = 512
 	// MaxMCPLinkTargetChars caps Markdown link target length in linear dangerous-link stripping.
 	MaxMCPLinkTargetChars = 2048
-	// MaxMCPToolSchemaBytes is the 16 KiB ceiling on individual and total tools/list schemas (H3).
+	// MaxMCPToolSchemaBytes is the 16 KiB ceiling on individual and total tools/list schemas.
 	MaxMCPToolSchemaBytes = 16 * 1024
 
 	// MaxStructuredSanitizeDepth caps recursion depth on structuredContent / connector JSON trees.

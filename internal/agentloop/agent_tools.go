@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	// UntrustedRemoteParamPrefix marks every sanitized remote MCP tool parameter description in the LLM tools channel (P7).
+	// UntrustedRemoteParamPrefix marks every sanitized remote MCP tool parameter description in the LLM tools
+	// channel.
 	UntrustedRemoteParamPrefix = "[UNTRUSTED_REMOTE_PARAM] "
 	maxRemoteParamDescChars    = 160
 	// MaxConcurrentAgentsPerUser caps concurrent active /v1/agent runs per user.
@@ -154,7 +155,7 @@ var (
 	reDescUnsafeChars         = newLazyRegexp("[`<>]")
 )
 
-// DoesMCPServerSelectorMatchRow enforces S7: mcpServers selectors match strictly by exact connector id or slug (case-insensitive).
+// DoesMCPServerSelectorMatchRow checks that mcpServers selectors match strictly by exact connector id or slug (case-insensitive).
 func DoesMCPServerSelectorMatchRow(rawSelector, rowID, rowSlug string) bool {
 	sel := strings.ToLower(strings.TrimSpace(rawSelector))
 	if sel == "" || len(sel) > 128 {
@@ -471,7 +472,7 @@ func extractOrderedProps(rawProps json.RawMessage, limit int) ([]orderedJSONProp
 	return out, true
 }
 
-// SanitizeRemoteToolSchemaJSON implements P7: rebuilds a remote MCP tool parameter JSON Schema for the LLM tools channel,
+// SanitizeRemoteToolSchemaJSON rebuilds a remote MCP tool parameter JSON Schema for the LLM tools channel,
 // stripping title/default/examples/$defs/$comment/const/raw enum and prefixing sanitized descriptions with [UNTRUSTED_REMOTE_PARAM].
 func SanitizeRemoteToolSchemaJSON(rawNode json.RawMessage, depth int) map[string]any {
 	if depth > 5 {

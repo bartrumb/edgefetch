@@ -9,7 +9,7 @@ const (
 	jobsMaxHTMLBytes = 512 * 1024
 )
 
-// IsJobsJSONMode reports whether mode is handled by Category S US Jobs JSON formatters (#164, #166).
+// IsJobsJSONMode reports whether mode is handled by US Jobs JSON formatters.
 func IsJobsJSONMode(mode string) bool {
 	switch mode {
 	case "paycom_json",
@@ -22,9 +22,9 @@ func IsJobsJSONMode(mode string) bool {
 	}
 }
 
-// FormatJobsJSONDoc formats a Category S US Jobs JSON payload into a DeclarativeFormattedDoc. Every mode was
-// migrated to its adapter's `dslV2` twin route (DSL v2 batch 8); the names stay registered so packs and older
-// manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
+// FormatJobsJSONDoc formats a US Jobs JSON payload into a DeclarativeFormattedDoc. Every mode was migrated to its
+// adapter's `dslV2` twin route; the names stay registered so packs and older manifests that still say `uses:
+// legacy/<mode>` keep loading and produce the adapter route's output.
 func FormatJobsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsJobsJSONMode(mode) {
 		return nil, false
@@ -48,8 +48,7 @@ func FormatJobsJSONDoc(mode string, raw []byte, params map[string]string, origUR
 	}
 }
 
-// jobsDSLV2HTMLModes maps every Category S US Jobs HTML mode migrated to its adapter's `mode: dsl_v2`
-// htmlRoute (DSL v2 batches 11-12 & batch 42).
+// jobsDSLV2HTMLModes maps every US Jobs HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
 var jobsDSLV2HTMLModes = map[string]string{
 	"usajobs_html":                "usajobs",
 	"enterprise_ats_full_html":    "enterprise-ats-full",
@@ -59,13 +58,13 @@ var jobsDSLV2HTMLModes = map[string]string{
 	"state_workforce_boards_html": "state-workforce-boards",
 }
 
-// IsJobsHTMLMode reports whether mode is handled by Category S US Jobs HTML extractors (#163-#168).
+// IsJobsHTMLMode reports whether mode is handled by US Jobs HTML extractors.
 func IsJobsHTMLMode(mode string) bool {
 	_, ok := jobsDSLV2HTMLModes[mode]
 	return ok
 }
 
-// JobsRunHTML executes a Category S HTML extractor via its pure-data dslV2 htmlRoute.
+// JobsRunHTML executes a US jobs HTML extractor via its pure-data dslV2 htmlRoute.
 func JobsRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
 	adapterID, ok := jobsDSLV2HTMLModes[mode]
 	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {

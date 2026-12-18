@@ -394,7 +394,7 @@ func TestLaserficheMissingRepoError(t *testing.T) {
 	}
 }
 
-// Universal engines must never claim a host owned by a detect-only adapter (#195 ncaa-espn): that host's
+// Universal engines must never claim a host owned by a detect-only adapter (ncaa-espn): that host's
 // bounded JSON-LD fallback is its only extraction path, so a SportsEvent page there must not become schema-event.
 func TestUniversalEnginesSkipDetectOnlyHosts(t *testing.T) {
 	page := `<!doctype html><html><head><title>Colorado vs. Utah</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsEvent","name":"Colorado vs. Utah","startDate":"2026-11-28T19:00:00Z","location":{"@type":"Place","name":"Folsom Field","address":{"@type":"PostalAddress","addressLocality":"Boulder","addressRegion":"CO"}}}</script></head><body><p>Game</p></body></html>`

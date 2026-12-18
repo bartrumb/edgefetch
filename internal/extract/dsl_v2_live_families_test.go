@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The pages below are cut down from live pages that the migrated specs read worse than v2.8.49 did.
+// The pages below are cut down from live pages that the migrated specs once read worse than the Go formatters did.
 
 func requireLivePage(t *testing.T, id, page, url string, want, reject []string) *DeclarativePostFetchResult {
 	t.Helper()

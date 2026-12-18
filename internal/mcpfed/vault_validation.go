@@ -280,7 +280,7 @@ func ParseAllowedMCPTools(raw json.RawMessage) (allowed []string, ok bool, errCo
 }
 
 // EvaluateMCPToolPermission combines Official Vendor Catalog policy (incl. stripe/mapbox ReadOnlyOnly lock),
-// Virtual OAuth MCP facade policy, closed-API/internal-dealer guards, and custom connector S6 fallback.
+// Virtual OAuth MCP facade policy, closed-API/internal-dealer guards, and the custom connector fallback.
 func EvaluateMCPToolPermission(
 	slug, remoteOrigin string,
 	tool CachedMCPToolSchema,
@@ -352,7 +352,7 @@ func EvaluateMCPToolPermission(
 	return EvaluateVendorToolPolicy(cleanSlug, remoteOrigin, tool, allowedSet, writeConsent)
 }
 
-// IsCachedMCPToolPermitted enforces catalog/virtual/S6 readOnlyHint/destructiveHint gating unless explicitly allowlisted as "<slug>/<tool>".
+// IsCachedMCPToolPermitted enforces catalog/virtual/custom readOnlyHint/destructiveHint gating unless explicitly allowlisted as "<slug>/<tool>".
 func IsCachedMCPToolPermitted(serverSlug string, tool CachedMCPToolSchema, allowedSet map[string]bool) bool {
 	return EvaluateMCPToolPermission(serverSlug, "", tool, allowedSet, len(allowedSet) > 0, false).Permitted
 }

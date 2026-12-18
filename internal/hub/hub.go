@@ -676,7 +676,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 			}
 			if dec.Status == http.StatusUnauthorized {
-				// H9: suppress OTLP export on unauthenticated 401 traffic while preserving response trace headers.
+				// suppress OTLP export on unauthenticated 401 traffic while preserving response trace headers.
 				httpSpan.Suppress()
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "valid Bearer or x-api-key token required"})
 				return

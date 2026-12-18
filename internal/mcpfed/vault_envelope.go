@@ -323,7 +323,7 @@ func vaultDecryptFail(msg string) UnsealVaultResult {
 	}
 }
 
-// PrepareUnsealVaultEnvelope validates envelope headers, P6/M8 downgrade rules, and builds ordered AEAD attempts.
+// PrepareUnsealVaultEnvelope validates envelope headers, downgrade rules, and builds ordered AEAD attempts.
 func PrepareUnsealVaultEnvelope(params UnsealVaultParams) PreparedVaultUnseal {
 	cleanKey, ok, keyMsg := ValidateVaultMasterKey(params.VaultMasterKey)
 	if !ok {

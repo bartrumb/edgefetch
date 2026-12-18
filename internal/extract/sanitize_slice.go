@@ -818,7 +818,6 @@ func escapeMidLineProseSliceHeadSliceGo(firstHeadBody string) string {
 		}
 	}
 
-	// Escape `^([ \t]*)>`
 	ws = 0
 	for ws < len(escapedBody) && (escapedBody[ws] == ' ' || escapedBody[ws] == '\t') {
 		ws++
@@ -1154,7 +1153,7 @@ func SanitizeMarkdownPageSlice(
 		reRunOpts.SkipLeadingSeparatorEmptyLine = skipLeadingSeparatorEmptyLine
 	}
 
-	// Close any unclosed inline backtick code span in the final prose segment (`A1` truncation parity).
+	// Close any unclosed inline backtick code span in the final prose segment.
 	lastIdx := len(segTexts) - 1
 	if lastIdx >= 0 && lastIdx%2 == 0 && strings.IndexByte(segTexts[lastIdx], '`') >= 0 {
 		lastProse := segTexts[lastIdx]

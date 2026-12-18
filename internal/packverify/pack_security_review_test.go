@@ -252,7 +252,7 @@ dslV2:
 	})
 
 	t.Run("F04_F08_F09_RemotePointerSHA256DecompressBoundAndPrereleaseSemver", func(t *testing.T) {
-		// F-09: Engine at 2.9.0-rc.1 must treat itself as older than minEngineVersion 2.9.0
+		// Engine at 2.9.0-rc.1 must treat itself as older than minEngineVersion 2.9.0
 		prevEng := extract.SetEngineVersionForTests("2.9.0-rc.1")
 		rawBase, _ := extract.EmbeddedCompiledManifestJSON()
 		rawBaseSum := sha256.Sum256(rawBase)
@@ -274,7 +274,7 @@ dslV2:
 			t.Fatalf("expected prerelease engine 2.9.0-rc.1 to reject minEngineVersion 2.9.0 with skipped_engine_too_old, got %+v", rcRes)
 		}
 
-		// F-08: Decompression bounded by signed env.PayloadBytes (not full 8 MiB) when signed envelope claims 16 bytes
+		// Decompression bounded by signed env.PayloadBytes (not full 8 MiB) when signed envelope claims 16 bytes
 		pub, priv := deterministicTestKeypair("f08-bound-test")
 		restore := extract.SetTestAdapterPackKeys([]extract.PackSigningKey{
 			{Kid: "f08-k", Alg: "Ed25519", PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(pub), NotBeforeSeq: 1},

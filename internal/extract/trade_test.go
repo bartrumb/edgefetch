@@ -96,7 +96,7 @@ func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 		}
 	}
 
-	// #271 usitc-hts routes (shared dslV2 spec since DSL v2 batch 21)
+	// usitc-hts routes (shared dslV2 spec)
 	hts := byID["usitc-hts"]
 	if tm, ok := tradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("usitc-hts search route failed: ok=%v tm=%+v", ok, tm)
@@ -105,7 +105,6 @@ func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 		t.Fatalf("usitc-hts exportList route failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #272 cbp-cross-rulings routes
 	cbp := byID["cbp-cross-rulings"]
 	if tm, ok := tradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("cbp-cross-rulings API route failed: ok=%v tm=%+v", ok, tm)
@@ -114,13 +113,12 @@ func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 		t.Fatalf("cbp-cross-rulings HTML search URL should fall through to htmlRoutes: %+v", tm)
 	}
 
-	// #274 ustr-301 RSS route
 	ustr := byID["ustr-301"]
 	if tm, ok := tradeResolveManifest(t, ustr, "https://ustr.gov/rss.xml"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("ustr-301 rss route failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #275 trade-gov-csl keyed API + HTML fallback
+	// trade-gov-csl keyed API + HTML fallback
 	csl := byID["trade-gov-csl"]
 	if tm, ok := tradeResolveManifest(t, csl, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.route.Twin.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("trade-gov-csl API route failed: ok=%v tm=%+v", ok, tm)
@@ -129,7 +127,7 @@ func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 		t.Fatalf("trade-gov-csl www.trade.gov URL must fall through to htmlRoutes: %+v", tm)
 	}
 
-	// #276 ofac-sdn case-insensitive SDN.XML + Range header + 2 MiB maxBytes
+	// ofac-sdn case-insensitive SDN.XML + Range header + 2 MiB maxBytes
 	ofac := byID["ofac-sdn"]
 	for _, sdnURL := range []string{
 		"https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
@@ -146,7 +144,7 @@ func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 }
 
 func TestTradeJSONAndXMLFormatters(t *testing.T) {
-	// 1. #271 usitc_hts_json
+	// 1. usitc_hts_json
 	htsPayload := `[{"htsno":"8712.00.15.00","indent":"1","description":"Bicycles having both wheels not exceeding 63.5 cm in diameter","units":["No."],"general":"11%","special":"Free (A+,AU)","other":"30%","footnotes":[{"columns":["general"],"marker":"1","value":"See 9903.88.15."}],"additionalDuties":"See 9903.88.15"}]`
 	htsRaw, ok := FormatTradeJSONMode("usitc_hts_json", []byte(htsPayload), nil, "https://hts.usitc.gov/reststop/search?keyword=bicycle")
 	if !ok {
@@ -160,7 +158,7 @@ func TestTradeJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("usitc_hts_json must reject empty array")
 	}
 
-	// 2. #272 cbp_cross_json (single ruling + search error rejection)
+	// 2. cbp_cross_json (single ruling + search error rejection)
 	cbpPayload := `{"rulingNumber":"N328640","rulingDate":"2022-10-18","category":"Classification","tariffs":["8712.00.1500"],"subject":"Bicycle frame assemblies","fullText":"Classified under subheading 8712.00.1500."}`
 	cbpRaw, ok := FormatTradeJSONMode("cbp_cross_json", []byte(cbpPayload), nil, "https://rulings.cbp.gov/api/ruling/N328640")
 	if !ok {
@@ -174,7 +172,7 @@ func TestTradeJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("cbp_cross_json must reject 403 security parameters error")
 	}
 
-	// 3. #275 trade_gov_csl_json
+	// 3. trade_gov_csl_json
 	cslPayload := `{"total":2,"offset":0,"results":[{"id":"100","entity_number":"100","name":"EXAMPLE TECH LTD","type":"Entity","source":"Entity List (EL) - BIS","programs":["EAR"],"alt_names":["Example Tech"],"addresses":[{"country":"CN"}],"source_information_url":"https://www.bis.gov/regulations/ear/744"}]}`
 	cslRaw, ok := FormatTradeJSONMode("trade_gov_csl_json", []byte(cslPayload), nil, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example")
 	if !ok {
@@ -188,7 +186,7 @@ func TestTradeJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("trade_gov_csl_json must reject 401 missing subscription key")
 	}
 
-	// 4. #276 ofac_sdn_xml bounded scan + truncated trailing entry handling
+	// 4. ofac_sdn_xml bounded scan + truncated trailing entry handling
 	var xmlBuf strings.Builder
 	xmlBuf.WriteString(`<?xml version="1.0" standalone="yes"?><sdnList><publshInformation><Publish_Date>11/23/2026</Publish_Date><Record_Count>19629</Record_Count></publshInformation>`)
 	for i := 1; i <= 30; i++ {
@@ -255,7 +253,7 @@ func TestTradeJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("expected %d records from 2 MiB OFAC XML, got %d", tradeMaxOFACRecords, len(twoMiBDoc.Records))
 	}
 
-	// 5. #274 ustr-301 RSS (dsl: 2)
+	// 5. ustr-301 RSS (dsl: 2)
 	ustrRaw, errU := os.ReadFile(resolveManifestPath("ustr-301"))
 	if errU != nil {
 		t.Fatalf("read ustr-301 manifest: %v", errU)

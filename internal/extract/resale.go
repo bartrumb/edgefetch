@@ -5,7 +5,7 @@ const (
 	resaleMaxJSONBytes = maxSiteJSONBytes
 )
 
-// resaleDSLV2HTMLModes maps Category P Resale & Marketplaces HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).
+// resaleDSLV2HTMLModes maps Resale & Marketplaces HTML modes migrated to pure-data dslV2.
 var resaleDSLV2HTMLModes = map[string]string{
 	"used_bikes_shopify_html": "used-bikes-shopify",
 }

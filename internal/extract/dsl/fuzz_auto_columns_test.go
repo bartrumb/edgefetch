@@ -25,7 +25,7 @@ func FuzzDSLAutoColumns(f *testing.F) {
 		{`{"data":[{"col0":"H"}]}`, `{"from":"headerRow","headerFallback":"{n}{n}","cellMaxChars":1}`},
 		{`{"data":[{"x":"no col keys"},{"x":"y"}]}`, `{"from":"headerRow","skipEmptyRows":true}`},
 		{`{"data":[{"a":""},{"a":""},{"b":"x"}]}`, `{"from":"firstRowKeys","skipEmptyRows":true,"emptyValue":""}`},
-		// DSL v2 batch 18 `order: document`: source key order, duplicates, excluded-only rows, non-object rows.
+		// `order: document`: source key order, duplicates, excluded-only rows, non-object rows.
 		{`{"data":[{"z":1,"_id":2,"b":"x","z":3,"a":[1]}]}`, `{"from":"firstRowKeys","order":"document","exclude":{"prefixes":["_"]}}`},
 		{`{"data":[7,{"geometry":{},"_k":1},{"b":2}]}`, `{"from":"firstRowKeys","order":"document","exclude":{"prefixes":["_"],"keys":["geometry"]},"fallback":{"from":"firstRowKeys","order":"document"}}`},
 		{`{"data":[{"y":1,"x":2}],"data":[{"q":1,"p":2}]}`, `{"from":"labels","labelsPath":"m","fallback":{"from":"firstRowKeys","order":"document"},"maxCols":1}`},

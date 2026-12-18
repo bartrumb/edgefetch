@@ -83,7 +83,7 @@ func TestSecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		allCatM = append(allCatM, *m)
 	}
 
-	// Verify full cross-manifest rules (Rule 7, PSL, duplicate domains) across Cat M + colliding baseline manifests
+	// Verify full cross-manifest rules (same origin, public suffixes, duplicate domains) across the security adapters + colliding baseline manifests
 	for _, existingID := range []string{"osv-ghsa", "nist-nvd", "gitlab-forgejo", "edge-cloud-changelogs", "google-shopping-feed"} {
 		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
@@ -105,7 +105,7 @@ func TestSecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 
-	// #315 cisa-kev vs #320 cisa-advisories-ics zero collision
+	// cisa-kev vs cisa-advisories-ics zero collision
 	kev := byID["cisa-kev"]
 	if !kev.UniversalEngine {
 		t.Fatalf("cisa-kev must set universalEngine: true")
@@ -152,7 +152,7 @@ func TestSecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		t.Fatalf("ApplyDeclarativeHTMLExtractor bare cisa.gov ICS HTML failed: ok=%v res=%+v", okBareHTML, bareHTMLRes)
 	}
 
-	// #317 mitre-attack STIX Range route & index.json route
+	// mitre-attack STIX Range route & index.json route
 	att := byID["mitre-attack"]
 	if tm, ok := secResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("mitre-attack index.json route failed: ok=%v tm=%+v", ok, tm)
@@ -161,7 +161,7 @@ func TestSecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		t.Fatalf("mitre-attack STIX bundle route failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #319 cve-org zero cross-domain twin
+	// cve-org zero cross-domain twin
 	cve := byID["cve-org"]
 	if tm, ok := secResolveManifest(t, cve, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("cve-org API route failed: ok=%v tm=%+v", ok, tm)
@@ -170,7 +170,7 @@ func TestSecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		t.Fatalf("www.cve.org must NOT twin-route to cveawg.mitre.org (Rule 7)")
 	}
 
-	// #323 exploit-db GitLab CSV Range route must not match gitlab-forgejo
+	// exploit-db GitLab CSV Range route must not match gitlab-forgejo
 	edb := byID["exploit-db"]
 	if tm, ok := secResolveManifest(t, edb, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"); !ok || tm.route.DSLV2 == nil || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" {
 		t.Fatalf("exploit-db GitLab CSV route failed: ok=%v tm=%+v", ok, tm)
@@ -183,7 +183,7 @@ func TestSecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 }
 
 func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
-	// 1. #315 cisa_kev_json (bounding >25 records + ?cve= filter)
+	// 1. cisa_kev_json (bounding >25 records + ?cve= filter)
 	var kevVulns []string
 	for i := 1; i <= 30; i++ {
 		cve := "CVE-2026-" + strings.ReplaceAll(strings.TrimSpace(string([]byte{'1' + byte(i/10), '0' + byte(i%10), '0', '0'})), " ", "")
@@ -215,13 +215,12 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("unexpected cisa_kev_json unmatched ?cve= result: %+v", kevMissDoc)
 	}
 
-	// #315 cisa_kev_csv
 	kevCSV := "cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate,knownRansomwareCampaignUse,notes\nCVE-2024-3094,Tukaani,XZ Utils,XZ Backdoor,2024-04-01,Malicious code,Apply updates,2024-04-22,Unknown,https://nvd.nist.gov\n"
 	if csvRaw, ok := FormatSecurityIntelTextMode("cisa_kev_csv", kevCSV, nil, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || !strings.Contains(csvRaw, "CVE-2024-3094") {
 		t.Fatalf("cisa_kev_csv failed: ok=%v raw=%s", ok, csvRaw)
 	}
 
-	// 2. #316 first_epss_json
+	// 2. first_epss_json
 	epssPayload := `{"status":"OK","status-code":200,"total":1,"data":[{"cve":"CVE-2024-3094","epss":"0.94210","percentile":"0.99950","date":"2026-11-28"}]}`
 	if epssRaw, ok := FormatSecurityIntelJSONMode("first_epss_json", []byte(epssPayload), nil, "https://api.first.org/data/v1/epss?cve=CVE-2024-3094"); !ok || !strings.Contains(epssRaw, "94.21%") || !strings.Contains(epssRaw, "99.95%") {
 		t.Fatalf("first_epss_json failed: ok=%v raw=%s", ok, epssRaw)
@@ -230,7 +229,7 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("first_epss_json must reject empty data")
 	}
 
-	// 3. #317 mitre-attack index.json (dslV2) + mitre_attack_stix_bundle (2 MiB Range-truncated prefix scan < 25ms)
+	// 3. mitre-attack index.json (dslV2) + mitre_attack_stix_bundle (2 MiB Range-truncated prefix scan < 25ms)
 	idxPayload := `{"name":"ATT&CK STIX Collections","collections":[{"id":"x-mitre-collection--1","name":"Enterprise ATT&CK","versions":[{"version":"16.1","modified":"2026-10-31T00:00:00Z","url":"https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"}]}]}`
 	attIdxMatch, okAttIdx := ResolveDeclarativeTwin("https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json")
 	if !okAttIdx || attIdxMatch == nil {
@@ -266,20 +265,20 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 	if len(stixDoc.Records) != secMaxRecords || stixDoc.Truncated == nil || !*stixDoc.Truncated {
 		t.Fatalf("unexpected STIX bundle result: len=%d trunc=%v", len(stixDoc.Records), stixDoc.Truncated)
 	}
-	// #317 STIX key order: "objects" BEFORE "type":"bundle" (> 4 KB offset)
+	// STIX key order: "objects" BEFORE "type":"bundle" (> 4 KB offset)
 	var objectsFirstBuf strings.Builder
 	objectsFirstBuf.WriteString(`{"objects":[{"type":"x-mitre-collection","id":"x-mitre-collection--1","name":"Enterprise ATT&CK","x_mitre_version":"16.1","modified":"2026-10-31T00:00:00Z"},{"type":"attack-pattern","id":"attack-pattern--1","name":"PowerShell","description":"` + strings.Repeat("B", 5000) + `","external_references":[{"source_name":"mitre-attack","external_id":"T1059.001"}]}],"id":"bundle--late","type":"bundle"}`)
 	if ofRaw, ofOK := FormatSecurityIntelTextMode("mitre_attack_stix_bundle", objectsFirstBuf.String(), nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ofOK || !strings.Contains(ofRaw, "T1059.001") {
 		t.Fatalf("mitre_attack_stix_bundle with objects before type:bundle (>4KB) failed: ok=%v", ofOK)
 	}
 
-	// 4. #318 mitre_cwe_json
+	// 4. mitre_cwe_json
 	cwePayload := `{"Weaknesses":[{"ID":"79","Name":"Cross-site Scripting","Abstraction":"Base","Status":"Stable","Description":"Improper neutralization of input.","LikelihoodOfExploit":"High"}]}`
 	if cweRaw, ok := FormatSecurityIntelJSONMode("mitre_cwe_json", []byte(cwePayload), nil, "https://cwe-api.mitre.org/api/v1/cwe/weakness/79"); !ok || !strings.Contains(cweRaw, "CWE-79") {
 		t.Fatalf("mitre_cwe_json failed")
 	}
 
-	// 5. #319 cve-org (dslV2)
+	// 5. cve-org (dslV2)
 	cvePayload := `{"dataType":"CVE_RECORD","cveMetadata":{"cveId":"CVE-2024-3094","state":"PUBLISHED","assignerShortName":"redhat","datePublished":"2024-03-29T18:00:00Z"},"containers":{"cna":{"title":"XZ Utils backdoor","descriptions":[{"lang":"en","value":"Backdoor in liblzma."}],"metrics":[{"cvssV3_1":{"baseScore":10.0,"baseSeverity":"CRITICAL","vectorString":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H"}}]}}}`
 	cveMatch, okCveM := ResolveDeclarativeTwin("https://cveawg.mitre.org/api/cve/CVE-2024-3094")
 	if !okCveM || cveMatch == nil {
@@ -289,13 +288,13 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("cve-org dslV2 failed: ok=%v doc=%+v", ok, cveDoc)
 	}
 
-	// 6. #320 cisa_advisories_rss
+	// 6. cisa_advisories_rss
 	rssPayload := `<?xml version="1.0"?><rss version="2.0"><channel><title>CISA ICS Advisories</title><item><title>ICSA-26-328-01 PLC</title><link>https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01</link><pubDate>Tue, 24 Nov 2026 12:00:00 +0000</pubDate><description>CVE-2026-41001 https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-328-01.json</description></item></channel></rss>`
 	if rssRaw, ok := FormatSecurityIntelTextMode("cisa_advisories_rss", rssPayload, nil, "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml"); !ok || !strings.Contains(rssRaw, "CVE-2026-41001") || !strings.Contains(rssRaw, "icsa-26-328-01.json") {
 		t.Fatalf("cisa_advisories_rss failed")
 	}
 
-	// 7. #321 vendor_csaf_json (provider-metadata.json + advisory JSON)
+	// 7. vendor_csaf_json (provider-metadata.json + advisory JSON)
 	pmPayload := `{"canonical_url":"https://security.access.redhat.com/data/csaf/v2/provider-metadata.json","metadata_version":"2.0","role":"csaf_publisher","last_updated":"2026-11-28T00:00:00Z","publisher":{"name":"Red Hat Product Security","namespace":"https://access.redhat.com"},"distributions":[{"directory_url":"https://security.access.redhat.com/data/csaf/v2/advisories/"}]}`
 	if pmRaw, ok := FormatSecurityIntelJSONMode("vendor_csaf_json", []byte(pmPayload), nil, "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json"); !ok || !strings.Contains(pmRaw, "Red Hat Product Security") {
 		t.Fatalf("vendor_csaf_json provider-metadata failed")
@@ -305,7 +304,7 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("vendor_csaf_json advisory failed")
 	}
 
-	// 8. #322 security_txt_text (with PGP cleartext wrapper + negative checks)
+	// 8. security_txt_text (with PGP cleartext wrapper + negative checks)
 	pgpSecTxt := "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\n# Security policy\nContact: mailto:security@example.com\nExpires: 2027-06-30T23:59:59Z\nPolicy: https://example.com/security-policy\n-----BEGIN PGP SIGNATURE-----\niQIzBAEBCAAdFiEE\n-----END PGP SIGNATURE-----\n"
 	if secRaw, ok := FormatSecurityIntelTextMode("security_txt_text", pgpSecTxt, nil, "https://example.com/.well-known/security.txt"); !ok || !strings.Contains(secRaw, "mailto:security@example.com") || !strings.Contains(secRaw, "2027-06-30") {
 		t.Fatalf("security_txt_text failed")
@@ -317,7 +316,7 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("security_txt_text must reject missing Contact:")
 	}
 
-	// 9. #323 exploit_db_csv (Range-cut partial last line dropped + 2 MiB budget)
+	// 9. exploit_db_csv (Range-cut partial last line dropped + 2 MiB budget)
 	var edbBuf strings.Builder
 	edbBuf.WriteString("id,file,description,date_published,author,type,platform,port,date_added,date_updated,verified,codes,tags,aliases,screenshot_url,application_url,source_url\n")
 	for i := 1; i <= 30; i++ {
@@ -334,13 +333,13 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("unexpected exploit_db_csv result: len=%d trunc=%v", len(edbDoc.Records), edbDoc.Truncated)
 	}
 
-	// 10. #324 cert_transparency_json (Cert Spotter + crt.sh)
+	// 10. cert_transparency_json (Cert Spotter + crt.sh)
 	crtShPayload := `[{"issuer_ca_id":1,"issuer_name":"C=US, O=Let's Encrypt","common_name":"example.org","name_value":"example.org\nwww.example.org","id":987654,"not_before":"2026-10-01T00:00:00","not_after":"2026-12-30T00:00:00","serial_number":"0123abcd"}]`
 	if ctRaw, ok := FormatSecurityIntelJSONMode("cert_transparency_json", []byte(crtShPayload), nil, "https://crt.sh/?q=example.org&output=json"); !ok || !strings.Contains(ctRaw, "example.org") || !strings.Contains(ctRaw, "Let's Encrypt") {
 		t.Fatalf("cert_transparency_json crt.sh failed")
 	}
 
-	// 11. #325 rdap_bootstrap_json + rdap_json
+	// 11. rdap_bootstrap_json + rdap_json
 	bootPayload := `{"version":"1.0","publication":"2026-11-28T00:00:00Z","description":"IANA RDAP Bootstrap for DNS","services":[[["com","net"],["https://rdap.verisign.com/com/v1/"]]]}`
 	if bootRaw, ok := FormatSecurityIntelJSONMode("rdap_bootstrap_json", []byte(bootPayload), nil, "https://data.iana.org/rdap/dns.json"); !ok || !strings.Contains(bootRaw, "rdap.verisign.com") {
 		t.Fatalf("rdap_bootstrap_json failed")
@@ -350,7 +349,7 @@ func TestSecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("rdap_json IP failed")
 	}
 
-	// 12. #326 bgp_asn_ripe_json migrated to dsl: 2 (TestDSLV2MigrationGolden).
+	// 12. bgp_asn_ripe_json migrated to dsl: 2 (TestDSLV2MigrationGolden).
 }
 
 func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
@@ -448,25 +447,24 @@ func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 		}
 	}
 
-	// #317 mitre_attack_html
 	attackHTML := `<!doctype html><html><head><title>Command and Scripting Interpreter, Technique T1059 | MITRE ATT&CK</title></head><body><main><h1>Command and Scripting Interpreter</h1><div class="card-data">ID: T1059</div><div class="card-data">Tactics: Execution</div><div class="description-body"><p>Adversaries may abuse command and script interpreters to execute commands.</p></div></main></body></html>`
 	if out, ok := RunSecurityIntelHTMLMode("mitre_attack_html", attackHTML, "https://attack.mitre.org/techniques/T1059/"); !ok || !strings.Contains(out, "T1059") {
 		t.Fatalf("mitre_attack_html failed")
 	}
 
-	// #318 mitre_cwe_capec_html (CAPEC XHTML)
+	// mitre_cwe_capec_html (CAPEC XHTML)
 	capecHTML := `<!doctype html><html><head><title>CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs</title></head><body><main><h1>CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs</h1><div id="Description"><div class="indent"><p>An adversary exploits missing access control checks.</p></div></div><div id="Mitigations"><div class="indent"><p>Enforce role-based authorization on every endpoint.</p></div></div></main></body></html>`
 	if out, ok := RunSecurityIntelHTMLMode("mitre_cwe_capec_html", capecHTML, "https://capec.mitre.org/data/definitions/1.html"); !ok || !strings.Contains(out, "CAPEC-1") || !strings.Contains(out, "role-based authorization") {
 		t.Fatalf("mitre_cwe_capec_html failed: ok=%v out=%s", ok, out)
 	}
 
-	// #319 cve_org_html Vue CSR SPA shell strict rejection
+	// cve_org_html Vue CSR SPA shell strict rejection
 	vueShell := `<!DOCTYPE html><html lang="en"><head><title>CVE Record</title></head><body><h1 hidden>Common vulnerabilities and Exposures (CVE)</h1><div id="app"></div></body></html>`
 	if _, ok := RunSecurityIntelHTMLMode("cve_org_html", vueShell, "https://www.cve.org/CVERecord?id=CVE-2024-3094"); ok {
 		t.Fatalf("cve_org_html must reject Vue CSR SPA shell")
 	}
 
-	// #326 bgp_he_html > 4 MiB HTML sliced to <= 1 MiB in Go before parsing (< 25ms)
+	// bgp_he_html > 4 MiB HTML sliced to <= 1 MiB in Go before parsing (< 25ms)
 	bgpPrefix := `<!doctype html><html><head><title>AS13335 Cloudflare, Inc. - bgp.he.net</title></head><body><main><h1>AS13335 Cloudflare, Inc.</h1><div id="asinfo"><p>Origin AS13335 registered to Cloudflare, Inc. (ARIN).</p></div><table><tr><th>Prefix</th><th>Description</th></tr><tr><td>1.1.1.0/24</td><td>Cloudflare DNS</td></tr></table>`
 	bgpHuge := bgpPrefix + strings.Repeat("<tr><td>198.51.100.0/24</td><td>Padding</td></tr>", 90000) + `</main></body></html>`
 	if len(bgpHuge) <= 4*1024*1024 {
@@ -510,7 +508,7 @@ func TestSecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 }
 
 func TestSecStreamingAndLatencyFixes(t *testing.T) {
-	// 1. #317 mitre-attack: object #0 (x-mitre-collection) > prefix boundary -> extracts collection + first 25 x_mitre_contents < 25ms
+	// 1. mitre-attack: object #0 (x-mitre-collection) > prefix boundary -> extracts collection + first 25 x_mitre_contents < 25ms
 	var contents strings.Builder
 	for i := 0; i < 6000; i++ {
 		if i > 0 {
@@ -536,7 +534,7 @@ func TestSecStreamingAndLatencyFixes(t *testing.T) {
 		t.Fatalf("mitre_attack_stix_bundle exceeded %v budget: %v", budget, elapsedM)
 	}
 
-	// 2. #320 cisa-advisories-ics: 963 KiB RSS XML < 25ms
+	// 2. cisa-advisories-ics: 963 KiB RSS XML < 25ms
 	var rssBuf strings.Builder
 	rssBuf.WriteString(`<?xml version="1.0"?><rss version="2.0"><channel><title>CISA ICS Advisories</title>`)
 	itemBody := strings.Repeat("<p>Industrial control systems advisory details and mitigation guidance for operators. </p>", 80)
@@ -558,7 +556,7 @@ func TestSecStreamingAndLatencyFixes(t *testing.T) {
 		t.Fatalf("cisa_advisories_rss 1MB exceeded %v budget: %v", budget, elapsedR)
 	}
 
-	// 3. #315 cisa-kev HTML: 300 KB HTML with inline scripts/styles < 25ms
+	// 3. cisa-kev HTML: 300 KB HTML with inline scripts/styles < 25ms
 	kevHTML := `<!doctype html><html><head><title>Known Exploited Vulnerabilities Catalog | CISA</title><meta name="description" content="CISA KEV Catalog"><script>` + strings.Repeat("var x=1;", 25000) + `</script><style>` + strings.Repeat(".a{color:#000}", 6000) + `</style></head><body><main><h1>Known Exploited Vulnerabilities Catalog</h1><p>This catalog lists authoritative vulnerabilities exploited in the wild.</p><a href="https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json">JSON Feed</a></main></body></html>`
 	startK := time.Now()
 	kevOut, okK := RunSecurityIntelHTMLMode("cisa_kev_html", kevHTML, "https://www.cisa.gov/known-exploited-vulnerabilities-catalog")

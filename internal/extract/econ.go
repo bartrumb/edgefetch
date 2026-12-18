@@ -17,7 +17,7 @@ var econDSLV2HTMLModes = map[string]string{
 	"nces_ipeds_html":        "nces-ipeds",
 }
 
-// IsEconJSONMode reports whether mode is handled by the Category K Economy & Statistics JSON formatter.
+// IsEconJSONMode reports whether mode is handled by the Economy & Statistics JSON formatter.
 func IsEconJSONMode(mode string) bool {
 	switch mode {
 	case "bls_json", "census_json", "eia_json", "usda_fdc_json", "usda_nass_json":
@@ -27,7 +27,7 @@ func IsEconJSONMode(mode string) bool {
 	}
 }
 
-// IsEconHTMLMode reports whether mode is handled by the Category K Economy & Statistics HTML extractor.
+// IsEconHTMLMode reports whether mode is handled by the Economy & Statistics HTML extractor.
 func IsEconHTMLMode(mode string) bool {
 	_, ok := econDSLV2HTMLModes[mode]
 	return ok

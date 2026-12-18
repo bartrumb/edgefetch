@@ -179,7 +179,7 @@ func TestGoHubAtomicAgentReplyClaimAndResultIntegrity(t *testing.T) {
 	_ = gz.Close()
 	gzBytes := gzBuf.Bytes()
 
-	// Fire 10 parallel POST /agent/reply requests for the same pending job (`M3` race test).
+	// Fire 10 parallel POST /agent/reply requests for the same pending job (race test).
 	var accepted atomic.Int32
 	var wg sync.WaitGroup
 	for i := 0; i < 10; i++ {

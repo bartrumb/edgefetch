@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// Regression (production, v2.8.30): the hardware-farm-specs example URL (Harbor Freight 59420 "kit" page) now
-// answers HTTP 200 with a generic site shell whose only JSON-LD is the header navigation ItemList; the real redirect
-// (301 to the "tool only" 59420 URL) lives in `__APOLLO_STATE__`. That shell must not classify as active content.
+// Regression: the hardware-farm-specs example URL (Harbor Freight 59420 "kit" page) now answers HTTP 200 with a
+// generic site shell whose only JSON-LD is the header navigation ItemList; the real redirect (301 to the "tool only"
+// 59420 URL) lives in `__APOLLO_STATE__`. That shell must not classify as active content.
 func TestApolloRouteSoftRedirectHarborFreightShell(t *testing.T) {
 	raw, err := os.ReadFile("../extract/testdata/harborfreight_59420_kit_redirect_shell.html")
 	if err != nil {

@@ -201,7 +201,7 @@ func TestGoHubAgentDispatchMultiControllerHAAndLocalFallback(t *testing.T) {
 		t.Fatalf("unexpected Go Hub /mcp response: %s", string(rawMcp))
 	}
 
-	// 7. Verify ParseAgentTokensJSON validation and H-S5 site-isolation security invariant
+	// 7. Verify ParseAgentTokensJSON validation and site-isolation security invariant
 	tokMap, err := ParseAgentTokensJSON(`{"site-alpha":"0123456789abcdef0123456789abcdef"}`)
 	if err != nil || tokMap["site-alpha"] == "" {
 		t.Fatalf("ParseAgentTokensJSON failed: %v", err)
@@ -210,7 +210,7 @@ func TestGoHubAgentDispatchMultiControllerHAAndLocalFallback(t *testing.T) {
 		t.Fatal("expected short per-site token rejected")
 	}
 
-	// 8. Verify /.well-known/edgefetch-bot.json advertises Content Signals policy (G2)
+	// 8. Verify /.well-known/edgefetch-bot.json advertises Content Signals policy
 	botResp, err := http.Get(srvPrimary.URL + "/.well-known/edgefetch-bot.json")
 	if err != nil || botResp.StatusCode != 200 {
 		t.Fatalf("GET /.well-known/edgefetch-bot.json failed: resp=%v err=%v", botResp, err)
@@ -514,7 +514,7 @@ func TestGoHubTwinSanitizationAndCrossDomainRedirectBlock(t *testing.T) {
 	ts := httptest.NewServer(hubSrv)
 	defer ts.Close()
 
-	// 1. Hostile twin output is sanitized (M6).
+	// 1. Hostile twin output is sanitized.
 	xssReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/v2/scrape", strings.NewReader(`{"url":"https://rubygems.org/gems/xssgem"}`))
 	xssReq.Header.Set("Authorization", "Bearer "+callerTok)
 	xssResp, err := http.DefaultClient.Do(xssReq)

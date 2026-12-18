@@ -9,7 +9,7 @@ import (
 )
 
 func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
-	// 1. #242 chambermaster-growthzone (via Round2RunHTML chambermaster_html)
+	// 1. chambermaster-growthzone (chambermaster_html)
 	cmHTML := `<!doctype html><html><head><title>Business Directory Search | Brownstown Chamber</title><meta property="og:site_name" content="Brownstown Chamber of Commerce"></head><body><h1>Business Directory Search</h1><div class="mn-content"><div class="mn-module-content"><div class="mn-listing"><a href="/list/member/main-street-bakery-101">Main Street Bakery</a><p>Artisan sourdough and pastries in downtown Brownstown.</p></div><div class="mn-event"><a href="/events/details/chamber-mixer-42">Monthly Chamber Networking Mixer</a></div></div></div></body></html>`
 	cmRes := ApplyAdapterDSLV2HTML("chambermaster-growthzone", cmHTML, "https://www.brownstownchamber.org/list/")
 	if cmRes == nil || cmRes.ExtractorID != "chambermaster-growthzone" {
@@ -26,7 +26,7 @@ func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("chambermaster /login must return nil")
 	}
 
-	// 2. #243 wild-apricot (skips "Wrong document context!" first h1, rejects /sys/login & WaGadgetLoginButton-only shell)
+	// 2. wild-apricot (skips "Wrong document context!" first h1, rejects /sys/login & WaGadgetLoginButton-only shell)
 	waHTML := `<!doctype html><html><head><title>North Dakota Society of Health-System Pharmacists - Dakota Night</title><meta property="og:site_name" content="NDSHP"></head><body><div class="WaGadgetLoginButton"><a href="/sys/login">Log in</a></div><h1>Wrong document context!</h1><h1>Dakota Night ASHP Mid-Year Clinical Meeting</h1><div class="WaGadgetEvents WaGadgetEventsStateDetails" id="idEvent6925405"><p>Annual clinical networking reception for North Dakota pharmacists and pharmacy residents.</p><a href="/event-6925405">Event Details</a></div></body></html>`
 	waRes := CommunityRunHTML("wild_apricot_html", waHTML, "https://www.ndshp.org/event-6925405", "")
 	if waRes == nil || waRes.ExtractorID != "wild-apricot" {
@@ -43,7 +43,7 @@ func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("wild-apricot /sys/login must return nil")
 	}
 
-	// 3. #244 association-ams-pack (Novi AMS + MemberClicks/Personify)
+	// 3. association-ams-pack (Novi AMS + MemberClicks/Personify)
 	noviHTML := `<!doctype html><html><head><title>Events - Austin Apartment Association</title><link rel="stylesheet" href="/novi-core-assets/site.css"></head><body><h1>Events</h1><div class="novi-content-wrapper"><div class="event-list-container"><a href="/events/2026-annual-trade-show">2026 Annual Trade Show &amp; Expo</a><p>Connect with multifamily property managers and suppliers across Central Texas.</p></div></div></body></html>`
 	noviRes := CommunityRunHTML("association_ams_html", noviHTML, "https://www.austinaptassoc.com/events", "")
 	if noviRes == nil || noviRes.ExtractorID != "association-ams-pack" || !strings.Contains(noviRes.Markdown, "Novi AMS") || !strings.Contains(noviRes.Markdown, "2026 Annual Trade Show") {
@@ -68,14 +68,14 @@ func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		return m
 	}
 
-	// 4. #245 runsignup HTML SportsEvent JSON-LD (migrated to dsl_v2)
+	// 4. runsignup HTML SportsEvent JSON-LD (migrated to dsl_v2)
 	rsHTML := `<!doctype html><html><head><title>Bacon &amp; Bubbles 5K</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsEvent","name":"Bacon & Bubbles 5K or 1 Mile","startDate":"2027-06-12T09:00:00-04:00","location":{"@type":"Place","name":"DoubleTree by Hilton","address":{"@type":"PostalAddress","addressLocality":"Port Huron","addressRegion":"MI","postalCode":"48060"}},"description":"Annual 5K run and 1 mile walk fundraiser along the St. Clair River."}</script></head><body><h1>Bacon &amp; Bubbles 5K</h1></body></html>`
 	rsRes, okRS := ExtractHTMLOnManifest(loadCommManifest("runsignup"), rsHTML, "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile", "", nil)
 	if !okRS || rsRes == nil || rsRes.ExtractorID != "runsignup" || !strings.Contains(rsRes.Markdown, "2027-06-12") || !strings.Contains(rsRes.Markdown, "Port Huron, MI, 48060") {
 		t.Fatalf("runsignup dsl_v2 HTML positive failed: ok=%v res=%+v", okRS, rsRes)
 	}
 
-	// 5. #246 bikereg-usacycling Sport80 Inertia FindEventsPage & ResultsPage + CF rejection
+	// 5. bikereg-usacycling Sport80 Inertia FindEventsPage & ResultsPage + CF rejection
 	s80EventsHTML := `<!doctype html><html><head><title>Events</title></head><body><div id="app" data-page="{&quot;component&quot;:&quot;Public/EventLocator/FindEventsPage&quot;,&quot;props&quot;:{&quot;_shared&quot;:{&quot;subdomain_data&quot;:{&quot;name&quot;:&quot;USA Cycling&quot;}},&quot;title&quot;:&quot;Events&quot;,&quot;result_count&quot;:56,&quot;events&quot;:[{&quot;id&quot;:&quot;15104&quot;,&quot;name&quot;:&quot;Sunshine State Criterium Series&quot;,&quot;date&quot;:{&quot;day&quot;:&quot;22&quot;,&quot;month&quot;:&quot;Feb&quot;,&quot;year&quot;:&quot;2026&quot;},&quot;location&quot;:&quot;Hypoluxo, Florida, 33462&quot;,&quot;full_details_url&quot;:&quot;https://usacycling.sport80.com/pub/e_locator/events/view/15104&quot;}]}}"></div></body></html>`
 	s80EvRes := CommunityRunHTML("bikereg_usacycling_html", s80EventsHTML, "https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today", "")
 	if s80EvRes == nil || s80EvRes.ExtractorID != "bikereg-usacycling" || !strings.Contains(s80EvRes.Markdown, "Sunshine State Criterium Series") || !strings.Contains(s80EvRes.Markdown, "USA Cycling") {
@@ -91,7 +91,7 @@ func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("bikereg CF challenge must return nil, got %+v", got)
 	}
 
-	// 6. #247 race-results-pack (active.com Event JSON-LD + strict CSR shell rejection, migrated to dsl_v2)
+	// 6. race-results-pack (active.com Event JSON-LD + strict CSR shell rejection, migrated to dsl_v2)
 	rrManifest := loadCommManifest("race-results-pack")
 	activeHTML := `<!doctype html><html><head><title>9th Annual Homewood Holiday 5k</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"9th Annual Homewood Holiday 5k - Baltimore, MD December 06, 2026","url":"https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026","startDate":"2026-12-06T09:15:00-05:00","location":{"@type":"Place","name":"Johns Hopkins Homewood Field","address":{"@type":"PostalAddress","streetAddress":"111 W. University Parkway","addressLocality":"Baltimore","addressRegion":"MD","postalCode":"21210"}},"description":"Festive holiday 5k race through Baltimore."}</script></head><body><h1>9th Annual Homewood Holiday 5k</h1></body></html>`
 	rrRes, okRR := ExtractHTMLOnManifest(rrManifest, activeHTML, "https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026", "", nil)
@@ -103,7 +103,7 @@ func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("race-results-pack must strictly reject Athlinks CSR shell, got %+v", got)
 	}
 
-	// 7. #248 lemmy HTML fallback + non-Lemmy prefilter
+	// 7. lemmy HTML fallback + non-Lemmy prefilter
 	lemmyHTML := `<!doctype html><html><head><title>Memes - lemmy.ml</title><meta property="og:site_name" content="lemmy.ml"><meta name="description" content="Federated link aggregator post on lemmy-ui"></head><body><h1>Open Source Weekend Thread</h1><main><p>Share the open source projects you have been testing this week across the Fediverse.</p></main><script>window.isoData={};</script></body></html>`
 	lemRes := CommunityRunHTML("lemmy_html", lemmyHTML, "https://lemmy.ml/post/55819348", "")
 	if lemRes == nil || lemRes.ExtractorID != "lemmy" || !strings.Contains(lemRes.Markdown, "Open Source Weekend Thread") {
@@ -114,14 +114,14 @@ func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("lemmy_html must not match unrelated blog mentioning lemmy")
 	}
 
-	// 8. #249 peertube HTML fallback (migrated to dsl_v2)
+	// 8. peertube HTML fallback (migrated to dsl_v2)
 	ptHTML := `<!doctype html><html><head><title>Blender Today LIVE #294 - PeerTube</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"PAINT features + Bye 2026 - Blender Today LIVE #294","description":"Weekly Blender community livestream from Amsterdam.","duration":"PT45M12S","uploadDate":"2026-11-25","author":{"@type":"Person","name":"Pablo Vazquez"},"embedUrl":"https://video.blender.org/videos/embed/eb2c8482-d8aa-4e21-893f-868d1df60869"}</script></head><body><h1>Blender Today LIVE #294</h1></body></html>`
 	ptRes, okPT := ExtractHTMLOnManifest(loadCommManifest("peertube"), ptHTML, "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6", "", nil)
 	if !okPT || ptRes == nil || ptRes.ExtractorID != "peertube" || !strings.Contains(ptRes.Markdown, "Pablo Vazquez") {
 		t.Fatalf("peertube dsl_v2 positive failed: ok=%v res=%+v", okPT, ptRes)
 	}
 
-	// 9. #250 fediverse-pack Mbin/Kbin SSR HTML + Anubis PoW + Misskey CSR rejection
+	// 9. fediverse-pack Mbin/Kbin SSR HTML + Anubis PoW + Misskey CSR rejection
 	mbinHTML := `<!doctype html><html><head><title>Federated Thread | kbin.earth</title><meta property="og:site_name" content="kbin.earth"></head><body><h1>Open Web Standards Update</h1><div class="page-entry-single"><div class="entry--single"><div class="magazine-inline">news@lemmy.world</div><p>New W3C working draft improves interoperable ActivityPub discovery across community servers.</p></div><div class="comments-tree"><div class="entry-comment">Great progress for federated threads!</div></div></div></body></html>`
 	mbRes := CommunityRunHTML("fediverse_pack_html", mbinHTML, "https://kbin.earth/m/news@lemmy.world/t/3423982", "")
 	if mbRes == nil || mbRes.ExtractorID != "fediverse-pack" || !strings.Contains(mbRes.Markdown, "Great progress for federated threads") {
@@ -252,13 +252,13 @@ func TestCommunityNegativeShellsAndPerfBudget(t *testing.T) {
 }
 
 func TestCommunityNonHijackAndASPNetDateBounds(t *testing.T) {
-	// Finding 4: association-ams-pack MUST NOT hijack prose containing "personify"
+	// association-ams-pack MUST NOT hijack prose containing "personify"
 	personifyHTML := `<!doctype html><html><head><title>Literary Devices</title></head><body><article><h1>Personification</h1><p>Poets often personify nature to convey human emotion in verse.</p><ul><li>Metaphor</li><li>Simile</li></ul></article></body></html>`
 	if got := CommunityRunHTML("association_ams_html", personifyHTML, "https://lit.example.org/devices", ""); got != nil {
 		t.Fatalf("association-ams-pack hijacked unrelated page containing 'personify': %+v", got)
 	}
 
-	// Finding 5: chambermaster-growthzone MUST NOT hijack "tar-gz-" / "gz-" in generic class/url
+	// chambermaster-growthzone MUST NOT hijack "tar-gz-" / "gz-" in generic class/url
 	gzHTML := `<!doctype html><html><head><title>Archive Tools</title></head><body><div class="tar-gz-box"><p>Download compressed archive packages safely.</p><ul><li>tar.gz format</li></ul></div></body></html>`
 	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", gzHTML, "https://tools.example.org/tar-gz-info"); got != nil {
 		t.Fatalf("chambermaster-growthzone hijacked unrelated page containing 'gz-': %+v", got)
@@ -269,7 +269,7 @@ func TestCommunityNonHijackAndASPNetDateBounds(t *testing.T) {
 		t.Fatalf("chambermaster-growthzone gz-card positive failed: %+v", got)
 	}
 
-	// Finding 5: wild-apricot MUST NOT hijack "validevent", "avoidevent", "gridevent"
+	// wild-apricot MUST NOT hijack "validevent", "avoidevent", "gridevent"
 	gridHTML := `<!doctype html><html><head><title>UI Grid Events</title></head><body><div class="gridevent-panel"><p>Handle validevent and avoidevent callbacks cleanly in JS.</p><ul><li>onClick</li></ul></div></body></html>`
 	if got := CommunityRunHTML("wild_apricot_html", gridHTML, "https://ui.example.org/events", ""); got != nil {
 		t.Fatalf("wild-apricot hijacked unrelated page containing 'gridevent'/'validevent': %+v", got)

@@ -9,7 +9,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// StripThinkBlocksLinear strips closed <think>...</think> reasoning blocks in strictly linear O(N) time (M12).
+// StripThinkBlocksLinear strips closed <think>...</think> reasoning blocks in strictly linear O(N) time.
 func StripThinkBlocksLinear(raw string) string {
 	if len(raw) < 15 || !strings.Contains(raw, "</") {
 		return raw
@@ -82,8 +82,8 @@ func tryUnmarshalJSONObject(s string) map[string]any {
 	return out
 }
 
-// ParseLooseJSONObject extracts a JSON object from raw LLM text, stripping <think>...</think> blocks
-// and optional Markdown code fences in O(N) time (M12).
+// ParseLooseJSONObject extracts a JSON object from raw LLM text, stripping <think>...</think> blocks and optional
+// Markdown code fences in O(N) time.
 func ParseLooseJSONObject(raw string) map[string]any {
 	if raw == "" || strings.IndexByte(raw, '{') < 0 || strings.IndexByte(raw, '}') < 0 {
 		return nil
@@ -110,8 +110,8 @@ func ParseLooseJSONObject(raw string) map[string]any {
 	return nil
 }
 
-// ParseFallbackTextToolCalls parses <tool_call>{...}</tool_call> or JSON tool_calls emitted in plain assistant
-// text by local quantized models (Ollama, llama.cpp, vLLM) in strictly linear O(N) time (M12).
+// ParseFallbackTextToolCalls parses <tool_call>{...}</tool_call> or JSON tool_calls emitted in plain assistant text
+// by local quantized models (Ollama, llama.cpp, vLLM) in strictly linear O(N) time.
 func ParseFallbackTextToolCalls(content string, allowedToolNames map[string]bool) []LLMToolCall {
 	calls := make([]LLMToolCall, 0)
 	if len(allowedToolNames) == 0 || content == "" {

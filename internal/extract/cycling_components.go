@@ -12,7 +12,7 @@ const (
 
 // Canonical ISO 5775 bicycle rim bead seat diameters (mm).
 
-// cyclingComponentsDSLV2HTMLModes maps Category O1 Bike Components & Help HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).
+// cyclingComponentsDSLV2HTMLModes maps Bike Components & Help HTML modes migrated to pure-data dslV2.
 var cyclingComponentsDSLV2HTMLModes = map[string]string{
 	"fox_ridefox_html":               "fox-ridefox",
 	"park_tool_html":                 "park-tool",

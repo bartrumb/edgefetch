@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// ── Stage 2.1: Prefilter Probes, Negative-Shell Guards & JSON Error Guards (`#3`) ───────────────
+// ── Stage 2.1: Prefilter Probes, Negative-Shell Guards & JSON Error Guards ───────────────
 
 // CheckRequireAnyProbe runs a 64 KiB ASCII-lowercase substring prefilter in O(n) time.
 func CheckRequireAnyProbe(rawBody string, needles []string) bool {
@@ -884,7 +884,7 @@ func demoteLeadingMarkdownH1(md string) string {
 	return md
 }
 
-// ── Stage 2.4: Logic, Lookup & Condition Evaluation (`#10`) ─────────────────────────────────────
+// ── Stage 2.4: Logic, Lookup & Condition Evaluation ─────────────────────────────────────
 
 // EvalCondition evaluates a typed comparison predicate on `target` (or `activeObj[cond.Field]` / `varLookup(cond.Var)`),
 // including `all` / `any` groups and `not` (PRIMITIVES-RFC P3).
@@ -917,7 +917,7 @@ func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup fu
 	cmpStr := strVal
 	wantStr := cond.Value
 	if cond.ValueVar != "" {
-		// Without a var scope there is no right-hand side, so the leaf never matches (main's #335 contract).
+		// Without a var scope there is no right-hand side, so the leaf never matches (main's contract).
 		if varLookup == nil {
 			return false
 		}

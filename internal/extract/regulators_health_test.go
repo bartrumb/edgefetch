@@ -71,12 +71,11 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		byID[id] = m
 	}
 
-	// #289 gao-reports must set strict_robots: true
 	if !byID["gao-reports"].StrictRobots {
 		t.Fatalf("gao-reports must enforce strict_robots: true")
 	}
 
-	// #291 everycrsreport must map .html -> .json and /reports.csv (not reports.json)
+	// everycrsreport must map .html -> .json and /reports.csv (not reports.json)
 	ecrs := byID["everycrsreport"]
 	if tm, ok := regulatorsHealthResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports/IN11532.html"); !ok || tm.FetchURL != "https://www.everycrsreport.com/reports/IN11532.json" {
 		t.Fatalf("everycrsreport .html twin mismatch: ok=%v tm=%+v", ok, tm)
@@ -85,7 +84,7 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		t.Fatalf("everycrsreport /reports.csv route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #292 gov-wordpress-newsrooms must exclude whitehouse.gov from /wp-json/wp/v2/posts
+	// gov-wordpress-newsrooms must exclude whitehouse.gov from /wp-json/wp/v2/posts
 	gwp := byID["gov-wordpress-newsrooms"]
 	if tm, ok := regulatorsHealthResolveManifest(t, gwp, "https://www.whitehouse.gov/wp-json/wp/v2/posts"); ok || tm != nil {
 		t.Fatalf("gov-wordpress-newsrooms must exclude whitehouse.gov from /wp-json/: %+v", tm)
@@ -94,13 +93,13 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		t.Fatalf("gov-wordpress-newsrooms news.va.gov wp-json failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #295 healthcare-gov-marketplace POST /api/v1/plans/search
+	// healthcare-gov-marketplace POST /api/v1/plans/search
 	hc := byID["healthcare-gov-marketplace"]
 	if tm, ok := regulatorsHealthResolveManifest(t, hc, "https://marketplace.api.healthcare.gov/api/v1/plans/search"); !ok || tm.Method != "POST" || tm.ContentType != "application/json" || tm.RequestBody == "" {
 		t.Fatalf("healthcare-gov-marketplace POST route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #296 cms-price-transparency universalEngine, Range header, maxBytes, and no collision with my.clevelandclinic.org
+	// cms-price-transparency universalEngine, Range header, maxBytes, and no collision with my.clevelandclinic.org
 	cms := byID["cms-price-transparency"]
 	if !cms.UniversalEngine {
 		t.Fatalf("cms-price-transparency must set universalEngine: true")
@@ -114,7 +113,7 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		t.Fatalf("cms-price-transparency MRF JSON Range/maxBytes mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #299 carrier-tracking-official headers & POST
+	// carrier-tracking-official headers & POST
 	ct := byID["carrier-tracking-official"]
 	if tm, ok := regulatorsHealthResolveManifest(t, ct, "https://onlinetools.ups.com/api/track/v1/details/1Z999AA10123456784"); !ok || tm.Headers["transactionSrc"] != "edgefetch" {
 		t.Fatalf("carrier-tracking-official UPS transactionSrc mismatch: ok=%v tm=%+v", ok, tm)
@@ -123,7 +122,7 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		t.Fatalf("carrier-tracking-official FedEx POST mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// Full manifest set validation on disk + live registry precedence check for #298 vs #299 and #296 universalEngine!
+	// Full manifest set validation on disk + live registry precedence check for vs and universalEngine!
 	allEntries := readAllManifestYAMLsForTest(t)
 	var allManifests []DeclarativeAdapterManifest
 	reg := &declarativeRegistry{byHost: make(map[string][]*DeclarativeAdapterManifest)}
@@ -146,7 +145,7 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		}
 	}
 
-	// Verify #298 usps-addresses vs #299 carrier-tracking-official routing precedence on apis.usps.com!
+	// Verify usps-addresses vs carrier-tracking-official routing precedence on apis.usps.com!
 	if m, ok := resolveDeclarativeTwinWithRegistry(reg, "https://apis.usps.com/addresses/v3/address?streetAddress=475&city=DC&state=DC", DeclarativeResolveOptions{}); !ok || m.AdapterID != "usps-addresses" {
 		t.Fatalf("apis.usps.com/addresses/v3/... must resolve to usps-addresses: ok=%v m=%+v", ok, m)
 	}
@@ -157,12 +156,12 @@ func TestRegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		t.Fatalf("apis-tem.usps.com/tracking/... must resolve to carrier-tracking-official: ok=%v m=%+v", ok, m)
 	}
 
-	// Verify #296 universalEngine resolves my.clevelandclinic.org/cms-hpt.txt cleanly even though schema-medical owns my.clevelandclinic.org!
+	// Verify universalEngine resolves my.clevelandclinic.org/cms-hpt.txt cleanly even though schema-medical owns my.clevelandclinic.org!
 	if m, ok := resolveDeclarativeTwinWithRegistry(reg, "https://my.clevelandclinic.org/cms-hpt.txt", DeclarativeResolveOptions{}); !ok || m.AdapterID != "cms-price-transparency" {
 		t.Fatalf("my.clevelandclinic.org/cms-hpt.txt must resolve to cms-price-transparency: ok=%v m=%+v", ok, m)
 	}
 
-	// Verify #297 medicaid-nadac owns data.medicaid.gov and #300 sba-dsbs-loans owns data.sba.gov over universal dkan!
+	// Verify medicaid-nadac owns data.medicaid.gov and sba-dsbs-loans owns data.sba.gov over universal dkan!
 	if m, ok := resolveDeclarativeTwinWithRegistry(reg, "https://data.medicaid.gov/dataset/fbb83258-11c7-47f5-8b18-5f8e79f7e704", DeclarativeResolveOptions{}); !ok || m.AdapterID != "medicaid-nadac" {
 		t.Fatalf("data.medicaid.gov/dataset/... must resolve to medicaid-nadac: ok=%v m=%+v", ok, m)
 	}
@@ -194,7 +193,7 @@ func TestRegulatorsHealthHTMLExtractorsAndNegatives(t *testing.T) {
 		}
 	}
 
-	// #289 GAO positive + Akamai Access Denied negative
+	// GAO positive + Akamai Access Denied negative
 	gaoGood := `<!doctype html><html><head><title>GAO-27-108423 | U.S. GAO</title></head><body class="page-node-type-product gao-uswds"><main><h1>Federal Cybersecurity Governance</h1><p>What GAO Found: agencies need stronger risk monitoring.</p><a href="/assets/gao-27-108423.pdf">PDF</a></main></body></html>`
 	if raw, ok := RunRegulatorsHealthHTMLMode("gao_reports_html", gaoGood, "https://www.gao.gov/products/gao-27-108423"); !ok || !strings.Contains(raw, "GAO-27-108423") {
 		t.Fatalf("gao_reports_html positive failed: ok=%v raw=%s", ok, raw)
@@ -214,7 +213,7 @@ func TestRegulatorsHealthHTMLExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("gao_reports_html must reject Akamai Access Denied")
 	}
 
-	// #290 CBO DataDome challenge must return false
+	// CBO DataDome challenge must return false
 	ddHTML := `<html><head><title>cbo.gov</title></head><body><p id="cmsg">Please enable JS and disable any ad blocker</p><script data-cfasync="false">var dd={'rt':'c','cid':'abc','host':'geo.captcha-delivery.com'}</script></body></html>`
 	if _, ok := RunRegulatorsHealthHTMLMode("cbo_html", ddHTML, "https://www.cbo.gov/publication/62899"); ok {
 		t.Fatalf("cbo_html must reject DataDome challenge")
@@ -224,7 +223,7 @@ func TestRegulatorsHealthHTMLExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("cbo_html positive failed: ok=%v raw=%s", ok, raw)
 	}
 
-	// #292 gov_wp_newsroom_html rejects WooCommerce & 403, extracts White House HTML
+	// gov_wp_newsroom_html rejects WooCommerce & 403, extracts White House HTML
 	whGood := `<!doctype html><html><head><title>Presidential Actions - The White House</title><meta property="article:published_time" content="2026-11-20"/></head><body class="wp-block-post"><main><h1>Presidential Actions Briefing</h1><p>Executive actions published by the White House press office.</p></main></body></html>`
 	if raw, ok := RunRegulatorsHealthHTMLMode("gov_wp_newsroom_html", whGood, "https://www.whitehouse.gov/presidential-actions/"); !ok || !strings.Contains(raw, "The White House") {
 		t.Fatalf("gov_wp_newsroom_html positive failed: ok=%v raw=%s", ok, raw)
@@ -233,13 +232,13 @@ func TestRegulatorsHealthHTMLExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("gov_wp_newsroom_html must reject WooCommerce")
 	}
 
-	// #294 VA Facilities rejects unhydrated page-react.html shell
+	// VA Facilities rejects unhydrated page-react.html shell
 	vaReactShell := `<!doctype html><html><head><title>Find VA Locations | Veterans Affairs</title></head><body><div id="react-root"></div><script>/* layout: page-react.html */</script></body></html>`
 	if _, ok := RunRegulatorsHealthHTMLMode("va_facilities_html", vaReactShell, "https://www.va.gov/find-locations"); ok {
 		t.Fatalf("va_facilities_html must reject unhydrated React locator shell")
 	}
 
-	// #296 cms_price_transparency_html prefilter & positive
+	// cms_price_transparency_html prefilter & positive
 	cmsHTML := `<!doctype html><html><head><title>Hospital Price Transparency</title></head><body><main><h1>Hospital Price Transparency (45 CFR 180)</h1><p>Download our machine-readable standard charges file.</p><a href="https://stanfordhealthcare.org/cms-hpt.txt">cms-hpt.txt</a></main></body></html>`
 	if raw, ok := RunRegulatorsHealthHTMLMode("cms_price_transparency_html", cmsHTML, "https://stanfordhealthcare.org/pricing-transparency"); !ok || !strings.Contains(raw, "cms-hpt.txt") {
 		t.Fatalf("cms_price_transparency_html positive failed: ok=%v raw=%s", ok, raw)
@@ -248,13 +247,13 @@ func TestRegulatorsHealthHTMLExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("cms_price_transparency_html prefilter must reject unrelated pages")
 	}
 
-	// #297 medicaid_nadac_html rejects empty DKAN React shell ("CMS Medicaid Data" generic title)
+	// medicaid_nadac_html rejects empty DKAN React shell ("CMS Medicaid Data" generic title)
 	medicaidShell := `<!doctype html><html><head><title>CMS Medicaid Data</title><meta property="og:title" content="CMS Medicaid Data"/></head><body><div id="root"></div><script src="/static/js/main.js"></script></body></html>`
 	if _, ok := RunRegulatorsHealthHTMLMode("medicaid_nadac_html", medicaidShell, "https://data.medicaid.gov/dataset/fbb83258-11c7-47f5-8b18-5f8e79f7e704"); ok {
 		t.Fatalf("medicaid_nadac_html must reject generic CMS Medicaid Data React shell")
 	}
 
-	// #300 sba_dsbs_loans_html rejects empty React SPA shell on search.certifications.sba.gov
+	// sba_dsbs_loans_html rejects empty React SPA shell on search.certifications.sba.gov
 	sbaShell := `<!doctype html><html><head><title>SBA Small Business Search</title></head><body><div id="root"></div><script src="/static/js/main.5f8aeefa.js"></script></body></html>`
 	if _, ok := RunRegulatorsHealthHTMLMode("sba_dsbs_loans_html", sbaShell, "https://search.certifications.sba.gov/"); ok {
 		t.Fatalf("sba_dsbs_loans_html must reject empty React SPA shell")
@@ -347,13 +346,13 @@ func TestRegulatorsHealthCMSPriceTransparencyStreamingAndArchives(t *testing.T) 
 }
 
 func TestRegulatorsHealthOtherJSONAndTextModes(t *testing.T) {
-	// #291 everycrs_csv + truncated tail
+	// everycrs_csv + truncated tail
 	csvCRS := "number,url,sha1,latestPubDate,title,latestPDF,latestHTML\nIN11532,/reports/IN11532.html,abc,2026-10-14,\"Federal Grants, Overview\",/files/IN11532.pdf,/reports/IN11532.html\nR47000,/reports/R47000.html,def,2026-10-01,\"Truncated"
 	if raw, ok := FormatRegulatorsHealthTextMode("everycrs_csv", csvCRS, nil, "https://www.everycrsreport.com/reports.csv"); !ok || !strings.Contains(raw, "IN11532") {
 		t.Fatalf("everycrs_csv failed: ok=%v raw=%s", ok, raw)
 	}
 
-	// #299 carrier_tracking_json: USPS, UPS, FedEx + error rejections
+	// carrier_tracking_json: USPS, UPS, FedEx + error rejections
 	upsPayload := `{"trackResponse":{"shipment":[{"package":[{"trackingNumber":"1Z999AA10123456784","currentStatus":{"description":"Delivered"},"deliveryDate":[{"date":"20261126"}],"activity":[{"date":"20261126","time":"103000","status":{"description":"Delivered"},"location":{"address":{"city":"ATLANTA","stateProvince":"GA","countryCode":"US"}}}]}]}]}}`
 	if raw, ok := FormatRegulatorsHealthJSONMode("carrier_tracking_json", []byte(upsPayload), nil, "https://onlinetools.ups.com/api/track/v1/details/1Z999AA10123456784"); !ok || !strings.Contains(raw, "UPS Tracking") || !strings.Contains(raw, "ATLANTA") {
 		t.Fatalf("carrier_tracking_json UPS failed: ok=%v raw=%s", ok, raw)
@@ -363,7 +362,6 @@ func TestRegulatorsHealthOtherJSONAndTextModes(t *testing.T) {
 		t.Fatalf("carrier_tracking_json FedEx failed: ok=%v raw=%s", ok, raw)
 	}
 
-	// #297 medicaid_nadac_json datastore query
 	nadacQuery := `{"results":[{"ndc_description":"ATORVASTATIN 20 MG TABLET","ndc":"00093505798","nadac_per_unit":"0.04123","pricing_unit":"EA","effective_date":"2026-11-18"}],"count":1}`
 	if raw, ok := FormatRegulatorsHealthJSONMode("medicaid_nadac_json", []byte(nadacQuery), nil, "https://data.medicaid.gov/api/1/datastore/query/e3af839d/0"); !ok || !strings.Contains(raw, "ATORVASTATIN 20 MG TABLET") {
 		t.Fatalf("medicaid_nadac_json datastore query failed: ok=%v raw=%s", ok, raw)
@@ -496,7 +494,7 @@ func TestRegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 		}
 	}
 
-	// Regression tests for P2: F5 BIG-IP ASM (neutral <title>) and 78 KB <div id="root"></div> shells
+	// Regression tests for F5 BIG-IP ASM (neutral <title>) and 78 KB <div id="root"></div> shells
 	f5Shell := `<!doctype html><html><head><title>Notice</title></head><body><p>The requested URL was rejected. Please consult with your administrator.<br>Your support ID is: 12345678901234567890</p></body></html>`
 	largeReactRoot := `<!doctype html><html><head><title>SBA Search</title><style>` + strings.Repeat(".s{padding:0}", 6500) + `</style></head><body><div id="root"></div><script src="/static/js/app.js"></script></body></html>`
 	for _, tc := range []struct {

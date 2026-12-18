@@ -12,7 +12,7 @@ import (
 )
 
 func TestSchemaAllEightAdaptersPositive(t *testing.T) {
-	// 1. #234 schema-recipe (including HowToSection + HowToStep, nutrition, aggregateRating)
+	// 1. schema-recipe (including HowToSection + HowToStep, nutrition, aggregateRating)
 	recipeHTML := `<!doctype html><html><head><title>Chewy Cookies</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@graph":[
@@ -51,7 +51,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		}
 	}
 
-	// 2. #235 schema-event (single event + multi-event cap at 50)
+	// 2. schema-event (single event + multi-event cap at 50)
 	singleEventHTML := `<!doctype html><html><head><title>Jazz Night</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@type":"MusicEvent",
@@ -74,7 +74,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		}
 	}
 
-	// Multi-event cap at round2MaxRecords (55 input events -> Returned=50, Total=55, Truncated=true)
+	// Multi-event cap at the record cap (55 input events -> Returned=50, Total=55, Truncated=true)
 	var evObjs []string
 	for i := 1; i <= 55; i++ {
 		evObjs = append(evObjs, fmt.Sprintf(`{"@type":"Event","name":"Campus Talk %d","startDate":"2026-12-%02dT12:00:00Z","location":{"@type":"VirtualLocation","name":"Zoom","url":"https://events.example.edu/talk/%d"}}`, i, (i%28)+1, i))
@@ -85,7 +85,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		t.Fatalf("schema-event multi-event cap failed: records=%d total=%v trunc=%v", len(mEvRes.Records), mEvRes.Total, mEvRes.Truncated)
 	}
 
-	// 3. #236 schema-localbusiness
+	// 3. schema-localbusiness
 	lbHTML := `<!doctype html><html><head><title>Apple Fifth Avenue</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@type":"LocalBusiness",
@@ -107,7 +107,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		}
 	}
 
-	// 4. #237 schema-vehicle (["Product","Car"], @id seller ref, and strict VIN validation)
+	// 4. schema-vehicle (["Product","Car"], @id seller ref, and strict VIN validation)
 	vehHTML := `<!doctype html><html><head><title>2022 Dodge Charger</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@graph":[
@@ -134,7 +134,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		}
 	}
 
-	// 5. #238 schema-faq-howto (FAQPage @id graph resolution + HowTo HowToSection)
+	// 5. schema-faq-howto (FAQPage @id graph resolution + HowTo HowToSection)
 	faqHTML := `<!doctype html><html><head><title>Yoast FAQ</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@graph":[
@@ -174,7 +174,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		t.Fatalf("schema-faq-howto HowTo records unexpected: %+v", htRes.Records)
 	}
 
-	// 6. #239 schema-dataset
+	// 6. schema-dataset
 	dsHTML := `<!doctype html><html><head><title>NOAA GOES</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@type":"Dataset",
@@ -197,7 +197,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		}
 	}
 
-	// 7. #240 schema-software-app
+	// 7. schema-software-app
 	swHTML := `<!doctype html><html><head><title>VS Code</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@type":"SoftwareApplication",
@@ -220,7 +220,7 @@ func TestSchemaAllEightAdaptersPositive(t *testing.T) {
 		}
 	}
 
-	// 8. #241 schema-medical (MedicalWebPage + Drug)
+	// 8. schema-medical (MedicalWebPage + Drug)
 	medHTML := `<!doctype html><html><head><title>Asthma</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@type":"MedicalWebPage",
@@ -447,7 +447,7 @@ func TestSchemaNegativeShellsAndSafety(t *testing.T) {
 }
 
 func TestSchemaRemediationPreemptionGuards(t *testing.T) {
-	// Finding 6: schema-localbusiness MUST yield when Menu/MenuSection/MenuItem or hasMenu object is present
+	// schema-localbusiness MUST yield when Menu/MenuSection/MenuItem or hasMenu object is present
 	restHasMenu := `<!doctype html><html><head><title>Bistro Foo</title><script type="application/ld+json">{
 		"@context":"https://schema.org",
 		"@type":"Restaurant",
@@ -480,7 +480,8 @@ func TestSchemaRemediationPreemptionGuards(t *testing.T) {
 		t.Fatalf("Restaurant with string hasMenu URL should still resolve to schema-localbusiness, got %+v", got)
 	}
 
-	// Finding 7: schema-dataset, schema-software-app, schema-vehicle MUST yield on Product/ProductGroup or commerce platform markers
+	// schema-dataset, schema-software-app, schema-vehicle MUST yield on Product/ProductGroup or commerce platform
+	// markers
 	shopifyGraph := func(extraNode string) string {
 		return fmt.Sprintf(`<!doctype html><html><head><title>Store</title><script>Shopify.shop = "demo.myshopify.com";</script><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Product","name":"Item","offers":{"@type":"Offer","price":"19.00","priceCurrency":"USD"}},%s]}</script></head><body><h1>Item</h1></body></html>`, extraNode)
 	}
@@ -589,8 +590,8 @@ func TestSchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	}
 
 	// Real-world saved copy of https://edgefetch.dev/concepts/search/ (captured before site head fix):
-	// Before fix: Wave3SchemaRunHTML matched schema-software-app and returned a ~46-55 word card.
-	// After fix: Wave3SchemaRunHTML yields nil and ExtractHTMLDocumentFull returns the full ~1,400+ word article.
+	// The page must not become schema-software-app and returned a ~46-55 word card.
+	// The Schema.org modes must decline it, and ExtractHTMLDocumentFull returns the full ~1,400+ word article.
 	efSearchHTML := readSoftwareAppFixture(t, "edgefetch_concepts_search.html")
 	efSearchURL := "https://edgefetch.dev/concepts/search/"
 	if got := ApplyAdapterDSLV2HTML("schema-software-app", efSearchHTML, efSearchURL); got != nil {
@@ -615,7 +616,7 @@ func TestSchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	}
 }
 
-// TestSchemaSoftwareAppHomepageKeepsMainBody pins v2.8.44 live-bench finding #6: the edgefetch.dev homepage
+// TestSchemaSoftwareAppHomepageKeepsMainBody pins the main body of a SoftwareApplication page: the edgefetch.dev homepage
 // (site-root SoftwareApplication JSON-LD, ~500 words of landing-page prose) collapsed to a 55-word app card. The
 // card must keep the page's main body alongside the structured fields and render each structured bullet once.
 func TestSchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {

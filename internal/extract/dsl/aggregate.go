@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// ── PRIMITIVES-RFC P9 extension: `max` / `min` list aggregation (DSL v2 batch 23) ──
+// ── PRIMITIVES-RFC P9 extension: `max` / `min` list aggregation ──
 //
 // `{op: max, type: T}` and `{op: min, type: T}` reduce a list to its greatest or least element. They are list
 // aggregations like `count` and `sum`, and read their list the same way:
@@ -31,7 +31,7 @@ import (
 //
 // Each element is parsed once and the reduction is one pass, so a step is O(total element bytes).
 //
-// semverCore is the order the wave2d developer-registry formatters used (wave2dDevCompareVersions):
+// semverCore is the order the developer-registry formatters used:
 //
 //   - core: the trimmed text after one optional leading "v" or "V", up to the first "-" or "+", split on ".".
 //     It parses when it has 1..MaxSemverCoreSegments segments, each one or more ASCII digits whose value fits in
@@ -56,8 +56,8 @@ const (
 	MaxSemverCoreSegments = 6
 )
 
-// semverCorePrereleasePattern is the semverCore pre-release test. It equals the wave2d formatters' pattern, so a
-// spec can filter "stable" values with `{op: matches, value: <this>, not: true}` and agree with the order.
+// semverCorePrereleasePattern is the semverCore pre-release test. It equals the formatters' pattern, so a spec can
+// filter "stable" values with `{op: matches, value: <this>, not: true}` and agree with the order.
 const semverCorePrereleasePattern = `(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)`
 
 var semverCorePrereleaseRx = regexp.MustCompile(semverCorePrereleasePattern)

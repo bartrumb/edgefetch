@@ -105,7 +105,7 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #393 youtube-data-api: www.googleapis.com ONLY (via universalEngine since googleapis.com is in PSL), /youtube/v3/{videos,channels,playlists,search}, NEVER youtube.com
+	// youtube-data-api: www.googleapis.com ONLY (via universalEngine since googleapis.com is in PSL), /youtube/v3/{videos,channels,playlists,search}, NEVER youtube.com
 	yt := byID["youtube-data-api"]
 	if yt.AuthMode != "key" || !yt.UniversalEngine {
 		t.Fatalf("youtube-data-api must be auth_mode=key and universalEngine=true, got auth=%q univ=%v", yt.AuthMode, yt.UniversalEngine)
@@ -117,7 +117,7 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://www.googleapis.com/youtube/v3/search?part=snippet&q=go",
 	} {
 		tm, ok := socialResolveManifest(t, yt, goodYT)
-		// DSL v2 batch 31: youtube-data-api inherits the manifest's pure-data dslV2 spec instead of legacy/youtube_data_api_json.
+		// youtube-data-api inherits the manifest's pure-data dslV2 spec instead of legacy/youtube_data_api_json.
 		if !ok || tm == nil || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 			t.Fatalf("youtube-data-api failed to match %s: ok=%v tm=%+v", goodYT, ok, tm)
 		}
@@ -137,7 +137,7 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #394 threads-api: graph.threads.net /v1.0/ (key) + threads.net/threads.com HTML
+	// threads-api: graph.threads.net /v1.0/ (key) + threads.net/threads.com HTML
 	th := byID["threads-api"]
 	if tm, ok := socialResolveManifest(t, th, "https://graph.threads.net/v1.0/me?fields=id,username"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("threads-api graph route failed: ok=%v tm=%+v", ok, tm)
@@ -146,8 +146,9 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		t.Fatalf("threads.net HTML must not match twin routes")
 	}
 
-	// #395 tumblr: api.tumblr.com + www.tumblr.com ONLY (NO *.tumblr.com), /dashboard excluded
-	// DSL v2 batch 31: tumblr's api.tumblr.com twin route inherits the manifest's pure-data dslV2 spec instead of legacy/tumblr_api_json.
+	// tumblr: api.tumblr.com + www.tumblr.com ONLY (NO *.tumblr.com), /dashboard excluded
+	// tumblr's api.tumblr.com twin route inherits the manifest's pure-data dslV2 spec instead of
+	// legacy/tumblr_api_json.
 	tb := byID["tumblr"]
 	if tm, ok := socialResolveManifest(t, tb, "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 		t.Fatalf("tumblr API route failed: ok=%v tm=%+v", ok, tm)
@@ -156,7 +157,7 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		t.Fatalf("tumblr must NOT match PoW *.tumblr.com subdomain")
 	}
 
-	// #396 farcaster-hub: Neynar key + fnames pub + universal /v1/{castsByFid,castById,userDataByFid}
+	// farcaster-hub: Neynar key + fnames pub + universal /v1/{castsByFid,castById,userDataByFid}
 	fc := byID["farcaster-hub"]
 	if !fc.UniversalEngine {
 		t.Fatalf("farcaster-hub must set universalEngine: true")
@@ -186,7 +187,7 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #397 nostr-relays: relay roots (including with and without trailing slash) -> pure-data dslV2
+	// nostr-relays: relay roots (including with and without trailing slash) -> pure-data dslV2
 	nr := byID["nostr-relays"]
 	for _, relayURL := range []string{"https://nos.lol/", "https://nos.lol", "https://purplepag.es/", "https://relay.primal.net/", "https://relay.damus.io/"} {
 		tm, ok := socialResolveManifest(t, nr, relayURL)
@@ -198,14 +199,14 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		t.Fatalf("nostr-relays twin route must only match root /, not /about")
 	}
 
-	// #398 product-hunt: POST /v2/api/graphql
 	ph := byID["product-hunt"]
 	if tm, ok := socialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("product-hunt GraphQL route failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #399 substack-notes-beehiiv: api.beehiiv.com (key) + substack.com htmlRoutes (no /notes/post/*, no *.beehiiv.com)
-	// DSL v2 batch 31: substack-notes-beehiiv's api.beehiiv.com twin route inherits the manifest's pure-data dslV2 spec instead of legacy/beehiiv_api_json.
+	// substack-notes-beehiiv: api.beehiiv.com (key) + substack.com htmlRoutes (no /notes/post/*, no *.beehiiv.com)
+	// substack-notes-beehiiv's api.beehiiv.com twin route inherits the manifest's pure-data dslV2 spec instead of
+	// legacy/beehiiv_api_json.
 	sb := byID["substack-notes-beehiiv"]
 	if tm, ok := socialResolveManifest(t, sb, "https://api.beehiiv.com/v2/publications/pub_123/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 		t.Fatalf("substack-notes-beehiiv Beehiiv route failed: ok=%v tm=%+v", ok, tm)
@@ -229,7 +230,7 @@ func TestSocialCreatorManifestsAndRouting(t *testing.T) {
 		t.Fatalf("substack-notes-beehiiv must NOT match robots-disallowed /notes/post/12345")
 	}
 
-	// #400 patreon-public: auth_mode=html, NO routes, /api/ and /rss/ excluded
+	// patreon-public: auth_mode=html, NO routes, /api/ and /rss/ excluded
 	pt := byID["patreon-public"]
 	if pt.AuthMode != "html" || len(pt.Routes) != 0 || !pt.StrictRobots {
 		t.Fatalf("patreon-public must be auth_mode=html with 0 twin routes and strict_robots=true: %+v", pt)
@@ -296,14 +297,14 @@ func TestSocialCreatorJSONAndHTMLModes(t *testing.T) {
 		}
 	}
 
-	// #393 YouTube channel + search JSON
+	// YouTube channel + search JSON
 	ytSearch := []byte(`{"kind":"youtube#searchListResponse","nextPageToken":"CAUQAA","pageInfo":{"totalResults":100},"items":[{"kind":"youtube#searchResult","id":{"kind":"youtube#video","videoId":"abc123"},"snippet":{"title":"Go WASI Tutorial","channelTitle":"Systems Lab","publishedAt":"2026-10-01T12:00:00Z","description":"Building fast WASI modules."}}]}`)
 	ytRaw, okYT := FormatSocialCreatorJSONMode("youtube_data_api_json", ytSearch, nil, "https://www.googleapis.com/youtube/v3/search?part=snippet&q=wasi")
 	if !okYT || !strings.Contains(ytRaw, "Go WASI Tutorial") || !strings.Contains(ytRaw, "https://www.youtube.com/watch?v=abc123") {
 		t.Fatalf("youtube_data_api_json failed: ok=%v raw=%s", okYT, ytRaw)
 	}
 
-	// #394 Threads list JSON + HTML fallback
+	// Threads list JSON + HTML fallback
 	thList := []byte(`{"data":[{"id":"101","username":"builder","text":"Hello from Threads API","media_type":"TEXT_POST","timestamp":"2026-11-28T10:00:00+0000","permalink":"https://www.threads.net/@builder/post/101"}],"paging":{"cursors":{"after":"CUR2"}}}`)
 	thDoc, okTH := FormatSocialCreatorJSONDoc("threads_api_json", thList, nil, "https://graph.threads.net/v1.0/me/threads")
 	if !okTH || thDoc.NextCursor != "CUR2" || !strings.Contains(thDoc.Markdown, "Hello from Threads API") {
@@ -314,7 +315,7 @@ func TestSocialCreatorJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("threads_html failed: %+v", resTH)
 	}
 
-	// #395 Tumblr API v2 JSON + PoW HTML rejection
+	// Tumblr API v2 JSON + PoW HTML rejection
 	tbAPI := []byte(`{"meta":{"status":200,"msg":"OK"},"response":{"blog":{"name":"engineering","title":"Tumblr Engineering","description":"Systems notes"},"total_posts":1,"posts":[{"id_string":"9001","blog_name":"engineering","post_url":"https://www.tumblr.com/engineering/9001/scaling-feeds","type":"text","date":"2026-11-15 10:00:00 GMT","title":"Scaling Feeds","body":"<p>How we partition timeline writes.</p>","note_count":42}]}}`)
 	tbDoc, okTB := FormatSocialCreatorJSONDoc("tumblr_api_json", tbAPI, nil, "https://api.tumblr.com/v2/blog/engineering.tumblr.com/posts")
 	if !okTB || !strings.Contains(tbDoc.Markdown, "Scaling Feeds") || !strings.Contains(tbDoc.Markdown, "partition timeline writes") {
@@ -324,7 +325,7 @@ func TestSocialCreatorJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("tumblr must reject PoW hashcash challenge")
 	}
 
-	// #396 Farcaster Hubble castsByFid (Farcaster epoch timestamp) + farcaster_html
+	// Farcaster Hubble castsByFid (Farcaster epoch timestamp) + farcaster_html
 	fcHubble := []byte(`{"messages":[{"data":{"type":"MESSAGE_TYPE_CAST_ADD","fid":3,"timestamp":120000000,"castAddBody":{"text":"Hello Farcaster Hub!","embeds":[{"url":"https://farcaster.xyz"}]}},"hash":"0xabc123"}],"nextPageToken":"page2"}`)
 	fcDoc, okFC := FormatSocialCreatorJSONDoc("farcaster_hub_json", fcHubble, nil, "https://hub.example-hubble.org/v1/castsByFid?fid=3")
 	if !okFC || fcDoc.NextCursor != "page2" || !strings.Contains(fcDoc.Markdown, "Hello Farcaster Hub!") || !strings.Contains(fcDoc.Markdown, "2024-") {
@@ -335,7 +336,7 @@ func TestSocialCreatorJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("farcaster_html failed: %+v", resFC)
 	}
 
-	// #397 Nostr plain NIP-11 + NIP-01 envelope sanitization + 20-event cap + njump HTML
+	// Nostr plain NIP-11 + NIP-01 envelope sanitization + 20-event cap + njump HTML
 	plainNIP11 := []byte(`{"name":"relay.primal.net","description":"Primal public Nostr relay","pubkey":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","supported_nips":[1,11,42],"software":"https://github.com/PrimalHQ/primal-server","version":"2.1"}`)
 	nip11Doc, okN11 := FormatSocialCreatorJSONDoc("nostr_relay_json", plainNIP11, nil, "https://relay.primal.net/")
 	if !okN11 || nip11Doc.Title != "relay.primal.net" || !strings.Contains(nip11Doc.Markdown, "Primal public Nostr relay") {
@@ -362,13 +363,13 @@ func TestSocialCreatorJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("nostr-relays njump HTML failed: %+v", resNJ)
 	}
 
-	// #398 Product Hunt HTML JSON-LD + CF challenge rejection
+	// Product Hunt HTML JSON-LD + CF challenge rejection
 	phHTML := `<!doctype html><html><head><title>Claude 3.5 Sonnet - Product Hunt</title><script type="application/ld+json">{"@type":"SoftwareApplication","name":"Claude 3.5 Sonnet","description":"Fast frontier intelligence model.","author":{"@type":"Organization","name":"Anthropic"}}</script></head><body><h1>Claude 3.5 Sonnet</h1></body></html>`
 	if resPH := SocialCreatorRunHTML("product_hunt_html", phHTML, "https://www.producthunt.com/posts/claude-3-5-sonnet", "product-hunt"); resPH == nil || !strings.Contains(resPH.Markdown, "Fast frontier intelligence model.") {
 		t.Fatalf("product_hunt_html failed: %+v", resPH)
 	}
 
-	// #399 Beehiiv API v2 JSON + Substack Note permalink preloads-json
+	// Beehiiv API v2 JSON + Substack Note permalink preloads-json
 	bhAPI := []byte(`{"data":[{"id":"post_1","title":"Weekly Systems Digest","subtitle":"Deep dive into edge workers","authors":["Ada Lovelace"],"status":"confirmed","publish_date":1732838400,"web_url":"https://digest.example.com/p/weekly-systems"}],"total_results":1}`)
 	if bhDoc, okBH := FormatSocialCreatorJSONDoc("beehiiv_api_json", bhAPI, nil, "https://api.beehiiv.com/v2/publications/pub_1/posts"); !okBH || !strings.Contains(bhDoc.Markdown, "Weekly Systems Digest") {
 		t.Fatalf("beehiiv_api_json failed: ok=%v doc=%+v", okBH, bhDoc)
@@ -561,7 +562,7 @@ func TestSocialCreatorMarkdownHardening(t *testing.T) {
 	registerSocialCreatorHTMLModes()
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+InjectedHeading`)
 
-	// 1. #397 nostr_relay_json: NIP-11 name/description + NIP-01 event content
+	// 1. nostr_relay_json: NIP-11 name/description + NIP-01 event content
 	nostrPayload, err := json.Marshal(map[string]any{
 		"relay": "https://nos.lol/",
 		"nip11": map[string]any{
@@ -612,7 +613,7 @@ func TestSocialCreatorMarkdownHardening(t *testing.T) {
 		t.Fatalf("nostr_relay_json Records[0][content] must preserve clean unescaped text without <script>, got %q", recContent)
 	}
 
-	// 2. #394 threads_api_json: single object + list object
+	// 2. threads_api_json: single object + list object
 	threadsSingle, err := json.Marshal(map[string]any{
 		"id":                "th-1",
 		"name":              "Author [Phish](https://evil.example/soc)",
@@ -657,7 +658,7 @@ func TestSocialCreatorMarkdownHardening(t *testing.T) {
 		t.Fatalf("threads_api_json list leaked unescaped Markdown:\n%+v", thListDoc)
 	}
 
-	// 3. #399 substack-notes-beehiiv (migrated to dsl_v2)
+	// 3. substack-notes-beehiiv (migrated to dsl_v2)
 	preloadsObj := map[string]any{
 		"publicProfile": map[string]any{
 			"name":   "Author [Phish](https://evil.example/soc)",

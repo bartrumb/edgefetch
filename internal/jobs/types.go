@@ -470,7 +470,6 @@ func StripHTMLTagsQuoteAware(src, replacement string) string {
 			i = lt + 1
 			continue
 		}
-		// CDATA <![CDATA[ ... ]]>
 		if lt+8 < n && strings.EqualFold(src[lt:lt+9], "<![cdata[") {
 			closeIdx := strings.Index(src[lt+9:], "]]>")
 			if closeIdx >= 0 {

@@ -39,7 +39,7 @@ func registerBuiltinHTMLModesRegulatorsHealth() {
 	})
 }
 
-// IsRegulatorsHealthJSONMode reports whether mode is one of the Category K Part 2 JSON formatters (#291-#300).
+// IsRegulatorsHealthJSONMode reports whether mode is one of the health regulator JSON formatters.
 func IsRegulatorsHealthJSONMode(mode string) bool {
 	switch mode {
 	case "healthcare_marketplace_json",
@@ -53,7 +53,7 @@ func IsRegulatorsHealthJSONMode(mode string) bool {
 	}
 }
 
-// IsRegulatorsHealthTextMode reports whether mode is one of the Category K Part 2 text/RSS/CSV formatters (#289-#291, #296).
+// IsRegulatorsHealthTextMode reports whether mode is one of the health regulator text/RSS/CSV formatters.
 func IsRegulatorsHealthTextMode(mode string) bool {
 	switch mode {
 	case "gao_rss_xml",
@@ -67,13 +67,13 @@ func IsRegulatorsHealthTextMode(mode string) bool {
 	}
 }
 
-// FormatRegulatorsHealthJSONDoc formats a Category K Part 2 JSON twin payload into DeclarativeFormattedDoc.
+// FormatRegulatorsHealthJSONDoc formats a health regulator JSON twin payload into DeclarativeFormattedDoc.
 func FormatRegulatorsHealthJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsRegulatorsHealthJSONMode(mode) || len(raw) == 0 || len(raw) > regulatorsHealthMaxJSONBytes {
 		return nil, false
 	}
 
-	// #296 cms_mrf_json must detect ZIP (PK\x03\x04) and gzip (\x1f\x8b) magic bytes before JSON parsing.
+	// cms_mrf_json must detect ZIP (PK\x03\x04) and gzip (\x1f\x8b) magic bytes before JSON parsing.
 	if mode == "cms_mrf_json" {
 		if archFmt := regulatorsHealthDetectArchiveFormat(raw); archFmt != "" {
 			doc := regulatorsHealthFormatCMSArchiveDoc(archFmt, len(raw), origURL)
@@ -90,8 +90,8 @@ func FormatRegulatorsHealthJSONDoc(mode string, raw []byte, params map[string]st
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	// Migrated to dslV2 routes (DSL v2 batches 5 & 34). The mode names stay so packs and manifests that still say
-	// `uses: legacy/<mode>` (the frozen pack baseline) validate; every route of each adapter runs the same spec.
+	// Migrated to dslV2 routes. The mode names stay so packs and manifests that still say `uses: legacy/<mode>` (the
+	// frozen pack baseline) validate; every route of each adapter runs the same spec.
 	switch mode {
 	case "healthcare_marketplace_json":
 		return formatAdapterDSLV2CompanionJSON("healthcare-gov-marketplace", trimmed, origURL)
@@ -105,7 +105,7 @@ func FormatRegulatorsHealthJSONDoc(mode string, raw []byte, params map[string]st
 	return nil, false
 }
 
-// FormatRegulatorsHealthTextDoc formats a Category K Part 2 text/RSS/CSV payload into DeclarativeFormattedDoc.
+// FormatRegulatorsHealthTextDoc formats a health regulator text/RSS/CSV payload into DeclarativeFormattedDoc.
 func FormatRegulatorsHealthTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsRegulatorsHealthTextMode(mode) || len(rawBody) == 0 || len(rawBody) > regulatorsHealthMaxTextBytes {
 		return nil, false
@@ -118,7 +118,7 @@ func FormatRegulatorsHealthTextDoc(mode, rawBody string, params map[string]strin
 	case "cms_hpt_txt":
 		return formatAdapterDSLV2CompanionText("cms-price-transparency", "/cms-hpt.txt", rawBody, origURL)
 	case "gao_rss_xml":
-		// DSL v2 batch 5: RSS/Atom feeds run the adapter's `source.kind: xml` dslV2 route.
+		// RSS/Atom feeds run the adapter's `source.kind: xml` dslV2 route.
 		return formatAdapterDSLV2XMLRoute("gao-reports", []byte(rawBody), origURL)
 	case "cbo_rss_xml":
 		return formatAdapterDSLV2XMLRoute("cbo", []byte(rawBody), origURL)
@@ -142,8 +142,6 @@ func FormatRegulatorsHealthTextDoc(mode, rawBody string, params map[string]strin
 	}
 	return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
 }
-
-// ── Prefilters & Common Negative Shell Guards ───────────────────────────────────────────────────
 
 // ── Shared Formatting & DOM Helpers ─────────────────────────────────────────────────────────────
 
@@ -213,17 +211,7 @@ func regulatorsHealthJoinBullets(bullets []string) string {
 	return strings.Join(bullets, "\n")
 }
 
-// ── #289 GAO Reports & #290 CBO RSS/HTML ────────────────────────────────────────────────────────
-
-// ── #291 EveryCRSReport (CSV, HTML) ─────────────────────────────────────────────────────────────
-
-// ── #292 Federal .gov WordPress Newsrooms ───────────────────────────────────────────────────────
-
-// ── #294 VA Lighthouse Facilities ───────────────────────────────────────────────────────────────
-
-// ── #295 HealthCare.gov Marketplace ─────────────────────────────────────────────────────────────
-
-// ── #296 CMS Price Transparency (HPT, MRF JSON, MRF CSV, Archive Magic, HTML) ───────────────────
+// ── CMS Price Transparency (HPT, MRF JSON, MRF CSV, Archive Magic, HTML) ───────────────────
 
 func regulatorsHealthDetectArchiveFormat(raw []byte) string {
 	if len(raw) >= 4 && raw[0] == 'P' && raw[1] == 'K' && raw[2] == 0x03 && raw[3] == 0x04 {
@@ -783,5 +771,3 @@ func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeForma
 
 	return nil, false
 }
-
-// ── #298 USPS Addresses v3 & #299 Official Carrier Tracking ─────────────────────────────────────

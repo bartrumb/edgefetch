@@ -142,7 +142,6 @@ func TestEconBlsJSONAndHTML(t *testing.T) {
 		t.Fatalf("unexpected bls markdown: %s", doc.Markdown)
 	}
 
-	// Reject REQUEST_NOT_SUCCEEDED
 	if _, errOK := FormatEconJSONMode("bls_json", []byte(`{"status":"REQUEST_NOT_SUCCEEDED","message":["Invalid series"]}`), nil, "https://api.bls.gov/publicAPI/v2/timeseries/data/BAD"); errOK {
 		t.Fatalf("expected REQUEST_NOT_SUCCEEDED to be rejected")
 	}
@@ -153,7 +152,7 @@ func TestEconBlsJSONAndHTML(t *testing.T) {
 		t.Fatalf("expected BLS 403 Access Denied HTML to be rejected")
 	}
 
-	// Rule 5: Never emit generic "Home" as title or records[0].title on https://www.bls.gov/ooh/
+	// Never emit generic "Home" as title or records[0].title on https://www.bls.gov/ooh/
 	oohHTML := `<!doctype html><html><head>` +
 		`<title>    Home :     Occupational Outlook Handbook: :     U.S. Bureau of Labor Statistics</title>` +
 		`<meta property="og:title" content="Home">` +
@@ -228,14 +227,12 @@ func TestEconCensusJSONAndHTML(t *testing.T) {
 		t.Fatalf("unexpected census matrix output: %s", doc.Markdown)
 	}
 
-	// DCAT /data.json
 	dcat := `{"dataset":[{"title":"2023 ACS 1-Year Estimates","identifier":"https://api.census.gov/data/2023/acs/acs1","c_vintage":2023,"modified":"2024-09-12","landingPage":"https://data.census.gov/"}]}`
 	dRaw, dOK := FormatEconJSONMode("census_json", []byte(dcat), nil, "https://api.census.gov/data.json")
 	if !dOK || !strings.Contains(dRaw, "2023 ACS 1-Year Estimates") {
 		t.Fatalf("census_json /data.json failed: ok=%v raw=%s", dOK, dRaw)
 	}
 
-	// Reject missing_key.html / HTML body
 	if _, htmlErr := FormatEconJSONMode("census_json", []byte(`<html><title>Invalid Key</title><body>missing_key.html</body></html>`), nil, "https://api.census.gov/data/2023/acs/acs1"); htmlErr {
 		t.Fatalf("expected missing_key.html body to be rejected by census_json")
 	}

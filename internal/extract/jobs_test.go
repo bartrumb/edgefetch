@@ -147,7 +147,6 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		parsed[slug] = m
 	}
 
-	// #163 usajobs
 	usa := parsed["usajobs"]
 	if usa.AuthMode != "key" || usa.UserAgentProfile != "usajobs" || !usa.StrictRobots {
 		t.Fatalf("usajobs policy mismatch: %+v", usa)
@@ -158,11 +157,10 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := jobsTestResolveManifest(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); ok || m != nil {
 		t.Fatalf("www.usajobs.gov should fall back to HTML, not key twin")
 	}
-	if mode, ok := jobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "dsl_v2" { // batch 11: usajobs_html migrated to a pure-data dslV2 route
+	if mode, ok := jobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "dsl_v2" { // usajobs_html migrated to a pure-data dslV2 route
 		t.Fatalf("www.usajobs.gov HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #164 midmarket-career-portals
 	mm := parsed["midmarket-career-portals"]
 	if !mm.UniversalEngine {
 		t.Fatalf("midmarket-career-portals must set universalEngine: true")
@@ -185,7 +183,6 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		}
 	}
 
-	// #165 hourly-smb-ats
 	smb := parsed["hourly-smb-ats"]
 	if !smb.UniversalEngine {
 		t.Fatalf("hourly-smb-ats must set universalEngine: true")
@@ -205,7 +202,6 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("hourly-smb-ats must exclude app.clearcompany.com")
 	}
 
-	// #166 enterprise-ats-full
 	ent := parsed["enterprise-ats-full"]
 	if !ent.UniversalEngine {
 		t.Fatalf("enterprise-ats-full must set universalEngine: true")
@@ -230,12 +226,11 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354",
 		"https://acme.csod.com/ux/ats/careersite/1/home/requisition/42",
 	} {
-		if mode, ok := jobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "dsl_v2" { // batch 12: enterprise_ats_full_html migrated to a pure-data dslV2 route
+		if mode, ok := jobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "dsl_v2" { // enterprise_ats_full_html migrated to a pure-data dslV2 route
 			t.Fatalf("enterprise-ats-full failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}
 
-	// #168 state-workforce-boards
 	sw := parsed["state-workforce-boards"]
 	if !sw.UniversalEngine || !sw.StrictRobots {
 		t.Fatalf("state-workforce-boards must set universalEngine: true and strict_robots: true")
@@ -314,7 +309,7 @@ func TestJobsJSONFormattersAnd25Cap(t *testing.T) {
 }
 
 func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
-	// #168 Florida "<title>Attorney Job Details | State of Florida</title>" strips suffix honestly; empty generic shell rejected.
+	// Florida "<title>Attorney Job Details | State of Florida</title>" strips suffix honestly; empty generic shell rejected.
 	flHTML := `<!doctype html><html><head><title>Attorney Job Details | State of Florida</title><meta property="og:site_name" content="State of Florida"></head><body><main><p>Litigate administrative and regulatory cases on behalf of Florida agencies.</p></main></body></html>`
 	flRaw, flOK := RunJobsHTMLMode("state_workforce_boards_html", flHTML, "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/")
 	if !flOK {
@@ -325,7 +320,7 @@ func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 		t.Fatalf("Florida Rule 5 title mismatch: %q", flRes.Title)
 	}
 
-	// #168 NY StateJobs table extraction with "<title>StateJobsNY - Public Information: Review Vacancy</title>"
+	// NY StateJobs table extraction with "<title>StateJobsNY - Public Information: Review Vacancy</title>"
 	nyHTML := `<!doctype html><html><head><title>StateJobsNY - Public Information: Review Vacancy</title></head><body><table><tr><th>Vacancy ID</th><td>229697</td></tr><tr><th>Agency</th><td>Department of Labor</td></tr><tr><th>Title</th><td>Information Technology Specialist 2</td></tr><tr><th>Salary Grade</th><td>18</td></tr><tr><th>Duties Description</th><td>Maintain state unemployment insurance web services.</td></tr></table></body></html>`
 	nyRaw, nyOK := RunJobsHTMLMode("state_workforce_boards_html", nyHTML, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697")
 	if !nyOK {
@@ -336,7 +331,7 @@ func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 		t.Fatalf("NY StateJobs extraction mismatch: %+v", nyRes)
 	}
 
-	// #167 BuiltIn entity-encoded ld&#x2B;json + Wellfound Turnstile rejection
+	// BuiltIn entity-encoded ld&#x2B;json + Wellfound Turnstile rejection
 	builtInHTML := `<!doctype html><html><head><title>Senior Engineer - Built In</title><script type="application/ld&#x2B;json">{"@context":"https://schema.org","@graph":[{"@type":"JobPosting","title":"Staff Platform Engineer","hiringOrganization":{"@type":"Organization","name":"Example Cloud Inc"},"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Austin","addressRegion":"TX","addressCountry":"US"}},"description":"<p>Build distributed worker infrastructure.</p>"}]}</script></head><body><main><h1>Staff Platform Engineer</h1></main></body></html>`
 	biRaw, biOK := RunJobsHTMLMode("tech_job_boards_jsonld_html", builtInHTML, "https://builtin.com/job/staff-platform-engineer/999")
 	if !biOK {
@@ -351,7 +346,7 @@ func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 		t.Fatalf("expected Wellfound Turnstile shell to be rejected")
 	}
 
-	// #166 Phenom phApp.ddo & Avature Article
+	// Phenom phApp.ddo & Avature Article
 	var phenomJobs []string
 	for i := 1; i <= 27; i++ {
 		phenomJobs = append(phenomJobs, fmt.Sprintf(`{"title":"Phenom Role %d","category":"Engineering","location":"San Jose, CA","postedDate":"2026-11-10","applyUrl":"https://careers.phenom.com/us/en/job/P-%d"}`, i, i))
@@ -540,7 +535,7 @@ func TestJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
 }
 
 // TestUSAJobsJSONLDScalarPathTypes pins the usajobs level-1 JSON-LD reads to scalar values (PRIMITIVES-RFC P30
-// `pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). Legacy wave2dJobsNormalizeJobPostingLD
+// `pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). The legacy Go reader
 // read every field through a scalar switch, so an array- or object-valued `title`, `name`, location part, salary
 // field, date or URL read "" there and must read "" here too, instead of the DSL's first-element path read.
 func TestUSAJobsJSONLDScalarPathTypes(t *testing.T) {

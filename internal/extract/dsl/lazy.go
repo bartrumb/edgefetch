@@ -16,7 +16,7 @@ const DefaultLazySpecCacheCapacity = 64
 
 // LazySpec holds a `dslV2` spec as its JSON bytes and decodes it on first use.
 //
-// Decoding every embedded `dslV2` spec eagerly (276 specs, 860 KB of JSON in v2.8.46) cost ~9 MiB of
+// Decoding every embedded `dslV2` spec eagerly (276 specs, 860 KB of JSON) cost ~9 MiB of
 // retained heap on the first manifest lookup in the WASM reactor, where linear memory never shrinks.
 // A LazySpec keeps only the raw JSON and decodes on demand into
 // a small process-wide LRU, so the footprint stays flat as adapters migrate to DSL v2.

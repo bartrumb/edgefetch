@@ -33,9 +33,8 @@ type htmlRouteTarget struct {
 	routeIdx  int
 }
 
-// devDSLV2HTMLModes maps every M4B Group A HTML mode migrated to its adapter's `mode: dsl_v2`
-// htmlRoute (DSL v2 batch 42). The names stay valid so packs and older manifests that still say
-// `uses: legacy/<mode>` keep loading and produce the adapter route's output.
+// devDSLV2HTMLModes maps every HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute. The names stay valid so
+// packs and older manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
 var devDSLV2HTMLModes = map[string]htmlRouteTarget{
 	"deps_dev_html":             {adapterID: "deps-dev", routeIdx: 0},
 	"cran_html":                 {adapterID: "lang-registry-pack", routeIdx: 0},
@@ -60,7 +59,7 @@ func IsDevJSONMode(mode string) bool {
 		"libraries_io_json",
 		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route (PRIMITIVES-RFC P9)
 		"snapcraft_json",
-		"aur_json",    // runs the os-package-pack aur.archlinux.org dslV2 route (DSL v2 batch 16)
+		"aur_json",    // runs the os-package-pack aur.archlinux.org dslV2 route
 		"winget_json", // runs the os-package-pack api.winget.run dslV2 route (PRIMITIVES-RFC P9)
 		"repology_json",
 		"mcp_registry_json",
@@ -91,28 +90,28 @@ func FormatDevJSONDoc(mode string, raw []byte, params map[string]string, origURL
 	case "winget_json":
 		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "api.winget.run", payload, origURL)
 	case "mcp_registry_json":
-		// DSL v2 batch 15: P3 `fieldTypes` mirrors the type-aware legacy error keys; P5 section link fan-out.
+		// P3 `fieldTypes` mirrors the type-aware legacy error keys; P5 section link fan-out.
 		return formatAdapterDSLV2CompanionJSON("mcp-registry", payload, origURL)
 	case "smithery_registry_json":
-		// DSL v2 batch 15: the three Smithery routes share one spec; records keep untrusted=true and remotes[].
+		// The three Smithery routes share one spec; records keep untrusted=true and remotes[].
 		return formatAdapterDSLV2CompanionJSON("mcp-directories", payload, origURL)
 	case "aur_json":
-		// DSL v2 batch 16: `formatDate` layout table (epoch s/ms auto-detect, 2000..2100 window) and `urlEncode` path.
+		// `formatDate` layout table (epoch s/ms auto-detect, 2000..2100 window) and `urlEncode` path.
 		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "aur.archlinux.org", payload, origURL)
 	case "libraries_io_json":
-		// DSL v2 batch 23: P9 `max` / `min` list aggregation (`type: semverCore`) picks the newest stable version.
+		// P9 `max` / `min` list aggregation (`type: semverCore`) picks the newest stable version.
 		return formatAdapterDSLV2CompanionJSON("libraries-io", payload, origURL)
 	case "deps_dev_json":
-		// DSL v2 batch 26: `sort` (`type: semverCore`), `reverse`, and `pinFirst` over `versions[]` + single-version variant.
+		// `sort` (`type: semverCore`), `reverse`, and `pinFirst` over `versions[]` + single-version variant.
 		return formatAdapterDSLV2CompanionJSON("deps-dev", payload, origURL)
 	case "snapcraft_json":
-		// DSL v2 batch 26: `sort` (`order` risk table + `type: semverCore`) over `channel-map[]`.
+		// `sort` (`order` risk table + `type: semverCore`) over `channel-map[]`.
 		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "api.snapcraft.io", payload, origURL)
 	case "repology_json":
-		// DSL v2 batch 26: `sort` (`order` status table + `type: semverCore`) over root repository array.
+		// `sort` (`order` status table + `type: semverCore`) over root repository array.
 		return formatAdapterDSLV2CompanionJSON("repology", payload, origURL)
 	case "kaggle_json":
-		// DSL v2 batch 27: root dataset array table and single dataset detail variants on shared P35 dslV2 spec.
+		// Root dataset array table and single dataset detail variants on shared P35 dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("kaggle", payload, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
@@ -155,16 +154,16 @@ func FormatDevTextDoc(mode string, rawBody string, params map[string]string, ori
 		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
 		return formatAdapterDSLV2CompanionText("javadoc-dokka", "", rawBody, origURL)
 	case "chocolatey_xml":
-		// DSL v2 batch 26: P12 `source.xml.mode: tree` + `sort` (`when`, `paths`, `pattern`, `type: semverCore`).
+		// P12 `source.xml.mode: tree` + `sort` (`when`, `paths`, `pattern`, `type: semverCore`).
 		return formatAdapterDSLV2XMLRoute("os-package-pack", []byte(rawBody), origURL)
 	case "edge_cloud_changelog_xml":
-		// DSL v2 batch 27: P12 `source.xml.mode: tree` RSS 2.0 / Atom 1.0 feed across all six changelog routes.
+		// P12 `source.xml.mode: tree` RSS 2.0 / Atom 1.0 feed across all six changelog routes.
 		return formatAdapterDSLV2XMLRoute("edge-cloud-changelogs", []byte(rawBody), origURL)
 	}
 	return nil, false
 }
 
-// IsDevHTMLMode reports whether mode is handled by M4B Group A HTML extractors.
+// IsDevHTMLMode reports whether mode is handled by HTML extractors.
 func IsDevHTMLMode(mode string) bool {
 	_, ok := devDSLV2HTMLModes[mode]
 	return ok
@@ -243,7 +242,7 @@ func devValidHTTPS(raw string) string {
 	return ""
 }
 
-// ── #179 API Docs Portals (OpenAPI/Postman JSON & Redocly/Postman/Stoplight HTML) ───────────────
+// ── API Docs Portals (OpenAPI/Postman JSON & Redocly/Postman/Stoplight HTML) ───────────────
 
 func devFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)

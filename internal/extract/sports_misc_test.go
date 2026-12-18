@@ -131,7 +131,6 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		parsed[slug] = m
 	}
 
-	// #193 mlb-statsapi
 	if m, ok := sportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("mlb-statsapi twin mismatch: ok=%v", ok)
 	}
@@ -139,7 +138,6 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("mlb-statsapi html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #194 nhl-api
 	if m, ok := sportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("nhl-api twin mismatch: ok=%v", ok)
 	}
@@ -147,7 +145,7 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("nhl-api html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #195 ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes and an HTML route; never rewrites www.espn.com to site.api.espn.com)
+	// ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes and an HTML route; never rewrites www.espn.com to site.api.espn.com)
 	espn := parsed["ncaa-espn"]
 	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("ncaa-espn upgraded contract mismatch: %+v", espn)
@@ -162,7 +160,6 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("expected retired ClassifyDetectOnly to return Matched=false, got %+v", res)
 	}
 
-	// #196 strava-segments
 	strava := parsed["strava-segments"]
 	if strava.AuthMode != "key" || !strava.StrictRobots {
 		t.Fatalf("strava-segments policy mismatch: %+v", strava)
@@ -177,7 +174,7 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("strava-segments html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #197 slide-decks (SpeakerDeck oEmbed twin + NO SlideShare /api/ twin per robots.txt)
+	// slide-decks (SpeakerDeck oEmbed twin + NO SlideShare /api/ twin per robots.txt)
 	sd := parsed["slide-decks"]
 	if m, ok := sportsTestResolveManifest(t, sd, "https://speakerdeck.com/csswizardry/well-thats-weird"); !ok || m.FetchURL != "https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2Fcsswizardry%2Fwell-thats-weird" {
 		t.Fatalf("speakerdeck twin mismatch: ok=%v m=%+v", ok, m)
@@ -189,7 +186,7 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("slideshare html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #198 public-share-links (same-origin /gviz/tq?tqx=out:csv, never /export)
+	// public-share-links (same-origin /gviz/tq?tqx=out:csv, never /export)
 	psl := parsed["public-share-links"]
 	if !psl.StrictRobots || psl.MinIntervalMs != 1000 {
 		t.Fatalf("public-share-links policy mismatch: %+v", psl)
@@ -201,7 +198,7 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("google sheets htmlview twin mismatch: ok=%v", ok)
 	}
 
-	// #199 public-forms (universalEngine + hostSubdomain .typeform.com)
+	// public-forms (universalEngine + hostSubdomain .typeform.com)
 	pf := parsed["public-forms"]
 	if !pf.UniversalEngine {
 		t.Fatalf("public-forms must set universalEngine: true")
@@ -213,7 +210,7 @@ func TestSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("jotform html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #200 public-booking (queryless calendly.com/{profile} -> /api/booking/profiles/{profile}/event_types)
+	// public-booking (queryless calendly.com/{profile} -> /api/booking/profiles/{profile}/event_types)
 	pb := parsed["public-booking"]
 	if m, ok := sportsTestResolveManifest(t, pb, "https://calendly.com/demo"); !ok || m.FetchURL != "https://calendly.com/api/booking/profiles/demo/event_types" || strings.Contains(m.FetchURL, "?") {
 		t.Fatalf("calendly queryless twin mismatch: ok=%v m=%+v", ok, m)

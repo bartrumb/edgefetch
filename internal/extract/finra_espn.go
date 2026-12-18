@@ -4,7 +4,8 @@ const (
 	finraESPNMaxJSONBytes = maxSiteJSONBytes
 )
 
-// IsFinraESPNJSONMode reports whether mode is handled by the upgraded Wave 2 JSON formatters (`finra_brokercheck_json`, `ncaa_espn_json`).
+// IsFinraESPNJSONMode reports whether mode is handled by the FINRA and ESPN JSON formatters (`finra_brokercheck_json`,
+// `ncaa_espn_json`).
 func IsFinraESPNJSONMode(mode string) bool {
 	switch mode {
 	case "finra_brokercheck_json", "ncaa_espn_json":
@@ -20,25 +21,13 @@ func FormatFinraESPNJSONDoc(mode string, raw []byte, params map[string]string, o
 		return nil, false
 	}
 	if mode == "ncaa_espn_json" {
-		// DSL v2 batch 20: the four ncaa-espn twin routes share one pure-data dslV2 spec. The mode name stays for
-		// packs and manifests that still say `uses: legacy/ncaa_espn_json`.
+		// The four ncaa-espn twin routes share one pure-data dslV2 spec. The mode name stays for packs and manifests
+		// that still say `uses: legacy/ncaa_espn_json`.
 		return formatAdapterDSLV2CompanionJSON("ncaa-espn", raw, origURL)
 	}
 	if mode == "finra_brokercheck_json" {
-		// DSL v2 batch 36: all three finra-brokercheck twin routes inherit one shared pure-data dslV2 spec (`parseJsonFields`, P35).
+		// All three finra-brokercheck twin routes inherit one shared pure-data dslV2 spec (`parseJsonFields`, P35).
 		return formatAdapterDSLV2CompanionJSONParams("finra-brokercheck", raw, origURL, params)
 	}
 	return nil, false
 }
-
-// ── Shared Negative-Shell & Normalization Helpers ────────────────────────────────────────────────
-
-// ── 1. Costco & Sam's Club (`costco_sams_club_html`) ─────────────────────────────────────────────
-
-// ── 3. Target (`target_html`) ────────────────────────────────────────────────────────────────────
-
-// ── 4. NCAA & ESPN (`ncaa_espn_html`; `ncaa_espn_json` runs the adapter's dslV2 spec) ───────────────────────
-
-// ── 6. PACER Case Locator (`pacer_case_locator_html`) ────────────────────────────────────────────
-
-// ── 7. State Court Portals (`state_court_portals_html`) ──────────────────────────────────────────

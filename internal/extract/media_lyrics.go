@@ -34,7 +34,7 @@ func registerMediaLyricsHTMLModes() {
 	}
 }
 
-// IsMediaLyricsJSONMode reports whether mode is one of the Category R JSON formatters.
+// IsMediaLyricsJSONMode reports whether mode is one of the media and lyrics JSON formatters.
 func IsMediaLyricsJSONMode(mode string) bool {
 	switch mode {
 	case "tmdb_json",
@@ -43,7 +43,7 @@ func IsMediaLyricsJSONMode(mode string) bool {
 		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route (PRIMITIVES-RFC P1)
 		"discogs_json",
 		"podcast_index_json",
-		"spotify_api_json", // runs the spotify-web-api adapter's api.spotify.com dslV2 route (DSL v2 batch 17)
+		"spotify_api_json", // runs the spotify-web-api adapter's api.spotify.com dslV2 route
 		"setlist_fm_json",
 		"lastfm_json",
 		"steam_store_json",
@@ -54,7 +54,7 @@ func IsMediaLyricsJSONMode(mode string) bool {
 	}
 }
 
-// IsMediaLyricsTextMode reports whether mode is handled by Category R text formatters (`imdb_datasets_tsv`).
+// IsMediaLyricsTextMode reports whether mode is handled by media and lyrics text formatters (`imdb_datasets_tsv`).
 func IsMediaLyricsTextMode(mode string) bool {
 	return mode == "imdb_datasets_tsv"
 }
@@ -90,12 +90,12 @@ func mediaDefaultExtractorID(mode string) string {
 	}
 }
 
-// MediaLyricsRunHTML executes a Category R HTML extractor and returns DeclarativePostFetchResult.
+// MediaLyricsRunHTML executes a media and lyrics HTML extractor and returns DeclarativePostFetchResult.
 func MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
 	case "tmdb_html", "discogs_html", "podcast_index_html", "spotify_html", "setlist_lastfm_html", "igdb_html", "imdb_datasets_html", "bandcamp_html",
 		"musicbrainz_html", "genius_lyrics_html":
-		// Migrated to the adapter's `mode: dsl_v2` htmlRoute (DSL v2 batches 47, 53 and 54); the mode name stays as a dispatcher.
+		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
 		if extractorID == "" {
 			extractorID = mediaDefaultExtractorID(mode)
 		}
@@ -104,7 +104,7 @@ func MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 	return nil
 }
 
-// FormatMediaLyricsJSONDoc formats a Category R JSON twin payload into DeclarativeFormattedDoc.
+// FormatMediaLyricsJSONDoc formats a media and lyrics JSON twin payload into DeclarativeFormattedDoc.
 func FormatMediaLyricsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsMediaLyricsJSONMode(mode) || len(raw) == 0 || len(raw) > mediaMaxJSONBytes {
 		return nil, false
@@ -119,59 +119,61 @@ func FormatMediaLyricsJSONDoc(mode string, raw []byte, params map[string]string,
 		return formatAdapterDSLV2HostRouteJSON("musicbrainz-coverart", "coverartarchive.org", trimmed, origURL)
 	}
 	if mode == "spotify_api_json" {
-		// Migrated to the spotify-web-api adapter's api.spotify.com dslV2 route (DSL v2 batch 17); its guard mirrors
-		// wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/spotify_api_json`.
+		// Migrated to the spotify-web-api adapter's api.spotify.com dslV2 route; its guard mirrors
+		// the media JSON error rules. The mode name stays for packs and manifests that still say `uses:
+		// legacy/spotify_api_json`.
 		return formatAdapterDSLV2HostRouteJSON("spotify-web-api", "api.spotify.com", trimmed, origURL)
 	}
 	if mode == "discogs_json" {
-		// Migrated to the discogs adapter's shared dslV2 spec (DSL v2 batch 20; all five twin routes inherit it).
-		// The guard mirrors wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say
-		// `uses: legacy/discogs_json`.
+		// Migrated to the discogs adapter's shared dslV2 spec (all five twin routes inherit it). The guard mirrors
+		// the media JSON error rules. The mode name stays for packs and manifests that still say `uses:
+		// legacy/discogs_json`.
 		return formatAdapterDSLV2CompanionJSON("discogs", trimmed, origURL)
 	}
 	if mode == "steam_store_json" {
-		// Migrated to the steam-store adapter's shared dslV2 spec (DSL v2 batch 21): the appreviews and ISteamNews
-		// routes inherit it, and its appdetails variant reuses the appdetails route's spec. The guard mirrors
-		// wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/steam_store_json`.
+		// Migrated to the steam-store adapter's shared dslV2 spec: the appreviews and ISteamNews routes inherit it,
+		// and its appdetails variant reuses the appdetails route's spec. The guard mirrors the media JSON error rules. The
+		// mode name stays for packs and manifests that still say `uses: legacy/steam_store_json`.
 		return formatAdapterDSLV2HostRouteJSON("steam-store", "api.steampowered.com", trimmed, origURL)
 	}
 	if mode == "lastfm_json" {
-		// Migrated to the setlist-lastfm adapter's ws.audioscrobbler.com dslV2 route (DSL v2 batch 21); its guard
-		// mirrors wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/lastfm_json`.
+		// Migrated to the setlist-lastfm adapter's ws.audioscrobbler.com dslV2 route; its guard mirrors
+		// the media JSON error rules. The mode name stays for packs and manifests that still say `uses:
+		// legacy/lastfm_json`.
 		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "ws.audioscrobbler.com", trimmed, origURL)
 	}
 	if mode == "setlist_fm_json" {
-		// Migrated to the setlist-lastfm adapter's api.setlist.fm dslV2 route (DSL v2 batch 22; songs are a P6 unnest
-		// numbered by the section rowNumberVar). Its guard mirrors wave3MediaJSONErrOpts. The mode name stays for packs
-		// and manifests that still say `uses: legacy/setlist_fm_json`.
+		// Migrated to the setlist-lastfm adapter's api.setlist.fm dslV2 route (songs are a P6 unnest numbered by the
+		// section rowNumberVar). Its guard mirrors the media JSON error rules. The mode name stays for packs and manifests
+		// that still say `uses: legacy/setlist_fm_json`.
 		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "api.setlist.fm", trimmed, origURL)
 	}
 	if mode == "igdb_json" {
-		// Migrated to the igdb adapter's shared dslV2 spec (DSL v2 batch 22; both twin routes inherit it). Its
-		// `games` collection filter mirrors wave3MediaJSONErrOpts per element. The mode name stays for packs and
-		// manifests that still say `uses: legacy/igdb_json`.
+		// Migrated to the igdb adapter's shared dslV2 spec (both twin routes inherit it). Its `games` collection
+		// filter mirrors the media JSON error rules per element. The mode name stays for packs and manifests that still
+		// say `uses: legacy/igdb_json`.
 		return formatAdapterDSLV2CompanionJSON("igdb", trimmed, origURL)
 	}
 	if mode == "tvmaze_json" {
-		// DSL v2 batch 31: commerce-social/tvmaze is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		// commerce-social/tvmaze is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("tvmaze", trimmed, origURL)
 	}
 	switch mode {
 	case "tmdb_json":
-		// DSL v2 batch 33: both TMDB twin routes share the manifest's pure-data dslV2 spec; keep the legacy mode name
-		// compiled in for signed packs and older manifests.
+		// Both TMDB twin routes share the manifest's pure-data dslV2 spec; keep the legacy mode name compiled in for
+		// signed packs and older manifests.
 		return formatAdapterDSLV2CompanionJSON("tmdb", trimmed, origURL)
 	case "musicbrainz_json":
-		// DSL v2 batch 34: musicbrainz-coverart's musicbrainz.org /ws/2/ route runs its pure-data dslV2 spec.
+		// musicbrainz-coverart's musicbrainz.org /ws/2/ route runs its pure-data dslV2 spec.
 		return formatAdapterDSLV2HostRouteJSON("musicbrainz-coverart", "musicbrainz.org", trimmed, origURL)
 	case "podcast_index_json":
-		// DSL v2 batch 34: both podcast-index twin routes inherit the manifest's shared pure-data dslV2 spec.
+		// Both podcast-index twin routes inherit the manifest's shared pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("podcast-index", trimmed, origURL)
 	}
 	return nil, false
 }
 
-// FormatMediaLyricsTextDoc formats a Category R text twin payload (`imdb_datasets_tsv`).
+// FormatMediaLyricsTextDoc formats a media and lyrics text twin payload (`imdb_datasets_tsv`).
 func FormatMediaLyricsTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsMediaLyricsTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
@@ -179,16 +181,6 @@ func FormatMediaLyricsTextDoc(mode, rawBody string, params map[string]string, or
 	if len(rawBody) > mediaMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, mediaMaxTextBytes)
 	}
-	// DSL v2 batch 36: imdb-datasets TSV twin route runs on pure-data dslV2 (`source.delimited` raw TSV mode).
+	// imdb-datasets TSV twin route runs on pure-data dslV2 (`source.delimited` raw TSV mode).
 	return formatAdapterDSLV2DelimitedRouteParams("imdb-datasets", rawBody, origURL, params)
 }
-
-// ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
-
-// ── #376 IMDb Datasets (`imdb_datasets_html`) ────────────────────────────────────────────────────
-
-// ── #378 MusicBrainz & Cover Art Archive ─────────────────────────────────────────────────────────
-
-// ── #385 Bandcamp (`bandcamp_html`) ──────────────────────────────────────────────────────────────
-
-// ── #386 Genius, AZLyrics, Musixmatch & SongMeanings (`genius_lyrics_html`) ──────────────────────

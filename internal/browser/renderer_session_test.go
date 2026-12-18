@@ -538,7 +538,8 @@ func TestRetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testin
 		t.Fatalf("expected Step 2 target Document and post-commit API fetch to receive STEP2_SECRET, got doc=%q api=%q", gotAuth["step2-doc"], gotAuth["step2-postcommit-api"])
 	}
 
-	// Security checks (P2): EVERY pre-commit request from Page A, stale-loader request, JS subdoc, and post-cross-origin-bounce request MUST get ZERO headers!
+	// Security checks: EVERY pre-commit request from Page A, stale-loader request, JS subdoc, and
+	// post-cross-origin-bounce request MUST get ZERO headers!
 	for _, mustBlockID := range []string{
 		"step1-tainting-subdoc",
 		"step2-pre-doc-timer-from-page-a",
@@ -1830,7 +1831,7 @@ func TestLiveChromium100kTallFullPageScreenshotClampedIfInstalled(t *testing.T) 
 
 func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 	t.Parallel()
-	// 1. Finding 1: Queueing > maxSessionNetEntries (512) benign OR tainted requests MUST NEVER wipe taintedNetReqs
+	// 1. Queueing > maxSessionNetEntries (512) benign OR tainted requests MUST NEVER wipe taintedNetReqs
 	//    or allow an earlier 3rd-party-script-initiated request ("net-evil-1") to receive caller Headers or be harvested.
 	t.Run("net_request_flood_never_wipes_taint_and_saturates_closed", func(t *testing.T) {
 		t.Parallel()
@@ -2016,7 +2017,7 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 		}
 	})
 
-	// 2. Finding 2: In-document pushState (`Page.navigatedWithinDocument`) OR `Page.getFrameTree` failure on resume
+	// 2. In-document pushState (`Page.navigatedWithinDocument`) OR `Page.getFrameTree` failure on resume
 	//    MUST block resuming a session with custom Headers and no explicit navigation target.
 	t.Run("pushstate_and_getframetree_error_fail_closed_on_resume", func(t *testing.T) {
 		t.Parallel()
@@ -2146,7 +2147,7 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 		}
 	})
 
-	// 3. Finding 3: Headerless cross-origin 302 redirect (e.g. careers vanity URL -> hosted ATS board) AND resumed
+	// 3. Headerless cross-origin 302 redirect (e.g. careers vanity URL -> hosted ATS board) AND resumed
 	//    headerless cross-origin navigation MUST still harvest legitimate same-origin XHR/Fetch CapturedJSON, while
 	//    still rejecting 3rd-party-script-initiated XHRs!
 	t.Run("headerless_cross_origin_redirect_and_resume_harvest_legitimate_json", func(t *testing.T) {

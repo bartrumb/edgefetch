@@ -21,63 +21,63 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		format           formatFn
 	}{
 		{"apple_podcast_lookup_json", "commerce-social/podcasts-apple-lookup", []string{"default.json", "multi.json"}, FormatMediaVideoJSONDoc},
-		{"rumble_odysee_json", "commerce-social/rumble-odysee", []string{"default.json", "oembed-full.json", "oembed-sparse.json", "claim-search.json", "claim-value.json", "claim-fallthrough.json", "claim-to-oembed.json"}, FormatMediaVideoJSONDoc}, // DSL v2 batch 21
-		{"twitch_kick_json", "commerce-social/twitch-kick", []string{"default.json", "kick-sparse.json", "kick-bio.json", "helix-user.json", "helix-streams.json", "helix-title-only.json", "kick-public.json"}, FormatMediaVideoJSONDoc},               // DSL v2 batch 21
-		{"usitc_hts_json", "public-records/usitc-hts", []string{"default.json", "export-range.json", "export-heading.json", "data-truncated.json", "hts-key.json"}, FormatTradeJSONDoc},                                                                 // DSL v2 batch 21
+		{"rumble_odysee_json", "commerce-social/rumble-odysee", []string{"default.json", "oembed-full.json", "oembed-sparse.json", "claim-search.json", "claim-value.json", "claim-fallthrough.json", "claim-to-oembed.json"}, FormatMediaVideoJSONDoc},
+		{"twitch_kick_json", "commerce-social/twitch-kick", []string{"default.json", "kick-sparse.json", "kick-bio.json", "helix-user.json", "helix-streams.json", "helix-title-only.json", "kick-public.json"}, FormatMediaVideoJSONDoc},
+		{"usitc_hts_json", "public-records/usitc-hts", []string{"default.json", "export-range.json", "export-heading.json", "data-truncated.json", "hts-key.json"}, FormatTradeJSONDoc},
 		{"bgp_asn_ripe_json", "developer/bgp-asn", []string{"default.json", "prefixes.json"}, FormatSecurityIntelJSONDoc},
 		{"coverart_archive_json", "commerce-social/musicbrainz-coverart", []string{"default.json", "multi.json"}, FormatMediaLyricsJSONDoc},
-		{"lastfm_json", "commerce-social/setlist-lastfm", []string{"lastfm-artist.json", "lastfm-track.json", "lastfm-album.json"}, FormatMediaLyricsJSONDoc}, // DSL v2 batch 21
+		{"lastfm_json", "commerce-social/setlist-lastfm", []string{"lastfm-artist.json", "lastfm-track.json", "lastfm-album.json"}, FormatMediaLyricsJSONDoc},
 		{"nsf_awards_json", "research-health/nsf-awards", []string{"default.json", "awards-list.json", "award-single-parts.json"}, FormatScholarlyJSONDoc},
 		{"confluence_public", "developer/confluence-public", []string{"api-v2-page.json", "rest-storage-body.json"}, formatJSONModeForTest},
 		{"puppet_forge_json", "developer/ansible-puppet-forge", []string{"forgeapi-module.json", "forgeapi-sparse.json"}, FormatDevInfraJSONDoc},
 		{"artifact_hub_json", "developer/artifact-hub", []string{"default.json", "api-direct.json"}, FormatDevInfraJSONDoc},
 		{"bundlephobia_json", "developer/bundlephobia-packagephobia", []string{"default.json", "bundlephobia-page-twin.json", "bundlephobia-scoped-large.json"}, FormatDevInfraJSONDoc},
 		{"packagephobia_json", "developer/bundlephobia-packagephobia", []string{"packagephobia-api.json", "packagephobia-publish-only.json"}, FormatDevInfraJSONDoc},
-		// DSL v2 batch 25: both NWIS WaterML JSON and OGC API GeoJSON/collections run on usgs-water's dslV2 routes.
+		// Both NWIS WaterML JSON and OGC API GeoJSON/collections run on usgs-water's dslV2 routes.
 		{"usgs_water_json", "research-health/usgs-water", []string{"default.json", "nwis-site-multi.json", "nwis-truncated.json", "ogc-features.json", "ogc-collections.json", "ogc-single-collection.json"}, FormatScienceJSONDoc},
-		// P5: only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
-		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json", "appreviews.json", "appreviews-summary-only.json", "news.json"}, FormatMediaLyricsJSONDoc}, // + DSL v2 batch 21
+		// Only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
+		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json", "appreviews.json", "appreviews-summary-only.json", "news.json"}, FormatMediaLyricsJSONDoc},
 		// P9 version ordering / pagination.totalOnly: each mode dispatches to the adapter's dslV2 route for its API host.
 		{"anaconda_json", "developer/lang-registry-pack", []string{"anaconda-api.json", "anaconda-page.json", "anaconda-prerelease-only.json", "anaconda-no-versions.json"}, FormatDevJSONDoc},
 		{"winget_json", "developer/os-package-pack", []string{"winget-api.json", "winget-run-prerelease-only.json", "winget-version-field.json"}, FormatDevJSONDoc},
 		{"mcp_registry_json", "developer/mcp-registry", []string{"default.json", "servers-many.json", "server-envelope.json"}, FormatDevJSONDoc},
 		{"smithery_registry_json", "developer/mcp-directories", []string{"default.json", "servers-list.json", "server-detail.json"}, FormatDevJSONDoc},
-		// DSL v2 batch 16: `formatDate` layout table (epoch auto-detect, range window); both AUR routes share one spec.
+		// `formatDate` layout table (epoch auto-detect, range window); both AUR routes share one spec.
 		{"aur_json", "developer/os-package-pack", []string{"aur-info-multi.json", "aur-info-single.json"}, FormatDevJSONDoc},
-		// DSL v2 batch 23: the three libraries-io twin routes share one spec (search rows or a package page).
+		// The three libraries-io twin routes share one spec (search rows or a package page).
 		{"libraries_io_json", "developer/libraries-io", []string{"default.json", "api-search.json", "npm-scoped.json", "pypi-pep440.json", "cargo-versions.json", "hex-ties.json", "search-many.json"}, FormatDevJSONDoc},
-		// DSL v2 batch 17: both ORCID twin routes (pub.orcid.org record/person and orcid.org) share one spec.
+		// Both ORCID twin routes (pub.orcid.org record/person and orcid.org) share one spec.
 		{"orcid_json", "research-health/orcid", []string{"record-rich.json", "record-given-family.json", "person-root.json", "id-only.json"}, FormatScholarlyJSONDoc},
-		// DSL v2 batch 17: the api.spotify.com route (the oEmbed route was already dslV2).
+		// The api.spotify.com route (the oEmbed route was already dslV2).
 		{"spotify_api_json", "commerce-social/spotify-web-api", []string{"api-track.json", "api-show.json", "api-episode.json"}, FormatMediaLyricsJSONDoc},
-		// DSL v2 batch 20: the five Discogs twin routes inherit one shared spec (P35).
+		// The five Discogs twin routes inherit one shared spec.
 		{"discogs_json", "commerce-social/discogs", []string{"default.json", "api-database-search.json", "api-label.json", "www-artist.json", "www-label.json", "www-master.json"}, FormatMediaLyricsJSONDoc},
 		{"open_icecat_json", "commerce-social/open-icecat", []string{"default.json", "api-gtin-rich.json", "api-icecat-id-minimal.json", "api-titled-short-desc.json"}, FormatGTINIdentityJSONDoc},
-		// DSL v2 batch 18: the WebLink DocView route (the folder listing stays on Go). Its links read the vdir / repo
-		// route params, so the mode runs through the resolved twin.
+		// The WebLink DocView route (the folder listing stays on Go). Its links read the vdir / repo route params, so
+		// the mode runs through the resolved twin.
 		{"laserfiche_doc_json", "public-records/laserfiche-weblink", []string{"doc-rich.json", "doc-minimal.json", "doc-string-ids.json"}, legacyJSONModeViaTwinForTest},
 		// The Opendatasoft records route; its title reads the datasetId route param.
 		{"opendatasoft_records_json", "public-records/opendatasoft", []string{"records-ordered.json", "records-many.json", "records-empty.json", "records-geo-only.json"}, legacyJSONModeViaTwinForTest},
 		// The three Typeform form-definition twin routes (one spec, no route params); typeform_html's rendererData
 		// path calls the same spec.
 		{"typeform_json", "commerce-social/public-forms", []string{"default.json", "twin-www-many-fields.json", "twin-api-titleless-fields.json", "twin-api-no-fields.json"}, FormatSportsMiscJSONDoc},
-		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one spec; the platform twin's
-		// `json:headless_cms_doc` format mode runs through the same name.
+		// The six headless-cms-delivery twin routes share one spec; the platform twin's `json:headless_cms_doc`
+		// format mode runs through the same name.
 		{"headless_cms_doc", "developer/headless-cms-delivery", []string{"contentful-entry.json", "contentful-slug-title.json", "storyblok-story.json", "builder-entry.json", "prismic-doc.json", "sanity-array.json", "strapi-v4.json", "strapi-v5.json"}, formatJSONModeForTest},
-		// DSL v2 batch 20: the five research-repo-pack twin routes inherit one shared spec (P35); Zenodo and Dryad
-		// are detected by URL or payload keys, so the mode runs with the fixture's request URL.
+		// The five research-repo-pack twin routes inherit one shared spec; Zenodo and Dryad are detected by URL or
+		// payload keys, so the mode runs with the fixture's request URL.
 		{"research_repo_pack_json", "research-health/research-repo-pack", []string{"default.json", "zenodo-record.json", "zenodo-by-recid.json", "dryad-dataset.json", "dryad-by-keys.json", "osf-node.json", "osf-fallback-url.json", "figshare-fallbacks.json"}, FormatScholarlyJSONDoc},
-		// DSL v2 batch 20: the four ncaa-espn twin routes inherit one shared spec (P35).
+		// The four ncaa-espn twin routes inherit one shared spec.
 		{"ncaa_espn_json", "commerce-social/ncaa-espn", []string{"scoreboard.json", "scoreboard-many.json", "standings.json", "standings-no-teams.json", "core-league.json", "core-team.json", "ncaa-cas-entity.json"}, FormatFinraESPNJSONDoc},
-		// DSL v2 batch 20: the four regulations-gov twin routes share one spec (wave2c law jsonMode).
+		// The four regulations-gov twin routes share one spec (law jsonMode).
 		{"regulations_gov_json", "public-records/regulations-gov", []string{"default.json", "docket-single.json", "comment-single.json", "api-document-scalars.json", "api-list.json", "api-list-many.json", "api-list-empty.json"}, legacyJSONModeViaTwinForTest},
-		// DSL v2 batch 21: the nine congress-gov twin routes inherit one shared spec (P35, wave2c law jsonMode).
+		// The nine congress-gov twin routes inherit one shared spec (P35, law jsonMode).
 		{"congress_gov_json", "public-records/congress-gov", []string{"default.json", "bill-senate-fallbacks.json", "bills-list.json", "bills-empty.json", "amendment.json", "member.json", "nomination.json", "committee.json", "summaries.json"}, legacyJSONModeViaTwinForTest},
-		// DSL v2 batch 21: the three courtlistener twin routes (REST v4, opinion and docket pages) share one spec.
+		// The three courtlistener twin routes (REST v4, opinion and docket pages) share one spec.
 		{"courtlistener_v4_json", "public-records/courtlistener", []string{"default.json", "api-court.json", "cluster-citations.json", "docket.json", "opinion-html.json", "opinion-plain.json", "person.json", "search-list.json", "search-empty.json"}, legacyJSONModeViaTwinForTest},
-		// DSL v2 batch 20: the four small-search twin routes (Nosto, Findify, Searchanise, Doofinder) share one spec.
+		// The four small-search twin routes (Nosto, Findify, Searchanise, Doofinder) share one spec.
 		{"small_search", "commerce-social/small-search", []string{"default.json", "nosto-search.json", "nosto-data-products.json", "nosto-empty-query.json", "findify-search.json", "searchanise-no-query.json", "doofinder-search.json", "doofinder-v6-many.json"}, formatJSONModeForTest},
-		// DSL v2 batch 22: the three bike-index twin routes share one spec.
+		// The three bike-index twin routes share one spec.
 		{"bike_index_json", "public-records/bike-index", []string{"default.json", "api-bike.json", "search.json", "search-empty.json", "search-many.json"}, formatJSONModeForTest},
 		{"igdb_json", "commerce-social/igdb", []string{"default.json", "api-games-multi.json", "api-single-kept.json", "api-object.json", "api-many.json"}, FormatMediaLyricsJSONDoc},
 		{"setlist_fm_json", "commerce-social/setlist-lastfm", []string{"setlist-single.json", "setlist-many-songs.json", "setlist-search.json"}, FormatMediaLyricsJSONDoc},
@@ -87,7 +87,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cms_data_json", "research-health/cms-data", []string{"default.json", "dataset-page.json", "datastore-query.json", "data-api-rows.json"}, FormatHealthTransportJSONDoc},
 		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatGovJSONDoc},
 		{"coursedog_json", "public-records/coursedog", []string{"courses-list.json", "root-array.json", "self-object.json", "single-course.json"}, FormatEduJSONDoc},
-		// DSL v2 batch 2 (research-health)
+		// Research and health.
 		{"usda_nass_json", "research-health/usda-nass-fdc", []string{"nass-quickstats.json", "nass-no-commodity.json"}, econFormatJSONDoc},
 		{"dailymed_list_json", "research-health/dailymed", []string{"spls-list.json", "drugnames.json"}, FormatHealthTransportJSONDoc},
 		{"medlineplus_connect_json", "research-health/medlineplus", []string{"connect-json.json", "connect-single.json"}, FormatHealthTransportJSONDoc},
@@ -115,7 +115,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"powerreviews_reviews", "commerce-social/powerreviews", []string{"default.json", "reviews-shape.json", "slug-title.json"}, formatJSONModeForTest},
 		{"yotpo_reviews", "commerce-social/yotpo", []string{"default.json", "reviews-shape.json"}, formatJSONModeForTest},
 		{"okendo_reviews", "commerce-social/okendo", []string{"aggregate.json", "default.json", "store-reviews.json"}, formatJSONModeForTest},
-		// DSL v2 batch 2 (security intel)
+		// Security intelligence.
 		{"first_epss_json", "developer/first-epss", []string{"default.json", "multi.json"}, FormatSecurityIntelJSONDoc},
 		{"cisa_kev_json", "developer/cisa-kev", []string{"default.json", "cve-filter.json"}, FormatSecurityIntelJSONDoc},
 		{"cert_transparency_json", "developer/certificate-transparency", []string{"default.json", "crt-sh.json"}, FormatSecurityIntelJSONDoc},
@@ -130,13 +130,13 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"dblp_xml", "research-health/dblp", []string{"rec-inproceedings-xml.json", "rec-multi-xml.json"}, func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatScholarlyTextDoc(mode, string(raw), params, origURL)
 		}},
-		// DSL v2 batch 3: wave2c IP / archives twins (every route of the adapter now runs its dslV2 spec).
+		// IP / archives twins (every route of the adapter now runs its dslV2 spec).
 		{"uspto_tsdr_json", "public-records/uspto-tsdr", []string{"default.json", "multi.json", "serial-only.json", "statusview-invalid-serial.json"}, FormatIpArchivesJSONDoc},
 		{"national_archives_json", "public-records/national-archives", []string{"api-default.json", "api-search-multi.json", "api-single-no-title.json", "direct-record.json"}, FormatIpArchivesJSONDoc},
 		{"dpla_json", "public-records/dpla", []string{"default.json", "item-page-item-object.json", "multi.json"}, FormatIpArchivesJSONDoc},
 		{"uspto_patentsview_json", "public-records/uspto-patentsview", []string{"patentsview-api-single.json", "patentsview-api-multi.json", "default.json", "patents-page-multi-application.json"}, FormatIpArchivesJSONDoc},
 		{"smithsonian_open_access_json", "public-records/smithsonian-open-access", []string{"content.json", "object-page-default.json", "multi.json"}, FormatIpArchivesJSONDoc},
-		// DSL v2 batch 5 (RECLASSIFY batch 2, rest): wave3 dev-infra and regulators twins.
+		// dev-infra and regulators twins.
 		{"gerrit_json", "developer/gerrit", []string{"default.json", "changes-list.json", "change-detail-sparse.json"}, textModeForTest(FormatDevInfraTextDoc)},
 		{"wordpress_plugin_json", "developer/wordpress-org-plugins", []string{"plugin-info-api.json", "plugin-info-short.json"}, FormatDevInfraJSONDoc},
 		{"endoflife_json", "developer/endoflife-date", []string{"default.json", "api-v1-product.json", "api-product-json.json"}, FormatDevInfraJSONDoc},
@@ -144,7 +144,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"carrier_tracking_json", "commerce-social/carrier-tracking-official", []string{"default.json", "ups-track.json", "fedex-track.json", "usps-no-events.json"}, FormatRegulatorsHealthJSONDoc},
 		{"gao_rss_xml", "public-records/gao-reports", []string{"rss-feed.json"}, textModeForTest(FormatRegulatorsHealthTextDoc)},
 		{"cbo_rss_xml", "public-records/cbo", []string{"default.json", "atom-feed.json"}, textModeForTest(FormatRegulatorsHealthTextDoc)},
-		// DSL v2 batch 6 (RECLASSIFY batch 3): wave2c money / elections / contracts twins.
+		// money / elections / contracts twins.
 		{"fec_json", "public-records/fec", []string{"default.json", "committee.json", "api-candidates-search.json", "api-candidate-district.json", "api-canonical.json"}, FormatMoneyJSONDoc},
 		{"senate_lda_json", "public-records/senate-lda", []string{"default.json", "filing-registrant-only.json", "api-filings-list.json", "api-filing-detail.json"}, FormatMoneyJSONDoc},
 		{"sam_gov_json", "public-records/sam-gov", []string{"api-opportunities.json", "api-prod-opportunities.json", "api-entity-information.json", "api-prod-entity-information.json"}, FormatMoneyJSONDoc},
@@ -167,13 +167,13 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		}},
 		{"shopify_filter_apps_json", "commerce-social/shopify-filter-apps", []string{"default.json", "globo-filters.json"}, FormatStoreAddonsJSONDoc},
 		{"rebuy_searchanise_json", "commerce-social/rebuy-searchanise", []string{"default.json", "rebuy-data.json", "rebuy-products.json"}, FormatStoreAddonsJSONDoc},
-		// DSL v2 batch 7 (RECLASSIFY batch 4): wave3 local-government JSON twins.
+		// local-government JSON twins.
 		{"civicclerk_json", "public-records/civicclerk", []string{"api-event-single.json", "api-events-capped.json", "api-events-list.json"}, FormatGovJSONDoc},
 		{"tyler_energov_json", "public-records/tyler-energov", []string{"api-entities.json", "api-result-entities.json", "api-result-single.json", "api-results.json", "api-single-object.json"}, FormatGovJSONDoc},
 		{"arcgis_hub_json", "public-records/arcgis-hub", []string{"default.json", "search-geojson-capped.json", "search-geojson-multi.json", "v3-dataset-single.json", "v3-datasets-list.json"}, FormatGovJSONDoc},
 		{"junar_tyler_json", "public-records/junar-tyler-data", []string{"catalog-results.json", "catalog-single-result.json", "datastream-guid-only.json", "datastream-single.json"}, FormatGovJSONDoc},
-		// DSL v2 batch 8: wave2d / wave3 jobs twins (PRIMITIVES-RFC P19-P22). Modes whose specs read route params
-		// (cluster, slug, host, jobId) run through the resolved twin, as the runtime does.
+		// jobs twins (PRIMITIVES-RFC P19-P22). Modes whose specs read route params (cluster, slug, host, jobId) run
+		// through the resolved twin, as the runtime does.
 		{"paycom_json", "jobs/midmarket-career-portals", []string{"paycom-com-root-array.json", "paycom-net-envelope.json"}, FormatJobsJSONDoc},
 		{"adp_wfn_json", "jobs/midmarket-career-portals", []string{"default.json", "adp-address-location.json"}, FormatJobsJSONDoc},
 		{"eightfold_job_json", "jobs/enterprise-ats-full", []string{"default.json", "eightfold-job-api-flat.json", "eightfold-job-page-envelope.json"}, legacyJSONModeViaTwinForTest},
@@ -183,20 +183,20 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"staffing_ats_json", "jobs/staffing-ats-pack", []string{"ceipal-root-array.json", "crelate-api.json", "jobdiva-nested.json"}, FormatJobsPublicJSONDoc},
 		{"manatal_jobs_json", "jobs/smb-ats-full", []string{"default.json", "manatal-board-no-org.json", "manatal-board-slug.json", "manatal-detail.json"}, legacyJSONModeViaTwinForTest},
 		{"smb_ats_json", "jobs/smb-ats-full", []string{"freshteam-json.json", "zoho-json.json"}, FormatJobsPublicJSONDoc},
-		// DSL v2 batch 24: transitland REST API route (first dslV2 route of transitland-gtfs).
+		// transitland REST API route (first dslV2 route of transitland-gtfs).
 		{"transitland_json", "public-records/transitland-gtfs", []string{"api-routes.json", "api-stops-single.json", "api-feeds-many.json", "api-agencies.json", "api-feed-versions.json", "api-operators.json"}, FormatHealthTransportJSONDoc},
-		// DSL v2 batch 25: urlSlugTitle, formatDate communityPassThrough, unnest.keepParent, preferWhere when/fallbackFirst.
+		// urlSlugTitle, formatDate communityPassThrough, unnest.keepParent, preferWhere when/fallbackFirst.
 		{"khoros_message", "developer/khoros-lithium", []string{"api-message-detail.json", "messages-list.json"}, formatJSONModeForTest},
 		{"townnews_blox_json", "commerce-social/townnews-blox", []string{"twin-article.json", "twin-assets-list.json"}, formatJSONModeForTest},
 		{"fediverse_pack_json", "commerce-social/fediverse-pack", []string{"default.json", "api-notes-renote.json", "activitypub-thread.json"}, legacyJSONModeViaTwinForTest},
 		{"fmcsa_safer_json", "public-records/fmcsa-safer", []string{"default.json", "api-carriers-list.json", "api-direct-carrier.json"}, FormatHealthTransportJSONDoc},
 		{"nppes_npi_json", "research-health/nppes-npi", []string{"default.json", "api-providers-multi.json"}, FormatHealthTransportJSONDoc},
-		// DSL v2 batch 26: sort (`semverCore`, `order`, `paths`, `when`, `pattern`, `plainMaxChars`), `reverse`, `pinFirst`.
+		// sort (`semverCore`, `order`, `paths`, `when`, `pattern`, `plainMaxChars`), `reverse`, `pinFirst`.
 		{"deps_dev_json", "developer/deps-dev", []string{"default.json", "version-detail.json", "npm-scoped-fallback-stable.json", "pypi-only-prerelease.json", "cargo-all-deprecated.json"}, FormatDevJSONDoc},
 		{"snapcraft_json", "developer/os-package-pack", []string{"snapcraft-api-channels.json", "snapcraft-no-channels.json"}, FormatDevJSONDoc},
 		{"chocolatey_xml", "developer/os-package-pack", []string{"chocolatey-odata-feed.json", "chocolatey-single-entry-no-id.json"}, textModeForTest(FormatDevTextDoc)},
 		{"repology_json", "developer/repology", []string{"default.json", "api-status-ranks-and-cap.json"}, FormatDevJSONDoc},
-		// DSL v2 batch 27: wave2d RSS/Atom XML tree feeds, Kaggle API v1 JSON, Medium anti-XSSI JSON, and Ghost Content API JSON.
+		// RSS/Atom XML tree feeds, Kaggle API v1 JSON, Medium anti-XSSI JSON, and Ghost Content API JSON.
 		{"edge_cloud_changelog_xml", "developer/edge-cloud-changelogs", []string{"default.json", "cloudflare-changelog-upgrade.json", "vercel-atom.json", "vercel-changelog-upgrade.json", "netlify-feed.json", "netlify-changelog-upgrade.json"}, textModeForTest(FormatDevTextDoc)},
 		{"kaggle_json", "developer/kaggle", []string{"default.json", "datasets-list.json", "dataset-page-upgrade.json"}, FormatDevJSONDoc},
 		{"newsletter_ghost_json", "commerce-social/newsletter-archives", []string{"ghost-api-single.json", "ghost-api-list.json"}, FormatMediaVideoJSONDoc},
@@ -206,12 +206,12 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"medium_json", "commerce-social/medium", []string{"default.json", "post-shortlink-xssi.json", "article-slug-xssi.json"}, FormatMediaVideoJSONDoc},
 		{"medium_xssi_json", "commerce-social/medium", []string{"default.json", "post-shortlink-xssi.json", "article-slug-xssi.json"}, textModeForTest(FormatMediaVideoTextDoc)},
 		{"medium_rss_xml", "commerce-social/medium", []string{"feed-rss.json"}, textModeForTest(FormatMediaVideoTextDoc)},
-		// DSL v2 batch 28: SectionSpec.limitVar (statuspage_v2, status_page_pack) + stamped_loox_junip_reviews + vanilla_forums.
+		// SectionSpec.limitVar (statuspage_v2, status_page_pack) + stamped_loox_junip_reviews + vanilla_forums.
 		{"statuspage_v2", "developer/atlassian-statuspage", []string{"summary-active-resolved.json", "summary-budget-cap.json"}, formatJSONModeForTest},
 		{"status_page_pack", "developer/status-page-pack", []string{"default.json", "betterstack-index.json", "cachet-incidents.json", "cachet-status.json", "instatus-summary.json", "statusio-status.json"}, formatJSONModeForTest},
 		{"stamped_loox_junip_reviews", "commerce-social/stamped-loox-junip", []string{"default.json", "junip-display-settings.json", "junip-product-reviews.json", "junip-product-summary.json", "loox-bottomline.json", "loox-product-reviews.json"}, formatJSONModeForTest},
 		{"vanilla_forums", "commerce-social/vanilla-forums", []string{"default.json", "discussion-direct-md.json", "discussions-list.json"}, formatJSONModeForTest},
-		// DSL v2 batch 29: Wave 2A/2B/2D pure-data twin migrations (zero new primitives).
+		// Other JSON twins.
 		{"changelog_roadmap_json", "developer/changelog-roadmap-pack", []string{"changelog-releases.json", "updates-root-array.json"}, formatJSONModeForTest},
 		{"dealer_locator_pack", "commerce-social/dealer-locator-pack", []string{"default.json", "metalocator-root-array.json", "storepoint-data-locations.json"}, formatJSONModeForTest},
 		{"trailforks_api_json", "commerce-social/trailforks-mtb-project", []string{"api-trail-return-envelope.json", "api-trails-list.json", "default.json"}, formatJSONModeForTest},
@@ -221,7 +221,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"google_places_json", "commerce-social/google-places", []string{"default.json", "places-search-text.json"}, FormatLocalJSONDoc},
 		{"foursquare_places_json", "commerce-social/foursquare-places", []string{"default.json", "place-detail.json", "place-tips-array.json"}, FormatLocalJSONDoc},
 		{"yelp_fusion_json", "commerce-social/yelp-fusion", []string{"business-detail.json", "business-reviews.json", "default.json"}, FormatLocalJSONDoc},
-		// DSL v2 batch 30: Wave 2D & Wave 2C JSON twins (zero new primitives; 6 more adapters 100% pure-data).
+		// JSON twins.
 		{"ticketmaster_json", "commerce-social/ticketmaster-discovery", []string{"attractions-list.json", "default.json", "event-single.json", "venues-list.json"}, FormatLocalJSONDoc},
 		{"hud_user_json", "public-records/hud-fhfa", []string{"hud-fmr-basicdata.json", "hud-fmr-single.json", "hud-states.json"}, FormatLocalJSONDoc},
 		{"fhfa_hpi_json", "public-records/hud-fhfa", []string{"fhfa-hpi-json.json"}, FormatLocalJSONDoc},
@@ -232,7 +232,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"fueleconomy_json", "public-records/epa-fueleconomy", []string{"default.json", "menu-array.json", "menu-single.json"}, FormatHealthTransportJSONDoc},
 		{"noaa_tides_json", "research-health/noaa-tides-currents", []string{"datagetter-predictions.json", "default.json", "mdapi-station.json", "stationhome-stations.json"}, FormatScienceJSONDoc},
 		{"nps_json", "public-records/nps", []string{"api-parks-multi.json", "default.json"}, FormatScienceJSONDoc},
-		// DSL v2 batch 31: Wave 2C & Wave 3 JSON twins (zero new primitives; 9 more adapters 100% pure-data).
+		// Other JSON twins.
 		{"epa_envirofacts_json", "research-health/epa-envirofacts-echo", []string{"default.json", "echo-facilities.json", "echo-facility-info.json", "enviro-efservice.json"}, FormatScienceJSONDoc},
 		{"fema_openfema_json", "public-records/fema-openfema", []string{"default.json", "generic-dataset.json"}, FormatScienceJSONDoc},
 		{"ridb_json", "public-records/recreation-gov-ridb", []string{"api-facilities-list.json", "default.json"}, FormatScienceJSONDoc},
@@ -243,7 +243,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"youtube_data_api_json", "commerce-social/youtube-data-api", []string{"channel-single.json", "default.json", "search-multi.json"}, FormatSocialCreatorJSONDoc},
 		{"tumblr_api_json", "commerce-social/tumblr", []string{"api-blog-posts.json", "api-single-npf.json"}, FormatSocialCreatorJSONDoc},
 		{"beehiiv_api_json", "commerce-social/substack-notes-beehiiv", []string{"beehiiv-post.json", "beehiiv-posts.json"}, FormatSocialCreatorJSONDoc},
-		// DSL v2 batch 32: Wave 2D retail JSON + Google Shopping XML, Socrata (BTS/CDC), EIA, Opendatasoft dataset, and Wave 3 trade twins (zero new primitives; 10 more adapters 100% pure-data).
+		// retail JSON + Google Shopping XML, Socrata (BTS/CDC), EIA, Opendatasoft dataset, and trade twins.
 		{"google_shopping_feed_xml", "commerce-social/google-shopping-feed", []string{"atom-feed-sale.json", "default.json"}, textModeForTest(FormatRetailTextDoc)},
 		{"bestbuy_json", "commerce-social/bestbuy", []string{"api-products-list.json", "default.json", "simple-envelope.json"}, FormatRetailJSONDoc},
 		{"walmart_json", "commerce-social/walmart", []string{"api-items-list.json", "default.json"}, FormatRetailJSONDoc},
@@ -256,7 +256,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"opendatasoft_dataset_json", "public-records/opendatasoft", []string{"api-dataset-direct.json", "catalog-datasets-list.json", "default.json"}, FormatCivicPlatformJSONDoc},
 		{"cbp_cross_json", "public-records/cbp-cross-rulings", []string{"default.json", "root-array.json", "search-rulings-list.json"}, FormatTradeJSONDoc},
 		{"trade_gov_csl_json", "public-records/trade-gov-csl", []string{"default.json", "search-by-name-multi.json"}, FormatTradeJSONDoc},
-		// DSL v2 batch 33: Wave 3 regulators, media, social, scholarly & GTIN JSON twins (20 twin routes across 10 adapters).
+		// regulators, media, social, scholarly & GTIN JSON twins.
 		{"dol_enforcement_json", "public-records/dol-enforcement", []string{"default.json", "osha-multi-penalties.json", "root-array.json"}, FormatRegulatorsJSONDoc},
 		{"tmdb_json", "commerce-social/tmdb", []string{"api-search-results.json", "api-tv-collection-parts.json", "default.json"}, FormatMediaLyricsJSONDoc},
 		{"farcaster_hub_json", "commerce-social/farcaster-hub", []string{"default.json", "hubble-single-cast.json", "neynar-casts-multi.json"}, FormatSocialCreatorJSONDoc},
@@ -268,7 +268,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"gs1_us_json", "commerce-social/gs1-us-datahub", []string{"company-only.json", "default.json", "gtins-multi-list.json"}, FormatGTINIdentityJSONDoc},
 		{"upcitemdb_json", "commerce-social/upcitemdb-barcodelookup", []string{"default.json", "upcitemdb-v1-single-bound.json"}, FormatGTINIdentityJSONDoc},
 		{"barcodelookup_json", "commerce-social/upcitemdb-barcodelookup", []string{"barcodelookup-products.json"}, FormatGTINIdentityJSONDoc},
-		// DSL v2 batch 34: Wave 3 regulators, health, scholarly, GTIN, media, security & developer JSON twins (20 twin routes across 12 adapters).
+		// regulators, health, scholarly, GTIN, media, security & developer JSON twins.
 		{"fcc_uls_json", "public-records/fcc-uls", []string{"catalog-v1.json", "default.json", "license-view.json", "multi.json", "plain-fields.json", "view-metadata.json"}, FormatRegulatorsJSONDoc},
 		{"medicaid_nadac_json", "research-health/medicaid-nadac", []string{"api-datastore-nadac.json", "api-datastore.json", "api-metastore.json", "default.json"}, FormatRegulatorsHealthJSONDoc},
 		{"sba_dkan_json", "finance/sba-dsbs-loans", []string{"api-datastore.json", "default.json"}, FormatRegulatorsHealthJSONDoc},
@@ -281,7 +281,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"podcast_index_json", "commerce-social/podcast-index", []string{"default.json", "episodes-list.json", "podcast-page-twin.json"}, FormatMediaLyricsJSONDoc},
 		{"cve_org_json", "developer/cve-org", []string{"default.json"}, FormatSecurityIntelJSONDoc},
 		{"bosch_ebike_error_code_json", "developer/bosch-ebike-help", []string{"default.json"}, FormatBoschEbikeErrorCodeJSONDoc},
-		// DSL v2 batch 35: delimited CSV/RDB, Atom/SPL XML, and JSON twins (21 twin routes across 12 adapters).
+		// Delimited CSV/RDB, Atom/SPL XML, and JSON twins.
 		{"ifixit_json", "developer/ifixit", []string{"default.json", "wiki-category.json"}, FormatCyclingComponentsJSONDoc},
 		{"threads_api_json", "commerce-social/threads-api", []string{"default.json", "threads-list.json", "threads-post.json"}, FormatSocialCreatorJSONDoc},
 		{"lemmy_json", "commerce-social/lemmy", []string{"api-community.json", "api-post.json", "comments-list.json", "community-view.json", "default.json"}, FormatCommunityJSONDoc},
@@ -294,7 +294,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"fhfa_hpi_csv", "public-records/hud-fhfa", []string{"default.json", "fhfa-hpi-master-csv.json"}, textModeForTest(FormatLocalTextDoc)},
 		{"fpds_atom_xml", "public-records/fpds-sam-contract-awards", []string{"default.json", "multi-entry.json", "search-do-q.json", "search-do-s.json"}, textModeForTest(FormatMoneyTextDoc)},
 		{"dailymed_spl_xml", "research-health/dailymed", []string{"default.json", "spl-direct-xml.json"}, textModeForTest(FormatHealthTransportTextDoc)},
-		// DSL v2 batch 36: tupleRows, parseJsonFields, raw TSV delimited options, autoColumns.labelField/keepEmptyValues, and recordTypes objects/steps (22 twin routes across 11 adapters).
+		// tupleRows, parseJsonFields, raw TSV delimited options, autoColumns.labelField/keepEmptyValues, and
+		// recordTypes objects/steps.
 		{"dkan_metastore_json", "public-records/dkan", []string{"dataset-page.json", "metastore-items.json"}, FormatCivicPlatformJSONDoc},
 		{"dkan_datastore_json", "public-records/dkan", []string{"default.json"}, legacyJSONModeViaTwinForTest},
 		{"laserfiche_folder_json", "public-records/laserfiche-weblink", []string{"default.json"}, legacyJSONModeViaTwinForTest},
@@ -308,8 +309,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"hathitrust_json", "public-records/hathitrust", []string{"default.json", "record-page.json"}, FormatIpArchivesJSONDoc},
 		{"runsignup_json", "commerce-social/runsignup", []string{"default.json", "races-list.json"}, FormatCommunityJSONDoc},
 		{"bikereg_json", "commerce-social/bikereg-usacycling", []string{"default.json"}, FormatCommunityJSONDoc},
-		// DSL v2 batch 37: html_document cleanPreset, treeText, map recordTypes, stopWhere/includeParent/keepLast,
-		// XML ancestorFields, and delimited preamble headers (23 twin routes across 14 adapters).
+		// html_document cleanPreset, treeText, map recordTypes, stopWhere/includeParent/keepLast, XML ancestorFields,
+		// and delimited preamble headers.
 		{"html_document", "public-records/eur-lex", []string{"default.json"}, legacyTextModeViaTwinForTest},
 		{"html_document", "developer/ietf-rfc", []string{"default.json"}, legacyTextModeViaTwinForTest},
 		{"html_document", "public-records/us-cfr-govinfo", []string{"default.json"}, legacyTextModeViaTwinForTest},
@@ -362,7 +363,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		mode, adapterDir string
 		fixtures         []string
 	}{
-		// DSL v2 batch 4 (RECLASSIFY batch 2): wave3 regulators / health and dev-infra doc pages.
+		// regulators / health and dev-infra doc pages.
 		{"gao_reports_html", "public-records/gao-reports", []string{"default.json"}},
 		{"cbo_html", "public-records/cbo", []string{"publication-html.json"}},
 		{"everycrs_html", "public-records/everycrsreport", []string{"report-html.json"}},
@@ -378,9 +379,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"artifact_hub_html", "developer/artifact-hub", []string{"docs-page-html.json"}},
 		{"bitbucket_html", "developer/bitbucket-cloud", []string{"repo-page-html.json"}},
 		{"sourceforge_launchpad_html", "developer/sourceforge-launchpad", []string{"sourceforge-project-html.json", "launchpad-project-html.json"}},
-		// DSL v2 batch 5: `__NEXT_DATA__` initialResult through the bundlephobia spec, else title + meta description.
+		// `__NEXT_DATA__` initialResult through the bundlephobia spec, else title + meta description.
 		{"bundle_packagephobia_html", "developer/bundlephobia-packagephobia", []string{"bundlephobia-page-html.json", "packagephobia-page-html.json"}},
-		// DSL v2 batch 7 (RECLASSIFY batch 4): wave3 local-government pages.
+		// local-government pages.
 		{"boarddocs_html", "public-records/boarddocs", []string{"agenda-many-items.json", "body-only.json", "default.json"}},
 		{"civicclerk_html", "public-records/civicclerk", []string{"html-portal-page.json"}},
 		{"primegov_html", "public-records/primegov", []string{"html-meeting.json", "html-table-archive.json"}},
@@ -388,8 +389,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"accela_html", "public-records/accela-citizen-access", []string{"default.json", "permit-number-only.json", "permit-type-only.json"}},
 		{"tyler_energov_html", "public-records/tyler-energov", []string{"default.json", "html-case-detail-title-fallback.json", "html-main-fallback.json"}},
 		{"arcgis_hub_html", "public-records/arcgis-hub", []string{"html-catalog-titletag.json", "html-dataset-jsonld.json", "html-main-ogtitle.json"}},
-		// DSL v2 batch 9 (PRIMITIVES-RFC P23-P24): the wave2c generic gov / portal HTML fallbacks. These names are
-		// dispatched by the wave2c family runners (genericHTMLModeRunner), not the external mode registry.
+		// PRIMITIVES-RFC P23-P24: the generic gov / portal HTML fallbacks. These names are dispatched by the family
+		// runners (genericHTMLModeRunner), not the external mode registry.
 		{"airnow_html", "research-health/airnow", []string{"html-page.json"}},
 		{"noaa_ncei_html", "research-health/noaa-ncei-cdo", []string{"html-page.json"}},
 		{"noaa_tides_html", "research-health/noaa-tides-currents", []string{"html-page.json"}},
@@ -413,7 +414,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cfpb_complaints_html", "finance/cfpb-complaints", []string{"html-page.json"}},
 		{"ncua_html", "finance/ncua-credit-unions", []string{"default.json"}},
 		{"propublica_nonprofit_html", "public-records/propublica-nonprofits", []string{"html-page.json"}},
-		// DSL v2 batch 10: the wave2c econ generic gov HTML fallback (econRunHTMLResult dispatches them).
+		// The econ generic gov HTML fallback (econRunHTMLResult dispatches them).
 		{"bls_html", "public-records/bls", []string{"html-page.json"}},
 		{"bea_html", "finance/bea", []string{"html-page.json"}},
 		{"eia_html", "public-records/eia", []string{"html-page.json"}},
@@ -421,11 +422,11 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usda_fdc_html", "research-health/usda-nass-fdc", []string{"html-page.json"}},
 		{"college_scorecard_html", "public-records/college-scorecard", []string{"html-page.json"}},
 		{"nces_ipeds_html", "public-records/nces-ipeds", []string{"html-page.json"}},
-		// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30): dispatched by JobsRunHTML after its structural preamble.
+		// PRIMITIVES-RFC P25-P30: dispatched by JobsRunHTML after its structural preamble.
 		{"usajobs_html", "jobs/usajobs", []string{"html-duties-view.json", "html-jobposting-graph.json", "html-jobposting-itemlist.json", "html-jobposting-ld.json", "html-jsonld-generic-cards.json", "html-search-cards.json"}},
-		// DSL v2 batch 12 (PRIMITIVES-RFC P31-P34): dispatched by JobsRunHTML after its structural preamble.
+		// PRIMITIVES-RFC P31-P34: dispatched by JobsRunHTML after its structural preamble.
 		{"enterprise_ats_full_html", "jobs/enterprise-ats-full", []string{"html-avature-board-brand.json", "html-avature-board.json", "html-avature-detail-body.json", "html-avature-detail-candidates.json", "html-avature-jobdetail.json", "html-cornerstone-article.json", "html-cornerstone-generic.json", "html-cornerstone-jsonld-pascal.json", "html-jsonld-posting.json", "html-phenom-ddo-board-many.json", "html-phenom-ddo-board.json", "html-phenom-ddo-detail.json", "html-phenom-ddo-key.json"}},
-		// DSL v2 batch 41: retired wave2c_health_transport (4), wave2c_science (2), wave2d_media_video (14), and wave2d_local (3) HTML modes.
+		// Health, transport, science, media and local pages.
 		{"dailymed_html", "research-health/dailymed", []string{"html-fallback.json"}},
 		{"medlineplus_html", "research-health/medlineplus", []string{"html-fallback.json"}},
 		{"fmcsa_safer_html", "public-records/fmcsa-safer", []string{"html-fallback.json"}},
@@ -449,7 +450,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"ticketmaster_html", "commerce-social/ticketmaster-discovery", []string{"html-fallback.json"}},
 		{"county_assessor_html", "public-records/county-assessor", []string{"default.json", "iasworld-html.json", "qpublic-html.json"}},
 		{"hud_fhfa_html", "public-records/hud-fhfa", []string{"html-fallback.json"}},
-		// DSL v2 batch 42 (final 28 Wave 2D HTML modes: wave2d_dev, wave2d_sports_misc, wave2d_retail, wave2d_jobs)
+		// Developer, sports, retail and job pages.
 		{"deps_dev_html", "developer/deps-dev", []string{"html-fallback.json"}},
 		{"cran_html", "developer/lang-registry-pack", []string{"cran-html.json"}},
 		{"cocoapods_html", "developer/lang-registry-pack", []string{"cocoapods-html.json"}},
@@ -478,7 +479,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"midmarket_career_html", "jobs/midmarket-career-portals", []string{"html-fallback.json"}},
 		{"hourly_smb_ats_html", "jobs/hourly-smb-ats", []string{"default.json"}},
 		{"state_workforce_boards_html", "jobs/state-workforce-boards", []string{"default.json"}},
-		// DSL v2 batch 43 (26 Wave 3 HTML modes retiring scholarly.go, trade.go, and community_platforms.go)
+		// Scholarly, trade and community pages.
 		{"nih_reporter_html", "research-health/nih-reporter", []string{"html-fallback.json"}},
 		{"nsf_awards_html", "research-health/nsf-awards", []string{"html-fallback.json"}},
 		{"biorxiv_medrxiv_html", "research-health/biorxiv-medrxiv", []string{"html-fallback.json"}},
@@ -505,7 +506,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"bikereg_usacycling_html", "commerce-social/bikereg-usacycling", []string{"html-fallback.json", "bikereg-jsonld-html.json"}},
 		{"lemmy_html", "commerce-social/lemmy", []string{"html-fallback.json"}},
 		{"fediverse_pack_html", "commerce-social/fediverse-pack", []string{"html-fallback.json"}},
-		// DSL v2 batch 44: Wave 3 regulators (10), gov (5 remaining), finance (3), and security-intel (8) HTML modes.
+		// Regulator, local government, finance and security pages.
 		{"dol_enforcement_html", "public-records/dol-enforcement", []string{"html-fallback.json"}},
 		{"osha_establishment_html", "public-records/osha-establishment", []string{"default.json"}},
 		{"nlrb_cases_html", "public-records/nlrb-cases", []string{"default.json"}},
@@ -532,7 +533,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"exploit_db_html", "developer/exploit-db", []string{"default.json"}},
 		{"cert_transparency_html", "developer/certificate-transparency", []string{"html-fallback.json"}},
 		{"bgp_he_html", "developer/bgp-asn", []string{"html-fallback.json"}},
-		// DSL v2 batch 45: Wave 3 resale (1), prop-rest-ir (8), cycling-oems (7), edu (8), and cycling-components (9) HTML modes.
+		// Resale, property, restaurant, investor, bike and education pages.
 		{"used_bikes_shopify_html", "commerce-social/used-bikes-shopify", []string{"html-fallback.json"}},
 		{"multifamily_portals_html", "commerce-social/multifamily-portals", []string{"default.json"}},
 		{"idx_broker_showcase_html", "commerce-social/idx-broker-showcase", []string{"default.json"}},
@@ -566,13 +567,13 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"wheel_hub_specs_html", "commerce-social/wheel-hub-specs", []string{"default.json"}},
 		{"bicycle_brake_docs_html", "commerce-social/bicycle-brake-docs", []string{"default.json"}},
 		{"suspension_cockpit_compat_html", "commerce-social/suspension-cockpit-compat", []string{"default.json"}},
-		// DSL v2 batch 46: universal Schema.org HTML modes.
+		// Universal Schema.org HTML modes.
 		{"schema_vehicle_html", "commerce-social/schema-vehicle", []string{"default.json"}},
 		{"schema_event_html", "commerce-social/schema-event", []string{"default.json"}},
 		{"schema_localbusiness_html", "commerce-social/schema-localbusiness", []string{"default.json"}},
 		{"schema_dataset_html", "research-health/schema-dataset", []string{"default.json"}},
 		{"schema_medical_html", "research-health/schema-medical", []string{"default.json"}},
-		// DSL v2 batch 47: media, social and developer pages.
+		// media, social and developer pages.
 		{"igdb_html", "commerce-social/igdb", []string{"game-page.json"}},
 		{"podcast_index_html", "commerce-social/podcast-index", []string{"podcast-page-html.json"}},
 		{"discogs_html", "commerce-social/discogs", []string{"release-page-id-404.json"}},
@@ -585,7 +586,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"bugzilla_html", "developer/bugzilla", []string{"default.json"}},
 		{"vscode_marketplace_html", "developer/vscode-open-vsx", []string{"item-page-jicontent.json"}},
 		{"chrome_web_store_html", "developer/browser-addons-amo-cws", []string{"cws-item-data.json"}},
-		// DSL v2 batch 48: storefront product pages, GTIN and equipment identity pages.
+		// Storefront product pages, GTIN and equipment identity pages.
 		{"vtex_html", "commerce-social/vtex", []string{"product-page-own-sku-as-gtin.json"}},
 		{"sap_occ_html", "commerce-social/sap-commerce-occ", []string{"product-page-images-and-color.json"}},
 		{"oracle_commerce_html", "commerce-social/oracle-commerce", []string{"product-page-offered-item.json"}},
@@ -603,7 +604,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"fcc_id_html", "public-records/fcc-id", []string{"device-page-detail-tables.json"}},
 		{"energy_star_html", "public-records/energy-star", []string{"product-page-html.json"}},
 		{"fcc_test_report_html", "public-records/fcc-test-report", []string{"exhibit-page-html.json"}},
-		// DSL v2 batch 49: public-sector, staffing and small-business job boards.
+		// public-sector, staffing and small-business job boards.
 		{"smb_ats_full_html", "jobs/smb-ats-full", []string{"listing-cards.json", "listing-link-with-space.json"}},
 		{"edu_job_boards_html", "jobs/edu-job-boards", []string{"default.json", "listing-lister-items.json"}},
 		{"healthcare_careers_html", "jobs/healthcare-careers", []string{"default.json", "listing-item-list.json", "posting-less-than-sign.json"}},
@@ -614,7 +615,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"ukg_pro_html", "jobs/ukg-paylocity-dover", []string{"ukg-state-long-links.json"}},
 		{"paylocity_html", "jobs/ukg-paylocity-dover", []string{"default.json"}},
 		{"dover_html", "jobs/ukg-paylocity-dover", []string{"dover-next-data.json"}},
-		// DSL v2 batch 50: large storefronts.
+		// Large storefronts.
 		{"shopify_html", "commerce-social/shopify", []string{"product-page-theme-json.json", "product-page-schema-offers.json"}},
 		{"woocommerce_html", "commerce-social/woocommerce", []string{"product-page-html.json"}},
 		{"shopify_hydrogen_html", "commerce-social/shopify-hydrogen", []string{"default.json"}},
@@ -625,7 +626,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"wix_stores_html", "commerce-social/wix-stores", []string{"product-options-page-state.json", "product-stores-app-schema.json"}},
 		{"medusa_html", "commerce-social/medusa", []string{"product-state-decimals.json", "product-schema.json"}},
 		{"prestashop_html", "commerce-social/prestashop", []string{"product-attribute.json", "product-schema-sale.json"}},
-		// DSL v2 batch 51: cycling, status pages, news and public catalogs.
+		// cycling, status pages, news and public catalogs.
 		{"specialized_html", "commerce-social/specialized", []string{"default.json", "product-schema-price-and-groups.json", "product-plain-table-and-state-currency.json"}},
 		{"outdoor_retail_specs_html", "commerce-social/outdoor-retail-specs", []string{"default.json", "product-offer-list-and-dl.json"}},
 		{"trailforks_mtb_html", "commerce-social/trailforks-mtb-project", []string{"trail-page.json"}},
@@ -640,7 +641,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"civicplus_agenda_html", "public-records/civicplus", []string{"default.json", "document-center.json"}},
 		{"courseleaf_courses_html", "public-records/courseleaf", []string{"default.json", "titles-without-periods.json"}},
 		{"stackexchange_html", "developer/stackexchange-qa", []string{"question-and-answers.json"}},
-		// DSL v2 batch 52: storefronts, Schema.org recipes and apps, and help centers.
+		// storefronts, Schema.org recipes and apps, and help centers.
 		{"headless_commerce_html", "commerce-social/headless-commerce", []string{"default.json", "next-state.json", "schema-variants.json"}},
 		{"legacy_cart_html", "commerce-social/legacy-cart", []string{"default.json", "opencart-page.json", "volusion-page.json"}},
 		{"sfcc_html", "commerce-social/sfcc-demandware", []string{"default.json", "schema-swatches.json"}},
@@ -656,7 +657,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"hubspot_cms_html", "developer/hubspot-cms", []string{"blog-post.json", "default.json"}},
 		{"servicenow_kb_html", "developer/servicenow-kb", []string{"default.json", "shown-article.json"}},
 		{"salesforce_knowledge_html", "developer/salesforce-knowledge", []string{"article-parts.json", "default.json"}},
-		// DSL v2 batch 53: forums, gists, parcel tracking, courts and directories.
+		// forums, gists, parcel tracking, courts and directories.
 		{"xenforo_html", "commerce-social/xenforo-thread", []string{"default.json", "second-page.json"}},
 		{"gist_files", "developer/github-gist", []string{"code-and-notes.json"}},
 		{"vanilla_forums_html", "commerce-social/vanilla-forums", []string{"thread-page.json"}},
@@ -672,7 +673,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"pacer_case_locator_html", "public-records/pacer-case-locator", []string{"default.json", "find-a-case.json"}},
 		{"state_court_portals_html", "public-records/state-court-portals", []string{"court-page.json", "default.json"}},
 		{"laserfiche_missing_repo_html", "public-records/laserfiche-weblink", []string{"crawler-list.json", "missing-repository.json"}},
-		// DSL v2 batch 54: changelogs, threads, sports, jobs, questions and lyrics.
+		// changelogs, threads, sports, jobs, questions and lyrics.
 		{"changelog_roadmap_html", "developer/changelog-roadmap-pack", []string{"beamer-feed.json", "canny-board.json", "canny-changelog.json", "canny-home.json", "default.json", "headway-widget.json", "launchnotes-page.json", "productboard-portal.json"}},
 		{"reddit_shreddit", "commerce-social/reddit-thread", []string{"default.json"}},
 		{"ncaa_espn_html", "commerce-social/ncaa-espn", []string{"default.json", "ncaa-article.json", "scoreboard-page.json"}},
@@ -683,7 +684,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"genius_lyrics_html", "commerce-social/genius-lyrics", []string{"azlyrics.json", "default.json", "genius-without-state.json", "musixmatch.json", "songmeanings.json"}},
 		{"patreon_public_html", "commerce-social/patreon-public", []string{"default.json", "post-for-members.json", "post.json", "profile-without-page-data.json"}},
 		{"musicbrainz_html", "commerce-social/musicbrainz-coverart", []string{"artist-discography-synthetic.json", "release-tracklist-synthetic.json"}},
-		// DSL v2 batch 55: React streaming slots.
+		// React streaming slots.
 		{"bosch_help_html", "developer/bosch-ebike-help", []string{"bosch-ebike-help-article.json", "bosch-ebike-help-html.json", "bosch-ebike-help-manuals.json", "bosch-ebike-help-orphan-slots.json", "bosch-ebike-help-suspense.json"}},
 	}
 	for _, tc := range htmlCases {
@@ -725,8 +726,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 // ukgPaylocityDoverModes are the boards that share the ukg-paylocity-dover adapter, in the order of its HTML routes.
 var ukgPaylocityDoverModes = []string{"ukg_pro_html", "paylocity_html", "dover_html"}
 
-// genericHTMLModeRunner runs a DSL v2 batch 9 or 10 wave2c HTML mode through its family runner (the path a
-// `uses: legacy/<mode>` htmlRoute takes in declarative_html.go), or returns nil for other modes.
+// genericHTMLModeRunner runs a generic government HTML mode through its family runner (the path a `uses:
+// legacy/<mode>` htmlRoute takes in declarative_html.go), or returns nil for other modes.
 func genericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
 	switch {
 	case slices.Contains(ukgPaylocityDoverModes, mode):
@@ -831,7 +832,7 @@ func legacyTextModeViaTwinForTest(mode string, raw []byte, _ map[string]string, 
 	return sanitizeDeclarativeFormattedDocGo(doc)
 }
 
-// formatJSONModeForTest adapts FormatSiteToolJSON (the Wave 2A/2B jsonMode entry) to the table's signature.
+// formatJSONModeForTest adapts FormatSiteToolJSON (the jsonMode entry) to the table's signature.
 func formatJSONModeForTest(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return FormatSiteToolJSON(mode, raw, origURL, nil)
 }

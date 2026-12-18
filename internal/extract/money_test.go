@@ -70,7 +70,7 @@ func TestMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 		}
 	}
 
-	// Collision-free #75 sam-gov vs #77 fpds-sam-contract-awards routing
+	// Collision-free sam-gov vs fpds-sam-contract-awards routing
 	samOpp, okOpp := resolveDeclarativeTwinWithRegistry(reg, "https://sam.gov/opp/sam-opp-75001/view", DeclarativeResolveOptions{})
 	if !okOpp || samOpp.AdapterID != "sam-gov" || samOpp.FetchURL != "https://api.sam.gov/opportunities/v2/search?noticeid=sam-opp-75001" {
 		t.Fatalf("unexpected sam.gov opp match: ok=%v match=%+v", okOpp, samOpp)
@@ -92,7 +92,7 @@ func TestMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 		t.Fatalf("expected fpds Atom route (authMode=pub, FEEDNAME=PUBLIC), got ok=%v match=%+v", okAtom, fpdsAtom)
 	}
 
-	// #74 senate-lda live lda.gov + Crawl-delay 4000ms + strict_robots
+	// senate-lda live lda.gov + Crawl-delay 4000ms + strict_robots
 	ldaMatch, okLDA := resolveDeclarativeTwinWithRegistry(reg, "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/", DeclarativeResolveOptions{})
 	if !okLDA || ldaMatch.AdapterID != "senate-lda" || ldaMatch.AuthMode != "pub" || ldaMatch.MinIntervalMs != 4000 || !ldaMatch.StrictRobots {
 		t.Fatalf("unexpected senate-lda match: ok=%v match=%+v", okLDA, ldaMatch)
@@ -101,19 +101,18 @@ func TestMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 		t.Fatalf("unexpected senate-lda fetchUrl: %q", ldaMatch.FetchURL)
 	}
 
-	// #76 grants-gov POST + JSON requestBody
 	grantsMatch, okGrants := resolveDeclarativeTwinWithRegistry(reg, "https://www.grants.gov/search-results-detail/357601", DeclarativeResolveOptions{})
 	if !okGrants || grantsMatch.AdapterID != "grants-gov" || grantsMatch.Method != "POST" || grantsMatch.ContentType != "application/json" || grantsMatch.RequestBody != `{"opportunityId":357601}` {
 		t.Fatalf("unexpected grants-gov POST match: ok=%v match=%+v", okGrants, grantsMatch)
 	}
 
-	// #81 fdic-bankfind 1000ms pacing + direct api.fdic.gov
+	// fdic-bankfind 1000ms pacing + direct api.fdic.gov
 	fdicMatch, okFDIC := resolveDeclarativeTwinWithRegistry(reg, "https://www.fdic.gov/resources/resolutions/bank-failures/", DeclarativeResolveOptions{})
 	if !okFDIC || fdicMatch.AdapterID != "fdic-bankfind" || fdicMatch.MinIntervalMs != 1000 || !strings.HasPrefix(fdicMatch.FetchURL, "https://api.fdic.gov/banks/") {
 		t.Fatalf("unexpected fdic-bankfind match: ok=%v match=%+v", okFDIC, fdicMatch)
 	}
 
-	// #80, #82, #86 strict_robots + pacing
+	// #80, #82, strict_robots + pacing
 	if !reg.byID["irs-teos"].StrictRobots || !reg.byID["ncua-credit-unions"].StrictRobots || !reg.byID["state-sos-business"].StrictRobots {
 		t.Fatalf("expected strict_robots=true on irs-teos, ncua-credit-unions, state-sos-business")
 	}
@@ -153,7 +152,7 @@ func TestMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 		t.Fatalf("unexpected IsMoneyTextMode result")
 	}
 
-	// #73 FEC candidate + pagination cap <= 25
+	// FEC candidate + pagination cap <= 25
 	var fecItems []string
 	for i := 1; i <= 30; i++ {
 		fecItems = append(fecItems, fmt.Sprintf(`{"candidate_id":"S8FL%05d","name":"CANDIDATE %d","party":"DEM","office":"S","state":"FL","cycles":[2026]}`, i, i))
@@ -168,13 +167,12 @@ func TestMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 		t.Fatalf("FEC single candidate failed: ok=%v md=%s", okSingleFEC, fecSingleMD)
 	}
 
-	// #74 Senate LDA
 	ldaMD, okLDA := FormatMoneyJSONMode("senate_lda_json", []byte(`{"filing_uuid":"a934e791-d564-4fd3-8b78-041f8cfcf115","filing_type_display":"1st Quarter - Report","filing_year":2026,"expenses":"40000.00","dt_posted":"2026-04-20T14:30:00Z","registrant":{"name":"Civic Grid Advisors LLC"},"client":{"name":"Clean Grid Coalition"},"lobbying_activities":[{"general_issue_code_display":"Energy/Nuclear","description":"Grid modernization"}]}`), nil, "https://lda.gov/api/v1/filings/a934e791-d564-4fd3-8b78-041f8cfcf115/")
 	if !okLDA || !strings.Contains(ldaMD, "$40,000.00") || !strings.Contains(ldaMD, "Clean Grid Coalition") {
 		t.Fatalf("Senate LDA single failed: ok=%v md=%s", okLDA, ldaMD)
 	}
 
-	// #75 SAM.gov opportunities + #77 SAM contract awards
+	// SAM.gov opportunities + SAM contract awards
 	samMD, okSAM := FormatMoneyJSONMode("sam_gov_json", []byte(`{"totalRecords":1,"opportunitiesData":[{"noticeId":"sam-opp-75001","title":"Edge Telemetry Modernization","solicitationNumber":"SOL-75001","fullParentPathName":"DEPT OF INTERIOR","postedDate":"2026-10-15"}]}`), nil, "https://sam.gov/opp/sam-opp-75001/view")
 	if !okSAM || !strings.Contains(samMD, "SOL-75001") {
 		t.Fatalf("SAM opportunities failed: ok=%v md=%s", okSAM, samMD)
@@ -184,32 +182,30 @@ func TestMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 		t.Fatalf("SAM contract awards failed: ok=%v md=%s", okAward, samAwardMD)
 	}
 
-	// #76 Grants.gov (honest range fallback when floor absent)
+	// Grants.gov (honest range fallback when floor absent)
 	grantsMD, okGrants := FormatMoneyJSONMode("grants_gov_json", []byte(`{"errorcode":0,"msg":"Webservice Succeeds","data":{"id":357601,"opportunityNumber":"FOA-76","opportunityTitle":"Regional Innovation Engines","owningAgencyCode":"NSF","synopsis":{"agencyName":"National Science Foundation","awardCeiling":15000000}}}`), nil, "https://www.grants.gov/search-results-detail/357601")
 	if !okGrants || !strings.Contains(grantsMD, "$15,000,000.00") || strings.Contains(grantsMD, "N/A") {
 		t.Fatalf("Grants.gov failed or leaked N/A: ok=%v md=%s", okGrants, grantsMD)
 	}
 
-	// #77 FPDS Atom XML
 	fpdsXML := `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>FPDS-NG Feed</title><entry><title>MOD 0 TO 140D0426F7701</title><link href="https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC"/><modified>2026-06-25T12:00:00Z</modified><content xmlns:ns1="https://www.fpds.gov/FPDS"><ns1:award><ns1:awardID><ns1:awardContractID><ns1:agencyID name="DEPT OF INTERIOR">140D</ns1:agencyID><ns1:PIID>140D0426F7701</ns1:PIID></ns1:awardContractID></ns1:awardID><ns1:relevantContractDates><ns1:signedDate>2026-06-25</ns1:signedDate></ns1:relevantContractDates><ns1:dollarValues><ns1:obligatedAmount>425000</ns1:obligatedAmount></ns1:dollarValues></ns1:award></content></entry></feed>`
 	fpdsDoc, okFPDS := FormatMoneyTextDoc("fpds_atom_xml", fpdsXML, nil, "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC")
 	if !okFPDS || fpdsDoc == nil || len(fpdsDoc.Records) != 1 || fpdsDoc.Records[0]["piid"] != "140D0426F7701" || !strings.Contains(fpdsDoc.Markdown, "$425,000.00") {
 		t.Fatalf("FPDS Atom XML failed: ok=%v doc=%+v", okFPDS, fpdsDoc)
 	}
 
-	// #78 Treasury Fiscal Data
 	treasMD, okTreas := FormatMoneyJSONMode("treasury_fiscal_json", []byte(`{"data":[{"record_date":"2026-10-30","tot_pub_debt_out_amt":"36123456789012.34"}],"meta":{"labels":{"record_date":"Record Date","tot_pub_debt_out_amt":"Total Public Debt Outstanding"},"total-count":1}}`), nil, "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/")
 	if !okTreas || !strings.Contains(treasMD, "Record Date") || !strings.Contains(treasMD, "36123456789012.34") {
 		t.Fatalf("Treasury Fiscal failed: ok=%v md=%s", okTreas, treasMD)
 	}
 
-	// #79 ProPublica Nonprofits
+	// ProPublica Nonprofits
 	ppMD, okPP := FormatMoneyJSONMode("propublica_nonprofit_json", []byte(`{"organization":{"ein":521693387,"name":"World Wildlife Fund Inc","city":"Washington","state":"DC","ntee_code":"C30"},"filings_with_data":[{"tax_prd_yr":2023,"formtype":0,"totrevenue":450000000}]}`), nil, "https://projects.propublica.org/nonprofits/organizations/521693387")
 	if !okPP || !strings.Contains(ppMD, "52-1693387") || !strings.Contains(ppMD, "$450,000,000.00") {
 		t.Fatalf("ProPublica failed: ok=%v md=%s", okPP, ppMD)
 	}
 
-	// #80 IRS TEOS, #81 FDIC, #82 NCUA, #84 CFPB, #85 OpenCorporates, #86 State SOS
+	// IRS TEOS, FDIC, NCUA, CFPB, OpenCorporates, State SOS
 	if md, ok := FormatMoneyJSONMode("irs_teos_json", []byte(`{"organizations":[{"ein":"521693387","name":"World Wildlife Fund Inc","city":"Washington","state":"DC","deductibilityStatus":"PC"}]}`), nil, "https://apps.irs.gov/app/eos/allSearch?ein=521693387"); !ok || !strings.Contains(md, "52-1693387") {
 		t.Fatalf("IRS TEOS JSON failed: ok=%v md=%s", ok, md)
 	}
@@ -237,7 +233,7 @@ func TestMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 }
 
 func TestMoneyHTMLAndNegativeRejections(t *testing.T) {
-	// 1. OpenCorporates HTML fallback omits login-gated fields (Rule 5)
+	// 1. OpenCorporates HTML fallback omits login-gated fields
 	ocHTML := `<!doctype html><html><body><h1>DEMO CORPS HOLDINGS, LLC</h1><dl class="attributes"><dt>Company Number</dt><dd class="company_number">3857729</dd><dt>Status</dt><dd>Active</dd><dt>Directors / Officers</dt><dd><a href="/users/sign_in">Please log in to see this data</a></dd></dl></body></html>`
 	ocMD, okOC := RunMoneyHTMLMode("opencorporates_html", ocHTML, "https://opencorporates.com/companies/us_de/3857729")
 	if !okOC || !strings.Contains(ocMD, "3857729") || strings.Contains(ocMD, "Please log in") {

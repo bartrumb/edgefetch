@@ -32,7 +32,7 @@ var moneyJSONModeAdapters = map[string]string{
 	"state_sos_json":            "state-sos-business",
 }
 
-// IsMoneyJSONMode reports whether mode is handled by Category J JSON dispatch.
+// IsMoneyJSONMode reports whether mode is handled by money and elections JSON dispatch.
 func IsMoneyJSONMode(mode string) bool {
 	switch mode {
 	case "treasury_fiscal_json", "fpds_sam_awards_json", "sam_gov_json":
@@ -42,18 +42,18 @@ func IsMoneyJSONMode(mode string) bool {
 	return ok
 }
 
-// IsMoneyTextMode reports whether mode is handled by Category J text/XML dispatch.
+// IsMoneyTextMode reports whether mode is handled by money and elections text/XML dispatch.
 func IsMoneyTextMode(mode string) bool {
 	return mode == "fpds_atom_xml"
 }
 
-// IsMoneyHTMLMode reports whether mode is handled by Category J HTML fallback dispatch.
+// IsMoneyHTMLMode reports whether mode is handled by money and elections HTML fallback dispatch.
 func IsMoneyHTMLMode(mode string) bool {
 	_, ok := moneyDSLV2HTMLModes[mode]
 	return ok
 }
 
-// FormatMoneyJSONDoc formats a Category J JSON twin payload into a full DeclarativeFormattedDoc.
+// FormatMoneyJSONDoc formats a money and elections JSON twin payload into a full DeclarativeFormattedDoc.
 func FormatMoneyJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsMoneyJSONMode(mode) || len(raw) == 0 || len(raw) > moneyMaxJSONBytes {
 		return nil, false
@@ -72,7 +72,7 @@ func FormatMoneyJSONDoc(mode string, raw []byte, params map[string]string, origU
 	return nil, false
 }
 
-// FormatMoneyTextDoc formats a Category J text/XML twin payload into a full DeclarativeFormattedDoc.
+// FormatMoneyTextDoc formats a money and elections text/XML twin payload into a full DeclarativeFormattedDoc.
 func FormatMoneyTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if mode != "fpds_atom_xml" || len(rawBody) == 0 || len(rawBody) > moneyMaxJSONBytes {
 		return nil, false

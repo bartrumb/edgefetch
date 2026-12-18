@@ -6,7 +6,7 @@ const (
 	cyclingOEMsMaxJSONBytes    = maxSiteJSONBytes / 2
 )
 
-// cyclingOEMsDSLV2HTMLModes maps Category O2 Cycling OEMs, Geometry & E-Bike Safety HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).
+// cyclingOEMsDSLV2HTMLModes maps Cycling OEMs, Geometry & E-Bike Safety HTML modes migrated to pure-data dslV2.
 var cyclingOEMsDSLV2HTMLModes = map[string]string{
 	"qbp_frame_brands_html":       "qbp-frame-brands",
 	"mtb_geometry_brands_html":    "mtb-geometry-brands",

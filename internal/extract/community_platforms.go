@@ -9,8 +9,7 @@ const (
 	communityMaxJSONBytes = maxSiteJSONBytes
 )
 
-// communityDSLV2HTMLModes maps every Category E Community HTML mode migrated to its adapter's
-// `mode: dsl_v2` htmlRoute (DSL v2 batch 43).
+// communityDSLV2HTMLModes maps every Community HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute.
 var communityDSLV2HTMLModes = map[string]string{
 	"wild_apricot_html":       "wild-apricot",
 	"association_ams_html":    "association-ams-pack",
@@ -23,7 +22,7 @@ func registerBuiltinHTMLModesCommunity() {
 	registerDSLV2DispatchHTMLModes(communityDSLV2HTMLModes)
 }
 
-// IsCommunityJSONMode reports whether mode is handled by Category E Community JSON formatters (#245-#250).
+// IsCommunityJSONMode reports whether mode is handled by Community JSON formatters.
 func IsCommunityJSONMode(mode string) bool {
 	switch mode {
 	case "runsignup_json",
@@ -36,7 +35,7 @@ func IsCommunityJSONMode(mode string) bool {
 	}
 }
 
-// FormatCommunityJSONDoc formats a Category E Community JSON twin payload into DeclarativeFormattedDoc.
+// FormatCommunityJSONDoc formats a Community JSON twin payload into DeclarativeFormattedDoc.
 func FormatCommunityJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsCommunityJSONMode(mode) || len(raw) == 0 || len(raw) > communityMaxJSONBytes {
 		return nil, false
@@ -46,19 +45,19 @@ func FormatCommunityJSONDoc(mode string, raw []byte, params map[string]string, o
 		return nil, false
 	}
 	if mode == "fediverse_pack_json" {
-		// DSL v2 batch 25: the three fediverse-pack twin routes inherit one shared pure-data dslV2 spec (P35).
+		// The three fediverse-pack twin routes inherit one shared pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSONParams("fediverse-pack", payload, origURL, params)
 	}
 	if mode == "lemmy_json" {
-		// DSL v2 batch 35: all five lemmy v3 JSON twin routes inherit one shared pure-data dslV2 spec (P35).
+		// All five lemmy v3 JSON twin routes inherit one shared pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSONParams("lemmy", payload, origURL, params)
 	}
 	if mode == "runsignup_json" {
-		// DSL v2 batch 36: commerce-social/runsignup is 100% pure-data dslV2 (both twin routes inherit the shared P35 spec).
+		// commerce-social/runsignup is 100% pure-data dslV2 (both twin routes inherit the shared P35 spec).
 		return formatAdapterDSLV2CompanionJSONParams("runsignup", payload, origURL, params)
 	}
 	if mode == "bikereg_json" {
-		// DSL v2 batch 36: commerce-social/bikereg-usacycling twin routes inherit the shared pure-data dslV2 spec (P35).
+		// commerce-social/bikereg-usacycling twin routes inherit the shared pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSONParams("bikereg-usacycling", payload, origURL, params)
 	}
 	return nil, false

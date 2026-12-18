@@ -75,7 +75,7 @@ func TestStoreAddonsPlatformTwinStorefrontGraphQL(t *testing.T) {
 		}
 	}
 
-	// Rule 7: Cross-origin page-key-config MUST be rejected
+	// Cross-origin page-key-config MUST be rejected
 	evilHTML := `<html><head><script id="page-key-config" type="application/json">{"provider":"shopify-storefront-graphql","endpoint":"https://evil.example.net/api/2024-10/graphql.json","apiKey":"abc123456789012345"}</script></head></html>`
 	if evil := DiscoverPlatformCompanionTwin(evilHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://www.henryrose.com/",
@@ -86,7 +86,7 @@ func TestStoreAddonsPlatformTwinStorefrontGraphQL(t *testing.T) {
 }
 
 func TestStoreAddonsJSONModesPositiveAndNegative(t *testing.T) {
-	// 1. #262 shopify_storefront_graphql_json (single product via FormatCivicPlatformJSONDoc + catalog + error rejection)
+	// 1. shopify_storefront_graphql_json (single product via FormatCivicPlatformJSONDoc + catalog + error rejection)
 	gqlProduct := `{"data":{"product":{"id":"gid://shopify/Product/15400794882138","handle":"the-layering-collection","title":"The Layering Collection","vendor":"Henry Rose","productType":"Fragrance Set","onlineStoreUrl":"https://www.henryrose.com/products/the-layering-collection","description":"Explore clean fine fragrances.","priceRange":{"minVariantPrice":{"amount":"45.0","currencyCode":"USD"},"maxVariantPrice":{"amount":"45.0","currencyCode":"USD"}},"variants":{"edges":[{"node":{"id":"gid://shopify/ProductVariant/1","title":"Discovery Set","sku":"HR-LAY-01","availableForSale":true,"price":{"amount":"45.0","currencyCode":"USD"}}}]}}}}`
 	doc, ok := FormatCivicPlatformJSONDoc("shopify_storefront_graphql_json", []byte(gqlProduct), nil, "https://www.henryrose.com/api/2024-10/graphql.json")
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "The Layering Collection") || !strings.Contains(doc.Markdown, "45.00 USD") || !strings.Contains(doc.Markdown, "HR-LAY-01") {
@@ -96,7 +96,7 @@ func TestStoreAddonsJSONModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("shopify_storefront_graphql_json must reject GraphQL errors with empty data")
 	}
 
-	// 2. #265 shopify_filter_apps_json (Boost Commerce + Globo + 403 rejection)
+	// 2. shopify_filter_apps_json (Boost Commerce + Globo + 403 rejection)
 	boostJSON := `{"total_product":2,"products":[{"id":101,"title":"MagSafe Leather Case","handle":"magsafe-leather-case","vendor":"Casely","product_type":"Phone Case","price_min":35,"available":true,"url":"/products/magsafe-leather-case"}],"filter":{"options":[{"label":"Device","values":[{"key":"iPhone 16 Pro"}]}]}}`
 	fDoc, okF := FormatStoreAddonsJSONDoc("shopify_filter_apps_json", []byte(boostJSON), nil, "https://services.mybcapps.com/bc-sf-filter/filter?shop=get-casely.myshopify.com")
 	if !okF || fDoc == nil || !strings.Contains(fDoc.Markdown, "MagSafe Leather Case") || !strings.Contains(fDoc.Markdown, "iPhone 16 Pro") {
@@ -106,7 +106,7 @@ func TestStoreAddonsJSONModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("shopify_filter_apps_json must reject 403 Forbidden payload")
 	}
 
-	// 3. #266 rebuy_searchanise_json (Searchanise + Rebuy + error rejection)
+	// 3. rebuy_searchanise_json (Searchanise + Rebuy + error rejection)
 	saJSON := `{"totalItems":318,"items":[{"product_id":"901","title":"Liquid Chlorophyll Drops","product_code":"MR-CHL-01","price":"24.95","vendor":"MaryRuth Organics","link":"https://www.maryruthorganics.com/products/chlorophyll"}]}`
 	rDoc, okR := FormatStoreAddonsJSONDoc("rebuy_searchanise_json", []byte(saJSON), nil, "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json")
 	if !okR || rDoc == nil || !strings.Contains(rDoc.Markdown, "Liquid Chlorophyll Drops") || !strings.Contains(rDoc.Markdown, "MR-CHL-01") {
@@ -123,7 +123,7 @@ func TestStoreAddonsJSONModesPositiveAndNegative(t *testing.T) {
 }
 
 func TestStoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
-	// 1. #263 shopify-hydrogen
+	// 1. shopify-hydrogen
 	hydroHTML := `<!doctype html><html><head><title>Hydrogen Demo Store</title><script>window.__remixContext = {"basename":"/","isSpaMode":false,"state":{"loaderData":{"root":{"layout":{"shop":{"id":"gid://shopify/Shop/55145660472","name":"Hydrogen Demo Store","description":"Official Shopify Hydrogen storefront."}}},"routes/_index":{"featuredCollections":{"nodes":[{"id":"gid://shopify/Collection/1","title":"Snowboards","handle":"snowboards"}]},"recommendedProducts":{"nodes":[{"id":"gid://shopify/Product/1","title":"The Hydrogen Snowboard","handle":"hydrogen-snowboard","vendor":"Snowdevil","priceRange":{"minVariantPrice":{"amount":"699.95","currencyCode":"USD"}}}]}}}}};</script></head><body><h1>Hydrogen Demo Store</h1></body></html>`
 	hRes := StoreAddonsRunHTML("shopify_hydrogen_html", hydroHTML, "https://hydrogen.shop/", "")
 	if hRes == nil || hRes.ExtractorID != "shopify-hydrogen" || !strings.Contains(hRes.Markdown, "The Hydrogen Snowboard") || !strings.Contains(hRes.Markdown, "Snowboards") {
@@ -134,7 +134,7 @@ func TestStoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
 		t.Fatalf("shopify_hydrogen_html must reject non-Shopify Remix apps, got %+v", got)
 	}
 
-	// 2. #264 recharge-bold-subscriptions (positive + non-preemption on normal Shopify PDP)
+	// 2. recharge-bold-subscriptions (positive + non-preemption on normal Shopify PDP)
 	rcHTML := `<!doctype html><html><head><title>100% Recycled Toilet Paper | Who Gives A Crap</title><script src="https://static.rechargecdn.com/assets/js/widget.min.js?shop=getgoodgoods-usa.myshopify.com"></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"100% Recycled Toilet Paper Jumbo Rolls","brand":{"@type":"Brand","name":"Who Gives A Crap"},"sku":"WGAC-TP-48","offers":{"@type":"Offer","price":"52.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head><body><h1>100% Recycled Toilet Paper Jumbo Rolls</h1><div data-one-time-only="false" selling_plans_size="14"><variant-purchase-selector><option value="sub-4w">Deliver every 4 weeks - Save 10%</option><option value="sub-8w">Deliver every 8 weeks - Save 10%</option></variant-purchase-selector></div><script>var prod={"selling_plan_groups":[{"name":"Subscribe & Save","selling_plans":[{"name":"Every 4 Weeks","description":"Save 10% on recurring deliveries"}]}]};</script></body></html>`
 	rcRes := StoreAddonsRunHTML("recharge_bold_subscriptions_html", rcHTML, "https://us.whogivesacrap.org/products/100-recycled-toilet-paper-jumbo-rolls", "")
 	if rcRes == nil || rcRes.ExtractorID != "recharge-bold-subscriptions" || !strings.Contains(rcRes.Markdown, "Recharge") || !strings.Contains(rcRes.Markdown, "Every 4 Weeks") || !strings.Contains(rcRes.Markdown, "USD 52.00") {
@@ -145,7 +145,7 @@ func TestStoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
 		t.Fatalf("recharge_bold_subscriptions_html must yield on plain Shopify PDP, got %+v", got)
 	}
 
-	// 3. #267 aftership-tracking-page (positive + CF rejection)
+	// 3. aftership-tracking-page (positive + CF rejection)
 	asHTML := `<!doctype html><html><head><title>Track Your Order | Neal's Yard Remedies</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"organization":{"name":"Neal's Yard Remedies"},"tracking":{"tracking_number":"1Z999AA10123456784","courier_name":"UPS","tag":"Delivered","subtag_message":"Delivered to Front Porch","expected_delivery":"2026-11-28","checkpoints":[{"checkpoint_time":"2026-11-28T14:20:00Z","location":"Boston, MA","tag":"Delivered","message":"Delivered at front door"}]}}}}</script></head><body><h1>Track Your Order</h1><div id="__next"></div></body></html>`
 	asRes := ApplyAdapterDSLV2HTML("aftership-tracking-page", asHTML, "https://track.example.com/1Z999AA10123456784")
 	if asRes == nil || asRes.ExtractorID != "aftership-tracking-page" || !strings.Contains(asRes.Markdown, "1Z999AA10123456784") || !strings.Contains(asRes.Markdown, "Boston, MA") {
@@ -156,7 +156,7 @@ func TestStoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
 		t.Fatalf("aftership_tracking_html must reject CF challenge, got %+v", got)
 	}
 
-	// 4. #268 branded-tracking-pack (positive Narvar + Route 1KB empty shell rejection)
+	// 4. branded-tracking-pack (positive Narvar + Route 1KB empty shell rejection)
 	narvarHTML := `<!doctype html><html><head><title>ASICS Order Tracking | Narvar</title><script src="https://sutro-cdn.domain-track.prod20.narvar.com/_next/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"retailerName":"ASICS","trackingNumber":"9400111899223344556677","carrier":"USPS","status":"In Transit","tracking":{"checkpoints":[{"time":"2026-11-27","location":"Newark, NJ","message":"Departed USPS Regional Facility"}]}}}}</script></head><body><h1>ASICS Order Tracking</h1></body></html>`
 	nvRes := ApplyAdapterDSLV2HTML("branded-tracking-pack", narvarHTML, "https://tracking.narvar.com/asics/tracking")
 	if nvRes == nil || nvRes.ExtractorID != "branded-tracking-pack" || !strings.Contains(nvRes.Markdown, "Narvar") || !strings.Contains(nvRes.Markdown, "9400111899223344556677") {
@@ -167,7 +167,7 @@ func TestStoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
 		t.Fatalf("branded_tracking_pack_html must reject 1KB Route empty CSR shell, got %+v", got)
 	}
 
-	// 5. #269 gorgias-reamaze (Gorgias __NEXT_DATA__ + Re:amaze DOM)
+	// 5. gorgias-reamaze (Gorgias __NEXT_DATA__ + Re:amaze DOM)
 	gorgiasHTML := `<!doctype html><html><head><title>Contact Us | BURGA Help Center</title><script src="https://assets.gorgias.help/_next/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"article":{"title":"How to Contact Support","excerpt":"Reach BURGA customer care 24/7.","updatedAt":"2026-11-15T10:00:00Z","body":"<p>Email us anytime at support@example.com or use live chat.</p>"}}}}</script></head><body><h1>How to Contact Support</h1></body></html>`
 	gRes := ApplyAdapterDSLV2HTML("gorgias-reamaze", gorgiasHTML, "https://support.burga.com/en-US/articles/contact-us-24868")
 	if gRes == nil || gRes.ExtractorID != "gorgias-reamaze" || !strings.Contains(gRes.Markdown, "How to Contact Support") || !strings.Contains(gRes.Markdown, "Gorgias") {
@@ -179,7 +179,7 @@ func TestStoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
 		t.Fatalf("gorgias_reamaze_html Re:amaze failed: %+v", rmRes)
 	}
 
-	// 6. #270 klaviyo-attentive-forms (Read-only positive + non-preemption yield on Shopify PDP)
+	// 6. klaviyo-attentive-forms (Read-only positive + non-preemption yield on Shopify PDP)
 	klaviyoHomeHTML := `<!doctype html><html><head><title>Casely | Bold Phone Cases</title><meta property="og:site_name" content="Casely"><script async src="https://static.klaviyo.com/onsite/js/L74p8W/klaviyo.js?company_id=L74p8W"></script><script src="https://cdn.attn.tv/casely/dtag.js"></script></head><body><h1>Shop Bold Phone Cases</h1><div class="klaviyo-form-XyZ123" data-klaviyo-form-id="XyZ123"><p>Sign up for 15% off your first case order.</p></div></body></html>`
 	kRes := StoreAddonsRunHTML("klaviyo_attentive_forms_html", klaviyoHomeHTML, "https://www.getcasely.com/", "")
 	if kRes == nil || kRes.ExtractorID != "klaviyo-attentive-forms" || !strings.Contains(kRes.Markdown, "L74p8W") || !strings.Contains(kRes.Markdown, "casely") || !strings.Contains(kRes.Markdown, "XyZ123") || !strings.Contains(kRes.Markdown, "Read-only") {
@@ -227,7 +227,8 @@ func TestStoreAddonsNegativeShellsAndLatencyBudget(t *testing.T) {
 }
 
 func TestStoreAddonsPreemptionAnd2MBPerfBudget(t *testing.T) {
-	// Finding 9a: klaviyo-attentive-forms yields on @type: ["Thing", "Product"], ProductGroup, schema.org/Product, and commerce markers
+	// klaviyo-attentive-forms yields on @type: ["Thing", "Product"], ProductGroup, schema.org/Product, and commerce
+	// markers
 	wooArrayProd := `<!doctype html><html><head><title>Trail Boots</title><script async src="https://static.klaviyo.com/onsite/js/AbCdEf/klaviyo.js?company_id=AbCdEf"></script><script type="application/ld+json">{"@context":"https://schema.org","@type":["Thing","Product"],"name":"Trail Boots"}</script></head><body class="woocommerce-page single-product"><h1>Trail Boots</h1></body></html>`
 	if got := StoreAddonsRunHTML("klaviyo_attentive_forms_html", wooArrayProd, "https://woo.example.com/shop/trail-boots/", ""); got != nil {
 		t.Fatalf("klaviyo must yield on WooCommerce + @type:[Thing,Product], got %+v", got)
@@ -237,13 +238,13 @@ func TestStoreAddonsPreemptionAnd2MBPerfBudget(t *testing.T) {
 		t.Fatalf("klaviyo must yield on Shopify.shop / cdn.shopify.com / og:type=product, got %+v", got)
 	}
 
-	// Finding 9b: recharge-bold-subscriptions MUST NOT match generic prose when selling_plans_size = 0 and no widget DOM exists
+	// recharge-bold-subscriptions MUST NOT match generic prose when selling_plans_size = 0 and no widget DOM exists
 	zeroPlansProse := `<!doctype html><html><head><title>Single Origin Coffee</title><script src="https://static.rechargecdn.com/assets/js/widget.min.js?shop=coffee.myshopify.com"></script><script>var selling_plans_size = 0;</script><script type="application/ld+json">{"@type":"Product","name":"Single Origin Coffee"}</script></head><body><h1>Single Origin Coffee</h1><p>Subscribe and save 10% on our newsletter! Free delivery every Friday.</p></body></html>`
 	if got := StoreAddonsRunHTML("recharge_bold_subscriptions_html", zeroPlansProse, "https://coffee.example.com/products/single-origin", ""); got != nil {
 		t.Fatalf("recharge must yield when selling_plans_size=0 and no widget DOM exists, got %+v", got)
 	}
 
-	// Finding 8: 2.37 MB HTML latency budget (< 75ms per extractor)
+	// 2.37 MB HTML latency budget (< 75ms per extractor)
 	pad := strings.Repeat("<div><p>Product catalog item description and styling details for storefront layout.</p></div>\n", 26000)
 	bigKlaviyo := `<!doctype html><html><head><title>Casely</title><script async src="https://static.klaviyo.com/onsite/js/L74p8W/klaviyo.js?company_id=L74p8W"></script><script src="https://cdn.attn.tv/casely/dtag.js"></script></head><body><div class="klaviyo-form-XyZ123" data-klaviyo-form-id="XyZ123">Sign up for 15% off</div>` + pad + `</body></html>`
 	bigRecharge := `<!doctype html><html><head><title>Coffee</title><script src="https://static.rechargecdn.com/assets/js/widget.min.js?shop=coffee.myshopify.com"></script></head><body><h1>Coffee</h1>` + pad + `</body></html>`

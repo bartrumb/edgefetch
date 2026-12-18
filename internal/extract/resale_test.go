@@ -92,7 +92,7 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #359 reverb: pub, min_interval_ms=1000, no strict_robots, Accept-Version: 3.0, application/hal+json
+	// reverb: pub, min_interval_ms=1000, no strict_robots, Accept-Version: 3.0, application/hal+json
 	rev := byID["reverb"]
 	if rev.AuthMode != "pub" || rev.MinIntervalMs != 1000 || rev.StrictRobots {
 		t.Fatalf("reverb manifest flags mismatch: %+v", rev)
@@ -111,13 +111,13 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 		t.Fatalf("reverb /api/listings search failed: ok=%v", okSearch)
 	}
 
-	// #360 pinkbike-buysell: min_interval_ms=2000, max_concurrent=1, strict_robots=true
+	// pinkbike-buysell: min_interval_ms=2000, max_concurrent=1, strict_robots=true
 	pb := byID["pinkbike-buysell"]
 	if pb.MinIntervalMs != 2000 || pb.MaxConcurrent != 1 || !pb.StrictRobots {
 		t.Fatalf("pinkbike-buysell flags mismatch: %+v", pb)
 	}
 
-	// #361 used-bikes-shopify: routes ONLY on theproscloset.com, NEVER on upway.co
+	// used-bikes-shopify: routes ONLY on theproscloset.com, NEVER on upway.co
 	ubs := byID["used-bikes-shopify"]
 	if ubs.AuthMode != "pub" || ubs.MinIntervalMs != 2000 || !ubs.StrictRobots {
 		t.Fatalf("used-bikes-shopify flags mismatch: %+v", ubs)
@@ -143,7 +143,7 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #364 & #365 must be real adapters, and #365 must have NO ?format=rss route
+	// #364 & must be real adapters, and must have NO ?format=rss route
 	if byID["peer-resale-fashion"].AuthMode != "html" || byID["local-classifieds-marketplaces"].AuthMode != "html" {
 		t.Fatalf("#364 and #365 must be real html adapters")
 	}
@@ -151,7 +151,7 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 		t.Fatalf("#365 must not define any ?format=rss twin routes")
 	}
 
-	// #366 creator-digital-stores: matches *.sellfy.store/p/* via hostSubdomain + universalEngine
+	// creator-digital-stores: matches *.sellfy.store/p/* via hostSubdomain + universalEngine
 	cds := byID["creator-digital-stores"]
 	sellfyHTML := `<!doctype html><html><head><title>LUT Pack | Demo Sellfy</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Cinema LUT Pack","offers":{"@type":"Offer","price":"19.00","priceCurrency":"USD"}}</script></head><body><h1>Cinema LUT Pack</h1></body></html>`
 	resSellfy, okSellfy := ExtractHTMLOnManifest(cds, sellfyHTML, "https://demo.sellfy.store/p/cinema-lut-pack/", "", nil)
@@ -192,13 +192,13 @@ func TestResaleJSONAndHTMLModes(t *testing.T) {
 		return m
 	}
 
-	// #359 Reverb listing + search JSON
+	// Reverb listing + search JSON
 	revListing := []byte(`{"id":36356670,"make":"Fender","model":"Stratocaster Knob Set","finish":"Black","year":"2023","title":"Fender Stratocaster Knob Set - Black","shop_name":"Tone Vault Music","description":"<p>Genuine Fender control knobs.</p>","condition":{"display_name":"Brand New"},"price":{"amount":"14.99","currency":"USD"},"shipping":{"rate":{"amount":"5.00","currency":"USD"}},"categories":[{"full_name":"Parts / Knobs"}],"inventory":8,"state":{"slug":"live","description":"Live"},"upc":"885978102037","location":{"display_location":"Nashville, TN, United States"},"_links":{"web":{"href":"https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"}}}`)
 	revDoc, okRev := FormatResaleJSONDoc("reverb_listing_json", revListing, nil, "https://api.reverb.com/api/listings/36356670")
 	if !okRev || revDoc == nil || !strings.Contains(revDoc.Markdown, "14.99 USD") || !strings.Contains(revDoc.Markdown, "885978102037") {
 		t.Fatalf("reverb_listing_json failed: ok=%v doc=%+v", okRev, revDoc)
 	}
-	// Invalid UPC (non-8/12/13/14 digit) must be stripped by Rule 4 validation
+	// Invalid UPC (non-8/12/13/14 digit) must be stripped by validation
 	revBadUPC := []byte(`{"id":36356670,"title":"Fender Knob","upc":"ABC-123","price":{"amount":"14.99","currency":"USD"}}`)
 	revBadDoc, okBadUPC := FormatResaleJSONDoc("reverb_listing_json", revBadUPC, nil, "https://api.reverb.com/api/listings/36356670")
 	if !okBadUPC || strings.Contains(revBadDoc.Markdown, "ABC-123") {
@@ -214,7 +214,7 @@ func TestResaleJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("reverb_listing_json must reject missing Accept-Version error JSON")
 	}
 
-	// #361 Upway Hydrogen + TPC HTML fallback + Upway .js 404 homepage rejection
+	// Upway Hydrogen + TPC HTML fallback + Upway .js 404 homepage rejection
 	upwayHTML := `<!doctype html><html><head><title>2023 Specialized Turbo Vado 4.0 | Upway</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"2023 Specialized Turbo Vado 4.0","brand":{"@type":"Brand","name":"Specialized"},"sku":"UPW-1001","offers":{"@type":"Offer","price":"2499","priceCurrency":"USD","availability":"https://schema.org/InStock","itemCondition":"https://schema.org/UsedCondition"}}</script></head><body data-upway-hydrogen=""><h1>2023 Specialized Turbo Vado 4.0</h1><dl><dt>Motor</dt><dd>Specialized 2.0 70Nm</dd><dt>Battery</dt><dd>710Wh</dd></dl></body></html>`
 	resUp := ResaleRunHTML("used_bikes_shopify_html", upwayHTML, "https://upway.co/products/specialized-turbo-vado-4", "used-bikes-shopify")
 	if resUp == nil || !strings.Contains(resUp.Markdown, "2499.00 USD") || !strings.Contains(resUp.Markdown, "710Wh") {
@@ -227,21 +227,21 @@ func TestResaleJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("used_bikes_shopify_html must reject Upway homepage fallback")
 	}
 
-	// #362 Bicycle Blue Book model list + detail (migrated to dsl_v2)
+	// Bicycle Blue Book model list + detail (migrated to dsl_v2)
 	bbbListHTML := `<!doctype html><html><head><title>All-City Cyclocross Bikes - Bicycle Blue Book</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","name":"2017 All-City Macho King LTD","url":"https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017"}]}</script></head><body><h1>All-City Cyclocross</h1></body></html>`
 	resBBBList, okBBB := ExtractHTMLOnManifest(loadResaleManifest("bicycle-blue-book"), bbbListHTML, "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city", "", nil)
 	if !okBBB || resBBBList == nil || len(resBBBList.Records) != 1 || !strings.Contains(resBBBList.Markdown, "Macho King LTD") {
 		t.Fatalf("bicycle-blue-book model list failed: %+v", resBBBList)
 	}
 
-	// #364 Poshmark category ItemList (migrated to dsl_v2)
+	// Poshmark category ItemList (migrated to dsl_v2)
 	poshCatHTML := `<!doctype html><html><head><title>Women's Fashion | Poshmark</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product","name":"Patagonia Better Sweater Jacket","url":"https://poshmark.com/listing/patagonia-123","offers":{"@type":"Offer","price":"65","priceCurrency":"USD"}}}]}</script></head><body><h1>Women</h1></body></html>`
 	resPoshCat, okPC := ExtractHTMLOnManifest(loadResaleManifest("peer-resale-fashion"), poshCatHTML, "https://poshmark.com/category/Women", "", nil)
 	if !okPC || resPoshCat == nil || len(resPoshCat.Records) != 1 || !strings.Contains(resPoshCat.Markdown, "Patagonia Better Sweater") {
 		t.Fatalf("peer-resale-fashion category failed: %+v", resPoshCat)
 	}
 
-	// #365 OfferUp ItemList + Facebook login_wall/CSR checks (migrated to dsl_v2)
+	// OfferUp ItemList + Facebook login_wall/CSR checks (migrated to dsl_v2)
 	lcManifest := loadResaleManifest("local-classifieds-marketplaces")
 	offerUpHTML := `<!doctype html><html><head><title>Bikes & Cycling on OfferUp</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product","name":"2022 Trek Domane AL 3","url":"https://offerup.com/item/detail/123","offers":{"@type":"Offer","price":"750","priceCurrency":"USD"}}}]}</script></head><body><h1>Bikes &amp; Cycling</h1></body></html>`
 	resOfferUp, okOU := ExtractHTMLOnManifest(lcManifest, offerUpHTML, "https://offerup.com/c/bikes-and-cycling", "", nil)

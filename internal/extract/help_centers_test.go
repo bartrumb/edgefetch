@@ -8,7 +8,7 @@ import (
 )
 
 func TestHelpCenters_TwinResolutionAndNotionRequestBody(t *testing.T) {
-	// #49 confluence-public: space page -> same-origin REST v1 twin
+	// confluence-public: space page -> same-origin REST v1 twin
 	confURL := "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module"
 	mConf, okConf := ResolveDeclarativeTwin(confURL)
 	if !okConf || mConf == nil {
@@ -25,7 +25,7 @@ func TestHelpCenters_TwinResolutionAndNotionRequestBody(t *testing.T) {
 		t.Fatalf("expected minIntervalMs 1000 for confluence-public, got %d", mConf.MinIntervalMs)
 	}
 
-	// #49 direct v1 & v2 API routes inject expand / body-format defaults
+	// direct v1 & v2 API routes inject expand / body-format defaults
 	confV1DirectURL := "https://acme.atlassian.net/wiki/rest/api/content/25462110"
 	mConfV1Direct, okV1Direct := ResolveDeclarativeTwin(confV1DirectURL)
 	wantV1Direct := "https://acme.atlassian.net/wiki/rest/api/content/25462110?expand=body.view%2Cspace%2Cversion%2Cancestors"
@@ -44,7 +44,7 @@ func TestHelpCenters_TwinResolutionAndNotionRequestBody(t *testing.T) {
 		t.Fatalf("expected confluence overview page to fall back to HTML, not JSON twin")
 	}
 
-	// #50 notion-public-site (*.notion.site & www.notion.so)
+	// notion-public-site (*.notion.site & www.notion.so)
 	notionSiteURL := "https://matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373"
 	mNotion, okNotion := ResolveDeclarativeTwin(notionSiteURL)
 	if !okNotion || mNotion == nil {
@@ -96,7 +96,7 @@ func TestHelpCenters_TwinResolutionAndNotionRequestBody(t *testing.T) {
 }
 
 func TestHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
-	// #43 Freshdesk article (no <h1>, .page-title, hidden .plans-table stripped, Modified on date)
+	// Freshdesk article (no <h1>, .page-title, hidden .plans-table stripped, Modified on date)
 	fdHTML := `<!doctype html><html><head><title>Gmail Guide</title><meta property="og:site_name" content="Freshdesk"></head><body>
 <main id="fw-main-content" class="fw-main-wrapper">
   <div class="sol-breadcrumb"><a href="/support/solutions">Solutions</a><a href="/support/solutions/folders/1">Email</a></div>
@@ -124,7 +124,7 @@ func TestHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
 		t.Fatalf("expected valid parsed Freshdesk modified date")
 	}
 
-	// #43 Freshdesk folder 25-record cap
+	// Freshdesk folder 25-record cap
 	var folderLinks strings.Builder
 	for i := 1; i <= 30; i++ {
 		folderLinks.WriteString(fmt.Sprintf(`<li><a class="solution-hyper-link-color" href="/support/solutions/articles/%d-guide">Article %d</a></li>`, 1000+i, i))
@@ -135,7 +135,7 @@ func TestHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
 		t.Fatalf("expected capped 25/30 Freshdesk folder records, got %+v", resFDFolder)
 	}
 
-	// #44 Intercom __NEXT_DATA__ article & 404 shell rejection
+	// Intercom __NEXT_DATA__ article & 404 shell rejection
 	icHTML := `<!doctype html><html><head><title>Claude Help</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"breadcrumbs":[{"name":"Getting Started"}],"articleContent":{"title":"What can Claude do?","description":"Overview of Claude capabilities","lastUpdatedDate":"2026-03-16T21:18:04Z","blocks":[{"type":"paragraph","text":"You can use Claude to:"},{"type":"unorderedNestedList","items":[{"content":[{"type":"paragraph","text":"<b>Write</b> clearly."}]}]}]}}}}</script></head><body><main id="docs-main"><h1>What can Claude do?</h1></main></body></html>`
 	resIC, okIC := ApplyDeclarativeHTMLExtractor(icHTML, "https://support.claude.com/en/articles/7996845-claude", "", nil)
 	if !okIC || resIC == nil || resIC.ExtractorID != "intercom-help" {
@@ -150,7 +150,7 @@ func TestHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
 		t.Fatalf("expected Intercom 404 page to be rejected, got %+v", r404)
 	}
 
-	// #45 Help Scout Docs article + #errorContainer negative
+	// Help Scout Docs article + #errorContainer negative
 	hsHTML := `<!doctype html><html><head><title>DKIM Setup</title><script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[{"name":"Docs"},{"name":"Email"}]}</script></head><body><article id="fullArticle"><h1 class="title">Use DKIM for Email</h1><div class="printArticle">Print</div><p>Add the CNAME record to DNS.</p><div class="articleRatings">Was this helpful?</div><time class="lu" datetime=2026-11-05 >Updated on November 5, 2026</time></article></body></html>`
 	resHS, okHS := ApplyDeclarativeHTMLExtractor(hsHTML, "https://docs.helpscout.com/article/666-dkim", "", nil)
 	if !okHS || resHS == nil || resHS.ExtractorID != "helpscout-docs" || resHS.PublishedTime != "2026-11-05" {
@@ -164,7 +164,7 @@ func TestHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
 		t.Fatalf("expected Help Scout #errorContainer to be rejected")
 	}
 
-	// #46 Helpjuice ignores hidden h1.intro.center and rejects /users/sign_in login wall
+	// Helpjuice ignores hidden h1.intro.center and rejects /users/sign_in login wall
 	hjHTML := `<!doctype html><html><head><title>KB Guide</title></head><body><h1 class="intro center">Sign Up Modal</h1><h1 class="article-title">What is a Knowledge Base?</h1><p class="article-description">Centralized documentation hub.</p><div class="author"><a class="last_updated">10/14/2026</a></div><div class="helpjuice-article-body-content helpjuice-editor-content"><p>A knowledge base stores self-serve guides.</p></div></body></html>`
 	resHJ, okHJ := ApplyDeclarativeHTMLExtractor(hjHTML, "https://help.helpjuice.com/getting-started/what-is-a-knowledge-base", "", nil)
 	if !okHJ || resHJ == nil || resHJ.ExtractorID != "kb-platform-pack" || resHJ.Title != "What is a Knowledge Base?" {
@@ -177,7 +177,7 @@ func TestHelpCenters_FreshdeskIntercomHelpScoutKBPack(t *testing.T) {
 }
 
 func TestHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
-	// #47 ServiceNow TechArticle JSON-LD + KB999999999 soft-404 rejection
+	// ServiceNow TechArticle JSON-LD + KB999999999 soft-404 rejection
 	snHTML := `<!doctype html><html ng-app="sn.$sp"><head><title>KB0963589 - Now Support Portal</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Troubleshooting Mid Server Connectivity","dateModified":"2026-10-12T08:30:00Z","keywords":"mid-server,connectivity","author":{"@type":"Person","name":"Now Support"},"articleBody":"<p>Verify outbound port 443 TLS connectivity.</p>"}</script></head><body><div>Loading...</div></body></html>`
 	resSN, okSN := ApplyDeclarativeHTMLExtractor(snHTML, "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB0963589", "", nil)
 	if !okSN || resSN == nil || resSN.ExtractorID != "servicenow-kb" {
@@ -191,7 +191,7 @@ func TestHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
 		t.Fatalf("expected ServiceNow KB999999999 soft-404 shell to be rejected")
 	}
 
-	// #48 Salesforce Knowledge hydrated DOM vs unhydrated Aura error shell & /s/login
+	// Salesforce Knowledge hydrated DOM vs unhydrated Aura error shell & /s/login
 	sfAuraErr := `<!doctype html><html><head><title>Salesforce Help</title><script type="application/ld+json">{"@type":"WebSite","name":"Salesforce Help"}</script></head><body><script>/* markup://siteforce:communityApp */</script><div>Salesforce Help Loading × Sorry to interrupt CSS Error Refresh</div></body></html>`
 	if rSFerr, okSFerr := ApplyDeclarativeHTMLExtractor(sfAuraErr, "https://help.salesforce.com/s/articleView?id=000391748&type=1", "", nil); okSFerr && rSFerr != nil && rSFerr.ExtractorID == "salesforce-knowledge" {
 		t.Fatalf("expected unhydrated Salesforce Aura error shell to be rejected, got %+v", rSFerr)
@@ -206,7 +206,7 @@ func TestHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
 		t.Fatalf("expected hydrated salesforce-knowledge extraction, got ok=%v res=%+v", okSF, resSF)
 	}
 
-	// #49 Confluence v1 JSON + 403/404 rejection
+	// Confluence v1 JSON + 403/404 rejection
 	confURL := "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module"
 	mConf, _ := ResolveDeclarativeTwin(confURL)
 	confPayload := `{"id":"25462110","type":"page","status":"current","title":"Reporting Module","space":{"key":"docs","name":"Documentation"},"version":{"number":14,"when":"2017-12-17T01:19:15.000Z","by":{"publicName":"Contributor"}},"ancestors":[{"title":"OpenMRS Documentation"}],"body":{"view":{"value":"<div class=\"contentLayout2\"><p>Generates cohort reports.</p></div>"}}}`
@@ -221,7 +221,7 @@ func TestHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
 		t.Fatalf("expected Confluence 404 NotFoundException to be rejected")
 	}
 
-	// #50 Notion loadCachedPageChunk JSON + empty recordMap & empty <title>Notion</title> SPA rejection
+	// Notion loadCachedPageChunk JSON + empty recordMap & empty <title>Notion</title> SPA rejection
 	notionURL := "https://matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373"
 	mNotion, _ := ResolveDeclarativeTwin(notionURL)
 	notionPayload := `{"cursor":{"stack":[]},"recordMap":{"__version__":3,"block":{"201029b2-3666-8096-9986-e484d1aa4373":{"value":{"value":{"id":"201029b2-3666-8096-9986-e484d1aa4373","type":"page","properties":{"title":[["Portfolio Overview"]]},"content":["col-list-1"]}}},"col-list-1":{"value":{"value":{"id":"col-list-1","type":"column_list","content":["col-1"]}}},"col-1":{"value":{"value":{"id":"col-1","type":"column","content":["hdr-1","txt-1","bm-1"]}}},"hdr-1":{"value":{"value":{"id":"hdr-1","type":"header","properties":{"title":[["Projects"]]}}}},"txt-1":{"value":{"value":{"id":"txt-1","type":"text","properties":{"title":[["Built SQL analytics dashboards."]]}}}},"bm-1":{"value":{"value":{"id":"bm-1","type":"bookmark","properties":{"title":[["GitHub"]],"link":[["https://github.com/example"]]}}}}}}}`
@@ -363,7 +363,7 @@ func TestHelpCentersLeaveOtherSitesAlone(t *testing.T) {
 }
 
 func TestHelpCentersRejectErrorPagesAndGateStyleScript(t *testing.T) {
-	// All 7 Group 5C 404-bypass payloads + separator-anchored error titles must be rejected
+	// All 404-bypass payloads + separator-anchored error titles must be rejected
 	for _, tc := range []struct {
 		name string
 		url  string
@@ -529,7 +529,7 @@ func TestHelpCentersCommentSkipAndErrorTitles(t *testing.T) {
 		t.Fatalf("expected stripScriptsStylesNoscriptDeclHTML to preserve content before unclosed comment, got %q", strippedUnclosed)
 	}
 
-	// 2. Rejected Group 6 403/permission/SVG-title/punctuation/h2/main soft-404 cases
+	// 2. Rejected 403/permission/SVG-title/punctuation/h2/main soft-404 cases
 	for _, tc := range []struct {
 		name string
 		url  string

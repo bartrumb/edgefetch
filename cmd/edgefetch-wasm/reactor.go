@@ -1666,7 +1666,7 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := extract.CheckApprovedWildcardDomains(m); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
 		}
-		// P35: hand back inheriting routes without their resolved copy of the shared spec.
+		// hand back inheriting routes without their resolved copy of the shared spec.
 		return map[string]any{"ok": true, "manifest": extract.SharedRouteDSLV2AsAuthored(m)}, nil
 
 	case "validate_manifest_set":

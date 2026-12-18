@@ -72,7 +72,7 @@ func SealVaultCredentials(params SealVaultParams) SealVaultResult {
 	}
 }
 
-// UnsealVaultCredentials authenticates and decrypts an AES-256-GCM vault envelope with P6/M8 downgrade prevention
+// UnsealVaultCredentials authenticates and decrypts an AES-256-GCM vault envelope with downgrade prevention
 // and automatic reseal-on-read for legacy v1 / 2-field v2 rows.
 func UnsealVaultCredentials(params UnsealVaultParams) UnsealVaultResult {
 	prep := PrepareUnsealVaultEnvelope(params)

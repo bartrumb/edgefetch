@@ -106,7 +106,7 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		parsed[slug] = m
 	}
 
-	// Validate ALL *.yaml manifests across manifests/ and adapters/ together to verify zero collisions & zero Rule 7 additions.
+	// Validate ALL *.yaml manifests across manifests/ and adapters/ together to verify zero collisions and zero new cross-domain twins.
 	var allManifests []DeclarativeAdapterManifest
 	for _, ent := range readAllManifestYAMLsForTest(t) {
 		m, pErr := ParseDeclarativeYAMLManifest(ent.Raw)
@@ -136,7 +136,7 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		t.Fatalf("universal registry lookup for google-places searchText failed: ok=%v twin=%+v", ok, gpSearchTwin)
 	}
 
-	// #183 yelp-fusion: api.yelp.com ONLY, 24h TTL, never yelp.com
+	// yelp-fusion: api.yelp.com ONLY, 24h TTL, never yelp.com
 	yf := parsed["yelp-fusion"]
 	if yf.AuthMode != "key" || yf.MaxCacheTtlMs != 86_400_000 {
 		t.Fatalf("yelp-fusion authMode=%q maxCacheTtlMs=%d, want key / 86400000", yf.AuthMode, yf.MaxCacheTtlMs)
@@ -153,7 +153,7 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		t.Fatalf("yelp-fusion must never match www.yelp.com")
 	}
 
-	// #184 google-places: X-Goog-FieldMask default headers
+	// google-places: X-Goog-FieldMask default headers
 	gp := parsed["google-places"]
 	if m, ok := localTestResolveManifest(t, gp, "https://places.googleapis.com/v1/places/ChIJj61dQgK6j4AR4GeTYWZsKWw"); !ok || m.Headers["X-Goog-FieldMask"] == "" {
 		t.Fatalf("google-places details route missing X-Goog-FieldMask: ok=%v m=%+v", ok, m)
@@ -162,12 +162,10 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		t.Fatalf("google-places searchText route failed: ok=%v m=%+v", ok, m)
 	}
 
-	// #185 foursquare-places
 	if m, ok := localTestResolveManifest(t, parsed["foursquare-places"], "https://api.foursquare.com/v3/places/search?query=coffee&near=Seattle"); !ok || m.AuthMode != "key" {
 		t.Fatalf("foursquare-places route failed: ok=%v m=%+v", ok, m)
 	}
 
-	// #186 eventbrite
 	eb := parsed["eventbrite"]
 	if m, ok := localTestResolveManifest(t, eb, "https://www.eventbriteapi.com/v3/events/2004426596909/"); !ok || m.AuthMode != "key" {
 		t.Fatalf("eventbrite API route failed: ok=%v m=%+v", ok, m)
@@ -176,13 +174,12 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		t.Fatalf("eventbrite numeric /e/ route failed: ok=%v m=%+v", ok, m)
 	}
 
-	// #187 ticketmaster-discovery
 	tm := parsed["ticketmaster-discovery"]
 	if m, ok := localTestResolveManifest(t, tm, "https://www.ticketmaster.com/demo-tour-los-angeles-california-12-01-2026/event/3C006457CF441F75"); !ok || m.FetchURL != "https://app.ticketmaster.com/discovery/v2/events/3C006457CF441F75.json" {
 		t.Fatalf("ticketmaster event twin route failed: ok=%v m=%+v", ok, m)
 	}
 
-	// #188 meetup-luma: both lu.ma and luma.com + meetup.com
+	// meetup-luma: both lu.ma and luma.com + meetup.com
 	ml := parsed["meetup-luma"]
 	domSet := map[string]bool{}
 	for _, d := range ml.Domains {
@@ -194,12 +191,11 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		}
 	}
 
-	// #189 bbb: strict_robots: true
 	if !parsed["bbb"].StrictRobots || parsed["bbb"].AuthMode != "html" {
 		t.Fatalf("bbb.yaml must set strict_robots: true and auth_mode: html")
 	}
 
-	// #190 dining-reservations: upgraded to auth_mode: html (order.toasttab.com unclaimed for B2 #257)
+	// dining-reservations: upgraded to auth_mode: html (order.toasttab.com stays unclaimed)
 	dr := parsed["dining-reservations"]
 	if dr.AuthMode != "html" || !dr.StrictRobots || dr.MinIntervalMs < 2000 || dr.MaxConcurrent != 1 || len(dr.Routes) != 0 || len(dr.HTMLRoutes) == 0 || dr.HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("dining-reservations.yaml upgraded contract mismatch: %+v", dr)
@@ -210,13 +206,12 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		}
 	}
 
-	// #191 county-assessor: universalEngine + strict_robots
 	ca := parsed["county-assessor"]
 	if !ca.UniversalEngine || !ca.StrictRobots || ca.AuthMode != "html" {
 		t.Fatalf("county-assessor.yaml must set universalEngine: true, strict_robots: true, auth_mode: html")
 	}
 
-	// #192 hud-fhfa: per-route auth_mode (key on huduser, pub on fhfa)
+	// hud-fhfa: per-route auth_mode (key on huduser, pub on fhfa)
 	hf := parsed["hud-fhfa"]
 	if m, ok := localTestResolveManifest(t, hf, "https://www.huduser.gov/hudapi/public/fmr/listStates"); !ok || m.AuthMode != "key" {
 		t.Fatalf("hud-fhfa huduser route must have auth_mode=key: ok=%v m=%+v", ok, m)

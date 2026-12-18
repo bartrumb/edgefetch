@@ -3,7 +3,7 @@ package dsl
 // PRIMITIVES-RFC P19-P22 listing primitives: shared validation messages and rules.
 //
 //   - P19 `caseInsensitive` on a condition leaf's `field` (ops_guards_text.go evalConditionLeaf)
-//   - P20 section `limitAfterRequire` (emitter.go), and its batch 22 extension `rowNumberVar` (kept-row ordinal)
+//   - P20 section `limitAfterRequire` (emitter.go), and its extension `rowNumberVar` (kept-row ordinal)
 //   - P21 `pagination.pageSize` (emitter.go applyPaginationMeta)
 //   - P22 `findArray` collection source (find_array.go)
 //
@@ -69,7 +69,7 @@ func ValidateLimitAfterRequire(sec SectionSpec) string {
 // MaxRowNumberVarLen bounds the length of a section `rowNumberVar` name.
 const MaxRowNumberVarLen = 64
 
-// ValidateRowNumberVar reports the batch 22 `rowNumberVar` rule for a section ("" when valid or unused).
+// ValidateRowNumberVar reports the `rowNumberVar` rule for a section ("" when valid or unused).
 func ValidateRowNumberVar(sec SectionSpec) string {
 	name := sec.RowNumberVar
 	if name == "" {
@@ -89,7 +89,7 @@ func ValidateRowNumberVar(sec SectionSpec) string {
 	return ""
 }
 
-// ValidateLimitVar reports the batch 28 `limitVar` rule for a section ("" when valid or unused).
+// ValidateLimitVar reports the `limitVar` rule for a section ("" when valid or unused).
 func ValidateLimitVar(sec SectionSpec) string {
 	name := sec.LimitVar
 	if name == "" {
@@ -109,7 +109,7 @@ func ValidateLimitVar(sec SectionSpec) string {
 	return ""
 }
 
-// ValidateListStyle reports the batch 35 `listStyle` rule for a section ("" when valid or unused).
+// ValidateListStyle reports the `listStyle` rule for a section ("" when valid or unused).
 func ValidateListStyle(sec SectionSpec) string {
 	if sec.ListStyle == "" {
 		return ""

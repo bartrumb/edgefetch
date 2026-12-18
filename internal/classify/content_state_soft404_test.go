@@ -414,7 +414,7 @@ func TestClassifyContentStateMaintenanceAndRestrictedPages(t *testing.T) {
 		t.Fatalf("ld&#x2B;json rich schema veto: got state=%q (%s), want active", ldEntityRich.State, ldEntityRich.Reason)
 	}
 
-	// 5. SEC-R3-B8 plain-text 404 without rawHTML/soft-404 cues must remain active.
+	// 5. plain-text 404 without rawHTML/soft-404 cues must remain active.
 	plainText404 := ClassifyContentStateFull(ContentStateInput{
 		Status:   404,
 		Markdown: "plain active text",

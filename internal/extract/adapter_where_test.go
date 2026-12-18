@@ -77,7 +77,8 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 5. Identifier lookup by mode name and Go function name
-	// congress_gov_json (batch 21) and ecfr_api_json (batch 37) moved to pure-data dslV2 specs; sec_xbrl_frames_json is still a Go formatter mode.
+	// congress_gov_json and ecfr_api_json moved to pure-data dslV2 specs; sec_xbrl_frames_json is still a Go
+	// formatter mode.
 	modeRep, err := WhereAdapter("sec_xbrl_frames_json", AdapterWhereOptions{RepoRoot: repoRoot})
 	if err != nil {
 		t.Fatalf("WhereAdapter(sec_xbrl_frames_json): %v", err)

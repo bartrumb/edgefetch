@@ -22,7 +22,7 @@ func registerBuiltinHTMLModesStoreAddons() {
 	registerDSLV2DispatchHTMLModes(storeDSLV2Modes)
 }
 
-// storeDSLV2Modes maps the modes that DSL v2 batches 50 and 53 replaced to the adapters that read their pages now.
+// storeDSLV2Modes maps the modes that DSL v2 specs replaced to the adapters that read their pages now.
 var storeDSLV2Modes = map[string]string{
 	"shopify_hydrogen_html":            "shopify-hydrogen",
 	"recharge_bold_subscriptions_html": "recharge-bold-subscriptions",
@@ -32,7 +32,7 @@ var storeDSLV2Modes = map[string]string{
 	"gorgias_reamaze_html":             "gorgias-reamaze",
 }
 
-// IsStoreAddonsJSONMode reports whether mode is handled by Category I Store Add-Ons JSON formatters (#265, #266).
+// IsStoreAddonsJSONMode reports whether mode is handled by Store Add-Ons JSON formatters.
 func IsStoreAddonsJSONMode(mode string) bool {
 	switch mode {
 	case "shopify_filter_apps_json",
@@ -43,7 +43,7 @@ func IsStoreAddonsJSONMode(mode string) bool {
 	}
 }
 
-// FormatStoreAddonsJSONDoc formats a Category I Store Add-Ons JSON payload into DeclarativeFormattedDoc.
+// FormatStoreAddonsJSONDoc formats a Store Add-Ons JSON payload into DeclarativeFormattedDoc.
 func FormatStoreAddonsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsStoreAddonsJSONMode(mode) || len(raw) == 0 || len(raw) > storeMaxJSONBytes {
 		return nil, false
@@ -62,17 +62,3 @@ func FormatStoreAddonsJSONDoc(mode string, raw []byte, params map[string]string,
 	}
 	return nil, false
 }
-
-// ── Shared Hygiene & Validation Helpers ─────────────────────────────────────────────────────────
-
-// ── #262: Shopify Storefront GraphQL JSON Formatter ─────────────────────────────────────────────
-
-// ── #265: Shopify Filter Apps (Boost Commerce / Globo) JSON Formatter ───────────────────────────
-
-// ── #266: Rebuy & Searchanise JSON Formatter ────────────────────────────────────────────────────
-
-// ── #267: AfterShip Tracking Page HTML Extractor ────────────────────────────────────────────────
-
-// ── #268: Branded Tracking Pack (Narvar / Route / ParcelPanel / Malomo / Wonderment) ────────────
-
-// ── #269: Gorgias & Re:amaze Help Center HTML Extractor ─────────────────────────────────────────

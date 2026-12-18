@@ -68,24 +68,23 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 		byID[id] = m
 	}
 
-	// #283 ftc-cases: Crawl-delay: 5 enforcement
+	// ftc-cases: Crawl-delay: 5 enforcement
 	ftc := byID["ftc-cases"]
 	if !ftc.StrictRobots || ftc.MinIntervalMs != 5000 || ftc.MaxConcurrent != 1 {
 		t.Fatalf("ftc-cases.yaml politeness mismatch: strict_robots=%v min_interval_ms=%d max_concurrent=%d", ftc.StrictRobots, ftc.MinIntervalMs, ftc.MaxConcurrent)
 	}
 
-	// #280 osha-establishment: strict_robots + min_interval_ms: 1500
+	// osha-establishment: strict_robots + min_interval_ms: 1500
 	osha := byID["osha-establishment"]
 	if !osha.StrictRobots || osha.MinIntervalMs != 1500 {
 		t.Fatalf("osha-establishment.yaml politeness mismatch: strict_robots=%v min_interval_ms=%d", osha.StrictRobots, osha.MinIntervalMs)
 	}
 
-	// #286 ferc-nrc-dockets: strict_robots: true
 	if !byID["ferc-nrc-dockets"].StrictRobots {
 		t.Fatalf("ferc-nrc-dockets.yaml must set strict_robots: true")
 	}
 
-	// #284 fcc-ecfs: must NOT claim apps.fcc.gov; keyed route on publicapi.fcc.gov/ecfs/
+	// fcc-ecfs: must NOT claim apps.fcc.gov; keyed route on publicapi.fcc.gov/ecfs/
 	ecfs := byID["fcc-ecfs"]
 	if ecfs.AuthMode != "key" {
 		t.Fatalf("fcc-ecfs.yaml auth_mode=%q want key", ecfs.AuthMode)
@@ -99,7 +98,7 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 		t.Fatalf("fcc-ecfs API route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #285 fcc-uls: must NOT claim apps.fcc.gov or www.fcc.gov; min_interval_ms: 1000
+	// fcc-uls: must NOT claim apps.fcc.gov or www.fcc.gov; min_interval_ms: 1000
 	uls := byID["fcc-uls"]
 	if uls.MinIntervalMs != 1000 {
 		t.Fatalf("fcc-uls.yaml min_interval_ms=%d want 1000", uls.MinIntervalMs)
@@ -109,7 +108,7 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 			t.Fatalf("fcc-uls.yaml must NOT claim %q", d)
 		}
 	}
-	// DSL v2 batch 34: all four FCC ULS twin routes inherit the manifest's shared pure-data dslV2 spec.
+	// All four FCC ULS twin routes inherit the manifest's shared pure-data dslV2 spec.
 	for _, u := range []string{
 		"https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2",
 		"https://opendata.fcc.gov/api/catalog/v1?q=ULS&limit=3",
@@ -121,7 +120,7 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 		}
 	}
 
-	// #279 dol-enforcement: keyed route on apiprod.dol.gov/v4/
+	// dol-enforcement: keyed route on apiprod.dol.gov/v4/
 	dol := byID["dol-enforcement"]
 	if dol.AuthMode != "key" {
 		t.Fatalf("dol-enforcement.yaml auth_mode=%q want key", dol.AuthMode)
@@ -130,7 +129,7 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 		t.Fatalf("dol-enforcement API route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #287 financial-regulators-enforcement: OCC RSS XML route
+	// financial-regulators-enforcement: OCC RSS XML route
 	fin := byID["financial-regulators-enforcement"]
 	tmRSS, okRSS := regulatorsResolveManifest(t, fin, "https://www.occ.gov/rss/occ_news.xml")
 	if !okRSS || tmRSS.route.Extract.XML == nil || tmRSS.route.Extract.XML.Mode != "items_table" {
@@ -165,7 +164,7 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		}
 	}
 
-	// #279 DOL HTML positive & empty data.dol.gov React shell rejection
+	// DOL HTML positive & empty data.dol.gov React shell rejection
 	dolHTML := `<!doctype html><html><head><title>Wage and Hour Division Data | U.S. Department of Labor</title></head><body><main id="main-content"><h1>Wage and Hour Division Enforcement Data</h1><p>Explore FLSA back wages, civil money penalties, and enforcement case records published by the U.S. Department of Labor.</p><a href="https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2">WHD Enforcement API</a></main></body></html>`
 	rawDOL, okDOL := RunRegulatorsHTMLMode("dol_enforcement_html", dolHTML, "https://www.dol.gov/agencies/whd/data")
 	if !okDOL || !strings.Contains(rawDOL, "Wage and Hour Division") {
@@ -175,7 +174,7 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("dol_enforcement_html must reject empty data.dol.gov React shell")
 	}
 
-	// #280 OSHA HTML positive & CloudFront 403 rejection
+	// OSHA HTML positive & CloudFront 403 rejection
 	oshaHTML := `<!doctype html><html><head><title>Establishment Search Results | OSHA</title></head><body><main id="main-content"><h1>Establishment Search Results</h1><p>Inspection history for industrial manufacturing establishments in Region 5.</p><table><thead><tr><th>Activity</th><th>Opened</th><th>Establishment</th></tr></thead><tbody><tr><td>1745210</td><td>2026-04-12</td><td>Midwest Metalworks Inc.</td></tr></tbody></table></main></body></html>`
 	rawOSHA, okOSHA := RunRegulatorsHTMLMode("osha_establishment_html", oshaHTML, "https://www.osha.gov/pls/imis/establishment.html")
 	if !okOSHA || !strings.Contains(rawOSHA, "Midwest Metalworks Inc.") {
@@ -185,7 +184,7 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("osha_establishment_html must reject CloudFront 403 block")
 	}
 
-	// #281 NLRB HTML (including >200KB header padding before <main>) & generic/not-found rejection
+	// NLRB HTML (including >200KB header padding before <main>) & generic/not-found rejection
 	pad := strings.Repeat("<!-- nav -->", 20000)
 	nlrbHTML := `<!doctype html><html><head><title>Trader Joe's East Inc. | National Labor Relations Board</title></head><body>` + pad + `<main><div id="block-mainpagecontent"><h1 class="uswds-page-title">Trader Joe's East Inc.</h1><p><b class="margin-right-05">Case Number:</b> 13-CA-394913</p><p><b class="margin-right-05">Date Filed:</b> 09/15/2026</p><p><b class="margin-right-05">Status:</b> Open</p><p><b class="margin-right-05">Region Assigned:</b> Region 13, Chicago, Illinois</p><table><thead><tr><th>Date</th><th>Document</th></tr></thead><tbody><tr><td>2026-09-15</td><td>Charge Filed</td></tr></tbody></table></div></main></body></html>`
 	rawNLRB, okNLRB := RunRegulatorsHTMLMode("nlrb_cases_html", nlrbHTML, "https://www.nlrb.gov/case/13-CA-394913")
@@ -196,21 +195,21 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("nlrb_cases_html must reject generic /cases-decisions/cases shell without docket rows or case number")
 	}
 
-	// #282 EEOC HTML positive & negative
+	// EEOC HTML positive & negative
 	eeocHTML := `<!doctype html><html><head><title>Boss Man Tacos to Pay $42,000 | EEOC</title></head><body><main id="main-content"><article><div class="press-release__site-subheading"><span class="press-release__site-subheading-label">Press Release</span> 11-25-2026</div><h1>Boss Man Tacos to Pay $42,000 in EEOC Sexual Harassment Suit</h1><p>The U.S. Equal Employment Opportunity Commission announced a $42,000 federal consent decree resolving Title VII retaliation claims.</p></article></main></body></html>`
 	rawEEOC, okEEOC := RunRegulatorsHTMLMode("eeoc_litigation_html", eeocHTML, "https://www.eeoc.gov/newsroom/boss-man-tacos-pay-42000-eeoc-sexual-harassment-suit")
 	if !okEEOC || !strings.Contains(rawEEOC, "$42,000") || !strings.Contains(rawEEOC, "11-25-2026") {
 		t.Fatalf("eeoc_litigation_html failed: ok=%v raw=%s", okEEOC, rawEEOC)
 	}
 
-	// #283 FTC HTML positive & negative
+	// FTC HTML positive & negative
 	ftcHTML := `<!doctype html><html><head><title>Banned Debt Collectors | Federal Trade Commission</title></head><body><main id="main-content"><h1>Legal Library: Banned Debt Collectors</h1><div><strong>Matter Number:</strong> <span>192 3088</span></div><p>The Federal Trade Commission maintains a list of individuals and businesses banned from debt collection.</p><a href="/legal-library/browse/cases-proceedings/1923088-example">Phantom Recovery LLC</a></main></body></html>`
 	rawFTC, okFTC := RunRegulatorsHTMLMode("ftc_cases_html", ftcHTML, "https://www.ftc.gov/legal-library/browse/cases-proceedings/banned-debt-collectors")
 	if !okFTC || !strings.Contains(rawFTC, "192 3088") {
 		t.Fatalf("ftc_cases_html failed: ok=%v raw=%s", okFTC, rawFTC)
 	}
 
-	// #284 & #285 FCC HTML positive & Akamai 403 rejection
+	// #284 & FCC HTML positive & Akamai 403 rejection
 	if _, okAkamai := RunRegulatorsHTMLMode("fcc_ecfs_html", `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>errors.edgesuite.net</p></body></html>`, "https://www.fcc.gov/ecfs/search/search-filings"); okAkamai {
 		t.Fatalf("fcc_ecfs_html must reject Akamai 403")
 	}
@@ -220,7 +219,7 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("fcc_uls_html failed: ok=%v raw=%s", okULS, rawULS)
 	}
 
-	// #286 FERC/NRC HTML positive & Cloudflare / Angular shell rejection
+	// FERC/NRC HTML positive & Cloudflare / Angular shell rejection
 	nrcHTML := `<!doctype html><html><head><title>ADAMS Public Documents | U.S. NRC</title></head><body><main id="main-content"><h1>ADAMS Public Documents</h1><p>Publicly available NRC regulatory records including ML26101A014.</p><table><tr><th>Accession</th><th>Title</th></tr><tr><td>ML26101A014</td><td>Inspection Report</td></tr></table></main></body></html>`
 	rawNRC, okNRC := RunRegulatorsHTMLMode("ferc_nrc_dockets_html", nrcHTML, "https://www.nrc.gov/documents-reports/adams-public-documents")
 	if !okNRC || !strings.Contains(rawNRC, "ML26101A014") {
@@ -233,7 +232,7 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("ferc_nrc_dockets_html must reject unhydrated <app-root></app-root>")
 	}
 
-	// #287 CFTC / OCC / FinCEN HTML + OCC 404 marker rejection
+	// CFTC / OCC / FinCEN HTML + OCC 404 marker rejection
 	occHTML := `<!doctype html><html><head><title>Third-Party Relationships | OCC</title></head><body><main id="main_content"><p><span class="category">OCC Bulletin 2023-17</span> | <span class="date">June 6, 2023</span></p><h1>Third-Party Relationships: Interagency Guidance on Risk Management</h1><section class="occgov-issuance-content"><h2>Summary</h2><p>The Office of the Comptroller of the Currency issued interagency third-party risk management guidance for national banks and federal savings associations.</p></section></main></body></html>`
 	rawOCC, okOCC := RunRegulatorsHTMLMode("financial_regulators_html", occHTML, "https://www.occ.gov/news-issuances/bulletins/2023/bulletin-2023-17.html")
 	if !okOCC || !strings.Contains(rawOCC, "2023-17") || !strings.Contains(rawOCC, "Office of the Comptroller of the Currency") {
@@ -243,7 +242,7 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("financial_regulators_html must reject OCC rx-contentitemname=404")
 	}
 
-	// #288 Oversight.gov positive & Azure App GW 406 rejection
+	// Oversight.gov positive & Azure App GW 406 rejection
 	ovHTML := `<!doctype html><html><head><title>Reports | Oversight.gov</title></head><body><main id="main-content"><h1>Inspector General Reports</h1><p>Federal Offices of Inspector General audit and evaluation reports.</p><table><tr><th>Title</th><th>OIG</th></tr><tr><td>Cybersecurity Audit</td><td>DOJ OIG</td></tr></table></main></body></html>`
 	rawOV, okOV := RunRegulatorsHTMLMode("oversight_gov_html", ovHTML, "https://www.oversight.gov/reports")
 	if !okOV || !strings.Contains(rawOV, "DOJ OIG") {
@@ -286,7 +285,7 @@ func TestRegulatorsJSONFormattersAndFixtures(t *testing.T) {
 		t.Fatalf("fcc_uls_json must reject Errors.Err")
 	}
 
-	// 3. Validate the fixtures on disk (fcc-ecfs is `dsl: 2`, covered by the batch-1 goldens)
+	// 3. Validate the fixtures on disk (fcc-ecfs is `dsl: 2`, covered by the goldens)
 	type fixtureNeg struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -383,7 +382,7 @@ func TestRegulatorsJSONFormattersAndFixtures(t *testing.T) {
 		}
 	}
 
-	// Regression tests for P2: F5 BIG-IP ASM (neutral <title>), DataDome var dd=, and 78 KB <div id="root"></div> shells
+	// Regression tests for F5 BIG-IP ASM (neutral <title>), DataDome var dd=, and 78 KB <div id="root"></div> shells
 	f5Shell := `<!doctype html><html><head><title>Notice</title></head><body><p>The requested URL was rejected. Please consult with your administrator.<br>Your support ID is: 12345678901234567890</p></body></html>`
 	ddShell := `<!doctype html><html><head><title>Notice</title><script>var dd={'rt':'c','cid':'abc','hsh':'def','t':'fe'};</script></head><body><script src="https://geo.captcha-delivery.com/captcha/?initialCid=abc"></script></body></html>`
 	ddMinimalShell := `<!doctype html><html><head><title>Notice</title><script>var dd={};</script></head><body><p>Please enable JS and disable any ad blocker.</p></body></html>`
@@ -408,7 +407,7 @@ func TestRegulatorsJSONFormattersAndFixtures(t *testing.T) {
 		}
 	}
 
-	// M7: CFTC >= 16 KB real Drupal release embedding passive challenge-platform script must succeed
+	// CFTC >= 16 KB real Drupal release embedding passive challenge-platform script must succeed
 	cftcHTML := `<!doctype html><html><head><title>CFTC Charges Entity | CFTC</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><main><h1>CFTC Orders Company to Pay Penalty</h1><p>` + strings.Repeat("The Commodity Futures Trading Commission today issued an order filing and settling charges. ", 180) + `</p></main></body></html>`
 	if rawCFTC, okCFTC := RunRegulatorsHTMLMode("financial_regulators_html", cftcHTML, "https://www.cftc.gov/PressRoom/PressReleases/9331-26"); !okCFTC || !strings.Contains(rawCFTC, "CFTC Orders Company") {
 		t.Fatalf("financial_regulators_html must not false-positive on passive challenge-platform in >=16KB cftc.gov page: ok=%v", okCFTC)

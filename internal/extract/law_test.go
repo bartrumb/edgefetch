@@ -70,7 +70,7 @@ func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 
-	// #61 congress-gov policy & routes
+	// congress-gov policy & routes
 	if manifests["congress-gov"].MinIntervalMs != 2000 || manifests["congress-gov"].AuthMode != "key" {
 		t.Fatalf("congress-gov policy mismatch: minInterval=%d auth=%q", manifests["congress-gov"].MinIntervalMs, manifests["congress-gov"].AuthMode)
 	}
@@ -83,7 +83,7 @@ func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 		t.Fatalf("congress-gov senate bill twin mismatch: ok=%v tm=%+v", okSen, tmSen)
 	}
 
-	// #62 regulations-gov routes
+	// regulations-gov routes
 	regDoc, okReg := ResolveTwinOnManifest(manifests["regulations-gov"], "https://www.regulations.gov/document/FTC-2023-0007-0001")
 	if !okReg || regDoc.FetchURL != "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001" {
 		t.Fatalf("regulations-gov document twin mismatch: ok=%v tm=%+v", okReg, regDoc)
@@ -93,13 +93,13 @@ func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 		t.Fatalf("regulations-gov docket twin mismatch: ok=%v tm=%+v", okDock, regDock)
 	}
 
-	// #63 courtlistener routes
+	// courtlistener routes
 	clOp, okCL := ResolveTwinOnManifest(manifests["courtlistener"], "https://www.courtlistener.com/opinion/108713/marbury-v-madison/")
 	if !okCL || clOp.FetchURL != "https://www.courtlistener.com/api/rest/v4/clusters/108713/" {
 		t.Fatalf("courtlistener opinion twin mismatch: ok=%v tm=%+v", okCL, clOp)
 	}
 
-	// #64 pacer-case-locator upgraded to auth_mode: html (public pacer.uscourts.gov + login_wall on pcl/pacer.login)
+	// pacer-case-locator upgraded to auth_mode: html (public pacer.uscourts.gov + login_wall on pcl/pacer.login)
 	if manifests["pacer-case-locator"].AuthMode != "html" || !manifests["pacer-case-locator"].StrictRobots || manifests["pacer-case-locator"].MinIntervalMs < 1500 || len(manifests["pacer-case-locator"].HTMLRoutes) == 0 || manifests["pacer-case-locator"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("pacer-case-locator upgraded manifest mismatch: %+v", manifests["pacer-case-locator"])
 	}
@@ -107,18 +107,16 @@ func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 		t.Fatalf("expected retired ClassifyDetectOnly to return Matched=false, got %+v", pacerHit)
 	}
 
-	// #65 supremecourt-gov policy
 	if manifests["supremecourt-gov"].MinIntervalMs != 1000 || !manifests["supremecourt-gov"].StrictRobots {
 		t.Fatalf("supremecourt-gov policy mismatch: %+v", manifests["supremecourt-gov"])
 	}
 
-	// #66 uscode-house exampleUrls
 	uscodeEx := strings.Join(manifests["uscode-house"].ExampleURLs, " ")
 	if !strings.Contains(uscodeEx, "/us/usc/t17/s107/") || !strings.Contains(uscodeEx, "/browse.html") {
 		t.Fatalf("uscode-house missing verified exampleUrls: %+v", manifests["uscode-house"].ExampleURLs)
 	}
 
-	// #67 ecfr strict_robots & allowed routes only
+	// ecfr strict_robots & allowed routes only
 	if !manifests["ecfr"].StrictRobots {
 		t.Fatalf("ecfr must set strict_robots: true")
 	}
@@ -153,7 +151,7 @@ func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 		}
 	}
 
-	// #68 state-legislatures routes
+	// state-legislatures routes
 	osTwin, okOS := ResolveTwinOnManifest(manifests["state-legislatures"], "https://openstates.org/tx/bills/89/HB1/")
 	if !okOS || osTwin.FetchURL != "https://v3.openstates.org/bills/tx/89/HB1" {
 		t.Fatalf("openstates bill twin mismatch: ok=%v tm=%+v", okOS, osTwin)
@@ -163,7 +161,7 @@ func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 		t.Fatalf("legiscan twin mismatch: ok=%v tm=%+v", okLS, lsTwin)
 	}
 
-	// #72 state-court-portals upgraded to auth_mode: html (www.txcourts.gov + research.txcourts.gov; never search.txcourts.gov)
+	// state-court-portals upgraded to auth_mode: html (www.txcourts.gov + research.txcourts.gov; never search.txcourts.gov)
 	if manifests["state-court-portals"].AuthMode != "html" || !manifests["state-court-portals"].StrictRobots || manifests["state-court-portals"].MinIntervalMs < 2000 || manifests["state-court-portals"].MaxConcurrent != 1 || len(manifests["state-court-portals"].HTMLRoutes) == 0 || manifests["state-court-portals"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("state-court-portals upgraded manifest mismatch: %+v", manifests["state-court-portals"])
 	}
@@ -190,7 +188,7 @@ func TestLawJSONExtractorsAndNegatives(t *testing.T) {
 		return doc
 	}
 
-	// #61 Congress.gov single bill + 30-item truncation
+	// Congress.gov single bill + 30-item truncation
 	billDoc := mustDecode("congress_gov_json", `{"bill":{"congress":118,"type":"HR","number":"815","title":"Making emergency supplemental appropriations","originChamber":"House","introducedDate":"2023-02-02","updateDate":"2024-04-24","legislationUrl":"https://www.congress.gov/bill/118th-congress/house-bill/815","policyArea":{"name":"International Affairs"},"sponsors":[{"fullName":"Rep. Rogers, Harold [R-KY-5]"}],"latestAction":{"actionDate":"2024-04-24","text":"Became Public Law No: 118-50."},"laws":[{"type":"Public Law","number":"118-50"}]}}`, "https://api.congress.gov/v3/bill/118/hr/815?format=json")
 	if !strings.Contains(billDoc.Markdown, "HR 815") || !strings.Contains(billDoc.Markdown, "118-50") {
 		t.Fatalf("unexpected congress bill markdown: %s", billDoc.Markdown)
@@ -204,19 +202,18 @@ func TestLawJSONExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("expected 25 capped congress bills, got len=%d trunc=%v", len(billsList.Records), billsList.Truncated)
 	}
 
-	// #62 Regulations.gov JSON:API document
 	regDoc := mustDecode("regulations_gov_json", `{"data":{"id":"FTC-2023-0007-0001","type":"documents","links":{"self":"https://api.regulations.gov/v4/documents/FTC-2023-0007-0001"},"attributes":{"title":"Non-Compete Clause Rule","docketId":"FTC-2023-0007","documentType":"Proposed Rule","agencyId":"FTC","postedDate":"2023-01-19T05:00:00Z","openForComment":false,"frDocNum":"2023-00414","fileFormats":[{"fileUrl":"https://downloads.regulations.gov/FTC-2023-0007-0001/content.pdf","format":"pdf"}]}}}`, "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001")
 	if !strings.Contains(regDoc.Markdown, "Non-Compete Clause Rule") || !strings.Contains(regDoc.Markdown, "FTC-2023-0007") {
 		t.Fatalf("unexpected regulations markdown: %s", regDoc.Markdown)
 	}
 
-	// #63 CourtListener court + paginated list
+	// CourtListener court + paginated list
 	clCourt := mustDecode("courtlistener_v4_json", `{"id":"scotus","short_name":"Supreme Court","full_name":"Supreme Court of the United States","citation_string":"U.S.","jurisdiction":"F","url":"https://www.supremecourt.gov/","start_date":"1789-09-24"}`, "https://www.courtlistener.com/api/rest/v4/courts/scotus/")
 	if !strings.Contains(clCourt.Markdown, "Supreme Court of the United States") || clCourt.Records[0]["citationString"] != "U.S." {
 		t.Fatalf("unexpected courtlistener court doc: %+v", clCourt)
 	}
 
-	// #67 eCFR titles, structure, ancestry, versions, search
+	// eCFR titles, structure, ancestry, versions, search
 	var titleItems []string
 	for i := 1; i <= 30; i++ {
 		titleItems = append(titleItems, fmt.Sprintf(`{"number":%d,"name":"Title %d","latest_amended_on":"2025-01-01","up_to_date_as_of":"2025-01-15","reserved":false}`, i, i))
@@ -230,7 +227,7 @@ func TestLawJSONExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("unexpected ecfr search markdown: %s", ecfrSearch.Markdown)
 	}
 
-	// #68 State Legislatures (Open States v3 + LegiScan)
+	// State Legislatures (Open States v3 + LegiScan)
 	osBill := mustDecode("state_legislatures_json", `{"id":"ocd-bill/1","session":"89","jurisdiction":{"name":"Texas"},"identifier":"HB 1","title":"General Appropriations Bill","subject":["Budget"],"updated_at":"2025-02-01T12:00:00Z","openstates_url":"https://openstates.org/tx/bills/89/HB%201/"}`, "https://v3.openstates.org/bills/tx/89/HB%201")
 	if !strings.Contains(osBill.Markdown, "HB 1") || !strings.Contains(osBill.Markdown, "Texas") {
 		t.Fatalf("unexpected openstates markdown: %s", osBill.Markdown)
@@ -240,7 +237,7 @@ func TestLawJSONExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("unexpected legiscan markdown: %s", lsBill.Markdown)
 	}
 
-	// #69 Municode JSON is `dsl: 2` (covered by the batch-1 goldens).
+	// Municode JSON is `dsl: 2` (covered by the goldens).
 
 	// Negative JSON error payloads MUST return ("", false)
 	negatives := []struct {
@@ -280,7 +277,7 @@ func TestLawHTMLExtractorsAndNegatives(t *testing.T) {
 		return res
 	}
 
-	// #65 Supreme Court Docket + Slip Opinions + Orders
+	// Supreme Court Docket + Slip Opinions + Orders
 	docketHTML := `<!doctype html><html><head><title>Docket for 23-939</title><meta name="Term" content="2024"><meta name="CaseNumber" content="23-939"><meta name="Petitioner" content="Smith"><meta name="Respondent" content="United States"><meta name="Docketed" content="February 28, 2024"></head><body><table id="docketinfo"><tr><td>Lower Ct:</td><td>United States Court of Appeals for the Ninth Circuit</td></tr></table><div id="proceedings"><table class="ProceedingItem"><tr><td class="ProceedingDate">Feb 28 2024</td><td>Petition for a writ of certiorari filed. <span class="documentlinks"><a class="documentanchor" href="https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf">Petition</a></span></td></tr></table></div></body></html>`
 	docketRes := mustHTML("supremecourt_html", docketHTML, "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html")
 	if docketRes.ExtractorID != "supremecourt-gov" || !strings.Contains(docketRes.Markdown, "Smith v. United States") || !strings.Contains(docketRes.Markdown, "23-939") {
@@ -299,7 +296,7 @@ func TestLawHTMLExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("unexpected supremecourt orders output: %+v", ordersRes)
 	}
 
-	// #66 US Code section + browse
+	// US Code section + browse
 	uscHTML := `<!doctype html><html><head><title>17 USC 107</title></head><body><div class="contextHeadline">17 U.S.C. 107 - Limitations on exclusive rights: Fair use</div><div class="lawsInEffect">Text contains those laws in effect through Public Law 119-142 (November 10, 2026).</div><div class="titleExpcite">TITLE 17—COPYRIGHTS</div><div class="statutory-body-container"><p class="statutory-body">Notwithstanding the provisions of sections 106 and 106A, the fair use of a copyrighted work is not an infringement of copyright.</p></div><p class="source-credit">(Pub. L. 94-553, title I, § 101, Oct. 19, 1976, 90 Stat. 2546.)</p></body></html>`
 	uscRes := mustHTML("uscode_house_html", uscHTML, "https://uscode.house.gov/us/usc/t17/s107/")
 	if uscRes.ExtractorID != "uscode-house" || !strings.Contains(uscRes.Markdown, "Fair use") || !strings.Contains(uscRes.Markdown, "Pub. L. 94-553") {
@@ -321,7 +318,7 @@ func TestLawHTMLExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("unexpected uscode browse.html output: %+v", uscBrowseRes)
 	}
 
-	// #70 eCode360 & #71 American Legal Publishing
+	// eCode360 & American Legal Publishing
 	ec360 := mustHTML("ecode360_html", `<!doctype html><html><body><h1 class="chapterTitle">Chapter 120: Bicycles and Micromobility</h1><div class="section"><span class="sectionNum">§ 120-1</span> <span class="sectionTitle">Helmets</span><div class="sectionBody">Riders under 14 must wear approved helmets.</div></div></body></html>`, "https://ecode360.com/NY0101")
 	if ec360.ExtractorID != "ecode360-general-code" || !strings.Contains(ec360.Markdown, "§ 120-1") {
 		t.Fatalf("unexpected ecode360 output: %+v", ec360)

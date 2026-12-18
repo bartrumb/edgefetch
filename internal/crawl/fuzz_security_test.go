@@ -158,7 +158,7 @@ func TestStreamingPDFCutOffAtConfiguredCapAndCrossOriginRedirectHeaderStrip(t *t
 		t.Fatal("SECURITY: custom request header leaked across cross-origin HTTP redirect")
 	}
 
-	// M2: Verify explicit Options.MaxBytes also caps streaming PDFs when EDGEFETCH_MAX_PDF_BYTES is unset.
+	// Verify explicit Options.MaxBytes also caps streaming PDFs when EDGEFETCH_MAX_PDF_BYTES is unset.
 	t.Setenv("EDGEFETCH_MAX_PDF_BYTES", "")
 	resOptCap := c.Run(context.Background(), []Request{
 		{ID: "pdf-opt-cap", URL: "http://first.example/giant.pdf", Kind: classify.KindScrape},

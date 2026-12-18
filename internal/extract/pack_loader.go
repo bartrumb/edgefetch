@@ -540,7 +540,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_prompt_injection", err.Error())
 	}
 
-	// 8. Full ValidateDeclarativeManifests (`M2`, `H7` same-registrable-domain, frozen cross-domain/wildcard tables, RE2 checks).
+	// 8. Full ValidateDeclarativeManifests (same-registrable-domain, frozen cross-domain/wildcard tables, RE2 checks).
 	if err := ValidateDeclarativeManifests(bundle.Manifests); err != nil {
 		return reject("rejected_invalid_manifest", err.Error())
 	}

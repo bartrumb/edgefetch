@@ -26,13 +26,13 @@ var lawDSLV2HTMLModes = map[string]string{
 	"amlegal_html":            "american-legal-publishing",
 }
 
-// IsLawJSONMode reports whether mode is handled by Category I Federal Law & Courts JSON extractors.
+// IsLawJSONMode reports whether mode is handled by Federal Law & Courts JSON extractors.
 func IsLawJSONMode(mode string) bool {
 	_, ok := lawSharedSpecAdapterIDs[mode]
 	return ok
 }
 
-// IsLawHTMLMode reports whether mode is handled by Category I Federal Law & Courts HTML extractors.
+// IsLawHTMLMode reports whether mode is handled by Federal Law & Courts HTML extractors.
 func IsLawHTMLMode(mode string) bool {
 	_, ok := lawDSLV2HTMLModes[mode]
 	return ok

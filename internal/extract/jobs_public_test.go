@@ -170,7 +170,7 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		}
 	}
 
-	// #226 neogov: strict_robots: true + RSS twin + HTML route
+	// neogov: strict_robots: true + RSS twin + HTML route
 	neo := parsed["neogov"]
 	if !neo.StrictRobots {
 		t.Fatalf("neogov must set strict_robots: true")
@@ -182,7 +182,6 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		t.Fatalf("neogov HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #227 bullhorn-career-portal
 	bh := parsed["bullhorn-career-portal"]
 	if !bh.UniversalEngine {
 		t.Fatalf("bullhorn-career-portal must set universalEngine: true")
@@ -191,7 +190,7 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		t.Fatalf("bullhorn twin must be pure-data dslV2: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #228 taleo-full: searchjobs POST twin (requiring portal, pure-data DSL v2) + FTL HTML
+	// taleo-full: searchjobs POST twin (requiring portal, pure-data DSL v2) + FTL HTML
 	tal := parsed["taleo-full"]
 	if !tal.UniversalEngine {
 		t.Fatalf("taleo-full must set universalEngine: true")
@@ -203,19 +202,19 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		t.Fatalf("taleo FTL HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #229 paradox-olivia: universalEngine: true
+	// paradox-olivia: universalEngine: true
 	po := parsed["paradox-olivia"]
 	if !po.UniversalEngine {
 		t.Fatalf("paradox-olivia must set universalEngine: true")
 	}
 
-	// #230 staffing-ats-pack: Crelate RSS + JSON + HTML
+	// staffing-ats-pack: Crelate RSS + JSON + HTML
 	stf := parsed["staffing-ats-pack"]
 	if tm, ok := jobsPublicTestResolveManifest(t, stf, "https://jobs.crelate.com/portal/promotive/rss"); !ok || tm.Kind != "text" {
 		t.Fatalf("crelate RSS twin mismatch: ok=%v", ok)
 	}
 
-	// #231 smb-ats-full: Manatal API + jobs.manatal.com upgrade
+	// smb-ats-full: Manatal API + jobs.manatal.com upgrade
 	smb := parsed["smb-ats-full"]
 	if tm, ok := jobsPublicTestResolveManifest(t, smb, "https://api.manatal.com/open/v3/career-page/manatal/jobs/"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("manatal API twin must be pure-data dslV2: ok=%v", ok)
@@ -224,13 +223,13 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		t.Fatalf("jobs.manatal.com twin upgrade mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #232 edu-job-boards: Chronicle RSS
+	// edu-job-boards: Chronicle RSS
 	edu := parsed["edu-job-boards"]
 	if tm, ok := jobsPublicTestResolveManifest(t, edu, "https://jobs.chronicle.com/jobsrss/?countrycode=US"); !ok || tm.Kind != "text" {
 		t.Fatalf("chronicle RSS twin mismatch: ok=%v", ok)
 	}
 
-	// #233 healthcare-careers: excludes careers.symplr.com + universalEngine: true
+	// healthcare-careers: excludes careers.symplr.com + universalEngine: true
 	hc := parsed["healthcare-careers"]
 	if !hc.UniversalEngine {
 		t.Fatalf("healthcare-careers must set universalEngine: true")
@@ -244,7 +243,7 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 }
 
 func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
-	// #227 Bullhorn: valid + errors.badCorpToken + empty data
+	// Bullhorn: valid + errors.badCorpToken + empty data
 	bhPayload := `{"total":1,"start":0,"count":1,"data":[{"id":10421,"title":"Registered Nurse - ICU","employmentType":"Contract","publishedCategory":{"name":"Healthcare"},"address":{"city":"Denver","state":"CO","countryName":"United States"},"dateLastPublished":1795132800000}]}`
 	if raw, ok := FormatJobsPublicJSONMode("bullhorn_joborder_json", []byte(bhPayload), map[string]string{"cluster": "public-rest33"}, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder"); !ok {
 		t.Fatalf("bullhorn_joborder_json positive failed")
@@ -261,7 +260,7 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		t.Fatalf("bullhorn_joborder_json must reject empty data array")
 	}
 
-	// #228 Taleo searchjobs JSON (via pure-data DSL v2 twin manifest) + jobdetail.ftl HTML
+	// Taleo searchjobs JSON (via pure-data DSL v2 twin manifest) + jobdetail.ftl HTML
 	talRawManifest, err := os.ReadFile(resolveManifestPath("taleo-full"))
 	if err != nil {
 		t.Fatalf("reading taleo-full.yaml: %v", err)
@@ -298,7 +297,7 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		t.Fatalf("taleo_full_html must reject blank jobsearch.ftl form, got %s", raw)
 	}
 
-	// #229 Paradox Olivia: __NEXT_DATA__ board + non-Paradox universal isolation
+	// Paradox Olivia: __NEXT_DATA__ board + non-Paradox universal isolation
 	paradoxNext := `<!doctype html><html><head><title>McDonald's Careers</title><script src="https://cdn.paradox.ai/olivia.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"jobs":[{"title":"Crew Member","location":"Chicago, IL","employmentType":"Part-Time","url":"https://jobs.mchire.com/job/101"}]}}}</script></head><body><div id="__next"></div></body></html>`
 	if raw, ok := RunJobsPublicHTMLMode("paradox_olivia_html", paradoxNext, "https://jobs.mchire.com/jobs"); !ok || !strings.Contains(raw, "Crew Member") {
 		t.Fatalf("paradox_olivia_html __NEXT_DATA__ failed: ok=%v raw=%s", ok, raw)
@@ -308,13 +307,13 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		t.Fatalf("paradox_olivia_html must not match unrelated pages mentioning paradox")
 	}
 
-	// #230 Staffing ATS: Organization Portal Disabled rejected
+	// Staffing ATS: Organization Portal Disabled rejected
 	disabledHTML := `<!doctype html><html><head><title>Organization Portal Disabled</title></head><body><h1>Organization Portal Disabled</h1><p>This portal is currently disabled.</p></body></html>`
 	if _, ok := RunJobsPublicHTMLMode("staffing_ats_pack_html", disabledHTML, "https://jobs.crelate.com/portal/corapt"); ok {
 		t.Fatalf("staffing_ats_pack_html must reject Organization Portal Disabled")
 	}
 
-	// #231 SMB ATS: 404.homerun.co rejected + Manatal single & paginated nextCursor
+	// SMB ATS: 404.homerun.co rejected + Manatal single & paginated nextCursor
 	if _, ok := RunJobsPublicHTMLMode("smb_ats_full_html", `<!doctype html><html><head><title>Vacancy Not Found</title></head><body><h1>Not Found</h1></body></html>`, "https://404.homerun.co/vacancies/jobs/homerun"); ok {
 		t.Fatalf("smb_ats_full_html must reject 404.homerun.co")
 	}
@@ -328,7 +327,7 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		}
 	}
 
-	// #232 Edu Job Boards: _Incapsula_Resource WAF & unhydrated <%- item. CSR rejected
+	// Edu Job Boards: _Incapsula_Resource WAF & unhydrated <%- item. CSR rejected
 	incapsulaHTML := `<html><body><iframe src="/_Incapsula_Resource?SWJIYLWA=abc">Request unsuccessful. Incapsula incident ID: 1234</iframe></body></html>`
 	if _, ok := RunJobsPublicHTMLMode("edu_job_boards_html", incapsulaHTML, "https://www.higheredjobs.com/"); ok {
 		t.Fatalf("edu_job_boards_html must reject _Incapsula_Resource")
@@ -338,7 +337,7 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		t.Fatalf("edu_job_boards_html must reject unhydrated Underscore CSR template")
 	}
 
-	// #233 Healthcare Careers: Application Error rejected + careers.symplr.com excluded
+	// Healthcare Careers: Application Error rejected + careers.symplr.com excluded
 	appErrHTML := `<!doctype html><html><head><title>Application Error</title></head><body><p>You have encountered a system error. Please verify that you have entered the correct URL .</p></body></html>`
 	if _, ok := RunJobsPublicHTMLMode("healthcare_careers_html", appErrHTML, "https://pm.healthcaresource.com/CS/henryford"); ok {
 		t.Fatalf("healthcare_careers_html must reject Application Error")
@@ -463,7 +462,7 @@ func TestJobsPublicFixtures(t *testing.T) {
 }
 
 func TestJobsHealthcareCareersDoesNotHijackParadoxOlivia(t *testing.T) {
-	// #233 healthcare-careers vs #229 paradox-olivia: stray "symplr" mention on Paradox page must NOT hijack paradox-olivia
+	// healthcare-careers vs paradox-olivia: stray "symplr" mention on Paradox page must NOT hijack paradox-olivia
 	paradoxHTML := `<!doctype html><html lang="en"><head><title>Registered Nurse | Memorial Health</title><script src="https://cdn.paradox.ai/olivia.js"></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Registered Nurse","hiringOrganization":{"@type":"Organization","name":"Memorial Health"},"description":"<p>Provide patient care across inpatient units.</p>"}</script></head><body><h1>Registered Nurse</h1><div>Powered by symplr legacy link</div></body></html>`
 	u := "https://careers.memorialhealth.org/jobs/123"
 

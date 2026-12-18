@@ -42,7 +42,7 @@ func mcpSchemaPropertyPaths(schema map[string]any) []string {
 }
 
 // TestMCPToolSchemaParity fails when the Go Hub's tools/list and the Cloudflare hub's MCP_TOOL_SCHEMAS disagree on
-// tool names or input properties, so schema drift fails CI instead of production (v2.8.45 #4).
+// tool names or input properties, so schema drift fails CI instead of production.
 func TestMCPToolSchemaParity(t *testing.T) {
 	raw, err := os.ReadFile(mcpToolSchemaContractPath)
 	if err != nil {

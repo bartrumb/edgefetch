@@ -77,7 +77,7 @@ func IsFirstPartyMCPOrigin(origin string) bool {
 }
 
 // ToolSchemaLimitForOrigin is the raw tools/list byte ceiling for a remote origin: FirstPartyMaxToolSchemaBytes for
-// verified first-party presets, MaxMCPToolSchemaBytes (16 KiB, H3) for every other server.
+// verified first-party presets, MaxMCPToolSchemaBytes (16 KiB) for every other server.
 func ToolSchemaLimitForOrigin(origin string) int {
 	if IsFirstPartyMCPOrigin(origin) {
 		return FirstPartyMaxToolSchemaBytes

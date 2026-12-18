@@ -7,7 +7,7 @@ import (
 )
 
 func TestSearchFormattersAndEdgeCases(t *testing.T) {
-	// 1. Constructor.io (#18)
+	// 1. Constructor.io
 	doc, ok := FormatSiteToolJSON("constructor_io", []byte(`{
 		"request":{"term":"shirt"},
 		"response":{
@@ -28,7 +28,7 @@ func TestSearchFormattersAndEdgeCases(t *testing.T) {
 		t.Fatalf("constructor_io fallback/validation mismatch: %+v", doc.Records[1])
 	}
 
-	// 2. Bloomreach Discovery (#19)
+	// 2. Bloomreach Discovery
 	doc, ok = FormatSiteToolJSON("bloomreach_discovery", []byte(`{
 		"response":{"numFound":1,"start":0,"docs":[{"pid":"BR-1","title":"Trail Runner","brand":"Peak","price":"135.00","currency":"EUR","url":"https://www.example.com/trail-runner"}]}
 	}`), "https://core.dxpapi.com/api/v1/core/?q=shoes&fl=pid,title,price,url", nil)
@@ -39,7 +39,7 @@ func TestSearchFormattersAndEdgeCases(t *testing.T) {
 		t.Fatal("expected bloomreach 400 error JSON to return false")
 	}
 
-	// 3. Klevu (#20) — handles missing name via URL slug, numeric salePrice, strict currency
+	// 3. Klevu — handles missing name via URL slug, numeric salePrice, strict currency
 	doc, ok = FormatSiteToolJSON("klevu", []byte(`{
 		"meta":{"qTime":12,"responseCode":200},
 		"queryResults":[{"id":"productList","meta":{"totalResultsFound":1,"searchedTerm":"bag"},"records":[{"id":"KV-1","sku":"BAG-9","brand":"Carry","salePrice":"49.95","price":"65.00","currency":"GBP","url":"https://shopify-demo.klevu.com/products/canvas-tote-bag"}]}]
@@ -48,7 +48,7 @@ func TestSearchFormattersAndEdgeCases(t *testing.T) {
 		t.Fatalf("klevu failed: ok=%v doc=%+v", ok, doc)
 	}
 
-	// 4. Coveo (#21)
+	// 4. Coveo
 	doc, ok = FormatSiteToolJSON("coveo", []byte(`{
 		"totalCount":1,
 		"results":[{"uniqueId":"cov-1","title":"Coveo Search Guide","clickUri":"https://docs.coveo.com/en/search","excerpt":"Query pipeline overview.","raw":{"source":"docs"}}]
@@ -57,7 +57,7 @@ func TestSearchFormattersAndEdgeCases(t *testing.T) {
 		t.Fatalf("coveo failed: ok=%v doc=%+v", ok, doc)
 	}
 
-	// 5. Small-Search (#22): Searchanise, Doofinder, Findify, Nosto
+	// 5. Small-Search: Searchanise, Doofinder, Findify, Nosto
 	for _, tc := range []struct {
 		name string
 		body string
@@ -76,7 +76,7 @@ func TestSearchFormattersAndEdgeCases(t *testing.T) {
 }
 
 func TestReviewsAndTrustpilot(t *testing.T) {
-	// 1. Okendo (#26): reviews & review_aggregate + strict 1..5 rating
+	// 1. Okendo: reviews & review_aggregate + strict 1..5 rating
 	doc, ok := FormatSiteToolJSON("okendo_reviews", []byte(`{
 		"reviews":[
 			{"reviewId":"r1","productName":"Productivity Planner","rating":5,"title":"Focused","body":"Great layout.","dateCreated":"2026-11-20T10:00:00Z","reviewer":{"displayName":"Nadja S."}},
@@ -91,7 +91,7 @@ func TestReviewsAndTrustpilot(t *testing.T) {
 		t.Fatalf("okendo aggregate failed: ok=%v doc=%+v", okAgg, aggDoc)
 	}
 
-	// 2. Judge.me (#27): HTML-in-JSON AND pure JSON
+	// 2. Judge.me: HTML-in-JSON AND pure JSON
 	jmHtmlPayload := `{"html":"<div class='jdgm-rev-widg' data-average-rating='4.9' data-number-of-reviews='282'><div class='jdgm-rev' data-review-id='jm-1' data-product-title='Focus Device'><span class='jdgm-rev__rating' data-score='5'></span><time class='jdgm-rev__timestamp' datetime='2026-11-18T17:48:16Z'></time><span class='jdgm-rev__author'>Alex M.</span><strong class='jdgm-rev__title'>Works well</strong><div class='jdgm-rev__body'><p>Steady output.</p></div></div></div>","total_count":282}`
 	jmDoc, okJM := FormatSiteToolJSON("judgeme_reviews", []byte(jmHtmlPayload), "https://api.judge.me/reviews/reviews_for_widget", nil)
 	if !okJM || jmDoc == nil || len(jmDoc.Records) != 1 || jmDoc.Records[0]["author"] != "Alex M." || jmDoc.Records[0]["rating"] != "5" || *jmDoc.Total != 282 {
@@ -103,7 +103,7 @@ func TestReviewsAndTrustpilot(t *testing.T) {
 		t.Fatalf("judgeme pure JSON failed: ok=%v doc=%+v", okJM2, jmDoc2)
 	}
 
-	// 3. Stamped / Loox / Junip (#28)
+	// 3. Stamped / Loox / Junip
 	stampedDoc, okSt := FormatSiteToolJSON("stamped_loox_junip_reviews", []byte(`{"total":4,"rating":5,"data":[{"id":155,"author":"Reviewer A.","reviewTitle":"Great!","reviewMessage":"Great product.","reviewRating":5,"reviewDate":"2025/11/28","productName":"Soap Brush"}]}`), "https://stamped.io/api/widget/reviews", nil)
 	if !okSt || stampedDoc == nil || stampedDoc.Records[0]["date"] != "2025-11-28" || !strings.Contains(stampedDoc.Markdown, "Soap Brush") {
 		t.Fatalf("stamped failed: ok=%v doc=%+v", okSt, stampedDoc)
@@ -133,7 +133,7 @@ func TestReviewsAndTrustpilot(t *testing.T) {
 		t.Fatalf("loox failed: ok=%v doc=%+v", okLx, looxDoc)
 	}
 
-	// 4. Trustpilot (#29): __NEXT_DATA__, JSON-LD fallback, and negative empty SPA shell
+	// 4. Trustpilot: __NEXT_DATA__, JSON-LD fallback, and negative empty SPA shell
 	tpNextHTML := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"businessUnit":{"displayName":"Acme Cloud","trustScore":4.6,"numberOfReviews":{"total":420},"websiteUrl":"https://acme.example.com"},"reviews":[{"id":"tp1","rating":5,"title":"Fast support","text":"Solved in 5 minutes.","dates":{"publishedDate":"2026-11-25T11:00:00Z"},"consumer":{"displayName":"Taylor K."}}]}}}</script></body></html>`
 	tpRes, okTP := ApplyDeclarativeHTMLExtractor(tpNextHTML, "https://www.trustpilot.com/review/acme.example.com", "", nil)
 	if !okTP || tpRes == nil || tpRes.ExtractorID != "trustpilot" || !strings.Contains(tpRes.Markdown, "Acme Cloud") || !strings.Contains(tpRes.Markdown, "Taylor K.") {
@@ -158,7 +158,7 @@ func TestReviewsAndTrustpilot(t *testing.T) {
 }
 
 func TestLocatorsKMLAndGuardrails(t *testing.T) {
-	// 1. Dealer Locator Pack (#34): Bullseye, Storepoint, MetaLocator, Where2GetIt + invalid (0,0) rejection
+	// 1. Dealer Locator Pack: Bullseye, Storepoint, MetaLocator, Where2GetIt + invalid (0,0) rejection
 	for _, tc := range []struct {
 		name string
 		body string
@@ -179,7 +179,7 @@ func TestLocatorsKMLAndGuardrails(t *testing.T) {
 		t.Fatalf("expected (0,0) coordinates to be rejected, got %+v", zeroCoordDoc)
 	}
 
-	// 2. Google My Maps KML (#35): lng,lat swap, Folder, ExtendedData, CDATA strip, <= 25 cap, HTML rejection
+	// 2. Google My Maps KML: lng,lat swap, Folder, ExtendedData, CDATA strip, <= 25 cap, HTML rejection
 	var pmBuilder strings.Builder
 	for i := 1; i <= 30; i++ {
 		fmt.Fprintf(&pmBuilder, `<Placemark><name>Hydrant %d</name><description><![CDATA[<b>Status:</b> Active<script>alert(1)</script>]]></description><ExtendedData><Data name="type"><value>80</value></Data></ExtendedData><Point><coordinates>15.434675,53.152478,0</coordinates></Point></Placemark>`, i)
@@ -239,7 +239,7 @@ func TestLocatorsKMLAndGuardrails(t *testing.T) {
 		t.Fatalf("expected api_token to be scrubbed, got %q", scrubbedToken)
 	}
 
-	// 3. Page-key gating + Rule 7 same-origin + secret scrubbing + HTML non-preemption
+	// 3. Page-key gating + same-origin + secret scrubbing + HTML non-preemption
 	for _, tc := range []struct {
 		provider string
 		host     string

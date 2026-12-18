@@ -102,17 +102,16 @@ func TestGTINManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #368 gs1-us-datahub
 	gs1 := byID["gs1-us-datahub"]
 	if tmGS1, okGS1 := gtinResolveManifest(t, gs1, "https://api.gs1us.org/gtins/0012000161155"); !okGS1 || tmGS1.route.DSLV2 == nil || tmGS1.route.Twin.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("gs1-us-datahub route failed: ok=%v tm=%+v", okGS1, tmGS1)
 	}
 
-	// #369 open-icecat: strict GTIN lengths (8, 12, 13, 14) accepted; 9/10/11-digit, ASIN, SKU rejected
+	// open-icecat: strict GTIN lengths (8, 12, 13, 14) accepted; 9/10/11-digit, ASIN, SKU rejected
 	ice := byID["open-icecat"]
 	for _, validGTIN := range []string{"12345678", "012000161155", "8710103792772", "00012000161155"} {
 		u := "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=" + validGTIN
-		// DSL v2 batch 17: the twin runs its dslV2 spec instead of legacy/open_icecat_json.
+		// The twin runs its dslV2 spec instead of legacy/open_icecat_json.
 		if tm, ok := gtinResolveManifest(t, ice, u); !ok || tm.route.DSLV2 == nil || tm.route.Twin.AuthMode != "pub" {
 			t.Fatalf("open-icecat valid GTIN %q failed: ok=%v", validGTIN, ok)
 		}
@@ -124,7 +123,7 @@ func TestGTINManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #370 upcitemdb-barcodelookup: trial=pub, v1=key, barcodelookup=key, strict GTIN
+	// upcitemdb-barcodelookup: trial=pub, v1=key, barcodelookup=key, strict GTIN
 	upc := byID["upcitemdb-barcodelookup"]
 	if tmTrial, okTrial := gtinResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"); !okTrial || tmTrial.route.Twin.AuthMode != "pub" || tmTrial.route.DSLV2 == nil {
 		t.Fatalf("upcitemdb trial failed: ok=%v tm=%+v", okTrial, tmTrial)
@@ -139,7 +138,6 @@ func TestGTINManifestsAndRouting(t *testing.T) {
 		t.Fatalf("upcitemdb must reject 10-digit code: %+v", tmBad)
 	}
 
-	// #371 open-product-wikidata-gtin
 	opw := byID["open-product-wikidata-gtin"]
 	if tmOG, okOG := gtinResolveManifest(t, opw, "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"); !okOG || tmOG.route.DSLV2 == nil {
 		t.Fatalf("opengtindb route failed: ok=%v tm=%+v", okOG, tmOG)
@@ -148,7 +146,6 @@ func TestGTINManifestsAndRouting(t *testing.T) {
 		t.Fatalf("query.wikidata.org/sparql route failed: ok=%v tm=%+v", okWD, tmWD)
 	}
 
-	// #372 energy-star
 	es := byID["energy-star"]
 	if tmES1, okES1 := gtinResolveManifest(t, es, "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2"); !okES1 || tmES1.route.DSLV2 == nil {
 		t.Fatalf("energy-star resource route failed: ok=%v tm=%+v", okES1, tmES1)
@@ -256,7 +253,7 @@ func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		}
 	}
 
-	// #369 Open Icecat error envelopes rejected
+	// Open Icecat error envelopes rejected
 	for _, errJSON := range []string{
 		`{"StatusCode":14,"Code":404,"Error":"Brand is restricted"}`,
 		`{"StatusCode":9,"Code":403,"Error":"app_key is required"}`,
@@ -267,21 +264,21 @@ func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		}
 	}
 
-	// #370 Barcode Lookup v3 JSON
+	// Barcode Lookup v3 JSON
 	blJSON := []byte(`{"products":[{"barcode_number":"012000161155","barcode_formats":"UPC-A 012000161155, EAN-13 0012000161155","title":"LIFEWTR 700mL","brand":"LIFEWTR","mpn":"LW-700","category":"Beverages","stores":[{"name":"Example Store","price":"1.99","currency":"USD","link":"https://example.com/lifewtr"}]}]}`)
 	blDoc, okBL := FormatGTINIdentityJSONDoc("barcodelookup_json", blJSON, nil, "https://api.barcodelookup.com/v3/products?barcode=012000161155")
 	if !okBL || blDoc == nil || blDoc.Records[0]["gtin"] != "012000161155" || !strings.Contains(blDoc.Markdown, "Example Store") {
 		t.Fatalf("barcodelookup_json failed: ok=%v doc=%+v", okBL, blDoc)
 	}
 
-	// #370 UPCitemdb HTML table parsing
+	// UPCitemdb HTML table parsing
 	upcHTML := `<!doctype html><html><head><title>UPC 012000161155 - LIFEWTR | UPCitemdb</title></head><body><main><h1>LIFEWTR Purified Water</h1><table class="detail-list"><tr><td>UPC-A:</td><td>0 12000 16115 5</td></tr><tr><td>Brand:</td><td>LIFEWTR</td></tr><tr><td>Model:</td><td>700mL</td></tr></table></main></body></html>`
 	upcRes := GTINIdentityRunHTML("upcitemdb_barcodelookup_html", upcHTML, "https://www.upcitemdb.com/upc/012000161155", "upcitemdb-barcodelookup")
 	if upcRes == nil || upcRes.Records[0]["gtin"] != "012000161155" || !strings.Contains(upcRes.Markdown, "012000161155") {
 		t.Fatalf("upcitemdb_barcodelookup_html failed: %+v", upcRes)
 	}
 
-	// #371 Wikidata SPARQL JSON + OpenGTINdb error=1 rejection
+	// Wikidata SPARQL JSON + OpenGTINdb error=1 rejection
 	sparqlJSON := []byte(`{"results":{"bindings":[{"item":{"type":"uri","value":"https://www.wikidata.org/entity/Q2813"},"itemLabel":{"type":"literal","value":"Coca-Cola"},"gtin":{"type":"literal","value":"54491472"},"brandLabel":{"type":"literal","value":"The Coca-Cola Company"}}]}}`)
 	spDoc, okSP := FormatGTINIdentityJSONDoc("wikidata_gtin_sparql_json", sparqlJSON, nil, "https://query.wikidata.org/sparql")
 	if !okSP || spDoc == nil || spDoc.Records[0]["gtin"] != "54491472" {
@@ -294,7 +291,7 @@ func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatal("opengtindb_text must reject error=1")
 	}
 
-	// #372 ENERGY STAR /api/views/*.json (dsl: 2) + unhydrated SPA rejection
+	// ENERGY STAR /api/views/*.json (dsl: 2) + unhydrated SPA rejection
 	esRawMan, errESM := os.ReadFile(resolveManifestPath("energy-star"))
 	if errESM != nil {
 		t.Fatalf("read energy-star manifest: %v", errESM)
@@ -314,7 +311,7 @@ func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("energy_star_html must reject unhydrated ProductFinder SPA shell, got %+v", resESNeg)
 	}
 
-	// #373 fcc_id_html compatibility (F23.4 + F23.T2.5 empty table + exhibit links excluding ViewExhibitReport.cfm)
+	// fcc_id_html compatibility (empty table + exhibit links excluding ViewExhibitReport.cfm)
 	fccEmptyTable := `<!doctype html><html><head><title>FCC ID ABC-123</title></head><body><main><h1>FCC ID ABC-123</h1><table><tbody></tbody></table></main></body></html>`
 	resFccEmpty := GTINIdentityRunHTML("fcc_id_html", fccEmptyTable, "https://fccid.io/ABC-123/empty-table", "fcc-id")
 	if resFccEmpty == nil || !strings.Contains(resFccEmpty.Markdown, "FCC ID ABC-123") {
@@ -326,7 +323,7 @@ func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("fcc_id_html exhibit extraction failed: %+v", resFccFull)
 	}
 
-	// #374 prop65-warnings Incapsula WAF shell rejection + OEHHA table extraction
+	// prop65-warnings Incapsula WAF shell rejection + OEHHA table extraction
 	incapsulaShell := `<html><head><META NAME="robots" CONTENT="noindex,nofollow"><script src="/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3"></script></head><body> </body></html>`
 	if resInc := GTINIdentityRunHTML("prop65_warnings_html", incapsulaShell, "https://oehha.ca.gov/proposition-65/proposition-65-list", "prop65-warnings"); resInc != nil {
 		t.Fatalf("prop65_warnings_html must reject Incapsula WAF shell, got %+v", resInc)

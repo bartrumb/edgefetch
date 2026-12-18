@@ -254,7 +254,7 @@ func TestATSFleetAndFeedsSanitizeMarkdownAndHTML(t *testing.T) {
 func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 	now := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 
-	// R3-GO-1: Ashby jobUrl & applyUrl must route through sanitizeATSHttpsURL
+	// Ashby jobUrl & applyUrl must route through sanitizeATSHttpsURL
 	ashbyBoard, _ := json.Marshal(map[string]any{
 		"jobs": []map[string]any{
 			{
@@ -304,7 +304,7 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 		t.Fatalf("R3-GO-1: Ashby single job leaked unsafe URL:\n%+v", ashJobRes)
 	}
 
-	// R3-GO-2: sanitizeATSHttpsURL parity with IsSafePublicHostname + port 443
+	// sanitizeATSHttpsURL parity with IsSafePublicHostname + port 443
 	for _, bad := range []string{
 		"https://sub.localhost.localdomain/jobs/1",
 		"https://localhost.localdomain./jobs/1",
@@ -324,7 +324,7 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 		t.Fatalf("R3-GO-2: valid URL altered: %q", got)
 	}
 
-	// R3-GO-3: Workday title/heading/locationsText/bullets Markdown sanitization & %00 segment guard
+	// Workday title/heading/locationsText/bullets Markdown sanitization & %00 segment guard
 	wdJobJSON, _ := json.Marshal(map[string]any{
 		"jobPostingInfo": map[string]any{
 			"title":          "Eng](https://evil.com/phish) [x\n\n## Injected",
@@ -364,7 +364,7 @@ func TestATSSanitizationAndWorkdayGuards(t *testing.T) {
 func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 	now := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 
-	// R4-GO-2: ExtractJobPostingJSONLD rejects unsafe/SSRF/http/userinfo jp["url"] into ApplyURL
+	// ExtractJobPostingJSONLD rejects unsafe/SSRF/http/userinfo jp["url"] into ApplyURL
 	baseURL := "https://careers.acme.com/jobs/1"
 	for _, badURL := range []string{
 		"https://metadata.google.internal/computeMetadata/v1/",
@@ -399,7 +399,7 @@ func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 		t.Fatalf("R4-GO-2: expected brackets in ApplyURL to be percent-encoded, got %+v", jpBr)
 	}
 
-	// R4-GO-3a: formatAshby ATSFormattedResult.Title uses cleanOrgTitle
+	// formatAshby ATSFormattedResult.Title uses cleanOrgTitle
 	ashBoard, _ := json.Marshal(map[string]any{
 		"organization": map[string]any{"name": "Acme <script>alert(1)</script>\n## Hack"},
 		"jobs": []map[string]any{{
@@ -417,7 +417,7 @@ func TestJSONLDApplyURLAshbyTitleWorkdayExtPath(t *testing.T) {
 		t.Fatalf("R4-GO-3a: Ashby Title leaked newline or HTML tag: %q", ashRes.Title)
 	}
 
-	// R4-GO-4: Workday board externalPath rejects percent-encoded control characters (%00..%1F, %7F)
+	// Workday board externalPath rejects percent-encoded control characters (%00..%1F, %7F)
 	wdCtrlBoard, _ := json.Marshal(map[string]any{
 		"total": 2,
 		"jobPostings": []map[string]any{

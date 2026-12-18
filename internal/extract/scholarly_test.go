@@ -107,7 +107,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		}
 	}
 
-	// #301 semantic-scholar
 	s2 := byID["semantic-scholar"]
 	if tm, ok := scholarlyResolveManifest(t, s2, "https://www.semanticscholar.org/paper/Attention-is-All-you-Need-Vaswani-Shazeer/204e3073870fae3d05bcbc2f6a8e263d9b72e776"); !ok ||
 		tm.route.DSLV2 == nil ||
@@ -115,7 +114,7 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("semantic-scholar paper twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #302 unpaywall: ALWAYS enforce email=bot@edgefetch.dev (never caller email!)
+	// unpaywall: ALWAYS enforce email=bot@edgefetch.dev (never caller email!)
 	upw := byID["unpaywall"]
 	for _, u := range []string{
 		"https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2",
@@ -130,7 +129,7 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		}
 	}
 
-	// #303 core-ac: auth_mode=key
+	// core-ac: auth_mode=key
 	core := byID["core-ac"]
 	if tm, ok := scholarlyResolveManifest(t, core, "https://core.ac.uk/works/11689643"); !ok ||
 		tm.route.Twin.AuthMode != "key" ||
@@ -138,21 +137,19 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("core-ac work twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #304 orcid
 	orc := byID["orcid"]
 	if tm, ok := scholarlyResolveManifest(t, orc, "https://orcid.org/0000-0002-1825-0097"); !ok ||
 		tm.FetchURL != "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record" {
 		t.Fatalf("orcid twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #305 ror
 	ror := byID["ror"]
 	if tm, ok := scholarlyResolveManifest(t, ror, "https://ror.org/03yrm5c26"); !ok ||
 		tm.FetchURL != "https://api.ror.org/v2/organizations/03yrm5c26" {
 		t.Fatalf("ror twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #306 dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 P12 tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
+	// dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 P12 tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
 	dblp := byID["dblp"]
 	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
@@ -164,7 +161,7 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("dblp .html must NOT upgrade to /rec/*.xml (robots.txt disallowed): %+v", tm)
 	}
 
-	// #307 biorxiv-medrxiv: Rule 7 — www.medrxiv.org MUST NOT twin-fetch api.biorxiv.org
+	// biorxiv-medrxiv: www.medrxiv.org MUST NOT twin-fetch api.biorxiv.org
 	bio := byID["biorxiv-medrxiv"]
 	if tm, ok := scholarlyResolveManifest(t, bio, "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("biorxiv-medrxiv direct API failed: ok=%v tm=%+v", ok, tm)
@@ -173,7 +170,7 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("Rule 7 violation: www.medrxiv.org must route via htmlRoutes, not twin-fetch api.biorxiv.org: %+v", tm)
 	}
 
-	// #308 nasa-ads: auth_mode=key
+	// nasa-ads: auth_mode=key
 	ads := byID["nasa-ads"]
 	if tm, ok := scholarlyResolveManifest(t, ads, "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract"); !ok ||
 		tm.route.Twin.AuthMode != "key" ||
@@ -181,7 +178,7 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("nasa-ads twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #309 nih-reporter: POST twin
+	// nih-reporter: POST twin
 	nih := byID["nih-reporter"]
 	if tm, ok := scholarlyResolveManifest(t, nih, "https://reporter.nih.gov/project-details/10476325"); !ok ||
 		tm.Method != "POST" ||
@@ -190,21 +187,19 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("nih-reporter POST twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #310 nsf-awards
 	nsf := byID["nsf-awards"]
 	if tm, ok := scholarlyResolveManifest(t, nsf, "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346"); !ok ||
 		tm.FetchURL != "https://api.nsf.gov/services/v1/awards/2535346.json" {
 		t.Fatalf("nsf-awards twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #311 doe-osti
 	osti := byID["doe-osti"]
 	if tm, ok := scholarlyResolveManifest(t, osti, "https://www.osti.gov/biblio/1800000"); !ok ||
 		tm.FetchURL != "https://www.osti.gov/api/v1/records/1800000" {
 		t.Fatalf("doe-osti twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #312 research-repo-pack: Zenodo /records & OSF HTML must NOT upgrade to API; Figshare upgrades to api.figshare.com
+	// research-repo-pack: Zenodo /records & OSF HTML must NOT upgrade to API; Figshare upgrades to api.figshare.com
 	repo := byID["research-repo-pack"]
 	if tm, ok := scholarlyResolveManifest(t, repo, "https://zenodo.org/records/24485086"); ok || tm != nil {
 		t.Fatalf("zenodo.org/records must NOT upgrade to /api/records (robots.txt Disallow: /api): %+v", tm)
@@ -217,7 +212,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("figshare article twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #313 datacite
 	dc := byID["datacite"]
 	if _, claimedDOI := claimedDomains["doi.org"]; claimedDOI {
 		t.Fatalf("datacite must NOT claim doi.org")
@@ -229,7 +223,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 }
 
 func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
-	// #301 semantic_scholar_json
 	s2Raw, ok := FormatScholarlyJSONMode("semantic_scholar_json", []byte(`{"paperId":"204e3073870fae3d05bcbc2f6a8e263d9b72e776","title":"Attention Is All You Need","year":2017,"venue":"NeurIPS","citationCount":95000,"externalIds":{"DOI":"10.48550/arXiv.1706.03762"},"openAccessPdf":{"url":"https://arxiv.org/pdf/1706.03762.pdf"},"authors":[{"name":"Author Example"}],"abstract":"Transformer sequence transduction."}`), nil, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776")
 	if !ok {
 		t.Fatalf("semantic_scholar_json failed")
@@ -242,7 +235,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("semantic_scholar_json must reject error")
 	}
 
-	// #302 unpaywall_json
 	upwRaw, ok := FormatScholarlyJSONMode("unpaywall_json", []byte(`{"doi":"10.1038/s41586-021-03819-2","title":"AlphaFold","is_oa":true,"oa_status":"hybrid","journal_name":"Nature","published_date":"2021-07-15","best_oa_location":{"url_for_pdf":"https://www.nature.com/articles/s41586-021-03819-2.pdf","license":"cc-by"},"z_authors":[{"given":"Author","family":"One"}]}`), nil, "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev")
 	if !ok {
 		t.Fatalf("unpaywall_json failed")
@@ -255,7 +247,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("unpaywall_json must reject 404")
 	}
 
-	// #303 core_ac_json
 	if _, ok := FormatScholarlyJSONMode("core_ac_json", []byte(`{"id":11689643,"title":"Solar Grid Study","doi":"10.1016/j.solener.2020.01.001","yearPublished":2020,"authors":[{"name":"Elena Vance"}]}`), nil, "https://api.core.ac.uk/v3/works/11689643"); !ok {
 		t.Fatalf("core_ac_json failed")
 	}
@@ -263,7 +254,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("core_ac_json must reject empty results")
 	}
 
-	// #304 orcid_json
 	if _, ok := FormatScholarlyJSONMode("orcid_json", []byte(`{"orcid-identifier":{"path":"0000-0002-1825-0097"},"person":{"name":{"credit-name":{"value":"Josiah Carberry"}}}}`), nil, "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record"); !ok {
 		t.Fatalf("orcid_json failed")
 	}
@@ -271,7 +261,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("orcid_json must reject error-code")
 	}
 
-	// #305 ror_json
 	if _, ok := FormatScholarlyJSONMode("ror_json", []byte(`{"id":"https://ror.org/03yrm5c26","status":"active","names":[{"types":["ror_display"],"value":"California Digital Library"}],"domains":["cdlib.org"]}`), nil, "https://api.ror.org/v2/organizations/03yrm5c26"); !ok {
 		t.Fatalf("ror_json failed")
 	}
@@ -279,7 +268,7 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("ror_json must reject errors")
 	}
 
-	// #306 dblp (DSL v2 JSON) & dblp_xml
+	// dblp (DSL v2 JSON) & dblp_xml
 	dblpMatch, okDBLP := ResolveDeclarativeTwin("https://dblp.org/search/publ/api?q=attention&format=json")
 	if !okDBLP || dblpMatch == nil {
 		t.Fatalf("dblp twin failed to resolve")
@@ -294,7 +283,7 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("dblp_xml must reject Anubis PoW HTML")
 	}
 
-	// #307 biorxiv-medrxiv (DSL v2 JSON)
+	// biorxiv-medrxiv (DSL v2 JSON)
 	bioMatch, okBio := ResolveDeclarativeTwin("https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json")
 	if !okBio || bioMatch == nil {
 		t.Fatalf("biorxiv-medrxiv twin failed to resolve")
@@ -306,7 +295,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("biorxiv-medrxiv DSL v2 must reject empty collection")
 	}
 
-	// #308 nasa_ads_json
 	if _, ok := FormatScholarlyJSONMode("nasa_ads_json", []byte(`{"response":{"numFound":1,"docs":[{"bibcode":"2017arXiv170603762V","title":["Attention Is All You Need"],"author":["Example, Author"],"year":"2017","citation_count":95000}]}}`), nil, "https://api.adsabs.harvard.edu/v1/search/query"); !ok {
 		t.Fatalf("nasa_ads_json failed")
 	}
@@ -314,7 +302,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("nasa_ads_json must reject 401 unauthorized")
 	}
 
-	// #309 nih_reporter_json
 	if _, ok := FormatScholarlyJSONMode("nih_reporter_json", []byte(`{"meta":{"total":1},"results":[{"appl_id":10476325,"project_num":"5R01CA242003-04","project_title":"Cancer Biomarkers","award_amount":485000,"organization":{"org_name":"STANFORD UNIVERSITY"}}]}`), nil, "https://api.reporter.nih.gov/v2/projects/search"); !ok {
 		t.Fatalf("nih_reporter_json failed")
 	}
@@ -322,7 +309,7 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("nih_reporter_json must reject empty results")
 	}
 
-	// #311 doe_osti_json (both array and single object!)
+	// doe_osti_json (both array and single object!)
 	if _, ok := FormatScholarlyJSONMode("doe_osti_json", []byte(`[{"osti_id":"1800000","title":"Wigner Solid Melting","doi":"10.1103/physrevlett.125.036601","publication_date":"2020-07-14T00:00:00Z"}]`), nil, "https://www.osti.gov/api/v1/records/1800000"); !ok {
 		t.Fatalf("doe_osti_json root array failed")
 	}
@@ -333,7 +320,7 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("doe_osti_json must reject empty array")
 	}
 
-	// #312 research_repo_pack_json (Zenodo, Figshare, Dryad, OSF)
+	// research_repo_pack_json (Zenodo, Figshare, Dryad, OSF)
 	if _, ok := FormatScholarlyJSONMode("research_repo_pack_json", []byte(`{"id":24485086,"doi":"10.5281/zenodo.24485086","metadata":{"title":"Zenodo Corpus","publication_date":"2025-01-10","creators":[{"name":"Doe, Jane"}]}}`), nil, "https://zenodo.org/api/records/24485086"); !ok {
 		t.Fatalf("research_repo_pack_json zenodo failed")
 	}
@@ -347,7 +334,7 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("research_repo_pack_json osf failed")
 	}
 
-	// #313 datacite (DSL v2 JSON)
+	// datacite (DSL v2 JSON)
 	dcMatch, okDC := ResolveDeclarativeTwin("https://api.datacite.org/dois/10.5281/zenodo.24485086")
 	if !okDC || dcMatch == nil {
 		t.Fatalf("datacite twin failed to resolve")
@@ -552,7 +539,7 @@ func TestScholarlyUTF8SafeDescriptionTruncation(t *testing.T) {
 }
 
 func TestScholarlyDryadJSONLDRepoPack(t *testing.T) {
-	// #312 research-repo-pack Dryad page with @id DOI, []any description, and creator (no citation_* meta tags)
+	// research-repo-pack Dryad page with @id DOI, []any description, and creator (no citation_* meta tags)
 	dryadHTML := `<!doctype html><html><head><title>Cenozoic marine diversification</title><meta property="og:title" content="Cenozoic marine diversification"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","@id":"https://doi.org/10.5061/dryad.7rh4625","url":"https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625","name":"Cenozoic marine diversification","description":["Over the Cenozoic, marine biodiversity shifted dramatically.","Includes fossil occurrence tables."],"creator":[{"@type":"Person","name":"Jane Paleontologist"},{"@type":"Person","givenName":"Alan","familyName":"Grant"}]}</script></head><body><h1>Cenozoic marine diversification</h1></body></html>`
 	declRes, okDecl := ApplyDeclarativeHTMLExtractor(dryadHTML, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "", nil)
 	if !okDecl || declRes == nil || declRes.ExtractorID != "research-repo-pack" {
@@ -565,7 +552,7 @@ func TestScholarlyDryadJSONLDRepoPack(t *testing.T) {
 		t.Fatalf("Dryad extracted markdown missing expected DOI/authors/description:\n%s", declRes.Markdown)
 	}
 
-	// #312 research-repo-pack Dryad page with passive AWS WAF jsapi.js script + real body markers MUST still extract cleanly
+	// research-repo-pack Dryad page with passive AWS WAF jsapi.js script + real body markers MUST still extract cleanly
 	dryadWithPassiveWAF := `<!doctype html><html><head><title>Distinct predatory behaviors in sabertooth cats</title><script type="text/javascript" src="https://16077a4ae659.us-west-2.captcha-sdk.awswaf.com/16077a4ae659/jsapi.js" defer></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","@id":"https://doi.org/10.5061/dryad.7rh4625","url":"https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625","name":"Distinct predatory behaviors in scimitar- and dirk-toothed sabertooth cats","description":["Morphological dataset and supplementary tables."],"creator":[{"@type":"Person","name":"Jane Paleontologist"}]}</script></head><body><h1>Distinct predatory behaviors in scimitar- and dirk-toothed sabertooth cats</h1></body></html>`
 	wafRes, okWaf := ApplyDeclarativeHTMLExtractor(dryadWithPassiveWAF, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "", nil)
 	if !okWaf || wafRes == nil || wafRes.ExtractorID != "research-repo-pack" {

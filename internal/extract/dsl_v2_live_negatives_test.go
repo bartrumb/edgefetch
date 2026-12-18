@@ -2,8 +2,9 @@ package extract
 
 import "testing"
 
-// TestHTMLRoutesRejectUnrelatedLivePages covers live pages the batch 45 routes must decline. They are not fixture
-// negativeCases because those also assert that the whole page is dead, while these pages are live but not the adapter's.
+// TestHTMLRoutesRejectUnrelatedLivePages covers live pages the routes must decline. They are not fixture
+// negativeCases because those also assert that the whole page is dead, while these pages are live but not the
+// adapter's.
 func TestHTMLRoutesRejectUnrelatedLivePages(t *testing.T) {
 	cases := []struct{ adapter, name, url, html string }{
 		{`company-newsrooms`, `unrelated-article`, `https://blog.example.org/post`, `<!doctype html><html><head><title>Editorial on precision</title><script type="application/ld+json">{"@type":"Article","headline":"Making a precision tool"}</script></head><body><article><h1>Making a precision tool</h1></article></body></html>`},

@@ -17,6 +17,9 @@ internal/extract/adapters/<category>/<id>/
 `npm run adapter:compile` checks all of them and writes `internal/extract/manifests/compiled.json`. The Go binary embeds
 that file, and so does the WebAssembly module that the Cloudflare hub runs, so both give the same result.
 
+It needs Go as well as Node.js: `hub/scripts/compile-adapters.mjs` only reads the YAML, and `internal/adaptercompile` checks
+every rule and writes the files, the JSON Schema included.
+
 [adapters/DSL.md](adapters/DSL.md) is the reference for the format. This page covers the work around it. To have a
 coding agent write an adapter, give it [ADAPTER-AGENT-PROMPT.md](ADAPTER-AGENT-PROMPT.md).
 

@@ -8,8 +8,7 @@ import (
 	"strings"
 )
 
-// `autoColumns` bounds. The hub compiler mirrors them in DSL_V2_AUTO_COLUMNS_LIMITS
-// (hub/scripts/adapter-schema-and-docs.mjs); hub/test/adapter-dsl-auto-columns.test.ts keeps the two in sync.
+// `autoColumns` bounds.
 const (
 	// MaxAutoColumns caps `maxCols` (and the column count of any autoColumns table).
 	MaxAutoColumns = 32
@@ -189,9 +188,8 @@ func validateAutoColumnsKeySource(scope string, src AutoColumnsKeySource, labels
 }
 
 // ValidateSectionAutoColumns checks a section's `autoColumns`. It returns "" when the
-// section has no autoColumns or they are valid, else a message relative to the section. The hub compiler
-// (validateSectionAutoColumnsV2) returns the same messages from the shared case table
-// testdata/auto_columns_validation_cases.json.
+// section has no autoColumns or they are valid, else a message relative to the section.
+// testdata/auto_columns_validation_cases.json lists examples.
 func ValidateSectionAutoColumns(sec SectionSpec) string {
 	ac := sec.AutoColumns
 	if ac == nil {

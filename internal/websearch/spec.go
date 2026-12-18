@@ -17,7 +17,7 @@ import (
 //go:embed providers/compiled.json
 var compiledProviders []byte
 
-// Spec is one provider manifest (see hub/scripts/compile-search-providers.mjs for the schema checks).
+// Spec is one provider manifest (internal/adaptercompile checks it).
 type Spec struct {
 	ID           string       `json:"id"`
 	Name         string       `json:"name"`

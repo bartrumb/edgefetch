@@ -252,7 +252,7 @@ func TestEachEndToEndExecute(t *testing.T) {
 	}
 }
 
-// Every advertised key name must actually be detected, so the lists the hub compiler mirrors
+// Every advertised key name must actually be detected, so the lists
 // cannot drift from the struct checks.
 func TestEachKeyListsMatchDetection(t *testing.T) {
 	probe := map[string]string{

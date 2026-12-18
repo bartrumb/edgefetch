@@ -7,8 +7,7 @@ package dsl
 //   - `pagination.pageSize` (emitter.go applyPaginationMeta)
 //   - `findArray` collection source (find_array.go)
 //
-// hub/scripts/adapter-schema-and-docs.mjs mirrors these rules; testdata/listing_primitives_validation_cases.json is
-// the case table both validators run.
+// testdata/listing_primitives_validation_cases.json lists valid and refused examples.
 
 const (
 	// ConditionCaseInsensitiveErr rejects `caseInsensitive` on a condition leaf without `field`.

@@ -298,7 +298,7 @@ func walkDSLV2Conditions(v reflect.Value, path *walkPath, allowVars bool) error 
 }
 
 // isDSLV2PathField reports whether a JSON field name holds dot-path expressions (`path`, `paths`,
-// `*Path`, `*Paths`, `lenOf`). Mirrors isDslV2PathKey in hub/scripts/adapter-schema-and-docs.mjs.
+// `*Path`, `*Paths`, `lenOf`).
 func isDSLV2PathField(name string) bool {
 	return name == "path" || name == "paths" || name == "lenOf" ||
 		strings.HasSuffix(name, "Path") || strings.HasSuffix(name, "Paths")
@@ -362,7 +362,7 @@ func walkDSLV2Paths(v reflect.Value, path *walkPath, inPath bool) error {
 	return nil
 }
 
-// validateDSLV2RecordTypesGo mirrors validateDslV2RecordTypes in hub/scripts/adapter-schema-and-docs.mjs.
+// validateDSLV2RecordTypesGo checks `recordTypes`.
 func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) error {
 	if len(rt) > 64 {
 		return fmt.Errorf("%s: at most 64 typed record fields", scope)

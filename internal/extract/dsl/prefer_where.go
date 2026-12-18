@@ -10,7 +10,6 @@ const (
 )
 
 // ValidatePreferWhere checks a var's `preferWhere` spec and returns "" when valid.
-// Mirrored by validatePreferWhereV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidatePreferWhere(pw *PreferWhereSpec) string {
 	if pw == nil {
 		return ""

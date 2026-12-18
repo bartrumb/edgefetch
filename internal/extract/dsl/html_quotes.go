@@ -8,8 +8,6 @@ import (
 // `cssHtmlToMdQuotes` on a `selectAll` field: forum posts hold quotes of other posts. The converter writes a
 // `<blockquote>` as one line, so here each quote is converted on its own and put back as `> ` lines where it stood.
 // Members type the text of these containers, so "[a](https://...)" typed as text does not become a link.
-//
-// hub/scripts/adapter-schema-and-docs.mjs mirrors the validation rule.
 
 const (
 	// maxQuotesPerField bounds the conversions one field may ask for; further quotes stay with the text around them.

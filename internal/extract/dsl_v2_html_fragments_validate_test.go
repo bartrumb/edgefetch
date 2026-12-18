@@ -10,9 +10,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2HTMLFragmentsValidation runs the shared `source.json.htmlFragments` case table through the Go spec
-// validator. hub/test/adapter-dsl-html-fragments.test.ts runs the same table through the manifest compiler, so
-// the two validators must agree case by case, down to the rejection message (`error`).
+// TestDSLV2HTMLFragmentsValidation runs the `source.json.htmlFragments` case table through the Go spec
+// validator.
 func TestDSLV2HTMLFragmentsValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "html_fragments_validation_cases.json"))
 	if err != nil {

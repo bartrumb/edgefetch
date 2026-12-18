@@ -10,8 +10,8 @@ import "reflect"
 // evaluates variants or tries the fallback. Inside a variant branch the branch is chosen by its `when` and then
 // emits nothing; later variants are not tried (the same first-match rule as every other branch).
 
-// NeverGuardErrOtherKeys and NeverGuardErrBranches are the validation messages shared with the JS manifest
-// compiler (hub/scripts/adapter-schema-and-docs.mjs) and the case table testdata/never_guard_validation_cases.json.
+// NeverGuardErrOtherKeys and NeverGuardErrBranches are the validation messages of
+// `guard.never`. testdata/never_guard_validation_cases.json expects them.
 const (
 	NeverGuardErrOtherKeys = "guard.never: excludes every other guard key"
 	NeverGuardErrBranches  = "guard.never: a spec that never emits cannot have variants or fallback"

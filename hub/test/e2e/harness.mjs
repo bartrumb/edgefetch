@@ -65,7 +65,7 @@ async function ensureWorkerdModules() {
 
     const compiledManifestsPath = join(REPO_ROOT, 'internal', 'extract', 'manifests', 'compiled.json');
     if (!existsSync(compiledManifestsPath)) {
-      throw new Error(`Missing compiled.json at ${compiledManifestsPath}; run node scripts/compile-manifests.mjs first.`);
+      throw new Error(`Missing compiled.json at ${compiledManifestsPath}; run node scripts/compile-adapters.mjs first.`);
     }
 
     let workerCode;

@@ -10,9 +10,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2NeverGuardValidation runs the shared `guard: { never: true }` case table through the Go spec
-// validator. hub/test/adapter-dsl-never-guard.test.ts runs the same table through the manifest compiler, so the two
-// validators must agree case by case, down to the rejection message (`error`).
+// TestDSLV2NeverGuardValidation runs the `guard: { never: true }` case table through the Go spec
+// validator.
 func TestDSLV2NeverGuardValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "never_guard_validation_cases.json"))
 	if err != nil {

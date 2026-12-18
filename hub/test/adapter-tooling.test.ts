@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import test from 'node:test';
-import { discoverManifestFiles } from '../scripts/adapter-schema-and-docs.mjs';
+import { findAdapterFiles } from '../scripts/compile-adapters.mjs';
 
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const repoRoot = resolve(hubRoot, '..');
@@ -26,7 +26,7 @@ test('compiling the adapters twice gives identical files', () => {
     unlinkSync(hubGenPath);
   }
 
-  execFileSync(process.execPath, [join(hubRoot, 'scripts', 'compile-manifests.mjs')], {
+  execFileSync(process.execPath, [join(hubRoot, 'scripts', 'compile-adapters.mjs')], {
     cwd: hubRoot,
     env: { ...process.env, EDGEFETCH_HUB_ROOT: hubRoot },
     stdio: 'pipe',
@@ -37,7 +37,7 @@ test('compiling the adapters twice gives identical files', () => {
 
   // Remove hub/src/generated/compiled.json again before Run 2 and re-compile.
   unlinkSync(hubGenPath);
-  execFileSync(process.execPath, [join(hubRoot, 'scripts', 'compile-manifests.mjs')], {
+  execFileSync(process.execPath, [join(hubRoot, 'scripts', 'compile-adapters.mjs')], {
     cwd: hubRoot,
     env: { ...process.env, EDGEFETCH_HUB_ROOT: hubRoot },
     stdio: 'pipe',
@@ -57,16 +57,17 @@ test('compiling the adapters twice gives identical files', () => {
 });
 
 test('every adapter has a README whose links work, and --check finds a stale one', () => {
-  const entries = discoverManifestFiles(repoRoot);
+  const entries = findAdapterFiles(repoRoot);
   assert.equal(entries.length, 491, `expected 491 adapters, found ${entries.length}`);
 
   let goLinks = 0;
   let fixtureLinks = 0;
   for (const entry of entries) {
-    assert.ok(entry.readmePath && existsSync(entry.readmePath), `missing README.md for adapter ${entry.expectedId || entry.label}`);
-    for (const [, label, href] of readFileSync(entry.readmePath, 'utf8').matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
+    const readme = join(repoRoot, dirname(entry.path), 'README.md');
+    assert.ok(existsSync(readme), `missing README.md for adapter ${entry.label}`);
+    for (const [, label, href] of readFileSync(readme, 'utf8').matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
       if (/^https?:/.test(href)) continue;
-      const target = resolve(dirname(entry.readmePath), href);
+      const target = resolve(dirname(readme), href);
       assert.ok(existsSync(target), `${entry.label} README link target does not exist: ${href}`);
       if (href.endsWith('.go')) {
         assert.ok(readFileSync(target, 'utf8').includes(`\nfunc ${label}(`), `${entry.label}: ${href} has no function ${label}`);
@@ -76,11 +77,11 @@ test('every adapter has a README whose links work, and --check finds a stale one
       }
     }
   }
-  const usesGo = entries.flatMap((e) => readFileSync(e.fullPath, 'utf8').match(/^\s*uses: legacy\//gm) ?? []);
+  const usesGo = entries.flatMap((e) => readFileSync(join(repoRoot, e.path), 'utf8').match(/^\s*uses: legacy\//gm) ?? []);
   assert.equal(goLinks, usesGo.length, 'every route that uses a Go formatter links to it');
   assert.ok(fixtureLinks >= 400, `expected >= 400 fixture links across READMEs, got ${fixtureLinks}`);
 
-  // Verify `compile-manifests.mjs --check` fails in an isolated copy when any README.md is stale.
+  // Verify `compile-adapters.mjs --check` fails in an isolated copy when any README.md is stale.
   const tmpRepo = mkdtempSync(join(tmpdir(), 'ef-partc-stale-readme-'));
   try {
     mkdirSync(join(tmpRepo, 'internal', 'extract', 'manifests'), { recursive: true });
@@ -96,18 +97,18 @@ test('every adapter has a README whose links work, and --check finds a stale one
       { recursive: true },
     );
     const tmpHubRoot = join(tmpRepo, 'hub');
-    execFileSync(process.execPath, [join(hubRoot, 'scripts', 'compile-manifests.mjs')], {
+    execFileSync(process.execPath, [join(hubRoot, 'scripts', 'compile-adapters.mjs')], {
       env: { ...process.env, EDGEFETCH_HUB_ROOT: tmpHubRoot },
       stdio: 'pipe',
     });
     // Mutate the generated README.md and prove `--check` exits non-zero.
     const tmpReadme = join(tmpRepo, 'internal', 'extract', 'adapters', 'developer', 'rubygems', 'README.md');
     writeFileSync(tmpReadme, `${readFileSync(tmpReadme, 'utf8')}\n<!-- stale manual edit -->\n`, 'utf8');
-    const staleRes = spawnSync(process.execPath, [join(hubRoot, 'scripts', 'compile-manifests.mjs'), '--check'], {
+    const staleRes = spawnSync(process.execPath, [join(hubRoot, 'scripts', 'compile-adapters.mjs'), '--check'], {
       env: { ...process.env, EDGEFETCH_HUB_ROOT: tmpHubRoot },
       encoding: 'utf8',
     });
-    assert.notEqual(staleRes.status, 0, 'compile-manifests.mjs --check must fail when a generated README.md is stale');
+    assert.notEqual(staleRes.status, 0, 'compile-adapters.mjs --check must fail when a generated README.md is stale');
     assert.match(staleRes.stderr, /README\.md is out of date/);
   } finally {
     rmSync(tmpRepo, { recursive: true, force: true });

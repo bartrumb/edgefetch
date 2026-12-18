@@ -33,7 +33,7 @@ function resolveRealPath(p) {
 }
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-execFileSync(process.execPath, [join(scriptsDir, 'compile-manifests.mjs')], { stdio: 'inherit' });
+execFileSync(process.execPath, [join(scriptsDir, 'compile-adapters.mjs')], { stdio: 'inherit' });
 const coreWasmPath = ensureCoreWasmBuilt();
 const nodeWasmPlugin = createNodeWasmPlugin({ wasmAbsPath: coreWasmPath });
 const workerdWasmPlugin = createWorkerdWasmExternalPlugin();
@@ -68,21 +68,8 @@ function buildNodeTestBundle(entryPoint, outfile) {
 
 const suiteSpecs = [
   // Schedule the heaviest compiler/pack suites first so 4-vCPU CI runners never idle 3 cores at the tail of `core suites`.
-  ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
   ['test/hub.test.ts', 'hub.test.mjs'],
   ['test/adapters.test.ts', 'adapters.test.mjs'],
-  ['test/adapter-dsl-collect-links.test.ts', 'adapter-dsl-collect-links.test.mjs'],
-  ['test/adapter-dsl-paths.test.ts', 'adapter-dsl-paths.test.mjs'],
-  ['test/adapter-dsl-auto-columns.test.ts', 'adapter-dsl-auto-columns.test.mjs'],
-  ['test/adapter-dsl-object-entries.test.ts', 'adapter-dsl-object-entries.test.mjs'],
-  ['test/adapter-dsl-line-readers.test.ts', 'adapter-dsl-line-readers.test.mjs'],
-  ['test/adapter-dsl-version-order.test.ts', 'adapter-dsl-version-order.test.mjs'],
-  ['test/adapter-dsl-html-fragments.test.ts', 'adapter-dsl-html-fragments.test.mjs'],
-  ['test/adapter-dsl-xml-tree.test.ts', 'adapter-dsl-xml-tree.test.mjs'],
-  ['test/adapter-dsl-never-guard.test.ts', 'adapter-dsl-never-guard.test.mjs'],
-  ['test/adapter-shared-route-spec.test.ts', 'adapter-shared-route-spec.test.mjs'],
-  ['test/adapter-dsl-small-primitives.test.ts', 'adapter-dsl-small-primitives.test.mjs'],
-  ['test/adapter-dsl-listing-primitives.test.ts', 'adapter-dsl-listing-primitives.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],
   ['test/github-auth-multiuser.test.ts', 'github-auth-multiuser.test.mjs'],
@@ -106,11 +93,6 @@ const suiteSpecs = [
   ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
   ['test/artifact-set.test.ts', 'artifact-set.test.mjs'],
   ['test/artifact-upload.test.ts', 'artifact-upload.test.mjs'],
-  ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],
-  ['test/adapter-dsl-date-layouts.test.ts', 'adapter-dsl-date-layouts.test.mjs'],
-  ['test/adapter-dsl-page-state-primitives.test.ts', 'adapter-dsl-page-state-primitives.test.mjs'],
-  ['test/adapter-dsl-record-objects.test.ts', 'adapter-dsl-record-objects.test.mjs'],
-  ['test/adapter-dsl-rich-text-split-primitives.test.ts', 'adapter-dsl-rich-text-split-primitives.test.mjs'],
   ['test/mcp-connections.test.ts', 'mcp-connections.test.mjs'],
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
   ['test/route-gates.test.ts', 'route-gates.test.mjs'],
@@ -130,9 +112,8 @@ const suiteSpecs = [
   ['test/adapter-tooling.test.ts', 'adapter-tooling.test.mjs'],
   ['test/fleet-plan-and-site-stats.test.ts', 'fleet-plan-and-site-stats.test.mjs'],
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
-  ['test/adapter-dsl-validation-cases.test.ts', 'adapter-dsl-validation-cases.test.mjs'],
   ['test/adapter-politeness.test.ts', 'adapter-politeness.test.mjs'],
-  ['test/compiler-errors-and-schema.test.ts', 'compiler-errors-and-schema.test.mjs'],
+  ['test/compile-adapters.test.ts', 'compile-adapters.test.mjs'],
   ['test/error-pages-and-budgets.test.ts', 'error-pages-and-budgets.test.mjs'],
   ['test/fetch-fallbacks.test.ts', 'fetch-fallbacks.test.mjs'],
   ['test/large-adapter-pages.test.ts', 'large-adapter-pages.test.mjs'],
@@ -167,7 +148,7 @@ try {
     'mcp-connections.test.mjs',
     'official-api-requests.test.mjs',
   ]);
-  const isAdapterSuite = (outName) => outName.startsWith('adapter-dsl-') || adapterSuiteOutNames.has(outName);
+  const isAdapterSuite = (outName) => adapterSuiteOutNames.has(outName);
   // These hold unscaled wall-clock budgets and O(N) scaling ratios (350ms for 40k unclosed tags; 2 MiB within 16x of
   // 256 KiB; 100k unclosed divs < 75ms). Beside other files, test-file parallelism on a 4-vCPU runner moved the first
   // between ~300ms and ~460ms for the same commit, and the last to 76.3ms for unchanged code, so they run one file at

@@ -41,8 +41,7 @@ func CheckRejectSmallPage(lowProbe64K string, bodyLen int, rules []SmallPageRule
 	return false
 }
 
-// ValidateRejectSmallPage holds the compile-time rules of `guard.rejectSmallPage` (mirrored by rejectSmallPageReason in
-// hub/scripts/adapter-schema-and-docs.mjs). It returns "" when the guard is valid.
+// ValidateRejectSmallPage holds the compile-time rules of `guard.rejectSmallPage`. It returns "" when the guard is valid.
 func ValidateRejectSmallPage(g *GuardSpec) string {
 	if g == nil || g.RejectSmallPage == nil {
 		return ""

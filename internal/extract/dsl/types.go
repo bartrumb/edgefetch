@@ -1432,7 +1432,6 @@ func PathHasFanOut(p string) bool {
 
 // ValidatePathExpr checks the bounds of one path expression: at most
 // MaxPathFanOuts `[*]` fan-outs, and at most one `[*]` per segment chain (`[*][*]` is rejected).
-// It mirrors validateDslV2PathExpr in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidatePathExpr(p string) error {
 	if n := strings.Count(p, "[*]"); n > MaxPathFanOuts {
 		return fmt.Errorf("path %q has %d [*] fan-outs (max %d)", p, n, MaxPathFanOuts)

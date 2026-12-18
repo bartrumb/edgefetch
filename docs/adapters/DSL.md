@@ -11,7 +11,8 @@ limit. When the spec does not fit the page, it returns nothing and the page goes
 Three places define the format, and they win over this document if they differ from it:
 
 - the structs in `internal/extract/dsl/types.go` and the files next to it;
-- the validation in `internal/extract/dsl_v2_runtime.go`, mirrored in `hub/scripts/adapter-schema-and-docs.mjs`;
+- the validation in `internal/extract/dsl_v2_runtime.go`, and in `internal/adaptercompile`, which `npm run adapter:compile`
+  runs;
 - `docs/adapters/adapter.schema.json`, which is generated and gives editors completion and inline errors.
 
 Contents: [Example](#a-complete-example), [Life of a spec](#life-of-a-spec), [Manifest](#manifest), [Match](#match),
@@ -196,7 +197,7 @@ names the file, line and column and suggests the nearest valid key.
 | `name`, `description` | Shown in listings. At least 2 and 10 characters. |
 | `category` | `developer`, `genai`, `jobs`, `finance`, `public-records`, `research-health` or `commerce-social`. Same as the parent directory. |
 | `dsl` | `2`. Required when routes share a top-level `dslV2`; set it in every new adapter. |
-| `domains` | Exact hosts. A wildcard such as `*.example.com` must be listed in `APPROVED_WILDCARD_DOMAIN_PATTERNS` in `hub/scripts/compile-manifests.mjs`. Two adapters cannot claim the same host. |
+| `domains` | Exact hosts. A wildcard such as `*.example.com` must be listed in `approvedWildcardDomainPatternsGo` in `internal/extract/declarative.go`. Two adapters cannot claim the same host. |
 | `exampleUrls` | One or more `https` URLs that the adapter handles. |
 | `universalEngine` | The adapter applies to any host, after the host-specific ones. Its guards must then recognise the platform strictly. |
 | `hashRoutes` | Match on the `#fragment` for single-page apps that route with it. |
@@ -284,8 +285,8 @@ match:
 | `id`, `auth_mode`, `requires_page_key_opt_in` | Per-route values of the manifest fields. |
 
 The target must share a registrable domain with an entry of `domains`. Another host, such as a package registry's CDN,
-must be listed in `APPROVED_CROSS_DOMAIN_TWIN_HOSTS` in `hub/scripts/compile-manifests.mjs` and in
-`approvedCrossDomainTwinHostsGo` in `internal/extract/declarative.go`. A spec cannot follow links or make more requests.
+must be listed in `approvedCrossDomainTwinHostsGo` in `internal/extract/declarative.go`. A spec cannot follow
+links or make more requests.
 
 From `developer/npm-registry`, where the readme comes from a CDN and is stored in the `readme` field of the document:
 

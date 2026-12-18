@@ -207,8 +207,7 @@ type sharedCollectionCases struct {
 	} `json:"sections"`
 }
 
-// TestValidateCollectionsSharedCases runs the case table that hub/test/adapter-dsl-collection-sources.test.ts
-// also runs against validateCollectionsV2 / validateSectionEmptyRecordV2, so Go and the compiler agree word for word.
+// TestValidateCollectionsSharedCases checks collection sources and empty record sections, down to the message.
 func TestValidateCollectionsSharedCases(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "collection_validation_cases.json"))
 	if err != nil {

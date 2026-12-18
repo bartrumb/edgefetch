@@ -1,5 +1,5 @@
 {
-  "_comment": "P6 collection-source validation cases shared by Go (dsl.ValidateCollections / dsl.ValidateSectionEmptyRecord) and the hub compiler (validateCollectionsV2 / validateSectionEmptyRecordV2). Both must return exactly `want` ('' = valid).",
+  "_comment": "Collection-source cases for dsl.ValidateCollections and dsl.ValidateSectionEmptyRecord, which must return exactly `want` ('' = valid).",
   "collections": [
     { "name": "legacy arrayPath", "collections": { "rows": { "arrayPath": "items" } }, "want": "" },
     {

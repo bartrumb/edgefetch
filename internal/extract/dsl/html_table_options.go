@@ -18,7 +18,7 @@ const (
 )
 
 // ValidateHTMLTableExt checks `allTables`, `slidingPairs`, `minCols`, `rowHrefField`, and non-empty `css` syntax
-// on an `HTMLTableSpec` (`""` when valid). Mirrored by validateHtmlTableExtV2 in hub/scripts/adapter-schema-and-docs.mjs.
+// on an `HTMLTableSpec` (`""` when valid).
 func ValidateHTMLTableExt(tb HTMLTableSpec) string {
 	if tb.SlidingPairs && tb.Mode != "kv" {
 		return HTMLTableErrSlidingRequiresKV

@@ -10,7 +10,7 @@
  *
  * Emits a schema-valid declarative YAML manifest (`internal/extract/manifests/<id>.yaml`) + test fixture,
  * enforcing `M2` PSL registrable-domain guards, strict SSRF/DNS-pinned public IP checks, and `robots.txt` politeness.
- * Runs in dry-run stdout mode by default; pass `--write` to write files and run `compile-manifests.mjs --check`.
+ * Runs in dry-run stdout mode by default; pass `--write` to write files and run `compile-adapters.mjs --check`.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -22,15 +22,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDocument as parseHtmlDom } from 'htmlparser2';
 import { parseDocument as parseYamlDoc, stringify as stringifyYaml } from 'yaml';
-import {
-  checkAstSafety,
-  discoverManifestFiles,
-  getRegistrableDomain,
-  hasPrivateSharedHostingSuffix,
-  isPublicOrPrivateSuffix,
-  matchesApprovedWildcard,
-  validateManifest,
-} from './compile-manifests.mjs';
+import { checkAdapters, describeHost, findAdapterFiles } from './compile-adapters.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const hubRoot = process.env.EDGEFETCH_HUB_ROOT
@@ -158,6 +150,13 @@ export function isPublicGlobalIp(ip) {
   return false;
 }
 
+const knownHosts = new Map();
+
+function lookUpHost(host) {
+  if (!knownHosts.has(host)) knownHosts.set(host, describeHost(host));
+  return knownHosts.get(host);
+}
+
 export function validateProposeTargetUrl(rawUrl) {
   const trimmed = String(rawUrl ?? '').trim();
   if (!trimmed || /[\s\\\u0000-\u001f\u007f]/.test(trimmed)) {
@@ -194,11 +193,11 @@ export function validateProposeTargetUrl(rawUrl) {
   ) {
     return { ok: false, error: `Disallowed non-public or IP-literal hostname "${host}".` };
   }
-  const reg = getRegistrableDomain(host);
-  if (!reg || isPublicOrPrivateSuffix(host)) {
+  const { registrable: reg, sharedHosting } = lookUpHost(host);
+  if (!reg) {
     return { ok: false, error: `Hostname "${host}" is a bare public/private suffix without a registrable label.` };
   }
-  if (hasPrivateSharedHostingSuffix(host)) {
+  if (sharedHosting) {
     return {
       ok: false,
       error: `Hostname "${host}" uses a shared-hosting PSL private suffix; cross-tenant manifests are disallowed unless scoped to your exact tenant host.`,
@@ -547,9 +546,9 @@ function loadClaimedAdapterHostIndex() {
     }
   };
 
-  for (const item of discoverManifestFiles(repoRoot)) {
+  for (const item of findAdapterFiles(repoRoot)) {
     try {
-      const raw = readFileSync(item.fullPath, 'utf8');
+      const raw = readFileSync(join(repoRoot, item.path), 'utf8');
       const doc = parseYamlDoc(raw, { maxAliasCount: 0, merge: false, uniqueKeys: true, schema: 'core' });
       if (doc.errors.length > 0) continue;
       const m = doc.toJS({ maxAliasCount: 0 });
@@ -593,8 +592,9 @@ export function checkClaimedAdapterOrTwinHost(rawHost) {
   if (twinOwner) {
     return { claimed: true, kind: 'twin', owner: twinOwner, matched: host };
   }
+  const { wildcards } = lookUpHost(host);
   for (const w of idx.wildcards) {
-    if (matchesApprovedWildcard(w.pattern, host)) {
+    if (wildcards.includes(w.pattern)) {
       return { claimed: true, kind: 'wildcard', owner: w.owner, matched: w.pattern };
     }
   }
@@ -971,20 +971,8 @@ export function analyzeHtmlForManifestProposal({ html, urlStr, requestedUrlStr, 
   ].join('\n');
 
   const yamlBody = `${headerComment}\n${stringifyYaml(manifestObj, { lineWidth: 110 })}`;
-  // Verify YAML round-trips cleanly under strict YAML 1.2 Core rules AND `compile-manifests.mjs` schema validation (`HIGH-4`).
-  const parsedDoc = parseYamlDoc(yamlBody, {
-    schema: 'core',
-    merge: false,
-    maxAliasCount: 0,
-    uniqueKeys: true,
-    strict: true,
-  });
-  if (parsedDoc.errors.length > 0) {
-    throw new Error(`Generated YAML failed strict validation: ${parsedDoc.errors[0].message}`);
-  }
-  checkAstSafety(parsedDoc.contents, `${id}.yaml`);
-  const roundTrippedObj = parsedDoc.toJS({ maxAliasCount: 0 });
-  validateManifest(roundTrippedObj, `${id}.yaml`);
+  // The text must read back as a valid manifest.
+  checkAdapters([{ label: `${id}.yaml`, text: yamlBody }]);
 
   return {
     id,
@@ -1059,7 +1047,7 @@ async function runCli() {
         '  --id <slug>          Override manifest id (default: registrable domain label)',
         '  --category <cat>     Override category (developer, genai, jobs, finance, public-records, research-health, commerce-social)',
         '  --html-file <path>   Analyze a saved local HTML snapshot instead of fetching over the network',
-        '  --write              Write internal/extract/manifests/<id>.yaml + test fixture and run compile-manifests.mjs',
+        '  --write              Write internal/extract/manifests/<id>.yaml + test fixture and run compile-adapters.mjs',
       ].join('\n'),
     );
     process.exit(args.length === 0 ? 1 : 0);
@@ -1145,7 +1133,7 @@ async function runCli() {
   writeFileSync(manifestPath, proposal.yaml, 'utf8');
   writeFileSync(fixturePath, `${JSON.stringify(proposal.fixture, null, 2)}\n`, 'utf8');
   try {
-    execFileSync(process.execPath, [join(scriptsDir, 'compile-manifests.mjs')], { stdio: 'inherit' });
+    execFileSync(process.execPath, [join(scriptsDir, 'compile-adapters.mjs')], { stdio: 'inherit' });
   } catch (err) {
     rmSync(adapterDir, { recursive: true, force: true });
     throw err;

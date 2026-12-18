@@ -2068,7 +2068,7 @@ func loadRegistry() *declarativeRegistry {
 		twinOwners := make(map[string]string)
 
 		// Load canonical pre-compiled bundle (`manifests/compiled.json.gz`) produced by `npm run adapter:compile`.
-		// Schema, strict ASCII keys, and PSL domain invariants are verified at compile time (`compile-manifests.mjs`)
+		// Schema, strict ASCII keys, and PSL domain invariants are verified at compile time (`internal/adaptercompile`)
 		// and in this package's tests (ValidateDeclarativeManifests).
 		//
 		// The bundle is decoded in place with json.Unmarshal (no streaming buffer copies) and each `dslV2` spec is

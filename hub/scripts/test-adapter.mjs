@@ -32,7 +32,7 @@ function run(command, commandArgs, options = {}) {
 }
 
 if (id !== undefined && !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) fail(`"${id}" is not an adapter id`);
-run(process.execPath, [join(scriptsDir, 'compile-manifests.mjs')]);
+run(process.execPath, [join(scriptsDir, 'compile-adapters.mjs')]);
 
 if (id) {
   const [manifest] = globSync(`internal/extract/adapters/*/${id}/adapter.yaml`, { cwd: repoRoot });

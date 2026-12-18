@@ -45,8 +45,8 @@ func validHTMLFragmentName(name string) bool {
 }
 
 // ValidateHTMLFragments checks `source.json.htmlFragments` and returns "" or the first problem, as a message
-// relative to the spec (e.g. `source.json.htmlFragments[0].path is required`). The hub compiler
-// (validateJsonHtmlFragmentsV2) returns the same messages; both run testdata/html_fragments_validation_cases.json.
+// relative to the spec (e.g. `source.json.htmlFragments[0].path is required`).
+// testdata/html_fragments_validation_cases.json lists examples.
 func ValidateHTMLFragments(frags []HTMLFragmentSpec) string {
 	const base = "source.json.htmlFragments"
 	if len(frags) > MaxHTMLFragments {

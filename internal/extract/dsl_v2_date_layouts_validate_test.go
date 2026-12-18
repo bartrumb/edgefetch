@@ -10,9 +10,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2DateLayoutsValidation runs the shared `formatDate` case table (`date.layouts`, `date.min`,
-// `date.max`) through the Go spec validator. hub/test/adapter-dsl-date-layouts.test.ts runs the same table through
-// the manifest compiler, so both validators accept and reject the same specs, and both messages contain `error`.
+// TestDSLV2DateLayoutsValidation runs the `formatDate` case table (`date.layouts`, `date.min`,
+// `date.max`) through the Go spec validator.
 func TestDSLV2DateLayoutsValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "date_layouts_validation_cases.json"))
 	if err != nil {

@@ -132,37 +132,11 @@ func TestCyclingComponentsManifestsAndRouting(t *testing.T) {
 	}
 }
 
-func TestCyclingComponentsModeRegistrationAndIFixitJSON(t *testing.T) {
-	registerCyclingComponentsHTMLModes()
-	RegisterCyclingComponentsHTMLModes()
-
-	htmlModes := []string{
-		"fox_ridefox_html",
-		"park_tool_html",
-		"ifixit_html",
-		"ebike_drive_systems_html",
-		"specialized_turbo_support_html",
-		"bicycle_tire_specs_html",
-		"wheel_hub_specs_html",
-		"bicycle_brake_docs_html",
-		"suspension_cockpit_compat_html",
-	}
-	for _, hm := range htmlModes {
-		if !IsCyclingComponentsHTMLMode(hm) {
-			t.Fatalf("IsCyclingComponentsHTMLMode(%q) = false", hm)
-		}
-		if getExternalHTMLModeLazy(hm) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
-		}
-	}
-	if !IsCyclingComponentsJSONMode("ifixit_json") || IsCyclingComponentsJSONMode("unknown_json") {
-		t.Fatalf("IsCyclingComponentsJSONMode check failed")
-	}
-
+func TestCyclingComponentsIFixitJSON(t *testing.T) {
 	guidePayload := `{"guideid":41537,"title":"Bicycle Chain Replacement","category":"Bicycle","subject":"Chain","difficulty":"Moderate","time_required":"15 - 30 minutes","summary":"Replace a worn chain.","url":"https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537","tools":[{"text":"Chain Tool"}],"parts":[{"text":"11-Speed Chain"}],"steps":[{"stepid":1,"title":"Break Chain","lines":[{"text_raw":"Use chain tool to push pin."}]}]}`
-	rawDoc, ok := FormatCyclingComponentsJSONMode("ifixit_json", []byte(guidePayload), nil, "https://www.ifixit.com/api/2.0/guides/41537")
+	rawDoc, ok := formatTwinJSON("ifixit", []byte(guidePayload), nil, "https://www.ifixit.com/api/2.0/guides/41537")
 	if !ok {
-		t.Fatalf("ifixit_json guide formatting failed")
+		t.Fatalf("ifixit guide formatting failed")
 	}
 	doc := cyclingComponentsDecodeDoc(t, rawDoc)
 	if doc.Title != "Bicycle Chain Replacement" || !strings.Contains(doc.Markdown, "Chain Tool") || !strings.Contains(doc.Markdown, "Break Chain") {
@@ -170,23 +144,23 @@ func TestCyclingComponentsModeRegistrationAndIFixitJSON(t *testing.T) {
 	}
 
 	wikiPayload := `{"wikiid":12,"namespace":"CATEGORY","title":"Bicycle","description":"Bicycle repair hub","ancestors":["Root"],"contents_rendered":"<p>Maintain drivetrains, brakes, and wheels.</p>","url":"https://www.ifixit.com/Wiki/Bicycle"}`
-	wikiRaw, okW := FormatCyclingComponentsJSONMode("ifixit_json", []byte(wikiPayload), nil, "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle")
+	wikiRaw, okW := formatTwinJSON("ifixit", []byte(wikiPayload), nil, "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle")
 	if !okW || !strings.Contains(wikiRaw, "Maintain drivetrains") {
-		t.Fatalf("ifixit_json wiki formatting failed: ok=%v raw=%s", okW, wikiRaw)
+		t.Fatalf("ifixit wiki formatting failed: ok=%v raw=%s", okW, wikiRaw)
 	}
 
 	// Error JSON rejection
-	if _, negOK := FormatCyclingComponentsJSONMode("ifixit_json", []byte(`{"error":true,"message":"Guide not found"}`), nil, "https://www.ifixit.com/api/2.0/guides/99999999"); negOK {
-		t.Fatalf("ifixit_json must reject error JSON")
+	if _, negOK := formatTwinJSON("ifixit", []byte(`{"error":true,"message":"Guide not found"}`), nil, "https://www.ifixit.com/api/2.0/guides/99999999"); negOK {
+		t.Fatalf("ifixit must reject error JSON")
 	}
 }
 
 func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 	// 2. Teravail data-row ("700 x 40-700") & Maxxis false-positive ETRTO rejection
 	teravailHTML := `<!doctype html><html><head><title>Cannonball Gen 2 Tire | Teravail</title><script type="application/ld+json">{"@type":"Product","name":"Cannonball","sku":"TR7040","gtin":"1234567","gtin12":"708752291100","offers":{"price":"65.00","priceCurrency":"USD"}}</script></head><body><main><h1>Cannonball Gen 2</h1><div data-row="Black-Tan / Light &amp; Supple / 700 x 40-700">60 TPI / Light &amp; Supple / Tubeless Ready</div><p>Valid ETRTO 42-622, non-ETRTO SKU 25-145.</p></main></body></html>`
-	tRes := CyclingComponentsRunHTML("bicycle_tire_specs_html", teravailHTML, "https://www.teravail.com/products/cannonball-gen-2-tire", "bicycle-tire-specs")
+	tRes := readPage("bicycle-tire-specs", teravailHTML, "https://www.teravail.com/products/cannonball-gen-2-tire", "bicycle-tire-specs")
 	if tRes == nil {
-		t.Fatalf("teravail bicycle_tire_specs_html returned nil")
+		t.Fatalf("teravail bicycle-tire-specs returned nil")
 	}
 	if !strings.Contains(tRes.Markdown, "42-622") || strings.Contains(tRes.Markdown, "ETRTO (ISO 5775): 40-700") || strings.Contains(tRes.Markdown, "25-145,") {
 		t.Fatalf("unexpected ETRTO filtering in teravail output: %s", tRes.Markdown)
@@ -200,63 +174,63 @@ func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 
 	// 3. FOX RideFOX
 	foxHTML := `<!doctype html><html><head><title>2019 FACTORY SERIES FLOAT</title></head><body><main><h1>2019 FACTORY SERIES FLOAT</h1><p>Tune ID: DKC6, GRIP2 damper, 160 mm travel.</p><dl><dt>Service Interval</dt><dd>125 hours</dd></dl></main></body></html>`
-	foxRes, okFox := RunCyclingComponentsHTMLMode("fox_ridefox_html", foxHTML, "https://tech.ridefox.com/bike/search/code/DKC6")
+	foxRes, okFox := readPageJSON("fox-ridefox", foxHTML, "https://tech.ridefox.com/bike/search/code/DKC6")
 	if !okFox || !strings.Contains(foxRes, "DKC6") || !strings.Contains(foxRes, "125 hours") {
-		t.Fatalf("fox_ridefox_html failed: ok=%v res=%s", okFox, foxRes)
+		t.Fatalf("fox-ridefox failed: ok=%v res=%s", okFox, foxRes)
 	}
 
 	// 4. Park Tool
 	ptHTML := `<!doctype html><html><head><title>Rear Derailleur Adjustment</title></head><body><article><h1>Rear Derailleur Adjustment</h1><ul class="tools-needed"><li>4mm Hex</li></ul><ol><li>Shift to smallest cog.</li><li>Set H-limit screw.</li></ol></article></body></html>`
-	ptRes, okPT := RunCyclingComponentsHTMLMode("park_tool_html", ptHTML, "https://www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment")
+	ptRes, okPT := readPageJSON("park-tool", ptHTML, "https://www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment")
 	if !okPT || !strings.Contains(ptRes, "4mm Hex") || !strings.Contains(ptRes, "H-limit screw") {
-		t.Fatalf("park_tool_html failed: ok=%v res=%s", okPT, ptRes)
+		t.Fatalf("park-tool failed: ok=%v res=%s", okPT, ptRes)
 	}
 
 	// 5. iFixit HTML fallback
 	ifxHTML := `<!doctype html><html><head><title>Chain Replacement - iFixit</title></head><body><main><h1>Bicycle Chain Replacement</h1><ul class="tools-list"><li>Chain Tool</li></ul><ol class="steps"><li>Open quick link.</li></ol></main></body></html>`
-	if ifxRes, okIfx := RunCyclingComponentsHTMLMode("ifixit_html", ifxHTML, "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"); !okIfx || !strings.Contains(ifxRes, "Chain Tool") {
-		t.Fatalf("ifixit_html failed: ok=%v res=%s", okIfx, ifxRes)
+	if ifxRes, okIfx := readPageJSON("ifixit", ifxHTML, "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"); !okIfx || !strings.Contains(ifxRes, "Chain Tool") {
+		t.Fatalf("ifixit failed: ok=%v res=%s", okIfx, ifxRes)
 	}
 
 	// 6. E-Bike Drive Systems (including QORE with salesforce/aura + valid JSON-LD & content)
 	qoreHTML := `<!doctype html><html><head><title>QORE by YMESG Drive System</title><script type="application/ld+json">{"@type":"Product","name":"QORE Drive Unit"}</script><script src="/aura/salesforce/aura.js"></script></head><body><main><h1>QORE Drive Unit</h1><p>95 Nm torque, 36 V, 725 Wh battery integration.</p></main></body></html>`
-	if qRes, okQ := RunCyclingComponentsHTMLMode("ebike_drive_systems_html", qoreHTML, "https://www.qore-system.de/"); !okQ || !strings.Contains(qRes, "95") || !strings.Contains(qRes, "725") {
-		t.Fatalf("ebike_drive_systems_html QORE failed: ok=%v res=%s", okQ, qRes)
+	if qRes, okQ := readPageJSON("ebike-drive-systems", qoreHTML, "https://www.qore-system.de/"); !okQ || !strings.Contains(qRes, "95") || !strings.Contains(qRes, "725") {
+		t.Fatalf("ebike-drive-systems QORE failed: ok=%v res=%s", okQ, qRes)
 	}
 
 	// 7. Specialized Turbo Support (rendered KB article succeeds; eGain launcher & API-GW 403 fail)
 	stsHTML := `<!doctype html><html><head><title>Turbo Diagnostic Codes</title></head><body><article class="kb-article"><h1>Turbo Diagnostic Codes</h1><p>Inspect MasterMind TCU battery LED codes.</p></article></body></html>`
-	if stsRes, okSTS := RunCyclingComponentsHTMLMode("specialized_turbo_support_html", stsHTML, "https://support.specialized.com/kb/sp_en-us/diagnostics"); !okSTS || !strings.Contains(stsRes, "MasterMind TCU") {
-		t.Fatalf("specialized_turbo_support_html failed: ok=%v res=%s", okSTS, stsRes)
+	if stsRes, okSTS := readPageJSON("specialized-turbo-support", stsHTML, "https://support.specialized.com/kb/sp_en-us/diagnostics"); !okSTS || !strings.Contains(stsRes, "MasterMind TCU") {
+		t.Fatalf("specialized-turbo-support failed: ok=%v res=%s", okSTS, stsRes)
 	}
 	egainShell := `<!doctype html><html><head><title></title><script>var egGlobal={};parseLaunchParams();saveParamsAndLoadPage();</script></head><body><p class="loading_container"><span>.</span></p></body></html>`
-	if bad := CyclingComponentsRunHTML("specialized_turbo_support_html", egainShell, "https://support.specialized.com/kb/sp_en-us/home", "specialized-turbo-support"); bad != nil {
-		t.Fatalf("specialized_turbo_support_html must reject eGain launcher shell, got %+v", bad)
+	if bad := readPage("specialized-turbo-support", egainShell, "https://support.specialized.com/kb/sp_en-us/home", "specialized-turbo-support"); bad != nil {
+		t.Fatalf("specialized-turbo-support must reject eGain launcher shell, got %+v", bad)
 	}
-	if badGW := CyclingComponentsRunHTML("specialized_turbo_support_html", `{"message":"Missing Authentication Token"}`, "https://support.specialized.com/home", "specialized-turbo-support"); badGW != nil {
-		t.Fatalf("specialized_turbo_support_html must reject API Gateway 403 JSON, got %+v", badGW)
+	if badGW := readPage("specialized-turbo-support", `{"message":"Missing Authentication Token"}`, "https://support.specialized.com/home", "specialized-turbo-support"); badGW != nil {
+		t.Fatalf("specialized-turbo-support must reject API Gateway 403 JSON, got %+v", badGW)
 	}
 
 	// 8. #347, #348, Cloudflare Turnstile script tag inside valid 200 product page MUST succeed,
 	// while minimal "Just a moment..." challenge page MUST be rejected.
 	i9WithCF := `<!doctype html><html><head><title>Sector AL | Industry Nine</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></head><body><main><h1>Industry Nine Hydra Sector AL</h1><p>148 mm Boost spacing, 690 POE engagement, 28H, XD and Micro Spline freehubs.</p></main></body></html>`
-	if i9Res, okI9 := RunCyclingComponentsHTMLMode("wheel_hub_specs_html", i9WithCF, "https://industrynine.com/products/sector-al"); !okI9 || !strings.Contains(i9Res, "148") || !strings.Contains(i9Res, "Micro Spline") {
-		t.Fatalf("wheel_hub_specs_html must allow valid 200 product page with CF script tags: ok=%v res=%s", okI9, i9Res)
+	if i9Res, okI9 := readPageJSON("wheel-hub-specs", i9WithCF, "https://industrynine.com/products/sector-al"); !okI9 || !strings.Contains(i9Res, "148") || !strings.Contains(i9Res, "Micro Spline") {
+		t.Fatalf("wheel-hub-specs must allow valid 200 product page with CF script tags: ok=%v res=%s", okI9, i9Res)
 	}
 
 	tektroWithCF := `<!doctype html><html><head><title>Tektro HD-M275</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><main><h1>Tektro HD-M275 Hydraulic Disc Brake</h1><p>2-piston caliper, Mineral Oil, 160 mm and 180 mm rotors (1.8 mm thickness).</p></main></body></html>`
-	if tkRes, okTK := RunCyclingComponentsHTMLMode("bicycle_brake_docs_html", tektroWithCF, "https://tektro.com/en/product/315"); !okTK || !strings.Contains(tkRes, "Mineral Oil") || !strings.Contains(tkRes, "180") {
-		t.Fatalf("bicycle_brake_docs_html must allow valid 200 product page with CF script tags: ok=%v res=%s", okTK, tkRes)
+	if tkRes, okTK := readPageJSON("bicycle-brake-docs", tektroWithCF, "https://tektro.com/en/product/315"); !okTK || !strings.Contains(tkRes, "Mineral Oil") || !strings.Contains(tkRes, "180") {
+		t.Fatalf("bicycle-brake-docs must allow valid 200 product page with CF script tags: ok=%v res=%s", okTK, tkRes)
 	}
 
 	wtWithCF := `<!doctype html><html><head><title>Drop-Stop Chainrings | Wolf Tooth</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><main><h1>Direct Mount Drop-Stop Chainring</h1><p>Compatible with 104 BCD, 110 BCD, and Cinch cranks; SHIS IS41 headset spacers.</p></main></body></html>`
-	if wtRes, okWT := RunCyclingComponentsHTMLMode("suspension_cockpit_compat_html", wtWithCF, "https://www.wolftoothcomponents.com/collections/chainrings"); !okWT || !strings.Contains(wtRes, "104 BCD") || !strings.Contains(wtRes, "IS41") {
-		t.Fatalf("suspension_cockpit_compat_html must allow valid 200 product page with CF script tags: ok=%v res=%s", okWT, wtRes)
+	if wtRes, okWT := readPageJSON("suspension-cockpit-compat", wtWithCF, "https://www.wolftoothcomponents.com/collections/chainrings"); !okWT || !strings.Contains(wtRes, "104 BCD") || !strings.Contains(wtRes, "IS41") {
+		t.Fatalf("suspension-cockpit-compat must allow valid 200 product page with CF script tags: ok=%v res=%s", okWT, wtRes)
 	}
 
 	cfChallenge := `<!doctype html><html><head><title>Just a moment...</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><div id="cf-browser-verification">Checking your browser</div></body></html>`
-	for _, hm := range []string{"wheel_hub_specs_html", "bicycle_brake_docs_html", "suspension_cockpit_compat_html"} {
-		if badCF := CyclingComponentsRunHTML(hm, cfChallenge, "https://example.com/", ""); badCF != nil {
+	for _, hm := range []string{"wheel-hub-specs", "bicycle-brake-docs", "suspension-cockpit-compat"} {
+		if badCF := readPage(hm, cfChallenge, "https://example.com/", ""); badCF != nil {
 			t.Fatalf("%s must reject minimal Cloudflare challenge page, got %+v", hm, badCF)
 		}
 	}
@@ -264,18 +238,18 @@ func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 	// 9. Adversarial 100 KB HTML latency check (<50ms across all 9 HTML modes)
 	adv := `<!doctype html><html><head><title>Home</title></head><body>` + strings.Repeat("<div><span>noise</span></div>", 4500) + `</body></html>`
 	for _, hm := range []string{
-		"fox_ridefox_html",
-		"park_tool_html",
-		"ifixit_html",
-		"ebike_drive_systems_html",
-		"specialized_turbo_support_html",
-		"bicycle_tire_specs_html",
-		"wheel_hub_specs_html",
-		"bicycle_brake_docs_html",
-		"suspension_cockpit_compat_html",
+		"fox-ridefox",
+		"park-tool",
+		"ifixit",
+		"ebike-drive-systems",
+		"specialized-turbo-support",
+		"bicycle-tire-specs",
+		"wheel-hub-specs",
+		"bicycle-brake-docs",
+		"suspension-cockpit-compat",
 	} {
 		t0 := time.Now()
-		if got := CyclingComponentsRunHTML(hm, adv, "https://example.org/", ""); got != nil {
+		if got := readPage(hm, adv, "https://example.org/", ""); got != nil {
 			t.Fatalf("%s adversarial noise shell returned non-nil: %+v", hm, got)
 		}
 		if elapsed := time.Since(t0); elapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
@@ -303,19 +277,19 @@ func TestCyclingComponentsFixturesParity(t *testing.T) {
 		NegativeCases          []fixtureNegative `json:"negativeCases"`
 	}
 
-	modeByID := map[string]string{
-		"fox-ridefox":               "fox_ridefox_html",
-		"park-tool":                 "park_tool_html",
-		"ifixit":                    "ifixit_json",
-		"ebike-drive-systems":       "ebike_drive_systems_html",
-		"specialized-turbo-support": "specialized_turbo_support_html",
-		"bicycle-tire-specs":        "bicycle_tire_specs_html",
-		"wheel-hub-specs":           "wheel_hub_specs_html",
-		"bicycle-brake-docs":        "bicycle_brake_docs_html",
-		"suspension-cockpit-compat": "suspension_cockpit_compat_html",
+	ids := []string{
+		"fox-ridefox",
+		"park-tool",
+		"ifixit",
+		"ebike-drive-systems",
+		"specialized-turbo-support",
+		"bicycle-tire-specs",
+		"wheel-hub-specs",
+		"bicycle-brake-docs",
+		"suspension-cockpit-compat",
 	}
 
-	for id, mode := range modeByID {
+	for _, id := range ids {
 		fxPath := resolveAdapterFixturePath(id)
 		raw, err := os.ReadFile(fxPath)
 		if err != nil {
@@ -333,7 +307,7 @@ func TestCyclingComponentsFixturesParity(t *testing.T) {
 		}
 
 		if fx.Mode == "twin" {
-			docRaw, ok := FormatCyclingComponentsJSONMode(mode, []byte(fx.MockPayload), nil, fx.InputURL)
+			docRaw, ok := formatTwinJSON(id, []byte(fx.MockPayload), nil, fx.InputURL)
 			if !ok {
 				t.Fatalf("%s: golden twin format failed", id)
 			}
@@ -347,7 +321,7 @@ func TestCyclingComponentsFixturesParity(t *testing.T) {
 				}
 			}
 		} else {
-			res := CyclingComponentsRunHTML(mode, fx.MockPayload, fx.InputURL, id)
+			res := readPage(id, fx.MockPayload, fx.InputURL, id)
 			if res == nil {
 				t.Fatalf("%s: golden HTML extraction returned nil", id)
 			}
@@ -370,14 +344,14 @@ func TestCyclingComponentsFixturesParity(t *testing.T) {
 				ncURL = fx.InputURL
 			}
 			if fx.Mode == "twin" {
-				if _, ok := FormatCyclingComponentsJSONMode(mode, []byte(nc.Payload), nil, ncURL); ok {
+				if _, ok := formatTwinJSON(id, []byte(nc.Payload), nil, ncURL); ok {
 					t.Fatalf("%s negativeCase %q must not succeed as JSON", id, nc.Name)
 				}
-				if bad := CyclingComponentsRunHTML("ifixit_html", nc.Payload, ncURL, id); bad != nil {
+				if bad := readPage("ifixit", nc.Payload, ncURL, id); bad != nil {
 					t.Fatalf("%s negativeCase %q must not succeed as HTML", id, nc.Name)
 				}
 			} else {
-				if bad := CyclingComponentsRunHTML(mode, nc.Payload, ncURL, id); bad != nil {
+				if bad := readPage(id, nc.Payload, ncURL, id); bad != nil {
 					t.Fatalf("%s negativeCase %q must not succeed, got %+v", id, nc.Name, bad)
 				}
 			}
@@ -386,7 +360,6 @@ func TestCyclingComponentsFixturesParity(t *testing.T) {
 }
 
 func TestCyclingComponentsPerfBudget(t *testing.T) {
-	registerCyclingComponentsHTMLModes()
 	scriptBloat := `<script>` + strings.Repeat(`window.__themeData={a:1,b:"chainring"};`, 15000) + `</script>`
 	styleBloat := `<style>` + strings.Repeat(`.product-card{display:flex;padding:8px;}`, 15000) + `</style>`
 	svgBloat := `<svg>` + strings.Repeat(`<path d="M1 1 L20 20"/>`, 15000) + `</svg>`
@@ -394,7 +367,7 @@ func TestCyclingComponentsPerfBudget(t *testing.T) {
 	// 1. suspension-cockpit-compat (wolftoothcomponents.com ~1.6MB bloated HTML) -> < 25ms
 	wtBloated := `<!doctype html><html><head><title>Drop-Stop Chainrings | Wolf Tooth</title><script type="application/ld+json">{"@type":"Product","name":"Wolf Tooth Drop-Stop Chainring","brand":{"@type":"Brand","name":"Wolf Tooth"},"offers":{"@type":"Offer","price":"79.95","priceCurrency":"USD"}}</script>` + styleBloat + `</head><body>` + svgBloat + scriptBloat + `<main><h1>Wolf Tooth Drop-Stop Chainrings</h1><p>Fits 104 BCD and 110 BCD cranks; IS41 headset compatibility.</p></main></body></html>`
 	t0 := time.Now()
-	wtRes := CyclingComponentsRunHTML("suspension_cockpit_compat_html", wtBloated, "https://www.wolftoothcomponents.com/collections/chainrings", "suspension-cockpit-compat")
+	wtRes := readPage("suspension-cockpit-compat", wtBloated, "https://www.wolftoothcomponents.com/collections/chainrings", "suspension-cockpit-compat")
 	wtElapsed := time.Since(t0)
 	if wtRes == nil || !strings.Contains(wtRes.Markdown, "104 BCD") || !strings.Contains(wtRes.Markdown, "IS41") {
 		t.Fatalf("wolftooth bloated HTML extraction failed: %+v", wtRes)
@@ -406,7 +379,7 @@ func TestCyclingComponentsPerfBudget(t *testing.T) {
 	// 2. bicycle-tire-specs (continental-tires.com bloated HTML) -> < 25ms
 	contiBloated := `<!doctype html><html><head><title>Grand Prix 5000 S TR | Continental</title><script type="application/ld+json">{"@type":"Product","name":"Continental Grand Prix 5000 S TR","brand":{"@type":"Brand","name":"Continental"}}</script>` + styleBloat + `</head><body>` + svgBloat + scriptBloat + `<main><h1>Grand Prix 5000 S TR</h1><p>BlackChili compound, 220 TPI, Tubeless Ready, ETRTO 28-622 (700x28C).</p></main></body></html>`
 	t1 := time.Now()
-	ctRes := CyclingComponentsRunHTML("bicycle_tire_specs_html", contiBloated, "https://www.continental-tires.com/products/b2c/bicycle/tires/grand-prix-5000-s-tr/", "bicycle-tire-specs")
+	ctRes := readPage("bicycle-tire-specs", contiBloated, "https://www.continental-tires.com/products/b2c/bicycle/tires/grand-prix-5000-s-tr/", "bicycle-tire-specs")
 	ctElapsed := time.Since(t1)
 	if ctRes == nil || !strings.Contains(ctRes.Markdown, "28-622") || !strings.Contains(ctRes.Markdown, "BlackChili") {
 		t.Fatalf("continental bloated HTML extraction failed: %+v", ctRes)
@@ -417,7 +390,7 @@ func TestCyclingComponentsPerfBudget(t *testing.T) {
 
 	// 3. suspension-cockpit-compat (pushindustries.com Shopify+Shogun shell with Product JSON-LD + var meta)
 	pushHTML := `<!doctype html><html><head><title>ELEVENSIX (S-Series) | PUSH Industries</title><meta name="description" content=""/><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"ELEVENSIX (S-Series)","brand":{"@type":"Brand","name":"PUSH Industries"},"description":"<div class=\"shogun-root\"> </div>","offers":{"@type":"Offer","priceCurrency":"USD","price":1300.0,"availability":"http://schema.org/InStock"}}</script><script>var meta = {"product":{"id":12345,"type":"ELEVENSIX Rear Shock","vendor":"PUSH Industries"}};</script></head><body><h1>ELEVENSIX (S-Series)</h1><div class="shogun-root"></div></body></html>`
-	pushRes := CyclingComponentsRunHTML("suspension_cockpit_compat_html", pushHTML, "https://www.pushindustries.com/products/elevensix", "suspension-cockpit-compat")
+	pushRes := readPage("suspension-cockpit-compat", pushHTML, "https://www.pushindustries.com/products/elevensix", "suspension-cockpit-compat")
 	if pushRes == nil || pushRes.ExtractorID != "suspension-cockpit-compat" ||
 		!strings.Contains(pushRes.Markdown, "PUSH Industries") ||
 		!strings.Contains(pushRes.Markdown, "1300.00") ||
@@ -426,7 +399,7 @@ func TestCyclingComponentsPerfBudget(t *testing.T) {
 	}
 	// Negative page without Product JSON-LD / specs MUST still return nil
 	pushEmpty := `<!doctype html><html><head><title>Empty Page</title></head><body><h1>Empty Page</h1><div class="shogun-root"></div></body></html>`
-	if negPush := CyclingComponentsRunHTML("suspension_cockpit_compat_html", pushEmpty, "https://www.pushindustries.com/products/empty", "suspension-cockpit-compat"); negPush != nil {
+	if negPush := readPage("suspension-cockpit-compat", pushEmpty, "https://www.pushindustries.com/products/empty", "suspension-cockpit-compat"); negPush != nil {
 		t.Fatalf("suspension-cockpit-compat must return nil without Product JSON-LD or specs, got: %+v", negPush)
 	}
 }

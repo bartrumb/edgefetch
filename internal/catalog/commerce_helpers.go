@@ -16,72 +16,14 @@ var (
 )
 
 func init() {
-	extract.RegisterExternalHTMLModeLazy("bigcommerce_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractBigCommerceHTML(baseURL, rawHTML, "", extractorID))
-	})
-	extract.RegisterExternalHTMLModeLazy("shopware_magento_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(baseURL, rawHTML, "", extractorID))
-	})
-
-	// The Shopify / WooCommerce twins. Every commerceMode route uses pure-data dslV2 manifests;
-	// these registry entries delegate directly to the pure-data adapter manifests for backwards compatibility.
-	extract.RegisterExternalCommerceMode("shopify_product", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
-		effFetch := fetchURL
-		if effFetch == "" {
-			effFetch = "https://shopify.invalid/products/x.json"
-		}
-		return extract.FormatAdapterDSLV2TwinWithFetchURL("shopify", string(rawBytes), origURL, effFetch)
-	})
-	extract.RegisterExternalCommerceMode("shopify_product_js", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
-		effFetch := fetchURL
-		if effFetch == "" {
-			effFetch = "https://shopify.invalid/products/x.js"
-		}
-		return extract.FormatAdapterDSLV2TwinWithFetchURL("shopify", string(rawBytes), origURL, effFetch)
-	})
-	extract.RegisterExternalCommerceMode("shopify_catalog_page", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
-		return extract.FormatAdapterDSLV2TwinWithFetchURL("shopify", string(rawBytes), origURL, fetchURL)
-	})
-	extract.RegisterExternalCommerceMode("woocommerce_catalog_page", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
-		return extract.FormatAdapterDSLV2TwinWithFetchURL("woocommerce", string(rawBytes), origURL, wooListTwinURL(origURL, fetchURL))
-	})
-	extract.RegisterExternalCommerceMode("woocommerce_product", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		return extract.FormatAdapterDSLV2Twin("woocommerce", string(rawBytes), origURL)
-	})
-	extract.RegisterExternalCommerceMode("squarespace_json", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatSquarespaceCommerceJSON(string(rawBytes), origURL)
-		return twinDocToExtract(doc), doc != nil
-	})
-	extract.RegisterExternalCommerceMode("sfcc_variation", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatSFCCProductVariationJSON(string(rawBytes), origURL, "", "")
-		return twinDocToExtract(doc), doc != nil
-	})
-	extract.RegisterExternalCommerceMode("magento2_render_info", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatMagento2RenderInfoJSON(string(rawBytes), origURL, "")
-		return twinDocToExtract(doc), doc != nil
-	})
-	for _, migrated := range []struct {
-		mode      string
-		adapterID string
-	}{
-		{"spree_solidus_json", "spree-solidus"},
-		{"bigcommerce_sitemap", "bigcommerce-store"},
-		{"vtex_product", "vtex"},
-		{"sap_occ_product", "sap-commerce-occ"},
-		{"oracle_commerce_product", "oracle-commerce"},
-		{"hcl_wcs_product", "hcl-websphere-commerce"},
-		{"lightspeed_ecom_json", "lightspeed-ecom"},
-		{"ecwid_v3_json", "ecwid"},
-		{"big_cartel_json", "big-cartel"},
-		{"medusa_product", "medusa"},
-		{"saleor_graphql", "saleor"},
-		{"prestashop_quickview", "prestashop"},
-	} {
-		pair := migrated
-		extract.RegisterExternalCommerceMode(pair.mode, func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-			return extract.FormatAdapterDSLV2Twin(pair.adapterID, string(rawBytes), origURL)
-		})
-	}
+	extract.RegisterStorePageReaders(
+		func(pageURL, rawHTML, extractorID string) *extract.DeclarativePostFetchResult {
+			return postFetchResultToExtract(ExtractBigCommerceHTML(pageURL, rawHTML, "", extractorID))
+		},
+		func(pageURL, rawHTML, extractorID string) *extract.DeclarativePostFetchResult {
+			return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(pageURL, rawHTML, "", extractorID))
+		},
+	)
 }
 
 func catalogRecordsToMaps(recs []CatalogRecord) []map[string]any {
@@ -129,52 +71,12 @@ func wooListTwinURL(origURL, fetchURL string) string {
 	return fetchURL
 }
 
-// twinDocToExtract converts a catalog twin document into the declarative twin document every commerceMode route
-// returns. It applies the metadata caps the commerce twin path has always applied on the Worker (title 400,
-// description 600, author 240, published time 120 via SanitizePlainMetadataText) and keeps only safe public twin
-// links; DeclarativeTwinMatch.Format then runs the shared declarative sanitizer over the result.
-func twinDocToExtract(doc *TwinFormattedDoc) *extract.DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	out := &extract.DeclarativeFormattedDoc{
-		Title:         extract.SanitizePlainMetadataText(doc.Title, 400),
-		Description:   extract.SanitizePlainMetadataText(doc.Description, 600),
-		Author:        extract.SanitizePlainMetadataText(doc.Author, 240),
-		PublishedTime: extract.SanitizePlainMetadataText(doc.PublishedTime, 120),
-		Markdown:      doc.Markdown,
-		Records:       catalogRecordsToMaps(doc.Records),
-		Total:         doc.Total,
-		Returned:      doc.Returned,
-		Truncated:     doc.Truncated,
-		NextCursor:    doc.NextCursor,
-	}
-	if len(doc.Links) > 0 {
-		links := make([]string, 0, len(doc.Links))
-		for _, l := range doc.Links {
-			if extract.IsSafeDeclarativeTwinURL(strings.TrimSpace(l)) {
-				links = append(links, l)
-			}
-		}
-		out.Links = links
-	}
-	if p := doc.Pagination; p != nil {
-		out.Pagination = &extract.DeclarativePagination{
-			Page:     p.Page,
-			Returned: p.Returned,
-			Limit:    p.Limit,
-			HasMore:  p.HasMore,
-			NextURL:  p.NextURL,
-		}
-	}
-	return out
+// FormatStoreTwin formats a store API answer with a built-in adapter.
+func FormatStoreTwin(adapterID, rawBody, origURL string) *TwinFormattedDoc {
+	return formatStoreTwinWithParams(adapterID, rawBody, origURL, "", nil)
 }
 
-func formatCommerceViaAdapterDSLV2(adapterID, rawBody, origURL string) *TwinFormattedDoc {
-	return formatCommerceViaAdapterDSLV2FetchParams(adapterID, rawBody, origURL, "", nil)
-}
-
-func formatCommerceViaAdapterDSLV2FetchParams(adapterID, rawBody, origURL, fetchURL string, params map[string]string) *TwinFormattedDoc {
+func formatStoreTwinWithParams(adapterID, rawBody, origURL, fetchURL string, params map[string]string) *TwinFormattedDoc {
 	doc, ok := extract.FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fetchURL, params)
 	if !ok || doc == nil {
 		return nil
@@ -397,4 +299,31 @@ func parseJSONLDPriceOffer(off map[string]any) (price *float64, currency *string
 		avail = &t
 	}
 	return price, currency, avail
+}
+
+func containsFoldASCII(haystack, needle string) bool {
+	n := len(needle)
+	if n == 0 {
+		return true
+	}
+	if len(haystack) < n {
+		return false
+	}
+	firstLo := needle[0]
+	if firstLo >= 'A' && firstLo <= 'Z' {
+		firstLo += 'a' - 'A'
+	}
+	firstHi := firstLo - ('a' - 'A')
+	isLetter := firstLo >= 'a' && firstLo <= 'z'
+	limit := len(haystack) - n
+	for i := 0; i <= limit; i++ {
+		b := haystack[i]
+		if b != firstLo && (!isLetter || b != firstHi) {
+			continue
+		}
+		if strings.EqualFold(haystack[i:i+n], needle) {
+			return true
+		}
+	}
+	return false
 }

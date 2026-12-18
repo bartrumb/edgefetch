@@ -12,12 +12,12 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from '
 import { createMemoryOAuthStore } from './support/stores.ts';
 
 test('session cookies are refused on every REST, compatibility and MCP entry point', async (t) => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'ef-wave2a-cookies-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'ef-sample-cookies-'));
   const coord = new LocalAgentHubCoordinator(join(dataDir, 'hub.sqlite'));
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
   const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: search0001 }]);
   const bucket = new NodeFsR2Bucket(join(dataDir, 'r2'));
-  const ownerTok = 'wave2a-cookie-owner-token-0123456789abcd';
+  const ownerTok = 'sample-cookie-owner-token-0123456789abcd';
   t.after(() => {
     coord.close();
     metaDb.close();
@@ -31,7 +31,7 @@ test('session cookies are refused on every REST, compatibility and MCP entry poi
     SEARCH: searchDb,
     ARTIFACTS: bucket,
     CALLER_TOKEN: ownerTok,
-    AGENT_TOKEN: 'wave2a-cookie-agent-token-0123456789abcd',
+    AGENT_TOKEN: 'sample-cookie-agent-token-0123456789abcd',
     SAFE_PUBLIC_FETCH: async () => {
       throw new Error('Cookie-rejected HTTP endpoints must not perform any fetch');
     },
@@ -69,7 +69,7 @@ test('session cookies are refused on every REST, compatibility and MCP entry poi
   }
 
   // MCP tools: interact, map, crawl, search, jobs, agent
-  const mcpSecret = 'wave2a-mcp-cookie-secret-0123456789abcdef';
+  const mcpSecret = 'sample-mcp-cookie-secret-0123456789abcdef';
   for (const [toolName, baseArgs] of [
     ['interact', { url: 'https://example.com/', actions: [{ type: 'click', selector: '#go' }] }],
     ['map', { url: 'https://example.com/' }],

@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -10,166 +9,19 @@ import (
 )
 
 const (
-	secMaxHTMLBytes  = 2 * 1024 * 1024
-	secBGPHEMaxBytes = 1 * 1024 * 1024
-	secMaxJSONBytes  = maxSiteJSONBytes
-	secMaxTextBytes  = 4 * 1024 * 1024
-	secMaxRecords    = 25
+	secMaxTextBytes = 4 * 1024 * 1024
+	secMaxRecords   = 25
 )
 
 var secFinalizeOpts = finalizeDocOpts{MaxRecords: secMaxRecords}
 
-// securityIntelDSLV2HTMLModes maps every Cybersecurity & Threat Intelligence HTML mode migrated to its adapter's
-// `mode: dsl_v2` htmlRoute.
-var securityIntelDSLV2HTMLModes = map[string]string{
-	"cisa_kev_html":          "cisa-kev",
-	"mitre_attack_html":      "mitre-attack",
-	"mitre_cwe_capec_html":   "mitre-cwe-capec",
-	"cve_org_html":           "cve-org",
-	"cisa_advisories_html":   "cisa-advisories-ics",
-	"exploit_db_html":        "exploit-db",
-	"cert_transparency_html": "certificate-transparency",
-	"bgp_he_html":            "bgp-asn",
-}
-
-// registerBuiltinHTMLModesSecurityIntel registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesSecurityIntel() {
-	registerSecurityIntelHTMLModes()
-}
-
-func registerSecurityIntelHTMLModes() {
-	registerDSLV2DispatchHTMLModes(securityIntelDSLV2HTMLModes)
-}
-
-func isSecurityIntelJSONMode(mode string) bool {
-	return IsSecurityIntelJSONMode(mode)
-}
-
-// IsSecurityIntelJSONMode reports whether mode is one of the security intelligence JSON formatters.
-func IsSecurityIntelJSONMode(mode string) bool {
-	switch mode {
-	case "cisa_kev_json",
-		"first_epss_json",
-		"mitre_cwe_json",
-		"cve_org_json",
-		"vendor_csaf_json",
-		"cert_transparency_json",
-		"rdap_bootstrap_json",
-		"rdap_json",
-		"bgp_asn_ripe_json": // runs the bgp-asn adapter's dslV2 route
-		return true
-	default:
-		return false
+// formatMitreAttackBundle formats a MITRE ATT&CK STIX bundle, or the part of it that fits in secMaxTextBytes.
+func formatMitreAttackBundle(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(body) > secMaxTextBytes {
+		body = truncateUTF8SafeFullDocGo(body, secMaxTextBytes)
 	}
-}
-
-func isSecurityIntelTextMode(mode string) bool {
-	return IsSecurityIntelTextMode(mode)
-}
-
-// IsSecurityIntelTextMode reports whether mode is one of the security intelligence text/CSV/STIX/RSS formatters.
-func IsSecurityIntelTextMode(mode string) bool {
-	switch mode {
-	case "cisa_kev_csv",
-		"mitre_attack_stix_bundle",
-		"cisa_advisories_rss",
-		"security_txt_text",
-		"exploit_db_csv",
-		"exploit_db_rss":
-		return true
-	default:
-		return false
-	}
-}
-
-func formatSecurityIntelJSON(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return FormatSecurityIntelJSONDoc(mode, raw, params, origURL)
-}
-
-// FormatSecurityIntelJSONDoc formats a security intelligence JSON payload into DeclarativeFormattedDoc.
-func FormatSecurityIntelJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsSecurityIntelJSONMode(mode) || len(raw) == 0 || len(raw) > secMaxJSONBytes {
-		return nil, false
-	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return nil, false
-	}
-	if mode == "bgp_asn_ripe_json" {
-		// Migrated to the bgp-asn adapter's dslV2 spec. The mode name stays so packs and
-		// manifests that still say `uses: legacy/bgp_asn_ripe_json` (the frozen pack baseline) keep validating.
-		return formatAdapterDSLV2CompanionJSON("bgp-asn", trimmed, origURL)
-	}
-	// These modes run their adapters' dslV2 twin routes (the names stay compiled in for
-	// packs and manifests that still say `uses: legacy/<mode>`).
-	switch mode {
-	case "cisa_kev_json":
-		return formatAdapterDSLV2CompanionJSON("cisa-kev", trimmed, origURL)
-	case "first_epss_json":
-		return formatAdapterDSLV2CompanionJSON("first-epss", trimmed, origURL)
-	case "cert_transparency_json":
-		return formatAdapterDSLV2CompanionJSON("certificate-transparency", trimmed, origURL)
-	case "mitre_cwe_json":
-		// Migrated to the mitre-cwe-capec adapter's dslV2 spec (variants + pagination.returnedVar).
-		return formatAdapterDSLV2CompanionJSON("mitre-cwe-capec", trimmed, origURL)
-	case "vendor_csaf_json":
-		// developer/vendor-csaf is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
-		return formatAdapterDSLV2CompanionJSON("vendor-csaf", trimmed, origURL)
-	case "cve_org_json":
-		// cve-org's cveawg.mitre.org /api/cve/{cveId} route runs its pure-data dslV2 spec.
-		return formatAdapterDSLV2CompanionJSON("cve-org", trimmed, origURL)
-	case "rdap_bootstrap_json":
-		// developer/rdap routes[0] formats data.iana.org /rdap/*.json bootstrap registries via tupleRows.
-		return formatAdapterDSLV2HostRouteJSON("rdap", "data.iana.org", trimmed, origURL)
-	case "rdap_json":
-		// developer/rdap routes[1..2] inherit the top-level RFC 9083 RDAP object dslV2 spec.
-		return formatAdapterDSLV2PickRouteJSON("rdap", func(r *DeclarativeRouteSpec) bool {
-			return len(r.Match.ExcludeHosts) > 0
-		}, trimmed, origURL, params)
-	}
-	return nil, false
-}
-
-func formatSecurityIntelText(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return FormatSecurityIntelTextDoc(mode, rawBody, params, origURL)
-}
-
-// FormatSecurityIntelTextDoc formats a security intelligence text/CSV/STIX/RSS payload into DeclarativeFormattedDoc.
-func FormatSecurityIntelTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsSecurityIntelTextMode(mode) || len(rawBody) == 0 {
-		return nil, false
-	}
-	switch mode {
-	case "cisa_kev_csv":
-		// Migrated to the cisa-kev adapter's dslV2 spec (line readers). The mode name
-		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
-		// cisa-kev has two dslV2 routes (JSON feed and CSV), so pick the CSV one by path.
-		return formatAdapterDSLV2CompanionText("cisa-kev", "/sites/default/files/csv/known_exploited_vulnerabilities.csv", rawBody, origURL)
-	case "security_txt_text":
-		return formatAdapterDSLV2CompanionText("security-txt", "", rawBody, origURL)
-	case "exploit_db_csv":
-		return formatAdapterDSLV2CompanionText("exploit-db", "", rawBody, origURL)
-	case "cisa_advisories_rss":
-		// Migrated to the adapters' RSS dslV2 routes (findAll for the CVE list).
-		return formatAdapterDSLV2XMLRoute("cisa-advisories-ics", []byte(rawBody), origURL)
-	case "exploit_db_rss":
-		return formatAdapterDSLV2XMLRoute("exploit-db", []byte(rawBody), origURL)
-	}
-	if len(rawBody) > secMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, secMaxTextBytes)
-	}
-	rawBody = strings.TrimPrefix(rawBody, "\xEF\xBB\xBF")
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "mitre_attack_stix_bundle":
-		doc, handled = secFormatMitreAttackSTIXBundle(rawBody, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return commonFinalizeDoc(doc, secFinalizeOpts), true
+	doc, ok := secFormatMitreAttackSTIXBundle(strings.TrimPrefix(body, "\ufeff"), pageURL)
+	return finishFormattedDoc(doc, ok, secFinalizeOpts)
 }
 
 func secIntPtr(n int) *int    { return &n }

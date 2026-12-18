@@ -15,12 +15,8 @@ import (
 
 // ── Pure-Data v1 (`DeclarativeRouteSpec` / `DeclarativeHTMLRouteSpec`) -> `dsl.Spec` (`dsl: 2`) Translator ──
 
-func isPureDataTwinExtract(e DeclarativeExtractSpec) bool {
-	return e.CommerceMode == "" && e.JSONMode == "" && e.TextMode == "" && !e.IcimsPortal
-}
-
 func isPureDataTwinRoute(r DeclarativeRouteSpec) bool {
-	return r.Uses == "" && r.DSLV2 == nil && isPureDataTwinExtract(r.Extract)
+	return r.Uses == "" && r.DSLV2 == nil
 }
 
 func isPureDataHTMLRoute(hr DeclarativeHTMLRouteSpec) bool {
@@ -29,9 +25,6 @@ func isPureDataHTMLRoute(hr DeclarativeHTMLRouteSpec) bool {
 	}
 	switch hr.Mode {
 	case "dom", "embedded_json", "xml_items_table", "markdown_clean":
-		if hr.Extract != nil && !isPureDataTwinExtract(*hr.Extract) {
-			return false
-		}
 		return true
 	default:
 		return false
@@ -225,8 +218,7 @@ func convertV1TwinExtractToDSL2(twinKind string, ext DeclarativeExtractSpec) dsl
 			Source: dsl.SourceSpec{
 				Kind: "text",
 				Text: &dsl.TextSourceSpec{
-					Mode:      "plain",
-					PathParam: ext.PathParam,
+					Mode: "plain",
 				},
 			},
 			Emit: dsl.EmitSpec{

@@ -2,7 +2,6 @@ package extract
 
 import (
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 )
@@ -65,6 +64,3 @@ func appendCommunityLink(links *[]string, seen map[string]bool, raw string, base
 		*links = append(*links, resolved)
 	}
 }
-
-// Keep unused-warning clean if sort is needed in helpers.
-var _ = sort.Slice

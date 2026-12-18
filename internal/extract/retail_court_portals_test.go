@@ -110,16 +110,7 @@ func TestUpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	}
 }
 
-func TestUpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
-	modes := []string{
-		"ncaa_espn_html",
-	}
-	for _, m := range modes {
-		if getExternalHTMLModeLazy(m) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing mode %q", m)
-		}
-	}
-
+func TestUpgradedHTMLExtractors(t *testing.T) {
 	// FINRA BrokerCheck HTML route migrated to pure-data dsl:2 (mode: dsl_v2)
 	finraRaw, errFinra := os.ReadFile(resolveManifestPath("finra-brokercheck"))
 	if errFinra != nil {
@@ -171,7 +162,7 @@ func TestUpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 	espnBoard := `<!doctype html><html><head><title>NFL Scoreboard - ESPN</title></head><body><h1>NFL Scoreboard</h1><script>window['__espnfitt__']={"page":{"content":{"scoreboard":{"evts":[` + strings.Join(evts, ",") + `]}}}};` + `</script></body></html>`
 	resBoard := ApplyAdapterDSLV2HTML("ncaa-espn", espnBoard, "https://www.espn.com/nfl/scoreboard")
 	if resBoard == nil {
-		t.Fatalf("ncaa_espn_html failed on __espnfitt__ scoreboard")
+		t.Fatalf("ncaa-espn failed on __espnfitt__ scoreboard")
 	}
 	if len(resBoard.Records) != 28 || *resBoard.Total != 28 {
 		t.Fatalf("espn scoreboard: %d of %v games", len(resBoard.Records), resBoard.Total)
@@ -220,15 +211,11 @@ func TestUpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 }
 
 func TestUpgradedJSONFormattersAndNegatives(t *testing.T) {
-	if !IsFinraESPNJSONMode("finra_brokercheck_json") || !IsFinraESPNJSONMode("ncaa_espn_json") || IsFinraESPNJSONMode("unknown") {
-		t.Fatalf("IsFinraESPNJSONMode predicate mismatch")
-	}
-
 	// 1. FINRA individual + firm detail (stringified _source.content) + search list
 	finraInd := `{"hits":{"total":1,"hits":[{"_source":{"content":"{\"basicInformation\":{\"individualId\":810315,\"firstName\":\"Jane\",\"lastName\":\"Advisor\",\"bcScope\":\"Active\",\"iaScope\":\"Active\",\"daysInIndustry\":4200},\"currentEmployments\":[{\"firmId\":79,\"firmName\":\"Summit Wealth Advisors LLC\"}],\"disclosureFlag\":\"N\",\"examsCount\":3,\"registeredStates\":[{\"state\":\"CA\"},{\"state\":\"NY\"}]}"}}]}}`
-	rawInd, okInd := FormatFinraESPNJSONMode("finra_brokercheck_json", []byte(finraInd), map[string]string{"crd": "810315"}, "https://brokercheck.finra.org/individual/summary/810315")
+	rawInd, okInd := formatTwinJSON("finra-brokercheck", []byte(finraInd), map[string]string{"crd": "810315"}, "https://brokercheck.finra.org/individual/summary/810315")
 	if !okInd {
-		t.Fatalf("finra_brokercheck_json individual failed")
+		t.Fatalf("finra-brokercheck individual failed")
 	}
 	docInd := upgradedDecodeDoc(t, rawInd)
 	if docInd.Title != "Jane Advisor" || !strings.Contains(docInd.Markdown, "Summit Wealth Advisors LLC") || docInd.Records[0]["crd"] != "810315" {
@@ -236,16 +223,16 @@ func TestUpgradedJSONFormattersAndNegatives(t *testing.T) {
 	}
 
 	finraFirm := `{"hits":{"total":1,"hits":[{"_source":{"content":"{\"basicInformation\":{\"firmId\":79,\"firmName\":\"J.P. MORGAN SECURITIES LLC\",\"bcScope\":\"Active\",\"iaScope\":\"Active\",\"firmStatus\":\"Active\",\"bdSECNumber\":\"8-35008\",\"formedState\":\"DE\",\"districtName\":\"New York\"},\"disclosures\":[]}"}}]}}`
-	rawFirm, okFirm := FormatFinraESPNJSONMode("finra_brokercheck_json", []byte(finraFirm), map[string]string{"crd": "79"}, "https://brokercheck.finra.org/firm/summary/79")
+	rawFirm, okFirm := formatTwinJSON("finra-brokercheck", []byte(finraFirm), map[string]string{"crd": "79"}, "https://brokercheck.finra.org/firm/summary/79")
 	if !okFirm || !strings.Contains(rawFirm, "J.P. MORGAN SECURITIES LLC") || !strings.Contains(rawFirm, "8-35008") {
-		t.Fatalf("finra_brokercheck_json firm failed: ok=%v raw=%s", okFirm, rawFirm)
+		t.Fatalf("finra-brokercheck firm failed: ok=%v raw=%s", okFirm, rawFirm)
 	}
 
 	// 2. ESPN Core API JSON
 	espnCore := `{"$ref":"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl","id":"28","name":"National Football League","displayName":"National Football League","abbreviation":"NFL","slug":"nfl","season":{"year":2026,"displayName":"2026"}}`
-	rawCore, okCore := FormatFinraESPNJSONMode("ncaa_espn_json", []byte(espnCore), nil, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl")
+	rawCore, okCore := formatTwinJSON("ncaa-espn", []byte(espnCore), nil, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl")
 	if !okCore || !strings.Contains(rawCore, "National Football League") || !strings.Contains(rawCore, "NFL") {
-		t.Fatalf("ncaa_espn_json core league failed: ok=%v raw=%s", okCore, rawCore)
+		t.Fatalf("ncaa-espn core league failed: ok=%v raw=%s", okCore, rawCore)
 	}
 
 	// Negative JSON rejection
@@ -253,12 +240,12 @@ func TestUpgradedJSONFormattersAndNegatives(t *testing.T) {
 		mode string
 		body string
 	}{
-		{"finra_brokercheck_json", `{"hits":{"total":0,"hits":[]}}`},
-		{"finra_brokercheck_json", `{"message":"Forbidden"}`},
-		{"ncaa_espn_json", `{"error":{"code":404,"message":"Not found"}}`},
-		{"ncaa_espn_json", `{"events":[]}`},
+		{"finra-brokercheck", `{"hits":{"total":0,"hits":[]}}`},
+		{"finra-brokercheck", `{"message":"Forbidden"}`},
+		{"ncaa-espn", `{"error":{"code":404,"message":"Not found"}}`},
+		{"ncaa-espn", `{"events":[]}`},
 	} {
-		if _, ok := FormatFinraESPNJSONMode(neg.mode, []byte(neg.body), nil, "https://example.org/"); ok {
+		if _, ok := formatTwinJSON(neg.mode, []byte(neg.body), nil, "https://example.org/"); ok {
 			t.Fatalf("%s unexpectedly accepted negative JSON %s", neg.mode, neg.body)
 		}
 	}

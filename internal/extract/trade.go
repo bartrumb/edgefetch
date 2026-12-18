@@ -1,15 +1,12 @@
 package extract
 
 import (
-	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
 )
 
 const (
-	tradeMaxHTMLBytes   = 2 * 1024 * 1024
-	tradeMaxJSONBytes   = maxSiteJSONBytes
 	tradeMaxTextBytes   = 4 * 1024 * 1024
 	tradeMaxRecords     = 25
 	tradeMaxOFACRecords = 25
@@ -17,84 +14,13 @@ const (
 
 var tradeFinalizeOpts = finalizeDocOpts{MaxRecords: tradeMaxRecords}
 
-// tradeDSLV2HTMLModes maps every Trade, Tariffs & Sanctions HTML mode migrated to its adapter's `mode: dsl_v2`
-// htmlRoute.
-var tradeDSLV2HTMLModes = map[string]string{
-	"usitc_hts_html":               "usitc-hts",
-	"cbp_cross_html":               "cbp-cross-rulings",
-	"census_foreign_trade_html":    "census-foreign-trade",
-	"ustr_301_html":                "ustr-301",
-	"trade_gov_csl_html":           "trade-gov-csl",
-	"ofac_html":                    "ofac-sdn",
-	"bis_entity_list_html":         "bis-entity-list",
-	"import_alerts_fda_aphis_html": "import-alerts-aphis-fda",
-}
-
-func registerBuiltinHTMLModesTrade() {
-	registerDSLV2DispatchHTMLModes(tradeDSLV2HTMLModes)
-}
-
-// IsTradeJSONMode reports whether mode is handled by trade and sanctions JSON formatters.
-func IsTradeJSONMode(mode string) bool {
-	switch mode {
-	case "usitc_hts_json",
-		"cbp_cross_json",
-		"trade_gov_csl_json":
-		return true
-	default:
-		return false
+// formatOFACSanctions formats the OFAC sanctions list, or the part of it that fits in tradeMaxTextBytes.
+func formatOFACSanctions(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(body) > tradeMaxTextBytes {
+		body = truncateUTF8SafeFullDocGo(body, tradeMaxTextBytes)
 	}
-}
-
-// IsTradeTextMode reports whether mode is handled by trade and sanctions XML/text formatters.
-func IsTradeTextMode(mode string) bool {
-	return mode == "ofac_sdn_xml"
-}
-
-// FormatTradeJSONDoc formats a trade and sanctions JSON twin payload into DeclarativeFormattedDoc.
-func FormatTradeJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsTradeJSONMode(mode) || len(raw) == 0 || len(raw) > tradeMaxJSONBytes {
-		return nil, false
-	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return nil, false
-	}
-	switch mode {
-	case "usitc_hts_json":
-		// Migrated to the usitc-hts adapter's shared dslV2 spec. The mode name stays so packs and manifests that
-		// still say `uses: legacy/usitc_hts_json` keep validating.
-		return formatAdapterDSLV2CompanionJSON("usitc-hts", trimmed, origURL)
-	case "cbp_cross_json":
-		// public-records/cbp-cross-rulings twin route is pure-data dslV2.
-		return formatAdapterDSLV2CompanionJSON("cbp-cross-rulings", trimmed, origURL)
-	case "trade_gov_csl_json":
-		// public-records/trade-gov-csl twin route is pure-data dslV2.
-		return formatAdapterDSLV2CompanionJSON("trade-gov-csl", trimmed, origURL)
-	default:
-		return nil, false
-	}
-}
-
-// FormatTradeTextDoc formats a trade and sanctions XML/text twin payload (`ofac_sdn_xml`).
-func FormatTradeTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsTradeTextMode(mode) || len(rawBody) == 0 {
-		return nil, false
-	}
-	if len(rawBody) > tradeMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, tradeMaxTextBytes)
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "ofac_sdn_xml":
-		doc, handled = tradeFormatOFACSDNXML(rawBody, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return commonFinalizeDoc(doc, tradeFinalizeOpts), true
+	doc, ok := tradeFormatOFACSDNXML(body, pageURL)
+	return finishFormattedDoc(doc, ok, tradeFinalizeOpts)
 }
 
 func tradeIntPtr(n int) *int    { return &n }

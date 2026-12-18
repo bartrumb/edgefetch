@@ -41,6 +41,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`agent` runs the same code on both hubs.** The self-hosted hub now reads several pages at once, uses the `threadId` of an
   earlier run, shows the model the parts of a page that matter for the question, ends with an answer when a run reaches
   its limits, and sends the same progress events. It keeps no pages of private runs.
+- **Adapter files describe a site with rules, not with names of built-in Go code.** `jsonMode`, `textMode`, `commerceMode`,
+  `icimsPortal` and `pathParam` under `extract` are gone; a file of your own that has one is refused with the field's name.
 - **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
   `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the
   result. A crawl now starts from the sitemap, follows `excludePaths`, `allowExternalLinks`, `sitemap` and `delay`, and

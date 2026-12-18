@@ -19,8 +19,7 @@ var (
 // changelog-roadmap-pack (Canny, Productboard, Headway, Beamer, LaunchNotes)
 // -----------------------------------------------------------------------------
 
-func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
-	rawHTML := string(rawBytes)
+func formatChangelogBeamerHTML(rawHTML, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
 	if len(rawHTML) > statusCMSMaxHTMLBytes {
 		rawHTML = rawHTML[:statusCMSMaxHTMLBytes]
 	}
@@ -140,7 +139,3 @@ func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(fr
 	}
 	return docOut, true
 }
-
-// -----------------------------------------------------------------------------
-// hubspot-cms (HubSpot CMS HTML; HubDB JSON twins migrated to pure-data dslV2)
-// -----------------------------------------------------------------------------

@@ -171,25 +171,22 @@ func TestLawManifestsPoliciesAndRoutes(t *testing.T) {
 }
 
 func TestLawJSONExtractorsAndNegatives(t *testing.T) {
-	if !IsLawJSONMode("congress_gov_json") || !IsLawJSONMode("ecfr_api_json") || IsLawJSONMode("unknown_json") {
-		t.Fatalf("IsLawJSONMode mismatch")
-	}
 
-	mustDecode := func(mode, raw, origURL string) DeclarativeFormattedDoc {
+	mustDecode := func(ref, raw, origURL string) DeclarativeFormattedDoc {
 		t.Helper()
-		outStr, ok := FormatLawJSONMode(mode, []byte(raw), nil, origURL)
+		outStr, ok := formatTwinJSON(ref, []byte(raw), nil, origURL)
 		if !ok || outStr == "" {
-			t.Fatalf("%s failed on %s", mode, origURL)
+			t.Fatalf("%s failed on %s", ref, origURL)
 		}
 		var doc DeclarativeFormattedDoc
 		if err := json.Unmarshal([]byte(outStr), &doc); err != nil {
-			t.Fatalf("%s invalid JSON output: %v", mode, err)
+			t.Fatalf("%s invalid JSON output: %v", ref, err)
 		}
 		return doc
 	}
 
 	// Congress.gov single bill + 30-item truncation
-	billDoc := mustDecode("congress_gov_json", `{"bill":{"congress":118,"type":"HR","number":"815","title":"Making emergency supplemental appropriations","originChamber":"House","introducedDate":"2023-02-02","updateDate":"2024-04-24","legislationUrl":"https://www.congress.gov/bill/118th-congress/house-bill/815","policyArea":{"name":"International Affairs"},"sponsors":[{"fullName":"Rep. Rogers, Harold [R-KY-5]"}],"latestAction":{"actionDate":"2024-04-24","text":"Became Public Law No: 118-50."},"laws":[{"type":"Public Law","number":"118-50"}]}}`, "https://api.congress.gov/v3/bill/118/hr/815?format=json")
+	billDoc := mustDecode("congress-gov", `{"bill":{"congress":118,"type":"HR","number":"815","title":"Making emergency supplemental appropriations","originChamber":"House","introducedDate":"2023-02-02","updateDate":"2024-04-24","legislationUrl":"https://www.congress.gov/bill/118th-congress/house-bill/815","policyArea":{"name":"International Affairs"},"sponsors":[{"fullName":"Rep. Rogers, Harold [R-KY-5]"}],"latestAction":{"actionDate":"2024-04-24","text":"Became Public Law No: 118-50."},"laws":[{"type":"Public Law","number":"118-50"}]}}`, "https://api.congress.gov/v3/bill/118/hr/815?format=json")
 	if !strings.Contains(billDoc.Markdown, "HR 815") || !strings.Contains(billDoc.Markdown, "118-50") {
 		t.Fatalf("unexpected congress bill markdown: %s", billDoc.Markdown)
 	}
@@ -197,18 +194,18 @@ func TestLawJSONExtractorsAndNegatives(t *testing.T) {
 	for i := 1; i <= 30; i++ {
 		billsItems = append(billsItems, fmt.Sprintf(`{"congress":118,"type":"HR","number":"%d","title":"Bill %d","updateDate":"2024-01-15"}`, i, i))
 	}
-	billsList := mustDecode("congress_gov_json", `{"bills":[`+strings.Join(billsItems, ",")+`],"pagination":{"count":30}}`, "https://api.congress.gov/v3/bill/118")
+	billsList := mustDecode("congress-gov", `{"bills":[`+strings.Join(billsItems, ",")+`],"pagination":{"count":30}}`, "https://api.congress.gov/v3/bill/118")
 	if len(billsList.Records) != 25 || billsList.Truncated == nil || !*billsList.Truncated || billsList.NextCursor == "" {
 		t.Fatalf("expected 25 capped congress bills, got len=%d trunc=%v", len(billsList.Records), billsList.Truncated)
 	}
 
-	regDoc := mustDecode("regulations_gov_json", `{"data":{"id":"FTC-2023-0007-0001","type":"documents","links":{"self":"https://api.regulations.gov/v4/documents/FTC-2023-0007-0001"},"attributes":{"title":"Non-Compete Clause Rule","docketId":"FTC-2023-0007","documentType":"Proposed Rule","agencyId":"FTC","postedDate":"2023-01-19T05:00:00Z","openForComment":false,"frDocNum":"2023-00414","fileFormats":[{"fileUrl":"https://downloads.regulations.gov/FTC-2023-0007-0001/content.pdf","format":"pdf"}]}}}`, "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001")
+	regDoc := mustDecode("regulations-gov", `{"data":{"id":"FTC-2023-0007-0001","type":"documents","links":{"self":"https://api.regulations.gov/v4/documents/FTC-2023-0007-0001"},"attributes":{"title":"Non-Compete Clause Rule","docketId":"FTC-2023-0007","documentType":"Proposed Rule","agencyId":"FTC","postedDate":"2023-01-19T05:00:00Z","openForComment":false,"frDocNum":"2023-00414","fileFormats":[{"fileUrl":"https://downloads.regulations.gov/FTC-2023-0007-0001/content.pdf","format":"pdf"}]}}}`, "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001")
 	if !strings.Contains(regDoc.Markdown, "Non-Compete Clause Rule") || !strings.Contains(regDoc.Markdown, "FTC-2023-0007") {
 		t.Fatalf("unexpected regulations markdown: %s", regDoc.Markdown)
 	}
 
 	// CourtListener court + paginated list
-	clCourt := mustDecode("courtlistener_v4_json", `{"id":"scotus","short_name":"Supreme Court","full_name":"Supreme Court of the United States","citation_string":"U.S.","jurisdiction":"F","url":"https://www.supremecourt.gov/","start_date":"1789-09-24"}`, "https://www.courtlistener.com/api/rest/v4/courts/scotus/")
+	clCourt := mustDecode("courtlistener", `{"id":"scotus","short_name":"Supreme Court","full_name":"Supreme Court of the United States","citation_string":"U.S.","jurisdiction":"F","url":"https://www.supremecourt.gov/","start_date":"1789-09-24"}`, "https://www.courtlistener.com/api/rest/v4/courts/scotus/")
 	if !strings.Contains(clCourt.Markdown, "Supreme Court of the United States") || clCourt.Records[0]["citationString"] != "U.S." {
 		t.Fatalf("unexpected courtlistener court doc: %+v", clCourt)
 	}
@@ -218,21 +215,21 @@ func TestLawJSONExtractorsAndNegatives(t *testing.T) {
 	for i := 1; i <= 30; i++ {
 		titleItems = append(titleItems, fmt.Sprintf(`{"number":%d,"name":"Title %d","latest_amended_on":"2025-01-01","up_to_date_as_of":"2025-01-15","reserved":false}`, i, i))
 	}
-	ecfrTitles := mustDecode("ecfr_api_json", `{"titles":[`+strings.Join(titleItems, ",")+`]}`, "https://www.ecfr.gov/api/versioner/v1/titles.json")
+	ecfrTitles := mustDecode("ecfr", `{"titles":[`+strings.Join(titleItems, ",")+`]}`, "https://www.ecfr.gov/api/versioner/v1/titles.json")
 	if len(ecfrTitles.Records) != 25 || ecfrTitles.Total == nil || *ecfrTitles.Total != 30 {
 		t.Fatalf("expected 25/30 eCFR titles, got %d", len(ecfrTitles.Records))
 	}
-	ecfrSearch := mustDecode("ecfr_api_json", `{"results":[{"starts_on":"2025-01-01","type":"Section","hierarchy":{"title":"16","part":"1512","section":"1512.18"},"headings":{"section":"Tests and test procedures"},"full_text_excerpt":"<strong>Bicycle</strong> braking <script>alert(1)</script> requirements."}],"meta":{"total_count":1,"description":"bicycle"}}`, "https://www.ecfr.gov/api/search/v1/results?query=bicycle")
+	ecfrSearch := mustDecode("ecfr", `{"results":[{"starts_on":"2025-01-01","type":"Section","hierarchy":{"title":"16","part":"1512","section":"1512.18"},"headings":{"section":"Tests and test procedures"},"full_text_excerpt":"<strong>Bicycle</strong> braking <script>alert(1)</script> requirements."}],"meta":{"total_count":1,"description":"bicycle"}}`, "https://www.ecfr.gov/api/search/v1/results?query=bicycle")
 	if !strings.Contains(ecfrSearch.Markdown, "16 CFR 1512.18") || strings.Contains(ecfrSearch.Markdown, "<script>") {
 		t.Fatalf("unexpected ecfr search markdown: %s", ecfrSearch.Markdown)
 	}
 
 	// State Legislatures (Open States v3 + LegiScan)
-	osBill := mustDecode("state_legislatures_json", `{"id":"ocd-bill/1","session":"89","jurisdiction":{"name":"Texas"},"identifier":"HB 1","title":"General Appropriations Bill","subject":["Budget"],"updated_at":"2025-02-01T12:00:00Z","openstates_url":"https://openstates.org/tx/bills/89/HB%201/"}`, "https://v3.openstates.org/bills/tx/89/HB%201")
+	osBill := mustDecode("state-legislatures", `{"id":"ocd-bill/1","session":"89","jurisdiction":{"name":"Texas"},"identifier":"HB 1","title":"General Appropriations Bill","subject":["Budget"],"updated_at":"2025-02-01T12:00:00Z","openstates_url":"https://openstates.org/tx/bills/89/HB%201/"}`, "https://v3.openstates.org/bills/tx/89/HB%201")
 	if !strings.Contains(osBill.Markdown, "HB 1") || !strings.Contains(osBill.Markdown, "Texas") {
 		t.Fatalf("unexpected openstates markdown: %s", osBill.Markdown)
 	}
-	lsBill := mustDecode("state_legislatures_json", `{"status":"OK","bill":{"bill_id":1167968,"bill_number":"HB1","state":"TX","title":"Relating to state finance","status_date":"2025-03-10","url":"https://legiscan.com/TX/bill/HB1/2025","sponsors":[{"name":"Jane Doe"}]}}`, "https://api.legiscan.com/?op=getBill&id=1167968")
+	lsBill := mustDecode("state-legislatures", `{"status":"OK","bill":{"bill_id":1167968,"bill_number":"HB1","state":"TX","title":"Relating to state finance","status_date":"2025-03-10","url":"https://legiscan.com/TX/bill/HB1/2025","sponsors":[{"name":"Jane Doe"}]}}`, "https://api.legiscan.com/?op=getBill&id=1167968")
 	if !strings.Contains(lsBill.Markdown, "HB1") || !strings.Contains(lsBill.Markdown, "Relating to state finance") {
 		t.Fatalf("unexpected legiscan markdown: %s", lsBill.Markdown)
 	}
@@ -241,64 +238,61 @@ func TestLawJSONExtractorsAndNegatives(t *testing.T) {
 
 	// Negative JSON error payloads MUST return ("", false)
 	negatives := []struct {
-		mode string
+		ref  string
 		body string
 		url  string
 	}{
-		{"congress_gov_json", `{"error":{"code":"API_KEY_MISSING","message":"No api_key was supplied"}}`, "https://api.congress.gov/v3/bill/118/hr/815"},
-		{"regulations_gov_json", `{"errors":[{"status":"404","title":"Not Found"}]}`, "https://api.regulations.gov/v4/documents/BAD"},
-		{"courtlistener_v4_json", `{"detail":"Authentication credentials were not provided."}`, "https://www.courtlistener.com/api/rest/v4/clusters/108713/"},
-		{"ecfr_api_json", `{"error":"Not Found"}`, "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-99.json"},
-		{"state_legislatures_json", `{"status":"ERROR","alert":{"message":"Invalid API key"}}`, "https://api.legiscan.com/?op=getBill&id=1"},
-		{"state_legislatures_json", `{"detail":"Must provide API Key as ?apikey or X-API-KEY"}`, "https://v3.openstates.org/jurisdictions"},
+		{"congress-gov", `{"error":{"code":"API_KEY_MISSING","message":"No api_key was supplied"}}`, "https://api.congress.gov/v3/bill/118/hr/815"},
+		{"regulations-gov", `{"errors":[{"status":"404","title":"Not Found"}]}`, "https://api.regulations.gov/v4/documents/BAD"},
+		{"courtlistener", `{"detail":"Authentication credentials were not provided."}`, "https://www.courtlistener.com/api/rest/v4/clusters/108713/"},
+		{"ecfr", `{"error":"Not Found"}`, "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-99.json"},
+		{"state-legislatures", `{"status":"ERROR","alert":{"message":"Invalid API key"}}`, "https://api.legiscan.com/?op=getBill&id=1"},
+		{"state-legislatures", `{"detail":"Must provide API Key as ?apikey or X-API-KEY"}`, "https://v3.openstates.org/jurisdictions"},
 	}
 	for _, tc := range negatives {
-		if got, ok := FormatLawJSONMode(tc.mode, []byte(tc.body), nil, tc.url); ok || got != "" {
-			t.Fatalf("%s expected error payload rejection, got ok=%v out=%s", tc.mode, ok, got)
+		if got, ok := formatTwinJSON(tc.ref, []byte(tc.body), nil, tc.url); ok || got != "" {
+			t.Fatalf("%s expected error payload rejection, got ok=%v out=%s", tc.ref, ok, got)
 		}
 	}
 }
 
 func TestLawHTMLExtractorsAndNegatives(t *testing.T) {
-	if !IsLawHTMLMode("supremecourt_html") || !IsLawHTMLMode("uscode_house_html") || IsLawHTMLMode("unknown_html") {
-		t.Fatalf("IsLawHTMLMode mismatch")
-	}
 
-	mustHTML := func(mode, rawHTML, baseURL string) DeclarativePostFetchResult {
+	mustHTML := func(ref, rawHTML, baseURL string) DeclarativePostFetchResult {
 		t.Helper()
-		outStr, ok := RunLawHTMLMode(mode, rawHTML, baseURL)
+		outStr, ok := readPageJSON(ref, rawHTML, baseURL)
 		if !ok || outStr == "" {
-			t.Fatalf("%s failed on %s", mode, baseURL)
+			t.Fatalf("%s failed on %s", ref, baseURL)
 		}
 		var res DeclarativePostFetchResult
 		if err := json.Unmarshal([]byte(outStr), &res); err != nil {
-			t.Fatalf("%s invalid JSON output: %v", mode, err)
+			t.Fatalf("%s invalid JSON output: %v", ref, err)
 		}
 		return res
 	}
 
 	// Supreme Court Docket + Slip Opinions + Orders
 	docketHTML := `<!doctype html><html><head><title>Docket for 23-939</title><meta name="Term" content="2024"><meta name="CaseNumber" content="23-939"><meta name="Petitioner" content="Smith"><meta name="Respondent" content="United States"><meta name="Docketed" content="February 28, 2024"></head><body><table id="docketinfo"><tr><td>Lower Ct:</td><td>United States Court of Appeals for the Ninth Circuit</td></tr></table><div id="proceedings"><table class="ProceedingItem"><tr><td class="ProceedingDate">Feb 28 2024</td><td>Petition for a writ of certiorari filed. <span class="documentlinks"><a class="documentanchor" href="https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf">Petition</a></span></td></tr></table></div></body></html>`
-	docketRes := mustHTML("supremecourt_html", docketHTML, "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html")
+	docketRes := mustHTML("supremecourt-gov", docketHTML, "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html")
 	if docketRes.ExtractorID != "supremecourt-gov" || !strings.Contains(docketRes.Markdown, "Smith v. United States") || !strings.Contains(docketRes.Markdown, "23-939") {
 		t.Fatalf("unexpected supremecourt docket output: %+v", docketRes)
 	}
 
 	slipHTML := `<!doctype html><html><body><div id="pagetitle"><h3>Opinions of the Court - 2024</h3></div><table class="table table-bordered"><tr><th>R-</th><th>Date</th><th>Docket</th><th>Name</th><th>J.</th><th>Citation</th></tr><tr><td>1</td><td>11/04/24</td><td>23-939</td><td><a href="/opinions/24pdf/23-939.pdf">Smith v. United States</a></td><td>K</td><td>604 U.S. ___</td></tr></table></body></html>`
-	slipRes := mustHTML("supremecourt_html", slipHTML, "https://www.supremecourt.gov/opinions/slipopinion/24")
+	slipRes := mustHTML("supremecourt-gov", slipHTML, "https://www.supremecourt.gov/opinions/slipopinion/24")
 	if !strings.Contains(slipRes.Markdown, "Smith v. United States") || !strings.Contains(slipRes.Markdown, "604 U.S.") {
 		t.Fatalf("unexpected supremecourt slip opinion output: %+v", slipRes)
 	}
 
 	ordersHTML := `<!doctype html><html><body><div id="pagetitle"><h3>Orders of the Court - Term Year 2024</h3></div><div class="card-body"><div class="column2"><div><a href="/orders/courtorders/110424zor.pdf">11/04/2024 Order List</a></div></div></div></body></html>`
-	ordersRes := mustHTML("supremecourt_html", ordersHTML, "https://www.supremecourt.gov/orders/ordersofthecourt/24")
+	ordersRes := mustHTML("supremecourt-gov", ordersHTML, "https://www.supremecourt.gov/orders/ordersofthecourt/24")
 	if !strings.Contains(ordersRes.Markdown, "Order List") {
 		t.Fatalf("unexpected supremecourt orders output: %+v", ordersRes)
 	}
 
 	// US Code section + browse
 	uscHTML := `<!doctype html><html><head><title>17 USC 107</title></head><body><div class="contextHeadline">17 U.S.C. 107 - Limitations on exclusive rights: Fair use</div><div class="lawsInEffect">Text contains those laws in effect through Public Law 119-142 (November 10, 2026).</div><div class="titleExpcite">TITLE 17—COPYRIGHTS</div><div class="statutory-body-container"><p class="statutory-body">Notwithstanding the provisions of sections 106 and 106A, the fair use of a copyrighted work is not an infringement of copyright.</p></div><p class="source-credit">(Pub. L. 94-553, title I, § 101, Oct. 19, 1976, 90 Stat. 2546.)</p></body></html>`
-	uscRes := mustHTML("uscode_house_html", uscHTML, "https://uscode.house.gov/us/usc/t17/s107/")
+	uscRes := mustHTML("uscode-house", uscHTML, "https://uscode.house.gov/us/usc/t17/s107/")
 	if uscRes.ExtractorID != "uscode-house" || !strings.Contains(uscRes.Markdown, "Fair use") || !strings.Contains(uscRes.Markdown, "Pub. L. 94-553") {
 		t.Fatalf("unexpected uscode output: %+v", uscRes)
 	}
@@ -313,40 +307,40 @@ func TestLawHTMLExtractorsAndNegatives(t *testing.T) {
 	}
 
 	uscBrowseHTML := `<!doctype html><html><head><title>Search &amp; Browse - US Code</title></head><body><div id="content"><div class="browse-titles"><details class="tree-title"><summary>Front Matter</summary><ul class="tree-sections"><li><a href="static/constitution.html">Constitution of the United States</a></li></ul></details><div id="titles-list"><details class="tree-title" data-lazy-title="1"><summary>* Title 1 — GENERAL PROVISIONS</summary><ul class="tree-sections"><li><a href="us/usc/t1/frontmatter/">TITLE 1—Front Matter</a></li></ul></details><details class="tree-title" data-lazy-title="17"><summary>* Title 17 — COPYRIGHTS</summary><ul class="tree-sections"><li><a href="us/usc/t17/frontmatter/">TITLE 17—Front Matter</a></li></ul></details></div></div></div></body></html>`
-	uscBrowseRes := mustHTML("uscode_house_html", uscBrowseHTML, "https://uscode.house.gov/browse.html")
+	uscBrowseRes := mustHTML("uscode-house", uscBrowseHTML, "https://uscode.house.gov/browse.html")
 	if uscBrowseRes.ExtractorID != "uscode-house" || len(uscBrowseRes.Records) < 3 || !strings.Contains(uscBrowseRes.Markdown, "TITLE 17") {
 		t.Fatalf("unexpected uscode browse.html output: %+v", uscBrowseRes)
 	}
 
 	// eCode360 & American Legal Publishing
-	ec360 := mustHTML("ecode360_html", `<!doctype html><html><body><h1 class="chapterTitle">Chapter 120: Bicycles and Micromobility</h1><div class="section"><span class="sectionNum">§ 120-1</span> <span class="sectionTitle">Helmets</span><div class="sectionBody">Riders under 14 must wear approved helmets.</div></div></body></html>`, "https://ecode360.com/NY0101")
+	ec360 := mustHTML("ecode360-general-code", `<!doctype html><html><body><h1 class="chapterTitle">Chapter 120: Bicycles and Micromobility</h1><div class="section"><span class="sectionNum">§ 120-1</span> <span class="sectionTitle">Helmets</span><div class="sectionBody">Riders under 14 must wear approved helmets.</div></div></body></html>`, "https://ecode360.com/NY0101")
 	if ec360.ExtractorID != "ecode360-general-code" || !strings.Contains(ec360.Markdown, "§ 120-1") {
 		t.Fatalf("unexpected ecode360 output: %+v", ec360)
 	}
-	amlegal := mustHTML("amlegal_html", `<!doctype html><html><body><h1 class="code-title">San Francisco Transportation Code</h1><div class="document-content"><div class="law-section"><h2 class="section-title">Sec. 7.2.12 Bicycle Lanes</h2><p>Parking in a designated bicycle lane is prohibited.</p></div></div></body></html>`, "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview")
+	amlegal := mustHTML("american-legal-publishing", `<!doctype html><html><body><h1 class="code-title">San Francisco Transportation Code</h1><div class="document-content"><div class="law-section"><h2 class="section-title">Sec. 7.2.12 Bicycle Lanes</h2><p>Parking in a designated bicycle lane is prohibited.</p></div></div></body></html>`, "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview")
 	if amlegal.ExtractorID != "american-legal-publishing" || !strings.Contains(amlegal.Markdown, "Bicycle Lanes") {
 		t.Fatalf("unexpected amlegal output: %+v", amlegal)
 	}
 
 	// Negative HTML shells MUST all return ("", false)
 	negHTML := []struct {
-		mode string
+		ref  string
 		html string
 		url  string
 	}{
-		{"congress_gov_html", `<!doctype html><html><head><title>Just a moment...</title></head><body><div class="cf-browser-verification">Checking your browser</div></body></html>`, "https://www.congress.gov/bill/118th-congress/house-bill/815"},
-		{"regulations_gov_html", `<html><head><title>ERROR: The request could not be satisfied</title></head><body><h1>403 ERROR</h1><p>Generated by cloudfront (CloudFront)</p></body></html>`, "https://www.regulations.gov/document/FTC-2023-0007-0001"},
-		{"courtlistener_html", `<html><head><title>Human Verification</title></head><body><div id="aws-waf-captcha"></div></body></html>`, "https://www.courtlistener.com/opinion/108713/marbury-v-madison/"},
-		{"supremecourt_html", `<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>404 - Page Not Found</h1></body></html>`, "https://www.supremecourt.gov/opinions/24pdf/23-939_missing.pdf"},
-		{"uscode_house_html", `<!doctype html><html><head><title>Page Not Found - US Code</title></head><body><div id="content"></div></body></html>`, "https://uscode.house.gov/view.xhtml?req=missing"},
-		{"municode_html", `<!doctype html><html><head><title>Municode Library</title></head><body><ui-view></ui-view><script src="/app.js"></script></body></html>`, "https://library.municode.com/tx/austin/codes/code_of_ordinances"},
-		{"ecode360_html", `<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>`, "https://ecode360.com/NY0101"},
-		{"amlegal_html", `<!doctype html><html><head><title>Access Denied</title></head><body><h1>Access Denied</h1></body></html>`, "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview"},
-		{"ecode360_html", `<html><head><title>Error</title></head><body><h1>Error</h1><p>Request failed.</p></body></html>`, "https://ecode360.com/error"},
+		{"congress-gov", `<!doctype html><html><head><title>Just a moment...</title></head><body><div class="cf-browser-verification">Checking your browser</div></body></html>`, "https://www.congress.gov/bill/118th-congress/house-bill/815"},
+		{"regulations-gov", `<html><head><title>ERROR: The request could not be satisfied</title></head><body><h1>403 ERROR</h1><p>Generated by cloudfront (CloudFront)</p></body></html>`, "https://www.regulations.gov/document/FTC-2023-0007-0001"},
+		{"courtlistener", `<html><head><title>Human Verification</title></head><body><div id="aws-waf-captcha"></div></body></html>`, "https://www.courtlistener.com/opinion/108713/marbury-v-madison/"},
+		{"supremecourt-gov", `<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>404 - Page Not Found</h1></body></html>`, "https://www.supremecourt.gov/opinions/24pdf/23-939_missing.pdf"},
+		{"uscode-house", `<!doctype html><html><head><title>Page Not Found - US Code</title></head><body><div id="content"></div></body></html>`, "https://uscode.house.gov/view.xhtml?req=missing"},
+		{"municode", `<!doctype html><html><head><title>Municode Library</title></head><body><ui-view></ui-view><script src="/app.js"></script></body></html>`, "https://library.municode.com/tx/austin/codes/code_of_ordinances"},
+		{"ecode360-general-code", `<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>`, "https://ecode360.com/NY0101"},
+		{"american-legal-publishing", `<!doctype html><html><head><title>Access Denied</title></head><body><h1>Access Denied</h1></body></html>`, "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview"},
+		{"ecode360-general-code", `<html><head><title>Error</title></head><body><h1>Error</h1><p>Request failed.</p></body></html>`, "https://ecode360.com/error"},
 	}
 	for _, tc := range negHTML {
-		if got, ok := RunLawHTMLMode(tc.mode, tc.html, tc.url); ok || got != "" {
-			t.Fatalf("%s expected negative shell rejection for %s, got ok=%v out=%s", tc.mode, tc.url, ok, got)
+		if got, ok := readPageJSON(tc.ref, tc.html, tc.url); ok || got != "" {
+			t.Fatalf("%s expected negative shell rejection for %s, got ok=%v out=%s", tc.ref, tc.url, ok, got)
 		}
 	}
 }

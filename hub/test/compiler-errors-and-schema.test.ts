@@ -105,7 +105,7 @@ test('compile errors name the file, line and column, and suggest the right key',
 });
 
 test('adapters that share Go code must name it, and the files must exist', () => {
-  const tempRepo = mkdtempSync(join(tmpdir(), 'ef-wave2a-uses-'));
+  const tempRepo = mkdtempSync(join(tmpdir(), 'ef-sample-uses-'));
   try {
     mkdirSync(join(tempRepo, 'internal', 'extract', 'formatters', 'shared-demo'), { recursive: true });
     mkdirSync(join(tempRepo, 'internal', 'extract', 'adapters', 'public-records', 'demo-gov'), { recursive: true });
@@ -147,7 +147,7 @@ test('adapters that share Go code must name it, and the files must exist', () =>
       '  - id: demo-gov-html',
       '    match:',
       '      pathPrefix: /bill/',
-      '    uses: legacy/congress_gov_html',
+      '    uses: legacy/taleo_full_html',
     ].join('\n');
 
     const { obj } = parseAndValidateManifestYaml(validNewLayoutYaml, 'adapters/public-records/demo-gov/adapter.yaml', {
@@ -161,7 +161,7 @@ test('adapters that share Go code must name it, and the files must exist', () =>
     // Mutual exclusion: uses + extract on twin route
     const bothTwin = validNewLayoutYaml.replace(
       '    uses: shared/shared-demo',
-      '    uses: shared/shared-demo\n    extract:\n      jsonMode: congress_gov_json',
+      '    uses: shared/shared-demo\n    extract:\n      titleTemplate: Demo',
     );
     assert.throws(
       () => parseAndValidateManifestYaml(bothTwin, 'adapters/public-records/demo-gov/adapter.yaml', { layout: 'new', repoRoot: tempRepo }),
@@ -170,20 +170,20 @@ test('adapters that share Go code must name it, and the files must exist', () =>
 
     // Mutual exclusion: uses + mode on htmlRoutes
     const bothHtml = validNewLayoutYaml.replace(
-      '    uses: legacy/congress_gov_html',
-      '    mode: dom\n    uses: legacy/congress_gov_html',
+      '    uses: legacy/taleo_full_html',
+      '    mode: dom\n    uses: legacy/taleo_full_html',
     );
     assert.throws(
       () => parseAndValidateManifestYaml(bothHtml, 'adapters/public-records/demo-gov/adapter.yaml', { layout: 'new', repoRoot: tempRepo }),
       /mutual exclusion/i,
     );
 
-    // Coexistence rule: new layout rejects legacy extract.jsonMode (must use `uses:`)
-    const legacyJsonModeInNewLayout = [
+    // A Go formatter is named with `uses:`; extract has no field for one.
+    const jsonModeInExtract = [
       'id: demo-gov',
       'name: Demo Gov',
       'category: public-records',
-      'description: Rejects legacy jsonMode inside adapters/<cat>/<id>/adapter.yaml.',
+      'description: Rejects jsonMode inside adapters/<cat>/<id>/adapter.yaml.',
       'domains:',
       '  - demo.example.gov',
       'exampleUrls:',
@@ -199,13 +199,13 @@ test('adapters that share Go code must name it, and the files must exist', () =>
     ].join('\n');
     assert.throws(
       () =>
-        parseAndValidateManifestYaml(legacyJsonModeInNewLayout, 'adapters/public-records/demo-gov/adapter.yaml', {
+        parseAndValidateManifestYaml(jsonModeInExtract, 'adapters/public-records/demo-gov/adapter.yaml', {
           layout: 'new',
           expectedCategory: 'public-records',
           expectedId: 'demo-gov',
           repoRoot: tempRepo,
         }),
-      /must declare Go formatters via uses:/,
+      /unknown or case-mismatched schema key "jsonMode"/,
     );
 
     // Missing shared/<pkg> directory on disk fails validation
@@ -254,17 +254,16 @@ test('adapter READMEs link to the code', () => {
     { repoRoot },
   );
   assert.match(readmeGo, /\*\*Go-Backed\*\*/);
-  // sec_xbrl_frames_json is a needs-code streaming entry point that stays in Go (congress_gov_json and ecfr_api_json
-  // moved to dslV2 specs), so the route links its own formatter (never formatJSONBytesTwin) and carries a plain note.
+  // The route links the formatter itself, and a note says why it needs code.
   assert.match(
     readmeGo,
-    /`legacy\/sec_xbrl_frames_json` \(\[financeFormatSECCompanyFactsStream\]\(\.\.\/\.\.\/\.\.\/finance\.go#L\d+-L\d+\)\)/,
+    /`legacy\/sec_xbrl_frames_json` \(\[formatSECXBRL\]\(\.\.\/\.\.\/\.\.\/finance\.go#L\d+-L\d+\)\)/,
   );
   assert.match(readmeGo, /\| `needs-code:[a-z0-9-]+` \|/);
-  assert.doesNotMatch(readmeGo, /declarative\.go#L/);
+  assert.doesNotMatch(readmeGo, /(declarative|go_formatters)\.go#L/);
 
   // "Migrate me" hints belong to needs-primitive entry points. Pick one from the inventory rather than pinning a
-  // mode name, because migration batches keep moving named modes to dslV2 specs.
+  // name, because the set changes.
   const inventory = JSON.parse(readFileSync(join(repoRoot, 'docs', 'adapters', 'INVENTORY.json'), 'utf8')) as {
     entryPoints: Array<{ id: string; mode?: string; file?: string; expressibility?: string }>;
   };
@@ -334,7 +333,7 @@ test('the compiler checks key modes, User-Agents, pacing and cache limits', () =
     id: 'test-pagekey-compiler',
     name: 'Test PageKey Adapter',
     category: 'commerce-social',
-    description: 'Verifies Wave 2A schema keys in compile-manifests and declarative adapter compiler.',
+    description: 'Uses the newer schema keys.',
     domains: ['shop.example.com'],
     exampleUrls: ['https://shop.example.com/search?q=bikes'],
     auth_mode: 'page-key',

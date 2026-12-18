@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -20,197 +19,22 @@ var (
 	devInfraFinalizeOpts = finalizeDocOpts{MaxRecords: devInfraMaxRecords}
 )
 
-// registerBuiltinHTMLModesDevInfra registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesDevInfra() {
-	registerDevInfraHTMLModes()
+// formatAPIsGuruList formats the APIs.guru directory, or the part of it that fits in devInfraMaxTextBytes.
+func formatAPIsGuruList(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(body) > devInfraMaxTextBytes {
+		body = truncateUTF8SafeFullDocGo(body, devInfraMaxTextBytes)
+	}
+	doc, ok := devInfraFormatAPIsGuruListBounded(body, pageURL)
+	return finishFormattedDoc(doc, ok, devInfraFinalizeOpts)
 }
 
-func registerDevInfraHTMLModes() {
-	for _, mode := range []string{
-		"bitbucket_html",
-		"sourceforge_launchpad_html",
-		"bugzilla_html",
-		"vscode_marketplace_html",
-		"chrome_web_store_html",
-		"artifact_hub_html",
-		"puppet_forge_html",
-		"apis_guru_html",
-		"bundle_packagephobia_html",
-	} {
-		m := mode
-		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return DevInfraRunHTML(m, rawHTML, baseURL, extractorID)
-		})
+// formatWebCompatData formats browser support data, or the part of it that fits in devInfraMaxTextBytes.
+func formatWebCompatData(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(body) > devInfraMaxTextBytes {
+		body = truncateUTF8SafeFullDocGo(body, devInfraMaxTextBytes)
 	}
-}
-
-// IsDevInfraJSONMode reports whether mode is handled by developer infrastructure JSON formatters.
-func IsDevInfraJSONMode(mode string) bool {
-	return isDevInfraJSONMode(mode)
-}
-
-func isDevInfraJSONMode(mode string) bool {
-	switch mode {
-	case "jira_public_json",
-		"wordpress_plugin_json",
-		"artifact_hub_json",
-		"puppet_forge_json", // runs the ansible-puppet-forge forgeapi dslV2 route
-		"apis_guru_json",    // runs the apis-guru /v2/*.json dslV2 route
-		"endoflife_json",
-		"web_compat_json",
-		"bundlephobia_json",
-		"packagephobia_json":
-		return true
-	default:
-		return false
-	}
-}
-
-// IsDevInfraTextMode reports whether mode is handled by developer infrastructure text/streaming formatters
-// (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`, `web_compat_json`).
-func IsDevInfraTextMode(mode string) bool {
-	return isDevInfraTextMode(mode)
-}
-
-func isDevInfraTextMode(mode string) bool {
-	switch mode {
-	case "gerrit_json",
-		"apis_guru_list_bounded",
-		"web_compat_bounded",
-		"web_compat_json":
-		return true
-	default:
-		return false
-	}
-}
-
-func devInfraDefaultExtractorID(mode string) string {
-	switch mode {
-	case "bitbucket_html":
-		return "bitbucket-cloud"
-	case "sourceforge_launchpad_html":
-		return "sourceforge-launchpad"
-	case "gerrit_json":
-		return "gerrit"
-	case "bugzilla_html":
-		return "bugzilla"
-	case "jira_public_json":
-		return "jira-public"
-	case "wordpress_plugin_json":
-		return "wordpress-org-plugins"
-	case "vscode_marketplace_html":
-		return "vscode-open-vsx"
-	case "chrome_web_store_html":
-		return "browser-addons-amo-cws"
-	case "artifact_hub_html", "artifact_hub_json":
-		return "artifact-hub"
-	case "puppet_forge_html", "puppet_forge_json":
-		return "ansible-puppet-forge"
-	case "apis_guru_html", "apis_guru_json", "apis_guru_list_bounded":
-		return "apis-guru"
-	case "endoflife_json":
-		return "endoflife-date"
-	case "web_compat_json", "web_compat_bounded":
-		return "web-compat-data"
-	case "bundle_packagephobia_html", "bundlephobia_json", "packagephobia_json":
-		return "bundlephobia-packagephobia"
-	default:
-		return ""
-	}
-}
-
-// DevInfraRunHTML executes a developer infrastructure HTML extractor and returns DeclarativePostFetchResult.
-func DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	switch mode {
-	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html", "bundle_packagephobia_html",
-		"bugzilla_html", "vscode_marketplace_html", "chrome_web_store_html", "puppet_forge_html":
-		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
-		if extractorID == "" {
-			extractorID = devInfraDefaultExtractorID(mode)
-		}
-		return dispatchLegacyHTMLModeToDSLV2(devInfraDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
-	}
-	return nil
-}
-
-// FormatDevInfraJSONDoc formats a developer infrastructure JSON twin payload into DeclarativeFormattedDoc.
-func FormatDevInfraJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return formatDevInfraJSON(mode, raw, params, origURL)
-}
-
-func formatDevInfraJSON(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !isDevInfraJSONMode(mode) || len(raw) == 0 || len(raw) > devInfraMaxJSONBytes {
-		return nil, false
-	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return nil, false
-	}
-	if mode == "puppet_forge_json" {
-		// Migrated to the ansible-puppet-forge adapter's forgeapi.puppet.com dslV2 route. The mode
-		// name stays so packs and manifests that still say `uses: legacy/puppet_forge_json` (the frozen pack
-		// baseline) validate.
-		return formatAdapterDSLV2HostRouteJSON("ansible-puppet-forge", "forgeapi.puppet.com", trimmed, origURL)
-	}
-	// Migrated to dslV2 routes (apis-guru: `pagination.totalOnly`). The mode names stay so packs
-	// and manifests that still say `uses: legacy/<mode>` (the frozen pack baseline) validate; each runs its adapter's
-	// matching dslV2 route.
-	switch mode {
-	case "artifact_hub_json":
-		return formatAdapterDSLV2CompanionJSON("artifact-hub", trimmed, origURL)
-	case "bundlephobia_json":
-		return formatAdapterDSLV2HostRouteJSON("bundlephobia-packagephobia", "bundlephobia.com", trimmed, origURL)
-	case "packagephobia_json":
-		return formatAdapterDSLV2HostRouteJSON("bundlephobia-packagephobia", "packagephobia.com", trimmed, origURL)
-	case "apis_guru_json":
-		return formatAdapterDSLV2HostRouteJSON("apis-guru", "api.apis.guru", trimmed, origURL)
-	case "wordpress_plugin_json":
-		return formatAdapterDSLV2CompanionJSON("wordpress-org-plugins", trimmed, origURL)
-	case "endoflife_json":
-		// The v1 object and the root-array shapes live on separate routes; the mode accepts both.
-		return formatAdapterDSLV2AnyRouteJSON("endoflife-date", trimmed, origURL)
-	case "jira_public_json":
-		// developer/jira-public twin route uses pure-data dslV2 (`op: treeText` for Jira v3 ADF).
-		return formatAdapterDSLV2CompanionJSON("jira-public", trimmed, origURL)
-	case "web_compat_json":
-		// developer/web-compat-data non-streaming JSON routes share one pure-data dslV2 spec
-		// (`collections.treeWalk`).
-		return formatAdapterDSLV2AnyRouteJSON("web-compat-data", trimmed, origURL)
-	}
-	return nil, false
-}
-
-// FormatDevInfraTextDoc formats a developer infrastructure text/streaming twin payload (`gerrit_json`,
-// `apis_guru_list_bounded`, `web_compat_bounded`).
-func FormatDevInfraTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return formatDevInfraText(mode, rawBody, params, origURL)
-}
-
-func formatDevInfraText(mode, rawBody string, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !isDevInfraTextMode(mode) || len(rawBody) == 0 {
-		return nil, false
-	}
-	if len(rawBody) > devInfraMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, devInfraMaxTextBytes)
-	}
-
-	if mode == "gerrit_json" {
-		// The gerrit adapter's dslV2 route strips the `)]}'` XSSI prefix (`embeddedFrom: xssi`).
-		return formatAdapterDSLV2CompanionText("gerrit", "", rawBody, origURL)
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "apis_guru_list_bounded":
-		doc, handled = devInfraFormatAPIsGuruListBounded(rawBody, origURL)
-	case "web_compat_bounded", "web_compat_json":
-		doc, handled = devInfraFormatWebCompatText(rawBody, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return commonFinalizeDoc(doc, devInfraFinalizeOpts), true
+	doc, ok := devInfraFormatWebCompatText(body, pageURL)
+	return finishFormattedDoc(doc, ok, devInfraFinalizeOpts)
 }
 
 // ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
@@ -659,7 +483,7 @@ doneStream:
 
 	// Non-`features` web-compat payloads (`api.webstatus.dev`, `caniuse`, `@mdn/browser-compat-data`) when complete JSON.
 	if len(trimmed) <= devInfraMaxJSONBytes {
-		return formatAdapterDSLV2AnyRouteJSON("web-compat-data", []byte(trimmed), origURL)
+		return FormatAdapterDSLV2Twin("web-compat-data", trimmed, origURL)
 	}
 	return nil, false
 }

@@ -51,43 +51,6 @@ func econLoadManifest(t *testing.T, slug string) *DeclarativeAdapterManifest {
 	return m
 }
 
-func TestEconDispatchModePredicates(t *testing.T) {
-	jsonModes := []string{
-		"bls_json",
-		"census_json",
-		"eia_json",
-		"usda_fdc_json",
-		"usda_nass_json",
-	}
-	for _, m := range jsonModes {
-		if !IsEconJSONMode(m) {
-			t.Fatalf("IsEconJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsEconJSONMode("unknown_json") {
-		t.Fatalf("IsEconJSONMode(unknown_json) = true, want false")
-	}
-
-	htmlModes := []string{
-		"fred_html",
-		"bls_html",
-		"bea_html",
-		"census_html",
-		"eia_html",
-		"usda_fdc_html",
-		"college_scorecard_html",
-		"nces_ipeds_html",
-	}
-	for _, m := range htmlModes {
-		if !IsEconHTMLMode(m) {
-			t.Fatalf("IsEconHTMLMode(%q) = false, want true", m)
-		}
-	}
-	if IsEconHTMLMode("unknown_html") {
-		t.Fatalf("IsEconHTMLMode(unknown_html) = true, want false")
-	}
-}
-
 func TestEconFredJSONAndHTML(t *testing.T) {
 	fredManifest := econLoadManifest(t, "fred")
 
@@ -117,38 +80,38 @@ func TestEconFredJSONAndHTML(t *testing.T) {
 
 	// 3. HTML fallback + 404 Error - St. Louis Fed negative
 	fredHTML := `<!doctype html><html><head><title>Gross Domestic Product (GDP) | FRED</title><meta name="description" content="Quarterly nominal GDP from BEA."></head><body><main><h1>Gross Domestic Product (GDP)</h1><dl><dt>Units</dt><dd>Billions of Dollars</dd><dt>Frequency</dt><dd>Quarterly</dd></dl></main></body></html>`
-	hRaw, hOK := RunEconHTMLMode("fred_html", fredHTML, "https://fred.stlouisfed.org/series/GDP")
+	hRaw, hOK := readPageJSON("fred", fredHTML, "https://fred.stlouisfed.org/series/GDP")
 	if !hOK {
-		t.Fatalf("fred_html failed")
+		t.Fatalf("fred failed")
 	}
 	hRes := econDecodeHTMLResult(t, hRaw)
 	if hRes.ExtractorID != "fred" || !strings.Contains(hRes.Markdown, "Billions of Dollars") {
-		t.Fatalf("unexpected fred_html output: %+v", hRes)
+		t.Fatalf("unexpected fred output: %+v", hRes)
 	}
 
-	if _, badOK := RunEconHTMLMode("fred_html", `<html><head><title>Error - St. Louis Fed</title></head><body><h1>404 Not Found</h1></body></html>`, "https://fred.stlouisfed.org/series/NONEXISTENT999999"); badOK {
+	if _, badOK := readPageJSON("fred", `<html><head><title>Error - St. Louis Fed</title></head><body><h1>404 Not Found</h1></body></html>`, "https://fred.stlouisfed.org/series/NONEXISTENT999999"); badOK {
 		t.Fatalf("expected FRED 404 page to be rejected")
 	}
 }
 
 func TestEconBlsJSONAndHTML(t *testing.T) {
 	blsPayload := `{"status":"REQUEST_SUCCEEDED","responseTime":12,"message":[],"Results":{"series":[{"seriesID":"CUUR0000SA0","catalog":{"series_title":"All items in U.S. city average, all urban consumers","survey_name":"Consumer Price Index"},"data":[{"year":"2026","period":"M10","periodName":"October","latest":"true","value":"337.511","footnotes":[{}]}]}]}}`
-	rawDoc, ok := FormatEconJSONMode("bls_json", []byte(blsPayload), nil, "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0")
+	rawDoc, ok := formatTwinJSON("bls", []byte(blsPayload), nil, "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0")
 	if !ok {
-		t.Fatalf("bls_json failed")
+		t.Fatalf("bls failed")
 	}
 	doc := econDecodeFormattedDoc(t, rawDoc)
 	if !strings.Contains(doc.Markdown, "CUUR0000SA0") || !strings.Contains(doc.Markdown, "337.511") {
 		t.Fatalf("unexpected bls markdown: %s", doc.Markdown)
 	}
 
-	if _, errOK := FormatEconJSONMode("bls_json", []byte(`{"status":"REQUEST_NOT_SUCCEEDED","message":["Invalid series"]}`), nil, "https://api.bls.gov/publicAPI/v2/timeseries/data/BAD"); errOK {
+	if _, errOK := formatTwinJSON("bls", []byte(`{"status":"REQUEST_NOT_SUCCEEDED","message":["Invalid series"]}`), nil, "https://api.bls.gov/publicAPI/v2/timeseries/data/BAD"); errOK {
 		t.Fatalf("expected REQUEST_NOT_SUCCEEDED to be rejected")
 	}
 
 	// Reject 403 WAF HTML
 	wafHTML := `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server.</p></body></html>`
-	if _, badOK := RunEconHTMLMode("bls_html", wafHTML, "https://www.bls.gov/cpi/"); badOK {
+	if _, badOK := readPageJSON("bls", wafHTML, "https://www.bls.gov/cpi/"); badOK {
 		t.Fatalf("expected BLS 403 Access Denied HTML to be rejected")
 	}
 
@@ -158,9 +121,9 @@ func TestEconBlsJSONAndHTML(t *testing.T) {
 		`<meta property="og:title" content="Home">` +
 		`<meta name="description" content="The Occupational Outlook Handbook is the government's premier source of career guidance.">` +
 		`</head><body><main><h1>    Home</h1><h2>OCCUPATION GROUPS</h2><p>Explore hundreds of occupations and employment projections.</p></main></body></html>`
-	oohRaw, oohOK := RunEconHTMLMode("bls_html", oohHTML, "https://www.bls.gov/ooh/")
+	oohRaw, oohOK := readPageJSON("bls", oohHTML, "https://www.bls.gov/ooh/")
 	if !oohOK {
-		t.Fatalf("bls_html failed on /ooh/ page")
+		t.Fatalf("bls failed on /ooh/ page")
 	}
 	oohRes := econDecodeHTMLResult(t, oohRaw)
 	if strings.EqualFold(oohRes.Title, "Home") || !strings.Contains(oohRes.Title, "Occupational Outlook Handbook") {
@@ -175,9 +138,9 @@ func TestEconBlsJSONAndHTML(t *testing.T) {
 
 	// All-generic H1/og:title/title falls back to URL slug, never "Home"
 	allGenericHTML := `<!doctype html><html><head><title>Home</title><meta property="og:title" content="Home"><meta name="description" content="Bureau of Labor Statistics career outlook handbook."></head><body><main><h1>Home</h1></main></body></html>`
-	agRaw, agOK := RunEconHTMLMode("bls_html", allGenericHTML, "https://www.bls.gov/ooh/")
+	agRaw, agOK := readPageJSON("bls", allGenericHTML, "https://www.bls.gov/ooh/")
 	if !agOK {
-		t.Fatalf("bls_html failed on all-generic /ooh/ fallback")
+		t.Fatalf("bls failed on all-generic /ooh/ fallback")
 	}
 	agRes := econDecodeHTMLResult(t, agRaw)
 	if strings.EqualFold(agRes.Title, "Home") || agRes.Title == "" {
@@ -211,16 +174,16 @@ func TestEconBeaJSONAndHTML(t *testing.T) {
 
 	// HTML fallback
 	beaHTML := `<!doctype html><html><head><title>Gross Domestic Product | BEA</title></head><body><main><h1>Gross Domestic Product</h1><p>BEA produces official U.S. national income and product accounts.</p></main></body></html>`
-	if hRaw, hOK := RunEconHTMLMode("bea_html", beaHTML, "https://www.bea.gov/data/gdp/gross-domestic-product"); !hOK || !strings.Contains(hRaw, "Gross Domestic Product") {
-		t.Fatalf("bea_html failed: ok=%v raw=%s", hOK, hRaw)
+	if hRaw, hOK := readPageJSON("bea", beaHTML, "https://www.bea.gov/data/gdp/gross-domestic-product"); !hOK || !strings.Contains(hRaw, "Gross Domestic Product") {
+		t.Fatalf("bea failed: ok=%v raw=%s", hOK, hRaw)
 	}
 }
 
 func TestEconCensusJSONAndHTML(t *testing.T) {
 	matrix := `[["NAME","B01001_001E","state"],["California","38965193","06"],["Texas","30503301","48"]]`
-	rawDoc, ok := FormatEconJSONMode("census_json", []byte(matrix), nil, "https://api.census.gov/data/2023/acs/acs1?get=NAME,B01001_001E&for=state:*")
+	rawDoc, ok := formatTwinJSON("census", []byte(matrix), nil, "https://api.census.gov/data/2023/acs/acs1?get=NAME,B01001_001E&for=state:*")
 	if !ok {
-		t.Fatalf("census_json matrix failed")
+		t.Fatalf("census matrix failed")
 	}
 	doc := econDecodeFormattedDoc(t, rawDoc)
 	if len(doc.Records) != 2 || !strings.Contains(doc.Markdown, "California") || !strings.Contains(doc.Markdown, "38965193") {
@@ -228,52 +191,52 @@ func TestEconCensusJSONAndHTML(t *testing.T) {
 	}
 
 	dcat := `{"dataset":[{"title":"2023 ACS 1-Year Estimates","identifier":"https://api.census.gov/data/2023/acs/acs1","c_vintage":2023,"modified":"2024-09-12","landingPage":"https://data.census.gov/"}]}`
-	dRaw, dOK := FormatEconJSONMode("census_json", []byte(dcat), nil, "https://api.census.gov/data.json")
+	dRaw, dOK := formatTwinJSON("census", []byte(dcat), nil, "https://api.census.gov/data.json")
 	if !dOK || !strings.Contains(dRaw, "2023 ACS 1-Year Estimates") {
-		t.Fatalf("census_json /data.json failed: ok=%v raw=%s", dOK, dRaw)
+		t.Fatalf("census /data.json failed: ok=%v raw=%s", dOK, dRaw)
 	}
 
-	if _, htmlErr := FormatEconJSONMode("census_json", []byte(`<html><title>Invalid Key</title><body>missing_key.html</body></html>`), nil, "https://api.census.gov/data/2023/acs/acs1"); htmlErr {
-		t.Fatalf("expected missing_key.html body to be rejected by census_json")
+	if _, htmlErr := formatTwinJSON("census", []byte(`<html><title>Invalid Key</title><body>missing_key.html</body></html>`), nil, "https://api.census.gov/data/2023/acs/acs1"); htmlErr {
+		t.Fatalf("expected missing_key.html body to be rejected by census")
 	}
-	if _, htmlShellErr := RunEconHTMLMode("census_html", `<html><head><title>Invalid Key</title></head><body><p>Redirected to missing_key.html</p></body></html>`, "https://api.census.gov/data/missing_key.html"); htmlShellErr {
-		t.Fatalf("expected missing_key.html URL/body to be rejected by census_html")
+	if _, htmlShellErr := readPageJSON("census", `<html><head><title>Invalid Key</title></head><body><p>Redirected to missing_key.html</p></body></html>`, "https://api.census.gov/data/missing_key.html"); htmlShellErr {
+		t.Fatalf("expected missing_key.html URL/body to be rejected by census")
 	}
 
 	// Valid JSON-LD Website fallback on data.census.gov
 	censusLD := `<!doctype html><html><head><title>California Profile</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"California - Census Bureau Profile","description":"Population and economic statistics for California.","url":"https://data.census.gov/profile/California?g=040XX00US06"}</script></head><body><app-root></app-root></body></html>`
-	cRaw, cOK := RunEconHTMLMode("census_html", censusLD, "https://data.census.gov/profile/California?g=040XX00US06")
+	cRaw, cOK := readPageJSON("census", censusLD, "https://data.census.gov/profile/California?g=040XX00US06")
 	if !cOK || !strings.Contains(cRaw, "California - Census Bureau Profile") {
-		t.Fatalf("census_html JSON-LD fallback failed: ok=%v raw=%s", cOK, cRaw)
+		t.Fatalf("census JSON-LD fallback failed: ok=%v raw=%s", cOK, cRaw)
 	}
 }
 
 func TestEconEiaUsdaScorecardAndNces(t *testing.T) {
 	// 1. EIA v2
 	eiaPayload := `{"response":{"total":1,"dateFormat":"YYYY-MM-DD","frequency":"weekly","data":[{"period":"2026-10-26","series-description":"U.S. Regular All Formulations Retail Gasoline Prices","area-name":"U.S.","value":"3.145","units":"$/GAL"}]}}`
-	eiaRaw, eiaOK := FormatEconJSONMode("eia_json", []byte(eiaPayload), nil, "https://api.eia.gov/v2/petroleum/pri/gnd/data/")
+	eiaRaw, eiaOK := formatTwinJSON("eia", []byte(eiaPayload), nil, "https://api.eia.gov/v2/petroleum/pri/gnd/data/")
 	if !eiaOK || !strings.Contains(eiaRaw, "3.145") {
-		t.Fatalf("eia_json failed: ok=%v raw=%s", eiaOK, eiaRaw)
+		t.Fatalf("eia failed: ok=%v raw=%s", eiaOK, eiaRaw)
 	}
-	if _, eiaErr := FormatEconJSONMode("eia_json", []byte(`{"error":{"code":"API_KEY_MISSING","message":"No api_key was supplied."}}`), nil, "https://api.eia.gov/v2/petroleum/pri/gnd/data/"); eiaErr {
+	if _, eiaErr := formatTwinJSON("eia", []byte(`{"error":{"code":"API_KEY_MISSING","message":"No api_key was supplied."}}`), nil, "https://api.eia.gov/v2/petroleum/pri/gnd/data/"); eiaErr {
 		t.Fatalf("expected EIA API_KEY_MISSING error to be rejected")
 	}
 
 	// 2. USDA FDC & NASS
 	fdcPayload := `{"fdcId":171705,"description":"Avocados, raw, all commercial varieties","dataType":"SR Legacy","publicationDate":"4/1/2019","foodNutrients":[{"nutrient":{"id":1008,"number":"208","name":"Energy","unitName":"kcal"},"amount":160}]}`
-	fdcRaw, fdcOK := FormatEconJSONMode("usda_fdc_json", []byte(fdcPayload), nil, "https://api.nal.usda.gov/fdc/v1/food/171705")
+	fdcRaw, fdcOK := formatTwinJSON("usda-nass-fdc", []byte(fdcPayload), nil, "https://api.nal.usda.gov/fdc/v1/food/171705")
 	if !fdcOK || !strings.Contains(fdcRaw, "Avocados, raw") || !strings.Contains(fdcRaw, "2019-04-01") {
-		t.Fatalf("usda_fdc_json failed: ok=%v raw=%s", fdcOK, fdcRaw)
+		t.Fatalf("usda-nass-fdc failed: ok=%v raw=%s", fdcOK, fdcRaw)
 	}
-	if _, badSpa := RunEconHTMLMode("usda_fdc_html", `<!doctype html><html><head><title>FoodData Central</title></head><body><app-root></app-root><script src="/main.js"></script></body></html>`, "https://fdc.nal.usda.gov/food-details/171705/nutrients"); badSpa {
+	if _, badSpa := readPageJSON("usda-nass-fdc", `<!doctype html><html><head><title>FoodData Central</title></head><body><app-root></app-root><script src="/main.js"></script></body></html>`, "https://fdc.nal.usda.gov/food-details/171705/nutrients"); badSpa {
 		t.Fatalf("expected Angular empty SPA shell to be rejected")
 	}
 
 	nassPayload := `{"data":[{"commodity_desc":"CORN","statisticcat_desc":"PRODUCTION","state_alpha":"IA","year":"2023","Value":"2,523,600,000","unit_desc":"BU"}]}`
-	if nassRaw, nassOK := FormatEconJSONMode("usda_nass_json", []byte(nassPayload), nil, "https://quickstats.nass.usda.gov/api/api_GET/"); !nassOK || !strings.Contains(nassRaw, "CORN") {
-		t.Fatalf("usda_nass_json failed: ok=%v raw=%s", nassOK, nassRaw)
+	if nassRaw, nassOK := formatTwinJSON("usda-nass-fdc#2", []byte(nassPayload), nil, "https://quickstats.nass.usda.gov/api/api_GET/"); !nassOK || !strings.Contains(nassRaw, "CORN") {
+		t.Fatalf("usda-nass-fdc failed: ok=%v raw=%s", nassOK, nassRaw)
 	}
-	if _, nassErr := FormatEconJSONMode("usda_nass_json", []byte(`{"error":["unauthorized"]}`), nil, "https://quickstats.nass.usda.gov/api/api_GET/"); nassErr {
+	if _, nassErr := formatTwinJSON("usda-nass-fdc#2", []byte(`{"error":["unauthorized"]}`), nil, "https://quickstats.nass.usda.gov/api/api_GET/"); nassErr {
 		t.Fatalf("expected NASS error array to be rejected")
 	}
 
@@ -298,8 +261,8 @@ func TestEconEiaUsdaScorecardAndNces(t *testing.T) {
 	if ipDoc, ipOK := FormatTwinOnManifest(ipManifest, ipURL, ipedsPayload, ipURL); !ipOK || ipDoc == nil || !strings.Contains(ipDoc.Markdown, "166027") {
 		t.Fatalf("nces-ipeds dsl:2 failed: ok=%v doc=%+v", ipOK, ipDoc)
 	}
-	if _, navBlocked := RunEconHTMLMode("nces_ipeds_html", `<html><body><h1>College Navigator</h1><p>Search colleges.</p></body></html>`, "https://nces.ed.gov/collegenavigator/?id=166027"); navBlocked {
-		t.Fatalf("expected /collegenavigator/ to be rejected by nces_ipeds_html")
+	if _, navBlocked := readPageJSON("nces-ipeds", `<html><body><h1>College Navigator</h1><p>Search colleges.</p></body></html>`, "https://nces.ed.gov/collegenavigator/?id=166027"); navBlocked {
+		t.Fatalf("expected /collegenavigator/ to be rejected by nces-ipeds")
 	}
 }
 
@@ -383,21 +346,21 @@ func TestEconAdversarialXSSAndLatency(t *testing.T) {
 
 	unclosed50k := `<p>ok</p>` + strings.Repeat("<x", 50_000)
 	unclosedComments30k := strings.Repeat("<!--", 30_000)
-	for _, mode := range []string{
-		"fred_html",
-		"bls_html",
-		"bea_html",
-		"census_html",
-		"eia_html",
-		"usda_fdc_html",
-		"college_scorecard_html",
-		"nces_ipeds_html",
+	for _, ref := range []string{
+		"fred",
+		"bls",
+		"bea",
+		"census",
+		"eia",
+		"usda-nass-fdc",
+		"college-scorecard",
+		"nces-ipeds",
 	} {
-		if _, ok1 := RunEconHTMLMode(mode, unclosed50k, "https://example.gov/page"); ok1 {
-			t.Fatalf("%s unexpectedly extracted unclosed-pseudo-tags-50k", mode)
+		if _, ok1 := readPageJSON(ref, unclosed50k, "https://example.gov/page"); ok1 {
+			t.Fatalf("%s unexpectedly extracted unclosed-pseudo-tags-50k", ref)
 		}
-		if _, ok2 := RunEconHTMLMode(mode, unclosedComments30k, "https://example.gov/page"); ok2 {
-			t.Fatalf("%s unexpectedly extracted unclosed-comments-30k", mode)
+		if _, ok2 := readPageJSON(ref, unclosedComments30k, "https://example.gov/page"); ok2 {
+			t.Fatalf("%s unexpectedly extracted unclosed-comments-30k", ref)
 		}
 	}
 }

@@ -38,41 +38,6 @@ func retailDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchResul
 	return &res
 }
 
-func TestRetailDispatchPredicates(t *testing.T) {
-	for _, m := range []string{"bestbuy_json", "walmart_json", "ebay_json", "etsy_json", "kroger_json"} {
-		if !IsRetailJSONMode(m) {
-			t.Fatalf("IsRetailJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsRetailJSONMode("unknown_json") {
-		t.Fatalf("IsRetailJSONMode(unknown_json) = true, want false")
-	}
-
-	for _, m := range []string{"google_shopping_feed_xml"} {
-		if !IsRetailTextMode(m) {
-			t.Fatalf("IsRetailTextMode(%q) = false, want true", m)
-		}
-	}
-	if IsRetailTextMode("unknown_text") {
-		t.Fatalf("IsRetailTextMode(unknown_text) = true, want false")
-	}
-
-	for _, m := range []string{
-		"home_depot_lowes_html",
-		"electronics_retail_specs_html",
-		"home_goods_jsonld_html",
-		"auto_parts_fitment_html",
-		"hardware_farm_specs_html",
-	} {
-		if !IsRetailHTMLMode(m) {
-			t.Fatalf("IsRetailHTMLMode(%q) = false, want true", m)
-		}
-	}
-	if IsRetailHTMLMode("unknown_html") {
-		t.Fatalf("IsRetailHTMLMode(unknown_html) = true, want false")
-	}
-}
-
 func TestRetailManifestSchemasAndRouting(t *testing.T) {
 	slugs := []string{
 		"bestbuy",
@@ -204,13 +169,13 @@ func TestRetailManifestSchemasAndRouting(t *testing.T) {
 func TestRetailJSONFormattersAndStrictGTIN(t *testing.T) {
 	// Best Buy: single product + invalid 10-digit GTIN rejected + >25 cap
 	bbySingle := `{"sku":6500131,"name":"ProView 32in 4K OLED Monitor","salePrice":899.99,"regularPrice":999.99,"upc":"012345678905","modelNumber":"PV32OLED","manufacturer":"ProView","url":"https://www.bestbuy.com/site/demo/6500131.p","onlineAvailability":true,"shortDescription":"32-inch 4K OLED studio monitor."}`
-	raw, ok := FormatRetailJSONMode("bestbuy_json", []byte(bbySingle), nil, "https://api.bestbuy.com/v1/products/6500131.json")
+	raw, ok := formatTwinJSON("bestbuy", []byte(bbySingle), nil, "https://api.bestbuy.com/v1/products/6500131.json")
 	if !ok {
-		t.Fatalf("bestbuy_json single failed")
+		t.Fatalf("bestbuy single failed")
 	}
 	doc := retailDecodeFormattedDoc(t, raw)
 	if doc.Records[0]["gtin"] != "012345678905" || doc.Records[0]["price"] != "899.99" {
-		t.Fatalf("bestbuy_json unexpected record: %+v", doc.Records[0])
+		t.Fatalf("bestbuy unexpected record: %+v", doc.Records[0])
 	}
 
 	var bbyList []string
@@ -221,47 +186,47 @@ func TestRetailJSONFormattersAndStrictGTIN(t *testing.T) {
 		}
 		bbyList = append(bbyList, fmt.Sprintf(`{"sku":%d,"name":"Item %d","salePrice":19.99,"upc":"%s"}`, 6500000+i, i, badUpc))
 	}
-	rawList, okList := FormatRetailJSONMode("bestbuy_json", []byte(`{"total":30,"products":[`+strings.Join(bbyList, ",")+`]}`), nil, "https://api.bestbuy.com/v1/products")
+	rawList, okList := formatTwinJSON("bestbuy", []byte(`{"total":30,"products":[`+strings.Join(bbyList, ",")+`]}`), nil, "https://api.bestbuy.com/v1/products")
 	if !okList {
-		t.Fatalf("bestbuy_json list failed")
+		t.Fatalf("bestbuy list failed")
 	}
 	docList := retailDecodeFormattedDoc(t, rawList)
 	if len(docList.Records) != 25 || *docList.Total != 30 || !*docList.Truncated || docList.NextCursor != "25" {
-		t.Fatalf("bestbuy_json cap mismatch: len=%d total=%v trunc=%v cursor=%q", len(docList.Records), docList.Total, docList.Truncated, docList.NextCursor)
+		t.Fatalf("bestbuy cap mismatch: len=%d total=%v trunc=%v cursor=%q", len(docList.Records), docList.Total, docList.Truncated, docList.NextCursor)
 	}
 	if _, hasGTIN := docList.Records[0]["gtin"]; hasGTIN {
 		t.Fatalf("invalid GTIN should have been omitted: %+v", docList.Records[0])
 	}
-	if _, errOK := FormatRetailJSONMode("bestbuy_json", []byte(`{"errorCode":"403","errorMessage":"We were unable to locate your API Key."}`), nil, "https://api.bestbuy.com/v1/products/6500131.json"); errOK {
-		t.Fatalf("bestbuy_json must reject error envelope")
+	if _, errOK := formatTwinJSON("bestbuy", []byte(`{"errorCode":"403","errorMessage":"We were unable to locate your API Key."}`), nil, "https://api.bestbuy.com/v1/products/6500131.json"); errOK {
+		t.Fatalf("bestbuy must reject error envelope")
 	}
 
 	wmt := `{"itemId":132000132,"name":"Stainless Steel French Press","salePrice":29.5,"msrp":39.99,"upc":"084116100132","brandName":"KitchenPro","stock":"Available","productUrl":"https://www.walmart.com/ip/132000132"}`
-	if r, o := FormatRetailJSONMode("walmart_json", []byte(wmt), nil, "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132"); !o || !strings.Contains(r, "084116100132") {
-		t.Fatalf("walmart_json failed: ok=%v raw=%s", o, r)
+	if r, o := formatTwinJSON("walmart", []byte(wmt), nil, "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132"); !o || !strings.Contains(r, "084116100132") {
+		t.Fatalf("walmart failed: ok=%v raw=%s", o, r)
 	}
-	if _, o := FormatRetailJSONMode("walmart_json", []byte(`{"items":[]}`), nil, "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items"); o {
-		t.Fatalf("walmart_json must reject empty items")
+	if _, o := formatTwinJSON("walmart", []byte(`{"items":[]}`), nil, "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items"); o {
+		t.Fatalf("walmart must reject empty items")
 	}
 
 	// eBay (Browse API + 13-digit GTIN + negative 9-digit GTIN rejected)
 	eb := `{"itemId":"v1|133000133001|0","title":"Shimano Deore XT Rear Derailleur","price":{"value":"94.50","currency":"USD"},"gtin":["4550170443696"],"mpn":"RD-M8100-SGS","brand":"Shimano","condition":"New","itemWebUrl":"https://www.ebay.com/itm/133000133001"}`
-	if r, o := FormatRetailJSONMode("ebay_json", []byte(eb), nil, "https://api.ebay.com/buy/browse/v1/item/v1|133000133001|0"); !o || !strings.Contains(r, "4550170443696") {
-		t.Fatalf("ebay_json failed: ok=%v raw=%s", o, r)
+	if r, o := formatTwinJSON("ebay", []byte(eb), nil, "https://api.ebay.com/buy/browse/v1/item/v1|133000133001|0"); !o || !strings.Contains(r, "4550170443696") {
+		t.Fatalf("ebay failed: ok=%v raw=%s", o, r)
 	}
 
 	// Etsy (amount / divisor price math)
 	et := `{"listing_id":134000134,"title":"Hand-Finished Black Walnut Desk Tray","price":{"amount":4500,"divisor":100,"currency_code":"USD"},"sku":["WALNUT-134"],"state":"active","quantity":8,"url":"https://www.etsy.com/listing/134000134/walnut-desk-tray"}`
-	if r, o := FormatRetailJSONMode("etsy_json", []byte(et), nil, "https://openapi.etsy.com/v3/application/listings/134000134"); !o || !strings.Contains(r, "45.00 USD") {
-		t.Fatalf("etsy_json failed: ok=%v raw=%s", o, r)
+	if r, o := formatTwinJSON("etsy", []byte(et), nil, "https://openapi.etsy.com/v3/application/listings/134000134"); !o || !strings.Contains(r, "45.00 USD") {
+		t.Fatalf("etsy failed: ok=%v raw=%s", o, r)
 	}
-	if _, o := FormatRetailJSONMode("etsy_json", []byte(`{"error":"Invalid API key"}`), nil, "https://openapi.etsy.com/v3/application/listings/134000134"); o {
-		t.Fatalf("etsy_json must reject error JSON")
+	if _, o := formatTwinJSON("etsy", []byte(`{"error":"Invalid API key"}`), nil, "https://openapi.etsy.com/v3/application/listings/134000134"); o {
+		t.Fatalf("etsy must reject error JSON")
 	}
 
 	kr := `{"data":[{"productId":"0001111085135","upc":"0001111085135","description":"Simple Truth Organic Rolled Oats","brand":"Simple Truth","items":[{"size":"32 oz","price":{"regular":4.49,"promo":3.99}}]}]}`
-	if r, o := FormatRetailJSONMode("kroger_json", []byte(kr), nil, "https://api.kroger.com/v1/products/0001111085135"); !o || !strings.Contains(r, "3.99 USD") {
-		t.Fatalf("kroger_json failed: ok=%v raw=%s", o, r)
+	if r, o := formatTwinJSON("kroger", []byte(kr), nil, "https://api.kroger.com/v1/products/0001111085135"); !o || !strings.Contains(r, "3.99 USD") {
+		t.Fatalf("kroger failed: ok=%v raw=%s", o, r)
 	}
 }
 
@@ -276,13 +241,13 @@ func TestRetailFeedXMLFormatters(t *testing.T) {
 		items = append(items, fmt.Sprintf(`<item><g:id>GMC-%d</g:id><title>Trail Fork %d</title><link>https://shop.example.com/p/%d</link><g:price>389.00 USD</g:price><g:availability>in_stock</g:availability><g:brand>EdgeGear</g:brand><g:gtin>%s</g:gtin></item>`, i, i, i, gtin))
 	}
 	gmcRSS := `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>EdgeGear Merchant Catalog</title>` + strings.Join(items, "") + `</channel></rss>`
-	rawGMC, okGMC := FormatRetailTextMode("google_shopping_feed_xml", gmcRSS, nil, "https://shop.example.com/feeds/google-merchant.xml")
+	rawGMC, okGMC := formatTwinJSON("google-shopping-feed", gmcRSS, nil, "https://shop.example.com/feeds/google-merchant.xml")
 	if !okGMC {
-		t.Fatalf("google_shopping_feed_xml failed")
+		t.Fatalf("google-shopping-feed failed")
 	}
 	docGMC := retailDecodeFormattedDoc(t, rawGMC)
 	if len(docGMC.Records) != 25 || *docGMC.Total != 28 || !*docGMC.Truncated {
-		t.Fatalf("google_shopping_feed_xml cap mismatch: len=%d total=%v trunc=%v", len(docGMC.Records), docGMC.Total, docGMC.Truncated)
+		t.Fatalf("google-shopping-feed cap mismatch: len=%d total=%v trunc=%v", len(docGMC.Records), docGMC.Total, docGMC.Truncated)
 	}
 	if docGMC.Records[0]["gtin"] != "0123456789012" {
 		t.Fatalf("expected valid 13-digit GTIN on record 0, got %+v", docGMC.Records[0])
@@ -293,8 +258,8 @@ func TestRetailFeedXMLFormatters(t *testing.T) {
 
 	// Reject SAP RMK job feed
 	jobFeed := `<?xml version="1.0"?><rss xmlns:g="http://base.google.com/ns/1.0"><channel><title>Careers</title><item><title>Engineer</title><g:employer>Acme</g:employer></item></channel></rss>`
-	if _, okJob := FormatRetailTextMode("google_shopping_feed_xml", jobFeed, nil, "https://shop.example.com/feeds/jobs.xml"); okJob {
-		t.Fatalf("google_shopping_feed_xml must reject job feeds with <g:employer>")
+	if _, okJob := formatTwinJSON("google-shopping-feed", jobFeed, nil, "https://shop.example.com/feeds/jobs.xml"); okJob {
+		t.Fatalf("google-shopping-feed must reject job feeds with <g:employer>")
 	}
 
 	// Product Feed Discovery dsl:2: Atom, RSS, and Sitemap
@@ -326,50 +291,50 @@ func TestRetailFeedXMLFormatters(t *testing.T) {
 func TestRetailHTMLExtractorsAndFitment(t *testing.T) {
 	// Home Depot / Lowe's: JSON-LD Product ONLY
 	hdlHTML := `<!doctype html><html><head><title>Milwaukee M18 FUEL Drill</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"M18 FUEL 1/2 in. Cordless Hammer Drill Driver","sku":"320326137","mpn":"2904-20","gtin12":"045242637089","offers":{"@type":"Offer","price":"199.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head><body><h1>M18 FUEL Drill</h1></body></html>`
-	rawHDL, okHDL := RunRetailHTMLMode("home_depot_lowes_html", hdlHTML, "https://www.homedepot.com/p/Milwaukee-M18-FUEL/320326137")
+	rawHDL, okHDL := readPageJSON("home-depot-lowes", hdlHTML, "https://www.homedepot.com/p/Milwaukee-M18-FUEL/320326137")
 	if !okHDL {
-		t.Fatalf("home_depot_lowes_html failed")
+		t.Fatalf("home-depot-lowes failed")
 	}
 	resHDL := retailDecodeHTMLResult(t, rawHDL)
 	if resHDL.ExtractorID != "home-depot-lowes" || resHDL.Records[0]["gtin"] != "045242637089" {
-		t.Fatalf("home_depot_lowes_html unexpected: %+v", resHDL)
+		t.Fatalf("home-depot-lowes unexpected: %+v", resHDL)
 	}
 	// Non-Product DOM/WebPage must return false for #137
-	if _, o := RunRetailHTMLMode("home_depot_lowes_html", `<html><head><title>Drill</title><script type="application/ld+json">{"@type":"WebPage","name":"Drill"}</script></head><body><h1>Drill</h1><p>No Product JSON-LD here.</p></body></html>`, "https://www.homedepot.com/p/drill/123"); o {
-		t.Fatalf("home_depot_lowes_html must reject pages without Product/ProductGroup JSON-LD")
+	if _, o := readPageJSON("home-depot-lowes", `<html><head><title>Drill</title><script type="application/ld+json">{"@type":"WebPage","name":"Drill"}</script></head><body><h1>Drill</h1><p>No Product JSON-LD here.</p></body></html>`, "https://www.homedepot.com/p/drill/123"); o {
+		t.Fatalf("home-depot-lowes must reject pages without Product/ProductGroup JSON-LD")
 	}
 
 	// Electronics Retail Specs (Micro Center @graph + div.spec-body)
 	mcHTML := `<!doctype html><html><head><title>AMD Ryzen 7 7800X3D | Micro Center</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Micro Center"},{"@type":"Product","name":"AMD Ryzen 7 7800X3D Raphael AM5","sku":"682542","mpn":"1000001922","gtin12":"730143314930","brand":{"@type":"Brand","name":"AMD"},"offers":{"@type":"Offer","price":"389.99","priceCurrency":"USD"}}]}</script></head><body><h1>AMD Ryzen 7 7800X3D</h1><div class="spec-body"><div>Socket</div><div>AM5</div></div><div class="spec-body"><div>Cores</div><div>8-Core</div></div></body></html>`
-	rawMC, okMC := RunRetailHTMLMode("electronics_retail_specs_html", mcHTML, "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d")
+	rawMC, okMC := readPageJSON("electronics-retail-specs", mcHTML, "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d")
 	if !okMC || !strings.Contains(rawMC, "730143314930") || !strings.Contains(rawMC, "AM5") {
-		t.Fatalf("electronics_retail_specs_html failed: ok=%v raw=%s", okMC, rawMC)
+		t.Fatalf("electronics-retail-specs failed: ok=%v raw=%s", okMC, rawMC)
 	}
 
 	hgHTML := `<!doctype html><html><head><title>Solid Oak Bookshelf | Wayfair</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Solid White Oak 5-Tier Bookshelf","sku":"WF-140","gtin13":"4006381333931","material":"Solid Oak","color":"Natural","width":{"@type":"QuantitativeValue","value":"36","unitText":"in"},"offers":{"@type":"Offer","price":"449.00","priceCurrency":"USD"}}</script></head><body><h1>Solid White Oak 5-Tier Bookshelf</h1></body></html>`
-	if r, o := RunRetailHTMLMode("home_goods_jsonld_html", hgHTML, "https://www.wayfair.com/furniture/pdp/solid-oak-bookshelf-wf140.html"); !o || !strings.Contains(r, "Solid Oak") || !strings.Contains(r, "4006381333931") {
-		t.Fatalf("home_goods_jsonld_html failed: ok=%v raw=%s", o, r)
+	if r, o := readPageJSON("home-goods-jsonld", hgHTML, "https://www.wayfair.com/furniture/pdp/solid-oak-bookshelf-wf140.html"); !o || !strings.Contains(r, "Solid Oak") || !strings.Contains(r, "4006381333931") {
+		t.Fatalf("home-goods-jsonld failed: ok=%v raw=%s", o, r)
 	}
 
 	// Auto Parts Fitment (Vehicle JSON-LD + additionalProperty + HTML fitment table)
 	apHTML := `<!doctype html><html><head><title>Duralast Gold Ceramic Front Brake Pads DG1410</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Duralast Gold Ceramic Front Brake Pads DG1410","sku":"DG1410","mpn":"DG1410","gtin12":"012345678905","brand":{"@type":"Brand","name":"Duralast Gold"},"offers":{"@type":"Offer","price":"64.99","priceCurrency":"USD"},"isRelatedTo":{"@type":"Vehicle","vehicleModelDate":"2022","manufacturer":"Toyota","model":"Tacoma","vehicleEngine":{"@type":"EngineSpecification","name":"3.5L V6"}}}</script></head><body><section class="fitment-table"><table><tr><th>Year</th><th>Make</th><th>Model</th><th>Engine</th></tr><tr><td>2023</td><td>Toyota</td><td>Tacoma</td><td>3.5L V6</td></tr></table></section></body></html>`
-	rawAP, okAP := RunRetailHTMLMode("auto_parts_fitment_html", apHTML, "https://www.autozone.com/brakes/dg1410/141001_0_0")
+	rawAP, okAP := readPageJSON("auto-parts-fitment", apHTML, "https://www.autozone.com/brakes/dg1410/141001_0_0")
 	if !okAP {
-		t.Fatalf("auto_parts_fitment_html failed")
+		t.Fatalf("auto-parts-fitment failed")
 	}
 	resAP := retailDecodeHTMLResult(t, rawAP)
 	fitObj, okFit := resAP.Records[0]["fitment"].(map[string]any)
 	if !okFit || fitObj["year"] != "2022" || fitObj["make"] != "Toyota" || fitObj["model"] != "Tacoma" || fitObj["engine"] != "3.5L V6" {
-		t.Fatalf("auto_parts_fitment_html missing structured fitment: %+v", resAP.Records[0])
+		t.Fatalf("auto-parts-fitment missing structured fitment: %+v", resAP.Records[0])
 	}
 	if resAP.Records[0]["sku"] != "DG1410" || !strings.Contains(resAP.Markdown, "## Vehicle Fitment") {
-		t.Fatalf("auto_parts_fitment_html missing sku or fitment markdown: %+v", resAP)
+		t.Fatalf("auto-parts-fitment missing sku or fitment markdown: %+v", resAP)
 	}
 
 	// Hardware & Farm Specs (Harbor Freight __APOLLO_STATE__)
 	hfHTML := `<!doctype html><html><head><title>BAUER 20V Brushless Cordless Drill Kit</title></head><body><script>window.__APOLLO_STATE__ = {"SimpleProduct:59420":{"__typename":"SimpleProduct","sku":"59420","name":"20V Brushless Cordless 1/2 in. Drill/Driver Kit","price_range":{"minimum_price":{"final_price":{"value":79.99,"currency":"USD"}}}}};</script></body></html>`
-	if r, o := RunRetailHTMLMode("hardware_farm_specs_html", hfHTML, "https://www.harborfreight.com/20v-brushless-drill-59420.html"); !o || !strings.Contains(r, "59420") || !strings.Contains(r, "79.99") {
-		t.Fatalf("hardware_farm_specs_html Apollo failed: ok=%v raw=%s", o, r)
+	if r, o := readPageJSON("hardware-farm-specs", hfHTML, "https://www.harborfreight.com/20v-brushless-drill-59420.html"); !o || !strings.Contains(r, "59420") || !strings.Contains(r, "79.99") {
+		t.Fatalf("hardware-farm-specs Apollo failed: ok=%v raw=%s", o, r)
 	}
 
 	// Product Feed Discovery dsl:2 must reject SAP RMK job feeds containing <g:employer> / <g:job_title>
@@ -406,14 +371,14 @@ func TestRetailHTMLExtractorsAndFitment(t *testing.T) {
 		{"empty-spa", "https://www.autozone.com/pdp/1", `<!doctype html><html><head><title>AutoZone</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`},
 	}
 	for _, mode := range []string{
-		"home_depot_lowes_html",
-		"electronics_retail_specs_html",
-		"home_goods_jsonld_html",
-		"auto_parts_fitment_html",
-		"hardware_farm_specs_html",
+		"home-depot-lowes",
+		"electronics-retail-specs",
+		"home-goods-jsonld",
+		"auto-parts-fitment",
+		"hardware-farm-specs",
 	} {
 		for _, neg := range negShells {
-			if _, ok := RunRetailHTMLMode(mode, neg.html, neg.url); ok {
+			if _, ok := readPageJSON(mode, neg.html, neg.url); ok {
 				t.Fatalf("mode %s unexpectedly accepted negative shell %s", mode, neg.name)
 			}
 		}

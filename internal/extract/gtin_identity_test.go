@@ -111,7 +111,7 @@ func TestGTINManifestsAndRouting(t *testing.T) {
 	ice := byID["open-icecat"]
 	for _, validGTIN := range []string{"12345678", "012000161155", "8710103792772", "00012000161155"} {
 		u := "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=" + validGTIN
-		// The twin runs its dslV2 spec instead of legacy/open_icecat_json.
+		// The twin runs its dslV2 spec.
 		if tm, ok := gtinResolveManifest(t, ice, u); !ok || tm.route.DSLV2 == nil || tm.route.Twin.AuthMode != "pub" {
 			t.Fatalf("open-icecat valid GTIN %q failed: ok=%v", validGTIN, ok)
 		}
@@ -221,74 +221,52 @@ func TestStrictGTINValidationAndRejections(t *testing.T) {
 
 	// Ensure invalid GTINs inside JSON payloads are omitted from records & markdown
 	gs1Bad := []byte(`{"gtin":"B08N5WRWNW","companyName":"Acme Corp","gln":"0012000000008"}`)
-	gs1Doc, ok := FormatGTINIdentityJSONDoc("gs1_us_json", gs1Bad, nil, "https://api.gs1us.org/gtins/1")
+	gs1Doc, ok := formatTwin("gs1-us-datahub", gs1Bad, nil, "https://api.gs1us.org/gtins/1")
 	if !ok || gs1Doc == nil {
-		t.Fatal("expected gs1_us_json to format valid companyName/gln while stripping invalid GTIN")
+		t.Fatal("expected gs1-us-datahub to format valid companyName/gln while stripping invalid GTIN")
 	}
 	if _, hasGTIN := gs1Doc.Records[0]["gtin"]; hasGTIN || strings.Contains(gs1Doc.Markdown, "B08N5WRWNW") {
-		t.Fatalf("gs1_us_json must omit invalid GTIN B08N5WRWNW: %+v", gs1Doc)
+		t.Fatalf("gs1-us-datahub must omit invalid GTIN B08N5WRWNW: %+v", gs1Doc)
 	}
 }
 
 func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
-	registerGTINIdentityHTMLModes()
-	RegisterGTINIdentityHTMLModes()
-
-	expectedHTMLModes := []string{
-		"gs1_us_html",
-		"open_icecat_html",
-		"upcitemdb_barcodelookup_html",
-		"open_product_wikidata_html",
-		"energy_star_html",
-		"fcc_test_report_html",
-		"fcc_id_html",
-		"prop65_warnings_html",
-	}
-	for _, hm := range expectedHTMLModes {
-		if getExternalHTMLModeLazy(hm) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
-		}
-		if !IsGTINIdentityHTMLMode(hm) {
-			t.Fatalf("IsGTINIdentityHTMLMode(%q) = false", hm)
-		}
-	}
-
 	// Open Icecat error envelopes rejected
 	for _, errJSON := range []string{
 		`{"StatusCode":14,"Code":404,"Error":"Brand is restricted"}`,
 		`{"StatusCode":9,"Code":403,"Error":"app_key is required"}`,
 		`{"StatusCode":16,"Code":400,"Message":"GTIN not found"}`,
 	} {
-		if _, ok := FormatGTINIdentityJSONMode("open_icecat_json", []byte(errJSON), nil, "https://live.icecat.biz/api?GTIN=0194252021453"); ok {
-			t.Fatalf("open_icecat_json must reject error envelope %s", errJSON)
+		if _, ok := formatTwinJSON("open-icecat", []byte(errJSON), nil, "https://live.icecat.biz/api?GTIN=0194252021453"); ok {
+			t.Fatalf("open-icecat must reject error envelope %s", errJSON)
 		}
 	}
 
 	// Barcode Lookup v3 JSON
 	blJSON := []byte(`{"products":[{"barcode_number":"012000161155","barcode_formats":"UPC-A 012000161155, EAN-13 0012000161155","title":"LIFEWTR 700mL","brand":"LIFEWTR","mpn":"LW-700","category":"Beverages","stores":[{"name":"Example Store","price":"1.99","currency":"USD","link":"https://example.com/lifewtr"}]}]}`)
-	blDoc, okBL := FormatGTINIdentityJSONDoc("barcodelookup_json", blJSON, nil, "https://api.barcodelookup.com/v3/products?barcode=012000161155")
+	blDoc, okBL := formatTwin("upcitemdb-barcodelookup#2", blJSON, nil, "https://api.barcodelookup.com/v3/products?barcode=012000161155")
 	if !okBL || blDoc == nil || blDoc.Records[0]["gtin"] != "012000161155" || !strings.Contains(blDoc.Markdown, "Example Store") {
-		t.Fatalf("barcodelookup_json failed: ok=%v doc=%+v", okBL, blDoc)
+		t.Fatalf("upcitemdb-barcodelookup failed: ok=%v doc=%+v", okBL, blDoc)
 	}
 
 	// UPCitemdb HTML table parsing
 	upcHTML := `<!doctype html><html><head><title>UPC 012000161155 - LIFEWTR | UPCitemdb</title></head><body><main><h1>LIFEWTR Purified Water</h1><table class="detail-list"><tr><td>UPC-A:</td><td>0 12000 16115 5</td></tr><tr><td>Brand:</td><td>LIFEWTR</td></tr><tr><td>Model:</td><td>700mL</td></tr></table></main></body></html>`
-	upcRes := GTINIdentityRunHTML("upcitemdb_barcodelookup_html", upcHTML, "https://www.upcitemdb.com/upc/012000161155", "upcitemdb-barcodelookup")
+	upcRes := readPage("upcitemdb-barcodelookup", upcHTML, "https://www.upcitemdb.com/upc/012000161155", "upcitemdb-barcodelookup")
 	if upcRes == nil || upcRes.Records[0]["gtin"] != "012000161155" || !strings.Contains(upcRes.Markdown, "012000161155") {
-		t.Fatalf("upcitemdb_barcodelookup_html failed: %+v", upcRes)
+		t.Fatalf("upcitemdb-barcodelookup failed: %+v", upcRes)
 	}
 
 	// Wikidata SPARQL JSON + OpenGTINdb error=1 rejection
 	sparqlJSON := []byte(`{"results":{"bindings":[{"item":{"type":"uri","value":"https://www.wikidata.org/entity/Q2813"},"itemLabel":{"type":"literal","value":"Coca-Cola"},"gtin":{"type":"literal","value":"54491472"},"brandLabel":{"type":"literal","value":"The Coca-Cola Company"}}]}}`)
-	spDoc, okSP := FormatGTINIdentityJSONDoc("wikidata_gtin_sparql_json", sparqlJSON, nil, "https://query.wikidata.org/sparql")
+	spDoc, okSP := formatTwin("open-product-wikidata-gtin#1", sparqlJSON, nil, "https://query.wikidata.org/sparql")
 	if !okSP || spDoc == nil || spDoc.Records[0]["gtin"] != "54491472" {
-		t.Fatalf("wikidata_gtin_sparql_json failed: ok=%v doc=%+v", okSP, spDoc)
+		t.Fatalf("open-product-wikidata-gtin failed: ok=%v doc=%+v", okSP, spDoc)
 	}
-	if _, okEmptySP := FormatGTINIdentityJSONMode("wikidata_gtin_sparql_json", []byte(`{"results":{"bindings":[]}}`), nil, "https://query.wikidata.org/sparql"); okEmptySP {
-		t.Fatal("wikidata_gtin_sparql_json must reject empty bindings")
+	if _, okEmptySP := formatTwinJSON("open-product-wikidata-gtin#1", []byte(`{"results":{"bindings":[]}}`), nil, "https://query.wikidata.org/sparql"); okEmptySP {
+		t.Fatal("open-product-wikidata-gtin must reject empty bindings")
 	}
-	if _, okOGErr := FormatGTINIdentityTextMode("opengtindb_text", "error=1\n---\n", nil, "https://opengtindb.org/?ean=4006381333931&cmd=query"); okOGErr {
-		t.Fatal("opengtindb_text must reject error=1")
+	if _, okOGErr := formatTwinJSON("open-product-wikidata-gtin", "error=1\n---\n", nil, "https://opengtindb.org/?ean=4006381333931&cmd=query"); okOGErr {
+		t.Fatal("open-product-wikidata-gtin must reject error=1")
 	}
 
 	// ENERGY STAR /api/views/*.json (dsl: 2) + unhydrated SPA rejection
@@ -307,39 +285,32 @@ func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("energy-star dsl:2 view failed: ok=%v doc=%+v", okESV, esViewDoc)
 	}
 	esUnhydrated := `<!doctype html><html><head><title>ENERGY STAR Product Finder</title></head><body><div id="main" data-basepath="/productfinder/productfinder/api" data-environment="PRODUCTION"></div></body></html>`
-	if resESNeg := GTINIdentityRunHTML("energy_star_html", esUnhydrated, "https://www.energystar.gov/productfinder/product/certified-residential-refrigerators/details/2406498", "energy-star"); resESNeg != nil {
-		t.Fatalf("energy_star_html must reject unhydrated ProductFinder SPA shell, got %+v", resESNeg)
+	if resESNeg := readPage("energy-star", esUnhydrated, "https://www.energystar.gov/productfinder/product/certified-residential-refrigerators/details/2406498", "energy-star"); resESNeg != nil {
+		t.Fatalf("energy-star must reject unhydrated ProductFinder SPA shell, got %+v", resESNeg)
 	}
 
 	// fcc_id_html compatibility (empty table + exhibit links excluding ViewExhibitReport.cfm)
 	fccEmptyTable := `<!doctype html><html><head><title>FCC ID ABC-123</title></head><body><main><h1>FCC ID ABC-123</h1><table><tbody></tbody></table></main></body></html>`
-	resFccEmpty := GTINIdentityRunHTML("fcc_id_html", fccEmptyTable, "https://fccid.io/ABC-123/empty-table", "fcc-id")
+	resFccEmpty := readPage("fcc-id", fccEmptyTable, "https://fccid.io/ABC-123/empty-table", "fcc-id")
 	if resFccEmpty == nil || !strings.Contains(resFccEmpty.Markdown, "FCC ID ABC-123") {
-		t.Fatalf("fcc_id_html F23.T2.5 empty table must succeed: %+v", resFccEmpty)
+		t.Fatalf("fcc-id F23.T2.5 empty table must succeed: %+v", resFccEmpty)
 	}
 	fccFull := `<!doctype html><html><head><title>FCC ID BCG-E3542A</title></head><body><main><h1>FCC ID BCG-E3542A</h1><p>Grantee: Apple Inc.</p><table><tr><th>Frequency Range</th><td>2402 - 2480 MHz</td></tr></table><a href="/BCG-E3542A/User-Manual/User-Manual-654321.pdf">User Manual PDF</a><a href="/BCG-E3542A/ViewExhibitReport.cfm?id=99">Disallowed Report</a></main></body></html>`
-	resFccFull := GTINIdentityRunHTML("fcc_id_html", fccFull, "https://fccid.io/BCG-E3542A", "fcc-id")
+	resFccFull := readPage("fcc-id", fccFull, "https://fccid.io/BCG-E3542A", "fcc-id")
 	if resFccFull == nil || !strings.Contains(resFccFull.Markdown, "2402 - 2480 MHz") || len(resFccFull.Links) != 1 || !strings.Contains(resFccFull.Links[0], "User-Manual-654321.pdf") {
-		t.Fatalf("fcc_id_html exhibit extraction failed: %+v", resFccFull)
+		t.Fatalf("fcc-id exhibit extraction failed: %+v", resFccFull)
 	}
 
 	// prop65-warnings Incapsula WAF shell rejection + OEHHA table extraction
 	incapsulaShell := `<html><head><META NAME="robots" CONTENT="noindex,nofollow"><script src="/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3"></script></head><body> </body></html>`
-	if resInc := GTINIdentityRunHTML("prop65_warnings_html", incapsulaShell, "https://oehha.ca.gov/proposition-65/proposition-65-list", "prop65-warnings"); resInc != nil {
-		t.Fatalf("prop65_warnings_html must reject Incapsula WAF shell, got %+v", resInc)
+	if resInc := readPage("prop65-warnings", incapsulaShell, "https://oehha.ca.gov/proposition-65/proposition-65-list", "prop65-warnings"); resInc != nil {
+		t.Fatalf("prop65-warnings must reject Incapsula WAF shell, got %+v", resInc)
 	}
 	oehhaTableHTML := `<!doctype html><html><head><title>The Proposition 65 List - OEHHA</title></head><body><main><h1>The Proposition 65 List</h1><table><tr><th>Chemical</th><th>Type of Toxicity</th><th>Listing Mechanism</th><th>CAS No.</th><th>Date Listed</th></tr><tr><td>Acrylamide</td><td>cancer, developmental, male</td><td>AB</td><td>79-06-1</td><td>1990-01-01</td></tr></table></main></body></html>`
-	resOEHHA := GTINIdentityRunHTML("prop65_warnings_html", oehhaTableHTML, "https://oehha.ca.gov/proposition-65/proposition-65-list", "prop65-warnings")
+	resOEHHA := readPage("prop65-warnings", oehhaTableHTML, "https://oehha.ca.gov/proposition-65/proposition-65-list", "prop65-warnings")
 	if resOEHHA == nil || len(resOEHHA.Records) != 1 || resOEHHA.Records[0]["casNumber"] != "79-06-1" {
-		t.Fatalf("prop65_warnings_html OEHHA table failed: %+v", resOEHHA)
+		t.Fatalf("prop65-warnings OEHHA table failed: %+v", resOEHHA)
 	}
-}
-
-func gtinRunRouteForTest(m *DeclarativeAdapterManifest, page, pageURL, id string) *DeclarativePostFetchResult {
-	if m.HTMLRoutes[0].DSLV2 != nil {
-		return ApplyAdapterDSLV2HTML(id, page, pageURL)
-	}
-	return GTINIdentityRunHTML(m.HTMLRoutes[0].EffectiveMode(), page, pageURL, id)
 }
 
 type gtinFixture struct {
@@ -402,15 +373,7 @@ func TestGTINFixturesGoldenAndNegative(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: expectedFetchUrl=%q got %q", id, fx.ExpectedFetchURL, tm.FetchURL)
 			}
-			var doc *DeclarativeFormattedDoc
-			var okDoc bool
-			if tm.route.DSLV2 != nil {
-				doc, okDoc = FormatTwinOnManifest(m, fx.InputURL, fx.MockPayload, fx.InputURL)
-			} else if tm.ExtractMode() != "" {
-				doc, okDoc = FormatGTINIdentityJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
-			} else if tm.RouteExtractTextMode() != "" {
-				doc, okDoc = FormatGTINIdentityTextDoc(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
-			}
+			doc, okDoc := FormatTwinOnManifest(m, fx.InputURL, fx.MockPayload, fx.InputURL)
 			if !okDoc || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 				t.Fatalf("%s: golden twin format failed", id)
 			}
@@ -426,7 +389,7 @@ func TestGTINFixturesGoldenAndNegative(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			res := gtinRunRouteForTest(m, fx.MockPayload, fx.InputURL, id)
+			res := ApplyAdapterDSLV2HTML(id, fx.MockPayload, fx.InputURL)
 			if res == nil || strings.TrimSpace(res.Markdown) == "" {
 				t.Fatalf("%s: golden HTML extraction returned nil/empty", id)
 			}
@@ -448,23 +411,11 @@ func TestGTINFixturesGoldenAndNegative(t *testing.T) {
 			if nc.FinalURL != "" {
 				ncURL = nc.FinalURL
 			}
-			if tm, ok := gtinResolveManifest(t, m, ncURL); ok && tm != nil {
-				if tm.route.DSLV2 != nil {
-					if _, negOK := FormatTwinOnManifest(m, ncURL, nc.Payload, ncURL); negOK {
-						t.Fatalf("%s negativeCase %q must NOT succeed in dsl:2 formatter", id, nc.Name)
-					}
-				} else if tm.ExtractMode() != "" {
-					if _, negOK := FormatGTINIdentityJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, ncURL); negOK {
-						t.Fatalf("%s negativeCase %q must NOT succeed in JSON formatter", id, nc.Name)
-					}
-				} else if tm.RouteExtractTextMode() != "" {
-					if _, negOK := FormatGTINIdentityTextDoc(tm.RouteExtractTextMode(), nc.Payload, tm.params, ncURL); negOK {
-						t.Fatalf("%s negativeCase %q must NOT succeed in text formatter", id, nc.Name)
-					}
-				}
+			if _, negOK := FormatTwinOnManifest(m, ncURL, nc.Payload, ncURL); negOK {
+				t.Fatalf("%s negativeCase %q must NOT succeed in the twin formatter", id, nc.Name)
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if resNeg := gtinRunRouteForTest(m, nc.Payload, ncURL, id); resNeg != nil {
+				if resNeg := ApplyAdapterDSLV2HTML(id, nc.Payload, ncURL); resNeg != nil {
 					t.Fatalf("%s negativeCase %q must NOT succeed in HTML extractor, got %+v", id, nc.Name, resNeg)
 				}
 			}
@@ -473,23 +424,22 @@ func TestGTINFixturesGoldenAndNegative(t *testing.T) {
 }
 
 func TestGTINMarkdownHardening(t *testing.T) {
-	registerGTINIdentityHTMLModes()
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+.*(?:Injected|Pwned|EvilHeading)`)
 
 	// 1. fcc_id_html (both direct and via ApplyDeclarativeHTMLExtractor)
 	fccHTML := `<!doctype html><html><head><title>FCC [Phish](https://evil.example/dom)</title></head><body><main><h1>FCC [Phish](https://evil.example/dom)</h1><p>Details [Phish](https://evil.example/p) for device testing.</p><p># InjectedHeading details [Phish](https://evil.example/p2)</p><table><tr><th>Key [Phish](https://evil.example/th)</th><td>Val [Phish](https://evil.example/td)</td></tr></table><a href="/BCG-E3542A/Report.pdf">[Phish](https://evil.example/ex)Test Report</a></main></body></html>`
 	fccDoc, okFcc := ApplyDeclarativeHTMLExtractor(fccHTML, "https://fccid.io/BCG-E3542A", "", nil)
 	if !okFcc || fccDoc == nil {
-		t.Fatal("expected ApplyDeclarativeHTMLExtractor(fcc_id_html) to succeed")
+		t.Fatal("expected ApplyDeclarativeHTMLExtractor(fcc-id) to succeed")
 	}
 	if hasUnescapedClickableEvilLink(fccDoc.Markdown) || strings.Contains(fccDoc.Markdown, "[Phish](") || !strings.Contains(fccDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("fcc_id_html leaked unescaped clickable link in Markdown:\n%s", fccDoc.Markdown)
+		t.Fatalf("fcc-id leaked unescaped clickable link in Markdown:\n%s", fccDoc.Markdown)
 	}
 	if reInjectedHeading.MatchString(fccDoc.Markdown) {
-		t.Fatalf("fcc_id_html allowed injected ATX heading:\n%s", fccDoc.Markdown)
+		t.Fatalf("fcc-id allowed injected ATX heading:\n%s", fccDoc.Markdown)
 	}
 	if !strings.Contains(fccDoc.Title, "[Phish]") {
-		t.Fatalf("fcc_id_html Title must remain unescaped plain text, got %q", fccDoc.Title)
+		t.Fatalf("fcc-id Title must remain unescaped plain text, got %q", fccDoc.Title)
 	}
 
 	// 2. open_icecat_json (Title, Brand, BrandPartCode backtick sanitization, FeaturesGroups)
@@ -515,33 +465,33 @@ func TestGTINMarkdownHardening(t *testing.T) {
 			}]
 		}
 	}`)
-	iceDoc, okIce := FormatGTINIdentityJSONDoc("open_icecat_json", icePayload, nil, "https://live.icecat.biz/api?GTIN=012000161155")
+	iceDoc, okIce := formatTwin("open-icecat", icePayload, nil, "https://live.icecat.biz/api?GTIN=012000161155")
 	if !okIce || iceDoc == nil {
-		t.Fatal("expected FormatGTINIdentityJSONDoc(open_icecat_json) to succeed")
+		t.Fatal("expected open-icecat to succeed")
 	}
 	if hasUnescapedClickableEvilLink(iceDoc.Markdown) || strings.Contains(iceDoc.Markdown, "[Phish](") || !strings.Contains(iceDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("open_icecat_json leaked unescaped clickable link in Markdown:\n%s", iceDoc.Markdown)
+		t.Fatalf("open-icecat leaked unescaped clickable link in Markdown:\n%s", iceDoc.Markdown)
 	}
 	if !strings.Contains(iceDoc.Markdown, "`M'bad'`") {
-		t.Fatalf("open_icecat_json must sanitize backticks in BrandPartCode inline code span:\n%s", iceDoc.Markdown)
+		t.Fatalf("open-icecat must sanitize backticks in BrandPartCode inline code span:\n%s", iceDoc.Markdown)
 	}
 	if !strings.Contains(iceDoc.Title, "[Phish]") {
-		t.Fatalf("open_icecat_json Title must remain unescaped plain text, got %q", iceDoc.Title)
+		t.Fatalf("open-icecat Title must remain unescaped plain text, got %q", iceDoc.Title)
 	}
 
 	// 3. prop65_warnings_html (h1, th, td, dl, multi-p)
 	p65HTML := `<!doctype html><html><head><title>Prop 65 [Phish](https://evil.example/p65)</title></head><body><main><h1>Prop 65 [Phish](https://evil.example/p65)</h1><dl><dt>Endpoint [Phish](https://evil.example/p65dt)</dt><dd>Toxicity [Phish](https://evil.example/p65dd)</dd></dl><table><tr><th>Chemical [Phish](https://evil.example/p65th)</th><th>CAS No.</th></tr><tr><td>Lead [Phish](https://evil.example/p65td)</td><td>7439-92-1</td></tr></table><p>Proposition 65 warning details for test item.</p><p># InjectedHeading [Phish](https://evil.example/p65p)</p></main></body></html>`
-	p65Res := GTINIdentityRunHTML("prop65_warnings_html", p65HTML, "https://oehha.ca.gov/proposition-65/chemicals/lead", "prop65-warnings")
+	p65Res := readPage("prop65-warnings", p65HTML, "https://oehha.ca.gov/proposition-65/chemicals/lead", "prop65-warnings")
 	if p65Res == nil {
-		t.Fatal("expected GTINIdentityRunHTML(prop65_warnings_html) to succeed")
+		t.Fatal("expected GTINIdentityRunHTML(prop65-warnings) to succeed")
 	}
 	if hasUnescapedClickableEvilLink(p65Res.Markdown) || strings.Contains(p65Res.Markdown, "[Phish](") || !strings.Contains(p65Res.Markdown, `\[Phish\]`) {
-		t.Fatalf("prop65_warnings_html leaked unescaped clickable link in Markdown:\n%s", p65Res.Markdown)
+		t.Fatalf("prop65-warnings leaked unescaped clickable link in Markdown:\n%s", p65Res.Markdown)
 	}
 	if reInjectedHeading.MatchString(p65Res.Markdown) {
-		t.Fatalf("prop65_warnings_html allowed injected ATX heading:\n%s", p65Res.Markdown)
+		t.Fatalf("prop65-warnings allowed injected ATX heading:\n%s", p65Res.Markdown)
 	}
 	if !strings.Contains(p65Res.Title, "[Phish]") {
-		t.Fatalf("prop65_warnings_html Title must remain unescaped plain text, got %q", p65Res.Title)
+		t.Fatalf("prop65-warnings Title must remain unescaped plain text, got %q", p65Res.Title)
 	}
 }

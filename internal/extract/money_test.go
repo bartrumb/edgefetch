@@ -134,79 +134,62 @@ func moneyLoadManifest(t *testing.T, slug string) *DeclarativeAdapterManifest {
 	return m
 }
 
-func TestMoneyModePredicatesAndJSONExtractors(t *testing.T) {
-	jsonModes := []string{
-		"fec_json", "senate_lda_json", "sam_gov_json", "grants_gov_json",
-		"fpds_sam_awards_json", "treasury_fiscal_json", "propublica_nonprofit_json",
-		"irs_teos_json", "opencorporates_json", "state_sos_json",
-	}
-	for _, m := range jsonModes {
-		if !IsMoneyJSONMode(m) {
-			t.Fatalf("IsMoneyJSONMode(%q) = false", m)
-		}
-	}
-	if IsMoneyJSONMode("unknown_json") {
-		t.Fatalf("unexpected true for unknown_json")
-	}
-	if !IsMoneyTextMode("fpds_atom_xml") || IsMoneyTextMode("other") {
-		t.Fatalf("unexpected IsMoneyTextMode result")
-	}
-
+func TestMoneyJSONExtractors(t *testing.T) {
 	// FEC candidate + pagination cap <= 25
 	var fecItems []string
 	for i := 1; i <= 30; i++ {
 		fecItems = append(fecItems, fmt.Sprintf(`{"candidate_id":"S8FL%05d","name":"CANDIDATE %d","party":"DEM","office":"S","state":"FL","cycles":[2026]}`, i, i))
 	}
 	fecSearchJSON := `{"pagination":{"count":30},"results":[` + strings.Join(fecItems, ",") + `]}`
-	fecDoc, okFEC := FormatMoneyJSONDoc("fec_json", []byte(fecSearchJSON), nil, "https://api.open.fec.gov/v1/candidates/")
+	fecDoc, okFEC := formatTwin("fec", []byte(fecSearchJSON), nil, "https://api.open.fec.gov/v1/candidates/")
 	if !okFEC || fecDoc == nil || len(fecDoc.Records) != 25 || fecDoc.Total == nil || *fecDoc.Total != 30 || fecDoc.Truncated == nil || !*fecDoc.Truncated {
 		t.Fatalf("expected FEC search capped at 25/30, got ok=%v doc=%+v", okFEC, fecDoc)
 	}
-	fecSingleMD, okSingleFEC := FormatMoneyJSONMode("fec_json", []byte(`{"results":[{"candidate_id":"S8FL00216","name":"BARTLETT, HAMILTON ALLEN SMITH","party_full":"DEMOCRATIC PARTY","office_full":"Senate","state":"FL","cycles":[2018]}]}`), nil, "https://www.fec.gov/data/candidate/S8FL00216/")
+	fecSingleMD, okSingleFEC := formatTwinMarkdown("fec", []byte(`{"results":[{"candidate_id":"S8FL00216","name":"BARTLETT, HAMILTON ALLEN SMITH","party_full":"DEMOCRATIC PARTY","office_full":"Senate","state":"FL","cycles":[2018]}]}`), nil, "https://www.fec.gov/data/candidate/S8FL00216/")
 	if !okSingleFEC || !strings.Contains(fecSingleMD, "S8FL00216") || !strings.Contains(fecSingleMD, "DEMOCRATIC PARTY") {
 		t.Fatalf("FEC single candidate failed: ok=%v md=%s", okSingleFEC, fecSingleMD)
 	}
 
-	ldaMD, okLDA := FormatMoneyJSONMode("senate_lda_json", []byte(`{"filing_uuid":"a934e791-d564-4fd3-8b78-041f8cfcf115","filing_type_display":"1st Quarter - Report","filing_year":2026,"expenses":"40000.00","dt_posted":"2026-04-20T14:30:00Z","registrant":{"name":"Civic Grid Advisors LLC"},"client":{"name":"Clean Grid Coalition"},"lobbying_activities":[{"general_issue_code_display":"Energy/Nuclear","description":"Grid modernization"}]}`), nil, "https://lda.gov/api/v1/filings/a934e791-d564-4fd3-8b78-041f8cfcf115/")
+	ldaMD, okLDA := formatTwinMarkdown("senate-lda", []byte(`{"filing_uuid":"a934e791-d564-4fd3-8b78-041f8cfcf115","filing_type_display":"1st Quarter - Report","filing_year":2026,"expenses":"40000.00","dt_posted":"2026-04-20T14:30:00Z","registrant":{"name":"Civic Grid Advisors LLC"},"client":{"name":"Clean Grid Coalition"},"lobbying_activities":[{"general_issue_code_display":"Energy/Nuclear","description":"Grid modernization"}]}`), nil, "https://lda.gov/api/v1/filings/a934e791-d564-4fd3-8b78-041f8cfcf115/")
 	if !okLDA || !strings.Contains(ldaMD, "$40,000.00") || !strings.Contains(ldaMD, "Clean Grid Coalition") {
 		t.Fatalf("Senate LDA single failed: ok=%v md=%s", okLDA, ldaMD)
 	}
 
 	// SAM.gov opportunities + SAM contract awards
-	samMD, okSAM := FormatMoneyJSONMode("sam_gov_json", []byte(`{"totalRecords":1,"opportunitiesData":[{"noticeId":"sam-opp-75001","title":"Edge Telemetry Modernization","solicitationNumber":"SOL-75001","fullParentPathName":"DEPT OF INTERIOR","postedDate":"2026-10-15"}]}`), nil, "https://sam.gov/opp/sam-opp-75001/view")
+	samMD, okSAM := formatTwinMarkdown("sam-gov#1", []byte(`{"totalRecords":1,"opportunitiesData":[{"noticeId":"sam-opp-75001","title":"Edge Telemetry Modernization","solicitationNumber":"SOL-75001","fullParentPathName":"DEPT OF INTERIOR","postedDate":"2026-10-15"}]}`), nil, "https://sam.gov/opp/sam-opp-75001/view")
 	if !okSAM || !strings.Contains(samMD, "SOL-75001") {
 		t.Fatalf("SAM opportunities failed: ok=%v md=%s", okSAM, samMD)
 	}
-	samAwardMD, okAward := FormatMoneyJSONMode("fpds_sam_awards_json", []byte(`{"totalRecords":1,"awardSummary":[{"piid":"140D0426F7701","title":"Telemetry Contract","recipientName":"Acme Systems","obligatedAmount":425000,"dateSigned":"2026-06-25"}]}`), nil, "https://api.sam.gov/contract-awards/v1/search?limit=1")
+	samAwardMD, okAward := formatTwinMarkdown("fpds-sam-contract-awards#3", []byte(`{"totalRecords":1,"awardSummary":[{"piid":"140D0426F7701","title":"Telemetry Contract","recipientName":"Acme Systems","obligatedAmount":425000,"dateSigned":"2026-06-25"}]}`), nil, "https://api.sam.gov/contract-awards/v1/search?limit=1")
 	if !okAward || !strings.Contains(samAwardMD, "140D0426F7701") || !strings.Contains(samAwardMD, "$425,000.00") {
 		t.Fatalf("SAM contract awards failed: ok=%v md=%s", okAward, samAwardMD)
 	}
 
 	// Grants.gov (honest range fallback when floor absent)
-	grantsMD, okGrants := FormatMoneyJSONMode("grants_gov_json", []byte(`{"errorcode":0,"msg":"Webservice Succeeds","data":{"id":357601,"opportunityNumber":"FOA-76","opportunityTitle":"Regional Innovation Engines","owningAgencyCode":"NSF","synopsis":{"agencyName":"National Science Foundation","awardCeiling":15000000}}}`), nil, "https://www.grants.gov/search-results-detail/357601")
+	grantsMD, okGrants := formatTwinMarkdown("grants-gov", []byte(`{"errorcode":0,"msg":"Webservice Succeeds","data":{"id":357601,"opportunityNumber":"FOA-76","opportunityTitle":"Regional Innovation Engines","owningAgencyCode":"NSF","synopsis":{"agencyName":"National Science Foundation","awardCeiling":15000000}}}`), nil, "https://www.grants.gov/search-results-detail/357601")
 	if !okGrants || !strings.Contains(grantsMD, "$15,000,000.00") || strings.Contains(grantsMD, "N/A") {
 		t.Fatalf("Grants.gov failed or leaked N/A: ok=%v md=%s", okGrants, grantsMD)
 	}
 
 	fpdsXML := `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>FPDS-NG Feed</title><entry><title>MOD 0 TO 140D0426F7701</title><link href="https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC"/><modified>2026-06-25T12:00:00Z</modified><content xmlns:ns1="https://www.fpds.gov/FPDS"><ns1:award><ns1:awardID><ns1:awardContractID><ns1:agencyID name="DEPT OF INTERIOR">140D</ns1:agencyID><ns1:PIID>140D0426F7701</ns1:PIID></ns1:awardContractID></ns1:awardID><ns1:relevantContractDates><ns1:signedDate>2026-06-25</ns1:signedDate></ns1:relevantContractDates><ns1:dollarValues><ns1:obligatedAmount>425000</ns1:obligatedAmount></ns1:dollarValues></ns1:award></content></entry></feed>`
-	fpdsDoc, okFPDS := FormatMoneyTextDoc("fpds_atom_xml", fpdsXML, nil, "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC")
+	fpdsDoc, okFPDS := formatTwin("fpds-sam-contract-awards", fpdsXML, nil, "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC")
 	if !okFPDS || fpdsDoc == nil || len(fpdsDoc.Records) != 1 || fpdsDoc.Records[0]["piid"] != "140D0426F7701" || !strings.Contains(fpdsDoc.Markdown, "$425,000.00") {
 		t.Fatalf("FPDS Atom XML failed: ok=%v doc=%+v", okFPDS, fpdsDoc)
 	}
 
-	treasMD, okTreas := FormatMoneyJSONMode("treasury_fiscal_json", []byte(`{"data":[{"record_date":"2026-10-30","tot_pub_debt_out_amt":"36123456789012.34"}],"meta":{"labels":{"record_date":"Record Date","tot_pub_debt_out_amt":"Total Public Debt Outstanding"},"total-count":1}}`), nil, "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/")
+	treasMD, okTreas := formatTwinMarkdown("treasury-fiscal-data", []byte(`{"data":[{"record_date":"2026-10-30","tot_pub_debt_out_amt":"36123456789012.34"}],"meta":{"labels":{"record_date":"Record Date","tot_pub_debt_out_amt":"Total Public Debt Outstanding"},"total-count":1}}`), nil, "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/")
 	if !okTreas || !strings.Contains(treasMD, "Record Date") || !strings.Contains(treasMD, "36123456789012.34") {
 		t.Fatalf("Treasury Fiscal failed: ok=%v md=%s", okTreas, treasMD)
 	}
 
 	// ProPublica Nonprofits
-	ppMD, okPP := FormatMoneyJSONMode("propublica_nonprofit_json", []byte(`{"organization":{"ein":521693387,"name":"World Wildlife Fund Inc","city":"Washington","state":"DC","ntee_code":"C30"},"filings_with_data":[{"tax_prd_yr":2023,"formtype":0,"totrevenue":450000000}]}`), nil, "https://projects.propublica.org/nonprofits/organizations/521693387")
+	ppMD, okPP := formatTwinMarkdown("propublica-nonprofits", []byte(`{"organization":{"ein":521693387,"name":"World Wildlife Fund Inc","city":"Washington","state":"DC","ntee_code":"C30"},"filings_with_data":[{"tax_prd_yr":2023,"formtype":0,"totrevenue":450000000}]}`), nil, "https://projects.propublica.org/nonprofits/organizations/521693387")
 	if !okPP || !strings.Contains(ppMD, "52-1693387") || !strings.Contains(ppMD, "$450,000,000.00") {
 		t.Fatalf("ProPublica failed: ok=%v md=%s", okPP, ppMD)
 	}
 
 	// IRS TEOS, FDIC, NCUA, CFPB, OpenCorporates, State SOS
-	if md, ok := FormatMoneyJSONMode("irs_teos_json", []byte(`{"organizations":[{"ein":"521693387","name":"World Wildlife Fund Inc","city":"Washington","state":"DC","deductibilityStatus":"PC"}]}`), nil, "https://apps.irs.gov/app/eos/allSearch?ein=521693387"); !ok || !strings.Contains(md, "52-1693387") {
+	if md, ok := formatTwinMarkdown("irs-teos", []byte(`{"organizations":[{"ein":"521693387","name":"World Wildlife Fund Inc","city":"Washington","state":"DC","deductibilityStatus":"PC"}]}`), nil, "https://apps.irs.gov/app/eos/allSearch?ein=521693387"); !ok || !strings.Contains(md, "52-1693387") {
 		t.Fatalf("IRS TEOS JSON failed: ok=%v md=%s", ok, md)
 	}
 	fdicManifest := moneyLoadManifest(t, "fdic-bankfind")
@@ -224,10 +207,10 @@ func TestMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 	if doc, ok := FormatTwinOnManifest(cfpbManifest, cfpbURL, `{"hits":{"total":{"value":1},"hits":[{"_source":{"complaint_id":"3204968","company":"EQUIFAX, INC.","product":"Credit reporting","issue":"Incorrect information on your report","date_received":"2019-04-08"}}]}}`, cfpbURL); !ok || doc == nil || !strings.Contains(doc.Markdown, "EQUIFAX, INC.") {
 		t.Fatalf("CFPB dsl:2 failed: ok=%v doc=%+v", ok, doc)
 	}
-	if md, ok := FormatMoneyJSONMode("opencorporates_json", []byte(`{"results":{"company":{"name":"DEMO CORPS HOLDINGS, LLC","company_number":"3857729","jurisdiction_code":"us_de","incorporation_date":"2004-09-21","current_status":"Active"}}}`), nil, "https://api.opencorporates.com/v0.4/companies/us_de/3857729"); !ok || !strings.Contains(md, "3857729") {
+	if md, ok := formatTwinMarkdown("opencorporates", []byte(`{"results":{"company":{"name":"DEMO CORPS HOLDINGS, LLC","company_number":"3857729","jurisdiction_code":"us_de","incorporation_date":"2004-09-21","current_status":"Active"}}}`), nil, "https://api.opencorporates.com/v0.4/companies/us_de/3857729"); !ok || !strings.Contains(md, "3857729") {
 		t.Fatalf("OpenCorporates JSON failed: ok=%v md=%s", ok, md)
 	}
-	if md, ok := FormatMoneyJSONMode("state_sos_json", []byte(`{"rows":{"1":{"ENTITY_NUM":"C8600001","TITLE":["PACIFIC TRAIL WORKS LLC"],"STATUS":"Active","FILING_DATE":"2024-03-15"}}}`), nil, "https://bizfileonline.sos.ca.gov/api/Records/businesssearch/8600001"); !ok || !strings.Contains(md, "C8600001") {
+	if md, ok := formatTwinMarkdown("state-sos-business", []byte(`{"rows":{"1":{"ENTITY_NUM":"C8600001","TITLE":["PACIFIC TRAIL WORKS LLC"],"STATUS":"Active","FILING_DATE":"2024-03-15"}}}`), nil, "https://bizfileonline.sos.ca.gov/api/Records/businesssearch/8600001"); !ok || !strings.Contains(md, "C8600001") {
 		t.Fatalf("State SOS JSON failed: ok=%v md=%s", ok, md)
 	}
 }
@@ -235,72 +218,72 @@ func TestMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 func TestMoneyHTMLAndNegativeRejections(t *testing.T) {
 	// 1. OpenCorporates HTML fallback omits login-gated fields
 	ocHTML := `<!doctype html><html><body><h1>DEMO CORPS HOLDINGS, LLC</h1><dl class="attributes"><dt>Company Number</dt><dd class="company_number">3857729</dd><dt>Status</dt><dd>Active</dd><dt>Directors / Officers</dt><dd><a href="/users/sign_in">Please log in to see this data</a></dd></dl></body></html>`
-	ocMD, okOC := RunMoneyHTMLMode("opencorporates_html", ocHTML, "https://opencorporates.com/companies/us_de/3857729")
+	ocMD, okOC := readPageMarkdown("opencorporates", ocHTML, "https://opencorporates.com/companies/us_de/3857729")
 	if !okOC || !strings.Contains(ocMD, "3857729") || strings.Contains(ocMD, "Please log in") {
 		t.Fatalf("OpenCorporates HTML failed or leaked login prompt: ok=%v md=%s", okOC, ocMD)
 	}
 
 	// 2. NCUA public HTML extraction
 	ncuaHTML := `<!doctype html><html><head><title>Call Report Data | NCUA</title></head><body><main><h1>Credit Union Call Report Data</h1><p>Quarterly 5300 Call Report financial performance data for federally insured credit unions.</p></main></body></html>`
-	if md, ok := RunMoneyHTMLMode("ncua_html", ncuaHTML, "https://ncua.gov/analysis/credit-union-corporate-call-report-data"); !ok || !strings.Contains(md, "5300 Call Report") {
+	if md, ok := readPageMarkdown("ncua-credit-unions", ncuaHTML, "https://ncua.gov/analysis/credit-union-corporate-call-report-data"); !ok || !strings.Contains(md, "5300 Call Report") {
 		t.Fatalf("NCUA HTML failed: ok=%v md=%s", ok, md)
 	}
 
 	// 3. State SOS DE WebForms HTML extraction
 	deHTML := `<!doctype html><html><head><title>Division of Corporations - Filing</title></head><body><h1>Entity Details</h1><table><tr><th>Entity Name</th><td>ACME HOLDINGS LLC</td></tr><tr><th>File Number</th><td>3857729</td></tr></table></body></html>`
-	if md, ok := RunMoneyHTMLMode("state_sos_html", deHTML, "https://icis.corp.delaware.gov/ecorp/entitysearch/namesearch.aspx"); !ok || !strings.Contains(md, "ACME HOLDINGS LLC") {
+	if md, ok := readPageMarkdown("state-sos-business", deHTML, "https://icis.corp.delaware.gov/ecorp/entitysearch/namesearch.aspx"); !ok || !strings.Contains(md, "ACME HOLDINGS LLC") {
 		t.Fatalf("State SOS DE HTML failed: ok=%v md=%s", ok, md)
 	}
 
 	// 3b. State SOS TX Comptroller HTML extraction skips nav <p> and selects main <p>
 	txHTML := `<!doctype html><html><head><title>Franchise Tax</title></head><body><nav><p>Global navigation link description that is long enough to be skipped.</p></nav><main><h1>Franchise Tax</h1><p>Texas franchise tax is a privilege tax imposed on each taxable entity formed or organized in Texas.</p></main></body></html>`
-	txMD, okTX := RunMoneyHTMLMode("state_sos_html", txHTML, "https://comptroller.texas.gov/taxes/franchise/")
+	txMD, okTX := readPageMarkdown("state-sos-business", txHTML, "https://comptroller.texas.gov/taxes/franchise/")
 	if !okTX || !strings.Contains(txMD, "Texas franchise tax is a privilege tax") || strings.Contains(txMD, "Global navigation link") {
 		t.Fatalf("State SOS TX HTML failed or included nav <p>: ok=%v md=%s", okTX, txMD)
 	}
 
 	// 4. Negative HTML / WAF / Maintenance / Incapsula / Cloudflare / Empty SPA / Error URL checks
 	negHTMLCases := []struct {
-		mode string
+		ref  string
 		url  string
 		html string
 	}{
-		{"irs_teos_html", "https://apps.irs.gov/app/eos/", `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access. errors.edgesuite.net</p></body></html>`},
-		{"senate_lda_html", "https://lda.senate.gov/filings/public/filing/1/", `<html><head><title>U.S. Senate: Site Under Maintenance</title></head><body><h1>Site Under Maintenance</h1></body></html>`},
-		{"state_sos_html", "https://bizfileonline.sos.ca.gov/search/business", `<html><head><META NAME="robots" CONTENT="NOINDEX, NOFOLLOW"><script src="/_Incapsula_Resource?SWJIYLWA=1"></script></head><body><p>Request unsuccessful. Incapsula incident ID: 999</p></body></html>`},
-		{"state_sos_html", "https://search.sunbiz.org/Inquiry/CorporationSearch/ByName", `<html><head><title>Just a moment...</title></head><body><div class="challenge-platform">Enable JavaScript</div></body></html>`},
-		{"sam_gov_html", "https://sam.gov/opp/1/view", `<!doctype html><html><head><title>SAM.gov</title></head><body><app-root></app-root><script src="main.js"></script></body></html>`},
-		{"fdic_bankfind_html", "https://banks.data.fdic.gov/bankfind-suite/bankfind", `<!doctype html><html><head><title>BankFind Suite</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`},
-		{"ncua_html", "https://mapping.ncua.gov/CreditUnionDetails/60006", `<!doctype html><html><head><title>Credit Union Locator</title></head><body><app-root></app-root></body></html>`},
-		{"fec_html", "https://www.fec.gov/error", `<html><head><title>Error</title></head><body><h1>Something went wrong</h1><p>An unexpected error occurred during processing.</p></body></html>`},
+		{"irs-teos", "https://apps.irs.gov/app/eos/", `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access. errors.edgesuite.net</p></body></html>`},
+		{"senate-lda", "https://lda.senate.gov/filings/public/filing/1/", `<html><head><title>U.S. Senate: Site Under Maintenance</title></head><body><h1>Site Under Maintenance</h1></body></html>`},
+		{"state-sos-business", "https://bizfileonline.sos.ca.gov/search/business", `<html><head><META NAME="robots" CONTENT="NOINDEX, NOFOLLOW"><script src="/_Incapsula_Resource?SWJIYLWA=1"></script></head><body><p>Request unsuccessful. Incapsula incident ID: 999</p></body></html>`},
+		{"state-sos-business", "https://search.sunbiz.org/Inquiry/CorporationSearch/ByName", `<html><head><title>Just a moment...</title></head><body><div class="challenge-platform">Enable JavaScript</div></body></html>`},
+		{"sam-gov", "https://sam.gov/opp/1/view", `<!doctype html><html><head><title>SAM.gov</title></head><body><app-root></app-root><script src="main.js"></script></body></html>`},
+		{"fdic-bankfind", "https://banks.data.fdic.gov/bankfind-suite/bankfind", `<!doctype html><html><head><title>BankFind Suite</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`},
+		{"ncua-credit-unions", "https://mapping.ncua.gov/CreditUnionDetails/60006", `<!doctype html><html><head><title>Credit Union Locator</title></head><body><app-root></app-root></body></html>`},
+		{"fec", "https://www.fec.gov/error", `<html><head><title>Error</title></head><body><h1>Something went wrong</h1><p>An unexpected error occurred during processing.</p></body></html>`},
 	}
 	for _, tc := range negHTMLCases {
-		if md, ok := RunMoneyHTMLMode(tc.mode, tc.html, tc.url); ok || md != "" {
-			t.Fatalf("expected %s on %s to reject negative HTML, got md=%q", tc.mode, tc.url, md)
+		if md, ok := readPageMarkdown(tc.ref, tc.html, tc.url); ok || md != "" {
+			t.Fatalf("expected %s on %s to reject negative HTML, got md=%q", tc.ref, tc.url, md)
 		}
 	}
 
 	// 5. Negative JSON / XML error checks
 	negJSONCases := []struct {
-		mode string
+		ref  string
 		body string
 	}{
-		{"fec_json", `{"message":"Candidate not found","status":404}`},
-		{"fec_json", `{"results":[]}`},
-		{"senate_lda_json", `{"detail":"Not found."}`},
-		{"sam_gov_json", `{"error":{"code":404,"message":"Not found"}}`},
-		{"grants_gov_json", `{"errorcode":1,"msg":"Opportunity not found"}`},
-		{"grants_gov_json", `{"message":"Missing Authentication Token"}`},
-		{"fpds_sam_awards_json", `{"awardSummary":[]}`},
-		{"treasury_fiscal_json", `{"data":[]}`},
-		{"propublica_nonprofit_json", `{"error":"Organization not found"}`},
-		{"irs_teos_json", `{"organizations":[]}`},
-		{"opencorporates_json", `{"error":{"message":"Invalid Api Token. Please check your OpenCorporates account"}}`},
-		{"state_sos_json", `{"rows":{}}`},
+		{"fec", `{"message":"Candidate not found","status":404}`},
+		{"fec", `{"results":[]}`},
+		{"senate-lda", `{"detail":"Not found."}`},
+		{"sam-gov#1", `{"error":{"code":404,"message":"Not found"}}`},
+		{"grants-gov", `{"errorcode":1,"msg":"Opportunity not found"}`},
+		{"grants-gov", `{"message":"Missing Authentication Token"}`},
+		{"fpds-sam-contract-awards#3", `{"awardSummary":[]}`},
+		{"treasury-fiscal-data", `{"data":[]}`},
+		{"propublica-nonprofits", `{"error":"Organization not found"}`},
+		{"irs-teos", `{"organizations":[]}`},
+		{"opencorporates", `{"error":{"message":"Invalid Api Token. Please check your OpenCorporates account"}}`},
+		{"state-sos-business", `{"rows":{}}`},
 	}
 	for _, tc := range negJSONCases {
-		if md, ok := FormatMoneyJSONMode(tc.mode, []byte(tc.body), nil, "https://example.gov/"); ok || md != "" {
-			t.Fatalf("expected %s to reject negative JSON %s, got md=%q", tc.mode, tc.body, md)
+		if md, ok := formatTwinMarkdown(tc.ref, []byte(tc.body), nil, "https://example.gov/"); ok || md != "" {
+			t.Fatalf("expected %s to reject negative JSON %s, got md=%q", tc.ref, tc.body, md)
 		}
 	}
 	for _, tc := range []struct {
@@ -318,10 +301,10 @@ func TestMoneyHTMLAndNegativeRejections(t *testing.T) {
 		}
 	}
 
-	if md, ok := FormatMoneyTextMode("fpds_atom_xml", `<html><head><title>ezSearch - Page not found</title></head></html>`, nil, "https://www.fpds.gov/ezsearch/FEEDS/ATOM"); ok || md != "" {
-		t.Fatalf("expected fpds_atom_xml to reject HTML error page")
+	if md, ok := formatTwinMarkdown("fpds-sam-contract-awards", `<html><head><title>ezSearch - Page not found</title></head></html>`, nil, "https://www.fpds.gov/ezsearch/FEEDS/ATOM"); ok || md != "" {
+		t.Fatalf("expected fpds-sam-contract-awards to reject HTML error page")
 	}
-	if md, ok := FormatMoneyTextMode("fpds_atom_xml", `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Empty</title></feed>`, nil, "https://www.fpds.gov/ezsearch/FEEDS/ATOM"); ok || md != "" {
-		t.Fatalf("expected fpds_atom_xml to reject empty Atom feed")
+	if md, ok := formatTwinMarkdown("fpds-sam-contract-awards", `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Empty</title></feed>`, nil, "https://www.fpds.gov/ezsearch/FEEDS/ATOM"); ok || md != "" {
+		t.Fatalf("expected fpds-sam-contract-awards to reject empty Atom feed")
 	}
 }

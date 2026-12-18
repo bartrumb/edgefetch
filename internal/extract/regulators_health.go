@@ -11,136 +11,36 @@ import (
 )
 
 const (
-	regulatorsHealthMaxHTMLBytes    = 2 * 1024 * 1024
-	regulatorsHealthMaxJSONBytes    = maxSiteJSONBytes
-	regulatorsHealthMaxTextBytes    = 4 * 1024 * 1024
-	regulatorsHealthMaxRecords      = 25
-	regulatorsHealthMaxHPTLocations = 50
+	regulatorsHealthMaxJSONBytes = maxSiteJSONBytes
+	regulatorsHealthMaxTextBytes = 4 * 1024 * 1024
+	regulatorsHealthMaxRecords   = 25
 )
 
 var regulatorsHealthFinalizeOpts = finalizeDocOpts{MaxRecords: regulatorsHealthMaxRecords}
 
-// registerBuiltinHTMLModesRegulatorsHealth registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-// Every mode was migrated to its adapter's `mode: dsl_v2` htmlRoute; the names stay registered as dispatchers so
-// packs and older manifests that still say `uses: legacy/<mode>` keep loading.
-func registerBuiltinHTMLModesRegulatorsHealth() {
-	registerDSLV2DispatchHTMLModes(map[string]string{
-		"gao_reports_html":            "gao-reports",
-		"cbo_html":                    "cbo",
-		"everycrs_html":               "everycrsreport",
-		"gov_wp_newsroom_html":        "gov-wordpress-newsrooms",
-		"gsa_site_scanning_html":      "gsa-site-scanning",
-		"va_facilities_html":          "va-lighthouse-facilities",
-		"healthcare_gov_html":         "healthcare-gov-marketplace",
-		"cms_price_transparency_html": "cms-price-transparency",
-		"medicaid_nadac_html":         "medicaid-nadac",
-		"usps_docs_html":              "usps-addresses",
-		"sba_dsbs_loans_html":         "sba-dsbs-loans",
-	})
-}
-
-// IsRegulatorsHealthJSONMode reports whether mode is one of the health regulator JSON formatters.
-func IsRegulatorsHealthJSONMode(mode string) bool {
-	switch mode {
-	case "healthcare_marketplace_json",
-		"cms_mrf_json",
-		"medicaid_nadac_json",
-		"carrier_tracking_json",
-		"sba_dkan_json":
-		return true
-	default:
-		return false
-	}
-}
-
-// IsRegulatorsHealthTextMode reports whether mode is one of the health regulator text/RSS/CSV formatters.
-func IsRegulatorsHealthTextMode(mode string) bool {
-	switch mode {
-	case "gao_rss_xml",
-		"cbo_rss_xml",
-		"everycrs_csv",
-		"cms_hpt_txt",
-		"cms_mrf_csv":
-		return true
-	default:
-		return false
-	}
-}
-
-// FormatRegulatorsHealthJSONDoc formats a health regulator JSON twin payload into DeclarativeFormattedDoc.
-func FormatRegulatorsHealthJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsRegulatorsHealthJSONMode(mode) || len(raw) == 0 || len(raw) > regulatorsHealthMaxJSONBytes {
+// formatHospitalPriceJSON formats a hospital's machine-readable price file in JSON.
+func formatHospitalPriceJSON(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(body) > regulatorsHealthMaxJSONBytes {
 		return nil, false
 	}
-
-	// cms_mrf_json must detect ZIP (PK\x03\x04) and gzip (\x1f\x8b) magic bytes before JSON parsing.
-	if mode == "cms_mrf_json" {
-		if archFmt := regulatorsHealthDetectArchiveFormat(raw); archFmt != "" {
-			doc := regulatorsHealthFormatCMSArchiveDoc(archFmt, len(raw), origURL)
-			return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
-		}
-		doc, handled := regulatorsHealthFormatCMSMRFJSON(raw, origURL)
-		if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-			return nil, false
-		}
-		return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
+	// Some hospitals serve a ZIP or gzip archive under a .json address.
+	if archive := regulatorsHealthDetectArchiveFormat([]byte(body)); archive != "" {
+		return commonFinalizeDoc(regulatorsHealthFormatCMSArchiveDoc(archive, len(body), pageURL), regulatorsHealthFinalizeOpts), true
 	}
-
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return nil, false
-	}
-	// Migrated to dslV2 routes. The mode names stay so packs and manifests that still say `uses: legacy/<mode>` (the
-	// frozen pack baseline) validate; every route of each adapter runs the same spec.
-	switch mode {
-	case "healthcare_marketplace_json":
-		return formatAdapterDSLV2CompanionJSON("healthcare-gov-marketplace", trimmed, origURL)
-	case "carrier_tracking_json":
-		return formatAdapterDSLV2CompanionJSON("carrier-tracking-official", trimmed, origURL)
-	case "medicaid_nadac_json":
-		return formatAdapterDSLV2CompanionJSON("medicaid-nadac", trimmed, origURL)
-	case "sba_dkan_json":
-		return formatAdapterDSLV2CompanionJSON("sba-dsbs-loans", trimmed, origURL)
-	}
-	return nil, false
+	doc, ok := regulatorsHealthFormatCMSMRFJSON([]byte(body), pageURL)
+	return finishFormattedDoc(doc, ok, regulatorsHealthFinalizeOpts)
 }
 
-// FormatRegulatorsHealthTextDoc formats a health regulator text/RSS/CSV payload into DeclarativeFormattedDoc.
-func FormatRegulatorsHealthTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsRegulatorsHealthTextMode(mode) || len(rawBody) == 0 || len(rawBody) > regulatorsHealthMaxTextBytes {
+// formatHospitalPriceCSV formats a hospital's machine-readable price file in CSV.
+func formatHospitalPriceCSV(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(body) > regulatorsHealthMaxTextBytes {
 		return nil, false
 	}
-	switch mode {
-	case "everycrs_csv":
-		// Migrated to the everycrsreport adapter's dslV2 spec (line readers). The mode name
-		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
-		return formatAdapterDSLV2CompanionText("everycrsreport", "/reports.csv", rawBody, origURL)
-	case "cms_hpt_txt":
-		return formatAdapterDSLV2CompanionText("cms-price-transparency", "/cms-hpt.txt", rawBody, origURL)
-	case "gao_rss_xml":
-		// RSS/Atom feeds run the adapter's `source.kind: xml` dslV2 route.
-		return formatAdapterDSLV2XMLRoute("gao-reports", []byte(rawBody), origURL)
-	case "cbo_rss_xml":
-		return formatAdapterDSLV2XMLRoute("cbo", []byte(rawBody), origURL)
+	if archive := regulatorsHealthDetectArchiveFormat([]byte(body)); archive != "" {
+		return commonFinalizeDoc(regulatorsHealthFormatCMSArchiveDoc(archive, len(body), pageURL), regulatorsHealthFinalizeOpts), true
 	}
-
-	if mode == "cms_mrf_csv" {
-		if archFmt := regulatorsHealthDetectArchiveFormat([]byte(rawBody)); archFmt != "" {
-			doc := regulatorsHealthFormatCMSArchiveDoc(archFmt, len(rawBody), origURL)
-			return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
-		}
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "cms_mrf_csv":
-		doc, handled = regulatorsHealthFormatCMSMRFCSV(rawBody, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return commonFinalizeDoc(doc, regulatorsHealthFinalizeOpts), true
+	doc, ok := regulatorsHealthFormatCMSMRFCSV(body, pageURL)
+	return finishFormattedDoc(doc, ok, regulatorsHealthFinalizeOpts)
 }
 
 // ── Shared Formatting & DOM Helpers ─────────────────────────────────────────────────────────────

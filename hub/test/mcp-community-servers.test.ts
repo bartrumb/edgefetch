@@ -71,7 +71,7 @@ test('directory servers are marked untrusted, and no credential can be stored fo
 
   // Community directory MCPs must be blocked from storing credentials in the Vault
   const mcpVault = createMemoryMcpVaultStore();
-  const ownerSecret = 'wave2d_dev_owner_secret_token_32chars';
+  const ownerSecret = 'sample_dev_owner_secret_token_32chars';
   const oauthDb = new DatabaseSync(':memory:');
   oauthDb.exec(OAUTH_SQLITE_SCHEMA);
   const oauthStore = createSqliteOAuthStore({
@@ -91,7 +91,7 @@ test('directory servers are marked untrusted, and no credential can be stored fo
     mcpSlug: 'edgefetch',
     ownerSecret,
     vaultStore: mcpVault,
-    vaultMasterKey: 'wave2d_dev_mcp_vault_master_key_32ch',
+    vaultMasterKey: 'sample_dev_mcp_vault_master_key_32ch',
     selfHost: 'hub.example',
     oauthStore,
     allowedTargets: ['auto' as const],
@@ -155,8 +155,8 @@ test('directory servers are marked untrusted, and no credential can be stored fo
 test('the admin test call refuses a stored directory server before it reads the credential', async () => {
 
   const mcpVault = createMemoryMcpVaultStore();
-  const ownerSecret = 'wave2d_dev_case1_owner_secret_32ch';
-  const vaultMasterKey = 'wave2d_dev_case1_vault_master_32ch';
+  const ownerSecret = 'sample_dev_case1_owner_secret_32ch';
+  const vaultMasterKey = 'sample_dev_case1_vault_master_32ch';
   const leakedSecret = 'LEAKED_LEGACY_SMITHERY_BEARER_SECRET';
   const remoteUrl = 'https://server.smithery.ai/tampered/mcp';
   const remoteOrigin = 'https://server.smithery.ai';

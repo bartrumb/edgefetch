@@ -14,9 +14,8 @@ func hasUnescapedClickableEvilLinkCommerce(s string) bool {
 	return regexp.MustCompile(`(?:^|[^\\])\[[^\]\\\n]*\](?:\\)*\(\s*https?://evil\.example`).MatchString(s)
 }
 
-// TestR10P3CommerceTwinEscapes... runs hostile payloads through the declarative commerce twin path
-// (extract's commerce registry, which internal/catalog fills). It once pinned the Go-only
-// formatCommerceTwinGo; the Go node now formats commerce twins with the internal/catalog formatters production serves.
+// TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeadingsLinksImages runs hostile payloads through the twin routes
+// of the shopify and woocommerce adapters.
 func TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeadingsLinksImages(t *testing.T) {
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+.*(?:Injected|Pwned|EvilHeading)`)
 
@@ -62,7 +61,7 @@ func TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeading
 		t.Fatalf("marshal shopifyPayload: %v", err)
 	}
 
-	doc, ok := extract.FormatJSONWithExtractSpec(string(shopifyPayload), extract.DeclarativeExtractSpec{CommerceMode: "shopify_product"}, nil, "https://shop.example.com/products/widget")
+	doc, ok := extract.FormatAdapterDSLV2TwinWithFetchURLAndParams("shopify", string(shopifyPayload), "https://shop.example.com/products/widget", "https://shopify.invalid/products/x.json", nil)
 	if !ok || doc == nil {
 		t.Fatal("expected the shopify_product commerce twin to succeed")
 	}
@@ -123,7 +122,7 @@ func TestCommerceTwinEscapesWithoutStrippingSKUsOrTitlesAndBlocksInjectedHeading
 			"short_description": "<h2>EvilHeading</h2><a href=\"https://evil.example/woo-desc\">Click</a>\n# Injected\n[bad](https://evil.example/woo2)",
 		},
 	})
-	wooDoc, ok := extract.FormatJSONWithExtractSpec(string(wooCatalogPayload), extract.DeclarativeExtractSpec{CommerceMode: "woocommerce_catalog_page"}, nil, "https://woo.example.com/shop")
+	wooDoc, ok := extract.FormatAdapterDSLV2TwinWithFetchURLAndParams("woocommerce", string(wooCatalogPayload), "https://woo.example.com/shop", "", nil)
 	if !ok || wooDoc == nil {
 		t.Fatal("expected the woocommerce_catalog_page commerce twin to succeed")
 	}

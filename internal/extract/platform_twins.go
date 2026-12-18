@@ -66,19 +66,31 @@ type PlatformTwinDiscoveryInput struct {
 	ExistingExtractorID string            `json:"existingExtractorId,omitempty"`
 }
 
+// PlatformTwinFormat says how to read the answer of a PlatformTwinCandidate.
+type PlatformTwinFormat string
+
+const (
+	// PlatformTwinSiteAPI is an API answer that the candidate's adapter formats.
+	PlatformTwinSiteAPI PlatformTwinFormat = "site-api"
+	// PlatformTwinStoreAPI is a store API answer, which internal/catalog formats with the candidate's adapter.
+	PlatformTwinStoreAPI PlatformTwinFormat = "store-api"
+	// PlatformTwinBeamerPage is an HTML page of Beamer changelog entries.
+	PlatformTwinBeamerPage PlatformTwinFormat = "beamer-page"
+)
+
 // PlatformTwinCandidate describes a discovered bounded companion twin endpoint.
 type PlatformTwinCandidate struct {
-	Matched              bool              `json:"matched"`
-	AdapterID            string            `json:"adapterId,omitempty"`
-	FetchURL             string            `json:"fetchUrl,omitempty"`
-	FallbackFetchURL     string            `json:"fallbackFetchUrl,omitempty"`
-	Method               string            `json:"method,omitempty"`
-	RequestBody          string            `json:"requestBody,omitempty"`
-	ContentType          string            `json:"contentType,omitempty"`
-	Headers              map[string]string `json:"headers,omitempty"`
-	Accept               string            `json:"accept,omitempty"`
-	RequiresPageKeyOptIn bool              `json:"requiresPageKeyOptIn,omitempty"`
-	FormatMode           string            `json:"formatMode,omitempty"`
+	Matched              bool               `json:"matched"`
+	AdapterID            string             `json:"adapterId,omitempty"`
+	FetchURL             string             `json:"fetchUrl,omitempty"`
+	FallbackFetchURL     string             `json:"fallbackFetchUrl,omitempty"`
+	Method               string             `json:"method,omitempty"`
+	RequestBody          string             `json:"requestBody,omitempty"`
+	ContentType          string             `json:"contentType,omitempty"`
+	Headers              map[string]string  `json:"headers,omitempty"`
+	Accept               string             `json:"accept,omitempty"`
+	RequiresPageKeyOptIn bool               `json:"requiresPageKeyOptIn,omitempty"`
+	Format               PlatformTwinFormat `json:"format,omitempty"`
 }
 
 type pageKeyEmbeddedConfig struct {
@@ -536,7 +548,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						ContentType:          "application/json",
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "json:algolia_search",
+						Format:               PlatformTwinSiteAPI,
 					}
 				}
 			case "bazaarvoice":
@@ -555,7 +567,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						FetchURL:             target,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "json:bazaarvoice_reviews",
+						Format:               PlatformTwinSiteAPI,
 					}
 				}
 			case "powerreviews":
@@ -575,7 +587,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						FetchURL:             target,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "json:powerreviews_reviews",
+						Format:               PlatformTwinSiteAPI,
 					}
 				}
 			case "yext-locator":
@@ -593,7 +605,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						FetchURL:             target,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "json:yext_locator",
+						Format:               PlatformTwinSiteAPI,
 					}
 				}
 			case "ecwid":
@@ -612,7 +624,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						FetchURL:             target,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "commerce:ecwid_v3_json",
+						Format:               PlatformTwinStoreAPI,
 					}
 				}
 			case "medusa":
@@ -638,26 +650,19 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						Headers:              hdrs,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "commerce:medusa_product",
+						Format:               PlatformTwinStoreAPI,
 					}
 				}
 			case "constructor-io", "bloomreach-discovery", "coveo", "small-search", "dealer-locator-pack":
 				if strings.TrimSpace(cfg.Endpoint) != "" {
 					if target := validatePlatformCandidateURL(prov, cfg.Endpoint, pageHost, in.SelfHost); target != "" {
-						modeMap := map[string]string{
-							"constructor-io":       "json:constructor_io",
-							"bloomreach-discovery": "json:bloomreach_discovery",
-							"coveo":                "json:coveo",
-							"small-search":         "json:small_search",
-							"dealer-locator-pack":  "json:dealer_locator_pack",
-						}
 						return PlatformTwinCandidate{
 							Matched:              true,
 							AdapterID:            prov,
 							FetchURL:             target,
 							Accept:               "application/json",
 							RequiresPageKeyOptIn: true,
-							FormatMode:           modeMap[prov],
+							Format:               PlatformTwinSiteAPI,
 						}
 					}
 				}
@@ -687,7 +692,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 							ContentType:          "application/json",
 							Accept:               "application/json",
 							RequiresPageKeyOptIn: true,
-							FormatMode:           "json:klevu",
+							Format:               PlatformTwinSiteAPI,
 						}
 					}
 				}
@@ -706,7 +711,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 							FetchURL:             target,
 							Accept:               "application/json",
 							RequiresPageKeyOptIn: true,
-							FormatMode:           "json:headless_cms_doc",
+							Format:               PlatformTwinSiteAPI,
 						}
 					}
 				}
@@ -734,7 +739,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						Headers:              hdrs,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "json:shopify_storefront_graphql_json",
+						Format:               PlatformTwinSiteAPI,
 					}
 				}
 			}
@@ -755,7 +760,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "algolia", FetchURL: target, Method: "POST",
 						RequestBody: string(reqBody), ContentType: "application/json", Accept: "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: "json:algolia_search",
+						RequiresPageKeyOptIn: true, Format: PlatformTwinSiteAPI,
 					}
 				}
 			}
@@ -769,7 +774,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if target := validatePlatformCandidateURL("bazaarvoice", cand, pageHost, in.SelfHost); target != "" {
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "bazaarvoice", FetchURL: target, Accept: "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: "json:bazaarvoice_reviews",
+						RequiresPageKeyOptIn: true, Format: PlatformTwinSiteAPI,
 					}
 				}
 			}
@@ -784,7 +789,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if target := validatePlatformCandidateURL("powerreviews", cand, pageHost, in.SelfHost); target != "" {
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "powerreviews", FetchURL: target, Accept: "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: "json:powerreviews_reviews",
+						RequiresPageKeyOptIn: true, Format: PlatformTwinSiteAPI,
 					}
 				}
 			}
@@ -795,7 +800,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if target := validatePlatformCandidateURL("yext-locator", cand, pageHost, in.SelfHost); target != "" {
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "yext-locator", FetchURL: target, Accept: "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: "json:yext_locator",
+						RequiresPageKeyOptIn: true, Format: PlatformTwinSiteAPI,
 					}
 				}
 			}
@@ -809,7 +814,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if target := validatePlatformCandidateURL("ecwid", cand, pageHost, in.SelfHost); target != "" {
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "ecwid", FetchURL: target, Accept: "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: "commerce:ecwid_v3_json",
+						RequiresPageKeyOptIn: true, Format: PlatformTwinStoreAPI,
 					}
 				}
 			}
@@ -827,7 +832,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						Matched: true, AdapterID: "medusa", FetchURL: target,
 						Headers:              map[string]string{"x-publishable-api-key": km[1]},
 						Accept:               "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: "commerce:medusa_product",
+						RequiresPageKeyOptIn: true, Format: PlatformTwinStoreAPI,
 					}
 				}
 			}
@@ -854,7 +859,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						Headers:              map[string]string{"X-Shopify-Storefront-Access-Token": tm[1]},
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "json:shopify_storefront_graphql_json",
+						Format:               PlatformTwinSiteAPI,
 					}
 				}
 			}
@@ -873,13 +878,13 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if pm := reVTEXProdID.FindStringSubmatch(configSlice); len(pm) == 2 {
 			cand := fmt.Sprintf("https://%s/api/catalog_system/pub/products/search?fq=productId:%s", pageHost, url.QueryEscape(pm[1]))
 			if target := validatePlatformCandidateURL("vtex", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "vtex", FetchURL: target, Accept: "application/json", FormatMode: "commerce:vtex_product"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "vtex", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 			}
 		}
 		if strings.HasSuffix(strings.ToLower(pageU.Path), "/p") && len(pageU.Path) > 3 {
 			cand := fmt.Sprintf("https://%s/api/catalog_system/pub/products/search%s", pageHost, pageU.EscapedPath())
 			if target := validatePlatformCandidateURL("vtex", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "vtex", FetchURL: target, Accept: "application/json", FormatMode: "commerce:vtex_product"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "vtex", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 			}
 		}
 	}
@@ -914,7 +919,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				}
 				cand := fmt.Sprintf("https://%s/occ/v2/%s/products/%s?fields=FULL", pageHost, url.PathEscape(site), url.PathEscape(cm[1]))
 				if target := validatePlatformCandidateURL("sap-commerce-occ", cand, pageHost, in.SelfHost); target != "" {
-					return PlatformTwinCandidate{Matched: true, AdapterID: "sap-commerce-occ", FetchURL: target, Accept: "application/json", FormatMode: "commerce:sap_occ_product"}
+					return PlatformTwinCandidate{Matched: true, AdapterID: "sap-commerce-occ", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 				}
 			}
 		}
@@ -931,7 +936,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if prodID != "" {
 			cand := fmt.Sprintf("https://%s/ccstore/v1/products/%s", pageHost, url.PathEscape(prodID))
 			if target := validatePlatformCandidateURL("oracle-commerce", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "oracle-commerce", FetchURL: target, Accept: "application/json", FormatMode: "commerce:oracle_commerce_product"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "oracle-commerce", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 			}
 		}
 	}
@@ -950,7 +955,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if len(sm) == 2 && len(pm) == 2 {
 			cand := fmt.Sprintf("https://%s/wcs/resources/store/%s/productview/byPartNumber/%s", pageHost, url.PathEscape(sm[1]), url.PathEscape(pm[1]))
 			if target := validatePlatformCandidateURL("hcl-websphere-commerce", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "hcl-websphere-commerce", FetchURL: target, Accept: "application/json", FormatMode: "commerce:hcl_wcs_product"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "hcl-websphere-commerce", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 			}
 		}
 	}
@@ -970,7 +975,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		q.Set("format", "json")
 		uCopy.RawQuery = q.Encode()
 		if target := validatePlatformCandidateURL("lightspeed-ecom", uCopy.String(), pageHost, in.SelfHost); target != "" {
-			return PlatformTwinCandidate{Matched: true, AdapterID: "lightspeed-ecom", FetchURL: target, Accept: "application/json", FormatMode: "commerce:lightspeed_ecom_json"}
+			return PlatformTwinCandidate{Matched: true, AdapterID: "lightspeed-ecom", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 		}
 	}
 
@@ -986,12 +991,12 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if pm := reBigCartelProd.FindStringSubmatch(pageU.Path); len(pm) == 2 && !strings.HasSuffix(strings.ToLower(pm[1]), ".js") {
 			cand := fmt.Sprintf("https://%s/product/%s.js", pageHost, url.PathEscape(pm[1]))
 			if target := validatePlatformCandidateURL("big-cartel", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "big-cartel", FetchURL: target, Accept: "application/json", FormatMode: "commerce:big_cartel_json"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "big-cartel", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 			}
 		} else if pageU.Path == "" || pageU.Path == "/" || strings.HasPrefix(strings.ToLower(pageU.Path), "/products") || strings.HasPrefix(strings.ToLower(pageU.Path), "/category/") {
 			cand := fmt.Sprintf("https://%s/products.json", pageHost)
 			if target := validatePlatformCandidateURL("big-cartel", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "big-cartel", FetchURL: target, Accept: "application/json", FormatMode: "commerce:big_cartel_json"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "big-cartel", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 			}
 		}
 	}
@@ -1003,7 +1008,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if pm := reSpreeProdPath.FindStringSubmatch(pageU.Path); len(pm) == 2 {
 			cand := fmt.Sprintf("https://%s/api/v2/storefront/products/%s?include=variants,images", pageHost, url.PathEscape(pm[1]))
 			if target := validatePlatformCandidateURL("spree-solidus", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "spree-solidus", FetchURL: target, Accept: "application/json", FormatMode: "commerce:spree_solidus_json"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "spree-solidus", FetchURL: target, Accept: "application/json", Format: PlatformTwinStoreAPI}
 			}
 		}
 	}
@@ -1020,7 +1025,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 			return PlatformTwinCandidate{
 				Matched: true, AdapterID: "saleor", FetchURL: target, Method: "POST",
 				RequestBody: string(reqBody), ContentType: "application/json", Accept: "application/json",
-				FormatMode: "commerce:saleor_graphql",
+				Format: PlatformTwinStoreAPI,
 			}
 		}
 	}
@@ -1030,7 +1035,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 			qText := firstNonEmpty(pageU.Query().Get("q"), pageU.Query().Get("query"))
 			cand := fmt.Sprintf("https://api.searchspring.net/api/search/search.json?siteId=%s&q=%s&resultsFormat=native", url.QueryEscape(sm[1]), url.QueryEscape(qText))
 			if target := validatePlatformCandidateURL("searchspring", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "searchspring", FetchURL: target, Accept: "application/json", FormatMode: "json:searchspring_search"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "searchspring", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1046,7 +1051,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if appKey != "" && len(pm) == 2 {
 			cand := fmt.Sprintf("https://api-cdn.yotpo.com/v1/widget/%s/products/%s/reviews.json", url.PathEscape(appKey), url.PathEscape(pm[1]))
 			if target := validatePlatformCandidateURL("yotpo", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "yotpo", FetchURL: target, Accept: "application/json", FormatMode: "json:yotpo_reviews"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "yotpo", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1055,7 +1060,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if tm := reStockistTag.FindStringSubmatch(configSlice); len(tm) == 2 {
 			cand := fmt.Sprintf("https://stockist.co/api/v1/%s/locations/all", url.PathEscape(tm[1]))
 			if target := validatePlatformCandidateURL("stockist", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "stockist", FetchURL: target, Accept: "application/json", FormatMode: "json:stockist_locations"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "stockist", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1064,7 +1069,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if sm := reStoremapperID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://www.storemapper.co/api/users/%s/stores.json", url.PathEscape(sm[1]))
 			if target := validatePlatformCandidateURL("storemapper", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "storemapper", FetchURL: target, Accept: "application/json", FormatMode: "json:storemapper_locations"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "storemapper", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1073,7 +1078,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if sm := reStoreRocketID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://storerocket.io/api/user/%s/locations", url.PathEscape(sm[1]))
 			if target := validatePlatformCandidateURL("storerocket", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "storerocket", FetchURL: target, Accept: "application/json", FormatMode: "json:storerocket_locations"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "storerocket", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1082,7 +1087,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if km := reKhorosMsgID.FindStringSubmatch(pageU.Path); len(km) == 2 {
 			cand := fmt.Sprintf("https://%s/api/2.0/messages/%s", pageHost, km[1])
 			if target := validatePlatformCandidateURL("khoros-lithium", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "khoros-lithium", FetchURL: target, Accept: "application/json", FormatMode: "json:khoros_message"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "khoros-lithium", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1106,7 +1111,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 			if modelURL != "" {
 				return PlatformTwinCandidate{
 					Matched: true, AdapterID: "aem", FetchURL: modelURL, FallbackFetchURL: infURL,
-					Accept: "application/json", FormatMode: "json:aem_model",
+					Accept: "application/json", Format: PlatformTwinSiteAPI,
 				}
 			}
 		}
@@ -1121,7 +1126,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		qPayload, _ := json.Marshal(map[string]string{"website_url": pageU.Path})
 		cand := fmt.Sprintf("https://%s/pf/api/v3/content/fetch/story-by-url?query=%s", pageHost, url.QueryEscape(string(qPayload)))
 		if target := validatePlatformCandidateURL("arc-xp", cand, pageHost, in.SelfHost); target != "" {
-			return PlatformTwinCandidate{Matched: true, AdapterID: "arc-xp", FetchURL: target, Accept: "application/json", FormatMode: "json:arc_xp_ans"}
+			return PlatformTwinCandidate{Matched: true, AdapterID: "arc-xp", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 		}
 	}
 
@@ -1139,7 +1144,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		q.Set("f", "json")
 		uCopy.RawQuery = q.Encode()
 		if target := validatePlatformCandidateURL("townnews-blox", uCopy.String(), pageHost, in.SelfHost); target != "" {
-			return PlatformTwinCandidate{Matched: true, AdapterID: "townnews-blox", FetchURL: target, Accept: "application/json", FormatMode: "json:townnews_blox_json"}
+			return PlatformTwinCandidate{Matched: true, AdapterID: "townnews-blox", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 		}
 	}
 
@@ -1167,7 +1172,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 		if statusCand != "" {
 			if target := validatePlatformCandidateURL("status-page-pack", statusCand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "status-page-pack", FetchURL: target, Accept: "application/json", FormatMode: "json:status_page_pack"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "status-page-pack", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1183,7 +1188,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 			}
 			cand := fmt.Sprintf("https://%s/loadMoreNews?app_id=%s&language=%s&page=0", pageHost, url.QueryEscape(pm[1]), url.QueryEscape(lang))
 			if target := validatePlatformCandidateURL("changelog-roadmap-pack", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "changelog-roadmap-pack", FetchURL: target, Accept: "text/html", FormatMode: "text:changelog_beamer_html"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "changelog-roadmap-pack", FetchURL: target, Accept: "text/html", Format: PlatformTwinBeamerPage}
 			}
 		}
 	}
@@ -1195,7 +1200,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if hm := reHubSpotHubDBPath.FindStringSubmatch(configSlice); len(hm) == 2 {
 			cand := fmt.Sprintf("https://%s%s", pageHost, hm[1])
 			if target := validatePlatformCandidateURL("hubspot-cms", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "hubspot-cms", FetchURL: target, Accept: "application/json", FormatMode: "json:hubspot_hubdb_json"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "hubspot-cms", FetchURL: target, Accept: "application/json", Format: PlatformTwinSiteAPI}
 			}
 		}
 	}
@@ -1268,4 +1273,15 @@ func buildShopifyStorefrontGraphQLBody(urlPath string) string {
 	}
 	b, _ := json.Marshal(payload)
 	return string(b)
+}
+
+// FormatPlatformTwin formats the answer of a PlatformTwinSiteAPI or PlatformTwinBeamerPage candidate.
+func FormatPlatformTwin(found PlatformTwinCandidate, body, pageURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
+	if body == "" || len(body) > maxSiteJSONBytes {
+		return nil, false
+	}
+	if found.Format == PlatformTwinBeamerPage {
+		return formatChangelogBeamerHTML(body, pageURL, htmlToMD)
+	}
+	return formatWithFirstJSONRoute(found.AdapterID, body, pageURL)
 }

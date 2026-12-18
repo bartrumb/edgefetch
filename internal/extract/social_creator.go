@@ -1,119 +1,13 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
 )
 
-const (
-	socialMaxJSONBytes   = maxSiteJSONBytes
-	socialMaxNostrEvents = 20
-)
-
-// registerBuiltinHTMLModesSocialCreator registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
-func registerBuiltinHTMLModesSocialCreator() {
-	registerSocialCreatorHTMLModes()
-}
-
-func registerSocialCreatorHTMLModes() {
-	for _, mode := range []string{
-		"threads_html",
-		"farcaster_html",
-		"product_hunt_html",
-		"patreon_public_html",
-	} {
-		m := mode
-		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return SocialCreatorRunHTML(m, rawHTML, baseURL, extractorID)
-		})
-	}
-}
-
-// IsSocialCreatorJSONMode reports whether mode is one of the 7 social and creator JSON modes.
-func IsSocialCreatorJSONMode(mode string) bool {
-	switch mode {
-	case "youtube_data_api_json",
-		"threads_api_json",
-		"tumblr_api_json",
-		"farcaster_hub_json",
-		"nostr_relay_json",
-		"product_hunt_json",
-		"beehiiv_api_json":
-		return true
-	default:
-		return false
-	}
-}
-
-func socialDefaultExtractorID(mode string) string {
-	switch mode {
-	case "youtube_data_api_json":
-		return "youtube-data-api"
-	case "threads_api_json", "threads_html":
-		return "threads-api"
-	case "tumblr_api_json":
-		return "tumblr"
-	case "farcaster_hub_json", "farcaster_html":
-		return "farcaster-hub"
-	case "nostr_relay_json":
-		return "nostr-relays"
-	case "product_hunt_json", "product_hunt_html":
-		return "product-hunt"
-	case "beehiiv_api_json":
-		return "substack-notes-beehiiv"
-	case "patreon_public_html":
-		return "patreon-public"
-	default:
-		return ""
-	}
-}
-
-// SocialCreatorRunHTML executes a social and creator HTML extractor and returns DeclarativePostFetchResult.
-func SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	switch mode {
-	case "threads_html", "farcaster_html", "product_hunt_html", "patreon_public_html":
-		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
-		if extractorID == "" {
-			extractorID = socialDefaultExtractorID(mode)
-		}
-		return dispatchLegacyHTMLModeToDSLV2(socialDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
-	}
-	return nil
-}
-
-// FormatSocialCreatorJSONDoc formats a social and creator JSON twin payload into DeclarativeFormattedDoc.
-func FormatSocialCreatorJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsSocialCreatorJSONMode(mode) || len(raw) == 0 || len(raw) > socialMaxJSONBytes {
-		return nil, false
-	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || trimmed[0] != '{' {
-		return nil, false
-	}
-	// These six social/creator twin modes run their adapters' pure-data dslV2 specs; keep the legacy mode names
-	// compiled in so signed packs and older manifests that say `uses: legacy/<mode>` keep validating.
-	switch mode {
-	case "youtube_data_api_json":
-		return formatAdapterDSLV2CompanionJSON("youtube-data-api", trimmed, origURL)
-	case "tumblr_api_json":
-		return formatAdapterDSLV2CompanionJSON("tumblr", trimmed, origURL)
-	case "beehiiv_api_json":
-		return formatAdapterDSLV2CompanionJSON("substack-notes-beehiiv", trimmed, origURL)
-	case "farcaster_hub_json":
-		return formatAdapterDSLV2CompanionJSON("farcaster-hub", trimmed, origURL)
-	case "product_hunt_json":
-		return formatAdapterDSLV2CompanionJSON("product-hunt", trimmed, origURL)
-	case "threads_api_json":
-		return formatAdapterDSLV2CompanionJSON("threads-api", trimmed, origURL)
-	case "nostr_relay_json":
-		// commerce-social/nostr-relays is 100% pure-data dslV2 (NIP-11 metadata & NIP-01 frame envelopes).
-		return formatAdapterDSLV2CompanionJSON("nostr-relays", trimmed, origURL)
-	}
-	return nil, false
-}
+const socialMaxNostrEvents = 20
 
 // ── Nostr Relays (NIP-11 + NIP-01 Envelope) & njump.me (`nostr_relay_json` / `nostr_njump_html`) ──
 
@@ -325,5 +219,5 @@ func FormatNostrNIP01Frames(origURL, relayURL, subID, nip11Raw string, frames []
 	if err != nil {
 		return nil, false
 	}
-	return formatAdapterDSLV2CompanionJSON("nostr-relays", envBytes, origURL)
+	return formatWithFirstJSONRoute("nostr-relays", string(envBytes), origURL)
 }

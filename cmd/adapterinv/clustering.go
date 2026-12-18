@@ -231,7 +231,7 @@ func normalizeASTTokens(idx *CodebaseIndex, root ast.Node) []string {
 	return tokens
 }
 
-func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.Node) []string {
+func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo) []string {
 	target := ast.Node(nil)
 	paramMap := make(map[string]string)
 	if fn != nil && fn.Decl != nil {
@@ -247,9 +247,6 @@ func normalizeFuncDeclTokens(idx *CodebaseIndex, fn *FuncInfo, inlineNode ast.No
 			}
 		}
 		target = fn.Decl.Body
-	}
-	if inlineNode != nil {
-		target = inlineNode
 	}
 	rawToks := normalizeASTTokens(idx, target)
 	for i, tok := range rawToks {
@@ -341,9 +338,6 @@ func ComputeDuplicateClusters(
 	seenFuncSpan := make(map[string]bool)
 
 	for _, ep := range res.EntryPoints {
-		if ep.NoOpCompanionStub {
-			continue
-		}
 		t := res.Targets[ep.ID]
 		if t == nil || t.Func == nil {
 			continue
@@ -354,7 +348,7 @@ func ComputeDuplicateClusters(
 		}
 		seenFuncSpan[spanKey] = true
 
-		toks := normalizeFuncDeclTokens(idx, t.Func, t.InlineNode)
+		toks := normalizeFuncDeclTokens(idx, t.Func)
 		if len(toks) < 20 {
 			continue
 		}
@@ -387,43 +381,7 @@ func ComputeDuplicateClusters(
 			}
 		}
 	}
-	// Also group the 9 no-op companion stubs into an exact AST cluster!
-	var noopStubs []*EntryPoint
-	for _, ep := range res.EntryPoints {
-		if ep.NoOpCompanionStub {
-			noopStubs = append(noopStubs, ep)
-		}
-	}
 	exactIdx := 0
-	if len(noopStubs) >= 2 {
-		exactIdx++
-		var members []string
-		remLOC := 0
-		routes := 0
-		for k, ep := range noopStubs {
-			members = append(members, ep.ID)
-			routes += ep.RouteCount
-			if k > 0 {
-				remLOC += ep.LOC
-			}
-		}
-		clusters = append(clusters, DuplicateCluster{
-			ClusterID:          fmt.Sprintf("ast-exact-%02d", exactIdx),
-			ClusterKind:        "ast-exact",
-			Similarity:         1.0,
-			Members:            members,
-			AdapterCount:       len(members),
-			RouteCount:         routes,
-			RemovableFunctions: 0,
-			RemovableLOC:       remLOC,
-			DifferencesSummary: "Identical nil-returning HTML companion stub cases in runNotionHTMLMode; replaceable by omitting htmlRoutes on companion-only manifests",
-			ProposedSharedFormatter: ProposedSharedFormatter{
-				Name:   "companion_twin_only_manifest",
-				Params: []string{"adapterId"},
-			},
-		})
-	}
-
 	sort.Slice(exactGroups, func(i, j int) bool {
 		if len(exactGroups[i]) != len(exactGroups[j]) {
 			return len(exactGroups[i]) > len(exactGroups[j])
@@ -608,7 +566,7 @@ func ComputeDuplicateClusters(
 	// 5. Behavioral Families (grouping formatters with >= 3 members sharing identical (kind, inputKind, outputShape) signature).
 	byBehav := make(map[string][]*EntryPoint)
 	for _, ep := range res.EntryPoints {
-		if ep.NoOpCompanionStub || ep.Kind == "universalEngine" {
+		if ep.Kind == "universalEngine" {
 			continue
 		}
 		byBehav[ep.BehavioralSig] = append(byBehav[ep.BehavioralSig], ep)
@@ -885,7 +843,7 @@ func proposeSharedName(ep *EntryPoint) string {
 
 func proposeParamsFromInputs(ep *EntryPoint) []string {
 	params := []string{"titleTemplate"}
-	if ep.Kind == "jsonMode" || ep.Kind == "commerceMode" {
+	if ep.Kind == "jsonMode" {
 		params = append(params, "rootPath", "fieldPaths")
 	}
 	if ep.Kind == "htmlMode" {

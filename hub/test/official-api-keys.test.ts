@@ -31,7 +31,7 @@ import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
 import { createMemoryApiKeyVaultStore, createMemoryMcpVaultStore } from './support/stores.ts';
 
-const TEST_MASTER_KEY = 'wave2a-test-vault-master-key-0123456789abcdef';
+const TEST_MASTER_KEY = 'sample-test-vault-master-key-0123456789abcdef';
 
 const VAULT_MASTER_KEY = 'vault-master-key-sec-fixes-test-0123456789abcdef';
 
@@ -248,9 +248,9 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
 });
 
 test('the admin key routes need a session and a CSRF token, and never show a stored key', async (t) => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'ef-wave2a-admin-keys-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'ef-sample-admin-keys-'));
   const coord = new LocalAgentHubCoordinator(join(dataDir, 'hub.sqlite'));
-  const ownerTok = 'wave2a-admin-keys-owner-token-0123456789';
+  const ownerTok = 'sample-admin-keys-owner-token-0123456789';
   const rawSecret = 'dg-live-secret-value-never-echo-987654';
   const mcpSecret = 'mcp-vault-fallback-secret-555555';
   t.after(() => {
@@ -261,7 +261,7 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
   const env = {
     AGENT_HUB: coord.asNamespace(),
     CALLER_TOKEN: ownerTok,
-    AGENT_TOKEN: 'wave2a-admin-keys-agent-token-0123456789',
+    AGENT_TOKEN: 'sample-admin-keys-agent-token-0123456789',
     VAULT_MASTER_KEY: TEST_MASTER_KEY,
   };
 
@@ -615,7 +615,7 @@ test('key hints hide short keys', async () => {
 });
 
 test('NASA falls back to the demo key, and a stored key wins', async () => {
-  const masterKey = 'wave2c_science_vault_master_key_32chars_min';
+  const masterKey = 'sample_science_vault_master_key_32chars_min';
   const vaultStore = createMemoryApiKeyVaultStore();
   await vaultStore.setApiKey({
     userId: 'user-nasa-vault',

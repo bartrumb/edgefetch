@@ -48,9 +48,9 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 		s.HTMLRoutes.Total, s.HTMLRoutes.PureData, s.HTMLRoutes.PureDataPct, s.HTMLRoutes.GoBacked, s.HTMLRoutes.GoBackedPct)
 	fmt.Fprintf(&b, "| **Combined Routes (`routes` + `htmlRoutes`)** | **%d** | **%d pure-data (%.2f%%) · %d Go-backed (%.2f%%)** |\n",
 		s.CombinedRoutes.Total, s.CombinedRoutes.PureData, s.CombinedRoutes.PureDataPct, s.CombinedRoutes.GoBacked, s.CombinedRoutes.GoBackedPct)
-	fmt.Fprintf(&b, "| Distinct Go Entry Points | %d | `htmlMode`: %d · `jsonMode`: %d · `textMode`: %d · `commerceMode`: %d · `universalEngine`: %d |\n",
+	fmt.Fprintf(&b, "| Distinct Go Entry Points | %d | `htmlMode`: %d · `jsonMode`: %d · `textMode`: %d · `universalEngine`: %d |\n",
 		s.DistinctEntryPoints.Total, s.DistinctEntryPoints.HTMLMode, s.DistinctEntryPoints.JSONMode,
-		s.DistinctEntryPoints.TextMode, s.DistinctEntryPoints.CommerceMode, s.DistinctEntryPoints.UniversalEngine)
+		s.DistinctEntryPoints.TextMode, s.DistinctEntryPoints.UniversalEngine)
 	fmt.Fprintf(&b, "| Unique Go Extractor/Formatter Functions | %d | Deduplicated across multi-mode entry points |\n",
 		s.UniqueGoExtractorFunctions)
 	if full {
@@ -60,10 +60,6 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 			s.CatalogPackageStats.LOC, s.CatalogPackageStats.Files, s.CatalogPackageStats.Functions, formatCommaInt(s.CatalogPackageStats.Bytes))
 		fmt.Fprintf(&b, "| `internal/extract` Mode File Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
 			s.ModeFilesStats.ExtractModeLOC, s.ModeFilesStats.ExtractModeFiles, s.ModeFilesStats.ExtractModeFunctions, formatCommaInt(s.ModeFilesStats.ExtractModeBytes))
-		fmt.Fprintf(&b, "| `internal/extract/civic_platforms.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-			s.ModeFilesStats.ExtractCivicLOC, s.ModeFilesStats.ExtractCivicFiles, s.ModeFilesStats.ExtractCivicFuncs, formatCommaInt(s.ModeFilesStats.ExtractCivicBytes))
-		fmt.Fprintf(&b, "| `internal/catalog/commerce_modes.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-			s.ModeFilesStats.CatalogModeLOC, s.ModeFilesStats.CatalogModeFiles, s.ModeFilesStats.CatalogModeFunctions, formatCommaInt(s.ModeFilesStats.CatalogModeBytes))
 		fmt.Fprintf(&b, "| `wave*` Guard/Regex Copies Audited | %d | %d total LOC across 15 guard & regex roles |\n",
 			s.GuardHelperTotalCopies, s.GuardHelperTotalLOC)
 		fmt.Fprintf(&b, "| Duplicate Clusters Detected | %d | %d removable functions · %d removable LOC (AST clones + helper islands) |\n",

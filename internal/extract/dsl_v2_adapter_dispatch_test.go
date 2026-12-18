@@ -8,70 +8,70 @@ import (
 
 func TestSearchAndReviewJSONFormatters(t *testing.T) {
 	// 1. Algolia search
-	doc, ok := FormatSiteToolJSON("algolia_search", []byte(`{"query":"gravel tires","nbHits":1,"hits":[{"objectID":"ALG-1","title":"Pathfinder <script>alert(1)</script>","sku":"ALG-1","brand":"Spec","price":55}]}`), "https://shop.example.com/search?q=gravel", nil)
+	doc, ok := formatTwin("algolia", []byte(`{"query":"gravel tires","nbHits":1,"hits":[{"objectID":"ALG-1","title":"Pathfinder <script>alert(1)</script>","sku":"ALG-1","brand":"Spec","price":55}]}`), nil, "https://shop.example.com/search?q=gravel")
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "ALG-1") || strings.Contains(doc.Markdown, "<script>") {
 		t.Fatalf("algolia_search format/sanitize failed: ok=%v doc=%+v", ok, doc)
 	}
 
 	// 2. Searchspring
-	doc, ok = FormatSiteToolJSON("searchspring_search", []byte(`{"pagination":{"totalResults":2},"results":[{"uid":"SS-1","sku":"SS-1","name":"Hydration Pack","price":"120.00"}]}`), "https://shop.example.com", nil)
+	doc, ok = formatTwin("searchspring", []byte(`{"pagination":{"totalResults":2},"results":[{"uid":"SS-1","sku":"SS-1","name":"Hydration Pack","price":"120.00"}]}`), nil, "https://shop.example.com")
 	if !ok || doc == nil || !strings.Contains(doc.Markdown, "Hydration Pack") {
 		t.Fatalf("searchspring_search failed: ok=%v", ok)
 	}
 
 	// 3. Bazaarvoice, PowerReviews, Yotpo
-	doc, ok = FormatSiteToolJSON("bazaarvoice_reviews", []byte(`{"TotalResults":1,"Includes":{"Products":{"P1":{"Name":"Cooler 45QT","ReviewStatistics":{"AverageOverallRating":4.9}}}},"Results":[{"Id":"r1","Title":"Great","ReviewText":"Kept ice 5 days","Rating":5,"UserNickname":"Maya"}]}`), "https://shop.example.com", nil)
+	doc, ok = formatTwin("bazaarvoice", []byte(`{"TotalResults":1,"Includes":{"Products":{"P1":{"Name":"Cooler 45QT","ReviewStatistics":{"AverageOverallRating":4.9}}}},"Results":[{"Id":"r1","Title":"Great","ReviewText":"Kept ice 5 days","Rating":5,"UserNickname":"Maya"}]}`), nil, "https://shop.example.com")
 	if !ok || !strings.Contains(doc.Markdown, "Maya") || !strings.Contains(doc.Markdown, "Cooler 45QT") {
 		t.Fatalf("bazaarvoice_reviews failed: ok=%v", ok)
 	}
-	doc, ok = FormatSiteToolJSON("powerreviews_reviews", []byte(`{"productName":"Trekking Poles","results":[{"rollup":{"average_rating":4.8,"review_count":5},"reviews":[{"ugc_id":"u1","details":{"headline":"Light","comments":"Zero rattle","nickname":"Devon"},"metrics":{"rating":5}}]}]}`), "https://shop.example.com", nil)
+	doc, ok = formatTwin("powerreviews", []byte(`{"productName":"Trekking Poles","results":[{"rollup":{"average_rating":4.8,"review_count":5},"reviews":[{"ugc_id":"u1","details":{"headline":"Light","comments":"Zero rattle","nickname":"Devon"},"metrics":{"rating":5}}]}]}`), nil, "https://shop.example.com")
 	if !ok || !strings.Contains(doc.Markdown, "Devon") {
 		t.Fatalf("powerreviews_reviews failed: ok=%v", ok)
 	}
-	doc, ok = FormatSiteToolJSON("yotpo_reviews", []byte(`{"response":{"bottomline":{"average_score":4.7,"total_review":3},"products":[{"name":"GPS Computer"}],"reviews":[{"id":1,"title":"Crisp","content":"30h battery","score":5,"user":{"display_name":"Elena"}}]}}`), "https://shop.example.com", nil)
+	doc, ok = formatTwin("yotpo", []byte(`{"response":{"bottomline":{"average_score":4.7,"total_review":3},"products":[{"name":"GPS Computer"}],"reviews":[{"id":1,"title":"Crisp","content":"30h battery","score":5,"user":{"display_name":"Elena"}}]}}`), nil, "https://shop.example.com")
 	if !ok || !strings.Contains(doc.Markdown, "Elena") {
 		t.Fatalf("yotpo_reviews failed: ok=%v", ok)
 	}
 
 	// 4. Stockist, Storemapper, StoreRocket, Yext Locator
 	for _, tc := range []struct {
-		mode string
+		ref  string
 		body string
 		want string
 	}{
-		{"stockist_locations", `[{"id":1,"name":"Metro Bike Works","city":"Boulder","state":"CO","postal_code":"80302"}]`, "Metro Bike Works"},
-		{"storemapper_locations", `{"stores":[{"id":2,"name":"Cascadia Bikes","city":"Bellingham","state":"WA","zip":"98225"}]}`, "Cascadia Bikes"},
-		{"storerocket_locations", `{"results":{"locations":[{"id":3,"name":"Moab Outfitter","city":"Moab","state":"UT","postcode":"84532"}]}}`, "Moab Outfitter"},
-		{"yext_locator", `{"response":{"entities":[{"meta":{"id":"y1"},"name":"Mile High Center","address":{"line1":"1600 Blake","city":"Denver","region":"CO","postalCode":"80202"}}]}}`, "Mile High Center"},
+		{"stockist", `[{"id":1,"name":"Metro Bike Works","city":"Boulder","state":"CO","postal_code":"80302"}]`, "Metro Bike Works"},
+		{"storemapper", `{"stores":[{"id":2,"name":"Cascadia Bikes","city":"Bellingham","state":"WA","zip":"98225"}]}`, "Cascadia Bikes"},
+		{"storerocket", `{"results":{"locations":[{"id":3,"name":"Moab Outfitter","city":"Moab","state":"UT","postcode":"84532"}]}}`, "Moab Outfitter"},
+		{"yext-locator", `{"response":{"entities":[{"meta":{"id":"y1"},"name":"Mile High Center","address":{"line1":"1600 Blake","city":"Denver","region":"CO","postalCode":"80202"}}]}}`, "Mile High Center"},
 	} {
-		d, okLoc := FormatSiteToolJSON(tc.mode, []byte(tc.body), "https://loc.example.com", nil)
+		d, okLoc := formatTwin(tc.ref, []byte(tc.body), nil, "https://loc.example.com")
 		if !okLoc || d == nil || !strings.Contains(d.Markdown, tc.want) || len(d.Records) != 1 {
-			t.Fatalf("%s failed: ok=%v doc=%+v", tc.mode, okLoc, d)
+			t.Fatalf("%s failed: ok=%v doc=%+v", tc.ref, okLoc, d)
 		}
 	}
 
 	// 5. Khoros, Statuspage, Arc XP, TownNews BLOX
-	doc, ok = FormatSiteToolJSON("khoros_message", []byte(`{"data":{"id":"51","subject":"PKCE Best Practices","author":{"login":"Mod1"},"body":"<p>Use S256.</p>"}}`), "https://comm.example.com", nil)
+	doc, ok = formatTwin("khoros-lithium", []byte(`{"data":{"id":"51","subject":"PKCE Best Practices","author":{"login":"Mod1"},"body":"<p>Use S256.</p>"}}`), nil, "https://comm.example.com")
 	if !ok || !strings.Contains(doc.Markdown, "Use S256.") {
 		t.Fatalf("khoros_message failed")
 	}
-	doc, ok = FormatSiteToolJSON("statuspage_v2", []byte(`{"page":{"name":"Core API"},"status":{"indicator":"none","description":"All Systems Operational"},"components":[{"id":"c1","name":"Gateway","status":"operational"}]}`), "https://status.example.com", nil)
+	doc, ok = formatTwin("atlassian-statuspage", []byte(`{"page":{"name":"Core API"},"status":{"indicator":"none","description":"All Systems Operational"},"components":[{"id":"c1","name":"Gateway","status":"operational"}]}`), nil, "https://status.example.com")
 	if !ok || !strings.Contains(doc.Markdown, "Gateway") {
 		t.Fatalf("statuspage_v2 failed")
 	}
-	doc, ok = FormatSiteToolJSON("arc_xp_ans", []byte(`{"_id":"a1","headlines":{"basic":"Grid Record"},"content_elements":[{"type":"text","content":"Battery dispatch hit record."}]}`), "https://news.example.com", nil)
+	doc, ok = formatTwin("arc-xp", []byte(`{"_id":"a1","headlines":{"basic":"Grid Record"},"content_elements":[{"type":"text","content":"Battery dispatch hit record."}]}`), nil, "https://news.example.com")
 	if !ok || !strings.Contains(doc.Markdown, "Battery dispatch hit record.") {
 		t.Fatalf("arc_xp_ans failed")
 	}
-	doc, ok = FormatSiteToolJSON("townnews_blox_json", []byte(`{"asset":{"uuid":"b1","title":"Bikeway Approved","body":"<p>Spring construction.</p>"}}`), "https://news.example.com", nil)
+	doc, ok = formatTwin("townnews-blox", []byte(`{"asset":{"uuid":"b1","title":"Bikeway Approved","body":"<p>Spring construction.</p>"}}`), nil, "https://news.example.com")
 	if !ok || !strings.Contains(doc.Markdown, "Spring construction.") {
-		t.Fatalf("townnews_blox_json failed")
+		t.Fatalf("townnews-blox failed")
 	}
 }
 
 func TestAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 	// Non-AEM JSON must be rejected so AEM falls back cleanly to HTML.
-	if _, ok := FormatSiteToolJSON("aem_model", []byte(`{"hello":"world"}`), "https://example.com/page.model.json", nil); ok {
+	if _, ok := formatTwin("aem", []byte(`{"hello":"world"}`), nil, "https://example.com/page.model.json"); ok {
 		t.Fatal("expected non-AEM JSON to return false")
 	}
 
@@ -82,7 +82,7 @@ func TestAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 	}
 	deep["title"] = "Deep AEM Root"
 	deepBytes, _ := json.Marshal(deep)
-	parsedDoc, ok := FormatSiteToolJSON("aem_model", deepBytes, "https://example.com/content/site/en/home.model.json", nil)
+	parsedDoc, ok := formatTwin("aem", deepBytes, nil, "https://example.com/content/site/en/home.model.json")
 	if !ok || parsedDoc == nil || parsedDoc.Title != "Deep AEM Root" {
 		t.Fatalf("expected bounded deep AEM walk to succeed cleanly, got ok=%v doc=%+v", ok, parsedDoc)
 	}
@@ -93,7 +93,7 @@ func TestAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 	}
 	tooDeep["title"] = "Too Deep AEM Root"
 	tooDeepBytes, _ := json.Marshal(tooDeep)
-	if _, okDeep := FormatSiteToolJSON("aem_model", tooDeepBytes, "https://example.com/content/site/en/home.model.json", nil); okDeep {
+	if _, okDeep := formatTwin("aem", tooDeepBytes, nil, "https://example.com/content/site/en/home.model.json"); okDeep {
 		t.Fatal("expected >32 JSON nesting depth to fail closed cleanly")
 	}
 
@@ -189,7 +189,7 @@ func TestDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
 	arcHTML := `<!doctype html><html><body><script>window.Fusion = {}; Fusion.globalContent = {"_id":"arc-1","headlines":{"basic":"Inline Arc Story"},"content_elements":[{"type":"text","content":"Extracted inline."}]};</script></body></html>`
 	arcRes, okArc := ApplyDeclarativeHTMLExtractor(arcHTML, "https://news.example.com/story/1", "", nil)
 	if !okArc || arcRes == nil || arcRes.ExtractorID != "arc-xp" || !strings.Contains(arcRes.Markdown, "Extracted inline.") {
-		t.Fatalf("expected arc_xp_html inline Fusion.globalContent extraction, got ok=%v res=%+v", okArc, arcRes)
+		t.Fatalf("expected arc-xp inline Fusion.globalContent extraction, got ok=%v res=%+v", okArc, arcRes)
 	}
 }
 
@@ -198,14 +198,14 @@ func TestHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	spBlogHTML := `<!doctype html><html><body><main><h1>Incident Postmortem</h1><p>We migrated our public dashboard away from statuspage.io last quarter. Here is the full 300-word postmortem covering database failover.</p></main></body></html>`
 	spDoc := ExtractHTMLDocumentFull(spBlogHTML, FullExtractOptions{BaseURL: "https://engblog.example.com/postmortem", OnlyMainContent: true})
 	if spDoc.ExtractorID == "atlassian-statuspage" || !strings.Contains(spDoc.Markdown, "database failover") {
-		t.Fatalf("statuspage_html falsely matched blog mentioning statuspage.io: %+v", spDoc)
+		t.Fatalf("atlassian-statuspage falsely matched blog mentioning statuspage.io: %+v", spDoc)
 	}
 
 	// Positive statuspage_html with sp-container + .page-status .status + component-inner-container
 	spRealHTML := `<!doctype html><html><body class="sp-container"><h1 class="page-name">Acme Status</h1><div class="page-status"><span class="status">All Systems Operational</span></div><div class="component-inner-container" data-component-id="c1" data-component-status="operational"><span class="name">API</span><span class="component-status">Operational</span></div></body></html>`
 	spRealDoc := ExtractHTMLDocumentFull(spRealHTML, FullExtractOptions{BaseURL: "https://status.example.com/", OnlyMainContent: true})
 	if spRealDoc.ExtractorID != "atlassian-statuspage" || !strings.Contains(spRealDoc.Markdown, "All Systems Operational") || !strings.Contains(spRealDoc.Markdown, "API") || len(spRealDoc.Records) != 1 {
-		t.Fatalf("expected real statuspage_html extraction with records, got %+v", spRealDoc)
+		t.Fatalf("expected real atlassian-statuspage extraction with records, got %+v", spRealDoc)
 	}
 
 	// 2. khoros_html: blog post linking https://khoros.com with <h1> + .entry-content must NOT wipe prose
@@ -336,10 +336,10 @@ func TestHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	}
 	for _, wc := range widgetCases {
 		if res, ok := ApplyDeclarativeHTMLExtractor(wc.html, "https://shop.example.com/products/tire", "Loading...", nil); ok && res != nil && res.ExtractorID == wc.id {
-			t.Fatalf("widget mode %s must return nil when currentMD is non-empty, got %+v", wc.id, res)
+			t.Fatalf("widget adapter %s must return nil when currentMD is non-empty, got %+v", wc.id, res)
 		}
 		if res, ok := ApplyDeclarativeHTMLExtractor(wc.html, "https://shop.example.com/products/tire", "", nil); ok && res != nil && res.ExtractorID == wc.id {
-			t.Fatalf("widget mode %s must return nil when currentMD is empty, got %+v", wc.id, res)
+			t.Fatalf("widget adapter %s must return nil when currentMD is empty, got %+v", wc.id, res)
 		}
 	}
 

@@ -59,7 +59,6 @@ type EntryPointKindCounts struct {
 	HTMLMode        int `json:"htmlMode"`
 	JSONMode        int `json:"jsonMode"`
 	TextMode        int `json:"textMode"`
-	CommerceMode    int `json:"commerceMode"`
 	UniversalEngine int `json:"universalEngine"`
 }
 
@@ -71,20 +70,12 @@ type PackageCodeStats struct {
 	Bytes     int `json:"bytes"`
 }
 
-// ModeCodeStats measures the mode files (see extractModeFiles) of internal/extract and internal/catalog.
+// ModeCodeStats measures the mode files (see extractModeFiles) of internal/extract.
 type ModeCodeStats struct {
 	ExtractModeFiles     int            `json:"extractWaveFiles"`
 	ExtractModeFunctions int            `json:"extractWaveFunctions"`
 	ExtractModeLOC       int            `json:"extractWaveLoc"`
 	ExtractModeBytes     int            `json:"extractWaveBytes"`
-	ExtractCivicFiles    int            `json:"extractRound2Files"`
-	ExtractCivicFuncs    int            `json:"extractRound2Functions"`
-	ExtractCivicLOC      int            `json:"extractRound2Loc"`
-	ExtractCivicBytes    int            `json:"extractRound2Bytes"`
-	CatalogModeFiles     int            `json:"catalogWaveFiles"`
-	CatalogModeFunctions int            `json:"catalogWaveFunctions"`
-	CatalogModeLOC       int            `json:"catalogWaveLoc"`
-	CatalogModeBytes     int            `json:"catalogWaveBytes"`
 	PerFile              []ModeFileStat `json:"perFile"`
 }
 
@@ -185,9 +176,6 @@ type EntryPoint struct {
 	Function          string            `json:"function"`
 	Name              string            `json:"name"`
 	Kind              string            `json:"kind"`
-	DispatcherChain   []string          `json:"dispatcherChain,omitempty"`
-	InlineInSwitch    bool              `json:"inlineInSwitch,omitempty"`
-	NoOpCompanionStub bool              `json:"noOpCompanionStub,omitempty"`
 	File              string            `json:"file"`
 	StartLine         int               `json:"startLine,omitempty"`
 	EndLine           int               `json:"endLine,omitempty"`

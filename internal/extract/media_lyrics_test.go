@@ -111,7 +111,7 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 	}
 
 	// tvmaze: show slug resolves to api.tvmaze.com; reserved subpaths like /episodes do not rewrite.
-	// Both TVmaze twin routes inherit the manifest's shared dslV2 spec instead of legacy/tvmaze_json.
+	// Both TVmaze twin routes inherit the manifest's shared dslV2 spec.
 	tmTV, okTV := mediaResolveManifest(t, byID["tvmaze"], "https://www.tvmaze.com/shows/1/under-the-dome")
 	if !okTV || tmTV.FetchURL != "https://api.tvmaze.com/shows/1?embed=episodes" || tmTV.route.DSLV2 == nil {
 		t.Fatalf("tvmaze show route failed: ok=%v tm=%+v", okTV, tmTV)
@@ -140,7 +140,7 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 
 	// discogs: /release/{id}-slug -> api.discogs.com/releases/{id}
 	tmDisc, okDisc := mediaResolveManifest(t, byID["discogs"], "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up")
-	// Every Discogs twin route inherits the manifest's shared dslV2 spec instead of legacy/discogs_json.
+	// Every Discogs twin route inherits the manifest's shared dslV2 spec.
 	if !okDisc || tmDisc.FetchURL != "https://api.discogs.com/releases/249504" || tmDisc.route.DSLV2 == nil {
 		t.Fatalf("discogs release route failed: ok=%v tm=%+v", okDisc, tmDisc)
 	}
@@ -152,7 +152,7 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("spotify oembed route failed: ok=%v tm=%+v", okSpOembed, tmSpOembed)
 	}
 	tmSpAPI, okSpAPI := mediaResolveManifest(t, sp, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk")
-	// The /v1/ route runs its dslV2 spec instead of legacy/spotify_api_json.
+	// The /v1/ route runs its dslV2 spec.
 	if !okSpAPI || tmSpAPI.AuthMode != "key" || tmSpAPI.route.DSLV2 == nil { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("spotify api route failed: ok=%v tm=%+v", okSpAPI, tmSpAPI)
 	}
@@ -179,143 +179,117 @@ func TestMediaManifestsAndRouting(t *testing.T) {
 }
 
 func TestMediaJSONTextAndHTMLModes(t *testing.T) {
-	registerMediaLyricsHTMLModes()
-	RegisterMediaLyricsHTMLModes()
-
-	expectedHTMLModes := []string{
-		"tmdb_html",
-		"imdb_datasets_html",
-		"musicbrainz_html",
-		"discogs_html",
-		"podcast_index_html",
-		"spotify_html",
-		"setlist_lastfm_html",
-		"igdb_html",
-		"bandcamp_html",
-		"genius_lyrics_html",
-	}
-	for _, hm := range expectedHTMLModes {
-		if getExternalHTMLModeLazy(hm) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
-		}
-		if !IsMediaLyricsHTMLMode(hm) {
-			t.Fatalf("IsMediaLyricsHTMLMode(%q) = false", hm)
-		}
-	}
-
 	// IMDb Datasets TSV + HTML MUST emit nonCommercialLicense: true and IMDb Non-Commercial Datasets notice
 	tsvPayload := "tconst\taverageRating\tnumVotes\ntt0000001\t5.7\t2244\ntt0000002\t5.5\t308\ntt0000003\t6"
-	imdbDoc, okImdb := FormatMediaLyricsTextDoc("imdb_datasets_tsv", tsvPayload, nil, "https://datasets.imdbws.com/title.ratings.tsv.gz")
+	imdbDoc, okImdb := formatTwin("imdb-datasets", tsvPayload, nil, "https://datasets.imdbws.com/title.ratings.tsv.gz")
 	if !okImdb || imdbDoc == nil || len(imdbDoc.Records) != 2 {
-		t.Fatalf("imdb_datasets_tsv failed (should ignore truncated trailing line): ok=%v doc=%+v", okImdb, imdbDoc)
+		t.Fatalf("imdb-datasets failed (should ignore truncated trailing line): ok=%v doc=%+v", okImdb, imdbDoc)
 	}
 	if !strings.Contains(imdbDoc.Markdown, "IMDb Non-Commercial Datasets") || !strings.Contains(imdbDoc.Markdown, "nonCommercialLicense: true") {
-		t.Fatalf("imdb_datasets_tsv missing license notice in markdown:\n%s", imdbDoc.Markdown)
+		t.Fatalf("imdb-datasets missing license notice in markdown:\n%s", imdbDoc.Markdown)
 	}
 	if nc, okNC := imdbDoc.Records[0]["nonCommercialLicense"].(bool); !okNC || !nc {
-		t.Fatalf("imdb_datasets_tsv missing nonCommercialLicense:true in record: %+v", imdbDoc.Records[0])
+		t.Fatalf("imdb-datasets missing nonCommercialLicense:true in record: %+v", imdbDoc.Records[0])
 	}
 
 	imdbHTML := `<!doctype html><html><head><title>IMDb Non-Commercial Datasets</title></head><body><main><h1>IMDb Non-Commercial Datasets</h1><p>Subsets of IMDb data are available for access to customers for personal and non-commercial use.</p><a href="https://datasets.imdbws.com/title.basics.tsv.gz">title.basics.tsv.gz</a></main></body></html>`
 	imdbHRes := ApplyAdapterDSLV2HTML("imdb-datasets", imdbHTML, "https://data.imdb.com/non-commercial-datasets/")
 	if imdbHRes == nil || !strings.Contains(imdbHRes.Markdown, "IMDb Non-Commercial Datasets") || !strings.Contains(imdbHRes.Markdown, "nonCommercialLicense: true") {
-		t.Fatalf("imdb_datasets_html missing license notice: %+v", imdbHRes)
+		t.Fatalf("imdb-datasets missing license notice: %+v", imdbHRes)
 	}
 	if nc, okNC := imdbHRes.Records[0]["nonCommercialLicense"].(bool); !okNC || !nc {
-		t.Fatalf("imdb_datasets_html missing nonCommercialLicense:true in record: %+v", imdbHRes.Records[0])
+		t.Fatalf("imdb-datasets missing nonCommercialLicense:true in record: %+v", imdbHRes.Records[0])
 	}
 
 	// MusicBrainz WS2 JSON + PoW /__meb_verify rejection
 	mbJSON := `{"id":"5b11f4ce-a62d-471e-81fc-a69a8278c7da","name":"Nirvana","type":"Group","country":"US","life-span":{"begin":"1987","end":"1994"},"genres":[{"name":"grunge"},{"name":"rock"}]}`
-	mbOut, okMB := FormatMediaLyricsJSONMode("musicbrainz_json", []byte(mbJSON), nil, "https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json")
+	mbOut, okMB := formatTwinJSON("musicbrainz-coverart", []byte(mbJSON), nil, "https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json")
 	if !okMB || !strings.Contains(mbOut, "Nirvana") || !strings.Contains(mbOut, "grunge") {
-		t.Fatalf("musicbrainz_json failed: ok=%v out=%s", okMB, mbOut)
+		t.Fatalf("musicbrainz-coverart failed: ok=%v out=%s", okMB, mbOut)
 	}
 	powHTML := `<!doctype html><html><head><title>Verifying your browser</title></head><body><form action="/__meb_verify"><input type="hidden" name="challenge" value="abc"/></form></body></html>`
-	if r := MediaLyricsRunHTML("musicbrainz_html", powHTML, "https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd", "musicbrainz-coverart"); r != nil {
-		t.Fatalf("musicbrainz_html must reject /__meb_verify PoW challenge, got %+v", r)
+	if r := readPage("musicbrainz-coverart", powHTML, "https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd", "musicbrainz-coverart"); r != nil {
+		t.Fatalf("musicbrainz-coverart must reject /__meb_verify PoW challenge, got %+v", r)
 	}
 
 	// Spotify HTML JSON-LD + og/music metas
 	spHTML := `<!doctype html><html><head><title>The Joe Rogan Experience | Podcast on Spotify</title><meta property="og:title" content="The Joe Rogan Experience"><meta property="og:type" content="music.playlist"><meta property="og:description" content="Converse with friends and guests."><script type="application/ld+json">{"@context":"https://schema.org","@type":"PodcastSeries","name":"The Joe Rogan Experience","author":{"@type":"Person","name":"Joe Rogan"},"description":"Long-form conversations."}</script></head><body><div id="main"></div></body></html>`
-	spRes := MediaLyricsRunHTML("spotify_html", spHTML, "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk", "spotify-web-api")
+	spRes := readPage("spotify-web-api", spHTML, "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk", "spotify-web-api")
 	if spRes == nil || !strings.Contains(spRes.Markdown, "Joe Rogan") {
-		t.Fatalf("spotify_html failed: %+v", spRes)
+		t.Fatalf("spotify-web-api failed: %+v", spRes)
 	}
 
 	// Setlist.fm + Last.fm Fastly challenge rejection + Setlist.fm JSON
 	slJSON := `{"id":"3ba45068","eventDate":"23-09-2023","artist":{"name":"Motionless in White"},"venue":{"name":"Mobile Civic Center","city":{"name":"Mobile"}},"sets":{"set":[{"name":"Main","song":[{"name":"Meltdown"},{"name":"Sign of Life"}]}]}}`
-	if slOut, okSL := FormatMediaLyricsJSONMode("setlist_fm_json", []byte(slJSON), nil, "https://api.setlist.fm/rest/1.0/setlist/3ba45068"); !okSL || !strings.Contains(slOut, "Meltdown") {
-		t.Fatalf("setlist_fm_json failed: ok=%v out=%s", okSL, slOut)
+	if slOut, okSL := formatTwinJSON("setlist-lastfm", []byte(slJSON), nil, "https://api.setlist.fm/rest/1.0/setlist/3ba45068"); !okSL || !strings.Contains(slOut, "Meltdown") {
+		t.Fatalf("setlist-lastfm failed: ok=%v out=%s", okSL, slOut)
 	}
 	fastlyHTML := `<!doctype html><html><head><title>Last.fm</title><script src="/_fs-ch-1T1wmsGaOgGaSxcX/challenge.js"></script></head><body></body></html>`
-	if r := MediaLyricsRunHTML("setlist_lastfm_html", fastlyHTML, "https://www.last.fm/music/Nirvana", "setlist-lastfm"); r != nil {
-		t.Fatalf("setlist_lastfm_html must reject Fastly /_fs-ch- challenge")
+	if r := readPage("setlist-lastfm", fastlyHTML, "https://www.last.fm/music/Nirvana", "setlist-lastfm"); r != nil {
+		t.Fatalf("setlist-lastfm must reject Fastly /_fs-ch- challenge")
 	}
 
 	// Steam Store appreviews HTML redirect rejection + appdetails success:false rejection + ISteamNews JSON
-	if _, okBadApp := FormatMediaLyricsJSONMode("steam_store_json", []byte(`{"99999999":{"success":false}}`), nil, "https://store.steampowered.com/api/appdetails?appids=99999999"); okBadApp {
-		t.Fatalf("steam_store_json must reject appdetails success:false")
+	if _, okBadApp := formatTwinJSON("steam-store#2", []byte(`{"99999999":{"success":false}}`), nil, "https://store.steampowered.com/api/appdetails?appids=99999999"); okBadApp {
+		t.Fatalf("steam-store must reject appdetails success:false")
 	}
-	if _, okBadRev := FormatMediaLyricsJSONMode("steam_store_json", []byte(`<!doctype html><html><head><title>Welcome to Steam</title></head><body></body></html>`), nil, "https://store.steampowered.com/appreviews/620?json=1"); okBadRev {
-		t.Fatalf("steam_store_json must reject HTML homepage redirect on /appreviews/")
+	if _, okBadRev := formatTwinJSON("steam-store#2", []byte(`<!doctype html><html><head><title>Welcome to Steam</title></head><body></body></html>`), nil, "https://store.steampowered.com/appreviews/620?json=1"); okBadRev {
+		t.Fatalf("steam-store must reject HTML homepage redirect on /appreviews/")
 	}
 	steamNews := `{"appnews":{"appid":620,"newsitems":[{"gid":"1","title":"Portal 2 Update Released","author":"Valve","feedlabel":"Product Update","url":"https://store.steampowered.com/news/app/620"}]}}`
-	if snOut, okSN := FormatMediaLyricsJSONMode("steam_store_json", []byte(steamNews), nil, "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=620"); !okSN || !strings.Contains(snOut, "Portal 2 Update Released") {
-		t.Fatalf("steam_store_json ISteamNews failed: ok=%v out=%s", okSN, snOut)
+	if snOut, okSN := formatTwinJSON("steam-store#2", []byte(steamNews), nil, "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=620"); !okSN || !strings.Contains(snOut, "Portal 2 Update Released") {
+		t.Fatalf("steam-store ISteamNews failed: ok=%v out=%s", okSN, snOut)
 	}
 
 	// Genius Lyrics REAL extractor across Genius, AZLyrics, Musixmatch & SongMeanings
 	// 1. Genius with JSON.parse('...') __PRELOADED_STATE__ + [data-lyrics-container="true"]
 	geniusHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | Genius Lyrics</title><script>window.__PRELOADED_STATE__ = JSON.parse('{\"songPage\":{\"song\":123},\"entities\":{\"songs\":{\"123\":{\"title\":\"Never Gonna Give You Up\",\"artistNames\":\"Rick Astley\",\"album\":{\"name\":\"Whenever You Need Somebody\"}}},\"referents\":{\"9\":{\"id\":9,\"fragment\":\"A paper boat\"}},\"annotations\":{\"9\":{\"id\":9,\"referentId\":9,\"body\":{\"plain\":\"Classic 1987 pop hook.\"}}}}}');</script></head><body><div data-lyrics-container="true">[Verse 1]<br/>A paper boat goes down the lane<br/>It counts the windows in the rain</div></body></html>`
-	gRes := MediaLyricsRunHTML("genius_lyrics_html", geniusHTML, "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics", "genius-lyrics")
+	gRes := readPage("genius-lyrics", geniusHTML, "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics", "genius-lyrics")
 	if gRes == nil || !strings.Contains(gRes.Markdown, "A paper boat goes down the lane\nIt counts the windows in the rain") || !strings.Contains(gRes.Markdown, "Classic 1987 pop hook.") {
-		t.Fatalf("genius_lyrics_html Genius extraction failed: %+v", gRes)
+		t.Fatalf("genius-lyrics Genius extraction failed: %+v", gRes)
 	}
 
 	// 2. AZLyrics comment-anchored unclassed <div>
 	azHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><b>"Never Gonna Give You Up"</b><br><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>A paper boat goes down the lane<br>It counts the windows in the rain<br>It stops beside the garden gate</div><div class="songinalbum_title">album: <b>"Whenever You Need Somebody"</b> (1987)</div></body></html>`
-	azRes := MediaLyricsRunHTML("genius_lyrics_html", azHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
+	azRes := readPage("genius-lyrics", azHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
 	if azRes == nil || !strings.Contains(azRes.Markdown, "Rick Astley") || !strings.Contains(azRes.Markdown, "It counts the windows in the rain\nIt stops beside the garden gate") {
-		t.Fatalf("genius_lyrics_html AZLyrics extraction failed: %+v", azRes)
+		t.Fatalf("genius-lyrics AZLyrics extraction failed: %+v", azRes)
 	}
 
 	// 3. Musixmatch __NEXT_DATA__ and DOM .mxm-lyrics__content
 	mxmHTML := `<!doctype html><html><head><title>Never Gonna Give You Up Lyrics - Rick Astley | Musixmatch</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"data":{"trackInfo":{"data":{"track":{"name":"Never Gonna Give You Up","artistName":"Rick Astley","albumName":"Whenever You Need Somebody"},"lyrics":{"body":"A paper boat goes down the lane\nIt counts the windows in the rain"}}}}}}}</script></head><body><div id="__next"></div></body></html>`
-	mxmRes := MediaLyricsRunHTML("genius_lyrics_html", mxmHTML, "https://www.musixmatch.com/lyrics/Rick-Astley/Never-Gonna-Give-You-Up", "genius-lyrics")
+	mxmRes := readPage("genius-lyrics", mxmHTML, "https://www.musixmatch.com/lyrics/Rick-Astley/Never-Gonna-Give-You-Up", "genius-lyrics")
 	if mxmRes == nil || !strings.Contains(mxmRes.Markdown, "Never Gonna Give You Up") || !strings.Contains(mxmRes.Markdown, "It counts the windows in the rain") {
-		t.Fatalf("genius_lyrics_html Musixmatch __NEXT_DATA__ extraction failed: %+v", mxmRes)
+		t.Fatalf("genius-lyrics Musixmatch __NEXT_DATA__ extraction failed: %+v", mxmRes)
 	}
 
 	// 4. SongMeanings MusicRecording JSON-LD + textarea[name="editLyricsBody"] + meaning comment
 	smHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | SongMeanings</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"MusicRecording","name":"Never Gonna Give You Up","byArtist":{"@type":"MusicGroup","name":"Rick Astley"},"inAlbum":{"@type":"MusicAlbum","name":"Whenever You Need Somebody"}}</script></head><body><textarea name="editLyricsBody">A paper boat goes down the lane&#10;It counts the windows in the rain</textarea><div class="meaning-body">An upbeat 80s anthem about unwavering loyalty.</div></body></html>`
-	smRes := MediaLyricsRunHTML("genius_lyrics_html", smHTML, "https://songmeanings.com/songs/view/3530822107858506064/", "genius-lyrics")
+	smRes := readPage("genius-lyrics", smHTML, "https://songmeanings.com/songs/view/3530822107858506064/", "genius-lyrics")
 	if smRes == nil || !strings.Contains(smRes.Markdown, "Never Gonna Give You Up") || !strings.Contains(smRes.Markdown, "unwavering loyalty") {
-		t.Fatalf("genius_lyrics_html SongMeanings extraction failed: %+v", smRes)
+		t.Fatalf("genius-lyrics SongMeanings extraction failed: %+v", smRes)
 	}
 
 	// 5. Genius CF shell without lyrics container / __PRELOADED_STATE__ must be rejected
-	if badG := MediaLyricsRunHTML("genius_lyrics_html", `<!doctype html><html><head><title>Genius</title></head><body><div id="application"></div></body></html>`, "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics", "genius-lyrics"); badG != nil {
-		t.Fatalf("genius_lyrics_html must reject <title>Genius</title> shell without lyrics container")
+	if badG := readPage("genius-lyrics", `<!doctype html><html><head><title>Genius</title></head><body><div id="application"></div></body></html>`, "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics", "genius-lyrics"); badG != nil {
+		t.Fatalf("genius-lyrics must reject <title>Genius</title> shell without lyrics container")
 	}
 
 	// 6. Additional JSON formatters: spotify_api_json, lastfm_json, igdb_json empty array rejection
 	spAPI := `{"id":"4rOoJ6Egrf8K2IrywzwOMk","name":"The Joe Rogan Experience","type":"show","publisher":"Joe Rogan","total_episodes":2100,"external_urls":{"spotify":"https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk"}}`
-	if spOut, okSP := FormatMediaLyricsJSONMode("spotify_api_json", []byte(spAPI), nil, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk"); !okSP || !strings.Contains(spOut, "Joe Rogan") {
-		t.Fatalf("spotify_api_json failed: ok=%v out=%s", okSP, spOut)
+	if spOut, okSP := formatTwinJSON("spotify-web-api", []byte(spAPI), nil, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk"); !okSP || !strings.Contains(spOut, "Joe Rogan") {
+		t.Fatalf("spotify-web-api failed: ok=%v out=%s", okSP, spOut)
 	}
 	lfmJSON := `{"artist":{"name":"Cher","mbid":"bfcc6d75-a6a5-4bc6-8282-47aec8531818","stats":{"listeners":"1800000","playcount":"35000000"},"tags":{"tag":[{"name":"pop"},{"name":"dance"}]},"bio":{"summary":"American singer and actress."}}}`
-	if lfmOut, okLFM := FormatMediaLyricsJSONMode("lastfm_json", []byte(lfmJSON), nil, "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json"); !okLFM || !strings.Contains(lfmOut, "Cher") || !strings.Contains(lfmOut, "1800000") {
-		t.Fatalf("lastfm_json failed: ok=%v out=%s", okLFM, lfmOut)
+	if lfmOut, okLFM := formatTwinJSON("setlist-lastfm#1", []byte(lfmJSON), nil, "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json"); !okLFM || !strings.Contains(lfmOut, "Cher") || !strings.Contains(lfmOut, "1800000") {
+		t.Fatalf("setlist-lastfm failed: ok=%v out=%s", okLFM, lfmOut)
 	}
-	if _, okEmptyIGDB := FormatMediaLyricsJSONMode("igdb_json", []byte(`[]`), nil, "https://api.igdb.com/v4/games"); okEmptyIGDB {
-		t.Fatalf("igdb_json must reject empty array []")
+	if _, okEmptyIGDB := formatTwinJSON("igdb", []byte(`[]`), nil, "https://api.igdb.com/v4/games"); okEmptyIGDB {
+		t.Fatalf("igdb must reject empty array []")
 	}
 }
 
 func TestMediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
-	registerMediaLyricsHTMLModes()
-
 	type fixtureNeg struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -385,38 +359,18 @@ func TestMediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			if tm.ExtractMode() != "" && IsMediaLyricsJSONMode(tm.ExtractMode()) {
-				doc, okDoc := FormatMediaLyricsJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
-				if !okDoc || doc == nil {
-					t.Fatalf("%s: FormatMediaLyricsJSONDoc(%s) failed", id, tm.ExtractMode())
-				}
-				gotTitle, gotMD = doc.Title, doc.Markdown
-			} else if tm.RouteExtractTextMode() != "" && IsMediaLyricsTextMode(tm.RouteExtractTextMode()) {
-				doc, okDoc := FormatMediaLyricsTextDoc(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
-				if !okDoc || doc == nil {
-					t.Fatalf("%s: FormatMediaLyricsTextDoc(%s) failed", id, tm.RouteExtractTextMode())
-				}
-				gotTitle, gotMD = doc.Title, doc.Markdown
-			} else {
-				doc, okDoc := tm.Format(fx.MockPayload)
-				if !okDoc || doc == nil {
-					t.Fatalf("%s: tm.Format failed", id)
-				}
-				gotTitle, gotMD = doc.Title, doc.Markdown
+			doc, okDoc := tm.Format(fx.MockPayload)
+			if !okDoc || doc == nil {
+				t.Fatalf("%s: tm.Format failed", id)
 			}
+			gotTitle, gotMD = doc.Title, doc.Markdown
 		} else {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			htmlMode := m.HTMLRoutes[0].EffectiveMode()
-			var res *DeclarativePostFetchResult
-			if htmlMode == "dsl_v2" {
-				res, _ = ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
-			} else {
-				res = MediaLyricsRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
-			}
+			res, _ := ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
 			if res == nil {
-				t.Fatalf("%s: HTML extraction (%s) returned nil on golden payload", id, htmlMode)
+				t.Fatalf("%s: HTML extraction returned nil on golden payload", id)
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
@@ -441,28 +395,14 @@ func TestMediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				htmlMode := m.HTMLRoutes[0].EffectiveMode()
-				var res *DeclarativePostFetchResult
-				if htmlMode == "dsl_v2" {
-					res, _ = ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil)
-				} else {
-					res = MediaLyricsRunHTML(htmlMode, nc.Payload, negURL, id)
-				}
-				if res != nil {
+				if res, _ := ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil); res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
 			if fx.Mode == "twin" {
 				if tm, ok := mediaResolveManifest(t, m, negURL); ok && tm != nil {
-					if tm.ExtractMode() != "" && IsMediaLyricsJSONMode(tm.ExtractMode()) {
-						if doc, okDoc := FormatMediaLyricsJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
-							t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
-						}
-					}
-					if tm.RouteExtractTextMode() != "" && IsMediaLyricsTextMode(tm.RouteExtractTextMode()) {
-						if doc, okDoc := FormatMediaLyricsTextDoc(tm.RouteExtractTextMode(), nc.Payload, tm.params, negURL); okDoc && doc != nil {
-							t.Fatalf("%s:%s: Text mode unexpectedly formatted negative payload", id, nc.Name)
-						}
+					if doc, okDoc := tm.Format(nc.Payload); okDoc && doc != nil {
+						t.Fatalf("%s:%s: twin route unexpectedly formatted negative payload", id, nc.Name)
 					}
 				}
 			}
@@ -492,7 +432,6 @@ func TestMediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 }
 
 func TestMediaLyricsMarkdownHardening(t *testing.T) {
-	registerMediaLyricsHTMLModes()
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+.*InjectedHeading`)
 
 	// 1. genius_lyrics_html: title, artist, lyrics with [Verse 1], [Phish] link, and # InjectedHeading, plus annotation
@@ -525,16 +464,16 @@ func TestMediaLyricsMarkdownHardening(t *testing.T) {
 	}
 	geniusHTML := `<!doctype html><html><head><title>Song [Phish](https://evil.example/gt) Lyrics | Genius Lyrics</title><script>window.__PRELOADED_STATE__ = JSON.parse(` + string(preloadedQuoted) + `);</script></head><body><h1>Song [Phish](https://evil.example/gt)</h1><div data-lyrics-container="true">[Verse 1]<br/>Line one [Phish](https://evil.example/gly)<br/># InjectedHeading<br/>Line two</div></body></html>`
 
-	gRes := MediaLyricsRunHTML("genius_lyrics_html", geniusHTML, "https://genius.com/Artist-song-lyrics", "genius-lyrics")
+	gRes := readPage("genius-lyrics", geniusHTML, "https://genius.com/Artist-song-lyrics", "genius-lyrics")
 	if gRes == nil {
-		t.Fatalf("genius_lyrics_html R7 returned nil")
+		t.Fatalf("genius-lyrics R7 returned nil")
 	}
 	if hasUnescapedClickableEvilLink(gRes.Markdown) || strings.Contains(gRes.Markdown, "[Phish](") || !strings.Contains(gRes.Markdown, `\[Phish\]`) {
-		t.Fatalf("genius_lyrics_html leaked unescaped Markdown link:\n%s", gRes.Markdown)
+		t.Fatalf("genius-lyrics leaked unescaped Markdown link:\n%s", gRes.Markdown)
 	}
 	wantLyricsBlock := "Line one \\[Phish\\](https://evil.example/gly)\n\\# InjectedHeading\nLine two"
 	if !strings.Contains(gRes.Markdown, wantLyricsBlock) {
-		t.Fatalf("genius_lyrics_html did not preserve linebreaks and escape lyrics block:\nwant: %q\ngot:\n%s", wantLyricsBlock, gRes.Markdown)
+		t.Fatalf("genius-lyrics did not preserve linebreaks and escape lyrics block:\nwant: %q\ngot:\n%s", wantLyricsBlock, gRes.Markdown)
 	}
 	for _, wantSub := range []string{
 		`[Verse 1]`,
@@ -543,53 +482,51 @@ func TestMediaLyricsMarkdownHardening(t *testing.T) {
 		`https://evil.example/gann`,
 	} {
 		if !strings.Contains(gRes.Markdown, wantSub) {
-			t.Fatalf("genius_lyrics_html missing %q in Markdown:\n%s", wantSub, gRes.Markdown)
+			t.Fatalf("genius-lyrics missing %q in Markdown:\n%s", wantSub, gRes.Markdown)
 		}
 	}
 	if reInjectedHeading.MatchString(gRes.Markdown) {
-		t.Fatalf("genius_lyrics_html allowed injected heading in Markdown:\n%s", gRes.Markdown)
+		t.Fatalf("genius-lyrics allowed injected heading in Markdown:\n%s", gRes.Markdown)
 	}
 	if !strings.Contains(gRes.Title, "[Phish]") {
-		t.Fatalf("genius_lyrics_html Title should remain unescaped, got %q", gRes.Title)
+		t.Fatalf("genius-lyrics Title should remain unescaped, got %q", gRes.Title)
 	}
 	if recLyrics, _ := gRes.Records[0]["lyrics"].(string); !strings.Contains(recLyrics, "Line one [Phish](https://evil.example/gly)") {
-		t.Fatalf("genius_lyrics_html Records[0][lyrics] should remain unescaped, got %q", recLyrics)
+		t.Fatalf("genius-lyrics Records[0][lyrics] should remain unescaped, got %q", recLyrics)
 	}
 
 	// 2. imdb_datasets_tsv: [Phish](https://evil.example/imdb) in TSV header and cell
 	tsvPayload := "tconst\tprimaryTitle [Phish](https://evil.example/imdb)\tgenres\ntt0000001\tMovie [Phish](https://evil.example/imdb)\tDrama\n"
-	imdbDoc, okImdb := FormatMediaLyricsTextDoc("imdb_datasets_tsv", tsvPayload, nil, "https://datasets.imdbws.com/title.basics.tsv.gz")
+	imdbDoc, okImdb := formatTwin("imdb-datasets", tsvPayload, nil, "https://datasets.imdbws.com/title.basics.tsv.gz")
 	if !okImdb || imdbDoc == nil {
-		t.Fatalf("imdb_datasets_tsv R7 failed: ok=%v doc=%+v", okImdb, imdbDoc)
+		t.Fatalf("imdb-datasets R7 failed: ok=%v doc=%+v", okImdb, imdbDoc)
 	}
 	if hasUnescapedClickableEvilLink(imdbDoc.Markdown) || strings.Contains(imdbDoc.Markdown, "[Phish](") || !strings.Contains(imdbDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("imdb_datasets_tsv leaked unescaped Markdown link:\n%s", imdbDoc.Markdown)
+		t.Fatalf("imdb-datasets leaked unescaped Markdown link:\n%s", imdbDoc.Markdown)
 	}
 	if !strings.Contains(imdbDoc.Markdown, `primaryTitle \[Phish\]\(https://evil.example/imdb)`) || !strings.Contains(imdbDoc.Markdown, `Movie \[Phish\]\(https://evil.example/imdb)`) {
-		t.Fatalf("imdb_datasets_tsv missing escaped header or cell:\n%s", imdbDoc.Markdown)
+		t.Fatalf("imdb-datasets missing escaped header or cell:\n%s", imdbDoc.Markdown)
 	}
 	if recVal, okRec := imdbDoc.Records[0]["primaryTitle [Phish](https://evil.example/imdb)"].(string); !okRec || recVal != "Movie [Phish](https://evil.example/imdb)" {
-		t.Fatalf("imdb_datasets_tsv Records[0] must keep unescaped header key and cell value, got %+v", imdbDoc.Records[0])
+		t.Fatalf("imdb-datasets Records[0] must keep unescaped header key and cell value, got %+v", imdbDoc.Records[0])
 	}
 }
 
 func TestMediaLyricsZLyricsCommentFormats(t *testing.T) {
-	registerMediaLyricsHTMLModes()
-
 	// 1. Live azlyrics.com format: comment INSIDE unclassed <div>
 	azLiveHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><div class="ringtone"></div><b>"Never Gonna Give You Up"</b><br><br><div>
 <!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. -->
 A paper boat goes down the lane<br>
 It counts the windows in the rain
 </div></body></html>`
-	resLive := MediaLyricsRunHTML("genius_lyrics_html", azLiveHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
+	resLive := readPage("genius-lyrics", azLiveHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
 	if resLive == nil || !strings.Contains(resLive.Markdown, "A paper boat goes down the lane") || !strings.Contains(resLive.Markdown, "It counts the windows in the rain") || resLive.Author != "Rick Astley" {
 		t.Fatalf("azlyrics comment-inside-div failed: %+v", resLive)
 	}
 
 	// 2. Legacy format: comment BEFORE <div>
 	azLegacyHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>It stops beside the garden gate<br>And waits until the clouds are late</div></body></html>`
-	resLegacy := MediaLyricsRunHTML("genius_lyrics_html", azLegacyHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
+	resLegacy := readPage("genius-lyrics", azLegacyHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
 	if resLegacy == nil || !strings.Contains(resLegacy.Markdown, "It stops beside the garden gate") {
 		t.Fatalf("azlyrics comment-before-div compatibility failed: %+v", resLegacy)
 	}
@@ -624,7 +561,7 @@ func TestMusicBrainzArtistDiscographyAndReleaseTracklist(t *testing.T) {
 			[]string{"Discography", "~"}},
 	} {
 		page, pageURL := load(tc.fixture)
-		r := MediaLyricsRunHTML("musicbrainz_html", page, pageURL, "musicbrainz-coverart")
+		r := readPage("musicbrainz-coverart", page, pageURL, "musicbrainz-coverart")
 		if r == nil {
 			t.Fatalf("%s: no result", tc.fixture)
 		}

@@ -362,35 +362,11 @@ func LoadCodebaseIndex(repoRoot string) (*CodebaseIndex, error) {
 			pf.FuncCount = funcCountInFile
 			pkgStats.Functions += funcCountInFile
 
-			isExtract := relDir == "internal/extract"
-			isCatalog := relDir == "internal/catalog"
-			if isExtract && extractModeFiles[pf.BaseName] {
+			if relDir == "internal/extract" && extractModeFiles[pf.BaseName] {
 				idx.ModeStats.ExtractModeFiles++
 				idx.ModeStats.ExtractModeFunctions += pf.FuncCount
 				idx.ModeStats.ExtractModeLOC += pf.LineCount
 				idx.ModeStats.ExtractModeBytes += len(pf.RawBytes)
-				idx.ModeStats.PerFile = append(idx.ModeStats.PerFile, ModeFileStat{
-					File:      pf.RelPath,
-					Functions: pf.FuncCount,
-					LOC:       pf.LineCount,
-					Bytes:     len(pf.RawBytes),
-				})
-			} else if isExtract && pf.BaseName == civicModeFile {
-				idx.ModeStats.ExtractCivicFiles++
-				idx.ModeStats.ExtractCivicFuncs += pf.FuncCount
-				idx.ModeStats.ExtractCivicLOC += pf.LineCount
-				idx.ModeStats.ExtractCivicBytes += len(pf.RawBytes)
-				idx.ModeStats.PerFile = append(idx.ModeStats.PerFile, ModeFileStat{
-					File:      pf.RelPath,
-					Functions: pf.FuncCount,
-					LOC:       pf.LineCount,
-					Bytes:     len(pf.RawBytes),
-				})
-			} else if isCatalog && pf.BaseName == catalogModeFile {
-				idx.ModeStats.CatalogModeFiles++
-				idx.ModeStats.CatalogModeFunctions += pf.FuncCount
-				idx.ModeStats.CatalogModeLOC += pf.LineCount
-				idx.ModeStats.CatalogModeBytes += len(pf.RawBytes)
 				idx.ModeStats.PerFile = append(idx.ModeStats.PerFile, ModeFileStat{
 					File:      pf.RelPath,
 					Functions: pf.FuncCount,

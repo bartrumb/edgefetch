@@ -54,40 +54,6 @@ func jobsDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchResult 
 	return &res
 }
 
-func TestJobsDispatchModePredicates(t *testing.T) {
-	jsonModes := []string{
-		"paycom_json",
-		"adp_wfn_json",
-		"eightfold_job_json",
-		"eightfold_board_json",
-	}
-	for _, m := range jsonModes {
-		if !IsJobsJSONMode(m) {
-			t.Fatalf("IsJobsJSONMode(%q) = false, want true", m)
-		}
-	}
-	if IsJobsJSONMode("unknown_jobs_json") {
-		t.Fatalf("IsJobsJSONMode(unknown_jobs_json) = true, want false")
-	}
-
-	htmlModes := []string{
-		"usajobs_html",
-		"midmarket_career_html",
-		"hourly_smb_ats_html",
-		"enterprise_ats_full_html",
-		"tech_job_boards_jsonld_html",
-		"state_workforce_boards_html",
-	}
-	for _, m := range htmlModes {
-		if !IsJobsHTMLMode(m) {
-			t.Fatalf("IsJobsHTMLMode(%q) = false, want true", m)
-		}
-	}
-	if IsJobsHTMLMode("unknown_jobs_html") {
-		t.Fatalf("IsJobsHTMLMode(unknown_jobs_html) = true, want false")
-	}
-}
-
 func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	slugs := []string{
 		"usajobs",
@@ -157,7 +123,7 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := jobsTestResolveManifest(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); ok || m != nil {
 		t.Fatalf("www.usajobs.gov should fall back to HTML, not key twin")
 	}
-	if mode, ok := jobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "dsl_v2" { // usajobs_html migrated to a pure-data dslV2 route
+	if mode, ok := jobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "dsl_v2" {
 		t.Fatalf("www.usajobs.gov HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -172,10 +138,10 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("paycom portal HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 	if _, ok := jobsTestMatchHTMLRoute(t, mm, "https://www.paycomonline.net/v4/ats/web.php/jobs"); ok {
-		t.Fatalf("disallowed Paycom /v4/ats/web.php/jobs must not match midmarket_career_html")
+		t.Fatalf("disallowed Paycom /v4/ats/web.php/jobs must not match midmarket-career-portals")
 	}
 	if _, ok := jobsTestMatchHTMLRoute(t, mm, "https://recruitingbypaycor.com/company/jobs"); ok {
-		t.Fatalf("disallowed recruitingbypaycor.com must not match midmarket_career_html")
+		t.Fatalf("disallowed recruitingbypaycor.com must not match midmarket-career-portals")
 	}
 	for _, atsHost := range []string{"https://recruiting.ultipro.com/ACM/JobBoard/123", "https://recruiting.paylocity.com/Recruiting/Jobs/All/123", "https://app.dover.com/jobs/acme", "https://jobs.smartrecruiters.com/Visa/123"} {
 		if _, ok := jobsTestMatchHTMLRoute(t, mm, atsHost); ok {
@@ -226,7 +192,7 @@ func TestJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354",
 		"https://acme.csod.com/ux/ats/careersite/1/home/requisition/42",
 	} {
-		if mode, ok := jobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "dsl_v2" { // enterprise_ats_full_html migrated to a pure-data dslV2 route
+		if mode, ok := jobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "dsl_v2" {
 			t.Fatalf("enterprise-ats-full failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}
@@ -288,32 +254,32 @@ func TestJobsJSONFormattersAnd25Cap(t *testing.T) {
 		efPositions = append(efPositions, fmt.Sprintf(`{"id":%d,"name":"Role %d Engineer","department":"Engineering","locations":["Santa Clara, CA"],"workLocationOption":"onsite","postedTs":1731628800}`, 8000+i, i))
 	}
 	efPayload := `{"status":200,"data":{"count":28,"positions":[` + strings.Join(efPositions, ",") + `]}}`
-	rawEF, okEF := FormatJobsJSONMode("eightfold_board_json", []byte(efPayload), map[string]string{"host": "nvidia.eightfold.ai"}, "https://nvidia.eightfold.ai/careers")
+	rawEF, okEF := formatTwinJSON("enterprise-ats-full#2", []byte(efPayload), map[string]string{"host": "nvidia.eightfold.ai"}, "https://nvidia.eightfold.ai/careers")
 	if !okEF {
-		t.Fatalf("eightfold_board_json failed")
+		t.Fatalf("enterprise-ats-full failed")
 	}
 	docEF := jobsDecodeFormattedDoc(t, rawEF)
 	if len(docEF.Records) != 25 || docEF.Total == nil || *docEF.Total != 28 || docEF.Truncated == nil || !*docEF.Truncated {
-		t.Fatalf("eightfold_board_json cap mismatch: len=%d total=%v trunc=%v", len(docEF.Records), docEF.Total, docEF.Truncated)
+		t.Fatalf("enterprise-ats-full cap mismatch: len=%d total=%v trunc=%v", len(docEF.Records), docEF.Total, docEF.Truncated)
 	}
 
 	// 3. ADP WFN & Paycom JSON
 	adpPayload := `{"meta":{"totalNumber":1},"jobRequisitions":[{"itemID":"REQ-99","requisitionTitle":"Payroll Specialist","postDate":"2026-11-12","requisitionLocations":[{"address":{"cityName":"Roseland","countrySubdivisionLevel1":{"codeValue":"NJ"}}}]}]}`
-	if rawADP, okADP := FormatJobsJSONMode("adp_wfn_json", []byte(adpPayload), nil, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions"); !okADP || !strings.Contains(rawADP, "Payroll Specialist") {
-		t.Fatalf("adp_wfn_json failed: ok=%v raw=%s", okADP, rawADP)
+	if rawADP, okADP := formatTwinJSON("midmarket-career-portals#2", []byte(adpPayload), nil, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions"); !okADP || !strings.Contains(rawADP, "Payroll Specialist") {
+		t.Fatalf("midmarket-career-portals failed: ok=%v raw=%s", okADP, rawADP)
 	}
 	paycomPayload := `{"jobs":[{"title":"Warehouse Associate","department":"Logistics","location":"Dallas, TX","url":"https://pc00.paycomonline.com/v4/ats/web.php/portal/abc/career-page"}]}`
-	if rawPay, okPay := FormatJobsJSONMode("paycom_json", []byte(paycomPayload), nil, "https://pc00.paycomonline.com/api/ats/job-postings/1"); !okPay || !strings.Contains(rawPay, "Warehouse Associate") {
-		t.Fatalf("paycom_json failed: ok=%v raw=%s", okPay, rawPay)
+	if rawPay, okPay := formatTwinJSON("midmarket-career-portals", []byte(paycomPayload), nil, "https://pc00.paycomonline.com/api/ats/job-postings/1"); !okPay || !strings.Contains(rawPay, "Warehouse Associate") {
+		t.Fatalf("midmarket-career-portals failed: ok=%v raw=%s", okPay, rawPay)
 	}
 }
 
 func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 	// Florida "<title>Attorney Job Details | State of Florida</title>" strips suffix honestly; empty generic shell rejected.
 	flHTML := `<!doctype html><html><head><title>Attorney Job Details | State of Florida</title><meta property="og:site_name" content="State of Florida"></head><body><main><p>Litigate administrative and regulatory cases on behalf of Florida agencies.</p></main></body></html>`
-	flRaw, flOK := RunJobsHTMLMode("state_workforce_boards_html", flHTML, "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/")
+	flRaw, flOK := readPageJSON("state-workforce-boards", flHTML, "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/")
 	if !flOK {
-		t.Fatalf("state_workforce_boards_html Florida failed")
+		t.Fatalf("state-workforce-boards Florida failed")
 	}
 	flRes := jobsDecodeHTMLResult(t, flRaw)
 	if flRes.Title != "Attorney" || strings.Contains(flRes.Title, "Job Details") {
@@ -322,9 +288,9 @@ func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 
 	// NY StateJobs table extraction with "<title>StateJobsNY - Public Information: Review Vacancy</title>"
 	nyHTML := `<!doctype html><html><head><title>StateJobsNY - Public Information: Review Vacancy</title></head><body><table><tr><th>Vacancy ID</th><td>229697</td></tr><tr><th>Agency</th><td>Department of Labor</td></tr><tr><th>Title</th><td>Information Technology Specialist 2</td></tr><tr><th>Salary Grade</th><td>18</td></tr><tr><th>Duties Description</th><td>Maintain state unemployment insurance web services.</td></tr></table></body></html>`
-	nyRaw, nyOK := RunJobsHTMLMode("state_workforce_boards_html", nyHTML, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697")
+	nyRaw, nyOK := readPageJSON("state-workforce-boards", nyHTML, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697")
 	if !nyOK {
-		t.Fatalf("state_workforce_boards_html NY failed")
+		t.Fatalf("state-workforce-boards NY failed")
 	}
 	nyRes := jobsDecodeHTMLResult(t, nyRaw)
 	if nyRes.Title != "Information Technology Specialist 2" || !strings.Contains(nyRes.Markdown, "229697") || strings.Contains(nyRes.Title, "Review Vacancy") {
@@ -333,16 +299,16 @@ func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 
 	// BuiltIn entity-encoded ld&#x2B;json + Wellfound Turnstile rejection
 	builtInHTML := `<!doctype html><html><head><title>Senior Engineer - Built In</title><script type="application/ld&#x2B;json">{"@context":"https://schema.org","@graph":[{"@type":"JobPosting","title":"Staff Platform Engineer","hiringOrganization":{"@type":"Organization","name":"Example Cloud Inc"},"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Austin","addressRegion":"TX","addressCountry":"US"}},"description":"<p>Build distributed worker infrastructure.</p>"}]}</script></head><body><main><h1>Staff Platform Engineer</h1></main></body></html>`
-	biRaw, biOK := RunJobsHTMLMode("tech_job_boards_jsonld_html", builtInHTML, "https://builtin.com/job/staff-platform-engineer/999")
+	biRaw, biOK := readPageJSON("tech-job-boards-jsonld", builtInHTML, "https://builtin.com/job/staff-platform-engineer/999")
 	if !biOK {
-		t.Fatalf("tech_job_boards_jsonld_html BuiltIn ld&#x2B;json failed")
+		t.Fatalf("tech-job-boards-jsonld BuiltIn ld&#x2B;json failed")
 	}
 	biRes := jobsDecodeHTMLResult(t, biRaw)
 	if !strings.Contains(biRes.Title, "Staff Platform Engineer") || !strings.Contains(biRes.Markdown, "Example Cloud Inc") {
 		t.Fatalf("BuiltIn output mismatch: %+v", biRes)
 	}
 	turnstileHTML := `<!doctype html><html><head><title>Just a moment...</title></head><body><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=turnstileLoad"></script></body></html>`
-	if _, ok := RunJobsHTMLMode("tech_job_boards_jsonld_html", turnstileHTML, "https://wellfound.com/jobs"); ok {
+	if _, ok := readPageJSON("tech-job-boards-jsonld", turnstileHTML, "https://wellfound.com/jobs"); ok {
 		t.Fatalf("expected Wellfound Turnstile shell to be rejected")
 	}
 
@@ -352,9 +318,9 @@ func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 		phenomJobs = append(phenomJobs, fmt.Sprintf(`{"title":"Phenom Role %d","category":"Engineering","location":"San Jose, CA","postedDate":"2026-11-10","applyUrl":"https://careers.phenom.com/us/en/job/P-%d"}`, i, i))
 	}
 	phenomHTML := `<!doctype html><html><head><title>Engineering Jobs</title></head><body><script>var phApp = phApp || {}; phApp.ddo = {"eagerLoadRefineSearch":{"totalHits":27,"data":{"jobs":[` + strings.Join(phenomJobs, ",") + `]}}};</script></body></html>`
-	phRaw, phOK := RunJobsHTMLMode("enterprise_ats_full_html", phenomHTML, "https://careers.phenom.com/us/en/c/engineering-jobs")
+	phRaw, phOK := readPageJSON("enterprise-ats-full", phenomHTML, "https://careers.phenom.com/us/en/c/engineering-jobs")
 	if !phOK {
-		t.Fatalf("enterprise_ats_full_html Phenom failed")
+		t.Fatalf("enterprise-ats-full Phenom failed")
 	}
 	phRes := jobsDecodeHTMLResult(t, phRaw)
 	if len(phRes.Records) != 25 || phRes.Total == nil || *phRes.Total != 27 || phRes.Truncated == nil || !*phRes.Truncated {
@@ -362,7 +328,7 @@ func TestJobsHTMLExtractorsAndRule5HonestFallbacks(t *testing.T) {
 	}
 
 	avatureHTML := `<!doctype html><html><head><title>Senior Software Engineer</title></head><body><article class="article--details"><h1>Senior Software Engineer - Trading</h1><div class="article__content__view__field"><span class="article__content__view__field__label">Location:</span><span class="article__content__view__field__value">New York</span></div><p>Develop low-latency electronic trading infrastructure and market data pipelines.</p></article></body></html>`
-	avRaw, avOK := RunJobsHTMLMode("enterprise_ats_full_html", avatureHTML, "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354")
+	avRaw, avOK := readPageJSON("enterprise-ats-full", avatureHTML, "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354")
 	if !avOK || !strings.Contains(avRaw, "Senior Software Engineer - Trading") || !strings.Contains(avRaw, "New York") {
 		t.Fatalf("Avature extraction failed: ok=%v raw=%s", avOK, avRaw)
 	}
@@ -451,23 +417,12 @@ func TestJobsFixtures(t *testing.T) {
 				}
 			}
 		} else {
-			htmlMode, okMode := jobsTestMatchHTMLRoute(t, manifest, fx.InputURL)
-			if !okMode {
+			if _, okMode := jobsTestMatchHTMLRoute(t, manifest, fx.InputURL); !okMode {
 				t.Fatalf("%s failed HTML route match for %s", slug, fx.InputURL)
 			}
-			var res *DeclarativePostFetchResult
-			if htmlMode == "dsl_v2" {
-				gotRes, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
-				if !okD || gotRes == nil {
-					t.Fatalf("%s dsl_v2 HTML extractor failed", slug)
-				}
-				res = gotRes
-			} else {
-				outRaw, okHTML := RunJobsHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-				if !okHTML {
-					t.Fatalf("%s RunJobsHTMLMode failed", slug)
-				}
-				res = jobsDecodeHTMLResult(t, outRaw)
+			res, okHTML := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
+			if !okHTML || res == nil {
+				t.Fatalf("%s page extraction failed", slug)
 			}
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", slug, res.Title, fx.ExpectTitleIncludes)
@@ -482,14 +437,7 @@ func TestJobsFixtures(t *testing.T) {
 				if nc.FinalURL != "" {
 					targetURL = nc.FinalURL
 				}
-				var okNeg bool
-				if htmlMode == "dsl_v2" {
-					negRes, okD := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil)
-					okNeg = okD && negRes != nil
-				} else {
-					_, okNeg = RunJobsHTMLMode(htmlMode, nc.Payload, targetURL)
-				}
-				if okNeg {
+				if negRes, okNeg := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil); okNeg && negRes != nil {
 					t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 				}
 			}
@@ -500,7 +448,7 @@ func TestJobsFixtures(t *testing.T) {
 func TestJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
 	// Cornerstone CSOD JobPosting JSON-LD uses PascalCase field names.
 	csodHTML := `<!doctype html><html><head><title>Careers at Cornerstone</title><script type="application/ld+json">{"@type":"JobPosting","Title":"Software Engineer","DatePosted":"2026-11-20","ValidThrough":"2026-12-31","HiringOrganization":{"@type":"Organization","Name":"CyberU"},"JobLocation":{"@type":"Place","Address":{"@type":"PostalAddress","AddressLocality":"Santa Monica","AddressRegion":"CA","AddressCountry":"US"}},"Description":"<p>Build scalable enterprise learning APIs.</p>"}</script></head><body><h1>Software Engineer</h1></body></html>`
-	rawCSOD, okCSOD := RunJobsHTMLMode("enterprise_ats_full_html", csodHTML, "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone")
+	rawCSOD, okCSOD := readPageJSON("enterprise-ats-full", csodHTML, "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone")
 	if !okCSOD {
 		t.Fatalf("expected Cornerstone PascalCase JSON-LD to extract cleanly")
 	}
@@ -508,7 +456,7 @@ func TestJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
 	if !strings.Contains(resCSOD.Title, "Software Engineer") || !strings.Contains(resCSOD.Markdown, "Santa Monica, CA, US") || !strings.Contains(resCSOD.Markdown, "Build scalable enterprise learning APIs.") {
 		t.Fatalf("unexpected Cornerstone output: %+v", resCSOD)
 	}
-	if _, negCSOD := RunJobsHTMLMode("enterprise_ats_full_html", `<!doctype html><html><head><title>Careers</title></head><body><div id="root"></div></body></html>`, "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/0?c=cornerstone"); negCSOD {
+	if _, negCSOD := readPageJSON("enterprise-ats-full", `<!doctype html><html><head><title>Careers</title></head><body><div id="root"></div></body></html>`, "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/0?c=cornerstone"); negCSOD {
 		t.Fatalf("expected empty Cornerstone shell to be rejected")
 	}
 
@@ -521,7 +469,7 @@ func TestJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
 		<p class="row"><span class="leftCol">Salary Grade</span><span class="rightCol">20</span></p>
 		<p class="row"><span class="leftCol">Duties Description</span><span class="rightCol">Provide clinical social work assessments across mobile teams.</span></p>
 	</body></html>`
-	rawNY, okNY := RunJobsHTMLMode("state_workforce_boards_html", nyHTML, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697")
+	rawNY, okNY := readPageJSON("state-workforce-boards", nyHTML, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697")
 	if !okNY {
 		t.Fatalf("expected NY StateJobs p.row extraction to succeed")
 	}
@@ -529,7 +477,7 @@ func TestJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
 	if resNY.Title != "Licensed Master Social Worker" || !strings.Contains(resNY.Markdown, "229697") || !strings.Contains(resNY.Markdown, "Mental Health, Office of") || !strings.Contains(resNY.Markdown, "Buffalo, NY") {
 		t.Fatalf("unexpected NY StateJobs output: %+v", resNY)
 	}
-	if _, negNY := RunJobsHTMLMode("state_workforce_boards_html", `<!doctype html><html><head><title>Error</title></head><body><p>Invalid Vacancy ID requested.</p></body></html>`, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=999999999"); negNY {
+	if _, negNY := readPageJSON("state-workforce-boards", `<!doctype html><html><head><title>Error</title></head><body><p>Invalid Vacancy ID requested.</p></body></html>`, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=999999999"); negNY {
 		t.Fatalf("expected invalid NY StateJobs vacancy to be rejected")
 	}
 }
@@ -545,7 +493,7 @@ func TestUSAJobsJSONLDScalarPathTypes(t *testing.T) {
 			posting + `</script></head><body><main><h1 id="job-title">Announcement</h1></main></body></html>`
 	}
 	run := func(posting string) (*DeclarativePostFetchResult, bool) {
-		raw, ok := RunJobsHTMLMode("usajobs_html", page(posting), u)
+		raw, ok := readPageJSON("usajobs", page(posting), u)
 		if !ok {
 			return nil, false
 		}

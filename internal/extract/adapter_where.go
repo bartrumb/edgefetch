@@ -222,8 +222,8 @@ func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
 				}
 			}
 		}
-		legacyDir := filepath.Join(repoRoot, "internal", "extract", "manifests")
-		if files, err := os.ReadDir(legacyDir); err == nil {
+		manifestsDir := filepath.Join(repoRoot, "internal", "extract", "manifests")
+		if files, err := os.ReadDir(manifestsDir); err == nil {
 			for _, fe := range files {
 				if fe.IsDir() || (!strings.HasSuffix(fe.Name(), ".yaml") && !strings.HasSuffix(fe.Name(), ".yml")) {
 					continue
@@ -233,7 +233,7 @@ func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
 				if _, exists := idx.manifestPaths[stem]; !exists {
 					idx.manifestPaths[stem] = rel
 				}
-				if raw, rErr := os.ReadFile(filepath.Join(legacyDir, fe.Name())); rErr == nil {
+				if raw, rErr := os.ReadFile(filepath.Join(manifestsDir, fe.Name())); rErr == nil {
 					if yamlID := extractYAMLTopLevelIDQuick(raw); yamlID != "" {
 						if _, exists := idx.manifestPaths[yamlID]; !exists {
 							idx.manifestPaths[yamlID] = rel
@@ -322,72 +322,19 @@ func classifyTwinRouteMeta(m *DeclarativeAdapterManifest, r DeclarativeRouteSpec
 		}
 		return
 	}
-	ext := r.Extract
+	tier = "pure-data"
 	switch {
-	case ext.CommerceMode != "":
-		tier = "go-backed"
-		mode = ext.CommerceMode
-		uses = "legacy/" + ext.CommerceMode
-		if s, ok := idx.byEntryID["commerceMode:"+ext.CommerceMode]; ok {
-			sc := s
-			sym = &sc
-		}
-	case ext.JSONMode != "":
-		tier = "go-backed"
-		mode = ext.JSONMode
-		uses = "legacy/" + ext.JSONMode
-		if s, ok := idx.byEntryID["jsonMode:"+ext.JSONMode]; ok {
-			sc := s
-			sym = &sc
-		}
-	case ext.TextMode != "":
-		tier = "go-backed"
-		mode = ext.TextMode
-		uses = "legacy/" + ext.TextMode
-		if s, ok := idx.byEntryID["textMode:"+ext.TextMode]; ok {
-			sc := s
-			sym = &sc
-		}
-	case ext.IcimsPortal:
-		tier = "go-backed"
-		mode = "icimsPortal"
-		uses = "legacy/icimsPortal"
-		if s, ok := idx.byEntryID["textMode:icimsPortal"]; ok {
-			sc := s
-			sym = &sc
-		}
+	case r.DSLV2 != nil || m.DSL == 2:
+		dslVer = 2
+		mode = "dsl_v2"
+	case r.Extract.XML != nil:
+		dslVer = 1
+		mode = "xml:" + r.Extract.XML.Mode
 	default:
-		tier = "pure-data"
-		if r.DSLV2 != nil || m.DSL == 2 {
-			dslVer = 2
-			mode = "dsl_v2"
-		} else {
-			dslVer = 1
-			if ext.XML != nil {
-				mode = "xml:" + ext.XML.Mode
-			} else {
-				mode = "json_dsl"
-			}
-		}
+		dslVer = 1
+		mode = "json_dsl"
 	}
 	return
-}
-
-func isPureHTMLRouteForWhere(hr DeclarativeHTMLRouteSpec) bool {
-	if strings.TrimSpace(hr.Uses) != "" {
-		return false
-	}
-	switch hr.Mode {
-	case "dom", "xml_items_table", "markdown_clean", "dsl_v2":
-		return true
-	case "embedded_json":
-		if hr.Extract != nil && (hr.Extract.CommerceMode != "" || hr.Extract.JSONMode != "" || hr.Extract.TextMode != "" || hr.Extract.IcimsPortal) {
-			return false
-		}
-		return true
-	default:
-		return false
-	}
 }
 
 func classifyHTMLRouteMeta(m *DeclarativeAdapterManifest, hr DeclarativeHTMLRouteSpec, hIdx int, idx *whereMetadataIndex) (routeID, tier, mode, uses string, dslVer int, sym *WhereGoSymbol) {
@@ -410,26 +357,11 @@ func classifyHTMLRouteMeta(m *DeclarativeAdapterManifest, hr DeclarativeHTMLRout
 		}
 		return
 	}
+	tier = "pure-data"
 	mode = hr.Mode
-	if isPureHTMLRouteForWhere(hr) {
-		tier = "pure-data"
-		if hr.Mode == "dsl_v2" || hr.DSLV2 != nil {
-			dslVer = 2
-		} else {
-			dslVer = 1
-		}
-		return
-	}
-	tier = "go-backed"
-	uses = "legacy/" + hr.Mode
-	if s, ok := idx.byEntryID["htmlMode:"+hr.Mode]; ok {
-		sc := s
-		sym = &sc
-	} else if hr.Mode == "embedded_json" && hr.Extract != nil && hr.Extract.JSONMode != "" {
-		if s2, ok2 := idx.byEntryID["jsonMode:"+hr.Extract.JSONMode]; ok2 {
-			sc := s2
-			sym = &sc
-		}
+	dslVer = 1
+	if hr.Mode == "dsl_v2" || hr.DSLV2 != nil {
+		dslVer = 2
 	}
 	return
 }
@@ -1085,7 +1017,7 @@ func whereAdapterByURL(rawURL string, reg *declarativeRegistry, idx *whereMetada
 func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *whereMetadataIndex) (*AdapterWhereReport, error) {
 	qNorm := strings.TrimSpace(query)
 	qLow := strings.ToLower(qNorm)
-	qStrippedLegacy := strings.TrimPrefix(qLow, "legacy/")
+	formatterName := strings.TrimPrefix(qLow, "legacy/")
 
 	rep := &AdapterWhereReport{
 		Query:                  qNorm,
@@ -1116,17 +1048,10 @@ func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *where
 			}
 			if r.Uses != "" {
 				_, uMode := ResolveRouteUsesKindAndMode(r.Uses, false, string(r.Twin.Kind))
-				if strings.EqualFold(r.Uses, qNorm) || (uMode != "" && strings.EqualFold(uMode, qStrippedLegacy)) {
+				if strings.EqualFold(r.Uses, qNorm) || (uMode != "" && strings.EqualFold(uMode, formatterName)) {
 					addAdapter(m)
 					matchedFormatterMode = true
 				}
-			}
-			if (r.Extract.CommerceMode != "" && strings.EqualFold(r.Extract.CommerceMode, qStrippedLegacy)) ||
-				(r.Extract.JSONMode != "" && strings.EqualFold(r.Extract.JSONMode, qStrippedLegacy)) ||
-				(r.Extract.TextMode != "" && strings.EqualFold(r.Extract.TextMode, qStrippedLegacy)) ||
-				(r.Extract.IcimsPortal && strings.EqualFold("icimsPortal", qStrippedLegacy)) {
-				addAdapter(m)
-				matchedFormatterMode = true
 			}
 		}
 		for _, hr := range m.HTMLRoutes {
@@ -1135,12 +1060,12 @@ func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *where
 			}
 			if hr.Uses != "" {
 				_, uMode := ResolveRouteUsesKindAndMode(hr.Uses, true, "")
-				if strings.EqualFold(hr.Uses, qNorm) || (uMode != "" && strings.EqualFold(uMode, qStrippedLegacy)) {
+				if strings.EqualFold(hr.Uses, qNorm) || (uMode != "" && strings.EqualFold(uMode, formatterName)) {
 					addAdapter(m)
 					matchedFormatterMode = true
 				}
 			}
-			if hr.Mode != "" && strings.EqualFold(hr.Mode, qStrippedLegacy) {
+			if hr.Mode != "" && strings.EqualFold(hr.Mode, formatterName) {
 				addAdapter(m)
 				matchedFormatterMode = true
 			}
@@ -1162,7 +1087,7 @@ func whereAdapterByIdentifier(query string, reg *declarativeRegistry, idx *where
 		matchedFormatterMode = true
 		addSym(s)
 	}
-	for _, s := range idx.byMode[qStrippedLegacy] {
+	for _, s := range idx.byMode[formatterName] {
 		matchedFormatterMode = true
 		addSym(s)
 	}

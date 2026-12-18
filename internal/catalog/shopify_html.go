@@ -25,7 +25,7 @@ func FormatShopifyProductsFeedTwin(rawBody, origURL string, opts ...ShopifyFeedF
 	if cur := strings.TrimSpace(fmtOpt.Currency); cur != "" {
 		params = map[string]string{"currency": cur}
 	}
-	return formatCommerceViaAdapterDSLV2FetchParams("shopify", rawBody, origURL, fmtOpt.TwinURL, params)
+	return formatStoreTwinWithParams("shopify", rawBody, origURL, fmtOpt.TwinURL, params)
 }
 
 func shopifyCatalogFirstPage(cfg DeclarativeCatalogConfig, originURLStr, collection string) string {

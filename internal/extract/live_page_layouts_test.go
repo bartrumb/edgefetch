@@ -201,10 +201,10 @@ func TestStatusFeeds(t *testing.T) {
 	if doc, ok := m.Format(quiet); !ok || !strings.Contains(doc.Markdown, "UP") {
 		t.Errorf("summary.json asked for by its own address: %+v", doc)
 	}
-	if doc, ok := FormatSiteToolJSON("status_page_pack", []byte(quiet), "https://deno.instatus.com/", nil); ok {
+	if doc, ok := formatTwin("status-page-pack", []byte(quiet), nil, "https://deno.instatus.com/"); ok {
 		t.Errorf("an empty summary replaces the status page: %+v", doc)
 	}
-	if _, ok := FormatSiteToolJSON("status_page_pack", []byte(`{"page":{"name":"deno","status":"HASISSUES"},"incidents":[{"name":"Slow builds","status":"INVESTIGATING"}]}`), "https://deno.instatus.com/", nil); !ok {
+	if _, ok := formatTwin("status-page-pack", []byte(`{"page":{"name":"deno","status":"HASISSUES"},"incidents":[{"name":"Slow builds","status":"INVESTIGATING"}]}`), nil, "https://deno.instatus.com/"); !ok {
 		t.Error("a summary with an incident is refused")
 	}
 	m, _ = ResolveDeclarativeTwin("https://www.githubstatus.com/api/v2/summary.json")

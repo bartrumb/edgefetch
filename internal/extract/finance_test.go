@@ -195,18 +195,6 @@ func TestFinanceManifestsAndRouting(t *testing.T) {
 }
 
 func TestFinanceModesAndCatS(t *testing.T) {
-	registerFinanceHTMLModes()
-	RegisterFinanceHTMLModes()
-
-	for _, hm := range []string{"fed_h15_html", "msrb_emma_html", "ffiec_cdr_html"} {
-		if getExternalHTMLModeLazy(hm) == nil {
-			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
-		}
-		if !IsFinanceHTMLMode(hm) {
-			t.Fatalf("IsFinanceHTMLMode(%q) = false", hm)
-		}
-	}
-
 	// 1. fed_h15_csv (multi-series + >25 rows truncation + HTML rejection)
 	var csvBuf strings.Builder
 	csvBuf.WriteString("\"Series Description\",\"10-Year Treasury\",\"Federal Funds Effective Rate\"\n")
@@ -218,37 +206,37 @@ func TestFinanceModesAndCatS(t *testing.T) {
 	for day := 1; day <= 30; day++ {
 		csvBuf.WriteString(fmt.Sprintf("2026-10-%02d,4.%02d,4.58\n", day, day))
 	}
-	csvDoc, okCSV := FormatFinanceTextDoc("fed_h15_csv", csvBuf.String(), nil, "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&filetype=csv")
+	csvDoc, okCSV := formatTwin("fed-h15-datadownload", csvBuf.String(), nil, "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&filetype=csv")
 	if !okCSV || csvDoc == nil || len(csvDoc.Records) != 25 || csvDoc.Total == nil || *csvDoc.Total != 30 || csvDoc.Truncated == nil || !*csvDoc.Truncated {
-		t.Fatalf("fed_h15_csv bounded multi-series failed: ok=%v doc=%+v", okCSV, csvDoc)
+		t.Fatalf("fed-h15-datadownload bounded multi-series failed: ok=%v doc=%+v", okCSV, csvDoc)
 	}
 	if !strings.Contains(csvDoc.Markdown, "2026-10-30") || !strings.Contains(csvDoc.Markdown, "RIFSPFF_N.B") {
-		t.Fatalf("fed_h15_csv missing latest observation or series column: %s", csvDoc.Markdown)
+		t.Fatalf("fed-h15-datadownload missing latest observation or series column: %s", csvDoc.Markdown)
 	}
-	if _, negHTML := FormatFinanceTextMode("fed_h15_csv", "<!doctype html><html><body>Unsupported format</body></html>", nil, "https://www.federalreserve.gov/datadownload/Output.aspx?filetype=sdmx"); negHTML {
-		t.Fatalf("fed_h15_csv must reject HTML responses")
+	if _, negHTML := formatTwinJSON("fed-h15-datadownload", "<!doctype html><html><body>Unsupported format</body></html>", nil, "https://www.federalreserve.gov/datadownload/Output.aspx?filetype=sdmx"); negHTML {
+		t.Fatalf("fed-h15-datadownload must reject HTML responses")
 	}
 
 	// fed_h15_html (#h15table + Choose.aspx)
 	h15ReleaseHTML := `<!doctype html><html><head><title>Selected Interest Rates (Daily) - H.15</title></head><body><main><h1>Selected Interest Rates - H.15</h1><table id="h15table"><thead><tr><th>Instruments</th><th>2026 Nov 24</th><th>2026 Nov 25</th></tr></thead><tbody><tr><td>Federal funds (effective)</td><td>4.58</td><td>4.58</td></tr><tr><td>Treasury constant maturities 10-year</td><td>4.28</td><td>4.22</td></tr></tbody></table><a href="/datadownload/Choose.aspx?rel=H15">Data Download Program</a></main></body></html>`
-	h15Out := FinanceRunHTML("fed_h15_html", h15ReleaseHTML, "https://www.federalreserve.gov/releases/h15/", "fed-h15-datadownload")
+	h15Out := readPage("fed-h15-datadownload", h15ReleaseHTML, "https://www.federalreserve.gov/releases/h15/", "fed-h15-datadownload")
 	if h15Out == nil || len(h15Out.Records) != 2 || !strings.Contains(h15Out.Markdown, "Federal funds (effective)") || !strings.Contains(h15Out.Markdown, "4.22") {
-		t.Fatalf("fed_h15_html #h15table failed: %+v", h15Out)
+		t.Fatalf("fed-h15-datadownload #h15table failed: %+v", h15Out)
 	}
 	chooseHTML := `<!doctype html><html><head><title>Data Download Program - H.15</title></head><body><main><h1>Federal Reserve Statistical Release H.15 Data Download</h1><select name="series"><option value="RIFSPFF_N.B">Federal Funds Effective Rate</option><option value="RIFLGFCY10_N.B">10-Year Treasury Constant Maturity</option></select></main></body></html>`
-	chooseOut := FinanceRunHTML("fed_h15_html", chooseHTML, "https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15", "fed-h15-datadownload")
+	chooseOut := readPage("fed-h15-datadownload", chooseHTML, "https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15", "fed-h15-datadownload")
 	if chooseOut == nil || len(chooseOut.Records) != 2 || !strings.Contains(chooseOut.Markdown, "Federal Funds Effective Rate") {
-		t.Fatalf("fed_h15_html Choose.aspx failed: %+v", chooseOut)
+		t.Fatalf("fed-h15-datadownload Choose.aspx failed: %+v", chooseOut)
 	}
 
 	// 2. nasdaq_data_link_json (dataset + datatable + error rejection)
 	dtJSON := []byte(`{"datatable":{"data":[["AAPL","2026-09-30",94930000],["MSFT","2026-09-30",65585000]],"columns":[{"name":"ticker","type":"String"},{"name":"per_end_date","type":"Date"},{"name":"tot_rev","type":"BigDecimal"}]},"meta":{"next_cursor_id":"abc123"}}`)
-	dtDoc, okDT := FormatFinanceJSONDoc("nasdaq_data_link_json", dtJSON, nil, "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json")
+	dtDoc, okDT := formatTwin("nasdaq-data-link", dtJSON, nil, "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json")
 	if !okDT || dtDoc == nil || len(dtDoc.Records) != 2 || dtDoc.NextCursor != "abc123" || !strings.Contains(dtDoc.Markdown, "ZACKS/FC") {
-		t.Fatalf("nasdaq_data_link_json datatable failed: ok=%v doc=%+v", okDT, dtDoc)
+		t.Fatalf("nasdaq-data-link datatable failed: ok=%v doc=%+v", okDT, dtDoc)
 	}
-	if _, negQ := FormatFinanceJSONMode("nasdaq_data_link_json", []byte(`{"quandl_error":{"code":"QELx01","message":"API key invalid"}}`), nil, "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json"); negQ {
-		t.Fatalf("nasdaq_data_link_json must reject quandl_error")
+	if _, negQ := formatTwinJSON("nasdaq-data-link", []byte(`{"quandl_error":{"code":"QELx01","message":"API key invalid"}}`), nil, "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json"); negQ {
+		t.Fatalf("nasdaq-data-link must reject quandl_error")
 	}
 
 	// 3. market-quotes-pack dsl:2 (AV Time Series + Polygon + Massive + Tiingo + error rejections)
@@ -303,37 +291,35 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		factsItems = append(factsItems, fmt.Sprintf(`"Concept%02d":{"label":"Concept %02d","units":{"USD":[{"end":"2025-12-31","val":%d,"form":"10-K"}]}}`, i, i, 1000+i))
 	}
 	cfJSON := fmt.Sprintf(`{"cik":320193,"entityName":"Apple Inc.","facts":{"us-gaap":{%s}}}`, strings.Join(factsItems, ","))
-	cfDoc, okCF := FormatFinanceJSONDoc("sec_xbrl_frames_json", []byte(cfJSON), nil, "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json")
+	cfDoc, okCF := formatTwin("sec-xbrl-frames", []byte(cfJSON), nil, "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json")
 	if !okCF || cfDoc == nil || len(cfDoc.Records) != 25 || cfDoc.Total == nil || *cfDoc.Total != 30 || cfDoc.Truncated == nil || !*cfDoc.Truncated {
 		t.Fatalf("sec_xbrl_frames_json companyfacts bounding failed: ok=%v doc=%+v", okCF, cfDoc)
 	}
 
 	ccJSON := []byte(`{"cik":320193,"taxonomy":"us-gaap","tag":"AccountsPayableCurrent","label":"Accounts Payable, Current","entityName":"Apple Inc.","units":{"USD":[{"end":"2023-12-30","val":58146000000,"accn":"0000320193-24-000006","fy":2024,"fp":"Q1","form":"10-Q","filed":"2024-02-02"}]}}`)
-	ccDoc, okCC := FormatFinanceJSONDoc("sec_xbrl_frames_json", ccJSON, nil, "https://data.sec.gov/api/xbrl/companyconcept/CIK0000320193/us-gaap/AccountsPayableCurrent.json")
+	ccDoc, okCC := formatTwin("sec-xbrl-frames", ccJSON, nil, "https://data.sec.gov/api/xbrl/companyconcept/CIK0000320193/us-gaap/AccountsPayableCurrent.json")
 	if !okCC || ccDoc == nil || !strings.Contains(ccDoc.Markdown, "58146000000") {
 		t.Fatalf("sec_xbrl_frames_json companyconcept failed: ok=%v doc=%+v", okCC, ccDoc)
 	}
 
 	// 5. msrb_emma_html strict 403/awselb rejection
 	aws403 := `<html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr><center>awselb/2.0</center></body></html>`
-	if res403 := FinanceRunHTML("msrb_emma_html", aws403, "https://emma.msrb.org/Home/Index", "msrb-emma"); res403 != nil {
-		t.Fatalf("msrb_emma_html must reject awselb/2.0 403 Forbidden")
+	if res403 := readPage("msrb-emma", aws403, "https://emma.msrb.org/Home/Index", "msrb-emma"); res403 != nil {
+		t.Fatalf("msrb-emma must reject awselb/2.0 403 Forbidden")
 	}
 
 	// 6. ffiec_cdr_json + ffiec_cdr_html Error.aspx rejection
 	cdrPeriods := []byte(`["12/31/2025","09/30/2025","06/30/2025"]`)
-	cdrDoc, okCDR := FormatFinanceJSONDoc("ffiec_cdr_json", cdrPeriods, nil, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods")
+	cdrDoc, okCDR := formatTwin("ffiec-cdr", cdrPeriods, nil, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods")
 	if !okCDR || cdrDoc == nil || len(cdrDoc.Records) != 3 || !strings.Contains(cdrDoc.Markdown, "12/31/2025") {
-		t.Fatalf("ffiec_cdr_json periods failed: ok=%v doc=%+v", okCDR, cdrDoc)
+		t.Fatalf("ffiec-cdr periods failed: ok=%v doc=%+v", okCDR, cdrDoc)
 	}
-	if resErrAspx := FinanceRunHTML("ffiec_cdr_html", `<html><head><title>Error</title></head><body><h1>Application Error</h1></body></html>`, "https://cdr.ffiec.gov/public/Error.aspx", "ffiec-cdr"); resErrAspx != nil {
-		t.Fatalf("ffiec_cdr_html must reject Error.aspx")
+	if resErrAspx := readPage("ffiec-cdr", `<html><head><title>Error</title></head><body><h1>Application Error</h1></body></html>`, "https://cdr.ffiec.gov/public/Error.aspx", "ffiec-cdr"); resErrAspx != nil {
+		t.Fatalf("ffiec-cdr must reject Error.aspx")
 	}
 }
 
 func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
-	registerFinanceHTMLModes()
-
 	type fixtureNeg struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -383,9 +369,9 @@ func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 			var ok bool
 			switch id {
 			case "fed-h15-datadownload":
-				doc, ok = FormatFinanceTextDoc("fed_h15_csv", fx.MockPayload, nil, fx.InputURL)
+				doc, ok = formatTwin("fed-h15-datadownload", fx.MockPayload, nil, fx.InputURL)
 			case "nasdaq-data-link":
-				doc, ok = FormatFinanceJSONDoc("nasdaq_data_link_json", []byte(fx.MockPayload), nil, fx.InputURL)
+				doc, ok = formatTwin("nasdaq-data-link", []byte(fx.MockPayload), nil, fx.InputURL)
 			case "market-quotes-pack":
 				mqRaw, errM := os.ReadFile(resolveManifestPath("market-quotes-pack"))
 				if errM != nil {
@@ -397,7 +383,7 @@ func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 				}
 				doc, ok = FormatTwinOnManifest(mqMan, fx.InputURL, fx.MockPayload, fx.InputURL)
 			case "sec-xbrl-frames":
-				doc, ok = FormatFinanceJSONDoc("sec_xbrl_frames_json", []byte(fx.MockPayload), nil, fx.InputURL)
+				doc, ok = formatTwin("sec-xbrl-frames", []byte(fx.MockPayload), nil, fx.InputURL)
 			}
 			if !ok || doc == nil {
 				t.Fatalf("%s golden twin extraction failed", id)
@@ -414,14 +400,7 @@ func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 				t.Fatalf("%s records > 25: %d", id, len(doc.Records))
 			}
 		} else {
-			htmlMode := ""
-			switch id {
-			case "msrb-emma":
-				htmlMode = "msrb_emma_html"
-			case "ffiec-cdr":
-				htmlMode = "ffiec_cdr_html"
-			}
-			res := FinanceRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
+			res := readPage(id, fx.MockPayload, fx.InputURL, id)
 			if res == nil || strings.TrimSpace(res.Markdown) == "" {
 				t.Fatalf("%s golden HTML extraction failed", id)
 			}
@@ -451,9 +430,9 @@ func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 				var negOK bool
 				switch id {
 				case "fed-h15-datadownload":
-					_, negOK = FormatFinanceTextMode("fed_h15_csv", nc.Payload, nil, checkURL)
+					_, negOK = formatTwinJSON("fed-h15-datadownload", nc.Payload, nil, checkURL)
 				case "nasdaq-data-link":
-					_, negOK = FormatFinanceJSONMode("nasdaq_data_link_json", []byte(nc.Payload), nil, checkURL)
+					_, negOK = formatTwinJSON("nasdaq-data-link", []byte(nc.Payload), nil, checkURL)
 				case "market-quotes-pack":
 					mqRaw, errM := os.ReadFile(resolveManifestPath("market-quotes-pack"))
 					if errM != nil {
@@ -465,17 +444,13 @@ func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 					}
 					_, negOK = FormatTwinOnManifest(mqMan, checkURL, nc.Payload, checkURL)
 				case "sec-xbrl-frames":
-					_, negOK = FormatFinanceJSONMode("sec_xbrl_frames_json", []byte(nc.Payload), nil, checkURL)
+					_, negOK = formatTwinJSON("sec-xbrl-frames", []byte(nc.Payload), nil, checkURL)
 				}
 				if negOK {
 					t.Fatalf("%s:%s twin formatter must reject negative payload", id, nc.Name)
 				}
 			} else {
-				htmlMode := "msrb_emma_html"
-				if id == "ffiec-cdr" {
-					htmlMode = "ffiec_cdr_html"
-				}
-				if negRes := FinanceRunHTML(htmlMode, nc.Payload, checkURL, id); negRes != nil {
+				if negRes := readPage(id, nc.Payload, checkURL, id); negRes != nil {
 					t.Fatalf("%s:%s HTML extractor must reject negative payload, got %+v", id, nc.Name, negRes)
 				}
 			}
@@ -510,7 +485,6 @@ func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 }
 
 func TestFinanceMarkdownHardening(t *testing.T) {
-	registerFinanceHTMLModes()
 	reInjectedHeading := regexp.MustCompile(`(?m)^#{1,6}[ \t]+.*(?:Injected|Pwned|EvilHeading)`)
 
 	// 1. fed_h15_csv (heading, bullets, table header)
@@ -523,25 +497,25 @@ func TestFinanceMarkdownHardening(t *testing.T) {
 		`"Time Period","Col [Phish](https://evil.example/h15col)"`,
 		`"2026-10-01","4.25"`,
 	}, "\n")
-	fedDoc, okFed := FormatFinanceTextDoc("fed_h15_csv", fedCSV, nil, "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&filetype=csv")
+	fedDoc, okFed := formatTwin("fed-h15-datadownload", fedCSV, nil, "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&filetype=csv")
 	if !okFed || fedDoc == nil {
-		t.Fatal("expected FormatFinanceTextDoc(fed_h15_csv) to succeed")
+		t.Fatal("expected fed-h15-datadownload to succeed")
 	}
 	if hasUnescapedClickableEvilLink(fedDoc.Markdown) || strings.Contains(fedDoc.Markdown, "[Phish](") || !strings.Contains(fedDoc.Markdown, `\[Phish\]`) {
-		t.Fatalf("fed_h15_csv leaked unescaped clickable link in Markdown:\n%s", fedDoc.Markdown)
+		t.Fatalf("fed-h15-datadownload leaked unescaped clickable link in Markdown:\n%s", fedDoc.Markdown)
 	}
 	if reInjectedHeading.MatchString(fedDoc.Markdown) {
-		t.Fatalf("fed_h15_csv allowed injected ATX heading:\n%s", fedDoc.Markdown)
+		t.Fatalf("fed-h15-datadownload allowed injected ATX heading:\n%s", fedDoc.Markdown)
 	}
 	if !strings.Contains(fedDoc.Title, "[Phish]") {
-		t.Fatalf("fed_h15_csv Title must remain unescaped plain text, got %q", fedDoc.Title)
+		t.Fatalf("fed-h15-datadownload Title must remain unescaped plain text, got %q", fedDoc.Title)
 	}
 
 	// 2. sec_xbrl_frames_json (Frames label/entityName + CompanyFacts entityName/cik backtick sanitization)
 	framesJSON := []byte(`{"taxonomy":"us-gaap","tag":"Assets","label":"Assets [Phish](https://evil.example/sec)","description":"Desc [Phish](https://evil.example/secdesc)","ccp":"CY2025Q4I","uom":"USD","pts":1,"data":[{"entityName":"Acme [Phish](https://evil.example/secent)","cik":12345,"loc":"US","end":"2025-12-31","val":1000,"accn":"0001-25-000001"}]}`)
-	framesDoc, okFrames := FormatFinanceJSONDoc("sec_xbrl_frames_json", framesJSON, nil, "https://data.sec.gov/api/xbrl/frames/us-gaap/Assets/USD/CY2025Q4I.json")
+	framesDoc, okFrames := formatTwin("sec-xbrl-frames", framesJSON, nil, "https://data.sec.gov/api/xbrl/frames/us-gaap/Assets/USD/CY2025Q4I.json")
 	if !okFrames || framesDoc == nil {
-		t.Fatal("expected FormatFinanceJSONDoc(sec_xbrl_frames_json frames) to succeed")
+		t.Fatal("expected sec_xbrl_frames_json frames to succeed")
 	}
 	if hasUnescapedClickableEvilLink(framesDoc.Markdown) || strings.Contains(framesDoc.Markdown, "[Phish](") || !strings.Contains(framesDoc.Markdown, `\[Phish\]`) {
 		t.Fatalf("sec_xbrl_frames_json frames leaked unescaped clickable link:\n%s", framesDoc.Markdown)
@@ -551,9 +525,9 @@ func TestFinanceMarkdownHardening(t *testing.T) {
 	}
 
 	factsJSON := []byte(`{"cik":"123` + "`45`" + `","entityName":"Acme [Phish](https://evil.example/secf)","facts":{"us-gaap":{"Assets":{"label":"Assets","units":{"USD":[{"end":"2025-12-31","val":1000,"form":"10-K"}]}}}}}`)
-	factsDoc, okFacts := FormatFinanceJSONDoc("sec_xbrl_frames_json", factsJSON, nil, "https://data.sec.gov/api/xbrl/companyfacts/CIK0000012345.json")
+	factsDoc, okFacts := formatTwin("sec-xbrl-frames", factsJSON, nil, "https://data.sec.gov/api/xbrl/companyfacts/CIK0000012345.json")
 	if !okFacts || factsDoc == nil {
-		t.Fatal("expected FormatFinanceJSONDoc(sec_xbrl_frames_json companyfacts) to succeed")
+		t.Fatal("expected sec_xbrl_frames_json companyfacts to succeed")
 	}
 	if hasUnescapedClickableEvilLink(factsDoc.Markdown) || strings.Contains(factsDoc.Markdown, "[Phish](") || !strings.Contains(factsDoc.Markdown, `\[Phish\]`) {
 		t.Fatalf("sec_xbrl_frames_json companyfacts leaked unescaped clickable link:\n%s", factsDoc.Markdown)
@@ -564,18 +538,18 @@ func TestFinanceMarkdownHardening(t *testing.T) {
 
 	// 3. msrb_emma_html (h1, dl, table)
 	emmaHTML := `<!doctype html><html><head><title>Bond [Phish](https://evil.example/emma)</title></head><body><main><h1>Bond [Phish](https://evil.example/emma)</h1><dl><dt>Issuer [Phish](https://evil.example/emmadt)</dt><dd>City [Phish](https://evil.example/emmadd)</dd></dl><table><tr><th>Field [Phish](https://evil.example/emmath)</th><th>Value</th></tr><tr><td>Series [Phish](https://evil.example/emmatd)</td><td>2026A</td></tr></table></main></body></html>`
-	emmaRes := FinanceRunHTML("msrb_emma_html", emmaHTML, "https://emma.msrb.org/Security/Details/123456789", "msrb-emma")
+	emmaRes := readPage("msrb-emma", emmaHTML, "https://emma.msrb.org/Security/Details/123456789", "msrb-emma")
 	if emmaRes == nil {
-		t.Fatal("expected FinanceRunHTML(msrb_emma_html) to succeed")
+		t.Fatal("expected FinanceRunHTML(msrb-emma) to succeed")
 	}
 	if hasUnescapedClickableEvilLink(emmaRes.Markdown) || strings.Contains(emmaRes.Markdown, "[Phish](") || !strings.Contains(emmaRes.Markdown, `\[Phish\]`) {
-		t.Fatalf("msrb_emma_html leaked unescaped clickable link in Markdown:\n%s", emmaRes.Markdown)
+		t.Fatalf("msrb-emma leaked unescaped clickable link in Markdown:\n%s", emmaRes.Markdown)
 	}
 	if reInjectedHeading.MatchString(emmaRes.Markdown) {
-		t.Fatalf("msrb_emma_html allowed injected ATX heading:\n%s", emmaRes.Markdown)
+		t.Fatalf("msrb-emma allowed injected ATX heading:\n%s", emmaRes.Markdown)
 	}
 	if !strings.Contains(emmaRes.Title, "[Phish]") {
-		t.Fatalf("msrb_emma_html Title must remain unescaped plain text, got %q", emmaRes.Title)
+		t.Fatalf("msrb-emma Title must remain unescaped plain text, got %q", emmaRes.Title)
 	}
 }
 
@@ -597,7 +571,7 @@ func TestFinanceSECCompanyFactsStreamingLatency(t *testing.T) {
 		t.Fatalf("expected >3.5 MiB test payload, got %d", len(payload))
 	}
 	start := time.Now()
-	doc, ok := FormatFinanceJSONDoc("sec_xbrl_frames_json", payload, nil, "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json")
+	doc, ok := formatTwin("sec-xbrl-frames", payload, nil, "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json")
 	elapsed := time.Since(start)
 	if !ok || doc == nil || len(doc.Records) != 25 || doc.Truncated == nil || !*doc.Truncated {
 		t.Fatalf("sec_xbrl_frames_json streaming companyfacts failed: ok=%v doc=%+v", ok, doc)

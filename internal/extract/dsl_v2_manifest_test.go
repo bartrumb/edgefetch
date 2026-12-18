@@ -72,9 +72,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	defer gzReader.Close()
 
 	var v42Bundle compiledManifestBundle
-	v42Dec := json.NewDecoder(gzReader)
-	v42Dec.DisallowUnknownFields()
-	if err := v42Dec.Decode(&v42Bundle); err != nil {
+	// The snapshot still has fields that manifests no longer have; only its match rules count here.
+	if err := json.NewDecoder(gzReader).Decode(&v42Bundle); err != nil {
 		t.Fatalf("Decode v2.8.42 compiled.json: %v", err)
 	}
 	if len(v42Bundle.Manifests) != len(bundle.Manifests) {
@@ -462,28 +461,28 @@ htmlRoutes:
 
 func TestManifestRouteUsesValidationAndExecution(t *testing.T) {
 	validUsesYAML := `
-id: fmt-legacy-ok
-name: Legacy Route Uses Manifest
+id: fmt-uses-ok
+name: Route Uses Manifest
 category: public-records
-description: Declares legacy Go formatter directly via route-level uses.
+description: Declares a Go formatter directly via route-level uses.
 domains:
-  - fmt-legacy.example.gov
+  - fmt-uses.example.gov
 exampleUrls:
-  - https://fmt-legacy.example.gov/bill/1
+  - https://fmt-uses.example.gov/bill/1
 routes:
   - match:
       exactSegments: true
       pathSegments: [bill, "1"]
     twin:
-      fetchUrl: https://fmt-legacy.example.gov/api/bill/1.json
+      fetchUrl: https://fmt-uses.example.gov/api/bill/1.json
       kind: json
       accept: application/json
-    uses: legacy/congress_gov_json
+    uses: legacy/sec_xbrl_frames_json
 htmlRoutes:
-  - id: fmt-legacy-html
+  - id: fmt-uses-html
     match:
       pathPrefix: /bill/
-    uses: legacy/congress_gov_html
+    uses: legacy/taleo_full_html
 `
 	m, err := ParseDeclarativeYAMLManifest([]byte(validUsesYAML))
 	if err != nil {
@@ -491,20 +490,20 @@ htmlRoutes:
 	}
 	doc, ok := FormatTwinOnManifest(
 		m,
-		"https://fmt-legacy.example.gov/bill/1",
-		`{"bill":{"title":"Clean Water Modernization Act","type":"HR","number":"101","congress":119,"originChamber":"House","introducedDate":"2026-01-15","latestAction":{"actionDate":"2026-02-01","text":"Referred to committee."}}}`,
-		"https://fmt-legacy.example.gov/bill/1",
+		"https://fmt-uses.example.gov/bill/1",
+		`{"taxonomy":"us-gaap","tag":"Revenues","ccp":"CY2025Q1","uom":"USD","label":"Revenues","pts":1,"data":[{"accn":"0000000001-25-000001","cik":1,"entityName":"Example Water Company","loc":"US-CA","start":"2025-01-01","end":"2025-03-31","val":1200}]}`,
+		"https://fmt-uses.example.gov/bill/1",
 	)
-	if !ok || doc == nil || !strings.Contains(doc.Markdown, "Clean Water Modernization Act") {
-		t.Fatalf("expected route-level uses twin execution to format congress_gov_json, got ok=%v doc=%#v", ok, doc)
+	if !ok || doc == nil || !strings.Contains(doc.Markdown, "Example Water Company") {
+		t.Fatalf("expected route-level uses twin execution to format, got ok=%v doc=%#v", ok, doc)
 	}
 
-	// Mutual exclusion: twin route cannot set both uses and extract.jsonMode
+	// Mutual exclusion: twin route cannot set both uses and extract
 	bothUsesAndExtractYAML := validUsesYAML + ""
 	bothUsesAndExtractYAML = strings.Replace(
 		bothUsesAndExtractYAML,
-		"    uses: legacy/congress_gov_json",
-		"    uses: legacy/congress_gov_json\n    extract:\n      jsonMode: congress_gov_json",
+		"    uses: legacy/sec_xbrl_frames_json",
+		"    uses: legacy/sec_xbrl_frames_json\n    extract:\n      titleTemplate: Bill",
 		1,
 	)
 	if _, err := ParseDeclarativeYAMLManifest([]byte(bothUsesAndExtractYAML)); err == nil || !strings.Contains(err.Error(), "mutual exclusion") {
@@ -514,8 +513,8 @@ htmlRoutes:
 	// Mutual exclusion: htmlRoutes[] item cannot set both uses and mode
 	bothUsesAndModeYAML := strings.Replace(
 		validUsesYAML,
-		"    uses: legacy/congress_gov_html",
-		"    mode: dom\n    uses: legacy/congress_gov_html",
+		"    uses: legacy/taleo_full_html",
+		"    mode: dom\n    uses: legacy/taleo_full_html",
 		1,
 	)
 	if _, err := ParseDeclarativeYAMLManifest([]byte(bothUsesAndModeYAML)); err == nil || !strings.Contains(err.Error(), "never both") {
@@ -523,91 +522,20 @@ htmlRoutes:
 	}
 
 	// Non-legacy uses requires justification
-	missingJustificationYAML := strings.Replace(validUsesYAML, "uses: legacy/congress_gov_json", "uses: self/custom_binary", 1)
+	missingJustificationYAML := strings.Replace(validUsesYAML, "uses: legacy/sec_xbrl_frames_json", "uses: self/custom_binary", 1)
 	if _, err := ParseDeclarativeYAMLManifest([]byte(missingJustificationYAML)); err == nil || !strings.Contains(err.Error(), "justification") {
 		t.Fatalf("expected self/ formatter without justification to fail, got: %v", err)
 	}
 
 	// Invalid uses prefix rejected
-	badUsesYAML := strings.Replace(validUsesYAML, "uses: legacy/congress_gov_json", "uses: invalidprefix/foo", 1)
+	badUsesYAML := strings.Replace(validUsesYAML, "uses: legacy/sec_xbrl_frames_json", "uses: invalidprefix/foo", 1)
 	if _, err := ParseDeclarativeYAMLManifest([]byte(badUsesYAML)); err == nil || !strings.Contains(err.Error(), ".uses") {
 		t.Fatalf("expected invalid uses prefix to fail, got: %v", err)
 	}
 
-	// Unknown legacy mode rejected
-	unknownLegacyYAML := strings.Replace(validUsesYAML, "uses: legacy/congress_gov_json", "uses: legacy/no_such_mode_xyz", 1)
-	if _, err := ParseDeclarativeYAMLManifest([]byte(unknownLegacyYAML)); err == nil || !strings.Contains(err.Error(), "unknown legacy") {
-		t.Fatalf("expected unknown legacy mode to fail, got: %v", err)
-	}
-
-	// Legacy textMode params (titleTemplate + pathParam) execute byte-identically via uses + params
-	hfUsesYAML := `
-id: test-hf-uses
-name: Test HF Uses Params
-category: genai
-description: Verifies legacy/yaml_frontmatter_card and legacy/code_or_markdown_by_path preserve params.
-domains:
-  - hf-uses.example.com
-exampleUrls:
-  - https://hf-uses.example.com/acme/demo
-routes:
-  - match:
-      exactSegments: true
-      pathSegments:
-        - param: org
-          charset: pkg
-        - param: repo
-          charset: pkg
-    twin:
-      id: test-hf-card
-      fetchUrl: https://hf-uses.example.com/{org}/{repo}/raw/main/README.md
-      kind: text
-      accept: text/markdown
-    uses: legacy/yaml_frontmatter_card
-    params:
-      titleTemplate: "{org}/{repo}"
-  - match:
-      pathSegments:
-        - param: org
-          charset: pkg
-        - param: repo
-          charset: pkg
-        - blob
-        - main
-        - param: filePath
-          charset: safe_subpath
-          greedy: true
-    twin:
-      id: test-hf-blob
-      fetchUrl: https://hf-uses.example.com/{org}/{repo}/raw/main/{filePath}
-      rawPathParams: [filePath]
-      kind: text
-      accept: text/plain
-    uses: legacy/code_or_markdown_by_path
-    params:
-      pathParam: filePath
-      titleTemplate: "{org}/{repo}/{filePath}"
-`
-	hfMan, err := ParseDeclarativeYAMLManifest([]byte(hfUsesYAML))
-	if err != nil {
-		t.Fatalf("ParseDeclarativeYAMLManifest(hfUsesYAML): %v", err)
-	}
-	cardDoc, cardOK := FormatTwinOnManifest(
-		hfMan,
-		"https://hf-uses.example.com/acme/demo",
-		"---\nlicense: apache-2.0\n---\n\nModel overview.",
-		"https://hf-uses.example.com/acme/demo",
-	)
-	if !cardOK || cardDoc == nil || cardDoc.Title != "acme/demo" || !strings.Contains(cardDoc.Markdown, "apache-2.0") {
-		t.Fatalf("unexpected cardDoc via uses+params: ok=%v doc=%+v", cardOK, cardDoc)
-	}
-	blobDoc, blobOK := FormatTwinOnManifest(
-		hfMan,
-		"https://hf-uses.example.com/acme/demo/blob/main/src/run.py",
-		"print('hi')\n",
-		"https://hf-uses.example.com/acme/demo/blob/main/src/run.py",
-	)
-	if !blobOK || blobDoc == nil || blobDoc.Title != "acme/demo/src/run.py" || !strings.Contains(blobDoc.Markdown, "```python") {
-		t.Fatalf("unexpected blobDoc via uses+params: ok=%v doc=%+v", blobOK, blobDoc)
+	// A name no Go formatter has
+	unknownLegacyYAML := strings.Replace(validUsesYAML, "uses: legacy/sec_xbrl_frames_json", "uses: legacy/no_such_mode_xyz", 1)
+	if _, err := ParseDeclarativeYAMLManifest([]byte(unknownLegacyYAML)); err == nil || !strings.Contains(err.Error(), "names no Go formatter") {
+		t.Fatalf("expected an unknown formatter name to fail, got: %v", err)
 	}
 }

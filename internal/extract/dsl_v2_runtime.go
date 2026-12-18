@@ -12,40 +12,29 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-func isValidRouteUsesGo(uses string) (prefix, name string, ok bool) {
-	slash := strings.IndexByte(uses, '/')
-	if slash <= 0 || slash == len(uses)-1 {
-		return "", "", false
+// goFormatterPrefix starts a route's `uses:` value when it names a Go formatter.
+const goFormatterPrefix = "legacy/"
+
+const routeUsesPattern = "^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.-]{0,95}$"
+
+func isValidRouteUsesGo(uses string) bool {
+	prefix, name, ok := strings.Cut(uses, "/")
+	if !ok || len(name) == 0 || len(name) > 96 {
+		return false
 	}
-	prefix = uses[:slash]
 	switch prefix {
 	case "shared", "engines", "self", "legacy":
 	default:
-		return "", "", false
-	}
-	name = uses[slash+1:]
-	if len(name) == 0 || len(name) > 96 {
-		return "", "", false
+		return false
 	}
 	for i := 0; i < len(name); i++ {
 		c := name[i]
 		isLowerNum := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
-		isUpper := c >= 'A' && c <= 'Z'
-		if i == 0 && !isLowerNum {
-			return "", "", false
-		}
-		// Allow `:` + uppercase only in optional legacy kind disambiguator (`jsonMode:`, `textMode:`, `commerceMode:`, `htmlMode:`).
-		if !isLowerNum && !isUpper && c != '_' && c != '.' && c != '-' && c != ':' {
-			return "", "", false
-		}
-		if isUpper && prefix != "legacy" {
-			return "", "", false
+		if !isLowerNum && (i == 0 || (c != '_' && c != '.' && c != '-')) {
+			return false
 		}
 	}
-	if prefix != "legacy" && strings.IndexByte(name, ':') >= 0 {
-		return "", "", false
-	}
-	return prefix, name, true
+	return true
 }
 
 func isPrintableASCIIRangeGo(s string, minLen, maxLen int) bool {
@@ -64,239 +53,25 @@ func isZeroDeclarativeExtractSpec(e DeclarativeExtractSpec) bool {
 	return reflect.ValueOf(e).IsZero()
 }
 
-func isKnownUniversalEngineNameGo(name string) bool {
-	switch name {
-	case "universalEngine",
-		"universal_delimited_csv_tsv",
-		"universal_gatsby_pagedata_twin",
-		"universal_git_patch",
-		"universal_hackernews_html",
-		"universal_icalendar",
-		"universal_inertia_page_props",
-		"universal_jupyter_notebook",
-		"universal_llms_txt",
-		"universal_microdata_product",
-		"universal_nextjs_rsc_flight",
-		"universal_openapi_spec",
-		"universal_pdf_text",
-		"universal_platform_companion_twin",
-		"universal_rss_atom_feed_xml",
-		"universal_schema_org_jsonld",
-		"universal_source_code",
-		"universal_ssr_hydration",
-		"universal_substack_preload_html",
-		"universal_vcard",
-		"universal_wordpress_rest_twin",
-		"universal_youtube_watch_html",
-		"schema-org", "shopify", "woocommerce", "mediawiki":
-		return true
-	default:
-		return false
-	}
-}
-
-func isKnownCommerceModeGo(mode string) bool {
-	switch mode {
-	case "shopify_product", "shopify_product_js", "shopify_catalog_page",
-		"woocommerce_catalog_page", "woocommerce_product", "squarespace_json",
-		"bigcommerce_sitemap", "sfcc_variation", "magento2_render_info",
-		"vtex_product", "sap_occ_product", "oracle_commerce_product",
-		"hcl_wcs_product", "lightspeed_ecom_json", "ecwid_v3_json",
-		"big_cartel_json", "spree_solidus_json", "medusa_product",
-		"saleor_graphql", "prestashop_quickview":
-		return true
-	default:
-		return getExternalCommerceMode(mode) != nil
-	}
-}
-
-func isKnownJSONModeGo(mode string) bool {
-	if mode == "" {
-		return false
-	}
-	switch mode {
-	case "nuget_registration", "paylocity_feed":
-		return true
-	}
-	return isSiteToolJSONMode(mode) || IsLawJSONMode(mode) || IsMoneyJSONMode(mode) ||
-		IsEconJSONMode(mode) || IsHealthTransportJSONMode(mode) || IsScienceJSONMode(mode) ||
-		IsIpArchivesJSONMode(mode) || IsRetailJSONMode(mode) || IsMediaVideoJSONMode(mode) ||
-		IsJobsJSONMode(mode) || IsDevJSONMode(mode) || IsLocalJSONMode(mode) ||
-		IsSportsMiscJSONMode(mode) || IsCivicPlatformJSONMode(mode) || IsBoschEbikeErrorCodeJSONMode(mode) ||
-		IsFinraESPNJSONMode(mode) || IsGovJSONMode(mode) || IsEduJSONMode(mode) ||
-		IsJobsPublicJSONMode(mode) || IsCommunityJSONMode(mode) ||
-		IsStoreAddonsJSONMode(mode) || IsTradeJSONMode(mode) || IsRegulatorsJSONMode(mode) ||
-		IsRegulatorsHealthJSONMode(mode) || IsScholarlyJSONMode(mode) || isSecurityIntelJSONMode(mode) ||
-		IsDevInfraJSONMode(mode) || IsCyclingComponentsJSONMode(mode) ||
-		IsGTINIdentityJSONMode(mode) || IsMediaLyricsJSONMode(mode) ||
-		IsFinanceJSONMode(mode) || IsSocialCreatorJSONMode(mode)
-}
-
-func isKnownTextModeGo(mode string) bool {
-	if mode == "" {
-		return false
-	}
-	switch mode {
-	case "icimsPortal", "html_document", "kml_placemarks", "yaml_frontmatter_card",
-		"frontmatter_card", "code_or_markdown_by_path", "git_patch":
-		return true
-	}
-	return IsMoneyTextMode(mode) || IsHealthTransportTextMode(mode) || IsScienceTextMode(mode) ||
-		IsRetailTextMode(mode) || IsMediaVideoTextMode(mode) || IsDevTextMode(mode) ||
-		IsLocalTextMode(mode) || IsSportsMiscTextMode(mode) || IsGovTextMode(mode) ||
-		IsTradeTextMode(mode) || IsRegulatorsHealthTextMode(mode) ||
-		IsScholarlyTextMode(mode) || isSecurityIntelTextMode(mode) || IsDevInfraTextMode(mode) ||
-		IsGTINIdentityTextMode(mode) || IsMediaLyricsTextMode(mode) || IsFinanceTextMode(mode)
-}
-
-func isPureDataHTMLModeGo(mode string) bool {
-	switch mode {
-	case "dom", "embedded_json", "xml_items_table", "markdown_clean", "dsl_v2":
-		return true
-	default:
-		return false
-	}
-}
-
-func isKnownGoHTMLModeGo(mode string) bool {
-	if mode == "" || isPureDataHTMLModeGo(mode) {
-		return false
-	}
-	switch mode {
-	case "shopify_html", "woocommerce_html", "icims_portal",
-		"squarespace_html", "bigcommerce_html",
-		"shopware_magento_html",
-		"ukg_pro_html", "paylocity_html", "dover_html", "sitecore_jss_html",
-		"vtex_html", "sap_occ_html", "oracle_commerce_html",
-		"hcl_wcs_html", "lightspeed_ecom_html", "algolia_html", "searchspring_html",
-		"bazaarvoice_html", "powerreviews_html", "yotpo_html", "stockist_html",
-		"storemapper_html", "storerocket_html", "yext_locator_html", "smartetailing_html",
-		"aem_html",
-		"ecwid_html", "big_cartel_html", "wix_stores_html", "square_online_html",
-		"spree_solidus_html", "medusa_html", "saleor_html", "prestashop_html",
-		"constructor_io_html",
-		"bloomreach_discovery_html", "klevu_html", "coveo_html", "small_search_html",
-		"okendo_html", "judgeme_html", "stamped_loox_junip_html",
-		"dealer_locator_pack_html",
-		"notion_public_site_html":
-		return true
-	}
-	return IsLawHTMLMode(mode) || IsMoneyHTMLMode(mode) || IsEconHTMLMode(mode) ||
-		IsHealthTransportHTMLMode(mode) || IsScienceHTMLMode(mode) || IsIpArchivesHTMLMode(mode) ||
-		IsRetailHTMLMode(mode) || IsMediaVideoHTMLMode(mode) || IsJobsHTMLMode(mode) ||
-		IsDevHTMLMode(mode) || IsLocalHTMLMode(mode) || IsSportsMiscHTMLMode(mode) ||
-		getExternalHTMLModeLazy(mode) != nil
-}
-
-// resolveTwinUsesToExtractGo maps a route-level `uses:` reference (`legacy/<mode>` or `legacy/<kind>:<mode>`)
-// to its equivalent DeclarativeExtractSpec for Go twin dispatch.
-func resolveTwinUsesToExtractGo(uses, twinKind string) (ext DeclarativeExtractSpec, isLegacy bool, err error) {
-	prefix, name, ok := isValidRouteUsesGo(uses)
-	if !ok {
-		return DeclarativeExtractSpec{}, false, fmt.Errorf("invalid uses %q: must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$", uses)
-	}
-	if prefix != "legacy" {
-		return DeclarativeExtractSpec{}, false, nil
-	}
-	if colon := strings.IndexByte(name, ':'); colon > 0 {
-		kindPart := name[:colon]
-		modePart := name[colon+1:]
-		switch kindPart {
-		case "commerceMode":
-			if !isKnownCommerceModeGo(modePart) {
-				return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy commerceMode %q in uses %q", modePart, uses)
-			}
-			return DeclarativeExtractSpec{CommerceMode: modePart}, true, nil
-		case "jsonMode":
-			if !isKnownJSONModeGo(modePart) {
-				return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy jsonMode %q in uses %q", modePart, uses)
-			}
-			return DeclarativeExtractSpec{JSONMode: modePart}, true, nil
-		case "textMode":
-			if modePart == "icimsPortal" {
-				return DeclarativeExtractSpec{IcimsPortal: true}, true, nil
-			}
-			if !isKnownTextModeGo(modePart) {
-				return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy textMode %q in uses %q", modePart, uses)
-			}
-			return DeclarativeExtractSpec{TextMode: modePart}, true, nil
-		default:
-			return DeclarativeExtractSpec{}, false, fmt.Errorf("unsupported legacy kind %q in uses %q (expected jsonMode, textMode, or commerceMode)", kindPart, uses)
-		}
-	}
-
-	if name == "web_compat_json" {
-		if twinKind == "text" {
-			return DeclarativeExtractSpec{TextMode: "web_compat_json"}, true, nil
-		}
-		return DeclarativeExtractSpec{JSONMode: "web_compat_json"}, true, nil
-	}
-	if isKnownCommerceModeGo(name) {
-		return DeclarativeExtractSpec{CommerceMode: name}, true, nil
-	}
-	if name == "icimsPortal" {
-		return DeclarativeExtractSpec{IcimsPortal: true}, true, nil
-	}
-	if isKnownTextModeGo(name) {
-		return DeclarativeExtractSpec{TextMode: name}, true, nil
-	}
-	if isKnownJSONModeGo(name) {
-		return DeclarativeExtractSpec{JSONMode: name}, true, nil
-	}
-	return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy twin formatter mode %q in uses %q", name, uses)
-}
-
-func resolveHTMLUsesToLegacyModeGo(uses string) (mode string, isLegacy bool, err error) {
-	prefix, name, ok := isValidRouteUsesGo(uses)
-	if !ok {
-		return "", false, fmt.Errorf("invalid uses %q: must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$", uses)
-	}
-	if prefix != "legacy" {
-		return "", false, nil
-	}
-	modeCand := name
-	if strings.HasPrefix(name, "htmlMode:") {
-		modeCand = strings.TrimPrefix(name, "htmlMode:")
-	} else if strings.IndexByte(name, ':') >= 0 {
-		return "", false, fmt.Errorf("unsupported legacy kind in htmlRoute uses %q (expected htmlMode:<mode> or legacy/<mode>)", uses)
-	}
-	if isPureDataHTMLModeGo(modeCand) {
-		return "", false, fmt.Errorf("pure-data HTML mode %q must be set via mode: %q rather than uses: %q", modeCand, modeCand, uses)
-	}
-	if !isKnownGoHTMLModeGo(modeCand) && !isKnownUniversalEngineNameGo(modeCand) {
-		return "", false, fmt.Errorf("unknown legacy HTML formatter mode %q in uses %q", modeCand, uses)
-	}
-	return modeCand, true, nil
-}
-
-// ResolveRouteUsesKindAndMode resolves a route's `uses:` identifier to its canonical `(kind, mode)` pair
-// (e.g. `("jsonMode", "congress_gov_json")`, `("htmlMode", "congress_gov_html")`, or `("uses", "shared/foo")`).
+// ResolveRouteUsesKindAndMode returns the Go formatter a route's `uses:` names and what it formats: "htmlMode" for a
+// page, "textMode" or "jsonMode" for an API answer. Any other `uses:` value comes back unchanged with kind "uses".
 func ResolveRouteUsesKindAndMode(uses string, isHTML bool, twinKind string) (kind, mode string) {
-	if isHTML {
-		if m, ok, err := resolveHTMLUsesToLegacyModeGo(uses); err == nil && ok {
-			return "htmlMode", m
-		}
-		return "uses", uses
-	}
-	if ext, ok, err := resolveTwinUsesToExtractGo(uses, twinKind); err == nil && ok {
-		switch {
-		case ext.CommerceMode != "":
-			return "commerceMode", ext.CommerceMode
-		case ext.JSONMode != "":
-			return "jsonMode", ext.JSONMode
-		case ext.TextMode != "":
-			return "textMode", ext.TextMode
-		case ext.IcimsPortal:
-			return "textMode", "icimsPortal"
-		}
+	name, isGo := strings.CutPrefix(uses, goFormatterPrefix)
+	switch {
+	case !isGo:
+	case isHTML && goPageReader(name) != nil:
+		return "htmlMode", name
+	case !isHTML && goTwinFormatter(name) != nil && twinKind == "text":
+		return "textMode", name
+	case !isHTML && goTwinFormatter(name) != nil:
+		return "jsonMode", name
 	}
 	return "uses", uses
 }
 
-func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, justification string, isHTML bool, twinKind string) error {
-	prefix, _, ok := isValidRouteUsesGo(uses)
-	if !ok {
-		return fmt.Errorf("%s.uses %q must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$", scope, uses)
+func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, justification string, isHTML bool) error {
+	if !isValidRouteUsesGo(uses) {
+		return fmt.Errorf("%s.uses %q must match %s", scope, uses, routeUsesPattern)
 	}
 	if len(params) > 16 {
 		return fmt.Errorf("%s.params exceeds 16 entries", scope)
@@ -309,13 +84,11 @@ func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, jus
 	if justification != "" && !isPrintableASCIIRangeGo(justification, 1, 512) {
 		return fmt.Errorf("%s.justification must be printable ASCII <= 512 chars", scope)
 	}
-	if prefix == "legacy" {
-		if isHTML {
-			_, _, err := resolveHTMLUsesToLegacyModeGo(uses)
-			return err
+	if name, isGo := strings.CutPrefix(uses, goFormatterPrefix); isGo {
+		if (isHTML && goPageReader(name) == nil) || (!isHTML && goTwinFormatter(name) == nil) {
+			return fmt.Errorf("%s.uses %q names no Go formatter", scope, uses)
 		}
-		_, _, err := resolveTwinUsesToExtractGo(uses, twinKind)
-		return err
+		return nil
 	}
 	if strings.TrimSpace(justification) == "" {
 		return fmt.Errorf("%s.uses %q requires a non-empty justification", scope, uses)
@@ -1082,9 +855,8 @@ func executeDSLV2HTMLRouteGo(
 	}, false)
 }
 
-// dslPlainFieldHookGo backs the `plainField` step with the Schema.org plain-field sanitizer
-// the legacy Go formatters use, so a migrated route keeps the same tag stripping, entity decoding, invisible-char
-// removal, whitespace collapse, Markdown-link neutralization and cap.
+// dslPlainFieldHookGo backs the `plainField` step: it strips tags, decodes entities, removes invisible characters,
+// collapses whitespace, neutralizes Markdown links and caps the length.
 func dslPlainFieldHookGo(s string, maxChars int) string {
 	return SanitizeSchemaPlainField(s, maxChars)
 }
@@ -1148,7 +920,7 @@ func dslExtractMainHTMLDocumentGo(rawHTML, baseURL string) *dsl.Document {
 	}
 }
 
-// dslExtractMainMarkdownNoImagesGo backs `mainContentMd` with the options the legacy Go formatters used.
+// dslExtractMainMarkdownNoImagesGo backs `mainContentMd`: the page's main content as Markdown, without images.
 func dslExtractMainMarkdownNoImagesGo(rawHTML, baseURL string) (string, []string) {
 	doc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
 		BaseURL:                 baseURL,
@@ -1161,7 +933,7 @@ func dslExtractMainMarkdownNoImagesGo(rawHTML, baseURL string) (string, []string
 }
 
 // dslHTMLToMarkdownNoImagesGo backs the `htmlToMd` `noImages` option: an HTML fragment converted without
-// images and passed through the full scraped-Markdown sanitizer, as the legacy job formatters' rich text does.
+// images and passed through the full scraped-Markdown sanitizer.
 func dslHTMLToMarkdownNoImagesGo(frag, base string) (string, []string) {
 	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 		BaseURL:         base,

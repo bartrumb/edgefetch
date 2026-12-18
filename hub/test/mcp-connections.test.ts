@@ -47,8 +47,8 @@ import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
 
 const OWNER_TOKEN = 'owner-caller-secret-0123456789abcdef';
-const VAULT_MASTER_KEY = 'vault-master-key-wave2e-test-0123456789abcdef';
-const ADMIN_SESSION_SECRET = 'admin-session-secret-wave2e-0123456789abcdef';
+const VAULT_MASTER_KEY = 'vault-master-key-sample-test-0123456789abcdef';
+const ADMIN_SESSION_SECRET = 'admin-session-secret-sample-0123456789abcdef';
 
 function createOAuthStoreForTest() {
   const db = new DatabaseSync(':memory:');

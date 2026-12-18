@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -502,7 +503,23 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 	return 0
 }
 
+// joinFlagValues rewrites "--name value" to "--name=value" for the named flags, so that both spellings work. A flag that
+// is last, or is followed by another flag, stays as it is.
+func joinFlagValues(args []string, names ...string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		if slices.Contains(names, args[i]) && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			out = append(out, args[i]+"="+args[i+1])
+			i++
+			continue
+		}
+		out = append(out, args[i])
+	}
+	return out
+}
+
 func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--query", "--max-chars", "--timeout-ms")
 	var (
 		jsonOut   bool
 		render    bool
@@ -735,6 +752,7 @@ func runKeygenBotAuth(args []string, stdout, stderr io.Writer) int {
 }
 
 func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--search", "--limit")
 	var (
 		jsonOut   bool
 		search    string
@@ -876,6 +894,7 @@ func slugifyURLForFilename(rawURL string, idx int) string {
 }
 
 func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--limit", "--max-depth", "--out")
 	var (
 		jsonOut   bool
 		render    bool

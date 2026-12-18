@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -102,5 +103,14 @@ func TestFailureHint(t *testing.T) {
 		if got := failureHint(tc.res, tc.rendered); (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
 			t.Errorf("failureHint(%s, %q, %d) = %q, want %q", tc.res.Outcome, tc.res.Problem, tc.res.Status, got, tc.want)
 		}
+	}
+}
+
+func TestJoinFlagValuesAcceptsBothSpellings(t *testing.T) {
+	got := joinFlagValues([]string{"--json", "--query", "two words", "https://example.com", "--max-chars", "--render", "--query"},
+		"--query", "--max-chars")
+	want := []string{"--json", "--query=two words", "https://example.com", "--max-chars", "--render", "--query"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }

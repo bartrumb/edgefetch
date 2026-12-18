@@ -3,6 +3,7 @@ package extract
 import (
 	"bytes"
 	"compress/zlib"
+	"context"
 	"testing"
 )
 
@@ -26,7 +27,7 @@ func FuzzExtractPDFPureGo(f *testing.F) {
 		if maxPages < 0 || maxPages > 50 {
 			maxPages = 5
 		}
-		out := extractPDFTextPureGo(raw, maxPages)
+		out, _ := extractPDFTextPureGo(context.Background(), raw, maxPages)
 		if len(out) > maxPDFTextOutputBytes {
 			t.Fatalf("extractPDFTextPureGo exceeded maxPDFTextOutputBytes: %d", len(out))
 		}

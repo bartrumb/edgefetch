@@ -21,10 +21,10 @@ import { executeScrapeCall } from '../src/scrape';
 import { r2ArtifactKey, readArtifactPage } from '../src/storage';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 
-// `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape (unchanged since v2.8.2 except the pipeline v35..v48 bumps).
-// Requests without `jsonFilter` must keep this exact value so the release invalidates no existing cache entry.
-// The hash includes SCRAPE_PIPELINE_VERSION (49 here), so it changes only on a deliberate bump.
-const V282_DEFAULT_OPTIONS_HASH = 'db212c978fdaa85fa56d1cdeeab16052dd70352d0c45caa78c7c86e141c49c2d';
+// `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape. A request without `jsonFilter` must keep this
+// exact value, or a release throws away every cached page. It includes SCRAPE_PIPELINE_VERSION, so update it only
+// together with that.
+const DEFAULT_OPTIONS_HASH = 'db212c978fdaa85fa56d1cdeeab16052dd70352d0c45caa78c7c86e141c49c2d';
 
 const JSON_URL = 'https://api.example.com/roles.json';
 const RECORDS = [
@@ -297,7 +297,7 @@ test('L-01: scrapeOptionsHash includes the trimmed jsonFilter and is unchanged w
   const platformPadded = await hashFor({ jsonFilter: '  team=Platform  ' }, now + 3);
   const sales = await hashFor({ jsonFilter: 'team=Sales' }, now + 4);
 
-  assert.equal(plain, V282_DEFAULT_OPTIONS_HASH, 'no-filter options hash must equal the pinned default (no unintended cache invalidation)');
+  assert.equal(plain, DEFAULT_OPTIONS_HASH, 'no-filter options hash must equal the pinned default (no unintended cache invalidation)');
   assert.equal(emptyFilter, plain, 'a blank jsonFilter is no filter');
   assert.notEqual(platform, plain, 'a jsonFilter must change the options hash');
   assert.notEqual(sales, plain);
@@ -403,7 +403,7 @@ test('TS-6: ocrMode and pdfParserOpts affect scrapeOptionsHash and do not collid
   const hashMaxPages = await hashFor({ parsers: [{ type: 'pdf', maxPages: 5 }] }, now + 4);
   const hashFast = await hashFor({ parsers: [{ type: 'pdf', mode: 'fast' }] }, now + 5);
 
-  assert.equal(hashDefault, V282_DEFAULT_OPTIONS_HASH, 'default request optionsHash must equal the pinned default');
+  assert.equal(hashDefault, DEFAULT_OPTIONS_HASH, 'default request optionsHash must equal the pinned default');
   assert.equal(hashOcrAuto, hashDefault, 'explicit ocr:auto matches default');
   assert.notEqual(hashOcrOff, hashDefault, 'ocr:off must hash differently from ocr:auto');
   assert.notEqual(hashPagesMarkers, hashDefault, 'pdf pages/pageMarkers must hash differently from default');

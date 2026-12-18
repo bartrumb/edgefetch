@@ -17,7 +17,7 @@ func TestSearchFormattersAndEdgeCases(t *testing.T) {
 				{"value":"","data":{"id":"CIO-102","price":-5,"currency":"INVALID","url":"https://shop.example.com/p/linen-polo"}}
 			]
 		}
-	}`), nil, "https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9")
+	}`), nil, "https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9") // gitleaks:allow
 	if !ok || doc == nil || len(doc.Records) != 2 {
 		t.Fatalf("constructor_io failed: ok=%v doc=%+v", ok, doc)
 	}

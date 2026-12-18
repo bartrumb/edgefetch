@@ -185,17 +185,17 @@ jobs:
       - name: Run tests with ThreadSanitizer race detector (-race) & coverage
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
         run: go test -v -race -count=1 -timeout 30m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
 
-      # Two long tests that start no goroutines: -race cannot find anything in them and makes them ten times slower.
+      # Long tests that start no goroutines: -race cannot find anything in them and makes them ten times slower.
       - name: Run long single-threaded tests without -race
         env:
-          SINGLE_THREADED_TESTS: '^Test(AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
         run: |
           set -o pipefail
           go test -v -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./... | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
-          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 2
+          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 4
 
       - name: Run CPU-budget tests with -race (no coverage instrumentation)
         env:

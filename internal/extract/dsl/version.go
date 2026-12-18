@@ -234,21 +234,6 @@ func CompareParsedVersions(a, b ParsedVersion) int {
 	return strings.Compare(a.raw, b.raw)
 }
 
-// CompareVersions orders two strings by P9 precedence. Values that parse sort above values that do not;
-// two values that do not parse compare equal.
-func CompareVersions(a, b string) int {
-	pa, pb := ParseVersion(a), ParseVersion(b)
-	switch {
-	case pa.OK && pb.OK:
-		return CompareParsedVersions(pa, pb)
-	case pa.OK:
-		return 1
-	case pb.OK:
-		return -1
-	}
-	return 0
-}
-
 // ValidSortType reports whether t is a supported `sort[].type` ("" means str).
 func ValidSortType(t string) bool {
 	switch t {

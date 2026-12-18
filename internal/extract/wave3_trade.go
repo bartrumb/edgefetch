@@ -2,9 +2,7 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 )
@@ -53,81 +51,6 @@ func IsWave3TradeTextMode(mode string) bool {
 	return mode == "ofac_sdn_xml"
 }
 
-func wave3TradeDefaultExtractorID(mode string) string {
-	switch mode {
-	case "usitc_hts_html", "usitc_hts_json":
-		return "usitc-hts"
-	case "cbp_cross_html", "cbp_cross_json":
-		return "cbp-cross-rulings"
-	case "census_foreign_trade_html":
-		return "census-foreign-trade"
-	case "ustr_301_html":
-		return "ustr-301"
-	case "trade_gov_csl_html", "trade_gov_csl_json":
-		return "trade-gov-csl"
-	case "ofac_html", "ofac_sdn_xml":
-		return "ofac-sdn"
-	case "bis_entity_list_html":
-		return "bis-entity-list"
-	case "import_alerts_fda_aphis_html":
-		return "import-alerts-aphis-fda"
-	default:
-		return ""
-	}
-}
-
-// Wave3TradeRunHTML executes a Category J HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave3TradeRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave3TradeDSLV2HTMLModes[mode]
-	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	if len(rawHTML) > wave3TradeMaxHTMLBytes {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3TradeMaxHTMLBytes)
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = adapterID
-	}
-	routeIdx := 0
-	if mode == "import_alerts_fda_aphis_html" {
-		h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-		if h == "aphis.usda.gov" || strings.HasSuffix(h, ".aphis.usda.gov") {
-			routeIdx = 1
-		}
-	}
-	out := dispatchLegacyHTMLModeToDSLV2Route(adapterID, routeIdx, rawHTML, trimmedBase, nil, extractorID)
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
-}
-
-// RunWave3TradeHTMLMode executes a Category J HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3TradeHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3TradeRunHTML(mode, rawHTML, baseURL, wave3TradeDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3TradeJSONDoc formats a Category J JSON twin payload into DeclarativeFormattedDoc.
 func FormatWave3TradeJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3TradeJSONMode(mode) || len(raw) == 0 || len(raw) > wave3TradeMaxJSONBytes {
@@ -153,19 +76,6 @@ func FormatWave3TradeJSONDoc(mode string, raw []byte, params map[string]string, 
 	}
 }
 
-// FormatWave3TradeJSONMode formats a Category J JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3TradeJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3TradeJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3TradeTextDoc formats a Category J XML/text twin payload (`ofac_sdn_xml`).
 func FormatWave3TradeTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3TradeTextMode(mode) || len(rawBody) == 0 {
@@ -185,19 +95,6 @@ func FormatWave3TradeTextDoc(mode, rawBody string, params map[string]string, ori
 		return nil, false
 	}
 	return waveCommonFinalizeDoc(doc, wave3TradeFinalizeOpts), true
-}
-
-// FormatWave3TradeTextMode formats a Category J XML/text payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3TradeTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3TradeTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 func wave3TradeIntPtr(n int) *int    { return &n }

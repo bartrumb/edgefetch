@@ -76,24 +76,6 @@ func readJSONLdNamed(body string, spec HTMLJSONLdSpec) []any {
 	return out
 }
 
-// readJSObject evaluates one P26 entry: the object from the first locator that yields one, else nil.
-func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
-	spec.AllowArray = false
-	obj, _ := readJSValue(body, spec).(map[string]any)
-	return obj
-}
-
-// readJSValue evaluates one P26 entry: a map[string]any (or []any when spec.AllowArray is true) from the first
-// locator that yields one, else nil.
-func readJSValue(body string, spec HTMLJSObjectSpec) any { return readJSValueWith(body, spec, nil) }
-
-func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) (string, bool)) any {
-	if spec.NextFlight {
-		body = nextFlightText(body)
-	}
-	return readJSValueIn(body, spec, jsLiteral)
-}
-
 // readJSValueIn is readJSValueWith for a caller that already joined the page's `nextFlight` stream.
 func readJSValueIn(body string, spec HTMLJSObjectSpec, jsLiteral func(string) (string, bool)) any {
 	if body == "" {

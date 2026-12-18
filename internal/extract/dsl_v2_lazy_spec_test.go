@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
-
-	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 // TestEmbeddedCompiledBundleStrictDecode pins the strictness loadBaselineRegistry used to enforce at runtime on the
@@ -62,47 +60,6 @@ func TestEmbeddedCompiledBundleStrictDecode(t *testing.T) {
 	if !bytes.Equal(strictJSON, looseJSON) {
 		t.Fatal("json.Unmarshal (loader path) and strict json.Decoder disagree on the embedded bundle")
 	}
-}
-
-// TestBaselineRegistryLoadDecodesNoDSLV2Specs pins the lazy contract: building the registry from the embedded bundle
-// (the loader's exact decode + register path) decodes zero `dslV2` specs; a route decodes its spec on first use.
-func TestBaselineRegistryLoadDecodesNoDSLV2Specs(t *testing.T) {
-	raw, err := gunzipEmbeddedCompiledManifests()
-	if err != nil {
-		t.Fatalf("gunzip embedded bundle: %v", err)
-	}
-	_, before := dsl.LazySpecCacheStats()
-	var bundle compiledManifestBundle
-	if err := json.Unmarshal(raw, &bundle); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	reg := &declarativeRegistry{byHost: make(map[string][]*DeclarativeAdapterManifest)}
-	seenIDs, twinOwners := map[string]bool{}, map[string]string{}
-	for i := range bundle.Manifests {
-		if err := registerManifestInRegistry(reg, &bundle.Manifests[i], seenIDs, twinOwners); err != nil {
-			t.Fatalf("register %q: %v", bundle.Manifests[i].ID, err)
-		}
-	}
-	if _, after := dsl.LazySpecCacheStats(); after != before {
-		t.Fatalf("registry build decoded %d dslV2 specs; it must decode none", after-before)
-	}
-
-	for _, m := range reg.manifests {
-		for _, r := range m.Routes {
-			if r.DSLV2 == nil {
-				continue
-			}
-			_, before = dsl.LazySpecCacheStats()
-			if r.DSLV2.Spec() == nil {
-				t.Fatalf("manifest %q: dslV2 route spec does not decode", m.ID)
-			}
-			if _, after := dsl.LazySpecCacheStats(); after != before+1 {
-				t.Fatalf("first use of a lazy spec should decode exactly once (decodes %d -> %d)", before, after)
-			}
-			return
-		}
-	}
-	t.Fatal("no dslV2 twin route in the embedded bundle")
 }
 
 // TestParseDeclarativeManifestDSLV2ErrorsStayEager pins that a malformed `dslV2` spec still fails

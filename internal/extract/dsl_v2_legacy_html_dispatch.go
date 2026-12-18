@@ -14,13 +14,7 @@ func dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL string, getCurren
 	return dispatchLegacyHTMLModeToDSLV2Route(adapterID, -1, rawHTML, baseURL, getCurrentMD, extractorID)
 }
 
-// ApplyAdapterDSLV2HTML runs the built-in adapter's dslV2 html routes on one page without matching the route's hosts,
-// for callers and tests outside this package that already know which adapter they want.
-func ApplyAdapterDSLV2HTML(adapterID, rawHTML, pageURL string) *DeclarativePostFetchResult {
-	return ApplyAdapterDSLV2HTMLAs(adapterID, rawHTML, pageURL, adapterID)
-}
-
-// ApplyAdapterDSLV2HTMLAs is ApplyAdapterDSLV2HTML with the extractor ID that the result carries.
+// ApplyAdapterDSLV2HTMLAs runs the built-in adapter's `dsl_v2` HTML routes on rawHTML; the result carries extractorID.
 func ApplyAdapterDSLV2HTMLAs(adapterID, rawHTML, pageURL, extractorID string) *DeclarativePostFetchResult {
 	return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, pageURL, nil, extractorID)
 }

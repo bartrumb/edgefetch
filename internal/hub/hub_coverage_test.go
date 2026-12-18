@@ -101,22 +101,6 @@ func TestHubHelpersAndConfigDefaults(t *testing.T) {
 		t.Fatalf("expected whitespace X-Api-Key rejected, got %q", got)
 	}
 
-	reqCF := httptest.NewRequest(http.MethodGet, "/", nil)
-	reqCF.Header.Set("CF-Connecting-IP", "203.0.113.9")
-	if got := clientIPOf(reqCF); got != "203.0.113.9" {
-		t.Fatalf("expected CF-Connecting-IP, got %q", got)
-	}
-	reqXFF := httptest.NewRequest(http.MethodGet, "/", nil)
-	reqXFF.Header.Set("X-Forwarded-For", "198.51.100.1, 10.0.0.1")
-	if got := clientIPOf(reqXFF); got != "198.51.100.1" {
-		t.Fatalf("expected X-Forwarded-For first IP, got %q", got)
-	}
-	reqRawAddr := httptest.NewRequest(http.MethodGet, "/", nil)
-	reqRawAddr.RemoteAddr = "unparsed-addr"
-	if got := clientIPOf(reqRawAddr); got != "13" {
-		t.Fatalf("expected len(RemoteAddr) fallback \"13\", got %q", got)
-	}
-
 	if got := requestFullURL(nil); got != "" {
 		t.Fatalf("expected empty requestFullURL(nil), got %q", got)
 	}

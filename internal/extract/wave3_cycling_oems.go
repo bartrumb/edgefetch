@@ -1,10 +1,5 @@
 package extract
 
-import (
-	"net/url"
-	"strings"
-)
-
 const (
 	wave3CyclingMaxHTMLBytes    = 2 * 1024 * 1024
 	wave3CyclingStdHTMLMaxBytes = 1 * 1024 * 1024
@@ -27,50 +22,6 @@ func registerBuiltinHTMLModesWave3CyclingOems() {
 	registerWave3CyclingOEMsHTMLModes()
 }
 
-// RegisterWave3CyclingOEMsHTMLModes registers all Category O2 HTML modes (#350-#358) lazily.
-func RegisterWave3CyclingOEMsHTMLModes() {
-	registerWave3CyclingOEMsHTMLModes()
-}
-
 func registerWave3CyclingOEMsHTMLModes() {
 	registerDSLV2DispatchHTMLModes(wave3CyclingOEMsDSLV2HTMLModes)
-}
-
-// IsWave3CyclingOEMsHTMLMode reports whether mode is one of the Category O2 HTML modes (#352-#358).
-func IsWave3CyclingOEMsHTMLMode(mode string) bool {
-	_, ok := wave3CyclingOEMsDSLV2HTMLModes[mode]
-	return ok
-}
-
-// Wave3CyclingOEMsRunHTML executes a Category O2 HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave3CyclingOEMsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave3CyclingOEMsDSLV2HTMLModes[mode]
-	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	maxHTML := wave3CyclingStdHTMLMaxBytes
-	switch mode {
-	case "qbp_frame_brands_html", "mtb_geometry_brands_html", "e_bike_state_laws_html":
-		maxHTML = wave3CyclingMaxHTMLBytes
-	}
-	if len(rawHTML) > maxHTML {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, maxHTML)
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = adapterID
-	}
-	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, trimmedBase, nil, extractorID)
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
 }

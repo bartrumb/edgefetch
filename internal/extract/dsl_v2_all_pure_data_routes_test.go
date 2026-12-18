@@ -146,6 +146,19 @@ func roundTripDSLSpec(t *testing.T, label string, spec *dsl.Spec) dsl.Spec {
 	return out
 }
 
+func lazySpecOf(t *testing.T, spec dsl.Spec) *dsl.LazySpec {
+	t.Helper()
+	raw, err := json.Marshal(&spec)
+	if err != nil {
+		t.Fatalf("json.Marshal(dslV2): %v", err)
+	}
+	lazy := new(dsl.LazySpec)
+	if err := json.Unmarshal(raw, lazy); err != nil {
+		t.Fatalf("json.Unmarshal(dslV2): %v", err)
+	}
+	return lazy
+}
+
 type dslV2TwinCase struct {
 	label   string
 	tm      *DeclarativeTwinMatch
@@ -248,9 +261,8 @@ func assertDSLV2HTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, hr Declar
 		if extractorID == "" {
 			extractorID = m.ID
 		}
-		rt := roundTripDSLSpec(t, tc.label, hr.DSLV2.Spec())
 		hrRT := hr
-		hrRT.DSLV2 = dsl.NewLazySpec(rt)
+		hrRT.DSLV2 = lazySpecOf(t, roundTripDSLSpec(t, tc.label, hr.DSLV2.Spec()))
 		direct = executeDSLV2HTMLRouteGo(hrRT, ctx, params, extractorID, true)
 	}
 	if !reflect.DeepEqual(prod, direct) {

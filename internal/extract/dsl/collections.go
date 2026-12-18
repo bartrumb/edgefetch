@@ -68,14 +68,6 @@ func rowsFromArrayWithScalars(arr []any) []map[string]any {
 	return rows
 }
 
-// collectionSourceRows resolves the `arrayPath` / `arrayPaths` (+ `asArray`, `scalarRows`, `tupleRows`) source: the first
-// candidate that yields at least one row wins. With a single legacy `arrayPath` and neither option this is
-// exactly the pre-P6 behaviour.
-func collectionSourceRows(rootObj map[string]any, cp CollectionPipelineSpec) []map[string]any {
-	rows, _ := collectionSourceRowsWithTuple(rootObj, cp, nil)
-	return rows
-}
-
 func collectionSourceRowsWithTuple(rootObj map[string]any, cp CollectionPipelineSpec, hooks *SanitizerHooks) ([]map[string]any, []string) {
 	if rows, cols := collectionSourceRowsWith(rootObj, cp, GetByDotPath, hooks); rows != nil || !cp.CaseInsensitive {
 		return rows, cols

@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"net/url"
 	"strings"
 )
 
@@ -54,15 +53,6 @@ func IsWave2cMoneyHTMLMode(mode string) bool {
 	return ok
 }
 
-// FormatWave2cMoneyJSONMode formats a Category J JSON twin payload and returns rendered markdown.
-func FormatWave2cMoneyJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2cMoneyJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	return doc.Markdown, true
-}
-
 // FormatWave2cMoneyJSONDoc formats a Category J JSON twin payload into a full DeclarativeFormattedDoc.
 func FormatWave2cMoneyJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave2cMoneyJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cMoneyMaxJSONBytes {
@@ -82,64 +72,12 @@ func FormatWave2cMoneyJSONDoc(mode string, raw []byte, params map[string]string,
 	return nil, false
 }
 
-// FormatWave2cMoneyTextMode formats a Category J text/XML twin payload and returns rendered markdown.
-func FormatWave2cMoneyTextMode(mode string, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2cMoneyTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	return doc.Markdown, true
-}
-
 // FormatWave2cMoneyTextDoc formats a Category J text/XML twin payload into a full DeclarativeFormattedDoc.
 func FormatWave2cMoneyTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if mode != "fpds_atom_xml" || len(rawBody) == 0 || len(rawBody) > wave2cMoneyMaxJSONBytes {
 		return nil, false
 	}
 	return formatAdapterDSLV2XMLRouteParams("fpds-sam-contract-awards", []byte(rawBody), origURL, params)
-}
-
-// RunWave2cMoneyHTMLMode runs a Category J HTML fallback extractor and returns rendered markdown.
-func RunWave2cMoneyHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	res, ok := RunWave2cMoneyHTMLResult(mode, rawHTML, baseURL, "", nil, "")
-	if !ok || res == nil {
-		return "", false
-	}
-	return res.Markdown, true
-}
-
-// RunWave2cMoneyHTMLResult runs a Category J HTML fallback extractor and returns a full DeclarativePostFetchResult.
-func RunWave2cMoneyHTMLResult(
-	mode string,
-	rawHTML string,
-	baseURL string,
-	currentMD string,
-	htmlToMD func(frag, base string) (string, []string),
-	extractorID string,
-) (*DeclarativePostFetchResult, bool) {
-	if !IsWave2cMoneyHTMLMode(mode) || strings.TrimSpace(rawHTML) == "" {
-		return nil, false
-	}
-	u, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil, false
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	ctx := &htmlExtractContextDeclHTML{
-		u:         u,
-		baseURL:   baseURL,
-		host:      host,
-		path:      u.EscapedPath(),
-		parts:     splitNonEmptyEscapedSegments(u.EscapedPath()),
-		rawHTML:   rawHTML,
-		currentMD: currentMD,
-		htmlToMD:  htmlToMD,
-	}
-	res := wave2cMoneyRunHTML(mode, ctx, extractorID)
-	if res == nil {
-		return nil, false
-	}
-	return res, true
 }
 
 func wave2cMoneyRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {

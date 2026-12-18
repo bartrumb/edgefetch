@@ -368,12 +368,6 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	return ""
 }
 
-// buildRecord expands one record from string templates (`fields`) and typed overrides (`types`).
-// Keys are the union of both maps. `obj` is the row (sections) or active root (emit) used by `path`.
-func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keepEmpty bool, lookup func(string) string, obj any) map[string]any {
-	return buildRecordWithOpts(fields, types, keepEmpty, lookup, obj, "", ExecuteOptions{})
-}
-
 func buildRecordWithOpts(fields map[string]string, types map[string]RecordTypeSpec, keepEmpty bool, lookup func(string) string, obj any, origURL string, opts ExecuteOptions) map[string]any {
 	n := len(fields) + len(types)
 	if n == 0 {

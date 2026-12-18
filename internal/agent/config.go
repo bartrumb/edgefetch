@@ -114,11 +114,6 @@ type Config struct {
 	MaxJobs int `json:"max_jobs,omitempty"`
 }
 
-// LoadConfig loads `/data/options.json` (when present) and overlays `EDGEFETCH_*` (or `CRAWLER_*`) environment variables.
-func LoadConfig(optionsPath string) (Config, error) {
-	return LoadConfigFrom(optionsPath, os.Getenv)
-}
-
 func firstEnv(getenv func(string) string, keys ...string) string {
 	for _, k := range keys {
 		if v := strings.TrimSpace(getenv(k)); v != "" {
@@ -162,7 +157,7 @@ func normalizeHubURL(raw string) string {
 	return s
 }
 
-// LoadConfigFrom is the pure, testable configuration loader used by `LoadConfig`.
+// LoadConfigFrom loads the options file at optionsPath (when present) and overlays `EDGEFETCH_*` (or `CRAWLER_*`) values from getenv.
 func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, error) {
 	cfg := Config{
 		UserAgent:     crawl.DefaultUserAgent,

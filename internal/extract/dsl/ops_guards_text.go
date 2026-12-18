@@ -117,13 +117,6 @@ var (
 	}
 )
 
-// CheckNegativeHTMLShell inspects URL soft-404/auth paths, `<title>` / `<h1>` error/WAF/maintenance/generic
-// shell markers, adapter-scoped `genericTitles`, and empty CSR mount shells (`<div id="root"></div>`) in O(n)
-// bounded time with zero regular expressions.
-func CheckNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound, pathExemptions []string) bool {
-	return checkNegativeHTMLShell(rawHTML, rawURL, genericTitles, extraNotFound, pathExemptions, false)
-}
-
 func checkNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound, pathExemptions []string, allowMountShell bool) bool {
 	trimmed := strings.TrimSpace(rawHTML)
 	if trimmed == "" {

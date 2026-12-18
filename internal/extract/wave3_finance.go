@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,19 +40,8 @@ func registerBuiltinHTMLModesWave3Finance() {
 	registerWave3FinanceHTMLModes()
 }
 
-// RegisterWave3FinanceHTMLModes registers all Category S Finance & Market Data HTML mode dispatchers.
-func RegisterWave3FinanceHTMLModes() {
-	registerWave3FinanceHTMLModes()
-}
-
 func registerWave3FinanceHTMLModes() {
 	registerDSLV2DispatchHTMLModes(wave3FinanceDSLV2HTMLModes)
-}
-
-// IsWave3FinanceHTMLMode reports whether mode is one of the Category S HTML modes (#387, #391, #392).
-func IsWave3FinanceHTMLMode(mode string) bool {
-	_, ok := wave3FinanceDSLV2HTMLModes[mode]
-	return ok
 }
 
 // IsWave3FinanceJSONMode reports whether mode is one of the Category S JSON formatters (#388, #390, #392).
@@ -71,34 +59,6 @@ func IsWave3FinanceJSONMode(mode string) bool {
 // IsWave3FinanceTextMode reports whether mode is one of the Category S text/CSV formatters (#387).
 func IsWave3FinanceTextMode(mode string) bool {
 	return mode == "fed_h15_csv"
-}
-
-// Wave3FinanceRunHTML executes a Category S HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave3FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave3FinanceDSLV2HTMLModes[mode]
-	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	if len(rawHTML) > wave3FinanceMaxHTMLBytes {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3FinanceMaxHTMLBytes)
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = adapterID
-	}
-	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, trimmedBase, nil, extractorID)
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
 }
 
 // FormatWave3FinanceJSONDoc formats a Category S JSON twin payload into DeclarativeFormattedDoc.
@@ -151,19 +111,6 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
 }
 
-// FormatWave3FinanceJSONMode formats a Category S JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3FinanceJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3FinanceJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3FinanceTextDoc formats a Category S text/CSV twin payload (`fed_h15_csv`).
 func FormatWave3FinanceTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3FinanceTextMode(mode) || len(rawBody) == 0 {
@@ -174,19 +121,6 @@ func FormatWave3FinanceTextDoc(mode, rawBody string, params map[string]string, o
 	}
 	// DSL v2 batch 37: finance/fed-h15-datadownload CSV twin route uses pure-data dslV2 (`source.delimited` preamble headers).
 	return formatAdapterDSLV2DelimitedRouteParams("fed-h15-datadownload", rawBody, origURL, params)
-}
-
-// FormatWave3FinanceTextMode formats a Category S text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3FinanceTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3FinanceTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 func wave3FinIntPtr(n int) *int    { return &n }

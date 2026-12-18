@@ -662,13 +662,6 @@ func indexAXNodes(nodes []axNode, into map[int64]axInfo) {
 	}
 }
 
-// buildObservation turns a DOM snapshot plus AX info into numbered lines and the ref map. It is pure (no CDP) so it
-// can be unit-tested directly.
-func buildObservation(snap *domSnapshot, ax map[int64]axInfo, vpW, vpH float64) (lines string, refs map[int]elementRef, total int) {
-	lines, refs, _, total = buildObservationWithOOPIFs(snap, ax, nil, vpW, vpH)
-	return lines, refs, total
-}
-
 func buildObservationWithOOPIFs(snap *domSnapshot, ax map[int64]axInfo, oopifs map[int64]*oopifSnapshot, vpW, vpH float64) (lines string, refs map[int]elementRef, boxes []observeBadgeBox, total int) {
 	b := &observeBuilder{snap: snap, ax: ax, oopifs: oopifs, vpW: vpW, vpH: vpH}
 	var rootScrollX, rootScrollY float64

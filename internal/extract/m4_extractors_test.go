@@ -1796,7 +1796,7 @@ func TestR8AdversarialHardening(t *testing.T) {
 		route:  DeclarativeRouteSpec{Extract: DeclarativeExtractSpec{TitleTemplate: "{name}"}},
 		params: map[string]string{"name": "File [Phish](https://evil.com/title).py"},
 	}
-	defDoc, okDef := defMatch.formatTextTwin("Body [Ok](https://example.org) <script>alert(1)</script>")
+	defDoc, okDef := defMatch.formatTextTwinWithExt("Body [Ok](https://example.org) <script>alert(1)</script>", defMatch.route.Extract)
 	if !okDef || defDoc == nil || !strings.Contains(defDoc.Markdown, `\[Phish\]`) || strings.Contains(defDoc.Markdown, "<script>") {
 		t.Fatalf("R8-GO-6: formatTextTwin default failed title escaping or body sanitization:\n%+v", defDoc)
 	}

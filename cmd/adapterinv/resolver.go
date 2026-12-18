@@ -470,9 +470,9 @@ func resolveSingleMode(
 		return traceDispatcherToLeaf(idx, root, mode, nil, 0)
 
 	case "textMode":
-		root := idx.Funcs["extract.(DeclarativeTwinMatch).formatTextTwin"]
+		root := idx.Funcs["extract.(DeclarativeTwinMatch).formatTextTwinWithExt"]
 		if root == nil {
-			return nil, fmt.Errorf("missing formatTextTwin")
+			return nil, fmt.Errorf("missing formatTextTwinWithExt")
 		}
 		return traceDispatcherToLeaf(idx, root, mode, nil, 0)
 

@@ -367,16 +367,6 @@ func autoColumnsDocumentKeys(row map[string]any, ordered []string, ex *AutoColum
 	return keys
 }
 
-// resolveAutoColumnKeys returns the ordered candidate keys of one key source, before `maxCols`:
-//   - firstRowKeys: the first row's keys, sorted (`order: document`: in source order when docKeys traces the row);
-//   - unionKeysFirstN: the keys of the first `firstN` rows in first-seen order, each row's keys visited sorted;
-//   - labels: the keys of the labels map that the first row has, sorted.
-//
-// `pinFirst` keys that are candidates then move to the front, in pinFirst order. docKeys may be nil.
-func resolveAutoColumnKeys(src AutoColumnsKeySource, rows []map[string]any, labels map[string]any, docKeys func(map[string]any) []string) []string {
-	return resolveAutoColumnKeysWithTuple(src, rows, labels, docKeys, nil)
-}
-
 func resolveAutoColumnKeysWithTuple(src AutoColumnsKeySource, rows []map[string]any, labels map[string]any, docKeys func(map[string]any) []string, tupleCols []string) []string {
 	if len(rows) == 0 && len(tupleCols) == 0 {
 		return nil

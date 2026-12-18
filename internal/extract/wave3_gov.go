@@ -2,9 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
-	"net/url"
-	"strings"
 )
 
 const (
@@ -43,29 +40,6 @@ func registerBuiltinHTMLModesWave3Gov() {
 	registerDSLV2DispatchHTMLModes(wave3GovDSLV2HTMLModes)
 }
 
-// IsWave3GovHTMLMode reports whether mode is one of the Category A Local Government HTML extractors (#202-#216).
-func IsWave3GovHTMLMode(mode string) bool {
-	_, ok := wave3GovDSLV2HTMLModes[mode]
-	return ok
-}
-
-// RunWave3GovHTMLMode executes a Category A HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3GovHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	if !IsWave3GovHTMLMode(mode) || strings.TrimSpace(rawHTML) == "" {
-		return "", false
-	}
-	res := wave3GovRunHTMLModeCore(mode, rawHTML, baseURL, wave3GovDefaultExtractorID(mode))
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave3GovJSONMode reports whether mode is one of the Category A Local Government JSON formatters.
 func IsWave3GovJSONMode(mode string) bool {
 	switch mode {
@@ -98,19 +72,6 @@ func FormatWave3GovJSONDoc(mode string, raw []byte, params map[string]string, or
 	return formatAdapterDSLV2CompanionJSON(wave3GovDSLV2JSONModes[mode], trimmed, origURL)
 }
 
-// FormatWave3GovJSONMode formats a Category A JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3GovJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3GovJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave3GovTextMode reports whether mode is handled by Category A text/XML/mixed formatters (`boarddocs_text`).
 func IsWave3GovTextMode(mode string) bool {
 	return mode == "boarddocs_text"
@@ -141,75 +102,4 @@ func FormatWave3GovTextDoc(mode, rawBody string, params map[string]string, origU
 		}
 	}
 	return nil, false
-}
-
-// FormatWave3GovTextMode formats a Category A text payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3GovTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3GovTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-func wave3GovDefaultExtractorID(mode string) string {
-	switch mode {
-	case "govdelivery_html":
-		return "granicus-govdelivery"
-	case "municipal_cms_html":
-		return "municipal-cms-pack"
-	case "boarddocs_html":
-		return "boarddocs"
-	case "civicclerk_html":
-		return "civicclerk"
-	case "primegov_html":
-		return "primegov"
-	case "agenda_portal_html":
-		return "agenda-portal-pack"
-	case "accela_html":
-		return "accela-citizen-access"
-	case "tyler_energov_html":
-		return "tyler-energov"
-	case "opengov_html":
-		return "opengov-portals"
-	case "public_bid_html":
-		return "public-bid-portals"
-	case "arcgis_hub_html":
-		return "arcgis-hub"
-	case "junar_tyler_html":
-		return "junar-tyler-data"
-	default:
-		return ""
-	}
-}
-
-func wave3GovRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave3GovDSLV2HTMLModes[mode]
-	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	if len(rawHTML) > wave3GovMaxHTMLBytes {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3GovMaxHTMLBytes)
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = adapterID
-	}
-	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, trimmedBase, nil, extractorID)
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
 }

@@ -3,20 +3,15 @@ package packverify
 import (
 	"bytes"
 	"compress/gzip"
-	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -719,116 +714,5 @@ func TestDualSignatureKeyRotationAndRevokedKeyRejection(t *testing.T) {
 	resOK := VerifyAndLoadAdapterPack(gz, sigJSON, now)
 	if !resOK.OK || resOK.Status != "activated" || resOK.ActivePackSeq != 500 {
 		t.Fatalf("expected dual-signed pack to activate via ef-new-active, got %+v", resOK)
-	}
-}
-
-func TestSyncRemoteAdapterPackDarkByDefaultAndOptInHTTPS(t *testing.T) {
-	extract.ResetAdapterPackStateForTests()
-	defer extract.ResetAdapterPackStateForTests()
-
-	pub, priv := deterministicTestKeypair("sync-remote-pack-test-seed")
-	restoreKeys := extract.SetTestAdapterPackKeys([]extract.PackSigningKey{{
-		Kid:                "test-sync-kid",
-		Alg:                "Ed25519",
-		PublicKeyBase64URL: base64.RawURLEncoding.EncodeToString(pub),
-	}})
-	defer restoreKeys()
-
-	rawBase, err := extract.EmbeddedCompiledManifestJSON()
-	if err != nil {
-		t.Fatalf("EmbeddedCompiledManifestJSON: %v", err)
-	}
-	issuedAt := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
-	expiresAt := time.Date(2027, 3, 2, 6, 0, 0, 0, time.UTC)
-	gz, env, stem, err := BuildUnsignedPack(rawBase, BuildOptions{
-		PackVersion:      "2026.12.02.9",
-		PackSeq:          901,
-		GitTag:           "pack-v2026.12.02.9",
-		IssuedAt:         issuedAt,
-		ExpiresAt:        expiresAt,
-		MinEngineVersion: extract.DefaultEngineVersion,
-		MaxDSLVersion:    2,
-	})
-	if err != nil {
-		t.Fatalf("BuildUnsignedPack: %v", err)
-	}
-	if err := SignPackEnvelope(&env, "test-sync-kid", priv); err != nil {
-		t.Fatalf("SignPackEnvelope: %v", err)
-	}
-	sigJSON := []byte(marshalCompactJSON(t, env))
-
-	var httpHits atomic.Int32
-	var srvURL string
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		httpHits.Add(1)
-		switch r.URL.Path {
-		case "/packs/v1/latest.json":
-			ptr := RemotePackPointer{
-				PackSeq:       901,
-				PayloadSHA256: env.PayloadSHA256,
-				PayloadURL:    "https://packs.example.com/packs/v1/" + stem + ".json.gz",
-				SignatureURL:  "https://packs.example.com/packs/v1/" + stem + ".sig.json",
-			}
-			_ = json.NewEncoder(w).Encode(ptr)
-		case "/packs/v1/" + stem + ".json.gz":
-			_, _ = w.Write(gz)
-		case "/packs/v1/" + stem + ".sig.json":
-			_, _ = w.Write(sigJSON)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-	srvURL = srv.Listener.Addr().String()
-
-	tlsCfg := srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
-	client := &http.Client{
-		Transport: &http.Transport{
-			TLSClientConfig: tlsCfg,
-			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-				return (&net.Dialer{}).DialContext(ctx, network, srvURL)
-			},
-		},
-	}
-
-	now := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
-
-	// 1. DARK default (`EDGEFETCH_ENABLE_REMOTE_PACKS` unset or "false"): ZERO HTTP requests!
-	for _, val := range []string{"", "false", "0"} {
-		res := SyncRemoteAdapterPack(context.Background(), "https://packs.example.com/packs/v1/latest.json", client, func(k string) string {
-			if k == "EDGEFETCH_ENABLE_REMOTE_PACKS" {
-				return val
-			}
-			return ""
-		}, now)
-		if res.OK || httpHits.Load() != 0 || extract.ActiveAdapterPackSeq() != 0 {
-			t.Fatalf("DARK VIOLATION for val=%q: hits=%d res=%+v seq=%d", val, httpHits.Load(), res, extract.ActiveAdapterPackSeq())
-		}
-	}
-
-	// 2. Explicit opt-in (`EDGEFETCH_ENABLE_REMOTE_PACKS=true`) fetches, verifies, and activates seq=901!
-	resOptIn := SyncRemoteAdapterPack(context.Background(), "https://packs.example.com/packs/v1/latest.json", client, func(k string) string {
-		if k == "EDGEFETCH_ENABLE_REMOTE_PACKS" {
-			return "true"
-		}
-		return ""
-	}, now)
-	if !resOptIn.OK || resOptIn.Status != "activated" || extract.ActiveAdapterPackSeq() != 901 || httpHits.Load() != 3 {
-		t.Fatalf("expected opt-in sync to activate seq=901 in 3 GETs, got hits=%d res=%+v", httpHits.Load(), resOptIn)
-	}
-
-	// 3. Emergency kill-switch (`EDGEFETCH_DISABLE_REMOTE_PACKS=1`) reverts immediately with 0 extra HTTP requests!
-	resKill := SyncRemoteAdapterPack(context.Background(), "https://packs.example.com/packs/v1/latest.json", client, func(k string) string {
-		switch k {
-		case "EDGEFETCH_ENABLE_REMOTE_PACKS":
-			return "true"
-		case "EDGEFETCH_DISABLE_REMOTE_PACKS":
-			return "1"
-		default:
-			return ""
-		}
-	}, now)
-	if resKill.OK || resKill.Status != "rejected_disabled" || extract.ActiveAdapterPackSeq() != 0 || httpHits.Load() != 3 {
-		t.Fatalf("expected kill-switch to revert to seq=0 with 0 extra GETs, got hits=%d res=%+v", httpHits.Load(), resKill)
 	}
 }

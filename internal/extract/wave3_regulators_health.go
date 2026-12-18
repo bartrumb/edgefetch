@@ -39,26 +39,6 @@ func registerBuiltinHTMLModesWave3RegulatorsHealth() {
 	})
 }
 
-// IsWave3RegulatorsHealthHTMLMode reports whether mode is one of the Category K Part 2 HTML extractors (#289-#300).
-func IsWave3RegulatorsHealthHTMLMode(mode string) bool {
-	switch mode {
-	case "gao_reports_html",
-		"cbo_html",
-		"everycrs_html",
-		"gov_wp_newsroom_html",
-		"gsa_site_scanning_html",
-		"va_facilities_html",
-		"healthcare_gov_html",
-		"cms_price_transparency_html",
-		"medicaid_nadac_html",
-		"usps_docs_html",
-		"sba_dsbs_loans_html":
-		return true
-	default:
-		return false
-	}
-}
-
 // IsWave3RegulatorsHealthJSONMode reports whether mode is one of the Category K Part 2 JSON formatters (#291-#300).
 func IsWave3RegulatorsHealthJSONMode(mode string) bool {
 	switch mode {
@@ -85,57 +65,6 @@ func IsWave3RegulatorsHealthTextMode(mode string) bool {
 	default:
 		return false
 	}
-}
-
-func wave3K2DefaultExtractorID(mode string) string {
-	switch mode {
-	case "gao_reports_html", "gao_rss_xml":
-		return "gao-reports"
-	case "cbo_html", "cbo_rss_xml":
-		return "cbo"
-	case "everycrs_html", "everycrs_csv":
-		return "everycrsreport"
-	case "gov_wp_newsroom_html":
-		return "gov-wordpress-newsrooms"
-	case "gsa_site_scanning_html":
-		return "gsa-site-scanning"
-	case "va_facilities_html":
-		return "va-lighthouse-facilities"
-	case "healthcare_gov_html", "healthcare_marketplace_json":
-		return "healthcare-gov-marketplace"
-	case "cms_price_transparency_html", "cms_hpt_txt", "cms_mrf_json", "cms_mrf_csv":
-		return "cms-price-transparency"
-	case "medicaid_nadac_html", "medicaid_nadac_json":
-		return "medicaid-nadac"
-	case "usps_docs_html":
-		return "usps-addresses"
-	case "carrier_tracking_json":
-		return "carrier-tracking-official"
-	case "sba_dsbs_loans_html", "sba_dkan_json":
-		return "sba-dsbs-loans"
-	default:
-		return ""
-	}
-}
-
-// RunWave3RegulatorsHealthHTMLMode executes a Category K Part 2 HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3RegulatorsHealthHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	if !IsWave3RegulatorsHealthHTMLMode(mode) {
-		return "", false
-	}
-	fn := getExternalHTMLModeLazy(mode)
-	if fn == nil {
-		return "", false
-	}
-	res := sanitizePostFetchResultDeclHTML(fn(rawHTML, baseURL, nil, wave3K2DefaultExtractorID(mode)))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // FormatWave3RegulatorsHealthJSONDoc formats a Category K Part 2 JSON twin payload into DeclarativeFormattedDoc.
@@ -176,19 +105,6 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	return nil, false
 }
 
-// FormatWave3RegulatorsHealthJSONMode formats a Category K Part 2 JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3RegulatorsHealthJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3RegulatorsHealthJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3RegulatorsHealthTextDoc formats a Category K Part 2 text/RSS/CSV payload into DeclarativeFormattedDoc.
 func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3RegulatorsHealthTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave3K2MaxTextBytes {
@@ -225,19 +141,6 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 		return nil, false
 	}
 	return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
-}
-
-// FormatWave3RegulatorsHealthTextMode formats a Category K Part 2 text payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3RegulatorsHealthTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3RegulatorsHealthTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Prefilters & Common Negative Shell Guards ───────────────────────────────────────────────────

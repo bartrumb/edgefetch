@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
 	"strings"
 )
 
@@ -49,19 +48,6 @@ func FormatWave2dJobsJSONDoc(mode string, raw []byte, params map[string]string, 
 	}
 }
 
-// FormatWave2dJobsJSONMode formats a Category S JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2dJobsJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2dJobsJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // wave2dJobsDSLV2HTMLModes maps every Category S US Jobs HTML mode migrated to its adapter's `mode: dsl_v2`
 // htmlRoute (DSL v2 batches 11-12 & batch 42).
 var wave2dJobsDSLV2HTMLModes = map[string]string{
@@ -100,40 +86,4 @@ func Wave2dJobsRunHTML(mode string, rawHTML string, baseURL string, extractorID 
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
-}
-
-// RunWave2dJobsHTMLMode executes a Category S HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave2dJobsHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	res := Wave2dJobsRunHTML(mode, rawHTML, baseURL, wave2dJobsDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-func wave2dJobsDefaultExtractorID(mode string) string {
-	switch mode {
-	case "usajobs_html":
-		return "usajobs"
-	case "midmarket_career_html":
-		return "midmarket-career-portals"
-	case "hourly_smb_ats_html":
-		return "hourly-smb-ats"
-	case "enterprise_ats_full_html":
-		return "enterprise-ats-full"
-	case "tech_job_boards_jsonld_html":
-		return "tech-job-boards-jsonld"
-	case "state_workforce_boards_html":
-		return "state-workforce-boards"
-	default:
-		return ""
-	}
 }

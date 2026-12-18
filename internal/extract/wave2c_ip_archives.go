@@ -2,7 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
 	"strings"
 )
 
@@ -74,24 +73,6 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 func IsWave2cIpArchivesHTMLMode(mode string) bool {
 	_, ok := wave2cIpArchivesDSLV2HTMLModes[mode]
 	return ok
-}
-
-// RunWave2cIpArchivesHTMLMode executes a Group C HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave2cIpArchivesHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	adapterID, ok := wave2cIpArchivesDSLV2HTMLModes[mode]
-	if !ok || strings.TrimSpace(rawHTML) == "" {
-		return "", false
-	}
-	res := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, adapterID)
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 func wave2cIpArchivesRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {

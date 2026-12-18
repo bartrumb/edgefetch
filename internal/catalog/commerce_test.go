@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-
-	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func TestSanitizeCommerceFieldsAndImageURLs(t *testing.T) {
@@ -148,7 +146,7 @@ func TestShopifyNormalizationEnrichmentFeedAndHTML(t *testing.T) {
 		t.Fatalf("unexpected Shopify feed twin: %+v", feed)
 	}
 
-	htmlRes := extract.ApplyAdapterDSLV2HTML("shopify",
+	htmlRes := applyAdapterHTML("shopify",
 		`<html><head><script>Shopify.shop="allbirds.myshopify.com";</script><script type="application/ld+json">{"@type":"Product","name":"Cable <USB-C>","sku":"SKU<1>|A","offers":[{"price":"15.00","priceCurrency":"USD","image":"http://127.0.0.1/bad.png"}]}</script></head><body></body></html>`,
 		"https://www.allbirds.com/products/usb-cable",
 	)
@@ -203,7 +201,7 @@ func TestWooCommerceNormalizationTwinsAndDeclarativeSpec(t *testing.T) {
 		t.Fatalf("unexpected EnrichWooCommerceProductFromStoreAPI: %+v", enrichDoc)
 	}
 
-	wooHTML := extract.ApplyAdapterDSLV2HTML("woocommerce",
+	wooHTML := applyAdapterHTML("woocommerce",
 		`<html><body class="woocommerce-page single-product"><script type="application/ld+json">{"@type":"Product","name":"Woo <USB-C>","sku":"WOO<1>|B","image":"http://localhost/bad.png","offers":{"price":"25.00","priceCurrency":"USD"}}</script></body></html>`,
 		"https://woo.example.com/product/usb-cable/",
 	)

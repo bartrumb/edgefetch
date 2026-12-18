@@ -89,16 +89,15 @@ func TestSnapshotHashingDiffShrinkLeanAndUCP(t *testing.T) {
 		Title:     "Item 5",
 		Variants:  []CatalogVariantRecord{{VariantID: "50", Price: &p10, Currency: &usd, Available: &tr}},
 	}
-	currSnap := []CatalogRecord{rec1Bumped, rec2PriceChanged, rec3, rec5Added} // 4 removed, 5 added, 2 price+avail changed, 1 & 3 unchanged
+	currSnap := []CatalogRecord{rec1Bumped, rec2PriceChanged, rec3, rec5Added} // 4 removed, 5 added, 2 changed, 1 & 3 unchanged
 
-	detailed := ComputeDetailedCatalogSnapshotDiff(prevSnap, currSnap)
-	if detailed.Added != 1 || detailed.Removed != 1 || detailed.Changed != 1 || detailed.PriceChanged != 1 || detailed.AvailabilityChanged != 1 || detailed.Unchanged != 2 || detailed.ShrunkOver50Pct {
-		t.Fatalf("unexpected detailed diff: %+v", detailed)
+	prevBundle := BuildSnapshotHashBundle(prevSnap)
+	diff := ComputeCatalogSnapshotDiff(prevBundle, BuildSnapshotHashBundle(currSnap))
+	if diff.Added != 1 || diff.Removed != 1 || diff.Changed != 1 {
+		t.Fatalf("unexpected snapshot diff: %+v", diff)
 	}
-
-	shrunkDiff := ComputeDetailedCatalogSnapshotDiff(prevSnap, []CatalogRecord{rec1})
-	if !shrunkDiff.ShrunkOver50Pct || shrunkDiff.PreviousProducts != 4 {
-		t.Fatalf("expected >50%% shrink guard to trip on 4 -> 1 drop, got %+v", shrunkDiff)
+	if _, prevCount, shrunk := EvaluateShrinkGuard(len(prevSnap), 1); !shrunk || prevCount != 4 {
+		t.Fatalf("expected >50%% shrink guard to trip on 4 -> 1 drop, got previous=%d shrunk=%v", prevCount, shrunk)
 	}
 
 	ucp := DiscoverUCPEndpointFromRobots("https://shop.example.com", "User-agent: *\nAllow: /\n# /.well-known/ucp\n")

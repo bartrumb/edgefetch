@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
 	"strings"
 )
 
@@ -28,41 +27,10 @@ func IsWave2cEconJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2cEconJSONMode formats a Category K Economy & Statistics JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2cEconJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := wave2cEconFormatJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave2cEconHTMLMode reports whether mode is handled by the Category K Economy & Statistics HTML extractor.
 func IsWave2cEconHTMLMode(mode string) bool {
 	_, ok := wave2cEconDSLV2HTMLModes[mode]
 	return ok
-}
-
-// RunWave2cEconHTMLMode executes a Category K HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave2cEconHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	adapterID := wave2cEconDSLV2HTMLModes[mode]
-	res := wave2cEconRunHTMLResult(mode, rawHTML, baseURL, adapterID)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {

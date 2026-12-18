@@ -421,10 +421,6 @@ func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, 
 	return "", false
 }
 
-func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
-	return readHTMLSourceWithEmit(input, spec, EmitSpec{}, opts, vc)
-}
-
 func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
 	var hs HTMLSourceSpec
 	if spec != nil {

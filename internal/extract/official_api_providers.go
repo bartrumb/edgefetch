@@ -45,11 +45,6 @@ func DataGovAdapterIDs() []string {
 	return out
 }
 
-// IsDataGovAdapterID reports whether id is a registered api.data.gov adapter ID.
-func IsDataGovAdapterID(id string) bool {
-	return dataGovAdapterIDSet[strings.TrimSpace(strings.ToLower(id))]
-}
-
 var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 	"api-data-gov": {
 		Provider:         "api-data-gov",

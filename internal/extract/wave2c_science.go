@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
 	"strings"
 )
 
@@ -72,19 +71,6 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 	}
 }
 
-// FormatWave2cScienceJSONMode formats a Group B JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2cScienceJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2cScienceJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave2cScienceTextMode reports whether mode is handled by the Group B text formatter (e.g. usgs_water_rdb).
 func IsWave2cScienceTextMode(mode string) bool {
 	return mode == "usgs_water_rdb"
@@ -116,23 +102,6 @@ var wave2cScienceDSLV2HTMLModes = map[string]string{
 func IsWave2cScienceHTMLMode(mode string) bool {
 	_, ok := wave2cScienceDSLV2HTMLModes[mode]
 	return ok
-}
-
-// RunWave2cScienceHTMLMode executes a Group B HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave2cScienceHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	res := wave2cScienceRunHTMLResult(mode, rawHTML, baseURL, wave2cScienceDSLV2HTMLModes[mode])
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 func wave2cScienceRunHTMLResult(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {

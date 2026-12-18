@@ -3564,21 +3564,6 @@ func (r *Renderer) finishActionNavigationIfStarted(
 	return nil
 }
 
-func (r *Renderer) runAction(
-	ctx context.Context,
-	cdp *cdpConn,
-	sess *retainedSession,
-	events <-chan cdpEvent,
-	act InteractAction,
-	actionScreenshots *[]string,
-	actionScrapes *[]ActionScrapeSnapshot,
-	jsReturns *[]ActionJSReturn,
-	pdfBase64 *string,
-) error {
-	_, err := r.runActionStep(ctx, cdp, sess, events, 0, act, actionScreenshots, actionScrapes, jsReturns, pdfBase64)
-	return err
-}
-
 func (r *Renderer) runActionStep(
 	ctx context.Context,
 	cdp *cdpConn,
@@ -5002,10 +4987,6 @@ func evalBool(ctx context.Context, cdp *cdpConn, sessionID, expr string) (bool, 
 		return false, err
 	}
 	return res.Result.Value, nil
-}
-
-func buildChromiumLaunchArgs(proxyAddr, userDir string) []string {
-	return buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir, true)
 }
 
 func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bool) []string {

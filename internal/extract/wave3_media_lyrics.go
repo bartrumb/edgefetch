@@ -2,7 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
 )
 
 const (
@@ -12,11 +11,6 @@ const (
 
 // registerBuiltinHTMLModesWave3MediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3MediaLyrics() {
-	registerWave3MediaLyricsHTMLModes()
-}
-
-// RegisterWave3MediaLyricsHTMLModes registers all Category R Media & Entertainment / Lyrics HTML modes lazily.
-func RegisterWave3MediaLyricsHTMLModes() {
 	registerWave3MediaLyricsHTMLModes()
 }
 
@@ -37,25 +31,6 @@ func registerWave3MediaLyricsHTMLModes() {
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3MediaLyricsRunHTML(m, rawHTML, baseURL, extractorID)
 		})
-	}
-}
-
-// IsWave3MediaLyricsHTMLMode reports whether mode is one of the Category R HTML modes (#375-#386).
-func IsWave3MediaLyricsHTMLMode(mode string) bool {
-	switch mode {
-	case "tmdb_html",
-		"imdb_datasets_html",
-		"musicbrainz_html",
-		"discogs_html",
-		"podcast_index_html",
-		"spotify_html",
-		"setlist_lastfm_html",
-		"igdb_html",
-		"bandcamp_html",
-		"genius_lyrics_html":
-		return true
-	default:
-		return false
 	}
 }
 
@@ -194,19 +169,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		return formatAdapterDSLV2CompanionJSON("podcast-index", trimmed, origURL)
 	}
 	return nil, false
-}
-
-// FormatWave3MediaLyricsJSONMode formats a Category R JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3MediaLyricsJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3MediaLyricsJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // FormatWave3MediaLyricsTextDoc formats a Category R text twin payload (`imdb_datasets_tsv`).

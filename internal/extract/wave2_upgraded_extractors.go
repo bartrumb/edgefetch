@@ -1,9 +1,5 @@
 package extract
 
-import (
-	"encoding/json"
-)
-
 const (
 	wave2UpgradedMaxJSONBytes = maxSiteJSONBytes
 )
@@ -33,19 +29,6 @@ func FormatWave2UpgradedJSONDoc(mode string, raw []byte, params map[string]strin
 		return formatAdapterDSLV2CompanionJSONParams("finra-brokercheck", raw, origURL, params)
 	}
 	return nil, false
-}
-
-// FormatWave2UpgradedJSONMode formats a JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2UpgradedJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2UpgradedJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Shared Negative-Shell & Normalization Helpers ────────────────────────────────────────────────

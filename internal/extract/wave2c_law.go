@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
 	"strings"
 )
 
@@ -39,22 +38,6 @@ func IsWave2cLawHTMLMode(mode string) bool {
 	return ok
 }
 
-// FormatWave2cLawJSONMode formats a raw JSON twin payload for Category I Federal Law & Courts adapters.
-func FormatWave2cLawJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	if !IsWave2cLawJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cLawMaxJSONBytes {
-		return "", false
-	}
-	doc, docOK := wave2cLawFormatSharedSpecDSL(mode, raw, origURL)
-	if !docOK || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 func wave2cLawFormatSharedSpecDSL(mode string, raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
 	adapterID, okID := wave2cLawSharedSpecAdapterIDs[mode]
 	if !okID {
@@ -65,24 +48,6 @@ func wave2cLawFormatSharedSpecDSL(mode string, raw []byte, origURL string) (*Dec
 		return nil, false
 	}
 	return doc, true
-}
-
-// RunWave2cLawHTMLMode runs a post-fetch HTML extractor for Category I Federal Law & Courts adapters.
-func RunWave2cLawHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	adapterID, ok := wave2cLawDSLV2HTMLModes[mode]
-	if !ok || strings.TrimSpace(rawHTML) == "" {
-		return "", false
-	}
-	res := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, adapterID)
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 func wave2cLawRunHTMLCtx(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {

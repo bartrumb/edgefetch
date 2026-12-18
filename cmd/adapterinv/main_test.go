@@ -251,7 +251,7 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		// A mode must resolve past the root twin dispatchers to its own formatter. A family branch that also holds a
 		// nested special case for a migrated sibling mode once made every wave2c law mode resolve to
 		// formatJSONBytesTwin (so READMEs linked declarative.go and the classifier saw the whole dispatcher).
-		if ep.Function == "(DeclarativeTwinMatch).formatJSONBytesTwin" || ep.Function == "(DeclarativeTwinMatch).formatTextTwin" {
+		if ep.Function == "(DeclarativeTwinMatch).formatJSONBytesTwin" || ep.Function == "(DeclarativeTwinMatch).formatTextTwinWithExt" {
 			t.Fatalf("entry point %s resolved to the root dispatcher %s", ep.ID, ep.Function)
 		}
 	}

@@ -25,11 +25,6 @@ func registerBuiltinHTMLModesWave3DevInfra() {
 	registerWave3DevInfraHTMLModes()
 }
 
-// RegisterWave3DevInfraHTMLModes registers all Category N Developer Infrastructure HTML modes lazily.
-func RegisterWave3DevInfraHTMLModes() {
-	registerWave3DevInfraHTMLModes()
-}
-
 func registerWave3DevInfraHTMLModes() {
 	for _, mode := range []string{
 		"bitbucket_html",
@@ -184,19 +179,6 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	return nil, false
 }
 
-// FormatWave3DevInfraJSONMode formats a Category N JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3DevInfraJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := formatWave3DevInfraJSON(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3DevInfraTextDoc formats a Category N text/streaming twin payload (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`).
 func FormatWave3DevInfraTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return formatWave3DevInfraText(mode, rawBody, params, origURL)
@@ -227,19 +209,6 @@ func formatWave3DevInfraText(mode, rawBody string, _ map[string]string, origURL 
 		return nil, false
 	}
 	return waveCommonFinalizeDoc(doc, wave3DevFinalizeOpts), true
-}
-
-// FormatWave3DevInfraTextMode formats a Category N text/streaming payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3DevInfraTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := formatWave3DevInfraText(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
@@ -531,17 +500,6 @@ func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 }
 
 // ── #339 Web Compatibility Data (webstatus.dev, MDN BCD, CanIUse JSON, web-features, caniuse HTML) ─
-
-// Wave3DevFormatWebCompatText streams a bounded/truncated web-features/data.json prefix
-// (or complete web-compat JSON payload) using json.NewDecoder, extracting top-level metadata
-// and up to 25 feature entries without unmarshaling the full multi-megabyte JSON document.
-func Wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	doc, ok := wave3DevFormatWebCompatText(rawBody, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3DevFinalizeOpts), true
-}
 
 func wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\xEF\xBB\xBF"))

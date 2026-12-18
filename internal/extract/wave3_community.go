@@ -2,9 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
-	"net/url"
-	"strings"
 )
 
 const (
@@ -26,12 +23,6 @@ func registerBuiltinHTMLModesWave3Community() {
 	registerDSLV2DispatchHTMLModes(wave3CommunityDSLV2HTMLModes)
 }
 
-// IsWave3CommunityHTMLMode reports whether mode is handled by Category E Community HTML extractors (#243-#250).
-func IsWave3CommunityHTMLMode(mode string) bool {
-	_, ok := wave3CommunityDSLV2HTMLModes[mode]
-	return ok
-}
-
 // IsWave3CommunityJSONMode reports whether mode is handled by Category E Community JSON formatters (#245-#250).
 func IsWave3CommunityJSONMode(mode string) bool {
 	switch mode {
@@ -43,34 +34,6 @@ func IsWave3CommunityJSONMode(mode string) bool {
 	default:
 		return false
 	}
-}
-
-// Wave3CommunityRunHTML executes a Category E Community HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave3CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave3CommunityDSLV2HTMLModes[mode]
-	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	if len(rawHTML) > wave3CommMaxHTMLBytes {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3CommMaxHTMLBytes)
-	}
-	trimmed := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmed == "" || trimmed[0] == '{' || trimmed[0] == '[' {
-		return nil
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = adapterID
-	}
-	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, trimmedBase, nil, extractorID)
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
 }
 
 // FormatWave3CommunityJSONDoc formats a Category E Community JSON twin payload into DeclarativeFormattedDoc.
@@ -99,17 +62,4 @@ func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]stri
 		return formatAdapterDSLV2CompanionJSONParams("bikereg-usacycling", payload, origURL, params)
 	}
 	return nil, false
-}
-
-// FormatWave3CommunityJSONMode formats a Category E Community JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3CommunityJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3CommunityJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }

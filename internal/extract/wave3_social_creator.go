@@ -18,11 +18,6 @@ func registerBuiltinHTMLModesWave3SocialCreator() {
 	registerWave3SocialCreatorHTMLModes()
 }
 
-// RegisterWave3SocialCreatorHTMLModes registers all Category T Open Social & Creator HTML modes lazily.
-func RegisterWave3SocialCreatorHTMLModes() {
-	registerWave3SocialCreatorHTMLModes()
-}
-
 func registerWave3SocialCreatorHTMLModes() {
 	for _, mode := range []string{
 		"threads_html",
@@ -34,19 +29,6 @@ func registerWave3SocialCreatorHTMLModes() {
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3SocialCreatorRunHTML(m, rawHTML, baseURL, extractorID)
 		})
-	}
-}
-
-// IsWave3SocialCreatorHTMLMode reports whether mode is one of the 7 Category T HTML modes (#394-#400).
-func IsWave3SocialCreatorHTMLMode(mode string) bool {
-	switch mode {
-	case "threads_html",
-		"farcaster_html",
-		"product_hunt_html",
-		"patreon_public_html":
-		return true
-	default:
-		return false
 	}
 }
 
@@ -131,19 +113,6 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 		return formatAdapterDSLV2CompanionJSON("nostr-relays", trimmed, origURL)
 	}
 	return nil, false
-}
-
-// FormatWave3SocialCreatorJSONMode formats a Category T JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3SocialCreatorJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3SocialCreatorJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────

@@ -184,20 +184,6 @@ func TestWave3CyclingComponentsModeRegistrationAndIFixitJSON(t *testing.T) {
 }
 
 func TestWave3CyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
-	// 1. Strict ISO 5775 ETRTO validation unit checks
-	validETRTOTests := []string{"23-622", "28-622", "40-622", "63-622", "58-584", "63-584", "57-559", "61-406", "37-349", "42-635"}
-	for _, tc := range validETRTOTests {
-		if norm, ok := IsValidISO5775ETRTO(tc); !ok || norm != tc {
-			t.Fatalf("expected valid ISO 5775 ETRTO %q, got ok=%v norm=%q", tc, ok, norm)
-		}
-	}
-	invalidETRTOTests := []string{"25-145", "96-160", "40-700", "45-700", "11-654", "17-622", "131-622", "19-999", "60-600"}
-	for _, tc := range invalidETRTOTests {
-		if norm, ok := IsValidISO5775ETRTO(tc); ok {
-			t.Fatalf("expected invalid ETRTO %q to be rejected, got %q", tc, norm)
-		}
-	}
-
 	// 2. #346 Teravail data-row ("700 x 40-700") & Maxxis false-positive ETRTO rejection
 	teravailHTML := `<!doctype html><html><head><title>Cannonball Gen 2 Tire | Teravail</title><script type="application/ld+json">{"@type":"Product","name":"Cannonball","sku":"TR7040","gtin":"1234567","gtin12":"708752291100","offers":{"price":"65.00","priceCurrency":"USD"}}</script></head><body><main><h1>Cannonball Gen 2</h1><div data-row="Black-Tan / Light &amp; Supple / 700 x 40-700">60 TPI / Light &amp; Supple / Tubeless Ready</div><p>Valid ETRTO 42-622, non-ETRTO SKU 25-145.</p></main></body></html>`
 	tRes := Wave3CyclingComponentsRunHTML("bicycle_tire_specs_html", teravailHTML, "https://www.teravail.com/products/cannonball-gen-2-tire", "bicycle-tire-specs")

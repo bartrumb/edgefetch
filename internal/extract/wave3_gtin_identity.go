@@ -2,7 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
 	"strings"
 )
 
@@ -13,11 +12,6 @@ const (
 
 // registerBuiltinHTMLModesWave3GtinIdentity registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3GtinIdentity() {
-	registerWave3GTINIdentityHTMLModes()
-}
-
-// RegisterWave3GTINIdentityHTMLModes registers all Category Q Product Identity & Data Pools HTML modes lazily.
-func RegisterWave3GTINIdentityHTMLModes() {
 	registerWave3GTINIdentityHTMLModes()
 }
 
@@ -35,11 +29,6 @@ var wave3GTINDSLV2HTMLModes = map[string]string{
 
 func registerWave3GTINIdentityHTMLModes() {
 	registerDSLV2DispatchHTMLModes(wave3GTINDSLV2HTMLModes)
-}
-
-// IsWave3GTINIdentityHTMLMode reports whether mode is one of the Category Q HTML modes (#368-#374 + fcc-id).
-func IsWave3GTINIdentityHTMLMode(mode string) bool {
-	return wave3GTINDSLV2HTMLModes[mode] != ""
 }
 
 // IsWave3GTINIdentityJSONMode reports whether mode is one of the Category Q JSON formatters.
@@ -60,17 +49,6 @@ func IsWave3GTINIdentityJSONMode(mode string) bool {
 // IsWave3GTINIdentityTextMode reports whether mode is one of the Category Q text formatters.
 func IsWave3GTINIdentityTextMode(mode string) bool {
 	return mode == "opengtindb_text"
-}
-
-// Wave3GTINIdentityRunHTML executes a Category Q HTML extractor and returns DeclarativePostFetchResult.
-func Wave3GTINIdentityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if id := wave3GTINDSLV2HTMLModes[mode]; id != "" {
-		if extractorID == "" {
-			extractorID = id
-		}
-		return dispatchLegacyHTMLModeToDSLV2(id, rawHTML, baseURL, nil, extractorID)
-	}
-	return nil
 }
 
 // FormatWave3GTINIdentityJSONDoc formats a Category Q JSON twin payload into DeclarativeFormattedDoc.
@@ -111,19 +89,6 @@ func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]s
 	return nil, false
 }
 
-// FormatWave3GTINIdentityJSONMode formats a Category Q JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3GTINIdentityJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3GTINIdentityJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // FormatWave3GTINIdentityTextDoc formats a Category Q text twin payload (`opengtindb_text`) into DeclarativeFormattedDoc.
 func FormatWave3GTINIdentityTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3GTINIdentityTextMode(mode) || len(rawBody) == 0 {
@@ -132,19 +97,6 @@ func FormatWave3GTINIdentityTextDoc(mode, rawBody string, params map[string]stri
 	// Migrated to the open-product-wikidata-gtin adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode
 	// name stays so packs and manifests that still say `uses: legacy/opengtindb_text` validate.
 	return formatAdapterDSLV2CompanionText("open-product-wikidata-gtin", "", rawBody, origURL)
-}
-
-// FormatWave3GTINIdentityTextMode formats a Category Q text payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3GTINIdentityTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3GTINIdentityTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Prefilters & Negative Shell Hygiene ──────────────────────────────────────────────────────────

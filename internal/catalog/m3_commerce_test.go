@@ -3,8 +3,6 @@ package catalog
 import (
 	"strings"
 	"testing"
-
-	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func TestM3ShopifyCollectionAndSKUColumn(t *testing.T) {
@@ -316,7 +314,7 @@ func TestM3SFCCDemandwareStructuralAndFailOpen(t *testing.T) {
 	}
 
 	// HTML fail-open when Product-Variation returns 403/404.
-	htmlRes := extract.ApplyAdapterDSLV2HTML("sfcc-demandware", sfccHTML, "https://arbitrary-store.example/p/fx-3")
+	htmlRes := applyAdapterHTML("sfcc-demandware", sfccHTML, "https://arbitrary-store.example/p/fx-3")
 	if htmlRes == nil || !strings.Contains(htmlRes.Markdown, "568") {
 		t.Fatalf("expected SFCC HTML fallback with geometry table, got %+v", htmlRes)
 	}
@@ -450,7 +448,7 @@ func TestM3MarkdownLinkInjectionPrevention(t *testing.T) {
 		t.Fatalf("Squarespace JSON link injection not neutralized: %+v", sqDoc)
 	}
 	sqHTML := `<html><head><script>Static.SQUARESPACE_CONTEXT={"productType":1};</script></head><body><div class="ProductList-item"><a href="/p/a)[xss](https://evil.com)"><span class="ProductList-title">Card</span></a><span class="product-price">$10.00</span></div></body></html>`
-	sqHTMLRes := extract.ApplyAdapterDSLV2HTML("squarespace-commerce", sqHTML, "https://sq.example/shop")
+	sqHTMLRes := applyAdapterHTML("squarespace-commerce", sqHTML, "https://sq.example/shop")
 	if sqHTMLRes == nil || strings.Contains(sqHTMLRes.Markdown, "](https://evil.com)") || !strings.Contains(sqHTMLRes.Markdown, "%29%5Bxss%5D%28") {
 		t.Fatalf("Squarespace HTML link injection not neutralized: %+v", sqHTMLRes)
 	}

@@ -246,9 +246,6 @@ var eachConflictKeyNames = []string{
 	"subField", "subFieldsJoin", "domObjectScalar", "preferWhere", "firstNonMatchingKey", "nestedSubValues",
 }
 
-// EachConflictKeys exposes eachConflictKeyNames for the compiler-agreement test.
-func EachConflictKeys() []string { return append([]string(nil), eachConflictKeyNames...) }
-
 // eachRawStepOps are first steps that consume the raw selected value instead of the var string.
 var eachRawStepOps = []string{"parseJson", "count", "sum", "path"}
 
@@ -257,12 +254,6 @@ var eachPageScopedKeyNames = []string{
 	"embeddedPaths", "jsonLdPaths", "allMetaKey", "metaKeys", "cssText", "cssAttr", "cssAllText",
 	"cssHtmlToMd", "mainContentMd", "regexExtract", "queryParams", "urlPathSegment", "tocHeading",
 }
-
-// EachValueFormats, EachRawStepOps and EachPageScopedKeys expose the rule lists so the
-// compiler-agreement test can compare them with the hub schema generator.
-func EachValueFormats() []string   { return append([]string(nil), eachValueFormats...) }
-func EachRawStepOps() []string     { return append([]string(nil), eachRawStepOps...) }
-func EachPageScopedKeys() []string { return append([]string(nil), eachPageScopedKeyNames...) }
 
 func eachFormatSelectsValue(format string) bool { return containsString(eachValueFormats, format) }
 

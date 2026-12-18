@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 )
@@ -83,83 +82,6 @@ func IsWave3SecurityIntelTextMode(mode string) bool {
 	}
 }
 
-func wave3SecDefaultExtractorID(mode string) string {
-	switch mode {
-	case "cisa_kev_html", "cisa_kev_json", "cisa_kev_csv":
-		return "cisa-kev"
-	case "first_epss_json":
-		return "first-epss"
-	case "mitre_attack_html", "mitre_attack_stix_bundle":
-		return "mitre-attack"
-	case "mitre_cwe_capec_html", "mitre_cwe_json":
-		return "mitre-cwe-capec"
-	case "cve_org_html", "cve_org_json":
-		return "cve-org"
-	case "cisa_advisories_html", "cisa_advisories_rss":
-		return "cisa-advisories-ics"
-	case "vendor_csaf_json":
-		return "vendor-csaf"
-	case "security_txt_text":
-		return "security-txt"
-	case "exploit_db_html", "exploit_db_csv", "exploit_db_rss":
-		return "exploit-db"
-	case "cert_transparency_html", "cert_transparency_json":
-		return "certificate-transparency"
-	case "rdap_bootstrap_json", "rdap_json":
-		return "rdap"
-	case "bgp_he_html":
-		return "bgp-asn"
-	default:
-		return ""
-	}
-}
-
-// Wave3SecurityIntelRunHTML executes a Category M HTML extractor via its pure-data dslV2 htmlRoute.
-func Wave3SecurityIntelRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	adapterID, ok := wave3SecurityIntelDSLV2HTMLModes[mode]
-	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	if mode == "bgp_he_html" {
-		if len(rawHTML) > wave3SecBGPHEMaxBytes {
-			rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3SecBGPHEMaxBytes)
-		}
-	} else if len(rawHTML) > wave3SecMaxHTMLBytes {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3SecMaxHTMLBytes)
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = adapterID
-	}
-	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, trimmedBase, nil, extractorID)
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
-}
-
-// RunWave3SecurityIntelHTMLMode executes a Category M HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3SecurityIntelHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3SecurityIntelRunHTML(mode, rawHTML, baseURL, wave3SecDefaultExtractorID(mode))
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 func formatWave3SecurityIntelJSON(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return FormatWave3SecurityIntelJSONDoc(mode, raw, params, origURL)
 }
@@ -208,19 +130,6 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 	return nil, false
 }
 
-// FormatWave3SecurityIntelJSONMode formats a Category M JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3SecurityIntelJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3SecurityIntelJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 func formatWave3SecurityIntelText(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return FormatWave3SecurityIntelTextDoc(mode, rawBody, params, origURL)
 }
@@ -261,19 +170,6 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 		return nil, false
 	}
 	return waveCommonFinalizeDoc(doc, wave3SecFinalizeOpts), true
-}
-
-// FormatWave3SecurityIntelTextMode formats a Category M text payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3SecurityIntelTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3SecurityIntelTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 func wave3SecIntPtr(n int) *int    { return &n }

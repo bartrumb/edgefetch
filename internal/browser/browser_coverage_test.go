@@ -333,8 +333,7 @@ func TestCDPErrorPathsTimeoutsAndSubscribers(t *testing.T) {
 }
 
 func TestProcUnixGuardsAndProxyEdgeCases(t *testing.T) {
-	// proc_unix.go nil/empty guards.
-	configureBrowserProcGroup(nil)
+	// Nil and empty guards.
 	killBrowserProcessGroup(nil)
 	killBrowserProcessGroup(&exec.Cmd{})
 

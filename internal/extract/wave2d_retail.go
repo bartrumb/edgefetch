@@ -1,8 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
-	"net/url"
 	"strings"
 )
 
@@ -67,19 +65,6 @@ func FormatWave2dRetailJSONDoc(mode string, raw []byte, params map[string]string
 	}
 }
 
-// FormatWave2dRetailJSONMode formats a Category P JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2dRetailJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2dRetailJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave2dRetailTextMode reports whether mode is handled by Wave 2D Category P XML/Atom feed formatters (#143).
 func IsWave2dRetailTextMode(mode string) bool {
 	return mode == "google_shopping_feed_xml"
@@ -95,19 +80,6 @@ func FormatWave2dRetailTextDoc(mode string, rawBody string, params map[string]st
 	}
 	// DSL v2 batch 32: commerce-social/google-shopping-feed is 100% pure-data dslV2 (P12 XML tree).
 	return formatAdapterDSLV2CompanionText("google-shopping-feed", "", rawBody, origURL)
-}
-
-// FormatWave2dRetailTextMode formats a Category P XML/Atom feed payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2dRetailTextMode(mode string, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2dRetailTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // IsWave2dRetailHTMLMode reports whether mode is handled by Wave 2D Category P HTML extractors (#137, #139-142).
@@ -138,61 +110,4 @@ func Wave2dRetailRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractor
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
-}
-
-// RunWave2dRetailHTMLMode executes a Category P HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave2dRetailHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	if !IsWave2dRetailHTMLMode(mode) || strings.TrimSpace(rawHTML) == "" {
-		return "", false
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return "", false
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
-	decodedParts := make([]string, len(rawParts))
-	for i, rp := range rawParts {
-		if dec, dErr := url.PathUnescape(rp); dErr == nil {
-			decodedParts[i] = dec
-		} else {
-			decodedParts[i] = rp
-		}
-	}
-	ctx := &htmlExtractContextDeclHTML{
-		u:       u,
-		baseURL: trimmedBase,
-		host:    host,
-		path:    u.Path,
-		parts:   decodedParts,
-		rawHTML: rawHTML,
-	}
-	res := Wave2dRetailRunHTML(mode, ctx, wave2dRetailDefaultExtractorID(mode))
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-func wave2dRetailDefaultExtractorID(mode string) string {
-	switch mode {
-	case "home_depot_lowes_html":
-		return "home-depot-lowes"
-	case "electronics_retail_specs_html":
-		return "electronics-retail-specs"
-	case "home_goods_jsonld_html":
-		return "home-goods-jsonld"
-	case "auto_parts_fitment_html":
-		return "auto-parts-fitment"
-	case "hardware_farm_specs_html":
-		return "hardware-farm-specs"
-	default:
-		return ""
-	}
 }

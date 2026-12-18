@@ -53,7 +53,7 @@ func TestSmartEtailingHTMLAndNegativeGuard(t *testing.T) {
 	}
 
 	// Non-SmartEtailing page must be refused by the smartetailing route.
-	if neg := extract.ApplyAdapterDSLV2HTML("smartetailing", "<html><body><h1>Hello</h1><p>Not a bike shop.</p></body></html>", "https://generic-blog.example.com/post"); neg != nil {
+	if neg := applyAdapterHTML("smartetailing", "<html><body><h1>Hello</h1><p>Not a bike shop.</p></body></html>", "https://generic-blog.example.com/post"); neg != nil {
 		t.Fatalf("expected non-SmartEtailing HTML to return nil, got %+v", neg)
 	}
 }
@@ -65,12 +65,12 @@ func TestWave2aCommerceHTMLFalsePositiveGuards(t *testing.T) {
 	if win32Doc.ExtractorID == "hcl-websphere-commerce" || !strings.Contains(win32Doc.Markdown, "WC_NO_BEST_FIT_CHARS") {
 		t.Fatalf("hcl_wcs_html falsely matched Win32 WC_NO_BEST_FIT_CHARS: %+v", win32Doc)
 	}
-	if direct := extract.ApplyAdapterDSLV2HTML("hcl-websphere-commerce", win32HTML, "https://devdocs.example.com/win32/wc"); direct != nil {
+	if direct := applyAdapterHTML("hcl-websphere-commerce", win32HTML, "https://devdocs.example.com/win32/wc"); direct != nil {
 		t.Fatalf("expected the hcl-websphere-commerce route to give nil for WC_NO_BEST_FIT_CHARS, got %+v", direct)
 	}
 
 	wooTextHTML := `<!doctype html><html><body><main><h1>WooCommerce Hooks</h1><p>Customize <code>WC_Cart</code> and <code>wc_add_to_cart_params</code> filters cleanly.</p></main></body></html>`
-	if direct := extract.ApplyAdapterDSLV2HTML("hcl-websphere-commerce", wooTextHTML, "https://wpblog.example.com/wc-hooks"); direct != nil {
+	if direct := applyAdapterHTML("hcl-websphere-commerce", wooTextHTML, "https://wpblog.example.com/wc-hooks"); direct != nil {
 		t.Fatalf("expected the hcl-websphere-commerce route to give nil for WC_Cart/wc_add_to_cart_params, got %+v", direct)
 	}
 
@@ -83,7 +83,7 @@ func TestWave2aCommerceHTMLFalsePositiveGuards(t *testing.T) {
 
 	// Positive HCL WCS HTML with /wcsstore/ + Product JSON-LD should still extract cleanly
 	hclProdHTML := `<!doctype html><html><head><link rel="stylesheet" href="/wcsstore/Aurora/css/store.css"><script type="application/ld+json">{"@type":"Product","name":"WCS Hydraulic Jack","sku":"WCS-4004","offers":{"@type":"Offer","price":"219.99","priceCurrency":"USD"}}</script></head><body><h1>WCS Hydraulic Jack</h1></body></html>`
-	hclPos := extract.ApplyAdapterDSLV2HTML("hcl-websphere-commerce", hclProdHTML, "https://shop.example.com/wcs-jack")
+	hclPos := applyAdapterHTML("hcl-websphere-commerce", hclProdHTML, "https://shop.example.com/wcs-jack")
 	if hclPos == nil || hclPos.ExtractorID != "hcl-websphere-commerce" || len(hclPos.Records) != 1 {
 		t.Fatalf("expected positive hcl_wcs_html extraction, got %+v", hclPos)
 	}
@@ -111,7 +111,7 @@ func TestWave2aCommerceHTMLFalsePositiveGuards(t *testing.T) {
 
 	// 5. smartetailing_html: /about page with header .seDealerInfo and <article> prose must NOT wipe prose
 	seAboutHTML := `<!doctype html><html><body><header><div class="seDealerInfo">Metro Bike Works — 456 Oak Ave</div></header><main><article><h1>About Our Bike Shop</h1><p>We have been serving Front Range cyclists since 1998 with full suspension service.</p></article></main></body></html>`
-	if direct := extract.ApplyAdapterDSLV2HTML("smartetailing", seAboutHTML, "https://ibd-shop.example.com/about"); direct != nil {
+	if direct := applyAdapterHTML("smartetailing", seAboutHTML, "https://ibd-shop.example.com/about"); direct != nil {
 		t.Fatalf("expected the smartetailing route to give nil on /about page with header .seDealerInfo, got %+v", direct)
 	}
 	seAboutDoc := extract.ExtractHTMLDocumentFull(seAboutHTML, extract.FullExtractOptions{BaseURL: "https://ibd-shop.example.com/about", OnlyMainContent: true})
@@ -185,7 +185,7 @@ func TestWave2aCommerceRules1_4_5_6(t *testing.T) {
 		<link rel="stylesheet" href="https://sefiles.net/merchant/822/css/site.css">
 		<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Precaliber 16","Brand":{"@type":"Brand","name":"Trek"},"sku":"556127-1","gtin12":"601479130405","offers":{"@type":"Offer","price":"319.99","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script>
 	</head><body><h1>Precaliber 16</h1></body></html>`
-	seDoc := extract.ApplyAdapterDSLV2HTML("smartetailing", seHTML, "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm")
+	seDoc := applyAdapterHTML("smartetailing", seHTML, "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm")
 	if seDoc == nil || seDoc.Title != "Precaliber 16" || !strings.Contains(seDoc.Markdown, "Trek") || !strings.Contains(seDoc.Markdown, "601479130405") {
 		t.Fatalf("SmartEtailing modern CDN extraction failed: doc=%+v", seDoc)
 	}

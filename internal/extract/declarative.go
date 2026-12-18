@@ -2342,102 +2342,6 @@ func loadRegistry() *declarativeRegistry {
 	return base
 }
 
-func loadRegistryFromFS(fsys fs.ReadDirFS) (*declarativeRegistry, error) {
-	reg := &declarativeRegistry{
-		byHost: make(map[string][]*DeclarativeAdapterManifest),
-	}
-	entries, err := fsys.ReadDir("manifests")
-	if err != nil {
-		return reg, err
-	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	var initErr error
-	var parsedManifests []DeclarativeAdapterManifest
-	seenIDs := make(map[string]bool)
-	twinOwners := make(map[string]string)
-	for _, ent := range entries {
-		if ent.IsDir() {
-			continue
-		}
-		nameLower := strings.ToLower(ent.Name())
-		if nameLower == "compiled.json" {
-			continue
-		}
-		isYAML := strings.HasSuffix(nameLower, ".yaml") || strings.HasSuffix(nameLower, ".yml")
-		isJSON := strings.HasSuffix(nameLower, ".json")
-		if !isYAML && !isJSON {
-			continue
-		}
-		raw, rErr := fs.ReadFile(fsys, "manifests/"+ent.Name())
-		if rErr != nil {
-			initErr = rErr
-			continue
-		}
-		var m *DeclarativeAdapterManifest
-		var pErr error
-		if isYAML {
-			m, pErr = ParseDeclarativeYAMLManifest(raw)
-		} else {
-			m, pErr = ParseDeclarativeManifest(raw)
-		}
-		if pErr != nil {
-			initErr = fmt.Errorf("%s: %w", ent.Name(), pErr)
-			continue
-		}
-		parsedManifests = append(parsedManifests, *m)
-	}
-	if catEntries, errA := fsys.ReadDir("adapters"); errA == nil {
-		sort.Slice(catEntries, func(i, j int) bool { return catEntries[i].Name() < catEntries[j].Name() })
-		hasAdapted := false
-		for _, ce := range catEntries {
-			if !ce.IsDir() || ce.Name() == "all" {
-				continue
-			}
-			idEntries, rErr := fsys.ReadDir("adapters/" + ce.Name())
-			if rErr != nil {
-				initErr = rErr
-				continue
-			}
-			sort.Slice(idEntries, func(i, j int) bool { return idEntries[i].Name() < idEntries[j].Name() })
-			for _, ie := range idEntries {
-				if !ie.IsDir() {
-					continue
-				}
-				rel := "adapters/" + ce.Name() + "/" + ie.Name() + "/adapter.yaml"
-				raw, fErr := fs.ReadFile(fsys, rel)
-				if fErr != nil {
-					continue
-				}
-				m, pErr := ParseDeclarativeYAMLManifest(raw)
-				if pErr != nil {
-					initErr = fmt.Errorf("%s: %w", rel, pErr)
-					continue
-				}
-				parsedManifests = append(parsedManifests, *m)
-				hasAdapted = true
-			}
-		}
-		if hasAdapted {
-			sort.Slice(parsedManifests, func(i, j int) bool {
-				return parsedManifests[i].ID+".yaml" < parsedManifests[j].ID+".yaml"
-			})
-		}
-	}
-	if initErr == nil {
-		if vErr := ValidateDeclarativeManifests(parsedManifests); vErr != nil {
-			return reg, vErr
-		}
-	}
-	for i := range parsedManifests {
-		mCopy := parsedManifests[i]
-		if regErr := registerManifestInRegistry(reg, &mCopy, seenIDs, twinOwners); regErr != nil {
-			initErr = regErr
-			continue
-		}
-	}
-	return reg, initErr
-}
-
 // ListDeclarativeAdapters returns metadata summaries for all embedded declarative site adapters.
 func ListDeclarativeAdapters() []DeclarativeAdapterSummary {
 	reg := loadRegistry()
@@ -5472,7 +5376,7 @@ func sanitizeDeclarativeFormattedDocGo(doc *DeclarativeFormattedDoc) (*Declarati
 	doc.Description = SanitizeScrapedMeta(doc.Description)
 	doc.Author = SanitizeScrapedMeta(doc.Author)
 	doc.PublishedTime = SanitizeScrapedMeta(doc.PublishedTime)
-	doc.Markdown = escapeDangerousRawHTMLOutsideFencesDeclGo(doc.Markdown)
+	doc.Markdown = SanitizeDeclarativeTwinMarkdown(doc.Markdown)
 	if len(doc.Links) > 0 {
 		filtered := make([]string, 0, len(doc.Links))
 		seen := make(map[string]bool, len(doc.Links))
@@ -5909,10 +5813,6 @@ func extractInertiaDataPageBytesGo(rawHTML string) ([]byte, bool) {
 	}
 	unesc := html.UnescapeString(rest[1 : 1+end])
 	return []byte(unesc), true
-}
-
-func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeFormattedDoc, bool) {
-	return m.formatTextTwinWithExt(rawBody, m.route.Extract)
 }
 
 func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {

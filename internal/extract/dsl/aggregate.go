@@ -62,14 +62,8 @@ const semverCorePrereleasePattern = `(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|pre
 
 var semverCorePrereleaseRx = regexp.MustCompile(semverCorePrereleasePattern)
 
-// SemverCorePrereleasePattern returns the semverCore pre-release RE2 pattern (for specs and tests).
-func SemverCorePrereleasePattern() string { return semverCorePrereleasePattern }
-
 // AggregateTypes lists the accepted `max` / `min` `type` values ("" means str).
 var aggregateTypes = []string{"str", "num", "date", "version", "semverCore"}
-
-// AggregateTypes exposes the accepted `type` values for the compiler-agreement test.
-func AggregateTypes() []string { return append([]string(nil), aggregateTypes...) }
 
 // Validation messages shared with validateAggregateStepV2 in hub/scripts/adapter-schema-and-docs.mjs.
 const (
@@ -190,17 +184,6 @@ func compareSemverCoreKeys(a, b semverCoreKey) int {
 		}
 	}
 	return strings.Compare(a.text, b.text)
-}
-
-// CompareSemverCore orders two strings by semverCore. It is a total order on all strings.
-func CompareSemverCore(a, b string) int {
-	return compareSemverCoreKeys(parseSemverCore(a), parseSemverCore(b))
-}
-
-// IsSemverCorePrerelease reports whether s is a semverCore pre-release.
-func IsSemverCorePrerelease(s string) bool {
-	t := strings.TrimSpace(s)
-	return t != "" && semverCorePrereleaseRx.MatchString(t)
 }
 
 // aggregateElements normalizes the aggregated value into its element list: an array is used as-is, nil yields

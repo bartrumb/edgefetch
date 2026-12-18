@@ -85,16 +85,6 @@ func ToolSchemaLimitForOrigin(origin string) int {
 	return MaxMCPToolSchemaBytes
 }
 
-// FirstPartyRegistryEntries returns every first-party preset (for listings and tests).
-func FirstPartyRegistryEntries() []NormalizedMCPRegistryEntry {
-	presets := firstPartyPresets()
-	out := make([]NormalizedMCPRegistryEntry, 0, len(presets))
-	for _, p := range presets {
-		out = append(out, p.entry)
-	}
-	return out
-}
-
 // PrependFirstPartyPresets puts presets whose keywords match query ahead of the fused registry entries, replacing any
 // community entry that points at the same remote URL. An empty query returns entries unchanged.
 func PrependFirstPartyPresets(entries []NormalizedMCPRegistryEntry, query string) []NormalizedMCPRegistryEntry {

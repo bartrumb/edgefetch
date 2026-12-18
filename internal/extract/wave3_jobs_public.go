@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
 	"fmt"
 	stdhtml "html"
 	"net/url"
@@ -156,24 +155,6 @@ func FormatWave3JobsPublicJSONDoc(mode string, raw []byte, params map[string]str
 	}
 }
 
-// FormatWave3JobsPublicJSONMode formats a Category C JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3JobsPublicJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3JobsPublicJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-// IsWave3JobsPublicHTMLMode reports whether mode is handled by Category C Public-Sector & Staffing Jobs HTML extractors (#226-#233).
-func IsWave3JobsPublicHTMLMode(mode string) bool {
-	return mode == "taleo_full_html" || wave3JobsDSLV2HTMLModes[mode] != ""
-}
-
 // Wave3JobsPublicRunHTML executes a Category C HTML extractor and returns a DeclarativePostFetchResult.
 func Wave3JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
 	if adapterID := wave3JobsDSLV2HTMLModes[mode]; adapterID != "" {
@@ -203,23 +184,6 @@ func Wave3JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extract
 		res.Title = ""
 	}
 	return res
-}
-
-// RunWave3JobsPublicHTMLMode executes a Category C HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave3JobsPublicHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	res := Wave3JobsPublicRunHTML(mode, rawHTML, baseURL, "")
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // ── Shared Helpers ──────────────────────────────────────────────────────────────────────────────

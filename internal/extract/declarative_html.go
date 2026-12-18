@@ -2901,11 +2901,6 @@ func LookupBuiltInManifest(id string) *DeclarativeAdapterManifest {
 	return reg.byID[id]
 }
 
-// ResolveTwinOnManifest evaluates twin resolution against an explicit (ad-hoc or custom) DeclarativeAdapterManifest.
-func ResolveTwinOnManifest(m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
-	return ResolveTwinOnManifestWithOptions(m, rawURL, DeclarativeResolveOptions{})
-}
-
 // ResolveTwinOnManifestWithOptions evaluates twin resolution against an explicit DeclarativeAdapterManifest under the given options.
 func ResolveTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	if m == nil {
@@ -2959,11 +2954,6 @@ func FormatTwinOnValidatedManifestWithOptions(m *DeclarativeAdapterManifest, req
 		tm.origURL = strings.TrimSpace(origURL)
 	}
 	return tm.WithResponseHeaders(opts.ResponseHeaders).Format(rawBody)
-}
-
-// FormatTwinOnManifest resolves and formats a twin body against an explicit DeclarativeAdapterManifest.
-func FormatTwinOnManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return FormatTwinOnManifestWithOptions(m, requestURL, rawBody, origURL, DeclarativeResolveOptions{})
 }
 
 // FormatTwinOnManifestWithOptions resolves and formats a twin body against an explicit DeclarativeAdapterManifest under the given options.

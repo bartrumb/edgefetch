@@ -32,23 +32,6 @@ var wave3StoreDSLV2Modes = map[string]string{
 	"gorgias_reamaze_html":             "gorgias-reamaze",
 }
 
-// IsWave3StoreAddonsHTMLMode reports whether mode is handled by Category I Store Add-Ons HTML extractors (#263-#270).
-func IsWave3StoreAddonsHTMLMode(mode string) bool {
-	switch mode {
-	case "shopify_hydrogen_html",
-		"recharge_bold_subscriptions_html",
-		"shopify_filter_apps_html",
-		"rebuy_searchanise_html",
-		"aftership_tracking_html",
-		"branded_tracking_pack_html",
-		"gorgias_reamaze_html",
-		"klaviyo_attentive_forms_html":
-		return true
-	default:
-		return false
-	}
-}
-
 // IsWave3StoreAddonsJSONMode reports whether mode is handled by Category I Store Add-Ons JSON formatters (#265, #266).
 func IsWave3StoreAddonsJSONMode(mode string) bool {
 	switch mode {
@@ -58,18 +41,6 @@ func IsWave3StoreAddonsJSONMode(mode string) bool {
 	default:
 		return false
 	}
-}
-
-// Wave3StoreAddonsRunHTML executes a Category I Store Add-Ons HTML extractor (#263-#270).
-// Companion-only modes (#265, #266) always return nil so they never preempt shopify_html.
-func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if mode == "shopify_filter_apps_html" || mode == "rebuy_searchanise_html" {
-		return runCompanionNoOpHTML()
-	}
-	if id := wave3StoreDSLV2Modes[mode]; id != "" {
-		return ApplyAdapterDSLV2HTMLAs(id, rawHTML, baseURL, extractorID)
-	}
-	return nil
 }
 
 // FormatWave3StoreAddonsJSONDoc formats a Category I Store Add-Ons JSON payload into DeclarativeFormattedDoc.

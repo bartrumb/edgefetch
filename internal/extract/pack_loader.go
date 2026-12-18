@@ -163,19 +163,6 @@ func SetPackEnvLookupForTests(fn func(string) string) (restore func()) {
 	}
 }
 
-// SetPackExpiredAlertHook registers an optional observer invoked when an active pack transitions past expiresAt.
-func SetPackExpiredAlertHook(fn func(status AdapterPackStatus)) (restore func()) {
-	packEnvMu.Lock()
-	prev := packExpiredAlertHook
-	packExpiredAlertHook = fn
-	packEnvMu.Unlock()
-	return func() {
-		packEnvMu.Lock()
-		packExpiredAlertHook = prev
-		packEnvMu.Unlock()
-	}
-}
-
 // IsRemotePacksKillSwitchActive reports whether remote adapter packs have been explicitly forced off
 // (`EDGEFETCH_DISABLE_REMOTE_PACKS=1` or `EDGEFETCH_ENABLE_REMOTE_PACKS=false`/`0`).
 func IsRemotePacksKillSwitchActive(getenv func(string) string) bool {

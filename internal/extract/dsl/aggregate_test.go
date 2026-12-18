@@ -132,7 +132,7 @@ var aggregateTestPool = []string{
 // qualifies, and bound every other qualifying element.
 func TestAggregateProperties(t *testing.T) {
 	r := rand.New(rand.NewSource(9))
-	for _, typ := range AggregateTypes() {
+	for _, typ := range aggregateTypes {
 		for iter := 0; iter < 300; iter++ {
 			n := 1 + r.Intn(10)
 			in := make([]any, n)
@@ -272,7 +272,7 @@ func TestValidateAggregate(t *testing.T) {
 	if r := ValidateAggregateStep(StepSpec{Op: "max"}); r != "" {
 		t.Fatal(r)
 	}
-	for _, typ := range AggregateTypes() {
+	for _, typ := range aggregateTypes {
 		if r := ValidateAggregateStep(StepSpec{Op: "min", Type: typ}); r != "" {
 			t.Fatalf("%s: %s", typ, r)
 		}
@@ -325,7 +325,7 @@ func FuzzDSLAggregate(f *testing.F) {
 			}
 		}
 		perms := [][]any{{a, b, c}, {c, a, b}, {b, c, a}, {c, b, a}}
-		for _, typ := range AggregateTypes() {
+		for _, typ := range aggregateTypes {
 			for _, op := range []string{"max", "min"} {
 				st := StepSpec{Op: op, Type: typ}
 				first := EvalAggregate(perms[0], st)

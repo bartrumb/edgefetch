@@ -2,8 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
-	"net/url"
 	"strings"
 )
 
@@ -109,34 +107,4 @@ func Wave2dLocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 		return nil
 	}
 	return out
-}
-
-// RunWave2dLocalHTMLMode executes a Category U HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave2dLocalHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	adapterID, ok := wave2dLocalDSLV2HTMLModes[mode]
-	if !ok || strings.TrimSpace(rawHTML) == "" {
-		return "", false
-	}
-	trimmedBase := strings.TrimSpace(baseURL)
-	u, err := url.Parse(trimmedBase)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return "", false
-	}
-	ctx := &htmlExtractContextDeclHTML{
-		u:       u,
-		baseURL: trimmedBase,
-		host:    strings.TrimSuffix(strings.ToLower(u.Hostname()), "."),
-		path:    u.Path,
-		rawHTML: rawHTML,
-	}
-	res := Wave2dLocalRunHTML(mode, ctx, adapterID)
-	res = sanitizePostFetchResultDeclHTML(res)
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }

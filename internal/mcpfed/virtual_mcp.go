@@ -1,11 +1,9 @@
 package mcpfed
 
 import (
-	"errors"
 	"fmt"
 	"net/url"
 	"strings"
-	"sync"
 )
 
 const (
@@ -62,21 +60,6 @@ type VirtualMCPFacadeSpec struct {
 	Tools             []VirtualMCPToolSpec `json:"tools"`
 }
 
-// VirtualMCPRESTMapping describes the downstream REST API path/method/query mapping for a Virtual MCP tool.
-type VirtualMCPRESTMapping struct {
-	Matched     bool     `json:"matched"`
-	ServerID    string   `json:"serverId,omitempty"`
-	ToolName    string   `json:"toolName,omitempty"`
-	Method      string   `json:"method,omitempty"`
-	RESTBaseURL string   `json:"restBaseUrl,omitempty"`
-	Path        string   `json:"path,omitempty"`
-	FullPath    string   `json:"fullPath,omitempty"`
-	PathParams  []string `json:"pathParams,omitempty"`
-	QueryParams []string `json:"queryParams,omitempty"`
-	BodyParams  []string `json:"bodyParams,omitempty"`
-	ReadOnly    bool     `json:"readOnly"`
-}
-
 // VirtualMCPToolPolicyResult captures tool-level allowlist and write-consent evaluation for a Virtual MCP facade.
 type VirtualMCPToolPolicyResult struct {
 	Permitted            bool   `json:"permitted"`
@@ -97,89 +80,6 @@ type ClosedAPIRefusalResult struct {
 	Target   string `json:"target,omitempty"`
 	Guidance string `json:"guidance,omitempty"`
 	Reason   string `json:"reason,omitempty"`
-}
-
-// DealerPortalQueryRequest describes an internal dealer-portal query payload.
-type DealerPortalQueryRequest struct {
-	Provider  string        `json:"provider"`
-	Operation string        `json:"operation"`
-	SKU       string        `json:"sku,omitempty"`
-	Query     string        `json:"query,omitempty"`
-	Arguments OrderedObject `json:"arguments,omitempty"`
-}
-
-// DealerPortalQueryResponse describes an internal dealer-portal query response.
-type DealerPortalQueryResponse struct {
-	Provider string        `json:"provider"`
-	OK       bool          `json:"ok"`
-	Data     OrderedObject `json:"data,omitempty"`
-	Error    string        `json:"error,omitempty"`
-}
-
-// DealerPortalProvider defines the internal-only hook interface for dealer portal integrations (qbp, jbi, hlc).
-// Implementations are internal-only and must never be surfaced in public discovery endpoints.
-type DealerPortalProvider interface {
-	ProviderID() string
-	Domains() []string
-	Query(req DealerPortalQueryRequest) (DealerPortalQueryResponse, error)
-}
-
-var (
-	dealerPortalMu       sync.RWMutex
-	dealerPortalRegistry = make(map[string]DealerPortalProvider)
-)
-
-// RegisterInternalDealerPortalProvider registers an internal-only dealer portal provider by its ProviderID.
-func RegisterInternalDealerPortalProvider(provider DealerPortalProvider) error {
-	if provider == nil {
-		return errors.New("dealer portal provider must not be nil")
-	}
-	id := strings.ToLower(strings.TrimSpace(provider.ProviderID()))
-	if !IsValidMCPConnectorSlug(id) {
-		return fmt.Errorf("invalid dealer portal provider ID %q", provider.ProviderID())
-	}
-	dealerPortalMu.Lock()
-	defer dealerPortalMu.Unlock()
-	dealerPortalRegistry[id] = provider
-	return nil
-}
-
-// UnregisterInternalDealerPortalProvider removes a previously registered internal dealer portal provider.
-func UnregisterInternalDealerPortalProvider(providerID string) {
-	id := strings.ToLower(strings.TrimSpace(providerID))
-	if id == "" {
-		return
-	}
-	dealerPortalMu.Lock()
-	defer dealerPortalMu.Unlock()
-	delete(dealerPortalRegistry, id)
-}
-
-// LookupInternalDealerPortalProvider looks up an internal-only dealer portal provider by ID or domain.
-func LookupInternalDealerPortalProvider(providerIDOrDomain string) (DealerPortalProvider, bool) {
-	norm := strings.ToLower(strings.TrimSpace(providerIDOrDomain))
-	if norm == "" {
-		return nil, false
-	}
-	host := extractNormalizedHostname(norm)
-
-	dealerPortalMu.RLock()
-	defer dealerPortalMu.RUnlock()
-
-	if p, ok := dealerPortalRegistry[norm]; ok {
-		return p, true
-	}
-	if host != "" {
-		for _, p := range dealerPortalRegistry {
-			for _, dom := range p.Domains() {
-				cleanDom := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(dom)), ".")
-				if cleanDom != "" && (host == cleanDom || strings.HasSuffix(host, "."+cleanDom)) {
-					return p, true
-				}
-			}
-		}
-	}
-	return nil, false
 }
 
 // IsInternalOnlyDealerPortalTarget reports whether slugOrOriginOrText references the internal-only
@@ -632,204 +532,6 @@ var internalDealerPortalFacade = VirtualMCPFacadeSpec{
 	},
 }
 
-var virtualMCPRESTMappings = map[string]map[string]VirtualMCPRESTMapping{
-	"strava": {
-		"get_athlete": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "get_athlete",
-			Method:      "GET",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/athlete",
-			FullPath:    "/api/v3/athlete",
-			ReadOnly:    true,
-		},
-		"list_activities": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "list_activities",
-			Method:      "GET",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/athlete/activities",
-			FullPath:    "/api/v3/athlete/activities",
-			QueryParams: []string{"before", "after", "page", "per_page"},
-			ReadOnly:    true,
-		},
-		"get_activity": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "get_activity",
-			Method:      "GET",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/activities/{id}",
-			FullPath:    "/api/v3/activities/{id}",
-			PathParams:  []string{"id"},
-			QueryParams: []string{"include_all_efforts"},
-			ReadOnly:    true,
-		},
-		"list_routes": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "list_routes",
-			Method:      "GET",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/athlete/routes",
-			FullPath:    "/api/v3/athlete/routes",
-			QueryParams: []string{"page", "per_page"},
-			ReadOnly:    true,
-		},
-		"get_segment": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "get_segment",
-			Method:      "GET",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/segments/{id}",
-			FullPath:    "/api/v3/segments/{id}",
-			PathParams:  []string{"id"},
-			ReadOnly:    true,
-		},
-		"explore_segments": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "explore_segments",
-			Method:      "GET",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/segments/explore",
-			FullPath:    "/api/v3/segments/explore",
-			QueryParams: []string{"bounds", "activity_type", "min_cat", "max_cat"},
-			ReadOnly:    true,
-		},
-		"create_activity": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "create_activity",
-			Method:      "POST",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/activities",
-			FullPath:    "/api/v3/activities",
-			BodyParams:  []string{"name", "type", "sport_type", "start_date_local", "elapsed_time", "description", "distance"},
-			ReadOnly:    false,
-		},
-		"update_activity": {
-			Matched:     true,
-			ServerID:    "strava",
-			ToolName:    "update_activity",
-			Method:      "PUT",
-			RESTBaseURL: "https://www.strava.com/api/v3",
-			Path:        "/activities/{id}",
-			FullPath:    "/api/v3/activities/{id}",
-			PathParams:  []string{"id"},
-			BodyParams:  []string{"name", "type", "sport_type", "description", "commute", "trainer", "gear_id"},
-			ReadOnly:    false,
-		},
-	},
-	"trailforks": {
-		"get_trail": {
-			Matched:     true,
-			ServerID:    "trailforks",
-			ToolName:    "get_trail",
-			Method:      "GET",
-			RESTBaseURL: "https://www.trailforks.com/api/1",
-			Path:        "/trail",
-			FullPath:    "/api/1/trail",
-			QueryParams: []string{"id", "url", "scope"},
-			ReadOnly:    true,
-		},
-		"search_trails": {
-			Matched:     true,
-			ServerID:    "trailforks",
-			ToolName:    "search_trails",
-			Method:      "GET",
-			RESTBaseURL: "https://www.trailforks.com/api/1",
-			Path:        "/trails",
-			FullPath:    "/api/1/trails",
-			QueryParams: []string{"filter", "region", "q", "page", "rows"},
-			ReadOnly:    true,
-		},
-		"get_trail_reports": {
-			Matched:     true,
-			ServerID:    "trailforks",
-			ToolName:    "get_trail_reports",
-			Method:      "GET",
-			RESTBaseURL: "https://www.trailforks.com/api/1",
-			Path:        "/reports",
-			FullPath:    "/api/1/reports",
-			QueryParams: []string{"trailid", "id", "rows", "page"},
-			ReadOnly:    true,
-		},
-		"list_routes": {
-			Matched:     true,
-			ServerID:    "trailforks",
-			ToolName:    "list_routes",
-			Method:      "GET",
-			RESTBaseURL: "https://www.trailforks.com/api/1",
-			Path:        "/routes",
-			FullPath:    "/api/1/routes",
-			QueryParams: []string{"filter", "region", "page", "rows"},
-			ReadOnly:    true,
-		},
-		"submit_trail_report": {
-			Matched:     true,
-			ServerID:    "trailforks",
-			ToolName:    "submit_trail_report",
-			Method:      "POST",
-			RESTBaseURL: "https://www.trailforks.com/api/1",
-			Path:        "/report",
-			FullPath:    "/api/1/report",
-			BodyParams:  []string{"trailid", "status", "condition", "description"},
-			ReadOnly:    false,
-		},
-	},
-	"garmin-connect": {
-		"list_activities": {
-			Matched:     true,
-			ServerID:    "garmin-connect",
-			ToolName:    "list_activities",
-			Method:      "GET",
-			RESTBaseURL: "https://apis.garmin.com/wellness-api/rest",
-			Path:        "/activities",
-			FullPath:    "/wellness-api/rest/activities",
-			QueryParams: []string{"uploadStartTimeInSeconds", "uploadEndTimeInSeconds"},
-			ReadOnly:    true,
-		},
-		"get_wellness_summary": {
-			Matched:     true,
-			ServerID:    "garmin-connect",
-			ToolName:    "get_wellness_summary",
-			Method:      "GET",
-			RESTBaseURL: "https://apis.garmin.com/wellness-api/rest",
-			Path:        "/dailies",
-			FullPath:    "/wellness-api/rest/dailies",
-			QueryParams: []string{"uploadStartTimeInSeconds", "uploadEndTimeInSeconds"},
-			ReadOnly:    true,
-		},
-		"get_route": {
-			Matched:     true,
-			ServerID:    "garmin-connect",
-			ToolName:    "get_route",
-			Method:      "GET",
-			RESTBaseURL: "https://apis.garmin.com/wellness-api/rest",
-			Path:        "/routes/{id}",
-			FullPath:    "/wellness-api/rest/routes/{id}",
-			PathParams:  []string{"id"},
-			QueryParams: []string{"url"},
-			ReadOnly:    true,
-		},
-		"upload_course": {
-			Matched:     true,
-			ServerID:    "garmin-connect",
-			ToolName:    "upload_course",
-			Method:      "POST",
-			RESTBaseURL: "https://apis.garmin.com/wellness-api/rest",
-			Path:        "/courses",
-			FullPath:    "/wellness-api/rest/courses",
-			BodyParams:  []string{"courseName", "distanceInMeters", "elevationGainInMeters", "gpx"},
-			ReadOnly:    false,
-		},
-	},
-}
-
 // ListVirtualMCPFacades returns Virtual OAuth MCP facade specs.
 // Public callers (includeInternal == false) NEVER receive internal-only dealer portal hooks.
 func ListVirtualMCPFacades(includeInternal bool) []VirtualMCPFacadeSpec {
@@ -892,32 +594,6 @@ func matchesVirtualMCPFacade(f VirtualMCPFacadeSpec, lowerInput, host string) bo
 		}
 	}
 	return false
-}
-
-// ResolveVirtualMCPRESTMapping returns the REST API method/path/query/body mapping for a public Virtual MCP tool,
-// enabling direct REST API base connections without a prior tools/list round-trip.
-func ResolveVirtualMCPRESTMapping(slugOrOrigin, toolName string) (VirtualMCPRESTMapping, bool) {
-	facade, ok := LookupVirtualMCPFacade(slugOrOrigin, false)
-	if !ok {
-		return VirtualMCPRESTMapping{}, false
-	}
-	cleanTool := strings.TrimSpace(toolName)
-	if !IsSafeMCPIdentifier(cleanTool) {
-		return VirtualMCPRESTMapping{}, false
-	}
-	toolMap, hasServer := virtualMCPRESTMappings[facade.ServerID]
-	if !hasServer {
-		return VirtualMCPRESTMapping{}, false
-	}
-	m, hasTool := toolMap[cleanTool]
-	if !hasTool {
-		return VirtualMCPRESTMapping{}, false
-	}
-	out := m
-	out.PathParams = append([]string{}, m.PathParams...)
-	out.QueryParams = append([]string{}, m.QueryParams...)
-	out.BodyParams = append([]string{}, m.BodyParams...)
-	return out, true
 }
 
 // EvaluateVirtualMCPToolPolicy enforces closed-API refusal, internal-only non-exposure,

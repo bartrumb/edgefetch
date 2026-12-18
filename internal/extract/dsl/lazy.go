@@ -52,11 +52,6 @@ func (l *LazySpec) AsAuthored() *LazySpec {
 	return &LazySpec{raw: l.raw, authored: true}
 }
 
-// NewLazySpec wraps an already decoded spec. The spec stays resident (it has no bytes to re-decode from).
-func NewLazySpec(s Spec) *LazySpec {
-	return &LazySpec{pinned: &s}
-}
-
 // sharedRaw is the buffer UnmarshalSharingRaw decodes; nil otherwise.
 var sharedRaw atomic.Pointer[[]byte]
 
@@ -168,30 +163,4 @@ func (c *lazySpecLRU) get(l *LazySpec) (*Spec, error) {
 		ev.decoded, ev.elem = nil, nil
 	}
 	return s, nil
-}
-
-// LazySpecCacheStats reports the number of decoded specs held and the total decodes so far.
-func LazySpecCacheStats() (resident int, decodes uint64) {
-	lazySpecCache.mu.Lock()
-	defer lazySpecCache.mu.Unlock()
-	return lazySpecCache.order.Len(), lazySpecCache.decodes
-}
-
-// SetLazySpecCacheCapacity changes the LRU bound (minimum 1), evicting as needed, and returns the old bound.
-func SetLazySpecCacheCapacity(n int) int {
-	if n < 1 {
-		n = 1
-	}
-	c := lazySpecCache
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	old := c.capacity
-	c.capacity = n
-	for c.order.Len() > c.capacity {
-		back := c.order.Back()
-		ev := back.Value.(*LazySpec)
-		c.order.Remove(back)
-		ev.decoded, ev.elem = nil, nil
-	}
-	return old
 }

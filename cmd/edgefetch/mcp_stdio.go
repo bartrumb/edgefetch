@@ -634,10 +634,6 @@ func isInteractiveStdinTTY(stdin io.Reader, deps cliDeps) bool {
 	return (st.Mode() & os.ModeCharDevice) != 0
 }
 
-func runInstallMCP(args []string, stdout, stderr io.Writer) int {
-	return runInstallMCPWithDeps(args, nil, stdout, stderr, cliDeps{getenv: os.Getenv})
-}
-
 func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Writer, deps cliDeps) int {
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
@@ -759,13 +755,6 @@ func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Wri
 		_, _ = fmt.Fprintf(stdout, "[OK] Configured %s -> %s\n", t.client, t.path)
 	}
 	return 0
-}
-
-// runServeMode starts a local loopback Firecrawl-compatible + EdgeFetch HTTP server (`edgefetch serve [--port=3002]`).
-// Unlike `firecrawl-local` (which disables private-network SSRF protection by default in local MCP mode), EdgeFetch
-// enforces public-only dial-time SSRF protection by default unless `--allow-private` is explicitly passed.
-func runServeMode(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	return runServeModeWithDeps(ctx, args, stdout, stderr, cliDeps{getenv: os.Getenv})
 }
 
 func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {

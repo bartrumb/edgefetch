@@ -2,7 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/url"
 	"strings"
 )
@@ -71,19 +70,6 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 	return nil, false
 }
 
-// FormatWave2dSportsMiscJSONMode formats a Category V JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2dSportsMiscJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2dSportsMiscJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
 // IsWave2dSportsMiscTextMode reports whether mode is handled by Category V Sports & Misc text/CSV formatters (#198).
 func IsWave2dSportsMiscTextMode(mode string) bool {
 	return mode == "public_share_csv"
@@ -96,19 +82,6 @@ func FormatWave2dSportsMiscTextDoc(mode string, rawBody string, params map[strin
 	}
 	// DSL v2 batch 35: commerce-social/public-share-links CSV twin routes are pure-data dslV2; the kept legacy mode name dispatches to them.
 	return formatAdapterDSLV2DelimitedRouteParams("public-share-links", rawBody, origURL, params)
-}
-
-// FormatWave2dSportsMiscTextMode formats a Category V text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave2dSportsMiscTextMode(mode string, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave2dSportsMiscTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
 }
 
 // IsWave2dSportsMiscHTMLMode reports whether mode is handled by Category V Sports & Misc HTML extractors (#193-#200).
@@ -143,34 +116,4 @@ func Wave2dSportsMiscRunHTML(mode string, rawHTML string, baseURL string, extrac
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
-}
-
-// RunWave2dSportsMiscHTMLMode executes a Category V HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
-func RunWave2dSportsMiscHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	res := Wave2dSportsMiscRunHTML(mode, rawHTML, baseURL, wave2dSportsDefaultExtractorID(mode))
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return "", false
-	}
-	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-func wave2dSportsDefaultExtractorID(mode string) string {
-	switch mode {
-	case "mlb_statsapi_html":
-		return "mlb-statsapi"
-	case "nhl_api_html":
-		return "nhl-api"
-	case "slideshare_html", "speakerdeck_html":
-		return "slide-decks"
-	case "public_share_html":
-		return "public-share-links"
-	case "typeform_html", "jotform_html":
-		return "public-forms"
-	default:
-		return ""
-	}
 }

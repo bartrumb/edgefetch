@@ -1313,10 +1313,6 @@ func sortKeyRawValue(it map[string]any, sk SortKeySpec) any {
 	return GetByDotPath(it, sk.Field)
 }
 
-func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
-	return ApplySortWithOptions(items, keys, nil, nil)
-}
-
 func ApplySortWithOptions(items []map[string]any, keys []SortKeySpec, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
 	if len(items) == 0 {
 		return items
@@ -1781,15 +1777,6 @@ func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) strin
 		}
 	}
 	return ""
-}
-
-func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string) []map[string]any {
-	return runCollectionPipelineWithHooks(rootObj, cp, params, varLookup, nil)
-}
-
-func runCollectionPipelineWithHooks(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
-	rows, _ := runCollectionPipelineWithTuple(rootObj, cp, params, varLookup, hooks)
-	return rows
 }
 
 func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) ([]map[string]any, []string) {

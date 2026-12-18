@@ -7,7 +7,7 @@
 ## Interface
 
 - `[main.go:main]` — Binary entry point handling `SIGTERM`/`SIGINT` cancellation, one-shot CLI routing, zero-argument Windows/macOS desktop launchpad fallback, and daemon startup (`agent`, `server`, `hub`, or hybrid).
-- `[main.go:runtimeModes]`, `[main.go:parseRuntimeModesWithAddon]`, `[main.go:resolveRuntimeModes]`, `[main.go:shouldRunAgent]` — Resolves daemon runtime modes from CLI flags (`[main.go:--mode=]`, `[main.go:-mode=]`), positional mode tokens (`agent`, `worker`, `server`, `hub`, `controller`), environment variables (`[main.go:EDGEFETCH_MODE]`, `[main.go:CRAWLER_MODE]`), Home Assistant `/data/options.json` (`mode: worker | hub` via `agent.LoadAddonOptions`), or default `server` mode.
+- `[main.go:runtimeModes]`, `[main.go:parseRuntimeModesWithAddon]` — Resolves daemon runtime modes from CLI flags (`[main.go:--mode=]`, `[main.go:-mode=]`), positional mode tokens (`agent`, `worker`, `server`, `hub`, `controller`), environment variables (`[main.go:EDGEFETCH_MODE]`, `[main.go:CRAWLER_MODE]`), Home Assistant `/data/options.json` (`mode: worker | hub` via `agent.LoadAddonOptions`), or default `server` mode.
 - `[main.go:resolveHAHubBindAddr]`, `[main.go:announceSupervisorDiscovery]`, `[main.go:retractSupervisorDiscovery]` — In Home Assistant add-on `hub` mode, binds strictly to the container's Supervisor `172.30.32.0/23` internal bridge IP when present (falling back to container-isolated `:<port>` when `host_network: false`), requires `caller_key` >= 24 characters, forces `allowPrivate = false`, persists Hub state under `/data/hub`, and announces `{"service":"edgefetch","config":{"host":...,"port":...}}` (never secrets) to `POST http://supervisor/discovery` (`5s` bounded timeout).
 - `[main.go:--addr=]`, `[main.go:--allow-unauthenticated]`, `[main.go:PORT]`, `[main.go:EDGEFETCH_BIND_ADDR]`, `[main.go:EDGEFETCH_CALLER_TOKEN]`, `[main.go:CALLER_TOKEN]`, `[main.go:EDGEFETCH_SERVER_TOKEN]`, `[main.go:CRAWLER_TOKEN]`, `[main.go:EDGEFETCH_ALLOW_UNAUTHENTICATED]` — Daemon HTTP listener bind address and Bearer authentication flags/environment variables.
 - `[main.go:EDGEFETCH_USER_AGENT]`, `[main.go:CRAWLER_USER_AGENT]`, `[main.go:EDGEFETCH_ROBOTS_BYPASS_HOSTS]` — Crawler `User-Agent` override and comma-separated `robots.txt` bypass host configuration.
@@ -23,8 +23,8 @@
 - `[cli.go:runKeygenBotAuth]` — Generates an Ed25519 RFC 9421 Web Bot Auth keypair (`[cli.go:--json]`).
 - `[cli.go:runBugReportCLI]`, `[cli.go:sanitizeURLForBugReport]` — Produces a token-redacted diagnostic report with W3C `traceparent`, redacted environment key status, and optional live probe trace spans (`[cli.go:--render]`, `[cli.go:--json]`).
 - `[mcp_stdio.go:runMCPStdio]` — Newline-delimited JSON-RPC 2.0 stdio MCP server (`edgefetch-local`) handling `ping`, `initialize`, `tools/list`, and `tools/call` for tools `scrape`, `fetch_url`, `fetch_batch`, `map`, and `doctor`.
-- `[mcp_stdio.go:runInstallMCP]`, `[mcp_stdio.go:allMCPClientTargets]`, `[mcp_stdio.go:upsertCodexTomlMCP]` — Registers the `edgefetch` MCP stdio server in `claude-desktop`, `cursor`, `claude-code`, `windsurf`, `gemini` (JSON), and `codex` (TOML) configs (`[mcp_stdio.go:--dry-run]`, `[mcp_stdio.go:--agent=]`, `[mcp_stdio.go:--exe=]`, `[mcp_stdio.go:--config=]`).
-- `[mcp_stdio.go:runServeMode]` — Runs a local loopback HTTP API/MCP server on `127.0.0.1:<port>` (default `3002`; flags `[mcp_stdio.go:--port=]`, `[mcp_stdio.go:--allow-private]`).
+- `[mcp_stdio.go:runInstallMCPWithDeps]`, `[mcp_stdio.go:allMCPClientTargets]`, `[mcp_stdio.go:upsertCodexTomlMCP]` — Registers the `edgefetch` MCP stdio server in `claude-desktop`, `cursor`, `claude-code`, `windsurf`, `gemini` (JSON), and `codex` (TOML) configs (`[mcp_stdio.go:--dry-run]`, `[mcp_stdio.go:--agent=]`, `[mcp_stdio.go:--exe=]`, `[mcp_stdio.go:--config=]`).
+- `[mcp_stdio.go:runServeModeWithDeps]` — Runs a local loopback HTTP API/MCP server on `127.0.0.1:<port>` (default `3002`; flags `[mcp_stdio.go:--port=]`, `[mcp_stdio.go:--allow-private]`).
 - `[mcp_stdio.go:runDesktopMode]`, `[mcp_stdio.go:openBrowserBestEffort]` — Runs the local loopback Desktop MCP Launchpad server on `127.0.0.1:<port>` (default `8787`; flags `[mcp_stdio.go:--port=]`, `[mcp_stdio.go:--no-open]`).
 - `[mcp_stdio.go:runInstallService]` — Installs an OS user startup service (`LaunchAgents` plist, Windows Startup `.cmd`, or systemd user unit) invoking `desktop --no-open --port=<port>` (`[mcp_stdio.go:--dry-run]`, `[mcp_stdio.go:--port=]`, `[mcp_stdio.go:--exe=]`, `[mcp_stdio.go:--os=]`).
 
@@ -36,8 +36,8 @@
 - `[cli.go:runScrapeCLI]`, `[cli.go:runMapCLI]`, `[cli.go:runCrawlCLI]` — Enforce `crawl.PublicHTTPS` by default, `RespectRobots: true`, bounded limits (`map` clamped `<= 1000`; `crawl` clamped `limit <= 100`, `max-depth <= 5`, same-hostname `https://` links only), and UTF-8 rune-safe truncation (`[mcp_stdio.go:truncateUTF8Safe]`, `utf8.RuneStart`).
 - `[cli.go:sanitizeURLForBugReport]`, `[cli.go:runBugReportCLI]` — Strips URL userinfo, query parameters, and fragments and emits only `"set (redacted)"` or `"unset"` for environment variable diagnostics.
 - `[mcp_stdio.go:runMCPStdio]` — Discards crawler logs (`io.Discard`) so `stdout` carries strictly newline-delimited JSON-RPC 2.0 frames (2 MiB max line buffer, HTML escaping disabled); emits zero frames for JSON-RPC notifications (`notifications/*` or `nil` `id`); enforces `fetch_batch` bounds of `1..25` URLs and `map` bounds of `1..500` `https://` URLs.
-- `[mcp_stdio.go:runInstallMCP]` — Skips existing client JSON configuration files that fail `json.Unmarshal` rather than overwriting corrupt/unparseable configs.
-- `[mcp_stdio.go:runServeMode]`, `[mcp_stdio.go:runDesktopMode]` — Bind strictly to loopback `127.0.0.1:<port>`; even when `--allow-private` is passed to `serve`, non-`http`/`https` schemes and URLs containing userinfo credentials remain rejected.
+- `[mcp_stdio.go:runInstallMCPWithDeps]` — Skips existing client JSON configuration files that fail `json.Unmarshal` rather than overwriting corrupt/unparseable configs.
+- `[mcp_stdio.go:runServeModeWithDeps]`, `[mcp_stdio.go:runDesktopMode]` — Bind strictly to loopback `127.0.0.1:<port>`; even when `--allow-private` is passed to `serve`, non-`http`/`https` schemes and URLs containing userinfo credentials remain rejected.
 
 ## Side Effects
 
@@ -45,8 +45,8 @@
 - `[cli.go:runDoctor]`, `[cli.go:runVersion]`, `[cli.go:runBugReportCLI]`, `[cli.go:runKeygenBotAuth]` — Probe local `PATH`/filesystem for Chromium and `pdftotext`, bind/close an ephemeral loopback SSRF proxy listener (`browser.NewSSRFProxy` in `runDoctor`), read HAOS config when present, and read OS CSPRNG entropy (`botauth.GenerateKeyPair`).
 - `[cli.go:runCrawlCLI]` — Creates output directories (`os.MkdirAll` `0755`) and writes Markdown files with YAML frontmatter (`os.WriteFile` `0644`) when `--out=` is set.
 - `[mcp_stdio.go:runMCPStdio]` — Reads JSON-RPC requests from `stdin`, writes responses to `stdout`, probes local Chromium, and executes outbound network/browser fetches.
-- `[mcp_stdio.go:runInstallMCP]`, `[mcp_stdio.go:runInstallService]` — Create user config/service directories (`0o755`), write `.bak` backups (`0o600`) and updated MCP client JSON/TOML files (`0o600`), and write OS user startup service definitions (`0o644`) unless `--dry-run` is set.
-- `[mcp_stdio.go:runServeMode]`, `[mcp_stdio.go:runDesktopMode]`, `[mcp_stdio.go:openBrowserBestEffort]` — Bind loopback TCP listeners on `127.0.0.1:<port>` and spawn detached OS browser launchers (`rundll32`, `open`, or `xdg-open`) unless `--no-open` is passed.
+- `[mcp_stdio.go:runInstallMCPWithDeps]`, `[mcp_stdio.go:runInstallService]` — Create user config/service directories (`0o755`), write `.bak` backups (`0o600`) and updated MCP client JSON/TOML files (`0o600`), and write OS user startup service definitions (`0o644`) unless `--dry-run` is set.
+- `[mcp_stdio.go:runServeModeWithDeps]`, `[mcp_stdio.go:runDesktopMode]`, `[mcp_stdio.go:openBrowserBestEffort]` — Bind loopback TCP listeners on `127.0.0.1:<port>` and spawn detached OS browser launchers (`rundll32`, `open`, or `xdg-open`) unless `--no-open` is passed.
 
 ## Verification
 

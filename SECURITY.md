@@ -1,74 +1,86 @@
-# Security Policy & Threat Model
+# Security
 
-EdgeFetch is designed to run inside private networks (such as Home Assistant OS servers, homelabs, or branch offices) with zero inbound ports and layered SSRF/privilege controls. Because browser-enabled (`browser-v1`) and PDF-enabled (`pdf-v1`) worker nodes execute untrusted web JavaScript and C/C++ document parsers on your hardware, operators running browser/PDF nodes on home networks should also place those nodes on an **isolated VLAN or guest subnet** (and a dedicated standard non-admin account on Windows/macOS) so a hypothetical zero-day browser renderer escape cannot reach LAN devices.
+EdgeFetch fetches pages chosen by language models and other people, from servers nobody here controls. This page says
+how to report a problem, what the software defends against, and what it leaves to you.
 
-## Reporting a Vulnerability
+## Report a vulnerability
 
-Please do not report security problems in public issues, discussions or pull requests. Report them privately in either of these ways:
+Please do not open a public issue. Use [GitHub's private reporting form](https://github.com/bartrumb/edgefetch/security/advisories/new)
+or write to [bot@edgefetch.dev](mailto:bot@edgefetch.dev).
 
-- **GitHub private vulnerability reporting:** open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/bartrumb/edgefetch/security/advisories/new)).
-- **Email:** [bot@edgefetch.dev](mailto:bot@edgefetch.dev).
+Say which version or commit, which part (node, Go hub, Cloudflare hub, Home Assistant add-on, SDK), how to reproduce
+it, and what an attacker gains. You will get an answer within 7 days, and updates until a fix or an advisory is out.
+Fixes go into the next release.
 
-Include the affected version or commit, the component (Go worker, Go hub, Cloudflare hub, Home Assistant add-on or SDK), steps to reproduce and the impact you expect. We acknowledge reports within 7 days and keep you updated until a fix or advisory is published.
+## What we defend against
 
-## Threat Model & Defense-in-Depth Controls
+| Threat | Defence |
+|---|---|
+| A page or a caller makes a node reach your private network | Only `https` on port 443 to public names is allowed. The address is checked again when the socket connects, after DNS, on every redirect and for every request a rendered page makes |
+| A page carries HTML, script links or instructions for the model | Markdown is sanitized before it leaves EdgeFetch, and text that looks like a prompt injection is flagged |
+| A page is built to exhaust memory or CPU | Sizes, depth, pages and time are capped; parsers and expressions run in linear time |
+| Someone on the network uses your hub or node | A token is required on every address except loopback (unless you pass `--allow-unauthenticated`), and tokens are compared in constant time |
+| A stolen node token is used to act as another node, or to send false results | Each node can have its own token, tied to its name. A reply is accepted only for a job that node holds, with that job's one-time nonce |
+| One user of a shared hub reads another's data | Private results, collections, crawls and connected services are stored per user. Requests with custom headers or cookies are never put in the shared cache |
+| A release is tampered with | Checksums are signed with a key that only the approved release job can use, and archives and images carry GitHub build attestations |
 
-### 1. Zero Inbound Attack Surface
-- **Outbound-only sockets in `agent` mode:** `edgefetch --mode=agent` never calls `net.Listen`. Router port-forwarding, UPnP, and VPN/tunnel daemons are unnecessary.
-- **No generic proxy protocol:** EdgeFetch is **not** an HTTP `CONNECT` or SOCKS5 relay. It accepts structured JSON `FetchCall` dispatches over a single authenticated TLS 1.2/1.3 WebSocket and executes bounded HTTP `GET` (or bounded UTF-8 JSON/form `POST` up to `64 KiB` for public APIs such as Workday CXS job boards) against `robots.txt`-permitted public `https://:443` URLs only.
-- **Tokenless Local Loopback Hardening (`desktop` / `serve`):** When bound to `127.0.0.1` / `::1` without a caller token, EdgeFetch enforces strict DNS-rebinding and browser CSRF defenses: `Host` must resolve to `127.0.0.1`, `[::1]`, or `localhost` on the active port, `Sec-Fetch-Site` rejects `cross-site`, `Origin` (when present) must match loopback, and state-changing `POST` endpoints require `Content-Type: application/json`.
+Prompt-injection flags are a hint. A model that reads web pages can still be misled by them, so do not give it the
+power to do harm without asking you.
 
-### 2. Least-Privilege Token Separation (`CALLER_TOKEN`, `AGENT_TOKENS`, & `EDGEFETCH_SERVER_TOKEN`)
-- **Caller Token (`CALLER_TOKEN`):** Authorizes upstream workflows to submit `POST /fetch` batches and view `GET /agents` on the Hub. Never place `CALLER_TOKEN` on standby nodes.
-- **Standalone Server Token (`EDGEFETCH_SERVER_TOKEN`):** In `--mode=server`, `edgefetch` refuses to bind non-loopback addresses (`:8080`, `0.0.0.0:8080`) unless `EDGEFETCH_SERVER_TOKEN` (`>= 24` random chars, verified in constant time via SHA-256 + `subtle.ConstantTimeCompare` on `POST /fetch`) is configured, or `--allow-unauthenticated` (`EDGEFETCH_ALLOW_UNAUTHENTICATED=1`) is explicitly passed inside an isolated container bridge.
-- **Per-Site Agent Tokens (`AGENT_TOKENS`):** Standby nodes hold site-scoped tokens (`{"site-1":"...","site-2":"..."}`) accepted **only** on `GET /agent/ws` and `POST /agent/reply`.
-  - Comparisons use length-independent constant-time byte XOR (`sameBytes`), failing closed whenever a token is unset, `< 24` characters, or malformed JSON.
-  - `siteId` is bound to the matched token key on the server so `site-1` cannot spoof `site-2`, and any fallback `AGENT_TOKEN` cannot claim a `siteId` present in `AGENT_TOKENS`.
-  - Every `POST /agent/reply` must present both the server-generated `X-Job-Id` and constant-time verified one-time `X-Job-Nonce` actively pending for that exact `siteId` (`verifyPendingJob` checked before decompressing request streams; `413` replies fail the job immediately without peer re-crawls).
-- **Mandatory TLS for Non-Loopback Hubs & Client SDKs:** `internal/agent/config.go` refuses cleartext `http://` / `ws://` hub URLs on any non-loopback address (`127.0.0.1` / `::1`), even if `EDGEFETCH_ALLOW_INSECURE_HUB=1` is set in the environment. Docker bridge containers may opt in via `EDGEFETCH_ALLOW_INSECURE_DOCKER_HUB=1` strictly for explicit container service names (`hub`, `edgefetch-hub`, `host.docker.internal`, or an operator-pinned `EDGEFETCH_INSECURE_HUB_HOST`). Both the TypeScript (`sdk/ts`) and Python (`sdk/py`) client SDKs likewise reject cleartext `http://` Hub URLs unless targeting loopback or explicitly opted in (`allowInsecureHttp` / `allow_insecure_http`).
-- **Origin-Locked Operator LLM Keys (`hub/src/llm.ts`):** Server-side LLM environment credentials (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `EDGEFETCH_LLM_API_KEY`) are bound strictly to their canonical provider origin (or `EDGEFETCH_LLM_BASE_URL` origin). Any caller-supplied custom `llm.baseUrl` requires an explicit caller-supplied `llm.apiKey`, refuses HTTP `3xx` redirects (`redirect: "manual"`), and enforces dial-time public-IP verification.
+## The parts in more detail
 
-### 3. Multi-Layer SSRF, Redirect & Robots Protection
-Even if a caller token were compromised, an agent cannot be used to probe local LAN devices, Home Assistant APIs, Tailscale peers, cloud metadata endpoints, or robots-disallowed paths:
-1. **Hop-by-Hop URL, RFC 9309 `/robots.txt` & Content Signals Validation (`crawl.PublicHTTPS` + `WithBlockedHost` + `WithAllowedHosts`):**
-   - Automatic HTTP client redirects are disabled in both Go and Cloudflare overflow. Every hop (up to 5) re-evaluates URL rules (`https://:443` multi-label DNS host, no IP literals, no `localhost`, no `user:pass@`), per-host locks/pacing, and 100% RFC 9309 `/robots.txt` (`1 MiB` parse cap, UTF-8 BOM stripping, §2.2.1 group combining, §2.2.2 percent-encoding normalization, §2.3.1.2 5-redirect handling, §2.4 `Cache-Control: max-age` up to 24h, `60s` `robots_unreachable` negative cache, and `Content-Signal: ai-input=no` enforcement).
-   - Callers cannot disable `robots.txt` (`400 robots_required`) unless the Hub owner explicitly allowlists the external public FQDN via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS` (`robots_bypass_hosts` in Home Assistant OS add-on options) or the owner-only `/admin` Settings card (`PUT /admin/settings/robots-bypass`, empty by default, capped at 64 canonicalized external public FQDNs; wildcards, IP literals, single-label/LAN/internal suffixes, PSL public/private shared-hosting suffixes, and `strict_robots: true` site adapters are rejected).
-   - **Unverified-Domain Trust Boundary (`robots_bypass_hosts`):** `robots_bypass_hosts` **does not perform cryptographic or automated domain-ownership verification** (such as DNS TXT or `/.well-known` challenges) today — adding a domain relies on **Hub owner attestation** that the owner operates the domain or holds written authorization to crawl it. It applies strictly to **external public FQDNs** (never bypassing `RejectNonPublicPeer` SSRF dial guards, DNS-rebinding defenses, hop-by-hop redirect IP/allowlist checks, private/LAN restrictions, or `strict_robots: true` site adapters), skips shared scrape caches when `respectRobots: false` is used, and records every bypassed fetch or redirect hop in **both** the caller-visible response `trace` (`step: "robots_bypass"`, `outcome: "robots_bypassed"`, `source: "robots_bypass_hosts"`) and Hub audit logs (`robots_bypass_used` in `hub_events`) / OpenTelemetry spans (`edgefetch.robots.bypassed = true`, `edgefetch.robots.bypass_host`).
-2. **Dial-Time Socket Peer Inspection (`politeness.RejectNonPublicPeer` Across Go Worker & Go Hub):**
-   - In Go (`cmd/edgefetch`, `internal/crawl`, and `internal/hub`), `RejectNonPublicPeer` runs inside `net.Dialer.Control` *after* DNS resolution creates the OS socket and *immediately before* `connect()` fires — eliminating DNS-rebinding TOCTOU races across target fetches, SPA fallbacks, public BYO-LLM endpoints, and federated MCP connectors, and permanent SSRF refusals (`ErrNonPublicPeer`) are never retried. Cross-origin redirects automatically strip `Authorization`, `Cookie`, and `Proxy-Authorization` headers.
-   - Permits IPv6 **only** inside `2000::/3` global unicast before applying exclusions, blocking `0.0.0.0/8`, loopback (`127.0.0.0/8`, `::1`), RFC 1918 LANs (`10/8`, `172.16/12` including Home Assistant's `172.30.32.0/23` bridge, `192.168/16`), RFC 6598 CGNAT / Tailscale (`100.64.0.0/10`), link-local / cloud metadata (`169.254.0.0/16`, `fe80::/10`), 6to4 relay (`192.88.99.0/24`), ULA (`fc00::/7`), site-local (`fec0::/10`), ORCHID/ORCHIDv2 (`2001:10::/28`, `2001:20::/28`), documentation (`2001:db8::/32`, `3fff::/20`), SRv6 (`5f00::/16`), and IPv6-to-IPv4 transition prefixes (`::/96`, `0:0:0:0:ffff:0::/96`, `64:ff9b::/96`, `64:ff9b:1::/48`, `2002::/16`, `2001::/32`, `100::/64`).
-3. **Headless Browser Subresource & Secret Isolation (`internal/browser/proxy.go`, `renderer.go`, `internal/priv/priv_linux.go` + `addon/apparmor.txt`):**
-   - `/robots.txt` (including `Content-Signal: ai-input=no`) is verified **before** launching or navigating Chromium (including every `interact` `navigate` step and follow-up resumed session turn) and `FinalURL` is re-verified after load before returning rendered DOM.
-   - **Chromium OS Process Sandbox & Transparent Reporting:** On Windows and macOS, Chromium launches with its **native OS process sandbox enabled** (`sandbox: "on"`). On Linux, EdgeFetch probes Chromium's namespace sandbox at startup and **fails closed** (disabling browser rendering rather than silently running unsandboxed) unless the container runs with [`deploy/seccomp/chromium-sandbox.json`](deploy/seccomp/chromium-sandbox.json) (`browserSandbox: "on"` in `docker-compose.yml` and `compose.agent.yaml`) or the operator explicitly opts in at runtime via `EDGEFETCH_ALLOW_NO_SANDBOX=1` (never baked into Dockerfiles, compose files, add-on configs, or PaaS blueprints). Setting `EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1` unconditionally forbids `--no-sandbox` even if `EDGEFETCH_ALLOW_NO_SANDBOX=1` is present, and `list_agents` reports both `browserSandbox: "on" | "off"` and `browserVersion`.
-   - **Subresource Proxy, Origin-Scoped Headers & Process-Group Cleanup:** Chromium runs in its own OS process group with `--proxy-server=http://127.0.0.1:<port>`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, `--webrtc-ip-handling-policy=disable_non_proxied_udp`, `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`, `--enforce-webrtc-ip-permission-check`, and `--disable-quic`, forcing well-behaved browser TCP subresources through `SSRFProxy` (`CONNECT :443` + `RejectNonPublicPeer`) while blocking non-proxied WebRTC STUN UDP. Note that proxy flags constrain Chromium's networking stack — a native V8/renderer exploit on an unsandboxed container could still open direct sockets unless confined by OS sandboxing or a network VLAN. Caller extra HTTP headers are attached per-request via CDP `Fetch.enable` strictly to the initial target hostname and browser instances are recycled after custom-header jobs.
-   - **Secret & `/proc` Isolation:** Child processes (`chromium` and Poppler `pdftotext`) are spawned with a minimal scrubbed `cmd.Env` (`PATH`, `HOME`, `TMPDIR`, `LANG`, `TZ`, `FONTCONFIG_PATH` — never inheriting `EDGEFETCH_*` or operator tokens). On Home Assistant OS (`addon/`), `priv.LockDownSecretPaths` strictly locks `/data` (`0700`) and `/data/options.json` (`0600`) to `0:0` (`root:root`, failing closed on symlinks or permission errors) before `priv.DropRoot()` permanently drops all OS threads to `65532:65532` with `PR_SET_NO_NEW_PRIVS=1` and `PR_SET_DUMPABLE=0`, paired with the `edgefetch` AppArmor profile (`deny capability dac_override` / `dac_read_search`, `deny ptrace`, `deny /proc/*/mem`, `deny /proc/*/environ`, `deny /proc/*/task/*/environ`, and `deny /proc/*/task/*/mem`).
-   - If a rendered page presents a CAPTCHA or anti-bot challenge (`DetectRenderedChallenge`), EdgeFetch halts immediately (`outcome: "challenge"`) and never attempts to solve, click through, or wait out challenges.
-   - Cookie consent banners on rendered pages are closed with their "reject" or "necessary only" control, never an "accept" control; a banner without a reject control has its container removed, which gives no consent. Operators can turn this off with `EDGEFETCH_CONSENT_BANNERS=off`. Challenge pages are never touched.
-   - Search (`POST /v1/search`) uses Serper / Brave / Tavily / SearXNG JSON / local `SEARCH` D1 FTS5 only — search-engine HTML scraping is **never** routed through residential HAOS nodes.
-4. **Untrusted Agent Artifact Verification & Safe Serving (`hub/src/storage.ts`, `hub/src/ingest.ts`):**
-   - Agent R2 uploads (`PUT /agent/artifacts/<blobSha256>`) enforce per-job nonce/site/requestId/quota authorization, `Content-Length` caps, and R2 `sha256` + `If-None-Match: *` create-once checks.
-   - `IngestWorkflow` streams stored gzip blobs through `DecompressionStream('gzip')` with a hard `16 MiB` decompression-bomb cutoff and verifies `SHA-256(uncompressed)` before setting `artifacts.verified_at`; poisoned or bombed blobs are deleted from R2 and scrubbed from `META` D1, and unverified blobs are **never** derived into `documents` or indexed in `SEARCH` D1 FTS5.
-   - `GET /v1/artifacts/<blobSha256>` serves raw content strictly as `text/plain; charset=utf-8` with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox`, and `Content-Disposition: attachment` (never active HTML).
+**Nodes** open no port. They connect out to the hub over TLS and accept only fetch jobs. They are not a general proxy.
 
-### 4. Container Hardening, Reproducible Supply Chain & Memory Bounds
-- **Distroless Runtime & Multi-UID All-in-One Separation:** Production Lite images use `gcr.io/distroless/static-debian12` (~9 MB total, no `/bin/sh`, no package manager). In `Dockerfile.all-in-one` (`alpine:3.24`, zero Node.js), `/app` is read-only (`root:root`, `a-w`), the Pure-Go Hub (`edgefetch --mode=hub`, with `EDGEFETCH_DISABLE_FALLBACK_CRAWLER=1`) runs as `edgefetch` (`1000:1000`) owning `0700` `/data/hub`, and the local Go worker + Chromium run as isolated UID `65532:65532` via `su-exec` + `env -i` so worker/browser processes cannot read `/proc/<hub_pid>/environ` or `/data/hub`.
-- **Linux `PR_SET_NO_NEW_PRIVS` + `PR_SET_DUMPABLE=0` + `AllThreadsSyscall6` (`internal/priv/priv_linux.go`):** Reads `/data/options.json`, locks `/data` (`0700`) + `/data/options.json` (`0600`) to `0:0`, performs best-effort zeroing of the raw read buffer, applies `prctl(PR_SET_NO_NEW_PRIVS, 1)` across **all** Go runtime OS threads via `syscall.AllThreadsSyscall6`, clears supplementary groups (`Setgroups([])`), drops all threads to UID/GID `65532:65532`, applies `prctl(PR_SET_DUMPABLE, 0)`, and verifies `uid == 65532` before opening any socket.
-- **AppArmor Profile (`addon/apparmor.txt`):** Denies raw/packet sockets, `mount`, `ptrace`, `dac_override`, `dac_read_search`, `sys_admin`, `net_admin`, `/proc/*/mem`, `/proc/*/environ`, and `/proc/kcore` / `/sys/firmware`, paired with `hassio_api: false`, `homeassistant_api: false`, and `host_network: false`.
-- **Bounded Memory, Server Concurrency & SQLite State:** Enforces `MaxResponseHeaderBytes = 64 KiB`, `io.LimitReader(maxBytes + 1)` per-URL and streaming PDF caps, `MaxTotalBytes = 16 MiB` default per-batch body budget, `MaxConcurrentServerCalls = 4` (`503 server_busy`), `ReadTimeout = 30s` / `IdleTimeout = 120s`, `MaxTrackedHosts = 512` LRU host eviction, `1 MiB` UTF-8 WebSocket frame caps, `20 MiB` streaming gunzip caps, and daily Durable Object `alarm()` SQLite cleanup.
+**Private networks.** Blocked are loopback, private and carrier-grade ranges (so also Tailscale), link-local addresses
+including cloud metadata, and IPv6 outside global unicast, along with the ranges that embed IPv4 addresses. The check
+runs in the dialer, between DNS and `connect`, so a name that changes its address in between does not get through.
+`Authorization` and `Cookie` headers are dropped when a redirect leaves the original site.
 
-### 5. Self-Hosted OAuth 2.1, `/mcp` & `/admin` Hardening
-- **Loopback-Only Default Redirects:** Dynamic Client Registration (`POST /oauth/register`) is rate-limited per IP, omits ring-buffer noise, evicts only ungranted clients, and rejects non-loopback redirect URIs unless the host matches `OAUTH_REDIRECT_ALLOWLIST` (requiring explicit `CALLER_TOKEN` entry on consent even when signed into `/admin`, and labeling `client_name` as unverified self-reported).
-- **Atomic Refresh Rotation & Replay Revocation:** Refresh tokens rotate inside a single synchronous Durable Object SQLite method (`oauthRotateRefreshToken`) requiring `client_id`, keeping consumed token hashes until grant expiry, and revoking the **entire grant** immediately if a rotated refresh token is replayed.
-- **Pre-Check Lockout & Query-String Redaction:** Brute-force lockouts on `/admin/login` and `/oauth/authorize` are checked before evaluating tokens (`auth_failures` bounded against IPv6 sprays), and URL query strings, `#fragments`, and `user:pass@` credentials are scrubbed from crawl logs, activity events, and `edgefetch bug-report` error strings.
+**The browser.** Chromium renders pages in its own sandbox and sends its traffic through a local proxy that applies the
+same address rules. If the sandbox is not available, as in a container without the
+[seccomp profile](deploy/seccomp/chromium-sandbox.json), rendering is switched off. `EDGEFETCH_ALLOW_NO_SANDBOX=1`
+overrides that; `EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1` forbids the override. Chromium and `pdftotext` start with a
+minimal environment, so they do not see your tokens.
 
-### 6. Cryptographic Release Signing, SLSA Provenance & Contributor Secret Isolation
-- **Owner-Only Ed25519 Release Signatures (`checksums.txt.sig` & `release-manifest.json.sig`):** Official `v*` GitHub Releases sign `checksums.txt` and `release-manifest.json` (binding the release tag, 40-hex commit SHA, and `checksums.txt` SHA-256) using an owner-only Ed25519 private key (`RELEASE_SIGNING_PRIVATE_KEY`) sealed exclusively in the tag-gated `release` GitHub Actions environment and verified against [`keys/release-signing-pub.pem`](keys/release-signing-pub.pem) (`SPKI SHA-256: 2ed9e6f815d727738d51bc48c176f2b63d5176c92975f52943fefcf0afe03272`). Fork pull requests and branch workflows never receive access to `release` environment secrets, and GitHub Repository Rulesets enforce immutable `v*` tags (`can_admins_bypass: false`) and block `main` force-pushes.
-- **Key Rotation History:** [`keys/release-signing-pub.pem`](keys/release-signing-pub.pem) was rotated prior to `v2.6.3`: the current pinned key (`SPKI SHA-256: 2ed9e6f815d727738d51bc48c176f2b63d5176c92975f52943fefcf0afe03272`) verifies all immutable releases `>= v2.6.3`, while historical releases `<= v2.6.2` were signed under the initial bootstrap key and remain cryptographically verifiable via GitHub SLSA build provenance (`gh attestation verify --repo bartrumb/edgefetch`).
-- **GitHub SLSA Build Provenance Attestations:** Every release archive (`*.tar.gz`, `*.zip`, `checksums.txt`) and multi-arch GHCR container digest (`ghcr.io/bartrumb/edgefetch-agent`, `ghcr.io/bartrumb/edgefetch`) publishes cryptographic SLSA provenance attestations verifiable via `gh attestation verify --owner bartrumb`.
-- **Operator-Level Web Bot Auth Isolation (`BOT_SIGNING_PRIVATE_KEY`):** Public builds never embed a shared bot-signing private key. Each self-hosted operator mints a dedicated Ed25519 keypair (`edgefetch keygen-bot-auth`) for their own Hub domain (`/.well-known/http-message-signatures-directory`), preventing third-party key abuse.
+**The local API** (`edgefetch serve`, `desktop`) works without a token on loopback only. It rejects requests with a
+foreign `Host` or `Origin`, so a web page in your browser cannot use it.
 
-## Safe Deployment Checklist
+**Hub sign-in.** OAuth clients may redirect to loopback addresses, or to hosts in `OAUTH_REDIRECT_ALLOWLIST`. Refresh
+tokens change on every use, and a reused old one ends the whole grant. GitHub sign-in is off until you configure it,
+admits invited accounts only by default, and identifies the owner by numeric account id, because names can be taken
+over.
 
-1. Generate tokens with at least 32 bytes of cryptographic randomness (`openssl rand -hex 32`).
-2. Use per-site `AGENT_TOKENS` JSON so a decommissioned device can be revoked individually without rotating other sites.
-3. Set `allowed_hosts` in your Home Assistant Add-on configuration whenever your workload targets a known set of domains.
+**The Home Assistant add-on** starts as root to lock its options file, then drops to an unprivileged user before it
+opens a connection. An AppArmor profile limits it. It may call the Supervisor API, which it uses to announce itself in
+hub mode; it has no access to the Home Assistant API and no host network.
+
+**Site adapters** are YAML. They contain no code, and they cannot see secrets or choose a private address.
+
+**robots.txt** is a courtesy, not a security boundary, but people ask. Callers cannot switch it off. A hub's owner can
+list hosts they run or have permission to crawl in `ROBOTS_BYPASS_HOSTS`, and each such fetch is recorded. The optional
+browser-extension node does not check it.
+
+## What is left to you
+
+- Use random tokens of 32 bytes (`openssl rand -hex 32`), one per node, so that you can revoke one without the rest.
+- Put nodes that render pages or read PDFs on a guest network or VLAN if the machine can reach things you care about.
+  Browsers and PDF parsers have bugs, and a sandbox escape would land on that machine.
+- Set `allowed_hosts` on a node that only ever needs a few sites.
+- Keep the hub behind HTTPS. Nodes and SDKs refuse a plain `http` hub unless it is on the same machine, or a container
+  name you allowed with `EDGEFETCH_ALLOW_INSECURE_DOCKER_HUB=1`.
+- Update. Chromium in the images is as old as the image.
+
+## Check a download
+
+```bash
+gh attestation verify edgefetch_<version>_linux_amd64.tar.gz --repo bartrumb/edgefetch
+```
+
+`checksums.txt` and `release-manifest.json` are also signed with the Ed25519 key in
+[`keys/release-signing-pub.pem`](keys/release-signing-pub.pem). The same key is built into the program, and
+`edgefetch update` checks the signature before it installs anything. Releases up to 2.6.2 used an earlier key; check
+those with the attestation.
+
+## Past findings
+
+[docs/SECURITY-LOG.md](docs/SECURITY-LOG.md) describes the kinds of bugs found in this code so far.

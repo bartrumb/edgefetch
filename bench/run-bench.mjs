@@ -10,7 +10,7 @@
  *  - Extraction throughput (`pages/sec`)
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -335,9 +335,4 @@ ${rows.map((r) => `| ${r.name} | ${r.rawTok.toLocaleString('en-US')} | ${r.naive
 3. **Rich Format Structure:** Stack Overflow \`✅ Accepted Answer\` ordering, KaTeX \`\\sum\` LaTeX formulas, GFM tables, Jupyter \`.ipynb\` cell outputs, OpenAPI \`3.1\` endpoint summaries, and Hugging Face YAML frontmatter tables are preserved.
 `;
 
-if (process.argv.includes('--write')) {
-  writeFileSync(resolve(here, 'RESULTS.md'), markdownReport, 'utf8');
-  console.log(`Wrote bench/RESULTS.md (total LLM token reduction: -${totalSavingsPct}%, 8/8 fidelity gates passed)`);
-} else {
-  console.log(markdownReport);
-}
+console.log(markdownReport);

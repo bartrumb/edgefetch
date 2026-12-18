@@ -1023,7 +1023,7 @@ test('private browser sessions, agents and jobs, and webhook payloads', async ()
         visibility: 'private',
         collectionId: 'private:owner:secret-notes',
         limit: 1,
-        webhook: { url: 'https://webhook.example.com/hook', events: ['crawl.completed'], secret: 'wh-secret-0123456789' },
+        webhook: { url: 'https://webhook.example.com/hook', events: ['crawl.completed'], secret: 'wh-secret-0123456789' }, // gitleaks:allow
       },
       metaDb: metaDb as never,
       selfHost: 'hub.example.com',

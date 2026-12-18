@@ -635,7 +635,7 @@ test('Twitch sends the client id with the token, and neither leaks', async () =>
   assert.equal(kickSpec.envKeyName, 'KICK_API_TOKEN');
 
   // 2. #150 nyt-api Vault key -> api-key query param, private visibility, zero secret leakage
-  const nytSecret = 'VAULT_NYT_SECRET_XYZ_987';
+  const nytSecret = 'VAULT_NYT_SECRET_XYZ_987'; // gitleaks:allow
   await vault.setApiKey({
     userId: 'user-nyt',
     provider: 'nyt-api',
@@ -1541,7 +1541,7 @@ test('Podcast Index requests are signed, and IGDB sends the client id', async ()
   assert.equal(resolveOfficialApiProviderSpec('discogs').defaultInjection?.prefix, 'Discogs token=');
 
   // 2. Podcast Index async SHA-1 header calculation & secret scrubbing
-  const piKey = 'pi-key-secret-0123456789';
+  const piKey = 'pi-key-secret-0123456789'; // gitleaks:allow
   const piSecret = 'pi-api-secret-xyz+987 654';
   const fixedNowMs = 1_732_860_000_000;
   const expectedSha1 = createHash('sha1')
@@ -1559,7 +1559,7 @@ test('Podcast Index requests are signed, and IGDB sends the client id', async ()
   assert.equal(piHeaders?.Authorization, expectedSha1);
 
   // 3. IGDB Client-ID sync header + secret scrubbing
-  const igdbSecret = 'igdb-bearer-secret-1234567890';
+  const igdbSecret = 'igdb-bearer-secret-1234567890'; // gitleaks:allow
   const igdbClientId = 'igdb-client-id-secret-abcdef';
   const igdbHeaders = resolveOfficialApiExtraHeaders({
     provider: 'igdb',

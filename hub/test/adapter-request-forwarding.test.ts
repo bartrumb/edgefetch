@@ -83,7 +83,7 @@ test('a GraphQL shop is read with POST, and only safe headers are forwarded', as
           url: 'https://shop.example.com/store/products',
           kind: 'json',
           headers: {
-            'x-publishable-api-key': 'pk_safe_12345',
+            'x-publishable-api-key': 'pk_safe_12345', // gitleaks:allow
             authorization: 'Bearer leak',
             cookie: 'session=abc',
             'x-forwarded-for': '127.0.0.1',

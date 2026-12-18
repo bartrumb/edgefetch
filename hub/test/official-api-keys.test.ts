@@ -650,7 +650,7 @@ test('key hints hide short keys', async () => {
     vaultMasterKey: VAULT_MASTER_KEY,
     userId: 'alice',
     provider: 'api-data-gov',
-    apiKey: 'a-long-enough-api-key-9876',
+    apiKey: 'a-long-enough-api-key-9876', // gitleaks:allow
   });
   assert.equal(longKey.ok, true);
   if (longKey.ok) assert.equal(longKey.keyHint, '...9876');
@@ -843,7 +843,7 @@ test('provider errors, spans and archives do not leak keys or pass as content', 
   assert.equal(err502Serialized.includes(formSecret), false);
 
   const spanAttrs = sanitizeSpanAttributes({
-    'subscription-key': 'secret_sub_attr_1234',
+    'subscription-key': 'secret_sub_attr_1234', // gitleaks:allow
     detail: 'subscription-key=secret_sub_inline_5678',
   });
   assert.equal(spanAttrs['subscription-key'], '[redacted]');
@@ -981,7 +981,7 @@ test('provider errors, spans and archives do not leak keys or pass as content', 
     assert.ok(dt < 75, `78 KB CSR shell for ${tc.url} exceeded 75ms budget: ${dt.toFixed(2)}ms`);
   }
   assert.deepEqual(
-    extractSensitiveHeaderSecrets({ transactionSrc: 'edgefetch', transId: 'edgefetch-123', 'subscription-key': 'sub_secret_1234' }),
+    extractSensitiveHeaderSecrets({ transactionSrc: 'edgefetch', transId: 'edgefetch-123', 'subscription-key': 'sub_secret_1234' }), // gitleaks:allow
     ['sub_secret_1234'],
   );
 });

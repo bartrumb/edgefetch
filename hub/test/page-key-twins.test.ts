@@ -423,7 +423,7 @@ test('page-key requests respect the setting in scrape and extract, and skip the 
   // Same user with DIFFERENT apiKey value MUST NOT hit prior keyScope cache
   let userADiffKeyCount = 0;
   const userADiffKey = await executeExtractCall({
-    payload: { urls: [privUrl], maxAgeMs: 60_000, apiKeys: { 'api-data-gov': 'alice-rotated-key-222' } },
+    payload: { urls: [privUrl], maxAgeMs: 60_000, apiKeys: { 'api-data-gov': 'alice-rotated-key-222' } }, // gitleaks:allow
     env: { ARTIFACTS: bucket, META: metaDb },
     userId: 'user_alice',
     now: nowMs + 5000,
@@ -657,10 +657,10 @@ test('a page key is never used for another site, and never appears in the reply'
       id: 'algolia',
       pageUrl: 'https://shop-alg.example.com/search?q=gravel+tires',
       twinHost: 'algdemo16-dsn.algolia.net',
-      twinUrl: 'https://algdemo16-dsn.algolia.net/1/indexes/products/query?x-algolia-application-id=ALGDEMO16&x-algolia-api-key=secret_alg_key_16',
-      secret: 'secret_alg_key_16',
+      twinUrl: 'https://algdemo16-dsn.algolia.net/1/indexes/products/query?x-algolia-application-id=ALGDEMO16&x-algolia-api-key=secret_alg_key_16', // gitleaks:allow
+      secret: 'secret_alg_key_16', // gitleaks:allow
       html: `<!doctype html><html><head><title>Search: gravel tires</title>
-        <script id="page-key-config" type="application/json">{"provider":"algolia","appId":"ALGDEMO16","apiKey":"secret_alg_key_16","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query"}</script>
+        <script id="page-key-config" type="application/json">{"provider":"algolia","appId":"ALGDEMO16","apiKey":"secret_alg_key_16","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query"}</script> <!-- gitleaks:allow -->
         <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":"Gravel Tires Fallback"}</script>
       </head><body><main><h1>Gravel Tires Fallback</h1><p>Fallback search hit Pathfinder Pro.</p></main></body></html>`,
       twinBody: JSON.stringify({
@@ -1002,7 +1002,7 @@ test('Ecwid and Medusa stores use the page\'s key only for the same site', async
   const medusaHtml = `<!doctype html><html><head><title>Medusa Hoodie</title></head><body>
     <h1 data-testid="product-title">Medusa Zip Hoodie</h1>
     <div data-testid="product-description">Warm organic cotton zip hoodie.</div>
-    <script>window.__MEDUSA_ENV = {"_medusa_":true,"publishableKey":"pk_01JABCDEF1234567890ABCDEF"};</script>
+    <script>window.__MEDUSA_ENV = {"_medusa_":true,"publishableKey":"pk_01JABCDEF1234567890ABCDEF"};</script> <!-- gitleaks:allow -->
     <script>self.__next_f.push([1,"{\\"handle\\":\\"hoodie\\",\\"sku\\":\\"MED-1\\",\\"currency_code\\":\\"eur\\",\\"amount\\":6230}"])</script>
   </body></html>`;
 
@@ -1140,7 +1140,7 @@ test('Ecwid and Medusa stores use the page\'s key only for the same site', async
     },
   });
   assert.equal(medOn.status, 200);
-  assert.equal(capturedMedusaKey, 'pk_01JABCDEF1234567890ABCDEF');
+  assert.equal(capturedMedusaKey, 'pk_01JABCDEF1234567890ABCDEF'); // gitleaks:allow
   assert.ok(String(medOn.body.markdown).includes('Medusa Twin Hoodie'));
 });
 

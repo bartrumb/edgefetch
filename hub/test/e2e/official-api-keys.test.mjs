@@ -566,7 +566,7 @@ describe('keys and collections', () => {
 describe('attempts to read a key', () => {
 
   test('a redirect, an echoed error and traces do not contain the key', async () => {
-    const secret = 'T5_DGOV_SECRET_991122';
+    const secret = 'T5_DGOV_SECRET_991122'; // gitleaks:allow
     const otlpPayloads = [];
     const router = createOutboundRouter();
     router.route('https://otlp-t5.example.com/v1/traces', async (_u, req) => {

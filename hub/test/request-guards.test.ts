@@ -731,7 +731,7 @@ test('prompt injection in large pages and app shells, private headers, empty bod
     oauthStore: createMemoryOAuthStore(),
     allowedTargets: ['auto', 'agent', 'container'] as const,
     defaultTarget: 'auto' as const,
-    vaultMasterKey: '0123456789abcdef0123456789abcdef',
+    vaultMasterKey: '0123456789abcdef0123456789abcdef', // gitleaks:allow
     listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
     clearAffinities: async () => undefined,
     revokeGrant: async () => false,
@@ -937,7 +937,7 @@ test('private errors look the same on every route', async () => {
   assert.equal(poisonedWb, null, 'tryFetchWaybackSnapshot must reject off-archive.org finalUrl');
 
   // R3-TS-4: refreshDownstreamOAuthIfNeeded must reject literal JSON "null", "[]", "123" without throwing TypeError
-  const vaultMasterKey = '0123456789abcdef0123456789abcdef';
+  const vaultMasterKey = '0123456789abcdef0123456789abcdef'; // gitleaks:allow
   const vaultStore = createMemoryMcpVaultStore();
   const oauthSecret = {
     kind: 'oauth2' as const,

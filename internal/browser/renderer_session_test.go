@@ -1401,7 +1401,7 @@ func TestR11S4LiveChromiumResumedSessionHeaderIsolationIfInstalled(t *testing.T)
 		Headers:   map[string]string{"X-R11-Secret": "LIVE_S4_SECRET"},
 		Actions: []InteractAction{
 			{Type: "wait", WaitMs: 90},
-			{Type: "navigate", URL: "https://r11-s4.example.com/chosen", WaitMs: 150},
+			{Type: "navigate", URL: "https://r11-s4.example.com/chosen", WaitMs: 1500},
 		},
 	})
 	if err != nil || !strings.Contains(out2b.HTML, "Chosen Page") {

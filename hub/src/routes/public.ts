@@ -21,7 +21,7 @@ export async function handlePublicRoutes(c: HubContext): Promise<Response | null
   if (openApiRes) return openApiRes;
   const faviconRes = handleFaviconRoute(request, url);
   if (faviconRes) return faviconRes;
-  const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION);
+  const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION, c.resolveEffectiveBypassAllowlist);
   if (botRes) return botRes;
 
   return null;

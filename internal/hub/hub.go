@@ -446,6 +446,11 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 	for _, k := range keys {
 		kids = append(kids, k.Kid)
 	}
+	// The owner may exempt sites of their own, and this page must say so.
+	robotsPolicy := "strict-rfc9309"
+	if len(s.effectiveRobotsBypassHosts()) > 0 {
+		robotsPolicy = "rfc9309-except-hosts-exempted-by-operator"
+	}
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"bot":             "EdgeFetch",
@@ -454,7 +459,7 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 		"userAgent":       ua,
 		"operatorContact": contact,
 		"policies": map[string]any{
-			"robotsTxt":         "strict-rfc9309",
+			"robotsTxt":         robotsPolicy,
 			"contentSignals":    "honored (ai-input)",
 			"crawlDelay":        "honored",
 			"retryAfter":        "honored",

@@ -7794,7 +7794,7 @@ test('SEC-R3-B8: deep branch closure across framework-detect, scrape-advanced, w
   assert.equal(normalizeClientRateLimitIp('1:2:3:4:5:6:7:8:9'), '1:2:3:4:5:6:7:8:9');
 });
 
-// Shop Shepherd security audit run-3 (crawler-search-read-scope-triggers-fetch): search is a crawl:read tool, but a
+// search is a crawl:read tool, but a
 // site: query ran the same edge-map crawl /v1/map refuses without crawl:fetch, and include_raw_content ran extract.
 test('search without crawl:fetch never makes the hub fetch a caller-chosen site', async () => {
   const fetched: string[] = [];

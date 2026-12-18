@@ -25,6 +25,22 @@ export function nodeProcessingEnabled(env: { NODE_PROCESSING?: string }): boolea
 /** Payload fields that need the Cloudflare hub itself (its MCP vault, D1 collections or choice of node). */
 const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId', 'site'] as const;
 
+/** Scrape options and formats the Go hub does not have yet. Remove each one here when Go gains it. */
+const NOT_IN_GO_YET = ['ocr', 'parsers', 'waybackFallback', 'apiKeys', 'atsLiteBoard', 'allowPageKeyTwins', 'auth'] as const;
+const GO_FORMATS = new Set(['markdown', 'text', 'html', 'rawHtml', 'links', 'images', 'branding', 'records', 'attributes']);
+
+/** The first option or format only the hub handles. A node would ignore it, and the caller would not know. */
+function optionNotInGo(payload: Record<string, unknown>): string | null {
+  for (const f of NOT_IN_GO_YET) {
+    if (payload[f] !== undefined && payload[f] !== null) return `option:${f}`;
+  }
+  for (const f of Array.isArray(payload.formats) ? payload.formats : []) {
+    const name = typeof f === 'string' ? f : (f as { type?: unknown } | null)?.type;
+    if (typeof name !== 'string' || !GO_FORMATS.has(name)) return `format:${String(name)}`;
+  }
+  return null;
+}
+
 /** Why a request must stay on the hub, or null when a node can answer it on its own. */
 export function requestNeedsHub(payload: Record<string, unknown>, callerUserId: string): string | null {
   if (callerUserId !== 'owner') return 'member_caller';
@@ -34,7 +50,7 @@ export function requestNeedsHub(payload: Record<string, unknown>, callerUserId: 
   }
   if (payload.visibility === 'private') return 'private_visibility';
   if (findCallerCookieRejection(payload).rejected) return 'caller_cookies'; // the hub refuses these
-  return null;
+  return optionNotInGo(payload);
 }
 
 /**

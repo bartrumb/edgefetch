@@ -690,7 +690,7 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
   }
 });
 
-test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps are answered by a 2.8.42+ node through /agent/relay-reply', async () => {
+test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps are answered by a 2.9.4+ node through /agent/relay-reply', async () => {
   const h = await setup();
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
@@ -707,7 +707,7 @@ test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps 
     const wrongReplies: Promise<Response>[] = [];
     h.coordinator.connectMockAgent({
       siteId: 'site-node',
-      version: '2.8.42',
+      version: '2.9.4',
       onServerMessage: (raw) => {
         const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: (typeof relayed)[number]['relay'] };
         if (m.type !== 'relay') return;

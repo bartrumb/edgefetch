@@ -14030,7 +14030,7 @@ test('scrape skips the speculative llms.txt probe on site-adapter hosts unless a
   assert.equal(await sentDiscover({ url: 'https://plain-docs.example.org/guide/start' }), true, 'non-adapter host keeps auto discovery');
 });
 
-test('node processing: relayToNode picks only nodes on 2.8.42+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
+test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
   const sockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   let n = 0;
   const engine = new AgentHubEngine({
@@ -14048,14 +14048,14 @@ test('node processing: relayToNode picks only nodes on 2.8.42+, binds the reply 
   // Only an old node: nothing is relayed.
   const old = makeFakeSocket(['site:site-old']);
   sockets.push(old);
-  engine.registerAgent(old, 'site-old', 'amd64', { version: '2.8.35' });
-  assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.8.42 cannot answer relay messages');
+  engine.registerAgent(old, 'site-old', 'amd64', { version: '2.9.3' });
+  assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.9.4 ignore scrape options');
   assert.equal(lastRelay(old), undefined);
 
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = makeFakeSocket(['site:site-new']);
   sockets.push(cur);
-  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.9.3' });
+  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.9.4' });
   const pending = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
   const msg = lastRelay(cur)!;
@@ -14071,7 +14071,7 @@ test('node processing: relayToNode picks only nodes on 2.8.42+, binds the reply 
   // A busy node is skipped for the next one.
   const cur2 = makeFakeSocket(['site:site-new2']);
   sockets.push(cur2);
-  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.9.3' });
+  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.9.4' });
   const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
@@ -14104,6 +14104,14 @@ test('node processing: off unless NODE_PROCESSING=on; only owner-level requests 
   assert.equal(requestNeedsHub({ url: 'https://example.com/', visibility: 'private' }, 'owner'), 'private_visibility');
   assert.equal(requestNeedsHub({ url: 'https://example.com/', site: 'home' }, 'owner'), 'hub_only_field:site');
   assert.equal(requestNeedsHub({ url: 'https://example.com/', cookies: 'a=b' }, 'owner'), 'caller_cookies');
+  // A node would ignore an option its Go hub does not have, so such a request stays here.
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', ocr: 'always' }, 'owner'), 'option:ocr');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: ['markdown', 'summary'] }, 'owner'), 'format:summary');
+  assert.equal(requestNeedsHub({ url: 'https://example.com/', formats: [{ type: 'json', schema: {} }] }, 'owner'), 'format:json');
+  assert.equal(
+    requestNeedsHub({ url: 'https://example.com/', redactPii: true, includeTags: ['main'], formats: ['markdown', 'links'] }, 'owner'),
+    null,
+  );
 });
 
 test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects and DO hibernation', async () => {

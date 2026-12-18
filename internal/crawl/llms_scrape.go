@@ -491,7 +491,10 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			OnlyMainContent: onlyMain,
 			IncludeImages:   inlineImages,
 			RedactPII:       r.RedactPII,
+			IncludeTags:     r.IncludeTags,
+			ExcludeTags:     r.ExcludeTags,
 		})
+		res.ContentScopingApplied = len(r.IncludeTags) > 0 || len(r.ExcludeTags) > 0
 		md, text := ext.Markdown, ext.Text
 		if strings.TrimSpace(r.Query) != "" {
 			md = extract.RerankPassages(md, r.Query, 16_000)

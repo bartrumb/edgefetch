@@ -486,8 +486,8 @@ function isAttachment(v: unknown): v is AgentAttachment {
   return typeof a.siteId === 'string' && typeof a.connectedAt === 'number' && a.replaced !== true;
 }
 
-/** From this version on, a node's built-in Go hub answers scrape, extract and map the way this hub does. */
-export const MIN_RELAY_NODE_VERSION = '2.8.42';
+/** From this version on, a node's built-in Go hub follows every scrape option that `requestNeedsHub` lets through. */
+export const MIN_RELAY_NODE_VERSION = '2.9.4';
 /** The node allows 120 s per relayed request, plus the reply upload. */
 export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
 

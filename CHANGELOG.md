@@ -12,7 +12,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`edgefetch init --dry-run` shows only the entry it would add.** It used to print the whole settings file of each
   client, including the keys of other servers.
 - **With `NODE_PROCESSING=on`, nodes also answer the owner's `extract` and `map` requests**, not only `scrape`. The hub
-  sends them to nodes on 2.8.42 or later.
+  sends them to nodes on 2.9.4 or later.
 - **Plain output starts with the page title** when the page has no main heading of its own.
 - **Crawls and batch scrapes on the self-hosted hub run in the background.** `POST /v1/crawl` and
   `POST /v1/batch/scrape` answer at once with a status address, as on the Cloudflare hub; `"sync": true` waits for the
@@ -24,6 +24,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **Scrape options on the self-hosted hub.** It accepted `redactPii`, `includeTags`, `excludeTags`, `checkPromptInjection`,
+  `headers`, `jsonFilter`, `waitSelector`, `blockTrackers`, `location`, `timeout`, `maxPages`, `discoverLlmsTxt`,
+  `preferOriginMarkdown`, `noCache`, `ephemeral` and the `attributes` and `branding` formats without a word and ignored
+  them. They now work as on the Cloudflare hub. **If you relied on `redactPii` there, stored pages may still contain
+  personal data.**
+- **The scrape cache of the self-hosted hub returns the page you asked for.** After a scrape with `maxChars` or `query`, a
+  later request with `maxAge` got the shortened page, and one with other options got the first one's content.
 - **`jobs` on the self-hosted hub reads large job boards.** Boards over 8 MiB, which many well-known employers have, were
   reported as unreadable. `domains` now also looks at a company's careers pages instead of only its homepage.
 - **`edgefetch crawl` reads more than ten pages of a level.** It dropped the others without a word, so `--limit=50` rarely

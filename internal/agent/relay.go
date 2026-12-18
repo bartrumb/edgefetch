@@ -100,6 +100,14 @@ type RelayResponse struct {
 	Page *RelayPage `json:"page,omitempty"`
 	// Salaries are the pay ranges a jobs search read, for the hub's salaries tool.
 	Salaries any `json:"salaries,omitempty"`
+	// Catalog is what a catalog request read, for the hub to keep.
+	Catalog *RelayCatalog `json:"catalog,omitempty"`
+}
+
+// RelayCatalog holds a shop's products, one JSON object on each line, and the hashes that tell the next run what changed.
+type RelayCatalog struct {
+	Products string `json:"products"`
+	Hashes   any    `json:"hashes"`
 }
 
 // RelayPage is the page a scrape read: after redaction, before the query and maxChars.
@@ -220,7 +228,7 @@ func executeRelay(ctx context.Context, relay HubRelayFunc, req *RelayRequest) Re
 	if base64.StdEncoding.DecodedLen(len(resp.BodyB64)) > MaxRelayResponseBytes {
 		return relayError(http.StatusBadGateway, "relay_response_too_large")
 	}
-	if len(resp.Artifacts) > 0 {
+	if len(resp.Artifacts) > 0 || resp.Catalog != nil {
 		if raw, err := json.Marshal(resp); err != nil || len(raw) > maxRelayReplyBytes {
 			return relayError(http.StatusBadGateway, "relay_response_too_large")
 		}

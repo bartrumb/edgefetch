@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -29,6 +30,9 @@ type RelayCaller struct {
 	// it found nothing. SECContact is its operator's contact for SEC EDGAR.
 	MapsPlaces *string
 	SECContact string
+	// KeepCatalog receives the products of a shop, one JSON object on each line, and their hashes. That hub keeps them and
+	// compares them with the caller's earlier runs.
+	KeepCatalog func(products string, hashes catalog.SnapshotHashBundle)
 }
 
 type relayCallerKey struct{}

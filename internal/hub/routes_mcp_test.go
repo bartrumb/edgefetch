@@ -363,6 +363,9 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	catRun := 0
 	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
 		if strings.Contains(rq.URL, "/products.json") {
+			if !strings.Contains(rq.URL, "page=1") {
+				return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, Body: `{"products":[]}`}
+			}
 			catRun++
 			price := "29.00"
 			if catRun > 1 {
@@ -375,7 +378,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 		}
 		return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, Body: `<html><body><main><h1>About</h1></main></body></html>`}
 	}
-	recCat1, bCat1 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com", "maxPages": 1}, nil, nil)
+	recCat1, bCat1 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com"}, nil, nil)
 	catID := strField(bCat1["catalogId"])
 	if recCat1.Code != 200 || catID == "" || bCat1["platform"] != "shopify" {
 		t.Fatalf("catalog run 1 failed: %d %+v", recCat1.Code, bCat1)
@@ -385,7 +388,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 	if recCatSt.Code != 200 || recCatRecs.Code != 200 || bCatRecs["matchedProducts"] != float64(1) {
 		t.Fatalf("catalog status/records failed: %d %d %+v", recCatSt.Code, recCatRecs.Code, bCatRecs)
 	}
-	recCat2, bCat2 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com", "maxPages": 1}, nil, nil)
+	recCat2, bCat2 := doJSONReq(t, rte.handler, "POST", "/v1/catalog", map[string]any{"url": "https://shop.example.com"}, nil, nil)
 	diffMap, _ := bCat2["diff"].(map[string]any)
 	if recCat2.Code != 200 || diffMap == nil || diffMap["changed"] != float64(1) {
 		t.Fatalf("expected catalog snapshot diff changed=1 on 2nd pull: %+v", bCat2)

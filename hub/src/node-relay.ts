@@ -51,6 +51,13 @@ export interface RelayReplyBody {
   page?: { title?: string; markdown: string };
   /** Pay ranges a jobs search read. */
   salaries?: unknown;
+  /** What a catalog request read: the products as NDJSON, and their hashes. */
+  catalog?: RelayCatalog;
+}
+
+export interface RelayCatalog {
+  products: string;
+  hashes: { products: Record<string, string>; variants: Record<string, string> };
 }
 
 function bytesToB64(bytes: Uint8Array): string {

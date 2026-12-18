@@ -243,6 +243,7 @@ type SnapshotHashBundle struct {
 // CatalogStatusSummary summarizes the status, counts, and diff of a catalog run.
 type CatalogStatusSummary struct {
 	OK               bool                 `json:"ok"`
+	Visibility       string               `json:"visibility,omitempty"`
 	CatalogID        string               `json:"catalogId"`
 	Status           CatalogRunStatus     `json:"status"`
 	Platform         string               `json:"platform"`

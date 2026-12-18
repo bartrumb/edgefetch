@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
@@ -67,7 +68,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 				caller.SearchMode = req.Search
 			}
 		}
-		caller.KeepSalaries = pages.keepSalaries
+		caller.KeepSalaries, caller.KeepCatalog = pages.keepSalaries, pages.keepCatalog
 		if req.Company != nil {
 			caller.MapsPlaces, caller.SECContact = req.Company.Places, req.Company.SECContact
 		}
@@ -101,6 +102,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			Artifacts: slices.Clone(pages.pages),
 			Page:      pages.whole,
 			Salaries:  pages.salaries,
+			Catalog:   pages.catalog,
 		}
 	}
 }
@@ -128,6 +130,7 @@ type relayPages struct {
 	whole *agent.RelayPage
 	// salaries holds []jobs.SalaryObservation, or nil so that the reply leaves it out.
 	salaries any
+	catalog  *agent.RelayCatalog
 }
 
 // add keeps a page and returns its ID on the forwarding hub, or "" when the reply has no room for it.
@@ -166,6 +169,12 @@ func (p *relayPages) keepSalaries(seen []jobs.SalaryObservation) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.salaries = seen
+}
+
+func (p *relayPages) keepCatalog(products string, hashes catalog.SnapshotHashBundle) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.catalog = &agent.RelayCatalog{Products: products, Hashes: hashes}
 }
 
 func relayJSONError(status int, code string) agent.RelayResponse {

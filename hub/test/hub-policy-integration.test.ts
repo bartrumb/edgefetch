@@ -1004,6 +1004,74 @@ test('node processing: a node answers jobs, and this hub runs its web searches w
   }
 });
 
+test('node processing: a node reads a catalog, and this hub keeps it and compares it with the last run', async () => {
+  const h = await setup();
+  const dir = await mkdtemp(join(tmpdir(), 'edgefetch-node-catalog-'));
+  try {
+    const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
+    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    const relayed: Array<Record<string, unknown>> = [];
+    const replies: object[] = [];
+    h.coordinator.connectMockAgent({
+      siteId: 'site-node',
+      version: '2.9.4',
+      onServerMessage: (raw) => {
+        const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: { path: string; bodyB64: string } };
+        if (m.type !== 'relay') return;
+        relayed.push({ path: m.relay.path, ...(JSON.parse(atob(m.relay.bodyB64)) as object) });
+        void h.call('/agent/relay-reply', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
+          body: JSON.stringify(replies.shift()),
+        });
+      },
+    });
+    const origin = 'https://shop.example.com';
+    const reply = (prices: number[], status = 'complete') => ({
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      bodyB64: btoa(JSON.stringify({ ok: true, catalogId: 'cat_nodes_own_id', status, platform: 'shopify', origin, products: prices.length, variants: prices.length, pages: 1, pagesRead: 1, diff: null, createdAt: 'x', updatedAt: 'x' })),
+      catalog: {
+        products: prices.map((price, i) => `${JSON.stringify({ platform: 'shopify', origin, productId: `${i}`, title: `Mug ${i}`, variants: [{ variantId: `${i}`, price, currency: 'CAD', available: true }] })}\n`).join(''),
+        hashes: { products: Object.fromEntries(prices.map((p, i) => [`${i}`, `p${p}`])), variants: Object.fromEntries(prices.map((p, i) => [`${i}::${i}`, `v${p}`])) },
+      },
+    });
+    const post = async (body: object, who = 'gh_101') => {
+      const res = await h.call('/v1/catalog', { method: 'POST', headers: { ...h.bearer(who), 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as Record<string, any> };
+    };
+    const read = async (path: string, who = 'gh_101') => {
+      const res = await h.call(`/v1/catalog/${path}`, { headers: h.bearer(who) });
+      return { status: res.status, body: (await res.json()) as Record<string, any> };
+    };
+
+    for (const kept of ['in memory', 'in the bucket']) {
+      if (kept === 'in the bucket') Object.assign(h.env, { ARTIFACTS: new NodeFsR2Bucket(dir) });
+      const shop = kept === 'in memory' ? origin : `${origin}/collections/mugs`;
+      replies.push(reply([9, 10, 11]), reply([9, 12, 11]), reply([9]), reply([9, 12], 'partial'));
+      const first = (await post({ url: shop, pauseMs: 1000, sync: true })).body;
+      assert.notEqual(first.catalogId, 'cat_nodes_own_id', 'this hub names the run');
+      assert.deepEqual([first.status, first.products, first.diff, first.visibility], ['complete', 3, null, 'private'], kept);
+      assert.deepEqual(relayed.at(-1), { path: '/v1/catalog', url: shop, pauseMs: 1000 });
+      const records = await read(`${first.catalogId}/records?limit=2`);
+      assert.deepEqual([records.body.totalProducts, records.body.records.map((r: { title: string }) => r.title)], [3, ['Mug 0', 'Mug 1']], kept);
+      assert.equal((await read(`${first.catalogId}/records`, 'gh_202')).status, 404, 'another member cannot read it');
+
+      assert.equal((await post({ url: shop })).body.diff.changed, 1, kept);
+      const shrunk = (await post({ url: shop })).body;
+      assert.deepEqual([shrunk.warning, shrunk.previousProducts, shrunk.diff.removed], ['shrink', 3, 2], kept);
+      assert.equal((await post({ url: shop })).body.diff, null, 'an unfinished run is not compared');
+    }
+
+    replies.push({ status: 502, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_response_too_large"}') });
+    const failed = (await post({ url: origin })).body;
+    assert.deepEqual([failed.ok, failed.status, failed.reason], [false, 'partial', 'relay_response_too_large']);
+  } finally {
+    h.coordinator.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 // Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms
 // (docs/HUB-NODE-PROCESSING-PLAN.md). So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin

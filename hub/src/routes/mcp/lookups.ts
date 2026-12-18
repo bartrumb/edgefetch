@@ -118,6 +118,7 @@ export function catalogTool(c: RouteContext): NonNullable<McpServerDeps['execute
       payload: args as CatalogCallPayload,
       env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
       executeHubFetch: makeCatalogHubFetch(c, `mcp-catalog:${principal ?? 'client'}`),
+      askNode: c.executeHubFetch.askNode,
       selfHost: url.hostname,
       principal: principal ?? 'mcp',
       userId: effectiveUserId,

@@ -7,12 +7,12 @@
  * What needs this hub's storage or keys is added to a scrape's answer here (node-page.ts). A request that needs more than
  * that from this hub, and every request while no node can take it, is processed here.
  *
- * The shared scrape, extract, map, interact, jobs and company functions ask a node themselves, so every route and tool that reads a
- * page goes the same way.
+ * The shared scrape, extract, map, interact, jobs, company and catalog functions ask a node themselves, so every route and tool
+ * that reads a page goes the same way.
  */
 import { hasExplicitCallerApiKeys } from './api-keys';
 import { addHubPart, splitScrapePayload } from './node-page';
-import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayCatalog, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { getActiveRequestTracer, type RequestTracer, setActiveSpanAttribute } from './otel';
 import { type SalaryObservation, storeSalaryObservations } from './salaries';
 import {
@@ -110,9 +110,9 @@ async function storePages(bucket: R2Bucket, userId: string, privateOnly: boolean
   );
 }
 
-/** One call of a shared scrape, extract, map, interact, jobs or company function, after its caller was authenticated. */
+/** One call of a shared scrape, extract, map, interact, jobs, company or catalog function, after its caller was authenticated. */
 export interface NodeCall {
-  path: '/v1/scrape' | '/v1/extract' | '/v1/map' | '/v1/interact' | '/v1/jobs' | '/v1/company';
+  path: '/v1/scrape' | '/v1/extract' | '/v1/map' | '/v1/interact' | '/v1/jobs' | '/v1/company' | '/v1/catalog';
   payload: object;
   userId: string | undefined;
   selfHost: string | undefined;
@@ -130,6 +130,8 @@ export interface NodeAnswer {
   body: Record<string, unknown>;
   retryAfter?: string;
   processing?: 'node';
+  /** The products a catalog run read. */
+  catalog?: RelayCatalog;
 }
 
 /** Asks a node to answer a call. Null means that the hub must process it. */
@@ -199,6 +201,7 @@ export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url
         body: body as Record<string, unknown>,
         ...(retryAfter ? { retryAfter } : {}),
         processing: 'node',
+        ...(result.reply.catalog ? { catalog: result.reply.catalog } : {}),
       };
     }
     return null;

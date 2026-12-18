@@ -7,7 +7,7 @@ import {
   tryAcquireUserExtractSlots,
   tryAcquireUserMapSlot,
 } from '../../caller-limits';
-import type { McpServerDeps } from '../../mcp';
+import type { McpServerDeps } from '../../mcp-call';
 import { tryScrapeViaConnectedMcp } from '../../mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from '../../mcp-vault';
 import { getActiveCallerAuthContext } from '../../oauth';

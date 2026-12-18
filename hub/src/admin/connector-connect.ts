@@ -1,5 +1,5 @@
 import { classifyClosedApiMcpTarget } from '../mcp-catalog';
-import { testAndListRemoteMcpTools } from '../mcp-federation';
+import { testAndListRemoteMcpTools } from '../mcp-remote';
 import { isCommunityMcpBlocked, isSafePublicHttpsUrl, validateConnectorDomains } from '../mcp-registry';
 import {
   buildMaskedAuthSummary,

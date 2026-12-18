@@ -54,7 +54,10 @@ import { verifyStoredArtifact } from '../src/ingest.ts';
 
 import { buildBlockedInfo } from '../src/blocked.ts';
 import { buildDeterministicSummary, completeLlmTurn, redactLlmConfigForLog, resolveLlmConfig } from '../src/llm.ts';
-import { handleMcpRequest, truncateResultBodies } from '../src/mcp.ts';
+import { handleMcpRequest } from '../src/mcp.ts';
+import type { McpServerDeps } from '../src/mcp-call.ts';
+import { truncateResultBodies } from '../src/mcp-fetch.ts';
+import { callTool } from '../src/mcp-tools.ts';
 import {
   ADMIN_COOKIE_NAME,
   authorizeMcpRequest,
@@ -3202,13 +3205,18 @@ test('search without crawl:fetch never reads a site the caller chose', async () 
   assert.ok(fetched.length > 0, `with crawl:fetch the search still maps the site: ${answers.join(' ')}`);
 
   // Both ways to call it (MCP search and POST /v1/search) check the caller's scope.
-  // The runner bundles tests into a temp dir and runs from hub/, so read the source from the working directory.
-  const { readFileSync } = await import('node:fs');
   const routes = readRouteSources(join(process.cwd(), 'src'));
   assert.match(routes, /askNode: Array\.isArray\(scopes\) && scopes\.includes\('crawl:fetch'\) \? askNode : undefined/);
   assert.match(routes, /askNode: auth\.scopes\.includes\('crawl:fetch'\) \? askNode : undefined/);
-  const mcp = readFileSync(join(process.cwd(), 'src/mcp.ts'), 'utf8');
-  assert.match(mcp, /deps\.executeSearch\(\{ args, principal, userId, scopes \}\)/);
+
+  let given: readonly string[] | undefined;
+  const executeSearch: McpServerDeps['executeSearch'] = async ({ scopes }) => {
+    given = scopes;
+    return { status: 200, body: {} };
+  };
+  const deps = { executeSearch } as unknown as McpServerDeps;
+  await callTool({ name: 'search', args: { query: 'x' }, scopes: ['crawl:read'], principal: 'p', userId: 'owner', deps });
+  assert.deepEqual(given, ['crawl:read']);
 });
 
 // ---------------------------------------------------------------------------------------------------------------

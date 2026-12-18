@@ -565,17 +565,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "headers": hdrs}, true, nil
 
-	case "mcp_fed_redact_secrets_extra":
-		var p struct {
-			Raw          string          `json:"raw"`
-			Secret       json.RawMessage `json:"secret"`
-			ExtraSecrets []string        `json:"extraSecrets"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"out": mcpfed.RedactVaultSecretsWithExtra(p.Raw, decodeOptionalVaultSecret(p.Secret), p.ExtraSecrets...)}, true, nil
-
 	case "mcp_fed_canonical_cache_key":
 		var p struct {
 			UserID     string          `json:"userId"`
@@ -700,12 +689,13 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 			BaseURL      string          `json:"baseUrl"`
 			ApplyRedact  bool            `json:"applyRedact"`
 			RedactSecret json.RawMessage `json:"redactSecret"`
+			ExtraSecrets []string        `json:"extraSecrets"`
 		}
 		if len(meta) > 0 {
 			_ = json.Unmarshal(meta, &m)
 		}
-		return mcpfed.SanitizeConnectorText(
-			rawStr, m.MaxChars, m.BaseURL, m.ApplyRedact, decodeOptionalVaultSecret(m.RedactSecret),
+		return mcpfed.SanitizeConnectorTextWithExtra(
+			rawStr, m.MaxChars, m.BaseURL, m.ApplyRedact, decodeOptionalVaultSecret(m.RedactSecret), m.ExtraSecrets...,
 		), true, nil
 
 	case "mcp_fed_sanitize_structured":

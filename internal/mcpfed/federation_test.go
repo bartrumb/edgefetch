@@ -77,7 +77,7 @@ func TestStructuredSanitizerCapsAndPrototypePollution(t *testing.T) {
 
 func TestRebuildSafeMCPInputSchemaAndToolDefs(t *testing.T) {
 	oversized := `[{"name":"get_page","inputSchema":{"type":"object","description":"` + strings.Repeat("x", 17000) + `"}}]`
-	overRes := SanitizeRemoteMCPToolDefs([]byte(oversized))
+	overRes := SanitizeRemoteMCPToolDefsForOrigin([]byte(oversized), "")
 	if !overRes.OversizedRejected || len(overRes.Tools) != 0 {
 		t.Fatalf("expected >16 KiB schema to be rejected before truncation, got %+v", overRes)
 	}
@@ -102,9 +102,9 @@ func TestRebuildSafeMCPInputSchemaAndToolDefs(t *testing.T) {
 			}
 		}
 	]`
-	cleanRes := SanitizeRemoteMCPToolDefs([]byte(dirty))
+	cleanRes := SanitizeRemoteMCPToolDefsForOrigin([]byte(dirty), "")
 	if cleanRes.OversizedRejected || !cleanRes.PromptInjectionScrubbed || len(cleanRes.Tools) != 1 {
-		t.Fatalf("unexpected SanitizeRemoteMCPToolDefs result: %+v", cleanRes)
+		t.Fatalf("unexpected cleaned tool list: %+v", cleanRes)
 	}
 	tool := cleanRes.Tools[0]
 	if tool.Name != "search_docs" || tool.ReadOnlyHint == nil || !*tool.ReadOnlyHint {

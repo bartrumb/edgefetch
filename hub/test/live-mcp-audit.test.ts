@@ -12,13 +12,10 @@ import searchSql1 from '../migrations/search/0001_fts.sql';
 
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
-import {
-  buildCanonicalMcpToolSchemas,
-  handleMcpRequest,
-  MCP_TOOL_SCHEMAS,
-  truncateResultBodies,
-  type McpServerDeps,
-} from '../src/mcp.ts';
+import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
+import { handleMcpRequest } from '../src/mcp.ts';
+import { truncateResultBodies } from '../src/mcp-fetch.ts';
+import { type McpServerDeps } from '../src/mcp-call.ts';
 import {
   isDnsNotFoundError,
   scrubResolverIpFromError,

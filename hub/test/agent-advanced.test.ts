@@ -35,13 +35,9 @@ import { computeMarkdownChanges } from '../src/node-page';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
 import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer, type OtlpSpanInput } from '../src/otel';
-import {
-  buildCanonicalMcpToolSchemas,
-  findUnknownToolArguments,
-  handleMcpRequest,
-  unknownToolArgumentsWarning,
-  type McpServerDeps,
-} from '../src/mcp';
+import { buildCanonicalMcpToolSchemas, findUnknownToolArguments, unknownToolArgumentsWarning } from '../src/mcp-tools';
+import { handleMcpRequest } from '../src/mcp';
+import { type McpServerDeps } from '../src/mcp-call';
 import { type AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
 
 import { D1FtsSearchIndex, splitPassages } from '../src/search-index';

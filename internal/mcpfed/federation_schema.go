@@ -217,13 +217,8 @@ func RebuildSafeMCPInputSchema(rawNode any, depth int) (OrderedObject, bool) {
 	return out, scrubbed
 }
 
-// SanitizeRemoteMCPToolDefs validates and sanitizes a downstream tools/list array under a 16 KiB raw schema ceiling.
-func SanitizeRemoteMCPToolDefs(rawToolsJSON []byte) SanitizedToolDefsResult {
-	return SanitizeRemoteMCPToolDefsForOrigin(rawToolsJSON, "")
-}
-
-// SanitizeRemoteMCPToolDefsForOrigin is SanitizeRemoteMCPToolDefs with the raw ceiling chosen by
-// ToolSchemaLimitForOrigin: 16 KiB for every server except verified first-party preset origins.
+// SanitizeRemoteMCPToolDefsForOrigin validates and cleans a server's tools/list array. ToolSchemaLimitForOrigin
+// sets how large it may be: 16 KiB, or more for the vendors' own servers.
 func SanitizeRemoteMCPToolDefsForOrigin(rawToolsJSON []byte, origin string) SanitizedToolDefsResult {
 	maxBytes := ToolSchemaLimitForOrigin(origin)
 	parsedAny, err := ParseOrderedJSON(rawToolsJSON, 32)

@@ -5,7 +5,8 @@ import test from 'node:test';
 import { handleAdminRoute } from '../src/admin.ts';
 import { APPLE_TOUCH_ICON_PNG_BASE64, FAVICON_PNG_BASE64 } from '../src/favicon-assets.ts';
 import hubWorker from '../src/index.ts';
-import { handleMcpRequest, type McpServerDeps } from '../src/mcp.ts';
+import { handleMcpRequest } from '../src/mcp.ts';
+import { type McpServerDeps } from '../src/mcp-call.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryOAuthStore } from './support/stores.ts';
 

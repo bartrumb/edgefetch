@@ -45,17 +45,10 @@ import {
 } from './support/bot-auth.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
 import { sha256HexString } from '../src/storage.ts';
-import {
-  buildCanonicalMcpToolSchemas,
-  defaultTextAccept,
-  handleMcpRequest,
-  inferKindForUrl,
-  MCP_TOOL_SCHEMAS,
-  sanitizeFleetForMcp,
-  textAcceptFor,
-  truncateResultBodies,
-  type McpServerDeps,
-} from '../src/mcp.ts';
+import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS, sanitizeFleetForMcp } from '../src/mcp-tools.ts';
+import { defaultTextAccept, inferKindForUrl, textAcceptFor, truncateResultBodies } from '../src/mcp-fetch.ts';
+import { handleMcpRequest } from '../src/mcp.ts';
+import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
 import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, sha256Base64Url, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
@@ -7621,7 +7614,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.equal(truncResults[5]?.truncated, true);
     assert.equal((truncOut.summary as { byOutcome: Record<string, number> }).byOutcome.ok, 2);
 
-    // 2) src/mcp.ts: JSON-RPC batch requests bypassing handleMcpRequest pre-check -> handleToolCallInner scope enforcement!
+    // 2) JSON-RPC batches: callTool checks the scope of every call in the batch
     const oauthStore = createMemoryOAuthStore();
     const zeroScopeAccessToken = 'efa_zero_scope_batch_test_token_1234567890';
     const zeroAccessHash = await sha256Base64Url(zeroScopeAccessToken);

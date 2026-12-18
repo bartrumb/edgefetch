@@ -12,12 +12,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-const (
-	sentinelNonJSONKey = "\x00ef_nonjson"
-	sentinelBigIntKey  = "\x00ef_bigint"
-	sentinelCycleKey   = "\x00ef_cycle"
-)
-
 // OrderedEntry represents a single key-value pair in a JSON object preserving wire order.
 type OrderedEntry struct {
 	Key   string
@@ -26,12 +20,6 @@ type OrderedEntry struct {
 
 // OrderedObject is an insertion-order-preserving JSON object slice.
 type OrderedObject []OrderedEntry
-
-// SpecialSentinel represents non-JSON JS values (functions/symbols, BigInt, circular refs) bridged over JSON.
-type SpecialSentinel struct {
-	Kind string
-	Raw  string
-}
 
 // Get returns the value for key if present.
 func (o OrderedObject) Get(key string) (any, bool) {
@@ -259,7 +247,7 @@ func MarshalUnescapedJSON(v any) ([]byte, error) {
 }
 
 // ParseOrderedJSON parses arbitrary JSON into OrderedObject, []any, string, json.Number, bool, or nil,
-// enforcing maxDepth and converting bridged JS sentinels into SpecialSentinel values.
+// enforcing maxDepth.
 func ParseOrderedJSON(data []byte, maxDepth int) (any, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
@@ -314,17 +302,6 @@ func decodeOrderedFromToken(dec *json.Decoder, tok json.Token, depth, maxDepth i
 			endTok, err := dec.Token()
 			if err != nil || endTok != json.Delim('}') {
 				return nil, errors.New("unclosed JSON object")
-			}
-			if len(obj) == 1 {
-				switch obj[0].Key {
-				case sentinelNonJSONKey:
-					return SpecialSentinel{Kind: "non_json"}, nil
-				case sentinelCycleKey:
-					return SpecialSentinel{Kind: "cycle"}, nil
-				case sentinelBigIntKey:
-					s, _ := obj[0].Value.(string)
-					return SpecialSentinel{Kind: "bigint", Raw: s}, nil
-				}
 			}
 			return obj, nil
 		}
@@ -420,14 +397,6 @@ func MeasureOrderedJSONSizeCapped(rawValue any, maxBytes int) int {
 			acc += len(strconv.FormatInt(v, 10))
 		case string:
 			acc += utf16Len(v) + 2
-		case SpecialSentinel:
-			if v.Kind == "cycle" {
-				acc = maxBytes + 1
-			} else if v.Kind == "bigint" {
-				acc += len(v.Raw)
-			} else {
-				acc += 4
-			}
 		case []any:
 			acc += 2
 			for i := 0; i < len(v); i++ {

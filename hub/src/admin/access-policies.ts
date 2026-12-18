@@ -8,7 +8,7 @@ import {
   putAccessPolicyRule,
   putMcpServerShare,
 } from '../access-policy';
-import { MCP_TOOL_SCHEMAS } from '../mcp';
+import { MCP_TOOL_SCHEMAS } from '../mcp-tools';
 import type { AdminSessionContext } from './context';
 import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
 

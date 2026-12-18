@@ -1148,6 +1148,23 @@ export function getActiveRequestTracer(explicit?: RequestTracer | TraceContext):
   return null;
 }
 
+/** Runs work in a span when the request is traced, and without one when it is not. */
+export function withOptionalSpan<T>(
+  tracer: RequestTracer | null | undefined,
+  name: string,
+  attributes: SpanAttributes,
+  run: () => Promise<T>,
+  describeResult?: (result: T) => Record<string, string | number | boolean>,
+): Promise<T> {
+  const active = getActiveRequestTracer(tracer ?? undefined);
+  if (!active) return run();
+  return active.withSpan(name, { attributes }, async (span) => {
+    const result = await run();
+    if (describeResult) span.setAttributes(describeResult(result));
+    return result;
+  });
+}
+
 export function setActiveSpanAttribute(
   key: string,
   value: string | number | boolean | undefined,

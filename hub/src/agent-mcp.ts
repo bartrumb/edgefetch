@@ -3,17 +3,15 @@
  * them. What a server answers reaches the run only as fenced, untrusted text.
  */
 import { listCallableServersForCaller, type AccessPolicyStore } from './access-policy';
-import { classifyClosedApiMcpTarget, filterVendorListedTools } from './mcp-catalog';
+import { filterVendorListedTools } from './mcp-catalog';
+import { executeFederatedMcpQuery, matchConnectedMcpsForContext, tryScrapeViaConnectedMcp } from './mcp-federation';
 import {
-  executeFederatedMcpQuery,
   extractMarkdownFromQueryMcpBody,
   formatFenceSafeUntrustedMcpEnvelope,
-  matchConnectedMcpsForContext,
   sanitizeMcpMarkdownOutput,
   sanitizeRemoteMcpText,
-  tryScrapeViaConnectedMcp,
-} from './mcp-federation';
-import { isCommunityMcpBlocked } from './mcp-registry';
+} from './mcp-sanitize';
+import { serverRefusal } from './mcp-registry';
 import {
   filterSafeCachedMcpTools,
   isCachedMcpToolPermitted,
@@ -86,14 +84,7 @@ function selectorMatches(selector: string, row: StoredMcpServerRow): boolean {
 
 /** Whether a server may be used by an agent at all. */
 function isUsable(row: StoredMcpServerRow): boolean {
-  const target = { slug: row.slug, name: row.name, remoteUrl: row.remoteUrl, remoteOrigin: row.remoteOrigin };
-  const { trustTier, untrusted, source } = row as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
-  return (
-    row.enabled &&
-    isValidMcpConnectorSlug(row.slug) &&
-    !isCommunityMcpBlocked({ ...target, trustTier, untrusted, source }) &&
-    !classifyClosedApiMcpTarget(target).refused
-  );
+  return row.enabled && isValidMcpConnectorSlug(row.slug) && !serverRefusal(row);
 }
 
 const refused = (error: string, message: string): AgentMcpAnswer => ({ ok: false, text: JSON.stringify({ error, message }) });

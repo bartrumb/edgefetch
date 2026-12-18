@@ -6,13 +6,14 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import hubWorker from './helpers/worker-with-node';
 import { handleAdminRoute } from '../src/admin.ts';
-import { MCP_TOOL_SCHEMAS } from '../src/mcp.ts';
+import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
 import {
   executeFederatedMcpQuery,
   matchConnectedMcpsForContext,
-  resetFederatedMcpCallCacheForTests,
   tryScrapeViaConnectedMcp,
 } from '../src/mcp-federation.ts';
+import { resetMcpReadCacheForTests } from '../src/mcp-read-cache.ts';
+import { testAndListRemoteMcpTools } from '../src/mcp-remote.ts';
 import {
   isCommunityMcpBlocked,
   resetMcpRegistryCacheForTests,
@@ -196,7 +197,7 @@ test('W2E-1: 26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/reg
 });
 
 test('W2E-2: Stripe readOnlyOnly hard lock, per-call writeConsent, and wildcard rejection', async () => {
-  resetFederatedMcpCallCacheForTests();
+  resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
 
@@ -547,7 +548,7 @@ test('connecting checks the remote origin, blocks community servers and refuses 
 });
 
 test('W2E-4: Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:message) & cross-origin SSE block', async () => {
-  resetFederatedMcpCallCacheForTests();
+  resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
 
@@ -728,7 +729,7 @@ test('W2E-5: RFC 9728 §3.1 401 WWW-Authenticate Bearer resource_metadata probe 
 });
 
 test('W2E-6: Strict per-user canonical (userId, server, tool, canonicalArgs) cache, refresh bypass, and zero shared leaks', async () => {
-  resetFederatedMcpCallCacheForTests();
+  resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
   let upstreamCount = 0;
@@ -821,7 +822,7 @@ test('W2E-6: Strict per-user canonical (userId, server, tool, canonicalArgs) cac
 });
 
 test('W2E-7: Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + immediate call_tool (skipVerify)', async () => {
-  resetFederatedMcpCallCacheForTests();
+  resetMcpReadCacheForTests();
   assert.deepEqual(
     ['garmin-connect', 'strava', 'trailforks'].map(
       (slug) => searchVendorDirectory(slug, 5).find((v) => v.serverId === slug)?.serverId,
@@ -1026,7 +1027,7 @@ test('W2E-9: Inbound HTTP Cookie header rejected on non-admin routes (/v1/scrape
 });
 
 test('W2E-10: VAULT_MASTER_KEY + __proto__/constructor/prototype scrubbing in content[].text & structuredContent + edgefetch.mcp.* OTel spans', async () => {
-  resetFederatedMcpCallCacheForTests();
+  resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
 
@@ -1120,7 +1121,7 @@ test('W2E-10: VAULT_MASTER_KEY + __proto__/constructor/prototype scrubbing in co
 });
 
 test('writeConsent means the same in TypeScript and WASM, and a false read-only mark is refused', async () => {
-  resetFederatedMcpCallCacheForTests();
+  resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const now = Date.now();
   await vault.upsertServer({
@@ -1228,7 +1229,7 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
 });
 
 test('hosted community servers are blocked by run URL, stored row and OAuth metadata', async () => {
-  resetFederatedMcpCallCacheForTests();
+  resetMcpReadCacheForTests();
   const vault = createMemoryMcpVaultStore();
   const { store: oauthStore, close } = createOAuthStoreForTest();
   const now = Date.now();
@@ -1393,7 +1394,6 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
 });
 
 test('virtual servers scrub the encoded master key, and Strava updates use PUT', async () => {
-  const vault = createMemoryMcpVaultStore();
   const specialVmk = 'vmk+probe/secret=key_0123456789abcdef';
   const now = Date.now();
   const sealed = await sealVaultCredentials({
@@ -1478,7 +1478,6 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
 
 test('master keys with spaces and lowercase escapes are scrubbed, and a 401 cannot point to a community server', async () => {
   // (a) Space-containing VAULT_MASTER_KEY and lowercase %xx variants scrubbed cleanly
-  const vault = createMemoryMcpVaultStore();
   const spaceVmk = 'master key with spaces+1/2=3';
   const now = Date.now();
   const sealed = await sealVaultCredentials({
@@ -1582,4 +1581,132 @@ test('master keys with spaces and lowercase escapes are scrubbed, and a 401 cann
   assert.ok(writeConsentSchema);
   assert.equal(writeConsentSchema.default, undefined);
   assert.match(writeConsentSchema.description ?? '', /explicitly false/i);
+});
+
+type ServerRow = Parameters<ReturnType<typeof createMemoryMcpVaultStore>['upsertServer']>[0];
+
+const connectedRow = (row: Partial<ServerRow> & Pick<ServerRow, 'id' | 'userId' | 'slug' | 'remoteUrl' | 'remoteOrigin'>): ServerRow => ({
+  name: row.slug,
+  transport: 'streamable-http',
+  authType: 'none',
+  encryptedCredentials: null,
+  secretVersion: 1,
+  authSummary: { authMode: 'none', headerNames: [], maskedBadge: 'None' },
+  domains: [],
+  autoRouteScrape: false,
+  cachedTools: [{ name: 'get_note', readOnlyHint: true, destructiveHint: false, inputSchema: { type: 'object', properties: {} } }],
+  toolCount: 1,
+  enabled: true,
+  lastVerifiedAt: 1,
+  lastError: null,
+  createdAt: 1,
+  updatedAt: 1,
+  ...row,
+});
+
+test('a shared server with the slug of your own does not answer from its cache', async () => {
+  const vault = createMemoryMcpVaultStore();
+  for (const userId of ['alice', 'bob']) {
+    const remoteOrigin = `https://notes-${userId}.example.com`;
+    await vault.upsertServer(connectedRow({ id: `srv-${userId}`, userId, slug: 'notes', remoteUrl: `${remoteOrigin}/mcp`, remoteOrigin }));
+  }
+  const accessPolicy = {
+    listAccessPolicyRules: () => [],
+    putAccessPolicyRule: () => undefined,
+    deleteAccessPolicyRule: () => false,
+    listMcpServerShares: () => [{ ownerUserId: 'bob', slug: 'notes', subject: 'alice', createdAt: 1 }],
+    putMcpServerShare: () => undefined,
+    deleteMcpServerShare: () => false,
+  };
+  const ask = async (server: string) => {
+    const out = await executeFederatedMcpQuery({
+      userId: 'alice',
+      accessPolicy,
+      accessPolicyCacheKey: accessPolicy,
+      input: { action: 'call_tool', server, tool: 'get_note', arguments: { id: 1 } },
+      vaultStore: vault,
+      vaultMasterKey: VAULT_MASTER_KEY,
+      fetchFn: async (input, init) => {
+        const { id } = JSON.parse(String(init?.body)) as { id: string };
+        const text = `note of ${new URL(String(input)).hostname.split('.')[0]}`;
+        return Response.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } });
+      },
+    });
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    return out.body;
+  };
+  assert.match(JSON.stringify(await ask('notes')), /note of notes-alice/);
+  const shared = await ask('bob/notes');
+  assert.match(JSON.stringify(shared), /note of notes-bob/);
+  assert.equal(shared.sharedBy, 'bob');
+  assert.equal((await ask('bob/notes')).cached, true);
+  assert.equal((await ask('notes')).cached, true);
+});
+
+test('a failed tool listing keeps the OAuth token that was renewed for it', async () => {
+  const vault = createMemoryMcpVaultStore();
+  const server = { id: 'srv-renew', slug: 'renew', remoteOrigin: 'https://mcp.renew.example.com' };
+  const remoteUrl = `${server.remoteOrigin}/mcp`;
+  const sealed = await sealVaultCredentials({
+    vaultMasterKey: VAULT_MASTER_KEY,
+    userId: 'alice',
+    authType: 'oauth2',
+    ...server,
+    payload: {
+      kind: 'oauth2',
+      pinnedOrigin: server.remoteOrigin,
+      pinnedUrl: remoteUrl,
+      oauth: {
+        tokenEndpoint: `${server.remoteOrigin}/token`,
+        clientId: 'client',
+        accessToken: 'old-access',
+        refreshToken: 'old-refresh',
+        expiresAt: 1_000,
+      },
+    },
+  });
+  assert.ok(sealed.ok);
+  await vault.upsertServer(
+    connectedRow({ ...server, userId: 'alice', remoteUrl, authType: 'oauth2', encryptedCredentials: sealed.ciphertext, secretVersion: sealed.secretVersion }),
+  );
+  const refreshTokens: Array<string | null> = [];
+  const list = (now: number) =>
+    executeFederatedMcpQuery({
+      userId: 'alice',
+      input: { action: 'list_tools', server: 'renew', refresh: true },
+      vaultStore: vault,
+      vaultMasterKey: VAULT_MASTER_KEY,
+      now,
+      fetchFn: async (input, init) => {
+        if (!String(input).endsWith('/token')) return new Response('down', { status: 500 });
+        refreshTokens.push(new URLSearchParams(String(init?.body)).get('refresh_token'));
+        return Response.json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 100 });
+      },
+    });
+  assert.equal((await list(50_000)).status, 502);
+  assert.match(String((await vault.getServer('alice', 'renew'))?.lastError), /HTTP 500/);
+  assert.equal((await list(500_000)).status, 502);
+  assert.deepEqual(refreshTokens, ['old-refresh', 'new-refresh']);
+});
+
+test('tool lists up to 128 KiB are accepted from a first-party server, and only from one', async () => {
+  const listFrom = (remoteUrl: string) =>
+    testAndListRemoteMcpTools({
+      remoteUrl,
+      secret: null,
+      fetchFn: async (_input, init) => {
+        const { id, method } = JSON.parse(String(init?.body)) as { id?: string; method: string };
+        const tools = Array.from({ length: 20 }, (_, i) => ({
+          name: `tool_${i}`,
+          description: 'd'.repeat(1_000),
+          inputSchema: { type: 'object', properties: {} },
+        }));
+        return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/list' ? { tools } : {} });
+      },
+    });
+  const firstParty = await listFrom('https://mapstools.googleapis.com/mcp');
+  assert.ok(firstParty.ok, JSON.stringify(firstParty));
+  assert.equal(firstParty.tools.length, 20);
+  const other = await listFrom('https://mcp.example.com/mcp');
+  assert.equal(!other.ok && other.error, 'remote_mcp_schema_too_large');
 });

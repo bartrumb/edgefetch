@@ -528,7 +528,7 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		resObj, _ := rpcObj.GetObject("result")
 		toolsArr, _ := resObj.Get("tools")
 		tb, _ := mcpfed.MarshalUnescapedJSON(toolsArr)
-		sanTools := mcpfed.SanitizeRemoteMCPToolDefs(tb)
+		sanTools := mcpfed.SanitizeRemoteMCPToolDefsForOrigin(tb, remoteOrigin)
 		sanTools.Tools = mcpfed.ListedVendorTools(slug, remoteOrigin, sanTools.Tools)
 		if h.deps.SaveConnectedMcpTools != nil && len(sanTools.Tools) > 0 {
 			h.deps.SaveConnectedMcpTools(p.EffectiveOwnerID(), found.ID, found.EndpointURL, sanTools.Tools)

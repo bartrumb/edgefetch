@@ -16,283 +16,29 @@ func SanitizeCallToolRPCResponseWithExtra(
 	activeSecret *VaultSecretPayload,
 	extraSecrets ...string,
 ) (status int, body OrderedObject) {
-	if rawErr, hasErr := rpcObj.Get("error"); hasErr && rawErr != nil {
+	s := remoteTextSanitizer{baseURL: sanitizeBaseURL, secret: activeSecret, extraSecrets: extraSecrets}
+	if rawErr, _ := rpcObj.Get("error"); rawErr != nil {
 		errObj, _ := rawErr.(OrderedObject)
-		rawMsg := "Remote MCP tool call returned an error"
-		if mVal, hasM := errObj.Get("message"); hasM && mVal != nil {
-			rawMsg = stringifyAnySimple(mVal)
-		}
-		msgSan := SanitizeConnectorTextWithExtra(rawMsg, 400, sanitizeBaseURL, true, activeSecret, extraSecrets...)
-
-		var dataSan *SanitizedConnectorStructuredResult
-		if rawData, hasData := errObj.Get("data"); hasData {
-			if dataStr, isStr := rawData.(string); isStr {
-				sSan := SanitizeConnectorTextWithExtra(dataStr, MaxMCPRPCErrorDataStringChars, sanitizeBaseURL, true, activeSecret, extraSecrets...)
-				dataSan = &SanitizedConnectorStructuredResult{
-					Value:          sSan.Text,
-					Sanitized:      sSan.Sanitized,
-					FullySanitized: sSan.FullySanitized,
-					Truncated:      sSan.Truncated,
-					Detected:       sSan.Detected,
-					Scrubbed:       sSan.Scrubbed,
-					Triggers:       sSan.Triggers,
-				}
-			} else if MeasureOrderedJSONSizeCapped(rawData, MaxMCPRPCErrorDataBytes) > MaxMCPRPCErrorDataBytes {
-				dataSan = &SanitizedConnectorStructuredResult{
-					Value:          "[truncated]",
-					Sanitized:      true,
-					FullySanitized: false,
-					Truncated:      true,
-					Scrubbed:       true,
-					Triggers:       []string{},
-				}
-			} else {
-				errTotalCap := MaxMCPRPCErrorDataBytes
-				candSan := SanitizeConnectorStructuredValue(rawData, StructuredSanitizeOptions{
-					BaseURL:                sanitizeBaseURL,
-					ApplyRedact:            true,
-					RedactSecret:           activeSecret,
-					ExtraSecrets:           extraSecrets,
-					MaxDepth:               MaxMCPRPCErrorDataDepth,
-					MaxEntriesPerContainer: MaxMCPRPCErrorDataEntries,
-					MaxNodeBudget:          MaxMCPRPCErrorDataNodes,
-					MaxStringChars:         MaxMCPRPCErrorDataStringChars,
-					MaxTotalChars:          &errTotalCap,
-				})
-				serBytes, serErr := MarshalUnescapedJSON(candSan.Value)
-				if serErr != nil || len(serBytes) == 0 || utf16Len(string(serBytes)) > MaxMCPRPCErrorDataBytes {
-					dataSan = &SanitizedConnectorStructuredResult{
-						Value:          "[truncated]",
-						Sanitized:      candSan.Sanitized,
-						FullySanitized: false,
-						Truncated:      true,
-						Detected:       candSan.Detected,
-						Scrubbed:       true,
-						Triggers:       candSan.Triggers,
-					}
-				} else {
-					dataSan = &candSan
-				}
-			}
-		}
-
-		codeVal := any(-32000)
-		if rawCode, hasCode := errObj.Get("code"); hasCode {
-			if n, isNum := rawCode.(json.Number); isNum {
-				if _, ok := numberToFiniteFloat(n); ok {
-					codeVal = n
-				}
-			}
-		}
-		var dataTriggers []string
-		if dataSan != nil {
-			dataTriggers = dataSan.Triggers
-		}
-		errTriggers := mergeUniqueStrings(msgSan.Triggers, dataTriggers)
-		san := msgSan.Sanitized && (dataSan == nil || dataSan.Sanitized)
-		fullSan := msgSan.FullySanitized && (dataSan == nil || dataSan.FullySanitized)
-		out := OrderedObject{
-			{Key: "ok", Value: false},
-			{Key: "visibility", Value: "private"},
-			{Key: "server", Value: serverSlug},
-			{Key: "tool", Value: toolName},
-			{Key: "error", Value: "remote_mcp_tool_error"},
-			{Key: "code", Value: codeVal},
-			{Key: "message", Value: msgSan.Text},
-		}
-		if dataSan != nil {
-			out.Set("data", dataSan.Value)
-		}
-		out.Set("sanitized", san)
-		out.Set("fullySanitized", fullSan)
-		out.Set("promptInjection", OrderedObject{
-			{Key: "detected", Value: msgSan.Detected || (dataSan != nil && dataSan.Detected)},
-			{Key: "scrubbed", Value: msgSan.Scrubbed || (dataSan != nil && dataSan.Scrubbed)},
-			{Key: "triggers", Value: errTriggers},
-		})
-		return 502, out
+		return 502, s.rpcError(errObj, serverSlug, toolName)
 	}
 
 	rawResult, _ := rpcObj.GetObject("result")
 	rawContent, _ := rawResult.GetArray("content")
-	sanitizedContent := make([]any, 0, min(len(rawContent), MaxMCPContentBlocks))
-	anyDetected := false
-	anyScrubbed := false
-	contentBlocksAllSanitized := true
-	fullySanitized := len(rawContent) <= MaxMCPContentBlocks
-	droppedContentBlocks := 0
-	var triggers []string
-	seenTrig := make(map[string]bool)
-	addTrig := func(trs []string) {
-		for _, tr := range trs {
-			if tr != "" && !seenTrig[tr] {
-				seenTrig[tr] = true
-				triggers = append(triggers, tr)
-			}
-		}
+	r := &toolResultSanitizer{
+		remoteTextSanitizer: s,
+		selfHost:            selfHost,
+		budget:              MaxRemoteMCPResponseBytes,
+		findings:            sanitizeFindings{sanitized: true, complete: true},
 	}
-
-	remainingTextBudget := MaxRemoteMCPResponseBytes
-	blockLimit := min(len(rawContent), MaxMCPContentBlocks)
-	for i := 0; i < blockLimit; i++ {
-		if remainingTextBudget <= 0 {
-			fullySanitized = false
-			break
-		}
-		block, isObj := rawContent[i].(OrderedObject)
-		if !isObj {
-			droppedContentBlocks++
-			continue
-		}
-		bTypeRaw, _ := block.GetString("type")
-		bType := strings.ToLower(strings.TrimSpace(bTypeRaw))
-		if bType == "text" {
-			textStr, isStr := block.GetString("text")
-			if !isStr {
-				droppedContentBlocks++
-				continue
-			}
-			blockBudget := min(MaxMCPBlockTextChars, remainingTextBudget)
-			rawBlockSlice, wasSliced := sliceUTF16(textStr, blockBudget)
-			if wasSliced {
-				fullySanitized = false
-			}
-			remainingTextBudget -= utf16Len(rawBlockSlice)
-			cleanBlockInput, strippedProtoKeys := stripPrototypeKeysFromJSONText(rawBlockSlice)
-			if strippedProtoKeys {
-				anyScrubbed = true
-			}
-			san := SanitizeConnectorTextWithExtra(cleanBlockInput, blockBudget, sanitizeBaseURL, true, activeSecret, extraSecrets...)
-			if !san.Sanitized {
-				contentBlocksAllSanitized = false
-			}
-			if !san.FullySanitized {
-				fullySanitized = false
-			}
-			if san.Detected {
-				anyDetected = true
-			}
-			if san.Scrubbed {
-				anyScrubbed = true
-			}
-			addTrig(san.Triggers)
-			sanitizedContent = append(sanitizedContent, OrderedObject{
-				{Key: "type", Value: "text"},
-				{Key: "text", Value: san.Text},
-			})
-		} else if bType == "resource" {
-			resObj, isResObj := block.GetObject("resource")
-			if !isResObj {
-				droppedContentBlocks++
-				continue
-			}
-			resTextStr, isStr := resObj.GetString("text")
-			if !isStr {
-				droppedContentBlocks++
-				continue
-			}
-			blockBudget := min(MaxMCPBlockTextChars, remainingTextBudget)
-			rawResSlice, wasSliced := sliceUTF16(resTextStr, blockBudget)
-			if wasSliced {
-				fullySanitized = false
-			}
-			remainingTextBudget -= utf16Len(rawResSlice)
-			cleanResInput, strippedResProtoKeys := stripPrototypeKeysFromJSONText(rawResSlice)
-			if strippedResProtoKeys {
-				anyScrubbed = true
-			}
-			resSan := SanitizeConnectorTextWithExtra(cleanResInput, blockBudget, sanitizeBaseURL, true, activeSecret, extraSecrets...)
-			if !resSan.Sanitized {
-				contentBlocksAllSanitized = false
-			}
-			if !resSan.FullySanitized {
-				fullySanitized = false
-			}
-			if resSan.Detected {
-				anyDetected = true
-			}
-			if resSan.Scrubbed {
-				anyScrubbed = true
-			}
-			addTrig(resSan.Triggers)
-
-			resOut := make(OrderedObject, 0, 3)
-			if uriRaw, ok := resObj.GetString("uri"); ok {
-				if uriCheck := IsSafePublicHTTPSURL(uriRaw, selfHost); uriCheck.OK {
-					resOut.Set("uri", uriCheck.Normalized)
-				}
-			}
-			if mimeRaw, ok := resObj.GetString("mimeType"); ok {
-				cleanMime := strings.ToLower(strings.TrimSpace(mimeRaw))
-				if safeResourceMimeRe.MatchString(cleanMime) {
-					slicedMime, _ := sliceUTF16(cleanMime, 80)
-					resOut.Set("mimeType", slicedMime)
-				}
-			}
-			resOut.Set("text", resSan.Text)
-			sanitizedContent = append(sanitizedContent, OrderedObject{
-				{Key: "type", Value: "resource"},
-				{Key: "resource", Value: resOut},
-			})
-		} else {
-			droppedContentBlocks++
-		}
+	r.readContent(rawContent)
+	rawStructured, hasStructured := rawResult.Get("structuredContent")
+	var structured any
+	if hasStructured {
+		structured = r.structured(rawStructured)
 	}
-
-	var sanitizedStructured any
-	hasStructured := false
-	structuredAllSanitized := true
-	if rawSC, existsSC := rawResult.Get("structuredContent"); existsSC {
-		hasStructured = true
-		structBudget := min(MaxMCPBlockTextChars, max(0, remainingTextBudget))
-		if structBudget <= 0 || MeasureOrderedJSONSizeCapped(rawSC, structBudget) > structBudget {
-			sanitizedStructured = "[truncated]"
-			fullySanitized = false
-		} else {
-			structRes := SanitizeConnectorStructuredValue(rawSC, StructuredSanitizeOptions{
-				BaseURL:       sanitizeBaseURL,
-				ApplyRedact:   true,
-				RedactSecret:  activeSecret,
-				ExtraSecrets:  extraSecrets,
-				MaxTotalChars: &structBudget,
-			})
-			structuredAllSanitized = structRes.Sanitized
-			if !structRes.FullySanitized {
-				fullySanitized = false
-			}
-			if structRes.Detected {
-				anyDetected = true
-			}
-			if structRes.Scrubbed {
-				anyScrubbed = true
-			}
-			addTrig(structRes.Triggers)
-
-			serBytes, serErr := MarshalUnescapedJSON(structRes.Value)
-			serLen := 0
-			if serErr != nil {
-				structuredAllSanitized = false
-			} else {
-				serLen = utf16Len(string(serBytes))
-			}
-			if serErr != nil || serLen > structBudget {
-				sanitizedStructured = "[truncated]"
-				fullySanitized = false
-			} else {
-				sanitizedStructured = structRes.Value
-			}
-		}
-	}
-
-	srvNameSan := SanitizeConnectorTextWithExtra(serverName, 120, sanitizeBaseURL, true, activeSecret, extraSecrets...)
-	if !srvNameSan.Sanitized {
-		contentBlocksAllSanitized = false
-	}
+	name := s.text(serverName, 120)
+	sanitized := r.findings.sanitized && name.Sanitized
 	isRemoteError := isTruthyJSONValue(rawResult, "isError")
-	dynamicallySanitized := contentBlocksAllSanitized && structuredAllSanitized
-	if triggers == nil {
-		triggers = []string{}
-	}
 
 	out := OrderedObject{
 		{Key: "ok", Value: !isRemoteError},
@@ -300,7 +46,7 @@ func SanitizeCallToolRPCResponseWithExtra(
 		{Key: "visibility", Value: "private"},
 		{Key: "via", Value: "mcp:" + serverSlug},
 		{Key: "server", Value: serverSlug},
-		{Key: "serverName", Value: srvNameSan.Text},
+		{Key: "serverName", Value: name.Text},
 		{Key: "remoteOrigin", Value: remoteOrigin},
 		{Key: "tool", Value: toolName},
 		{Key: "isError", Value: isRemoteError},
@@ -308,26 +54,237 @@ func SanitizeCallToolRPCResponseWithExtra(
 	if tokenRefreshed {
 		out.Set("tokenRefreshed", true)
 	}
-	if droppedContentBlocks > 0 {
-		out.Set("droppedContentBlocks", droppedContentBlocks)
+	if r.dropped > 0 {
+		out.Set("droppedContentBlocks", r.dropped)
 	}
-	out.Set("sanitized", dynamicallySanitized)
-	out.Set("fullySanitized", dynamicallySanitized && fullySanitized)
-	out.Set("promptInjection", OrderedObject{
-		{Key: "detected", Value: anyDetected},
-		{Key: "scrubbed", Value: anyScrubbed},
-		{Key: "triggers", Value: triggers},
-	})
-	out.Set("content", sanitizedContent)
+	out.Set("sanitized", sanitized)
+	out.Set("fullySanitized", sanitized && r.findings.complete)
+	out.Set("promptInjection", r.findings.promptInjection())
+	out.Set("content", r.content)
 	if hasStructured {
-		out.Set("structuredContent", sanitizedStructured)
+		out.Set("structuredContent", structured)
 	}
-
-	httpStatus := 200
 	if isRemoteError {
-		httpStatus = 502
+		return 502, out
 	}
-	return httpStatus, out
+	return 200, out
+}
+
+// remoteTextSanitizer cleans text of one remote server and removes the caller's secrets from it.
+type remoteTextSanitizer struct {
+	baseURL      string
+	secret       *VaultSecretPayload
+	extraSecrets []string
+}
+
+func (s remoteTextSanitizer) text(raw string, maxChars int) SanitizedConnectorTextResult {
+	return SanitizeConnectorTextWithExtra(raw, maxChars, s.baseURL, true, s.secret, s.extraSecrets...)
+}
+
+// sanitizeFindings adds up what the sanitizer reports for each part of a response.
+type sanitizeFindings struct {
+	sanitized bool
+	complete  bool // nothing was cut off
+	detected  bool
+	scrubbed  bool
+	triggers  []string
+}
+
+func (f *sanitizeFindings) add(sanitized, complete, detected, scrubbed bool, triggers []string) {
+	f.sanitized = f.sanitized && sanitized
+	f.complete = f.complete && complete
+	f.detected = f.detected || detected
+	f.scrubbed = f.scrubbed || scrubbed
+	f.triggers = append(f.triggers, triggers...)
+}
+
+func (f *sanitizeFindings) promptInjection() OrderedObject {
+	return OrderedObject{
+		{Key: "detected", Value: f.detected},
+		{Key: "scrubbed", Value: f.scrubbed},
+		{Key: "triggers", Value: mergeUniqueStrings(f.triggers)},
+	}
+}
+
+func (s remoteTextSanitizer) rpcError(errObj OrderedObject, serverSlug, toolName string) OrderedObject {
+	rawMessage := "Remote MCP tool call returned an error"
+	if stated, _ := errObj.Get("message"); stated != nil {
+		rawMessage = stringifyAnySimple(stated)
+	}
+	message := s.text(rawMessage, 400)
+	findings := sanitizeFindings{sanitized: true, complete: true}
+	findings.add(message.Sanitized, message.FullySanitized, message.Detected, message.Scrubbed, message.Triggers)
+
+	code := any(-32000)
+	if stated, _ := errObj.Get("code"); stated != nil {
+		if number, ok := stated.(json.Number); ok {
+			if _, finite := numberToFiniteFloat(number); finite {
+				code = number
+			}
+		}
+	}
+	out := OrderedObject{
+		{Key: "ok", Value: false},
+		{Key: "visibility", Value: "private"},
+		{Key: "server", Value: serverSlug},
+		{Key: "tool", Value: toolName},
+		{Key: "error", Value: "remote_mcp_tool_error"},
+		{Key: "code", Value: code},
+		{Key: "message", Value: message.Text},
+	}
+	if rawData, ok := errObj.Get("data"); ok {
+		data := s.rpcErrorData(rawData)
+		findings.add(data.Sanitized, data.FullySanitized, data.Detected, data.Scrubbed, data.Triggers)
+		out.Set("data", data.Value)
+	}
+	out.Set("sanitized", findings.sanitized)
+	out.Set("fullySanitized", findings.complete)
+	out.Set("promptInjection", findings.promptInjection())
+	return out
+}
+
+func (s remoteTextSanitizer) rpcErrorData(raw any) SanitizedConnectorStructuredResult {
+	if text, ok := raw.(string); ok {
+		clean := s.text(text, MaxMCPRPCErrorDataStringChars)
+		return SanitizedConnectorStructuredResult{
+			Value:          clean.Text,
+			Sanitized:      clean.Sanitized,
+			FullySanitized: clean.FullySanitized,
+			Truncated:      clean.Truncated,
+			Detected:       clean.Detected,
+			Scrubbed:       clean.Scrubbed,
+			Triggers:       clean.Triggers,
+		}
+	}
+	if MeasureOrderedJSONSizeCapped(raw, MaxMCPRPCErrorDataBytes) > MaxMCPRPCErrorDataBytes {
+		return SanitizedConnectorStructuredResult{Value: "[truncated]", Sanitized: true, Truncated: true, Scrubbed: true}
+	}
+	maxChars := MaxMCPRPCErrorDataBytes
+	clean := SanitizeConnectorStructuredValue(raw, StructuredSanitizeOptions{
+		BaseURL:                s.baseURL,
+		ApplyRedact:            true,
+		RedactSecret:           s.secret,
+		ExtraSecrets:           s.extraSecrets,
+		MaxDepth:               MaxMCPRPCErrorDataDepth,
+		MaxEntriesPerContainer: MaxMCPRPCErrorDataEntries,
+		MaxNodeBudget:          MaxMCPRPCErrorDataNodes,
+		MaxStringChars:         MaxMCPRPCErrorDataStringChars,
+		MaxTotalChars:          &maxChars,
+	})
+	// Escapes and replaced links can make the clean value longer than the raw one.
+	serialized, err := MarshalUnescapedJSON(clean.Value)
+	if err != nil || len(serialized) == 0 || utf16Len(string(serialized)) > MaxMCPRPCErrorDataBytes {
+		clean.Value = "[truncated]"
+		clean.FullySanitized = false
+		clean.Truncated = true
+		clean.Scrubbed = true
+	}
+	return clean
+}
+
+// toolResultSanitizer cleans the content blocks and the structured content of a tool result within one text budget.
+type toolResultSanitizer struct {
+	remoteTextSanitizer
+	selfHost string
+	budget   int
+	findings sanitizeFindings
+	content  []any
+	dropped  int
+}
+
+func (r *toolResultSanitizer) readContent(blocks []any) {
+	if len(blocks) > MaxMCPContentBlocks {
+		blocks = blocks[:MaxMCPContentBlocks]
+		r.findings.complete = false
+	}
+	r.content = make([]any, 0, len(blocks))
+	for _, raw := range blocks {
+		if r.budget <= 0 {
+			r.findings.complete = false
+			return
+		}
+		if block, ok := r.block(raw); ok {
+			r.content = append(r.content, block)
+		} else {
+			r.dropped++
+		}
+	}
+}
+
+// block accepts text and text resources. Other types, such as images, cannot be checked.
+func (r *toolResultSanitizer) block(raw any) (OrderedObject, bool) {
+	block, _ := raw.(OrderedObject)
+	kind, _ := block.GetString("type")
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "text":
+		text, ok := block.GetString("text")
+		if !ok {
+			return nil, false
+		}
+		return OrderedObject{{Key: "type", Value: "text"}, {Key: "text", Value: r.blockText(text)}}, true
+	case "resource":
+		resource, _ := block.GetObject("resource")
+		text, ok := resource.GetString("text")
+		if !ok {
+			return nil, false
+		}
+		return OrderedObject{{Key: "type", Value: "resource"}, {Key: "resource", Value: r.resource(resource, text)}}, true
+	}
+	return nil, false
+}
+
+func (r *toolResultSanitizer) blockText(raw string) string {
+	maxChars := min(MaxMCPBlockTextChars, r.budget)
+	raw, cut := sliceUTF16(raw, maxChars)
+	r.budget -= utf16Len(raw)
+	raw, stripped := stripPrototypeKeysFromJSONText(raw)
+	clean := r.text(raw, maxChars)
+	r.findings.add(clean.Sanitized, clean.FullySanitized && !cut, clean.Detected, clean.Scrubbed || stripped, clean.Triggers)
+	return clean.Text
+}
+
+func (r *toolResultSanitizer) resource(resource OrderedObject, text string) OrderedObject {
+	out := make(OrderedObject, 0, 3)
+	if uri, ok := resource.GetString("uri"); ok {
+		if check := IsSafePublicHTTPSURL(uri, r.selfHost); check.OK {
+			out.Set("uri", check.Normalized)
+		}
+	}
+	if mime, ok := resource.GetString("mimeType"); ok {
+		mime = strings.ToLower(strings.TrimSpace(mime))
+		if safeResourceMimeRe.MatchString(mime) {
+			mime, _ = sliceUTF16(mime, 80)
+			out.Set("mimeType", mime)
+		}
+	}
+	out.Set("text", r.blockText(text))
+	return out
+}
+
+// structured uses what the content blocks left of the budget.
+func (r *toolResultSanitizer) structured(raw any) any {
+	maxChars := min(MaxMCPBlockTextChars, max(0, r.budget))
+	if maxChars <= 0 || MeasureOrderedJSONSizeCapped(raw, maxChars) > maxChars {
+		r.findings.complete = false
+		return "[truncated]"
+	}
+	clean := SanitizeConnectorStructuredValue(raw, StructuredSanitizeOptions{
+		BaseURL:       r.baseURL,
+		ApplyRedact:   true,
+		RedactSecret:  r.secret,
+		ExtraSecrets:  r.extraSecrets,
+		MaxTotalChars: &maxChars,
+	})
+	r.findings.add(clean.Sanitized, clean.FullySanitized, clean.Detected, clean.Scrubbed, clean.Triggers)
+	serialized, err := MarshalUnescapedJSON(clean.Value)
+	if err != nil {
+		r.findings.sanitized = false
+	}
+	if err != nil || utf16Len(string(serialized)) > maxChars {
+		r.findings.complete = false
+		return "[truncated]"
+	}
+	return clean.Value
 }
 
 func stripPrototypeKeysNode(node any, stripped *bool) any {

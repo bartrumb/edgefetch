@@ -50,7 +50,11 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 			target += "?" + req.RawQuery
 		}
 		var pages relayPages
-		ctx = hub.WithRelayCaller(ctx, hub.RelayCaller{UserID: req.UserID, StoreArtifact: pages.add})
+		caller := hub.RelayCaller{UserID: req.UserID}
+		if !req.KeepNothing {
+			caller.StoreArtifact = pages.add
+		}
+		ctx = hub.WithRelayCaller(ctx, caller)
 		hr, err := http.NewRequestWithContext(ctx, req.Method, target, bytes.NewReader(body))
 		if err != nil {
 			return relayJSONError(http.StatusBadRequest, "relay_bad_request")

@@ -730,7 +730,8 @@ test('node processing: with NODE_PROCESSING=on owner scrapes, extracts and maps 
     });
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-edgefetch-processing'), 'node');
-    assert.deepEqual(await res.json(), nodeAnswer);
+    // As for every scrape, the hub names the node that answered.
+    assert.deepEqual(await res.json(), { via: 'agent:site-node', ...nodeAnswer });
 
     assert.equal(relayed.length, 1);
     const env = relayed[0]!.relay;
@@ -832,6 +833,65 @@ test('node processing: a node acts for a member, and the page it sends back is s
   } finally {
     h.coordinator.close();
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('node processing: MCP tools, compatibility routes and batches hand their pages to a node too', async () => {
+  const h = await setup();
+  try {
+    const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
+    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    const relayed: Array<{ path: string; userId?: string; keepNothing?: boolean }> = [];
+    let busy = false;
+    h.coordinator.connectMockAgent({
+      siteId: 'site-node',
+      version: '2.9.4',
+      onServerMessage: (raw) => {
+        const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: (typeof relayed)[number] };
+        if (m.type !== 'relay') return;
+        relayed.push({ path: m.relay.path, userId: m.relay.userId, keepNothing: m.relay.keepNothing });
+        const answer = busy
+          ? { ok: false, error: 'relay_node_busy' }
+          : { ok: true, url: 'https://example.com/', markdown: '# answered by the node', results: [], links: [] };
+        void h.call('/agent/relay-reply', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
+          body: JSON.stringify({ status: busy ? 503 : 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify(answer)) }),
+        });
+      },
+    });
+    const member = { ...h.bearer('gh_101'), 'content-type': 'application/json' };
+    const url = 'https://example.com/';
+    const tool = (name: string, args: Record<string, unknown>) =>
+      h.mcp('gh_101', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+    const post = (path: string, body: Record<string, unknown>) => h.call(path, { method: 'POST', headers: member, body: JSON.stringify(body) });
+    for (const [label, path, send] of [
+      ['MCP scrape', '/v1/scrape', () => tool('scrape', { url })],
+      ['MCP extract', '/v1/extract', () => tool('extract', { urls: [url], query: 'anything' })],
+      ['MCP map', '/v1/map', () => tool('map', { url })],
+      ['Firecrawl scrape', '/v1/scrape', () => post('/v2/scrape', { url })],
+      ['Firecrawl map', '/v1/map', () => post('/v2/map', { url })],
+      ['Tavily extract', '/v1/extract', () => post('/compat/tavily/extract', { urls: [url], query: 'anything' })],
+      ['batch scrape', '/v1/scrape', () => post('/v1/batch/scrape', { urls: [url], sync: true })],
+    ] as Array<[string, string, () => Promise<unknown>]>) {
+      relayed.length = 0;
+      await send();
+      // This hub has no bucket, so the node must not name a page that nobody could read later.
+      assert.deepEqual(relayed, [{ path, userId: 'gh_101', keepNothing: true }], label);
+    }
+
+    relayed.length = 0;
+    const own = await post('/v1/scrape', { url: 'https://hub.example.com/admin' });
+    assert.equal(own.status, 400, 'the hub refuses its own address');
+    assert.deepEqual(relayed, [], 'and no node is asked to read it');
+
+    busy = true;
+    const out = await post('/v1/scrape', { url });
+    assert.equal(relayed.length, 1);
+    assert.equal(out.headers.get('x-edgefetch-processing'), null, 'a busy node is not the answer');
+    assert.ok(!(await out.text()).includes('relay_node_busy'));
+  } finally {
+    h.coordinator.close();
   }
 });
 

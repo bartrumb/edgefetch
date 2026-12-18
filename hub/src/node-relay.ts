@@ -18,6 +18,8 @@ export interface RelayRequestBody {
   bodyB64?: string;
   /** The caller this hub authenticated. The node acts for them. */
   userId?: string;
+  /** Keep no page, and name no stored page in the answer. */
+  keepNothing?: boolean;
 }
 
 export interface RelayReplyBody {
@@ -63,6 +65,16 @@ export async function buildRelayRequest(request: Request): Promise<RelayRequestB
     headers,
     ...(bodyB64 ? { bodyB64 } : {}),
   };
+}
+
+export function relayReplyError(reply: RelayReplyBody): string | null {
+  if (!reply.bodyB64 || reply.bodyB64.length > 4096) return null;
+  try {
+    const parsed = JSON.parse(atob(reply.bodyB64)) as { error?: unknown };
+    return typeof parsed.error === 'string' ? parsed.error : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Turns a node's relay reply into the caller's response. */

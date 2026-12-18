@@ -5,17 +5,17 @@
  *
  * The node acts for the caller this hub names, and sends back the pages to store. This hub decides who owns them.
  * A request that needs something only this hub has, and every request while no node can take it, is processed here.
+ *
+ * The shared scrape, extract, map and interact functions ask a node themselves, so every route and tool that reads a
+ * page goes the same way.
  */
-import { buildRelayRequest, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { hasExplicitCallerApiKeys } from './api-keys';
+import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { getActiveRequestTracer, type RequestTracer, setActiveSpanAttribute } from './otel';
 import { findCallerCookieRejection, isPrivateRequestPayload, sanitizeStorageUserId, storeMarkdown } from './storage';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody, opts?: { needsBrowser?: boolean }): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
-}
-
-interface NodeProcessingEnv {
-  NODE_PROCESSING?: string;
-  ARTIFACTS?: R2Bucket;
 }
 
 /** `NODE_PROCESSING=on` (also 1/true/yes) turns node processing on; anything else, or unset, keeps it off. */
@@ -28,7 +28,7 @@ export function nodeProcessingEnabled(env: { NODE_PROCESSING?: string }): boolea
 const HUB_ONLY_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools', 'collectionId', 'site'] as const;
 
 /** Scrape options and formats the Go hub does not have yet. Remove each one here when Go gains it. */
-const NOT_IN_GO_YET = ['ocr', 'parsers', 'waybackFallback', 'apiKeys', 'atsLiteBoard', 'allowPageKeyTwins', 'auth'] as const;
+const NOT_IN_GO_YET = ['ocr', 'parsers', 'waybackFallback', 'apiKeys', 'atsLiteBoard', 'allowPageKeyTwins', 'auth', 'llm'] as const;
 const GO_FORMATS = new Set(['markdown', 'text', 'html', 'rawHtml', 'links', 'images', 'branding', 'records', 'attributes']);
 
 /** The first option or format only the hub handles. A node would ignore it, and the caller would not know. */
@@ -50,6 +50,7 @@ export function requestNeedsHub(payload: Record<string, unknown>): string | null
     if (payload[f] !== undefined && payload[f] !== false) return `hub_only_field:${f}`;
   }
   if (findCallerCookieRejection(payload).rejected) return 'caller_cookies'; // the hub refuses these
+  if (hasExplicitCallerApiKeys(payload)) return 'caller_api_keys';
   return optionNotInGo(payload);
 }
 
@@ -69,10 +70,17 @@ export function interactNeedsHub(payload: Record<string, unknown>): string | nul
   return requestNeedsHub({ ...payload, ...(formats ? { formats } : {}) });
 }
 
+/** Whether a request names this hub's own address, which the hub refuses. A node would not know it. */
+function asksForHubItself(payload: Record<string, unknown>, selfHost: string | undefined): boolean {
+  if (!selfHost) return false;
+  return [payload.url, ...(Array.isArray(payload.urls) ? payload.urls : [])].some(
+    (u) => typeof u === 'string' && URL.canParse(u.trim()) && new URL(u.trim()).hostname === selfHost,
+  );
+}
+
 /** Stores the pages a node sent back. One that cannot be stored is logged: only a later `read_artifact` needs it. */
-async function storePages(env: NodeProcessingEnv, userId: string, privateOnly: boolean, reply: RelayReplyBody): Promise<void> {
-  const bucket = env.ARTIFACTS;
-  if (!bucket || !Array.isArray(reply.artifacts)) return;
+async function storePages(bucket: R2Bucket, userId: string, privateOnly: boolean, reply: RelayReplyBody): Promise<void> {
+  if (!Array.isArray(reply.artifacts)) return;
   await Promise.all(
     reply.artifacts
       .filter((a) => typeof a?.markdown === 'string' && a.markdown.length > 0)
@@ -84,49 +92,71 @@ async function storePages(env: NodeProcessingEnv, userId: string, privateOnly: b
   );
 }
 
+/** One call of a shared scrape, extract, map or interact function, after its caller was authenticated. */
+export interface NodeCall {
+  path: '/v1/scrape' | '/v1/extract' | '/v1/map' | '/v1/interact';
+  payload: object;
+  userId: string | undefined;
+  selfHost: string | undefined;
+  /** Where the pages it reads are kept. Nothing is kept without one, and the answer then names no stored page. */
+  bucket: R2Bucket | undefined;
+}
+
+export interface NodeAnswer {
+  status: number;
+  via: string;
+  body: Record<string, unknown>;
+  retryAfter?: string;
+  processing: 'node';
+}
+
+/** Asks a node to answer a call. Null means that the hub must process it. */
+export type AskNode = (call: NodeCall) => Promise<NodeAnswer | null>;
+
+/** Response header of an answer that a node processed. */
+export function processingHeader(out: { processing?: 'node' }): Record<string, string> {
+  return out.processing ? { 'x-edgefetch-processing': out.processing } : {};
+}
+
 /**
- * Answers an authenticated and checked API request on a node. Tries each hub shard in turn, since nodes connect to one
- * shard each. Returns null when the switch is off, the request needs the hub or no node took it; the caller then
- * processes it here.
+ * Builds the function that hands calls to nodes. It tries each hub shard in turn, since nodes connect to one shard
+ * each, and answers null when the switch is off, the call needs the hub or no node is free.
  */
-export async function answerOnNode(params: {
-  env: NodeProcessingEnv;
-  request: Request;
-  url: URL;
-  payload: Record<string, unknown>;
-  callerUserId: string;
-  shards: () => NodeRelayStub[];
-  /** The route's own check; requestNeedsHub when left out. */
-  needsHub?: (payload: Record<string, unknown>) => string | null;
-}): Promise<Response | null> {
-  const { env, request, url, payload, callerUserId, needsHub = requestNeedsHub } = params;
-  if (!nodeProcessingEnabled(env) || needsHub(payload) !== null) return null;
-  const headers = new Headers({ 'content-type': 'application/json' });
-  for (const h of ['accept', 'traceparent', 'tracestate']) {
-    const v = request.headers.get(h);
-    if (v) headers.set(h, v);
-  }
-  const envelope = await buildRelayRequest(new Request(url.toString(), { method: 'POST', headers, body: JSON.stringify(payload) }));
-  if (!envelope) return null; // over the relay's 4 MiB request cap
-  const userId = sanitizeStorageUserId(callerUserId);
-  const isPrivate = isPrivateRequestPayload(payload, callerUserId);
-  const needsBrowser = url.pathname === '/v1/interact' || asksForBrowser(payload);
-  for (const shard of params.shards()) {
-    let result: Awaited<ReturnType<NodeRelayStub['relayToNode']>>;
-    try {
-      result = await shard.relayToNode({ ...envelope, userId }, { needsBrowser });
-    } catch {
-      continue;
+export function createAskNode(env: { NODE_PROCESSING?: string }, shardsFor: (url: unknown) => NodeRelayStub[]): AskNode {
+  return async (call) => {
+    const payload = call.payload as Record<string, unknown>;
+    const isInteract = call.path === '/v1/interact';
+    if (!nodeProcessingEnabled(env) || asksForHubItself(payload, call.selfHost)) return null;
+    if ((isInteract ? interactNeedsHub(payload) : requestNeedsHub(payload)) !== null) return null;
+    const tracer: RequestTracer | null = getActiveRequestTracer();
+    const envelope = await buildRelayRequest(
+      new Request(`https://node.invalid${call.path}`, {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json', ...tracer?.getTraceHeaders() },
+        body: JSON.stringify(payload),
+      }),
+    );
+    if (!envelope) return null; // over the relay's 4 MiB request cap
+    const userId = sanitizeStorageUserId(call.userId);
+    for (const shard of shardsFor(payload.url)) {
+      const result = await shard
+        .relayToNode({ ...envelope, userId, ...(call.bucket ? {} : { keepNothing: true }) }, { needsBrowser: isInteract || asksForBrowser(payload) })
+        .catch(() => null);
+      if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
+      const res = relayReplyToResponse(result.reply);
+      const body = (await res.json().catch(() => null)) as unknown;
+      if (!body || typeof body !== 'object' || Array.isArray(body)) continue;
+      if (call.bucket) await storePages(call.bucket, userId, isPrivateRequestPayload(payload, userId), result.reply);
+      setActiveSpanAttribute('edgefetch.processing', 'node');
+      const retryAfter = res.headers.get('retry-after');
+      return {
+        status: res.status,
+        via: res.headers.get('x-crawler-via') ?? `agent:${result.siteId}`,
+        body: body as Record<string, unknown>,
+        ...(retryAfter ? { retryAfter } : {}),
+        processing: 'node',
+      };
     }
-    if (!result) continue;
-    await storePages(env, userId, isPrivate, result.reply);
-    const res = relayReplyToResponse(result.reply);
-    const out = new Headers(res.headers);
-    out.delete('x-edgefetch-relay');
-    out.set('x-edgefetch-processing', 'node');
-    out.set('cache-control', isPrivate ? 'private, no-store' : 'no-store');
-    if (!out.has('x-crawler-via')) out.set('x-crawler-via', `agent:${result.siteId}`);
-    return new Response(res.body, { status: res.status, headers: out });
-  }
-  return null;
+    return null;
+  };
 }

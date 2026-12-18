@@ -245,6 +245,7 @@ export async function handleCompatRoutes(params: {
         executeHubFetch,
         selfHost: url.hostname,
         source: 'compat:firecrawl:map',
+        userId: callerUserId,
         ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       return Response.json(
@@ -861,6 +862,7 @@ export async function handleCompatRoutes(params: {
         executeHubFetch,
         selfHost: url.hostname,
         source: 'compat:tavily:map',
+        userId: callerUserId,
         ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       return Response.json(

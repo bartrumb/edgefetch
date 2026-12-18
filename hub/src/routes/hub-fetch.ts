@@ -13,6 +13,7 @@ import {
 } from '../agent-hub';
 import { MAX_ARTIFACT_SET_BYTES } from '../artifact-set';
 import type { Env } from '../env';
+import type { AskNode } from '../node-processing';
 import { getActiveCallerAuthContext } from '../oauth';
 import { type ActiveSpanHandle, getActiveRequestTracer, RequestTracer } from '../otel';
 import { validateCallRobotsPolicy } from '../overflow';
@@ -36,6 +37,7 @@ export interface HubFetchDeps {
   ctx: ExecutionContext | undefined;
   hub: Shards['hub'];
   dispatchAcrossShards: Shards['dispatchAcrossShards'];
+  askNode: AskNode;
   trackedCtx: RequestTelemetry['trackedCtx'];
   flushTracerWithTelemetry: RequestTelemetry['flushTracerWithTelemetry'];
   resolveEffectiveBypassAllowlist: () => Promise<string[]>;
@@ -71,7 +73,7 @@ export type ExecuteHubFetch = ReturnType<typeof createHubFetch>;
 
 export function createHubFetch(d: HubFetchDeps) {
   const { env, ctx, resolveEffectiveBypassAllowlist, flushTracerWithTelemetry, request } = d;
-  return async (
+  const executeHubFetch = async (
     target: FetchTarget,
     body: string,
     site?: string,
@@ -153,6 +155,7 @@ export function createHubFetch(d: HubFetchDeps) {
         return dispatchResult;
       },
     );
+  return Object.assign(executeHubFetch, { askNode: d.askNode });
 }
 
 /** The parts of the call body that the hub acts on itself. */

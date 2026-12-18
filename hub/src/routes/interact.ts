@@ -11,7 +11,7 @@ import {
   isPrivateRequestPayload,
   sanitizeStorageUserId,
 } from '../storage';
-import { answerOnNode, interactNeedsHub } from '../node-processing';
+import { processingHeader } from '../node-processing';
 import type { RouteContext } from './context';
 import {
   inFlightInteractsByUser,
@@ -21,7 +21,7 @@ import {
 } from './quotas';
 
 export async function handleInteract(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, sessionSecret, hubShard, rotatedShardNames } = c;
+  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, sessionSecret } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/interact') {
     return withRouteSpan('edgefetch.interact', {}, async () => {
@@ -86,11 +86,6 @@ export async function handleInteract(c: RouteContext): Promise<Response | null> 
         );
       }
       try {
-        const onNode = await answerOnNode({
-          env, request, url, payload: payload as unknown as Record<string, unknown>, callerUserId, needsHub: interactNeedsHub,
-          shards: () => rotatedShardNames().map((n) => hubShard(n)),
-        });
-        if (onNode) return onNode;
         const out = await executeInteractCall({
           payload,
           env,
@@ -106,7 +101,7 @@ export async function handleInteract(c: RouteContext): Promise<Response | null> 
           { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
           {
             status: out.status,
-            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via },
+            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...processingHeader(out) },
           },
         );
       } finally {

@@ -1,8 +1,10 @@
 /** What a route gets to work with. Built once per request, in two steps: node routes run before the stores exist. */
 import type { ActivityStore } from '../activity-log';
+import { extractPrimaryHost } from '../agent-hub';
 import type { ApiKeyVaultStore } from '../api-keys';
 import type { Env } from '../env';
 import { resolveSessionSecret } from '../github-auth';
+import { createAskNode } from '../node-processing';
 import { hubActivityProxy, hubApiKeyVaultStore, hubMcpVaultStore, hubOAuthStore } from '../hub-rpc-stores';
 import type { McpVaultStore } from '../mcp-vault';
 import type { OAuthStore } from '../oauth';
@@ -62,6 +64,7 @@ export function createHubContext(params: RequestParams): HubContext {
     ctx,
     hub,
     dispatchAcrossShards: shards.dispatchAcrossShards,
+    askNode: createAskNode(env, (u) => shards.rotatedShardNames(extractPrimaryHost(u) ?? undefined).map((n) => shards.hubShard(n))),
     trackedCtx: telemetry.trackedCtx,
     flushTracerWithTelemetry: telemetry.flushTracerWithTelemetry,
     resolveEffectiveBypassAllowlist,

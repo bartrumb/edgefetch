@@ -26,7 +26,7 @@
  */
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
-import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { relayReplyError, RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
 import { isChallengeWireItem } from './twin-transport';
 import type { ArtifactSetSummary } from './artifact-set';
@@ -515,16 +515,6 @@ function nodeSupportsRelay(version: string | undefined): boolean {
 
 function relayErrorReply(status: number, code: string): RelayReplyBody {
   return { status, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify({ ok: false, error: code })) };
-}
-
-function relayReplyError(reply: RelayReplyBody): string | null {
-  if (!reply.bodyB64 || reply.bodyB64.length > 4096) return null;
-  try {
-    const parsed = JSON.parse(atob(reply.bodyB64)) as { error?: unknown };
-    return typeof parsed.error === 'string' ? parsed.error : null;
-  } catch {
-    return null;
-  }
 }
 
 function isOpenSocket(ws: HubSocketLike): boolean {

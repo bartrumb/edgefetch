@@ -378,7 +378,7 @@ both.
 | `EDGEFETCH_PEERS`, `EDGEFETCH_PEER_TOKEN` | none | Other hubs to try when no node can do a job, and their token. | Go |
 | `EDGEFETCH_MAX_TOTAL_SOCKETS` | `512` | Open connections in total. | Go |
 | `EDGEFETCH_MAX_ESTABLISHED_SOCKETS_PER_IP` | `64` | Open connections per client address. | Go |
-| `NODE_PROCESSING` | off | `on` lets nodes answer `/v1/scrape`, `/v1/extract` and `/v1/map` for the owner, which saves Worker CPU time. | CF |
+| `NODE_PROCESSING` | off | `on` lets nodes answer scrape, extract, map and interact calls, whichever route or tool makes them. The hub then needs less CPU time. | CF |
 | `HUB_SHARDS` | `global` | Names of several Durable Objects, for nodes that connect with `?shard=<name>`. | CF |
 | `SEC_CONTACT` | none | Your email address, for the public APIs that `company` calls. | CF |
 | `GOOGLE_MAPS_API_KEY` | none | Business locations in `company`. | CF |

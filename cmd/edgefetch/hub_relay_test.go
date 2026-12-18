@@ -111,4 +111,15 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 	if out["cached"] != true || len(res.Artifacts) != 1 || res.Artifacts[0].Private {
 		t.Fatalf("cached: %+v %+v", out, res.Artifacts)
 	}
+
+	// A hub that keeps nothing gets no page, and no ID that it could not serve.
+	res = relay(context.Background(), agent.RelayRequest{
+		Method: "POST", Path: "/v1/scrape", KeepNothing: true,
+		Headers: map[string]string{"content-type": "application/json"},
+		BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/guide","maxChars":50}`)),
+	})
+	raw, _ := base64.StdEncoding.DecodeString(res.BodyB64)
+	if res.Status != http.StatusOK || len(res.Artifacts) != 0 || strings.Contains(string(raw), "md:") {
+		t.Fatalf("status %d, %d pages: %.300s", res.Status, len(res.Artifacts), raw)
+	}
 }

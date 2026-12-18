@@ -43,6 +43,8 @@ type RelayRequest struct {
 	BodyB64  string            `json:"bodyB64,omitempty"`
 	// UserID is the caller the hub authenticated. Empty or "owner" is the hub's owner.
 	UserID string `json:"userId,omitempty"`
+	// KeepNothing tells the node to return no page to store, and to name none in its answer.
+	KeepNothing bool `json:"keepNothing,omitempty"`
 }
 
 // RelayResponse is the node's answer to a RelayRequest.

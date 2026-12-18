@@ -128,7 +128,7 @@ import {
   type AtsFormattedDoc,
   type StructuredJobPosting,
 } from './jobs';
-import { computeMarkdownChanges } from './map-crawl';
+import { computeMarkdownChanges, type HubFetchExecutor } from './map-crawl';
 import {
   decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
@@ -3121,15 +3121,7 @@ async function runPdfOcrFallback(params: {
   userId?: string;
   ephemeral?: boolean;
   env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-    collectionId?: string,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
+  executeHubFetch: HubFetchExecutor;
 }): Promise<
   | {
       ok: true;
@@ -3343,15 +3335,7 @@ async function runPdfOcrFallback(params: {
 export async function executeScrapeCall(params: {
   payload: ScrapeRequestPayload;
   env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-    collectionId?: string,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
+  executeHubFetch: HubFetchExecutor;
   source?: string;
   selfHost?: string;
   userId?: string;
@@ -3361,8 +3345,12 @@ export async function executeScrapeCall(params: {
   apiKeyVaultStore?: ApiKeyVaultStore;
   mcpVaultStore?: McpVaultStore;
   webSocketFactory?: (wssUrl: string) => WebSocket;
-}): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> {
+}): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string; processing?: 'node' }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
+  const onNode = await params.executeHubFetch.askNode?.({
+    path: '/v1/scrape', payload: params.payload, userId: params.userId, selfHost: params.selfHost, bucket: params.env.ARTIFACTS,
+  });
+  if (onNode) return onNode;
   const runScrape = async (): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> => {
   const {
     payload,
@@ -10213,22 +10201,19 @@ function constantTimeHexEqual(a: string, b: string): boolean {
 export async function executeInteractCall(params: {
   payload: InteractRequestPayload;
   env: OptionalStorageBindings;
-  executeHubFetch: (
-    target: 'auto' | 'agent',
-    body: string,
-    site?: string,
-    source?: string,
-    artifactRetention?: ArtifactRetention | 'off',
-    hydrateInline?: boolean,
-  ) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
+  executeHubFetch: HubFetchExecutor;
   source?: string;
   selfHost?: string;
   principal?: string;
   userId?: string;
   sessionSigningSecret?: string;
   tracer?: RequestTracer | TraceContext;
-}): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
+}): Promise<{ status: number; via: string; body: Record<string, unknown>; processing?: 'node' }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
+  const onNode = await params.executeHubFetch.askNode?.({
+    path: '/v1/interact', payload: params.payload, userId: params.userId, selfHost: params.selfHost, bucket: params.env.ARTIFACTS,
+  });
+  if (onNode) return onNode;
   const runInteract = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
   const { payload, env, executeHubFetch, source = 'interact', selfHost, principal, userId = 'owner', sessionSigningSecret } = params;
   const isPrivateInteract =

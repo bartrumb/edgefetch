@@ -1163,6 +1163,7 @@ export async function startOrExecuteAgentCall(params: {
               executeHubFetch,
               selfHost,
               source: `agent:${principal}:map`,
+              userId,
               ...(mTracer ? { tracer: mTracer } : {}),
             });
             const rawLinks = Array.isArray(mOut.body.links) ? (mOut.body.links as string[]) : [];

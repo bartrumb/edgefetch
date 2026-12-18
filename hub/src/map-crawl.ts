@@ -7,6 +7,7 @@ import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { parseExactRetryAfterMs, routeFetchToNodes, type AgentDispatchResult } from './agent-hub';
+import type { AskNode } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import {
   isSafePublicHostname,
@@ -135,16 +136,20 @@ export function tryAcquireUserExtractSlots(
   };
 }
 
-export type HubFetchExecutor = (
-  target: 'auto' | 'agent',
-  body: string,
-  site?: string,
-  source?: string,
-  artifactRetention?: ArtifactRetention | 'off',
-  hydrateInline?: boolean,
-  collectionId?: string,
-  crawlId?: string,
-) => Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
+/** Fetches pages through the nodes, or has a node answer a whole call. */
+export interface HubFetchExecutor {
+  (
+    target: 'auto' | 'agent',
+    body: string,
+    site?: string,
+    source?: string,
+    artifactRetention?: ArtifactRetention | 'off',
+    hydrateInline?: boolean,
+    collectionId?: string,
+    crawlId?: string,
+  ): Promise<{ status: number; via: string; bodyText: string; retryAfter?: string }>;
+  askNode?: AskNode;
+}
 
 function isSafeDomainHost(hostname: string, selfHost?: string): boolean {
   return isSafePublicHostname(hostname, selfHost);
@@ -458,8 +463,11 @@ export async function executeMapCall(params: {
   source?: string;
   tracer?: RequestTracer | TraceContext;
   env?: PackEnvFlags;
-}): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
+  userId?: string;
+}): Promise<{ status: number; via: string; body: Record<string, unknown>; processing?: 'node' }> {
   const { payload, executeHubFetch, selfHost, source = 'map' } = params;
+  const onNode = await executeHubFetch.askNode?.({ path: '/v1/map', payload, userId: params.userId, selfHost, bucket: undefined });
+  if (onNode) return onNode;
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runMap = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
   if (findCallerCookieRejection(payload).rejected) {
@@ -2169,6 +2177,7 @@ export async function executeCrawlJob(params: {
       executeHubFetch,
       selfHost,
       source: `crawl-sitemap:${crawlId}`,
+      userId: params.userId,
       ...(activeTracer ? { tracer: activeTracer } : {}),
     }).catch(() => null);
     appendCrawlTrace(mapSeed?.body?.trace);

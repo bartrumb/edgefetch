@@ -8,7 +8,7 @@ import {
 } from '../map-crawl';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
-import { answerOnNode } from '../node-processing';
+import { processingHeader } from '../node-processing';
 import { readBodyTextCapped } from '../safe-input';
 import { executeExtractCall, type ExtractRequestPayload } from '../search-index';
 import {
@@ -23,7 +23,6 @@ import { userQuotaExceededResponse } from './quotas';
 export async function handleExtract(c: RouteContext): Promise<Response | null> {
   const {
     request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, apiKeyVaultStore, vaultStore,
-    rotatedShardNames, hubShard,
   } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/extract') {
@@ -95,11 +94,6 @@ export async function handleExtract(c: RouteContext): Promise<Response | null> {
         );
       }
       try {
-        const onNode = await answerOnNode({
-          env, request, url, payload: rawPayloadObj, callerUserId,
-          shards: () => rotatedShardNames().map((n) => hubShard(n)),
-        });
-        if (onNode) return onNode;
         const out = await executeExtractCall({
           payload,
           env,
@@ -116,7 +110,7 @@ export async function handleExtract(c: RouteContext): Promise<Response | null> {
           status: out.status,
           headers: {
             'cache-control': isPrivateExtract ? 'private, no-store' : 'no-store',
-            'x-crawler-via': out.via,
+            'x-crawler-via': out.via, ...processingHeader(out),
             ...(out.retryAfter ? { 'retry-after': out.retryAfter } : {}),
           },
         });

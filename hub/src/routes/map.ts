@@ -8,7 +8,7 @@ import {
 } from '../map-crawl';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
-import { answerOnNode } from '../node-processing';
+import { processingHeader } from '../node-processing';
 import { readBodyTextCapped } from '../safe-input';
 import {
   buildSessionCookieRejectedBody,
@@ -21,7 +21,7 @@ import type { RouteContext } from './context';
 import { userQuotaExceededResponse } from './quotas';
 
 export async function handleMap(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch, rotatedShardNames, hubShard } = c;
+  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, executeHubFetch } = c;
 
   if (request.method === 'POST' && url.pathname === '/v1/map') {
     return withRouteSpan('edgefetch.map', {}, async () => {
@@ -82,16 +82,12 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
         );
       }
       try {
-        const onNode = await answerOnNode({
-          env, request, url, payload: payload as unknown as Record<string, unknown>, callerUserId,
-          shards: () => rotatedShardNames().map((n) => hubShard(n)),
-        });
-        if (onNode) return onNode;
         const out = await executeMapCall({
           payload,
           executeHubFetch,
           selfHost: url.hostname,
           source: `map:${auth.principal}`,
+          userId: callerUserId,
           env,
         });
         const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
@@ -99,7 +95,7 @@ export async function handleMap(c: RouteContext): Promise<Response | null> {
           { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
           {
             status: out.status,
-            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via },
+            headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via, ...processingHeader(out) },
           },
         );
       } finally {

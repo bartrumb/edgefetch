@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -40,8 +39,6 @@ var neverBlock = map[string]bool{
 	"launchdarkly.com": true, "optimizely.com": true, "statsig.com": true, "statsigapi.net": true,
 	"featureassets.org": true, "split.io": true, "growthbook.io": true,
 }
-
-var versionRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 // List is a checked list.
 type List struct {
@@ -134,6 +131,10 @@ func Parse(text string, previousHosts int, ownOrigins ...string) (List, error) {
 	return list, nil
 }
 
+func isVersion(s string) bool {
+	return s != "" && len(s) <= 64 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") == ""
+}
+
 // readHeader reads one "! Name: value" line and reports whether it is the title of EasyPrivacy.
 func (l *List) readHeader(line string) (isTitle bool) {
 	name, value, ok := strings.Cut(strings.TrimPrefix(line, "!"), ":")
@@ -145,7 +146,7 @@ func (l *List) readHeader(line string) (isTitle bool) {
 	case "title":
 		return value == "EasyPrivacy" || strings.HasPrefix(value, "EasyPrivacy ")
 	case "version":
-		if l.Version == "" && versionRe.MatchString(value) {
+		if l.Version == "" && isVersion(value) {
 			l.Version = value
 		}
 	case "last modified":

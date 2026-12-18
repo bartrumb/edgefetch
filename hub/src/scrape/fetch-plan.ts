@@ -430,7 +430,7 @@ function resolveAtsRoute(request: ScrapeRequest): Pick<FetchPlan, 'canUseAtsAdap
 }
 
 /** Everything decided before the first fetch. Read-only. */
-interface FetchPlan extends FetchMode {
+export interface FetchPlan extends FetchMode {
   fetchCall: ReturnType<typeof buildFetchCall>;
   /** Converts an HTML fragment from an API answer to Markdown. */
   htmlFragToMd: (frag: string, fragBase?: string) => { markdown: string; links: string[] };

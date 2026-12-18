@@ -2,6 +2,7 @@
 
 import type { ApiKeyVaultStore } from '../api-keys';
 import type { PaginationInfo } from '../extractors/registry';
+import type { SiteExtractorTwin } from '../extractors/types';
 import type { McpVaultStore } from '../mcp-vault';
 import type { RequestTracer, TraceContext } from '../otel';
 import type { ArtifactRetention, OptionalStorageBindings } from '../storage';
@@ -123,7 +124,7 @@ export type ScrapeReply = { status: number; body: Record<string, unknown>; via: 
 export type StepOutcome<T> = { reply: ScrapeReply } | (T & { reply?: undefined });
 
 /** The hub dispatcher's answer to one fetch job. */
-type HubFetchReply = { status: number; via: string; bodyText: string; retryAfter?: string };
+export type HubFetchReply = { status: number; via: string; bodyText: string; retryAfter?: string };
 
 /** Sends a fetch job to a node. */
 export type ExecuteHubFetch = (
@@ -149,4 +150,13 @@ export interface ScrapeCallParams {
   apiKeyVaultStore?: ApiKeyVaultStore;
   mcpVaultStore?: McpVaultStore;
   webSocketFactory?: (wssUrl: string) => WebSocket;
+}
+
+/** What the job-board and adapter steps leave behind when the page itself is still needed. */
+export interface AdapterAttempts {
+  /** The reply of an adapter fetch that stands in for the page fetch: the page itself, or a final bot challenge. */
+  reusedTwinFetchRes: HubFetchReply | null;
+  registryTwin: SiteExtractorTwin | null;
+  /** Why the adapter's own source failed (empty when it worked, or when the route simply did not apply to this page). */
+  registryTwinFailure: string;
 }

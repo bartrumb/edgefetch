@@ -275,7 +275,7 @@ export function computeMarkdownBudgetWithRecords<T>(
   return Math.max(1, maxChars - reserveForRecords);
 }
 
-type ShapedMarkdown = ReturnType<typeof finalizeScrapedMarkdown>;
+export type ShapedMarkdown = ReturnType<typeof finalizeScrapedMarkdown>;
 
 /** With a `query`, keeps only the passages that rank for it. */
 export function applyQueryFocus(

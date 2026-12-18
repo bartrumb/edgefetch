@@ -28,28 +28,12 @@ type LazySpec struct {
 	raw    []byte // canonical JSON; nil for a pinned spec built by NewLazySpec
 	pinned *Spec  // set by NewLazySpec; never evicted
 
-	// authored makes MarshalJSON emit raw as recorded (see AsAuthored).
-	authored bool
-
 	// Guarded by lazySpecCache.mu.
 	decoded *Spec
 	elem    *list.Element
 
 	screenOnce sync.Once
 	screen     *Spec // see RejectsPage; nil when only the full spec can decide
-}
-
-// AsAuthored returns a copy of a raw-backed spec whose MarshalJSON emits the recorded JSON instead of re-encoding the
-// decoded spec. Decoding merges `defaults` into the spec body, every `variants[].extract` and the `fallback`, so a
-// re-encoded spec carries one copy of `defaults` per branch (transitland-gtfs: 10 KB authored, 62 KB re-encoded).
-// Decoding the authored JSON resolves the same `defaults` again, so the copy validates and runs identically. Only the
-// WASM validate_manifest reply uses it; pack signing and every other encoder keep the decoded form. A nil or pinned
-// spec is returned unchanged. l must already have passed Validate.
-func (l *LazySpec) AsAuthored() *LazySpec {
-	if l == nil || l.pinned != nil || l.raw == nil {
-		return l
-	}
-	return &LazySpec{raw: l.raw, authored: true}
 }
 
 // sharedRaw is the buffer UnmarshalSharingRaw decodes; nil otherwise.
@@ -83,12 +67,8 @@ func (l *LazySpec) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// MarshalJSON encodes the decoded spec, exactly as a `*Spec` field did before. A spec from AsAuthored emits its
-// recorded JSON instead.
+// MarshalJSON encodes the decoded spec.
 func (l *LazySpec) MarshalJSON() ([]byte, error) {
-	if l != nil && l.authored {
-		return l.raw, nil
-	}
 	s, err := l.Get()
 	if err != nil {
 		return nil, err

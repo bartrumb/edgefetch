@@ -41,7 +41,16 @@ sort -u "$work"/{wasip1,linux,windows,darwin} | while IFS= read -r entry; do
     if grep -qxF "${entry%%: *}" "$work/files.$os" && ! grep -qxF "$entry" "$work/$os"; then continue 2; fi
   done
   echo "$entry"
-done > "$work/unused"
+done > "$work/found"
+
+# Kept on purpose. The mock renderer is shared by the tests of several packages. The WebAssembly build needs a random
+# source to compile. The proxy's methods keep its password out of logs: fmt and slog call them by interface.
+grep -vxF "internal/browser/renderer.go: NewMockRenderer
+internal/catalog/store_rand_wasip1.go: fillCatalogRandomBytes
+internal/catalog/store_rand_wasip1.go: wasiRandomGet
+internal/socks5/proxy.go: Proxy.GoString
+internal/socks5/proxy.go: Proxy.LogValue
+internal/socks5/proxy.go: Proxy.String" "$work/found" > "$work/unused" || true
 
 if [ -s "$work/unused" ]; then
   echo "Unused Go functions. Delete them, or move them into a _test.go file if only tests need them:"

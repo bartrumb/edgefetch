@@ -18,7 +18,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - Update your nodes to 2.9.4 or later. Without one, these requests get a 503.
   - Move the settings for OCR, Firecrawl, Crawl4AI and page keys from the hub to your nodes. The hub's `/admin` no longer
     shows those keys, and the answers no longer have `pdfOcr`, `spaFallback` and `spaFallbacks`.
-  - Signed adapter packs are no longer loaded by the hub. Adapters come with each release.
+- **Signed adapter packs are gone.** They were never in use: no signing key was ever created, so every pack was refused.
+  Adapters come with each release. Answers and `/health` no longer have `packSeq`, which was always 0.
 - **Answers from nodes differ in a few ways.** A site's error on `scrape` is a 422. `interact` without a node that has a browser
   is a 503 (`no_agents`). A page over 4 MiB is read instead of refused. A site that asks not to be used as AI input
   (`Content-Signal`) is a 451. `changes` compares with your last request that asked for `changes`. Addresses such as

@@ -8,12 +8,8 @@ import (
 	"testing"
 )
 
-// TestNYTAPIModeUsesAdapterDSL: the legacy `nyt_api_json` mode name stays (packs and manifests may still name
-// it) and must produce exactly what the adapter's dslV2 route produces.
+// TestNYTAPIModeUsesAdapterDSL: the legacy `nyt_api_json` mode name must produce exactly what the adapter's dslV2 route produces.
 func TestNYTAPIModeUsesAdapterDSL(t *testing.T) {
-	if !IsCompiledInFormatterID("legacy/nyt_api_json") {
-		t.Fatal("legacy/nyt_api_json must stay a compiled-in formatter")
-	}
 	files, _ := filepath.Glob(filepath.Join("adapters", "commerce-social", "nyt-api", "fixtures", "*.json"))
 	for _, f := range files {
 		raw, err := os.ReadFile(f)

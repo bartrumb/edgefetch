@@ -33,9 +33,9 @@ func TestValidateDSLV2RecordTypesGo(t *testing.T) {
 	}
 }
 
-// TestPackStrictValidatorAcceptsRecordTypeShorthand: signed packs go through the strict reflect validator,
+// TestStrictValidatorAcceptsRecordTypeShorthand: manifests go through the strict reflect validator,
 // which must accept the `recordTypes: {k: bool}` string shorthand that dsl.RecordTypeSpec.UnmarshalJSON accepts.
-func TestPackStrictValidatorAcceptsRecordTypeShorthand(t *testing.T) {
+func TestStrictValidatorAcceptsRecordTypeShorthand(t *testing.T) {
 	ty := reflect.TypeOf(dsl.EmitSpec{})
 	ok := map[string]any{"recordTypes": map[string]any{"a": "bool", "b": map[string]any{"type": "array", "path": "x"}}}
 	if err := validateValueAgainstReflectTypeGo(ok, ty, "emit"); err != nil {

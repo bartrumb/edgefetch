@@ -49,7 +49,7 @@ func (h *RouteHandler) HandleBatchScrapeByID(w http.ResponseWriter, r *http.Requ
 // answers (200 and the pages).
 func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (out map[string]any, status int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.batch_scrape", 1, nil)
-	defer func() { finishJobReply(span, out, status) }()
+	defer func() { finishJobReply(span, status) }()
 
 	urls, invalid, problem := h.batchURLs(payload)
 	if problem != nil {
@@ -216,16 +216,6 @@ func addJobTrace(span *otel.ActiveSpan, out map[string]any, steps []crawl.TraceS
 	}
 }
 
-// finishJobReply adds the adapter pack's sequence number to a start reply and ends its span.
-func finishJobReply(span *otel.ActiveSpan, out map[string]any, status int) {
-	packSeq := extract.ActiveAdapterPackSeq()
-	if out != nil {
-		out["packSeq"] = packSeq
-		if packSeq > 0 {
-			steps, _ := out["trace"].([]crawl.TraceStep)
-			out["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(steps, packSeq))
-		}
-	}
-	span.SetAttribute("edgefetch.pack_seq", int64(packSeq))
+func finishJobReply(span *otel.ActiveSpan, status int) {
 	span.End(status < 400, "")
 }

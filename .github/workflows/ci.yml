@@ -175,12 +175,15 @@ jobs:
           "$(go env GOPATH)/bin/staticcheck" ./...
           "$(go env GOPATH)/bin/govulncheck" ./...
 
+      - name: Check for unused Go functions
+        run: bash scripts/check-unused-go.sh
+
       # CPU-budget tests assert wall-clock ceilings calibrated for -race alone (race-on budgets / testRaceSlowdown).
-      # -race with -coverprofile forces covermode=atomic, which made them ~40x slower than plain -race (R9-H3: ~5ms ->
+      # -race with -coverprofile forces covermode=atomic, which made them ~40x slower than plain -race (~5ms ->
       # ~200ms, past 500ms on a busy runner), so they run in their own -race step below, uninstrumented for coverage.
       # Budgets are unchanged and no test is dropped: each runs in exactly one of the two steps.
       # -timeout 30m: internal/extract under -race + atomic coverage validates and decodes the growing pure-data
-      # compiled bundle (631+ pure-data routes across 491 adapters) in pack-loader and manifest sweeps, taking 18-22m
+      # compiled bundle (631+ pure-data routes across 491 adapters) in manifest sweeps, taking 18-22m
       # depending on hosted runner speed.
       - name: Run tests with ThreadSanitizer race detector (-race) & coverage
         env:

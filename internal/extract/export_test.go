@@ -118,16 +118,3 @@ func FormatTwinOnManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, or
 func ApplyAdapterDSLV2HTML(adapterID, rawHTML, pageURL string) *DeclarativePostFetchResult {
 	return ApplyAdapterDSLV2HTMLAs(adapterID, rawHTML, pageURL, adapterID)
 }
-
-// SetPackExpiredAlertHook registers an optional observer invoked when an active pack transitions past expiresAt.
-func SetPackExpiredAlertHook(fn func(status AdapterPackStatus)) (restore func()) {
-	packEnvMu.Lock()
-	prev := packExpiredAlertHook
-	packExpiredAlertHook = fn
-	packEnvMu.Unlock()
-	return func() {
-		packEnvMu.Lock()
-		packExpiredAlertHook = prev
-		packEnvMu.Unlock()
-	}
-}

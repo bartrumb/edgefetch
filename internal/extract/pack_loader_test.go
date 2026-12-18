@@ -3,6 +3,7 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -284,18 +285,18 @@ dslV2:
 		// Two-State Expiry Rule (`PACKS-RFC` §5.1):
 		// When wall-clock advances past active pack's `expiresAt` (`2027-03-02T06:00:00Z`), the active pack
 		// MUST KEEP SERVING (zero cliff outage!) while reporting `PackExpired: true` and `AlertEvent: "adapter_pack_expired"`!
-		var alertCaptured AdapterPackStatus
-		restoreHook := SetPackExpiredAlertHook(func(st AdapterPackStatus) {
-			alertCaptured = st
-		})
+		var logged bytes.Buffer
+		prevLog := slog.Default()
+		slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 		afterExpiry := time.Date(2027, 4, 1, 0, 0, 0, 0, time.UTC)
 		expiredSt := ActiveAdapterPackStatus(afterExpiry)
-		restoreHook()
+		ActiveAdapterPackStatus(afterExpiry)
+		slog.SetDefault(prevLog)
 		if expiredSt.PackSeq != 42 || !expiredSt.PackExpired || expiredSt.AlertEvent != AdapterPackExpiredAlertEvent {
 			t.Fatalf("expected active pack 42 to keep serving with PackExpired=true and alert, got %+v", expiredSt)
 		}
-		if alertCaptured.PackSeq != 42 || alertCaptured.AlertEvent != AdapterPackExpiredAlertEvent {
-			t.Fatalf("expected PackExpiredAlertHook to fire once for seq 42, got %+v", alertCaptured)
+		if n := strings.Count(logged.String(), AdapterPackExpiredAlertEvent+" pack_seq=42"); n != 1 {
+			t.Fatalf("expected one expiry warning for seq 42, got %d: %s", n, logged.String())
 		}
 		if _, stillServing := ResolveDeclarativeTwin("https://pack-dark-test.example.org/docs/alpha"); !stillServing {
 			t.Fatal("active pack MUST keep serving after expiresAt (zero cliff outage)")

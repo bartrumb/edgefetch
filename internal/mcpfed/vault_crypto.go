@@ -6,10 +6,8 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
-	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"fmt"
 	"strings"
 )
@@ -148,21 +146,4 @@ func UnsealVaultCredentials(params UnsealVaultParams) UnsealVaultResult {
 		OK:      true,
 		Payload: verified.Payload,
 	}
-}
-
-// ComputeMCPOAuthBindHMAC computes the HMAC-SHA256 bind cookie signature over userId|state|sessionCsrf.
-func ComputeMCPOAuthBindHMAC(vaultMasterKey, userID, state, sessionCSRF string) string {
-	macKey, macMsg := BuildOAuthBindMACInputs(vaultMasterKey, userID, state, sessionCSRF)
-	mac := hmac.New(sha256.New, []byte(macKey))
-	mac.Write([]byte(macMsg))
-	return encodeBase64URL(mac.Sum(nil))
-}
-
-// VerifyMCPOAuthBindHMAC compares presented cookie HMAC in constant time.
-func VerifyMCPOAuthBindHMAC(presented, vaultMasterKey, userID, state, sessionCSRF string) bool {
-	if presented == "" {
-		return false
-	}
-	expected := ComputeMCPOAuthBindHMAC(vaultMasterKey, userID, state, sessionCSRF)
-	return subtle.ConstantTimeCompare([]byte(presented), []byte(expected)) == 1
 }

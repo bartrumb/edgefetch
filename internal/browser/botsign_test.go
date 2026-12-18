@@ -2,10 +2,16 @@ package browser
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -54,6 +60,47 @@ func TestBotSignatureHeadersOffWithoutSigner(t *testing.T) {
 	}
 }
 
+var signatureInputRx = regexp.MustCompile(`^sig1=(\(([^)]*)\);created=(\d+);expires=(\d+);.*)$`)
+
+// verifyBotSignature rebuilds the RFC 9421 signature base that the request's headers describe and checks it.
+func verifyBotSignature(req *http.Request, pub ed25519.PublicKey) error {
+	in := signatureInputRx.FindStringSubmatch(req.Header.Get("Signature-Input"))
+	if in == nil {
+		return fmt.Errorf("Signature-Input = %q", req.Header.Get("Signature-Input"))
+	}
+	created, _ := strconv.ParseInt(in[3], 10, 64)
+	expires, _ := strconv.ParseInt(in[4], 10, 64)
+	if now := time.Now().Unix(); created > now+60 || expires < now {
+		return fmt.Errorf("signature is valid from %d to %d, not at %d", created, expires, now)
+	}
+	var base strings.Builder
+	for _, quoted := range strings.Fields(in[2]) {
+		name := strings.Trim(quoted, `"`)
+		value := req.Header.Get(name)
+		switch name {
+		case "@authority":
+			value = req.URL.Host
+		case "@method":
+			value = req.Method
+		case "@target-uri":
+			value = req.URL.String()
+		}
+		if value == "" {
+			return fmt.Errorf("covered component %s is missing", name)
+		}
+		fmt.Fprintf(&base, "%s: %s\n", quoted, value)
+	}
+	fmt.Fprintf(&base, `"@signature-params": %s`, in[1])
+	sig, err := base64.StdEncoding.DecodeString(strings.TrimSuffix(strings.TrimPrefix(req.Header.Get("Signature"), "sig1=:"), ":"))
+	if err != nil {
+		return err
+	}
+	if !ed25519.Verify(pub, []byte(base.String()), sig) {
+		return errors.New("signature does not match")
+	}
+	return nil
+}
+
 // Page loads in Chrome (navigations, redirect hops, frames) carry a verifiable Web Bot Auth signature; subresources do not.
 func TestLiveChromiumSignsDocumentRequestsIfInstalled(t *testing.T) {
 	t.Parallel()
@@ -71,7 +118,7 @@ func TestLiveChromiumSignsDocumentRequestsIfInstalled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pub, err := botauth.ParsePublicKey(kp.PublicKeyB64URL)
+	pub, err := base64.RawURLEncoding.DecodeString(kp.PublicKeyB64URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +131,7 @@ func TestLiveChromiumSignsDocumentRequestsIfInstalled(t *testing.T) {
 		vr.Header = r.Header.Clone()
 		mu.Lock()
 		seen[r.URL.Path] = r.Header.Clone()
-		verified[r.URL.Path] = botauth.VerifyRequest(vr, pub, time.Now())
+		verified[r.URL.Path] = verifyBotSignature(vr, pub)
 		mu.Unlock()
 		switch r.URL.Path {
 		case "/start":

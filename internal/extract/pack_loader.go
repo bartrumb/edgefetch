@@ -114,10 +114,9 @@ var (
 	// internal/packverify/testdata activate without depending on the live adapter manifest.
 	packNarrowingBaselineOverride atomic.Pointer[declarativeRegistry]
 
-	packEnvMu            sync.RWMutex
-	packEngineVersion    = DefaultEngineVersion
-	packGetenvOverride   func(string) string
-	packExpiredAlertHook func(status AdapterPackStatus)
+	packEnvMu          sync.RWMutex
+	packEngineVersion  = DefaultEngineVersion
+	packGetenvOverride func(string) string
 )
 
 func getPackEnv(key string) string {
@@ -317,12 +316,6 @@ func ActiveAdapterPackStatusWithHooks(now time.Time, log *slog.Logger, onExpired
 					slog.String("expires_at", rec.env.ExpiresAt),
 					slog.String("action", "continuing_to_serve_active_pack_until_refreshed"),
 				)
-			}
-			packEnvMu.RLock()
-			hook := packExpiredAlertHook
-			packEnvMu.RUnlock()
-			if hook != nil {
-				hook(st)
 			}
 		}
 		if onExpiredAlert != nil {

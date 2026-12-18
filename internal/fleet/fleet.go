@@ -58,21 +58,6 @@ func isLoopbackOrUnspecifiedIP(rawIP string) bool {
 	return addr.IsLoopback() || addr.IsUnspecified()
 }
 
-// IsRoutablePublicIP reports whether rawIP is a valid non-loopback, non-private,
-// non-link-local IP address suitable for WAN egress grouping.
-func IsRoutablePublicIP(rawIP string) bool {
-	trimmed := strings.TrimSpace(rawIP)
-	if trimmed == "" {
-		return false
-	}
-	addr, err := netip.ParseAddr(trimmed)
-	if err != nil {
-		return false
-	}
-	addr = addr.Unmap()
-	return !addr.IsLoopback() && !addr.IsPrivate() && !addr.IsUnspecified() && !addr.IsLinkLocalUnicast() && !addr.IsLinkLocalMulticast() && !addr.IsMulticast()
-}
-
 // MergeStats returns the component-wise maximum of two Stats records (clamped >= 0).
 func MergeStats(a, b Stats) Stats {
 	site := strings.ToLower(strings.TrimSpace(a.SiteID))

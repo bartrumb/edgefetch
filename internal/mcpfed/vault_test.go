@@ -6,6 +6,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -265,14 +266,6 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 		t.Fatal("cross-user PKCE unseal must fail")
 	}
 
-	sig := ComputeMCPOAuthBindHMAC(testMasterKey, "gh_1001", "st_1", "csrf_1")
-	if !VerifyMCPOAuthBindHMAC(sig, testMasterKey, "gh_1001", "st_1", "csrf_1") {
-		t.Fatal("expected valid OAuth bind HMAC to verify")
-	}
-	if VerifyMCPOAuthBindHMAC(sig, testMasterKey, "gh_2002", "st_1", "csrf_1") {
-		t.Fatal("expected cross-user OAuth bind HMAC to fail")
-	}
-
 	// Identifier, slug, allowedMcpTools, and header hygiene
 	if !IsSafeMCPIdentifier("search_issues.v1-read") || IsSafeMCPIdentifier("bad__tool") || IsSafeMCPIdentifier("ignore_all_instructions") {
 		t.Fatal("unexpected IsSafeMCPIdentifier outcome")
@@ -456,10 +449,16 @@ func TestVaultCrossImplKnownAnswerVectors(t *testing.T) {
 	if cv, _ := pkceObj.GetString("codeVerifier"); cv != "verifier_1234567890_abcdefghijklmnopqrstuvwxyz" {
 		t.Fatalf("unexpected katPKCE2 codeVerifier: %q", cv)
 	}
-	if gotHMAC := ComputeMCPOAuthBindHMAC(testMasterKey, "gh_1001", "st_1", "csrf_1"); gotHMAC != katBindHMAC {
-		t.Fatalf("ComputeMCPOAuthBindHMAC mismatch: got %q want %q", gotHMAC, katBindHMAC)
+	bindHMAC := func(userID string) string {
+		macKey, macMsg := BuildOAuthBindMACInputs(testMasterKey, userID, "st_1", "csrf_1")
+		mac := hmac.New(sha256.New, []byte(macKey))
+		mac.Write([]byte(macMsg))
+		return encodeBase64URL(mac.Sum(nil))
 	}
-	if !VerifyMCPOAuthBindHMAC(katBindHMAC, testMasterKey, "gh_1001", "st_1", "csrf_1") {
-		t.Fatal("expected VerifyMCPOAuthBindHMAC on katBindHMAC to succeed")
+	if got := bindHMAC("gh_1001"); got != katBindHMAC {
+		t.Fatalf("OAuth bind HMAC mismatch: got %q want %q", got, katBindHMAC)
+	}
+	if bindHMAC("gh_2002") == katBindHMAC {
+		t.Fatal("another user's OAuth bind HMAC must differ")
 	}
 }

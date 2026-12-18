@@ -28,10 +28,6 @@ func (l *lazyRegexp) FindStringSubmatch(s string) []string { return l.get().Find
 func (l *lazyRegexp) FindStringSubmatchIndex(s string) []int {
 	return l.get().FindStringSubmatchIndex(s)
 }
-func (l *lazyRegexp) FindAll(b []byte, n int) [][]byte { return l.get().FindAll(b, n) }
-func (l *lazyRegexp) FindAllSubmatch(b []byte, n int) [][][]byte {
-	return l.get().FindAllSubmatch(b, n)
-}
 func (l *lazyRegexp) FindAllString(s string, n int) []string { return l.get().FindAllString(s, n) }
 func (l *lazyRegexp) FindAllStringSubmatch(s string, n int) [][]string {
 	return l.get().FindAllStringSubmatch(s, n)

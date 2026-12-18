@@ -1,6 +1,7 @@
 /** Fetches the page through a node and reads its body. */
 
 import { resolveAdapterPolicyForUrl } from '../adapter-policy';
+import { hasExecutableScriptTag } from '../jobs';
 import { setActiveSpanAttribute } from '../otel';
 import {
   decodeBase64TextWireBody,
@@ -10,9 +11,10 @@ import {
   resolveValidatedFinalUrl,
 } from '../overflow';
 import { extractRobotsBypassHostsFromTrace } from '../robots-bypass';
+import { MAX_HTML_SCAN_CHARS } from '../safe-input';
 import type { SpaFallbackProvider } from '../spa-fallback';
 import { sliceToPolicyMaxFetchBytes } from '../twin-transport';
-import { classifyWafAndChallenge, type WafClassification } from '../waf';
+import { classifyWafAndChallenge, hasExternalOrWidgetIframeLinear, type WafClassification } from '../waf';
 import { isTransientSocketOrTimeoutProblem, parsePolite5xxRetryDelayMs } from './fetch-errors';
 import type { FetchPlan } from './fetch-plan';
 import { isLikelyPdfUrl } from './pdf';
@@ -46,6 +48,12 @@ export interface FetchedPage {
   finalUrl: string;
   /** What a Go node could not return for an over-budget page. */
   nodeOffloadWarnings: string[];
+  /** The site itself answered with Markdown. */
+  isOriginMarkdown: boolean;
+  originMarkdownBody: string;
+  originMdCapTruncated: boolean;
+  /** Set when the raw body was encoded early because it is too large for the WASM formats. */
+  precomputedRawBase64: string | undefined;
   renderedViaOut: 'browser' | 'browser-auto' | SpaFallbackProvider | undefined;
   isHtmlBody: boolean;
   /** Set by `extractPage`. */
@@ -152,6 +160,10 @@ export async function fetchPage(request: ScrapeRequest, plan: FetchPlan, fetchRe
     effectiveBodyEncoding: undefined,
     finalUrl: normalizedUrl,
     nodeOffloadWarnings: [],
+    isOriginMarkdown: false,
+    originMarkdownBody: '',
+    originMdCapTruncated: false,
+    precomputedRawBase64: undefined,
     renderedViaOut: undefined,
     isHtmlBody: false,
     extracted: undefined,
@@ -185,4 +197,39 @@ export function readPageBody(request: ScrapeRequest, plan: FetchPlan, page: Fetc
     const finalPolicy = page.finalUrl === normalizedUrl ? hostAdapterPolicy : resolveAdapterPolicyForUrl(page.finalUrl);
     page.rawBodyStr = sliceToPolicyMaxFetchBytes(page.rawBodyStr, finalPolicy.maxFetchBytes);
   }
+}
+
+export function readItemHeaders(page: FetchedPage): Record<string, string | undefined> | undefined {
+  return page.item.headers && typeof page.item.headers === 'object' && !Array.isArray(page.item.headers)
+    ? (page.item.headers as Record<string, string | undefined>)
+    : undefined;
+}
+
+export function detectOriginMarkdown(page: FetchedPage): void {
+  const rawTrimmedHead = page.rawBodyStr ? page.rawBodyStr.trimStart().slice(0, 64) : '';
+  const looksLikeHtmlDocument = /^(?:<!doctype\b|<html\b)/i.test(rawTrimmedHead);
+  page.isOriginMarkdown = Boolean(
+    page.item.contentSource === 'origin-markdown' ||
+      (page.rawBodyStr &&
+        !page.isPdfResponse &&
+        !looksLikeHtmlDocument &&
+        typeof page.item.contentType === 'string' &&
+        /^text\/(?:x-)?markdown\s*(?:;|$)/i.test(page.item.contentType.trim())),
+  );
+  // Never slice `rawBodyStr` before sanitization. If an origin-markdown document is between
+  // `MAX_HTML_SCAN_CHARS` (2 MiB) and `MAX_WASM_INPUT_BYTES` (4 MiB), sanitize the ENTIRE document first
+  // and apply `MAX_HTML_SCAN_CHARS` afterwards via fence-safe `finalizeScrapedMarkdown` slicing.
+  // When the over-budget body was extracted on a Go node, `rawBodyStr` is cleared and the node's (unsanitized,
+  // in-budget) Markdown is the origin-markdown body; it must still flow through the edge sanitizer below.
+  page.originMarkdownBody = page.rawBodyStr || (page.isOriginMarkdown && page.item.extractedOnNode === true && typeof page.item.markdown === 'string' ? page.item.markdown : '');
+  page.originMdCapTruncated = page.isOriginMarkdown && page.originMarkdownBody.length > MAX_HTML_SCAN_CHARS;
+}
+
+export function noteRenderer(plan: FetchPlan, page: FetchedPage): void {
+  const { renderMode } = plan;
+  page.renderedViaOut = renderMode === 'always'
+      ? 'browser'
+      : page.item.rendered === true && (!page.rawBodyStr || hasExecutableScriptTag(page.rawBodyStr) || hasExternalOrWidgetIframeLinear(page.rawBodyStr).found)
+        ? 'browser-auto'
+        : undefined;
 }

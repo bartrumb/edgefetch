@@ -15,6 +15,7 @@ import { isEligibleForExternalSpaFallback, robotsFetchViaNode, tryExternalSpaFal
 import { SCRAPE_PIPELINE_VERSION } from '../storage';
 import { classifyWireErrorItemWaf } from '../twin-transport';
 import {
+  classifyWafAndChallenge,
   isEligibleForWaybackFallback,
   refineBlockedInfo,
   tryFetchWaybackSnapshot,
@@ -514,6 +515,49 @@ export async function buildPageFailureReply(
       ...(robotsHint ? { hint: robotsHint } : {}),
       ...(blockedInfo ? { blocked: blockedInfo } : {}),
       ...(errItemTrace ? { trace: errItemTrace } : {}),
+    },
+  };
+}
+
+export function classifyOkPageChallenge(page: FetchedPage): WafClassification | null {
+  // HTTP 200 WAF/CAPTCHA interstitials can arrive as HTML or as origin-markdown, so both are checked.
+  const wafSourceStr = page.rawBodyStr || (typeof page.item.markdown === 'string' ? page.item.markdown : '');
+  const okWafMatch =
+    (page.item.waf && typeof page.item.waf === 'object' ? (page.item.waf as WafClassification) : null) ??
+    (!page.isPdfResponse && wafSourceStr
+      ? classifyWafAndChallenge({ status: typeof page.item.status === 'number' ? page.item.status : 200, rawBody: wafSourceStr })
+      : null);
+  return okWafMatch;
+}
+
+export async function buildOkPageChallengeReply(
+  request: ScrapeRequest,
+  page: FetchedPage,
+  okWafMatch: WafClassification,
+): Promise<ScrapeReply> {
+  const { activeTracer, normalizedUrl } = request;
+  await deleteOptionsScrapeCacheIfNoCache(request);
+  setActiveSpanAttribute('edgefetch.waf.vendor', okWafMatch.vendor, activeTracer ?? undefined);
+  setActiveSpanAttribute('edgefetch.outcome', 'challenge', activeTracer ?? undefined);
+  const blockedInfo = refineBlockedInfo({
+    url: page.finalUrl,
+    outcome: 'challenge',
+    problem: okWafMatch.summary,
+    status: page.item.status,
+    baseBlocked: buildBlockedInfo(page.finalUrl, 'challenge', okWafMatch.summary, page.item.status),
+  });
+  return {
+    status: 403,
+    via: page.fetchResUsed.via,
+    body: {
+      ok: false,
+      url: normalizedUrl,
+      finalUrl: page.finalUrl,
+      outcome: 'challenge',
+      status: page.item.status ?? 200,
+      problem: okWafMatch.summary,
+      waf: okWafMatch,
+      ...(blockedInfo ? { blocked: blockedInfo } : {}),
     },
   };
 }

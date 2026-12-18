@@ -3,59 +3,15 @@
  * each step lives in `./scrape/`. Everything other modules use from the pipeline is re-exported here.
  */
 
-import { buildDetectOnlyErrorResponse, extractDetectOnlyJsonLdDoc } from './detect-only';
-import { tryFetchCmsAutoTwin, type CmsAutoTwinResult } from './extractors/cms-twins';
-import { distillCapturedJsonResponses, type HydratedFrameworkStateResult } from './extractors/framework-hydration';
-import {
-  enrichShopifyProductFromJson,
-  enrichWooCommerceProductFromStoreApi,
-  extractShopifyCurrencyFromHtml,
-  extractWooCommerceCatalogHtml,
-  formatMagento2RenderInfoJson,
-  formatSfccProductVariationJson,
-  formatShopifyProductsFeedTwin,
-  formatSquarespaceCommerceJson,
-  formatWcStoreApiListTwin,
-  isMagento2HtmlOrHeaders,
-  isSfccDemandwareHtmlOrHeaders,
-  isShopifyHtmlOrHeaders,
-  isSquarespaceCommerceHtmlOrHeaders,
-  isWooCommerceHtmlOrHeaders,
-  resolveCustomDomainShopifyCollectionTwinUrl,
-  resolveCustomDomainShopifyProductTwinUrl,
-  resolveCustomDomainWooCommerceCatalogTwinUrl,
-  resolveCustomDomainWooCommerceProductTwinUrl,
-  resolveMagento2RenderInfoTwinUrl,
-  resolveSfccProductVariationTwinUrl,
-  resolveSquarespaceCommerceTwinUrl,
-  responseCurrency,
-  type TwinFormattedDoc,
-} from './extractors/registry';
-import {
-  extractUniversalSchemaOrg,
-  inspectRawSchemaOrgJsonLdLinear,
-  missingSchemaHeaderMarkdown,
-  type UniversalSchemaOrgResult,
-} from './extractors/schema-org';
-import { enrichCpscRecallFromSaferProducts, resolveAndFetchPlatformCompanionTwin } from './extractors/twin-companions';
-import {
-  detectSiteFrameworkLinear,
-  extractInertiaPagePropsLinear,
-  type BrowserFrameworkGlobals,
-} from './framework-detect';
+import { missingSchemaHeaderMarkdown } from './extractors/schema-org';
+import { detectSiteFrameworkLinear, type BrowserFrameworkGlobals } from './framework-detect';
 import { sha256HexBytes, sha256HexString } from './ingest';
 import {
   analyzeUrlRedirect,
-  buildBlockedInfo,
-  chunkJsonRecords,
-  detectWorkdayRedirectStub,
   extractJobPostingJsonLd,
   filterJsonRecordsRaw,
   formatJobPostingHeaderMarkdown,
-  hasExecutableScriptTag,
-  inspectRawJobPostingJsonLdLinear,
   isThinScriptedPage,
-  resolveAtsPreFetchSpec,
   type StructuredJobPosting,
 } from './jobs';
 import {
@@ -66,7 +22,7 @@ import {
 } from './llm';
 import { computeMarkdownChanges } from './map-crawl';
 import { getActiveRequestTracer, setActiveSpanAttribute, type RequestTracer } from './otel';
-import { resolveValidatedFinalUrl, validatePublicHttpsTargetUrl } from './overflow';
+import { resolveValidatedFinalUrl } from './overflow';
 import { appendAdapterPackTrace, getActiveAdapterPackSeq, type PackEnvFlags } from './pack-verify';
 import { MAX_HTML_SCAN_CHARS } from './safe-input';
 import {
@@ -90,19 +46,13 @@ import {
   writeArtifactToR2,
   type OptionalStorageBindings,
 } from './storage';
-import { isTrustedTwinRedirectUrl, selectRawBodyForContentState, wireItemHeaders } from './twin-transport';
-import {
-  classifyContentState,
-  classifyWafAndChallenge,
-  hasExternalOrWidgetIframeLinear,
-  recoverSsrHydrationContent,
-  refineBlockedInfo,
-  type ContentState,
-  type WafClassification,
-} from './waf';
+import { selectRawBodyForContentState } from './twin-transport';
+import { classifyContentState, hasExternalOrWidgetIframeLinear, type ContentState } from './waf';
 import { isWasmInputBudgetExceededError, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
-import { isWikipediaHost, parseWikipediaArticleUrl } from './wikipedia';
+import { parseWikipediaArticleUrl } from './wikipedia';
+import { creditSourceUrl, findAlternateMarkdown } from './scrape/alternate-markdown';
 import { replyFromJobBoard } from './scrape/ats';
+import { distillCapturedJson, renderThinPage } from './scrape/browser-retry';
 import {
   deleteOptionsScrapeCacheIfNoCache,
   loadPreviousMarkdown,
@@ -110,6 +60,7 @@ import {
   writePrivateCachedScrape,
 } from './scrape/cache';
 import { replyFromCache, replyFromNotModified } from './scrape/cached-reply';
+import { readShopPage } from './scrape/commerce';
 import { replyFromKnownCompanionMd } from './scrape/companion-md';
 import { buildFetchPlan } from './scrape/fetch-plan';
 import { replyFromGitHubBlob, replyFromGitHubCommit } from './scrape/github';
@@ -117,8 +68,6 @@ import {
   defaultFaviconForUrl,
   extractHtmlDocument,
   extractStructuredJsonFromPageWithDiagnostics,
-  extractYouTubeWatchMetadataFromHtml,
-  formatInertiaPagePropsToMarkdown,
   isTinyOrAvatarImageUrl,
 } from './scrape/html-document';
 import {
@@ -142,9 +91,31 @@ import {
   replyIfStillOverBudget,
   replyWhileIsolateBusy,
 } from './scrape/over-budget';
-import { buildDispatchFailureReply, buildPageFailureReply } from './scrape/page-failure';
-import { fetchPage, getItemTrace, readPageBody, recordItemBypassOnSpan } from './scrape/page-fetch';
-import { replyWithLargeText } from './scrape/page-reply-early';
+import { startPageDocuments } from './scrape/page-documents';
+import { extractPage, formatStructuredText } from './scrape/page-extract';
+import {
+  buildDispatchFailureReply,
+  buildOkPageChallengeReply,
+  buildPageFailureReply,
+  classifyOkPageChallenge,
+} from './scrape/page-failure';
+import {
+  detectOriginMarkdown,
+  fetchPage,
+  getItemTrace,
+  noteRenderer,
+  readItemHeaders,
+  readPageBody,
+} from './scrape/page-fetch';
+import { replyIfUnsupportedBinary, replyWithLargeText, replyWithRawBytes } from './scrape/page-reply-early';
+import {
+  fetchCmsSource,
+  fetchRecallSource,
+  readJobPosting,
+  readSchemaOrg,
+  readSsrState,
+  resolveCanonicalUrl,
+} from './scrape/page-sources';
 import { replyFromForcedOcr, runPdfOcrFallback, type PdfOcrContainerReply } from './scrape/pdf';
 import {
   applyRecordsMaxCharsBudget,
@@ -153,7 +124,6 @@ import {
   capInlineRecordsToBudget,
   redactPiiDeep,
   resolveScrapeMaxChars,
-  sanitizeNodeSuppliedUrls,
   sanitizeRecordUrlsDeep,
 } from './scrape/records';
 import { parseScrapeRequest } from './scrape/request';
@@ -163,28 +133,16 @@ import {
   countTextWords,
   decodeBase64ToBytes,
   decodeHtmlEntities,
-  exactUtf8ByteLen,
-  makeSafeCodeFence,
   redactPiiText,
   redactPiiTextReportingCut,
   sanitizeScrapedMetadataField,
   sanitizeScrapedTextOut,
   sanitizeScrapedTimestampField,
 } from './scrape/text';
-import {
-  detectUnsupportedBinaryPayload,
-  extractPdfTitle,
-  formatDelimitedTableToMarkdown,
-  formatFeedXmlToMarkdown,
-  formatGitPatchToMarkdown,
-  formatIcalendarToMarkdown,
-  formatSourceCodeUrlToMarkdown,
-  formatVcardToMarkdown,
-  parseGitHubBlobRawTarget,
-  tryParseJsonPayloadForScrape,
-} from './scrape/text-formats';
+import { extractPdfTitle } from './scrape/text-formats';
 import { replyFromRegistryTwin } from './scrape/twin';
 import type { AdapterAttempts, ExtractedDocument, ScrapeCallParams, ScrapedImage, ScrapeReply } from './scrape/types';
+import { resolveWorkdayStub } from './scrape/workday-stub';
 
 export { recognizeAndHardenMarkdownFences, sanitizeMarkdownPageSlice, stripInvisibleSmugglingChars } from './scrape-advanced';
 export { isSameApiEndpointOriginAndPath } from './api-keys';
@@ -295,7 +253,6 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     detectOnlyHit,
     stringFormats,
     inlineActions,
-    allowPageKeyTwins,
     hostAdapterPolicy,
     jsonSchemaSpec,
     attributesSpec,
@@ -310,11 +267,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     redactPii,
     checkPromptInjection,
     maxChars,
-    acceptLanguageOpt,
-    mergedHeaders,
-    discoverLlmsTxt,
     spaFallbackMode,
-    blockTrackersOpt,
     ocrMode,
     maxPagesCap,
     focusQuery,
@@ -327,7 +280,6 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     canUseOptionsR2Cache,
     needsLiveHtml,
     hasCustomContentScoping,
-    needsDomForTwin,
   } = request;
 
   const prevMarkdownForChanges = await loadPreviousMarkdown(request);
@@ -343,7 +295,6 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   const { plan } = planned;
   const {
     renderMode,
-    agentFormats,
     jsonFilterStr,
     retentionMode,
     collectionId,
@@ -351,10 +302,6 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     rawBase64Explicit,
     effectiveRenderMode,
     fetchCall,
-    htmlFragToMd,
-    fetchBoundedTwin,
-    canUseAtsAdapter,
-    atsSpec,
   } = plan;
   const adapters: AdapterAttempts = { reusedTwinFetchRes: null, registryTwin: null, registryTwinFailure: '' };
   const jobBoardReply = await replyFromJobBoard(request, plan, adapters);
@@ -407,1335 +354,77 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   }
 
   try {
-  page.renderedViaOut = renderMode === 'always'
-      ? 'browser'
-      : page.item.rendered === true && (!page.rawBodyStr || hasExecutableScriptTag(page.rawBodyStr) || hasExternalOrWidgetIframeLinear(page.rawBodyStr).found)
-        ? 'browser-auto'
-        : undefined;
+  noteRenderer(plan, page);
 
-  const rawTrimmedHead = page.rawBodyStr ? page.rawBodyStr.trimStart().slice(0, 64) : '';
-  const looksLikeHtmlDocument = /^(?:<!doctype\b|<html\b)/i.test(rawTrimmedHead);
-  const isOriginMarkdown = Boolean(
-    page.item.contentSource === 'origin-markdown' ||
-      (page.rawBodyStr &&
-        !page.isPdfResponse &&
-        !looksLikeHtmlDocument &&
-        typeof page.item.contentType === 'string' &&
-        /^text\/(?:x-)?markdown\s*(?:;|$)/i.test(page.item.contentType.trim())),
-  );
-  // Never slice `rawBodyStr` before sanitization. If an origin-markdown document is between
-  // `MAX_HTML_SCAN_CHARS` (2 MiB) and `MAX_WASM_INPUT_BYTES` (4 MiB), sanitize the ENTIRE document first
-  // and apply `MAX_HTML_SCAN_CHARS` afterwards via fence-safe `finalizeScrapedMarkdown` slicing.
-  // When the over-budget body was extracted on a Go node, `rawBodyStr` is cleared and the node's (unsanitized,
-  // in-budget) Markdown is the origin-markdown body; it must still flow through the edge sanitizer below.
-  const originMarkdownBody =
-    page.rawBodyStr || (isOriginMarkdown && page.item.extractedOnNode === true && typeof page.item.markdown === 'string' ? page.item.markdown : '');
-  const originMdCapTruncated = isOriginMarkdown && originMarkdownBody.length > MAX_HTML_SCAN_CHARS;
+  detectOriginMarkdown(page);
 
-  // HTTP 200 WAF/CAPTCHA interstitials can arrive as HTML or as origin-markdown, so both are checked.
-  const wafSourceStr = page.rawBodyStr || (typeof page.item.markdown === 'string' ? page.item.markdown : '');
-  const okWafMatch =
-    (page.item.waf && typeof page.item.waf === 'object' ? (page.item.waf as WafClassification) : null) ??
-    (!page.isPdfResponse && wafSourceStr
-      ? classifyWafAndChallenge({ status: typeof page.item.status === 'number' ? page.item.status : 200, rawBody: wafSourceStr })
-      : null);
+  const okWafMatch = classifyOkPageChallenge(page);
   if (okWafMatch) {
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    setActiveSpanAttribute('edgefetch.waf.vendor', okWafMatch.vendor, activeTracer ?? undefined);
-    setActiveSpanAttribute('edgefetch.outcome', 'challenge', activeTracer ?? undefined);
-    const blockedInfo = refineBlockedInfo({
-      url: page.finalUrl,
-      outcome: 'challenge',
-      problem: okWafMatch.summary,
-      status: page.item.status,
-      baseBlocked: buildBlockedInfo(page.finalUrl, 'challenge', okWafMatch.summary, page.item.status),
-    });
-    return {
-      status: 403,
-      via: page.fetchResUsed.via,
-      body: {
-        ok: false,
-        url: normalizedUrl,
-        finalUrl: page.finalUrl,
-        outcome: 'challenge',
-        status: page.item.status ?? 200,
-        problem: okWafMatch.summary,
-        waf: okWafMatch,
-        ...(blockedInfo ? { blocked: blockedInfo } : {}),
-      },
-    };
+    return await buildOkPageChallengeReply(request, page, okWafMatch);
   }
 
-  // Workday can answer with a `{"widget":"redirect","url":"/Workday","externalSpa":true}` stub: use the CXS API, or follow it in
-  // a browser.
-  const wdStub = !page.isPdfResponse && page.rawBodyStr ? detectWorkdayRedirectStub(page.rawBodyStr, page.finalUrl) : null;
-  if (wdStub) {
-    const stubAts = canUseAtsAdapter ? resolveAtsPreFetchSpec(wdStub.redirectUrl) : null;
-    if (stubAts) {
-      try {
-        const stubRes = await executeHubFetch(
-          target,
-          JSON.stringify({
-            maxSeconds: 45,
-            // Bodies over the WASM budget are omitted by the fetcher (the stub rescue then falls back) instead of
-            // being pulled whole into the isolate.
-            options: { includeBody: true, respectRobots: true, maxBytes: 16_777_216, maxInlineBodyBytes: MAX_WASM_INPUT_BYTES },
-            requests: [
-              {
-                id: `ats-${stubAts.id}`,
-                url: stubAts.fetchUrl,
-                method: stubAts.method,
-                ...(stubAts.requestBody ? { requestBody: stubAts.requestBody } : {}),
-                ...(stubAts.contentType ? { contentType: stubAts.contentType } : {}),
-                kind: stubAts.kind,
-                accept: stubAts.accept,
-              },
-            ],
-          }),
-          site,
-          `${source}:workday-stub:${stubAts.id}`,
-          retentionMode,
-          true,
-          collectionId,
-        );
-        if (stubRes.status === 200) {
-          const stubParsed = JSON.parse(stubRes.bodyText) as { results?: Array<Record<string, unknown>> };
-          const stubItem = stubParsed.results?.[0];
-          const stubBody = typeof stubItem?.body === 'string' && stubItem.bodyEncoding !== 'base64' ? stubItem.body : '';
-          const stubFormatted =
-            stubItem &&
-            isTrustedTwinRedirectUrl(stubAts.id, stubAts.fetchUrl, stubItem, selfHost) &&
-            (stubItem.outcome === 'ok' || (stubItem.truncated === true && stubItem.status === 200)) &&
-            stubBody
-              ? stubAts.format(stubBody, wdStub.redirectUrl, htmlFragToMd)
-              : null;
-          if (stubFormatted && stubFormatted.markdown.trim().length > 0 && !hasCustomContentScoping) {
-            setActiveSpanAttribute('edgefetch.adapter_id', stubAts.id, activeTracer ?? undefined);
-            const stubRedirect = analyzeUrlRedirect(normalizedUrl, wdStub.redirectUrl);
-            const cleanStubMd = redactPii ? redactPiiText(stubFormatted.markdown) : stubFormatted.markdown;
-            const stubShapedFull = finalizeScrapedMarkdown(cleanStubMd, { isPdf: false, includeImages, baseUrl: wdStub.redirectUrl });
-            const stubShaped =
-              maxChars !== undefined
-                ? finalizeScrapedMarkdown(cleanStubMd, { isPdf: false, includeImages, maxChars, baseUrl: wdStub.redirectUrl })
-                : stubShapedFull;
-            const stubJobPostingOut = stubFormatted.jobPosting
-              ? redactPii
-                ? redactPiiDeep(sanitizeRecordUrlsDeep(stubFormatted.jobPosting))
-                : sanitizeRecordUrlsDeep(stubFormatted.jobPosting)
-              : undefined;
-            const stubJobsOut = stubFormatted.jobs
-              ? redactPii
-                ? redactPiiDeep(sanitizeRecordUrlsDeep(stubFormatted.jobs))
-                : sanitizeRecordUrlsDeep(stubFormatted.jobs)
-              : undefined;
-            const stubTitleOut = sanitizeScrapedMetadataField(
-              stubFormatted.title ? (redactPii ? redactPiiText(stubFormatted.title) : stubFormatted.title) : undefined,
-              512,
-            );
-            if (checkPromptInjection) {
-              const piStub = detectPromptInjection({
-                markdown: [
-                  stubTitleOut ?? '',
-                  stubShapedFull.markdown,
-                  stubJobPostingOut ? JSON.stringify(stubJobPostingOut) : '',
-                  stubJobsOut ? JSON.stringify(stubJobsOut) : '',
-                ]
-                  .filter(Boolean)
-                  .join('\n\n'),
-              });
-              if (piStub.detected) {
-                await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-                return {
-                  status: 403,
-                  via: stubRes.via,
-                  body: {
-                    ok: false,
-                    ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-                    url: normalizedUrl,
-                    finalUrl: wdStub.redirectUrl,
-                    error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-                    message: `Prompt injection guard blocked page content (${piStub.triggers.join(', ')})`,
-                    triggers: piStub.triggers,
-                  },
-                };
-              }
-            }
-            await deleteOptionsScrapeCacheIfNoCache(request);
-            return {
-              status: 200,
-              via: stubRes.via,
-              body: {
-                ok: true,
-                cached: false,
-                ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-                pipelineVersion: SCRAPE_PIPELINE_VERSION,
-                url: normalizedUrl,
-                finalUrl: wdStub.redirectUrl,
-                ...(stubRedirect.redirected ? stubRedirect : {}),
-                status: stubItem?.status ?? 200,
-                via: stubRes.via,
-                extractorId: stubAts.id,
-                contentState: 'active' as const,
-                ...(stubJobPostingOut ? { jobPosting: stubJobPostingOut } : {}),
-                ...(stubJobsOut ? { jobs: stubJobsOut } : {}),
-                ...(stubFormatted.total !== undefined ? { total: stubFormatted.total } : {}),
-                ...(stubFormatted.returned !== undefined ? { returned: stubFormatted.returned } : {}),
-                ...(stubFormatted.nextCursor !== undefined ? { nextCursor: stubFormatted.nextCursor } : {}),
-                ...(stringFormats.has('markdown') ? { markdown: stubShaped.markdown } : {}),
-                ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(stubShaped.markdown) } : {}),
-                ...(stringFormats.has('links') && stubFormatted.links ? { links: stubFormatted.links } : {}),
-                ...(stubShaped.truncated
-                  ? {
-                      truncated: true,
-                      totalChars: stubShaped.totalChars,
-                      nextOffset: stubShaped.nextOffset ?? stubShaped.markdown.length,
-                      remainingChars: stubShaped.remainingChars ?? Math.max(0, (stubShaped.totalChars ?? 0) - (stubShaped.nextOffset ?? stubShaped.markdown.length)),
-                    }
-                  : stubFormatted.truncated !== undefined
-                    ? { truncated: stubFormatted.truncated }
-                    : {}),
-                metadata: {
-                  title: stubTitleOut,
-                  wordCount: countTextWords(stubShaped.markdown),
-                  alternateMarkdownUrl: stubAts.fetchUrl,
-                  contentType: 'application/json',
-                },
-              },
-            };
-          }
-        }
-      } catch {
-        // Fall back to browser follow below if CXS stub resolution fails.
-      }
-    }
-    if (effectiveRenderMode !== 'off') {
-      try {
-        const wdBrowserRes = await executeHubFetch(
-          'agent',
-          JSON.stringify({
-            maxSeconds: 45,
-            options: {
-              includeBody: true,
-              respectRobots: true,
-              maxBytes: 16 * 1024 * 1024,
-              maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
-              timeoutMs: 40_000,
-            },
-            requests: [
-              {
-                id: 'wd-stub-render-1',
-                url: wdStub.redirectUrl,
-                kind: 'render',
-                renderMode: 'always',
-                ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
-                ...(acceptLanguageOpt ? { acceptLanguage: acceptLanguageOpt } : {}),
-                ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
-                formats: agentFormats,
-                onlyMainContent,
-                waitSelector: '[data-automation-id="jobTitle"], [data-automation-id="jobFoundText"]',
-                waitForMs: 2_200,
-              },
-            ],
-          }),
-          site,
-          `${source}:workday-stub-render`,
-          retentionMode,
-          true,
-          collectionId,
-        );
-        if (wdBrowserRes.status === 200) {
-          const wdBrowserParsed = JSON.parse(wdBrowserRes.bodyText) as { results?: Array<Record<string, unknown>> };
-          const wdBrowserItem = wdBrowserParsed.results?.[0];
-          const wdBrowserBody =
-            typeof wdBrowserItem?.body === 'string' && wdBrowserItem.bodyEncoding !== 'base64' ? wdBrowserItem.body : '';
-          if (wdBrowserItem?.outcome === 'ok' && wdBrowserBody) {
-            page.fetchResUsed = wdBrowserRes;
-            page.item = wdBrowserItem;
-            page.postFetchNow = params.now ?? Date.now();
-            page.rawBodyStr = wdBrowserBody;
-            page.finalUrl = resolveValidatedFinalUrl(wdBrowserItem.finalUrl, wdStub.redirectUrl, selfHost);
-            page.renderedViaOut = 'browser-auto';
-          }
-        }
-      } catch {
-        // Keep original payload if no browser agent is available.
-      }
-    }
-  }
+  const workdayReply = await resolveWorkdayStub(request, plan, page);
+  if (workdayReply) return workdayReply;
 
-  const rawBodyOverWasmBudgetForRawBase64 =
-    rawBase64Explicit && !page.isPdfResponse && page.rawBodyStr.length > 0 && exactUtf8ByteLen(page.rawBodyStr) > MAX_WASM_INPUT_BYTES;
-  const rawBase64OnlyRequest =
-    stringFormats.size === 1 && stringFormats.has('rawBase64') && !jsonSchemaSpec && !attributesSpec;
-  const shouldSkipPdfEarlyReturn = page.isPdfResponse && pdfParserOpts.skipPdfParsing;
-  if (shouldSkipPdfEarlyReturn || (rawBase64Explicit && rawBase64OnlyRequest && rawBodyOverWasmBudgetForRawBase64)) {
-    if (!page.isPdfResponse && checkPromptInjection && page.rawBodyStr.length > 0) {
-      const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: page.rawBodyStr });
-      if (piRawCheck.detected) {
-        await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-        return {
-          status: 403,
-          via: page.fetchResUsed.via,
-          body: {
-            ok: false,
-            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-            url: normalizedUrl,
-            finalUrl: page.finalUrl,
-            error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-            message: `Prompt injection guard blocked page content (${piRawCheck.triggers.join(', ')})`,
-            triggers: piRawCheck.triggers,
-          },
-        };
-      }
-    }
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    const rawB64 = encodeBodyToRawBase64(page.item);
-    // `parsers: []` (and rawBase64-only >4 MiB responses) return early, so they need their own artifact reference and
-    // omission warning: without them a body too large to return inline produced `ok: true` with neither `rawBase64`
-    // nor any way to fetch the bytes.
-    const skipArt = !isPrivateScrape
-      ? (page.item.artifact as { blobSha256?: string; contentSha256?: string } | undefined)
-      : undefined;
-    const skipOmitted = rawB64 === undefined && (page.item.bodyBase64Omitted === true || page.item.bodyOmitted === true);
-    return {
-      status: 200,
-      via: page.fetchResUsed.via,
-      body: {
-        ok: true,
-        cached: false,
-        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        pipelineVersion: SCRAPE_PIPELINE_VERSION,
-        url: normalizedUrl,
-        finalUrl: page.finalUrl,
-        status: page.item.status ?? 200,
-        via: page.fetchResUsed.via,
-        ...(rawB64 ? { rawBase64: rawB64 } : {}),
-        ...(skipArt?.contentSha256 ? { contentSha256: skipArt.contentSha256 } : {}),
-        ...(skipArt?.blobSha256 ? { artifactId: skipArt.blobSha256 } : {}),
-        ...(skipOmitted
-          ? {
-              warnings: [
-                'rawBase64 was requested but the body was too large to return inline (batch body budget); ' +
-                  (skipArt?.blobSha256 ? 'fetch the stored artifact via artifactId instead.' : 'no stored artifact is available for this request.'),
-              ],
-            }
-          : {}),
-        metadata: {
-          contentType: page.isPdfResponse ? 'application/pdf' : page.item.contentType,
-        },
-      },
-    };
-  }
-  let precomputedRawBase64: string | undefined;
-  if (rawBodyOverWasmBudgetForRawBase64) {
-    if (checkPromptInjection && page.rawBodyStr.length > 0) {
-      const piRawCheck = detectPromptInjection({ markdown: '', rawHtml: page.rawBodyStr });
-      if (piRawCheck.detected) {
-        await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
-        return {
-          status: 403,
-          via: page.fetchResUsed.via,
-          body: {
-            ok: false,
-            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-            url: normalizedUrl,
-            finalUrl: page.finalUrl,
-            error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
-            message: `Prompt injection guard blocked page content (${piRawCheck.triggers.join(', ')})`,
-            triggers: piRawCheck.triggers,
-          },
-        };
-      }
-    }
-    precomputedRawBase64 = encodeBodyToRawBase64(page.item);
-    page.rawBodyStr = '';
-    page.nodeOffloadWarnings.push(
-      'Document over the 4 MiB edge budget; edge WASM formats could not be processed and rawBase64 was returned directly.',
-    );
-  }
+  const rawBytesReply = await replyWithRawBytes(request, plan, page);
+  if (rawBytesReply) return rawBytesReply;
 
-  if (!isOriginMarkdown && page.rawBodyStr && /^\s*(?:<!doctype\s+html|<html\b)/i.test(page.rawBodyStr)) {
-    page.item.contentType = 'text/html; charset=utf-8';
-  }
-  const binaryScrapeProblem = rawBase64Explicit
-    ? null
-    : detectUnsupportedBinaryPayload({
-        rawBody: page.rawBodyStr,
-        contentType: page.item.contentType,
-        url: page.finalUrl,
-        bodyEncoding: page.effectiveBodyEncoding,
-        isPdf: page.isPdfResponse,
-      });
-  if (binaryScrapeProblem) {
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    return {
-      status: 422,
-      via: page.fetchResUsed.via,
-      body: {
-        ok: false,
-        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
-        url: normalizedUrl,
-        finalUrl: page.finalUrl,
-        outcome: 'skip',
-        status: page.item.status ?? 200,
-        problem: binaryScrapeProblem,
-      },
-    };
-  }
-  // Links / favicon produced on a Go node are untrusted input to the Hub: run them through the same https-only,
-  // public-host URL sanitizer the edge applies to extracted URLs before they reach `links` / `favicon` / `json`.
-  if (page.item.extractedOnNode === true || page.fetchResUsed.via.startsWith('agent')) {
-    page.item = sanitizeNodeSuppliedUrls(page.item, page.finalUrl);
-  }
-  page.isHtmlBody = Boolean(
-    !isOriginMarkdown &&
-      page.rawBodyStr &&
-      !page.isPdfResponse &&
-      ((typeof page.item.contentType === 'string' && page.item.contentType.toLowerCase().includes('html')) ||
-        /^\s*<!doctype\s+html|^\s*<html|<(head|body|main|article)\b/i.test(page.rawBodyStr)),
-  );
-  page.extracted = page.isHtmlBody
-    ? extractHtmlDocument(page.rawBodyStr, {
-        baseUrl: page.finalUrl,
-        onlyMainContent,
-        redactPii,
-        includeImages,
-        ...(includeTags && includeTags.length > 0 ? { includeTags } : {}),
-        ...(excludeTags && excludeTags.length > 0 ? { excludeTags } : {}),
-      })
-    : page.item.extractedOnNode === true
-      ? {
-          markdown: typeof page.item.markdown === 'string' ? page.item.markdown : '',
-          text: typeof page.item.text === 'string' ? page.item.text : typeof page.item.markdown === 'string' ? page.item.markdown : '',
-          ...(typeof page.item.title === 'string' && page.item.title ? { title: page.item.title } : {}),
-          ...(typeof page.item.description === 'string' && page.item.description ? { description: page.item.description } : {}),
-          ...(typeof page.item.favicon === 'string' && page.item.favicon ? { favicon: page.item.favicon } : {}),
-          ...(typeof page.item.extractorId === 'string' && page.item.extractorId ? { extractorId: page.item.extractorId } : {}),
-          ...(Array.isArray(page.item.records) ? { records: page.item.records as Array<Record<string, unknown>> } : {}),
-          links: Array.isArray(page.item.links) ? (page.item.links as string[]) : [],
-          images: Array.isArray(page.item.images) ? (page.item.images as ScrapedImage[]) : [],
-          branding:
-            page.item.branding && typeof page.item.branding === 'object'
-              ? (page.item.branding as ExtractedDocument['branding'])
-              : { canonicalUrl: page.finalUrl },
-        }
-      : undefined;
+  const binaryReply = await replyIfUnsupportedBinary(request, plan, page);
+  if (binaryReply) return binaryReply;
+  extractPage(request, page);
 
-  const readItemHeaders = (): Record<string, string | undefined> | undefined =>
-    page.item.headers && typeof page.item.headers === 'object' && !Array.isArray(page.item.headers)
-      ? (page.item.headers as Record<string, string | undefined>)
-      : undefined;
+  const docs = startPageDocuments(page);
 
-  // Custom-Domain Commerce Enrichment (Shopify, WooCommerce, Squarespace, SFCC/Demandware, Magento 2):
-  // when an HTML page matches platform structural markers, politely fetch bounded same-origin JSON/Store API
-  // companions via `executeHubFetch` (respectRobots + MAX_WASM_INPUT_BYTES + strict redirect trust), failing open to HTML.
-  let customShopifyDoc: TwinFormattedDoc | null = null;
-  let customCommerceLiveTwin = false;
-  let customCommerceId: string | null = null;
-  let platformCompanionUrl: string | undefined;
-  let prelimHostLower = '';
-  let prelimUrlObj: URL | null = null;
-  try {
-    prelimUrlObj = new URL(page.finalUrl);
-    prelimHostLower = prelimUrlObj.hostname.toLowerCase();
-  } catch {
-    prelimUrlObj = null;
-    prelimHostLower = '';
-  }
-  const ytWatchStaticMeta =
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    (prelimHostLower === 'youtube.com' || prelimHostLower === 'www.youtube.com' || prelimHostLower === 'm.youtube.com') &&
-    prelimUrlObj?.pathname === '/watch' &&
-    page.rawBodyStr.includes('"videoDetails"')
-      ? extractYouTubeWatchMetadataFromHtml(page.rawBodyStr)
-      : null;
-  if (
-    ytWatchStaticMeta &&
-    ytWatchStaticMeta.markdown.trim() &&
-    (!page.extracted || !page.extracted.extractorId) &&
-    countTextWords(page.extracted?.markdown ?? '') < countTextWords(ytWatchStaticMeta.markdown)
-  ) {
-    page.extracted = {
-      ...(page.extracted ?? { markdown: '', text: '', links: [], images: [], branding: { canonicalUrl: page.finalUrl } }),
-      title: ytWatchStaticMeta.title,
-      ...(ytWatchStaticMeta.author ? { author: ytWatchStaticMeta.author } : {}),
-      ...(ytWatchStaticMeta.description ? { description: ytWatchStaticMeta.description } : {}),
-      markdown: ytWatchStaticMeta.markdown,
-      text: ytWatchStaticMeta.markdown,
-    };
-  }
-  const fetchCommerceTwinBody = async (
-    epUrl: string,
-    tag: string,
-    trustAdapterId?: string,
-    onReply?: (item: Record<string, unknown>) => void,
-  ): Promise<string> => {
-    const epRes = await executeHubFetch(
-      target,
-      JSON.stringify({
-        maxSeconds: 25,
-        options: {
-          includeBody: true,
-          respectRobots: true,
-          maxBytes: MAX_WASM_INPUT_BYTES,
-          maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
-        },
-        requests: [{ id: tag, url: epUrl, kind: 'json', accept: 'application/json' }],
-      }),
-      site,
-      `${source}:${tag}`,
-      retentionMode,
-      true,
-      collectionId,
-    );
-    if (epRes.status !== 200) return '';
-    const epParsed = JSON.parse(epRes.bodyText) as { results?: Array<Record<string, unknown>> };
-    const epItem = epParsed.results?.[0];
-    if (!epItem || !isTrustedTwinRedirectUrl(trustAdapterId, epUrl, epItem, selfHost)) return '';
-    if (epItem.outcome === 'ok') onReply?.(epItem);
-    return epItem.outcome === 'ok' && typeof epItem.body === 'string' && epItem.bodyEncoding !== 'base64'
-      ? epItem.body
-      : '';
-  };
+  await readShopPage(request, plan, page, docs);
 
-  const isAuthoritativeAdapter = Boolean(page.extracted?.authoritative);
-  const skipOverlayEnrichment = Boolean(page.extracted?.skipOverlayEnrichment);
+  const detectOnlyReply = await readSchemaOrg(request, plan, page, docs);
+  if (detectOnlyReply) return detectOnlyReply;
 
-  if (
-    !isAuthoritativeAdapter &&
-    !skipOverlayEnrichment &&
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    prelimHostLower &&
-    !prelimHostLower.endsWith('.myshopify.com') &&
-    isShopifyHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
-  ) {
-    const htmlCurrency = extractShopifyCurrencyFromHtml(page.rawBodyStr);
-    // Price the twin in the currency its own response was served in (Shopify's cart_currency, reported by the node);
-    // the page's currency is the fallback for a node that does not report it.
-    let twinCurrency: string | null = null;
-    const noteTwinCurrency = (reply: Record<string, unknown>) => {
-      twinCurrency ??= responseCurrency(wireItemHeaders(reply));
-    };
-    const shopTwin = resolveCustomDomainShopifyProductTwinUrl(page.finalUrl);
-    if (shopTwin) {
-      try {
-        const jsonBody = await fetchCommerceTwinBody(shopTwin.jsonUrl, 'shopify-product-json', undefined, noteTwinCurrency);
-        if (jsonBody.trim()) {
-          let needsJsEnrich = true;
-          try {
-            const parsedJ = JSON.parse(jsonBody) as {
-              product?: { variants?: Array<Record<string, unknown>> };
-              variants?: Array<Record<string, unknown>>;
-            };
-            const firstVar = (parsedJ.product?.variants ?? parsedJ.variants)?.[0];
-            if (firstVar && typeof firstVar.available === 'boolean') {
-              needsJsEnrich = false;
-            }
-          } catch {
-            needsJsEnrich = false;
-          }
-          const jsBody = needsJsEnrich
-            ? await fetchCommerceTwinBody(shopTwin.jsUrl, 'shopify-product-js', undefined).catch(() => '')
-            : '';
-          customShopifyDoc = enrichShopifyProductFromJson({
-            rawJson: jsonBody,
-            productUrl: page.finalUrl,
-            htmlToMd: htmlFragToMd,
-            currency: twinCurrency ?? htmlCurrency,
-            ...(jsBody.trim() ? { ajaxJsBody: jsBody } : {}),
-          });
-          if (customShopifyDoc) {
-            customCommerceId = 'shopify';
-            customCommerceLiveTwin = true;
-          }
-        } else {
-          const jsBody = await fetchCommerceTwinBody(shopTwin.jsUrl, 'shopify-product-js', undefined, noteTwinCurrency).catch(() => '');
-          if (jsBody.trim()) {
-            customShopifyDoc = enrichShopifyProductFromJson({
-              rawJson: jsBody,
-              productUrl: page.finalUrl,
-              htmlToMd: htmlFragToMd,
-              currency: twinCurrency ?? htmlCurrency,
-              isAjaxJs: true,
-            });
-            if (customShopifyDoc) {
-              customCommerceId = 'shopify';
-              customCommerceLiveTwin = true;
-            }
-          }
-        }
-      } catch {
-        // Gracefully keep standard HTML / JSON-LD extraction if .json / .js endpoints fail.
-      }
-    } else {
-      const shopColTwin = resolveCustomDomainShopifyCollectionTwinUrl(page.finalUrl);
-      if (shopColTwin) {
-        try {
-          const jsonBody = await fetchCommerceTwinBody(shopColTwin.jsonUrl, 'shopify-collection-json', undefined, noteTwinCurrency);
-          if (jsonBody.trim()) {
-            const formattedCol = formatShopifyProductsFeedTwin(jsonBody, page.finalUrl, {
-              twinUrl: shopColTwin.jsonUrl,
-              currency: twinCurrency ?? htmlCurrency,
-            });
-            if (formattedCol && Array.isArray(formattedCol.records) && formattedCol.records.length > 0) {
-              customShopifyDoc = formattedCol;
-              customCommerceId = 'shopify';
-              customCommerceLiveTwin = true;
-            }
-          }
-        } catch {
-          // Fail open to standard HTML extraction on 404/robots/empty.
-        }
-      }
-    }
-  } else if (
-    !isAuthoritativeAdapter &&
-    !skipOverlayEnrichment &&
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    prelimHostLower &&
-    isWooCommerceHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
-  ) {
-    const wooTwin = resolveCustomDomainWooCommerceProductTwinUrl(page.finalUrl);
-    if (wooTwin) {
-      try {
-        const wcJsonBody = await fetchCommerceTwinBody(wooTwin.storeApiUrl, 'woocommerce-product-json', undefined);
-        if (wcJsonBody.trim()) {
-          customShopifyDoc = enrichWooCommerceProductFromStoreApi({
-            rawJson: wcJsonBody,
-            productUrl: page.finalUrl,
-            slug: wooTwin.slug,
-            htmlToMd: htmlFragToMd,
-            ...(page.extracted?.markdown ? { fallbackBodyMd: page.extracted.markdown } : {}),
-          });
-          if (customShopifyDoc) {
-            customCommerceId = 'woocommerce';
-            customCommerceLiveTwin = true;
-          }
-        }
-      } catch {
-        // Gracefully keep standard HTML extraction if WooCommerce Store API is disabled or unreachable.
-      }
-    } else {
-      const wooCatTwin = resolveCustomDomainWooCommerceCatalogTwinUrl(page.finalUrl);
-      if (wooCatTwin) {
-        try {
-          const wcListBody = await fetchCommerceTwinBody(wooCatTwin.storeApiUrl, 'woocommerce-catalog-json', undefined);
-          if (wcListBody.trim()) {
-            const formattedList = formatWcStoreApiListTwin(wcListBody, page.finalUrl, wooCatTwin.storeApiUrl);
-            if (formattedList && Array.isArray(formattedList.records) && formattedList.records.length > 0) {
-              customShopifyDoc = formattedList;
-              customCommerceId = 'woocommerce';
-              customCommerceLiveTwin = true;
-            }
-          }
-        } catch {
-          // Fail open to HTML catalog fallback below.
-        }
-        if (!customShopifyDoc && prelimUrlObj) {
-          const catHtmlRes = extractWooCommerceCatalogHtml(
-            {
-              url: prelimUrlObj,
-              baseUrl: page.finalUrl,
-              host: prelimHostLower,
-              path: prelimUrlObj.pathname,
-              parts: prelimUrlObj.pathname.split('/').filter(Boolean),
-              rawHtml: page.rawBodyStr,
-              currentMd: page.extracted?.markdown ?? '',
-              htmlToMd: htmlFragToMd,
-            },
-            'woocommerce',
-          );
-          if (catHtmlRes && catHtmlRes.markdown.trim()) {
-            customShopifyDoc = {
-              title: catHtmlRes.title ?? '',
-              ...(catHtmlRes.description ? { description: catHtmlRes.description } : {}),
-              markdown: catHtmlRes.markdown,
-              ...(catHtmlRes.links ? { links: catHtmlRes.links } : {}),
-              ...(catHtmlRes.records ? { records: catHtmlRes.records } : {}),
-            };
-            customCommerceId = 'woocommerce';
-          }
-        }
-      }
-    }
-  } else if (
-    !isAuthoritativeAdapter &&
-    !skipOverlayEnrichment &&
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    prelimHostLower &&
-    isSquarespaceCommerceHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
-  ) {
-    const sqTwinUrl = resolveSquarespaceCommerceTwinUrl(page.finalUrl);
-    if (sqTwinUrl) {
-      try {
-        const sqJsonBody = await fetchCommerceTwinBody(sqTwinUrl, 'squarespace-json', undefined);
-        if (sqJsonBody.trim()) {
-          const sqDoc = formatSquarespaceCommerceJson(sqJsonBody, page.finalUrl);
-          if (sqDoc && sqDoc.markdown.trim()) {
-            customShopifyDoc = sqDoc;
-            customCommerceId = 'squarespace-commerce';
-            customCommerceLiveTwin = true;
-          }
-        }
-      } catch {
-        // Fail open cleanly to squarespace_html / SSR hydration.
-      }
-    }
-  } else if (
-    !isAuthoritativeAdapter &&
-    !skipOverlayEnrichment &&
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    prelimHostLower &&
-    isSfccDemandwareHtmlOrHeaders(page.rawBodyStr, readItemHeaders())
-  ) {
-    const sfccTwin = resolveSfccProductVariationTwinUrl(page.finalUrl, page.rawBodyStr);
-    if (sfccTwin) {
-      try {
-        const sfccJsonBody = await fetchCommerceTwinBody(sfccTwin.variationUrl, 'sfcc-variation-json', undefined);
-        if (sfccJsonBody.trim()) {
-          const sfccDoc = formatSfccProductVariationJson(sfccJsonBody, page.finalUrl, page.rawBodyStr, page.extracted?.markdown ?? '');
-          if (sfccDoc && sfccDoc.markdown.trim()) {
-            customShopifyDoc = sfccDoc;
-            customCommerceId = 'sfcc-demandware';
-            customCommerceLiveTwin = true;
-          }
-        }
-      } catch {
-        // Fail open cleanly to sfcc_html geometry/JSON-LD extraction.
-      }
-    }
-  } else if (
-    !isAuthoritativeAdapter &&
-    !skipOverlayEnrichment &&
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    prelimHostLower &&
-    isMagento2HtmlOrHeaders(page.rawBodyStr, readItemHeaders())
-  ) {
-    const firstRec = page.extracted?.records?.[0] as Record<string, unknown> | undefined;
-    const firstVars = Array.isArray(firstRec?.variants) ? (firstRec.variants as Array<Record<string, unknown>>) : [];
-    const hasRichInlineSwatches =
-      page.extracted?.extractorId === 'shopware-magento' &&
-      (firstVars.length > 1 || (firstVars.length === 1 && typeof firstVars[0]?.price === 'number'));
-    if (!hasRichInlineSwatches) {
-      const magTwinUrl = resolveMagento2RenderInfoTwinUrl(page.finalUrl, page.rawBodyStr);
-      if (magTwinUrl) {
-        try {
-          const magJsonBody = await fetchCommerceTwinBody(magTwinUrl, 'magento2-render-info', undefined);
-          if (magJsonBody.trim()) {
-            const magDoc = formatMagento2RenderInfoJson(magJsonBody, page.finalUrl, page.rawBodyStr);
-            if (magDoc && magDoc.markdown.trim()) {
-              customShopifyDoc = magDoc;
-              customCommerceId = 'shopware-magento';
-              customCommerceLiveTwin = true;
-            }
-          }
-        } catch {
-          // Fail open cleanly to shopware_magento_html.
-        }
-      }
-    }
-  } else if (
-    !isAuthoritativeAdapter &&
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    prelimHostLower &&
-    effectiveRenderMode !== 'always' &&
-    !needsDomForTwin
-  ) {
-    const platformComp = await resolveAndFetchPlatformCompanionTwin({
-      finalUrl: page.finalUrl,
-      rawHtml: page.rawBodyStr,
-      allowPageKeyTwins,
-      headers: readItemHeaders(),
-      selfHost,
-      existingExtractorId: page.extracted?.extractorId,
-      fetchBoundedTwin,
-    });
-    if (platformComp) {
-      customShopifyDoc = platformComp.doc;
-      customCommerceId = platformComp.extractorId;
-      customCommerceLiveTwin = true;
-      platformCompanionUrl = platformComp.twinUrl;
-    }
-  }
+  await fetchCmsSource(request, plan, page, docs);
 
-  // Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
-  let universalSchemaDoc: UniversalSchemaOrgResult | null =
-    !isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody && !page.isPdfResponse && !customShopifyDoc
-      ? extractUniversalSchemaOrg(page.rawBodyStr, page.finalUrl, htmlFragToMd)
-      : null;
-  if (detectOnlyJsonLdOnly && !universalSchemaDoc?.markdown && page.isHtmlBody && !page.isPdfResponse) {
-    universalSchemaDoc = extractDetectOnlyJsonLdDoc(page.rawBodyStr, page.finalUrl);
-  }
-  if (detectOnlyJsonLdOnly && detectOnlyHit && !universalSchemaDoc?.markdown) {
-    setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
-    await deleteOptionsScrapeCacheIfNoCache(request);
-    return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
-  }
-  let rawSchemaOrgPiStrings =
-    checkPromptInjection && page.isHtmlBody && /ld(?:\+|&#x2b;|&#43;)json/i.test(page.rawBodyStr)
-      ? inspectRawSchemaOrgJsonLdLinear(page.rawBodyStr)
-      : '';
-  const initialExtractedWords = countTextWords(page.extracted?.markdown ?? '');
-  const hydratedFromUniversalSchema = Boolean(
-    universalSchemaDoc?.markdown &&
-      (detectOnlyJsonLdOnly ||
-        (!page.extracted?.extractorId &&
-          ((initialExtractedWords < 80 && countTextWords(universalSchemaDoc.markdown) >= Math.max(25, initialExtractedWords * 2)) ||
-            (initialExtractedWords < 120 &&
-              (universalSchemaDoc.schemaType === 'FAQPage' ||
-                universalSchemaDoc.schemaType === 'QAPage' ||
-                universalSchemaDoc.schemaType === 'DiscussionForumPosting' ||
-                (universalSchemaDoc.records && universalSchemaDoc.records.length >= 2)))))),
-  );
+  await fetchRecallSource(request, plan, page, docs);
 
-  // CMS twins (`wordpress-rest` `/wp-json/wp/v2/(posts|pages)/<id>` & `gatsby-page-data` `/page-data/.../page-data.json`)
-  // upgrade thin CMS/SSG pages from the same HTTPS origin, respecting `robots.txt`.
-  let cmsTwinDoc: CmsAutoTwinResult | null = null;
-  if (
-    !detectOnlyJsonLdOnly &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    !customShopifyDoc &&
-    !page.extracted?.extractorId &&
-    !hydratedFromUniversalSchema &&
-    effectiveRenderMode !== 'always' &&
-    !needsDomForTwin &&
-    initialExtractedWords < 120
-  ) {
-    cmsTwinDoc = await tryFetchCmsAutoTwin({
-      rawHtml: page.rawBodyStr,
-      finalUrl: page.finalUrl,
-      currentWordCount: initialExtractedWords,
-      selfHost,
-      htmlToMd: htmlFragToMd,
-      fetchSameOriginJson: async (epUrl, tag) => {
-        const epRes = await executeHubFetch(
-          target,
-          JSON.stringify({
-            maxSeconds: 25,
-            options: { includeBody: true, respectRobots: true },
-            requests: [{ id: tag, url: epUrl, kind: 'json', accept: 'application/json' }],
-          }),
-          site,
-          `${source}:${tag}`,
-          retentionMode,
-          true,
-          collectionId,
-        );
-        if (epRes.status !== 200) return '';
-        const epParsed = JSON.parse(epRes.bodyText) as { results?: Array<Record<string, unknown>> };
-        const epItem = epParsed.results?.[0];
-        if (!epItem || !isTrustedTwinRedirectUrl(undefined, epUrl, epItem, selfHost)) return '';
-        return epItem.outcome === 'ok' && typeof epItem.body === 'string' && epItem.bodyEncoding !== 'base64'
-          ? epItem.body
-          : '';
-      },
-    });
-  }
+  readSsrState(request, plan, page, docs);
 
-  let cpscRecallDoc: Awaited<ReturnType<typeof enrichCpscRecallFromSaferProducts>> = null;
-  if (
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !page.isPdfResponse &&
-    !customShopifyDoc &&
-    !cmsTwinDoc &&
-    effectiveRenderMode !== 'always' &&
-    !needsDomForTwin &&
-    (page.extracted?.extractorId === 'cpsc-recalls' ||
-      ((prelimHostLower === 'www.cpsc.gov' || prelimHostLower === 'cpsc.gov') && /^\/recalls\/\d{4}\//i.test(parsedUrl.pathname)))
-  ) {
-    cpscRecallDoc = await enrichCpscRecallFromSaferProducts({
-      finalUrl: page.finalUrl,
-      rawHtml: page.rawBodyStr,
-      extractedMarkdown: page.extracted?.markdown,
-      fetchBoundedTwin,
-      htmlToMd: htmlFragToMd,
-    });
-  }
+  resolveCanonicalUrl(page, docs);
 
-  // SSR hydration state (`__NEXT_DATA__`, linear RSC `__next_f.push`, Nuxt 3 `devalue`, Remix, Apollo, Angular `ng-state`, Wix, Squarespace, Substack, Inertia)
-  // gives both prose and homogeneous `records[]` without paying headless Chromium latency.
-  let ssrHydrated: HydratedFrameworkStateResult | null = null;
-  // A site adapter that already emitted structured records (e.g. a commerce product from JSON-LD) is the
-  // authoritative content: keyless SSR-hydration prose (site chrome, CSS, class strings) must not replace it.
-  const adapterEmittedRecords = Boolean(page.extracted?.extractorId && page.extracted.records && page.extracted.records.length > 0);
-  if (!isAuthoritativeAdapter && !detectOnlyJsonLdOnly && !hasCustomContentScoping && page.isHtmlBody && !page.isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
-    if (page.extracted?.inertiaHydrated && page.extracted.markdown.trim()) {
-      ssrHydrated = {
-        ...(page.extracted.title ? { title: page.extracted.title } : {}),
-        ...(page.extracted.description ? { description: page.extracted.description } : {}),
-        markdown: page.extracted.markdown,
-        framework: 'inertia',
-      };
-    } else if (!adapterEmittedRecords && (initialExtractedWords < 80 || (!page.extracted?.records && initialExtractedWords < 120))) {
-      const candidateHydration = recoverSsrHydrationContent(page.rawBodyStr, page.finalUrl, htmlFragToMd);
-      if (
-        candidateHydration &&
-        ((initialExtractedWords < 80 && countTextWords(candidateHydration.markdown) > initialExtractedWords * 2) ||
-          (candidateHydration.records && candidateHydration.records.length >= 3 && initialExtractedWords < 120))
-      ) {
-        ssrHydrated = candidateHydration;
-      } else if (
-        initialExtractedWords < 50 &&
-        (page.rawBodyStr.includes('data-page="{&quot;component&quot;') || page.rawBodyStr.includes("data-page='{\"component\""))
-      ) {
-        const inertiaPage = extractInertiaPagePropsLinear(page.rawBodyStr);
-        const inertiaDoc = inertiaPage ? formatInertiaPagePropsToMarkdown(inertiaPage, page.finalUrl, htmlFragToMd) : null;
-        if (inertiaDoc && inertiaDoc.markdown.trim()) {
-          ssrHydrated = {
-            ...(inertiaDoc.title ? { title: inertiaDoc.title } : {}),
-            ...(inertiaDoc.description ? { description: inertiaDoc.description } : {}),
-            markdown: inertiaDoc.markdown,
-            framework: 'inertia',
-          };
-        }
-      }
-    }
-  }
+  readJobPosting(request, plan, page, docs);
 
-  let safeCanonicalUrl: string | undefined;
-  let crossOriginCanonical = false;
-  if (page.extracted?.canonicalUrl) {
-    const canonVal = validatePublicHttpsTargetUrl(page.extracted.canonicalUrl);
-    if (canonVal.ok) {
-      safeCanonicalUrl = canonVal.url.toString();
-      try {
-        const finalHostLower = new URL(page.finalUrl).hostname.toLowerCase();
-        const finalHostNorm = finalHostLower.replace(/^www\./, '');
-        const canonHostNorm = canonVal.url.hostname.toLowerCase().replace(/^www\./, '');
-        if (canonHostNorm && finalHostNorm && canonHostNorm !== finalHostNorm) {
-          crossOriginCanonical = true;
-        } else if (isWikipediaHost(finalHostLower)) {
-          // MediaWiki resolves internal `#REDIRECT [[Target]]` pages (e.g. `/wiki/HTTP2` -> `/wiki/HTTP/2`)
-          // via HTTP 200 + `<link rel="canonical" href="https://<lang>.wikipedia.org/wiki/HTTP/2">`.
-          const canonWiki = parseWikipediaArticleUrl(safeCanonicalUrl);
-          if (canonWiki && canonWiki.host === finalHostLower) {
-            page.finalUrl = canonWiki.canonicalUrl;
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-  }
+  await renderThinPage(request, plan, adapters, page, docs);
 
-  // Hydrate thin ATS / Workday SPA HTML shells directly from `<script type="application/ld+json">` `JobPosting`
-  // when present (e.g. when Workday CXS `/wday/cxs/.../job/...` returned 403 on a locale/slug variant), avoiding a headless browser.
-  let hydratedFromJobPostingJsonLd = false;
-  const shouldInspectJobPostingJsonLd =
-    page.isHtmlBody &&
-    (checkPromptInjection ||
-      (!isAuthoritativeAdapter && !hasCustomContentScoping && !customShopifyDoc && !ssrHydrated && countTextWords(page.extracted?.markdown ?? '') < 50)) &&
-    /JobPosting/i.test(page.rawBodyStr);
-  const rawJobLdInspection = shouldInspectJobPostingJsonLd
-    ? inspectRawJobPostingJsonLdLinear(page.rawBodyStr)
-    : { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
-  let rawJsonLdStringsForPiCheck = checkPromptInjection ? rawJobLdInspection.rawDecodedStringsForPiCheck : '';
-  if (
-    !isAuthoritativeAdapter &&
-    !hasCustomContentScoping &&
-    page.isHtmlBody &&
-    !customShopifyDoc &&
-    !ssrHydrated &&
-    countTextWords(page.extracted?.markdown ?? '') < 50 &&
-    /JobPosting/i.test(page.rawBodyStr)
-  ) {
-    const preJp = extractJobPostingJsonLd(page.rawBodyStr, page.finalUrl, page.extracted?.markdown ?? '');
-    if (preJp?.title) {
-      const ldDescHtml = rawJobLdInspection.descriptionHtml;
-      const ldBodyMd = ldDescHtml ? htmlFragToMd(ldDescHtml, page.finalUrl).markdown.trim() : '';
-      if (page.extracted && countTextWords(ldBodyMd) >= 20) {
-        const headerMd = formatJobPostingHeaderMarkdown(preJp);
-        const fullLdMd = [`# ${preJp.title}`, ...(headerMd ? [headerMd] : []), ldBodyMd].filter(Boolean).join('\n\n');
-        page.extracted = {
-          ...page.extracted,
-          title: page.extracted.title || preJp.title,
-          markdown: fullLdMd,
-          text: fullLdMd,
-        };
-        hydratedFromJobPostingJsonLd = true;
-      }
-    }
-  }
+  distillCapturedJson(request, page, docs);
 
-  // Switch to a browser when a `<script>`-bearing or thin external/widget `<iframe>` (e.g. `#icims_content_iframe`) HTML page yields < 80 words.
-  // Not for closed ATS job postings (e.g. Greenhouse `?error=true` redirects or Workday shells missing JobPosting JSON-LD).
-  let autoBrowserUnavailable = false;
-  const isDeadWorkdayJobShell =
-    atsSpec?.id === 'workday-job' &&
-    !hydratedFromJobPostingJsonLd &&
-    countTextWords(page.extracted?.markdown ?? '') < 20 &&
-    !/JobPosting/i.test(page.rawBodyStr);
-  const hasThinExternalIframe =
-    !isAuthoritativeAdapter && page.isHtmlBody && !customShopifyDoc && countTextWords(page.extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(page.rawBodyStr).found;
-  // A challenge page never reaches this point (the WAF gate above answers it), but content-state knows more transient pages
-  // (maintenance, "try again later"); a browser cannot help with those or with a closed posting.
-  if (
-    !isAuthoritativeAdapter &&
-    !detectOnlyJsonLdOnly &&
-    registryTwin?.id !== 'walmart' &&
-    page.isHtmlBody &&
-    !customShopifyDoc &&
-    !cmsTwinDoc &&
-    !cpscRecallDoc &&
-    !hydratedFromUniversalSchema &&
-    !ssrHydrated &&
-    !hydratedFromJobPostingJsonLd &&
-    !ytWatchStaticMeta &&
-    !page.extracted?.extractorId &&
-    !isDeadWorkdayJobShell &&
-    effectiveRenderMode === 'auto' &&
-    page.item.rendered !== true &&
-    (isThinScriptedPage(page.rawBodyStr, page.extracted?.markdown ?? '') || hasThinExternalIframe) &&
-    !['closed_posting', 'temporarily_unavailable'].includes(
-      classifyContentState({
-        status: typeof page.item.status === 'number' ? page.item.status : 200,
-        url: normalizedUrl,
-        finalUrl: page.finalUrl,
-        title: page.extracted?.title,
-        markdown: page.extracted?.markdown ?? '',
-        rawHtml: page.rawBodyStr,
-        rendered: false,
-        nowMs: now,
-      }).state,
-    )
-  ) {
-    try {
-      const autoBrowserRes = await executeHubFetch(
-        'agent',
-        JSON.stringify({
-          maxSeconds: 45,
-          options: {
-            includeBody: true,
-            respectRobots: true,
-            maxBytes: 16 * 1024 * 1024,
-            maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
-            timeoutMs: 40_000,
-          },
-          requests: [
-            {
-              id: 'auto-render-1',
-              url: page.finalUrl,
-              kind: 'render',
-              renderMode: 'always',
-              ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
-              ...(acceptLanguageOpt ? { acceptLanguage: acceptLanguageOpt } : {}),
-              ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
-              formats: agentFormats,
-              onlyMainContent,
-              redactPii,
-              waitForMs:
-                typeof payload.waitForMs === 'number' && Number.isFinite(payload.waitForMs)
-                  ? Math.min(15_000, Math.max(0, Math.floor(payload.waitForMs)))
-                  : 1_800,
-              ...(typeof payload.waitSelector === 'string' && payload.waitSelector.trim()
-                ? { waitSelector: payload.waitSelector.trim().slice(0, 200) }
-                : {}),
-            },
-          ],
-        }),
-        site,
-        `${source}:browser-auto`,
-        retentionMode,
-        true,
-        collectionId,
-      );
-      const autoBrowserFetchNow = params.now ?? Date.now();
-      if (autoBrowserRes.status === 200) {
-        const autoParsed = JSON.parse(autoBrowserRes.bodyText) as { results?: Array<Record<string, unknown>> };
-        const autoItem = autoParsed.results?.[0];
-        const autoHtml = typeof autoItem?.body === 'string' && autoItem.bodyEncoding !== 'base64' ? autoItem.body : '';
-        if (autoItem?.outcome === 'ok' && autoHtml) {
-          const autoFinalUrl = resolveValidatedFinalUrl(autoItem.finalUrl, page.finalUrl, selfHost);
-          const autoExtracted = extractHtmlDocument(autoHtml, {
-            baseUrl: autoFinalUrl,
-            onlyMainContent,
-            redactPii,
-            includeImages,
-            ...(includeTags.length > 0 ? { includeTags } : {}),
-            ...(excludeTags.length > 0 ? { excludeTags } : {}),
-          });
-          const hasAutoCapturedJson = Array.isArray(autoItem.capturedJson) && autoItem.capturedJson.length > 0;
-          if (countTextWords(autoExtracted.markdown) > countTextWords(page.extracted?.markdown ?? '') || hasAutoCapturedJson) {
-            page.fetchResUsed = autoBrowserRes;
-            page.item = sanitizeNodeSuppliedUrls({ ...autoItem, contentType: 'text/html; charset=utf-8' }, autoFinalUrl);
-            recordItemBypassOnSpan(request, page.item);
-            page.postFetchNow = autoBrowserFetchNow;
-            page.rawBodyStr = autoHtml;
-            page.finalUrl = autoFinalUrl;
-            page.isHtmlBody = true;
-            page.extracted = autoExtracted;
-            page.renderedViaOut = 'browser-auto';
-            if (!hasCustomContentScoping && !universalSchemaDoc && /ld(?:\+|&#x2b;|&#43;)json/i.test(autoHtml)) {
-              universalSchemaDoc = extractUniversalSchemaOrg(autoHtml, autoFinalUrl, htmlFragToMd);
-            }
-            if (checkPromptInjection && /ld(?:\+|&#x2b;|&#43;)json/i.test(autoHtml)) {
-              const autoSchemaPi = inspectRawSchemaOrgJsonLdLinear(autoHtml);
-              if (autoSchemaPi) {
-                rawSchemaOrgPiStrings = [rawSchemaOrgPiStrings, autoSchemaPi].filter(Boolean).join('\n');
-              }
-            }
-            if (checkPromptInjection && /JobPosting/i.test(autoHtml)) {
-              const autoJobPi = inspectRawJobPostingJsonLdLinear(autoHtml).rawDecodedStringsForPiCheck;
-              if (autoJobPi) {
-                rawJsonLdStringsForPiCheck = [rawJsonLdStringsForPiCheck, autoJobPi].filter(Boolean).join('\n');
-              }
-            }
-          }
-        }
-      } else if (
-        autoBrowserRes.status === 503 ||
-        autoBrowserRes.bodyText.includes('browser_worker_required') ||
-        autoBrowserRes.bodyText.includes('fat_agent_required')
-      ) {
-        autoBrowserUnavailable = true;
-      }
-    } catch {
-      // Gracefully keep static HTML extraction when no `browser-v1` agent is connected.
-    }
-  }
+  await findAlternateMarkdown(request, plan, page, docs);
 
-  // Distill same-origin `200 OK` `application/json` XHR/Fetch payloads captured during browser rendering.
-  const cdpJsonDistilled =
-    !hasCustomContentScoping && Array.isArray(page.item.capturedJson) && page.item.capturedJson.length > 0
-      ? distillCapturedJsonResponses(page.item.capturedJson, page.finalUrl)
-      : null;
+  const textFormats = formatStructuredText(request, plan, page, docs);
+  const {
+    structuredTextFormatted,
+    feedFormatted,
+    vcardFormatted,
+    icsFormatted,
+    jsonRecordsFormatted,
+    jsonFormatted,
+    csvFormatted,
+    patchFormatted,
+    sourceCodeFormatted,
+  } = textFormats;
 
-  let alternateMarkdownUrl: string | undefined;
-  let alternateMarkdownBody: string | undefined;
-  const itemLlmsMeta =
-    page.item.llms && typeof page.item.llms === 'object'
-      ? (page.item.llms as { usedCompanionMd?: unknown; companionMdUrl?: unknown })
-      : undefined;
-  const goCompanionMd =
-    discoverLlmsTxt &&
-    !needsLiveHtml &&
-    !hasCustomContentScoping &&
-    renderMode !== 'always' &&
-    itemLlmsMeta?.usedCompanionMd === true &&
-    typeof page.item.markdown === 'string' &&
-    page.item.markdown.trim().length >= 32 &&
-    !/^\s*<!doctype\s+html|^\s*<html/i.test(page.item.markdown)
-      ? page.item.markdown.trim()
-      : undefined;
-
-  const ghBlobTarget =
-    page.isHtmlBody && !goCompanionMd && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always' ? parseGitHubBlobRawTarget(page.finalUrl) : null;
-  if (goCompanionMd) {
-    alternateMarkdownBody = redactPii ? redactPiiText(goCompanionMd) : goCompanionMd;
-    if (typeof itemLlmsMeta?.companionMdUrl === 'string' && itemLlmsMeta.companionMdUrl) {
-      alternateMarkdownUrl = itemLlmsMeta.companionMdUrl;
-    } else if (page.extracted?.markdownAlternateUrl) {
-      alternateMarkdownUrl = page.extracted.markdownAlternateUrl;
-    }
-  } else if (ghBlobTarget) {
-    try {
-      const ghRawRes = await executeHubFetch(
-        target,
-        JSON.stringify({
-          maxSeconds: 30,
-          options: {
-            includeBody: true,
-            respectRobots: true,
-            maxBytes: MAX_WASM_INPUT_BYTES,
-            maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
-          },
-          requests: [{ id: 'gh-raw-1', url: ghBlobTarget.rawUrl, kind: 'text', accept: 'text/plain' }],
-        }),
-        site,
-        `${source}:github-raw`,
-        retentionMode ?? (env.ARTIFACTS ? 'transient' : 'off'),
-        true,
-      );
-      if (ghRawRes.status === 200) {
-        const ghParsed = JSON.parse(ghRawRes.bodyText) as { results?: Array<Record<string, unknown>> };
-        const ghItem = ghParsed.results?.[0];
-        const ghBody = typeof ghItem?.body === 'string' && ghItem.bodyEncoding !== 'base64' ? ghItem.body : '';
-        if (
-          ghItem &&
-          isTrustedTwinRedirectUrl(undefined, ghBlobTarget.rawUrl, ghItem, selfHost) &&
-          ghItem.outcome === 'ok' &&
-          ghBody.trim().length > 0 &&
-          !/^\s*<!doctype\s+html|^\s*<html/i.test(ghBody)
-        ) {
-          alternateMarkdownUrl = ghBlobTarget.rawUrl;
-          const cleanGhBody = redactPii ? redactPiiText(ghBody) : ghBody;
-          alternateMarkdownBody = ghBlobTarget.isMarkdown
-            ? cleanGhBody
-            : `# ${ghBlobTarget.repoSlug}/${ghBlobTarget.filePath}\n\n${makeSafeCodeFence(cleanGhBody, ghBlobTarget.fenceLang)}`;
-        }
-      }
-    } catch {
-      // Fall back to HTML extraction if raw.githubusercontent.com fetch fails.
-    }
-  } else if (page.isHtmlBody && discoverLlmsTxt && page.extracted?.markdownAlternateUrl && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always') {
-    try {
-      const altUrl = new URL(page.extracted.markdownAlternateUrl);
-      const baseHost = new URL(page.finalUrl).hostname.toLowerCase();
-      if (altUrl.protocol === 'https:' && altUrl.hostname.toLowerCase() === baseHost) {
-        const altRes = await executeHubFetch(
-          target,
-          JSON.stringify({
-            maxSeconds: 30,
-            options: { includeBody: true, respectRobots: true, maxInlineBodyBytes: MAX_WASM_INPUT_BYTES },
-            requests: [{ id: 'alt-md-1', url: altUrl.toString(), kind: 'text', accept: 'text/plain' }],
-          }),
-          site,
-          `${source}:alt-md`,
-          retentionMode ?? (env.ARTIFACTS ? 'transient' : 'off'),
-          true,
-        );
-        if (altRes.status === 200) {
-          const altParsed = JSON.parse(altRes.bodyText) as { results?: Array<Record<string, unknown>> };
-          const altItem = altParsed.results?.[0];
-          const altText = typeof altItem?.body === 'string' && altItem.bodyEncoding !== 'base64' ? altItem.body.trim() : '';
-          if (
-            altItem &&
-            isTrustedTwinRedirectUrl(undefined, altUrl.toString(), altItem, selfHost) &&
-            altItem.outcome === 'ok' &&
-            altText.length >= 32 &&
-            !/^\s*<!doctype\s+html|^\s*<html/i.test(altText)
-          ) {
-            alternateMarkdownUrl = altUrl.toString();
-            alternateMarkdownBody = redactPii ? redactPiiText(altText) : altText;
-          }
-        }
-      }
-    } catch {
-      // Fall back to extracted HTML Markdown if companion .md fetch fails.
-    }
-  }
-
-  const vcardFormatted =
-    !isOriginMarkdown &&
-    !page.isHtmlBody &&
-    !page.isPdfResponse &&
-    !alternateMarkdownBody &&
-    ((typeof page.item.contentType === 'string' && page.item.contentType.toLowerCase().includes('vcard')) ||
-      /^BEGIN:VCARD\b/im.test(page.rawBodyStr.trim()))
-      ? formatVcardToMarkdown(page.rawBodyStr)
-      : null;
-  const icsFormatted =
-    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted
-      ? formatIcalendarToMarkdown(page.rawBodyStr)
-      : null;
-  const feedFormatted =
-    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted
-      ? formatFeedXmlToMarkdown(page.rawBodyStr, page.finalUrl)
-      : null;
-  const jsonFormatted =
-    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted && !feedFormatted
-      ? tryParseJsonPayloadForScrape(page.rawBodyStr, page.item.contentType, page.finalUrl)
-      : null;
-  const isNotebookOrOpenApiJson = Boolean(
-    jsonFormatted?.structuredKind ||
-      (jsonFormatted?.parsed &&
-        typeof jsonFormatted.parsed === 'object' &&
-        !Array.isArray(jsonFormatted.parsed) &&
-        ('openapi' in (jsonFormatted.parsed as Record<string, unknown>) ||
-          'swagger' in (jsonFormatted.parsed as Record<string, unknown>) ||
-          'nbformat' in (jsonFormatted.parsed as Record<string, unknown>))),
-  );
-  const jsonRecordsFormatted =
-    !isOriginMarkdown &&
-    !page.isHtmlBody &&
-    !page.isPdfResponse &&
-    !alternateMarkdownBody &&
-    !vcardFormatted &&
-    !icsFormatted &&
-    !feedFormatted &&
-    !isNotebookOrOpenApiJson
-      ? chunkJsonRecords({
-          rawBody: page.rawBodyStr,
-          contentType: page.item.contentType,
-          url: page.finalUrl,
-          ...(jsonFilterStr ? { jsonFilter: jsonFilterStr } : {}),
-          htmlToMd: htmlFragToMd,
-        })
-      : null;
-  const csvFormatted =
-    !isOriginMarkdown && !page.isHtmlBody && !page.isPdfResponse && !alternateMarkdownBody && !vcardFormatted && !icsFormatted && !feedFormatted && !jsonFormatted
-      ? formatDelimitedTableToMarkdown(page.rawBodyStr, page.item.contentType, page.finalUrl)
-      : null;
-  const patchFormatted =
-    !isOriginMarkdown &&
-    !page.isHtmlBody &&
-    !page.isPdfResponse &&
-    !alternateMarkdownBody &&
-    !vcardFormatted &&
-    !icsFormatted &&
-    !feedFormatted &&
-    !jsonFormatted &&
-    !csvFormatted
-      ? formatGitPatchToMarkdown(page.rawBodyStr, page.item.contentType, page.finalUrl)
-      : null;
-  const sourceCodeFormatted =
-    !isOriginMarkdown &&
-    !page.isHtmlBody &&
-    !page.isPdfResponse &&
-    !alternateMarkdownBody &&
-    !vcardFormatted &&
-    !icsFormatted &&
-    !feedFormatted &&
-    !jsonFormatted &&
-    !csvFormatted &&
-    !patchFormatted
-      ? formatSourceCodeUrlToMarkdown(page.rawBodyStr, page.item.contentType, page.finalUrl)
-      : null;
-
-  const structuredTextFormatted =
-    vcardFormatted ||
-    icsFormatted ||
-    feedFormatted ||
-    jsonRecordsFormatted ||
-    jsonFormatted ||
-    csvFormatted ||
-    patchFormatted ||
-    sourceCodeFormatted;
-
-  if (platformCompanionUrl && !alternateMarkdownUrl) {
-    alternateMarkdownUrl = platformCompanionUrl;
-  } else if (cmsTwinDoc && !alternateMarkdownUrl) {
-    alternateMarkdownUrl = cmsTwinDoc.twinUrl;
-  } else if (cpscRecallDoc && !alternateMarkdownUrl) {
-    alternateMarkdownUrl = cpscRecallDoc.twinUrl;
-  }
+  creditSourceUrl(docs);
 
   // Surface the key facts (pay, workplace, location) of a schema.org `JobPosting` at the top.
   const htmlJobPosting: StructuredJobPosting | null =
-    !isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody
+    !docs.isAuthoritativeAdapter && !hasCustomContentScoping && page.isHtmlBody
       ? extractJobPostingJsonLd(page.rawBodyStr, page.finalUrl, page.extracted?.markdown ?? '')
       : null;
 
-  let markdown = isOriginMarkdown
-    ? originMarkdownBody
-    : alternateMarkdownBody ||
-      customShopifyDoc?.markdown ||
-      cmsTwinDoc?.markdown ||
-      cpscRecallDoc?.doc.markdown ||
-      ssrHydrated?.markdown ||
-      (hydratedFromUniversalSchema ? universalSchemaDoc?.markdown : undefined) ||
+  let markdown = page.isOriginMarkdown
+    ? page.originMarkdownBody
+    : docs.alternateMarkdownBody ||
+      docs.customShopifyDoc?.markdown ||
+      docs.cmsTwinDoc?.markdown ||
+      docs.cpscRecallDoc?.doc.markdown ||
+      docs.ssrHydrated?.markdown ||
+      (docs.hydratedFromUniversalSchema ? docs.universalSchemaDoc?.markdown : undefined) ||
       structuredTextFormatted?.markdown ||
       (page.isHtmlBody ? page.extracted?.markdown : undefined) ||
       // Node-supplied Markdown for an HTML body comes from a legacy extractor that can leak script text and hidden
@@ -1758,16 +447,16 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     const fullPage = extractHtmlDocument(page.rawBodyStr, { baseUrl: page.finalUrl, onlyMainContent: false, stripHiddenSubtrees: true, redactPii, includeImages });
     if (fullPage.markdown.trim()) markdown = fullPage.markdown;
   }
-  if (cdpJsonDistilled?.markdown && countTextWords(markdown) < 80 && !alternateMarkdownBody && !customShopifyDoc) {
-    markdown = [markdown.trim(), cdpJsonDistilled.markdown].filter(Boolean).join('\n\n');
+  if (docs.cdpJsonDistilled?.markdown && countTextWords(markdown) < 80 && !docs.alternateMarkdownBody && !docs.customShopifyDoc) {
+    markdown = [markdown.trim(), docs.cdpJsonDistilled.markdown].filter(Boolean).join('\n\n');
   } else if (
-    universalSchemaDoc?.headerMarkdown &&
-    !hydratedFromUniversalSchema &&
+    docs.universalSchemaDoc?.headerMarkdown &&
+    !docs.hydratedFromUniversalSchema &&
     !htmlJobPosting &&
     page.isHtmlBody &&
-    !alternateMarkdownBody &&
-    !customShopifyDoc &&
-    !cmsTwinDoc &&
+    !docs.alternateMarkdownBody &&
+    !docs.customShopifyDoc &&
+    !docs.cmsTwinDoc &&
     // A Go `schema-*` adapter already rendered these JSON-LD fields as its own card; prepending the universal header
     // again would duplicate Category / Operating System bullets.
     !page.extracted?.extractorId?.startsWith('schema-') &&
@@ -1775,14 +464,14 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
-    const schemaHeader = missingSchemaHeaderMarkdown(universalSchemaDoc.headerMarkdown, markdown);
+    const schemaHeader = missingSchemaHeaderMarkdown(docs.universalSchemaDoc.headerMarkdown, markdown);
     markdown = topHeadingMatch
       ? [topHeadingMatch[1], schemaHeader, topHeadingMatch[2]].filter(Boolean).join('\n\n')
-      : [universalSchemaDoc.title ? `# ${universalSchemaDoc.title}` : '', schemaHeader, markdown.trim()]
+      : [docs.universalSchemaDoc.title ? `# ${docs.universalSchemaDoc.title}` : '', schemaHeader, markdown.trim()]
           .filter(Boolean)
           .join('\n\n');
   }
-  if (htmlJobPosting && page.isHtmlBody && !alternateMarkdownBody && !customShopifyDoc) {
+  if (htmlJobPosting && page.isHtmlBody && !docs.alternateMarkdownBody && !docs.customShopifyDoc) {
     const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting, markdown);
     if (jpHeader && !/\*\*Compensation\*\*:/.test(markdown.slice(0, 400))) {
       const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
@@ -1791,15 +480,15 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         : `# ${htmlJobPosting.title}\n\n${jpHeader}\n\n${markdown}`;
     }
   }
-  let textOut = isOriginMarkdown
-    ? originMarkdownBody
-    : alternateMarkdownBody ||
-      customShopifyDoc?.markdown ||
-      cmsTwinDoc?.markdown ||
-      cpscRecallDoc?.doc.markdown ||
-      ssrHydrated?.markdown ||
-      (hydratedFromUniversalSchema ? universalSchemaDoc?.markdown : undefined) ||
-      (cdpJsonDistilled?.markdown && countTextWords(page.extracted?.text ?? '') < 80 ? markdown : undefined) ||
+  let textOut = page.isOriginMarkdown
+    ? page.originMarkdownBody
+    : docs.alternateMarkdownBody ||
+      docs.customShopifyDoc?.markdown ||
+      docs.cmsTwinDoc?.markdown ||
+      docs.cpscRecallDoc?.doc.markdown ||
+      docs.ssrHydrated?.markdown ||
+      (docs.hydratedFromUniversalSchema ? docs.universalSchemaDoc?.markdown : undefined) ||
+      (docs.cdpJsonDistilled?.markdown && countTextWords(page.extracted?.text ?? '') < 80 ? markdown : undefined) ||
       feedFormatted?.markdown ||
       vcardFormatted?.markdown ||
       icsFormatted?.markdown ||
@@ -1812,9 +501,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   let viaOut = page.fetchResUsed.via;
   let pdfEngineOut = typeof page.item.pdfEngine === 'string' ? page.item.pdfEngine : undefined;
   let ocrReportOut: PdfOcrContainerReply['ocr'] | undefined;
-  let contentSourceOut: 'origin-markdown' | 'meta-description' | 'ssr-hydration' | undefined = isOriginMarkdown
+  let contentSourceOut: 'origin-markdown' | 'meta-description' | 'ssr-hydration' | undefined = page.isOriginMarkdown
     ? 'origin-markdown'
-    : ssrHydrated
+    : docs.ssrHydrated
       ? 'ssr-hydration'
       : undefined;
 
@@ -1862,9 +551,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     includeImages,
     maxChars: undefined,
     baseUrl: page.finalUrl,
-    preserveOriginMarkdown: isOriginMarkdown,
+    preserveOriginMarkdown: page.isOriginMarkdown,
   });
-  if (isOriginMarkdown && fullShaped.frontmatterTitle && fullShaped.markdown && !/^#[ \t]+\S/m.test(fullShaped.markdown)) {
+  if (page.isOriginMarkdown && fullShaped.frontmatterTitle && fullShaped.markdown && !/^#[ \t]+\S/m.test(fullShaped.markdown)) {
     fullShaped = {
       ...fullShaped,
       markdown: `# ${fullShaped.frontmatterTitle}\n\n${fullShaped.markdown}`,
@@ -1895,12 +584,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   const bodyWordsBeforeRescue = countTextWords(rawCleanMarkdown);
   const metaDescWords = prelimDescription ? countTextWords(prelimDescription) : 0;
   if (
-    !isAuthoritativeAdapter &&
+    !docs.isAuthoritativeAdapter &&
     !hasCustomContentScoping &&
     page.isHtmlBody &&
     !page.isPdfResponse &&
-    !customShopifyDoc &&
-    !ssrHydrated &&
+    !docs.customShopifyDoc &&
+    !docs.ssrHydrated &&
     !page.extracted?.unhydratedCsrShell &&
     bodyWordsBeforeRescue < 50 &&
     prelimDescription &&
@@ -1924,15 +613,15 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   // External SPA renderer (Crawl4AI / Firecrawl) when a `200 OK` `<script>` or external-iframe SPA shell remained thin (`< 50` words)
   // even after SSR hydration + local browser attempt, provided there is no WAF challenge, login wall, soft-404, or closed posting.
   const isThinIframeShellAfterLocal =
-    !isAuthoritativeAdapter && page.isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(page.rawBodyStr).found;
+    !docs.isAuthoritativeAdapter && page.isHtmlBody && !docs.customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(page.rawBodyStr).found;
   if (
-    !isAuthoritativeAdapter &&
+    !docs.isAuthoritativeAdapter &&
     registryTwin?.id !== 'walmart' &&
     page.isHtmlBody &&
     !page.isPdfResponse &&
-    !customShopifyDoc &&
-    !ssrHydrated &&
-    !ytWatchStaticMeta &&
+    !docs.customShopifyDoc &&
+    !docs.ssrHydrated &&
+    !docs.ytWatchStaticMeta &&
     page.extracted?.extractorId !== 'nfpa' &&
     effectiveRenderMode !== 'off' &&
     countTextWords(rawCleanMarkdown) < 50 &&
@@ -2008,14 +697,14 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         })()
       : applyQueryFocus(focusQuery, rawCleanMarkdown);
   const earlyRecordsForBudget =
-    customShopifyDoc?.records ??
+    docs.customShopifyDoc?.records ??
     page.extracted?.records ??
-    (cmsTwinDoc?.records && cmsTwinDoc.records.length > 0 ? cmsTwinDoc.records : undefined) ??
-    (ssrHydrated?.records && ssrHydrated.records.length > 0 ? ssrHydrated.records : undefined) ??
-    (cdpJsonDistilled?.records && cdpJsonDistilled.records.length > 0 ? cdpJsonDistilled.records : undefined) ??
-    (universalSchemaDoc?.records && universalSchemaDoc.records.length > 0 ? universalSchemaDoc.records : undefined);
+    (docs.cmsTwinDoc?.records && docs.cmsTwinDoc.records.length > 0 ? docs.cmsTwinDoc.records : undefined) ??
+    (docs.ssrHydrated?.records && docs.ssrHydrated.records.length > 0 ? docs.ssrHydrated.records : undefined) ??
+    (docs.cdpJsonDistilled?.records && docs.cdpJsonDistilled.records.length > 0 ? docs.cdpJsonDistilled.records : undefined) ??
+    (docs.universalSchemaDoc?.records && docs.universalSchemaDoc.records.length > 0 ? docs.universalSchemaDoc.records : undefined);
   const effectiveOutMaxCharsRaw =
-    maxChars ?? (originMdCapTruncated && rawCleanMarkdown.length > MAX_HTML_SCAN_CHARS ? MAX_HTML_SCAN_CHARS : undefined);
+    maxChars ?? (page.originMdCapTruncated && rawCleanMarkdown.length > MAX_HTML_SCAN_CHARS ? MAX_HTML_SCAN_CHARS : undefined);
   const effectiveOutMaxChars = computeMarkdownBudgetWithRecords(
     effectiveOutMaxCharsRaw,
     stringFormats,
@@ -2028,7 +717,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         includeImages,
         maxChars: effectiveOutMaxChars,
         baseUrl: page.finalUrl,
-        preserveOriginMarkdown: isOriginMarkdown,
+        preserveOriginMarkdown: page.isOriginMarkdown,
       })
     : effectiveOutMaxChars !== undefined
       ? (() => {
@@ -2049,14 +738,14 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         })()
       : fullShaped;
   markdown = shaped.markdown;
-  if (stringFormats.has('text') && !isOriginMarkdown && !hydratedFromJobPostingJsonLd) {
+  if (stringFormats.has('text') && !page.isOriginMarkdown && !docs.hydratedFromJobPostingJsonLd) {
     const boundedText = boundToSanitizerBudget(textOut);
     textOut = boundedText.text;
     textOutBudgetCut = textOutBudgetCut || boundedText.cut;
   }
   textOut = !stringFormats.has('text')
     ? markdown
-    : sanitizeScrapedTextOut(isOriginMarkdown || hydratedFromJobPostingJsonLd ? markdown : textOut);
+    : sanitizeScrapedTextOut(page.isOriginMarkdown || docs.hydratedFromJobPostingJsonLd ? markdown : textOut);
 
   let llmsPayload: unknown = page.item.llms;
   if (llmsPayload && typeof llmsPayload === 'object') {
@@ -2074,13 +763,13 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         // ignore invalid finalUrl
       }
       recordCompanionMdLinksFromLlmsPayload(llmsPayload, allowedLlmsOrigins, now);
-      if (rawLlmsObj.usedCompanionMd === true && !goCompanionMd) {
+      if (rawLlmsObj.usedCompanionMd === true && !docs.goCompanionMd) {
         llmsPayload = {
           ...rawLlmsObj,
           usedCompanionMd: Boolean(
-            alternateMarkdownBody &&
+            docs.alternateMarkdownBody &&
               typeof rawLlmsObj.companionMdUrl === 'string' &&
-              alternateMarkdownUrl === rawLlmsObj.companionMdUrl,
+              docs.alternateMarkdownUrl === rawLlmsObj.companionMdUrl,
           ),
         };
       }
@@ -2133,8 +822,8 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   const baseHtmlLinks = page.extracted?.links ?? (Array.isArray(page.item.links) ? page.item.links : []);
   const cmsOrHydratedLinks =
-    page.isHtmlBody && (cmsTwinDoc || cpscRecallDoc || ssrHydrated || hydratedFromUniversalSchema) && stringFormats.has('links')
-      ? [...extractMarkdownLinksAndImages(rawCleanMarkdown, page.finalUrl, false).links, ...(cpscRecallDoc?.doc.links ?? [])]
+    page.isHtmlBody && (docs.cmsTwinDoc || docs.cpscRecallDoc || docs.ssrHydrated || docs.hydratedFromUniversalSchema) && stringFormats.has('links')
+      ? [...extractMarkdownLinksAndImages(rawCleanMarkdown, page.finalUrl, false).links, ...(docs.cpscRecallDoc?.doc.links ?? [])]
       : [];
   const resolvedLinks = page.isHtmlBody
     ? cmsOrHydratedLinks.length > 0
@@ -2154,12 +843,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         : (mdAssets?.images ?? page.extracted?.images ?? []);
 
   const rawResolvedTitle =
-    customShopifyDoc?.title ||
-    cmsTwinDoc?.title ||
-    cpscRecallDoc?.doc.title ||
-    ssrHydrated?.title ||
+    docs.customShopifyDoc?.title ||
+    docs.cmsTwinDoc?.title ||
+    docs.cpscRecallDoc?.doc.title ||
+    docs.ssrHydrated?.title ||
     page.extracted?.title ||
-    universalSchemaDoc?.title ||
+    docs.universalSchemaDoc?.title ||
     structuredTextFormatted?.title ||
     fullShaped.frontmatterTitle ||
     mdAssets?.title ||
@@ -2169,12 +858,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       : undefined) ||
     (page.isPdfResponse ? extractPdfTitle(rawCleanMarkdown, page.finalUrl) : undefined);
   const rawResolvedDescription =
-    customShopifyDoc?.description ||
-    cmsTwinDoc?.description ||
-    cpscRecallDoc?.doc.description ||
-    ssrHydrated?.description ||
+    docs.customShopifyDoc?.description ||
+    docs.cmsTwinDoc?.description ||
+    docs.cpscRecallDoc?.doc.description ||
+    docs.ssrHydrated?.description ||
     page.extracted?.description ||
-    universalSchemaDoc?.description ||
+    docs.universalSchemaDoc?.description ||
     (structuredTextFormatted as { description?: string } | null)?.description ||
     fullShaped.frontmatterDescription ||
     mdAssets?.description ||
@@ -2199,8 +888,8 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     status: itemStatusForState,
     isHtml: page.isHtmlBody,
     isPdf: page.isPdfResponse,
-    isOriginMarkdown,
-    isAuthoritativeAdapter,
+    isOriginMarkdown: page.isOriginMarkdown,
+    isAuthoritativeAdapter: docs.isAuthoritativeAdapter,
   });
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
     status: itemStatusForState,
@@ -2215,25 +904,25 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   });
 
   const nonEmptyUniversalRecords =
-    (cmsTwinDoc?.records && cmsTwinDoc.records.length > 0 ? cmsTwinDoc.records : undefined) ??
-    (ssrHydrated?.records && ssrHydrated.records.length > 0 ? ssrHydrated.records : undefined) ??
-    (cdpJsonDistilled?.records && cdpJsonDistilled.records.length > 0 ? cdpJsonDistilled.records : undefined) ??
-    (universalSchemaDoc?.records && universalSchemaDoc.records.length > 0 ? universalSchemaDoc.records : undefined);
+    (docs.cmsTwinDoc?.records && docs.cmsTwinDoc.records.length > 0 ? docs.cmsTwinDoc.records : undefined) ??
+    (docs.ssrHydrated?.records && docs.ssrHydrated.records.length > 0 ? docs.ssrHydrated.records : undefined) ??
+    (docs.cdpJsonDistilled?.records && docs.cdpJsonDistilled.records.length > 0 ? docs.cdpJsonDistilled.records : undefined) ??
+    (docs.universalSchemaDoc?.records && docs.universalSchemaDoc.records.length > 0 ? docs.universalSchemaDoc.records : undefined);
   const universalStructuredOut =
-    cmsTwinDoc?.structured ??
-    ssrHydrated?.structured ??
-    cdpJsonDistilled?.structured ??
-    universalSchemaDoc?.structured;
+    docs.cmsTwinDoc?.structured ??
+    docs.ssrHydrated?.structured ??
+    docs.cdpJsonDistilled?.structured ??
+    docs.universalSchemaDoc?.structured;
 
   // Same precedence as the response's `records` output below: custom-domain Shopify / adapter records first, so
   // `product` and `json` schema fields such as `sku` can be filled from them.
-  const recordsForJson = [customShopifyDoc?.records, page.extracted?.records, nonEmptyUniversalRecords].find(
+  const recordsForJson = [docs.customShopifyDoc?.records, page.extracted?.records, nonEmptyUniversalRecords].find(
     (r): r is NonNullable<typeof r> => Array.isArray(r) && r.length > 0,
   );
   const recordsFromLiveTwin =
     recordsForJson !== undefined &&
-    ((customCommerceLiveTwin && recordsForJson === customShopifyDoc?.records) ||
-      (Boolean(cmsTwinDoc?.records?.length) && recordsForJson === cmsTwinDoc?.records));
+    ((docs.customCommerceLiveTwin && recordsForJson === docs.customShopifyDoc?.records) ||
+      (Boolean(docs.cmsTwinDoc?.records?.length) && recordsForJson === docs.cmsTwinDoc?.records));
 
   let productOut: Record<string, unknown> | null = null;
   if (stringFormats.has('product')) {
@@ -2302,7 +991,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   if (checkPromptInjection) {
     const serializedJobPosting = htmlJobPosting ? JSON.stringify(htmlJobPosting) : '';
-    const serializedCommerceRecords = customShopifyDoc?.records ? JSON.stringify(customShopifyDoc.records) : '';
+    const serializedCommerceRecords = docs.customShopifyDoc?.records ? JSON.stringify(docs.customShopifyDoc.records) : '';
     const serializedExtractedRecords = page.extracted?.records ? JSON.stringify(page.extracted.records) : '';
     const serializedUniversalRecords = nonEmptyUniversalRecords ? JSON.stringify(nonEmptyUniversalRecords) : '';
     const serializedUniversalStructured = universalStructuredOut ? JSON.stringify(universalStructuredOut) : '';
@@ -2313,11 +1002,11 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       resolvedTitle,
       resolvedDescription,
       rawCleanMarkdown,
-      rawJsonLdStringsForPiCheck,
-      rawSchemaOrgPiStrings,
-      cmsTwinDoc?.rawDecodedStringsForPiCheck,
-      ssrHydrated?.rawDecodedStringsForPiCheck,
-      cdpJsonDistilled?.rawDecodedStringsForPiCheck,
+      docs.rawJsonLdStringsForPiCheck,
+      docs.rawSchemaOrgPiStrings,
+      docs.cmsTwinDoc?.rawDecodedStringsForPiCheck,
+      docs.ssrHydrated?.rawDecodedStringsForPiCheck,
+      docs.cdpJsonDistilled?.rawDecodedStringsForPiCheck,
       serializedJobPosting,
       serializedCommerceRecords,
       serializedExtractedRecords,
@@ -2331,7 +1020,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       .join('\n\n');
     const piCheck = detectPromptInjection({
       markdown: mdForInjectionCheck,
-      ...(page.isHtmlBody || isOriginMarkdown ? { rawHtml: page.rawBodyStr } : {}),
+      ...(page.isHtmlBody || page.isOriginMarkdown ? { rawHtml: page.rawBodyStr } : {}),
     });
     if (piCheck.detected) {
       await deleteOptionsScrapeCacheIfNoCache(request, { force: true });
@@ -2398,7 +1087,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
   }
 
   const wantRawBase64Out = rawBase64Explicit || (page.isPdfResponse && pdfParserOpts.skipPdfParsing);
-  const rawBase64Out = precomputedRawBase64 ?? (wantRawBase64Out ? encodeBodyToRawBase64(page.item) : undefined);
+  const rawBase64Out = page.precomputedRawBase64 ?? (wantRawBase64Out ? encodeBodyToRawBase64(page.item) : undefined);
 
   let jsonExtractionModeOut: 'heuristic' | 'llm' | undefined;
   const scrapeWarnings: string[] = [...(page.extracted?.warnings ?? []), ...page.nodeOffloadWarnings];
@@ -2407,7 +1096,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       'rawBase64 was requested but the body was too large to return inline (batch body budget); fetch the stored artifact instead.',
     );
   }
-  if (autoBrowserUnavailable && page.renderedViaOut === undefined && countTextWords(rawCleanMarkdown) < 50) {
+  if (docs.autoBrowserUnavailable && page.renderedViaOut === undefined && countTextWords(rawCleanMarkdown) < 50) {
     scrapeWarnings.push(
       'Page appears to require JavaScript rendering, but no connected worker advertises browser-v1. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration or run a Docker worker with --security-opt seccomp=./deploy/seccomp/chromium-sandbox.json.',
     );
@@ -2555,17 +1244,17 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     }
   } else if (!isPrivateScrape && payload.ephemeral !== true && shaped.truncated && env.ARTIFACTS && rawCleanMarkdown) {
     const usesUpgradedBody = Boolean(
-      alternateMarkdownBody ||
+      docs.alternateMarkdownBody ||
         ocrReportOut ||
         structuredTextFormatted ||
         contentSourceOut ||
         htmlJobPosting ||
-        customShopifyDoc ||
-        cmsTwinDoc ||
-        cpscRecallDoc ||
-        hydratedFromUniversalSchema ||
-        universalSchemaDoc?.headerMarkdown ||
-        cdpJsonDistilled?.markdown,
+        docs.customShopifyDoc ||
+        docs.cmsTwinDoc ||
+        docs.cpscRecallDoc ||
+        docs.hydratedFromUniversalSchema ||
+        docs.universalSchemaDoc?.headerMarkdown ||
+        docs.cdpJsonDistilled?.markdown,
     );
     const computedCleanMdSha = await sha256HexString(rawCleanMarkdown);
     const mdContentSha =
@@ -2628,12 +1317,12 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     !Array.isArray(page.item.frameworkGlobals ?? page.item.globals)
       ? ((page.item.frameworkGlobals ?? page.item.globals) as BrowserFrameworkGlobals)
       : undefined;
-  const finalHeadersForDetect = readItemHeaders();
+  const finalHeadersForDetect = readItemHeaders(page);
   const detectedStack = !page.isPdfResponse
     ? detectSiteFrameworkLinear({
         url: page.finalUrl,
-        body: isOriginMarkdown || page.isHtmlBody ? page.rawBodyStr : '',
-        ...(isOriginMarkdown ? { contentSource: 'origin-markdown' as const } : page.isHtmlBody ? { contentSource: 'html' as const } : {}),
+        body: page.isOriginMarkdown || page.isHtmlBody ? page.rawBodyStr : '',
+        ...(page.isOriginMarkdown ? { contentSource: 'origin-markdown' as const } : page.isHtmlBody ? { contentSource: 'html' as const } : {}),
         ...(finalHeadersForDetect ? { headers: finalHeadersForDetect } : {}),
         ...(itemGlobals ? { globals: itemGlobals } : {}),
       })
@@ -2648,9 +1337,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
 
   const parsedFinalWiki = parseWikipediaArticleUrl(page.finalUrl);
   const extractorIdOut =
-    customCommerceId ??
-    cmsTwinDoc?.extractorId ??
-    cpscRecallDoc?.extractorId ??
+    docs.customCommerceId ??
+    docs.cmsTwinDoc?.extractorId ??
+    docs.cpscRecallDoc?.extractorId ??
     page.extracted?.extractorId ??
     (detectOnlyJsonLdOnly && detectOnlyHit ? detectOnlyHit.adapter : undefined) ??
     (parsedFinalWiki ? 'mediawiki' : undefined);
@@ -2669,7 +1358,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     setActiveSpanAttribute('edgefetch.adapter_id', extractorIdOut, activeTracer ?? undefined);
   }
   const rawAdapterRecords =
-    customShopifyDoc?.records ??
+    docs.customShopifyDoc?.records ??
     page.extracted?.records ??
     nonEmptyUniversalRecords ??
     (stringFormats.has('records') && page.isHtmlBody && page.rawBodyStr ? extractListRecords(page.rawBodyStr, page.finalUrl) : undefined);
@@ -2680,7 +1369,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         ? redactPiiDeep(urlSafeAdapterRecords)
         : urlSafeAdapterRecords
       : undefined;
-  const rawAdapterPagination = customShopifyDoc?.pagination ?? page.extracted?.pagination;
+  const rawAdapterPagination = docs.customShopifyDoc?.pagination ?? page.extracted?.pagination;
   const adapterPaginationOut =
     rawAdapterPagination !== undefined ? (redactPii ? redactPiiDeep(rawAdapterPagination) : rawAdapterPagination) : undefined;
   const safeUniversalStructuredOut =
@@ -2705,31 +1394,31 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     : undefined;
   const safeSummaryOut = summaryOut !== undefined ? (redactPii ? redactPiiText(summaryOut) : summaryOut) : undefined;
   const adapterTotalOut =
-    customShopifyDoc?.total ??
+    docs.customShopifyDoc?.total ??
     page.extracted?.total ??
-    cmsTwinDoc?.total ??
-    ssrHydrated?.total ??
-    cdpJsonDistilled?.total ??
-    universalSchemaDoc?.total;
+    docs.cmsTwinDoc?.total ??
+    docs.ssrHydrated?.total ??
+    docs.cdpJsonDistilled?.total ??
+    docs.universalSchemaDoc?.total;
   const adapterReturnedOut =
-    customShopifyDoc?.returned ??
+    docs.customShopifyDoc?.returned ??
     page.extracted?.returned ??
-    cmsTwinDoc?.returned ??
-    ssrHydrated?.returned ??
-    cdpJsonDistilled?.returned ??
-    universalSchemaDoc?.returned;
+    docs.cmsTwinDoc?.returned ??
+    docs.ssrHydrated?.returned ??
+    docs.cdpJsonDistilled?.returned ??
+    docs.universalSchemaDoc?.returned;
   const adapterTruncatedOut =
-    customShopifyDoc?.truncated ??
+    docs.customShopifyDoc?.truncated ??
     page.extracted?.truncated ??
-    cmsTwinDoc?.truncated ??
-    ssrHydrated?.truncated ??
-    cdpJsonDistilled?.truncated;
+    docs.cmsTwinDoc?.truncated ??
+    docs.ssrHydrated?.truncated ??
+    docs.cdpJsonDistilled?.truncated;
   const adapterNextCursorOut =
-    customShopifyDoc?.nextCursor ??
+    docs.customShopifyDoc?.nextCursor ??
     page.extracted?.nextCursor ??
-    cmsTwinDoc?.nextCursor ??
-    ssrHydrated?.nextCursor ??
-    cdpJsonDistilled?.nextCursor;
+    docs.cmsTwinDoc?.nextCursor ??
+    docs.ssrHydrated?.nextCursor ??
+    docs.cdpJsonDistilled?.nextCursor;
   const adapterRecordsBudgeted = applyRecordsMaxCharsBudget(
     adapterRecordsOut,
     maxChars,
@@ -2739,25 +1428,25 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     adapterTruncatedOut,
     stringFormats.has('records'),
   );
-  const rawResolvedAuthor = customShopifyDoc?.author ?? page.extracted?.author ?? universalSchemaDoc?.author;
+  const rawResolvedAuthor = docs.customShopifyDoc?.author ?? page.extracted?.author ?? docs.universalSchemaDoc?.author;
   const resolvedAuthor = sanitizeScrapedMetadataField(
     rawResolvedAuthor ? (redactPii ? redactPiiText(rawResolvedAuthor) : rawResolvedAuthor) : undefined,
     256,
   );
   const resolvedPublishedTime = sanitizeScrapedTimestampField(
-    customShopifyDoc?.publishedTime ??
-      cmsTwinDoc?.publishedTime ??
-      cpscRecallDoc?.doc.publishedTime ??
+    docs.customShopifyDoc?.publishedTime ??
+      docs.cmsTwinDoc?.publishedTime ??
+      docs.cpscRecallDoc?.doc.publishedTime ??
       page.extracted?.publishedTime ??
       htmlJobPosting?.datePosted ??
-      universalSchemaDoc?.publishedTime,
+      docs.universalSchemaDoc?.publishedTime,
     128,
   );
   const resolvedModifiedTime = sanitizeScrapedTimestampField(
-    cmsTwinDoc?.modifiedTime ?? page.extracted?.modifiedTime ?? universalSchemaDoc?.modifiedTime,
+    docs.cmsTwinDoc?.modifiedTime ?? page.extracted?.modifiedTime ?? docs.universalSchemaDoc?.modifiedTime,
     128,
   );
-  const rawResolvedSiteName = page.extracted?.siteName ?? htmlJobPosting?.hiringOrganization ?? universalSchemaDoc?.siteName;
+  const rawResolvedSiteName = page.extracted?.siteName ?? htmlJobPosting?.hiringOrganization ?? docs.universalSchemaDoc?.siteName;
   const resolvedSiteName = sanitizeScrapedMetadataField(
     rawResolvedSiteName ? (redactPii ? redactPiiText(rawResolvedSiteName) : rawResolvedSiteName) : undefined,
     256,
@@ -2825,7 +1514,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
         ...(resolvedDescription ? { description: resolvedDescription } : {}),
         ...(page.extracted?.language ? { language: page.extracted.language } : {}),
         ...(resolvedFavicon ? { favicon: resolvedFavicon } : {}),
-        canonicalUrl: safeCanonicalUrl ?? page.extracted?.canonicalUrl ?? page.finalUrl,
+        canonicalUrl: docs.safeCanonicalUrl ?? page.extracted?.canonicalUrl ?? page.finalUrl,
         ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
         ...(resolvedWordCount !== undefined ? { wordCount: resolvedWordCount } : {}),
         rendered: resolvedRendered,
@@ -2856,7 +1545,7 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     contentStateCheck.state !== 'login_wall' &&
     contentStateCheck.state !== 'temporarily_unavailable' &&
     (!art?.blobSha256 ||
-      Boolean(customShopifyDoc || cmsTwinDoc || cpscRecallDoc || hydratedFromUniversalSchema || alternateMarkdownBody))
+      Boolean(docs.customShopifyDoc || docs.cmsTwinDoc || docs.cpscRecallDoc || docs.hydratedFromUniversalSchema || docs.alternateMarkdownBody))
   ) {
     try {
       const idx = new D1FtsSearchIndex(env.SEARCH);
@@ -2975,8 +1664,8 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
     url: normalizedUrl,
     finalUrl: page.finalUrl,
     ...(resolvedTitle ? { title: resolvedTitle } : {}),
-    ...(safeCanonicalUrl && safeCanonicalUrl !== page.finalUrl ? { canonicalUrl: safeCanonicalUrl } : {}),
-    ...(crossOriginCanonical ? { crossOriginCanonical: true } : {}),
+    ...(docs.safeCanonicalUrl && docs.safeCanonicalUrl !== page.finalUrl ? { canonicalUrl: docs.safeCanonicalUrl } : {}),
+    ...(docs.crossOriginCanonical ? { crossOriginCanonical: true } : {}),
     ...(redirectAnalysis.redirected ? redirectAnalysis : {}),
     status: page.item.status ?? 200,
     via: viaOut,
@@ -3104,9 +1793,9 @@ async function scrapeSteps(callParams: ScrapeCallParams, tracer: RequestTracer |
       ...(resolvedWordCount !== undefined ? { wordCount: resolvedWordCount } : {}),
       ...(page.extracted?.language ? { language: page.extracted.language } : {}),
       ...(resolvedFavicon ? { favicon: resolvedFavicon } : {}),
-      ...((safeCanonicalUrl ?? page.extracted?.canonicalUrl) ? { canonicalUrl: safeCanonicalUrl ?? page.extracted?.canonicalUrl } : {}),
-      ...(crossOriginCanonical ? { crossOriginCanonical: true } : {}),
-      ...(alternateMarkdownUrl ? { alternateMarkdownUrl } : {}),
+      ...((docs.safeCanonicalUrl ?? page.extracted?.canonicalUrl) ? { canonicalUrl: docs.safeCanonicalUrl ?? page.extracted?.canonicalUrl } : {}),
+      ...(docs.crossOriginCanonical ? { crossOriginCanonical: true } : {}),
+      ...(docs.alternateMarkdownUrl ? { alternateMarkdownUrl: docs.alternateMarkdownUrl } : {}),
       ...(contentSourceOut ? { contentSource: contentSourceOut } : {}),
       ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
       ...(resolvedRendered || typeof page.item.blockedTrackers === 'number'

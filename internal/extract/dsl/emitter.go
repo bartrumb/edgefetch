@@ -100,7 +100,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON, opts, vc)
 	case "html":
 		s1, ok = readHTMLSourceWithEmit(input, spec.Source.HTML, spec.Emit, opts, vc)
-		if ok && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.doc != nil && !vc.hasDoc {
+		if ok && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.doc != nil && !vc.hasDoc && (spec.Source.HTML == nil || !spec.Source.HTML.ReactSuspense) {
 			vc.hasDoc = true
 			vc.doc = s1.htmlCtx.doc
 		}

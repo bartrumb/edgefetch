@@ -682,6 +682,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"genius_lyrics_html", "commerce-social/genius-lyrics", []string{"azlyrics.json", "default.json", "genius-without-state.json", "musixmatch.json", "songmeanings.json"}},
 		{"patreon_public_html", "commerce-social/patreon-public", []string{"default.json", "post-for-members.json", "post.json", "profile-without-page-data.json"}},
 		{"musicbrainz_html", "commerce-social/musicbrainz-coverart", []string{"artist-discography-synthetic.json", "release-tracklist-synthetic.json"}},
+		// DSL v2 batch 55: React streaming slots.
+		{"bosch_help_html", "developer/bosch-ebike-help", []string{"bosch-ebike-help-article.json", "bosch-ebike-help-html.json", "bosch-ebike-help-manuals.json", "bosch-ebike-help-orphan-slots.json", "bosch-ebike-help-suspense.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

@@ -622,6 +622,10 @@ Three options of a `selectAll` field, and one of `emit`. All are off by default.
 - **`collections.*.unnest[].keyField`:** also reads an object of objects; each object is a row with its key.
 - **List sections whose `requireItemVar` is `markdownFormatted`:** keep the paragraphs, lists and quotes of an item below the item.
 
+#### 3.3.22 React streaming slots (batch 55)
+
+- **`source.html.reactSuspense: true`:** before the page is read, each `<div hidden id="S:n">` that a `$RC("B:n","S:n")` call names is put where its `<template id="B:n">` placeholder stands, as `<div id="S:n" data-ef-suspense="1">`. A slot without a placeholder stays where it is, with the same mark. The guards see the page as sent. Not with `cleanPreset`.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

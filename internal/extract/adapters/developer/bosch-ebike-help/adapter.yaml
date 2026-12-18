@@ -292,5 +292,124 @@ htmlRoutes:
   - id: bosch-ebike-help
     match:
       exactSegments: false
-    uses: legacy/bosch_help_html
-    justification: "Rescues streamed React Suspense $RC(\"B:x\",\"S:x\") template slots before FAQ/article DOM extraction."
+    mode: dsl_v2
+    # Help articles. The static page streams its Suspense content late; reactSuspense puts each slot where its
+    # placeholder stands first. The design-system chrome (loading spinner, maintenance note, search header, "Other
+    # contents", "Any questions?", feedback, Back and share cards) is left out of the title and the body, so a shell
+    # with nothing else gives no result instead of landing text.
+    dslV2:
+      guard: { requireVars: [ _facts ] }
+      source:
+        kind: html
+        html:
+          reactSuspense: true
+          selectAll:
+            headings:
+              css: h1
+              maxItems: 1
+              excludeCss: [ '.dodo-service-include__error, .cookie-banner, .dodo-service-include__loading, .dodo-service-include__maintenance', '.app-header, .app-tile-loading, .app-other-contents, .ebds-stage-generic__container, .ebweb-feedback-cta', '.back-button, .product-asset__card-content, .asset-feedback, .ebds-sr-only', 'script, style, noscript, template, svg' ]
+              fields: { text: { cssText: [ ':scope' ] } }
+            modelMarks:
+              css: '[data-models], .ft-metadata-value, .model-badge'
+              maxItems: 20
+              fields: { models: { cssAttr: { selector: ':scope', attr: data-models } }, text: { cssText: [ ':scope' ] } }
+            crumbsFluid: { css: '.ft-breadcrumb a, .ft-breadcrumb span', maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
+            crumbsNav:
+              css: 'nav[aria-label*="breadcrumb" i] a, nav[aria-label*="breadcrumb" i] li, nav[aria-label*="breadcrumb" i] span'
+              maxItems: 24
+              fields: { text: { cssText: [ ':scope' ] } }
+            crumbsList: { css: '.breadcrumb a, .breadcrumb li', maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
+            pdfAnchors:
+              css: 'a[href*=".pdf" i]'
+              maxItems: 300
+              keepEmpty: true
+              fields: { href: { cssAttr: { selector: ':scope', attr: href } } }
+            slots:
+              css: 'div[data-ef-suspense="1"]'
+              maxItems: 16
+              excludeCss: [ 'div[data-ef-suspense="1"] div[data-ef-suspense="1"]' ]
+              fields: { md: { cssHtmlToMd: [ ':scope' ], cssHtmlToMdExclude: [ '.dodo-service-include__error, .cookie-banner, .dodo-service-include__loading, .dodo-service-include__maintenance', '.app-header, .app-tile-loading, .app-other-contents, .ebds-stage-generic__container, .ebweb-feedback-cta', '.back-button, .product-asset__card-content, .asset-feedback, .ebds-sr-only', 'nav, aside, footer, header', 'script, style, noscript, template, svg' ] } }
+      collections:
+        crumbs:
+          arrayPaths: [ crumbsFluid, crumbsNav, crumbsList ]
+          filter: { all: [ { field: text, op: matches, value: '^\s*(?:[/>]|\x{203A})?\s*$', not: true } ] }
+          dedupeBy: { keyPaths: [ text ] }
+      vars:
+        headingText: { paths: [ headings ], each: { paths: [ text ], steps: [ { op: plainField, maxChars: 300 } ] }, limit: 1 }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 300 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 300 } ] }
+        title:
+          coalesceVars: [ headingText, ogTitle, pageTitle ]
+          steps: [ { op: regex, mode: replace, pattern: '\s+[-|] Bosch eBike Systems$', to: '' } ]
+          default: Bosch eBike Systems Help
+        trail: { paths: [ crumbs ], each: { paths: [ text ], steps: [ { op: plainField, maxChars: 160 } ] }, dedupe: {}, limit: 24, join: ' › ' }
+        queryModels: { queryParams: [ models ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        queryModel: { queryParams: [ model ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        modelTexts: { paths: [ modelMarks ], each: { paths: [ models, text ], steps: [ { op: plainField, maxChars: 400 } ] }, limit: 20, join: ',' }
+        models:
+          regexSplit: { template: '{queryModels},{queryModel},{modelTexts}', pattern: '\s*,\s*', limit: 64 }
+          each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 64 } ] }
+          dedupe: {}
+          limit: 20
+          join: ', '
+        # The first of these containers with 20 characters or more of text is the body.
+        inArticle:
+          cssHtmlToMd: [ article ]
+          cssHtmlToMdExclude: [ '.dodo-service-include__error, .cookie-banner, .dodo-service-include__loading, .dodo-service-include__maintenance', '.app-header, .app-tile-loading, .app-other-contents, .ebds-stage-generic__container, .ebweb-feedback-cta', '.back-button, .product-asset__card-content, .asset-feedback, .ebds-sr-only', 'nav, aside, footer, header', 'script, style, noscript, template, svg' ]
+          steps: [ { op: when, when: { op: lenGte, value: '20' } } ]
+          markdownFormatted: true
+        inArticleBody:
+          cssHtmlToMd: [ .article-body ]
+          cssHtmlToMdExclude: [ '.dodo-service-include__error, .cookie-banner, .dodo-service-include__loading, .dodo-service-include__maintenance', '.app-header, .app-tile-loading, .app-other-contents, .ebds-stage-generic__container, .ebweb-feedback-cta', '.back-button, .product-asset__card-content, .asset-feedback, .ebds-sr-only', 'nav, aside, footer, header', 'script, style, noscript, template, svg' ]
+          steps: [ { op: when, when: { op: lenGte, value: '20' } } ]
+          markdownFormatted: true
+        inMain:
+          cssHtmlToMd: [ main ]
+          cssHtmlToMdExclude: [ '.dodo-service-include__error, .cookie-banner, .dodo-service-include__loading, .dodo-service-include__maintenance', '.app-header, .app-tile-loading, .app-other-contents, .ebds-stage-generic__container, .ebweb-feedback-cta', '.back-button, .product-asset__card-content, .asset-feedback, .ebds-sr-only', 'nav, aside, footer, header', 'script, style, noscript, template, svg' ]
+          steps: [ { op: when, when: { op: lenGte, value: '20' } } ]
+          markdownFormatted: true
+        inRoleMain:
+          cssHtmlToMd: [ '[role="main"]' ]
+          cssHtmlToMdExclude: [ '.dodo-service-include__error, .cookie-banner, .dodo-service-include__loading, .dodo-service-include__maintenance', '.app-header, .app-tile-loading, .app-other-contents, .ebds-stage-generic__container, .ebweb-feedback-cta', '.back-button, .product-asset__card-content, .asset-feedback, .ebds-sr-only', 'nav, aside, footer, header', 'script, style, noscript, template, svg' ]
+          steps: [ { op: when, when: { op: lenGte, value: '20' } } ]
+          markdownFormatted: true
+        # A page without such a container: every streamed slot, outermost first.
+        slotText: { paths: [ slots ], each: { paths: [ md ] }, join: "\n\n", markdownFormatted: true }
+        body: { coalesceVars: [ inArticle, inArticleBody, inMain, inRoleMain, slotText ], steps: [ { op: stripLeadingH1 } ], markdownFormatted: true }
+        pdfs:
+          paths: [ pdfAnchors ]
+          each:
+            paths: [ href ]
+            pathTypes: [ string ]
+            steps:
+              - { op: replaceLiteral, from: "'", to: '%27' }
+              - { op: resolveUrl, mode: encode }
+              - { op: regex, pattern: '^https://' }
+              - { op: regex, mode: replace, pattern: '#.*$', to: '' }
+              - { op: regex, pattern: '(?i)^[^?]*\.pdf$|\?.*\.pdf' }
+          limit: 1
+        _facts: { coalesceVars: [ body, pdfs ] }
+      emit:
+        titleTemplate: '{title}'
+        preserveBodyLinksFromVar: body
+        bullets: [ { label: Breadcrumbs, template: '{trail}', whenVar: trail }, { label: Models, template: '{models}', whenVar: models } ]
+        bodyVar: body
+        sections:
+          - heading: PDF Manuals
+            arrayPath: pdfAnchors
+            limit: 40
+            listStyle: bullet
+            dedupeBy: { keyPaths: [ href ] }
+            requireItemVar: url
+            itemVars:
+              url:
+                paths: [ href ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: replaceLiteral, from: "'", to: '%27' }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: regex, pattern: '^https://' }
+                  - { op: regex, mode: replace, pattern: '#.*$', to: '' }
+                  - { op: regex, pattern: '(?i)^[^?]*\.pdf$|\?.*\.pdf' }
+            itemTemplate: '[{url}]({url})'
+            collectLinkVars: [ url ]

@@ -104,6 +104,9 @@ type ExecuteOptions struct {
 	// JSLiteralToJSON backs `jsObjects` `jsLiteral`: it returns the JavaScript object literal at the start of src as
 	// strict JSON. Nil leaves such a locator on the strict JSON reader.
 	JSLiteralToJSON func(src string) (string, bool)
+	// RescueReactSuspense backs `source.html.reactSuspense`: it returns the page with its streamed React Suspense slots
+	// in place. Nil leaves the page as it is.
+	RescueReactSuspense func(rawHTML string) string
 	// ExtractMainDocument backs `source.html.cleanPreset: "html_document"` with full main-content HTML-to-Markdown
 	// extraction (Title, Description, Author, PublishedTime, Markdown, Links). Nil falls back to HTMLToMarkdown.
 	ExtractMainDocument func(rawHTML, baseURL string) *Document
@@ -310,6 +313,12 @@ type HTMLSourceSpec struct {
 	JSObjects map[string]HTMLJSObjectSpec `json:"jsObjects,omitempty"`
 	// NuxtData decodes Nuxt 3 / devalue flat-array `<script id="__NUXT_DATA__">` JSON payloads into dereferenced objects.
 	NuxtData map[string]HTMLNuxtDataSpec `json:"nuxtData,omitempty"`
+	// ReactSuspense (batch 55) reads the page as React 18 would show it after streaming: each `<div hidden id="S:n">`
+	// that a `$RC("B:n","S:n")` call names is put where its `<template id="B:n">` placeholder stands, as
+	// `<div id="S:n" data-ef-suspense="1">`. A slot without a placeholder stays where it is, under the same mark.
+	// Every reader of this source sees the rewritten page; the pre-parse guards and variant probes see the page as
+	// sent. It runs through ExecuteOptions.RescueReactSuspense. Not with cleanPreset.
+	ReactSuspense bool `json:"reactSuspense,omitempty"`
 }
 
 // HTMLNuxtDataSpec decodes a Nuxt 3 / devalue flat-indexed `<script id="__NUXT_DATA__">` JSON payload (`[root, ...]`)

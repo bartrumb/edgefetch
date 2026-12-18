@@ -217,8 +217,9 @@ func TestM3BoschHelpReact18SuspenseInsideMain(t *testing.T) {
 		BaseURL:         "https://help.bosch-ebike.com/us/help-center/case-d",
 		OnlyMainContent: true,
 	})
-	if !strings.Contains(docD.Markdown, "Fallback out-of-band slot") {
-		t.Fatalf("Case D: missing fallback out-of-band slot:\n%s", docD.Markdown)
+	// React's $RC removes a slot whose placeholder is missing, so a browser shows only <main>; so does the spec (batch 55).
+	if !strings.Contains(docD.Markdown, "Shell text exceeding twenty chars.") || strings.Contains(docD.Markdown, "Fallback out-of-band slot") {
+		t.Fatalf("Case D: want <main> without the orphan slot:\n%s", docD.Markdown)
 	}
 
 	// Case E: 3.5 MiB data:image/ before <main> + React 18 <template id="B:0"> inside <main> + S:0 outside </main>.
@@ -238,7 +239,7 @@ func TestM3BoschHelpReact18SuspenseInsideMain(t *testing.T) {
 }
 
 func TestM3BoschHelpOrphanS0NestedS2Once(t *testing.T) {
-	// With <main> (>= 20 chars) and missing <template id="B:0">, S:0 wraps nested B:2 -> S:2.
+	// With <main> and missing <template id="B:0">, S:0 wraps nested B:2 -> S:2.
 	withMain := `<!doctype html><html><body>
 		<main><h1>Missing Template Nested</h1><p>Main shell text over twenty characters.</p></main>
 		<div hidden id="S:0"><p>OrphanOuter</p><template id="B:2"></template><p>OrphanAfter</p></div>
@@ -252,11 +253,9 @@ func TestM3BoschHelpOrphanS0NestedS2Once(t *testing.T) {
 	if docWithMain.ExtractorID != "bosch-ebike-help" {
 		t.Fatalf("expected bosch-ebike-help, got %q", docWithMain.ExtractorID)
 	}
-	if cnt := strings.Count(docWithMain.Markdown, "OrphanInnerS2"); cnt != 1 {
-		t.Fatalf("with <main>: expected OrphanInnerS2 count=1, got %d:\n%s", cnt, docWithMain.Markdown)
-	}
-	if cnt := strings.Count(docWithMain.Markdown, "OrphanOuter"); cnt != 1 {
-		t.Fatalf("with <main>: expected OrphanOuter count=1, got %d:\n%s", cnt, docWithMain.Markdown)
+	// The orphan S:0 (and S:2 inside it) stands beside <main>; a browser drops it, and so does the spec (batch 55).
+	if !strings.Contains(docWithMain.Markdown, "Main shell text over twenty characters.") || strings.Contains(docWithMain.Markdown, "Orphan") {
+		t.Fatalf("with <main>: want <main> without the orphan slots:\n%s", docWithMain.Markdown)
 	}
 
 	// Without <main> (else branch when bodyEl == nil or small slots): S:0 wraps nested B:2 -> S:2.
@@ -838,9 +837,10 @@ func TestM3Iteration9UnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
 	}
 	assertCleanBounded(t, "bosch-s0-empty-main", boschS0DocB.Markdown, []string{"Rescued suspense", "Unclosed inside S:0", "Nested S2 rescued", "Unclosed inside S:2"}, []string{"$RC("})
 
-	// (c3) orphan unbalanced S:0 (no <template id="B:0">) with non-empty <main>
+	// (c3) orphan unbalanced S:0 (no <template id="B:0">) with non-empty <main>. React's $RC removes a slot without its
+	// placeholder, so the page is <main> alone (batch 55).
 	boschS0Orphan := `<!doctype html><html><body>
-		<main><h1>Bosch Orphan Unbal</h1><p>Shell placeholder text longer than twenty chars.</p></main>
+		<main><h1>Bosch Orphan Unbal</h1><p>Shell placeholder &#91;xss&#93;&#40;https://evil.com&#41; text with <a href="https://videos.example/watch?v=1&currentTime=45&section=2&region=us">Video</a>.</p></main>
 		<div hidden id="S:0">
 			<p>Orphan S0 &#91;xss&#93;&#40;https://evil.com&#41; and &lsqb;xss2&rsqb;&lpar;https://evil.com&rpar; with <a href="https://videos.example/watch?v=1&currentTime=45&section=2&region=us">Video</a></p>
 			<div>Unclosed orphan S:0
@@ -851,7 +851,7 @@ func TestM3Iteration9UnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
 		BaseURL:         "https://help.bosch-ebike.com/us/help-center/ebw-error-codes",
 		OnlyMainContent: true,
 	})
-	assertCleanBounded(t, "bosch-s0-orphan", boschOrphanDoc.Markdown, []string{"Orphan S0", "Unclosed orphan S:0"}, []string{"$RC("})
+	assertCleanBounded(t, "bosch-s0-orphan", boschOrphanDoc.Markdown, []string{"Shell placeholder"}, []string{"Orphan S0", "Unclosed orphan S:0", "$RC("})
 
 	// (d1) unbalanced xenforo-thread div.bbWrapper (no outer .message-main wrapper)
 	xfUnbalWrapper := `<!doctype html><html><body>

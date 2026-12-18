@@ -101,6 +101,14 @@ func registerBuiltinHTMLModesBatch51() {
 	})
 }
 
+// registerBuiltinHTMLModesBatch55 registers the Bosch eBike help mode that moved to a dslV2 route in DSL v2 batch 55;
+// called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesBatch55() {
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"bosch_help_html": "bosch-ebike-help",
+	})
+}
+
 // registerBuiltinHTMLModesBatch54 registers the changelog, Reddit, sports and job board modes that moved to dslV2 routes
 // in DSL v2 batch 54; called once by ensureBuiltinHTMLModesRegistered. The other modes of that batch stay in the tables
 // of their own files.

@@ -1,0 +1,15 @@
+{
+  "adapterId": "bosch-ebike-help",
+  "mode": "html",
+  "inputUrl": "https://help.bosch-ebike.com/us/help-center/ebw-error-codes?model=Performance%20Line",
+  "mockPayload": "<!doctype html><html><head><title>Error 503 - Bosch eBike Systems</title></head><body><main><h1>Bosch eBike Help Center</h1><p>Please wait while loading article details...</p><!--$?--><template id=\"B:0\"></template><!--/$--></main><script>$RC=function(b,c){};$RC(\"B:0\",\"S:0\")</script><div hidden id=\"S:0\"><h2>Error Code 503 Troubleshooting</h2><p>Inspect the speed sensor magnet on the rear wheel spoke and the sensor gap.</p><a href=\"https://help.bosch-ebike.com/files/speed-sensor-guide.pdf\">Sensor guide</a></div></body></html>",
+  "expectMarkdownIncludes": [
+    "Error Code 503 Troubleshooting",
+    "rear wheel spoke",
+    "speed-sensor-guide.pdf",
+    "Performance Line"
+  ],
+  "expectTitleIncludes": [
+    "Bosch eBike Help Center"
+  ]
+}

@@ -1718,7 +1718,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter', 'prefixFilter']),
   prefixFilter: new Set(['field', 'param']),
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
-  htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
+  htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData', 'reactSuspense']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs', 'microdata']),
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray', 'requirePaths', 'nextFlight']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral', 'scriptTag', 'attribute']),
@@ -3551,6 +3551,8 @@ function jsonLdGraphReason(js, at) {
 // Mirrors dsl.ValidateHTMLScriptState (P25 `jsonLd`, P26 `jsObjects`): returns a reason string, or ''.
 export function validateHtmlScriptStateV2(hs, scope) {
   if (!hs || typeof hs !== 'object') return '';
+  if (hs.reactSuspense !== undefined && typeof hs.reactSuspense !== 'boolean') return `${scope}.reactSuspense must be a boolean`;
+  if (hs.reactSuspense && hs.cleanPreset) return `${scope}.reactSuspense rewrites the page for the readers of this source, so not with cleanPreset`;
   const L = DSL_V2_SCRIPT_STATE_LIMITS;
   const jsonLd = hs.jsonLd ?? {};
   const jsObjects = hs.jsObjects ?? {};

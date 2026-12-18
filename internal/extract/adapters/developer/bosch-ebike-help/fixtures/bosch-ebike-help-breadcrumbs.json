@@ -1,0 +1,14 @@
+{
+  "adapterId": "bosch-ebike-help",
+  "mode": "html",
+  "inputUrl": "https://help.bosch-ebike.com/en/help-center/apps/range-assistant",
+  "mockPayload": "<!doctype html><html><head><title>Range assistant | Bosch eBike Systems</title><meta property=\"og:title\" content=\"Range assistant | Bosch eBike Systems\"></head><body><ol class=\"breadcrumb\"><li><a href=\"/en\">Help Center</a></li><li>/</li><li><a href=\"/en/apps\">Apps</a></li><li>Range assistant</li></ol><div class=\"article-body\"><p>The range assistant estimates how far you can ride with the battery charge you have left.</p><p>It uses the riding mode, the elevation of the route and your <a href=\"/en/help-center/asset/asf-00412\">rider weight</a>.</p></div></body></html>",
+  "expectMarkdownIncludes": [
+    "Help Center › Apps",
+    "battery charge you have left",
+    "rider weight"
+  ],
+  "expectTitleIncludes": [
+    "Range assistant"
+  ]
+}

@@ -41,7 +41,7 @@ type crawlRun struct {
 	job   *liveJob
 	opts  crawlOptions
 	hdr   http.Header
-	seen  map[string]bool
+	seen  map[string]bool // by crawlKey
 	queue []queuedPage
 	done  int
 }
@@ -60,8 +60,8 @@ func (h *RouteHandler) newCrawlRun(ctx context.Context, job *liveJob, o crawlOpt
 }
 
 func (r *crawlRun) add(u string, depth int) {
-	if !r.seen[u] {
-		r.seen[u] = true
+	if key := crawlKey(r.opts, u); !r.seen[key] {
+		r.seen[key] = true
 		r.queue = append(r.queue, queuedPage{u, depth})
 	}
 }

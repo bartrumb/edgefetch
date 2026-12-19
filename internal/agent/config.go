@@ -281,7 +281,7 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 		}
 		allowedCleartext := u.Scheme == "http" && ((allowLoopbackHTTP && isLoopbackHost(u.Hostname())) || (allowDockerHTTP && isDockerBridgeHost(u.Hostname())))
 		if u.Scheme != "https" && !allowedCleartext {
-			return Config{}, fmt.Errorf("hub_url must use https or wss (cleartext http/ws allowed only on 127.0.0.1/::1 in local tests; got %q)", u.Redacted())
+			return Config{}, fmt.Errorf("hub_url must use https or wss, not %q. Set EDGEFETCH_ALLOW_INSECURE_HUB=1 for a hub on this machine (localhost), or EDGEFETCH_ALLOW_INSECURE_DOCKER_HUB=1 for one on the Docker network", u.Redacted())
 		}
 		seenHubs[norm] = true
 		normalizedHubs = append(normalizedHubs, norm)

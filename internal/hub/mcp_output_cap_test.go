@@ -10,6 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 )
 
 func decodeMCPToolText(t *testing.T, res map[string]any) map[string]any {
@@ -91,6 +92,11 @@ func TestMCPScrapeClampsMaxCharsUnlessAllowLarge(t *testing.T) {
 
 func TestMCPFetchURLCapsInlineBodyUnlessAllowLarge(t *testing.T) {
 	rte := newRouteTestEnv(t, nil)
+	store, err := hubstore.NewStore(t.TempDir(), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rte.handler.deps.StoreText = (&Server{store: store}).storeText
 	body := strings.Repeat("x", 120000)
 	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
 		return crawl.Result{URL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, ContentType: "text/plain", Body: body,
@@ -113,7 +119,7 @@ func TestMCPFetchURLCapsInlineBodyUnlessAllowLarge(t *testing.T) {
 		if got := len(strField(r0["body"])); got > extract.MCPSafeInlineChars {
 			t.Fatalf("%s: inline body %d chars; want <= %d", tool, got, extract.MCPSafeInlineChars)
 		}
-		if r0["nextOffset"] == nil || r0["artifactId"] != strings.Repeat("a", 64) {
+		if id, _ := r0["artifactId"].(string); r0["nextOffset"] == nil || !strings.HasPrefix(id, "set:") {
 			t.Fatalf("%s: capped body must carry nextOffset + artifactId; got %+v", tool, r0)
 		}
 

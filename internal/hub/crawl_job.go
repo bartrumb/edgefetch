@@ -268,12 +268,17 @@ func (h *RouteHandler) crawlLink(o crawlOptions, pageURL, raw string) string {
 	} else {
 		stripTrackingParams(u)
 	}
-	if o.deduplicateSimilarURLs && len(u.Path) > 1 {
-		u.Path, u.RawPath = strings.TrimRight(u.Path, "/"), strings.TrimRight(u.RawPath, "/")
-		if u.Path == "" {
-			u.Path = "/"
-		}
+	return u.String()
+}
+
+// crawlKey is the same for addresses that differ only in a slash at the end of the path. Only the key loses the slash:
+// many servers redirect the address without it, and some do not know it.
+func crawlKey(o crawlOptions, pageURL string) string {
+	u, err := url.Parse(pageURL)
+	if err != nil || !o.deduplicateSimilarURLs {
+		return pageURL
 	}
+	u.Path, u.RawPath = strings.TrimRight(u.Path, "/"), strings.TrimRight(u.RawPath, "/")
 	return u.String()
 }
 

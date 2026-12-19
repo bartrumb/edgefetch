@@ -199,6 +199,8 @@ type RouteDeps struct {
 	StoreScrapeCache        func(ctx context.Context, entry ScrapeCacheEntry) error
 	PersistMarkdownArtifact func(ctx context.Context, markdown, ownerID, visibility string) (artifactID string, err error)
 	ReadArtifactPage        func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error)
+	// StoreText keeps a fetched text as it is and returns its `set:` ID.
+	StoreText func(ctx context.Context, ownerID, contentType, text string) (artifactID string, err error)
 	// OpenArtifactSet opens a large download by the hash in its `set:` ID, under the same access rules.
 	OpenArtifactSet func(ctx context.Context, req ArtifactSliceRequest, sha string) (*hubstore.ArtifactSet, bool)
 	// OpenArtifactText backs search_artifact with the same access rules as ReadArtifactPage.

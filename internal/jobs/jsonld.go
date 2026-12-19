@@ -23,8 +23,10 @@ var (
 	reBoilerplateAI1     = newLazyRegexp(`(?s)\bartificial\s+intelligence\b.{0,140}\b(?:hiring|recruitment|application\s+process|automated\s+employment\s+decision)\b`)
 	reBoilerplateAI2     = newLazyRegexp(`\bautomated\s+employment\s+decision\s+tool\b|\bnyc\s+local\s+law\s+144\b|\bcandidate\s+privacy\s+notice\b`)
 
-	reScriptTagProbe   = newLazyRegexp(`(?i)<script\b`)
-	reScriptOpenAttrs  = newLazyRegexp(`(?i)<script\b([^>]{0,600})>`)
+	reScriptTagProbe  = newLazyRegexp(`(?i)<script\b`)
+	reScriptOpenAttrs = newLazyRegexp(`(?i)<script\b([^>]{0,600})>`)
+	// What a script needs to put text on a page: another file, a request, or new elements.
+	reScriptAddsText   = newLazyRegexp(`(?i)<script\b[^>]*\bsrc\b|\bfetch\b|XMLHttpRequest|WebSocket|EventSource|\bimport\b|createElement|insertAdjacent|document\.write|JSON\.parse`)
 	reScriptTypeAttr   = newLazyRegexp(`(?i)\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`)
 	reMarkdownHeading  = newLazyRegexp(`^#{1,6}\s`)
 	reMarkdownInlineLk = newLazyRegexp(`\[([^\]]*)\]\([^)]+\)`)
@@ -803,6 +805,9 @@ func IsThinScriptedPage(rawHTML, extractedMarkdown string) bool {
 	trimmed := strings.TrimSpace(extractedMarkdown)
 	if countUnicodeWords(trimmed) < 80 {
 		return true
+	}
+	if !reScriptAddsText.MatchString(rawHTML) {
+		return false // a list of links whose scripts only open a menu or the like
 	}
 	rawLines := strings.Split(trimmed, "\n")
 	var lines []string

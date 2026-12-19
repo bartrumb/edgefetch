@@ -66,6 +66,16 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **A node that refuses an unencrypted hub address names the setting that allows it.** The message said that a local
+  address is allowed while it refused one.
+- **A list of links is not opened in a browser when its scripts cannot add any text.** Crawls of such sites, for example
+  sqlite.org, waited for Chrome on every page.
+- **An `agent` run that read nothing fails and says why.** Without a language model, it used to report success and repeat
+  your question as the answer.
+- **Crawls read the address that a site links to.** The slash at the end of an address was removed, so most pages of such a
+  site cost a redirect, and servers that know only the address with the slash answered 404.
+- **Text that `fetch_url` and `fetch_batch` leave out can be read on the self-hosted hub.** Their answers promised an
+  `artifactId` for `read_artifact`, but had none, or one that could not be opened.
 - **Rich text in dataset and changelog pages keeps all of its text.** A `<` in it used to swallow the words up to the next
   tag, nested lists lost their levels, and scripts could leave their code behind.
 - **`edgefetch <url>` says when a page has no text without JavaScript.** It printed nothing and reported success. It now

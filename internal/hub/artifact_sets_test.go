@@ -46,6 +46,56 @@ func getJSON(t *testing.T, method, target string, body io.Reader) (int, map[stri
 	return resp.StatusCode, out
 }
 
+// hubWithOrigin starts a hub whose pages all come from origin. They are fetched by a connected node (via "agent") or by
+// the hub's own crawler.
+func hubWithOrigin(t *testing.T, origin *httptest.Server, via string) (hubURL string) {
+	t.Helper()
+	silent := slog.New(slog.NewTextHandler(io.Discard, nil))
+	newCrawler := func() *crawl.Crawler {
+		c := crawl.NewCrawler(&http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // test origin
+			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, network, origin.Listener.Addr().String())
+			},
+		}, crawl.PublicHTTPS, crawl.DefaultUserAgent, silent)
+		c.Sleep = func(context.Context, time.Duration) error { return nil }
+		return c
+	}
+	fallback := newCrawler()
+	t.Cleanup(func() { _ = fallback.Close() })
+	srv := NewServer(Config{CallerToken: setOwnerTok, AgentToken: setAgentTok, DataDir: t.TempDir(), FallbackCrawler: fallback, Logger: silent})
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv)
+	t.Cleanup(ts.Close)
+	if via == "agent" {
+		cfg, err := agent.LoadConfigFrom("", func(k string) string {
+			return map[string]string{"EDGEFETCH_ALLOW_INSECURE_HUB": "1", "EDGEFETCH_HUB_URL": ts.URL, "EDGEFETCH_AGENT_TOKEN": setAgentTok, "EDGEFETCH_SITE_ID": "node-1"}[k]
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		done, connected := make(chan struct{}), make(chan struct{}, 8)
+		t.Cleanup(func() { cancel(); <-done })
+		go func() {
+			defer close(done)
+			_ = agent.RunAll(ctx, cfg, newCrawler(), crawl.PublicHTTPS, http.DefaultTransport, silent, agent.RuntimeOpts{OnConnected: func() { connected <- struct{}{} }})
+		}()
+		select {
+		case <-connected:
+		case <-time.After(20 * time.Second):
+			t.Fatal("agent did not connect")
+		}
+		// The node sees the open socket a moment before the hub lists it.
+		for deadline := time.Now().Add(20 * time.Second); !srv.hasConnectedCandidate("node-1", false); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("hub did not register the agent")
+			}
+		}
+	}
+	return ts.URL
+}
+
 // One file over the byte cap goes origin -> crawler -> hub disk, then reads and searches back whole, whether a
 // connected node or the hub's own crawler fetched it.
 func TestLargeDownloadIsStoredReadAndSearched(t *testing.T) {
@@ -63,54 +113,10 @@ func TestLargeDownloadIsStoredReadAndSearched(t *testing.T) {
 		_, _ = io.WriteString(w, data)
 	}))
 	defer origin.Close()
-	silent := slog.New(slog.NewTextHandler(io.Discard, nil))
-	newCrawler := func() *crawl.Crawler {
-		c := crawl.NewCrawler(&http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // test origin
-			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-				return (&net.Dialer{}).DialContext(ctx, network, origin.Listener.Addr().String())
-			},
-		}, crawl.PublicHTTPS, crawl.DefaultUserAgent, silent)
-		c.Sleep = func(context.Context, time.Duration) error { return nil }
-		return c
-	}
-
 	for _, via := range []string{"agent", "container"} {
 		t.Run(via, func(t *testing.T) {
-			fallback := newCrawler()
-			defer fallback.Close()
-			srv := NewServer(Config{CallerToken: setOwnerTok, AgentToken: setAgentTok, DataDir: t.TempDir(), FallbackCrawler: fallback, Logger: silent})
-			defer func() { _ = srv.Close() }()
-			ts := httptest.NewServer(srv)
-			defer ts.Close()
-			if via == "agent" {
-				cfg, err := agent.LoadConfigFrom("", func(k string) string {
-					return map[string]string{"EDGEFETCH_ALLOW_INSECURE_HUB": "1", "EDGEFETCH_HUB_URL": ts.URL, "EDGEFETCH_AGENT_TOKEN": setAgentTok, "EDGEFETCH_SITE_ID": "node-1"}[k]
-				})
-				if err != nil {
-					t.Fatal(err)
-				}
-				ctx, cancel := context.WithCancel(context.Background())
-				done, connected := make(chan struct{}), make(chan struct{}, 8)
-				defer func() { cancel(); <-done }()
-				go func() {
-					defer close(done)
-					_ = agent.RunAll(ctx, cfg, newCrawler(), crawl.PublicHTTPS, http.DefaultTransport, silent, agent.RuntimeOpts{OnConnected: func() { connected <- struct{}{} }})
-				}()
-				select {
-				case <-connected:
-				case <-time.After(20 * time.Second):
-					t.Fatal("agent did not connect")
-				}
-				// The node sees the open socket a moment before the hub lists it.
-				for deadline := time.Now().Add(20 * time.Second); !srv.hasConnectedCandidate("node-1", false); time.Sleep(5 * time.Millisecond) {
-					if time.Now().After(deadline) {
-						t.Fatal("hub did not register the agent")
-					}
-				}
-			}
-
-			st, out := getJSON(t, http.MethodPost, ts.URL+"/fetch?target="+via, strings.NewReader(
+			hubURL := hubWithOrigin(t, origin, via)
+			st, out := getJSON(t, http.MethodPost, hubURL+"/fetch?target="+via, strings.NewReader(
 				`{"maxSeconds":60,"options":{"includeBody":true,"pauseMs":1,"maxBytes":65536},"requests":[{"id":"r1","url":"https://data.example.com/rows.ndjson","kind":"page"}]}`))
 			results, _ := out["results"].([]any)
 			if st != 200 || len(results) != 1 {
@@ -127,7 +133,7 @@ func TestLargeDownloadIsStoredReadAndSearched(t *testing.T) {
 			// Paging gives back every byte. Odd limits put page ends inside characters and across blocks.
 			var got strings.Builder
 			for off := 0; ; {
-				st, pg := getJSON(t, http.MethodGet, ts.URL+"/v1/artifacts/"+url.PathEscape(id)+"?limit=262143&offset="+strconv.Itoa(off), nil)
+				st, pg := getJSON(t, http.MethodGet, hubURL+"/v1/artifacts/"+url.PathEscape(id)+"?limit=262143&offset="+strconv.Itoa(off), nil)
 				if st != 200 || pg["format"] != "raw" || pg["totalChars"] != float64(len(data)) || pg["offset"] != float64(off) {
 					t.Fatalf("page at %d: %d %.300v", off, st, pg)
 				}
@@ -141,12 +147,12 @@ func TestLargeDownloadIsStoredReadAndSearched(t *testing.T) {
 				t.Fatal("pages do not add up to the download")
 			}
 
-			st, res1 := getJSON(t, http.MethodGet, ts.URL+"/v1/artifacts/"+id+"/search?"+url.Values{"filter": {"id~^22999[89]$"}}.Encode(), nil)
+			st, res1 := getJSON(t, http.MethodGet, hubURL+"/v1/artifacts/"+id+"/search?"+url.Values{"filter": {"id~^22999[89]$"}}.Encode(), nil)
 			if m, _ := res1["matches"].([]any); st != 200 || len(m) != 2 || res1["totalMatchesComplete"] != true {
 				t.Fatalf("filter: %d %.400v", st, res1)
 			}
 			want := strings.Index(data, "Größe 120000 ")
-			st, res2 := getJSON(t, http.MethodGet, ts.URL+"/v1/artifacts/"+id+"/search?"+url.Values{"text": {"Größe 120000 "}}.Encode(), nil)
+			st, res2 := getJSON(t, http.MethodGet, hubURL+"/v1/artifacts/"+id+"/search?"+url.Values{"text": {"Größe 120000 "}}.Encode(), nil)
 			m, _ := res2["matches"].([]any)
 			if st != 200 || len(m) != 1 || m[0].(map[string]any)["offset"] != float64(want) || m[0].(map[string]any)["line"] != 120001.0 {
 				t.Fatalf("text at %d: %d %.400v", want, st, res2)

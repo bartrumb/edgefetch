@@ -45,7 +45,7 @@ func (h *RouteHandler) fetchPagesForMCP(
 	if err != nil {
 		return formatMCPToolPayload(map[string]any{"ok": false, "status": status, "error": err.Error()}, true), err.Error()
 	}
-	reply, failed := fetchAnswer(plan, rep, status)
+	reply, failed := fetchAnswer(plan, rep, status, h.storeHiddenText(ctx, owner, plan, rep.Results))
 	reply["via"] = via
 	if host := crawl.RobotsBypassHostFromTrace(rep.Trace); host != "" {
 		span.SetAttribute("edgefetch.robots.bypassed", true)
@@ -64,8 +64,25 @@ func fetchCallFor(plan fetchtool.Plan) crawl.FetchCall {
 	return call
 }
 
-// fetchAnswer is the reply of a node as the client reads it.
-func fetchAnswer(plan fetchtool.Plan, rep crawl.FetchReply, status int) (answer map[string]any, failed bool) {
+// storeHiddenText stores each text that the reply leaves out or cuts, so that the client can page through it. It returns
+// the artifact IDs, by the index of the result.
+func (h *RouteHandler) storeHiddenText(ctx context.Context, owner string, plan fetchtool.Plan, results []crawl.Result) map[int]string {
+	ids := map[int]string{}
+	for i, r := range results {
+		shown := plan.IncludeBody && len(r.Body) <= plan.InlineChars
+		if h.deps.StoreText == nil || shown || r.Body == "" || r.BodyEncoding == "base64" || r.Truncated ||
+			r.Outcome != classify.OutcomeOK || r.ArtifactSet != nil {
+			continue
+		}
+		if id, err := h.deps.StoreText(ctx, owner, r.ContentType, r.Body); err == nil {
+			ids[i] = id
+		}
+	}
+	return ids
+}
+
+// fetchAnswer is the reply of a node as the client reads it. stored holds the IDs from storeHiddenText.
+func fetchAnswer(plan fetchtool.Plan, rep crawl.FetchReply, status int, stored map[int]string) (answer map[string]any, failed bool) {
 	views := make([]fetchtool.Result, len(rep.Results))
 	results := make([]map[string]any, len(rep.Results))
 	for i, r := range rep.Results {
@@ -77,6 +94,7 @@ func fetchAnswer(plan fetchtool.Plan, rep crawl.FetchReply, status int) (answer 
 			results[i]["body"] = body
 		}
 		views[i].BodyLength = len(body)
+		views[i].Artifact.BlobSHA256 = stored[i] // read_artifact does not open the upload of a node
 		if r.ArtifactSet != nil {
 			views[i].ArtifactSet.Chars = r.ArtifactSet.Bytes // offsets of this hub count bytes
 		}

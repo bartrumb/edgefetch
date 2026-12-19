@@ -1937,10 +1937,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
   // 6) Zero-key deterministic research mode WITH schema (sources + summary) & tracer & empty urls fallback
   const origFetch = globalThis.fetch;
   globalThis.fetch = (async () =>
-    new Response(
-      JSON.stringify({ results: [{ url: 'https://pypi.org/pypi/fastapi/json', title: 'FastAPI', content: 'FastAPI framework' }] }),
-      { status: 200, headers: { 'content-type': 'application/json' } },
-    )) as unknown as typeof fetch;
+    Response.json({ results: [{ url: 'https://docs.example.com/sample', title: 'Sample', content: 'A sample page' }] })) as unknown as typeof fetch;
   let zeroKeyWithSchema: Awaited<ReturnType<typeof startOrExecuteAgentCall>>;
   try {
     zeroKeyWithSchema = await startOrExecuteAgentCall({
@@ -1960,6 +1957,9 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
   const zkBody = bodyOf(zeroKeyWithSchema);
   assert.equal(zkBody.status, 'completed');
   assert.equal(zkBody.llmUsed, false);
+  const zkData = zkBody.data as { summary: string; sources: string[] };
+  assert.match(zkData.summary, /EdgeFetch content for test/);
+  assert.deepEqual(zkData.sources, ['https://docs.example.com/sample']);
 
   // 7) LLM HTTP failure & unhandled exception catch span + failure webhook
   const failedEvents: string[] = [];
@@ -2344,7 +2344,9 @@ test('agent: rare paths', async () => {
           });
         }) as unknown as typeof fetch,
       });
-      assert.equal(errToolsRun2.status, 200);
+      // Every tool failed and the budget is spent: there is nothing to answer from.
+      assert.equal(errToolsRun2.status, 502);
+      assert.match(errToolsRun2.kind === 'json' ? String((errToolsRun2.body as { error?: unknown }).error) : '', /^no_answer:/);
 
       // Zero-key mode with schema (summary + sources) + non-Error string throw + SSE stream early cancel + cancelAgentRun on completed run
       const zeroKeySchemaRun = await startOrExecuteAgentCall({
@@ -2358,6 +2360,7 @@ test('agent: rare paths', async () => {
         tracer,
       });
       assert.equal(zeroKeySchemaRun.status, 200);
+      assert.match(JSON.stringify(zeroKeySchemaRun), /Content body for agent test/);
       if (zeroKeySchemaRun.kind === 'json') {
         const compId = String(zeroKeySchemaRun.body.id);
         // Cancel an already-completed run (existing.status !== 'queued' && 'processing')

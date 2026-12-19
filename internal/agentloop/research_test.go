@@ -329,12 +329,30 @@ func TestResearchWithoutAModel(t *testing.T) {
 		t.Fatalf("%+v", rec)
 	}
 
-	// Every page is refused: the run says what it has, and does not search instead of the URLs it was given.
+	data, _ := rec.Data.(map[string]any)
+	if answer, _ := data["answer"].(string); strings.Contains(answer, "self-hosted pricing") || !strings.Contains(answer, "$0 per month") {
+		t.Fatalf("the answer must come from the pages, not from the prompt: %q", answer)
+	}
+
+	// Every page is refused: the run fails, and does not search instead of the URLs it was given.
 	h, rec = research(t, scriptedHost{answer: func(ResearchCall) ResearchReply {
 		return ResearchReply{Status: 403, Body: map[string]any{"ok": false, "error": "blocked"}}
 	}}, ResearchInput{AgentID: "agt_1", Prompt: "pricing", SeedURLs: []string{"https://example.com/"}})
 	if len(h.rounds) != 1 || len(rec.Sources) != 0 {
 		t.Fatalf("rounds=%+v sources=%+v", h.rounds, rec.Sources)
+	}
+	if rec.Status != StatusFailed || !strings.HasPrefix(rec.Error, "nothing_read:") || rec.HasData || rec.Markdown != "" {
+		t.Fatalf("a run that read nothing has an answer: %+v", rec)
+	}
+
+	// No search provider and no URLs: there is nothing to answer from, with a schema or without one.
+	for _, schema := range []map[string]any{nil, {"type": "object", "properties": map[string]any{"title": map[string]any{"type": "string"}}}} {
+		_, rec = research(t, scriptedHost{answer: func(ResearchCall) ResearchReply {
+			return ResearchReply{Status: 503, Body: map[string]any{"ok": false, "error": "search_backend_unavailable"}}
+		}}, ResearchInput{AgentID: "agt_1", Prompt: "what is sqlite", Schema: schema})
+		if rec.Status != StatusFailed || !strings.HasPrefix(rec.Error, "nothing_read:") || rec.HasData {
+			t.Fatalf("schema %v: %+v", schema, rec)
+		}
 	}
 }
 
@@ -427,6 +445,10 @@ func TestResearchFailures(t *testing.T) {
 	_, rec := research(t, scriptedHost{turns: []LLMChatCompletionResult{{Error: "http_401: bad key"}}}, withModel(ResearchInput{}))
 	if rec.Status != StatusFailed || rec.Error != "http_401: bad key" {
 		t.Fatalf("%+v", rec)
+	}
+	_, rec = research(t, scriptedHost{turns: []LLMChatCompletionResult{says("  ")}}, withModel(ResearchInput{}))
+	if rec.Status != StatusFailed || !strings.HasPrefix(rec.Error, "no_answer:") {
+		t.Fatalf("an empty reply of the model: %+v", rec)
 	}
 	state, _, _ := StartResearch(withModel(ResearchInput{}))
 	if act := state.Step(ResearchEvent{NowMs: 5, Error: "storage is down"}); !act.Done || state.Record.Error != "storage is down" {

@@ -17,6 +17,8 @@ func (r *Research) startSynthesis() ResearchAction {
 // synthesize turns what was read into the answer, with at most two more turns of the model.
 func (r *Research) synthesize() ResearchAction {
 	switch {
+	case len(r.Evidence) == 0 && strings.TrimSpace(r.Answer) == "":
+		return r.fail(r.nothingFound())
 	case r.In.LLM == nil:
 		r.answerWithoutModel()
 		return r.complete()
@@ -30,6 +32,17 @@ func (r *Research) synthesize() ResearchAction {
 		return r.action
 	default:
 		return r.summarize()
+	}
+}
+
+func (r *Research) nothingFound() string {
+	switch {
+	case r.In.LLM != nil:
+		return "no_answer: the model gave no answer, and nothing could be read"
+	case len(r.In.SeedURLs) > 0:
+		return "nothing_read: none of the URLs could be read"
+	default:
+		return "nothing_read: the web search found no page that could be read. Without a language model, a run needs URLs or a search provider"
 	}
 }
 
@@ -126,7 +139,7 @@ func (r *Research) evidenceToSummarize() string {
 
 func (r *Research) afterSummary(res LLMChatCompletionResult) ResearchAction {
 	if r.Answer = acceptedAnswer(res); r.Answer == "" {
-		r.Answer = BuildDeterministicSummary(r.evidenceToSummarize(), sliceRunesMax(r.In.Prompt, 120))
+		r.Answer = BuildDeterministicSummary(r.evidenceToSummarize(), "")
 	}
 	return r.completeText()
 }
@@ -140,11 +153,11 @@ func (r *Research) completeText() ResearchAction {
 // answerWithoutModel answers with the text that was read, and fills a schema from the structure of the pages.
 func (r *Research) answerWithoutModel() {
 	text := formatEvidenceDeterministic(r.Evidence)
-	title := sliceRunesMax(r.In.Prompt, 100)
+	summary := BuildDeterministicSummary(text, "")
 	r.Record.Markdown = text
 	if r.In.Schema == nil {
 		r.Record.Data, r.Record.HasData = map[string]any{
-			"answer": BuildDeterministicSummary(text, title), "markdown": text, "sources": r.Record.Sources,
+			"answer": summary, "markdown": text, "sources": r.Record.Sources,
 		}, true
 		return
 	}
@@ -158,12 +171,8 @@ func (r *Research) answerWithoutModel() {
 			titles = append(titles, e.Title)
 		}
 	}
-	docTitle := strings.Join(titles, " | ")
-	if docTitle == "" {
-		docTitle = title
-	}
 	data, _, _ := extract.ExtractStructuredJSONFromPageWithDiagnostics("", extract.ExtractedDocumentFull{
-		Markdown: text, Text: text, Title: docTitle, Links: links, Images: []extract.ImageInfo{}, Branding: extract.BrandingProfile{Title: title},
+		Markdown: text, Text: text, Title: strings.Join(titles, " | "), Links: links, Images: []extract.ImageInfo{},
 	}, r.In.Schema, "")
 	if data == nil {
 		data = map[string]any{}
@@ -179,10 +188,8 @@ func (r *Research) answerWithoutModel() {
 	if _, want := props["sources"]; want && isEmptyList(data["sources"]) {
 		data["sources"] = links
 	}
-	if _, want := props["summary"]; want && text != "" {
-		if s := BuildDeterministicSummary(text, title); s != "" {
-			data["summary"] = s
-		}
+	if _, want := props["summary"]; want && summary != "" {
+		data["summary"] = summary
 	}
 	r.setSchemaData(data)
 }

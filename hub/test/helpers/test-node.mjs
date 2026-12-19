@@ -9,6 +9,8 @@ import { createServer } from 'node:http';
 /** Describes a request or response. Sent and received by `testNetwork` in the Go file. */
 const MESSAGE_HEADER = 'x-test-message';
 
+// A test that replaces `fetch` must not cut off its node.
+const realFetch = globalThis.fetch;
 const connections = new Map();
 let networkUrl;
 
@@ -80,7 +82,7 @@ export function connectTestNode(to) {
     const node = process.env.EDGEFETCH_TEST_NODE_URL;
     if (!node) throw new Error('EDGEFETCH_TEST_NODE_URL is not set: run the tests with `npm test`');
     networkUrl ??= startNetwork();
-    const res = await fetch(node, {
+    const res = await realFetch(node, {
       method: 'POST',
       body: JSON.stringify({ key, network: `${await networkUrl}/${key}`, userAgent: to.userAgent, waits: to.waits, ...job }),
     });

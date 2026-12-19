@@ -65,10 +65,6 @@ type ArtifactSlicePage struct {
 	Offset        int    `json:"offset"`
 	Truncated     bool   `json:"truncated"`
 	NextOffset    *int   `json:"nextOffset,omitempty"`
-	// LimitClamped is set by the MCP read_artifact tool when the requested limit was lowered to
-	// extract.MCPSafeInlineChars because the caller did not pass allowLarge:true.
-	LimitClamped bool   `json:"limitClamped,omitempty"`
-	Hint         string `json:"hint,omitempty"`
 }
 
 // ArtifactDocument is a whole artifact opened for one caller. Slice returns the bytes [start, end) as read_artifact
@@ -265,6 +261,7 @@ type RouteHandler struct {
 
 	salaries *hubstore.SalaryLog
 	jobs     *backgroundJobs
+	agents   agentRuns
 
 	jobPages  *jobs.PageCache
 	jobBoards *jobs.MemoryBoardStore

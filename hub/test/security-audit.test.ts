@@ -48,10 +48,10 @@ import {
 import { executeCatalogCall, getCatalogRecords } from '../src/catalog.ts';
 import { verifyStoredArtifact } from '../src/ingest.ts';
 
-import { buildDeterministicSummary, completeLlmTurn, redactLlmConfigForLog, resolveLlmConfig } from '../src/llm.ts';
+import { completeLlmTurn, resolveLlmConfig } from '../src/llm.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import type { McpServerDeps } from '../src/mcp-call.ts';
-import { callTool } from '../src/mcp-tools.ts';
+import { runTool } from '../src/mcp-tools.ts';
 import {
   ADMIN_COOKIE_NAME,
   authorizeMcpRequest,
@@ -91,7 +91,7 @@ import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
 import { r2ArtifactKey } from '../src/storage.ts';
 import { classifyWafAndChallenge } from '../src/waf.ts';
-import { assertFastAsync, assertFastSync } from './perf-budget.ts';
+import { assertFastAsync } from './perf-budget.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { createMemoryAffinityStore, createMemoryCallerKeyMethods, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createTestHubEngine, sqlStorage } from './support/stores.ts';
 
@@ -671,20 +671,6 @@ test('the bot page says that Content-Signal is honoured', async () => {
   assert.equal(botJson.policies.contentSignals, 'honored (ai-input)');
 });
 
-test('a summary of hostile Markdown takes linear time', () => {
-  // 1. `buildDeterministicSummary` on `'['.repeat(100_000)` and `'[a]('.repeat(80_000)` MUST remain strictly linear!
-  buildDeterministicSummary('# Warmup\n\nSimple warmup paragraph with more than forty five characters for JIT.'); // JIT warm-up
-  const sumBrackets = assertFastSync("buildDeterministicSummary('['.repeat(100_000))", 100, () =>
-    buildDeterministicSummary('['.repeat(100_000), 'Adversarial Doc'),
-  );
-  assert.ok(typeof sumBrackets === 'string');
-
-  const sumHalfLinks = assertFastSync("buildDeterministicSummary('[a]('.repeat(80_000))", 100, () =>
-    buildDeterministicSummary('[a]('.repeat(80_000), 'Half Links'),
-  );
-  assert.ok(typeof sumHalfLinks === 'string');
-});
-
 test('an unreachable robots.txt, repeated 429, content kinds and safe headers', async () => {
 
   let mcpFetchSeenAccept = '';
@@ -1062,16 +1048,6 @@ test('forged markers, hostile hosts, and cleaning after conversion', async () =>
   } finally {
     r5Coord.close();
   }
-
-  // `llm.ts`: `redactLlmConfigForLog` strips query string (`?key=...`) and hash fragments from `baseUrl`
-  const redactedLlm = redactLlmConfigForLog({
-    provider: 'gemini',
-    baseUrl: 'https://user:pw@generativelanguage.googleapis.com/v1beta/openai?key=AIzaSecretKey123#frag',
-    apiKey: 'AIzaSecretKey123',
-    model: 'gemini-2.5-flash',
-    isOfflineLocal: false,
-  });
-  assert.equal(redactedLlm?.baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
 });
 
 test('what is sent to the collector holds no secret, query string or session id', async () => {
@@ -2783,7 +2759,7 @@ test('search without crawl:fetch never reads a site the caller chose', async () 
     return { status: 200, body: {} };
   };
   const deps = { executeSearch } as unknown as McpServerDeps;
-  await callTool({ name: 'search', args: { query: 'x' }, scopes: ['crawl:read'], principal: 'p', userId: 'owner', deps });
+  await runTool({ name: 'search', args: { query: 'x' }, scopes: ['crawl:read'], principal: 'p', userId: 'owner', deps });
   assert.deepEqual(given, ['crawl:read']);
 });
 

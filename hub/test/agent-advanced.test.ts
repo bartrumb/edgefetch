@@ -20,11 +20,8 @@ import { diffOf, executeCatalogCall, getCatalogRecords, getCatalogStatus } from 
 import { handleCompatRoutes } from '../src/compat';
 
 import {
-  buildDeterministicSummary,
   completeLlmTurn,
   extractJsonWithOptionalLlm,
-  parseLooseJsonObject,
-  redactLlmConfigForLog,
   resolveLlmConfig,
   summarizeMarkdownWithOptionalLlm,
 } from '../src/llm';
@@ -36,7 +33,6 @@ import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
 import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer } from '../src/otel';
 import type { OtlpSpanInput } from '../src/otlp-export';
-import { buildCanonicalMcpToolSchemas, findUnknownToolArguments, unknownToolArgumentsWarning } from '../src/mcp-tools';
 import { handleMcpRequest } from '../src/mcp';
 import { type McpServerDeps } from '../src/mcp-call';
 import { type AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
@@ -131,9 +127,7 @@ test('language models: local and online providers work, a request cannot set the
   });
   assert.equal(orCfg.ok, true);
   if (orCfg.ok) {
-    const safeLog = redactLlmConfigForLog(orCfg.config);
-    assert.equal(safeLog?.hasApiKey, true);
-    assert.equal('apiKey' in (safeLog ?? {}), false);
+    assert.ok(orCfg.config?.apiKey);
   }
 
   // 4. Quantized local Ollama `<tool_call>` fallback parser in `completeLlmTurn`
@@ -688,7 +682,7 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
     assert.equal(cfgRes.ok, true);
     const cfg = cfgRes.ok ? cfgRes.config : null;
     assert.ok(cfg);
-    assert.equal(redactLlmConfigForLog(cfg)?.hasApiKey, true);
+    assert.equal(cfg.apiKey, 'sk-secret-key-9999');
     const mockLlmFetch: typeof fetch = async () => {
       if (provider === 'anthropic') {
         return Response.json({ content: [{ type: 'text', text: '```json\n{"name":"Widget","count":2}\n```' }], usage: { input_tokens: 10, output_tokens: 5 } });
@@ -716,8 +710,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
     });
     assert.ok(extRes.data);
   }
-  assert.ok(buildDeterministicSummary('## Heading\nFirst sentence here. Second sentence follows. Third sentence ends.', 'Doc').includes('First sentence'));
-  assert.equal(parseLooseJsonObject('prefix {"a":1,"b":"ok"} trailing')?.a, 1);
   assert.equal(computeMarkdownChanges('line1\nline2', 'line1\nline2\nline3').status, 'changed');
   assert.equal(computeMarkdownChanges(null, 'new').status, 'new');
 
@@ -1165,7 +1157,6 @@ test('language models: base URLs, key isolation, provider errors, redirects, too
     requestLlm: { provider: 'openai', baseUrl: 'https://proxy.example.com/v1' },
   });
   assert.equal(customHostCfg.ok && customHostCfg.config?.apiKey, undefined);
-  assert.equal(redactLlmConfigForLog(null), undefined);
 
   // Provider inference from EDGEFETCH_LLM_BASE_URL & env keys
   for (const [envObj, expected] of [
@@ -2484,29 +2475,6 @@ test('language models: rare paths', async () => {
   });
   assert.equal(localOverride.ok && localOverride.config?.isOfflineLocal, true);
 
-  // redactLlmConfigForLog fallback catch on invalid URL
-  const redactedBad = redactLlmConfigForLog({
-    provider: 'openai',
-    baseUrl: 'https://user:pass@[invalid/v1?secret=1',
-    model: 'gpt-4o-mini',
-    isOfflineLocal: false,
-  });
-  assert.ok(String(redactedBad?.baseUrl ?? '').startsWith('https://[invalid'));
-
-  // 2) parseLooseJsonObject + stripThinkBlocksLinear + buildDeterministicSummary edge cases
-  assert.equal(parseLooseJsonObject('<think>unclosed'), null);
-  assert.equal(parseLooseJsonObject('<think>thought</think>   '), null);
-  assert.equal(parseLooseJsonObject('```\n{"a":1}\n```')?.a, 1);
-  assert.equal(parseLooseJsonObject('```\n[1,2]\n```'), null);
-  assert.equal(buildDeterministicSummary('   ', 'Fallback Title'), 'Fallback Title.');
-  assert.equal(
-    buildDeterministicSummary(
-      '~~~ts\nunclosed fence\n# Title\n# Title\n# S1\n# S2\n# S3\n# S4\n# S5\n# S6\n- Bullet one that is long enough to keep\n- Bullet two that is long enough to keep\n- Bullet three that is long enough to keep\n- Bullet four that is long enough to keep\n- Bullet five ignored\n| col | val |\n![img](https://example.com/a.png)\nThis is a sufficiently long paragraph with more than forty five characters for summary extraction.',
-      'Title',
-    ).length > 0,
-    true,
-  );
-
   // 3) completeLlmTurn across Workers AI, Anthropic, Gemini, OpenAI (including fallback root object tool calls & tool_calls array with object args)
   const tracer = RequestTracer.fromRequest(new Request('https://hub.example/v1/llm'));
   const tools = [{ name: 'scrape_url', description: 'Scrape', parameters: { type: 'object', properties: { url: { type: 'string' } } } }];
@@ -3783,19 +3751,6 @@ test('dispatch reports waiting for the host and waiting for a node separately', 
 });
 
 test('tools/call warns about unknown arguments and suggests the closest name', async () => {
-  const schemas = new Map(buildCanonicalMcpToolSchemas().map((t) => [t.name, t.inputSchema]));
-  assert.deepEqual(findUnknownToolArguments(schemas.get('jobs'), { companies: ['stripe'], query: 'x' }), [
-    { name: 'companies', suggestion: 'company' },
-  ]);
-  assert.deepEqual(findUnknownToolArguments(schemas.get('read_artifact'), { artifactId: 'a', limit: 5, Offset: 1 }), [
-    { name: 'Offset', suggestion: 'offset' },
-  ]);
-  assert.deepEqual(findUnknownToolArguments(schemas.get('read_artifact'), { zzzzzzzz: 1 }), [{ name: 'zzzzzzzz' }]);
-  assert.deepEqual(findUnknownToolArguments(schemas.get('jobs'), { company: 'stripe' }), []);
-  assert.deepEqual(findUnknownToolArguments(undefined, { anything: 1 }), []);
-  assert.deepEqual(findUnknownToolArguments({ type: 'object', properties: {}, additionalProperties: true }, { anything: 1 }), []);
-  assert.match(unknownToolArgumentsWarning('jobs', [{ name: 'companies', suggestion: 'company' }]), /ignored unknown argument "companies" \(did you mean "company"\?\)/);
-
   const deps: McpServerDeps = {
     serverName: 'edgefetch',
     serverVersion: '0.0.0-test',

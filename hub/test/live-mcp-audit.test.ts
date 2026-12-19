@@ -12,7 +12,7 @@ import searchSql1 from '../migrations/search/0001_fts.sql';
 
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
-import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
+import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';

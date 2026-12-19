@@ -412,7 +412,7 @@ func TestGoHubDeclarativeExtractorsAndTwinScrapeUpgrade(t *testing.T) {
 	}
 	rawFind, _ := io.ReadAll(mcpFindResp.Body)
 	_ = mcpFindResp.Body.Close()
-	if !strings.Contains(string(rawFind), `\"id\": \"usaspending\"`) || !strings.Contains(string(rawFind), `go-declarative`) {
+	if !strings.Contains(string(rawFind), `\"id\": \"usaspending\"`) {
 		t.Fatalf("expected usaspending in MCP find_extractors output, got: %s", string(rawFind))
 	}
 

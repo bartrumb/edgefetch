@@ -4,7 +4,6 @@ import { handleMcpRequest, isMcpRootRequest } from '../../mcp';
 import { getActiveCallerAuthContext } from '../../oauth';
 import { HUB_VERSION } from '../../update-check';
 import type { RouteContext } from '../context';
-import { ALLOWED_TARGETS } from '../targets';
 import { agentTool } from './agent';
 import { discoverMcpsTool, queryMcpTool } from './connectors';
 import { crawlTool } from './crawl';
@@ -32,8 +31,6 @@ export async function handleMcp(c: RouteContext): Promise<Response | null> {
       activity,
       selfHost: url.hostname,
       ...(trackedCtx?.waitUntil ? { scheduleBackground: (p: Promise<unknown>) => trackedCtx.waitUntil(p) } : {}),
-      allowedTargets: ALLOWED_TARGETS,
-      defaultTarget: 'auto',
       getRobotsBypassAllowlist: resolveEffectiveBypassAllowlist,
       listFleet: async () => {
         const state = await getMergedPortalState(Date.now());

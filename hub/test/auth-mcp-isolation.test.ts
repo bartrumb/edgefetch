@@ -30,7 +30,6 @@ import {
 } from '../src/github-auth.ts';
 import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../src/github-sign-in.ts';
 import hubWorker from './helpers/worker-with-node';
-import { redactLlmConfigForLog } from '../src/llm.ts';
 import { executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import {
   executeFederatedMcpQuery,
@@ -1450,66 +1449,7 @@ test('catalog slots per user leave room for the owner, and telemetry can be swit
   assert.equal(recWrongUser.status, 404);
 });
 
-test('language model secrets, __Host- cookies and the OpenAPI security section', async () => {
-  // 1. All 19 `r7B/llm7.mjs` path-secret gateway URL vectors MUST be redacted (`0` leaks)!
-  const llm7Vectors = [
-    'https://gw.example.com/tok/S3CRET/v1',
-    'https://gw.example.com/S3CRETpassword/v1',
-    'https://gw.example.com/550e8400-e29b-41d4-a716-446655440000/v1',
-    'https://gw.example.com/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZW5hbnQifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c/v1',
-    'https://gw.example.com/p/hunter2hunter2/v1',
-    'https://gw.example.com/correct-horse-battery-staple-9/v1',
-    'https://gw.example.com/v1/tenant.4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c',
-    'https://gw.example.com/abcdefghijklmnopqrstuvwxyzabcdef/v1',
-    'https://gw.example.com/ABCDEFGHJKLMNPQRSTUVWXYZ234567AB/v1',
-    'https://gw.example.com/a1b2c3d4e5f6a7b/v1',
-    'https://gw.example.com/v1;token=S3CRETS3CRETS3CRET',
-    'https://gw.example.com/k=S3CRETS3CRETS3CRET/v1',
-    'https://gw.example.com/hooks/T0001/B0002/XXXXXXXXXXXXXXXXXXXXXXXX',
-    'https://gw.example.com/%73%6b-live-abcdefghijklmnop/v1',
-    'https://gw.example.com/sk-live-abcdefghijklmnop/v1',
-    'https://gw.example.com/ghp_abcdefghijklmnopqrstuvwxyz0123456789/v1',
-    'https://gw.example.com/proxy/user:pass/v1',
-    'https://gw.example.com/MySecretGateway2024/v1',
-    'https://gw.example.com/mysecretgateway2024/v1',
-  ];
-  for (const vec of llm7Vectors) {
-    const red = redactLlmConfigForLog({
-      provider: 'openai',
-      baseUrl: vec,
-      model: 'gpt-4o-mini',
-      isOfflineLocal: false,
-      apiKey: 'sk-secret',
-      endpoint: `${vec}/chat/completions`,
-    });
-    assert.ok(red.baseUrl.includes('[REDACTED]'), `Expected [REDACTED] in baseUrl for ${vec}, got ${red.baseUrl}`);
-    assert.ok(red.endpoint.includes('[REDACTED]'), `Expected [REDACTED] in endpoint for ${vec}, got ${red.endpoint}`);
-  }
-
-  // Standard safe provider paths remain readable
-  const safeOpenAi = redactLlmConfigForLog({
-    provider: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-4o-mini',
-    isOfflineLocal: false,
-    apiKey: 'sk-secret',
-    endpoint: 'https://api.openai.com/v1/chat/completions',
-  });
-  assert.equal(safeOpenAi.endpoint, 'https://api.openai.com/v1/chat/completions');
-
-  const safeGemini = redactLlmConfigForLog({
-    provider: 'gemini',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    model: 'gemini-2.5-flash',
-    isOfflineLocal: false,
-    apiKey: 'AIzaSecret',
-    endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSecret',
-  });
-  assert.equal(
-    safeGemini.endpoint,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-  );
-
+test('__Host- cookies and the OpenAPI security section', async () => {
   // 2. `__Host-ef_admin_session` on HTTPS vs `ef_admin_session` ONLY on `http://127.0.0.1` / `http://localhost` dev
   const db = new DatabaseSync(':memory:');
   db.exec(OAUTH_SQLITE_SCHEMA);

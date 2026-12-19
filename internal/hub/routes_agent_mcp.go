@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -32,35 +33,42 @@ func (h *RouteHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 	if !okBody {
 		return
 	}
-	wantSSE := boolField(payload["stream"]) || strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream")
-	if wantSSE {
-		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Connection", "keep-alive")
-		flusher, _ := w.(http.Flusher)
-		wroteHdr := false
-		emit := func(ev string, data map[string]any) {
-			if !wroteHdr {
-				w.WriteHeader(http.StatusOK)
-				wroteHdr = true
-			}
-			b, _ := json.Marshal(data)
-			_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev, string(b))
-			if flusher != nil {
-				flusher.Flush()
-			}
-		}
-		out, st := h.ExecuteAgent(r.Context(), payload, r.Header, p, emit)
-		if !wroteHdr && st >= 400 {
-			w.Header().Set("Content-Type", "application/json")
-			writeJSON(w, st, out)
-			return
-		}
-		emit("agent.completed", out)
+	if r.Header.Get("Cookie") != "" || r.Header.Get("Cookie2") != "" {
+		writeJSON(w, http.StatusBadRequest, callerinput.CookiesRefused(callerinput.IsPrivate(payload, p.EffectiveOwnerID())))
+		return
+	}
+	if payload["stream"] == true || strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream") {
+		h.streamAgent(w, r, p, payload)
 		return
 	}
 	out, status := h.ExecuteAgent(r.Context(), payload, r.Header, p, nil)
 	writeJSON(w, status, out)
+}
+
+// streamAgent answers with the events of a run as it goes on. A call that is refused gets a plain answer.
+func (h *RouteHandler) streamAgent(w http.ResponseWriter, r *http.Request, p AuthPrincipal, payload map[string]any) {
+	flusher, _ := w.(http.Flusher)
+	hasBegun := false
+	emit := func(event string, data map[string]any) {
+		if !hasBegun {
+			hasBegun = true
+			w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Connection", "keep-alive")
+			w.WriteHeader(http.StatusOK)
+		}
+		b, _ := json.Marshal(data)
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+	out, status := h.ExecuteAgent(r.Context(), payload, r.Header, p, emit)
+	if !hasBegun && status >= http.StatusBadRequest {
+		writeJSON(w, status, out)
+		return
+	}
+	emit("agent.completed", out)
 }
 
 // llmTransportFor wraps each outbound BYO-LLM HTTP call in child span `edgefetch.llm.turn` with zero API keys.
@@ -158,10 +166,7 @@ func (h *RouteHandler) HandleAgentTrace(w http.ResponseWriter, r *http.Request, 
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "agent_not_found"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok": true, "success": true, "id": rec.ID, "threadId": rec.ThreadID,
-		"status": rec.Status, "count": len(rec.Trace), "spans": rec.Trace, "trace": rec.Trace,
-	})
+	writeJSON(w, http.StatusOK, agentloop.TraceReply(*rec))
 }
 
 func (h *RouteHandler) HandleSearch(w http.ResponseWriter, r *http.Request) {
@@ -171,6 +176,10 @@ func (h *RouteHandler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	payload, okBody := readV1JSON(w, r)
 	if !okBody {
+		return
+	}
+	if callerinput.HasCookies(payload) || r.Header.Get("Cookie") != "" || r.Header.Get("Cookie2") != "" {
+		writeJSON(w, http.StatusBadRequest, callerinput.CookiesRefused(callerinput.IsPrivate(payload, p.EffectiveOwnerID())))
 		return
 	}
 	if boolField(payload["scrape"]) && !p.HasScope("crawl:fetch") {

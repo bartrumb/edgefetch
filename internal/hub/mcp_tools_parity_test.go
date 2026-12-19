@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 )
 
 // mcpToolSchemaContractPath is recorded from hub/src/mcp.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts.
@@ -60,7 +62,7 @@ func TestMCPToolSchemaParity(t *testing.T) {
 	}
 
 	// Round-trip through JSON so the comparison sees exactly what tools/list serves.
-	defsJSON, err := json.Marshal(mcpToolDefinitions)
+	defsJSON, err := json.Marshal(mcpserver.ToolDefinitions())
 	if err != nil {
 		t.Fatalf("marshal Go tool definitions: %v", err)
 	}
@@ -84,7 +86,7 @@ func TestMCPToolSchemaParity(t *testing.T) {
 	for name, want := range contract.Tools {
 		got, ok := goTools[name]
 		if !ok {
-			t.Errorf("tool %q is in MCP_TOOL_SCHEMAS but missing from mcpToolDefinitions", name)
+			t.Errorf("tool %q is in MCP_TOOL_SCHEMAS but missing from docs/mcp-tools.json", name)
 			continue
 		}
 		for _, p := range want {
@@ -128,7 +130,7 @@ func TestMCPToolSchemaParity(t *testing.T) {
 		}
 	}
 
-	if !slices.Equal(goNames, CanonicalMCPToolNames) {
-		t.Errorf("CanonicalMCPToolNames %v does not match tools/list order %v", CanonicalMCPToolNames, goNames)
+	if !slices.Equal(goNames, mcpserver.ToolNames()) {
+		t.Errorf("the tool names %v do not match tools/list order %v", mcpserver.ToolNames(), goNames)
 	}
 }

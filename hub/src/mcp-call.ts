@@ -1,25 +1,24 @@
-/** One call of an MCP tool: what it carries, the parts of the hub it may use, and how its reply is built. */
+/** The parts of the hub that MCP tools use, and what a tool returns. */
 import type { AccessPolicyStore } from './access-policy';
 import type { ActivityStore } from './activity-log';
 import type { AffinityPin, AgentAttachment, FetchTarget } from './agent-hub';
 import type { OAuthStore } from './oauth';
 import { setActiveSpanAttribute, type RequestTracer } from './otel';
 import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
-import { callCoreWasm } from './wasm-bridge';
-
-export const MAX_BODY_PREVIEW_CHARS = 64 * 1024;
 
 export type ToolArgs = Record<string, unknown>;
-
-export interface ToolReply {
-  content: Array<{ type: 'text'; text: string }>;
-  structuredContent?: Record<string, unknown>;
-  isError?: boolean;
-}
 
 export interface HubReply {
   status: number;
   body: Record<string, unknown>;
+}
+
+/** What a tool returns: a reply of the hub, or a text that is not JSON. */
+export interface ToolOutcome {
+  status?: number;
+  failed?: boolean;
+  text?: string;
+  body?: Record<string, unknown>;
 }
 
 export type ToolExecutor = (params: { args: ToolArgs; principal?: string; userId?: string }) => Promise<HubReply>;
@@ -52,8 +51,6 @@ export interface McpServerDeps {
   mcpToken?: string;
   oauthStore: OAuthStore;
   activity?: ActivityStore;
-  allowedTargets: FetchTarget[];
-  defaultTarget: FetchTarget;
   listFleet: () => Promise<{ connected: number; agents: AgentAttachment[]; affinities: AffinityPin[] }>;
   executeFetch: (params: {
     target: FetchTarget;
@@ -105,42 +102,6 @@ export interface McpServerDeps {
   getRobotsBypassAllowlist?: () => Promise<string[]>;
   /** Hub public origin (set per request by handleMcpRequest); advertises the raven `/favicon.png` in serverInfo.icons. */
   publicOrigin?: string;
-}
-
-export interface ToolCall {
-  name: string;
-  args: ToolArgs;
-  scopes: string[];
-  principal: string;
-  userId: string;
-  deps: McpServerDeps;
-}
-
-export function textReply(text: string, isError = false): ToolReply {
-  return { content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) };
-}
-
-export function jsonReply(value: unknown, isError = false): ToolReply {
-  return textReply(JSON.stringify(value, null, 2), isError);
-}
-
-export function hubUnavailable(e: unknown): ToolReply {
-  return jsonReply({ error: 'hub_unavailable', message: e instanceof Error ? e.message : 'Coordinator temporarily unavailable' }, true);
-}
-
-/** The largest body to return inline; the rule is `extract.ClampMCPInlineChars` in Go. */
-export function clampInlineChars(
-  requested: unknown,
-  fallback: number,
-  hardMax: number,
-  allowLarge: unknown,
-): { chars: number; clamped: boolean } {
-  return callCoreWasm<{ chars: number; clamped: boolean }>('mcp_clamp_inline_chars', {
-    requested: typeof requested === 'number' && Number.isFinite(requested) ? Math.floor(requested) : 0,
-    fallback,
-    hardMax,
-    allowLarge: allowLarge === true,
-  });
 }
 
 /** Notes in the trace for which sites robots.txt was ignored, with the owner's permission. */

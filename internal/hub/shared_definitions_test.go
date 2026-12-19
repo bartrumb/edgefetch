@@ -11,14 +11,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/docs"
 )
 
-func TestEveryListedToolCanBeCalled(t *testing.T) {
-	for _, name := range CanonicalMCPToolNames {
-		if !isDispatchableMCPTool(name) || requiredScopeForMCPTool(name, nil) == "" {
-			t.Errorf("%s is listed but cannot be called", name)
-		}
-	}
-}
-
 // Every operation the Go hub describes must reach a handler, not the router's not_found.
 func TestGoHubServesEveryOperationItDescribes(t *testing.T) {
 	const token = "test-caller-token-0123456789abcdef"

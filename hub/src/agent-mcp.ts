@@ -18,11 +18,9 @@ import {
   isSafeMcpIdentifier,
   isValidMcpConnectorSlug,
   type McpVaultStore,
-  parseAllowedMcpTools,
   type StoredMcpServerRow,
   toPublicMcpServerSummary,
 } from './mcp-vault';
-import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer } from './otel';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -47,35 +45,11 @@ export interface AgentMcps {
   scrape(url: string, query?: string): Promise<AgentMcpAnswer | null>;
 }
 
-interface McpWishes {
+/** `agentloop.MCPWishes`: what the request asks of connected servers. */
+export interface McpWishes {
   selectors: string[];
-  allowedTools: Set<string>;
+  allowedTools: string[];
   preferMcp: boolean;
-}
-
-/** What the request asks of connected servers, or why it may not. */
-export function readMcpWishes(
-  payload: Record<string, unknown>,
-  principal: string,
-): { ok: true; wishes: McpWishes } | { ok: false; status: number; error: string; message: string } {
-  const auth = getActiveCallerAuthContext();
-  const mayCall = !(auth?.principal ?? principal).startsWith('oauth:') || Boolean(auth?.scopes.includes('mcp:call'));
-  const selectors = (Array.isArray(payload.mcpServers) ? payload.mcpServers : [])
-    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0 && s.trim().length <= 253)
-    .map((s) => s.trim());
-  const tools = payload.allowedMcpTools;
-  const asksForMcp =
-    selectors.length > 0 ||
-    payload.preferMcp === true ||
-    payload.useConnectedMcp === true ||
-    payload.allowWriteMcpTools === true ||
-    (tools !== undefined && tools !== null && (!Array.isArray(tools) || tools.length > 0));
-  if (asksForMcp && !mayCall) {
-    return { ok: false, status: 403, error: 'insufficient_scope', message: 'Scope mcp:call is required to use connected MCP servers in /v1/agent.' };
-  }
-  const allowed = parseAllowedMcpTools(tools);
-  if (!allowed.ok) return { ok: false, status: 400, error: allowed.error, message: allowed.message };
-  return { ok: true, wishes: { selectors, allowedTools: allowed.allowed, preferMcp: payload.preferMcp === true } };
 }
 
 function selectorMatches(selector: string, row: StoredMcpServerRow): boolean {
@@ -106,6 +80,7 @@ export async function connectAgentMcps(params: {
   accessPolicyCacheKey: string | object | undefined;
 }): Promise<AgentMcps> {
   const { wishes, userId, vaultStore, selfHost } = params;
+  const allowedTools = new Set(wishes.allowedTools);
   if (!vaultStore || wishes.selectors.length === 0) {
     const none = async () => refused('mcp_not_enabled_for_run', 'This agent run names no connected MCP server.');
     return { servers: [], routed: [], query: none, scrape: async () => null };
@@ -118,7 +93,7 @@ export async function connectAgentMcps(params: {
     : {};
   const access = {
     userId,
-    allowedMcpTools: wishes.allowedTools,
+    allowedMcpTools: allowedTools,
     vaultStore,
     vaultMasterKey: params.vaultMasterKey,
     fetchFn: params.fetchFn,
@@ -130,7 +105,7 @@ export async function connectAgentMcps(params: {
     .filter((row) => isUsable(row) && wishes.selectors.some((s) => selectorMatches(s, row)))
     .map((row) => {
       const cachedTools = filterVendorListedTools(row, filterSafeCachedMcpTools(row.cachedTools)).filter((t) =>
-        isCachedMcpToolPermitted(row.slug, t, wishes.allowedTools, row.remoteOrigin, wishes.allowedTools.size > 0),
+        isCachedMcpToolPermitted(row.slug, t, allowedTools, row.remoteOrigin, allowedTools.size > 0),
       );
       return { ...row, cachedTools, toolCount: cachedTools.length };
     });

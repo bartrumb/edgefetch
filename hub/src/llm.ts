@@ -1,11 +1,6 @@
 /**
- * Vendor-neutral BYO-LLM engine (`hub/src/llm.ts`) delegating all pure-CPU config resolution,
- * C1/M1 origin + path-prefix API key isolation, SSRF validation, URL/header log redaction,
- * provider wire request/response codecs, `<think>`/`<tool_call>` parsing, extractive summaries,
- * and JSON Schema validation to Go (`internal/agentloop` via `edgefetch-core.wasm`).
- *
- * Retains thin async `fetch` (`redirect: 'manual'`, 4 MiB streamed response cap), Cloudflare
- * `Workers AI` binding execution, and zero-secret OpenTelemetry span instrumentation.
+ * Calls a language model over `fetch` or the Workers AI binding. Go (`internal/agentloop`) chooses the model and its key,
+ * checks the address, writes the request, reads the answer and knows the questions.
  */
 
 import { readTextCapped } from './bytes';
@@ -85,51 +80,33 @@ export interface LlmChatCompletionResult {
   error?: string;
 }
 
-export function redactLlmConfigForLog(
-  cfg: (ResolvedLlmConfig & { endpoint?: string; headers?: unknown }) | null,
-): Record<string, unknown> | undefined {
-  if (!cfg) return undefined;
-  let headersMap: Record<string, string> | undefined;
-  let hasHeaders = false;
-  if (cfg.headers && typeof cfg.headers === 'object') {
-    if (typeof (cfg.headers as Headers).forEach === 'function') {
-      headersMap = {};
-      hasHeaders = true;
-      (cfg.headers as Headers).forEach((v, k) => {
-        headersMap![k] = v;
-      });
-    } else if (!Array.isArray(cfg.headers)) {
-      headersMap = {};
-      hasHeaders = true;
-      for (const [k, v] of Object.entries(cfg.headers as Record<string, unknown>)) {
-        if (v !== undefined && v !== null) headersMap[k] = String(v);
-      }
-    }
-  }
-  return callCoreWasm<{ out?: Record<string, unknown> }>('llm_redact_config', {
-    config: {
-      provider: cfg.provider,
-      baseUrl: cfg.baseUrl,
-      ...(typeof cfg.endpoint === 'string' ? { endpoint: cfg.endpoint } : {}),
-      ...(hasHeaders ? { headers: headersMap, hasHeaders: true } : {}),
-      ...(cfg.apiKey ? { apiKey: cfg.apiKey } : {}),
-      model: cfg.model,
-      isOfflineLocal: Boolean(cfg.isOfflineLocal),
-    },
-  }).out;
+/** `agentloop.ResolvedLLMConfig` */
+export interface LlmConfigFromGo {
+  provider: LlmProvider;
+  baseUrl: string;
+  apiKey?: string;
+  model: string;
+  isOfflineLocal: boolean;
+  useSafePublicFetch?: boolean;
 }
 
-function normalizeRequestLlmForWire(raw: unknown): unknown {
-  if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== 'object' || Array.isArray(raw)) {
-    return typeof raw === 'function' || typeof raw === 'symbol' ? 'invalid' : raw;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (v === undefined) continue;
-    out[k] = typeof v === 'function' || typeof v === 'symbol' ? null : v;
-  }
-  return out;
+/** `agentloop.LLMEnvConfig` */
+export function llmEnvForGo(env: LlmEnvBindings): Record<string, unknown> {
+  const {
+    EDGEFETCH_LLM_PROVIDER, EDGEFETCH_LLM_BASE_URL, EDGEFETCH_LLM_API_KEY, EDGEFETCH_LLM_MODEL, EDGEFETCH_ALLOW_LOCAL_LLM_OVERRIDE,
+    OLLAMA_HOST, OPENAI_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, AI,
+  } = env;
+  return {
+    EDGEFETCH_LLM_PROVIDER, EDGEFETCH_LLM_BASE_URL, EDGEFETCH_LLM_API_KEY, EDGEFETCH_LLM_MODEL, EDGEFETCH_ALLOW_LOCAL_LLM_OVERRIDE,
+    OLLAMA_HOST, OPENAI_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY,
+    hasWorkersAi: Boolean(AI),
+  };
+}
+
+/** Adds the bindings that the calls to a model go through. */
+export function bindLlmConfig(env: LlmEnvBindings, { useSafePublicFetch, ...config }: LlmConfigFromGo): ResolvedLlmConfig {
+  const safeFetch = useSafePublicFetch ? (env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH) : env.SAFE_FETCH;
+  return { ...config, ...(safeFetch ? { safeFetch } : {}), ...(env.AI ? { workersAi: env.AI } : {}) };
 }
 
 export function resolveLlmConfig(params: {
@@ -138,61 +115,12 @@ export function resolveLlmConfig(params: {
   selfHost?: string;
 }): { ok: true; config: ResolvedLlmConfig | null } | { ok: false; error: string; message: string } {
   const { env, requestLlm, selfHost } = params;
-  const wasmRes = callCoreWasm<
-    | {
-        ok: true;
-        config: {
-          provider: LlmProvider;
-          baseUrl: string;
-          apiKey?: string;
-          model: string;
-          isOfflineLocal: boolean;
-          useSafePublicFetch?: boolean;
-        } | null;
-      }
-    | { ok: false; error: string; message: string }
-  >('llm_resolve_config', {
-    env: {
-      EDGEFETCH_LLM_PROVIDER: env.EDGEFETCH_LLM_PROVIDER,
-      EDGEFETCH_LLM_BASE_URL: env.EDGEFETCH_LLM_BASE_URL,
-      EDGEFETCH_LLM_API_KEY: env.EDGEFETCH_LLM_API_KEY,
-      EDGEFETCH_LLM_MODEL: env.EDGEFETCH_LLM_MODEL,
-      EDGEFETCH_ALLOW_LOCAL_LLM_OVERRIDE: env.EDGEFETCH_ALLOW_LOCAL_LLM_OVERRIDE,
-      OLLAMA_HOST: env.OLLAMA_HOST,
-      OPENAI_API_KEY: env.OPENAI_API_KEY,
-      OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
-      ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
-      GEMINI_API_KEY: env.GEMINI_API_KEY,
-      hasWorkersAi: Boolean(env.AI),
-    },
-    ...(requestLlm !== undefined && requestLlm !== null ? { requestLlm: normalizeRequestLlmForWire(requestLlm) } : {}),
-    ...(selfHost ? { selfHost } : {}),
-  });
-
-  if (!wasmRes.ok) {
-    return { ok: false, error: wasmRes.error, message: wasmRes.message };
-  }
-  if (!wasmRes.config) {
-    return { ok: true, config: null };
-  }
-  const resolvedSafeFetch = wasmRes.config.useSafePublicFetch ? (env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH) : env.SAFE_FETCH;
-  return {
-    ok: true,
-    config: {
-      provider: wasmRes.config.provider,
-      baseUrl: wasmRes.config.baseUrl,
-      ...(wasmRes.config.apiKey ? { apiKey: wasmRes.config.apiKey } : {}),
-      model: wasmRes.config.model,
-      isOfflineLocal: wasmRes.config.isOfflineLocal,
-      ...(resolvedSafeFetch ? { safeFetch: resolvedSafeFetch } : {}),
-      ...(env.AI ? { workersAi: env.AI } : {}),
-    },
-  };
-}
-
-export function parseLooseJsonObject(raw: string): Record<string, unknown> | null {
-  if (!raw) return null;
-  return callCoreWasmRaw<{ object: Record<string, unknown> | null }>('llm_parse_loose_json', null, raw).object ?? null;
+  const resolved = callCoreWasm<{ ok: true; config: LlmConfigFromGo | null } | { ok: false; error: string; message: string }>(
+    'llm_resolve_config',
+    { env: llmEnvForGo(env), requestLlm, selfHost },
+  );
+  if (!resolved.ok) return resolved;
+  return { ok: true, config: resolved.config && bindLlmConfig(env, resolved.config) };
 }
 
 export async function completeLlmTurn(params: {
@@ -316,80 +244,55 @@ export async function completeLlmTurn(params: {
   );
 }
 
-export function buildDeterministicSummary(markdown: string, title?: string): string {
-  return callCoreWasmRaw<{ summary: string }>('llm_deterministic_summary', { title: title ?? '' }, markdown).summary;
+/** `agentloop.PageTurn` */
+interface PageTurn {
+  messages: LlmMessage[];
+  jsonMode: boolean;
+  maxTokens: number;
+  temperature: number;
+  timeoutMs: number;
 }
 
-export async function summarizeMarkdownWithOptionalLlm(params: {
+interface PageTurnParams {
   markdown: string;
   title?: string;
   llmConfig: ResolvedLlmConfig | null;
   fetchFn?: typeof fetch;
   tracer?: RequestTracer | TraceContext;
-}): Promise<{ summary: string; viaLlm: boolean }> {
+}
+
+/** Asks the model about a page that is already read. Null without a model, without text, or when the model failed. */
+async function askAboutPage(params: PageTurnParams, request: Record<string, unknown>): Promise<string | null> {
   const { markdown, title, llmConfig, fetchFn, tracer } = params;
-  if (llmConfig && markdown.trim().length > 0) {
-    const { messages } = callCoreWasm<{ messages: LlmMessage[] }>('llm_build_prompts', {
-      mode: 'summarize',
-      markdown: markdown.slice(0, 16_000),
-      title: title ?? '',
-    });
-    const res = await completeLlmTurn({
-      config: llmConfig,
-      messages,
-      // 380 left no room on current models: the cap was consumed before the 2-4 sentence summary finished, so
-      // callers received text cut off mid-word. 1024 leaves headroom while the prompt still asks for 2-4 sentences.
-      maxTokens: 1_024,
-      temperature: 0.1,
-      timeoutMs: 25_000,
-      ...(fetchFn ? { fetchFn } : {}),
-      ...(tracer ? { tracer } : {}),
-    });
-    if (res.ok && res.content.trim().length >= 20) {
-      return { summary: res.content.trim(), viaLlm: true };
-    }
-  }
-  return { summary: buildDeterministicSummary(markdown, title), viaLlm: false };
+  if (!llmConfig) return null;
+  // Go cuts the text to what the question may hold. This cut only keeps a huge page from being copied to the engine.
+  const text = markdown.slice(0, 64_000);
+  const { turn } = callCoreWasm<{ turn: PageTurn | null }>('llm_page_turn', { ...request, markdown: text, title: title ?? '' });
+  if (!turn) return null;
+  const res = await completeLlmTurn({ config: llmConfig, ...turn, ...(fetchFn ? { fetchFn } : {}), ...(tracer ? { tracer } : {}) });
+  return res.ok ? res.content : null;
 }
 
-export async function extractJsonWithOptionalLlm(params: {
-  markdown: string;
-  title?: string;
-  url: string;
-  prompt?: string;
-  schema?: Record<string, unknown>;
-  heuristicFallback: Record<string, unknown>;
-  llmConfig: ResolvedLlmConfig | null;
-  fetchFn?: typeof fetch;
-  tracer?: RequestTracer | TraceContext;
-}): Promise<{ data: Record<string, unknown>; viaLlm: boolean }> {
-  const { markdown, title, url, prompt, schema, heuristicFallback, llmConfig, fetchFn, tracer } = params;
-  if (!llmConfig || !markdown.trim()) {
-    return { data: heuristicFallback, viaLlm: false };
-  }
-  const { messages } = callCoreWasm<{ messages: LlmMessage[] }>('llm_build_prompts', {
-    mode: 'extract_json',
-    markdown: markdown.slice(0, 24_000),
-    title: title ?? '',
-    url,
-    prompt: prompt ?? '',
-    ...(schema ? { schema } : {}),
-  });
-  const res = await completeLlmTurn({
-    config: llmConfig,
-    messages,
-    jsonMode: true,
-    maxTokens: 1_800,
-    temperature: 0,
-    timeoutMs: 30_000,
-    ...(fetchFn ? { fetchFn } : {}),
-    ...(tracer ? { tracer } : {}),
-  });
-  if (res.ok) {
-    const parsed = parseLooseJsonObject(res.content);
-    if (parsed && Object.keys(parsed).length > 0) {
-      return { data: { ...heuristicFallback, ...parsed }, viaLlm: true };
-    }
-  }
-  return { data: heuristicFallback, viaLlm: false };
+export async function summarizeMarkdownWithOptionalLlm(params: PageTurnParams): Promise<{ summary: string; viaLlm: boolean }> {
+  const answer = await askAboutPage(params, { mode: 'summarize' });
+  const summary = answer ? callCoreWasmRaw<{ summary: string }>('llm_page_answer', { mode: 'summarize' }, answer).summary : '';
+  return { summary, viaLlm: summary !== '' };
+}
+
+export async function extractJsonWithOptionalLlm(
+  params: PageTurnParams & {
+    url: string;
+    prompt?: string;
+    schema?: Record<string, unknown>;
+    /** What was found without a model. The model's fields go over it. */
+    heuristicFallback: Record<string, unknown>;
+  },
+): Promise<{ data: Record<string, unknown>; viaLlm: boolean }> {
+  const { url, prompt, schema, heuristicFallback: found } = params;
+  const mode = 'extract_json';
+  const answer = await askAboutPage(params, { mode, url, prompt: prompt ?? '', ...(schema ? { schema } : {}) });
+  const fields = answer
+    ? callCoreWasmRaw<{ fields: Record<string, unknown> | null }>('llm_page_answer', { mode, found }, answer).fields
+    : null;
+  return { data: fields ?? found, viaLlm: fields !== null };
 }

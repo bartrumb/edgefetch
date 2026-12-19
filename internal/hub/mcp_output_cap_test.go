@@ -3,7 +3,6 @@ package hub
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -15,15 +14,27 @@ import (
 
 func decodeMCPToolText(t *testing.T, res map[string]any) map[string]any {
 	t.Helper()
-	content, _ := res["content"].([]map[string]any)
+	content, _ := res["content"].([]any)
 	if len(content) == 0 {
 		t.Fatalf("tool result has no content: %+v", res)
 	}
 	var out map[string]any
-	if err := json.Unmarshal([]byte(content[0]["text"].(string)), &out); err != nil {
+	if err := json.Unmarshal([]byte(content[0].(map[string]any)["text"].(string)), &out); err != nil {
 		t.Fatalf("tool text is not JSON: %v", err)
 	}
 	return out
+}
+
+// callToolAs sends a tools/call to the hub. A call that the hub refuses as a whole reads as a failed one.
+func callToolAs(t *testing.T, h *RouteHandler, p AuthPrincipal, name string, args map[string]any) map[string]any {
+	t.Helper()
+	_, reply := doJSONReq(t, h, "POST", "/mcp", map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args},
+	}, nil, &p)
+	if result, ok := reply["result"].(map[string]any); ok {
+		return result
+	}
+	return map[string]any{"isError": true, "refused": reply["error"]}
 }
 
 func fullScopeMCPPrincipal() AuthPrincipal {
@@ -38,7 +49,7 @@ func TestMCPReadArtifactClampsLimitUnlessAllowLarge(t *testing.T) {
 	doc := strings.Repeat("synthetic paragraph of filler text for paging.\n", 6000) // ~288K chars
 	artID := rte.handler.persistArtifact(ctx, doc, "owner", "public")
 
-	res := rte.handler.executeMCPToolCall(ctx, http.Header{}, "read_artifact", map[string]any{"artifactId": artID, "limit": 262144}, fullScopeMCPPrincipal())
+	res := callToolAs(t, rte.handler, fullScopeMCPPrincipal(), "read_artifact", map[string]any{"artifactId": artID, "limit": 262144})
 	if res["isError"] == true {
 		t.Fatalf("read_artifact failed: %+v", res)
 	}
@@ -55,7 +66,7 @@ func TestMCPReadArtifactClampsLimitUnlessAllowLarge(t *testing.T) {
 		t.Fatalf("clamped page must echo artifactId and limitClamped:true; got artifactId=%v limitClamped=%v", page["artifactId"], page["limitClamped"])
 	}
 
-	resLarge := rte.handler.executeMCPToolCall(ctx, http.Header{}, "read_artifact", map[string]any{"artifactId": artID, "limit": 262144, "allowLarge": true}, fullScopeMCPPrincipal())
+	resLarge := callToolAs(t, rte.handler, fullScopeMCPPrincipal(), "read_artifact", map[string]any{"artifactId": artID, "limit": 262144, "allowLarge": true})
 	large := decodeMCPToolText(t, resLarge)
 	if got := len(large["content"].(string)); got <= extract.MCPSafeInlineChars {
 		t.Fatalf("allowLarge:true should return more than the safe cap; got %d", got)
@@ -78,8 +89,7 @@ func TestMCPScrapeClampsMaxCharsUnlessAllowLarge(t *testing.T) {
 	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
 		return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, ContentType: "text/html", Body: html}
 	}
-	ctx := WithPrincipal(context.Background(), fullScopeMCPPrincipal())
-	res := rte.handler.executeMCPToolCall(ctx, http.Header{}, "scrape", map[string]any{"url": "https://example.com/long", "maxChars": 200000}, fullScopeMCPPrincipal())
+	res := callToolAs(t, rte.handler, fullScopeMCPPrincipal(), "scrape", map[string]any{"url": "https://example.com/long", "maxChars": 200000})
 	out := decodeMCPToolText(t, res)
 	md, _ := out["markdown"].(string)
 	if len(md) > extract.MCPSafeInlineChars {
@@ -102,7 +112,6 @@ func TestMCPFetchURLCapsInlineBodyUnlessAllowLarge(t *testing.T) {
 		return crawl.Result{URL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, ContentType: "text/plain", Body: body,
 			Artifact: &crawl.ArtifactRef{BlobSHA256: strings.Repeat("a", 64), ContentBytes: len(body)}}
 	}
-	ctx := WithPrincipal(context.Background(), fullScopeMCPPrincipal())
 	for _, tool := range []string{"fetch_url", "fetch_batch"} {
 		args := map[string]any{"url": "https://example.com/big.txt"}
 		large := len(body)
@@ -110,7 +119,7 @@ func TestMCPFetchURLCapsInlineBodyUnlessAllowLarge(t *testing.T) {
 			args = map[string]any{"urls": []any{"https://example.com/big.txt"}, "includeBody": true, "previewBytes": 1e6}
 			large = 64 << 10
 		}
-		out := decodeMCPToolText(t, rte.handler.executeMCPToolCall(ctx, http.Header{}, tool, args, fullScopeMCPPrincipal()))
+		out := decodeMCPToolText(t, callToolAs(t, rte.handler, fullScopeMCPPrincipal(), tool, args))
 		results, _ := out["results"].([]any)
 		if len(results) != 1 {
 			t.Fatalf("%s: expected 1 result, got %+v", tool, out)
@@ -127,7 +136,7 @@ func TestMCPFetchURLCapsInlineBodyUnlessAllowLarge(t *testing.T) {
 		for k, v := range args {
 			largeArgs[k] = v
 		}
-		outL := decodeMCPToolText(t, rte.handler.executeMCPToolCall(ctx, http.Header{}, tool, largeArgs, fullScopeMCPPrincipal()))
+		outL := decodeMCPToolText(t, callToolAs(t, rte.handler, fullScopeMCPPrincipal(), tool, largeArgs))
 		rL := outL["results"].([]any)[0].(map[string]any)
 		if got := len(strField(rL["body"])); got != large {
 			t.Fatalf("%s allowLarge: expected %d chars of the body, got %d", tool, large, got)

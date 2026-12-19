@@ -11,11 +11,6 @@ const FAVICON_CACHE_CONTROL = 'public, max-age=86400';
 export const ICON_LINK_TAGS =
   '<link rel="icon" type="image/png" href="/favicon.png">\n  <link rel="apple-touch-icon" href="/apple-touch-icon.png">';
 
-/** Absolute `/favicon.png` URL plus metadata, for the MCP Implementation object's `icons` (MCP 2025-11-25+). */
-export function mcpServerIcons(origin: string): Array<{ src: string; mimeType: string; sizes: string[] }> {
-  return [{ src: `${origin.replace(/\/+$/, '')}/favicon.png`, mimeType: 'image/png', sizes: ['32x32'] }];
-}
-
 const decoded = new Map<string, Uint8Array<ArrayBuffer>>();
 function pngBytes(b64: string): Uint8Array<ArrayBuffer> {
   let bytes = decoded.get(b64);

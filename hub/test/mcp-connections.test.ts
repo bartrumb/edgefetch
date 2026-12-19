@@ -6,7 +6,7 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import hubWorker from './helpers/worker-with-node';
 import { handleAdminRoute } from '../src/admin.ts';
-import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
+import { MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import {
   executeFederatedMcpQuery,
   matchConnectedMcpsForContext,

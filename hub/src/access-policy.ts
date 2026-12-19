@@ -210,21 +210,6 @@ function noRules(snap: PolicySnapshot): boolean {
   return snap.rules.length === 0;
 }
 
-export async function evaluateToolAccess(
-  ctx: AccessCallerContext | null | undefined,
-  toolName: string,
-  opts: AccessPolicyOptions,
-): Promise<AccessDecision> {
-  if (callerOf(ctx).role === 'owner') return { allowed: true, reason: 'owner_bypass' };
-  const snap = await loadAccessPolicySnapshot(opts);
-  // Evaluated in Go even with zero rules so malformed tool names are refused consistently.
-  return callCoreWasm<AccessDecision>('access_policy_evaluate', {
-    rules: snap.rules,
-    caller: callerOf(ctx),
-    resource: `tool:${String(toolName ?? '')}`,
-  });
-}
-
 /** `path` is the request pathname (query/fragment and trailing slashes are normalized in Go). Non-/v1 paths are out of scope and allowed. */
 export async function evaluateRouteAccess(
   ctx: AccessCallerContext | null | undefined,
@@ -245,25 +230,6 @@ export async function evaluateRouteAccess(
     caller: callerOf(ctx),
     resource: `route:${norm.path}`,
   });
-}
-
-/** Filters an MCP `tools/list` array to the tools the caller may call, preserving order and object identity. */
-export async function filterToolDefinitions<T extends { name: string }>(
-  ctx: AccessCallerContext | null | undefined,
-  tools: readonly T[],
-  opts: AccessPolicyOptions,
-): Promise<T[]> {
-  if (callerOf(ctx).role === 'owner') return [...tools];
-  const snap = await loadAccessPolicySnapshot(opts);
-  if (noRules(snap)) return [...tools];
-  const allowed = new Set(
-    callCoreWasm<{ names: string[] }>('access_policy_filter_tools', {
-      rules: snap.rules,
-      caller: callerOf(ctx),
-      names: tools.map((t) => t.name),
-    }).names,
-  );
-  return tools.filter((t) => allowed.has(t.name));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

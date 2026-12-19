@@ -1,415 +1,174 @@
 package hub
 
 import (
+	"context"
 	"encoding/json"
-	"maps"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/compat"
 )
 
-// ExtractTavilyBodyAPIKey inspects a raw JSON request body for Tavily's `"api_key"` field so
-// `ServeHTTP` authentication middleware can validate Tavily SDK callers without `Authorization` headers.
-func ExtractTavilyBodyAPIKey(rawBody []byte) string {
-	trimmed := strings.TrimSpace(string(rawBody))
-	if !strings.HasPrefix(trimmed, "{") {
-		return ""
-	}
-	var obj struct {
-		APIKey string `json:"api_key"`
-	}
-	if err := json.Unmarshal(rawBody, &obj); err != nil {
-		return ""
-	}
-	tok := strings.TrimSpace(obj.APIKey)
-	if strings.ContainsAny(tok, " \t\r\n") {
-		return ""
-	}
-	return tok
-}
-
-// HandleCompat routes Firecrawl v2 (`/v2/*`, `/compat/firecrawl/v2/*`) and Tavily (`/compat/tavily/*`) requests.
+// HandleCompat serves Firecrawl v2 (`/v2/*`, `/compat/firecrawl/v2/*`) and Tavily (`/compat/tavily/*`) clients.
+// Package compat decides what a call gets and how its answer reads.
 func (h *RouteHandler) HandleCompat(w http.ResponseWriter, r *http.Request) bool {
-	p := r.URL.Path
-	switch {
-	case strings.HasPrefix(p, "/compat/tavily/"):
-		h.handleTavilyCompat(w, r, strings.TrimPrefix(p, "/compat/tavily"))
-		return true
-	case strings.HasPrefix(p, "/compat/firecrawl/v2/"):
-		h.handleFirecrawlV2Compat(w, r, strings.TrimPrefix(p, "/compat/firecrawl/v2"))
-		return true
-	case strings.HasPrefix(p, "/v2/"):
-		h.handleFirecrawlV2Compat(w, r, strings.TrimPrefix(p, "/v2"))
-		return true
-	default:
+	p := h.principalOf(r)
+	request := compat.Request{
+		Method: r.Method, Path: r.URL.EscapedPath(), Query: r.URL.RawQuery, Accept: r.Header.Get("Accept"),
+		UserID: p.EffectiveOwnerID(), HasCookie: r.Header.Get("Cookie") != "" || r.Header.Get("Cookie2") != "",
+	}
+	if !strings.HasPrefix(request.Path, "/v2/") && !strings.HasPrefix(request.Path, "/compat/") {
 		return false
 	}
+	if p.Authenticated {
+		request.Scopes = []string{}
+		for _, scope := range []string{"crawl:read", "crawl:fetch"} {
+			if p.HasScope(scope) {
+				request.Scopes = append(request.Scopes, scope)
+			}
+		}
+	}
+	var body []byte
+	if p.Authenticated && r.Method == http.MethodPost {
+		var tooLarge bool
+		var err error
+		if body, tooLarge, err = ReadBoundedBody(w, r, maxScrapeBodyBytes); tooLarge {
+			request.BodyProblem = "too_large"
+		} else if err != nil {
+			request.BodyProblem = "read_error"
+		}
+	}
+	plan, ok := compat.Open(request, body)
+	if !ok {
+		return false
+	}
+	// A key in the body signed the caller in before this, so one that is still here is of no use.
+	refusal := plan.Refusal
+	if plan.Key != "" {
+		refusal = plan.WrongKey
+	}
+	if refusal != nil {
+		writeCompat(w, refusal.Status, refusal.Body, refusal.Private)
+		return true
+	}
+	if plan.Action == "agent" && (plan.Payload["stream"] == true || strings.Contains(strings.ToLower(request.Accept), "text/event-stream")) {
+		h.streamAgent(w, r, p, plan.Payload)
+		return true
+	}
+
+	started := time.Now()
+	answer, via, status := h.runCompat(r, p, plan)
+	if via != "" {
+		w.Header().Set("X-Crawler-Via", via)
+	}
+	passOnRetryAfter(w, status, answer)
+	if status == http.StatusTooManyRequests && w.Header().Get("Retry-After") == "" {
+		w.Header().Set("Retry-After", "2")
+	}
+	shape := plan.Good
+	if status >= http.StatusBadRequest {
+		shape = plan.Failed
+	}
+	reply := shape.Reply(structToMap(answer), time.Since(started).Seconds())
+	isPrivate := plan.Private || answer["visibility"] == "private"
+	if isPrivate {
+		reply["visibility"] = "private"
+	}
+	writeCompat(w, status, reply, isPrivate)
+	return true
 }
 
-func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Request, subPath string) {
-	switch {
-	case subPath == "/scrape" && r.Method == http.MethodPost:
-		pr, ok := h.requireScope(w, r, "crawl:fetch")
-		if !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
+func writeCompat(w http.ResponseWriter, status int, body map[string]any, isPrivate bool) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if isPrivate {
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
+	switch status {
+	case http.StatusUnauthorized:
+		w.Header().Set("WWW-Authenticate", "Bearer")
+	case http.StatusForbidden:
+		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="crawl:fetch"`)
+	}
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// runCompat performs the action of a call with this hub's own routes.
+func (h *RouteHandler) runCompat(r *http.Request, p AuthPrincipal, plan compat.Plan) (answer map[string]any, via string, status int) {
+	ctx, payload, owner, origin := r.Context(), plan.Payload, p.EffectiveOwnerID(), h.publicOriginOf(r)
+	switch plan.Action {
+	case "scrape":
 		var req ScrapeRequest
 		b, _ := json.Marshal(payload)
-		_ = json.Unmarshal(b, &req)
-		out, via, status := h.ExecuteScrape(r.Context(), req, r.Header, pr.EffectiveOwnerID())
-		if via != "" {
-			w.Header().Set("X-Crawler-Via", via)
+		if err := json.Unmarshal(b, &req); err != nil {
+			return map[string]any{"ok": false, "error": "bad_request", "message": "A scrape option has the wrong type."}, "", http.StatusBadRequest
 		}
-		delete(out, "_etag")
-		if okVal, _ := out["ok"].(bool); status != http.StatusOK || !okVal {
-			passOnRetryAfter(w, status, out)
-			writeJSON(w, status, map[string]any{
-				"success": false,
-				"error":   firstNonEmpty(strField(out["problem"]), strField(out["error"]), "scrape_failed"),
-			})
-			return
+		answer, via, status = h.ExecuteScrape(ctx, req, r.Header, owner)
+		delete(answer, "_etag")
+		if status >= http.StatusBadRequest && strField(answer["error"]) == "" {
+			answer["error"] = firstNonEmpty(strField(answer["problem"]), "scrape_failed")
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"success": true, "data": out})
-
-	case subPath == "/map" && r.Method == http.MethodPost:
-		if _, ok := h.requireScope(w, r, "crawl:fetch"); !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
-		out, via, status := h.ExecuteMap(r.Context(), payload, r.Header)
-		if via != "" {
-			w.Header().Set("X-Crawler-Via", via)
-		}
-		// Like the Cloudflare hub: the map's links and entries, or its error body with `success: false`.
-		if status != http.StatusOK {
-			failed := maps.Clone(out)
-			failed["success"] = false
-			writeJSON(w, status, failed)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"success": true, "links": out["links"], "entries": out["entries"]})
-
-	case subPath == "/crawl/params-preview" && r.Method == http.MethodPost:
-		if _, ok := h.requireScope(w, r, "crawl:read"); !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
-		out, status := h.previewCrawlParams(payload)
-		if status >= 400 {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "bad_request")})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"success": true, "data": out})
-
-	case subPath == "/crawl" && r.Method == http.MethodPost:
-		pr, ok := h.requireScope(w, r, "crawl:fetch")
-		if !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
-		out, status := h.ExecuteCrawl(r.Context(), payload, r.Header, pr.EffectiveOwnerID(), h.publicOriginOf(r))
-		if status >= 400 {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "crawl_failed")})
-			return
-		}
-		id := strField(out["id"])
-		writeJSON(w, http.StatusOK, map[string]any{
-			"success": true,
-			"id":      id,
-			"url":     h.publicOriginOf(r) + "/v2/crawl/" + id,
-		})
-
-	case strings.HasPrefix(subPath, "/crawl/"):
-		id := strings.TrimPrefix(subPath, "/crawl/")
-		h.handleFirecrawlAsyncJob(w, r, "crawl", id)
-
-	case subPath == "/batch/scrape" && r.Method == http.MethodPost:
-		pr, ok := h.requireScope(w, r, "crawl:fetch")
-		if !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
-		out, status := h.ExecuteBatchScrape(r.Context(), payload, r.Header, pr.EffectiveOwnerID(), h.publicOriginOf(r))
-		if status >= 400 {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "batch_failed")})
-			return
-		}
-		id := strField(out["id"])
-		writeJSON(w, http.StatusOK, map[string]any{
-			"success":     true,
-			"id":          id,
-			"url":         h.publicOriginOf(r) + "/v2/batch/scrape/" + id,
-			"invalidURLs": []string{},
-		})
-
-	case strings.HasPrefix(subPath, "/batch/scrape/"):
-		id := strings.TrimPrefix(subPath, "/batch/scrape/")
-		h.handleFirecrawlAsyncJob(w, r, "batch", id)
-
-	case subPath == "/search" && r.Method == http.MethodPost:
-		pr, ok := h.requireScope(w, r, "crawl:read")
-		if !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
-		if boolField(payload["scrape"]) && !pr.HasScope("crawl:fetch") {
-			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="crawl:fetch"`)
-			writeJSON(w, http.StatusForbidden, map[string]any{"success": false, "error": "insufficient_scope"})
-			return
-		}
-		out, status := h.ExecuteSearch(r.Context(), payload, r.Header, pr.EffectiveOwnerID())
-		if status >= 400 {
-			// Like the Cloudflare hub: the search error body as is ({ok, error, message}) plus Firecrawl's success flag.
-			errOut := maps.Clone(out)
-			errOut["success"] = false
-			if strField(errOut["error"]) == "" {
-				errOut["error"] = "search_failed"
-			}
-			writeJSON(w, status, errOut)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"success": true,
-			"data":    map[string]any{"web": out["results"]},
-		})
-
-	case subPath == "/extract" && r.Method == http.MethodPost:
-		pr, ok := h.requireScope(w, r, "crawl:fetch")
-		if !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
-		out, _, status := h.ExecuteExtract(r.Context(), payload, r.Header, pr.EffectiveOwnerID())
-		if status >= 400 {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "extract_failed")})
-			return
-		}
-		// Like the Cloudflare hub: the extract answer, with Firecrawl's success flag and the answer again as data.
-		v2 := maps.Clone(out)
-		v2["success"] = true
-		v2["data"] = out
-		writeJSON(w, http.StatusOK, v2)
-
-	case subPath == "/agent" && r.Method == http.MethodPost:
-		pr, ok := h.requireScope(w, r, "crawl:fetch")
-		if !ok {
-			return
-		}
-		payload, okBody := readCompatJSON(w, r)
-		if !okBody {
-			return
-		}
-		out, status := h.ExecuteAgent(r.Context(), payload, r.Header, pr, nil)
-		if status >= 400 {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "agent_failed")})
-			return
-		}
-		out["success"] = true
-		writeJSON(w, http.StatusOK, out)
-
-	case strings.HasPrefix(subPath, "/agent/") && strings.HasSuffix(subPath, "/trace") && r.Method == http.MethodGet:
-		id := strings.TrimSuffix(strings.TrimPrefix(subPath, "/agent/"), "/trace")
-		h.HandleAgentTrace(w, r, id)
-
-	case strings.HasPrefix(subPath, "/agent/"):
-		id := strings.TrimPrefix(subPath, "/agent/")
-		h.HandleAgentByID(w, r, id)
-
-	default:
-		writeJSON(w, http.StatusNotFound, map[string]any{"success": false, "error": "not_found"})
-	}
-}
-
-// firecrawlJobStatus names a running job the way Firecrawl's API does.
-func firecrawlJobStatus(status string) string {
-	if jobIsActive(status) {
-		return jobScraping
-	}
-	return status
-}
-
-func (h *RouteHandler) handleFirecrawlAsyncJob(w http.ResponseWriter, r *http.Request, kind, id string) {
-	if r.Method == http.MethodGet {
-		pr, ok := h.requireScope(w, r, "crawl:read")
-		if !ok {
-			return
-		}
-		rec, found := h.getJob(r.Context(), kind, id, pr.EffectiveOwnerID())
+		return answer, via, status
+	case "map":
+		return h.ExecuteMap(ctx, payload, r.Header)
+	case "extract":
+		return h.ExecuteExtract(ctx, payload, r.Header, owner)
+	case "search":
+		answer, status = h.searchForCompat(ctx, payload, r.Header, p)
+	case "crawl_preview":
+		answer, status = h.previewCrawlParams(payload)
+	case "crawl":
+		answer, status = h.ExecuteCrawl(ctx, payload, r.Header, owner, origin)
+	case "batch":
+		answer, status = h.ExecuteBatchScrape(ctx, payload, r.Header, owner, origin)
+	case "crawl_status", "batch_status":
+		kind := strings.TrimSuffix(plan.Action, "_status")
+		rec, found := h.getJob(ctx, kind, plan.ID, owner)
 		if !found {
-			writeJSON(w, http.StatusNotFound, map[string]any{"success": false, "error": kind + "_not_found"})
-			return
+			return notFound(kind)
 		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"success":   true,
-			"id":        rec.ID,
-			"status":    firecrawlJobStatus(rec.Status),
-			"total":     rec.Total,
-			"completed": rec.Completed,
-			"data":      rec.Data,
-			"errors":    rec.Errors,
-		})
-		return
+		return asyncJobReply(*rec, plan.Offset, plan.Limit), "", http.StatusOK
+	case "crawl_cancel", "batch_cancel", "agent_cancel":
+		kind := strings.TrimSuffix(plan.Action, "_cancel")
+		if !h.cancelJob(ctx, kind, plan.ID, owner) {
+			return notFound(kind)
+		}
+		return map[string]any{}, "", http.StatusOK
+	case "agent":
+		answer, status = h.ExecuteAgent(ctx, payload, r.Header, p, nil)
+	case "agent_status", "agent_trace":
+		rec, found := h.agentRun(ctx, plan.ID, owner)
+		if !found {
+			return notFound("agent")
+		}
+		if plan.Action == "agent_trace" {
+			return agentloop.TraceReply(*rec), "", http.StatusOK
+		}
+		return agentloop.FormatPublicAgentResponse(*rec, false), "", http.StatusOK
 	}
-	if r.Method == http.MethodDelete {
-		pr, ok := h.requireScope(w, r, "crawl:fetch")
-		if !ok {
-			return
-		}
-		if !h.cancelJob(r.Context(), kind, id, pr.EffectiveOwnerID()) {
-			writeJSON(w, http.StatusNotFound, map[string]any{"success": false, "error": kind + "_not_found"})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"success": true, "status": "cancelled"})
-		return
+	if plan.Address != "" && status < http.StatusBadRequest {
+		// Firecrawl's clients take any 200 for a started job.
+		answer["url"], status = origin+plan.Address+strField(answer["id"]), http.StatusOK
 	}
-	writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"success": false, "error": "method_not_allowed"})
+	return answer, "", status
 }
 
-func (h *RouteHandler) handleTavilyCompat(w http.ResponseWriter, r *http.Request, subPath string) {
-	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"detail": map[string]any{"error": "method_not_allowed"}})
-		return
-	}
-	started := time.Now()
-	payload, okBody := readCompatJSON(w, r)
-	if !okBody {
-		return
-	}
-	delete(payload, "api_key")
-
-	switch subPath {
-	case "/search":
-		pr, ok := h.requireScope(w, r, "crawl:read")
-		if !ok {
-			return
-		}
-		q := strings.TrimSpace(strField(payload["query"]))
-		maxRes := intField(payload["max_results"], 5, 1, 20)
-		incRaw := payload["include_raw_content"] == true || strField(payload["include_raw_content"]) == "markdown"
-		if incRaw && !pr.HasScope("crawl:fetch") {
-			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="crawl:fetch"`)
-			writeJSON(w, http.StatusForbidden, map[string]any{"detail": map[string]any{"error": "insufficient_scope"}})
-			return
-		}
-		out, status := h.ExecuteSearch(r.Context(), map[string]any{
-			"query":  q,
-			"limit":  maxRes,
-			"scrape": incRaw,
-		}, r.Header, pr.EffectiveOwnerID())
-		if status >= 400 {
-			// Like the Cloudflare hub: the search error body as is ({ok, error, message}).
-			writeJSON(w, status, out)
-			return
-		}
-		rawHits, _ := out["results"].([]WebSearchHit)
-		results := make([]map[string]any, 0, len(rawHits))
-		for i, hit := range rawHits {
-			score := hit.Score
-			if score <= 0 {
-				score = float64(len(rawHits)-i) / float64(max(1, len(rawHits)))
-			}
-			item := map[string]any{
-				"title":   hit.Title,
-				"url":     hit.URL,
-				"content": firstNonEmpty(hit.Snippet, hit.Description, hit.Markdown),
-				"score":   score,
-			}
-			if incRaw {
-				item["raw_content"] = hit.Markdown
-			}
-			results = append(results, item)
-		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":            true,
-			"query":         q,
-			"results":       results,
-			"response_time": time.Since(started).Seconds(),
-		})
-
-	case "/extract":
-		pr, ok := h.requireScope(w, r, "crawl:fetch")
-		if !ok {
-			return
-		}
-		urls := stringSliceField(payload["urls"])
-		if len(urls) == 0 {
-			if single := strings.TrimSpace(strField(payload["urls"])); single != "" {
-				urls = []string{single}
-			} else if u := strings.TrimSpace(strField(payload["url"])); u != "" {
-				urls = []string{u}
-			}
-		}
-		if len(urls) == 0 || len(urls) > 20 {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"detail": map[string]any{"error": "urls must contain 1..20 URLs"}})
-			return
-		}
-		// Like the Cloudflare hub: the passages of POST /v1/extract, as Tavily's results and failed_results.
-		extractPayload := maps.Clone(payload)
-		extractPayload["urls"] = urls
-		out, _, status := h.ExecuteExtract(r.Context(), extractPayload, r.Header, pr.EffectiveOwnerID())
-		if status != http.StatusOK {
-			writeJSON(w, status, out)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"results": out["results"], "failed_results": out["failedResults"]})
-
-	case "/map":
-		if _, ok := h.requireScope(w, r, "crawl:fetch"); !ok {
-			return
-		}
-		// Like the Cloudflare hub: the request body is the map request; the answer is the map's url and links.
-		mapPayload := maps.Clone(payload)
-		if strings.TrimSpace(strField(mapPayload["url"])) == "" && strField(payload["base_url"]) != "" {
-			mapPayload["url"] = payload["base_url"]
-		}
-		out, _, status := h.ExecuteMap(r.Context(), mapPayload, r.Header)
-		if status != http.StatusOK {
-			writeJSON(w, status, out)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"base_url": out["url"], "results": out["links"]})
-
-	default:
-		writeJSON(w, http.StatusNotFound, map[string]any{"detail": map[string]any{"error": "not_found"}})
-	}
+func notFound(kind string) (map[string]any, string, int) {
+	return map[string]any{"error": kind + "_not_found"}, "", http.StatusNotFound
 }
 
-func readCompatJSON(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
-	buf, tooLarge, err := ReadBoundedBody(w, r, maxScrapeBodyBytes)
-	if tooLarge {
-		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"success": false, "error": "payload_too_large"})
-		return nil, false
+func (h *RouteHandler) searchForCompat(ctx context.Context, payload map[string]any, hdr http.Header, p AuthPrincipal) (map[string]any, int) {
+	wantsPages := boolField(payload["scrape"]) || boolField(payload["include_raw_content"]) || boolField(payload["includeRawContent"])
+	payload["scrape"] = wantsPages && p.HasScope("crawl:fetch")
+	answer, status := h.ExecuteSearch(ctx, payload, hdr, p.EffectiveOwnerID())
+	hits, _ := answer["results"].([]WebSearchHit)
+	for i := range hits {
+		if hits[i].Score <= 0 {
+			hits[i].Score = float64(len(hits)-i) / float64(len(hits))
+		}
 	}
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "error": "bad_json"})
-		return nil, false
-	}
-	var m map[string]any
-	if err := json.Unmarshal(buf, &m); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "error": "bad_json"})
-		return nil, false
-	}
-	return m, true
+	return answer, status
 }

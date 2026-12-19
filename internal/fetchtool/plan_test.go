@@ -165,3 +165,27 @@ func TestInlineChars(t *testing.T) {
 		}
 	}
 }
+
+func TestWhereACallRuns(t *testing.T) {
+	for _, c := range []struct{ target, site, wantTarget, wantSite, problem string }{
+		{"", "", "auto", "", "Unsupported target"},
+		{" Agent ", " Home-1 ", "agent", "home-1", ""},
+		{"container", "", "auto", "", ""},
+		{"cloudflare", "", "", "", "Unsupported target 'cloudflare' (allowed: auto, agent)"},
+		{"agent", "a b", "", "", "Invalid site ID 'a b'"},
+	} {
+		plan := NewPlan(Call{Args: map[string]any{"url": "https://example.com/", "target": c.target, "site": c.site}}, time.Unix(0, 0))
+		if c.problem != "" {
+			if !strings.HasPrefix(plan.Problem, c.problem) {
+				t.Errorf("%+v: got %q", c, plan.Problem)
+			}
+			continue
+		}
+		if plan.Problem != "" || plan.Target != c.wantTarget || plan.Site != c.wantSite {
+			t.Errorf("%+v: got %q %q %q", c, plan.Target, plan.Site, plan.Problem)
+		}
+	}
+	if plan := NewPlan(Call{Args: map[string]any{"url": "https://example.com/"}}, time.Unix(0, 0)); plan.Target != "auto" {
+		t.Errorf("without a target: %q", plan.Target)
+	}
+}

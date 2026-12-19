@@ -105,18 +105,18 @@ func TestSearchArtifactMCPAndAgentTools(t *testing.T) {
 	}
 	artID := rte.handler.persistArtifact(ctx, strings.Join(rows, "\n"), "owner", "public")
 
-	res := rte.handler.executeMCPToolCall(ctx, http.Header{}, "search_artifact", map[string]any{"artifactId": artID, "filter": "status=open", "limit": 100}, owner)
-	text := res["content"].([]map[string]any)[0]["text"].(string)
+	res := callToolAs(t, rte.handler, owner, "search_artifact", map[string]any{"artifactId": artID, "filter": "status=open", "limit": 100})
+	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
 	out := decodeMCPToolText(t, res)
 	if res["isError"] == true || len(text) > 40_000 || out["totalMatches"] != 1500.0 || out["nextCursor"] == nil {
 		t.Fatalf("isError %v, %d chars, total %v", res["isError"], len(text), out["totalMatches"])
 	}
-	bad := rte.handler.executeMCPToolCall(ctx, http.Header{}, "search_artifact", map[string]any{"artifactId": artID}, owner)
+	bad := callToolAs(t, rte.handler, owner, "search_artifact", map[string]any{"artifactId": artID})
 	if bad["isError"] != true || decodeMCPToolText(t, bad)["status"] != 400.0 {
 		t.Fatalf("missing query: %+v", bad)
 	}
 	noScope := AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u", Scopes: []string{"mcp:call"}}
-	if r := rte.handler.executeMCPToolCall(ctx, http.Header{}, "search_artifact", map[string]any{"artifactId": artID, "text": "a"}, noScope); r["isError"] != true {
+	if r := callToolAs(t, rte.handler, noScope, "search_artifact", map[string]any{"artifactId": artID, "text": "a"}); r["isError"] != true {
 		t.Fatal("crawl:read must be required")
 	}
 

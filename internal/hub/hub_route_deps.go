@@ -33,6 +33,9 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 		deps.StoreScrapeCache = s.storeScrapeCache
 		deps.PersistMarkdownArtifact = s.persistMarkdownArtifact
 		deps.OpenArtifactSet = s.openArtifactSet
+		if s.store.SetsEnabled() {
+			deps.StoreText = s.storeText
+		}
 		deps.ReadArtifactPage = s.readArtifactPage
 		deps.OpenArtifactText = s.openArtifactText
 		deps.RecordHostTelemetry = s.recordHostTelemetry
@@ -74,6 +77,14 @@ func (s *Server) persistMarkdownArtifact(_ context.Context, md, ownerID, visibil
 	isPriv := visibility == "private" || (ownerID != "" && ownerID != "owner")
 	id, _, _, err := s.store.PersistMarkdownArtifact(firstNonEmpty(ownerID, "owner"), "", "", md, isPriv)
 	return id, err
+}
+
+func (s *Server) storeText(ctx context.Context, ownerID, contentType, text string) (string, error) {
+	set, _, err := s.store.StoreSet(ctx, firstNonEmpty(ownerID, "owner"), contentType, strings.NewReader(text))
+	if err != nil {
+		return "", err
+	}
+	return set.ID, nil
 }
 
 func (s *Server) openArtifactSet(_ context.Context, req ArtifactSliceRequest, sha string) (*hubstore.ArtifactSet, bool) {

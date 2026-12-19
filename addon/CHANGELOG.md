@@ -66,6 +66,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **Text that `fetch_url` and `fetch_batch` leave out can be read on the self-hosted hub.** Their answers promised an
+  `artifactId` for `read_artifact`, but had none, or one that could not be opened.
 - **Rich text in dataset and changelog pages keeps all of its text.** A `<` in it used to swallow the words up to the next
   tag, nested lists lost their levels, and scripts could leave their code behind.
 - **`edgefetch <url>` says when a page has no text without JavaScript.** It printed nothing and reported success. It now

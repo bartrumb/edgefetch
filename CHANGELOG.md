@@ -66,6 +66,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **A node can no longer name a private address in the result of a browser action.** The Cloudflare hub checked the final
+  address of a page but not the addresses of each action.
 - **Every `/v1` route of the Cloudflare hub refuses a request the same way.** A refusal is
   `{ "ok": false, "error": "...", "message": "..." }` with the status codes as before. `/v1/salaries` answers a body that is
   not JSON with `bad_json`.

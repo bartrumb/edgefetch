@@ -1,7 +1,7 @@
 // Test support: the hub's own SQLite stores, on databases that live in memory. Not part of the Worker.
 import { DatabaseSync } from 'node:sqlite';
 import { ACTIVITY_SQLITE_SCHEMA, type ActivityStore, createSqliteActivityStore } from '../../src/activity-log';
-import { type AgentHubDeps, AgentHubEngine } from '../../src/agent-hub';
+import { type AgentHubDeps, AgentHubEngine, type HostHealthRecord } from '../../src/agent-hub';
 import {
   AGENT_HUB_SQLITE_SCHEMA,
   createSqliteAffinityStore,
@@ -78,6 +78,20 @@ export const createMemoryHostWindowStore = (clock?: () => number) => memoryHubSt
 export const createMemoryAffinityStore = (clock?: () => number) => memoryHubStores(clock).affinities;
 export const createMemoryHostHealthStore = () => memoryHubStores().hostHealth;
 export const createMemorySiteStatsStore = (clock?: () => number) => memoryHubStores(clock).siteStats;
+
+/** What a hub remembers about a host, with nothing counted yet except what `seen` says. */
+export const hostHealthRecord = (host: string, seen: Partial<HostHealthRecord> = {}): HostHealthRecord => ({
+  host,
+  okCount: 0,
+  rateLimit429Count: 0,
+  challengeCount: 0,
+  error5xxCount: 0,
+  rateLimitStreak: 0,
+  ewmaTtfbMs: 0,
+  recommendedPauseMs: 0,
+  updatedAt: Date.now(),
+  ...seen,
+});
 
 /**
  * The hub's dispatcher on stores of its own, unless the test passes the ones it wants to look into. With a clock of the

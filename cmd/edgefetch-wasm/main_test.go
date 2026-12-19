@@ -22,12 +22,12 @@ func TestWasmReactorExportsRoundTrip(t *testing.T) {
 		t.Fatal("ef_out_ptr does not point at the reply")
 	}
 
-	rawMeta := `{"op":"classify_waf","meta":null}`
-	rawBody := "clean text"
+	rawMeta := `{"op":"node_call_read","meta":null}`
+	rawBody := `{"requests":[{"url":"https://shop.example.com/"}]}`
 	copy(wasmInBuf, rawMeta)
 	copy(wasmInBuf[len(rawMeta):], rawBody)
 	rawLen := efCallRaw(uint32(len(rawMeta)), uint32(len(rawMeta)+len(rawBody)))
-	if rawLen == 0 || !strings.Contains(string(wasmOutBuf[:rawLen]), `"match"`) {
+	if rawLen == 0 || !strings.Contains(string(wasmOutBuf[:rawLen]), `"shop.example.com"`) {
 		t.Fatalf("unexpected efCallRaw output: %q", string(wasmOutBuf[:rawLen]))
 	}
 

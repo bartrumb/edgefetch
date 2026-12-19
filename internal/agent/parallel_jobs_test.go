@@ -22,6 +22,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 )
 
 func testJob(id, nonce, renderMode string, urls ...string) controlMessage {
@@ -138,8 +139,8 @@ func TestDispatchQueueStartsJobsInOrderWithinItsLimits(t *testing.T) {
 	}
 
 	// The announced capacity is capped.
-	if got := newDispatchQueue(99, nil).maxJobs; got != MaxJobsCeiling {
-		t.Fatalf("maxJobs = %d, want %d", got, MaxJobsCeiling)
+	if got := newDispatchQueue(99, nil).maxJobs; got != fleet.MaxJobsCeiling {
+		t.Fatalf("maxJobs = %d, want %d", got, fleet.MaxJobsCeiling)
 	}
 }
 
@@ -268,7 +269,7 @@ func TestMaxJobsConfig(t *testing.T) {
 		{`,"max_jobs":1`, "", 1},
 		{`,"max_jobs":2`, "", 2},
 		{`,"max_jobs":2`, "4", 4},
-		{`,"max_jobs":50`, "", MaxJobsCeiling},
+		{`,"max_jobs":50`, "", fleet.MaxJobsCeiling},
 		{``, "", Config{}.maxJobs()},
 	} {
 		cfg, err := load(tc.body, tc.env)

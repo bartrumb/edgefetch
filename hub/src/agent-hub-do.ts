@@ -31,6 +31,7 @@ import {
   type CompleteJobResult,
   type HostHealthRecord,
   type HubSocketLike,
+  type NodeHello,
   type NodeRelayResult,
 } from './agent-hub';
 import {
@@ -101,8 +102,6 @@ import {
 } from './tracker-list';
 
 const DAILY_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
-
-type NodeHello = Parameters<AgentHubEngine['registerAgent']> extends [unknown, unknown, ...infer About] ? About : never;
 
 export class AgentHubDO extends DurableObject<Env> {
   private readonly engine: AgentHubEngine;
@@ -255,12 +254,13 @@ export class AgentHubDO extends DurableObject<Env> {
     const { headers } = request;
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    await this.admitNode(server, (headers.get('x-verified-site') ?? '').trim().toLowerCase(), headers.get('x-agent-arch'), {
+    await this.admitNode(server, (headers.get('x-verified-site') ?? '').trim().toLowerCase(), {
+      arch: headers.get('x-agent-arch'),
       version: headers.get('x-agent-version'),
       browserVersion: headers.get('x-agent-browser-version'),
       browserSandbox: headers.get('x-agent-browser-sandbox'),
       publicIp: headers.get('x-verified-ip') ?? headers.get('cf-connecting-ip'),
-      capabilities: headers.get('x-agent-capabilities'),
+      capabilities: headers.get('x-agent-capabilities')?.split(',') ?? null,
       maxJobs: headers.get('x-agent-max-jobs'),
     });
     const selectedProto = (request.headers.get('sec-websocket-protocol') ?? '')
@@ -274,10 +274,10 @@ export class AgentHubDO extends DurableObject<Env> {
     });
   }
 
-  private async admitNode(server: WebSocket, siteId: string, ...about: NodeHello): Promise<void> {
+  private async admitNode(server: WebSocket, siteId: string, hello: NodeHello): Promise<void> {
     this.ctx.acceptWebSocket(server, [`site:${siteId}`]);
     const socket = server as unknown as HubSocketLike;
-    const att = this.engine.registerAgent(socket, siteId, ...about);
+    const att = this.engine.registerAgent(socket, siteId, hello);
     server.send(JSON.stringify({ type: 'hello', siteId: att.siteId }));
     this.engine.sendCurrentTrackerListToSocket(socket);
     await this.activity.recordEvent({
@@ -667,7 +667,7 @@ export class AgentHubDO extends DurableObject<Env> {
           });
         }
       } else if (msg.type === 'tracker_list_ack') {
-        this.engine.noteTrackerListAck(ws as unknown as HubSocketLike, msg.version);
+        this.engine.updateAgentHello(ws as unknown as HubSocketLike, { trackerListVersion: msg.version });
       }
     } catch {
       // ignore malformed frames

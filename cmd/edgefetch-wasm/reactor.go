@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
@@ -120,6 +119,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 
 // rawHandlers do the same for dispatchWasmRawRPC, whose operations get one large text next to their JSON.
 var rawHandlers = []func(op string, meta json.RawMessage, text string) (any, bool, error){
+	handleNodeCallRawRPC,
 	handleCatalogRawRPC,
 	handleAgentRawRPC,
 	handleMcpRawRPC,
@@ -331,14 +331,6 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 	case "detect_prompt_injection":
 		return extract.DetectPromptInjection(rawStr, ""), nil
 
-	case "classify_waf":
-		var p classify.WAFChallengeInput
-		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &p)
-		}
-		p.RawHTML = rawStr
-		return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
-
 	default:
 		for _, handle := range rawHandlers {
 			if out, handled, err := handle(env.Op, env.Meta, rawStr); handled {
@@ -404,8 +396,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		return validatePathPatterns(env.Payload)
 	case "wiki_parse_url":
 		return parseWikiURL(env.Payload)
-	case "classify_waf":
-		return classifyWAF(env.Payload)
 	case "check_public_url":
 		return checkPublicURL(env.Payload)
 	case "resolve_user_agent_profile":
@@ -474,14 +464,6 @@ func parseWikiURL(payload json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"article": extract.ParseWikipediaArticleURL(p.URL)}, nil
-}
-
-func classifyWAF(payload json.RawMessage) (any, error) {
-	var p classify.WAFChallengeInput
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return map[string]any{"match": classify.ClassifyWAFAndChallengeFull(p)}, nil
 }
 
 func checkPublicURL(payload json.RawMessage) (any, error) {

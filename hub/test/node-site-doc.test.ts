@@ -10,9 +10,8 @@ test('adapter feeds go to a node that can finish large ones, and to an older nod
     const sockets: Array<HubSocketLike & { tags: string[] }> = [];
     const engine = createTestHubEngine({
       getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
-      cooldowns: { isCooledDown: () => false, setCooldown() {}, clearSite() {} },
       hostWindows: createMemoryHostWindowStore(),
-    } as unknown as ConstructorParameters<typeof AgentHubEngine>[0]);
+    });
     for (const [i, [siteId, capabilities]] of nodes.entries()) {
       let attachment: unknown;
       const sock = {
@@ -32,7 +31,7 @@ test('adapter feeds go to a node that can finish large ones, and to an older nod
         deserializeAttachment: () => attachment,
       } as unknown as HubSocketLike & { tags: string[] };
       sockets.push(sock);
-      engine.registerAgent(sock, siteId, 'amd64', { version: '2.8.52', publicIp: `203.0.113.${i + 1}`, capabilities });
+      engine.registerAgent(sock, siteId, { arch: 'amd64', version: '2.8.52', publicIp: `203.0.113.${i + 1}`, capabilities });
     }
     const body = { requests: [{ id: 'f', url: 'https://api.ashbyhq.com/x', kind: 'json', ...(siteDoc ? { siteDoc: { pageUrl: ASHBY[0] } } : {}) }] };
     const res = await engine.dispatchFetch(JSON.stringify(body), {}, {});

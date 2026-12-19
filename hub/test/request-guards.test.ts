@@ -494,7 +494,7 @@ test('wiki cache scope, unsafe host names, OCR text and the final URL a node rep
     cooldowns: createMemoryCooldownStore(),
     selfHost: 'hub.example.com',
   });
-  engine.registerAgent(fakeSocket, 'node-r5', 'amd64');
+  engine.registerAgent(fakeSocket, 'node-r5', { arch: 'amd64' });
   const dispatchPromise = engine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'r1', url: 'https://r5agent.example.com/page', kind: 'html' }] }),
     {},

@@ -800,7 +800,7 @@ func TestHubPickAgentCapabilitiesLRUStickyAndCooldowns(t *testing.T) {
 	now := time.Now()
 	s.mu.Lock()
 	s.agents["site-http"] = &agentSession{siteID: "site-http", capabilities: []string{"http2"}, lastJobAt: now.Add(-10 * time.Minute)}
-	s.agents["site-br-old"] = &agentSession{siteID: "site-br-old", capabilities: []string{"BROWSER-V1"}, lastJobAt: now.Add(-5 * time.Minute)}
+	s.agents["site-br-old"] = &agentSession{siteID: "site-br-old", capabilities: []string{"browser-v1"}, lastJobAt: now.Add(-5 * time.Minute)}
 	s.agents["site-br-new"] = &agentSession{siteID: "site-br-new", capabilities: []string{"browser-v1"}, lastJobAt: now.Add(-1 * time.Minute)}
 	s.cooldowns["site-br-old|cool.example"] = now.Add(-time.Second) // expired -> deleted
 	s.cooldowns["site-br-new|cool.example"] = now.Add(time.Minute)  // active -> skipped

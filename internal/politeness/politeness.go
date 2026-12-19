@@ -311,36 +311,27 @@ func (r *Registry) Get(host string, now time.Time) *HostState {
 }
 
 // ParseRetryAfter parses an RFC 9110 `Retry-After` header (delta-seconds or HTTP-date), clamped to `[0, MaxRetryAfter]`.
-// Clamps `secs` before multiplying by `time.Second` so large headers like `Retry-After: 9227000000` cannot overflow `int64`.
 func ParseRetryAfter(val string, now time.Time) time.Duration {
+	wait, _ := RetryAfter(val, now)
+	return min(wait, MaxRetryAfter)
+}
+
+// RetryAfter is ParseRetryAfter without its limit of five minutes. ok is false when val says nothing.
+func RetryAfter(val string, now time.Time) (wait time.Duration, ok bool) {
+	const limit = 365 * 24 * time.Hour
 	val = strings.TrimSpace(val)
-	if val == "" {
-		return 0
+	secs, err := strconv.ParseInt(val, 10, 64)
+	if err == nil || errors.Is(err, strconv.ErrRange) {
+		if strings.HasPrefix(val, "-") {
+			return 0, false
+		}
+		return time.Duration(min(secs, int64(limit/time.Second))) * time.Second, true
 	}
-	const maxSecs = int64(MaxRetryAfter / time.Second)
-	if secs, err := strconv.ParseInt(val, 10, 64); err == nil {
-		if secs <= 0 {
-			return 0
-		}
-		if secs >= maxSecs {
-			return MaxRetryAfter
-		}
-		return time.Duration(secs) * time.Second
-	} else if errors.Is(err, strconv.ErrRange) && !strings.HasPrefix(val, "-") {
-		return MaxRetryAfter
+	// The date formats of RFC 9110 section 5.6.7, without importing net/http.
+	if t, isDate := parseHTTPDateUTC(val); isDate {
+		return min(max(t.Sub(now), 0), limit), true
 	}
-	// Parse RFC 9110 §5.6.7 HTTP-date formats (`Mon, 02 Jan 2006 15:04:05 GMT`, RFC 850, and ANSI C) without importing net/http.
-	if t, ok := parseHTTPDateUTC(val); ok {
-		d := t.Sub(now)
-		if d <= 0 {
-			return 0
-		}
-		if d > MaxRetryAfter {
-			return MaxRetryAfter
-		}
-		return d
-	}
-	return 0
+	return 0, false
 }
 
 func parseHTTPDateUTC(val string) (time.Time, bool) {

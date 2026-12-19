@@ -1,35 +1,23 @@
 /**
- * Pure coordination engine for the remote crawler nodes (`AgentHubEngine`) and the router that
- * hands every fetch call to them (`routeFetchToNodes`). The hub itself never requests a site.
+ * The state and the sockets of one hub shard (`AgentHubEngine`), and the router that hands every fetch call to the nodes
+ * (`routeFetchToNodes`). The hub itself never requests a site.
  *
- * Routing, Public-IP Load Splitting, Sticky Host Affinity & Polite 429 Failover:
- *  - Public-IP-Aware Load Splitting + Host-Sticky Affinity (Tier 1 Primary):
- *    Connected nodes report CPU architecture, EdgeFetch/Go version, and verified public egress IP (`cf-connecting-ip`).
- *    New origin hosts are assigned to the Least-Recently-Used `publicIp` egress group first (and LRU node within that IP
- *    group), then pinned to that node for 30 minutes (`HOST_STICKY_TTL_MS`) so requests to a single origin reuse one
- *    consistent IP + warm HTTP/2 connection instead of rotating addresses across sequential calls.
- *  - Bounded Per-Host Concurrency + Race-Free Pacing:
- *    At most `maxHostConcurrency` (default 5) calls touching one origin host hold a FIFO slot at once (`hostSlots`).
- *    Each slot holder then passes a short in-DO FIFO pacing mutex (`hostLocks`) that awaits and re-stamps
- *    `hostNextAllowed` (`pauseMs`, 1s default, or `Retry-After`) atomically, so dispatch starts to one host stay spaced
- *    and overlapping calls never sleep together and burst it. A pinned node that cannot start the job yet overflows the
- *    call to a node that can, without moving the pin.
- *  - Parallel Jobs Per Node:
- *    A node announces how many jobs it runs at once (`maxJobs`, 1 when it announces none, at most `MAX_NODE_JOBS`). Jobs
- *    for the same site never overlap on one node, and one slot stays free of renders (`NodeSlots`).
- *  - Polite HTTP `429` Cooldown + Wait Before Failover To Another Node:
- *    When an origin returns HTTP `429` (`outcome !== 'challenge'`), `AgentHubEngine` cools down both `siteId` and
- *    `ip:<publicIp>` in SQLite (`site_cooldowns`). Before any failover node
- *    re-attempts that host, the coordinator waits out the origin's full `Retry-After` header (or `15s` default throttle
- *    pause when `Retry-After` is absent). If `Retry-After` exceeds the caller's remaining `maxSeconds` budget, the `429`
- *    is returned directly to the caller without failing over to another IP.
+ * Who gets what is decided in Go: internal/fleet (nodes and their job slots) and internal/nodecall (a call and its
+ * replies). In short:
+ *  - A host stays with one node for 30 minutes, so that a site sees one address. A new host goes to the node whose address
+ *    was used longest ago. When the host's node is busy, a freer one takes the call.
+ *  - At most `maxHostConcurrency` calls are in flight to one host (`hostSlots`), and their starts are a pause apart
+ *    (`hostLocks`).
+ *  - A node runs as many jobs at once as it announces, up to 4, never two for one site, with one slot free of renders
+ *    (`NodeSlots`).
+ *  - After a 429, the node and others with its address leave the host alone. Another node tries only once the time the site
+ *    asked for has passed, and only if the caller can wait that long.
  */
 import { gunzip, readCapped, TooLarge } from './bytes';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { dispatchFetch, type DispatchOptions, MAX_WS_FRAME_BYTES } from './fetch-dispatch';
-import { type FetchRequestShape, HostQueue, MAX_HOST_QUEUE_DEPTH, nodeJobOf, NodeSlots, PermanentJobError, sanitizeMaxJobs } from './job-queue';
+import { HostQueue, MAX_HOST_QUEUE_DEPTH, type NodeJob, NodeSlots, PermanentJobError } from './job-queue';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
-import { compareSemver, normalizeSemverVersion } from './update-check';
 import type { ArtifactSetSummary } from './artifact-set';
 import { type ArtifactSetPartAuthorization } from './artifact-upload';
 import { MAX_ARTIFACT_CONTENT_BYTES } from './storage';
@@ -46,8 +34,43 @@ export function runFleetPlan(req: Record<string, unknown>): FleetPlanResult {
   return callCoreWasm<FleetPlanResult>('fleet_plan', req);
 }
 
-export const HOST_STICKY_TTL_MS = 30 * 60_000;
-export const MAX_COOLDOWN_MS = 60 * 60_000;
+/** What a node says about itself, in its headers or its `agent_hello`. */
+export interface NodeHello {
+  arch?: string | null;
+  version?: string | null;
+  goVersion?: string | null;
+  browserVersion?: string | null;
+  browserSandbox?: string | boolean | null;
+  trackerListVersion?: string | null;
+  publicIp?: string | null;
+  capabilities?: string[] | null;
+  maxJobs?: string | number | null;
+}
+
+type CleanHello = Partial<
+  Pick<AgentAttachment, 'arch' | 'version' | 'goVersion' | 'browserVersion' | 'browserSandbox' | 'trackerListVersion' | 'publicIp' | 'capabilities' | 'maxJobs'>
+> & { relay?: boolean };
+
+/** What can be believed of it, decided in Go (`fleet.Hello`). `relay` is set for a version that can answer whole requests. */
+const cleanHello = (hello: NodeHello): CleanHello => callCoreWasm<CleanHello>('node_hello', hello);
+
+/** The part of `nodecall.Round` that a call knows. */
+interface CallRound {
+  requests: object[];
+  pending: number[];
+  tried: string[][];
+  hosts: string[];
+  nodes: AgentAttachment[];
+  onlySite: string | undefined;
+}
+
+/** `nodecall.Assignment` */
+interface Assignment {
+  batches: Array<{ siteId: string; requests: number[]; hosts: string[]; job: NodeJob }>;
+  pins: Record<string, string>;
+  pinMs: number;
+}
+
 export const MAX_REPLY_BYTES = 20 << 20; // 20 MiB decompressed cap
 /**
  * Default ceiling on calls in flight to one origin host at once, across all worker nodes. Dispatch starts to that host
@@ -67,7 +90,7 @@ export interface AgentAttachment {
   trackerListVersion?: string;
   publicIp?: string;
   capabilities?: string[];
-  /** Jobs this node runs at once, as announced and clamped to `MAX_NODE_JOBS`. Absent means 1. */
+  /** Jobs this node runs at once, as announced, at most 4. Absent means 1. */
   maxJobs?: number;
   connectedAt: number;
   lastJobAt: number;
@@ -126,7 +149,8 @@ export interface AffinityPin {
 }
 
 export interface CooldownStore {
-  isCooledDown(host: string, siteId: string, now: number): boolean;
+  /** The nodes and addresses (`ip:…`) that leave this host alone for now. */
+  coolingFor(host: string, now: number): string[];
   setCooldown(host: string, siteId: string, expiresAt: number): void;
   clearSite(siteId: string): void;
   listPins(now: number): AffinityPin[];
@@ -182,80 +206,10 @@ export interface HostHealthRecord {
 }
 
 export interface HostHealthStore {
-  recordOutcome(params: {
-    host: string;
-    status: number;
-    outcome: string;
-    ttfbMs?: number;
-    retryAfterMs?: number;
-    wafVendor?: string;
-    now: number;
-  }): void;
-  getRecommendedPauseMs(host: string): number;
+  get(host: string): HostHealthRecord | null;
+  set(record: HostHealthRecord): void;
   listHosts(limit?: number): HostHealthRecord[];
   clearAll(): void;
-}
-
-export function computeNextHostHealth(
-  prev: HostHealthRecord | undefined,
-  params: {
-    host: string;
-    status: number;
-    outcome: string;
-    ttfbMs?: number;
-    retryAfterMs?: number;
-    wafVendor?: string;
-    now: number;
-  },
-): HostHealthRecord {
-  const host = params.host.toLowerCase();
-  const cur: HostHealthRecord = prev
-    ? { ...prev }
-    : {
-        host,
-        okCount: 0,
-        rateLimit429Count: 0,
-        challengeCount: 0,
-        error5xxCount: 0,
-        rateLimitStreak: 0,
-        ewmaTtfbMs: 0,
-        recommendedPauseMs: 0,
-        updatedAt: params.now,
-      };
-
-  const is429 = params.status === 429;
-  const isChallenge = params.outcome === 'challenge' || Boolean(params.wafVendor);
-  const is5xx = params.status >= 500 && params.status <= 599;
-  const isOk = params.outcome === 'ok' && params.status >= 200 && params.status < 400;
-
-  if (is429) {
-    cur.rateLimit429Count++;
-    cur.rateLimitStreak++;
-    const baseWait = Math.max(2_000, params.retryAfterMs && params.retryAfterMs > 0 ? Math.min(30_000, params.retryAfterMs) : 3_000);
-    cur.recommendedPauseMs = Math.min(30_000, Math.round(baseWait * Math.pow(2, Math.min(3, cur.rateLimitStreak - 1))));
-  } else if (isChallenge) {
-    cur.challengeCount++;
-    cur.recommendedPauseMs = Math.max(cur.recommendedPauseMs, 5_000);
-  } else if (is5xx) {
-    cur.error5xxCount++;
-    cur.recommendedPauseMs = Math.min(30_000, Math.max(cur.recommendedPauseMs, 2_500));
-  } else if (isOk) {
-    cur.okCount++;
-    if (cur.recommendedPauseMs > 0) {
-      const decayed = Math.floor(cur.recommendedPauseMs * 0.7);
-      cur.recommendedPauseMs = decayed < 800 ? 0 : decayed;
-      if (cur.recommendedPauseMs === 0) cur.rateLimitStreak = 0;
-    }
-  }
-
-  if (typeof params.ttfbMs === 'number' && Number.isFinite(params.ttfbMs) && params.ttfbMs >= 0) {
-    cur.ewmaTtfbMs = cur.ewmaTtfbMs === 0 ? Math.round(params.ttfbMs) : Math.round(cur.ewmaTtfbMs * 0.75 + params.ttfbMs * 0.25);
-  }
-  if (params.wafVendor) {
-    cur.lastWafVendor = params.wafVendor;
-  }
-  cur.updatedAt = params.now;
-  return cur;
 }
 
 /** A node's answer, and what it uploaded ahead of it. */
@@ -332,19 +286,9 @@ function isAttachment(v: unknown): v is AgentAttachment {
   return typeof a.siteId === 'string' && typeof a.connectedAt === 'number' && a.replaced !== true;
 }
 
-/** From this version on, a node's built-in Go hub follows every scrape option that `requestNeedsHub` lets through. */
-export const MIN_RELAY_NODE_VERSION = '2.9.4';
-/** The node allows 120 s per relayed request, plus the reply upload. */
-export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
-
 export interface NodeRelayResult {
   siteId: string;
   reply: RelayReplyBody;
-}
-
-function nodeSupportsRelay(version: string | undefined): boolean {
-  const v = normalizeSemverVersion(version);
-  return v !== null && compareSemver(v, MIN_RELAY_NODE_VERSION) >= 0;
 }
 
 function relayErrorReply(status: number, code: string): RelayReplyBody {
@@ -365,59 +309,6 @@ function retireSocket(ws: HubSocketLike, reason: string): void {
   } catch {
     // already closed
   }
-}
-
-function sanitizeArch(raw: string | null | undefined): string {
-  const clean = (raw ?? '').trim().toLowerCase();
-  return /^[a-z0-9_-]{1,24}$/.test(clean) ? clean : 'unknown';
-}
-
-function sanitizeVersion(raw: string | null | undefined): string | undefined {
-  const clean = (raw ?? '').trim().replace(/^v/i, '');
-  return /^[0-9A-Za-z._+-]{1,32}$/.test(clean) ? clean : undefined;
-}
-
-function sanitizeGoVersion(raw: string | null | undefined): string | undefined {
-  const clean = (raw ?? '').trim();
-  return /^(?:go|mv3-)[0-9A-Za-z._+-]{1,28}$/i.test(clean) ? clean : undefined;
-}
-
-function sanitizeBrowserVersion(raw: string | null | undefined): string | undefined {
-  const clean = (raw ?? '').trim();
-  if (!clean || clean.length > 96 || /[\r\n\0<>]/.test(clean)) return undefined;
-  return /^[A-Za-z0-9._/: ()+-]{1,96}$/.test(clean) ? clean : undefined;
-}
-
-function sanitizeBrowserSandbox(raw: unknown): 'on' | 'off' | 'unknown' | undefined {
-  if (typeof raw === 'boolean') return raw ? 'on' : 'off';
-  if (typeof raw !== 'string') return undefined;
-  const clean = raw.trim().toLowerCase();
-  if (clean === 'on' || clean === 'true' || clean === '1' || clean === 'enabled') return 'on';
-  if (clean === 'off' || clean === 'false' || clean === '0' || clean === 'disabled') return 'off';
-  if (clean === 'unknown') return 'unknown';
-  return undefined;
-}
-
-function sanitizeCapabilities(raw?: string | string[] | null): string[] | undefined {
-  if (!raw) return undefined;
-  const items = Array.isArray(raw) ? raw : raw.split(',');
-  const clean = [
-    ...new Set(
-      items
-        .map((s) => (typeof s === 'string' ? s.trim().toLowerCase() : ''))
-        .filter((s) => /^[a-z0-9_-]{1,32}$/.test(s)),
-    ),
-  ];
-  return clean.length > 0 ? clean : undefined;
-}
-
-export function sanitizePublicIp(raw: string | null | undefined): string | undefined {
-  const first = (raw ?? '').split(',')[0]?.trim() ?? '';
-  if (!first || first.length > 45) return undefined;
-  if (/^[0-9]{1,3}(\.[0-9]{1,3}){3}$/.test(first) || /^[0-9a-fA-F:]+$/.test(first)) {
-    return first.toLowerCase();
-  }
-  return undefined;
 }
 
 export interface AgentHubDeps {
@@ -501,8 +392,7 @@ export class AgentHubEngine {
 
   recordHostPacing(host: string | null, nextAllowedAt: number): void {
     if (!host) return;
-    const clamped = Math.min(this.now() + MAX_COOLDOWN_MS, nextAllowedAt);
-    this.hostWindows.setNextAllowed(host, clamped);
+    this.hostWindows.setNextAllowed(host, nextAllowedAt);
   }
 
   /** When the next call to this host may start. */
@@ -510,114 +400,35 @@ export class AgentHubEngine {
     return this.hostWindows.getNextAllowed(host, this.now());
   }
 
-  /** The time to record for the next job sent to one of these nodes, later than that of every job before it. */
-  nextJobStamp(nodes: Array<{ att: AgentAttachment }>, now: number): number {
-    const statsList = nodes.map(({ att }) => ({ lastJobAt: att.lastJobAt }));
-    return runFleetPlan({ statsList, now, lastStamp: this.lastIssuedJobStamp }).nextStamp ?? now;
+  /** Keeps a node, and others with its address, away from a host. */
+  coolDownNode(host: string, { siteId, publicIp }: AgentAttachment, until: number): void {
+    this.cooldowns.setCooldown(host, siteId, until);
+    if (publicIp) this.cooldowns.setCooldown(host, `ip:${publicIp}`, until);
   }
 
-  private setStickyHost(host: string, siteId: string, now: number): void {
-    this.affinities.setStickyHost(host, siteId, now + HOST_STICKY_TTL_MS);
-  }
-
-  private getStickySite(host: string, now: number): string | null {
-    return this.affinities.getStickySite(host, now);
-  }
-
-  isNodeCooledDownForHost(host: string | null, att: AgentAttachment, now: number): boolean {
-    if (!host) return false;
-    if (this.cooldowns.isCooledDown(host, att.siteId, now)) return true;
-    if (att.publicIp && this.cooldowns.isCooledDown(host, `ip:${att.publicIp}`, now)) return true;
-    return false;
-  }
-
-  record429CooldownForNode(host: string, att: AgentAttachment, until: number): void {
-    const expiresAt = Math.min(this.now() + MAX_COOLDOWN_MS, until);
-    this.cooldowns.setCooldown(host, att.siteId, expiresAt);
-    if (att.publicIp) {
-      this.cooldowns.setCooldown(host, `ip:${att.publicIp}`, expiresAt);
-    }
-  }
-
-  /**
-   * Picks an eligible node for `host`:
-   *  1. Honors existing 30m sticky `host -> siteId` affinity so one origin never rotates IPs across sequential calls.
-   *  2. For unpinned hosts, groups eligible nodes by `publicIp` (falling back to `siteId` when IP is unknown), picks
-   *     the Least-Recently-Used `publicIp` egress group first, and picks the LRU node within that group.
-   *  Nodes that can start `job` right away go first, and among those the least loaded relative to its capacity.
-   */
-  chooseCandidateForHost(
-    host: string | null,
-    job: FetchRequestShape | undefined,
-    eligibleIn: Array<{ ws: HubSocketLike; att: AgentAttachment }>,
-    virtualLastJobAt: Map<string, number>,
-    now: number,
-    wantSite?: string,
-  ): { ws: HubSocketLike; att: AgentAttachment } {
-    let eligible = eligibleIn;
-    let pinnedBusy = false;
-    const startsNow = (c: { att: AgentAttachment }) => this.nodeSlots.wouldStart(c.att, nodeJobOf([job], c.att));
-    if (!wantSite && host) {
-      const stickySite = this.getStickySite(host, now);
-      if (stickySite) {
-        const match = eligible.find((c) => c.att.siteId === stickySite);
-        if (match) {
-          this.setStickyHost(host, match.att.siteId, now);
-          // The pinned node keeps the host unless the job has to wait there and another eligible node can start it
-          // now, or has a shorter job queue when none can: then this call overflows to that node (bounded by
-          // maxHostConcurrency) while the pin stays on the original node. Ties keep the pinned node.
-          if (startsNow(match)) return match;
-          if (!eligible.some(startsNow) && this.nodeSlots.load(match.att) <= Math.min(...eligible.map((c) => this.nodeSlots.load(c.att)))) {
-            return match;
-          }
-          pinnedBusy = true;
-        }
-      }
-    }
-    const free = eligible.filter(startsNow);
-    if (free.length > 0) eligible = free;
-    if (eligible.length > 1) {
-      // Spread jobs by free capacity; when every node is full, queue behind the shortest job queue.
-      const minLoad = Math.min(...eligible.map((c) => this.nodeSlots.load(c.att)));
-      eligible = eligible.filter((c) => this.nodeSlots.load(c.att) === minLoad);
-    }
-
-    let chosen = eligible[0]!;
-    if (eligible.length > 1) {
-      const stats: Record<string, Array<{ lastJobAt: number }>> = {};
-      for (const { att } of eligible) {
-        const v = virtualLastJobAt.get(att.siteId) ?? 0;
-        const s = this.siteStats.getStats(att.siteId);
-        if (v > 0 || s) stats[att.siteId] = [...(v > 0 ? [{ lastJobAt: v }] : []), ...(s ? [s] : [])];
-      }
-      const winId = runFleetPlan({
-        candidates: eligible.map(({ att }) => ({ siteId: att.siteId, publicIp: att.publicIp, lastJobAt: att.lastJobAt, connectedAt: att.connectedAt })),
-        stats,
-      }).order?.[0];
-      if (winId) chosen = eligible.find((c) => c.att.siteId === winId) ?? chosen;
-    }
-
-    if (!wantSite && host && !pinnedBusy) {
-      this.setStickyHost(host, chosen.att.siteId, now);
-    }
-    return chosen;
+  /** Splits the open requests of a call over the nodes. */
+  assign({ hosts, nodes, ...call }: CallRound): Assignment {
+    const now = this.now();
+    return callCoreWasm<Assignment>('node_call_assign', {
+      ...call,
+      nodes: nodes.map((att) => ({
+        siteId: att.siteId,
+        publicIp: att.publicIp,
+        capabilities: att.capabilities,
+        maxJobs: att.maxJobs,
+        connectedAt: att.connectedAt,
+        lastJobAt: Math.max(att.lastJobAt, this.siteStats.getStats(att.siteId)?.lastJobAt ?? 0),
+        jobs: this.nodeSlots.claimed(att.siteId),
+      })),
+      cooling: Object.fromEntries(hosts.map((host) => [host, this.cooldowns.coolingFor(host, now)])),
+      pins: Object.fromEntries(hosts.map((host) => [host, this.affinities.getStickySite(host, now) ?? ''])),
+      now,
+      lastStamp: this.lastIssuedJobStamp,
+    });
   }
 
   /** Attaches metadata onto a newly accepted node WebSocket, retiring any stale duplicate socket for that siteId. */
-  registerAgent(
-    ws: HubSocketLike,
-    siteId: string,
-    arch?: string | null,
-    meta?: {
-      version?: string | null;
-      goVersion?: string | null;
-      browserVersion?: string | null;
-      browserSandbox?: string | boolean | null;
-      publicIp?: string | null;
-      capabilities?: string | string[] | null;
-      maxJobs?: string | number | null;
-    },
-  ): AgentAttachment {
+  registerAgent(ws: HubSocketLike, siteId: string, hello: NodeHello = {}): AgentAttachment {
     const normalized = siteId.trim().toLowerCase();
     let prev = this.siteStats.getStats(normalized);
     const oldNonZero: SiteStatsRecord[] = [];
@@ -634,23 +445,11 @@ export class AgentHubEngine {
       prev = runFleetPlan({ statsList: [...(prev ? [prev] : []), ...oldNonZero] }).foldedStats ?? prev;
       if (prev) this.siteStats.setStats({ ...prev, siteId: normalized });
     }
-    const version = sanitizeVersion(meta?.version);
-    const goVersion = sanitizeGoVersion(meta?.goVersion);
-    const browserVersion = sanitizeBrowserVersion(meta?.browserVersion);
-    const browserSandbox = sanitizeBrowserSandbox(meta?.browserSandbox);
-    const publicIp = sanitizePublicIp(meta?.publicIp);
-    const capabilities = sanitizeCapabilities(meta?.capabilities);
-    const maxJobs = sanitizeMaxJobs(meta?.maxJobs);
+    const { relay: _relay, ...about } = cleanHello(hello);
     const att: AgentAttachment = {
       siteId: normalized,
-      arch: sanitizeArch(arch),
-      ...(version ? { version } : {}),
-      ...(goVersion ? { goVersion } : {}),
-      ...(browserVersion ? { browserVersion } : {}),
-      ...(browserSandbox ? { browserSandbox } : {}),
-      ...(publicIp ? { publicIp } : {}),
-      ...(capabilities ? { capabilities } : {}),
-      ...(maxJobs ? { maxJobs } : {}),
+      arch: 'unknown',
+      ...about,
       connectedAt: this.now(),
       lastJobAt: prev?.lastJobAt ?? 0,
       jobsOk: prev?.jobsOk ?? 0,
@@ -660,55 +459,12 @@ export class AgentHubEngine {
     return att;
   }
 
-  /** Updates version / goVersion / browserVersion / browserSandbox / arch / capabilities metadata on an active socket when `agent_hello` arrives. */
-  updateAgentHello(
-    ws: HubSocketLike,
-    hello: {
-      version?: string | null;
-      goVersion?: string | null;
-      browserVersion?: string | null;
-      browserSandbox?: string | boolean | null;
-      trackerListVersion?: string | null;
-      arch?: string | null;
-      capabilities?: string[] | null;
-      maxJobs?: number | null;
-    },
-  ): AgentAttachment | null {
+  /** Takes over what a connected node says about itself in an `agent_hello`, or in a `tracker_list_ack`. */
+  updateAgentHello(ws: HubSocketLike, hello: NodeHello): AgentAttachment | null {
     const raw = ws.deserializeAttachment();
     if (!isAttachment(raw)) return null;
-    const version = sanitizeVersion(hello.version) ?? raw.version;
-    const goVersion = sanitizeGoVersion(hello.goVersion) ?? raw.goVersion;
-    const browserVersion = sanitizeBrowserVersion(hello.browserVersion) ?? raw.browserVersion;
-    const browserSandbox = sanitizeBrowserSandbox(hello.browserSandbox) ?? raw.browserSandbox;
-    const trackerListVersion = sanitizeVersion(hello.trackerListVersion) ?? raw.trackerListVersion;
-    const arch = hello.arch ? sanitizeArch(hello.arch) : raw.arch;
-    const capabilities = sanitizeCapabilities(hello.capabilities) ?? raw.capabilities;
-    const maxJobs = sanitizeMaxJobs(hello.maxJobs) ?? raw.maxJobs;
-    const updated: AgentAttachment = {
-      ...raw,
-      arch,
-      ...(version ? { version } : {}),
-      ...(goVersion ? { goVersion } : {}),
-      ...(browserVersion ? { browserVersion } : {}),
-      ...(browserSandbox ? { browserSandbox } : {}),
-      ...(trackerListVersion ? { trackerListVersion } : {}),
-      ...(capabilities ? { capabilities } : {}),
-      ...(maxJobs ? { maxJobs } : {}),
-    };
-    ws.serializeAttachment(updated);
-    return updated;
-  }
-
-  /** Records an agent's confirmation (`tracker_list_ack`) that it loaded a specific EasyPrivacy tracker list version. */
-  noteTrackerListAck(ws: HubSocketLike, version?: string | null): AgentAttachment | null {
-    const raw = ws.deserializeAttachment();
-    if (!isAttachment(raw)) return null;
-    const cleanVer = sanitizeVersion(version);
-    if (!cleanVer) return raw;
-    const updated: AgentAttachment = {
-      ...raw,
-      trackerListVersion: cleanVer,
-    };
+    const { relay: _relay, publicIp: _publicIp, ...about } = cleanHello(hello);
+    const updated: AgentAttachment = { ...raw, ...about };
     ws.serializeAttachment(updated);
     return updated;
   }
@@ -731,7 +487,7 @@ export class AgentHubEngine {
    * whenever the version changes.
    */
   setTrackerListBroadcast(version: string | null, frames: string[]): void {
-    const cleanVer = version ? sanitizeVersion(version) ?? null : null;
+    const cleanVer = cleanHello({ trackerListVersion: version }).trackerListVersion ?? null;
     if (!cleanVer || frames.length === 0) {
       this.activeTrackerListVersion = null;
       this.activeTrackerListFrames = [];
@@ -828,7 +584,7 @@ export class AgentHubEngine {
     const eligible = this.activeSocketsBySite().filter(
       ({ att }) =>
         !att.replaced &&
-        nodeSupportsRelay(att.version) &&
+        cleanHello({ version: att.version }).relay &&
         (!opts.needsBrowser || att.capabilities?.includes('browser-v1')) &&
         (!opts.site || att.siteId === opts.site),
     );
@@ -874,7 +630,7 @@ export class AgentHubEngine {
       const timer = setTimeout(() => {
         this.pendingRelays.delete(jobId);
         resolve(relayErrorReply(504, 'relay_timeout'));
-      }, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
+      }, opts.timeoutMs ?? RELAY_TIMEOUT_MS);
       this.pendingRelays.set(jobId, {
         nonce,
         siteId,

@@ -30,7 +30,6 @@ import {
   type AgentHubEngine,
   routeFetchToNodes,
   runFleetPlan,
-  type CooldownStore,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
 import { extractPrimaryHost } from '../src/request-host.ts';
@@ -83,7 +82,6 @@ import {
   executeSearchCall,
   resetSearchProviderPacingForTests,
 } from '../src/web-search.ts';
-import { classifyWafAndChallenge } from '../src/waf.ts';
 
 import {
   LocalAgentHubCoordinator,
@@ -91,39 +89,7 @@ import {
   NodeSqliteD1Database,
   noNodeConnected,
 } from './stubs/cf-storage-mocks.ts';
-import { createMemoryActivityStore, createMemoryAffinityStore, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createMemorySiteStatsStore, createTestHubEngine } from './support/stores.ts';
-
-function memoryCooldowns(): CooldownStore {
-  const map = new Map<string, number>();
-  return {
-    isCooledDown: (host, site, now) => {
-      const exp = map.get(`${host}|${site}`);
-      if (!exp || exp <= now) {
-        map.delete(`${host}|${site}`);
-        return false;
-      }
-      return true;
-    },
-    setCooldown: (host, site, exp) => {
-      map.set(`${host}|${site}`, exp);
-    },
-    clearSite: (site) => {
-      for (const k of map.keys()) {
-        if (k.endsWith(`|${site}`)) map.delete(k);
-      }
-    },
-    listPins: (now) => {
-      const out = [];
-      for (const [k, expiresAt] of map.entries()) {
-        if (expiresAt <= now) continue;
-        const [host, siteId] = k.split('|');
-        out.push({ host: host!, siteId: siteId!, expiresAt });
-      }
-      return out;
-    },
-    clearAll: () => map.clear(),
-  };
-}
+import { createMemoryActivityStore, createMemoryAffinityStore, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createMemorySiteStatsStore, createTestHubEngine, hostHealthRecord } from './support/stores.ts';
 
 function makeFakeSocket(tags: string[], onSend?: (payload: string) => void): HubSocketLike & { sent: string[]; tags: string[] } {
   let attachment: unknown = null;
@@ -153,15 +119,15 @@ test('all-nodes timeout returns clean 502 instead of sparse-array TypeError', as
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   const engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     now: () => clock,
   });
 
   const s1 = makeFakeSocket(['site:site-1']);
   const s2 = makeFakeSocket(['site:site-2']);
   sockets.push(s1, s2);
-  engine.registerAgent(s1, 'site-1', 'amd64', { version: '1.0.5', publicIp: '203.0.113.10' });
-  engine.registerAgent(s2, 'site-2', 'arm64', { version: '1.0.5', publicIp: '198.51.100.20' });
+  engine.registerAgent(s1, 'site-1', { arch: 'amd64', version: '1.0.5', publicIp: '203.0.113.10' });
+  engine.registerAgent(s2, 'site-2', { arch: 'arm64', version: '1.0.5', publicIp: '198.51.100.20' });
 
   const res = await engine.dispatchFetch(
     JSON.stringify({
@@ -200,7 +166,7 @@ test('public-IP load splitting + sticky host affinity: one store never rotates I
 
   engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
@@ -211,11 +177,11 @@ test('public-IP load splitting + sticky host affinity: one store never rotates I
   const wsX86 = attachOk('site-x86');
   const wsWin = attachOk('site-win-vm');
   const wsArm = attachOk('site-arm64');
-  engine.registerAgent(wsX86, 'site-x86', 'amd64', { version: '1.0.5', publicIp: '73.14.10.20' });
+  engine.registerAgent(wsX86, 'site-x86', { arch: 'amd64', version: '1.0.5', publicIp: '73.14.10.20' });
   clock += 10;
-  engine.registerAgent(wsWin, 'site-win-vm', 'amd64', { version: '1.0.5', publicIp: '73.14.10.20' });
+  engine.registerAgent(wsWin, 'site-win-vm', { arch: 'amd64', version: '1.0.5', publicIp: '73.14.10.20' });
   clock += 10;
-  engine.registerAgent(wsArm, 'site-arm64', 'arm64', { publicIp: '98.42.55.10' });
+  engine.registerAgent(wsArm, 'site-arm64', { arch: 'arm64', publicIp: '98.42.55.10' });
   engine.updateAgentHello(wsArm, { version: '1.0.5', goVersion: 'go1.25.4', arch: 'arm64' });
 
   const fleet = engine.listAgents();
@@ -271,13 +237,13 @@ test('overlapping concurrent calls to the same host serialize without race', asy
 
   engine = createTestHubEngine({
     getSockets: () => sockets,
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
     },
   });
-  engine.registerAgent(ws, 'site-1', 'amd64', { version: '1.0.5', publicIp: '203.0.113.1' });
+  engine.registerAgent(ws, 'site-1', { arch: 'amd64', version: '1.0.5', publicIp: '203.0.113.1' });
 
   // Launch 3 overlapping calls at the exact same tick (`t=0`) targeting the same host!
   await Promise.all([
@@ -315,7 +281,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
     return ws;
   };
 
-  const cooldowns = memoryCooldowns();
+  const cooldowns = createMemoryCooldownStore();
   const hostWindows = createMemoryHostWindowStore();
 
   engine = createTestHubEngine({
@@ -333,9 +299,9 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   const ws1 = attach429('site-1');
   const ws1b = attach429('site-1b');
   const ws2 = attach429('site-2');
-  engine.registerAgent(ws1, 'site-1', 'amd64', { publicIp: '73.14.10.20' });
-  engine.registerAgent(ws1b, 'site-1b', 'amd64', { publicIp: '73.14.10.20' });
-  engine.registerAgent(ws2, 'site-2', 'arm64', { publicIp: '98.42.55.10' });
+  engine.registerAgent(ws1, 'site-1', { arch: 'amd64', publicIp: '73.14.10.20' });
+  engine.registerAgent(ws1b, 'site-1b', { arch: 'amd64', publicIp: '73.14.10.20' });
+  engine.registerAgent(ws2, 'site-2', { arch: 'arm64', publicIp: '98.42.55.10' });
 
   // Case A: Retry-After = 45s within maxSeconds = 120s -> skips site-1b (shared IP!), waits 45,000ms before site-2. When
   // site-2 is throttled too the 429 goes back to the caller: the hub never requests the site itself.
@@ -500,10 +466,10 @@ test('one job at a time per socket, deadlines, 413 and frames counted in bytes',
   serialSockets.push(wsSerial);
   serialEngine = createTestHubEngine({
     getSockets: (tag) => (tag ? serialSockets.filter((s) => s.tags.includes(tag)) : serialSockets),
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     hostWindows: createMemoryHostWindowStore(),
   });
-  serialEngine.registerAgent(wsSerial, 's1', 'amd64', {});
+  serialEngine.registerAgent(wsSerial, 's1', { arch: 'amd64', });
 
   const [outA, outB] = await Promise.all([
     serialEngine.dispatchFetch(JSON.stringify({ options: { pauseMs: 1 }, requests: [{ id: '1', url: 'https://a.example.com/', kind: 'page' }] }), {}, { timeoutMs: 220 }),
@@ -526,11 +492,11 @@ test('one job at a time per socket, deadlines, 413 and frames counted in bytes',
   failSockets.push(wsFail1, wsFail2);
   failEngine = createTestHubEngine({
     getSockets: (tag) => (tag ? failSockets.filter((s) => s.tags.includes(tag)) : failSockets),
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     hostWindows: createMemoryHostWindowStore(),
   });
-  failEngine.registerAgent(wsFail1, 's1', 'amd64', { publicIp: '1.1.1.1' });
-  failEngine.registerAgent(wsFail2, 's2', 'arm64', { publicIp: '2.2.2.2' });
+  failEngine.registerAgent(wsFail1, 's1', { arch: 'amd64', publicIp: '1.1.1.1' });
+  failEngine.registerAgent(wsFail2, 's2', { arch: 'arm64', publicIp: '2.2.2.2' });
 
   const t0 = Date.now();
   const tooLargeOut = await failEngine.dispatchFetch(
@@ -846,10 +812,10 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   qSockets.push(wsHung);
   const qEngine = createTestHubEngine({
     getSockets: (t) => (t ? qSockets.filter((s) => s.tags.includes(t)) : qSockets),
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     hostWindows: createMemoryHostWindowStore(),
   });
-  qEngine.registerAgent(wsHung, 's1', 'amd64', {});
+  qEngine.registerAgent(wsHung, 's1', { arch: 'amd64', });
   const t0 = Date.now();
   await Promise.all(
     [0, 1, 2, 3].map(() =>
@@ -871,10 +837,10 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   attSockets.push(wsAtt);
   attEngine = createTestHubEngine({
     getSockets: (t) => (t ? attSockets.filter((s) => s.tags.includes(t)) : attSockets),
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     hostWindows: createMemoryHostWindowStore(),
   });
-  attEngine.registerAgent(wsAtt, 's', 'amd64', { version: '1.0.0' });
+  attEngine.registerAgent(wsAtt, 's', { arch: 'amd64', version: '1.0.0' });
 
   const jobP = attEngine.dispatchFetch(
     JSON.stringify({ maxSeconds: 60, options: { pauseMs: 1 }, requests: [{ id: '1', url: 'https://a.example.com/', kind: 'page' }] }),
@@ -961,7 +927,7 @@ test('a browser error on one node moves the site to another node', async () => {
   let now = 10_000;
   const engine = createTestHubEngine({
     getSockets: () => sockets,
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     hostWindows: createMemoryHostWindowStore(),
     now: () => now,
     sleep: async (ms) => {
@@ -1571,109 +1537,6 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
   assert.equal(botDoc.policies.antiBotChallenges, 'halt-immediately-never-bypass');
   assert.deepEqual(botDoc.webBotAuth.activeKeyIds, [kp.kid]);
 
-  // --- 7-Vendor WAF Signature Catalog + 4-Layer Anti-False-Positive Guardrails ---
-  assert.equal(
-    classifyWafAndChallenge({ status: 403, headers: { 'cf-mitigated': 'challenge' }, rawBody: '<html>Just a moment...</html>' })?.vendor,
-    'cloudflare',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { server: 'AkamaiGHost' },
-      rawBody: '<html><title>Access Denied</title><body>Reference #18.9f231702.1710000000.abcdef</body></html>',
-    })?.vendor,
-    'akamai',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'x-datadome': 'protected' },
-      rawBody: '<script src="https://geo.captcha-delivery.com/captcha/"></script>',
-    })?.vendor,
-    'datadome',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'x-px-blocked': '1' },
-      rawBody: '<div id="px-captcha"></div>',
-    })?.vendor,
-    'perimeterx',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 405,
-      headers: { 'x-amzn-waf-action': 'captcha' },
-      rawBody: '<div id="amzn-captcha-modal"></div>',
-    })?.vendor,
-    'aws-waf',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: '<html><body><iframe src="/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3"></iframe></body></html>',
-    })?.vendor,
-    'imperva',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 429,
-      headers: { 'x-vercel-mitigated': 'challenge' },
-      rawBody: 'Vercel Security Checkpoint',
-    })?.vendor,
-    'vercel',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 429,
-      headers: { 'x-kpsdk-ct': '0987654321' },
-      rawBody: '',
-    })?.vendor,
-    'kasada',
-  );
-
-  // Anti-FP Veto 1 (Code/Quote Immunity): Cloudflare Turnstile documentation quoting challenge markers in `<pre><code>` & `<blockquote>`!
-  const turnstileDocsHtml = `<html><head><title>Cloudflare Turnstile Migration Guide</title></head><body>
-    <main>
-      <h1>Migrating to Turnstile</h1>
-      <p>Learn how challenge widgets render inside modern web apps.</p>
-      <blockquote>"Just a moment... Verify you are human"</blockquote>
-      <pre><code>
-        window._cf_chl_opt = { cType: 'managed' };
-        const script = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-        const px = "px-captcha";
-        const dd = "geo.captcha-delivery.com";
-      </code></pre>
-    </main>
-  </body></html>`;
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: turnstileDocsHtml }), null);
-
-  // Anti-FP Veto 2 (Word-Count Veto): >= 250-word article with a footer newsletter reCAPTCHA widget!
-  const longProse = Array.from({ length: 280 }, (_, i) => `word${i}`).join(' ');
-  const blogWithFooterCaptcha = `<html><head><title>Just a moment in distributed systems history</title></head><body>
-    <article><p>${longProse}</p></article>
-    <footer><div class="g-recaptcha" data-sitekey="abc"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></footer>
-  </body></html>`;
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: blogWithFooterCaptcha }), null);
-
-  // Anti-FP Veto 3 (Schema.org JSON-LD Veto): Real JobPosting page with an application form Turnstile widget!
-  const jobWithTurnstile = `<html><head>
-    <title>Principal Systems Engineer</title>
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Principal Systems Engineer"}</script>
-  </head><body>
-    <main><h1>Principal Systems Engineer</h1><p>Build reliable distributed edge infrastructure in Go and Rust.</p>
-    <div class="cf-turnstile" data-sitekey="1x0000"></div></main>
-  </body></html>`;
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: jobWithTurnstile }), null);
-
-  // Anti-FP Veto 4 (Navigation Landmark Veto): Site page with <nav> (>= 4 links) and >= 120 words!
-  const navWords = Array.from({ length: 140 }, (_, i) => `engineering${i}`).join(' ');
-  const navPageHtml = `<html><body>
-    <nav><a href="/a">Docs</a><a href="/b">API</a><a href="/c">Pricing</a><a href="/d">Status</a></nav>
-    <main><h1>Security Overview</h1><p>${navWords}</p><div class="h-captcha"></div></main>
-  </body></html>`;
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: navPageHtml }), null);
-
   // Imports do not index error pages.
   const tmpR5Dir = mkdtempSync(join(tmpdir(), 'ef-v24-r5-'));
   try {
@@ -1743,27 +1606,6 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
   }
 
   // --- Adaptive Per-Host Politeness & Health Ledger (`host_health` + `GET /v1/hosts` + SDK `hosts()`) ---
-  let r7Clock = 1_795_100_000_000;
-  const r7Engine = createTestHubEngine({
-    getSockets: () => [],
-    now: () => r7Clock,
-  });
-  r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 180, now: r7Clock });
-  r7Clock += 1_000;
-  r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 429, outcome: 'error', ttfbMs: 220, now: r7Clock });
-  const escalated = r7Engine.listHostHealth(10)[0]!;
-  assert.equal(escalated.host, 'rate-sensitive.example.com');
-  assert.equal(escalated.rateLimit429Count, 2);
-  assert.ok(escalated.recommendedPauseMs >= 6_000, `expected escalated pause >= 6000ms, got ${escalated.recommendedPauseMs}`);
-
-  for (let i = 0; i < 6; i++) {
-    r7Clock += 1_000;
-    r7Engine.hostHealth.recordOutcome({ host: 'rate-sensitive.example.com', status: 200, outcome: 'ok', ttfbMs: 95, now: r7Clock });
-  }
-  const decayed = r7Engine.listHostHealth(10)[0]!;
-  assert.ok(decayed.recommendedPauseMs < escalated.recommendedPauseMs, 'consecutive 200 OKs must decay recommendedPauseMs');
-  assert.equal(decayed.okCount, 6);
-
   // Verify end-to-end Worker Hub `GET /v1/hosts` + `GET /.well-known/http-message-signatures-directory` + TS SDK `hosts()`
   const tmpHubDir = mkdtempSync(join(tmpdir(), 'ef-v24-hub-'));
   const v24Coord = new LocalAgentHubCoordinator(join(tmpHubDir, 'hub.sqlite'));
@@ -3636,7 +3478,7 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     assert.ok(mockAgent.sentMessages.includes('pong'));
 
     // Exercise namespace RPCs & SQLite stores
-    coord.engine.hostHealth.recordOutcome({ host: 'h1.example.com', outcome: 'ok', status: 200, ttfbMs: 50, now: Date.now() });
+    coord.engine.hostHealth.set(hostHealthRecord('h1.example.com', { okCount: 1, ewmaTtfbMs: 50 }));
     const healthList = (await stub.listHostHealth(10)) as Array<{ host: string }>;
     assert.equal(healthList.length, 1);
     await stub.recordHubEvents([{ level: 'info', category: 'admin', event: 'test', summary: 's' }]);
@@ -3766,9 +3608,9 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
     // 2. agent-hub.ts CooldownStore
     const cooldowns = createMemoryCooldownStore();
     cooldowns.setCooldown('Example.COM', 'SiteA', 10_000);
-    assert.equal(cooldowns.isCooledDown('example.com', 'sitea', 5_000), true);
+    assert.equal(cooldowns.coolingFor('example.com', 5_000).includes('sitea'), true);
     assert.equal(cooldowns.listPins(5_000).length, 1);
-    assert.equal(cooldowns.isCooledDown('example.com', 'sitea', 15_000), false);
+    assert.equal(cooldowns.coolingFor('example.com', 15_000).includes('sitea'), false);
     cooldowns.setCooldown('a.com', 's1', 20_000);
     cooldowns.setCooldown('b.com', 's2', 20_000);
     cooldowns.clearSite('s1');
@@ -4026,7 +3868,7 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
       JSON.stringify({ type: 'hello', siteId: 'site-do-1', arch: 'arm64', version: '2.7.1', wanIp: '198.51.100.2' }),
     );
     assert.equal((await hubDo.listAgents()).connected, 1);
-    coordinator.engine.hostHealth.recordOutcome({ host: 'example.com', status: 429, outcome: 'rate_limited', retryAfterMs: 5_000, now: Date.now() });
+    coordinator.engine.hostHealth.set(hostHealthRecord('example.com', { rateLimit429Count: 1, recommendedPauseMs: 5_000 }));
     await hubDo.recordHubEvents([{ ts: Date.now(), level: 'info', category: 'agent', event: 'connected', summary: 'ok' }]);
     await hubDo.recordMcpCall({ principal: 'do-p', authType: 'oauth', userAgent: 'ua', method: 'ping', now: Date.now() });
     assert.ok((await hubDo.listHostHealth()).length >= 1);
@@ -5475,8 +5317,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     const coord = new LocalAgentHubCoordinator(':memory:');
     const ns = coord.asNamespace() as { get(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> };
     const stub = ns.get('global');
-    coord.engine.hostHealth.recordOutcome({ host: '', outcome: 'ok', status: 200, now: Date.now() });
-    coord.engine.hostHealth.recordOutcome({ host: 'waf.example.com', outcome: 'challenge', status: 403, wafVendor: 'cloudflare', now: Date.now() });
+    coord.engine.hostHealth.set(hostHealthRecord('waf.example.com', { challengeCount: 1, lastWafVendor: 'cloudflare' }));
     assert.equal((await stub.listHostHealth(5)).length, 1);
     assert.equal(coord.engine.listAgents().connected, 0);
     coord.close();
@@ -7884,7 +7725,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
       onServerMessage: onJob,
     });
 
-    // 1) AgentHubDO SQLite cooldowns (isCooledDown, setCooldown) & affinities (getStickySite, setStickyHost, deleteStickyHost)
+    // 1) AgentHubDO SQLite cooldowns (coolingFor, setCooldown) & affinities (getStickySite, setStickyHost, deleteStickyHost)
     replyMode = 'ok';
     const d1 = await doInst.dispatchFetch(
       JSON.stringify({ maxSeconds: 30, options: { respectRobots: true, pauseMs: 5 }, requests: [{ id: '1', url: 'https://sticky.example.com/a', kind: 'page' }] }),
@@ -7904,7 +7745,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
       JSON.stringify({ maxSeconds: 30, options: { respectRobots: true, pauseMs: 5 }, requests: [{ id: '1', url: 'https://sticky.example.com/c', kind: 'page' }] }),
       {},
     );
-    // Active cooldown hit (isCooledDown returns true)
+    // Active cooldown hit (coolingFor names the node)
     await doInst.dispatchFetch(
       JSON.stringify({ maxSeconds: 30, options: { respectRobots: true, pauseMs: 5 }, requests: [{ id: '1', url: 'https://sticky.example.com/d', kind: 'page' }] }),
       {},
@@ -8797,7 +8638,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   let n = 0;
   const engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
-    cooldowns: memoryCooldowns(),
+    cooldowns: createMemoryCooldownStore(),
     uuid: () => `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`,
   });
   const envelope = { method: 'POST', path: '/v1/scrape', headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"url":"https://example.com/"}') };
@@ -8810,14 +8651,14 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   // Only an old node: nothing is relayed.
   const old = makeFakeSocket(['site:site-old']);
   sockets.push(old);
-  engine.registerAgent(old, 'site-old', 'amd64', { version: '2.9.3' });
+  engine.registerAgent(old, 'site-old', { arch: 'amd64', version: '2.9.3' });
   assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.9.4 ignore scrape options');
   assert.equal(lastRelay(old), undefined);
 
   // A page that needs a browser only goes to a node that has one.
   const plain = makeFakeSocket(['site:site-plain']);
   sockets.push(plain);
-  engine.registerAgent(plain, 'site-plain', 'amd64', { version: '2.9.4' });
+  engine.registerAgent(plain, 'site-plain', { arch: 'amd64', version: '2.9.4' });
   assert.equal(await engine.relayToNode(envelope, { needsBrowser: true }), null);
   assert.equal(await engine.relayToNode(envelope, { site: 'site-other' }), null, 'a named node is the only one that may answer');
   assert.equal(lastRelay(plain), undefined);
@@ -8826,7 +8667,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = makeFakeSocket(['site:site-new']);
   sockets.push(cur);
-  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.9.4' });
+  engine.registerAgent(cur, 'site-new', { arch: 'arm64', version: '2.9.4' });
   const searching = engine.relayToNode({ ...envelope, userId: 'gh_7', search: 'any' });
   const asked = lastRelay(sockets.at(-1)!)!;
   const askedSite = sockets.at(-1)!.tags[0]!.slice('site:'.length);
@@ -8850,7 +8691,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   // A busy node is skipped for the next one.
   const cur2 = makeFakeSocket(['site:site-new2']);
   sockets.push(cur2);
-  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.9.4' });
+  engine.registerAgent(cur2, 'site-new2', { arch: 'amd64', version: '2.9.4' });
   const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
@@ -8911,7 +8752,7 @@ test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects an
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, arch, { version: '2.9.3', publicIp });
+    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.3', publicIp });
     return ws;
   };
 
@@ -9003,7 +8844,7 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, arch, { version: '2.9.4', publicIp });
+    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.4', publicIp });
     return ws;
   };
 
@@ -9095,7 +8936,7 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
       }
     });
     sockets.push(ws);
-    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.9.4', publicIp: c.publicIp });
+    const att = engine.registerAgent(ws, c.siteId, { arch: 'amd64', version: '2.9.4', publicIp: c.publicIp });
     ws.serializeAttachment({ ...att, connectedAt: c.connectedAt, lastJobAt: c.lastJobAt });
   }
   const triedOrder: string[] = [];

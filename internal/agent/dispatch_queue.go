@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 )
 
 const maxQueuedDispatches = 8
@@ -42,7 +43,7 @@ type dispatchQueue struct {
 
 func newDispatchQueue(maxJobs int, canRender func() bool) *dispatchQueue {
 	q := &dispatchQueue{
-		maxJobs:     ClampMaxJobs(maxJobs),
+		maxJobs:     fleet.ClampMaxJobs(maxJobs),
 		canRender:   canRender,
 		spareURLs:   crawl.MaxConcurrency - 1,
 		latestNonce: make(map[string]string),
@@ -95,29 +96,31 @@ func (q *dispatchQueue) next() (*dispatchJob, bool) {
 }
 
 func (q *dispatchQueue) takeLocked() *dispatchJob {
-	running := make([]JobShape, 0, len(q.running))
-	for _, r := range q.running {
-		running = append(running, r.shape)
+	ready := fleet.Admit(shapesOf(q.running), shapesOf(q.items), q.maxJobs)
+	if len(ready) == 0 {
+		return nil
 	}
-	for i, job := range q.items {
-		passedOver := slices.ContainsFunc(q.items[:i], func(it *dispatchJob) bool { return it.shape.sharesKey(job.shape) })
-		if passedOver || !job.shape.CanJoin(running, q.maxJobs) {
-			continue
+	job := q.items[ready[0]]
+	q.items = slices.Delete(q.items, ready[0], ready[0]+1)
+	q.running = append(q.running, job)
+	if n := len(job.msg.Call.Requests); n > 1 {
+		opts := &job.msg.Call.Options
+		if opts.Concurrency <= 0 || opts.Concurrency > crawl.MaxConcurrency {
+			opts.Concurrency = crawl.MaxConcurrency
 		}
-		q.items = slices.Delete(q.items, i, i+1)
-		q.running = append(q.running, job)
-		if n := len(job.msg.Call.Requests); n > 1 {
-			opts := &job.msg.Call.Options
-			if opts.Concurrency <= 0 || opts.Concurrency > crawl.MaxConcurrency {
-				opts.Concurrency = crawl.MaxConcurrency
-			}
-			job.extraURLs = min(opts.Concurrency-1, n-1, q.spareURLs)
-			q.spareURLs -= job.extraURLs
-			opts.Concurrency = 1 + job.extraURLs
-		}
-		return job
+		job.extraURLs = min(opts.Concurrency-1, n-1, q.spareURLs)
+		q.spareURLs -= job.extraURLs
+		opts.Concurrency = 1 + job.extraURLs
 	}
-	return nil
+	return job
+}
+
+func shapesOf(jobs []*dispatchJob) []JobShape {
+	shapes := make([]JobShape, len(jobs))
+	for i, job := range jobs {
+		shapes[i] = job.shape
+	}
+	return shapes
 }
 
 // done frees the job's slot once its reply is uploaded.

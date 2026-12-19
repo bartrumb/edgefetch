@@ -1,22 +1,13 @@
-// Sends one fetch call to the nodes: picks a node per host, waits for the host's turn and the node's slot, sends, checks
-// the reply, and tries another node when that can help. The rules are described at the top of `agent-hub.ts`.
-import type { AgentAttachment, AgentDispatchResult, AgentHubEngine, ArtifactDispatchPolicy, HubSocketLike, JobReply } from './agent-hub';
-import { type FetchRequestShape, type NodeJob, nodeJobOf, PermanentJobError } from './job-queue';
-import { validatePublicHttpsTargetUrl } from './public-url';
-import { extractPrimaryHost } from './request-host';
-import { isChallengeItem } from './waf';
+// Sends one fetch call to the nodes: waits for the host's turn and the node's slot, sends, and tries another node when
+// that can help. Go (internal/nodecall) reads the call, picks the nodes and judges their replies.
+import type { AgentAttachment, AgentDispatchResult, AgentHubEngine, ArtifactDispatchPolicy, HostHealthRecord, HubSocketLike, JobReply } from './agent-hub';
+import { type NodeJob, PermanentJobError } from './job-queue';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export const MAX_WS_FRAME_BYTES = 1 << 20; // the Go node refuses larger control frames
 export const MAX_CALL_UTF8_BYTES = MAX_WS_FRAME_BYTES - 8_192; // leaves room for the rest of the dispatch frame
-const DEFAULT_MAX_SECONDS = 60;
 const MIN_JOB_TIMEOUT_MS = 5_000;
 const MAX_JOB_TIMEOUT_MS = 300_000;
-const DEFAULT_PAUSE_MS = 1_000;
-const MAX_PAUSE_MS = 30_000;
-/** How long a host is left alone after a 429 without `Retry-After`. */
-const DEFAULT_429_WAIT_MS = 15_000;
-/** How much longer than that wait the node that got the 429 is kept away from the host. */
-const NODE_429_COOLDOWN_MS = 5 * 60_000;
 /** Rounds of sending what is still unanswered, each to nodes that have not tried it. */
 const MAX_ROUNDS = 4;
 /** Times a batch gives its turn at the host back because its node got busy meanwhile, before it queues anyway. */
@@ -29,18 +20,42 @@ export interface DispatchOptions {
   robotsBypassHosts?: string[];
 }
 
-interface FetchCall {
-  requests: FetchRequestShape[];
-  options?: unknown;
-  maxSeconds?: number;
+type Json = Record<string, unknown>;
+
+/** What the rules need to know about a request (`nodecall.Request`). */
+interface RequestFacts {
+  id?: string;
+  url: string;
+  host?: string;
 }
 
-interface CrawlResultItem {
-  status?: number;
-  outcome?: string;
-  retryAfter?: string;
-  problem?: unknown;
-  [k: string]: unknown;
+/** `nodecall.Call` */
+interface CallFacts {
+  requests: RequestFacts[];
+  hosts: string[];
+  needsBrowser: boolean;
+  maxSeconds: number;
+  pauseMs: number;
+}
+
+interface FetchCall {
+  /** The call as the caller sent it. */
+  raw: Json & { requests: Json[] };
+  facts: CallFacts;
+}
+
+interface HostHealthRecords {
+  [host: string]: HostHealthRecord;
+}
+
+/** `nodecall.Judged` */
+interface Judged {
+  changes: Array<{ path: Array<string | number>; value?: unknown }>;
+  tryAnother?: boolean;
+  overBudget?: boolean;
+  hostWaitMs?: number;
+  coolNodeMs?: number;
+  unpin?: boolean;
 }
 
 interface ConnectedNode {
@@ -97,54 +112,28 @@ export async function dispatchFetch(
 }
 
 function readCall(raw: string): FetchCall {
-  if (new TextEncoder().encode(raw).byteLength > MAX_CALL_UTF8_BYTES) {
-    throw new PermanentJobError(413, 'call_too_large', `call body exceeds ${MAX_CALL_UTF8_BYTES} UTF-8 bytes`);
-  }
-  let call: FetchCall | null;
-  try {
-    call = JSON.parse(raw) as FetchCall | null;
-  } catch {
-    throw new PermanentJobError(400, 'bad_json', 'invalid JSON body');
-  }
-  if (!Array.isArray(call?.requests) || call.requests.length === 0) {
-    throw new PermanentJobError(400, 'bad_requests', 'requests must be a non-empty array');
-  }
-  return call;
+  const { call, refusal } = callCoreWasmRaw<{ call: CallFacts; refusal: { status: number; code: string; message: string } | null }>(
+    'node_call_read',
+    {},
+    raw,
+  );
+  if (refusal) throw new PermanentJobError(refusal.status, refusal.code, refusal.message);
+  return { raw: JSON.parse(raw) as FetchCall['raw'], facts: call };
 }
 
-const renderMode = (r: FetchRequestShape): string => (typeof r?.renderMode === 'string' ? r.renderMode.toLowerCase() : '');
-const needsBrowser = (r: FetchRequestShape): boolean => r?.kind === 'render' || renderMode(r) === 'always' || r?.interact !== undefined;
-const prefersBrowserOrPdf = (r: FetchRequestShape): boolean => needsBrowser(r) || r?.kind === 'pdf' || renderMode(r) === 'auto';
-
-const can = (node: ConnectedNode, capability: string): boolean => Boolean(node.att.capabilities?.includes(capability));
-
-/** The nodes that pass, or all of them when none does. */
-function preferring(nodes: ConnectedNode[], wanted: boolean, passes: (node: ConnectedNode) => boolean): ConnectedNode[] {
-  const subset = wanted ? nodes.filter(passes) : [];
-  return subset.length > 0 ? subset : nodes;
-}
-
-function readPauseMs(options: unknown): number {
-  const asked = (options as { pauseMs?: unknown } | null | undefined)?.pauseMs;
-  const ms = typeof asked === 'number' ? Math.min(MAX_PAUSE_MS, Math.floor(asked)) : 0;
-  return ms > 0 ? ms : DEFAULT_PAUSE_MS;
-}
+const can = (att: AgentAttachment, capability: string): boolean => Boolean(att.capabilities?.includes(capability));
 
 class FetchDispatch {
   readonly hosts: string[];
   readonly queueDeadlineAt: number;
-  private readonly requests: FetchRequestShape[];
-  private readonly maxSeconds: number;
+  private readonly facts: CallFacts;
   private readonly wantSite?: string;
-  private readonly needsBrowser: boolean;
-  private readonly prefersBrowserOrPdf: boolean;
-  private readonly pauseMs: number;
   private readonly startedAt: number;
   private readonly deadlineAt: number;
 
-  private readonly results: Array<CrawlResultItem | undefined>;
-  private readonly triedSites: Array<Set<string>>;
-  private readonly triedIps: Array<Set<string>>;
+  private readonly results: Array<Json | undefined>;
+  /** For each request, the nodes and addresses (`ip:…`) that must not get it again. */
+  private readonly tried: string[][];
   private readonly sitesUsed: string[] = [];
   private lastError = 'dispatch failed';
   /** The reply to a call with one request, with whatever else the node said in it. */
@@ -160,31 +149,26 @@ class FetchDispatch {
     private readonly trace: Record<string, string>,
     private readonly opts: DispatchOptions,
   ) {
-    this.requests = call.requests;
-    this.maxSeconds = call.maxSeconds && call.maxSeconds > 0 ? call.maxSeconds : DEFAULT_MAX_SECONDS;
+    this.facts = call.facts;
+    this.hosts = call.facts.hosts;
     this.wantSite = opts.preferredSite?.trim().toLowerCase() || undefined;
-    this.needsBrowser = this.requests.some(needsBrowser);
-    this.prefersBrowserOrPdf = this.requests.some(prefersBrowserOrPdf);
-    this.pauseMs = readPauseMs(call.options);
-    this.hosts = [...new Set(this.requests.map((r) => extractPrimaryHost(r?.url)).filter((h) => h !== null))];
     this.startedAt = engine.now();
-    this.deadlineAt = this.startedAt + this.maxSeconds * 1_000;
+    this.deadlineAt = this.startedAt + this.facts.maxSeconds * 1_000;
     this.queueDeadlineAt = opts.timeoutMs !== undefined ? this.startedAt + opts.timeoutMs : this.deadlineAt;
-    this.results = this.requests.map(() => undefined);
-    this.triedSites = this.requests.map(() => new Set());
-    this.triedIps = this.requests.map(() => new Set());
+    this.results = this.facts.requests.map(() => undefined);
+    this.tried = this.facts.requests.map(() => []);
   }
 
   /** The connected nodes that can take this call. */
   connectedNodes(): ConnectedNode[] {
     return this.engine
       .activeSocketsBySite()
-      .filter((node) => (!this.wantSite || node.att.siteId === this.wantSite) && (!this.needsBrowser || can(node, 'browser-v1')));
+      .filter(({ att }) => (!this.wantSite || att.siteId === this.wantSite) && (!this.facts.needsBrowser || can(att, 'browser-v1')));
   }
 
   noNode(): Failure {
     const site = this.wantSite;
-    if (!this.needsBrowser) {
+    if (!this.facts.needsBrowser) {
       return failure(503, 'no_agents', site ? `Worker node '${site}' is not connected` : 'No remote worker nodes are currently connected');
     }
     return failure(
@@ -198,13 +182,13 @@ class FetchDispatch {
 
   async run(): Promise<AgentDispatchResult> {
     this.hostWaitMs = Math.max(0, this.engine.now() - this.startedAt);
-    let pending = this.requests.map((_, i) => i);
+    let pending = this.results.map((_, i) => i);
     for (let round = 0; pending.length > 0 && round < MAX_ROUNDS; round++) {
       const nodes = this.connectedNodes();
       if (nodes.length === 0) break;
       const batches = this.assign(pending, nodes);
       if (batches.length === 0) {
-        if (this.triedSites.every((sites) => sites.size === 0)) return this.allCoolingDown();
+        if (this.tried.every((names) => names.length === 0)) return this.allCoolingDown();
         break;
       }
       // Claimed before anything is awaited, so overlapping calls see these nodes as busy and use free ones.
@@ -228,49 +212,24 @@ class FetchDispatch {
     return this.answer();
   }
 
-  /** Splits the requests over nodes. Requests to one host go to one node when it may still try them all. */
+  /** Splits the requests over nodes, and remembers which node each host stays with. */
   private assign(pending: number[], nodes: ConnectedNode[]): NodeBatch[] {
+    const { batches, pins, pinMs } = this.engine.assign({
+      requests: this.facts.requests,
+      pending,
+      tried: this.tried,
+      hosts: this.hosts,
+      nodes: nodes.map(({ att }) => att),
+      onlySite: this.wantSite,
+    });
     const now = this.engine.now();
-    const bySite = new Map<string, ConnectedNode & { indices: number[]; hosts: Set<string> }>();
-    const nodeOfHost = new Map<string, ConnectedNode>();
-    // Nodes chosen in this round count as just used, in the order they were chosen.
-    const usedAt = new Map<string, number>();
-    const firstStamp = pending.length > 1 ? this.engine.nextJobStamp(nodes, now) : now;
-    let choices = 0;
-
-    for (const index of pending) {
-      const request = this.requests[index]!;
-      const host = extractPrimaryHost(request?.url);
-      const eligible = this.eligible(index, host, nodes, now);
-      if (eligible.length === 0) continue;
-      let node = host ? nodeOfHost.get(host) : undefined;
-      if (!node || !eligible.some((c) => c.att.siteId === node!.att.siteId)) {
-        node = this.engine.chooseCandidateForHost(host, request, eligible, usedAt, now, this.wantSite);
-        usedAt.set(node.att.siteId, firstStamp + ++choices);
-        if (host) nodeOfHost.set(host, node);
-      }
-      const batch = bySite.get(node.att.siteId) ?? { ...node, indices: [], hosts: new Set<string>() };
-      bySite.set(node.att.siteId, batch);
-      batch.indices.push(index);
-      if (host) batch.hosts.add(host);
-    }
-    return [...bySite.values()].map((batch) => ({
-      ...batch,
-      hosts: [...batch.hosts],
-      job: nodeJobOf(batch.indices.map((i) => this.requests[i]), batch.att),
+    for (const [host, siteId] of Object.entries(pins)) this.engine.affinities.setStickyHost(host, siteId, now + pinMs);
+    return batches.map(({ siteId, requests, hosts, job }) => ({
+      ...nodes.find((n) => n.att.siteId === siteId)!,
+      indices: requests,
+      hosts,
+      job,
     }));
-  }
-
-  private eligible(index: number, host: string | null, nodes: ConnectedNode[], now: number): ConnectedNode[] {
-    const open = nodes.filter(
-      ({ att }) =>
-        !this.triedSites[index]!.has(att.siteId) &&
-        !(att.publicIp && this.triedIps[index]!.has(att.publicIp)) &&
-        (this.wantSite !== undefined || !this.engine.isNodeCooledDownForHost(host, att, now)),
-    );
-    const fitting = preferring(open, this.prefersBrowserOrPdf, (n) => can(n, 'browser-v1') || can(n, 'pdf-v1'));
-    // A node without `site-doc-v1` cannot finish a feed over the byte cap.
-    return preferring(fitting, Boolean(this.requests[index]?.siteDoc), (n) => can(n, 'site-doc-v1'));
   }
 
   private allCoolingDown(): Failure {
@@ -285,7 +244,7 @@ class FetchDispatch {
 
   private async runBatch(batch: NodeBatch): Promise<BatchOutcome> {
     const { ws, att, indices } = batch;
-    for (const i of indices) this.triedSites[i]!.add(att.siteId);
+    for (const i of indices) this.tried[i]!.push(att.siteId);
     try {
       const { reply, ...waits } = await this.sendInTurn(batch);
       if (!reply) return { ...waits, retry: [] };
@@ -363,7 +322,7 @@ class FetchDispatch {
         slotWaitMs = Math.max(0, engine.now() - askedAt);
         const reply = this.send(batch);
         at = engine.now();
-        for (const host of batch.hosts) engine.recordHostPacing(host, at + this.pauseMs);
+        for (const host of batch.hosts) engine.recordHostPacing(host, at + this.facts.pauseMs);
         markSent();
         return reply;
       },
@@ -376,15 +335,14 @@ class FetchDispatch {
   private send({ ws, att, indices }: NodeBatch): Promise<JobReply> {
     const now = this.engine.now();
     const node = this.engine.recordSocketJob(ws, att, 'start', now + this.sitesUsed.length);
-    const maxSeconds = Math.min(this.maxSeconds, wholeSeconds(this.deadlineAt - now));
-    const requests = indices.map((i) => this.requests[i]!);
+    const maxSeconds = Math.min(this.facts.maxSeconds, wholeSeconds(this.deadlineAt - now));
     return this.engine.sendAndAwaitJob({
       ws,
       siteId: att.siteId,
-      call: { ...this.call, maxSeconds, requests },
+      call: { ...this.call.raw, maxSeconds, requests: indices.map((i) => this.call.raw.requests[i]) },
       trace: this.trace,
       timeoutMs: this.opts.timeoutMs ?? Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, maxSeconds * 1_000 + 10_000)),
-      requestIds: new Set(requests.map((r) => r?.id).filter((id): id is string => typeof id === 'string' && id !== '')),
+      requestIds: new Set(indices.flatMap((i) => this.facts.requests[i]!.id ?? [])),
       artifactPolicy: artifactPolicyFor(node, this.opts.artifactPolicy),
       robotsBypassHosts: this.opts.robotsBypassHosts,
     });
@@ -392,67 +350,64 @@ class FetchDispatch {
 
   /** Keeps the results of a reply and returns the requests that another node should try. */
   private readReply({ att, indices }: NodeBatch, reply: JobReply): number[] {
-    let parsed: { results?: CrawlResultItem[] };
+    let parsed: { results?: Json[] };
     try {
-      parsed = JSON.parse(reply.bodyText) as { results?: CrawlResultItem[] };
+      parsed = JSON.parse(reply.bodyText) as { results?: Json[] };
     } catch {
       this.lastError = `invalid JSON reply from ${att.siteId}`;
       return indices;
     }
-    if (!Array.isArray(parsed.results) || parsed.results.length !== indices.length) {
+    const { results } = parsed;
+    if (!Array.isArray(results) || results.length !== indices.length) {
       this.lastError = `mismatched result count from ${att.siteId}`;
       return indices;
     }
-    const now = this.engine.now();
-    const isPrivate = this.opts.artifactPolicy?.setUserId !== undefined;
     const retry: number[] = [];
-    parsed.results.forEach((raw, n) => {
+    this.judge(att, indices, results, reply).forEach((judged, n) => {
       const index = indices[n]!;
-      const item = checkedItem(raw, this.requests[index]!, reply, isPrivate, this.engine.selfHost);
-      this.results[index] = item;
-      if (this.recordResult(index, item, att, now)) retry.push(index);
+      this.results[index] = corrected(results[n]!, judged.changes);
+      this.remember(index, judged, att);
+      if (judged.tryAnother) retry.push(index);
     });
-    if (this.requests.length === 1) this.singleReply = JSON.stringify({ ...parsed, results: this.results });
+    if (this.results.length === 1) this.singleReply = JSON.stringify({ ...parsed, results: this.results });
     return retry;
   }
 
-  /** Remembers how the host answered. Returns whether another node should try this request. */
-  private recordResult(index: number, item: CrawlResultItem, att: AgentAttachment, now: number): boolean {
+  private judge(att: AgentAttachment, indices: number[], results: Json[], { authorizedBlobs, sets }: JobReply): Judged[] {
     const { engine } = this;
-    const host = extractPrimaryHost(this.requests[index]?.url);
-    const retryAfterMs = parseExactRetryAfterMs(item.retryAfter, now);
-    if (host) {
-      const ttfbMs = (item.timing as { ttfbMs?: unknown } | undefined)?.ttfbMs;
-      const wafVendor = (item.waf as { vendor?: unknown } | undefined)?.vendor;
-      engine.hostHealth.recordOutcome({
-        host,
-        status: typeof item.status === 'number' ? item.status : 0,
-        outcome: typeof item.outcome === 'string' ? item.outcome : 'error',
-        ...(typeof ttfbMs === 'number' ? { ttfbMs } : {}),
-        ...(retryAfterMs !== null ? { retryAfterMs } : {}),
-        ...(typeof wafVendor === 'string' ? { wafVendor } : {}),
-        now,
-      });
-      engine.recordHostPacing(host, now + Math.max(this.pauseMs, engine.hostHealth.getRecommendedPauseMs(host)));
-    }
+    const requests = indices.map((i) => this.facts.requests[i]!);
+    const hosts = requests.flatMap((r) => r.host ?? []);
+    const { results: judged, health } = callCoreWasmRaw<{ results: Judged[]; health: HostHealthRecords }>(
+      'node_reply_judge',
+      {
+        requests,
+        blobs: [...authorizedBlobs],
+        sets: Object.fromEntries(sets),
+        private: this.opts.artifactPolicy?.setUserId !== undefined,
+        selfHost: engine.selfHost,
+        health: Object.fromEntries(hosts.flatMap((host) => engine.hostHealth.get(host) ?? []).map((record) => [record.host, record])),
+        now: engine.now(),
+        deadlineAt: this.deadlineAt,
+        pauseMs: this.facts.pauseMs,
+        onlyThisNode: this.wantSite !== undefined,
+      },
+      judgedPart(results),
+    );
+    for (const record of Object.values(health)) engine.hostHealth.set(record);
+    return judged;
+  }
 
-    if (item.status === 429 && !isChallengeItem(item)) {
-      const waitMs = retryAfterMs ?? DEFAULT_429_WAIT_MS;
-      if (att.publicIp) this.triedIps[index]!.add(att.publicIp);
-      if (host) {
-        engine.record429CooldownForNode(host, att, now + waitMs + NODE_429_COOLDOWN_MS);
-        engine.affinities.deleteStickyHost(host);
-        engine.recordHostPacing(host, now + waitMs);
-      }
-      if (this.wantSite) return false;
-      // Another node only tries when the call can wait as long as the site asked.
-      const inTime = now + waitMs <= this.deadlineAt;
-      if (!inTime) this.retryAfterBudgetExceeded = true;
-      return inTime;
-    }
-    if (!isNodeFailure(item, this.requests[index]!)) return false;
-    if (host) this.unpin(host, att);
-    return !this.wantSite && now + this.pauseMs <= this.deadlineAt;
+  /** Remembers what a result says about its host and about the node there. */
+  private remember(index: number, judged: Judged, att: AgentAttachment): void {
+    const { engine } = this;
+    const { host } = this.facts.requests[index]!;
+    const now = engine.now();
+    if (judged.overBudget) this.retryAfterBudgetExceeded = true;
+    if (judged.coolNodeMs && att.publicIp) this.tried[index]!.push(`ip:${att.publicIp}`);
+    if (!host) return;
+    if (judged.coolNodeMs) engine.coolDownNode(host, att, now + judged.coolNodeMs);
+    if (judged.unpin) this.unpin(host, att);
+    if (judged.hostWaitMs) engine.recordHostPacing(host, now + judged.hostWaitMs);
   }
 
   private unpin(host: string, att: AgentAttachment): void {
@@ -463,11 +418,11 @@ class FetchDispatch {
   private answer(): AgentDispatchResult {
     const overBudget = this.retryAfterBudgetExceeded ? { retryAfterBudgetExceeded: true } : {};
     const results = this.results.filter((r) => r !== undefined);
-    if (results.length < this.requests.length) {
+    if (results.length < this.results.length) {
       if (this.longestBlockMs === 0) return { ...failure(502, 'agent_failed', this.lastError), ...overBudget };
       const retryAfterSec = wholeSeconds(this.longestBlockMs);
       return {
-        ...failure(429, 'rate_limited', `origin Retry-After requires waiting ${retryAfterSec}s (exceeds ${this.maxSeconds}s request budget)`),
+        ...failure(429, 'rate_limited', `origin Retry-After requires waiting ${retryAfterSec}s (exceeds ${this.facts.maxSeconds}s request budget)`),
         ...overBudget,
         retryAfterSec,
       };
@@ -494,97 +449,37 @@ function artifactPolicyFor(node: AgentAttachment, policy: ArtifactDispatchPolicy
   return plain.mode === 'r2' ? plain : undefined;
 }
 
-/**
- * A node's result, with what the hub knows better. `id` and `url` are those of the request, a URL the node reports must
- * be public, and only artifacts this job uploaded may be named.
- */
-function checkedItem(
-  raw: CrawlResultItem,
-  request: FetchRequestShape,
-  { authorizedBlobs, sets }: JobReply,
-  isPrivate: boolean,
-  selfHost: string | undefined,
-): CrawlResultItem {
-  const item: CrawlResultItem = {
-    ...raw,
-    ...(typeof request?.id === 'string' ? { id: request.id } : {}),
-    url: String(request?.url ?? ''),
-  };
-  keepPublicUrl(item, 'finalUrl', selfHost);
-  item.actionResults = withPublicUrls(item.actionResults, selfHost);
-  item.actions = withPublicUrls(item.actions, selfHost);
-  const interact = item.interact as Record<string, unknown> | undefined;
-  if (interact && typeof interact === 'object' && !Array.isArray(interact)) {
-    item.interact = { ...interact, actionResults: withPublicUrls(interact.actionResults, selfHost) };
-  }
-  if (item.artifact !== undefined) {
-    const blob = (item.artifact as { blobSha256?: unknown } | null)?.blobSha256;
-    if (typeof blob !== 'string' || !authorizedBlobs.has(blob.trim().toLowerCase())) delete item.artifact;
-  }
-  if (item.artifactSet !== undefined) {
-    // Described by what the hub itself read from the index.
-    const stored = sets.get(String((item.artifactSet as { id?: unknown } | null)?.id ?? ''));
-    if (stored) item.artifactSet = isPrivate ? { ...stored, visibility: 'private' } : stored;
-    else delete item.artifactSet;
-  }
-  return item;
-}
+/** The fields of a result that Go looks at. */
+const JUDGED_FIELDS = [
+  'status', 'outcome', 'problem', 'retryAfter', 'timing', 'waf', 'headers', 'finalUrl', 'actionResults', 'actions', 'interact', 'artifact', 'artifactSet',
+];
+const MAX_JUDGED_TEXT = 16_384;
+const MAX_JUDGED_BODY = 256 * 1_024;
 
-function keepPublicUrl(record: Record<string, unknown>, field: string, selfHost: string | undefined): void {
-  const raw = record[field];
-  if (raw === undefined) return;
-  const checked = typeof raw === 'string' && raw.trim() ? validatePublicHttpsTargetUrl(raw, selfHost) : null;
-  if (checked?.ok) record[field] = checked.normalized;
-  else delete record[field];
-}
-
-function withPublicUrls(actions: unknown, selfHost: string | undefined): unknown {
-  if (!Array.isArray(actions)) return actions;
-  return actions.map((action: unknown) => {
-    if (!action || typeof action !== 'object' || Array.isArray(action)) return action;
-    const copy = { ...(action as Record<string, unknown>) };
-    keepPublicUrl(copy, 'beforeUrl', selfHost);
-    keepPublicUrl(copy, 'afterUrl', selfHost);
-    return copy;
+/** The results without their pages. Only a 429 keeps the start of its body, which may be a bot challenge. */
+function judgedPart(results: Json[]): string {
+  const parts = results.map((result) => {
+    const part = Object.fromEntries(JUDGED_FIELDS.filter((f) => result?.[f] !== undefined).map((f) => [f, result[f]]));
+    if (result?.status !== 429) return part;
+    return { ...part, bodyEncoding: result.bodyEncoding, bodyStart: String(result.body ?? '').slice(0, MAX_JUDGED_BODY) };
   });
-}
-
-/** Errors that any node would give: a rule of the site, an invalid request, or an action that does not fit the page. */
-const SAME_ON_EVERY_NODE =
-  /robots\.txt|interact action \d+|selector_not_found|\bselector\b[\s\S]{0,120}\bnot found\b|invalid_|validation|unsupported protocol|refusing connection to non-public ip/i;
-
-/** The node got no answer from the site, and another node might. A browser session lives on one node only. */
-function isNodeFailure(item: CrawlResultItem, request: FetchRequestShape): boolean {
-  return (
-    !item.status &&
-    item.outcome === 'error' &&
-    !SAME_ON_EVERY_NODE.test(String(item.problem ?? '')) &&
-    !(request?.interact as { sessionId?: unknown } | null | undefined)?.sessionId &&
-    !isAdapterSourceTimeout(request, item.problem)
+  return JSON.stringify(parts, (key, value: unknown) =>
+    typeof value === 'string' && value.length > MAX_JUDGED_TEXT && key !== 'bodyStart' ? '' : value,
   );
 }
 
-/**
- * An adapter source (twin request, id `twin-…`) that timed out at the site is not sent to another node: the other node
- * waits on the same slow site, and the scrape already falls back to the page itself. Production traces showed a
- * 30 s Europe PMC timeout followed by a 14 s second attempt on the other node before the 2 s page fallback.
- */
-export function isAdapterSourceTimeout(req: unknown, problem: unknown): boolean {
-  const id = (req as { id?: unknown } | undefined)?.id;
-  if (typeof id !== 'string' || !id.startsWith('twin-')) return false;
-  // Nodes up to 2.8.63 report their per-request timer on a site feed as "context canceled", not as a deadline.
-  return /context deadline exceeded|context canceled|Client\.Timeout|timeout awaiting response headers/i.test(String(problem ?? ''));
+/** A node's result with the changes Go asks for. */
+function corrected(result: Json, changes: Judged['changes']): Json {
+  for (const { path, value } of changes) {
+    const field = path.at(-1)!;
+    const holder = path.slice(0, -1).reduce<Json>((at, key) => at[key] as Json, result);
+    if (value === undefined) delete holder[field];
+    else holder[field] = value;
+  }
+  return result;
 }
 
-/** The milliseconds a `Retry-After` header asks for (RFC 9110), without a cap; null when absent or invalid. */
-export function parseExactRetryAfterMs(rawRetryAfter: unknown, now: number): number | null {
-  const text = typeof rawRetryAfter === 'string' ? rawRetryAfter.trim() : '';
-  if (/^\d+$/.test(text)) return Number.isFinite(Number(text)) ? Number(text) * 1_000 : null;
-  const date = Date.parse(text);
-  return Number.isFinite(date) ? Math.max(0, date - now) : null;
-}
-
-function summarize(results: CrawlResultItem[]) {
+function summarize(results: Json[]) {
   const byOutcome: Record<string, number> = {};
   const byStatus: Record<string, number> = {};
   for (const r of results) {

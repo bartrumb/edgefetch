@@ -494,7 +494,7 @@ test('private crawls and searches, final URLs of rendered pages, and sitemap ent
     cooldowns: createMemoryCooldownStore(),
     selfHost: 'hub.example.com',
   });
-  interactEngine.registerAgent(fakeInteractWs, 'node-r6-int', 'amd64', 'linux', '1.0.0', undefined, undefined, undefined, undefined, ['browser-v1']);
+  interactEngine.registerAgent(fakeInteractWs, 'node-r6-int', { arch: 'amd64', version: '1.0.0', capabilities: ['browser-v1'] });
   const interactDispatch = interactEngine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'i1', url: 'https://r6int.example.com/app', kind: 'interact', actions: [{ type: 'click', selector: '#go' }] }] }),
     {},

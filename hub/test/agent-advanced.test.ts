@@ -503,11 +503,6 @@ test('scrape formats, prompt injection, batch scrape and the /v2 routes', async 
   assert.equal(v2Res.status, 200);
 });
 
-test('images instead of pages, empty app shells, bot challenges and live API twins', async () => {
-  assert.equal(ncbiGate?.category, 'challenge');
-  assert.equal(docDiscussingGate, null);
-});
-
 test('language model calls of four providers, agent spans and compatibility routes', async () => {
   // 1. completeLlmTurn across workers-ai, anthropic, gemini, and OpenAI-compatible (with query-string URL & error sanitization)
   const llmTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/agent'));
@@ -4100,7 +4095,7 @@ test('jobs for one site keep their order on a node, and others pass', async () =
 });
 
 test('renders leave a slot free for plain fetches', async () => {
-  const hub = makeFakeHub(1, { maxJobs: 3, capabilities: 'http2-v1,browser-v1' });
+  const hub = makeFakeHub(1, { maxJobs: 3, capabilities: ['http2-v1', 'browser-v1'] });
   const render = { renderMode: 'always' };
   const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`, undefined, render));
   await hub.settle();

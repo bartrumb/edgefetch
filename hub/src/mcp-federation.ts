@@ -471,7 +471,6 @@ async function sendToolCall(
 
 export interface MatchedConnectedMcp {
   server: PublicMcpServerSummary;
-  matchedDomains: string[];
   score: number;
 }
 

@@ -37,7 +37,6 @@ import { callCoreWasm } from './wasm-bridge';
 
 export interface FleetPlanResult {
   order?: string[];
-  mergedStats?: Record<string, SiteStatsRecord>;
   foldedStats?: SiteStatsRecord;
   nextStamp?: number;
   shardOrder?: string[];
@@ -755,10 +754,6 @@ export class AgentHubEngine {
         }
       }
     }
-  }
-
-  getTrackerListVersion(): string | null {
-    return this.activeTrackerListVersion;
   }
 
   /** Called from `webSocketClose` / `webSocketError` so in-flight jobs fail over immediately to another node. */

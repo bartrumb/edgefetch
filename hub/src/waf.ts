@@ -18,8 +18,6 @@ export type WafCategory = 'challenge' | 'waf_block' | 'rate_limit';
 export interface WafClassification {
   vendor: WafVendor;
   category: WafCategory;
-  confidence: number;
-  signals: string[];
   summary: string;
 }
 

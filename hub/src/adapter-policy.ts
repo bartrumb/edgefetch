@@ -8,8 +8,6 @@ export interface AdapterPolicy {
   maxCacheTtlMs?: number;
   maxConcurrent?: number;
   strictRobots?: boolean;
-  maxFetchBytes?: number;
-  allowTruncatedStream?: boolean;
 }
 
 export function isValidUserAgentHeaderValue(ua: string): boolean {

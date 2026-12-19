@@ -6,10 +6,7 @@ export interface ParsedWikipediaArticle {
   host: string;
   lang: string;
   title: string;
-  encodedTitle: string;
-  sectionAnchor?: string;
   canonicalTitle?: string;
-  underscoredTitle?: string;
 }
 
 export function parseWikipediaArticleUrl(rawUrl: string): ParsedWikipediaArticle | null {

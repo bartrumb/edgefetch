@@ -103,6 +103,17 @@ func Judge(reply Reply, results []map[string]any) Judgement {
 		judged.HostWaitMs = max(judged.HostWaitMs, pause)
 		out.Results[i] = judged
 	}
+	for i, result := range results {
+		if result["outcome"] != string(classify.OutcomeNotTried) {
+			continue
+		}
+		// The node did not ask, because of what the host said to a request before it.
+		for j, before := range out.Results {
+			if before.CoolNodeMs > 0 && reply.Requests[j].Host == reply.Requests[i].Host {
+				out.Results[i].Verdict = before.Verdict
+			}
+		}
+	}
 	return out
 }
 
@@ -110,7 +121,7 @@ func Judge(reply Reply, results []map[string]any) Judgement {
 type answer struct {
 	Outcome
 	problem   string
-	retry     bool // it sent Retry-After
+	retry     bool // it said how long to wait
 	challenge bool
 }
 
@@ -129,6 +140,8 @@ func readAnswer(result map[string]any, now int64) answer {
 	}
 	if wait, ok := politeness.RetryAfter(text(result, "retryAfter"), time.UnixMilli(now)); ok {
 		a.RetryAfterMs, a.retry = wait.Milliseconds(), true
+	} else if ms, _ := result["retryAfterMs"].(float64); ms > 0 { // what is left of an earlier one
+		a.RetryAfterMs, a.retry = int64(ms), true
 	}
 	a.challenge = a.Outcome.Outcome == string(classify.OutcomeChallenge) || object("waf") != nil
 	if a.Status == 429 && !a.challenge {

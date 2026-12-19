@@ -451,7 +451,7 @@ function artifactPolicyFor(node: AgentAttachment, policy: ArtifactDispatchPolicy
 
 /** The fields of a result that Go looks at. */
 const JUDGED_FIELDS = [
-  'status', 'outcome', 'problem', 'retryAfter', 'timing', 'waf', 'headers', 'finalUrl', 'actionResults', 'actions', 'interact', 'artifact', 'artifactSet',
+  'status', 'outcome', 'problem', 'retryAfter', 'retryAfterMs', 'timing', 'waf', 'headers', 'finalUrl', 'actionResults', 'actions', 'interact', 'artifact', 'artifactSet',
 ];
 const MAX_JUDGED_TEXT = 16_384;
 const MAX_JUDGED_BODY = 256 * 1_024;

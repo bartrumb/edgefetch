@@ -36,6 +36,13 @@ type JobShape = fleet.Job
 
 // ShapeOf describes call. canRender is false for a node without a browser, where no job can become a render.
 func ShapeOf(call crawl.FetchCall, canRender bool) JobShape {
+	shape := nodecall.Shape(RequestsOf(call))
+	shape.MayRender = shape.MayRender && canRender
+	return shape
+}
+
+// RequestsOf describes the requests of call for the rules in nodecall.
+func RequestsOf(call crawl.FetchCall) []nodecall.Request {
 	requests := make([]nodecall.Request, len(call.Requests))
 	for i, r := range call.Requests {
 		session := ""
@@ -44,7 +51,5 @@ func ShapeOf(call crawl.FetchCall, canRender bool) JobShape {
 		}
 		requests[i] = nodecall.NewRequest(r.ID, r.URL, string(r.Kind), r.RenderMode, r.Interact != nil, session)
 	}
-	shape := nodecall.Shape(requests)
-	shape.MayRender = shape.MayRender && canRender
-	return shape
+	return requests
 }

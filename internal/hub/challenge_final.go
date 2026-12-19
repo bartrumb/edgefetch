@@ -42,21 +42,6 @@ func markChallengeResults(rep *crawl.FetchReply) {
 	}
 }
 
-// replyMayMoveOn reports whether another executor may answer this reply's fetch: a result was stopped, rate limited
-// or not tried, and none is a challenge.
-func replyMayMoveOn(rep crawl.FetchReply) bool {
-	move := false
-	for _, r := range rep.Results {
-		switch r.Outcome {
-		case classify.OutcomeChallenge:
-			return false
-		case classify.OutcomeStop, classify.OutcomeRateLimited, classify.OutcomeNotTried:
-			move = true
-		}
-	}
-	return move
-}
-
 // sameSiteHost reports whether two URLs are on one host, ignoring a leading "www.". A challenge on a page's adapter
 // endpoint also covers the page when both are on the same host, as a challenge stops the host within one node batch.
 func sameSiteHost(a, b string) bool {

@@ -39,6 +39,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
+	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
 )
@@ -48,8 +49,6 @@ const (
 	maxGzipReplyBytes     = 20 << 20 // 20 MiB compressed reply cap
 	maxDecodedReplyBytes  = 32 << 20 // 32 MiB uncompressed reply cap
 	maxArtifactStoreBytes = 64 << 20 // 64 MiB bounded in-memory artifact ring
-	defaultCooldownDur    = 15 * time.Second
-	stickyAffinityTTL     = 10 * time.Minute
 	maxConcurrentCalls    = 8
 	maxJobArtifactUploads = 32
 )
@@ -228,6 +227,7 @@ type Server struct {
 	closed           atomic.Bool
 	configuredOrigin string
 	hubID            string
+	sleep            func(context.Context, time.Duration) error
 
 	store      *hubstore.Store
 	colIndex   *hubstore.CollectionIndex
@@ -247,8 +247,8 @@ type Server struct {
 	siteStats          map[string]fleet.Stats
 	lastJobStamp       int64
 	pending            map[string]*pendingJob
-	cooldowns          map[string]time.Time // "<siteID>|<host>" -> expiresAt
-	affinities         map[string]affinityEntry
+	cooldowns          map[string]time.Time     // coolingKey -> end
+	affinities         map[string]affinityEntry // host -> the node it stays with
 	blobs              map[string]storedBlob
 	blobOrder          []string
 	blobBytes          int
@@ -317,6 +317,7 @@ func NewServer(cfg Config) *Server {
 		affinities: make(map[string]affinityEntry),
 		blobs:      make(map[string]storedBlob),
 		maxBlobCap: maxCap,
+		sleep:      sleepFor,
 	}
 	srv.initSubsystems()
 	return srv
@@ -1224,30 +1225,6 @@ func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome)
 		s.mu.Unlock()
 	}
 
-	if out.err == nil {
-		now := time.Now()
-		s.mu.Lock()
-		for _, r := range out.reply.Results {
-			h := hostOfURL(r.URL)
-			if h == "" {
-				continue
-			}
-			if r.Outcome == classify.OutcomeStop || r.Outcome == classify.OutcomeRateLimited || r.Outcome == classify.OutcomeChallenge {
-				cd := defaultCooldownDur
-				if r.RetryAfterMs > 0 {
-					cd = time.Duration(r.RetryAfterMs) * time.Millisecond
-				}
-				s.cooldowns[siteID+"|"+h] = now.Add(cd)
-				if aff, hasAff := s.affinities[h]; hasAff && aff.siteID == siteID {
-					delete(s.affinities, h)
-				}
-			} else if r.Outcome == classify.OutcomeOK {
-				s.affinities[h] = affinityEntry{siteID: siteID, expiresAt: now.Add(stickyAffinityTTL)}
-			}
-		}
-		s.mu.Unlock()
-	}
-
 	select {
 	case pj.doneCh <- out:
 	default:
@@ -1374,95 +1351,14 @@ func (s *Server) DispatchOrFallback(
 		"x-span-id":    dispTC.SpanID,
 		"x-request-id": firstNonEmpty(reqID, dispTC.SpanID),
 	}
-	derivedHdr := cloneHeaderWithTrace(traceHdr, traceMap)
 
-	needsBrowser := false
-	primaryHost := ""
-	for _, rq := range call.Requests {
-		if primaryHost == "" {
-			primaryHost = hostOfURL(rq.URL)
-		}
-		if rq.Kind == classify.KindRender || rq.RenderMode == "always" || rq.Interact != nil {
-			needsBrowser = true
-		}
-	}
-
-	job := agent.ShapeOf(call, true)
-	alreadyHopped := traceHdr != nil && strings.TrimSpace(traceHdr.Get("X-EdgeFetch-Peer-Hop")) != ""
-	var lastAgentReply *crawl.FetchReply
-	var lastAgentVia string
-
-	triedSites := make(map[string]bool)
-	if target == "auto" || target == "agent" {
-		for attempt := 0; attempt < 3; attempt++ {
-			sess, slot := s.pickAgent(job, primaryHost, preferredSite, needsBrowser, triedSites)
-			if sess == nil && s.cfg.FallbackCrawler == nil && len(triedSites) == 0 && s.hasConnectedCandidate(preferredSite, needsBrowser) {
-				sess, slot = s.waitForIdleAgent(dispCtx, job, primaryHost, preferredSite, needsBrowser, triedSites)
-			}
-			if sess == nil {
-				break
-			}
-			triedSites[sess.siteID] = true
-			rep, dispErr := s.dispatchToSession(dispCtx, sess, slot, call, traceMap)
-			if dispErr != nil {
-				if preferredSite != "" {
-					break
-				}
-				continue
-			}
-			if call.Options.IncludeBody {
-				s.hydrateArtifacts(&rep)
-			}
-			markChallengeResults(&rep)
-			dropUnsafeAddresses(&rep, s.allow)
-			if replyMayMoveOn(rep) && preferredSite == "" {
-				if next, nextSlot := s.pickAgent(job, primaryHost, "", needsBrowser, triedSites); next != nil {
-					next.release(nextSlot)
-					continue
-				}
-				if !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
-					repCopy := rep
-					lastAgentReply = &repCopy
-					lastAgentVia = "agent:" + sess.siteID
-					break
-				}
-			}
-			return rep, "agent:" + sess.siteID, http.StatusOK, nil
-		}
-		if target == "agent" && lastAgentReply == nil {
-			return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no matching healthy remote agents available")
-		}
-	}
-
-	if lastAgentReply != nil && !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
-		if peerRep, peerVia, ok := s.tryPeerHandoff(dispCtx, call, primaryHost, traceMap); ok {
-			return peerRep, peerVia, http.StatusOK, nil
-		}
-		return *lastAgentReply, lastAgentVia, http.StatusOK, nil
-	}
-
-	if s.cfg.FallbackCrawler == nil {
-		if !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
-			if peerRep, peerVia, ok := s.tryPeerHandoff(dispCtx, call, primaryHost, traceMap); ok {
-				return peerRep, peerVia, http.StatusOK, nil
-			}
-		}
-		return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no remote agents connected and local fallback crawler disabled")
-	}
-	localCtx := dispCtx
-	if owner := s.setOwnerFor(dispCtx, call); owner != "" {
-		localCtx = crawl.WithSetStore(dispCtx, localSetStore{store: s.store, ownerID: owner})
-	}
-	rep := crawl.ExecuteCallWithTrace(localCtx, s.cfg.FallbackCrawler, call, derivedHdr, crawl.CallLogger(s.log, derivedHdr), nil)
-	if replyMayMoveOn(rep) && !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
-		if peerRep, peerVia, ok := s.tryPeerHandoff(dispCtx, call, primaryHost, traceMap); ok {
-			return peerRep, peerVia, http.StatusOK, nil
-		}
-	}
-	return rep, "local-hub", http.StatusOK, nil
+	hopped := traceHdr != nil && strings.TrimSpace(traceHdr.Get("X-EdgeFetch-Peer-Hop")) != ""
+	d := newNodeDispatch(dispCtx, s, call, preferredSite, traceMap, !hopped && len(s.cfg.PeerURLs) > 0)
+	return d.run(target, cloneHeaderWithTrace(traceHdr, traceMap))
 }
 
-func (s *Server) hasConnectedCandidate(preferredSite string, needsBrowser bool) bool {
+// hasConnectedCandidate reports whether a node could do the job once it has a free slot.
+func (s *Server) hasConnectedCandidate(host, preferredSite string, needsBrowser bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, sess := range s.agents {
@@ -1470,6 +1366,9 @@ func (s *Server) hasConnectedCandidate(preferredSite string, needsBrowser bool) 
 			continue
 		}
 		if needsBrowser && !sess.hasCapability("browser-v1") {
+			continue
+		}
+		if preferredSite == "" && time.Now().Before(s.coolingUntilLocked(sess, host)) {
 			continue
 		}
 		return true
@@ -1491,114 +1390,11 @@ func (s *Server) waitForIdleAgent(ctx context.Context, job agent.JobShape, host,
 			if sess, slot := s.pickAgent(job, host, preferredSite, needsBrowser, exclude); sess != nil {
 				return sess, slot
 			}
-			if !s.hasConnectedCandidate(preferredSite, needsBrowser) {
+			if !s.hasConnectedCandidate(host, preferredSite, needsBrowser) {
 				return nil, nil
 			}
 		}
 	}
-}
-
-func (s *Server) tryPeerHandoff(ctx context.Context, call crawl.FetchCall, primaryHost string, traceMap map[string]string) (crawl.FetchReply, string, bool) {
-	client := s.cfg.PeerHTTPClient
-	if client == nil {
-		client = &http.Client{
-			Timeout: 35 * time.Second,
-			Transport: &http.Transport{
-				Proxy:                 nil,
-				TLSHandshakeTimeout:   10 * time.Second,
-				ResponseHeaderTimeout: 30 * time.Second,
-				ForceAttemptHTTP2:     true,
-				TLSClientConfig:       ws.ClassicTLSConfig(),
-			},
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		}
-	}
-	peerTok := firstNonEmpty(s.cfg.PeerToken, s.cfg.CallerToken)
-	// A set stored by a peer could not be read here.
-	call.Requests = slices.Clone(call.Requests)
-	for i := range call.Requests {
-		call.Requests[i].StoreLarge = false
-	}
-	bodyBytes, err := json.Marshal(call)
-	if err != nil {
-		return crawl.FetchReply{}, "", false
-	}
-
-	now := time.Now()
-	for _, rawPeer := range s.cfg.PeerURLs {
-		base := strings.TrimRight(strings.TrimSpace(rawPeer), "/")
-		if base == "" {
-			continue
-		}
-		pu, pErr := url.Parse(base)
-		if pErr != nil {
-			continue
-		}
-		if pu.Scheme != "https" && !(pu.Scheme == "http" && isLoopbackHostnameOnly(pu.Hostname())) {
-			continue
-		}
-		cdKey := "peer:" + base + "|" + primaryHost
-		s.mu.Lock()
-		exp, cooled := s.cooldowns[cdKey]
-		if cooled && now.Before(exp) {
-			s.mu.Unlock()
-			continue
-		}
-		if cooled {
-			delete(s.cooldowns, cdKey)
-		}
-		s.mu.Unlock()
-
-		req, rErr := http.NewRequestWithContext(ctx, http.MethodPost, base+"/fetch", bytes.NewReader(bodyBytes))
-		if rErr != nil {
-			continue
-		}
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-EdgeFetch-Peer-Hop", "1")
-		if peerTok != "" {
-			req.Header.Set("Authorization", "Bearer "+peerTok)
-		}
-		for hk, hv := range traceMap {
-			if hv != "" {
-				req.Header.Set(hk, hv)
-			}
-		}
-
-		resp, dErr := client.Do(req)
-		if dErr != nil {
-			continue
-		}
-		var peerReply crawl.FetchReply
-		decErr := json.NewDecoder(io.LimitReader(resp.Body, maxDecodedReplyBytes)).Decode(&peerReply)
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusOK || decErr != nil {
-			continue
-		}
-		markChallengeResults(&peerReply)
-		dropUnsafeAddresses(&peerReply, s.allow)
-		if replyMayMoveOn(peerReply) {
-			cd := defaultCooldownDur
-			for _, r := range peerReply.Results {
-				if r.RetryAfterMs > 0 {
-					cd = time.Duration(r.RetryAfterMs) * time.Millisecond
-					break
-				}
-			}
-			s.mu.Lock()
-			s.cooldowns[cdKey] = time.Now().Add(cd)
-			s.mu.Unlock()
-			continue
-		}
-		peerHost := base
-		if pu, pErr := url.Parse(base); pErr == nil && pu.Host != "" {
-			peerHost = pu.Host
-		}
-		trustedSets(peerReply.Results, nil)
-		return peerReply, "peer:" + peerHost, true
-	}
-	return crawl.FetchReply{}, "", false
 }
 
 // pickAgent claims a slot for job on an eligible node: the host's pinned node when it can start the job, else the
@@ -1614,13 +1410,8 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 		if exclude[sess.siteID] || preferredSite != "" && sess.siteID != preferredSite {
 			continue
 		}
-		if host != "" {
-			if exp, cooled := s.cooldowns[sess.siteID+"|"+host]; cooled {
-				if now.Before(exp) {
-					continue
-				}
-				delete(s.cooldowns, sess.siteID+"|"+host)
-			}
+		if preferredSite == "" && now.Before(s.coolingUntilLocked(sess, host)) {
+			continue
 		}
 		sess.mu.Lock()
 		node := sess.node()
@@ -1643,8 +1434,8 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 	if !ok || !choice.Starts {
 		return nil, nil
 	}
-	if pinned != "" && choice.Node.SiteID == pinned {
-		s.affinities[host] = affinityEntry{siteID: pinned, expiresAt: now.Add(stickyAffinityTTL)}
+	if preferredSite == "" && host != "" {
+		s.affinities[host] = affinityEntry{siteID: choice.Pin, expiresAt: now.Add(nodecall.PinTTL)}
 	}
 	sess := s.agents[choice.Node.SiteID]
 	sess.mu.Lock()

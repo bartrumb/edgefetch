@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
@@ -23,7 +22,7 @@ func dropUnsafeAddresses(rep *crawl.FetchReply, allow func(*url.URL) error) {
 	}
 	for i := range rep.Results {
 		res := &rep.Results[i]
-		if res.Outcome == classify.OutcomeOK && unsafe(res.FinalURL) {
+		if unsafe(res.FinalURL) {
 			res.FinalURL = res.URL
 		}
 		if slices.ContainsFunc(res.ActionResults, func(a browser.ActionResult) bool { return unsafe(a.FinalURL) }) {

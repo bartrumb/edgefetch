@@ -19,6 +19,12 @@ func handleHubPagesRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return renderPage(payload, hubpages.SignInErrorParams{}, hubpages.SignInError)
 	case "page_consent":
 		return renderPage(payload, hubpages.ConsentParams{}, hubpages.Consent)
+	case "bot_document":
+		var p hubpages.BotParams
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"document": hubpages.BotDocument(p)}, true, nil
 	case "release_check":
 		var in release.CheckInput
 		if err := json.Unmarshal(payload, &in); err != nil {

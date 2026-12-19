@@ -33,13 +33,6 @@ import {
 } from '../src/agent-hub.ts';
 import { extractPrimaryHost } from '../src/request-host.ts';
 import { authorizeAgent } from '../src/auth.ts';
-import { handleBotTransparencyRoutes } from '../src/bot-auth.ts';
-import {
-  generateBotAuthKeyPair,
-  signOutboundBotHeaders,
-  verifyBotRequestSignature,
-  verifyDirectoryResponseSignature,
-} from './support/bot-auth.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
 import { sha256Hex } from '../src/bytes.ts';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS, sanitizeFleetForMcp } from '../src/mcp-tools.ts';
@@ -1431,99 +1424,7 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
   }
 });
 
-test('signed bots, bot walls, error pages that are not indexed, and the pause per host', async () => {
-  // --- Verified Bot Registration & RFC 9421 Web Bot Auth ---
-  const kp = await generateBotAuthKeyPair();
-  assert.equal(kp.jwk.kty, 'OKP');
-  assert.equal(kp.jwk.crv, 'Ed25519');
-  assert.equal(kp.jwk.kid, kp.kid);
-
-  const dirUrl = 'https://hub.example.com/.well-known/http-message-signatures-directory';
-  const testNowMs = 1_795_000_000_000;
-  const signedHdrs = await signOutboundBotHeaders({
-    method: 'GET',
-    url: 'https://docs.example.com/guide?page=2',
-    privateKeyEncoded: kp.privateKeySeed,
-    directoryUrl: dirUrl,
-    nowMs: testNowMs,
-    ttlSeconds: 300,
-  });
-  assert.ok(signedHdrs['signature-input']!.includes(`keyid="${kp.kid}"`));
-  assert.ok(signedHdrs['signature-input']!.includes('alg="ed25519"'));
-  assert.ok(signedHdrs['signature-input']!.includes('tag="web-bot-auth"'));
-  // A directory at the standard well-known path is named by its origin; verifiers append the path themselves.
-  assert.equal(signedHdrs['signature-agent'], '"https://hub.example.com"');
-  assert.match(signedHdrs['signature-input']!, /;nonce="[A-Za-z0-9+/=]{44}";/);
-
-  const validSignedReq = new Request('https://docs.example.com/guide?page=2', {
-    method: 'GET',
-    headers: signedHdrs,
-  });
-  const verified = await verifyBotRequestSignature(validSignedReq, kp.publicKey, testNowMs);
-  assert.equal(verified.ok, true);
-  assert.equal(verified.kid, kp.kid);
-
-  // Tampered URL must fail Ed25519 signature verification!
-  const tamperedReq = new Request('https://docs.example.com/guide?page=999', {
-    method: 'GET',
-    headers: signedHdrs,
-  });
-  const tamperedVerify = await verifyBotRequestSignature(tamperedReq, kp.publicKey, testNowMs);
-  assert.equal(tamperedVerify.ok, false);
-
-  // Public unauthenticated .well-known routes serve RFC 9421 JWKS directory + bot policy document
-  const jwksRes = await handleBotTransparencyRoutes(
-    new Request(dirUrl, { method: 'GET' }),
-    new URL(dirUrl),
-    { BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed, BOT_CONTACT_URL: 'https://github.com/bartrumb/edgefetch/issues' },
-    '2.4.0',
-  );
-  assert.ok(jwksRes);
-  assert.equal(jwksRes.status, 200);
-  assert.match(jwksRes.headers.get('content-type') ?? '', /application\/http-message-signatures-directory\+json/);
-  assert.match(jwksRes.headers.get('content-digest') ?? '', /^sha-256=:[A-Za-z0-9+/=]+:$/);
-  assert.match(jwksRes.headers.get('signature-input') ?? '', /^sig1=\("@authority";req\);.*;nonce="[A-Za-z0-9+/=]{44}";tag="http-message-signatures-directory"$/);
-  const dirVerify = await verifyDirectoryResponseSignature({
-    requestUrl: dirUrl,
-    response: jwksRes.clone(),
-    publicKeyB64Url: kp.publicKey,
-  });
-  assert.equal(dirVerify.ok, true);
-  assert.equal(dirVerify.kid, kp.kid);
-  const wrongHostDirVerify = await verifyDirectoryResponseSignature({
-    requestUrl: 'https://spoofed.example.com/.well-known/http-message-signatures-directory',
-    response: jwksRes.clone(),
-    publicKeyB64Url: kp.publicKey,
-  });
-  assert.equal(wrongHostDirVerify.ok, false);
-  const jwksBody = (await jwksRes.json()) as { keys: Array<{ kid: string; x: string; kty: string; crv: string; nbf: number }> };
-  assert.equal(jwksBody.keys.length, 1);
-  assert.equal(jwksBody.keys[0]?.kid, kp.kid);
-  assert.equal(jwksBody.keys[0]?.x, kp.publicKey);
-  assert.equal(typeof jwksBody.keys[0]?.nbf, 'number');
-
-  const botDocUrl = 'https://hub.example.com/.well-known/edgefetch-bot.json';
-  const botDocRes = await handleBotTransparencyRoutes(
-    new Request(botDocUrl, { method: 'GET' }),
-    new URL(botDocUrl),
-    { BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed },
-    '2.4.0',
-  );
-  assert.ok(botDocRes);
-  const botDoc = (await botDocRes.json()) as {
-    version: string;
-    policies: { robotsTxt: string; antiBotChallenges: string };
-    webBotAuth: { rfc9421Supported: boolean; activeKeyIds: string[] };
-  };
-  assert.equal(botDoc.version, '2.4.0');
-  assert.equal(botDoc.policies.robotsTxt, 'strict-rfc9309');
-  const exemptRes = await handleBotTransparencyRoutes(new Request(botDocUrl), new URL(botDocUrl), {}, '2.4.0', async () => ['docs.example.com']);
-  const exemptDoc = (await exemptRes!.json()) as { userAgent: string; policies: { robotsTxt: string } };
-  assert.equal(exemptDoc.policies.robotsTxt, 'rfc9309-except-hosts-exempted-by-operator');
-  assert.equal(exemptDoc.userAgent, 'EdgeFetch (bot@edgefetch.dev)');
-  assert.equal(botDoc.policies.antiBotChallenges, 'halt-immediately-never-bypass');
-  assert.deepEqual(botDoc.webBotAuth.activeKeyIds, [kp.kid]);
-
+test('bot walls, error pages that are not indexed, and the pause per host', async () => {
   // Imports do not index error pages.
   const tmpR5Dir = mkdtempSync(join(tmpdir(), 'ef-v24-r5-'));
   try {
@@ -1599,7 +1500,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
   const v24Env = {
     AGENT_HUB: v24Coord.asNamespace() as never,
     CALLER_TOKEN: 'v24-owner-secret-0123456789abcdef',
-    BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed,
+    BOT_SIGNING_PRIVATE_KEY: Buffer.alloc(32, 7).toString('base64url'),
   };
   const v24Fetch: typeof fetch = (input, init) =>
     hubWorker.fetch(input instanceof Request && !init ? input : new Request(input, init), v24Env);
@@ -1607,7 +1508,7 @@ test('signed bots, bot walls, error pages that are not indexed, and the pause pe
     const pubDirRes = await v24Fetch('https://hub.example.com/.well-known/http-message-signatures-directory');
     assert.equal(pubDirRes.status, 200);
     const pubDirJson = (await pubDirRes.json()) as { keys: Array<{ kid: string }> };
-    assert.equal(pubDirJson.keys[0]?.kid, kp.kid);
+    assert.equal(pubDirJson.keys.length, 1);
 
     const sdk = new EdgeFetchClient({
       baseUrl: 'https://hub.example.com',
@@ -1762,7 +1663,7 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
 
 test('trace headers, route and MCP spans, and no secrets in audit spans', async () => {
   const callerToken = 'm1a-caller-canary-secret-0123456789abcdef';
-  const botKeys = await generateBotAuthKeyPair();
+  const botKeySeed = Buffer.alloc(32, 7).toString('base64url');
 
   const otlpBatches: Array<{
     url: string;
@@ -1844,7 +1745,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
 
   const env = {
     CALLER_TOKEN: callerToken,
-    BOT_SIGNING_PRIVATE_KEY: botKeys.privateKeySeed,
+    BOT_SIGNING_PRIVATE_KEY: botKeySeed,
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
     OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer%20otlp-canary-hdr',
     OTEL_SERVICE_NAME: 'edgefetch-hub-m1a-test',

@@ -1,21 +1,14 @@
 /**
- * IETF RFC 9421 HTTP Message Signatures (`web-bot-auth`) & Bot Transparency Directory (`hub/src/bot-auth.ts` — `R1`):
- *
- *  - `GET /.well-known/http-message-signatures-directory`: Serves the RFC 9421 / `draft-meunier-http-message-signatures-directory`
- *    Ed25519 JWKS public key directory (`content-type: application/http-message-signatures-directory+json`) with `"nbf"`
- *    key validity metadata AND cryptographic self-signatures (`Content-Digest`, `Signature-Input: directory=...`,
- *    `Signature: directory=:...:`) used by Cloudflare Verified Bots and origin servers.
- *  - `GET /.well-known/edgefetch-bot.json`: Machine-readable bot transparency manifest declaring `User-Agent`,
- *    strict RFC 9309 `robots.txt` compliance, anti-bot challenge halt policy, and operator contact URL.
- *  - Pure WebCrypto (`crypto.subtle` Ed25519 + SHA-256) key derivation, RFC 7638 JWK thumbprint (`kid`),
- *    outbound request signing (`signOutboundBotHeaders`), directory response signing (`signDirectoryResponse`),
- *    and cryptographic verification (`verifyBotRequestSignature` & `verifyDirectoryResponseSignature`).
+ * Web Bot Auth for the hub: the key directory at `/.well-known/http-message-signatures-directory` (RFC 9421, signed with
+ * the hub's own key) and the bot document at `/.well-known/edgefetch-bot.json`. Nodes sign their own requests; see
+ * `internal/botauth`. The keys stay in WebCrypto.
  */
 import { base64ToBytes, bytesToBase64, bytesToBase64Url } from './bytes.ts'; // test/ loads this file without a bundler
+import { callCoreWasm } from './wasm-bridge.ts';
 
-export const DEFAULT_BOT_KEY_NBF = 1_767_225_600; // 2026-01-01T00:00:00Z deterministic cache-friendly default
+const DEFAULT_BOT_KEY_NBF = 1_767_225_600; // 2026-01-01T00:00:00Z deterministic cache-friendly default
 
-export interface PublicEd25519Jwk {
+interface PublicEd25519Jwk {
   kty: 'OKP';
   crv: 'Ed25519';
   kid: string;
@@ -51,7 +44,7 @@ function resolveValidityBounds(env?: BotAuthEnv): { nbf: number; exp?: number } 
  * matching Go `botauth.ComputeJWKThumbprint` byte-for-byte. Per RFC 7638 §3.2, optional metadata members (`nbf`, `exp`)
  * are NEVER included in the canonical thumbprint input.
  */
-export async function computeEd25519JwkThumbprint(pubKeyBytes: Uint8Array): Promise<string> {
+async function computeEd25519JwkThumbprint(pubKeyBytes: Uint8Array): Promise<string> {
   if (pubKeyBytes.byteLength !== 32) {
     throw new Error(`Expected 32-byte Ed25519 public key, got ${pubKeyBytes.byteLength}`);
   }
@@ -61,7 +54,7 @@ export async function computeEd25519JwkThumbprint(pubKeyBytes: Uint8Array): Prom
   return bytesToBase64Url(new Uint8Array(digest));
 }
 
-export async function importEd25519Seed(
+async function importEd25519Seed(
   seed32: Uint8Array,
   bounds: { nbf: number; exp?: number } = { nbf: DEFAULT_BOT_KEY_NBF },
 ): Promise<{ privateKey: CryptoKey; publicJwk: PublicEd25519Jwk }> {
@@ -88,22 +81,26 @@ export async function importEd25519Seed(
   };
 }
 
+/** The 32-byte seed in `BOT_SIGNING_PRIVATE_KEY`, or null if there is no usable key. */
+function botSigningSeed(encoded: string | undefined): Uint8Array | null {
+  if (!encoded?.trim()) return null;
+  try {
+    const raw = base64ToBytes(encoded);
+    return raw.byteLength === 32 || raw.byteLength === 64 ? raw.slice(0, 32) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Resolves the public Ed25519 JWK(s) configured on the Hub (`BOT_SIGNING_PUBLIC_KEY` and/or `BOT_SIGNING_PRIVATE_KEY`). */
-export async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicEd25519Jwk[]> {
+async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicEd25519Jwk[]> {
   const seen = new Map<string, PublicEd25519Jwk>();
   const bounds = resolveValidityBounds(env);
 
-  if (env.BOT_SIGNING_PRIVATE_KEY?.trim()) {
-    try {
-      const raw = base64ToBytes(env.BOT_SIGNING_PRIVATE_KEY);
-      const seed = raw.byteLength === 64 ? raw.subarray(0, 32) : raw;
-      if (seed.byteLength === 32) {
-        const { publicJwk } = await importEd25519Seed(seed, bounds);
-        seen.set(publicJwk.kid, publicJwk);
-      }
-    } catch {
-      // Ignore malformed env key so public endpoint degrades cleanly.
-    }
+  const seed = botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY);
+  if (seed) {
+    const { publicJwk } = await importEd25519Seed(seed, bounds);
+    seen.set(publicJwk.kid, publicJwk);
   }
 
   if (env.BOT_SIGNING_PUBLIC_KEY?.trim()) {
@@ -133,7 +130,7 @@ export async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicE
 }
 
 /** 32 random bytes as standard base64: the `nonce` signature parameter Cloudflare recommends. */
-export function newNonce(): string {
+function newNonce(): string {
   return bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
 }
 
@@ -144,26 +141,19 @@ export function newNonce(): string {
  *  - `Signature-Input: sig1=("@authority";req);created=...;expires=...;keyid="<kid>";alg="ed25519";nonce="...";tag="http-message-signatures-directory"`
  *  - `Signature: sig1=:<base64>:`
  */
-export async function signDirectoryResponse(params: {
+async function signDirectoryResponse(params: {
   authority: string;
   body: string;
-  privateKeyEncoded: string;
-  nowMs?: number;
-  ttlSeconds?: number;
+  seed: Uint8Array;
 }): Promise<Record<string, string>> {
-  const raw = base64ToBytes(params.privateKeyEncoded);
-  const seed = raw.byteLength === 64 ? raw.subarray(0, 32) : raw;
-  if (seed.byteLength !== 32) {
-    throw new Error(`Invalid Ed25519 private key length: ${raw.byteLength}`);
-  }
-  const { privateKey, publicJwk } = await importEd25519Seed(seed);
+  const { privateKey, publicJwk } = await importEd25519Seed(params.seed);
   const bodyBytes = new TextEncoder().encode(params.body);
   const shaBuf = await crypto.subtle.digest('SHA-256', bodyBytes);
   const contentDigest = `sha-256=:${bytesToBase64(new Uint8Array(shaBuf))}:`;
 
   const authority = params.authority.trim().toLowerCase();
-  const created = Math.floor((params.nowMs ?? Date.now()) / 1_000);
-  const expires = created + (params.ttlSeconds ?? 300);
+  const created = Math.floor(Date.now() / 1_000);
+  const expires = created + 300;
   const sigParams = `("@authority";req);created=${created};expires=${expires};keyid="${publicJwk.kid}";alg="ed25519";nonce="${newNonce()}";tag="http-message-signatures-directory"`;
   const sigBase = [`"@authority";req: ${authority}`, `"@signature-params": ${sigParams}`].join('\n');
 
@@ -188,22 +178,12 @@ export async function handleBotTransparencyRoutes(
   if (url.pathname === '/.well-known/http-message-signatures-directory') {
     const keys = await resolveConfiguredBotJwks(env);
     const body = JSON.stringify({ keys }, null, 2);
+    const seed = botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY);
     const headers: Record<string, string> = {
       'content-type': 'application/http-message-signatures-directory+json; charset=utf-8',
-      'cache-control': env.BOT_SIGNING_PRIVATE_KEY?.trim() ? 'public, max-age=240' : 'public, max-age=3600',
+      'cache-control': seed ? 'public, max-age=240' : 'public, max-age=3600',
+      ...(seed ? await signDirectoryResponse({ authority: url.host, body, seed }) : {}),
     };
-    if (env.BOT_SIGNING_PRIVATE_KEY?.trim()) {
-      try {
-        const sigHeaders = await signDirectoryResponse({
-          authority: url.host,
-          body,
-          privateKeyEncoded: env.BOT_SIGNING_PRIVATE_KEY.trim(),
-        });
-        Object.assign(headers, sigHeaders);
-      } catch {
-        // Degrade gracefully to unsigned JWKS if env private key is malformed.
-      }
-    }
     return new Response(request.method === 'HEAD' ? null : body, {
       status: 200,
       headers,
@@ -212,30 +192,15 @@ export async function handleBotTransparencyRoutes(
 
   if (url.pathname === '/.well-known/edgefetch-bot.json') {
     const keys = await resolveConfiguredBotJwks(env);
-    const ua = env.USER_AGENT?.trim() || 'EdgeFetch (bot@edgefetch.dev)';
-    const contact = env.BOT_CONTACT_URL?.trim() || 'https://github.com/bartrumb/edgefetch';
-    const doc = {
-      bot: 'EdgeFetch',
+    const doc = callCoreWasm<{ document: object }>('bot_document', {
       version,
-      category: 'user-triggered-agent-retrieval',
-      userAgent: ua,
-      operatorContact: contact,
-      policies: {
-        // The owner may exempt sites of their own (ROBOTS_BYPASS_HOSTS or /admin), and this page must say so.
-        robotsTxt: (await robotsBypassHosts()).length > 0 ? 'rfc9309-except-hosts-exempted-by-operator' : 'strict-rfc9309',
-        contentSignals: 'honored (ai-input)',
-        crawlDelay: 'honored',
-        retryAfter: 'honored',
-        antiBotChallenges: 'halt-immediately-never-bypass',
-        aiModelTraining: false,
-      },
-      webBotAuth: {
-        rfc9421Supported: true,
-        directorySelfSigned: Boolean(env.BOT_SIGNING_PRIVATE_KEY?.trim()),
-        directoryUrl: `${url.origin}/.well-known/http-message-signatures-directory`,
-        activeKeyIds: keys.map((k) => k.kid),
-      },
-    };
+      userAgent: env.USER_AGENT,
+      contact: env.BOT_CONTACT_URL,
+      origin: url.origin,
+      keyIds: keys.map((k) => k.kid),
+      selfSigned: botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY) !== null,
+      exemptsHosts: (await robotsBypassHosts()).length > 0,
+    }).document;
     return Response.json(doc, {
       status: 200,
       headers: { 'cache-control': 'public, max-age=3600' },

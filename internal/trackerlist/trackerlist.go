@@ -40,6 +40,17 @@ var neverBlock = map[string]bool{
 	"featureassets.org": true, "split.io": true, "growthbook.io": true,
 }
 
+// Disabled reports that a setting switches the list off.
+func Disabled(settings ...string) bool {
+	return slices.ContainsFunc(settings, func(setting string) bool {
+		switch strings.ToLower(strings.TrimSpace(setting)) {
+		case "off", "false", "0", "disabled", "no":
+			return true
+		}
+		return false
+	})
+}
+
 // List is a checked list.
 type List struct {
 	Version      string

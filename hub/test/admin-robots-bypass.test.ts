@@ -533,13 +533,6 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
     }),
   });
   assert.equal(wsFetchRes.status, 200);
-  const wsFetchJson = (await wsFetchRes.json()) as {
-    trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string }>;
-    results?: Array<{ trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string }> }>;
-  };
-  assert.equal(wsFetchJson.trace?.[0]?.step, 'robots_bypass');
-  assert.equal(wsFetchJson.trace?.[0]?.host, 'staging.owned-acme.com');
-  assert.equal(wsFetchJson.results?.[0]?.trace?.[0]?.step, 'robots_bypass');
   assert.equal(dispatchedFrames.length, 1);
   assert.deepEqual(dispatchedFrames[0].robotsBypassHosts, ['staging.owned-acme.com']);
   connectedAgent.close(1000, 'done');

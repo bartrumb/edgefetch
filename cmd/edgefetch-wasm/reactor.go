@@ -14,7 +14,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
-	"github.com/bartrumb/edgefetch/v2/internal/trackerlist"
 )
 
 const (
@@ -116,6 +115,8 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleCollectionRPC,
 	handleTraceRPC,
 	handleHubPagesRPC,
+	handleHubEventRPC,
+	handleTrackerListRPC,
 }
 
 // rawHandlers do the same for dispatchWasmRawRPC, whose operations get one large text next to their JSON.
@@ -127,6 +128,7 @@ var rawHandlers = []func(op string, meta json.RawMessage, text string) (any, boo
 	handleArtifactSearchRawRPC,
 	handleArtifactSetRawRPC,
 	handleHubTextRawRPC,
+	handleTrackerListRawRPC,
 }
 
 type wasmRPCEnvelope struct {
@@ -311,23 +313,6 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		}
 		p.Body = rawStr
 		return evalAdapterFixture(p, defaultHTMLToMD), nil
-
-	case "parse_tracker_list":
-		var p struct {
-			PreviousHostCount int      `json:"previousHostCount"`
-			OwnOrigins        []string `json:"ownOrigins"`
-		}
-		if err := json.Unmarshal(env.Meta, &p); err != nil {
-			return nil, err
-		}
-		list, err := trackerlist.Parse(rawStr, p.PreviousHostCount, p.OwnOrigins...)
-		if err != nil {
-			return map[string]any{"ok": false, "reason": err.Error()}, nil
-		}
-		return map[string]any{
-			"ok": true, "version": list.Version, "lastModified": list.LastModified,
-			"hostCount": len(list.Hosts), "parsedHostCount": list.ParsedHosts, "hosts": strings.Join(list.Hosts, "\n"),
-		}, nil
 
 	case "detect_prompt_injection":
 		return extract.DetectPromptInjection(rawStr, ""), nil

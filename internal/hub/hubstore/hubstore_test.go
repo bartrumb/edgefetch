@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/trackerlist"
 )
@@ -50,8 +51,7 @@ func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
 
 	s1.PutJob("crawl", "job-1", "alice", map[string]any{"status": "running", "pages": 3})
 	s1.SetSetting("tracker_list", "on")
-	s1.AppendEvent(map[string]any{"type": "scrape_ok", "host": "docs.example.com"})
-	s1.AppendEvent(map[string]any{"type": "waf_block", "host": "docs.example.com"})
+	s1.AppendEvents(hubevent.NodeConnected("site-1", "amd64", "2.9.4"), hubevent.NodeLeft("site-1", 1006, ""))
 
 	s2, err := NewStore(dir, 0)
 	if err != nil {
@@ -100,7 +100,7 @@ func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
 		t.Fatalf("GetSetting after reload: ok=%v v=%q", ok, v)
 	}
 	evs := s2.ListEvents(10)
-	if len(evs) != 2 || evs[0]["type"] != "waf_block" {
+	if len(evs) != 2 || evs[0]["event"] != "agent_ws_closed" {
 		t.Fatalf("unexpected ListEvents: %+v", evs)
 	}
 	s2.ClearEvents()
@@ -497,7 +497,7 @@ func TestTrackerManagerZeroStartupFetchValidationAndDelayedRefresh(t *testing.T)
 	var joinedB64 strings.Builder
 	for i, cf := range chunkFrames {
 		var m map[string]any
-		_ = json.Unmarshal(cf, &m)
+		_ = json.Unmarshal([]byte(cf), &m)
 		if m["type"] != "tracker_list_chunk" || int(m["chunkIndex"].(float64)) != i {
 			t.Fatalf("bad chunk %d metadata: %+v", i, m)
 		}
@@ -512,5 +512,25 @@ func TestTrackerManagerZeroStartupFetchValidationAndDelayedRefresh(t *testing.T)
 	_ = zr.Close()
 	if err != nil || strings.Count(string(gunzipped), "\n") != len(bigHosts)-1 {
 		t.Fatalf("reassembled gunzip line count mismatch: err=%v", err)
+	}
+}
+
+func TestFetchesDoNotPushOutWarnings(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewStore(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.AppendEvents(hubevent.RobotsBypassRejected("owner", "invalid"))
+	saved, _ := NewStore(dir, 0)
+	for range 300 {
+		store.AppendEvents(hubevent.ForReply(hubevent.Reply{Via: "agent:one", HTTPStatus: 200})...)
+	}
+	events := store.ListEvents(1000)
+	if len(events) != hubevent.MaxInfo+1 || events[len(events)-1]["event"] != "robots_bypass_rejected" {
+		t.Errorf("%d entries, the oldest is %v", len(events), events[len(events)-1]["event"])
+	}
+	if len(saved.ListEvents(10)) != 1 {
+		t.Error("a change by the owner was not saved at once")
 	}
 }

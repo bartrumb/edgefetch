@@ -19,10 +19,9 @@ import { validateCallRobotsPolicy } from '../robots-bypass';
 import { resolveUserCollectionId } from '../search-index';
 import { type ArtifactRetention, MAX_ARTIFACT_CONTENT_BYTES, sanitizeStorageUserId } from '../storage';
 import {
-  annotateReply,
   persistFetch,
+  recordBypass,
   recordChildSpans,
-  recordReplyAttributes,
   shapeReplyBody,
 } from './hub-fetch-reply';
 import type { Shards } from './shards';
@@ -51,7 +50,6 @@ export interface HubFetchCall extends CallOptions, StoragePlan {
   storeMissingArtifacts: boolean;
   tenantUserId: string;
   isPrivateTenant: boolean;
-  bypassAllowlist: string[];
   /** Allowlisted hosts whose robots.txt this call may ignore. */
   bypassedHosts: string[];
   /** Activity-log entries, written once the fetch is done. */
@@ -118,7 +116,6 @@ export function createHubFetch(d: HubFetchDeps) {
           storeMissingArtifacts,
           tenantUserId,
           isPrivateTenant,
-          bypassAllowlist,
           bypassedHosts: robotsCheck.bypassedHosts,
           pendingEvents: [],
         };
@@ -332,10 +329,8 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   const queueWait = parseQueueWaitHeader(res.headers.get(QUEUE_WAIT_HEADER));
   const retryAfter = res.headers.get('retry-after');
   const rawCompletedBody = await res.text();
-  const shaped = await shapeReplyBody(env, call, res.status, rawCompletedBody);
-  const { hydrateR2Ms } = shaped;
-  const { bodyText, recordedBypassHostsSet } = annotateReply(call, res.status, shaped.bodyText);
-  recordReplyAttributes(call, spans, [...recordedBypassHostsSet]);
+  const { bodyText, hydrateR2Ms } = await shapeReplyBody(env, call, res.status, rawCompletedBody);
+  recordBypass(call, spans);
 
   // Move R2 manifest write + Cloudflare Workflows `INGEST.create(...)` + activity-log RPC off the
   // synchronous HTTP response path into `ctx.waitUntil(...)` whenever `env.INGEST` and `ctx.waitUntil` are bound!

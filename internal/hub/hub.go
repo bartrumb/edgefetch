@@ -37,6 +37,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -912,9 +913,13 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	s.sendTrackerListToSession(r.Context(), sess)
 	s.log.Info("hub_agent_connected", slog.String("site", siteID), slog.String("arch", sess.arch), slog.String("version", sess.version))
 
+	s.recordEvents(hubevent.NodeConnected(siteID, sess.arch, sess.version))
+
+	closed := websocket.CloseError{Code: websocket.StatusAbnormalClosure}
 	defer func() {
 		s.mu.Lock()
 		sess.mu.Lock()
+		replaced := sess.replaced
 		snapStats := sessionFleetStats(sess)
 		sess.mu.Unlock()
 		if s.agents[siteID] == sess {
@@ -932,11 +937,15 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		}
 		s.mu.Unlock()
 		_ = conn.CloseNow()
+		if !replaced {
+			s.recordEvents(hubevent.NodeLeft(siteID, int(closed.Code), closed.Reason))
+		}
 	}()
 
 	for {
 		_, data, readErr := conn.Read(r.Context())
 		if readErr != nil {
+			_ = errors.As(readErr, &closed)
 			return
 		}
 		text := strings.TrimSpace(string(data))
@@ -1315,21 +1324,15 @@ func (s *Server) DispatchOrFallback(
 	dispCtx, dispSpan, dispTC := otel.StartChildSpan(ctx, s.cfg.OtelExporter, "edgefetch.dispatch", 3, dispAttrs)
 	defer func() {
 		if err == nil && status >= 200 && status < 400 {
-			s.ensureBypassTraceOnReply(ctx, call, &reply)
+			if len(reply.Trace) == 0 {
+				reply.Trace = crawl.CollectBatchTrace(reply.Results)
+			}
 			if bypassHost := crawl.BatchRobotsBypassHostFromResults(reply.Results); bypassHost != "" {
 				dispSpan.SetAttribute("edgefetch.robots.bypassed", true)
 				dispSpan.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
-				if !call.Options.RobotsEnabled() && s.store != nil {
-					s.store.AppendEvent(map[string]any{
-						"level":    "warn",
-						"category": "crawl",
-						"event":    "robots_bypass_used",
-						"summary":  "Owner-allowlisted robots.txt bypass used for " + strings.ReplaceAll(bypassHost, ",", ", "),
-						"details":  map[string]any{"hosts": bypassHost, "via": via},
-					})
-				}
 			}
 		}
+		s.recordFetches(target, via, status, reply)
 		dispSpan.SetAttribute("crawler.via", via)
 		dispSpan.SetAttribute("http.response.status_code", status)
 		errMsg := ""

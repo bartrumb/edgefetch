@@ -20,7 +20,6 @@ import {
   type StoredTrackerList,
 } from '../src/tracker-list';
 import { base64ToBytes, gunzip } from '../src/bytes';
-import { buildCrawlActivityEvents } from '../src/activity-log';
 
 import { executeCatalogCall, getCatalogRecords, resetCatalogStateForTests } from '../src/catalog';
 import { createTestHubEngine } from './support/stores.ts';
@@ -852,34 +851,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
     assert.equal(socketAlreadySyncedSends, 0, 'Hibernated socket already on version must NOT receive duplicate 300KB broadcast');
     assert.equal(socketStaleSends, 1, 'Unsynced socket must receive broadcast');
 
-    // 5. Activity Log crawl events include `blockedTrackers`
-    const mockReplyText = JSON.stringify({
-      results: [
-        {
-          id: 'scrape-1',
-          url: 'https://spa.example.com/dashboard?secret=1',
-          kind: 'render',
-          status: 200,
-          outcome: 'ok',
-          rendered: true,
-          blockedTrackers: 5,
-          durationMs: 420,
-          timing: { dnsMs: 5, connectMs: 12, tlsMs: 18, ttfbMs: 95, reused: true, proto: 'h2' },
-        },
-      ],
-    });
-    const events = buildCrawlActivityEvents({
-      source: 'scrape',
-      target: 'agent',
-      via: 'agent:node-1',
-      httpStatus: 200,
-      replyText: mockReplyText,
-    });
-    assert.equal(events.length, 1);
-    assert.match(events[0]!.summary, /blocked=5/);
-    assert.equal((events[0]!.details as Record<string, unknown>).blockedTrackers, 5);
-
-    // 6. Owner-only `POST /admin/api/tracker-list/refresh` hydrates cold R2, broadcasts over WS, and respects 6h floor
+    // 5. Owner-only `POST /admin/api/tracker-list/refresh` hydrates cold R2, broadcasts over WS, and respects 6h floor
     const adminRefreshBucket = new NodeFsR2Bucket(join(tmp, 'worker-admin-refresh-r2'));
     const adminRefreshMetaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
     const adminRefreshCoord = new LocalAgentHubCoordinator(join(tmp, 'worker-admin-refresh.sqlite'));

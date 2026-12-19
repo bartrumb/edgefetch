@@ -51,3 +51,5 @@ c5b741794f5d98042738a89c89dc504da6080548:internal/mcpfed/federation_test.go:gene
 c26b57c71f313d2772860dcce1d82cb3aec71054:internal/extract/search_reviews_locators_test.go:generic-api-key:20
 # Made-up value in the OTLP redaction test (commit ccabb8c9).
 ccabb8c9780603e56391737e0d7f0f69677ea10b:internal/otlp/otlp_test.go:generic-api-key:153
+# Ed25519 release-signing public key (matches keys/release-signing-pub.pem; commit d09efe84).
+d09efe84f3ee08a46f0ad7180e7e545c55aea8a4:internal/release/release.go:generic-api-key:27

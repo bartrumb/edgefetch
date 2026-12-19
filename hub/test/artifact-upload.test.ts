@@ -86,7 +86,9 @@ test('a stored copy serves a transient upload, and not the other way round', asy
   await upload('stored');
   record('stored');
   resetRecentArtifactUploadsForTests();
-  assert.deepEqual(await upload('transient'), { ok: true, stored: false, deduplicated: true, key: r2ArtifactKey('stored', blobSha256) });
+  for (let n = 0; n < 2; n++) {
+    assert.deepEqual(await upload('transient'), { ok: true, stored: false, deduplicated: true, key: r2ArtifactKey('stored', blobSha256) });
+  }
   // A stored copy that will expire soon does not: the transient one is written next to it.
   clock.now += STORED_RETENTION_MS / 2;
   assert.equal((await upload('transient')).stored, true);

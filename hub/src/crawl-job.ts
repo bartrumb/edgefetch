@@ -8,6 +8,7 @@ import { NonRetryableError } from 'cloudflare:workflows';
 import type { HubEventInput } from './activity-log';
 import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { checkMemberJobRateQuota } from './caller-limits';
+import { ensureTable } from './d1-schema';
 import { hubShardNames } from './hub-shards';
 import { indexPage } from './node-page';
 import { type AskNode, createAskNode, type NodeRelayStub } from './node-processing';
@@ -15,7 +16,7 @@ import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
 import { normalizeAddress } from './public-url';
 import { bypassedHosts, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
-import { collectionKey, collectionName, ensureD1ColumnIfMissing } from './search-index';
+import { collectionKey, collectionName } from './search-index';
 import {
   type ArtifactVisibility,
   type OptionalStorageBindings,
@@ -29,11 +30,6 @@ import { deliverSignedWebhook, type WebhookConfig, type WebhookEventType } from 
 
 /** A node reads pages for this long before it hands them over. */
 const STEP_SECONDS = 45;
-
-const crawlsUserIdMigratedDbs = new WeakSet<object>();
-const crawlsUserIdColumnVerifiedDbs = new WeakSet<object>();
-const crawlPagesWarningsColumnVerifiedDbs = new WeakSet<object>();
-const privateCrawlPagesMigratedDbs = new WeakSet<object>();
 
 export interface CrawlJobOptions {
   userId?: string;
@@ -58,29 +54,15 @@ export interface CrawlJobOptions {
   site?: string;
 }
 
-async function ensureCrawlsUserIdColumn(metaDb: D1Database): Promise<void> {
-  const key = metaDb as unknown as object;
-  if (crawlsUserIdMigratedDbs.has(key)) return;
-  await ensureD1ColumnIfMissing({
-    db: metaDb,
-    table: 'crawls',
-    column: 'user_id',
-    alterSql: "ALTER TABLE crawls ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'",
-    cacheSet: crawlsUserIdColumnVerifiedDbs,
+const crawlsTable = (db: D1Database) =>
+  ensureTable(db, 'crawls', {
+    columns: [{ column: 'user_id', alterSql: "ALTER TABLE crawls ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'" }],
+    index: 'CREATE INDEX IF NOT EXISTS crawls_user_idx ON crawls(user_id, created_at DESC)',
   });
-  await metaDb
-    .prepare('CREATE INDEX IF NOT EXISTS crawls_user_idx ON crawls(user_id, created_at DESC)')
-    .run()
-    .catch(() => undefined);
-  crawlsUserIdMigratedDbs.add(key);
-}
 
-async function ensurePrivateCrawlPagesTable(metaDb: D1Database): Promise<void> {
-  const key = metaDb as unknown as object;
-  if (privateCrawlPagesMigratedDbs.has(key)) return;
-  await metaDb
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS private_crawl_pages (
+const crawlPagesTable = (db: D1Database) =>
+  ensureTable(db, 'private_crawl_pages', {
+    create: `CREATE TABLE IF NOT EXISTS private_crawl_pages (
          id INTEGER PRIMARY KEY AUTOINCREMENT,
          crawl_id TEXT NOT NULL,
          user_id TEXT NOT NULL,
@@ -94,22 +76,9 @@ async function ensurePrivateCrawlPagesTable(metaDb: D1Database): Promise<void> {
          fetched_at INTEGER NOT NULL,
          warnings_json TEXT
        )`,
-    )
-    .run()
-    .catch(() => undefined);
-  await ensureD1ColumnIfMissing({
-    db: metaDb,
-    table: 'private_crawl_pages',
-    column: 'warnings_json',
-    alterSql: 'ALTER TABLE private_crawl_pages ADD COLUMN warnings_json TEXT',
-    cacheSet: crawlPagesWarningsColumnVerifiedDbs,
+    columns: [{ column: 'warnings_json', alterSql: 'ALTER TABLE private_crawl_pages ADD COLUMN warnings_json TEXT' }],
+    index: 'CREATE INDEX IF NOT EXISTS private_crawl_pages_idx ON private_crawl_pages(crawl_id, user_id, fetched_at ASC)',
   });
-  await metaDb
-    .prepare('CREATE INDEX IF NOT EXISTS private_crawl_pages_idx ON private_crawl_pages(crawl_id, user_id, fetched_at ASC)')
-    .run()
-    .catch(() => undefined);
-  privateCrawlPagesMigratedDbs.add(key);
-}
 
 export async function createCrawlJob(params: {
   payload: Record<string, unknown>;
@@ -127,7 +96,7 @@ export async function createCrawlJob(params: {
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
   const crawlId = `crw_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
-  if (metaDb) await ensureCrawlsUserIdColumn(metaDb);
+  if (metaDb) await crawlsTable(metaDb);
   const limits = isMemberCaller && metaDb ? await memberLoad(metaDb, effectiveUserId, now) : {};
 
   const { webhook } = payload as { webhook?: { url?: unknown } };
@@ -224,8 +193,8 @@ async function sendCrawlEvent(run: CrawlRun, event: WebhookEventType, data: Reco
 /** Marks a crawl as running. Null when it was cancelled before it began. */
 async function beginCrawl(run: CrawlRun): Promise<CrawlProgress | null> {
   const db = run.env.META!;
-  await ensureCrawlsUserIdColumn(db);
-  await ensurePrivateCrawlPagesTable(db);
+  await crawlsTable(db);
+  await crawlPagesTable(db);
   await db.prepare("UPDATE crawls SET status = 'running', updated_at = ? WHERE id = ? AND status != 'cancelled'").bind(Date.now(), run.crawlId).run();
   if (await isCancelled(run)) return null;
   await sendCrawlEvent(run, 'crawl.started', { rootUrl: run.rootUrl, limit: run.options.limit, maxDepth: run.options.maxDepth });
@@ -382,7 +351,12 @@ export async function executeCrawlJob(params: CrawlRun & { maxRuntimeMs?: number
   try {
     while (!progress.done) {
       const left = Math.floor((until - Date.now()) / 1_000);
-      if ((left < 1 && progress.state !== undefined) || (await isCancelled(params))) break;
+      if (await isCancelled(params)) break;
+      if (left < 1 && progress.state !== undefined) {
+        // What it read is still a result.
+        if (progress.fetched > 0) break;
+        throw new Error('The crawl was stopped.');
+      }
       progress = await crawlStep(params, progress, Math.min(STEP_SECONDS, Math.max(1, left)));
     }
     return await finishCrawl(params, progress);
@@ -535,7 +509,7 @@ export async function getCrawlJobStatus(params: {
 }): Promise<{ ok: true; crawl: Record<string, unknown> } | { ok: false; status: number; error: string }> {
   const { crawlId, metaDb, bucket, offset = 0, limit = 25, now = Date.now() } = params;
   if (!metaDb) return { ok: false, status: 503, error: 'tracking_not_configured' };
-  await ensureCrawlsUserIdColumn(metaDb);
+  await crawlsTable(metaDb);
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
 
   const row = await metaDb
@@ -561,7 +535,7 @@ export async function getCrawlJobStatus(params: {
 
   const parsedOpts = parseOptions(row.options_json);
   const isPrivateCrawl = effectiveUserId !== 'owner' || parsedOpts.visibility === 'private';
-  await ensurePrivateCrawlPagesTable(metaDb);
+  await crawlPagesTable(metaDb);
 
   const crawlPagesAgg = await metaDb
     .prepare(
@@ -669,7 +643,7 @@ export async function cancelCrawlJob(
   userId?: string,
 ): Promise<{ ok: boolean; status: number; visibility?: 'private' }> {
   if (!metaDb) return { ok: false, status: 503 };
-  await ensureCrawlsUserIdColumn(metaDb);
+  await crawlsTable(metaDb);
   const effectiveUserId = sanitizeStorageUserId(userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
   const now = Date.now();
   const res = await metaDb

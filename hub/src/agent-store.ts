@@ -1,4 +1,5 @@
 /** Stored `/v1/agent` runs: in memory for this isolate, in D1 for the others. */
+import { ensureTable } from './d1-schema';
 import { callCoreWasm } from './wasm-bridge';
 
 type AgentStatus = 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
@@ -60,7 +61,6 @@ export interface AgentRunRecord {
 const MAX_IN_MEMORY_AGENT_RUNS = 256;
 const inMemoryAgentRuns = new Map<string, AgentRunRecord>();
 const cancelledAgentIds = new Set<string>();
-const migratedAgentDbs = new WeakSet<D1Database>();
 
 export function formatPublicAgentResponse(record: AgentRunRecord, includeTrace = false): Record<string, unknown> {
   return callCoreWasm<{ out: Record<string, unknown> }>('agent_format_response', {
@@ -70,10 +70,9 @@ export function formatPublicAgentResponse(record: AgentRunRecord, includeTrace =
   }).out;
 }
 
-async function ensureAgentRunsTable(metaDb: D1Database): Promise<void> {
-  await metaDb
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS agent_runs (
+const agentRunsTable = (db: D1Database) =>
+  ensureTable(db, 'agent_runs', {
+    create: `CREATE TABLE IF NOT EXISTS agent_runs (
          id TEXT PRIMARY KEY,
          user_id TEXT NOT NULL DEFAULT 'owner',
          thread_id TEXT NOT NULL,
@@ -83,37 +82,34 @@ async function ensureAgentRunsTable(metaDb: D1Database): Promise<void> {
          updated_at INTEGER NOT NULL,
          expires_at INTEGER NOT NULL
        )`,
-    )
-    .run()
-    .catch(() => undefined);
-  if (migratedAgentDbs.has(metaDb)) return;
-  migratedAgentDbs.add(metaDb);
-  const cols = await metaDb
-    .prepare('PRAGMA table_info(agent_runs)')
-    .all<{ name?: string }>()
-    .catch(() => null);
-  if (!Array.isArray(cols?.results) || !cols.results.some((c) => c?.name === 'user_id')) {
-    await metaDb
-      .prepare("ALTER TABLE agent_runs ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'")
-      .run()
-      .catch(() => undefined);
-  }
-}
+    columns: [{ column: 'user_id', alterSql: "ALTER TABLE agent_runs ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'" }],
+  });
 
-/** Stores a run, unless its caller asked for nothing to be kept. */
-export async function persistAgentRun(record: AgentRunRecord, metaDb?: D1Database): Promise<void> {
-  if (record.zeroDataRetention) return;
+const isGoingOn = (status: AgentStatus): boolean => status === 'queued' || status === 'processing';
+
+function keepInMemory(record: AgentRunRecord): void {
   if (inMemoryAgentRuns.size >= MAX_IN_MEMORY_AGENT_RUNS && !inMemoryAgentRuns.has(record.id)) {
     const oldest = inMemoryAgentRuns.keys().next().value;
     if (oldest) inMemoryAgentRuns.delete(oldest);
   }
   inMemoryAgentRuns.set(record.id, record);
+}
+
+/**
+ * Stores a run, unless its caller asked for nothing to be kept. Another Worker instance may have ended it meanwhile, most
+ * likely by cancelling it. Then that stays as it is, and the run ends here too.
+ */
+export async function persistAgentRun(record: AgentRunRecord, metaDb?: D1Database): Promise<void> {
+  if (record.zeroDataRetention) return;
+  keepInMemory(record);
   if (!metaDb) return;
-  await ensureAgentRunsTable(metaDb);
-  await metaDb
+  await agentRunsTable(metaDb);
+  const written = await metaDb
     .prepare(
-      `INSERT OR REPLACE INTO agent_runs (id, thread_id, status, record_json, created_at, updated_at, expires_at, user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO agent_runs (id, thread_id, status, record_json, created_at, updated_at, expires_at, user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET status = excluded.status, record_json = excluded.record_json, updated_at = excluded.updated_at
+       WHERE agent_runs.status IN ('queued', 'processing') OR agent_runs.status = excluded.status`,
     )
     .bind(
       record.id,
@@ -128,7 +124,12 @@ export async function persistAgentRun(record: AgentRunRecord, metaDb?: D1Databas
     .run()
     .catch((err: unknown) => {
       console.warn(JSON.stringify({ msg: 'edgefetch.agent_run_not_stored', error: err instanceof Error ? err.message : String(err) }));
+      return null;
     });
+  if (written?.meta?.changes === 0) {
+    inMemoryAgentRuns.delete(record.id);
+    stopAgentRun(record.id);
+  }
 }
 
 export async function loadAgentRun(agentId: string, metaDb?: D1Database, callerUserId?: string): Promise<AgentRunRecord | null> {
@@ -143,7 +144,7 @@ export async function loadAgentRun(agentId: string, metaDb?: D1Database, callerU
   if (mem && mem.expiresAt > now) return readable(mem);
   inMemoryAgentRuns.delete(agentId);
   if (!metaDb) return null;
-  await ensureAgentRunsTable(metaDb);
+  await agentRunsTable(metaDb);
   const row = await metaDb
     .prepare('SELECT record_json, expires_at FROM agent_runs WHERE id = ? LIMIT 1')
     .bind(agentId)
@@ -157,7 +158,8 @@ export async function loadAgentRun(agentId: string, metaDb?: D1Database, callerU
     return null;
   }
   if (!readable(parsed)) return null;
-  inMemoryAgentRuns.set(agentId, parsed);
+  // One that goes on does so in another Worker instance, which only D1 has news of.
+  if (!isGoingOn(parsed.status)) keepInMemory(parsed);
   return parsed;
 }
 
@@ -168,7 +170,7 @@ export async function cancelAgentRun(
 ): Promise<{ ok: boolean; status: number; visibility?: 'private' }> {
   const existing = await loadAgentRun(agentId, metaDb, callerUserId);
   if (!existing) return { ok: false, status: 404 };
-  if (existing.status === 'queued' || existing.status === 'processing') {
+  if (isGoingOn(existing.status)) {
     stopAgentRun(agentId);
     existing.status = 'cancelled';
     existing.stopReason = 'cancelled';

@@ -1,132 +1,47 @@
+/** Brings the tables of the META database up to date while the Worker runs. */
+
+interface SchemaDb {
+  prepare(query: string): { all<T>(): Promise<{ results?: T[] }>; run(): Promise<unknown> };
+}
+
+/** The tables that each database is known to have in their present form. */
+const upToDate = new WeakMap<object, Set<string>>();
+
 /**
- * Idempotent D1 column migrations that do not emit Cloudflare Observability error spans.
+ * Creates a table if it is missing, then adds the columns and the index it lacks. Returns the columns it tried to add.
+ * A table is checked once per Worker instance. If a step fails, the next call checks the table again.
  *
- * Kept dependency-free so auth/admin modules can use it without importing search-index.ts.
+ * The columns are read first because a failed `ALTER TABLE` shows up as an error in the Worker's traces. If they cannot
+ * be read, every column is tried.
  */
+export async function ensureTable(
+  db: SchemaDb,
+  table: string,
+  want: { create?: string; columns?: ReadonlyArray<{ column: string; alterSql: string }>; index?: string },
+): Promise<string[]> {
+  const known = upToDate.get(db) ?? new Set<string>();
+  upToDate.set(db, known);
+  const form = [table, ...(want.columns ?? []).map((c) => c.column)].join(' ');
+  if (known.has(form)) return [];
 
-export interface D1PragmaStatementLike {
-  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
-  run(): Promise<unknown>;
-}
+  let failed = false;
+  const run = (sql: string) =>
+    db.prepare(sql).run().catch(() => {
+      failed = true;
+    });
 
-export interface D1SchemaInspectableDb {
-  prepare(query: string): D1PragmaStatementLike;
-}
-
-const d1ColumnVerifiedByTarget = new Map<string, WeakSet<object>>();
-
-/**
- * Inspects `PRAGMA table_info(<table>)` before running `ALTER TABLE <table> ADD COLUMN <col> ...` so cold Worker
- * isolates never emit `d1_run ERROR: duplicate column name: ...: SQLITE_ERROR` spans in Cloudflare Observability.
- */
-export async function ensureD1ColumnIfMissing(params: {
-  db: D1SchemaInspectableDb;
-  table: string;
-  column: string;
-  alterSql: string;
-  cacheSet?: WeakSet<object>;
-}): Promise<boolean> {
-  const { db, table, column, alterSql } = params;
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(column)) {
-    throw new Error(`Invalid SQLite identifier: ${table}.${column}`);
-  }
-  const mapKey = `${table}.${column}`;
-  let verified = params.cacheSet ?? d1ColumnVerifiedByTarget.get(mapKey);
-  if (!verified) {
-    verified = new WeakSet<object>();
-    if (!params.cacheSet) d1ColumnVerifiedByTarget.set(mapKey, verified);
-  }
-  const dbObj = db as unknown as object;
-  if (verified.has(dbObj)) return false;
-
-  let cols: Array<{ name?: unknown }> = [];
-  try {
-    const res = await db.prepare(`PRAGMA table_info(${table})`).all<{ name?: unknown }>();
-    cols = Array.isArray(res?.results) ? res.results : [];
-  } catch {
-    cols = [];
-  }
-
-  if (cols.length === 0) {
-    verified.add(dbObj);
-    return false;
-  }
-
-  const wantLower = column.toLowerCase();
-  const hasColumn = cols.some((c) => typeof c?.name === 'string' && c.name.trim().toLowerCase() === wantLower);
-  if (!hasColumn) {
-    try {
-      await db.prepare(alterSql).run();
-      verified.add(dbObj);
-      return true;
-    } catch {
-      // Ignore concurrent isolate race if another isolate added the column simultaneously
-    }
-  }
-
-  verified.add(dbObj);
-  return false;
-}
-
-const d1TableColumnsVerified = new Map<string, WeakSet<object>>();
-
-/**
- * Multi-column variant of {@link ensureD1ColumnIfMissing}: one `PRAGMA table_info` read, then `ALTER TABLE ... ADD
- * COLUMN` only for columns that are actually absent, so steady-state cold starts and sign-ins emit zero
- * `duplicate column name` error spans. Verified (db, table, column-set) triples are cached per isolate.
- *
- * When the PRAGMA cannot be read (query failure or an empty result) it falls back to the
- * legacy best-effort behaviour of attempting every ALTER and ignoring failures, so it never under-migrates.
- * Returns the columns it added (or attempted, in fallback mode).
- */
-export async function ensureD1ColumnsIfMissing(params: {
-  db: D1SchemaInspectableDb;
-  table: string;
-  columns: ReadonlyArray<{ column: string; alterSql: string }>;
-}): Promise<string[]> {
-  const { db, table, columns } = params;
-  const ident = /^[A-Za-z_][A-Za-z0-9_]*$/;
-  if (!ident.test(table) || columns.some((c) => !ident.test(c.column))) {
-    throw new Error(`Invalid SQLite identifier in ${table}`);
-  }
-  const cacheKey = `${table}:${columns.map((c) => c.column).join(',')}`;
-  let verified = d1TableColumnsVerified.get(cacheKey);
-  if (!verified) {
-    verified = new WeakSet<object>();
-    d1TableColumnsVerified.set(cacheKey, verified);
-  }
-  const dbObj = db as unknown as object;
-  if (verified.has(dbObj)) return [];
-
-  const runAlter = async (sql: string): Promise<boolean> => {
-    try {
-      await db.prepare(sql).run();
-      return true;
-    } catch {
-      // Concurrent isolate already added it (or legacy fallback on an existing column).
-      return false;
-    }
-  };
-
-  let existing: Set<string> | null = null;
-  try {
-    const res = await db.prepare(`PRAGMA table_info(${table})`).all<{ name?: unknown }>();
-    const rows = Array.isArray(res?.results) ? res.results : [];
-    if (rows.length > 0) {
-      existing = new Set(
-        rows.map((r) => (typeof r?.name === 'string' ? r.name.trim().toLowerCase() : '')).filter(Boolean),
-      );
-    }
-  } catch {
-    existing = null;
-  }
-
+  if (want.create) await run(want.create);
   const added: string[] = [];
-  for (const { column, alterSql } of columns) {
-    if (existing?.has(column.toLowerCase())) continue;
-    await runAlter(alterSql);
-    added.push(column);
+  if (want.columns) {
+    const info = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>().catch(() => null);
+    const has = new Set(info?.results?.map((c) => c.name.toLowerCase()));
+    for (const { column, alterSql } of want.columns) {
+      if (has.has(column)) continue;
+      await run(alterSql);
+      added.push(column);
+    }
   }
-  verified.add(dbObj);
+  if (want.index) await run(want.index);
+  if (!failed) known.add(form);
   return added;
 }

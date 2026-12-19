@@ -16,8 +16,6 @@ export const MAX_SEARCH_DB_BYTES = 9 * 1024 * 1024 * 1024; // 9 GB hard stop for
 /** Whether a key can be one that `resolveUserCollectionId` gave. */
 export const isCollectionKey = (key: string): boolean => /^[A-Za-z0-9_.:-]{1,128}$/.test(key);
 
-export { ensureD1ColumnIfMissing } from './d1-schema';
-
 /**
  * Finds the collection a caller names (Go `internal/tenant`). What a member stores, and what the owner stores as private,
  * is kept apart under the user's name.

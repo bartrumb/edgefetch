@@ -144,7 +144,9 @@ export function cancelBatchScrape(batchId: string, userId?: string): boolean {
   if (job.userId !== effectiveUserId) {
     return false;
   }
-  job.status = 'cancelled';
-  job.updatedAt = Date.now();
+  if (job.status === 'scraping') {
+    job.status = 'cancelled';
+    job.updatedAt = Date.now();
+  }
   return true;
 }

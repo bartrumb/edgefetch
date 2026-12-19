@@ -64,17 +64,16 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
     await waitForTurn(rules, params.sleepFn);
 
     const signal = AbortSignal.timeout(timeoutMs);
-    let reply: Response | null;
     try {
-      reply = await send(url, params, rules.userAgent, fetchFn, signal);
+      const reply = await send(url, params, rules.userAgent, fetchFn, signal);
+      if (!reply) return refuse(403, 'origin_pin_mismatch', 'API key fetch origin mismatch');
+      if (reply.status >= 300 && reply.status < 400) return await refuseRedirect(reply, url);
+      return await readReply(reply, url, rules.maxBytes, signal, secrets);
     } catch (e) {
       return refuse(502, 'upstream_fetch_failed', scrubSecretFromText(e instanceof Error ? e.message : String(e), secrets));
     } finally {
       if (rules.pauseMs > 0) recordKeyedFetch(rules.host, Date.now());
     }
-    if (!reply) return refuse(403, 'origin_pin_mismatch', 'API key fetch origin mismatch');
-    if (reply.status >= 300 && reply.status < 400) return await refuseRedirect(reply, url);
-    return await readReply(reply, url, rules.maxBytes, signal, secrets);
   } finally {
     release?.();
   }
@@ -125,7 +124,7 @@ async function readReply(reply: Response, url: URL, maxBytes: number, signal: Ab
   return { ok: true, status, contentType: reply.headers.get('content-type') ?? 'application/json', body, finalUrl, truncated };
 }
 
-/** Reads up to `maxBytes`, or what arrived before the signal aborted. */
+/** Reads up to `maxBytes`. A reply cut off by the signal is an error, not a shorter reply. */
 async function readLimitedText(
   body: ReadableStream<Uint8Array> | null,
   maxBytes: number,
@@ -137,8 +136,9 @@ async function readLimitedText(
   let text = '';
   let left = maxBytes;
   try {
-    while (!signal.aborted) {
+    for (;;) {
       const { value, done } = await reader.read();
+      signal.throwIfAborted();
       if (done) break;
       text += decoder.decode(value.subarray(0, left), { stream: true });
       left -= value.byteLength;

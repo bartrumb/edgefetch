@@ -10,7 +10,7 @@ import { sha256Base64Url } from './bytes';
 import { base64ToBytes, bytesToBase64Url } from './bytes';
 import * as oauth from 'oauth4webapi';
 import { sameBytes } from './auth';
-import { ensureD1ColumnsIfMissing } from './d1-schema';
+import { ensureTable } from './d1-schema';
 import {
   type GitHubAuthEnv,
   mintSessionJwt,
@@ -135,7 +135,7 @@ async function mirrorUserToMetaD1(metaDb: D1Database | undefined, user: HubUserR
          )`,
       )
       .run();
-    await ensureD1ColumnsIfMissing({ db: metaDb, table: 'users', columns: USERS_LEGACY_COLUMN_MIGRATIONS });
+    await ensureTable(metaDb, 'users', { columns: USERS_LEGACY_COLUMN_MIGRATIONS });
     await metaDb
       .prepare(
         `INSERT INTO users (

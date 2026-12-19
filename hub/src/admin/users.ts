@@ -1,5 +1,5 @@
 /** Role changes, disabling and deletion of hub users. The rules are in Go (`internal/hubrules/userchange.go`). */
-import { ensureD1ColumnsIfMissing } from '../d1-schema';
+import { ensureTable } from '../d1-schema';
 import { settingsForRules, USERS_PROMOTED_BY_MIGRATION } from '../github-auth';
 import type { HubUserRecord, UserRole } from '../oauth';
 import { callCoreWasm } from '../wasm-bridge';
@@ -94,7 +94,7 @@ async function setRole(c: AdminSessionContext, span: AdminAuditSpan, change: Use
   const saved = await deps.oauthStore.upsertUser({ ...user, role, promotedByOwnerId: promotedBy, mutationKind: 'admin_role' });
   const updated = !saved.mutationAborted && !saved.disabled && saved.role === role;
   if (updated && deps.metaDb) {
-    await ensureD1ColumnsIfMissing({ db: deps.metaDb, table: 'users', columns: USERS_PROMOTED_BY_MIGRATION });
+    await ensureTable(deps.metaDb, 'users', { columns: USERS_PROMOTED_BY_MIGRATION });
     await deps.metaDb
       .prepare(
         'UPDATE users SET role = ?1, promoted_by_owner_id = ?2, session_epoch = COALESCE(session_epoch, 1) + 1 WHERE user_id = ?3',

@@ -211,3 +211,23 @@ test('a reply that repeats the key is redacted however it is encoded, and a shor
   assert.equal(redactSecretsInBody(`k=${encodeURIComponent('a b+c')}`, ['a b+c']), 'k=[redacted]');
   assert.equal(scrubSecretFromText(`err=${encodeURIComponent('a b+c')}`, ['a b+c']), 'err=[redacted]');
 });
+
+test('a reply that stops halfway is an error, and not a shorter reply', async () => {
+  const out = await fetchWithOfficialApiKey({
+    url: 'https://api.example.com/items',
+    apiKey: KEY,
+    injection: { kind: 'header', name: 'x-api-key' },
+    timeoutMs: 500,
+    fetchFn: async (input) =>
+      reqUrl(input).pathname === '/robots.txt'
+        ? ALLOW_ALL()
+        : new Response(new ReadableStream({
+            async pull(stream) {
+              await new Promise((r) => setTimeout(r, 150));
+              stream.enqueue(new TextEncoder().encode('{"id":1}\n'));
+            },
+          })),
+  });
+  assert.equal(out.ok, false);
+  assert.equal(out.ok || out.error, 'upstream_fetch_failed');
+});

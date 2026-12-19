@@ -18,7 +18,6 @@ import search0001Sql from '../migrations/search/0001_fts.sql';
 import {
   ACTIVITY_SQLITE_SCHEMA,
   createSqliteActivityStore,
-  sanitizeDetails,
 } from '../src/activity-log.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import { handleCompatRoutes } from '../src/compat.ts';
@@ -301,9 +300,9 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
     callAgent: (body, trace, site) => engine.dispatchFetch(body, trace, { preferredSite: site }),
   });
   assert.equal(ws1b.sent.length, 0, 'sibling node sharing rate-limited WAN IP must not be tried');
-  assert.equal(resA.headers.get('x-crawler-via'), 'agent:site-1+site-2');
+  assert.equal(resA.via, 'agent:site-1+site-2');
   assert.deepEqual(slept, [45_000], 'must wait the full 45s Retry-After before the peer node');
-  assert.equal(((await resA.json()) as { results: Array<{ status: number }> }).results[0]?.status, 429);
+  assert.equal((JSON.parse(resA.bodyText) as { results: Array<{ status: number }> }).results[0]?.status, 429);
 
   // Case B: No Retry-After header -> waits 15 s
   slept.length = 0;
@@ -323,7 +322,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
     trace: {},
     callAgent: (body, trace, site) => engine.dispatchFetch(body, trace, { preferredSite: site }),
   });
-  const bodyC = (await resC.json()) as { results: Array<{ status: number; retryAfter: string }> };
+  const bodyC = JSON.parse(resC.bodyText) as { results: Array<{ status: number; retryAfter: string }> };
   assert.equal(bodyC.results[0]?.status, 429);
   assert.equal(bodyC.results[0]?.retryAfter, '300');
 
@@ -349,7 +348,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
     callAgent: (body, trace, site) => restartedEngine.dispatchFetch(body, trace, { preferredSite: site }),
   });
   assert.equal(pinnedRes.status, 429, 'pinned target=agent must return 429 instead of 502 when Retry-After exceeds budget');
-  assert.equal(pinnedRes.headers.get('retry-after'), '290');
+  assert.equal(pinnedRes.retryAfter, '290');
   assert.equal(ws2.sent.length, ws2SentBefore, 'idle peer must not be dispatched during active Retry-After');
 
   const autoRes = await routeFetchToNodes({
@@ -358,7 +357,7 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
     callAgent: (body, trace, site) => restartedEngine.dispatchFetch(body, trace, { preferredSite: site }),
   });
   assert.equal(autoRes.status, 429);
-  assert.equal(autoRes.headers.get('retry-after'), '290');
+  assert.equal(autoRes.retryAfter, '290');
   assert.equal(ws2.sent.length, ws2SentBefore);
 });
 
@@ -780,7 +779,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
     },
   });
   assert.equal(agentResetRes.status, 503);
-  const agentResetBody = (await agentResetRes.json()) as { error: string };
+  const agentResetBody = JSON.parse(agentResetRes.bodyText) as { error: string };
   assert.equal(agentResetBody.error, 'hub_unavailable');
 
   // 2. H5: 4 concurrent calls with 100ms timeout to a hung agent do NOT stack to 400ms; expired queued calls abort immediately!
@@ -3395,8 +3394,6 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
 
   try {
     // 1. activity-log.ts (memory + sqlite + helpers)
-    assert.deepEqual(sanitizeDetails({ a: 1, b: 's', c: undefined, d: { nested: 'x'.repeat(600) } }).a, 1);
-
     const memAct = createMemoryActivityStore();
     const bulkEvents = Array.from({ length: 215 }, (_, i) => ({
       ts: 1_000 + i,
@@ -3407,7 +3404,16 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
       details: { i },
     }));
     await memAct.recordEvents?.(bulkEvents);
-    await memAct.recordEvent({ ts: 2_000, level: 'error', category: 'oauth', event: 'sec_err', summary: 'err' });
+    await memAct.recordEvent({
+      ts: 2_000,
+      level: 'error',
+      category: 'oauth',
+      event: 'sec_err',
+      summary: 'err',
+      details: { actor: 'ann', problem: 'x'.repeat(9_000), tried: ['a', 'b'] },
+    });
+    const { ts, details } = (await memAct.listEvents(1))[0]!;
+    assert.deepEqual([ts, details.actor, details.tried], [2_000, 'ann', '["a","b"]'], 'long details are shortened, not lost');
     assert.ok((await memAct.listEvents(50)).length > 0);
     assert.ok((await memAct.listPortalEvents(10, 10))!.length > 0);
     await memAct.recordMcpTurn?.({
@@ -4071,7 +4077,6 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
     await new Promise((r) => setTimeout(r, 15));
     const frame = node.sentMessages.map((m) => JSON.parse(m) as { jobId: string; jobNonce: string }).find((m) => m.jobId)!;
     assert.ok(frame);
-    assert.equal(await hubDo.hasPendingJob(frame.jobId, 'site-c2'), true);
     assert.equal(await hubDo.verifyPendingJob(frame.jobId, frame.jobNonce, 'site-c2'), true);
     assert.equal(await hubDo.verifyPendingJob(frame.jobId, frame.jobNonce, 'wrong-site'), false);
     const upAuth = await hubDo.authorizeArtifactUpload({
@@ -4240,7 +4245,6 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
 
   try {
     // ── 2. src/activity-log.ts remaining lines/branches ──
-    assert.deepEqual(sanitizeDetails(undefined), {});
     const memAct = createMemoryActivityStore();
     for (let i = 0; i < 160; i++) {
       await memAct.recordEvent({ ts: i, level: i % 2 === 0 ? 'warn' : 'error', category: 'oauth', event: 'sec', summary: `s${i}` });

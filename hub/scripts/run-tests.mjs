@@ -115,7 +115,6 @@ const suiteSpecs = [
   ['test/adapter-politeness.test.ts', 'adapter-politeness.test.mjs'],
   ['test/compile-adapters.test.ts', 'compile-adapters.test.mjs'],
   ['test/error-pages-and-budgets.test.ts', 'error-pages-and-budgets.test.mjs'],
-  ['test/fetch-fallbacks.test.ts', 'fetch-fallbacks.test.mjs'],
   ['test/markup-neutralization.test.ts', 'markup-neutralization.test.mjs'],
   ['test/mcp-community-servers.test.ts', 'mcp-community-servers.test.mjs'],
   ['test/official-api-keys.test.ts', 'official-api-keys.test.mjs'],

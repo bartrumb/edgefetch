@@ -11,9 +11,6 @@ export const RELAY_TIMEOUT_MS = 130_000; // node allows 120 s per request, plus 
 /** Web searches a node may ask for while it answers one request. */
 export const MAX_RELAY_SEARCHES = 40;
 
-/** Request headers forwarded to the node (the node re-filters; Authorization is never forwarded). */
-const FORWARD_HEADERS = ['accept', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'traceparent', 'tracestate'];
-
 export interface RelayRequestBody {
   method: string;
   path: string;
@@ -89,27 +86,11 @@ export interface RelayCatalog {
   hashes: { products: Record<string, string>; variants: Record<string, string> };
 }
 
-/** Builds the relay envelope for a caller request; null when the body exceeds the relay limit. */
-export async function buildRelayRequest(request: Request): Promise<RelayRequestBody | null> {
-  const url = new URL(request.url);
-  const headers: Record<string, string> = {};
-  for (const h of FORWARD_HEADERS) {
-    const v = request.headers.get(h);
-    if (v) headers[h] = v;
-  }
-  let bodyB64: string | undefined;
-  if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {
-    const buf = new Uint8Array(await request.arrayBuffer());
-    if (buf.byteLength > MAX_RELAY_REQUEST_BYTES) return null;
-    if (buf.byteLength > 0) bodyB64 = bytesToBase64(buf);
-  }
-  return {
-    method: request.method,
-    path: url.pathname,
-    ...(url.search.length > 1 ? { rawQuery: url.search.slice(1) } : {}),
-    headers,
-    ...(bodyB64 ? { bodyB64 } : {}),
-  };
+/** The envelope of an API request; null when its body is larger than a node takes. */
+export function relayEnvelope(path: string, payload: unknown): RelayRequestBody | null {
+  const body = new TextEncoder().encode(JSON.stringify(payload));
+  if (body.byteLength > MAX_RELAY_REQUEST_BYTES) return null;
+  return { method: 'POST', path, headers: { accept: 'application/json', 'content-type': 'application/json' }, bodyB64: bytesToBase64(body) };
 }
 
 export function relayReplyError(reply: RelayReplyBody): string | null {

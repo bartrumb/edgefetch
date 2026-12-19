@@ -173,7 +173,7 @@ func TestARateLimitLongerThanTheCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, status, err := h.get(t, "", 30, "shop.example.com/c")
-	if status != http.StatusTooManyRequests || err == nil || !strings.Contains(err.Error(), "shop.example.com") {
+	if status != http.StatusTooManyRequests || dispatchErrorBody(err)["error"] != "all_agents_rate_limited" {
 		t.Errorf("both nodes keep away: status=%d err=%v", status, err)
 	}
 }

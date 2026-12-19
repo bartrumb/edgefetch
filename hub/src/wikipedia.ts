@@ -1,4 +1,4 @@
-/** Wikipedia articles: their addresses, and how many of them a caller may read one by one. Decided in Go (internal/extract, internal/fetchtool). */
+/** The addresses of Wikipedia articles, read in Go (internal/extract). */
 import { callCoreWasm } from './wasm-bridge';
 
 export interface ParsedWikipediaArticle {
@@ -13,9 +13,4 @@ export function parseWikipediaArticleUrl(rawUrl: string): ParsedWikipediaArticle
   return callCoreWasm<{ article: ParsedWikipediaArticle | null }>('wiki_parse_url', {
     url: String(rawUrl ?? ''),
   }).article;
-}
-
-/** Counts `url` against the caller's hourly limit if it is an article. Past the limit it returns what to answer instead of the page. */
-export function takeWikipediaArticle(url: string, caller: string): Record<string, unknown> | null {
-  return callCoreWasm<{ refusal: Record<string, unknown> | null }>('fetch_take_article', { url, caller, nowMs: Date.now() }).refusal;
 }

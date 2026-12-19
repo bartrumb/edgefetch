@@ -3,7 +3,6 @@ package crawl
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -320,7 +319,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 			continue
 		}
 
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+		if why := politeness.RobotsUnreachable(resp.StatusCode); why != "" {
 			pause := politeness.ParseRetryAfter(resp.Header.Get("Retry-After"), now)
 			if pause < politeness.DefaultThrottlePause {
 				pause = politeness.DefaultThrottlePause
@@ -328,11 +327,11 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 			_ = resp.Body.Close()
 			return &politeness.RobotsEntry{
 				Distressed: true,
-				Reason:     fmt.Sprintf("robots_unreachable: /robots.txt returned HTTP %d (disallow assumed per RFC 9309)", resp.StatusCode),
+				Reason:     why,
 				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
 			}, pause
 		}
-		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+		if resp.StatusCode >= 400 {
 			ttl := parseRobotsCacheTTL(resp.Header)
 			_ = resp.Body.Close()
 			return &politeness.RobotsEntry{
@@ -341,14 +340,6 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 				RawFinalURL: curURL.String(),
 				RawStatus:   resp.StatusCode,
 			}, 0
-		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			_ = resp.Body.Close()
-			return &politeness.RobotsEntry{
-				Distressed: true,
-				Reason:     fmt.Sprintf("robots_unreachable: /robots.txt returned unexpected HTTP %d", resp.StatusCode),
-				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
-			}, politeness.DefaultThrottlePause
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
 		_ = resp.Body.Close()

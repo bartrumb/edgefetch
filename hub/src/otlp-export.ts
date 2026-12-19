@@ -95,31 +95,19 @@ export function prepareSpans(env: OtelEnvConfig, spans: OtlpSpanInput[]): Prepar
   });
 }
 
-interface NodeReplyItem {
-  status?: number;
-  contentType?: string;
-  body?: string;
-  bodyEncoding?: string;
-}
-
-/** The requests in a node's reply, as spans. `isExpectedMiss` knows failures that are answers, such as the 422 of a guessed Workday site. */
+/** The requests in a node's reply, as spans. */
 export function fetchSpans(params: {
   traceId: string;
   parentSpanId: string;
   via: string;
   endTimeMs: number;
   replyText: string;
-  isExpectedMiss?: (reply: { status: number; contentType: string; body: string }) => boolean;
 }): OtlpSpanInput[] {
-  const { traceId, parentSpanId, via, endTimeMs, replyText, isExpectedMiss } = params;
+  const { traceId, parentSpanId, via, endTimeMs, replyText } = params;
   try {
-    const { results = [] } = JSON.parse(replyText) as { results?: Array<NodeReplyItem | null> };
+    const { results = [] } = JSON.parse(replyText) as { results?: Array<Record<string, unknown> | null> };
     // The pages themselves stay here: a trace has no use for them, and they can be large.
-    const reports = results.slice(0, MAX_FETCH_SPANS).map((result) => {
-      const { body = '', bodyEncoding, ...report } = result ?? {};
-      const { status = 0, contentType = '' } = report;
-      return { ...report, expectedMiss: isExpectedMiss?.({ status, contentType, body: bodyEncoding === 'base64' ? '' : body }) };
-    });
+    const reports = results.slice(0, MAX_FETCH_SPANS).map((result) => ({ ...result, body: undefined }));
     const { spans } = callCoreWasm<{ spans: OtlpSpanInput[] }>('fetch_spans', { results: reports, via, endTimeMs });
     return spans.map((span) => ({ ...span, traceId, parentSpanId, spanId: randomHex(8) }));
   } catch {

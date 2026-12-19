@@ -2,7 +2,7 @@
 // that can help. Go (internal/nodecall) reads the call, picks the nodes and judges their replies.
 import type { AgentAttachment, AgentDispatchResult, AgentHubEngine, ArtifactDispatchPolicy, HostHealthRecord, HubSocketLike, JobReply } from './agent-hub';
 import { type NodeJob, PermanentJobError } from './job-queue';
-import { callCoreWasmRaw } from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export const MAX_WS_FRAME_BYTES = 1 << 20; // the Go node refuses larger control frames
 export const MAX_CALL_UTF8_BYTES = MAX_WS_FRAME_BYTES - 8_192; // leaves room for the rest of the dispatch frame
@@ -68,6 +68,8 @@ interface NodeBatch extends ConnectedNode {
   indices: number[];
   hosts: string[];
   job: NodeJob;
+  /** The artifact policy, without what this node does not know. */
+  policy?: ArtifactDispatchPolicy;
 }
 
 interface BatchOutcome {
@@ -91,6 +93,15 @@ class HubFault extends Error {
 type Failure = Extract<AgentDispatchResult, { ok: false }>;
 
 const failure = (status: number, error: string, message: string): Failure => ({ ok: false, status, error, message });
+
+/** What the caller gets when no node answered, in the words of Go (`nodecall.Unanswered`). */
+function unanswered(why: { reason: string; site?: string; needsBrowser?: boolean; waitMs?: number; maxSeconds?: number; problem?: string }): Failure {
+  const { status, code, message, retryAfterSec } = callCoreWasm<{ status: number; code: string; message: string; retryAfterSec?: number }>(
+    'node_call_unanswered',
+    why,
+  );
+  return { ...failure(status, code, message), ...(retryAfterSec ? { retryAfterSec } : {}) };
+}
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -135,7 +146,7 @@ class FetchDispatch {
   /** For each request, the nodes and addresses (`ip:…`) that must not get it again. */
   private readonly tried: string[][];
   private readonly sitesUsed: string[] = [];
-  private lastError = 'dispatch failed';
+  private lastError = '';
   /** The reply to a call with one request, with whatever else the node said in it. */
   private singleReply?: string;
   private retryAfterBudgetExceeded = false;
@@ -167,17 +178,7 @@ class FetchDispatch {
   }
 
   noNode(): Failure {
-    const site = this.wantSite;
-    if (!this.facts.needsBrowser) {
-      return failure(503, 'no_agents', site ? `Worker node '${site}' is not connected` : 'No remote worker nodes are currently connected');
-    }
-    return failure(
-      503,
-      'browser_worker_required',
-      site
-        ? `Worker node '${site}' is offline or does not have browser rendering enabled (enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled).`
-        : 'Browser rendering is not enabled on any connected worker node. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled.',
-    );
+    return unanswered({ reason: 'no_nodes', site: this.wantSite, needsBrowser: this.facts.needsBrowser });
   }
 
   async run(): Promise<AgentDispatchResult> {
@@ -221,14 +222,14 @@ class FetchDispatch {
       hosts: this.hosts,
       nodes: nodes.map(({ att }) => att),
       onlySite: this.wantSite,
+      policy: this.opts.artifactPolicy,
     });
     const now = this.engine.now();
     for (const [host, siteId] of Object.entries(pins)) this.engine.affinities.setStickyHost(host, siteId, now + pinMs);
-    return batches.map(({ siteId, requests, hosts, job }) => ({
+    return batches.map(({ siteId, requests, ...batch }) => ({
       ...nodes.find((n) => n.att.siteId === siteId)!,
       indices: requests,
-      hosts,
-      job,
+      ...batch,
     }));
   }
 
@@ -236,9 +237,8 @@ class FetchDispatch {
     const now = this.engine.now();
     const waitMs = Math.max(0, ...this.hosts.map((h) => this.engine.hostNextAllowed(h) - now));
     return {
-      ...failure(429, 'all_agents_rate_limited', 'all connected remote sites are currently in 429 cooldown for this host'),
+      ...unanswered({ reason: 'cooling', waitMs }),
       retryAfterBudgetExceeded: now + waitMs > this.deadlineAt,
-      ...(waitMs > 0 ? { retryAfterSec: wholeSeconds(waitMs) } : {}),
     };
   }
 
@@ -332,9 +332,9 @@ class FetchDispatch {
     return { at, sent, slotWaitMs };
   }
 
-  private send({ ws, att, indices }: NodeBatch): Promise<JobReply> {
+  private send({ ws, att, indices, policy }: NodeBatch): Promise<JobReply> {
     const now = this.engine.now();
-    const node = this.engine.recordSocketJob(ws, att, 'start', now + this.sitesUsed.length);
+    this.engine.recordSocketJob(ws, att, 'start', now + this.sitesUsed.length);
     const maxSeconds = Math.min(this.facts.maxSeconds, wholeSeconds(this.deadlineAt - now));
     return this.engine.sendAndAwaitJob({
       ws,
@@ -343,7 +343,7 @@ class FetchDispatch {
       trace: this.trace,
       timeoutMs: this.opts.timeoutMs ?? Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, maxSeconds * 1_000 + 10_000)),
       requestIds: new Set(indices.flatMap((i) => this.facts.requests[i]!.id ?? [])),
-      artifactPolicy: artifactPolicyFor(node, this.opts.artifactPolicy),
+      artifactPolicy: policy,
       robotsBypassHosts: this.opts.robotsBypassHosts,
     });
   }
@@ -419,18 +419,16 @@ class FetchDispatch {
     const overBudget = this.retryAfterBudgetExceeded ? { retryAfterBudgetExceeded: true } : {};
     const results = this.results.filter((r) => r !== undefined);
     if (results.length < this.results.length) {
-      if (this.longestBlockMs === 0) return { ...failure(502, 'agent_failed', this.lastError), ...overBudget };
-      const retryAfterSec = wholeSeconds(this.longestBlockMs);
-      return {
-        ...failure(429, 'rate_limited', `origin Retry-After requires waiting ${retryAfterSec}s (exceeds ${this.facts.maxSeconds}s request budget)`),
-        ...overBudget,
-        retryAfterSec,
-      };
+      const why =
+        this.longestBlockMs === 0
+          ? { reason: 'failed', problem: this.lastError }
+          : { reason: 'blocked', waitMs: this.longestBlockMs, maxSeconds: this.facts.maxSeconds };
+      return { ...unanswered(why), ...overBudget };
     }
     const bodyText =
       this.singleReply !== undefined && this.sitesUsed.length === 1
         ? this.singleReply
-        : JSON.stringify({ results, summary: summarize(results), durationMs: Math.max(0, this.engine.now() - this.startedAt) });
+        : JSON.stringify({ results, summary: callCoreWasm('fetch_summary', { results: results.map(({ outcome, status }) => ({ outcome, status })) }), durationMs: Math.max(0, this.engine.now() - this.startedAt) });
     return {
       ok: true,
       siteId: [...new Set(this.sitesUsed)].join('+'),
@@ -439,14 +437,6 @@ class FetchDispatch {
       ...overBudget,
     };
   }
-}
-
-/** The artifact policy, without what this node does not know. */
-function artifactPolicyFor(node: AgentAttachment, policy: ArtifactDispatchPolicy | undefined): ArtifactDispatchPolicy | undefined {
-  if (!policy || !node.capabilities?.includes('artifacts-v1')) return undefined;
-  if (!policy.sets || node.capabilities.includes('artifact-sets-v1')) return policy;
-  const { sets: _sets, setUserId: _setUserId, ...plain } = policy;
-  return plain.mode === 'r2' ? plain : undefined;
 }
 
 /** The fields of a result that Go looks at. */
@@ -477,16 +467,4 @@ function corrected(result: Json, changes: Judged['changes']): Json {
     else holder[field] = value;
   }
   return result;
-}
-
-function summarize(results: Json[]) {
-  const byOutcome: Record<string, number> = {};
-  const byStatus: Record<string, number> = {};
-  for (const r of results) {
-    const outcome = String(r.outcome ?? 'error');
-    const status = String(r.status ?? 0);
-    byOutcome[outcome] = (byOutcome[outcome] ?? 0) + 1;
-    byStatus[status] = (byStatus[status] ?? 0) + 1;
-  }
-  return { total: results.length, byOutcome, byStatus };
 }

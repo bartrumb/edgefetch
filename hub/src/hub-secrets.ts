@@ -18,7 +18,6 @@
  */
 import { sha256Hex } from './bytes';
 import type { EventDetailMap, HubEventInput } from './activity-log';
-import { sanitizeDetails } from './activity-log';
 import { hubShardNames } from './hub-shards';
 import { openWithVaultKeyAead, resetVaultMemosForTests, sealWithVaultKeyAead, validateVaultMasterKey } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
@@ -449,12 +448,12 @@ export function buildHubSecretAuditEvent(params: {
   now?: number;
 }): HubEventInput {
   const name = String(params.name ?? '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
-  const details: EventDetailMap = sanitizeDetails({
+  const details = {
     name,
     actor: String(params.actorUserId ?? '').slice(0, 128),
     ...(params.fingerprint && /^[0-9a-f]{8}$/.test(params.fingerprint) ? { fingerprint: params.fingerprint } : {}),
     ...(params.error ? { error: String(params.error).slice(0, 64) } : {}),
-  });
+  };
   const summary =
     params.action === 'set'
       ? `Hub secret override ${name} set`

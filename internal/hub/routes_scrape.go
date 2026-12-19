@@ -19,6 +19,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
+	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 )
@@ -552,9 +553,8 @@ func noBrowserAnswer(ctx context.Context, via string) *scrapeAnswer {
 		code = "relay_node_busy"
 	}
 	return &scrapeAnswer{
-		body: map[string]any{"ok": false, "error": code, "via": via, "message": "Browser rendering is not enabled on any connected worker node. " +
-			"Enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled."},
-		via: via, status: http.StatusServiceUnavailable, problem: code,
+		body: map[string]any{"ok": false, "error": code, "via": via, "message": nodecall.NoBrowser},
+		via:  via, status: http.StatusServiceUnavailable, problem: code,
 	}
 }
 

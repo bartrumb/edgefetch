@@ -6,9 +6,8 @@
  * never reach a log or a trace.
  */
 
-import { base64ToBytes, bytesToBase64Url, sha256Base64Url } from './bytes';
+import { sha256Base64Url } from './bytes';
 import * as oauth from 'oauth4webapi';
-import { sameBytes } from './auth';
 import {
   type GitHubAuthEnv,
   mintSessionJwt,
@@ -30,7 +29,9 @@ import {
 } from './oauth';
 import type { UserMutationKind } from './oauth/types';
 import { signInErrorPage } from './pages';
-import { cookieName, oauthLimits, readHostCookie } from './oauth/rules';
+import type { HubEventInput } from './activity-log';
+import { seal, unseal } from './oauth/encoding';
+import { askOnce, cookieName, type EventSink, oauthLimits, readHostCookie, writeAudit } from './oauth/rules';
 import { clientRateLimitKey } from './safe-input';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -72,44 +73,7 @@ interface SealedGitHubState {
   exp: number;
 }
 
-async function hmacSignState(secret: string, message: string): Promise<string> {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(`gh-oauth-state:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-  return bytesToBase64Url(new Uint8Array(sig));
-}
-
-async function sealGitHubState(secret: string, data: SealedGitHubState): Promise<string> {
-  const payloadB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(data)));
-  const sig = await hmacSignState(secret, payloadB64);
-  return `${payloadB64}.${sig}`;
-}
-
-async function unsealGitHubState(secret: string, raw: string, now: number): Promise<SealedGitHubState | null> {
-  const dot = raw.indexOf('.');
-  if (dot <= 0) return null;
-  const payloadB64 = raw.slice(0, dot);
-  const sig = raw.slice(dot + 1);
-  const expected = await hmacSignState(secret, payloadB64);
-  if (!sameBytes(sig, expected)) return null;
-  try {
-    const parsed = JSON.parse(new TextDecoder().decode(base64ToBytes(payloadB64))) as SealedGitHubState;
-    if (
-      !parsed ||
-      typeof parsed.state !== 'string' ||
-      typeof parsed.nonce !== 'string' ||
-      parsed.nonce.length < 16 ||
-      typeof parsed.codeVerifier !== 'string' ||
-      typeof parsed.exp !== 'number' ||
-      parsed.exp <= now
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
+const stateKey = (secret: string) => `gh-oauth-state:${secret}`;
 
 /** Where the browser goes after the sign-in: a page of this hub. */
 function safeReturnTo(raw: unknown): string {
@@ -155,13 +119,13 @@ export async function startGitHubOAuthFlow(params: {
   const state = oauth.generateRandomState();
   const nonce = randomUrlToken(24);
 
-  const sealedCookie = await sealGitHubState(signingSecret, {
+  const sealedCookie = await seal(stateKey(signingSecret), {
     state,
     nonce,
     codeVerifier,
     returnTo,
     exp: now + GITHUB_STATE_TTL_MS,
-  });
+  } satisfies SealedGitHubState);
 
   const ghScope = asksOrgs ? 'read:user read:org' : 'read:user';
 
@@ -202,13 +166,7 @@ interface CallbackParams {
   serviceName: string;
   publicOrigin?: string;
   now?: number;
-  onEvent?: (ev: {
-    level: 'info' | 'warn' | 'error';
-    category: 'oauth';
-    event: string;
-    summary: string;
-    details?: Record<string, unknown>;
-  }) => Promise<void> | void;
+  onEvent?: EventSink;
 }
 
 interface SignIn extends CallbackParams {
@@ -233,15 +191,13 @@ interface Admission {
   orgVerifiedAt?: number;
 }
 
-/** A refusal as the rules word it, with an event for the log of the hub if it has one. */
+/** A refusal as the rules word it, with an entry for the activity log if it has one. */
 interface SignInRefusal {
   status: number;
   outcome: string;
   title: string;
   message: string;
-  event?: string;
-  summary?: string;
-  details?: Record<string, string>;
+  log?: HubEventInput;
 }
 
 interface SignInCheck {
@@ -255,22 +211,20 @@ interface SignInCheck {
 /** Ends a sign-in with a page for the person. */
 class SignInRefused extends Error {
   constructor(
-    readonly status: number,
-    readonly outcome: string,
-    readonly title: string,
-    message: string,
-    readonly headers: Record<string, string> = {},
+    readonly refusal: SignInRefusal,
+    readonly retryAfterSec = 0,
+    /** Counts towards the limit of failed attempts. */
+    readonly countsAsFailure = false,
   ) {
-    super(message);
+    super(refusal.message);
   }
 }
 
-function refusedBy(r: SignInRefusal): SignInRefused {
-  return new SignInRefused(r.status, r.outcome, r.title, r.message);
+/** Ends a sign-in before GitHub said who the person is. */
+function endedBy(outcome: string, retryAfterSec = 0): SignInRefused {
+  const { refusal } = askOnce<{ refusal: SignInRefusal }>('refusal', { where: 'callback', outcome, retryAfterSec });
+  return new SignInRefused(refusal, retryAfterSec, outcome !== 'owner_id_required' && outcome !== 'rate_limited');
 }
-
-/** A refusal that counts towards the limit of failed attempts. */
-class FailedAttempt extends SignInRefused {}
 
 export async function handleGitHubOAuthCallback(
   params: CallbackParams,
@@ -290,23 +244,22 @@ export async function handleGitHubOAuthCallback(
     return { outcome: 'authenticated', userId: user.userId, role: user.role, response: new Response(null, { status: 302, headers }) };
   } catch (err) {
     if (!(err instanceof SignInRefused)) throw err;
-    if (err instanceof FailedAttempt) {
+    const { refusal, retryAfterSec } = err;
+    if (err.countsAsFailure) {
       const { attemptWindowMs, maxFailedCallbacks } = oauthLimits();
       await oauthStore.recordAuthFailure(attemptsKey, now, attemptWindowMs, maxFailedCallbacks);
     }
-    const headers = new Headers({ ...GITHUB_HTML_HEADERS, ...err.headers });
+    const headers = new Headers(GITHUB_HTML_HEADERS);
+    if (retryAfterSec) headers.set('retry-after', String(retryAfterSec));
     headers.append('set-cookie', clearState);
-    const page = signInErrorPage({ serviceName, title: err.title, message: err.message });
-    return { outcome: err.outcome, response: new Response(page, { status: err.status, headers }) };
+    const page = signInErrorPage({ serviceName, title: refusal.title, message: refusal.message });
+    return { outcome: refusal.outcome, response: new Response(page, { status: refusal.status, headers }) };
   }
 }
 
 async function signIn(s: SignIn): Promise<{ user: HubUserRecord; token: string; maxAgeSec: number; returnTo: string }> {
   const { env, oauthStore, metaDb, now } = s;
-  const { ownerIdProblem } = signInSettings(env);
-  if (ownerIdProblem) {
-    throw new SignInRefused(503, 'owner_id_required', 'Owner ID Configuration Required', `${ownerIdProblem} (owner_id_required).`);
-  }
+  if (signInSettings(env).ownerIdProblem) throw endedBy('owner_id_required');
   const { sealed, callback } = await checkState(s);
   const accessToken = await exchangeCode(s, sealed, callback);
   const profile = await readProfile(s, accessToken);
@@ -328,13 +281,7 @@ async function signIn(s: SignIn): Promise<{ user: HubUserRecord; token: string; 
     ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
     now,
   });
-  await s.onEvent?.({
-    level: 'info',
-    category: 'oauth',
-    event: 'github_login_ok',
-    summary: `GitHub user @${profile.login} (${userId}, role=${role}) signed in`,
-    details: { userId, githubLogin: profile.login, role },
-  });
+  await writeAudit(s.onEvent, 'github_login_ok', { userId, githubLogin: profile.login, role });
   return { user, token, maxAgeSec, returnTo: safeReturnTo(sealed.returnTo) };
 }
 
@@ -342,37 +289,24 @@ async function signIn(s: SignIn): Promise<{ user: HubUserRecord; token: string; 
 async function checkState(s: SignIn): Promise<{ sealed: SealedGitHubState; callback: URLSearchParams }> {
   const { request, url, env, oauthStore, now } = s;
   const lock = await oauthStore.checkAuthLockout(s.attemptsKey, now, oauthLimits().maxFailedCallbacks);
-  if (!lock.allowed) {
-    const message = 'Too many failed GitHub callback attempts from this IP. Please wait a few minutes and try again.';
-    throw new SignInRefused(429, 'rate_limited', 'Too Many Sign-In Attempts', message, { 'retry-after': String(lock.retryAfterSec) });
-  }
+  if (!lock.allowed) throw endedBy('rate_limited', lock.retryAfterSec);
 
   const { secure } = cookieName(GITHUB_STATE_COOKIE, url, s.publicOrigin);
   const cookie = readHostCookie(request.headers.get('cookie'), GITHUB_STATE_COOKIE, secure);
-  if (!cookie) {
-    throw new FailedAttempt(400, 'missing_state_cookie', 'Sign-In Session Expired', 'Missing or expired OAuth state cookie. Please start sign-in again.');
-  }
-  const sealed = await unsealGitHubState(s.signingSecret, cookie, now);
-  if (!sealed) {
-    throw new FailedAttempt(400, 'invalid_state_cookie', 'Invalid Sign-In State', 'OAuth state verification failed or expired. Please try again.');
-  }
+  if (!cookie) throw endedBy('missing_state_cookie');
+  const sealed = await unseal<SealedGitHubState>(stateKey(s.signingSecret), cookie, now);
+  if (!sealed) throw endedBy('invalid_state_cookie');
 
   let callback: URLSearchParams;
   try {
     callback = oauth.validateAuthResponse(GITHUB_AS, { client_id: env.GITHUB_CLIENT_ID!.trim() }, url, sealed.state);
   } catch (err) {
-    if (err instanceof oauth.AuthorizationResponseError) {
-      throw new FailedAttempt(400, 'oauth_denied', 'GitHub Sign-In Cancelled', 'GitHub authorization was cancelled or denied.');
-    }
-    throw new FailedAttempt(400, 'state_mismatch', 'Invalid OAuth Callback', 'State parameter mismatch or malformed callback parameters.');
+    throw endedBy(err instanceof oauth.AuthorizationResponseError ? 'oauth_denied' : 'state_mismatch');
   }
 
   // Used up before the code is exchanged, so that a second request with the same cookie cannot get that far.
   const usedKey = `revoked_admin:gh_state:${await sha256Base64Url(`${sealed.state}:${sealed.nonce}`)}`;
-  if (!(await oauthStore.checkAuthLockout(usedKey, now, 1)).allowed) {
-    const message = 'This OAuth sign-in state has already been consumed. Please start sign-in again.';
-    throw new FailedAttempt(400, 'replayed_state_cookie', 'Sign-In State Already Used', message);
-  }
+  if (!(await oauthStore.checkAuthLockout(usedKey, now, 1)).allowed) throw endedBy('replayed_state_cookie');
   await oauthStore.recordAuthFailure(usedKey, now, GITHUB_STATE_TTL_MS + 60_000, 1);
   return { sealed, callback };
 }
@@ -394,8 +328,7 @@ async function exchangeCode(s: SignIn, sealed: SealedGitHubState, callback: URLS
     );
     return (await oauth.processAuthorizationCodeResponse(GITHUB_AS, client, reply)).access_token;
   } catch {
-    const message = 'Could not exchange GitHub authorization code for an access token.';
-    throw new FailedAttempt(401, 'token_exchange_failed', 'GitHub Token Exchange Failed', message);
+    throw endedBy('token_exchange_failed');
   }
 }
 
@@ -428,7 +361,7 @@ async function readGitHub(s: SignIn, accessToken: string, path: string): Promise
 async function readProfile(s: SignIn, accessToken: string): Promise<GitHubProfile> {
   const reply = await readGitHub(s, accessToken, '/user');
   const { profile, refusal } = callCoreWasm<{ profile: GitHubProfile; refusal?: SignInRefusal }>('read_github_profile', reply);
-  if (refusal) throw refusedBy(refusal);
+  if (refusal) throw new SignInRefused(refusal);
   return profile;
 }
 
@@ -454,10 +387,8 @@ async function admit(s: SignIn, profile: GitHubProfile, accessToken: string, exi
   }
   const { refusal, admittedVia } = check;
   if (refusal) {
-    const { event, summary = '', details } = refusal;
-    const { userId, login: githubLogin } = profile;
-    if (event) await s.onEvent?.({ level: 'warn', category: 'oauth', event, summary, details: { userId, githubLogin, ...details } });
-    throw refusedBy(refusal);
+    if (refusal.log) await s.onEvent?.(refusal.log);
+    throw new SignInRefused(refusal);
   }
   return { admittedVia };
 }
@@ -483,7 +414,7 @@ async function saveUser(
       existed: Boolean(existing),
     });
   const { kind, refusal } = decide(latest);
-  if (refusal) throw refusedBy(refusal);
+  if (refusal) throw new SignInRefused(refusal);
   const { ownerId } = signInSettings(s.env);
   const saved = await oauthStore.upsertUser({
     userId,
@@ -497,7 +428,7 @@ async function saveUser(
     mutationKind: kind,
     ...(ownerId ? { reconcilePinnedOwnerId: ownerId } : {}),
   });
-  if (saved.mutationAborted || saved.disabled) throw refusedBy(decide({ ...saved, disabled: true }).refusal!);
+  if (saved.mutationAborted || saved.disabled) throw new SignInRefused(decide({ ...saved, disabled: true }).refusal!);
   if (kind === 'founder_heal') await evictFromD1(s, profile);
   await mirrorUserToD1(s.metaDb, saved);
   return saved;

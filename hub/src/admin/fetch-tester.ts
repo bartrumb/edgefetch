@@ -2,7 +2,9 @@ import type { FetchTarget } from '../agent-hub';
 import { redactUrl } from '../otlp-export';
 import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
+import { type AdminAuditSpan, done, readAdminJsonObject, refuseAdmin } from './http';
+
+const PREVIEW_CHARS = 32_768;
 
 interface TestFetch {
   url: string;
@@ -15,50 +17,36 @@ interface TestFetch {
   pauseJitterMs: number;
 }
 
-/** `POST /admin/api/fetch`: the dashboard's crawl tester. Owner only. */
-export async function handleAdminFetch(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, deps } = c;
+/** The dashboard's crawl tester. Owner only. */
+export async function testFetch({ request, deps }: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {
+  const body = await readAdminJsonObject(request, 65_536);
+  if (!body.ok) return refuseAdmin(span, body);
+  const { request: test, problem } = callCoreWasm<{ request: TestFetch; problem: string }>('read_test_fetch', {
+    fields: body.value,
+    defaultTarget: deps.defaultTarget,
+    targets: deps.allowedTargets,
+  });
+  const { url, kind, target, site, includeBody, respectRobots, pauseMs, pauseJitterMs } = test;
+  if (url) span.setAttribute('url.full', redactUrl(url));
+  if (problem) return refuseAdmin(span, { status: 400, error: problem });
+  span.setAttributes({ 'crawler.target': target, 'crawler.kind': kind });
+  const call = { maxSeconds: 60, options: { includeBody, respectRobots, pauseMs, pauseJitterMs }, requests: [{ id: 'admin-1', url, kind }] };
+  const { status, via, bodyText } = await deps.executeFetch({ target, ...(site ? { site } : {}), body: JSON.stringify(call) });
+  span.setAttribute('crawler.via', via);
+  return done(span, { status, via, reply: preview(bodyText) });
+}
 
-  if (path === '/admin/api/fetch') {
-    return withAdminAuditSpan('fetch', async (span) => {
-      const body = await readAdminJsonObject(request, 65_536);
-      if (!body.ok) return refuseAdmin(span, body);
-      const { request: test, problem } = callCoreWasm<{ request: TestFetch; problem: string }>('read_test_fetch', {
-        fields: body.value,
-        defaultTarget: deps.defaultTarget,
-        targets: deps.allowedTargets,
-      });
-      const { url, kind, target, site, includeBody, respectRobots, pauseMs, pauseJitterMs } = test;
-      if (url) span.setAttribute('url.full', redactUrl(url));
-      if (problem) return refuseAdmin(span, { status: 400, error: problem });
-      span.setAttributes({ 'crawler.target': target, 'crawler.kind': kind });
-      const callPayload = JSON.stringify({
-        maxSeconds: 60,
-        options: { includeBody, respectRobots, pauseMs, pauseJitterMs },
-        requests: [{ id: 'admin-1', url, kind }],
-      });
-      const out = await deps.executeFetch({ target, ...(site ? { site } : {}), body: callPayload });
-      span.setAttributes({
-        'crawler.via': out.via,
-        'admin.outcome': 'ok',
-        'http.response.status_code': 200,
-      });
-      let reply: unknown = out.bodyText;
-      try {
-        reply = JSON.parse(out.bodyText);
-        if (reply && typeof reply === 'object' && Array.isArray((reply as { results?: unknown[] }).results)) {
-          for (const r of (reply as { results: Array<Record<string, unknown>> }).results) {
-            if (typeof r.body === 'string' && r.body.length > 32_768) {
-              r.body = r.body.slice(0, 32_768) + '\n... [truncated in Admin UI preview]';
-            }
-          }
-        }
-      } catch {
-        // leave raw
+/** The reply with long bodies cut. This is not in Go, because a reply can be larger than what the engine takes. */
+function preview(bodyText: string): unknown {
+  try {
+    const reply = JSON.parse(bodyText) as { results?: Array<{ body?: unknown }> } | null;
+    for (const r of Array.isArray(reply?.results) ? reply.results : []) {
+      if (typeof r.body === 'string' && r.body.length > PREVIEW_CHARS) {
+        r.body = `${r.body.slice(0, PREVIEW_CHARS)}\n... [truncated in Admin UI preview]`;
       }
-      return adminJson({ status: out.status, via: out.via, reply }, 200);
-    });
+    }
+    return reply;
+  } catch {
+    return bodyText;
   }
-
-  return null;
 }

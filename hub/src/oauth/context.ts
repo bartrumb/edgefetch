@@ -2,7 +2,7 @@
 import type { GitHubAuthEnv, OAuthRefusal } from '../github-auth';
 import { type ActiveSpanHandle, getActiveRequestTracer } from '../otel';
 import { readBodyTextCapped } from '../safe-input';
-import { type OAuthSite, readOAuthForm } from './rules';
+import { type EventSink, oauthRefusal, type OAuthSite, readOAuthForm } from './rules';
 import type { OAuthStore } from './types';
 
 export interface OAuthHandlerDeps {
@@ -16,13 +16,7 @@ export interface OAuthHandlerDeps {
   publicOrigin?: string;
   redirectAllowlist?: readonly string[];
   now?: () => number;
-  onEvent?: (ev: {
-    level: 'info' | 'warn' | 'error';
-    category: 'oauth';
-    event: string;
-    summary: string;
-    details?: Record<string, unknown>;
-  }) => Promise<void> | void;
+  onEvent?: EventSink;
 }
 
 /** Built once per request by `handleOAuthRoute`. */
@@ -77,9 +71,7 @@ export async function readForm(
   request: Request,
 ): Promise<{ params: Record<string, string>; refusal?: undefined } | { refusal: OAuthRefusal }> {
   const body = await readBodyTextCapped(request, MAX_OAUTH_FORM_BYTES);
-  if (!body.ok) {
-    return { refusal: { status: 413, outcome: 'payload_too_large', code: 'invalid_request', description: 'Request payload too large' } };
-  }
+  if (!body.ok) return { refusal: oauthRefusal('payload_too_large') };
   const { params, problem } = readOAuthForm(request.headers.get('content-type') ?? '', body.text);
   if (!params) return { refusal: { status: 400, outcome: 'invalid_request', code: 'invalid_request', description: problem } };
   return { params };
@@ -111,10 +103,4 @@ export function oauthRefuse(span: OAuthAuditSpan, refusal: OAuthRefusal, headers
   noteRefusal(span, refusal);
   const { code, description } = refusal;
   return oauthJson({ error: code, ...(description ? { error_description: description } : {}) }, refusal.status, headers);
-}
-
-export const METHOD_NOT_ALLOWED: OAuthRefusal = { status: 405, outcome: 'method_not_allowed', code: 'method_not_allowed' };
-
-export function quotaRefusal(message: string): OAuthRefusal {
-  return { status: 429, outcome: 'quota_exceeded', code: 'user_quota_exceeded', description: message };
 }

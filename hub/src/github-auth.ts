@@ -12,7 +12,7 @@ import { USER_UPSERT_SQL, userValues } from './oauth/store/users';
 import { callCoreWasm } from './wasm-bridge';
 
 /** Columns added to `users` after the original schema; checked via PRAGMA so sign-ins emit no D1 error spans. */
-const USERS_LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ column: string; alterSql: string }> = [
+export const USERS_LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ column: string; alterSql: string }> = [
   { column: 'promoted_by_owner_id', alterSql: 'ALTER TABLE users ADD COLUMN promoted_by_owner_id TEXT' },
   { column: 'session_epoch', alterSql: 'ALTER TABLE users ADD COLUMN session_epoch INTEGER NOT NULL DEFAULT 1' },
   { column: 'disabled', alterSql: 'ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0' },

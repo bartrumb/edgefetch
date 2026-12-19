@@ -31,13 +31,15 @@ var adminOps = []struct{ method, path, name string }{
 	{"POST", "/admin/api/caller-keys", "caller_key_create"},
 	{"POST", "/admin/api/node-tokens", "node_token_create"},
 	{"DELETE", "/admin/api/secrets", "secret_delete"},
-	{"", "/admin/api/secrets", "secret_set"},
+	{"POST", "/admin/api/secrets", "secret_set"},
 	{"DELETE", "/admin/api/policies", "policy_delete"},
-	{"", "/admin/api/policies", "policy_set"},
+	{"POST", "/admin/api/policies", "policy_set"},
 	{"DELETE", "/admin/api/mcp/shares", "share_delete"},
-	{"", "/admin/api/mcp/shares", "share_set"},
-	{"", "/admin/settings/robots-bypass", "robots_bypass_set"},
-	{"", "/admin/api/settings/robots-bypass", "robots_bypass_set"},
+	{"POST", "/admin/api/mcp/shares", "share_set"},
+	{"POST", "/admin/settings/robots-bypass", "robots_bypass_set"},
+	{"PUT", "/admin/settings/robots-bypass", "robots_bypass_set"},
+	{"POST", "/admin/api/settings/robots-bypass", "robots_bypass_set"},
+	{"PUT", "/admin/api/settings/robots-bypass", "robots_bypass_set"},
 }
 
 // The addresses that end with the ID of one item.
@@ -48,7 +50,7 @@ var adminItemOps = []struct{ method, prefix, name string }{
 	{"DELETE", "/admin/api/caller-keys/", "caller_key_revoke"},
 	{"DELETE", "/admin/api/node-tokens/", "node_token_revoke"},
 	{"DELETE", "/admin/api/secrets/", "secret_delete"},
-	{"", "/admin/api/secrets/", "secret_set"},
+	{"POST", "/admin/api/secrets/", "secret_set"},
 }
 
 // ReadAdminOp says what a request to the dashboard changes.

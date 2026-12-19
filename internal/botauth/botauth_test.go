@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/botauth/botkeys"
 )
 
 type failingReader struct{}
@@ -227,7 +229,7 @@ func TestSignerValidityAndNilGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var doc DirectoryDocument
+	var doc botkeys.Directory
 	if err := json.Unmarshal(rawDir, &doc); err != nil || len(doc.Keys) != 1 || doc.Keys[0].Exp != 1_800_001_000 {
 		t.Fatalf("unexpected DirectoryJSON: %s (err=%v)", string(rawDir), err)
 	}

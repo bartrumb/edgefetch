@@ -19,7 +19,6 @@ import {
 import { ACTIVITY_SQLITE_SCHEMA, createSqliteActivityStore } from '../src/activity-log.ts';
 import {
   applyHubSecretOverlay,
-  buildHubSecretAuditEvent,
   createSqliteHubSecretsStore,
   deleteHubSecret,
   HUB_SECRETS_CACHE_TTL_MS,
@@ -33,6 +32,7 @@ import {
 import { bootstrapSecretNames, managedSecretNames } from './support/hub-secrets.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { type McpVaultStore, type StoredMcpServerRow } from '../src/mcp-vault.ts';
+import { writeAudit } from '../src/oauth/rules.ts';
 import type { SqlStorageLike } from '../src/oauth/types.ts';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
 
@@ -252,10 +252,7 @@ test('hub secrets: AAD binds the name — ciphertext swapped between rows does n
 test('hub secrets + policy: audit events are admin-category and never carry values', async () => {
   const { sql } = freshDb();
   const activity = createSqliteActivityStore(sql);
-  const ev = buildHubSecretAuditEvent({ action: 'set', name: 'SERPER_API_KEY', actorUserId: 'gh_1', fingerprint: 'abcd1234' });
-  assert.equal(ev.category, 'admin');
-  assert.deepEqual(ev.details, { name: 'SERPER_API_KEY', actor: 'gh_1', fingerprint: 'abcd1234' });
-  await activity.recordEvent(ev);
+  await writeAudit((ev) => activity.recordEvent(ev), 'hub_secret_set', { name: 'SERPER_API_KEY', actor: 'gh_1', fingerprint: 'abcd1234' });
   await activity.recordEvent(
     accessPolicyEvent({ action: 'rule_set', actorUserId: 'gh_1', subject: '*', resource: 'tool:agent', effect: 'deny' }),
   );
@@ -263,6 +260,7 @@ test('hub secrets + policy: audit events are admin-category and never carry valu
   const events = await activity.listEvents(10);
   assert.equal(events.length, 3);
   assert.ok(events.every((e) => e.category === 'admin'));
+  assert.deepEqual(events.find((e) => e.event === 'hub_secret_set')?.details, { name: 'SERPER_API_KEY', actor: 'gh_1', fingerprint: 'abcd1234' });
   assert.ok(events.some((e) => e.event === 'access_rule_set' && e.details.resource === 'tool:agent' && e.details.effect === 'deny'));
 });
 

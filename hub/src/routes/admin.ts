@@ -1,11 +1,11 @@
 /** `/oauth` and `/admin`: what the two need from this request. Their own gates are in `../oauth` and `../admin`. */
-import { sanitizeDetails } from '../activity-log';
 import { handleAdminRoute } from '../admin';
 import { DEV_TELEMETRY_SETTING_KEY, rememberDevTelemetrySetting, resolveDevTelemetryState } from '../dev-telemetry';
 import { isGitHubAuthConfigured } from '../github-auth';
 import type { HubSecretsStore } from '../hub-secrets';
 import type { NodeTokenStore } from '../node-tokens';
 import { handleOAuthRoute } from '../oauth';
+import { type EventSink, writeAudit } from '../oauth/rules';
 import { parseHostAllowlist } from '../robots-bypass';
 import {
   buildTrackerListWsFrames,
@@ -28,7 +28,7 @@ export async function handleOAuth(c: RouteContext): Promise<Response | null> {
     githubAuthEnv: env,
     serviceName: 'EdgeFetch Hub',
     redirectAllowlist: parseHostAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
-    onEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
+    onEvent: (ev) => activity.recordEvent(ev),
   });
 }
 
@@ -37,6 +37,7 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
     request, url, env, hub, shardNames, hubShard, deploymentEnv, accessPolicyStore, activity, vaultStore,
     apiKeyVaultStore, safePublicFetch, oauthStore, getMergedPortalState, executeHubFetch,
   } = c;
+  const onEvent: EventSink = (ev) => activity.recordEvent(ev);
 
   return await handleAdminRoute(request, url, {
     ...(env.AGENT_HUB ? { hubSecretsStore: hub() as unknown as HubSecretsStore } : {}),
@@ -61,7 +62,6 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
       const store = accessPolicyStore();
       return store ? { accessPolicyStore: store } : {};
     })(),
-    recordAdminEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
     serviceName: 'EdgeFetch Hub',
     mcpSlug: 'edgefetch',
     ownerSecret: env.CALLER_TOKEN,
@@ -74,7 +74,7 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
     ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),
     selfHost: url.hostname,
     oauthStore,
-    onEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
+    onEvent,
     allowedTargets: ALLOWED_TARGETS,
     defaultTarget: 'auto',
     getState: () => getMergedPortalState(Date.now()),
@@ -101,28 +101,14 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
       const val = enabled ? '1' : '0';
       await hub().setHubSetting(DEV_TELEMETRY_SETTING_KEY, val);
       rememberDevTelemetrySetting(env, val);
-      await activity.recordEvent({
-        level: 'info',
-        category: 'agent',
-        event: 'dev_telemetry_updated',
-        summary: `Opt-in dev error telemetry set to ${enabled ? 'ON' : 'OFF'} via /admin`,
-        details: { enabled },
-      });
+      await writeAudit(onEvent, 'dev_telemetry_updated', { enabled });
       return resolveDevTelemetryState(env, val);
     },
     clearAffinities: (siteId) => hub().clearAffinities(siteId),
     clearEvents: () => hub().clearHubEvents(),
     revokeGrant: async (grantId, userId) => {
       const revoked = await hub().oauthRevokeGrant(grantId, userId);
-      if (revoked) {
-        await activity.recordEvent({
-          level: 'warn',
-          category: 'oauth',
-          event: 'oauth_grant_revoked',
-          summary: `Revoked OAuth 2.1 grant ${grantId} from /admin`,
-          details: { grantId, ...(userId ? { userId } : {}) },
-        });
-      }
+      if (revoked) await writeAudit(onEvent, 'oauth_grant_revoked', { grantId, userId });
       return revoked;
     },
     executeFetch: ({ target, site, body }) => executeHubFetch(target, body, site, 'admin'),
@@ -149,17 +135,8 @@ async function refreshTrackerList(c: RouteContext) {
     await Promise.allSettled(shardNames.map((name) => hubShard(name).syncTrackerList(version, frames)));
   }
   if (refreshed.updated && refreshed.current) {
-    await activity.recordEvent({
-      level: 'info',
-      category: 'agent',
-      event: 'tracker_list_refreshed',
-      summary: `Refreshed EasyPrivacy tracker list v${refreshed.current.meta.version} (${refreshed.current.meta.hostCount} hosts) via /admin`,
-      details: {
-        version: refreshed.current.meta.version,
-        hostCount: refreshed.current.meta.hostCount,
-        source: 'admin_refresh',
-      },
-    });
+    const { version, hostCount } = refreshed.current.meta;
+    await writeAudit((ev) => activity.recordEvent(ev), 'tracker_list_refreshed', { version, hostCount, source: 'admin_refresh' });
   }
   const trackerList = await getTrackerListAdminStatus({
     bucket: trackerBucket,

@@ -1,10 +1,9 @@
 import { sameBytes } from '../auth';
 import { sha256Base64Url } from '../bytes';
 import { checkLiveUser } from '../github-auth';
-import { type OAuthEndpointContext, oauthJson, oauthRefuse, quotaRefusal, withOAuthAuditSpan } from './context';
+import { type OAuthEndpointContext, oauthJson, oauthRefuse, withOAuthAuditSpan } from './context';
 import { hmacSha256Base64Url, randomUrlToken } from './encoding';
-import { oauthLimits, readLineage } from './rules';
-import { tokenReply } from './token';
+import { oauthLimits, oauthRefusal, quotaRefusal, readLineage, tokenReply, writeAudit } from './rules';
 
 /** A refresh token names its grant and generation under a signature, so a used one is recognised when its row is gone. */
 export async function mintRefreshToken(secret: string, grantId: string, generation: number, clientId: string): Promise<string> {
@@ -26,10 +25,7 @@ export async function rotateTokens(c: OAuthEndpointContext, params: Record<strin
     const presented = params.refresh_token ?? '';
     const clientId = (params.client_id ?? '').trim();
     if (clientId) span.setAttribute('oauth.client_id', clientId);
-    if (!presented || !clientId) {
-      const description = 'refresh_token and client_id are required';
-      return oauthRefuse(span, { status: 400, outcome: 'invalid_request', code: 'invalid_request', description }, cors);
-    }
+    if (!presented || !clientId) return oauthRefuse(span, oauthRefusal('missing_refresh_token'), cors);
     const refreshHash = await sha256Base64Url(presented);
     const active = await deps.store.getRefreshTokenLineageHint(refreshHash, now);
     // Before the swap: if GitHub does not answer now, the client can try again with the same token.
@@ -77,29 +73,17 @@ export async function rotateTokens(c: OAuthEndpointContext, params: Record<strin
       return oauthJson(tokenReply(nextAccess, nextRefresh, rotated.scopes, rotated.resource), 200, cors);
     }
     if (rotated.error === 'slow_down') {
-      const description = 'Refresh rate limit exceeded for grant';
-      return oauthRefuse(
-        span,
-        { status: 429, outcome: 'rate_limited', code: 'slow_down', description },
-        { ...cors, 'retry-after': String(rotated.retryAfterSec) },
-      );
+      return oauthRefuse(span, oauthRefusal('slow_down'), { ...cors, 'retry-after': String(rotated.retryAfterSec) });
     }
     if (rotated.error === 'user_quota_exceeded') {
       return oauthRefuse(span, quotaRefusal(rotated.message), { ...cors, 'retry-after': '2' });
     }
     if (rotated.replayDetected) {
       span.setAttribute('oauth.replay_detected', true);
-      await deps.onEvent?.({
-        level: 'warn',
-        category: 'oauth',
-        event: 'oauth_refresh_replay_revoked',
-        summary: `Detected replay of rotated refresh token; revoked entire grant ${rotated.grantId ?? ''}`,
-        details: { grantId: rotated.grantId ?? '', clientId: rotated.clientId ?? clientId },
-      });
+      const { grantId = '', clientId: holder = clientId } = rotated;
+      await writeAudit(deps.onEvent, 'oauth_refresh_replay_revoked', { grantId, clientId: holder });
     }
-    const description = 'Refresh token is invalid, expired, or revoked';
-    const outcome = rotated.replayDetected ? 'replay_detected' : 'invalid_grant';
-    return oauthRefuse(span, { status: 400, outcome, code: 'invalid_grant', description }, cors);
+    return oauthRefuse(span, oauthRefusal(rotated.replayDetected ? 'replay_detected' : 'invalid_grant'), cors);
   });
 }
 

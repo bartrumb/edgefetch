@@ -1,91 +1,48 @@
-/** Dashboard-issued node tokens. Owner only: the read checks the role itself, the mutations sit behind the owner gate. */
-import { clearNodeTokenCache, generateNodeToken, MAX_NODE_TOKENS, normalizeNodeSiteId } from '../node-tokens';
+/** Dashboard-issued node tokens. Owner only. */
+import { clearNodeTokenCache, generateNodeToken } from '../node-tokens';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
+import { type AdminAuditSpan, type AdminRefusal, adminJson, done, readAdminJsonObject, readTexts, refuseAdmin } from './http';
 
-export async function handleNodeTokenList(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
+const UNAVAILABLE: AdminRefusal = { status: 501, error: 'node_tokens_unavailable' };
 
-  if (path === '/admin/api/node-tokens' && request.method === 'GET') {
-    if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
-    if (!deps.nodeTokenStore) return adminJson({ ok: false, error: 'node_tokens_unavailable' }, 501);
-    return adminJson({ ok: true, tokens: await deps.nodeTokenStore.listNodeTokenRows() }, 200);
-  }
-
-  return null;
+export async function listNodeTokens({ deps }: AdminSessionContext): Promise<Response> {
+  if (!deps.nodeTokenStore) return adminJson({ ok: false, error: UNAVAILABLE.error }, UNAVAILABLE.status);
+  return adminJson({ ok: true, tokens: await deps.nodeTokenStore.listNodeTokenRows() });
 }
 
-export async function handleNodeTokenMutation(c: AdminSessionContext): Promise<Response | null> {
+export async function changeNodeToken(c: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {
   const { op, request, session, deps } = c;
-
+  const store = deps.nodeTokenStore;
+  if (!store) return refuseAdmin(span, UNAVAILABLE);
   const revoke = op.name === 'node_token_revoke';
-  if (revoke || op.name === 'node_token_create') {
-    return withAdminAuditSpan(op.name, async (span) => {
-      span.setAttribute('admin.user_id', session.userId);
-      const store = deps.nodeTokenStore;
-      if (!store) {
-        return refuseAdmin(span, { status: 501, error: 'node_tokens_unavailable' });
-      }
-      let rawSite: unknown = op.id;
-      if (!revoke) {
-        const body = await readAdminJsonObject(request, 1_024);
-        if (!body.ok) return refuseAdmin(span, body);
-        rawSite = body.value.siteId;
-      }
-      const siteId = normalizeNodeSiteId(rawSite);
-      if (!siteId) {
-        return refuseAdmin(span, {
-          status: 400,
-          error: 'invalid_site_id',
-          message: 'Site ID: 1-32 lowercase letters, digits, "-" or "_", starting with a letter or digit.',
-        });
-      }
-      span.setAttribute('admin.site_id', siteId);
-      const existing = (await store.listNodeTokenRows()).find((t) => t.siteId === siteId);
-      if (revoke) {
-        const removed = await store.deleteNodeTokenRow(siteId);
-        clearNodeTokenCache();
-        if (!removed) {
-          span.setAttributes({ 'admin.outcome': 'not_found', 'http.response.status_code': 404 });
-          return adminJson({ ok: false, error: 'node_token_not_found' }, 404);
-        }
-        await deps.retireNodeSite?.(siteId, 'node token revoked');
-        span.setAttributes({ 'admin.outcome': 'ok', 'http.response.status_code': 200 });
-        await deps.recordAdminEvent?.({
-          level: 'info',
-          category: 'admin',
-          event: 'node_token_revoke',
-          summary: `Node token for "${siteId}" revoked`,
-          details: { siteId, prefix: existing?.prefix ?? '', actor: session.userId },
-        });
-        return adminJson({ ok: true, siteId }, 200);
-      }
-      if (!existing && (await store.listNodeTokenRows()).length >= MAX_NODE_TOKENS) {
-        span.setAttributes({ 'admin.outcome': 'limit', 'http.response.status_code': 409 });
-        return adminJson({ ok: false, error: 'node_token_limit', message: `At most ${MAX_NODE_TOKENS} node tokens.` }, 409);
-      }
-      const issued = await generateNodeToken();
-      await store.putNodeTokenRow({
-        siteId,
-        tokenHash: issued.tokenHash,
-        prefix: issued.prefix,
-        createdAt: Date.now(),
-        createdBy: session.userId,
-      });
-      clearNodeTokenCache();
-      // A rotated token ends the node's current session; it reconnects once it has the new token.
-      if (existing) await deps.retireNodeSite?.(siteId, 'node token rotated');
-      span.setAttributes({ 'admin.outcome': 'ok', 'admin.rotated': Boolean(existing), 'http.response.status_code': 200 });
-      await deps.recordAdminEvent?.({
-        level: 'info',
-        category: 'admin',
-        event: 'node_token_create',
-        summary: existing ? `Node token for "${siteId}" rotated` : `Node token for "${siteId}" created`,
-        details: { siteId, prefix: issued.prefix, rotated: Boolean(existing), actor: session.userId },
-      });
-      return adminJson({ ok: true, siteId, token: issued.token, prefix: issued.prefix, rotated: Boolean(existing) }, 200);
-    });
+  let typed = op.id;
+  if (!revoke) {
+    const body = await readAdminJsonObject(request, 1_024);
+    if (!body.ok) return refuseAdmin(span, body);
+    typed = readTexts(body.value, 'siteId').siteId;
   }
-
-  return null;
+  const rows = await store.listNodeTokenRows();
+  const { siteId, hasToken, refusal } = callCoreWasm<{ siteId: string; hasToken: boolean; refusal: AdminRefusal | null }>(
+    'check_node_token',
+    { siteId: typed, sites: rows.map((t) => t.siteId), revoke },
+  );
+  span.setAttribute('admin.site_id', siteId);
+  if (refusal) return refuseAdmin(span, refusal);
+  const actor = session.userId;
+  if (revoke) {
+    await store.deleteNodeTokenRow(siteId);
+    clearNodeTokenCache();
+    await deps.retireNodeSite?.(siteId, 'node token revoked');
+    await c.audit('node_token_revoke', { siteId, prefix: rows.find((t) => t.siteId === siteId)?.prefix, actor });
+    return done(span, { ok: true, siteId });
+  }
+  const { token, tokenHash, prefix } = await generateNodeToken();
+  await store.putNodeTokenRow({ siteId, tokenHash, prefix, createdAt: Date.now(), createdBy: actor });
+  clearNodeTokenCache();
+  // A rotated token ends the node's current session; it reconnects once it has the new token.
+  if (hasToken) await deps.retireNodeSite?.(siteId, 'node token rotated');
+  span.setAttribute('admin.rotated', hasToken);
+  await c.audit('node_token_create', { siteId, prefix, rotated: hasToken, actor });
+  return done(span, { ok: true, siteId, token, prefix, rotated: hasToken });
 }

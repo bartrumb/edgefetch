@@ -25,6 +25,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -133,7 +134,9 @@ type Callbacks struct {
 	ClearEvents        func(ctx context.Context) error
 	RefreshTrackerList func(ctx context.Context) (updated bool, status any, err error)
 	OnTelemetryToggle  func(enabled bool)
-	GetRobotsBypass    func(ctx context.Context) (mcpfed.RobotsBypassView, error)
+	// RecordEvent writes an entry to the activity log.
+	RecordEvent     func(hubevent.Event)
+	GetRobotsBypass func(ctx context.Context) (mcpfed.RobotsBypassView, error)
 	// SearchMcpRegistry looks for servers in the public MCP directories.
 	SearchMcpRegistry func(ctx context.Context, query string, remoteOnly bool, limit int) (out map[string]any, status int)
 	// TestConnector lists the tools of the caller's connector with this ID, or those of unsaved when it is set.
@@ -454,6 +457,19 @@ func readCappedBody(w http.ResponseWriter, r *http.Request, maxBytes int64) ([]b
 		return nil, false, err
 	}
 	return buf, false, nil
+}
+
+func (m *Manager) recordEvent(event hubevent.Event) {
+	if m.cfg.Callbacks.RecordEvent != nil {
+		m.cfg.Callbacks.RecordEvent(event)
+	}
+}
+
+// audit notes a change in the activity log. Do not call it with the lock held.
+func (m *Manager) audit(name string, facts map[string]any) {
+	if event, known := hubevent.Audit(name, facts); known {
+		m.recordEvent(event)
+	}
 }
 
 // readJSONFields reads a JSON object from an admin request. A code that is not empty is the error to answer with.

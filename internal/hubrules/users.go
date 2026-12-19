@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 )
 
 // OrgCheckTTLMs is how long a check of a GitHub organization counts.
@@ -185,15 +187,13 @@ type GitHubProfile struct {
 	UserID    string `json:"userId"`
 }
 
-// SignInRefusal ends a sign-in with a page. Event, Summary and Details are for the activity log, if Event is set.
+// SignInRefusal ends a sign-in with a page. Log is the entry for the activity log, if there is one.
 type SignInRefusal struct {
-	Status  int               `json:"status"`
-	Outcome string            `json:"outcome"`
-	Title   string            `json:"title"`
-	Message string            `json:"message"`
-	Event   string            `json:"event,omitempty"`
-	Summary string            `json:"summary,omitempty"`
-	Details map[string]string `json:"details,omitempty"`
+	Status  int             `json:"status"`
+	Outcome string          `json:"outcome"`
+	Title   string          `json:"title"`
+	Message string          `json:"message"`
+	Log     *hubevent.Event `json:"log,omitempty"`
 }
 
 // ReadProfile reads the reply to /user. httpStatus is 0 if no reply came.
@@ -269,36 +269,33 @@ func (s Settings) admit(p GitHubProfile, users []User, orgsAsked bool) SignInChe
 	if s.IsFounder(person) {
 		return SignInCheck{AdmittedVia: "owner", Evict: evict}
 	}
-	refuse := func(r SignInRefusal) SignInCheck {
+	refuse := func(r SignInRefusal, event, summary string, details map[string]any) SignInCheck {
+		details["userId"], details["githubLogin"] = p.UserID, p.Login
 		r.Status = 403
+		r.Log = &hubevent.Event{Level: hubevent.Warn, Category: "oauth", Name: event, Summary: summary, Details: details}
 		return SignInCheck{Refusal: &r}
 	}
 	if person.Disabled {
 		return refuse(SignInRefusal{
 			Outcome: "account_disabled", Title: "Account Removed",
 			Message: fmt.Sprintf("GitHub account @%s has been disabled or removed from this Hub.", p.Login),
-			Event:   "github_disabled_user_denied",
-			Summary: fmt.Sprintf("Blocked sign-in for removed/disabled GitHub user @%s (%s)", p.Login, p.UserID),
-		})
+		}, "github_disabled_user_denied",
+			fmt.Sprintf("Blocked sign-in for removed/disabled GitHub user @%s (%s)", p.Login, p.UserID), map[string]any{})
 	}
 	// GitHub gives a login that someone left to the next person who asks for it. The numeric ID tells them apart.
 	if holder != nil {
 		return refuse(SignInRefusal{
 			Outcome: "login_collision", Title: "Account Handle Conflict",
 			Message: fmt.Sprintf("GitHub login @%s is already bound to a different immutable GitHub numeric ID on this Hub.", p.Login),
-			Event:   "github_login_collision_blocked",
-			Summary: fmt.Sprintf("Blocked recycled GitHub handle @%s (%s) colliding with existing %s", p.Login, p.UserID, holder.UserID),
-			Details: map[string]string{"existingUserId": holder.UserID},
-		})
+		}, "github_login_collision_blocked",
+			fmt.Sprintf("Blocked recycled GitHub handle @%s (%s) colliding with existing %s", p.Login, p.UserID, holder.UserID), map[string]any{"existingUserId": holder.UserID})
 	}
 	if login == strings.ToLower(strings.TrimSpace(s.GitHubOwnerLogin)) {
 		return refuse(SignInRefusal{
 			Outcome: "owner_id_mismatch", Title: "Owner Identity Mismatch",
 			Message: "This GitHub handle does not match the Hub’s configured immutable numeric GITHUB_OWNER_ID.",
-			Event:   "github_owner_impersonation_blocked",
-			Summary: fmt.Sprintf("Blocked GitHub login @%s (%s) from claiming owner handle configured for gh_%s", p.Login, p.UserID, s.OwnerID()),
-			Details: map[string]string{"configuredOwnerGithubId": s.OwnerID()},
-		})
+		}, "github_owner_impersonation_blocked",
+			fmt.Sprintf("Blocked GitHub login @%s (%s) from claiming owner handle configured for gh_%s", p.Login, p.UserID, s.OwnerID()), map[string]any{"configuredOwnerGithubId": s.OwnerID()})
 	}
 	via := s.AdmittedVia(person)
 	if (via == "" || via == "open") && !orgsAsked && len(s.Allowlist().Orgs) > 0 {
@@ -310,10 +307,8 @@ func (s Settings) admit(p GitHubProfile, users []User, orgsAsked bool) SignInChe
 	return refuse(SignInRefusal{
 		Outcome: "signup_denied", Title: "Account Not Authorized",
 		Message: fmt.Sprintf("GitHub account @%s is not authorized on this Hub (SIGNUP_MODE=%s). Ask the Hub owner to add your login to GITHUB_ALLOWED_USERS.", p.Login, s.Mode()),
-		Event:   "github_signup_denied",
-		Summary: fmt.Sprintf("Denied GitHub sign-in for @%s (%s) under SIGNUP_MODE=%s", p.Login, p.UserID, s.Mode()),
-		Details: map[string]string{"signupMode": s.Mode()},
-	})
+	}, "github_signup_denied",
+		fmt.Sprintf("Denied GitHub sign-in for @%s (%s) under SIGNUP_MODE=%s", p.Login, p.UserID, s.Mode()), map[string]any{"signupMode": s.Mode()})
 }
 
 // CompleteSignIn returns the kind of UserWrite that stores a person who was let in. latest is the stored user, read after

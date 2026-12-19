@@ -1,12 +1,13 @@
 import { sha256Base64Url } from '../bytes';
-import { METHOD_NOT_ALLOWED, type OAuthEndpointContext, oauthJson, oauthRefuse, readForm, withOAuthAuditSpan } from './context';
+import { type OAuthEndpointContext, oauthJson, oauthRefuse, readForm, withOAuthAuditSpan } from './context';
+import { oauthRefusal } from './rules';
 
 /** `POST /oauth/revoke`: RFC 7009 token revocation. */
 export async function handleRevoke(c: OAuthEndpointContext): Promise<Response> {
   const { request, cors, deps } = c;
 
   return withOAuthAuditSpan('revoke', async (span) => {
-    if (request.method !== 'POST') return oauthRefuse(span, METHOD_NOT_ALLOWED, cors);
+    if (request.method !== 'POST') return oauthRefuse(span, oauthRefusal('method_not_allowed'), cors);
     const form = await readForm(request);
     if (form.refusal) return oauthRefuse(span, form.refusal, cors);
     const { token } = form.params;

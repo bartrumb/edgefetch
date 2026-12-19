@@ -28,11 +28,6 @@ func (m *Manager) startOAuthSpan(r *http.Request, op string) (*otel.ActiveSpan, 
 	}
 }
 
-func oauthJSONErr(w http.ResponseWriter, isHTTPS bool, finish func(int, string), status int, outcome, errCode string) {
-	finish(status, outcome)
-	writeJSONResp(w, isHTTPS, status, map[string]string{"error": errCode})
-}
-
 func oauthHTMLErr(w http.ResponseWriter, isHTTPS bool, finish func(int, string), status int, outcome, msg string) {
 	finish(status, outcome)
 	writeHTML(w, isHTTPS, status, msg)
@@ -125,18 +120,18 @@ func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request, origin 
 	isHTTPS := r.TLS != nil || isHTTPSOrigin(m.cfg.PublicOrigin)
 	span, finish := m.startOAuthSpan(r, "register")
 	if r.Method != http.MethodPost {
-		oauthJSONErr(w, isHTTPS, finish, http.StatusMethodNotAllowed, "method_not_allowed", "method_not_allowed")
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("method_not_allowed"))
 		return
 	}
 	now := m.cfg.Now()
 	if retry := m.takeAttempt("reg:"+ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly), now, attemptWindow, hubrules.MaxRegistrations); retry > 0 {
 		w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
-		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Code: "too_many_requests", Description: "Too many client registrations from this IP"})
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("registration_limit"))
 		return
 	}
 	buf, tooBig, err := readCappedBody(w, r, 16384)
 	if tooBig || err != nil {
-		oauthJSONErr(w, isHTTPS, finish, http.StatusRequestEntityTooLarge, "payload_too_large", "invalid_client_metadata")
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("registration_too_large"))
 		return
 	}
 	client, refused := hubrules.ReadRegistration(string(buf), origin, m.cfg.RedirectAllowlist)
@@ -149,19 +144,7 @@ func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request, origin 
 
 	span.SetAttribute("oauth.client_id", client.ClientID)
 	finish(http.StatusCreated, "registered")
-	reply := map[string]any{
-		"client_id":                  client.ClientID,
-		"client_id_issued_at":        now.Unix(),
-		"client_name":                client.ClientName,
-		"redirect_uris":              client.RedirectURIs,
-		"grant_types":                []string{"authorization_code", "refresh_token"},
-		"response_types":             []string{"code"},
-		"token_endpoint_auth_method": "none",
-	}
-	if client.ApplicationType != "" {
-		reply["application_type"] = client.ApplicationType
-	}
-	writeJSONResp(w, isHTTPS, http.StatusCreated, reply)
+	writeJSONResp(w, isHTTPS, http.StatusCreated, client.RegistrationReply(now.UnixMilli()))
 }
 
 // storeClient saves a client. If there are too many, the oldest one without a grant goes.
@@ -244,7 +227,7 @@ func (m *Manager) HandleAuthorize(w http.ResponseWriter, r *http.Request, origin
 	case http.MethodPost:
 		m.answerConsent(w, r, origin, span, finish, refuse)
 	default:
-		oauthJSONErr(w, isHTTPS, finish, http.StatusMethodNotAllowed, "method_not_allowed", "method_not_allowed")
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("method_not_allowed"))
 	}
 }
 
@@ -337,10 +320,14 @@ func (m *Manager) answerConsent(w http.ResponseWriter, r *http.Request, origin s
 	default:
 		if retry := m.takeAttempt(bucket, now, attemptWindow, hubrules.MaxFailedLogins); retry > 0 {
 			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
-			refuse(&hubrules.Refusal{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Message: "Too many failed authorization attempts. Please wait 5 minutes."})
+			refuse(hubrules.ConsentRefused("rate_limited", retry))
 			return
 		}
-		refuse(&hubrules.Refusal{Status: http.StatusUnauthorized, Outcome: "unauthorized", Message: "Invalid token. Paste your MCP_TOKEN or CALLER_TOKEN."})
+		outcome := "unauthorized"
+		if !m.ownerTokenEnabled() && len(strings.TrimSpace(m.cfg.McpToken)) < hubrules.MinTokenLength {
+			outcome = "github_only"
+		}
+		refuse(hubrules.ConsentRefused(outcome, 0))
 		return
 	}
 	rawCode := "efc_" + randomB64URL(32)
@@ -351,16 +338,12 @@ func (m *Manager) answerConsent(w http.ResponseWriter, r *http.Request, origin s
 	}, now.UnixMilli())
 	if !stored {
 		w.Header().Set("Retry-After", "2")
-		oauthRefuse(w, isHTTPS, finish, quotaError("Global OAuth authorization code capacity reached; retry shortly"))
+		oauthRefuse(w, isHTTPS, finish, hubrules.OverQuota("Global OAuth authorization code capacity reached; retry shortly"))
 		return
 	}
 	http.SetCookie(w, consentCookie("", -1, isHTTPS))
 	span.SetAttribute("oauth.client_id", consent.ClientID)
 	refuse(&hubrules.Refusal{Status: http.StatusFound, Outcome: "approved", Location: hubrules.CodeLocation(*consent, rawCode, origin)})
-}
-
-func quotaError(description string) *hubrules.OAuthError {
-	return &hubrules.OAuthError{Status: http.StatusTooManyRequests, Outcome: "quota_exceeded", Code: "user_quota_exceeded", Description: description}
 }
 
 func (m *Manager) quotaLocked(userID string) hubrules.Quota {
@@ -463,29 +446,18 @@ func (m *Manager) storedRefreshLocked(token string) (*OAuthGrant, *hubrules.Stor
 	return g, &hubrules.StoredRefresh{ClientID: g.ClientID, ExpiresAt: g.ExpiresAt, Used: used}
 }
 
-func (m *Manager) writeTokens(w http.ResponseWriter, isHTTPS bool, accessTok, refreshTok string, g OAuthGrant) {
-	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{
-		"access_token":  accessTok,
-		"token_type":    "Bearer",
-		"expires_in":    hubrules.AccessTokenTTLMs / 1000,
-		"refresh_token": refreshTok,
-		"scope":         strings.Join(g.Scopes, " "),
-		"resource":      g.Resource,
-	})
-}
-
 // HandleToken implements POST /oauth/token (authorization_code + rotating refresh_token).
 func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin string) {
 	origin = strings.TrimRight(strings.TrimSpace(origin), "/")
 	isHTTPS := isHTTPSOrigin(origin)
 	span, finish := m.startOAuthSpan(r, "token")
 	if r.Method != http.MethodPost {
-		oauthJSONErr(w, isHTTPS, finish, http.StatusMethodNotAllowed, "method_not_allowed", "method_not_allowed")
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("method_not_allowed"))
 		return
 	}
 	params, tooBig, err := readParams(w, r, 32768)
 	if tooBig {
-		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusRequestEntityTooLarge, Outcome: "payload_too_large", Code: "invalid_request", Description: "Request payload too large"})
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("payload_too_large"))
 		return
 	}
 	if err != nil {
@@ -501,7 +473,7 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 	case "refresh_token":
 		tokens, refused = m.rotateTokens(params)
 	default:
-		refused = &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "unsupported_grant_type", Code: "unsupported_grant_type"}
+		refused = hubrules.OAuthRefused("unsupported_grant_type")
 	}
 	if tokens.grant.GrantID != "" {
 		span.SetAttribute("oauth.client_id", tokens.grant.ClientID)
@@ -510,6 +482,7 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 	if refused != nil {
 		if refused.Outcome == "replay_detected" {
 			span.SetAttribute("oauth.replay_detected", true)
+			m.audit("oauth_refresh_replay_revoked", map[string]any{"grantId": tokens.grant.GrantID, "clientId": tokens.grant.ClientID})
 		}
 		if refused.Status == http.StatusTooManyRequests || refused.Status == http.StatusServiceUnavailable {
 			w.Header().Set("Retry-After", strconv.FormatInt(max(2, tokens.retryAfterSec), 10))
@@ -517,8 +490,14 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 		oauthRefuse(w, isHTTPS, finish, refused)
 		return
 	}
+	g := tokens.grant
+	if tokens.outcome == "issued" {
+		m.audit("oauth_token_issued", map[string]any{
+			"grantId": g.GrantID, "clientId": g.ClientID, "clientName": g.ClientName, "userId": g.UserID, "scopes": g.Scopes,
+		})
+	}
 	finish(http.StatusOK, tokens.outcome)
-	m.writeTokens(w, isHTTPS, tokens.access, tokens.refresh, tokens.grant)
+	writeJSONResp(w, isHTTPS, http.StatusOK, hubrules.TokenReply(tokens.access, tokens.refresh, g.Scopes, g.Resource))
 }
 
 type issuedTokens struct {
@@ -559,7 +538,7 @@ func (m *Manager) exchangeCode(params map[string]string, origin string) (issuedT
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.grantRoomLocked(rec.UserID, nowMs) {
-		return issuedTokens{}, quotaError("Per-user OAuth grant quota exceeded; revoke unused grants in /admin")
+		return issuedTokens{}, hubrules.OverQuota("Per-user OAuth grant quota exceeded; revoke unused grants in /admin")
 	}
 	tokens := issuedTokens{outcome: "issued", refresh: m.issueRefreshTokenLocked(g, nowMs), access: m.issueAccessTokenLocked(g, nowMs)}
 	m.st.Grants[g.GrantID] = g
@@ -573,7 +552,7 @@ func (m *Manager) exchangeCode(params map[string]string, origin string) (issuedT
 func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrules.OAuthError) {
 	token, clientID := strings.TrimSpace(params["refresh_token"]), strings.TrimSpace(params["client_id"])
 	if token == "" || clientID == "" {
-		return issuedTokens{}, &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "invalid_request", Code: "invalid_request", Description: "refresh_token and client_id are required"}
+		return issuedTokens{}, hubrules.OAuthRefused("missing_refresh_token")
 	}
 	g, refused, retry := m.checkRotation(token, clientID)
 	if refused != nil {
@@ -598,7 +577,7 @@ func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrule
 	defer m.mu.Unlock()
 	live, stored := m.storedRefreshLocked(token)
 	if stored == nil || stored.Used {
-		return issuedTokens{grant: g}, errBadRefreshToken("invalid_grant")
+		return issuedTokens{grant: g}, hubrules.OAuthRefused("invalid_grant")
 	}
 	m.countAttemptLocked(rotationBucket+live.GrantID, now, hubrules.RotationWindowMs*time.Millisecond)
 	live.Role = check.Role
@@ -606,10 +585,6 @@ func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrule
 	_ = m.saveLocked()
 	tokens.grant = *live
 	return tokens, nil
-}
-
-func errBadRefreshToken(outcome string) *hubrules.OAuthError {
-	return &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: outcome, Code: "invalid_grant", Description: "Refresh token is invalid, expired, or revoked"}
 }
 
 // checkRotation applies the rules for refresh tokens, and ends the grant if a used token came back.
@@ -630,15 +605,15 @@ func (m *Manager) checkRotation(token, clientID string) (OAuthGrant, *hubrules.O
 	case "rotate":
 		return copied, nil, 0
 	case "slow_down":
-		return copied, &hubrules.OAuthError{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Code: "slow_down", Description: "Refresh rate limit exceeded for grant"}, decision.RetryAfterSec
+		return copied, hubrules.OAuthRefused("slow_down"), decision.RetryAfterSec
 	case "revoke", "expire":
 		m.revokeGrantLocked(g.GrantID)
 		_ = m.saveLocked()
 	}
 	if decision.Action == "revoke" {
-		return copied, errBadRefreshToken("replay_detected"), 0
+		return copied, hubrules.OAuthRefused("replay_detected"), 0
 	}
-	return copied, errBadRefreshToken("invalid_grant"), 0
+	return copied, hubrules.OAuthRefused("invalid_grant"), 0
 }
 
 func parseRefreshToken(raw string) (grantID string, gen int, secret string, ok bool) {
@@ -676,12 +651,12 @@ func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
 	isHTTPS := r.TLS != nil || isHTTPSOrigin(m.cfg.PublicOrigin)
 	_, finish := m.startOAuthSpan(r, "revoke")
 	if r.Method != http.MethodPost {
-		oauthJSONErr(w, isHTTPS, finish, http.StatusMethodNotAllowed, "method_not_allowed", "method_not_allowed")
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("method_not_allowed"))
 		return
 	}
 	params, tooBig, err := readParams(w, r, 32768)
 	if tooBig {
-		oauthJSONErr(w, isHTTPS, finish, http.StatusRequestEntityTooLarge, "payload_too_large", "invalid_request")
+		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("payload_too_large"))
 		return
 	}
 	if err != nil {

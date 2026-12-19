@@ -28,13 +28,15 @@ export interface AdminSignInContext extends AdminRequestContext {
   session: AdminSession;
 }
 
-/** For every route behind the sign-in. `apiOp` names the audit span of a mutation, or null. */
+/** For every route behind the sign-in. */
 export interface AdminSessionContext extends AdminRequestContext {
   session: Extract<AdminSession, { ok: true }>;
   userId: string;
   safeFetch: typeof fetch;
   selfHost: string;
   op: AdminOp;
+  /** Notes a change in the activity log. */
+  audit: (name: string, details: Record<string, unknown>) => Promise<void>;
 }
 
 export function buildAdminRequestContext(request: Request, url: URL, deps: AdminPortalDeps): AdminRequestContext {

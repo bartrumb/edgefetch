@@ -17,8 +17,6 @@
  *    other isolates converge within the TTL.
  */
 import { sha256Hex } from './bytes';
-import type { EventDetailMap, HubEventInput } from './activity-log';
-import { sanitizeDetails } from './activity-log';
 import { hubShardNames } from './hub-shards';
 import { openWithVaultKeyAead, resetVaultMemosForTests, sealWithVaultKeyAead, validateVaultMasterKey } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
@@ -277,7 +275,7 @@ interface HubBindingEnv {
 }
 
 /** Primary-shard `AgentHubDO` stub as a `HubSecretsStore` (its RPC method names match the port), or null. */
-export function hubSecretsStoreFromBinding(env: object): HubSecretsStore | null {
+function hubSecretsStoreFromBinding(env: object): HubSecretsStore | null {
   const e = env as HubBindingEnv;
   if (!e.AGENT_HUB) return null;
   const [shard] = hubShardNames(e.HUB_SHARDS);
@@ -310,40 +308,20 @@ export async function setHubSecret(params: {
 }): Promise<{ ok: true; name: string; fingerprint: string; updatedAt: number; updatedBy: string } | HubSecretFailure> {
   const key = validateKey(params.vaultMasterKey);
   if (!key.ok) return key;
-  const prep = callCoreWasm<{
-    ok: boolean;
-    name?: string;
-    cleanKey?: string;
-    hkdfInfo?: string;
-    aad?: string;
-    plaintext?: string;
-    envelopeVersion?: string;
-    normalizedValue?: string;
-    status?: number;
-    error?: string;
-    message?: string;
-  }>('hub_secrets_prepare_seal', {
-    vaultMasterKey: key.key,
-    name: String(params.name ?? ''),
-    value: typeof params.value === 'string' ? params.value : '',
-  });
-  if (
-    !prep.ok ||
-    !prep.name ||
-    !prep.cleanKey ||
-    !prep.hkdfInfo ||
-    prep.aad === undefined ||
-    prep.plaintext === undefined ||
-    !prep.envelopeVersion ||
-    prep.normalizedValue === undefined
-  ) {
-    return {
-      ok: false,
-      status: prep.status ?? 400,
-      error: prep.error ?? 'invalid_secret_value',
-      message: prep.message ?? 'Hub secret could not be stored.',
-    };
-  }
+  const prep = callCoreWasm<
+    | HubSecretFailure
+    | {
+        ok: true;
+        name: string;
+        cleanKey: string;
+        hkdfInfo: string;
+        aad: string;
+        plaintext: string;
+        envelopeVersion: string;
+        normalizedValue: string;
+      }
+  >('hub_secrets_prepare_seal', { vaultMasterKey: key.key, name: params.name, value: params.value });
+  if (!prep.ok) return prep;
   const sealed = await sealWithVaultKeyAead({
     cleanKey: prep.cleanKey,
     hkdfInfo: prep.hkdfInfo,
@@ -371,18 +349,8 @@ export async function deleteHubSecret(params: {
 }): Promise<{ ok: true; name: string; deleted: boolean } | HubSecretFailure> {
   const key = validateKey(params.vaultMasterKey);
   if (!key.ok) return key;
-  const valid = callCoreWasm<{ ok: boolean; name?: string; status?: number; error?: string; message?: string }>(
-    'hub_secrets_validate_name',
-    { name: String(params.name ?? '') },
-  );
-  if (!valid.ok || !valid.name) {
-    return {
-      ok: false,
-      status: valid.status ?? 400,
-      error: valid.error ?? 'unknown_secret_name',
-      message: valid.message ?? 'Unknown secret name.',
-    };
-  }
+  const valid = callCoreWasm<HubSecretFailure | { ok: true; name: string }>('hub_secrets_validate_name', { name: params.name });
+  if (!valid.ok) return valid;
   const deleted = await params.store.deleteHubSecretRow(valid.name);
   invalidateHubSecretsCache();
   return { ok: true, name: valid.name, deleted: Boolean(deleted) };
@@ -435,38 +403,4 @@ export async function listHubSecretStatus(
     ...(plain.has(r.name) && typeof plainOverrides[r.name] === 'string' ? { plainValue: plainOverrides[r.name] } : {}),
   }));
   return callCoreWasm<{ secrets: HubSecretStatus[] }>('hub_secrets_build_status', { env: envProbes, overrides }).secrets;
-}
-
-/**
- * Activity-log event (`admin` category) for a secret set/delete. Details are names/fingerprints only — never values.
- */
-export function buildHubSecretAuditEvent(params: {
-  action: 'set' | 'delete' | 'rejected';
-  name: string;
-  actorUserId: string;
-  fingerprint?: string;
-  error?: string;
-  now?: number;
-}): HubEventInput {
-  const name = String(params.name ?? '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
-  const details: EventDetailMap = sanitizeDetails({
-    name,
-    actor: String(params.actorUserId ?? '').slice(0, 128),
-    ...(params.fingerprint && /^[0-9a-f]{8}$/.test(params.fingerprint) ? { fingerprint: params.fingerprint } : {}),
-    ...(params.error ? { error: String(params.error).slice(0, 64) } : {}),
-  });
-  const summary =
-    params.action === 'set'
-      ? `Hub secret override ${name} set`
-      : params.action === 'delete'
-        ? `Hub secret override ${name} deleted`
-        : `Hub secret change for ${name} rejected`;
-  return {
-    ...(params.now !== undefined ? { ts: params.now } : {}),
-    level: params.action === 'rejected' ? 'warn' : 'info',
-    category: 'admin',
-    event: `hub_secret_${params.action}`,
-    summary,
-    details,
-  };
 }

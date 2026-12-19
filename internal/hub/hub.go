@@ -32,6 +32,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
+	"github.com/bartrumb/edgefetch/v2/internal/botauth/botkeys"
 	"github.com/bartrumb/edgefetch/v2/internal/compat"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -374,36 +375,21 @@ func (s *Server) Close() error {
 }
 
 func (s *Server) resolvedBotJWKs() []botauth.PublicJWK {
-	seen := make(map[string]struct{})
-	out := make([]botauth.PublicJWK, 0, 2)
+	keys := s.cfg.BotPublicJWKs
 	if s.cfg.BotSigner != nil {
-		j := s.cfg.BotSigner.PublicJWK()
-		seen[j.Kid] = struct{}{}
-		out = append(out, j)
+		keys = append([]botauth.PublicJWK{s.cfg.BotSigner.PublicJWK()}, keys...)
 	}
-	for _, j := range s.cfg.BotPublicJWKs {
-		if j.Kid == "" {
-			continue
-		}
-		if _, dup := seen[j.Kid]; dup {
-			continue
-		}
-		seen[j.Kid] = struct{}{}
-		out = append(out, j)
-	}
-	return out
+	return botkeys.Distinct(keys)
 }
 
 func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Request) {
 	keys := s.resolvedBotJWKs()
 	if r.URL.Path == "/.well-known/http-message-signatures-directory" {
-		body, _ := json.MarshalIndent(botauth.DirectoryDocument{Keys: keys}, "", "  ")
+		body := botkeys.Directory{Keys: keys}.JSON()
 		w.Header().Set("Content-Type", "application/http-message-signatures-directory+json; charset=utf-8")
+		w.Header().Set("Cache-Control", botkeys.CacheControl(s.cfg.BotSigner != nil))
 		if s.cfg.BotSigner != nil {
-			w.Header().Set("Cache-Control", "public, max-age=240")
 			_ = s.cfg.BotSigner.SignDirectoryResponse(w.Header(), r, body, time.Now())
-		} else {
-			w.Header().Set("Cache-Control", "public, max-age=3600")
 		}
 		w.WriteHeader(http.StatusOK)
 		if r.Method != http.MethodHead {

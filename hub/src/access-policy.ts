@@ -77,17 +77,11 @@ export interface AccessCallerContext {
   role: UserRole | string;
 }
 
-export interface AccessDecision {
+export interface RouteDecision {
   allowed: boolean;
-  reason:
-    | 'owner_bypass'
-    | 'default_allow'
-    | 'default_deny'
-    | 'policy_allow'
-    | 'policy_deny'
-    | 'server_owner'
-    | 'invalid_resource';
-  matchedRule?: { subject: string; resource: string; effect: AccessEffect };
+  reason: string;
+  /** The `/v1` path that the rules are about, or '' if they are not about this one. */
+  path: string;
 }
 
 export type AccessPolicyFailure = { ok: false; status: number; error: string; message: string };
@@ -200,35 +194,16 @@ export async function loadAccessPolicySnapshot(opts: AccessPolicyOptions): Promi
   return snap;
 }
 
-function callerOf(ctx: AccessCallerContext | null | undefined): { userId: string; role: string } {
-  return { userId: typeof ctx?.userId === 'string' ? ctx.userId : '', role: typeof ctx?.role === 'string' ? ctx.role : '' };
-}
-
-/** Fast path: no rules at all means tool/route access is today's default-allow. */
-function noRules(snap: PolicySnapshot): boolean {
-  return snap.rules.length === 0;
-}
-
-/** `path` is the request pathname (query/fragment and trailing slashes are normalized in Go). Non-/v1 paths are out of scope and allowed. */
+/** May the caller send a request to this path? Go knows which paths the rules are about, and how to spell them. */
 export async function evaluateRouteAccess(
-  ctx: AccessCallerContext | null | undefined,
+  caller: AccessCallerContext,
   path: string,
   opts: AccessPolicyOptions,
-): Promise<AccessDecision> {
-  const rawPath = String(path ?? '');
-  if (rawPath !== '/v1' && !rawPath.startsWith('/v1/')) return { allowed: true, reason: 'default_allow' };
-  if (callerOf(ctx).role === 'owner') return { allowed: true, reason: 'owner_bypass' };
-  const snap = await loadAccessPolicySnapshot(opts);
-  if (noRules(snap)) return { allowed: true, reason: 'default_allow' };
-  const norm = callCoreWasm<{ ok: boolean; path: string }>('access_policy_normalize_route', { path: rawPath });
-  // With rules in force, a /v1 path Go can't canonicalize (dot segments, "//", odd bytes) is refused rather than
-  // risk a rule bypass via an unnormalized spelling.
-  if (!norm.ok) return { allowed: false, reason: 'invalid_resource' };
-  return callCoreWasm<AccessDecision>('access_policy_evaluate', {
-    rules: snap.rules,
-    caller: callerOf(ctx),
-    resource: `route:${norm.path}`,
-  });
+): Promise<RouteDecision> {
+  if (caller.role === 'owner') return { allowed: true, reason: 'owner_bypass', path };
+  const { rules } = await loadAccessPolicySnapshot(opts);
+  if (rules.length === 0) return { allowed: true, reason: 'default_allow', path };
+  return callCoreWasm<RouteDecision>('access_policy_route', { rules, caller, path });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -296,8 +271,7 @@ export async function putMcpServerShare(params: {
   const norm = checkShare({ ownerUserId, slug, subject });
   if (!norm.ok) return norm;
   if (params.vaultStore) {
-    const row = await params.vaultStore.getServer(norm.share.ownerUserId, norm.share.slug);
-    if (!row || row.slug.toLowerCase() !== norm.share.slug) {
+    if (!(await sharedServer(params.vaultStore, norm.share.ownerUserId, norm.share.slug))) {
       return { ok: false, status: 404, error: 'mcp_server_not_connected', message: 'The owner has no connected MCP server with that slug.' };
     }
   }
@@ -336,6 +310,12 @@ export interface SharedMcpServerSummary {
   tools: CachedMcpToolSchema[];
 }
 
+/** The server that a share is about. Null if its owner deleted it. */
+async function sharedServer(vaultStore: McpVaultStore, ownerUserId: string, slug: string): Promise<StoredMcpServerRow | null> {
+  const row = await vaultStore.getServer(ownerUserId, slug);
+  return row?.slug.toLowerCase() === slug && row.userId === ownerUserId ? row : null;
+}
+
 async function listAllowedShareRefs(
   userId: string,
   opts: AccessPolicyOptions,
@@ -356,8 +336,8 @@ export async function listSharedServersFor(
 ): Promise<SharedMcpServerSummary[]> {
   const out: SharedMcpServerSummary[] = [];
   for (const ref of await listAllowedShareRefs(userId, opts)) {
-    const row = await opts.vaultStore.getServer(ref.ownerUserId, ref.slug);
-    if (!row || row.slug.toLowerCase() !== ref.slug || row.userId !== ref.ownerUserId) continue;
+    const row = await sharedServer(opts.vaultStore, ref.ownerUserId, ref.slug);
+    if (!row) continue;
     const tools = filterSafeCachedMcpTools(row.cachedTools);
     out.push({ ref: ref.ref, ownerUserId: ref.ownerUserId, slug: row.slug, name: row.name, enabled: row.enabled, toolCount: tools.length, tools });
   }
@@ -379,8 +359,8 @@ export async function listCallableServersForCaller(
   for (const r of own) refBySlug.set(r.slug.toLowerCase(), r.slug);
   for (const ref of await listAllowedShareRefs(userId, opts)) {
     if (refBySlug.has(ref.slug)) continue;
-    const row = await opts.vaultStore.getServer(ref.ownerUserId, ref.slug);
-    if (!row || row.slug.toLowerCase() !== ref.slug || row.userId !== ref.ownerUserId) continue;
+    const row = await sharedServer(opts.vaultStore, ref.ownerUserId, ref.slug);
+    if (!row) continue;
     rows.push(row);
     refBySlug.set(ref.slug, ref.ref);
   }
@@ -418,8 +398,8 @@ export async function resolveMcpServerForCaller(
   if (!res.ok || !res.ownerUserId || !res.slug) {
     return { ok: false, status: res.status ?? 404, error: res.error ?? notFound.error, message: res.message ?? notFound.message };
   }
-  const row = await params.vaultStore.getServer(res.ownerUserId, res.slug);
-  if (!row || row.slug.toLowerCase() !== res.slug || row.userId !== res.ownerUserId) return notFound;
+  const row = await sharedServer(params.vaultStore, res.ownerUserId, res.slug);
+  if (!row) return notFound;
   return { ok: true, ownerUserId: res.ownerUserId, server: row, shared: true };
 }
 

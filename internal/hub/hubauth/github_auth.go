@@ -257,11 +257,6 @@ func (m *Manager) HandleGitHubStart(w http.ResponseWriter, r *http.Request, orig
 	http.Redirect(w, r, u.String(), http.StatusFound)
 }
 
-// failedSignIn is a refusal that counts towards the limit of failed attempts from one address.
-func failedSignIn(status int, outcome, title, message string) *hubrules.SignInRefusal {
-	return &hubrules.SignInRefusal{Status: status, Outcome: outcome, Title: title, Message: message}
-}
-
 // HandleGitHubCallback completes GET /admin/auth/github/callback.
 func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, origin string) {
 	origin = strings.TrimRight(strings.TrimSpace(origin), "/")
@@ -282,13 +277,12 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 		writeHTML(w, isHTTPS, refusal.Status, hubpages.SignInError(hubpages.SignInErrorParams{ServiceName: m.cfg.ServiceName, Title: refusal.Title, Message: refusal.Message}))
 	}
 	if m.cfg.signInSettings().OwnerIDMissing() {
-		refuse(failedSignIn(http.StatusServiceUnavailable, "owner_id_required", "Owner ID Configuration Required", hubrules.OwnerIDMessage+" (owner_id_required)."))
+		refuse(hubrules.CallbackRefused("owner_id_required", 0))
 		return
 	}
 	if retry := m.attemptsLocked(attempts, now, hubrules.MaxFailedCallbacks); retry > 0 {
 		w.Header().Set("Retry-After", fmt.Sprint(retry))
-		refuse(failedSignIn(http.StatusTooManyRequests, "rate_limited", "Too Many Sign-In Attempts",
-			"Too many failed GitHub callback attempts from this IP. Please wait a few minutes and try again."))
+		refuse(hubrules.CallbackRefused("rate_limited", retry))
 		return
 	}
 	st, refusal := m.checkGitHubState(r, hostCookie(r, CookieGHStateDev, isHTTPS), now)
@@ -297,8 +291,7 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 		var err error
 		accessToken, err = m.exchangeGitHubCode(r, strings.TrimSpace(r.URL.Query().Get("code")), st.CodeVerifier, origin+"/admin/auth/github/callback")
 		if err != nil {
-			refusal = failedSignIn(http.StatusUnauthorized, "token_exchange_failed", "GitHub Token Exchange Failed",
-				"Could not exchange GitHub authorization code for an access token.")
+			refusal = hubrules.CallbackRefused("token_exchange_failed", 0)
 		}
 	}
 	if refusal != nil {
@@ -314,9 +307,10 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 	m.clearFailedLogin(attempts)
 	jwtTok, _, _, err := MintGitHubSessionJWT(m.signingSecret, user, now, adminSessionTTL)
 	if err != nil {
-		refuse(failedSignIn(http.StatusInternalServerError, "session_error", "Session Error", "Could not mint session token."))
+		refuse(&hubrules.SignInRefusal{Status: http.StatusInternalServerError, Outcome: "session_error", Title: "Session Error", Message: "Could not mint session token."})
 		return
 	}
+	m.audit("github_login_ok", map[string]any{"userId": user.UserID, "githubLogin": user.GitHubLogin, "role": user.Role})
 	http.SetCookie(w, &http.Cookie{Name: stateCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode})
 	for _, name := range []string{userCookie, adminCookie} {
 		http.SetCookie(w, &http.Cookie{
@@ -332,27 +326,23 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 func (m *Manager) checkGitHubState(r *http.Request, cookie string, now time.Time) (sealedGHState, *hubrules.SignInRefusal) {
 	var st sealedGHState
 	if cookie == "" {
-		return st, failedSignIn(http.StatusBadRequest, "missing_state_cookie", "Sign-In Session Expired",
-			"Missing or expired OAuth state cookie. Please start sign-in again.")
+		return st, hubrules.CallbackRefused("missing_state_cookie", 0)
 	}
 	payload, signature, _ := strings.Cut(cookie, ".")
 	decoded, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil || !constantTimeEqual(signature, hmacB64URL("gh-oauth-state:"+m.signingSecret, payload)) ||
 		json.Unmarshal(decoded, &st) != nil || st.Exp <= now.UnixMilli() {
-		return st, failedSignIn(http.StatusBadRequest, "invalid_state_cookie", "Invalid Sign-In State",
-			"OAuth state verification failed or expired. Please try again.")
+		return st, hubrules.CallbackRefused("invalid_state_cookie", 0)
 	}
 	query := r.URL.Query()
 	if !constantTimeEqual(query.Get("state"), st.State) || strings.TrimSpace(query.Get("code")) == "" {
-		return st, failedSignIn(http.StatusBadRequest, "state_mismatch", "Invalid OAuth Callback",
-			"State parameter mismatch or malformed callback parameters.")
+		return st, hubrules.CallbackRefused("state_mismatch", 0)
 	}
 	used := "gh_state:" + sha256B64URL(st.State+":"+st.Nonce)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.st.RevokedSessions[used] > now.UnixMilli() {
-		return st, failedSignIn(http.StatusBadRequest, "replayed_state_cookie", "Sign-In State Already Used",
-			"This OAuth sign-in state has already been consumed. Please start sign-in again.")
+		return st, hubrules.CallbackRefused("replayed_state_cookie", 0)
 	}
 	m.st.RevokedSessions[used] = now.Add(ghStateTTL + time.Minute).UnixMilli()
 	return st, nil
@@ -419,8 +409,9 @@ func (m *Manager) signInWithGitHub(ctx context.Context, accessToken string, now 
 			check = settings.CheckSignIn(profile, m.storedUsers(), true)
 		}
 	}
-	if check.Refusal != nil {
-		return GitHubUser{}, check.Refusal
+	if refusal = check.Refusal; refusal != nil {
+		m.recordEvent(*refusal.Log)
+		return GitHubUser{}, refusal
 	}
 
 	m.mu.Lock()

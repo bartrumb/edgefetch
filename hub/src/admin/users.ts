@@ -3,7 +3,7 @@ import { mirrorUserToD1, settingsForRules } from '../github-auth';
 import type { HubUserRecord, UserRole } from '../oauth';
 import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { type AdminAuditSpan, type AdminRefusal, adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
+import { type AdminAuditSpan, type AdminRefusal, adminJson, done, readAdminJsonObject, refuseAdmin } from './http';
 
 interface UserChange {
   userId: string;
@@ -70,18 +70,14 @@ async function setRole(c: AdminSessionContext, span: AdminAuditSpan, change: Use
   return adminJson({ ok: updated, userId, role }, status);
 }
 
-export async function handleUserChange(c: AdminSessionContext): Promise<Response | null> {
-  if (c.op.name !== 'user_role' && c.op.name !== 'user_delete') return null;
-  return withAdminAuditSpan(c.op.name, async (span) => {
-    const read = await readUserChange(c);
-    if ('refusal' in read) return refuseAdmin(span, read.refusal);
-    const { change, user } = read;
-    span.setAttribute('admin.target_user_id', change.userId);
-    if (!change.delete && !change.disable) return setRole(c, span, change, user);
-    const failed = await disableUser(c, change, user);
-    if (failed) return refuseAdmin(span, failed.refusal);
-    const outcome = change.delete ? 'deleted' : 'disabled';
-    span.setAttributes({ 'admin.outcome': outcome, 'http.response.status_code': 200 });
-    return adminJson({ ok: true, [outcome]: true, userId: change.userId }, 200);
-  });
+export async function changeUser(c: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {
+  const read = await readUserChange(c);
+  if ('refusal' in read) return refuseAdmin(span, read.refusal);
+  const { change, user } = read;
+  span.setAttribute('admin.target_user_id', change.userId);
+  if (!change.delete && !change.disable) return setRole(c, span, change, user);
+  const failed = await disableUser(c, change, user);
+  if (failed) return refuseAdmin(span, failed.refusal);
+  const outcome = change.delete ? 'deleted' : 'disabled';
+  return done(span, { ok: true, [outcome]: true, userId: change.userId }, outcome);
 }

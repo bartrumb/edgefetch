@@ -82,8 +82,11 @@ func (m *Manager) HandleAdminTelemetry(w http.ResponseWriter, r *http.Request, s
 	}
 	view := m.currentTelemetryViewLocked()
 	m.mu.Unlock()
-	if toggled != nil && m.cfg.Callbacks.OnTelemetryToggle != nil {
-		m.cfg.Callbacks.OnTelemetryToggle(*toggled)
+	if toggled != nil {
+		m.audit("dev_telemetry_updated", map[string]any{"enabled": *toggled})
+		if m.cfg.Callbacks.OnTelemetryToggle != nil {
+			m.cfg.Callbacks.OnTelemetryToggle(*toggled)
+		}
 	}
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "telemetry": view, "devTelemetry": view})
 }

@@ -73,6 +73,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- A Firecrawl-style crawl on the Cloudflare hub may ignore robots.txt on the sites that the owner listed in the dashboard, like any other crawl.
 - On the Cloudflare hub, the sign-in link of a connector keeps the older SSE transport. Signing in to a connector at another address drops the tools of the old one, and the server counts as checked only once its tools were listed.
 - When the Cloudflare hub cannot read the robots setting, it no longer uses an older copy of it. Only the hosts from the hub's configuration count then.
 - Testing a connector on a Cloudflare hub without a vault key gives 503 `vault_master_key_unconfigured`, not 500. Connecting one is refused before the server is contacted.

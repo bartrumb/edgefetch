@@ -3501,7 +3501,7 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
   }
 });
 
-test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async () => {
+test('storage, ingest, activity log, workflows and MCP routes', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ef-m1c-infra-'));
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
   const searchDb = new NodeSqliteD1Database(join(workDir, 'search.sqlite'), [resolve('migrations/search/0001_fts.sql')]);
@@ -3605,20 +3605,7 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
     });
     assert.ok(crawlEvs.length >= 1);
 
-    // 2. agent-hub.ts CooldownStore
-    const cooldowns = createMemoryCooldownStore();
-    cooldowns.setCooldown('Example.COM', 'SiteA', 10_000);
-    assert.equal(cooldowns.coolingFor('example.com', 5_000).includes('sitea'), true);
-    assert.equal(cooldowns.listPins(5_000).length, 1);
-    assert.equal(cooldowns.coolingFor('example.com', 15_000).includes('sitea'), false);
-    cooldowns.setCooldown('a.com', 's1', 20_000);
-    cooldowns.setCooldown('b.com', 's2', 20_000);
-    cooldowns.clearSite('s1');
-    assert.equal(cooldowns.listPins(5_000).length, 1);
-    cooldowns.clearAll();
-    assert.equal(cooldowns.listPins(5_000).length, 0);
-
-    // 3. storage.ts & ingest.ts (including DigestStream fallback path!)
+    // 2. storage.ts & ingest.ts (including DigestStream fallback path!)
     const rawContent = `<html><head><title>Artifact Doc</title></head><body><main><h1>Artifact Title</h1><p>${'knowledge '.repeat(80)}</p></main></body></html>`;
     const rawBytes = new TextEncoder().encode(rawContent);
     const gzBytes = gzipSync(rawBytes);

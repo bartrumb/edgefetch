@@ -869,7 +869,7 @@ test('framework detection, contained adapters and the browser sandbox', async ()
     version: '2.6.0',
     browserVersion: 'Chromium/136.0.7103.92',
     browserSandbox: 'on',
-    capabilities: 'artifacts-v1,browser-v1',
+    capabilities: ['artifacts-v1', 'browser-v1'],
   });
   assert.equal(engine.listAgents().agents[0]?.browserVersion, 'Chromium/136.0.7103.92');
   assert.equal(engine.listAgents().agents[0]?.browserSandbox, 'on');

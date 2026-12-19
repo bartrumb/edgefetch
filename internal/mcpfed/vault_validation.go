@@ -347,11 +347,6 @@ func EvaluateMCPToolPermission(
 	return EvaluateVendorToolPolicy(cleanSlug, remoteOrigin, tool, allowedSet, writeConsent)
 }
 
-// IsCachedMCPToolPermitted enforces catalog/virtual/custom readOnlyHint/destructiveHint gating unless explicitly allowlisted as "<slug>/<tool>".
-func IsCachedMCPToolPermitted(serverSlug string, tool CachedMCPToolSchema, allowedSet map[string]bool) bool {
-	return EvaluateMCPToolPermission(serverSlug, "", tool, allowedSet, len(allowedSet) > 0).Permitted
-}
-
 // ResolveCallerUserID resolves the isolated tenant user_id.
 func ResolveCallerUserID(userID, principal string) string {
 	trimmedUID := strings.TrimSpace(userID)

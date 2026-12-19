@@ -322,7 +322,6 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 		t.Fatal("expected official linear MCP not to be blocked by IsCommunityDirectoryMcpBlocked")
 	}
 
-	// EvaluateMCPToolPermission & IsCachedMCPToolPermitted combined coverage
 	stripeWrite := EvaluateMCPToolPermission(
 		"stripe",
 		"https://mcp.stripe.com",
@@ -333,8 +332,8 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 	if stripeWrite.Permitted || !stripeWrite.ReadOnlyOnlyBlocked || stripeWrite.ErrorCode != "mcp_tool_not_permitted" {
 		t.Fatalf("expected stripe write to be unconditionally blocked, got %+v", stripeWrite)
 	}
-	if IsCachedMCPToolPermitted("stripe", CachedMCPToolSchema{Name: "create_refund", ReadOnlyHint: boolPtr(true)}, map[string]bool{"stripe/create_refund": true}) {
-		t.Fatal("IsCachedMCPToolPermitted must block stripe write tools even with readOnlyHint=true and allowlist")
+	if EvaluateMCPToolPermission("stripe", "", CachedMCPToolSchema{Name: "create_refund", ReadOnlyHint: boolPtr(true)}, map[string]bool{"stripe/create_refund": true}, true).Permitted {
+		t.Fatal("a stripe write tool must stay blocked without a known origin too, even with readOnlyHint=true and the allowlist")
 	}
 	stravaRO := EvaluateMCPToolPermission("strava", "https://www.strava.com/mcp", CachedMCPToolSchema{Name: "list_activities", ReadOnlyHint: boolPtr(true)}, nil, false)
 	if !stravaRO.Permitted {
@@ -348,9 +347,8 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 	if linkedinRefused.Permitted || linkedinRefused.ErrorCode != "closed_api_refusal" {
 		t.Fatalf("expected linkedin closed_api_refusal, got %+v", linkedinRefused)
 	}
-	linearFED5 := IsCachedMCPToolPermitted("linear", CachedMCPToolSchema{Name: "list_my_issues", ReadOnlyHint: boolPtr(true)}, nil)
-	if !linearFED5 {
-		t.Fatal("expected MCP-FED-5 linear/list_my_issues to remain permitted")
+	if !EvaluateMCPToolPermission("linear", "", CachedMCPToolSchema{Name: "list_my_issues", ReadOnlyHint: boolPtr(true)}, nil, false).Permitted {
+		t.Fatal("expected linear/list_my_issues to be permitted")
 	}
 }
 

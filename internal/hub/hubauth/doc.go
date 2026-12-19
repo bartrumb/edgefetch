@@ -28,6 +28,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/release"
 )
 
 const (
@@ -114,13 +115,13 @@ type GitHubConfig struct {
 
 // AdminHubState carries live fleet/affinity/event state into GET /admin/api/state.
 type AdminHubState struct {
-	Connected         int                 `json:"connected"`
-	DistinctPublicIPs int                 `json:"distinctPublicIps"`
-	Agents            []FleetAgentVersion `json:"-"`
-	AgentsRaw         any                 `json:"agents"`
-	Affinities        any                 `json:"affinities"`
-	TrackerList       any                 `json:"trackerList,omitempty"`
-	Events            any                 `json:"events"`
+	Connected         int            `json:"connected"`
+	DistinctPublicIPs int            `json:"distinctPublicIps"`
+	Agents            []release.Node `json:"-"`
+	AgentsRaw         any            `json:"agents"`
+	Affinities        any            `json:"affinities"`
+	TrackerList       any            `json:"trackerList,omitempty"`
+	Events            any            `json:"events"`
 }
 
 // AdminFetchRequest represents an interactive fetch triggered from /admin.
@@ -144,7 +145,11 @@ type Callbacks struct {
 	RefreshTrackerList func(ctx context.Context) (updated bool, status any, err error)
 	OnTelemetryToggle  func(enabled bool)
 	GetRobotsBypass    func(ctx context.Context) (mcpfed.RobotsBypassView, error)
-	SetRobotsBypass    func(ctx context.Context, hosts []string, actorUserID string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error)
+	// SearchMcpRegistry looks for servers in the public MCP directories.
+	SearchMcpRegistry func(ctx context.Context, query string, remoteOnly bool, limit int) (out map[string]any, status int)
+	// TestConnector lists the tools of the caller's connector with this ID, or those of unsaved when it is set.
+	TestConnector   func(ctx context.Context, caller Principal, id string, unsaved *ConnectedMcpServer) (out map[string]any, status int)
+	SetRobotsBypass func(ctx context.Context, hosts []string, actorUserID string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error)
 }
 
 // Config configures a hubauth Manager.
@@ -254,10 +259,10 @@ type Manager struct {
 	stateFilePath, signingSecret, vaultKey string
 	httpClient                             *http.Client
 
-	mu          sync.Mutex
-	st          persistedState
-	loginFails  map[string]loginBucket
-	updateCache *cachedReleaseStatus
+	mu            sync.Mutex
+	st            persistedState
+	loginFails    map[string]loginBucket
+	latestRelease *release.Latest
 }
 
 func ensureStateMaps(st *persistedState) {

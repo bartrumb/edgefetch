@@ -1096,11 +1096,13 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
 // Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms.
 // So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
-// request resolves its caller id; the admin state reports whether the vault key is usable), and nothing else may.
+// request resolves its caller id; the dashboard is rendered; the admin state reports whether the vault key is usable and
+// whether an update is out), and nothing else may.
 const COLD_ISOLATE_ENGINE_CALLS: Record<string, Record<string, number>> = {
   'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1 },
   'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1 },
-  'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1 },
+  'cold GET /admin': { page_dashboard: 1 },
+  'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1, release_check: 1 },
 };
 
 test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list, admin pages, favicons, OAuth metadata and CORS preflights never call the Go engine', async () => {

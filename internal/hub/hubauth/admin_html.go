@@ -5,57 +5,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"html"
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/release"
 )
-
-const (
-	defaultGitHubReleaseURL = "https://api.github.com/repos/bartrumb/edgefetch/releases/latest"
-	releaseSigningSPKIB64   = "MCowBQYDK2VwAyEAv8+ZT9d/404KI0pY1PILOVBzsUvTHWaL0aLghciWy90="
-)
-
-var reSemverTag = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9A-Za-z._-]+))?$`)
-
-// FleetAgentVersion describes a connected worker node version for CheckHubUpdateStatus.
-type FleetAgentVersion struct {
-	SiteID  string `json:"siteId"`
-	Version string `json:"version,omitempty"`
-}
-
-// UpdateStatus summarizes Hub and worker fleet release status for /admin.
-type UpdateStatus struct {
-	Enabled            bool                `json:"enabled"`
-	PillStatus         string              `json:"pillStatus"`
-	PillLabel          string              `json:"pillLabel"`
-	CurrentVersion     string              `json:"currentVersion"`
-	LatestVersion      string              `json:"latestVersion,omitempty"`
-	LatestTag          string              `json:"latestTag,omitempty"`
-	ReleaseURL         string              `json:"releaseUrl,omitempty"`
-	HubUpdateAvailable bool                `json:"hubUpdateAvailable"`
-	OutdatedAgents     []FleetAgentVersion `json:"outdatedAgents"`
-	CheckedAt          int64               `json:"checkedAt,omitempty"`
-	SigningKeySPKIB64  string              `json:"signingKeySpkiB64"`
-}
-
-type cachedReleaseStatus struct {
-	ok            bool
-	latestTag     string
-	latestVersion string
-	releaseURL    string
-	checkedAt     int64
-	expiresAt     int64
-}
 
 type sealedConsent struct {
 	ClientID      string   `json:"client_id"`
@@ -170,127 +131,52 @@ func (m *Manager) HandleAdminTrackerListRefresh(w http.ResponseWriter, r *http.R
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "updated": updated, "trackerList": trkStatus})
 }
 
-// CheckHubUpdateStatus returns cached GitHub release status (skipping network when
-// EDGEFETCH_DISABLE_UPDATE_CHECK=1 or DO_NOT_TRACK=1).
-func (m *Manager) CheckHubUpdateStatus(ctx context.Context, agents []FleetAgentVersion) UpdateStatus {
-	curVer := strings.TrimPrefix(strings.TrimSpace(m.cfg.HubVersion), "v")
-	if curVer == "" {
-		curVer = "2.9.3"
+// checkForUpdate tells whether the hub or a node is out of date. It asks GitHub at most once an hour, and never when
+// EDGEFETCH_DISABLE_UPDATE_CHECK or DO_NOT_TRACK is set.
+func (m *Manager) checkForUpdate(ctx context.Context, nodes []release.Node) release.Status {
+	in := release.CheckInput{
+		CurrentVersion: m.cfg.HubVersion, Nodes: nodes, Disable: m.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK"),
+		DoNotTrack: m.getenv("DO_NOT_TRACK"), Now: m.cfg.Now().UnixMilli(),
 	}
-	disRaw := strings.ToLower(strings.TrimSpace(m.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")))
-	if m.cfg.DisableUpdateCheck || errorreport.DoNotTrack(m.getenv("DO_NOT_TRACK")) || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
-		return UpdateStatus{
-			Enabled: false, PillStatus: "disabled", PillLabel: "v" + curVer, CurrentVersion: "v" + curVer,
-			OutdatedAgents: []FleetAgentVersion{}, SigningKeySPKIB64: releaseSigningSPKIB64,
-		}
+	if m.cfg.DisableUpdateCheck {
+		in.Disable = "1"
 	}
-	nowMs := m.cfg.Now().UnixMilli()
 	m.mu.Lock()
-	cached := m.updateCache
+	in.Latest = m.latestRelease
 	m.mu.Unlock()
-	if cached == nil || cached.expiresAt <= nowMs {
-		cached = m.fetchLatestRelease(ctx, curVer, nowMs)
+	out := release.Check(in)
+	if out.FetchURL != "" {
+		reply := m.fetchLatestRelease(ctx, cmp.Or(strings.TrimSpace(m.cfg.ReleaseAPIURL), out.FetchURL), out.UserAgent)
+		in.Reply = &reply
+		out = release.Check(in)
 		m.mu.Lock()
-		m.updateCache = cached
+		m.latestRelease = out.Latest
 		m.mu.Unlock()
 	}
-	if !cached.ok {
-		return UpdateStatus{
-			Enabled: true, PillStatus: "unknown", PillLabel: "v" + curVer, CurrentVersion: "v" + curVer,
-			OutdatedAgents: []FleetAgentVersion{}, CheckedAt: cached.checkedAt, SigningKeySPKIB64: releaseSigningSPKIB64,
-		}
-	}
-	hubOutdated := compareSemverSimple(cached.latestVersion, curVer) > 0
-	outdated := make([]FleetAgentVersion, 0)
-	for _, a := range agents {
-		av := strings.TrimPrefix(strings.TrimSpace(a.Version), "v")
-		if av == "" {
-			outdated = append(outdated, FleetAgentVersion{SiteID: a.SiteID, Version: "legacy"})
-		} else if compareSemverSimple(cached.latestVersion, av) > 0 {
-			outdated = append(outdated, FleetAgentVersion{SiteID: a.SiteID, Version: "v" + av})
-		}
-	}
-	pillStatus, pillLabel := "up_to_date", "Up to date (v"+curVer+")"
-	if hubOutdated || len(outdated) > 0 {
-		pillStatus, pillLabel = "update_available", "Update available ("+cached.latestTag+")"
-	}
-	return UpdateStatus{
-		Enabled: true, PillStatus: pillStatus, PillLabel: pillLabel, CurrentVersion: "v" + curVer,
-		LatestVersion: "v" + cached.latestVersion, LatestTag: cached.latestTag, ReleaseURL: cached.releaseURL,
-		HubUpdateAvailable: hubOutdated, OutdatedAgents: outdated, CheckedAt: cached.checkedAt, SigningKeySPKIB64: releaseSigningSPKIB64,
-	}
+	return out.Status
 }
 
-func (m *Manager) fetchLatestRelease(ctx context.Context, curVer string, nowMs int64) *cachedReleaseStatus {
-	apiURL := strings.TrimSpace(m.cfg.ReleaseAPIURL)
-	if apiURL == "" {
-		apiURL = defaultGitHubReleaseURL
-	}
-	failEntry := &cachedReleaseStatus{ok: false, checkedAt: nowMs, expiresAt: nowMs + (5 * time.Minute).Milliseconds()}
-	reqCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+// fetchLatestRelease returns GitHub's reply, or "" when there is none.
+func (m *Manager) fetchLatestRelease(ctx context.Context, apiURL, userAgent string) string {
+	ctx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, apiURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	if err != nil {
-		return failEntry
+		return ""
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "EdgeFetch-Hub/"+curVer)
+	req.Header.Set("User-Agent", userAgent)
 	resp, err := m.httpClient.Do(req)
 	if err != nil {
-		return failEntry
+		return ""
 	}
 	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
-	var rel struct {
-		TagName string `json:"tag_name"`
-		HTMLURL string `json:"html_url"`
-		Draft   bool   `json:"draft"`
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
+	if err != nil || resp.StatusCode != http.StatusOK {
+		return ""
 	}
-	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &rel) != nil || rel.Draft || !reSemverTag.MatchString(strings.TrimSpace(rel.TagName)) {
-		return failEntry
-	}
-	latestVer := strings.TrimPrefix(strings.TrimSpace(rel.TagName), "v")
-	latestTag := "v" + latestVer
-	relURL := "https://github.com/bartrumb/edgefetch/releases/tag/" + url.PathEscape(latestTag)
-	if strings.HasPrefix(rel.HTMLURL, "https://github.com/bartrumb/edgefetch/releases/") {
-		relURL = rel.HTMLURL
-	}
-	return &cachedReleaseStatus{
-		ok: true, latestTag: latestTag, latestVersion: latestVer,
-		releaseURL: relURL, checkedAt: nowMs, expiresAt: nowMs + time.Hour.Milliseconds(),
-	}
+	return string(body)
 }
-
-func compareSemverSimple(a, b string) int {
-	ma, mb := reSemverTag.FindStringSubmatch(strings.TrimSpace(a)), reSemverTag.FindStringSubmatch(strings.TrimSpace(b))
-	if len(ma) < 4 || len(mb) < 4 {
-		return strings.Compare(a, b)
-	}
-	for i := 1; i <= 3; i++ {
-		na, _ := strconv.Atoi(ma[i])
-		nb, _ := strconv.Atoi(mb[i])
-		if na != nb {
-			if na < nb {
-				return -1
-			}
-			return 1
-		}
-	}
-	if ma[4] == mb[4] {
-		return 0
-	}
-	if ma[4] == "" {
-		return 1
-	}
-	if mb[4] == "" {
-		return -1
-	}
-	return strings.Compare(ma[4], mb[4])
-}
-
-// IconLinkTags points every hub HTML page at the hub's own unauthenticated raven icon routes
-// (/favicon.png, /apple-touch-icon.png). Both are same-origin, so the pages' default-src 'self' CSP allows them.
-const IconLinkTags = `<link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">`
 
 func writeHTML(w http.ResponseWriter, isHTTPS bool, status int, body string) {
 	ApplySecurityHeaders(w, isHTTPS)
@@ -299,123 +185,6 @@ func writeHTML(w http.ResponseWriter, isHTTPS bool, status int, body string) {
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(body))
-}
-
-type oauthConsentView struct {
-	ServiceName  string
-	ClientName   string
-	RedirectURI  string
-	Scopes       []string
-	Sealed       string
-	CSRF         string
-	SignedInUser string
-	HasSession   bool
-	GitHubURL    string
-}
-
-func renderOAuthConsentHTML(v oauthConsentView) string {
-	var scopeItems strings.Builder
-	for _, s := range v.Scopes {
-		scopeItems.WriteString("<li><code>" + html.EscapeString(s) + "</code></li>")
-	}
-	ghLink := ""
-	if v.GitHubURL != "" {
-		ghLink = `<p><a href="` + html.EscapeString(v.GitHubURL) + `">Sign in with GitHub</a></p>`
-	}
-	authBlock := `<label for="token">Caller Token</label><input id="token" name="token" type="password" autocomplete="current-password" placeholder="Paste CALLER_TOKEN">`
-	if v.HasSession {
-		authBlock = `<p>Authenticated as <strong>@` + html.EscapeString(v.SignedInUser) + `</strong>.</p>`
-	}
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<title>Authorize MCP Access — ` + html.EscapeString(v.ServiceName) + `</title></head><body><main>` +
-		`<h1>Connect MCP client to ` + html.EscapeString(v.ServiceName) + `?</h1>` +
-		`<p>Client: <code>` + html.EscapeString(v.ClientName) + `</code> &middot; Redirect: <code>` + html.EscapeString(v.RedirectURI) + `</code></p>` +
-		`<ul>` + scopeItems.String() + `</ul>` + ghLink +
-		`<form method="post" action="/oauth/authorize">` +
-		`<input type="hidden" name="sealed" value="` + html.EscapeString(v.Sealed) + `">` +
-		`<input type="hidden" name="csrf" value="` + html.EscapeString(v.CSRF) + `">` +
-		authBlock +
-		`<button type="submit" name="decision" value="approve">Approve MCP Access</button>` +
-		`<button type="submit" name="decision" value="deny" formnovalidate>Deny</button>` +
-		`</form></main></body></html>`
-}
-
-func renderAdminLoginHTML(serviceName, errMsg string, ghEnabled, ownerTokenEnabled bool) string {
-	errBanner, ghBtn, tokForm := "", "", ""
-	if errMsg != "" {
-		errBanner = `<div class="err">` + html.EscapeString(errMsg) + `</div>`
-	}
-	if ghEnabled {
-		ghBtn = `<p><a class="gh-btn" href="/admin/auth/github">Sign in with GitHub</a></p>`
-	}
-	if ownerTokenEnabled {
-		tokForm = `<form method="post" action="/admin/login"><label for="token">Caller Token</label><input id="token" name="token" type="password" required autocomplete="current-password"><button type="submit">Open Control Center</button></form>`
-	}
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<title>` + html.EscapeString(serviceName) + ` — Admin Sign In</title></head><body><main><h1>` + html.EscapeString(serviceName) + `</h1>` + errBanner + ghBtn + tokForm + `</main></body></html>`
-}
-
-func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role string) string {
-	escService, escCSRF := html.EscapeString(serviceName), html.EscapeString(csrf)
-	escViewer := html.EscapeString(viewer + " (" + role + ")")
-	escCmd := html.EscapeString("claude mcp add --transport http " + mcpSlug + " " + origin + "/mcp")
-	csrfJSON, _ := json.Marshal(csrf)
-	isOwner := role == "owner"
-	settingsCard := ""
-	settingsScript := ""
-	if isOwner {
-		settingsCard = `<section class="card" id="robots-bypass-card">` +
-			`<h2><span>Owned-Host <code>robots.txt</code> Bypass (<code>robots_bypass_hosts</code>)</span> ` +
-			`<span class="badge" id="robots-bypass-count">0 effective</span></h2>` +
-			`<div class="warn-banner"><strong>Only for sites you own or have permission to crawl.</strong> EdgeFetch does not check this. A request must still ask to ignore <code>robots.txt</code>, and each time it does is recorded in the answer's trace and in the hub's log. IP addresses, internal hosts and shared-hosting domains such as <code>github.io</code> are refused.</div>` +
-			`<div style="margin-bottom:10px"><div class="muted">Configured via environment / add-on (read-only):</div>` +
-			`<div class="chips" id="robots-bypass-env-chips"><span class="muted">None configured via environment / add-on.</span></div></div>` +
-			`<form id="robots-bypass-form">` +
-			`<label for="robots-bypass-input">Admin Console Owned Hosts (one per line or comma-separated, max 64; subdomains are included, so <code>example.com</code> and <code>*.example.com</code> are the same)</label>` +
-			`<textarea id="robots-bypass-input" rows="4" placeholder="example.com&#10;*.example.org"></textarea>` +
-			`<div style="display:flex;gap:10px;align-items:center;margin-top:8px">` +
-			`<button type="submit" id="robots-bypass-save-btn">Save Bypass Hosts</button>` +
-			`<span id="robots-bypass-status" class="muted" aria-live="polite"></span></div></form></section>`
-		settingsScript = `const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));` +
-			`function loadRobotsBypass(){fetch('/admin/settings/robots-bypass',{credentials:'same-origin',headers:{'accept':'application/json'}})` +
-			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{if(!ok||!d.ok)return;` +
-			`const envH=Array.isArray(d.envHosts)?d.envHosts:[],admH=Array.isArray(d.adminHosts)?d.adminHosts:[],effH=Array.isArray(d.effectiveHosts)?d.effectiveHosts:[];` +
-			`document.getElementById('robots-bypass-count').textContent=effH.length+' effective';` +
-			`document.getElementById('robots-bypass-env-chips').innerHTML=envH.length?envH.map((h)=>'<span class="chip"><code>'+esc(h)+'</code> <span class="muted">Configured via environment / add-on</span></span>').join(' '):'<span class="muted">None configured via environment / add-on.</span>';` +
-			`document.getElementById('robots-bypass-input').value=admH.join('\n');}).catch(()=>{});}` +
-			`loadRobotsBypass();` +
-			`document.getElementById('robots-bypass-form').addEventListener('submit',(ev)=>{ev.preventDefault();` +
-			`const raw=document.getElementById('robots-bypass-input').value||'';` +
-			`const hosts=raw.split(/[\r\n,]+/).map((s)=>s.trim()).filter(Boolean);` +
-			`fetch('/admin/settings/robots-bypass',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':CSRF},body:JSON.stringify({hosts})})` +
-			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{` +
-			`document.getElementById('robots-bypass-status').textContent=ok&&d.ok?('Saved ('+((d.effectiveHosts||[]).length)+' effective host(s)).'):('Error: '+(d.message||d.error||'validation failed'));` +
-			`if(ok&&d.ok)loadRobotsBypass();}).catch(()=>{});});`
-	}
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<meta name="csrf-token" content="` + escCSRF + `"><title>` + escService + ` — Control Center</title>` +
-		`<style>:root{color-scheme:dark}body{font:14px/1.5 system-ui,-apple-system,sans-serif;margin:0;background:#0b1120;color:#e2e8f0}` +
-		`header,nav,main{max-width:960px;margin:0 auto;padding:12px 16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}` +
-		`.tabs{display:flex;gap:8px}.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:16px;margin-bottom:16px}` +
-		`.warn-banner{margin:10px 0;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem}` +
-		`.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.chip,.badge{background:#0f172a;border:1px solid #334155;border-radius:6px;padding:3px 8px;font-size:0.8rem}` +
-		`.muted{color:#94a3b8;font-size:0.85rem}textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font:13px/1.45 monospace}` +
-		`button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid #3b82f6;background:#2563eb;color:#fff;cursor:pointer}` +
-		`pre{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px;overflow:auto}</style></head><body>` +
-		`<header><h1>` + escService + `</h1><span>` + escViewer + `</span>` +
-		`<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="` + escCSRF + `"><button type="submit">Sign Out</button></form></header>` +
-		`<nav aria-label="Control center sections"><div class="tabs" role="tablist">` +
-		`<button type="button" role="tab" id="tab-overview" aria-controls="pane-overview" aria-selected="true" data-pane="overview">Overview</button>` +
-		`<button type="button" role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false" data-pane="settings">Settings</button>` +
-		`</div></nav>` +
-		`<main><div id="pane-overview" role="tabpanel" aria-labelledby="tab-overview"><p><code>` + escCmd + `</code></p><pre id="state-view">Loading /admin/api/state...</pre></div>` +
-		`<div id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>` + settingsCard + `</div></main>` +
-		`<script>const CSRF = ` + string(csrfJSON) + `;` +
-		`document.querySelectorAll('[data-pane]').forEach((b)=>b.addEventListener('click',()=>{const t=b.getAttribute('data-pane');['overview','settings'].forEach((p)=>{document.getElementById('pane-'+p).hidden=(p!==t);document.getElementById('tab-'+p).setAttribute('aria-selected',p===t?'true':'false');});}));` +
-		`fetch('/admin/api/state',{credentials:'same-origin'}).then((r)=>r.json()).then((d)=>{document.getElementById('state-view').textContent=JSON.stringify(d,null,2);}).catch(()=>{});` +
-		settingsScript + `</script>` +
-		`</body></html>`
-}
-
-func renderGitHubErrorHTML(serviceName, title, msg string) string {
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<title>` + html.EscapeString(title) + ` — ` + html.EscapeString(serviceName) + `</title></head><body><main><h1>` + html.EscapeString(title) + `</h1><div class="err">` + html.EscapeString(msg) + `</div><a href="/admin">Back to Sign In</a></main></body></html>`
 }
 
 // ValidateFederatedMcpServerURL validates a 3rd-party HTTPS MCP server URL via internal/mcpfed.

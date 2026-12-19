@@ -66,6 +66,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **The self-hosted hub has the same dashboard as the Cloudflare hub.** It shows your nodes, MCP clients' setup, connectors and
+  the robots.txt bypass list, and leaves out the cards for what that hub does not have. Times that lie ahead are shown in hours
+  up to two days: a key that ends in 24 hours no longer says "24d".
 - **A node can no longer name a private address in the result of a browser action.** The Cloudflare hub checked the final
   address of a page but not the addresses of each action.
 - **Every `/v1` route of the Cloudflare hub refuses a request the same way.** A refusal is

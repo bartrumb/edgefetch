@@ -7,10 +7,6 @@ import { APPLE_TOUCH_ICON_PNG_BASE64, FAVICON_PNG_BASE64 } from './favicon-asset
  */
 const FAVICON_CACHE_CONTROL = 'public, max-age=86400';
 
-/** Same-origin icon `<link>` tags for every hub HTML page (allowed by those pages' `default-src 'self'` CSP). */
-export const ICON_LINK_TAGS =
-  '<link rel="icon" type="image/png" href="/favicon.png">\n  <link rel="apple-touch-icon" href="/apple-touch-icon.png">';
-
 /** Absolute `/favicon.png` URL plus metadata, for the MCP Implementation object's `icons` (MCP 2025-11-25+). */
 export function mcpServerIcons(origin: string): Array<{ src: string; mimeType: string; sizes: string[] }> {
   return [{ src: `${origin.replace(/\/+$/, '')}/favicon.png`, mimeType: 'image/png', sizes: ['32x32'] }];

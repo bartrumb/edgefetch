@@ -104,6 +104,7 @@ type agentSession struct {
 	arch         string
 	version      string
 	publicIP     string
+	goVersion    string
 	capabilities []string
 	connectedAt  time.Time
 	conn         *websocket.Conn
@@ -954,6 +955,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			sess.mu.Lock()
 			sess.version = firstNonEmpty(hello.Version, sess.version)
 			sess.arch = firstNonEmpty(hello.Arch, sess.arch)
+			sess.goVersion = firstNonEmpty(hello.GoVersion, sess.goVersion)
 			if len(hello.Capabilities) > 0 {
 				sess.capabilities = hello.Capabilities
 			}

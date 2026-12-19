@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"io"
 	"net/http"
 	"net/url"
@@ -355,7 +356,7 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 	}
 	failHTML := func(status int, title, msg string) {
 		clearState()
-		writeHTML(w, isHTTPS, status, renderGitHubErrorHTML(m.cfg.ServiceName, title, msg))
+		writeHTML(w, isHTTPS, status, hubpages.SignInError(hubpages.SignInErrorParams{ServiceName: m.cfg.ServiceName, Title: title, Message: msg}))
 	}
 	ownerID, ownerLogin := strings.TrimSpace(m.cfg.GitHub.OwnerID), strings.ToLower(strings.TrimSpace(m.cfg.GitHub.OwnerLogin))
 	if (ownerID != "" && !reGitHubNumericID.MatchString(ownerID)) || (ownerID == "" && ownerLogin != "") {

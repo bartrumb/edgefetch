@@ -1,4 +1,4 @@
-export const OVERVIEW_PANE = `    <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
+    <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
     <div class="kpi-grid">
       <div class="kpi">
         <div class="k-label">Remote Fleet Online</div>
@@ -15,11 +15,13 @@ export const OVERVIEW_PANE = `    <div class="pane" id="pane-overview" role="tab
         <div class="k-val" id="kpi-ttfb">—</div>
         <div class="k-sub" id="kpi-reuse">Click any log row for phase timing</div>
       </div>
+{{if mcp_clients}}
       <div class="kpi">
         <div class="k-label">MCP Clients &amp; Calls</div>
         <div class="k-val" id="kpi-mcp">0 clients</div>
         <div class="k-sub" id="kpi-grants">0 OAuth 2.1 grants</div>
       </div>
+{{end}}
     </div>
 
     <section class="card">
@@ -39,6 +41,7 @@ export const OVERVIEW_PANE = `    <div class="pane" id="pane-overview" role="tab
       <div class="log-box" id="log-box"><div class="log-row muted">Waiting for crawl, MCP, or agent events...</div></div>
     </section>
 
+{{if workers_observability}}
     <section class="card">
       <h2><span>Cloudflare Workers Observability — Single Pane of Glass Filters</span></h2>
       <p class="muted" style="margin:0">Open <strong>Cloudflare Dashboard -&gt; Workers &amp; Pages -&gt; Observability (Traces &amp; Logs)</strong> for long-term retention &amp; OTel waterfall traces:</p>
@@ -51,4 +54,5 @@ export const OVERVIEW_PANE = `    <div class="pane" id="pane-overview" role="tab
         <code class="chip">crawler.outcome = "ok"</code>
       </div>
     </section>
-    </div>`;
+{{end}}
+    </div>

@@ -11,8 +11,7 @@ import (
 )
 
 // TestDSLV2PathValidation checks the path bounds (at most 2 `[*]` fan-outs per path,
-// no `[*][*]`) on every path-ish field. hub/test/adapter-dsl-paths.test.ts runs the same table through
-// the manifest compiler, so the two validators must agree case by case.
+// no `[*][*]`) on every path-ish field.
 func TestDSLV2PathValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "path_validation_cases.json"))
 	if err != nil {

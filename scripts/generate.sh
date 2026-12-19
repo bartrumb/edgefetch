@@ -27,4 +27,4 @@ fi
 
 cd "$(git rev-parse --show-toplevel)"
 
-(cd hub && node scripts/compile-manifests.mjs && node scripts/compile-search-providers.mjs) >/dev/null
+(cd hub && node scripts/compile-adapters.mjs) >/dev/null

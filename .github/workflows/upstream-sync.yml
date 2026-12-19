@@ -154,7 +154,7 @@ jobs:
           (cd .. && go test -count=1 -run '^$' ./internal/extract)
           npm test
           npm run type-check
-          node scripts/compile-manifests.mjs
+          node scripts/compile-adapters.mjs
 
       - name: Deploy Synced Fork Hub to Cloudflare
         if: steps.verify.outputs.should_deploy == 'true'

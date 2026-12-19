@@ -39,7 +39,6 @@ var defaultURLSlugStopSet = func() map[string]bool {
 var urlSlugExtensions = []string{".html", ".htm", ".json", ".xml"}
 
 // ValidateURLSlugTitleStep checks a `urlSlugTitle` step's options and returns "" when valid.
-// Mirrored by validateUrlSlugTitleStepV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateURLSlugTitleStep(st StepSpec) string {
 	if st.Op != "urlSlugTitle" {
 		return ""

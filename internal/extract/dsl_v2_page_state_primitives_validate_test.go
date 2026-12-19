@@ -10,10 +10,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2PageStatePrimitivesValidation runs the shared case table (and the
-// itemBlockTemplate extension) through the Go spec validator. hub/test/adapter-dsl-page-state-primitives.test.ts
-// runs the same table through the manifest compiler, so both validators accept and reject the same specs, and both
-// rejection messages contain `error`.
+// TestDSLV2PageStatePrimitivesValidation runs the case table (and the
+// itemBlockTemplate extension) through the Go spec validator.
 func TestDSLV2PageStatePrimitivesValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "page_state_primitives_validation_cases.json"))
 	if err != nil {

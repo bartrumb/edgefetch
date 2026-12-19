@@ -164,8 +164,7 @@ func ValidRecordType(t string) bool {
 }
 
 // ValidateRecordTypeSpec checks one `recordTypes` entry (depth 0) or one `type: objects` sub-field (depth >= 1) and
-// returns "" or an error message relative to the entry. Mirrored by validateDslV2RecordTypes in
-// hub/scripts/adapter-schema-and-docs.mjs; the shared case table pins that both accept and reject the same specs.
+// returns "" or an error message relative to the entry.
 func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	if !ValidRecordType(ts.Type) {
 		return fmt.Sprintf("type %q must be one of %s", ts.Type, strings.Join(RecordTypes, ", "))

@@ -2,10 +2,7 @@ package extract
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"reflect"
-	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -24,47 +21,18 @@ func jsonTagNames(t reflect.Type) []string {
 	return out
 }
 
-func jsSetEntries(t *testing.T, src []byte, re string) []string {
-	t.Helper()
-	m := regexp.MustCompile(re).FindSubmatch(src)
-	if m == nil {
-		t.Fatalf("pattern %q not found in adapter-schema-and-docs.mjs", re)
-	}
-	var out []string
-	for _, q := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1) {
-		out = append(out, string(q[1]))
-	}
-	sort.Strings(out)
-	return out
-}
-
-// TestDSLV2DefaultsSchemaAndCompilerAgree keeps the JS schema generator's `defaults` key sets in lockstep
-// with dsl.DefaultsSpec and dsl.Spec, and checks that the Go decoder accepts exactly those keys.
-func TestDSLV2DefaultsSchemaAndCompilerAgree(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))
-	if err != nil {
-		t.Fatalf("read schema generator: %v", err)
-	}
-	jsDefaults := jsSetEntries(t, src, `\n  defaults: new Set\(\[([^\]]*)\]\)`)
-	goDefaults := jsonTagNames(reflect.TypeOf(dsl.DefaultsSpec{}))
-	if strings.Join(jsDefaults, ",") != strings.Join(goDefaults, ",") {
-		t.Fatalf("JS defaults keys %v != Go dsl.DefaultsSpec keys %v", jsDefaults, goDefaults)
-	}
-	jsSpec := jsSetEntries(t, src, `\n  spec: new Set\(\[([^\]]*)\]\)`)
-	goSpec := jsonTagNames(reflect.TypeOf(dsl.Spec{}))
-	if strings.Join(jsSpec, ",") != strings.Join(goSpec, ",") {
-		t.Fatalf("JS spec keys %v != Go dsl.Spec keys %v", jsSpec, goSpec)
-	}
-	for _, k := range jsDefaults {
+// TestDSLV2DefaultsDecodesItsKeys checks that the Go decoder accepts exactly the keys of dsl.DefaultsSpec.
+func TestDSLV2DefaultsDecodesItsKeys(t *testing.T) {
+	for _, k := range jsonTagNames(reflect.TypeOf(dsl.DefaultsSpec{})) {
 		raw := `{"defaults":{"` + k + `":{}},"source":{"kind":"json"},"emit":{"titleTemplate":"T"}}`
 		var s dsl.Spec
 		if err := json.Unmarshal([]byte(raw), &s); err != nil {
-			t.Errorf("Go decoder rejects JS-schema defaults key %q: %v", k, err)
+			t.Errorf("Go decoder rejects defaults key %q: %v", k, err)
 		}
 	}
 	var s dsl.Spec
 	if err := json.Unmarshal([]byte(`{"defaults":{"fallback":{}},"source":{"kind":"json"}}`), &s); err == nil {
-		t.Error("Go decoder accepts a defaults key the schema does not")
+		t.Error("Go decoder accepts an unknown defaults key")
 	}
 }
 

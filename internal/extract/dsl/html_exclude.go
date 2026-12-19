@@ -5,8 +5,6 @@ import "strconv"
 // `cssHtmlToMdExclude`: selectors whose matches are dropped from the `cssHtmlToMd` container before the Markdown
 // conversion (readers_html.go innerHTMLExcluding). It lets an adapter keep a broad container such as `main` while
 // leaving out the in-page chrome a site puts inside it: "Jump To" menus, share bars, related-link rails.
-//
-// hub/scripts/adapter-schema-and-docs.mjs mirrors these rules.
 
 const (
 	// MaxCSSHTMLToMdExclude bounds how many exclude selectors one var may list.

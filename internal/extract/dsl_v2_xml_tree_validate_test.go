@@ -10,9 +10,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2XMLTreeValidation runs the shared `source.xml.mode: tree` case table through the Go spec
-// validator. hub/test/adapter-dsl-xml-tree.test.ts runs the same table through the manifest compiler, so
-// the two validators must agree case by case, down to the rejection message (`error`).
+// TestDSLV2XMLTreeValidation runs the `source.xml.mode: tree` case table through the Go spec
+// validator.
 func TestDSLV2XMLTreeValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "xml_tree_validation_cases.json"))
 	if err != nil {

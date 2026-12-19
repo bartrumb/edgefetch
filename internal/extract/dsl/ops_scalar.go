@@ -65,7 +65,6 @@ func compileStepRegex(pattern string, ignoreCase bool) (*regexp.Regexp, error) {
 }
 
 // ValidateScalarStep checks the compile-time bounds of a step. Other ops return nil.
-// It is shared by the Go manifest validator; hub/scripts/adapter-schema-and-docs.mjs mirrors it.
 func ValidateScalarStep(st StepSpec) error {
 	switch st.Op {
 	case "regex":
@@ -177,8 +176,7 @@ func ValidateScalarStep(st StepSpec) error {
 	return nil
 }
 
-// Validation messages, shared with hub/scripts/adapter-schema-and-docs.mjs through
-// testdata/small_primitives_validation_cases.json.
+// Validation messages. testdata/small_primitives_validation_cases.json expects them.
 const (
 	RegexFindAllErrLimit      = "must be 0..4096"
 	RegexFindAllErrMaxMatches = "must be 0..4096"

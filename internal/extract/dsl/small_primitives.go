@@ -7,8 +7,7 @@ package dsl
 //   - `emit.headingTemplate` (emitter.go)
 //   - `sanitizeUntrusted` step (ops_scalar.go evalSanitizeUntrustedStep)
 //
-// hub/scripts/adapter-schema-and-docs.mjs mirrors these rules; testdata/small_primitives_validation_cases.json is
-// the case table both validators run.
+// testdata/small_primitives_validation_cases.json lists valid and refused examples.
 
 const (
 	// CaseInsensitiveErrVar rejects `caseInsensitive` on a var with nothing to look up.

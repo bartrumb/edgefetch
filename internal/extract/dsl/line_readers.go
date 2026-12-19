@@ -777,8 +777,8 @@ func validateLineReaderList(scope string, list []string, max int) string {
 }
 
 // ValidateLineReaderSource checks the options of `source.delimited` and `source.text`. It returns "" when they
-// are valid or unused, else a message relative to the spec. The hub compiler (validateLineReaderSourceV2) returns
-// the same messages from the shared case table testdata/line_readers_validation_cases.json.
+// are valid or unused, else a message relative to the spec.
+// testdata/line_readers_validation_cases.json lists examples.
 func ValidateLineReaderSource(src SourceSpec) string {
 	if dl := src.Delimited; dl != nil {
 		switch dl.Sep {
@@ -958,7 +958,7 @@ func ValidateLineReaderSource(src SourceSpec) string {
 const MaxSectionRecordLimit = 500
 
 // ValidateSectionRecordLimit checks the section `recordLimit` and returns an empty message when it is valid
-// or unset. The hub mirror is validateSectionRecordLimitV2 in hub/scripts/adapter-schema-and-docs.mjs.
+// or unset.
 func ValidateSectionRecordLimit(sec SectionSpec) string {
 	if sec.RecordLimit == 0 {
 		return ""

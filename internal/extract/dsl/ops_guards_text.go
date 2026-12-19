@@ -166,8 +166,7 @@ func checkNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound
 	return false
 }
 
-// ValidateAllowMountShell holds the compile-time rule of `guard.allowMountShell` (mirrored by allowMountShellReason in
-// hub/scripts/adapter-schema-and-docs.mjs). It returns "" when the guard is valid.
+// ValidateAllowMountShell holds the compile-time rule of `guard.allowMountShell`. It returns "" when the guard is valid.
 func ValidateAllowMountShell(g *GuardSpec) string {
 	if g != nil && g.AllowMountShell && (!g.RejectNegativeShell || len(g.RequireVars) == 0) {
 		return "guard.allowMountShell needs rejectNegativeShell and requireVars"
@@ -175,8 +174,7 @@ func ValidateAllowMountShell(g *GuardSpec) string {
 	return ""
 }
 
-// ValidateReplaceLinks holds the compile-time rule of `emit.replaceLinks` (mirrored by replaceLinksReason in
-// hub/scripts/adapter-schema-and-docs.mjs). It returns "" when the spec is valid.
+// ValidateReplaceLinks holds the compile-time rule of `emit.replaceLinks`. It returns "" when the spec is valid.
 func ValidateReplaceLinks(spec Spec) string {
 	if spec.Emit.ReplaceLinks && spec.Source.Kind != "" && spec.Source.Kind != "html" && spec.Source.Kind != "hydration" {
 		return "emit.replaceLinks needs source.kind html or hydration"

@@ -4,18 +4,15 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2VersionOrderValidation runs the shared case table (`sort` keys incl.
+// TestDSLV2VersionOrderValidation runs the case table (`sort` keys incl.
 // `type: version`, collection `scalarRows`, the `prerelease` condition op and `pagination.totalOnly`) through
-// the Go spec validator. hub/test/adapter-dsl-version-order.test.ts runs the same table through the manifest
-// compiler, so the two validators must agree case by case, down to the rejection message (`error`).
+// the Go spec validator.
 func TestDSLV2VersionOrderValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "version_validation_cases.json"))
 	if err != nil {
@@ -56,36 +53,13 @@ func TestDSLV2VersionOrderValidation(t *testing.T) {
 	}
 }
 
-// TestDSLV2VersionOrderSchemaAndCompilerAgree pins the JS sort types and bounds to the Go ones.
-func TestDSLV2VersionOrderSchemaAndCompilerAgree(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))
-	if err != nil {
-		t.Fatalf("read schema generator: %v", err)
-	}
-	types := scalarJSSetEntries(t, src, `export const DSL_V2_SORT_TYPES = new Set\(\[([^\]]*)\]\)`)
-	for _, ty := range types {
-		if ty == "" || !dsl.ValidSortType(ty) {
-			t.Errorf("JS sort type %q rejected by Go", ty)
-		}
-	}
+func TestDSLV2SortTypeNames(t *testing.T) {
 	for _, ty := range []string{"str", "num", "date", "bool", "version", "semverCore"} {
-		if !containsStr(types, ty) {
-			t.Errorf("Go sort type %q missing from JS", ty)
+		if !dsl.ValidSortType(ty) {
+			t.Errorf("Go rejects sort type %q", ty)
 		}
 	}
 	if dsl.ValidSortType("semver") {
-		t.Error("Go accepts a sort type outside the JS enum")
-	}
-	for name, want := range map[string]int{
-		"maxVersionBytes":        dsl.MaxVersionBytes,
-		"maxVersionSegments":     dsl.MaxVersionSegments,
-		"maxVersionSegmentBytes": dsl.MaxVersionSegmentBytes,
-		"maxVersionTagParts":     dsl.MaxVersionTagParts,
-		"maxSortKeys":            dsl.MaxSortKeys,
-	} {
-		m := regexp.MustCompile(`\b` + name + `: (\d+),`).FindSubmatch(src)
-		if m == nil || string(m[1]) != strconv.Itoa(want) {
-			t.Errorf("DSL_V2_VERSION_LIMITS.%s in JS = %q, Go = %d", name, m, want)
-		}
+		t.Error("Go accepts an unknown sort type")
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2PrimitiveValidationCases runs the case tables that the hub's schema tests share.
+// TestDSLV2PrimitiveValidationCases runs the numbered case tables.
 func TestDSLV2PrimitiveValidationCases(t *testing.T) {
 	for _, table := range []struct {
 		file     string

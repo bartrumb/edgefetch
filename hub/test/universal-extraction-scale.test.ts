@@ -16,7 +16,6 @@ import {
   isPublicGlobalIp,
   validateProposeTargetUrl,
 } from '../scripts/propose-manifest.mjs';
-import { validateManifest } from '../scripts/compile-manifests.mjs';
 import { createMemoryOAuthStore } from './support/stores.ts';
 
 /** The internet for a node, as a function that answers one address at a time. */
@@ -143,7 +142,7 @@ test('universal extraction: unsafe input of every kind found by a security audit
     },
   });
 
-  // YAML comment newline injection & scalar selector rejection in `compile-manifests.mjs`
+  // Page text cannot break out of the YAML comments of a proposed adapter.
   const commentBreakoutProposal = analyzeHtmlForManifestProposal({
     urlStr: 'https://news.example.com/articles/1',
     slugOverride: 'news-example',
@@ -154,54 +153,6 @@ test('universal extraction: unsafe input of every kind found by a security audit
   });
   assert.ok(!commentBreakoutProposal.yaml.includes('evil.example'), 'Malicious @type newline must never break out of YAML comments');
   assert.ok(!commentBreakoutProposal.yaml.includes('injected_key'), 'Malicious link[type] newline must be rejected');
-
-  assert.throws(
-    () =>
-      validateManifest(
-        {
-          id: 'bad-scalar-manifest',
-          name: 'Bad Scalar',
-          category: 'developer',
-          description: 'Invalid scalar cssText manifest.',
-          domains: ['bad.example.com'],
-          exampleUrls: ['https://bad.example.com/post'],
-          htmlRoutes: [
-            {
-              id: 'bad',
-              match: { minSegments: 1 },
-              mode: 'dom',
-              vars: { title: { cssText: 'h1' } },
-              titleTemplate: '{title}',
-            },
-          ],
-        },
-        'bad.yaml',
-      ),
-    /cssText: must be string\[\]/,
-  );
-
-  // htmlRoutes[].sections decode in Go as {heading, textVar} only (unknown fields disallowed): any other key must be
-  // refused at compile time, or one manifest would stop Go and the WASM engine from loading compiled.json at all.
-  const sectionManifest = (section: Record<string, unknown>) => ({
-    id: 'section-keys',
-    name: 'Section Keys',
-    category: 'developer',
-    description: 'htmlRoute section key check.',
-    domains: ['sections.example.com'],
-    exampleUrls: ['https://sections.example.com/post'],
-    htmlRoutes: [
-      {
-        id: 'doc',
-        match: { minSegments: 1 },
-        mode: 'dom',
-        vars: { title: { cssText: ['h1'] }, body: { cssText: ['main'] } },
-        titleTemplate: '{title}',
-        sections: [section],
-      },
-    ],
-  });
-  assert.throws(() => validateManifest(sectionManifest({ heading: 'Body', textVar: 'body', whenVar: 'body' }), 's.yaml'), /unknown key|not allowed|whenVar/);
-  validateManifest(sectionManifest({ heading: 'Body', textVar: 'body' }), 's-ok.yaml');
 
   // [MEDIUM-3] Special-purpose IPv6 ranges & RFC 9309 `$`-anchor / percent-encoding / blank-line group handling
   assert.equal(isPublicGlobalIp('2606:4700:4700::1111'), true);

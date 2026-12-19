@@ -16,9 +16,8 @@ import (
 // MaxObjectEntriesValueField caps the length of `objectEntries.valueField`.
 const MaxObjectEntriesValueField = 64
 
-// ValidateObjectEntries checks one `objectEntries` source ("" when valid or unused). Messages are shared with
-// validateObjectEntriesV2 in hub/scripts/adapter-schema-and-docs.mjs through
-// testdata/object_entries_validation_cases.json.
+// ValidateObjectEntries checks one `objectEntries` source ("" when valid or unused). testdata/object_entries_validation_cases.json
+// lists examples.
 func ValidateObjectEntries(oe *ObjectEntriesSpec) string {
 	if oe == nil || oe.ValueField == "" {
 		return ""

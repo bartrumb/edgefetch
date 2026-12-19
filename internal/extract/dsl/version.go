@@ -36,7 +36,7 @@ import (
 // parseable versions always come before values that do not parse, in both directions, and values that
 // do not parse keep their input order (like `type: num`).
 
-// Bounds. hub/test/adapter-dsl-version-order.test.ts pins the hub copies.
+// Bounds.
 const (
 	MaxVersionBytes        = 256 // trimmed input; longer values do not parse
 	MaxVersionSegments     = 16  // numeric core segments
@@ -243,8 +243,8 @@ func ValidSortType(t string) bool {
 	return false
 }
 
-// ValidateSortKeys checks a `sort` list ("" when valid). It mirrors validateSortKeysV2 in
-// hub/scripts/adapter-schema-and-docs.mjs; version_validation_cases.json pins both, down to the message.
+// ValidateSortKeys checks a `sort` list ("" when valid). testdata/version_validation_cases.json
+// lists examples with their messages.
 func ValidateSortKeys(keys []SortKeySpec) string {
 	if len(keys) > MaxSortKeys {
 		return fmt.Sprintf("sort has %d keys (max %d)", len(keys), MaxSortKeys)
@@ -317,8 +317,7 @@ func ValidateSortKeys(keys []SortKeySpec) string {
 	return ""
 }
 
-// ValidatePagination checks the `truncatedVar` bound and the `totalOnly` option ("" when valid or unused). It mirrors
-// validatePaginationV2 in hub/scripts/adapter-schema-and-docs.mjs.
+// ValidatePagination checks the `truncatedVar` bound and the `totalOnly` option ("" when valid or unused).
 func ValidatePagination(pg *PaginationSpec) string {
 	if pg == nil {
 		return ""

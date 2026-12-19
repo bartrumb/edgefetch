@@ -384,8 +384,7 @@ func balancedDelimEnd(src string, open int, openCh, closeCh byte, maxBytes int) 
 	return -1
 }
 
-// ValidateHTMLScriptState holds the compile-time rules for `jsonLd` and `jsObjects` (mirrored in
-// hub/scripts/adapter-schema-and-docs.mjs). scope names the spec for error messages.
+// ValidateHTMLScriptState holds the compile-time rules for `jsonLd` and `jsObjects`. scope names the spec for error messages.
 func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 	if hs == nil {
 		return ""

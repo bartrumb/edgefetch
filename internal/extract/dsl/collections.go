@@ -541,7 +541,7 @@ func collectionEvalOrder(cols map[string]CollectionPipelineSpec) []string {
 	return order
 }
 
-// ValidateCollections checks the bounds shared with the hub compiler (`validateCollectionsV2`) and
+// ValidateCollections checks the bounds of collections and
 // returns "" when valid, else a message for the first problem found (collections in sorted order).
 func ValidateCollections(cols map[string]CollectionPipelineSpec) string {
 	for _, name := range sortedMapKeys(cols) {

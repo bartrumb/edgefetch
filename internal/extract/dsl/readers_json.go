@@ -340,8 +340,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 }
 
 // ValidateParseJSONFields checks `source.json.parseJsonFields` and returns "" or the first validation error
-// relative to the spec (`source.json.parseJsonFields[0].path is required`). Mirrored by validateJsonParseJsonFieldsV2
-// in hub/scripts/adapter-schema-and-docs.mjs.
+// relative to the spec (`source.json.parseJsonFields[0].path is required`).
 func ValidateParseJSONFields(fields []ParseJSONFieldSpec) string {
 	const base = "source.json.parseJsonFields"
 	if len(fields) > MaxParseJSONFields {

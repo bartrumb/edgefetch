@@ -17,8 +17,7 @@ import (
 // a parsed date outside them is invalid (empty, or the raw value under `onInvalid: keep`). Bounds work with or without `layouts`.
 //
 // A layout is data: one DateLayoutTable row (an epoch unit, or Go reference layouts tried in order). Adding a layout
-// means adding a row here and its name to DSL_V2_DATE_LAYOUTS in hub/scripts/adapter-schema-and-docs.mjs (a hub test
-// pins that both name lists match); parseDateLayouts has no per-layout code.
+// means adding a row here; parseDateLayouts has no per-layout code.
 
 // Date family bounds.
 const (
@@ -76,8 +75,7 @@ func DateLayoutNames() []string {
 }
 
 // ValidateDateFormatSpec checks a `formatDate` step's `date` options and returns "" or a reason prefixed with
-// `date.`. Mirrored by validateDateFormatV2 in hub/scripts/adapter-schema-and-docs.mjs; the shared case table
-// testdata/date_layouts_validation_cases.json pins that both accept and reject the same specs.
+// `date.`. testdata/date_layouts_validation_cases.json lists examples.
 func ValidateDateFormatSpec(ds *DateFormatSpec) string {
 	if ds == nil {
 		return ""

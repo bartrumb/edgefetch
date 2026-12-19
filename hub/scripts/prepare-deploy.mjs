@@ -4,7 +4,7 @@
 //   src/generated/compiled.json   the compiled YAML site adapters
 //
 // Full repository checkout (internal/, cmd/ and go.mod beside hub/): builds both from source, exactly as before
-// (compile-manifests.mjs + build-wasm.mjs).
+// (compile-adapters.mjs + build-wasm.mjs).
 //
 // Hub-only checkout (the Deploy to Cloudflare button clones just hub/, and the release's edgefetch-hub.tar.gz is
 // hub/ alone): there is no Go source to build from, so both files come from the GitHub release matching this hub's
@@ -124,7 +124,7 @@ export async function fetchVerifiedReleaseAssets({
 
 async function main() {
   if (isFullRepoCheckout()) {
-    execFileSync(process.execPath, [join(scriptsDir, 'compile-manifests.mjs')], { stdio: 'inherit' });
+    execFileSync(process.execPath, [join(scriptsDir, 'compile-adapters.mjs')], { stdio: 'inherit' });
     execFileSync(process.execPath, [join(scriptsDir, 'build-wasm.mjs')], { stdio: 'inherit' });
     return;
   }

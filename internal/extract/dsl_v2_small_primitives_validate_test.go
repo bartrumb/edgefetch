@@ -10,9 +10,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2SmallPrimitivesValidation runs the shared case table through the Go spec
-// validator. hub/test/adapter-dsl-small-primitives.test.ts runs the same table through the manifest compiler, so
-// both validators accept and reject the same specs, and both rejection messages contain `error`.
+// TestDSLV2SmallPrimitivesValidation runs the case table through the Go spec
+// validator.
 func TestDSLV2SmallPrimitivesValidation(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("dsl", "testdata", "small_primitives_validation_cases.json"))
 	if err != nil {

@@ -83,7 +83,6 @@ import {
 } from '../src/markdown-checks.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import { parseWikipediaArticleUrl } from '../src/wikipedia.ts';
-import { validateManifest } from '../scripts/compile-manifests.mjs';
 import {
   analyzeHtmlForManifestProposal,
   checkClaimedAdapterOrTwinHost,
@@ -8952,51 +8951,6 @@ test('open sign-ups cannot use up the owner\'s OAuth grants', async () => {
 });
 
 test('adapter proposals are bound to their host, and robots redirects are checked', async () => {
-  // Reject `/./`, `/../`, trailing `/.` or `/..`, backslash `\`, and `%2e` / `%2E` dot segments in `fetchUrl`!
-  const makeTwinManifest = (fetchUrl: string) => ({
-    id: 'r11-dot-check',
-    name: 'R11 Dot Check',
-    category: 'developer',
-    description: 'Validates dot-segment and backslash rejection in twin fetchUrl.',
-    domains: ['docs.example.org'],
-    exampleUrls: ['https://docs.example.org/items/1'],
-    routes: [
-      {
-        match: { pathSegments: ['items', { param: 'id' }] },
-        twin: { id: 'r11-dot-twin', fetchUrl, kind: 'json', accept: 'application/json' },
-        extract: { titleTemplate: 'Item' },
-      },
-    ],
-  });
-
-  for (const badFetchUrl of [
-    'https://docs.example.org/api/./items/{id}',
-    'https://docs.example.org/api/../admin/{id}',
-    'https://docs.example.org/api/items/.',
-    'https://docs.example.org/api/items/..',
-    'https://docs.example.org/api\\items/{id}',
-    'https://docs.example.org/api/%5citems/{id}',
-    'https://docs.example.org/api/%2e/items/{id}',
-    'https://docs.example.org/api/%2E%2e/admin/{id}',
-    'https://docs.example.org/api/.%2e/admin/{id}',
-    'https://docs.example.org/api/items/%2e%2E',
-    'https://{host}/api/../admin/{id}',
-    '{origin}/api/%2e%2e/admin/{id}',
-    'https://{host}/api/./items/{id}',
-    '{origin}/api/items/..',
-  ]) {
-    assert.throws(
-      () => validateManifest(makeTwinManifest(badFetchUrl), 'r11-dot.yaml'),
-      /fetchUrl/,
-      `M11: compile-manifests must reject dot-segment/backslash fetchUrl "${badFetchUrl}"`,
-    );
-  }
-
-  // Legitimate filenames containing dots (`items.json`, `v1.2`) MUST still pass
-  assert.doesNotThrow(() =>
-    validateManifest(makeTwinManifest('https://docs.example.org/api/v1.2/items/{id}.json'), 'r11-ok.yaml'),
-  );
-
   // `fetchPolitePublicHttps` refuses cross-host redirects, treats `robots.txt` `3xx` as disallow,
   //                and re-checks `robots.txt` on every same-host redirect hop!
   const fakeAddr = async () => ({ address: '93.184.216.34', family: 4 });

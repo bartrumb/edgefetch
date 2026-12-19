@@ -258,118 +258,61 @@ func (m *Manager) HandleAdminMcpServers(w http.ResponseWriter, r *http.Request, 
 	writeJSONResp(w, isHTTPS, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
 }
 
-func (m *Manager) handleUpsertMcpServer(w http.ResponseWriter, r *http.Request, ownerID, origin string, isHTTPS bool) {
+func hostnameOf(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
+// readConnectorForm reads a form whose address may also be in "url".
+func readConnectorForm(w http.ResponseWriter, r *http.Request) (form json.RawMessage, fields map[string]json.RawMessage, status int, problem string) {
 	buf, tooBig, err := readCappedBody(w, r, 65536)
 	if tooBig {
-		writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
-		return
+		return nil, nil, http.StatusRequestEntityTooLarge, "payload_too_large"
 	}
-	var body struct {
-		Name            string          `json:"name"`
-		Slug            string          `json:"slug"`
-		RemoteURL       string          `json:"remoteUrl"`
-		URL             string          `json:"url"`
-		Transport       string          `json:"transport"`
-		BearerToken     *string         `json:"bearerToken"`
-		Headers         json.RawMessage `json:"headers"`
-		Domains         json.RawMessage `json:"domains"`
-		AutoRouteScrape bool            `json:"autoRouteScrape"`
-		Enabled         *bool           `json:"enabled"`
+	if err != nil || json.Unmarshal(buf, &fields) != nil || fields == nil {
+		return nil, nil, http.StatusBadRequest, "invalid_json"
 	}
-	if err != nil || json.Unmarshal(buf, &body) != nil {
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
-		return
+	if address, _ := hubrules.OptionalText(fields, "remoteUrl"); address == "" && fields["url"] != nil {
+		fields["remoteUrl"] = fields["url"]
 	}
-	rawRemote := strings.TrimSpace(body.RemoteURL)
-	if rawRemote == "" {
-		rawRemote = strings.TrimSpace(body.URL)
-	}
-	selfHost := ""
-	if u, uErr := url.Parse(origin); uErr == nil {
-		selfHost = u.Hostname()
-	}
-	urlCheck := ValidateFederatedMcpServerURL(rawRemote, selfHost)
-	if !urlCheck.OK {
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_remote_url", "message": urlCheck.Reason})
-		return
-	}
-	if refusal := mcpfed.CheckClosedAPIMCPTarget(body.Slug, body.Name, urlCheck.Normalized, urlCheck.Origin); refusal.Refused {
-		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]any{"ok": false, "error": refusal.Error, "target": refusal.Target, "message": refusal.Reason})
-		return
-	}
-	if mcpfed.IsCommunityDirectoryMcpBlocked(body.Slug, body.Name, urlCheck.Normalized, urlCheck.Origin, "", false, "") {
-		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]any{"ok": false, "error": "community_mcp_vault_blocked", "message": "Community directory MCP servers are untrusted and blocked from Vault credential access."})
-		return
-	}
-	hdrs, hdrOK, hdrMsg := mcpfed.SanitizeSecretHeadersInput(body.BearerToken, body.Headers, len(body.Headers) > 0)
-	if !hdrOK {
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_headers", "message": hdrMsg})
-		return
-	}
-	domains, domOK, domMsg := mcpfed.ValidateConnectorDomains(body.Domains, urlCheck.Origin, body.AutoRouteScrape)
-	if !domOK {
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_domains", "message": domMsg})
-		return
-	}
-	cleanName := strings.TrimSpace(mcpfed.StripMCPSmugglingChars(body.Name))
-	if cleanName == "" {
-		cleanName = urlCheck.Hostname
-	}
-	slug := strings.ToLower(strings.TrimSpace(body.Slug))
-	if slug != "" {
-		if !mcpfed.IsValidMCPConnectorSlug(slug) {
-			writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_slug"})
-			return
-		}
-	} else {
-		slug = mcpfed.NormalizeMCPConnectorSlug(cleanName)
-	}
+	form, _ = json.Marshal(fields)
+	return form, fields, 0, ""
+}
 
-	authType, kind := "none", "none"
-	if len(hdrs) > 0 {
-		authType, kind = "headers", "headers"
+func (m *Manager) handleUpsertMcpServer(w http.ResponseWriter, r *http.Request, ownerID, origin string, isHTTPS bool) {
+	form, _, status, problem := readConnectorForm(w, r)
+	if problem != "" {
+		writeJSONResp(w, isHTTPS, status, map[string]string{"error": problem})
+		return
 	}
-	nowMs, mapKey := m.cfg.Now().UnixMilli(), ownerID+"|"+slug
+	connector, refusal := mcpfed.ReadConnector(form, hostnameOf(origin))
+	if refusal != nil {
+		writeJSONResp(w, isHTTPS, refusal.Status, refusal.Body)
+		return
+	}
+	mapKey := ownerID + "|" + connector.Slug
+	id, existing := "mcp_"+randomHex(10), (*mcpfed.StoredMCPServerRow)(nil)
 	m.mu.Lock()
-	existing, hasExisting := m.st.McpServers[mapKey]
-	serverID, createdAt := "mcp_"+randomHex(10), nowMs
-	if hasExisting {
-		serverID, createdAt = existing.ID, existing.CreatedAt
+	if row, ok := m.st.McpServers[mapKey]; ok {
+		id, existing = row.ID, &row
 	}
 	m.mu.Unlock()
 
-	var encCreds *string
-	secVer := 2
-	payloadObj := mcpfed.OrderedObject{{Key: "kind", Value: kind}, {Key: "pinnedOrigin", Value: urlCheck.Origin}, {Key: "pinnedUrl", Value: urlCheck.Normalized}}
-	if len(hdrs) > 0 {
-		payloadObj.Set("headers", hdrs)
-		sp := mcpfed.SealVaultParams{VaultMasterKey: m.vaultKey, UserID: ownerID, RemoteOrigin: urlCheck.Origin, Payload: payloadObj}
-		sp.ID, sp.Slug, sp.AuthType = &serverID, &slug, &authType
-		sealed := SealVaultPayload(sp)
+	row := connector.Row(id, ownerID, existing, m.cfg.Now().UnixMilli())
+	if connector.AuthType != "none" {
+		sealed := SealVaultPayload(mcpfed.SealVaultParams{
+			VaultMasterKey: m.vaultKey, UserID: ownerID, RemoteOrigin: connector.RemoteOrigin, Payload: connector.Secret.Object(),
+			ID: &id, Slug: &connector.Slug, AuthType: &connector.AuthType,
+		})
 		if !sealed.OK {
-			st := sealed.Status
-			if st == 0 {
-				st = http.StatusServiceUnavailable
-			}
-			writeJSONResp(w, isHTTPS, st, sealed)
+			writeJSONResp(w, isHTTPS, sealed.Status, sealed)
 			return
 		}
-		ct := sealed.Ciphertext
-		encCreds, secVer = &ct, sealed.SecretVersion
+		row.EncryptedCredentials, row.SecretVersion = &sealed.Ciphertext, &sealed.SecretVersion
 	}
-	transport := "streamable-http"
-	if body.Transport == "sse" {
-		transport = "sse"
-	}
-	parsedSec, _ := mcpfed.ParseVaultSecretPayloadObject(payloadObj)
-	row := mcpfed.StoredMCPServerRow{ID: serverID, UserID: ownerID, Slug: slug, Name: cleanName, RemoteURL: urlCheck.Normalized}
-	row.RemoteOrigin, row.Transport, row.AuthType, row.EncryptedCredentials, row.SecretVersion = urlCheck.Origin, transport, authType, encCreds, &secVer
-	row.AuthSummary, row.Domains, row.AutoRouteScrape = mcpfed.BuildMaskedAuthSummary(parsedSec), domains, body.AutoRouteScrape
-	if existing.RemoteURL == row.RemoteURL { // another server's tool list says nothing about this one
-		row.CachedTools = existing.CachedTools
-	}
-	row.ToolCount, row.Enabled = len(row.CachedTools), body.Enabled == nil || *body.Enabled
-	row.CreatedAt, row.UpdatedAt = createdAt, nowMs
 	m.mu.Lock()
 	m.st.McpServers[mapKey] = row
 	_ = m.saveLocked()

@@ -4,11 +4,11 @@ import (
 	"cmp"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -123,47 +123,29 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 		refuse(http.StatusNotImplemented, "not_implemented", "This hub cannot test connectors.")
 		return
 	}
-	buf, tooBig, err := readCappedBody(w, r, 65536)
-	if tooBig {
-		refuse(http.StatusRequestEntityTooLarge, "payload_too_large", "The request is too large.")
+	form, fields, status, problem := readConnectorForm(w, r)
+	if problem != "" {
+		refuse(status, problem, "The request is too large or not valid JSON.")
 		return
 	}
-	var body struct {
-		ID          string          `json:"id"`
-		Slug        string          `json:"slug"`
-		RemoteURL   string          `json:"remoteUrl"`
-		Transport   string          `json:"transport"`
-		BearerToken *string         `json:"bearerToken"`
-		Headers     json.RawMessage `json:"headers"`
+	saved, _ := hubrules.OptionalText(fields, "slug")
+	if saved == "" {
+		saved, _ = hubrules.OptionalText(fields, "id")
 	}
-	if err != nil || json.Unmarshal(buf, &body) != nil {
-		refuse(http.StatusBadRequest, "invalid_json", "The request is not valid JSON.")
-		return
-	}
-	if saved := strings.TrimSpace(cmp.Or(body.Slug, body.ID)); saved != "" && strings.TrimSpace(body.RemoteURL) == "" {
+	if address, _ := hubrules.OptionalText(fields, "remoteUrl"); saved != "" && address == "" {
 		m.testSavedConnector(w, r, sess, saved, isHTTPS)
 		return
 	}
-
-	selfHost := ""
-	if u, uErr := url.Parse(origin); uErr == nil {
-		selfHost = u.Hostname()
-	}
-	urlCheck := ValidateFederatedMcpServerURL(strings.TrimSpace(body.RemoteURL), selfHost)
-	if !urlCheck.OK {
-		refuse(http.StatusBadRequest, "invalid_remote_url", urlCheck.Reason)
-		return
-	}
-	hdrs, ok, msg := mcpfed.SanitizeSecretHeadersInput(body.BearerToken, body.Headers, len(body.Headers) > 0)
-	if !ok {
-		refuse(http.StatusBadRequest, "invalid_headers", msg)
+	server, refusal := mcpfed.ReadConnectorServer(form, hostnameOf(origin))
+	if refusal != nil {
+		writeJSONResp(w, isHTTPS, refusal.Status, refusal.Body)
 		return
 	}
 	typed := ConnectedMcpServer{
-		ID: "unsaved", Name: urlCheck.Hostname, RemoteURL: urlCheck.Normalized, RemoteOrigin: urlCheck.Origin,
-		Transport: body.Transport, Headers: map[string]string{},
+		ID: "unsaved", Name: server.Hostname, RemoteURL: server.RemoteURL, RemoteOrigin: server.RemoteOrigin,
+		Transport: server.Transport, Headers: map[string]string{},
 	}
-	for _, h := range hdrs {
+	for _, h := range server.Secret.Headers {
 		if v, isText := h.Value.(string); isText {
 			typed.Headers[h.Key] = v
 		}
@@ -201,16 +183,13 @@ func (m *Manager) recordConnectorTest(tested mcpfed.StoredMCPServerRow, out map[
 		if row.UserID != tested.UserID || row.ID != tested.ID || row.RemoteURL != tested.RemoteURL {
 			continue
 		}
-		now := m.cfg.Now().UnixMilli()
-		row.UpdatedAt = now
-		if passed, _ := out["ok"].(bool); passed {
-			row.LastVerifiedAt, row.LastError = &now, nil
-		} else {
-			message, _ := out["message"].(string)
-			code, _ := out["error"].(string)
-			text := cmp.Or(message, code)
-			row.LastError = &text
-		}
+		// The test has stored the tools already.
+		test := mcpfed.ConnectorTest{Tools: row.CachedTools}
+		test.OK, _ = out["ok"].(bool)
+		message, _ := out["message"].(string)
+		code, _ := out["error"].(string)
+		test.Message = cmp.Or(message, code)
+		row.RecordTest(test, m.cfg.Now().UnixMilli())
 		m.st.McpServers[key] = row
 		_ = m.saveLocked()
 		return

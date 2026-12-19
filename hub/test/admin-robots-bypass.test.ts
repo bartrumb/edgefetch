@@ -6,7 +6,7 @@ import { mintSessionJwt } from '../src/github-auth.ts';
 import { invalidateHubSecretsCache } from '../src/hub-secrets.ts';
 import hubWorker from './helpers/worker-with-node';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
-import { invalidateRobotsBypassCache } from '../src/robots-bypass.ts';
+import { getEffectiveRobotsBypassHosts, invalidateRobotsBypassCache, setRobotsBypassSettings } from '../src/robots-bypass.ts';
 import { LocalAgentHubCoordinator, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 
 const OWNER_SECRET = 'robots-bypass-owner-secret-0123456789abcdef';
@@ -610,5 +610,33 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
 
   freshCoordinator.close();
   coordinator.close();
+  metaDb.close();
+});
+
+test('when the robots setting cannot be read, the copy in D1 is not used instead', async () => {
+  const metaDb = new NodeSqliteD1Database(':memory:');
+  let stored: string | null = null;
+  let isDown = false;
+  const deps = {
+    envRaw: 'env.owned-acme.com',
+    metaDb: metaDb as never,
+    getHubSetting: async () => {
+      if (isDown) throw new Error('the Durable Object is unavailable');
+      return stored;
+    },
+    setHubSetting: async (_key: string, value: string) => {
+      stored = value;
+    },
+  };
+  invalidateRobotsBypassCache();
+  const set = await setRobotsBypassSettings({ deps, hosts: ['docs.owned-acme.com'], actorUserId: 'owner' });
+  assert.ok(set.ok);
+  isDown = true;
+  assert.deepEqual(await getEffectiveRobotsBypassHosts(deps), ['env.owned-acme.com']);
+  isDown = false;
+  invalidateRobotsBypassCache();
+  stored = null; // a Durable Object that lost its storage
+  assert.deepEqual(await getEffectiveRobotsBypassHosts(deps), ['env.owned-acme.com', 'docs.owned-acme.com']);
+  invalidateRobotsBypassCache();
   metaDb.close();
 });

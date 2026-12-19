@@ -25,7 +25,7 @@ type Place struct {
 	MatchedBy   string   `json:"matchedBy,omitempty"`
 }
 
-// PlacesQueryInput is the `company_places_query` request.
+// PlacesQueryInput is what is known about the company to search for.
 type PlacesQueryInput struct {
 	Name   string `json:"name,omitempty"`
 	Domain string `json:"domain,omitempty"`
@@ -49,6 +49,47 @@ func PlacesQuery(in PlacesQueryInput) string {
 		q += " " + hint
 	}
 	return q
+}
+
+// PlacesRequest is a text search of Google Places. The hub adds its own key as X-Goog-Api-Key.
+type PlacesRequest struct {
+	Query     string `json:"query"`
+	URL       string `json:"url"`
+	FieldMask string `json:"fieldMask"`
+	Body      string `json:"body"`
+}
+
+// maxPlacesQueryRunes bounds the text of a search.
+const maxPlacesQueryRunes = 300
+
+// NewPlacesRequest asks for the places that query finds.
+func NewPlacesRequest(query string) PlacesRequest {
+	if runes := []rune(query); len(runes) > maxPlacesQueryRunes {
+		query = string(runes[:maxPlacesQueryRunes])
+	}
+	body, _ := json.Marshal(map[string]any{"textQuery": query, "pageSize": 5})
+	return PlacesRequest{
+		Query: query,
+		URL:   "https://places.googleapis.com/v1/places:searchText",
+		FieldMask: "places.displayName,places.formattedAddress,places.location,places.googleMapsUri," +
+			"places.nationalPhoneNumber,places.internationalPhoneNumber,places.rating,places.userRatingCount," +
+			"places.websiteUri,places.types",
+		Body: string(body),
+	}
+}
+
+// PlacesRequestFor searches for the headquarters of a company, or is nil when the input names none.
+func PlacesRequestFor(in PlanInput) *PlacesRequest {
+	plan, err := Plan(in)
+	if err != nil {
+		return nil
+	}
+	query := PlacesQuery(PlacesQueryInput{Name: plan.Name, Domain: plan.Domain})
+	if query == "" {
+		return nil
+	}
+	request := NewPlacesRequest(query)
+	return &request
 }
 
 // plainOneLine strips control/invisible characters and collapses whitespace without HTML escaping, for

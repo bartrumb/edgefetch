@@ -77,6 +77,7 @@ func UnsealVaultCredentials(params UnsealVaultParams) UnsealVaultResult {
 	if !prep.OK {
 		return UnsealVaultResult{
 			OK:      false,
+			Status:  prep.Status,
 			Error:   prep.Error,
 			Message: prep.Message,
 		}

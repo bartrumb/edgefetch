@@ -11,10 +11,6 @@ export function isValidMcpConnectorSlug(raw: string): boolean {
   return callCoreWasm<{ ok: boolean }>('mcp_vault_is_valid_slug', { raw }).ok;
 }
 
-export function normalizeMcpConnectorSlug(rawName: string): string {
-  return callCoreWasm<{ slug: string }>('mcp_vault_normalize_slug', { rawName }).slug;
-}
-
 export const MCP_OAUTH_STATE_TTL_MS = 10 * 60_000;
 export const MCP_OAUTH_BIND_COOKIE = '__Host-ef_mcp_oauth_bind';
 export const MCP_OAUTH_BIND_COOKIE_DEV = 'ef_mcp_oauth_bind';
@@ -225,13 +221,21 @@ async function deriveVaultAesGcmKey(cleanMasterKey: string, salt: Uint8Array, hk
   );
 }
 
-/** Seals text under the vault key. Go decides `hkdfInfo`, `aad` and `plaintext`; this only runs WebCrypto. */
-export async function sealWithVaultKeyAead(params: {
+/** What something sealed is bound to. Go decides it. */
+export interface VaultBinding {
   cleanKey: string;
   hkdfInfo: string;
   aad: string;
-  plaintext: string;
-}): Promise<{ saltB64: string; ivB64: string; ctB64: string }> {
+}
+
+export interface VaultOpening extends VaultBinding {
+  saltB64: string;
+  ivB64: string;
+  ctB64: string;
+}
+
+/** Seals text under the vault key. */
+export async function sealWithVaultKeyAead(params: VaultBinding & { plaintext: string }): Promise<{ saltB64: string; ivB64: string; ctB64: string }> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const aesKey = await deriveVaultAesGcmKey(params.cleanKey, salt, params.hkdfInfo);
@@ -248,14 +252,7 @@ export async function sealWithVaultKeyAead(params: {
 }
 
 /** Counterpart of `sealWithVaultKeyAead`; returns `null` on any AEAD/UTF-8 failure. */
-export async function openWithVaultKeyAead(params: {
-  cleanKey: string;
-  hkdfInfo: string;
-  aad: string;
-  saltB64: string;
-  ivB64: string;
-  ctB64: string;
-}): Promise<string | null> {
+export async function openWithVaultKeyAead(params: VaultOpening): Promise<string | null> {
   try {
     const aesKey = await deriveVaultAesGcmKey(params.cleanKey, base64ToBytes(params.saltB64), params.hkdfInfo);
     const plainBuf = await crypto.subtle.decrypt(
@@ -273,187 +270,107 @@ export async function openWithVaultKeyAead(params: {
   }
 }
 
-export async function sealVaultCredentials(params: {
+/** The row that credentials belong to. They open for that row only. */
+interface CredentialOwner {
   vaultMasterKey: string | undefined;
   userId: string;
   remoteOrigin: string;
   id?: string;
-  serverId?: string;
   slug?: string;
-  authType?: 'oauth2' | 'headers' | 'none' | string;
-  payload: VaultSecretPayload;
-}): Promise<
-  | { ok: true; ciphertext: string; secretVersion: number }
-  | {
-      ok: false;
-      status: 400 | 503;
-      error: 'vault_master_key_unconfigured' | 'invalid_slug';
-      message: string;
-    }
-> {
-  const prep = callCoreWasm<{
-    ok: boolean;
-    cleanKey?: string;
-    hkdfInfo?: string;
-    aad?: string;
-    plaintext?: string;
-    envelopeVersion?: string;
-    secretVersion?: number;
-    status?: 400 | 503;
-    error?: 'vault_master_key_unconfigured' | 'invalid_slug';
-    message?: string;
-  }>('mcp_vault_prepare_seal', {
-    vaultMasterKey: params.vaultMasterKey ?? '',
-    userId: params.userId,
-    remoteOrigin: params.remoteOrigin,
-    ...(params.id !== undefined ? { id: params.id } : {}),
-    ...(params.serverId !== undefined ? { serverId: params.serverId } : {}),
-    ...(params.slug !== undefined ? { slug: params.slug } : {}),
-    ...(params.authType !== undefined ? { authType: params.authType } : {}),
-    payload: params.payload,
-  });
-  if (!prep.ok || !prep.cleanKey || !prep.hkdfInfo || prep.aad === undefined || prep.plaintext === undefined) {
-    return {
-      ok: false,
-      status: prep.status ?? 503,
-      error: prep.error ?? 'vault_master_key_unconfigured',
-      message: prep.message ?? 'Vault encryption failed',
-    };
-  }
-  const sealed = await sealWithVaultKeyAead({
-    cleanKey: prep.cleanKey,
-    hkdfInfo: prep.hkdfInfo,
-    aad: prep.aad,
-    plaintext: prep.plaintext,
-  });
-  return {
-    ok: true,
-    ciphertext: `${prep.envelopeVersion ?? 'v2'}.${sealed.saltB64}.${sealed.ivB64}.${sealed.ctB64}`,
-    secretVersion: prep.secretVersion ?? 1,
-  };
+  authType?: string;
 }
 
-export async function unsealVaultCredentials(params: {
-  vaultMasterKey: string | undefined;
-  userId: string;
-  remoteOrigin: string;
-  remoteUrl?: string;
-  id?: string;
-  serverId?: string;
-  slug?: string;
-  authType?: 'oauth2' | 'headers' | 'none' | string;
-  secretVersion?: number;
-  ciphertext: string;
-}): Promise<
-  | { ok: true; payload: VaultSecretPayload; resealedCiphertext?: string; resealedSecretVersion?: number }
-  | { ok: false; error: 'vault_master_key_unconfigured' | 'vault_decryption_failed'; message: string }
-> {
-  if (!params.ciphertext || typeof params.ciphertext !== 'string') {
-    return { ok: false, error: 'vault_decryption_failed', message: 'Malformed vault ciphertext envelope' };
-  }
-  const wireReq = {
-    vaultMasterKey: params.vaultMasterKey ?? '',
-    userId: params.userId,
-    remoteOrigin: params.remoteOrigin,
-    ...(params.remoteUrl ? { remoteUrl: params.remoteUrl } : {}),
-    ...(params.id !== undefined ? { id: params.id } : {}),
-    ...(params.serverId !== undefined ? { serverId: params.serverId } : {}),
-    ...(params.slug !== undefined ? { slug: params.slug } : {}),
-    ...(params.authType !== undefined ? { authType: params.authType } : {}),
-    ...(typeof params.secretVersion === 'number' ? { secretVersion: params.secretVersion } : {}),
-    ciphertext: params.ciphertext,
-  };
-  const prep = callCoreWasm<{
-    ok: boolean;
-    cleanKey?: string;
-    saltB64?: string;
-    ivB64?: string;
-    ctB64?: string;
-    attempts?: Array<{ hkdfInfo: string; aad: string; shouldReseal: boolean; failMessage: string }>;
-    error?: 'vault_master_key_unconfigured' | 'vault_decryption_failed';
-    message?: string;
-  }>('mcp_vault_prepare_unseal', wireReq);
-  if (!prep.ok || !prep.cleanKey || !prep.saltB64 || !prep.ivB64 || !prep.ctB64 || !prep.attempts?.length) {
-    return {
-      ok: false,
-      error: prep.error ?? 'vault_decryption_failed',
-      message: prep.message ?? 'Vault decryption failed',
-    };
-  }
-  const { cleanKey, saltB64, ivB64, ctB64 } = prep;
+type VaultRefusal = { ok: false; status: number; error: string; message: string };
 
+export async function sealVaultCredentials(
+  params: CredentialOwner & { payload: VaultSecretPayload },
+): Promise<{ ok: true; ciphertext: string; secretVersion: number } | VaultRefusal> {
+  const step = callCoreWasm<
+    (VaultBinding & { ok: true; plaintext: string; envelopeVersion: string; secretVersion: number }) | VaultRefusal
+  >('mcp_vault_prepare_seal', params);
+  if (!step.ok) return step;
+  const { saltB64, ivB64, ctB64 } = await sealWithVaultKeyAead(step);
+  return { ok: true, ciphertext: `${step.envelopeVersion}.${saltB64}.${ivB64}.${ctB64}`, secretVersion: step.secretVersion };
+}
+
+/** `resealed` is set when the credentials were sealed in an older way. It should then replace what is stored. */
+export async function unsealVaultCredentials(
+  params: CredentialOwner & { remoteUrl?: string; secretVersion?: number; ciphertext: string },
+): Promise<{ ok: true; payload: VaultSecretPayload; resealed?: { ciphertext: string; secretVersion: number } } | VaultRefusal> {
   // Older envelopes were sealed with other key information, which Go lists in the order to try.
-  let plainText: string | null = null;
-  let shouldReseal = false;
-  let lastFailMsg = 'AES-256-GCM authentication failed';
-  for (const att of prep.attempts) {
-    plainText = await openWithVaultKeyAead({ cleanKey, hkdfInfo: att.hkdfInfo, aad: att.aad, saltB64, ivB64, ctB64 });
-    if (plainText !== null) {
-      shouldReseal = att.shouldReseal;
-      break;
+  type Attempt = Pick<VaultBinding, 'hkdfInfo' | 'aad'> & { shouldReseal: boolean; failMessage: string };
+  const step = callCoreWasm<(Omit<VaultOpening, 'hkdfInfo' | 'aad'> & { ok: true; attempts: Attempt[] }) | VaultRefusal>(
+    'mcp_vault_prepare_unseal',
+    params,
+  );
+  if (!step.ok) return step;
+  let message = '';
+  for (const { hkdfInfo, aad, shouldReseal, failMessage } of step.attempts) {
+    const plaintext = await openWithVaultKeyAead({ ...step, hkdfInfo, aad });
+    if (plaintext === null) {
+      message = failMessage;
+      continue;
     }
-    lastFailMsg = att.failMessage;
+    const opened = callCoreWasm<{ ok: true; payload: VaultSecretPayload; needsReseal?: boolean } | VaultRefusal>(
+      'mcp_vault_verify_unseal',
+      { ...params, plaintext, shouldReseal },
+    );
+    if (!opened.ok) return opened;
+    const { payload, needsReseal } = opened;
+    const resealed = needsReseal ? await sealVaultCredentials({ ...params, payload }) : null;
+    return { ok: true, payload, ...(resealed?.ok ? { resealed } : {}) };
   }
-  if (plainText === null) {
-    return { ok: false, error: 'vault_decryption_failed', message: lastFailMsg };
-  }
-
-  const verified = callCoreWasm<{
-    ok: boolean;
-    payload?: VaultSecretPayload;
-    needsReseal?: boolean;
-    error?: 'vault_master_key_unconfigured' | 'vault_decryption_failed';
-    message?: string;
-  }>('mcp_vault_verify_unseal', {
-    ...wireReq,
-    plaintext: plainText,
-    attemptShouldReseal: shouldReseal,
-  });
-  if (!verified.ok || !verified.payload) {
-    return {
-      ok: false,
-      error: verified.error ?? 'vault_decryption_failed',
-      message: verified.message ?? 'Vault decryption failed',
-    };
-  }
-  if (verified.needsReseal) {
-    const resealed = await sealVaultCredentials({
-      vaultMasterKey: prep.cleanKey,
-      userId: params.userId,
-      remoteOrigin: params.remoteOrigin,
-      ...(params.id !== undefined ? { id: params.id } : {}),
-      ...(params.serverId !== undefined ? { serverId: params.serverId } : {}),
-      ...(params.slug !== undefined ? { slug: params.slug } : {}),
-      ...(params.authType !== undefined ? { authType: params.authType } : {}),
-      payload: verified.payload,
-    });
-    if (resealed.ok) {
-      return {
-        ok: true,
-        payload: verified.payload,
-        resealedCiphertext: resealed.ciphertext,
-        resealedSecretVersion: resealed.secretVersion,
-      };
-    }
-  }
-  return { ok: true, payload: verified.payload };
+  return { ok: false, status: 500, error: 'vault_decryption_failed', message };
 }
 
-/** Checks the headers, and the bearer token, that a member gives for a server. */
-export function sanitizeSecretHeadersInput(params: {
-  bearerToken?: unknown;
-  headers?: unknown;
-}): { ok: true; headers: Record<string, string> } | { ok: false; error: string } {
-  const { bearerToken, headers = null } = params;
-  return callCoreWasm('mcp_vault_sanitize_headers', {
-    ...(typeof bearerToken === 'string' ? { bearerToken } : {}),
-    headers,
-    hasHeaders: headers !== null,
-  });
+/** `mcpfed.Connector`: a server under the name and for the sites that its owner gave it. */
+export type Connector = Pick<
+  StoredMcpServerRow,
+  'slug' | 'name' | 'remoteUrl' | 'remoteOrigin' | 'transport' | 'authType' | 'authSummary' | 'domains' | 'autoRouteScrape' | 'enabled'
+>;
+
+/** How a server answered when it was asked for its tools. */
+type ConnectorTest = { ok: true; tools: CachedMcpToolSchema[] } | { ok: false; message: string };
+
+interface ConnectorRow {
+  row: StoredMcpServerRow;
+  /** What the owner may see of it. */
+  server: PublicMcpServerSummary;
 }
 
-export function buildMaskedAuthSummary(payload: VaultSecretPayload): MaskedAuthSummary {
-  return callCoreWasm<{ summary: MaskedAuthSummary }>('mcp_vault_masked_auth_summary', { payload }).summary;
+/** Seals and stores a connector, in place of the owner's earlier one with the same slug. */
+export async function storeConnector(params: {
+  connector: Connector;
+  secret: VaultSecretPayload;
+  test?: ConnectorTest;
+  userId: string;
+  vaultStore: McpVaultStore;
+  vaultMasterKey: string | undefined;
+  now: number;
+}): Promise<({ ok: true } & ConnectorRow) | VaultRefusal> {
+  const { connector, secret, test, userId, vaultStore, vaultMasterKey, now: nowMs } = params;
+  const { slug, authType, remoteOrigin } = connector;
+  const existing = await vaultStore.getServer(userId, slug);
+  const id = existing?.id ?? `mcp_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+  const sealed =
+    authType === 'none'
+      ? null
+      : await sealVaultCredentials({ vaultMasterKey, userId, id, slug, authType, remoteOrigin, payload: secret });
+  if (sealed && !sealed.ok) return sealed;
+  const stored = callCoreWasm<ConnectorRow>('mcp_connector_row', { connector, id, userId, existing, sealed, test, nowMs });
+  await vaultStore.upsertServer(stored.row);
+  return { ok: true, ...stored };
+}
+
+/** Notes how a test of a stored connector went. */
+export async function storeConnectorTest(
+  existing: StoredMcpServerRow,
+  test: ConnectorTest,
+  vaultStore: McpVaultStore,
+): Promise<PublicMcpServerSummary> {
+  const { row, server } = callCoreWasm<ConnectorRow>('mcp_connector_row', { existing, test, nowMs: Date.now() });
+  await vaultStore.upsertServer(row);
+  return server;
 }
 
 export function filterSafeCachedMcpTools(rawTools: unknown): CachedMcpToolSchema[] {

@@ -49,8 +49,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return handled(mcpVaultPrepareOAuthPKCEInit(payload))
 	case "mcp_vault_is_valid_slug":
 		return handled(mcpVaultIsValidSlug(payload))
-	case "mcp_vault_normalize_slug":
-		return handled(mcpVaultNormalizeSlug(payload))
 	case "mcp_vendor_directory":
 		return handled(mcpVendorDirectory())
 	case "mcp_virtual_credential":
@@ -59,10 +57,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return handled(mcpVaultResolveUserID(payload))
 	case "mcp_vault_public_summary":
 		return handled(mcpVaultPublicSummary(payload))
-	case "mcp_vault_sanitize_headers":
-		return handled(mcpVaultSanitizeHeaders(payload))
-	case "mcp_vault_masked_auth_summary":
-		return handled(mcpVaultMaskedAuthSummary(payload))
 	case "mcp_vault_filter_cached_tools":
 		return handled(mcpVaultFilterCachedTools(payload))
 	case "mcp_fed_select_scrape_tool":
@@ -71,8 +65,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return handled(mcpFedBuildOutboundHeaders(payload))
 	case "mcp_reg_check_https_url":
 		return handled(mcpRegistryCheckHTTPSURL(payload))
-	case "mcp_reg_validate_domains":
-		return handled(mcpRegistryValidateDomains(payload))
 	case "mcp_directory_requests":
 		return handled(mcpDirectoryRequests(payload))
 	case "mcp_directory_merge":
@@ -102,15 +94,14 @@ func mcpVirtualCredential(payload json.RawMessage) (any, error) {
 
 func mcpFedSelectScrapeTool(payload json.RawMessage) (any, error) {
 	var p struct {
-		Servers                     []mcpfed.StoredMCPServerRow `json:"servers"`
-		TargetURL                   string                      `json:"targetUrl"`
-		Query                       string                      `json:"query"`
-		PreferMCP                   bool                        `json:"preferMcp"`
-		HasAllowedServerIDs         bool                        `json:"hasAllowedServerIds"`
-		AllowedServerIDs            []string                    `json:"allowedServerIds"`
-		AllowedTools                json.RawMessage             `json:"allowedTools"`
-		RequireExplicitReadOnlyHint bool                        `json:"requireExplicitReadOnlyHint"`
-		SelfHost                    string                      `json:"selfHost"`
+		Servers             []mcpfed.StoredMCPServerRow `json:"servers"`
+		TargetURL           string                      `json:"targetUrl"`
+		Query               string                      `json:"query"`
+		PreferMCP           bool                        `json:"preferMcp"`
+		HasAllowedServerIDs bool                        `json:"hasAllowedServerIds"`
+		AllowedServerIDs    []string                    `json:"allowedServerIds"`
+		AllowedTools        json.RawMessage             `json:"allowedTools"`
+		SelfHost            string                      `json:"selfHost"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
@@ -129,7 +120,7 @@ func mcpFedSelectScrapeTool(payload json.RawMessage) (any, error) {
 	}
 	plan := mcpfed.SelectScrapeMCPCandidate(
 		p.Servers, p.TargetURL, p.Query, p.PreferMCP,
-		p.HasAllowedServerIDs, srvSet, toolSet, p.RequireExplicitReadOnlyHint, p.SelfHost,
+		p.HasAllowedServerIDs, srvSet, toolSet, p.SelfHost,
 	)
 	return map[string]any{"plan": plan}, nil
 }
@@ -159,22 +150,6 @@ func mcpRegistryCheckHTTPSURL(payload json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return mcpfed.IsSafePublicHTTPSURL(p.RawURL, p.SelfHost), nil
-}
-
-func mcpRegistryValidateDomains(payload json.RawMessage) (any, error) {
-	var p struct {
-		RawDomains            json.RawMessage `json:"rawDomains"`
-		RemoteOrigin          string          `json:"remoteOrigin"`
-		AllowUnrelatedDomains bool            `json:"allowUnrelatedDomains"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	doms, ok, errMsg := mcpfed.ValidateConnectorDomains(p.RawDomains, p.RemoteOrigin, p.AllowUnrelatedDomains)
-	if !ok {
-		return map[string]any{"ok": false, "error": errMsg}, nil
-	}
-	return map[string]any{"ok": true, "domains": doms}, nil
 }
 
 func mcpDirectoryRequests(payload json.RawMessage) (any, error) {
@@ -222,21 +197,6 @@ func (c answeredCall) keepable(status int, body mcpfed.OrderedObject) map[string
 
 func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
-	case "mcp_fed_sanitize_connector_text":
-		var m struct {
-			MaxChars     int             `json:"maxChars"`
-			BaseURL      string          `json:"baseUrl"`
-			ApplyRedact  bool            `json:"applyRedact"`
-			RedactSecret json.RawMessage `json:"redactSecret"`
-			ExtraSecrets []string        `json:"extraSecrets"`
-		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
-		}
-		return mcpfed.SanitizeConnectorTextWithExtra(
-			rawStr, m.MaxChars, m.BaseURL, m.ApplyRedact, decodeOptionalVaultSecret(m.RedactSecret), m.ExtraSecrets...,
-		), true, nil
-
 	case "mcp_fed_sanitize_structured":
 		var m struct {
 			BaseURL                string          `json:"baseUrl"`

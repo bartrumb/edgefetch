@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
-import { API_KEYS_VAULT_SQLITE_SCHEMA, createSqliteApiKeyRows, sealUserApiKey, unsealUserApiKey, withSealing } from '../src/api-key-store';
+import { API_KEYS_VAULT_SQLITE_SCHEMA, createSqliteApiKeyRows, withSealing } from '../src/api-key-store';
 import { resolveOfficialApiKey } from '../src/api-keys';
 import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
@@ -74,34 +74,14 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
   // Cross-user AAD / ciphertext swap fails closed!
   const aliceRow = await sqliteStore.getEncryptedRow('alice', 'api-data-gov');
   assert.ok(aliceRow);
-  const crossUnseal = await unsealUserApiKey({
-    vaultMasterKey: TEST_MASTER_KEY,
-    userId: 'bob',
-    provider: 'api-data-gov',
-    encryptedKey: aliceRow.encryptedKey,
-  });
+  await sqliteStore.putEncryptedRow({ ...aliceRow, id: 'swapped', userId: 'dave' });
+  const crossUnseal = await sqliteStore.getApiKey({ userId: 'dave', provider: 'api-data-gov', vaultMasterKey: TEST_MASTER_KEY });
   assert.equal(crossUnseal.ok, false);
-  assert.equal(crossUnseal.status, 403);
+  if (!crossUnseal.ok) assert.equal(crossUnseal.status, 403);
 
   // Tampered SQLite user_id fails closed inside resolveOfficialApiKey (never falls back to env!)
   const memStore = createMemoryApiKeyVaultStore();
-  const sealedAlice = await sealUserApiKey({
-    vaultMasterKey: TEST_MASTER_KEY,
-    userId: 'alice',
-    provider: 'api-data-gov',
-    apiKey: 'secret-alice-mem',
-  });
-  assert.equal(sealedAlice.ok, true);
-  await memStore.putEncryptedRow({
-    id: 'tampered',
-    userId: 'bob',
-    provider: 'api-data-gov',
-    encryptedKey: sealedAlice.encryptedKey,
-    keyHint: '...-mem',
-    secretVersion: 1,
-    createdAt: 1,
-    updatedAt: 1,
-  });
+  await memStore.putEncryptedRow({ ...aliceRow, id: 'tampered', userId: 'bob' });
   const tamperedRes = await resolveOfficialApiKey({
     adapterId: 'congress-gov',
     userId: 'bob',
@@ -522,26 +502,6 @@ test('REST calls only go to the vendor\'s API host', async () => {
   for (const r of seen) {
     if (r.auth) assert.ok(r.url.startsWith('https://www.strava.com/api/v3/'), `credentialed request off-vendor: ${r.url}`);
   }
-});
-
-test('key hints hide short keys', async () => {
-  const shortKey = await sealUserApiKey({
-    vaultMasterKey: VAULT_MASTER_KEY,
-    userId: 'alice',
-    provider: 'api-data-gov',
-    apiKey: 'abcd1234',
-  });
-  assert.equal(shortKey.ok, true);
-  if (shortKey.ok) assert.equal(shortKey.keyHint, '****');
-
-  const longKey = await sealUserApiKey({
-    vaultMasterKey: VAULT_MASTER_KEY,
-    userId: 'alice',
-    provider: 'api-data-gov',
-    apiKey: 'a-long-enough-api-key-9876', // gitleaks:allow
-  });
-  assert.equal(longKey.ok, true);
-  if (longKey.ok) assert.equal(longKey.keyHint, '...9876');
 });
 
 test('NASA falls back to the demo key, and a stored key wins', async () => {

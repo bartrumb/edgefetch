@@ -5,9 +5,9 @@
  */
 import type { ApiKeyVaultStore } from './api-key-store';
 import { fetchWithOfficialApiKey } from './keyed-fetch';
-
+import { unsealServerSecret } from './mcp-credentials';
 import { slimRow, type QueryMcpCallOutput } from './mcp-sanitize';
-import { unsealVaultCredentials, type StoredMcpServerRow, type VaultSecretPayload } from './mcp-vault';
+import type { McpVaultStore, StoredMcpServerRow } from './mcp-vault';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 /** `mcpfed.VirtualRequest`: the API request that a tool call stands for. */
@@ -30,6 +30,7 @@ interface VirtualMcpCall {
   request: VirtualRequest;
   toolName: string;
   access: { callerId: string; selfHost: string };
+  vaultStore: McpVaultStore;
   vaultMasterKey: string | undefined;
   apiKeyVaultStore?: ApiKeyVaultStore;
   fetchFn: typeof fetch;
@@ -40,34 +41,13 @@ interface VirtualMcpCall {
 export async function executeVirtualMcpRestCall(
   params: VirtualMcpCall,
 ): Promise<QueryMcpCallOutput | { status: number; error: string; message: string }> {
-  const { row, request, access } = params;
-  const userId = access.callerId;
-  let secret: VaultSecretPayload | null = null;
-  if (row.encryptedCredentials && row.authType !== 'none') {
-    const unsealed = await unsealVaultCredentials({
-      vaultMasterKey: params.vaultMasterKey,
-      userId,
-      remoteOrigin: row.remoteOrigin,
-      remoteUrl: row.remoteUrl,
-      id: row.id,
-      slug: row.slug,
-      authType: row.authType,
-      secretVersion: row.secretVersion ?? 1,
-      ciphertext: row.encryptedCredentials,
-    });
-    if (!unsealed.ok) {
-      const status = unsealed.error === 'vault_master_key_unconfigured' ? 503 : 500;
-      return { status, error: unsealed.error, message: unsealed.message };
-    }
-    secret = unsealed.payload;
-  }
-  let credential = callCoreWasm<{ credential: RestCredential | null }>('mcp_virtual_credential', { secret }).credential;
-  if (!credential && params.apiKeyVaultStore && params.vaultMasterKey) {
-    const own = await params.apiKeyVaultStore.getApiKey({
-      userId,
-      provider: request.serverId,
-      vaultMasterKey: params.vaultMasterKey,
-    });
+  const { row, request, access, vaultMasterKey, apiKeyVaultStore } = params;
+  const unsealed = await unsealServerSecret(row, { vaultStore: params.vaultStore, vaultMasterKey, now: Date.now() });
+  if (!unsealed.ok) return unsealed;
+  const { secret } = unsealed;
+  let { credential } = callCoreWasm<{ credential: RestCredential | null }>('mcp_virtual_credential', { secret });
+  if (!credential && apiKeyVaultStore) {
+    const own = await apiKeyVaultStore.getApiKey({ userId: row.userId, provider: request.serverId, vaultMasterKey });
     if (own.ok) credential = { apiKey: own.apiKey, header: 'Authorization', prefix: 'Bearer ', extra: {} };
   }
   if (!credential) {
@@ -95,7 +75,7 @@ export async function executeVirtualMcpRestCall(
       access,
       toolName: params.toolName,
       secret,
-      extraSecrets: [credential.apiKey, params.vaultMasterKey?.trim() ?? ''],
+      extraSecrets: [credential.apiKey, vaultMasterKey?.trim() ?? ''],
     },
     reply.body,
   );

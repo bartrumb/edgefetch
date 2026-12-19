@@ -70,35 +70,49 @@ func sortedNames(m map[string]string) []string {
 	return names
 }
 
-// OfficialAPIKey is a key for an official API, and where it was found: "caller", "env" or "demo". A hub that finds one
-// in a user's vault calls that "vault".
-type OfficialAPIKey struct {
-	APIKey     string `json:"apiKey"`
-	Source     string `json:"source"`
-	EnvKeyName string `json:"envKeyName"`
+// OfficialAPIKeyAnswer is the key to use for an official API, or what is missing.
+type OfficialAPIKeyAnswer struct {
+	OK            bool   `json:"ok"`
+	Adapter       string `json:"adapter"`
+	Provider      string `json:"provider"`
+	VaultProvider string `json:"vaultProvider"`
+	// EnvKeyName is the setting that holds the key, or the one that is missing.
+	EnvKeyName string                   `json:"envKeyName"`
+	Injection  *OfficialAPIKeyInjection `json:"injection,omitempty"`
+	APIKey     string                   `json:"apiKey,omitempty"`
+	// Source is where the key was found: "vault", "caller", "env" or "demo".
+	Source string `json:"source,omitempty"`
+	// RequiresPrivateVisibility says that the key is the user's own, so what it reads is too.
+	RequiresPrivateVisibility bool   `json:"requiresPrivateVisibility"`
+	Outcome                   string `json:"outcome,omitempty"`
+	Status                    int    `json:"status,omitempty"`
+	Error                     string `json:"error,omitempty"`
+	Message                   string `json:"message,omitempty"`
 }
 
-// OfficialAPIKeyMissing says which setting an official API still needs.
-type OfficialAPIKeyMissing struct {
-	EnvKeyName string `json:"envKeyName"`
-	Message    string `json:"message"`
+func (a OfficialAPIKeyAnswer) use(key, source string) OfficialAPIKeyAnswer {
+	a.OK, a.APIKey, a.Source = true, key, source
+	a.RequiresPrivateVisibility = source == "vault" || source == "caller"
+	return a
+}
+
+func (a OfficialAPIKeyAnswer) need(setting, message string) OfficialAPIKeyAnswer {
+	a.Injection, a.EnvKeyName, a.Message = nil, setting, message
+	a.Outcome, a.Status, a.Error = "key_required", 422, "key_required"
+	return a
 }
 
 // OfficialAPIKeyPlan says how to find the key for one request to an official API. The user's vault comes first, under
-// VaultNames, then their MCP connectors, under ConnectorSlugs. Key is the one to use when neither has a key.
+// VaultNames, then their MCP connectors, under ConnectorSlugs.
 type OfficialAPIKeyPlan struct {
-	Adapter        string                  `json:"adapter"`
-	Provider       string                  `json:"provider"`
-	EnvKeyName     string                  `json:"envKeyName"`
-	VaultProvider  string                  `json:"vaultProvider"`
-	Injection      OfficialAPIKeyInjection `json:"injection"`
-	VaultNames     []string                `json:"vaultNames"`
-	ConnectorSlugs []string                `json:"connectorSlugs"`
-	Key            *OfficialAPIKey         `json:"key"`
-	// MissingSecret is set when the API needs a second secret that nobody configured, whichever key is used.
-	MissingSecret *OfficialAPIKeyMissing `json:"missingSecret"`
-	// Unconfigured is the answer when there is no key at all.
-	Unconfigured OfficialAPIKeyMissing `json:"unconfigured"`
+	VaultNames     []string `json:"vaultNames"`
+	ConnectorSlugs []string `json:"connectorSlugs"`
+	// Prefix is what the API wants in front of the key.
+	Prefix string `json:"prefix"`
+	// WithStored is the answer for a user who stored a key; the hub fills it in.
+	WithStored OfficialAPIKeyAnswer `json:"withStored"`
+	// WithoutStored is the answer for everybody else: the key in the request, the hub's own, or the provider's demo key.
+	WithoutStored OfficialAPIKeyAnswer `json:"withoutStored"`
 }
 
 // PlanOfficialAPIKey plans the key for the API of an adapter at targetURL.
@@ -106,37 +120,48 @@ func PlanOfficialAPIKey(adapterID, targetURL string, caller OfficialAPICaller) O
 	adapter := strings.ToLower(strings.TrimSpace(adapterID))
 	spec := ResolveOfficialAPIProviderSpecForURL(adapter, targetURL)
 	names := uniqueNames(append([]string{spec.VaultProvider, spec.Provider, NormalizeProviderID(adapter), spec.EnvKeyName}, spec.Aliases...))
+	injection := OfficialAPIKeyInjection{Kind: "query", Name: "key"}
+	if spec.DefaultInjection != nil {
+		injection = *spec.DefaultInjection
+	}
+	answer := OfficialAPIKeyAnswer{
+		Adapter: adapter, Provider: spec.Provider, VaultProvider: spec.VaultProvider, EnvKeyName: spec.EnvKeyName, Injection: &injection,
+	}
 	plan := OfficialAPIKeyPlan{
-		Adapter:        adapter,
-		Provider:       spec.Provider,
-		EnvKeyName:     spec.EnvKeyName,
-		VaultProvider:  spec.VaultProvider,
-		Injection:      OfficialAPIKeyInjection{Kind: "query", Name: "key"},
 		VaultNames:     uniqueNames(normalizedNames(names)),
 		ConnectorSlugs: uniqueNames(normalizedNames([]string{spec.VaultProvider, spec.Provider, adapter})),
-		Unconfigured: OfficialAPIKeyMissing{EnvKeyName: spec.EnvKeyName, Message: fmt.Sprintf(
-			"Official API key required for %s (%s): configure per-user Vault key %q, pass payload.apiKeys[%q], or set Worker secret %s.",
-			adapter, spec.Provider, spec.VaultProvider, spec.Provider, spec.EnvKeyName)},
-	}
-	if spec.DefaultInjection != nil {
-		plan.Injection = *spec.DefaultInjection
+		Prefix:         injection.Prefix,
+		WithStored:     answer.use("", "vault"),
 	}
 	callerKeys := caller.CallerAPIKeys()
-	plan.Key = callerOrHubKey(spec, names, callerKeys, caller.Env)
+	key, source, setting := callerOrHubKey(spec, names, callerKeys, caller.Env)
+	if key == "" {
+		plan.WithoutStored = answer.need(spec.EnvKeyName, fmt.Sprintf(
+			"Official API key required for %s (%s): configure per-user Vault key %q, pass payload.apiKeys[%q], or set Worker secret %s.",
+			adapter, spec.Provider, spec.VaultProvider, spec.Provider, spec.EnvKeyName))
+	} else {
+		plan.WithoutStored = answer.use(key, source)
+		plan.WithoutStored.EnvKeyName = setting
+	}
 	if spec.Provider == "podcast-index" && podcastIndexSecret(callerKeys, caller.Env) == "" {
 		const name = "PODCASTINDEX_API_SECRET"
-		plan.MissingSecret = &OfficialAPIKeyMissing{EnvKeyName: name, Message: fmt.Sprintf(
+		missing := answer.need(name, fmt.Sprintf(
 			"Official API secret required for %s (%s): pass payload.apiKeys[%q] or set Worker secret %s alongside %s.",
-			adapter, spec.Provider, name, name, spec.EnvKeyName)}
+			adapter, spec.Provider, name, name, spec.EnvKeyName))
+		plan.WithStored = missing
+		if key != "" {
+			plan.WithoutStored = missing
+		}
 	}
 	return plan
 }
 
-func callerOrHubKey(spec OfficialAPIKeyProviderSpec, names []string, callerKeys, env map[string]string) *OfficialAPIKey {
+// callerOrHubKey finds the key of a request without a stored one, where it was, and the setting it belongs to.
+func callerOrHubKey(spec OfficialAPIKeyProviderSpec, names []string, callerKeys, env map[string]string) (key, source, setting string) {
 	for _, name := range names {
 		for _, sent := range []string{name, NormalizeProviderID(name)} {
 			if key := callerKeys[sent]; key != "" {
-				return &OfficialAPIKey{APIKey: key, Source: "caller", EnvKeyName: spec.EnvKeyName}
+				return key, "caller", spec.EnvKeyName
 			}
 		}
 	}
@@ -145,13 +170,13 @@ func callerOrHubKey(spec OfficialAPIKeyProviderSpec, names []string, callerKeys,
 			continue
 		}
 		if key := CleanAPIKey(env[name]); key != "" {
-			return &OfficialAPIKey{APIKey: key, Source: "env", EnvKeyName: name}
+			return key, "env", name
 		}
 	}
 	if key := strings.TrimSpace(spec.FallbackDemoKey); key != "" {
-		return &OfficialAPIKey{APIKey: key, Source: "demo", EnvKeyName: spec.EnvKeyName}
+		return key, "demo", spec.EnvKeyName
 	}
-	return nil
+	return "", "", ""
 }
 
 // isEnvName tells an alias that names a setting (LEGISCAN_API_KEY) from one that names a provider (legiscan).

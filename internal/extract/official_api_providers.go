@@ -3,6 +3,7 @@ package extract
 import (
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -798,14 +799,17 @@ type OfficialAPICompanionInput struct {
 	Caller      OfficialAPICaller `json:"caller"`
 	BaseHeaders map[string]string `json:"baseHeaders"`
 	RandomNonce string            `json:"randomNonce"`
+	APIKey      string            `json:"apiKey"`
+	NowMs       int64             `json:"nowMs"`
 }
 
 // OfficialAPICompanions are the headers that an API wants next to its key, and every secret among them.
 type OfficialAPICompanions struct {
 	Headers map[string]string `json:"headers"`
 	Secrets []string          `json:"secrets"`
-	// PodcastIndexSecret signs each request to the Podcast Index. The hub makes the signature.
-	PodcastIndexSecret string `json:"podcastIndexSecret,omitempty"`
+	// SignText is set for an API that wants each request signed: the SHA-1 of this text, in hex, is the Authorization
+	// header. The hub does the hashing.
+	SignText string `json:"signText,omitempty"`
 }
 
 // ResolveOfficialAPICompanions returns the headers that go with the key of a provider, and the secrets that must not
@@ -816,8 +820,11 @@ func ResolveOfficialAPICompanions(in OfficialAPICompanionInput) OfficialAPICompa
 	out.Secrets = ExtractSensitiveHeaderSecrets(out.Headers)
 	provider := NormalizeProviderID(in.Provider)
 	if provider == "podcast-index" || provider == "podcastindex" {
-		if out.PodcastIndexSecret = podcastIndexSecret(callerKeys, in.Caller.Env); out.PodcastIndexSecret != "" {
-			out.Secrets = append(out.Secrets, out.PodcastIndexSecret)
+		if secret := podcastIndexSecret(callerKeys, in.Caller.Env); secret != "" {
+			date := strconv.FormatInt(in.NowMs/1000, 10)
+			out.Headers["X-Auth-Key"], out.Headers["X-Auth-Date"] = in.APIKey, date
+			out.SignText = in.APIKey + secret + date
+			out.Secrets = append(out.Secrets, secret)
 		}
 	}
 	if provider == "igdb" || provider == "twitch-kick" || provider == "twitch" {
@@ -911,9 +918,6 @@ func companionHeaders(in OfficialAPICompanionInput, callerKeys map[string]string
 		if out["transactionSrc"] == "" {
 			out["transactionSrc"] = "edgefetch"
 		}
-	}
-	if len(out) == 0 {
-		return nil
 	}
 	return out
 }

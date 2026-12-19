@@ -392,7 +392,6 @@ func SelectScrapeMCPCandidate(
 	hasAllowedServerIDs bool,
 	allowedServerIDs map[string]bool,
 	allowedTools map[string]bool,
-	requireExplicitReadOnlyHint bool,
 	selfHost string,
 ) ScrapeMCPPlan {
 	safeForwardURL, normalizedTarget, ok := SanitizeTargetURLForMCPForwarding(targetURL, selfHost)
@@ -438,7 +437,7 @@ func SelectScrapeMCPCandidate(
 		}
 		explicitlyAllowed := allowedTools[topSlugLower+"/"+t.Name]
 		if !explicitlyAllowed {
-			if requireExplicitReadOnlyHint && (t.ReadOnlyHint == nil || !*t.ReadOnlyHint) {
+			if t.ReadOnlyHint == nil || !*t.ReadOnlyHint {
 				continue
 			}
 			if (t.ReadOnlyHint != nil && !*t.ReadOnlyHint) || (t.DestructiveHint != nil && *t.DestructiveHint) {

@@ -2,7 +2,6 @@
 import type { McpServerDeps } from '../../mcp-call';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../../mcp-federation';
 import { discoverMcps } from '../../mcp-registry';
-import { resolveCallerUserId } from '../../mcp-vault';
 import type { RouteContext } from '../context';
 
 export function discoverMcpsTool(c: RouteContext): NonNullable<McpServerDeps['discoverMcps']> {
@@ -24,10 +23,9 @@ export function discoverMcpsTool(c: RouteContext): NonNullable<McpServerDeps['di
 export function queryMcpTool(c: RouteContext): NonNullable<McpServerDeps['executeQueryMcp']> {
   const { vaultStore, federationPolicyOpts, env, apiKeyVaultStore, safePublicFetch, url } = c;
 
-  return async ({ args, principal, userId }) => {
-    const effectiveUserId = userId ?? resolveCallerUserId({ principal });
-    return await executeFederatedMcpQuery({
-      userId: effectiveUserId,
+  return ({ args, userId }) =>
+    executeFederatedMcpQuery({
+      userId,
       input: args as QueryMcpCallInput,
       vaultStore,
       ...federationPolicyOpts(),
@@ -36,5 +34,4 @@ export function queryMcpTool(c: RouteContext): NonNullable<McpServerDeps['execut
       fetchFn: safePublicFetch,
       selfHost: url.hostname,
     });
-  };
 }

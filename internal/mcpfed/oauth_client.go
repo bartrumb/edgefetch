@@ -92,27 +92,16 @@ func CheckSignIn(r SignInRequest) (SignInConnector, *SignInRefusal) {
 		confirmed = ""
 	}
 
-	name, _ := sliceUTF16(strings.TrimSpace(StripMCPSmugglingChars(r.Name)), 120)
-	if name == "" {
-		name = remote.Hostname
-	}
-	slug := strings.ToLower(strings.TrimSpace(r.Slug))
-	if slug == "" {
-		slug = NormalizeMCPConnectorSlug(name)
-	} else if !IsValidMCPConnectorSlug(slug) {
-		return SignInConnector{}, refuseSignIn(400, "invalid_slug",
-			`Connector slug must be 1..48 lowercase [a-z0-9_-] characters and must not contain "__".`)
+	name, slug, ok := cleanConnectorName(r.Name, r.Slug, remote.Hostname)
+	if !ok {
+		return SignInConnector{}, refuseSignIn(400, "invalid_slug", invalidSlugMessage)
 	}
 	domains, ok, problem := ValidateConnectorDomains(r.Domains, remote.Origin, r.AutoRouteScrape)
 	if !ok {
 		return SignInConnector{}, refuseSignIn(400, "invalid_domains", problem)
 	}
-	transport := "streamable-http"
-	if r.Transport == "sse" {
-		transport = "sse"
-	}
 	return SignInConnector{
-		Slug: slug, Name: name, RemoteURL: remote.Normalized, RemoteOrigin: remote.Origin, Transport: transport,
+		Slug: slug, Name: name, RemoteURL: remote.Normalized, RemoteOrigin: remote.Origin, Transport: cleanTransport(r.Transport),
 		Domains: domains, AutoRouteScrape: r.AutoRouteScrape, ConfirmedAuthOrigin: confirmed,
 	}, nil
 }

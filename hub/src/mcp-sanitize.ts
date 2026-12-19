@@ -13,15 +13,6 @@ export interface QueryMcpCallOutput {
   mayKeep?: boolean;
 }
 
-/** Cleans one text of at most `maxChars`, and removes the credentials in `secret`. */
-export function sanitizeConnectorText(raw: string, maxChars: number, baseUrl: string, secret: VaultSecretPayload | null): string {
-  return callCoreWasmRaw<{ text: string }>(
-    'mcp_fed_sanitize_connector_text',
-    { maxChars, baseUrl, applyRedact: true, redactSecret: secret },
-    raw,
-  ).text;
-}
-
 /** Cleans a JSON value. */
 export function sanitizeConnectorStructuredValue(value: unknown): { value: unknown; sanitized: boolean; fullySanitized: boolean } {
   return callCoreWasmRaw('mcp_fed_sanitize_structured', {}, JSON.stringify(value) ?? 'null');

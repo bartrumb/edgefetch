@@ -44,7 +44,7 @@ var ErrNoInput = errors.New("company: name or domain is required")
 // ErrInvalidDomain is returned when the domain is not a safe public hostname.
 var ErrInvalidDomain = errors.New("company: invalid or non-public domain")
 
-// PlanInput is the `company_plan` request.
+// PlanInput is the company to look up.
 type PlanInput struct {
 	Name   string `json:"name,omitempty"`
 	Domain string `json:"domain,omitempty"`
@@ -59,7 +59,7 @@ type FetchRequest struct {
 	Optional bool   `json:"optional,omitempty"`
 }
 
-// PlanOutput is the `company_plan` response.
+// PlanOutput is where to look.
 type PlanOutput struct {
 	Name       string         `json:"name,omitempty"`
 	Domain     string         `json:"domain,omitempty"`

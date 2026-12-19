@@ -21,19 +21,18 @@ func callCompanyOp(t *testing.T, op string, payload any) map[string]any {
 	return out
 }
 
-func TestCompanyWasmOpsRoundTrip(t *testing.T) {
-	plan := callCompanyOp(t, "company_plan", map[string]any{"name": "Acme Widgets", "domain": "https://www.acmewidgets.com/"})
-	reqs, _ := plan["requests"].([]any)
-	if plan["domain"] != "acmewidgets.com" || len(reqs) != 4 {
-		t.Fatalf("plan %+v", plan)
+func TestCompanyPlacesOps(t *testing.T) {
+	asked := callCompanyOp(t, "company_places_request", map[string]any{"name": "Acme Widgets", "domain": "https://www.acmewidgets.com/"})
+	request, _ := asked["request"].(map[string]any)
+	if asked["server"] != "google-maps" || request["query"] != "Acme Widgets headquarters" || request["url"] != "https://places.googleapis.com/v1/places:searchText" {
+		t.Fatalf("request %+v", asked)
 	}
-
-	if bad := callCompanyOp(t, "company_plan", map[string]any{}); bad["error"] == nil {
-		t.Fatalf("expected error for empty plan, got %+v", bad)
+	if none := callCompanyOp(t, "company_places_request", map[string]any{"name": 7}); none["request"] != nil {
+		t.Fatalf("no company: %+v", none)
 	}
-
-	q := callCompanyOp(t, "company_places_query", map[string]any{"name": "Acme Widgets", "hqHint": "Springfield"})
-	if q["query"] != "Acme Widgets headquarters Springfield" {
-		t.Fatalf("places query %+v", q)
+	tools := []map[string]any{{"name": "search_places", "inputSchema": map[string]any{"type": "object"}}}
+	found := callCompanyOp(t, "company_places_call", map[string]any{"tools": tools, "query": "Acme"})
+	if call, _ := found["call"].(map[string]any); call["tool"] != "search_places" || call["action"] != "call_tool" {
+		t.Fatalf("call %+v", found)
 	}
 }

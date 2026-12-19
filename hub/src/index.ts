@@ -27,24 +27,19 @@ import { handleAgentRun, handleAgentStart, handleAgentTrace } from './routes/age
 import { handleArtifactRead } from './routes/artifacts';
 import { handleBatchScrapeJob, handleBatchScrapeStart } from './routes/batch-scrape';
 import { handleCatalogRecords, handleCatalogStart, handleCatalogStatus } from './routes/catalog';
-import { handleCollectionSearch } from './routes/collections';
 import { handleCompany, handleSalaries } from './routes/company';
 import { handleCompat } from './routes/compat';
 import { createHubContext, type HubContext, type RouteContext, withStores } from './routes/context';
 import { handleCrawlJob, handleCrawlPreview, handleCrawlStart } from './routes/crawl';
-import { handleExtract } from './routes/extract';
 import { handleIngestTab } from './routes/ingest-tab';
-import { handleInteract } from './routes/interact';
-import { handleJobs } from './routes/jobs';
-import { handleMap } from './routes/map';
 import { handleMcp } from './routes/mcp';
 import { handleMcpCatalog, handleMcpQuery, handleMcpRegistry, handleMcpShared } from './routes/mcp-connectors';
 import { handleNodeArtifactUpload, handleNodeRelayReply, handleNodeRelaySearch, handleNodeReply, handleNodeSocket } from './routes/node';
+import { handleExtract, handleInteract, handleJobs, handleMap, handleScrape } from './routes/pages';
 import { handlePublicRoutes } from './routes/public';
 import { handleAgentList, handleRawFetch } from './routes/raw-fetch';
 import { handleCapabilities, handleExtractors, handleHostGaps, handleHosts, handleSearchSpend } from './routes/reads';
-import { handleScrape } from './routes/scrape';
-import { handleSearch } from './routes/search';
+import { handleCollectionSearch, handleSearch } from './routes/search';
 import { runScheduled } from './scheduled';
 
 export { AgentHubDO } from './agent-hub-do';

@@ -12,7 +12,6 @@ import type { ActivityStore } from '../src/activity-log.ts';
 import { MAX_RELAY_SEARCHES } from '../src/node-relay.ts';
 
 import { gzipSync } from 'node:zlib';
-import { readRouteSources } from './helpers/route-sources';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
@@ -8529,42 +8528,6 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
   assert.ok(String(authCodeFlow?.tokenUrl).endsWith('/oauth/token'));
   assert.ok('crawl:read' in (authCodeFlow?.scopes as Record<string, unknown>));
   assert.ok('crawl:fetch' in (authCodeFlow?.scopes as Record<string, unknown>));
-
-  // 3. Anti-drift `/v1/*` route scanner across `hub/src/index.ts` -> 100% must exist in `spec.paths`!
-  const indexSrc = readRouteSources(resolve(hubDir, 'src'));
-  const specPaths = liveSpec.paths as Record<string, Record<string, unknown>>;
-  const discoveredV1Routes = new Set<string>();
-
-  for (const m of indexSrc.matchAll(/url\.pathname\s*===\s*'(\/v1\/[^']+)'/g)) {
-    discoveredV1Routes.add(m[1]!);
-  }
-  for (const m of indexSrc.matchAll(/url\.pathname\.startsWith\('(\/v1\/[^']+)'\)/g)) {
-    const prefix = m[1]!;
-    if (prefix === '/v1/artifacts/') {
-      discoveredV1Routes.add('/v1/artifacts/{blobSha256}');
-      if (indexSrc.includes("artifactPath.endsWith('/search')")) discoveredV1Routes.add('/v1/artifacts/{blobSha256}/search');
-    } else {
-      discoveredV1Routes.add(`${prefix}{id}`);
-    }
-  }
-  for (const m of indexSrc.matchAll(/\/\^\\\/v1\\\/([^$]+)\$\//g)) {
-    const rawPattern = `/v1/${m[1]!.replace(/\\\//g, '/')}`;
-    const normalized = rawPattern
-      .replace('/batch/scrape/([^/]+)', '/batch/scrape/{batchId}')
-      .replace('/agent/([^/]+)', '/agent/{agentId}')
-      .replace('/crawl/([^/]+)', '/crawl/{crawlId}')
-      .replace('/collections/([^/]+)', '/collections/{collectionId}')
-      .replace('/catalog/([^/]+)', '/catalog/{catalogId}');
-    discoveredV1Routes.add(normalized);
-  }
-
-  assert.ok(discoveredV1Routes.size >= 20, `Expected >= 20 /v1/* routes in index.ts, found ${discoveredV1Routes.size}`);
-  for (const v1Path of discoveredV1Routes) {
-    assert.ok(
-      Object.prototype.hasOwnProperty.call(specPaths, v1Path),
-      `Anti-drift failure: Hub route "${v1Path}" in hub/src/index.ts is missing from OpenAPI spec.paths!`,
-    );
-  }
 
   // Also verify zero-drift sharing with all 20 canonical MCP tool schemas
   const canonicalTools = buildCanonicalMcpToolSchemas();

@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { readRouteSources } from './helpers/route-sources';
+import { declaredRoutes, readRouteSources } from './helpers/route-sources';
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
 import { type HubSocketLike } from '../src/agent-hub.ts';
@@ -794,91 +794,14 @@ function extractCanonicalRoutesFromSource(sources: {
     upsert('/fetch', 'post', 'owner_bearer', ['target', 'site', 'artifacts', 'hydrate']);
   }
 
-  // 2. Parse every `/v1/*` route handler block directly from `hub/src/index.ts` and inspect its real method + scope checks!
-  const normalizeV1Path = (raw: string) =>
-    raw
-      .replace('/batch/scrape/([^/]+)', '/batch/scrape/{batchId}')
-      .replace('/agent/([^/]+)/trace', '/agent/{agentId}/trace')
-      .replace('/agent/([^/]+)', '/agent/{agentId}')
-      .replace('/crawl/([^/]+)', '/crawl/{crawlId}')
-      .replace('/collections/([^/]+)/search', '/collections/{collectionId}/search')
-      .replace('/catalog/([^/]+)/records', '/catalog/{catalogId}/records')
-      .replace('/catalog/([^/]+)', '/catalog/{catalogId}');
-
-  const lines = sources.indexSrc.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    let detectedPath: string | null = null;
-    const exactM = /url\.pathname\s*===\s*'(\/v1\/[^']+)'/.exec(line);
-    const startsM = /url\.pathname\.startsWith\('(\/v1\/[^']+)'\)/.exec(line);
-    const regexM = /const\s+(\w+)\s*=\s*\/\^\\\/v1\\\/([^$]+)\$\/\.exec\(url\.pathname\)/.exec(line);
-    if (exactM) {
-      detectedPath = exactM[1]!;
-    } else if (startsM) {
-      detectedPath = startsM[1] === '/v1/artifacts/' ? '/v1/artifacts/{blobSha256}' : `${startsM[1]}{id}`;
-    } else if (regexM) {
-      detectedPath = normalizeV1Path(`/v1/${regexM[2]!.replace(/\\\//g, '/')}`);
-    }
-    if (!detectedPath) continue;
-
-    // Slice the route handler block up to the next top-level route check
-    let depth = 0;
-    let entered = false;
-    const blockLines: string[] = [];
-    for (let j = i; j < Math.min(lines.length, i + 160); j++) {
-      const l = lines[j]!;
-      blockLines.push(l);
-      for (const ch of l) {
-        if (ch === '{') {
-          depth++;
-          entered = true;
-        } else if (ch === '}') {
-          depth--;
-        }
-      }
-      if (entered && depth <= 0 && j > i) break;
-    }
-    const block = blockLines.join('\n');
-    const qParams = [...block.matchAll(/url\.searchParams\.(?:get|getAll)\('([^']+)'\)/g)].map((m) => m[1]!);
-
-    // Determine HTTP methods handled in this block
-    const methodsInBlock: string[] = [];
-    for (const m of ['GET', 'POST', 'DELETE']) {
-      if (new RegExp(`request\\.method\\s*===\\s*'${m}'`).test(block)) {
-        methodsInBlock.push(m.toLowerCase());
-      }
-    }
-
-    for (const m of methodsInBlock) {
-      let methodSubBlock = block;
-      if (methodsInBlock.length > 1) {
-        const subIdx = block.indexOf(`request.method === '${m.toUpperCase()}'`);
-        if (subIdx >= 0) {
-          methodSubBlock = block.slice(subIdx, subIdx + 900);
-        }
-      }
-      let sec: ExtractedSourceRoute['securityKind'];
-      if (detectedPath === '/v1/mcp/query') {
-        sec = methodSubBlock.includes("includes('mcp:call')") ? 'oauth_mcp_query' : 'public';
-      } else if (
-        methodSubBlock.includes("includes('crawl:read')") ||
-        (block.includes("includes('crawl:read')") && m === 'get')
-      ) {
-        sec = 'oauth_read';
-      } else if (methodSubBlock.includes("includes('crawl:fetch')") || block.includes("includes('crawl:fetch')")) {
-        sec = 'oauth_fetch';
-      } else {
-        // Un-scoped route bug! Mark as `'public'` so contract validation against `oauth2Pkce` immediately FAILS!
-        sec = 'public';
-      }
-      upsert(detectedPath, m, sec, m === 'get' ? qParams : []);
-      // Store exact per-method security on multi-method paths
-      (routes.get(detectedPath) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> }).methodSecurity ??= {};
-      (routes.get(detectedPath) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> }).methodSecurity![m] = sec;
-      // The artifact reader's `/search` suffix is served by the same block, under the same scope check.
-      if (detectedPath === '/v1/artifacts/{blobSha256}' && block.includes("endsWith('/search')")) {
-        upsert(`${detectedPath}/search`, m, sec, []);
-      }
+  // 2. Every `/v1/*` route, with the access that its declaration asks for.
+  const kinds: Record<string, ExtractedSourceRoute['securityKind']> = { read: 'oauth_read', connector: 'oauth_read', fetch: 'oauth_fetch' };
+  for (const { path, methods, queryParams } of declaredRoutes(sources.indexSrc)) {
+    for (const [method, access] of Object.entries(methods)) {
+      const kind = path === '/v1/mcp/query' ? 'oauth_mcp_query' : (kinds[access] ?? 'public');
+      upsert(path, method, kind, method === 'get' ? queryParams : []);
+      const route = routes.get(path) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> };
+      route.methodSecurity = { ...route.methodSecurity, [method]: kind };
     }
   }
 
@@ -1279,13 +1202,11 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
       },
     },
     {
-      name: '5. Missing scope check in index.ts source (/v1/capabilities drops crawl:read guard)',
+      name: '5. The route in the source asks for less than documented (/v1/scrape with crawl:read)',
       run: () => {
-        const mutatedIndex = indexSrc.replace(
-          /if \(request\.method === 'GET' && url\.pathname === '\/v1\/capabilities'\) \{[\s\S]*?return Response\.json\(buildCapabilities/,
-          `if (request.method === 'GET' && url.pathname === '/v1/capabilities') {\n  return withRouteSpan('edgefetch.capabilities', {}, async () => {\n    return Response.json(buildCapabilities`,
-        );
-        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: mutatedIndex, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        const weaker = indexSrc.replace("{ path: '/v1/scrape', methods: { POST: 'fetch' }", "{ path: '/v1/scrape', methods: { POST: 'read' }");
+        if (weaker === indexSrc) return; // Nothing was planted, so the check below fails.
+        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: weaker, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {

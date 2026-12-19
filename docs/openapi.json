@@ -2943,6 +2943,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "`full` includes descriptions and images; `lean` returns compact pricing, SKU and availability fields.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "full",
+                "lean"
+              ],
+              "default": "full"
+            }
           }
         ],
         "responses": {

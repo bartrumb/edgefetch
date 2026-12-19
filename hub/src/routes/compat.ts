@@ -138,7 +138,7 @@ export async function handleCompat(c: RouteContext): Promise<Response | null> {
                 isPriv,
               );
             }
-          } else if ((inFlightScrapesByUser.get(callerUid) ?? 0) >= MAX_CONCURRENT_SCRAPES_PER_USER) {
+          } else if ((inFlightScrapesByUser.running.get(callerUid) ?? 0) >= MAX_CONCURRENT_SCRAPES_PER_USER) {
             const isPriv = await resolveCompatPrePrivate();
             void request.body?.cancel().catch(() => undefined);
             return userQuotaExceededResponse(

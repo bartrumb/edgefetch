@@ -510,7 +510,7 @@ test('the compatibility routes and crawl status send private headers', async (t)
   await cloneTestReq.body?.cancel().catch(() => undefined);
 
   // 1. /v2/scrape, /compat/firecrawl/v2/scrape, /v2/batch/scrape & /compat/firecrawl/v2/batch/scrape
-  //    429 user_quota_exceeded for bobTok and owner ({ visibility: 'private' } & public, including >1 MiB no-CL body)
+  //    429 user_quota_exceeded for bobTok and owner ({ visibility: 'private' } & public, and 413 for a body over 1 MiB)
   for (const [label, tok, scrapeBody, batchBody] of [
     [
       'non-owner-bob',
@@ -564,14 +564,11 @@ test('the compatibility routes and crawl status send private headers', async (t)
         assert.equal(jPub429.error, 'user_quota_exceeded');
         assert.equal(jPub429.visibility, undefined, `${epPath} (owner-public) visibility`);
 
-        // Content-Length-less > MAX_CALL_UTF8_BYTES body under owner quota must return 429 no-store without deadlocking
-        const rHuge429 = await postRaw(epPath, hugeBodyStr, ownerTok);
-        assert.equal(rHuge429.status, 429, `${epPath} (owner huge no-CL) 429`);
-        assert.equal(rHuge429.headers.get('cache-control'), 'no-store', `${epPath} (owner huge no-CL) Cache-Control`);
-        assert.equal(rHuge429.headers.get('retry-after'), '2', `${epPath} (owner huge no-CL) Retry-After`);
-        const jHuge429 = (await rHuge429.json()) as { error?: string; visibility?: string };
-        assert.equal(jHuge429.error, 'user_quota_exceeded');
-        assert.equal(jHuge429.visibility, undefined, `${epPath} (owner huge no-CL) visibility`);
+        // A body over the limit never works, so it is refused as too large and not with an invitation to try again.
+        const tooLarge = await postRaw(epPath, hugeBodyStr, ownerTok);
+        assert.equal(tooLarge.status, 413, `${epPath} (too large)`);
+        assert.equal(tooLarge.headers.get('cache-control'), 'no-store', `${epPath} (too large) Cache-Control`);
+        assert.equal(tooLarge.headers.get('retry-after'), null, `${epPath} (too large) Retry-After`);
       }
     }
 

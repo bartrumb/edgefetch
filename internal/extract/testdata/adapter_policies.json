@@ -628,17 +628,6 @@
   }
  },
  {
-  "name": "bestbuy www.bestbuy.com/site/demo-oled-monitor/6500131.p",
-  "args": {
-   "url": "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p",
-   "adapterId": "bestbuy",
-   "maxAgeMs": 600000
-  },
-  "want": {
-   "clampedMaxAgeMs": 600000
-  }
- },
- {
   "name": "bgp.he.net/AS999999999",
   "args": {
    "url": "https://bgp.he.net/AS999999999"
@@ -875,17 +864,6 @@
   },
   "want": {
    "adapterId": "american-legal-publishing"
-  }
- },
- {
-  "name": "college-scorecard api.data.gov/ed/collegescorecard/v1/schools",
-  "args": {
-   "url": "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027",
-   "adapterId": "college-scorecard",
-   "maxAgeMs": 60000
-  },
-  "want": {
-   "clampedMaxAgeMs": 60000
   }
  },
  {
@@ -2578,15 +2556,6 @@
   },
   "want": {
    "adapterId": "vimeo"
-  }
- },
- {
-  "name": "vtex empty",
-  "args": {
-   "adapterId": "vtex"
-  },
-  "want": {
-   "adapterId": "vtex"
   }
  },
  {

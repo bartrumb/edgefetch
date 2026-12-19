@@ -426,6 +426,8 @@ export class RequestTracer {
     const mayBeReported = ({ statusOk, attributes }: OtlpSpanInput) => statusOk === false || attributes?.['crawler.outcome'] !== undefined;
     const isHeard = params.env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim() || params.nativeSpanSink || batch.some(mayBeReported);
     if (!isHeard) return false;
+    // The response goes out first: on a new isolate the next step starts the Go engine.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     let prepared: ReturnType<typeof prepareSpans>;
     try {
       prepared = prepareSpans(params.env, batch);

@@ -4333,8 +4333,10 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     );
     assert.equal(admLogin413?.status, 413);
 
-    // 5 failed logins trigger recordAuthFailure -> 429 on 5th attempt
-    let lastLoginStatus = 0;
+    // Five wrong tokens are answered, the sixth is refused, and the page says how long that lasts.
+    const loginStatuses: number[] = [];
+    let lockedPage = '';
+    let lockedFor = 0;
     for (let i = 0; i < 6; i++) {
       const lr = await handleAdminRoute(
         new Request('https://hub.example.com/admin/login', {
@@ -4345,9 +4347,13 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         new URL('https://hub.example.com/admin/login'),
         adminDeps,
       );
-      lastLoginStatus = lr?.status ?? 0;
+      loginStatuses.push(lr!.status);
+      lockedPage = await lr!.text();
+      lockedFor = Number(lr!.headers.get('retry-after'));
     }
-    assert.equal(lastLoginStatus, 429);
+    assert.deepEqual(loginStatuses, [401, 401, 401, 401, 401, 429]);
+    const minutes = Math.ceil(lockedFor / 60);
+    assert.ok(lockedPage.includes(`Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`), `${lockedFor} s`);
 
     // Unauthenticated /admin/api/state -> 401
     const unauthState = await handleAdminRoute(
@@ -7875,7 +7881,11 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
     for (let i = 0; i < 5; i++) {
       assert.equal((await sqlOauth.recordAuthFailure!('oauth:9.9.9.9', now, 60_000, 5)).allowed, true);
     }
-    assert.equal((await sqlOauth.recordAuthFailure!('oauth:9.9.9.9', now, 60_000, 5)).allowed, false);
+    // The window starts with the first failure: refused attempts do not make it longer.
+    for (const [later, retryAfterSec] of [[0, 60], [59_000, 1]] as const) {
+      assert.deepEqual(await sqlOauth.recordAuthFailure!('oauth:9.9.9.9', now + later, 60_000, 5), { allowed: false, retryAfterSec });
+    }
+    assert.equal((await sqlOauth.recordAuthFailure!('oauth:9.9.9.9', now + 60_000, 60_000, 5)).allowed, true);
     oauthSqlDb.close();
 
     // verifyAdminSessionCookie invalid parts (851-852), matchesRegisteredRedirectUri bad registered URI & mismatch (932, 934), invalid resource in /oauth/token

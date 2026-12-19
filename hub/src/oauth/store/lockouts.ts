@@ -66,11 +66,10 @@ export function lockoutMethods(db: OAuthDb): Pick<OAuthStore, 'checkAuthLockout'
         sql.exec('INSERT OR REPLACE INTO auth_failures (bucket, count, reset_at) VALUES (?, 1, ?)', bucket, now + windowMs);
         return { allowed: true, retryAfterSec: 0 };
       }
-      const nextCount = row.count + 1;
-      sql.exec('UPDATE auth_failures SET count = ? WHERE bucket = ?', nextCount, bucket);
-      if (nextCount > maxFailures) {
+      if (row.count >= maxFailures) {
         return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((row.reset_at - now) / 1_000)) };
       }
+      sql.exec('UPDATE auth_failures SET count = count + 1 WHERE bucket = ?', bucket);
       return { allowed: true, retryAfterSec: 0 };
     },
     clearAuthFailures(bucket) {

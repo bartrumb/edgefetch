@@ -4,7 +4,7 @@ import { isValidSecretMatch, matchCallerToken, sameBytes } from '../auth';
 import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../github-sign-in';
 import { ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, formatCookie } from '../oauth';
 import { dashboardPage, loginPage } from '../pages';
-import { oauthLimits } from '../oauth/rules';
+import { oauthLimits, pageRefusal } from '../oauth/rules';
 import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
 import type { AdminOp, AdminRequestContext, AdminSignInContext } from './context';
 import { ADMIN_HTML_HEADERS, ADMIN_JSON_HEADERS, adminJson, withAdminAuditSpan } from './http';
@@ -104,27 +104,26 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
 
   if (path === '/admin/login' && request.method === 'POST') {
     return withAdminAuditSpan('login', async (span) => {
-      const refuse = (status: number, outcome: string, message: string, headers?: Record<string, string>) => {
+      const refuse = (reason: string, retryAfterSec = 0) => {
+        const { status, outcome, message } = pageRefusal('login', reason, retryAfterSec);
+        const headers: Record<string, string> = retryAfterSec ? { 'retry-after': String(retryAfterSec) } : {};
         span.setAttributes({ 'admin.outcome': outcome, 'http.response.status_code': status });
         span.setStatus(false, outcome);
         const page = loginPage({ serviceName: deps.serviceName, error: message, github: githubEnabled, ownerToken: hasOwnerSecret });
         return new Response(page, { status, headers: { ...ADMIN_HTML_HEADERS, ...headers } });
       };
-      if (!hasOwnerSecret) return refuse(403, 'owner_token_disabled', 'Caller token login is disabled; sign in with GitHub.');
+      if (!hasOwnerSecret) return refuse('owner_token_disabled');
       const now = Date.now();
       const clientIp = clientRateLimitKey(request.headers.get('cf-connecting-ip'));
       const cappedForm = await readBodyTextCapped(request, 8_192);
-      if (!cappedForm.ok) return refuse(413, 'payload_too_large', 'Login payload too large.');
+      if (!cappedForm.ok) return refuse('payload_too_large');
       const supplied = (new URLSearchParams(cappedForm.text).get('token') ?? '').trim();
       // The right token works from a locked address too, or an attacker who shares the address could lock the owner out.
       if (!isValidSecretMatch(supplied, ownerSecret)) {
         const bucket = `admin:${clientIp}`;
         const { attemptWindowMs, maxFailedLogins } = oauthLimits();
-        let lock = await deps.oauthStore.checkAuthLockout(bucket, now, maxFailedLogins);
-        if (lock.allowed) lock = await deps.oauthStore.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
-        if (lock.allowed) return refuse(401, 'unauthorized', 'Invalid caller token.');
-        const headers = { 'retry-after': String(lock.retryAfterSec) };
-        return refuse(429, 'rate_limited', 'Too many failed attempts. Try again in 5 minutes.', headers);
+        const lock = await deps.oauthStore.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
+        return lock.allowed ? refuse('unauthorized') : refuse('rate_limited', lock.retryAfterSec);
       }
 
       await deps.oauthStore.clearAuthFailures(`admin:${clientIp}`);

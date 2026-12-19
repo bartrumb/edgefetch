@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 )
 
 // OrgCheckTTLMs is how long a check of a GitHub organization counts.
@@ -15,18 +17,23 @@ const TokenOwner = "owner"
 
 // User is a stored user of the hub.
 type User struct {
-	UserID       string `json:"userId"`
-	GitHubID     string `json:"githubId"`
-	GitHubLogin  string `json:"githubLogin"`
-	Role         string `json:"role"`
-	PromotedBy   string `json:"promotedByOwnerId"`
+	UserID      string `json:"userId"`
+	GitHubID    string `json:"githubId"`
+	GitHubLogin string `json:"githubLogin"`
+	AvatarURL   string `json:"avatarUrl,omitempty"`
+	// Role is "owner" or "member".
+	Role string `json:"role"`
+	// PromotedBy is who made the user an owner: the GitHub ID of the founder, or TokenOwner.
+	PromotedBy   string `json:"promotedByOwnerId,omitempty"`
 	SessionEpoch int    `json:"sessionEpoch"`
-	Disabled     bool   `json:"disabled"`
+	Disabled     bool   `json:"disabled,omitempty"`
 	// AdmittedVia says why the user may sign in: "owner", "allowlist_id", "allowlist_login", "org" or "open".
-	AdmittedVia   string `json:"admittedVia"`
-	AdmittedOrg   string `json:"admittedOrg"`
-	SealedToken   string `json:"encryptedGhToken"`
-	OrgVerifiedAt int64  `json:"orgVerifiedAt"`
+	AdmittedVia   string `json:"admittedVia,omitempty"`
+	AdmittedOrg   string `json:"admittedOrg,omitempty"`
+	SealedToken   string `json:"encryptedGhToken,omitempty"`
+	OrgVerifiedAt int64  `json:"orgVerifiedAt,omitempty"`
+	CreatedAt     int64  `json:"createdAt"`
+	LastLoginAt   int64  `json:"lastLoginAt"`
 }
 
 // Epoch counts the times that all sessions of the user were ended.
@@ -180,15 +187,13 @@ type GitHubProfile struct {
 	UserID    string `json:"userId"`
 }
 
-// SignInRefusal ends a sign-in with a page. Event, Summary and Details are for the activity log, if Event is set.
+// SignInRefusal ends a sign-in with a page. Log is the entry for the activity log, if there is one.
 type SignInRefusal struct {
-	Status  int               `json:"status"`
-	Outcome string            `json:"outcome"`
-	Title   string            `json:"title"`
-	Message string            `json:"message"`
-	Event   string            `json:"event,omitempty"`
-	Summary string            `json:"summary,omitempty"`
-	Details map[string]string `json:"details,omitempty"`
+	Status  int             `json:"status"`
+	Outcome string          `json:"outcome"`
+	Title   string          `json:"title"`
+	Message string          `json:"message"`
+	Log     *hubevent.Event `json:"log,omitempty"`
 }
 
 // ReadProfile reads the reply to /user. httpStatus is 0 if no reply came.
@@ -264,36 +269,33 @@ func (s Settings) admit(p GitHubProfile, users []User, orgsAsked bool) SignInChe
 	if s.IsFounder(person) {
 		return SignInCheck{AdmittedVia: "owner", Evict: evict}
 	}
-	refuse := func(r SignInRefusal) SignInCheck {
+	refuse := func(r SignInRefusal, event, summary string, details map[string]any) SignInCheck {
+		details["userId"], details["githubLogin"] = p.UserID, p.Login
 		r.Status = 403
+		r.Log = &hubevent.Event{Level: hubevent.Warn, Category: "oauth", Name: event, Summary: summary, Details: details}
 		return SignInCheck{Refusal: &r}
 	}
 	if person.Disabled {
 		return refuse(SignInRefusal{
 			Outcome: "account_disabled", Title: "Account Removed",
 			Message: fmt.Sprintf("GitHub account @%s has been disabled or removed from this Hub.", p.Login),
-			Event:   "github_disabled_user_denied",
-			Summary: fmt.Sprintf("Blocked sign-in for removed/disabled GitHub user @%s (%s)", p.Login, p.UserID),
-		})
+		}, "github_disabled_user_denied",
+			fmt.Sprintf("Blocked sign-in for removed/disabled GitHub user @%s (%s)", p.Login, p.UserID), map[string]any{})
 	}
 	// GitHub gives a login that someone left to the next person who asks for it. The numeric ID tells them apart.
 	if holder != nil {
 		return refuse(SignInRefusal{
 			Outcome: "login_collision", Title: "Account Handle Conflict",
 			Message: fmt.Sprintf("GitHub login @%s is already bound to a different immutable GitHub numeric ID on this Hub.", p.Login),
-			Event:   "github_login_collision_blocked",
-			Summary: fmt.Sprintf("Blocked recycled GitHub handle @%s (%s) colliding with existing %s", p.Login, p.UserID, holder.UserID),
-			Details: map[string]string{"existingUserId": holder.UserID},
-		})
+		}, "github_login_collision_blocked",
+			fmt.Sprintf("Blocked recycled GitHub handle @%s (%s) colliding with existing %s", p.Login, p.UserID, holder.UserID), map[string]any{"existingUserId": holder.UserID})
 	}
 	if login == strings.ToLower(strings.TrimSpace(s.GitHubOwnerLogin)) {
 		return refuse(SignInRefusal{
 			Outcome: "owner_id_mismatch", Title: "Owner Identity Mismatch",
 			Message: "This GitHub handle does not match the Hub’s configured immutable numeric GITHUB_OWNER_ID.",
-			Event:   "github_owner_impersonation_blocked",
-			Summary: fmt.Sprintf("Blocked GitHub login @%s (%s) from claiming owner handle configured for gh_%s", p.Login, p.UserID, s.OwnerID()),
-			Details: map[string]string{"configuredOwnerGithubId": s.OwnerID()},
-		})
+		}, "github_owner_impersonation_blocked",
+			fmt.Sprintf("Blocked GitHub login @%s (%s) from claiming owner handle configured for gh_%s", p.Login, p.UserID, s.OwnerID()), map[string]any{"configuredOwnerGithubId": s.OwnerID()})
 	}
 	via := s.AdmittedVia(person)
 	if (via == "" || via == "open") && !orgsAsked && len(s.Allowlist().Orgs) > 0 {
@@ -305,42 +307,24 @@ func (s Settings) admit(p GitHubProfile, users []User, orgsAsked bool) SignInChe
 	return refuse(SignInRefusal{
 		Outcome: "signup_denied", Title: "Account Not Authorized",
 		Message: fmt.Sprintf("GitHub account @%s is not authorized on this Hub (SIGNUP_MODE=%s). Ask the Hub owner to add your login to GITHUB_ALLOWED_USERS.", p.Login, s.Mode()),
-		Event:   "github_signup_denied",
-		Summary: fmt.Sprintf("Denied GitHub sign-in for @%s (%s) under SIGNUP_MODE=%s", p.Login, p.UserID, s.Mode()),
-		Details: map[string]string{"signupMode": s.Mode()},
-	})
+	}, "github_signup_denied",
+		fmt.Sprintf("Denied GitHub sign-in for @%s (%s) under SIGNUP_MODE=%s", p.Login, p.UserID, s.Mode()), map[string]any{"signupMode": s.Mode()})
 }
 
-// SignedInUser is what a sign-in changes in the stored user.
-type SignedInUser struct {
-	Role       string `json:"role"`
-	PromotedBy string `json:"promotedByOwnerId,omitempty"`
-	Epoch      int    `json:"sessionEpoch"`
-	// Refusal is set if the user was disabled or deleted while GitHub was asked.
-	Refusal *SignInRefusal `json:"refusal,omitempty"`
-}
-
-// CompleteSignIn decides the role of a person who was let in. latest is the stored user, read after GitHub answered, and
-// nil if there is none; existed tells whether there was one when the sign-in began.
-func (s Settings) CompleteSignIn(p GitHubProfile, latest *User, existed bool) SignedInUser {
-	founder := s.IsFounder(User{UserID: p.UserID, GitHubID: p.ID})
-	if !founder && (latest == nil && existed || latest != nil && latest.Disabled) {
-		return SignedInUser{Refusal: &SignInRefusal{
+// CompleteSignIn returns the kind of UserWrite that stores a person who was let in. latest is the stored user, read after
+// GitHub answered, and nil if there is none; existed tells whether there was one when the sign-in began. The refusal is
+// for somebody who was disabled or deleted while GitHub was asked.
+func (s Settings) CompleteSignIn(p GitHubProfile, latest *User, existed bool) (string, *SignInRefusal) {
+	switch {
+	case s.IsFounder(User{UserID: p.UserID, GitHubID: p.ID}):
+		return "founder_heal", nil
+	case latest == nil && existed || latest != nil && latest.Disabled:
+		return "", &SignInRefusal{
 			Status: 403, Outcome: "account_disabled", Title: "Account Disabled",
 			Message: fmt.Sprintf("GitHub account @%s has been disabled or removed from this Hub.", p.Login),
-		}}
+		}
+	case existed:
+		return "oauth_login_existing", nil
 	}
-	if latest == nil {
-		latest = &User{UserID: p.UserID, GitHubID: p.ID}
-	}
-	out := SignedInUser{Role: "member", Epoch: latest.Epoch()}
-	if latest.Disabled {
-		out.Epoch++
-	}
-	if founder {
-		out.Role, out.PromotedBy = "owner", p.ID
-	} else if s.LiveRole(*latest) == "owner" {
-		out.Role, out.PromotedBy = "owner", latest.PromotedBy
-	}
-	return out
+	return "oauth_login_new", nil
 }

@@ -1,7 +1,7 @@
-/** Hub user accounts. */
+/** Hub user accounts. What a change makes of a stored user is in Go (`internal/hubrules/userwrite.go`). */
+import { callCoreWasm } from '../../wasm-bridge';
 import type { HubUserRecord, OAuthStore, UserAdmissionMethod } from '../types';
 import { normalizeRoleForUser, type OAuthDb } from './schema';
-import { applyUserMutation } from './user-mutations';
 
 interface UserRow {
   user_id: string;
@@ -54,25 +54,96 @@ function userFromRow(r: UserRow, counts?: TokenCounts): HubUserRecord {
   };
 }
 
+const USER_COLUMNS = [
+  'user_id', 'github_id', 'github_login', 'avatar_url', 'role', 'promoted_by_owner_id', 'session_epoch', 'disabled',
+  'admitted_via', 'admitted_org', 'encrypted_gh_token', 'org_verified_at', 'created_at', 'last_login_at',
+]; // prettier-ignore
+
+/** Writes the whole row, here and in the copy in D1. */
+export const USER_UPSERT_SQL = `INSERT INTO users (${USER_COLUMNS.join(', ')}) VALUES (${USER_COLUMNS.map(() => '?').join(', ')})
+  ON CONFLICT(user_id) DO UPDATE SET ${USER_COLUMNS.filter((c) => c !== 'user_id' && c !== 'created_at')
+    .map((c) => `${c} = excluded.${c}`)
+    .join(', ')}`;
+
+export function userValues(u: HubUserRecord): Array<string | number | null> {
+  return [
+    u.userId,
+    u.githubId || null,
+    u.githubLogin || u.userId,
+    u.avatarUrl || null,
+    u.role,
+    u.promotedByOwnerId || null,
+    u.sessionEpoch ?? 1,
+    u.disabled ? 1 : 0,
+    u.admittedVia || null,
+    u.admittedOrg || null,
+    u.encryptedGhToken || null,
+    u.orgVerifiedAt ?? null,
+    u.createdAt,
+    u.lastLoginAt,
+  ];
+}
+
+interface WrittenUser {
+  /** Null if the change does not apply to the user as they are now. */
+  user: HubUserRecord | null;
+  reason?: HubUserRecord['disableFailedReason'];
+  endAccess?: boolean;
+  evicted?: HubUserRecord[];
+}
+
 export function userMethods(db: OAuthDb): Pick<
   OAuthStore,
   | 'upsertUser'
   | 'getUser'
   | 'listUsers'
-  | 'countUsers'
   | 'enforcePinnedFounderOwners'
 > {
   const { ensureMultiUserColumns, demoteUnapprovedOwnersSqlite, sql } = db;
+  const endAccess = (userId: string) => {
+    sql.exec(
+      'DELETE FROM oauth_grant_rate_limits WHERE grant_id IN (SELECT DISTINCT grant_id FROM oauth_tokens WHERE user_id = ?)',
+      userId,
+    );
+    sql.exec('DELETE FROM oauth_tokens WHERE user_id = ?', userId);
+    sql.exec('DELETE FROM oauth_codes WHERE user_id = ?', userId);
+  };
 
   return {
-    upsertUser(user) {
+    upsertUser(change) {
       ensureMultiUserColumns();
-      if (user.reconcilePinnedOwnerId) {
-        demoteUnapprovedOwnersSqlite(user.reconcilePinnedOwnerId);
-      } else {
-        demoteUnapprovedOwnersSqlite();
+      demoteUnapprovedOwnersSqlite(change.reconcilePinnedOwnerId);
+      const { userId } = change;
+      const row = sql.exec<UserRow>('SELECT * FROM users WHERE user_id = ? LIMIT 1', userId).toArray()[0];
+      const stored = row ? userFromRow(row) : null;
+      const holders =
+        change.mutationKind === 'founder_heal'
+          ? sql
+              .exec<UserRow>(
+                `SELECT * FROM users WHERE user_id != ? AND (LOWER(github_login) = LOWER(?) OR github_id = ?)`,
+                userId,
+                change.githubLogin ?? userId,
+                change.githubId ?? '',
+              )
+              .toArray()
+              .map((r) => userFromRow(r))
+          : [];
+      const written = callCoreWasm<WrittenUser>('write_user', { change, stored, holders });
+      if (!written.user) {
+        const { reason } = written;
+        return { ...(stored ?? { ...change, disabled: true }), mutationAborted: true, ...(reason ? { disableFailedReason: reason } : {}) };
       }
-      return applyUserMutation(db, user, (userId) => this.getUser!(userId) as HubUserRecord | null);
+      for (const u of written.evicted ?? []) {
+        sql.exec(USER_UPSERT_SQL, ...userValues(u));
+        endAccess(u.userId);
+      }
+      sql.exec(USER_UPSERT_SQL, ...userValues(written.user));
+      if (written.endAccess) endAccess(userId);
+      else if (written.user.role !== stored?.role) {
+        sql.exec('UPDATE oauth_tokens SET user_role = ? WHERE user_id = ?', written.user.role, userId);
+        sql.exec('UPDATE oauth_codes SET user_role = ? WHERE user_id = ?', written.user.role, userId);
+      }
+      return this.getUser(userId) as HubUserRecord;
     },
     getUser(userId) {
       ensureMultiUserColumns();
@@ -117,13 +188,6 @@ export function userMethods(db: OAuthDb): Pick<
         )
         .toArray()
         .map((r) => userFromRow(r, countsByUser.get(r.user_id)));
-    },
-    countUsers() {
-      ensureMultiUserColumns();
-      const row = sql
-        .exec<{ c: number }>("SELECT COUNT(*) AS c FROM users WHERE user_id != 'owner'")
-        .toArray()[0];
-      return row?.c ?? 0;
     },
     enforcePinnedFounderOwners(pinnedOwnerId) {
       return demoteUnapprovedOwnersSqlite(pinnedOwnerId);

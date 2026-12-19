@@ -7,19 +7,16 @@
  */
 
 import { sha256Base64Url } from './bytes';
-import { base64ToBytes, bytesToBase64Url } from './bytes';
 import * as oauth from 'oauth4webapi';
-import { sameBytes } from './auth';
-import { ensureTable } from './d1-schema';
 import {
   type GitHubAuthEnv,
   mintSessionJwt,
+  mirrorUserToD1,
   reconcileUpgradedFounderOwners,
   resolveGitHubSafeFetch,
   sealGitHubUserAccessToken,
   settingsForRules,
   signInSettings,
-  USERS_LEGACY_COLUMN_MIGRATIONS,
 } from './github-auth';
 import {
   formatCookie,
@@ -30,8 +27,11 @@ import {
   type UserAdmissionMethod,
   type UserRole,
 } from './oauth';
+import type { UserMutationKind } from './oauth/types';
 import { signInErrorPage } from './pages';
-import { cookieName, oauthLimits, readHostCookie } from './oauth/rules';
+import type { HubEventInput } from './activity-log';
+import { seal, unseal } from './oauth/encoding';
+import { askOnce, cookieName, type EventSink, oauthLimits, readHostCookie, writeAudit } from './oauth/rules';
 import { clientRateLimitKey } from './safe-input';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -73,111 +73,7 @@ interface SealedGitHubState {
   exp: number;
 }
 
-async function hmacSignState(secret: string, message: string): Promise<string> {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(`gh-oauth-state:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-  return bytesToBase64Url(new Uint8Array(sig));
-}
-
-async function sealGitHubState(secret: string, data: SealedGitHubState): Promise<string> {
-  const payloadB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(data)));
-  const sig = await hmacSignState(secret, payloadB64);
-  return `${payloadB64}.${sig}`;
-}
-
-async function unsealGitHubState(secret: string, raw: string, now: number): Promise<SealedGitHubState | null> {
-  const dot = raw.indexOf('.');
-  if (dot <= 0) return null;
-  const payloadB64 = raw.slice(0, dot);
-  const sig = raw.slice(dot + 1);
-  const expected = await hmacSignState(secret, payloadB64);
-  if (!sameBytes(sig, expected)) return null;
-  try {
-    const parsed = JSON.parse(new TextDecoder().decode(base64ToBytes(payloadB64))) as SealedGitHubState;
-    if (
-      !parsed ||
-      typeof parsed.state !== 'string' ||
-      typeof parsed.nonce !== 'string' ||
-      parsed.nonce.length < 16 ||
-      typeof parsed.codeVerifier !== 'string' ||
-      typeof parsed.exp !== 'number' ||
-      parsed.exp <= now
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-async function mirrorUserToMetaD1(metaDb: D1Database | undefined, user: HubUserRecord): Promise<void> {
-  if (!metaDb) return;
-  try {
-    await metaDb
-      .prepare(
-        `CREATE TABLE IF NOT EXISTS users (
-           user_id TEXT PRIMARY KEY,
-           github_id TEXT UNIQUE,
-           github_login TEXT NOT NULL,
-           avatar_url TEXT,
-           role TEXT NOT NULL DEFAULT 'member',
-           promoted_by_owner_id TEXT,
-           session_epoch INTEGER NOT NULL DEFAULT 1,
-           disabled INTEGER NOT NULL DEFAULT 0,
-           admitted_via TEXT,
-           admitted_org TEXT,
-           encrypted_gh_token TEXT,
-           org_verified_at INTEGER,
-           created_at INTEGER NOT NULL,
-           last_login_at INTEGER NOT NULL
-         )`,
-      )
-      .run();
-    await ensureTable(metaDb, 'users', { columns: USERS_LEGACY_COLUMN_MIGRATIONS });
-    await metaDb
-      .prepare(
-        `INSERT INTO users (
-           user_id, github_id, github_login, avatar_url, role, promoted_by_owner_id, session_epoch, disabled,
-           admitted_via, admitted_org, encrypted_gh_token, org_verified_at, created_at, last_login_at
-         )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(user_id) DO UPDATE SET
-           github_id = COALESCE(excluded.github_id, users.github_id),
-           github_login = excluded.github_login,
-           avatar_url = excluded.avatar_url,
-           role = excluded.role,
-           promoted_by_owner_id = excluded.promoted_by_owner_id,
-           session_epoch = excluded.session_epoch,
-           disabled = excluded.disabled,
-           admitted_via = excluded.admitted_via,
-           admitted_org = excluded.admitted_org,
-           encrypted_gh_token = excluded.encrypted_gh_token,
-           org_verified_at = excluded.org_verified_at,
-           last_login_at = excluded.last_login_at`,
-      )
-      .bind(
-        user.userId,
-        user.githubId ?? null,
-        user.githubLogin ?? user.userId,
-        user.avatarUrl ?? null,
-        user.role,
-        user.role === 'owner' ? (user.promotedByOwnerId ?? null) : null,
-        user.sessionEpoch ?? 1,
-        user.disabled ? 1 : 0,
-        user.admittedVia ?? null,
-        user.admittedOrg ?? null,
-        user.encryptedGhToken ?? null,
-        user.orgVerifiedAt ?? null,
-        user.createdAt,
-        user.lastLoginAt,
-      )
-      .run();
-  } catch {
-    // Non-fatal mirror when optional META D1 is unmigrated or read-only in tests
-  }
-}
+const stateKey = (secret: string) => `gh-oauth-state:${secret}`;
 
 /** Where the browser goes after the sign-in: a page of this hub. */
 function safeReturnTo(raw: unknown): string {
@@ -223,13 +119,13 @@ export async function startGitHubOAuthFlow(params: {
   const state = oauth.generateRandomState();
   const nonce = randomUrlToken(24);
 
-  const sealedCookie = await sealGitHubState(signingSecret, {
+  const sealedCookie = await seal(stateKey(signingSecret), {
     state,
     nonce,
     codeVerifier,
     returnTo,
     exp: now + GITHUB_STATE_TTL_MS,
-  });
+  } satisfies SealedGitHubState);
 
   const ghScope = asksOrgs ? 'read:user read:org' : 'read:user';
 
@@ -270,13 +166,7 @@ interface CallbackParams {
   serviceName: string;
   publicOrigin?: string;
   now?: number;
-  onEvent?: (ev: {
-    level: 'info' | 'warn' | 'error';
-    category: 'oauth';
-    event: string;
-    summary: string;
-    details?: Record<string, unknown>;
-  }) => Promise<void> | void;
+  onEvent?: EventSink;
 }
 
 interface SignIn extends CallbackParams {
@@ -301,23 +191,19 @@ interface Admission {
   orgVerifiedAt?: number;
 }
 
-/** A refusal as the rules word it, with an event for the log of the hub if it has one. */
+/** A refusal as the rules word it, with an entry for the activity log if it has one. */
 interface SignInRefusal {
   status: number;
   outcome: string;
   title: string;
   message: string;
-  event?: string;
-  summary?: string;
-  details?: Record<string, string>;
+  log?: HubEventInput;
 }
 
 interface SignInCheck {
   admittedVia?: UserAdmissionMethod;
   refusal?: SignInRefusal;
   askOrgs?: boolean;
-  /** Users who hold the login of the owner. */
-  evict?: string[];
   /** Stored owners whom nothing in the settings allows now. */
   demote?: string[];
 }
@@ -325,22 +211,20 @@ interface SignInCheck {
 /** Ends a sign-in with a page for the person. */
 class SignInRefused extends Error {
   constructor(
-    readonly status: number,
-    readonly outcome: string,
-    readonly title: string,
-    message: string,
-    readonly headers: Record<string, string> = {},
+    readonly refusal: SignInRefusal,
+    readonly retryAfterSec = 0,
+    /** Counts towards the limit of failed attempts. */
+    readonly countsAsFailure = false,
   ) {
-    super(message);
+    super(refusal.message);
   }
 }
 
-function refusedBy(r: SignInRefusal): SignInRefused {
-  return new SignInRefused(r.status, r.outcome, r.title, r.message);
+/** Ends a sign-in before GitHub said who the person is. */
+function endedBy(outcome: string, retryAfterSec = 0): SignInRefused {
+  const { refusal } = askOnce<{ refusal: SignInRefusal }>('refusal', { where: 'callback', outcome, retryAfterSec });
+  return new SignInRefused(refusal, retryAfterSec, outcome !== 'owner_id_required' && outcome !== 'rate_limited');
 }
-
-/** A refusal that counts towards the limit of failed attempts. */
-class FailedAttempt extends SignInRefused {}
 
 export async function handleGitHubOAuthCallback(
   params: CallbackParams,
@@ -360,23 +244,22 @@ export async function handleGitHubOAuthCallback(
     return { outcome: 'authenticated', userId: user.userId, role: user.role, response: new Response(null, { status: 302, headers }) };
   } catch (err) {
     if (!(err instanceof SignInRefused)) throw err;
-    if (err instanceof FailedAttempt) {
+    const { refusal, retryAfterSec } = err;
+    if (err.countsAsFailure) {
       const { attemptWindowMs, maxFailedCallbacks } = oauthLimits();
       await oauthStore.recordAuthFailure(attemptsKey, now, attemptWindowMs, maxFailedCallbacks);
     }
-    const headers = new Headers({ ...GITHUB_HTML_HEADERS, ...err.headers });
+    const headers = new Headers(GITHUB_HTML_HEADERS);
+    if (retryAfterSec) headers.set('retry-after', String(retryAfterSec));
     headers.append('set-cookie', clearState);
-    const page = signInErrorPage({ serviceName, title: err.title, message: err.message });
-    return { outcome: err.outcome, response: new Response(page, { status: err.status, headers }) };
+    const page = signInErrorPage({ serviceName, title: refusal.title, message: refusal.message });
+    return { outcome: refusal.outcome, response: new Response(page, { status: refusal.status, headers }) };
   }
 }
 
 async function signIn(s: SignIn): Promise<{ user: HubUserRecord; token: string; maxAgeSec: number; returnTo: string }> {
   const { env, oauthStore, metaDb, now } = s;
-  const { ownerIdProblem } = signInSettings(env);
-  if (ownerIdProblem) {
-    throw new SignInRefused(503, 'owner_id_required', 'Owner ID Configuration Required', `${ownerIdProblem} (owner_id_required).`);
-  }
+  if (signInSettings(env).ownerIdProblem) throw endedBy('owner_id_required');
   const { sealed, callback } = await checkState(s);
   const accessToken = await exchangeCode(s, sealed, callback);
   const profile = await readProfile(s, accessToken);
@@ -398,13 +281,7 @@ async function signIn(s: SignIn): Promise<{ user: HubUserRecord; token: string; 
     ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
     now,
   });
-  await s.onEvent?.({
-    level: 'info',
-    category: 'oauth',
-    event: 'github_login_ok',
-    summary: `GitHub user @${profile.login} (${userId}, role=${role}) signed in`,
-    details: { userId, githubLogin: profile.login, role },
-  });
+  await writeAudit(s.onEvent, 'github_login_ok', { userId, githubLogin: profile.login, role });
   return { user, token, maxAgeSec, returnTo: safeReturnTo(sealed.returnTo) };
 }
 
@@ -412,37 +289,24 @@ async function signIn(s: SignIn): Promise<{ user: HubUserRecord; token: string; 
 async function checkState(s: SignIn): Promise<{ sealed: SealedGitHubState; callback: URLSearchParams }> {
   const { request, url, env, oauthStore, now } = s;
   const lock = await oauthStore.checkAuthLockout(s.attemptsKey, now, oauthLimits().maxFailedCallbacks);
-  if (!lock.allowed) {
-    const message = 'Too many failed GitHub callback attempts from this IP. Please wait a few minutes and try again.';
-    throw new SignInRefused(429, 'rate_limited', 'Too Many Sign-In Attempts', message, { 'retry-after': String(lock.retryAfterSec) });
-  }
+  if (!lock.allowed) throw endedBy('rate_limited', lock.retryAfterSec);
 
   const { secure } = cookieName(GITHUB_STATE_COOKIE, url, s.publicOrigin);
   const cookie = readHostCookie(request.headers.get('cookie'), GITHUB_STATE_COOKIE, secure);
-  if (!cookie) {
-    throw new FailedAttempt(400, 'missing_state_cookie', 'Sign-In Session Expired', 'Missing or expired OAuth state cookie. Please start sign-in again.');
-  }
-  const sealed = await unsealGitHubState(s.signingSecret, cookie, now);
-  if (!sealed) {
-    throw new FailedAttempt(400, 'invalid_state_cookie', 'Invalid Sign-In State', 'OAuth state verification failed or expired. Please try again.');
-  }
+  if (!cookie) throw endedBy('missing_state_cookie');
+  const sealed = await unseal<SealedGitHubState>(stateKey(s.signingSecret), cookie, now);
+  if (!sealed) throw endedBy('invalid_state_cookie');
 
   let callback: URLSearchParams;
   try {
     callback = oauth.validateAuthResponse(GITHUB_AS, { client_id: env.GITHUB_CLIENT_ID!.trim() }, url, sealed.state);
   } catch (err) {
-    if (err instanceof oauth.AuthorizationResponseError) {
-      throw new FailedAttempt(400, 'oauth_denied', 'GitHub Sign-In Cancelled', 'GitHub authorization was cancelled or denied.');
-    }
-    throw new FailedAttempt(400, 'state_mismatch', 'Invalid OAuth Callback', 'State parameter mismatch or malformed callback parameters.');
+    throw endedBy(err instanceof oauth.AuthorizationResponseError ? 'oauth_denied' : 'state_mismatch');
   }
 
   // Used up before the code is exchanged, so that a second request with the same cookie cannot get that far.
   const usedKey = `revoked_admin:gh_state:${await sha256Base64Url(`${sealed.state}:${sealed.nonce}`)}`;
-  if (!(await oauthStore.checkAuthLockout(usedKey, now, 1)).allowed) {
-    const message = 'This OAuth sign-in state has already been consumed. Please start sign-in again.';
-    throw new FailedAttempt(400, 'replayed_state_cookie', 'Sign-In State Already Used', message);
-  }
+  if (!(await oauthStore.checkAuthLockout(usedKey, now, 1)).allowed) throw endedBy('replayed_state_cookie');
   await oauthStore.recordAuthFailure(usedKey, now, GITHUB_STATE_TTL_MS + 60_000, 1);
   return { sealed, callback };
 }
@@ -464,8 +328,7 @@ async function exchangeCode(s: SignIn, sealed: SealedGitHubState, callback: URLS
     );
     return (await oauth.processAuthorizationCodeResponse(GITHUB_AS, client, reply)).access_token;
   } catch {
-    const message = 'Could not exchange GitHub authorization code for an access token.';
-    throw new FailedAttempt(401, 'token_exchange_failed', 'GitHub Token Exchange Failed', message);
+    throw endedBy('token_exchange_failed');
   }
 }
 
@@ -498,7 +361,7 @@ async function readGitHub(s: SignIn, accessToken: string, path: string): Promise
 async function readProfile(s: SignIn, accessToken: string): Promise<GitHubProfile> {
   const reply = await readGitHub(s, accessToken, '/user');
   const { profile, refusal } = callCoreWasm<{ profile: GitHubProfile; refusal?: SignInRefusal }>('read_github_profile', reply);
-  if (refusal) throw refusedBy(refusal);
+  if (refusal) throw new SignInRefused(refusal);
   return profile;
 }
 
@@ -510,7 +373,7 @@ async function admit(s: SignIn, profile: GitHubProfile, accessToken: string, exi
   const users = existing && !listed.some((u) => u.userId === existing.userId) ? [...listed, existing] : listed;
   let check = callCoreWasm<SignInCheck>('check_sign_in', { settings, profile, users });
   for (const u of users) {
-    if (check.demote?.includes(u.userId)) await demote(s, u);
+    if (check.demote?.includes(u.userId)) await s.oauthStore.upsertUser({ ...u, mutationKind: 'demote_unapproved_owner' });
   }
   if (check.askOrgs) {
     const reply = await readGitHub(s, accessToken, '/user/orgs?per_page=100');
@@ -524,69 +387,10 @@ async function admit(s: SignIn, profile: GitHubProfile, accessToken: string, exi
   }
   const { refusal, admittedVia } = check;
   if (refusal) {
-    const { event, summary = '', details } = refusal;
-    const { userId, login: githubLogin } = profile;
-    if (event) await s.onEvent?.({ level: 'warn', category: 'oauth', event, summary, details: { userId, githubLogin, ...details } });
-    throw refusedBy(refusal);
+    if (refusal.log) await s.onEvent?.(refusal.log);
+    throw new SignInRefused(refusal);
   }
-  if (admittedVia === 'owner') await evictFromFounderLogin(s, profile, users.filter((u) => check.evict?.includes(u.userId)));
   return { admittedVia };
-}
-
-async function demote(s: SignIn, u: HubUserRecord): Promise<void> {
-  const { ownerId } = signInSettings(s.env);
-  await s.oauthStore.upsertUser({
-    ...u,
-    role: 'member',
-    promotedByOwnerId: undefined,
-    sessionEpoch: (u.sessionEpoch ?? 1) + 1,
-    mutationKind: 'demote_unapproved_owner',
-    ...(ownerId ? { reconcilePinnedOwnerId: ownerId } : {}),
-  });
-}
-
-/** Disables other accounts that hold the login of the owner, and ends their access. */
-async function evictFromFounderLogin(s: SignIn, founder: GitHubProfile, users: HubUserRecord[]): Promise<void> {
-  const { oauthStore, metaDb, now } = s;
-  const login = founder.login.toLowerCase();
-  for (const u of users) {
-    await oauthStore.upsertUser({
-      ...u,
-      disabled: true,
-      role: 'member',
-      promotedByOwnerId: undefined,
-      sessionEpoch: (u.sessionEpoch ?? 1) + 1,
-      githubLogin: `__evicted_${u.userId}`,
-      admittedVia: undefined,
-      admittedOrg: undefined,
-      encryptedGhToken: undefined,
-      orgVerifiedAt: undefined,
-      mutationKind: 'admin_disable',
-      callerIsImmutableFounder: true,
-    });
-    const grants = await Promise.resolve(oauthStore.listGrants(now, u.userId)).catch(() => []);
-    for (const g of grants) {
-      await Promise.resolve(oauthStore.revokeGrant(g.grantId, u.userId)).catch(() => false);
-    }
-  }
-  await metaDb
-    ?.prepare(
-      `UPDATE users
-          SET disabled = 1,
-              role = 'member',
-              promoted_by_owner_id = NULL,
-              session_epoch = COALESCE(session_epoch, 1) + 1,
-              github_login = '__evicted_' || user_id,
-              github_id = CASE WHEN github_id = ?1 THEN NULL ELSE github_id END,
-              admitted_via = NULL,
-              admitted_org = NULL,
-              encrypted_gh_token = NULL,
-              org_verified_at = NULL
-        WHERE user_id != ?2 AND (LOWER(github_login) = ?3 OR github_id = ?1)`,
-    )
-    .bind(founder.id, founder.userId, login)
-    .run()
-    .catch(() => undefined);
 }
 
 /**
@@ -603,30 +407,51 @@ async function saveUser(
   const { userId, login } = profile;
   const latest = await oauthStore.getUser(userId);
   const decide = (user: HubUserRecord | null) =>
-    callCoreWasm<{ role: UserRole; promotedByOwnerId?: string; sessionEpoch: number; refusal?: SignInRefusal }>('complete_sign_in', {
+    callCoreWasm<{ kind: UserMutationKind; refusal?: SignInRefusal }>('complete_sign_in', {
       settings: settingsForRules(s.env),
       profile,
       user,
       existed: Boolean(existing),
     });
-  const { refusal, ...decided } = decide(latest);
-  if (refusal) throw refusedBy(refusal);
-  const isFounder = admission.admittedVia === 'owner';
+  const { kind, refusal } = decide(latest);
+  if (refusal) throw new SignInRefused(refusal);
   const { ownerId } = signInSettings(s.env);
   const saved = await oauthStore.upsertUser({
     userId,
     githubId: profile.id,
     githubLogin: login,
     ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
-    ...decided,
-    disabled: false,
+    role: 'member',
     ...admission,
-    createdAt: latest?.createdAt ?? existing?.createdAt ?? now,
+    createdAt: now,
     lastLoginAt: now,
-    mutationKind: isFounder ? 'founder_heal' : existing ? 'oauth_login_existing' : 'oauth_login_new',
+    mutationKind: kind,
     ...(ownerId ? { reconcilePinnedOwnerId: ownerId } : {}),
   });
-  if (!isFounder && (saved.mutationAborted || saved.disabled)) throw refusedBy(decide({ ...saved, disabled: true }).refusal!);
-  await mirrorUserToMetaD1(s.metaDb, saved);
-  return { ...saved, sessionEpoch: saved.sessionEpoch ?? decided.sessionEpoch };
+  if (saved.mutationAborted || saved.disabled) throw new SignInRefused(decide({ ...saved, disabled: true }).refusal!);
+  if (kind === 'founder_heal') await evictFromD1(s, profile);
+  await mirrorUserToD1(s.metaDb, saved);
+  return saved;
+}
+
+/** The store evicts whoever holds the login or the ID of the founder. This does the same in the copy in D1. */
+async function evictFromD1(s: SignIn, founder: GitHubProfile): Promise<void> {
+  await s.metaDb
+    ?.prepare(
+      `UPDATE users
+          SET disabled = 1,
+              role = 'member',
+              promoted_by_owner_id = NULL,
+              session_epoch = COALESCE(session_epoch, 1) + 1,
+              github_login = '__evicted_' || user_id,
+              github_id = CASE WHEN github_id = ?1 THEN NULL ELSE github_id END,
+              admitted_via = NULL,
+              admitted_org = NULL,
+              encrypted_gh_token = NULL,
+              org_verified_at = NULL
+        WHERE user_id != ?2 AND (LOWER(github_login) = LOWER(?3) OR github_id = ?1)`,
+    )
+    .bind(founder.id, founder.userId, founder.login)
+    .run()
+    .catch(() => undefined);
 }

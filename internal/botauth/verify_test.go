@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/botauth/botkeys"
 )
 
 // EdgeFetch only signs. These verifiers let the tests check the signatures that it and the Worker make
@@ -18,7 +20,7 @@ import (
 
 // ParsePublicKey decodes a base64url or standard base64 Ed25519 public key (32 bytes).
 func ParsePublicKey(encoded string) (ed25519.PublicKey, error) {
-	raw, err := decodeFlexibleBase64(strings.TrimSpace(encoded))
+	raw, err := botkeys.DecodeBase64(strings.TrimSpace(encoded))
 	if err != nil {
 		return nil, fmt.Errorf("botauth: invalid base64 public key: %w", err)
 	}

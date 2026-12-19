@@ -1,4 +1,5 @@
 /** Calls of the OAuth and browser rules, which are in Go (`internal/hubrules`). */
+import type { HubEventInput } from '../activity-log';
 import type { OAuthRefusal } from '../github-auth';
 import { callCoreWasm } from '../wasm-bridge';
 import type { OAuthAdmissionQuotaTier } from './types';
@@ -78,6 +79,28 @@ export function askOnce<T>(op: string, question: unknown): T {
     answers.set(key, answer);
   }
   return answers.get(key) as T;
+}
+
+/** Where events go: the activity log of the hub. */
+export type EventSink = (ev: HubEventInput) => Promise<void> | void;
+
+/** Writes a known event to the activity log. Go words it, and cleans the details. */
+export async function writeAudit(sink: EventSink | undefined, name: string, details: Record<string, unknown>): Promise<void> {
+  await sink?.(callCoreWasm<HubEventInput>('audit_event', { name, details }));
+}
+
+/** The reply of the OAuth endpoints for an outcome that needs no look at the request. */
+export function oauthRefusal(outcome: string): OAuthRefusal {
+  return askOnce<{ refusal: OAuthRefusal }>('refusal', { outcome }).refusal;
+}
+
+export function quotaRefusal(description: string): OAuthRefusal {
+  return askOnce<{ refusal: OAuthRefusal }>('refusal', { where: 'quota', description }).refusal;
+}
+
+/** Why the sign-in page or the consent page did not let someone through. */
+export function pageRefusal(where: 'login' | 'consent', outcome: string, retryAfterSec = 0): Required<Omit<PageRefusal, 'location'>> {
+  return callCoreWasm<{ refusal: Required<Omit<PageRefusal, 'location'>> }>('refusal', { where, outcome, retryAfterSec }).refusal;
 }
 
 export function oauthLimits(): OAuthLimits {
@@ -167,6 +190,11 @@ export function readLineage(
   clientId: string,
 ): { signed?: string; grantId?: string; generation: number; signature?: string } {
   return callCoreWasm('oauth_refresh_lineage', { token, clientId });
+}
+
+/** The answer with a new pair of tokens. */
+export function tokenReply(access: string, refresh: string, scopes: string[], resource: string): object {
+  return callCoreWasm('oauth_token_reply', { access, refresh, scopes, resource });
 }
 
 export interface RotationDecision {

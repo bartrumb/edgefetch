@@ -51,6 +51,17 @@ export function refuseAdmin(span: AdminAuditSpan, { status, error, message }: Ad
   return adminJson({ ok: false, error, ...(message ? { message } : {}) }, status);
 }
 
+/** Answers a change that was made, and notes it in the audit span. */
+export function done(span: AdminAuditSpan, data: unknown, outcome = 'ok'): Response {
+  span.setAttributes({ 'admin.outcome': outcome, 'http.response.status_code': 200 });
+  return adminJson(data);
+}
+
+/** Reads text fields, trimmed. What is missing or not text is ''. */
+export function readTexts<N extends string>(fields: Record<string, unknown>, ...names: N[]): Record<N, string> {
+  return callCoreWasm('read_texts', { fields, names });
+}
+
 export function adminJson(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: ADMIN_JSON_HEADERS });
 }

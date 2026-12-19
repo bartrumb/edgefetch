@@ -1,6 +1,6 @@
 /** What the Worker gives the admin portal: stores, settings and callbacks. */
 import type { AccessPolicyStore } from '../access-policy';
-import type { HubEventInput, HubEventRecord, McpClientActivity } from '../activity-log';
+import type { HubEventRecord, McpClientActivity } from '../activity-log';
 import type { AffinityPin, AgentAttachment, FetchTarget } from '../agent-hub';
 import type { ApiKeyVaultStore } from '../api-key-store';
 import type { DevTelemetrySettingsView } from '../dev-telemetry';
@@ -9,6 +9,7 @@ import type { HubSecretsStore } from '../hub-secrets';
 import type { McpVaultStore } from '../mcp-vault';
 import type { NodeTokenStore } from '../node-tokens';
 import type { HubUserRecord, OAuthGrantSummary, OAuthStore } from '../oauth';
+import type { EventSink } from '../oauth/rules';
 import type { TrackerListAdminStatus } from '../tracker-list';
 import type { UpdateCheckStatus } from '../update-check';
 
@@ -27,8 +28,6 @@ export interface AdminPortalDeps {
   secretsEnv?: Record<string, unknown>;
   /** `access_policies` + `mcp_server_shares` store (AgentHubDO stub). Absent = policy API returns 501. */
   accessPolicyStore?: AccessPolicyStore;
-  /** Activity-log sink for `admin` category audit events (never carries secret values). */
-  recordAdminEvent?: (ev: HubEventInput) => Promise<void> | void;
   serviceName: string;
   mcpSlug: string;
   sampleUrl?: string;
@@ -46,13 +45,8 @@ export interface AdminPortalDeps {
   oauthStore: OAuthStore;
   allowedTargets: FetchTarget[];
   defaultTarget: FetchTarget;
-  onEvent?: (ev: {
-    level: 'info' | 'warn' | 'error';
-    category: 'oauth';
-    event: string;
-    summary: string;
-    details?: Record<string, unknown>;
-  }) => Promise<void> | void;
+  /** Writes to the activity log. */
+  onEvent?: EventSink;
   getState: () => Promise<{
     connected: number;
     distinctPublicIps?: number;

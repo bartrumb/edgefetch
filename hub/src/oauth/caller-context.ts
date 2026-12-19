@@ -2,6 +2,7 @@
 // @ts-ignore: `hub/tsconfig.json` uses `@cloudflare/workers-types` without `@types/node`
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { GitHubAuthEnv } from '../github-auth';
+import { askOnce } from './rules';
 import type { UserRole } from './types';
 
 export interface ActiveCallerAuthContext {
@@ -28,13 +29,6 @@ interface CallerAuthSlot {
  *   re-verification).
  */
 export type CallerAuthFailureReason = 'missing_token' | 'token_rejected' | 'grant_revoked';
-
-const CALLER_AUTH_FAILURE_MESSAGES: Record<CallerAuthFailureReason, string> = {
-  missing_token: 'No caller token was sent. Use Authorization: Bearer <token>.',
-  token_rejected:
-    "The token was not accepted: it is not this hub's CALLER_TOKEN, CALLER_TOKEN_PREVIOUS, MCP_TOKEN, a live named caller key, or a live OAuth access token for this resource.",
-  grant_revoked: 'The OAuth grant behind this token was revoked (user disabled or no longer allowed). Sign in again.',
-};
 
 export function noteCallerAuthFailure(reason: CallerAuthFailureReason, tokenHash?: string): void {
   const slot = callerAuthAls.getStore();
@@ -66,7 +60,7 @@ export async function annotateCallerAuthFailure(url: URL, response: Response): P
   const headers = new Headers(response.headers);
   headers.delete('content-length');
   return new Response(
-    JSON.stringify({ ...(body as Record<string, unknown>), reason: failure.reason, message: CALLER_AUTH_FAILURE_MESSAGES[failure.reason] }),
+    JSON.stringify({ ...(body as Record<string, unknown>), reason: failure.reason, message: askOnce<{ message: string }>('caller_refused', { reason: failure.reason }).message }),
     { status: 401, headers },
   );
 }
@@ -76,28 +70,7 @@ interface AsyncLocalStorageLike<T> {
   run<R>(store: T, callback: () => R): R;
 }
 
-export const callerAuthAls: AsyncLocalStorageLike<CallerAuthSlot> = (() => {
-  try {
-    if (typeof AsyncLocalStorage === 'function') {
-      return new (AsyncLocalStorage as unknown as new () => AsyncLocalStorageLike<CallerAuthSlot>)();
-    }
-  } catch {
-    // fallback when async_hooks is unavailable
-  }
-  let fallbackSlot: CallerAuthSlot | undefined;
-  return {
-    getStore: () => fallbackSlot,
-    run<T>(slot: CallerAuthSlot, fn: () => T): T {
-      const prev = fallbackSlot;
-      fallbackSlot = slot;
-      try {
-        return fn();
-      } finally {
-        fallbackSlot = prev;
-      }
-    },
-  };
-})();
+export const callerAuthAls = new AsyncLocalStorage() as AsyncLocalStorageLike<CallerAuthSlot>;
 
 export function runWithCallerAuthContext<T>(
   fn: () => T,

@@ -1,160 +1,77 @@
 /** Hub secrets and the robots.txt bypass list. Owner only. */
-import { buildHubSecretAuditEvent, deleteHubSecret, listHubSecretStatus, setHubSecret } from '../hub-secrets';
+import { deleteHubSecret, listHubSecretStatus, setHubSecret } from '../hub-secrets';
 import { validateVaultMasterKey } from '../mcp-vault';
 import { getRobotsBypassSettings, robotsBypassEvent, setRobotsBypassSettings } from '../robots-bypass';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
+import type { AdminPortalDeps } from './deps';
+import { type AdminAuditSpan, type AdminRefusal, adminJson, done, readAdminJsonObject, readTexts, refuseAdmin } from './http';
 
-export async function handleSecretList(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
-
-  if (path === '/admin/api/secrets' && request.method === 'GET') {
-    if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
-    if (!deps.hubSecretsStore) return adminJson({ ok: false, error: 'hub_secrets_unavailable' }, 501);
-    const secrets = await listHubSecretStatus(deps.secretsEnv ?? {}, deps.hubSecretsStore, {
-      ...(deps.vaultMasterKey !== undefined ? { vaultMasterKey: deps.vaultMasterKey } : {}),
-    });
-    return adminJson({ ok: true, vaultConfigured: validateVaultMasterKey(deps.vaultMasterKey).ok, secrets }, 200);
-  }
-
-  return null;
+export async function listSecrets({ deps }: AdminSessionContext): Promise<Response> {
+  if (!deps.hubSecretsStore) return adminJson({ ok: false, error: 'hub_secrets_unavailable' }, 501);
+  const { vaultMasterKey } = deps;
+  const secrets = await listHubSecretStatus(deps.secretsEnv ?? {}, deps.hubSecretsStore, { vaultMasterKey });
+  return adminJson({ ok: true, vaultConfigured: validateVaultMasterKey(vaultMasterKey).ok, secrets });
 }
 
-export async function handleSecretMutation(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
-
-  const secretPathMatch = /^\/admin\/api\/secrets(?:\/([A-Za-z0-9_]{1,64}))?$/.exec(path);
-  if (secretPathMatch && (request.method === 'POST' || request.method === 'DELETE')) {
-    const isDelete = request.method === 'DELETE';
-    return withAdminAuditSpan(isDelete ? 'secret_delete' : 'secret_set', async (span) => {
-      span.setAttribute('admin.user_id', session.userId);
-      if (!deps.hubSecretsStore) {
-        span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
-        span.setStatus(false, 'unsupported');
-        return adminJson({ ok: false, error: 'hub_secrets_unavailable' }, 501);
-      }
-      let name = secretPathMatch[1] ?? '';
-      let value = '';
-      if (!isDelete || !name) {
-        const body = await readAdminJsonObject(request, 16_384);
-        if (!body.ok) {
-          span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
-          span.setStatus(false, body.error);
-          return adminJson({ ok: false, error: body.error }, body.status);
-        }
-        if (!name && typeof body.value.name === 'string') name = body.value.name.trim();
-        value = typeof body.value.value === 'string' ? body.value.value : '';
-      }
-      const safeName = name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
-      span.setAttribute('admin.setting_name', safeName);
-      const out = isDelete
-        ? await deleteHubSecret({ store: deps.hubSecretsStore, vaultMasterKey: deps.vaultMasterKey, name })
-        : await setHubSecret({ store: deps.hubSecretsStore, vaultMasterKey: deps.vaultMasterKey, name, value, actorUserId: session.userId });
-      // The submitted value is never echoed: responses carry name/fingerprint/metadata only.
-      value = '';
-      if (!out.ok) {
-        span.setAttributes({ 'admin.outcome': out.error, 'http.response.status_code': out.status });
-        span.setStatus(false, out.error);
-        await deps.recordAdminEvent?.(
-          buildHubSecretAuditEvent({ action: 'rejected', name: safeName, actorUserId: session.userId, error: out.error }),
-        );
-        return adminJson({ ok: false, error: out.error, message: out.message }, out.status);
-      }
-      span.setAttributes({ 'admin.outcome': 'ok', 'http.response.status_code': 200 });
-      await deps.recordAdminEvent?.(
-        buildHubSecretAuditEvent({
-          action: isDelete ? 'delete' : 'set',
-          name: out.name,
-          actorUserId: session.userId,
-          ...('fingerprint' in out ? { fingerprint: out.fingerprint } : {}),
-        }),
-      );
-      return adminJson(out, 200);
-    });
+/** The answers carry the name and the fingerprint of a secret, never the value. */
+export async function changeSecret(c: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {
+  const { op, request, session, deps } = c;
+  const { hubSecretsStore: store, vaultMasterKey } = deps;
+  if (!store) return refuseAdmin(span, { status: 501, error: 'hub_secrets_unavailable' });
+  const remove = op.name === 'secret_delete';
+  let name = op.id;
+  let value = '';
+  if (!remove || !name) {
+    const body = await readAdminJsonObject(request);
+    if (!body.ok) return refuseAdmin(span, body);
+    const texts = readTexts(body.value, 'name', 'value');
+    name ||= texts.name;
+    value = texts.value;
   }
-
-  return null;
+  const actor = session.userId;
+  const out = remove
+    ? await deleteHubSecret({ store, vaultMasterKey, name })
+    : await setHubSecret({ store, vaultMasterKey, name, value, actorUserId: actor });
+  if (!out.ok) {
+    await c.audit('hub_secret_rejected', { name, actor, error: out.error });
+    return refuseAdmin(span, out);
+  }
+  span.setAttribute('admin.setting_name', out.name);
+  await c.audit(remove ? 'hub_secret_delete' : 'hub_secret_set', {
+    name: out.name,
+    actor,
+    ...('fingerprint' in out ? { fingerprint: out.fingerprint } : {}),
+  });
+  return done(span, out);
 }
 
-export async function handleRobotsBypassRead(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
+const bypassDeps = (deps: AdminPortalDeps) => ({
+  getHubSetting: deps.getHubSetting,
+  setHubSetting: deps.setHubSetting,
+  metaDb: deps.metaDb,
+  envRaw: deps.envRobotsBypassHosts,
+  cacheScope: deps.robotsBypassCacheScope,
+});
 
-  if (
-    (path === '/admin/settings/robots-bypass' || path === '/admin/api/settings/robots-bypass') &&
-    request.method === 'GET'
-  ) {
-    if (session.role !== 'owner') {
-      return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
-    }
-    const view = await getRobotsBypassSettings({
-      ...(deps.getHubSetting ? { getHubSetting: deps.getHubSetting } : {}),
-      ...(deps.setHubSetting ? { setHubSetting: deps.setHubSetting } : {}),
-      ...(deps.metaDb ? { metaDb: deps.metaDb } : {}),
-      ...(deps.envRobotsBypassHosts !== undefined ? { envRaw: deps.envRobotsBypassHosts } : {}),
-      ...(deps.robotsBypassCacheScope !== undefined ? { cacheScope: deps.robotsBypassCacheScope } : {}),
-    });
-    return adminJson({ ok: true, ...view }, 200);
-  }
-
-  return null;
+export async function readRobotsBypass({ deps }: AdminSessionContext): Promise<Response> {
+  return adminJson({ ok: true, ...(await getRobotsBypassSettings(bypassDeps(deps))) });
 }
 
-export async function handleRobotsBypassUpdate(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
-
-  if (
-    (path === '/admin/settings/robots-bypass' || path === '/admin/api/settings/robots-bypass') &&
-    (request.method === 'PUT' || request.method === 'POST')
-  ) {
-    return withAdminAuditSpan('robots_bypass_set', async (span) => {
-      span.setAttribute('admin.user_id', session.userId);
-      const body = await readAdminJsonObject(request, 16_384);
-      if (!body.ok) {
-        span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
-        span.setStatus(false, body.error);
-        return adminJson({ ok: false, error: body.error }, body.status);
-      }
-      const rawArr =
-        body.value.hosts !== undefined
-          ? body.value.hosts
-          : body.value.adminHosts !== undefined
-            ? body.value.adminHosts
-            : body.value.robots_bypass_hosts;
-      if (!Array.isArray(rawArr) || !rawArr.every((item): item is string => typeof item === 'string')) {
-        span.setAttributes({ 'admin.outcome': 'invalid_hosts', 'http.response.status_code': 400 });
-        span.setStatus(false, 'invalid_hosts');
-        return adminJson(
-          { ok: false, error: 'invalid_hosts', message: 'hosts must be a JSON array of hostname strings.' },
-          400,
-        );
-      }
-      const out = await setRobotsBypassSettings({
-        deps: {
-          ...(deps.getHubSetting ? { getHubSetting: deps.getHubSetting } : {}),
-          ...(deps.setHubSetting ? { setHubSetting: deps.setHubSetting } : {}),
-          ...(deps.metaDb ? { metaDb: deps.metaDb } : {}),
-          ...(deps.envRobotsBypassHosts !== undefined ? { envRaw: deps.envRobotsBypassHosts } : {}),
-          ...(deps.robotsBypassCacheScope !== undefined ? { cacheScope: deps.robotsBypassCacheScope } : {}),
-        },
-        hosts: rawArr,
-        actorUserId: session.userId,
-      });
-      if (!out.ok) {
-        span.setAttributes({ 'admin.outcome': out.error, 'http.response.status_code': out.status });
-        span.setStatus(false, out.error);
-        await deps.recordAdminEvent?.(robotsBypassEvent({ actor: session.userId, problem: out.error }));
-        return adminJson({ ok: false, error: out.error, message: out.message }, out.status);
-      }
-      span.setAttributes({
-        'admin.outcome': 'ok',
-        'admin.host_count': out.view.adminHosts.length,
-        'http.response.status_code': 200,
-      });
-      const { adminHosts, effectiveHosts } = out.view;
-      await deps.recordAdminEvent?.(robotsBypassEvent({ actor: session.userId, adminHosts, effective: effectiveHosts.length }));
-      return adminJson({ ok: true, ...out.view }, 200);
-    });
+export async function updateRobotsBypass(c: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {
+  const { request, session, deps } = c;
+  const body = await readAdminJsonObject(request);
+  if (!body.ok) return refuseAdmin(span, body);
+  const { hosts, refusal } = callCoreWasm<{ hosts: string[]; refusal: AdminRefusal | null }>('read_bypass_hosts', { fields: body.value });
+  if (refusal) return refuseAdmin(span, refusal);
+  const actor = session.userId;
+  const out = await setRobotsBypassSettings({ deps: bypassDeps(deps), hosts, actorUserId: actor });
+  if (!out.ok) {
+    await deps.onEvent?.(robotsBypassEvent({ actor, problem: out.error }));
+    return refuseAdmin(span, out);
   }
-
-  return null;
+  const { adminHosts, effectiveHosts } = out.view;
+  span.setAttribute('admin.host_count', adminHosts.length);
+  await deps.onEvent?.(robotsBypassEvent({ actor, adminHosts, effective: effectiveHosts.length }));
+  return done(span, { ok: true, ...out.view });
 }

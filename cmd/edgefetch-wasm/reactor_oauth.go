@@ -96,7 +96,8 @@ func handleUserRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Existed  bool                   `json:"existed"`
 		}
 		return answer(payload, func(in input) any {
-			return in.Settings.CompleteSignIn(in.Profile, in.User, in.Existed)
+			kind, refusal := in.Settings.CompleteSignIn(in.Profile, in.User, in.Existed)
+			return map[string]any{"kind": kind, "refusal": refusal}
 		})
 
 	case "user_quota":

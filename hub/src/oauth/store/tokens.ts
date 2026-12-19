@@ -1,7 +1,7 @@
 /** Access and refresh tokens: issuing a pair and looking tokens up. Rotation is in `token-rotation.ts`. */
 import { OAuthQuotaExceededError, type OAuthStore, type OAuthTokenRecord } from '../types';
 import { normalizeRoleForUser, type OAuthDb } from './schema';
-import { findActiveRefreshToken, rotateRefreshToken } from './token-rotation';
+import { findActiveRefreshToken, insertTokenPair, rotateRefreshToken } from './token-rotation';
 
 export interface AccessTokenLookup {
   getAccessToken(tokenHash: string, now: number): OAuthTokenRecord | null;
@@ -140,38 +140,8 @@ export function tokenMethods(db: OAuthDb): Pick<
           );
         }
       }
-      const scopesJson = JSON.stringify(p.scopes);
       sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', p.grantId);
-      sql.exec(
-        `INSERT OR REPLACE INTO oauth_tokens
-         (token_hash, grant_id, kind, client_id, client_name, scopes_json, resource, user_id, user_role, used_at, rotation_counter, created_at, expires_at)
-         VALUES (?, ?, 'access', ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)`,
-        p.accessHash,
-        p.grantId,
-        p.clientId,
-        p.clientName,
-        scopesJson,
-        p.resource,
-        userId,
-        userRole,
-        p.createdAt,
-        p.accessExpiresAt,
-      );
-      sql.exec(
-        `INSERT OR REPLACE INTO oauth_tokens
-         (token_hash, grant_id, kind, client_id, client_name, scopes_json, resource, user_id, user_role, used_at, rotation_counter, created_at, expires_at)
-         VALUES (?, ?, 'refresh', ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)`,
-        p.refreshHash,
-        p.grantId,
-        p.clientId,
-        p.clientName,
-        scopesJson,
-        p.resource,
-        userId,
-        userRole,
-        p.createdAt,
-        p.refreshExpiresAt,
-      );
+      insertTokenPair(sql, { ...p, userId, userRole, scopesJson: JSON.stringify(p.scopes), counter: 0 });
     },
     getAccessToken(tokenHash, now) {
       ensureMultiUserColumns();

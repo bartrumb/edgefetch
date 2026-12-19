@@ -220,8 +220,16 @@ func (s *Server) adminCallbacks() hubauth.Callbacks {
 				return false, nil, nil
 			}
 			updated, err := s.trackerMgr.RefreshNow(ctx)
-			return updated, s.trackerMgr.Status(), err
+			status := s.trackerMgr.Status()
+			if updated {
+				event, _ := hubevent.Audit("tracker_list_refreshed", map[string]any{
+					"version": status["version"], "hostCount": status["hostCount"], "source": "admin_refresh",
+				})
+				s.recordEvents(event)
+			}
+			return updated, status, err
 		},
+		RecordEvent: func(event hubevent.Event) { s.recordEvents(event) },
 		OnTelemetryToggle: func(enabled bool) {
 			if s.cfg.OtelExporter != nil {
 				s.cfg.OtelExporter.SetRuntimeDevTelemetry(enabled)

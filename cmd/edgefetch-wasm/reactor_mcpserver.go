@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 )
 
@@ -60,8 +61,8 @@ func handleMcpServerRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"text": mcpserver.EventStream(p.Messages)}, true, nil
 
-	case "mcp_tool_names":
-		return map[string]any{"names": mcpserver.ToolNames()}, true, nil
+	case "access_policy_choices":
+		return mcpfed.PolicyChoices(mcpserver.ToolNames()), true, nil
 	}
 	return nil, false, nil
 }

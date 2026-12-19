@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/bartrumb/edgefetch/v2/internal/compat"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -108,26 +109,19 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 	case "access_policy_event": // a change, worded for the activity log
 		return answer(payload, func(change mcpfed.AccessChange) any { return change.Event() })
 
-	case "access_policy_normalize_route":
-		var p struct {
-			Path string `json:"path"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		norm, ok := mcpfed.NormalizeAccessRoutePath(p.Path)
-		return map[string]any{"ok": ok, "path": norm}, true, nil
-
-	case "access_policy_evaluate":
-		var p struct {
-			Rules    []mcpfed.AccessRule `json:"rules"`
-			Caller   mcpfed.AccessCaller `json:"caller"`
-			Resource string              `json:"resource"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return mcpfed.EvaluateAccess(p.Rules, p.Caller, p.Resource), true, nil
+	case "access_policy_route": // may a member send a request to this path; "path" is "" if the rules are not about it
+		return answer(payload, func(in struct {
+			Rules  []mcpfed.AccessRule `json:"rules"`
+			Caller mcpfed.AccessCaller `json:"caller"`
+			Path   string              `json:"path"`
+		}) any {
+			decision := mcpfed.AccessDecision{Allowed: true, Reason: "default_allow"}
+			path := compat.PolicyPath(in.Path)
+			if path != "" {
+				decision = mcpfed.EvaluateRouteAccess(in.Rules, in.Caller, path)
+			}
+			return map[string]any{"path": path, "allowed": decision.Allowed, "reason": decision.Reason}
+		})
 
 	case "access_policy_list_shared":
 		var p struct {

@@ -14,13 +14,12 @@
  *    the TTL.
  */
 import { bytesToBase64Url, sha256Base64Url } from './bytes';
-import { type AgentAuthResult, isSiteId, readNodeAuth, toAgentAuthResult } from './auth';
+import { type AgentAuthResult, readNodeAuth, toAgentAuthResult } from './auth';
 import type { SqlStorageLike } from './oauth';
 
 export const NODE_TOKEN_CACHE_TTL_MS = 30_000;
 export const NODE_TOKEN_MISS_TTL_MS = 5_000;
 export const NODE_TOKEN_PREFIX = 'efn_';
-export const MAX_NODE_TOKENS = 200;
 
 export const NODE_TOKENS_SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS agent_node_tokens (
@@ -110,20 +109,10 @@ export function createSqliteNodeTokenStore(sql: SqlStorageLike): NodeTokenStore 
   };
 }
 
-export function normalizeNodeSiteId(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const s = raw.trim().toLowerCase();
-  return isSiteId(s) ? s : null;
-}
-
-export async function hashNodeToken(token: string): Promise<string> {
-  return sha256Base64Url(token);
-}
-
 /** A new token: `efn_` + 32 random bytes in base64url (47 characters). */
 export async function generateNodeToken(): Promise<{ token: string; tokenHash: string; prefix: string }> {
   const token = NODE_TOKEN_PREFIX + bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-  return { token, tokenHash: await hashNodeToken(token), prefix: token.slice(0, NODE_TOKEN_PREFIX.length + 6) };
+  return { token, tokenHash: await sha256Base64Url(token), prefix: token.slice(0, NODE_TOKEN_PREFIX.length + 6) };
 }
 
 const lookupCache = new Map<string, { value: NodeTokenLookup; expiresAt: number }>();
@@ -139,7 +128,7 @@ export async function lookupNodeTokenCached(
   siteHint: string,
   now: number = Date.now(),
 ): Promise<NodeTokenLookup> {
-  const tokenHash = await hashNodeToken(presented);
+  const tokenHash = await sha256Base64Url(presented);
   const key = `${tokenHash}\n${siteHint}`;
   const cached = lookupCache.get(key);
   if (cached && cached.expiresAt > now) return cached.value;

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -18,11 +18,9 @@ const (
 	DefaultHAOptionsPath   = "/data/options.json"
 	DefaultPauseMs         = 1000
 	DefaultPauseJitterMs   = 400
-	MinTokenLength         = 24
+	MinTokenLength         = hubrules.MinTokenLength
 	LegacyDefaultUserAgent = "EdgeFetch/2.7 (bot@edgefetch.dev)"
 )
-
-var validSiteID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
 // AddonOptions holds parsed Home Assistant OS `/data/options.json` settings across `worker` and `hub` modes.
 type AddonOptions struct {
@@ -316,18 +314,12 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 	if len(cfg.AgentToken) < MinTokenLength {
 		return Config{}, fmt.Errorf("agent_token must be at least %d characters", MinTokenLength)
 	}
-	if !validSiteID.MatchString(cfg.SiteID) {
-		return Config{}, fmt.Errorf("site_id %q must match %s", cfg.SiteID, validSiteID.String())
+	if !hubrules.ValidSiteID(cfg.SiteID) {
+		return Config{}, fmt.Errorf("site_id %q must match %s", cfg.SiteID, hubrules.SiteIDPattern)
 	}
 
 	return cfg, nil
 }
 
-// TokenHint is what logs may say about the node's token: the dashboard prefix for a hub-issued node token (`efn_` and
-// 6 more characters, as the Fleet tab shows it), otherwise only its length. Never the token itself.
-func TokenHint(token string) string {
-	if strings.HasPrefix(token, "efn_") && len(token) >= 10 {
-		return token[:10]
-	}
-	return fmt.Sprintf("len:%d", len(token))
-}
+// TokenHint is what logs may say about the node's token.
+func TokenHint(token string) string { return hubrules.TokenHint(token) }

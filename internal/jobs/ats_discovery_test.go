@@ -56,7 +56,7 @@ func TestATSPreFetchSpecsAndFormatters(t *testing.T) {
 	}
 	for _, loc := range ghFmt.Jobs[0].Locations {
 		if strings.Contains(loc, "<img") || strings.Contains(loc, "javascript:") {
-			t.Fatalf("HIGH-1: hostile Greenhouse location leaked: %q", loc)
+			t.Fatalf("hostile Greenhouse location leaked: %q", loc)
 		}
 	}
 

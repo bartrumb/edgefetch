@@ -396,7 +396,7 @@ func TestHubTwinRedirectEnforcesValidateRedirectTarget(t *testing.T) {
 		resV1 := callScrape("/v1/scrape", tc.url)
 		mdV1, _ := resV1["markdown"].(string)
 		if strings.Contains(mdV1, tc.poisonMarker) {
-			t.Fatalf("SECURITY (P4) [%s]: poisoned twin redirect accepted on /v1/scrape!\nmd=%s", tc.name, mdV1)
+			t.Fatalf("[%s]: poisoned twin redirect accepted on /v1/scrape!\nmd=%s", tc.name, mdV1)
 		}
 		if !strings.Contains(mdV1, tc.wantFallback) {
 			t.Fatalf("[%s] expected clean HTML fallback containing %q, got md=%q", tc.name, tc.wantFallback, mdV1)
@@ -406,7 +406,7 @@ func TestHubTwinRedirectEnforcesValidateRedirectTarget(t *testing.T) {
 		dataV2, _ := resV2["data"].(map[string]any)
 		mdV2, _ := dataV2["markdown"].(string)
 		if strings.Contains(mdV2, tc.poisonMarker) || !strings.Contains(mdV2, tc.wantFallback) {
-			t.Fatalf("SECURITY (P4) [%s]: unexpected /v2/scrape result: %+v", tc.name, resV2)
+			t.Fatalf("[%s]: unexpected /v2/scrape result: %+v", tc.name, resV2)
 		}
 	}
 

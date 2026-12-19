@@ -1519,10 +1519,10 @@ func TestManifestFetchURLStrictHostAndOriginBinding(t *testing.T) {
 		for _, badFU := range badFetchURLs {
 			raw, m := buildManifestJSON(doms, badFU)
 			if _, err := ParseDeclarativeManifest(raw); err == nil {
-				t.Fatalf("SECURITY (P3): ParseDeclarativeManifest accepted %q on domains %v", badFU, doms)
+				t.Fatalf("ParseDeclarativeManifest accepted %q on domains %v", badFU, doms)
 			}
 			if err := ValidateDeclarativeManifests([]DeclarativeManifest{m}); err == nil {
-				t.Fatalf("SECURITY (P3): ValidateDeclarativeManifests accepted %q on domains %v", badFU, doms)
+				t.Fatalf("ValidateDeclarativeManifests accepted %q on domains %v", badFU, doms)
 			}
 		}
 	}

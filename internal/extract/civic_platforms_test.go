@@ -7,12 +7,12 @@ import (
 	"testing"
 )
 
-// Fixtures in testdata/round2 are trimmed live responses captured on 2026-11-28 with a plain
+// Fixtures in testdata/civic_platforms are trimmed live responses captured on 2026-11-28 with a plain
 // EdgeFetch UA, one request at a time, after checking robots.txt.
 
 func civicFixture(t *testing.T, name string) string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "round2", name))
+	raw, err := os.ReadFile(filepath.Join("testdata", "civic_platforms", name))
 	if err != nil {
 		t.Fatalf("read fixture %s: %v", name, err)
 	}

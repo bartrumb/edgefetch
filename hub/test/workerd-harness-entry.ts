@@ -4,7 +4,6 @@ import { envWithNode } from './helpers/workerd-node.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, pruneExpiredFetchHistory, writeJobManifestToR2 } from '../src/ingest.ts';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
-import { sanitizeFtsQuery } from '../src/search-index.ts';
 import { r2ArtifactKey, type OptionalStorageBindings } from '../src/storage.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { executeSearchCall } from '../src/web-search.ts';
@@ -462,7 +461,7 @@ export default {
            FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
            WHERE chunks_fts MATCH ? AND c.collection_id = ? ORDER BY rank LIMIT 5`,
         )
-        .bind(sanitizeFtsQuery('run agents" (malformed'), 'docs')
+        .bind('"run" OR "agents"', 'docs')
         .all();
 
       return Response.json({

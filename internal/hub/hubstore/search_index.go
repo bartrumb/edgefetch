@@ -16,12 +16,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
 
 const (
-	bm25K1           = 1.2
-	bm25B            = 0.75
-	targetChunkChars = 1000
+	bm25K1 = 1.2
+	bm25B  = 0.75
 )
 
 // CollectionHit represents one BM25-ranked Markdown chunk hit from a local collection.
@@ -169,139 +169,16 @@ func tokenizeBM25(text string) []string {
 	return tokens
 }
 
-func splitMarkdownIntoChunks(md string, targetChars int) []string {
-	clean := strings.TrimSpace(strings.ReplaceAll(md, "\r\n", "\n"))
-	if clean == "" {
-		return nil
+// splitPage returns the passages of a page. A passage that goes on from an earlier one starts with the heading of both.
+func splitPage(markdown string) []string {
+	var texts []string
+	for _, c := range passages.Split(markdown, passages.DefaultChunkChars, passages.DefaultChunkOverlap) {
+		if c.Heading != "" && !strings.HasPrefix(c.Text, "#") {
+			c.Text = "# " + c.Heading + "\n\n" + c.Text
+		}
+		texts = append(texts, c.Text)
 	}
-	if targetChars < 200 {
-		targetChars = targetChunkChars
-	}
-	if len(clean) <= targetChars {
-		return []string{clean}
-	}
-
-	lines := strings.Split(clean, "\n")
-	var blocks []string
-	var curBlock []string
-	inFence := false
-	curHeading := ""
-
-	flushBlock := func() {
-		if len(curBlock) == 0 {
-			return
-		}
-		joined := strings.TrimSpace(strings.Join(curBlock, "\n"))
-		curBlock = curBlock[:0]
-		if joined != "" {
-			blocks = append(blocks, joined)
-		}
-	}
-
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
-			inFence = !inFence
-			curBlock = append(curBlock, line)
-			if !inFence {
-				flushBlock()
-			}
-			continue
-		}
-		if inFence {
-			curBlock = append(curBlock, line)
-			continue
-		}
-		if trimmed == "" {
-			flushBlock()
-			continue
-		}
-		if strings.HasPrefix(trimmed, "#") {
-			flushBlock()
-			curHeading = trimmed
-			curBlock = append(curBlock, line)
-			continue
-		}
-		curBlock = append(curBlock, line)
-		_ = curHeading
-	}
-	flushBlock()
-
-	var chunks []string
-	var acc strings.Builder
-	activeHeading := ""
-
-	emitAcc := func() {
-		s := strings.TrimSpace(acc.String())
-		acc.Reset()
-		if s != "" {
-			chunks = append(chunks, s)
-		}
-	}
-
-	for _, b := range blocks {
-		if strings.HasPrefix(b, "#") {
-			firstNl := strings.IndexByte(b, '\n')
-			if firstNl < 0 {
-				activeHeading = b
-			} else {
-				activeHeading = strings.TrimSpace(b[:firstNl])
-			}
-		}
-		if len(b) > targetChars {
-			emitAcc()
-			rem := b
-			for len(rem) > targetChars {
-				cut := targetChars
-				for cut > 0 && !utf8.RuneStart(rem[cut]) {
-					cut--
-				}
-				minCut := targetChars / 2
-				if nl := strings.LastIndexByte(rem[:cut], '\n'); nl >= minCut {
-					cut = nl
-				} else if sp := strings.LastIndexByte(rem[:cut], ' '); sp >= minCut {
-					cut = sp
-				}
-				piece := strings.TrimSpace(rem[:cut])
-				if piece != "" {
-					if activeHeading != "" && !strings.HasPrefix(piece, "#") {
-						chunks = append(chunks, activeHeading+"\n\n"+piece)
-					} else {
-						chunks = append(chunks, piece)
-					}
-				}
-				rem = strings.TrimSpace(rem[cut:])
-			}
-			if rem != "" {
-				if activeHeading != "" && !strings.HasPrefix(rem, "#") {
-					acc.WriteString(activeHeading + "\n\n" + rem)
-				} else {
-					acc.WriteString(rem)
-				}
-			}
-			continue
-		}
-		addLen := len(b)
-		if acc.Len() > 0 {
-			addLen += 2
-		}
-		if acc.Len() > 0 && acc.Len()+addLen > targetChars {
-			// Avoid stranding a standalone heading without its following paragraph.
-			curStr := strings.TrimSpace(acc.String())
-			if !strings.HasPrefix(curStr, "#") || strings.Contains(curStr, "\n") {
-				emitAcc()
-				if activeHeading != "" && !strings.HasPrefix(b, "#") {
-					acc.WriteString(activeHeading + "\n\n")
-				}
-			}
-		}
-		if acc.Len() > 0 && !strings.HasSuffix(acc.String(), "\n\n") {
-			acc.WriteString("\n\n")
-		}
-		acc.WriteString(b)
-	}
-	emitAcc()
-	return chunks
+	return texts
 }
 
 func (idx *CollectionIndex) rebuildCollectionLocked(storageKey string) {
@@ -355,7 +232,7 @@ func (idx *CollectionIndex) rebuildCollectionLocked(storageKey string) {
 	idx.built[storageKey] = mc
 }
 
-// ReplacePageChunks sanitizes title & Markdown, splits into ~1,000-char chunks, and atomically replaces prior chunks for (storageKey, pageURL).
+// ReplacePageChunks sanitizes title & Markdown, splits it into passages, and atomically replaces prior chunks for (storageKey, pageURL).
 func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pageURL, title, markdown string) (chunkCount int, pageID string) {
 	if strings.TrimSpace(storageKey) == "" {
 		storageKey = "default"
@@ -367,7 +244,7 @@ func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pag
 	pageID = sha256Hex([]byte(storageKey + "\x00" + cleanURL))
 	cleanTitle := extract.SanitizeScrapedMeta(title)
 	cleanMD := extract.SanitizeScrapedMarkdown(markdown)
-	chunks := splitMarkdownIntoChunks(cleanMD, targetChunkChars)
+	chunks := splitPage(cleanMD)
 	if len(chunks) == 0 && cleanTitle != "" {
 		chunks = []string{cleanTitle}
 	}
@@ -395,42 +272,6 @@ func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pag
 	idx.rebuildCollectionLocked(storageKey)
 	_ = idx.saveLocked()
 	return len(chunks), pageID
-}
-
-func buildHitSnippet(text string, queryTerms []string) string {
-	collapsed := strings.Join(strings.Fields(text), " ")
-	if len(collapsed) <= 240 {
-		return extract.SanitizeScrapedMeta(collapsed)
-	}
-	lower := strings.ToLower(collapsed) // may be longer than collapsed, so a position in it is only close
-	bestIdx := -1
-	for _, qt := range queryTerms {
-		if pos := strings.Index(lower, qt); pos >= 0 && (bestIdx < 0 || pos < bestIdx) {
-			bestIdx = pos
-		}
-	}
-	start := 0
-	if bestIdx > 60 {
-		start = min(bestIdx-60, len(collapsed)-1)
-		for start > 0 && !utf8.RuneStart(collapsed[start]) {
-			start--
-		}
-		if sp := strings.IndexByte(collapsed[start:], ' '); sp > 0 && sp < 24 {
-			start += sp + 1
-		}
-	}
-	end := min(len(collapsed), start+240)
-	for end > start && end < len(collapsed) && !utf8.RuneStart(collapsed[end]) {
-		end--
-	}
-	snippet := collapsed[start:end]
-	if start > 0 {
-		snippet = "..." + snippet
-	}
-	if end < len(collapsed) {
-		snippet = snippet + "..."
-	}
-	return extract.SanitizeScrapedMeta(snippet)
 }
 
 // Search ranks chunks in storageKey via BM25 (`k1=1.2`, `b=0.75`) with prefix-match fallback and optional host filtering.
@@ -519,10 +360,11 @@ func (idx *CollectionIndex) Search(storageKey, query string, limit int, hostFilt
 		if wantHost != "" && d.host != wantHost && !strings.HasSuffix(d.host, "."+wantHost) {
 			continue
 		}
+		snippet, _ := passages.Snippet(d.text, qTerms)
 		hits = append(hits, CollectionHit{
 			URL:        d.url,
 			Title:      d.title,
-			Snippet:    buildHitSnippet(d.text, qTerms),
+			Snippet:    extract.SanitizeScrapedMeta(snippet),
 			Score:      math.Round(sc*10000) / 10000,
 			ChunkIndex: d.chunkIdx,
 			Collection: d.collection,

@@ -262,322 +262,239 @@ func (c *selectiveJSONCache) lookupDynEntry(basePath, keyVal string) (any, bool)
 	return v, true
 }
 
+// decodeJSONSelectiveForSpec decodes only the top-level keys of a large payload that ext reads. ok is false when the
+// payload is small, the spec may need the whole document, or the JSON is malformed; the caller then decodes it in full.
 func decodeJSONSelectiveForSpec(raw []byte, ext DeclarativeExtractSpec) (map[string]any, *selectiveJSONCache, bool) {
-	if len(raw) <= 16*1024 ||
-		ext.WrapRootArrayAs != "" ||
-		ext.UnwrapFirstArrayElement ||
-		ext.FindInArray != nil ||
-		ext.FallbackExtract != nil {
+	if len(raw) <= 16*1024 {
+		return nil, nil, false
+	}
+	// A nested root path would need a deeper scan than the one below.
+	rootKey := strings.TrimSpace(ext.RootPath)
+	if strings.IndexByte(rootKey, '.') >= 0 {
+		return nil, nil, false
+	}
+	keys, ok := selectiveKeysForSpec(ext)
+	if !ok {
+		return nil, nil, false
+	}
+	start := skipWSJSONFast(raw, 0)
+	if start >= len(raw) || raw[start] != '{' {
 		return nil, nil, false
 	}
 
-	// Collect all needed top-level keys (relative to rootObj) and dynamic-key bases.
-	// Note: if any path contains '.', its first segment is the rootObj key we need.
-	// If any path is empty (""), bail out to full decode.
-	wantFull := make(map[string]bool)
-	dynBases := make(map[string]bool)
-	var allPaths []string
-	addPath := func(p string) bool {
-		p = strings.TrimSpace(p)
-		if p == "" {
-			return false
-		}
-		allPaths = append(allPaths, p)
-		return true
+	var root map[string]any
+	var cache *selectiveJSONCache
+	var end int
+	if rootKey == "" {
+		root, cache, end, ok = keys.decodeObject(raw, start)
+	} else {
+		end, ok = scanJSONObjectMembers(raw, start, func(key string, valStart int) (int, bool) {
+			if key != rootKey || root != nil {
+				return skipJSONValueFast(raw, valStart, 1)
+			}
+			if raw[valStart] != '{' {
+				return 0, false
+			}
+			var valEnd int
+			var decoded bool
+			root, cache, valEnd, decoded = keys.decodeObject(raw, valStart)
+			return valEnd, decoded
+		})
 	}
+	if !ok || root == nil || skipWSJSONFast(raw, end) != len(raw) {
+		return nil, nil, false
+	}
+	return root, cache, true
+}
 
-	if ext.RejectIfFieldTruthy != "" && !addPath(ext.RejectIfFieldTruthy) {
-		return nil, nil, false
+// selectiveKeys are the top-level keys a spec reads. whole keys are decoded with everything below them. lazy keys hold
+// large maps of which the spec wants one entry (such as "versions" on npm): their entries stay raw until looked up.
+type selectiveKeys struct {
+	whole map[string]bool
+	lazy  map[string]bool
+}
+
+// selectiveKeysForSpec returns the keys ext reads, or ok=false when it may read any key.
+func selectiveKeysForSpec(ext DeclarativeExtractSpec) (keys selectiveKeys, ok bool) {
+	if ext.WrapRootArrayAs != "" || ext.UnwrapFirstArrayElement || ext.FindInArray != nil || ext.FallbackExtract != nil {
+		return selectiveKeys{}, false
 	}
-	if ext.RequireFieldEquals != nil && !addPath(ext.RequireFieldEquals.Path) {
-		return nil, nil, false
+	keys = selectiveKeys{whole: make(map[string]bool), lazy: make(map[string]bool)}
+	var paths []string
+	if ext.RejectIfFieldTruthy != "" {
+		paths = append(paths, ext.RejectIfFieldTruthy)
 	}
-	if ext.RequireArrayItemField != nil && !addPath(ext.RequireArrayItemField.ArrayPath) {
-		return nil, nil, false
+	if ext.RequireFieldEquals != nil {
+		paths = append(paths, ext.RequireFieldEquals.Path)
 	}
-	for _, rf := range ext.RequireFields {
-		if !addPath(rf) {
-			return nil, nil, false
-		}
+	if ext.RequireArrayItemField != nil {
+		paths = append(paths, ext.RequireArrayItemField.ArrayPath)
 	}
-	for _, rf := range ext.RequireAnyFields {
-		if !addPath(rf) {
-			return nil, nil, false
-		}
-	}
-	if ext.ObjectLinksPath != "" && !addPath(ext.ObjectLinksPath) {
-		return nil, nil, false
+	paths = append(paths, ext.RequireFields...)
+	paths = append(paths, ext.RequireAnyFields...)
+	if ext.ObjectLinksPath != "" {
+		paths = append(paths, ext.ObjectLinksPath)
 	}
 	for _, v := range ext.Vars {
 		if v.Format == "pubchem_toc" {
-			return nil, nil, false
+			return selectiveKeys{}, false
 		}
-		if v.NestedSubValues != nil && !addPath(v.NestedSubValues.ArrayPath) {
-			return nil, nil, false
-		}
-		if v.FindInArrayLang != nil && !addPath(v.FindInArrayLang.ArrayPath) {
-			return nil, nil, false
-		}
-		if v.DynamicKeyPath != nil {
-			base := strings.TrimSpace(v.DynamicKeyPath.Base)
-			// Only optimize single-segment dynamic bases (e.g. "versions") without nested dots,
-			// which covers packagist (under rootPath: package) and npm.
-			if base == "" || strings.IndexByte(base, '.') >= 0 {
-				if base == "" || !addPath(base) {
-					return nil, nil, false
-				}
-			} else {
-				dynBases[base] = true
-			}
-		}
-		for _, p := range v.Paths {
-			if v.FirstNonMatchingKey != "" && strings.IndexByte(p, '.') < 0 {
-				dynBases[p] = true
-			} else if !addPath(p) {
-				return nil, nil, false
-			}
-		}
+		paths = append(paths, keys.addVar(v)...)
 	}
 	for _, sec := range ext.Sections {
-		if sec.TreeComments != nil && !addPath(sec.TreeComments.ChildrenPath) {
-			return nil, nil, false
+		paths = append(paths, sectionJSONPaths(sec)...)
+	}
+
+	for _, p := range paths {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			return selectiveKeys{}, false // the empty path is the whole document
 		}
-		if sec.ParallelArrays != nil {
-			if sec.ParallelArrays.BasePath != "" {
-				if !addPath(sec.ParallelArrays.BasePath) {
-					return nil, nil, false
-				}
-			} else {
-				for _, srcKey := range sec.ParallelArrays.Fields {
-					if !addPath(srcKey) {
-						return nil, nil, false
-					}
-				}
+		top, _, _ := strings.Cut(p, ".")
+		keys.whole[top] = true
+		delete(keys.lazy, top)
+	}
+	return keys, len(keys.whole)+len(keys.lazy) > 0
+}
+
+// addVar records the maps v looks one entry up in as lazy, and returns the paths it reads in full.
+func (k selectiveKeys) addVar(v DeclarativeVarSpec) (paths []string) {
+	if v.NestedSubValues != nil {
+		paths = append(paths, v.NestedSubValues.ArrayPath)
+	}
+	if v.FindInArrayLang != nil {
+		paths = append(paths, v.FindInArrayLang.ArrayPath)
+	}
+	if v.DynamicKeyPath != nil {
+		// Only a top-level map can stay raw; a nested one is decoded with its parent.
+		base := strings.TrimSpace(v.DynamicKeyPath.Base)
+		if base == "" || strings.IndexByte(base, '.') >= 0 {
+			paths = append(paths, base)
+		} else {
+			k.lazy[base] = true
+		}
+	}
+	for _, p := range v.Paths {
+		if v.FirstNonMatchingKey != "" && strings.IndexByte(p, '.') < 0 {
+			k.lazy[p] = true
+		} else {
+			paths = append(paths, p)
+		}
+	}
+	return paths
+}
+
+func sectionJSONPaths(sec DeclarativeSectionSpec) (paths []string) {
+	if sec.TreeComments != nil {
+		paths = append(paths, sec.TreeComments.ChildrenPath)
+	}
+	if arrays := sec.ParallelArrays; arrays != nil {
+		if arrays.BasePath != "" {
+			paths = append(paths, arrays.BasePath)
+		} else {
+			for _, p := range arrays.Fields {
+				paths = append(paths, p)
 			}
 		}
-		if sec.ArrayPath != "" && !addPath(sec.ArrayPath) {
-			return nil, nil, false
-		}
-		if sec.ListArrayPath != "" && !addPath(sec.ListArrayPath) {
-			return nil, nil, false
-		}
-		if sec.SubsectionsArrayPath != "" && !addPath(sec.SubsectionsArrayPath) {
-			return nil, nil, false
+	}
+	for _, p := range []string{sec.ArrayPath, sec.ListArrayPath, sec.SubsectionsArrayPath} {
+		if p != "" {
+			paths = append(paths, p)
 		}
 	}
+	return paths
+}
 
-	for _, p := range allPaths {
-		top := p
-		if dot := strings.IndexByte(p, '.'); dot >= 0 {
-			top = p[:dot]
+// decodeObject decodes the wanted keys of the object at raw[start] and returns the position after it.
+func (k selectiveKeys) decodeObject(raw []byte, start int) (map[string]any, *selectiveJSONCache, int, bool) {
+	obj := make(map[string]any, len(k.whole)+len(k.lazy))
+	cache := &selectiveJSONCache{
+		orderedKeys: make(map[string][]string, len(k.lazy)),
+		dynRaw:      make(map[string]map[string][]byte, len(k.lazy)),
+	}
+	end, ok := scanJSONObjectMembers(raw, start, func(key string, valStart int) (int, bool) {
+		if k.lazy[key] && raw[valStart] == '{' {
+			names, values, valEnd, ok := rawJSONObjectMembers(raw, valStart)
+			if !ok {
+				return 0, false
+			}
+			cache.orderedKeys[key] = names
+			cache.dynRaw[key] = values
+			obj[key] = map[string]any{}
+			return valEnd, true
 		}
-		wantFull[top] = true
-		// If a key is requested directly as a whole value (not just DynamicKeyPath / FirstNonMatchingKey),
-		// decode it normally instead of keeping it lazy.
-		delete(dynBases, top)
+		valEnd, ok := skipJSONValueFast(raw, valStart, 1)
+		if !ok || !(k.whole[key] || k.lazy[key]) {
+			return valEnd, ok
+		}
+		val, ok := decodeJSONWithNumbers(raw[valStart:valEnd])
+		obj[key] = val
+		return valEnd, ok
+	})
+	if !ok {
+		return nil, nil, 0, false
 	}
-	if len(dynBases) == 0 && len(wantFull) == 0 {
-		return nil, nil, false
-	}
+	return obj, cache, end, true
+}
 
-	// Only descend single-segment RootPath (or empty RootPath) cleanly; multi-segment RootPath falls back.
-	rootPathSeg := strings.TrimSpace(ext.RootPath)
-	if strings.IndexByte(rootPathSeg, '.') >= 0 {
-		return nil, nil, false
-	}
+// rawJSONObjectMembers returns the keys of the object at raw[start] in order, the raw bytes of each value, and the
+// position after the object.
+func rawJSONObjectMembers(raw []byte, start int) (names []string, values map[string][]byte, end int, ok bool) {
+	values = make(map[string][]byte)
+	end, ok = scanJSONObjectMembers(raw, start, func(key string, valStart int) (int, bool) {
+		valEnd, ok := skipJSONValueFast(raw, valStart, 1)
+		if ok {
+			names = append(names, key)
+			values[key] = raw[valStart:valEnd]
+		}
+		return valEnd, ok
+	})
+	return names, values, end, ok
+}
 
+// scanJSONObjectMembers walks the object at raw[start] and returns the position after its closing brace. For each
+// member it calls member with the key and the position of the value; member returns the position after the value.
+func scanJSONObjectMembers(raw []byte, start int, member func(key string, valStart int) (int, bool)) (int, bool) {
 	n := len(raw)
-	i := skipWSJSONFast(raw, 0)
-	if i >= n || raw[i] != '{' {
-		return nil, nil, false
-	}
-
-	scanObjectTarget := func(objStart int) (map[string]any, *selectiveJSONCache, int, bool) {
-		pos := skipWSJSONFast(raw, objStart+1)
-		res := make(map[string]any, len(wantFull)+len(dynBases))
-		cache := &selectiveJSONCache{
-			orderedKeys: make(map[string][]string, len(dynBases)),
-			dynRaw:      make(map[string]map[string][]byte, len(dynBases)),
-		}
-		if pos < n && raw[pos] == '}' {
-			return res, cache, pos + 1, true
-		}
-		for {
-			if pos >= n || raw[pos] != '"' {
-				return nil, nil, 0, false
-			}
-			kEnd, hasEsc, okK := scanJSONStringEndFast(raw, pos)
-			if !okK {
-				return nil, nil, 0, false
-			}
-			keyStr, okDecK := decodeJSONStringTokenFast(raw, pos, kEnd, hasEsc)
-			if !okDecK {
-				return nil, nil, 0, false
-			}
-			pos = skipWSJSONFast(raw, kEnd)
-			if pos >= n || raw[pos] != ':' {
-				return nil, nil, 0, false
-			}
-			valStart := skipWSJSONFast(raw, pos+1)
-			if valStart >= n {
-				return nil, nil, 0, false
-			}
-			if dynBases[keyStr] && raw[valStart] == '{' {
-				// Scan dynamic object keys + raw value spans in order without decoding subtrees!
-				subPos := skipWSJSONFast(raw, valStart+1)
-				subMap := make(map[string][]byte)
-				var keys []string
-				if subPos < n && raw[subPos] == '}' {
-					pos = subPos + 1
-				} else {
-					for {
-						if subPos >= n || raw[subPos] != '"' {
-							return nil, nil, 0, false
-						}
-						skEnd, skEsc, okSK := scanJSONStringEndFast(raw, subPos)
-						if !okSK {
-							return nil, nil, 0, false
-						}
-						sk, okDecSK := decodeJSONStringTokenFast(raw, subPos, skEnd, skEsc)
-						if !okDecSK {
-							return nil, nil, 0, false
-						}
-						subPos = skipWSJSONFast(raw, skEnd)
-						if subPos >= n || raw[subPos] != ':' {
-							return nil, nil, 0, false
-						}
-						svStart := skipWSJSONFast(raw, subPos+1)
-						svEnd, okSV := skipJSONValueFast(raw, svStart, 1)
-						if !okSV {
-							return nil, nil, 0, false
-						}
-						keys = append(keys, sk)
-						subMap[sk] = raw[svStart:svEnd]
-						subPos = skipWSJSONFast(raw, svEnd)
-						if subPos >= n {
-							return nil, nil, 0, false
-						}
-						if raw[subPos] == ',' {
-							subPos = skipWSJSONFast(raw, subPos+1)
-							continue
-						}
-						if raw[subPos] == '}' {
-							pos = subPos + 1
-							break
-						}
-						return nil, nil, 0, false
-					}
-				}
-				cache.orderedKeys[keyStr] = keys
-				cache.dynRaw[keyStr] = subMap
-				res[keyStr] = map[string]any{}
-			} else if wantFull[keyStr] || dynBases[keyStr] {
-				valEnd, okV := skipJSONValueFast(raw, valStart, 1)
-				if !okV {
-					return nil, nil, 0, false
-				}
-				val, okDecV := decodeJSONWithNumbers(raw[valStart:valEnd])
-				if !okDecV {
-					return nil, nil, 0, false
-				}
-				res[keyStr] = val
-				pos = valEnd
-			} else {
-				valEnd, okV := skipJSONValueFast(raw, valStart, 1)
-				if !okV {
-					return nil, nil, 0, false
-				}
-				pos = valEnd
-			}
-
-			pos = skipWSJSONFast(raw, pos)
-			if pos >= n {
-				return nil, nil, 0, false
-			}
-			if raw[pos] == ',' {
-				pos = skipWSJSONFast(raw, pos+1)
-				continue
-			}
-			if raw[pos] == '}' {
-				pos++
-				break
-			}
-			return nil, nil, 0, false
-		}
-		return res, cache, pos, true
-	}
-
-	if rootPathSeg == "" {
-		res, cache, endPos, okSub := scanObjectTarget(i)
-		if !okSub || skipWSJSONFast(raw, endPos) != n {
-			return nil, nil, false
-		}
-		return res, cache, true
-	}
-
-	// Descend one level to rootPathSeg while skipping sibling top-level keys.
-	pos := skipWSJSONFast(raw, i+1)
+	pos := skipWSJSONFast(raw, start+1)
 	if pos < n && raw[pos] == '}' {
-		return nil, nil, false
+		return pos + 1, true
 	}
-	var targetObj map[string]any
-	var targetCache *selectiveJSONCache
-	foundTarget := false
 	for {
 		if pos >= n || raw[pos] != '"' {
-			return nil, nil, false
+			return 0, false
 		}
-		kEnd, hasEsc, okK := scanJSONStringEndFast(raw, pos)
-		if !okK {
-			return nil, nil, false
+		keyEnd, hasEscape, ok := scanJSONStringEndFast(raw, pos)
+		if !ok {
+			return 0, false
 		}
-		keyStr, okDecK := decodeJSONStringTokenFast(raw, pos, kEnd, hasEsc)
-		if !okDecK {
-			return nil, nil, false
+		key, ok := decodeJSONStringTokenFast(raw, pos, keyEnd, hasEscape)
+		if !ok {
+			return 0, false
 		}
-		pos = skipWSJSONFast(raw, kEnd)
+		pos = skipWSJSONFast(raw, keyEnd)
 		if pos >= n || raw[pos] != ':' {
-			return nil, nil, false
+			return 0, false
 		}
 		valStart := skipWSJSONFast(raw, pos+1)
 		if valStart >= n {
-			return nil, nil, false
+			return 0, false
 		}
-		if keyStr == rootPathSeg && !foundTarget {
-			if raw[valStart] != '{' {
-				return nil, nil, false
-			}
-			var okSub bool
-			var objEnd int
-			targetObj, targetCache, objEnd, okSub = scanObjectTarget(valStart)
-			if !okSub {
-				return nil, nil, false
-			}
-			pos = objEnd
-			foundTarget = true
-		} else {
-			valEnd, okV := skipJSONValueFast(raw, valStart, 1)
-			if !okV {
-				return nil, nil, false
-			}
-			pos = valEnd
+		valEnd, ok := member(key, valStart)
+		if !ok {
+			return 0, false
 		}
-		pos = skipWSJSONFast(raw, pos)
+		pos = skipWSJSONFast(raw, valEnd)
 		if pos >= n {
-			return nil, nil, false
+			return 0, false
 		}
-		if raw[pos] == ',' {
+		switch raw[pos] {
+		case ',':
 			pos = skipWSJSONFast(raw, pos+1)
-			continue
+		case '}':
+			return pos + 1, true
+		default:
+			return 0, false
 		}
-		if raw[pos] == '}' {
-			pos++
-			break
-		}
-		return nil, nil, false
 	}
-	if !foundTarget || skipWSJSONFast(raw, pos) != n {
-		return nil, nil, false
-	}
-	return targetObj, targetCache, true
 }

@@ -11,7 +11,7 @@
 #   hub budget/adapter/PSL checks and the hostile-input adapter test, telemetry collector test,
 #   `go build` for every GoReleaser target (incl. linux/arm v7 and linux/mipsle softfloat) and 32-bit `go vet`,
 #   gofmt, go vet, the CI-pinned staticcheck and govulncheck, `go test -race`,
-#   hub WASM build, tsc, the hub suite with SDK tests, Wave 2 tiers, the full-stack OTLP e2e and the audit matrix.
+#   hub WASM build, tsc, the hub suite with SDK tests, hub/test/e2e, the full-stack OTLP e2e and test/e2e.test.mjs.
 #
 # --quick skips the race run, the hub suite and the e2e tiers (about 5 minutes instead of about 45).
 # Requires: go (the version in go.mod; GOTOOLCHAIN may fetch it), node 22, npm, git. Chrome is needed for live
@@ -109,7 +109,7 @@ fi
 if [ "$e2e" = 1 ]; then
   step hub-e2e env NODE_OPTIONS="$NODE_OPTS" bash -c 'cd hub && node scripts/run-tests.mjs --e2e-only'
   step fullstack-otel-e2e env NODE_OPTIONS="$NODE_OPTS" node --test --test-force-exit test/fullstack-otel.e2e.mjs
-  step audit-matrix env NODE_OPTIONS="$NODE_OPTS" node --test --test-force-exit test/e2e-audit-matrix.test.mjs
+  step e2e env NODE_OPTIONS="$NODE_OPTS" node --test --test-force-exit test/e2e.test.mjs
 fi
 if [ -n "${PREFLIGHT_EXTRA_CMD:-}" ]; then step extra bash -c "$PREFLIGHT_EXTRA_CMD"; fi
 

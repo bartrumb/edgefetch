@@ -550,7 +550,7 @@ func TestRetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testin
 		"step3-post-bounce-fetch",
 	} {
 		if hasOverride[mustBlockID] || gotAuth[mustBlockID] != "" {
-			t.Fatalf("SECURITY (P2): request %q leaked caller headers (override=%v auth=%q)!", mustBlockID, hasOverride[mustBlockID], gotAuth[mustBlockID])
+			t.Fatalf("request %q leaked caller headers (override=%v auth=%q)!", mustBlockID, hasOverride[mustBlockID], gotAuth[mustBlockID])
 		}
 	}
 }
@@ -808,7 +808,7 @@ func TestLiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *testin
 		t.Fatalf("expected Step 3 & Step 4 root fetches to receive their respective headers, got seenHeader=%+v", seenHeader)
 	}
 	if seenHeader["/api/from-a-timer"] == "SECRET_B" || seenHeader["/api/from-a-timer"] == "SECRET_C_ROOT" || seenHeader["/api/from-a-timer"] == "SECRET_D_SAME_URL" {
-		t.Fatalf("SECURITY (P2): live Chromium leaked subsequent step header %q to /api/from-a-timer! seenHeader=%+v", seenHeader["/api/from-a-timer"], seenHeader)
+		t.Fatalf("live Chromium leaked subsequent step header %q to /api/from-a-timer! seenHeader=%+v", seenHeader["/api/from-a-timer"], seenHeader)
 	}
 	for _, fromAPath := range []string{"/api/from-a-unload", "/api/from-a-pagehide-noref", "/api/from-a-pagehide-origin", "/api/from-a-spoofed-referrer"} {
 		if seenHeader[fromAPath] != "" {

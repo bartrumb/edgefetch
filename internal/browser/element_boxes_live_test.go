@@ -40,10 +40,10 @@ func countChildChromePIDs(binPath string) int {
 	return len(lines)
 }
 
-func TestLiveChromePartEAnnotatedBBox3PagesAnd50RunZeroProcessLeak(t *testing.T) {
+func TestLiveChromeElementBoxesAndNoProcessLeak(t *testing.T) {
 	bin := strings.TrimSpace(os.Getenv("EDGEFETCH_TEST_CHROME"))
 	if bin == "" {
-		t.Skip("EDGEFETCH_TEST_CHROME not set; skipping live Part E annotated-JPEG bbox & 50-run process leak test")
+		t.Skip("EDGEFETCH_TEST_CHROME not set; skipping live annotated-JPEG bbox & 50-run process leak test")
 	}
 	acquireLiveChromeSlot(t)
 
@@ -119,7 +119,7 @@ iframe { width: 360px; height: 90px; border: 1px solid #94a3b8; display: block; 
 	defer srv.Close()
 	addr := srv.Listener.Addr().String()
 
-	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetchPartE/2.8", 2, nil)
+	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetchTest/2.8", 2, nil)
 	enableNoSandboxOnRestrictedLinuxHost(r)
 	r.extraFlags = []string{"--ignore-certificate-errors"}
 	r.proxyDial = func(ctx context.Context, network, targetAddr string) (net.Conn, error) {
@@ -247,14 +247,14 @@ iframe { width: 360px; height: 90px; border: 1px solid #94a3b8; display: block; 
 				maxAbsDy = absInt(bestDy)
 			}
 			totalCheckedEdges++
-			t.Logf("[Part E BBox %s #%s] groundTruth=(%.1f,%.1f,%.1f,%.1f) dx=%dpx dy=%dpx",
+			t.Logf("[boxes %s #%s] groundTruth=(%.1f,%.1f,%.1f,%.1f) dx=%dpx dy=%dpx",
 				pg.name, rc.ID, rc.X, rc.Y, rc.W, rc.H, bestDx, bestDy)
 			if absInt(bestDx) > 2 || absInt(bestDy) > 2 {
 				t.Errorf("%s element #%s bounding-box offset exceeded 2px: dx=%d dy=%d", pg.name, rc.ID, bestDx, bestDy)
 			}
 		}
 	}
-	t.Logf("[Part E BBox Summary] pages=3 elementsChecked=%d maxAbsDx=%dpx maxAbsDy=%dpx",
+	t.Logf("[boxes Summary] pages=3 elementsChecked=%d maxAbsDx=%dpx maxAbsDy=%dpx",
 		totalCheckedEdges, maxAbsDx, maxAbsDy)
 
 	// PART 2: 50 live Chromium runs with injected errors, timeouts, and retained sessions -> 0 leaked sessions or chrome processes.
@@ -322,7 +322,7 @@ iframe { width: 360px; height: 90px; border: 1px solid #94a3b8; display: block; 
 		time.Sleep(100 * time.Millisecond)
 		afterChromePIDs = countChildChromePIDs(bin)
 	}
-	t.Logf("[Part E Live Chrome 50-run leak check] leakedSessions=%d baselineChromePIDs=%d afterCloseChromePIDs=%d",
+	t.Logf("[leak check] leakedSessions=%d baselineChromePIDs=%d afterCloseChromePIDs=%d",
 		leakedSessions, baselineChromePIDs, afterChromePIDs)
 	if afterChromePIDs > baselineChromePIDs {
 		t.Fatalf("leaked %d chrome processes (baseline=%d after=%d)", afterChromePIDs-baselineChromePIDs, baselineChromePIDs, afterChromePIDs)

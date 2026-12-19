@@ -1,16 +1,6 @@
 /**
- * EdgeFetch OpenTelemetry, E2E & Audit Matrix (Milestone F19)
- *
- * Opaque-box, requirement-driven 4-tier E2E test suite covering:
- *  - Tier 1 (30 tests): Feature Coverage across Areas A-E (`T1-A1..T1-E5`)
- *  - Tier 2 (29 tests): Boundary & Corner Cases across Areas A-E (`T2-A1..T2-E5`)
- *  - Tier 3 (12 tests): Cross-Feature Pairwise Combinations (`T3-1..T3-12`)
- *  - Tier 4 (5 tests):  Real-World Multi-Feature Application Scenarios (`T4-1..T4-5`)
- *  Total: 76 tests.
- *
- * Strictly zero external dependencies: uses Node 22+ built-ins + in-repo
- * `sdk/ts/edgefetch-client.ts`, `sdk/py/edgefetch_client.py`,
- * `scripts/all-in-one-entrypoint.sh`, and compiled Go `cmd/edgefetch` (`--mode=hub`, `--mode=agent`, `--mode=mcp`).
+ * Runs the real hub, the compiled Go program, the TypeScript and Python clients and the container's entrypoint together,
+ * and checks their answers and the traces they export. Needs nothing but Node 22 and Go.
  */
 
 import test, { after, before, describe } from 'node:test';
@@ -68,7 +58,7 @@ function parseTraceparentHeader(raw) {
   return { traceId: m[1], spanId: m[2], flags: m[3] };
 }
 
-function assertTraceHeaders(res, { expectedTraceId, expectedFlags, tag = '[F1/M1]' } = {}) {
+function assertTraceHeaders(res, { expectedTraceId, expectedFlags, tag = '' } = {}) {
   const xTraceId = res.headers.get('x-trace-id');
   const tpRaw = res.headers.get('traceparent');
   assert.ok(
@@ -114,7 +104,7 @@ function getOtlpAttrValue(attrs, key) {
   return undefined;
 }
 
-function validateOtlpSpan(span, tag = '[F1/M1]') {
+function validateOtlpSpan(span, tag = '') {
   assert.ok(span && typeof span === 'object', `${tag} span must be an object`);
   assert.ok(
     typeof span.traceId === 'string' && RE_TRACE_ID.test(span.traceId) && span.traceId !== ALL_ZERO_32,
@@ -137,7 +127,7 @@ function validateOtlpSpan(span, tag = '[F1/M1]') {
   assert.ok(end >= start, `${tag} endTimeUnixNano (${end}) < startTimeUnixNano (${start})`);
 }
 
-function assertNoLeakedSecrets(entries, secrets = [], tag = '[F1/M1]') {
+function assertNoLeakedSecrets(entries, secrets = [], tag = '') {
   const serialized = JSON.stringify(entries);
   for (const s of secrets) {
     if (!s || s.length < 4) continue;
@@ -1220,7 +1210,7 @@ async function runMcpStdioSession({ bin, args = ['--mode=mcp'], env = {}, reques
     try {
       return JSON.parse(line);
     } catch (err) {
-      assert.fail(`[F8/M2] stdout line ${i + 1} is NOT valid JSON-RPC 2.0: ${line} (${err.message})`);
+      assert.fail(`stdout line ${i + 1} is NOT valid JSON-RPC 2.0: ${line} (${err.message})`);
     }
   });
   return { exitCode, stdout, stderr, lines, parsedLines };
@@ -1535,11 +1525,11 @@ after(async () => {
 });
 
 // ===========================================================================
-// TIER 1 — Feature Coverage (30 Tests: T1-A1 .. T1-E5)
+// Feature Coverage
 // ===========================================================================
 
-describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
-  test('T1-A1: Root Trace & Response Headers across /v1/* [F1/M1]', async () => {
+describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
+  test('Root Trace & Response Headers across /v1/*', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
@@ -1568,17 +1558,17 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
           },
           ...(ep.body ? { body: JSON.stringify(ep.body) } : {}),
         });
-        assert.equal(res.status, 200, `[F1/M1] ${ep.method} ${ep.path} expected 200, got ${res.status}`);
-        assertTraceHeaders(res, { expectedTraceId: traceId, expectedFlags: '01', tag: `[F1/M1 ${ep.path}]` });
+        assert.equal(res.status, 200, `${ep.method} ${ep.path} expected 200, got ${res.status}`);
+        assertTraceHeaders(res, { expectedTraceId: traceId, expectedFlags: '01', tag: `[${ep.path}]` });
 
         await collector.waitForSpans((entries) =>
           entries.some((e) => e.span?.traceId === traceId && e.span?.name === 'edgefetch.http'),
         );
         const spans = collector.findByTraceId(traceId);
         const rootSpan = spans.find((e) => e.span.name === 'edgefetch.http');
-        assert.ok(rootSpan, `[F1/M1] missing edgefetch.http root span for ${ep.method} ${ep.path}`);
-        validateOtlpSpan(rootSpan.span, `[F1/M1 ${ep.path}]`);
-        assert.equal(rootSpan.span.parentSpanId, parentSpanId, `[F1/M1] root span parentSpanId mismatch on ${ep.path}`);
+        assert.ok(rootSpan, `missing edgefetch.http root span for ${ep.method} ${ep.path}`);
+        validateOtlpSpan(rootSpan.span, `[${ep.path}]`);
+        assert.equal(rootSpan.span.parentSpanId, parentSpanId, `root span parentSpanId mismatch on ${ep.path}`);
       }
     } finally {
       await agent.close();
@@ -1587,7 +1577,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
     }
   });
 
-  test('T1-A2: Multi-Fetch Tool Parent-Child Nesting (jobs, catalog, crawl, batch/scrape) [F2/M1]', async () => {
+  test('Multi-Fetch Tool Parent-Child Nesting (jobs, catalog, crawl, batch/scrape)', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
@@ -1614,8 +1604,8 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
           },
           body: JSON.stringify(c.body),
         });
-        assert.equal(res.status, 200, `[F2/M1] ${c.path} returned ${res.status}: ${await res.text()}`);
-        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[F2/M1 ${c.path}]` });
+        assert.equal(res.status, 200, `${c.path} returned ${res.status}: ${await res.text()}`);
+        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[${c.path}]` });
 
         // Also wait for the `edgefetch.http` span asserted below; it can be exported in a later batch.
         await collector.waitForSpans((entries) =>
@@ -1628,13 +1618,13 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         const toolSpan = spans.find((e) => e.span.name === c.spanName);
         const dispatchSpans = spans.filter((e) => e.span.name === 'edgefetch.dispatch');
 
-        assert.ok(httpSpan, `[F2/M1] missing edgefetch.http for ${c.path}`);
-        assert.ok(toolSpan, `[F2/M1] missing ${c.spanName} parent span for ${c.path}`);
-        assert.ok(dispatchSpans.length >= 1, `[F2/M1] missing child edgefetch.dispatch span for ${c.path}`);
-        assert.equal(toolSpan.span.parentSpanId, httpSpan.span.spanId, `[F2/M1] ${c.spanName} not parented to edgefetch.http`);
+        assert.ok(httpSpan, `missing edgefetch.http for ${c.path}`);
+        assert.ok(toolSpan, `missing ${c.spanName} parent span for ${c.path}`);
+        assert.ok(dispatchSpans.length >= 1, `missing child edgefetch.dispatch span for ${c.path}`);
+        assert.equal(toolSpan.span.parentSpanId, httpSpan.span.spanId, `${c.spanName} not parented to edgefetch.http`);
         for (const ds of dispatchSpans) {
-          validateOtlpSpan(ds.span, `[F2/M1 ${c.path}]`);
-          assert.equal(ds.span.parentSpanId, toolSpan.span.spanId, `[F2/M1] dispatch child not parented to ${c.spanName}`);
+          validateOtlpSpan(ds.span, `[${c.path}]`);
+          assert.equal(ds.span.parentSpanId, toolSpan.span.spanId, `dispatch child not parented to ${c.spanName}`);
         }
       }
     } finally {
@@ -1644,7 +1634,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
     }
   });
 
-  test('T1-A3: /mcp Streamable HTTP Tool Tracing (2026-07-28 & 2025-03-26) [F2/M1]', async () => {
+  test('/mcp Streamable HTTP Tool Tracing (2026-07-28 & 2025-03-26)', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
@@ -1690,19 +1680,19 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'initialize' },
       );
       assert.equal(init.res.status, 200);
-      assertTraceHeaders(init.res, { expectedTraceId: init.traceId, tag: '[F2/M1 /mcp initialize]' });
+      assertTraceHeaders(init.res, { expectedTraceId: init.traceId, tag: '[/mcp initialize]' });
 
       const disc = await mcpPost(
         { jsonrpc: '2.0', id: 2, method: 'server/discover', params: {} },
         { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'server/discover' },
       );
       assert.equal(disc.res.status, 200);
-      assertTraceHeaders(disc.res, { expectedTraceId: disc.traceId, tag: '[F2/M1 /mcp server/discover]' });
+      assertTraceHeaders(disc.res, { expectedTraceId: disc.traceId, tag: '[/mcp server/discover]' });
 
       const list = await mcpPost({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} });
       assert.equal(list.res.status, 200);
       assert.equal(list.json.result.tools.length, 20);
-      assertTraceHeaders(list.res, { expectedTraceId: list.traceId, tag: '[F2/M1 /mcp tools/list]' });
+      assertTraceHeaders(list.res, { expectedTraceId: list.traceId, tag: '[/mcp tools/list]' });
 
       const callHeaders = (name) => ({ 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': name });
       const calls = [
@@ -1719,10 +1709,10 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
           { jsonrpc: '2.0', id: 10 + i, method: 'tools/call', params: { name: c.name, arguments: c.args } },
           c.hdrs,
         );
-        assert.equal(out.res.status, 200, `[F2/M1] /mcp tools/call ${c.name} status=${out.res.status}`);
-        assert.equal(out.json.error, undefined, `[F2/M1] /mcp tools/call ${c.name} returned JSON-RPC error: ${JSON.stringify(out.json.error)}`);
-        assert.notEqual(out.json.result?.isError, true, `[F2/M1] /mcp tools/call ${c.name} returned isError=true: ${JSON.stringify(out.json.result)}`);
-        assertTraceHeaders(out.res, { expectedTraceId: out.traceId, tag: `[F2/M1 /mcp ${c.name}]` });
+        assert.equal(out.res.status, 200, `/mcp tools/call ${c.name} status=${out.res.status}`);
+        assert.equal(out.json.error, undefined, `/mcp tools/call ${c.name} returned JSON-RPC error: ${JSON.stringify(out.json.error)}`);
+        assert.notEqual(out.json.result?.isError, true, `/mcp tools/call ${c.name} returned isError=true: ${JSON.stringify(out.json.result)}`);
+        assertTraceHeaders(out.res, { expectedTraceId: out.traceId, tag: `[/mcp ${c.name}]` });
         if (c.name === 'scrape') {
           const textContent = out.json.result?.content?.[0]?.text || '';
           const parsedMeta = JSON.parse(textContent.match(/\{[\s\S]*\}/)?.[0] || '{}');
@@ -1732,27 +1722,27 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
           entries.some((e) => e.span?.traceId === out.traceId && e.span?.name === 'edgefetch.mcp.tool'),
         );
         const toolSpan = collector.findByTraceId(out.traceId).find((e) => e.span.name === 'edgefetch.mcp.tool');
-        assert.ok(toolSpan, `[F2/M1] missing edgefetch.mcp.tool span for ${c.name}`);
-        validateOtlpSpan(toolSpan.span, `[F2/M1 /mcp ${c.name}]`);
+        assert.ok(toolSpan, `missing edgefetch.mcp.tool span for ${c.name}`);
+        validateOtlpSpan(toolSpan.span, `[/mcp ${c.name}]`);
       }
 
-      assert.ok(artifactSha, '[F2/M1] /mcp scrape did not return markdownArtifactId or artifactId for read_artifact');
+      assert.ok(artifactSha, '/mcp scrape did not return markdownArtifactId or artifactId for read_artifact');
       const ra = await mcpPost(
         { jsonrpc: '2.0', id: 20, method: 'tools/call', params: { name: 'read_artifact', arguments: { artifactId: artifactSha, offset: 0, limit: 1000 } } },
         callHeaders('read_artifact'),
       );
       assert.equal(ra.res.status, 200);
-      assert.equal(ra.json.error, undefined, `[F2/M1] /mcp read_artifact returned JSON-RPC error: ${JSON.stringify(ra.json.error)}`);
-      assert.notEqual(ra.json.result?.isError, true, `[F2/M1] /mcp read_artifact returned isError=true: ${JSON.stringify(ra.json.result)}`);
+      assert.equal(ra.json.error, undefined, `/mcp read_artifact returned JSON-RPC error: ${JSON.stringify(ra.json.error)}`);
+      assert.notEqual(ra.json.result?.isError, true, `/mcp read_artifact returned isError=true: ${JSON.stringify(ra.json.result)}`);
       const raText = ra.json.result?.content?.[0]?.text || '';
-      assert.ok(raText.length > 0 && raText.includes('Artifact line'), `[F2/M1] /mcp read_artifact returned empty or unexpected content: ${raText.slice(0, 120)}`);
-      assertTraceHeaders(ra.res, { expectedTraceId: ra.traceId, tag: '[F2/M1 /mcp read_artifact]' });
+      assert.ok(raText.length > 0 && raText.includes('Artifact line'), `/mcp read_artifact returned empty or unexpected content: ${raText.slice(0, 120)}`);
+      assertTraceHeaders(ra.res, { expectedTraceId: ra.traceId, tag: '[/mcp read_artifact]' });
       await collector.waitForSpans((entries) =>
         entries.some((e) => e.span?.traceId === ra.traceId && e.span?.name === 'edgefetch.mcp.tool'),
       );
       const raSpan = collector.findByTraceId(ra.traceId).find((e) => e.span.name === 'edgefetch.mcp.tool');
-      assert.ok(raSpan, '[F2/M1] missing edgefetch.mcp.tool span for read_artifact');
-      validateOtlpSpan(raSpan.span, '[F2/M1 /mcp read_artifact]');
+      assert.ok(raSpan, 'missing edgefetch.mcp.tool span for read_artifact');
+      validateOtlpSpan(raSpan.span, '[/mcp read_artifact]');
     } finally {
       await agent.close();
       await hub.close();
@@ -1760,7 +1750,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
     }
   });
 
-  test('T1-A4: Cache Hit (cache:r2-d1) & SAFE_FETCH OTLP Header Flush [F1/F3/M1]', async () => {
+  test('Cache Hit (cache:r2-d1) & SAFE_FETCH OTLP Header Flush', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
@@ -1772,7 +1762,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
       agentToken: hub.agentToken,
       siteId: 't1-a4',
       handler: async (reqItem, _msg, helpers) => {
-        const html = '<html><head><title>Cached T1-A4</title></head><body><main><h1>Cached Page</h1><p>Stored R2 verified content for cache hit check.</p></main></body></html>';
+        const html = '<html><head><title>Cached page</title></head><body><main><h1>Cached Page</h1><p>Stored R2 verified content for cache hit check.</p></main></body></html>';
         const art = await helpers.uploadArtifact(html, 'stored');
         return {
           status: 200,
@@ -1793,7 +1783,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         body: JSON.stringify({ url: targetUrl }),
       });
       assert.equal(r1.status, 200);
-      assertTraceHeaders(r1, { expectedTraceId: tp1.traceId, tag: '[F1/M1]' });
+      assertTraceHeaders(r1, { expectedTraceId: tp1.traceId, tag: '' });
 
       collector.clear();
       const tp2 = makeTraceIds('01');
@@ -1806,19 +1796,19 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
       const j2 = await r2.json();
       assert.equal(j2.cached, true);
       assert.equal(r2.headers.get('x-crawler-via'), 'cache:r2-d1');
-      assertTraceHeaders(r2, { expectedTraceId: tp2.traceId, tag: '[F3/M1 cache:r2-d1]' });
+      assertTraceHeaders(r2, { expectedTraceId: tp2.traceId, tag: '[cache:r2-d1]' });
 
       await collector.waitForSpans((entries) =>
         entries.some((e) => e.span?.traceId === tp2.traceId && e.span?.name === 'cache:r2-d1'),
       );
       const cacheSpan = collector.findByTraceId(tp2.traceId).find((e) => e.span.name === 'cache:r2-d1');
-      assert.ok(cacheSpan, '[F3/M1] cache:r2-d1 OTLP span missing on cache hit');
-      validateOtlpSpan(cacheSpan.span, '[F3/M1 cache:r2-d1]');
+      assert.ok(cacheSpan, 'cache:r2-d1 OTLP span missing on cache hit');
+      validateOtlpSpan(cacheSpan.span, '[cache:r2-d1]');
 
       const otlpReq = collector.requests.find((r) => JSON.stringify(r.payload).includes(tp2.traceId));
-      assert.ok(otlpReq, '[F1/M1] collector did not receive OTLP request for cache hit');
-      assert.equal(otlpReq.headers.authorization, 'Bearer otel-tok', '[F1/M1] OTEL_EXPORTER_OTLP_HEADERS Authorization mismatch');
-      assert.equal(otlpReq.headers['x-custom'], 'v1', '[F1/M1] OTEL_EXPORTER_OTLP_HEADERS x-custom mismatch');
+      assert.ok(otlpReq, 'collector did not receive OTLP request for cache hit');
+      assert.equal(otlpReq.headers.authorization, 'Bearer otel-tok', 'OTEL_EXPORTER_OTLP_HEADERS Authorization mismatch');
+      assert.equal(otlpReq.headers['x-custom'], 'v1', 'OTEL_EXPORTER_OTLP_HEADERS x-custom mismatch');
     } finally {
       await agent.close();
       await hub.close();
@@ -1826,7 +1816,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
     }
   });
 
-  test('T1-A5: Sub-Module Span Bridges (search, ingest-tab, interact, agent llm.turn, spa_fallback) [F3/M1]', async () => {
+  test('Sub-Module Span Bridges (search, ingest-tab, interact, agent llm.turn, spa_fallback)', async () => {
     const collector = await startMockOtlpCollector();
     const searxSrv = await startHttpServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -1904,14 +1894,14 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         body: JSON.stringify({ query: 'Rust async runtime', max_results: 3 }),
       });
       assert.equal(sRes.status, 200);
-      assertTraceHeaders(sRes, { expectedTraceId: tpSearch.traceId, tag: '[F3/M1 search]' });
+      assertTraceHeaders(sRes, { expectedTraceId: tpSearch.traceId, tag: '[search]' });
       const sJson = await sRes.json();
-      assert.equal(sJson.ok, true, '[F3/M1] /v1/search ok !== true');
-      assert.ok(Array.isArray(sJson.results) && sJson.results.length >= 1, '[F3/M1] /v1/search returned empty results');
+      assert.equal(sJson.ok, true, '/v1/search ok !== true');
+      assert.ok(Array.isArray(sJson.results) && sJson.results.length >= 1, '/v1/search returned empty results');
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tpSearch.traceId && x.span.name.startsWith('edgefetch.search.')));
       assert.ok(
         collector.findByTraceId(tpSearch.traceId).some((e) => e.span.name.startsWith('edgefetch.search.')),
-        '[F3/M1] missing edgefetch.search.* span',
+        'missing edgefetch.search.* span',
       );
 
       // 2. ingest-tab -> collection search
@@ -1927,9 +1917,9 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         }),
       });
       assert.equal(iRes.status, 200);
-      assertTraceHeaders(iRes, { expectedTraceId: tpIngest.traceId, tag: '[F3/M1 ingest-tab]' });
+      assertTraceHeaders(iRes, { expectedTraceId: tpIngest.traceId, tag: '[ingest-tab]' });
       const iJson = await iRes.json();
-      assert.equal(iJson.ok, true, '[F3/M1] /v1/ingest-tab ok !== true');
+      assert.equal(iJson.ok, true, '/v1/ingest-tab ok !== true');
 
       const tpCol = makeTraceIds('01');
       const cRes = await fetch(`${hub.baseUrl}/v1/collections/col_t1a5/search`, {
@@ -1938,20 +1928,20 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         body: JSON.stringify({ query: 'alpha99', limit: 5 }),
       });
       assert.equal(cRes.status, 200);
-      assertTraceHeaders(cRes, { expectedTraceId: tpCol.traceId, tag: '[F3/M1 collection_search]' });
+      assertTraceHeaders(cRes, { expectedTraceId: tpCol.traceId, tag: '[collection_search]' });
       const cJson = await cRes.json();
-      assert.equal(cJson.ok, true, '[F3/M1] /v1/collections/col_t1a5/search ok !== true');
-      assert.ok(Array.isArray(cJson.hits) && cJson.hits.length >= 1, '[F3/M1] /v1/collections/col_t1a5/search returned empty hits');
+      assert.equal(cJson.ok, true, '/v1/collections/col_t1a5/search ok !== true');
+      assert.ok(Array.isArray(cJson.hits) && cJson.hits.length >= 1, '/v1/collections/col_t1a5/search returned empty hits');
       assert.ok(
         JSON.stringify(cJson.hits).includes('alpha99') || JSON.stringify(cJson.hits).includes('Clipped Note'),
-        '[F3/M1] /v1/collections/col_t1a5/search missing clipped note content',
+        '/v1/collections/col_t1a5/search missing clipped note content',
       );
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tpIngest.traceId && x.span.name === 'edgefetch.ingest_tab') &&
         e.some((x) => x.span.traceId === tpCol.traceId && x.span.name === 'edgefetch.collection_search'),
       );
-      assert.ok(collector.findByTraceId(tpIngest.traceId).some((e) => e.span.name === 'edgefetch.ingest_tab'), '[F3/M1] missing edgefetch.ingest_tab span');
-      assert.ok(collector.findByTraceId(tpCol.traceId).some((e) => e.span.name === 'edgefetch.collection_search'), '[F3/M1] missing edgefetch.collection_search span');
+      assert.ok(collector.findByTraceId(tpIngest.traceId).some((e) => e.span.name === 'edgefetch.ingest_tab'), 'missing edgefetch.ingest_tab span');
+      assert.ok(collector.findByTraceId(tpCol.traceId).some((e) => e.span.name === 'edgefetch.collection_search'), 'missing edgefetch.collection_search span');
 
       // 3. interact
       const tpInteract = makeTraceIds('01');
@@ -1965,14 +1955,14 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         }),
       });
       assert.equal(intRes.status, 200);
-      assertTraceHeaders(intRes, { expectedTraceId: tpInteract.traceId, tag: '[F3/M1 interact]' });
+      assertTraceHeaders(intRes, { expectedTraceId: tpInteract.traceId, tag: '[interact]' });
       const intJson = await intRes.json();
-      assert.equal(intJson.ok, true, '[F3/M1] /v1/interact ok !== true');
+      assert.equal(intJson.ok, true, '/v1/interact ok !== true');
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tpInteract.traceId && x.span.name === 'edgefetch.interact'));
       const intSpan = collector.findByTraceId(tpInteract.traceId).find((e) => e.span.name === 'edgefetch.interact');
-      assert.ok(intSpan, '[F3/M1] missing edgefetch.interact span');
-      assert.ok(getOtlpAttrValue(intSpan.span.attributes, 'edgefetch.interact.session_hash'), '[F3/M1] missing edgefetch.interact.session_hash');
-      assert.equal(getOtlpAttrValue(intSpan.span.attributes, 'edgefetch.interact.action_count'), 2, '[F3/M1] action_count mismatch');
+      assert.ok(intSpan, 'missing edgefetch.interact span');
+      assert.ok(getOtlpAttrValue(intSpan.span.attributes, 'edgefetch.interact.session_hash'), 'missing edgefetch.interact.session_hash');
+      assert.equal(getOtlpAttrValue(intSpan.span.attributes, 'edgefetch.interact.action_count'), 2, 'action_count mismatch');
 
       // 4. agent -> llm.turn
       const tpAgent = makeTraceIds('01');
@@ -1987,17 +1977,17 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         }),
       });
       assert.equal(agRes.status, 200);
-      assertTraceHeaders(agRes, { expectedTraceId: tpAgent.traceId, tag: '[F3/M1 agent]' });
+      assertTraceHeaders(agRes, { expectedTraceId: tpAgent.traceId, tag: '[agent]' });
       const agJson = await agRes.json();
-      assert.equal(agJson.ok, true, '[F3/M1] /v1/agent ok !== true');
+      assert.equal(agJson.ok, true, '/v1/agent ok !== true');
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tpAgent.traceId && x.span.name === 'edgefetch.agent') &&
         e.some((x) => x.span.traceId === tpAgent.traceId && x.span.name === 'edgefetch.llm.turn'),
       );
       const agentSpans = collector.findByTraceId(tpAgent.traceId);
-      assert.ok(agentSpans.some((e) => e.span.name === 'edgefetch.agent'), '[F3/M1] missing edgefetch.agent span');
-      assert.ok(agentSpans.some((e) => e.span.name === 'edgefetch.llm.turn'), '[F3/M1] missing edgefetch.llm.turn span');
-      assertNoLeakedSecrets(agentSpans, [llmApiKey, hub.callerToken], '[F3/M1 agent]');
+      assert.ok(agentSpans.some((e) => e.span.name === 'edgefetch.agent'), 'missing edgefetch.agent span');
+      assert.ok(agentSpans.some((e) => e.span.name === 'edgefetch.llm.turn'), 'missing edgefetch.llm.turn span');
+      assertNoLeakedSecrets(agentSpans, [llmApiKey, hub.callerToken], '[agent]');
 
       // 5. spa_fallback
       const tpSpa = makeTraceIds('01');
@@ -2007,13 +1997,13 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         body: JSON.stringify({ url: 'https://spa-t1a5.example.com/app', spaFallback: 'crawl4ai' }),
       });
       assert.equal(spaRes.status, 200);
-      assertTraceHeaders(spaRes, { expectedTraceId: tpSpa.traceId, tag: '[F3/M1 spa_fallback]' });
+      assertTraceHeaders(spaRes, { expectedTraceId: tpSpa.traceId, tag: '[spa_fallback]' });
       const spaJson = await spaRes.json();
-      assert.equal(spaJson.ok, true, '[F3/M1] /v1/scrape spaFallback ok !== true');
-      assert.equal(spaJson.renderedVia, 'crawl4ai', '[F3/M1] expected renderedVia=crawl4ai on spaFallback');
-      assert.ok(String(spaJson.markdown || '').includes('Hydrated via Crawl4AI'), '[F3/M1] /v1/scrape spaFallback missing hydrated Crawl4AI markdown');
+      assert.equal(spaJson.ok, true, '/v1/scrape spaFallback ok !== true');
+      assert.equal(spaJson.renderedVia, 'crawl4ai', 'expected renderedVia=crawl4ai on spaFallback');
+      assert.ok(String(spaJson.markdown || '').includes('Hydrated via Crawl4AI'), '/v1/scrape spaFallback missing hydrated Crawl4AI markdown');
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tpSpa.traceId && x.span.name === 'edgefetch.spa_fallback'));
-      assert.ok(collector.findByTraceId(tpSpa.traceId).some((e) => e.span.name === 'edgefetch.spa_fallback'), '[F3/M1] missing edgefetch.spa_fallback span');
+      assert.ok(collector.findByTraceId(tpSpa.traceId).some((e) => e.span.name === 'edgefetch.spa_fallback'), 'missing edgefetch.spa_fallback span');
     } finally {
       await agent.close();
       await hub.close();
@@ -2022,7 +2012,7 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
     }
   });
 
-  test('T1-A6: Compat Routes Tracing (/v2/scrape, /compat/firecrawl/v2/map, /compat/tavily/search) [F1/F2/M1]', async () => {
+  test('Compat Routes Tracing (/v2/scrape, /compat/firecrawl/v2/map, /compat/tavily/search)', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, OTEL_SERVICE_NAME: 'edgefetch-hub' }, suiteTmpDir);
     const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't1-a6' });
@@ -2035,10 +2025,10 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         body: JSON.stringify({ url: 'https://t1-a6.example.com/page' }),
       });
       assert.equal(r1.status, 200);
-      assertTraceHeaders(r1, { expectedTraceId: tp1.traceId, tag: '[F2/M1 /v2/scrape]' });
+      assertTraceHeaders(r1, { expectedTraceId: tp1.traceId, tag: '[/v2/scrape]' });
       const j1 = await r1.json();
-      assert.equal(j1.success, true, '[F2/M1] /v2/scrape success !== true');
-      assert.equal(j1.data?.ok, true, '[F2/M1] /v2/scrape data.ok !== true');
+      assert.equal(j1.success, true, '/v2/scrape success !== true');
+      assert.equal(j1.data?.ok, true, '/v2/scrape data.ok !== true');
 
       const tp2 = makeTraceIds('01');
       const r2 = await fetch(`${hub.baseUrl}/compat/firecrawl/v2/map`, {
@@ -2047,10 +2037,10 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         body: JSON.stringify({ url: 'https://t1-a6.example.com' }),
       });
       assert.equal(r2.status, 200);
-      assertTraceHeaders(r2, { expectedTraceId: tp2.traceId, tag: '[F2/M1 /compat/firecrawl/v2/map]' });
+      assertTraceHeaders(r2, { expectedTraceId: tp2.traceId, tag: '[/compat/firecrawl/v2/map]' });
       const j2 = await r2.json();
-      assert.equal(j2.success, true, '[F2/M1] /compat/firecrawl/v2/map success !== true');
-      assert.ok(Array.isArray(j2.links), '[F2/M1] /compat/firecrawl/v2/map missing links array');
+      assert.equal(j2.success, true, '/compat/firecrawl/v2/map success !== true');
+      assert.ok(Array.isArray(j2.links), '/compat/firecrawl/v2/map missing links array');
 
       const tp3 = makeTraceIds('01');
       const r3 = await fetch(`${hub.baseUrl}/compat/tavily/search`, {
@@ -2059,10 +2049,10 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
         body: JSON.stringify({ api_key: hub.callerToken, query: 'EdgeFetch compat', max_results: 2 }),
       });
       assert.equal(r3.status, 200);
-      assertTraceHeaders(r3, { expectedTraceId: tp3.traceId, tag: '[F2/M1 /compat/tavily/search]' });
+      assertTraceHeaders(r3, { expectedTraceId: tp3.traceId, tag: '[/compat/tavily/search]' });
       const j3 = await r3.json();
-      assert.equal(j3.ok, true, '[F2/M1] /compat/tavily/search ok !== true');
-      assert.ok(Array.isArray(j3.results), '[F2/M1] /compat/tavily/search missing results array');
+      assert.equal(j3.ok, true, '/compat/tavily/search ok !== true');
+      assert.ok(Array.isArray(j3.results), '/compat/tavily/search missing results array');
 
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tp1.traceId && x.span.name === 'edgefetch.scrape') &&
@@ -2072,12 +2062,12 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
       const s1 = collector.findByTraceId(tp1.traceId).find((e) => e.span.name === 'edgefetch.scrape');
       const s2 = collector.findByTraceId(tp2.traceId).find((e) => e.span.name === 'edgefetch.map');
       const s3 = collector.findByTraceId(tp3.traceId).find((e) => e.span.name === 'edgefetch.search');
-      assert.ok(s1, '[F2/M1] /v2/scrape missing edgefetch.scrape span');
-      assert.ok(s2, '[F2/M1] /compat/firecrawl/v2/map missing edgefetch.map span');
-      assert.ok(s3, '[F2/M1] /compat/tavily/search missing edgefetch.search span');
-      validateOtlpSpan(s1.span, '[F2/M1 /v2/scrape]');
-      validateOtlpSpan(s2.span, '[F2/M1 /compat/firecrawl/v2/map]');
-      validateOtlpSpan(s3.span, '[F2/M1 /compat/tavily/search]');
+      assert.ok(s1, '/v2/scrape missing edgefetch.scrape span');
+      assert.ok(s2, '/compat/firecrawl/v2/map missing edgefetch.map span');
+      assert.ok(s3, '/compat/tavily/search missing edgefetch.search span');
+      validateOtlpSpan(s1.span, '[/v2/scrape]');
+      validateOtlpSpan(s2.span, '[/compat/firecrawl/v2/map]');
+      validateOtlpSpan(s3.span, '[/compat/tavily/search]');
     } finally {
       await agent.close();
       await hub.close();
@@ -2086,8 +2076,8 @@ describe('Tier 1 — Area A: Portable Hub HTTP, MCP & Sub-Modules', () => {
   });
 });
 
-describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
-  test('T1-B1: Go --mode=hub HTTP & /mcp OTLP Export [F7/M2]', async () => {
+describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
+  test('Go --mode=hub HTTP & /mcp OTLP Export', async () => {
     const collector = await startMockOtlpCollector();
     const { callerToken, agentToken } = makeTokens();
     const goHub = await startGoHub({
@@ -2120,13 +2110,13 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
           headers: { ...authz, traceparent, ...(c.body ? { 'content-type': 'application/json' } : {}) },
           ...(c.body ? { body: JSON.stringify(c.body) } : {}),
         });
-        assert.equal(res.status, 200, `[F7/M2] Go Hub ${c.path} returned ${res.status}`);
-        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[F7/M2 ${c.path}]` });
+        assert.equal(res.status, 200, `Go Hub ${c.path} returned ${res.status}`);
+        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[${c.path}]` });
 
         await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId && x.serviceName === 'edgefetch-go-hub'), 3000);
         const spans = collector.findByTraceId(traceId).filter((e) => e.serviceName === 'edgefetch-go-hub');
-        assert.ok(spans.length >= 1, `[F7/M2] Go Hub emitted 0 OTLP spans for ${c.path}`);
-        for (const s of spans) validateOtlpSpan(s.span, `[F7/M2 ${c.path}]`);
+        assert.ok(spans.length >= 1, `Go Hub emitted 0 OTLP spans for ${c.path}`);
+        for (const s of spans) validateOtlpSpan(s.span, `[${c.path}]`);
       }
     } finally {
       await agent.close();
@@ -2135,7 +2125,7 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
     }
   });
 
-  test('T1-B2: Go --mode=hub Declarative Twin edgefetch.adapter_id & Single TraceContext [F7/M2]', async () => {
+  test('Go --mode=hub Declarative Twin edgefetch.adapter_id & Single TraceContext', async () => {
     const collector = await startMockOtlpCollector();
     const { callerToken, agentToken } = makeTokens();
     const goHub = await startGoHub({
@@ -2158,13 +2148,13 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
         body: JSON.stringify({ url: 'https://rubygems.org/gems/rails' }),
       });
       assert.equal(res.status, 200);
-      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '[F7/M2]' });
+      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '' });
       const body = await res.json();
       assert.equal(body.extractorId, 'rubygems');
 
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId && getOtlpAttrValue(x.span.attributes, 'edgefetch.adapter_id') === 'rubygems'), 3000);
       const twinSpan = collector.findByTraceId(traceId).find((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'rubygems');
-      assert.ok(twinSpan, '[F7/M2] Go Hub OTLP span missing edgefetch.adapter_id="rubygems"');
+      assert.ok(twinSpan, 'Go Hub OTLP span missing edgefetch.adapter_id="rubygems"');
     } finally {
       await agent.close();
       await goHub.close();
@@ -2172,7 +2162,7 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
     }
   });
 
-  test('T1-B3: Go --mode=mcp (stdio) Pure JSON-RPC 2.0 + OTLP Export [F8/M2]', async () => {
+  test('Go --mode=mcp (stdio) Pure JSON-RPC 2.0 + OTLP Export', async () => {
     const collector = await startMockOtlpCollector();
     try {
       const out = await runMcpStdioSession({
@@ -2188,22 +2178,22 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
           { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'doctor', arguments: {} } },
         ],
       });
-      assert.equal(out.exitCode, 0, `[F8/M2] --mode=mcp exited ${out.exitCode}: ${out.stderr}`);
-      assert.equal(out.parsedLines.length, 3, `[F8/M2] expected 3 JSON-RPC lines on stdout, got ${out.parsedLines.length}`);
+      assert.equal(out.exitCode, 0, `--mode=mcp exited ${out.exitCode}: ${out.stderr}`);
+      assert.equal(out.parsedLines.length, 3, `expected 3 JSON-RPC lines on stdout, got ${out.parsedLines.length}`);
       assert.equal(out.parsedLines[0].id, 1);
-      assert.ok(Array.isArray(out.parsedLines[1].result?.tools), '[F8/M2] tools/list missing tools array');
+      assert.ok(Array.isArray(out.parsedLines[1].result?.tools), 'tools/list missing tools array');
       assert.equal(out.parsedLines[2].id, 3);
 
       await collector.waitForSpans((e) => e.some((x) => x.serviceName === 'edgefetch-mcp-stdio'), 3000);
       const mcpSpans = collector.entries.filter((e) => e.serviceName === 'edgefetch-mcp-stdio');
-      assert.ok(mcpSpans.length >= 1, '[F8/M2] --mode=mcp exported 0 spans to OTLP collector');
-      for (const s of mcpSpans) validateOtlpSpan(s.span, '[F8/M2]');
+      assert.ok(mcpSpans.length >= 1, '--mode=mcp exported 0 spans to OTLP collector');
+      for (const s of mcpSpans) validateOtlpSpan(s.span, '');
     } finally {
       await collector.close();
     }
   });
 
-  test('T1-B4: Go --mode=agent + --allow-private Cross-Process Span Linkage [F9/F10/M2]', async () => {
+  test('Go --mode=agent + --allow-private Cross-Process Span Linkage', async () => {
     const collector = await startMockOtlpCollector();
     const origin = await startMockOrigin();
     const goHub = await startGoHub({
@@ -2247,7 +2237,7 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
         },
         body: JSON.stringify({ url: 'https://t1-b4.invalid/page', site: 'go-agent-b4', target: 'agent' }),
       });
-      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '[F1/M1]' });
+      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '' });
 
       await collector.waitForSpans((entries) => {
         const byTrace = entries.filter((e) => e.span.traceId === traceId);
@@ -2260,10 +2250,10 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
       const goBatch = traceSpans.find((e) => e.serviceName === 'edgefetch-agent-go-agent-b4' && e.span.name === 'edgefetch.go.batch');
       const goFetch = traceSpans.find((e) => e.serviceName === 'edgefetch-agent-go-agent-b4' && e.span.name.startsWith('edgefetch.go.fetch.'));
 
-      assert.ok(hubDispatch, '[F1/M1] missing edgefetch.dispatch span');
-      assert.ok(goBatch, '[F10/M2] missing Go agent edgefetch.go.batch span');
-      assert.ok(goFetch, '[F10/M2] missing Go agent edgefetch.go.fetch.* span');
-      assert.equal(goBatch.span.parentSpanId, hubDispatch.span.spanId, '[F1/F10] Go batch parentSpanId !== Hub dispatch spanId');
+      assert.ok(hubDispatch, 'missing edgefetch.dispatch span');
+      assert.ok(goBatch, 'missing Go agent edgefetch.go.batch span');
+      assert.ok(goFetch, 'missing Go agent edgefetch.go.fetch.* span');
+      assert.equal(goBatch.span.parentSpanId, hubDispatch.span.spanId, 'Go batch parentSpanId !== Hub dispatch spanId');
       assert.equal(goFetch.span.parentSpanId, goBatch.span.spanId, 'Go fetch parentSpanId !== Go batch spanId');
 
       // 2) Also verify --allow-private actually fetches local http://127.0.0.1 origin via Go serve
@@ -2283,7 +2273,7 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
     }
   });
 
-  test('T1-B5: Go edgefetch.browser.render Child Span [F9/M2]', async (t) => {
+  test('Go edgefetch.browser.render Child Span', async (t) => {
     const collector = await startMockOtlpCollector();
     const origin = await startMockOrigin();
     const goServe = await startGoHub({
@@ -2322,20 +2312,20 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
       // permitted". The render itself still runs and is traced; the hub reports the failed fetch as the Cloudflare
       // hub does: 422 with the origin status, outcome and problem (no longer 200 with the refusal as page content).
       const failDiag = `${JSON.stringify(body)}\n${renderDiag}`;
-      assert.equal(res.status, 422, `[F9/M2] expected the proxy-refused render to fail with 422 (got ${res.status}): ${failDiag}`);
-      assert.equal(body.ok, false, `[F9/M2] expected ok=false: ${failDiag}`);
-      assert.equal(body.status, 403, `[F9/M2] expected the proxy's 403 as the origin status: ${failDiag}`);
-      assert.equal(body.outcome, 'stop', `[F9/M2] expected outcome stop: ${failDiag}`);
-      assert.equal(body.problem, 'HTTP 403', `[F9/M2] expected problem "HTTP 403": ${failDiag}`);
-      assert.equal(body.url, `${origin.url}/spa`, `[F9/M2] expected the requested URL: ${failDiag}`);
+      assert.equal(res.status, 422, `expected the proxy-refused render to fail with 422 (got ${res.status}): ${failDiag}`);
+      assert.equal(body.ok, false, `expected ok=false: ${failDiag}`);
+      assert.equal(body.status, 403, `expected the proxy's 403 as the origin status: ${failDiag}`);
+      assert.equal(body.outcome, 'stop', `expected outcome stop: ${failDiag}`);
+      assert.equal(body.problem, 'HTTP 403', `expected problem "HTTP 403": ${failDiag}`);
+      assert.equal(body.url, `${origin.url}/spa`, `expected the requested URL: ${failDiag}`);
 
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId && x.span.name === 'edgefetch.browser.render'), 4500);
       const renderSpan = collector.findByTraceId(traceId).find((e) => e.span.name === 'edgefetch.browser.render');
-      assert.ok(renderSpan, '[F9/M2] missing edgefetch.browser.render child span');
-      validateOtlpSpan(renderSpan.span, '[F9/M2]');
+      assert.ok(renderSpan, 'missing edgefetch.browser.render child span');
+      validateOtlpSpan(renderSpan.span, '');
       assert.ok(
         BigInt(renderSpan.span.endTimeUnixNano) > BigInt(renderSpan.span.startTimeUnixNano),
-        '[F9/M2] edgefetch.browser.render duration must be > 0',
+        'edgefetch.browser.render duration must be > 0',
       );
     } finally {
       await goServe.close();
@@ -2344,7 +2334,7 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
     }
   });
 
-  test('T1-B6: Go serve Mode OTLP Export [F8/M2]', async () => {
+  test('Go serve Mode OTLP Export', async () => {
     const collector = await startMockOtlpCollector();
     const origin = await startMockOrigin();
     const goServe = await startGoHub({
@@ -2365,12 +2355,12 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
         body: JSON.stringify({ url: `${origin.url}/page` }),
       });
       assert.equal(res.status, 200);
-      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '[F8/M2 serve]' });
+      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '[serve]' });
 
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId && x.serviceName === 'edgefetch-serve-test'), 3500);
       const spans = collector.findByTraceId(traceId).filter((e) => e.serviceName === 'edgefetch-serve-test');
-      assert.ok(spans.length >= 1, '[F8/M2] edgefetch serve exported 0 OTLP spans');
-      for (const s of spans) validateOtlpSpan(s.span, '[F8/M2 serve]');
+      assert.ok(spans.length >= 1, 'edgefetch serve exported 0 OTLP spans');
+      for (const s of spans) validateOtlpSpan(s.span, '[serve]');
     } finally {
       await goServe.close();
       await origin.close();
@@ -2379,8 +2369,8 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
   });
 });
 
-describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () => {
-  test('T1-C1: Full OAuth 2.1 PKCE S256 Lifecycle + Audit Spans [F4/M1]', async () => {
+describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () => {
+  test('Full OAuth 2.1 PKCE S256 Lifecycle + Audit Spans', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
@@ -2439,7 +2429,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
       // so waiting for only the first span races the later flushes (CI run 45715569476 saw 2 of 3).
       await collector.waitForSpans((e) => e.filter((x) => x.span.name.startsWith('edgefetch.oauth.')).length >= 3, 6000);
       const oauthSpans = collector.entries.filter((e) => e.span.name.startsWith('edgefetch.oauth.'));
-      assert.ok(oauthSpans.length >= 3, `[F4/M1] expected >=3 edgefetch.oauth.* audit spans, got ${oauthSpans.length}`);
+      assert.ok(oauthSpans.length >= 3, `expected >=3 edgefetch.oauth.* audit spans, got ${oauthSpans.length}`);
       assertNoLeakedSecrets(collector.entries, [
         hub.callerToken,
         flow.code,
@@ -2448,14 +2438,14 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
         refreshTok,
         rotated.access_token,
         rotated.refresh_token,
-      ], '[F4/M1 oauth]');
+      ], '[oauth]');
     } finally {
       await hub.close();
       await collector.close();
     }
   });
 
-  test('T1-C2: /admin Control Center Lifecycle + Audit Spans [F4/M1]', async () => {
+  test('/admin Control Center Lifecycle + Audit Spans', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
@@ -2504,8 +2494,8 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
       // so waiting for only the first span races the later flushes.
       await collector.waitForSpans((e) => e.filter((x) => x.span.name.startsWith('edgefetch.admin.')).length >= 3, 6000);
       const adminSpans = collector.entries.filter((e) => e.span.name.startsWith('edgefetch.admin.'));
-      assert.ok(adminSpans.length >= 3, `[F4/M1] expected >=3 edgefetch.admin.* audit spans, got ${adminSpans.length}`);
-      assertNoLeakedSecrets(collector.entries, [hub.callerToken, sess.cookieVal, sess.csrf], '[F4/M1 admin]');
+      assert.ok(adminSpans.length >= 3, `expected >=3 edgefetch.admin.* audit spans, got ${adminSpans.length}`);
+      assertNoLeakedSecrets(collector.entries, [hub.callerToken, sess.cookieVal, sess.csrf], '[admin]');
     } finally {
       await agent.close();
       await hub.close();
@@ -2513,7 +2503,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
     }
   });
 
-  test('T1-C3: RFC 9421 bot_auth.signed Attribute & Cross-Language Go<->TS Signature Verification [F3/F9/F17]', async () => {
+  test('RFC 9421 bot_auth.signed Attribute & Cross-Language Go<->TS Signature Verification', async () => {
     const collector = await startMockOtlpCollector();
     const kp = generateEd25519Keypair();
     const origin = await startMockOrigin();
@@ -2613,7 +2603,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
         e.some((x) => x.span.traceId === traceId && getOtlpAttrValue(x.span.attributes, 'bot_auth.signed') === true),
       3500);
       const botSpan = collector.findByTraceId(traceId).find((e) => getOtlpAttrValue(e.span.attributes, 'bot_auth.signed') === true);
-      assert.ok(botSpan, '[F3/F9] OTLP span missing bot_auth.signed=true attribute');
+      assert.ok(botSpan, 'OTLP span missing bot_auth.signed=true attribute');
     } finally {
       await tsHub.close();
       await goHubSigner.close();
@@ -2623,7 +2613,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
     }
   });
 
-  test('T1-C4: edgefetch.adapter_id Span Attribute across YAML & TS Twins [F3/M1]', async () => {
+  test('edgefetch.adapter_id Span Attribute across YAML & TS Twins', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, OTEL_SERVICE_NAME: 'edgefetch-hub' }, suiteTmpDir);
     const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't1-c4' });
@@ -2652,7 +2642,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
           e.some((x) => x.span.traceId === traceId && getOtlpAttrValue(x.span.attributes, 'edgefetch.adapter_id') === tc.expectedId),
         );
         const span = collector.findByTraceId(traceId).find((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === tc.expectedId);
-        assert.ok(span, `[F3/M1] OTLP span missing edgefetch.adapter_id="${tc.expectedId}" for ${tc.url}`);
+        assert.ok(span, `OTLP span missing edgefetch.adapter_id="${tc.expectedId}" for ${tc.url}`);
       }
     } finally {
       await agent.close();
@@ -2661,7 +2651,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
     }
   });
 
-  test('T1-C5: Content-Signal: ai-input=no End-to-End Propagation [F16/R4]', async () => {
+  test('Content-Signal: ai-input=no End-to-End Propagation', async () => {
     const collector = await startMockOtlpCollector();
     const csOrigin = await startMockOrigin((req, res) => {
       if (req.url === '/robots.txt') {
@@ -2716,16 +2706,16 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent: tpHub.traceparent },
         body: JSON.stringify({ url: 'https://cs-blocked.example.com/article' }),
       });
-      assert.ok(hubRes.status === 422 || hubRes.status === 451, `[F16/M1] expected 422 or 451 for content-signal block, got ${hubRes.status}`);
+      assert.ok(hubRes.status === 422 || hubRes.status === 451, `expected 422 or 451 for content-signal block, got ${hubRes.status}`);
       const hubJson = await hubRes.json();
-      assert.equal(hubJson.ok, false, '[F16/M1] expected hubJson.ok === false on content-signal block');
+      assert.equal(hubJson.ok, false, 'expected hubJson.ok === false on content-signal block');
       assert.equal(hubJson.blocked?.reason, 'content-signal');
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tpHub.traceId && getOtlpAttrValue(x.span.attributes, 'crawler.outcome') === 'content_signal_disallowed'),
       );
       assert.ok(
         collector.findByTraceId(tpHub.traceId).some((e) => getOtlpAttrValue(e.span.attributes, 'crawler.outcome') === 'content_signal_disallowed'),
-        '[F16/M1] missing crawler.outcome="content_signal_disallowed" on OTLP span',
+        'missing crawler.outcome="content_signal_disallowed" on OTLP span',
       );
     } finally {
       await agent.close();
@@ -2736,7 +2726,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
     }
   });
 
-  test('T1-C6: HTTP 402 Payment Required (x402) Propagation [F16/R4]', async () => {
+  test('HTTP 402 Payment Required (x402) Propagation', async () => {
     const collector = await startMockOtlpCollector();
     const origin = await startMockOrigin();
     const goServe = await startGoHub({
@@ -2787,7 +2777,7 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
       );
       assert.ok(
         collector.findByTraceId(tpHub.traceId).some((e) => getOtlpAttrValue(e.span.attributes, 'http.response.status_code') === 402),
-        '[F16/M1] OTLP span missing http.response.status_code=402',
+        'OTLP span missing http.response.status_code=402',
       );
     } finally {
       await agent.close();
@@ -2799,8 +2789,8 @@ describe('Tier 1 — Area C: OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content
   });
 });
 
-describe('Tier 1 — Area D: EdgeFetchClient TS & Python traceparent & lastTraceId', () => {
-  test('T1-D1: TS SDK Client-Level & Per-Call traceparent + lastTraceId [F13/M3]', async () => {
+describe('EdgeFetchClient TS & Python traceparent & lastTraceId', () => {
+  test('TS SDK Client-Level & Per-Call traceparent + lastTraceId', async () => {
     const observed = [];
     const srv = await startHttpServer((req, res) => {
       const chunks = [];
@@ -2824,19 +2814,19 @@ describe('Tier 1 — Area D: EdgeFetchClient TS & Python traceparent & lastTrace
       const client = new tsSdk.EdgeFetchClient({ baseUrl: srv.url, token: 'tok-ts-d1', traceparent: tp1.traceparent });
 
       await client.capabilities();
-      assert.equal(client.lastTraceId, tp1.traceId, '[F13/M3] client.lastTraceId mismatch after default traceparent');
+      assert.equal(client.lastTraceId, tp1.traceId, 'client.lastTraceId mismatch after default traceparent');
       assert.ok(client.lastTraceparent?.includes(tp1.traceId));
 
       await client.scrape({ url: 'https://example.com/a' }, { traceparent: tp2.traceparent });
-      assert.equal(client.lastTraceId, tp2.traceId, '[F13/M3] per-call traceparent did not override client default');
+      assert.equal(client.lastTraceId, tp2.traceId, 'per-call traceparent did not override client default');
       assert.equal(observed[1].traceparent, tp2.traceparent);
-      assert.equal(observed[1].bodyText.includes('traceparent'), false, '[F13/M3] traceparent leaked into JSON request body');
+      assert.equal(observed[1].bodyText.includes('traceparent'), false, 'traceparent leaked into JSON request body');
     } finally {
       await srv.close();
     }
   });
 
-  test('T1-D2: Python SDK Client-Level & Per-Call traceparent + last_trace_id [F14/M3]', async () => {
+  test('Python SDK Client-Level & Per-Call traceparent + last_trace_id', async () => {
     const observed = [];
     const srv = await startHttpServer((req, res) => {
       const chunks = [];
@@ -2882,20 +2872,20 @@ print(json.dumps({"id1": id1, "id1_camel": id1_camel, "id2": id2, "id3": id3, "i
         TP4: tp4.traceparent,
       });
       const res = JSON.parse(stdout);
-      assert.equal(res.id1, tp1.traceId, '[F14/M3] Python last_trace_id mismatch for client default');
-      assert.equal(res.id1_camel, tp1.traceId, '[F14/M3] Python lastTraceId property mismatch');
-      assert.equal(res.id2, tp2.traceId, '[F14/M3] Python scrape per-call traceparent mismatch');
-      assert.equal(res.id3, tp3.traceId, '[F14/M3] Python jobs per-call traceparent mismatch');
-      assert.equal(res.id4, tp4.traceId, '[F14/M3] Python search per-call traceparent mismatch');
+      assert.equal(res.id1, tp1.traceId, 'Python last_trace_id mismatch for client default');
+      assert.equal(res.id1_camel, tp1.traceId, 'Python lastTraceId property mismatch');
+      assert.equal(res.id2, tp2.traceId, 'Python scrape per-call traceparent mismatch');
+      assert.equal(res.id3, tp3.traceId, 'Python jobs per-call traceparent mismatch');
+      assert.equal(res.id4, tp4.traceId, 'Python search per-call traceparent mismatch');
       for (const req of observed) {
-        assert.equal(req.bodyText.includes('traceparent'), false, `[F14/M3] traceparent leaked into Python JSON body on ${req.url}`);
+        assert.equal(req.bodyText.includes('traceparent'), false, `traceparent leaked into Python JSON body on ${req.url}`);
       }
     } finally {
       await srv.close();
     }
   });
 
-  test('T1-D3: TS SDK All Endpoint Methods traceparent Support [F13/M3]', async () => {
+  test('TS SDK All Endpoint Methods traceparent Support', async () => {
     const srv = await startHttpServer((req, res) => {
       req.resume();
       req.on('end', () => {
@@ -2915,7 +2905,7 @@ print(json.dumps({"id1": id1, "id1_camel": id1_camel, "id2": id2, "id3": id3, "i
       const check = async (label, fn) => {
         const { traceId, traceparent } = makeTraceIds('01');
         await fn({ traceparent });
-        assert.equal(client.lastTraceId, traceId, `[F13/M3] TS ${label} did not propagate traceparent / capture lastTraceId`);
+        assert.equal(client.lastTraceId, traceId, `TS ${label} did not propagate traceparent / capture lastTraceId`);
       };
 
       await check('capabilities', (o) => client.capabilities(o));
@@ -2944,7 +2934,7 @@ print(json.dumps({"id1": id1, "id1_camel": id1_camel, "id2": id2, "id3": id3, "i
     }
   });
 
-  test('T1-D4: Python SDK All Endpoint Methods traceparent Support [F14/M3]', async () => {
+  test('Python SDK All Endpoint Methods traceparent Support', async () => {
     const bodies = [];
     const srv = await startHttpServer((req, res) => {
       const chunks = [];
@@ -2999,16 +2989,16 @@ for name, fn in calls:
 print("ALL_OK")
 `;
       const { stdout } = await runPythonSdk(pyBin, pyScript, { HUB_URL: srv.url });
-      assert.equal(stdout, 'ALL_OK', `[F14/M3] Python SDK methods check failed: ${stdout}`);
+      assert.equal(stdout, 'ALL_OK', `Python SDK methods check failed: ${stdout}`);
       for (const b of bodies) {
-        assert.equal(b.includes('traceparent'), false, '[F14/M3] traceparent leaked into JSON body');
+        assert.equal(b.includes('traceparent'), false, 'traceparent leaked into JSON body');
       }
     } finally {
       await srv.close();
     }
   });
 
-  test('T1-D5: TS & Python SDK lastTraceId Captured on EdgeFetchError [F13/F14/M3]', async () => {
+  test('TS & Python SDK lastTraceId Captured on EdgeFetchError', async () => {
     const tid401 = randomBytes(16).toString('hex');
     const tid400 = randomBytes(16).toString('hex');
     const srv = await startHttpServer((req, res) => {
@@ -3028,9 +3018,9 @@ print("ALL_OK")
     try {
       const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: srv.url, token: 'tok' });
       await assert.rejects(() => tsClient.hosts(), (err) => err instanceof tsSdk.EdgeFetchError && err.status === 401);
-      assert.equal(tsClient.lastTraceId, tid401, '[F13/M3] TS lastTraceId missing on 401 EdgeFetchError');
+      assert.equal(tsClient.lastTraceId, tid401, 'TS lastTraceId missing on 401 EdgeFetchError');
       await assert.rejects(() => tsClient.scrape({ url: 'bad' }), (err) => err instanceof tsSdk.EdgeFetchError && err.status === 400);
-      assert.equal(tsClient.lastTraceId, tid400, '[F13/M3] TS lastTraceId missing on 400 EdgeFetchError');
+      assert.equal(tsClient.lastTraceId, tid400, 'TS lastTraceId missing on 400 EdgeFetchError');
 
       const pyScript = `
 import json, os
@@ -3051,14 +3041,14 @@ print(json.dumps({"t1": t1, "t2": t2}))
 `;
       const { stdout } = await runPythonSdk(pyBin, pyScript, { HUB_URL: srv.url });
       const pyRes = JSON.parse(stdout);
-      assert.equal(pyRes.t1, tid401, '[F14/M3] Python last_trace_id missing on 401 EdgeFetchError');
-      assert.equal(pyRes.t2, tid400, '[F14/M3] Python last_trace_id missing on 400 EdgeFetchError');
+      assert.equal(pyRes.t1, tid401, 'Python last_trace_id missing on 401 EdgeFetchError');
+      assert.equal(pyRes.t2, tid400, 'Python last_trace_id missing on 400 EdgeFetchError');
     } finally {
       await srv.close();
     }
   });
 
-  test('T1-D6: TS & Python SDK Multi-Hub HA Failover Preserves traceparent & Captures Standby lastTraceId [F13/F14/M3]', async () => {
+  test('TS & Python SDK Multi-Hub HA Failover Preserves traceparent & Captures Standby lastTraceId', async () => {
     const primarySeen = [];
     const standbySeen = [];
     const primarySrv = await startHttpServer((req, res) => {
@@ -3094,7 +3084,7 @@ print(json.dumps({"t1": t1, "t2": t2}))
       await tsClient.capabilities();
       assert.equal(primarySeen[0], tp.traceparent);
       assert.equal(standbySeen[0], tp.traceparent);
-      assert.equal(tsClient.lastTraceId, standbyTid, '[F13/M3] TS HA failover did not capture standby x-trace-id');
+      assert.equal(tsClient.lastTraceId, standbyTid, 'TS HA failover did not capture standby x-trace-id');
 
       const pyScript = `
 import os
@@ -3106,15 +3096,15 @@ print(c.last_trace_id)
       const { stdout } = await runPythonSdk(pyBin, pyScript, { U1: primarySrv.url, U2: standbySrv.url, TP: tp.traceparent });
       assert.equal(primarySeen[1], tp.traceparent);
       assert.equal(standbySeen[1], tp.traceparent);
-      assert.equal(stdout, standbyTid, '[F14/M3] Python HA failover did not capture standby x-trace-id');
+      assert.equal(stdout, standbyTid, 'Python HA failover did not capture standby x-trace-id');
     } finally {
       await Promise.all([primarySrv.close(), standbySrv.close()]);
     }
   });
 });
 
-describe('Tier 1 — Area E: all-in-one-entrypoint.sh OTLP Validation & Secret Isolation', () => {
-  test('T1-E1: Valid OTLP Env Forwarding to Worker [F11/M2]', async () => {
+describe('all-in-one-entrypoint.sh OTLP Validation & Secret Isolation', () => {
+  test('Valid OTLP Env Forwarding to Worker', async () => {
     const run = await runEntrypointHarness({
       env: {
         EDGEFETCH_ALLOW_SHARED_UID: '1',
@@ -3126,17 +3116,17 @@ describe('Tier 1 — Area E: all-in-one-entrypoint.sh OTLP Validation & Secret I
     try {
       assert.equal(run.exitCode, 0, `entrypoint failed: ${run.stderr}`);
       assert.ok(run.hubEnv, 'hub mock did not run');
-      assert.equal(run.hubEnv.OTEL_SERVICE_NAME, 'ef-prod', '[F11/M2] OTEL_SERVICE_NAME not forwarded to Hub');
+      assert.equal(run.hubEnv.OTEL_SERVICE_NAME, 'ef-prod', 'OTEL_SERVICE_NAME not forwarded to Hub');
       assert.ok(run.agentEnv, 'worker mock did not run');
       assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_ENDPOINT, 'https://otel.example.com:4318');
-      assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_HEADERS, 'Authorization=Bearer%20tok,x-team=abc', '[F11/M2] OTEL_EXPORTER_OTLP_HEADERS not forwarded to worker');
-      assert.equal(run.agentEnv.OTEL_SERVICE_NAME, undefined, '[F11/M2] OTEL_SERVICE_NAME leaked into isolated worker env (must remain undefined so worker keeps edgefetch-agent-<siteId>)');
+      assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_HEADERS, 'Authorization=Bearer%20tok,x-team=abc', 'OTEL_EXPORTER_OTLP_HEADERS not forwarded to worker');
+      assert.equal(run.agentEnv.OTEL_SERVICE_NAME, undefined, 'OTEL_SERVICE_NAME leaked into isolated worker env (must remain undefined so worker keeps edgefetch-agent-<siteId>)');
     } finally {
       run.cleanup();
     }
   });
 
-  test('T1-E2: Hub-Only Secret Isolation (env -i Boundary) [F11/M2]', async () => {
+  test('Hub-Only Secret Isolation (env -i Boundary)', async () => {
     const canarySecrets = {
       CALLER_TOKEN: 'caller_secret_canary_24chars_xyz',
       EDGEFETCH_CALLER_TOKEN: 'ef_caller_secret_canary_24chars',
@@ -3175,7 +3165,7 @@ describe('Tier 1 — Area E: all-in-one-entrypoint.sh OTLP Validation & Secret I
     }
   });
 
-  test('T1-E3: Ephemeral AGENT_TOKEN Generation (>= 48 hex chars) [F11/M2]', async () => {
+  test('Ephemeral AGENT_TOKEN Generation (>= 48 hex chars)', async () => {
     const run = await runEntrypointHarness({
       env: {
         EDGEFETCH_ALLOW_SHARED_UID: '1',
@@ -3193,7 +3183,7 @@ describe('Tier 1 — Area E: all-in-one-entrypoint.sh OTLP Validation & Secret I
     }
   });
 
-  test('T1-E4: Non-Root UID Fail-Closed Guard [F11/M2]', async () => {
+  test('Non-Root UID Fail-Closed Guard', async () => {
     const run = await runEntrypointHarness({
       env: {
         EDGEFETCH_ALLOW_SHARED_UID: '0',
@@ -3210,7 +3200,7 @@ describe('Tier 1 — Area E: all-in-one-entrypoint.sh OTLP Validation & Secret I
     }
   });
 
-  test('T1-E5: EDGEFETCH_DISABLE_LOCAL_AGENT=1 Mode (Zero Worker Spawned) [F11/M2]', async () => {
+  test('EDGEFETCH_DISABLE_LOCAL_AGENT=1 Mode (Zero Worker Spawned)', async () => {
     const run = await runEntrypointHarness({
       hubExitMs: 300,
       env: {
@@ -3228,11 +3218,11 @@ describe('Tier 1 — Area E: all-in-one-entrypoint.sh OTLP Validation & Secret I
 });
 
 // ===========================================================================
-// TIER 2 — Boundary & Corner Cases (29 Tests: T2-A1 .. T2-E5)
+// Boundary & Corner Cases
 // ===========================================================================
 
-describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () => {
-  test('T2-A1: Malformed & Edge traceparent Headers Mint Fresh Trace Without 500 [F1/M1]', async () => {
+describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
+  test('Malformed & Edge traceparent Headers Mint Fresh Trace Without 500', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
 
@@ -3249,8 +3239,8 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
         const res = await fetch(`${hub.baseUrl}/v1/capabilities`, {
           headers: { authorization: `Bearer ${hub.callerToken}`, traceparent: badTp },
         });
-        assert.equal(res.status, 200, `[F1/M1] malformed traceparent ${badTp.slice(0, 24)} caused status ${res.status}`);
-        const hdr = assertTraceHeaders(res, { tag: '[F1/M1 malformed traceparent]' });
+        assert.equal(res.status, 200, `malformed traceparent ${badTp.slice(0, 24)} caused status ${res.status}`);
+        const hdr = assertTraceHeaders(res, { tag: '[malformed traceparent]' });
         assert.notEqual(hdr.traceId, '4bf92f3577b34da6a3ce929d0e0e4736');
         assert.notEqual(hdr.traceId, ALL_ZERO_32);
       }
@@ -3260,7 +3250,7 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
     }
   });
 
-  test('T2-A2: Unsampled Flag (-00) Preserves traceId and Exports 0 Spans [F1/M1]', async () => {
+  test('Unsampled Flag (-00) Preserves traceId and Exports 0 Spans', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't2-a2' });
@@ -3273,12 +3263,12 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
         body: JSON.stringify({ url: 'https://t2-a2.example.com/unsampled' }),
       });
       assert.equal(res.status, 200);
-      assertTraceHeaders(res, { expectedTraceId: traceId, expectedFlags: '00', tag: '[F1/M1 unsampled]' });
+      assertTraceHeaders(res, { expectedTraceId: traceId, expectedFlags: '00', tag: '[unsampled]' });
       await delay(300);
       assert.equal(
         collector.findByTraceId(traceId).length,
         0,
-        '[F1/M1] unsampled -00 request must NOT export spans to OTLP collector',
+        'unsampled -00 request must NOT export spans to OTLP collector',
       );
     } finally {
       await agent.close();
@@ -3287,7 +3277,7 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
     }
   });
 
-  test('T2-A3: Invalid OTEL_EXPORTER_OTLP_ENDPOINT & Malformed Headers Never Fail Caller [F1/M1]', async () => {
+  test('Invalid OTEL_EXPORTER_OTLP_ENDPOINT & Malformed Headers Never Fail Caller', async () => {
     const closedPort = await allocPort();
     const endpoints = ['ftp://bad-otel.invalid', 'not-a-url', `http://127.0.0.1:${closedPort}`];
     for (const ep of endpoints) {
@@ -3300,15 +3290,15 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
         const res = await fetch(`${hub.baseUrl}/v1/capabilities`, {
           headers: { authorization: `Bearer ${hub.callerToken}`, traceparent },
         });
-        assert.equal(res.status, 200, `[F1/M1] endpoint=${ep} broke caller request (${res.status})`);
-        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[F1/M1 invalid OTLP ${ep}]` });
+        assert.equal(res.status, 200, `endpoint=${ep} broke caller request (${res.status})`);
+        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[invalid OTLP ${ep}]` });
       } finally {
         await hub.close();
       }
     }
   });
 
-  test('T2-A4: HTTP Error Status Trace Propagation (400, 401, 403, 404, 413, 503) [F1/M1]', async () => {
+  test('HTTP Error Status Trace Propagation (400, 401, 403, 404, 413, 503)', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
 
@@ -3360,26 +3350,26 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
           headers: { ...(tc.init.headers || {}), traceparent },
         });
         assert.equal(res.status, tc.expectedStatus, `expected ${tc.expectedStatus} for ${tc.label}, got ${res.status}`);
-        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[F1/M1 error ${tc.label}]` });
+        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[error ${tc.label}]` });
 
         if (tc.unauthSuppressedOtlp) {
-          // Round 7 H9: unauthenticated / pre-auth 401 & 403 gate rejections preserve response trace headers
+          // unauthenticated / pre-auth 401 & 403 gate rejections preserve response trace headers
           // while suppressing outbound OTLP collector amplification.
           await delay(80);
           assert.equal(
             collector.findByTraceId(traceId).length,
             0,
-            `[H9] expected zero OTLP spans for unauthenticated/pre-auth HTTP ${tc.label}`,
+            `expected zero OTLP spans for unauthenticated/pre-auth HTTP ${tc.label}`,
           );
           continue;
         }
 
         await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId && x.span.name === 'edgefetch.http'));
         const httpSpan = collector.findByTraceId(traceId).find((x) => x.span.name === 'edgefetch.http');
-        assert.ok(httpSpan, `[F1/M1] missing edgefetch.http span for HTTP ${tc.label}`);
+        assert.ok(httpSpan, `missing edgefetch.http span for HTTP ${tc.label}`);
         assert.equal(getOtlpAttrValue(httpSpan.span.attributes, 'http.response.status_code'), tc.expectedStatus);
         if (tc.expectedStatus >= 500) {
-          assert.equal(httpSpan.span.status?.code, 2, `[F1/M1] expected status.code===2 for HTTP ${tc.label}`);
+          assert.equal(httpSpan.span.status?.code, 2, `expected status.code===2 for HTTP ${tc.label}`);
         }
       }
     } finally {
@@ -3388,7 +3378,7 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
     }
   });
 
-  test('T2-A5: Secret-Stripping on URLs, Headers & Provider Keys in OTLP Spans [F1/F3/M1]', async () => {
+  test('Secret-Stripping on URLs, Headers & Provider Keys in OTLP Spans', async () => {
     const collector = await startMockOtlpCollector();
     const serperSecret = 'serper_secret_canary_999';
     const hub = await startTestHub({
@@ -3417,7 +3407,7 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
         'secret_123',
         'abc_secret',
         'xyz_code',
-      ], '[F1/M1 secret-strip]');
+      ], '[secret-strip]');
     } finally {
       await agent.close();
       await hub.close();
@@ -3425,7 +3415,7 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
     }
   });
 
-  test('T2-A6: MCP 2026-07-28 Header Mismatch, Batch Limits, Origin & respectRobots [F2/M1]', async () => {
+  test('MCP 2026-07-28 Header Mismatch, Batch Limits, Origin & respectRobots', async () => {
     const hub = await startTestHub({}, suiteTmpDir);
     try {
       const post = (body, hdrs = {}) =>
@@ -3475,7 +3465,7 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
     }
   });
 
-  test('T2-A7: /v1/ingest-tab CORS & Size Limits [F2/M1]', async () => {
+  test('/v1/ingest-tab CORS & Size Limits', async () => {
     const hub = await startTestHub({}, suiteTmpDir);
     try {
       const optRes = await fetch(`${hub.baseUrl}/v1/ingest-tab`, { method: 'OPTIONS' });
@@ -3512,8 +3502,8 @@ describe('Tier 2 — Area A Boundaries: Portable Hub Tracing, MCP & Ingest', () 
   });
 });
 
-describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collector Errors', () => {
-  test('T2-B1: Go --mode=hub Malformed traceparent & x-trace-id Fallback [F7/M2]', async () => {
+describe('Edge cases: Go Hub, Agent SSRF, MCP Stdio & Collector Errors', () => {
+  test('Go --mode=hub Malformed traceparent & x-trace-id Fallback', async () => {
     const collector = await startMockOtlpCollector();
     const { callerToken } = makeTokens();
     const goHub = await startGoHub({
@@ -3526,21 +3516,21 @@ describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collecto
         headers: { authorization: `Bearer ${callerToken}`, traceparent: '00-nothex-1234-01' },
       });
       assert.equal(badRes.status, 200);
-      assertTraceHeaders(badRes, { tag: '[F7/M2 Go Hub malformed tp]' });
+      assertTraceHeaders(badRes, { tag: '[Go Hub malformed tp]' });
 
       const customTid = randomBytes(16).toString('hex');
       const fallbackRes = await fetch(`${goHub.baseUrl}/v1/capabilities`, {
         headers: { authorization: `Bearer ${callerToken}`, 'x-trace-id': customTid },
       });
       assert.equal(fallbackRes.status, 200);
-      assertTraceHeaders(fallbackRes, { expectedTraceId: customTid, tag: '[F7/M2 Go Hub x-trace-id fallback]' });
+      assertTraceHeaders(fallbackRes, { expectedTraceId: customTid, tag: '[Go Hub x-trace-id fallback]' });
     } finally {
       await goHub.close();
       await collector.close();
     }
   });
 
-  test('T2-B2: Go --mode=hub Auth & Error Trace Propagation (401, 400, 404, 503) [F7/M2]', async () => {
+  test('Go --mode=hub Auth & Error Trace Propagation (401, 400, 404, 503)', async () => {
     const collector = await startMockOtlpCollector();
     const { callerToken } = makeTokens();
     const goHub = await startGoHub({
@@ -3563,16 +3553,16 @@ describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collecto
           ...(tc.body ? { body: tc.body } : {}),
         });
         assert.equal(res.status, tc.status, `Go Hub ${tc.path} expected ${tc.status}, got ${res.status}`);
-        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[F7/M2 Go Hub ${tc.status}]` });
+        assertTraceHeaders(res, { expectedTraceId: traceId, tag: `[Go Hub ${tc.status}]` });
         if (tc.unauthSuppressedOtlp) {
           await delay(80);
-          assert.equal(collector.findByTraceId(traceId).length, 0, '[H9] unauthenticated 401 must suppress OTLP export');
+          assert.equal(collector.findByTraceId(traceId).length, 0, 'unauthenticated 401 must suppress OTLP export');
           continue;
         }
         await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId && x.span.status?.code === 2), 2500);
         assert.ok(
           collector.findByTraceId(traceId).some((x) => x.span.status?.code === 2),
-          `[F7/M2] Go Hub missing status.code=2 error span for HTTP ${tc.status}`,
+          `Go Hub missing status.code=2 error span for HTTP ${tc.status}`,
         );
       }
     } finally {
@@ -3581,7 +3571,7 @@ describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collecto
     }
   });
 
-  test('T2-B3: Go --mode=agent Default SSRF Preservation (Without --allow-private) [F10/M2]', async () => {
+  test('Go --mode=agent Default SSRF Preservation (Without --allow-private)', async () => {
     const origin = await startMockOrigin();
     const hub = await startTestHub({}, suiteTmpDir);
     // Start Go agent WITHOUT --allow-private
@@ -3617,7 +3607,7 @@ describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collecto
     }
   });
 
-  test('T2-B4: Go mcp (stdio) Corner Cases (Invalid JSON, Notifications, Unknown Method, SSRF) [F8/M2]', async () => {
+  test('Go mcp (stdio) Corner Cases (Invalid JSON, Notifications, Unknown Method, SSRF)', async () => {
     const collector = await startMockOtlpCollector();
     try {
       const out = await runMcpStdioSession({
@@ -3642,7 +3632,7 @@ describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collecto
     }
   });
 
-  test('T2-B5: Go Hub Tokenless Loopback CSRF Guard (serve without token) [F7/F8/M2]', async () => {
+  test('Go Hub Tokenless Loopback CSRF Guard (serve without token)', async () => {
     const goServe = await startGoHub({
       bin: goBin,
       args: ['serve', '--port={PORT}'],
@@ -3674,7 +3664,7 @@ describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collecto
     }
   });
 
-  test('T2-B6: Go OTLP Collector Returning 500 or Unreachable Exits Cleanly [F7/F8/M2]', async () => {
+  test('Go OTLP Collector Returning 500 or Unreachable Exits Cleanly', async () => {
     const collector = await startMockOtlpCollector();
     try {
       collector.setStatus(500);
@@ -3701,8 +3691,8 @@ describe('Tier 2 — Area B Boundaries: Go Hub, Agent SSRF, MCP Stdio & Collecto
   });
 });
 
-describe('Tier 2 — Area C Boundaries: OAuth, /admin, RFC 9421 & Twin Fallbacks', () => {
-  test('T2-C1: OAuth PKCE, Redirect URI, Code Reuse & Refresh Replay Revocation [F4/F15]', async () => {
+describe('Edge cases: OAuth, /admin, RFC 9421 & Twin Fallbacks', () => {
+  test('OAuth PKCE, Redirect URI, Code Reuse & Refresh Replay Revocation', async () => {
     const hub = await startTestHub({}, suiteTmpDir);
     try {
       // 1. Disallowed external redirect_uri
@@ -3778,7 +3768,7 @@ describe('Tier 2 — Area C Boundaries: OAuth, /admin, RFC 9421 & Twin Fallbacks
     }
   });
 
-  test('T2-C2: /admin Brute-Force Lockout (429) & Logout Cookie Revocation [F4/M1]', async () => {
+  test('/admin Brute-Force Lockout (429) & Logout Cookie Revocation', async () => {
     const hub = await startTestHub({}, suiteTmpDir);
     try {
       const sess = await adminLogin(hub.baseUrl, hub.callerToken);
@@ -3816,7 +3806,7 @@ describe('Tier 2 — Area C Boundaries: OAuth, /admin, RFC 9421 & Twin Fallbacks
     }
   });
 
-  test('T2-C3: /admin CSRF, Auth & Payload Boundaries [F4/M1]', async () => {
+  test('/admin CSRF, Auth & Payload Boundaries', async () => {
     const hub = await startTestHub({}, suiteTmpDir);
     try {
       const unauth = await fetch(`${hub.baseUrl}/admin/api/state`);
@@ -3848,7 +3838,7 @@ describe('Tier 2 — Area C Boundaries: OAuth, /admin, RFC 9421 & Twin Fallbacks
     }
   });
 
-  test('T2-C4: OAuth Step-Up Scope Enforcement (crawl:read vs crawl:fetch) [F4/F15]', async () => {
+  test('OAuth Step-Up Scope Enforcement (crawl:read vs crawl:fetch)', async () => {
     const hub = await startTestHub({}, suiteTmpDir);
     try {
       const flow = await runOAuthPkceFlow({ baseUrl: hub.baseUrl, callerToken: hub.callerToken, scopes: 'crawl:read' });
@@ -3880,7 +3870,7 @@ describe('Tier 2 — Area C Boundaries: OAuth, /admin, RFC 9421 & Twin Fallbacks
     }
   });
 
-  test('T2-C5: RFC 9421 Signature Verification Negative Cases [F17/M5]', async () => {
+  test('RFC 9421 Signature Verification Negative Cases', async () => {
     const kp1 = generateEd25519Keypair();
     const kp2 = generateEd25519Keypair();
     const nowMs = Date.now();
@@ -3922,7 +3912,7 @@ describe('Tier 2 — Area C Boundaries: OAuth, /admin, RFC 9421 & Twin Fallbacks
     assert.equal(wrongKey.ok, false);
   });
 
-  test('T2-C6: Twin Failure Fallback & Malformed JSON Falls Back to HTML Cleanly [F3/M1]', async () => {
+  test('Twin Failure Fallback & Malformed JSON Falls Back to HTML Cleanly', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     const agent = await connectMockAgent({
@@ -3964,8 +3954,8 @@ describe('Tier 2 — Area C Boundaries: OAuth, /admin, RFC 9421 & Twin Fallbacks
   });
 });
 
-describe('Tier 2 — Area D Boundaries: EdgeFetchClient TS & Python Edge Cases', () => {
-  test('T2-D1: Invalid Hub Origins & Cleartext Rejection (TS & Python) [F13/F14/M3]', async () => {
+describe('Edge cases: EdgeFetchClient TS & Python Edge Cases', () => {
+  test('Invalid Hub Origins & Cleartext Rejection (TS & Python)', async () => {
     assert.throws(() => new tsSdk.EdgeFetchClient({ baseUrl: 'http://remote.example.com', token: 't' }), /cleartext/i);
     assert.throws(() => new tsSdk.EdgeFetchClient({ baseUrl: 'ftp://127.0.0.1', token: 't' }), /Unsupported/i);
     assert.throws(() => new tsSdk.EdgeFetchClient({ baseUrls: [], token: 't' }), /requires baseUrl/i);
@@ -3990,7 +3980,7 @@ print("OK")
     assert.equal(stdout, 'OK');
   });
 
-  test('T2-D2: traceparent Never Leaked Into Request JSON Body (TS & Python) [F13/F14/M3]', async () => {
+  test('traceparent Never Leaked Into Request JSON Body (TS & Python)', async () => {
     const rawBodies = [];
     const srv = await startHttpServer((req, res) => {
       const chunks = [];
@@ -4017,14 +4007,14 @@ c.jobs("eng", traceparent=os.environ["TP"])
 `;
       await runPythonSdk(pyBin, pyScript, { U: srv.url, TP: tp });
       for (const b of rawBodies) {
-        assert.equal(JSON.parse(b).traceparent, undefined, `[F13/F14] traceparent leaked into JSON body: ${b}`);
+        assert.equal(JSON.parse(b).traceparent, undefined, `traceparent leaked into JSON body: ${b}`);
       }
     } finally {
       await srv.close();
     }
   });
 
-  test('T2-D3: Empty/Absent x-trace-id Falls Back to traceparent & Resets to null/None [F13/F14/M3]', async () => {
+  test('Empty/Absent x-trace-id Falls Back to traceparent & Resets to null/None', async () => {
     let mode = 'tp-only';
     const tpTid = randomBytes(16).toString('hex');
     const srv = await startHttpServer((req, res) => {
@@ -4056,16 +4046,16 @@ first = c.last_trace_id
 print(first)
 `;
       const { stdout: s1 } = await runPythonSdk(pyBin, pyScript, { U: srv.url });
-      assert.equal(s1, tpTid, '[F14/M3] Python did not fall back to traceparent header');
+      assert.equal(s1, tpTid, 'Python did not fall back to traceparent header');
       mode = 'none';
       const { stdout: s2 } = await runPythonSdk(pyBin, pyScript, { U: srv.url });
-      assert.equal(s2, 'None', '[F14/M3] Python last_trace_id did not reset to None');
+      assert.equal(s2, 'None', 'Python last_trace_id did not reset to None');
     } finally {
       await srv.close();
     }
   });
 
-  test('T2-D4: Non-Retryable 4xx Fails Fast Without Failover (TS & Python) [F13/F14/M3]', async () => {
+  test('Non-Retryable 4xx Fails Fast Without Failover (TS & Python)', async () => {
     let standbyHits = 0;
     const tid401 = randomBytes(16).toString('hex');
     const primary = await startHttpServer((req, res) => {
@@ -4098,14 +4088,14 @@ except EdgeFetchError as e:
     print(c.last_trace_id)
 `;
       const { stdout } = await runPythonSdk(pyBin, pyScript, { U1: primary.url, U2: standby.url });
-      assert.equal(stdout, tid401, '[F14/M3] Python 401 did not capture last_trace_id');
+      assert.equal(stdout, tid401, 'Python 401 did not capture last_trace_id');
       assert.equal(standbyHits, 0);
     } finally {
       await Promise.all([primary.close(), standby.close()]);
     }
   });
 
-  test('T2-D5: Python Cross-Origin Redirect Auth Strip & HTTPError Trace Capture [F14/M3]', async () => {
+  test('Python Cross-Origin Redirect Auth Strip & HTTPError Trace Capture', async () => {
     const destAuths = [];
     const tidDest = randomBytes(16).toString('hex');
     const destSrv = await startHttpServer((req, res) => {
@@ -4131,15 +4121,15 @@ except EdgeFetchError as e:
 `;
       const { stdout } = await runPythonSdk(pyBin, pyScript, { U: redirSrv.url });
       assert.equal(destAuths[0], null, 'Python SDK must strip Authorization across origins');
-      assert.equal(stdout, tidDest, '[F14/M3] Python SDK did not capture x-trace-id on redirected HTTPError');
+      assert.equal(stdout, tidDest, 'Python SDK did not capture x-trace-id on redirected HTTPError');
     } finally {
       await Promise.all([redirSrv.close(), destSrv.close()]);
     }
   });
 });
 
-describe('Tier 2 — Area E Boundaries: Entrypoint Validation & Permissions', () => {
-  test('T2-E1: Malformed OTEL_EXPORTER_OTLP_ENDPOINT Rejected Safely [F11/M2]', async () => {
+describe('Edge cases: Entrypoint Validation & Permissions', () => {
+  test('Malformed OTEL_EXPORTER_OTLP_ENDPOINT Rejected Safely', async () => {
     for (const badEp of ['file:///etc/passwd', 'javascript:alert(1)', 'http://otel.local evil', 'http://otel.local\nINJECT=1']) {
       const run = await runEntrypointHarness({
         env: {
@@ -4149,16 +4139,16 @@ describe('Tier 2 — Area E Boundaries: Entrypoint Validation & Permissions', ()
       });
       try {
         assert.ok(run.agentEnv !== null, `entrypoint crashed on bad endpoint ${JSON.stringify(badEp)}: ${run.stderr}`);
-        assert.equal(run.agentEnv.INJECT, undefined, '[F11/M2] newline injection evaluated!');
+        assert.equal(run.agentEnv.INJECT, undefined, 'newline injection evaluated!');
         const forwarded = run.agentEnv.OTEL_EXPORTER_OTLP_ENDPOINT || '';
-        assert.equal(forwarded, '', `[F11/M2] invalid OTEL_EXPORTER_OTLP_ENDPOINT was forwarded: ${JSON.stringify(forwarded)}`);
+        assert.equal(forwarded, '', `invalid OTEL_EXPORTER_OTLP_ENDPOINT was forwarded: ${JSON.stringify(forwarded)}`);
       } finally {
         run.cleanup();
       }
     }
   });
 
-  test('T2-E2: Malformed OTEL_EXPORTER_OTLP_HEADERS Injection Blocked [F11/M2]', async () => {
+  test('Malformed OTEL_EXPORTER_OTLP_HEADERS Injection Blocked', async () => {
     const markerFile = path.join(suiteTmpDir, 'cmd-inj-check.txt');
     const rejectedHeaders = [
       `x-ok=1,bad\r\ninject: 2`,
@@ -4176,10 +4166,10 @@ describe('Tier 2 — Area E Boundaries: Entrypoint Validation & Permissions', ()
         },
       });
       try {
-        assert.equal(run.exitCode, 0, `[F11/M2] entrypoint exited non-zero (${run.exitCode}) on header ${JSON.stringify(hdr)}: ${run.stderr}`);
-        assert.ok(run.agentEnv !== null, `[F11/M2] worker mock did not run for rejected header ${JSON.stringify(hdr)}: ${run.stderr}`);
+        assert.equal(run.exitCode, 0, `entrypoint exited non-zero (${run.exitCode}) on header ${JSON.stringify(hdr)}: ${run.stderr}`);
+        assert.ok(run.agentEnv !== null, `worker mock did not run for rejected header ${JSON.stringify(hdr)}: ${run.stderr}`);
         const outHdr = run.agentEnv.OTEL_EXPORTER_OTLP_HEADERS || '';
-        assert.equal(outHdr, '', `[F11/M2] rejected OTEL_EXPORTER_OTLP_HEADERS ${JSON.stringify(hdr)} was forwarded as ${JSON.stringify(outHdr)}`);
+        assert.equal(outHdr, '', `rejected OTEL_EXPORTER_OTLP_HEADERS ${JSON.stringify(hdr)} was forwarded as ${JSON.stringify(outHdr)}`);
       } finally {
         run.cleanup();
       }
@@ -4194,15 +4184,15 @@ describe('Tier 2 — Area E Boundaries: Entrypoint Validation & Permissions', ()
       },
     });
     try {
-      assert.equal(injRun.exitCode, 0, `[F11/M2] entrypoint exited non-zero on command substitution test: ${injRun.stderr}`);
-      assert.ok(injRun.agentEnv !== null, `[F11/M2] worker mock did not run on command substitution test: ${injRun.stderr}`);
+      assert.equal(injRun.exitCode, 0, `entrypoint exited non-zero on command substitution test: ${injRun.stderr}`);
+      assert.ok(injRun.agentEnv !== null, `worker mock did not run on command substitution test: ${injRun.stderr}`);
       assert.equal(existsSync(markerFile), false, 'shell injection executed!');
     } finally {
       injRun.cleanup();
     }
   });
 
-  test('T2-E3: Secret-Bearing Headers & Hub Tokens Isolated From Worker [F11/M2]', async () => {
+  test('Secret-Bearing Headers & Hub Tokens Isolated From Worker', async () => {
     const run = await runEntrypointHarness({
       env: {
         EDGEFETCH_ALLOW_SHARED_UID: '1',
@@ -4220,13 +4210,13 @@ describe('Tier 2 — Area E Boundaries: Entrypoint Validation & Permissions', ()
       assert.equal(run.agentEnv.OPENAI_API_KEY, undefined);
       assert.equal(run.agentEnv.S3_SECRET_ACCESS_KEY, undefined);
       assert.equal(run.agentEnv.TURSO_AUTH_TOKEN, undefined);
-      assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_HEADERS, 'Authorization=Bearer%20otel_ok', '[F11/M2] valid OTLP headers missing');
+      assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_HEADERS, 'Authorization=Bearer%20otel_ok', 'valid OTLP headers missing');
     } finally {
       run.cleanup();
     }
   });
 
-  test('T2-E4: EDGEFETCH_DATA_DIR=/data Upgrade & Permissions on UID 0 [F11/M2]', async () => {
+  test('EDGEFETCH_DATA_DIR=/data Upgrade & Permissions on UID 0', async () => {
     const run = await runEntrypointHarness({
       fakeUidZero: true,
       withLegacyDataSqlite: true,
@@ -4250,7 +4240,7 @@ describe('Tier 2 — Area E Boundaries: Entrypoint Validation & Permissions', ()
     }
   });
 
-  test('T2-E5: EDGEFETCH_CALLER_TOKEN Fallback Without Worker Exposure [F11/M2]', async () => {
+  test('EDGEFETCH_CALLER_TOKEN Fallback Without Worker Exposure', async () => {
     const tok = 'edgefetch_caller_fallback_24chars';
     const run = await runEntrypointHarness({
       env: {
@@ -4271,11 +4261,11 @@ describe('Tier 2 — Area E Boundaries: Entrypoint Validation & Permissions', ()
 });
 
 // ===========================================================================
-// TIER 3 — Cross-Feature Pairwise Combinations (12 Tests: T3-1 .. T3-12)
+// Cross-Feature Pairwise Combinations
 // ===========================================================================
 
-describe('Tier 3 — Cross-Feature Pairwise Combinations', () => {
-  test('T3-1: TS SDK x Portable Hub x OTLP (scrape, jobs, catalog, search, batchScrape, agent) [F1/F2/F13]', async () => {
+describe('Cross-Feature Pairwise Combinations', () => {
+  test('TS SDK x Portable Hub x OTLP (scrape, jobs, catalog, search, batchScrape, agent)', async () => {
     const collector = await startMockOtlpCollector();
     const llmSrv = await startHttpServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -4306,11 +4296,11 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations', () => {
       for (const [name, fn] of ops) {
         await fn();
         const tid = client.lastTraceId;
-        assert.ok(tid && RE_TRACE_ID.test(tid), `[F1/F13] TS ${name} did not capture lastTraceId`);
+        assert.ok(tid && RE_TRACE_ID.test(tid), `TS ${name} did not capture lastTraceId`);
         await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tid));
-        assert.ok(collector.findByTraceId(tid).length >= 1, `[F1/F2] ${name} emitted 0 OTLP spans for traceId=${tid}`);
+        assert.ok(collector.findByTraceId(tid).length >= 1, `${name} emitted 0 OTLP spans for traceId=${tid}`);
       }
-      assertNoLeakedSecrets(collector.entries, ['sk-t3-1-secret', hub.callerToken], '[T3-1]');
+      assertNoLeakedSecrets(collector.entries, ['sk-t3-1-secret', hub.callerToken]);
     } finally {
       await agent.close();
       await hub.close();
@@ -4319,7 +4309,7 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations', () => {
     }
   });
 
-  test('T3-2: Python SDK x Portable Hub x OTLP [F1/F2/F14]', async () => {
+  test('Python SDK x Portable Hub x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't3-2' });
@@ -4335,9 +4325,9 @@ assert r.get("ok") is True
 print(c.last_trace_id)
 `;
       const { stdout } = await runPythonSdk(pyBin, pyScript, { TOK: hub.callerToken, URL: hub.baseUrl, TP: tp.traceparent });
-      assert.equal(stdout, tp.traceId, '[F14/M3] Python SDK did not capture Portable Hub traceId');
+      assert.equal(stdout, tp.traceId, 'Python SDK did not capture Portable Hub traceId');
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tp.traceId && x.span.name === 'edgefetch.scrape'));
-      assert.ok(collector.findByTraceId(tp.traceId).some((e) => e.span.name === 'edgefetch.scrape'), '[F2/M1] missing edgefetch.scrape span');
+      assert.ok(collector.findByTraceId(tp.traceId).some((e) => e.span.name === 'edgefetch.scrape'), 'missing edgefetch.scrape span');
     } finally {
       await agent.close();
       await hub.close();
@@ -4345,7 +4335,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-3: TS & Python SDK x Go --mode=hub x OTLP [F7/F13/F14]', async () => {
+  test('TS & Python SDK x Go --mode=hub x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const { callerToken, agentToken } = makeTokens();
     const goHub = await startGoHub({
@@ -4364,7 +4354,7 @@ print(c.last_trace_id)
       const tpTs = makeTraceIds('01');
       const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: goHub.baseUrl, token: callerToken, traceparent: tpTs.traceparent });
       await tsClient.scrape({ url: 'https://t3-3.example.com/ts' });
-      assert.equal(tsClient.lastTraceId, tpTs.traceId, '[F7/F13] TS SDK -> Go Hub traceId mismatch');
+      assert.equal(tsClient.lastTraceId, tpTs.traceId, 'TS SDK -> Go Hub traceId mismatch');
 
       const tpPy = makeTraceIds('01');
       const { stdout } = await runPythonSdk(
@@ -4372,14 +4362,14 @@ print(c.last_trace_id)
         `import os; from edgefetch_client import EdgeFetchClient; c=EdgeFetchClient(token=os.environ["TOK"], base_url=os.environ["URL"], traceparent=os.environ["TP"]); c.scrape("https://t3-3.example.com/py"); print(c.last_trace_id)`,
         { TOK: callerToken, URL: goHub.baseUrl, TP: tpPy.traceparent },
       );
-      assert.equal(stdout, tpPy.traceId, '[F7/F14] Python SDK -> Go Hub traceId mismatch');
+      assert.equal(stdout, tpPy.traceId, 'Python SDK -> Go Hub traceId mismatch');
 
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tpTs.traceId && x.serviceName === 'edgefetch-go-hub') &&
         e.some((x) => x.span.traceId === tpPy.traceId && x.serviceName === 'edgefetch-go-hub'),
       3500);
-      assert.ok(collector.findByTraceId(tpTs.traceId).length >= 1, '[F7/M2] missing Go Hub spans for TS SDK call');
-      assert.ok(collector.findByTraceId(tpPy.traceId).length >= 1, '[F7/M2] missing Go Hub spans for Python SDK call');
+      assert.ok(collector.findByTraceId(tpTs.traceId).length >= 1, 'missing Go Hub spans for TS SDK call');
+      assert.ok(collector.findByTraceId(tpPy.traceId).length >= 1, 'missing Go Hub spans for Python SDK call');
     } finally {
       await agent.close();
       await goHub.close();
@@ -4387,7 +4377,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-4: Portable Hub x Go --mode=agent --allow-private x OTLP Cross-Process Parent-Child [F1/F10]', async () => {
+  test('Portable Hub x Go --mode=agent --allow-private x OTLP Cross-Process Parent-Child', async () => {
     const collector = await startMockOtlpCollector();
     const { agentToken } = makeTokens();
     const hub = await startTestHub({
@@ -4424,7 +4414,7 @@ print(c.last_trace_id)
       const goBatch = spans.find((e) => e.span.name === 'edgefetch.go.batch');
       const goFetch = spans.find((e) => e.span.name.startsWith('edgefetch.go.fetch.'));
 
-      assert.ok(httpSpan && scrapeSpan && dispatchSpan && goBatch && goFetch, '[F1/F10] incomplete cross-process span tree');
+      assert.ok(httpSpan && scrapeSpan && dispatchSpan && goBatch && goFetch, 'incomplete cross-process span tree');
       assert.equal(httpSpan.span.parentSpanId, parentSpanId);
       assert.equal(scrapeSpan.span.parentSpanId, httpSpan.span.spanId);
       assert.equal(dispatchSpan.span.parentSpanId, scrapeSpan.span.spanId);
@@ -4437,7 +4427,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-5: OAuth 2.1 x /mcp x YAML Twin edgefetch.adapter_id x OTLP [F2/F3/F4]', async () => {
+  test('OAuth 2.1 x /mcp x YAML Twin edgefetch.adapter_id x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't3-5' });
@@ -4461,7 +4451,7 @@ print(c.last_trace_id)
         }),
       });
       assert.equal(res.status, 200);
-      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '[F2/M1]' });
+      assertTraceHeaders(res, { expectedTraceId: traceId, tag: '' });
 
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === traceId && x.span.name === 'edgefetch.mcp.tool') &&
@@ -4469,9 +4459,9 @@ print(c.last_trace_id)
         e.some((x) => x.span.name.startsWith('edgefetch.oauth.')),
       );
       const spans = collector.findByTraceId(traceId);
-      assert.ok(spans.some((e) => e.span.name === 'edgefetch.mcp.tool'), '[F2/M1] missing edgefetch.mcp.tool');
-      assert.ok(spans.some((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'lobsters'), '[F3/M1] missing edgefetch.adapter_id=lobsters');
-      assert.ok(collector.entries.some((e) => e.span.name.startsWith('edgefetch.oauth.')), '[F4/M1] missing edgefetch.oauth.*');
+      assert.ok(spans.some((e) => e.span.name === 'edgefetch.mcp.tool'), 'missing edgefetch.mcp.tool');
+      assert.ok(spans.some((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'lobsters'), 'missing edgefetch.adapter_id=lobsters');
+      assert.ok(collector.entries.some((e) => e.span.name.startsWith('edgefetch.oauth.')), 'missing edgefetch.oauth.*');
     } finally {
       await agent.close();
       await hub.close();
@@ -4479,7 +4469,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-6: bot_auth.signed x Hub + Go Agent x OTLP [F3/F9/F17]', async () => {
+  test('bot_auth.signed x Hub + Go Agent x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const kp = generateEd25519Keypair();
     const origin = await startMockOrigin();
@@ -4526,7 +4516,7 @@ print(c.last_trace_id)
       3500);
       assert.ok(
         collector.findByTraceId(traceId).some((e) => getOtlpAttrValue(e.span.attributes, 'bot_auth.signed') === true),
-        '[F9/M2] missing bot_auth.signed=true on OTLP span',
+        'missing bot_auth.signed=true on OTLP span',
       );
     } finally {
       await tsHub.close();
@@ -4536,7 +4526,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-7: Content-Signal: ai-input=no & 402 x Cross-Process x OTLP [F16]', async () => {
+  test('Content-Signal: ai-input=no & 402 x Cross-Process x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const origin = await startMockOrigin((req, res) => {
       if (req.url === '/robots.txt') {
@@ -4568,7 +4558,7 @@ print(c.last_trace_id)
         `expected content-signal block, got ${res.status} ${JSON.stringify(json)}`,
       );
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tp.traceId), 3000);
-      assert.ok(collector.findByTraceId(tp.traceId).length >= 1, '[F8/M2] missing OTLP spans for Content-Signal stop');
+      assert.ok(collector.findByTraceId(tp.traceId).length >= 1, 'missing OTLP spans for Content-Signal stop');
     } finally {
       await goServe.close();
       await origin.close();
@@ -4576,7 +4566,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-8: Entrypoint x Go --mode=agent & Portable Hub x OTLP [F11/F1/F10]', async () => {
+  test('Entrypoint x Go --mode=agent & Portable Hub x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const secretCanary = 'sk-t3-8-entrypoint-secret';
     const run = await runEntrypointHarness({
@@ -4592,7 +4582,7 @@ print(c.last_trace_id)
       assert.equal(run.exitCode, 0);
       assert.equal(run.agentEnv.OPENAI_API_KEY, undefined);
       assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_ENDPOINT, collector.endpoint);
-      assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_HEADERS, 'x-entry-hdr=verified', '[F11/M2] OTEL headers not forwarded');
+      assert.equal(run.agentEnv.OTEL_EXPORTER_OTLP_HEADERS, 'x-entry-hdr=verified', 'OTEL headers not forwarded');
 
       // Now run real Portable Hub + Go Agent using the exact filtered env produced by entrypoint!
       const hub = await startTestHub({
@@ -4625,7 +4615,7 @@ print(c.last_trace_id)
           e.some((x) => x.span.traceId === traceId && x.serviceName === 'edgefetch-agent-t3-8-worker'),
         4000);
         assert.ok(collector.findByTraceId(traceId).some((e) => e.serviceName === 'edgefetch-agent-t3-8-worker'));
-        assertNoLeakedSecrets(collector.entries, [secretCanary, run.agentEnv.EDGEFETCH_AGENT_TOKEN], '[T3-8]');
+        assertNoLeakedSecrets(collector.entries, [secretCanary, run.agentEnv.EDGEFETCH_AGENT_TOKEN]);
       } finally {
         await goAgent.close();
         await hub.close();
@@ -4636,7 +4626,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-9: cache:r2-d1 + 304 Revalidation x SDK traceparent x OTLP [F3/F13]', async () => {
+  test('cache:r2-d1 + 304 Revalidation x SDK traceparent x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     let fetchCount = 0;
@@ -4674,7 +4664,7 @@ print(c.last_trace_id)
       assert.equal(client.lastTraceId, tp2.traceId);
       assert.equal(r2.cached, true);
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tp2.traceId && x.span.name === 'cache:r2-d1'));
-      assert.ok(collector.findByTraceId(tp2.traceId).some((e) => e.span.name === 'cache:r2-d1'), '[F3/M1] missing cache:r2-d1 span');
+      assert.ok(collector.findByTraceId(tp2.traceId).some((e) => e.span.name === 'cache:r2-d1'), 'missing cache:r2-d1 span');
 
       // Revalidation (maxAgeMs: 0 with cached ETag) -> 304
       const tp3 = makeTraceIds('01');
@@ -4688,7 +4678,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-10: spa_fallback x robots.txt Gate x OTLP [F3/M1]', async () => {
+  test('spa_fallback x robots.txt Gate x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const crawl4aiSrv = await startHttpServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -4728,7 +4718,7 @@ print(c.last_trace_id)
       });
       assert.equal(r1.status, 200);
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tpEligible.traceId && x.span.name === 'edgefetch.spa_fallback'));
-      assert.ok(collector.findByTraceId(tpEligible.traceId).some((e) => e.span.name === 'edgefetch.spa_fallback'), '[F3/M1] missing edgefetch.spa_fallback span');
+      assert.ok(collector.findByTraceId(tpEligible.traceId).some((e) => e.span.name === 'edgefetch.spa_fallback'), 'missing edgefetch.spa_fallback span');
 
       const tpBlocked = makeTraceIds('01');
       const r2 = await fetch(`${hub.baseUrl}/v1/scrape`, {
@@ -4747,7 +4737,7 @@ print(c.last_trace_id)
     }
   });
 
-  test('T3-11: Go mcp stdio x edgefetch.browser.render x OTLP [F8/F9/M2]', async () => {
+  test('Go mcp stdio x edgefetch.browser.render x OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const origin = await startMockOrigin();
     try {
@@ -4786,7 +4776,7 @@ print(c.last_trace_id)
         // tunnels and nothing else, so this http:// origin is refused with 403 "only HTTPS CONNECT tunnels are
         // permitted". The render itself still runs and is traced; the hub reports the failed fetch as the Cloudflare
         // hub does: 422 with the origin status, outcome and problem (no longer 200 with the refusal as page content).
-        assert.equal(res.status, 422, `[F9/M2] expected the proxy-refused render to fail with 422: ${JSON.stringify(body)}`);
+        assert.equal(res.status, 422, `expected the proxy-refused render to fail with 422: ${JSON.stringify(body)}`);
         assert.equal(body.ok, false, JSON.stringify(body));
         assert.equal(body.status, 403, JSON.stringify(body));
         assert.equal(body.outcome, 'stop', JSON.stringify(body));
@@ -4795,8 +4785,8 @@ print(c.last_trace_id)
           e.some((x) => x.serviceName === 'edgefetch-mcp-stdio') &&
           e.some((x) => x.span.traceId === tp.traceId && x.span.name === 'edgefetch.browser.render'),
         4000);
-        assert.ok(collector.entries.some((e) => e.serviceName === 'edgefetch-mcp-stdio'), '[F8/M2] missing stdio MCP OTLP span');
-        assert.ok(collector.findByTraceId(tp.traceId).some((e) => e.span.name === 'edgefetch.browser.render'), '[F9/M2] missing edgefetch.browser.render span');
+        assert.ok(collector.entries.some((e) => e.serviceName === 'edgefetch-mcp-stdio'), 'missing stdio MCP OTLP span');
+        assert.ok(collector.findByTraceId(tp.traceId).some((e) => e.span.name === 'edgefetch.browser.render'), 'missing edgefetch.browser.render span');
       } finally {
         await goServe.close();
       }
@@ -4808,11 +4798,11 @@ print(c.last_trace_id)
 });
 
 // ===========================================================================
-// TIER 4 — Real-World Application Scenarios (5 Tests: T4-1 .. T4-5)
+// Real-World Application Scenarios
 // ===========================================================================
 
-describe('Tier 4 — Real-World End-to-End Application Scenarios', () => {
-  test('T4-1: Job-Hunt Pipeline (OAuth PKCE -> /mcp find_extractors -> /v1/jobs -> /v1/scrape -> read_artifact + OTLP) [F1-F4]', async () => {
+describe('Real-World End-to-End Application Scenarios', () => {
+  test('Job-Hunt Pipeline (OAuth PKCE -> /mcp find_extractors -> /v1/jobs -> /v1/scrape -> read_artifact + OTLP)', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, OTEL_SERVICE_NAME: 'edgefetch-hub' }, suiteTmpDir);
     const longJobDesc = 'Build distributed systems at scale with EdgeFetch. '.repeat(120);
@@ -4843,7 +4833,7 @@ describe('Tier 4 — Real-World End-to-End Application Scenarios', () => {
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'find_extractors', arguments: { category: 'jobs' } } }),
       });
       assert.equal(mcpExt.status, 200);
-      assertTraceHeaders(mcpExt, { expectedTraceId: tp1.traceId, tag: '[T4-1]' });
+      assertTraceHeaders(mcpExt, { expectedTraceId: tp1.traceId });
 
       // 2. /v1/jobs search + verify
       const tp2 = makeTraceIds('01');
@@ -4873,14 +4863,14 @@ describe('Tier 4 — Real-World End-to-End Application Scenarios', () => {
         headers: { authorization: `Bearer ${flow.tokens.access_token}`, traceparent: tp4.traceparent },
       });
       assert.equal(artRes.status, 200);
-      assertTraceHeaders(artRes, { expectedTraceId: tp4.traceId, tag: '[T4-1 read_artifact]' });
+      assertTraceHeaders(artRes, { expectedTraceId: tp4.traceId, tag: '[read_artifact]' });
 
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tp2.traceId && x.span.name === 'edgefetch.jobs') &&
         e.some((x) => x.span.traceId === tp3.traceId && x.span.name === 'edgefetch.scrape'),
       );
-      assert.ok(collector.findByTraceId(tp2.traceId).some((e) => e.span.name === 'edgefetch.jobs'), '[F2/M1] missing edgefetch.jobs span');
-      assertNoLeakedSecrets(collector.entries, [flow.tokens.access_token, hub.callerToken], '[T4-1]');
+      assert.ok(collector.findByTraceId(tp2.traceId).some((e) => e.span.name === 'edgefetch.jobs'), 'missing edgefetch.jobs span');
+      assertNoLeakedSecrets(collector.entries, [flow.tokens.access_token, hub.callerToken]);
     } finally {
       await agent.close();
       await hub.close();
@@ -4888,7 +4878,7 @@ describe('Tier 4 — Real-World End-to-End Application Scenarios', () => {
     }
   });
 
-  test('T4-2: Storefront Catalog Monitoring & Diff Pipeline (Python SDK -> /v1/catalog -> Content-Signal) [F2/F14/F16]', async () => {
+  test('Storefront Catalog Monitoring & Diff Pipeline (Python SDK -> /v1/catalog -> Content-Signal)', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     let catalogRun = 0;
@@ -4951,7 +4941,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
 `;
       const { stdout: out1 } = await runPythonSdk(pyBin, pyScript1, { TOK: hub.callerToken, URL: hub.baseUrl, TP: tp1.traceparent });
       const p1 = JSON.parse(out1);
-      assert.equal(p1.tid, tp1.traceId, '[F14/M3] Python catalog last_trace_id mismatch');
+      assert.equal(p1.tid, tp1.traceId, 'Python catalog last_trace_id mismatch');
       assert.ok(p1.recs.records?.length === 1);
 
       catalogRun = 2;
@@ -4971,7 +4961,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
       assert.equal((await csRes.json()).blocked?.reason, 'content-signal');
 
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tp1.traceId && x.span.name === 'edgefetch.catalog'));
-      assert.ok(collector.findByTraceId(tp1.traceId).some((e) => e.span.name === 'edgefetch.catalog'), '[F2/M1] missing edgefetch.catalog span');
+      assert.ok(collector.findByTraceId(tp1.traceId).some((e) => e.span.name === 'edgefetch.catalog'), 'missing edgefetch.catalog span');
     } finally {
       await agent.close();
       await hub.close();
@@ -4979,7 +4969,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
     }
   });
 
-  test('T4-3: Autonomous BYO-LLM Research Agent with SSE & Trace Bridge [F2/F3/M1]', async () => {
+  test('Autonomous BYO-LLM Research Agent with SSE & Trace Bridge', async () => {
     const collector = await startMockOtlpCollector();
     const searxSrv = await startHttpServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -5045,7 +5035,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
         }),
       });
       assert.equal(sseRes.status, 200);
-      assertTraceHeaders(sseRes, { expectedTraceId: traceId, tag: '[T4-3 SSE]' });
+      assertTraceHeaders(sseRes, { expectedTraceId: traceId, tag: '[SSE]' });
       const sseText = await sseRes.text();
       assert.match(sseText, /event:\s*agent\.started/);
       assert.match(sseText, /event:\s*agent\.completed/);
@@ -5064,10 +5054,10 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
         e.some((x) => x.span.traceId === traceId && x.span.name === 'edgefetch.llm.turn'),
       );
       const otlpSpans = collector.findByTraceId(traceId);
-      assert.ok(otlpSpans.some((e) => e.span.name === 'edgefetch.agent'), '[F2/M1] missing edgefetch.agent span');
-      assert.ok(otlpSpans.some((e) => e.span.name === 'edgefetch.llm.turn'), '[F3/M1] missing edgefetch.llm.turn span');
-      assert.ok(otlpSpans.some((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'rubygems'), '[F3/M1] missing edgefetch.adapter_id');
-      assertNoLeakedSecrets(otlpSpans, [llmSecret, hub.callerToken], '[T4-3]');
+      assert.ok(otlpSpans.some((e) => e.span.name === 'edgefetch.agent'), 'missing edgefetch.agent span');
+      assert.ok(otlpSpans.some((e) => e.span.name === 'edgefetch.llm.turn'), 'missing edgefetch.llm.turn span');
+      assert.ok(otlpSpans.some((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'rubygems'), 'missing edgefetch.adapter_id');
+      assertNoLeakedSecrets(otlpSpans, [llmSecret, hub.callerToken]);
     } finally {
       await agent.close();
       await hub.close();
@@ -5076,7 +5066,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
     }
   });
 
-  test('T4-4: Multi-Turn Browser Session + Clipper + FTS5 RAG [F2/F3/F13]', async () => {
+  test('Multi-Turn Browser Session + Clipper + FTS5 RAG', async () => {
     const collector = await startMockOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     const agent = await connectMockAgent({
@@ -5156,7 +5146,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
 
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tpTurn1.traceId && x.span.name === 'edgefetch.interact'));
       const iSpan = collector.findByTraceId(tpTurn1.traceId).find((e) => e.span.name === 'edgefetch.interact');
-      assert.ok(iSpan && getOtlpAttrValue(iSpan.span.attributes, 'edgefetch.interact.session_hash'), '[F3/M1] missing session_hash');
+      assert.ok(iSpan && getOtlpAttrValue(iSpan.span.attributes, 'edgefetch.interact.session_hash'), 'missing session_hash');
     } finally {
       await agent.close();
       await hub.close();
@@ -5164,7 +5154,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
     }
   });
 
-  test('T4-5: Multi-Controller HA Failover + Signed Web Bot Auth + Admin Audit + Cross-Process OTLP [F1/F4/F9/F13/F14/F17]', async () => {
+  test('Multi-Controller HA Failover + Signed Web Bot Auth + Admin Audit + Cross-Process OTLP', async () => {
     const collector = await startMockOtlpCollector();
     const kp = generateEd25519Keypair();
     const origin = await startMockOrigin();
@@ -5221,7 +5211,7 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
         traceparent: tpTs.traceparent,
       });
       await tsClient.scrape({ url: 'https://t4-5.invalid/ha-ts', site: 't4-5-go-agent', target: 'agent' }).catch(() => undefined);
-      assert.equal(tsClient.lastTraceId, tpTs.traceId, '[F13/M3] TS HA failover traceId mismatch');
+      assert.equal(tsClient.lastTraceId, tpTs.traceId, 'TS HA failover traceId mismatch');
 
       // 3. Go signed fetch to local origin -> TS verifies RFC 9421 signature
       const tpSign = makeTraceIds('01');
@@ -5259,9 +5249,9 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
         e.some((x) => x.span.traceId === tpTs.traceId && x.serviceName === 'edgefetch-agent-t4-5-go-agent') &&
         e.some((x) => x.span.name.startsWith('edgefetch.admin.')),
       4500);
-      assert.ok(collector.findByTraceId(tpTs.traceId).some((e) => e.serviceName === 'edgefetch-agent-t4-5-go-agent'), '[F1/F10] missing Go agent span on HA failover');
-      assert.ok(collector.entries.some((e) => e.span.name.startsWith('edgefetch.admin.')), '[F4/M1] missing admin audit spans');
-      assertNoLeakedSecrets(collector.entries, [hub.callerToken, agentToken, flow.tokens.access_token, sess.cookieVal, sess.csrf], '[T4-5]');
+      assert.ok(collector.findByTraceId(tpTs.traceId).some((e) => e.serviceName === 'edgefetch-agent-t4-5-go-agent'), 'missing Go agent span on HA failover');
+      assert.ok(collector.entries.some((e) => e.span.name.startsWith('edgefetch.admin.')), 'missing admin audit spans');
+      assertNoLeakedSecrets(collector.entries, [hub.callerToken, agentToken, flow.tokens.access_token, sess.cookieVal, sess.csrf]);
     } finally {
       await goServe.close();
       await goAgent.close();

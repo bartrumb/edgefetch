@@ -101,7 +101,7 @@ function buildEasyPrivacyFixture(opts: {
   return body;
 }
 
-test('Acceptance 1 & 2: Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h poll guard; invalid fixtures rejected keeping previous list', async () => {
+test('Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h poll guard; invalid fixtures rejected keeping previous list', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'ef-tracker-acc12-'));
   try {
     const bucket = new NodeFsR2Bucket(join(tmp, 'r2'));
@@ -117,7 +117,7 @@ test('Acceptance 1 & 2: Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h po
       return responder(req);
     };
 
-    // --- Acceptance 2 (part A): With NO previous good list, every invalid fixture is rejected and blocking stays off ---
+    // --- With NO previous good list, every invalid fixture is rejected and blocking stays off ---
     const invalidFixtures: Array<{ name: string; makeResponse: () => Response }> = [
       {
         name: 'HTML instead of text/plain',
@@ -177,7 +177,7 @@ test('Acceptance 1 & 2: Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h po
       virtualNow += 6 * 60 * 60_000 + 1_000;
     }
 
-    // --- Acceptance 1: Valid fixture loads; hostCount and version are recorded; 304 ETag makes no state change ---
+    // --- Valid fixture loads; hostCount and version are recorded; 304 ETag makes no state change ---
     const validBodyV1 = buildEasyPrivacyFixture({
       version: '2026112401',
       lastModified: '24 Nov 2026 04:00 UTC',
@@ -242,7 +242,7 @@ test('Acceptance 1 & 2: Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h po
     assert.equal(res304.current?.meta.sha256, loadedV1.current.meta.sha256);
     assert.equal(res304.current?.meta.fetchedAt, loadedV1.current.meta.fetchedAt);
 
-    // --- Acceptance 2 (part B): Each invalid fixture (including a 50% host-count change!) is rejected and previous good list stays active ---
+    // --- Each invalid fixture (including a 50% host-count change!) is rejected and previous good list stays active ---
     const delta50Body = buildEasyPrivacyFixture({
       version: '2026112501',
       hostCount: 9_800, // +50.7% jump vs 6,501 (> 20% threshold)
@@ -293,7 +293,7 @@ test('Acceptance 1 & 2: Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h po
   }
 });
 
-test('Acceptance 4: Never-block allow-list strips bot-challenge/WAF, feature-flag/A-B SDKs, hub selfHost, and EDGEFETCH_PUBLIC_ORIGIN hosts', async () => {
+test('Never-block allow-list strips bot-challenge/WAF, feature-flag/A-B SDKs, hub selfHost, and EDGEFETCH_PUBLIC_ORIGIN hosts', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'ef-tracker-acc4-'));
   try {
     const bucket = new NodeFsR2Bucket(join(tmp, 'r2'));
@@ -352,7 +352,7 @@ test('Acceptance 4: Never-block allow-list strips bot-challenge/WAF, feature-fla
   }
 });
 
-test('Acceptance 5, 6 & 7: EDGEFETCH_TRACKER_LIST=off makes zero requests; startup never fetches; WS connect/reconnect + update pushes version; blockTrackers:false, /admin owner-only & list_agents wired', async () => {
+test('EDGEFETCH_TRACKER_LIST=off makes zero requests; startup never fetches; WS connect/reconnect + update pushes version; blockTrackers:false, /admin owner-only & list_agents wired', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'ef-tracker-acc567-'));
   try {
     // --- Schema checks: MCP tools & OpenAPI 3.1.0 expose `blockTrackers` on `scrape` and `interact` ---
@@ -364,7 +364,7 @@ test('Acceptance 5, 6 & 7: EDGEFETCH_TRACKER_LIST=off makes zero requests; start
     assert.ok(spec.components.schemas.ScrapeRequest?.properties?.blockTrackers);
     assert.ok(spec.components.schemas.InteractRequest?.properties?.blockTrackers);
 
-    // --- Acceptance 6: With daily fetch disabled (`EDGEFETCH_TRACKER_LIST=off`), Cloudflare scheduled(), Portable Hub, and Deno Hub make ZERO requests ---
+    // --- With daily fetch disabled (`EDGEFETCH_TRACKER_LIST=off`), Cloudflare scheduled(), Portable Hub, and Deno Hub make ZERO requests ---
     let disabledFetchCalls = 0;
     const disabledFetchStub: typeof fetch = async () => {
       disabledFetchCalls++;
@@ -518,7 +518,7 @@ test('Acceptance 5, 6 & 7: EDGEFETCH_TRACKER_LIST=off makes zero requests; start
       };
       assert.equal(mcpFleet.trackerListVersion, '2026112401');
 
-      // Acceptance 5: `blockTrackers: false` reaches the browser for that request only, and its count comes back
+      // `blockTrackers: false` reaches the browser for that request only, and its count comes back
       const scrapeDefaultRes = await dispatchWorker('/v1/scrape', {
         method: 'POST',
         headers: { authorization: `Bearer ${OWNER_TOKEN}`, 'content-type': 'application/json' },

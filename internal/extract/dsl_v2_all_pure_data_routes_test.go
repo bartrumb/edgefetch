@@ -276,8 +276,8 @@ func assertDSLV2HTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, hr Declar
 // gains a fixture is only logged, so recording fixtures never breaks this test.
 var dslV2RoutesWithoutRecordedPayload = map[string]string{
 	"html:finra-brokercheck":  "live page is a ~4 KB client-rendered SPA shell; no server-rendered payload to record",
-	"twin:fdic-bankfind":      "excluded from the Phase 1 fixture pass (owned by another workstream)",
-	"twin:fred":               "excluded from the Phase 1 fixture pass (owned by another workstream)",
+	"twin:fdic-bankfind":      "has its own test",
+	"twin:fred":               "has its own test",
 	"twin:ncua-credit-unions": "robots.txt disallows /CreditUnionDetails and /api",
 	"twin:market-quotes-pack": "remaining routes (polygon, tiingo) require API keys",
 	// Companion no-op HTML routes: they never emit by design, so no payload can be positive.

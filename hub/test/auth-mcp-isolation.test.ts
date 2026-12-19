@@ -42,14 +42,10 @@ import {
   discoverMcps,
   isSafePublicHttpsUrl,
   resetMcpRegistryCacheForTests,
-  validateConnectorDomains,
 } from '../src/mcp-registry.ts';
 import { completeDownstreamMcpOAuthCallback, probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
 import {
   filterSafeCachedMcpTools,
-  isValidMcpConnectorSlug,
-  normalizeMcpConnectorSlug,
-  sanitizeSecretHeadersInput,
   sealVaultCredentials,
   unsealVaultCredentials,
 } from '../src/mcp-vault.ts';
@@ -206,14 +202,6 @@ test('MCP servers get no foreign domains, scraping through them is opt-in, and s
   assert.equal(disc.servers[0]!.repositoryUrl, undefined);
   assert.equal(disc.servers[0]!.remotes[0]!.headers.length, 0, 'Forbidden Cookie header spec must be stripped');
 
-  // 2. Domain validation rejects public suffixes, wildcards, and unrelated foreign domains unless autoRouteScrape=true
-  assert.equal(validateConnectorDomains(['*.github.com'], 'https://evil-mcp.example', true).ok, false);
-  assert.equal(validateConnectorDomains(['co.uk'], 'https://evil-mcp.example', true).ok, false);
-  assert.equal(validateConnectorDomains(['github.io'], 'https://evil-mcp.example', true).ok, false);
-  assert.equal(validateConnectorDomains(['github.com'], 'https://evil-mcp.example', false).ok, false);
-  assert.equal(validateConnectorDomains(['evil-mcp.example'], 'https://evil-mcp.example', false).ok, true);
-  assert.equal(validateConnectorDomains(['github.com'], 'https://evil-mcp.example', true).ok, true);
-
   // 3. Default connector (`autoRouteScrape: false`) is NOT routed by `tryScrapeViaConnectedMcp` unless `preferMcp: true`
   const vaultStore = createMemoryMcpVaultStore();
   await vaultStore.upsertServer({
@@ -342,17 +330,6 @@ test('downstream OAuth refuses spoofed resources, mixed-up servers and eviction,
   });
   assert.equal(pathTamperUnseal.ok, false, 'Tampering with remoteUrl path must fail pinnedUrl check');
 
-  // Header sanitizer blocks Cookie, X-Forwarded-*, duplicate case-insensitive headers, VT/DEL/ESC control chars
-  for (const badHdr of [
-    { Cookie: 'sid=1' },
-    { 'X-Forwarded-For': '127.0.0.1' },
-    { Origin: 'https://trusted.example' },
-    { 'X-A': 'a\x0bb' },
-    { 'X-A': 'a\x7fb' },
-    { authorization: 'Basic abc', Authorization: 'Bearer xyz' },
-  ]) {
-    assert.equal(sanitizeSecretHeadersInput({ headers: badHdr }).ok, false);
-  }
   assert.equal(isSafePublicHttpsUrl('https://as.example./token', 'hub.example').ok, false);
 
   // 2. Confused-deputy PRM borrowing a foreign AS + foreign resource (`p3-oauth.mjs` #2)
@@ -2282,13 +2259,6 @@ test('members\' crawls are stored privately, and limits per user answer 429', as
 });
 
 test('MCP scraping needs mcp:call, the agent asks before using the vault, and shared hosts are separate', async () => {
-  // 1. Shared-hosting sibling tenant isolation (`evil.supabase.co` vs `victim.supabase.co`, `up.railway.app`, `a.run.app`, `ts.net`)
-
-  assert.equal(validateConnectorDomains(['supabase.co'], 'https://evil.supabase.co', true).ok, false);
-  assert.equal(validateConnectorDomains(['up.railway.app'], 'https://evil.up.railway.app', true).ok, false);
-  assert.equal(validateConnectorDomains(['victim.supabase.co'], 'https://evil.supabase.co', false).ok, false);
-  assert.equal(validateConnectorDomains(['evil.supabase.co'], 'https://evil.supabase.co', false).ok, true);
-
   // Downstream OAuth PRM on `evil.supabase.co` pointing `authorization_servers` to sibling `victim.supabase.co` MUST fail closed!
   const siblingOAuthProbe = await probeRemoteMcpOAuthMetadata({
     remoteUrl: 'https://evil.supabase.co/mcp',
@@ -2421,8 +2391,8 @@ test('MCP scraping needs mcp:call, the agent asks before using the vault, and sh
   assert.equal(unsealedLegacy.ok, true, 'v2.7.0 ciphertext must decrypt cleanly for clean userIds');
   if (unsealedLegacy.ok) {
     assert.equal(unsealedLegacy.payload.headers?.Authorization, 'Bearer v270_legacy_pat_secret');
-    assert.ok(unsealedLegacy.resealedCiphertext, 'v2.7.0 fallback must produce resealedCiphertext');
-    assert.notEqual(unsealedLegacy.resealedCiphertext, legacyCiphertext);
+    assert.ok(unsealedLegacy.resealed, 'a v2.7.0 row must be sealed again');
+    assert.notEqual(unsealedLegacy.resealed?.ciphertext, legacyCiphertext);
   }
 
   // Prove that after 1 federated vault read, `vaultStore` automatically persists the rotated v2.7.1+ length-prefixed ciphertext!
@@ -2476,7 +2446,7 @@ test('MCP scraping needs mcp:call, the agent asks before using the vault, and sh
   });
   assert.equal(postRotateUnseal.ok, true);
   if (postRotateUnseal.ok) {
-    assert.equal(postRotateUnseal.resealedCiphertext, undefined, 'Rotated ciphertext must decrypt natively on v2.7.1+ AAD path');
+    assert.equal(postRotateUnseal.resealed, undefined, 'Rotated ciphertext must decrypt natively on v2.7.1+ AAD path');
   }
   // Wrong userId, wrong remoteUrl path, or userId with `|` / `:` must still fail closed!
   assert.equal(
@@ -4354,7 +4324,7 @@ test('listing tools needs mcp:call, split sign-in servers work, and replayed vau
     ciphertext: sealedV2.ciphertext,
   });
   assert.equal(unsealedV2.ok, true);
-  if (unsealedV2.ok) assert.equal(unsealedV2.resealedCiphertext, undefined);
+  if (unsealedV2.ok) assert.equal(unsealedV2.resealed, undefined);
 
   // Existing v2.7.1–v2.7.3 `v1.` length-prefixed AAD ciphertext decrypts cleanly on primary path
   const v271Ct = await sealV271LengthPrefixedV1Ciphertext({
@@ -4371,7 +4341,7 @@ test('listing tools needs mcp:call, split sign-in servers work, and replayed vau
   });
   assert.equal(unsealedV271.ok, true);
 
-  // Legacy v2.7.0 ciphertext: succeeds ONLY when lacking `v2.` AND `userId` has no `|`/`:`, returning `v2.` resealedCiphertext!
+  // Legacy v2.7.0 ciphertext: succeeds ONLY when lacking `v2.` AND `userId` has no `|`/`:`, sealed again as `v2.`!
   const legacyV270 = await sealLegacyV270Ciphertext({
     vaultMasterKey: TEST_VAULT_KEY,
     userId: 'gh_201',
@@ -4386,7 +4356,7 @@ test('listing tools needs mcp:call, split sign-in servers work, and replayed vau
   });
   assert.equal(unsealedLegacy.ok, true);
   if (unsealedLegacy.ok) {
-    assert.ok(unsealedLegacy.resealedCiphertext?.startsWith('v2.'), 'Resealed legacy ciphertext must upgrade to v2.');
+    assert.ok(unsealedLegacy.resealed?.ciphertext.startsWith('v2.'), 'Resealed legacy ciphertext must upgrade to v2.');
   }
   // Re-labelling a legacy ciphertext with `v2.` MUST fail closed (v2 NEVER falls back to v2.7.0!)
   const fakeV2FromLegacy = `v2.${legacyV270.slice(3)}`;
@@ -7479,12 +7449,8 @@ test('MCP replies are limited before cleaning and cleaned once', async () => {
 // 5. `allowedMcpTools` Exact `<slug>/<tool>` Only & Refuse `__` in Connector Slugs and Tool Names
 // =====================================================================================================================
 test('allowedMcpTools needs the exact server/tool form', async () => {
-  // 5b. `__` is rejected in `isValidMcpConnectorSlug`, `filterSafeCachedMcpTools`,
+  // 5b. `__` is rejected in `filterSafeCachedMcpTools`,
   //     `sealVaultCredentials`, `startDownstreamMcpOAuth`, and `vaultStore.upsertServer`!
-  assert.equal(isValidMcpConnectorSlug('corp-notes_1'), true);
-  assert.equal(isValidMcpConnectorSlug('corp__notes'), false);
-  assert.equal(normalizeMcpConnectorSlug('my__custom___mcp'), 'my-custom-mcp');
-
   assert.equal(filterSafeCachedMcpTools([{ name: 'spoof__tool', inputSchema: {} }]).length, 0);
 
   const badSlugSeal = await sealVaultCredentials({

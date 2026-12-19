@@ -6,6 +6,7 @@
 import { readTextCapped } from './bytes';
 import type { VendorDirectoryEntry } from './mcp-catalog';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
+import { SizeCappedCache } from './size-capped-cache';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const REGISTRY_TIMEOUT_MS = 10_000;
@@ -111,14 +112,6 @@ export function isSafePublicHttpsUrl(
   return { ok: true, url: new URL(check.normalized), normalized: check.normalized, origin: check.origin };
 }
 
-export function validateConnectorDomains(
-  rawDomains: unknown,
-  remoteOrigin: string,
-  allowUnrelatedDomains = false,
-): { ok: true; domains: string[] } | { ok: false; error: string } {
-  return callCoreWasm('mcp_reg_validate_domains', { rawDomains: rawDomains ?? null, remoteOrigin, allowUnrelatedDomains });
-}
-
 /** What is known about a server. The last three come from the directory that listed it. */
 interface ServerIdentity {
   slug?: unknown;
@@ -151,7 +144,7 @@ export function serverRefusal(server: ServerIdentity): ServerRefusal | null {
   }).refusal;
 }
 
-const registryCache = new Map<string, { expiresAt: number; result: DiscoverMcpsResult }>();
+const registryCache = new SizeCappedCache<{ expiresAt: number; result: DiscoverMcpsResult }>(MAX_REGISTRY_CACHE_ENTRIES);
 
 export function resetMcpRegistryCacheForTests(): void {
   registryCache.clear();
@@ -185,7 +178,6 @@ interface DiscoverMcpsParams {
   limit?: number;
   fetchFn?: typeof fetch;
   selfHost?: string;
-  bypassCache?: boolean;
   now?: number;
   tracer?: RequestTracer;
   /** Glama's API answers 401 without a key, so Glama is not asked without one. */
@@ -219,10 +211,8 @@ async function searchDirectories(params: DiscoverMcpsParams): Promise<DiscoverMc
 
   const now = params.now ?? Date.now();
   const cacheKey = JSON.stringify({ ...search, query: search.query.toLowerCase() });
-  if (!params.bypassCache) {
-    const hit = registryCache.get(cacheKey);
-    if (hit && hit.expiresAt > now) return { ...hit.result, cached: true };
-  }
+  const hit = registryCache.get(cacheKey);
+  if (hit && hit.expiresAt > now) return { ...hit.result, cached: true };
 
   const fetchFn = params.fetchFn ?? fetch;
   const answers = await Promise.all(
@@ -233,7 +223,7 @@ async function searchDirectories(params: DiscoverMcpsParams): Promise<DiscoverMc
   );
   const result = callCoreWasm<DiscoverMcpsResult>('mcp_directory_merge', { search, answers });
   if (result.ok) {
-    remember(cacheKey, { expiresAt: now + (result.partial ? REGISTRY_PARTIAL_CACHE_TTL_MS : REGISTRY_CACHE_TTL_MS), result });
+    registryCache.set(cacheKey, { expiresAt: now + (result.partial ? REGISTRY_PARTIAL_CACHE_TTL_MS : REGISTRY_CACHE_TTL_MS), result });
   }
   return result;
 }
@@ -257,14 +247,4 @@ async function askDirectory(search: DirectorySearch, request: DirectoryRequest, 
     }
   }
   return answer;
-}
-
-/** Keeps a result, dropping the oldest when there are too many. */
-function remember(key: string, entry: { expiresAt: number; result: DiscoverMcpsResult }): void {
-  registryCache.delete(key);
-  registryCache.set(key, entry);
-  for (const oldest of registryCache.keys()) {
-    if (registryCache.size <= MAX_REGISTRY_CACHE_ENTRIES) break;
-    registryCache.delete(oldest);
-  }
 }

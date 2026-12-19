@@ -12,8 +12,8 @@ import {
   type McpVaultStore,
   openWithVaultKeyAead,
   type PendingMcpOAuthStateRow,
-  sealVaultCredentials,
   sealWithVaultKeyAead,
+  storeConnector,
   type StoredMcpServerRow,
   validateVaultMasterKey,
   type VaultSecretPayload,
@@ -409,7 +409,17 @@ async function finishSignIn(params: CallbackParams): Promise<{ server: StoredMcp
   });
   const { remoteUrl, remoteOrigin } = pending!;
   const issued = nextStep<IssuedSecret>('mcp_oauth_exchanged', { ...answer, oauth: request.oauth, remoteUrl, remoteOrigin, nowMs: now });
-  return { server: await storeConnector(params, pending!, now, issued) };
+  const { secret, authSummary } = issued;
+  const stored = await storeConnector({
+    connector: { ...pending!, authType: 'oauth2', authSummary, enabled: true },
+    secret,
+    userId,
+    vaultStore: params.vaultStore,
+    vaultMasterKey: params.vaultMasterKey,
+    now,
+  });
+  if (!stored.ok) throw new Refused(stored);
+  return { server: stored.row };
 }
 
 /** The credentials that came of a sign-in or a renewal, for the vault. */
@@ -425,52 +435,6 @@ async function openStartedSignIn(pending: PendingMcpOAuthStateRow, userId: strin
     { userId, remoteOrigin: pending.remoteOrigin, ciphertext: pending.encryptedPkceBlob },
   );
   return envelope.ok ? ((await openWithVaultKeyAead({ ...envelope, cleanKey })) ?? '') : '';
-}
-
-async function storeConnector(
-  params: CallbackParams,
-  pending: PendingMcpOAuthStateRow,
-  now: number,
-  { secret, authSummary }: IssuedSecret,
-): Promise<StoredMcpServerRow> {
-  const { userId, vaultStore } = params;
-  const { slug, name, remoteUrl, remoteOrigin, transport, domains } = pending;
-  const existing = await vaultStore.getServer(userId, slug);
-  const id = existing?.id ?? `mcp_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
-  const sealed = await sealVaultCredentials({
-    vaultMasterKey: params.vaultMasterKey,
-    userId,
-    remoteOrigin,
-    id,
-    slug,
-    authType: 'oauth2',
-    payload: secret,
-  });
-  if (!sealed.ok) throw new Refused(sealed);
-  const row: StoredMcpServerRow = {
-    id,
-    userId,
-    slug,
-    name,
-    remoteUrl,
-    remoteOrigin,
-    transport,
-    authType: 'oauth2',
-    encryptedCredentials: sealed.ciphertext,
-    secretVersion: sealed.secretVersion,
-    authSummary,
-    domains,
-    autoRouteScrape: Boolean(pending.autoRouteScrape),
-    cachedTools: existing?.cachedTools ?? [],
-    toolCount: existing?.toolCount ?? 0,
-    enabled: true,
-    lastVerifiedAt: now,
-    lastError: null,
-    createdAt: existing?.createdAt ?? now,
-    updatedAt: now,
-  };
-  await vaultStore.upsertServer(row);
-  return row;
 }
 
 /** The HMAC that ties a sign-in to the session that began it. Go lays out its key and message. */

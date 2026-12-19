@@ -4,39 +4,29 @@ import (
 	"encoding/json"
 
 	"github.com/bartrumb/edgefetch/v2/internal/company"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
-// handleCompanyRPC exposes internal/company to the Worker. The hub only orchestrates fetches:
-// company_plan -> fetch -> company_followups -> fetch entities -> company_pick_wikidata ->
-// fetch SEC / labels -> company_places_query (optional Maps search) ->
-// company_merge.
+// handleCompanyRPC serves the part of a company lookup that the hub does itself: finding the headquarters on Google
+// Maps, with the caller's connected server or with the hub's own key. A node does the rest.
 func handleCompanyRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
-	case "company_plan":
+	case "company_places_request":
 		var p company.PlanInput
-		if err := unmarshalCompanyPayload(payload, &p); err != nil {
+		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		out, err := company.Plan(p)
-		if err != nil {
-			return nil, true, err
-		}
-		return out, true, nil
+		return map[string]any{"request": company.PlacesRequestFor(p), "server": mcpfed.GoogleMapsMCPSlug}, true, nil
 
-	case "company_places_query":
-		var p company.PlacesQueryInput
-		if err := unmarshalCompanyPayload(payload, &p); err != nil {
+	case "company_places_call":
+		var p struct {
+			Tools []mcpfed.CachedMCPToolSchema `json:"tools"`
+			Query string                       `json:"query"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"query": company.PlacesQuery(p)}, true, nil
-
+		return map[string]any{"call": mcpfed.MapsSearch(p.Tools, p.Query)}, true, nil
 	}
 	return nil, false, nil
-}
-
-func unmarshalCompanyPayload(payload json.RawMessage, v any) error {
-	if len(payload) == 0 {
-		return nil
-	}
-	return json.Unmarshal(payload, v)
 }

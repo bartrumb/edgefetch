@@ -70,14 +70,14 @@ func TestAccessPolicyWasmOps(t *testing.T) {
 }
 
 func TestRobotsBypassWasmOps(t *testing.T) {
-	valOK := callHubPolicyOp(t, "robots_bypass_validate", map[string]any{"hosts": []string{"*.Staging.Owned.COM", "münchen.de"}})
-	if valOK["ok"] != true {
-		t.Fatalf("expected robots_bypass_validate ok: %+v", valOK)
+	set := callHubPolicyOp(t, "robots_bypass_set", map[string]any{"hosts": []string{"dyn.owned.com"}, "actor": " ", "envRaw": "env.owned.com", "nowMs": 99})
+	view, _ := set["view"].(map[string]any)
+	if set["ok"] != true || set["storedJson"] != `{"hosts":["dyn.owned.com"],"updatedAt":99,"updatedBy":"owner"}` || len(view["effectiveHosts"].([]any)) != 2 {
+		t.Fatalf("set = %+v", set)
 	}
-	for _, bad := range []string{"*", "a.*.example.com", "com", "github.io", "https://example.com/a", "example.com:8080", "127.0.0.1", "nas.local"} {
-		res := callHubPolicyOp(t, "robots_bypass_validate", map[string]any{"hosts": []string{bad}})
-		if res["ok"] != false {
-			t.Fatalf("expected %q to fail validation, got %+v", bad, res)
+	for _, bad := range []any{nil, "a.com", []any{7}, []string{"com"}} {
+		if res := callHubPolicyOp(t, "robots_bypass_set", map[string]any{"hosts": bad}); res["ok"] != false || res["status"] != float64(400) {
+			t.Errorf("%v: %+v", bad, res)
 		}
 	}
 	merged := callHubPolicyOp(t, "robots_bypass_merge", map[string]any{

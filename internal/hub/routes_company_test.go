@@ -81,7 +81,7 @@ func TestExecuteCompanyUsesThePlacesKeyOnlyAtGoogle(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{}.handler(t, &calls)
 	apis := &fakeAPIs{replies: map[string]string{
-		placesSearchURL: `{"places":[{"displayName":{"text":"Examplecorp"},"formattedAddress":"1 Example St, Austin, TX","websiteUri":"https://examplecorp.com/"}]}`,
+		"https://places.googleapis.com/v1/places:searchText": `{"places":[{"displayName":{"text":"Examplecorp"},"formattedAddress":"1 Example St, Austin, TX","websiteUri":"https://examplecorp.com/"}]}`,
 	}}
 	h.pubCli = &http.Client{Transport: apis}
 	h.deps.Getenv = func(k string) string { return map[string]string{"GOOGLE_MAPS_API_KEY": "test-key"}[k] }

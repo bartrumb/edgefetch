@@ -4,9 +4,10 @@
  */
 import { readResponseCapped, TooLarge } from './bytes';
 import { asciiUrl, isSafePublicHttpsUrl } from './mcp-registry';
-import { sanitizeCallReply, sanitizeConnectorText, type QueryMcpCallOutput, type ToolCallContext } from './mcp-sanitize';
+import { sanitizeCallReply, type QueryMcpCallOutput, type ToolCallContext } from './mcp-sanitize';
 import type { CachedMcpToolSchema, VaultSecretPayload } from './mcp-vault';
 import { withOptionalSpan, type RequestTracer } from './otel';
+import { HUB_VERSION } from './update-check';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const REMOTE_MCP_TIMEOUT_MS = 25_000;
@@ -79,20 +80,20 @@ export const INITIALIZE_RPC: RpcRequest = {
   params: {
     protocolVersion: '2025-03-26',
     capabilities: {},
-    clientInfo: { name: 'edgefetch-hub', version: '2.9.3' },
+    clientInfo: { name: 'edgefetch-hub', version: HUB_VERSION },
   },
 };
 
-const failure = (status: number, error: string, message: string): RemoteMcpFailure => ({ ok: false, status, error, message });
-const timedOut = () => failure(504, 'remote_mcp_timeout', 'Remote MCP exchange timed out');
-const tooLarge = () => failure(502, 'remote_mcp_response_too_large', 'Remote MCP response exceeded the 4 MiB limit of an exchange');
-const redirectBlocked = (message: string) => failure(502, 'remote_mcp_redirect_blocked', message);
+/** `failure` is a name in `mcpfed.exchangeFailures`, which has the words for it. */
+function failed(failure: string, httpStatus = 0): RemoteMcpFailure {
+  const { problem } = callCoreWasm<{ problem: Omit<RemoteMcpFailure, 'ok'> }>('mcp_exchange_failed', { failure, httpStatus });
+  return { ok: false, ...problem };
+}
 
-function connectionFailure(x: RemoteMcpExchange, err: unknown): RemoteMcpFailure {
-  const raw = err instanceof Error ? err.message : String(err);
-  if (/timeout|aborted/i.test(raw)) return timedOut();
-  const message = sanitizeConnectorText(raw, 240, x.origin, x.secret) || 'Remote MCP request failed';
-  return failure(502, 'remote_mcp_unreachable', message);
+function connectionFailed({ origin, secret }: RemoteMcpExchange, err: unknown): RemoteMcpFailure {
+  const thrown = err instanceof Error ? err.message : String(err);
+  const { problem } = callCoreWasm<{ problem: Omit<RemoteMcpFailure, 'ok'> }>('mcp_exchange_failed', { thrown, origin, secret });
+  return { ok: false, ...problem };
 }
 
 const discard = (response: Response) => response.body?.cancel().catch(() => undefined);
@@ -104,13 +105,13 @@ async function send(
   opts: Pick<RpcOptions, 'sessionId' | 'timeoutMs'> = {},
 ): Promise<{ ok: true; response: Response } | RemoteMcpFailure> {
   const remainingMs = Math.min(opts.timeoutMs ?? Infinity, x.deadlineAt - Date.now());
-  if (remainingMs <= 25) return timedOut();
+  if (remainingMs <= 25) return failed('timeout');
   const built = callCoreWasm<{ ok: boolean; headers?: Record<string, string>; error?: string }>('mcp_fed_build_outbound_headers', {
     secret: x.secret,
     targetOrigin: x.origin,
     sessionId: opts.sessionId ?? '',
   });
-  if (!built.ok || !built.headers) return failure(502, 'origin_pin_violation', built.error ?? 'Origin pin violation');
+  if (!built.ok || !built.headers) return { ok: false, status: 502, error: 'origin_pin_violation', message: built.error ?? '' };
   const headers = new Headers(built.headers);
   if (!rpc) {
     headers.delete('content-type');
@@ -128,27 +129,23 @@ async function send(
       signal: AbortSignal.timeout(Math.max(50, remainingMs)),
     });
   } catch (err) {
-    return connectionFailure(x, err);
+    return connectionFailed(x, err);
   }
   if (response.status === 401) {
     await discard(response);
-    return {
-      ...failure(401, 'remote_mcp_unauthorized', 'Remote MCP server rejected credentials (HTTP 401 Unauthorized)'),
-      isUnauthorized: true,
-    };
+    return { ...failed('unauthorized'), isUnauthorized: true };
   }
   return { ok: true, response };
 }
 
-async function readBoundedText(
-  response: Response,
-  maxBytes: number,
-): Promise<{ ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' }> {
+/** Reads a body within the bytes that are left. */
+async function readBody(x: RemoteMcpExchange, response: Response): Promise<{ ok: true; text: string } | RemoteMcpFailure> {
   try {
-    const bytes = await readResponseCapped(response, maxBytes);
-    return { ok: true, text: new TextDecoder().decode(bytes), byteLength: bytes.byteLength };
+    const bytes = await readResponseCapped(response, Math.max(1, x.remainingBytes));
+    x.remainingBytes -= bytes.byteLength;
+    return { ok: true, text: new TextDecoder().decode(bytes) };
   } catch (err) {
-    return { ok: false, error: err instanceof TooLarge ? 'too_large' : 'read_error' };
+    return failed(err instanceof TooLarge ? 'too_large' : 'unreadable');
   }
 }
 
@@ -161,14 +158,13 @@ function readReply(
   opts: RpcOptions,
 ): RemoteMcpReply | RemoteMcpFailure | null {
   const meta = { contentType: response.headers.get('content-type') ?? '', expectedId: id };
-  const tooDeep = () => failure(502, 'remote_mcp_invalid_jsonrpc', 'Remote MCP JSON response exceeded maximum nesting depth');
   if (!opts.call) {
     const read = callCoreWasmRaw<{ found: boolean; depthExceeded: boolean; rpc?: Record<string, unknown> }>(
       'mcp_fed_parse_remote_rpc',
       meta,
       text,
     );
-    if (read.depthExceeded) return tooDeep();
+    if (read.depthExceeded) return failed('too_deep');
     return read.found && read.rpc ? { ok: true, rpc: read.rpc } : null;
   }
   const read = callCoreWasmRaw<{
@@ -181,7 +177,7 @@ function readReply(
     { ...meta, allowSessionRetry: opts.mayStartSession === true, ...opts.call, secret: x.secret },
     text,
   );
-  if (read.depthExceeded) return tooDeep();
+  if (read.depthExceeded) return failed('too_deep');
   if (read.needsSessionInit) return { ok: true, rpc: null, needsSessionInit: true };
   return read.call ? { ok: true, rpc: null, call: read.call } : null;
 }
@@ -219,7 +215,7 @@ async function sendOverHttp(
     if (status >= 300 && status < 400) {
       await discard(response);
       const next = redirects === 0 && (status === 307 || status === 308) ? serverAddress(x, url, response.headers.get('location') ?? '') : null;
-      if (!next) return redirectBlocked(`Blocked HTTP ${status} redirect from remote MCP endpoint`);
+      if (!next) return failed('redirect', status);
       url = next;
       continue;
     }
@@ -234,18 +230,11 @@ async function sendOverHttp(
       await discard(response);
       return { ok: true, rpc: null, ...session };
     }
-    const body = await readBoundedText(response, Math.max(1, x.remainingBytes));
-    if (!body.ok) {
-      return body.error === 'too_large'
-        ? tooLarge()
-        : failure(502, 'remote_mcp_read_error', 'Failed reading downstream MCP response stream');
-    }
-    x.remainingBytes -= body.byteLength;
+    const body = await readBody(x, response);
+    if (!body.ok) return body;
     const reply = readReply(x, response, body.text, rpc.id, opts);
     if (reply) return reply.ok ? { ...reply, ...session } : reply;
-    return response.ok
-      ? failure(502, 'remote_mcp_invalid_jsonrpc', 'Remote MCP server did not return a valid JSON-RPC 2.0 response matching request id')
-      : failure(502, 'remote_mcp_http_error', `Remote MCP server returned HTTP ${status}`);
+    return response.ok ? failed('no_reply') : failed('http', status);
   }
 }
 
@@ -268,7 +257,7 @@ class LegacySseSession {
     if (!sent.ok) return sent;
     if (!sent.response.ok || !sent.response.body) {
       await discard(sent.response);
-      return failure(502, 'remote_mcp_http_error', `Legacy MCP SSE endpoint returned HTTP ${sent.response.status}`);
+      return failed('http', sent.response.status);
     }
     const session = new LegacySseSession(x, sent.response.body);
     const problem = await session.readEndpoint();
@@ -278,26 +267,44 @@ class LegacySseSession {
   }
 
   private async readEndpoint(): Promise<RemoteMcpFailure | null> {
-    const look = () =>
-      callCoreWasmRaw<{ address: string; found: boolean }>('mcp_server_sse_endpoint', { hasEnded: this.ended }, this.text);
-    let named = look();
-    while (!named.found && !this.ended) {
-      const problem = await this.readMore();
+    for (;;) {
+      const { address, found } = callCoreWasmRaw<{ address: string; found: boolean }>('mcp_server_sse_endpoint', {}, this.takeEvents());
+      if (found) {
+        this.endpoint = address && serverAddress(this.x, this.x.url, address);
+        return this.endpoint ? null : failed(address ? 'other_endpoint' : 'no_endpoint');
+      }
+      if (this.ended) return failed('no_endpoint');
+      const problem = await this.readEvents();
       if (problem) return problem;
-      named = look();
     }
-    if (!named.address) return failure(502, 'remote_mcp_invalid_sse', 'Legacy MCP SSE stream did not name a message endpoint');
-    this.endpoint = serverAddress(this.x, this.x.url, named.address);
-    return this.endpoint ? null : redirectBlocked('Blocked cross-origin or non-public SSE message endpoint');
+  }
+
+  /** Takes the events that have arrived whole, so that each is parsed once. */
+  private takeEvents(): string {
+    const { text } = this;
+    const blankLine = Math.max(text.lastIndexOf('\n\n'), text.lastIndexOf('\n\r\n'));
+    const end = this.ended ? text.length : blankLine < 0 ? 0 : text.indexOf('\n', blankLine + 1) + 1;
+    this.text = text.slice(end);
+    return text.slice(0, end);
+  }
+
+  /** Waits until another event has arrived whole, or the stream ends. */
+  private async readEvents(): Promise<RemoteMcpFailure | null> {
+    for (;;) {
+      // A blank line can begin in the text from before.
+      const from = Math.max(0, this.text.length - 2);
+      const problem = await this.readMore();
+      if (problem || this.ended || /\n\r?\n/.test(this.text.slice(from))) return problem;
+    }
   }
 
   private async readMore(): Promise<RemoteMcpFailure | null> {
-    if (Date.now() >= this.x.deadlineAt) return timedOut();
+    if (Date.now() >= this.x.deadlineAt) return failed('timeout');
     let chunk: ReadableStreamReadResult<Uint8Array>;
     try {
       chunk = await this.reader.read();
     } catch (err) {
-      return connectionFailure(this.x, err);
+      return connectionFailed(this.x, err);
     }
     if (chunk.done) {
       this.text += this.decoder.decode();
@@ -305,7 +312,7 @@ class LegacySseSession {
       return null;
     }
     this.x.remainingBytes -= chunk.value.byteLength;
-    if (this.x.remainingBytes <= 0) return tooLarge();
+    if (this.x.remainingBytes <= 0) return failed('too_large');
     this.text += this.decoder.decode(chunk.value, { stream: true });
     return null;
   }
@@ -321,34 +328,31 @@ class LegacySseSession {
     const { response } = sent;
     if (response.status >= 300 && response.status < 400) {
       await discard(response);
-      return redirectBlocked(`Blocked HTTP ${response.status} redirect on legacy SSE message endpoint`);
+      return failed('redirect', response.status);
     }
     if (rpc.id === undefined) {
       await discard(response);
       return { ok: true, rpc: null };
     }
     // Most servers answer 202 and reply on the stream. Some put the reply in the response.
-    const body = await readBoundedText(response, Math.max(1, x.remainingBytes));
+    const body = await readBody(x, response);
     if (body.ok && body.text.trim()) {
-      x.remainingBytes -= body.byteLength;
       const reply = readReply(x, response, body.text, rpc.id, { ...(opts.call ? { call: opts.call } : {}) });
       if (reply?.ok) return reply;
     }
-    if (!response.ok) return failure(502, 'remote_mcp_http_error', `Legacy MCP message endpoint returned HTTP ${response.status}`);
+    if (!response.ok) return failed('http', response.status);
 
     for (;;) {
       const { rpc: found } = callCoreWasmRaw<{ rpc: Record<string, unknown> | null }>(
         'mcp_fed_parse_sse_rpc',
         { expectedId: rpc.id },
-        this.text,
+        this.takeEvents(),
       );
       if (found) {
         return { ok: true, rpc: found, ...(opts.call ? { call: sanitizeCallReply(found, opts.call, x.secret) } : {}) };
       }
-      if (this.ended) {
-        return failure(502, 'remote_mcp_invalid_jsonrpc', 'Legacy MCP SSE stream closed before returning matching JSON-RPC response');
-      }
-      const problem = await this.readMore();
+      if (this.ended) return failed('no_reply');
+      const problem = await this.readEvents();
       if (problem) return problem;
     }
   }
@@ -442,7 +446,7 @@ export async function testAndListRemoteMcpTools(params: {
   tracer?: RequestTracer | null;
 }): Promise<RemoteMcpToolList | RemoteMcpFailure> {
   const check = isSafePublicHttpsUrl(params.remoteUrl, params.selfHost);
-  if (!check.ok) return failure(400, 'invalid_remote_url', check.reason);
+  if (!check.ok) return { ok: false, status: 400, error: 'invalid_remote_url', message: check.reason };
   return listRemoteMcpTools(
     startRemoteMcpExchange({
       url: check.normalized,

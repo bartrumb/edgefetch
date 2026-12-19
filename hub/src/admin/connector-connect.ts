@@ -1,154 +1,51 @@
+import { asciiUrl } from '../mcp-registry';
 import { testAndListRemoteMcpTools } from '../mcp-remote';
-import { isSafePublicHttpsUrl, validateConnectorDomains } from '../mcp-registry';
-import {
-  buildMaskedAuthSummary,
-  isValidMcpConnectorSlug,
-  normalizeMcpConnectorSlug,
-  sanitizeSecretHeadersInput,
-  sealVaultCredentials,
-  type StoredMcpServerRow,
-  toPublicMcpServerSummary,
-  type VaultSecretPayload,
-} from '../mcp-vault';
-import { stripInvisible } from '../markdown-checks';
+import { type Connector, storeConnector, validateVaultMasterKey, type VaultSecretPayload } from '../mcp-vault';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, refuseConnector, withAdminAuditSpan } from './http';
+import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
 
-/** `POST /admin/api/mcp/connect`: validates, seals and stores a connector for the signed-in user. */
+/** `mcpfed.ConnectorServer`: all that a test of a server needs. */
+export type ConnectorServer = Pick<Connector, 'remoteUrl' | 'remoteOrigin' | 'transport' | 'authType'> & { secret: VaultSecretPayload };
+
+/** Checks the connector form. With `toTest`, only the server in it. */
+export function readConnectorForm<T extends ConnectorServer>(
+  body: Record<string, unknown>,
+  selfHost: string | undefined,
+  toTest = false,
+): { connector: T; refused: undefined } | { connector: undefined; refused: Response } {
+  const form = typeof body.remoteUrl === 'string' ? { ...body, remoteUrl: asciiUrl(body.remoteUrl.trim()) } : body;
+  const { connector, refusal } = callCoreWasm<{ connector: T; refusal: { status: number; body: object } | null }>(
+    'mcp_connector_form',
+    { form, selfHost, toTest },
+  );
+  return refusal ? { connector: undefined, refused: adminJson(refusal.body, refusal.status) } : { connector, refused: undefined };
+}
+
+/** `POST /admin/api/mcp/connect`: checks, seals and stores a connector for the signed-in user. */
 export async function handleConnectorConnect(c: AdminSessionContext): Promise<Response | null> {
   const { path, deps, request, selfHost, userId, safeFetch } = c;
+  if (path !== '/admin/api/mcp/connect') return null;
 
-  if (path === '/admin/api/mcp/connect') {
-    return withAdminAuditSpan('mcp_connect', async () => {
-      if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
-      const read = await readAdminJsonObject(request, 65_536);
-      if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
-      const body = read.value;
+  return withAdminAuditSpan('mcp_connect', async () => {
+    const { vaultStore, vaultMasterKey } = deps;
+    if (!vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
+    const read = await readAdminJsonObject(request, 65_536);
+    if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
+    const { connector, refused } = readConnectorForm<Connector & ConnectorServer>(read.value, selfHost);
+    if (refused) return refused;
+    const { secret, authType, remoteUrl, transport } = connector;
+    // Without a key the credentials cannot be stored, so they are not tried out either.
+    const key = validateVaultMasterKey(vaultMasterKey);
+    if (authType !== 'none' && !key.ok) return adminJson(key, key.status);
 
-      const urlCheck = isSafePublicHttpsUrl(body.remoteUrl, selfHost);
-      if (!urlCheck.ok) {
-        return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
-      }
-      const refused = refuseConnector({ ...body, remoteUrl: urlCheck.normalized, remoteOrigin: urlCheck.origin });
-      if (refused) return refused;
-      const hdrCheck = sanitizeSecretHeadersInput({ bearerToken: body.bearerToken, headers: body.headers });
-      if (!hdrCheck.ok) {
-        return adminJson({ ok: false, error: 'invalid_headers', message: hdrCheck.error }, 400);
-      }
-
-      const autoRouteScrape = body.autoRouteScrape === true || body.routeScrapeDomains === true;
-      const rawDomains = Array.isArray(body.domains)
-        ? body.domains.filter((d): d is string => typeof d === 'string')
-        : undefined;
-      const domValidation = validateConnectorDomains(rawDomains, urlCheck.origin, autoRouteScrape);
-      if (!domValidation.ok) {
-        return adminJson({ ok: false, error: 'invalid_domains', message: domValidation.error }, 400);
-      }
-      const domains = domValidation.domains;
-
-      const hasSecrets = Object.keys(hdrCheck.headers).length > 0;
-      const authType = hasSecrets ? ('headers' as const) : ('none' as const);
-      const secretPayload: VaultSecretPayload = hasSecrets
-        ? { kind: 'headers', pinnedOrigin: urlCheck.origin, pinnedUrl: urlCheck.normalized, headers: hdrCheck.headers }
-        : { kind: 'none', pinnedOrigin: urlCheck.origin, pinnedUrl: urlCheck.normalized };
-
-      const cleanName =
-        stripInvisible(typeof body.name === 'string' ? body.name : '').trim().slice(0, 120) ||
-        urlCheck.url.hostname;
-      if (body.slug !== undefined && typeof body.slug !== 'string') {
-        return adminJson({ ok: false, error: 'invalid_slug', message: 'Connector slug must be a string.' }, 400);
-      }
-      const rawExplicitSlug = typeof body.slug === 'string' ? body.slug.trim() : '';
-      if (rawExplicitSlug.length > 0 && !isValidMcpConnectorSlug(rawExplicitSlug.toLowerCase())) {
-        return adminJson(
-          {
-            ok: false,
-            error: 'invalid_slug',
-            message: 'Connector slug must match /^[a-z0-9][a-z0-9_-]{0,47}$/ and must not contain "__".',
-          },
-          400,
-        );
-      }
-      const slug = rawExplicitSlug.length > 0 ? rawExplicitSlug.toLowerCase() : normalizeMcpConnectorSlug(cleanName);
-      if (!isValidMcpConnectorSlug(slug)) {
-        return adminJson({ ok: false, error: 'invalid_slug', message: 'Invalid connector slug.' }, 400);
-      }
-
-      const now = Date.now();
-      const existing = await deps.vaultStore.getServer(userId, slug);
-      const serverId = existing?.id ?? `mcp_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
-
-      let encryptedCredentials: string | null = null;
-      let secretVersion = 2;
-      if (hasSecrets) {
-        const sealed = await sealVaultCredentials({
-          vaultMasterKey: deps.vaultMasterKey,
-          userId,
-          id: serverId,
-          slug,
-          authType,
-          remoteOrigin: urlCheck.origin,
-          payload: secretPayload,
-        });
-        if (!sealed.ok) {
-          return adminJson(sealed, sealed.status);
-        }
-        encryptedCredentials = sealed.ciphertext;
-        secretVersion = sealed.secretVersion;
-      }
-
-      // The tool list of another server says nothing about this one.
-      const sameServer = existing?.remoteUrl === urlCheck.normalized;
-      let cachedTools = sameServer ? (existing?.cachedTools ?? []) : [];
-      let lastVerifiedAt = sameServer ? (existing?.lastVerifiedAt ?? null) : null;
-      let lastError: string | null = null;
-
-      if (body.skipVerify !== true) {
-        const tested = await testAndListRemoteMcpTools({
-          remoteUrl: urlCheck.normalized,
-          transport: body.transport === 'sse' ? 'sse' : 'streamable-http',
-          secret: secretPayload,
-          fetchFn: safeFetch,
-          selfHost,
-        });
-        if (tested.ok) {
-          cachedTools = tested.tools;
-          lastVerifiedAt = now;
-        } else {
-          lastError = tested.message.slice(0, 240);
-          if (body.requireVerify === true) {
-            return adminJson({ ok: false, error: tested.error, message: tested.message }, tested.status);
-          }
-        }
-      }
-
-      const row: StoredMcpServerRow = {
-        id: serverId,
-        userId,
-        slug,
-        name: cleanName,
-        remoteUrl: urlCheck.normalized,
-        remoteOrigin: urlCheck.origin,
-        transport: body.transport === 'sse' ? 'sse' : 'streamable-http',
-        authType,
-        secretVersion,
-        encryptedCredentials,
-        authSummary: buildMaskedAuthSummary(secretPayload),
-        domains,
-        autoRouteScrape,
-        cachedTools,
-        toolCount: cachedTools.length,
-        enabled: body.enabled !== false,
-        lastVerifiedAt,
-        lastError,
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-      };
-
-      await deps.vaultStore.upsertServer(row);
-      return adminJson({ ok: true, server: toPublicMcpServerSummary(row) }, 200);
-    });
-  }
-
-  return null;
+    const { skipVerify, requireVerify } = read.value;
+    const test =
+      skipVerify === true ? undefined : await testAndListRemoteMcpTools({ remoteUrl, transport, secret, fetchFn: safeFetch, selfHost });
+    if (test && !test.ok && requireVerify === true) {
+      return adminJson({ ok: false, error: test.error, message: test.message }, test.status);
+    }
+    const stored = await storeConnector({ connector, secret, test, userId, vaultStore, vaultMasterKey, now: Date.now() });
+    return stored.ok ? adminJson({ ok: true, server: stored.server }) : adminJson(stored, stored.status);
+  });
 }

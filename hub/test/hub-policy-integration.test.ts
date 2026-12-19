@@ -10,7 +10,6 @@ import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache, resetValidatedKeyMemoForTests } from '../src/hub-secrets.ts';
 import hubWorker from './helpers/worker-with-node';
-import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import prodWorker from '../src/index.ts';
@@ -390,10 +389,6 @@ test('policy integration: members share their own MCP server; shared calls unsea
   try {
     const alice = h.memberSessions.gh_101!;
     const bob = h.memberSessions.gh_202!;
-
-    // Google Maps preset header name is accepted by the connect flow.
-    const hdr = sanitizeSecretHeadersInput({ headers: { 'X-Goog-Api-Key': ALICE_MAPS_KEY } });
-    assert.equal(hdr.ok, true);
 
     const connect = await h.admin('/admin/api/mcp/connect', alice, 'POST', {
       name: 'Google Maps',

@@ -21,7 +21,11 @@ export interface ToolOutcome {
   body?: Record<string, unknown>;
 }
 
-export type ToolExecutor = (params: { args: ToolArgs; principal?: string; userId?: string }) => Promise<HubReply>;
+export type ToolExecutor = (params: { args: ToolArgs; principal: string; userId: string }) => Promise<HubReply>;
+
+/** Marks the body of a reply that only its caller may see. */
+export const markPrivate = (body: Record<string, unknown>, isPrivate: boolean): Record<string, unknown> =>
+  isPrivate ? { ...body, visibility: 'private' } : body;
 
 export type ArtifactFailure = { ok: false; status: number; via?: string; error: string; message?: string };
 
@@ -56,7 +60,8 @@ export interface McpServerDeps {
     target: FetchTarget;
     site?: string;
     body: string;
-    principal?: string;
+    principal: string;
+    userId: string;
     /** false: store artifacts but don't hydrate bodies back from R2 into the reply (caller set includeBody: false). */
     hydrateInline?: boolean;
   }) => Promise<McpExecuteFetchResult>;
@@ -74,10 +79,10 @@ export interface McpServerDeps {
   executeCrawl?: ToolExecutor;
   executeSearch?: (params: {
     args: ToolArgs;
-    principal?: string;
-    userId?: string;
-    /** The caller's OAuth scopes: search fetches caller-chosen sites only with crawl:fetch. */
-    scopes?: readonly string[];
+    principal: string;
+    userId: string;
+    /** Search reads sites that the caller chose only with `crawl:fetch`. */
+    scopes: readonly string[];
   }) => Promise<HubReply>;
   executeJobs?: ToolExecutor;
   executeCatalog?: ToolExecutor;

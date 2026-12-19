@@ -156,40 +156,32 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "ownerUserId": res.OwnerUserID, "slug": res.Slug, "ref": res.Ref}, true, nil
 
-	case "robots_bypass_validate":
+	case "robots_bypass_set":
 		var p struct {
-			Hosts        []string `json:"hosts"`
-			AllowPrivate bool     `json:"allowPrivate"`
+			Hosts  []string `json:"hosts"`
+			Actor  string   `json:"actor"`
+			EnvRaw string   `json:"envRaw"`
+			NowMs  int64    `json:"nowMs"`
 		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return map[string]any{"ok": false, "status": 400, "error": "invalid_hosts", "message": "hosts must be a JSON array of hostname strings."}, true, nil
+		if json.Unmarshal(payload, &p) != nil {
+			p.Hosts = nil // a list of something other than texts
 		}
-		if p.Hosts == nil {
-			return map[string]any{"ok": false, "status": 400, "error": "invalid_hosts", "message": "hosts must be a JSON array of hostname strings."}, true, nil
+		rec, problem := mcpfed.NewRobotsBypassRecord(p.Hosts, p.Actor, p.NowMs)
+		if problem != nil {
+			return map[string]any{"ok": false, "status": problem.Status, "error": problem.Error, "message": problem.Message}, true, nil
 		}
-		hosts, hErr := mcpfed.ValidateAdminRobotsBypassHosts(p.Hosts, p.AllowPrivate)
-		if hErr != nil {
-			return map[string]any{"ok": false, "status": hErr.Status, "error": hErr.Error, "message": hErr.Message}, true, nil
-		}
-		return map[string]any{"ok": true, "hosts": hosts}, true, nil
+		stored, err := json.Marshal(rec)
+		return map[string]any{"ok": true, "storedJson": string(stored), "view": mcpfed.BuildRobotsBypassView([]string{p.EnvRaw}, rec)}, true, err
 
 	case "robots_bypass_merge":
 		var p struct {
-			EnvRaw       string   `json:"envRaw"`
-			EnvHosts     []string `json:"envHosts"`
-			StoredJSON   string   `json:"storedJson"`
-			AllowPrivate bool     `json:"allowPrivate"`
+			EnvRaw     string `json:"envRaw"`
+			StoredJSON string `json:"storedJson"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		envInputs := make([]string, 0, len(p.EnvHosts)+1)
-		if p.EnvRaw != "" {
-			envInputs = append(envInputs, p.EnvRaw)
-		}
-		envInputs = append(envInputs, p.EnvHosts...)
-		rec := mcpfed.ParseStoredRobotsBypassRecord(p.StoredJSON, p.AllowPrivate)
-		return mcpfed.BuildRobotsBypassView(envInputs, rec), true, nil
+		return mcpfed.BuildRobotsBypassView([]string{p.EnvRaw}, mcpfed.ParseStoredRobotsBypassRecord(p.StoredJSON, false)), true, nil
 
 	case "robots_bypass_check_call":
 		var p struct {

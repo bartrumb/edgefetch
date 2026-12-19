@@ -50,16 +50,25 @@ type VaultSecretPayload struct {
 	OAuth        *VaultSecretOAuth `json:"oauth,omitempty"`
 }
 
+// Object is the payload as it is sealed.
+func (p VaultSecretPayload) Object() OrderedObject {
+	var out OrderedObject
+	if raw, err := MarshalUnescapedJSON(p); err == nil {
+		_ = json.Unmarshal(raw, &out)
+	}
+	return out
+}
+
 // SealVaultParams configures SealVaultCredentials / PrepareSealVaultEnvelope.
 type SealVaultParams struct {
-	VaultMasterKey string
-	UserID         string
-	RemoteOrigin   string
-	ID             *string
-	ServerID       *string
-	Slug           *string
-	AuthType       *string
-	Payload        OrderedObject
+	VaultMasterKey string        `json:"vaultMasterKey"`
+	UserID         string        `json:"userId"`
+	RemoteOrigin   string        `json:"remoteOrigin"`
+	ID             *string       `json:"id"`
+	ServerID       *string       `json:"serverId"`
+	Slug           *string       `json:"slug"`
+	AuthType       *string       `json:"authType"`
+	Payload        OrderedObject `json:"payload"`
 }
 
 // SealVaultResult is the outcome of SealVaultCredentials.
@@ -88,16 +97,16 @@ type PreparedVaultSeal struct {
 
 // UnsealVaultParams configures UnsealVaultCredentials / PrepareUnsealVaultEnvelope.
 type UnsealVaultParams struct {
-	VaultMasterKey string
-	UserID         string
-	RemoteOrigin   string
-	RemoteURL      string
-	ID             *string
-	ServerID       *string
-	Slug           *string
-	AuthType       *string
-	SecretVersion  *int
-	Ciphertext     string
+	VaultMasterKey string  `json:"vaultMasterKey"`
+	UserID         string  `json:"userId"`
+	RemoteOrigin   string  `json:"remoteOrigin"`
+	RemoteURL      string  `json:"remoteUrl"`
+	ID             *string `json:"id"`
+	ServerID       *string `json:"serverId"`
+	Slug           *string `json:"slug"`
+	AuthType       *string `json:"authType"`
+	SecretVersion  *int    `json:"secretVersion"`
+	Ciphertext     string  `json:"ciphertext"`
 }
 
 // UnsealVaultResult is the outcome of UnsealVaultCredentials.
@@ -107,6 +116,7 @@ type UnsealVaultResult struct {
 	ResealedCiphertext    string        `json:"resealedCiphertext,omitempty"`
 	ResealedSecretVersion *int          `json:"resealedSecretVersion,omitempty"`
 	NeedsReseal           bool          `json:"needsReseal,omitempty"`
+	Status                int           `json:"status,omitempty"`
 	Error                 string        `json:"error,omitempty"`
 	Message               string        `json:"message,omitempty"`
 }
@@ -130,6 +140,7 @@ type PreparedVaultUnseal struct {
 	IVBytes   []byte               `json:"-"`
 	CTBytes   []byte               `json:"-"`
 	Attempts  []VaultUnsealAttempt `json:"attempts,omitempty"`
+	Status    int                  `json:"status,omitempty"`
 	Error     string               `json:"error,omitempty"`
 	Message   string               `json:"message,omitempty"`
 }
@@ -252,7 +263,7 @@ func PrepareSealVaultEnvelope(params SealVaultParams) PreparedVaultSeal {
 			OK:      false,
 			Status:  400,
 			Error:   "invalid_slug",
-			Message: `Connector slug must be 1..48 lowercase [a-z0-9_-] characters and must not contain "__".`,
+			Message: invalidSlugMessage,
 		}
 	}
 	rowAuthType := ""
@@ -318,9 +329,14 @@ func isValidCredentialPayloadKind(kind string) bool {
 func vaultDecryptFail(msg string) UnsealVaultResult {
 	return UnsealVaultResult{
 		OK:      false,
+		Status:  500,
 		Error:   "vault_decryption_failed",
 		Message: msg,
 	}
+}
+
+func refuseUnseal(message string) PreparedVaultUnseal {
+	return PreparedVaultUnseal{Status: 500, Error: "vault_decryption_failed", Message: message}
 }
 
 // PrepareUnsealVaultEnvelope validates envelope headers, downgrade rules, and builds ordered AEAD attempts.
@@ -329,6 +345,7 @@ func PrepareUnsealVaultEnvelope(params UnsealVaultParams) PreparedVaultUnseal {
 	if !ok {
 		return PreparedVaultUnseal{
 			OK:      false,
+			Status:  503,
 			Error:   "vault_master_key_unconfigured",
 			Message: keyMsg,
 		}
@@ -336,18 +353,18 @@ func PrepareUnsealVaultEnvelope(params UnsealVaultParams) PreparedVaultUnseal {
 
 	ver, saltB64, ivB64, ctB64, hdrOk := parseEnvelopeHeader(params.Ciphertext)
 	if !hdrOk {
-		return PreparedVaultUnseal{OK: false, Error: "vault_decryption_failed", Message: "Malformed vault ciphertext envelope"}
+		return refuseUnseal("Malformed vault ciphertext envelope")
 	}
 	salt, sOk := decodeBase64URL(saltB64)
 	iv, iOk := decodeBase64URL(ivB64)
 	ct, cOk := decodeBase64URL(ctB64)
 	if !sOk || len(salt) != 16 || !iOk || len(iv) != 12 || !cOk || len(ct) < 17 {
-		return PreparedVaultUnseal{OK: false, Error: "vault_decryption_failed", Message: "Invalid vault IV or authentication tag length"}
+		return refuseUnseal("Invalid vault IV or authentication tag length")
 	}
 
 	canonicalOrigin := strings.ToLower(strings.TrimSpace(params.RemoteOrigin))
 	if params.RemoteOrigin != canonicalOrigin {
-		return PreparedVaultUnseal{OK: false, Error: "vault_decryption_failed", Message: "Non-canonical origin supplied to vault decryption"}
+		return refuseUnseal("Non-canonical origin supplied to vault decryption")
 	}
 
 	hasAnyRowParam := params.ID != nil || params.ServerID != nil || params.Slug != nil || params.AuthType != nil
@@ -363,17 +380,17 @@ func PrepareUnsealVaultEnvelope(params UnsealVaultParams) PreparedVaultUnseal {
 	hasFullRowBinding := rowID != "" && rowSlug != "" && rowAuthType != ""
 
 	if params.SecretVersion != nil && *params.SecretVersion > 2 {
-		return PreparedVaultUnseal{OK: false, Error: "vault_decryption_failed", Message: fmt.Sprintf("Unsupported vault secret_version %d", *params.SecretVersion)}
+		return refuseUnseal(fmt.Sprintf("Unsupported vault secret_version %d", *params.SecretVersion))
 	}
 	if params.SecretVersion != nil && *params.SecretVersion >= 2 {
 		if ver != "v2" {
-			return PreparedVaultUnseal{OK: false, Error: "vault_decryption_failed", Message: "Vault downgrade blocked: secret_version >= 2 requires a v2 ciphertext envelope"}
+			return refuseUnseal("Vault downgrade blocked: secret_version >= 2 requires a v2 ciphertext envelope")
 		}
 		if !hasFullRowBinding {
-			return PreparedVaultUnseal{OK: false, Error: "vault_decryption_failed", Message: "Vault v2 row-bound decryption requires id, slug, and authType"}
+			return refuseUnseal("Vault v2 row-bound decryption requires id, slug, and authType")
 		}
 	} else if hasAnyRowParam && !hasFullRowBinding {
-		return PreparedVaultUnseal{OK: false, Error: "vault_decryption_failed", Message: "Incomplete row binding attributes supplied to vault decryption"}
+		return refuseUnseal("Incomplete row binding attributes supplied to vault decryption")
 	}
 
 	var attempts []VaultUnsealAttempt

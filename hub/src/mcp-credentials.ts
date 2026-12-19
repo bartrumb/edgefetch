@@ -26,7 +26,7 @@ type Renewal = { ok: true; secret: VaultSecretPayload } | { ok: false; error: st
 const renewalFailed = (error: string): Renewal => ({ ok: false, error });
 
 /** Opens a server's credentials. Also moves them to the current encryption when they were stored with an older one. */
-async function unsealServerSecret(
+export async function unsealServerSecret(
   server: StoredMcpServerRow,
   store: CredentialStore,
 ): Promise<{ ok: true; secret: VaultSecretPayload } | RemoteMcpFailure> {
@@ -47,16 +47,10 @@ async function unsealServerSecret(
     secretVersion: server.secretVersion ?? 1,
     ciphertext: encryptedCredentials,
   });
-  if (!unsealed.ok) {
-    const status = unsealed.error === 'vault_master_key_unconfigured' ? 503 : 500;
-    return { ok: false, status, error: unsealed.error, message: unsealed.message };
-  }
-  if (unsealed.resealedCiphertext) {
-    const next = {
-      encryptedCredentials: unsealed.resealedCiphertext,
-      secretVersion: unsealed.resealedSecretVersion ?? 2,
-      updatedAt: store.now,
-    };
+  if (!unsealed.ok) return unsealed;
+  if (unsealed.resealed) {
+    const { ciphertext, secretVersion } = unsealed.resealed;
+    const next = { encryptedCredentials: ciphertext, secretVersion, updatedAt: store.now };
     const stored = await store.vaultStore.resealServerSecret({
       id,
       userId,

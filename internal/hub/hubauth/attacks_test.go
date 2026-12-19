@@ -192,6 +192,15 @@ func TestClosedAPIConnectorIsNotSaved(t *testing.T) {
 		if w.Code != http.StatusForbidden || len(mgr.st.McpServers) != 0 {
 			t.Errorf("%s: %d %s", body, w.Code, w.Body)
 		}
+		w = httptest.NewRecorder()
+		mgr.cfg.Callbacks.TestConnector = func(context.Context, Principal, string, *ConnectedMcpServer) (map[string]any, int) {
+			t.Error("the server was contacted")
+			return map[string]any{}, http.StatusOK
+		}
+		mgr.HandleAdminMcpTest(w, httptest.NewRequest(http.MethodPost, "/admin/api/mcp/test", strings.NewReader(body)), verifiedSession{Principal: Principal{UserID: "owner"}}, "https://hub.example.com", true)
+		if w.Code != http.StatusForbidden {
+			t.Errorf("test of %s: %d %s", body, w.Code, w.Body)
+		}
 	}
 }
 

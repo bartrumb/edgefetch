@@ -57,6 +57,8 @@ interface ServerAccess {
 
 export interface QueryMcpParams extends ServerAccess {
   input: QueryMcpCallInput;
+  /** The caller's scopes, when nothing has checked them for this query yet. */
+  scopes?: readonly string[];
   /** Where relative links in an answer start, when that is not the server's own origin. */
   baseUrlOverride?: string;
   timeoutMs?: number;
@@ -111,6 +113,7 @@ export async function executeFederatedMcpQuery(params: QueryMcpParams): Promise<
   const { query, reply } = callCoreWasm<{ query: Query; reply: QueryMcpCallOutput | null }>('mcp_query_open', {
     input,
     allowedTools: [...(params.allowedMcpTools ?? [])],
+    scopes: params.scopes,
   });
   if (reply) return reply;
   if (query.action === 'list_connected') return listConnected(params);
@@ -210,6 +213,7 @@ function callVirtualServer(q: ServerQuery, request: VirtualRequest): Promise<Que
         request,
         toolName: query.tool,
         access,
+        vaultStore: q.vaultStore,
         vaultMasterKey: q.vaultMasterKey,
         apiKeyVaultStore: q.apiKeyVaultStore,
         fetchFn: q.fetchFn,
@@ -328,11 +332,10 @@ export async function tryScrapeViaConnectedMcp(
     query?: string;
     preferMcp?: boolean;
     allowedServerIds?: ReadonlySet<string>;
-    requireExplicitReadOnlyHint?: boolean;
   },
 ): Promise<{ status: number; via: string; body: McpPage } | null> {
   if (!mayCallServers()) return null;
-  const { targetUrl, query, preferMcp, allowedServerIds, requireExplicitReadOnlyHint, ...access } = params;
+  const { targetUrl, query, preferMcp, allowedServerIds, ...access } = params;
   const callable = params.accessPolicy
     ? await listCallableServersForCaller(params.userId, policyOptions(params, params.accessPolicy))
     : { rows: await params.vaultStore.listServers(params.userId), refBySlug: null };
@@ -346,7 +349,6 @@ export async function tryScrapeViaConnectedMcp(
     hasAllowedServerIds: Boolean(allowedServerIds),
     allowedServerIds: [...(allowedServerIds ?? [])],
     allowedTools: [...(params.allowedMcpTools ?? [])],
-    requireExplicitReadOnlyHint: requireExplicitReadOnlyHint !== false,
     selfHost: params.selfHost ?? '',
   });
   if (!plan.matched) return null;

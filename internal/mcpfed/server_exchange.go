@@ -28,14 +28,9 @@ func ServerAddress(base, address, origin, selfHost string) string {
 	return check.Normalized
 }
 
-// SSEEndpoint finds the address in the `endpoint` event that opens a legacy MCP stream. The last event counts only once
-// the stream has ended.
-func SSEEndpoint(stream string, hasEnded bool) (address string, found bool) {
-	events := strings.Split(strings.ReplaceAll(stream, "\r\n", "\n"), "\n\n")
-	if !hasEnded {
-		events = events[:len(events)-1]
-	}
-	for _, event := range events {
+// SSEEndpoint finds the address in the `endpoint` event that opens a legacy MCP stream.
+func SSEEndpoint(events string) (address string, found bool) {
+	for event := range strings.SplitSeq(strings.ReplaceAll(events, "\r\n", "\n"), "\n\n") {
 		name, data := "", []string{}
 		for line := range strings.SplitSeq(event, "\n") {
 			if value, ok := strings.CutPrefix(line, "event:"); ok {

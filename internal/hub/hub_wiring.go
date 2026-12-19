@@ -432,15 +432,10 @@ func (s *Server) currentRobotsBypassView() mcpfed.RobotsBypassView {
 
 func (s *Server) updateAdminRobotsBypassHosts(rawHosts []string, actor string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error) {
 	actorID := firstNonEmpty(actor, "owner")
-	cleanHosts, rErr := mcpfed.ValidateAdminRobotsBypassHosts(rawHosts, false)
+	rec, rErr := mcpfed.NewRobotsBypassRecord(rawHosts, actorID, time.Now().UnixMilli())
 	if rErr != nil {
 		s.recordEvents(hubevent.RobotsBypassRejected(actorID, rErr.Error))
 		return mcpfed.RobotsBypassView{}, rErr, nil
-	}
-	rec := mcpfed.StoredRobotsBypassRecord{
-		Hosts:     cleanHosts,
-		UpdatedAt: time.Now().UnixMilli(),
-		UpdatedBy: actorID,
 	}
 	if s.store != nil {
 		rawJSON, err := json.Marshal(rec)

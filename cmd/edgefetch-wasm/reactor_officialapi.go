@@ -109,16 +109,6 @@ func handleOfficialAPIRPC(op string, payload json.RawMessage) (any, bool, error)
 			"userId":   extract.NormalizeAPIKeyUserID(p.UserID),
 			"provider": extract.NormalizeProviderID(p.Provider),
 		}, true, nil
-
-	case "api_key_check": // a key as it is stored, and the hint that stands for it on screen
-		var p struct {
-			APIKey string `json:"apiKey"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		key := extract.CleanAPIKey(p.APIKey)
-		return map[string]any{"apiKey": key, "hint": extract.MakeAPIKeyHint(key)}, true, nil
 	}
 	return nil, false, nil
 }

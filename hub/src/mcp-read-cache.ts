@@ -2,11 +2,12 @@
 import { sha256Hex } from './bytes';
 import type { QueryMcpCallOutput } from './mcp-sanitize';
 import type { McpVaultStore } from './mcp-vault';
+import { SizeCappedCache } from './size-capped-cache';
 
 const MAX_ENTRIES = 256;
 const TTL_MS = 60_000;
 
-type CallCache = Map<string, { expiresAt: number; output: QueryMcpCallOutput }>;
+type CallCache = SizeCappedCache<{ expiresAt: number; output: QueryMcpCallOutput }>;
 
 let cachesByStore = new WeakMap<object, CallCache>();
 
@@ -30,18 +31,13 @@ export async function throughMcpReadCache(
   const key = await sha256Hex(req.key);
   const scope = req.vaultStore.cacheScope ?? req.vaultStore;
   let cache = cachesByStore.get(scope);
-  if (!cache) cachesByStore.set(scope, (cache = new Map()));
+  if (!cache) cachesByStore.set(scope, (cache = new SizeCappedCache(MAX_ENTRIES)));
 
   const hit = cache.get(key);
   if (hit && hit.expiresAt > req.now && !req.refresh) {
     return { status: hit.output.status, body: { ...hit.output.body, cached: true } };
   }
   const output = await run();
-  if (output.mayKeep) {
-    cache.delete(key);
-    const oldest = cache.keys().next();
-    if (cache.size >= MAX_ENTRIES && !oldest.done) cache.delete(oldest.value);
-    cache.set(key, { expiresAt: req.now + TTL_MS, output });
-  }
+  if (output.mayKeep) cache.set(key, { expiresAt: req.now + TTL_MS, output });
   return output;
 }

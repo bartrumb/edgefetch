@@ -748,16 +748,11 @@ func (m *Manager) HandleAdminRobotsBypass(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	cleanHosts, rErr := mcpfed.ValidateAdminRobotsBypassHosts(rawHosts, false)
+	rec, rErr := mcpfed.NewRobotsBypassRecord(rawHosts, actor, m.cfg.Now().UnixMilli())
 	if rErr != nil {
 		finish(rErr.Status, rErr.Error)
 		writeJSONResp(w, isHTTPS, rErr.Status, map[string]any{"ok": false, "error": rErr.Error, "message": rErr.Message})
 		return
-	}
-	rec := mcpfed.StoredRobotsBypassRecord{
-		Hosts:     cleanHosts,
-		UpdatedAt: m.cfg.Now().UnixMilli(),
-		UpdatedBy: actor,
 	}
 	m.mu.Lock()
 	m.st.RobotsBypass = &rec

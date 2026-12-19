@@ -30,7 +30,6 @@ export async function scrapePage(c: ScrapeContext, payload: Json, userId: string
     (await tryScrapeViaConnectedMcp({
       ...opened.server,
       userId,
-      requireExplicitReadOnlyHint: true,
       vaultStore: c.vaultStore,
       ...c.federationPolicyOpts?.(),
       vaultMasterKey: c.env.VAULT_MASTER_KEY,

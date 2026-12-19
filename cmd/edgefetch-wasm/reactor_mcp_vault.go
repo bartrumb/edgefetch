@@ -26,91 +26,67 @@ func mcpVaultValidateMasterKey(payload json.RawMessage) (any, error) {
 }
 
 func mcpVaultPrepareSeal(payload json.RawMessage) (any, error) {
-	var p struct {
-		VaultMasterKey string               `json:"vaultMasterKey"`
-		UserID         string               `json:"userId"`
-		RemoteOrigin   string               `json:"remoteOrigin"`
-		ID             *string              `json:"id"`
-		ServerID       *string              `json:"serverId"`
-		Slug           *string              `json:"slug"`
-		AuthType       *string              `json:"authType"`
-		Payload        mcpfed.OrderedObject `json:"payload"`
-	}
+	var p mcpfed.SealVaultParams
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
-	return mcpfed.PrepareSealVaultEnvelope(mcpfed.SealVaultParams{
-		VaultMasterKey: p.VaultMasterKey,
-		UserID:         p.UserID,
-		RemoteOrigin:   p.RemoteOrigin,
-		ID:             p.ID,
-		ServerID:       p.ServerID,
-		Slug:           p.Slug,
-		AuthType:       p.AuthType,
-		Payload:        p.Payload,
-	}), nil
+	return mcpfed.PrepareSealVaultEnvelope(p), nil
 }
 
 func mcpVaultPrepareUnseal(payload json.RawMessage) (any, error) {
-	var p struct {
-		VaultMasterKey string  `json:"vaultMasterKey"`
-		UserID         string  `json:"userId"`
-		RemoteOrigin   string  `json:"remoteOrigin"`
-		RemoteURL      string  `json:"remoteUrl"`
-		ID             *string `json:"id"`
-		ServerID       *string `json:"serverId"`
-		Slug           *string `json:"slug"`
-		AuthType       *string `json:"authType"`
-		SecretVersion  *int    `json:"secretVersion"`
-		Ciphertext     string  `json:"ciphertext"`
-	}
+	var p mcpfed.UnsealVaultParams
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
-	return mcpfed.PrepareUnsealVaultEnvelope(mcpfed.UnsealVaultParams{
-		VaultMasterKey: p.VaultMasterKey,
-		UserID:         p.UserID,
-		RemoteOrigin:   p.RemoteOrigin,
-		RemoteURL:      p.RemoteURL,
-		ID:             p.ID,
-		ServerID:       p.ServerID,
-		Slug:           p.Slug,
-		AuthType:       p.AuthType,
-		SecretVersion:  p.SecretVersion,
-		Ciphertext:     p.Ciphertext,
-	}), nil
+	return mcpfed.PrepareUnsealVaultEnvelope(p), nil
 }
 
 func mcpVaultVerifyUnseal(payload json.RawMessage) (any, error) {
 	var p struct {
-		VaultMasterKey      string  `json:"vaultMasterKey"`
-		UserID              string  `json:"userId"`
-		RemoteOrigin        string  `json:"remoteOrigin"`
-		RemoteURL           string  `json:"remoteUrl"`
-		ID                  *string `json:"id"`
-		ServerID            *string `json:"serverId"`
-		Slug                *string `json:"slug"`
-		AuthType            *string `json:"authType"`
-		SecretVersion       *int    `json:"secretVersion"`
-		Ciphertext          string  `json:"ciphertext"`
-		Plaintext           string  `json:"plaintext"`
-		AttemptShouldReseal bool    `json:"attemptShouldReseal"`
+		mcpfed.UnsealVaultParams
+		Plaintext    string `json:"plaintext"`
+		ShouldReseal bool   `json:"shouldReseal"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
-	return mcpfed.VerifyUnsealedVaultPlaintext(mcpfed.UnsealVaultParams{
-		VaultMasterKey: p.VaultMasterKey,
-		UserID:         p.UserID,
-		RemoteOrigin:   p.RemoteOrigin,
-		RemoteURL:      p.RemoteURL,
-		ID:             p.ID,
-		ServerID:       p.ServerID,
-		Slug:           p.Slug,
-		AuthType:       p.AuthType,
-		SecretVersion:  p.SecretVersion,
-		Ciphertext:     p.Ciphertext,
-	}, []byte(p.Plaintext), p.AttemptShouldReseal), nil
+	return mcpfed.VerifyUnsealedVaultPlaintext(p.UnsealVaultParams, []byte(p.Plaintext), p.ShouldReseal), nil
+}
+
+// handleAPIKeyVaultRPC serves the keys for official APIs that users store in the hub.
+func handleAPIKeyVaultRPC(op string, payload json.RawMessage) (any, bool, error) {
+	var p struct {
+		VaultMasterKey string                  `json:"vaultMasterKey"`
+		UserID         string                  `json:"userId"`
+		Provider       string                  `json:"provider"`
+		APIKey         string                  `json:"apiKey"`
+		Row            *mcpfed.SealedAPIKeyRow `json:"row"`
+		Plaintext      *string                 `json:"plaintext"`
+	}
+	switch op {
+	case "api_key_seal", "api_key_open", "api_key_opened":
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+	}
+	var out any
+	var refusal *mcpfed.VaultRefusal
+	switch op {
+	case "api_key_seal":
+		out, refusal = mcpfed.SealAPIKey(p.VaultMasterKey, p.UserID, p.Provider, p.APIKey)
+	case "api_key_open":
+		out, refusal = mcpfed.OpenAPIKey(p.VaultMasterKey, p.UserID, p.Provider, p.Row)
+	case "api_key_opened":
+		var key string
+		key, refusal = mcpfed.ReadOpenedAPIKey(p.UserID, p.Provider, p.Plaintext)
+		out = map[string]any{"ok": true, "apiKey": key}
+	default:
+		return nil, false, nil
+	}
+	if refusal != nil {
+		return refusal, true, nil
+	}
+	return out, true, nil
 }
 
 func mcpVaultIsValidSlug(payload json.RawMessage) (any, error) {
@@ -121,16 +97,6 @@ func mcpVaultIsValidSlug(payload json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"ok": mcpfed.IsValidMCPConnectorSlug(p.Raw)}, nil
-}
-
-func mcpVaultNormalizeSlug(payload json.RawMessage) (any, error) {
-	var p struct {
-		RawName string `json:"rawName"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return map[string]any{"slug": mcpfed.NormalizeMCPConnectorSlug(p.RawName)}, nil
 }
 
 func mcpVaultResolveUserID(payload json.RawMessage) (any, error) {
@@ -152,37 +118,6 @@ func mcpVaultPublicSummary(payload json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"summary": mcpfed.ToPublicMCPServerSummary(p.Row)}, nil
-}
-
-func mcpVaultSanitizeHeaders(payload json.RawMessage) (any, error) {
-	var p struct {
-		BearerToken *string         `json:"bearerToken"`
-		Headers     json.RawMessage `json:"headers"`
-		HasHeaders  bool            `json:"hasHeaders"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	hdrs, ok, errMsg := mcpfed.SanitizeSecretHeadersInput(p.BearerToken, p.Headers, p.HasHeaders)
-	if !ok {
-		return map[string]any{"ok": false, "error": errMsg}, nil
-	}
-	return map[string]any{"ok": true, "headers": hdrs}, nil
-}
-
-func mcpVaultMaskedAuthSummary(payload json.RawMessage) (any, error) {
-	var p struct {
-		Payload json.RawMessage `json:"payload"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	sec := decodeOptionalVaultSecret(p.Payload)
-	var val mcpfed.VaultSecretPayload
-	if sec != nil {
-		val = *sec
-	}
-	return map[string]any{"summary": mcpfed.BuildMaskedAuthSummary(val)}, nil
 }
 
 func mcpVaultFilterCachedTools(payload json.RawMessage) (any, error) {

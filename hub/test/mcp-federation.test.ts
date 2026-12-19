@@ -198,11 +198,11 @@ test('the official and Glama registries are merged, filtered and may fail one by
   assert.equal(cachedHit.count, 3);
 
   // Verify remoteOnly filter
+  resetMcpRegistryCacheForTests();
   const remOnly = await discoverMcps({
     query: 'workspace',
     remoteOnly: true,
     fetchFn: mockFetch,
-    bypassCache: true,
     glamaApiKey: 'test-glama-key',
   });
   assert.equal(remOnly.count, 2);
@@ -213,11 +213,11 @@ test('the official and Glama registries are merged, filtered and may fail one by
     if (String(input).includes('glama.ai')) return new Response('Service Unavailable', { status: 503 });
     return mockFetch(input, init);
   };
+  resetMcpRegistryCacheForTests();
   const partialRes = await discoverMcps({
     query: 'linear-partial',
     remoteOnly: true,
     fetchFn: glamaDownFetch,
-    bypassCache: true,
     glamaApiKey: 'test-glama-key',
   });
   assert.equal(partialRes.ok, true);
@@ -228,10 +228,10 @@ test('the official and Glama registries are merged, filtered and may fail one by
   assert.equal(partialRes.count, 1);
 
   // Verify 502 when BOTH upstreams fail
+  resetMcpRegistryCacheForTests();
   const bothDown = await discoverMcps({
     query: 'both-down',
     fetchFn: async () => new Response('Bad Gateway', { status: 502 }),
-    bypassCache: true,
     glamaApiKey: 'test-glama-key',
   });
   assert.equal(bothDown.ok, false);
@@ -1538,7 +1538,7 @@ test('vault rows sealed in Go and WebCrypto can be read by each other, and downg
   assert.equal(openedV2.ok, true);
   if (openedV2.ok) {
     assert.equal(openedV2.payload.headers?.Authorization, 'Bearer lin_v2_secret_token');
-    assert.equal(openedV2.resealedCiphertext, undefined);
+    assert.equal(openedV2.resealed, undefined);
   }
 
   // 2. Open pre-v2 (`v1` length-prefixed, `v2.7.0` unprefixed) & 2-field `v2` KAT rows -> auto-reseal to `v2.` + `secretVersion: 2`,
@@ -1573,8 +1573,8 @@ test('vault rows sealed in Go and WebCrypto can be read by each other, and downg
     assert.equal(migrated.ok, true, `${label}: pre-v2 row with secretVersion=1 MUST decrypt`);
     if (migrated.ok) {
       assert.equal(migrated.payload.headers?.Authorization, expectedToken);
-      assert.ok(migrated.resealedCiphertext?.startsWith('v2.'), `${label}: must auto-reseal to v2 envelope`);
-      assert.equal(migrated.resealedSecretVersion, 2);
+      assert.ok(migrated.resealed?.ciphertext.startsWith('v2.'), `${label}: must auto-reseal to v2 envelope`);
+      assert.equal(migrated.resealed?.secretVersion, 2);
     }
   }
 
@@ -1768,7 +1768,8 @@ test('Glama is skipped without GLAMA_API_KEY and a rejected key is reported clea
   };
 
   // No key: Glama is never called, the result is complete (not partial), with no outage warning or attribution.
-  const noKey = await discoverMcps({ query: 'remote', fetchFn, bypassCache: true });
+  resetMcpRegistryCacheForTests();
+  const noKey = await discoverMcps({ query: 'remote', fetchFn });
   assert.equal(noKey.ok, true);
   assert.equal(noKey.sourceStatus.glama, 'disabled');
   assert.equal(noKey.partial, false);
@@ -1778,12 +1779,14 @@ test('Glama is skipped without GLAMA_API_KEY and a rejected key is reported clea
   assert.equal(requested.includes('glama.ai'), false);
   assert.ok(requested.includes('registry.modelcontextprotocol.io'));
   for (const blank of ['', '   ']) {
-    const r = await discoverMcps({ query: 'remote', fetchFn, bypassCache: true, glamaApiKey: blank });
+    resetMcpRegistryCacheForTests();
+    const r = await discoverMcps({ query: 'remote', fetchFn, glamaApiKey: blank });
     assert.equal(r.sourceStatus.glama, 'disabled', 'a blank key counts as no key');
   }
 
   // A configured key that Glama rejects: partial result, and the warning names the key.
-  const rejected = await discoverMcps({ query: 'remote', fetchFn, bypassCache: true, glamaApiKey: 'bad-key' });
+  resetMcpRegistryCacheForTests();
+  const rejected = await discoverMcps({ query: 'remote', fetchFn, glamaApiKey: 'bad-key' });
   assert.equal(rejected.ok, true);
   assert.equal(rejected.sourceStatus.glama, 'error');
   assert.equal(rejected.partial, true);

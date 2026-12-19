@@ -20,7 +20,6 @@ import { getActiveRequestTracer, type RequestTracer, type TraceContext } from '.
 import type { RouteContext } from './routes/context';
 import { readBodyTextCapped } from './safe-input';
 import { scrapeInPlace } from './scrape';
-import { resolveUserCollectionId } from './search-index';
 import type { OptionalStorageBindings } from './storage';
 import { callCoreWasmRaw } from './wasm-bridge';
 import { executeSearchCall, type SearchBindings } from './web-search';
@@ -142,11 +141,6 @@ const addressOf = (c: CompatCall, id: string) => `${c.url.origin}${c.plan.addres
 async function crawl(c: CompatCall): Promise<Answer> {
   const { env, askNode, userId, waitUntil, payload } = c;
   const selfHost = c.url.hostname;
-  if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
-    const scoped = resolveUserCollectionId(payload.collectionId, userId, c.plan.private ? 'private' : 'public');
-    if (!scoped.ok) return { status: scoped.status, body: { error: scoped.error } };
-    payload.collectionId = scoped.scopedId;
-  }
   if (c.plan.private) payload.visibility = 'private';
   const created = await createCrawlJob({ payload, metaDb: env.META, selfHost, userId });
   if (!created.ok) return { status: created.status, body: { error: created.error, message: created.message } };

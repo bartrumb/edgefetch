@@ -43,7 +43,7 @@ func handleTenantRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return map[string]any{"privateOnly": tenant.ReadsPrivateOnly(caller.UserID, caller.Role, caller.Visibility)}, true, nil
-	case "tenant_user", "collection_resolve", "collection_key", "collection_name":
+	case "tenant_user", "collection_resolve", "collection_key":
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
@@ -56,8 +56,6 @@ func handleTenantRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"collection": collection, "refusal": refusal}, true, nil
 	case "collection_key": // the key of a collection this hub stored
 		return map[string]any{"key": tenant.CollectionKey(p.Key, p.UserID, p.Private)}, true, nil
-	case "collection_name": // and the name its user knows it by
-		return map[string]any{"name": tenant.CollectionName(p.Key, p.UserID)}, true, nil
 	}
 	return nil, false, nil
 }

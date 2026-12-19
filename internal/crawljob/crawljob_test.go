@@ -273,3 +273,53 @@ func TestJobsToDrop(t *testing.T) {
 	add("owner", maxKeptJobs, now-1000)
 	check("who has the most loses one", "owner-0")
 }
+
+func TestProgressAdd(t *testing.T) {
+	read := func(status int, reply string, pages int) Answer {
+		a := Answer{Status: status, Pages: pages}
+		if err := json.Unmarshal([]byte(reply), &a.Reply); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	start := Progress{Counts: Counts{Discovered: 1}}
+	one, problem, _ := start.Add(read(200, `{"ok":true,"total":7,"errors":[{"url":"https://example.com/b","status":500}],"trace":[{"url":"a"}]}`, 2))
+	if problem != "" || one.Done || one.Counts != (Counts{Discovered: 7, Fetched: 2, Failed: 1}) || len(one.Trace) != 1 {
+		t.Fatalf("after one step: %+v, %q", one, problem)
+	}
+	two, _, _ := one.Add(read(200, `{"ok":true,"done":true,"total":3}`, 1))
+	if !two.Done || two.Counts != (Counts{Discovered: 7, Fetched: 3, Failed: 1}) {
+		t.Errorf("after the last step: %+v", two)
+	}
+	one.Trace = make([]map[string]any, maxTraceSteps)
+	if long, _, _ := one.Add(read(200, `{"ok":true,"trace":[{"url":"b"}]}`, 1)); len(long.Trace) != maxTraceSteps {
+		t.Errorf("a trace of %d steps was kept", len(long.Trace))
+	}
+	for _, c := range []struct {
+		answer   Answer
+		problem  string
+		mayRetry bool
+	}{
+		{read(503, `{"error":"no_agent_connected"}`, 0), "no_agent_connected", true},
+		{read(429, `{"message":"Too many requests."}`, 0), "Too many requests.", true},
+		{read(400, `{"error":"invalid_url","message":"Bad address."}`, 0), "Bad address.", false},
+		{read(200, `{}`, 0), "HTTP 200", false},
+	} {
+		after, problem, mayRetry := two.Add(c.answer)
+		if problem != c.problem || mayRetry != c.mayRetry || after.Counts != two.Counts {
+			t.Errorf("Add(%+v) = %+v, %q, %v", c.answer, after, problem, mayRetry)
+		}
+	}
+}
+
+func TestEndEvent(t *testing.T) {
+	counts := Counts{Discovered: 3, Fetched: 2, Failed: 1}
+	event, data := EndEvent("https://example.com/", "private:owner:notes", "owner", counts, "")
+	if event != Completed || data["collectionId"] != "notes" || data["fetchedCount"] != 2 {
+		t.Errorf("a finished crawl: %s %v", event, data)
+	}
+	event, data = EndEvent("https://example.com/", "notes", "owner", counts, "The crawl was stopped.")
+	if event != Failed || data["error"] != "The crawl was stopped." || data["collectionId"] != nil {
+		t.Errorf("a failed crawl: %s %v", event, data)
+	}
+}

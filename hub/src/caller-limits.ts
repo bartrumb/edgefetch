@@ -1,4 +1,6 @@
 /** How much one user may have running at once, per Worker instance. */
+import { getActiveCallerAuthContext } from './oauth';
+
 export interface UserLimit {
   max: number;
   message: string;
@@ -60,6 +62,12 @@ export async function inPlaces<T>(release: (() => void) | null, refusal: string,
   } finally {
     release();
   }
+}
+
+/** Whether a job counts against the limits for members. */
+export function isMember(userId: string): boolean {
+  const role = getActiveCallerAuthContext()?.role;
+  return role === 'member' || (userId !== 'owner' && role !== 'owner');
 }
 
 const memberJobRateWindows = new Map<string, { count: number; resetAt: number }>();

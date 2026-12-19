@@ -11,7 +11,7 @@ import { base64ToBytes, bytesToHex, sha256Hex } from './bytes';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { isPage } from './node-page';
-import { D1FtsSearchIndex, isCollectionKey } from './search-index';
+import { D1FtsSearchIndex, isCollectionKey, type SearchIndexOptions } from './search-index';
 import { deriveMarkdownDocument } from './stored-pages';
 import {
   MAX_ARTIFACT_CONTENT_BYTES,
@@ -332,7 +332,7 @@ export async function trackManifestChunkInMetaD1(
   if (stmts.length === 0) return { tracked: 0, rowsWritten: 0 };
   const batchRes = await metaDb.batch(stmts);
   const rowsWritten = batchRes.reduce((sum, r) => sum + (r.meta?.rows_written ?? 0), 0);
-  return { tracked: items.length, rowsWritten };
+  return { tracked: rows.filter(Boolean).length, rowsWritten };
 }
 
 interface StoredBody {
@@ -379,10 +379,8 @@ export type ArtifactVerificationResult =
 export interface IngestPipelineOptions {
   maxContentBytes?: number;
   now?: number;
-  searchWarnBytes?: number;
-  searchMaxBytes?: number;
-  searchInitialSizeBytes?: number;
-  onSearchCapacityWarning?: (sizeBytes: number) => Promise<void> | void;
+  /** The size limits of the search index. */
+  search?: SearchIndexOptions;
   onArtifactRejected?: (info: {
     jobId: string;
     siteId?: string;
@@ -507,38 +505,7 @@ export async function verifyStoredArtifact(params: {
     return { status: 'expired', blobSha256, error: 'artifact_expired' };
   }
 
-  const DigestStreamCtor = (
-    crypto as unknown as {
-      DigestStream?: new (algo: string) => WritableStream<Uint8Array> & { readonly digest: Promise<ArrayBuffer> };
-    }
-  ).DigestStream;
-  let fallbackChunks: Uint8Array[] | null = null;
-  let resolveFallbackDigest: ((buf: ArrayBuffer) => void) | null = null;
-  const digestStream: WritableStream<Uint8Array> & { readonly digest: Promise<ArrayBuffer> } = DigestStreamCtor
-    ? new DigestStreamCtor('SHA-256')
-    : (() => {
-        fallbackChunks = [];
-        const digest = new Promise<ArrayBuffer>((res) => {
-          resolveFallbackDigest = res;
-        });
-        const ws = new WritableStream<Uint8Array>({
-          write(chunk) {
-            fallbackChunks!.push(new Uint8Array(chunk));
-          },
-          async close() {
-            const total = fallbackChunks!.reduce((acc, c) => acc + c.byteLength, 0);
-            const joined = new Uint8Array(total);
-            let off = 0;
-            for (const c of fallbackChunks!) {
-              joined.set(c, off);
-              off += c.byteLength;
-            }
-            fallbackChunks = null;
-            resolveFallbackDigest!(await crypto.subtle.digest('SHA-256', joined));
-          },
-        });
-        return Object.assign(ws, { digest });
-      })();
+  const digestStream = new (crypto as unknown as { DigestStream: typeof DigestStream }).DigestStream('SHA-256');
   const digestWriter = digestStream.getWriter();
   const decompressed = obj.body.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
   const reader = decompressed.getReader();
@@ -627,6 +594,9 @@ export async function verifyStoredArtifact(params: {
   };
 }
 
+const NOTHING_DONE = { verifiedCount: 0, rejectedCount: 0, expiredCount: 0, derivedCount: 0, indexedCount: 0, capacityStoppedCount: 0 };
+type IngestCounts = typeof NOTHING_DONE;
+
 /**
  * Executes the full deterministic ingest pipeline (`load-manifest` -> `track-<n>` chunks -> `verify-<blobSha>`),
  * runnable both inside `IngestWorkflow.run()` (wrapping each phase in `step.do`) and directly in local `workerd` tests!
@@ -636,30 +606,10 @@ export async function executeIngestPipeline(
   params: IngestWorkflowParams,
   runStep: <T>(name: string, fn: () => Promise<T>) => Promise<T> = (_n, fn) => fn(),
   options: IngestPipelineOptions = {},
-): Promise<{
-  jobId: string;
-  totalItems: number;
-  chunks: number;
-  verifiedCount: number;
-  rejectedCount: number;
-  expiredCount: number;
-  derivedCount: number;
-  indexedCount: number;
-  capacityStoppedCount: number;
-}> {
-  if (!env.ARTIFACTS || !env.META) {
-    return {
-      jobId: params.jobId,
-      totalItems: 0,
-      chunks: 0,
-      verifiedCount: 0,
-      rejectedCount: 0,
-      expiredCount: 0,
-      derivedCount: 0,
-      indexedCount: 0,
-      capacityStoppedCount: 0,
-    };
-  }
+): Promise<{ jobId: string; totalItems: number; chunks: number } & IngestCounts> {
+  const { jobId } = params;
+  const totals = { ...NOTHING_DONE };
+  if (!env.ARTIFACTS || !env.META) return { jobId, totalItems: 0, chunks: 0, ...totals };
 
   const summary = await runStep('load-manifest', async () => {
     const manifest = await loadManifestFromR2(env.ARTIFACTS!, params.manifestKey);
@@ -694,12 +644,6 @@ export async function executeIngestPipeline(
     }
   }
 
-  let verifiedCount = 0;
-  let rejectedCount = 0;
-  let expiredCount = 0;
-  let derivedCount = 0;
-  let indexedCount = 0;
-  let capacityStoppedCount = 0;
   const activeCollection = summary.collectionId && isCollectionKey(summary.collectionId) ? summary.collectionId : undefined;
   const shouldIndexSearch = Boolean(env.SEARCH && activeCollection);
 
@@ -719,22 +663,12 @@ export async function executeIngestPipeline(
     const artifactBatch = summary.storedArtifacts.slice(b, b + INGEST_ARTIFACT_STEP_BATCH);
     const batchIdx = Math.floor(b / INGEST_ARTIFACT_STEP_BATCH);
     const batchOut = await runStep(`process-artifacts-${batchIdx}`, async () => {
-      let bVerified = 0;
-      let bRejected = 0;
-      let bExpired = 0;
-      let bDerived = 0;
-      let bIndexed = 0;
-      let bCapStopped = 0;
+      const done = { ...NOTHING_DONE };
       const derivedShas: string[] = [];
       const rejectedItems: Array<{ blobSha256: string; claimedContentSha256: string; reason: ArtifactRejectionReason }> = [];
       const searchIndex =
         shouldIndexSearch && !stopIndexingForCapacity
-          ? new D1FtsSearchIndex(env.SEARCH!, {
-              ...(options.searchWarnBytes !== undefined ? { warnBytes: options.searchWarnBytes } : {}),
-              ...(options.searchMaxBytes !== undefined ? { maxBytes: options.searchMaxBytes } : {}),
-              ...(options.searchInitialSizeBytes !== undefined ? { initialSizeBytes: options.searchInitialSizeBytes } : {}),
-              ...(options.onSearchCapacityWarning ? { onCapacityWarning: options.onSearchCapacityWarning } : {}),
-            })
+          ? new D1FtsSearchIndex(env.SEARCH!, options.search)
           : null;
 
       for (const art of artifactBatch) {
@@ -750,10 +684,10 @@ export async function executeIngestPipeline(
         });
 
         if (verifyRes.status === 'verified') {
-          bVerified++;
+          done.verifiedCount++;
           if (!seenDerivedShas.has(verifyRes.contentSha256)) {
             const pagesForSha = pagesByContentSha.get(verifyRes.contentSha256) ?? [];
-            const needMdForSearch = Boolean(searchIndex && pagesForSha.length > 0 && bCapStopped === 0);
+            const needMdForSearch = Boolean(searchIndex && pagesForSha.length > 0 && done.capacityStoppedCount === 0);
             const deriveRes = await deriveMarkdownDocument({
               bucket: env.ARTIFACTS!,
               metaDb: env.META!,
@@ -767,7 +701,7 @@ export async function executeIngestPipeline(
               ...(options.now !== undefined ? { now: options.now } : {}),
             });
             if (deriveRes.status === 'derived' || deriveRes.status === 'cached') {
-              bDerived++;
+              done.derivedCount++;
               seenDerivedShas.add(verifyRes.contentSha256);
               derivedShas.push(verifyRes.contentSha256);
               if (needMdForSearch && searchIndex) {
@@ -784,9 +718,9 @@ export async function executeIngestPipeline(
                       fetchedAt: pg.fetchedAt,
                     });
                     if (idxRes.status === 'indexed') {
-                      bIndexed++;
+                      done.indexedCount++;
                     } else if (idxRes.status === 'capacity_reached') {
-                      bCapStopped++;
+                      done.capacityStoppedCount++;
                       break;
                     }
                   }
@@ -795,45 +729,29 @@ export async function executeIngestPipeline(
             }
           }
         } else if (verifyRes.status === 'rejected') {
-          bRejected++;
+          done.rejectedCount++;
           rejectedItems.push({
             blobSha256: art.blobSha256,
             claimedContentSha256: art.contentSha256,
             reason: verifyRes.reason,
           });
         } else {
-          bExpired++;
+          done.expiredCount++;
         }
       }
 
-      return {
-        bVerified,
-        bRejected,
-        bExpired,
-        bDerived,
-        bIndexed,
-        bCapStopped,
-        derivedShas,
-        rejectedItems,
-      };
+      return { ...done, derivedShas, rejectedItems };
     });
 
     for (const s of batchOut.derivedShas) {
       seenDerivedShas.add(s);
     }
-    verifiedCount += batchOut.bVerified;
-    rejectedCount += batchOut.bRejected;
-    expiredCount += batchOut.bExpired;
-    derivedCount += batchOut.bDerived;
-    indexedCount += batchOut.bIndexed;
-    capacityStoppedCount += batchOut.bCapStopped;
-    if (batchOut.bCapStopped > 0) {
-      stopIndexingForCapacity = true;
-    }
+    for (const name of Object.keys(totals) as Array<keyof IngestCounts>) totals[name] += batchOut[name];
+    if (batchOut.capacityStoppedCount > 0) stopIndexingForCapacity = true;
     if (options.onArtifactRejected && batchOut.rejectedItems.length > 0) {
       for (const rj of batchOut.rejectedItems) {
         await options.onArtifactRejected({
-          jobId: params.jobId,
+          jobId,
           ...(params.siteId ? { siteId: params.siteId } : {}),
           blobSha256: rj.blobSha256,
           claimedContentSha256: rj.claimedContentSha256,
@@ -843,17 +761,7 @@ export async function executeIngestPipeline(
     }
   }
 
-  return {
-    jobId: params.jobId,
-    totalItems: summary.totalItems,
-    chunks: summary.chunks,
-    verifiedCount,
-    rejectedCount,
-    expiredCount,
-    derivedCount,
-    indexedCount,
-    capacityStoppedCount,
-  };
+  return { jobId, totalItems: summary.totalItems, chunks: summary.chunks, ...totals };
 }
 
 /** Deletes `fetches` history older than `retentionMs` (default 90 days) in bounded batches of `limit`. */

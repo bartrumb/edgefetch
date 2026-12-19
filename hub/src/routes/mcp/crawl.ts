@@ -1,5 +1,4 @@
 /** The MCP `crawl` tool: start, poll or cancel. */
-import { isPrivateRequestPayload } from '../../caller-input';
 import {
   cancelCrawlJob,
   createCrawlJob,
@@ -10,7 +9,6 @@ import {
 } from '../../crawl-job';
 import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
-import { resolveUserCollectionId } from '../../search-index';
 import { sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';
 
@@ -44,37 +42,16 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
       });
       return st.ok ? { status: 200, body: st.crawl } : { status: st.status, body: { ok: false, error: st.error } };
     }
-    const crawlArgs: Record<string, unknown> = { ...args };
-    const isPrivateCrawlReq = isPrivateRequestPayload(crawlArgs, effectiveUserId);
-    let displayCollectionId: string | undefined;
-    if (typeof crawlArgs.collectionId === 'string' && crawlArgs.collectionId.trim()) {
-      const resolvedColl = resolveUserCollectionId(
-        crawlArgs.collectionId,
-        effectiveUserId,
-        isPrivateCrawlReq ? 'private' : 'public',
-      );
-      if (!resolvedColl.ok) {
-        return { status: resolvedColl.status, body: { ok: false, error: resolvedColl.error, message: resolvedColl.message } };
-      }
-      crawlArgs.collectionId = resolvedColl.scopedId;
-      displayCollectionId = resolvedColl.displayId;
-    }
-    if (isPrivateCrawlReq && crawlArgs.visibility !== 'private') {
-      crawlArgs.visibility = 'private';
-    }
     const created = await createCrawlJob({
-      payload: crawlArgs,
+      payload: args,
       metaDb: env.META,
       selfHost: url.hostname,
       userId: effectiveUserId,
-      robotsBypassAllowlist: await resolveEffectiveBypassAllowlist(),
+      robotsBypassHosts: resolveEffectiveBypassAllowlist,
     });
     if (!created.ok) {
       return { status: created.status, body: { ok: false, error: created.error, message: created.message } };
     }
-    const resolvedCollectionId = displayCollectionId ?? created.options.collectionId;
-    const pollHint = 'Call crawl with { crawlId } to poll progress';
-
     await startCrawl({
       crawl: created,
       userId: effectiveUserId,
@@ -85,7 +62,7 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
     });
     // Small crawls (the tool's documented contract): wait for the pages instead of returning a crawlId,
     // unless the caller asked for `async: true`. Past the wait, fall through to the usual queued response.
-    if (crawlArgs.async !== true && created.options.limit <= SMALL_CRAWL_SYNC_LIMIT) {
+    if (args.async !== true && created.options.limit <= SMALL_CRAWL_SYNC_LIMIT) {
       const done = await waitForSmallCrawl({
         crawlId: created.crawlId,
         metaDb: env.META,
@@ -100,11 +77,11 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
       status: 202,
       body: {
         ok: true,
-        ...(isPrivateCrawlReq ? { visibility: 'private' as const } : {}),
+        ...(created.options.visibility === 'private' ? { visibility: 'private' as const } : {}),
         crawlId: created.crawlId,
         status: 'queued',
-        collectionId: resolvedCollectionId,
-        pollHint,
+        collectionId: created.collection,
+        pollHint: 'Call crawl with { crawlId } to poll progress',
       },
     };
   };

@@ -7,7 +7,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { NonRetryableError } from 'cloudflare:workflows';
 import type { HubEventInput } from './activity-log';
 import { configureAdapterDiagnostics } from './adapter-diagnostics';
-import { checkMemberJobRateQuota } from './caller-limits';
+import { checkMemberJobRateQuota, isMember } from './caller-limits';
 import { ensureTable } from './d1-schema';
 import { hubShardNames } from './hub-shards';
 import { indexPage } from './node-page';
@@ -16,7 +16,7 @@ import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
 import { normalizeAddress } from './public-url';
 import { bypassedHosts, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
-import { collectionKey, collectionName } from './search-index';
+import { collectionKey } from './search-index';
 import {
   type ArtifactVisibility,
   type OptionalStorageBindings,
@@ -85,16 +85,16 @@ export async function createCrawlJob(params: {
   metaDb?: D1Database;
   selfHost?: string;
   userId?: string;
-  robotsBypassAllowlist?: ReadonlyArray<string>;
+  /** The sites whose robots.txt the owner lets callers ignore. */
+  robotsBypassHosts?: () => Promise<string[]>;
   now?: number;
 }): Promise<
-  | { ok: true; crawlId: string; rootUrl: string; options: CrawlJobOptions }
+  | { ok: true; crawlId: string; rootUrl: string; options: CrawlJobOptions; collection: string }
   | { ok: false; status: number; error: string; message: string }
 > {
-  const { payload, metaDb, selfHost, robotsBypassAllowlist, now = Date.now() } = params;
-  const activeAuth = getActiveCallerAuthContext();
-  const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
-  const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
+  const { payload, metaDb, selfHost, robotsBypassHosts, now = Date.now() } = params;
+  const effectiveUserId = sanitizeStorageUserId(params.userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
+  const isMemberCaller = isMember(effectiveUserId);
   const crawlId = `crw_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
   if (metaDb) await crawlsTable(metaDb);
   const limits = isMemberCaller && metaDb ? await memberLoad(metaDb, effectiveUserId, now) : {};
@@ -105,15 +105,17 @@ export async function createCrawlJob(params: {
     url: normalizeAddress(payload.url),
     ...(webhook && typeof webhook === 'object' ? { webhook: { ...webhook, url: normalizeAddress(webhook.url) } } : {}),
   };
-  const { refusal, rootUrl, options, stored } = callCoreWasm<{ refusal?: Refusal; rootUrl: string; options: CrawlJobOptions; stored: unknown }>(
-    'crawl_request',
-    { payload: asked, selfHost, userId: effectiveUserId, crawlId, canStore: Boolean(metaDb), isMember: isMemberCaller, ...limits },
-  );
+  const { refusal, rootUrl, options, stored, collection } = callCoreWasm<{
+    refusal?: Refusal;
+    rootUrl: string;
+    options: CrawlJobOptions;
+    stored: unknown;
+    collection: string;
+  }>('crawl_request', { payload: asked, selfHost, userId: effectiveUserId, crawlId, canStore: Boolean(metaDb), isMember: isMemberCaller, ...limits });
   if (refusal) return { ok: false, ...refusal };
   if (options.respectRobots === false) {
-    const robots = validateCallRobotsPolicy(JSON.stringify({ options: { respectRobots: false }, requests: [{ url: rootUrl }] }), [
-      ...(robotsBypassAllowlist ?? []),
-    ]);
+    const asksToIgnore = JSON.stringify({ options: { respectRobots: false }, requests: [{ url: rootUrl }] });
+    const robots = validateCallRobotsPolicy(asksToIgnore, (await robotsBypassHosts?.()) ?? []);
     if (!robots.ok) return { ok: false, status: 400, error: 'robots_required', message: robots.message };
   }
 
@@ -125,7 +127,7 @@ export async function createCrawlJob(params: {
     .bind(crawlId, effectiveUserId, rootUrl, JSON.stringify(stored), now, now)
     .run();
 
-  return { ok: true, crawlId, rootUrl, options };
+  return { ok: true, crawlId, rootUrl, options, collection };
 }
 
 interface Refusal {
@@ -168,8 +170,6 @@ interface CrawlRun {
 
 /** No node could read the next pages now. */
 class CrawlStepFailed extends Error {}
-
-const MAX_TRACE_STEPS = 200;
 
 function userOf(run: CrawlRun): string {
   return sanitizeStorageUserId(run.userId ?? run.options.userId ?? 'owner');
@@ -218,27 +218,21 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
     source: 'crawl',
     crawl: { seconds, ...(progress.state !== undefined ? { state: progress.state } : {}) },
   });
-  const { body } = answer;
-  if (answer.status !== 200 || body.ok !== true) {
-    const why = String(body.message ?? body.error ?? `HTTP ${answer.status}`);
-    throw answer.status >= 500 || answer.status === 429 ? new CrawlStepFailed(why) : new NonRetryableError(why);
-  }
+  const { data, state, ...reply } = answer.body;
+  const pages = (data ?? []) as NodeCrawlPage[];
+  const { state: _before, ...soFar } = progress;
+  const step = callCoreWasm<{ progress: CrawlProgress; problem: string; mayRetry: boolean }>('crawl_step', {
+    progress: soFar,
+    answer: { status: answer.status, pages: pages.length, reply },
+  });
+  if (step.problem) throw step.mayRetry ? new CrawlStepFailed(step.problem) : new NonRetryableError(step.problem);
 
-  const pages = (body.data ?? []) as NodeCrawlPage[];
-  const errors = (body.errors ?? []) as Array<{ url: string; status?: number; outcome?: string }>;
+  const next = { ...step.progress, state };
   for (const page of pages) await storeCrawledPage(run, userId, page);
   const db = env.META!;
-  for (const e of errors) {
+  for (const e of (reply.errors ?? []) as Array<{ url: string; status?: number; outcome?: string }>) {
     await insertCrawlPage(db, { crawlId: run.crawlId, userId, url: e.url, status: e.status ?? 0, outcome: e.outcome || 'error' });
   }
-  const next: CrawlProgress = {
-    done: body.done === true,
-    state: body.state,
-    discovered: Math.max(progress.discovered, Number(body.total) || 0),
-    fetched: progress.fetched + pages.length,
-    failed: progress.failed + errors.length,
-    trace: [...progress.trace, ...((body.trace ?? []) as CrawlProgress['trace'])].slice(0, MAX_TRACE_STEPS),
-  };
   await db
     .prepare('UPDATE crawls SET discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ? WHERE id = ?')
     .bind(next.discovered, next.fetched, next.failed, Date.now(), run.crawlId)
@@ -305,8 +299,7 @@ async function insertCrawlPage(
 }
 
 async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: string): Promise<CrawlOutcome> {
-  const { options, crawlId } = run;
-  const userId = userOf(run);
+  const { options, crawlId, rootUrl } = run;
   const counts = { fetchedCount: progress.fetched, failedCount: progress.failed, discoveredCount: progress.discovered };
   if (await isCancelled(run)) return { status: 'cancelled', ...counts };
   const status = problem === undefined ? 'completed' : 'failed';
@@ -325,13 +318,13 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
     setActiveSpanAttribute('edgefetch.robots.bypassed', true);
     setActiveSpanAttribute('edgefetch.robots.bypass_host', bypassed.join(','));
   }
-  await sendCrawlEvent(
-    run,
-    problem === undefined ? 'crawl.completed' : 'crawl.failed',
-    problem === undefined
-      ? { rootUrl: run.rootUrl, ...counts, ...(options.collectionId ? { collectionId: collectionName(options.collectionId, userId) } : {}) }
-      : { rootUrl: run.rootUrl, error: problem },
-  );
+  if (options.webhook) {
+    const { collectionId } = options;
+    const { event, data } = callCoreWasm<{ event: WebhookEventType; data: Record<string, unknown> }>('crawl_end', {
+      rootUrl, collectionId, userId: userOf(run), counts: progress, problem,
+    });
+    await sendCrawlEvent(run, event, data);
+  }
   return { status, ...counts, ...(progress.trace.length > 0 ? { trace: progress.trace } : {}) };
 }
 

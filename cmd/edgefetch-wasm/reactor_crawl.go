@@ -5,6 +5,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
 // handleCrawlRPC serves crawls, batch scrapes and their webhooks.
@@ -13,6 +14,10 @@ func handleCrawlRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "crawl_request":
 		call = crawlRequest
+	case "crawl_step":
+		call = crawlStep
+	case "crawl_end":
+		call = crawlEnd
 	case "crawl_preview":
 		call = crawlPreview
 	case "crawl_status":
@@ -45,6 +50,13 @@ func crawlRequest(payload json.RawMessage) (any, error) {
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
+	if name := callerinput.Text(p.Payload["collectionId"]); name != "" {
+		collection, refusal := tenant.ResolveCollection(name, p.UserID, callerinput.IsPrivate(p.Payload, p.UserID))
+		if refusal != nil {
+			return map[string]any{"refusal": refusal}, nil
+		}
+		p.Payload["collectionId"] = collection.Key
+	}
 	root, options, refusal := crawljob.ReadOptions(p.Payload, p.UserID, p.CrawlID, crawljob.PublicAddress(p.SelfHost))
 	if refusal == nil && !p.CanStore {
 		refusal = &callerinput.Refusal{Status: 503, Code: "tracking_not_configured", Message: "Async crawl requires META D1 binding"}
@@ -55,7 +67,39 @@ func crawlRequest(payload json.RawMessage) (any, error) {
 	if refusal != nil {
 		return map[string]any{"refusal": refusal}, nil
 	}
-	return map[string]any{"rootUrl": root.String(), "options": options, "stored": crawljob.StoredOptions(options)}, nil
+	return map[string]any{
+		"rootUrl": root.String(), "options": options, "stored": crawljob.StoredOptions(options),
+		"collection": tenant.CollectionName(options.CollectionID, p.UserID),
+	}, nil
+}
+
+// crawlStep counts what a node did in one step of a crawl.
+func crawlStep(payload json.RawMessage) (any, error) {
+	var p struct {
+		Progress crawljob.Progress `json:"progress"`
+		Answer   crawljob.Answer   `json:"answer"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	progress, problem, mayRetry := p.Progress.Add(p.Answer)
+	return map[string]any{"progress": progress, "problem": problem, "mayRetry": mayRetry}, nil
+}
+
+// crawlEnd says what a webhook hears about the end of a crawl.
+func crawlEnd(payload json.RawMessage) (any, error) {
+	var p struct {
+		RootURL      string          `json:"rootUrl"`
+		CollectionID string          `json:"collectionId"`
+		UserID       string          `json:"userId"`
+		Counts       crawljob.Counts `json:"counts"`
+		Problem      string          `json:"problem"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	event, data := crawljob.EndEvent(p.RootURL, p.CollectionID, p.UserID, p.Counts, p.Problem)
+	return map[string]any{"event": event, "data": data}, nil
 }
 
 func crawlPreview(payload json.RawMessage) (any, error) {

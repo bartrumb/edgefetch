@@ -73,6 +73,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- A batch scrape that has expired can no longer be cancelled on the Cloudflare hub; the answer is a 404.
+- The webhook of a finished crawl names the collection as you named it on both hubs. The self-hosted hub sent its internal key.
+- A Firecrawl-style crawl request with a collection name that is not allowed says what is wrong with it.
 - A search provider no longer stays switched off after one failed trial call that was planned but never sent.
 - Private searches on the Cloudflare hub count toward the monthly search budgets. Their queries are still not stored.
 - Web search on the self-hosted hub waits between requests to a provider, honours a provider's request to slow down, marks results that try to instruct the model, and returns the same fields as the Cloudflare hub.

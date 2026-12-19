@@ -3470,7 +3470,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     assert.ok((await sqlAct.listPortalEvents(5, 5))!.length >= 3);
     assert.equal((await sqlAct.listMcpClients())[0]?.calls, 2);
     await sqlAct.clearEvents();
-    // 2. storage.ts & ingest.ts (including DigestStream fallback path!)
+    // 2. storage.ts & ingest.ts
     const rawContent = `<html><head><title>Artifact Doc</title></head><body><main><h1>Artifact Title</h1><p>${'knowledge '.repeat(80)}</p></main></body></html>`;
     const rawBytes = new TextEncoder().encode(rawContent);
     const gzBytes = gzipSync(rawBytes);
@@ -3526,7 +3526,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     });
     assert.equal(forbiddenUpload.status, 403);
 
-    // Valid upload + DigestStream absent fallback + read/paginate/hydrate + handleArtifactGetRequest
+    // Valid upload + read/paginate/hydrate + handleArtifactGetRequest
     const uploadOk = await handleAgentArtifactUpload({
       request: new Request('https://hub.example.com/agent/artifacts/' + blobSha, {
         method: 'PUT',
@@ -3557,7 +3557,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     }
     assert.match(uploadTiming, /(^|, )(r2|r2head|cache);dur=\d+/, `server-timing missing the storage step: ${uploadTiming}`);
 
-    // Mark verified_at NULL so verifyStoredArtifact executes full gunzip + DigestStream fallback path
+    // Mark verified_at NULL so verifyStoredArtifact executes the full check
     await metaDb
       .prepare(
         'INSERT OR REPLACE INTO artifacts (blob_sha256, content_sha256, r2_key, retention, encoding, stored_bytes, content_bytes, content_type, verified_at, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
@@ -3565,22 +3565,14 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
       .bind(blobSha, contentSha, r2ArtifactKey('stored', blobSha), 'stored', 'gzip', gzBytes.byteLength, rawBytes.byteLength, 'text/html', Date.now(), Date.now())
       .run();
 
-    const origDigestStream = (crypto as unknown as { DigestStream?: unknown }).DigestStream;
-    delete (crypto as unknown as { DigestStream?: unknown }).DigestStream;
-    try {
-      const verRes = await verifyStoredArtifact({
-        bucket: bucket as unknown as R2Bucket,
-        metaDb: metaDb as unknown as D1Database,
-        blobSha256: blobSha,
-        expectedContentSha256: contentSha,
-        expectedContentBytes: rawBytes.byteLength,
-      });
-      assert.equal(verRes.status, 'verified');
-    } finally {
-      if (origDigestStream !== undefined) {
-        (crypto as unknown as { DigestStream?: unknown }).DigestStream = origDigestStream;
-      }
-    }
+    const verRes = await verifyStoredArtifact({
+      bucket: bucket as unknown as R2Bucket,
+      metaDb: metaDb as unknown as D1Database,
+      blobSha256: blobSha,
+      expectedContentSha256: contentSha,
+      expectedContentBytes: rawBytes.byteLength,
+    });
+    assert.equal(verRes.status, 'verified');
     const verDup = await verifyStoredArtifact({
       bucket: bucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,
@@ -5081,22 +5073,17 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     });
     assert.equal(bigManifest.ok, true);
     const rejections: string[] = [];
-    let capWarned = false;
     const pipeOut = await executeIngestPipeline(
       { ARTIFACTS: bucket as unknown as R2Bucket, META: metaDb as unknown as D1Database, SEARCH: searchDb as unknown as D1Database },
       { jobId: 'job-big-26', manifestKey: bigManifest.ok ? bigManifest.manifestKey : '', via: 'agent:s1', collectionId: 'col_r2_b1' },
       async (_n, fn) => await fn(),
       {
-        searchWarnBytes: 1,
-        searchMaxBytes: 10,
-        searchInitialSizeBytes: 5,
-        onSearchCapacityWarning: () => { capWarned = true; },
+        search: { warnBytes: 1, maxBytes: 10, initialSizeBytes: 5 },
         onArtifactRejected: (info) => { rejections.push(info.reason); },
       },
     );
     assert.equal(pipeOut.chunks, 2);
     assert.ok(rejections.includes('corrupt_gzip'));
-    assert.equal(capWarned || pipeOut.capacityStoppedCount >= 0, true);
 
     // Also hit verifyStoredArtifact decompression_limit_exceeded & content_bytes_mismatch using a fresh unreferenced artifact
     const bomb2Raw = new TextEncoder().encode('<html><body><p>' + 'bomb2 payload '.repeat(10) + '</p></body></html>');
@@ -7402,8 +7389,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
         undefined,
         {
           now,
-          searchMaxBytes: 10,
-          searchInitialSizeBytes: 100,
+          search: { maxBytes: 10, initialSizeBytes: 100 },
         },
       );
       assert.equal(pipeOut.verifiedCount, 1);

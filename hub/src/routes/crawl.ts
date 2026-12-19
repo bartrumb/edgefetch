@@ -1,6 +1,5 @@
 /** Crawl jobs: preview, start, status and cancel. */
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from '../crawl-job';
-import { resolveUserCollectionId } from '../search-index';
 import { callerRoute, refusal } from './caller-route';
 
 export const handleCrawlPreview = callerRoute(
@@ -10,22 +9,13 @@ export const handleCrawlPreview = callerRoute(
 
 export const handleCrawlStart = callerRoute(
   { path: '/v1/crawl', methods: { POST: 'fetch' }, span: 'edgefetch.crawl' },
-  async (call, { env, url, askNode, trackedCtx, resolveEffectiveBypassAllowlist }) => {
-    const { userId, isPrivate } = call;
-    let { payload } = call;
-    let collectionName: string | undefined;
-    if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
-      const collection = resolveUserCollectionId(payload.collectionId, userId, isPrivate ? 'private' : 'public');
-      if (!collection.ok) return refusal(collection.status, collection.error, collection.message);
-      payload = { ...payload, collectionId: collection.scopedId };
-      collectionName = collection.displayId;
-    }
+  async ({ payload, userId }, { env, url, askNode, trackedCtx, resolveEffectiveBypassAllowlist }) => {
     const crawl = await createCrawlJob({
       payload,
       metaDb: env.META,
       selfHost: url.hostname,
       userId,
-      robotsBypassAllowlist: await resolveEffectiveBypassAllowlist(),
+      robotsBypassHosts: resolveEffectiveBypassAllowlist,
     });
     if (!crawl.ok) return refusal(crawl.status, crawl.error, crawl.message);
     const finished = await startCrawl({
@@ -43,7 +33,7 @@ export const handleCrawlStart = callerRoute(
         ok: true,
         id: crawl.crawlId,
         status: finished?.status ?? 'queued',
-        collectionId: collectionName ?? crawl.options.collectionId,
+        collectionId: crawl.collection,
         url: `${url.origin}/v1/crawl/${crawl.crawlId}`,
         ...(finished?.trace?.length ? { trace: finished.trace } : {}),
       },

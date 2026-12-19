@@ -1373,7 +1373,6 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
   assert.equal(splitPassages('   ').passages.length, 0);
 
   // 2. D1FtsSearchIndex: multi-batch (>40 chunks), capacity warning callback, capacity_reached initial & mid-loop
-  let warnedSize = 0;
   let batchNum = 0;
   const searchDb = {
     prepare: (_sql: string) => ({
@@ -1392,9 +1391,6 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
   const ftsIdx = new D1FtsSearchIndex(searchDb as never, {
     warnBytes: 500,
     maxBytes: 1000,
-    onCapacityWarning: async (sz) => {
-      warnedSize = sz;
-    },
   });
   await assert.rejects(() => ftsIdx.replacePageChunks({ collectionId: 'bad id!', documentId: 'd', pageId: 'p', url: 'https://e.com', title: 'T', markdown: 'hi', fetchedAt: 1 }), /invalid collectionId/);
   const bigMarkdown = Array.from({ length: 100 }, (_, i) => `## H${i}\n\n${'word '.repeat(220)}`).join('\n\n');
@@ -1409,7 +1405,6 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
     tracer: RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract')),
   });
   assert.equal(midCapRes.status, 'capacity_reached');
-  assert.ok(warnedSize >= 500);
 
   const preCapRes = await ftsIdx.replacePageChunks({
     collectionId: 'docs',

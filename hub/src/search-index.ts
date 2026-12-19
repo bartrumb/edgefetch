@@ -36,9 +36,6 @@ export function resolveUserCollectionId(
 export const collectionKey = (stored: string, userId: string, isPrivate: boolean): string =>
   callCoreWasm<{ key: string }>('collection_key', { key: stored, userId, private: isPrivate }).key;
 
-/** The name a user knows a stored collection by. */
-export const collectionName = (key: string, userId: string): string => callCoreWasm<{ name: string }>('collection_name', { key, userId }).name;
-
 export interface MarkdownChunk {
   ordinal: number;
   heading: string;
@@ -90,34 +87,31 @@ export function splitPassages(markdown: string, title = ''): { passages: Markdow
   return { passages: found.passages ?? [], title: found.title };
 }
 
+/** The sizes of the database at which a trace warns, and at which no more is stored. */
+export interface SearchIndexOptions {
+  warnBytes?: number;
+  maxBytes?: number;
+  initialSizeBytes?: number;
+}
+
 export class D1FtsSearchIndex {
   private lastKnownDbSizeBytes = 0;
   private readonly warnBytes: number;
   private readonly maxBytes: number;
-  private readonly onCapacityWarning?: (sizeBytes: number) => Promise<void> | void;
 
   constructor(
     private readonly db: D1Database,
-    options: {
-      warnBytes?: number;
-      maxBytes?: number;
-      initialSizeBytes?: number;
-      onCapacityWarning?: (sizeBytes: number) => Promise<void> | void;
-    } = {},
+    options: SearchIndexOptions = {},
   ) {
     this.warnBytes = options.warnBytes ?? WARN_SEARCH_DB_BYTES;
     this.maxBytes = options.maxBytes ?? MAX_SEARCH_DB_BYTES;
     this.lastKnownDbSizeBytes = options.initialSizeBytes ?? 0;
-    this.onCapacityWarning = options.onCapacityWarning;
   }
 
-  private async observeMeta(meta?: D1Meta): Promise<void> {
+  private observeMeta(meta?: D1Meta): void {
     const sizeAfter = (meta as { size_after?: number } | undefined)?.size_after;
     if (typeof sizeAfter === 'number' && Number.isFinite(sizeAfter) && sizeAfter >= 0) {
       this.lastKnownDbSizeBytes = sizeAfter;
-      if (sizeAfter >= this.warnBytes && this.onCapacityWarning) {
-        await this.onCapacityWarning(sizeAfter);
-      }
     }
   }
 
@@ -153,7 +147,7 @@ export class D1FtsSearchIndex {
   private async replace(page: PageToIndex): Promise<ReplacePageChunksResult> {
     const { collectionId, documentId, pageId, url, fetchedAt } = page;
     if (this.lastKnownDbSizeBytes === 0) {
-      await this.observeMeta((await this.db.prepare('SELECT 1 AS ok').run()).meta); // every reply states the size
+      this.observeMeta((await this.db.prepare('SELECT 1 AS ok').run()).meta); // every reply states the size
     }
     const { passages: chunks, title } = splitPassages(page.markdown, page.title);
 
@@ -185,7 +179,7 @@ export class D1FtsSearchIndex {
       }
       for (const { meta } of await this.db.batch(statements)) {
         rowsWritten += meta?.rows_written ?? 0;
-        await this.observeMeta(meta);
+        this.observeMeta(meta);
       }
     }
     return {
@@ -244,7 +238,7 @@ export class D1FtsSearchIndex {
       // Terms are letters, digits and underscores only, so the quotes hold.
       .bind(terms.map((term) => `"${term}"`).join(' OR '), collectionId, limit)
       .all<FoundRow>();
-    await this.observeMeta(rows.meta);
+    this.observeMeta(rows.meta);
     const found = rows.results ?? [];
     if (found.length === 0) return [];
 

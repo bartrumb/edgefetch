@@ -195,6 +195,17 @@ func TestStubThinScriptAndChunkJSONRecords(t *testing.T) {
 	if !IsThinScriptedPage(`<html><body><script src="/app.js"></script><div id="root"></div></body></html>`, "Loading...") {
 		t.Fatal("expected thin scripted SPA shell detected")
 	}
+	links := strings.Repeat("- [One page of the manual](https://docs.example.com/page)\n", 30)
+	for script, thin := range map[string]bool{
+		`<script>function toggle(b) { b.innerHTML = b.innerHTML == "show" ? "hide" : "show" }</script>`: false,
+		`<script defer src="/jobs.js"></script>`:                                                        true,
+		`<script>fetch("/api/jobs").then(show)</script>`:                                                true,
+		`<script>for (const j of jobs) list.append(document.createElement("li"))</script>`:              true,
+	} {
+		if got := IsThinScriptedPage("<html><body><ul><li>...</li></ul>"+script+"</body></html>", links); got != thin {
+			t.Errorf("list of links with %s: thin = %v", script, got)
+		}
+	}
 
 	rawChunkBody, _ := json.Marshal(map[string]any{
 		"organizationName": "ChunkCo",

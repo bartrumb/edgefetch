@@ -66,6 +66,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **A list of links is not opened in a browser when its scripts cannot add any text.** Crawls of such sites, for example
+  sqlite.org, waited for Chrome on every page.
 - **An `agent` run that read nothing fails and says why.** Without a language model, it used to report success and repeat
   your question as the answer.
 - **Crawls read the address that a site links to.** The slash at the end of an address was removed, so most pages of such a

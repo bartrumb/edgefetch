@@ -91,20 +91,24 @@ type Refusal struct {
 	Status  int    `json:"status"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// RetryAfterSec is when asking again makes sense, or 0.
+	RetryAfterSec int `json:"retryAfterSec,omitempty"`
 }
+
+func (r *Refusal) Error() string { return r.Message }
 
 // Read reads the JSON body of a fetch call. Values of a wrong type count as absent; the node reports them.
 func Read(body string) (Call, *Refusal) {
 	if len(body) > MaxCallBytes {
-		return Call{}, &Refusal{413, "call_too_large", fmt.Sprintf("call body exceeds %d UTF-8 bytes", MaxCallBytes)}
+		return Call{}, &Refusal{Status: 413, Code: "call_too_large", Message: fmt.Sprintf("call body exceeds %d UTF-8 bytes", MaxCallBytes)}
 	}
 	var raw map[string]any
 	if json.Unmarshal([]byte(body), &raw) != nil {
-		return Call{}, &Refusal{400, "bad_json", "invalid JSON body"}
+		return Call{}, &Refusal{Status: 400, Code: "bad_json", Message: "invalid JSON body"}
 	}
 	requests, _ := raw["requests"].([]any)
 	if len(requests) == 0 {
-		return Call{}, &Refusal{400, "bad_requests", "requests must be a non-empty array"}
+		return Call{}, &Refusal{Status: 400, Code: "bad_requests", Message: "requests must be a non-empty array"}
 	}
 
 	call := Call{Hosts: []string{}, MaxSeconds: defaultMaxSeconds, PauseMs: defaultPauseMs}

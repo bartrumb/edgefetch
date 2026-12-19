@@ -18,7 +18,6 @@ import {
   type HubEventRecord,
   type McpClientActivity,
   type McpTurnRecordInput,
-  sanitizeDetails,
 } from './activity-log';
 import {
   type AffinityPin,
@@ -29,6 +28,7 @@ import {
   type AuthorizeArtifactUploadParams,
   type AuthorizeArtifactUploadResult,
   type CompleteJobResult,
+  type FleetView,
   type HostHealthRecord,
   type HubSocketLike,
   type NodeHello,
@@ -196,17 +196,12 @@ export class AgentHubDO extends DurableObject<Env> {
           if (refreshed?.current) {
             await this.syncTrackerList(refreshed.current.meta.version, buildTrackerListWsFrames(refreshed.current));
             await Promise.resolve(
-              this.activity.recordEvent({
-                level: 'info',
-                category: 'agent',
-                event: 'tracker_list_refreshed',
-                summary: `Bootstrapped EasyPrivacy tracker list v${refreshed.current.meta.version} (${refreshed.current.meta.hostCount} hosts) via DO alarm`,
-                details: {
+              this.activity.recordEvent(
+                callCoreWasm<HubEventInput>('tracker_list_event', {
                   version: refreshed.current.meta.version,
-                  hostCount: refreshed.current.meta.hostCount,
-                  source: 'do_alarm_bootstrap',
-                },
-              }),
+                  hosts: refreshed.current.meta.hostCount,
+                }),
+              ),
             ).catch(() => undefined);
           }
         }
@@ -285,12 +280,7 @@ export class AgentHubDO extends DurableObject<Env> {
     await this.activity.recordEvent(callCoreWasm<HubEventInput>('node_event', { siteId: att.siteId, arch: att.arch, version: att.version }));
   }
 
-  async listAgents(): Promise<{
-    connected: number;
-    distinctPublicIps: number;
-    trackerListVersion: string | null;
-    agents: AgentAttachment[];
-  }> {
+  async listAgents(): Promise<FleetView> {
     await this.ensureTrackerListHydrated();
     return this.engine.listAgents();
   }
@@ -325,9 +315,7 @@ export class AgentHubDO extends DurableObject<Env> {
   }
 
   async recordHubEvents(events: HubEventInput[]): Promise<void> {
-    for (const ev of events) {
-      await this.activity.recordEvent(ev);
-    }
+    await this.activity.recordEvents(events);
   }
 
   async clearHubEvents(): Promise<void> {
@@ -348,17 +336,15 @@ export class AgentHubDO extends DurableObject<Env> {
     await this.activity.recordMcpTurn(params);
   }
 
-  async getPortalState(now: number): Promise<{
-    connected: number;
-    distinctPublicIps: number;
-    trackerListVersion: string | null;
-    agents: AgentAttachment[];
-    affinities: AffinityPin[];
-    grants: OAuthGrantSummary[];
-    mcpClients: McpClientActivity[];
-    events: HubEventRecord[];
-    users: HubUserRecord[];
-  }> {
+  async getPortalState(now: number): Promise<
+    FleetView & {
+      affinities: AffinityPin[];
+      grants: OAuthGrantSummary[];
+      mcpClients: McpClientActivity[];
+      events: HubEventRecord[];
+      users: HubUserRecord[];
+    }
+  > {
     await this.ensureTrackerListHydrated();
     const fleet = this.engine.listAgents();
     return {
@@ -383,10 +369,6 @@ export class AgentHubDO extends DurableObject<Env> {
       ...(artifactPolicy ? { artifactPolicy } : {}),
       ...(robotsBypassHosts && robotsBypassHosts.length > 0 ? { robotsBypassHosts } : {}),
     });
-  }
-
-  async hasPendingJob(jobId: string, siteId: string): Promise<boolean> {
-    return this.engine.hasPendingJob(jobId, siteId);
   }
 
   async verifyPendingJob(jobId: string, jobNonce: string, siteId: string): Promise<boolean> {
@@ -608,35 +590,17 @@ export class AgentHubDO extends DurableObject<Env> {
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== 'string' || message === 'ping' || message.length > 2048) return;
     try {
-      const msg = JSON.parse(message) as {
-        type?: string;
-        version?: string;
-        arch?: string;
-        goVersion?: string;
-        browserVersion?: string;
-        browserSandbox?: string | boolean;
-        capabilities?: string[];
-        maxJobs?: number;
-        reconnectAttempt?: number;
-      };
+      const msg = JSON.parse(message) as NodeHello & { type?: string };
       if (msg.type === 'agent_hello' || msg.type === 'hello') {
         const updated = this.engine.updateAgentHello(ws as unknown as HubSocketLike, msg);
         const att = updated ?? (ws.deserializeAttachment() as AgentAttachment | null);
-        const evName = (msg.reconnectAttempt ?? 0) > 0 ? 'agent_reconnected' : 'agent_ready';
         const nowMs = Date.now();
-        const lastHelloAt = this.helloLogBySocket.get(ws) ?? 0;
-        // Rate-limit `agent_hello` ring-buffer writes per socket, log at `'info'` so agents cannot flush the
-        // `'warn'`/`'error'` security ring, and spread `...msg` FIRST so `msg.siteId` never overwrites verified `att.siteId`!
-        if (nowMs - lastHelloAt >= 60_000) {
+        // At most one entry a minute, so that a node cannot fill the log.
+        if (att && nowMs - (this.helloLogBySocket.get(ws) ?? 0) >= 60_000) {
           this.helloLogBySocket.set(ws, nowMs);
-          console.info(JSON.stringify({ ...msg, event: evName, siteId: att?.siteId }));
-          await this.activity.recordEvent({
-            level: 'info',
-            category: 'agent',
-            event: evName,
-            summary: `Remote node "${att?.siteId ?? 'unknown'}" reported ${evName} (${att?.version ? `v${att.version}, ` : ''}${msg.goVersion ?? 'go'}, ${msg.arch ?? ''})`,
-            details: sanitizeDetails({ ...msg, siteId: att?.siteId }),
-          });
+          const ready = callCoreWasm<HubEventInput>('node_ready_event', { siteId: att.siteId, version: att.version, hello: msg });
+          console.info(JSON.stringify({ ...ready.details, event: ready.event }));
+          await this.activity.recordEvent(ready);
         }
       } else if (msg.type === 'tracker_list_ack') {
         this.engine.updateAgentHello(ws as unknown as HubSocketLike, { trackerListVersion: msg.version });

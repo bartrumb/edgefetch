@@ -14,7 +14,7 @@ func TestFetchSpans(t *testing.T) {
 			"timing":{"dnsMs":1,"connectMs":2,"tlsMs":3,"ttfbMs":4,"reused":true,"proto":"h2"},
 			"trace":[{"step":"robots_bypass","host":"A.example"},{"step":"robots_bypass","host":"a.example"},{"step":"fetch","host":"b.example"}]}`),
 		json.RawMessage(`{"url":"https://ex.example/b","status":403,"outcome":"stop","problem":"HTTP 403\nat https://h.example/?key=CANARY","waf":{"vendor":"cloudflare"},"kind":"bad kind!"}`),
-		json.RawMessage(`{"status":422,"outcome":"stop","expectedMiss":true}`),
+		json.RawMessage(`{"status":410,"outcome":"gone"}`),
 		json.RawMessage(`{"url":["wrong"],"status":"wrong","outcome":"gone","trace":7}`),
 		json.RawMessage(`{"status":404,"outcome":"error"}`),
 	}, "site-1", end)
@@ -40,8 +40,8 @@ func TestFetchSpans(t *testing.T) {
 	if problem := blocked.Attributes["crawler.problem"].(string); !strings.HasPrefix(problem, "HTTP 403 at https://h.example/") || strings.Contains(problem, "CANARY") {
 		t.Errorf("problem = %q", problem)
 	}
-	if miss := spans[2]; !miss.StatusOK || miss.Attributes["crawler.outcome"] != "not_found" || miss.Attributes["edgefetch.expected_miss"] != true {
-		t.Errorf("miss = %+v", miss)
+	if gone := spans[2]; !gone.StatusOK || gone.Attributes["crawler.outcome"] != "gone" {
+		t.Errorf("gone = %+v", gone)
 	}
 	if odd := spans[3]; !odd.StatusOK || odd.Attributes["http.response.status_code"] != 0 || odd.Attributes["url.full"] != "" {
 		t.Errorf("odd = %+v", odd)

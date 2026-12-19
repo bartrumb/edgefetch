@@ -1654,24 +1654,17 @@ func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept 
 }
 
 // Summary aggregates outcome and status-code histograms across a `FetchReply`.
-type Summary struct {
-	Total     int            `json:"total"`
-	ByOutcome map[string]int `json:"byOutcome"`
-	ByStatus  map[string]int `json:"byStatus"`
-}
+type Summary = classify.Summary
 
 // Summarize computes `Summary` counts over `results`.
 func Summarize(results []Result) Summary {
-	s := Summary{
-		Total:     len(results),
-		ByOutcome: make(map[string]int),
-		ByStatus:  make(map[string]int),
-	}
-	for _, r := range results {
-		s.ByOutcome[string(r.Outcome)]++
-		s.ByStatus[fmt.Sprintf("%d", r.Status)]++
-	}
-	return s
+	return classify.Summarize(func(yield func(classify.Outcome, int) bool) {
+		for _, r := range results {
+			if !yield(r.Outcome, r.Status) {
+				return
+			}
+		}
+	})
 }
 
 // sameOriginURL reports whether two URLs share scheme, host and effective port.

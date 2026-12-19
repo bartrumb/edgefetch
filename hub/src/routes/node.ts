@@ -33,6 +33,34 @@ async function authorizeNode(c: HubContext, route: string): Promise<AgentAuthRes
   return auth;
 }
 
+/** Refuses a request without reading its body. */
+async function refuseNode(request: Request, status: number, error: string): Promise<Response> {
+  await request.body?.cancel().catch(() => undefined);
+  return Response.json({ error }, { status });
+}
+
+/** Which job a node answers, or what to answer when it may not. */
+async function readNodeJob(c: HubContext, route: string): Promise<{ jobId: string; jobNonce: string; siteId: string } | Response> {
+  const { request } = c;
+  const auth = await authorizeNode(c, route);
+  if (!auth.ok) return refuseNode(request, 401, 'unauthorized');
+  const jobId = (request.headers.get('x-job-id') ?? '').trim();
+  const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
+  if (!JOB_ID_RE.test(jobId) || !JOB_ID_RE.test(jobNonce)) return refuseNode(request, 400, 'bad_job_headers');
+  return { jobId, jobNonce, siteId: auth.siteId };
+}
+
+type Shard = DurableObjectStub<AgentHubDO>;
+
+/** The shard that waits for a job. */
+async function findShard({ shardNames, hubShard }: HubContext, waits: (shard: Shard) => Promise<boolean>): Promise<Shard | null> {
+  for (const name of shardNames) {
+    const shard = hubShard(name);
+    if (await waits(shard)) return shard;
+  }
+  return null;
+}
+
 /** The WebSocket on which a node receives its jobs. */
 export async function handleNodeSocket(c: HubContext): Promise<Response | null> {
   const { url, request, shardNames, hubShard } = c;
@@ -66,10 +94,7 @@ export async function handleNodeArtifactUpload(c: HubContext): Promise<Response 
 
   if (request.method === 'PUT' && url.pathname.startsWith('/agent/artifacts/')) {
     const auth = await authorizeNode(c, '/agent/artifacts');
-    if (!auth.ok) {
-      await request.body?.cancel().catch(() => undefined);
-      return Response.json({ error: 'unauthorized' }, { status: 401 });
-    }
+    if (!auth.ok) return refuseNode(request, 401, 'unauthorized');
     const blobSha256 = url.pathname.slice('/agent/artifacts/'.length).trim();
     return await handleAgentArtifactUpload({
       request,
@@ -93,34 +118,16 @@ export async function handleNodeArtifactUpload(c: HubContext): Promise<Response 
 }
 
 export async function handleNodeRelayReply(c: HubContext): Promise<Response | null> {
-  const { request, url, shardNames, hubShard } = c;
+  const { request, url } = c;
 
   if (request.method === 'POST' && url.pathname === '/agent/relay-reply') {
     // A node's answer to a relayed request. Only the node the job was sent to, with
     // the job's nonce, can complete it; the body is read only once a shard confirms it is waiting for it.
-    const auth = await authorizeNode(c, '/agent/relay-reply');
-    if (!auth.ok) {
-      await request.body?.cancel().catch(() => undefined);
-      return Response.json({ error: 'unauthorized' }, { status: 401 });
-    }
-    const jobId = (request.headers.get('x-job-id') ?? '').trim();
-    const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
-    if (!JOB_ID_RE.test(jobId) || !JOB_ID_RE.test(jobNonce)) {
-      await request.body?.cancel().catch(() => undefined);
-      return Response.json({ error: 'bad_job_headers' }, { status: 400 });
-    }
-    let waiting: DurableObjectStub<AgentHubDO> | null = null;
-    for (const sName of shardNames) {
-      const cand = hubShard(sName);
-      if (await cand.hasPendingRelay(jobId, jobNonce, auth.siteId)) {
-        waiting = cand;
-        break;
-      }
-    }
-    if (!waiting) {
-      await request.body?.cancel().catch(() => undefined);
-      return Response.json({ error: 'unknown_job' }, { status: 404 });
-    }
+    const job = await readNodeJob(c, '/agent/relay-reply');
+    if (job instanceof Response) return job;
+    const { jobId, jobNonce, siteId } = job;
+    const waiting = await findShard(c, (shard) => shard.hasPendingRelay(jobId, jobNonce, siteId));
+    if (!waiting) return refuseNode(request, 404, 'unknown_job');
     let parsed: unknown;
     try {
       parsed = await readGzipJson(request, MAX_RELAY_REPLY_BYTES);
@@ -131,7 +138,7 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
     if (!reply || typeof reply !== 'object' || typeof reply.status !== 'number') {
       return Response.json({ error: 'bad_reply' }, { status: 400 });
     }
-    const delivered = await waiting.deliverRelayReply(jobId, jobNonce, auth.siteId, reply);
+    const delivered = await waiting.deliverRelayReply(jobId, jobNonce, siteId, reply);
     return Response.json({ ok: delivered }, { status: delivered ? 200 : 404 });
   }
 
@@ -148,26 +155,15 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
   const { request, url, env, shardNames, hubShard } = c;
 
   if (request.method === 'POST' && url.pathname === '/agent/relay-search') {
-    const auth = await authorizeNode(c, '/agent/relay-search');
-    if (!auth.ok) {
-      await request.body?.cancel().catch(() => undefined);
-      return Response.json({ error: 'unauthorized' }, { status: 401 });
-    }
-    const jobId = (request.headers.get('x-job-id') ?? '').trim();
-    const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
-    if (!JOB_ID_RE.test(jobId) || !JOB_ID_RE.test(jobNonce)) {
-      await request.body?.cancel().catch(() => undefined);
-      return Response.json({ error: 'bad_job_headers' }, { status: 400 });
-    }
+    const job = await readNodeJob(c, '/agent/relay-search');
+    if (job instanceof Response) return job;
+    const { jobId, jobNonce, siteId } = job;
     let asker: { userId: string; isPrivate: boolean } | null = null;
     for (const sName of shardNames) {
-      asker = await hubShard(sName).takeRelaySearch(jobId, jobNonce, auth.siteId);
+      asker = await hubShard(sName).takeRelaySearch(jobId, jobNonce, siteId);
       if (asker) break;
     }
-    if (!asker) {
-      await request.body?.cancel().catch(() => undefined);
-      return Response.json({ error: 'unknown_job' }, { status: 404 });
-    }
+    if (!asker) return refuseNode(request, 404, 'unknown_job');
     const text = await readBodyTextCapped(request, MAX_RELAY_SEARCH_BYTES);
     let asked: { query?: unknown; maxResults?: unknown; mode?: unknown } = {};
     try {
@@ -180,7 +176,7 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
     const out = await executeSearchCall({
       payload: { query, maxResults, ...(mode === 'serper' ? { mode } : {}), ...(asker.isPrivate ? { visibility: 'private' } : {}) },
       env,
-      source: `node-search:${auth.siteId}`,
+      source: `node-search:${siteId}`,
       userId: asker.userId,
     });
     const body = out.body as { ok?: unknown; results?: unknown; providerErrors?: unknown };
@@ -197,31 +193,20 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
 
 /** The result of a fetch job. */
 export async function handleNodeReply(c: HubContext): Promise<Response | null> {
-  const { request, url, shardNames, hubShard } = c;
+  const { request, url } = c;
 
   if (request.method === 'POST' && url.pathname === '/agent/reply') {
-    const auth = await authorizeNode(c, '/agent/reply');
-    if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
-    const jobId = (request.headers.get('x-job-id') ?? '').trim();
-    const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
-    if (!JOB_ID_RE.test(jobId) || !JOB_ID_RE.test(jobNonce)) return Response.json({ error: 'bad_job_headers' }, { status: 400 });
-    let matchedShard: DurableObjectStub<AgentHubDO> | null = null;
-    for (const sName of shardNames) {
-      const cand = hubShard(sName);
-      if (await cand.verifyPendingJob(jobId, jobNonce, auth.siteId)) {
-        matchedShard = cand;
-        break;
-      }
-    }
-    if (!matchedShard) {
-      return Response.json({ error: 'unknown_job' }, { status: 404 });
-    }
+    const job = await readNodeJob(c, '/agent/reply');
+    if (job instanceof Response) return job;
+    const { jobId, jobNonce, siteId } = job;
+    const matchedShard = await findShard(c, (shard) => shard.verifyPendingJob(jobId, jobNonce, siteId));
+    if (!matchedShard) return refuseNode(request, 404, 'unknown_job');
     const payload = await readAgentReplyBody(request);
     if (!payload.ok) {
-      await matchedShard.failJob(jobId, jobNonce, auth.siteId, payload.error, payload.error === 'too_large');
+      await matchedShard.failJob(jobId, jobNonce, siteId, payload.error, payload.error === 'too_large');
       return Response.json({ error: payload.error }, { status: payload.status });
     }
-    const done = await matchedShard.completeJob(jobId, jobNonce, auth.siteId, payload.text);
+    const done = await matchedShard.completeJob(jobId, jobNonce, siteId, payload.text);
     return Response.json({ ok: done.ok }, { status: done.status });
   }
 

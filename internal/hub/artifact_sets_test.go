@@ -194,7 +194,7 @@ func TestSetPartUploadsAreCheckedAgainstTheJob(t *testing.T) {
 	srv := NewServer(Config{CallerToken: setOwnerTok, AgentToken: setAgentTok, DataDir: t.TempDir()})
 	defer func() { _ = srv.Close() }()
 	newJob := func(id string, sets bool) {
-		pj := &pendingJob{jobID: id, jobNonce: "nonce1", siteID: "site-1", doneCh: make(chan jobOutcome, 1)}
+		pj := &pendingJob{jobID: id, jobNonce: "nonce1", siteID: "site-1", doneCh: make(chan jobOutcome, 1), requests: []crawl.Request{{ID: "req-1"}}}
 		if sets {
 			pj.sets = &jobSets{ownerID: "owner", blocks: map[string]artifactset.Block{}, stored: map[string]artifactset.Summary{}}
 		}
@@ -259,9 +259,9 @@ func TestSetPartUploadsAreCheckedAgainstTheJob(t *testing.T) {
 	}
 
 	srv.mu.Lock()
-	srv.pending["job_a"].sets.storedSum = maxJobSetStoredBytes
+	srv.pending["job_a"].sets.used.StoredBytes = jobSetLimit.StoredBytes
 	srv.mu.Unlock()
-	if code := put("job_a", parts[0]); code != http.StatusTooManyRequests {
+	if code := put("job_a", parts[0]); code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("over the byte quota: %d", code)
 	}
 

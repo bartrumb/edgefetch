@@ -5,21 +5,19 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/uploadclaim"
 )
 
 // Limits on the artifact set parts one job may upload, equal to the Worker hub's job quotas.
-const (
-	maxJobSetParts        = 400
-	maxJobSetStoredBytes  = 128 << 20
-	maxJobSetContentBytes = 512 << 20
-)
+var jobSetLimit = uploadclaim.Amount{Objects: 400, StoredBytes: 128 << 20, ContentBytes: 512 << 20}
 
 type setOwnerCtxKey struct{}
 
@@ -55,10 +53,10 @@ func (l localSetStore) StoreSet(ctx context.Context, _, contentType string, body
 
 // jobSets is what a job has uploaded of its artifact sets. Guarded by Server.mu.
 type jobSets struct {
-	ownerID                      string
-	parts, storedSum, contentSum int
-	blocks                       map[string]artifactset.Block   // by blob hash; Chars and Lines are unknown
-	stored                       map[string]artifactset.Summary // accepted indexes by set ID
+	ownerID string
+	used    uploadclaim.Amount
+	blocks  map[string]artifactset.Block   // by blob hash; Chars and Lines are unknown
+	stored  map[string]artifactset.Summary // accepted indexes by set ID
 }
 
 // handleSetPartPut takes one block or the index of an artifact set from the node that runs the job. Unlike ordinary
@@ -95,14 +93,17 @@ func (s *Server) handleSetPartPut(w http.ResponseWriter, r *http.Request, siteID
 		return fail(http.StatusNotFound, "artifact_upload_rejected")
 	}
 	sets := pj.sets
-	if sets.parts >= maxJobSetParts || sets.storedSum+int(r.ContentLength) > maxJobSetStoredBytes || sets.contentSum+ref.Bytes > maxJobSetContentBytes {
-		s.mu.Unlock()
-		return fail(http.StatusTooManyRequests, "artifact_quota_exceeded")
-	}
-	sets.parts++
-	sets.storedSum += int(r.ContentLength)
-	sets.contentSum += ref.Bytes
+	used, refusal := uploadclaim.Job{
+		Mode: "r2", TakesSets: true, Retention: nodecall.Transient, MaxContentBytes: artifactset.MaxBytes, Used: sets.used, Limit: jobSetLimit,
+	}.Allow(uploadclaim.Upload{
+		Retention: claim.Retention, StoredBytes: claim.StoredBytes, ContentBytes: ref.Bytes, SetPart: kind,
+		OfJob: slices.ContainsFunc(pj.requests, func(r crawl.Request) bool { return r.ID == claim.RequestID }),
+	})
+	sets.used = used
 	s.mu.Unlock()
+	if refusal != nil {
+		return fail(refusal.Status, refusal.Code)
+	}
 
 	gz, err := io.ReadAll(io.LimitReader(r.Body, maxStored+1))
 	if err != nil || int64(len(gz)) != r.ContentLength {

@@ -86,7 +86,7 @@ func PlanStorage(body string, ask StorageAsk) (Storage, *Refusal) {
 		if name, _ := options["collectionId"].(string); strings.TrimSpace(name) != "" {
 			collection, refusal := tenant.ResolveCollection(name, ask.UserID, ask.IsMember)
 			if refusal != nil {
-				return plan, &Refusal{refusal.Status, refusal.Code, refusal.Message}
+				return plan, &Refusal{Status: refusal.Status, Code: refusal.Code, Message: refusal.Message}
 			}
 			plan.CollectionKey = collection.Key
 		}

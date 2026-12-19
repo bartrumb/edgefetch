@@ -4,13 +4,7 @@
  */
 import { tracing } from 'cloudflare:workers';
 import type { HubEventInput } from '../activity-log';
-import {
-  type ArtifactDispatchPolicy,
-  type FetchTarget,
-  parseQueueWaitHeader,
-  QUEUE_WAIT_HEADER,
-  routeFetchToNodes,
-} from '../agent-hub';
+import { type ArtifactDispatchPolicy, type FetchTarget, routeFetchToNodes } from '../agent-hub';
 import type { Env } from '../env';
 import { getActiveCallerAuthContext } from '../oauth';
 import { type ActiveSpanHandle, getActiveRequestTracer, RequestTracer } from '../otel';
@@ -207,10 +201,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
       ),
   });
   const dispatchMs = Date.now() - dispatchStartMs;
-  const via = res.headers.get('x-crawler-via') ?? target;
-  const queueWait = parseQueueWaitHeader(res.headers.get(QUEUE_WAIT_HEADER));
-  const retryAfter = res.headers.get('retry-after');
-  const rawCompletedBody = await res.text();
+  const { via = target, queueWaitMs: queueWait, retryAfter, bodyText: rawCompletedBody } = res;
   const { bodyText, hydrateR2Ms } = await shapeReplyBody(env, call, res.status, rawCompletedBody);
   recordBypass(call, spans);
 
@@ -228,7 +219,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   dispatchSpan.setAttribute('crawler.via', via);
   dispatchSpan.setAttribute('http.response.status_code', res.status);
   dispatchSpan.setStatus(res.status >= 200 && res.status < 400);
-  recordChildSpans(call, spans, via, bodyText);
+  recordChildSpans(spans, via, bodyText);
 
   const totalHubMs = Date.now() - startedAtMs;
   const stageTimingsMs = {

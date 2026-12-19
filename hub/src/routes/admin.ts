@@ -1,5 +1,4 @@
 /** `/oauth` and `/admin`: what the two need from this request. Their own gates are in `../oauth` and `../admin`. */
-import { sanitizeDetails } from '../activity-log';
 import { handleAdminRoute } from '../admin';
 import { DEV_TELEMETRY_SETTING_KEY, rememberDevTelemetrySetting, resolveDevTelemetryState } from '../dev-telemetry';
 import { isGitHubAuthConfigured } from '../github-auth';
@@ -14,7 +13,6 @@ import {
 } from '../tracker-list';
 import { checkHubUpdateStatus, HUB_VERSION } from '../update-check';
 import type { RouteContext } from './context';
-import { ALLOWED_TARGETS } from './targets';
 
 export async function handleOAuth(c: RouteContext): Promise<Response | null> {
   const { request, url, oauthStore, env, sessionSecret, activity } = c;
@@ -28,7 +26,7 @@ export async function handleOAuth(c: RouteContext): Promise<Response | null> {
     githubAuthEnv: env,
     serviceName: 'EdgeFetch Hub',
     redirectAllowlist: parseHostAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
-    onEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
+    onEvent: (ev) => activity.recordEvent(ev),
   });
 }
 
@@ -61,7 +59,7 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
       const store = accessPolicyStore();
       return store ? { accessPolicyStore: store } : {};
     })(),
-    recordAdminEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
+    recordAdminEvent: (ev) => activity.recordEvent(ev),
     serviceName: 'EdgeFetch Hub',
     mcpSlug: 'edgefetch',
     ownerSecret: env.CALLER_TOKEN,
@@ -74,8 +72,8 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
     ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),
     selfHost: url.hostname,
     oauthStore,
-    onEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
-    allowedTargets: ALLOWED_TARGETS,
+    onEvent: (ev) => activity.recordEvent(ev),
+    allowedTargets: ['auto', 'agent'],
     defaultTarget: 'auto',
     getState: () => getMergedPortalState(Date.now()),
     getUpdateStatus: (agents) =>

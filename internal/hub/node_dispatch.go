@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -41,6 +40,8 @@ type nodeDispatch struct {
 	deadline time.Time
 
 	tried map[string]bool
+	// problem is why the last node gave no answer.
+	problem string
 	// pending are the requests that somebody else may still answer.
 	pending []int
 	// notBefore is when the hosts of the pending requests may be asked again.
@@ -79,10 +80,7 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 		d.askPeers()
 	}
 	if d.results == nil && local == nil {
-		if reply, via, status, err := d.noNode(); status == http.StatusTooManyRequests {
-			return reply, via, status, err
-		}
-		return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no remote agents connected and local fallback crawler disabled")
+		return d.noNode()
 	}
 	if d.results == nil {
 		ctx := d.ctx
@@ -95,22 +93,27 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 	return d.reply(), d.via(), http.StatusOK, nil
 }
 
-// noNode says why no node answered: a host asked all of them to wait, or there is none.
+// noNode says why no node answered.
 func (d *nodeDispatch) noNode() (crawl.FetchReply, string, int, error) {
-	if d.site == "" && len(d.tried) == 0 {
-		if wait := time.Until(d.s.allCoolingUntil(d.host(), d.needsBrowser())); wait > 0 {
-			return crawl.FetchReply{}, "hub", http.StatusTooManyRequests,
-				fmt.Errorf("%s asked every connected node to slow down; try again in %d seconds", d.host(), int(wait.Seconds())+1)
-		}
+	why := nodecall.Unanswered{Reason: nodecall.NoNodes, Site: d.site, NeedsBrowser: d.needsBrowser(), Problem: d.problem}
+	if len(d.tried) > 0 {
+		why.Reason = nodecall.Failed
+	} else if wait := time.Until(d.s.allCoolingUntil(d.host(), d.needsBrowser())); wait > 0 && d.site == "" {
+		why.Reason, why.WaitMs = nodecall.Cooling, wait.Milliseconds()
+	} else if d.s.hasConnectedCandidate(d.host(), d.site, d.needsBrowser()) {
+		why.Reason = nodecall.Busy
 	}
-	return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no matching healthy remote agents available")
+	refusal := why.Refusal()
+	return crawl.FetchReply{}, "hub", refusal.Status, refusal
 }
 
-func dispatchErrorCode(status int) string {
-	if status == http.StatusTooManyRequests {
-		return "all_agents_rate_limited"
+// dispatchErrorBody answers a call that DispatchOrFallback could not serve.
+func dispatchErrorBody(err error) map[string]string {
+	code := "hub_unavailable"
+	if refusal := (*nodecall.Refusal)(nil); errors.As(err, &refusal) {
+		code = refusal.Code
 	}
-	return "hub_unavailable"
+	return map[string]string{"error": code, "message": err.Error()}
 }
 
 // askNodes sends the pending requests to one node after the other.
@@ -132,6 +135,7 @@ func (d *nodeDispatch) askNodes() {
 		indices := slices.Clone(d.pending)
 		reply, err := d.s.dispatchToSession(d.ctx, sess, slot, d.part(), d.trace)
 		if err != nil {
+			d.problem = err.Error()
 			if d.site != "" {
 				return
 			}

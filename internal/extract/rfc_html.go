@@ -209,6 +209,9 @@ func (r *rfcReader) onElement(name, attrs string, opens, closes bool) {
 	switch name {
 	case "pre":
 		if opens {
+			if !r.atListItemStart {
+				r.breakLine(2)
+			}
 			r.inPre = true
 			r.pre.Reset()
 		}

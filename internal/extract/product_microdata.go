@@ -197,7 +197,7 @@ func (m *microdataProduct) priceAndCurrency(offer map[string]any) (rawPrice any,
 func (m *microdataProduct) variants() []map[string]any {
 	variants := make([]map[string]any, 0, len(m.offers))
 	for _, offer := range m.offers {
-		variant := productVariant(offer, offerPrice(offer), "")
+		variant := productVariant(offer, "")
 		if currency := stringOr(offer["priceCurrency"], ""); currency != "" {
 			variant["currency"] = SanitizePlainMetadataText(currency, 16)
 		}

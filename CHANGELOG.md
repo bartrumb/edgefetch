@@ -64,6 +64,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **The plain text of a page holds its code.** `text` showed internal marks such as `@@EFCODE_0@@` in the place of
+  highlighted code, code in notes and the checkboxes of task lists.
+- **A page cannot make its Markdown many times larger than itself.** Hidden marks could repeat one long code block
+  thousands of times.
+- **Pages with broken UTF-8 no longer crash two readers**, the one for Magento shop settings and the one for JSR.
+- **Variants that state only a lowest price have that price.**
 - **`read_artifact` and `search_artifact` say when they cannot show a whole document.** Stored Markdown over 4 MB was cut
   without a word. The answer now has `sourceTruncated: true`; the raw artifact is complete.
 - **A catalog whose products cannot be read is an error, not an empty shop.** When storage failed, or when the hub had

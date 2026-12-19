@@ -3210,7 +3210,9 @@ func hnFragmentToMarkdownFullDocGo(fragHTML, baseURL string) string {
 		sub := reSentinelHnCodeFullDocGo.FindStringSubmatch(m)
 		if len(sub) >= 2 {
 			if idx, err := strconv.Atoi(sub[1]); err == nil && idx >= 0 && idx < len(codeBlocks) {
-				return codeBlocks[idx]
+				block := codeBlocks[idx]
+				codeBlocks[idx] = "" // only once, see replaceSentinelPrefixFullDocGo
+				return block
 			}
 		}
 		return ""
@@ -4617,6 +4619,9 @@ func extractPreOnlyDocumentFastPartsFullDocGo(boundedRawHTML string) (string, st
 	return out, prefix, suffixStart, true
 }
 
+// replaceSentinelPrefixFullDocGo puts each entry of stash in the place of its first placeholder and empties it. Further
+// placeholders of the same entry are removed: a page can hide them in character references, and one long entry written
+// many times would fill the memory.
 func replaceSentinelPrefixFullDocGo(s, prefix, suffix string, stash []string) string {
 	if !strings.Contains(s, prefix) {
 		return s
@@ -4643,6 +4648,7 @@ func replaceSentinelPrefixFullDocGo(s, prefix, suffix string, stash []string) st
 			sb.WriteString(s[pos:hit])
 			if err == nil && idx >= 0 && idx < len(stash) {
 				sb.WriteString(stash[idx])
+				stash[idx] = ""
 			}
 			pos = p + sLen
 			continue

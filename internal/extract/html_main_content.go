@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -34,6 +35,7 @@ func (p *htmlPage) buildGenericBody() {
 	w := &htmlMarkdownWriter{baseURL: p.baseURL, includeImages: p.opts.IncludeImages}
 	if hasTags {
 		p.body = standardizeHTMLElements(p.body, w.stashCode, w.stashInline)
+		p.bodyCode = slices.Clone(w.stash)
 		p.collectBodyLinks(isPostBody)
 		if p.opts.IncludeImages {
 			p.images = contentImages(p.body, p.baseURL)

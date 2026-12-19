@@ -15,18 +15,23 @@ const TokenOwner = "owner"
 
 // User is a stored user of the hub.
 type User struct {
-	UserID       string `json:"userId"`
-	GitHubID     string `json:"githubId"`
-	GitHubLogin  string `json:"githubLogin"`
-	Role         string `json:"role"`
-	PromotedBy   string `json:"promotedByOwnerId"`
+	UserID      string `json:"userId"`
+	GitHubID    string `json:"githubId"`
+	GitHubLogin string `json:"githubLogin"`
+	AvatarURL   string `json:"avatarUrl,omitempty"`
+	// Role is "owner" or "member".
+	Role string `json:"role"`
+	// PromotedBy is who made the user an owner: the GitHub ID of the founder, or TokenOwner.
+	PromotedBy   string `json:"promotedByOwnerId,omitempty"`
 	SessionEpoch int    `json:"sessionEpoch"`
-	Disabled     bool   `json:"disabled"`
+	Disabled     bool   `json:"disabled,omitempty"`
 	// AdmittedVia says why the user may sign in: "owner", "allowlist_id", "allowlist_login", "org" or "open".
-	AdmittedVia   string `json:"admittedVia"`
-	AdmittedOrg   string `json:"admittedOrg"`
-	SealedToken   string `json:"encryptedGhToken"`
-	OrgVerifiedAt int64  `json:"orgVerifiedAt"`
+	AdmittedVia   string `json:"admittedVia,omitempty"`
+	AdmittedOrg   string `json:"admittedOrg,omitempty"`
+	SealedToken   string `json:"encryptedGhToken,omitempty"`
+	OrgVerifiedAt int64  `json:"orgVerifiedAt,omitempty"`
+	CreatedAt     int64  `json:"createdAt"`
+	LastLoginAt   int64  `json:"lastLoginAt"`
 }
 
 // Epoch counts the times that all sessions of the user were ended.
@@ -311,36 +316,20 @@ func (s Settings) admit(p GitHubProfile, users []User, orgsAsked bool) SignInChe
 	})
 }
 
-// SignedInUser is what a sign-in changes in the stored user.
-type SignedInUser struct {
-	Role       string `json:"role"`
-	PromotedBy string `json:"promotedByOwnerId,omitempty"`
-	Epoch      int    `json:"sessionEpoch"`
-	// Refusal is set if the user was disabled or deleted while GitHub was asked.
-	Refusal *SignInRefusal `json:"refusal,omitempty"`
-}
-
-// CompleteSignIn decides the role of a person who was let in. latest is the stored user, read after GitHub answered, and
-// nil if there is none; existed tells whether there was one when the sign-in began.
-func (s Settings) CompleteSignIn(p GitHubProfile, latest *User, existed bool) SignedInUser {
-	founder := s.IsFounder(User{UserID: p.UserID, GitHubID: p.ID})
-	if !founder && (latest == nil && existed || latest != nil && latest.Disabled) {
-		return SignedInUser{Refusal: &SignInRefusal{
+// CompleteSignIn returns the kind of UserWrite that stores a person who was let in. latest is the stored user, read after
+// GitHub answered, and nil if there is none; existed tells whether there was one when the sign-in began. The refusal is
+// for somebody who was disabled or deleted while GitHub was asked.
+func (s Settings) CompleteSignIn(p GitHubProfile, latest *User, existed bool) (string, *SignInRefusal) {
+	switch {
+	case s.IsFounder(User{UserID: p.UserID, GitHubID: p.ID}):
+		return "founder_heal", nil
+	case latest == nil && existed || latest != nil && latest.Disabled:
+		return "", &SignInRefusal{
 			Status: 403, Outcome: "account_disabled", Title: "Account Disabled",
 			Message: fmt.Sprintf("GitHub account @%s has been disabled or removed from this Hub.", p.Login),
-		}}
+		}
+	case existed:
+		return "oauth_login_existing", nil
 	}
-	if latest == nil {
-		latest = &User{UserID: p.UserID, GitHubID: p.ID}
-	}
-	out := SignedInUser{Role: "member", Epoch: latest.Epoch()}
-	if latest.Disabled {
-		out.Epoch++
-	}
-	if founder {
-		out.Role, out.PromotedBy = "owner", p.ID
-	} else if s.LiveRole(*latest) == "owner" {
-		out.Role, out.PromotedBy = "owner", latest.PromotedBy
-	}
-	return out
+	return "oauth_login_new", nil
 }

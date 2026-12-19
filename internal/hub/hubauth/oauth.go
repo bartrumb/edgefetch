@@ -364,10 +364,9 @@ func quotaError(description string) *hubrules.OAuthError {
 }
 
 func (m *Manager) quotaLocked(userID string) hubrules.Quota {
-	var user *hubrules.User
-	if u, ok := m.st.Users[userID]; ok && !u.Disabled {
-		rules := u.rules()
-		user = &rules
+	user := m.userLocked(userID)
+	if user != nil && user.Disabled {
+		user = nil
 	}
 	return m.cfg.signInSettings().QuotaFor(userID, user)
 }

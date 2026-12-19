@@ -13,14 +13,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 )
 
@@ -30,31 +32,8 @@ const (
 	ghStateTTL    = 10 * time.Minute
 )
 
-// GitHubUser stores a multi-user GitHub identity and role in oauth_state.json.
-type GitHubUser struct {
-	UserID           string `json:"userId"`
-	GitHubID         string `json:"githubId"`
-	GitHubLogin      string `json:"githubLogin"`
-	AvatarURL        string `json:"avatarUrl,omitempty"`
-	Role             string `json:"role"` // "owner" or "member"
-	SessionEpoch     int    `json:"sessionEpoch"`
-	Disabled         bool   `json:"disabled,omitempty"`
-	AdmittedVia      string `json:"admittedVia,omitempty"`
-	AdmittedOrg      string `json:"admittedOrg,omitempty"`
-	EncryptedGHToken string `json:"encryptedGhToken,omitempty"`
-	OrgVerifiedAt    int64  `json:"orgVerifiedAt,omitempty"`
-	CreatedAt        int64  `json:"createdAt"`
-	LastLoginAt      int64  `json:"lastLoginAt"`
-	PromotedBy       string `json:"promotedByOwnerId,omitempty"`
-}
-
-func (u GitHubUser) rules() hubrules.User {
-	return hubrules.User{
-		UserID: u.UserID, GitHubID: u.GitHubID, GitHubLogin: u.GitHubLogin, Role: u.Role, PromotedBy: u.PromotedBy,
-		SessionEpoch: u.SessionEpoch, Disabled: u.Disabled, AdmittedVia: u.AdmittedVia, AdmittedOrg: u.AdmittedOrg,
-		SealedToken: u.EncryptedGHToken, OrgVerifiedAt: u.OrgVerifiedAt,
-	}
-}
+// GitHubUser is a user as oauth_state.json keeps them.
+type GitHubUser = hubrules.User
 
 func (c Config) signInSettings() hubrules.Settings {
 	return hubrules.Settings{
@@ -379,14 +358,38 @@ func (m *Manager) checkGitHubState(r *http.Request, cookie string, now time.Time
 	return st, nil
 }
 
-func (m *Manager) storedUsers() []hubrules.User {
+func (m *Manager) storedUsers() []GitHubUser {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	users := make([]hubrules.User, 0, len(m.st.Users))
-	for _, u := range m.st.Users {
-		users = append(users, u.rules())
+	return slices.Collect(maps.Values(m.st.Users))
+}
+
+// userLocked returns a copy of the stored user, or nil.
+func (m *Manager) userLocked(userID string) *GitHubUser {
+	if u, ok := m.st.Users[userID]; ok {
+		return &u
 	}
-	return users
+	return nil
+}
+
+// writeUserLocked applies a change to a stored user and saves it. It returns nil if the change does not apply to the
+// user as they are now.
+func (m *Manager) writeUserLocked(w hubrules.UserWrite, holders []GitHubUser) *GitHubUser {
+	written := w.Apply(m.userLocked(w.UserID), holders)
+	if written.User == nil {
+		return nil
+	}
+	for _, evicted := range written.Evicted {
+		m.st.Users[evicted.UserID] = evicted
+		for grantID, grant := range m.st.Grants {
+			if grant.UserID == evicted.UserID {
+				m.revokeGrantLocked(grantID)
+			}
+		}
+	}
+	m.st.Users[w.UserID] = *written.User
+	_ = m.saveLocked()
+	return written.User
 }
 
 // signInWithGitHub decides whether the owner of the GitHub token may sign in, and stores the user.
@@ -422,59 +425,36 @@ func (m *Manager) signInWithGitHub(ctx context.Context, accessToken string, now 
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var latest *hubrules.User
-	stored, exists := m.st.Users[profile.UserID]
-	if exists {
-		u := stored.rules()
-		latest = &u
+	latest := m.userLocked(profile.UserID)
+	kind, refusal := settings.CompleteSignIn(profile, latest, existed)
+	if refusal != nil {
+		return GitHubUser{}, refusal
 	}
-	signedIn := settings.CompleteSignIn(profile, latest, existed)
-	if signedIn.Refusal != nil {
-		return GitHubUser{}, signedIn.Refusal
+	if latest != nil && latest.Role == "owner" && settings.LiveRole(*latest) != "owner" {
+		m.writeUserLocked(hubrules.UserWrite{Kind: "demote_unapproved_owner", User: *latest}, nil)
 	}
-	for _, id := range check.Evict {
-		evicted := m.st.Users[id]
-		m.st.Users[id] = GitHubUser{
-			UserID: id, GitHubID: evicted.GitHubID, GitHubLogin: "__evicted_" + id, Role: "member", Disabled: true,
-			SessionEpoch: evicted.SessionEpoch + 1, CreatedAt: evicted.CreatedAt, LastLoginAt: evicted.LastLoginAt,
-		}
-		for grantID, grant := range m.st.Grants {
-			if grant.UserID == id {
-				m.revokeGrantLocked(grantID)
-			}
-		}
-	}
-	user := GitHubUser{
+	write := hubrules.UserWrite{Kind: kind, User: GitHubUser{
 		UserID: profile.UserID, GitHubID: profile.ID, GitHubLogin: profile.Login, AvatarURL: profile.AvatarURL,
-		Role: signedIn.Role, PromotedBy: signedIn.PromotedBy, SessionEpoch: signedIn.Epoch,
-		AdmittedVia: check.AdmittedVia, AdmittedOrg: org, EncryptedGHToken: sealed,
+		AdmittedVia: check.AdmittedVia, AdmittedOrg: org, SealedToken: sealed,
 		CreatedAt: now.UnixMilli(), LastLoginAt: now.UnixMilli(),
-	}
+	}}
 	if org != "" {
-		user.OrgVerifiedAt = now.UnixMilli()
+		write.OrgVerifiedAt = now.UnixMilli()
 	}
-	if exists {
-		user.CreatedAt = stored.CreatedAt
+	var holders []GitHubUser
+	for _, id := range check.Evict {
+		holders = append(holders, m.st.Users[id])
 	}
-	m.st.Users[user.UserID] = user
-	_ = m.saveLocked()
-	return user, nil
+	return *m.writeUserLocked(write, holders), nil
 }
 
 // demote makes stored owners whom the settings do not allow any more members, and ends their sessions.
 func (m *Manager) demote(userIDs []string) {
-	if len(userIDs) == 0 {
-		return
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, id := range userIDs {
-		if u, ok := m.st.Users[id]; ok {
-			u.Role, u.PromotedBy, u.SessionEpoch = "member", "", max(u.SessionEpoch, 1)+1
-			m.st.Users[id] = u
-		}
+		m.writeUserLocked(hubrules.UserWrite{Kind: "demote_unapproved_owner", User: GitHubUser{UserID: id}}, nil)
 	}
-	_ = m.saveLocked()
 }
 
 func (m *Manager) exchangeGitHubCode(r *http.Request, code, verifier, redirectURI string) (string, error) {
@@ -543,12 +523,11 @@ func (m *Manager) askGitHub(ctx context.Context, accessToken, path string) (stat
 func (m *Manager) liveUser(userID string, sessionEpoch int, always bool) (GitHubUser, hubrules.UserCheck) {
 	settings, now := m.cfg.signInSettings(), m.cfg.Now()
 	m.mu.Lock()
-	u, exists := m.st.Users[userID]
+	stored := m.userLocked(userID)
 	m.mu.Unlock()
-	var stored *hubrules.User
-	if exists {
-		rules := u.rules()
-		stored = &rules
+	var u GitHubUser
+	if stored != nil {
+		u = *stored
 	}
 	check := settings.CheckUser(stored, sessionEpoch, now.UnixMilli(), always)
 	var answer hubrules.OrgAnswer
@@ -560,20 +539,18 @@ func (m *Manager) liveUser(userID string, sessionEpoch int, always bool) (GitHub
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if check.EndAdmission {
-		m.endAdmissionLocked(userID, u.SessionEpoch)
+		m.writeUserLocked(hubrules.UserWrite{Kind: "org_revoke", User: u, ExpectedEpoch: u.SessionEpoch}, nil)
 	}
 	if check.Status != "ok" {
 		return u, check
 	}
 	if asked {
-		cur, ok := m.st.Users[userID]
-		if !ok || cur.Disabled || cur.SessionEpoch != u.SessionEpoch || cur.Role != u.Role {
+		u.AdmittedOrg, u.OrgVerifiedAt = answer.Org, now.UnixMilli()
+		saved := m.writeUserLocked(hubrules.UserWrite{Kind: "org_reverify", User: u, ExpectedEpoch: u.SessionEpoch, ExpectedRole: u.Role}, nil)
+		if saved == nil {
 			return u, hubrules.UserCheck{Status: "refused", Reason: "user_state_changed"}
 		}
-		cur.AdmittedOrg, cur.OrgVerifiedAt = answer.Org, now.UnixMilli()
-		m.st.Users[userID] = cur
-		_ = m.saveLocked()
-		u = cur
+		u = *saved
 	}
 	u.Role = check.Role
 	return u, check
@@ -582,24 +559,12 @@ func (m *Manager) liveUser(userID string, sessionEpoch int, always bool) (GitHub
 // askOrgs asks GitHub about the organizations of a user, with the token that was sealed at sign-in.
 func (m *Manager) askOrgs(settings hubrules.Settings, u GitHubUser) hubrules.OrgAnswer {
 	for _, secret := range settings.SealingSecrets(m.signingSecret) {
-		if token, err := OpenGitHubToken(secret, u.UserID, u.EncryptedGHToken); err == nil && token != "" {
+		if token, err := OpenGitHubToken(secret, u.UserID, u.SealedToken); err == nil && token != "" {
 			status, body := m.askGitHub(context.Background(), token, "/user/orgs?per_page=100")
 			return settings.ReadOrgs(status, body, u.AdmittedOrg)
 		}
 	}
 	return hubrules.OrgAnswer{Status: "not_member", Reason: "unreadable_sealed_gh_token"}
-}
-
-// endAdmissionLocked ends the sessions of a user whose organization no longer lets them in. They can sign in again.
-func (m *Manager) endAdmissionLocked(userID string, epoch int) {
-	u, ok := m.st.Users[userID]
-	if !ok || u.Disabled || u.SessionEpoch != epoch {
-		return
-	}
-	u.SessionEpoch = max(u.SessionEpoch, 1) + 1
-	u.AdmittedVia, u.AdmittedOrg, u.EncryptedGHToken, u.OrgVerifiedAt = "", "", "", 0
-	m.st.Users[userID] = u
-	_ = m.saveLocked()
 }
 
 // liveRole is liveUser for an OAuth token. "owner" (and the empty ID of old grants) is the operator's own token login,

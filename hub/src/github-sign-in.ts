@@ -6,20 +6,18 @@
  * never reach a log or a trace.
  */
 
-import { sha256Base64Url } from './bytes';
-import { base64ToBytes, bytesToBase64Url } from './bytes';
+import { base64ToBytes, bytesToBase64Url, sha256Base64Url } from './bytes';
 import * as oauth from 'oauth4webapi';
 import { sameBytes } from './auth';
-import { ensureD1ColumnsIfMissing } from './d1-schema';
 import {
   type GitHubAuthEnv,
   mintSessionJwt,
+  mirrorUserToD1,
   reconcileUpgradedFounderOwners,
   resolveGitHubSafeFetch,
   sealGitHubUserAccessToken,
   settingsForRules,
   signInSettings,
-  USERS_LEGACY_COLUMN_MIGRATIONS,
 } from './github-auth';
 import {
   formatCookie,
@@ -30,6 +28,7 @@ import {
   type UserAdmissionMethod,
   type UserRole,
 } from './oauth';
+import type { UserMutationKind } from './oauth/types';
 import { signInErrorPage } from './pages';
 import { cookieName, oauthLimits, readHostCookie } from './oauth/rules';
 import { clientRateLimitKey } from './safe-input';
@@ -109,73 +108,6 @@ async function unsealGitHubState(secret: string, raw: string, now: number): Prom
     return parsed;
   } catch {
     return null;
-  }
-}
-
-async function mirrorUserToMetaD1(metaDb: D1Database | undefined, user: HubUserRecord): Promise<void> {
-  if (!metaDb) return;
-  try {
-    await metaDb
-      .prepare(
-        `CREATE TABLE IF NOT EXISTS users (
-           user_id TEXT PRIMARY KEY,
-           github_id TEXT UNIQUE,
-           github_login TEXT NOT NULL,
-           avatar_url TEXT,
-           role TEXT NOT NULL DEFAULT 'member',
-           promoted_by_owner_id TEXT,
-           session_epoch INTEGER NOT NULL DEFAULT 1,
-           disabled INTEGER NOT NULL DEFAULT 0,
-           admitted_via TEXT,
-           admitted_org TEXT,
-           encrypted_gh_token TEXT,
-           org_verified_at INTEGER,
-           created_at INTEGER NOT NULL,
-           last_login_at INTEGER NOT NULL
-         )`,
-      )
-      .run();
-    await ensureD1ColumnsIfMissing({ db: metaDb, table: 'users', columns: USERS_LEGACY_COLUMN_MIGRATIONS });
-    await metaDb
-      .prepare(
-        `INSERT INTO users (
-           user_id, github_id, github_login, avatar_url, role, promoted_by_owner_id, session_epoch, disabled,
-           admitted_via, admitted_org, encrypted_gh_token, org_verified_at, created_at, last_login_at
-         )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(user_id) DO UPDATE SET
-           github_id = COALESCE(excluded.github_id, users.github_id),
-           github_login = excluded.github_login,
-           avatar_url = excluded.avatar_url,
-           role = excluded.role,
-           promoted_by_owner_id = excluded.promoted_by_owner_id,
-           session_epoch = excluded.session_epoch,
-           disabled = excluded.disabled,
-           admitted_via = excluded.admitted_via,
-           admitted_org = excluded.admitted_org,
-           encrypted_gh_token = excluded.encrypted_gh_token,
-           org_verified_at = excluded.org_verified_at,
-           last_login_at = excluded.last_login_at`,
-      )
-      .bind(
-        user.userId,
-        user.githubId ?? null,
-        user.githubLogin ?? user.userId,
-        user.avatarUrl ?? null,
-        user.role,
-        user.role === 'owner' ? (user.promotedByOwnerId ?? null) : null,
-        user.sessionEpoch ?? 1,
-        user.disabled ? 1 : 0,
-        user.admittedVia ?? null,
-        user.admittedOrg ?? null,
-        user.encryptedGhToken ?? null,
-        user.orgVerifiedAt ?? null,
-        user.createdAt,
-        user.lastLoginAt,
-      )
-      .run();
-  } catch {
-    // Non-fatal mirror when optional META D1 is unmigrated or read-only in tests
   }
 }
 
@@ -316,8 +248,6 @@ interface SignInCheck {
   admittedVia?: UserAdmissionMethod;
   refusal?: SignInRefusal;
   askOrgs?: boolean;
-  /** Users who hold the login of the owner. */
-  evict?: string[];
   /** Stored owners whom nothing in the settings allows now. */
   demote?: string[];
 }
@@ -510,7 +440,7 @@ async function admit(s: SignIn, profile: GitHubProfile, accessToken: string, exi
   const users = existing && !listed.some((u) => u.userId === existing.userId) ? [...listed, existing] : listed;
   let check = callCoreWasm<SignInCheck>('check_sign_in', { settings, profile, users });
   for (const u of users) {
-    if (check.demote?.includes(u.userId)) await demote(s, u);
+    if (check.demote?.includes(u.userId)) await s.oauthStore.upsertUser({ ...u, mutationKind: 'demote_unapproved_owner' });
   }
   if (check.askOrgs) {
     const reply = await readGitHub(s, accessToken, '/user/orgs?per_page=100');
@@ -529,64 +459,7 @@ async function admit(s: SignIn, profile: GitHubProfile, accessToken: string, exi
     if (event) await s.onEvent?.({ level: 'warn', category: 'oauth', event, summary, details: { userId, githubLogin, ...details } });
     throw refusedBy(refusal);
   }
-  if (admittedVia === 'owner') await evictFromFounderLogin(s, profile, users.filter((u) => check.evict?.includes(u.userId)));
   return { admittedVia };
-}
-
-async function demote(s: SignIn, u: HubUserRecord): Promise<void> {
-  const { ownerId } = signInSettings(s.env);
-  await s.oauthStore.upsertUser({
-    ...u,
-    role: 'member',
-    promotedByOwnerId: undefined,
-    sessionEpoch: (u.sessionEpoch ?? 1) + 1,
-    mutationKind: 'demote_unapproved_owner',
-    ...(ownerId ? { reconcilePinnedOwnerId: ownerId } : {}),
-  });
-}
-
-/** Disables other accounts that hold the login of the owner, and ends their access. */
-async function evictFromFounderLogin(s: SignIn, founder: GitHubProfile, users: HubUserRecord[]): Promise<void> {
-  const { oauthStore, metaDb, now } = s;
-  const login = founder.login.toLowerCase();
-  for (const u of users) {
-    await oauthStore.upsertUser({
-      ...u,
-      disabled: true,
-      role: 'member',
-      promotedByOwnerId: undefined,
-      sessionEpoch: (u.sessionEpoch ?? 1) + 1,
-      githubLogin: `__evicted_${u.userId}`,
-      admittedVia: undefined,
-      admittedOrg: undefined,
-      encryptedGhToken: undefined,
-      orgVerifiedAt: undefined,
-      mutationKind: 'admin_disable',
-      callerIsImmutableFounder: true,
-    });
-    const grants = await Promise.resolve(oauthStore.listGrants(now, u.userId)).catch(() => []);
-    for (const g of grants) {
-      await Promise.resolve(oauthStore.revokeGrant(g.grantId, u.userId)).catch(() => false);
-    }
-  }
-  await metaDb
-    ?.prepare(
-      `UPDATE users
-          SET disabled = 1,
-              role = 'member',
-              promoted_by_owner_id = NULL,
-              session_epoch = COALESCE(session_epoch, 1) + 1,
-              github_login = '__evicted_' || user_id,
-              github_id = CASE WHEN github_id = ?1 THEN NULL ELSE github_id END,
-              admitted_via = NULL,
-              admitted_org = NULL,
-              encrypted_gh_token = NULL,
-              org_verified_at = NULL
-        WHERE user_id != ?2 AND (LOWER(github_login) = ?3 OR github_id = ?1)`,
-    )
-    .bind(founder.id, founder.userId, login)
-    .run()
-    .catch(() => undefined);
 }
 
 /**
@@ -603,30 +476,51 @@ async function saveUser(
   const { userId, login } = profile;
   const latest = await oauthStore.getUser(userId);
   const decide = (user: HubUserRecord | null) =>
-    callCoreWasm<{ role: UserRole; promotedByOwnerId?: string; sessionEpoch: number; refusal?: SignInRefusal }>('complete_sign_in', {
+    callCoreWasm<{ kind: UserMutationKind; refusal?: SignInRefusal }>('complete_sign_in', {
       settings: settingsForRules(s.env),
       profile,
       user,
       existed: Boolean(existing),
     });
-  const { refusal, ...decided } = decide(latest);
+  const { kind, refusal } = decide(latest);
   if (refusal) throw refusedBy(refusal);
-  const isFounder = admission.admittedVia === 'owner';
   const { ownerId } = signInSettings(s.env);
   const saved = await oauthStore.upsertUser({
     userId,
     githubId: profile.id,
     githubLogin: login,
     ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
-    ...decided,
-    disabled: false,
+    role: 'member',
     ...admission,
-    createdAt: latest?.createdAt ?? existing?.createdAt ?? now,
+    createdAt: now,
     lastLoginAt: now,
-    mutationKind: isFounder ? 'founder_heal' : existing ? 'oauth_login_existing' : 'oauth_login_new',
+    mutationKind: kind,
     ...(ownerId ? { reconcilePinnedOwnerId: ownerId } : {}),
   });
-  if (!isFounder && (saved.mutationAborted || saved.disabled)) throw refusedBy(decide({ ...saved, disabled: true }).refusal!);
-  await mirrorUserToMetaD1(s.metaDb, saved);
-  return { ...saved, sessionEpoch: saved.sessionEpoch ?? decided.sessionEpoch };
+  if (saved.mutationAborted || saved.disabled) throw refusedBy(decide({ ...saved, disabled: true }).refusal!);
+  if (kind === 'founder_heal') await evictFromD1(s, profile);
+  await mirrorUserToD1(s.metaDb, saved);
+  return saved;
+}
+
+/** The store evicts whoever holds the login or the ID of the founder. This does the same in the copy in D1. */
+async function evictFromD1(s: SignIn, founder: GitHubProfile): Promise<void> {
+  await s.metaDb
+    ?.prepare(
+      `UPDATE users
+          SET disabled = 1,
+              role = 'member',
+              promoted_by_owner_id = NULL,
+              session_epoch = COALESCE(session_epoch, 1) + 1,
+              github_login = '__evicted_' || user_id,
+              github_id = CASE WHEN github_id = ?1 THEN NULL ELSE github_id END,
+              admitted_via = NULL,
+              admitted_org = NULL,
+              encrypted_gh_token = NULL,
+              org_verified_at = NULL
+        WHERE user_id != ?2 AND (LOWER(github_login) = LOWER(?3) OR github_id = ?1)`,
+    )
+    .bind(founder.id, founder.userId, founder.login)
+    .run()
+    .catch(() => undefined);
 }

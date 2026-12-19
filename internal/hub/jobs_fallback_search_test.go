@@ -10,6 +10,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 // coverage-none jobs call: every board URL answers 404 (synthetic company, no real application data).
@@ -53,8 +54,8 @@ func TestExecuteJobsFallbackSearchReturnsUnverifiedLeads(t *testing.T) {
 		defer mu.Unlock()
 		got = req
 		return &WebSearchResponse{Provider: "test", Results: []WebSearchHit{
-			{Title: "Examplecorp careers", URL: "https://careers.example.com/jobs", Snippet: "Open roles at Examplecorp"},
-			{Title: "Insecure", URL: "http://careers.example.com/x"},
+			{Result: websearch.Result{Title: "Examplecorp careers", URL: "https://careers.example.com/jobs"}, Snippet: "Open roles at Examplecorp"},
+			{Result: websearch.Result{Title: "Insecure", URL: "http://careers.example.com/x"}},
 		}}, nil
 	})
 	out, st := h.ExecuteJobs(context.Background(), map[string]any{"company": "Examplecorp", "query": "Engineer", "fallbackSearch": true}, http.Header{}, "owner")

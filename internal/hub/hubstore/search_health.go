@@ -1,68 +1,55 @@
 package hubstore
 
 import (
-	"maps"
+	"cmp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
-// searchHealth is this process's provider circuits and search spend (the self-hosted hub has one process, so memory is
-// the whole picture; spend restarts at zero after a restart).
-type searchHealth struct {
-	mu       sync.Mutex
-	breakers map[string]websearch.BreakerState
-	// spend is USD by day ("2006-01-02") then provider.
-	spend map[string]map[string]float64
-	calls map[string]map[string]int
+// providerHealth is shared by all searches of this hub.
+var providerHealth websearch.Health
+
+// searchSpend counts what the searches of this process cost, by day ("2006-01-02") and provider. It restarts at zero
+// with the process.
+type searchSpend struct {
+	mu   sync.Mutex
+	days map[string]map[string]providerDay
 }
 
-var health = &searchHealth{
-	breakers: map[string]websearch.BreakerState{},
-	spend:    map[string]map[string]float64{},
-	calls:    map[string]map[string]int{},
+type providerDay struct {
+	calls int
+	usd   float64
 }
 
-func (h *searchHealth) snapshot() map[string]websearch.BreakerState {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return maps.Clone(h.breakers)
-}
+var spend = &searchSpend{days: map[string]map[string]providerDay{}}
 
-func (h *searchHealth) store(states map[string]websearch.BreakerState) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	maps.Copy(h.breakers, states)
-}
-
-// record updates a provider's circuit and spend after a call, returning the circuit label.
-func (h *searchHealth) record(c websearch.CallRecord, now time.Time) string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	failed := c.Code != "" || websearch.SoftFailure(c)
-	next := websearch.BreakerRecord(h.breakers[c.Provider], failed, now.UnixMilli())
-	h.breakers[c.Provider] = next
+func (s *searchSpend) add(calls []websearch.ProviderSpend, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	day := now.UTC().Format("2006-01-02")
-	if h.spend[day] == nil {
-		h.spend[day], h.calls[day] = map[string]float64{}, map[string]int{}
+	if s.days[day] == nil {
+		s.days[day] = map[string]providerDay{}
 	}
-	h.spend[day][c.Provider] += c.CostUSD
-	h.calls[day][c.Provider]++
-	return websearch.BreakerLabel(next, now.UnixMilli())
+	for _, c := range calls {
+		d := s.days[day][c.Provider]
+		s.days[day][c.Provider] = providerDay{d.calls + 1, d.usd + c.CostUSD}
+	}
 }
 
-// monthSpent is this calendar month's spend by provider.
-func (h *searchHealth) monthSpent(now time.Time) map[string]float64 {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	prefix := now.UTC().Format("2006-01")
+// month is this calendar month's spend by provider.
+func (s *searchSpend) month(now time.Time) map[string]float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	month := now.UTC().Format("2006-01")
 	out := map[string]float64{}
-	for day, byProv := range h.spend {
-		if len(day) >= 7 && day[:7] == prefix {
-			for p, v := range byProv {
-				out[p] += v
+	for day, providers := range s.days {
+		if strings.HasPrefix(day, month) {
+			for id, d := range providers {
+				out[id] += d.usd
 			}
 		}
 	}
@@ -79,29 +66,20 @@ type SearchSpendDay struct {
 
 // SearchSpend returns spend per provider per day for the last `days` days, newest first.
 func SearchSpend(days int, now time.Time) []SearchSpendDay {
-	health.mu.Lock()
-	defer health.mu.Unlock()
+	spend.mu.Lock()
+	defer spend.mu.Unlock()
 	cutoff := now.UTC().AddDate(0, 0, -max(1, days)+1).Format("2006-01-02")
 	out := []SearchSpendDay{}
-	for day, byProv := range health.spend {
+	for day, byProv := range spend.days {
 		if day < cutoff {
 			continue
 		}
-		for p, v := range byProv {
-			out = append(out, SearchSpendDay{Day: day, Provider: p, Calls: health.calls[day][p], CostUSD: v})
+		for p, d := range byProv {
+			out = append(out, SearchSpendDay{Day: day, Provider: p, Calls: d.calls, CostUSD: d.usd})
 		}
 	}
 	slices.SortFunc(out, func(a, b SearchSpendDay) int {
-		if a.Day != b.Day {
-			if a.Day > b.Day {
-				return -1
-			}
-			return 1
-		}
-		if a.Provider < b.Provider {
-			return -1
-		}
-		return 1
+		return cmp.Or(cmp.Compare(b.Day, a.Day), cmp.Compare(a.Provider, b.Provider))
 	})
 	return out
 }

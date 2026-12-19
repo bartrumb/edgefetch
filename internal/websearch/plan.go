@@ -37,8 +37,8 @@ type PlanInput struct {
 	CollectionsRequested int `json:"collectionsRequested"`
 	// HasCollectionSearch is true when the hub can search stored collections at all.
 	HasCollectionSearch bool `json:"hasCollectionSearch"`
-	// Breakers are the hub's circuit states by provider; NowMs is the hub's clock.
-	Breakers map[string]BreakerState `json:"breakers,omitempty"`
+	// Breakers are the circuits of the providers (see Health); NowMs is the hub's clock.
+	Breakers map[string]BreakerState `json:"-"`
 	NowMs    int64                   `json:"nowMs,omitempty"`
 	// MonthCaps are the operator's SEARCH_BUDGET_<PROVIDER>_USD_MONTH by provider, and MonthSpentUSD this month's spend.
 	// SpendKnown false with a cap set skips the provider (fail closed).
@@ -99,10 +99,8 @@ type Plan struct {
 	EdgeMap                 EdgeMapSpec   `json:"edgeMap"`
 	CanEdgeMap              bool          `json:"canEdgeMap"`
 
-	// Skipped are providers the plan left out (open circuit, budget); Breakers are the circuit states to store now
-	// (a half-open probe marks its circuit before the call goes out).
-	Skipped  []CallRecord            `json:"skipped,omitempty"`
-	Breakers map[string]BreakerState `json:"breakers,omitempty"`
+	// Skipped are providers the plan left out (open circuit, budget).
+	Skipped []CallRecord `json:"skipped,omitempty"`
 	// BudgetUSD (request budgetUsd) and TimeoutMs (request timeoutMs, 1-60 s) bound this search; 0 = none.
 	BudgetUSD float64 `json:"budgetUsd,omitempty"`
 	TimeoutMs int     `json:"timeoutMs,omitempty"`
@@ -566,7 +564,6 @@ func truthy(v any) bool {
 // applyHealthAndBudgets drops providers whose monthly cap is spent (or unknown with a cap set), whose cost would exceed
 // the request budget (worst case: every phase and the fallback run), or whose circuit is open, recording why.
 func applyHealthAndBudgets(out *Plan, in PlanInput) {
-	out.Breakers = map[string]BreakerState{}
 	spent := 0.0
 	keep := func(id string) bool {
 		cost := CostOf(id)
@@ -578,13 +575,9 @@ func applyHealthAndBudgets(out *Plan, in PlanInput) {
 			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "budget_exceeded", Skipped: true})
 			return false
 		}
-		ok, next := BreakerAllow(in.Breakers[id], in.NowMs)
-		if !ok {
+		if ok, _ := BreakerAllow(in.Breakers[id], in.NowMs); !ok {
 			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "breaker_open", Skipped: true, Breaker: "open"})
 			return false
-		}
-		if next != in.Breakers[id] {
-			out.Breakers[id] = next
 		}
 		spent += cost
 		return true

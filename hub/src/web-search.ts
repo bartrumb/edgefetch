@@ -1,175 +1,97 @@
 /**
- * Web search (`POST /v1/search` and the MCP tool `search`) on the Cloudflare hub.
- *
- * Everything that is not I/O lives once, in Go (package `internal/websearch`, reached through the WASM engine): the
- * search plan, the shaping of hits, rank fusion and the final scores. The self-hosted Go hub runs the same code. This
- * module asks the sources: stored collections, the maps of named sites, the search providers (`search-providers.ts`),
- * one Wikipedia page, the optional rerank model, and the nodes for page text.
+ * Web search (`POST /v1/search` and the MCP tool `search`). A search is a Go state machine, `websearch.Search`, stepped
+ * through WASM (`search_step`). It picks the sources, the order and the pace, and writes the reply. This file makes the
+ * calls it asks for and reports how each one ended. The self-hosted hub runs the same machine.
  */
-
 import { sha256Hex } from './bytes';
 import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
-import type { AskNode } from './node-processing';
-import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { detectPromptInjection } from './markdown-checks';
+import type { AskNode, NodeCall } from './node-processing';
+import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { D1FtsSearchIndex } from './search-index';
 import {
-  breakerStates,
-  callSearchProvider,
-  configuredSearchProviders,
-  forgetProviderStateForTests,
-  keepBreakerStates,
-  recordProviderCall,
-  type BreakerState,
-  type CallRecord,
-  type ProviderInput,
-  type SearchBindings,
-  type SearchItem,
-} from './search-providers';
-import { forgetMonthSpendForTests, readCachedList, readMonthSpend, searchMonthCaps, writeCachedList, writeSearchTelemetry, type SearchSummary } from './search-store';
-import { callCoreWasm } from './wasm-bridge';
-import { parseWikipediaArticleUrl } from './wikipedia';
+  forgetMonthSpendForTests,
+  type ProviderSpend,
+  readCachedList,
+  readMonthSpend,
+  searchMonthCaps,
+  type SearchSummary,
+  writeCachedList,
+  writeSearchTelemetry,
+} from './search-store';
+import type { OptionalStorageBindings } from './storage';
+import { callCoreWasm, resetWasmReactor } from './wasm-bridge';
 
-export type { SearchBindings } from './search-providers';
+type Json = Record<string, unknown>;
 
-/** How long a site map may still take once the search providers have found enough. */
-const SITE_MAP_GRACE_MS = 2_500;
+export interface SearchBindings extends OptionalStorageBindings {
+  SERPER_API_KEY?: string;
+  BRAVE_API_KEY?: string;
+  TAVILY_API_KEY?: string;
+  SEARXNG_URL?: string;
+  SEARCH_DISABLE_BRAVE?: string;
+  /** `waterfall` overrides callers' `defaultMode: 'rrf'` (Serper-first everywhere). */
+  SEARCH_DEFAULT_MODE?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  /** API token with Account > Workers AI > Read and Account > AI Gateway > Read (REST path). */
+  CLOUDFLARE_WEBSEARCH_API_TOKEN?: string;
+  CLOUDFLARE_AI_GATEWAY_ID?: string;
+  /** `ceramic` (default) | `exa` | `linkup`. */
+  CLOUDFLARE_WEBSEARCH_PROVIDER?: string;
+  CLOUDFLARE_WEBSEARCH_BYOK_ALIAS?: string;
+  /** Ceramic.ai Search API key (direct; https://api.ceramic.ai/search). */
+  CERAMIC_API_KEY?: string;
+  /** OpenRouter key; also enables search reranking when SEARCH_RERANK_MODEL is set or a caller passes `rerank`. */
+  OPENROUTER_API_KEY?: string;
+  /** OpenRouter rerank model applied to fused results by default (e.g. `cohere/rerank-5-fast`); unset = off. */
+  SEARCH_RERANK_MODEL?: string;
+}
 
-/** Time for `include_raw_content`. Pages that miss it keep their snippet and have no `rawContent`. */
-const SEARCH_ENRICH_BUDGET_MS = 15_000;
+/** Provider secrets the manifests may name; anything else is refused. */
+const PROVIDER_SECRETS = ['SERPER_API_KEY', 'BRAVE_API_KEY', 'TAVILY_API_KEY', 'CERAMIC_API_KEY', 'CLOUDFLARE_WEBSEARCH_API_TOKEN'] as const;
 
-/**
- * Pages of one host fetched for `include_raw_content`. Nodes fetch a host's pages one after the other, so more of them
- * would use up the time of the other hosts. Further results of the host come from the scrape cache, or keep their snippet.
- */
-const SEARCH_ENRICH_MAX_FETCH_PER_HOST = 2;
-
-interface SearchResultEntry {
-  title: string;
-  url: string;
-  content: string;
-  score: number;
+interface ProviderCall {
   provider: string;
-  providers: string[];
-  canonicalTitle?: string;
-  lang?: string;
-  rawContent?: string;
-  chunks?: unknown[];
-  /** Set when the title, snippet or page text carries instructions aimed at an agent. */
-  promptInjection?: { detected: true; triggers: string[] };
+  method: string;
+  url?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  secretEnv?: string;
+  secretHeader?: string;
+  secretPrefix?: string;
+  timeoutMs: number;
+  binding?: string;
+  bindingBody?: Json;
 }
 
-export interface SearchRequestPayload {
-  /** When true, results flagged for prompt injection are dropped instead of only annotated. */
-  checkPromptInjection?: unknown;
-  /** `false` disables reranking, `true` uses the operator default model, a string names an allowed rerank model. */
-  rerank?: unknown;
-  query?: unknown;
-  q?: unknown;
-  wikipedia?: unknown;
-  lang?: unknown;
-  max_results?: unknown;
-  maxResults?: unknown;
-  limit?: unknown;
-  mode?: unknown;
-  providers?: unknown;
-  federate?: unknown;
-  max_age_ms?: unknown;
-  maxAgeMs?: unknown;
-  noCache?: unknown;
-  include_domains?: unknown;
-  includeDomains?: unknown;
-  exclude_domains?: unknown;
-  excludeDomains?: unknown;
-  time_range?: unknown;
-  timeRange?: unknown;
-  include_raw_content?: unknown;
-  includeRawContent?: unknown;
-  chunks_per_source?: unknown;
-  chunksPerSource?: unknown;
-  include_answer?: unknown;
-  includeAnswer?: unknown;
-  collections?: unknown;
-  collectionId?: unknown;
-  collection?: unknown;
-  target?: unknown;
-  site?: unknown;
-}
-
-interface SearchList {
-  provider: string;
-  items: SearchItem[];
-}
-
-interface SearchFilters {
-  includeDomains: string[];
-  excludeDomains: string[];
-  sitePrefixes: string[];
-}
-
-/** websearch.Plan (see internal/websearch/plan.go). */
-interface SearchPlan {
-  ok: boolean;
-  status?: number;
-  error?: string;
-  message?: string;
-  retryable?: boolean;
-  query: string;
-  maxResults: number;
-  excludeDomains: string[];
-  mode: 'waterfall' | 'rrf';
-  phases: string[][];
-  fallback: string[];
-  skipCloudflareUnlessCeramicFailed?: boolean;
-  minSatisfiedHits: number;
-  hasExternal: boolean;
-  inputs: Record<string, ProviderInput>;
-  wikipedia: { resolver: boolean; lang: string; host: string; guessUrl?: string };
-  effectiveIncludeDomains: string[];
-  serpQuery: string;
-  edgeMap: { domains: string[]; siteDomains: string[]; siteUrls: string[]; sitePrefixes: string[]; filterTerms: string };
-  canEdgeMap: boolean;
-  timeRange: string;
-  cacheMaxAgeMs: number;
-  cacheTtlMs: number;
-  cacheKeys?: Record<string, string>;
-  class: string;
-  diversity: boolean;
-  detail: string;
-  unhonored?: string[];
-  skipped?: CallRecord[];
-  breakers?: Record<string, BreakerState>;
-  budgetUsd?: number;
-  timeoutMs?: number;
-}
-
-/** websearch.Entry: one fused candidate. */
-interface FusedEntry {
-  url: string;
-  fetchUrl?: string;
-  title: string;
-  content: string;
-  rrfScore: number;
-  providers: string[];
-  isFiller?: boolean;
-}
-
-interface RerankInfo {
-  model: string;
-  applied: boolean;
-  candidates: number;
-  latencyMs: number;
-  fallback?: string;
+/** websearch.SearchCall: one of its parts is set. */
+interface Call {
+  id: number;
+  cache?: { provider: string; key: string; maxAgeMs: number };
+  provider?: ProviderCall;
+  collection?: { key: string; query: string; limit: number };
+  node?: { path: NodeCall['path']; purpose: string; payload: Json; texts?: Record<string, string> };
+  rerank?: { endpoint: string; body: string; timeoutMs: number };
 }
 
 interface SearchReply {
   status: number;
   via: string;
-  body: Record<string, unknown>;
+  body: Json;
 }
 
-interface SearchCall {
-  payload: SearchRequestPayload;
+interface SearchStep {
+  state: Json;
+  action: {
+    calls?: Call[];
+    waitMs?: number;
+    store?: { key: string; items: unknown[]; ttlMs: number };
+    reply?: SearchReply & { attributes?: Json; telemetry?: SearchSummary; query?: string; spend?: ProviderSpend[] };
+  };
+}
+
+interface SearchParams {
+  payload: object;
   env: SearchBindings;
   /**
    * Reads sites for the search: the `site:`/include_domains map, the Wikipedia title guess and include_raw_content.
@@ -177,6 +99,7 @@ interface SearchCall {
    * and search providers only, and names the skipped options in `unhonoredOptions`.
    */
   askNode?: AskNode | undefined;
+  /** Answers the provider requests in a test. They are then neither paced nor cached. */
   providerFetchFn?: typeof fetch;
   source?: string;
   userId?: string;
@@ -185,527 +108,189 @@ interface SearchCall {
    * Strategy when the payload names no `mode`, `federate` or `providers`. Direct search surfaces (MCP `search`,
    * `/v1/search`, compat search) pass `'rrf'`: Serper and Brave in parallel, fused. Internal fan-out (agent loop, jobs)
    * keeps the Serper-first waterfall so it never queues behind Brave's 1 req/s pacing. `SEARCH_DEFAULT_MODE=waterfall`
-   * forces the waterfall everywhere. The policy itself lives in Go (websearch.MakePlan).
+   * forces the waterfall everywhere.
    */
   defaultMode?: 'waterfall' | 'rrf';
 }
 
-/** The stored collections one search reads. */
-interface Collections {
-  collections: Array<{ key: string; name: string }>;
-  /** The caller chose them, so a collection without hits is named too. */
-  areChosen: boolean;
-}
-
-/** One search while it runs. */
-interface SearchRun {
-  payload: SearchRequestPayload;
-  env: SearchBindings;
-  askNode: AskNode | undefined;
+interface SearchHost extends SearchParams {
   source: string;
   userId: string;
-  isPrivate: boolean;
-  tracer: RequestTracer | null;
-  fetchFn: typeof fetch;
-  /** False when a test sends the provider requests itself: no pacing and no cache. */
-  isPaced: boolean;
-  collections: Collections;
-  plan: SearchPlan;
-  filters: SearchFilters;
-  startedAt: number;
-  /** When the caller's `timeoutMs` ends (ms epoch); 0 means never. */
-  deadline: number;
-  calls: CallRecord[];
-  errors: Array<{ provider: string; error: string }>;
-  unhonored: string[];
+  span: RequestTracer | null;
+  /** The page texts for `include_raw_content`, by address. They stay here, because they can be large. */
+  pages: Map<unknown, Json>;
 }
 
-/** What the sources found, and the names of those that helped. */
-interface Gathered {
-  lists: SearchList[];
-  via: string[];
-  cache: string;
-  cached: boolean;
-}
-
-const markOf = (isPrivate: boolean) => (isPrivate ? { visibility: 'private' as const } : {});
-const isOver = (run: SearchRun) => run.deadline > 0 && Date.now() >= run.deadline;
-
-/** Whether enough hits pass the filters, and how many hits are Wikipedia articles. */
-function countHits(lists: SearchList[], filters: SearchFilters, maxResults = 0) {
-  return callCoreWasm<{ isEnough: boolean; wikipediaArticles: number }>('search_count', { lists, filters, maxResults });
-}
-
+/** Forgets how the providers did, and what they cost this month. */
 export function resetSearchProviderPacingForTests(): void {
-  forgetProviderStateForTests();
+  resetWasmReactor();
   forgetMonthSpendForTests();
 }
 
-export async function executeSearchCall(call: SearchCall): Promise<SearchReply> {
-  const tracer = getActiveRequestTracer(call.tracer);
-  return tracer ? tracer.run(() => search(call, tracer)) : search(call, null);
+export async function executeSearchCall(params: SearchParams): Promise<SearchReply> {
+  const { payload, source = 'search', userId = 'owner' } = params;
+  const refused = cookiesRefused(payload);
+  if (refused) return { status: 400, via: 'hub', body: refused };
+  const tracer = getActiveRequestTracer(params.tracer);
+  const host: SearchHost = { ...params, source, userId, span: tracer, pages: new Map() };
+  return tracer ? tracer.run(() => search(host)) : search(host);
 }
 
-async function search(call: SearchCall, tracer: RequestTracer | null): Promise<SearchReply> {
-  const run = await startSearch(call, tracer);
-  if ('status' in run) return run;
-  const { plan, isPrivate } = run;
+const searchStep = (payload: Json) => callCoreWasm<SearchStep>('search_step', payload);
 
-  const gathered = await gatherHits(run);
-  await addGuessedWikipediaArticle(run, gathered);
-  const pool = callCoreWasm<{ pool: FusedEntry[] }>('search_fuse', {
-    lists: gathered.lists,
-    filters: run.filters,
-    query: plan.query,
-    wikipediaResolver: plan.wikipedia.resolver,
-    maxResults: plan.maxResults,
-  }).pool;
-  const reranked = await rerank(run, pool);
-  const { results } = callCoreWasm<{ results: SearchResultEntry[] }>('search_finalize', {
-    pool,
-    maxResults: plan.maxResults,
-    order: reranked.order,
-    scores: reranked.scores,
-    diversity: plan.diversity,
-    detail: plan.detail,
-  });
-
-  const via = gathered.via.join('+') || gathered.lists.map((l) => l.provider).join('+') || 'search';
-  const textVia = await addPageText(run, results);
-  const flagged = flagPromptInjection(results);
-  const isDropping = run.payload.checkPromptInjection === true;
-  const returned = isDropping ? results.filter((r) => !r.promptInjection) : results;
-  const { cached } = gathered;
-  const summary = await summarize(run, gathered.cache, reranked.info, returned.length);
-  tracer?.setAttribute('search.prompt_injection_flagged', flagged);
-  tracer?.setAttribute('search.mode', plan.mode);
-  tracer?.setAttribute('search.query_length', plan.query.length);
-  tracer?.setAttribute('search.cached', cached);
-  tracer?.setAttribute('search.result_count', results.length);
-
-  return {
-    status: 200,
-    via: textVia ? `${via}+${textVia}` : via,
-    body: {
-      ok: true,
-      ...markOf(isPrivate),
-      query: plan.query,
-      cached,
-      results: returned,
-      ...(flagged > 0 ? { promptInjection: { flagged, ...(isDropping ? { dropped: flagged } : {}) } } : {}),
-      ...(run.unhonored.length > 0 ? { unhonoredOptions: run.unhonored } : {}),
-      ...(run.errors.length > 0 ? { providerErrors: run.errors } : {}),
-      ...(reranked.info ? { rerank: reranked.info } : {}),
-      class: plan.class,
-      costUsd: summary.costUsd,
-      trace: summary.trace,
-    },
-  };
-}
-
-/** Checks the call and has Go plan it. Returns the reply instead when the search is refused. */
-async function startSearch(call: SearchCall, tracer: RequestTracer | null): Promise<SearchRun | SearchReply> {
-  const { payload, env, askNode, source = 'search', userId = 'owner' } = call;
-  const isPrivate = isPrivateRequestPayload(payload as Record<string, unknown>, userId);
-  const refusal = cookiesRefused(payload);
-  if (refusal) return { status: 400, via: 'hub', body: refusal };
-  const { collectionId, collection, collections: list } = payload;
-  const collections = callCoreWasm<Collections & { refusal?: { status: number; error: string; message: string } }>('collections_choose', {
-    payload: { collectionId, collection, collections: list },
-    userId,
-    private: isPrivate,
-  });
-  if (collections.refusal) {
-    const { status, error, message } = collections.refusal;
-    return { status, via: 'hub', body: { ok: false, ...markOf(isPrivate), error, message } };
+async function search(host: SearchHost): Promise<SearchReply> {
+  const { env } = host;
+  let { state, action } = searchStep({ start: await searchInput(host) });
+  const open = new Map<number, Promise<Json & { id: number }>>();
+  while (!action.reply) {
+    for (const call of action.calls ?? []) {
+      const ended = perform(call, host).catch((e: unknown) => ({ failure: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }));
+      open.set(call.id, ended.then((event) => ({ ...event, id: call.id })));
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { waitMs } = action;
+    const waited = waitMs ? [new Promise<{ id: number }>((r) => (timer = setTimeout(r, waitMs, { id: 0 })))] : [];
+    const event = await Promise.race([...open.values(), ...waited]);
+    clearTimeout(timer);
+    open.delete(event.id);
+    ({ state, action } = searchStep({ state, event: { ...event, nowMs: Date.now() } }));
+    const { store } = action;
+    if (store && env.META) await writeCachedList(env.META, await sha256Hex(store.key), store.items, Date.now(), store.ttlMs);
   }
 
-  const startedAt = Date.now();
-  const plan = await planSearch(call, collections, startedAt);
-  if (!plan.ok) return refuse(plan, isPrivate);
-  keepBreakerStates(plan.breakers ?? {});
-  return {
-    payload,
-    env,
-    askNode,
-    source,
-    userId,
-    isPrivate,
-    tracer,
-    fetchFn: call.providerFetchFn ?? fetch,
-    isPaced: call.providerFetchFn === undefined,
-    collections,
-    plan,
-    filters: {
-      includeDomains: plan.effectiveIncludeDomains,
-      excludeDomains: plan.excludeDomains,
-      sitePrefixes: plan.edgeMap.sitePrefixes,
-    },
-    startedAt,
-    deadline: plan.timeoutMs ? startedAt + plan.timeoutMs : 0,
-    calls: [...(plan.skipped ?? [])],
-    errors: [],
-    unhonored: [...(plan.unhonored ?? [])],
-  };
+  const { status, via, body, attributes = {}, telemetry, query = '', spend = [] } = action.reply;
+  for (const [name, value] of Object.entries(attributes)) host.span?.setAttribute(name, value as string | number | boolean);
+  if (env.META) await writeSearchTelemetry(env.META, spend, telemetry && { ...telemetry, queryHash: await sha256Hex(query.toLowerCase()) });
+  for (const result of Array.isArray(body.results) ? (body.results as Json[]) : []) {
+    const { rawContent, chunks } = host.pages.get(result.url) ?? {};
+    if (typeof rawContent === 'string') result.rawContent = rawContent;
+    if (Array.isArray(chunks)) result.chunks = chunks;
+  }
+  if (body.retryable) {
+    // The hint is for the operator. The caller only gets the error code.
+    const hint = 'web search has no provider: set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, or bind the SEARCH D1 index';
+    console.warn(JSON.stringify({ event: body.error, hint }));
+  }
+  return { status, via, body };
 }
 
-async function planSearch(call: SearchCall, collections: Collections, now: number): Promise<SearchPlan> {
-  const { env } = call;
-  const configured = configuredSearchProviders(env);
+/** websearch.SearchInput: the request, and what this hub has. */
+async function searchInput({ payload, env, userId, askNode, defaultMode, providerFetchFn }: SearchHost): Promise<Json> {
+  const has = (value: string | undefined) => Boolean(value?.trim());
+  const hasBinding = typeof env.AI?.websearch === 'function';
+  const configured = {
+    serper: has(env.SERPER_API_KEY),
+    brave: has(env.BRAVE_API_KEY),
+    tavily: has(env.TAVILY_API_KEY),
+    searxng: has(env.SEARXNG_URL),
+    ceramic: has(env.CERAMIC_API_KEY),
+    cloudflare: hasBinding || (has(env.CLOUDFLARE_ACCOUNT_ID) && has(env.CLOUDFLARE_WEBSEARCH_API_TOKEN)),
+  };
+  const now = Date.now();
   const monthCaps = searchMonthCaps(env, Object.keys(configured));
   const monthSpent = Object.keys(monthCaps).length > 0 ? await readMonthSpend(env.META, now) : {};
-  return callCoreWasm<SearchPlan>('search_plan', {
-    breakers: breakerStates(),
+  return {
+    payload,
+    userId,
+    private: isPrivateRequestPayload(payload, userId),
     nowMs: now,
-    monthCaps,
-    monthSpentUsd: monthSpent ?? {},
-    spendKnown: monthSpent !== null,
-    payload: call.payload,
     configured,
+    hasBinding,
+    vars: {
+      baseUrl: env.SEARXNG_URL?.trim() ?? '',
+      accountId: env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? '',
+      engine: env.CLOUDFLARE_WEBSEARCH_PROVIDER?.trim() ?? '',
+      gatewayId: env.CLOUDFLARE_AI_GATEWAY_ID?.trim() ?? '',
+      byokAlias: env.CLOUDFLARE_WEBSEARCH_BYOK_ALIAS?.trim() ?? '',
+    },
     cloudflareEngine: env.CLOUDFLARE_WEBSEARCH_PROVIDER ?? '',
     envDefaultMode: env.SEARCH_DEFAULT_MODE ?? '',
     braveDisabled: ['true', '1'].includes((env.SEARCH_DISABLE_BRAVE ?? '').trim()),
-    defaultMode: call.defaultMode ?? '',
-    allowLiveFetch: call.askNode !== undefined,
-    collectionsRequested: env.SEARCH ? collections.collections.length : 0,
+    defaultMode: defaultMode ?? '',
+    allowLiveFetch: askNode !== undefined,
     hasCollectionSearch: Boolean(env.SEARCH),
-  });
-}
-
-function refuse(plan: SearchPlan, isPrivate: boolean): SearchReply {
-  const { status = 400, error, message, retryable } = plan;
-  if (retryable) {
-    // The hint is for the operator. The caller only gets the error code.
-    const hint = 'web search has no provider: set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, or bind the SEARCH D1 index';
-    console.warn(JSON.stringify({ event: error, hint }));
-  }
-  const body = { ok: false, ...markOf(isPrivate && plan.status === 400), error, message, ...(retryable ? { retryable: true } : {}) };
-  return { status, via: 'hub', body };
-}
-
-// ── Sources ──
-
-/** Asks all sources at once. A slow site map is not waited for when the search providers already found enough. */
-async function gatherHits(run: SearchRun): Promise<Gathered> {
-  const { plan, filters } = run;
-  const maps: SearchList[] = [];
-  const mapsDone = searchSiteMaps(run, maps);
-  const [collections, external] = await Promise.all([searchCollections(run), searchProviders(run)]);
-  const isEnough = plan.hasExternal && countHits(external.answers.filter((a) => !a.failed), filters, plan.maxResults).isEnough;
-  await (isEnough ? Promise.race([mapsDone, new Promise<void>((r) => setTimeout(r, SITE_MAP_GRACE_MS))]) : mapsDone);
-
-  const sources = callCoreWasm<Pick<Gathered, 'via' | 'cache' | 'cached'>>('search_sources', {
-    plan,
-    filters,
-    answers: external.answers,
-    maps: maps.map((l) => l.provider),
-    collections: collections.filter((l) => l.items.length > 0).map((l) => l.provider),
-    caching: external.isCaching,
-    cacheName: 'cache:d1',
-  });
-  const found = external.answers.filter((a) => !a.failed).map(({ provider, items }) => ({ provider, items }));
-  return { lists: [...maps, ...found, ...collections], ...sources };
-}
-
-/** Pages that nodes stored in D1. */
-async function searchCollections(run: SearchRun): Promise<SearchList[]> {
-  const { env, collections, plan, filters, tracer } = run;
-  if (!env.SEARCH) return [];
-  const index = new D1FtsSearchIndex(env.SEARCH);
-  const lists: SearchList[] = [];
-  const searchOne = async ({ key: collectionId, name }: { key: string; name: string }) => {
-    try {
-      const hits = await index.searchCollection({
-        collectionId,
-        query: plan.edgeMap.filterTerms || plan.query,
-        limit: plan.maxResults * 3,
-        ...(tracer ? { tracer } : {}),
-      });
-      const { items } = callCoreWasm<{ items: SearchItem[] }>('search_shape_collection', {
-        hits: hits.map(({ url, title, heading, snippet, text }) => ({ url, title, heading, snippet, text })),
-        filters,
-      });
-      if (items.length === 0 && !collections.areChosen) return;
-      lists.push({ provider: `collection:${name}`, items });
-    } catch {
-      // A collection that was never written to has no tables yet.
-    }
+    cacheName: env.META && !providerFetchFn ? 'cache:d1' : '',
+    isUnpaced: Boolean(providerFetchFn),
+    monthCaps,
+    monthSpentUsd: monthSpent ?? {},
+    spendKnown: monthSpent !== null,
+    rerankModel: env.SEARCH_RERANK_MODEL?.trim() ?? '',
+    hasRerankKey: has(env.OPENROUTER_API_KEY),
   };
-  await Promise.all(collections.collections.map(searchOne));
-  return lists;
 }
 
-/** The llms.txt and sitemap of the one or two sites the search names. Fills `found` as the sites answer. */
-async function searchSiteMaps(run: SearchRun, found: SearchList[]): Promise<void> {
-  const { plan, payload, askNode } = run;
-  if (!plan.canEdgeMap || !askNode) return;
-  const { siteUrls, domains, filterTerms } = plan.edgeMap;
-  const searchOne = async (url: string) => {
-    const domain = URL.canParse(url) ? new URL(url).hostname : url;
-    try {
-      const out = await askNode({
-        path: '/v1/map',
-        payload: {
-          url,
-          ...(filterTerms ? { search: filterTerms } : {}),
-          limit: Math.max(10, plan.maxResults * 2),
-          fastEdgeMap: plan.hasExternal,
-          target: payload.target ?? 'auto',
-          ...(payload.site !== undefined ? { site: payload.site } : {}),
-        },
-        source: `${run.source}:edge-map`,
-        userId: run.userId,
-      });
-      const { entries } = out.body;
-      if (out.status !== 200 || !Array.isArray(entries) || entries.length === 0) return;
-      const { items } = callCoreWasm<{ items: SearchItem[] }>('search_shape_edgemap', {
-        entries,
-        spec: plan.edgeMap,
-        hasExternal: plan.hasExternal,
-        domain,
-      });
-      if (items.length > 0) found.push({ provider: `edge-map:${out.via}`, items });
-    } catch {
-      run.errors.push({ provider: `edge-map:${domain}`, error: 'unavailable' });
-    }
-  };
-  await Promise.all((siteUrls.length > 0 ? siteUrls : domains.map((d) => `https://${d}/`)).map(searchOne));
-}
-
-/** websearch.Answer */
-interface ProviderAnswer extends SearchList {
-  cached: boolean;
-  failed: boolean;
-}
-
-/** The search providers, in the order Go gives (`websearch.Plan.Next`). */
-async function searchProviders(run: SearchRun): Promise<{ answers: ProviderAnswer[]; isCaching: boolean }> {
-  const { plan, filters } = run;
-  const answers: ProviderAnswer[] = [];
-  if (!plan.hasExternal) return { answers, isCaching: false };
-  const startedAt = Date.now();
-  const isCaching = !run.isPrivate && Boolean(run.env.META) && plan.cacheMaxAgeMs > 0 && run.isPaced;
-  for (let step = 0; !isOver(run); ) {
-    const next = callCoreWasm<{ ids: string[]; step: number }>('search_next', { plan, step, answers, filters });
-    if (next.ids.length === 0) break;
-    answers.push(...(await Promise.all(next.ids.map((id) => askProvider(run, id, isCaching)))));
-    step = next.step;
+/** Makes one call. Returns the fields of websearch.SearchEvent. */
+async function perform(call: Call, host: SearchHost): Promise<Json> {
+  const { env, span, providerFetchFn: fetchFn = fetch } = host;
+  if (call.cache) return readCache(call.cache, host);
+  if (call.provider) return askProvider(call.provider, host);
+  if (call.node) return readSites(call.node, host);
+  if (call.collection) {
+    const { key: collectionId, query, limit } = call.collection;
+    const found = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({ collectionId, query, limit, ...(span ? { tracer: span } : {}) });
+    return { hits: found.map(({ url, title, heading, snippet, text }) => ({ url, title, heading, snippet, text })) };
   }
-  const cached = answers.filter((a) => a.cached);
-  if (cached.length > 0) traceCacheHit(run, cached, startedAt);
-  return { answers, isCaching };
-}
-
-/** One provider's hits: the stored ones when they are fresh enough, else new ones, which are then stored. */
-async function askProvider(run: SearchRun, id: string, isCaching: boolean): Promise<ProviderAnswer> {
-  const { env, plan } = run;
-  const material = isCaching ? plan.cacheKeys?.[id] : undefined;
-  const cacheKey = material ? await sha256Hex(material) : '';
-  const stored = cacheKey ? await readCachedList(env.META!, cacheKey, Date.now(), plan.cacheMaxAgeMs) : null;
-  if (stored) {
-    run.calls.push({ provider: id, ms: 0, hits: stored.length, cached: true });
-    return { provider: id, items: stored, cached: true, failed: false };
-  }
-
-  const startedAt = Date.now();
-  let items: SearchItem[] = [];
-  let failure = '';
+  const { endpoint, body, timeoutMs } = call.rerank!;
   try {
-    items = await callSearchProvider({
-      id,
-      input: plan.inputs[id]!,
-      env,
-      fetchFn: run.fetchFn,
-      isPaced: run.isPaced,
-      tracer: run.tracer,
-      deadline: run.deadline,
-    });
-  } catch (e) {
-    failure = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-  }
-  const record = recordProviderCall({ provider: id, ms: Date.now() - startedAt, hits: items.length, ...(failure ? { code: failure } : {}) });
-  run.calls.push(record);
-  if (failure) run.errors.push({ provider: id, error: record.code ?? 'unavailable' });
-  else if (cacheKey && items.length > 0) await writeCachedList(env.META!, cacheKey, items, Date.now(), plan.cacheTtlMs);
-  return { provider: id, items, cached: false, failed: Boolean(failure) };
-}
-
-function traceCacheHit(run: SearchRun, cached: ProviderAnswer[], startTimeMs: number): void {
-  const span = run.tracer?.startSpan('edgefetch.search.cache', {
-    kind: 1,
-    startTimeMs,
-    attributes: {
-      'db.system': 'sqlite',
-      'cache.hit': true,
-      'cache.tier': 'd1-search-cache',
-      'search.cache.providers': cached.map((a) => a.provider).join(','),
-      'search.hit_count': cached.reduce((sum, a) => sum + a.items.length, 0),
-    },
-  });
-  span?.setStatus(true);
-  span?.end();
-}
-
-/** When no source found a Wikipedia article, tries the one page whose title Go derived from the query. */
-async function addGuessedWikipediaArticle(run: SearchRun, gathered: Gathered): Promise<void> {
-  const { plan, payload, askNode } = run;
-  const { resolver, guessUrl } = plan.wikipedia;
-  if (!resolver || !guessUrl || !askNode) return;
-  const searched = gathered.lists.filter((l) => !l.provider.startsWith('edge-map:'));
-  if (countHits(searched, { includeDomains: [], excludeDomains: [], sitePrefixes: [] }).wikipediaArticles > 0) return;
-  try {
-    const guess = await askNode({
-      path: '/v1/scrape',
-      payload: {
-        url: guessUrl,
-        ephemeral: true,
-        target: payload.target ?? 'auto',
-        ...markOf(run.isPrivate),
-        ...(payload.site !== undefined ? { site: payload.site } : {}),
-      },
-      source: `${run.source}:wiki-direct`,
-      userId: run.userId,
-    });
-    const article = guess.status === 200 ? parseWikipediaArticleUrl(String(guess.body.finalUrl ?? guessUrl)) : null;
-    if (!article) return;
-    const { canonicalUrl: url, canonicalTitle, lang } = article;
-    const provider = `wikipedia-direct:${guess.via}`;
-    const title = `${canonicalTitle} — Wikipedia`;
-    gathered.lists.push({ provider, items: [{ url, title, snippet: `Wikipedia (${lang}) article: ${canonicalTitle}` }] });
-    gathered.via.push(provider);
-  } catch {
-    // The search goes on without the article.
-  }
-}
-
-// ── Results ──
-
-interface Reranked {
-  order: number[];
-  scores: number[];
-  info?: RerankInfo;
-}
-
-/** Has a model reorder the best hits when that is asked for and paid for (`rerank.Decide`). Any failure keeps the order. */
-async function rerank(run: SearchRun, pool: FusedEntry[]): Promise<Reranked> {
-  const { env, plan, tracer } = run;
-  const operatorDefault = env.SEARCH_RERANK_MODEL?.trim() ?? '';
-  const option = run.payload.rerank;
-  if (option === undefined && !operatorDefault) return { order: [], scores: [] };
-  const key = env.OPENROUTER_API_KEY?.trim() ?? '';
-  const startedAt = Date.now();
-  const { request, info, unhonored } = callCoreWasm<{ request?: RerankRequest; info?: RerankInfo; unhonored?: boolean }>('rerank_decide', {
-    option,
-    operatorDefault,
-    hasKey: key !== '',
-    spentUsd: run.calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
-    budgetUsd: plan.budgetUsd,
-    query: plan.query,
-    candidates: pool.map((e) => ({ title: e.title, url: e.url, snippet: e.content })),
-  });
-  if (unhonored) run.unhonored.push('rerank');
-  if (!request) return { order: [], scores: [], ...(info ? { info } : {}) };
-
-  const { failure, order = [], scores = [] } = await askRerankModel(run.fetchFn, key, request);
-  const done: RerankInfo = {
-    model: request.model,
-    applied: !failure,
-    candidates: request.n,
-    latencyMs: Date.now() - startedAt,
-    ...(failure ? { fallback: failure } : {}),
-  };
-  tracer?.setAttribute('search.rerank.model', done.model);
-  tracer?.setAttribute('search.rerank.applied', done.applied);
-  tracer?.setAttribute('search.rerank.latency_ms', done.latencyMs);
-  tracer?.setAttribute('search.rerank.fallback', done.fallback);
-  return { order, scores, info: done };
-}
-
-interface RerankRequest {
-  model: string;
-  endpoint: string;
-  body: string;
-  n: number;
-  timeoutMs: number;
-}
-
-async function askRerankModel(
-  fetchFn: typeof fetch,
-  key: string,
-  { endpoint, body, n, timeoutMs }: RerankRequest,
-): Promise<{ order?: number[]; scores?: number[]; failure?: string }> {
-  try {
-    const resp = await fetchFn(endpoint, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    return callCoreWasm('rerank_reply', { n, status: resp.status, body: await resp.text() });
+    const headers = { Authorization: `Bearer ${env.OPENROUTER_API_KEY?.trim()}`, 'Content-Type': 'application/json' };
+    const resp = await fetchFn(endpoint, { method: 'POST', headers, body, signal: AbortSignal.timeout(timeoutMs) });
+    return { status: resp.status, body: await resp.text() };
   } catch (err) {
     return { failure: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'request_failed' };
   }
 }
 
-/** Adds the text of the result pages (`include_raw_content`). Returns what read them. */
-async function addPageText(run: SearchRun, results: SearchResultEntry[]): Promise<string | null> {
-  const { payload, askNode } = run;
-  if (!(payload.include_raw_content ?? payload.includeRawContent) || !askNode || results.length === 0) return null;
-  const chunks = payload.chunks_per_source ?? payload.chunksPerSource;
-  const out = await askNode({
-    path: '/v1/extract',
-    payload: {
-      urls: results.map((r) => r.url),
-      query: run.plan.query,
-      chunksPerSource: typeof chunks === 'number' && Number.isFinite(chunks) ? Math.min(10, Math.max(1, Math.floor(chunks))) : 3,
-      includeRawContent: true,
-      maxAgeMs: 3_600_000,
-      ephemeral: true,
-      ...markOf(run.isPrivate),
-      target: payload.target ?? 'auto',
-      site: payload.site,
-      budgetMs: SEARCH_ENRICH_BUDGET_MS,
-      maxPerHost: SEARCH_ENRICH_MAX_FETCH_PER_HOST,
-    },
-    source: `${run.source}:enrich`,
-    userId: run.userId,
-  });
-  if (out.status !== 200 || !Array.isArray(out.body.results)) return null;
-  const pages = new Map((out.body.results as Array<Record<string, unknown>>).map((page) => [page.url, page]));
-  for (const result of results) {
-    const page = pages.get(result.url);
-    if (typeof page?.rawContent === 'string') result.rawContent = page.rawContent;
-    if (Array.isArray(page?.chunks)) result.chunks = page.chunks;
-  }
-  return out.via;
+async function readCache({ provider, key, maxAgeMs }: NonNullable<Call['cache']>, { env, span }: SearchHost): Promise<Json> {
+  const startTimeMs = Date.now();
+  const stored = await readCachedList(env.META!, await sha256Hex(key), startTimeMs, maxAgeMs);
+  if (!stored?.length) return {};
+  const attributes = {
+    'db.system': 'sqlite',
+    'cache.hit': true,
+    'cache.tier': 'd1-search-cache',
+    'search.cache.providers': provider,
+    'search.hit_count': stored.length,
+  };
+  const hit = span?.startSpan('edgefetch.search.cache', { kind: 1, startTimeMs, attributes });
+  hit?.setStatus(true);
+  hit?.end();
+  return { stored };
 }
 
-/** Marks the results whose text carries instructions aimed at the agent that will read them. */
-function flagPromptInjection(results: SearchResultEntry[]): number {
-  let flagged = 0;
-  for (const r of results) {
-    const markdown = [r.title, r.content, r.rawContent].filter(Boolean).join('\n');
-    const found = markdown ? detectPromptInjection(markdown) : null;
-    if (!found?.detected) continue;
-    r.promptInjection = { detected: true, triggers: found.triggers };
-    flagged++;
+/** Sends one request with the provider's secret. */
+async function askProvider(call: ProviderCall, { env, span, providerFetchFn: fetchFn = fetch }: SearchHost): Promise<Json> {
+  const { provider, method, url = '', body, binding, secretHeader } = call;
+  const headers = { ...call.headers };
+  if (call.secretEnv && secretHeader) {
+    const name = PROVIDER_SECRETS.find((secret) => secret === call.secretEnv);
+    if (!name) throw new Error(`${provider}_secret_not_allowed`);
+    headers[secretHeader] = `${call.secretPrefix ?? ''}${env[name]?.trim() ?? ''}`;
   }
-  return flagged;
+  const send = async (): Promise<Json & { status: number }> => {
+    const resp = binding
+      ? await env.AI!.websearch!(call.bindingBody ?? {})
+      : await fetchFn(url, { method, headers, ...(body ? { body } : {}), signal: AbortSignal.timeout(call.timeoutMs) });
+    return { status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: await resp.text() };
+  };
+  if (!span) return send();
+  const attributes = { 'search.provider': provider, 'http.request.method': method, 'url.full': binding ? `binding:${binding}` : url };
+  return span.withSpan(`edgefetch.search.${provider}`, { kind: 3, attributes }, async (request) => {
+    const reply = await send();
+    request.setAttribute('http.response.status_code', reply.status);
+    if (reply.status >= 400) request.setStatus(false, `${provider}_http_${reply.status}`);
+    return reply;
+  });
 }
 
-async function summarize(run: SearchRun, cache: string, reranked: RerankInfo | undefined, resultCount: number) {
-  const { plan, env } = run;
-  const summary = callCoreWasm<SearchSummary & { trace: Array<Record<string, unknown>> }>('search_summarize', {
-    mode: plan.mode,
-    class: plan.class,
-    cache,
-    calls: run.calls,
-    ...(reranked ? { rerankModel: reranked.model, rerankMs: reranked.latencyMs, rerankApplied: reranked.applied } : {}),
-    totalMs: Date.now() - run.startedAt,
-    resultCount,
-  });
-  if (env.META && !run.isPrivate) {
-    await writeSearchTelemetry(env.META, await sha256Hex(plan.query.toLowerCase()), summary);
+/** Has a node read a site map, an article or the result pages. */
+async function readSites({ path, purpose, payload, texts = {} }: NonNullable<Call['node']>, host: SearchHost): Promise<Json> {
+  const { status, via, body } = await host.askNode!({ path, payload, source: `${host.source}:${purpose}`, userId: host.userId });
+  const pages: Json[] = [];
+  for (const page of path === '/v1/extract' && Array.isArray(body.results) ? (body.results as Json[]) : []) {
+    host.pages.set(page.url, page);
+    if (typeof page.rawContent !== 'string') continue;
+    pages.push({ url: page.url, triggers: detectPromptInjection(`${texts[String(page.url)] ?? ''}\n${page.rawContent}`).triggers });
   }
-  return summary;
+  const { entries, finalUrl } = body;
+  return { status, via, pages, ...(Array.isArray(entries) ? { entries } : {}), ...(typeof finalUrl === 'string' ? { finalUrl } : {}) };
 }

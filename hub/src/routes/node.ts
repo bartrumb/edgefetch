@@ -187,7 +187,7 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
     const results = Array.isArray(body.results) ? (body.results as Array<Record<string, unknown>>) : [];
     return Response.json({
       status: out.status === 200 && body.ok === false ? 502 : out.status,
-      results: results.map(({ title, url: hitUrl, description, snippet }) => ({ title, url: hitUrl, description, snippet })),
+      results: results.map(({ title, url: hitUrl, content }) => ({ title, url: hitUrl, snippet: content })),
       failedProviders: Array.isArray(body.providerErrors) ? body.providerErrors.length : 0,
     });
   }

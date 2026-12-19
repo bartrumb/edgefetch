@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-func TestRerankCallsEndpointAndFallsBackOnErrors(t *testing.T) {
+func TestSend(t *testing.T) {
 	var gotAuth, gotModel string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
@@ -27,8 +27,9 @@ func TestRerankCallsEndpointAndFallsBackOnErrors(t *testing.T) {
 
 	cands := []Candidate{{Title: "a", URL: "https://a.test/"}, {Title: "b", URL: "https://b.test/"}}
 	req := Decide(Asked{Option: json.RawMessage(`"mongodb/rerank-2.5"`), HasKey: true, Query: "q", Candidates: cands}).Request
-	order, _, err := Rerank(context.Background(), client, "key", req)
-	if err != nil || order[0] != 1 || gotAuth != "Bearer key" || gotModel != "mongodb/rerank-2.5" {
+	status, body, failure := Send(context.Background(), client, "key", req)
+	order, _, err := ReadReply(req.N, status, body)
+	if failure != "" || err != nil || order[0] != 1 || gotAuth != "Bearer key" || gotModel != "mongodb/rerank-2.5" {
 		t.Fatalf("order=%v err=%v auth=%q model=%q", order, err, gotAuth, gotModel)
 	}
 
@@ -38,8 +39,17 @@ func TestRerankCallsEndpointAndFallsBackOnErrors(t *testing.T) {
 	defer fail.Close()
 	fc := fail.Client()
 	fc.Transport = rewriteTo(fail.URL)
-	if _, _, err := Rerank(context.Background(), fc, "key", req); err == nil || err.Error() != "http_502" {
-		t.Fatal("a non-200 reply must be an error so the caller keeps the fused order")
+	if status, _, failure := Send(context.Background(), fc, "key", req); status != http.StatusBadGateway || failure != "" {
+		t.Fatalf("status %d, failure %q", status, failure)
+	}
+	fail.Close()
+	if _, _, failure := Send(context.Background(), fc, "key", req); failure != "request_failed" {
+		t.Fatalf("failure = %q", failure)
+	}
+	gone, cancel := context.WithTimeout(context.Background(), 0)
+	defer cancel()
+	if _, _, failure := Send(gone, fc, "key", req); failure != "timeout" {
+		t.Fatalf("failure = %q", failure)
 	}
 }
 

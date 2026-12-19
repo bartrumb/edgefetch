@@ -12,10 +12,10 @@ import (
 func TestWasmReactorExportsRoundTrip(t *testing.T) {
 	_ = efInPtr(1024)
 
-	rpcReq := `{"op":"wiki_parse_url","payload":{"url":"https://en.wikipedia.org/wiki/Bicycle"}}`
+	rpcReq := `{"op":"search_step","payload":{"start":{"payload":{"query":""}}}}`
 	copy(wasmInBuf, rpcReq)
 	callLen := efCall(uint32(len(rpcReq)))
-	if callLen == 0 || !strings.Contains(string(wasmOutBuf[:callLen]), `"Bicycle"`) {
+	if callLen == 0 || !strings.Contains(string(wasmOutBuf[:callLen]), `"status":400`) {
 		t.Fatalf("unexpected efCall output: %q", string(wasmOutBuf[:callLen]))
 	}
 	if efOutPtr() != uint32(uintptr(unsafe.Pointer(&wasmOutBuf[0]))) {

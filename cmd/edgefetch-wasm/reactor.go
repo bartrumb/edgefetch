@@ -122,7 +122,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleCrawlRPC,
 	handleTenantRPC,
 	handleHostGapsRPC,
-	handleSearchStepsRPC,
+	handleSearchRPC,
 	handleIngestRPC,
 	handleNodeRequestRPC,
 	handleSignInRPC,
@@ -362,34 +362,10 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 	switch env.Op {
 	case "sanitize_slice":
 		return sanitizeSlice(env.Payload)
-	case "search_plan":
-		return planSearch(env.Payload)
-	case "search_provider_request":
-		return buildSearchProviderRequest(env.Payload)
-	case "search_provider_reply":
-		return parseSearchProviderReply(env.Payload)
-	case "search_provider_html_reply":
-		return parseSearchProviderHTMLReply(env.Payload)
-	case "search_count":
-		return countSearchHits(env.Payload)
-	case "search_shape_collection":
-		return shapeCollectionHits(env.Payload)
-	case "search_shape_edgemap":
-		return shapeEdgeMapEntries(env.Payload)
-	case "search_fuse":
-		return fuseSearchLists(env.Payload)
-	case "search_finalize":
-		return finalizeSearch(env.Payload)
-	case "search_record":
-		return recordSearchCall(env.Payload)
-	case "search_summarize":
-		return summarizeSearch(env.Payload)
 	case "eval_adapter_fixture":
 		return evalAdapterFixtureOp(env.Payload)
 	case "wasm_mem_stats":
 		return wasmMemStats()
-	case "wiki_parse_url":
-		return parseWikiURL(env.Payload)
 	case "check_public_url":
 		return checkPublicURL(env.Payload)
 	default:
@@ -432,16 +408,6 @@ func wasmMemStats() (any, error) {
 		"init":    memStatsSnapshot(&initMemStats),
 		"current": memStatsSnapshot(&cur),
 	}, nil
-}
-
-func parseWikiURL(payload json.RawMessage) (any, error) {
-	var p struct {
-		URL string `json:"url"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return map[string]any{"article": extract.ParseWikipediaArticleURL(p.URL)}, nil
 }
 
 func checkPublicURL(payload json.RawMessage) (any, error) {

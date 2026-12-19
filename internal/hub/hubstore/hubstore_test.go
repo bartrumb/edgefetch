@@ -19,6 +19,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/trackerlist"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
@@ -338,27 +339,27 @@ func TestExecuteWebSearchRRFAndOTLPSecretStripping(t *testing.T) {
 		CollectionIndex: collIdx,
 		OperatorClient:  client,
 		OtelExporter:    exp,
-	}, SearchParams{Query: secretQuery, Limit: 10, TimeRange: "week", Collections: []SearchCollection{{Key: "default", Name: "default"}}})
+	}, SearchParams{Query: secretQuery, Limit: 10, TimeRange: "week", Collections: []websearch.StoredCollection{{Key: "default", Name: "default"}}})
 	if err != nil {
 		t.Fatalf("ExecuteWebSearch: %v", err)
 	}
 	_ = exp.Close()
 
-	results := out["results"].([]map[string]any)
+	results := out.Body["results"].([]websearch.Result)
 	// Same policy as the Cloudflare hub (package websearch): Serper, Brave and SearXNG run in parallel; Tavily is the
 	// paid fallback and stays idle because those already returned enough results.
 	if len(results) != 3 {
 		t.Fatalf("expected 3 deduplicated RRF results, got %d: %+v", len(results), results)
 	}
 	top := results[0]
-	if top["url"] != "https://shared.example.com/article/" || len(top["providers"].([]string)) != 4 {
+	if top.URL != "https://shared.example.com/article/" || len(top.Providers) != 4 {
 		t.Fatalf("expected the shared article ranked #1 with 4 fused sources, got %+v", top)
 	}
 	for _, r := range results {
-		if strings.Contains(r["title"].(string), "<script>") {
-			t.Fatalf("raw <script> leaked in search title: %q", r["title"])
+		if strings.Contains(r.Title, "<script>") {
+			t.Fatalf("raw <script> leaked in search title: %q", r.Title)
 		}
-		if strings.Contains(r["url"].(string), "tavily-only") {
+		if strings.Contains(r.URL, "tavily-only") {
 			t.Fatalf("Tavily must not run when results are not thin: %+v", r)
 		}
 	}
@@ -369,7 +370,7 @@ func TestExecuteWebSearchRRFAndOTLPSecretStripping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("thin search: %v", err)
 	}
-	if tr := thin["results"].([]map[string]any); len(tr) != 1 || tr[0]["url"] != "https://tavily-only.example.com/post" {
+	if tr := thin.Body["results"].([]websearch.Result); len(tr) != 1 || tr[0].URL != "https://tavily-only.example.com/post" {
 		t.Fatalf("Tavily fallback = %+v", thin)
 	}
 

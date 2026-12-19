@@ -12,7 +12,7 @@ import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
 import { readArtifactPage, searchArtifact } from './artifact-read';
 import { type OptionalStorageBindings, storeMarkdown } from './storage';
 import { callCoreWasm } from './wasm-bridge';
-import { executeSearchCall, type SearchBindings, type SearchRequestPayload } from './web-search';
+import { executeSearchCall, type SearchBindings } from './web-search';
 
 type Json = Record<string, unknown>;
 
@@ -207,7 +207,7 @@ async function perform(call: RunCall, host: RunHost): Promise<RunReply> {
   switch (op) {
     case 'search':
       return executeSearchCall({
-        payload: payload as unknown as SearchRequestPayload,
+        payload,
         env,
         askNode: host.askNode,
         source,

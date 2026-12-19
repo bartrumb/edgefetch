@@ -28,6 +28,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 type ScrapeCacheLookup struct {
@@ -148,12 +149,11 @@ type WebSearchRequest struct {
 }
 
 type WebSearchHit struct {
-	Title       string  `json:"title"`
-	URL         string  `json:"url"`
-	Description string  `json:"description,omitempty"`
-	Snippet     string  `json:"snippet,omitempty"`
-	Markdown    string  `json:"markdown,omitempty"`
-	Score       float64 `json:"score,omitempty"`
+	websearch.Result
+	// Description and Snippet repeat Content under its older names.
+	Description string `json:"description,omitempty"`
+	Snippet     string `json:"snippet,omitempty"`
+	Markdown    string `json:"markdown,omitempty"`
 }
 
 type WebSearchResponse struct {

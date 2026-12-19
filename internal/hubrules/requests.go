@@ -7,11 +7,17 @@ import (
 	"strings"
 )
 
-var (
-	errNotJSONObject = errors.New("Request body must be a JSON object")  //nolint:staticcheck // shown to the caller as it is
-	errInvalidJSON   = errors.New("Invalid JSON")                        //nolint:staticcheck // shown to the caller as it is
-	errRepeated      = errors.New("A parameter is given more than once") //nolint:staticcheck // shown to the caller as it is
-	errInvalidForm   = errors.New("Invalid form")                        //nolint:staticcheck // shown to the caller as it is
+// callerError is an error whose text is shown to the caller as it is.
+type callerError string
+
+func (e callerError) Error() string { return string(e) }
+
+const (
+	errNotJSONObject = callerError("Request body must be a JSON object")
+	errInvalidJSON   = callerError("Invalid JSON")
+	errRepeated      = callerError("A parameter is given more than once")
+	errInvalidForm   = callerError("Invalid form")
+	errNoSecret      = callerError("Owner token secret is not configured on hub")
 )
 
 // ReadJSONObject reads a JSON object. An empty body is an error unless emptyOK is set.

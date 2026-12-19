@@ -2,7 +2,6 @@ package hubrules
 
 import (
 	"encoding/json"
-	"errors"
 	"net/url"
 	"regexp"
 	"slices"
@@ -355,13 +354,11 @@ func CheckRotation(r RotationRequest) Rotation {
 	return Rotation{Action: "rotate"}
 }
 
-var errNoSigningSecret = errors.New("Owner token secret is not configured on hub") //nolint:staticcheck // shown to the caller as it is
-
 // SignInSecret is SigningSecret for an endpoint that cannot work without one.
 func (s Settings) SignInSecret() (string, error) {
 	secret, err := s.SigningSecret()
 	if secret == "" && err == nil {
-		err = errNoSigningSecret
+		err = errNoSecret
 	}
 	return secret, err
 }

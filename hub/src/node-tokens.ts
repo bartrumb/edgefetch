@@ -14,7 +14,7 @@
  *    the TTL.
  */
 import { bytesToBase64Url, sha256Base64Url } from './bytes';
-import { authorizeAgent, extractAgentCredentials, MIN_TOKEN_LENGTH, SITE_ID_PATTERN, type AgentAuthResult } from './auth';
+import { type AgentAuthResult, isSiteId, readNodeAuth, toAgentAuthResult } from './auth';
 import type { SqlStorageLike } from './oauth';
 
 export const NODE_TOKEN_CACHE_TTL_MS = 30_000;
@@ -43,6 +43,7 @@ export interface NodeTokenRow {
 
 export type NodeTokenSummary = Omit<NodeTokenRow, 'tokenHash'>;
 
+/** What the store of dashboard tokens knows about a request. */
 export interface NodeTokenLookup {
   /** Site ID whose token hashes to the presented one, if any. */
   matchedSite: string | null;
@@ -112,17 +113,16 @@ export function createSqliteNodeTokenStore(sql: SqlStorageLike): NodeTokenStore 
 export function normalizeNodeSiteId(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const s = raw.trim().toLowerCase();
-  return SITE_ID_PATTERN.test(s) ? s : null;
+  return isSiteId(s) ? s : null;
 }
 
 export async function hashNodeToken(token: string): Promise<string> {
   return sha256Base64Url(token);
 }
 
-/** A new token: `efn_` + 32 random bytes in base64url (47 characters, well over MIN_TOKEN_LENGTH). */
+/** A new token: `efn_` + 32 random bytes in base64url (47 characters). */
 export async function generateNodeToken(): Promise<{ token: string; tokenHash: string; prefix: string }> {
   const token = NODE_TOKEN_PREFIX + bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-  if (token.length < MIN_TOKEN_LENGTH) throw new Error('node token too short');
   return { token, tokenHash: await hashNodeToken(token), prefix: token.slice(0, NODE_TOKEN_PREFIX.length + 6) };
 }
 
@@ -161,22 +161,18 @@ export async function lookupNodeTokenCached(
 }
 
 /**
- * The node gate for `/agent/ws`, `/agent/reply` and `/agent/artifacts/*`: the `AGENT_TOKENS` / `AGENT_TOKEN` secrets
- * plus the tokens issued from the dashboard. The store is only consulted when the secrets alone do not let the node in,
- * or when the shared `AGENT_TOKEN` is set (to check that the site it claims has no dedicated token).
+ * The node gate for `/agent/ws`, `/agent/reply` and `/agent/artifacts/*`. The store is asked only if the token of a site
+ * from `AGENT_TOKENS` does not already let the node in.
  */
 export async function authorizeAgentRequest(
   request: Request,
   env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
   store?: NodeTokenStore,
 ): Promise<AgentAuthResult> {
-  if (!store) return authorizeAgent(request, env);
-  const { token, siteHint } = extractAgentCredentials(request);
-  if (!token) return { ok: false, reason: 'no_token' };
-  if (!env.AGENT_TOKEN) {
-    const fromSecrets = authorizeAgent(request, env);
-    if (fromSecrets.ok) return fromSecrets;
+  let auth = readNodeAuth(request, env);
+  if (auth.decision.needsLookup) {
+    const issued = store ? await lookupNodeTokenCached(store, auth.token, auth.siteHint) : { matchedSite: null, hintHasToken: false };
+    auth = readNodeAuth(request, env, issued);
   }
-  const lookup = await lookupNodeTokenCached(store, token, siteHint);
-  return authorizeAgent(request, env, lookup);
+  return toAgentAuthResult(auth);
 }

@@ -1,329 +1,125 @@
-/** Role changes, disabling and deletion of hub users. Owner only, and the founder cannot be changed. */
+/** Role changes, disabling and deletion of hub users. The rules are in Go (`internal/hubrules/userchange.go`). */
 import { ensureD1ColumnsIfMissing } from '../d1-schema';
-import { USERS_PROMOTED_BY_MIGRATION } from '../github-auth';
+import { settingsForRules, USERS_PROMOTED_BY_MIGRATION } from '../github-auth';
 import type { HubUserRecord, UserRole } from '../oauth';
-import { readBodyTextCapped } from '../safe-input';
-import { type AdminSessionContext, matchUserItemPath } from './context';
-import { adminJson, withAdminAuditSpan } from './http';
+import { callCoreWasm } from '../wasm-bridge';
+import type { AdminSessionContext } from './context';
+import { type AdminAuditSpan, type AdminRefusal, adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
 
-/** The founder rules for this request: who is immutable, and whether the caller is. */
-function resolveFounder(c: AdminSessionContext) {
-  const { ghEnv, session } = c;
+interface UserChange {
+  userId: string;
+  role?: UserRole;
+  disable: boolean;
+  delete: boolean;
+  promotedBy?: string;
+  byFounder: boolean;
+  founderUserId: string;
+}
 
-  const envOwnerId = (ghEnv.GITHUB_OWNER_ID ?? '').trim();
-  const configuredFounderUserId = /^[1-9][0-9]{0,19}$/.test(envOwnerId) ? `gh_${envOwnerId}` : null;
-  const isImmutableFounderCaller =
-    session.userId === 'owner' || (configuredFounderUserId !== null && session.userId === configuredFounderUserId);
-  const isImmutableFounderTarget = (targetId: string): boolean =>
-    targetId === 'owner' || (configuredFounderUserId !== null && targetId === configuredFounderUserId);
-  return { envOwnerId, configuredFounderUserId, isImmutableFounderCaller, isImmutableFounderTarget };
+/** Reads the request and the user, and decides whether the caller may make the change. */
+async function readUserChange(c: AdminSessionContext): Promise<{ change: UserChange; user: HubUserRecord } | { refusal: AdminRefusal }> {
+  const body = await readAdminJsonObject(c.request);
+  if (!body.ok) return { refusal: body };
+  const { change, refusal } = callCoreWasm<{ change: UserChange; refusal: AdminRefusal | null }>('read_user_change', {
+    settings: settingsForRules(c.ghEnv),
+    op: c.op,
+    fields: body.value,
+    queryUserId: c.url.searchParams.get('userId') ?? '',
+    callerId: c.session.userId,
+  });
+  if (refusal) return { refusal };
+  const user = await c.deps.oauthStore.getUser(change.userId);
+  return checkUserChange(change, user) ?? { change, user: user! };
+}
+
+/** `storeReason` is why the store did not save the change. */
+function checkUserChange(change: UserChange, user: HubUserRecord | null, storeReason?: string): { refusal: AdminRefusal } | null {
+  const { refusal } = callCoreWasm<{ refusal: AdminRefusal | null }>('check_user_change', { change, user, storeReason });
+  return refusal && { refusal };
 }
 
 /** Disables the user everywhere (hub store, D1), then revokes their grants and deletes their connectors. */
-async function disableAndRevokeTargetUser(
-  c: AdminSessionContext,
-  existingUser: HubUserRecord,
-  opts?: { allowAlreadyDisabled?: boolean },
-): Promise<{ ok: true } | { ok: false; status: number; error: string; message?: string }> {
+async function disableUser(c: AdminSessionContext, change: UserChange, user: HubUserRecord): Promise<{ refusal: AdminRefusal } | null> {
   const { deps } = c;
-  const { configuredFounderUserId, isImmutableFounderCaller } = resolveFounder(c);
-  if (deps.oauthStore.upsertUser) {
-    const saved = await deps.oauthStore.upsertUser({
-      ...existingUser,
-      role: 'member',
-      disabled: true,
-      admittedVia: undefined,
-      admittedOrg: undefined,
-      encryptedGhToken: undefined,
-      orgVerifiedAt: undefined,
-      mutationKind: 'admin_disable',
-      callerIsImmutableFounder: isImmutableFounderCaller,
-      configuredFounderUserId,
-      allowAlreadyDisabled: opts?.allowAlreadyDisabled === true,
-    });
-    if (saved.mutationAborted) {
-      if (saved.disableFailedReason === 'founder_protected') {
-        return {
-          ok: false,
-          status: 403,
-          error: 'founder_protected',
-          message: 'Immutable founder/owner cannot be disabled, demoted, or modified',
-        };
-      }
-      if (saved.disableFailedReason === 'owner_protected' || (saved.role === 'owner' && !isImmutableFounderCaller)) {
-        return {
-          ok: false,
-          status: 403,
-          error: 'owner_protected',
-          message: 'Only the immutable founder may promote, disable, demote, or delete an owner account',
-        };
-      }
-      return { ok: false, status: 404, error: 'user_not_found' };
+  const saved = await deps.oauthStore.upsertUser({
+    ...user,
+    role: 'member',
+    disabled: true,
+    admittedVia: undefined,
+    admittedOrg: undefined,
+    encryptedGhToken: undefined,
+    orgVerifiedAt: undefined,
+    mutationKind: 'admin_disable',
+    callerIsImmutableFounder: change.byFounder,
+    configuredFounderUserId: change.founderUserId || null,
+    allowAlreadyDisabled: change.delete,
+  });
+  if (saved.mutationAborted) return checkUserChange(change, saved, saved.disableFailedReason ?? 'not_found');
+  await deps.metaDb
+    ?.prepare(
+      `UPDATE users
+          SET role = 'member',
+              promoted_by_owner_id = NULL,
+              disabled = 1,
+              session_epoch = COALESCE(session_epoch, 1) + 1,
+              admitted_via = NULL,
+              admitted_org = NULL,
+              encrypted_gh_token = NULL,
+              org_verified_at = NULL
+        WHERE user_id = ?1
+          AND user_id != 'owner'
+          AND (?2 = '' OR user_id != ?2)
+          AND (?3 = 1 OR role != 'owner')`,
+    )
+    .bind(user.userId, change.founderUserId, change.byFounder ? 1 : 0)
+    .run()
+    .catch(() => undefined);
+  const grants = await Promise.resolve(deps.oauthStore.listGrants(Date.now(), user.userId)).catch(() => []);
+  for (const g of grants) {
+    await Promise.resolve(deps.revokeGrant(g.grantId, user.userId)).catch(() => false);
+  }
+  if (deps.vaultStore) {
+    const servers = await Promise.resolve(deps.vaultStore.listServers(user.userId)).catch(() => []);
+    for (const s of servers) {
+      await Promise.resolve(deps.vaultStore.deleteServer(user.userId, s.slug)).catch(() => false);
     }
   }
-  if (deps.metaDb) {
+  return null;
+}
+
+async function setRole(c: AdminSessionContext, span: AdminAuditSpan, change: UserChange, user: HubUserRecord): Promise<Response> {
+  const { deps } = c;
+  const { userId, promotedBy } = change;
+  const role = change.role!;
+  const saved = await deps.oauthStore.upsertUser({ ...user, role, promotedByOwnerId: promotedBy, mutationKind: 'admin_role' });
+  const updated = !saved.mutationAborted && !saved.disabled && saved.role === role;
+  if (updated && deps.metaDb) {
+    await ensureD1ColumnsIfMissing({ db: deps.metaDb, table: 'users', columns: USERS_PROMOTED_BY_MIGRATION });
     await deps.metaDb
       .prepare(
-        `UPDATE users
-            SET role = 'member',
-                promoted_by_owner_id = NULL,
-                disabled = 1,
-                session_epoch = COALESCE(session_epoch, 1) + 1,
-                admitted_via = NULL,
-                admitted_org = NULL,
-                encrypted_gh_token = NULL,
-                org_verified_at = NULL
-          WHERE user_id = ?1
-            AND user_id != 'owner'
-            AND (?2 = '' OR user_id != ?2)
-            AND (?3 = 1 OR role != 'owner')`,
+        'UPDATE users SET role = ?1, promoted_by_owner_id = ?2, session_epoch = COALESCE(session_epoch, 1) + 1 WHERE user_id = ?3',
       )
-      .bind(existingUser.userId, configuredFounderUserId ?? '', isImmutableFounderCaller ? 1 : 0)
+      .bind(role, promotedBy ?? null, userId)
       .run()
       .catch(() => undefined);
   }
-  const userGrants = await Promise.resolve(deps.oauthStore.listGrants(Date.now(), existingUser.userId)).catch(() => []);
-  for (const g of userGrants) {
-    await Promise.resolve(deps.revokeGrant(g.grantId, existingUser.userId)).catch(() => false);
-  }
-  if (deps.vaultStore) {
-    const userServers = await Promise.resolve(deps.vaultStore.listServers(existingUser.userId)).catch(() => []);
-    for (const s of userServers) {
-      await Promise.resolve(deps.vaultStore.deleteServer(existingUser.userId, s.slug)).catch(() => false);
-    }
-  }
-  return { ok: true };
+  const status = updated ? 200 : 404;
+  span.setAttributes({ 'admin.target_role': role, 'admin.outcome': updated ? 'updated' : 'not_found', 'http.response.status_code': status });
+  return adminJson({ ok: updated, userId, role }, status);
 }
 
-export async function handleUserRole(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
-
-  const { userIdPathMatch, isUserItemPatch } = matchUserItemPath(path, request.method);
-  const { envOwnerId, configuredFounderUserId, isImmutableFounderCaller, isImmutableFounderTarget } = resolveFounder(c);
-  if ((path === '/admin/api/users/role' && request.method === 'POST') || isUserItemPatch) {
-    return withAdminAuditSpan('user_role', async (span) => {
-      const capped = await readBodyTextCapped(request, 16_384);
-      if (!capped.ok) {
-        const st = capped.error === 'too_large' ? 413 : 400;
-        span.setAttributes({ 'admin.outcome': 'payload_too_large', 'http.response.status_code': st });
-        span.setStatus(false, 'payload_too_large');
-        return adminJson({ error: 'payload_too_large' }, st);
-      }
-      let body: { userId?: string; role?: string; disabled?: boolean } = {};
-      try {
-        const parsed = JSON.parse(capped.text || '{}') as unknown;
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          span.setAttributes({ 'admin.outcome': 'bad_json', 'http.response.status_code': 400 });
-          span.setStatus(false, 'bad_json');
-          return adminJson({ error: 'bad_json' }, 400);
-        }
-        body = parsed as typeof body;
-      } catch {
-        body = {};
-      }
-      let pathUserId = '';
-      if (isUserItemPatch && userIdPathMatch?.[1]) {
-        try {
-          pathUserId = decodeURIComponent(userIdPathMatch[1]).trim();
-        } catch {
-          return adminJson({ error: 'invalid_params' }, 400);
-        }
-      }
-      const targetUserId = pathUserId || (typeof body.userId === 'string' ? body.userId.trim() : '');
-      const wantsDisable = body.disabled === true;
-      const targetRole: UserRole | null = body.role === 'owner' ? 'owner' : body.role === 'member' ? 'member' : null;
-      if (!targetUserId || (!targetRole && !wantsDisable)) {
-        span.setAttributes({ 'admin.outcome': 'invalid_params', 'http.response.status_code': 400 });
-        span.setStatus(false, 'invalid_params');
-        return adminJson({ error: 'invalid_params' }, 400);
-      }
-      if (targetUserId === session.userId) {
-        span.setAttributes({ 'admin.outcome': 'self_modification_forbidden', 'http.response.status_code': 400 });
-        span.setStatus(false, 'self_modification_forbidden');
-        return adminJson({ ok: false, error: 'self_modification_forbidden', message: 'Cannot modify your own role' }, 400);
-      }
-      if (isImmutableFounderTarget(targetUserId)) {
-        span.setAttributes({ 'admin.outcome': 'founder_protected', 'http.response.status_code': 403 });
-        span.setStatus(false, 'founder_protected');
-        return adminJson(
-          { ok: false, error: 'founder_protected', message: 'Immutable founder/owner cannot be disabled, demoted, or modified' },
-          403,
-        );
-      }
-      const existingTarget = await deps.oauthStore.getUser(targetUserId);
-      if (!existingTarget || existingTarget.disabled) {
-        span.setAttributes({ 'admin.target_user_id': targetUserId, 'admin.outcome': 'not_found', 'http.response.status_code': 404 });
-        return adminJson({ ok: false, error: 'user_not_found' }, 404);
-      }
-      if ((existingTarget.role === 'owner' || targetRole === 'owner') && !isImmutableFounderCaller) {
-        span.setAttributes({ 'admin.outcome': 'owner_protected', 'http.response.status_code': 403 });
-        span.setStatus(false, 'owner_protected');
-        return adminJson(
-          {
-            ok: false,
-            error: 'owner_protected',
-            message: 'Only the immutable founder may promote, disable, demote, or delete an owner account',
-          },
-          403,
-        );
-      }
-      if (wantsDisable) {
-        const disRes = await disableAndRevokeTargetUser(c, existingTarget);
-        if (!disRes.ok) {
-          span.setAttributes({
-            'admin.target_user_id': targetUserId,
-            'admin.outcome': disRes.error,
-            'http.response.status_code': disRes.status,
-          });
-          span.setStatus(false, disRes.error);
-          return adminJson(
-            { ok: false, error: disRes.error, ...(disRes.message ? { message: disRes.message } : {}) },
-            disRes.status,
-          );
-        }
-        span.setAttributes({
-          'admin.target_user_id': targetUserId,
-          'admin.outcome': 'disabled',
-          'http.response.status_code': 200,
-        });
-        return adminJson({ ok: true, disabled: true, userId: targetUserId }, 200);
-      }
-      const promotedByOwnerId =
-        targetRole === 'owner'
-          ? session.userId === 'owner'
-            ? 'owner'
-            : configuredFounderUserId !== null && session.userId === configuredFounderUserId
-              ? envOwnerId
-              : 'owner'
-          : null;
-      let updated = false;
-      if (deps.oauthStore.upsertUser) {
-        const saved = await deps.oauthStore.upsertUser({
-          ...existingTarget,
-          role: targetRole!,
-          promotedByOwnerId: promotedByOwnerId ?? undefined,
-          mutationKind: 'admin_role',
-        });
-        updated = !saved.mutationAborted && !saved.disabled && saved.role === targetRole!;
-      } else if (deps.oauthStore.updateUserRole) {
-        updated = await deps.oauthStore.updateUserRole(targetUserId, targetRole!, promotedByOwnerId);
-      }
-      if (updated && deps.metaDb) {
-        await ensureD1ColumnsIfMissing({ db: deps.metaDb, table: 'users', columns: USERS_PROMOTED_BY_MIGRATION });
-        await deps.metaDb
-          .prepare(
-            'UPDATE users SET role = ?1, promoted_by_owner_id = ?2, session_epoch = COALESCE(session_epoch, 1) + 1 WHERE user_id = ?3',
-          )
-          .bind(targetRole!, promotedByOwnerId, targetUserId)
-          .run()
-          .catch(() => undefined);
-      }
-      span.setAttributes({
-        'admin.target_user_id': targetUserId,
-        'admin.target_role': targetRole!,
-        'admin.outcome': updated ? 'updated' : 'not_found',
-        'http.response.status_code': updated ? 200 : 404,
-      });
-      return adminJson({ ok: updated, userId: targetUserId, role: targetRole! }, updated ? 200 : 404);
-    });
-  }
-
-  return null;
-}
-
-export async function handleUserDelete(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, url, session, deps } = c;
-
-  const { userIdPathMatch, isUserItemDelete } = matchUserItemPath(path, request.method);
-  const { isImmutableFounderCaller, isImmutableFounderTarget } = resolveFounder(c);
-  if (
-    (path === '/admin/api/users/delete' && request.method === 'POST') ||
-    (path === '/admin/api/users' && request.method === 'DELETE') ||
-    isUserItemDelete
-  ) {
-    return withAdminAuditSpan('user_delete', async (span) => {
-      const capped = await readBodyTextCapped(request, 16_384);
-      if (!capped.ok) {
-        const st = capped.error === 'too_large' ? 413 : 400;
-        span.setAttributes({ 'admin.outcome': 'payload_too_large', 'http.response.status_code': st });
-        span.setStatus(false, 'payload_too_large');
-        return adminJson({ error: 'payload_too_large' }, st);
-      }
-      let body: { userId?: string } = {};
-      try {
-        const parsed = JSON.parse(capped.text || '{}') as unknown;
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          span.setAttributes({ 'admin.outcome': 'bad_json', 'http.response.status_code': 400 });
-          span.setStatus(false, 'bad_json');
-          return adminJson({ ok: false, error: 'bad_json' }, 400);
-        }
-        body = parsed as typeof body;
-      } catch {
-        body = {};
-      }
-      let pathUserId = '';
-      if (isUserItemDelete && userIdPathMatch?.[1]) {
-        try {
-          pathUserId = decodeURIComponent(userIdPathMatch[1]).trim();
-        } catch {
-          return adminJson({ ok: false, error: 'invalid_params' }, 400);
-        }
-      }
-      const targetUserId = (
-        pathUserId ||
-        (typeof body.userId === 'string' && body.userId.trim()
-          ? body.userId.trim()
-          : (url.searchParams.get('userId') ?? '').trim())
-      );
-      if (!targetUserId) {
-        span.setAttributes({ 'admin.outcome': 'invalid_params', 'http.response.status_code': 400 });
-        span.setStatus(false, 'invalid_params');
-        return adminJson({ ok: false, error: 'invalid_params' }, 400);
-      }
-      if (targetUserId === session.userId) {
-        span.setAttributes({ 'admin.outcome': 'self_modification_forbidden', 'http.response.status_code': 400 });
-        span.setStatus(false, 'self_modification_forbidden');
-        return adminJson({ ok: false, error: 'self_modification_forbidden', message: 'Cannot delete your own account' }, 400);
-      }
-      if (isImmutableFounderTarget(targetUserId)) {
-        span.setAttributes({ 'admin.outcome': 'founder_protected', 'http.response.status_code': 403 });
-        span.setStatus(false, 'founder_protected');
-        return adminJson({ ok: false, error: 'founder_protected', message: 'Immutable founder/owner cannot be deleted' }, 403);
-      }
-      const existingUser = await deps.oauthStore.getUser(targetUserId);
-      if (!existingUser) {
-        span.setAttributes({ 'admin.target_user_id': targetUserId, 'admin.outcome': 'not_found', 'http.response.status_code': 404 });
-        return adminJson({ ok: false, error: 'user_not_found' }, 404);
-      }
-      if (existingUser.role === 'owner' && !isImmutableFounderCaller) {
-        span.setAttributes({ 'admin.outcome': 'owner_protected', 'http.response.status_code': 403 });
-        span.setStatus(false, 'owner_protected');
-        return adminJson(
-          { ok: false, error: 'owner_protected', message: 'Only the immutable founder may disable or delete another owner account' },
-          403,
-        );
-      }
-      const delRes = await disableAndRevokeTargetUser(c, existingUser, { allowAlreadyDisabled: true });
-      if (!delRes.ok) {
-        span.setAttributes({
-          'admin.target_user_id': targetUserId,
-          'admin.outcome': delRes.error,
-          'http.response.status_code': delRes.status,
-        });
-        span.setStatus(false, delRes.error);
-        return adminJson(
-          { ok: false, error: delRes.error, ...(delRes.message ? { message: delRes.message } : {}) },
-          delRes.status,
-        );
-      }
-      span.setAttributes({
-        'admin.target_user_id': targetUserId,
-        'admin.outcome': 'deleted',
-        'http.response.status_code': 200,
-      });
-      return adminJson({ ok: true, deleted: true, userId: targetUserId }, 200);
-    });
-  }
-
-  return null;
+export async function handleUserChange(c: AdminSessionContext): Promise<Response | null> {
+  if (c.op.name !== 'user_role' && c.op.name !== 'user_delete') return null;
+  return withAdminAuditSpan(c.op.name, async (span) => {
+    const read = await readUserChange(c);
+    if ('refusal' in read) return refuseAdmin(span, read.refusal);
+    const { change, user } = read;
+    span.setAttribute('admin.target_user_id', change.userId);
+    if (!change.delete && !change.disable) return setRole(c, span, change, user);
+    const failed = await disableUser(c, change, user);
+    if (failed) return refuseAdmin(span, failed.refusal);
+    const outcome = change.delete ? 'deleted' : 'disabled';
+    span.setAttributes({ 'admin.outcome': outcome, 'http.response.status_code': 200 });
+    return adminJson({ ok: true, [outcome]: true, userId: change.userId }, 200);
+  });
 }

@@ -192,6 +192,8 @@ test('private errors are not cacheable, and a site\'s 429 passes on Retry-After'
     ARTIFACTS: bucket,
     CALLER_TOKEN: ownerTok,
     AGENT_TOKEN: 'm4-r2-agent-secret-0123456789ab',
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
     GITHUB_ALLOWED_USERS: 'bob-member',
     SAFE_PUBLIC_FETCH: safeFetch,
   };
@@ -465,6 +467,8 @@ test('the compatibility routes and crawl status send private headers', async (t)
     ARTIFACTS: bucket,
     CALLER_TOKEN: ownerTok,
     AGENT_TOKEN: 'm4-r3-agent-secret-0123456789ab',
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
     GITHUB_ALLOWED_USERS: 'bob-r3-member',
     SAFE_PUBLIC_FETCH: safeFetch,
   };
@@ -790,6 +794,8 @@ test('agent streams, job changes, batch scrapes, MCP replies and catalogs stay p
     SEARCH: searchDb as never,
     ARTIFACTS: r2 as never,
     CALLER_TOKEN: ownerTok,
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
     GITHUB_ALLOWED_USERS: 'member-42',
     SAFE_PUBLIC_FETCH: async (u: string) => {
       if (u.endsWith('/robots.txt')) {

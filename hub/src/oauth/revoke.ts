@@ -1,29 +1,19 @@
-import { type OAuthEndpointContext, oauthJson, parseFormOrJson, withOAuthAuditSpan } from './context';
 import { sha256Base64Url } from '../bytes';
+import { METHOD_NOT_ALLOWED, type OAuthEndpointContext, oauthJson, oauthRefuse, readForm, withOAuthAuditSpan } from './context';
 
 /** `POST /oauth/revoke`: RFC 7009 token revocation. */
 export async function handleRevoke(c: OAuthEndpointContext): Promise<Response> {
   const { request, cors, deps } = c;
 
   return withOAuthAuditSpan('revoke', async (span) => {
-    if (request.method !== 'POST') {
-      span.setAttributes({ 'oauth.outcome': 'method_not_allowed', 'http.response.status_code': 405 });
-      span.setStatus(false, 'method_not_allowed');
-      return oauthJson({ error: 'method_not_allowed' }, 405, cors);
-    }
-    const params = await parseFormOrJson(request);
-    if (!params) {
-      span.setAttributes({ 'oauth.outcome': 'payload_too_large', 'http.response.status_code': 413 });
-      span.setStatus(false, 'payload_too_large');
-      return oauthJson({ error: 'invalid_request' }, 413, cors);
-    }
-    const hasToken = Boolean(params.token);
-    if (params.token) {
-      await deps.store.revokeByTokenHash(await sha256Base64Url(params.token));
-    }
+    if (request.method !== 'POST') return oauthRefuse(span, METHOD_NOT_ALLOWED, cors);
+    const form = await readForm(request);
+    if (form.refusal) return oauthRefuse(span, form.refusal, cors);
+    const { token } = form.params;
+    if (token) await deps.store.revokeByTokenHash(await sha256Base64Url(token));
     span.setAttributes({
-      'oauth.token_present': hasToken,
-      'oauth.outcome': hasToken ? 'revoked' : 'noop',
+      'oauth.token_present': Boolean(token),
+      'oauth.outcome': token ? 'revoked' : 'noop',
       'http.response.status_code': 200,
     });
     return oauthJson({ ok: true }, 200, cors);

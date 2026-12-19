@@ -14,8 +14,7 @@
  * Snapshot cache: rules+shares are cached per isolate for ACCESS_POLICY_CACHE_TTL_MS and cleared by every write
  * made through this module; other isolates converge within the TTL.
  */
-import type { EventDetailMap, HubEventInput } from './activity-log';
-import { sanitizeDetails } from './activity-log';
+import type { HubEventInput } from './activity-log';
 import {
   filterSafeCachedMcpTools,
   type CachedMcpToolSchema,
@@ -236,8 +235,14 @@ export async function evaluateRouteAccess(
 // CRUD
 // ---------------------------------------------------------------------------------------------------------------
 
-export async function listAccessPolicyRules(store: AccessPolicyStore): Promise<AccessPolicyRuleRow[]> {
-  return await store.listAccessPolicyRules();
+type Checked<T> = ({ ok: true } & T) | AccessPolicyFailure;
+
+function checkRule(rule: { subject: string; resource: string; effect: string }) {
+  return callCoreWasm<Checked<{ rule: { subject: string; resource: string; effect: AccessEffect } }>>('access_policy_normalize_rule', { rule });
+}
+
+function checkShare(share: { ownerUserId: string; slug: string; subject: string }) {
+  return callCoreWasm<Checked<{ share: { ownerUserId: string; slug: string; subject: string } }>>('access_policy_normalize_share', { share });
 }
 
 export async function putAccessPolicyRule(params: {
@@ -248,18 +253,9 @@ export async function putAccessPolicyRule(params: {
   actorUserId: string;
   now?: number;
 }): Promise<{ ok: true; rule: AccessPolicyRuleRow } | AccessPolicyFailure> {
-  const norm = callCoreWasm<{
-    ok: boolean;
-    rule?: { subject: string; resource: string; effect: AccessEffect };
-    status?: number;
-    error?: string;
-    message?: string;
-  }>('access_policy_normalize_rule', {
-    rule: { subject: String(params.subject ?? ''), resource: String(params.resource ?? ''), effect: String(params.effect ?? '') },
-  });
-  if (!norm.ok || !norm.rule) {
-    return { ok: false, status: norm.status ?? 400, error: norm.error ?? 'invalid_policy_rule', message: norm.message ?? 'Invalid policy rule.' };
-  }
+  const { subject, resource, effect } = params;
+  const norm = checkRule({ subject, resource, effect });
+  if (!norm.ok) return norm;
   const row: AccessPolicyRuleRow = {
     ...norm.rule,
     updatedAt: params.now ?? Date.now(),
@@ -276,20 +272,12 @@ export async function deleteAccessPolicyRule(params: {
   resource: string;
 }): Promise<{ ok: true; deleted: boolean; subject: string; resource: string } | AccessPolicyFailure> {
   // Canonicalize with a dummy effect so "route:/v1/x/" deletes the stored "route:/v1/x".
-  const norm = callCoreWasm<{ ok: boolean; rule?: { subject: string; resource: string }; status?: number; error?: string; message?: string }>(
-    'access_policy_normalize_rule',
-    { rule: { subject: String(params.subject ?? ''), resource: String(params.resource ?? ''), effect: 'allow' } },
-  );
-  if (!norm.ok || !norm.rule) {
-    return { ok: false, status: norm.status ?? 400, error: norm.error ?? 'invalid_policy_rule', message: norm.message ?? 'Invalid policy rule.' };
-  }
+  const { subject, resource } = params;
+  const norm = checkRule({ subject, resource, effect: 'allow' });
+  if (!norm.ok) return norm;
   const deleted = await params.store.deleteAccessPolicyRule(norm.rule.subject, norm.rule.resource);
   invalidateAccessPolicyCache();
   return { ok: true, deleted: Boolean(deleted), subject: norm.rule.subject, resource: norm.rule.resource };
-}
-
-export async function listMcpServerShares(store: AccessPolicyStore): Promise<McpServerShareRow[]> {
-  return await store.listMcpServerShares();
 }
 
 /**
@@ -304,18 +292,9 @@ export async function putMcpServerShare(params: {
   subject: string;
   now?: number;
 }): Promise<{ ok: true; share: McpServerShareRow } | AccessPolicyFailure> {
-  const norm = callCoreWasm<{
-    ok: boolean;
-    share?: { ownerUserId: string; slug: string; subject: string };
-    status?: number;
-    error?: string;
-    message?: string;
-  }>('access_policy_normalize_share', {
-    share: { ownerUserId: String(params.ownerUserId ?? ''), slug: String(params.slug ?? ''), subject: String(params.subject ?? '') },
-  });
-  if (!norm.ok || !norm.share) {
-    return { ok: false, status: norm.status ?? 400, error: norm.error ?? 'invalid_share', message: norm.message ?? 'Invalid share.' };
-  }
+  const { ownerUserId, slug, subject } = params;
+  const norm = checkShare({ ownerUserId, slug, subject });
+  if (!norm.ok) return norm;
   if (params.vaultStore) {
     const row = await params.vaultStore.getServer(norm.share.ownerUserId, norm.share.slug);
     if (!row || row.slug.toLowerCase() !== norm.share.slug) {
@@ -334,13 +313,9 @@ export async function deleteMcpServerShare(params: {
   slug: string;
   subject: string;
 }): Promise<{ ok: true; deleted: boolean } | AccessPolicyFailure> {
-  const norm = callCoreWasm<{ ok: boolean; share?: { ownerUserId: string; slug: string; subject: string }; status?: number; error?: string; message?: string }>(
-    'access_policy_normalize_share',
-    { share: { ownerUserId: String(params.ownerUserId ?? ''), slug: String(params.slug ?? ''), subject: String(params.subject ?? '') } },
-  );
-  if (!norm.ok || !norm.share) {
-    return { ok: false, status: norm.status ?? 400, error: norm.error ?? 'invalid_share', message: norm.message ?? 'Invalid share.' };
-  }
+  const { ownerUserId, slug, subject } = params;
+  const norm = checkShare({ ownerUserId, slug, subject });
+  if (!norm.ok) return norm;
   const deleted = await params.store.deleteMcpServerShare(norm.share.ownerUserId, norm.share.slug, norm.share.subject);
   invalidateAccessPolicyCache();
   return { ok: true, deleted: Boolean(deleted) };
@@ -452,14 +427,8 @@ export async function resolveMcpServerForCaller(
 // Audit
 // ---------------------------------------------------------------------------------------------------------------
 
-function cleanToken(raw: unknown, max: number): string {
-  return String(raw ?? '')
-    .replace(/[^A-Za-z0-9_.:@/*\-]/g, '')
-    .slice(0, max);
-}
-
-/** Activity-log event (`admin` category) for a policy rule or share change; subjects/resources/effects only. */
-export function buildAccessPolicyAuditEvent(params: {
+/** The activity-log event for a change of a policy rule or a share. */
+export function accessPolicyEvent(change: {
   action: 'rule_set' | 'rule_delete' | 'share_set' | 'share_delete';
   actorUserId: string;
   subject: string;
@@ -467,27 +436,6 @@ export function buildAccessPolicyAuditEvent(params: {
   effect?: string;
   ownerUserId?: string;
   slug?: string;
-  now?: number;
 }): HubEventInput {
-  const subject = cleanToken(params.subject, 128);
-  const details: EventDetailMap = sanitizeDetails({
-    actor: cleanToken(params.actorUserId, 128),
-    subject,
-    ...(params.resource !== undefined ? { resource: cleanToken(params.resource, 300) } : {}),
-    ...(params.effect !== undefined ? { effect: params.effect === 'deny' ? 'deny' : 'allow' } : {}),
-    ...(params.ownerUserId !== undefined ? { ownerUserId: cleanToken(params.ownerUserId, 128) } : {}),
-    ...(params.slug !== undefined ? { slug: cleanToken(params.slug, 48) } : {}),
-  });
-  const what =
-    params.action === 'rule_set' || params.action === 'rule_delete'
-      ? `policy ${details.effect ?? ''} ${details.resource ?? ''} for ${subject}`.replace(/\s+/g, ' ').trim()
-      : `share ${details.ownerUserId ?? ''}/${details.slug ?? ''} with ${subject}`;
-  return {
-    ...(params.now !== undefined ? { ts: params.now } : {}),
-    level: 'info',
-    category: 'admin',
-    event: `access_${params.action}`,
-    summary: `${params.action.endsWith('delete') ? 'Removed' : 'Set'} ${what}`,
-    details,
-  };
+  return callCoreWasm<HubEventInput>('access_policy_event', change);
 }

@@ -1,16 +1,16 @@
 /**
- * Authentication gates for EdgeFetch Hub:
- *  1. `isCallerAuthorized`: caller gate (`CALLER_TOKEN` / `MCP_TOKEN`) for `/fetch`, `/agents`, and `/v1/*`.
- *  2. `authorizeAgent`: least-privilege gate (`AGENT_TOKENS` per-site JSON map, a per-site token issued from the
- *     dashboard (`node-tokens.ts`), or `AGENT_TOKEN` + `x-agent-site`)
- *     for outbound worker nodes on `/agent/ws`, `/agent/reply`, and `/agent/artifacts/*`.
- *
- * Both gates fail closed: an unset or short secret (< 24 chars) lets nobody in, comparisons run in length-independent
- * constant time (`sameBytes`), and shared `AGENT_TOKEN` cannot impersonate any site declared in `AGENT_TOKENS`.
+ * Who may call this hub: callers by `CALLER_TOKEN` / `MCP_TOKEN`, and nodes by a token of their own or the shared one.
+ * The rules are in Go (`internal/hubrules`); this file hands them the request.
  */
-import { base64ToBytes } from './bytes';
-export const MIN_TOKEN_LENGTH = 24;
-export const SITE_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+import type { CallerKeyScope } from './caller-keys';
+import type { NodeTokenLookup } from './node-tokens';
+import { askOnce } from './oauth/rules';
+import { callCoreWasm } from './wasm-bridge';
+
+/** Whether the text can be the ID of a node's site. */
+export function isSiteId(text: string): boolean {
+  return callCoreWasm<{ ok: boolean }>('is_site_id', text).ok;
+}
 
 /** Length-independent constant-time string comparison. */
 export function sameBytes(a: string, b: string): boolean {
@@ -23,165 +23,99 @@ export function sameBytes(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function bearerToken(request: Request): string | null {
-  const m = /^bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '');
-  return m ? (m[1] as string) : null;
+export interface PresentedToken {
+  token: string;
+  /** Which of the secrets it is, -1 for none. */
+  match: number;
+  /** The public part of a caller key, empty for any other token. */
+  keyPrefix: string;
+  /** What a caller key must be allowed to do for this request. */
+  keyScope: CallerKeyScope;
+  /** Names the request in the record of uses. */
+  route: string;
+}
+
+/** The token a caller presents, compared with the secrets of the hub. */
+export function matchCallerToken(request: Request, ...secrets: Array<string | undefined>): PresentedToken {
+  return callCoreWasm<PresentedToken>('caller_token', {
+    method: request.method,
+    path: URL.canParse(request.url) ? new URL(request.url).pathname : '',
+    authorization: request.headers.get('authorization') ?? '',
+    apiKey: request.headers.get('x-api-key') ?? '',
+    secrets: secrets.map((s) => s ?? ''),
+  });
 }
 
 export function callerToken(request: Request): string | null {
-  const bearer = bearerToken(request);
-  if (bearer) return bearer;
-  const apiKey = (request.headers.get('x-api-key') ?? '').trim();
-  return apiKey && !/\s/.test(apiKey) ? apiKey : null;
+  return matchCallerToken(request).token || null;
+}
+
+/** Whether one of the secrets is long enough to let somebody in. */
+export function hasUsableSecret(...secrets: Array<string | undefined>): boolean {
+  return askOnce<{ usable: boolean }>('usable_secret', secrets.map((s) => s ?? '')).usable;
 }
 
 export function isValidSecretMatch(presented: string | null | undefined, ...secrets: Array<string | undefined>): boolean {
   if (!presented) return false;
-  let matched = false;
-  for (const s of secrets) {
-    if (s && s.length >= MIN_TOKEN_LENGTH && sameBytes(presented, s)) {
-      matched = true;
-    }
-  }
-  return matched;
+  return callCoreWasm<{ match: number }>('match_secret', { presented, secrets: secrets.map((s) => s ?? '') }).match >= 0;
 }
 
 export function isCallerAuthorized(request: Request, token?: string, extraToken?: string): boolean {
-  const presented = callerToken(request);
-  return isValidSecretMatch(presented, token, extraToken);
+  return matchCallerToken(request, token, extraToken).match >= 0;
 }
 
-/**
- * Why a node was refused. Only logged (behind `EDGEFETCH_AGENT_AUTH_LOG`), never sent back to the node, so a caller
- * cannot use it to learn which site IDs have tokens.
- */
-export type AgentAuthRejectReason =
-  | 'no_token'
-  | 'secrets_malformed'
-  | 'site_mismatch'
-  | 'shared_token_site_reserved'
-  | 'unknown_token';
+export type AgentAuthResult = { ok: true; siteId: string } | { ok: false; reason?: string };
 
-export type AgentAuthResult = { ok: true; siteId: string } | { ok: false; reason?: AgentAuthRejectReason };
+interface NodeAuth {
+  token: string;
+  siteHint: string;
+  problems: string[] | null;
+  decision: { ok: boolean; siteId?: string; reason?: string; needsLookup?: boolean };
+}
 
-function decodeBase64UrlUtf8(raw: string): string | null {
-  if (!raw || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(base64ToBytes(raw));
-  } catch {
-    return null;
+let reportedSiteTokens: string | undefined;
+
+/** Without `issued`, the answer may be that the store has to be asked first. */
+export function readNodeAuth(
+  request: Request,
+  env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
+  issued?: NodeTokenLookup,
+): NodeAuth {
+  const url = URL.canParse(request.url) ? new URL(request.url) : null;
+  const header = (name: string) => request.headers.get(name) ?? '';
+  const auth = callCoreWasm<NodeAuth>('node_auth', {
+    request: {
+      method: request.method,
+      path: url?.pathname ?? '',
+      siteParam: url?.searchParams.get('site') ?? '',
+      authorization: header('authorization'),
+      agentToken: header('x-agent-token'),
+      agentSite: header('x-agent-site'),
+      upgrade: header('upgrade'),
+      protocols: header('sec-websocket-protocol'),
+    },
+    siteTokens: env.AGENT_TOKENS ?? '',
+    sharedToken: env.AGENT_TOKEN ?? '',
+    issued: issued && { matchedSite: issued.matchedSite ?? '', hintHasToken: issued.hintHasToken },
+  });
+  if (auth.problems?.length && reportedSiteTokens !== env.AGENT_TOKENS) {
+    reportedSiteTokens = env.AGENT_TOKENS;
+    console.error(JSON.stringify({ msg: 'edgefetch.agent_tokens_invalid', problems: auth.problems }));
   }
+  return auth;
+}
+
+/** `reason` is for the log of the hub, never for the node. */
+export function toAgentAuthResult({ decision }: NodeAuth): AgentAuthResult {
+  return decision.ok ? { ok: true, siteId: decision.siteId ?? '' } : { ok: false, reason: decision.reason };
 }
 
 export function extractAgentCredentials(request: Request): { token: string | null; siteHint: string } {
-  let pathname = '';
-  let urlObj: URL | null = null;
-  try {
-    urlObj = new URL(request.url);
-    pathname = urlObj.pathname;
-  } catch {
-    pathname = '';
-  }
-  // Only accept WebSocket subprotocol credentials on genuine `GET /agent/ws` upgrades — NEVER on HTTP POST `/agent/reply`!
-  const isWsUpgrade =
-    request.method.toUpperCase() === 'GET' &&
-    pathname === '/agent/ws' &&
-    (request.headers.get('upgrade') ?? '').toLowerCase() === 'websocket';
-
-  let token: string | null = bearerToken(request) ?? (request.headers.get('x-agent-token') ?? '').trim();
-  if (token === '') token = null;
-
-  if (!token && isWsUpgrade) {
-    const protoHdr = request.headers.get('sec-websocket-protocol') ?? '';
-    for (const part of protoHdr.split(',')) {
-      const p = part.trim();
-      if (p.startsWith('edgefetch-v1.')) {
-        const decoded = decodeBase64UrlUtf8(p.slice('edgefetch-v1.'.length));
-        if (decoded) {
-          token = decoded;
-          break;
-        }
-      } else if (p.startsWith('edgefetch-auth.')) {
-        const decoded = decodeBase64UrlUtf8(p.slice('edgefetch-auth.'.length));
-        if (decoded) {
-          token = decoded;
-          break;
-        }
-      } else if (p.startsWith('bearer.')) {
-        const rawTok = p.slice('bearer.'.length).trim();
-        if (rawTok) {
-          token = rawTok;
-          break;
-        }
-      }
-    }
-  }
-
-  let siteHint = (request.headers.get('x-agent-site') ?? '').trim().toLowerCase();
-  // Never accept `?token=` in URL query parameters (prevents secret leakage in access logs / Referer / proxy traces);
-  // non-secret `?site=` hint remains supported on `GET /agent/ws` upgrades.
-  if (isWsUpgrade && !siteHint && urlObj) {
-    siteHint = (urlObj.searchParams.get('site') ?? '').trim().toLowerCase();
-  }
-  return { token, siteHint };
+  const { token, siteHint } = readNodeAuth(request, {});
+  return { token: token || null, siteHint };
 }
 
-/**
- * `dashboard` is the result of looking the presented token up among the tokens issued from the dashboard (see
- * `authorizeAgentRequest` in `node-tokens.ts`, which does that lookup and then calls this).
- */
-export function authorizeAgent(
-  request: Request,
-  env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
-  dashboard?: { matchedSite: string | null; hintHasToken: boolean },
-): AgentAuthResult {
-  const { token: presented, siteHint: hdrSite } = extractAgentCredentials(request);
-  if (!presented) return { ok: false, reason: 'no_token' };
-  let matchedOtherSite = false;
-  const mappedSites = new Set<string>();
-
-  if (env.AGENT_TOKENS?.trim()) {
-    try {
-      const map = JSON.parse(env.AGENT_TOKENS) as Record<string, unknown>;
-      if (!map || typeof map !== 'object' || Array.isArray(map)) return { ok: false, reason: 'secrets_malformed' };
-      let matched: string | null = null;
-      for (const [k, v] of Object.entries(map)) {
-        const s = k.trim().toLowerCase();
-        if (SITE_ID_PATTERN.test(s)) {
-          mappedSites.add(s);
-          if (typeof v === 'string' && v.length >= MIN_TOKEN_LENGTH && sameBytes(presented, v)) {
-            matched = s;
-          }
-        }
-      }
-      if (matched && (!hdrSite || hdrSite === matched)) return { ok: true, siteId: matched };
-      if (matched) matchedOtherSite = true;
-    } catch {
-      return { ok: false, reason: 'secrets_malformed' };
-    }
-  }
-  const dashSite = dashboard?.matchedSite;
-  if (dashSite && SITE_ID_PATTERN.test(dashSite) && (!hdrSite || hdrSite === dashSite)) {
-    return { ok: true, siteId: dashSite };
-  }
-  if (dashSite) matchedOtherSite = true;
-  if (env.AGENT_TOKEN && env.AGENT_TOKEN.length >= MIN_TOKEN_LENGTH) {
-    const valid = sameBytes(presented, env.AGENT_TOKEN);
-    // Shared AGENT_TOKEN may never claim a siteId that has a dedicated token in AGENT_TOKENS or the dashboard (H-S5).
-    if (valid && SITE_ID_PATTERN.test(hdrSite) && !mappedSites.has(hdrSite) && !dashboard?.hintHasToken) {
-      return { ok: true, siteId: hdrSite };
-    }
-    if (valid) return { ok: false, reason: 'shared_token_site_reserved' };
-  }
-  return { ok: false, reason: matchedOtherSite ? 'site_mismatch' : 'unknown_token' };
-}
-
-/**
- * What a log line may say about a refused token: the dashboard prefix for a node token (the same `efn_` + 6 characters
- * the Fleet tab shows), otherwise only its length. Never the token itself.
- */
+/** What a log line may say about a refused token. Never the token itself. */
 export function agentTokenHint(token: string | null): string {
-  if (!token) return 'none';
-  if (token.startsWith('efn_') && token.length >= 10) return token.slice(0, 10);
-  return `len:${token.length}`;
+  return token ? callCoreWasm<{ text: string }>('token_hint', { text: token }).text : 'none';
 }

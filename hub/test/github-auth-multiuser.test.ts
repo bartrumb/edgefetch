@@ -15,7 +15,7 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from '
 import type { TestBrowser } from './helpers/test-browser';
 import workerEntry from './helpers/worker-with-node';
 import { mintSessionJwt, verifySessionJwt } from '../src/github-auth.ts';
-import { createSqliteOAuthStore, isAdminSessionRevoked, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { createSqliteOAuthStore, verifyAdminSessionCookie, verifyLiveAdminSession } from '../src/oauth.ts';
 import { sqlStorage } from './support/stores.ts';
 
 function makePkcePair(): { verifier: string; challenge: string } {
@@ -267,7 +267,7 @@ async function issueUserOAuthToken(
   );
   assert.equal(consentGet.status, 200);
   const consentHtml = await consentGet.text();
-  const csrfCookie = cookiePairFromSetCookie(extractSetCookies(consentGet.headers), 'ef_oauth_csrf');
+  const csrfCookie = cookiePairFromSetCookie(extractSetCookies(consentGet.headers), '__Host-ef_oauth_csrf');
   const sealedMatch = /name="sealed"\s+value="([^"]+)"/.exec(consentHtml);
   const csrfMatch = /name="csrf"\s+value="([^"]+)"/.exec(consentHtml);
   assert.ok(sealedMatch?.[1] && csrfMatch?.[1]);
@@ -536,7 +536,13 @@ test('jose HS256 JWT tamper/alg=none/expiry rejection, jti logout revocation & l
   await upgradedStore.recordAuthFailure(`revoked_admin:jti:${jtiHash}`, Date.now(), 8 * 60 * 60_000, 1);
   const cookieRes = await verifyAdminSessionCookie(`ef_admin_session=${minted.token}`, secret);
   assert.equal(cookieRes.ok, true);
-  assert.equal(await isAdminSessionRevoked(upgradedStore, minted.csrf, Date.now(), minted.jti), true);
+  const live = await verifyLiveAdminSession({
+    cookieHeader: `ef_admin_session=${minted.token}`,
+    signingSecret: secret,
+    store: upgradedStore,
+    now: Date.now(),
+  });
+  assert.equal(live.ok, false);
   legacyDb.close();
 });
 

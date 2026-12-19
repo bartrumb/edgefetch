@@ -10,10 +10,11 @@
  * This file routes a request to its endpoint; the endpoints, the SQLite store and the caller authorizer live in
  * `oauth/` and are re-exported here.
  */
-import { MIN_TOKEN_LENGTH } from './auth';
+import { hasUsableSecret } from './auth';
+import { signInSettings } from './github-auth';
 import { handleAuthorize } from './oauth/authorize';
 import { type OAuthEndpointContext, type OAuthHandlerDeps, oauthJson, type OAuthRequestContext } from './oauth/context';
-import { handleAuthorizationServerMetadata, handleProtectedResourceMetadata } from './oauth/discovery';
+import { handleMetadata } from './oauth/discovery';
 import { handleRegister } from './oauth/register';
 import { handleRevoke } from './oauth/revoke';
 import { handleToken } from './oauth/token';
@@ -24,8 +25,6 @@ export {
   ADMIN_COOKIE_NAME_DEV,
   createAdminSessionValue,
   formatCookie,
-  isAdminSessionRevoked,
-  isEffectiveHttpsOrigin,
   isSameOriginFormPost,
   resolveAdminCookieAttrs,
   verifyAdminSessionCookie,
@@ -47,33 +46,15 @@ export {
   setActiveCallerAuthContext,
 } from './oauth/caller-context';
 export type { OAuthHandlerDeps } from './oauth/context';
-export { randomUrlToken, readCookie } from './oauth/encoding';
-export {
-  MAX_OAUTH_CODES_GLOBAL,
-  MAX_OAUTH_CODES_OPEN_GLOBAL,
-  MAX_OAUTH_CODES_PER_OPEN_USER,
-  MAX_OAUTH_CODES_PER_USER,
-  MAX_OAUTH_GRANTS_PER_OPEN_USER,
-  MAX_OAUTH_GRANTS_PER_USER,
-  MAX_OAUTH_TOKENS_GLOBAL,
-  MAX_OAUTH_TOKENS_NON_OWNER_GLOBAL,
-  MAX_OAUTH_TOKENS_OPEN_GLOBAL,
-  MAX_OAUTH_TOKENS_PER_OPEN_USER,
-  MAX_OAUTH_TOKENS_PER_USER,
-  MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW,
-  REFRESH_RATE_LIMIT_WINDOW_MS,
-  RESERVED_VETTED_OAUTH_TOKEN_POOL,
-} from './oauth/limits';
-export { isValidRedirectUri, matchesRegisteredRedirectUri } from './oauth/redirects';
-export { parseRequestedScopes } from './oauth/request-params';
+export { randomUrlToken } from './oauth/encoding';
+export { readCookie } from './oauth/rules';
 export { createSqliteOAuthStore } from './oauth/store';
 export { OAUTH_SQLITE_SCHEMA } from './oauth/store/schema';
-export { DEFAULT_TRUSTED_MCP_HOSTS, isTrustedMcpBrowserOrigin, oauthCorsHeaders } from './oauth/trusted-origins';
+export { isTrustedMcpBrowserOrigin, oauthCorsHeaders } from './oauth/trusted-origins';
 export {
+  type ActiveRefreshToken,
   type AdminPrincipal,
   type HubUserRecord,
-  MCP_SCOPES,
-  type McpScope,
   type OAuthAdmissionQuotaTier,
   type OAuthClientRecord,
   type OAuthCodeRecord,
@@ -84,7 +65,6 @@ export {
   type RotateRefreshParams,
   type RotateRefreshResult,
   type SqlStorageLike,
-  SUPPORTED_MCP_SCOPES,
   type UserAdmissionMethod,
   type UserMutationKind,
   type UserRole,
@@ -116,27 +96,25 @@ export async function handleOAuthRoute(request: Request, url: URL, deps: OAuthHa
   const base: OAuthRequestContext = { request, url, path, origin, cors, now, deps };
 
   if (path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp') {
-    return handleProtectedResourceMetadata(base);
+    return handleMetadata(base, 'resource');
   }
   if (path === '/.well-known/oauth-authorization-server' || path === '/.well-known/openid-configuration') {
-    return handleAuthorizationServerMetadata(base);
+    return handleMetadata(base, 'server');
   }
 
-  const ownerSecret = deps.ownerSecret;
-  const hasOwnerTokenAuth = Boolean(
-    (ownerSecret && ownerSecret.length >= MIN_TOKEN_LENGTH) || (deps.mcpToken && deps.mcpToken.length >= MIN_TOKEN_LENGTH),
-  );
-  const signingSecret =
-    deps.sessionSecret && deps.sessionSecret.length >= 16
-      ? deps.sessionSecret
-      : ownerSecret && ownerSecret.length >= MIN_TOKEN_LENGTH
-        ? ownerSecret
-        : undefined;
+  const { ownerSecret: CALLER_TOKEN, mcpToken } = deps;
+  const settings = signInSettings({ ...deps.githubAuthEnv, CALLER_TOKEN });
+  const signingSecret = deps.sessionSecret || settings.signingSecret;
   if (!signingSecret) {
-    return oauthJson({ error: 'server_error', error_description: 'Owner token secret is not configured on hub' }, 503, cors);
+    const problem = settings.secretProblem ?? 'Owner token secret is not configured on hub';
+    return oauthJson({ error: 'server_error', error_description: problem }, 503, cors);
   }
-
-  const c: OAuthEndpointContext = { ...base, signingSecret, hasOwnerTokenAuth };
+  const c: OAuthEndpointContext = {
+    ...base,
+    signingSecret,
+    hasOwnerTokenAuth: hasUsableSecret(CALLER_TOKEN, mcpToken),
+    site: { origin, allowed: deps.redirectAllowlist ?? [] },
+  };
   if (path === '/oauth/register') return handleRegister(c);
   if (path === '/oauth/authorize') return handleAuthorize(c);
   if (path === '/oauth/token') return handleToken(c);

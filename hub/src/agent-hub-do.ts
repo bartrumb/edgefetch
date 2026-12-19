@@ -81,6 +81,7 @@ import {
   type NodeTokenSummary,
 } from './node-tokens';
 import {
+  type ActiveRefreshToken,
   createSqliteOAuthStore,
   type HubUserRecord,
   OAUTH_SQLITE_SCHEMA,
@@ -435,16 +436,7 @@ export class AgentHubDO extends DurableObject<Env> {
   }): Promise<void> {
     await this.oauth.putTokenPair(p);
   }
-  async oauthGetAccessToken(h: string, now: number): Promise<OAuthTokenRecord | null> {
-    return await this.oauth.getAccessToken(h, now);
-  }
-  async oauthConsumeRefreshToken(h: string, now: number): Promise<OAuthTokenRecord | null> {
-    return await this.oauth.consumeRefreshToken(h, now);
-  }
-  async oauthGetRefreshTokenLineageHint(
-    h: string,
-    now: number,
-  ): Promise<{ grantId: string; rotationCounter: number } | null> {
+  async oauthGetRefreshTokenLineageHint(h: string, now: number): Promise<ActiveRefreshToken | null> {
     return await this.oauth.getRefreshTokenLineageHint(h, now);
   }
   async oauthRotateRefreshToken(params: RotateRefreshParams): Promise<RotateRefreshResult> {
@@ -513,27 +505,14 @@ export class AgentHubDO extends DurableObject<Env> {
   async oauthCountUsers(): Promise<number> {
     return await this.oauth.countUsers();
   }
-  async oauthUpdateUserRole(id: string, role: UserRole, promotedByOwnerId?: string | null): Promise<boolean> {
-    return await this.oauth.updateUserRole(id, role, promotedByOwnerId);
-  }
   async oauthEnforcePinnedFounderOwners(pinnedOwnerId: string): Promise<number> {
     return await this.oauth.enforcePinnedFounderOwners(pinnedOwnerId);
   }
 
-  async oauthResolveMcpAccessToken(params: {
-    tokenHash: string;
-    now: number;
-    pinnedOwnerId?: string | null;
-  }): Promise<{ token: OAuthTokenRecord | null; user: HubUserRecord | null }> {
-    const token = await this.oauth.getAccessToken(params.tokenHash, params.now);
-    if (!token) return { token: null, user: null };
-    const uid = token.userId ?? 'owner';
-    if (uid === 'owner') return { token, user: null };
-    if (params.pinnedOwnerId) {
-      await this.oauth.enforcePinnedFounderOwners(params.pinnedOwnerId);
-    }
-    const user = await this.oauth.getUser(uid);
-    return { token, user };
+  async oauthResolveMcpAccessToken(
+    params: Parameters<OAuthStore['resolveMcpAccessToken']>[0],
+  ): Promise<{ token: OAuthTokenRecord | null; user: HubUserRecord | null }> {
+    return await this.oauth.resolveMcpAccessToken(params);
   }
 
   // Per-user AES-256-GCM MCP Vault SQLite RPC methods

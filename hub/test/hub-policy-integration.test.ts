@@ -152,6 +152,10 @@ async function setup() {
   const env = {
     AGENT_HUB: coordinator.asNamespace() as never,
     CALLER_TOKEN: OWNER_SECRET,
+    SESSION_SECRET: OWNER_SECRET,
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
+    GITHUB_ALLOWED_USERS: 'alice,bob',
     VAULT_MASTER_KEY: VAULT_KEY,
     SERPER_API_KEY: 'env-serper-value-111',
     EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
@@ -1094,20 +1098,29 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
 });
 
 // Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms.
-// So the control-plane routes the hub keeps must not call the engine on a warm
-// isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
-// request resolves its caller id; the dashboard is rendered; the admin state reports whether the vault key is usable and
-// whether an update is out), and nothing else may. An MCP message is the exception: the engine reads it, with one call.
+// So public routes (health, discovery, assets, preflights) must not call the engine on a warm isolate, and a route that
+// needs a sign-in may call it only to check that sign-in: once to read the cookie or the token, and once more to check
+// that a member may still use the hub. An MCP message takes one more call, which reads it. On a fresh isolate, the answers that the isolate keeps are asked for as well.
 const EXPECTED_ENGINE_CALLS: Record<string, Record<string, number>> = {
-  'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1, mcp_open: 1 },
-  'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1, mcp_open: 1 },
-  'warm POST /mcp tools/list (CALLER_TOKEN)': { mcp_open: 1 },
-  'warm POST /mcp tools/list (OAuth member)': { mcp_open: 1 },
-  'cold GET /admin': { page_dashboard: 1 },
-  'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1, release_check: 1 },
+  'cold GET /.well-known/oauth-protected-resource': { oauth_metadata: 1 },
+  'cold OPTIONS /oauth/token (preflight)': { trusted_browser_origin: 1 },
+  'cold GET /v1/capabilities (CALLER_TOKEN)': { caller_token: 1 },
+  'cold GET /agents (CALLER_TOKEN)': { caller_token: 1 },
+  'cold POST /mcp tools/list (CALLER_TOKEN)': { caller_token: 1, mcp_vault_resolve_user_id: 1, mcp_open: 1 },
+  'cold POST /mcp tools/list (OAuth member)': { caller_token: 1, check_user: 1, mcp_vault_resolve_user_id: 1, mcp_open: 1 },
+  'cold GET /admin': { read_cookie: 1, page_dashboard: 1 },
+  'cold GET /admin/api/state': { admin_operation: 1, read_cookie: 1, mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1, release_check: 1 },
+  'cold GET /admin/api/caller-keys': { read_cookie: 1 },
+  'warm GET /v1/capabilities (CALLER_TOKEN)': { caller_token: 1 },
+  'warm GET /agents (CALLER_TOKEN)': { caller_token: 1 },
+  'warm POST /mcp tools/list (CALLER_TOKEN)': { caller_token: 1, mcp_open: 1 },
+  'warm POST /mcp tools/list (OAuth member)': { caller_token: 1, check_user: 1, mcp_open: 1 },
+  'warm GET /admin': { read_cookie: 1 },
+  'warm GET /admin/api/state': { read_cookie: 1 },
+  'warm GET /admin/api/caller-keys': { read_cookie: 1 },
 };
 
-test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, admin pages, favicons, OAuth metadata and CORS preflights never call the Go engine, and MCP tools/list calls it once', async () => {
+test('engine calls: on a warm isolate, public routes never call the Go engine, and routes with a sign-in call it only to check the sign-in', async () => {
   const h = await setup();
   try {
     const ownerBearer = { authorization: `Bearer ${OWNER_SECRET}` };

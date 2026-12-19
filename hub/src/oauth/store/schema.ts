@@ -1,7 +1,9 @@
 /** The OAuth tables, their column upgrades, and the two user checks that the store's parts share. */
-import { normalizeSignupMode, parseGitHubAllowlist, resolvePinnedGitHubOwnerId } from '../../github-auth';
+import { settingsForRules, signInSettings } from '../../github-auth';
+import { callCoreWasm } from '../../wasm-bridge';
 import { callerAuthAls } from '../caller-context';
-import type { OAuthAdmissionQuotaTier, SqlStorageLike, UserRole } from '../types';
+import type { UserQuota } from '../rules';
+import type { SqlStorageLike, UserRole } from '../types';
 
 export const OAUTH_SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS oauth_clients (
@@ -80,7 +82,8 @@ export interface OAuthDb {
   sql: SqlStorageLike;
   /** Creates the tables and adds missing columns, once; a no-op after it has succeeded. */
   ensureMultiUserColumns: () => void;
-  classifySqliteAdmissionTier: (userId: string) => OAuthAdmissionQuotaTier;
+  /** How much of the storage the user may fill. */
+  quotaFor: (userId: string) => UserQuota;
   /** Turns owners that the pinned founder did not approve back into members; returns how many. */
   demoteUnapprovedOwnersSqlite: (explicitPinnedOwnerId?: string | null) => number;
 }
@@ -139,47 +142,20 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
       // Schema not yet initialized; will run on first query
     }
   };
-  const classifySqliteAdmissionTier = (userId: string): OAuthAdmissionQuotaTier => {
-    const ghEnv = callerAuthAls.getStore()?.githubAuthEnv;
-    const pinnedFounderId = resolvePinnedGitHubOwnerId(ghEnv);
-    if (userId === 'owner' || (pinnedFounderId !== null && userId === `gh_${pinnedFounderId}`)) {
-      return 'owner';
-    }
-    const uRow = sql
+  const quotaFor = (userId: string): UserQuota => {
+    const row = sql
       .exec<{ role?: string | null; admitted_via?: string | null; github_id?: string | null; github_login?: string | null }>(
         'SELECT role, admitted_via, github_id, github_login FROM users WHERE user_id = ? AND COALESCE(disabled, 0) = 0 LIMIT 1',
         userId,
       )
       .toArray()[0];
-    if (uRow) {
-      if (uRow.role === 'owner' || uRow.admitted_via === 'owner') return 'owner';
-      if (uRow.admitted_via === 'allowlist_id' || uRow.admitted_via === 'allowlist_login' || uRow.admitted_via === 'org') {
-        return 'allowlist';
-      }
-      if (ghEnv) {
-        const allow = parseGitHubAllowlist(ghEnv.GITHUB_ALLOWED_USERS);
-        if (
-          (uRow.github_id && allow.userIds.has(String(uRow.github_id))) ||
-          (uRow.github_login && allow.users.has(uRow.github_login.toLowerCase()))
-        ) {
-          return 'allowlist';
-        }
-      }
-      if (uRow.admitted_via === 'open') return 'open';
-      if (ghEnv && normalizeSignupMode(ghEnv.SIGNUP_MODE) === 'open') return 'open';
-      return 'allowlist';
-    }
-    if (ghEnv && normalizeSignupMode(ghEnv.SIGNUP_MODE) === 'open') {
-      return 'open';
-    }
-    return 'allowlist';
+    const user = row && { userId, role: row.role, admittedVia: row.admitted_via, githubId: row.github_id, githubLogin: row.github_login };
+    return callCoreWasm('user_quota', { settings: settingsForRules(callerAuthAls.getStore()?.githubAuthEnv), userId, user });
   };
   const demoteUnapprovedOwnersSqlite = (explicitPinnedOwnerId?: string | null): number => {
     ensureMultiUserColumns();
-    const pinnedOwnerId =
-      (explicitPinnedOwnerId && /^[1-9][0-9]{0,19}$/.test(explicitPinnedOwnerId.trim())
-        ? explicitPinnedOwnerId.trim()
-        : null) ?? resolvePinnedGitHubOwnerId(callerAuthAls.getStore()?.githubAuthEnv);
+    const env = callerAuthAls.getStore()?.githubAuthEnv;
+    const pinnedOwnerId = explicitPinnedOwnerId?.trim() || (env?.GITHUB_OWNER_ID ? signInSettings(env).ownerId : '');
     if (!pinnedOwnerId) return 0;
     const staleOwners = sql
       .exec<{ user_id: string }>(
@@ -214,5 +190,5 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
   ensureMultiUserColumns();
   demoteUnapprovedOwnersSqlite();
 
-  return { sql, ensureMultiUserColumns, classifySqliteAdmissionTier, demoteUnapprovedOwnersSqlite };
+  return { sql, ensureMultiUserColumns, quotaFor, demoteUnapprovedOwnersSqlite };
 }

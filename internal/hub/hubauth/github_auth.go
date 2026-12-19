@@ -17,22 +17,17 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 )
 
 const (
 	ghJWTIssuer   = "urn:edgefetch:hub"
 	ghJWTAudience = "urn:edgefetch:admin"
 	ghStateTTL    = 10 * time.Minute
-)
-
-var (
-	reGitHubLogin     = regexp.MustCompile(`(?i)^[a-z0-9](?:[a-z0-9-]{0,38})$`)
-	reGitHubNumericID = regexp.MustCompile(`^[1-9][0-9]{0,19}$`)
 )
 
 // GitHubUser stores a multi-user GitHub identity and role in oauth_state.json.
@@ -50,64 +45,27 @@ type GitHubUser struct {
 	OrgVerifiedAt    int64  `json:"orgVerifiedAt,omitempty"`
 	CreatedAt        int64  `json:"createdAt"`
 	LastLoginAt      int64  `json:"lastLoginAt"`
+	PromotedBy       string `json:"promotedByOwnerId,omitempty"`
 }
 
-// GitHubAllowlist holds parsed GITHUB_ALLOWED_USERS entries.
-type GitHubAllowlist struct {
-	Users   map[string]bool
-	UserIDs map[string]bool
-	Orgs    map[string]bool
-}
-
-// NormalizeSignupMode normalizes SIGNUP_MODE ("closed" default, "allowlist", "open").
-func NormalizeSignupMode(raw, allowedUsers string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "open":
-		return "open"
-	case "allowlist":
-		return "allowlist"
-	case "closed":
-		return "closed"
-	default:
-		if strings.TrimSpace(allowedUsers) != "" {
-			return "allowlist"
-		}
-		return "closed"
+func (u GitHubUser) rules() hubrules.User {
+	return hubrules.User{
+		UserID: u.UserID, GitHubID: u.GitHubID, GitHubLogin: u.GitHubLogin, Role: u.Role, PromotedBy: u.PromotedBy,
+		SessionEpoch: u.SessionEpoch, Disabled: u.Disabled, AdmittedVia: u.AdmittedVia, AdmittedOrg: u.AdmittedOrg,
+		SealedToken: u.EncryptedGHToken, OrgVerifiedAt: u.OrgVerifiedAt,
 	}
 }
 
-// ParseGitHubAllowlist parses comma/whitespace-separated logins, id:<num>, and @org entries.
-func ParseGitHubAllowlist(raw string) GitHubAllowlist {
-	out := GitHubAllowlist{Users: make(map[string]bool), UserIDs: make(map[string]bool), Orgs: make(map[string]bool)}
-	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\r' || r == '\n'
-	}) {
-		tok := strings.ToLower(strings.TrimSpace(part))
-		switch {
-		case tok == "":
-		case strings.HasPrefix(tok, "@"):
-			if org := tok[1:]; reGitHubLogin.MatchString(org) {
-				out.Orgs[org] = true
-			}
-		case strings.HasPrefix(tok, "id:"):
-			if id := tok[3:]; reGitHubNumericID.MatchString(id) {
-				out.UserIDs[id] = true
-			}
-		case strings.HasPrefix(tok, "login:"):
-			if login := tok[6:]; reGitHubLogin.MatchString(login) {
-				out.Users[login] = true
-			}
-		default:
-			if strings.Trim(tok, "0123456789") != "" && reGitHubLogin.MatchString(tok) {
-				out.Users[tok] = true
-			}
-		}
+func (c Config) signInSettings() hubrules.Settings {
+	return hubrules.Settings{
+		SessionSecret: c.SessionSecret, CallerToken: c.CallerToken,
+		GitHubClientID: c.GitHub.ClientID, GitHubClientSecret: c.GitHub.ClientSecret, GitHubAllowedUsers: c.GitHub.AllowedUsers,
+		GitHubOwnerID: c.GitHub.OwnerID, GitHubOwnerLogin: c.GitHub.OwnerLogin, SignupMode: c.GitHub.SignupMode,
 	}
-	return out
 }
 
 func (m *Manager) isGitHubConfigured() bool {
-	return strings.TrimSpace(m.cfg.GitHub.ClientID) != "" && len(strings.TrimSpace(m.cfg.GitHub.ClientSecret)) >= 16
+	return m.cfg.signInSettings().GitHubConfigured()
 }
 
 func deriveGitHubTokenAESKey(secret string, salt []byte, userID string) ([]byte, error) {
@@ -271,24 +229,6 @@ type sealedGHState struct {
 	Exp          int64  `json:"exp"`
 }
 
-func sanitizeReturnTo(raw string) string {
-	s := strings.TrimSpace(raw)
-	if s == "" || !strings.HasPrefix(s, "/") || strings.HasPrefix(s, "//") || strings.HasPrefix(s, `/\`) || strings.ContainsAny(s, "\r\n\x00") {
-		return "/admin"
-	}
-	pathPart := s
-	if q := strings.IndexByte(s, '?'); q >= 0 {
-		pathPart = s[:q]
-	}
-	if pathPart == "/oauth/authorize" {
-		if len(s) > 1024 {
-			return s[:1024]
-		}
-		return s
-	}
-	return "/admin"
-}
-
 // HandleGitHubStart initiates GET /admin/auth/github PKCE + state redirect.
 func (m *Manager) HandleGitHubStart(w http.ResponseWriter, r *http.Request, origin string) {
 	origin = strings.TrimRight(strings.TrimSpace(origin), "/")
@@ -297,16 +237,15 @@ func (m *Manager) HandleGitHubStart(w http.ResponseWriter, r *http.Request, orig
 		writeJSONResp(w, isHTTPS, http.StatusServiceUnavailable, map[string]string{"error": "github_oauth_not_configured"})
 		return
 	}
-	ownerID, ownerLogin := strings.TrimSpace(m.cfg.GitHub.OwnerID), strings.TrimSpace(m.cfg.GitHub.OwnerLogin)
-	if (ownerID != "" && !reGitHubNumericID.MatchString(ownerID)) || (ownerID == "" && ownerLogin != "") {
-		writeJSONResp(w, isHTTPS, http.StatusServiceUnavailable, map[string]string{"error": "owner_id_required"})
+	if m.cfg.signInSettings().OwnerIDMissing() {
+		writeJSONResp(w, isHTTPS, http.StatusServiceUnavailable, map[string]string{"error": "owner_id_required", "message": hubrules.OwnerIDMessage})
 		return
 	}
 	now := m.cfg.Now()
 	verifier, state := randomB64URL(32), randomB64URL(24)
 	rawState, _ := json.Marshal(sealedGHState{
 		State: state, Nonce: randomB64URL(18), CodeVerifier: verifier,
-		ReturnTo: sanitizeReturnTo(r.URL.Query().Get("return_to")), Exp: now.Add(ghStateTTL).UnixMilli(),
+		ReturnTo: hubrules.SafeReturnTo(r.URL.Query().Get("return_to")), Exp: now.Add(ghStateTTL).UnixMilli(),
 	})
 	payloadB64 := base64.RawURLEncoding.EncodeToString(rawState)
 	cookieName := CookieGHStateDev
@@ -318,7 +257,7 @@ func (m *Manager) HandleGitHubStart(w http.ResponseWriter, r *http.Request, orig
 		Path: "/", MaxAge: int(ghStateTTL.Seconds()), HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode,
 	})
 	ghScope := "read:user"
-	if len(ParseGitHubAllowlist(m.cfg.GitHub.AllowedUsers).Orgs) > 0 {
+	if len(m.cfg.signInSettings().Allowlist().Orgs) > 0 {
 		ghScope = "read:user read:org"
 	}
 	authEndpoint := strings.TrimSpace(m.cfg.GitHub.AuthorizeURL)
@@ -339,7 +278,12 @@ func (m *Manager) HandleGitHubStart(w http.ResponseWriter, r *http.Request, orig
 	http.Redirect(w, r, u.String(), http.StatusFound)
 }
 
-// HandleGitHubCallback completes GET /admin/auth/github/callback, enforcing founder pinning and SIGNUP_MODE.
+// failedSignIn is a refusal that counts towards the limit of failed attempts from one address.
+func failedSignIn(status int, outcome, title, message string) *hubrules.SignInRefusal {
+	return &hubrules.SignInRefusal{Status: status, Outcome: outcome, Title: title, Message: message}
+}
+
+// HandleGitHubCallback completes GET /admin/auth/github/callback.
 func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, origin string) {
 	origin = strings.TrimRight(strings.TrimSpace(origin), "/")
 	isHTTPS := isHTTPSOrigin(origin)
@@ -348,129 +292,189 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 		return
 	}
 	stateCookieName := CookieGHStateDev
-	if isHTTPS {
-		stateCookieName = CookieGHStateSecure
-	}
-	clearState := func() {
-		http.SetCookie(w, &http.Cookie{Name: stateCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode})
-	}
-	failHTML := func(status int, title, msg string) {
-		clearState()
-		writeHTML(w, isHTTPS, status, hubpages.SignInError(hubpages.SignInErrorParams{ServiceName: m.cfg.ServiceName, Title: title, Message: msg}))
-	}
-	ownerID, ownerLogin := strings.TrimSpace(m.cfg.GitHub.OwnerID), strings.ToLower(strings.TrimSpace(m.cfg.GitHub.OwnerLogin))
-	if (ownerID != "" && !reGitHubNumericID.MatchString(ownerID)) || (ownerID == "" && ownerLogin != "") {
-		failHTML(http.StatusServiceUnavailable, "Owner ID Required", "Configure GITHUB_OWNER_ID to your numeric GitHub user ID.")
-		return
-	}
-	now := m.cfg.Now()
-	rawCookie := readCookieVal(r, stateCookieName)
-	dot := strings.IndexByte(rawCookie, '.')
-	if dot <= 0 || !constantTimeEqual(rawCookie[dot+1:], hmacB64URL("gh-oauth-state:"+m.signingSecret, rawCookie[:dot])) {
-		failHTML(http.StatusBadRequest, "Invalid Sign-In State", "Missing or invalid OAuth state cookie.")
-		return
-	}
-	decoded, err := base64.RawURLEncoding.DecodeString(rawCookie[:dot])
-	var st sealedGHState
-	code := strings.TrimSpace(r.URL.Query().Get("code"))
-	if err != nil || json.Unmarshal(decoded, &st) != nil || st.Exp <= now.UnixMilli() || code == "" || !constantTimeEqual(r.URL.Query().Get("state"), st.State) {
-		failHTML(http.StatusBadRequest, "Invalid OAuth Callback", "Expired state or callback mismatch.")
-		return
-	}
-
-	replayKey := "gh_state:" + sha256B64URL(st.State+":"+st.Nonce)
-	m.mu.Lock()
-	if m.st.RevokedSessions[replayKey] > now.UnixMilli() {
-		m.mu.Unlock()
-		failHTML(http.StatusBadRequest, "State Already Used", "This GitHub OAuth state has already been consumed.")
-		return
-	}
-	m.st.RevokedSessions[replayKey] = now.Add(ghStateTTL + time.Minute).UnixMilli()
-	m.mu.Unlock()
-
-	ghAccessToken, err := m.exchangeGitHubCode(r, code, st.CodeVerifier, origin+"/admin/auth/github/callback")
-	if err != nil {
-		failHTML(http.StatusUnauthorized, "GitHub Token Exchange Failed", "Unable to exchange authorization code.")
-		return
-	}
-	ghIDStr, ghLogin, ghAvatar, err := m.fetchGitHubUser(r, ghAccessToken)
-	if err != nil {
-		failHTML(http.StatusBadGateway, "GitHub Profile Error", "Unable to verify GitHub user profile.")
-		return
-	}
-	userID, loginLower := "gh_"+ghIDStr, strings.ToLower(ghLogin)
-	isFounder := ownerID != "" && ghIDStr == ownerID
-	if !isFounder && ownerLogin != "" && loginLower == ownerLogin {
-		failHTML(http.StatusForbidden, "Owner Identity Mismatch", "GitHub login does not match configured numeric GITHUB_OWNER_ID.")
-		return
-	}
-
-	admittedVia := m.admitByConfig(ghIDStr, loginLower)
-	allowed, role, admittedOrg, sealedTok, orgVerifiedAt := admittedVia != "", "member", "", "", int64(0)
-	if isFounder {
-		role = "owner"
-	}
-	if orgs := m.admittingOrgs(); (!allowed || admittedVia == "open") && len(orgs) > 0 {
-		if matchedOrg := m.checkGitHubOrgs(r.Context(), ghAccessToken, orgs); matchedOrg != "" {
-			allowed, admittedVia, admittedOrg, orgVerifiedAt = true, "org", matchedOrg, now.UnixMilli()
-			sealedTok, _ = SealGitHubToken(m.signingSecret, userID, ghAccessToken)
-		}
-	}
-	if !allowed {
-		failHTML(http.StatusForbidden, "Account Not Authorized", "Your GitHub account is not authorized on this Hub.")
-		return
-	}
-
-	m.mu.Lock()
-	existing, hasExisting := m.st.Users[userID]
-	if !isFounder && hasExisting && existing.Disabled {
-		m.mu.Unlock()
-		failHTML(http.StatusForbidden, "Account Disabled", "This GitHub account has been disabled.")
-		return
-	}
-	for id, u := range m.st.Users {
-		if id != userID && !u.Disabled && strings.EqualFold(u.GitHubLogin, ghLogin) {
-			if isFounder {
-				u.Disabled, u.SessionEpoch, u.GitHubLogin = true, u.SessionEpoch+1, "__evicted_"+u.UserID
-				m.st.Users[id] = u
-			} else {
-				m.mu.Unlock()
-				failHTML(http.StatusForbidden, "Handle Conflict", "GitHub login is already bound to another numeric ID.")
-				return
-			}
-		}
-	}
-	epoch, createdAt := 1, now.UnixMilli()
-	if hasExisting {
-		epoch, createdAt = max(existing.SessionEpoch, 1), existing.CreatedAt
-	}
-	userRec := GitHubUser{
-		UserID: userID, GitHubID: ghIDStr, GitHubLogin: ghLogin, AvatarURL: ghAvatar, Role: role,
-		SessionEpoch: epoch, AdmittedVia: admittedVia, AdmittedOrg: admittedOrg,
-		EncryptedGHToken: sealedTok, OrgVerifiedAt: orgVerifiedAt, CreatedAt: createdAt, LastLoginAt: now.UnixMilli(),
-	}
-	m.st.Users[userID] = userRec
-	_ = m.saveLocked()
-	m.mu.Unlock()
-
-	jwtTok, _, _, err := MintGitHubSessionJWT(m.signingSecret, userRec, now, adminSessionTTL)
-	if err != nil {
-		failHTML(http.StatusInternalServerError, "Session Error", "Could not mint session token.")
-		return
-	}
-	clearState()
 	userCookie, adminCookie := CookieUserDev, CookieAdminDev
 	if isHTTPS {
-		userCookie, adminCookie = CookieUserSecure, CookieAdminSecure
+		stateCookieName, userCookie, adminCookie = CookieGHStateSecure, CookieUserSecure, CookieAdminSecure
 	}
-	for _, cname := range []string{userCookie, adminCookie} {
+	now := m.cfg.Now()
+	attempts := "gh_cb:" + ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly)
+	refuse := func(refusal *hubrules.SignInRefusal) {
+		http.SetCookie(w, &http.Cookie{Name: stateCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode})
+		writeHTML(w, isHTTPS, refusal.Status, hubpages.SignInError(hubpages.SignInErrorParams{ServiceName: m.cfg.ServiceName, Title: refusal.Title, Message: refusal.Message}))
+	}
+	if m.cfg.signInSettings().OwnerIDMissing() {
+		refuse(failedSignIn(http.StatusServiceUnavailable, "owner_id_required", "Owner ID Configuration Required", hubrules.OwnerIDMessage+" (owner_id_required)."))
+		return
+	}
+	if retry := m.attemptsLocked(attempts, now, hubrules.MaxFailedCallbacks); retry > 0 {
+		w.Header().Set("Retry-After", fmt.Sprint(retry))
+		refuse(failedSignIn(http.StatusTooManyRequests, "rate_limited", "Too Many Sign-In Attempts",
+			"Too many failed GitHub callback attempts from this IP. Please wait a few minutes and try again."))
+		return
+	}
+	st, refusal := m.checkGitHubState(r, hostCookie(r, CookieGHStateDev, isHTTPS), now)
+	var accessToken string
+	if refusal == nil {
+		var err error
+		accessToken, err = m.exchangeGitHubCode(r, strings.TrimSpace(r.URL.Query().Get("code")), st.CodeVerifier, origin+"/admin/auth/github/callback")
+		if err != nil {
+			refusal = failedSignIn(http.StatusUnauthorized, "token_exchange_failed", "GitHub Token Exchange Failed",
+				"Could not exchange GitHub authorization code for an access token.")
+		}
+	}
+	if refusal != nil {
+		m.countAttempt(attempts, now, attemptWindow)
+		refuse(refusal)
+		return
+	}
+	user, refusal := m.signInWithGitHub(r.Context(), accessToken, now)
+	if refusal != nil {
+		refuse(refusal)
+		return
+	}
+	m.clearFailedLogin(attempts)
+	jwtTok, _, _, err := MintGitHubSessionJWT(m.signingSecret, user, now, adminSessionTTL)
+	if err != nil {
+		refuse(failedSignIn(http.StatusInternalServerError, "session_error", "Session Error", "Could not mint session token."))
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: stateCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode})
+	for _, name := range []string{userCookie, adminCookie} {
 		http.SetCookie(w, &http.Cookie{
-			Name: cname, Value: jwtTok, Path: "/", MaxAge: int(adminSessionTTL.Seconds()),
+			Name: name, Value: jwtTok, Path: "/", MaxAge: int(adminSessionTTL.Seconds()),
 			HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode,
 		})
 	}
 	ApplySecurityHeaders(w, isHTTPS)
-	http.Redirect(w, r, sanitizeReturnTo(st.ReturnTo), http.StatusFound)
+	http.Redirect(w, r, hubrules.SafeReturnTo(st.ReturnTo), http.StatusFound)
+}
+
+// checkGitHubState checks that this browser started the sign-in, not long ago, and that its state was not used before.
+func (m *Manager) checkGitHubState(r *http.Request, cookie string, now time.Time) (sealedGHState, *hubrules.SignInRefusal) {
+	var st sealedGHState
+	if cookie == "" {
+		return st, failedSignIn(http.StatusBadRequest, "missing_state_cookie", "Sign-In Session Expired",
+			"Missing or expired OAuth state cookie. Please start sign-in again.")
+	}
+	payload, signature, _ := strings.Cut(cookie, ".")
+	decoded, err := base64.RawURLEncoding.DecodeString(payload)
+	if err != nil || !constantTimeEqual(signature, hmacB64URL("gh-oauth-state:"+m.signingSecret, payload)) ||
+		json.Unmarshal(decoded, &st) != nil || st.Exp <= now.UnixMilli() {
+		return st, failedSignIn(http.StatusBadRequest, "invalid_state_cookie", "Invalid Sign-In State",
+			"OAuth state verification failed or expired. Please try again.")
+	}
+	query := r.URL.Query()
+	if !constantTimeEqual(query.Get("state"), st.State) || strings.TrimSpace(query.Get("code")) == "" {
+		return st, failedSignIn(http.StatusBadRequest, "state_mismatch", "Invalid OAuth Callback",
+			"State parameter mismatch or malformed callback parameters.")
+	}
+	used := "gh_state:" + sha256B64URL(st.State+":"+st.Nonce)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.st.RevokedSessions[used] > now.UnixMilli() {
+		return st, failedSignIn(http.StatusBadRequest, "replayed_state_cookie", "Sign-In State Already Used",
+			"This OAuth sign-in state has already been consumed. Please start sign-in again.")
+	}
+	m.st.RevokedSessions[used] = now.Add(ghStateTTL + time.Minute).UnixMilli()
+	return st, nil
+}
+
+func (m *Manager) storedUsers() []hubrules.User {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	users := make([]hubrules.User, 0, len(m.st.Users))
+	for _, u := range m.st.Users {
+		users = append(users, u.rules())
+	}
+	return users
+}
+
+// signInWithGitHub decides whether the owner of the GitHub token may sign in, and stores the user.
+func (m *Manager) signInWithGitHub(ctx context.Context, accessToken string, now time.Time) (GitHubUser, *hubrules.SignInRefusal) {
+	settings := m.cfg.signInSettings()
+	status, body := m.askGitHub(ctx, accessToken, "/user")
+	profile, refusal := hubrules.ReadProfile(status, body)
+	if refusal != nil {
+		return GitHubUser{}, refusal
+	}
+	m.mu.Lock()
+	_, existed := m.st.Users[profile.UserID]
+	m.mu.Unlock()
+	check := settings.CheckSignIn(profile, m.storedUsers(), false)
+	m.demote(check.Demote)
+	var org, sealed string
+	if check.AskOrgs {
+		status, body = m.askGitHub(ctx, accessToken, "/user/orgs?per_page=100")
+		if org = settings.ReadOrgs(status, body, "").Org; org != "" {
+			// The token is kept, sealed, to check the membership again later. Without it the organization cannot count.
+			sealed, _ = SealGitHubToken(m.signingSecret, profile.UserID, accessToken)
+		}
+		if sealed != "" {
+			check.AdmittedVia = "org"
+		} else {
+			org = ""
+			check = settings.CheckSignIn(profile, m.storedUsers(), true)
+		}
+	}
+	if check.Refusal != nil {
+		return GitHubUser{}, check.Refusal
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var latest *hubrules.User
+	stored, exists := m.st.Users[profile.UserID]
+	if exists {
+		u := stored.rules()
+		latest = &u
+	}
+	signedIn := settings.CompleteSignIn(profile, latest, existed)
+	if signedIn.Refusal != nil {
+		return GitHubUser{}, signedIn.Refusal
+	}
+	for _, id := range check.Evict {
+		evicted := m.st.Users[id]
+		m.st.Users[id] = GitHubUser{
+			UserID: id, GitHubID: evicted.GitHubID, GitHubLogin: "__evicted_" + id, Role: "member", Disabled: true,
+			SessionEpoch: evicted.SessionEpoch + 1, CreatedAt: evicted.CreatedAt, LastLoginAt: evicted.LastLoginAt,
+		}
+		for grantID, grant := range m.st.Grants {
+			if grant.UserID == id {
+				m.revokeGrantLocked(grantID)
+			}
+		}
+	}
+	user := GitHubUser{
+		UserID: profile.UserID, GitHubID: profile.ID, GitHubLogin: profile.Login, AvatarURL: profile.AvatarURL,
+		Role: signedIn.Role, PromotedBy: signedIn.PromotedBy, SessionEpoch: signedIn.Epoch,
+		AdmittedVia: check.AdmittedVia, AdmittedOrg: org, EncryptedGHToken: sealed,
+		CreatedAt: now.UnixMilli(), LastLoginAt: now.UnixMilli(),
+	}
+	if org != "" {
+		user.OrgVerifiedAt = now.UnixMilli()
+	}
+	if exists {
+		user.CreatedAt = stored.CreatedAt
+	}
+	m.st.Users[user.UserID] = user
+	_ = m.saveLocked()
+	return user, nil
+}
+
+// demote makes stored owners whom the settings do not allow any more members, and ends their sessions.
+func (m *Manager) demote(userIDs []string) {
+	if len(userIDs) == 0 {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, id := range userIDs {
+		if u, ok := m.st.Users[id]; ok {
+			u.Role, u.PromotedBy, u.SessionEpoch = "member", "", max(u.SessionEpoch, 1)+1
+			m.st.Users[id] = u
+		}
+	}
+	_ = m.saveLocked()
 }
 
 func (m *Manager) exchangeGitHubCode(r *http.Request, code, verifier, redirectURI string) (string, error) {
@@ -503,158 +507,107 @@ func (m *Manager) exchangeGitHubCode(r *http.Request, code, verifier, redirectUR
 	return strings.TrimSpace(out.AccessToken), nil
 }
 
-func (m *Manager) fetchGitHubUser(r *http.Request, accessToken string) (idStr, login, avatar string, err error) {
+// askGitHub returns the reply of the GitHub API, or status 0 if none came.
+func (m *Manager) askGitHub(ctx context.Context, accessToken, path string) (status int, body string) {
 	apiBase := strings.TrimRight(strings.TrimSpace(m.cfg.GitHub.APIBaseURL), "/")
 	if apiBase == "" {
 		apiBase = "https://api.github.com"
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiBase+"/user", nil)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+path, nil)
 	if err != nil {
-		return "", "", "", err
+		return 0, ""
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	resp, err := m.httpClient.Do(req)
 	if err != nil {
-		return "", "", "", err
+		return 0, ""
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 131072))
-	var prof struct {
-		ID        int64  `json:"id"`
-		Login     string `json:"login"`
-		AvatarURL string `json:"avatar_url"`
-	}
-	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(body, &prof) != nil || prof.ID <= 0 || !reGitHubLogin.MatchString(strings.TrimSpace(prof.Login)) {
-		return "", "", "", errors.New("invalid github profile")
-	}
-	av := strings.TrimSpace(prof.AvatarURL)
-	if !strings.HasPrefix(av, "https://") {
-		av = ""
-	}
-	return strconv.FormatInt(prof.ID, 10), strings.TrimSpace(prof.Login), av, nil
-}
-
-// orgReverifyTTL is how long a GitHub organisation check counts. The Cloudflare hub uses the same five minutes.
-const orgReverifyTTL = 5 * time.Minute
-
-// admitByConfig reports how the current settings admit a GitHub account without asking GitHub: "owner",
-// "allowlist_id", "allowlist_login", "open", or "" when they do not.
-func (m *Manager) admitByConfig(githubID, loginLower string) string {
-	if ownerID := strings.TrimSpace(m.cfg.GitHub.OwnerID); ownerID != "" && githubID == ownerID {
-		return "owner"
-	}
-	mode := NormalizeSignupMode(m.cfg.GitHub.SignupMode, m.cfg.GitHub.AllowedUsers)
-	if mode == "closed" {
-		return ""
-	}
-	allow := ParseGitHubAllowlist(m.cfg.GitHub.AllowedUsers)
-	switch {
-	case githubID != "" && allow.UserIDs[githubID]:
-		return "allowlist_id"
-	case allow.Users[loginLower]:
-		return "allowlist_login"
-	case mode == "open":
-		return "open"
-	}
-	return ""
-}
-
-// admittingOrgs returns the organisations whose members may sign in under the current settings.
-func (m *Manager) admittingOrgs() map[string]bool {
-	if NormalizeSignupMode(m.cfg.GitHub.SignupMode, m.cfg.GitHub.AllowedUsers) == "closed" {
-		return nil
-	}
-	return ParseGitHubAllowlist(m.cfg.GitHub.AllowedUsers).Orgs
-}
-
-// liveUser returns the stored GitHub user when the CURRENT settings still admit them, with the role those settings
-// give. Every session, access token and refresh goes through it, so removing someone from GITHUB_ALLOWED_USERS,
-// closing sign-up or changing GITHUB_OWNER_ID also ends access that was granted earlier. Organisation members are
-// checked with GitHub again once the last check is older than orgReverifyTTL; a failed check refuses the request.
-// It must be called without m.mu held.
-func (m *Manager) liveUser(userID string) (GitHubUser, bool) {
-	m.mu.Lock()
-	u, ok := m.st.Users[userID]
-	m.mu.Unlock()
-	if !ok || u.Disabled || !m.isGitHubConfigured() {
-		return GitHubUser{}, false
-	}
-	via := m.admitByConfig(u.GitHubID, strings.ToLower(u.GitHubLogin))
-	u.Role = "member"
-	if via == "owner" {
-		u.Role = "owner"
-	}
-	if via != "" {
-		return u, true
-	}
-	orgs := m.admittingOrgs()
-	if u.AdmittedVia != "org" || len(orgs) == 0 {
-		return GitHubUser{}, false
-	}
-	now := m.cfg.Now()
-	if orgs[u.AdmittedOrg] && now.Sub(time.UnixMilli(u.OrgVerifiedAt)) <= orgReverifyTTL {
-		return u, true
-	}
-	tok, err := OpenGitHubToken(m.signingSecret, userID, u.EncryptedGHToken)
+	// One byte more than the rules accept, so that they see when a reply is too long.
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 256<<10+1))
 	if err != nil {
-		return GitHubUser{}, false
+		return 0, ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	org := m.checkGitHubOrgs(ctx, tok, orgs)
-	if org == "" {
-		return GitHubUser{}, false
+	return resp.StatusCode, string(raw)
+}
+
+// liveUser returns the stored GitHub user and whether the present settings still let them in, with the role those
+// settings give. Every session, access token and refresh goes through it, so removing someone from
+// GITHUB_ALLOWED_USERS, closing sign-up or changing GITHUB_OWNER_ID also ends access that was granted earlier. The
+// status is "ok", "refused", or "unavailable" if GitHub could not be asked: that refuses the request, but takes nothing
+// away. With always set, GitHub is asked about the organization even if it was asked just now. It must be called
+// without m.mu held.
+func (m *Manager) liveUser(userID string, sessionEpoch int, always bool) (GitHubUser, hubrules.UserCheck) {
+	settings, now := m.cfg.signInSettings(), m.cfg.Now()
+	m.mu.Lock()
+	u, exists := m.st.Users[userID]
+	m.mu.Unlock()
+	var stored *hubrules.User
+	if exists {
+		rules := u.rules()
+		stored = &rules
+	}
+	check := settings.CheckUser(stored, sessionEpoch, now.UnixMilli(), always)
+	var answer hubrules.OrgAnswer
+	asked := check.Status == "ask_github"
+	if asked {
+		answer = m.askOrgs(settings, u)
+		check = check.WithOrgs(answer)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	cur, ok := m.st.Users[userID]
-	if !ok || cur.Disabled || cur.SessionEpoch != u.SessionEpoch {
-		return GitHubUser{}, false
+	if check.EndAdmission {
+		m.endAdmissionLocked(userID, u.SessionEpoch)
 	}
-	cur.AdmittedOrg, cur.OrgVerifiedAt, cur.Role = org, now.UnixMilli(), "member"
-	m.st.Users[userID] = cur
-	_ = m.saveLocked()
-	return cur, true
+	if check.Status != "ok" {
+		return u, check
+	}
+	if asked {
+		cur, ok := m.st.Users[userID]
+		if !ok || cur.Disabled || cur.SessionEpoch != u.SessionEpoch || cur.Role != u.Role {
+			return u, hubrules.UserCheck{Status: "refused", Reason: "user_state_changed"}
+		}
+		cur.AdmittedOrg, cur.OrgVerifiedAt = answer.Org, now.UnixMilli()
+		m.st.Users[userID] = cur
+		_ = m.saveLocked()
+		u = cur
+	}
+	u.Role = check.Role
+	return u, check
 }
 
-// liveRole returns the current role of a token's user, and false when that user may no longer use this hub. "owner"
-// (and the empty id of old grants) is the operator's own token login, which has no GitHub account.
-func (m *Manager) liveRole(userID, storedRole string) (string, bool) {
-	if userID == "" || userID == "owner" {
-		return storedRole, true
-	}
-	u, ok := m.liveUser(userID)
-	return u.Role, ok
-}
-
-func (m *Manager) checkGitHubOrgs(ctx context.Context, accessToken string, allowedOrgs map[string]bool) string {
-	apiBase := strings.TrimRight(strings.TrimSpace(m.cfg.GitHub.APIBaseURL), "/")
-	if apiBase == "" {
-		apiBase = "https://api.github.com"
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/user/orgs?per_page=100", nil)
-	if err != nil {
-		return ""
-	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := m.httpClient.Do(req)
-	if err != nil {
-		return ""
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 262144))
-	var orgs []struct {
-		Login string `json:"login"`
-	}
-	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(body, &orgs) != nil {
-		return ""
-	}
-	for _, o := range orgs {
-		if cand := strings.ToLower(strings.TrimSpace(o.Login)); allowedOrgs[cand] {
-			return cand
+// askOrgs asks GitHub about the organizations of a user, with the token that was sealed at sign-in.
+func (m *Manager) askOrgs(settings hubrules.Settings, u GitHubUser) hubrules.OrgAnswer {
+	for _, secret := range settings.SealingSecrets(m.signingSecret) {
+		if token, err := OpenGitHubToken(secret, u.UserID, u.EncryptedGHToken); err == nil && token != "" {
+			status, body := m.askGitHub(context.Background(), token, "/user/orgs?per_page=100")
+			return settings.ReadOrgs(status, body, u.AdmittedOrg)
 		}
 	}
-	return ""
+	return hubrules.OrgAnswer{Status: "not_member", Reason: "unreadable_sealed_gh_token"}
+}
+
+// endAdmissionLocked ends the sessions of a user whose organization no longer lets them in. They can sign in again.
+func (m *Manager) endAdmissionLocked(userID string, epoch int) {
+	u, ok := m.st.Users[userID]
+	if !ok || u.Disabled || u.SessionEpoch != epoch {
+		return
+	}
+	u.SessionEpoch = max(u.SessionEpoch, 1) + 1
+	u.AdmittedVia, u.AdmittedOrg, u.EncryptedGHToken, u.OrgVerifiedAt = "", "", "", 0
+	m.st.Users[userID] = u
+	_ = m.saveLocked()
+}
+
+// liveRole is liveUser for an OAuth token. "owner" (and the empty ID of old grants) is the operator's own token login,
+// which has no GitHub account.
+func (m *Manager) liveRole(userID, storedRole string, always bool) hubrules.UserCheck {
+	if userID == "" || userID == hubrules.TokenOwner {
+		return hubrules.UserCheck{Status: "ok", Role: storedRole}
+	}
+	_, check := m.liveUser(userID, 0, always)
+	return check
 }

@@ -2,6 +2,7 @@
 import { serverRefusal } from '../mcp-registry';
 import { type ActiveSpanHandle, getActiveRequestTracer } from '../otel';
 import { readBodyTextCapped } from '../safe-input';
+import { callCoreWasm } from '../wasm-bridge';
 
 export const ADMIN_HTML_HEADERS: Record<string, string> = {
   'content-type': 'text/html; charset=utf-8',
@@ -21,19 +22,33 @@ export const ADMIN_JSON_HEADERS: Record<string, string> = {
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
 };
 
+/** A refusal as the rules word it. */
+export interface AdminRefusal {
+  status: number;
+  error: string;
+  message?: string;
+}
+
+/** Reads a JSON object. An empty body counts as `{}` unless `required` is set. */
 export async function readAdminJsonObject(
   request: Request,
   maxBytes = 16_384,
-): Promise<{ ok: true; value: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+  required = false,
+): Promise<{ ok: true; value: Record<string, unknown> } | ({ ok: false } & AdminRefusal)> {
   const capped = await readBodyTextCapped(request, maxBytes);
   if (!capped.ok) return { ok: false, status: capped.error === 'too_large' ? 413 : 400, error: 'payload_too_large' };
-  try {
-    const parsed = JSON.parse(capped.text || '{}') as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, status: 400, error: 'bad_json' };
-    return { ok: true, value: parsed as Record<string, unknown> };
-  } catch {
-    return { ok: false, status: 400, error: 'invalid_json' };
-  }
+  const { value, problem } = callCoreWasm<{ value: Record<string, unknown>; problem?: string }>('read_json_object', {
+    body: capped.text,
+    emptyOk: !required,
+  });
+  return problem ? { ok: false, status: 400, error: problem } : { ok: true, value };
+}
+
+/** Answers with a refusal and notes it in the audit span. */
+export function refuseAdmin(span: AdminAuditSpan, { status, error, message }: AdminRefusal): Response {
+  span.setAttributes({ 'admin.outcome': error, 'http.response.status_code': status });
+  span.setStatus(false, error);
+  return adminJson({ ok: false, error, ...(message ? { message } : {}) }, status);
 }
 
 export function adminJson(data: unknown, status = 200): Response {
@@ -62,51 +77,11 @@ const NOOP_ADMIN_AUDIT_SPAN: AdminAuditSpan = {
 };
 
 export async function withAdminAuditSpan<T>(
-  op:
-    | 'login'
-    | 'logout'
-    | 'github_login'
-    | 'github_callback'
-    | 'events_clear'
-    | 'affinity_clear'
-    | 'grant_revoke'
-    | 'user_role'
-    | 'user_delete'
-    | 'telemetry_toggle'
-    | 'tracker_refresh'
-    | 'fetch'
-    | 'mcp_connect'
-    | 'mcp_disconnect'
-    | 'mcp_test'
-    | 'mcp_oauth'
-    | 'api_keys_set'
-    | 'api_keys_delete'
-    | 'caller_key_create'
-    | 'caller_key_revoke'
-    | 'caller_key_rename'
-    | 'node_token_create'
-    | 'node_token_revoke'
-    | 'secret_set'
-    | 'secret_delete'
-    | 'policy_set'
-    | 'policy_delete'
-    | 'share_set'
-    | 'share_delete'
-    | 'robots_bypass_set',
+  /** For a changing request, the name that Go gives it (`internal/hubrules/adminops.go`). Without a name there is no span. */
+  op: string,
   fn: (span: AdminAuditSpan) => Promise<T>,
 ): Promise<T> {
   const tracer = getActiveRequestTracer();
-  if (!tracer) return fn(NOOP_ADMIN_AUDIT_SPAN);
+  if (!tracer || !op) return fn(NOOP_ADMIN_AUDIT_SPAN);
   return tracer.withSpan(`edgefetch.admin.${op}`, { kind: 1, attributes: { 'admin.op': op } }, (span) => fn(span));
-}
-
-export function readCookieFromHeader(cookieHeader: string | null, targetName: string): string | null {
-  if (!cookieHeader) return null;
-  for (const part of cookieHeader.split(';')) {
-    const eq = part.indexOf('=');
-    if (eq <= 0) continue;
-    const k = part.slice(0, eq).trim();
-    if (k === targetName) return part.slice(eq + 1).trim();
-  }
-  return null;
 }

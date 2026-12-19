@@ -197,6 +197,7 @@ type RouteDeps struct {
 	GetRobotsBypassHosts func() []string
 	SessionSecret        string
 	PublicOrigin         string
+	RedirectAllowlist    []string
 	VaultMasterKey       string
 	ListAgents           func() map[string]any
 	Capabilities         func() map[string]any

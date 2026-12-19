@@ -1,13 +1,15 @@
 /** Failed-sign-in counters, and the revocations of admin sessions that are kept beside them. */
-import { MAX_AUTH_FAILURE_BUCKETS, RATE_LIMIT_MAX_FAILURES } from '../limits';
+import { oauthLimits } from '../rules';
 import type { OAuthStore } from '../types';
 import type { OAuthDb } from './schema';
+
+const MAX_AUTH_FAILURE_BUCKETS = 100; // bounds the table against a flood of made-up addresses
 
 export function lockoutMethods(db: OAuthDb): Pick<OAuthStore, 'checkAuthLockout' | 'recordAuthFailure' | 'clearAuthFailures'> {
   const { sql } = db;
 
   return {
-    checkAuthLockout(bucket, now, maxFailures = RATE_LIMIT_MAX_FAILURES) {
+    checkAuthLockout(bucket, now, maxFailures = oauthLimits().maxFailedLogins) {
       if (bucket.startsWith('revoked_admin:')) {
         const revRow = sql
           .exec<{ expires_at: number }>('SELECT expires_at FROM admin_revocations WHERE key = ?', bucket)

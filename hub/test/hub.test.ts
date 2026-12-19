@@ -31,14 +31,14 @@ import {
   type HubSocketLike,
 } from '../src/agent-hub.ts';
 import { extractPrimaryHost } from '../src/request-host.ts';
-import { authorizeAgent } from '../src/auth.ts';
+import { authorizeAgent } from './support/auth.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
 import { sha256Hex } from '../src/bytes.ts';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
-import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, oauthCorsHeaders, readCookie, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import {
   RequestTracer,
@@ -604,7 +604,6 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   });
   assert.equal(unallowlistedExt.status, 400, 'H-S2: non-loopback redirect_uri must be rejected when not in allowlist');
 
-  assert.equal(parseRequestedScopes('bogus').ok, false, 'H-S2: unknown scope must not silently grant all scopes');
 
   const extRegRes = await callOAuth(
     '/oauth/register',
@@ -645,7 +644,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   const cookieOnlyApprove = await callOAuth(
     '/oauth/authorize',
     form({ sealed, csrf, decision: 'approve' }, '198.51.100.4', {
-      cookie: `ef_oauth_csrf=${csrf}; ${ADMIN_COOKIE_NAME}=${adm.value}`,
+      cookie: `__Host-ef_oauth_csrf=${csrf}; ${ADMIN_COOKIE_NAME}=${adm.value}`,
     }),
     ['partner.example'],
   );
@@ -655,7 +654,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   const validApprove = await callOAuth(
     '/oauth/authorize',
     form({ sealed, csrf, decision: 'approve', owner_token: OWNER }, '198.51.100.4', {
-      cookie: `ef_oauth_csrf=${csrf}; ${ADMIN_COOKIE_NAME}=${adm.value}`,
+      cookie: `__Host-ef_oauth_csrf=${csrf}; ${ADMIN_COOKIE_NAME}=${adm.value}`,
     }),
     ['partner.example'],
   );
@@ -670,7 +669,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   const validApprove2 = await callOAuth(
     '/oauth/authorize',
     form({ sealed, csrf, decision: 'approve', owner_token: OWNER }, '198.51.100.4', {
-      cookie: `ef_oauth_csrf=${csrf}; ${ADMIN_COOKIE_NAME}=${adm.value}`,
+      cookie: `__Host-ef_oauth_csrf=${csrf}; ${ADMIN_COOKIE_NAME}=${adm.value}`,
     }),
     ['partner.example'],
   );
@@ -2044,7 +2043,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
         method: 'POST',
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
-          cookie: `ef_oauth_csrf=${csrfCookieVal}`,
+          cookie: `__Host-ef_oauth_csrf=${csrfCookieVal}`,
         },
         body: new URLSearchParams({
           sealed: sealedVal,
@@ -2142,7 +2141,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     assert.equal(adminLoginRes.status, 302);
     const adminCookie = /ef_admin_session=([^;]+)/.exec(adminLoginRes.headers.get('set-cookie') ?? '')?.[1] ?? '';
     const adminDashRes = await hubWorker.fetch(
-      new Request('https://hub.example.com/admin', { headers: { cookie: `ef_admin_session=${adminCookie}` } }),
+      new Request('https://hub.example.com/admin', { headers: { cookie: `__Host-ef_admin_session=${adminCookie}` } }),
       env,
       ctx,
     );
@@ -2153,7 +2152,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     const adminBadCsrfRes = await hubWorker.fetch(
       new Request('https://hub.example.com/admin/api/events/clear', {
         method: 'POST',
-        headers: { cookie: `ef_admin_session=${adminCookie}`, 'x-csrf-token': 'invalid-csrf-canary' },
+        headers: { cookie: `__Host-ef_admin_session=${adminCookie}`, 'x-csrf-token': 'invalid-csrf-canary' },
       }),
       env,
       ctx,
@@ -2163,7 +2162,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     await hubWorker.fetch(
       new Request('https://hub.example.com/admin/api/events/clear', {
         method: 'POST',
-        headers: { cookie: `ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf },
+        headers: { cookie: `__Host-ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf },
       }),
       env,
       ctx,
@@ -2171,7 +2170,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     await hubWorker.fetch(
       new Request('https://hub.example.com/admin/api/affinity/clear', {
         method: 'POST',
-        headers: { cookie: `ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf, 'content-type': 'application/json' },
+        headers: { cookie: `__Host-ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf, 'content-type': 'application/json' },
         body: JSON.stringify({ siteId: 'site-a' }),
       }),
       env,
@@ -2180,7 +2179,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     await hubWorker.fetch(
       new Request('https://hub.example.com/admin/api/grants/revoke', {
         method: 'POST',
-        headers: { cookie: `ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf, 'content-type': 'application/json' },
+        headers: { cookie: `__Host-ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf, 'content-type': 'application/json' },
         body: JSON.stringify({ grantId: 'grant_low' }),
       }),
       env,
@@ -2189,7 +2188,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     await hubWorker.fetch(
       new Request('https://hub.example.com/admin/api/fetch', {
         method: 'POST',
-        headers: { cookie: `ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf, 'content-type': 'application/json' },
+        headers: { cookie: `__Host-ef_admin_session=${adminCookie}`, 'x-csrf-token': adminCsrf, 'content-type': 'application/json' },
         body: JSON.stringify({ url: 'https://example.com/admin-probe?secret=CANARY_QUERY_SECRET', target: 'container' }),
       }),
       env,
@@ -2198,7 +2197,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     await hubWorker.fetch(
       new Request('https://hub.example.com/admin/logout', {
         method: 'POST',
-        headers: { cookie: `ef_admin_session=${adminCookie}`, 'content-type': 'application/x-www-form-urlencoded' },
+        headers: { cookie: `__Host-ef_admin_session=${adminCookie}`, 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ csrf: adminCsrf }).toString(),
       }),
       env,
@@ -4103,7 +4102,7 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
     await hubDo.oauthPutCode({ codeHash: 'ch1', clientId: 'cid-do-1', clientName: 'DO Test', redirectUri: 'https://app.example.com/cb', codeChallenge: 'cc', scopes: ['crawl:read', 'crawl:fetch'], resource: 'https://hub.example.com/mcp', expiresAt: Date.now() + 60_000 });
     assert.equal((await hubDo.oauthConsumeCode('ch1', Date.now()))?.clientId, 'cid-do-1');
     await hubDo.oauthPutTokenPair({ grantId: 'g-c2', accessHash: tokHash, refreshHash: refHash, clientId: 'cid-do-1', clientName: 'DO Test', scopes: ['crawl:read', 'crawl:fetch'], resource: 'https://hub.example.com/mcp', accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 3600_000, createdAt: Date.now() });
-    assert.equal((await hubDo.oauthGetAccessToken(tokHash, Date.now()))?.clientId, 'cid-do-1');
+    assert.equal((await hubDo.oauthResolveMcpAccessToken({ tokenHash: tokHash, now: Date.now() })).token?.clientId, 'cid-do-1');
     const refHash2 = await sha256Base64Url('refresh-tok-c2-next');
     const accessHash2 = await sha256Base64Url('access-tok-c2-next');
     const rot = await hubDo.oauthRotateRefreshToken({
@@ -4415,7 +4414,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       403,
     );
 
-    // /admin/api/affinity/clear: >65KiB -> 413, bad JSON -> 200
+    // /admin/api/affinity/clear: >65KiB -> 413, bad JSON -> 400, because an unread request must not clear all sites
     assert.equal(
       (await handleAdminRoute(
         new Request('https://hub.example.com/admin/api/affinity/clear', {
@@ -4438,7 +4437,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         new URL('https://hub.example.com/admin/api/affinity/clear'),
         adminDeps,
       ))?.status,
-      200,
+      400,
     );
 
     // /admin/api/grants/revoke: >65KiB -> 413, bad JSON / missing grantId -> 400, unknown -> ok:true revoked:false
@@ -5567,7 +5566,6 @@ test('MCP, OAuth and routing: edge cases', async () => {
         refreshExpiresAt: now0 + 10,
       });
       assert.equal(await st.getAccessToken('ah-exp', now0 + 20), null);
-      assert.equal(await st.consumeRefreshToken('rh-exp', now0 + 20), null);
       await st.putTokenPair({
         grantId: 'g-ok',
         accessHash: 'ah-ok',
@@ -5580,8 +5578,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
         accessExpiresAt: now0 + 1000,
         refreshExpiresAt: now0 + 1000,
       });
-      assert.equal((await st.consumeRefreshToken('rh-ok', now0 + 5))?.grantId, 'g-ok');
-      assert.equal(await st.consumeRefreshToken('rh-none', now0 + 5), null);
+      assert.equal((await st.getAccessToken('ah-ok', now0 + 5))?.grantId, 'g-ok');
       await st.putTokenPair({
         grantId: 'g-rot',
         accessHash: 'ah-rot',
@@ -5644,13 +5641,6 @@ test('MCP, OAuth and routing: edge cases', async () => {
     }
 
     assert.equal(readCookie('a=1; b=hello%20world', 'b'), 'hello world');
-    assert.equal(isValidRedirectUri('not-a-url', 'https://hub.example.com'), false);
-    assert.equal(isValidRedirectUri('ftp://localhost/cb', 'https://hub.example.com'), false);
-    assert.equal(matchesRegisteredRedirectUri('not-a-url', ['http://127.0.0.1/cb']), false);
-    assert.equal(matchesRegisteredRedirectUri('https://app.example/cb', ['http://127.0.0.1/cb']), false);
-    assert.equal(matchesRegisteredRedirectUri('http://127.0.0.1:9999/cb', ['http://127.0.0.1/cb']), true);
-    assert.deepEqual(parseRequestedScopes('offline_access'), { ok: true, scopes: ['crawl:read', 'crawl:fetch'] });
-    assert.equal(parseRequestedScopes('bad:scope').ok, false);
     assert.equal(isTrustedMcpBrowserOrigin('vscode-webview://abc123', 'https://hub.example.com'), true);
     assert.equal(isTrustedMcpBrowserOrigin('http://localhost:5173', 'https://hub.example.com'), true);
     assert.equal(isTrustedMcpBrowserOrigin('not-a-url', 'https://hub.example.com'), false);
@@ -6356,7 +6346,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
         method: 'POST',
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
-          cookie: `ef_oauth_csrf=${csrfCookieVal}`,
+          cookie: `__Host-ef_oauth_csrf=${csrfCookieVal}`,
           'cf-connecting-ip': '203.0.113.9',
         },
         body: new URLSearchParams({
@@ -6378,7 +6368,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
           method: 'POST',
           headers: {
             'content-type': 'application/x-www-form-urlencoded',
-            cookie: `ef_oauth_csrf=${csrfCookieVal}`,
+            cookie: `__Host-ef_oauth_csrf=${csrfCookieVal}`,
             'cf-connecting-ip': '203.0.113.10',
           },
           body: new URLSearchParams({ csrf: csrfMatch[1]!, sealed: stateMatch[1]!, decision: 'approve', owner_token: 'wrong' }),
@@ -7564,7 +7554,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     );
     assert.equal(d3.ok, true);
 
-    // RPC methods: failJob, oauthConsumeRefreshToken, oauthRotateRefreshToken, oauthListGrants, oauthRevokeGrant, oauthRevokeByTokenHash
+    // RPC methods: failJob, oauthRotateRefreshToken, oauthListGrants, oauthRevokeGrant, oauthRevokeByTokenHash
     const failRes = await doInst.failJob('missing_j', 'missing_n', 's1', 'test_fail', true);
     assert.equal(failRes.status, 404);
     const now = Date.now();
@@ -7591,7 +7581,6 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
       refreshExpiresAt: now + 120_000,
     });
     assert.equal(rotOut.ok, true);
-    assert.equal((await doInst.oauthConsumeRefreshToken('missing_ref', now)), null);
     assert.equal(await doInst.oauthRevokeGrant('do_grant_1'), true);
     await doInst.oauthRevokeByTokenHash('acc_h2');
 
@@ -7901,7 +7890,6 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
 
     // verifyAdminSessionCookie invalid parts (851-852), matchesRegisteredRedirectUri bad registered URI & mismatch (932, 934), invalid resource in /oauth/token
     assert.equal((await verifyAdminSessionCookie('edgefetch_admin=v1.bad.short.short', ownerSecret, now)).ok, false);
-    assert.equal(matchesRegisteredRedirectUri('http://127.0.0.1:9999/cb', ['not-a-valid-uri', 'https://other.example.com/cb']), false);
 
     // parseFormOrJson invalid JSON (1274-1275)
     const badJsonTokenRes = await handleOAuthRoute(

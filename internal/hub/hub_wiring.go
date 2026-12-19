@@ -3,7 +3,6 @@ package hub
 import (
 	"context"
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
@@ -160,15 +159,18 @@ func (w *hubWiring) gitHubConfig() hubauth.GitHubConfig {
 	}
 }
 
+func (w *hubWiring) redirectAllowlist() []string {
+	if list := w.s.cfg.RedirectAllowlist; len(list) > 0 {
+		return list
+	}
+	return hubauth.ParseRedirectAllowlist(w.getenv("OAUTH_REDIRECT_ALLOWLIST"))
+}
+
 func (w *hubWiring) startAuth() {
 	s := w.s
 	mcpTok := strings.TrimSpace(s.cfg.McpToken)
 	if mcpTok == "" && s.cfg.Getenv != nil {
 		mcpTok = strings.TrimSpace(w.getenv("MCP_TOKEN"))
-	}
-	redirAllow := s.cfg.RedirectAllowlist
-	if len(redirAllow) == 0 {
-		redirAllow = hubauth.ParseRedirectAllowlist(w.getenv("OAUTH_REDIRECT_ALLOWLIST"))
 	}
 	disabled := strings.TrimSpace(w.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK"))
 	authMgr, aErr := hubauth.NewManager(hubauth.Config{
@@ -185,7 +187,7 @@ func (w *hubWiring) startAuth() {
 		TrustProxy:          s.cfg.TrustProxy,
 		TrustFly:            s.cfg.TrustFly,
 		DisableUpdateCheck:  s.cfg.DisableUpdateCheck || disabled == "1" || strings.EqualFold(disabled, "true"),
-		RedirectAllowlist:   redirAllow,
+		RedirectAllowlist:   w.redirectAllowlist(),
 		GitHub:              w.gitHubConfig(),
 		Getenv:              w.getenv,
 		HTTPClient:          w.client,
@@ -531,23 +533,14 @@ func (s *Server) clearAffinities(_ context.Context, siteID string) error {
 	return nil
 }
 
-func extractAgentSubprotocolToken(r *http.Request) (token string, wantsAgentSubproto bool) {
-	for _, rawHdr := range r.Header.Values("Sec-WebSocket-Protocol") {
-		for _, item := range strings.Split(rawHdr, ",") {
-			p := strings.TrimSpace(item)
-			if p == "edgefetch-agent" {
-				wantsAgentSubproto = true
-				continue
-			}
-			if strings.HasPrefix(p, "edgefetch-v1.") && token == "" {
-				enc := strings.TrimPrefix(p, "edgefetch-v1.")
-				if dec, err := base64.RawURLEncoding.DecodeString(enc); err == nil && len(dec) > 0 {
-					token = string(dec)
-				}
-			}
+// offersNodeProtocol reports whether the client expects the hub to choose the node protocol in its answer.
+func offersNodeProtocol(r *http.Request) bool {
+	for _, offered := range strings.Split(strings.Join(r.Header.Values("Sec-WebSocket-Protocol"), ","), ",") {
+		if strings.TrimSpace(offered) == "edgefetch-agent" {
+			return true
 		}
 	}
-	return token, wantsAgentSubproto
+	return false
 }
 
 // recordEvents adds entries to the activity log, if this hub keeps one.

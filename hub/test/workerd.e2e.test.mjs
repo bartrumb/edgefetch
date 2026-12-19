@@ -1832,7 +1832,7 @@ test('tab ingest and the whole OAuth sign-in', async () => {
     const consentGetRes = await mf.dispatchFetch(authGetUrl.toString(), { redirect: 'manual' });
     assert.equal(consentGetRes.status, 200);
     const csrfCookie = consentGetRes.headers.get('set-cookie')?.split(';')[0] ?? '';
-    assert.match(csrfCookie, /^ef_oauth_csrf=/);
+    assert.match(csrfCookie, /^__Host-ef_oauth_csrf=/);
     const consentHtml = await consentGetRes.text();
     const sealedMatch = /name="sealed"\s+value="([^"]+)"/.exec(consentHtml);
     const csrfMatch = /name="csrf"\s+value="([^"]+)"/.exec(consentHtml);

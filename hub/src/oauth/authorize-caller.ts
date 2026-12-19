@@ -1,71 +1,52 @@
 /** Authenticates callers of `/mcp`, `/v1/*` and the raw owner routes. */
 import { sha256Base64Url } from '../bytes';
-import { callerToken, isValidSecretMatch } from '../auth';
+import { matchCallerToken, type PresentedToken } from '../auth';
 import {
   type CallerKeyScope,
-  callerRouteLabel,
   claimRequestUseCount,
   type LegacyCallerTokenKind,
   noteLegacyCallerTokenUse,
-  parseCallerKeyPrefix,
-  requiredCallerKeyScope,
 } from '../caller-keys';
-import {
-  GITHUB_ORG_REVERIFY_TTL_MS,
-  type GitHubAuthEnv,
-  isGitHubAuthConfigured,
-  isGitHubUserDeAllowlisted,
-  isPinnedGitHubFounder,
-  reconcileUpgradedFounderOwners,
-  resolvePinnedGitHubOwnerId,
-  reverifyGitHubOrgAdmission,
-} from '../github-auth';
+import { checkLiveUser, type GitHubAuthEnv, signInSettings } from '../github-auth';
 import { callerAuthAls, noteCallerAuthFailure, setActiveCallerAuthContext } from './caller-context';
-import { normalizeRoleForUser } from './store/schema';
-import {
-  type HubUserRecord,
-  MCP_SCOPES,
-  type OAuthStore,
-  SUPPORTED_MCP_SCOPES,
-  type UserRole,
-} from './types';
+import { isTokenFor, oauthLimits } from './rules';
+import type { OAuthStore, UserRole } from './types';
+
+/** The shared tokens, in the order in which they are compared. All of them are the owner. */
+const SHARED_TOKENS: ReadonlyArray<{ kind: LegacyCallerTokenKind; principal: string }> = [
+  { kind: 'caller_token', principal: 'owner_token' },
+  { kind: 'caller_token_previous', principal: 'owner_token_previous' },
+  { kind: 'mcp_token', principal: 'mcp_token' },
+];
 
 export type McpAuthResult =
   | { ok: true; scopes: string[]; principal: string; userId: string; role: UserRole }
   | { ok: false; status: number; wwwAuthenticate: string; error?: 'insufficient_scope' };
 
-function requiredCallerKeyScopeForRequest(request: Request): CallerKeyScope {
-  try {
-    return requiredCallerKeyScope(new URL(request.url).pathname);
-  } catch {
-    return 'fetch';
-  }
-}
-
 /** Looks a caller key up by its public prefix; the DO compares SHA-256(key) in constant time and records the use. */
 async function resolveCallerKeyForRequest(params: {
   request: Request;
-  token: string;
+  presented: PresentedToken;
   store: OAuthStore;
   scope: CallerKeyScope;
   now: number;
-}): Promise<{ status: 'ok'; id: string; prefix: string } | { status: 'scope_denied'; prefix: string } | { status: 'invalid' }> {
-  const prefix = parseCallerKeyPrefix(params.token);
+}): Promise<{ status: 'ok'; id: string } | { status: 'scope_denied' } | { status: 'invalid' }> {
+  const { token, keyPrefix: prefix, route } = params.presented;
   if (!prefix) return { status: 'invalid' };
-  const keyHash = await sha256Base64Url(params.token);
+  const keyHash = await sha256Base64Url(token);
   const countUse = claimRequestUseCount(params.request);
   const r = await params.store.resolveCallerKey({
     prefix,
     keyHash,
     scope: params.scope,
-    route: callerRouteLabel(params.request),
+    route,
     now: params.now,
     countUse,
   });
-  if (r.status === 'ok') return { status: 'ok', id: r.key.id, prefix };
+  if (r.status === 'ok') return { status: 'ok', id: r.key.id };
   if (r.status === 'scope_denied') {
-    console.warn(JSON.stringify({ event: 'caller_key_scope_denied', prefix, scope: params.scope, route: callerRouteLabel(params.request) }));
-    return { status: 'scope_denied', prefix };
+    console.warn(JSON.stringify({ event: 'caller_key_scope_denied', prefix, scope: params.scope, route }));
+    return { status: 'scope_denied' };
   }
   return { status: 'invalid' };
 }
@@ -86,23 +67,20 @@ export async function authorizeRawCallerRequest(params: {
   scope: CallerKeyScope;
   now?: number;
 }): Promise<RawCallerAuthResult> {
-  const tok = callerToken(params.request);
-  if (!tok) return { ok: false, status: 401, error: 'unauthorized' };
+  const presented = matchCallerToken(params.request, params.callerToken, params.callerTokenPrevious);
+  const { token, match, route } = presented;
+  if (!token) return { ok: false, status: 401, error: 'unauthorized' };
   const now = params.now ?? Date.now();
-  const legacy: Array<[string | undefined, LegacyCallerTokenKind, string]> = [
-    [params.callerToken, 'caller_token', 'owner_token'],
-    [params.callerTokenPrevious, 'caller_token_previous', 'owner_token_previous'],
-  ];
-  for (const [secret, kind, principal] of legacy) {
-    if (secret && isValidSecretMatch(tok, secret)) {
-      if (kind === 'caller_token_previous') {
-        console.warn(JSON.stringify({ event: 'caller_token_previous_used', route: callerRouteLabel(params.request) }));
-      }
-      await noteLegacyCallerTokenUse({ store: params.store, request: params.request, kind, now });
-      return { ok: true, principal };
+  if (match >= 0) {
+    const previous = match === 1;
+    if (previous) {
+      console.warn(JSON.stringify({ event: 'caller_token_previous_used', route }));
     }
+    const kind = previous ? 'caller_token_previous' : 'caller_token';
+    await noteLegacyCallerTokenUse({ store: params.store, request: params.request, route, kind, now });
+    return { ok: true, principal: previous ? 'owner_token_previous' : 'owner_token' };
   }
-  const key = await resolveCallerKeyForRequest({ request: params.request, token: tok, store: params.store, scope: params.scope, now });
+  const key = await resolveCallerKeyForRequest({ request: params.request, presented, store: params.store, scope: params.scope, now });
   if (key.status === 'ok') return { ok: true, principal: `key:${key.id}` };
   if (key.status === 'scope_denied') return { ok: false, status: 403, error: 'insufficient_scope' };
   return { ok: false, status: 401, error: 'unauthorized' };
@@ -141,145 +119,68 @@ export async function authorizeMcpRequest(params: {
   /** Scope a caller key needs here; derived from the request path when omitted. */
   callerKeyScope?: CallerKeyScope;
 }): Promise<McpAuthResult> {
-  const wwwAuthenticate = `Bearer resource_metadata="${params.origin}/.well-known/oauth-protected-resource", scope="${MCP_SCOPES.join(' ')}"`;
-  const tok = callerToken(params.request);
-  if (!tok) {
+  const { request, store } = params;
+  const { supportedScopes, defaultScopes } = oauthLimits();
+  const wwwAuthenticate = `Bearer resource_metadata="${params.origin}/.well-known/oauth-protected-resource", scope="${defaultScopes.join(' ')}"`;
+  const env = callerAuthAls.getStore()?.githubAuthEnv;
+  const now = params.now ?? Date.now();
+  // While CALLER_TOKEN_PREVIOUS is set, the old owner token works beside the new one, so callers can switch one by one.
+  const previousSecret = params.ownerSecret ? (env as { CALLER_TOKEN_PREVIOUS?: string } | undefined)?.CALLER_TOKEN_PREVIOUS : undefined;
+  const presented = matchCallerToken(request, params.ownerSecret, previousSecret, params.mcpToken);
+  const { token, match, route } = presented;
+  if (!token) {
     noteCallerAuthFailure('missing_token');
     return { ok: false, status: 401, wwwAuthenticate };
   }
-
-  if (isValidSecretMatch(tok, params.ownerSecret)) {
-    const res: McpAuthResult = {
-      ok: true,
-      scopes: [...SUPPORTED_MCP_SCOPES],
-      principal: 'owner_token',
-      userId: 'owner',
-      role: 'owner',
-    };
+  const asOwner = (principal: string): McpAuthResult => {
+    const res: McpAuthResult = { ok: true, scopes: [...supportedScopes], principal, userId: 'owner', role: 'owner' };
     setActiveCallerAuthContext(res);
-    await noteLegacyCallerTokenUse({ store: params.store, request: params.request, kind: 'caller_token', now: params.now ?? Date.now() });
     return res;
-  }
-  // Rotation overlap: while `CALLER_TOKEN_PREVIOUS` is set, the old owner token keeps working beside the new
-  // `CALLER_TOKEN`, so callers can switch without a hard cut-over. Each use is logged so you can see who still sends it.
-  const previousOwnerSecret = params.ownerSecret
-    ? (callerAuthAls.getStore()?.githubAuthEnv as { CALLER_TOKEN_PREVIOUS?: string } | undefined)?.CALLER_TOKEN_PREVIOUS
-    : undefined;
-  if (previousOwnerSecret && isValidSecretMatch(tok, previousOwnerSecret)) {
-    console.warn(JSON.stringify({ event: 'caller_token_previous_used', tokenFp: (await sha256Base64Url(tok)).slice(0, 10) }));
-    const res: McpAuthResult = {
-      ok: true,
-      scopes: [...SUPPORTED_MCP_SCOPES],
-      principal: 'owner_token_previous',
-      userId: 'owner',
-      role: 'owner',
-    };
-    setActiveCallerAuthContext(res);
-    await noteLegacyCallerTokenUse({ store: params.store, request: params.request, kind: 'caller_token_previous', now: params.now ?? Date.now() });
-    return res;
-  }
-  if (isValidSecretMatch(tok, params.mcpToken)) {
-    const res: McpAuthResult = {
-      ok: true,
-      scopes: [...SUPPORTED_MCP_SCOPES],
-      principal: 'mcp_token',
-      userId: 'owner',
-      role: 'owner',
-    };
-    setActiveCallerAuthContext(res);
-    await noteLegacyCallerTokenUse({ store: params.store, request: params.request, kind: 'mcp_token', now: params.now ?? Date.now() });
+  };
+  const tokenHash = await sha256Base64Url(token);
+  const shared = SHARED_TOKENS[match];
+  if (shared) {
+    if (match === 1) console.warn(JSON.stringify({ event: 'caller_token_previous_used', tokenFp: tokenHash.slice(0, 10) }));
+    const res = asOwner(shared.principal);
+    await noteLegacyCallerTokenUse({ store, request, route, kind: shared.kind, now });
     return res;
   }
 
-  const nowMs = params.now ?? Date.now();
-  const effectiveGhEnv = params.githubAuthEnv ?? callerAuthAls.getStore()?.githubAuthEnv;
-  const pinnedOwnerId = resolvePinnedGitHubOwnerId(effectiveGhEnv);
-  const isUnapprovedPinnedOwner = (u: HubUserRecord | null | undefined): boolean =>
-    Boolean(
-      pinnedOwnerId &&
-        u &&
-        u.userId !== 'owner' &&
-        u.role === 'owner' &&
-        String(u.githubId ?? '') !== pinnedOwnerId &&
-        u.promotedByOwnerId !== pinnedOwnerId &&
-        u.promotedByOwnerId !== 'owner',
-    );
-  const tokenHash = await sha256Base64Url(tok);
-  // Named caller keys (admin Access tab): `ef_<prefix>_<secret>`, one per caller, scoped. Checked after the shared
-  // tokens and before OAuth access tokens. A key outside its scopes gets 403 (never the owner's full access), and a
-  // caller-key-shaped token that does not match is rejected here rather than tried as an OAuth token.
-  if (parseCallerKeyPrefix(tok)) {
-    const scope = params.callerKeyScope ?? requiredCallerKeyScopeForRequest(params.request);
-    const key = await resolveCallerKeyForRequest({ request: params.request, token: tok, store: params.store, scope, now: nowMs });
-    if (key.status === 'ok') {
-      const res: McpAuthResult = {
-        ok: true,
-        scopes: [...SUPPORTED_MCP_SCOPES],
-        principal: `key:${key.id}`,
-        userId: 'owner',
-        role: 'owner',
-      };
-      setActiveCallerAuthContext(res);
-      return res;
-    }
-    if (key.status === 'scope_denied') {
-      return {
-        ok: false,
-        status: 403,
-        error: 'insufficient_scope',
-        wwwAuthenticate: `Bearer error="insufficient_scope", error_description="caller key lacks the ${scope} scope"`,
-      };
-    }
-    noteCallerAuthFailure('token_rejected', tokenHash);
+  const rejected = (reason: 'token_rejected' | 'grant_revoked'): McpAuthResult => {
+    noteCallerAuthFailure(reason, tokenHash);
     return { ok: false, status: 401, wwwAuthenticate };
+  };
+  // What looks like a caller key is never tried as an OAuth token. A key without the scope gets 403.
+  if (presented.keyPrefix) {
+    const scope = params.callerKeyScope ?? presented.keyScope;
+    const key = await resolveCallerKeyForRequest({ request, presented, store, scope, now });
+    if (key.status === 'ok') return asOwner(`key:${key.id}`);
+    if (key.status === 'invalid') return rejected('token_rejected');
+    return {
+      ok: false,
+      status: 403,
+      error: 'insufficient_scope',
+      wwwAuthenticate: `Bearer error="insufficient_scope", error_description="caller key lacks the ${scope} scope"`,
+    };
   }
-  const { token: record, user } = await params.store.resolveMcpAccessToken({ tokenHash, now: nowMs, pinnedOwnerId });
-  if (!record || record.resource.toLowerCase() !== `${params.origin.toLowerCase()}/mcp`) {
-    noteCallerAuthFailure('token_rejected', tokenHash);
-    return { ok: false, status: 401, wwwAuthenticate };
-  }
-  const userId = record.userId ?? 'owner';
-  let role = normalizeRoleForUser(userId, record.userRole);
+
+  const githubAuthEnv = params.githubAuthEnv ?? env;
+  const pinnedOwnerId = signInSettings(githubAuthEnv).ownerId || null;
+  const { token: grant, user } = await store.resolveMcpAccessToken({ tokenHash, now, pinnedOwnerId });
+  if (!grant || !isTokenFor(grant.resource, params.origin)) return rejected('token_rejected');
+  const userId = grant.userId ?? 'owner';
+  let role: UserRole = grant.userRole ?? 'owner';
   if (userId !== 'owner') {
-    let liveUser = user;
-    if (isUnapprovedPinnedOwner(liveUser)) {
-      await reconcileUpgradedFounderOwners({ store: params.store, env: effectiveGhEnv });
-      liveUser = await params.store.getUser(userId);
+    const live = await checkLiveUser({ store, env: githubAuthEnv, userId, user, now });
+    if (live.status !== 'ok') {
+      // If GitHub does not answer, the grant stays: the same token works again later.
+      if (live.status === 'unavailable') return rejected('token_rejected');
+      await store.revokeGrant(grant.grantId);
+      return rejected('grant_revoked');
     }
-    if (!liveUser || liveUser.disabled || isGitHubUserDeAllowlisted(liveUser, effectiveGhEnv)) {
-      await params.store.revokeGrant(record.grantId);
-      noteCallerAuthFailure('grant_revoked', tokenHash);
-      return { ok: false, status: 401, wwwAuthenticate };
-    }
-    if (
-      liveUser.admittedVia === 'org' &&
-      !isPinnedGitHubFounder(liveUser, effectiveGhEnv) &&
-      effectiveGhEnv &&
-      isGitHubAuthConfigured(effectiveGhEnv) &&
-      (!liveUser.orgVerifiedAt || nowMs - liveUser.orgVerifiedAt > GITHUB_ORG_REVERIFY_TTL_MS)
-    ) {
-      const initialEpoch = liveUser.sessionEpoch ?? 1;
-      const orgCheck = await reverifyGitHubOrgAdmission({
-        user: liveUser,
-        env: effectiveGhEnv,
-        store: params.store,
-        now: nowMs,
-      });
-      if (!orgCheck.ok) {
-        await params.store.revokeGrant(record.grantId);
-        noteCallerAuthFailure('grant_revoked', tokenHash);
-        return { ok: false, status: 401, wwwAuthenticate };
-      }
-      liveUser = await params.store.getUser(userId);
-      if (!liveUser || liveUser.disabled || (liveUser.sessionEpoch ?? 1) !== initialEpoch) {
-        await params.store.revokeGrant(record.grantId);
-        noteCallerAuthFailure('grant_revoked', tokenHash);
-        return { ok: false, status: 401, wwwAuthenticate };
-      }
-    }
-    role = isUnapprovedPinnedOwner(liveUser) ? 'member' : liveUser.role;
+    role = live.role;
   }
-  const res: McpAuthResult = { ok: true, scopes: record.scopes, principal: `oauth:${record.clientId}`, userId, role };
+  const res: McpAuthResult = { ok: true, scopes: grant.scopes, principal: `oauth:${grant.clientId}`, userId, role };
   setActiveCallerAuthContext(res);
   return res;
 }

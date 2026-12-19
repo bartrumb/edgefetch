@@ -1,14 +1,4 @@
-import {
-  MAX_OAUTH_GRANTS_PER_OPEN_USER,
-  MAX_OAUTH_GRANTS_PER_USER,
-  MAX_OAUTH_TOKENS_GLOBAL,
-  MAX_OAUTH_TOKENS_NON_OWNER_GLOBAL,
-  MAX_OAUTH_TOKENS_OPEN_GLOBAL,
-  MAX_OAUTH_TOKENS_PER_OPEN_USER,
-  MAX_OAUTH_TOKENS_PER_USER,
-  MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW,
-  REFRESH_RATE_LIMIT_WINDOW_MS,
-} from '../limits';
+import { checkRotation, oauthLimits, type RotationDecision } from '../rules';
 import type { RotateRefreshParams, RotateRefreshResult, UserRole } from '../types';
 import { normalizeRoleForUser, type OAuthDb } from './schema';
 
@@ -35,140 +25,113 @@ interface RotationTarget {
   rlRow: { count: number; reset_at: number } | undefined;
 }
 
-/**
- * Swaps a refresh token for a new pair. Every check runs before this grant is changed, and presenting a token that was
- * already rotated revokes the whole grant.
- */
+/** How often the grant was refreshed lately. Windows that are over are dropped. */
+function refreshWindow(db: OAuthDb, grantId: string, now: number): { count: number; reset_at: number } | undefined {
+  db.sql.exec('DELETE FROM oauth_grant_rate_limits WHERE reset_at <= ?', now);
+  return db.sql
+    .exec<{ count: number; reset_at: number }>('SELECT count, reset_at FROM oauth_grant_rate_limits WHERE grant_id = ?', grantId)
+    .toArray()[0];
+}
+
+function decide(
+  db: OAuthDb,
+  token: { grantId: string; clientId: string; expiresAt: number; used: boolean },
+  clientId: string,
+  now: number,
+): RotationDecision & { window?: { count: number; reset_at: number } } {
+  const window = refreshWindow(db, token.grantId, now);
+  return {
+    ...checkRotation({ clientId, now, token, windowCount: window?.count ?? 0, windowEnd: window?.reset_at ?? 0 }),
+    ...(window ? { window } : {}),
+  };
+}
+
+function endGrant(db: OAuthDb, grantId: string): void {
+  db.sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', grantId);
+  db.sql.exec('DELETE FROM oauth_grant_rate_limits WHERE grant_id = ?', grantId);
+}
+
+/** The grant of a refresh token that was not used yet, so that its user can be checked before the swap. */
+export function findActiveRefreshToken(db: OAuthDb, refreshHash: string, now: number) {
+  db.ensureMultiUserColumns();
+  const r = db.sql
+    .exec<RefreshTokenRow>("SELECT * FROM oauth_tokens WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NULL LIMIT 1", refreshHash)
+    .toArray()[0];
+  if (!r || r.expires_at <= now || !r.grant_id) return null;
+  const token = { grantId: r.grant_id, clientId: r.client_id, expiresAt: r.expires_at, used: false };
+  return {
+    grantId: r.grant_id,
+    rotationCounter: Number(r.rotation_counter ?? 0),
+    clientId: r.client_id,
+    userId: r.user_id || 'owner',
+    limited: decide(db, token, r.client_id, now).action === 'slow_down',
+  };
+}
+
+/** Swaps a refresh token for a new pair. Every check runs before the grant is changed. */
 export function rotateRefreshToken(db: OAuthDb, params: RotateRefreshParams): RotateRefreshResult {
   const { ensureMultiUserColumns, sql } = db;
 
   ensureMultiUserColumns();
-  const rows = sql
+  const r = sql
     .exec<RefreshTokenRow>(
       "SELECT * FROM oauth_tokens WHERE token_hash = ? AND kind IN ('refresh', 'refresh_used')",
       params.refreshHash,
     )
-    .toArray();
-  const r = rows[0];
-  if (!r) return refuseUnknownToken(db, params);
-  if (!r.grant_id || !r.grant_id.trim()) {
-    sql.exec('DELETE FROM oauth_tokens WHERE token_hash = ?', params.refreshHash);
-    return { ok: false, error: 'invalid_grant' };
-  }
-  if (r.expires_at <= params.now) {
-    sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', r.grant_id);
-    sql.exec('DELETE FROM oauth_grant_rate_limits WHERE grant_id = ?', r.grant_id);
-    return { ok: false, error: 'invalid_grant' };
-  }
-  // Replay of an already-rotated refresh token immediately revokes the ENTIRE grant!
-  if (r.kind === 'refresh_used' || (r.used_at !== null && r.used_at !== undefined)) {
-    sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', r.grant_id);
-    sql.exec('DELETE FROM oauth_grant_rate_limits WHERE grant_id = ?', r.grant_id);
-    return {
-      ok: false,
-      error: 'invalid_grant',
-      replayDetected: true,
-      grantId: r.grant_id,
-      clientId: r.client_id,
-    };
-  }
-  // Verify client_id BEFORE mutating the grant or touching rate limits so a wrong client_id cannot burn a valid grant!
-  if (!params.clientId || r.client_id !== params.clientId) {
-    return { ok: false, error: 'invalid_grant' };
-  }
-  if (
-    params.expectedRotationCounter !== undefined &&
-    Number(r.rotation_counter ?? 0) !== params.expectedRotationCounter
-  ) {
+    .toArray()[0];
+  const token = r
+    ? { grantId: r.grant_id, clientId: r.client_id, expiresAt: r.expires_at, used: r.kind === 'refresh_used' || r.used_at != null }
+    : earlierToken(db, params);
+  if (!token?.grantId) return { ok: false, error: 'invalid_grant' };
+  const { grantId, clientId } = token;
+  const { action, retryAfterSec = 1, window } = decide(db, token, params.clientId, params.now);
+  if (action === 'slow_down') return { ok: false, error: 'slow_down', retryAfterSec, grantId, clientId };
+  if (action === 'expire' || action === 'revoke') endGrant(db, grantId);
+  if (action === 'revoke') return { ok: false, error: 'invalid_grant', replayDetected: true, grantId, clientId };
+  if (action !== 'rotate' || !r) return { ok: false, error: 'invalid_grant' };
+  if (params.expectedRotationCounter !== undefined && Number(r.rotation_counter ?? 0) !== params.expectedRotationCounter) {
     return { ok: false, error: 'invalid_grant' };
   }
 
   const userId = r.user_id || 'owner';
   let userRole = normalizeRoleForUser(userId, r.user_role);
   if (userId !== 'owner') {
-    const liveRow = sql
-      .exec<{ role: string; disabled?: number }>('SELECT role, disabled FROM users WHERE user_id = ? LIMIT 1', userId)
+    // Somebody may have disabled the user since the Worker checked.
+    const live = sql
+      .exec<{ role: string }>('SELECT role FROM users WHERE user_id = ? AND COALESCE(disabled, 0) = 0 LIMIT 1', userId)
       .toArray()[0];
-    if (!liveRow || Number(liveRow.disabled ?? 0) !== 0) {
-      sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', r.grant_id);
-      sql.exec('DELETE FROM oauth_grant_rate_limits WHERE grant_id = ?', r.grant_id);
+    if (!live) {
+      endGrant(db, grantId);
       return { ok: false, error: 'invalid_grant' };
     }
-    userRole = normalizeRoleForUser(userId, liveRow.role);
+    userRole = normalizeRoleForUser(userId, live.role);
   }
-
-  // Per-grant refresh rate limit (max 6 rotations per 60s window)
-  sql.exec('DELETE FROM oauth_grant_rate_limits WHERE reset_at <= ?', params.now);
-  const rlRow = sql
-    .exec<{ count: number; reset_at: number }>(
-      'SELECT count, reset_at FROM oauth_grant_rate_limits WHERE grant_id = ?',
-      r.grant_id,
-    )
-    .toArray()[0];
-  if (rlRow && rlRow.reset_at > params.now && rlRow.count >= MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW) {
-    return {
-      ok: false,
-      error: 'slow_down',
-      retryAfterSec: Math.max(1, Math.ceil((rlRow.reset_at - params.now) / 1_000)),
-      grantId: r.grant_id,
-      clientId: r.client_id,
-    };
-  }
-
-  const target: RotationTarget = { row: r, userId, userRole, rlRow };
+  const target: RotationTarget = { row: r, userId, userRole, rlRow: window };
   return makeRoomForPair(db, params, target) ?? writeRotatedPair(db, params, target);
 }
 
-/** A token with no row: either junk, or an old generation of a live grant, which is a replay. */
-function refuseUnknownToken(db: OAuthDb, params: RotateRefreshParams): RotateRefreshResult {
-  const { sql } = db;
-
-  // Lineage replay check: if an authenticated older-generation refresh token (`gen < active.rotation_counter`)
-  // whose used marker was replaced on a subsequent rotation is re-presented, revoke the entire grant!
-  if (
-    params.claimedGrantId &&
-    typeof params.claimedGeneration === 'number' &&
-    params.claimedGeneration >= 0 &&
-    params.clientId
-  ) {
-    const activeGrant = sql
-      .exec<{ client_id: string; expires_at: number; rotation_counter?: number }>(
-        "SELECT client_id, expires_at, rotation_counter FROM oauth_tokens WHERE grant_id = ? AND kind = 'refresh' LIMIT 1",
-        params.claimedGrantId,
-      )
-      .toArray()[0];
-    if (
-      activeGrant &&
-      activeGrant.expires_at > params.now &&
-      activeGrant.client_id === params.clientId &&
-      params.claimedGeneration < Number(activeGrant.rotation_counter ?? 0)
-    ) {
-      sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', params.claimedGrantId);
-      sql.exec('DELETE FROM oauth_grant_rate_limits WHERE grant_id = ?', params.claimedGrantId);
-      return {
-        ok: false,
-        error: 'invalid_grant',
-        replayDetected: true,
-        grantId: params.claimedGrantId,
-        clientId: params.clientId,
-      };
-    }
-  }
-  return { ok: false, error: 'invalid_grant' };
+/**
+ * Only the last used token of a grant keeps its row. An older one is known by the grant and generation that it names,
+ * which the Worker checked the signature of.
+ */
+function earlierToken(db: OAuthDb, params: RotateRefreshParams) {
+  if (!params.claimedGrantId || params.claimedGeneration === undefined) return null;
+  const active = db.sql
+    .exec<RefreshTokenRow>("SELECT * FROM oauth_tokens WHERE grant_id = ? AND kind = 'refresh' LIMIT 1", params.claimedGrantId)
+    .toArray()[0];
+  if (!active || params.claimedGeneration >= Number(active.rotation_counter ?? 0)) return null;
+  return { grantId: active.grant_id, clientId: active.client_id, expiresAt: active.expires_at, used: true };
 }
 
 /** Enforces the per-user and global token caps before the grant is changed; returns the refusal, or null. */
 function makeRoomForPair(db: OAuthDb, params: RotateRefreshParams, target: RotationTarget): RotateRefreshResult | null {
-  const { sql, classifySqliteAdmissionTier } = db;
+  const { sql, quotaFor } = db;
 
   const { row: r, userId } = target;
 
   // Prune expired tokens first, then enforce per-user & tier-scoped global caps BEFORE mutating this grant
   sql.exec('DELETE FROM oauth_tokens WHERE expires_at <= ?', params.now);
-  const tier = classifySqliteAdmissionTier(userId);
-  const isOwnerTier = tier === 'owner';
-  const userGrantCap = tier === 'open' ? MAX_OAUTH_GRANTS_PER_OPEN_USER : MAX_OAUTH_GRANTS_PER_USER;
-  const userTokenCap = tier === 'open' ? MAX_OAUTH_TOKENS_PER_OPEN_USER : MAX_OAUTH_TOKENS_PER_USER;
+  const { tier, grants: userGrantCap, tokens: userTokenCap, globalTokens: effectiveGlobalCap } = quotaFor(userId);
 
   let otherUserRows =
     sql
@@ -214,12 +177,6 @@ function makeRoomForPair(db: OAuthDb, params: RotateRefreshParams, target: Rotat
     };
   }
 
-  const effectiveGlobalCap =
-    tier === 'owner'
-      ? MAX_OAUTH_TOKENS_GLOBAL
-      : tier === 'open'
-        ? MAX_OAUTH_TOKENS_OPEN_GLOBAL
-        : MAX_OAUTH_TOKENS_NON_OWNER_GLOBAL;
   let totalOtherRows =
     sql.exec<{ c: number }>('SELECT COUNT(*) AS c FROM oauth_tokens WHERE grant_id != ?', r.grant_id).toArray()[0]?.c ?? 0;
   if (totalOtherRows + 3 > effectiveGlobalCap) {
@@ -267,7 +224,7 @@ function makeRoomForPair(db: OAuthDb, params: RotateRefreshParams, target: Rotat
     totalOtherRows =
       sql.exec<{ c: number }>('SELECT COUNT(*) AS c FROM oauth_tokens WHERE grant_id != ?', r.grant_id).toArray()[0]?.c ?? 0;
     if (totalOtherRows + 3 > effectiveGlobalCap) {
-      if (!isOwnerTier) {
+      if (tier !== 'owner') {
         return {
           ok: false,
           error: 'user_quota_exceeded',
@@ -316,7 +273,7 @@ function writeRotatedPair(db: OAuthDb, params: RotateRefreshParams, target: Rota
     sql.exec(
       'INSERT OR REPLACE INTO oauth_grant_rate_limits (grant_id, count, reset_at) VALUES (?, 1, ?)',
       effectiveGrantId,
-      params.now + REFRESH_RATE_LIMIT_WINDOW_MS,
+      params.now + oauthLimits().rotationWindowMs,
     );
   } else {
     sql.exec(

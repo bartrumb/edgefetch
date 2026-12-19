@@ -15,13 +15,6 @@ export function normalizeMcpConnectorSlug(rawName: string): string {
   return callCoreWasm<{ slug: string }>('mcp_vault_normalize_slug', { rawName }).slug;
 }
 
-/** Checks a list of exact "<slug>/<tool>" entries. */
-export function parseAllowedMcpTools(
-  raw: unknown,
-): { ok: true; allowed: string[] } | { ok: false; error: 'invalid_allowed_mcp_tools'; message: string } {
-  return callCoreWasm('mcp_vault_parse_allowed_tools', { raw: raw ?? null });
-}
-
 export const MCP_OAUTH_STATE_TTL_MS = 10 * 60_000;
 export const MCP_OAUTH_BIND_COOKIE = '__Host-ef_mcp_oauth_bind';
 export const MCP_OAUTH_BIND_COOKIE_DEV = 'ef_mcp_oauth_bind';

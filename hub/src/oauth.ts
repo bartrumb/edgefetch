@@ -42,6 +42,7 @@ export {
   annotateCallerAuthFailure,
   type CallerAuthFailureReason,
   getActiveCallerAuthContext,
+  mayCallServers,
   runWithCallerAuthContext,
   setActiveCallerAuthContext,
 } from './oauth/caller-context';

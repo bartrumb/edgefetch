@@ -23,6 +23,16 @@ func handleNodeRequestRPC(op string, payload json.RawMessage) (any, bool, error)
 			return nil, true, err
 		}
 		return noderequest.Read(p.Payload, p.Caller), true, nil
+	case "scrape_open": // a scrape by a node or by a server that the caller connected
+		var p struct {
+			Payload        map[string]any `json:"payload"`
+			UserID         string         `json:"userId"`
+			MayCallServers bool           `json:"mayCallServers"`
+		}
+		if err := read(&p); err != nil {
+			return nil, true, err
+		}
+		return noderequest.OpenScrape(p.Payload, p.UserID, p.MayCallServers), true, nil
 	case "node_missing":
 		var p noderequest.Plan
 		if err := read(&p); err != nil {

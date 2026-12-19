@@ -133,20 +133,6 @@ func mcpVaultNormalizeSlug(payload json.RawMessage) (any, error) {
 	return map[string]any{"slug": mcpfed.NormalizeMCPConnectorSlug(p.RawName)}, nil
 }
 
-func mcpVaultParseAllowedTools(payload json.RawMessage) (any, error) {
-	var p struct {
-		Raw json.RawMessage `json:"raw"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	allowed, ok, errCode, msg := mcpfed.ParseAllowedMCPTools(p.Raw)
-	if !ok {
-		return map[string]any{"ok": false, "error": errCode, "message": msg}, nil
-	}
-	return map[string]any{"ok": true, "allowed": allowed}, nil
-}
-
 func mcpVaultResolveUserID(payload json.RawMessage) (any, error) {
 	var p struct {
 		UserID    string `json:"userId"`

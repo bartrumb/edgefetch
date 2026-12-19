@@ -448,13 +448,9 @@ func (o *opening) checkQuery(call *Call, args object) object {
 }
 
 // checkScrape checks a scrape that asks for the caller's connected servers.
-func (o *opening) checkScrape(call *Call, args object) object {
-	_, namesTools := args["allowedMcpTools"]
-	if (namesTools || args["preferMcp"] == true || args["useConnectedMcp"] == true) && !slices.Contains(o.Caller.Scopes, scopeMCP) {
-		return object{"ok": false, "error": "insufficient_scope", "message": "Scope mcp:call is required to route scrape through connected MCP servers."}
-	}
-	if _, ok, code, message := mcpfed.ParseAllowedMCPTools(call.Args["allowedMcpTools"]); !ok {
-		return object{"ok": false, "error": code, "message": message}
+func (o *opening) checkScrape(_ *Call, args object) object {
+	if _, problem := mcpfed.CheckScrape(args, slices.Contains(o.Caller.Scopes, scopeMCP)); problem != nil {
+		return object{"ok": false, "error": problem.Code, "message": problem.Message}
 	}
 	return nil
 }

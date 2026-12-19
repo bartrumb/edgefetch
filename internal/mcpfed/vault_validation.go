@@ -663,3 +663,27 @@ func FilterSafeCachedMCPTools(rawTools json.RawMessage) []CachedMCPToolSchema {
 	}
 	return out
 }
+
+// ScrapeProblem says why a scrape may not use connected servers.
+type ScrapeProblem struct {
+	Status        int
+	Code, Message string
+}
+
+// CheckScrape checks what a scrape says about the caller's connected servers, and returns the tools it allows.
+// mayCall means that the caller holds the scope for them.
+func CheckScrape(payload map[string]any, mayCall bool) ([]string, *ScrapeProblem) {
+	named, namesTools := payload["allowedMcpTools"]
+	if !mayCall && (namesTools || payload["preferMcp"] == true || payload["useConnectedMcp"] == true) {
+		return nil, &ScrapeProblem{403, "insufficient_scope", "Scope mcp:call is required to route scrape through connected MCP servers."}
+	}
+	raw, err := json.Marshal(named)
+	if err != nil {
+		raw = []byte(`""`)
+	}
+	tools, ok, code, message := ParseAllowedMCPTools(raw)
+	if !ok {
+		return nil, &ScrapeProblem{400, code, message}
+	}
+	return tools, nil
+}

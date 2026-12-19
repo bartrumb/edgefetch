@@ -11,7 +11,6 @@ import {
   buildTrackerListWsFrames,
   getTrackerListAdminStatus,
   refreshHubTrackerList,
-  resolveExtraNeverBlockHosts,
 } from '../tracker-list';
 import { checkHubUpdateStatus, HUB_VERSION } from '../update-check';
 import type { RouteContext } from './context';
@@ -145,11 +144,7 @@ async function refreshTrackerList(c: RouteContext) {
     publicOrigin: env.EDGEFETCH_PUBLIC_ORIGIN ?? url.origin,
   });
   if (refreshed.current && env.AGENT_HUB) {
-    const extraAllow = resolveExtraNeverBlockHosts({
-      selfHost: url.hostname,
-      publicOrigin: env.EDGEFETCH_PUBLIC_ORIGIN ?? url.origin,
-    });
-    const frames = buildTrackerListWsFrames(refreshed.current, extraAllow);
+    const frames = buildTrackerListWsFrames(refreshed.current);
     const { version } = refreshed.current.meta;
     await Promise.allSettled(shardNames.map((name) => hubShard(name).syncTrackerList(version, frames)));
   }

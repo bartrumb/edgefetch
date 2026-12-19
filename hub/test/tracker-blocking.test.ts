@@ -17,7 +17,9 @@ import {
   refreshHubTrackerList,
   loadStoredTrackerList,
   buildTrackerListWsFrames,
+  type StoredTrackerList,
 } from '../src/tracker-list';
+import { base64ToBytes, gunzip } from '../src/bytes';
 import { buildCrawlChildSpans } from '../src/crawl-spans';
 import { buildCrawlActivityEvents } from '../src/activity-log';
 
@@ -26,6 +28,11 @@ import { createTestHubEngine } from './support/stores.ts';
 
 const OWNER_TOKEN = 'ef_owner_tracker_test_secret_token_0123456789';
 const AGENT_TOKEN = 'ef_agent_tracker_test_secret_token_0123456789';
+
+/** The hosts that a node would get. */
+async function hostsOf(list: StoredTrackerList): Promise<Set<string>> {
+  return new Set((await new Response(gunzip(base64ToBytes(list.hostsGzipB64))).text()).split('\n'));
+}
 
 /**
  * Generates a deterministic offline EasyPrivacy fixture (>= 200 KB and >= 5,000 plain `||host^` rules by default)
@@ -198,10 +205,11 @@ test('Acceptance 1 & 2: Valid EasyPrivacy fixture loads + 304 ETag no-op + 6h po
     assert.equal(loadedV1.current.meta.version, '2026112401');
     // 6,500 generated + 1 trailing-dot normalized host = 6,501 valid hosts (all path/$/@@/*/cosmetic/IP/dotless/bare-PSL skipped)
     assert.equal(loadedV1.current.meta.hostCount, 6_501);
-    assert.ok(loadedV1.current.hosts.includes('trailingdot.tracker-fixture.org'));
-    assert.ok(!loadedV1.current.hosts.includes('tracker-with-path.example.com'));
-    assert.ok(!loadedV1.current.hosts.includes('tracker-with-opt.example.com'));
-    assert.ok(!loadedV1.current.hosts.includes('exception-host.example.com'));
+    const hostsV1 = await hostsOf(loadedV1.current);
+    assert.ok(hostsV1.has('trailingdot.tracker-fixture.org'));
+    assert.ok(!hostsV1.has('tracker-with-path.example.com'));
+    assert.ok(!hostsV1.has('tracker-with-opt.example.com'));
+    assert.ok(!hostsV1.has('exception-host.example.com'));
     assert.equal(lastReqHeaders?.get('user-agent'), 'EdgeFetch');
 
     // Polling again within < 6 hours must NOT make any outbound HTTP request!
@@ -334,7 +342,7 @@ test('Acceptance 4: Never-block allow-list strips bot-challenge/WAF, feature-fla
 
     assert.equal(loaded.updated, true);
     assert.ok(loaded.current);
-    const set = new Set(loaded.current.hosts);
+    const set = await hostsOf(loaded.current);
     assert.ok(set.has('real-session-replay.evil-tracker.com'));
     for (const protectedHost of mustNeverBlock) {
       assert.equal(set.has(protectedHost), false, `Never-block host ${protectedHost} must be stripped from tracker list`);
@@ -781,24 +789,21 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
     assert.ok(coldLoaded);
     assert.equal(coldLoaded.meta.version, '2026112405');
     assert.equal(coldLoaded.meta.hostCount, 5_501);
-    assert.equal(coldLoaded.hosts.length, 0, 'Cold R2 load must keep compact gzipB64 without retaining 45k host strings');
+    assert.equal((await hostsOf(coldLoaded)).size, 5_501);
 
     // 3. Multi-chunk `buildTrackerListWsFrames` when `hostsGzipB64.length > 700_000`
     const syntheticLarge = {
       meta: coldLoaded.meta,
-      hosts: [],
       hostsGzipB64: 'A'.repeat(920_000),
     };
-    const multiFrames = buildTrackerListWsFrames(syntheticLarge, ['hub.example.org']);
+    const multiFrames = buildTrackerListWsFrames(syntheticLarge);
     assert.equal(multiFrames.length, 3);
     const f0 = JSON.parse(multiFrames[0]!) as Record<string, unknown>;
     const f2 = JSON.parse(multiFrames[2]!) as Record<string, unknown>;
     assert.equal(f0.type, 'tracker_list_chunk');
     assert.equal(f0.chunkIndex, 0);
     assert.equal(f0.totalChunks, 3);
-    assert.deepEqual(f0.neverBlockHosts, ['hub.example.org']);
     assert.equal(f2.chunkIndex, 2);
-    assert.equal(f2.neverBlockHosts, undefined);
 
     // 4. DO hibernation wakeup dedup: `AgentHubEngine.setTrackerListBroadcast` skips sockets already on `cleanVer`
     let socketAlreadySyncedSends = 0;

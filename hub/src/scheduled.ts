@@ -6,7 +6,6 @@ import {
   buildTrackerListWsFrames,
   isTrackerListDisabled,
   refreshHubTrackerList,
-  resolveExtraNeverBlockHosts,
 } from './tracker-list';
 
 export async function runScheduled(env: Env): Promise<void> {
@@ -27,8 +26,7 @@ export async function runScheduled(env: Env): Promise<void> {
         publicOrigin: env.EDGEFETCH_PUBLIC_ORIGIN,
       }).catch(() => null);
       if (refreshed?.updated && refreshed.current && env.AGENT_HUB) {
-        const extraAllow = resolveExtraNeverBlockHosts({ publicOrigin: env.EDGEFETCH_PUBLIC_ORIGIN });
-        const frames = buildTrackerListWsFrames(refreshed.current, extraAllow);
+        const frames = buildTrackerListWsFrames(refreshed.current);
         const { version } = refreshed.current.meta;
         await Promise.allSettled(shardNames.map((name) => hubShard(name).syncTrackerList(version, frames)));
       }

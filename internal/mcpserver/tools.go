@@ -255,15 +255,6 @@ func ToolNames() []string {
 	return names
 }
 
-// ToolDefinitions is the list of all tools, as tools/list serves it.
-func ToolDefinitions() json.RawMessage {
-	definitions := make([]any, len(listedTools()))
-	for i, t := range listedTools() {
-		definitions[i] = t.definition
-	}
-	return rawOf(definitions)
-}
-
 // unknownArguments warns about arguments that a tool does not have, each with the nearest one that it has. The call
 // still runs: without the warning a misspelled option is silently ignored. names lists them for the trace.
 func (t listed) unknownArguments(args map[string]json.RawMessage) (warning, names string) {

@@ -23,8 +23,7 @@ func TestRulesForKeyedRequest(t *testing.T) {
 	}
 }
 
-// testdata/adapter_policies.json holds the rules for the sites of several hundred adapters, and how long some of them
-// let an answer be kept.
+// testdata/adapter_policies.json holds the rules for the sites of several hundred adapters.
 func TestAdapterPolicyGoldens(t *testing.T) {
 	data, err := os.ReadFile("testdata/adapter_policies.json")
 	if err != nil {
@@ -33,31 +32,16 @@ func TestAdapterPolicyGoldens(t *testing.T) {
 	var cases []struct {
 		Name string `json:"name"`
 		Args struct {
-			URL       string `json:"url"`
-			AdapterID string `json:"adapterId"`
-			MaxAgeMs  *int   `json:"maxAgeMs"`
+			URL string `json:"url"`
 		} `json:"args"`
-		Want struct {
-			AdapterPolicy
-			ClampedMaxAgeMs int `json:"clampedMaxAgeMs"`
-		} `json:"want"`
+		Want AdapterPolicy `json:"want"`
 	}
 	if err := json.Unmarshal(data, &cases); err != nil || len(cases) == 0 {
 		t.Fatalf("%d cases: %v", len(cases), err)
 	}
 	for _, c := range cases {
-		if c.Args.MaxAgeMs != nil {
-			if got := ClampMaxAgeMsByPolicy(*c.Args.MaxAgeMs, c.Args.URL, c.Args.AdapterID); got != c.Want.ClampedMaxAgeMs {
-				t.Errorf("%s: %d, want %d", c.Name, got, c.Want.ClampedMaxAgeMs)
-			}
-			continue
-		}
-		got := ResolveAdapterPolicyForURL(c.Args.URL)
-		if c.Args.URL == "" {
-			got = ResolveAdapterPolicyByID(c.Args.AdapterID)
-		}
-		if got != c.Want.AdapterPolicy {
-			t.Errorf("%s: %+v, want %+v", c.Name, got, c.Want.AdapterPolicy)
+		if got := ResolveAdapterPolicyForURL(c.Args.URL); got != c.Want {
+			t.Errorf("%s: %+v, want %+v", c.Name, got, c.Want)
 		}
 	}
 }

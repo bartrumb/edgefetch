@@ -230,6 +230,31 @@ func TestCrawlFollowsItsRules(t *testing.T) {
 	}
 }
 
+// The test site, like some servers, knows a page only by the address with the slash.
+func TestCrawlReadsTheAddressThatASiteLinksTo(t *testing.T) {
+	site := mapTestSite{
+		"https://docs.example.com/guide/":     jobTestPage("Guide", "/guide", "/guide/one/", "/guide/one", "/guide/two"),
+		"https://docs.example.com/guide/one/": jobTestPage("One", "/guide/two/"),
+		"https://docs.example.com/guide/two":  jobTestPage("Two"),
+	}
+	for _, tc := range []struct {
+		dedupe bool
+		failed int
+	}{{true, 0}, {false, 3}} {
+		var calls [][]crawl.Request
+		h := site.handler(t, &calls)
+		out, st := h.ExecuteCrawl(context.Background(), map[string]any{"url": "https://docs.example.com/guide/", "sitemap": "skip", "sync": true, "deduplicateSimilarURLs": tc.dedupe}, http.Header{}, "owner", "")
+		if st != http.StatusOK {
+			t.Fatalf("%d %v", st, out)
+		}
+		rec := waitForJob(t, h, "crawl", strField(out["id"]), "owner")
+		want := []string{"https://docs.example.com/guide/", "https://docs.example.com/guide/one/", "https://docs.example.com/guide/two"}
+		if got := jobURLs(rec); !slices.Equal(got, want) || rec.Failed != tc.failed {
+			t.Errorf("dedupe %v: read %v, failed %v", tc.dedupe, got, rec.Errors)
+		}
+	}
+}
+
 // Another hub runs a crawl in steps. Each step goes on from the state of the one before it, on any node.
 func TestCrawlInSteps(t *testing.T) {
 	site := mapTestSite{

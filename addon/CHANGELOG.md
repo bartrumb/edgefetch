@@ -73,6 +73,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- **A fetch with a bad `collectionId` is refused.** The Cloudflare hub used to ignore the name, so the pages were fetched but
+  never saved to a collection.
 - **Sign-in, OAuth and `/admin` follow one set of rules on both hubs.** Where the hubs differed, the stricter answer won.
   **Check these before you update:**
   - A `SESSION_SECRET` shorter than 16 characters is an error. The hub used to sign with another secret without saying so.

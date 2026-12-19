@@ -33,43 +33,34 @@ export function takePlaces(limit: UserLimit, userId: string | undefined, cost = 
   };
 }
 
-export function countExtractPayloadUrls(payload: unknown): number {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 1;
-  const obj = payload as { urls?: unknown; url?: unknown };
-  if (Array.isArray(obj.urls)) {
-    const seen = new Set<string>();
-    for (const u of obj.urls) {
-      if (typeof u === 'string' && u.trim()) {
-        seen.add(u.trim());
-      }
-    }
-    return Math.max(1, seen.size || obj.urls.length);
-  }
-  return 1;
+/**
+ * An extract counts once as a call and once for each page it reads. One with no usable list of pages takes nothing: the
+ * node refuses it.
+ */
+export function takeExtractPlaces(userId: string | undefined, payload: { urls?: unknown }): (() => void) | null {
+  const { urls } = payload;
+  if (!Array.isArray(urls) || urls.length === 0 || urls.length > 20) return () => undefined;
+  const named = new Set(urls.filter((u) => typeof u === 'string' && u.trim()).map((u: string) => u.trim()));
+  const releaseCall = takePlaces(EXTRACT_LIMIT, userId);
+  const releaseUrls = releaseCall && takePlaces(EXTRACT_URL_LIMIT, userId, named.size || urls.length);
+  if (!releaseUrls) releaseCall?.();
+  return releaseUrls && (() => {
+    releaseUrls();
+    releaseCall?.();
+  });
 }
 
 export const EXTRACT_REFUSAL = `Per-user concurrent extract limit (${EXTRACT_LIMIT.max} requests / ${EXTRACT_URL_LIMIT.max} URLs) exceeded.`;
 
-/** An extract counts once as a call and once for each page it reads. */
-export function tryAcquireUserExtractSlots(userId: string | undefined, urlFanout: number): (() => void) | null {
-  const releaseCall = takePlaces(EXTRACT_LIMIT, userId);
-  if (!releaseCall) return null;
-  const releaseUrls = takePlaces(EXTRACT_URL_LIMIT, userId, Math.max(1, Math.floor(urlFanout)));
-  if (!releaseUrls) {
-    releaseCall();
-    return null;
+/** Runs work in the places it took. When there were none, the answer is a 429 and the work does not start. */
+export async function inPlaces<T>(release: (() => void) | null, refusal: string, run: () => Promise<T>) {
+  if (!release) return { status: 429, body: { ok: false, error: 'user_quota_exceeded', message: refusal } };
+  try {
+    return await run();
+  } finally {
+    release();
   }
-  return () => {
-    releaseUrls();
-    releaseCall();
-  };
 }
-
-// The names that the MCP tools and the compatibility routes use.
-export const MAX_CONCURRENT_MAPS_PER_USER = MAP_LIMIT.max;
-export const MAX_CONCURRENT_EXTRACTS_PER_USER = EXTRACT_LIMIT.max;
-export const MAX_CONCURRENT_EXTRACT_URLS_PER_USER = EXTRACT_URL_LIMIT.max;
-export const tryAcquireUserMapSlot = (userId: string | undefined) => takePlaces(MAP_LIMIT, userId);
 
 const memberJobRateWindows = new Map<string, { count: number; resetAt: number }>();
 const MAX_MEMBER_JOBS_PER_MINUTE = 20;

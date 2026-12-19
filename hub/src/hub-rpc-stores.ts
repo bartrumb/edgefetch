@@ -68,10 +68,12 @@ export function hubActivityProxy(hub: Hub): ActivityStore {
       () => undefined,
       () => undefined,
     );
+  const listEvents = async () => (await hub().getPortalState(Date.now())).events ?? [];
   return {
     recordEvent: (ev) => bestEffort(hub().recordHubEvents([ev])),
     recordEvents: (evs) => bestEffort(hub().recordHubEvents(evs)),
-    listEvents: async () => (await hub().getPortalState(Date.now())).events ?? [],
+    listEvents,
+    listPortalEvents: listEvents,
     clearEvents: () => bestEffort(hub().clearHubEvents()),
     recordMcpCall: (p) => bestEffort(hub().recordMcpCall(p)),
     recordMcpTurn: (p) => bestEffort(hub().recordMcpTurn(p)),

@@ -322,7 +322,7 @@ type HubInternals = {
   activity: ActivityStore;
   settings: HubSettingsStore;
   accessPolicy: AccessPolicyStore;
-  admitNode(socket: unknown, siteId: string, arch: string | null, about: Record<string, string | null>): Promise<void>;
+  admitNode(socket: unknown, siteId: string, hello: Record<string, unknown>): Promise<void>;
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: each test names the arguments it reads
@@ -384,12 +384,13 @@ export class LocalAgentHubCoordinator {
       },
       params.onServerMessage,
     );
-    void this.inside.admitNode(socket, params.siteId, params.arch ?? null, {
+    void this.inside.admitNode(socket, params.siteId, {
+      arch: params.arch ?? null,
       version: params.version ?? null,
       browserVersion: params.browserVersion ?? null,
       browserSandbox: params.browserSandbox ?? null,
       publicIp: params.publicIp ?? null,
-      capabilities: params.capabilities ?? null,
+      capabilities: params.capabilities?.split(',') ?? null,
     });
     return { socket, sentMessages: socket.sentMessages, sendFromAgent: (t) => socket.receiveFromClient(t), close: (c, r) => socket.close(c, r) };
   }

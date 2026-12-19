@@ -11,6 +11,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/uploadclaim"
 )
 
 // Limits on the artifact set parts one job may upload, equal to the Worker hub's job quotas.
@@ -67,24 +68,25 @@ func (s *Server) handleSetPartPut(w http.ResponseWriter, r *http.Request, siteID
 		writeJSON(w, status, map[string]string{"error": code})
 		return status
 	}
-	ref := artifactset.Block{
-		Blob:    strings.ToLower(strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/agent/artifacts/"))),
-		Content: strings.ToLower(strings.TrimSpace(r.Header.Get("X-Content-Sha256"))),
+	claim, refusal := uploadclaim.Read(func(name string) string {
+		if name == "content-length" && r.ContentLength >= 0 {
+			return strconv.FormatInt(r.ContentLength, 10)
+		}
+		return r.Header.Get(name)
+	})
+	if refusal != nil {
+		return fail(refusal.Status, refusal.Code)
 	}
-	ref.Bytes, _ = strconv.Atoi(strings.TrimSpace(r.Header.Get("X-Content-Bytes")))
-	jobID, jobNonce := strings.TrimSpace(r.Header.Get("X-Job-Id")), strings.TrimSpace(r.Header.Get("X-Job-Nonce"))
-	maxContent := artifactset.MaxBlockBytes
-	if kind == "set-index" {
-		maxContent = artifactset.MaxIndexBytes
+	ref := artifactset.Block{Blob: strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/agent/artifacts/")), Content: claim.ContentSHA256, Bytes: claim.ContentBytes}
+	if !artifactset.IsSHA256(ref.Blob) {
+		return fail(http.StatusBadRequest, "invalid_blob_sha256")
 	}
-	if (kind != "set-block" && kind != "set-index") || !artifactset.IsSHA256(ref.Blob) || !artifactset.IsSHA256(ref.Content) ||
-		!reJobID.MatchString(jobID) || !reJobID.MatchString(jobNonce) {
-		return fail(http.StatusBadRequest, "bad_artifact_headers")
+	// Gzip adds little to what it cannot make smaller.
+	maxStored := int64(ref.Bytes + 64<<10)
+	if r.ContentLength > maxStored {
+		return fail(http.StatusRequestEntityTooLarge, "invalid_stored_bytes")
 	}
-	maxStored := int64(maxContent + 64<<10)
-	if ref.Bytes <= 0 || ref.Bytes > maxContent || r.ContentLength <= 0 || r.ContentLength > maxStored {
-		return fail(http.StatusRequestEntityTooLarge, "artifact_too_large")
-	}
+	jobID, jobNonce := claim.JobID, claim.JobNonce
 
 	s.mu.Lock()
 	pj, ok := s.pending[jobID]

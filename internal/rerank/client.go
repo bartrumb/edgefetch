@@ -3,53 +3,42 @@
 package rerank
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
-// Rerank calls the rerank endpoint for the self-hosted Go hub and returns the blended order of the first
-// Head(len(cands)) candidates. On any error the caller keeps the fused order.
-func Rerank(ctx context.Context, client *http.Client, apiKey, model, query string, cands []Candidate) ([]int, []float64, error) {
-	if strings.TrimSpace(apiKey) == "" {
-		return nil, nil, errors.New("rerank: no API key")
-	}
-	body, err := BuildRequest(model, query, cands)
-	if err != nil {
-		return nil, nil, err
-	}
-	if client == nil {
-		client = http.DefaultClient
-	}
-	ctx, cancel := context.WithTimeout(ctx, Timeout)
+// Rerank sends the request for the self-hosted Go hub and returns the new order and scores of its candidates. On any
+// error the caller keeps the fused order.
+func Rerank(ctx context.Context, client *http.Client, apiKey string, r *Request) ([]int, []float64, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(r.TimeoutMs)*time.Millisecond)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, Endpoint, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Endpoint, strings.NewReader(r.Body))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, errRequestFailed
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, nil, fmt.Errorf("rerank: request: %w", err)
+		return nil, nil, failureOf(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
-		return nil, nil, fmt.Errorf("rerank: read reply: %w", err)
+		return nil, nil, failureOf(err)
 	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, nil, fmt.Errorf("rerank: HTTP %d", resp.StatusCode)
+	return ReadReply(r.N, resp.StatusCode, raw)
+}
+
+var errRequestFailed = errors.New("request_failed")
+
+func failureOf(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("timeout")
 	}
-	n := Head(len(cands))
-	scores, err := ParseResponse(raw, n)
-	if err != nil {
-		return nil, nil, err
-	}
-	order, blended := Blend(n, scores, DefaultWeight)
-	return order, blended, nil
+	return errRequestFailed
 }

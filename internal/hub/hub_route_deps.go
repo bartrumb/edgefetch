@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
-	"strconv"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
@@ -31,6 +31,7 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 		deps.Salaries = hubstore.NewSalaryLog(s.store.DataDir())
 		deps.LookupScrapeCache = s.lookupScrapeCache
 		deps.StoreScrapeCache = s.storeScrapeCache
+		deps.SwapLastVersion = s.store.SwapLastVersion
 		deps.PersistMarkdownArtifact = s.persistMarkdownArtifact
 		deps.OpenArtifactSet = s.openArtifactSet
 		if s.store.SetsEnabled() {
@@ -144,8 +145,7 @@ func (s *Server) putAsyncJob(_ context.Context, rec AsyncJobRecord) error {
 }
 
 func (s *Server) getAsyncJob(_ context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
-	isOwner := ownerID == "" || ownerID == "owner"
-	m, ok := s.store.GetJob(kind, id, firstNonEmpty(ownerID, "owner"), isOwner)
+	m, ok := s.store.GetJob(kind, id, firstNonEmpty(ownerID, "owner"))
 	if !ok {
 		return nil, false
 	}
@@ -158,8 +158,7 @@ func (s *Server) getAsyncJob(_ context.Context, kind, id, ownerID string) (*Asyn
 }
 
 func (s *Server) cancelAsyncJob(_ context.Context, kind, id, ownerID string) bool {
-	isOwner := ownerID == "" || ownerID == "owner"
-	_, ok := s.store.DeleteOrCancelJob(kind, id, firstNonEmpty(ownerID, "owner"), isOwner)
+	_, ok := s.store.DeleteOrCancelJob(kind, id, firstNonEmpty(ownerID, "owner"))
 	return ok
 }
 
@@ -221,40 +220,40 @@ func (s *Server) listConnectedMcp(_ context.Context, ownerID string) ([]Connecte
 }
 
 // searchConfig reads the search providers' settings. Each search reads them again, so a change applies at once.
-func (w *hubWiring) searchConfig(collectionKey string) hubstore.SearchConfig {
+func (w *hubWiring) searchConfig() hubstore.SearchConfig {
 	disableBrave := strings.ToLower(strings.TrimSpace(w.getenv("SEARCH_DISABLE_BRAVE")))
 	return hubstore.SearchConfig{
-		SearxngURL:           w.getenv("SEARXNG_URL"),
-		SerperAPIKey:         w.getenv("SERPER_API_KEY"),
-		BraveAPIKey:          w.getenv("BRAVE_API_KEY"),
-		TavilyAPIKey:         w.getenv("TAVILY_API_KEY"),
-		CeramicAPIKey:        w.getenv("CERAMIC_API_KEY"),
-		CloudflareAccountID:  w.getenv("CLOUDFLARE_ACCOUNT_ID"),
-		CloudflareAPIToken:   w.getenv("CLOUDFLARE_WEBSEARCH_API_TOKEN"),
-		CloudflareEngine:     w.getenv("CLOUDFLARE_WEBSEARCH_PROVIDER"),
-		CloudflareGatewayID:  w.getenv("CLOUDFLARE_AI_GATEWAY_ID"),
-		CloudflareBYOKAlias:  w.getenv("CLOUDFLARE_WEBSEARCH_BYOK_ALIAS"),
-		CollectionIndex:      w.s.colIndex,
-		CollectionStorageKey: collectionKey,
-		OperatorClient:       w.client,
-		OtelExporter:         w.s.cfg.OtelExporter,
-		DefaultMode:          "rrf",
-		EnvDefaultMode:       w.getenv("SEARCH_DEFAULT_MODE"),
-		BraveDisabled:        disableBrave == "1" || disableBrave == "true",
-		OpenRouterAPIKey:     w.getenv("OPENROUTER_API_KEY"),
-		RerankModel:          w.getenv("SEARCH_RERANK_MODEL"),
-		MonthCapUSD:          searchMonthCaps(w.getenv),
+		SearxngURL:          w.getenv("SEARXNG_URL"),
+		SerperAPIKey:        w.getenv("SERPER_API_KEY"),
+		BraveAPIKey:         w.getenv("BRAVE_API_KEY"),
+		TavilyAPIKey:        w.getenv("TAVILY_API_KEY"),
+		CeramicAPIKey:       w.getenv("CERAMIC_API_KEY"),
+		CloudflareAccountID: w.getenv("CLOUDFLARE_ACCOUNT_ID"),
+		CloudflareAPIToken:  w.getenv("CLOUDFLARE_WEBSEARCH_API_TOKEN"),
+		CloudflareEngine:    w.getenv("CLOUDFLARE_WEBSEARCH_PROVIDER"),
+		CloudflareGatewayID: w.getenv("CLOUDFLARE_AI_GATEWAY_ID"),
+		CloudflareBYOKAlias: w.getenv("CLOUDFLARE_WEBSEARCH_BYOK_ALIAS"),
+		CollectionIndex:     w.s.colIndex,
+		OperatorClient:      w.client,
+		OtelExporter:        w.s.cfg.OtelExporter,
+		DefaultMode:         "rrf",
+		EnvDefaultMode:      w.getenv("SEARCH_DEFAULT_MODE"),
+		BraveDisabled:       disableBrave == "1" || disableBrave == "true",
+		OpenRouterAPIKey:    w.getenv("OPENROUTER_API_KEY"),
+		RerankModel:         w.getenv("SEARCH_RERANK_MODEL"),
+		MonthCaps:           searchMonthCaps(w.getenv),
 	}
 }
 
 func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
 	isOwner := req.OwnerID == "" || req.OwnerID == "owner"
-	stKey, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, firstNonEmpty(req.Collection, "default"))
 	params := hubstore.SearchParams{
-		Query:      req.Query,
-		Limit:      req.Limit,
-		Sources:    req.Sources,
-		Collection: req.Collection,
+		Query: req.Query, Limit: req.Limit, Sources: req.Sources, CollectionsChosen: req.CollectionsChosen,
+		Private: req.Private || callerinput.IsPrivate(req.Payload, req.OwnerID),
+	}
+	for _, name := range req.Collections {
+		key, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, name)
+		params.Collections = append(params.Collections, hubstore.SearchCollection{Key: key, Name: name})
 	}
 	if req.Payload != nil {
 		body := maps.Clone(req.Payload)
@@ -264,7 +263,7 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 			params.Payload = b
 		}
 	}
-	rawRes, err := hubstore.ExecuteWebSearch(ctx, w.searchConfig(stKey), params)
+	rawRes, err := hubstore.ExecuteWebSearch(ctx, w.searchConfig(), params)
 	if err != nil {
 		return nil, err
 	}
@@ -277,16 +276,21 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 		prov = strings.Join(pu, ",")
 	}
 	failed, _ := rawRes["providerErrors"].([]map[string]string)
-	return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits, FailedProviders: len(failed)}, nil
+	details := map[string]any{}
+	for _, field := range []string{"via", "cached", "unhonoredOptions", "providerErrors", "rerank", "class", "costUsd", "trace"} {
+		if v, ok := rawRes[field]; ok {
+			details[field] = v
+		}
+	}
+	return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits, FailedProviders: len(failed), Details: details}, nil
 }
 
-// searchMonthCaps reads SEARCH_BUDGET_<PROVIDER>_USD_MONTH for every known search provider.
-func searchMonthCaps(getenv func(string) string) map[string]float64 {
-	out := map[string]float64{}
+// searchMonthCaps returns the SEARCH_BUDGET_<PROVIDER>_USD_MONTH settings of the known search providers.
+func searchMonthCaps(getenv func(string) string) map[string]string {
+	out := map[string]string{}
 	for _, id := range websearch.IDs() {
-		raw := strings.TrimSpace(getenv("SEARCH_BUDGET_" + strings.ToUpper(id) + "_USD_MONTH"))
-		if v, err := strconv.ParseFloat(raw, 64); err == nil && v > 0 {
-			out[id] = v
+		if raw := getenv("SEARCH_BUDGET_" + strings.ToUpper(id) + "_USD_MONTH"); raw != "" {
+			out[id] = raw
 		}
 	}
 	return out

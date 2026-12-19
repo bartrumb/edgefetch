@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { fetchWithOfficialApiKey } from '../src/keyed-fetch';
 import { executeCatalogCall } from '../src/catalog';
 
@@ -85,10 +84,6 @@ test('sites that were once refused up front are fetched', async () => {
 });
 
 test('User-Agent, pacing, and refused cookies', async (t) => {
-  // 1. Policy lookup & UA profile allowlist
-  assert.equal(resolveAdapterPolicyForUrl('https://api.weather.gov/points/39.7,-97.0').userAgentProfile, 'weather-gov');
-  assert.equal(resolveAdapterPolicyForUrl('https://nominatim.openstreetmap.org/search?q=boulder').minIntervalMs, 1000);
-
   // 3. Refused cookies
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-sample-'));
   const coord = new LocalAgentHubCoordinator(join(dataDir, 'hub.sqlite'));
@@ -177,16 +172,6 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
 });
 
 test('strict robots rules, one request at a time and the crawl delay cannot be bypassed', async () => {
-
-  const reiPol = resolveAdapterPolicyForUrl('https://www.rei.com/product/230456/co-op');
-  assert.equal(reiPol.minIntervalMs, 5000);
-  assert.equal(reiPol.maxConcurrent, 1);
-  assert.equal(reiPol.strictRobots, true);
-
-  const mtbPol = resolveAdapterPolicyForUrl('https://www.mtbproject.com/trail/7002153');
-  assert.equal(mtbPol.minIntervalMs, 60000);
-  assert.equal(mtbPol.maxConcurrent, 1);
-  assert.equal(mtbPol.strictRobots, true);
 
   // ROBOTS_BYPASS_HOSTS allowlist MUST NOT bypass strictRobots hosts
   const bypassRes = validateCallRobotsPolicy(

@@ -26,12 +26,10 @@ func TestRerankCallsEndpointAndFallsBackOnErrors(t *testing.T) {
 	client.Transport = rewriteTo(srv.URL)
 
 	cands := []Candidate{{Title: "a", URL: "https://a.test/"}, {Title: "b", URL: "https://b.test/"}}
-	order, _, err := Rerank(context.Background(), client, "key", "mongodb/rerank-2.5", "q", cands)
+	req := Decide(Asked{Option: json.RawMessage(`"mongodb/rerank-2.5"`), HasKey: true, Query: "q", Candidates: cands}).Request
+	order, _, err := Rerank(context.Background(), client, "key", req)
 	if err != nil || order[0] != 1 || gotAuth != "Bearer key" || gotModel != "mongodb/rerank-2.5" {
 		t.Fatalf("order=%v err=%v auth=%q model=%q", order, err, gotAuth, gotModel)
-	}
-	if _, _, err := Rerank(context.Background(), client, "", "mongodb/rerank-2.5", "q", cands); err == nil {
-		t.Fatal("no key must not call the endpoint")
 	}
 
 	fail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -40,7 +38,7 @@ func TestRerankCallsEndpointAndFallsBackOnErrors(t *testing.T) {
 	defer fail.Close()
 	fc := fail.Client()
 	fc.Transport = rewriteTo(fail.URL)
-	if _, _, err := Rerank(context.Background(), fc, "key", DefaultModel, "q", cands); err == nil {
+	if _, _, err := Rerank(context.Background(), fc, "key", req); err == nil || err.Error() != "http_502" {
 		t.Fatal("a non-200 reply must be an error so the caller keeps the fused order")
 	}
 }

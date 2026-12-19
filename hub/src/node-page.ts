@@ -7,7 +7,7 @@ import { sha256Hex } from './bytes';
 import { sendsHeaders } from './caller-input';
 import { extractJsonWithOptionalLlm, resolveLlmConfig, type ResolvedLlmConfig, summarizeMarkdownWithOptionalLlm } from './llm';
 import type { NodePage } from './node-relay';
-import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
+import { D1FtsSearchIndex } from './search-index';
 import {
   type OptionalStorageBindings,
   r2DerivedKey,
@@ -15,61 +15,48 @@ import {
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
 } from './storage';
+import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
 /** The parts of a scrape or extract that the hub does itself. */
 export interface HubPart {
   collectionId?: string;
-  changes?: { tag?: string; asFormat: boolean };
+  changes?: { keepsText: boolean };
   llm?: { config: ResolvedLlmConfig; summary: boolean; json?: { prompt?: string; schema?: Record<string, unknown> } };
 }
 
-/** Content states of an answer that is not the page itself, so it is not indexed. */
-export const NOT_A_PAGE = new Set(['soft_404', 'login_wall', 'temporarily_unavailable']);
-
-function formatName(f: unknown): unknown {
-  return typeof f === 'string' ? f : (f as { type?: unknown } | null)?.type;
+/** What Go makes of a caller's request (`internal/noderequest`). */
+export interface NodeRequestPlan {
+  refusal: { status: number; body: Record<string, unknown> } | null;
+  forNode: Record<string, unknown>;
+  private: boolean;
+  site: string;
+  keepsSession: boolean;
+  needsBrowser: boolean;
+  takesCached: boolean;
 }
 
+/** Whether an answer with this content state is the page itself. A login wall, for one, is not indexed. */
+export const isPage = (state: string | undefined): boolean =>
+  !state || callCoreWasm<{ isPage: boolean }>('page_indexable', { state }).isPage;
+
 /**
- * Splits a scrape or extract into what a node answers and what the hub adds to that answer. `part` is null when the node's
- * answer is complete. A collection the caller may not write to is an error.
+ * Splits a request into what a node answers and what the hub adds to that answer. `part` is null when the node's answer is
+ * complete.
  */
 export function splitPayload(
   payload: Record<string, unknown>,
-  caller: { env: OptionalStorageBindings; userId: string; isPrivate: boolean; selfHost: string | undefined },
-): { ok: true; forNode: Record<string, unknown>; part: HubPart | null } | { ok: false; status: number; error: string } {
-  const { collectionId, llm, ...forNode } = payload;
-  const part: HubPart = {};
-  if (typeof collectionId === 'string' && collectionId.trim()) {
-    const resolved = resolveUserCollectionId(collectionId, caller.userId, caller.isPrivate ? 'private' : 'public');
-    if (!resolved.ok) return { ok: false, status: resolved.status, error: resolved.error };
-    part.collectionId = resolved.scopedId;
+  caller: { env: OptionalStorageBindings; path: string; userId: string; selfHost?: string | undefined },
+): { plan: NodeRequestPlan; part: HubPart | null } {
+  const { path, userId, selfHost } = caller;
+  const { collectionId, changes, summary, json, ...plan } = callCoreWasm<
+    NodeRequestPlan & Pick<HubPart, 'collectionId' | 'changes'> & { summary: boolean; json?: { prompt?: string; schema?: Record<string, unknown> } }
+  >('node_request', { payload, caller: { path, userId, selfHost } });
+  const part: HubPart = { ...(collectionId ? { collectionId } : {}), ...(changes ? { changes } : {}) };
+  if (summary || json) {
+    const resolved = resolveLlmConfig({ env: caller.env, requestLlm: payload.llm, ...(selfHost ? { selfHost } : {}) });
+    if (resolved.ok && resolved.config) part.llm = { config: resolved.config, summary, ...(json ? { json } : {}) };
   }
-
-  const formats = Array.isArray(payload.formats) ? payload.formats : [];
-  const tracking = formats.filter((f) => formatName(f) === 'changes' || formatName(f) === 'changeTracking');
-  if (tracking.length > 0) {
-    const tag = (tracking.find((f) => typeof f === 'object') as { tag?: unknown } | undefined)?.tag;
-    part.changes = { asFormat: tracking.some((f) => f !== 'changes'), ...(typeof tag === 'string' ? { tag } : {}) };
-    const rest = formats.filter((f) => !tracking.includes(f));
-    forNode.formats = rest.length > 0 ? rest : ['text']; // some format must be named, or the node returns Markdown
-  }
-
-  const jsonFormat = formats.find((f) => typeof f === 'object' && formatName(f) === 'json') as Record<string, unknown> | undefined;
-  const prompt = typeof jsonFormat?.prompt === 'string' ? jsonFormat.prompt.trim() : '';
-  const schema = jsonFormat?.schema && typeof jsonFormat.schema === 'object' ? (jsonFormat.schema as Record<string, unknown>) : undefined;
-  const summary = formats.includes('summary');
-  if (summary || prompt || schema) {
-    const resolved = resolveLlmConfig({ env: caller.env, requestLlm: llm, ...(caller.selfHost ? { selfHost: caller.selfHost } : {}) });
-    if (resolved.ok && resolved.config) {
-      part.llm = {
-        config: resolved.config,
-        summary,
-        ...(prompt || schema ? { json: { ...(prompt ? { prompt } : {}), ...(schema ? { schema } : {}) } } : {}),
-      };
-    }
-  }
-  return { ok: true, forNode, part: part.collectionId || part.changes || part.llm ? part : null };
+  return { plan, part: part.collectionId || part.changes || part.llm ? part : null };
 }
 
 /** Adds the hub's part to the answer of a node, in place. */
@@ -85,8 +72,7 @@ export async function addHubPart(params: {
 }): Promise<void> {
   const { part, payload, body, pages, env, isPrivate, now = Date.now() } = params;
   if (body.ok !== true) return;
-  const askedForText = Array.isArray(payload.formats) && payload.formats.includes('text');
-  if (part.changes && !askedForText) delete body.text;
+  if (part.changes && !part.changes.keepsText) delete body.text;
   const url = typeof body.url === 'string' ? body.url : String(payload.url);
   const userId = sanitizeStorageUserId(params.userId);
   const kept = payload.ephemeral !== true;
@@ -104,18 +90,10 @@ export async function addHubPart(params: {
 
   if (part.changes) {
     const comparable = kept && !sendsHeaders(payload);
-    const changes = computeMarkdownChanges(
-      comparable ? await swapLastVersion(env.ARTIFACTS, { url, userId, isPrivate, markdown: page.markdown }) : null,
-      page.markdown,
-    );
-    body.changes = changes;
-    if (part.changes.asFormat) {
-      body.changeTracking = {
-        changeStatus: changes.status,
-        ...(part.changes.tag ? { tag: part.changes.tag } : {}),
-        ...(changes.diffPreview ? { diff: { text: changes.diffPreview } } : {}),
-      };
-    }
+    const previous = comparable ? await swapLastVersion(env.ARTIFACTS, { url, userId, isPrivate, markdown: page.markdown }) : null;
+    const compared = compareVersions(part.changes, previous, page.markdown);
+    Object.assign(body, compared.fields);
+    if (compared.isCut) addWarning(body, 'Only the start of the page was compared with its previous version.');
   }
 
   if (part.llm) {
@@ -129,7 +107,7 @@ export async function addHubPart(params: {
       const heuristic = body.json && typeof body.json === 'object' && !Array.isArray(body.json) ? (body.json as Record<string, unknown>) : {};
       const out = await extractJsonWithOptionalLlm({ markdown: page.markdown, ...title, url, ...json, heuristicFallback: heuristic, llmConfig: config });
       if (out.viaLlm) {
-        body.json = encodeUrls(out.data);
+        body.json = callCoreWasm<{ value: unknown }>('encode_urls', { value: out.data }).value;
         body.jsonExtractionMode = 'llm';
         // The node's note that its own extraction missed some fields no longer applies.
         if (Array.isArray(body.warnings)) {
@@ -147,7 +125,7 @@ export async function indexPage(
   params: { collectionId: string; page: NodePage; owner: string; now: number; body?: Record<string, unknown> },
 ): Promise<void> {
   const { collectionId, page, owner, now, body } = params;
-  if (!page.markdown.trim() || NOT_A_PAGE.has(String(page.contentState))) return;
+  if (!page.markdown.trim() || !isPage(page.contentState)) return;
   const scope = owner ? `${owner}:` : '';
   try {
     await new D1FtsSearchIndex(db).replacePageChunks({
@@ -189,46 +167,28 @@ async function swapLastVersion(
   return previous;
 }
 
-/** Compares the lines of two versions of a page. */
-export function computeMarkdownChanges(prevMarkdown: string | null, nextMarkdown: string): {
-  status: 'new' | 'same' | 'changed';
-  addedCount: number;
-  removedCount: number;
-  diffPreview: string;
-} {
-  if (prevMarkdown === null) {
-    return { status: 'new', addedCount: nextMarkdown.split('\n').length, removedCount: 0, diffPreview: '' };
-  }
-  const prevClean = prevMarkdown.replace(/\r\n/g, '\n').trim();
-  const nextClean = nextMarkdown.replace(/\r\n/g, '\n').trim();
-  if (prevClean === nextClean) {
-    return { status: 'same', addedCount: 0, removedCount: 0, diffPreview: '' };
-  }
+const MAX_COMPARED_BYTES = MAX_WASM_INPUT_BYTES / 2;
 
-  const prevSet = new Set(prevClean.split('\n').map((l) => l.trim()).filter(Boolean));
-  const nextSet = new Set(nextClean.split('\n').map((l) => l.trim()).filter(Boolean));
-  const added = [...nextSet].filter((l) => !prevSet.has(l));
-  const removed = [...prevSet].filter((l) => !nextSet.has(l));
-  const previewLines = [
-    ...removed.slice(0, 15).map((l) => `- ${l}`),
-    ...added.slice(0, 15).map((l) => `+ ${l}`),
-  ];
-  return {
-    status: 'changed',
-    addedCount: added.length,
-    removedCount: removed.length,
-    diffPreview: previewLines.join('\n').slice(0, 4_000),
-  };
+/** The comparison of two versions of a page, as fields of the answer (Go `internal/pagechange`). Both go in one call. */
+function compareVersions(
+  tracking: NonNullable<HubPart['changes']>,
+  previous: string | null,
+  next: string,
+): { fields: Record<string, unknown>; isCut: boolean } {
+  const before = utf8Start(previous ?? '', MAX_COMPARED_BYTES);
+  const after = utf8Start(next, MAX_COMPARED_BYTES);
+  const both = new Uint8Array(before.bytes.byteLength + after.bytes.byteLength);
+  both.set(before.bytes);
+  both.set(after.bytes, before.bytes.byteLength);
+  const { fields } = callCoreWasmRaw<{ fields: Record<string, unknown> }>(
+    'page_changes', { tracking, hasPrevious: previous !== null, previousBytes: before.bytes.byteLength }, both,
+  );
+  return { fields, isCut: before.isCut || after.isCut };
 }
 
-/** Escapes what would end a Markdown link in the URLs of a language model's answer. */
-export function encodeUrls(value: unknown, depth = 0): unknown {
-  if (depth > 16) return value;
-  if (typeof value === 'string') {
-    const url = value.trim();
-    return /^https?:\/\/\S+$/i.test(url) ? url.replace(/[()[\]<>\\]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`) : value;
-  }
-  if (Array.isArray(value)) return value.map((v) => encodeUrls(v, depth + 1));
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, encodeUrls(v, depth + 1)]));
-  return value;
+function utf8Start(text: string, maxBytes: number): { bytes: Uint8Array; isCut: boolean } {
+  if (text.length * 3 <= maxBytes) return { bytes: new TextEncoder().encode(text), isCut: false };
+  const buffer = new Uint8Array(maxBytes);
+  const { read, written } = new TextEncoder().encodeInto(text, buffer);
+  return { bytes: buffer.subarray(0, written), isCut: read < text.length };
 }

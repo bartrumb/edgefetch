@@ -85,16 +85,19 @@ func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
 		t.Fatalf("hosts seen before the window must be left out: %+v", later)
 	}
 
-	if _, ok := s2.GetJob("crawl", "job-1", "bob", false); ok {
+	if _, ok := s2.GetJob("crawl", "job-1", "bob"); ok {
 		t.Fatal("bob must not read alice's job")
 	}
-	if j, ok := s2.GetJob("crawl", "job-1", "alice", false); !ok || j["status"] != "running" {
+	if _, ok := s2.GetJob("crawl", "job-1", "owner"); ok {
+		t.Fatal("the owner of the hub read a member's job")
+	}
+	if j, ok := s2.GetJob("crawl", "job-1", "alice"); !ok || j["status"] != "running" {
 		t.Fatalf("alice failed to read own job: ok=%v j=%v", ok, j)
 	}
-	if _, ok := s2.DeleteOrCancelJob("crawl", "job-1", "bob", false); ok {
+	if _, ok := s2.DeleteOrCancelJob("crawl", "job-1", "bob"); ok {
 		t.Fatal("bob must not cancel alice's job")
 	}
-	cancelled, ok := s2.DeleteOrCancelJob("crawl", "job-1", "alice", false)
+	cancelled, ok := s2.DeleteOrCancelJob("crawl", "job-1", "alice")
 	if !ok || cancelled["status"] != "cancelled" || cancelled["cancelled"] != true {
 		t.Fatalf("cancel failed: ok=%v data=%v", ok, cancelled)
 	}
@@ -148,8 +151,8 @@ func TestMarkdownArtifactTenantIsolationAndSlicePaging(t *testing.T) {
 		t.Fatalf("unexpected artifact metadata: id=%q total=%d cps=%v", privID, totalChars, cps)
 	}
 
-	if _, status, code := s.ReadArtifactPage("alice", false, "not-a-sha", 0, 500); status != 404 || code != "not_found" {
-		t.Fatalf("expected 404 on invalid ID, got %d %q", status, code)
+	if _, status, code := s.ReadArtifactPage("alice", false, "not-a-sha", 0, 500); status != 400 || code != "invalid_artifact_id" {
+		t.Fatalf("expected 400 on invalid ID, got %d %q", status, code)
 	}
 	if _, status, code := s.ReadArtifactPage("bob", false, privID, 0, 500); status != 404 || code != "not_found" {
 		t.Fatalf("bob must get 404 on alice private artifact, got %d %q", status, code)
@@ -328,15 +331,14 @@ func TestExecuteWebSearchRRFAndOTLPSecretStripping(t *testing.T) {
 
 	rootCtx := otel.WithTraceContext(context.Background(), otel.ExtractOrNew(nil))
 	out, err := ExecuteWebSearch(rootCtx, SearchConfig{
-		SearxngURL:           searxSrv.URL + "?api_key=searx-secret-123",
-		SerperAPIKey:         secretSerper,
-		BraveAPIKey:          secretBrave,
-		TavilyAPIKey:         secretTavily,
-		CollectionIndex:      collIdx,
-		CollectionStorageKey: "default",
-		OperatorClient:       client,
-		OtelExporter:         exp,
-	}, SearchParams{Query: secretQuery, Limit: 10, TimeRange: "week"})
+		SearxngURL:      searxSrv.URL + "?api_key=searx-secret-123",
+		SerperAPIKey:    secretSerper,
+		BraveAPIKey:     secretBrave,
+		TavilyAPIKey:    secretTavily,
+		CollectionIndex: collIdx,
+		OperatorClient:  client,
+		OtelExporter:    exp,
+	}, SearchParams{Query: secretQuery, Limit: 10, TimeRange: "week", Collections: []SearchCollection{{Key: "default", Name: "default"}}})
 	if err != nil {
 		t.Fatalf("ExecuteWebSearch: %v", err)
 	}

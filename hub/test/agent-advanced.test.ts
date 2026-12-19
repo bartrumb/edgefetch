@@ -31,7 +31,6 @@ import {
 
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../src/batch-scrape';
 import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCrawlJobStatus, previewCrawlParams } from '../src/crawl-job';
-import { computeMarkdownChanges } from '../src/node-page';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
 import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer } from '../src/otel';
@@ -706,8 +705,6 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   }
   assert.ok(buildDeterministicSummary('## Heading\nFirst sentence here. Second sentence follows. Third sentence ends.', 'Doc').includes('First sentence'));
   assert.equal(parseLooseJsonObject('prefix {"a":1,"b":"ok"} trailing')?.a, 1);
-  assert.equal(computeMarkdownChanges('line1\nline2', 'line1\nline2\nline3').status, 'changed');
-  assert.equal(computeMarkdownChanges(null, 'new').status, 'new');
 
   const sig = await signWebhookPayload('wh-sec', '1700000000.{"ok":true}');
   assert.ok(sig.startsWith('sha256=') || sig.length > 16);
@@ -1397,11 +1394,11 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
     '~~~python',
     'print("unclosed fence")',
   ].join('\n');
-  const passages = splitPassages(richMd);
+  const { passages } = splitPassages(richMd);
   assert.ok(passages.length >= 2);
   assert.ok(passages.some((c) => c.text.includes('| ColA | ColB |')));
   assert.ok(passages.some((c) => c.text.includes('```ts')));
-  assert.equal(splitPassages('   ').length, 0);
+  assert.equal(splitPassages('   ').passages.length, 0);
 
   // 2. D1FtsSearchIndex: multi-batch (>40 chunks), capacity warning callback, capacity_reached initial & mid-loop
   let warnedSize = 0;
@@ -2979,7 +2976,6 @@ test('web search: rare paths', async () => {
 });
 
 test('search index and crawl: rare paths', async () => {
-  assert.equal(computeMarkdownChanges('Line 1\r\nLine 2', 'Line 1\nLine 2').status, 'same');
   assert.equal((await deliverSignedWebhook({ webhook: { url: 'http://127.0.0.1/bad' }, event: 'crawl.started', crawlId: 'c1', data: {} })).delivered, false);
 
   // createCrawlJob error branches + executeCrawlJob cancelled before/during/after, runtimeBudgetMs exceeded, 502 wave, crawlEntireDomain:false, ignoreQueryParameters, deduplicateSimilarURLs, nextFrontier sort

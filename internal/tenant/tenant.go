@@ -3,7 +3,9 @@
 package tenant
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -85,4 +87,41 @@ func CollectionName(key, userID string) string {
 		return name
 	}
 	return key
+}
+
+// maxCollectionsPerSearch is how many collections one search reads.
+const maxCollectionsPerSearch = 5
+
+// AskedCollections returns the collections a search call names: `collectionId`, `collection` and the list
+// `collections`. Without any of them it reads the default one, and `collections: false` means none. isChosen is set when
+// the caller decided.
+func AskedCollections(payload map[string]any) (names []string, isChosen bool) {
+	list, isList := payload["collections"].([]any)
+	wanted := append([]any{payload["collectionId"], payload["collection"]}, list...)
+	isChosen = payload["collectionId"] != nil || payload["collection"] != nil || isList || payload["collections"] == false
+	if !isChosen {
+		return []string{"default"}, false
+	}
+	for _, v := range wanted {
+		name, _ := v.(string)
+		if name = strings.TrimSpace(name); name != "" && !slices.Contains(names, name) && len(names) < maxCollectionsPerSearch {
+			names = append(names, name)
+		}
+	}
+	return names, true
+}
+
+// MayReadRun reports whether caller may read a stored run. caller is nil when the request names no user: it then gets
+// only what belongs to nobody or is not private.
+func MayReadRun(runOwner, visibility string, caller *string) bool {
+	if caller != nil {
+		return cmp.Or(runOwner, Owner) == *caller
+	}
+	return visibility != "private" || runOwner == ""
+}
+
+// ReadsPrivateOnly reports whether a caller gets only artifacts stored under their own name. That holds for members, and
+// for anyone who asks for private ones. Others read their own first, and then the public ones.
+func ReadsPrivateOnly(userID, role, visibility string) bool {
+	return visibility == "private" || (userID != "" && User(userID) != Owner && role != Owner)
 }

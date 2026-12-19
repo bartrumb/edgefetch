@@ -14,6 +14,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -421,6 +422,9 @@ func (h *RouteHandler) HandleCollectionSearch(w http.ResponseWriter, r *http.Req
 }
 
 func (h *RouteHandler) ingestCollectionDoc(ctx context.Context, doc CollectionDocInput) int {
+	if !classify.IsPage(doc.ContentState) {
+		return 0
+	}
 	if h.deps.IngestCollectionPage != nil {
 		if n, err := h.deps.IngestCollectionPage(ctx, doc); err == nil {
 			return n

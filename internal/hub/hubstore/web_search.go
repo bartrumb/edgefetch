@@ -2,6 +2,7 @@ package hubstore
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,15 +34,14 @@ type SearchConfig struct {
 	TavilyAPIKey  string
 	CeramicAPIKey string
 	// Cloudflare Web Search over REST (CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_WEBSEARCH_API_TOKEN).
-	CloudflareAccountID  string
-	CloudflareAPIToken   string
-	CloudflareEngine     string
-	CloudflareGatewayID  string
-	CloudflareBYOKAlias  string
-	CollectionIndex      *CollectionIndex
-	CollectionStorageKey string
-	OperatorClient       *http.Client
-	OtelExporter         *otel.Exporter
+	CloudflareAccountID string
+	CloudflareAPIToken  string
+	CloudflareEngine    string
+	CloudflareGatewayID string
+	CloudflareBYOKAlias string
+	CollectionIndex     *CollectionIndex
+	OperatorClient      *http.Client
+	OtelExporter        *otel.Exporter
 	// DefaultMode is the strategy when a request names none: "rrf" for direct search surfaces.
 	DefaultMode string
 	// EnvDefaultMode is SEARCH_DEFAULT_MODE; BraveDisabled is SEARCH_DISABLE_BRAVE.
@@ -51,26 +51,33 @@ type SearchConfig struct {
 	// rerank failure keeps the fused order.
 	OpenRouterAPIKey string
 	RerankModel      string
-	// MonthCapUSD are operator monthly caps by provider (SEARCH_BUDGET_<PROVIDER>_USD_MONTH).
-	MonthCapUSD map[string]float64
+	// MonthCaps are the operator's SEARCH_BUDGET_<PROVIDER>_USD_MONTH settings by provider.
+	MonthCaps map[string]string
 }
 
 // SearchParams configures one search. Payload, when set, is the caller's JSON body and wins over the typed fields.
 type SearchParams struct {
-	Query      string   `json:"query"`
-	Limit      int      `json:"limit"`
-	Sources    []string `json:"sources,omitempty"`
-	Providers  []string `json:"providers,omitempty"`
-	Collection string   `json:"collection,omitempty"`
-	Category   string   `json:"category,omitempty"`
-	TimeRange  string   `json:"timeRange,omitempty"`
-	Country    string   `json:"country,omitempty"`
-	Language   string   `json:"language,omitempty"`
+	Query     string   `json:"query"`
+	Limit     int      `json:"limit"`
+	Sources   []string `json:"sources,omitempty"`
+	Providers []string `json:"providers,omitempty"`
+	Category  string   `json:"category,omitempty"`
+	TimeRange string   `json:"timeRange,omitempty"`
+	Country   string   `json:"country,omitempty"`
+	Language  string   `json:"language,omitempty"`
 	// Rerank is the per-request rerank option (false, true or a model ID; see rerank.Choose). Absent uses
 	// SearchConfig.RerankModel.
 	Rerank  json.RawMessage `json:"rerank,omitempty"`
 	Payload json.RawMessage `json:"-"`
+	// Collections are the stored collections to read, and CollectionsChosen is set when the caller named them.
+	Collections       []SearchCollection `json:"-"`
+	CollectionsChosen bool               `json:"-"`
+	// Private keeps this search out of the cache that all users share.
+	Private bool `json:"-"`
 }
+
+// SearchCollection is a stored collection, and what its user calls it.
+type SearchCollection struct{ Key, Name string }
 
 func (p SearchParams) payload() (json.RawMessage, error) {
 	if len(p.Payload) > 0 {
@@ -92,35 +99,6 @@ func (p SearchParams) payload() (json.RawMessage, error) {
 		m["rerank"] = p.Rerank
 	}
 	return json.Marshal(m)
-}
-
-// collectionsAllowed reads the providers/sources filter: no filter, or one naming collections, searches them.
-func collectionsAllowed(payload json.RawMessage) (allowed bool, explicitCollection string) {
-	var p struct {
-		Providers    []any  `json:"providers"`
-		Sources      []any  `json:"sources"`
-		Collection   string `json:"collection"`
-		CollectionID string `json:"collectionId"`
-	}
-	_ = json.Unmarshal(payload, &p)
-	list := p.Providers
-	if list == nil {
-		list = p.Sources
-	}
-	explicitCollection = strings.TrimSpace(p.Collection)
-	if explicitCollection == "" {
-		explicitCollection = strings.TrimSpace(p.CollectionID)
-	}
-	if list == nil {
-		return true, explicitCollection
-	}
-	for _, v := range list {
-		switch s, _ := v.(string); strings.ToLower(strings.TrimSpace(s)) {
-		case "collections", "collection", "local", "fts", "web", "all":
-			return true, explicitCollection
-		}
-	}
-	return false, explicitCollection
 }
 
 func (cfg SearchConfig) configured() map[string]bool {
@@ -275,20 +253,15 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	if err != nil {
 		return nil, ErrInvalidSearchQuery
 	}
-	allowColl, explicitColl := collectionsAllowed(payload)
-	if explicitColl == "" {
-		explicitColl = p.Collection
-	}
-	useColl := allowColl && cfg.CollectionIndex != nil
-	collReq := 0
-	if useColl {
-		collReq = 1
+	collections := p.Collections
+	if cfg.CollectionIndex == nil {
+		collections = nil
 	}
 	started := time.Now()
 	plan := websearch.MakePlan(websearch.PlanInput{
 		Breakers:             health.snapshot(),
 		NowMs:                started.UnixMilli(),
-		MonthCapUSD:          cfg.MonthCapUSD,
+		MonthCaps:            cfg.MonthCaps,
 		MonthSpentUSD:        health.monthSpent(started),
 		SpendKnown:           true,
 		Payload:              payload,
@@ -298,7 +271,7 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		BraveDisabled:        cfg.BraveDisabled,
 		DefaultMode:          cfg.DefaultMode,
 		AllowLiveFetch:       false,
-		CollectionsRequested: collReq,
+		CollectionsRequested: len(collections),
 		HasCollectionSearch:  cfg.CollectionIndex != nil,
 	})
 	if !plan.OK {
@@ -320,151 +293,99 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	filters := websearch.Filters{IncludeDomains: plan.EffectiveIncludeDomains, ExcludeDomains: plan.ExcludeDomains, SitePrefixes: plan.EdgeMap.SitePrefixes}
 
 	var collectionLists []websearch.List
-	if useColl {
-		storageKey := strings.TrimSpace(cfg.CollectionStorageKey)
-		if storageKey == "" {
-			storageKey = strings.TrimSpace(explicitColl)
-		}
-		if storageKey == "" {
-			storageKey = "default"
-		}
-		q := plan.EdgeMap.FilterTerms
-		if q == "" {
-			q = plan.Query
-		}
+	var usedCollections []string
+	for _, c := range collections {
 		var hits []websearch.CollectionHit
-		for _, h := range cfg.CollectionIndex.Search(storageKey, q, plan.MaxResults*3, "") {
+		for _, h := range cfg.CollectionIndex.Search(c.Key, cmp.Or(plan.EdgeMap.FilterTerms, plan.Query), plan.MaxResults*3, "") {
 			hits = append(hits, websearch.CollectionHit{URL: h.URL, Title: h.Title, Snippet: h.Snippet})
 		}
-		if items := websearch.ShapeCollectionHits(hits, filters); len(items) > 0 || explicitColl != "" {
-			collectionLists = append(collectionLists, websearch.List{Provider: "collections", Items: items})
+		items := websearch.ShapeCollectionHits(hits, filters)
+		if len(items) > 0 {
+			usedCollections = append(usedCollections, "collection:"+c.Name)
+		}
+		if len(items) > 0 || p.CollectionsChosen {
+			collectionLists = append(collectionLists, websearch.List{Provider: "collection:" + c.Name, Items: items})
 		}
 	}
 
-	var (
-		mu      sync.Mutex
-		results = map[string][]websearch.Hit{}
-		calls   = append([]websearch.CallRecord(nil), plan.Skipped...)
-	)
 	maxAge := time.Duration(plan.CacheMaxAgeMs) * time.Millisecond
-	useCache := maxAge > 0
-	cacheHits, cacheMisses := 0, 0
-	runPhase := func(ids []string) {
-		var wg sync.WaitGroup
-		for _, id := range ids {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				key := plan.CacheKeys[id]
-				if useCache && key != "" {
-					if hits, ok := cacheGet(key, maxAge, time.Now()); ok {
-						mu.Lock()
-						defer mu.Unlock()
-						cacheHits++
-						calls = append(calls, websearch.CallRecord{Provider: id, Hits: len(hits), Cached: true})
-						results[id] = hits
-						return
-					}
-				}
-				callStart := time.Now()
-				hits, err := callProvider(ctx, cfg, client, id, plan.Inputs[id])
-				rec := websearch.CallRecord{Provider: id, Ms: time.Since(callStart).Milliseconds(), Hits: len(hits), CostUSD: websearch.CostOf(id)}
-				if err != nil {
-					rec.Code = websearch.ErrorCode(err.Error())
-				}
-				rec.Breaker = health.record(rec, time.Now())
-				if err == nil && useCache && key != "" {
-					cachePut(key, hits, time.Duration(plan.CacheTTLMs)*time.Millisecond, time.Now())
-				}
-				mu.Lock()
-				defer mu.Unlock()
-				if useCache {
-					cacheMisses++
-				}
-				calls = append(calls, rec)
-				if err == nil {
-					results[id] = hits
-				}
-			}()
-		}
-		wg.Wait()
-	}
-	var called []string
-	externalLists := func() []websearch.List {
-		var ls []websearch.List
-		for _, id := range called {
-			if hits, ok := results[id]; ok {
-				items := make([]websearch.Item, len(hits))
-				for i, h := range hits {
-					items[i] = websearch.Item{URL: h.URL, FetchURL: h.FetchURL, Title: h.Title, Snippet: h.Snippet}
-				}
-				ls = append(ls, websearch.List{Provider: id, Items: items})
+	useCache := maxAge > 0 && !p.Private
+	calls := slices.Clone(plan.Skipped)
+	ask := func(id string) (websearch.Answer, websearch.CallRecord) {
+		key := plan.CacheKeys[id]
+		if useCache && key != "" {
+			if hits, ok := cacheGet(key, maxAge, time.Now()); ok {
+				return websearch.Answer{Provider: id, Items: itemsOf(hits), Cached: true}, websearch.CallRecord{Provider: id, Hits: len(hits), Cached: true}
 			}
 		}
-		return ls
+		callStart := time.Now()
+		hits, err := callProvider(ctx, cfg, client, id, plan.Inputs[id])
+		rec := websearch.CallRecord{Provider: id, Ms: time.Since(callStart).Milliseconds(), Hits: len(hits), CostUSD: websearch.CostOf(id)}
+		if err != nil {
+			rec.Code = websearch.ErrorCode(err.Error())
+		}
+		rec.Breaker = health.record(rec, time.Now())
+		if err == nil && useCache && key != "" {
+			cachePut(key, hits, time.Duration(plan.CacheTTLMs)*time.Millisecond, time.Now())
+		}
+		return websearch.Answer{Provider: id, Items: itemsOf(hits), Failed: err != nil}, rec
 	}
-	thin := func() bool { return websearch.CountMatching(externalLists(), filters) < plan.MinSatisfiedHits }
-	ceramicFailed := func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		_, ok := results["ceramic"]
-		return slices.Contains(called, "ceramic") && !ok
-	}
-	for _, phase := range plan.Phases {
-		if plan.Mode == "waterfall" && len(called) > 0 && !thin() {
+	var answers []websearch.Answer
+	for step := 0; ctx.Err() == nil; {
+		var ids []string
+		if ids, step = plan.Next(step, answers, filters); len(ids) == 0 {
 			break
 		}
-		if ctx.Err() != nil {
-			break
+		found, records := make([]websearch.Answer, len(ids)), make([]websearch.CallRecord, len(ids))
+		var wg sync.WaitGroup
+		for i, id := range ids {
+			wg.Go(func() { found[i], records[i] = ask(id) })
 		}
-		ids := slices.DeleteFunc(slices.Clone(phase), func(id string) bool {
-			return id == "cloudflare" && plan.SkipCloudflareUnlessCeramicFailed && !ceramicFailed()
-		})
-		called = append(called, ids...)
-		runPhase(ids)
+		wg.Wait()
+		answers, calls = append(answers, found...), append(calls, records...)
 	}
-	if len(plan.Fallback) > 0 && thin() && ctx.Err() == nil {
-		called = append(called, plan.Fallback...)
-		runPhase(plan.Fallback)
+	sources := websearch.SourcesOf(websearch.SourcesInput{
+		Plan: plan, Filters: filters, Answers: answers, Collections: usedCollections, Caching: useCache && plan.HasExternal, CacheName: "cache:memory",
+	})
+	var lists []websearch.List
+	for _, a := range answers {
+		if !a.Failed {
+			lists = append(lists, websearch.List{Provider: a.Provider, Items: a.Items})
+		}
 	}
 
-	lists := append(externalLists(), collectionLists...)
+	lists = append(lists, collectionLists...)
 	pool := websearch.Fuse(websearch.FuseInput{Lists: lists, Filters: filters, Query: plan.Query, WikipediaResolver: plan.Wikipedia.Resolver, MaxResults: plan.MaxResults})
 
 	var spentUSD float64
 	for _, c := range calls {
 		spentUSD += c.CostUSD
 	}
-	const estimatedRerankCostUSD = 0.0005
-
-	var rerankInfo map[string]any
-	var order []int
-	var blended []float64
 	var rawRerank struct {
 		Rerank json.RawMessage `json:"rerank"`
 	}
 	_ = json.Unmarshal(payload, &rawRerank)
-	choice := rerank.Choose(rawRerank.Rerank, cfg.RerankModel)
-	budgetBlocksRerank := plan.BudgetUSD > 0 && spentUSD+estimatedRerankCostUSD > plan.BudgetUSD+1e-12
-	if choice.Model != "" && budgetBlocksRerank {
-		if choice.Explicit {
-			rerankInfo = map[string]any{"model": choice.Model, "applied": false, "candidates": 0, "latencyMs": 0, "fallback": "budget_exhausted"}
-		}
-	} else if choice.Model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) == "" && choice.Explicit {
-		rerankInfo = map[string]any{"model": choice.Model, "applied": false, "candidates": 0, "latencyMs": 0, "fallback": "OPENROUTER_API_KEY is not set"}
-	} else if choice.Model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) != "" && len(pool) >= 2 {
-		n := rerank.Head(len(pool))
-		cands := make([]rerank.Candidate, n)
-		for i := range n {
-			cands[i] = rerank.Candidate{Title: pool[i].Title, URL: pool[i].URL, Snippet: pool[i].Content}
-		}
-		started := time.Now()
-		o, b, rErr := rerank.Rerank(ctx, client, cfg.OpenRouterAPIKey, choice.Model, plan.Query, cands)
-		rerankInfo = map[string]any{"model": choice.Model, "applied": rErr == nil, "candidates": n, "latencyMs": time.Since(started).Milliseconds()}
+	cands := make([]rerank.Candidate, len(pool))
+	for i, e := range pool {
+		cands[i] = rerank.Candidate{Title: e.Title, URL: e.URL, Snippet: e.Content}
+	}
+	decision := rerank.Decide(rerank.Asked{
+		Option: rawRerank.Rerank, OperatorDefault: cfg.RerankModel, HasKey: strings.TrimSpace(cfg.OpenRouterAPIKey) != "",
+		SpentUSD: spentUSD, BudgetUSD: plan.BudgetUSD, Query: plan.Query, Candidates: cands,
+	})
+	if decision.Unhonored {
+		plan.Unhonored = append(plan.Unhonored, "rerank")
+	}
+	rerankInfo := decision.Info
+	var order []int
+	var blended []float64
+	if req := decision.Request; req != nil {
+		rerankStart := time.Now()
+		var rErr error
+		order, blended, rErr = rerank.Rerank(ctx, client, cfg.OpenRouterAPIKey, req)
+		rerankInfo = &rerank.Info{Model: req.Model, Applied: rErr == nil, Candidates: req.N, LatencyMs: time.Since(rerankStart).Milliseconds()}
 		if rErr != nil {
-			rerankInfo["fallback"] = rErr.Error()
-		} else {
-			order, blended = o, b
+			rerankInfo.Fallback = rErr.Error()
 		}
 	}
 	final := websearch.Finalize(pool, plan.MaxResults, order, blended, websearch.FinalizeOptions{Diversity: plan.Diversity, Detail: plan.Detail})
@@ -488,7 +409,7 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		out[i] = m
 	}
 	resp := map[string]any{
-		"ok": true, "query": plan.Query, "providersUsed": providersUsed, "via": strings.Join(providersUsed, "+"),
+		"ok": true, "query": plan.Query, "providersUsed": providersUsed, "via": cmp.Or(strings.Join(sources.Via, "+"), strings.Join(providersUsed, "+"), "search"), "cached": sources.Cached,
 		"total": len(out), "results": out, "web": out,
 	}
 	if len(plan.Unhonored) > 0 {
@@ -496,8 +417,8 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	}
 	var providerErrors []map[string]string
 	for _, c := range calls {
-		if c.Code != "" {
-			providerErrors = append(providerErrors, map[string]string{"provider": c.Provider, "code": c.Code})
+		if c.Code != "" && !c.Skipped {
+			providerErrors = append(providerErrors, map[string]string{"provider": c.Provider, "error": c.Code, "code": c.Code})
 		}
 	}
 	if len(providerErrors) > 0 {
@@ -506,24 +427,21 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	if rerankInfo != nil {
 		resp["rerank"] = rerankInfo
 	}
-	cacheOutcome := "bypass"
-	switch {
-	case useCache && cacheHits > 0 && cacheMisses == 0:
-		cacheOutcome = "hit"
-	case useCache && cacheHits > 0:
-		cacheOutcome = "partial"
-	case useCache:
-		cacheOutcome = "miss"
-	}
 	resp["class"] = plan.Class
-	sum := websearch.SummaryInput{Mode: plan.Mode, Class: plan.Class, Cache: cacheOutcome, Calls: calls, TotalMs: time.Since(started).Milliseconds(), ResultCount: len(out)}
+	sum := websearch.SummaryInput{Mode: plan.Mode, Class: plan.Class, Cache: sources.Cache, Calls: calls, TotalMs: time.Since(started).Milliseconds(), ResultCount: len(out)}
 	if rerankInfo != nil {
-		sum.RerankModel, _ = rerankInfo["model"].(string)
-		sum.RerankMs, _ = rerankInfo["latencyMs"].(int64)
-		sum.RerankApplied, _ = rerankInfo["applied"].(bool)
+		sum.RerankModel, sum.RerankMs, sum.RerankApplied = rerankInfo.Model, rerankInfo.LatencyMs, rerankInfo.Applied
 	}
 	summary := websearch.Summarize(sum)
 	resp["trace"] = summary.Trace
 	resp["costUsd"] = summary.CostUSD
 	return resp, nil
+}
+
+func itemsOf(hits []websearch.Hit) []websearch.Item {
+	items := make([]websearch.Item, len(hits))
+	for i, h := range hits {
+		items[i] = websearch.Item{URL: h.URL, FetchURL: h.FetchURL, Title: h.Title, Snippet: h.Snippet}
+	}
+	return items
 }

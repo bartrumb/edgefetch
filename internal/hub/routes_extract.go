@@ -134,7 +134,7 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 			h.ingestCollectionDoc(ctx, CollectionDocInput{
 				CollectionID: colID, OwnerID: ownerID, Visibility: firstNonEmpty(strField(payload["visibility"]), "public"),
 				DocumentID: "extract:" + sha256HexStr(ownerID + ":" + rawU)[:24], PageID: sha256HexStr(ownerID + ":" + rawU)[:24],
-				URL: rawU, Title: firstNonEmpty(scrapeTitle(page.out), rawU), Description: strField(scMeta["description"]), Markdown: md, FetchedAtMs: time.Now().UnixMilli(),
+				URL: rawU, Title: firstNonEmpty(scrapeTitle(page.out), rawU), Description: strField(scMeta["description"]), Markdown: md, ContentState: strField(page.out["contentState"]), FetchedAtMs: time.Now().UnixMilli(),
 			})
 		}
 		item := extractedPage(rawU, page)

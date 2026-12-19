@@ -1,7 +1,6 @@
 /** `read_artifact`, `search_artifact` and `GET /v1/artifacts/<id>`: stored bodies and Markdown, one page or match at a time. */
 import {
   type ArtifactSetLookup,
-  artifactSetSha,
   MAX_ARTIFACT_SET_BYTES,
   readArtifactSetText,
   scanArtifactSet,
@@ -23,9 +22,6 @@ import {
 } from './storage';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-const DEFAULT_PAGE_LIMIT = 65_536;
-const MAX_PAGE_LIMIT = 1 << 20;
-
 interface ArtifactLookup {
   bucket: R2Bucket;
   metaDb?: D1Database;
@@ -38,12 +34,6 @@ interface ArtifactLookup {
 
 type ReadFailure = { ok: false; status: number; via?: 'hub'; error: string; message?: string };
 
-const INVALID_ID: ReadFailure = {
-  ok: false,
-  status: 400,
-  error: 'invalid_artifact_id',
-  message: 'artifactId must be a 64-character lowercase hex SHA-256 (or md:<sha256> for derived Markdown, set:<sha256> for a large download).',
-};
 const NOT_FOUND: ReadFailure = {
   ok: false,
   status: 404,
@@ -84,17 +74,29 @@ interface Access {
 function accessOf(params: Pick<ArtifactLookup, 'userId' | 'visibility'>): Access {
   const auth = getActiveCallerAuthContext();
   const userId = params.userId ?? auth?.userId;
-  const isMember = Boolean(userId && sanitizeStorageUserId(userId) !== 'owner' && auth?.role !== 'owner');
-  return { ...(userId ? { userId } : {}), privateOnly: params.visibility === 'private' || isMember };
+  const { privateOnly } = callCoreWasm<{ privateOnly: boolean }>('artifact_access', { userId, role: auth?.role, visibility: params.visibility });
+  return { ...(userId ? { userId } : {}), privateOnly };
 }
 
-/** The lookup for a `set:` ID, null for any other ID. */
-function setLookupOf(params: ArtifactLookup): ArtifactSetLookup | ReadFailure | null {
-  const sha = artifactSetSha(params.blobSha256.trim().toLowerCase());
-  if (sha === null) return null;
-  if (!sha) return INVALID_ID;
-  return { bucket: params.bucket, sha, ...(params.retention ? { retention: params.retention } : {}), ...accessOf(params) };
+interface ArtifactRequest {
+  kind: 'body' | 'markdown' | 'set';
+  sha: string;
+  offset: number;
+  limit: number;
 }
+
+/** What an ID names, and the page asked for (`internal/artifactpage`). */
+function readRequest(id: string, page: { offset?: number | undefined; limit?: number | undefined } = {}): ArtifactRequest | ReadFailure {
+  const out = callCoreWasm<ArtifactRequest & { refusal?: Omit<ReadFailure, 'ok'> }>('artifact_request', { id, ...page });
+  return out.refusal ? { ok: false, ...out.refusal } : out;
+}
+
+const setLookupOf = (params: ArtifactLookup, sha: string): ArtifactSetLookup => ({
+  bucket: params.bucket,
+  sha,
+  ...(params.retention ? { retention: params.retention } : {}),
+  ...accessOf(params),
+});
 
 /** Markdown the hub stored under the hash of its content, or of the page it was made from. */
 async function findMarkdown(
@@ -139,12 +141,10 @@ async function recordedArtifact(metaDb: D1Database, sha: string): Promise<{ cont
 }
 
 /** Resolves an ordinary artifact ID to its text for one caller. */
-async function loadDocument(params: ArtifactLookup): Promise<{ ok: true; doc: ArtifactDocument } | ReadFailure> {
+async function loadDocument(params: ArtifactLookup, { kind, sha }: ArtifactRequest): Promise<{ ok: true; doc: ArtifactDocument } | ReadFailure> {
   const { bucket, metaDb } = params;
-  const id = params.blobSha256.trim().toLowerCase();
-  const isMarkdownId = id.startsWith('md:');
-  const sha = isMarkdownId ? id.slice(3) : id;
-  if (!isValidSha256Hex(sha)) return INVALID_ID;
+  const isMarkdownId = kind === 'markdown';
+  const id = isMarkdownId ? `md:${sha}` : sha;
   const access = accessOf(params);
   const wantsMarkdown = isMarkdownId || params.format === 'markdown';
 
@@ -197,37 +197,32 @@ interface ArtifactPage {
 export async function readArtifactPage(
   params: ArtifactLookup & { offset?: number; limit?: number },
 ): Promise<{ ok: true; page: ArtifactPage } | ReadFailure> {
-  const whole = (n: number | undefined, fallback: number): number => (typeof n === 'number' && Number.isFinite(n) ? Math.floor(n) : fallback);
-  const offset = Math.max(0, whole(params.offset, 0));
-  const limit = Math.min(MAX_PAGE_LIMIT, Math.max(1, whole(params.limit, DEFAULT_PAGE_LIMIT)));
-
-  const setLookup = setLookupOf(params);
-  if (setLookup) {
-    if ('ok' in setLookup) return setLookup;
-    const set = await readArtifactSetText({ ...setLookup, offset: Math.min(offset, MAX_ARTIFACT_SET_BYTES), limit });
+  const asked = readRequest(params.blobSha256, { offset: params.offset, limit: params.limit });
+  if ('ok' in asked) return asked;
+  const { offset, limit } = asked;
+  if (asked.kind === 'set') {
+    const set = await readArtifactSetText({ ...setLookupOf(params, asked.sha), offset: Math.min(offset, MAX_ARTIFACT_SET_BYTES), limit });
     if (!set.ok) return set;
     const { base, text, totalChars, totalBytes, contentSha256, retention } = set;
     const { start, end, ...place } = pageBounds(text, base, totalChars, offset, limit);
     const content = text.slice(start - base, end - base);
     const kind = { format: 'raw', bodyEncoding: 'utf-8' } as const;
-    return { ok: true, page: { blobSha256: `set:${setLookup.sha}`, contentSha256, retention, ...kind, totalChars, totalBytes, ...place, content } };
+    return { ok: true, page: { blobSha256: `set:${asked.sha}`, contentSha256, retention, ...kind, totalChars, totalBytes, ...place, content } };
   }
 
-  const found = await loadDocument(params);
+  const found = await loadDocument(params, asked);
   if (!found.ok) return found;
   const { text, checkpoints: _, ...about } = found.doc;
   const { start, end, ...place } = pageBounds(text, 0, text.length, offset, limit);
   return { ok: true, page: { ...about, totalChars: text.length, ...place, content: sliceOf(found.doc, start, end) } };
 }
 
-/** Page limits that never split a surrogate pair. `text` holds the document from `base` on, at least up to the page. */
-function pageBounds(text: string, base: number, totalChars: number, offset: number, limit: number) {
-  let start = Math.min(totalChars, offset);
-  if (start < totalChars && isLowSurrogateAt(text, start - base)) start--;
-  let end = Math.min(totalChars, start + limit);
-  if (end < totalChars && isLowSurrogateAt(text, end - base)) end += end - 1 > start ? -1 : 1;
-  const hasMore = end < totalChars;
-  return { start, end, offset: start, limit, nextOffset: hasMore ? end : null, hasMore };
+/** The page's place in the document, never inside a surrogate pair. `text` holds the document from `base` on, at least up to the page. */
+function pageBounds(text: string, base: number, total: number, offset: number, limit: number) {
+  // A page starts at `offset` or one before it.
+  const splits = [offset, offset + limit - 1, offset + limit].filter((i) => isLowSurrogateAt(text, i - base));
+  const { start, end, next } = callCoreWasm<{ start: number; end: number; next: number | null }>('artifact_page', { total, offset, limit, splits });
+  return { start, end, offset: start, limit, nextOffset: next, hasMore: next !== null };
 }
 
 /** Whether a cut before `index` would separate the halves of one character. */
@@ -245,19 +240,20 @@ export async function searchArtifact(
   params: ArtifactLookup & { args: Record<string, unknown>; forAgent?: boolean },
 ): Promise<{ ok: true; result: Record<string, unknown> } | ReadFailure> {
   const { args, forAgent = false, ...lookup } = params;
+  const asked = readRequest(params.blobSha256);
   const id = params.blobSha256.trim().toLowerCase();
-  const setLookup = setLookupOf(lookup);
+  const isSet = id.startsWith('set:');
   // A set has one form, so its cursors work whatever `format` says.
-  const scope = setLookup ? id : `${id}|${params.format ?? ''}`;
+  const scope = isSet ? id : `${id}|${params.format ?? ''}`;
   const start = callCoreWasm<{ ok: true; state: unknown } | ReadFailure>('artifact_search_start', { args, scope });
   if (!start.ok) return start;
-  if (setLookup) {
-    if ('ok' in setLookup) return setLookup;
-    const scan = await scanArtifactSet({ ...setLookup, args, scope });
+  if ('ok' in asked) return asked;
+  if (isSet) {
+    const scan = await scanArtifactSet({ ...setLookupOf(lookup, asked.sha), args, scope });
     if (!scan.ok) return scan;
     return finishSearch({ state: scan.state, artifactId: id, format: 'raw', totalChars: scan.totalChars, agent: forAgent });
   }
-  const found = await loadDocument(lookup);
+  const found = await loadDocument(lookup, asked);
   if (!found.ok) return found;
   const { doc } = found;
   if (doc.bodyEncoding === 'base64') {

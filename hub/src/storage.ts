@@ -37,8 +37,6 @@ export interface OptionalStorageBindings extends LlmEnvBindings {
 // other Markdown.
 export const SCRAPE_PIPELINE_VERSION = 51;
 /** How long the bucket's lifecycle rules keep what is under `tmp/` and `raw/`. */
-export const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000;
-export const STORED_RETENTION_MS = 30 * 24 * 60 * 60_000;
 export const MAX_ARTIFACT_CONTENT_BYTES = 16 << 20;
 
 export function isValidSha256Hex(raw: unknown): raw is string {

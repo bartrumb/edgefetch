@@ -3,8 +3,6 @@ import {
   type ArtifactSetPartKind,
   type ArtifactSetSummary,
   checkArtifactSetIndex,
-  MAX_ARTIFACT_SET_BLOCK_BYTES,
-  MAX_ARTIFACT_SET_INDEX_BYTES,
   r2SetPartKey,
 } from './artifact-set';
 import { rememberDecodedArtifact, resetDecodedArtifactsForTests } from './artifact-hydrate';
@@ -12,18 +10,10 @@ import { gunzip, readCapped, sha256Hex, TooLarge } from './bytes';
 import { SizeCappedCache } from './size-capped-cache';
 import {
   type ArtifactRetention,
-  isValidRetention,
   isValidSha256Hex,
-  MAX_ARTIFACT_CONTENT_BYTES,
   r2ArtifactKey,
-  STORED_RETENTION_MS,
-  TRANSIENT_RETENTION_MS,
 } from './storage';
-
-const MAX_STORED_BYTES = 18 << 20;
-const UPLOAD_ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
-/** How recently a set part must have been written for an upload of the same object to skip the write. */
-const SET_PART_REWRITE_MS = 10 * 60_000;
+import { callCoreWasm } from './wasm-bridge';
 
 /** When each object was last stored. */
 const recentUploads = new SizeCappedCache<number>(1_024);
@@ -62,43 +52,23 @@ type AuthorizeArtifactUpload = (
 type Refusal = { ok: false; status: number; error: string };
 const refused = (status: number, error: string): Refusal => ({ ok: false, status, error });
 
-/** What the node says it uploads. */
-interface UploadClaim {
-  ok: true;
+/** What the node says it uploads, as Go read it (`internal/uploadclaim`). */
+interface UploadClaim extends UploadJob {
   contentSha256: string;
   storedBytes: number;
   contentBytes: number;
   setPart?: ArtifactSetPartKind;
-  job: UploadJob;
+  /** How old a stored copy of the same bytes may be, before they are written again. */
+  rewriteAfterMs: Record<ArtifactRetention, number>;
 }
 
-function readClaim(headers: Headers): UploadClaim | Refusal {
-  const header = (name: string): string => (headers.get(name) ?? '').trim();
-  // The stored bytes are gzip themselves, not the encoding of this request.
-  if (header('content-encoding')) return refused(400, 'unexpected_content_encoding');
-  const contentSha256 = header('x-content-sha256');
-  if (!isValidSha256Hex(contentSha256)) return refused(400, 'invalid_content_sha256');
+const CLAIM_HEADERS = [
+  'content-encoding', 'content-length', 'x-content-sha256', 'x-content-bytes', 'x-artifact-retention', 'x-artifact-kind',
+  'x-job-id', 'x-job-nonce', 'x-request-id',
+];
 
-  if (!/^\d+$/.test(header('content-length'))) return refused(411, 'missing_content_length');
-  const storedBytes = Number(header('content-length'));
-  if (storedBytes > MAX_STORED_BYTES) return refused(413, 'invalid_stored_bytes');
-  if (storedBytes === 0) return refused(400, 'invalid_stored_bytes');
-  if (!/^\d+$/.test(header('x-content-bytes'))) return refused(400, 'invalid_content_bytes');
-  const contentBytes = Number(header('x-content-bytes'));
-  if (contentBytes > MAX_ARTIFACT_CONTENT_BYTES) return refused(413, 'content_bytes_exceeds_limit');
-
-  const retention = header('x-artifact-retention');
-  if (!isValidRetention(retention)) return refused(400, 'invalid_retention');
-  const kind = header('x-artifact-kind');
-  if (kind && kind !== 'set-block' && kind !== 'set-index') return refused(400, 'invalid_artifact_kind');
-  const setPart = kind ? (kind as ArtifactSetPartKind) : undefined;
-  if (setPart && contentBytes > (setPart === 'set-index' ? MAX_ARTIFACT_SET_INDEX_BYTES : MAX_ARTIFACT_SET_BLOCK_BYTES)) {
-    return refused(413, 'content_bytes_exceeds_limit');
-  }
-
-  const job: UploadJob = { jobId: header('x-job-id'), jobNonce: header('x-job-nonce'), requestId: header('x-request-id'), retention };
-  if (![job.jobId, job.jobNonce, job.requestId].every((id) => UPLOAD_ID_RE.test(id))) return refused(400, 'bad_job_or_request_headers');
-  return { ok: true, contentSha256, storedBytes, contentBytes, ...(setPart ? { setPart } : {}), job };
+function readClaim(headers: Headers): { claim: UploadClaim; refusal: Omit<Refusal, 'ok'> | null } {
+  return callCoreWasm('upload_claim', { headers: Object.fromEntries(CLAIM_HEADERS.map((name) => [name, headers.get(name) ?? ''])) });
 }
 
 /** Reads the body into one buffer of the size the node declared. */
@@ -138,14 +108,6 @@ async function verify(gzip: Uint8Array, blobSha256: string, claim: UploadClaim):
   return { ok: true, content };
 }
 
-/**
- * Objects expire a fixed time after their upload, so one that is past half its lifetime is written again when a node
- * brings the same bytes.
- */
-function isAging(uploadedAtMs: number, retention: ArtifactRetention, now: number): boolean {
-  return now - uploadedAtMs >= (retention === 'stored' ? STORED_RETENTION_MS : TRANSIENT_RETENTION_MS) / 2;
-}
-
 /** `head` for an object that may well be missing. A failed `head` is an error in the Worker's traces, a `list` is not. */
 async function headQuietly(bucket: R2Bucket, key: string): Promise<R2Object | null> {
   const listed = typeof bucket.list === 'function' ? await bucket.list({ prefix: key, limit: 4 }).catch(() => null) : null;
@@ -175,18 +137,19 @@ async function findCopy(
   bucket: R2Bucket,
   row: ArtifactRow | undefined,
   blobSha256: string,
-  retention: ArtifactRetention,
+  { retention, rewriteAfterMs }: UploadClaim,
   now: number,
 ): Promise<{ fresh?: StoredCopy; overwrite: boolean }> {
   if (row === null) return { overwrite: true }; // never seen, so there is nothing to look up
+  const isAging = (atMs: number, kept: ArtifactRetention) => now - atMs >= rewriteAfterMs[kept];
   // A stored copy outlives a transient one, so it serves both.
   const rowRetention = row?.retention === 'stored' ? 'stored' : retention;
   const rowServes = row?.retention === retention || rowRetention !== retention;
-  const seenLately = rowServes && row?.last_seen_at && !isAging(row.last_seen_at, rowRetention, now);
+  const seenLately = rowServes && row?.last_seen_at && !isAging(row.last_seen_at, rowRetention);
   const copyRetention = seenLately ? rowRetention : retention;
   const key = r2ArtifactKey(copyRetention, blobSha256);
   const uploadedAt = (await headQuietly(bucket, key))?.uploaded.getTime();
-  if (uploadedAt !== undefined && !isAging(uploadedAt, copyRetention, now)) {
+  if (uploadedAt !== undefined && !isAging(uploadedAt, copyRetention)) {
     return { fresh: { key, retention: copyRetention, uploadedAt }, overwrite: false };
   }
   return { overwrite: uploadedAt !== undefined && copyRetention === retention };
@@ -228,11 +191,11 @@ export async function handleAgentArtifactUpload(params: {
 
   if (!bucket) return refuse(refused(503, 'artifacts_not_configured'));
   if (!isValidSha256Hex(blobSha256)) return refuse(refused(400, 'invalid_blob_sha256'));
-  const claim = readClaim(request.headers);
-  if (!claim.ok) return refuse(claim);
+  const { claim, refusal } = readClaim(request.headers);
+  if (refusal) return refuse({ ok: false, ...refusal });
   if (!request.body) return refuse(refused(400, 'empty_body'));
-  const { job, setPart, contentSha256, contentBytes, storedBytes } = claim;
-  const { retention } = job;
+  const { setPart, contentSha256, contentBytes, storedBytes, retention, jobId, jobNonce, requestId } = claim;
+  const job: UploadJob = { jobId, jobNonce, requestId, retention };
 
   // The job is checked before the body is read, so that an upload without one costs nothing.
   const allowed = await authorizeJobUpload({ ...job, siteId, storedBytes, contentBytes, ...(setPart ? { setPart } : {}) });
@@ -271,10 +234,10 @@ export async function handleAgentArtifactUpload(params: {
   };
 
   const uploadedAt = recentUploads.get(key);
-  if (uploadedAt !== undefined && !isAging(uploadedAt, retention, now)) return stored({ key, retention, uploadedAt }, 'cache');
+  if (uploadedAt !== undefined && now - uploadedAt < claim.rewriteAfterMs[retention]) return stored({ key, retention, uploadedAt }, 'cache');
   const row = await rowLookup;
   if (metaDb) times.done('meta');
-  const copy = await findCopy(bucket, row, blobSha256, retention, now);
+  const copy = await findCopy(bucket, row, blobSha256, claim, now);
   if (copy.fresh) return stored(copy.fresh, 'r2head');
 
   try {
@@ -312,7 +275,7 @@ async function storeSetPart(p: {
   now: number;
 }): Promise<Response> {
   const { bucket, kind, blobSha256, content, now } = p;
-  const { contentSha256, job: { retention } } = p.claim;
+  const { contentSha256, retention, rewriteAfterMs } = p.claim;
   let part: ArtifactSetPartAuthorization = { setContent: `${contentSha256}:${content.byteLength}` };
   if (kind === 'set-index') {
     const index = checkArtifactSetIndex(new TextDecoder().decode(content), blobSha256, retention);
@@ -327,7 +290,7 @@ async function storeSetPart(p: {
   // Its own entry: for an ordinary artifact the time is when it was last seen, not when it was last written.
   const writtenKey = `set-part:${key}`;
   const writtenAt = recentUploads.get(writtenKey);
-  if (writtenAt !== undefined && now - writtenAt < SET_PART_REWRITE_MS) {
+  if (writtenAt !== undefined && now - writtenAt < rewriteAfterMs[retention]) {
     return Response.json({ ok: true, stored: false, deduplicated: true });
   }
   try {

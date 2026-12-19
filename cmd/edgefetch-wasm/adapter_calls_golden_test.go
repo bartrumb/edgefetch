@@ -13,8 +13,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// testdata/adapter_calls holds questions about adapters and their answers: which API stands behind a URL, the rules for a
-// site, which redirects of an API are trusted, and the text made from a reply or a page. The inputs are the odd cases
+// testdata/adapter_calls holds questions about adapters and their answers: which API stands behind a URL,
+// which redirects of an API are trusted, and the text made from a reply or a page. The inputs are the odd cases
 // that adapter fixtures do not have: URLs an adapter must leave alone, cut or hostile pages, and several extractors
 // that claim one page. After an intended change, rewrite the answers and read the diff:
 //

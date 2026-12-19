@@ -12,7 +12,7 @@ import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import type { AskNode } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { detectPromptInjection } from './markdown-checks';
-import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
+import { D1FtsSearchIndex } from './search-index';
 import {
   breakerStates,
   callSearchProvider,
@@ -31,9 +31,6 @@ import { callCoreWasm } from './wasm-bridge';
 import { parseWikipediaArticleUrl } from './wikipedia';
 
 export type { SearchBindings } from './search-providers';
-
-/** Wall-clock cap for the rerank call (matches Go rerank.Timeout); past it search keeps the fused order. */
-const SEARCH_RERANK_TIMEOUT_MS = 2_500;
 
 /** How long a site map may still take once the search providers have found enough. */
 const SITE_MAP_GRACE_MS = 2_500;
@@ -94,6 +91,7 @@ export interface SearchRequestPayload {
   includeAnswer?: unknown;
   collections?: unknown;
   collectionId?: unknown;
+  collection?: unknown;
   target?: unknown;
   site?: unknown;
 }
@@ -194,9 +192,7 @@ interface SearchCall {
 
 /** The stored collections one search reads. */
 interface Collections {
-  ids: string[];
-  /** The caller's own name for each ID. */
-  names: Map<string, string>;
+  collections: Array<{ key: string; name: string }>;
   /** The caller chose them, so a collection without hits is named too. */
   areChosen: boolean;
 }
@@ -229,14 +225,15 @@ interface Gathered {
   lists: SearchList[];
   via: string[];
   cache: string;
+  cached: boolean;
 }
 
 const markOf = (isPrivate: boolean) => (isPrivate ? { visibility: 'private' as const } : {});
 const isOver = (run: SearchRun) => run.deadline > 0 && Date.now() >= run.deadline;
 
-/** How many hits pass the filters, and how many of them are Wikipedia articles. */
-function countHits(lists: SearchList[], filters: SearchFilters) {
-  return callCoreWasm<{ matching: number; wikipediaArticles: number }>('search_count', { lists, filters });
+/** Whether enough hits pass the filters, and how many hits are Wikipedia articles. */
+function countHits(lists: SearchList[], filters: SearchFilters, maxResults = 0) {
+  return callCoreWasm<{ isEnough: boolean; wikipediaArticles: number }>('search_count', { lists, filters, maxResults });
 }
 
 export function resetSearchProviderPacingForTests(): void {
@@ -278,7 +275,7 @@ async function search(call: SearchCall, tracer: RequestTracer | null): Promise<S
   const flagged = flagPromptInjection(results);
   const isDropping = run.payload.checkPromptInjection === true;
   const returned = isDropping ? results.filter((r) => !r.promptInjection) : results;
-  const cached = gathered.via.some((v) => v.startsWith('cache:d1'));
+  const { cached } = gathered;
   const summary = await summarize(run, gathered.cache, reranked.info, returned.length);
   tracer?.setAttribute('search.prompt_injection_flagged', flagged);
   tracer?.setAttribute('search.mode', plan.mode);
@@ -312,10 +309,15 @@ async function startSearch(call: SearchCall, tracer: RequestTracer | null): Prom
   const isPrivate = isPrivateRequestPayload(payload as Record<string, unknown>, userId);
   const refusal = cookiesRefused(payload);
   if (refusal) return { status: 400, via: 'hub', body: refusal };
-  const collections = chooseCollections(payload, userId, isPrivate, Boolean(env.SEARCH));
-  if (!collections) {
-    const body = { ok: false, ...markOf(isPrivate), error: 'forbidden_collection', message: 'Unauthorized collectionId' };
-    return { status: 403, via: 'hub', body };
+  const { collectionId, collection, collections: list } = payload;
+  const collections = callCoreWasm<Collections & { refusal?: { status: number; error: string; message: string } }>('collections_choose', {
+    payload: { collectionId, collection, collections: list },
+    userId,
+    private: isPrivate,
+  });
+  if (collections.refusal) {
+    const { status, error, message } = collections.refusal;
+    return { status, via: 'hub', body: { ok: false, ...markOf(isPrivate), error, message } };
   }
 
   const startedAt = Date.now();
@@ -347,28 +349,6 @@ async function startSearch(call: SearchCall, tracer: RequestTracer | null): Prom
   };
 }
 
-/** The collections the caller names, or the default one. Returns null when one of them belongs to someone else. */
-function chooseCollections(payload: SearchRequestPayload, userId: string, isPrivate: boolean, isStored: boolean): Collections | null {
-  const { collectionId, collections } = payload;
-  const visibility = isPrivate ? 'private' : 'public';
-  const chosen: Collections = {
-    ids: [],
-    names: new Map(),
-    areChosen: collectionId !== undefined || Array.isArray(collections) || collections === false,
-  };
-  const wanted: unknown[] = [collectionId, ...(Array.isArray(collections) ? collections : [])];
-  if (isStored && !chosen.areChosen) wanted.push('default');
-  for (const name of wanted) {
-    if (typeof name !== 'string' || !name.trim()) continue;
-    const resolved = resolveUserCollectionId(name, userId, visibility);
-    if (!resolved.ok && resolved.status === 403) return null;
-    if (!resolved.ok || chosen.ids.includes(resolved.scopedId)) continue;
-    chosen.ids.push(resolved.scopedId);
-    chosen.names.set(resolved.scopedId, resolved.displayId);
-  }
-  return chosen;
-}
-
 async function planSearch(call: SearchCall, collections: Collections, now: number): Promise<SearchPlan> {
   const { env } = call;
   const configured = configuredSearchProviders(env);
@@ -377,7 +357,7 @@ async function planSearch(call: SearchCall, collections: Collections, now: numbe
   return callCoreWasm<SearchPlan>('search_plan', {
     breakers: breakerStates(),
     nowMs: now,
-    monthCapUsd: monthCaps,
+    monthCaps,
     monthSpentUsd: monthSpent ?? {},
     spendKnown: monthSpent !== null,
     payload: call.payload,
@@ -387,7 +367,7 @@ async function planSearch(call: SearchCall, collections: Collections, now: numbe
     braveDisabled: ['true', '1'].includes((env.SEARCH_DISABLE_BRAVE ?? '').trim()),
     defaultMode: call.defaultMode ?? '',
     allowLiveFetch: call.askNode !== undefined,
-    collectionsRequested: env.SEARCH ? collections.ids.length : 0,
+    collectionsRequested: env.SEARCH ? collections.collections.length : 0,
     hasCollectionSearch: Boolean(env.SEARCH),
   });
 }
@@ -411,16 +391,20 @@ async function gatherHits(run: SearchRun): Promise<Gathered> {
   const maps: SearchList[] = [];
   const mapsDone = searchSiteMaps(run, maps);
   const [collections, external] = await Promise.all([searchCollections(run), searchProviders(run)]);
-  const matching = countHits(external.lists, filters).matching;
-  const isEnough = plan.hasExternal && matching >= Math.min(3, plan.maxResults);
+  const isEnough = plan.hasExternal && countHits(external.answers.filter((a) => !a.failed), filters, plan.maxResults).isEnough;
   await (isEnough ? Promise.race([mapsDone, new Promise<void>((r) => setTimeout(r, SITE_MAP_GRACE_MS))]) : mapsDone);
 
-  const via = maps.map((l) => l.provider);
-  if (matching > 0) via.push(...external.via);
-  via.push(...collections.filter((l) => l.items.length > 0).map((l) => l.provider));
-  if (via.length === 0) via.push(...external.via);
-  if (via.length === 0) via.push(...external.lists.map((l) => l.provider));
-  return { lists: [...maps, ...external.lists, ...collections], via, cache: external.cache };
+  const sources = callCoreWasm<Pick<Gathered, 'via' | 'cache' | 'cached'>>('search_sources', {
+    plan,
+    filters,
+    answers: external.answers,
+    maps: maps.map((l) => l.provider),
+    collections: collections.filter((l) => l.items.length > 0).map((l) => l.provider),
+    caching: external.isCaching,
+    cacheName: 'cache:d1',
+  });
+  const found = external.answers.filter((a) => !a.failed).map(({ provider, items }) => ({ provider, items }));
+  return { lists: [...maps, ...found, ...collections], ...sources };
 }
 
 /** Pages that nodes stored in D1. */
@@ -429,7 +413,7 @@ async function searchCollections(run: SearchRun): Promise<SearchList[]> {
   if (!env.SEARCH) return [];
   const index = new D1FtsSearchIndex(env.SEARCH);
   const lists: SearchList[] = [];
-  const searchOne = async (collectionId: string) => {
+  const searchOne = async ({ key: collectionId, name }: { key: string; name: string }) => {
     try {
       const hits = await index.searchCollection({
         collectionId,
@@ -442,12 +426,12 @@ async function searchCollections(run: SearchRun): Promise<SearchList[]> {
         filters,
       });
       if (items.length === 0 && !collections.areChosen) return;
-      lists.push({ provider: `collection:${collections.names.get(collectionId) ?? collectionId}`, items });
+      lists.push({ provider: `collection:${name}`, items });
     } catch {
       // A collection that was never written to has no tables yet.
     }
   };
-  await Promise.all(collections.ids.slice(0, 5).map(searchOne));
+  await Promise.all(collections.collections.map(searchOne));
   return lists;
 }
 
@@ -488,44 +472,28 @@ async function searchSiteMaps(run: SearchRun, found: SearchList[]): Promise<void
   await Promise.all((siteUrls.length > 0 ? siteUrls : domains.map((d) => `https://${d}/`)).map(searchOne));
 }
 
+/** websearch.Answer */
 interface ProviderAnswer extends SearchList {
-  isCached: boolean;
-  isFailed: boolean;
+  cached: boolean;
+  failed: boolean;
 }
 
-/** The search providers, in the phases of the plan: a waterfall stops at the first phase that found enough. */
-async function searchProviders(run: SearchRun): Promise<Gathered> {
+/** The search providers, in the order Go gives (`websearch.Plan.Next`). */
+async function searchProviders(run: SearchRun): Promise<{ answers: ProviderAnswer[]; isCaching: boolean }> {
   const { plan, filters } = run;
-  if (!plan.hasExternal) return { lists: [], via: [], cache: 'bypass' };
+  const answers: ProviderAnswer[] = [];
+  if (!plan.hasExternal) return { answers, isCaching: false };
   const startedAt = Date.now();
   const isCaching = !run.isPrivate && Boolean(run.env.META) && plan.cacheMaxAgeMs > 0 && run.isPaced;
-  const answers: ProviderAnswer[] = [];
-  const good = () => answers.filter((a) => !a.isFailed);
-  const isThin = () => countHits(good(), filters).matching < plan.minSatisfiedHits;
-  const ask = async (ids: string[]) => {
-    answers.push(...(await Promise.all(ids.map((id) => askProvider(run, id, isCaching)))));
-  };
-
-  for (const phase of plan.phases) {
-    if (plan.mode === 'waterfall' && answers.length > 0 && !isThin()) break;
-    if (isOver(run)) break;
-    const needsCloudflare = !plan.skipCloudflareUnlessCeramicFailed || answers.some((a) => a.isFailed && a.provider === 'ceramic');
-    await ask(phase.filter((id) => id !== 'cloudflare' || needsCloudflare));
+  for (let step = 0; !isOver(run); ) {
+    const next = callCoreWasm<{ ids: string[]; step: number }>('search_next', { plan, step, answers, filters });
+    if (next.ids.length === 0) break;
+    answers.push(...(await Promise.all(next.ids.map((id) => askProvider(run, id, isCaching)))));
+    step = next.step;
   }
-  if (plan.fallback.length > 0 && isThin() && !isOver(run)) await ask(plan.fallback);
-
-  const cached = good().filter((a) => a.isCached);
-  const via: string[] = [];
-  if (cached.length > 0) {
-    via.push(`cache:d1(${cached.map((a) => a.provider).join('+')})`);
-    traceCacheHit(run, cached, startedAt);
-  }
-  for (const a of good()) {
-    if (!a.isCached && (!plan.canEdgeMap || countHits([a], filters).matching > 0)) via.push(a.provider);
-  }
-  const hasMiss = isCaching && answers.some((a) => !a.isCached && plan.cacheKeys?.[a.provider]);
-  const cache = !isCaching ? 'bypass' : cached.length === 0 ? 'miss' : hasMiss ? 'partial' : 'hit';
-  return { lists: good().map(({ provider, items }) => ({ provider, items })), via, cache };
+  const cached = answers.filter((a) => a.cached);
+  if (cached.length > 0) traceCacheHit(run, cached, startedAt);
+  return { answers, isCaching };
 }
 
 /** One provider's hits: the stored ones when they are fresh enough, else new ones, which are then stored. */
@@ -536,7 +504,7 @@ async function askProvider(run: SearchRun, id: string, isCaching: boolean): Prom
   const stored = cacheKey ? await readCachedList(env.META!, cacheKey, Date.now(), plan.cacheMaxAgeMs) : null;
   if (stored) {
     run.calls.push({ provider: id, ms: 0, hits: stored.length, cached: true });
-    return { provider: id, items: stored, isCached: true, isFailed: false };
+    return { provider: id, items: stored, cached: true, failed: false };
   }
 
   const startedAt = Date.now();
@@ -559,7 +527,7 @@ async function askProvider(run: SearchRun, id: string, isCaching: boolean): Prom
   run.calls.push(record);
   if (failure) run.errors.push({ provider: id, error: record.code ?? 'unavailable' });
   else if (cacheKey && items.length > 0) await writeCachedList(env.META!, cacheKey, items, Date.now(), plan.cacheTtlMs);
-  return { provider: id, items, isCached: false, isFailed: Boolean(failure) };
+  return { provider: id, items, cached: false, failed: Boolean(failure) };
 }
 
 function traceCacheHit(run: SearchRun, cached: ProviderAnswer[], startTimeMs: number): void {
@@ -612,88 +580,68 @@ async function addGuessedWikipediaArticle(run: SearchRun, gathered: Gathered): P
 
 // ── Results ──
 
-/**
- * The rerank model for this search, as Go chooses it (`rerank.Choose`): absent uses SEARCH_RERANK_MODEL, false or
- * "false"/"off" disables it, true or "true" uses the operator default, and any other string names a model. Returns
- * null when reranking is off.
- */
-function chooseRerankModel(option: unknown, env: SearchBindings): { model: string; explicit: boolean } | null {
-  const operatorDefault = env.SEARCH_RERANK_MODEL?.trim() ?? '';
-  if (option === undefined && !operatorDefault) return null;
-  const choice = callCoreWasm<{ model?: string; explicit?: boolean }>('rerank_choose', { option, operatorDefault });
-  return choice.model ? { model: choice.model, explicit: choice.explicit === true } : null;
-}
-
 interface Reranked {
   order: number[];
   scores: number[];
   info?: RerankInfo;
 }
 
-/** Has a model reorder the best hits when that is asked for and paid for. Any failure keeps the order. */
+/** Has a model reorder the best hits when that is asked for and paid for (`rerank.Decide`). Any failure keeps the order. */
 async function rerank(run: SearchRun, pool: FusedEntry[]): Promise<Reranked> {
-  const { env, plan } = run;
-  const unchanged: Reranked = { order: [], scores: [] };
-  const choice = chooseRerankModel(run.payload.rerank, env);
-  if (!choice) return unchanged;
-  const { model, explicit } = choice;
-  const spentUsd = run.calls.reduce((sum, c) => sum + (Number.isFinite(c.costUsd) ? c.costUsd! : 0), 0);
-  const isOverBudget = typeof plan.budgetUsd === 'number' && plan.budgetUsd > 0 && spentUsd + 0.0005 > plan.budgetUsd + 1e-12;
-  const key = env.OPENROUTER_API_KEY?.trim();
-  if (!key || isOverBudget) {
-    if (!explicit) return unchanged;
-    run.unhonored.push('rerank');
-    if (!isOverBudget) return unchanged;
-    return { ...unchanged, info: { model, applied: false, candidates: 0, latencyMs: 0, fallback: 'budget_exhausted' } };
-  }
-  if (pool.length < 2) return unchanged;
-
+  const { env, plan, tracer } = run;
+  const operatorDefault = env.SEARCH_RERANK_MODEL?.trim() ?? '';
+  const option = run.payload.rerank;
+  if (option === undefined && !operatorDefault) return { order: [], scores: [] };
+  const key = env.OPENROUTER_API_KEY?.trim() ?? '';
   const startedAt = Date.now();
-  const prep = callCoreWasm<{ ok: boolean; body?: string; n?: number; endpoint?: string; error?: string }>('rerank_prepare', {
-    model,
+  const { request, info, unhonored } = callCoreWasm<{ request?: RerankRequest; info?: RerankInfo; unhonored?: boolean }>('rerank_decide', {
+    option,
+    operatorDefault,
+    hasKey: key !== '',
+    spentUsd: run.calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
+    budgetUsd: plan.budgetUsd,
     query: plan.query,
-    candidates: pool.slice(0, 25).map((e) => ({ title: e.title, url: e.url, snippet: e.content })),
+    candidates: pool.map((e) => ({ title: e.title, url: e.url, snippet: e.content })),
   });
-  const isReady = prep.ok && prep.body && prep.n && prep.endpoint;
-  if (!isReady && explicit) run.unhonored.push('rerank');
-  const answer = isReady
-    ? await askRerankModel(run.fetchFn, key, { endpoint: prep.endpoint!, body: prep.body!, n: prep.n! })
-    : { failure: prep.error ?? 'prepare_failed' };
-  const info: RerankInfo = {
-    model,
-    applied: answer.failure === undefined,
-    candidates: isReady ? prep.n! : 0,
+  if (unhonored) run.unhonored.push('rerank');
+  if (!request) return { order: [], scores: [], ...(info ? { info } : {}) };
+
+  const { failure, order = [], scores = [] } = await askRerankModel(run.fetchFn, key, request);
+  const done: RerankInfo = {
+    model: request.model,
+    applied: !failure,
+    candidates: request.n,
     latencyMs: Date.now() - startedAt,
-    ...(answer.failure ? { fallback: answer.failure } : {}),
+    ...(failure ? { fallback: failure } : {}),
   };
-  run.tracer?.setAttribute('search.rerank.model', model);
-  run.tracer?.setAttribute('search.rerank.applied', info.applied);
-  run.tracer?.setAttribute('search.rerank.latency_ms', info.latencyMs);
-  run.tracer?.setAttribute('search.rerank.fallback', info.fallback);
-  return { order: answer.order ?? [], scores: answer.scores ?? [], info };
+  tracer?.setAttribute('search.rerank.model', done.model);
+  tracer?.setAttribute('search.rerank.applied', done.applied);
+  tracer?.setAttribute('search.rerank.latency_ms', done.latencyMs);
+  tracer?.setAttribute('search.rerank.fallback', done.fallback);
+  return { order, scores, info: done };
+}
+
+interface RerankRequest {
+  model: string;
+  endpoint: string;
+  body: string;
+  n: number;
+  timeoutMs: number;
 }
 
 async function askRerankModel(
   fetchFn: typeof fetch,
   key: string,
-  request: { endpoint: string; body: string; n: number },
+  { endpoint, body, n, timeoutMs }: RerankRequest,
 ): Promise<{ order?: number[]; scores?: number[]; failure?: string }> {
   try {
-    const resp = await fetchFn(request.endpoint, {
+    const resp = await fetchFn(endpoint, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: request.body,
-      signal: AbortSignal.timeout(SEARCH_RERANK_TIMEOUT_MS),
+      body,
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!resp.ok) return { failure: `http_${resp.status}` };
-    const blend = callCoreWasm<{ ok: boolean; order?: number[]; scores?: number[]; error?: string }>('rerank_blend', {
-      n: request.n,
-      reply: await resp.text(),
-      weight: 0,
-    });
-    const { ok, order, scores } = blend;
-    if (!ok || !order || !scores || order.length !== request.n) return { failure: blend.error ?? 'invalid_reply' };
-    return { order, scores };
+    return callCoreWasm('rerank_reply', { n, status: resp.status, body: await resp.text() });
   } catch (err) {
     return { failure: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'request_failed' };
   }

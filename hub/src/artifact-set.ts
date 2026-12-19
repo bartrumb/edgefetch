@@ -13,8 +13,7 @@ import { callCoreWasmRaw } from './wasm-bridge';
 
 /** Most text in one set and in one block, and the index size cap (Go `artifactset.MaxBytes`, `MaxBlockBytes`, `MaxIndexBytes`). */
 export const MAX_ARTIFACT_SET_BYTES = 256 << 20;
-export const MAX_ARTIFACT_SET_BLOCK_BYTES = 1 << 20;
-export const MAX_ARTIFACT_SET_INDEX_BYTES = 128 << 10;
+const MAX_ARTIFACT_SET_INDEX_BYTES = 128 << 10;
 /** Blocks fetched ahead of the one a search is reading. */
 const SEARCH_READ_AHEAD = 2;
 
@@ -48,13 +47,6 @@ const NOT_FOUND: SetFailure = {
   error: 'artifact_not_found',
   message: 'Artifact was not found or has expired.',
 };
-
-/** The index hash of a `set:` ID, or null for any other ID. An invalid hash gives ''. */
-export function artifactSetSha(id: string): string | null {
-  if (!id.startsWith('set:')) return null;
-  const sha = id.slice(4);
-  return isValidSha256Hex(sha) ? sha : '';
-}
 
 /** R2 key of one part. `userId` is set for a private set. */
 export function r2SetPartKey(kind: ArtifactSetPartKind, retention: ArtifactRetention, blobSha256: string, userId?: string): string {

@@ -32,8 +32,6 @@ const (
 	DefaultMaxMemBytes      = 64 << 20
 	MaxArtifactContentBytes = 16 << 20
 	MaxArtifactStoredBytes  = 18 << 20
-	DefaultArtifactPageSize = 65536
-	MaxArtifactPageSize     = 1 << 20
 	MaxScrapeCacheEntries   = 2048
 	MaxTrackedHostRecords   = 4096
 	MaxRetainedEvents       = 500

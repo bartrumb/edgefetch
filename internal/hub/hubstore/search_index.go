@@ -242,7 +242,7 @@ func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pag
 	}
 	cleanURL := strings.TrimSpace(pageURL)
 	pageID = sha256Hex([]byte(storageKey + "\x00" + cleanURL))
-	cleanTitle := extract.SanitizeScrapedMeta(title)
+	cleanTitle := passages.Title(extract.SanitizeScrapedMeta(title))
 	cleanMD := extract.SanitizeScrapedMarkdown(markdown)
 	chunks := splitPage(cleanMD)
 	if len(chunks) == 0 && cleanTitle != "" {

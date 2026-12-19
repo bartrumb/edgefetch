@@ -101,3 +101,18 @@ func TestQueryTerms(t *testing.T) {
 		t.Errorf("QueryTerms = %v, want %v", got, want)
 	}
 }
+
+func TestTitle(t *testing.T) {
+	long := strings.Repeat("A", 299)
+	for title, want := range map[string]string{
+		"Guide":                    "Guide",
+		long + "B":                 long + "B",
+		long + "\U0001F6B2TAIL":    long,
+		long[1:] + " &lt; 5":       long[1:],
+		long[1:] + "\u00e9\u00e9x": long[1:] + "\u00e9\u00e9",
+	} {
+		if got := Title(title); got != want {
+			t.Errorf("%q: %q", title, got)
+		}
+	}
+}

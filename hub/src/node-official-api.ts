@@ -2,7 +2,6 @@
  * Official APIs that need a key, for a request that a node answers. The keys (the caller's, their vault's or this hub's)
  * never leave this hub: it asks the API itself and sends the answer along, and the node formats it.
  */
-import { isValidUserAgentHeaderValue } from './adapter-policy';
 import { type KeyedApi, keyedApiForPage } from './adapters';
 import type { ApiKeyVaultStore } from './api-key-store';
 import { officialApiCompanions, type ResolvedApiKey, resolveOfficialApiKey } from './api-keys';
@@ -27,18 +26,6 @@ export interface RefusedPage {
 }
 
 type OfficialApis = NonNullable<RelayRequestBody['officialApis']>;
-
-/** Request headers that carry keys for this hub, not for the site. */
-const KEY_HEADERS = new Set(['x-edgefetch-api-keys', 'x-data-gov-api-key']);
-
-/** The request without the caller's keys. */
-export function withoutCallerKeys(payload: Record<string, unknown>): Record<string, unknown> {
-  const { apiKeys: _, ...rest } = payload;
-  if (rest.headers && typeof rest.headers === 'object' && !Array.isArray(rest.headers)) {
-    rest.headers = Object.fromEntries(Object.entries(rest.headers).filter(([name]) => !KEY_HEADERS.has(name.trim().toLowerCase())));
-  }
-  return rest;
-}
 
 interface Caller {
   env: OptionalStorageBindings;
@@ -72,15 +59,13 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
     ...(masterKey ? { vaultMasterKey: masterKey } : {}),
     caller: { apiKeys: payload.apiKeys, headers: payload.headers, env: envVars },
   });
-  // A page has its HTML to fall back on. The API's own address has nothing else.
-  const hasNoPage =
-    callCoreWasm<{ same: boolean }>('official_api_same_endpoint', { a: api.fetchUrl, b: url.normalized }).same || api.id === 'walmart';
+  const { hasPage } = callCoreWasm<{ hasPage: boolean }>('official_api_has_page', { adapterId: api.id, apiUrl: api.fetchUrl, pageUrl: url.normalized });
   if (!key.ok) {
     if (key.outcome === 'vault_error') {
       const { outcome, error, adapter: adapterId, provider, message } = key;
       return { refused: { url: rawUrl, status: key.status, body: { ok: false, success: false, outcome, error, adapter: adapterId, provider, message } } };
     }
-    if (!hasNoPage) return {};
+    if (hasPage) return {};
     const { ok, status, ...missing } = key;
     return { refused: { url: rawUrl, status, body: { ok, success: false, ...missing, ...(isPrivate ? { visibility: 'private' } : {}) } } };
   }
@@ -91,7 +76,7 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
       const { status, contentType, body, truncated } = answer;
       return { answer: { url: api.fetchUrl, status, contentType, body, ...(truncated ? { truncated: true } : {}) } };
     }
-    if (!hasNoPage) return {};
+    if (hasPage) return {};
     const { status, error, message } = answer;
     return { refused: { url: rawUrl, status, body: { ok: false, success: false, error, adapter: api.id, message } } };
   };
@@ -114,7 +99,6 @@ async function sendWithKey(
     caller: { apiKeys: payload.apiKeys, headers: payload.headers, env: envVars },
     ...(api.headers ? { baseHeaders: api.headers } : {}),
   });
-  const contact = api.id === 'usajobs' ? envVars.USAJOBS_USER_AGENT : undefined; // USAJOBS asks for the key owner's address
   const fetchFn = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH;
   const res = await fetchWithOfficialApiKey({
     url: api.fetchUrl,
@@ -126,12 +110,12 @@ async function sendWithKey(
     accept: api.accept,
     extraHeaders: companions.headers,
     extraSecrets: companions.secrets,
-    ...(typeof contact === 'string' && isValidUserAgentHeaderValue(contact) ? { userAgent: contact.trim() } : {}),
+    ...(typeof envVars.USAJOBS_USER_AGENT === 'string' ? { keyOwner: envVars.USAJOBS_USER_AGENT } : {}),
     ...(fetchFn ? { fetchFn } : {}),
     ...(selfHost ? { selfHost } : {}),
     maxBytes: api.maxBytes,
   });
-  return res.ok ? res : { ...res, status: res.status >= 400 && res.status < 500 ? res.status : 502 };
+  return res.ok ? res : { ...res, status: callCoreWasm<{ status: number }>('official_api_refusal_status', { status: res.status }).status };
 }
 
 /**

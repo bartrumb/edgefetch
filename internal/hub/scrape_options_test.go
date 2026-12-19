@@ -10,6 +10,8 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 )
 
 const optionsTestURL = "https://docs.example.com/guide"
@@ -272,5 +274,46 @@ func TestScrapeReadsPagesInOldEncodings(t *testing.T) {
 		if md := strField(out["markdown"]); !strings.Contains(md, "# "+tc.want) || !strings.Contains(md, tc.want+" and more text.") {
 			t.Errorf("%s: %q", tc.charset, md[:min(len(md), 120)])
 		}
+	}
+}
+
+func TestScrapeComparesWithTheLastVersion(t *testing.T) {
+	store, err := hubstore.NewStore(t.TempDir(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scrape := func(page crawl.Result, owner string, req ScrapeRequest) map[string]any {
+		h, _ := scrapeOptionsHandler(t, page)
+		h.deps.SwapLastVersion = store.SwapLastVersion
+		req.URL = optionsTestURL
+		out, _, status := h.ExecuteScrape(context.Background(), req, http.Header{}, owner)
+		if status != http.StatusOK {
+			t.Fatalf("status=%d out=%+v", status, out)
+		}
+		return out
+	}
+	status := func(out map[string]any) string { return out["changes"].(pagechange.Changes).Status }
+	before, after := optionsTestPage(), optionsTestPage()
+	after.Body = strings.Replace(after.Body, "last sentence", "final sentence", 1)
+	changes := ScrapeRequest{Formats: []any{"changes"}, MaxChars: 60}
+
+	first := scrape(before, "owner", ScrapeRequest{Formats: []any{"markdown", map[string]any{"type": "changeTracking", "tag": "nightly"}}})
+	if status(first) != "new" || toJSONText(t, first["changeTracking"]) != `{"changeStatus":"new","tag":"nightly"}` || strField(first["markdown"]) == "" {
+		t.Fatalf("%+v", first)
+	}
+	if out := scrape(before, "owner", changes); status(out) != "same" || out["text"] != nil || out["changeTracking"] != nil {
+		t.Fatalf("%+v", out)
+	}
+	if out := scrape(after, "gh_7", changes); status(out) != "new" {
+		t.Fatalf("a member has seen no version yet: %+v", out["changes"])
+	}
+	// The change is after maxChars.
+	if out := scrape(after, "owner", changes); status(out) != "changed" || !strings.Contains(out["changes"].(pagechange.Changes).DiffPreview, "+ The final sentence") {
+		t.Fatalf("%+v", out["changes"])
+	}
+	withHeaders := changes
+	withHeaders.Headers = map[string]any{"X-Region": "eu"}
+	if out := scrape(after, "owner", withHeaders); status(out) != "new" {
+		t.Fatalf("a page read with the caller's headers is not compared: %+v", out["changes"])
 	}
 }

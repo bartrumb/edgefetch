@@ -78,7 +78,6 @@ import {
   r2DerivedKey,
   r2ManifestKey,
   readVerifiedArtifactFromR2,
-  STORED_RETENTION_MS,
 } from '../src/storage.ts';
 import {
   executeSearchCall,
@@ -3854,7 +3853,7 @@ test('storage, ingest, activity log, cooldowns, workflows and MCP routes', async
       bucket: bucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,
       authorizeJobUpload: async () => ({ ok: true, retention: 'stored' }),
-      now: Date.now() - Math.floor(STORED_RETENTION_MS * 0.75),
+      now: Date.now() - 22 * 24 * 60 * 60_000,
     });
     assert.equal(uploadOk.status, 200);
     // Server-Timing breaks the upload into steps so worker nodes can record where the time went.

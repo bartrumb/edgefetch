@@ -15,9 +15,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactpage"
 	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
 type blobMeta struct {
@@ -75,6 +77,9 @@ type Store struct {
 
 	setPruneMu sync.Mutex
 	setPruned  time.Time
+
+	versionsMu sync.Mutex
+	versions   map[string]string // without a data directory
 }
 
 func evictOldestEntry[V any](m map[string]V, capLimit int, tsOf func(V) int64) {
@@ -303,12 +308,9 @@ func (a *ArtifactText) Slice(start, end int) string {
 // OpenArtifactText resolves an artifact ID for one caller. Missing artifacts and another tenant's private ones are the
 // same 404. It is the only access check, so paging and searching an artifact cannot differ.
 func (s *Store) OpenArtifactText(callerOwnerID string, callerIsOwner bool, artifactID string) (art *ArtifactText, status int, errCode string) {
-	cleanID := strings.ToLower(strings.TrimSpace(artifactID))
-	if strings.HasPrefix(cleanID, "md:") && isValidSHA256Hex(cleanID[3:]) {
-		cleanID = cleanID[3:]
-	}
-	if !isValidSHA256Hex(cleanID) {
-		return nil, 404, "not_found"
+	_, cleanID, ok := artifactpage.ReadID(artifactID)
+	if !ok {
+		return nil, artifactpage.InvalidID.Status, artifactpage.InvalidID.Code
 	}
 	s.mu.RLock()
 	rec, ok := s.state.Artifacts[cleanID]
@@ -329,33 +331,17 @@ func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artif
 	if art == nil {
 		return nil, status, errCode
 	}
-	if maxChars <= 0 {
-		maxChars = DefaultArtifactPageSize
-	}
-	maxChars = min(maxChars, MaxArtifactPageSize)
-	fullMD := art.Text
-	total := len(fullMD)
-	actualStart := max(0, min(offset, total))
-	for actualStart > 0 && actualStart < total && !utf8.RuneStart(fullMD[actualStart]) {
-		actualStart--
-	}
-	end := min(total, actualStart+maxChars)
-	if end < total {
-		for ; end > actualStart && !utf8.RuneStart(fullMD[end]); end-- {
-		}
-		if end == actualStart {
-			_, w := utf8.DecodeRuneInString(fullMD[actualStart:])
-			end = min(total, actualStart+w)
-		}
-	}
-	sliceText := art.Slice(actualStart, end)
+	maxChars = artifactpage.Limit(maxChars)
+	total := len(art.Text)
+	cut := artifactpage.Cut(total, offset, maxChars, func(i int) bool { return !utf8.RuneStart(art.Text[i]) })
+	sliceText := art.Slice(cut.Start, cut.End)
 	var nextOffset any
-	if end < total {
-		nextOffset = end
+	if cut.Next != nil {
+		nextOffset = *cut.Next
 	}
 	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title}
-	out["offset"], out["maxChars"], out["totalChars"] = actualStart, maxChars, total
-	out["content"], out["markdown"], out["nextOffset"], out["hasMore"] = sliceText, sliceText, nextOffset, end < total
+	out["offset"], out["maxChars"], out["totalChars"] = cut.Start, maxChars, total
+	out["content"], out["markdown"], out["nextOffset"], out["hasMore"] = sliceText, sliceText, nextOffset, cut.Next != nil
 	return out, 200, ""
 }
 
@@ -537,12 +523,12 @@ func (s *Store) dropOldJobsLocked(now time.Time) {
 	}
 }
 
-// GetJob retrieves an async job enforcing strict tenant owner isolation.
-func (s *Store) GetJob(kind, id, callerOwnerID string, callerIsOwner bool) (map[string]any, bool) {
+// GetJob returns a job to the user who started it, and to nobody else.
+func (s *Store) GetJob(kind, id, callerOwnerID string) (map[string]any, bool) {
 	s.mu.RLock()
 	rec, ok := s.state.Jobs[kind+"\x00"+id]
 	var out map[string]any
-	if ok && canAccessTenant(rec.OwnerID, callerOwnerID, callerIsOwner) {
+	if ok && tenant.MayReadRun(rec.OwnerID, "private", &callerOwnerID) {
 		out = cloneMap(rec.Data)
 	} else {
 		ok = false
@@ -552,11 +538,11 @@ func (s *Store) GetJob(kind, id, callerOwnerID string, callerIsOwner bool) (map[
 }
 
 // DeleteOrCancelJob marks an authorized async job as cancelled (`"status": "cancelled"`, `"cancelled": true`).
-func (s *Store) DeleteOrCancelJob(kind, id, callerOwnerID string, callerIsOwner bool) (map[string]any, bool) {
+func (s *Store) DeleteOrCancelJob(kind, id, callerOwnerID string) (map[string]any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.state.Jobs[kind+"\x00"+id]
-	if !ok || !canAccessTenant(rec.OwnerID, callerOwnerID, callerIsOwner) {
+	if !ok || !tenant.MayReadRun(rec.OwnerID, "private", &callerOwnerID) {
 		return nil, false
 	}
 	rec.Data = nonNilMap(rec.Data)

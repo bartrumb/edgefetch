@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -16,10 +17,12 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
@@ -199,10 +202,15 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 	}
 	limit := intField(firstNonEmptyAny(payload["limit"], payload["max_results"], payload["maxResults"]), 5, 1, 20)
 	wantScrape := boolField(payload["scrape"])
-	col := strings.TrimSpace(firstNonEmpty(strField(payload["collection"]), strField(payload["collectionId"])))
-	if col == "" {
-		if cols := stringSliceField(payload["collections"]); len(cols) > 0 {
-			col = cols[0]
+	if callerinput.HasCookies(payload) {
+		statusOut = http.StatusBadRequest
+		return callerinput.CookiesRefused(callerinput.IsPrivate(payload, ownerID)), statusOut
+	}
+	collections, areChosen := tenant.AskedCollections(payload)
+	for _, name := range collections {
+		if refusal := checkCollectionName(name, ownerID); refusal != nil {
+			statusOut = refusal.Status
+			return refusal.Body(), statusOut
 		}
 	}
 	sources := stringSliceField(firstNonEmptyAny(payload["sources"], payload["providers"]))
@@ -212,7 +220,7 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
-	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collection: col, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
+	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collections: collections, CollectionsChosen: areChosen, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
 	if errors.Is(err, hubstore.ErrSearchNotConfigured) {
 		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable
@@ -233,7 +241,9 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 			}
 		}
 	}
-	return map[string]any{"ok": true, "provider": res.Provider, "query": q, "results": hits}, http.StatusOK
+	out := map[string]any{"ok": true, "provider": res.Provider, "query": q, "results": hits}
+	maps.Copy(out, res.Details)
+	return out, http.StatusOK
 }
 
 func (h *RouteHandler) HandleHosts(w http.ResponseWriter, r *http.Request, gaps bool) {

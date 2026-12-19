@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactpage"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset/blocks"
@@ -178,10 +179,7 @@ func (a *ArtifactSet) block(i int) (string, bool) {
 // Page returns up to limit bytes from offset without splitting a character, and where they start.
 func (a *ArtifactSet) Page(offset, limit int) (text string, start int, ok bool) {
 	total := a.Index.Bytes
-	if limit <= 0 {
-		limit = DefaultArtifactPageSize
-	}
-	limit = min(limit, MaxArtifactPageSize)
+	limit = artifactpage.Limit(limit)
 	if offset = max(0, offset); offset >= total {
 		return "", total, true
 	}
@@ -196,21 +194,8 @@ func (a *ArtifactSet) Page(offset, limit int) (text string, start int, ok bool) 
 	}
 	// Blocks start and end between characters, so stepping back never leaves the text that was read.
 	s := sb.String()
-	from := min(offset-span.Offset, len(s))
-	for from > 0 && from < len(s) && !utf8.RuneStart(s[from]) {
-		from--
-	}
-	end := min(len(s), from+limit)
-	if end < len(s) {
-		for end > from && !utf8.RuneStart(s[end]) {
-			end--
-		}
-		if end == from {
-			_, w := utf8.DecodeRuneInString(s[from:])
-			end = min(len(s), from+w)
-		}
-	}
-	return strings.Clone(s[from:end]), span.Offset + from, true
+	page := artifactpage.Cut(len(s), offset-span.Offset, limit, func(i int) bool { return !utf8.RuneStart(s[i]) })
+	return strings.Clone(s[page.Start:page.End]), span.Offset + page.Start, true
 }
 
 // Search runs search_artifact over the set one block at a time, from the block the cursor points into.

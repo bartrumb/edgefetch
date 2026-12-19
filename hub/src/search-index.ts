@@ -85,26 +85,11 @@ export interface PageToIndex {
   fetchedAt: number;
 }
 
-/** Shortens a title without cutting a character or an HTML entity in half. */
-export function capExtractedTitleLength(title: string, maxChars: number): string {
-  if (title.length <= maxChars) return title;
-  let cut = maxChars;
-  if (cut > 0) {
-    const prevCode = title.charCodeAt(cut - 1);
-    if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
-      cut--;
-    }
-  }
-  const sliced = title
-    .slice(0, cut)
-    .replace(/&(?:#x[0-9a-fA-F]*|#\d*|[A-Za-z][A-Za-z0-9]*)?$/, '');
-  return sliced.trim();
-}
-
-/** Splits Markdown into passages at headings, blocks and sentences (Go `internal/passages`). */
-export function splitPassages(markdown: string): MarkdownChunk[] {
-  if (!markdown.trim()) return [];
-  return callCoreWasmRaw<{ passages: MarkdownChunk[] | null }>('passages', {}, fitOneCall(markdown)).passages ?? [];
+/** Splits Markdown into passages at headings, blocks and sentences, and shortens the title (Go `internal/passages`). */
+export function splitPassages(markdown: string, title = ''): { passages: MarkdownChunk[]; title: string } {
+  if (!markdown.trim()) return { passages: [], title };
+  const found = callCoreWasmRaw<{ passages: MarkdownChunk[] | null; title: string }>('passages', { title }, fitOneCall(markdown));
+  return { passages: found.passages ?? [], title: found.title };
 }
 
 export class D1FtsSearchIndex {
@@ -172,8 +157,7 @@ export class D1FtsSearchIndex {
     if (this.lastKnownDbSizeBytes === 0) {
       await this.observeMeta((await this.db.prepare('SELECT 1 AS ok').run()).meta); // every reply states the size
     }
-    const chunks = splitPassages(page.markdown);
-    const title = capExtractedTitleLength(page.title, 300);
+    const { passages: chunks, title } = splitPassages(page.markdown, page.title);
 
     let rowsWritten = 0;
     // The first batch also deletes the page's old passages, so that a search never finds both.

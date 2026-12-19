@@ -238,7 +238,7 @@ func (h *RouteHandler) keepCrawledPage(ctx context.Context, o crawlOptions, page
 	if o.CollectionID != "" {
 		h.ingestCollectionDoc(ctx, CollectionDocInput{
 			CollectionID: o.CollectionID, OwnerID: ownerID, Visibility: o.Visibility, DocumentID: "crawl:" + sha256HexStr(pageURL)[:24], PageID: sha256HexStr(pageURL)[:24],
-			URL: pageURL, Title: firstNonEmpty(title, pageURL), Markdown: markdown, FetchedAtMs: time.Now().UnixMilli(),
+			URL: pageURL, Title: firstNonEmpty(title, pageURL), Markdown: markdown, ContentState: strField(page["contentState"]), FetchedAtMs: time.Now().UnixMilli(),
 		})
 	}
 	h.sendCrawlWebhook(ctx, o.Webhook, crawljob.Page, id, map[string]any{"url": pageURL, "status": code, "title": title, "markdownPreview": jsSliceUTF16(markdown, 2000)})

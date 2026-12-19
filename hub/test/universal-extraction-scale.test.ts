@@ -27,22 +27,22 @@ const pages = (answer: (request: any) => Promise<any>) => async (_target: unknow
 test('the list of sites without an adapter, and the adapter proposal tool', async () => {
   const mockRows = [
     {
-      final_host: 'portal.unadapted-spa.example',
-      total_fetches: 18,
-      browser_fallbacks: 15,
-      browser_ms_total: 142_000,
-      non_ok_count: 1,
-      avg_duration_ms: 8_100,
-      last_seen_at: Date.now() - 1_000,
+      host: 'portal.unadapted-spa.example',
+      totalFetches: 18,
+      browserFallbacks: 15,
+      browserMsTotal: 142_000,
+      nonOkCount: 1,
+      avgDurationMs: 8_100,
+      lastSeenAt: Date.now() - 1_000,
     },
     {
-      final_host: 'jobs.ashbyhq.com',
-      total_fetches: 40,
-      browser_fallbacks: 2,
-      browser_ms_total: 16_000,
-      non_ok_count: 0,
-      avg_duration_ms: 650,
-      last_seen_at: Date.now() - 2_000,
+      host: 'jobs.ashbyhq.com',
+      totalFetches: 40,
+      browserFallbacks: 2,
+      browserMsTotal: 16_000,
+      nonOkCount: 0,
+      avgDurationMs: 650,
+      lastSeenAt: Date.now() - 2_000,
     },
   ];
   const mockMetaDb = {

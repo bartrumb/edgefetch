@@ -11,7 +11,7 @@ import { base64ToBytes, bytesToHex, sha256Hex } from './bytes';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NOT_A_PAGE } from './node-page';
-import { D1FtsSearchIndex, INTERNAL_COLLECTION_ID_RE } from './search-index';
+import { D1FtsSearchIndex, isCollectionKey } from './search-index';
 import { deriveMarkdownDocument } from './stored-pages';
 import {
   MAX_ARTIFACT_CONTENT_BYTES,
@@ -176,7 +176,7 @@ export async function writeJobManifestToR2(params: {
     via: params.via,
     ...(params.siteId ? { siteId: params.siteId } : {}),
     ...(params.crawlId ? { crawlId: params.crawlId } : {}),
-    ...(params.collectionId && INTERNAL_COLLECTION_ID_RE.test(params.collectionId) ? { collectionId: params.collectionId } : {}),
+    ...(params.collectionId && isCollectionKey(params.collectionId) ? { collectionId: params.collectionId } : {}),
     fetchedAt: params.now ?? Date.now(),
     results: cleanItems,
   };
@@ -787,7 +787,7 @@ export async function executeIngestPipeline(
   let derivedCount = 0;
   let indexedCount = 0;
   let capacityStoppedCount = 0;
-  const activeCollection = summary.collectionId && INTERNAL_COLLECTION_ID_RE.test(summary.collectionId) ? summary.collectionId : undefined;
+  const activeCollection = summary.collectionId && isCollectionKey(summary.collectionId) ? summary.collectionId : undefined;
   const shouldIndexSearch = Boolean(env.SEARCH && activeCollection);
 
   const pagesByContentSha = new Map<string, Array<{ pageId: string; url: string; contentSha256: string; fetchedAt: number }>>();

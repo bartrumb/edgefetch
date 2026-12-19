@@ -1,7 +1,7 @@
 /** Signed webhooks for crawls and agent runs. */
 import { bytesToHex } from './bytes';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
-import { validatePublicHttpsTargetUrl } from './public-url';
+import { callCoreWasm } from './wasm-bridge';
 
 export type WebhookEventType =
   | 'crawl.started'
@@ -21,14 +21,21 @@ export interface WebhookConfig {
   metadata?: Record<string, unknown>;
 }
 
-export async function signWebhookPayload(secret: string, timestampSec: number, rawJson: string): Promise<string> {
+/** The HMAC-SHA256 of a delivery under the webhook's secret, in hex. */
+export async function signWebhookPayload(secret: string, signed: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(`${timestampSec}.${rawJson}`));
-  return bytesToHex(sigBuf);
+  return bytesToHex(await crypto.subtle.sign('HMAC', key, enc.encode(signed)));
 }
 
-/** Delivers an SSRF-validated, HMAC-SHA256 signed webhook event (`X-EdgeFetch-Signature: sha256=<hex>`). */
+interface Prepared {
+  /** Null if the caller did not ask for this event or the address is not public. */
+  delivery: { body: string; headers: Record<string, string>; signed: string } | null;
+  url: string;
+  signatureHeader: string;
+}
+
+/** Sends the event of a job to its webhook, once. Go decides what is sent (`internal/crawljob`). */
 export async function deliverSignedWebhook(params: {
   webhook: WebhookConfig;
   defaultSecret?: string;
@@ -40,43 +47,20 @@ export async function deliverSignedWebhook(params: {
   tracer?: RequestTracer | TraceContext;
 }): Promise<{ delivered: boolean; status?: number }> {
   const { webhook, defaultSecret, event, crawlId, data, selfHost, fetchFn = fetch } = params;
-  if (Array.isArray(webhook.events) && webhook.events.length > 0 && !webhook.events.includes(event)) {
-    return { delivered: false };
-  }
-  const urlCheck = validatePublicHttpsTargetUrl(webhook.url, selfHost);
-  if (!urlCheck.ok) {
-    return { delivered: false };
-  }
+  const { delivery, url, signatureHeader } = callCoreWasm<Prepared>('webhook_delivery', {
+    webhook, selfHost, event, jobId: crawlId, data, now: Math.floor(Date.now() / 1000),
+  });
+  if (!delivery) return { delivered: false };
+  const secret = (webhook.secret ?? defaultSecret ?? '').trim();
 
-  const signingSecret = (webhook.secret ?? defaultSecret ?? '').trim();
-  const activeTracer = getActiveRequestTracer(params.tracer);
-
-  const runDelivery = async (): Promise<{ delivered: boolean; status?: number }> => {
-    const tsSec = Math.floor(Date.now() / 1000);
-    const bodyJson = JSON.stringify({
-      event,
-      crawlId,
-      timestamp: tsSec,
-      ...(webhook.metadata ? { metadata: webhook.metadata } : {}),
-      data,
-    });
-
-    const headers = new Headers({
-      'content-type': 'application/json',
-      'user-agent': 'EdgeFetch-Webhook/2.0',
-      'x-edgefetch-event': event,
-      'x-edgefetch-timestamp': String(tsSec),
-    });
-    if (signingSecret) {
-      const sigHex = await signWebhookPayload(signingSecret, tsSec, bodyJson);
-      headers.set('x-edgefetch-signature', `sha256=${sigHex}`);
-    }
-
+  const send = async (): Promise<{ delivered: boolean; status?: number }> => {
+    const headers = new Headers(delivery.headers);
+    if (secret) headers.set(signatureHeader, `sha256=${await signWebhookPayload(secret, delivery.signed)}`);
     try {
-      const res = await fetchFn(urlCheck.url.toString(), {
+      const res = await fetchFn(url, {
         method: 'POST',
         headers,
-        body: bodyJson,
+        body: delivery.body,
         redirect: 'manual',
         signal: AbortSignal.timeout(10_000),
       });
@@ -87,28 +71,14 @@ export async function deliverSignedWebhook(params: {
     }
   };
 
-  if (!activeTracer) {
-    return runDelivery();
-  }
-  return activeTracer.withSpan(
-    'edgefetch.webhook',
-    {
-      kind: 3,
-      attributes: {
-        'webhook.event': event,
-        'crawl.id': crawlId,
-        'url.full': urlCheck.url.toString(),
-        'webhook.signed': Boolean(signingSecret),
-      },
-    },
-    async (whSpan) => {
-      const out = await runDelivery();
-      if (out.status !== undefined) {
-        whSpan.setAttribute('http.response.status_code', out.status);
-      }
-      whSpan.setAttribute('webhook.delivered', out.delivered);
-      whSpan.setStatus(out.delivered);
-      return out;
-    },
-  );
+  const tracer = getActiveRequestTracer(params.tracer);
+  if (!tracer) return send();
+  const attributes = { 'webhook.event': event, 'crawl.id': crawlId, 'url.full': url, 'webhook.signed': Boolean(secret) };
+  return tracer.withSpan('edgefetch.webhook', { kind: 3, attributes }, async (span) => {
+    const out = await send();
+    if (out.status !== undefined) span.setAttribute('http.response.status_code', out.status);
+    span.setAttribute('webhook.delivered', out.delivered);
+    span.setStatus(out.delivered);
+    return out;
+  });
 }

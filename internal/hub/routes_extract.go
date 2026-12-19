@@ -79,6 +79,13 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 			return map[string]any{"ok": false, "error": "invalid_urls", "message": msg}, "hub", statusOut
 		}
 	}
+	colID := strings.TrimSpace(strField(payload["collectionId"]))
+	if colID != "" {
+		if refusal := checkCollectionName(colID, ownerID); refusal != nil {
+			statusOut = refusal.Status
+			return refusal.Body(), "hub", statusOut
+		}
+	}
 	pageReq := extractPageRequest(payload)
 	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
 	if !respectRobots {
@@ -101,7 +108,6 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	if raw, ok := payload["include_raw_content"].(bool); ok && raw {
 		wantRaw = true
 	}
-	colID := strings.TrimSpace(strField(payload["collectionId"]))
 	pageReq.RespectRobots = crawl.Bool(respectRobots)
 
 	results := []map[string]any{}

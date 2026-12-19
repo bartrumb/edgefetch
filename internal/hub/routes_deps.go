@@ -22,6 +22,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
@@ -98,6 +99,7 @@ type AsyncJobRecord struct {
 	Completed    int               `json:"completed"`
 	Failed       int               `json:"failed,omitempty"`
 	RootURL      string            `json:"rootUrl,omitempty"`
+	Visibility   string            `json:"visibility,omitempty"`
 	CollectionID string            `json:"collectionId,omitempty"`
 	Data         []map[string]any  `json:"data,omitempty"`
 	Errors       []map[string]any  `json:"errors,omitempty"`
@@ -207,7 +209,7 @@ type RouteDeps struct {
 	OpenArtifactText     func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string)
 	RecordHostTelemetry  func(ctx context.Context, ev HostTelemetryEvent)
 	ListHosts            func(ctx context.Context, limit int) ([]map[string]any, error)
-	ListHostGaps         func(ctx context.Context, limit int) ([]map[string]any, error)
+	HostGaps             func(sinceMs int64) []hostgaps.Host
 	PutAsyncJob          func(ctx context.Context, rec AsyncJobRecord) error
 	GetAsyncJob          func(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool)
 	CancelAsyncJob       func(ctx context.Context, kind, id, ownerID string) bool
@@ -602,7 +604,7 @@ func (h *RouteHandler) putJob(ctx context.Context, rec AsyncJobRecord) {
 	}
 	h.mem.mu.Lock()
 	h.mem.jobs[rec.Kind+":"+rec.ID] = rec
-	dropOldJobs(h.mem.jobs)
+	dropOldJobs(h.mem.jobs, time.Now())
 	h.mem.mu.Unlock()
 }
 

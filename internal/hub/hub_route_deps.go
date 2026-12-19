@@ -40,7 +40,7 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 		deps.OpenArtifactText = s.openArtifactText
 		deps.RecordHostTelemetry = s.recordHostTelemetry
 		deps.ListHosts = s.listHosts
-		deps.ListHostGaps = s.listHostGaps
+		deps.HostGaps = s.store.HostGaps
 		deps.PutAsyncJob = s.putAsyncJob
 		deps.GetAsyncJob = s.getAsyncJob
 		deps.CancelAsyncJob = s.cancelAsyncJob
@@ -133,10 +133,6 @@ func (s *Server) recordHostTelemetry(_ context.Context, ev HostTelemetryEvent) {
 
 func (s *Server) listHosts(_ context.Context, limit int) ([]map[string]any, error) {
 	return s.store.ListHosts(limit), nil
-}
-
-func (s *Server) listHostGaps(_ context.Context, limit int) ([]map[string]any, error) {
-	return s.store.ListHostGaps(limit), nil
 }
 
 func (s *Server) putAsyncJob(_ context.Context, rec AsyncJobRecord) error {

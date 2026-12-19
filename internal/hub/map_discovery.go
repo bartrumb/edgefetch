@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
+	"github.com/bartrumb/edgefetch/v2/internal/weburl"
 )
 
 // jsLen is a string's length in UTF-16 code units, like JavaScript's `String.prototype.length`.
@@ -56,53 +57,14 @@ func asciiLowerString(s string) string {
 
 func trimHostDots(h string) string { return strings.TrimRight(strings.ToLower(h), ".") }
 
-// jsParseURL resolves raw against base like `new URL(raw, base)` and normalizes it like the WHATWG serializer:
-// lowercase scheme and host, default port dropped, empty http(s) path becomes "/". base may be "".
-func jsParseURL(raw, base string) (*url.URL, bool) {
-	raw = strings.TrimFunc(raw, func(r rune) bool { return r <= 0x20 })
-	raw = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(raw)
-	ref, err := url.Parse(raw)
-	if err != nil {
-		return nil, false
-	}
-	if !ref.IsAbs() {
-		if base == "" {
-			return nil, false
-		}
-		b, ok := jsParseURL(base, "")
-		if !ok {
-			return nil, false
-		}
-		ref = b.ResolveReference(ref)
-	}
-	ref.Scheme = strings.ToLower(ref.Scheme)
-	if ref.Scheme == "http" || ref.Scheme == "https" {
-		if ref.Host == "" || ref.Opaque != "" {
-			return nil, false
-		}
-		ref.Host = strings.ToLower(ref.Host)
-		if (ref.Scheme == "https" && strings.HasSuffix(ref.Host, ":443")) || (ref.Scheme == "http" && strings.HasSuffix(ref.Host, ":80")) {
-			ref.Host = ref.Host[:strings.LastIndexByte(ref.Host, ':')]
-		} else if strings.HasSuffix(ref.Host, ":") {
-			ref.Host = strings.TrimSuffix(ref.Host, ":")
-		}
-		if ref.Path == "" {
-			ref.Path, ref.RawPath = "/", ""
-		}
-	}
-	return ref, true
-}
+// jsParseURL is `new URL(raw, base)`.
+func jsParseURL(raw, base string) (*url.URL, bool) { return weburl.Parse(raw, base) }
 
 func jsHostname(u *url.URL) string { return strings.ToLower(u.Hostname()) }
 
 func jsOrigin(u *url.URL) string { return u.Scheme + "://" + u.Host }
 
-func jsPathname(u *url.URL) string {
-	if p := u.EscapedPath(); p != "" {
-		return p
-	}
-	return "/"
-}
+func jsPathname(u *url.URL) string { return weburl.Path(u) }
 
 func jsSearch(u *url.URL) string {
 	if u.RawQuery == "" {
@@ -111,7 +73,7 @@ func jsSearch(u *url.URL) string {
 	return "?" + u.RawQuery
 }
 
-func jsClearHash(u *url.URL) { u.Fragment, u.RawFragment = "", "" }
+func jsClearHash(u *url.URL) { weburl.ClearFragment(u) }
 
 // mapSharedMultiTenantHosts are platforms whose subdomains or paths belong to unrelated tenants: a seed redirect to
 // one of them never widens the map's host scope.

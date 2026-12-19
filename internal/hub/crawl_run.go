@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 )
 
 // CrawlStep asks for one part of a crawl that another hub runs and stores. A step ends after Seconds, so that a long
@@ -48,10 +49,10 @@ type crawlRun struct {
 
 func (h *RouteHandler) newCrawlRun(ctx context.Context, job *liveJob, o crawlOptions, hdr http.Header) *crawlRun {
 	r := &crawlRun{h: h, job: job, opts: o, hdr: hdr, seen: map[string]bool{}}
-	if o.sitemap != "only" {
+	if o.Sitemap != "only" {
 		r.add(o.root.String(), 0)
 	}
-	if o.sitemap != "skip" && o.limit > 1 {
+	if o.Sitemap != "skip" && o.Limit > 1 {
 		for _, u := range h.crawlSeeds(ctx, job, o, hdr) {
 			r.add(u, 0)
 		}
@@ -66,7 +67,7 @@ func (r *crawlRun) add(u string, depth int) {
 	}
 }
 
-func (r *crawlRun) finished() bool { return len(r.queue) == 0 || r.done >= r.opts.limit }
+func (r *crawlRun) finished() bool { return len(r.queue) == 0 || r.done >= r.opts.Limit }
 
 // read reads the queued pages while goOn allows it, and hands each readable one to keep. It returns false when the job
 // was cancelled.
@@ -74,29 +75,29 @@ func (r *crawlRun) read(ctx context.Context, goOn func() bool, keep func(pageURL
 	h, o := r.h, r.opts
 	bypassHosts := h.effectiveRobotsBypassHosts(ctx)
 	for !r.finished() && ctx.Err() == nil && goOn() {
-		if r.done > 0 && o.delay > 0 {
+		if r.done > 0 && o.DelayMs != nil {
 			select {
 			case <-ctx.Done():
 				continue
-			case <-time.After(o.delay):
+			case <-time.After(time.Duration(*o.DelayMs) * time.Millisecond):
 			}
 		}
 		step := r.queue[0]
 		r.queue = r.queue[1:]
 		r.done++
 		// The exemption covers the hosts the owner listed, not every site this crawl links to.
-		respectRobots := o.respectRobots || !IsRobotBypassedHost(step.URL, bypassHosts)
+		respectRobots := !o.IgnoresRobots() || !IsRobotBypassedHost(step.URL, bypassHosts)
 		page, _, code := h.ExecuteScrape(ctx, ScrapeRequest{
-			URL: step.URL, Formats: []any{"markdown", "links"}, RenderMode: o.renderMode, Target: o.target, Site: o.site,
-			Visibility: o.visibility, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true,
+			URL: step.URL, Formats: []any{"markdown", "links"}, RenderMode: o.RenderMode, Target: o.Target, Site: o.Site,
+			Visibility: o.Visibility, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true,
 		}, r.hdr, ownerID)
 		if ctx.Err() != nil {
 			break
 		}
 		delete(page, "_etag")
-		okVal, _ := page["ok"].(bool)
-		readable := code == http.StatusOK && okVal
-		if readable && step.Depth < o.maxDepth && o.sitemap != "only" {
+		problem := crawljob.Problem(code, page)
+		readable := problem == ""
+		if readable && step.Depth < o.MaxDepth && o.Sitemap != "only" {
 			r.follow(step, page)
 		}
 		running := r.job.update(func(rec *AsyncJobRecord) {
@@ -107,7 +108,7 @@ func (r *crawlRun) read(ctx context.Context, goOn func() bool, keep func(pageURL
 				rec.Data = append(rec.Data, page)
 			} else {
 				rec.Failed++
-				rec.Errors = append(rec.Errors, map[string]any{"url": step.URL, "status": code, "error": scrapeProblem(page, code)})
+				rec.Errors = append(rec.Errors, map[string]any{"url": step.URL, "status": code, "error": problem})
 			}
 		})
 		if !running {
@@ -129,7 +130,7 @@ func (r *crawlRun) follow(from queuedPage, page map[string]any) {
 	}
 	sortUnderRoot(links, r.opts)
 	for _, u := range links {
-		if len(r.seen) < r.opts.limit*3 {
+		if len(r.seen) < r.opts.Limit*3 {
 			r.add(u, from.Depth+1)
 		}
 	}
@@ -137,7 +138,7 @@ func (r *crawlRun) follow(from queuedPage, page map[string]any) {
 
 // runCrawlStep reads the next pages of a crawl and returns them with the state for the step after it.
 func (h *RouteHandler) runCrawlStep(ctx context.Context, step CrawlStep, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, int) {
-	opts, problem := h.readCrawlOptions(ctx, payload)
+	opts, problem := h.readCrawlOptions(ctx, payload, ownerID, "")
 	if problem != nil {
 		return problem, http.StatusBadRequest
 	}

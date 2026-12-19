@@ -4,6 +4,8 @@
  */
 import { gunzip, gzip, readCapped, sha256Hex, TooLarge } from './bytes';
 import type { LlmEnvBindings } from './llm';
+import { SizeCappedCache } from './size-capped-cache';
+import { callCoreWasm } from './wasm-bridge';
 
 export type ArtifactRetention = 'transient' | 'stored';
 export type ArtifactVisibility = 'public' | 'private';
@@ -47,46 +49,55 @@ export function isValidRetention(raw: unknown): raw is ArtifactRetention {
   return raw === 'transient' || raw === 'stored';
 }
 
+/** The names of users seen lately, as storage keys have them: most requests ask for the same few. */
+const userNames = new SizeCappedCache<string>(256);
+
 export function sanitizeStorageUserId(userId?: string): string {
-  const trimmed = typeof userId === 'string' ? userId.trim() : '';
-  return trimmed.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'owner';
+  if (!userId || userId === 'owner') return 'owner';
+  const known = userNames.get(userId);
+  if (known) return known;
+  const { user } = callCoreWasm<{ user: string }>('tenant_user', { userId });
+  userNames.set(userId, user);
+  return user;
 }
+
+interface StoredObject {
+  kind: 'artifact' | 'derived' | 'manifest' | 'set-block' | 'set-index' | 'catalog';
+  sha256?: string;
+  retention?: ArtifactRetention;
+  version?: number;
+  format?: string;
+  jobId?: string;
+  /** Set when the object is private to a user. */
+  userId?: string | undefined;
+}
+
+/** An object's name in the bucket. Go decides (`internal/storagekeys`). Throws when a part of the name is not valid. */
+export const storageKey = (object: StoredObject): string => callCoreWasm<{ key: string }>('storage_key', object).key;
 
 /** The key of a gzipped body, by the hash of its gzip bytes. */
-export function r2ArtifactKey(retention: ArtifactRetention, blobSha256: string): string {
-  if (!isValidSha256Hex(blobSha256)) throw new Error('invalid blobSha256 (expected 64 lowercase hex characters)');
-  return `${retention === 'stored' ? 'raw' : 'tmp'}/sha256/${blobSha256.slice(0, 2)}/${blobSha256}.gz`;
-}
+export const r2ArtifactKey = (retention: ArtifactRetention, sha256: string): string => storageKey({ kind: 'artifact', retention, sha256 });
 
 /** The key of the list of results a job hands to `IngestWorkflow`. */
-export function r2ManifestKey(jobId: string): string {
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(jobId)) throw new Error('invalid jobId');
-  return `tmp/manifests/${jobId}.json`;
-}
+export const r2ManifestKey = (jobId: string): string => storageKey({ kind: 'manifest', jobId });
 
 /** The key of something made from a body, such as its Markdown. */
-export function r2DerivedKey(pipelineVersion: number, format: string, contentSha256: string): string {
-  if (!Number.isInteger(pipelineVersion) || pipelineVersion < 1) throw new Error('invalid pipelineVersion');
-  if (!/^[a-z0-9_-]{1,24}$/.test(format)) throw new Error('invalid derived format');
-  if (!isValidSha256Hex(contentSha256)) throw new Error('invalid contentSha256');
-  return `derived/${pipelineVersion}/${format}/${contentSha256}`;
-}
-
-const privateKey = (userId: string, key: string): string => `private/${sanitizeStorageUserId(userId)}/${key}`;
+export const r2DerivedKey = (version: number, format: string, sha256: string): string =>
+  storageKey({ kind: 'derived', version, format, sha256 });
 
 export function r2PrivateArtifactKey(userId: string, retention: ArtifactRetention, blobSha256: string): string {
-  return privateKey(userId, r2ArtifactKey(retention, blobSha256));
+  return storageKey({ kind: 'artifact', retention, sha256: blobSha256, userId });
 }
 
 export function r2PrivateDerivedKey(userId: string, pipelineVersion: number, format: string, contentSha256: string): string {
-  return privateKey(userId, r2DerivedKey(pipelineVersion, format, contentSha256));
+  return storageKey({ kind: 'derived', version: pipelineVersion, format, sha256: contentSha256, userId });
 }
 
 /** Where an object of this user goes, and what is recorded with it. What a member reads is always private. */
-function placeFor(userId: string, privateOnly: boolean, key: string): { key: string; owner: Record<string, string> } {
+function placeFor(userId: string, privateOnly: boolean, object: StoredObject): { key: string; owner: Record<string, string> } {
   const user = sanitizeStorageUserId(userId);
-  if (!privateOnly && user === 'owner') return { key, owner: {} };
-  return { key: privateKey(user, key), owner: { userId: user, visibility: 'private' } };
+  if (!privateOnly && user === 'owner') return { key: storageKey(object), owner: {} };
+  return { key: storageKey({ ...object, userId: user }), owner: { userId: user, visibility: 'private' } };
 }
 
 export async function writeArtifactToR2(params: {
@@ -100,7 +111,7 @@ export async function writeArtifactToR2(params: {
   const contentSha256 = await sha256Hex(rawBytes);
   const packed = await gzip(rawBytes);
   const blobSha256 = await sha256Hex(packed);
-  const { key, owner } = placeFor(userId, privateOnly, r2ArtifactKey(retention, blobSha256));
+  const { key, owner } = placeFor(userId, privateOnly, { kind: 'artifact', retention, sha256: blobSha256 });
   await bucket.put(key, packed, {
     sha256: blobSha256,
     httpMetadata: { contentType: 'application/gzip' },
@@ -113,7 +124,8 @@ export async function writeArtifactToR2(params: {
 export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; privateOnly: boolean; markdown: string }): Promise<string> {
   const bytes = new TextEncoder().encode(params.markdown);
   const sha = await sha256Hex(bytes);
-  const { key, owner } = placeFor(params.userId, params.privateOnly, r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha));
+  const page = { kind: 'derived', version: SCRAPE_PIPELINE_VERSION, format: 'markdown', sha256: sha } as const;
+  const { key, owner } = placeFor(params.userId, params.privateOnly, page);
   await params.bucket.put(key, bytes, {
     httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
     customMetadata: { pipelineVersion: String(SCRAPE_PIPELINE_VERSION), ...owner },

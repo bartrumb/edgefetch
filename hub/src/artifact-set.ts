@@ -8,7 +8,7 @@
  * its blocks are only ever looked up next to the index, so an index ID opens nothing the caller could not open.
  */
 import type { ArtifactRetention } from './storage';
-import { isValidSha256Hex, r2ArtifactKey, readVerifiedObject, sanitizeStorageUserId } from './storage';
+import { isValidSha256Hex, readVerifiedObject, storageKey } from './storage';
 import { callCoreWasmRaw } from './wasm-bridge';
 
 /** Most text in one set and in one block, and the index size cap (Go `artifactset.MaxBytes`, `MaxBlockBytes`, `MaxIndexBytes`). */
@@ -56,12 +56,9 @@ export function artifactSetSha(id: string): string | null {
   return isValidSha256Hex(sha) ? sha : '';
 }
 
-/** R2 key of one part. `userId` is set for a private set; the prefix keeps the bucket's `tmp/` and `raw/` expiry rules. */
+/** R2 key of one part. `userId` is set for a private set. */
 export function r2SetPartKey(kind: ArtifactSetPartKind, retention: ArtifactRetention, blobSha256: string, userId?: string): string {
-  if (kind === 'set-block' && userId === undefined) return r2ArtifactKey(retention, blobSha256);
-  const prefix = retention === 'stored' ? 'raw' : 'tmp';
-  const owner = userId === undefined ? '' : `private/${sanitizeStorageUserId(userId)}/`;
-  return `${prefix}/${owner}${kind === 'set-block' ? 'sha256' : 'sets'}/${blobSha256.slice(0, 2)}/${blobSha256}.gz`;
+  return storageKey({ kind, retention, sha256: blobSha256, userId });
 }
 
 /** Checks an index a node uploaded and describes it for the fetch result. */

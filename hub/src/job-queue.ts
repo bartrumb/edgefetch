@@ -1,7 +1,7 @@
 // Waiting in line: for a turn at an origin host (`HostQueue`) and for a job slot on a node (`NodeSlots`). Both admit
 // in arrival order and give up at the caller's deadline.
 import type { AgentAttachment } from './agent-hub';
-import { extractPrimaryHost } from './request-host';
+import { callCoreWasm } from './wasm-bridge';
 
 /** An error that no other node can fix, so the call ends with it. */
 export class PermanentJobError extends Error {
@@ -101,24 +101,19 @@ export class HostQueue {
   }
 }
 
-/** Hard cap on jobs one node runs at once, whatever it announces. Same as `agent.MaxJobsCeiling` in Go. */
-export const MAX_NODE_JOBS = 4;
-
-/** A node's announced job capacity is untrusted: anything but a positive whole number counts as not announced. */
+/** The job capacity a node announces, which can be anything. Undefined when it announces none. */
 export function sanitizeMaxJobs(raw: unknown): number | undefined {
-  const text = typeof raw === 'number' || typeof raw === 'string' ? String(raw).trim() : '';
-  const n = /^\d+$/.test(text) ? Number(text) : 0;
-  return n >= 1 ? Math.min(n, MAX_NODE_JOBS) : undefined;
+  if (raw === undefined || raw === null) return undefined;
+  return callCoreWasm<{ slots: number }>('node_job_capacity', { announced: String(raw) }).slots || undefined;
 }
 
-function jobCapacity(att: AgentAttachment): number {
-  return sanitizeMaxJobs(att.maxJobs) ?? 1;
-}
+/** Clamped when the node announced it. */
+const jobCapacity = (att: AgentAttachment): number => att.maxJobs ?? 1;
 
 /**
- * What decides whether a job may run next to others on one node. Mirrors `agent.JobShape` (internal/agent/slots.go),
- * which the node enforces itself: the hub keeps a job that cannot start yet in its own queue, where it may still go to
- * another node and where its timer has not started.
+ * What decides whether a job may run next to others on one node (`nodeslots.Job`). The node keeps to the same rules: the
+ * hub keeps a job that cannot start yet in its own queue, where it may still go to another node and where its timer has
+ * not started.
  */
 export interface NodeJob {
   keys: string[];
@@ -127,41 +122,25 @@ export interface NodeJob {
 
 export type FetchRequestShape = { url?: unknown; [k: string]: unknown };
 
-/** Mirrors `agent.ShapeOf`. */
 export function nodeJobOf(requests: ReadonlyArray<FetchRequestShape | undefined>, att: AgentAttachment): NodeJob {
-  const keys = new Set<string>();
-  let mayRender = false;
-  for (const r of requests) {
-    const host = extractPrimaryHost(r?.url);
-    if (host) keys.add(`site:${host.replace(/^www\./, '')}`);
-    const interact = r?.interact as { sessionId?: unknown } | null | undefined;
-    if (typeof interact?.sessionId === 'string' && interact.sessionId) keys.add(`session:${interact.sessionId}`);
-    const mode = typeof r?.renderMode === 'string' ? r.renderMode.toLowerCase() : '';
-    if (r?.kind === 'render' || interact || mode === 'always' || mode === 'auto') mayRender = true;
-  }
-  return { keys: [...keys], mayRender: mayRender && Boolean(att.capabilities?.includes('browser-v1')) };
+  const textOf = (v: unknown): string => (typeof v === 'string' ? v : '');
+  return callCoreWasm<{ job: NodeJob }>('node_job', {
+    canRender: Boolean(att.capabilities?.includes('browser-v1')),
+    requests: requests.map((r) => ({
+      url: textOf(r?.url),
+      kind: textOf(r?.kind),
+      renderMode: textOf(r?.renderMode),
+      interacts: Boolean(r?.interact),
+      sessionId: textOf((r?.interact as { sessionId?: unknown } | null | undefined)?.sessionId),
+    })),
+  }).job;
 }
 
-function sharesKey(a: NodeJob, b: NodeJob): boolean {
-  return a.keys.some((k) => b.keys.includes(k));
-}
-
-/** Mirrors `agent.JobShape.CanJoin`: a free slot, no shared site, and one slot left for jobs that do not render. */
-function canJoinNode(job: NodeJob, running: NodeJob[], capacity: number): boolean {
-  if (running.length >= capacity || running.some((r) => sharesKey(r, job))) return false;
-  return !job.mayRender || capacity === 1 || running.filter((r) => r.mayRender).length < capacity - 1;
-}
-
-/** Moves every waiting entry that may start to `running`, in order. An entry never overtakes one for the same site. */
-function startJobs<T>(running: T[], waiting: T[], jobOf: (entry: T) => NodeJob, capacity: number): { running: T[]; waiting: T[] } {
-  const started = [...running];
-  const left: T[] = [];
-  for (const entry of waiting) {
-    const job = jobOf(entry);
-    if (canJoinNode(job, started.map(jobOf), capacity) && !left.some((w) => sharesKey(jobOf(w), job))) started.push(entry);
-    else left.push(entry);
-  }
-  return { running: started, waiting: left };
+/** The entries of `waiting` that may start now, in order, next to the jobs that run. */
+function startable<T extends { job: NodeJob }>(running: NodeJob[], waiting: T[], slots: number): T[] {
+  if (waiting.length === 0) return [];
+  const { start } = callCoreWasm<{ start: number[] }>('node_jobs_startable', { running, waiting: waiting.map((w) => w.job), slots });
+  return start.map((i) => waiting[i]!);
 }
 
 type NodeTurn = Turn & { job: NodeJob };
@@ -198,18 +177,19 @@ export class NodeSlots {
 
   /** Whether `job` would start right away on this node, next to the jobs already claimed there. */
   wouldStart(att: AgentAttachment, job: NodeJob): boolean {
-    const { running, waiting } = startJobs([], this.claims.get(att.siteId) ?? [], (j) => j, jobCapacity(att));
-    return canJoinNode(job, running, jobCapacity(att)) && !waiting.some((w) => sharesKey(w, job));
+    const claimed = (this.claims.get(att.siteId) ?? []).map((j) => ({ job: j }));
+    if (claimed.length === 0) return true;
+    const asked = { job };
+    return startable([], [...claimed, asked], jobCapacity(att)).includes(asked);
   }
 
   /** True when `job` has to wait before this node can take it. */
   mustWait(att: AgentAttachment, job: NodeJob): boolean {
     const slots = this.slots.get(att.siteId);
     if (!slots) return false;
-    return (
-      slots.waiting.some((w) => sharesKey(w.job, job)) ||
-      !canJoinNode(job, slots.running.map((r) => r.job), jobCapacity(att))
-    );
+    const asked = { job };
+    const running = slots.running.map((r) => r.job);
+    return !startable(running, [...slots.waiting.map((w) => ({ job: w.job })), asked], jobCapacity(att)).includes(asked);
   }
 
   /**
@@ -238,10 +218,9 @@ export class NodeSlots {
   private startWaiting(siteId: string): void {
     const slots = this.slots.get(siteId);
     if (!slots) return;
-    const next = startJobs(slots.running, slots.waiting, (t) => t.job, slots.capacity);
-    const started = next.running.slice(slots.running.length);
-    slots.running = next.running;
-    slots.waiting = next.waiting;
+    const started = startable(slots.running.map((r) => r.job), slots.waiting, slots.capacity);
+    slots.running.push(...started);
+    slots.waiting = slots.waiting.filter((t) => !started.includes(t));
     if (slots.running.length === 0 && slots.waiting.length === 0) this.slots.delete(siteId);
     for (const turn of started) turn.start();
   }

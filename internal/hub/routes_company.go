@@ -27,10 +27,6 @@ const (
 	placesFields    = "places.displayName,places.formattedAddress,places.location,places.googleMapsUri," +
 		"places.nationalPhoneNumber,places.internationalPhoneNumber,places.rating,places.userRatingCount," +
 		"places.websiteUri,places.types"
-
-	defaultSalaryAgeDays = 180
-	// salaryRefreshBelow is the number of matching pay ranges under which salaries runs a fresh jobs search.
-	salaryRefreshBelow = 5
 )
 
 // HandleCompany serves `POST /v1/company`.
@@ -265,47 +261,29 @@ func (h *RouteHandler) ExecuteSalaries(ctx context.Context, payload map[string]a
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.salaries", 1, nil)
 	status := http.StatusOK
 	defer func() { span.End(status < 400, "") }()
-	refuse := func(code, msg string) (map[string]any, int) {
-		status = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": code, "message": msg}, status
-	}
-
-	title := strings.TrimSpace(strField(payload["title"]))
-	if title == "" {
-		return refuse("missing_title", "salaries requires `title` (e.g. \"Senior Software Engineer\").")
-	}
-	family, seniority := jobs.MatchTitleQuery(title)
-	if family == "" {
-		return refuse("unrecognized_title", "Could not normalize title \""+title+"\".")
-	}
-	location := strings.TrimSpace(strField(payload["location"]))
-	days := intField(payload["maxAgeDays"], defaultSalaryAgeDays, 1, 730)
 	now := time.Now()
-	since := now.AddDate(0, 0, -days).UnixMilli()
-	query := jobs.SalaryQuery{
-		TitleFamily: family, Seniority: firstNonEmpty(strField(payload["seniority"]), seniority),
-		LocationBucket: jobs.NormalizeLocationQuery(location), Company: strField(payload["company"]),
-		Currency: strings.ToUpper(strField(payload["currency"])), Basis: strField(payload["basis"]),
-		MaxAgeDays: days, NowMs: now.UnixMilli(),
+	req, refusal := jobs.ReadSalaryRequest(payload, now.UnixMilli())
+	if refusal != nil {
+		status = refusal.Status
+		return refusal.Body(), status
 	}
-	report := jobs.AggregateSalaries(h.salaries.Read(family, since), query)
-	refreshed := false
-	if boolField(payload["refresh"]) || report.Matched < salaryRefreshBelow {
-		args := map[string]any{"query": title, "limit": 50}
-		if location != "" {
-			args["locations"] = []any{location}
+	stored := func() []jobs.SalaryObservation { return h.salaries.Read(req.Query.TitleFamily, req.SinceMs) }
+	answer, needsSearch := req.Answer(stored(), false)
+	if needsSearch {
+		args := map[string]any{"query": req.Title, "limit": 50}
+		if req.Location != "" {
+			args["locations"] = []any{req.Location}
 		}
-		if query.Company != "" {
-			args["company"] = query.Company
+		if req.Company != "" {
+			args["company"] = req.Company
 		}
 		// ExecuteJobs records the ranges it finds.
 		if _, st := h.ExecuteJobs(ctx, args, hdr, ownerID); st == http.StatusOK {
-			refreshed = true
-			report = jobs.AggregateSalaries(h.salaries.Read(family, since), query)
+			answer, _ = req.Answer(stored(), true)
 		}
 	}
 	out := map[string]any{}
-	raw, err := json.Marshal(report)
+	raw, err := json.Marshal(answer)
 	if err == nil {
 		err = json.Unmarshal(raw, &out)
 	}
@@ -313,7 +291,5 @@ func (h *RouteHandler) ExecuteSalaries(ctx context.Context, payload map[string]a
 		status = http.StatusInternalServerError
 		return map[string]any{"ok": false, "error": "internal_error"}, status
 	}
-	out["ok"], out["refreshed"] = true, refreshed
-	out["source"] = "employer-posted pay ranges from official ATS job boards seen by EdgeFetch jobs searches"
 	return out, status
 }

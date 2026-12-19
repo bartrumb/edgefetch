@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -246,20 +247,24 @@ func (h *RouteHandler) HandleHosts(w http.ResponseWriter, r *http.Request, gaps 
 	}
 	_, span, _ := otel.StartChildSpan(r.Context(), h.deps.OtelExporter, spanName, 1, nil)
 	defer span.End(true, "")
+	if gaps {
+		q := r.URL.Query()
+		asked := hostgaps.Read(q.Get("days"), q.Get("limit"), q.Get("unadapted"), time.Now().UnixMilli())
+		out := map[string]any{"ok": true, "configured": h.deps.HostGaps != nil, "windowDays": asked.Days, "sinceMs": asked.SinceMs}
+		list := []hostgaps.Gap{}
+		if h.deps.HostGaps != nil && p.MaySeeFleet() {
+			list = hostgaps.List(h.deps.HostGaps(asked.SinceMs), asked)
+		}
+		out["hosts"], out["gaps"] = list, list // `gaps` is the older name
+		if !p.MaySeeFleet() {
+			out["visibility"] = "private"
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 || limit > 500 {
 		limit = 100
-	}
-	if gaps {
-		var list []map[string]any
-		if h.deps.ListHostGaps != nil && p.MaySeeFleet() {
-			list, _ = h.deps.ListHostGaps(r.Context(), limit)
-		}
-		if list == nil {
-			list = []map[string]any{}
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "gaps": list})
-		return
 	}
 	var list []map[string]any
 	if h.deps.ListHosts != nil && p.MaySeeFleet() {

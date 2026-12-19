@@ -23,3 +23,8 @@ export function validatePublicHttpsTargetUrl(raw: unknown, selfHost?: string): P
   const answer = callCoreWasm<{ reason: string; message: string }>('check_public_url', { url: origin, selfHost });
   return answer.reason ? refused(answer.reason, answer.message) : { ok: true, url, normalized: url.toString() };
 }
+
+/** An address in the form `new URL` gives it, which also writes a name in other letters as DNS has it. What is not one stays. */
+export function normalizeAddress(raw: unknown): unknown {
+  return typeof raw === 'string' ? (URL.parse(raw.trim())?.href ?? raw) : raw;
+}

@@ -1,0 +1,43 @@
+package main
+
+import (
+	"encoding/json"
+
+	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
+)
+
+// handleTenantRPC serves the names that keep one user's data apart from everything else.
+func handleTenantRPC(op string, payload json.RawMessage) (any, bool, error) {
+	var p struct {
+		UserID  string `json:"userId"`
+		Name    string `json:"name"`
+		Key     string `json:"key"`
+		Private bool   `json:"private"`
+	}
+	switch op {
+	case "storage_key": // the name of an object in the bucket
+		var object storagekeys.Object
+		if err := json.Unmarshal(payload, &object); err != nil {
+			return nil, true, err
+		}
+		key, err := storagekeys.Key(object)
+		return map[string]any{"key": key}, true, err
+	case "tenant_user", "collection_resolve", "collection_key", "collection_name":
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+	}
+	switch op {
+	case "tenant_user": // a user's name in storage keys
+		return map[string]any{"user": tenant.User(p.UserID)}, true, nil
+	case "collection_resolve": // the collection a caller names
+		collection, refusal := tenant.ResolveCollection(p.Name, p.UserID, p.Private)
+		return map[string]any{"collection": collection, "refusal": refusal}, true, nil
+	case "collection_key": // the key of a collection this hub stored
+		return map[string]any{"key": tenant.CollectionKey(p.Key, p.UserID, p.Private)}, true, nil
+	case "collection_name": // and the name its user knows it by
+		return map[string]any{"name": tenant.CollectionName(p.Key, p.UserID)}, true, nil
+	}
+	return nil, false, nil
+}

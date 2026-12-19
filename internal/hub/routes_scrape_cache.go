@@ -6,13 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -258,36 +257,9 @@ func lowerHeadersMap(in map[string]string) map[string]string { return mergeLower
 func strField(v any) string                                  { s, _ := v.(string); return s }
 func boolField(v any) bool                                   { b, _ := v.(bool); return b }
 
-func floatField(v any) (float64, bool) {
-	switch x := v.(type) {
-	case float64:
-		return x, true
-	case int:
-		return float64(x), true
-	case json.Number:
-		f, err := x.Float64()
-		return f, err == nil
-	case string:
-		f, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
-		return f, err == nil
-	default:
-		return 0, false
-	}
-}
+func floatField(v any) (float64, bool) { return callerinput.Number(v) }
 
-func intField(v any, def, minV, maxV int) int {
-	f, ok := floatField(v)
-	if !ok || math.IsNaN(f) {
-		return def
-	}
-	if f <= float64(minV) {
-		return minV
-	}
-	if f >= float64(maxV) {
-		return maxV
-	}
-	return int(f)
-}
+func intField(v any, def, minV, maxV int) int { return callerinput.Int(v, def, minV, maxV) }
 
 func stringSliceField(v any) []string {
 	switch arr := v.(type) {

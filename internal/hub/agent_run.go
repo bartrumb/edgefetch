@@ -120,7 +120,11 @@ func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, 
 		body, status := h.ExecuteJobs(ctx, c.Payload, hdr, ownerID)
 		return reply(body, "", status)
 	case "search_collection":
-		hits := h.searchCollectionDocs(ctx, strField(c.Payload["collectionId"]), strField(c.Payload["query"]), ownerID, intField(c.Payload["limit"], 8, 1, 50))
+		collection := firstNonEmpty(strings.TrimSpace(strField(c.Payload["collectionId"])), "default")
+		if refusal := checkCollectionName(collection, ownerID); refusal != nil {
+			return reply(refusal.Body(), "", refusal.Status)
+		}
+		hits := h.searchCollectionDocs(ctx, collection, strField(c.Payload["query"]), ownerID, intField(c.Payload["limit"], 8, 1, 50))
 		return reply(map[string]any{"hits": hits}, "", http.StatusOK)
 	case "search_artifact":
 		res, err := h.searchArtifact(ctx, artifact, c.Payload, agentloop.SearchResultMaxChars)

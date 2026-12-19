@@ -105,11 +105,8 @@ func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Re
 			return
 		}
 		out, status := h.previewCrawlParams(payload)
-		if status >= 400 {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "bad_request")})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"success": true, "data": out})
+		out["success"] = status == http.StatusOK
+		writeJSON(w, status, out)
 
 	case subPath == "/crawl" && r.Method == http.MethodPost:
 		pr, ok := h.requireScope(w, r, "crawl:fetch")

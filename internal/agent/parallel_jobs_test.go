@@ -32,48 +32,16 @@ func testJob(id, nonce, renderMode string, urls ...string) controlMessage {
 	return msg
 }
 
-func TestJobShapeAdmission(t *testing.T) {
-	shape := func(mode string, urls ...string) JobShape {
-		return ShapeOf(testJob("j", "n", mode, urls...).Call, true)
-	}
-	plainA, plainB, plainC := shape("off", "https://a.test/1"), shape("", "https://b.test/1"), shape("off", "https://c.test/1")
-	renderA, renderB, autoC := shape("always", "https://a.test/r"), shape("always", "https://b.test/r"), shape("auto", "https://c.test/r")
-
+func TestShapeOf(t *testing.T) {
 	if ShapeOf(testJob("j", "n", "always", "https://a.test/").Call, false).MayRender {
 		t.Fatal("a node without a browser never renders")
 	}
 	if !ShapeOf(crawl.FetchCall{Requests: []crawl.Request{{URL: "https://a.test/", Kind: classify.KindRender}}}, true).MayRender {
 		t.Fatal("kind render must count as a render")
 	}
-	for _, tc := range []struct {
-		name    string
-		job     JobShape
-		running []JobShape
-		maxJobs int
-		want    bool
-	}{
-		{"idle serial node", renderA, nil, 1, true},
-		{"busy serial node", plainB, []JobShape{plainA}, 1, false},
-		{"free slot", plainB, []JobShape{renderA}, 2, true},
-		{"full node", plainC, []JobShape{plainA, plainB}, 2, false},
-		{"same site", plainA, []JobShape{renderA}, 4, false},
-		{"same site, other spelling", shape("", "https://WWW.A.test./2"), []JobShape{plainA}, 4, false},
-		{"batch that touches a running site", shape("", "https://z.test/", "https://a.test/2"), []JobShape{plainA}, 4, false},
-		{"second render would take the last slot", renderB, []JobShape{renderA}, 2, false},
-		{"second render with a slot to spare", renderB, []JobShape{renderA}, 3, true},
-		{"auto counts as a render", autoC, []JobShape{renderA, renderB}, 3, false},
-		{"plain job next to renders", plainC, []JobShape{renderA, renderB}, 3, true},
-	} {
-		if got := tc.job.CanJoin(tc.running, tc.maxJobs); got != tc.want {
-			t.Errorf("%s: CanJoin = %v, want %v", tc.name, got, tc.want)
-		}
-	}
-
-	session := func(url string) JobShape {
-		return ShapeOf(crawl.FetchCall{Requests: []crawl.Request{{URL: url, Interact: &crawl.InteractSpec{SessionID: "efsess_1"}}}}, true)
-	}
-	if session("https://b.test/").CanJoin([]JobShape{session("https://a.test/")}, 4) {
-		t.Fatal("two turns of one browser session must not overlap")
+	got := ShapeOf(crawl.FetchCall{Requests: []crawl.Request{{URL: "https://www.a.test/", Interact: &crawl.InteractSpec{SessionID: "efsess_1"}}}}, true)
+	if !got.MayRender || !slices.Equal(got.Keys, []string{"site:a.test", "session:efsess_1"}) {
+		t.Fatalf("shape = %+v", got)
 	}
 }
 

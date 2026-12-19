@@ -5,9 +5,11 @@ package callerinput
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -135,4 +137,77 @@ func hasAPIKeys(payload map[string]any) bool {
 	}
 	keys, err := json.Marshal(payload["apiKeys"])
 	return err == nil && len(extract.OfficialAPICaller{APIKeys: keys}.CallerAPIKeys()) > 0
+}
+
+// Number reads a number, also one that a caller sent as text.
+func Number(v any) (float64, bool) {
+	var f float64
+	switch x := v.(type) {
+	case float64:
+		f = x
+	case int:
+		f = float64(x)
+	case json.Number:
+		n, err := x.Float64()
+		if err != nil {
+			return 0, false
+		}
+		f = n
+	case string:
+		n, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
+		if err != nil {
+			return 0, false
+		}
+		f = n
+	default:
+		return 0, false
+	}
+	return f, !math.IsNaN(f) && !math.IsInf(f, 0)
+}
+
+// Int reads a whole number between lowest and highest. What is not a number becomes fallback.
+func Int(v any, fallback, lowest, highest int) int {
+	f, ok := Number(v)
+	if !ok {
+		return fallback
+	}
+	return int(min(max(math.Floor(f), float64(lowest)), float64(highest)))
+}
+
+// Text reads a text without the spaces around it. What is not a text is empty.
+func Text(v any) string {
+	s, _ := v.(string)
+	return strings.TrimSpace(s)
+}
+
+// Truthy is JavaScript's Boolean(v) for decoded JSON.
+func Truthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0 && !math.IsNaN(x)
+	case int:
+		return x != 0
+	}
+	return true
+}
+
+// Refusal is the answer to a request that is not carried out.
+type Refusal struct {
+	Status  int    `json:"status"`
+	Code    string `json:"error"`
+	Message string `json:"message"`
+}
+
+// Refuse returns the refusal of a request that the caller has to change.
+func Refuse(code, message string) *Refusal { return &Refusal{400, code, message} }
+
+// Body is the reply that tells the caller.
+func (r *Refusal) Body() map[string]any {
+	return map[string]any{"ok": false, "error": r.Code, "message": r.Message}
 }

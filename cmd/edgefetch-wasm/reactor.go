@@ -13,7 +13,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 	"github.com/bartrumb/edgefetch/v2/internal/trackerlist"
 )
@@ -116,6 +115,10 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleErrorReportRPC,
 	handleCollectionRPC,
 	handleTraceRPC,
+	handleCrawlRPC,
+	handleTenantRPC,
+	handleNodeSlotsRPC,
+	handleHostGapsRPC,
 }
 
 // rawHandlers do the same for dispatchWasmRawRPC, whose operations get one large text next to their JSON.
@@ -400,8 +403,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		return evalAdapterFixtureOp(env.Payload)
 	case "wasm_mem_stats":
 		return wasmMemStats()
-	case "path_patterns":
-		return validatePathPatterns(env.Payload)
 	case "wiki_parse_url":
 		return parseWikiURL(env.Payload)
 	case "classify_waf":
@@ -452,18 +453,6 @@ func wasmMemStats() (any, error) {
 		"init":    memStatsSnapshot(&initMemStats),
 		"current": memStatsSnapshot(&cur),
 	}, nil
-}
-
-func validatePathPatterns(payload json.RawMessage) (any, error) {
-	var p struct {
-		Patterns any    `json:"patterns"`
-		Field    string `json:"field"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	patterns, msg, ok := pathpattern.Validate(p.Patterns, p.Field)
-	return map[string]any{"ok": ok, "patterns": patterns, "message": msg}, nil
 }
 
 func parseWikiURL(payload json.RawMessage) (any, error) {

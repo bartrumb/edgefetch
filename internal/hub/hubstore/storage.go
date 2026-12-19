@@ -15,7 +15,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 )
 
 type blobMeta struct {
@@ -451,55 +453,66 @@ func (s *Store) RecordHostTelemetry(host, outcome string, status int, wafVendor,
 	_ = s.saveStateLocked()
 }
 
-func (s *Store) queryHosts(limit, defLim, maxLim int, gapsOnly bool) []map[string]any {
+// ListHosts returns host telemetry sorted by total requests descending.
+func (s *Store) ListHosts(limit int) []map[string]any {
 	if limit <= 0 {
-		limit = defLim
+		limit = 100
 	}
-	limit = min(limit, maxLim)
+	limit = min(limit, 1000)
 	s.mu.RLock()
 	rows := make([]hostTelemetryRecord, 0, len(s.state.Hosts))
 	for _, v := range s.state.Hosts {
-		if !gapsOnly || (v.AdapterID == "" && (v.BlockedCount+v.ChallengeCount > 0 || v.OKCount >= 1)) {
-			rows = append(rows, *v)
-		}
+		rows = append(rows, *v)
 	}
 	s.mu.RUnlock()
-	totalOf := func(r hostTelemetryRecord) int { return r.OKCount + r.BlockedCount + r.ChallengeCount + r.ErrorCount }
 	slices.SortFunc(rows, func(a, b hostTelemetryRecord) int {
-		if gapsOnly && (b.BlockedCount+b.ChallengeCount) != (a.BlockedCount+a.ChallengeCount) {
-			return (b.BlockedCount + b.ChallengeCount) - (a.BlockedCount + a.ChallengeCount)
-		}
-		if d := totalOf(b) - totalOf(a); d != 0 {
-			return d
-		}
-		if !gapsOnly && a.UpdatedAt != b.UpdatedAt {
-			return int(b.UpdatedAt - a.UpdatedAt)
-		}
-		return strings.Compare(a.Host, b.Host)
+		return cmp.Or(cmp.Compare(b.requests(), a.requests()), cmp.Compare(b.UpdatedAt, a.UpdatedAt), strings.Compare(a.Host, b.Host))
 	})
 	rows = rows[:min(len(rows), limit)]
 	out := make([]map[string]any, len(rows))
 	for i, r := range rows {
-		reqs := totalOf(r)
-		m := map[string]any{"host": r.Host, "requests": reqs, "okCount": r.OKCount, "blockedCount": r.BlockedCount}
-		m["challengeCount"], m["errorCount"], m["wafVendor"], m["contentState"], m["updatedAt"] = r.ChallengeCount, r.ErrorCount, r.WAFVendor, r.ContentState, r.UpdatedAt
-		if !gapsOnly {
-			avgLat := int64(0)
-			if reqs > 0 {
-				avgLat = r.TotalLatencyMs / int64(reqs)
-			}
-			m["lastStatus"], m["lastOutcome"], m["adapterId"], m["avgLatencyMs"] = r.LastStatus, r.LastOutcome, r.AdapterID, avgLat
-		}
-		out[i] = m
+		out[i] = r.row()
 	}
 	return out
 }
 
-// ListHosts returns host telemetry sorted by total requests descending.
-func (s *Store) ListHosts(limit int) []map[string]any { return s.queryHosts(limit, 100, 1000, false) }
+func (r *hostTelemetryRecord) requests() int {
+	return r.OKCount + r.BlockedCount + r.ChallengeCount + r.ErrorCount
+}
 
-// ListHostGaps returns unadapted hosts ranked by WAF/challenge friction and request volume.
-func (s *Store) ListHostGaps(limit int) []map[string]any { return s.queryHosts(limit, 50, 500, true) }
+func (r *hostTelemetryRecord) avgLatencyMs() int64 {
+	if n := r.requests(); n > 0 {
+		return r.TotalLatencyMs / int64(n)
+	}
+	return 0
+}
+
+func (r *hostTelemetryRecord) row() map[string]any {
+	return map[string]any{
+		"host": r.Host, "requests": r.requests(), "okCount": r.OKCount, "blockedCount": r.BlockedCount,
+		"challengeCount": r.ChallengeCount, "errorCount": r.ErrorCount, "wafVendor": r.WAFVendor, "contentState": r.ContentState,
+		"updatedAt": r.UpdatedAt, "lastStatus": r.LastStatus, "lastOutcome": r.LastOutcome, "adapterId": r.AdapterID,
+		"avgLatencyMs": r.avgLatencyMs(),
+	}
+}
+
+// HostGaps returns what is known about the hosts requested since sinceMs, for hostgaps.List. This hub counts requests
+// per host and not which of them needed a browser.
+func (s *Store) HostGaps(sinceMs int64) []hostgaps.Host {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []hostgaps.Host
+	for _, r := range s.state.Hosts {
+		if r.UpdatedAt >= sinceMs {
+			out = append(out, hostgaps.Host{
+				Host: r.Host, TotalFetches: float64(r.requests()), NonOKCount: float64(r.requests() - r.OKCount),
+				AvgDurationMs: float64(r.avgLatencyMs()), LastSeenAt: float64(r.UpdatedAt),
+			})
+		}
+	}
+	slices.SortFunc(out, func(a, b hostgaps.Host) int { return strings.Compare(a.Host, b.Host) })
+	return out
+}
 
 // PutJob stores or updates an async job (`batch_scrape`, `crawl`, `agent`, `catalog`).
 func (s *Store) PutJob(kind, id, ownerID string, data map[string]any) {
@@ -512,35 +525,15 @@ func (s *Store) PutJob(kind, id, ownerID string, data map[string]any) {
 	}
 }
 
-const (
-	jobKeepFor          = 24 * time.Hour
-	maxStoredJobs       = 128
-	maxStoredMemberJobs = 16
-)
-
-// dropOldJobsLocked removes jobs older than a day and the oldest ones above the limits. Job records hold whole pages
-// and are written together, so they must not pile up.
+// dropOldJobsLocked removes jobs above the limits. Job records hold whole pages and are written together, so they must
+// not pile up.
 func (s *Store) dropOldJobsLocked(now time.Time) {
-	keys := make([]string, 0, len(s.state.Jobs))
+	kept := make([]crawljob.KeptJob, 0, len(s.state.Jobs))
 	for key, rec := range s.state.Jobs {
-		if now.UnixMilli()-rec.UpdatedAt > jobKeepFor.Milliseconds() {
-			delete(s.state.Jobs, key)
-			continue
-		}
-		keys = append(keys, key)
+		kept = append(kept, crawljob.KeptJob{ID: key, User: rec.OwnerID, At: rec.UpdatedAt})
 	}
-	slices.SortFunc(keys, func(a, b string) int {
-		return cmp.Or(cmp.Compare(s.state.Jobs[b].UpdatedAt, s.state.Jobs[a].UpdatedAt), cmp.Compare(a, b))
-	})
-	kept, perOwner := 0, map[string]int{}
-	for _, key := range keys {
-		owner := s.state.Jobs[key].OwnerID
-		if kept >= maxStoredJobs || (owner != "" && owner != "owner" && perOwner[owner] >= maxStoredMemberJobs) {
-			delete(s.state.Jobs, key)
-			continue
-		}
-		kept++
-		perOwner[owner]++
+	for _, key := range crawljob.JobsToDrop(kept, now.UnixMilli()) {
+		delete(s.state.Jobs, key)
 	}
 }
 

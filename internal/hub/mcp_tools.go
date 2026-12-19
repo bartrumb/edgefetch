@@ -8,6 +8,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/docs"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -199,6 +200,10 @@ func (h *RouteHandler) executeMCPToolCall(
 
 	case "search_collection":
 		colID := firstNonEmpty(strField(args["collectionId"]), "default")
+		if refusal := checkCollectionName(colID, ownerID); refusal != nil {
+			isErr, errReason = true, refusal.Code
+			return formatMCPToolPayload(refusal.Body(), true)
+		}
 		q := strField(args["query"])
 		hits := h.searchCollectionDocs(ctx, colID, q, ownerID, intField(args["limit"], 10, 1, 100))
 		return formatMCPToolPayload(map[string]any{"ok": true, "collectionId": colID, "query": q, "hits": hits}, false)
@@ -296,7 +301,7 @@ func (h *RouteHandler) executeMCPToolCall(
 				isErr = true
 				return formatMCPToolPayload(map[string]any{"ok": false, "error": "crawl_not_found"}, true)
 			}
-			return formatMCPToolPayload(asyncJobReply(*rec, intField(args["offset"], 0, 0, maxCrawlPages), intField(args["limit"], 0, 0, 50)), false)
+			return formatMCPToolPayload(asyncJobReply(*rec, intField(args["offset"], 0, 0, crawljob.MaxPages), intField(args["limit"], 0, 0, 50)), false)
 		}
 		out, st := h.crawlForMCP(ctx, args, hdr, ownerID)
 		if crTrace, ok := out["trace"].([]crawl.TraceStep); ok && len(crTrace) > 0 {

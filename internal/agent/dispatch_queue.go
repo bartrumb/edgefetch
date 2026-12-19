@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/nodeslots"
 )
 
 const maxQueuedDispatches = 8
@@ -99,11 +100,13 @@ func (q *dispatchQueue) takeLocked() *dispatchJob {
 	for _, r := range q.running {
 		running = append(running, r.shape)
 	}
-	for i, job := range q.items {
-		passedOver := slices.ContainsFunc(q.items[:i], func(it *dispatchJob) bool { return it.shape.sharesKey(job.shape) })
-		if passedOver || !job.shape.CanJoin(running, q.maxJobs) {
-			continue
-		}
+	waiting := make([]JobShape, 0, len(q.items))
+	for _, it := range q.items {
+		waiting = append(waiting, it.shape)
+	}
+	if start := nodeslots.Startable(running, waiting, q.maxJobs); len(start) > 0 {
+		i := start[0]
+		job := q.items[i]
 		q.items = slices.Delete(q.items, i, i+1)
 		q.running = append(q.running, job)
 		if n := len(job.msg.Call.Requests); n > 1 {

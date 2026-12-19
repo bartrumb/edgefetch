@@ -28,7 +28,6 @@ type catalogRun struct {
 	target, site string
 	hdr          http.Header
 	ownerKey     string
-	private      bool
 	// handOver takes the products when another hub relayed the request. That hub keeps them, so this one does not.
 	handOver func(products string, hashes catalog.SnapshotHashBundle)
 	maxBytes int
@@ -48,19 +47,9 @@ type catalogRun struct {
 func newCatalogRun(h *RouteHandler, plan *catalog.CatalogPullPlan, reqPauseMs *int, ownerKey string, private bool) *catalogRun {
 	now := time.Now()
 	r := &catalogRun{
-		h: h, plan: plan, reqPauseMs: reqPauseMs, ownerKey: ownerKey, private: private, started: now,
+		h: h, plan: plan, reqPauseMs: reqPauseMs, ownerKey: ownerKey, started: now,
 		maxBytes: catalog.MaxCatalogInMemoryBytes, position: map[string]int{}, size: map[string]int{},
-		sum: catalog.CatalogStatusSummary{
-			OK: true, CatalogID: "cat_" + randomHex(8), Status: catalog.StatusRunning, Platform: plan.InitialPlatform,
-			Origin: plan.Origin, Collection: plan.Collection, Country: plan.Country, PauseMs: plan.EffectivePauseMs,
-			CreatedAt: isoTime(now), UpdatedAt: isoTime(now),
-		},
-	}
-	if plan.Fields == "lean" {
-		r.sum.Fields = plan.Fields
-	}
-	if private {
-		r.sum.Visibility = "private"
+		sum: catalog.NewRun(plan, "cat_"+randomHex(8), private, isoTime(now)),
 	}
 	return r
 }
@@ -342,7 +331,7 @@ func (r *catalogRun) finish() {
 		r.handOver(catalog.SerializeRecordsNDJSON(r.records), hashes)
 		return
 	}
-	if products, old, ok := r.h.catSt.lastComplete(r.ownerKey, r.plan.Origin, r.plan.Collection, r.sum.CatalogID, r.private); ok {
+	if products, old, ok := r.h.catSt.lastComplete(r.ownerKey, r.sum); ok {
 		if warning, previous, shrunk := catalog.EvaluateShrinkGuard(products, len(r.records)); shrunk {
 			r.sum.Warning, r.sum.PreviousProducts = warning, &previous
 		}

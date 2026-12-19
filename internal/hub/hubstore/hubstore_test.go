@@ -78,9 +78,11 @@ func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
 	if len(hosts) != 2 || hosts[0]["host"] != "docs.example.com" || hosts[0]["blockedCount"] != 1 {
 		t.Fatalf("unexpected ListHosts: %+v", hosts)
 	}
-	gaps := s2.ListHostGaps(10)
-	if len(gaps) != 1 || gaps[0]["host"] != "docs.example.com" {
-		t.Fatalf("unexpected ListHostGaps (adapted host must be excluded): %+v", gaps)
+	if seen := s2.HostGaps(0); len(seen) != 2 || seen[1].Host != "docs.example.com" || seen[1].NonOKCount != 1 {
+		t.Fatalf("unexpected HostGaps: %+v", seen)
+	}
+	if later := s2.HostGaps(time.Now().UnixMilli() + 60_000); len(later) != 0 {
+		t.Fatalf("hosts seen before the window must be left out: %+v", later)
 	}
 
 	if _, ok := s2.GetJob("crawl", "job-1", "bob", false); ok {

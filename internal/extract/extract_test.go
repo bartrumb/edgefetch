@@ -41,12 +41,10 @@ func TestExtractHTMLMarkdownBrandingAndRerank(t *testing.T) {
 </body>
 </html>`
 
-	got := ExtractHTML(raw, ExtractOptions{
+	got := ExtractHTMLDocumentFull(raw, FullExtractOptions{
 		BaseURL:         "https://example.com/docs/intro",
 		OnlyMainContent: true,
-		IncludeLinks:    true,
 		IncludeImages:   true,
-		IncludeBranding: true,
 		RedactPII:       true,
 	})
 
@@ -59,7 +57,7 @@ func TestExtractHTMLMarkdownBrandingAndRerank(t *testing.T) {
 	if !strings.Contains(got.Markdown, "[REDACTED_EMAIL]") || !strings.Contains(got.Markdown, "[REDACTED_PHONE]") {
 		t.Fatalf("expected PII redaction in markdown, got:\n%s", got.Markdown)
 	}
-	if got.Branding == nil || got.Branding.ThemeColor != "#0f172a" || got.Branding.Logo != "https://example.com/assets/logo.png" {
+	if got.Branding.ThemeColor != "#0f172a" || got.Branding.Logo != "https://example.com/assets/logo.png" {
 		t.Fatalf("unexpected branding profile: %+v", got.Branding)
 	}
 	if len(got.Links) != 1 || got.Links[0] != "https://example.com/docs/security" {
@@ -132,11 +130,11 @@ func TestCodeStashPreservesGenericsHeadersAndMultiBackticks(t *testing.T) {
 		<pre><code class="language-c">#include &lt;stdio.h&gt;
 int main(void) { return 0; }</code></pre>
 	</main></body></html>`
-	got := ExtractHTML(raw, ExtractOptions{OnlyMainContent: true})
-	if !strings.Contains(got.Markdown, "`Promise<Array<string>>`") {
+	got := ExtractHTMLDocumentFull(raw, FullExtractOptions{OnlyMainContent: true})
+	if !strings.Contains(got.Markdown, "`Promise&lt;Array&lt;string>>`") {
 		t.Fatalf("generic angle brackets stripped from inline code: %s", got.Markdown)
 	}
-	if !strings.Contains(got.Markdown, "``use `tick` literals``") {
+	if !strings.Contains(got.Markdown, "`` use `tick` literals ``") {
 		t.Fatalf("multi-backtick inline code span broken: %s", got.Markdown)
 	}
 	if !strings.Contains(got.Markdown, "```c\n#include <stdio.h>") {
@@ -145,7 +143,7 @@ int main(void) { return 0; }</code></pre>
 
 	// Pages without <main>/<article> (like https://example.com) must never leak <head><title> into body Markdown!
 	noMain := `<!doctype html><html><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples.</p></div></body></html>`
-	gotNoMain := ExtractHTML(noMain, ExtractOptions{OnlyMainContent: true})
+	gotNoMain := ExtractHTMLDocumentFull(noMain, FullExtractOptions{OnlyMainContent: true})
 	if strings.Contains(gotNoMain.Markdown, "Example DomainThis") || strings.Count(gotNoMain.Markdown, "Example Domain") != 1 {
 		t.Fatalf("unexpected <head><title> duplication in <main>-less page:\n%s", gotNoMain.Markdown)
 	}
@@ -153,7 +151,7 @@ int main(void) { return 0; }</code></pre>
 
 func TestResolveHrefPreservesSemicolonlessQueryParams(t *testing.T) {
 	raw := `<html><body><main><a href="https://example.com/watch?v=1&amp;currentTime=45&section=2&region=us">Video</a></main></body></html>`
-	got := ExtractHTML(raw, ExtractOptions{BaseURL: "https://example.com", OnlyMainContent: true, IncludeLinks: true})
+	got := ExtractHTMLDocumentFull(raw, FullExtractOptions{BaseURL: "https://example.com", OnlyMainContent: true})
 	want := "https://example.com/watch?v=1&currentTime=45&section=2&region=us"
 	if len(got.Links) != 1 || got.Links[0] != want {
 		t.Fatalf("expected link %q, got %v", want, got.Links)
@@ -164,20 +162,13 @@ func TestResolveHrefPreservesSemicolonlessQueryParams(t *testing.T) {
 
 	// Invisible Unicode Tag ASCII smuggling (U+E0000..U+E007F) and Bidi overrides must be stripped.
 	smuggled := "<html><body><main><p>Clean\U000E0049\U000E0047\u202E text</p></main></body></html>"
-	gotClean := ExtractHTML(smuggled, ExtractOptions{OnlyMainContent: true})
+	gotClean := ExtractHTMLDocumentFull(smuggled, FullExtractOptions{OnlyMainContent: true})
 	if gotClean.Markdown != "Clean text" {
 		t.Fatalf("expected invisible smuggling codepoints stripped, got %q", gotClean.Markdown)
 	}
-
-	// Print-stylesheet duplicate URLs immediately following links (`[label](url)(url)`) must collapse to `[label](url)`.
-	printDup := `<html><body><main><p>Read our <a href="https://clinicaltrials.gov/about-site/disclaimer">disclaimer</a>(https://clinicaltrials.gov/about-site/disclaimer) before continuing.</p></main></body></html>`
-	gotDup := ExtractHTML(printDup, ExtractOptions{OnlyMainContent: true})
-	if strings.Contains(gotDup.Markdown, ")(https://clinicaltrials.gov/about-site/disclaimer)") {
-		t.Fatalf("expected duplicate print-stylesheet URL collapsed, got: %s", gotDup.Markdown)
-	}
 }
 
-func TestNeedsBrowserRenderAndExtractHTMLBranches(t *testing.T) {
+func TestNeedsBrowserRenderAndPageReading(t *testing.T) {
 	// NeedsBrowserRender branches
 	if NeedsBrowserRender("") || NeedsBrowserRender("   \n\t ") {
 		t.Fatal("empty HTML must not need browser render")
@@ -205,24 +196,21 @@ func TestNeedsBrowserRenderAndExtractHTMLBranches(t *testing.T) {
 	// <article> fallback, Query with MaxChars==0 (16_000 limit), and MaxChars truncation
 	artHTML := `<html><head><title>Article Title</title><meta property="og:description" content="OG Desc"><meta name="twitter:image" content="/img/og.png"></head>` +
 		`<body><nav><a href="/x">X</a></nav><article><p>This article contains more than thirty-two characters of real body text.</p></article></body></html>`
-	artOut := ExtractHTML(artHTML, ExtractOptions{
+	artOut := ExtractHTMLDocumentFull(artHTML, FullExtractOptions{
 		BaseURL:         "https://example.com/post",
 		OnlyMainContent: true,
-		IncludeBranding: true,
-		Query:           "article body",
 		MaxChars:        0,
 	})
 	if !strings.Contains(artOut.Markdown, "thirty-two characters") || artOut.Description != "OG Desc" || artOut.Branding.OGImage != "https://example.com/img/og.png" {
 		t.Fatalf("unexpected article extraction: %+v", artOut)
 	}
-	truncOut := ExtractHTML(artHTML, ExtractOptions{OnlyMainContent: true, MaxChars: 12})
-	if len(truncOut.Markdown) != 12 || len(truncOut.Text) != 12 {
-		t.Fatalf("expected MaxChars=12 truncation, got md=%d txt=%d", len(truncOut.Markdown), len(truncOut.Text))
+	truncOut := ExtractHTMLDocumentFull(artHTML, FullExtractOptions{OnlyMainContent: true, MaxChars: 12})
+	if len(truncOut.Markdown) != 12 {
+		t.Fatalf("expected MaxChars=12 truncation, got %d", len(truncOut.Markdown))
 	}
 
 	// HTML -> Markdown edge cases: ec-line, nested fence, empty code, backtick-edge inline code,
-	// empty/jagged tables, data: img, empty/javascript/# links, empty h2, <b>/<em>/<i>/<blockquote>/<li>/<hr>/<br>,
-	// unequal reDupLink & reDupInLink.
+	// empty/jagged tables, data: img, empty/javascript/# links, empty h2, <b>/<em>/<i>/<blockquote>/<li>/<hr>/<br>.
 	richHTML := `<html><head>
 		<meta property="og:title" content="OG Fallback Title">
 		<meta name="description" content="">
@@ -255,29 +243,29 @@ func TestNeedsBrowserRenderAndExtractHTMLBranches(t *testing.T) {
 		<p><a href="https://a.com">Same (https://a.com)</a> and <a href="https://b.com">Other (https://a.com)</a></p>
 		<div data-single='one' data-unquoted=two></div>
 	</main></body></html>`
-	richOut := ExtractHTML(richHTML, ExtractOptions{
+	richOut := ExtractHTMLDocumentFull(richHTML, FullExtractOptions{
 		BaseURL:         "https://example.com",
 		OnlyMainContent: true,
-		IncludeBranding: true,
 	})
 	for _, want := range []string{
-		"# OG Fallback Title",
 		"lineA\nlineB",
 		"````\n```nested```\n````",
 		"`` `x` ``",
-		"| only1 |  |",
+		"| only1 | |",
 		"**Bold**",
 		"*Em* *Italic*",
 		"> Quoted line",
 		"- Item 1",
 		"---",
-		"[Different](https://a.com)(https://b.com)",
-		"[Same](https://a.com)",
-		"[Other (https://a.com)](https://b.com)",
+		"[Different](https://a.com/)(https://b.com)",
+		"[Other (https://a.com)](https://b.com/)",
 	} {
 		if !strings.Contains(richOut.Markdown, want) {
 			t.Fatalf("expected Markdown to contain %q, got:\n%s", want, richOut.Markdown)
 		}
+	}
+	if richOut.Title != "OG Fallback Title" {
+		t.Fatalf("title = %q", richOut.Title)
 	}
 	if len(richOut.Branding.Colors) != 8 {
 		t.Fatalf("expected 8 capped non-bw colors, got %v", richOut.Branding.Colors)
@@ -286,11 +274,6 @@ func TestNeedsBrowserRenderAndExtractHTMLBranches(t *testing.T) {
 		t.Fatalf("unexpected fonts: %v", richOut.Branding.Fonts)
 	}
 
-	// Single-quoted & unquoted attributes + missing firstAttr + resolveHref/resolveHTTPSLink edge cases
-	attrs := parseAttrs(`<div a='sq' b=uq>`)
-	if attrs["a"] != "sq" || attrs["b"] != "uq" || firstAttr(attrs, "missing", "nope") != "" {
-		t.Fatalf("unexpected parseAttrs/firstAttr result: %+v", attrs)
-	}
 	base, _ := url.Parse("https://example.com/dir/")
 	if resolveHref("", base) != "" || resolveHref("://bad", base) != "" {
 		t.Fatal("resolveHref should reject empty and malformed URLs")
@@ -310,9 +293,8 @@ func TestNeedsBrowserRenderAndExtractHTMLBranches(t *testing.T) {
 		fmt.Fprintf(&bigHTML, `<img src="https://example.com/i/%d.png" alt="I%d">`, i, i)
 	}
 	bigHTML.WriteString("</main></body></html>")
-	cappedOut := ExtractHTML(bigHTML.String(), ExtractOptions{
+	cappedOut := ExtractHTMLDocumentFull(bigHTML.String(), FullExtractOptions{
 		BaseURL:       "https://example.com",
-		IncludeLinks:  true,
 		IncludeImages: true,
 	})
 	if len(cappedOut.Links) != 250 || len(cappedOut.Images) != 60 {

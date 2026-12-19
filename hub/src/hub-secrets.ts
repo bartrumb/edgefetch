@@ -83,9 +83,7 @@ export interface HubSecretInfo {
 export interface HubSecretCatalog {
   managed: string[];
   bootstrap: string[];
-  urlNames: string[];
   plainConfig: string[];
-  maxValueBytes: number;
   info: HubSecretInfo[];
 }
 

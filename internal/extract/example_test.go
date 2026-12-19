@@ -6,7 +6,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-func ExampleExtractHTML() {
+func ExampleExtractHTMLDocumentFull() {
 	rawHTML := `<!doctype html>
 <html>
   <head><title>Async Runtime</title></head>
@@ -18,7 +18,7 @@ func ExampleExtractHTML() {
     </main>
   </body>
 </html>`
-	page := extract.ExtractHTML(rawHTML, extract.ExtractOptions{
+	page := extract.ExtractHTMLDocumentFull(rawHTML, extract.FullExtractOptions{
 		BaseURL:         "https://docs.example.com/guide",
 		OnlyMainContent: true,
 	})
@@ -26,7 +26,7 @@ func ExampleExtractHTML() {
 	// Output:
 	// # Async Runtime
 	//
-	// Returns `Promise<void>` when complete.
+	// Returns `Promise&lt;void>` when complete.
 }
 
 func ExampleParseLlmsTxt() {

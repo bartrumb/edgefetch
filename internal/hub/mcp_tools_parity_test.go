@@ -43,6 +43,19 @@ func mcpSchemaPropertyPaths(schema map[string]any) []string {
 	return out
 }
 
+// servedTools asks a hub for its tools.
+func servedTools(t *testing.T) []map[string]any {
+	t.Helper()
+	_, reply := doJSONReq(t, newRouteTestEnv(t, nil).handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, nil, nil)
+	result, _ := reply["result"].(map[string]any)
+	listed, _ := result["tools"].([]any)
+	tools := make([]map[string]any, len(listed))
+	for i, tool := range listed {
+		tools[i], _ = tool.(map[string]any)
+	}
+	return tools
+}
+
 // TestMCPToolSchemaParity fails when the Go Hub's tools/list and the Cloudflare hub's MCP_TOOL_SCHEMAS disagree on
 // tool names or input properties, so schema drift fails CI instead of production.
 func TestMCPToolSchemaParity(t *testing.T) {
@@ -61,18 +74,9 @@ func TestMCPToolSchemaParity(t *testing.T) {
 		t.Fatal("contract lists no tools")
 	}
 
-	// Round-trip through JSON so the comparison sees exactly what tools/list serves.
-	defsJSON, err := json.Marshal(mcpserver.ToolDefinitions())
-	if err != nil {
-		t.Fatalf("marshal Go tool definitions: %v", err)
-	}
-	var defs []map[string]any
-	if err := json.Unmarshal(defsJSON, &defs); err != nil {
-		t.Fatalf("unmarshal Go tool definitions: %v", err)
-	}
-
 	goTools := map[string][]string{}
 	goNames := []string{}
+	defs := servedTools(t)
 	for _, def := range defs {
 		name, _ := def["name"].(string)
 		if _, dup := goTools[name]; dup {

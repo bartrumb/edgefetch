@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -152,31 +153,40 @@ func TestLiveUserFollowsCurrentSettings(t *testing.T) {
 	mgr.st.Users["gh_6"] = GitHubUser{UserID: "gh_6", GitHubID: "6", GitHubLogin: "Alice", Role: "owner", SessionEpoch: 1, AdmittedVia: "owner"}
 	mgr.mu.Unlock()
 
-	if u, ok := mgr.liveUser("gh_6"); !ok || u.Role != "member" {
-		t.Errorf("a former owner who is only allowlisted must be a member, got %q %v", u.Role, ok)
+	if u, check := mgr.liveUser("gh_6", 0, false); check.Status != "ok" || u.Role != "member" {
+		t.Errorf("a former owner who is only allowlisted must be a member, got %q %+v", u.Role, check)
 	}
-	if _, ok := mgr.liveUser("gh_5"); !ok || asked != 1 {
-		t.Fatalf("org member refused or not checked: ok=%v asked=%d", ok, asked)
+	expect := func(why, status string, calls int) {
+		t.Helper()
+		if _, check := mgr.liveUser("gh_5", 0, false); check.Status != status || asked != calls {
+			t.Errorf("%s: %+v after %d calls, want %s after %d", why, check, asked, status, calls)
+		}
 	}
-	if _, ok := mgr.liveUser("gh_5"); !ok || asked != 1 {
-		t.Errorf("a fresh check must be reused: ok=%v asked=%d", ok, asked)
-	}
-	now = now.Add(orgReverifyTTL + time.Second)
+	expect("a member", "ok", 1)
+	expect("a fresh check must be reused", "ok", 1)
+	now = now.Add(hubrules.OrgCheckTTLMs*time.Millisecond + time.Second)
+	status = http.StatusInternalServerError
+	expect("a failed organisation check must refuse", "unavailable", 2)
+	orgs, status = strings.Repeat(" ", 300<<10)+orgs, http.StatusOK
+	expect("a reply that is too long says nothing", "unavailable", 3)
+	orgs = `[{"login":"acme"}]`
+	expect("the member must get back in once GitHub answers again", "ok", 4)
+	now = now.Add(hubrules.OrgCheckTTLMs*time.Millisecond + time.Second)
 	orgs = `[{"login":"other"}]`
-	if _, ok := mgr.liveUser("gh_5"); ok {
-		t.Error("someone who left the organisation is still admitted")
+	expect("someone who left the organisation", "refused", 5)
+	orgs = `[{"login":"acme"}]`
+	expect("leaving ends the admission until the next sign-in", "refused", 5)
+	if u := mgr.st.Users["gh_5"]; u.SessionEpoch != 2 || u.EncryptedGHToken != "" {
+		t.Errorf("the sessions and the GitHub token must be gone: %+v", u)
 	}
-	orgs, status = `[{"login":"acme"}]`, http.StatusInternalServerError
-	if _, ok := mgr.liveUser("gh_5"); ok {
-		t.Error("a failed organisation check must refuse")
-	}
-	status = http.StatusOK
-	if _, ok := mgr.liveUser("gh_5"); !ok {
-		t.Error("the member must get back in once GitHub answers again")
-	}
-	mgr.cfg.GitHub.AllowedUsers = "alice"
-	if _, ok := mgr.liveUser("gh_5"); ok {
-		t.Error("the organisation was removed from the allowlist")
+}
+
+func TestOrgRemovedFromAllowlistEndsAdmission(t *testing.T) {
+	cfg := Config{SessionSecret: "session_secret_at_least_24_chars!", GitHub: GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", AllowedUsers: "@other"}} // gitleaks:allow (made-up test value)
+	mgr, _ := newTestServer(t, cfg)
+	mgr.st.Users["gh_5"] = GitHubUser{UserID: "gh_5", GitHubID: "5", GitHubLogin: "Bob", Role: "member", AdmittedVia: "org", AdmittedOrg: "acme", EncryptedGHToken: "x", OrgVerifiedAt: time.Now().UnixMilli()}
+	if _, check := mgr.liveUser("gh_5", 0, false); check.Status != "refused" || mgr.st.Users["gh_5"].EncryptedGHToken != "" {
+		t.Errorf("the organisation was removed from the allowlist: %+v", check)
 	}
 }
 

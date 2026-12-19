@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,6 +25,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -40,17 +40,15 @@ const (
 	CookieGHStateDev      = "ef_gh_oauth"
 	CookieGHStateSecure   = "__Host-ef_gh_oauth"
 
-	oauthCodeTTL    = 5 * time.Minute
-	accessTokenTTL  = time.Hour
-	refreshTokenTTL = 90 * 24 * time.Hour
 	adminSessionTTL = 8 * time.Hour
-	loginLockWindow = 10 * time.Minute
-	loginMaxFails   = 5
+	attemptWindow   = hubrules.AttemptWindowMs * time.Millisecond
+	// maxAttemptBuckets bounds the memory that many addresses can take.
+	maxAttemptBuckets = 512
 )
 
 var (
-	SupportedScopes = []string{"crawl:read", "crawl:fetch", "mcp:call"}
-	DefaultScopes   = []string{"crawl:read", "crawl:fetch"}
+	SupportedScopes = hubrules.SupportedScopes
+	DefaultScopes   = hubrules.DefaultScopes
 )
 
 // Principal describes an authenticated caller or browser session.
@@ -107,7 +105,7 @@ type Decision struct {
 type GitHubConfig struct {
 	ClientID, ClientSecret   string
 	OwnerID, OwnerLogin      string
-	SignupMode, AllowedUsers string // SignupMode: "closed" (default), "allowlist", "open"
+	SignupMode, AllowedUsers string // see hubrules.Settings.Mode
 	AuthorizeURL, TokenURL   string
 	APIBaseURL               string
 }
@@ -124,16 +122,7 @@ type AdminHubState struct {
 }
 
 // AdminFetchRequest represents an interactive fetch triggered from /admin.
-type AdminFetchRequest struct {
-	URL           string `json:"url"`
-	Kind          string `json:"kind"`
-	Target        string `json:"target"`
-	Site          string `json:"site,omitempty"`
-	PauseMs       int    `json:"pauseMs,omitempty"`
-	PauseJitterMs int    `json:"pauseJitterMs,omitempty"`
-	RespectRobots bool   `json:"respectRobots"`
-	IncludeBody   bool   `json:"includeBody"`
-}
+type AdminFetchRequest = hubrules.TestFetch
 
 // Callbacks connects /admin endpoints to live Hub operations.
 type Callbacks struct {
@@ -201,6 +190,7 @@ type OAuthGrant struct {
 	Resource          string   `json:"resource"`
 	CurrentGen        int      `json:"currentGen"`
 	RefreshSecretHash string   `json:"refreshSecretHash"`
+	UsedSecretHash    string   `json:"usedSecretHash,omitempty"`
 	Revoked           bool     `json:"revoked"`
 	CreatedAt         int64    `json:"createdAt"`
 	ExpiresAt         int64    `json:"expiresAt"`
@@ -216,24 +206,6 @@ type oauthAccessToken struct {
 	Resource  string   `json:"resource"`
 	CreatedAt int64    `json:"createdAt"`
 	ExpiresAt int64    `json:"expiresAt"`
-}
-
-func extractPresentedToken(r *http.Request) (tok string, hadAuthHeader bool) {
-	if r == nil {
-		return "", false
-	}
-	if auth := strings.TrimSpace(r.Header.Get("Authorization")); auth != "" {
-		if len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
-			if cand := strings.TrimSpace(auth[7:]); cand != "" && !strings.ContainsAny(cand, " \t\r\n") {
-				return cand, true
-			}
-		}
-		return "", true
-	}
-	if apiKey := strings.TrimSpace(r.Header.Get("X-Api-Key")); apiKey != "" && !strings.ContainsAny(apiKey, " \t\r\n") {
-		return apiKey, false
-	}
-	return "", false
 }
 
 type persistedState struct {
@@ -309,7 +281,11 @@ func NewManager(cfg Config) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{cfg: cfg, signingSecret: resolveSigningSecret(cfg), vaultKey: vaultKey, httpClient: hc, loginFails: make(map[string]loginBucket)}
+	signingSecret, err := resolveSigningSecret(cfg)
+	if err != nil {
+		return nil, err
+	}
+	m := &Manager{cfg: cfg, signingSecret: signingSecret, vaultKey: vaultKey, httpClient: hc, loginFails: make(map[string]loginBucket)}
 	ensureStateMaps(&m.st)
 	if d := strings.TrimSpace(cfg.DataDir); d != "" {
 		m.stateFilePath = filepath.Join(d, "state", "oauth_state.json")
@@ -323,22 +299,13 @@ func NewManager(cfg Config) (*Manager, error) {
 	return m, nil
 }
 
-func resolveSigningSecret(cfg Config) string {
-	if s := strings.TrimSpace(cfg.SessionSecret); len(s) >= 16 {
-		return s
+// resolveSigningSecret falls back to a secret that lasts until the next start if the operator configured none.
+func resolveSigningSecret(cfg Config) (string, error) {
+	secret, err := cfg.signInSettings().SigningSecret()
+	if secret == "" && err == nil {
+		secret = randomHex(32)
 	}
-	caller := strings.TrimSpace(cfg.CallerToken)
-	ghSec := strings.TrimSpace(cfg.GitHub.ClientSecret)
-	if strings.TrimSpace(cfg.GitHub.ClientID) != "" && len(ghSec) >= 16 {
-		if len(caller) >= 16 {
-			return "gh-sess:" + caller + ":" + ghSec
-		}
-		return ghSec
-	}
-	if caller != "" {
-		return caller
-	}
-	return randomHex(32)
+	return secret, err
 }
 
 func resolveVaultKey(cfg Config) (string, error) {
@@ -484,119 +451,122 @@ func readCappedBody(w http.ResponseWriter, r *http.Request, maxBytes int64) ([]b
 	return buf, false, nil
 }
 
-func readCookieVal(r *http.Request, name string) string {
+// readJSONFields reads a JSON object from an admin request. A code that is not empty is the error to answer with.
+func readJSONFields(w http.ResponseWriter, r *http.Request, maxBytes int64, emptyOK bool) (fields map[string]json.RawMessage, status int, code string) {
+	buf, tooBig, err := readCappedBody(w, r, maxBytes)
+	if tooBig {
+		return nil, http.StatusRequestEntityTooLarge, "payload_too_large"
+	}
+	if err == nil {
+		fields, err = hubrules.ReadJSONObject(string(buf), emptyOK)
+	}
+	if err != nil {
+		return nil, http.StatusBadRequest, "invalid_json"
+	}
+	return fields, http.StatusOK, ""
+}
+
+// hostCookie reads a cookie that the hub set. Over HTTPS only the one with the __Host- prefix counts.
+func hostCookie(r *http.Request, name string, isHTTPS bool) string {
 	if r == nil {
 		return ""
 	}
-	c, err := r.Cookie(name)
-	if err != nil || c == nil {
-		return ""
-	}
-	if strings.Contains(c.Value, "%") {
-		if dec, uErr := url.QueryUnescape(c.Value); uErr == nil {
-			return dec
-		}
-	}
-	return c.Value
+	return hubrules.HostCookie(strings.Join(r.Header.Values("Cookie"), "; "), name, isHTTPS)
 }
 
-func parseFormOrJSONBody(w http.ResponseWriter, r *http.Request, maxBytes int64) (vals map[string]string, tooBig bool, ok bool) {
-	buf, exceeded, err := readCappedBody(w, r, maxBytes)
-	if exceeded {
-		return nil, true, false
+// readParams reads a form or JSON body.
+func readParams(w http.ResponseWriter, r *http.Request, maxBytes int64) (params map[string]string, tooBig bool, err error) {
+	body, tooBig, err := readCappedBody(w, r, maxBytes)
+	if tooBig || err != nil {
+		return nil, tooBig, err
 	}
-	if err != nil {
-		return nil, false, false
+	params, err = hubrules.ReadForm(r.Header.Get("Content-Type"), string(body))
+	return params, false, err
+}
+
+func presentedToken(r *http.Request) string {
+	if r == nil {
+		return ""
 	}
-	out := make(map[string]string)
-	if strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
-		if len(strings.TrimSpace(string(buf))) == 0 {
-			return out, false, true
-		}
-		var raw map[string]any
-		if json.Unmarshal(buf, &raw) != nil {
-			return nil, false, false
-		}
-		for k, v := range raw {
-			if s, isStr := v.(string); isStr {
-				out[k] = s
-			}
-		}
-		return out, false, true
-	}
-	parsed, pErr := url.ParseQuery(string(buf))
-	if pErr != nil {
-		return nil, false, false
-	}
-	for k, v := range parsed {
-		if len(v) > 0 {
-			out[k] = v[0]
+	return hubrules.PresentedToken(r.Header.Get("Authorization"), r.Header.Get("X-Api-Key"))
+}
+
+type originKey struct{}
+
+// WithOrigin notes the address under which the request reached the hub. OAuth access tokens work only there.
+func WithOrigin(ctx context.Context, origin string) context.Context {
+	return context.WithValue(ctx, originKey{}, origin)
+}
+
+func (m *Manager) originOf(r *http.Request) string {
+	if r != nil {
+		if origin, ok := r.Context().Value(originKey{}).(string); ok {
+			return origin
 		}
 	}
-	return out, false, true
+	return m.cfg.PublicOrigin
 }
 
 // AuthorizeCaller evaluates Bearer, X-Api-Key, OAuth efa_*, GitHub session cookies, and tokenless loopback mode.
 func (m *Manager) AuthorizeCaller(r *http.Request, requiredScope string, allowMcpToken bool, ownerOnly bool) Decision {
-	const unauthHdr = "Bearer"
-	tok, hadExplicitAuthHdr := extractPresentedToken(r)
-	callerTok, mcpTok := strings.TrimSpace(m.cfg.CallerToken), strings.TrimSpace(m.cfg.McpToken)
-	if tok != "" {
-		if callerTok != "" && constantTimeEqual(tok, callerTok) {
-			p := Principal{Authenticated: true, Kind: "owner", UserID: "owner", Role: "owner", Scopes: append([]string(nil), SupportedScopes...), IsOwner: true}
-			return Decision{Allowed: true, Status: http.StatusOK, Principal: p}
+	unauthorized := Decision{Allowed: false, Status: http.StatusUnauthorized, WWWAuthenticate: "Bearer"}
+	allow := func(p Principal) Decision {
+		if ownerOnly && !p.IsOwner {
+			return Decision{Allowed: false, Status: http.StatusForbidden, Principal: p}
 		}
-		if mcpTok != "" && constantTimeEqual(tok, mcpTok) {
+		if requiredScope != "" && !p.HasScope(requiredScope) {
+			return Decision{Allowed: false, Status: http.StatusForbidden, WWWAuthenticate: fmt.Sprintf("Bearer error=\"insufficient_scope\", scope=%q", requiredScope), Principal: p}
+		}
+		return Decision{Allowed: true, Status: http.StatusOK, Principal: p}
+	}
+	owner := func(kind string, isOwner bool) Principal {
+		return Principal{Authenticated: true, Kind: kind, UserID: "owner", Role: "owner", Scopes: append([]string(nil), SupportedScopes...), IsOwner: isOwner}
+	}
+	if tok := presentedToken(r); tok != "" {
+		switch {
+		case hubrules.MatchesSecret(tok, m.cfg.CallerToken):
+			return Decision{Allowed: true, Status: http.StatusOK, Principal: owner("owner", true)}
+		case hubrules.MatchesSecret(tok, m.cfg.McpToken):
 			if ownerOnly || !allowMcpToken {
 				return Decision{Allowed: false, Status: http.StatusForbidden}
 			}
-			p := Principal{Authenticated: true, Kind: "mcp_token", UserID: "owner", Role: "owner", Scopes: append([]string(nil), SupportedScopes...)}
-			return Decision{Allowed: true, Status: http.StatusOK, Principal: p}
+			return Decision{Allowed: true, Status: http.StatusOK, Principal: owner("mcp_token", false)}
 		}
-		if strings.HasPrefix(tok, "efa_") {
-			nowMs := m.cfg.Now().UnixMilli()
-			m.mu.Lock()
-			at, ok := m.st.AccessTokens[sha256B64URL(tok)]
-			grant := m.st.Grants[at.GrantID]
-			valid := ok && at.ExpiresAt > nowMs && grant != nil && !grant.Revoked && grant.ExpiresAt > nowMs
-			m.mu.Unlock()
-			role := at.Role
-			if valid {
-				role, valid = m.liveRole(at.UserID, at.Role)
-			}
-			if !valid {
-				return Decision{Allowed: false, Status: http.StatusUnauthorized, WWWAuthenticate: unauthHdr}
-			}
-			p := Principal{Authenticated: true, Kind: "oauth", UserID: at.UserID, Role: role, Scopes: append([]string(nil), at.Scopes...), GrantID: at.GrantID, ClientID: at.ClientID}
-			if ownerOnly {
-				return Decision{Allowed: false, Status: http.StatusForbidden, Principal: p}
-			}
-			if requiredScope != "" && !p.HasScope(requiredScope) {
-				return Decision{Allowed: false, Status: http.StatusForbidden, WWWAuthenticate: fmt.Sprintf("Bearer error=\"insufficient_scope\", scope=%q", requiredScope), Principal: p}
-			}
-			return Decision{Allowed: true, Status: http.StatusOK, Principal: p}
+		if p, ok := m.oauthPrincipal(tok, m.originOf(r)); ok {
+			return allow(p)
 		}
-		return Decision{Allowed: false, Status: http.StatusUnauthorized, WWWAuthenticate: unauthHdr}
+		return unauthorized
 	}
-	if hadExplicitAuthHdr {
-		return Decision{Allowed: false, Status: http.StatusUnauthorized, WWWAuthenticate: unauthHdr}
+	if r != nil && strings.TrimSpace(r.Header.Get("Authorization")) != "" {
+		return unauthorized
 	}
 	isHTTPS := (r != nil && r.TLS != nil) || isHTTPSOrigin(m.cfg.PublicOrigin)
 	if sess, ok := m.verifySessionFromRequest(r, isHTTPS, m.cfg.Now()); ok && sess.Kind == "github" {
 		if r != nil && isMutatingMethod(r.Method) && !m.isSameOriginRequest(r, m.cfg.PublicOrigin) {
 			return Decision{Allowed: false, Status: http.StatusForbidden}
 		}
-		if ownerOnly && !sess.IsOwner {
-			return Decision{Allowed: false, Status: http.StatusForbidden, Principal: sess.Principal}
-		}
-		if requiredScope != "" && !sess.HasScope(requiredScope) {
-			return Decision{Allowed: false, Status: http.StatusForbidden, WWWAuthenticate: fmt.Sprintf("Bearer error=\"insufficient_scope\", scope=%q", requiredScope), Principal: sess.Principal}
-		}
-		return Decision{Allowed: true, Status: http.StatusOK, Principal: sess.Principal}
+		return allow(sess.Principal)
 	}
-	if callerTok == "" && mcpTok == "" && !m.isGitHubConfigured() {
-		p := Principal{Authenticated: true, Kind: "loopback", UserID: "owner", Role: "owner", Scopes: append([]string(nil), SupportedScopes...), IsOwner: true}
-		return Decision{Allowed: true, Status: http.StatusOK, Principal: p}
+	if strings.TrimSpace(m.cfg.CallerToken) == "" && strings.TrimSpace(m.cfg.McpToken) == "" && !m.isGitHubConfigured() {
+		return Decision{Allowed: true, Status: http.StatusOK, Principal: owner("loopback", true)}
 	}
-	return Decision{Allowed: false, Status: http.StatusUnauthorized, WWWAuthenticate: unauthHdr}
+	return unauthorized
+}
+
+// oauthPrincipal returns who an OAuth access token belongs to, if it works here and the user may still use the hub.
+func (m *Manager) oauthPrincipal(tok, origin string) (Principal, bool) {
+	nowMs := m.cfg.Now().UnixMilli()
+	m.mu.Lock()
+	at, ok := m.st.AccessTokens[sha256B64URL(tok)]
+	grant := m.st.Grants[at.GrantID]
+	ok = ok && at.ExpiresAt > nowMs && grant != nil && !grant.Revoked && grant.ExpiresAt > nowMs && hubrules.TokenIsFor(at.Resource, origin)
+	m.mu.Unlock()
+	if !ok {
+		return Principal{}, false
+	}
+	check := m.liveRole(at.UserID, at.Role, false)
+	return Principal{
+		Authenticated: true, Kind: "oauth", UserID: at.UserID, Role: check.Role,
+		Scopes: append([]string(nil), at.Scopes...), GrantID: at.GrantID, ClientID: at.ClientID,
+	}, check.Status == "ok"
 }

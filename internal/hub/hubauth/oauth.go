@@ -1,23 +1,21 @@
 package hubauth
 
 import (
+	"cmp"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
-)
-
-var (
-	rePKCEChallenge = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
-	rePKCEVerifier  = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
 )
 
 func (m *Manager) startOAuthSpan(r *http.Request, op string) (*otel.ActiveSpan, func(int, string)) {
@@ -56,6 +54,19 @@ func serveDiscoveryJSON(w http.ResponseWriter, r *http.Request, origin string, b
 
 // HandleOAuthOrWellKnown dispatches OAuth 2.1 and RFC 9728/8414 discovery routes, returning true if handled.
 func (m *Manager) HandleOAuthOrWellKnown(w http.ResponseWriter, r *http.Request, origin string) bool {
+	if strings.HasPrefix(r.URL.Path, "/.well-known/") || strings.HasPrefix(r.URL.Path, "/oauth/") {
+		if from := strings.TrimSpace(r.Header.Get("Origin")); from != "" && hubrules.TrustedBrowserOrigin(from, origin, m.cfg.RedirectAllowlist) {
+			w.Header().Set("Access-Control-Allow-Origin", from)
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "authorization, x-api-key, content-type, accept, mcp-protocol-version")
+			w.Header().Set("Vary", "Origin")
+		}
+		if r.Method == http.MethodOptions && strings.HasPrefix(r.URL.Path, "/oauth/") {
+			ApplySecurityHeaders(w, isHTTPSOrigin(origin))
+			w.WriteHeader(http.StatusNoContent)
+			return true
+		}
+	}
 	switch r.URL.Path {
 	case "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp":
 		m.HandleProtectedResourceMetadata(w, r, origin)
@@ -64,7 +75,7 @@ func (m *Manager) HandleOAuthOrWellKnown(w http.ResponseWriter, r *http.Request,
 		m.HandleAuthServerMetadata(w, r, origin)
 		return true
 	case "/oauth/register":
-		m.HandleRegister(w, r)
+		m.HandleRegister(w, r, strings.TrimRight(strings.TrimSpace(origin), "/"))
 		return true
 	case "/oauth/authorize":
 		m.HandleAuthorize(w, r, origin)
@@ -108,67 +119,32 @@ func (m *Manager) HandleAuthServerMetadata(w http.ResponseWriter, r *http.Reques
 			"token_endpoint_auth_methods_supported":          []string{"none"},
 			"code_challenge_methods_supported":               []string{"S256"},
 			"authorization_response_iss_parameter_supported": true,
+			"client_id_metadata_document_supported":          true,
 			"scopes_supported":                               SupportedScopes,
 		}
 	})
 }
 
-func (m *Manager) isAllowedRedirectURI(raw string) bool {
-	if len(raw) == 0 || len(raw) > 512 || strings.ContainsAny(raw, " \t\r\n") {
-		return false
+// takeAttempt counts one use of a limited endpoint, or returns after how many seconds it may be used again.
+func (m *Manager) takeAttempt(bucket string, now time.Time, window time.Duration, limit int) int64 {
+	if retry := m.attemptsLocked(bucket, now, limit); retry > 0 {
+		return retry
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.Fragment != "" || u.User != nil || strings.Contains(raw, "#") {
-		return false
-	}
-	scheme, host := strings.ToLower(u.Scheme), strings.ToLower(u.Hostname())
-	if scheme == "http" {
-		return host == "127.0.0.1" || host == "localhost" || host == "::1"
-	}
-	if scheme != "https" {
-		return false
-	}
-	candOrigin, oErr := formatCanonicalOrigin("https", u.Host)
-	if oErr != nil {
-		return false
-	}
-	for _, entry := range m.cfg.RedirectAllowlist {
-		rule := strings.TrimSpace(entry)
-		if rule == "" {
-			continue
-		}
-		if rule == raw || strings.EqualFold(strings.TrimRight(rule, "/"), candOrigin) {
-			return true
-		}
-		cleanDomain := strings.TrimSuffix(strings.TrimPrefix(strings.ToLower(rule), "*."), ".")
-		if !strings.Contains(cleanDomain, "://") && !strings.Contains(cleanDomain, "/") && (host == cleanDomain || strings.HasSuffix(host, "."+cleanDomain)) {
-			return true
-		}
-	}
-	return false
+	m.countAttempt(bucket, now, window)
+	return 0
 }
 
-func matchesRegisteredRedirect(requested string, registered []string) bool {
-	if slices.Contains(registered, requested) {
-		return true
+func oauthRefuse(w http.ResponseWriter, isHTTPS bool, finish func(int, string), e *hubrules.OAuthError) {
+	finish(e.Status, e.Outcome)
+	body := map[string]string{"error": e.Code}
+	if e.Description != "" {
+		body["error_description"] = e.Description
 	}
-	reqU, err := url.Parse(requested)
-	if err != nil || strings.ToLower(reqU.Scheme) != "http" || !isLoopbackHostname(reqU.Hostname()) {
-		return false
-	}
-	for _, r := range registered {
-		regU, rErr := url.Parse(r)
-		if rErr == nil && strings.ToLower(regU.Scheme) == "http" &&
-			strings.EqualFold(regU.Hostname(), reqU.Hostname()) &&
-			regU.Port() == "" && regU.Path == reqU.Path && regU.RawQuery == reqU.RawQuery {
-			return true
-		}
-	}
-	return false
+	writeJSONResp(w, isHTTPS, e.Status, body)
 }
 
 // HandleRegister implements POST /oauth/register (RFC 7591 Dynamic Client Registration).
-func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request) {
+func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request, origin string) {
 	isHTTPS := r.TLS != nil || isHTTPSOrigin(m.cfg.PublicOrigin)
 	span, finish := m.startOAuthSpan(r, "register")
 	if r.Method != http.MethodPost {
@@ -176,257 +152,348 @@ func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := m.cfg.Now()
-	regBucket := "reg:" + ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly)
-	if m.isLoginLocked(regBucket, now) || m.recordFailedLogin(regBucket, now) {
-		w.Header().Set("Retry-After", "600")
-		oauthJSONErr(w, isHTTPS, finish, http.StatusTooManyRequests, "rate_limited", "Too many client registrations.")
+	if retry := m.takeAttempt("reg:"+ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly), now, attemptWindow, hubrules.MaxRegistrations); retry > 0 {
+		w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
+		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Code: "too_many_requests", Description: "Too many client registrations from this IP"})
 		return
 	}
 	buf, tooBig, err := readCappedBody(w, r, 16384)
-	if tooBig {
+	if tooBig || err != nil {
 		oauthJSONErr(w, isHTTPS, finish, http.StatusRequestEntityTooLarge, "payload_too_large", "invalid_client_metadata")
 		return
 	}
-	var req struct {
-		ClientName   string   `json:"client_name"`
-		RedirectURIs []string `json:"redirect_uris"`
-	}
-	if err != nil || json.Unmarshal(buf, &req) != nil || len(req.RedirectURIs) == 0 || len(req.RedirectURIs) > 10 {
-		oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_redirect_uri", "invalid_redirect_uri")
+	client, refused := hubrules.ReadRegistration(string(buf), origin, m.cfg.RedirectAllowlist)
+	if refused != nil {
+		oauthRefuse(w, isHTTPS, finish, refused)
 		return
 	}
-	for _, u := range req.RedirectURIs {
-		if !m.isAllowedRedirectURI(u) {
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_redirect_uri", "invalid_redirect_uri")
-			return
-		}
-	}
-	name := strings.TrimSpace(req.ClientName)
-	if name == "" {
-		name = "MCP Client"
-	} else if len(name) > 80 {
-		name = name[:80]
-	}
-	clientID := "mcp_" + randomHex(12)
-	m.mu.Lock()
-	if len(m.st.Clients) >= 512 {
-		activeClients := map[string]bool{}
-		for _, g := range m.st.Grants {
-			if !g.Revoked {
-				activeClients[g.ClientID] = true
-			}
-		}
-		var oldestID string
-		var oldestAt int64
-		for cid, cl := range m.st.Clients {
-			if !activeClients[cid] && (oldestID == "" || cl.CreatedAt < oldestAt) {
-				oldestID, oldestAt = cid, cl.CreatedAt
-			}
-		}
-		if oldestID != "" {
-			delete(m.st.Clients, oldestID)
-		}
-	}
-	m.st.Clients[clientID] = OAuthClient{ClientID: clientID, ClientName: name, RedirectURIs: req.RedirectURIs, CreatedAt: now.UnixMilli()}
-	_ = m.saveLocked()
-	m.mu.Unlock()
+	client.ClientID = "mcp_" + randomHex(12)
+	m.storeClient(client, now)
 
-	span.SetAttribute("oauth.client_id", clientID)
+	span.SetAttribute("oauth.client_id", client.ClientID)
 	finish(http.StatusCreated, "registered")
-	writeJSONResp(w, isHTTPS, http.StatusCreated, map[string]any{
-		"client_id":                  clientID,
+	reply := map[string]any{
+		"client_id":                  client.ClientID,
 		"client_id_issued_at":        now.Unix(),
-		"client_name":                name,
-		"redirect_uris":              req.RedirectURIs,
+		"client_name":                client.ClientName,
+		"redirect_uris":              client.RedirectURIs,
 		"grant_types":                []string{"authorization_code", "refresh_token"},
 		"response_types":             []string{"code"},
 		"token_endpoint_auth_method": "none",
-	})
+	}
+	if client.ApplicationType != "" {
+		reply["application_type"] = client.ApplicationType
+	}
+	writeJSONResp(w, isHTTPS, http.StatusCreated, reply)
 }
 
-func parseOAuthScopes(raw string) ([]string, bool) {
-	if strings.TrimSpace(raw) == "" {
-		return append([]string(nil), DefaultScopes...), true
-	}
-	var out []string
-	for _, tok := range strings.Fields(raw) {
-		if tok == "offline_access" {
-			continue
+// storeClient saves a client. If there are too many, the oldest one without a grant goes.
+func (m *Manager) storeClient(c hubrules.Client, now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, known := m.st.Clients[c.ClientID]; !known && len(m.st.Clients) >= 512 {
+		active := map[string]bool{}
+		for _, g := range m.st.Grants {
+			if !g.Revoked {
+				active[g.ClientID] = true
+			}
 		}
-		if !slices.Contains(SupportedScopes, tok) {
-			return nil, false
+		oldest := ""
+		for id, client := range m.st.Clients {
+			if !active[id] && (oldest == "" || client.CreatedAt < m.st.Clients[oldest].CreatedAt) {
+				oldest = id
+			}
 		}
-		if !slices.Contains(out, tok) {
-			out = append(out, tok)
-		}
+		delete(m.st.Clients, oldest)
 	}
-	if len(out) == 0 {
-		return append([]string(nil), DefaultScopes...), true
-	}
-	return out, true
+	m.st.Clients[c.ClientID] = OAuthClient{ClientID: c.ClientID, ClientName: c.ClientName, RedirectURIs: c.RedirectURIs, CreatedAt: now.UnixMilli()}
+	_ = m.saveLocked()
 }
 
-func redirectWithOAuthParams(w http.ResponseWriter, r *http.Request, isHTTPS bool, redirectURI, k, v, state string) {
-	cb, _ := url.Parse(redirectURI)
-	q := cb.Query()
-	q.Set(k, v)
-	if state != "" {
-		q.Set("state", state)
+// findClient returns a registered client, or the one that a Client ID Metadata Document describes, or nil.
+func (m *Manager) findClient(ctx context.Context, clientID, origin string) *hubrules.Client {
+	m.mu.Lock()
+	c, known := m.st.Clients[clientID]
+	m.mu.Unlock()
+	if known {
+		return &hubrules.Client{ClientID: c.ClientID, ClientName: c.ClientName, RedirectURIs: c.RedirectURIs}
 	}
-	cb.RawQuery = q.Encode()
-	ApplySecurityHeaders(w, isHTTPS)
-	http.Redirect(w, r, cb.String(), http.StatusFound)
+	if !hubrules.IsClientDocument(clientID, origin, m.cfg.RedirectAllowlist) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, clientID, nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "EdgeFetch-OAuth-CIMD")
+	client := *m.httpClient
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<10+1))
+	if err != nil {
+		return nil
+	}
+	found := hubrules.ReadClientDocument(clientID, resp.StatusCode, string(body), origin, m.cfg.RedirectAllowlist)
+	if found != nil {
+		m.storeClient(*found, m.cfg.Now())
+	}
+	return found
 }
 
 // HandleAuthorize serves GET and POST /oauth/authorize (OAuth 2.1 + PKCE S256 consent).
 func (m *Manager) HandleAuthorize(w http.ResponseWriter, r *http.Request, origin string) {
 	origin = strings.TrimRight(strings.TrimSpace(origin), "/")
 	isHTTPS := isHTTPSOrigin(origin)
-	csrfCookieName := CookieOAuthCSRFDev
-	if isHTTPS {
-		csrfCookieName = CookieOAuthCSRFSecure
-	}
 	span, finish := m.startOAuthSpan(r, "authorize")
-	now := m.cfg.Now()
-
-	if r.Method == http.MethodGet {
-		q := r.URL.Query()
-		clientID, redirectURI, challenge := strings.TrimSpace(q.Get("client_id")), strings.TrimSpace(q.Get("redirect_uri")), strings.TrimSpace(q.Get("code_challenge"))
-		m.mu.Lock()
-		client, exists := m.st.Clients[clientID]
-		m.mu.Unlock()
-		scopes, scopesOK := parseOAuthScopes(q.Get("scope"))
-		resURI, resOK := normalizeOAuthResource(q.Get("resource"), origin)
-		if !exists || redirectURI == "" || !m.isAllowedRedirectURI(redirectURI) ||
-			!matchesRegisteredRedirect(redirectURI, client.RedirectURIs) ||
-			strings.TrimSpace(q.Get("response_type")) != "code" ||
-			strings.TrimSpace(q.Get("code_challenge_method")) != "S256" ||
-			!rePKCEChallenge.MatchString(challenge) || !scopesOK || !resOK {
-			oauthHTMLErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_request", "Invalid OAuth 2.1 authorization request.")
+	refuse := func(refused *hubrules.Refusal) {
+		if refused.Location != "" {
+			finish(refused.Status, refused.Outcome)
+			ApplySecurityHeaders(w, isHTTPS)
+			http.Redirect(w, r, refused.Location, refused.Status)
 			return
 		}
-		csrf := randomB64URL(24)
-		sc := sealedConsent{
-			ClientID: client.ClientID, ClientName: client.ClientName, RedirectURI: redirectURI,
-			CodeChallenge: challenge, Scopes: scopes, State: q.Get("state"),
-			Resource: resURI, CSRF: csrf, Exp: now.Add(10 * time.Minute).UnixMilli(),
-		}
-		payloadBytes, _ := json.Marshal(sc)
-		payloadB64 := base64.RawURLEncoding.EncodeToString(payloadBytes)
-		sealed := payloadB64 + "." + hmacB64URL("oauth-consent:"+m.signingSecret, payloadB64)
-		sess, hasSess := m.verifySessionFromRequest(r, isHTTPS, now)
-		ghLoginURL := ""
-		if m.isGitHubConfigured() {
-			ghLoginURL = "/admin/auth/github?return_to=" + url.QueryEscape(r.URL.RequestURI())
-		}
-		http.SetCookie(w, &http.Cookie{Name: csrfCookieName, Value: csrf, Path: "/", MaxAge: 600, HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode})
-		span.SetAttribute("oauth.client_id", client.ClientID)
-		finish(http.StatusOK, "consent_rendered")
-		v := oauthConsentView{ServiceName: m.cfg.ServiceName, ClientName: client.ClientName, RedirectURI: redirectURI, Scopes: scopes, Sealed: sealed, CSRF: csrf}
-		v.SignedInUser, v.HasSession, v.GitHubURL = sess.GitHubLogin, hasSess && sess.Kind == "github", ghLoginURL
-		writeHTML(w, isHTTPS, http.StatusOK, renderOAuthConsentHTML(v))
-		return
+		oauthHTMLErr(w, isHTTPS, finish, refused.Status, refused.Outcome, refused.Message)
 	}
-
-	if r.Method != http.MethodPost {
+	switch r.Method {
+	case http.MethodGet:
+		m.showConsent(w, r, origin, span, finish, refuse)
+	case http.MethodPost:
+		m.answerConsent(w, r, origin, span, finish, refuse)
+	default:
 		oauthJSONErr(w, isHTTPS, finish, http.StatusMethodNotAllowed, "method_not_allowed", "method_not_allowed")
-		return
 	}
-	if !m.isSameOriginRequest(r, origin) {
-		oauthHTMLErr(w, isHTTPS, finish, http.StatusForbidden, "invalid_origin", "Cross-origin authorization rejected.")
-		return
-	}
-	formMap, tooBig, ok := parseFormOrJSONBody(w, r, 32768)
-	if tooBig || !ok {
-		st := http.StatusBadRequest
-		if tooBig {
-			st = http.StatusRequestEntityTooLarge
-		}
-		oauthHTMLErr(w, isHTTPS, finish, st, "invalid_request", "Invalid authorization form.")
-		return
-	}
-	cookieCSRF := readCookieVal(r, csrfCookieName)
-	if cookieCSRF == "" && !isHTTPS {
-		cookieCSRF = readCookieVal(r, CookieOAuthCSRFSecure)
-	}
-	sealedRaw := formMap["sealed"]
-	dot := strings.IndexByte(sealedRaw, '.')
-	if dot <= 0 || !constantTimeEqual(sealedRaw[dot+1:], hmacB64URL("oauth-consent:"+m.signingSecret, sealedRaw[:dot])) {
-		oauthHTMLErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_csrf", "Invalid consent signature.")
-		return
-	}
-	rawConsent, err := base64.RawURLEncoding.DecodeString(sealedRaw[:dot])
-	var sc sealedConsent
-	if err != nil || json.Unmarshal(rawConsent, &sc) != nil || sc.Exp <= now.UnixMilli() ||
-		!constantTimeEqual(cookieCSRF, sc.CSRF) || !constantTimeEqual(formMap["csrf"], sc.CSRF) {
-		oauthHTMLErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_csrf", "Expired or invalid CSRF token.")
-		return
-	}
-	if formMap["decision"] == "deny" {
-		finish(http.StatusFound, "access_denied")
-		redirectWithOAuthParams(w, r, isHTTPS, sc.RedirectURI, "error", "access_denied", sc.State)
-		return
-	}
-
-	clientBucket := "oauth:" + ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly)
-	if m.isLoginLocked(clientBucket, now) {
-		w.Header().Set("Retry-After", "600")
-		oauthHTMLErr(w, isHTTPS, finish, http.StatusTooManyRequests, "rate_limited", "Too many failed attempts.")
-		return
-	}
-	userID, role, authed := "owner", "owner", false
-	sess, hasSess := m.verifySessionFromRequest(r, isHTTPS, now)
-	suppliedTok := strings.TrimSpace(formMap["owner_token"])
-	if suppliedTok == "" {
-		suppliedTok = strings.TrimSpace(formMap["token"])
-	}
-	if suppliedTok != "" && (constantTimeEqual(suppliedTok, strings.TrimSpace(m.cfg.CallerToken)) ||
-		constantTimeEqual(suppliedTok, strings.TrimSpace(m.cfg.McpToken))) {
-		authed = true
-		m.clearFailedLogin(clientBucket)
-	} else if hasSess && sess.Kind == "github" {
-		authed, userID, role = true, sess.UserID, sess.Role
-	}
-	if !authed {
-		if m.recordFailedLogin(clientBucket, now) {
-			w.Header().Set("Retry-After", "600")
-			oauthHTMLErr(w, isHTTPS, finish, http.StatusTooManyRequests, "rate_limited", "Too many failed attempts.")
-			return
-		}
-		oauthHTMLErr(w, isHTTPS, finish, http.StatusUnauthorized, "unauthorized", "Invalid token.")
-		return
-	}
-
-	rawCode := "efc_" + randomB64URL(32)
-	codeRec := oauthCodeRecord{CodeHash: sha256B64URL(rawCode), ClientID: sc.ClientID, ClientName: sc.ClientName, RedirectURI: sc.RedirectURI}
-	codeRec.CodeChallenge, codeRec.Scopes, codeRec.Resource = sc.CodeChallenge, sc.Scopes, sc.Resource
-	codeRec.UserID, codeRec.Role, codeRec.ExpiresAt = userID, role, now.Add(oauthCodeTTL).UnixMilli()
-	m.mu.Lock()
-	m.st.Codes[codeRec.CodeHash] = codeRec
-	_ = m.saveLocked()
-	m.mu.Unlock()
-
-	http.SetCookie(w, &http.Cookie{Name: csrfCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode})
-	span.SetAttribute("oauth.client_id", sc.ClientID)
-	finish(http.StatusFound, "approved")
-	redirectWithOAuthParams(w, r, isHTTPS, sc.RedirectURI, "code", rawCode, sc.State)
 }
 
-func (m *Manager) issueAccessTokenLocked(grantID, clientID, userID, role, resource string, scopes []string, nowMs int64) string {
+func consentCookie(value string, maxAge int, isHTTPS bool) *http.Cookie {
+	return &http.Cookie{
+		Name: hubrules.CookieName(CookieOAuthCSRFDev, isHTTPS), Value: value, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode,
+	}
+}
+
+func (m *Manager) showConsent(w http.ResponseWriter, r *http.Request, origin string, span *otel.ActiveSpan, finish func(int, string), refuse func(*hubrules.Refusal)) {
+	isHTTPS, now := isHTTPSOrigin(origin), m.cfg.Now()
+	client := m.findClient(r.Context(), strings.TrimSpace(r.URL.Query().Get("client_id")), origin)
+	consent, refused := hubrules.CheckAuthorize(r.URL.RawQuery, client, origin, m.cfg.RedirectAllowlist)
+	if refused != nil {
+		refuse(refused)
+		return
+	}
+	consent.CSRF, consent.Exp = randomB64URL(24), now.UnixMilli()+hubrules.ConsentTTLMs
+	raw, _ := json.Marshal(consent)
+	payload := base64.RawURLEncoding.EncodeToString(raw)
+	sess, signedIn := m.verifySessionFromRequest(r, isHTTPS, now)
+	v := oauthConsentView{
+		ServiceName: m.cfg.ServiceName, ClientName: consent.ClientName, RedirectURI: consent.RedirectURI, Scopes: consent.Scopes,
+		Sealed: payload + "." + hmacB64URL("oauth-consent:"+m.signingSecret, payload), CSRF: consent.CSRF,
+		SignedInUser: sess.GitHubLogin, HasSession: hubrules.SessionMayConsent(signedIn, sess.Kind == "github", consent.RedirectURI),
+	}
+	if v.SignedInUser == "" {
+		v.SignedInUser = sess.UserID
+	}
+	if m.isGitHubConfigured() {
+		v.GitHubURL = "/admin/auth/github?return_to=" + url.QueryEscape(r.URL.RequestURI())
+	}
+	http.SetCookie(w, consentCookie(consent.CSRF, hubrules.ConsentTTLMs/1000, isHTTPS))
+	span.SetAttribute("oauth.client_id", consent.ClientID)
+	finish(http.StatusOK, "consent_rendered")
+	writeHTML(w, isHTTPS, http.StatusOK, renderOAuthConsentHTML(v))
+}
+
+// openConsent returns what the consent page showed, or nil if the hub did not sign it.
+func (m *Manager) openConsent(sealed string) *hubrules.Consent {
+	payload, signature, _ := strings.Cut(sealed, ".")
+	if !constantTimeEqual(signature, hmacB64URL("oauth-consent:"+m.signingSecret, payload)) {
+		return nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(payload)
+	var consent hubrules.Consent
+	if err != nil || json.Unmarshal(raw, &consent) != nil {
+		return nil
+	}
+	return &consent
+}
+
+func (m *Manager) answerConsent(w http.ResponseWriter, r *http.Request, origin string, span *otel.ActiveSpan, finish func(int, string), refuse func(*hubrules.Refusal)) {
+	isHTTPS, now := isHTTPSOrigin(origin), m.cfg.Now()
+	if !m.isSameOriginRequest(r, origin) {
+		refuse(&hubrules.Refusal{Status: http.StatusForbidden, Outcome: "invalid_origin", Message: "Cross-origin authorization submission rejected."})
+		return
+	}
+	form, tooBig, err := readParams(w, r, 32768)
+	if tooBig {
+		refuse(&hubrules.Refusal{Status: http.StatusRequestEntityTooLarge, Outcome: "payload_too_large", Message: "Request payload too large."})
+		return
+	}
+	if err != nil {
+		refuse(&hubrules.Refusal{Status: http.StatusBadRequest, Outcome: "invalid_request", Message: "Invalid authorization form."})
+		return
+	}
+	consent := m.openConsent(form["sealed"])
+	if refused := hubrules.CheckConsent(form, consent, hostCookie(r, CookieOAuthCSRFDev, isHTTPS), origin, m.cfg.RedirectAllowlist, now.UnixMilli()); refused != nil {
+		if refused.Outcome == "access_denied" {
+			http.SetCookie(w, consentCookie("", -1, isHTTPS))
+		}
+		refuse(refused)
+		return
+	}
+	userID, role := hubrules.TokenOwner, "owner"
+	supplied := strings.TrimSpace(form["owner_token"])
+	if supplied == "" {
+		supplied = strings.TrimSpace(form["token"])
+	}
+	bucket := "oauth:" + ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly)
+	sess, signedIn := m.verifySessionFromRequest(r, isHTTPS, now)
+	switch {
+	case hubrules.SessionMayConsent(signedIn, sess.Kind == "github", consent.RedirectURI):
+		userID, role = sess.UserID, sess.Role
+	case m.isOwnerToken(supplied):
+		m.clearFailedLogin(bucket)
+	default:
+		if retry := m.takeAttempt(bucket, now, attemptWindow, hubrules.MaxFailedLogins); retry > 0 {
+			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
+			refuse(&hubrules.Refusal{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Message: "Too many failed authorization attempts. Please wait 5 minutes."})
+			return
+		}
+		refuse(&hubrules.Refusal{Status: http.StatusUnauthorized, Outcome: "unauthorized", Message: "Invalid token. Paste your MCP_TOKEN or CALLER_TOKEN."})
+		return
+	}
+	rawCode := "efc_" + randomB64URL(32)
+	stored := m.storeCode(oauthCodeRecord{
+		CodeHash: sha256B64URL(rawCode), ClientID: consent.ClientID, ClientName: consent.ClientName, RedirectURI: consent.RedirectURI,
+		CodeChallenge: consent.CodeChallenge, Scopes: consent.Scopes, Resource: consent.Resource,
+		UserID: userID, Role: role, ExpiresAt: now.UnixMilli() + hubrules.CodeTTLMs,
+	}, now.UnixMilli())
+	if !stored {
+		w.Header().Set("Retry-After", "2")
+		oauthRefuse(w, isHTTPS, finish, quotaError("Global OAuth authorization code capacity reached; retry shortly"))
+		return
+	}
+	http.SetCookie(w, consentCookie("", -1, isHTTPS))
+	span.SetAttribute("oauth.client_id", consent.ClientID)
+	refuse(&hubrules.Refusal{Status: http.StatusFound, Outcome: "approved", Location: hubrules.CodeLocation(*consent, rawCode, origin)})
+}
+
+func quotaError(description string) *hubrules.OAuthError {
+	return &hubrules.OAuthError{Status: http.StatusTooManyRequests, Outcome: "quota_exceeded", Code: "user_quota_exceeded", Description: description}
+}
+
+func (m *Manager) quotaLocked(userID string) hubrules.Quota {
+	var user *hubrules.User
+	if u, ok := m.st.Users[userID]; ok && !u.Disabled {
+		rules := u.rules()
+		user = &rules
+	}
+	return m.cfg.signInSettings().QuotaFor(userID, user)
+}
+
+// storeCode saves a code. The oldest codes of a user who has too many go; it returns false if the hub has too many.
+func (m *Manager) storeCode(rec oauthCodeRecord, nowMs int64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	quota := m.quotaLocked(rec.UserID)
+	var own []oauthCodeRecord
+	for hash, code := range m.st.Codes {
+		if code.Consumed || code.ExpiresAt <= nowMs {
+			delete(m.st.Codes, hash)
+		} else if code.UserID == rec.UserID {
+			own = append(own, code)
+		}
+	}
+	slices.SortFunc(own, func(a, b oauthCodeRecord) int { return cmp.Compare(a.ExpiresAt, b.ExpiresAt) })
+	for len(own) >= quota.Codes {
+		delete(m.st.Codes, own[0].CodeHash)
+		own = own[1:]
+	}
+	if len(m.st.Codes) >= quota.GlobalCodes {
+		return false
+	}
+	m.st.Codes[rec.CodeHash] = rec
+	_ = m.saveLocked()
+	return true
+}
+
+// grantRoomLocked reports whether the user may have one more grant.
+func (m *Manager) grantRoomLocked(userID string, nowMs int64) bool {
+	quota, own, all := m.quotaLocked(userID), 0, 0
+	for _, g := range m.st.Grants {
+		if !g.Revoked && g.ExpiresAt > nowMs {
+			all++
+			if g.UserID == userID {
+				own++
+			}
+		}
+	}
+	return own < quota.Grants && all < quota.GlobalTokens/3
+}
+
+func (m *Manager) issueAccessTokenLocked(g *OAuthGrant, nowMs int64) string {
+	for hash, at := range m.st.AccessTokens {
+		if at.GrantID == g.GrantID || at.ExpiresAt <= nowMs {
+			delete(m.st.AccessTokens, hash)
+		}
+	}
 	tok := "efa_" + randomB64URL(32)
-	at := oauthAccessToken{TokenHash: sha256B64URL(tok), GrantID: grantID, ClientID: clientID, UserID: userID, Role: role}
-	at.Scopes, at.Resource, at.CreatedAt, at.ExpiresAt = append([]string(nil), scopes...), resource, nowMs, nowMs+accessTokenTTL.Milliseconds()
+	at := oauthAccessToken{TokenHash: sha256B64URL(tok), GrantID: g.GrantID, ClientID: g.ClientID, UserID: g.UserID, Role: g.Role}
+	at.Scopes, at.Resource, at.CreatedAt, at.ExpiresAt = slices.Clone(g.Scopes), g.Resource, nowMs, nowMs+hubrules.AccessTokenTTLMs
 	m.st.AccessTokens[at.TokenHash] = at
 	return tok
 }
 
-func writeTokenSuccess(w http.ResponseWriter, isHTTPS bool, accessTok, refreshTok string, scopes []string) {
+// issueRefreshTokenLocked moves the grant to its next generation. The secret ends in a signature over the grant and the
+// generation, so that an old token is recognised later without a list of all old tokens.
+func (m *Manager) issueRefreshTokenLocked(g *OAuthGrant, nowMs int64) string {
+	g.CurrentGen++
+	secret := randomB64URL(24)
+	secret += m.signRefreshSecret(g, g.CurrentGen, secret)
+	g.UsedSecretHash, g.RefreshSecretHash = g.RefreshSecretHash, sha256B64URL(secret)
+	g.ExpiresAt = nowMs + hubrules.RefreshTokenTTLMs
+	return fmt.Sprintf("efr_%s.%d.%s", g.GrantID, g.CurrentGen, secret)
+}
+
+const (
+	refreshSignatureLength = 22
+	rotationBucket         = "rotate:"
+)
+
+func (m *Manager) signRefreshSecret(g *OAuthGrant, gen int, random string) string {
+	return hmacB64URL("efr-go:"+m.signingSecret, fmt.Sprintf("%s.%d.%s.%s", g.GrantID, gen, g.ClientID, random))[:refreshSignatureLength]
+}
+
+// storedRefreshLocked returns the grant of a refresh token, or nil unless the hub issued this very token.
+func (m *Manager) storedRefreshLocked(token string) (*OAuthGrant, *hubrules.StoredRefresh) {
+	grantID, gen, secret, ok := parseRefreshToken(token)
+	g := m.st.Grants[grantID]
+	if !ok || g == nil || g.Revoked {
+		return nil, nil
+	}
+	hash, used := sha256B64URL(secret), gen < g.CurrentGen
+	genuine := gen == g.CurrentGen && constantTimeEqual(hash, g.RefreshSecretHash) ||
+		gen == g.CurrentGen-1 && constantTimeEqual(hash, g.UsedSecretHash)
+	if split := len(secret) - refreshSignatureLength; !genuine && used && split > 0 {
+		genuine = constantTimeEqual(secret[split:], m.signRefreshSecret(g, gen, secret[:split]))
+	}
+	if !genuine {
+		return nil, nil
+	}
+	return g, &hubrules.StoredRefresh{ClientID: g.ClientID, ExpiresAt: g.ExpiresAt, Used: used}
+}
+
+func (m *Manager) writeTokens(w http.ResponseWriter, isHTTPS bool, accessTok, refreshTok string, g OAuthGrant) {
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{
 		"access_token":  accessTok,
 		"token_type":    "Bearer",
-		"expires_in":    int(accessTokenTTL.Seconds()),
+		"expires_in":    hubrules.AccessTokenTTLMs / 1000,
 		"refresh_token": refreshTok,
-		"scope":         strings.Join(scopes, " "),
+		"scope":         strings.Join(g.Scopes, " "),
+		"resource":      g.Resource,
 	})
 }
 
@@ -439,138 +506,162 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 		oauthJSONErr(w, isHTTPS, finish, http.StatusMethodNotAllowed, "method_not_allowed", "method_not_allowed")
 		return
 	}
-	params, tooBig, ok := parseFormOrJSONBody(w, r, 32768)
-	if tooBig || !ok {
-		st := http.StatusBadRequest
-		if tooBig {
-			st = http.StatusRequestEntityTooLarge
-		}
-		oauthJSONErr(w, isHTTPS, finish, st, "invalid_request", "invalid_request")
+	params, tooBig, err := readParams(w, r, 32768)
+	if tooBig {
+		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusRequestEntityTooLarge, Outcome: "payload_too_large", Code: "invalid_request", Description: "Request payload too large"})
 		return
 	}
-	grantType := strings.TrimSpace(params["grant_type"])
-	span.SetAttribute("oauth.grant_type", grantType)
-	nowMs := m.cfg.Now().UnixMilli()
-
-	switch grantType {
-	case "authorization_code":
-		code, verifier := strings.TrimSpace(params["code"]), strings.TrimSpace(params["code_verifier"])
-		clientID, redirectURI := strings.TrimSpace(params["client_id"]), strings.TrimSpace(params["redirect_uri"])
-		if code == "" || clientID == "" || redirectURI == "" || !rePKCEVerifier.MatchString(verifier) {
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_request", "invalid_request")
-			return
-		}
-		codeHash := sha256B64URL(code)
-		m.mu.Lock()
-		rec, exists := m.st.Codes[codeHash]
-		if !exists || rec.Consumed || rec.ExpiresAt <= nowMs {
-			m.mu.Unlock()
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
-			return
-		}
-		rec.Consumed = true
-		m.st.Codes[codeHash] = rec
-		if rec.ClientID != clientID || rec.RedirectURI != redirectURI || !constantTimeEqual(sha256B64URL(verifier), rec.CodeChallenge) {
-			_ = m.saveLocked()
-			m.mu.Unlock()
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
-			return
-		}
-		if rawRes := strings.TrimSpace(params["resource"]); rawRes != "" {
-			if normRes, resOK := normalizeOAuthResource(rawRes, origin); !resOK || (rec.Resource != "" && normRes != rec.Resource) {
-				_ = m.saveLocked()
-				m.mu.Unlock()
-				oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_target", "invalid_target")
-				return
-			}
-		}
-		grantID, secret := "efg_"+randomHex(12), randomB64URL(24)
-		refreshTok := fmt.Sprintf("efr_%s.1.%s", grantID, secret)
-		g := &OAuthGrant{GrantID: grantID, ClientID: rec.ClientID, ClientName: rec.ClientName, UserID: rec.UserID, Role: rec.Role, CurrentGen: 1}
-		g.Scopes, g.Resource, g.RefreshSecretHash = append([]string(nil), rec.Scopes...), rec.Resource, sha256B64URL(secret)
-		g.CreatedAt, g.ExpiresAt = nowMs, nowMs+refreshTokenTTL.Milliseconds()
-		m.st.Grants[grantID] = g
-		accessTok := m.issueAccessTokenLocked(grantID, rec.ClientID, rec.UserID, rec.Role, rec.Resource, rec.Scopes, nowMs)
-		_ = m.saveLocked()
-		m.mu.Unlock()
-
-		span.SetAttribute("oauth.client_id", rec.ClientID)
-		span.SetAttribute("oauth.grant_id", grantID)
-		finish(http.StatusOK, "issued")
-		writeTokenSuccess(w, isHTTPS, accessTok, refreshTok, rec.Scopes)
-
-	case "refresh_token":
-		grantID, gen, secret, parsedOK := parseRefreshToken(strings.TrimSpace(params["refresh_token"]))
-		clientID := strings.TrimSpace(params["client_id"])
-		if !parsedOK || clientID == "" {
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
-			return
-		}
-		// Ask for the user before taking the lock: an organisation check calls GitHub.
-		m.mu.Lock()
-		grantUser, grantRole := "", ""
-		if g := m.st.Grants[grantID]; g != nil {
-			grantUser, grantRole = g.UserID, g.Role
-		}
-		m.mu.Unlock()
-		role, userAdmitted := m.liveRole(grantUser, grantRole)
-		m.mu.Lock()
-		grant, exists := m.st.Grants[grantID]
-		if !exists || grant.Revoked || grant.ExpiresAt <= nowMs {
-			m.mu.Unlock()
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
-			return
-		}
-		// Verify client_id BEFORE consuming or revoking!
-		if grant.ClientID != clientID {
-			m.mu.Unlock()
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_client", "invalid_grant")
-			return
-		}
-		// Replay of rotated generation revokes ENTIRE grant & all efa_* tokens!
-		if gen < grant.CurrentGen {
-			m.revokeGrantLocked(grantID)
-			_ = m.saveLocked()
-			m.mu.Unlock()
-			span.SetAttribute("oauth.grant_id", grantID)
-			span.SetAttribute("oauth.replay_detected", true)
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "replay_detected", "invalid_grant")
-			return
-		}
-		if gen != grant.CurrentGen || !constantTimeEqual(sha256B64URL(secret), grant.RefreshSecretHash) {
-			m.mu.Unlock()
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
-			return
-		}
-		if !userAdmitted {
-			m.revokeGrantLocked(grantID)
-			_ = m.saveLocked()
-			m.mu.Unlock()
-			span.SetAttribute("oauth.grant_id", grantID)
-			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "user_not_admitted", "invalid_grant")
-			return
-		}
-		grant.Role = role
-		newGen, newSecret := grant.CurrentGen+1, randomB64URL(24)
-		newRefresh := fmt.Sprintf("efr_%s.%d.%s", grantID, newGen, newSecret)
-		grant.CurrentGen, grant.RefreshSecretHash, grant.ExpiresAt = newGen, sha256B64URL(newSecret), nowMs+refreshTokenTTL.Milliseconds()
-		for h, at := range m.st.AccessTokens {
-			if at.GrantID == grantID {
-				delete(m.st.AccessTokens, h)
-			}
-		}
-		scopesCopy := append([]string(nil), grant.Scopes...)
-		newAccess := m.issueAccessTokenLocked(grantID, grant.ClientID, grant.UserID, grant.Role, grant.Resource, scopesCopy, nowMs)
-		_ = m.saveLocked()
-		m.mu.Unlock()
-
-		span.SetAttribute("oauth.grant_id", grantID)
-		finish(http.StatusOK, "rotated")
-		writeTokenSuccess(w, isHTTPS, newAccess, newRefresh, scopesCopy)
-
-	default:
-		oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "unsupported_grant_type", "unsupported_grant_type")
+	if err != nil {
+		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "invalid_request", Code: "invalid_request", Description: err.Error()})
+		return
 	}
+	span.SetAttribute("oauth.grant_type", params["grant_type"])
+	var tokens issuedTokens
+	var refused *hubrules.OAuthError
+	switch params["grant_type"] {
+	case "authorization_code":
+		tokens, refused = m.exchangeCode(params, origin)
+	case "refresh_token":
+		tokens, refused = m.rotateTokens(params)
+	default:
+		refused = &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "unsupported_grant_type", Code: "unsupported_grant_type"}
+	}
+	if tokens.grant.GrantID != "" {
+		span.SetAttribute("oauth.client_id", tokens.grant.ClientID)
+		span.SetAttribute("oauth.grant_id", tokens.grant.GrantID)
+	}
+	if refused != nil {
+		if refused.Outcome == "replay_detected" {
+			span.SetAttribute("oauth.replay_detected", true)
+		}
+		if refused.Status == http.StatusTooManyRequests || refused.Status == http.StatusServiceUnavailable {
+			w.Header().Set("Retry-After", strconv.FormatInt(max(2, tokens.retryAfterSec), 10))
+		}
+		oauthRefuse(w, isHTTPS, finish, refused)
+		return
+	}
+	finish(http.StatusOK, tokens.outcome)
+	m.writeTokens(w, isHTTPS, tokens.access, tokens.refresh, tokens.grant)
+}
+
+type issuedTokens struct {
+	outcome, access, refresh string
+	grant                    OAuthGrant
+	retryAfterSec            int64
+}
+
+// exchangeCode uses up an authorization code. Even a wrong request does: whoever sent it has the code, so it leaked.
+func (m *Manager) exchangeCode(params map[string]string, origin string) (issuedTokens, *hubrules.OAuthError) {
+	request, refused := hubrules.ReadCodeRequest(params)
+	if refused != nil {
+		return issuedTokens{}, refused
+	}
+	nowMs, hash := m.cfg.Now().UnixMilli(), sha256B64URL(request.Code)
+	m.mu.Lock()
+	rec, exists := m.st.Codes[hash]
+	if exists {
+		delete(m.st.Codes, hash)
+		_ = m.saveLocked()
+	}
+	m.mu.Unlock()
+	var issued *hubrules.Consent
+	if exists && !rec.Consumed && rec.ExpiresAt > nowMs {
+		issued = &hubrules.Consent{ClientID: rec.ClientID, RedirectURI: rec.RedirectURI, CodeChallenge: rec.CodeChallenge, Resource: rec.Resource}
+	}
+	if refused = hubrules.CheckCode(params, issued, sha256B64URL(request.Verifier), origin); refused != nil {
+		return issuedTokens{}, refused
+	}
+	check := m.liveRole(rec.UserID, rec.Role, false)
+	if check.Status != "ok" {
+		return issuedTokens{}, hubrules.UserRefused(check)
+	}
+	g := &OAuthGrant{
+		GrantID: "efg_" + randomHex(12), ClientID: rec.ClientID, ClientName: rec.ClientName, UserID: rec.UserID, Role: check.Role,
+		Scopes: slices.Clone(rec.Scopes), Resource: rec.Resource, CreatedAt: nowMs,
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.grantRoomLocked(rec.UserID, nowMs) {
+		return issuedTokens{}, quotaError("Per-user OAuth grant quota exceeded; revoke unused grants in /admin")
+	}
+	tokens := issuedTokens{outcome: "issued", refresh: m.issueRefreshTokenLocked(g, nowMs), access: m.issueAccessTokenLocked(g, nowMs)}
+	m.st.Grants[g.GrantID] = g
+	_ = m.saveLocked()
+	tokens.grant = *g
+	return tokens, nil
+}
+
+// rotateTokens swaps a refresh token for a new pair. The user is checked before anything changes, so that an outage of
+// GitHub costs nobody their token.
+func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrules.OAuthError) {
+	token, clientID := strings.TrimSpace(params["refresh_token"]), strings.TrimSpace(params["client_id"])
+	if token == "" || clientID == "" {
+		return issuedTokens{}, &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "invalid_request", Code: "invalid_request", Description: "refresh_token and client_id are required"}
+	}
+	g, refused, retry := m.checkRotation(token, clientID)
+	if refused != nil {
+		return issuedTokens{grant: g, retryAfterSec: retry}, refused
+	}
+	// GitHub may be asked here, so the lock is not held. The token is checked again after it.
+	check := m.liveRole(g.UserID, g.Role, true)
+	if check.Status != "ok" {
+		if check.Status == "refused" {
+			m.mu.Lock()
+			m.revokeGrantLocked(g.GrantID)
+			_ = m.saveLocked()
+			m.mu.Unlock()
+		}
+		return issuedTokens{grant: g}, hubrules.UserRefused(check)
+	}
+	if g, refused, retry = m.checkRotation(token, clientID); refused != nil {
+		return issuedTokens{grant: g, retryAfterSec: retry}, refused
+	}
+	now := m.cfg.Now()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	live, stored := m.storedRefreshLocked(token)
+	if stored == nil || stored.Used {
+		return issuedTokens{grant: g}, errBadRefreshToken("invalid_grant")
+	}
+	m.countAttemptLocked(rotationBucket+live.GrantID, now, hubrules.RotationWindowMs*time.Millisecond)
+	live.Role = check.Role
+	tokens := issuedTokens{outcome: "rotated", refresh: m.issueRefreshTokenLocked(live, now.UnixMilli()), access: m.issueAccessTokenLocked(live, now.UnixMilli())}
+	_ = m.saveLocked()
+	tokens.grant = *live
+	return tokens, nil
+}
+
+func errBadRefreshToken(outcome string) *hubrules.OAuthError {
+	return &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: outcome, Code: "invalid_grant", Description: "Refresh token is invalid, expired, or revoked"}
+}
+
+// checkRotation applies the rules for refresh tokens, and ends the grant if a used token came back.
+func (m *Manager) checkRotation(token, clientID string) (OAuthGrant, *hubrules.OAuthError, int64) {
+	nowMs := m.cfg.Now().UnixMilli()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	g, stored := m.storedRefreshLocked(token)
+	request := hubrules.RotationRequest{ClientID: clientID, NowMs: nowMs, Token: stored}
+	var copied OAuthGrant
+	if g != nil {
+		copied = *g
+		window := m.loginFails[rotationBucket+g.GrantID]
+		request.WindowCount, request.WindowEndMs = window.Count, window.ResetAt
+	}
+	decision := hubrules.CheckRotation(request)
+	switch decision.Action {
+	case "rotate":
+		return copied, nil, 0
+	case "slow_down":
+		return copied, &hubrules.OAuthError{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Code: "slow_down", Description: "Refresh rate limit exceeded for grant"}, decision.RetryAfterSec
+	case "revoke", "expire":
+		m.revokeGrantLocked(g.GrantID)
+		_ = m.saveLocked()
+	}
+	if decision.Action == "revoke" {
+		return copied, errBadRefreshToken("replay_detected"), 0
+	}
+	return copied, errBadRefreshToken("invalid_grant"), 0
 }
 
 func parseRefreshToken(raw string) (grantID string, gen int, secret string, ok bool) {
@@ -611,9 +702,13 @@ func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
 		oauthJSONErr(w, isHTTPS, finish, http.StatusMethodNotAllowed, "method_not_allowed", "method_not_allowed")
 		return
 	}
-	params, tooBig, _ := parseFormOrJSONBody(w, r, 32768)
+	params, tooBig, err := readParams(w, r, 32768)
 	if tooBig {
 		oauthJSONErr(w, isHTTPS, finish, http.StatusRequestEntityTooLarge, "payload_too_large", "invalid_request")
+		return
+	}
+	if err != nil {
+		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "invalid_request", Code: "invalid_request", Description: err.Error()})
 		return
 	}
 	if tok := strings.TrimSpace(params["token"]); tok != "" {
@@ -623,11 +718,9 @@ func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
 				m.revokeGrantLocked(at.GrantID)
 				_ = m.saveLocked()
 			}
-		} else if grantID, gen, secret, ok := parseRefreshToken(tok); ok {
-			if g, gOK := m.st.Grants[grantID]; gOK && gen == g.CurrentGen && constantTimeEqual(sha256B64URL(secret), g.RefreshSecretHash) {
-				m.revokeGrantLocked(grantID)
-				_ = m.saveLocked()
-			}
+		} else if g, stored := m.storedRefreshLocked(tok); stored != nil {
+			m.revokeGrantLocked(g.GrantID)
+			_ = m.saveLocked()
 		}
 		m.mu.Unlock()
 	}

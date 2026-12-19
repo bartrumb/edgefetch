@@ -1,0 +1,249 @@
+package hubrules
+
+import (
+	"net/url"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+const (
+	challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+	loopback  = "http://127.0.0.1/cb"
+)
+
+func TestParseScopesAndResource(t *testing.T) {
+	for raw, want := range map[string][]string{
+		"":                             DefaultScopes,
+		"offline_access":               DefaultScopes,
+		"mcp:call mcp:call crawl:read": {"mcp:call", "crawl:read"},
+	} {
+		if got, ok := ParseScopes(raw); !ok || !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: %v %v", raw, got, ok)
+		}
+	}
+	if _, ok := ParseScopes("crawl:read admin"); ok {
+		t.Error("an unknown scope was accepted")
+	}
+	for raw, want := range map[string]bool{
+		"": true, hubOrigin: true, hubOrigin + "/": true, hubOrigin + "/mcp": true, "https://HUB.example.com:443/mcp": true,
+		hubOrigin + "/admin": false, "https://other.example.com/mcp": false, "http://hub.example.com/mcp": false, "x": false,
+	} {
+		if got, ok := ParseResource(raw, hubOrigin); ok != want || ok && got != hubOrigin+"/mcp" {
+			t.Errorf("%q: %q %v", raw, got, ok)
+		}
+	}
+	if !TokenIsFor("https://HUB.example.com/mcp", hubOrigin) || TokenIsFor("https://twin.example.com/mcp", hubOrigin) || TokenIsFor("", hubOrigin) {
+		t.Error("an access token works only at the hub it was issued for")
+	}
+}
+
+func TestReadRegistration(t *testing.T) {
+	long := strings.Repeat("é", 100)
+	c, refused := ReadRegistration(`{"client_name":" `+long+`","redirect_uris":["http://localhost/cb"],"application_type":"native"}`, hubOrigin, nil)
+	if refused != nil || c.ClientName != long[:160] || c.ApplicationType != "native" {
+		t.Fatalf("%+v %+v", c, refused)
+	}
+	if c, _ = ReadRegistration(`{"client_name":5,"redirect_uris":["http://localhost/cb"],"application_type":"evil"}`, hubOrigin, nil); c.ClientName != "MCP Client" || c.ApplicationType != "" {
+		t.Errorf("%+v", c)
+	}
+	for body, want := range map[string]string{
+		``:                                     "invalid_client_metadata",
+		`{`:                                    "invalid_client_metadata",
+		`[]`:                                   "invalid_client_metadata",
+		`null`:                                 "invalid_client_metadata",
+		`{}`:                                   "invalid_redirect_uri",
+		`{"redirect_uris":[]}`:                 "invalid_redirect_uri",
+		`{"redirect_uris":"http://localhost"}`: "invalid_redirect_uri",
+		`{"redirect_uris":["http://localhost/cb",null]}`:                                            "invalid_redirect_uri",
+		`{"redirect_uris":["http://localhost/cb","https://e.org"]}`:                                 "invalid_redirect_uri",
+		`{"redirect_uris":["` + strings.Repeat(`http://localhost/","`, 10) + `http://localhost/"]}`: "invalid_redirect_uri",
+	} {
+		if _, refused := ReadRegistration(body, hubOrigin, nil); refused == nil || refused.Code != want || refused.Status != 400 {
+			t.Errorf("%.60s: %+v, want %s", body, refused, want)
+		}
+	}
+}
+
+func TestReadClientDocument(t *testing.T) {
+	const id = "https://claude.ai/oauth/client.json"
+	allowed := []string{"claude.ai", "example.com"}
+	doc := func(id string) string {
+		return `{"client_id":"` + id + `","client_name":"Claude","redirect_uris":["https://claude.ai/cb"]}`
+	}
+	if c := ReadClientDocument(id, 200, doc(id), hubOrigin, allowed); c == nil || c.ClientName != "Claude" {
+		t.Fatalf("%+v", c)
+	}
+	for why, c := range map[string]*Client{
+		"another document": ReadClientDocument(id, 200, doc("https://claude.ai/other"), hubOrigin, allowed),
+		"a redirect":       ReadClientDocument(id, 302, doc(id), hubOrigin, allowed),
+		"too long":         ReadClientDocument(id, 200, doc(id)+strings.Repeat(" ", 40<<10), hubOrigin, allowed),
+		"not JSON":         ReadClientDocument(id, 200, "<html>", hubOrigin, allowed),
+		"foreign redirect": ReadClientDocument(id, 200, strings.Replace(doc(id), "claude.ai/cb", "evil.com/cb", 1), hubOrigin, allowed),
+	} {
+		if c != nil {
+			t.Errorf("%s was accepted", why)
+		}
+	}
+	for _, bad := range []string{
+		"http://claude.ai/x", "https://claude.ai", "https://claude.ai/", "https://evil.com/x", "https://claude.ai/a/../b",
+		"https://claude.ai/a/%2e%2e/b", "https://claude.ai/x#y", "https://u@claude.ai/x", hubOrigin + "/x", "https://claude.ai/" + strings.Repeat("x", 512),
+	} {
+		if IsClientDocument(bad, hubOrigin, allowed) {
+			t.Errorf("%.60s would be fetched", bad)
+		}
+	}
+}
+
+func TestCheckAuthorize(t *testing.T) {
+	client := &Client{ClientID: "mcp_1", ClientName: "cli", RedirectURIs: []string{loopback, "https://gone.example.org/cb"}}
+	good := url.Values{
+		"client_id": {"mcp_1"}, "redirect_uri": {"http://127.0.0.1:5000/cb"}, "response_type": {"code"}, "state": {"s t"},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"},
+	}
+	with := func(name, value string) string {
+		q := url.Values{}
+		for k, v := range good {
+			q[k] = v
+		}
+		q.Set(name, value)
+		return q.Encode()
+	}
+	consent, refused := CheckAuthorize(good.Encode(), client, hubOrigin, nil)
+	if refused != nil || consent.State != "s t" || consent.Resource != hubOrigin+"/mcp" || consent.CodeChallenge != challenge {
+		t.Fatalf("%+v %+v", consent, refused)
+	}
+	for _, tc := range []struct {
+		query   string
+		client  *Client
+		status  int
+		outcome string
+	}{
+		{good.Encode(), nil, 400, "unknown_client"},
+		{with("client_id", "mcp_2"), client, 400, "unknown_client"},
+		{good.Encode() + "&client_id=mcp_2", client, 400, "invalid_request"},
+		{good.Encode() + "&redirect_uri=https://evil.com", client, 400, "invalid_request"},
+		{with("redirect_uri", "https://evil.com/cb"), client, 400, "invalid_redirect_uri"},
+		{with("redirect_uri", "https://gone.example.org/cb"), client, 400, "invalid_redirect_uri"}, // registered, no longer allowed
+		{with("redirect_uri", ""), client, 400, "invalid_redirect_uri"},
+		{with("response_type", "token"), client, 302, "unsupported_response_type"},
+		{with("scope", "root"), client, 302, "invalid_scope"},
+		{with("code_challenge_method", "plain"), client, 302, "invalid_request"},
+		{with("code_challenge", "short"), client, 302, "invalid_request"},
+		{with("code_challenge", ""), client, 302, "invalid_request"},
+		{with("resource", "https://other.example.com/mcp"), client, 302, "invalid_target"},
+	} {
+		_, refused := CheckAuthorize(tc.query, tc.client, hubOrigin, nil)
+		if refused == nil || refused.Status != tc.status || refused.Outcome != tc.outcome {
+			t.Errorf("want %d %s, got %+v", tc.status, tc.outcome, refused)
+			continue
+		}
+		if tc.status == 302 {
+			u, _ := url.Parse(refused.Location)
+			if q := u.Query(); u.Host != "127.0.0.1:5000" || q.Get("error") != tc.outcome || q.Get("iss") != hubOrigin || q.Get("state") != "s t" {
+				t.Errorf("%s: %s", tc.outcome, refused.Location)
+			}
+		}
+	}
+}
+
+func TestCheckConsent(t *testing.T) {
+	consent := Consent{ClientID: "mcp_1", RedirectURI: "https://claude.ai/cb", State: "s", CSRF: "csrf-value-1234567890", Exp: 1000}
+	allowed := []string{"claude.ai"}
+	form := func(decision string) map[string]string {
+		return map[string]string{"csrf": consent.CSRF, "decision": decision}
+	}
+	for _, tc := range []struct {
+		why     string
+		form    map[string]string
+		consent *Consent
+		cookie  string
+		allowed []string
+		now     int64
+		outcome string
+	}{
+		{"approved", form("approve"), &consent, consent.CSRF, allowed, 999, ""},
+		{"denied", form("deny"), &consent, consent.CSRF, allowed, 999, "access_denied"},
+		{"no decision", form(""), &consent, consent.CSRF, allowed, 999, "access_denied"},
+		{"odd decision", form("Approve"), &consent, consent.CSRF, allowed, 999, "access_denied"},
+		{"forged", form("approve"), nil, consent.CSRF, allowed, 999, "invalid_csrf"},
+		{"too late", form("approve"), &consent, consent.CSRF, allowed, 1000, "invalid_csrf"},
+		{"no cookie", form("approve"), &consent, "", allowed, 999, "invalid_csrf"},
+		{"other cookie", form("approve"), &consent, "x", allowed, 999, "invalid_csrf"},
+		{"no field", map[string]string{"decision": "approve"}, &consent, consent.CSRF, allowed, 999, "invalid_csrf"},
+		{"no CSRF at all", map[string]string{"decision": "approve"}, &Consent{RedirectURI: loopback, Exp: 1000}, "", allowed, 999, "invalid_csrf"},
+		{"host removed meanwhile", form("approve"), &consent, consent.CSRF, nil, 999, "invalid_redirect_uri"},
+	} {
+		refused := CheckConsent(tc.form, tc.consent, tc.cookie, hubOrigin, tc.allowed, tc.now)
+		got := ""
+		if refused != nil {
+			got = refused.Outcome
+		}
+		if got != tc.outcome {
+			t.Errorf("%s: %q, want %q", tc.why, got, tc.outcome)
+		}
+	}
+	if !SessionMayConsent(true, true, "https://claude.ai/cb") || !SessionMayConsent(true, false, loopback) ||
+		SessionMayConsent(true, false, "https://claude.ai/cb") || SessionMayConsent(false, true, loopback) {
+		t.Error("the owner's token session approves only programs on the same computer")
+	}
+}
+
+func TestCheckCode(t *testing.T) {
+	issued := &Consent{ClientID: "mcp_1", RedirectURI: loopback, CodeChallenge: challenge, Resource: hubOrigin + "/mcp"}
+	with := func(name, value string) map[string]string {
+		p := map[string]string{"code": "c", "code_verifier": strings.Repeat("v", 43), "client_id": "mcp_1", "redirect_uri": loopback}
+		p[name] = value
+		return p
+	}
+	for _, tc := range []struct {
+		params    map[string]string
+		issued    *Consent
+		challenge string
+		outcome   string
+	}{
+		{with("", ""), issued, challenge, ""},
+		{with("resource", hubOrigin), issued, challenge, ""},
+		{with("", ""), nil, challenge, "invalid_grant"},
+		{with("client_id", "mcp_2"), issued, challenge, "client_mismatch"},
+		{with("redirect_uri", "http://127.0.0.1:5/cb"), issued, challenge, "client_mismatch"},
+		{with("", ""), issued, "other", "pkce_failed"},
+		{with("", ""), issued, "", "pkce_failed"},
+		{with("resource", "https://other.example.com/mcp"), issued, challenge, "invalid_target"},
+		{with("code_verifier", "short"), issued, challenge, "invalid_request"},
+		{with("code", ""), issued, challenge, "invalid_request"},
+	} {
+		got := ""
+		if refused := CheckCode(tc.params, tc.issued, tc.challenge, hubOrigin); refused != nil {
+			got = refused.Outcome
+		}
+		if got != tc.outcome {
+			t.Errorf("%v: %q, want %q", tc.params, got, tc.outcome)
+		}
+	}
+}
+
+func TestCheckRotation(t *testing.T) {
+	token := func(used bool) *StoredRefresh { return &StoredRefresh{ClientID: "mcp_1", ExpiresAt: 1000, Used: used} }
+	for _, tc := range []struct {
+		why  string
+		r    RotationRequest
+		want string
+	}{
+		{"genuine", RotationRequest{ClientID: "mcp_1", NowMs: 1, Token: token(false)}, "rotate"},
+		{"unknown secret", RotationRequest{ClientID: "mcp_1", NowMs: 1}, "refuse"},
+		{"wrong client", RotationRequest{ClientID: "mcp_2", NowMs: 1, Token: token(false)}, "refuse"},
+		{"no client", RotationRequest{NowMs: 1, Token: &StoredRefresh{ExpiresAt: 1000}}, "refuse"},
+		{"a used token from the wrong client must not end the grant", RotationRequest{ClientID: "mcp_2", NowMs: 1, Token: token(true)}, "refuse"},
+		{"replay", RotationRequest{ClientID: "mcp_1", NowMs: 1, Token: token(true)}, "revoke"},
+		{"replay is not hidden by the limit", RotationRequest{ClientID: "mcp_1", NowMs: 1, Token: token(true), WindowCount: 9, WindowEndMs: 50}, "revoke"},
+		{"expired", RotationRequest{ClientID: "mcp_1", NowMs: 1000, Token: token(false)}, "expire"},
+		{"fifth in the window", RotationRequest{ClientID: "mcp_1", NowMs: 1, Token: token(false), WindowCount: 5, WindowEndMs: 50}, "rotate"},
+		{"seventh in the window", RotationRequest{ClientID: "mcp_1", NowMs: 1, Token: token(false), WindowCount: 6, WindowEndMs: 50}, "slow_down"},
+		{"window over", RotationRequest{ClientID: "mcp_1", NowMs: 51, Token: token(false), WindowCount: 6, WindowEndMs: 50}, "rotate"},
+	} {
+		if got := CheckRotation(tc.r); got.Action != tc.want || (tc.want == "slow_down") != (got.RetryAfterSec > 0) {
+			t.Errorf("%s: %+v, want %s", tc.why, got, tc.want)
+		}
+	}
+}

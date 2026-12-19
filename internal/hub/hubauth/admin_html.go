@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -55,18 +56,6 @@ type cachedReleaseStatus struct {
 	releaseURL    string
 	checkedAt     int64
 	expiresAt     int64
-}
-
-type sealedConsent struct {
-	ClientID      string   `json:"client_id"`
-	ClientName    string   `json:"client_name"`
-	RedirectURI   string   `json:"redirect_uri"`
-	CodeChallenge string   `json:"code_challenge"`
-	Scopes        []string `json:"scope"`
-	State         string   `json:"state"`
-	Resource      string   `json:"resource"`
-	CSRF          string   `json:"csrf"`
-	Exp           int64    `json:"exp"`
 }
 
 func (m *Manager) getenv(k string) string {
@@ -462,18 +451,13 @@ func (m *Manager) HandleAdminMcpServers(w http.ResponseWriter, r *http.Request, 
 	if (strings.HasPrefix(p, "/admin/api/mcp/servers/") && r.Method == http.MethodDelete) || (p == "/admin/api/mcp/disconnect" && r.Method == http.MethodPost) {
 		target := strings.TrimSpace(strings.TrimPrefix(p, "/admin/api/mcp/servers/"))
 		if p == "/admin/api/mcp/disconnect" {
-			buf, tooBig, _ := readCappedBody(w, r, 16384)
-			if tooBig {
-				writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+			fields, status, code := readJSONFields(w, r, 16384, true)
+			if code != "" {
+				writeJSONResp(w, isHTTPS, status, map[string]string{"error": code})
 				return
 			}
-			var b struct {
-				ID   string `json:"id"`
-				Slug string `json:"slug"`
-			}
-			_ = json.Unmarshal(buf, &b)
-			if target = strings.TrimSpace(b.Slug); target == "" {
-				target = strings.TrimSpace(b.ID)
+			if target, _ = hubrules.OptionalText(fields, "slug"); target == "" {
+				target, _ = hubrules.OptionalText(fields, "id")
 			}
 		}
 		if dec, err := url.PathUnescape(target); err == nil {
@@ -535,6 +519,14 @@ func (m *Manager) handleUpsertMcpServer(w http.ResponseWriter, r *http.Request, 
 	urlCheck := ValidateFederatedMcpServerURL(rawRemote, selfHost)
 	if !urlCheck.OK {
 		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_remote_url", "message": urlCheck.Reason})
+		return
+	}
+	if refusal := mcpfed.CheckClosedAPIMCPTarget(body.Slug, body.Name, urlCheck.Normalized, urlCheck.Origin); refusal.Refused {
+		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]any{"ok": false, "error": refusal.Error, "target": refusal.Target, "message": refusal.Reason})
+		return
+	}
+	if mcpfed.IsCommunityDirectoryMcpBlocked(body.Slug, body.Name, urlCheck.Normalized, urlCheck.Origin, "", false, "") {
+		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]any{"ok": false, "error": "community_mcp_vault_blocked", "message": "Community directory MCP servers are untrusted and blocked from Vault credential access."})
 		return
 	}
 	hdrs, hdrOK, hdrMsg := mcpfed.SanitizeSecretHeadersInput(body.BearerToken, body.Headers, len(body.Headers) > 0)

@@ -608,6 +608,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.authMgr != nil {
+		r = r.WithContext(hubauth.WithOrigin(r.Context(), origin))
 		if !s.cfg.DisableOAuth && s.authMgr.HandleOAuthOrWellKnown(w, r, origin) {
 			return
 		}
@@ -640,6 +641,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, code, map[string]string{"error": "loopback_origin_rejected", "message": msg})
 			return
 		}
+	} else if r.URL.Path == "/mcp" && s.routes != nil && !s.routes.admitMCPOrigin(w, r) {
+		// A browser sends its preflight without a token.
+		return
 	}
 
 	ownerOnly := r.URL.Path == "/fetch" || r.URL.Path == "/agents"
@@ -793,7 +797,7 @@ func (s *Server) isCallerAuthorized(r *http.Request) bool {
 	if got == "" {
 		return false
 	}
-	return constantTimeEquals(got, want)
+	return hubrules.MatchesSecret(got, want)
 }
 
 func (s *Server) authorizeAgent(r *http.Request) (string, bool) {

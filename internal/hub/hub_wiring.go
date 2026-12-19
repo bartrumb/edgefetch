@@ -157,15 +157,18 @@ func (w *hubWiring) gitHubConfig() hubauth.GitHubConfig {
 	}
 }
 
+func (w *hubWiring) redirectAllowlist() []string {
+	if list := w.s.cfg.RedirectAllowlist; len(list) > 0 {
+		return list
+	}
+	return hubauth.ParseRedirectAllowlist(w.getenv("OAUTH_REDIRECT_ALLOWLIST"))
+}
+
 func (w *hubWiring) startAuth() {
 	s := w.s
 	mcpTok := strings.TrimSpace(s.cfg.McpToken)
 	if mcpTok == "" && s.cfg.Getenv != nil {
 		mcpTok = strings.TrimSpace(w.getenv("MCP_TOKEN"))
-	}
-	redirAllow := s.cfg.RedirectAllowlist
-	if len(redirAllow) == 0 {
-		redirAllow = hubauth.ParseRedirectAllowlist(w.getenv("OAUTH_REDIRECT_ALLOWLIST"))
 	}
 	disabled := strings.TrimSpace(w.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK"))
 	authMgr, aErr := hubauth.NewManager(hubauth.Config{
@@ -182,7 +185,7 @@ func (w *hubWiring) startAuth() {
 		TrustProxy:          s.cfg.TrustProxy,
 		TrustFly:            s.cfg.TrustFly,
 		DisableUpdateCheck:  s.cfg.DisableUpdateCheck || disabled == "1" || strings.EqualFold(disabled, "true"),
-		RedirectAllowlist:   redirAllow,
+		RedirectAllowlist:   w.redirectAllowlist(),
 		GitHub:              w.gitHubConfig(),
 		Getenv:              w.getenv,
 		HTTPClient:          w.client,

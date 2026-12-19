@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 )
 
 const (
@@ -78,45 +79,34 @@ func isSupportedMCPVersion(v string) bool {
 	return false
 }
 
-func isAllowedMCPOriginHeader(rawOrigin, hubPublicOrigin string) bool {
-	rawOrigin = strings.TrimSpace(rawOrigin)
-	if rawOrigin == "" {
-		return true
-	}
-	ou, err := url.Parse(rawOrigin)
-	if err != nil || (ou.Scheme != "http" && ou.Scheme != "https") || ou.Host == "" || ou.User != nil {
+// admitMCPOrigin sets the CORS headers for a browser and answers its preflight. It returns false if the request is
+// answered, by that or because the page is not a trusted one.
+func (h *RouteHandler) admitMCPOrigin(w http.ResponseWriter, r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if !hubrules.TrustedBrowserOrigin(origin, h.publicOriginOf(r), h.deps.RedirectAllowlist) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "forbidden_origin"})
 		return false
 	}
-	if isLoopbackHostnameOnly(ou.Hostname()) {
-		return true
-	}
-	normalized := strings.ToLower(ou.Scheme + "://" + ou.Host)
-	return strings.EqualFold(normalized, strings.TrimRight(strings.TrimSpace(hubPublicOrigin), "/"))
-}
-
-func applyMCPResponseCORS(w http.ResponseWriter, r *http.Request) {
-	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+	if origin != "" {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Vary", "Origin")
 		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Traceparent")
 		w.Header().Set("Access-Control-Expose-Headers", "Mcp-Protocol-Version, X-Trace-Id, Traceparent")
 	}
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return false
+	}
+	return true
 }
 
 // HandleMCP serves Streamable HTTP MCP (`2026-07-28` & `2025-03-26`) over `POST /mcp`.
 func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
+	if !h.admitMCPOrigin(w, r) {
+		return
+	}
 	pubOrigin := h.publicOriginOf(r)
-	if !isAllowedMCPOriginHeader(r.Header.Get("Origin"), pubOrigin) {
-		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "forbidden_origin"})
-		return
-	}
-	applyMCPResponseCORS(w, r)
-
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
 	if r.Method == http.MethodGet || r.Method == http.MethodDelete {
 		w.Header().Set("Allow", "POST, OPTIONS")
 		w.WriteHeader(http.StatusMethodNotAllowed)

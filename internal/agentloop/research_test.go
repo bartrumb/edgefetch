@@ -329,6 +329,11 @@ func TestResearchWithoutAModel(t *testing.T) {
 		t.Fatalf("%+v", rec)
 	}
 
+	data, _ := rec.Data.(map[string]any)
+	if answer, _ := data["answer"].(string); strings.Contains(answer, "self-hosted pricing") || !strings.Contains(answer, "$0 per month") {
+		t.Fatalf("the answer must come from the pages, not from the prompt: %q", answer)
+	}
+
 	// Every page is refused: the run fails, and does not search instead of the URLs it was given.
 	h, rec = research(t, scriptedHost{answer: func(ResearchCall) ResearchReply {
 		return ResearchReply{Status: 403, Body: map[string]any{"ok": false, "error": "blocked"}}

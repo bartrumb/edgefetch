@@ -139,7 +139,7 @@ func (r *Research) evidenceToSummarize() string {
 
 func (r *Research) afterSummary(res LLMChatCompletionResult) ResearchAction {
 	if r.Answer = acceptedAnswer(res); r.Answer == "" {
-		r.Answer = BuildDeterministicSummary(r.evidenceToSummarize(), sliceRunesMax(r.In.Prompt, 120))
+		r.Answer = BuildDeterministicSummary(r.evidenceToSummarize(), "")
 	}
 	return r.completeText()
 }
@@ -153,10 +153,7 @@ func (r *Research) completeText() ResearchAction {
 // answerWithoutModel answers with the text that was read, and fills a schema from the structure of the pages.
 func (r *Research) answerWithoutModel() {
 	text := formatEvidenceDeterministic(r.Evidence)
-	summary := ""
-	if strings.TrimSpace(text) != "" {
-		summary = BuildDeterministicSummary(text, sliceRunesMax(r.In.Prompt, 100))
-	}
+	summary := BuildDeterministicSummary(text, "")
 	r.Record.Markdown = text
 	if r.In.Schema == nil {
 		r.Record.Data, r.Record.HasData = map[string]any{

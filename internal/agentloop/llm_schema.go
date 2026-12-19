@@ -121,7 +121,8 @@ func sliceRunesMax(s string, maxChars int) string {
 	return s
 }
 
-// BuildDeterministicSummary extracts a zero-LLM extractive summary (lead paragraph + key bullets/headings).
+// BuildDeterministicSummary extracts a zero-LLM extractive summary (lead paragraph + key bullets/headings). Without a
+// paragraph it starts with the title, or with the first line of text when there is no title.
 func BuildDeterministicSummary(markdown, title string) string {
 	capped := sliceRunesMax(markdown, 65536)
 	if strings.TrimSpace(capped) == "" {
@@ -136,6 +137,7 @@ func BuildDeterministicSummary(markdown, title string) string {
 	var paragraphs []string
 	var headings []string
 	var bullets []string
+	firstLine := ""
 	titleLower := strings.ToLower(title)
 
 	for _, rawLine := range rawLines {
@@ -161,7 +163,13 @@ func BuildDeterministicSummary(markdown, title string) string {
 					bullets = append(bullets, b)
 				}
 			}
-		} else if !strings.HasPrefix(line, "|") && !strings.HasPrefix(line, "!") && len(line) >= 45 && len(paragraphs) < 2 {
+		} else if !strings.HasPrefix(line, "|") && !strings.HasPrefix(line, "!") && len(paragraphs) < 2 {
+			if firstLine == "" {
+				firstLine = replaceBoundedSummaryLinksLinear(sliceRunesMax(line, 360))
+			}
+			if len(line) < 45 {
+				continue
+			}
 			cleanP := sliceRunesMax(line, 4096)
 			cleanP = replaceBoundedSummaryLinksLinear(cleanP)
 			cleanP = strings.TrimSpace(reCollapseSpaces.ReplaceAllString(cleanP, " "))
@@ -176,6 +184,8 @@ func BuildDeterministicSummary(markdown, title string) string {
 		parts = append(parts, paragraphs[0])
 	} else if title != "" {
 		parts = append(parts, title)
+	} else if firstLine != "" {
+		parts = append(parts, firstLine)
 	}
 	if len(bullets) > 0 {
 		bLines := make([]string, len(bullets))

@@ -310,7 +310,7 @@ func (f *priceFileJSON) readSample(sample *priceFileSample, add func(item map[st
 		return false
 	}
 	if tok != json.Delim('[') {
-		return true
+		return tok != json.Delim('{') // an object here is malformed, and its keys are not the file's
 	}
 	for f.dec.More() && !sample.full() {
 		var item map[string]any
@@ -319,7 +319,11 @@ func (f *priceFileJSON) readSample(sample *priceFileSample, add func(item map[st
 		}
 		add(item)
 	}
-	return !sample.full()
+	if sample.full() {
+		return false
+	}
+	_, err = f.dec.Token() // the closing bracket; the file's other keys follow it
+	return err == nil
 }
 
 func (f *priceFileJSON) addCharge(item map[string]any) {

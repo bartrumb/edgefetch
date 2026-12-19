@@ -1771,15 +1771,8 @@ func jsonIntHydrateGo(v any) (int, bool) {
 }
 
 func convertHTMLFragmentHydrateGo(frag, baseURL string, htmlToMD func(frag, base string) (string, []string)) string {
-	if htmlToMD != nil {
-		md, _ := htmlToMD(frag, baseURL)
-		return strings.TrimSpace(md)
-	}
-	var baseU *url.URL
-	if baseURL != "" {
-		baseU, _ = url.Parse(baseURL)
-	}
-	return strings.TrimSpace(htmlFragmentToMarkdown(frag, baseU))
+	md, _ := convertHTMLFragment(frag, baseURL, htmlToMD)
+	return strings.TrimSpace(md)
 }
 
 func extractHTMLTitleLinearHydrateGo(boundedHTML string) string {

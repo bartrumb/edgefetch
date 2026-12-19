@@ -66,6 +66,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **Rich text in dataset and changelog pages keeps all of its text.** A `<` in it used to swallow the words up to the next
+  tag, nested lists lost their levels, and scripts could leave their code behind.
+- **`edgefetch <url>` says when a page has no text without JavaScript.** It printed nothing and reported success. It now
+  suggests `--render`.
+- **Price files keep what follows their price list.** A hospital or insurer file that listed fewer than 25 prices or plans
+  before its name lost the name.
+- **A job that is open in two cities shows both.** `jobs` listed a title once per company and named only the first city.
 - **The plain text of a page holds its code.** `text` showed internal marks such as `@@EFCODE_0@@` in the place of
   highlighted code, code in notes and the checkboxes of task lists.
 - **A page cannot make its Markdown many times larger than itself.** Hidden marks could repeat one long code block

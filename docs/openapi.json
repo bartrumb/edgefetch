@@ -6841,7 +6841,57 @@
           "results": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "finalUrl": {
+                  "type": "string",
+                  "description": "Set when the page was reached through a redirect."
+                },
+                "status": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "cached": {
+                  "type": "boolean"
+                },
+                "score": {
+                  "type": "number",
+                  "description": "The score of the best chunk."
+                },
+                "matchedQueryTerms": {
+                  "type": "integer"
+                },
+                "noRelevantMatch": {
+                  "type": "boolean",
+                  "description": "True when no query term occurs on the page."
+                },
+                "chunks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "The passages that match best."
+                },
+                "rawContent": {
+                  "type": "string",
+                  "description": "When asked for: the Markdown of the page, or of the best passages when there is a query."
+                },
+                "sourceTruncated": {
+                  "type": "boolean",
+                  "description": "The page is larger than what is read of it. A warning gives its size."
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           },
           "failedResults": {

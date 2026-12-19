@@ -692,7 +692,15 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 	if out == "" {
 		out = res.Body
 	}
-	_, _ = fmt.Fprintln(stdout, strings.TrimSpace(out))
+	thin := thinPageNote(res, render)
+	if out = strings.TrimSpace(out); out == "" {
+		_, _ = fmt.Fprintln(stderr, firstNonEmpty(thin, "The page has no text."))
+		return 1
+	}
+	_, _ = fmt.Fprintln(stdout, out)
+	if thin != "" {
+		_, _ = fmt.Fprintln(stderr, "note: "+thin)
+	}
 	if res.SourceTruncated {
 		_, _ = fmt.Fprintf(stderr, "note: the page has %.1f MiB, and only its first %d MiB were read\n", float64(res.Bytes)/(1<<20), extract.MaxHTMLBytes>>20)
 	}
@@ -706,6 +714,20 @@ func withTitle(title, markdown string) string {
 		return markdown
 	}
 	return "# " + title + "\n\n" + markdown
+}
+
+// thinPageNote says that a web page came with next to no text, as pages do that JavaScript fills in.
+func thinPageNote(res crawl.Result, rendered bool) string {
+	const fewWords, smallPage = 40, 5000
+	words := len(strings.Fields(res.Markdown))
+	if res.ExtractorID != "" || !strings.Contains(res.ContentType, "html") || words >= fewWords ||
+		res.Bytes == 0 || (words > 0 && res.Bytes < smallPage) {
+		return ""
+	}
+	if rendered {
+		return "The page has almost no text, even after its scripts ran."
+	}
+	return "The page has almost no text without JavaScript. Try again with --render."
 }
 
 // failureHint explains in plain words why a page could not be read, and what can be done about it.

@@ -144,3 +144,29 @@ func TestInitDryRunShowsOnlyOurEntry(t *testing.T) {
 		t.Errorf("dry run printed %q", got)
 	}
 }
+
+func TestThinPageNote(t *testing.T) {
+	page := func(markdown string, size int) crawl.Result {
+		return crawl.Result{Outcome: classify.OutcomeOK, ContentType: "text/html", Markdown: markdown, Bytes: size}
+	}
+	fromAdapter := page("# A short record", 90_000)
+	fromAdapter.ExtractorID = "some-adapter"
+	for _, c := range []struct {
+		name     string
+		res      crawl.Result
+		rendered bool
+		want     string
+	}{
+		{"empty shell", page("", 1700), false, "--render"},
+		{"nothing at all", page("", 0), false, ""},
+		{"loading text in a large page", page("Loading", 90_000), false, "--render"},
+		{"rendered and still empty", page("", 1700), true, "even after"},
+		{"short page that is really short", page("Example Domain. For use in documents.", 1256), false, ""},
+		{"normal page", page(strings.Repeat("word ", 400), 90_000), false, ""},
+		{"short answer of an adapter", fromAdapter, false, ""},
+	} {
+		if got := thinPageNote(c.res, c.rendered); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

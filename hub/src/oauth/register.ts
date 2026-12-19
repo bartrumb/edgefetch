@@ -1,4 +1,4 @@
-import { normalizeClientRateLimitIp, readBodyTextCapped } from '../safe-input';
+import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
 import { type OAuthEndpointContext, oauthJson, withOAuthAuditSpan } from './context';
 import { randomUrlToken } from './encoding';
 import { RATE_LIMIT_WINDOW_MS, REGISTER_RATE_LIMIT_MAX } from './limits';
@@ -14,7 +14,7 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       span.setStatus(false, 'method_not_allowed');
       return oauthJson({ error: 'method_not_allowed' }, 405, cors);
     }
-    const clientIp = normalizeClientRateLimitIp(request.headers.get('cf-connecting-ip'));
+    const clientIp = clientRateLimitKey(request.headers.get('cf-connecting-ip'));
     const regLock = await deps.store.checkAuthLockout(`reg:${clientIp}`, now, REGISTER_RATE_LIMIT_MAX);
     if (!regLock.allowed) {
       await request.body?.cancel().catch(() => undefined);

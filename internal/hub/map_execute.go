@@ -48,7 +48,7 @@ func (h *RouteHandler) mapValidateRootURL(raw any) (*url.URL, string) {
 // `/sitemap.xml` (including `<sitemapindex>` children and `.xml.gz`), `/llms.txt`, a subpath `llms.txt`, and the
 // homepage's links.
 func (h *RouteHandler) ExecuteMap(ctx context.Context, payload map[string]any, hdr http.Header) (map[string]any, string, int) {
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.map", 1, map[string]any{"url.full": otel.SanitizeURL(strings.TrimSpace(strField(payload["url"])))})
+	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.map", 1, map[string]any{"url.full": strings.TrimSpace(strField(payload["url"]))})
 	statusOut := http.StatusOK
 	defer func() { span.End(statusOut < 400, "") }()
 	body, via, st := h.executeMap(ctx, payload, hdr)

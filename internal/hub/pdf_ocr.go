@@ -103,7 +103,7 @@ func (h *RouteHandler) readPDFWithOCR(ctx context.Context, u, mode string, r scr
 func (h *RouteHandler) callOCRService(ctx context.Context, base, token, mode string, pdf []byte, maxPages int) *ocrText {
 	query := url.Values{"ocr": {mode}, "maxOcrPages": {strconv.Itoa(min(500, maxPages))}, "maxSeconds": {strconv.Itoa(int(ocrTimeout / time.Second))}}
 	endpoint := base + "/ocr?" + query.Encode()
-	sCtx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.pdf_ocr", 3, map[string]any{"url.full": otel.SanitizeURL(base + "/ocr")})
+	sCtx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.pdf_ocr", 3, map[string]any{"url.full": base + "/ocr"})
 	sCtx, cancel := context.WithTimeout(sCtx, ocrTimeout)
 	defer cancel()
 	fail := func(problem string) *ocrText {

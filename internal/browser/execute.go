@@ -201,7 +201,7 @@ func (r *Renderer) checkNavigationTarget(ctx context.Context, u *url.URL) error 
 func renderSpan(tc otel.TraceContext, start time.Time, task Task, out Output, err error) otel.Span {
 	errMsg := ""
 	if err != nil {
-		errMsg = otel.RedactEmbeddedURLs(err.Error())
+		errMsg = err.Error()
 	}
 	return otel.Span{
 		TraceID:      tc.TraceID,
@@ -214,7 +214,7 @@ func renderSpan(tc otel.TraceContext, start time.Time, task Task, out Output, er
 		StatusOK:     err == nil,
 		ErrorMessage: errMsg,
 		Attributes: map[string]any{
-			"url.full":                 otel.SanitizeURL(task.URL),
+			"url.full":                 task.URL,
 			"browser.status":           out.Status,
 			"browser.rendered_bytes":   len(out.HTML),
 			"browser.actions_count":    len(task.Actions),

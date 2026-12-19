@@ -13,8 +13,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
 func TestTraceparentParseFormatAndExtract(t *testing.T) {
@@ -99,34 +97,6 @@ func TestExporterAsyncBatchFlushAndShutdown(t *testing.T) {
 	}
 	if !strings.Contains(lastBody, `"edgefetch-agent-test"`) || !strings.Contains(lastBody, `"4bf92f3577b34da6a3ce929d0e0e4736"`) {
 		t.Fatalf("unexpected OTLP JSON payload: %s", lastBody)
-	}
-}
-
-func TestSanitizeURLAndRedactEmbeddedURLs(t *testing.T) {
-	cases := []struct {
-		in   string
-		want string
-	}{
-		{"", ""},
-		{"   ", ""},
-		{"https://user:pass@api.example.com/v1/items?api_key=SECRET#frag", "https://api.example.com/v1/items"},
-		{"http://127.0.0.1:8787/v1/scrape?token=abc#sec", "http://127.0.0.1:8787/v1/scrape"},
-		{"/v1/scrape?secret=xyz#top", "/v1/scrape"},
-		{"https://u:p@[bad/p?tok=1#f", "https://[bad/p"},
-	}
-	for _, tc := range cases {
-		if got := SanitizeURL(tc.in); got != tc.want {
-			t.Fatalf("SanitizeURL(%q) = %q, want %q", tc.in, got, tc.want)
-		}
-	}
-
-	errStr := `Get "https://user:pass@api.example.com/p?api_key=SECRET_KEY#frag": dial tcp timeout https://other.example/x?tok=999`
-	redacted := RedactEmbeddedURLs(errStr)
-	if strings.Contains(redacted, "SECRET_KEY") || strings.Contains(redacted, "user:pass") || strings.Contains(redacted, "frag") || strings.Contains(redacted, "tok=999") {
-		t.Fatalf("SECURITY: RedactEmbeddedURLs leaked secrets: %q", redacted)
-	}
-	if !strings.Contains(redacted, "https://api.example.com/p") || !strings.Contains(redacted, "https://other.example/x") {
-		t.Fatalf("expected scrubbed origins/paths preserved: %q", redacted)
 	}
 }
 
@@ -311,20 +281,6 @@ func TestOtelHeaderHelpersRedactionAndBuildEdges(t *testing.T) {
 		t.Fatalf("expected explicit requestID override, got %q", hdr.Get("X-Request-Id"))
 	}
 
-	// scrubRawURL / RedactEmbeddedURLs edge cases
-	if got := scrubRawURL("https://user:pass@host.example"); got != "https://host.example" {
-		t.Fatalf("scrubRawURL without path slash = %q", got)
-	}
-	if got := RedactEmbeddedURLs(""); got != "" {
-		t.Fatalf("expected empty RedactEmbeddedURLs, got %q", got)
-	}
-	if got := RedactEmbeddedURLs("plain error without urls"); got != "plain error without urls" {
-		t.Fatalf("expected passthrough RedactEmbeddedURLs, got %q", got)
-	}
-	if got := RedactEmbeddedURLs(`bad quote "https://u:p@example.com/a\z?secret=1#f"`); strings.Contains(got, "secret=1") || strings.Contains(got, "u:p@") {
-		t.Fatalf("expected quoted invalid-escape URL scrubbed, got %q", got)
-	}
-
 	// StartSpan with invalid IDs, SetAttribute / End nil and post-End edges
 	sInvalid := StartSpan(nil, TraceContext{TraceID: "bad", SpanID: "bad"}, "n", 1, nil)
 	if !isValidTraceID(sInvalid.tc.TraceID) || !isValidSpanID(sInvalid.tc.SpanID) {
@@ -336,72 +292,6 @@ func TestOtelHeaderHelpersRedactionAndBuildEdges(t *testing.T) {
 	sInvalid.SetAttribute("", "ignored")
 	sInvalid.End(true, "")
 	sInvalid.SetAttribute("after-end", "ignored")
-
-	// ResolveTracesURL & ParseHeaders
-	urlCases := [][2]string{
-		{"", ""},
-		{"   ", ""},
-		{"://bad", ""},
-		{"ftp://otel.example.com", ""},
-		{"https:///nohost", ""},
-		{"https://otel.example.com", "https://otel.example.com/v1/traces"},
-		{"https://otel.example.com/collector", "https://otel.example.com/collector/v1/traces"},
-		{"https://otel.example.com/custom/v1/traces", "https://otel.example.com/custom/v1/traces"},
-	}
-	for _, tc := range urlCases {
-		if got := ResolveTracesURL(tc[0]); got != tc[1] {
-			t.Fatalf("ResolveTracesURL(%q) = %q, want %q", tc[0], got, tc[1])
-		}
-	}
-	hdrs := ParseHeaders("noequals,=emptykey,bad\nkey=val,k=bad\rval,k2=ok%20val,k3=%ZZ")
-	if len(hdrs) != 2 || hdrs["k2"] != "ok val" || hdrs["k3"] != "%ZZ" {
-		t.Fatalf("unexpected ParseHeaders result: %+v", hdrs)
-	}
-	if emptyHdrs := ParseHeaders("   "); len(emptyHdrs) != 0 {
-		t.Fatalf("expected empty headers map, got %+v", emptyHdrs)
-	}
-
-	// BuildOTLPJSON edge cases: End < Start, kind <= 0, >256 error truncation, StatusOK=false empty msg, float64, unknown attr type, NaN error
-	now := time.Now()
-	rawJSON, err := BuildOTLPJSON("svc", "1.0", []Span{{
-		TraceID:      "4bf92f3577b34da6a3ce929d0e0e4736",
-		SpanID:       "1122334455667788",
-		Name:         "edge",
-		Kind:         0,
-		Start:        now,
-		End:          now.Add(-time.Second),
-		StatusOK:     false,
-		ErrorMessage: strings.Repeat("x", 300),
-		Attributes: map[string]any{
-			"i":       42,
-			"f":       3.5,
-			"ignored": struct{}{},
-		},
-	}, {
-		TraceID:  "4bf92f3577b34da6a3ce929d0e0e4736",
-		SpanID:   "2233445566778899",
-		Name:     "empty-err",
-		Kind:     2,
-		Start:    now,
-		End:      now,
-		StatusOK: false,
-	}})
-	if err != nil {
-		t.Fatalf("BuildOTLPJSON failed: %v", err)
-	}
-	if !strings.Contains(string(rawJSON), `"doubleValue":3.5`) || strings.Contains(string(rawJSON), strings.Repeat("x", 260)) {
-		t.Fatalf("unexpected BuildOTLPJSON output: %s", rawJSON)
-	}
-	if _, err := BuildOTLPJSON("svc", "1.0", []Span{{
-		TraceID:    "4bf92f3577b34da6a3ce929d0e0e4736",
-		SpanID:     "1122334455667788",
-		Name:       "nan",
-		Start:      now,
-		End:        now,
-		Attributes: map[string]any{"badFloat": math.NaN()},
-	}}); err == nil {
-		t.Fatal("expected BuildOTLPJSON to fail on math.NaN()")
-	}
 }
 
 func TestExporterEnvVariantsTickerBatchDrainAndErrors(t *testing.T) {
@@ -573,48 +463,4 @@ type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) {
 	return f(p)
-}
-
-func TestOtelAndPolitenessRedactionParity(t *testing.T) {
-	urlInputs := []string{
-		"",
-		"   ",
-		"https://user:SECRET_PASS@api.example.com/v1/items?api_key=SECRET_Q#SECRET_FRAG",
-		"ws://user:SECRET_WS@hub.example.com:8443/agent/ws?token=SECRET_TOK#SECRET_F",
-		"wss://admin:SECRET_WSS@hub.example.com/ws;jsessionid=SECRET_MAT/sub",
-		"https://user:p/a/s/s@api.example.com/v1/data?sig=SECRET_SIG",
-		"user:SECRET_SCHEMELESS@api.example.com/path?tok=SECRET_Q",
-		"https://auth.example.com/reset/SECRET_RESET_TOKEN_999",
-	}
-	for _, raw := range urlInputs {
-		gotOtel := SanitizeURL(raw)
-		gotPol := politeness.SanitizeURL(raw)
-		if gotOtel != gotPol {
-			t.Fatalf("SanitizeURL parity mismatch for %q: otel=%q politeness=%q", raw, gotOtel, gotPol)
-		}
-		if strings.Contains(gotOtel, "SECRET_") {
-			t.Fatalf("SECURITY: SanitizeURL(%q) leaked secret: %q", raw, gotOtel)
-		}
-	}
-
-	embeddedInputs := []string{
-		`dial wss://agent:SECRET-1@hub.example.com/ws?token=SECRET-2#SECRET-3 failed`,
-		`ws://u:SECRET-4@127.0.0.1:9000/cdp?key=SECRET-5`,
-		`json error {"url":"https:\/\/u:SECRET-6@api.example.com\/v1?api_key=SECRET-7#SECRET-8"}`,
-		`encoded https%3A%2F%2Fu%3ASECRET-9%40api.example.com%2Fp%3Ftoken%3DSECRET-10`,
-		`schemeless dial user:SECRET-11@internal.example.com:5432/db?password=SECRET-12`,
-		`slash-in-pass https://admin:SEC/RET-13@api.example.com/v1/ok`,
-		`matrix https://api.example.com/items;sid=SECRET-14/list and Authorization: Bearer SECRET-15 and Basic SECRET-16`,
-		`ftp://u:SECRET-17@files.example.com/pub?k=SECRET-18 mailto:ops@example.com?token=SECRET-19#SECRET-22 //u:SECRET-20@cdn.example.com/x?q=SECRET-21`,
-	}
-	for i, raw := range embeddedInputs {
-		gotOtel := RedactEmbeddedURLs(raw)
-		gotPol := politeness.RedactEmbeddedURLs(raw)
-		if gotOtel != gotPol {
-			t.Fatalf("RedactEmbeddedURLs parity mismatch #%d:\n  otel=%q\n  pol =%q", i+1, gotOtel, gotPol)
-		}
-		if strings.Contains(gotOtel, "SECRET-") {
-			t.Fatalf("SECURITY: OTel RedactEmbeddedURLs #%d leaked secret:\n  in =%s\n  out=%s", i+1, raw, gotOtel)
-		}
-	}
 }

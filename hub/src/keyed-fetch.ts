@@ -5,7 +5,7 @@
 
 import { isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
 import { isSafePublicHttpsUrl } from './mcp-registry';
-import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './span-redaction';
+import { redactText, redactUrl } from './otlp-export';
 import { checkRobotsTxt } from './robots';
 import { callCoreWasm, callCoreWasmRawString } from './wasm-bridge';
 
@@ -115,7 +115,7 @@ async function refuseRedirect(reply: Response, url: URL): Promise<KeyedReply> {
 }
 
 async function readReply(reply: Response, url: URL, maxBytes: number, signal: AbortSignal, secrets: string[]): Promise<KeyedReply> {
-  const finalUrl = sanitizeUrlForSpan(url.toString());
+  const finalUrl = redactUrl(url.toString());
   const { text, truncated } = await readLimitedText(reply.body, maxBytes, signal);
   const { status } = reply;
   if (!reply.ok) {
@@ -245,5 +245,5 @@ export function redactSecretsInBody(body: string, secrets: readonly string[]): s
 }
 
 export function scrubSecretFromText(text: string, secrets: readonly string[]): string {
-  return redactSecretsInBody(sanitizeErrorMessageForSpan(redactSecretsInBody(text, secrets)), secrets);
+  return redactSecretsInBody(redactText(redactSecretsInBody(text, secrets)), secrets);
 }

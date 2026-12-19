@@ -14,7 +14,6 @@ import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
 import { virtualServerForRow } from '../src/mcp-virtual';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
-import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction';
 
 
 import { isPrivateRequestPayload } from '../src/caller-input';
@@ -204,22 +203,8 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
     assert.ok(!okOut.finalUrl.includes('SUPER_SECRET_API_KEY_1234'));
   }
 
-  // 5. OTel scrubbing + visibility forcing
+  // 5. A request with keys is private
   assert.equal(isPrivateRequestPayload({ visibility: 'public', apiKeys: { nps: 'abcdef123456' } }), true);
-  const attrs = sanitizeSpanAttributes({
-    apikey: 'abc123secret',
-    webKey: 'wk-secret',
-    'Authorization-Key': 'auth-secret',
-    'url.full': 'https://api.data.gov/v1/test?api_key=secret999&webKey=wk123',
-    note: 'Failed with api_key=secret999 and webKey=wk123',
-  });
-  assert.equal(attrs.apikey, '[redacted]');
-  assert.equal(attrs.webKey, '[redacted]');
-  assert.equal(attrs['Authorization-Key'], '[redacted]');
-  assert.equal(attrs['url.full'], 'https://api.data.gov/v1/test');
-  assert.ok(!String(attrs.note).includes('secret999') && !String(attrs.note).includes('wk123'));
-  assert.equal(sanitizeUrlForSpan('https://api.test.example.com/v1?webKey=secret'), 'https://api.test.example.com/v1');
-  assert.ok(!sanitizeErrorMessageForSpan('err webKey=secret123').includes('secret123'));
 });
 
 test('the admin key routes need a session and a CSRF token, and never show a stored key', async (t) => {
@@ -392,29 +377,7 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
   if (!mcpFallbackBob.ok) assert.equal(mcpFallbackBob.outcome, 'key_required');
 });
 
-test('BEA user ids are scrubbed from traces, and older environment names still work', async () => {
-  // UserID scrubbing vs userId / admin.user_id preservation
-  const sanAttrs = sanitizeSpanAttributes({
-    UserID: 'SECRET_BEA_KEY_1',
-    'bea.UserID': 'SECRET_BEA_KEY_2',
-    userId: 'alice_123',
-    'admin.user_id': 'bob_456',
-    'edgefetch.user_id': 'carol_789',
-    note: 'upstream failed with UserID=SECRET_BEA_3 userId=alice_123',
-  });
-  assert.equal(sanAttrs.UserID, '[redacted]');
-  assert.equal(sanAttrs['bea.UserID'], '[redacted]');
-  assert.equal(sanAttrs.userId, 'alice_123');
-  assert.equal(sanAttrs['admin.user_id'], 'bob_456');
-  assert.equal(sanAttrs['edgefetch.user_id'], 'carol_789');
-  assert.ok(!String(sanAttrs.note).includes('SECRET_BEA_3'));
-  assert.match(String(sanAttrs.note), /userId=alice_123/);
-
-  const sanErr = sanitizeErrorMessageForSpan('upstream failed with UserID=SECRET_BEA_4 for admin.user_id=bob_456');
-  assert.ok(!sanErr.includes('SECRET_BEA_4'));
-  assert.match(sanErr, /UserID=\[redacted\]/);
-  assert.match(sanErr, /admin\.user_id=bob_456/);
-
+test('older environment names still work', async () => {
   // Tier-3 env lookup honors uppercase spec.aliases (LEGISCAN_API_KEY, USDA_FDC_API_KEY)
   const legiscanRes = await resolveOfficialApiKey({
     adapterId: 'state-legislatures',
@@ -652,14 +615,4 @@ test('provider errors, spans and archives do not leak keys or pass as content', 
   const scrubbedLong = scrubSecretFromText(longPrefixed, [trickySecret]);
   assert.equal(scrubbedLong.includes('sec+ret'), false);
 
-  const spanAttrs = sanitizeSpanAttributes({
-    'subscription-key': 'secret_sub_attr_1234', // gitleaks:allow
-    detail: 'subscription-key=secret_sub_inline_5678',
-  });
-  assert.equal(spanAttrs['subscription-key'], '[redacted]');
-  assert.equal(String(spanAttrs.detail).includes('secret_sub_inline_5678'), false);
-  assert.equal(
-    sanitizeErrorMessageForSpan('header subscription-key: secret_sub_hdr_9999').includes('secret_sub_hdr_9999'),
-    false,
-  );
 });

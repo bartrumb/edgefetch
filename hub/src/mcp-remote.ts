@@ -14,7 +14,6 @@ import {
 } from './mcp-sanitize';
 import type { CachedMcpToolSchema, VaultSecretPayload } from './mcp-vault';
 import { withOptionalSpan, type RequestTracer } from './otel';
-import { sanitizeUrlForSpan } from './span-redaction';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export const REMOTE_MCP_TIMEOUT_MS = 25_000;
@@ -206,7 +205,7 @@ const rpcSpan = <T>(x: RemoteMcpExchange, rpc: RpcRequest, transport: McpTranspo
   withOptionalSpan(
     x.tracer,
     'edgefetch.mcp.rpc',
-    { 'mcp.rpc_method': rpc.method, 'mcp.transport': transport, 'url.full': sanitizeUrlForSpan(x.origin) },
+    { 'mcp.rpc_method': rpc.method, 'mcp.transport': transport, 'url.full': x.origin },
     run,
   );
 

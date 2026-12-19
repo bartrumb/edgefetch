@@ -3,7 +3,7 @@ import { sha256Base64Url } from '../bytes';
 import { sameBytes } from '../auth';
 import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../github-sign-in';
 import { ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, formatCookie } from '../oauth';
-import { normalizeClientRateLimitIp, readBodyTextCapped } from '../safe-input';
+import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
 import type { AdminMutationOp, AdminRequestContext, AdminSignInContext } from './context';
 import { renderDashboardHtml } from './dashboard';
 import { ADMIN_HTML_HEADERS, ADMIN_JSON_HEADERS, adminJson, withAdminAuditSpan } from './http';
@@ -120,7 +120,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
         );
       }
       const now = Date.now();
-      const clientIp = normalizeClientRateLimitIp(request.headers.get('cf-connecting-ip'));
+      const clientIp = clientRateLimitKey(request.headers.get('cf-connecting-ip'));
       const cappedForm = await readBodyTextCapped(request, 8_192);
       if (!cappedForm.ok) {
         span.setAttributes({ 'admin.outcome': 'payload_too_large', 'http.response.status_code': 413 });

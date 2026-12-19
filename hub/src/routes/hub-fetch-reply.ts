@@ -3,7 +3,7 @@ import { buildCrawlActivityEvents } from '../activity-log';
 import { hydrateReplyBodiesFromR2, storeReplyBodies } from '../artifact-hydrate';
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
-import { buildCrawlChildSpans } from '../crawl-spans';
+import { fetchSpans } from '../otlp-export';
 import { extractRobotsBypassHostsFromTrace, isHostInAllowlist } from '../robots-bypass';
 import { callCoreWasm } from '../wasm-bridge';
 import type { DispatchSpans, HubFetchCall, HubFetchDeps } from './hub-fetch';
@@ -217,7 +217,7 @@ export function recordChildSpans(call: HubFetchCall, spans: DispatchSpans, via: 
   if (!localTracer.suppressed && localTracer.sampled) {
     const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(source)?.[1];
     localTracer.recordSpans(
-      buildCrawlChildSpans({
+      fetchSpans({
         traceId: localTracer.traceId,
         parentSpanId: dispatchSpan.spanId,
         via,

@@ -208,7 +208,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	var span *otel.ActiveSpan
 	if !req.skipRouteSpan {
 		ctx, span, _ = otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.scrape", 1, map[string]any{
-			"url.full": otel.SanitizeURL(u),
+			"url.full": u,
 		})
 	}
 	ans := &scrapeAnswer{status: http.StatusInternalServerError, problem: "scrape_failed"}

@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes } from '../src/span-redaction';
 
 test('redirects to error pages, record limits, cookie headers and encoded secrets', async (t) => {
   // 4. M1A Caveat 1: index.ts rejects options.headers.Cookie on POST /fetch and POST /fetch/batch
@@ -42,16 +41,4 @@ test('redirects to error pages, record limits, cookie headers and encoded secret
     dummyCtx,
   );
   assert.equal(batchCookieRes.status, 400);
-
-  // 5. M1A Caveat 2: otel.ts redacts JSON-quoted and URL-encoded %3D secrets
-  const jsonErr = sanitizeErrorMessageForSpan('payload={"apikey": "SECRET_JSON_1", "x-api-key": "SECRET_JSON_2"} url=https://ex.com/?apikey%3DSECRET_ENC_3');
-  assert.ok(!jsonErr.includes('SECRET_JSON_1'), `Expected JSON apikey redacted in: ${jsonErr}`);
-  assert.ok(!jsonErr.includes('SECRET_JSON_2'), `Expected JSON x-api-key redacted in: ${jsonErr}`);
-  assert.ok(!jsonErr.includes('SECRET_ENC_3'), `Expected %3D apikey redacted in: ${jsonErr}`);
-
-  const jsonAttrs = sanitizeSpanAttributes({
-    msg: '"token":"SECRET_TOK_4" & access_token%3DSECRET_TOK_5',
-  });
-  assert.ok(!String(jsonAttrs.msg).includes('SECRET_TOK_4'));
-  assert.ok(!String(jsonAttrs.msg).includes('SECRET_TOK_5'));
 });

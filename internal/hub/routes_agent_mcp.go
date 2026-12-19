@@ -76,7 +76,7 @@ func (h *RouteHandler) llmTransportFor(parentCtx context.Context, cfg agentloop.
 		tCtx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.llm.turn", 3, map[string]any{
 			"gen_ai.system":        string(req.Provider),
 			"gen_ai.request.model": firstNonEmpty(req.Model, cfg.Model),
-			"url.full":             otel.SanitizeURL(endpoint),
+			"url.full":             endpoint,
 		})
 		if req.HTTP == nil || req.HTTP.Kind != "http" {
 			span.End(false, "unsupported_llm_kind")

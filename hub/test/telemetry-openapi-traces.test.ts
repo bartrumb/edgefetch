@@ -33,18 +33,13 @@ import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools
 import { handleMcpRequest } from '../src/mcp.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
-import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
 import { createRequestTraceContext, parseTraceparent } from '../src/otel.ts';
 import {
-  buildOtlpTracePayload,
   MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP,
-  parseOtlpHeaders,
   resetOtlpExportLimitersForTests,
-  resolveOtlpTracesUrl,
   SECURITY_AUDIT_OTLP_CAPACITY,
   PUBLIC_UNAUTH_OTLP_CAPACITY,
 } from '../src/otlp-export.ts';
-import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
 import {
   checkpointsOf,
   cleanDocument,
@@ -147,40 +142,14 @@ test('refused requests send no telemetry, and trace headers with line breaks are
     assert.equal(rAuthed.status, 200);
     assert.equal(otlpPosts, 1, 'Authenticated request must export OTLP trace');
 
-    // 4. Hardened OTel helper parsers (`fn.mjs` & `amp.mjs` regression assertions)
+    // 4. Trace headers from a caller
     assert.equal(parseTraceparent(' '.repeat(1024) + `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`), null);
-    const hdrs = parseOtlpHeaders(
-      'Authorization=Bearer%20tok,x-crlf=val%0d%0aX-Evil:%201,__proto__=bad,host=evil.test,content-length=99,bad key=v',
-    );
-    assert.deepEqual(hdrs, { Authorization: 'Bearer tok' });
-    assert.equal(resolveOtlpTracesUrl('https://user:pass@collector.example/otlp'), null);
-    assert.ok(sanitizeUrlForSpan('https://h.example/' + 'a'.repeat(5_000)).length <= 512);
-    assert.equal(sanitizeUrlForSpan('blob:https://h.example/uuid?token=SECRET'), 'blob:https://h.example/uuid');
-
     const traceCtx = createRequestTraceContext(
       new Request('https://hub.example/fetch', {
         headers: { 'x-request-id': '","call":{"requests":[]},"x":"' },
       }),
     );
     assert.equal(traceCtx.headers['x-request-id'], traceCtx.context.spanId);
-
-    const childSpans = buildCrawlChildSpans({
-      traceId: 'e'.repeat(32),
-      parentSpanId: 'f'.repeat(16),
-      via: 'agent:site-a',
-      endTimeMs: 1_700_000_000_000,
-      replyText: JSON.stringify({
-        results: [{ id: '1', url: 'https://example.com', kind: 'page\r\nX:1' + 'k'.repeat(500), status: 'abc', outcome: 'ok', durationMs: 'x' }],
-      }),
-    });
-    assert.equal(childSpans.length, 1);
-    assert.equal(childSpans[0]!.name, 'edgefetch.fetch.page');
-    assert.equal(Number.isFinite(childSpans[0]!.startTimeMs), true);
-    assert.doesNotThrow(() =>
-      buildOtlpTracePayload({
-        spans: [{ ...childSpans[0]!, startTimeMs: Number.NaN, endTimeMs: Number.POSITIVE_INFINITY }],
-      }),
-    );
   } finally {
     coordinator.close();
     otlpSink.close();
@@ -1987,22 +1956,6 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
   assert.equal(((await transientAfterPromo.json()) as { deduplicated: boolean }).deduplicated, true);
   assert.equal(putCalls, 1, 'Transient upload after stored promotion must deduplicate without re-PUTting');
   assert.equal(headCalls, 1);
-
-  // `sanitizeErrorMessageForSpan` & `sanitizeSpanAttributes` scrub ws://, wss://, JSON-escaped https:\/\/, schemeless userinfo, colon tokens, and password=
-  const secretSamples = [
-    'WebSocket dial failed wss://agent:TEST_SECRET_123@hub.example.com/agent/ws?token=TEST_SECRET_456',
-    'connect ws://user:TEST_SECRET_123@198.51.100.10:8080/ws?sig=TEST_SECRET_456 refused',
-    'proxy connect user:TEST_SECRET_123@proxy.example.com:8080 failed',
-    'upstream body: {"url":"https:\\/\\/user:TEST_SECRET_123@example.com\\/cb?code=TEST_SECRET_456"}',
-    'auth header rejected: api_key: TEST_SECRET_123, access_token: "TEST_SECRET_456"',
-    'login error password=TEST_SECRET_123',
-  ];
-  for (const sample of secretSamples) {
-    const cleanErr = sanitizeErrorMessageForSpan(sample);
-    const cleanAttrs = sanitizeSpanAttributes({ detail: sample });
-    assert.ok(!cleanErr.includes('TEST_SECRET_'), `sanitizeErrorMessageForSpan leaked secret in: ${cleanErr}`);
-    assert.ok(!String(cleanAttrs.detail).includes('TEST_SECRET_'), `sanitizeSpanAttributes leaked secret in: ${String(cleanAttrs.detail)}`);
-  }
 
   // List-container fences escape `<` as prose without inverting trailing prose, while top-level blank-line fences preserve raw code across checkpoints
   const docC2 = [

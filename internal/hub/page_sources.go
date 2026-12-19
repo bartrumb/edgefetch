@@ -118,7 +118,7 @@ func scriptSource(doc *extract.HydratedFrameworkStateResult) *pageSource {
 // be had, and the caller goes on with the page.
 func (p *pageReading) fetchSource(adapterID string, req crawl.Request) (string, crawl.Result) {
 	ctx, span, _ := otel.StartChildSpan(p.ctx, p.h.deps.OtelExporter, "edgefetch.hub.twin", 1, map[string]any{
-		"edgefetch.twin.candidate": adapterID, "url.full": otel.SanitizeURL(req.URL),
+		"edgefetch.twin.candidate": adapterID, "url.full": req.URL,
 	})
 	req.ID, req.RedirectsTo = "source-1", firstNonEmpty(adapterID, crawl.SameHost)
 	if req.Kind == "" {

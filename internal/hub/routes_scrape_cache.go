@@ -22,7 +22,7 @@ import (
 
 func (h *RouteHandler) checkScrapeCache(ctx context.Context, u, ownerID string, maxAgeMs int64, ifNoneMatch string) (map[string]any, int, string) {
 	emitHit := func(payload map[string]any, etag string) (map[string]any, int, string) {
-		_, cSpan, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "cache:r2-d1", 1, map[string]any{"url.full": otel.SanitizeURL(u)})
+		_, cSpan, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "cache:r2-d1", 1, map[string]any{"url.full": u})
 		cSpan.End(true, "")
 		cp := cloneMap(payload)
 		delete(cp, "_originEtag")
@@ -138,7 +138,7 @@ func (h *RouteHandler) callExternalSpaFallback(ctx context.Context, targetURL, p
 		reqBody = map[string]any{"url": targetURL, "formats": []string{"markdown"}}
 	}
 	sCtx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.spa_fallback", 3, map[string]any{
-		"edgefetch.spa_fallback.provider": provider, "url.full": otel.SanitizeURL(endpoint),
+		"edgefetch.spa_fallback.provider": provider, "url.full": endpoint,
 	})
 	rawJSON, _ := json.Marshal(reqBody)
 	httpReq, err := http.NewRequestWithContext(sCtx, http.MethodPost, endpoint, bytes.NewReader(rawJSON))

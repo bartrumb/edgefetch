@@ -35,7 +35,7 @@ func (h *RouteHandler) HandleCatalog(w http.ResponseWriter, r *http.Request) {
 // was made before: its products when the call filters or pages, else its summary.
 func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]any, hdr http.Header, p AuthPrincipal) (out map[string]any, status int) {
 	rawURL := strings.TrimSpace(strField(payload["url"]))
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.catalog", 1, map[string]any{"url.full": otel.SanitizeURL(rawURL)})
+	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.catalog", 1, map[string]any{"url.full": rawURL})
 	defer func() { span.End(status < 400, "") }()
 
 	private := callerinput.IsPrivate(payload, p.EffectiveOwnerID())

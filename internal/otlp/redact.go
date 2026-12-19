@@ -1,0 +1,137 @@
+package otlp
+
+import (
+	"regexp"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+)
+
+const (
+	// MaxProblemBytes bounds the crawler.problem attribute of a fetch.
+	MaxProblemBytes = 200
+
+	maxErrorBytes     = 256
+	maxAttributeBytes = 512
+	// maxReadBytes is how much of a text is looked at. What follows is dropped, never sent unread.
+	maxReadBytes = 4096
+
+	redacted = "[REDACTED]"
+)
+
+const secretNames = `api[_.-]?key|web[_.-]?key|registration[_.-]?key|authorization[_.-]?key|subscription[_.-]?key|passkey|auth[_.-]?key|` +
+	`access[_.-]?token|refresh[_.-]?token|client[_.-]?secret|token|secret|password|passwd|pwd|signature|sig`
+
+// The patterns are compiled on first use, because most runs of the WASM engine never need them.
+var patterns = sync.OnceValue(func() (p struct {
+	secretKey, userIDKey, urlKey               *regexp.Regexp
+	assignment, userID, code, bearer, hubToken *regexp.Regexp
+}) {
+	const (
+		assign = `["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)`
+		value  = "([^\\s&\"'`,;)\\]}]+)"
+	)
+	p.secretKey = regexp.MustCompile(`(?i)token|secret|password|authorization|cookie|api[_.-]?key|web[_.-]?key|registration[_.-]?key|` +
+		`subscription[_.-]?key|passkey|auth[_.-]?key|credential|private[_.-]?key|bearer|csrf|sealed|verifier|session[_.-]?id`)
+	// The key of one statistics API is called UserID. `userId` and `user_id` are ours and stay.
+	p.userIDKey = regexp.MustCompile(`(?:^|[._-])UserID$`)
+	p.urlKey = regexp.MustCompile(`(?i)^(?:url\.full|http\.url|url|target\.url|origin\.url)$`)
+	p.assignment = regexp.MustCompile(`(?i)(\b[a-z0-9_.-]{0,32}(?:` + secretNames + `)` + assign + value)
+	p.userID = regexp.MustCompile(`(\bUserID` + assign + value)
+	// A sign-in code is long. `status code: 403` is not one.
+	p.code = regexp.MustCompile("(?i)(\\bcode" + assign + "([^\\s&\"'`,;)\\]}]{8,})")
+	p.bearer = regexp.MustCompile(`(?i)(\bBearer(?:[ \t]+|[ \t]*:[ \t]*))(\S+)`)
+	p.hubToken = regexp.MustCompile(`()(\b(?:efc|efa|efr)_[A-Za-z0-9_-]{8,})`)
+	return p
+})
+
+// Redact returns a span without secrets, sign-in data and the query strings of addresses, and with bounded texts.
+func Redact(s Span) Span {
+	s.ErrorMessage = truncate(Text(s.ErrorMessage), maxErrorBytes)
+	if s.Attributes == nil {
+		return s
+	}
+	p := patterns()
+	attributes := make(map[string]any, len(s.Attributes))
+	for key, value := range s.Attributes {
+		text, isText := value.(string)
+		switch {
+		case !isText:
+			attributes[key] = value
+		case p.secretKey.MatchString(key) || p.userIDKey.MatchString(key):
+			attributes[key] = redacted
+		case p.urlKey.MatchString(key):
+			attributes[key] = URL(text)
+		default:
+			attributes[key] = truncate(Text(text), maxAttributeBytes)
+		}
+	}
+	s.Attributes = attributes
+	return s
+}
+
+// URL returns an address without credentials, query string, fragment and the one-time tokens some paths hold.
+func URL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if len(raw) >= 5 && strings.EqualFold(raw[:5], "blob:") {
+		return truncate("blob:"+politeness.SanitizeURL(raw[5:]), maxAttributeBytes)
+	}
+	return truncate(politeness.SanitizeURL(raw), maxAttributeBytes)
+}
+
+// Text returns a text without the secrets in it and without the query strings of the addresses in it.
+func Text(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = politeness.RedactEmbeddedURLs(truncate(s, maxReadBytes))
+	p := patterns()
+	for _, re := range []*regexp.Regexp{p.bearer, p.hubToken, p.assignment, p.userID, p.code} {
+		s = replaceValue(re, s)
+	}
+	return s
+}
+
+// replaceValue redacts the second group of each match, unless it already is.
+func replaceValue(re *regexp.Regexp, s string) string {
+	var out strings.Builder
+	end := 0
+	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+		from, to := m[4], m[5]
+		if strings.HasPrefix(s[from:], redacted[:len(redacted)-1]) {
+			continue
+		}
+		out.WriteString(s[end:from])
+		out.WriteString(redacted)
+		end = to
+	}
+	if end == 0 {
+		return s
+	}
+	out.WriteString(s[end:])
+	return out.String()
+}
+
+// Problem prepares what went wrong with a fetch for its span: one line of at most [MaxProblemBytes] bytes, without secrets.
+func Problem(problem string) string {
+	oneLine := strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, Text(truncate(problem, 4*MaxProblemBytes)))
+	return strings.TrimSpace(truncate(strings.TrimSpace(oneLine), MaxProblemBytes))
+}
+
+// truncate cuts s to at most limit bytes without splitting a character.
+func truncate(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	for limit > 0 && !utf8.RuneStart(s[limit]) {
+		limit--
+	}
+	return s[:limit]
+}

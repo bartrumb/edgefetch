@@ -5,7 +5,7 @@ import test from 'node:test';
 
 
 
-import { buildCrawlChildSpans } from '../src/crawl-spans';
+import { fetchSpans } from '../src/otlp-export';
 
 import { callCoreWasm } from '../src/wasm-bridge';
 
@@ -38,12 +38,12 @@ test('fetch spans record an unknown Workday site as not_found and not as an erro
       body: it.body,
     }).ok;
   const base = { traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'container', endTimeMs: Date.now(), replyText };
-  const [miss, waf] = buildCrawlChildSpans({ ...base, isExpectedMiss });
+  const [miss, waf] = fetchSpans({ ...base, isExpectedMiss });
   assert.equal(miss!.statusOk, true);
   assert.equal(miss!.attributes?.['crawler.outcome'], 'not_found');
   assert.equal(miss!.attributes?.['edgefetch.expected_miss'], true);
   assert.equal(waf!.statusOk, false, 'a WAF-looking 422 stays an error span');
   assert.equal(waf!.attributes?.['crawler.outcome'], 'error');
-  const [plain] = buildCrawlChildSpans(base);
+  const [plain] = fetchSpans(base);
   assert.equal(plain!.statusOk, false, 'without the check (non-Workday sources) a 422 stays an error span');
 });

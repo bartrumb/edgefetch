@@ -5,10 +5,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -16,10 +14,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
-	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 )
 
 var reTraceparent = regexp.MustCompile(`^00-([0-9a-fA-F]{32})-([0-9a-fA-F]{16})-([0-9a-fA-F]{2})$`)
@@ -201,50 +198,8 @@ func InjectHeaders(dst http.Header, tc TraceContext, requestID string) {
 	}
 }
 
-// SanitizeURL strips `user:pass@` credentials (including schemeless userinfo), query parameters, `#fragments`,
-// matrix parameters, and reset path tokens from `raw` for safe OTLP logging (`politeness.SanitizeURL` parity).
-func SanitizeURL(raw string) string {
-	return politeness.SanitizeURL(raw)
-}
-
-// RedactEmbeddedURLs delegates directly to `politeness.RedactEmbeddedURLs` so OTLP span error strings have 100%
-// redaction parity across `http://`, `https://`, `ws://`, `wss://`, `ftp://`, schemeless userinfo, percent-encoded
-// credentials, JSON-escaped slashes, query strings, `#fragments`, and inline Bearer/Basic/token secrets.
-func RedactEmbeddedURLs(s string) string {
-	return politeness.RedactEmbeddedURLs(s)
-}
-
-// MaxSpanProblemBytes bounds the `crawler.problem` fetch-span attribute.
-const MaxSpanProblemBytes = 200
-
-// SpanProblemAttr is the fetch-span attribute that carries the classifier's bounded, sanitized problem/reason string
-// (for example `HTTP 403`, `robots_unreachable: ...`, or a WAF challenge summary) so `stop`/`challenge`/`error`
-// outcomes are diagnosable from traces alone.
+// SpanProblemAttr is the attribute of a fetch that says what went wrong, such as `HTTP 403`. See [otlp.Problem].
 const SpanProblemAttr = "crawler.problem"
-
-// SanitizeSpanProblem prepares a classifier problem string for the `crawler.problem` span attribute: embedded URLs
-// lose query strings, fragments, and userinfo, inline secrets are redacted, control characters collapse to spaces,
-// and the result is truncated to [MaxSpanProblemBytes] on a UTF-8 boundary. Linear in `len(problem)`.
-func SanitizeSpanProblem(problem string) string {
-	if len(problem) > 4*MaxSpanProblemBytes {
-		problem = problem[:4*MaxSpanProblemBytes] // bound redaction work; the tail is dropped by truncation anyway
-	}
-	s := strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return ' '
-		}
-		return r
-	}, politeness.RedactEmbeddedURLs(problem))
-	s = strings.TrimSpace(s)
-	if len(s) <= MaxSpanProblemBytes {
-		return s
-	}
-	cut := MaxSpanProblemBytes
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
-	}
-	return strings.TrimSpace(s[:cut])
-}
 
 // ActiveSpan tracks an in-flight OTLP span and exports it once on `End`.
 type ActiveSpan struct {
@@ -364,66 +319,13 @@ func (a *ActiveSpan) End(statusOK bool, errMsg string) {
 		Start:        start,
 		End:          time.Now(),
 		StatusOK:     statusOK,
-		ErrorMessage: RedactEmbeddedURLs(errMsg),
+		ErrorMessage: errMsg,
 		Attributes:   attrs,
 	})
 }
 
-// Span represents one OpenTelemetry trace span ready for OTLP/HTTP JSON export.
-type Span struct {
-	TraceID      string
-	SpanID       string
-	ParentSpanID string
-	Name         string
-	Kind         int // 1=INTERNAL, 2=SERVER, 3=CLIENT
-	Start        time.Time
-	End          time.Time
-	StatusOK     bool
-	ErrorMessage string
-	Attributes   map[string]any
-}
-
-// ResolveTracesURL normalizes `OTEL_EXPORTER_OTLP_ENDPOINT` onto its `/v1/traces` HTTP URL.
-func ResolveTracesURL(endpoint string) string {
-	trimmed := strings.TrimRight(strings.TrimSpace(endpoint), "/")
-	if trimmed == "" {
-		return ""
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return ""
-	}
-	if u.Path == "" || u.Path == "/" {
-		u.Path = "/v1/traces"
-	} else if !strings.HasSuffix(u.Path, "/v1/traces") {
-		u.Path = strings.TrimRight(u.Path, "/") + "/v1/traces"
-	}
-	return u.String()
-}
-
-// ParseHeaders parses standard `OTEL_EXPORTER_OTLP_HEADERS` (`k1=v1,k2=v2`, supporting URL-encoded values).
-func ParseHeaders(raw string) map[string]string {
-	out := make(map[string]string)
-	if strings.TrimSpace(raw) == "" {
-		return out
-	}
-	for _, item := range strings.Split(raw, ",") {
-		k, v, ok := strings.Cut(item, "=")
-		if !ok {
-			continue
-		}
-		k = strings.TrimSpace(k)
-		v = strings.TrimSpace(v)
-		if k == "" || strings.ContainsAny(k, "\r\n\x00") || strings.ContainsAny(v, "\r\n\x00") {
-			continue
-		}
-		if dec, err := url.PathUnescape(v); err == nil {
-			v = dec
-		}
-		out[k] = v
-	}
-	return out
-}
+// Span is one finished span.
+type Span = otlp.Span
 
 // Exporter batches and flushes OTLP/HTTP JSON spans asynchronously off the crawl critical path.
 type Exporter struct {
@@ -506,7 +408,7 @@ func newExporterFromEnv(
 	wantStdout := isTruthyEnv(getenv("EDGEFETCH_OTEL_STDOUT")) || strings.EqualFold(rawEndpoint, "stdout") || strings.EqualFold(rawEndpoint, "stderr")
 	tracesURL := ""
 	if !strings.EqualFold(rawEndpoint, "stdout") && !strings.EqualFold(rawEndpoint, "stderr") {
-		tracesURL = ResolveTracesURL(rawEndpoint)
+		tracesURL = otlp.TracesURL(rawEndpoint)
 	}
 	devTelURL := ""
 	if IsDevTelemetryEnabled(getenv) {
@@ -545,7 +447,7 @@ func newExporterFromEnv(
 		tracesURL:       tracesURL,
 		devTelemetryURL: devTelURL,
 		stdoutOut:       stdoutWriter,
-		headers:         ParseHeaders(getenv("OTEL_EXPORTER_OTLP_HEADERS")),
+		headers:         otlp.Headers(getenv("OTEL_EXPORTER_OTLP_HEADERS")),
 		serviceName:     svc,
 		serviceVersion:  version,
 		client:          client,
@@ -667,8 +569,11 @@ func (e *Exporter) loop() {
 }
 
 func (e *Exporter) sendBatch(ctx context.Context, spans []Span) error {
+	for i := range spans {
+		spans[i] = otlp.Redact(spans[i])
+	}
 	e.sendErrorReports(ctx, spans)
-	bodyBytes, err := BuildOTLPJSON(e.serviceName, e.serviceVersion, spans)
+	bodyBytes, err := otlp.Body(e.serviceName, e.serviceVersion, spans)
 	if err != nil {
 		return err
 	}
@@ -695,88 +600,4 @@ func (e *Exporter) sendBatch(ctx context.Context, spans []Span) error {
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	_ = resp.Body.Close()
 	return nil
-}
-
-// BuildOTLPJSON serializes `spans` into a standard OpenTelemetry OTLP/HTTP JSON `ExportTraceServiceRequest`.
-func BuildOTLPJSON(serviceName, serviceVersion string, spans []Span) ([]byte, error) {
-	otlpSpans := make([]map[string]any, 0, len(spans))
-	for _, s := range spans {
-		attrs := make([]map[string]any, 0, len(s.Attributes))
-		for k, v := range s.Attributes {
-			if attr, ok := toOTLPAttr(k, v); ok {
-				attrs = append(attrs, attr)
-			}
-		}
-		end := s.End
-		if end.Before(s.Start) {
-			end = s.Start
-		}
-		kind := s.Kind
-		if kind <= 0 {
-			kind = 1
-		}
-		statusObj := map[string]any{"code": 1}
-		if !s.StatusOK {
-			statusObj["code"] = 2
-			if s.ErrorMessage != "" {
-				msg := s.ErrorMessage
-				if len(msg) > 256 {
-					msg = msg[:256]
-				}
-				statusObj["message"] = msg
-			}
-		}
-		item := map[string]any{
-			"traceId":           s.TraceID,
-			"spanId":            s.SpanID,
-			"name":              s.Name,
-			"kind":              kind,
-			"startTimeUnixNano": strconv.FormatInt(s.Start.UnixNano(), 10),
-			"endTimeUnixNano":   strconv.FormatInt(end.UnixNano(), 10),
-			"attributes":        attrs,
-			"status":            statusObj,
-		}
-		if s.ParentSpanID != "" {
-			item["parentSpanId"] = s.ParentSpanID
-		}
-		otlpSpans = append(otlpSpans, item)
-	}
-
-	payload := map[string]any{
-		"resourceSpans": []map[string]any{
-			{
-				"resource": map[string]any{
-					"attributes": []map[string]any{
-						{"key": "service.name", "value": map[string]any{"stringValue": serviceName}},
-						{"key": "service.version", "value": map[string]any{"stringValue": serviceVersion}},
-						{"key": "telemetry.sdk.name", "value": map[string]any{"stringValue": "edgefetch-go-otlp"}},
-					},
-				},
-				"scopeSpans": []map[string]any{
-					{
-						"scope": map[string]any{"name": "edgefetch.go", "version": serviceVersion},
-						"spans": otlpSpans,
-					},
-				},
-			},
-		},
-	}
-	return json.Marshal(payload)
-}
-
-func toOTLPAttr(key string, val any) (map[string]any, bool) {
-	switch v := val.(type) {
-	case string:
-		return map[string]any{"key": key, "value": map[string]any{"stringValue": v}}, true
-	case bool:
-		return map[string]any{"key": key, "value": map[string]any{"boolValue": v}}, true
-	case int:
-		return map[string]any{"key": key, "value": map[string]any{"intValue": strconv.Itoa(v)}}, true
-	case int64:
-		return map[string]any{"key": key, "value": map[string]any{"intValue": strconv.FormatInt(v, 10)}}, true
-	case float64:
-		return map[string]any{"key": key, "value": map[string]any{"doubleValue": v}}, true
-	default:
-		return nil, false
-	}
 }

@@ -1,7 +1,6 @@
 /** Signed webhooks for crawls and agent runs. */
 import { bytesToHex } from './bytes';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
-import { sanitizeUrlForSpan } from './span-redaction';
 import { validatePublicHttpsTargetUrl } from './public-url';
 
 export type WebhookEventType =
@@ -98,7 +97,7 @@ export async function deliverSignedWebhook(params: {
       attributes: {
         'webhook.event': event,
         'crawl.id': crawlId,
-        'url.full': sanitizeUrlForSpan(urlCheck.url.toString()),
+        'url.full': urlCheck.url.toString(),
         'webhook.signed': Boolean(signingSecret),
       },
     },

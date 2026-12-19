@@ -26,6 +26,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
 	"github.com/bartrumb/edgefetch/v2/internal/socks5"
@@ -1292,7 +1293,10 @@ func runBugReportCLI(ctx context.Context, args []string, stdout, stderr io.Write
 		})
 	}
 
-	otlpBytes, _ := otel.BuildOTLPJSON("edgefetch-cli", agent.Version, spans)
+	for i := range spans {
+		spans[i] = otlp.Redact(spans[i])
+	}
+	otlpBytes, _ := otlp.Body("edgefetch-cli", agent.Version, spans)
 	var prettyOTLP any
 	_ = json.Unmarshal(otlpBytes, &prettyOTLP)
 	prettyOTLPBytes, _ := json.MarshalIndent(prettyOTLP, "", "  ")

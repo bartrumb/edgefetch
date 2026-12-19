@@ -116,7 +116,7 @@ func (h *RouteHandler) executeMCPToolCall(
 ) map[string]any {
 	spanAttrs := map[string]any{"mcp.tool.name": name}
 	if rawU := primaryURLFromMCPArgs(args); rawU != "" {
-		spanAttrs["url.full"] = otel.SanitizeURL(rawU)
+		spanAttrs["url.full"] = rawU
 	}
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.mcp.tool", 1, spanAttrs)
 	isErr := false

@@ -17,6 +17,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
@@ -277,7 +278,7 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 				fEnd = ended
 			}
 			attrs := map[string]any{
-				"url.full":                  otel.SanitizeURL(r.URL),
+				"url.full":                  r.URL,
 				"http.response.status_code": r.Status,
 				"crawler.outcome":           string(r.Outcome),
 				"crawler.rendered":          r.Rendered,
@@ -291,7 +292,7 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 			if r.botAuthSigned {
 				attrs["bot_auth.signed"] = true
 			}
-			if prob := otel.SanitizeSpanProblem(r.Problem); prob != "" {
+			if prob := otlp.Problem(r.Problem); prob != "" {
 				attrs[otel.SpanProblemAttr] = prob
 			}
 			if r.WAF != nil && r.WAF.Vendor != "" {
@@ -310,7 +311,7 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 				Start:        fStart,
 				End:          fEnd,
 				StatusOK:     r.Outcome == classify.OutcomeOK || r.Outcome == classify.OutcomeNotFound || r.Outcome == classify.OutcomeGone || r.Outcome == classify.OutcomeSkip,
-				ErrorMessage: otel.RedactEmbeddedURLs(r.Problem),
+				ErrorMessage: r.Problem,
 				Attributes:   attrs,
 			})
 		}

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 const (
@@ -240,42 +242,11 @@ func classifyRemoteAddr(addr net.Addr) (ip string, isLoopback bool) {
 	if addr == nil {
 		return "127.0.0.1", true
 	}
-	parsed, ok := parseNormalizedAddr(addr.String())
+	parsed, ok := publichost.ClientAddr(addr.String())
 	if !ok {
 		return "127.0.0.1", true
 	}
 	return parsed.String(), parsed.IsLoopback()
-}
-
-func parseNormalizedAddr(raw string) (netip.Addr, bool) {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return netip.Addr{}, false
-	}
-	if strings.HasPrefix(s, "[") {
-		if idx := strings.IndexByte(s, ']'); idx > 1 {
-			s = s[1:idx]
-		}
-	} else if host, _, err := net.SplitHostPort(s); err == nil {
-		s = host
-	}
-	if idx := strings.IndexByte(s, '%'); idx >= 0 {
-		s = s[:idx]
-	}
-	addr, err := netip.ParseAddr(strings.TrimSpace(s))
-	if err != nil {
-		return netip.Addr{}, false
-	}
-	return addr.Unmap(), true
-}
-
-func formatRateLimitAddr(addr netip.Addr) string {
-	if addr.Is6() && !addr.IsLoopback() {
-		if pfx, err := addr.Prefix(64); err == nil {
-			return pfx.Masked().Addr().String()
-		}
-	}
-	return addr.String()
 }
 
 // ResolveClientIP extracts the canonical client IP (or IPv6 /64 prefix) for rate limiting and audit logging.
@@ -286,8 +257,8 @@ func ResolveClientIP(r *http.Request, trustProxy, trustFly bool) string {
 	if trustFly {
 		if vals := r.Header.Values("Fly-Client-IP"); len(vals) > 0 {
 			if last := strings.TrimSpace(vals[len(vals)-1]); last != "" && !strings.Contains(last, ",") {
-				if addr, ok := parseNormalizedAddr(last); ok {
-					return formatRateLimitAddr(addr)
+				if addr, ok := publichost.ClientAddr(last); ok {
+					return publichost.RateLimitKey(addr)
 				}
 			}
 		}
@@ -300,15 +271,15 @@ func ResolveClientIP(r *http.Request, trustProxy, trustFly bool) string {
 				if cand == "" {
 					continue
 				}
-				if addr, ok := parseNormalizedAddr(cand); ok {
-					return formatRateLimitAddr(addr)
+				if addr, ok := publichost.ClientAddr(cand); ok {
+					return publichost.RateLimitKey(addr)
 				}
 				break
 			}
 		}
 	}
-	if addr, ok := parseNormalizedAddr(r.RemoteAddr); ok {
-		return formatRateLimitAddr(addr)
+	if addr, ok := publichost.ClientAddr(r.RemoteAddr); ok {
+		return publichost.RateLimitKey(addr)
 	}
 	return "127.0.0.1"
 }

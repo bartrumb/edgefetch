@@ -541,7 +541,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	httpSpan := otel.StartSpan(s.cfg.OtelExporter, rootTC, "edgefetch.http", 2, map[string]any{
 		"http.request.method": r.Method,
 		"url.path":            r.URL.Path,
-		"url.full":            otel.SanitizeURL(requestFullURL(r)),
+		"url.full":            requestFullURL(r),
 	})
 	defer func() {
 		httpSpan.SetAttribute("http.response.status_code", sw.status)
@@ -1339,7 +1339,7 @@ func (s *Server) DispatchOrFallback(
 		"crawler.requests": len(call.Requests),
 	}
 	if len(call.Requests) > 0 {
-		dispAttrs["url.full"] = otel.SanitizeURL(call.Requests[0].URL)
+		dispAttrs["url.full"] = call.Requests[0].URL
 	}
 	dispCtx, dispSpan, dispTC := otel.StartChildSpan(ctx, s.cfg.OtelExporter, "edgefetch.dispatch", 3, dispAttrs)
 	defer func() {

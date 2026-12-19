@@ -283,7 +283,7 @@ func executeMCPStdioToolCall(
 		_ = json.Unmarshal(arguments, &sp)
 		sp.URL = standaloneScrapeURL(strings.TrimSpace(sp.URL))
 		if sp.URL != "" {
-			toolSpan.SetAttribute("url.full", otel.SanitizeURL(sp.URL))
+			toolSpan.SetAttribute("url.full", sp.URL)
 		}
 		kind := classify.KindScrape
 		renderMode := "auto"
@@ -355,7 +355,7 @@ func executeMCPStdioToolCall(
 		}
 		_ = json.Unmarshal(arguments, &fp)
 		if fp.URL != "" {
-			toolSpan.SetAttribute("url.full", otel.SanitizeURL(fp.URL))
+			toolSpan.SetAttribute("url.full", fp.URL)
 		}
 		k := classify.Kind(fp.Kind)
 		if k == "" {
@@ -388,7 +388,7 @@ func executeMCPStdioToolCall(
 			errMsg = "invalid_urls: provide 1 to 25 https:// URLs"
 			return stdioToolResult(id, errMsg, true)
 		}
-		toolSpan.SetAttribute("url.full", otel.SanitizeURL(bp.URLs[0]))
+		toolSpan.SetAttribute("url.full", bp.URLs[0])
 		k := classify.Kind(bp.Kind)
 		if k == "" {
 			k = classify.KindPage
@@ -428,7 +428,7 @@ func executeMCPStdioToolCall(
 		}
 		_ = json.Unmarshal(arguments, &mp)
 		if mp.URL != "" {
-			toolSpan.SetAttribute("url.full", otel.SanitizeURL(mp.URL))
+			toolSpan.SetAttribute("url.full", mp.URL)
 		}
 		uParsed, err := url.Parse(strings.TrimSpace(mp.URL))
 		if err != nil || uParsed.Scheme != "https" || uParsed.Host == "" {

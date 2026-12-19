@@ -196,7 +196,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	}
 	twinCtx, twinSpan, _ := otel.StartChildSpan(ctx, exp, "edgefetch.hub.twin", 1, map[string]any{
 		"edgefetch.twin.candidate": cand.id,
-		"url.full":                 otel.SanitizeURL(fetchURL),
+		"url.full":                 fetchURL,
 	})
 	req := cand.request
 	req.ID, req.URL, req.Kind, req.Accept = "twin-1", fetchURL, cand.kind, cand.accept

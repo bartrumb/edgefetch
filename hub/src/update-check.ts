@@ -240,7 +240,6 @@ export async function checkHubUpdateStatus(params: {
       tag_name?: unknown;
       html_url?: unknown;
       draft?: unknown;
-      prerelease?: unknown;
     };
     if (parsed.draft === true) {
       throw new Error('draft_release');

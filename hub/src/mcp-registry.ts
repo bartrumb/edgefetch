@@ -88,7 +88,6 @@ interface DiscoverMcpsResult {
   servers: NormalizedMcpRegistryEntry[];
   vendorCatalog?: VendorDirectoryEntry[];
   catalog?: VendorDirectoryEntry[];
-  catalogCount?: number;
   sourceStatus: {
     officialRegistry: 'ok' | 'error';
     /** `disabled` when no `GLAMA_API_KEY` is configured (Glama's API requires a key), so it is not queried. */

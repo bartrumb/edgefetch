@@ -8,13 +8,10 @@ export interface Adapter {
   description: string;
   modes: string[];
   domains: string[];
-  universalEngine?: boolean;
   exampleUrls: string[];
   authMode?: string;
-  requiresPageKeyOptIn?: boolean;
   userAgentProfile?: string;
   minIntervalMs?: number;
-  maxCacheTtlMs?: number;
   maxConcurrent?: number;
   strictRobots?: boolean;
 }

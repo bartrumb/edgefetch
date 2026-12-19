@@ -113,8 +113,6 @@ export interface MaskedAuthSummary {
   authMode: 'oauth2' | 'bearer' | 'headers' | 'none';
   headerNames: string[];
   maskedBadge: string;
-  hasRefreshToken?: boolean;
-  tokenExpiresAt?: number;
 }
 
 export interface StoredMcpServerRow {

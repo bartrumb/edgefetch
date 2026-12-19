@@ -53,3 +53,5 @@ c26b57c71f313d2772860dcce1d82cb3aec71054:internal/extract/search_reviews_locator
 ccabb8c9780603e56391737e0d7f0f69677ea10b:internal/otlp/otlp_test.go:generic-api-key:153
 # Ed25519 release-signing public key (matches keys/release-signing-pub.pem; commit d09efe84).
 d09efe84f3ee08a46f0ad7180e7e545c55aea8a4:internal/release/release.go:generic-api-key:27
+# Dummy JWT in path-redaction unit test (commit 7608f198).
+7608f198428ebe467afb47266a1890d93714c127:internal/agentloop/page_turn_test.go:jwt:83

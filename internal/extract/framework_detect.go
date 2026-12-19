@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"cmp"
 	"net/url"
 	"strings"
 )
@@ -297,528 +298,165 @@ func FilterSafeResponseHeaders(rawHeaders map[string]string) map[string]string {
 // allowlisted response headers, hostname suffixes, and optional CDP browser globals.
 func DetectSiteFramework(p DetectSiteFrameworkParams) DetectedSiteStack {
 	win := sliceUTF16WindowFWGo(p.Body, FrameworkDetectWindowChars)
-	signals := []string{}
-	var contentFlags []string
-	var platform string
-	var framework string
-
-	host := ""
-	if p.URL != "" {
-		if parsedURL, err := url.Parse(p.URL); err == nil {
-			host = strings.ToLower(parsedURL.Hostname())
-		}
+	d := DetectedSiteStack{Source: "html", Generators: []string{}, Signals: []string{}}
+	d.readHeaders(FilterSafeResponseHeaders(p.Headers))
+	d.readHost(p.URL)
+	if p.ContentSource == "origin-markdown" {
+		d.Source = "origin-markdown"
+		d.readMarkdown(win)
+		return d
 	}
+	if win == "" {
+		d.Source = "headers-only"
+		return d
+	}
+	d.Generators = ScanGeneratorMetaTags(win, FrameworkDetectWindowChars)
+	d.readGenerators()
+	d.readMarkup(win)
+	if p.Globals != nil {
+		d.readGlobals(p.Globals)
+	}
+	return d
+}
 
-	safeHeaders := FilterSafeResponseHeaders(p.Headers)
+func (d *DetectedSiteStack) foundPlatform(name, signal string) {
+	d.Platform = name
+	d.Signals = append(d.Signals, signal)
+}
+
+func (d *DetectedSiteStack) foundFramework(name, signal string) {
+	d.Framework = name
+	d.Signals = append(d.Signals, signal)
+}
+
+func (d *DetectedSiteStack) readHeaders(safeHeaders map[string]string) {
 	poweredBy := strings.ToLower(safeHeaders["powered-by"] + " " + safeHeaders["x-powered-by"])
-	xGen := strings.ToLower(safeHeaders["x-generator"])
 	linkHdr := strings.ToLower(safeHeaders["link"])
-
-	// 1. Header signals
-	if safeHeaders["x-shopid"] != "" || safeHeaders["x-shopify-stage"] != "" || strings.Contains(poweredBy, "shopify") {
-		platform = "shopify"
-		signals = append(signals, "header:shopify")
-	} else if safeHeaders["x-wix-request-id"] != "" {
-		platform = "wix"
-		signals = append(signals, "header:x-wix-request-id")
-	} else if safeHeaders["x-drupal-cache"] != "" || safeHeaders["x-drupal-dynamic-cache"] != "" || strings.HasPrefix(xGen, "drupal") {
-		platform = "drupal"
-		signals = append(signals, "header:drupal")
-	} else if strings.Contains(linkHdr, "https://api.w.org/") {
-		platform = "wordpress"
-		signals = append(signals, "header:api.w.org")
-	} else if strings.Contains(poweredBy, "craft cms") {
-		platform = "craft-cms"
-		signals = append(signals, "header:craft-cms")
-	} else if safeHeaders["x-typo3-parsetime"] != "" {
-		platform = "typo3"
-		signals = append(signals, "header:typo3")
+	switch {
+	case safeHeaders["x-shopid"] != "" || safeHeaders["x-shopify-stage"] != "" || strings.Contains(poweredBy, "shopify"):
+		d.foundPlatform("shopify", "header:shopify")
+	case safeHeaders["x-wix-request-id"] != "":
+		d.foundPlatform("wix", "header:x-wix-request-id")
+	case safeHeaders["x-drupal-cache"] != "" || safeHeaders["x-drupal-dynamic-cache"] != "" ||
+		strings.HasPrefix(strings.ToLower(safeHeaders["x-generator"]), "drupal"):
+		d.foundPlatform("drupal", "header:drupal")
+	case strings.Contains(linkHdr, "https://api.w.org/"):
+		d.foundPlatform("wordpress", "header:api.w.org")
+	case strings.Contains(poweredBy, "craft cms"):
+		d.foundPlatform("craft-cms", "header:craft-cms")
+	case safeHeaders["x-typo3-parsetime"] != "":
+		d.foundPlatform("typo3", "header:typo3")
 	}
 	if strings.Contains(linkHdr, `rel="ucp"`) || strings.Contains(linkHdr, "/.well-known/ucp") {
-		contentFlags = append(contentFlags, "ucp")
+		d.ContentFlags = append(d.ContentFlags, "ucp")
 	}
 	if strings.Contains(poweredBy, "next.js") || safeHeaders["x-nextjs-cache"] != "" {
-		framework = "nextjs"
-		signals = append(signals, "header:nextjs")
+		d.foundFramework("nextjs", "header:nextjs")
 	} else if safeHeaders["x-remix-response"] != "" {
-		framework = "remix"
-		signals = append(signals, "header:remix")
+		d.foundFramework("remix", "header:remix")
 	}
+}
 
-	// 2. Hostname suffix signals
-	if platform == "" && host != "" {
+func (d *DetectedSiteStack) readHost(rawURL string) {
+	if d.Platform != "" || rawURL == "" {
+		return
+	}
+	parsedURL, err := url.Parse(rawURL)
+	if err != nil {
+		return
+	}
+	host := strings.ToLower(parsedURL.Hostname())
+	for _, known := range platformHostSuffixes {
+		if strings.HasSuffix(host, known.suffix) {
+			d.foundPlatform(known.platform, "host:"+known.suffix[1:])
+			return
+		}
+	}
+}
+
+func (d *DetectedSiteStack) readMarkdown(win string) {
+	if m := findSiteMarker(win, markdownPlatformMarkers); m != nil {
+		d.foundPlatform(cmp.Or(d.Platform, m.name), m.signal)
+	}
+	if d.Framework == "" {
+		if m := findSiteMarker(win, markdownFrameworkMarkers); m != nil {
+			d.foundFramework(m.name, m.signal)
+		}
+	}
+	if strings.Contains(win, "Documentation Index") && strings.Contains(win, "/llms.txt") {
+		d.ContentFlags = append(d.ContentFlags, "llms-index")
+	}
+	if strings.Contains(win, "## Agent Instructions") || strings.Contains(win, "?ask=<question>&goal=") {
+		d.ContentFlags = append(d.ContentFlags, "agent-instructions")
+	}
+}
+
+func (d *DetectedSiteStack) readGenerators() {
+	for _, generator := range d.Generators {
+		g := strings.ToLower(generator)
+		for i := range generatorRules {
+			rule := &generatorRules[i]
+			if !rule.match(g) {
+				continue
+			}
+			if rule.platform != "" && (d.Platform == "" || d.Platform == rule.replaces || rule.replaces == anyPlatform) {
+				d.Platform = rule.platform
+			}
+			d.Framework = cmp.Or(d.Framework, rule.framework)
+			d.Signals = append(d.Signals, rule.signal)
+			break
+		}
+	}
+}
+
+func (d *DetectedSiteStack) readMarkup(win string) {
+	if (d.Platform == "" || d.Platform == "wordpress") && findSiteMarker(win, wooCommerceMarker) != nil {
+		d.Framework = cmp.Or(d.Framework, "wordpress")
+		d.foundPlatform("woocommerce", "html:woocommerce")
+	}
+	if d.Platform == "" {
+		if m := findSiteMarker(win, htmlPlatformMarkers); m != nil {
+			d.foundPlatform(m.name, m.signal)
+		}
+	}
+	if d.Framework == "" {
+		if m := findSiteMarker(win, htmlFrameworkMarkers); m != nil {
+			d.foundFramework(m.name, m.signal)
+		}
+	}
+	if strings.HasPrefix(d.Framework, "nextjs") && d.Platform == "" && strings.Contains(win, "--nextra-primary-hue") {
+		d.foundPlatform("nextra", "html:nextra")
+	}
+}
+
+// readGlobals uses the JavaScript globals of a rendered page when the markup gave no answer.
+func (d *DetectedSiteStack) readGlobals(g *BrowserFrameworkGlobals) {
+	if d.Platform == "" {
 		switch {
-		case strings.HasSuffix(host, ".myshopify.com"):
-			platform = "shopify"
-			signals = append(signals, "host:myshopify.com")
-		case strings.HasSuffix(host, ".notion.site"):
-			platform = "notion"
-			signals = append(signals, "host:notion.site")
-		case strings.HasSuffix(host, ".godaddysites.com"):
-			platform = "godaddy-builder"
-			signals = append(signals, "host:godaddysites.com")
-		case strings.HasSuffix(host, ".jimdosite.com"):
-			platform = "jimdo"
-			signals = append(signals, "host:jimdosite.com")
-		case strings.HasSuffix(host, ".bigcartel.com"):
-			platform = "big-cartel"
-			signals = append(signals, "host:bigcartel.com")
-		case strings.HasSuffix(host, ".square.site"):
-			platform = "square-online"
-			signals = append(signals, "host:square.site")
-		case strings.HasSuffix(host, ".mybigcommerce.com"):
-			platform = "bigcommerce"
-			signals = append(signals, "host:mybigcommerce.com")
-		case strings.HasSuffix(host, ".mykajabi.com"):
-			platform = "kajabi"
-			signals = append(signals, "host:mykajabi.com")
-		case strings.HasSuffix(host, ".teachable.com"):
-			platform = "teachable"
-			signals = append(signals, "host:teachable.com")
-		case strings.HasSuffix(host, ".thinkific.com"):
-			platform = "thinkific"
-			signals = append(signals, "host:thinkific.com")
-		case strings.HasSuffix(host, ".blogspot.com"):
-			platform = "blogger"
-			signals = append(signals, "host:blogspot.com")
-		case strings.HasSuffix(host, ".framer.website"):
-			platform = "framer"
-			signals = append(signals, "host:framer.website")
-		case strings.HasSuffix(host, ".my.site.com"):
-			platform = "salesforce-experience-cloud"
-			signals = append(signals, "host:my.site.com")
+		case g.Shopify:
+			d.foundPlatform("shopify", "global:Shopify")
+		case g.WP:
+			d.foundPlatform("wordpress", "global:wp")
+		case g.Squarespace:
+			d.foundPlatform("squarespace", "global:Squarespace")
+		case g.Webflow:
+			d.foundPlatform("webflow", "global:Webflow")
+		case g.Wix:
+			d.foundPlatform("wix", "global:wix")
 		}
 	}
-
-	// 3. Origin-negotiated Markdown path
-	if p.ContentSource == "origin-markdown" {
-		if strings.Contains(win, "built and hosted on [Mintlify]") ||
-			strings.Contains(win, "mintlify.com") ||
-			(strings.Contains(win, "> ## Documentation Index") && (strings.Contains(win, "## Agent Instructions") || strings.Contains(win, "?ask="))) {
-			if platform == "" {
-				platform = "mintlify"
-			}
-			signals = append(signals, "md:mintlify")
-		} else if strings.Contains(win, "This documentation is published with GitBook.") {
-			if platform == "" {
-				platform = "gitbook"
-			}
-			signals = append(signals, "md:gitbook")
-		} else if strings.Contains(win, "agentTools:") && strings.Contains(win, "projectIndex:") {
-			if platform == "" {
-				platform = "readme"
-			}
-			signals = append(signals, "md:readme-frontmatter")
-		} else if strings.Contains(win, "cdn11.bigcommerce.com/s-") {
-			if platform == "" {
-				platform = "bigcommerce"
-			}
-			signals = append(signals, "md:bigcommerce-cdn")
-		} else if strings.Contains(win, "/fileadmin/") && (strings.Contains(win, "/extension-storage/_processed_/") || strings.Contains(win, "cHash=")) {
-			if platform == "" {
-				platform = "typo3"
-			}
-			signals = append(signals, "md:typo3-paths")
-		}
-		if framework == "" && strings.Contains(win, "/_astro/") {
-			framework = "astro"
-			signals = append(signals, "md:astro-assets")
-		} else if framework == "" && strings.Contains(win, "/_next/") {
-			framework = "nextjs"
-			signals = append(signals, "md:nextjs-assets")
-		}
-		if strings.Contains(win, "Documentation Index") && strings.Contains(win, "/llms.txt") {
-			contentFlags = append(contentFlags, "llms-index")
-		}
-		if strings.Contains(win, "## Agent Instructions") || strings.Contains(win, "?ask=<question>&goal=") {
-			contentFlags = append(contentFlags, "agent-instructions")
-		}
-		return DetectedSiteStack{
-			Source:       "origin-markdown",
-			Platform:     platform,
-			Framework:    framework,
-			Generators:   []string{},
-			Signals:      signals,
-			ContentFlags: contentFlags,
-		}
-	}
-
-	if win == "" {
-		return DetectedSiteStack{
-			Source:       "headers-only",
-			Platform:     platform,
-			Framework:    framework,
-			Generators:   []string{},
-			Signals:      signals,
-			ContentFlags: contentFlags,
-		}
-	}
-
-	// 4. HTML `<meta name="generator">` multi-tag scan (first 64 KiB)
-	generators := ScanGeneratorMetaTags(win, FrameworkDetectWindowChars)
-	for _, gen := range generators {
-		g := strings.ToLower(gen)
+	if d.Framework == "" {
 		switch {
-		case strings.HasPrefix(g, "starlight "):
-			if platform == "" {
-				platform = "starlight"
-			}
-			if framework == "" {
-				framework = "astro"
-			}
-			signals = append(signals, "generator:starlight")
-		case strings.HasPrefix(g, "astro "):
-			if framework == "" {
-				framework = "astro"
-			}
-			signals = append(signals, "generator:astro")
-		case strings.HasPrefix(g, "hugo "):
-			if framework == "" {
-				framework = "hugo"
-			}
-			signals = append(signals, "generator:hugo")
-		case strings.HasPrefix(g, "docusaurus"):
-			if platform == "" {
-				platform = "docusaurus"
-			}
-			if framework == "" {
-				framework = "react"
-			}
-			signals = append(signals, "generator:docusaurus")
-		case strings.HasPrefix(g, "vitepress"):
-			if platform == "" {
-				platform = "vitepress"
-			}
-			if framework == "" {
-				framework = "vue"
-			}
-			signals = append(signals, "generator:vitepress")
-		case strings.HasPrefix(g, "vuepress"):
-			if platform == "" {
-				platform = "vuepress"
-			}
-			if framework == "" {
-				framework = "vue"
-			}
-			signals = append(signals, "generator:vuepress")
-		case strings.HasPrefix(g, "hexo "):
-			if framework == "" {
-				framework = "hexo"
-			}
-			signals = append(signals, "generator:hexo")
-		case strings.HasPrefix(g, "antora "):
-			if platform == "" {
-				platform = "antora"
-			}
-			signals = append(signals, "generator:antora")
-		case strings.HasPrefix(g, "mkdocs-"):
-			if strings.Contains(g, "mkdocs-material") {
-				platform = "mkdocs-material"
-			} else {
-				platform = "mkdocs"
-			}
-			signals = append(signals, "generator:mkdocs")
-		case strings.HasPrefix(g, "jekyll "):
-			if framework == "" {
-				framework = "jekyll"
-			}
-			signals = append(signals, "generator:jekyll")
-		case strings.HasPrefix(g, "eleventy"):
-			if framework == "" {
-				framework = "eleventy"
-			}
-			signals = append(signals, "generator:eleventy")
-		case strings.HasPrefix(g, "next.js"):
-			if framework == "" {
-				framework = "nextjs"
-			}
-			signals = append(signals, "generator:nextjs")
-		case strings.HasPrefix(g, "gatsby"):
-			if framework == "" {
-				framework = "gatsby"
-			}
-			signals = append(signals, "generator:gatsby")
-		case strings.Contains(g, "woocommerce"):
-			if platform == "" || platform == "wordpress" {
-				platform = "woocommerce"
-			}
-			if framework == "" {
-				framework = "wordpress"
-			}
-			signals = append(signals, "generator:woocommerce")
-		case strings.HasPrefix(g, "wordpress"):
-			if platform == "" {
-				platform = "wordpress"
-			}
-			signals = append(signals, "generator:wordpress")
-		case strings.HasPrefix(g, "drupal"):
-			if platform == "" {
-				platform = "drupal"
-			}
-			signals = append(signals, "generator:drupal")
-		case strings.HasPrefix(g, "joomla!"):
-			if platform == "" {
-				platform = "joomla"
-			}
-			signals = append(signals, "generator:joomla")
-		case strings.HasPrefix(g, "ghost "):
-			if platform == "" {
-				platform = "ghost"
-			}
-			signals = append(signals, "generator:ghost")
-		case g == "webflow" || strings.HasPrefix(g, "webflow "):
-			if platform == "" {
-				platform = "webflow"
-			}
-			signals = append(signals, "generator:webflow")
-		case strings.HasPrefix(g, "wix.com website builder"):
-			if platform == "" {
-				platform = "wix"
-			}
-			signals = append(signals, "generator:wix")
-		case g == "blogger":
-			if platform == "" {
-				platform = "blogger"
-			}
-			signals = append(signals, "generator:blogger")
-		case g == "big cartel":
-			if platform == "" {
-				platform = "big-cartel"
-			}
-			signals = append(signals, "generator:big-cartel")
-		case g == "square online":
-			if platform == "" {
-				platform = "square-online"
-			}
-			signals = append(signals, "generator:square-online")
-		case g == "mystmd":
-			if platform == "" {
-				platform = "mystmd"
-			}
-			signals = append(signals, "generator:mystmd")
-		case strings.HasPrefix(g, "starfield technologies; go daddy"):
-			if platform == "" {
-				platform = "godaddy-builder"
-			}
-			signals = append(signals, "generator:godaddy-builder")
-		case strings.HasPrefix(g, "jimdo"):
-			if platform == "" {
-				platform = "jimdo"
-			}
-			signals = append(signals, "generator:jimdo")
+		case g.Next:
+			d.foundFramework("nextjs", "global:__NEXT_DATA__")
+		case g.Nuxt:
+			d.foundFramework("nuxt", "global:__NUXT__")
+		case g.Remix:
+			d.foundFramework("remix", "global:__remixContext")
+		case g.ReactRouter:
+			d.foundFramework("react-router", "global:__reactRouterContext")
+		case g.Angular:
+			d.foundFramework("angular", "global:ng")
 		}
-	}
-
-	// 5. Verified structural HTML literals in the first 64 KiB
-	if (platform == "" || platform == "wordpress") &&
-		(strings.Contains(win, "/wp-content/plugins/woocommerce/") || (strings.Contains(win, "/wp-content/") && strings.Contains(win, "woocommerce"))) {
-		platform = "woocommerce"
-		if framework == "" {
-			framework = "wordpress"
-		}
-		signals = append(signals, "html:woocommerce")
-	}
-	if platform == "" {
-		switch {
-		case strings.Contains(win, "shopify.exit_interstitial") ||
-			strings.Contains(win, "Shopify.shop =") ||
-			strings.Contains(win, "shopify-digital-wallet") ||
-			(strings.Contains(win, "cdn.shopify.com/s/files/") && strings.Contains(win, "Shopify")):
-			platform = "shopify"
-			signals = append(signals, "html:shopify")
-		case strings.Contains(win, "/wp-content/plugins/woocommerce/") || (strings.Contains(win, "/wp-content/") && strings.Contains(win, "woocommerce")):
-			platform = "woocommerce"
-			signals = append(signals, "html:woocommerce")
-		case strings.Contains(win, "/wp-content/") && strings.Contains(win, "/wp-includes/"):
-			platform = "wordpress"
-			signals = append(signals, "html:wp-content+wp-includes")
-		case strings.Contains(win, "<!-- This is Squarespace. -->") || strings.Contains(win, "Static.SQUARESPACE_CONTEXT"):
-			platform = "squarespace"
-			signals = append(signals, "html:squarespace")
-		case strings.Contains(win, `id="wix-viewer-model"`) || strings.Contains(win, `id='wix-viewer-model'`):
-			platform = "wix"
-			signals = append(signals, "html:wix-viewer-model")
-		case strings.Contains(win, "data-wf-site=") || strings.Contains(win, "<!-- This site was created in Webflow."):
-			platform = "webflow"
-			signals = append(signals, "html:webflow")
-		case strings.Contains(win, "data-notion-html="):
-			platform = "notion"
-			signals = append(signals, "html:notion")
-		case strings.Contains(win, `id="gh-members-styles"`) || strings.Contains(win, "data-ghost="):
-			platform = "ghost"
-			signals = append(signals, "html:ghost")
-		case strings.Contains(win, "data-drupal-link-system-path="):
-			platform = "drupal"
-			signals = append(signals, "html:drupal")
-		case strings.Contains(win, `class="joomla-script-options`):
-			platform = "joomla"
-			signals = append(signals, "html:joomla")
-		case strings.Contains(win, `xmlns:b='http://www.google.com/2005/gml/b'`) || strings.Contains(win, `xmlns:b="http://www.google.com/2005/gml/b"`):
-			platform = "blogger"
-			signals = append(signals, "html:blogger")
-		case strings.Contains(win, "<!-- Served from Big Cartel Storefront -->"):
-			platform = "big-cartel"
-			signals = append(signals, "html:big-cartel")
-		case strings.Contains(win, `data-role="square-online-featureflags"`):
-			platform = "square-online"
-			signals = append(signals, "html:square-online")
-		case strings.Contains(win, "catalog/view/theme/") && strings.Contains(win, "route="):
-			platform = "opencart"
-			signals = append(signals, "html:opencart")
-		case strings.Contains(win, "window.Thinkific"):
-			platform = "thinkific"
-			signals = append(signals, "html:thinkific")
-		case strings.Contains(win, "teachablecdn.com") && strings.Contains(win, "/l/_next/"):
-			platform = "teachable"
-			signals = append(signals, "html:teachable")
-		case strings.Contains(win, "cdn.podia.com/assets/storefront"):
-			platform = "podia"
-			signals = append(signals, "html:podia")
-		case strings.Contains(win, "window.bubble_session_uid"):
-			platform = "bubble"
-			signals = append(signals, "html:bubble")
-		case strings.Contains(win, "window.dmAPI") && strings.Contains(win, "cdn-website.com"):
-			platform = "duda"
-			signals = append(signals, "html:duda")
-		case strings.Contains(win, "substackcdn.com/bundle/static/") || strings.Contains(win, "window._preloads"):
-			platform = "substack"
-			signals = append(signals, "html:substack")
-		case strings.Contains(win, `id="__docusaurus"`):
-			platform = "docusaurus"
-			signals = append(signals, "html:docusaurus")
-		case strings.Contains(win, `class="VPContent`) || strings.Contains(win, "vitepress-theme-appearance"):
-			platform = "vitepress"
-			signals = append(signals, "html:vitepress")
-		case strings.Contains(win, "data-md-component="):
-			platform = "mkdocs-material"
-			signals = append(signals, "html:mkdocs-material")
-		case strings.Contains(win, "window.$docsify"):
-			platform = "docsify"
-			signals = append(signals, "html:docsify")
-		case strings.Contains(win, "swagger-ui-bundle.js") && strings.Contains(win, `id="swagger-ui"`):
-			platform = "swagger-ui"
-			signals = append(signals, "html:swagger-ui")
-		case strings.Contains(win, "sb-manager/") && strings.Contains(win, "STORYBOOK_"):
-			platform = "storybook"
-			signals = append(signals, "html:storybook")
-		}
-	}
-
-	if framework == "" {
-		switch {
-		case strings.Contains(win, "data-next-head="):
-			framework = "nextjs-pages"
-			signals = append(signals, "html:data-next-head")
-		case strings.Contains(win, "/_next/static/immutable/") || strings.Contains(win, `data-precedence="next"`) || strings.Contains(win, "self.__next_f.push("):
-			framework = "nextjs-app"
-			signals = append(signals, "html:nextjs-app")
-		case strings.Contains(win, `id="__NEXT_DATA__"`) || strings.Contains(win, "/_next/static/"):
-			framework = "nextjs"
-			signals = append(signals, "html:nextjs")
-		case strings.Contains(win, "/_nuxt/") || strings.Contains(win, `id="__NUXT_DATA__"`):
-			framework = "nuxt"
-			signals = append(signals, "html:nuxt")
-		case strings.Contains(win, "/_app/immutable/") || strings.Contains(win, "data-sveltekit-"):
-			framework = "sveltekit"
-			signals = append(signals, "html:sveltekit")
-		case strings.Contains(win, "/_astro/") || strings.Contains(win, "data-astro-cid-"):
-			framework = "astro"
-			signals = append(signals, "html:astro")
-		case strings.Contains(win, "q:container="):
-			framework = "qwik"
-			signals = append(signals, "html:qwik")
-		case strings.Contains(win, "data-hk=") && strings.Contains(win, "_$HY"):
-			framework = "solid"
-			signals = append(signals, "html:solid")
-		case strings.Contains(win, `data-page="{&quot;component&quot;`) || strings.Contains(win, `data-page='{"component"`):
-			framework = "inertia"
-			signals = append(signals, "html:inertia-data-page")
-		case strings.Contains(win, "livewireautofill") || strings.Contains(win, "wire:snapshot="):
-			framework = "livewire"
-			signals = append(signals, "html:livewire")
-		case strings.Contains(win, `id="blazor-error-ui"`) || strings.Contains(win, "_framework/blazor."):
-			framework = "blazor"
-			signals = append(signals, "html:blazor")
-		case strings.Contains(win, `ng-version="`) || strings.Contains(win, `id="ng-state"`):
-			framework = "angular"
-			signals = append(signals, "html:angular")
-		case strings.Contains(win, "ng-app="):
-			framework = "angularjs"
-			signals = append(signals, "html:angularjs")
-		case strings.Contains(win, `/config/environment"`):
-			framework = "ember"
-			signals = append(signals, "html:ember")
-		case strings.Contains(win, `id="___gatsby"`):
-			framework = "gatsby"
-			signals = append(signals, "html:gatsby")
-		case strings.Contains(win, "/assets/manifest-") && strings.Contains(win, "entry.client-"):
-			framework = "react-router-v7"
-			signals = append(signals, "html:react-router-v7")
-		case strings.Contains(win, "window.__remixContext"):
-			framework = "remix"
-			signals = append(signals, "html:remix")
-		case strings.Contains(win, "hx-get=") || strings.Contains(win, "hx-post=") || strings.Contains(win, "hx-boost="):
-			framework = "htmx"
-			signals = append(signals, "html:htmx")
-		case strings.Contains(win, "x-data="):
-			framework = "alpine"
-			signals = append(signals, "html:alpine")
-		}
-	}
-
-	if strings.HasPrefix(framework, "nextjs") && platform == "" && strings.Contains(win, "--nextra-primary-hue") {
-		platform = "nextra"
-		signals = append(signals, "html:nextra")
-	}
-
-	// 6. Browser globals (only present when rendered via CDP)
-	if g := p.Globals; g != nil {
-		if platform == "" {
-			switch {
-			case g.Shopify:
-				platform = "shopify"
-				signals = append(signals, "global:Shopify")
-			case g.WP:
-				platform = "wordpress"
-				signals = append(signals, "global:wp")
-			case g.Squarespace:
-				platform = "squarespace"
-				signals = append(signals, "global:Squarespace")
-			case g.Webflow:
-				platform = "webflow"
-				signals = append(signals, "global:Webflow")
-			case g.Wix:
-				platform = "wix"
-				signals = append(signals, "global:wix")
-			}
-		}
-		if framework == "" {
-			switch {
-			case g.Next:
-				framework = "nextjs"
-				signals = append(signals, "global:__NEXT_DATA__")
-			case g.Nuxt:
-				framework = "nuxt"
-				signals = append(signals, "global:__NUXT__")
-			case g.Remix:
-				framework = "remix"
-				signals = append(signals, "global:__remixContext")
-			case g.ReactRouter:
-				framework = "react-router"
-				signals = append(signals, "global:__reactRouterContext")
-			case g.Angular:
-				framework = "angular"
-				signals = append(signals, "global:ng")
-			}
-		}
-	}
-
-	return DetectedSiteStack{
-		Source:       "html",
-		Platform:     platform,
-		Framework:    framework,
-		Generators:   generators,
-		Signals:      signals,
-		ContentFlags: contentFlags,
 	}
 }

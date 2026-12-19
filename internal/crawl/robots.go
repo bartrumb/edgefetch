@@ -1,0 +1,384 @@
+package crawl
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+)
+
+const robotsDowngradeReason = "robots_unreachable: robots.txt is only served over http (HTTPS-to-HTTP redirect downgrade is not permitted)"
+
+// sameHostHTTPSUpgrade returns next over HTTPS when an HTTPS page redirects to plain HTTP on its own host and default
+// port, else nil.
+func sameHostHTTPSUpgrade(cur, next *url.URL) *url.URL {
+	if cur.Scheme != "https" || next.Scheme != "http" || !strings.EqualFold(cur.Hostname(), next.Hostname()) ||
+		(next.Port() != "" && next.Port() != "80") || (cur.Port() != "" && cur.Port() != "443") {
+		return nil
+	}
+	up := *next
+	up.Scheme, up.Host = "https", cur.Host
+	return &up
+}
+
+func isSyntheticRedirectBlockBody(status int, body []byte) bool {
+	if status != http.StatusForbidden || len(body) == 0 || len(body) > 512 {
+		return false
+	}
+	trimmed := strings.ToLower(strings.TrimSpace(string(body)))
+	return strings.HasPrefix(trimmed, "forbidden redirect target:")
+}
+
+func parseRobotsCacheTTL(header http.Header) time.Duration {
+	const (
+		minTTL  = 60 * time.Second
+		maxSecs = int64(politeness.RobotsCacheTTL / time.Second)
+	)
+	for _, rawVal := range header.Values("Cache-Control") {
+		for _, dir := range strings.Split(rawVal, ",") {
+			k, v, ok := strings.Cut(dir, "=")
+			if !ok || !strings.EqualFold(strings.TrimSpace(k), "max-age") {
+				continue
+			}
+			v = strings.TrimSpace(v)
+			if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+				v = strings.TrimSpace(v[1 : len(v)-1])
+			}
+			if secs, err := strconv.ParseInt(v, 10, 64); err == nil {
+				if secs < int64(minTTL/time.Second) {
+					return minTTL
+				}
+				if secs >= maxSecs {
+					return politeness.RobotsCacheTTL
+				}
+				return time.Duration(secs) * time.Second
+			} else if errors.Is(err, strconv.ErrRange) && !strings.HasPrefix(v, "-") {
+				return politeness.RobotsCacheTTL
+			}
+		}
+	}
+	return politeness.RobotsCacheTTL
+}
+
+type robotsCheckResult struct {
+	allowed     bool
+	distressed  bool
+	dnsNotFound bool
+	ssrfBlocked bool
+	fetched     bool
+	reason      string
+}
+
+func (c *Crawler) checkRobots(ctx context.Context, hs *politeness.HostState, rawURL string) (allowed, distressed, fetched bool, reason string) {
+	r := c.checkRobotsDetailed(ctx, hs, rawURL, c.userAgent)
+	return r.allowed, r.distressed, r.fetched, r.reason
+}
+
+func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostState, rawURL, userAgent string) robotsCheckResult {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return robotsCheckResult{reason: RedactEmbeddedURLs(err.Error())}
+	}
+	now := c.Now()
+	entry := hs.CachedRobots(now)
+	fetched := false
+	if entry == nil {
+		if ctx.Err() != nil {
+			return robotsCheckResult{
+				distressed: true,
+				reason:     "robots_unreachable: caller context cancelled before /robots.txt fetch: " + RedactEmbeddedURLs(ctx.Err().Error()),
+			}
+		}
+		var pause time.Duration
+		entry, pause = c.fetchRobotsWithUA(ctx, u, userAgent)
+		hs.SetRobots(c.Now(), entry, pause)
+		fetched = true
+	}
+	if entry.DNSNotFound {
+		return robotsCheckResult{
+			dnsNotFound: true,
+			fetched:     fetched,
+			reason:      "domain does not exist (DNS NXDOMAIN)",
+		}
+	}
+	if entry.SSRFBlocked {
+		return robotsCheckResult{
+			ssrfBlocked: true,
+			fetched:     fetched,
+			reason:      "blocked by SSRF policy: non-public target address",
+		}
+	}
+	if entry.Distressed {
+		msg := entry.Reason
+		if msg == "" {
+			msg = "robots_unreachable: robots.txt unreachable (disallow assumed per RFC 9309)"
+		} else if !strings.HasPrefix(msg, "robots_unreachable: ") {
+			msg = "robots_unreachable: " + msg
+		}
+		return robotsCheckResult{
+			distressed: true,
+			fetched:    fetched,
+			reason:     RedactEmbeddedURLs(msg),
+		}
+	}
+	if !entry.Allowed(u.RequestURI()) {
+		if entry.ContentSignalBlocked() {
+			return robotsCheckResult{
+				fetched: fetched,
+				reason:  "disallowed by /robots.txt Content-Signal: ai-input=no",
+			}
+		}
+		return robotsCheckResult{
+			fetched: fetched,
+			reason:  "robots.txt disallowed " + u.Path,
+		}
+	}
+	return robotsCheckResult{allowed: true, fetched: fetched}
+}
+
+// robotsOriginURL is the canonical `scheme://host/robots.txt` key a cached robots response answers for.
+func robotsOriginURL(u *url.URL) string {
+	return (&url.URL{Scheme: strings.ToLower(u.Scheme), Host: strings.ToLower(u.Host), Path: "/robots.txt"}).String()
+}
+
+// robotsCacheHit answers an explicit `/robots.txt` request from the robots response the crawler already holds for the
+// host (fetched for its own RFC 9309 check). Only plain, unconditional GETs of exactly `/robots.txt` with no custom
+// headers, formats, or render/interact options qualify; anything else falls through to a normal (paced) fetch.
+func robotsCacheHit(r Request, cur *url.URL, entry *politeness.RobotsEntry, opts Options, elapsed time.Duration) (Result, bool) {
+	if entry == nil || entry.Distressed || entry.RawFromURL == "" || entry.RawStatus == 0 {
+		return Result{}, false
+	}
+	if cur == nil || cur.Path != "/robots.txt" || cur.RawQuery != "" || cur.User != nil || robotsOriginURL(cur) != entry.RawFromURL {
+		return Result{}, false
+	}
+	if (r.Method != "" && !strings.EqualFold(r.Method, http.MethodGet)) || r.RequestBody != "" || len(r.Headers) > 0 ||
+		r.IfNoneMatch != "" || r.IfModifiedSince != "" || len(r.Formats) > 0 || r.Interact != nil ||
+		(r.RenderMode != "" && !strings.EqualFold(r.RenderMode, "off")) {
+		return Result{}, false
+	}
+	if r.Kind != classify.KindText && !r.KindAuto {
+		return Result{}, false
+	}
+	body := []byte(entry.RawBody)
+	if (opts.MaxBytes > 0 && len(body) > opts.MaxBytes) || (r.MaxBytes > 0 && len(body) > r.MaxBytes) {
+		return Result{}, false
+	}
+	header := map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}
+	res := Result{
+		ID:            r.ID,
+		URL:           r.URL,
+		Kind:          r.Kind,
+		Status:        entry.RawStatus,
+		ContentSource: "robots-cache",
+		Bytes:         len(body),
+		DurationMs:    elapsed.Milliseconds(),
+	}
+	if entry.RawFinalURL != "" && entry.RawFinalURL != entry.RawFromURL {
+		res.FinalURL = entry.RawFinalURL
+	}
+	if entry.RawStatus >= 200 && entry.RawStatus < 300 {
+		res.ContentType = header["Content-Type"][0]
+	}
+	res.Outcome, res.Problem = classify.ClassifyAuto(r.Kind, r.KindAuto, entry.RawStatus, header, body)
+	if opts.IncludeBody && len(body) > 0 {
+		res.Body = entry.RawBody
+		res.BodyEncoding = "utf-8"
+	}
+	return res, true
+}
+
+// fetchRobotsWithUA reads a site's robots.txt. A file that does not arrive blocks nothing: the page is read, and its own
+// request says what is wrong if the whole site is down. A server that answers 429 or 5xx, and a redirect into a private
+// network, still refuse the page.
+func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAgent string) (*politeness.RobotsEntry, time.Duration) {
+	if strings.TrimSpace(userAgent) == "" {
+		userAgent = c.userAgent
+	}
+	if ctx.Err() != nil {
+		return &politeness.RobotsEntry{
+			Distressed: true,
+			Reason:     "robots_unreachable: caller context cancelled: " + RedactEmbeddedURLs(ctx.Err().Error()),
+			ExpiresAt:  c.Now().Add(politeness.RobotsDistressTTL),
+		}, 0
+	}
+	robTimeout := politeness.RobotsTimeout
+	if robTimeout <= 0 || robTimeout > politeness.MaxRobotsFetchTimeout {
+		robTimeout = politeness.MaxRobotsFetchTimeout
+	}
+	robotsCtx, cancelAll := context.WithTimeout(context.WithoutCancel(ctx), robTimeout)
+	defer cancelAll()
+	curURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
+	visited := map[string]bool{curURL.String(): true}
+
+	for hop := 0; hop <= MaxRedirects; hop++ {
+		if c.allow != nil {
+			if err := c.allow(curURL); err != nil {
+				return &politeness.RobotsEntry{
+					Distressed: true,
+					Reason:     "robots_unreachable: robots.txt disallowed redirect target: " + RedactEmbeddedURLs(err.Error()),
+					ExpiresAt:  c.Now().Add(politeness.RobotsDistressTTL),
+				}, politeness.DefaultThrottlePause
+			}
+		}
+
+		var resp *http.Response
+		var err error
+		for robAttempt := 0; robAttempt < 2; robAttempt++ {
+			req, reqErr := http.NewRequestWithContext(robotsCtx, http.MethodGet, curURL.String(), nil)
+			if reqErr != nil {
+				return &politeness.RobotsEntry{
+					Distressed: true,
+					Reason:     "robots_unreachable: robots.txt request invalid: " + RedactEmbeddedURLs(reqErr.Error()),
+					ExpiresAt:  c.Now().Add(politeness.RobotsDistressTTL),
+				}, politeness.DefaultThrottlePause
+			}
+			req.Header.Set("User-Agent", userAgent)
+			req.Header.Set("Accept", "text/plain,*/*;q=0.8")
+			if c.botSigner != nil {
+				_ = c.botSigner.SignRequest(req, c.Now())
+			}
+
+			resp, err = c.client.Do(req)
+			if err == nil {
+				break
+			}
+			isTimeout := errors.Is(err, context.DeadlineExceeded) || strings.Contains(strings.ToLower(err.Error()), "timeout")
+			if robotsCtx.Err() != nil || isTimeout || isPermanentFetchError(err) {
+				break
+			}
+		}
+		if err != nil {
+			if hop == 0 && isDNSNotFoundError(err) {
+				return &politeness.RobotsEntry{
+					Distressed:  true,
+					DNSNotFound: true,
+					Reason:      "domain does not exist (DNS NXDOMAIN)",
+					ExpiresAt:   c.Now().Add(politeness.RobotsDistressTTL),
+				}, 0
+			}
+			if isSSRFBlockError(err) {
+				return &politeness.RobotsEntry{
+					Distressed:  true,
+					SSRFBlocked: true,
+					Reason:      "blocked by SSRF policy: non-public target address",
+					ExpiresAt:   c.Now().Add(politeness.RobotsDistressTTL),
+				}, 0
+			}
+			return &politeness.RobotsEntry{ExpiresAt: c.Now().Add(politeness.RobotsDistressTTL)}, 0
+		}
+
+		now := c.Now()
+		if isRedirectStatus(resp.StatusCode) {
+			loc := strings.TrimSpace(resp.Header.Get("Location"))
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			_ = resp.Body.Close()
+			locURL, parseErr := url.Parse(loc)
+			if loc == "" || parseErr != nil { // leads nowhere, so there are no rules
+				return &politeness.RobotsEntry{ExpiresAt: now.Add(politeness.RobotsDistressTTL)}, 0
+			}
+			nextURL := curURL.ResolveReference(locURL)
+			if upgraded := sameHostHTTPSUpgrade(curURL, nextURL); upgraded != nil {
+				// The file is asked for over HTTPS instead; nothing is ever sent in clear text. A site that answers the
+				// upgraded address with the same redirect has no HTTPS copy, and that is not the same as having no rules.
+				if visited[upgraded.String()] {
+					return &politeness.RobotsEntry{
+						Distressed: true,
+						Reason:     robotsDowngradeReason,
+						ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+					}, politeness.DefaultThrottlePause
+				}
+				nextURL = upgraded
+			}
+			visited[nextURL.String()] = true
+			if c.allow != nil {
+				if err := c.allow(nextURL); err != nil {
+					reason := "robots_unreachable: robots.txt disallowed redirect target: " + RedactEmbeddedURLs(err.Error())
+					if isSchemeDowngradeRedirect(curURL.String(), 1, nextURL, c.allow) {
+						reason = robotsDowngradeReason
+					}
+					return &politeness.RobotsEntry{
+						Distressed: true,
+						Reason:     reason,
+						ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+					}, politeness.DefaultThrottlePause
+				}
+			}
+			if hop == MaxRedirects {
+				// RFC 9309 §2.3.1.2: > 5 consecutive valid redirects -> treat /robots.txt as unavailable (allow all).
+				return &politeness.RobotsEntry{ExpiresAt: now.Add(politeness.RobotsCacheTTL)}, 0
+			}
+			curURL = nextURL
+			continue
+		}
+
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			pause := politeness.ParseRetryAfter(resp.Header.Get("Retry-After"), now)
+			if pause < politeness.DefaultThrottlePause {
+				pause = politeness.DefaultThrottlePause
+			}
+			_ = resp.Body.Close()
+			return &politeness.RobotsEntry{
+				Distressed: true,
+				Reason:     fmt.Sprintf("robots_unreachable: /robots.txt returned HTTP %d (disallow assumed per RFC 9309)", resp.StatusCode),
+				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+			}, pause
+		}
+		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+			ttl := parseRobotsCacheTTL(resp.Header)
+			_ = resp.Body.Close()
+			return &politeness.RobotsEntry{
+				ExpiresAt:   now.Add(ttl),
+				RawFromURL:  robotsOriginURL(target),
+				RawFinalURL: curURL.String(),
+				RawStatus:   resp.StatusCode,
+			}, 0
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			_ = resp.Body.Close()
+			return &politeness.RobotsEntry{
+				Distressed: true,
+				Reason:     fmt.Sprintf("robots_unreachable: /robots.txt returned unexpected HTTP %d", resp.StatusCode),
+				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+			}, politeness.DefaultThrottlePause
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
+		_ = resp.Body.Close()
+		if len(raw) > politeness.RobotsMaxBytes || readErr != nil {
+			// The last line may be cut, so only whole lines count.
+			raw = raw[:min(len(raw), politeness.RobotsMaxBytes)]
+			if nl := strings.LastIndexAny(string(raw), "\r\n\u0085\u2028\u2029"); nl >= 0 {
+				raw = raw[:nl]
+			} else {
+				raw = nil
+			}
+		}
+
+		ttl := parseRobotsCacheTTL(resp.Header)
+		uaProduct := strings.ToLower(userAgent)
+		if slash := strings.IndexByte(uaProduct, '/'); slash > 0 {
+			uaProduct = uaProduct[:slash]
+		}
+		if readErr != nil {
+			return politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(politeness.RobotsDistressTTL)), 0
+		}
+		entry := politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(ttl))
+		if len(raw) <= politeness.RobotsRawCacheMaxBytes && utf8.Valid(raw) {
+			entry.RawFromURL = robotsOriginURL(target)
+			entry.RawFinalURL = curURL.String()
+			entry.RawStatus = resp.StatusCode
+			entry.RawBody = string(raw)
+		}
+		return entry, 0
+	}
+
+	return &politeness.RobotsEntry{ExpiresAt: c.Now().Add(politeness.RobotsCacheTTL)}, 0
+}

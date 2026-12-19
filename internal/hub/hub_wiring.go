@@ -8,14 +8,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"time"
-
-	"github.com/coder/websocket"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -23,7 +19,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
-	"github.com/bartrumb/edgefetch/v2/internal/websearch"
+	"github.com/coder/websocket"
 )
 
 func resolveOrInitHubID(store *hubstore.Store) string {
@@ -44,25 +40,55 @@ func resolveOrInitHubID(store *hubstore.Store) string {
 	return id
 }
 
-func (s *Server) initSubsystems() {
-	getenv := s.cfg.Getenv
-	if getenv == nil {
-		getenv = os.Getenv
-	}
-	dataDir := strings.TrimSpace(s.cfg.DataDir)
-	if dataDir == "" && s.cfg.Getenv != nil {
-		dataDir = strings.TrimSpace(s.cfg.Getenv("EDGEFETCH_DATA_DIR"))
-	}
+// hubWiring holds what the parts of a hub share while they are set up.
+type hubWiring struct {
+	s *Server
+	// getenv is the process environment unless the server's configuration brings its own.
+	getenv       func(string) string
+	dataDir      string
+	client       *http.Client
+	publicOrigin string
+	// sessionSecret and vaultKey are empty when the operator sets none.
+	sessionSecret, vaultKey string
+}
 
-	opClient := s.cfg.OperatorClient
-	if opClient == nil {
-		opClient = &http.Client{
+func (s *Server) initSubsystems() {
+	w := s.newWiring()
+	w.openStores()
+	s.configuredOrigin = w.publicOrigin
+	w.startTrackerList()
+	bypassHosts := w.loadRobotsBypass()
+	w.startAuth()
+	s.routes = NewRouteHandler(w.routeDeps(bypassHosts))
+}
+
+func (s *Server) newWiring() *hubWiring {
+	w := &hubWiring{s: s, getenv: s.cfg.Getenv, dataDir: strings.TrimSpace(s.cfg.DataDir), client: s.cfg.OperatorClient}
+	if w.getenv == nil {
+		w.getenv = os.Getenv
+	}
+	if w.dataDir == "" && s.cfg.Getenv != nil {
+		w.dataDir = strings.TrimSpace(s.cfg.Getenv("EDGEFETCH_DATA_DIR"))
+	}
+	if w.client == nil {
+		w.client = &http.Client{
 			Timeout:       30 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}
+	w.publicOrigin = strings.TrimSpace(s.cfg.PublicOrigin)
+	if w.publicOrigin == "" {
+		w.publicOrigin = hubauth.ResolveConfiguredPublicOrigin(w.getenv)
+	}
+	w.sessionSecret = firstNonEmpty(s.cfg.SessionSecret, w.getenv("SESSION_SECRET"), w.getenv("EDGEFETCH_SESSION_SECRET"))
+	w.vaultKey = firstNonEmpty(s.cfg.VaultMasterKey, w.getenv("VAULT_MASTER_KEY"), w.getenv("EDGEFETCH_VAULT_MASTER_KEY"))
+	return w
+}
 
-	store, err := hubstore.NewStore(dataDir, s.maxBlobCap)
+// openStores opens the hub's files, or keeps everything in memory if the data folder cannot be used.
+func (w *hubWiring) openStores() {
+	s := w.s
+	store, err := hubstore.NewStore(w.dataDir, s.maxBlobCap)
 	if err != nil {
 		store, _ = hubstore.NewStore("", s.maxBlobCap)
 	}
@@ -70,24 +96,21 @@ func (s *Server) initSubsystems() {
 	s.hubID = resolveOrInitHubID(store)
 
 	if !s.cfg.NoLocalCollections {
-		colIdx, err := hubstore.NewCollectionIndex(dataDir)
+		colIdx, err := hubstore.NewCollectionIndex(w.dataDir)
 		if err != nil {
 			colIdx, _ = hubstore.NewCollectionIndex("")
 		}
 		s.colIndex = colIdx
 	}
+}
 
-	pubOrig := strings.TrimSpace(s.cfg.PublicOrigin)
-	if pubOrig == "" {
-		pubOrig = hubauth.ResolveConfiguredPublicOrigin(getenv)
-	}
-	s.configuredOrigin = pubOrig
-
+func (w *hubWiring) startTrackerList() {
+	s := w.s
 	tm, tmErr := hubstore.NewTrackerManager(hubstore.TrackerConfig{
-		Store:        store,
-		Client:       opClient,
-		PublicOrigin: pubOrig,
-		Getenv:       getenv,
+		Store:        s.store,
+		Client:       w.client,
+		PublicOrigin: w.publicOrigin,
+		Getenv:       w.getenv,
 		OnUpdate:     s.broadcastTrackerList,
 	})
 	if tmErr == nil && tm != nil {
@@ -96,32 +119,14 @@ func (s *Server) initSubsystems() {
 		s.bgCancel = cancel
 		tm.StartBackground(bgCtx)
 	}
+}
 
-	mcpTok := strings.TrimSpace(s.cfg.McpToken)
-	if mcpTok == "" && s.cfg.Getenv != nil {
-		mcpTok = strings.TrimSpace(getenv("MCP_TOKEN"))
-	}
-	sessSec := firstNonEmpty(s.cfg.SessionSecret, getenv("SESSION_SECRET"), getenv("EDGEFETCH_SESSION_SECRET"))
-	vaultKey := firstNonEmpty(s.cfg.VaultMasterKey, getenv("VAULT_MASTER_KEY"), getenv("EDGEFETCH_VAULT_MASTER_KEY"))
-	redirAllow := s.cfg.RedirectAllowlist
-	if len(redirAllow) == 0 {
-		redirAllow = hubauth.ParseRedirectAllowlist(getenv("OAUTH_REDIRECT_ALLOWLIST"))
-	}
-	ghCfg := s.cfg.GitHub
-	if ghCfg.ClientID == "" {
-		ghCfg = hubauth.GitHubConfig{
-			ClientID:     strings.TrimSpace(getenv("GITHUB_CLIENT_ID")),
-			ClientSecret: strings.TrimSpace(getenv("GITHUB_CLIENT_SECRET")),
-			OwnerID:      strings.TrimSpace(getenv("GITHUB_OWNER_ID")),
-			OwnerLogin:   strings.TrimSpace(getenv("GITHUB_OWNER_LOGIN")),
-			SignupMode:   strings.TrimSpace(getenv("SIGNUP_MODE")),
-			AllowedUsers: strings.TrimSpace(getenv("GITHUB_ALLOWED_USERS")),
-		}
-	}
-
+// loadRobotsBypass combines the hosts from the configuration with those that the admin saved, and returns them.
+func (w *hubWiring) loadRobotsBypass() []string {
+	s := w.s
 	rawStartupBypass := s.cfg.RobotsBypassHosts
 	if len(rawStartupBypass) == 0 {
-		rawStartupBypass = splitCSV(firstNonEmpty(getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), getenv("ROBOTS_BYPASS_HOSTS"), getenv("CRAWLER_ROBOTS_BYPASS_HOSTS")))
+		rawStartupBypass = splitCSV(firstNonEmpty(w.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), w.getenv("ROBOTS_BYPASS_HOSTS"), w.getenv("CRAWLER_ROBOTS_BYPASS_HOSTS")))
 	}
 	var storedBypassRec mcpfed.StoredRobotsBypassRecord
 	if s.store != nil {
@@ -136,55 +141,54 @@ func (s *Server) initSubsystems() {
 	if s.cfg.FallbackCrawler != nil {
 		s.cfg.FallbackCrawler.SetRobotsBypassHosts(initialBypassView.EffectiveHosts)
 	}
+	return initialBypassView.EffectiveHosts
+}
 
+func (w *hubWiring) gitHubConfig() hubauth.GitHubConfig {
+	if w.s.cfg.GitHub.ClientID != "" {
+		return w.s.cfg.GitHub
+	}
+	return hubauth.GitHubConfig{
+		ClientID:     strings.TrimSpace(w.getenv("GITHUB_CLIENT_ID")),
+		ClientSecret: strings.TrimSpace(w.getenv("GITHUB_CLIENT_SECRET")),
+		OwnerID:      strings.TrimSpace(w.getenv("GITHUB_OWNER_ID")),
+		OwnerLogin:   strings.TrimSpace(w.getenv("GITHUB_OWNER_LOGIN")),
+		SignupMode:   strings.TrimSpace(w.getenv("SIGNUP_MODE")),
+		AllowedUsers: strings.TrimSpace(w.getenv("GITHUB_ALLOWED_USERS")),
+	}
+}
+
+func (w *hubWiring) startAuth() {
+	s := w.s
+	mcpTok := strings.TrimSpace(s.cfg.McpToken)
+	if mcpTok == "" && s.cfg.Getenv != nil {
+		mcpTok = strings.TrimSpace(w.getenv("MCP_TOKEN"))
+	}
+	redirAllow := s.cfg.RedirectAllowlist
+	if len(redirAllow) == 0 {
+		redirAllow = hubauth.ParseRedirectAllowlist(w.getenv("OAUTH_REDIRECT_ALLOWLIST"))
+	}
+	disabled := strings.TrimSpace(w.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK"))
 	authMgr, aErr := hubauth.NewManager(hubauth.Config{
-		DataDir:             dataDir,
+		DataDir:             w.dataDir,
 		ServiceName:         "EdgeFetch Hub",
 		McpSlug:             "edgefetch",
 		HubVersion:          agent.Version,
 		CallerToken:         s.cfg.CallerToken,
 		McpToken:            mcpTok,
-		SessionSecret:       sessSec,
-		VaultMasterKey:      vaultKey,
-		PublicOrigin:        pubOrig,
+		SessionSecret:       w.sessionSecret,
+		VaultMasterKey:      w.vaultKey,
+		PublicOrigin:        w.publicOrigin,
 		AllowedLoopbackPort: s.cfg.AllowedLoopbackPort,
 		TrustProxy:          s.cfg.TrustProxy,
 		TrustFly:            s.cfg.TrustFly,
-		DisableUpdateCheck:  s.cfg.DisableUpdateCheck || strings.EqualFold(strings.TrimSpace(getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")), "1") || strings.EqualFold(strings.TrimSpace(getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")), "true"),
+		DisableUpdateCheck:  s.cfg.DisableUpdateCheck || disabled == "1" || strings.EqualFold(disabled, "true"),
 		RedirectAllowlist:   redirAllow,
-		GitHub:              ghCfg,
-		Getenv:              getenv,
-		HTTPClient:          opClient,
+		GitHub:              w.gitHubConfig(),
+		Getenv:              w.getenv,
+		HTTPClient:          w.client,
 		OtelExporter:        s.cfg.OtelExporter,
-		Callbacks: hubauth.Callbacks{
-			GetAdminState:     s.buildAdminState,
-			ExecuteAdminFetch: s.executeAdminFetch,
-			ClearAffinities:   s.clearAffinities,
-			ClearEvents: func(context.Context) error {
-				if s.store != nil {
-					s.store.ClearEvents()
-				}
-				return nil
-			},
-			RefreshTrackerList: func(ctx context.Context) (bool, any, error) {
-				if s.trackerMgr == nil {
-					return false, nil, nil
-				}
-				updated, err := s.trackerMgr.RefreshNow(ctx)
-				return updated, s.trackerMgr.Status(), err
-			},
-			OnTelemetryToggle: func(enabled bool) {
-				if s.cfg.OtelExporter != nil {
-					s.cfg.OtelExporter.SetRuntimeDevTelemetry(enabled)
-				}
-			},
-			GetRobotsBypass: func(context.Context) (mcpfed.RobotsBypassView, error) {
-				return s.currentRobotsBypassView(), nil
-			},
-			SetRobotsBypass: func(_ context.Context, rawHosts []string, actor string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error) {
-				return s.updateAdminRobotsBypassHosts(rawHosts, actor)
-			},
-		},
+		Callbacks:           s.adminCallbacks(),
 	})
 	if aErr != nil {
 		// Without the manager nobody can be authenticated, so ServeHTTP refuses every request that needs it.
@@ -193,228 +197,39 @@ func (s *Server) initSubsystems() {
 	} else {
 		s.authMgr = authMgr
 	}
+}
 
-	deps := NewServerRouteDeps(s)
-	deps.OperatorClient = opClient
-	deps.Getenv = getenv
-	deps.RobotsBypassHosts = initialBypassView.EffectiveHosts
-	deps.GetRobotsBypassHosts = s.effectiveRobotsBypassHosts
-	deps.SessionSecret = firstNonEmpty(sessSec, s.cfg.CallerToken)
-	deps.PublicOrigin = pubOrig
-	deps.VaultMasterKey = vaultKey
-	deps.Capabilities = s.capabilitiesPayload
-	deps.CatalogStore = newCatalogStore()
-
-	if s.store != nil {
-		deps.Salaries = hubstore.NewSalaryLog(s.store.DataDir())
-		deps.LookupScrapeCache = func(_ context.Context, rawURL, ownerID string, maxAgeMs int64, ifNoneMatch string) (ScrapeCacheLookup, error) {
-			key := ownerID + "|" + rawURL
-			payload, etag, notMod, hit := s.store.GetScrapeCache(key, maxAgeMs, ifNoneMatch)
-			return ScrapeCacheLookup{Hit: hit, NotModified: notMod, ETag: etag, Payload: payload}, nil
-		}
-		deps.StoreScrapeCache = func(_ context.Context, entry ScrapeCacheEntry) error {
-			owner := firstNonEmpty(entry.OwnerID, "owner")
-			etag := s.store.PutScrapeCache(owner+"|"+entry.URL, entry.Payload)
-			if entry.Payload != nil {
-				entry.Payload["_etag"] = etag
+// adminCallbacks is what the admin page can do to the running hub.
+func (s *Server) adminCallbacks() hubauth.Callbacks {
+	return hubauth.Callbacks{
+		GetAdminState:     s.buildAdminState,
+		ExecuteAdminFetch: s.executeAdminFetch,
+		ClearAffinities:   s.clearAffinities,
+		ClearEvents: func(context.Context) error {
+			if s.store != nil {
+				s.store.ClearEvents()
 			}
 			return nil
-		}
-		deps.PersistMarkdownArtifact = func(_ context.Context, md, ownerID, visibility string) (string, error) {
-			isPriv := visibility == "private" || (ownerID != "" && ownerID != "owner")
-			id, _, _, err := s.store.PersistMarkdownArtifact(firstNonEmpty(ownerID, "owner"), "", "", md, isPriv)
-			return id, err
-		}
-		deps.OpenArtifactSet = func(_ context.Context, req ArtifactSliceRequest, sha string) (*hubstore.ArtifactSet, bool) {
-			return s.store.OpenSet(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.Visibility == "private", sha)
-		}
-		deps.ReadArtifactPage = func(_ context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error) {
-			pg, st, code := s.store.ReadArtifactPage(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID, req.Offset, req.Limit)
-			if st != http.StatusOK || pg == nil {
-				return nil, st, code, nil
+		},
+		RefreshTrackerList: func(ctx context.Context) (bool, any, error) {
+			if s.trackerMgr == nil {
+				return false, nil, nil
 			}
-			content, _ := pg["content"].(string)
-			totalChars, _ := pg["totalChars"].(int)
-			hasMore, _ := pg["hasMore"].(bool)
-			offVal, _ := pg["offset"].(int)
-			var nextPtr *int
-			if hasMore {
-				if nxt, ok := pg["nextOffset"].(int); ok {
-					n := nxt
-					nextPtr = &n
-				}
+			updated, err := s.trackerMgr.RefreshNow(ctx)
+			return updated, s.trackerMgr.Status(), err
+		},
+		OnTelemetryToggle: func(enabled bool) {
+			if s.cfg.OtelExporter != nil {
+				s.cfg.OtelExporter.SetRuntimeDevTelemetry(enabled)
 			}
-			return &ArtifactSlicePage{
-				ArtifactID:    req.ArtifactID,
-				Content:       content,
-				Format:        firstNonEmpty(req.Format, "markdown"),
-				TotalChars:    totalChars,
-				ReturnedChars: len(content),
-				Offset:        offVal,
-				Truncated:     hasMore,
-				NextOffset:    nextPtr,
-			}, http.StatusOK, "", nil
-		}
-		deps.OpenArtifactText = func(_ context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string) {
-			art, st, code := s.store.OpenArtifactText(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID)
-			if art == nil {
-				return nil, st, code
-			}
-			return &ArtifactDocument{Text: art.Text, Slice: art.Slice}, st, ""
-		}
-		deps.RecordHostTelemetry = func(_ context.Context, ev HostTelemetryEvent) {
-			s.store.RecordHostTelemetry(ev.Host, ev.Outcome, ev.Status, "", "", ev.AdapterID, ev.DurationMs)
-		}
-		deps.ListHosts = func(_ context.Context, limit int) ([]map[string]any, error) {
-			return s.store.ListHosts(limit), nil
-		}
-		deps.ListHostGaps = func(_ context.Context, limit int) ([]map[string]any, error) {
-			return s.store.ListHostGaps(limit), nil
-		}
-		deps.PutAsyncJob = func(_ context.Context, rec AsyncJobRecord) error {
-			b, _ := json.Marshal(rec)
-			var m map[string]any
-			_ = json.Unmarshal(b, &m)
-			s.store.PutJob(rec.Kind, rec.ID, firstNonEmpty(rec.OwnerID, "owner"), m)
-			return nil
-		}
-		deps.GetAsyncJob = func(_ context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool) {
-			isOwner := ownerID == "" || ownerID == "owner"
-			m, ok := s.store.GetJob(kind, id, firstNonEmpty(ownerID, "owner"), isOwner)
-			if !ok {
-				return nil, false
-			}
-			b, _ := json.Marshal(m)
-			var rec AsyncJobRecord
-			if json.Unmarshal(b, &rec) != nil {
-				return nil, false
-			}
-			return &rec, true
-		}
-		deps.CancelAsyncJob = func(_ context.Context, kind, id, ownerID string) bool {
-			isOwner := ownerID == "" || ownerID == "owner"
-			_, ok := s.store.DeleteOrCancelJob(kind, id, firstNonEmpty(ownerID, "owner"), isOwner)
-			return ok
-		}
+		},
+		GetRobotsBypass: func(context.Context) (mcpfed.RobotsBypassView, error) {
+			return s.currentRobotsBypassView(), nil
+		},
+		SetRobotsBypass: func(_ context.Context, rawHosts []string, actor string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error) {
+			return s.updateAdminRobotsBypassHosts(rawHosts, actor)
+		},
 	}
-
-	if s.colIndex != nil {
-		deps.IngestCollectionPage = func(_ context.Context, doc CollectionDocInput) (int, error) {
-			isOwner := doc.OwnerID == "" || doc.OwnerID == "owner"
-			stKey, disp := hubstore.ResolveCollectionKey(doc.OwnerID, isOwner, doc.CollectionID)
-			n, _ := s.colIndex.ReplacePageChunks(stKey, disp, doc.URL, doc.Title, doc.Markdown)
-			return n, nil
-		}
-		deps.SearchCollection = func(_ context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error) {
-			isOwner := ownerID == "" || ownerID == "owner"
-			stKey, disp := hubstore.ResolveCollectionKey(ownerID, isOwner, collectionID)
-			hits := s.colIndex.Search(stKey, query, limit, "")
-			out := make([]CollectionSearchHit, 0, len(hits))
-			for _, h := range hits {
-				out = append(out, CollectionSearchHit{
-					CollectionID: disp,
-					URL:          h.URL,
-					Title:        h.Title,
-					Snippet:      h.Snippet,
-					Score:        h.Score,
-				})
-			}
-			return out, nil
-		}
-	}
-	// Web search works with or without a local collection index (a node answering forwarded requests has none).
-	deps.ExecuteWebSearch = func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
-		isOwner := req.OwnerID == "" || req.OwnerID == "owner"
-		stKey, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, firstNonEmpty(req.Collection, "default"))
-		params := hubstore.SearchParams{
-			Query:      req.Query,
-			Limit:      req.Limit,
-			Sources:    req.Sources,
-			Collection: req.Collection,
-		}
-		if req.Payload != nil {
-			body := maps.Clone(req.Payload)
-			body["query"] = req.Query
-			body["maxResults"] = req.Limit
-			if b, mErr := json.Marshal(body); mErr == nil {
-				params.Payload = b
-			}
-		}
-		disableBrave := strings.ToLower(strings.TrimSpace(getenv("SEARCH_DISABLE_BRAVE")))
-		rawRes, err := hubstore.ExecuteWebSearch(ctx, hubstore.SearchConfig{
-			SearxngURL:           getenv("SEARXNG_URL"),
-			SerperAPIKey:         getenv("SERPER_API_KEY"),
-			BraveAPIKey:          getenv("BRAVE_API_KEY"),
-			TavilyAPIKey:         getenv("TAVILY_API_KEY"),
-			CeramicAPIKey:        getenv("CERAMIC_API_KEY"),
-			CloudflareAccountID:  getenv("CLOUDFLARE_ACCOUNT_ID"),
-			CloudflareAPIToken:   getenv("CLOUDFLARE_WEBSEARCH_API_TOKEN"),
-			CloudflareEngine:     getenv("CLOUDFLARE_WEBSEARCH_PROVIDER"),
-			CloudflareGatewayID:  getenv("CLOUDFLARE_AI_GATEWAY_ID"),
-			CloudflareBYOKAlias:  getenv("CLOUDFLARE_WEBSEARCH_BYOK_ALIAS"),
-			CollectionIndex:      s.colIndex,
-			CollectionStorageKey: stKey,
-			OperatorClient:       opClient,
-			OtelExporter:         s.cfg.OtelExporter,
-			DefaultMode:          "rrf",
-			EnvDefaultMode:       getenv("SEARCH_DEFAULT_MODE"),
-			BraveDisabled:        disableBrave == "1" || disableBrave == "true",
-			OpenRouterAPIKey:     getenv("OPENROUTER_API_KEY"),
-			RerankModel:          getenv("SEARCH_RERANK_MODEL"),
-			MonthCapUSD:          searchMonthCaps(getenv),
-		}, params)
-		if err != nil {
-			return nil, err
-		}
-		var hits []WebSearchHit
-		if b, mErr := json.Marshal(rawRes["results"]); mErr == nil {
-			_ = json.Unmarshal(b, &hits)
-		}
-		prov := "collections"
-		if pu, ok := rawRes["providersUsed"].([]string); ok && len(pu) > 0 {
-			prov = strings.Join(pu, ",")
-		}
-		failed, _ := rawRes["providerErrors"].([]map[string]string)
-		return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits, FailedProviders: len(failed)}, nil
-	}
-
-	if s.authMgr != nil {
-		deps.SaveConnectedMcpTools = s.authMgr.SaveMcpServerTools
-		deps.ListConnectedMcp = func(_ context.Context, ownerID string) ([]ConnectedMcpConfig, error) {
-			srvList, err := s.authMgr.ListDecryptedMcpServers(ownerID)
-			if err != nil {
-				return nil, err
-			}
-			out := make([]ConnectedMcpConfig, 0, len(srvList))
-			for _, srv := range srvList {
-				hdrs := make(map[string]string, len(srv.Headers))
-				for k, v := range srv.Headers {
-					hdrs[k] = v
-				}
-				if srv.OAuth != nil && srv.OAuth.AccessToken != "" {
-					hdrs["Authorization"] = "Bearer " + srv.OAuth.AccessToken
-				}
-				var toolsCache []map[string]any
-				if b, mErr := json.Marshal(srv.Tools); mErr == nil {
-					_ = json.Unmarshal(b, &toolsCache)
-				}
-				out = append(out, ConnectedMcpConfig{
-					ID:             srv.ID,
-					Name:           srv.Name,
-					EndpointURL:    srv.RemoteURL,
-					Transport:      srv.Transport,
-					AuthType:       srv.AuthType,
-					Enabled:        true,
-					DomainPatterns: srv.Domains,
-					ToolsCache:     toolsCache,
-					PlainHeaders:   hdrs,
-				})
-			}
-			return out, nil
-		}
-	}
-
-	s.routes = NewRouteHandler(deps)
 }
 
 func (s *Server) capabilitiesPayload() map[string]any {
@@ -734,16 +549,4 @@ func extractAgentSubprotocolToken(r *http.Request) (token string, wantsAgentSubp
 		}
 	}
 	return token, wantsAgentSubproto
-}
-
-// searchMonthCaps reads SEARCH_BUDGET_<PROVIDER>_USD_MONTH for every known search provider.
-func searchMonthCaps(getenv func(string) string) map[string]float64 {
-	out := map[string]float64{}
-	for _, id := range websearch.IDs() {
-		raw := strings.TrimSpace(getenv("SEARCH_BUDGET_" + strings.ToUpper(id) + "_USD_MONTH"))
-		if v, err := strconv.ParseFloat(raw, 64); err == nil && v > 0 {
-			out[id] = v
-		}
-	}
-	return out
 }

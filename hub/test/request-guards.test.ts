@@ -422,7 +422,7 @@ test('private errors look the same on every route', async () => {
       remoteUrl: 'https://mcp-r3ts4.example.com/mcp',
       remoteOrigin: 'https://mcp-r3ts4.example.com',
       authType: 'oauth2',
-      authSummary: 'oauth2',
+      authSummary: { authMode: 'oauth2', headerNames: ['Authorization'], maskedBadge: 'OAuth' },
       transport: 'streamable-http',
       autoRouteScrape: false,
       toolCount: 1,

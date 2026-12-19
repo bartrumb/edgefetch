@@ -189,6 +189,8 @@ func TestRefusedCalls(t *testing.T) {
 		"cookies as an argument":         {fullScopes, nil, "company", `{"cookies":"a=b"}`, "session_cookies_not_supported"},
 		"an action without its scope":    {[]string{scopeRead}, nil, "query_mcp", `{"action":"call_tool"}`, "insufficient_scope"},
 		"a wrong list of allowed tools":  {fullScopes, nil, "query_mcp", `{"allowedMcpTools":["*"]}`, "invalid_allowed_mcp_tools"},
+		"a scrape through a server":      {[]string{scopeRead, scopeFetch}, nil, "scrape", `{"preferMcp":true}`, "insufficient_scope"},
+		"a scrape that allows any tool":  {fullScopes, nil, "scrape", `{"allowedMcpTools":["*"]}`, "invalid_allowed_mcp_tools"},
 		"no sites to open against rules": {fullScopes, nil, "extract", `{"robots":false}`, robotsRefusal},
 	} {
 		step := Open(requestFrom(c.scopes, c.headers), []byte(callOf(c.tool, c.args))).Steps[0]

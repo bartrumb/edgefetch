@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 const (
@@ -173,7 +175,7 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 			return refuse(map[string]any{
 				"error": "mcp_not_enabled_for_run", "message": "Connected MCP servers were not explicitly enabled via mcpServers for this agent run.",
 			})
-		case direct && IsValidMCPConnectorSlug(server) && IsSafeMCPIdentifier(tool) && !strings.Contains(tool, "__"):
+		case direct && mcpfed.IsValidMCPConnectorSlug(server) && mcpfed.IsSafeMCPIdentifier(tool) && !strings.Contains(tool, "__"):
 			args = map[string]any{"action": "call_tool", "server": server, "tool": tool, "arguments": args}
 		case tc.Name != "query_mcp":
 			return refuse(map[string]any{"error": "invalid_tool_identifier", "message": "Invalid or ambiguous composite MCP tool identifier."})

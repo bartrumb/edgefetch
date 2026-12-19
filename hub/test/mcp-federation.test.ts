@@ -12,8 +12,6 @@ import { loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import {
   executeFederatedMcpQuery,
 } from '../src/mcp-federation.ts';
-import { parseSseJsonRpcResponse } from '../src/mcp-remote.ts';
-import { sanitizeRemoteMcpText } from '../src/mcp-sanitize.ts';
 import {
   discoverMcps,
   isSafePublicHttpsUrl,
@@ -1111,17 +1109,6 @@ test('the agent asks a connected MCP server first and keeps the result private',
     const parsedContent = JSON.parse(unwrappedMatch[1]!) as { visibility: string };
     assert.equal(parsedContent.visibility, 'private');
     assert.equal(mcpCallJson.result.structuredContent?.visibility, 'private');
-
-    // Verify unit helpers (`parseSseJsonRpcResponse` & `sanitizeRemoteMcpText`)
-    const sseParsed = parseSseJsonRpcResponse(
-      'event: endpoint\ndata: /messages\n\nevent: message\ndata: {"jsonrpc":"2.0","id":9,"result":{"ok":true}}\n\n',
-      9,
-    );
-    assert.deepEqual(sseParsed, { jsonrpc: '2.0', id: 9, result: { ok: true } });
-
-    const bidiClean = sanitizeRemoteMcpText('Safe title \u202Ehidden-rtl\u202C text');
-    assert.equal(bidiClean.detected, false);
-    assert.equal(bidiClean.text, 'Safe title hidden-rtl text');
   } finally {
     coordinator.close();
     rmSync(tmpData, { recursive: true, force: true });

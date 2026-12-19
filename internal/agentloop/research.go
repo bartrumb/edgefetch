@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 const (
@@ -469,7 +471,7 @@ func (r *Research) autoMCPCall(slug string) (LLMToolCall, bool) {
 		return LLMToolCall{}, false
 	}
 	for _, t := range r.In.ConnectedMCPs[i].CachedTools {
-		if !IsSafeMCPIdentifier(t.Name) || t.ReadOnlyHint == nil || !*t.ReadOnlyHint || (t.DestructiveHint != nil && *t.DestructiveHint) {
+		if !mcpfed.IsSafeMCPIdentifier(t.Name) || t.ReadOnlyHint == nil || !*t.ReadOnlyHint || (t.DestructiveHint != nil && *t.DestructiveHint) {
 			continue
 		}
 		var schema struct {

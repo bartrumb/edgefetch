@@ -91,19 +91,6 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"totalIndexedAdapters": agentloop.DefaultTotalIndexedAdapters(),
 		}, true, nil
 
-	case "agent_mcp_selector_match":
-		var p struct {
-			Selector string `json:"selector"`
-			RowID    string `json:"rowId"`
-			RowSlug  string `json:"rowSlug"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{
-			"matched": agentloop.DoesMCPServerSelectorMatchRow(p.Selector, p.RowID, p.RowSlug),
-		}, true, nil
-
 	case "agent_research_step":
 		// One step of a research run: start, or the previous state with the outcome of its action.
 		var p struct {

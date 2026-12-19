@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"net"
 	"net/http"
 	"net/url"
@@ -159,6 +158,7 @@ type WebSearchResponse struct {
 
 type ConnectedMcpConfig struct {
 	ID             string            `json:"id"`
+	Slug           string            `json:"slug,omitempty"`
 	Name           string            `json:"name"`
 	EndpointURL    string            `json:"endpointUrl"`
 	Transport      string            `json:"transport"`
@@ -386,17 +386,6 @@ func (h *RouteHandler) llmEnvConfig() agentloop.LLMEnvConfig {
 		AnthropicAPIKey:             h.getenv("ANTHROPIC_API_KEY"),
 		GeminiAPIKey:                h.getenv("GEMINI_API_KEY"),
 	}
-}
-
-func rawJSONField(v any) json.RawMessage {
-	if v == nil {
-		return nil
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return nil
-	}
-	return b
 }
 
 func (h *RouteHandler) hasBrowser() bool {

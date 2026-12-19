@@ -1,8 +1,8 @@
 /** Signs in to a connected MCP server with the credentials its owner stored, and renews OAuth tokens that ran out. */
-import { isJsonDepthWithinLimit, serverRefusal } from './mcp-registry';
-import { readBoundedText, type RemoteMcpExchange, type RemoteMcpFailure } from './mcp-remote';
+import { askForTokens, type IssuedSecret, type TokenRequest } from './mcp-oauth';
+import { serverRefusal } from './mcp-registry';
+import type { RemoteMcpExchange, RemoteMcpFailure } from './mcp-remote';
 import {
-  buildMaskedAuthSummary,
   sealVaultCredentials,
   unsealVaultCredentials,
   type McpVaultStore,
@@ -12,9 +12,7 @@ import {
 import { withOptionalSpan } from './otel';
 import { callCoreWasm } from './wasm-bridge';
 
-const MAX_TOKEN_RESPONSE_BYTES = 256 * 1024;
 const TOKEN_REQUEST_TIMEOUT_MS = 15_000;
-const CONTROL_CHARS = /[\x00-\x08\x0a-\x1f\x7f]/;
 
 export interface CredentialStore {
   vaultStore: McpVaultStore;
@@ -70,81 +68,30 @@ async function unsealServerSecret(
   return { ok: true, secret: unsealed.payload };
 }
 
-async function requestToken(
-  server: StoredMcpServerRow,
-  oauth: OAuthSecret,
-  x: RemoteMcpExchange,
-): Promise<{ ok: true; token: Record<string, unknown> } | { ok: false; error: string }> {
-  const endpoint = callCoreWasm<{ ok: boolean; normalizedUrl?: string; message?: string }>('mcp_vault_oauth_validate_token_ep', {
-    tokenEndpoint: oauth.tokenEndpoint,
-    expectedIssuer: oauth.issuer ?? '',
-    confirmedAuthOrigin: oauth.confirmedAuthOrigin ?? '',
-    remoteOrigin: server.remoteOrigin,
-    selfHost: x.selfHost ?? '',
-  });
-  if (!endpoint.ok || !endpoint.normalizedUrl) {
-    return { ok: false, error: `Unsafe OAuth token_endpoint: ${endpoint.message ?? 'origin mismatch'}` };
-  }
-  const remainingMs = x.deadlineAt - Date.now();
-  if (remainingMs <= 50) return { ok: false, error: 'Downstream OAuth refresh timed out (exchange budget exhausted)' };
-
-  const form = new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: oauth.refreshToken ?? '',
-    client_id: oauth.clientId,
-  });
-  if (oauth.clientSecret) form.set('client_secret', oauth.clientSecret);
-  if (oauth.resource) form.set('resource', oauth.resource);
-
-  const { fetchFn } = x;
-  let response: Response;
-  try {
-    response = await fetchFn(endpoint.normalizedUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-      body: form.toString(),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(Math.min(TOKEN_REQUEST_TIMEOUT_MS, Math.max(250, remainingMs))),
-    });
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'OAuth token refresh network error' };
-  }
-  const body = await readBoundedText(response, MAX_TOKEN_RESPONSE_BYTES);
-  if (response.status !== 200 || !body.ok) {
-    return { ok: false, error: `Downstream OAuth refresh failed (HTTP ${response.status})` };
-  }
-  const malformed = { ok: false as const, error: 'Malformed JSON from downstream OAuth token refresh' };
-  if (!isJsonDepthWithinLimit(body.text, 32)) return malformed;
-  try {
-    const token: unknown = JSON.parse(body.text);
-    return token && typeof token === 'object' && !Array.isArray(token)
-      ? { ok: true, token: token as Record<string, unknown> }
-      : malformed;
-  } catch {
-    return malformed;
-  }
-}
-
 async function renewToken(
   server: StoredMcpServerRow,
   oauth: OAuthSecret,
   x: RemoteMcpExchange,
   store: CredentialStore,
 ): Promise<Renewal> {
-  const answer = await requestToken(server, oauth, x);
-  if (!answer.ok) return answer;
-  const usable = (v: unknown) => (typeof v === 'string' && !CONTROL_CHARS.test(v.trim()) ? v.trim() : '');
-  const accessToken = usable(answer.token.access_token);
-  if (!accessToken) return renewalFailed('Downstream OAuth refresh response missing valid access_token');
-  const refreshToken = usable(answer.token.refresh_token) || oauth.refreshToken;
-  const expiresIn = Number(answer.token.expires_in);
-  const expiresAt = Number.isFinite(expiresIn) && expiresIn > 0 ? store.now + Math.floor(expiresIn * 1_000) : oauth.expiresAt;
-  const secret: VaultSecretPayload = {
-    kind: 'oauth2',
-    pinnedOrigin: server.remoteOrigin,
-    pinnedUrl: server.remoteUrl,
-    oauth: { ...oauth, accessToken, ...(refreshToken ? { refreshToken } : {}), ...(expiresAt ? { expiresAt } : {}) },
-  };
+  const { remoteUrl, remoteOrigin } = server;
+  const { request, problem } = callCoreWasm<{ request: TokenRequest; problem: string }>('mcp_oauth_renewal', {
+    oauth,
+    remoteOrigin,
+    selfHost: x.selfHost,
+  });
+  if (problem) return renewalFailed(problem);
+  const remainingMs = x.deadlineAt - Date.now();
+  if (remainingMs <= 50) return renewalFailed('Downstream OAuth refresh timed out (exchange budget exhausted)');
+  let issued: IssuedSecret & { problem: string };
+  try {
+    const answer = await askForTokens(request, x.fetchFn, Math.min(TOKEN_REQUEST_TIMEOUT_MS, Math.max(250, remainingMs)));
+    issued = callCoreWasm('mcp_oauth_renewed', { ...answer, oauth, remoteUrl, remoteOrigin, nowMs: store.now });
+  } catch (err) {
+    return renewalFailed(err instanceof Error ? err.message : 'OAuth token refresh network error');
+  }
+  if (issued.problem) return renewalFailed(issued.problem);
+  const { secret, authSummary } = issued;
 
   const sealed = await sealVaultCredentials({
     vaultMasterKey: store.vaultMasterKey,
@@ -161,7 +108,7 @@ async function renewToken(
       ...latest,
       encryptedCredentials: sealed.ciphertext,
       secretVersion: sealed.secretVersion,
-      authSummary: buildMaskedAuthSummary(secret),
+      authSummary,
       updatedAt: store.now,
     });
   }

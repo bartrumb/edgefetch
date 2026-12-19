@@ -211,6 +211,7 @@ func (s *Server) listConnectedMcp(_ context.Context, ownerID string) ([]Connecte
 		}
 		out = append(out, ConnectedMcpConfig{
 			ID:             srv.ID,
+			Slug:           srv.Slug,
 			Name:           srv.Name,
 			EndpointURL:    srv.RemoteURL,
 			Transport:      srv.Transport,

@@ -70,6 +70,14 @@ func SanitizeCallToolRPCResponseWithExtra(
 	return 200, out
 }
 
+// AsksForSession reports whether a server refused a call because it wants a session first.
+func AsksForSession(rpc OrderedObject) bool {
+	errObj, _ := rpc.GetObject("error")
+	message, _ := errObj.GetString("message")
+	message = strings.ToLower(message)
+	return strings.Contains(message, "session") || strings.Contains(message, "not") && strings.Contains(message, "initialized")
+}
+
 // remoteTextSanitizer cleans text of one remote server and removes the caller's secrets from it.
 type remoteTextSanitizer struct {
 	baseURL      string

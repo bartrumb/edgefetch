@@ -3,7 +3,6 @@ import type { McpServerDeps } from '../../mcp-call';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../../mcp-federation';
 import { discoverMcps } from '../../mcp-registry';
 import { resolveCallerUserId } from '../../mcp-vault';
-import { getActiveCallerAuthContext } from '../../oauth';
 import type { RouteContext } from '../context';
 
 export function discoverMcpsTool(c: RouteContext): NonNullable<McpServerDeps['discoverMcps']> {
@@ -26,19 +25,6 @@ export function queryMcpTool(c: RouteContext): NonNullable<McpServerDeps['execut
   const { vaultStore, federationPolicyOpts, env, apiKeyVaultStore, safePublicFetch, url } = c;
 
   return async ({ args, principal, userId }) => {
-    const activeAuth = getActiveCallerAuthContext();
-    const action = (args as QueryMcpCallInput).action ?? 'list_connected';
-    if ((action === 'call_tool' || action === 'list_tools') && activeAuth && !activeAuth.scopes.includes('mcp:call')) {
-      return {
-        status: 403,
-        body: {
-          ok: false,
-          visibility: 'private',
-          error: 'insufficient_scope',
-          message: `OAuth scope mcp:call is required for action="${action}"`,
-        },
-      };
-    }
     const effectiveUserId = userId ?? resolveCallerUserId({ principal });
     return await executeFederatedMcpQuery({
       userId: effectiveUserId,

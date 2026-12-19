@@ -5,24 +5,17 @@
  */
 import type { ApiKeyVaultStore } from './api-key-store';
 import { fetchWithOfficialApiKey } from './keyed-fetch';
-import { unsealVaultCredentials, type CachedMcpToolSchema, type StoredMcpServerRow, type VaultSecretPayload } from './mcp-vault';
+
+import { slimRow, type QueryMcpCallOutput } from './mcp-sanitize';
+import { unsealVaultCredentials, type StoredMcpServerRow, type VaultSecretPayload } from './mcp-vault';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-export interface VirtualMcpServer {
+/** `mcpfed.VirtualRequest`: the API request that a tool call stands for. */
+export interface VirtualRequest {
   serverId: string;
-  domains: string[];
-  tools: CachedMcpToolSchema[];
-}
-
-/** The virtual server behind a connected row, or null when the row is a real MCP server. */
-export function virtualServerForRow(
-  row: Pick<StoredMcpServerRow, 'slug' | 'remoteUrl' | 'cachedTools'>,
-): VirtualMcpServer | null {
-  return callCoreWasm<{ server: VirtualMcpServer | null }>('mcp_virtual_server', {
-    slug: row.slug,
-    remoteUrl: row.remoteUrl,
-    cachedTools: row.cachedTools.length,
-  }).server;
+  method: 'GET' | 'POST' | 'PUT';
+  url: string;
+  body?: string;
 }
 
 interface RestCredential {
@@ -32,90 +25,28 @@ interface RestCredential {
   extra: Record<string, string>;
 }
 
-export interface VirtualMcpCallParams {
-  userId: string;
-  serverRow: StoredMcpServerRow;
-  server: VirtualMcpServer;
-  action: 'list_tools' | 'call_tool';
+interface VirtualMcpCall {
+  row: StoredMcpServerRow;
+  request: VirtualRequest;
   toolName: string;
-  arguments: Record<string, unknown>;
-  allowedMcpTools: ReadonlySet<string>;
-  writeConsent?: boolean;
+  access: { callerId: string; selfHost: string };
   vaultMasterKey: string | undefined;
   apiKeyVaultStore?: ApiKeyVaultStore;
-  fetchFn?: typeof fetch;
-  selfHost?: string;
+  fetchFn: typeof fetch;
   timeoutMs?: number;
 }
 
-export interface VirtualMcpCallResult {
-  status: number;
-  body: Record<string, unknown>;
-}
-
-function listVirtualTools(row: StoredMcpServerRow, server: VirtualMcpServer): VirtualMcpCallResult {
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      action: 'list_tools',
-      visibility: 'private',
-      cached: false,
-      server: row.slug,
-      domains: server.domains,
-      count: server.tools.length,
-      sanitized: true,
-      fullySanitized: true,
-      tools: server.tools,
-    },
-  };
-}
-
-/** Runs a tool of a virtual server. The caller has already checked the row: enabled, safe URL, not a refused site. */
-export async function executeVirtualMcpRestCall(params: VirtualMcpCallParams): Promise<VirtualMcpCallResult> {
-  const { serverRow: row, server, toolName } = params;
-  const refuse = (status: number, error: string, message: string): VirtualMcpCallResult => ({
-    status,
-    body: {
-      ok: false,
-      visibility: 'private',
-      server: row.slug,
-      ...(toolName ? { tool: toolName } : {}),
-      error,
-      message,
-      sanitized: true,
-      fullySanitized: true,
-    },
-  });
-
-  // A person's own account is behind the token, so a row shared by someone else is not used here.
-  if (row.userId !== params.userId) {
-    return refuse(404, 'mcp_server_not_connected', `No connected MCP server matching "${row.slug}" found for current user`);
-  }
-  if (params.action === 'list_tools') return listVirtualTools(row, server);
-
-  const plan = callCoreWasm<{
-    status?: number;
-    errorCode?: string;
-    message?: string;
-    method: 'GET' | 'POST' | 'PUT';
-    url: string;
-    body?: string;
-  }>('mcp_virtual_plan', {
-    serverId: server.serverId,
-    slug: row.slug,
-    tool: toolName,
-    arguments: params.arguments,
-    allowedTools: [...params.allowedMcpTools],
-    ...(params.writeConsent !== undefined ? { writeConsent: params.writeConsent } : {}),
-  });
-  if (plan.errorCode) return refuse(plan.status ?? 400, plan.errorCode, plan.message ?? plan.errorCode);
-
+/** Sends the request that Go planned for a tool of a virtual server. */
+export async function executeVirtualMcpRestCall(
+  params: VirtualMcpCall,
+): Promise<QueryMcpCallOutput | { status: number; error: string; message: string }> {
+  const { row, request, access } = params;
+  const userId = access.callerId;
   let secret: VaultSecretPayload | null = null;
   if (row.encryptedCredentials && row.authType !== 'none') {
     const unsealed = await unsealVaultCredentials({
       vaultMasterKey: params.vaultMasterKey,
-      userId: params.userId,
+      userId,
       remoteOrigin: row.remoteOrigin,
       remoteUrl: row.remoteUrl,
       id: row.id,
@@ -125,44 +56,44 @@ export async function executeVirtualMcpRestCall(params: VirtualMcpCallParams): P
       ciphertext: row.encryptedCredentials,
     });
     if (!unsealed.ok) {
-      return refuse(unsealed.error === 'vault_master_key_unconfigured' ? 503 : 500, unsealed.error, unsealed.message);
+      const status = unsealed.error === 'vault_master_key_unconfigured' ? 503 : 500;
+      return { status, error: unsealed.error, message: unsealed.message };
     }
     secret = unsealed.payload;
   }
   let credential = callCoreWasm<{ credential: RestCredential | null }>('mcp_virtual_credential', { secret }).credential;
   if (!credential && params.apiKeyVaultStore && params.vaultMasterKey) {
     const own = await params.apiKeyVaultStore.getApiKey({
-      userId: params.userId,
-      provider: server.serverId,
+      userId,
+      provider: request.serverId,
       vaultMasterKey: params.vaultMasterKey,
     });
     if (own.ok) credential = { apiKey: own.apiKey, header: 'Authorization', prefix: 'Bearer ', extra: {} };
   }
   if (!credential) {
-    return refuse(401, 'mcp_oauth_required', `Per-user OAuth token in Vault is required for "${server.serverId}".`);
+    const message = `Per-user OAuth token in Vault is required for "${request.serverId}".`;
+    return { status: 401, error: 'mcp_oauth_required', message };
   }
 
   const reply = await fetchWithOfficialApiKey({
-    url: plan.url,
+    url: request.url,
     apiKey: credential.apiKey,
     injection: { kind: 'header', name: credential.header, ...(credential.prefix ? { prefix: credential.prefix } : {}) },
-    method: plan.method,
-    ...(plan.body !== undefined ? { body: plan.body } : {}),
+    method: request.method,
+    ...(request.body !== undefined ? { body: request.body } : {}),
     extraHeaders: credential.extra,
     fetchFn: params.fetchFn,
-    selfHost: params.selfHost,
+    selfHost: access.selfHost,
     timeoutMs: params.timeoutMs,
   });
-  if (!reply.ok) return refuse(reply.status, reply.error, reply.message);
+  if (!reply.ok) return { status: reply.status, error: reply.error, message: reply.message };
 
-  return callCoreWasmRaw<VirtualMcpCallResult>(
+  return callCoreWasmRaw<QueryMcpCallOutput>(
     'mcp_virtual_sanitize_answer',
     {
-      serverSlug: row.slug,
-      serverName: row.name,
-      remoteOrigin: row.remoteOrigin,
-      toolName,
-      selfHost: params.selfHost ?? '',
+      row: slimRow(row),
+      access,
+      toolName: params.toolName,
       secret,
       extraSecrets: [credential.apiKey, params.vaultMasterKey?.trim() ?? ''],
     },

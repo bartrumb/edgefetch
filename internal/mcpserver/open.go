@@ -410,10 +410,15 @@ func (o *opening) check(call *Call, runnable bool) *Outcome {
 	if !runnable {
 		return &Outcome{Failed: true, Body: object{"error": call.Name + "_not_configured"}}
 	}
-	if call.Name == "query_mcp" {
-		if refusal := o.checkQuery(call, args); refusal != nil {
-			return &Outcome{Failed: true, Body: refusal}
-		}
+	var refusal object
+	switch call.Name {
+	case "query_mcp":
+		refusal = o.checkQuery(call, args)
+	case "scrape":
+		refusal = o.checkScrape(call, args)
+	}
+	if refusal != nil {
+		return &Outcome{Failed: true, Body: refusal}
 	}
 	call.OpenedSites = t.openedSites(args)
 	if call.OpenedSites != nil && len(call.OpenedSites) == 0 {
@@ -435,6 +440,18 @@ func (o *opening) checkQuery(call *Call, args object) object {
 	call.State.Action = action
 	if (action == "call_tool" || action == "list_tools") && !slices.Contains(o.Caller.Scopes, scopeMCP) {
 		return object{"ok": false, "error": "insufficient_scope", "message": `OAuth scope mcp:call is required for action="` + action + `"`}
+	}
+	if _, ok, code, message := mcpfed.ParseAllowedMCPTools(call.Args["allowedMcpTools"]); !ok {
+		return object{"ok": false, "error": code, "message": message}
+	}
+	return nil
+}
+
+// checkScrape checks a scrape that asks for the caller's connected servers.
+func (o *opening) checkScrape(call *Call, args object) object {
+	_, namesTools := args["allowedMcpTools"]
+	if (namesTools || args["preferMcp"] == true || args["useConnectedMcp"] == true) && !slices.Contains(o.Caller.Scopes, scopeMCP) {
+		return object{"ok": false, "error": "insufficient_scope", "message": "Scope mcp:call is required to route scrape through connected MCP servers."}
 	}
 	if _, ok, code, message := mcpfed.ParseAllowedMCPTools(call.Args["allowedMcpTools"]); !ok {
 		return object{"ok": false, "error": code, "message": message}

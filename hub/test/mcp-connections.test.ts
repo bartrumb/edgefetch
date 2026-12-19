@@ -9,25 +9,16 @@ import { handleAdminRoute } from '../src/admin.ts';
 import { MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import {
   executeFederatedMcpQuery,
-  matchConnectedMcpsForContext,
   tryScrapeViaConnectedMcp,
 } from '../src/mcp-federation.ts';
 import { resetMcpReadCacheForTests } from '../src/mcp-read-cache.ts';
 import { testAndListRemoteMcpTools } from '../src/mcp-remote.ts';
 import {
-  isCommunityMcpBlocked,
   resetMcpRegistryCacheForTests,
 } from '../src/mcp-registry.ts';
 import {
-  decideToolCall,
   officialVendorDirectory,
-  classifyClosedApiMcpTarget,
 } from '../src/mcp-catalog.ts';
-import {
-  executeVirtualMcpRestCall,
-  virtualServerForRow,
-} from '../src/mcp-virtual.ts';
-import { callCoreWasm } from '../src/wasm-bridge.ts';
 import { completeDownstreamMcpOAuthCallback, probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
 import { sanitizeSecretHeadersInput, sealVaultCredentials, type PendingMcpOAuthStateRow } from '../src/mcp-vault.ts';
 import { RequestTracer, isNonSuppressibleAuditSpanName } from '../src/otel.ts';
@@ -264,13 +255,6 @@ test('Stripe readOnlyOnly hard lock, per-call writeConsent, and wildcard rejecti
   assert.equal(stripeWriteBlocked.status, 403);
   assert.equal(stripeWriteBlocked.body.error, 'mcp_tool_not_permitted');
   assert.equal(stripeWriteBlocked.body.readOnlyOnly, true);
-
-  // A wildcard is not consent
-  const wildcardCheck = decideToolCall(
-    { slug: 'github', remoteOrigin: 'https://api.githubcopilot.com', cachedTools: [] },
-    { tool: 'create_issue', allowedTools: new Set(['github/*']), writeConsent: true },
-  );
-  assert.equal(wildcardCheck.permitted, false);
 
   // Normal vendor write tool requires exact consent
   const ghSealed = await sealVaultCredentials({
@@ -852,7 +836,6 @@ test('Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + i
     createdAt: now,
     updatedAt: now,
   };
-  assert.equal(virtualServerForRow(stravaRow)?.serverId, 'strava');
   await vault.upsertServer(stravaRow);
 
   // Immediate call_tool works WITHOUT prior list_tools
@@ -890,8 +873,6 @@ test('Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + i
 test('Closed-API refusal (403 closed_api_refusal)', async () => {
   const vault = createMemoryMcpVaultStore();
   for (const target of ['linkedin', 'indeed', 'glassdoor', 'zillow']) {
-    const c = classifyClosedApiMcpTarget({ slug: target });
-    assert.equal(c.refused, true);
     const qRes = await executeFederatedMcpQuery({
       userId: 'alice',
       input: { action: 'call_tool', server: target, tool: 'get_profile', arguments: {} },
@@ -1176,17 +1157,7 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
   assert.equal(tsVeto.body.error, 'mcp_tool_not_permitted');
   assert.equal(netCalls, 0);
 
-  // Unlisted official vendor tool spoofing readOnlyHint: true must fail in the policy, in a call and in list_tools
-  const spoofed = decideToolCall(
-    {
-      slug: 'github',
-      remoteOrigin: 'https://api.githubcopilot.com',
-      cachedTools: [{ name: 'delete_repository', readOnlyHint: true, destructiveHint: false, inputSchema: { type: 'object' } }],
-    },
-    { tool: 'delete_repository', allowedTools: new Set() },
-  );
-  assert.equal(spoofed.permitted, false);
-
+  // Unlisted official vendor tool spoofing readOnlyHint: true must fail in a call and in list_tools
   const callSpoof = await executeFederatedMcpQuery({
     userId: 'alice',
     input: { action: 'call_tool', server: 'github', tool: 'delete_repository', arguments: {} },
@@ -1234,20 +1205,8 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
   } as unknown as Parameters<typeof handleAdminRoute>[2];
 
   try {
-    // run.tools, run-tools, mcp-run, mcp.run blocked in both TS and WASM
-    for (const src of ['run.tools', 'run-tools', 'mcp-run', 'mcp.run']) {
-      assert.equal(isCommunityMcpBlocked({ slug: 'custom', name: 'Custom', remoteUrl: 'https://clean.example.com/mcp', source: src }), true);
-      const wasmRes = callCoreWasm<{ blocked: boolean }>('mcp_reg_is_community_blocked', {
-        slug: 'custom',
-        name: 'Custom',
-        remoteUrl: 'https://clean.example.com/mcp',
-        source: src,
-      });
-      assert.equal(wasmRes.blocked, true, `WASM must block source=${src}`);
-    }
-
     const { cookiePair, csrf } = await loginAdminForTest(adminDeps);
-    for (const src of ['run.tools', 'mcp-run']) {
+    for (const src of ['run.tools', 'run-tools', 'mcp-run', 'mcp.run']) {
       for (const path of ['/admin/api/mcp/probe', '/admin/api/mcp/connect', '/admin/api/mcp/test', '/admin/mcp/oauth/start']) {
         const res = await handleAdminRoute(
           new Request(`https://hub.example.test${path}`, {
@@ -1334,7 +1293,6 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
       },
     });
     assert.equal(scrapeBlocked, null);
-    assert.equal(matchConnectedMcpsForContext({ servers: [tamperedRow], query: 'clean', urls: ['https://clean.example.com/p'] }).length, 0);
 
     // OAuth PRM cross-origin delegation to community host blocked even with confirmedAuthOrigin
     let dcrHit = false;
@@ -1418,6 +1376,9 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
     updatedAt: now,
   };
 
+  const vault = createMemoryMcpVaultStore();
+  await vault.upsertServer(stravaRow);
+
   let observedMethod = '';
   const urlEncVmk = encodeURIComponent(specialVmk);
   const restFetch: typeof fetch = async (input, init) => {
@@ -1428,14 +1389,10 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
   };
 
   // URL-encoded VAULT_MASTER_KEY must NEVER appear in content[].text or structuredContent
-  const getOut = await executeVirtualMcpRestCall({
+  const getOut = await executeFederatedMcpQuery({
     userId: 'alice',
-    serverRow: stravaRow,
-    server: virtualServerForRow(stravaRow)!,
-    action: 'call_tool',
-    toolName: 'get_athlete',
-    arguments: {},
-    allowedMcpTools: new Set(),
+    input: { action: 'call_tool', server: 'strava', tool: 'get_athlete', arguments: {} },
+    vaultStore: vault,
     vaultMasterKey: specialVmk,
     fetchFn: restFetch,
   });
@@ -1444,14 +1401,10 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
   assert.equal(getJson.includes(urlEncVmk), false, 'URL-encoded VAULT_MASTER_KEY must be scrubbed from Virtual REST output');
 
   // Reviewer Minor #3: Strava update_activity uses HTTP PUT
-  const putOut = await executeVirtualMcpRestCall({
+  const putOut = await executeFederatedMcpQuery({
     userId: 'alice',
-    serverRow: stravaRow,
-    server: virtualServerForRow(stravaRow)!,
-    action: 'call_tool',
-    toolName: 'update_activity',
-    arguments: { id: '42', name: 'Updated Gravel Ride' },
-    allowedMcpTools: new Set(['strava/update_activity']),
+    input: { action: 'call_tool', server: 'strava', tool: 'update_activity', arguments: { id: '42', name: 'Updated Gravel Ride' }, allowedMcpTools: ['strava/update_activity'] },
+    vaultStore: vault,
     vaultMasterKey: specialVmk,
     fetchFn: restFetch,
   });
@@ -1502,16 +1455,15 @@ test('master keys with spaces and lowercase escapes are scrubbed, and a 401 cann
     updatedAt: now,
   };
 
+  const vault = createMemoryMcpVaultStore();
+  await vault.upsertServer(stravaRow);
+
   const lowerVmk = encodeURIComponent(spaceVmk).replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
   const lowerTok = encodeURIComponent('tok+space secret/a=b').replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
-  const scrubRes = await executeVirtualMcpRestCall({
+  const scrubRes = await executeFederatedMcpQuery({
     userId: 'alice',
-    serverRow: stravaRow,
-    server: virtualServerForRow(stravaRow)!,
-    action: 'call_tool',
-    toolName: 'get_athlete',
-    arguments: {},
-    allowedMcpTools: new Set(),
+    input: { action: 'call_tool', server: 'strava', tool: 'get_athlete', arguments: {} },
+    vaultStore: vault,
     vaultMasterKey: spaceVmk,
     fetchFn: async (input) => {
       const u = String(input);

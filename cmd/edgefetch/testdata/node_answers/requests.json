@@ -1,6 +1,6 @@
 {
   "about": "Pages of made-up sites, and the requests that cmd/edgefetch/node_answers_test.go sends to a node about them. volatileKeys names the fields that differ on every run.",
-  "volatileKeys": ["id", "jobId", "requestId", "traceId", "sessionId", "createdAt", "updatedAt", "startedAt", "completedAt", "expiresAt", "fetchedAt", "timestamp", "durationMs", "elapsedMs", "tookMs", "responseTime", "timing", "via"],
+  "volatileKeys": ["response_time", "id", "jobId", "requestId", "traceId", "sessionId", "createdAt", "updatedAt", "startedAt", "completedAt", "expiresAt", "fetchedAt", "timestamp", "durationMs", "elapsedMs", "tookMs", "responseTime", "timing", "via"],
   "sites": {
     "https://parity.example.com/robots.txt": { "contentType": "text/plain", "body": "User-agent: *\nAllow: /\nSitemap: https://parity.example.com/sitemap.xml\n" },
     "https://parity.example.com/": {

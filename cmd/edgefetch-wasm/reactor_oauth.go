@@ -190,7 +190,7 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{
 			"supportedScopes": hubrules.SupportedScopes, "defaultScopes": hubrules.DefaultScopes,
 			"codeTtlMs": hubrules.CodeTTLMs, "accessTokenTtlMs": hubrules.AccessTokenTTLMs,
-			"refreshTokenTtlMs": hubrules.RefreshTokenTTLMs, "sessionTtlMs": hubrules.SessionTTLMs,
+			"refreshTokenTtlMs": int64(hubrules.RefreshTokenTTLMs), "sessionTtlMs": hubrules.SessionTTLMs,
 			"attemptWindowMs": hubrules.AttemptWindowMs, "maxFailedLogins": hubrules.MaxFailedLogins,
 			"maxFailedCallbacks": hubrules.MaxFailedCallbacks, "maxRegistrations": hubrules.MaxRegistrations,
 			"rotationWindowMs": hubrules.RotationWindowMs,

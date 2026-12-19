@@ -32,7 +32,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
@@ -41,7 +40,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
-	"github.com/bartrumb/edgefetch/v2/internal/ws"
 )
 
 const (
@@ -1575,7 +1573,7 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 	}
 	reply, via, status, err := s.DispatchOrFallback(ctx, call, target, site, r.Header)
 	if err != nil {
-		writeJSON(w, status, map[string]string{"error": "hub_unavailable", "message": err.Error()})
+		writeJSON(w, status, map[string]string{"error": dispatchErrorCode(status), "message": err.Error()})
 		return
 	}
 	w.Header().Set("X-Crawler-Via", via)

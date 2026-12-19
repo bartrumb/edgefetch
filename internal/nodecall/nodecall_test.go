@@ -192,6 +192,7 @@ func TestWhatAResultMeansForTheNextNode(t *testing.T) {
 		{"challenge", Request{}, nil, `{"status":403,"outcome":"challenge"}`, Verdict{HostWaitMs: 5_000}},
 		{"429", Request{}, nil, `{"status":429,"outcome":"error"}`, Verdict{TryAnother: true, Unpin: true, HostWaitMs: 15_000, CoolNodeMs: 15_000 + 5*minute}},
 		{"429 with Retry-After", Request{}, nil, `{"status":429,"outcome":"error","retryAfter":"20"}`, Verdict{TryAnother: true, Unpin: true, HostWaitMs: 20_000, CoolNodeMs: 20_000 + 5*minute}},
+		{"429 with what is left of an earlier wait", Request{}, nil, `{"status":429,"outcome":"rate_limited","retryAfterMs":4000}`, Verdict{TryAnother: true, Unpin: true, HostWaitMs: 4_000, CoolNodeMs: 4_000 + 5*minute}},
 		{"429 that asks for too much", Request{}, nil, `{"status":429,"outcome":"error","retryAfter":"61"}`, Verdict{OverBudget: true, Unpin: true, HostWaitMs: 61_000, CoolNodeMs: 61_000 + 5*minute}},
 		{"429 that asks for a day", Request{}, nil, `{"status":429,"outcome":"error","retryAfter":"86400"}`, Verdict{OverBudget: true, Unpin: true, HostWaitMs: 60 * minute, CoolNodeMs: 60 * minute}},
 		{"429 on the caller's node", Request{}, onlyThis, `{"status":429,"outcome":"error"}`, Verdict{Unpin: true, HostWaitMs: 15_000, CoolNodeMs: 15_000 + 5*minute}},
@@ -212,6 +213,22 @@ func TestWhatAResultMeansForTheNextNode(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got.Verdict, tc.want)
 			}
 		})
+	}
+}
+
+func TestRequestsThatWereNotTriedFollowTheRateLimit(t *testing.T) {
+	r := requests("https://x.example/1", "https://y.example/1", "https://x.example/2", "https://y.example/2")
+	got := Judge(Reply{Requests: r, Limits: Limits{DeadlineAt: 60_000}}, []map[string]any{
+		{"status": 429.0, "outcome": "rate_limited"},
+		{"status": 403.0, "outcome": "stop"},
+		{"status": 0.0, "outcome": "not_tried"},
+		{"status": 0.0, "outcome": "not_tried"},
+	}).Results
+	if !got[0].TryAnother || got[2].Verdict != got[0].Verdict {
+		t.Errorf("after a 429: %+v, want %+v", got[2].Verdict, got[0].Verdict)
+	}
+	if got[3].TryAnother {
+		t.Errorf("after a refusal: %+v", got[3].Verdict)
 	}
 }
 

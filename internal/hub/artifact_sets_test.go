@@ -68,32 +68,39 @@ func hubWithOrigin(t *testing.T, origin *httptest.Server, via string) (hubURL st
 	ts := httptest.NewServer(srv)
 	t.Cleanup(ts.Close)
 	if via == "agent" {
-		cfg, err := agent.LoadConfigFrom("", func(k string) string {
-			return map[string]string{"EDGEFETCH_ALLOW_INSECURE_HUB": "1", "EDGEFETCH_HUB_URL": ts.URL, "EDGEFETCH_AGENT_TOKEN": setAgentTok, "EDGEFETCH_SITE_ID": "node-1"}[k]
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		done, connected := make(chan struct{}), make(chan struct{}, 8)
-		t.Cleanup(func() { cancel(); <-done })
-		go func() {
-			defer close(done)
-			_ = agent.RunAll(ctx, cfg, newCrawler(), crawl.PublicHTTPS, http.DefaultTransport, silent, agent.RuntimeOpts{OnConnected: func() { connected <- struct{}{} }})
-		}()
-		select {
-		case <-connected:
-		case <-time.After(20 * time.Second):
-			t.Fatal("agent did not connect")
-		}
-		// The node sees the open socket a moment before the hub lists it.
-		for deadline := time.Now().Add(20 * time.Second); !srv.hasConnectedCandidate("node-1", false); time.Sleep(5 * time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatal("hub did not register the agent")
-			}
-		}
+		connectNode(t, srv, ts.URL, "node-1", newCrawler())
 	}
 	return ts.URL
+}
+
+// connectNode runs a node that reads with c until the test ends.
+func connectNode(t *testing.T, srv *Server, hubURL, siteID string, c *crawl.Crawler) {
+	t.Helper()
+	cfg, err := agent.LoadConfigFrom("", func(k string) string {
+		return map[string]string{"EDGEFETCH_ALLOW_INSECURE_HUB": "1", "EDGEFETCH_HUB_URL": hubURL, "EDGEFETCH_AGENT_TOKEN": setAgentTok, "EDGEFETCH_SITE_ID": siteID}[k]
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done, connected := make(chan struct{}), make(chan struct{}, 8)
+	t.Cleanup(func() { cancel(); <-done })
+	go func() {
+		defer close(done)
+		silent := slog.New(slog.NewTextHandler(io.Discard, nil))
+		_ = agent.RunAll(ctx, cfg, c, crawl.PublicHTTPS, http.DefaultTransport, silent, agent.RuntimeOpts{OnConnected: func() { connected <- struct{}{} }})
+	}()
+	select {
+	case <-connected:
+	case <-time.After(20 * time.Second):
+		t.Fatal("agent did not connect")
+	}
+	// The node sees the open socket a moment before the hub lists it.
+	for deadline := time.Now().Add(20 * time.Second); !srv.hasConnectedCandidate("", siteID, false); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("hub did not register the agent")
+		}
+	}
 }
 
 // One file over the byte cap goes origin -> crawler -> hub disk, then reads and searches back whole, whether a

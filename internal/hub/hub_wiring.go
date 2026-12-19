@@ -569,7 +569,7 @@ func (s *Server) executeAdminFetch(ctx context.Context, req hubauth.AdminFetchRe
 	}
 	rep, via, st, err := s.DispatchOrFallback(ctx, call, req.Target, req.Site, nil)
 	if err != nil {
-		b, _ := json.Marshal(map[string]string{"error": "hub_unavailable", "message": err.Error()})
+		b, _ := json.Marshal(map[string]string{"error": dispatchErrorCode(st), "message": err.Error()})
 		return st, via, b, nil
 	}
 	b, _ := json.Marshal(rep)

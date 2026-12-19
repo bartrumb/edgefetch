@@ -106,6 +106,13 @@ func (d *nodeDispatch) noNode() (crawl.FetchReply, string, int, error) {
 	return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no matching healthy remote agents available")
 }
 
+func dispatchErrorCode(status int) string {
+	if status == http.StatusTooManyRequests {
+		return "all_agents_rate_limited"
+	}
+	return "hub_unavailable"
+}
+
 // askNodes sends the pending requests to one node after the other.
 func (d *nodeDispatch) askNodes() {
 	for round := 0; round < maxNodeRounds && len(d.pending) > 0; round++ {

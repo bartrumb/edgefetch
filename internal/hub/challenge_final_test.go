@@ -85,29 +85,3 @@ func TestResolvePreFetchTwinStopsOnASameHostChallenge(t *testing.T) {
 		t.Fatalf("asked = %v", asked)
 	}
 }
-
-func TestReplyMayMoveOnNeverFollowsAChallenge(t *testing.T) {
-	res := func(outs ...classify.Outcome) crawl.FetchReply {
-		rep := crawl.FetchReply{}
-		for _, o := range outs {
-			rep.Results = append(rep.Results, crawl.Result{Outcome: o})
-		}
-		return rep
-	}
-	for _, tc := range []struct {
-		rep  crawl.FetchReply
-		want bool
-	}{
-		{res(classify.OutcomeChallenge), false},
-		{res(classify.OutcomeChallenge, classify.OutcomeNotTried), false},
-		{res(classify.OutcomeRateLimited, classify.OutcomeChallenge), false},
-		{res(classify.OutcomeStop), true},
-		{res(classify.OutcomeRateLimited), true},
-		{res(classify.OutcomeOK, classify.OutcomeNotTried), true},
-		{res(classify.OutcomeOK), false},
-	} {
-		if got := replyMayMoveOn(tc.rep); got != tc.want {
-			t.Errorf("replyMayMoveOn(%+v) = %v, want %v", tc.rep, got, tc.want)
-		}
-	}
-}

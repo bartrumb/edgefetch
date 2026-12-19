@@ -66,6 +66,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **A node that refuses an unencrypted hub address names the setting that allows it.** The message said that a local
+  address is allowed while it refused one.
 - **A list of links is not opened in a browser when its scripts cannot add any text.** Crawls of such sites, for example
   sqlite.org, waited for Chrome on every page.
 - **An `agent` run that read nothing fails and says why.** Without a language model, it used to report success and repeat

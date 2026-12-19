@@ -424,7 +424,8 @@ func TestExporterEnvVariantsTickerBatchDrainAndErrors(t *testing.T) {
 		t.Fatalf("expected >=5 batch flushes (1 main + 4 drain), got %d", reqCount.Load())
 	}
 
-	// 4. Direct sendBatch error branches: NaN BuildOTLPJSON error, invalid URL NewRequestWithContext error, transport Do error.
+	// 4. Direct sendBatch: a number that JSON cannot hold does not lose the batch; an invalid URL and a transport error do.
+	sentBefore := reqCount.Load()
 	if err := exp.sendBatch(context.Background(), []Span{{
 		TraceID:    "4bf92f3577b34da6a3ce929d0e0e4736",
 		SpanID:     "1122334455667788",
@@ -432,8 +433,8 @@ func TestExporterEnvVariantsTickerBatchDrainAndErrors(t *testing.T) {
 		Start:      time.Now(),
 		End:        time.Now(),
 		Attributes: map[string]any{"x": math.NaN()},
-	}}); err == nil {
-		t.Fatal("expected sendBatch NaN error")
+	}}); err != nil || reqCount.Load() != sentBefore+1 {
+		t.Fatalf("a batch with a NaN attribute was not sent: %v", err)
 	}
 	badURLExp := &Exporter{
 		tracesURL: "http://[::1]:namedport/v1/traces",

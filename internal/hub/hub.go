@@ -104,6 +104,7 @@ type agentSession struct {
 	arch         string
 	version      string
 	publicIP     string
+	goVersion    string
 	capabilities []string
 	connectedAt  time.Time
 	conn         *websocket.Conn
@@ -951,6 +952,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			Arch         string   `json:"arch"`
 			Capabilities []string `json:"capabilities"`
 			MaxJobs      int      `json:"maxJobs"`
+			GoVersion    string   `json:"goVersion"`
 		}
 		if json.Unmarshal(data, &hello) == nil && hello.Type == "agent_hello" {
 			sess.mu.Lock()
@@ -960,6 +962,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			if hello.Arch != "" {
 				sess.arch = hello.Arch
 			}
+			sess.goVersion = hello.GoVersion
 			if len(hello.Capabilities) > 0 {
 				sess.capabilities = hello.Capabilities
 			}

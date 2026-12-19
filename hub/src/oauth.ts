@@ -47,7 +47,7 @@ export {
   setActiveCallerAuthContext,
 } from './oauth/caller-context';
 export type { OAuthHandlerDeps } from './oauth/context';
-export { escapeHtml, randomUrlToken, readCookie } from './oauth/encoding';
+export { randomUrlToken, readCookie } from './oauth/encoding';
 export {
   MAX_OAUTH_CODES_GLOBAL,
   MAX_OAUTH_CODES_OPEN_GLOBAL,

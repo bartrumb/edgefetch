@@ -29,7 +29,7 @@ import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { dispatchFetch, type DispatchOptions, MAX_WS_FRAME_BYTES } from './fetch-dispatch';
 import { type FetchRequestShape, HostQueue, MAX_HOST_QUEUE_DEPTH, nodeJobOf, NodeSlots, PermanentJobError, sanitizeMaxJobs } from './job-queue';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
-import { compareSemver, normalizeSemverVersion } from './update-check';
+import { versionAtLeast } from './update-check';
 import type { ArtifactSetSummary } from './artifact-set';
 import { type ArtifactSetPartAuthorization } from './artifact-upload';
 import { MAX_ARTIFACT_CONTENT_BYTES } from './storage';
@@ -340,11 +340,6 @@ export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
 export interface NodeRelayResult {
   siteId: string;
   reply: RelayReplyBody;
-}
-
-function nodeSupportsRelay(version: string | undefined): boolean {
-  const v = normalizeSemverVersion(version);
-  return v !== null && compareSemver(v, MIN_RELAY_NODE_VERSION) >= 0;
 }
 
 function relayErrorReply(status: number, code: string): RelayReplyBody {
@@ -828,7 +823,7 @@ export class AgentHubEngine {
     const eligible = this.activeSocketsBySite().filter(
       ({ att }) =>
         !att.replaced &&
-        nodeSupportsRelay(att.version) &&
+        versionAtLeast(att.version, MIN_RELAY_NODE_VERSION) &&
         (!opts.needsBrowser || att.capabilities?.includes('browser-v1')) &&
         (!opts.site || att.siteId === opts.site),
     );

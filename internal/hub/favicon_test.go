@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
+	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 )
 
 var pngMagic = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
@@ -95,8 +95,8 @@ func TestGoHubHTMLPagesLinkFavicon(t *testing.T) {
 		`<link rel="icon" type="image/png" href="/favicon.png">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 	} {
-		if !strings.Contains(hubauth.IconLinkTags, want) {
-			t.Fatalf("IconLinkTags missing %s", want)
+		if !strings.Contains(hubpages.Login(hubpages.LoginParams{}), want) {
+			t.Fatalf("sign-in page missing %s", want)
 		}
 	}
 

@@ -24,7 +24,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -32,18 +31,16 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
+	"github.com/bartrumb/edgefetch/v2/internal/release"
 )
 
 // ReleaseSigningPublicKeyPEM is the pinned Ed25519 SPKI public key (`keys/release-signing-pub.pem`)
 // used to cryptographically verify `checksums.txt.sig` before any release archive is trusted.
-const ReleaseSigningPublicKeyPEM = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAv8+ZT9d/404KI0pY1PILOVBzsUvTHWaL0aLghciWy90=
------END PUBLIC KEY-----`
+const ReleaseSigningPublicKeyPEM = release.SigningKeyPEM
 
 const (
 	defaultGitHubAPIBaseURL      = "https://api.github.com"
 	defaultGitHubDownloadBaseURL = "https://github.com"
-	githubReleaseRepo            = "bartrumb/edgefetch"
 	maxReleaseJSONBytes          = 256 << 10 // 256 KiB
 	maxChecksumsBytes            = 1 << 20   // 1 MiB
 	maxSignatureBytes            = 4 << 10   // 4 KiB
@@ -52,7 +49,6 @@ const (
 )
 
 var (
-	reReleaseTag        = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9A-Za-z._-]+))?$`)
 	reSHA256Hex         = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 	ErrBadSignature     = errors.New("ed25519 signature verification failed for checksums.txt")
 	ErrBadArchiveSHA    = errors.New("archive SHA-256 mismatch against verified checksums.txt")
@@ -151,154 +147,6 @@ func VerifyBytesSHA256(data []byte, expectedHex string) error {
 		return fmt.Errorf("%w: got %s, want %s", ErrBadArchiveSHA, gotHex, cleanExpected)
 	}
 	return nil
-}
-
-func stripSemverBuildMetadata(raw string) (string, bool) {
-	trimmed := strings.TrimSpace(raw)
-	plusIdx := strings.IndexByte(trimmed, '+')
-	if plusIdx < 0 {
-		return trimmed, true
-	}
-	core := trimmed[:plusIdx]
-	meta := trimmed[plusIdx+1:]
-	if core == "" || meta == "" || strings.HasPrefix(meta, ".") || strings.HasSuffix(meta, ".") || strings.Contains(meta, "..") {
-		return "", false
-	}
-	for i := 0; i < len(meta); i++ {
-		c := meta[i]
-		if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '.' || c == '-' || c == '_') {
-			return "", false
-		}
-	}
-	return core, true
-}
-
-func normalizeReleaseTag(raw string) (tag string, verNoV string, err error) {
-	clean, metaOK := stripSemverBuildMetadata(raw)
-	if !metaOK || clean == "" {
-		return "", "", fmt.Errorf("invalid semantic version tag %q", raw)
-	}
-	if !strings.HasPrefix(clean, "v") {
-		clean = "v" + clean
-	}
-	if !reReleaseTag.MatchString(clean) {
-		return "", "", fmt.Errorf("invalid semantic version tag %q", raw)
-	}
-	return clean, strings.TrimPrefix(clean, "v"), nil
-}
-
-func isDigitsOnlyASCII(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
-}
-
-func comparePrereleaseIdentifiers(preA, preB string) int {
-	if preA == preB {
-		return 0
-	}
-	if preA == "" {
-		return 1
-	}
-	if preB == "" {
-		return -1
-	}
-	partsA := strings.Split(preA, ".")
-	partsB := strings.Split(preB, ".")
-	limit := len(partsA)
-	if len(partsB) < limit {
-		limit = len(partsB)
-	}
-	for i := 0; i < limit; i++ {
-		idA, idB := partsA[i], partsB[i]
-		if idA == idB {
-			continue
-		}
-		numA, numB := isDigitsOnlyASCII(idA), isDigitsOnlyASCII(idB)
-		switch {
-		case numA && numB:
-			if len(idA) != len(idB) {
-				na, errA := strconv.ParseUint(idA, 10, 64)
-				nb, errB := strconv.ParseUint(idB, 10, 64)
-				if errA == nil && errB == nil && na != nb {
-					if na < nb {
-						return -1
-					}
-					return 1
-				}
-			}
-			na, errA := strconv.ParseUint(idA, 10, 64)
-			nb, errB := strconv.ParseUint(idB, 10, 64)
-			if errA == nil && errB == nil && na != nb {
-				if na < nb {
-					return -1
-				}
-				return 1
-			}
-			return strings.Compare(idA, idB)
-		case numA && !numB:
-			// SemVer 2.0.0 §11.4.3: numeric identifiers always have lower precedence than non-numeric identifiers.
-			return -1
-		case !numA && numB:
-			return 1
-		default:
-			if idA < idB {
-				return -1
-			}
-			return 1
-		}
-	}
-	if len(partsA) < len(partsB) {
-		return -1
-	}
-	if len(partsA) > len(partsB) {
-		return 1
-	}
-	return 0
-}
-
-func compareSemverTagsChecked(a, b string) (int, error) {
-	normA, _, errA := normalizeReleaseTag(a)
-	if errA != nil {
-		return 0, errA
-	}
-	normB, _, errB := normalizeReleaseTag(b)
-	if errB != nil {
-		return 0, errB
-	}
-	ma := reReleaseTag.FindStringSubmatch(normA)
-	mb := reReleaseTag.FindStringSubmatch(normB)
-	if len(ma) < 5 || len(mb) < 5 {
-		return 0, fmt.Errorf("invalid semantic version comparison (%q vs %q)", a, b)
-	}
-	for i := 1; i <= 3; i++ {
-		na, err1 := strconv.Atoi(ma[i])
-		nb, err2 := strconv.Atoi(mb[i])
-		if err1 != nil || err2 != nil {
-			return 0, fmt.Errorf("numeric overflow in semantic version (%q vs %q)", a, b)
-		}
-		if na != nb {
-			if na < nb {
-				return -1, nil
-			}
-			return 1, nil
-		}
-	}
-	return comparePrereleaseIdentifiers(ma[4], mb[4]), nil
-}
-
-func compareSemverTags(a, b string) int {
-	cmp, err := compareSemverTagsChecked(a, b)
-	if err != nil {
-		return 0
-	}
-	return cmp
 }
 
 func releaseArchiveFilename(verNoV, goos, goarch string) string {
@@ -657,13 +505,13 @@ func runUpdateWithDeps(ctx context.Context, args []string, stdout, stderr io.Wri
 			_, _ = fmt.Fprintf(stderr, "invalid --version: release tag %q must not contain +build metadata\n", wantVersion)
 			return 2
 		}
-		targetTag, targetVerNoV, err = normalizeReleaseTag(wantVersion)
+		targetTag, targetVerNoV, err = release.NormalizeTag(wantVersion)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "invalid --version: %v\n", err)
 			return 2
 		}
 	} else {
-		relURL := fmt.Sprintf("%s/repos/%s/releases/latest", apiBase, githubReleaseRepo)
+		relURL := fmt.Sprintf("%s/repos/%s/releases/latest", apiBase, release.Repo)
 		relBytes, fErr := fetchBytesBounded(ctx, client, deps.allow, relURL, maxReleaseJSONBytes, "application/vnd.github+json")
 		if fErr != nil {
 			_, _ = fmt.Fprintf(stderr, "failed to check latest release: %v\n", fErr)
@@ -680,18 +528,18 @@ func runUpdateWithDeps(ctx context.Context, args []string, stdout, stderr io.Wri
 			_, _ = fmt.Fprintf(stderr, "invalid upstream tag_name: %q must not contain +build metadata\n", relMeta.TagName)
 			return 1
 		}
-		targetTag, targetVerNoV, err = normalizeReleaseTag(relMeta.TagName)
+		targetTag, targetVerNoV, err = release.NormalizeTag(relMeta.TagName)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "invalid upstream tag_name: %v\n", err)
 			return 1
 		}
 	}
 
-	curTag, _, curValidSemver := normalizeReleaseTag(curVer)
+	curTag, _, curValidSemver := release.NormalizeTag(curVer)
 	cmp := 0
 	if curValidSemver == nil {
 		var cmpErr error
-		cmp, cmpErr = compareSemverTagsChecked(targetTag, curTag)
+		cmp, cmpErr = release.Compare(targetTag, curTag)
 		if cmpErr != nil {
 			_, _ = fmt.Fprintf(stderr, "SECURITY: version floor check failed: %v\n", cmpErr)
 			return 1
@@ -711,7 +559,7 @@ func runUpdateWithDeps(ctx context.Context, args []string, stdout, stderr io.Wri
 	}
 
 	// Always fetch & verify signed checksums.txt + checksums.txt.sig for the target release!
-	checksumsURL := fmt.Sprintf("%s/%s/releases/download/%s/checksums.txt", dlBase, githubReleaseRepo, targetTag)
+	checksumsURL := fmt.Sprintf("%s/%s/releases/download/%s/checksums.txt", dlBase, release.Repo, targetTag)
 	sigURL := checksumsURL + ".sig"
 
 	checksumsBytes, err := fetchBytesBounded(ctx, client, deps.allow, checksumsURL, maxChecksumsBytes, "text/plain")
@@ -786,7 +634,7 @@ func runUpdateWithDeps(ctx context.Context, args []string, stdout, stderr io.Wri
 		exePath = resolved
 	}
 
-	archiveURL := fmt.Sprintf("%s/%s/releases/download/%s/%s", dlBase, githubReleaseRepo, targetTag, archiveName)
+	archiveURL := fmt.Sprintf("%s/%s/releases/download/%s/%s", dlBase, release.Repo, targetTag, archiveName)
 	archiveBytes, err := fetchBytesBounded(ctx, client, deps.allow, archiveURL, maxArchiveDownloadBytes, "application/octet-stream")
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "failed to download %s: %v\n", archiveName, err)
@@ -888,8 +736,8 @@ func runOptInMCPUpdateNoticeOnce(ctx context.Context, stderr io.Writer, deps cli
 			if json.Unmarshal(raw, &cached) == nil && cached.CheckedAtUnix > 0 {
 				age := now.Sub(time.Unix(cached.CheckedAtUnix, 0))
 				if age >= 0 && age < mcpBackgroundUpdateCacheTTL {
-					if tag, _, tErr := normalizeReleaseTag(cached.LatestTag); tErr == nil {
-						if curTag, _, cErr := normalizeReleaseTag(curVer); cErr == nil && compareSemverTags(tag, curTag) > 0 && stderr != nil {
+					if tag, _, tErr := release.NormalizeTag(cached.LatestTag); tErr == nil {
+						if curTag, _, cErr := release.NormalizeTag(curVer); cErr == nil && release.Newer(tag, curTag) && stderr != nil {
 							_, _ = fmt.Fprintf(stderr, "[edgefetch] Update available: v%s -> %s (run 'edgefetch update' to verify Ed25519 signature & install)\n", curVer, tag)
 						}
 					}
@@ -901,7 +749,7 @@ func runOptInMCPUpdateNoticeOnce(ctx context.Context, stderr io.Writer, deps cli
 
 	apiBase := strings.TrimRight(firstNonEmpty(deps.updateAPIBase, defaultGitHubAPIBaseURL), "/")
 	client := newUpdateHTTPClient(deps.allow, deps.transport)
-	relURL := fmt.Sprintf("%s/repos/%s/releases/latest", apiBase, githubReleaseRepo)
+	relURL := fmt.Sprintf("%s/repos/%s/releases/latest", apiBase, release.Repo)
 	relBytes, err := fetchBytesBounded(ctx, client, deps.allow, relURL, maxReleaseJSONBytes, "application/vnd.github+json")
 	if err != nil {
 		return
@@ -912,7 +760,7 @@ func runOptInMCPUpdateNoticeOnce(ctx context.Context, stderr io.Writer, deps cli
 	if json.Unmarshal(relBytes, &relMeta) != nil {
 		return
 	}
-	latestTag, _, err := normalizeReleaseTag(relMeta.TagName)
+	latestTag, _, err := release.NormalizeTag(relMeta.TagName)
 	if err != nil {
 		return
 	}
@@ -925,7 +773,7 @@ func runOptInMCPUpdateNoticeOnce(ctx context.Context, stderr io.Writer, deps cli
 		}
 	}
 
-	if curTag, _, cErr := normalizeReleaseTag(curVer); cErr == nil && compareSemverTags(latestTag, curTag) > 0 && stderr != nil {
+	if curTag, _, cErr := release.NormalizeTag(curVer); cErr == nil && release.Newer(latestTag, curTag) && stderr != nil {
 		_, _ = fmt.Fprintf(stderr, "[edgefetch] Update available: v%s -> %s (run 'edgefetch update' to verify Ed25519 signature & install)\n", curVer, latestTag)
 	}
 }

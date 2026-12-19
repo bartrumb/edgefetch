@@ -1,15 +1,6 @@
-/** Escaping, base64url, hashing, HMAC and cookie parsing helpers. */
+/** Base64url, hashing, HMAC and cookie parsing helpers. */
 import { bytesToBase64Url } from '../bytes';
 import { safeDecodeURIComponent } from '../safe-input';
-
-export function escapeHtml(v: string): string {
-  return v
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 export function randomUrlToken(byteLen = 32): string {
   const buf = new Uint8Array(byteLen);

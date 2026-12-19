@@ -14,15 +14,11 @@ export interface SearchSummary {
   resultCount: number;
 }
 
-/** SEARCH_BUDGET_<PROVIDER>_USD_MONTH caps by provider id. */
-export function searchMonthCaps(env: SearchBindings, providerIds: string[]): Record<string, number> {
-  const out: Record<string, number> = {};
+/** The operator's SEARCH_BUDGET_<PROVIDER>_USD_MONTH settings by provider ID. Go reads the numbers. */
+export function searchMonthCaps(env: SearchBindings, providerIds: string[]): Record<string, string> {
   const vars = env as unknown as Record<string, string | undefined>;
-  for (const id of providerIds) {
-    const v = Number(vars[`SEARCH_BUDGET_${id.toUpperCase()}_USD_MONTH`]?.trim());
-    if (Number.isFinite(v) && v > 0) out[id] = v;
-  }
-  return out;
+  const caps = providerIds.map((id) => [id, vars[`SEARCH_BUDGET_${id.toUpperCase()}_USD_MONTH`]?.trim()] as const);
+  return Object.fromEntries(caps.filter((cap): cap is [string, string] => Boolean(cap[1])));
 }
 
 const initializedSearchTelemetryDbs = new WeakSet<D1Database>();

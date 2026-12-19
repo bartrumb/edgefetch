@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -131,9 +132,12 @@ func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[str
 // runAgent runs to the end and tells the webhook.
 func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.AgentRunRecord, *agentloop.AgentRefusal) {
 	owner := run.p.EffectiveOwnerID()
-	var hook *crawlWebhook
+	var hook *crawljob.Webhook
 	if w := run.plan.Webhook; w != nil {
-		hook = &crawlWebhook{url: w.URL, secret: firstNonEmpty(w.Secret, strings.TrimSpace(h.getenv("WEBHOOK_SECRET"))), metadata: w.Metadata}
+		hook = &crawljob.Webhook{URL: w.URL, Secret: w.Secret}
+		if w.Metadata != nil {
+			hook.Metadata, _ = json.Marshal(w.Metadata)
+		}
 	}
 	hasBegun := false
 	store := func(rec *agentloop.AgentRunRecord) {
@@ -224,7 +228,11 @@ func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, 
 		body, status := h.ExecuteJobs(ctx, c.Payload, hdr, ownerID)
 		return reply(body, "", status)
 	case "search_collection":
-		hits := h.searchCollectionDocs(ctx, strField(c.Payload["collectionId"]), strField(c.Payload["query"]), ownerID, intField(c.Payload["limit"], 8, 1, 50))
+		collection := firstNonEmpty(strings.TrimSpace(strField(c.Payload["collectionId"])), "default")
+		if refusal := checkCollectionName(collection, ownerID); refusal != nil {
+			return reply(refusal.Body(), "", refusal.Status)
+		}
+		hits := h.searchCollectionDocs(ctx, collection, strField(c.Payload["query"]), ownerID, intField(c.Payload["limit"], 8, 1, 50))
 		return reply(map[string]any{"hits": hits}, "", http.StatusOK)
 	case "search_artifact":
 		res, err := h.searchArtifact(ctx, artifact, c.Payload, agentloop.SearchResultMaxChars)

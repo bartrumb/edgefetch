@@ -3,7 +3,6 @@
  * every other secret are removed from what comes back.
  */
 
-import { isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
 import { isSafePublicHttpsUrl } from './mcp-registry';
 import { redactText, redactUrl } from './otlp-export';
 import { checkRobotsTxt } from './robots';
@@ -30,7 +29,8 @@ export interface KeyedRequest {
   fetchFn?: typeof fetch;
   sleepFn?: (ms: number) => Promise<void>;
   selfHost?: string;
-  userAgent?: string;
+  /** The address of whoever the key belongs to. Only an API that wants it gets it. */
+  keyOwner?: string;
   maxBytes?: number;
   timeoutMs?: number;
 }
@@ -42,17 +42,17 @@ export type KeyedReply =
 
 const refuse = (status: number, error: string, message: string): KeyedReply => ({ ok: false, status, error, message });
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.floor(value)));
-
 export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<KeyedReply> {
-  const timeoutMs = clamp(params.timeoutMs ?? 15_000, 500, 30_000);
   const { secrets: secretHeaders } = callCoreWasm<{ secrets: string[] }>('official_api_sensitive_headers', { headers: params.extraHeaders });
   const secrets = [params.apiKey, ...secretHeaders, ...(params.extraSecrets ?? [])];
 
   const target = isSafePublicHttpsUrl(params.url, params.selfHost);
   if (!target.ok) return refuse(400, 'invalid_url', scrubSecretFromText(target.reason, secrets));
   const { url } = target;
-  const rules = hostRules(url, params.userAgent);
+  const rules = callCoreWasm<KeyedRules>('official_api_rules', {
+    url: url.toString(), keyOwner: params.keyOwner, timeoutMs: params.timeoutMs, maxBytes: params.maxBytes,
+  });
+  const { timeoutMs } = rules;
 
   const release = rules.oneAtATime ? await lockHost(rules.host) : undefined;
   try {
@@ -74,7 +74,7 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
     }
     if (!reply) return refuse(403, 'origin_pin_mismatch', 'API key fetch origin mismatch');
     if (reply.status >= 300 && reply.status < 400) return await refuseRedirect(reply, url);
-    return await readReply(reply, url, clamp(params.maxBytes ?? 2 * 1024 * 1024, 1024, 8 * 1024 * 1024), signal, secrets);
+    return await readReply(reply, url, rules.maxBytes, signal, secrets);
   } finally {
     release?.();
   }
@@ -104,14 +104,13 @@ async function send(url: URL, params: KeyedRequest, userAgent: string, fetchFn: 
   });
 }
 
-/** Following a redirect could take the key, in a header or in the address, to another server. */
+/** Following a redirect could take the key to another server. */
 async function refuseRedirect(reply: Response, url: URL): Promise<KeyedReply> {
   await reply.body?.cancel().catch(() => undefined);
-  const location = reply.headers.get('location')?.trim();
-  const next = location ? URL.parse(location, url.toString()) : url;
-  return next?.origin === url.origin
-    ? refuse(403, 'redirect_blocked', 'Blocked 3xx redirect on authenticated official API request (origin-pinned).')
-    : refuse(403, 'cross_origin_redirect_blocked', 'Blocked cross-origin 3xx redirect on authenticated official API request.');
+  const { code, message } = callCoreWasm<{ code: string; message: string }>('official_api_redirect', {
+    from: url.toString(), location: reply.headers.get('location') ?? '',
+  });
+  return refuse(403, code, message);
 }
 
 async function readReply(reply: Response, url: URL, maxBytes: number, signal: AbortSignal, secrets: string[]): Promise<KeyedReply> {
@@ -156,24 +155,14 @@ async function readLimitedText(
 
 // One keyed request at a time, with a pause between them, for hosts whose policy asks for it.
 
-interface HostRules {
+/** `extract.KeyedRequestRules`. */
+interface KeyedRules {
   host: string;
   userAgent: string;
   pauseMs: number;
   oneAtATime: boolean;
-}
-
-function hostRules(url: URL, userAgent: string | undefined): HostRules {
-  const policy = resolveAdapterPolicyForUrl(url.toString());
-  const pauseMs = Math.max(0, policy.minIntervalMs ?? 0);
-  // USAJOBS wants the address of the key's owner as the user agent.
-  const isOwnersAddress = (policy.adapterId === 'usajobs' || policy.userAgentProfile === 'usajobs') && isValidUserAgentHeaderValue(userAgent ?? '');
-  return {
-    host: url.hostname.toLowerCase().replace(/\.+$/, ''),
-    userAgent: isOwnersAddress && userAgent ? userAgent.trim() : resolveUserAgentProfile(policy.userAgentProfile, userAgent),
-    pauseMs,
-    oneAtATime: policy.maxConcurrent === 1 || pauseMs > 0,
-  };
+  timeoutMs: number;
+  maxBytes: number;
 }
 
 const MAX_TRACKED_HOSTS = 512;
@@ -194,7 +183,7 @@ async function lockHost(host: string): Promise<() => void> {
   };
 }
 
-async function waitForTurn(rules: HostRules, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Promise<void> {
+async function waitForTurn(rules: KeyedRules, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Promise<void> {
   const last = lastKeyedFetchAt.get(rules.host);
   if (rules.pauseMs === 0 || last === undefined) return;
   const waitMs = last + rules.pauseMs - Date.now();

@@ -8,6 +8,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -54,6 +55,9 @@ func (h *RouteHandler) runMCPTool(
 	case "read_artifact", "search_artifact":
 		return h.artifactForMCP(ctx, call.Name, args, p)
 	case "search_collection":
+		if refusal := checkCollectionName(strField(args["collectionId"]), owner); refusal != nil {
+			return mcpReply(refusal.Status, refusal.Body())
+		}
 		hits := h.searchCollectionDocs(ctx, strField(args["collectionId"]), strField(args["query"]), owner, intField(args["limit"], 10, 1, 100))
 		return mcpReply(status, map[string]any{"hits": hits})
 	case "fetch_url", "fetch_batch":
@@ -148,7 +152,7 @@ func (h *RouteHandler) crawlToolForMCP(ctx context.Context, args map[string]any,
 		return map[string]any{"ok": false, "error": "crawl_not_found"}, http.StatusNotFound
 	}
 	var out map[string]any
-	raw, _ := json.Marshal(asyncJobReply(*rec, intField(args["offset"], 0, 0, maxCrawlPages), intField(args["limit"], 0, 0, 50)))
+	raw, _ := json.Marshal(asyncJobReply(*rec, intField(args["offset"], 0, 0, crawljob.MaxPages), intField(args["limit"], 0, 0, 50)))
 	_ = json.Unmarshal(raw, &out)
 	return out, http.StatusOK
 }

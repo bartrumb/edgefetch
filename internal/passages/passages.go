@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -60,6 +61,23 @@ func firstRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+// maxTitleChars is the most a title stored with a passage has, in UTF-16 units.
+const maxTitleChars = 300
+
+// reCutEntity matches an HTML entity that a cut left without its end.
+var reCutEntity = regexp.MustCompile(`&(?:#x[0-9a-fA-F]*|#[0-9]*|[A-Za-z][A-Za-z0-9]*)?$`)
+
+// Title shortens a page's title for the index, without cutting a character or an HTML entity in half.
+func Title(title string) string {
+	units := 0
+	for i, r := range title {
+		if units += utf16.RuneLen(r); units > maxTitleChars {
+			return strings.TrimSpace(reCutEntity.ReplaceAllString(title[:i], ""))
+		}
+	}
+	return title
 }
 
 // Split splits Markdown into ~targetChars chunks on block and sentence boundaries. Every chunk carries its nearest

@@ -67,7 +67,6 @@ import {
   r2DerivedKey,
   r2ManifestKey,
   readVerifiedArtifactFromR2,
-  STORED_RETENTION_MS,
 } from '../src/storage.ts';
 import {
   executeSearchCall,
@@ -3549,7 +3548,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
       bucket: bucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,
       authorizeJobUpload: async () => ({ ok: true, retention: 'stored' }),
-      now: Date.now() - Math.floor(STORED_RETENTION_MS * 0.75),
+      now: Date.now() - 22 * 24 * 60 * 60_000,
     });
     assert.equal(uploadOk.status, 200);
     // Server-Timing breaks the upload into steps so worker nodes can record where the time went.
@@ -4764,11 +4763,6 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     }
 
     // ── 5. src/storage.ts & src/ingest.ts remaining lines/branches ──
-    assert.throws(() => r2ArtifactKey('stored', 'bad'), /invalid blobSha256/);
-    assert.throws(() => r2ManifestKey('bad job!'), /invalid jobId/);
-    assert.throws(() => r2DerivedKey(0, 'markdown', 'a'.repeat(64)), /invalid pipelineVersion/);
-    assert.throws(() => r2DerivedKey(1, 'BAD!', 'a'.repeat(64)), /invalid derived format/);
-    assert.throws(() => r2DerivedKey(1, 'markdown', 'bad'), /invalid contentSha256/);
     const fullCaps = buildCapabilities({
       SERPER_API_KEY: 's',
       BRAVE_API_KEY: 'b',

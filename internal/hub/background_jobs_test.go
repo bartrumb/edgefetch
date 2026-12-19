@@ -17,6 +17,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 )
 
 func jobTestPage(title string, links ...string) crawl.Result {
@@ -109,7 +110,7 @@ func TestBatchScrapeSyncAnswersWithPages(t *testing.T) {
 func TestBatchScrapeRefusals(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{}.handler(t, &calls)
-	many := make([]any, maxBatchURLs+1)
+	many := make([]any, 101)
 	for i := range many {
 		many[i] = fmt.Sprintf("https://docs.example.com/%d", i)
 	}
@@ -156,7 +157,7 @@ func TestMemberJobLimit(t *testing.T) {
 		_, st := h.ExecuteBatchScrape(context.Background(), map[string]any{"urls": []any{"https://docs.example.com/a"}}, http.Header{}, owner, "")
 		return st
 	}
-	for range maxMemberJobsAtOnce {
+	for range crawljob.MemberJobsAtOnce {
 		if st := start("alice"); st != http.StatusAccepted {
 			t.Fatalf("start: %d", st)
 		}
@@ -181,7 +182,7 @@ func TestShutdownAndRestartEndJobs(t *testing.T) {
 		t.Fatalf("a closed hub started a crawl: %d", st)
 	}
 	// A record still marked as running that no process works on was cut off by a restart.
-	h.putJob(context.Background(), AsyncJobRecord{Kind: "crawl", ID: "crw_cut", OwnerID: "owner", Status: jobRunning})
+	h.putJob(context.Background(), AsyncJobRecord{Kind: "crawl", ID: "crw_cut", OwnerID: "owner", Status: jobRunning, UpdatedAtMs: time.Now().UnixMilli()})
 	if rec, _ := h.getJob(context.Background(), "crawl", "crw_cut", "owner"); rec.Status != jobFailed || len(rec.Errors) != 1 {
 		t.Fatalf("interrupted job: %+v", rec)
 	}
@@ -344,6 +345,52 @@ func TestCrawlWebhookIsSigned(t *testing.T) {
 	payload["webhook"] = map[string]any{"url": "https://127.0.0.1/in"}
 	if out, st := h.ExecuteCrawl(context.Background(), payload, http.Header{}, "owner", ""); st != http.StatusBadRequest || out["error"] != "invalid_webhook_url" {
 		t.Fatalf("private webhook address: %d %v", st, out)
+	}
+}
+
+// What a crawl read before it was stopped is still a result.
+func TestStoppedCrawlKeepsItsPages(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{"https://docs.example.com/": jobTestPage("Home", "/next")}.handler(t, &calls)
+	var mu sync.Mutex
+	var events []string
+	h.pubCli = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		mu.Lock()
+		events = append(events, r.Header.Get("X-EdgeFetch-Event"))
+		mu.Unlock()
+		return &http.Response{StatusCode: http.StatusNoContent, Body: http.NoBody, Request: r}, nil
+	})}
+	dispatch, stuck := h.deps.DispatchFetch, make(chan struct{}, 4)
+	h.deps.DispatchFetch = func(ctx context.Context, call crawl.FetchCall, target, site string, hdr http.Header) (crawl.FetchReply, string, int, error) {
+		if strings.HasSuffix(call.Requests[0].URL, "/next") {
+			stuck <- struct{}{}
+			<-ctx.Done()
+			return crawl.FetchReply{}, "", 0, ctx.Err()
+		}
+		return dispatch(ctx, call, target, site, hdr)
+	}
+	out, _ := h.ExecuteCrawl(context.Background(), map[string]any{
+		"url": "https://docs.example.com/", "sitemap": "skip", "webhook": map[string]any{"url": "https://hooks.example.com/in", "events": []any{"completed", "failed"}},
+	}, http.Header{}, "alice", "")
+	<-stuck
+	h.Close()
+	rec, ok := h.storedJob(context.Background(), "crawl", strField(out["id"]), "alice")
+	if !ok || rec.Status != jobCompleted || rec.Completed != 1 || !slices.Equal(events, []string{"crawl.completed"}) {
+		t.Fatalf("stopped crawl: %+v, events %v", rec, events)
+	}
+	if reply := asyncJobReply(*rec, 0, 0); reply["visibility"] != "private" || reply["finishedAt"] == nil || reply["hasMore"] != false {
+		t.Fatalf("a member's crawl: %v", reply)
+	}
+}
+
+func TestCrawlRefusesCollectionsOfOthers(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{}.handler(t, &calls)
+	for name, status := range map[string]int{"private:alice:docs": 403, "u:alice:docs": 403, "two words": 400} {
+		out, st := h.ExecuteCrawl(context.Background(), map[string]any{"url": "https://docs.example.com/", "collectionId": name}, http.Header{}, "owner", "")
+		if st != status || len(calls) != 0 {
+			t.Errorf("%s: %d %v", name, st, out)
+		}
 	}
 }
 

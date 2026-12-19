@@ -1,6 +1,9 @@
 package extract
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // jobBoardAdapters are the job board APIs implemented in internal/jobs instead of a manifest.
 var jobBoardAdapters = []DeclarativeAdapterSummary{
@@ -78,4 +81,24 @@ func AdapterIDs() []string {
 	}
 	slices.Sort(ids)
 	return slices.Compact(ids)
+}
+
+// AdapterOfHost returns the id of the adapter that names this host, or "" when there is none. One that names the host
+// exactly goes before one with a pattern.
+func AdapterOfHost(host string) string {
+	host = strings.TrimRight(strings.ToLower(strings.TrimSpace(host)), ".")
+	byPattern := ""
+	for _, list := range [][]DeclarativeAdapterSummary{loadRegistry().summaries, jobBoardAdapters} {
+		for _, a := range list {
+			for _, domain := range a.Domains {
+				switch {
+				case strings.EqualFold(domain, host):
+					return a.ID
+				case byPattern == "" && strings.Contains(domain, "*") && matchesHostPatternLinearGo(host, domain):
+					byPattern = a.ID
+				}
+			}
+		}
+	}
+	return byPattern
 }

@@ -7,16 +7,15 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { NonRetryableError } from 'cloudflare:workflows';
 import type { HubEventInput } from './activity-log';
 import { configureAdapterDiagnostics } from './adapter-diagnostics';
-import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { checkMemberJobRateQuota } from './caller-limits';
 import { hubShardNames } from './hub-shards';
 import { indexPage } from './node-page';
 import { type AskNode, createAskNode, type NodeRelayStub } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
-import { validatePublicHttpsTargetUrl } from './public-url';
+import { normalizeAddress } from './public-url';
 import { bypassedHosts, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
-import { COLLECTION_ID_RE, ensureD1ColumnIfMissing, INTERNAL_COLLECTION_ID_RE, resolveUserCollectionId } from './search-index';
+import { collectionKey, collectionName, ensureD1ColumnIfMissing } from './search-index';
 import {
   type ArtifactVisibility,
   type OptionalStorageBindings,
@@ -30,9 +29,6 @@ import { deliverSignedWebhook, type WebhookConfig, type WebhookEventType } from 
 
 /** A node reads pages for this long before it hands them over. */
 const STEP_SECONDS = 45;
-/** A crawl without news for this long has stopped. A step and its first retries take less. */
-const STALLED_AFTER_MS = 10 * 60_000;
-const MAX_MEMBER_ACTIVE_CRAWLS = 4;
 
 const crawlsUserIdMigratedDbs = new WeakSet<object>();
 const crawlsUserIdColumnVerifiedDbs = new WeakSet<object>();
@@ -60,16 +56,6 @@ export interface CrawlJobOptions {
   webhook?: WebhookConfig;
   target: 'auto' | 'agent';
   site?: string;
-}
-
-function validateCrawlPathPatterns(
-  patterns: unknown,
-  field: 'includePaths' | 'excludePaths',
-): { ok: true; patterns: string[] } | { ok: false; status: 400; error: 'invalid_pattern'; message: string } {
-  const checked = callCoreWasm<{ ok: boolean; patterns: string[]; message: string }>('path_patterns', { patterns, field });
-  return checked.ok
-    ? { ok: true, patterns: checked.patterns }
-    : { ok: false, status: 400, error: 'invalid_pattern', message: checked.message };
 }
 
 async function ensureCrawlsUserIdColumn(metaDb: D1Database): Promise<void> {
@@ -140,148 +126,54 @@ export async function createCrawlJob(params: {
   const activeAuth = getActiveCallerAuthContext();
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
-  const refusal = cookiesRefused(payload);
-  if (refusal) return { ok: false, status: 400, error: String(refusal.error), message: String(refusal.message) };
-  const urlCheck = validatePublicHttpsTargetUrl(payload.url, selfHost);
-  if (!urlCheck.ok) {
-    return { ok: false, status: 400, error: 'invalid_url', message: urlCheck.message };
-  }
-  urlCheck.url.hash = '';
-  const callerRespectRobots = !(payload.respectRobots === false || payload.robots === false);
-  if (!callerRespectRobots) {
-    const robCheck = validateCallRobotsPolicy(
-      JSON.stringify({ options: { respectRobots: false }, requests: [{ url: urlCheck.url.toString() }] }),
-      [...(robotsBypassAllowlist ?? [])],
-    );
-    if (!robCheck.ok) {
-      return { ok: false, status: 400, error: 'robots_required', message: robCheck.message };
-    }
-  }
-  const incCheck = validateCrawlPathPatterns(payload.includePaths, 'includePaths');
-  if (!incCheck.ok) {
-    return incCheck;
-  }
-  const excCheck = validateCrawlPathPatterns(payload.excludePaths, 'excludePaths');
-  if (!excCheck.ok) {
-    return excCheck;
-  }
-  if (!metaDb) {
-    return { ok: false, status: 503, error: 'tracking_not_configured', message: 'Async crawl requires META D1 binding' };
-  }
-  await ensureCrawlsUserIdColumn(metaDb);
-
-  if (isMemberCaller) {
-    if (!checkMemberJobRateQuota(`crawl:${effectiveUserId}`, now)) {
-      return {
-        ok: false,
-        status: 429,
-        error: 'rate_limited',
-        message: 'Per-user crawl rate quota exceeded. Please wait before starting additional crawls.',
-      };
-    }
-    const activeRow = await metaDb
-      .prepare("SELECT COUNT(*) AS c FROM crawls WHERE user_id = ? AND status IN ('queued', 'running')")
-      .bind(effectiveUserId)
-      .first<{ c: number }>()
-      .catch(() => null);
-    if ((activeRow?.c ?? 0) >= MAX_MEMBER_ACTIVE_CRAWLS) {
-      return {
-        ok: false,
-        status: 429,
-        error: 'rate_limited',
-        message: `Per-user concurrent crawl limit (${MAX_MEMBER_ACTIVE_CRAWLS}) reached.`,
-      };
-    }
-  }
-
-  let webhook: WebhookConfig | undefined;
-  if (payload.webhook && typeof payload.webhook === 'object') {
-    const w = payload.webhook as Record<string, unknown>;
-    const whCheck = validatePublicHttpsTargetUrl(w.url, selfHost);
-    if (!whCheck.ok) {
-      return { ok: false, status: 400, error: 'invalid_webhook_url', message: whCheck.message };
-    }
-    const allowedEvents = ['crawl.started', 'crawl.page', 'crawl.completed', 'crawl.failed'] as const;
-    const evs = Array.isArray(w.events)
-      ? w.events.filter((e): e is (typeof allowedEvents)[number] => allowedEvents.includes(e as never))
-      : undefined;
-    webhook = {
-      url: whCheck.url.toString(),
-      ...(typeof w.secret === 'string' && w.secret.trim() ? { secret: w.secret.trim() } : {}),
-      ...(evs && evs.length > 0 ? { events: evs } : {}),
-      ...(w.metadata && typeof w.metadata === 'object' ? { metadata: w.metadata as Record<string, unknown> } : {}),
-    };
-  }
-
   const crawlId = `crw_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
-  const rawColl = typeof payload.collectionId === 'string' ? payload.collectionId.trim() : crawlId;
-  const rawMaxDepth =
-    typeof payload.maxDepth === 'number' && Number.isFinite(payload.maxDepth)
-      ? payload.maxDepth
-      : typeof payload.maxDiscoveryDepth === 'number' && Number.isFinite(payload.maxDiscoveryDepth)
-        ? payload.maxDiscoveryDepth
-        : 2;
-  const regexOnFullURL = Boolean(payload.regexOnFullURL);
-  const rawSitemap = typeof payload.sitemap === 'string' ? payload.sitemap.trim().toLowerCase() : '';
-  const sitemapMode: 'include' | 'skip' | 'only' =
-    rawSitemap === 'skip' || payload.ignoreSitemap === true ? 'skip' : rawSitemap === 'only' ? 'only' : 'include';
-  const delayMs =
-    typeof payload.delay === 'number' && Number.isFinite(payload.delay) && payload.delay >= 0
-      ? Math.min(30_000, Math.round(payload.delay * 1_000))
-      : undefined;
+  if (metaDb) await ensureCrawlsUserIdColumn(metaDb);
+  const limits = isMemberCaller && metaDb ? await memberLoad(metaDb, effectiveUserId, now) : {};
 
-  const isPrivateCrawl = isPrivateRequestPayload(payload, effectiveUserId);
-  const options: CrawlJobOptions = {
-    userId: effectiveUserId,
-    visibility: isPrivateCrawl ? 'private' : 'public',
-    ...(callerRespectRobots ? {} : { respectRobots: false }),
-    limit: typeof payload.limit === 'number' && Number.isFinite(payload.limit) ? Math.min(200, Math.max(1, Math.floor(payload.limit))) : 25,
-    maxDepth: Math.min(8, Math.max(0, Math.floor(rawMaxDepth))),
-    allowSubdomains: Boolean(payload.allowSubdomains),
-    allowExternalLinks: Boolean(payload.allowExternalLinks),
-    crawlEntireDomain: typeof payload.crawlEntireDomain === 'boolean' ? payload.crawlEntireDomain : true,
-    regexOnFullURL,
-    ignoreQueryParameters: Boolean(payload.ignoreQueryParameters),
-    deduplicateSimilarURLs: payload.deduplicateSimilarURLs !== false,
-    sitemap: sitemapMode,
-    ...(delayMs !== undefined ? { delayMs } : {}),
-    includePaths: incCheck.patterns,
-    excludePaths: excCheck.patterns,
-    ...(COLLECTION_ID_RE.test(rawColl) || INTERNAL_COLLECTION_ID_RE.test(rawColl) ? { collectionId: rawColl } : {}),
-    ...(payload.renderMode === 'auto' || payload.renderMode === 'always' || payload.renderMode === 'off'
-      ? { renderMode: payload.renderMode }
-      : {}),
-    ...(webhook ? { webhook } : {}),
-    target: payload.target === 'agent' ? 'agent' : 'auto',
-    ...(typeof payload.site === 'string' && payload.site.trim() ? { site: payload.site.trim() } : {}),
+  const { webhook } = payload as { webhook?: { url?: unknown } };
+  const asked = {
+    ...payload,
+    url: normalizeAddress(payload.url),
+    ...(webhook && typeof webhook === 'object' ? { webhook: { ...webhook, url: normalizeAddress(webhook.url) } } : {}),
   };
+  const { refusal, rootUrl, options, stored } = callCoreWasm<{ refusal?: Refusal; rootUrl: string; options: CrawlJobOptions; stored: unknown }>(
+    'crawl_request',
+    { payload: asked, selfHost, userId: effectiveUserId, crawlId, canStore: Boolean(metaDb), isMember: isMemberCaller, ...limits },
+  );
+  if (refusal) return { ok: false, ...refusal };
+  if (options.respectRobots === false) {
+    const robots = validateCallRobotsPolicy(JSON.stringify({ options: { respectRobots: false }, requests: [{ url: rootUrl }] }), [
+      ...(robotsBypassAllowlist ?? []),
+    ]);
+    if (!robots.ok) return { ok: false, status: 400, error: 'robots_required', message: robots.message };
+  }
 
-  await metaDb
+  await metaDb!
     .prepare(
       `INSERT INTO crawls (id, user_id, root_url, status, options_json, discovered_count, fetched_count, failed_count, created_at, updated_at)
        VALUES (?, ?, ?, 'queued', ?, 1, 0, 0, ?, ?)`,
     )
-    .bind(crawlId, effectiveUserId, urlCheck.url.toString(), JSON.stringify(storedCrawlOptions(options)), now, now)
+    .bind(crawlId, effectiveUserId, rootUrl, JSON.stringify(stored), now, now)
     .run();
 
-  return { ok: true, crawlId, rootUrl: urlCheck.url.toString(), options };
+  return { ok: true, crawlId, rootUrl, options };
 }
 
-/** The options as stored: without the caller's webhook secret. */
-function storedCrawlOptions(options: CrawlJobOptions): Record<string, unknown> {
-  const { webhook } = options;
-  return { ...options, ...(webhook?.secret ? { webhook: { ...webhook, secret: undefined, hasSecret: true } } : {}) };
+interface Refusal {
+  status: number;
+  error: string;
+  message: string;
 }
 
-function toDisplayCollectionId(rawStoredCollectionId: string | undefined, effectiveUserId: string): string | undefined {
-  if (!rawStoredCollectionId || !rawStoredCollectionId.startsWith('private:')) {
-    return rawStoredCollectionId;
-  }
-  const pm = /^private:([A-Za-z0-9_-]{1,64}):([A-Za-z0-9_.:-]{1,64})$/.exec(rawStoredCollectionId);
-  if (pm && pm[1] === effectiveUserId && pm[2]) {
-    return pm[2];
-  }
-  return rawStoredCollectionId;
+/** What a member has started and has going. */
+async function memberLoad(db: D1Database, userId: string, now: number): Promise<{ overRate: boolean; running: number }> {
+  const overRate = !checkMemberJobRateQuota(`crawl:${userId}`, now);
+  const row = await db
+    .prepare("SELECT COUNT(*) AS c FROM crawls WHERE user_id = ? AND status IN ('queued', 'running')")
+    .bind(userId)
+    .first<{ c: number }>()
+    .catch(() => null);
+  return { overRate, running: row?.c ?? 0 };
 }
 
 /** What a crawl has done so far. `state` is the node's own: the pages still to read and those already seen. */
@@ -417,10 +309,9 @@ async function storeCrawledPage(run: CrawlRun, userId: string, page: NodeCrawlPa
     ...(page.warnings?.length ? { warnings: page.warnings } : {}),
     ...(title ? { title } : {}), ...(sha ? { sha } : {}), ...(r2Key ? { r2Key } : { inline: markdown.slice(0, 262_144) }),
   });
-  const collection = env.SEARCH && options.collectionId ? resolveUserCollectionId(options.collectionId, userId, isPrivate ? 'private' : 'public') : null;
-  if (env.SEARCH && collection?.ok) {
+  if (env.SEARCH && options.collectionId) {
     await indexPage(env.SEARCH, {
-      collectionId: collection.scopedId,
+      collectionId: collectionKey(options.collectionId, userId, isPrivate),
       page: { url: page.url, markdown, ...(title ? { title } : {}), ...(page.contentState ? { contentState: page.contentState } : {}) },
       owner: isPrivate ? userId : '',
       now: Date.now(),
@@ -454,13 +345,11 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
   await run.env
     .META!.prepare(
       `UPDATE crawls
-       SET status = ?, options_json = ?, discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ?, finished_at = ?
-       WHERE id = ? AND status != 'cancelled'`,
+       SET status = ?1, options_json = CASE WHEN ?2 IS NULL THEN options_json ELSE json_set(options_json, '$.trace', json(?2)) END,
+           discovered_count = ?3, fetched_count = ?4, failed_count = ?5, updated_at = ?6, finished_at = ?6
+       WHERE id = ?7 AND status != 'cancelled'`,
     )
-    .bind(
-      status, JSON.stringify({ ...storedCrawlOptions(options), ...(progress.trace.length > 0 ? { trace: progress.trace } : {}) }),
-      progress.discovered, progress.fetched, progress.failed, now, now, crawlId,
-    )
+    .bind(status, progress.trace.length > 0 ? JSON.stringify(progress.trace) : null, progress.discovered, progress.fetched, progress.failed, now, crawlId)
     .run();
   const bypassed = bypassedHosts(progress.trace);
   if (bypassed.length > 0) {
@@ -471,7 +360,7 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
     run,
     problem === undefined ? 'crawl.completed' : 'crawl.failed',
     problem === undefined
-      ? { rootUrl: run.rootUrl, ...counts, collectionId: toDisplayCollectionId(options.collectionId, userId) }
+      ? { rootUrl: run.rootUrl, ...counts, ...(options.collectionId ? { collectionId: collectionName(options.collectionId, userId) } : {}) }
       : { rootUrl: run.rootUrl, error: problem },
   );
   return { status, ...counts, ...(progress.trace.length > 0 ? { trace: progress.trace } : {}) };
@@ -670,17 +559,7 @@ export async function getCrawlJobStatus(params: {
     }>();
   if (!row) return { ok: false, status: 404, error: 'crawl_not_found' };
 
-  let parsedOpts: Record<string, unknown> = {};
-  try {
-    parsedOpts = JSON.parse(row.options_json) as Record<string, unknown>;
-  } catch {
-    // ignore
-  }
-  const configuredLimit =
-    typeof parsedOpts.limit === 'number' && Number.isFinite(parsedOpts.limit) && parsedOpts.limit > 0
-      ? Math.floor(parsedOpts.limit)
-      : 25;
-
+  const parsedOpts = parseOptions(row.options_json);
   const isPrivateCrawl = effectiveUserId !== 'owner' || parsedOpts.visibility === 'private';
   await ensurePrivateCrawlPagesTable(metaDb);
 
@@ -697,44 +576,31 @@ export async function getCrawlJobStatus(params: {
     .first<{ ok_cnt: number | null; fail_cnt: number | null; last_fetched_at: number | null }>()
     .catch(() => null);
 
-  const liveOk = Number(crawlPagesAgg?.ok_cnt ?? 0);
-  const liveFail = Number(crawlPagesAgg?.fail_cnt ?? 0);
-  const lastFetchedAt = Number(crawlPagesAgg?.last_fetched_at ?? 0);
-  const effectiveFetched = Math.max(row.fetched_count, liveOk);
-  const effectiveFailed = Math.max(row.failed_count, liveFail);
-  const effectiveDiscovered = Math.max(row.discovered_count, effectiveFetched + effectiveFailed);
-  let effectiveStatus = row.status;
-  let effectiveUpdatedAt = Math.max(row.updated_at, lastFetchedAt);
-  let effectiveFinishedAt = row.finished_at;
-
-  if (
-    (row.status === 'queued' || row.status === 'running') &&
-    (effectiveFetched + effectiveFailed >= configuredLimit || now - effectiveUpdatedAt > STALLED_AFTER_MS)
-  ) {
-    effectiveStatus = effectiveFetched > 0 ? 'completed' : 'failed';
-    effectiveUpdatedAt = now;
-    effectiveFinishedAt = row.finished_at ?? (lastFetchedAt > 0 ? lastFetchedAt : now);
+  const asked = { offset: Math.floor(offset), limit: Math.floor(limit) };
+  const { record, ended, reply, ...range } = callCoreWasm<CrawlState>('crawl_status', {
+    record: {
+      id: row.id, userId: effectiveUserId, rootUrl: row.root_url, status: row.status, private: isPrivateCrawl,
+      collectionId: parsedOpts.collectionId, limit: Math.floor(Number(parsedOpts.limit)) || 0,
+      counts: { discovered: row.discovered_count, fetched: row.fetched_count, failed: row.failed_count },
+      createdAt: row.created_at, updatedAt: row.updated_at, finishedAt: row.finished_at,
+    },
+    stored: { fetched: crawlPagesAgg?.ok_cnt ?? 0, failed: crawlPagesAgg?.fail_cnt ?? 0, lastFetchedAt: crawlPagesAgg?.last_fetched_at ?? 0 },
+    ...asked,
+    now,
+  });
+  if (ended) {
+    const { counts } = record;
     await metaDb
       .prepare(
         `UPDATE crawls
          SET status = ?, discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ?, finished_at = ?
          WHERE id = ? AND status IN ('queued', 'running')`,
       )
-      .bind(
-        effectiveStatus,
-        effectiveDiscovered,
-        effectiveFetched,
-        effectiveFailed,
-        effectiveUpdatedAt,
-        effectiveFinishedAt,
-        crawlId,
-      )
+      .bind(record.status, counts.discovered, counts.fetched, counts.failed, record.updatedAt, record.finishedAt, crawlId)
       .run()
       .catch(() => undefined);
   }
 
-  const safeOffset = Math.max(0, Math.floor(offset));
-  const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
   const rows =
     (
       await metaDb
@@ -745,7 +611,7 @@ export async function getCrawlJobStatus(params: {
            ORDER BY fetched_at ASC, id ASC
            LIMIT ? OFFSET ?`,
         )
-        .bind(crawlId, effectiveUserId, safeLimit + 1, safeOffset)
+        .bind(crawlId, effectiveUserId, range.limit, range.offset)
         .all<{
           url: string;
           status: number;
@@ -757,10 +623,9 @@ export async function getCrawlJobStatus(params: {
           warnings_json: string | null;
         }>()
     ).results ?? [];
-  const hasMoreRows = rows.length > safeLimit;
   const keyPrefix = isPrivateCrawl ? `private/${effectiveUserId}/` : 'derived/';
   const data = await Promise.all(
-    rows.slice(0, safeLimit).map(async (p) => {
+    rows.map(async (p) => {
       const stored = bucket && p.r2_key?.startsWith(keyPrefix) ? await bucket.get(p.r2_key) : null;
       const markdown = stored ? await stored.text() : p.markdown_inline;
       return {
@@ -776,31 +641,26 @@ export async function getCrawlJobStatus(params: {
     }),
   );
 
-  const rawStoredCollectionId = typeof parsedOpts.collectionId === 'string' ? parsedOpts.collectionId : undefined;
-  const displayCollectionId = toDisplayCollectionId(rawStoredCollectionId, effectiveUserId);
+  const trace = Array.isArray(parsedOpts.trace) && parsedOpts.trace.length > 0 ? { trace: parsedOpts.trace } : {};
+  return { ok: true, crawl: { ...reply, ...trace, data } };
+}
 
-  return {
-    ok: true,
-    crawl: {
-      id: row.id,
-      rootUrl: row.root_url,
-      status: effectiveStatus,
-      ...(isPrivateCrawl ? { visibility: 'private' as const } : {}),
-      collectionId: displayCollectionId,
-      discoveredCount: effectiveDiscovered,
-      fetchedCount: effectiveFetched,
-      failedCount: effectiveFailed,
-      createdAt: row.created_at,
-      updatedAt: effectiveUpdatedAt,
-      finishedAt: effectiveFinishedAt,
-      offset: safeOffset,
-      limit: safeLimit,
-      hasMore: hasMoreRows,
-      nextOffset: hasMoreRows ? safeOffset + data.length : null,
-      ...(Array.isArray(parsedOpts.trace) && parsedOpts.trace.length > 0 ? { trace: parsedOpts.trace } : {}),
-      data,
-    },
-  };
+/** A crawl as Go describes it (`internal/crawljob`): its record brought up to date, and the reply without the pages. */
+interface CrawlState {
+  record: { status: string; counts: { discovered: number; fetched: number; failed: number }; updatedAt: number; finishedAt: number | null };
+  /** The crawl ended here: it has read all it may, or it stopped. */
+  ended: boolean;
+  reply: Record<string, unknown>;
+  offset: number;
+  limit: number;
+}
+
+function parseOptions(json: string | undefined): Record<string, unknown> {
+  try {
+    return (JSON.parse(json ?? '{}') as Record<string, unknown> | null) ?? {};
+  } catch {
+    return {};
+  }
 }
 
 export async function cancelCrawlJob(
@@ -827,15 +687,7 @@ export async function cancelCrawlJob(
   if ((res.meta?.changes ?? 0) === 0 && !row) {
     return { ok: false, status: 404 };
   }
-  let isPrivateCrawl = effectiveUserId !== 'owner';
-  if (!isPrivateCrawl && typeof row?.options_json === 'string') {
-    try {
-      const parsedOpts = JSON.parse(row.options_json) as Record<string, unknown>;
-      if (parsedOpts?.visibility === 'private') isPrivateCrawl = true;
-    } catch {
-      // ignore malformed options_json
-    }
-  }
+  const isPrivateCrawl = effectiveUserId !== 'owner' || parseOptions(row?.options_json).visibility === 'private';
   return {
     ok: true,
     status: 200,
@@ -843,63 +695,7 @@ export async function cancelCrawlJob(
   };
 }
 
-/**
- * Translates natural-language crawl instructions (`prompt`) into structured `crawl` parameters
- * (`POST /v1/crawl/params-preview` & `/v2/crawl/params-preview`) with zero external dependencies.
- */
-export function previewCrawlParams(payload: Record<string, unknown>, selfHost?: string): {
-  ok: boolean;
-  status: number;
-  body: Record<string, unknown>;
-} {
-  const urlCheck = validatePublicHttpsTargetUrl(payload.url, selfHost);
-  if (!urlCheck.ok) {
-    return { ok: false, status: 400, body: { ok: false, success: false, error: 'invalid_url', message: urlCheck.message } };
-  }
-  urlCheck.url.hash = '';
-  const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
-  const lower = prompt.toLowerCase();
-
-  const includePaths: string[] = [];
-  const excludePaths: string[] = [];
-
-  for (const m of prompt.matchAll(/(?:only|include|under)\s+((?:\/[a-zA-Z0-9._*-]+(?:\s*(?:,|and|or)\s*)?)+)/gi)) {
-    for (const seg of m[1]!.split(/\s*(?:,|and|or)\s*/i)) {
-      const clean = seg.trim();
-      if (clean.startsWith('/') && !includePaths.includes(clean)) includePaths.push(clean);
-    }
-  }
-  for (const m of prompt.matchAll(/(?:skip|exclude|ignore|avoid|without)\s+((?:\/[a-zA-Z0-9._*-]+(?:\s*(?:,|and|or)\s*)?)+)/gi)) {
-    for (const seg of m[1]!.split(/\s*(?:,|and|or)\s*/i)) {
-      const clean = seg.trim();
-      if (clean.startsWith('/') && !excludePaths.includes(clean)) excludePaths.push(clean);
-    }
-  }
-
-  const limitMatch = /\b(?:limit|max|up\s+to)\s+(\d{1,4})\s*(?:pages?|urls?)?\b/i.exec(prompt);
-  const depthMatch = /\b(?:depth|levels?)\s*(?:of|:|=|up\s+to)?\s*(\d)\b/i.exec(prompt);
-  const allowSubdomains = /\b(?:include|allow|across)\s+subdomains?\b/i.test(lower) && !/\bno\s+subdomains?\b/i.test(lower);
-  const sitemapOnly = /\bsitemap\s+only\b/i.test(lower);
-  const skipSitemap = /\b(?:skip|ignore|no)\s+sitemaps?\b/i.test(lower);
-
-  const preview = {
-    url: urlCheck.url.toString(),
-    limit: limitMatch ? Math.min(200, Math.max(1, Number(limitMatch[1]))) : 25,
-    maxDiscoveryDepth: depthMatch ? Math.min(8, Math.max(0, Number(depthMatch[1]))) : 2,
-    allowSubdomains,
-    crawlEntireDomain: includePaths.length === 0 && urlCheck.url.pathname === '/',
-    sitemap: sitemapOnly ? 'only' : skipSitemap ? 'skip' : 'include',
-    ...(includePaths.length > 0 ? { includePaths } : {}),
-    ...(excludePaths.length > 0 ? { excludePaths } : {}),
-  };
-
-  return {
-    ok: true,
-    status: 200,
-    body: {
-      ok: true,
-      success: true,
-      data: preview,
-    },
-  };
+/** Turns instructions in plain words (`prompt`) into the parameters of a crawl. */
+export function previewCrawlParams(payload: Record<string, unknown>, selfHost?: string): { status: number; body: Record<string, unknown> } {
+  return callCoreWasm('crawl_preview', { payload: { ...payload, url: normalizeAddress(payload.url) }, selfHost });
 }

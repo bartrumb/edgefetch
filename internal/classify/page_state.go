@@ -148,6 +148,11 @@ var textChecks = []func(*page) *ContentStateResult{
 	(*page).blankSearchForm,
 }
 
+// IsPage reports whether an answer with this content state is the page itself, which is worth indexing.
+func IsPage(state string) bool {
+	return state != "soft_404" && state != "login_wall" && state != "temporarily_unavailable"
+}
+
 // ClassifyContentState classifies a response into `"active"`, `"closed_posting"`, `"soft_404"`, `"temporarily_unavailable"`,
 // `"login_wall"`, or `"empty_shell"`
 // while applying word-count and structural vetoes so technical articles discussing HTTP 404 or authentication stay `"active"`.

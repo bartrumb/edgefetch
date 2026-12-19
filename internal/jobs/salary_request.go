@@ -1,0 +1,86 @@
+package jobs
+
+import (
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+)
+
+const (
+	defaultSalaryAgeDays = 180
+	maxSalaryAgeDays     = 730
+	// salaryRefreshBelow is the number of matching pay ranges under which a fresh jobs search is run.
+	salaryRefreshBelow = 5
+
+	// MaxSalaryObservationsRead is how many stored pay ranges one answer is made from, the newest first.
+	MaxSalaryObservationsRead = 2000
+)
+
+// SalaryRequest is what a caller asks of `salaries`.
+type SalaryRequest struct {
+	Title    string      `json:"title"`
+	Location string      `json:"location,omitempty"`
+	Company  string      `json:"company,omitempty"`
+	Refresh  bool        `json:"refresh"` // run a jobs search first, however many ranges are stored
+	SinceMs  int64       `json:"sinceMs"` // older ranges do not count
+	Query    SalaryQuery `json:"query"`
+}
+
+// ReadSalaryRequest checks a call of `salaries`.
+func ReadSalaryRequest(payload map[string]any, nowMs int64) (*SalaryRequest, *callerinput.Refusal) {
+	title := firstRunes(callerinput.Text(payload["title"]), 200)
+	if title == "" {
+		return nil, callerinput.Refuse("missing_title", "salaries requires `title` (e.g. \"Senior Software Engineer\").")
+	}
+	family, seniority := MatchTitleQuery(title)
+	if family == "" {
+		return nil, callerinput.Refuse("unrecognized_title", fmt.Sprintf("Could not normalize title %q.", title))
+	}
+	if asked := callerinput.Text(payload["seniority"]); asked != "" {
+		seniority = asked
+	}
+	days := defaultSalaryAgeDays
+	if asked, ok := callerinput.Number(payload["maxAgeDays"]); ok && asked > 0 {
+		days = callerinput.Int(asked, days, 1, maxSalaryAgeDays)
+	}
+	location := firstRunes(callerinput.Text(payload["location"]), 200)
+	company := firstRunes(callerinput.Text(payload["company"]), 120)
+	return &SalaryRequest{
+		Title: title, Location: location, Company: company,
+		Refresh: payload["refresh"] == true,
+		SinceMs: nowMs - int64(days)*24*60*60*1000,
+		Query: SalaryQuery{
+			TitleFamily: family, Seniority: seniority, LocationBucket: NormalizeLocationQuery(location), Company: company,
+			Currency: firstRunes(strings.ToUpper(callerinput.Text(payload["currency"])), 3), Basis: callerinput.Text(payload["basis"]),
+			MaxAgeDays: days, NowMs: nowMs,
+		},
+	}, nil
+}
+
+// SalaryAnswer is the reply to a call of `salaries`.
+type SalaryAnswer struct {
+	OK bool `json:"ok"`
+	SalaryReport
+	Refreshed bool   `json:"refreshed"`
+	Source    string `json:"source"`
+}
+
+// Answer makes the reply from the stored pay ranges. needsSearch is set when a jobs search should look for more first;
+// refreshed says that one was run.
+func (r *SalaryRequest) Answer(stored []SalaryObservation, refreshed bool) (answer SalaryAnswer, needsSearch bool) {
+	report := AggregateSalaries(stored, r.Query)
+	answer = SalaryAnswer{
+		OK: true, SalaryReport: report, Refreshed: refreshed,
+		Source: "employer-posted pay ranges from official ATS job boards seen by EdgeFetch jobs searches",
+	}
+	return answer, !refreshed && (r.Refresh || report.Matched < salaryRefreshBelow)
+}
+
+func firstRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return strings.TrimSpace(string([]rune(s)[:n]))
+}

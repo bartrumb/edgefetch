@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 )
 
 // openRouterRoundTripper answers openrouter.ai rerank calls with reply and forwards everything else unchanged.
@@ -30,6 +32,8 @@ func (rt *openRouterRoundTripper) RoundTrip(r *http.Request) (*http.Response, er
 	status, text := rt.reply(body.Model)
 	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(text)), Header: http.Header{}, Request: r}, nil
 }
+
+func hasRerank(out map[string]any) bool { _, ok := out["rerank"]; return ok }
 
 func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 	searx := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -56,19 +60,19 @@ func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 		return 200, `{"results":[{"index":2,"relevance_score":0.97},{"index":0,"relevance_score":0.2},{"index":1,"relevance_score":0.1}]}`
 	}}
 	out := run(good, "cohere/rerank-5-fast")
-	if first(out) != "https://c.example.com/" || good.called != 1 || out["rerank"].(map[string]any)["applied"] != true {
+	if first(out) != "https://c.example.com/" || good.called != 1 || out["rerank"].(*rerank.Info).Applied != true {
 		t.Fatalf("expected the reranker's pick on top: %+v", out)
 	}
 
 	bad := &openRouterRoundTripper{reply: func(string) (int, string) { return 502, "upstream" }}
 	out = run(bad, "cohere/rerank-5-fast")
-	if first(out) != "https://a.example.com/" || out["rerank"].(map[string]any)["applied"] != false {
+	if first(out) != "https://a.example.com/" || out["rerank"].(*rerank.Info).Applied != false {
 		t.Fatalf("a rerank failure must keep the fused order: %+v", out)
 	}
 
 	off := &openRouterRoundTripper{reply: func(string) (int, string) { return 200, "{}" }}
 	out = run(off, "")
-	if off.called != 0 || out["rerank"] != nil || first(out) != "https://a.example.com/" {
+	if off.called != 0 || hasRerank(out) || first(out) != "https://a.example.com/" {
 		t.Fatalf("no model configured must not rerank: %+v", out)
 	}
 
@@ -76,12 +80,12 @@ func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 	// named model reranks even when the operator set none.
 	optOut := &openRouterRoundTripper{reply: good.reply}
 	out = run(optOut, "cohere/rerank-5-fast", `"false"`)
-	if optOut.called != 0 || out["rerank"] != nil {
+	if optOut.called != 0 || hasRerank(out) {
 		t.Fatalf(`rerank "false" must skip the call: %+v`, out)
 	}
 	optIn := &openRouterRoundTripper{reply: good.reply}
 	out = run(optIn, "", `"mongodb/rerank-2.5"`)
-	if optIn.called != 1 || first(out) != "https://c.example.com/" || out["rerank"].(map[string]any)["model"] != "mongodb/rerank-2.5" {
+	if optIn.called != 1 || first(out) != "https://c.example.com/" || out["rerank"].(*rerank.Info).Model != "mongodb/rerank-2.5" {
 		t.Fatalf("a named per-request model must rerank: %+v", out)
 	}
 }

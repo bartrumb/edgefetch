@@ -7,53 +7,39 @@
 
 import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer, type TraceContext } from './otel';
 import { fitOneCall } from './markdown-checks';
-import { sanitizeStorageUserId, type ArtifactVisibility } from './storage';
+import { type ArtifactVisibility } from './storage';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const SEARCH_BATCH_INSERT_LIMIT = 45; // <= 46 statements per db.batch() including initial DELETE
 export const WARN_SEARCH_DB_BYTES = 7 * 1024 * 1024 * 1024; // 7 GB warning threshold
 export const MAX_SEARCH_DB_BYTES = 9 * 1024 * 1024 * 1024; // 9 GB hard stop for new indexing
-export const COLLECTION_ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
-export const INTERNAL_COLLECTION_ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
+/** Whether a key can be one that `resolveUserCollectionId` gave. */
+export const isCollectionKey = (key: string): boolean => /^[A-Za-z0-9_.:-]{1,128}$/.test(key);
 
 export { ensureD1ColumnIfMissing } from './d1-schema';
 
 /**
- * Resolves a caller-supplied collection name into a tenant-isolated FTS5 `collection_id`:
- *  - Explicit `private:<targetUserId>:<name>` is allowed ONLY when `<targetUserId>` matches `userId` (`403` otherwise).
- *  - Non-owner users (`gh_<id>`) or `visibility === 'private'` automatically namespace `<name>` to `private:<userId>:<name>`.
- *  - Single-owner `userId === 'owner'` with `visibility === 'public'` preserves `<name>` unchanged for backward compatibility.
+ * Finds the collection a caller names (Go `internal/tenant`). What a member stores, and what the owner stores as private,
+ * is kept apart under the user's name.
  */
 export function resolveUserCollectionId(
   rawCollectionId: string,
   userId = 'owner',
   visibility: ArtifactVisibility = 'public',
 ): { ok: true; scopedId: string; displayId: string } | { ok: false; status: number; error: string; message: string } {
-  const trimmed = rawCollectionId.trim();
-  const safeUser = sanitizeStorageUserId(userId);
-  if (trimmed.startsWith('private:')) {
-    const m = /^private:([A-Za-z0-9_-]{1,64}):([A-Za-z0-9_.:-]{1,64})$/.exec(trimmed);
-    if (!m) {
-      return { ok: false, status: 400, error: 'invalid_collection_id', message: 'Invalid private collection identifier' };
-    }
-    if (m[1] !== safeUser) {
-      return { ok: false, status: 403, error: 'forbidden_collection', message: 'Access to another user private collection is forbidden' };
-    }
-    const scopedId = `private:${safeUser}:${m[2]}`;
-    return { ok: true, scopedId, displayId: trimmed };
-  }
-  if (!COLLECTION_ID_RE.test(trimmed)) {
-    return { ok: false, status: 400, error: 'invalid_collection_id', message: 'Invalid collection identifier' };
-  }
-  if (safeUser !== 'owner' || visibility === 'private') {
-    const scopedId = `private:${safeUser}:${trimmed}`;
-    if (!INTERNAL_COLLECTION_ID_RE.test(scopedId)) {
-      return { ok: false, status: 400, error: 'invalid_collection_id', message: 'Collection identifier exceeds maximum length' };
-    }
-    return { ok: true, scopedId, displayId: trimmed };
-  }
-  return { ok: true, scopedId: trimmed, displayId: trimmed };
+  const { collection, refusal } = callCoreWasm<{
+    collection: { key: string; name: string };
+    refusal: { status: number; error: string; message: string } | null;
+  }>('collection_resolve', { name: rawCollectionId, userId, private: visibility === 'private' });
+  return refusal ? { ok: false, ...refusal } : { ok: true, scopedId: collection.key, displayId: collection.name };
 }
+
+/** The key of a collection by the name or key this hub stored with a job. */
+export const collectionKey = (stored: string, userId: string, isPrivate: boolean): string =>
+  callCoreWasm<{ key: string }>('collection_key', { key: stored, userId, private: isPrivate }).key;
+
+/** The name a user knows a stored collection by. */
+export const collectionName = (key: string, userId: string): string => callCoreWasm<{ name: string }>('collection_name', { key, userId }).name;
 
 export interface MarkdownChunk {
   ordinal: number;
@@ -99,26 +85,11 @@ export interface PageToIndex {
   fetchedAt: number;
 }
 
-/** Shortens a title without cutting a character or an HTML entity in half. */
-export function capExtractedTitleLength(title: string, maxChars: number): string {
-  if (title.length <= maxChars) return title;
-  let cut = maxChars;
-  if (cut > 0) {
-    const prevCode = title.charCodeAt(cut - 1);
-    if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
-      cut--;
-    }
-  }
-  const sliced = title
-    .slice(0, cut)
-    .replace(/&(?:#x[0-9a-fA-F]*|#\d*|[A-Za-z][A-Za-z0-9]*)?$/, '');
-  return sliced.trim();
-}
-
-/** Splits Markdown into passages at headings, blocks and sentences (Go `internal/passages`). */
-export function splitPassages(markdown: string): MarkdownChunk[] {
-  if (!markdown.trim()) return [];
-  return callCoreWasmRaw<{ passages: MarkdownChunk[] | null }>('passages', {}, fitOneCall(markdown)).passages ?? [];
+/** Splits Markdown into passages at headings, blocks and sentences, and shortens the title (Go `internal/passages`). */
+export function splitPassages(markdown: string, title = ''): { passages: MarkdownChunk[]; title: string } {
+  if (!markdown.trim()) return { passages: [], title };
+  const found = callCoreWasmRaw<{ passages: MarkdownChunk[] | null; title: string }>('passages', { title }, fitOneCall(markdown));
+  return { passages: found.passages ?? [], title: found.title };
 }
 
 export class D1FtsSearchIndex {
@@ -154,7 +125,7 @@ export class D1FtsSearchIndex {
 
   async replacePageChunks(params: PageToIndex & { tracer?: RequestTracer | TraceContext }): Promise<ReplacePageChunksResult> {
     const { collectionId } = params;
-    if (!INTERNAL_COLLECTION_ID_RE.test(collectionId)) {
+    if (!isCollectionKey(collectionId)) {
       throw new Error(`invalid collectionId: ${collectionId}`);
     }
 
@@ -186,8 +157,7 @@ export class D1FtsSearchIndex {
     if (this.lastKnownDbSizeBytes === 0) {
       await this.observeMeta((await this.db.prepare('SELECT 1 AS ok').run()).meta); // every reply states the size
     }
-    const chunks = splitPassages(page.markdown);
-    const title = capExtractedTitleLength(page.title, 300);
+    const { passages: chunks, title } = splitPassages(page.markdown, page.title);
 
     let rowsWritten = 0;
     // The first batch also deletes the page's old passages, so that a search never finds both.
@@ -236,7 +206,7 @@ export class D1FtsSearchIndex {
     tracer?: RequestTracer | TraceContext;
   }): Promise<SearchChunkHit[]> {
     const { collectionId, query, limit = 10, tracer } = params;
-    if (!INTERNAL_COLLECTION_ID_RE.test(collectionId)) return [];
+    if (!isCollectionKey(collectionId)) return [];
     const terms = callCoreWasm<{ terms: string[] | null }>('collection_terms', { query }).terms ?? [];
     if (terms.length === 0) return [];
     const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));

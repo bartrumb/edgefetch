@@ -207,6 +207,7 @@ func TestSetPartUploadsAreCheckedAgainstTheJob(t *testing.T) {
 		for k, v := range map[string]string{
 			"Authorization": "Bearer " + setAgentTok, "X-Agent-Site": "site-1", "X-Job-Id": job, "X-Job-Nonce": "nonce1",
 			"X-Content-Sha256": p.ref.Content, "X-Content-Bytes": strconv.Itoa(p.ref.Bytes), "X-Artifact-Kind": p.kind,
+			"X-Request-Id": "req-1", "X-Artifact-Retention": "transient",
 		} {
 			req.Header.Set(k, v)
 		}

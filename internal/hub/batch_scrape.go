@@ -5,20 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
 
-	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
-)
-
-const (
-	maxBatchURLs            = 100
-	defaultBatchConcurrency = 4
-	maxBatchConcurrency     = 8
 )
 
 // HandleBatchScrape serves `POST /v1/batch/scrape`.
@@ -52,31 +44,34 @@ func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[strin
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.batch_scrape", 1, nil)
 	defer func() { finishJobReply(span, status) }()
 
-	urls, invalid, problem := h.batchURLs(payload)
-	if problem != nil {
-		return problem, http.StatusBadRequest
+	batch, refusal := crawljob.ReadBatch(payload, ownerID, h.callerAddress)
+	if refusal != nil {
+		return refusal.Body(), refusal.Status
 	}
 	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
 	if !respectRobots {
-		if refusal := h.refuseRobotsBypass(ctx, urls); refusal != nil {
+		if refusal := h.refuseRobotsBypass(ctx, batch.URLs); refusal != nil {
 			return refusal, http.StatusBadRequest
 		}
 	}
-	item, err := batchItemRequest(payload)
+	item, err := batchItemRequest(batch.Item)
 	if err != nil {
 		return map[string]any{"ok": false, "error": "bad_request", "message": "A scrape option has the wrong type."}, http.StatusBadRequest
 	}
 	item.RespectRobots, item.Robots = crawl.Bool(respectRobots), nil
 
-	rec := AsyncJobRecord{Kind: "batch", ID: "bch_" + randomHex(12), OwnerID: ownerID, Status: jobScraping, Total: len(urls), Failed: len(invalid), Errors: invalid}
+	if batch.Private {
+		item.Visibility = "private"
+	}
+
+	rec := AsyncJobRecord{Kind: "batch", ID: "bch_" + randomHex(12), OwnerID: ownerID, Status: jobScraping, Total: len(batch.URLs), Failed: len(batch.Invalid), Errors: batch.Invalid}
 	wait := payload["sync"] == true
-	concurrency := intField(payload["maxConcurrency"], defaultBatchConcurrency, 1, maxBatchConcurrency)
 	hdr = hdr.Clone()
-	job, refusal, st := h.runJob(ctx, rec, wait, func(ctx context.Context, job *liveJob) {
-		h.scrapeBatch(ctx, job, urls, item, concurrency, hdr, ownerID)
+	job, refused, st := h.runJob(ctx, rec, wait, func(ctx context.Context, job *liveJob) {
+		h.scrapeBatch(ctx, job, batch.URLs, item, batch.Concurrency, hdr, ownerID)
 	})
-	if refusal != nil {
-		return refusal, st
+	if refused != nil {
+		return refused, st
 	}
 	if wait {
 		rec = job.snapshot()
@@ -117,47 +112,17 @@ func (h *RouteHandler) scrapeBatch(ctx context.Context, job *liveJob, urls []str
 		job.update(func(rec *AsyncJobRecord) {
 			for i, page := range pages {
 				appendTrace(rec, page)
-				if okVal, _ := page["ok"].(bool); codes[i] == http.StatusOK && okVal {
+				problem := crawljob.Problem(codes[i], page)
+				if problem == "" {
 					rec.Completed++
 					rec.Data = append(rec.Data, page)
 					continue
 				}
 				rec.Failed++
-				rec.Errors = append(rec.Errors, map[string]any{"url": chunk[i], "status": codes[i], "error": scrapeProblem(page, codes[i])})
+				rec.Errors = append(rec.Errors, map[string]any{"url": chunk[i], "status": codes[i], "error": problem})
 			}
 		})
 	}
-}
-
-func scrapeProblem(page map[string]any, status int) string {
-	return firstNonEmpty(strField(page["problem"]), strField(page["message"]), strField(page["error"]), fmt.Sprintf("HTTP %d", status))
-}
-
-// batchURLs returns the URLs to scrape, and the refused ones when the caller set ignoreInvalidURLs.
-func (h *RouteHandler) batchURLs(payload map[string]any) (urls []string, invalid []map[string]any, problem map[string]any) {
-	if callerinput.HasCookies(payload) {
-		return nil, nil, callerinput.CookiesRefused(true)
-	}
-	raw := stringSliceField(payload["urls"])
-	if len(raw) == 0 {
-		return nil, nil, map[string]any{"ok": false, "error": "missing_urls", "message": "urls must be a non-empty array of public https:// URLs"}
-	}
-	if len(raw) > maxBatchURLs {
-		return nil, nil, map[string]any{"ok": false, "error": "too_many_urls", "message": "maximum 100 URLs per batch/scrape job"}
-	}
-	for _, u := range raw {
-		pu, err := url.Parse(strings.TrimSpace(u))
-		if err == nil && pu.Host != "" && h.allowURL(pu) == nil {
-			urls = append(urls, pu.String())
-			continue
-		}
-		msg := "not a public https:// URL"
-		if payload["ignoreInvalidURLs"] != true {
-			return nil, nil, map[string]any{"ok": false, "error": "invalid_url", "message": msg}
-		}
-		invalid = append(invalid, map[string]any{"url": u, "error": msg})
-	}
-	return urls, invalid, nil
 }
 
 // batchItemRequest reads the scrape options that apply to every URL of the batch.

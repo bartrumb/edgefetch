@@ -1,10 +1,6 @@
 /**
- * Salary aggregation (`salaries` tool / `POST /v1/salaries`) — thin Cloudflare glue over Go `internal/jobs/salary.go`.
- *
- * Every `jobs` search records the employer-posted pay ranges it returned (official ATS boards) as observations in META
- * D1, keyed by posting URL. `salaries` normalizes the caller's title/location in Go, reads matching observations, and
- * aggregates them in Go (percentiles, seniority/location/company breakdowns, per-employer collapse). When data is thin
- * (or `refresh: true`), it first runs a bounded jobs search to collect fresh observations.
+ * The stored pay ranges behind the `salaries` tool and `POST /v1/salaries`. Every `jobs` search records the ranges
+ * employers posted as rows in META, one per posting. Go (`internal/jobs`) reads the call and makes the report.
  */
 
 import { callCoreWasm } from './wasm-bridge';
@@ -15,12 +11,8 @@ const SALARY_OBS_DDL =
   'location_bucket TEXT NOT NULL, currency TEXT NOT NULL, seen_at INTEGER NOT NULL, obs_json TEXT NOT NULL)';
 const SALARY_OBS_INDEX_DDL =
   'CREATE INDEX IF NOT EXISTS jobs_salary_observations_family ON jobs_salary_observations (title_family, seen_at)';
-/** Observations read per aggregation (most recent first). */
-export const MAX_SALARY_OBSERVATIONS_READ = 2_000;
+/** One D1 batch holds no more rows than this. */
 const MAX_SALARY_OBSERVATIONS_WRITE = 100;
-/** Below this many matching observations, `salaries` tops up with a live jobs search (when allowed). */
-export const SALARY_REFRESH_THRESHOLD = 5;
-const DEFAULT_MAX_AGE_DAYS = 180;
 
 const salaryTablesReady = new WeakSet<object>();
 async function ensureSalaryTables(metaDb: D1Database): Promise<boolean> {
@@ -71,17 +63,14 @@ export async function storeSalaryObservations(metaDb: D1Database | undefined, se
   }
 }
 
-async function readSalaryObservations(
-  metaDb: D1Database,
-  titleFamily: string,
-  sinceMs: number,
-): Promise<SalaryObservation[]> {
+/** The newest stored observations of one kind of job. */
+async function readSalaryObservations(metaDb: D1Database, titleFamily: string, sinceMs: number, most: number): Promise<SalaryObservation[]> {
   if (!(await ensureSalaryTables(metaDb))) return [];
   const rows = await metaDb
     .prepare(
       'SELECT obs_json FROM jobs_salary_observations WHERE title_family = ? AND seen_at >= ? ORDER BY seen_at DESC LIMIT ?',
     )
-    .bind(titleFamily, sinceMs, MAX_SALARY_OBSERVATIONS_READ)
+    .bind(titleFamily, sinceMs, most)
     .all<{ obs_json: string }>()
     .catch(() => null);
   const out: SalaryObservation[] = [];
@@ -108,9 +97,18 @@ export interface SalariesToolPayload {
   refresh?: boolean;
 }
 
+/** The caller's request as Go read it (`jobs.SalaryRequest`). */
+interface SalaryRequest {
+  title: string;
+  location?: string;
+  company?: string;
+  sinceMs: number;
+  query: { titleFamily: string };
+}
+
 /**
- * Executes a salary aggregation. `runJobsSearch` (optional) performs a bounded jobs search whose results are recorded
- * by the jobs tool itself; it is used for `refresh` or when fewer than `SALARY_REFRESH_THRESHOLD` observations match.
+ * Answers `salaries` from the stored observations. Go checks the call, makes the report and says when a jobs search should
+ * look for more first. `runJobsSearch` runs that search; the jobs tool records what it finds.
  */
 export async function executeSalariesCall(params: {
   payload: SalariesToolPayload;
@@ -118,65 +116,35 @@ export async function executeSalariesCall(params: {
   runJobsSearch?: (args: { query: string; locations?: string[]; company?: string }) => Promise<unknown>;
   now?: number;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
-  const { payload, env } = params;
-  const title = typeof payload.title === 'string' ? payload.title.trim().slice(0, 200) : '';
-  if (!title) {
-    return { status: 400, body: { ok: false, error: 'missing_title', message: 'salaries requires `title` (e.g. "Senior Software Engineer").' } };
+  const { META } = params.env;
+  const { request, refusal, maxStored } = callCoreWasm<{
+    request: SalaryRequest | null;
+    refusal: { status: number; error: string; message: string } | null;
+    maxStored: number;
+  }>('salary_request', { payload: params.payload, nowMs: params.now ?? Date.now() });
+  if (!request) {
+    const { status = 400, ...why } = refusal ?? {};
+    return { status, body: { ok: false, ...why } };
   }
-  if (!env.META) {
+  if (!META) {
     return { status: 503, body: { ok: false, error: 'storage_unavailable', message: 'Salary observations need the META D1 binding.' } };
   }
-  const location = typeof payload.location === 'string' ? payload.location.trim().slice(0, 200) : '';
-  const matched = callCoreWasm<{ titleFamily: string; seniority: string; locationBucket: string }>('salary_match_query', {
-    title,
-    location,
-  });
-  if (!matched.titleFamily) {
-    return { status: 400, body: { ok: false, error: 'unrecognized_title', message: `Could not normalize title "${title}".` } };
-  }
-  const now = params.now ?? Date.now();
-  const maxAgeDays =
-    typeof payload.maxAgeDays === 'number' && Number.isFinite(payload.maxAgeDays) && payload.maxAgeDays > 0
-      ? Math.min(730, Math.floor(payload.maxAgeDays))
-      : DEFAULT_MAX_AGE_DAYS;
-  const sinceMs = now - maxAgeDays * 24 * 60 * 60 * 1000;
-  const query = {
-    titleFamily: matched.titleFamily,
-    ...(payload.seniority ? { seniority: String(payload.seniority) } : matched.seniority ? { seniority: matched.seniority } : {}),
-    ...(matched.locationBucket ? { locationBucket: matched.locationBucket } : {}),
-    ...(payload.company ? { company: String(payload.company).slice(0, 120) } : {}),
-    ...(payload.currency ? { currency: String(payload.currency).toUpperCase().slice(0, 3) } : {}),
-    ...(payload.basis ? { basis: payload.basis } : {}),
-    maxAgeDays,
-    nowMs: now,
-  };
-  const aggregate = (observations: SalaryObservation[]) =>
-    callCoreWasm<Record<string, unknown> & { matched: number }>('salary_aggregate', { observations, query });
+  const answer = async (refreshed: boolean) =>
+    callCoreWasm<{ answer: Record<string, unknown>; needsSearch: boolean }>('salary_answer', {
+      request,
+      stored: await readSalaryObservations(META, request.query.titleFamily, request.sinceMs, maxStored),
+      refreshed,
+    });
 
-  let observations = await readSalaryObservations(env.META, matched.titleFamily, sinceMs);
-  let report = aggregate(observations);
-  let refreshed = false;
-  if (params.runJobsSearch && (payload.refresh === true || report.matched < SALARY_REFRESH_THRESHOLD)) {
+  let found = await answer(false);
+  if (found.needsSearch && params.runJobsSearch) {
+    const { title, location, company } = request;
     try {
-      await params.runJobsSearch({
-        query: title,
-        ...(location ? { locations: [location] } : {}),
-        ...(payload.company ? { company: String(payload.company) } : {}),
-      });
-      refreshed = true;
-      observations = await readSalaryObservations(env.META, matched.titleFamily, sinceMs);
-      report = aggregate(observations);
+      await params.runJobsSearch({ query: title, ...(location ? { locations: [location] } : {}), ...(company ? { company } : {}) });
+      found = await answer(true);
     } catch {
-      // keep the stored-data report
+      // The report from what is stored stands.
     }
   }
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      ...report,
-      refreshed,
-      source: 'employer-posted pay ranges from official ATS job boards seen by EdgeFetch jobs searches',
-    },
-  };
+  return { status: 200, body: found.answer };
 }

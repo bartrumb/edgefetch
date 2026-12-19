@@ -42,16 +42,19 @@ func TestSalaryWasmOpsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mq := callSalaryEfCall(t, `{"op":"salary_match_query","payload":{"title":"senior swe salary","location":"Bay Area"}}`)
-	if mq["titleFamily"] != "software engineer" || mq["seniority"] != "senior" || mq["locationBucket"] != "metro:san-francisco" {
-		t.Fatalf("match query: %v", mq)
+	req := callSalaryEfCall(t, `{"op":"salary_request","payload":{"nowMs":1700000000000,"payload":{"title":"senior swe salary","location":"United States"}}}`)
+	asked, _ := req["request"].(map[string]any)
+	if q, _ := asked["query"].(map[string]any); q["titleFamily"] != "software engineer" || q["seniority"] != "senior" || q["locationBucket"] != "country:US" {
+		t.Fatalf("request: %v", req)
 	}
-
-	aggReq := `{"op":"salary_aggregate","payload":{"observations":` + string(obsRaw) +
-		`,"query":{"titleFamily":"software engineer","seniority":"senior","locationBucket":"country:US","nowMs":1700000000000}}}`
-	rep := callSalaryEfCall(t, aggReq)
-	if rep["currency"] != "USD" || rep["basis"] != "base" || rep["matched"].(float64) != 2 || rep["postings"].(float64) != 3 {
-		t.Fatalf("aggregate: matched=%v postings=%v basis=%v", rep["matched"], rep["postings"], rep["basis"])
+	askedRaw, err := json.Marshal(asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := callSalaryEfCall(t, `{"op":"salary_answer","payload":{"request":`+string(askedRaw)+`,"stored":`+string(obsRaw)+`}}`)
+	rep, _ := found["answer"].(map[string]any)
+	if found["needsSearch"] != true || rep["currency"] != "USD" || rep["basis"] != "base" || rep["matched"] != float64(2) || rep["postings"] != float64(3) {
+		t.Fatalf("answer: needsSearch=%v matched=%v postings=%v basis=%v", found["needsSearch"], rep["matched"], rep["postings"], rep["basis"])
 	}
 	mid := rep["midpoint"].(map[string]any)
 	if mid["median"].(float64) != 178600 || !strings.Contains(rep["markdown"].(string), "| Midpoint |") {

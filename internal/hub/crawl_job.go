@@ -1,58 +1,33 @@
 package hub
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 )
 
 const (
-	maxCrawlPages     = 200
-	defaultCrawlPages = 25
-	maxCrawlDepth     = 8
 	// Crawls up to this size answer the MCP tool with their pages, if they finish within smallCrawlWait.
 	smallCrawlPages = 5
 	smallCrawlWait  = 25 * time.Second
 )
 
 type crawlOptions struct {
-	root                   *url.URL
-	limit, maxDepth        int
-	respectRobots          bool
-	allowSubdomains        bool
-	allowExternalLinks     bool
-	crawlEntireDomain      bool
-	regexOnFullURL         bool
-	ignoreQueryParameters  bool
-	deduplicateSimilarURLs bool
-	sitemap                string
-	delay                  time.Duration
-	includePaths           pathpattern.Set
-	excludePaths           pathpattern.Set
-	renderMode             string
-	target, site           string
-	collectionID           string
-	visibility             string
-	webhook                *crawlWebhook
-}
-
-type crawlWebhook struct {
-	url, secret string
-	events      []string
-	metadata    map[string]any
+	crawljob.Options
+	root             *url.URL
+	include, exclude pathpattern.Set
 }
 
 // HandleCrawl serves `POST /v1/crawl`.
@@ -104,7 +79,7 @@ func (h *RouteHandler) crawlForMCP(ctx context.Context, args map[string]any, hdr
 	if refusal != nil {
 		return refusal, st
 	}
-	if args["async"] != true && intField(args["limit"], defaultCrawlPages, 1, maxCrawlPages) <= smallCrawlPages {
+	if args["async"] != true && intField(args["limit"], crawljob.DefaultPages, 1, crawljob.MaxPages) <= smallCrawlPages {
 		select {
 		case <-job.done:
 			return asyncJobReply(job.snapshot(), 0, 0), http.StatusOK
@@ -120,117 +95,78 @@ func (h *RouteHandler) crawlForMCP(ctx context.Context, args map[string]any, hdr
 }
 
 func (h *RouteHandler) startCrawl(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string, wait bool) (*liveJob, map[string]any, int) {
-	opts, problem := h.readCrawlOptions(ctx, payload)
+	id := "crw_" + randomHex(12)
+	if name := strings.TrimSpace(strField(payload["collectionId"])); name != "" {
+		if refusal := checkCollectionName(name, ownerID); refusal != nil {
+			return nil, refusal.Body(), refusal.Status
+		}
+	}
+	opts, problem := h.readCrawlOptions(ctx, payload, ownerID, id)
 	if problem != nil {
 		return nil, problem, http.StatusBadRequest
 	}
-	id := "crw_" + randomHex(12)
-	if opts.collectionID == "" {
-		opts.collectionID = id
-	}
 	hdr = hdr.Clone()
-	rec := AsyncJobRecord{Kind: "crawl", ID: id, OwnerID: ownerID, Status: jobRunning, Total: 1, CollectionID: opts.collectionID, RootURL: opts.root.String()}
+	rec := AsyncJobRecord{Kind: "crawl", ID: id, OwnerID: ownerID, Status: jobRunning, Total: 1, CollectionID: opts.CollectionID, RootURL: opts.root.String(), Visibility: opts.Visibility}
 	return h.runJob(ctx, rec, wait, func(ctx context.Context, job *liveJob) {
 		h.crawlSite(ctx, job, opts, hdr, ownerID)
 	})
 }
 
-func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]any) (crawlOptions, map[string]any) {
-	var o crawlOptions
-	if callerinput.HasCookies(payload) {
-		return o, callerinput.CookiesRefused(true)
+func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]any, ownerID, id string) (crawlOptions, map[string]any) {
+	root, opts, refusal := crawljob.ReadOptions(payload, ownerID, id, h.callerAddress)
+	if refusal != nil {
+		return crawlOptions{}, refusal.Body()
 	}
-	root, badURL := h.mapValidateRootURL(payload["url"])
-	if root == nil {
-		return o, map[string]any{"ok": false, "error": "invalid_url", "message": badURL}
-	}
-	o.root = root
-	o.respectRobots = !(payload["respectRobots"] == false || payload["robots"] == false)
-	if !o.respectRobots {
+	if opts.IgnoresRobots() {
 		if refusal := h.refuseRobotsBypass(ctx, []string{root.String()}); refusal != nil {
-			return o, refusal
+			return crawlOptions{}, refusal
 		}
 	}
-	var msg string
-	var ok bool
-	if o.includePaths, msg, ok = readPathPatterns(payload, "includePaths"); ok {
-		o.excludePaths, msg, ok = readPathPatterns(payload, "excludePaths")
+	return crawlOptions{opts, root, pathpattern.Compile(opts.IncludePaths), pathpattern.Compile(opts.ExcludePaths)}, nil
+}
+
+// callerAddress reads an address of a crawl, a batch or a webhook.
+func (h *RouteHandler) callerAddress(raw any) (*url.URL, string) {
+	given := strings.TrimSpace(strField(raw))
+	if reason, message := validateTargetURL(given, h.allowURL); reason != "" {
+		return nil, message
 	}
-	if !ok {
-		return o, map[string]any{"ok": false, "error": "invalid_pattern", "message": msg}
+	u, ok := jsParseURL(given, "")
+	if !ok || u.Scheme != "https" || u.Port() != "" || u.User != nil {
+		return nil, "only public https:// URLs on port 443 without credentials are permitted"
 	}
-	if raw, isMap := payload["webhook"].(map[string]any); isMap {
-		target, bad := h.mapValidateRootURL(raw["url"])
-		if target == nil {
-			return o, map[string]any{"ok": false, "error": "invalid_webhook_url", "message": bad}
-		}
-		o.webhook = &crawlWebhook{url: target.String(), secret: firstNonEmpty(strings.TrimSpace(strField(raw["secret"])), strings.TrimSpace(h.getenv("WEBHOOK_SECRET")))}
-		o.webhook.metadata, _ = raw["metadata"].(map[string]any)
-		for _, ev := range stringSliceField(raw["events"]) {
-			o.webhook.events = append(o.webhook.events, "crawl."+strings.TrimPrefix(ev, "crawl."))
-		}
-	}
-	depth := payload["maxDepth"]
-	if depth == nil {
-		depth = payload["maxDiscoveryDepth"]
-	}
-	o.limit = intField(payload["limit"], defaultCrawlPages, 1, maxCrawlPages)
-	o.maxDepth = intField(depth, 2, 0, maxCrawlDepth)
-	o.allowSubdomains = truthy(payload["allowSubdomains"])
-	o.allowExternalLinks = truthy(payload["allowExternalLinks"])
-	o.crawlEntireDomain = payload["crawlEntireDomain"] != false
-	o.regexOnFullURL = truthy(payload["regexOnFullURL"])
-	o.ignoreQueryParameters = truthy(payload["ignoreQueryParameters"])
-	o.deduplicateSimilarURLs = payload["deduplicateSimilarURLs"] != false
-	o.sitemap = strings.ToLower(strings.TrimSpace(strField(payload["sitemap"])))
-	if o.sitemap != "only" && (o.sitemap == "skip" || payload["ignoreSitemap"] == true) {
-		o.sitemap = "skip"
-	}
-	if secs, isNum := payload["delay"].(float64); isNum && secs > 0 {
-		o.delay = min(30*time.Second, time.Duration(secs*float64(time.Second)))
-	}
-	if mode := strField(payload["renderMode"]); mode == "auto" || mode == "always" || mode == "off" {
-		o.renderMode = mode
-	}
-	if strField(payload["target"]) == "agent" {
-		o.target = "agent"
-	}
-	o.site = strings.TrimSpace(strField(payload["site"]))
-	o.collectionID = strings.TrimSpace(strField(payload["collectionId"]))
-	o.visibility = "public"
-	if payload["visibility"] == "private" {
-		o.visibility = "private"
-	}
-	return o, nil
+	return u, ""
 }
 
 func (h *RouteHandler) crawlSite(ctx context.Context, job *liveJob, o crawlOptions, hdr http.Header, ownerID string) {
 	id := job.snapshot().ID
-	h.sendCrawlWebhook(ctx, o.webhook, "crawl.started", id, map[string]any{"rootUrl": o.root.String(), "limit": o.limit, "maxDepth": o.maxDepth})
+	h.sendCrawlWebhook(ctx, o.Webhook, crawljob.Started, id, map[string]any{"rootUrl": o.root.String(), "limit": o.Limit, "maxDepth": o.MaxDepth})
 	goOn := h.newCrawlRun(ctx, job, o, hdr).read(ctx, func() bool { return true }, func(pageURL string, page map[string]any, code int) {
 		h.keepCrawledPage(ctx, o, pageURL, page, id, ownerID, code)
 	}, ownerID)
 	if !goOn || !job.update(nil) {
 		return
 	}
-	if ctx.Err() != nil {
-		h.sendCrawlWebhook(context.WithoutCancel(ctx), o.webhook, "crawl.failed", id, map[string]any{"rootUrl": o.root.String(), "error": "The crawl was stopped."})
+	cut := ctx.Err() != nil
+	ctx = context.WithoutCancel(ctx)
+	rec := job.snapshot()
+	if cut && crawljob.EndStatus(rec.Completed) == jobFailed {
+		h.sendCrawlWebhook(ctx, o.Webhook, crawljob.Failed, id, map[string]any{"rootUrl": o.root.String(), "error": "The crawl was stopped."})
 		return
 	}
-	rec := job.snapshot()
-	h.sendCrawlWebhook(ctx, o.webhook, "crawl.completed", id, map[string]any{
-		"rootUrl": o.root.String(), "discoveredCount": rec.Total, "fetchedCount": rec.Completed, "failedCount": rec.Failed, "collectionId": o.collectionID,
+	h.sendCrawlWebhook(ctx, o.Webhook, crawljob.Completed, id, map[string]any{
+		"rootUrl": o.root.String(), "discoveredCount": rec.Total, "fetchedCount": rec.Completed, "failedCount": rec.Failed, "collectionId": o.CollectionID,
 	})
 }
 
 // crawlSeeds lists the site's pages from its sitemap and llms.txt.
 func (h *RouteHandler) crawlSeeds(ctx context.Context, job *liveJob, o crawlOptions, hdr http.Header) []string {
 	payload := map[string]any{
-		"url": o.root.String(), "limit": min(o.limit*2, 250), "includeSubdomains": o.allowSubdomains,
-		"ignoreQueryParameters": o.ignoreQueryParameters, "deduplicateSimilarURLs": o.deduplicateSimilarURLs,
-		"respectRobots": o.respectRobots, "target": o.target, "site": o.site,
+		"url": o.root.String(), "limit": min(o.Limit*2, 250), "includeSubdomains": o.AllowSubdomains,
+		"ignoreQueryParameters": o.IgnoreQueryParameters, "deduplicateSimilarURLs": o.DeduplicateSimilarURLs,
+		"respectRobots": !o.IgnoresRobots(), "target": o.Target, "site": o.Site,
 	}
-	if o.sitemap == "only" {
+	if o.Sitemap == "only" {
 		payload["sitemap"] = "only"
 	}
 	out, _, _ := h.executeMap(ctx, payload, hdr)
@@ -251,19 +187,19 @@ func (h *RouteHandler) crawlLink(o crawlOptions, pageURL, raw string) string {
 	if !ok || u.Scheme != "https" || u.Port() != "" || u.User != nil || h.allowURL(u) != nil {
 		return ""
 	}
-	if matchesHostScope(jsHostname(u), jsHostname(o.root), o.allowSubdomains) {
+	if matchesHostScope(jsHostname(u), jsHostname(o.root), o.AllowSubdomains) {
 		prefix := strings.TrimRight(jsPathname(o.root), "/")
-		if path := jsPathname(u); !o.crawlEntireDomain && prefix != "" && path != prefix && !strings.HasPrefix(path, prefix+"/") {
+		if path := jsPathname(u); !o.CrawlEntireDomain && prefix != "" && path != prefix && !strings.HasPrefix(path, prefix+"/") {
 			return ""
 		}
-	} else if !o.allowExternalLinks {
+	} else if !o.AllowExternalLinks {
 		return ""
 	}
-	if !pathAllowed(u, o.includePaths, o.excludePaths, o.regexOnFullURL) {
+	if !pathAllowed(u, o.include, o.exclude, o.RegexOnFullURL) {
 		return ""
 	}
 	jsClearHash(u)
-	if o.ignoreQueryParameters {
+	if o.IgnoreQueryParameters {
 		u.RawQuery, u.ForceQuery = "", false
 	} else {
 		stripTrackingParams(u)
@@ -275,7 +211,7 @@ func (h *RouteHandler) crawlLink(o crawlOptions, pageURL, raw string) string {
 // many servers redirect the address without it, and some do not know it.
 func crawlKey(o crawlOptions, pageURL string) string {
 	u, err := url.Parse(pageURL)
-	if err != nil || !o.deduplicateSimilarURLs {
+	if err != nil || !o.DeduplicateSimilarURLs {
 		return pageURL
 	}
 	u.Path, u.RawPath = strings.TrimRight(u.Path, "/"), strings.TrimRight(u.RawPath, "/")
@@ -285,7 +221,7 @@ func crawlKey(o crawlOptions, pageURL string) string {
 // sortUnderRoot puts pages below the start page's path first, so that a crawl of /docs reads the docs before the rest.
 func sortUnderRoot(urls []string, o crawlOptions) {
 	prefix := strings.TrimRight(jsPathname(o.root), "/") + "/"
-	if prefix == "/" || !o.includePaths.Empty() {
+	if prefix == "/" || !o.include.Empty() {
 		return
 	}
 	outside := func(raw string) int {
@@ -299,52 +235,51 @@ func sortUnderRoot(urls []string, o crawlOptions) {
 
 func (h *RouteHandler) keepCrawledPage(ctx context.Context, o crawlOptions, pageURL string, page map[string]any, id, ownerID string, code int) {
 	title, markdown := scrapeTitle(page), strField(page["markdown"])
-	h.ingestCollectionDoc(ctx, CollectionDocInput{
-		CollectionID: o.collectionID, OwnerID: ownerID, Visibility: o.visibility, DocumentID: "crawl:" + sha256HexStr(pageURL)[:24], PageID: sha256HexStr(pageURL)[:24],
-		URL: pageURL, Title: firstNonEmpty(title, pageURL), Markdown: markdown, FetchedAtMs: time.Now().UnixMilli(),
-	})
-	h.sendCrawlWebhook(ctx, o.webhook, "crawl.page", id, map[string]any{"url": pageURL, "status": code, "title": title, "markdownPreview": jsSliceUTF16(markdown, 2000)})
+	if o.CollectionID != "" {
+		h.ingestCollectionDoc(ctx, CollectionDocInput{
+			CollectionID: o.CollectionID, OwnerID: ownerID, Visibility: o.Visibility, DocumentID: "crawl:" + sha256HexStr(pageURL)[:24], PageID: sha256HexStr(pageURL)[:24],
+			URL: pageURL, Title: firstNonEmpty(title, pageURL), Markdown: markdown, ContentState: strField(page["contentState"]), FetchedAtMs: time.Now().UnixMilli(),
+		})
+	}
+	h.sendCrawlWebhook(ctx, o.Webhook, crawljob.Page, id, map[string]any{"url": pageURL, "status": code, "title": title, "markdownPreview": jsSliceUTF16(markdown, 2000)})
 }
 
 // sendCrawlWebhook posts one event, signed as `X-EdgeFetch-Signature: sha256=HMAC(secret, timestamp + "." + body)`.
 // Delivery is best effort and never follows redirects or reaches a private address.
-func (h *RouteHandler) sendCrawlWebhook(ctx context.Context, hook *crawlWebhook, event, id string, data map[string]any) {
-	if hook == nil || (len(hook.events) > 0 && !slices.Contains(hook.events, event)) {
+func (h *RouteHandler) sendCrawlWebhook(ctx context.Context, hook *crawljob.Webhook, event, id string, data map[string]any) {
+	if hook == nil {
 		return
 	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	delivery := crawljob.Deliver(*hook, event, id, raw, time.Now().Unix())
+	if delivery == nil {
+		return
+	}
+	secret := firstNonEmpty(hook.Secret, strings.TrimSpace(h.getenv("WEBHOOK_SECRET")))
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.webhook", 3, map[string]any{
-		"webhook.event": event, "crawl.id": id, "url.full": hook.url, "webhook.signed": hook.secret != "",
+		"webhook.event": event, "crawl.id": id, "url.full": hook.URL, "webhook.signed": secret != "",
 	})
 	delivered := false
 	defer func() {
 		span.SetAttribute("webhook.delivered", delivered)
 		span.End(delivered, "")
 	}()
-	now := time.Now().Unix()
-	body := map[string]any{"event": event, "crawlId": id, "timestamp": now, "data": data}
-	if hook.metadata != nil {
-		body["metadata"] = hook.metadata
-	}
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return
-	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hook.url, bytes.NewReader(raw))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hook.URL, strings.NewReader(delivery.Body))
 	if err != nil {
 		return
 	}
-	stamp := strconv.FormatInt(now, 10)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "EdgeFetch-Webhook/2.0")
-	req.Header.Set("X-EdgeFetch-Event", event)
-	req.Header.Set("X-EdgeFetch-Timestamp", stamp)
-	if hook.secret != "" {
-		mac := hmac.New(sha256.New, []byte(hook.secret))
-		mac.Write([]byte(stamp + "."))
-		mac.Write(raw)
-		req.Header.Set("X-EdgeFetch-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	for name, value := range delivery.Headers {
+		req.Header.Set(name, value)
+	}
+	if secret != "" {
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write([]byte(delivery.Signed))
+		req.Header.Set(crawljob.SignatureHeader, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	}
 	res, err := h.pubCli.Do(req)
 	if err != nil {
@@ -369,20 +304,18 @@ func asyncJobReply(rec AsyncJobRecord, offset, limit int) map[string]any {
 		out["retryable"] = 0
 		return out
 	}
-	if limit <= 0 {
-		limit = 25
+	offset, limit = crawljob.PageRange(offset, limit)
+	record := crawljob.Record{
+		ID: rec.ID, UserID: rec.OwnerID, RootURL: rec.RootURL, Status: rec.Status, CollectionID: rec.CollectionID,
+		Private:   rec.Visibility == "private",
+		Counts:    crawljob.Counts{Discovered: rec.Total, Fetched: rec.Completed, Failed: rec.Failed},
+		CreatedAt: rec.CreatedAtMs, UpdatedAt: rec.UpdatedAtMs,
 	}
-	offset, limit = min(max(0, offset), len(rec.Data)), min(limit, 50)
-	end := min(offset+limit, len(rec.Data))
-	out["data"] = nonNilMaps(rec.Data[offset:end])
-	out["offset"], out["limit"], out["hasMore"], out["nextOffset"] = offset, limit, end < len(rec.Data), nil
-	if end < len(rec.Data) {
-		out["nextOffset"] = end
-	}
-	out["crawlId"], out["rootUrl"], out["collectionId"] = rec.ID, rec.RootURL, rec.CollectionID
-	out["discoveredCount"], out["fetchedCount"], out["failedCount"] = rec.Total, rec.Completed, rec.Failed
 	if !jobIsActive(rec.Status) {
-		out["finishedAt"] = rec.UpdatedAtMs
+		record.FinishedAt = &rec.UpdatedAtMs
 	}
+	maps.Copy(out, crawljob.StatusReply(record, offset, limit, len(rec.Data)))
+	out["crawlId"] = rec.ID
+	out["data"] = nonNilMaps(rec.Data[min(offset, len(rec.Data)):min(offset+limit, len(rec.Data))])
 	return out
 }

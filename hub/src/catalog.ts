@@ -10,7 +10,7 @@ import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import type { OtelEnvConfig } from './otlp-export';
 import { ensureD1ColumnIfMissing } from './search-index';
-import { sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
+import { sanitizeStorageUserId, storageKey, type OptionalStorageBindings } from './storage';
 import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
 type Env = OptionalStorageBindings & Record<string, unknown>;
@@ -68,13 +68,11 @@ interface Caller {
 type ReadCall =
   | { ok: false; error: string; message: string }
   | { ok: true; catalogId: string; wantsRecords: boolean; filter: object }
-  | {
-      ok: true;
-      catalogId?: undefined;
-      plan: { origin: string; collection?: string; country?: string; fields: string; rawPlatform: string; initialPlatform: string; effectivePauseMs: number };
-    };
+  | { ok: true; catalogId?: undefined; plan: { rawPlatform: string; initialPlatform: string }; run: Summary };
 
-const readCall = (call: object, selfHost = '') => callCoreWasm<ReadCall>('catalog_read_call', { call, selfHost });
+/** `run` is for a call that starts one. */
+const readCall = (call: object, selfHost = '', run?: { catalogId: string; private: boolean; now: string }) =>
+  callCoreWasm<ReadCall>('catalog_read_call', { call, selfHost, run });
 
 function tenantOf({ userId, principal }: Caller) {
   const active = getActiveCallerAuthContext();
@@ -88,36 +86,18 @@ function tenantOf({ userId, principal }: Caller) {
 
 // ── Runs that only this isolate has ──────────────────────────────────────────────────────────────────────────────────
 
-const MAX_CHARS = 32 * 1024 * 1024;
-const MAX_CHARS_PER_MEMBER = 8 * 1024 * 1024;
-const MAX_RUNS = 256;
-const MAX_RUNS_PER_USER = 32;
-
 /** By catalog ID, oldest first. */
 const RUNS = new Map<string, Run>();
 
-const sizeOf = (runs: Run[]) => runs.reduce((sum, run) => sum + (run.products?.length ?? 0) + (run.hashes?.length ?? 0), 0);
-const runsOf = (userId: string) => [...RUNS.values()].filter((run) => run.userId === userId);
-
-/**
- * Keeps a run and forgets old ones when there is no room. A run is forgotten as a whole: one without its products would
- * look like an empty shop.
- */
+/** Keeps a run and forgets old ones when there is no room. */
 function rememberRun(run: Run): void {
   RUNS.delete(run.summary.catalogId);
   RUNS.set(run.summary.catalogId, run);
-  const forgetOldest = (runs: Run[]): boolean => {
-    const oldest = runs.find((other) => other !== run);
-    return oldest !== undefined && RUNS.delete(oldest.summary.catalogId);
-  };
-  const isTooMuch = (runs: Run[], maxRuns: number, maxChars: number) => runs.length > maxRuns || sizeOf(runs) > maxChars;
-  const maxChars = run.userId === 'owner' ? MAX_CHARS : MAX_CHARS_PER_MEMBER;
-  while (isTooMuch(runsOf(run.userId), MAX_RUNS_PER_USER, maxChars) && forgetOldest(runsOf(run.userId)));
-  while (isTooMuch([...RUNS.values()], MAX_RUNS, MAX_CHARS)) {
-    const perUser = [...new Set([...RUNS.values()].map((other) => other.userId))].map(runsOf);
-    const heaviest = perUser.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a));
-    if (!forgetOldest(heaviest) && !forgetOldest([...RUNS.values()])) return;
-  }
+  if (RUNS.size === 1) return;
+  const runs = [...RUNS.values()];
+  const held = runs.map((r) => ({ userId: r.userId, size: (r.products?.length ?? 0) + (r.hashes?.length ?? 0) }));
+  const { forget } = callCoreWasm<{ forget: number[] }>('catalog_runs_to_forget', { held });
+  for (const i of forget) RUNS.delete(runs[i]!.summary.catalogId);
 }
 
 // ── Runs in D1 and R2 ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -212,11 +192,10 @@ async function runBefore(env: Env | undefined, { userId, summary }: Run): Promis
     .catch(() => null);
   const hashesIn = async (file: string | null | undefined) => (file ? readText(env, hashesKeyOf(file)).catch(() => undefined) : undefined);
   if (row) return { products: row.products_count, hashes: row.hashes_json ?? (await hashesIn(row.artifact_id)) };
-  const run = runsOf(userId)
-    .reverse()
-    .find(({ summary: s }) =>
-      s.catalogId !== catalogId && s.origin === origin && (s.collection ?? '') === collection && (s.visibility ?? '') === visibility &&
-      s.status === 'complete' && s.warning !== 'shrink');
+  const runs = [...RUNS.values()].filter((r) => r.userId === userId).reverse();
+  if (runs.length === 0) return undefined;
+  const { at } = callCoreWasm<{ at: number }>('catalog_baseline', { runs: runs.map((r) => r.summary), run: summary });
+  const run = runs[at];
   return run && { products: run.summary.products, hashes: run.hashes ?? (await hashesIn(run.summary.artifactId)) };
 }
 
@@ -311,20 +290,13 @@ export async function getCatalogRecords({ env, userId, principal, ...call }: Cal
 
 // ── Making a run ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const MAX_ACTIVE = 8;
-const MAX_ACTIVE_OF_MEMBERS = 6;
-const MAX_ACTIVE_PER_CALLER = 2;
 /** No node works on a catalog for this long. A run that is older was cut off before it could end. */
 const MAX_ACTIVE_MS = 5 * 60_000;
 const ACTIVE = new Set<{ bucket: string; isOwner: boolean; since: number }>();
 
-function hasRoomFor(bucket: string, isOwner: boolean): boolean {
+function hasRoomFor(next: { bucket: string; isOwner: boolean }): boolean {
   const active = [...ACTIVE].filter((run) => Date.now() - run.since < MAX_ACTIVE_MS);
-  return (
-    active.length < MAX_ACTIVE &&
-    (isOwner || active.filter((run) => !run.isOwner).length < MAX_ACTIVE_OF_MEMBERS) &&
-    active.filter((run) => run.bucket === bucket).length < MAX_ACTIVE_PER_CALLER
-  );
+  return active.length === 0 || callCoreWasm<{ hasRoom: boolean }>('catalog_has_room', { active, next }).hasRoom;
 }
 
 /** Keeps what a node answered, compared with the caller's last complete run. */
@@ -341,10 +313,7 @@ async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): P
   const products = answer.catalog.products;
   const hashes = JSON.stringify(answer.catalog.hashes);
   const before = await runBefore(env, run);
-  if (before && summary.products * 2 < before.products) {
-    summary.warning = 'shrink';
-    summary.previousProducts = before.products;
-  }
+  if (before) Object.assign(summary, callCoreWasm('catalog_shrink_guard', { before: before.products, now: summary.products }));
   summary.diff = null;
   if (before?.hashes && summary.status === 'complete') {
     try {
@@ -356,7 +325,7 @@ async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): P
 
   const bucket = env?.ARTIFACTS as R2Bucket | undefined;
   const isShared = !visibility && (run.userId === 'owner' || run.userId === 'anonymous');
-  const key = `${isShared ? 'catalog' : `private/${sanitizeStorageUserId(run.userId)}/catalog`}/${catalogId}.ndjson`;
+  const key = storageKey({ kind: 'catalog', jobId: catalogId, userId: isShared ? undefined : run.userId });
   const put = async (name: string, text: string, type: string) =>
     Boolean(await bucket?.put(name, text, { httpMetadata: { contentType: `${type}; charset=utf-8` } }).then(() => true, () => false));
   if (products && (await put(key, products, 'application/x-ndjson'))) summary.artifactId = key;
@@ -381,17 +350,21 @@ export async function executeCatalogCall(params: Caller & {
   const refused = cookiesRefused(payload);
   if (refused) return { status: 400, body: refused };
 
-  const read = readCall(payload, params.selfHost);
-  if (!read.ok) return refusal(400, read.error, read.message);
   const caller = { env, userId: params.userId, principal: params.principal };
+  const { ownerKey, concurrencyBucketKey: bucket, isOwner } = tenantOf(caller);
+  const read = readCall(payload, params.selfHost, {
+    catalogId: `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+    private: isPrivateRequestPayload(payload, ownerKey),
+    now: new Date().toISOString(),
+  });
+  if (!read.ok) return refusal(400, read.error, read.message);
   if (read.catalogId !== undefined) {
     const { catalogId } = read;
     return read.wantsRecords ? getCatalogRecords({ ...payload, ...caller, catalogId }) : getCatalogStatus({ ...caller, catalogId });
   }
 
   const { plan } = read;
-  const { ownerKey, concurrencyBucketKey: bucket, isOwner } = tenantOf(caller);
-  if (!hasRoomFor(bucket, isOwner)) {
+  if (!hasRoomFor({ bucket, isOwner })) {
     return refusal(429, 'catalog_busy', 'Too many concurrent catalog pulls are active. Wait for an active run to finish or poll its catalogId.');
   }
   const slot = { bucket, isOwner, since: Date.now() };
@@ -404,29 +377,7 @@ export async function executeCatalogCall(params: Caller & {
   }
   tracer?.setAttribute('edgefetch.catalog.sync', payload.sync !== false);
 
-  const now = new Date().toISOString();
-  const run: Run = {
-    userId: ownerKey,
-    summary: {
-      ok: true,
-      ...(isPrivateRequestPayload(payload, ownerKey) ? { visibility: 'private' as const } : {}),
-      catalogId: `cat_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
-      status: 'running',
-      platform: plan.initialPlatform,
-      origin: plan.origin,
-      ...(plan.collection ? { collection: plan.collection } : {}),
-      ...(plan.country ? { country: plan.country } : {}),
-      ...(plan.fields === 'lean' ? { fields: 'lean' } : {}),
-      products: 0,
-      variants: 0,
-      pages: 0,
-      pagesRead: 0,
-      pauseMs: plan.effectivePauseMs,
-      durationMs: 0,
-      createdAt: now,
-      updatedAt: now,
-    },
-  };
+  const run: Run = { userId: ownerKey, summary: read.run };
 
   const pull = async (pullTracer?: RequestTracer | TraceContext): Promise<void> => {
     try {

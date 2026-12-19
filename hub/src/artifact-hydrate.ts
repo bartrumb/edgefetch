@@ -7,6 +7,7 @@ import {
   readVerifiedArtifactFromR2,
   writeArtifactToR2,
 } from './storage';
+import { callCoreWasm } from './wasm-bridge';
 
 /** The text of all bodies in one reply, below the 20 MiB a caller is promised as the most. */
 export const INLINE_HYDRATION_BUDGET_BYTES = 18 << 20;
@@ -76,6 +77,12 @@ function parseReply(text: string): { results: Array<ReplyResult | null> } | null
 const lacksBody = (r: ReplyResult | null): r is ReplyResult & { artifact: ReplyArtifact & { blobSha256: string } } =>
   Boolean(r?.artifact?.blobSha256) && typeof r!.body !== 'string' && !(typeof r!.bodyBase64 === 'string' && r!.bodyBase64);
 
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let at = 0; at < text.length; at += 1 << 20) bytes += new TextEncoder().encode(text.slice(at, at + (1 << 20))).byteLength;
+  return bytes;
+}
+
 /**
  * Puts stored bodies back into a fetch reply, up to `budgetBytes` in all and `maxPerItemBytes` each. A body left out gets
  * `bodyOmitted: true` and keeps its `artifact`, so the caller can page it. Binary results and those in `wholeBodyIds`
@@ -91,17 +98,23 @@ export async function hydrateReplyBodiesFromR2(
   const reply = parseReply(replyText);
   if (!reply?.results.some(lacksBody)) return replyText;
 
-  let used = 0;
-  for (const r of reply.results) if (typeof r?.body === 'string') used += r.body.length;
+  const { load, left } = callCoreWasm<{ load: number[]; left: number }>('inline_bodies', {
+    budgetBytes,
+    perItemBytes: Number.isFinite(maxPerItemBytes) ? maxPerItemBytes : 0,
+    results: reply.results.map((r) => ({
+      bytes: typeof r?.body === 'string' ? utf8Length(r.body) : 0,
+      missing: lacksBody(r),
+      contentBytes: r?.artifact?.contentBytes ?? 0,
+      whole: r?.kind === 'binary' || (r?.id !== undefined && wholeBodyIds?.has(r.id)),
+      extracted: r?.extractedOnNode === true,
+    })),
+  });
+  for (const r of reply.results) if (lacksBody(r)) r.bodyOmitted = true;
 
-  for (const r of reply.results) {
-    if (!lacksBody(r)) continue;
+  let room = left;
+  for (const i of load) {
+    const r = reply.results[i] as ReplyResult & { artifact: ReplyArtifact & { blobSha256: string } };
     const { artifact } = r;
-    r.bodyOmitted = true;
-    const wantsWhole = r.kind === 'binary' || (r.id !== undefined && wholeBodyIds?.has(r.id));
-    const limit = wantsWhole ? budgetBytes : Math.min(budgetBytes, maxPerItemBytes);
-    if ((!wantsWhole && r.extractedOnNode) || (artifact.contentBytes ?? 0) > limit) continue;
-
     let bytes = recallDecoded(bucket, artifact);
     if (!bytes) {
       const loaded = await readVerifiedArtifactFromR2({
@@ -117,10 +130,11 @@ export async function hydrateReplyBodiesFromR2(
       ({ bytes } = loaded);
     }
     const encoded = encodeBodyForWire(bytes);
-    if (used + encoded.body.length > budgetBytes) continue;
+    const size = encoded.bodyEncoding === 'base64' ? encoded.body.length : bytes.byteLength;
+    if (size > room) continue;
     Object.assign(r, encoded);
     delete r.bodyOmitted;
-    used += encoded.body.length;
+    room -= size;
   }
   return JSON.stringify(reply);
 }

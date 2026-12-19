@@ -15,12 +15,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactpage"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/charset"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
@@ -93,6 +95,7 @@ type AsyncJobRecord struct {
 	Completed    int               `json:"completed"`
 	Failed       int               `json:"failed,omitempty"`
 	RootURL      string            `json:"rootUrl,omitempty"`
+	Visibility   string            `json:"visibility,omitempty"`
 	CollectionID string            `json:"collectionId,omitempty"`
 	Data         []map[string]any  `json:"data,omitempty"`
 	Errors       []map[string]any  `json:"errors,omitempty"`
@@ -112,6 +115,7 @@ type CollectionDocInput struct {
 	Title        string `json:"title"`
 	Description  string `json:"description,omitempty"`
 	Markdown     string `json:"markdown"`
+	ContentState string `json:"contentState,omitempty"`
 	FetchedAtMs  int64  `json:"fetchedAtMs"`
 }
 
@@ -126,9 +130,13 @@ type CollectionSearchHit struct {
 }
 
 type WebSearchRequest struct {
-	Query      string   `json:"query"`
-	Limit      int      `json:"limit"`
-	Collection string   `json:"collection,omitempty"`
+	Query string `json:"query"`
+	Limit int    `json:"limit"`
+	// Collections are the names of the collections to read, and CollectionsChosen is set when the caller gave them.
+	Collections       []string `json:"collections,omitempty"`
+	CollectionsChosen bool     `json:"-"`
+	// Private keeps the search out of the cache all users share. A member's searches always are private.
+	Private    bool     `json:"-"`
 	Sources    []string `json:"sources,omitempty"`
 	Scrape     bool     `json:"scrape,omitempty"`
 	MaxChars   int      `json:"maxChars,omitempty"`
@@ -154,6 +162,8 @@ type WebSearchResponse struct {
 	Results  []WebSearchHit `json:"results"`
 	// FailedProviders counts the search providers that were asked and failed.
 	FailedProviders int `json:"-"`
+	// Details are the other fields of the reply, such as `via`, `providerErrors` and `trace`.
+	Details map[string]any `json:"-"`
 }
 
 type ConnectedMcpConfig struct {
@@ -191,7 +201,9 @@ type RouteDeps struct {
 	ListAgents           func() map[string]any
 	Capabilities         func() map[string]any
 
-	LookupScrapeCache       func(ctx context.Context, rawURL, ownerID string, maxAgeMs int64, ifNoneMatch string) (ScrapeCacheLookup, error)
+	LookupScrapeCache func(ctx context.Context, rawURL, ownerID string, maxAgeMs int64, ifNoneMatch string) (ScrapeCacheLookup, error)
+	// SwapLastVersion keeps a page for the next comparison and returns the version kept before, or nil.
+	SwapLastVersion         func(ownerID string, private bool, pageURL, markdown string) (previous *string)
 	StoreScrapeCache        func(ctx context.Context, entry ScrapeCacheEntry) error
 	PersistMarkdownArtifact func(ctx context.Context, markdown, ownerID, visibility string) (artifactID string, err error)
 	ReadArtifactPage        func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error)
@@ -203,7 +215,7 @@ type RouteDeps struct {
 	OpenArtifactText     func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string)
 	RecordHostTelemetry  func(ctx context.Context, ev HostTelemetryEvent)
 	ListHosts            func(ctx context.Context, limit int) ([]map[string]any, error)
-	ListHostGaps         func(ctx context.Context, limit int) ([]map[string]any, error)
+	HostGaps             func(sinceMs int64) []hostgaps.Host
 	PutAsyncJob          func(ctx context.Context, rec AsyncJobRecord) error
 	GetAsyncJob          func(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool)
 	CancelAsyncJob       func(ctx context.Context, kind, id, ownerID string) bool
@@ -453,6 +465,9 @@ func (h *RouteHandler) persistArtifact(ctx context.Context, md, ownerID, visibil
 }
 
 func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string) {
+	if _, _, ok := artifactpage.ReadID(req.ArtifactID); !ok {
+		return nil, artifactpage.InvalidID.Status, artifactpage.InvalidID.Code
+	}
 	if set, isSet := h.openSet(ctx, req); isSet {
 		if set == nil {
 			return nil, http.StatusNotFound, "artifact_not_found"
@@ -475,38 +490,11 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	if st != http.StatusOK {
 		return nil, st, code
 	}
-	off := max(0, min(req.Offset, len(md)))
-	for off > 0 && off < len(md) && !utf8.RuneStart(md[off]) {
-		off--
-	}
-	lim := req.Limit
-	if lim <= 0 {
-		lim = 32768
-	}
-	rem := len(md) - off
-	truncated := false
-	var end int
-	if lim < rem {
-		end = off + lim
-		origEnd := end
-		for end > off && !utf8.RuneStart(md[end]) {
-			end--
-		}
-		if end == off && origEnd < len(md) {
-			_, rSz := utf8.DecodeRuneInString(md[off:])
-			end = min(len(md), off+max(1, rSz))
-		}
-		truncated = end < len(md)
-	} else {
-		end = len(md)
-	}
-	var next *int
-	if truncated {
-		n := end
-		next = &n
-	}
-	s := md[off:end]
-	return &ArtifactSlicePage{ArtifactID: req.ArtifactID, Content: s, Format: firstNonEmpty(req.Format, "markdown"), TotalChars: len(md), ReturnedChars: len(s), Offset: off, Truncated: truncated, NextOffset: next}, http.StatusOK, ""
+	cut := artifactpage.Cut(len(md), req.Offset, artifactpage.Limit(req.Limit), func(i int) bool { return !utf8.RuneStart(md[i]) })
+	return &ArtifactSlicePage{
+		ArtifactID: req.ArtifactID, Content: md[cut.Start:cut.End], Format: firstNonEmpty(req.Format, "markdown"), TotalChars: len(md),
+		ReturnedChars: cut.End - cut.Start, Offset: cut.Start, Truncated: cut.Next != nil, NextOffset: cut.Next,
+	}, http.StatusOK, ""
 }
 
 // openSet resolves a `set:` ID. isSet is false for any other ID; set is nil when the caller cannot have it.
@@ -588,7 +576,7 @@ func (h *RouteHandler) putJob(ctx context.Context, rec AsyncJobRecord) {
 	}
 	h.mem.mu.Lock()
 	h.mem.jobs[rec.Kind+":"+rec.ID] = rec
-	dropOldJobs(h.mem.jobs)
+	dropOldJobs(h.mem.jobs, time.Now())
 	h.mem.mu.Unlock()
 }
 
@@ -679,7 +667,11 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 		if errCode == "" {
 			errCode = "not_found"
 		}
-		writeJSON(w, st, map[string]any{"ok": false, "error": errCode})
+		out := map[string]any{"ok": false, "error": errCode}
+		if errCode == artifactpage.InvalidID.Code {
+			out["message"] = artifactpage.InvalidID.Message
+		}
+		writeJSON(w, st, out)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

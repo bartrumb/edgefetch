@@ -15,8 +15,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactpage"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
 type blobMeta struct {
@@ -74,6 +78,9 @@ type Store struct {
 
 	setPruneMu sync.Mutex
 	setPruned  time.Time
+
+	versionsMu sync.Mutex
+	versions   map[string]string // without a data directory
 }
 
 func evictOldestEntry[V any](m map[string]V, capLimit int, tsOf func(V) int64) {
@@ -302,12 +309,9 @@ func (a *ArtifactText) Slice(start, end int) string {
 // OpenArtifactText resolves an artifact ID for one caller. Missing artifacts and another tenant's private ones are the
 // same 404. It is the only access check, so paging and searching an artifact cannot differ.
 func (s *Store) OpenArtifactText(callerOwnerID string, callerIsOwner bool, artifactID string) (art *ArtifactText, status int, errCode string) {
-	cleanID := strings.ToLower(strings.TrimSpace(artifactID))
-	if strings.HasPrefix(cleanID, "md:") && isValidSHA256Hex(cleanID[3:]) {
-		cleanID = cleanID[3:]
-	}
-	if !isValidSHA256Hex(cleanID) {
-		return nil, 404, "not_found"
+	_, cleanID, ok := artifactpage.ReadID(artifactID)
+	if !ok {
+		return nil, artifactpage.InvalidID.Status, artifactpage.InvalidID.Code
 	}
 	s.mu.RLock()
 	rec, ok := s.state.Artifacts[cleanID]
@@ -328,33 +332,17 @@ func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artif
 	if art == nil {
 		return nil, status, errCode
 	}
-	if maxChars <= 0 {
-		maxChars = DefaultArtifactPageSize
-	}
-	maxChars = min(maxChars, MaxArtifactPageSize)
-	fullMD := art.Text
-	total := len(fullMD)
-	actualStart := max(0, min(offset, total))
-	for actualStart > 0 && actualStart < total && !utf8.RuneStart(fullMD[actualStart]) {
-		actualStart--
-	}
-	end := min(total, actualStart+maxChars)
-	if end < total {
-		for ; end > actualStart && !utf8.RuneStart(fullMD[end]); end-- {
-		}
-		if end == actualStart {
-			_, w := utf8.DecodeRuneInString(fullMD[actualStart:])
-			end = min(total, actualStart+w)
-		}
-	}
-	sliceText := art.Slice(actualStart, end)
+	maxChars = artifactpage.Limit(maxChars)
+	total := len(art.Text)
+	cut := artifactpage.Cut(total, offset, maxChars, func(i int) bool { return !utf8.RuneStart(art.Text[i]) })
+	sliceText := art.Slice(cut.Start, cut.End)
 	var nextOffset any
-	if end < total {
-		nextOffset = end
+	if cut.Next != nil {
+		nextOffset = *cut.Next
 	}
 	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title}
-	out["offset"], out["maxChars"], out["totalChars"] = actualStart, maxChars, total
-	out["content"], out["markdown"], out["nextOffset"], out["hasMore"] = sliceText, sliceText, nextOffset, end < total
+	out["offset"], out["maxChars"], out["totalChars"] = cut.Start, maxChars, total
+	out["content"], out["markdown"], out["nextOffset"], out["hasMore"] = sliceText, sliceText, nextOffset, cut.Next != nil
 	return out, 200, ""
 }
 
@@ -452,55 +440,66 @@ func (s *Store) RecordHostTelemetry(host, outcome string, status int, wafVendor,
 	_ = s.saveStateLocked()
 }
 
-func (s *Store) queryHosts(limit, defLim, maxLim int, gapsOnly bool) []map[string]any {
+// ListHosts returns host telemetry sorted by total requests descending.
+func (s *Store) ListHosts(limit int) []map[string]any {
 	if limit <= 0 {
-		limit = defLim
+		limit = 100
 	}
-	limit = min(limit, maxLim)
+	limit = min(limit, 1000)
 	s.mu.RLock()
 	rows := make([]hostTelemetryRecord, 0, len(s.state.Hosts))
 	for _, v := range s.state.Hosts {
-		if !gapsOnly || (v.AdapterID == "" && (v.BlockedCount+v.ChallengeCount > 0 || v.OKCount >= 1)) {
-			rows = append(rows, *v)
-		}
+		rows = append(rows, *v)
 	}
 	s.mu.RUnlock()
-	totalOf := func(r hostTelemetryRecord) int { return r.OKCount + r.BlockedCount + r.ChallengeCount + r.ErrorCount }
 	slices.SortFunc(rows, func(a, b hostTelemetryRecord) int {
-		if gapsOnly && (b.BlockedCount+b.ChallengeCount) != (a.BlockedCount+a.ChallengeCount) {
-			return (b.BlockedCount + b.ChallengeCount) - (a.BlockedCount + a.ChallengeCount)
-		}
-		if d := totalOf(b) - totalOf(a); d != 0 {
-			return d
-		}
-		if !gapsOnly && a.UpdatedAt != b.UpdatedAt {
-			return int(b.UpdatedAt - a.UpdatedAt)
-		}
-		return strings.Compare(a.Host, b.Host)
+		return cmp.Or(cmp.Compare(b.requests(), a.requests()), cmp.Compare(b.UpdatedAt, a.UpdatedAt), strings.Compare(a.Host, b.Host))
 	})
 	rows = rows[:min(len(rows), limit)]
 	out := make([]map[string]any, len(rows))
 	for i, r := range rows {
-		reqs := totalOf(r)
-		m := map[string]any{"host": r.Host, "requests": reqs, "okCount": r.OKCount, "blockedCount": r.BlockedCount}
-		m["challengeCount"], m["errorCount"], m["wafVendor"], m["contentState"], m["updatedAt"] = r.ChallengeCount, r.ErrorCount, r.WAFVendor, r.ContentState, r.UpdatedAt
-		if !gapsOnly {
-			avgLat := int64(0)
-			if reqs > 0 {
-				avgLat = r.TotalLatencyMs / int64(reqs)
-			}
-			m["lastStatus"], m["lastOutcome"], m["adapterId"], m["avgLatencyMs"] = r.LastStatus, r.LastOutcome, r.AdapterID, avgLat
-		}
-		out[i] = m
+		out[i] = r.row()
 	}
 	return out
 }
 
-// ListHosts returns host telemetry sorted by total requests descending.
-func (s *Store) ListHosts(limit int) []map[string]any { return s.queryHosts(limit, 100, 1000, false) }
+func (r *hostTelemetryRecord) requests() int {
+	return r.OKCount + r.BlockedCount + r.ChallengeCount + r.ErrorCount
+}
 
-// ListHostGaps returns unadapted hosts ranked by WAF/challenge friction and request volume.
-func (s *Store) ListHostGaps(limit int) []map[string]any { return s.queryHosts(limit, 50, 500, true) }
+func (r *hostTelemetryRecord) avgLatencyMs() int64 {
+	if n := r.requests(); n > 0 {
+		return r.TotalLatencyMs / int64(n)
+	}
+	return 0
+}
+
+func (r *hostTelemetryRecord) row() map[string]any {
+	return map[string]any{
+		"host": r.Host, "requests": r.requests(), "okCount": r.OKCount, "blockedCount": r.BlockedCount,
+		"challengeCount": r.ChallengeCount, "errorCount": r.ErrorCount, "wafVendor": r.WAFVendor, "contentState": r.ContentState,
+		"updatedAt": r.UpdatedAt, "lastStatus": r.LastStatus, "lastOutcome": r.LastOutcome, "adapterId": r.AdapterID,
+		"avgLatencyMs": r.avgLatencyMs(),
+	}
+}
+
+// HostGaps returns what is known about the hosts requested since sinceMs, for hostgaps.List. This hub counts requests
+// per host and not which of them needed a browser.
+func (s *Store) HostGaps(sinceMs int64) []hostgaps.Host {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []hostgaps.Host
+	for _, r := range s.state.Hosts {
+		if r.UpdatedAt >= sinceMs {
+			out = append(out, hostgaps.Host{
+				Host: r.Host, TotalFetches: float64(r.requests()), NonOKCount: float64(r.requests() - r.OKCount),
+				AvgDurationMs: float64(r.avgLatencyMs()), LastSeenAt: float64(r.UpdatedAt),
+			})
+		}
+	}
+	slices.SortFunc(out, func(a, b hostgaps.Host) int { return strings.Compare(a.Host, b.Host) })
+	return out
+}
 
 // PutJob stores or updates an async job (`batch_scrape`, `crawl`, `agent`, `catalog`).
 func (s *Store) PutJob(kind, id, ownerID string, data map[string]any) {
@@ -513,44 +512,24 @@ func (s *Store) PutJob(kind, id, ownerID string, data map[string]any) {
 	}
 }
 
-const (
-	jobKeepFor          = 24 * time.Hour
-	maxStoredJobs       = 128
-	maxStoredMemberJobs = 16
-)
-
-// dropOldJobsLocked removes jobs older than a day and the oldest ones above the limits. Job records hold whole pages
-// and are written together, so they must not pile up.
+// dropOldJobsLocked removes jobs above the limits. Job records hold whole pages and are written together, so they must
+// not pile up.
 func (s *Store) dropOldJobsLocked(now time.Time) {
-	keys := make([]string, 0, len(s.state.Jobs))
+	kept := make([]crawljob.KeptJob, 0, len(s.state.Jobs))
 	for key, rec := range s.state.Jobs {
-		if now.UnixMilli()-rec.UpdatedAt > jobKeepFor.Milliseconds() {
-			delete(s.state.Jobs, key)
-			continue
-		}
-		keys = append(keys, key)
+		kept = append(kept, crawljob.KeptJob{ID: key, User: rec.OwnerID, At: rec.UpdatedAt})
 	}
-	slices.SortFunc(keys, func(a, b string) int {
-		return cmp.Or(cmp.Compare(s.state.Jobs[b].UpdatedAt, s.state.Jobs[a].UpdatedAt), cmp.Compare(a, b))
-	})
-	kept, perOwner := 0, map[string]int{}
-	for _, key := range keys {
-		owner := s.state.Jobs[key].OwnerID
-		if kept >= maxStoredJobs || (owner != "" && owner != "owner" && perOwner[owner] >= maxStoredMemberJobs) {
-			delete(s.state.Jobs, key)
-			continue
-		}
-		kept++
-		perOwner[owner]++
+	for _, key := range crawljob.JobsToDrop(kept, now.UnixMilli()) {
+		delete(s.state.Jobs, key)
 	}
 }
 
-// GetJob retrieves an async job enforcing strict tenant owner isolation.
-func (s *Store) GetJob(kind, id, callerOwnerID string, callerIsOwner bool) (map[string]any, bool) {
+// GetJob returns a job to the user who started it, and to nobody else.
+func (s *Store) GetJob(kind, id, callerOwnerID string) (map[string]any, bool) {
 	s.mu.RLock()
 	rec, ok := s.state.Jobs[kind+"\x00"+id]
 	var out map[string]any
-	if ok && canAccessTenant(rec.OwnerID, callerOwnerID, callerIsOwner) {
+	if ok && tenant.MayReadRun(rec.OwnerID, "private", &callerOwnerID) {
 		out = cloneMap(rec.Data)
 	} else {
 		ok = false
@@ -560,11 +539,11 @@ func (s *Store) GetJob(kind, id, callerOwnerID string, callerIsOwner bool) (map[
 }
 
 // DeleteOrCancelJob marks an authorized async job as cancelled (`"status": "cancelled"`, `"cancelled": true`).
-func (s *Store) DeleteOrCancelJob(kind, id, callerOwnerID string, callerIsOwner bool) (map[string]any, bool) {
+func (s *Store) DeleteOrCancelJob(kind, id, callerOwnerID string) (map[string]any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.state.Jobs[kind+"\x00"+id]
-	if !ok || !canAccessTenant(rec.OwnerID, callerOwnerID, callerIsOwner) {
+	if !ok || !tenant.MayReadRun(rec.OwnerID, "private", &callerOwnerID) {
 		return nil, false
 	}
 	rec.Data = nonNilMap(rec.Data)

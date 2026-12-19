@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
@@ -46,6 +47,11 @@ func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 		var in struct {
 			Call     map[string]any `json:"call"`
 			SelfHost string         `json:"selfHost"`
+			Run      struct {
+				CatalogID string `json:"catalogId"`
+				Private   bool   `json:"private"`
+				Now       string `json:"now"`
+			} `json:"run"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, err
@@ -62,7 +68,50 @@ func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 		if invalid != nil {
 			return map[string]any{"ok": false, "error": invalid.ErrorCode, "message": invalid.Message}, true, nil
 		}
-		return map[string]any{"ok": true, "plan": plan}, true, nil
+		return map[string]any{"ok": true, "plan": plan, "run": catalog.NewRun(plan, in.Run.CatalogID, in.Run.Private, in.Run.Now)}, true, nil
+
+	case "catalog_has_room":
+		var in struct {
+			Active []catalog.ActiveRun `json:"active"`
+			Next   catalog.ActiveRun   `json:"next"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"hasRoom": catalog.HasRoom(in.Active, in.Next)}, true, nil
+
+	case "catalog_runs_to_forget":
+		var in struct {
+			Held []catalog.HeldRun `json:"held"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"forget": catalog.RunsToForget(in.Held)}, true, nil
+
+	case "catalog_baseline": // the place in `runs`, newest first, of the run that `run` is compared with, or -1
+		var in struct {
+			Runs []catalog.CatalogStatusSummary `json:"runs"`
+			Run  catalog.CatalogStatusSummary   `json:"run"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		at := slices.IndexFunc(in.Runs, func(r catalog.CatalogStatusSummary) bool { return r.IsBaselineFor(in.Run) })
+		return map[string]any{"at": at}, true, nil
+
+	case "catalog_shrink_guard":
+		var in struct {
+			Before int `json:"before"`
+			Now    int `json:"now"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		if warning, before, shrunk := catalog.EvaluateShrinkGuard(in.Before, in.Now); shrunk {
+			return map[string]any{"warning": warning, "previousProducts": before}, true, nil
+		}
+		return map[string]any{}, true, nil
 
 	case "catalog_resolve_tenant":
 		var p struct {

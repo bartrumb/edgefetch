@@ -7,41 +7,52 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
-// prepareRerank builds the OpenRouter /api/v1/rerank body for the first rerank.Head(n) fused search hits; the Worker only
-// sends it. An unsupported model, empty query or fewer than two hits returns ok=false (keep fused order).
-func prepareRerank(payload json.RawMessage) (any, error) {
-	var p struct {
-		Model      string             `json:"model"`
-		Query      string             `json:"query"`
-		Candidates []rerank.Candidate `json:"candidates"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	body, err := rerank.BuildRequest(p.Model, p.Query, p.Candidates)
-	if err != nil {
-		return map[string]any{"ok": false, "error": err.Error()}, nil
-	}
-	return map[string]any{"ok": true, "body": string(body), "n": rerank.Head(len(p.Candidates)), "endpoint": rerank.Endpoint}, nil
-}
+// handleSearchStepsRPC serves the decisions between the calls of one search.
+func handleSearchStepsRPC(op string, payload json.RawMessage) (any, bool, error) {
+	switch op {
+	case "search_next": // the providers to ask now
+		var p struct {
+			Plan    websearch.Plan     `json:"plan"`
+			Step    int                `json:"step"`
+			Answers []websearch.Answer `json:"answers"`
+			Filters websearch.Filters  `json:"filters"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		ids, step := p.Plan.Next(p.Step, p.Answers, p.Filters)
+		return map[string]any{"ids": append([]string{}, ids...), "step": step}, true, nil
 
-// blendRerank validates the rerank reply and returns the blended order of the n candidates sent (indexes into the fused
-// order). A malformed reply returns ok=false so the Worker keeps the fused order.
-func blendRerank(payload json.RawMessage) (any, error) {
-	var p struct {
-		N      int     `json:"n"`
-		Reply  string  `json:"reply"`
-		Weight float64 `json:"weight"`
+	case "search_sources": // where the hits came from
+		var p websearch.SourcesInput
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return websearch.SourcesOf(p), true, nil
+
+	case "rerank_decide":
+		var p rerank.Asked
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return rerank.Decide(p), true, nil
+
+	case "rerank_reply": // the new order of the n candidates sent, or why the order stays
+		var p struct {
+			N      int    `json:"n"`
+			Status int    `json:"status"`
+			Body   string `json:"body"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		order, scores, err := rerank.ReadReply(p.N, p.Status, []byte(p.Body))
+		if err != nil {
+			return map[string]any{"failure": err.Error()}, true, nil
+		}
+		return map[string]any{"order": order, "scores": scores}, true, nil
 	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	scores, err := rerank.ParseResponse([]byte(p.Reply), p.N)
-	if err != nil {
-		return map[string]any{"ok": false, "error": err.Error()}, nil
-	}
-	order, blended := rerank.Blend(p.N, scores, p.Weight)
-	return map[string]any{"ok": true, "order": order, "scores": blended}, nil
+	return nil, false, nil
 }
 
 // planSearch resolves a search request into providers, phases, per-provider inputs and filters (websearch.MakePlan).
@@ -100,18 +111,18 @@ func parseSearchProviderHTMLReply(payload json.RawMessage) (any, error) {
 	return websearch.ParseHTMLReply(p.Provider, p.Input, p.Status, []byte(p.Body)), nil
 }
 
-// countSearchHits returns the number of distinct filtered hits (the waterfall's thin-results check) and of Wikipedia article
-// hits.
+// countSearchHits tells whether enough hits match the filters, and how many hits are Wikipedia articles.
 func countSearchHits(payload json.RawMessage) (any, error) {
 	var p struct {
-		Lists   []websearch.List  `json:"lists"`
-		Filters websearch.Filters `json:"filters"`
+		Lists      []websearch.List  `json:"lists"`
+		Filters    websearch.Filters `json:"filters"`
+		MaxResults int               `json:"maxResults"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
 	return map[string]any{
-		"matching":          websearch.CountMatching(p.Lists, p.Filters),
+		"isEnough":          websearch.HasEnough(websearch.CountMatching(p.Lists, p.Filters), p.MaxResults),
 		"wikipediaArticles": websearch.CountWikipediaArticles(p.Lists),
 	}, nil
 }
@@ -187,16 +198,4 @@ func summarizeSearch(payload json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return websearch.Summarize(p), nil
-}
-
-// chooseRerank resolves a search request's loose `rerank` option against SEARCH_RERANK_MODEL (see rerank.Choose).
-func chooseRerank(payload json.RawMessage) (any, error) {
-	var p struct {
-		Option          json.RawMessage `json:"option"`
-		OperatorDefault string          `json:"operatorDefault"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return rerank.Choose(p.Option, p.OperatorDefault), nil
 }

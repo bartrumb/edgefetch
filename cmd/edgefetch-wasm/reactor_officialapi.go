@@ -54,15 +54,48 @@ func handleOfficialAPIRPC(op string, payload json.RawMessage) (any, bool, error)
 		}
 		return map[string]any{"secrets": extract.ExtractSensitiveHeaderSecrets(p.Headers)}, true, nil
 
-	case "official_api_same_endpoint":
+	case "official_api_has_page":
 		var p struct {
-			A string `json:"a"`
-			B string `json:"b"`
+			AdapterID string `json:"adapterId"`
+			APIURL    string `json:"apiUrl"`
+			PageURL   string `json:"pageUrl"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"same": extract.IsSameAPIEndpointOriginAndPath(p.A, p.B)}, true, nil
+		return map[string]any{"hasPage": extract.HasPageBesidesAPI(p.AdapterID, p.APIURL, p.PageURL)}, true, nil
+
+	case "official_api_refusal_status":
+		var p struct {
+			Status int `json:"status"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"status": extract.KeyedRefusalStatus(p.Status)}, true, nil
+
+	case "official_api_rules":
+		var p struct {
+			URL       string  `json:"url"`
+			KeyOwner  string  `json:"keyOwner"`
+			TimeoutMs float64 `json:"timeoutMs"`
+			MaxBytes  float64 `json:"maxBytes"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return extract.RulesForKeyedRequest(p.URL, p.KeyOwner, p.TimeoutMs, p.MaxBytes), true, nil
+
+	case "official_api_redirect":
+		var p struct {
+			From     string `json:"from"`
+			Location string `json:"location"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		code, message := extract.RefuseKeyedRedirect(p.From, p.Location)
+		return map[string]any{"code": code, "message": message}, true, nil
 
 	case "api_key_names": // the user and provider a stored key is filed under
 		var p struct {

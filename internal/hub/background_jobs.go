@@ -7,7 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 )
 
 const (
@@ -20,9 +22,6 @@ const (
 	jobFailed     = "failed"
 
 	maxJobRuntime           = 30 * time.Minute
-	maxMemberJobsPerMinute  = 20
-	maxMemberJobsAtOnce     = 4
-	maxJobsInMemory         = 128
 	interruptedJobErrorText = "The hub restarted before this job finished. Start it again."
 )
 
@@ -75,10 +74,10 @@ func newBackgroundJobs() *backgroundJobs {
 	return &backgroundJobs{live: map[string]*liveJob{}, starts: map[string][]time.Time{}, ctx: ctx, stop: stop}
 }
 
-// admit applies the per-member limits; the owner has none. It returns the 429 message when the job may not start.
-func (b *backgroundJobs) admit(kind, ownerID string, now time.Time) string {
+// admit applies the per-member limits; the owner has none. It returns the refusal when the job may not start.
+func (b *backgroundJobs) admit(kind, ownerID string, now time.Time) *callerinput.Refusal {
 	if ownerID == "" || ownerID == "owner" {
-		return ""
+		return nil
 	}
 	for key, at := range b.starts {
 		at = slices.DeleteFunc(at, func(t time.Time) bool { return now.Sub(t) >= time.Minute })
@@ -89,20 +88,21 @@ func (b *backgroundJobs) admit(kind, ownerID string, now time.Time) string {
 		}
 	}
 	key := kind + ":" + ownerID
-	if len(b.starts[key]) >= maxMemberJobsPerMinute {
-		return "Too many " + kind + " jobs started in the last minute. Please wait before starting more."
-	}
 	active := 0
 	for _, j := range b.live {
 		if rec := j.snapshot(); rec.Kind == kind && rec.OwnerID == ownerID && jobIsActive(rec.Status) {
 			active++
 		}
 	}
-	if active >= maxMemberJobsAtOnce {
-		return "This user already has the maximum number of " + kind + " jobs running."
+	name := kind
+	if kind == "batch" {
+		name = "batch scrape"
+	}
+	if refusal := crawljob.RefuseJob(name, len(b.starts[key]) >= crawljob.MemberJobsPerMinute, active); refusal != nil {
+		return refusal
 	}
 	b.starts[key] = append(b.starts[key], now)
-	return ""
+	return nil
 }
 
 // add counts one more piece of background work, which ends with wg.Done. It returns false while the hub shuts down.
@@ -127,9 +127,9 @@ func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool
 		b.mu.Unlock()
 		return nil, map[string]any{"ok": false, "error": "hub_unavailable"}, http.StatusServiceUnavailable
 	}
-	if msg := b.admit(rec.Kind, rec.OwnerID, now); msg != "" {
+	if refusal := b.admit(rec.Kind, rec.OwnerID, now); refusal != nil {
 		b.mu.Unlock()
-		return nil, map[string]any{"ok": false, "error": "rate_limited", "message": msg}, http.StatusTooManyRequests
+		return nil, refusal.Body(), refusal.Status
 	}
 	base := ctx
 	if !wait {
@@ -154,6 +154,9 @@ func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool
 					r.Status = jobCompleted
 					if timedOut {
 						r.Status = jobFailed
+						if r.Kind == "crawl" {
+							r.Status = crawljob.EndStatus(r.Completed)
+						}
 					}
 				}
 			})
@@ -226,16 +229,14 @@ func (h *RouteHandler) cancelJob(ctx context.Context, kind, id, ownerID string) 
 	return h.cancelStoredJob(ctx, kind, id, ownerID)
 }
 
-// dropOldJobs removes the oldest jobs above the limit from a hub that has no data folder.
-func dropOldJobs(jobs map[string]AsyncJobRecord) {
-	for len(jobs) > maxJobsInMemory {
-		oldest := ""
-		for key, rec := range jobs {
-			if oldest == "" || rec.UpdatedAtMs < jobs[oldest].UpdatedAtMs {
-				oldest = key
-			}
-		}
-		delete(jobs, oldest)
+// dropOldJobs removes jobs above the limits from a hub that has no data folder.
+func dropOldJobs(jobs map[string]AsyncJobRecord, now time.Time) {
+	kept := make([]crawljob.KeptJob, 0, len(jobs))
+	for key, rec := range jobs {
+		kept = append(kept, crawljob.KeptJob{ID: key, User: rec.OwnerID, At: rec.UpdatedAtMs})
+	}
+	for _, key := range crawljob.JobsToDrop(kept, now.UnixMilli()) {
+		delete(jobs, key)
 	}
 }
 

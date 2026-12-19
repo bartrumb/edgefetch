@@ -73,9 +73,7 @@ test('node page: a scrape into a collection is indexed from the whole page, unde
     await h.ask({ collectionId: 'docs', maxChars: 10 });
     assert.equal(h.asked[0]!.wantPages, true);
     assert.equal('collectionId' in h.sentPayload(), false, 'the collection is the hub\'s business');
-    const publicId = splitPayload({ collectionId: 'docs' }, { env: h.env, userId: 'owner', isPrivate: false });
-    assert.ok(publicId.ok);
-    assert.deepEqual(await hits(publicId.part!.collectionId!), [URL_], 'words after maxChars are found too');
+    assert.deepEqual(await hits('docs'), [URL_], 'words after maxChars are found too');
 
     await h.ask({ collectionId: 'mine' }, 'gh_7');
     assert.deepEqual(await hits('private:gh_7:mine'), [URL_]);
@@ -144,9 +142,9 @@ test('node page: the language model runs on the hub, and no node sees the caller
     },
   } as unknown as OptionalStorageBindings;
   const payload = { url: URL_, llm, formats: ['markdown', { type: 'json', schema: { type: 'object', properties: { litres: { type: 'number' } } } }] };
-  const split = splitPayload(payload, { env, userId: 'owner', isPrivate: false });
-  assert.ok(split.ok && split.part);
-  assert.equal(JSON.stringify(split.forNode).includes('made-up-model-key'), false);
+  const split = splitPayload(payload, { env, path: '/v1/scrape', userId: 'owner' });
+  assert.ok(split.part);
+  assert.equal(JSON.stringify(split.plan.forNode).includes('made-up-model-key'), false);
 
   const note = 'Keyless heuristic schema extraction could not match [litres] from page structure';
   const body: Record<string, unknown> = { ok: true, url: URL_, json: { name: 'Guide' }, jsonExtractionMode: 'heuristic', warnings: [note] };
@@ -164,8 +162,7 @@ test('node page: the language model runs on the hub, and no node sees the caller
   assert.deepEqual(kept.warnings, [note]);
 
   // Without a model the node's answer is complete.
-  const keyless = splitPayload({ url: URL_, formats: ['summary'] }, { env: {}, userId: 'owner', isPrivate: false });
-  assert.ok(keyless.ok);
+  const keyless = splitPayload({ url: URL_, formats: ['summary'] }, { env: {}, path: '/v1/scrape', userId: 'owner' });
   assert.equal(keyless.part, null);
 });
 

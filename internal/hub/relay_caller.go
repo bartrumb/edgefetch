@@ -95,18 +95,25 @@ func (c RelayCaller) store(markdown, visibility string) string {
 func keepPage(ctx context.Context, out map[string]any, redact bool) {
 	md := strField(out["markdown"])
 	c, _ := relayCallerOf(ctx)
-	if c.KeepPage == nil || out["ok"] != true || !utf8.ValidString(md) {
+	compare := pageKeeperOf(ctx)
+	if (c.KeepPage == nil && compare == nil) || out["ok"] != true || !utf8.ValidString(md) {
 		return
 	}
 	title := scrapeTitle(out)
 	if redact {
 		title, md = extract.RedactPIIMarkdownSafe(title), extract.RedactPIIMarkdownSafe(md)
 	}
-	c.KeepPage(ReadPage{URL: strField(out["url"]), Title: title, Markdown: md, ContentState: strField(out["contentState"])})
+	page := ReadPage{URL: strField(out["url"]), Title: title, Markdown: md, ContentState: strField(out["contentState"])}
+	if compare != nil {
+		compare(page)
+	}
+	if c.KeepPage != nil {
+		c.KeepPage(page)
+	}
 }
 
 // wantsWholePage reports that keepPage has a taker. A cached answer to a query is not the whole page.
 func wantsWholePage(ctx context.Context) bool {
 	c, _ := relayCallerOf(ctx)
-	return c.KeepPage != nil
+	return c.KeepPage != nil || pageKeeperOf(ctx) != nil
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -16,9 +17,11 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
@@ -206,10 +209,15 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 	}
 	limit := intField(firstNonEmptyAny(payload["limit"], payload["max_results"], payload["maxResults"]), 5, 1, 20)
 	wantScrape := boolField(payload["scrape"])
-	col := strings.TrimSpace(firstNonEmpty(strField(payload["collection"]), strField(payload["collectionId"])))
-	if col == "" {
-		if cols := stringSliceField(payload["collections"]); len(cols) > 0 {
-			col = cols[0]
+	if callerinput.HasCookies(payload) {
+		statusOut = http.StatusBadRequest
+		return callerinput.CookiesRefused(callerinput.IsPrivate(payload, ownerID)), statusOut
+	}
+	collections, areChosen := tenant.AskedCollections(payload)
+	for _, name := range collections {
+		if refusal := checkCollectionName(name, ownerID); refusal != nil {
+			statusOut = refusal.Status
+			return refusal.Body(), statusOut
 		}
 	}
 	sources := stringSliceField(firstNonEmptyAny(payload["sources"], payload["providers"]))
@@ -219,7 +227,7 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
-	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collection: col, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
+	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collections: collections, CollectionsChosen: areChosen, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
 	if errors.Is(err, hubstore.ErrSearchNotConfigured) {
 		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable
@@ -240,7 +248,9 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 			}
 		}
 	}
-	return map[string]any{"ok": true, "provider": res.Provider, "query": q, "results": hits}, http.StatusOK
+	out := map[string]any{"ok": true, "provider": res.Provider, "query": q, "results": hits}
+	maps.Copy(out, res.Details)
+	return out, http.StatusOK
 }
 
 func (h *RouteHandler) HandleHosts(w http.ResponseWriter, r *http.Request, gaps bool) {
@@ -254,20 +264,24 @@ func (h *RouteHandler) HandleHosts(w http.ResponseWriter, r *http.Request, gaps 
 	}
 	_, span, _ := otel.StartChildSpan(r.Context(), h.deps.OtelExporter, spanName, 1, nil)
 	defer span.End(true, "")
+	if gaps {
+		q := r.URL.Query()
+		asked := hostgaps.Read(q.Get("days"), q.Get("limit"), q.Get("unadapted"), time.Now().UnixMilli())
+		out := map[string]any{"ok": true, "configured": h.deps.HostGaps != nil, "windowDays": asked.Days, "sinceMs": asked.SinceMs}
+		list := []hostgaps.Gap{}
+		if h.deps.HostGaps != nil && p.MaySeeFleet() {
+			list = hostgaps.List(h.deps.HostGaps(asked.SinceMs), asked)
+		}
+		out["hosts"], out["gaps"] = list, list // `gaps` is the older name
+		if !p.MaySeeFleet() {
+			out["visibility"] = "private"
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 || limit > 500 {
 		limit = 100
-	}
-	if gaps {
-		var list []map[string]any
-		if h.deps.ListHostGaps != nil && p.MaySeeFleet() {
-			list, _ = h.deps.ListHostGaps(r.Context(), limit)
-		}
-		if list == nil {
-			list = []map[string]any{}
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "gaps": list})
-		return
 	}
 	var list []map[string]any
 	if h.deps.ListHosts != nil && p.MaySeeFleet() {

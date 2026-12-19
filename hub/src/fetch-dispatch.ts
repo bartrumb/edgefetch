@@ -2,7 +2,7 @@
 // that can help. Go (internal/nodecall) reads the call, picks the nodes and judges their replies.
 import type { AgentAttachment, AgentDispatchResult, AgentHubEngine, ArtifactDispatchPolicy, HostHealthRecord, HubSocketLike, JobReply } from './agent-hub';
 import { type NodeJob, PermanentJobError } from './job-queue';
-import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
+import { callCoreWasmRaw } from './wasm-bridge';
 
 export const MAX_WS_FRAME_BYTES = 1 << 20; // the Go node refuses larger control frames
 export const MAX_CALL_UTF8_BYTES = MAX_WS_FRAME_BYTES - 8_192; // leaves room for the rest of the dispatch frame

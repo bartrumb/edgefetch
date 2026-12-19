@@ -99,6 +99,9 @@ type StoredMCPServerRow struct {
 	AuthSummary          MaskedAuthSummary     `json:"authSummary"`
 	Domains              []string              `json:"domains"`
 	AutoRouteScrape      bool                  `json:"autoRouteScrape,omitempty"`
+	TrustTier            string                `json:"trustTier,omitempty"`
+	Untrusted            bool                  `json:"untrusted,omitempty"`
+	Source               string                `json:"source,omitempty"`
 	CachedTools          []CachedMCPToolSchema `json:"cachedTools"`
 	ToolCount            int                   `json:"toolCount"`
 	Enabled              bool                  `json:"enabled"`

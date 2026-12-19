@@ -12,7 +12,6 @@ import { resolveOfficialApiKey } from '../src/api-keys';
 import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
 import { sealVaultCredentials } from '../src/mcp-vault';
-import { virtualServerForRow } from '../src/mcp-virtual';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 
 
@@ -498,7 +497,6 @@ test('REST calls only go to the vendor\'s API host', async () => {
     createdAt: now,
     updatedAt: now,
   };
-  assert.equal(virtualServerForRow(row)?.serverId, 'strava', 'precondition: the hostile row is treated as REST mode');
   await vault.upsertServer(row);
 
   const seen: Array<{ url: string; auth: string | null }> = [];

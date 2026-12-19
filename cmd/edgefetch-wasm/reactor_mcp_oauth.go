@@ -29,20 +29,6 @@ func mcpVaultPreparePKCEUnseal(payload json.RawMessage) (any, error) {
 	}, nil
 }
 
-func mcpVaultVerifyPKCEUnseal(payload json.RawMessage) (any, error) {
-	var p struct {
-		Plaintext string `json:"plaintext"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	blob, ok := mcpfed.VerifyPKCEStatePlaintext([]byte(p.Plaintext))
-	if !ok {
-		return map[string]any{"ok": false}, nil
-	}
-	return map[string]any{"ok": true, "blob": blob}, nil
-}
-
 func mcpVaultPrepareOAuthBind(payload json.RawMessage) (any, error) {
 	var p struct {
 		VaultMasterKey string `json:"vaultMasterKey"`
@@ -111,52 +97,118 @@ func mcpOAuthPrepareProbe(payload json.RawMessage) (any, error) {
 	return map[string]any{"plan": mcpfed.PrepareOAuthProbe(p.RemoteURL, p.ConfirmedAuthOrigin, p.SelfHost)}, nil
 }
 
-func mcpOAuthValidatePRM(payload json.RawMessage) (any, error) {
-	var p struct {
-		PRM                 json.RawMessage `json:"prm"`
-		RemoteURL           string          `json:"remoteUrl"`
-		ConfirmedAuthOrigin string          `json:"confirmedAuthOrigin"`
-		SelfHost            string          `json:"selfHost"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return map[string]any{
-		"result": mcpfed.ValidateOAuthProtectedResource(p.PRM, p.RemoteURL, p.ConfirmedAuthOrigin, p.SelfHost),
-	}, nil
-}
+// handleMcpOAuthRPC signs the hub in to connected servers.
+func handleMcpOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
+	switch op {
+	case "mcp_oauth_check":
+		var p struct {
+			ConfirmedAuthOrigin string          `json:"confirmedAuthOrigin"`
+			Domains             json.RawMessage `json:"domains"`
+			AutoRouteScrape     bool            `json:"autoRouteScrape"`
+			Transport           string          `json:"transport"`
+			SelfHost            string          `json:"selfHost"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		request := mcpfed.SignInRequest{
+			ConfirmedAuthOrigin: p.ConfirmedAuthOrigin, Domains: p.Domains, AutoRouteScrape: p.AutoRouteScrape,
+			Transport: p.Transport, SelfHost: p.SelfHost,
+		}
+		if err := json.Unmarshal(payload, &request.ServerIdentity); err != nil {
+			return nil, true, err
+		}
+		connector, refusal := mcpfed.CheckSignIn(request)
+		return map[string]any{"connector": connector, "refusal": refusal}, true, nil
 
-func mcpOAuthValidateASM(payload json.RawMessage) (any, error) {
-	var p struct {
-		ASM               json.RawMessage `json:"asm"`
-		ExpectedIssuerURL string          `json:"expectedIssuerUrl"`
-		AllowedAuthOrigin string          `json:"allowedAuthOrigin"`
-		ConnectorOrigin   string          `json:"connectorOrigin"`
-		ResourceURI       string          `json:"resourceUri"`
-		PRScopes          []string        `json:"prScopes"`
-		SelfHost          string          `json:"selfHost"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	meta, abort := mcpfed.ValidateOAuthAuthorizationServer(
-		p.ASM, p.ExpectedIssuerURL, p.AllowedAuthOrigin, p.ConnectorOrigin, p.ResourceURI, p.PRScopes, p.SelfHost,
-	)
-	return map[string]any{"meta": meta, "abort": abort}, nil
-}
+	case "mcp_oauth_probe":
+		return handled(mcpOAuthPrepareProbe(payload))
 
-func mcpOAuthValidateTokenEndpoint(payload json.RawMessage) (any, error) {
-	var p struct {
-		TokenEndpoint       string `json:"tokenEndpoint"`
-		ExpectedIssuer      string `json:"expectedIssuer"`
-		ConfirmedAuthOrigin string `json:"confirmedAuthOrigin"`
-		RemoteOrigin        string `json:"remoteOrigin"`
-		SelfHost            string `json:"selfHost"`
+	case "mcp_oauth_hint":
+		var p struct {
+			Challenge string `json:"challenge"`
+			SelfHost  string `json:"selfHost"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		address, refusal := mcpfed.ResourceMetadataHint(p.Challenge, p.SelfHost)
+		return map[string]any{"url": address, "refusal": refusal}, true, nil
+
+	case "mcp_oauth_resource_metadata":
+		var p struct {
+			Body                string `json:"body"`
+			RemoteURL           string `json:"remoteUrl"`
+			ConfirmedAuthOrigin string `json:"confirmedAuthOrigin"`
+			SelfHost            string `json:"selfHost"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		source := mcpfed.ValidateOAuthProtectedResource(json.RawMessage(p.Body), p.RemoteURL, p.ConfirmedAuthOrigin, p.SelfHost)
+		return map[string]any{"source": source}, true, nil
+
+	case "mcp_oauth_host_metadata":
+		var p struct {
+			Body            string                     `json:"body"`
+			Source          mcpfed.OAuthPRMCheckResult `json:"source"`
+			ConnectorOrigin string                     `json:"connectorOrigin"`
+			SelfHost        string                     `json:"selfHost"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		meta, abort := mcpfed.ValidateOAuthAuthorizationServer(json.RawMessage(p.Body), p.Source, p.ConnectorOrigin, p.SelfHost)
+		return map[string]any{"meta": meta, "abort": abort}, true, nil
+
+	case "mcp_oauth_client":
+		var p mcpfed.SignInHost
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return p.ChooseClient(), true, nil
+
+	case "mcp_oauth_exchange":
+		var p mcpfed.SignInCallback
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		request, refusal := p.Exchange()
+		return map[string]any{"request": request, "refusal": refusal}, true, nil
+
+	case "mcp_oauth_exchanged", "mcp_oauth_renewed":
+		var p struct {
+			mcpfed.TokenAnswer
+			OAuth        mcpfed.VaultSecretOAuth `json:"oauth"`
+			RemoteURL    string                  `json:"remoteUrl"`
+			RemoteOrigin string                  `json:"remoteOrigin"`
+			NowMs        int64                   `json:"nowMs"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		var oauth mcpfed.VaultSecretOAuth
+		var refusal *mcpfed.SignInRefusal
+		problem := ""
+		if op == "mcp_oauth_exchanged" {
+			oauth, refusal = mcpfed.ReadCodeExchange(p.TokenAnswer, p.OAuth, p.NowMs)
+		} else {
+			oauth, problem = mcpfed.ReadRenewal(p.TokenAnswer, p.OAuth, p.NowMs)
+		}
+		secret := mcpfed.OAuthSecret(oauth, p.RemoteURL, p.RemoteOrigin)
+		return map[string]any{"secret": secret, "authSummary": mcpfed.BuildMaskedAuthSummary(secret), "refusal": refusal, "problem": problem}, true, nil
+
+	case "mcp_oauth_renewal":
+		var p struct {
+			OAuth        mcpfed.VaultSecretOAuth `json:"oauth"`
+			RemoteOrigin string                  `json:"remoteOrigin"`
+			SelfHost     string                  `json:"selfHost"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		request, problem := mcpfed.RenewalRequest(p.OAuth, p.RemoteOrigin, p.SelfHost)
+		return map[string]any{"request": request, "problem": problem}, true, nil
 	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return mcpfed.ValidateOAuthTokenEndpoint(
-		p.TokenEndpoint, p.ExpectedIssuer, p.ConfirmedAuthOrigin, p.RemoteOrigin, p.SelfHost,
-	), nil
+	return nil, false, nil
 }

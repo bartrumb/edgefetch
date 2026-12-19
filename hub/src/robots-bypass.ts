@@ -228,12 +228,6 @@ export function parseHostAllowlist(raw?: string): string[] {
   return Array.isArray(merged.envHosts) ? merged.envHosts : [];
 }
 
-export function isHostInAllowlist(host: string, allowlist: string[]): boolean {
-  const h = host.trim();
-  if (!h || allowlist.length === 0) return false;
-  return callCoreWasm<{ allowed: boolean }>('robots_bypass_match', { host: h, allowlist }).allowed === true;
-}
-
 /** Validates a raw JSON call body against the owner's `ROBOTS_BYPASS_HOSTS` policy. */
 export function validateCallRobotsPolicy(
   rawBody: string,

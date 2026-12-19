@@ -4,18 +4,9 @@
  */
 
 import { readTextCapped } from './bytes';
-import { classifyClosedApiMcpTarget, type VendorDirectoryEntry } from './mcp-catalog';
+import type { VendorDirectoryEntry } from './mcp-catalog';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
-
-/**
- * Strips invisible Unicode Tag smuggling (`U+E0000`–`U+E007F`), Variation Selectors Supplement (`U+E0100`–`U+E01EF`),
- * Bidi overrides/isolates, zero-width / soft-hyphen characters, ANSI CSI sequences, and raw ASCII C0/DEL control bytes.
- */
-export function stripMcpSmugglingChars(s: string): string {
-  if (!s || !/[^\x20-\x7e\r\n\t]/.test(s)) return s;
-  return callCoreWasm<{ out: string }>('mcp_reg_strip_smuggling', { text: s }).out;
-}
 
 const REGISTRY_TIMEOUT_MS = 10_000;
 const MAX_REGISTRY_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -101,49 +92,23 @@ interface DiscoverMcpsResult {
   error?: string;
 }
 
-/**
- * Validates that `rawUrl` is a safe public `https://` URL on port `443` with no credentials, no fragment,
- * and no loopback/private/DNS-rebinding/self-hub hostname.
- */
+/** The address as ASCII when it parses: the runtime knows international host names, and Go does not. */
+export function asciiUrl(address: string): string {
+  const isPlain = !/[^\x00-\x7f]/.test(address) || /[\r\n\0]/.test(address);
+  return isPlain || !URL.canParse(address) ? address : new URL(address).toString();
+}
+
+/** Whether an address is public https on port 443, without credentials or fragment, and not this hub's own. */
 export function isSafePublicHttpsUrl(
   rawUrl: unknown,
   selfHost?: string,
 ): { ok: true; url: URL; normalized: string; origin: string } | { ok: false; reason: string } {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
-    return { ok: false, reason: 'URL must be a non-empty https:// string' };
-  }
-  const trimmed = rawUrl.trim();
-  if (/[\r\n\0]/.test(trimmed)) {
-    return { ok: false, reason: 'URL contains control characters' };
-  }
-  let candidate = trimmed;
-  if (/[^\x20-\x7e]/.test(candidate)) {
-    try {
-      candidate = new URL(candidate).toString();
-    } catch {
-      return { ok: false, reason: `invalid URL: ${rawUrl}` };
-    }
-  }
-  const res = callCoreWasm<{
-    ok: boolean;
-    normalized?: string;
-    origin?: string;
-    reason?: string;
-  }>('mcp_reg_check_https_url', { rawUrl: candidate, selfHost: selfHost ?? '' });
-  if (!res.ok || !res.normalized || !res.origin) {
-    return { ok: false, reason: res.reason ?? `invalid URL: ${rawUrl}` };
-  }
-  return {
-    ok: true,
-    url: new URL(res.normalized),
-    normalized: res.normalized,
-    origin: res.origin,
-  };
-}
-
-export function isJsonDepthWithinLimit(rawJson: string, maxDepth = 32): boolean {
-  if (!rawJson) return true;
-  return callCoreWasmRaw<{ withinLimit: boolean }>('mcp_reg_json_depth', { maxDepth }, rawJson).withinLimit;
+  const check = callCoreWasm<{ ok: boolean; normalized?: string; origin?: string; reason?: string }>('mcp_reg_check_https_url', {
+    rawUrl: typeof rawUrl === 'string' ? asciiUrl(rawUrl.trim()) : '',
+    selfHost: selfHost ?? '',
+  });
+  if (!check.ok || !check.normalized || !check.origin) return { ok: false, reason: check.reason ?? `invalid URL: ${rawUrl}` };
+  return { ok: true, url: new URL(check.normalized), normalized: check.normalized, origin: check.origin };
 }
 
 export function validateConnectorDomains(
@@ -151,26 +116,7 @@ export function validateConnectorDomains(
   remoteOrigin: string,
   allowUnrelatedDomains = false,
 ): { ok: true; domains: string[] } | { ok: false; error: string } {
-  if (rawDomains === undefined || rawDomains === null) {
-    return { ok: true, domains: [] };
-  }
-  if (!Array.isArray(rawDomains)) {
-    return { ok: false, error: 'domains must be an array of domain strings' };
-  }
-  for (const item of rawDomains.slice(0, 16)) {
-    if (typeof item !== 'string') {
-      return { ok: false, error: 'Each domain entry must be a string' };
-    }
-  }
-  const res = callCoreWasm<{ ok: boolean; domains?: string[]; error?: string }>('mcp_reg_validate_domains', {
-    rawDomains,
-    remoteOrigin: String(remoteOrigin ?? ''),
-    allowUnrelatedDomains: Boolean(allowUnrelatedDomains),
-  });
-  if (!res.ok) {
-    return { ok: false, error: res.error ?? 'Invalid connector domains' };
-  }
-  return { ok: true, domains: res.domains ?? [] };
+  return callCoreWasm('mcp_reg_validate_domains', { rawDomains: rawDomains ?? null, remoteOrigin, allowUnrelatedDomains });
 }
 
 /** What is known about a server. The last three come from the directory that listed it. */
@@ -184,30 +130,25 @@ interface ServerIdentity {
   source?: unknown;
 }
 
-/** True for a server of a community directory, which nobody has reviewed. */
-export function isCommunityMcpBlocked(server: ServerIdentity): boolean {
-  const text = (value: unknown) => (typeof value === 'string' ? value : '');
-  return callCoreWasm<{ blocked: boolean }>('mcp_reg_is_community_blocked', {
-    slug: text(server.slug),
-    name: text(server.name),
-    remoteUrl: text(server.remoteUrl),
-    remoteOrigin: text(server.remoteOrigin),
-    trustTier: text(server.trustTier),
-    untrusted: server.untrusted === true || server.untrusted === 'true' || server.untrusted === '1',
-    source: text(server.source),
-  }).blocked;
+interface ServerRefusal {
+  error: string;
+  message: string;
+  /** The site whose API is closed. */
+  target?: string;
 }
 
-export const COMMUNITY_SERVER_REFUSAL = {
-  error: 'community_mcp_vault_blocked',
-  message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
-} as const;
-
 /** Why a server may not be used at all, or null when it may: a closed API, or a community directory entry. */
-export function serverRefusal(server: ServerIdentity): { error: string; message: string; target?: string } | null {
-  const closed = classifyClosedApiMcpTarget(server);
-  if (closed.refused) return { error: closed.error, message: closed.guidance, target: closed.target };
-  return isCommunityMcpBlocked(server) ? COMMUNITY_SERVER_REFUSAL : null;
+export function serverRefusal(server: ServerIdentity): ServerRefusal | null {
+  const { slug, name, remoteUrl, remoteOrigin, trustTier, untrusted, source } = server;
+  return callCoreWasm<{ refusal: ServerRefusal | null }>('mcp_server_refusal', {
+    slug,
+    name,
+    remoteUrl,
+    remoteOrigin,
+    trustTier,
+    untrusted,
+    source,
+  }).refusal;
 }
 
 const registryCache = new Map<string, { expiresAt: number; result: DiscoverMcpsResult }>();

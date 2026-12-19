@@ -12,7 +12,7 @@ import { fetchWithOfficialApiKey } from '../src/keyed-fetch';
 import { executeCatalogCall } from '../src/catalog';
 
 import { handleMcpRequest } from '../src/mcp';
-import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools';
+import { MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import { validateCallRobotsPolicy } from '../src/robots-bypass';
 
 

@@ -18,7 +18,6 @@ import search0001Sql from '../migrations/search/0001_fts.sql';
 import {
   ACTIVITY_SQLITE_SCHEMA,
   createSqliteActivityStore,
-  redactUrlForLog,
   sanitizeDetails,
 } from '../src/activity-log.ts';
 import { handleAdminRoute } from '../src/admin.ts';
@@ -35,7 +34,7 @@ import { extractPrimaryHost } from '../src/request-host.ts';
 import { authorizeAgent } from '../src/auth.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
 import { sha256Hex } from '../src/bytes.ts';
-import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS, sanitizeFleetForMcp } from '../src/mcp-tools.ts';
+import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
@@ -3398,9 +3397,6 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
 
   try {
     // 1. activity-log.ts (memory + sqlite + helpers)
-    assert.equal(redactUrlForLog(null), '');
-    assert.equal(redactUrlForLog('https://example.com/p?secret=1#hash'), 'https://example.com/p');
-    assert.equal(redactUrlForLog('not a url?tok=secret'), 'not a url');
     assert.deepEqual(sanitizeDetails({ a: 1, b: 's', c: undefined, d: { nested: 'x'.repeat(600) } }).a, 1);
 
     const memAct = createMemoryActivityStore();
@@ -4246,8 +4242,6 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
 
   try {
     // ── 2. src/activity-log.ts remaining lines/branches ──
-    assert.equal(redactUrlForLog('   '), '');
-    assert.equal(redactUrlForLog('relative-token?a=1#b'), 'relative-token');
     assert.deepEqual(sanitizeDetails(undefined), {});
     const memAct = createMemoryActivityStore();
     for (let i = 0; i < 160; i++) {
@@ -5256,14 +5250,6 @@ test('MCP, OAuth and routing: edge cases', async () => {
     assert.equal(compatCrawlNoCtx?.status, 200);
 
     // ── 2. src/mcp.ts helpers + all 15 tools + SEP-2243 modern era + scope/error branches ──
-    const sanitizedFleet = sanitizeFleetForMcp({
-      connected: 1,
-      agents: [{ siteId: 's1', arch: 'amd64', connectedAt: 1, publicIp: '1.2.3.4', lastError: 'dial 10.0.0.1:8080 and [2001:db8::1]:443 failed' } as never],
-      affinities: [{ host: 'example.com', siteId: 's1', expiresAt: 9999 }],
-    });
-    assert.match(String(sanitizedFleet.agents[0]?.lastError), /\[redacted-ip\]/);
-    assert.equal((sanitizedFleet.agents[0] as Record<string, unknown>).publicIp, undefined);
-
     const mcpOauth = createMemoryOAuthStore();
     const mcpOwner = 'mcp-b2-owner-token-0123456789abcd';
     const readOnlyRaw = 'efa_b2_readonly_tok_0123456789';

@@ -32,6 +32,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
+	"github.com/bartrumb/edgefetch/v2/internal/compat"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
@@ -40,6 +41,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -585,6 +587,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Path == "/" && mcpserver.IsRootRequest(r.Method, r.Header.Get("Content-Type"), r.Header.Get("Accept"), r.Header.Get("Mcp-Session-Id") != "") {
+		address := *r.URL
+		address.Path = "/mcp"
+		r.URL = &address
+	}
+
 	if s.authInitErr != nil {
 		httpSpan.Suppress()
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "auth_setup_failed", "message": "The hub could not set up sign-in, so it refuses requests. See hub_auth_setup_failed in the hub log."})
@@ -602,16 +610,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Tavily drop-in compatibility passes `api_key` inside the JSON request body when no Authorization header is set.
-	if strings.HasPrefix(r.URL.Path, "/compat/tavily/") && r.Method == http.MethodPost && extractCallerToken(r) == "" {
+	if compat.TakesKeyInBody(r.Method, r.URL.Path) && extractCallerToken(r) == "" {
 		rawBody, tooLarge, rErr := ReadBoundedBody(w, r, maxScrapeBodyBytes)
 		if tooLarge {
-			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"ok": false, "error": "payload_too_large"})
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"success": false, "error": "too_large"})
 			return
 		}
 		if rErr == nil {
 			r.Body = io.NopCloser(bytes.NewReader(rawBody))
-			if apiKey := ExtractTavilyBodyAPIKey(rawBody); apiKey != "" {
+			if apiKey := compat.BodyKey(rawBody); apiKey != "" {
 				r.Header.Set("X-Api-Key", apiKey)
 			}
 		}

@@ -1389,13 +1389,19 @@ func TestHubMCPMethodsAndErrorBranches(t *testing.T) {
 		return rec
 	}
 
-	for _, m := range []string{http.MethodGet, http.MethodDelete} {
-		if rec := doMCP(m, ""); rec.Code != http.StatusMethodNotAllowed || rec.Body.Len() != 0 {
-			t.Fatalf("expected 405 empty body for %s /mcp, got %d %q", m, rec.Code, rec.Body.String())
+	for method, want := range map[string]int{
+		http.MethodGet: http.StatusMethodNotAllowed, http.MethodPut: http.StatusMethodNotAllowed, http.MethodDelete: http.StatusNoContent,
+	} {
+		if rec := doMCP(method, ""); rec.Code != want || rec.Body.Len() != 0 {
+			t.Fatalf("expected %d and no body for %s /mcp, got %d %q", want, method, rec.Code, rec.Body.String())
 		}
 	}
-	if rec := doMCP(http.MethodPut, ""); rec.Code != http.StatusMethodNotAllowed || !strings.Contains(rec.Body.String(), "method_not_allowed") {
-		t.Fatalf("expected 405 JSON for PUT /mcp, got %d: %s", rec.Code, rec.Body.String())
+	root := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+	root.Header.Set("Authorization", "Bearer "+callerTok)
+	root.Header.Set("Content-Type", "application/json")
+	rootRec := httptest.NewRecorder()
+	if s.ServeHTTP(rootRec, root); rootRec.Code != http.StatusOK || !strings.Contains(rootRec.Body.String(), `"result"`) {
+		t.Fatalf("a client that was given the bare address gets %d: %s", rootRec.Code, rootRec.Body.String())
 	}
 	if rec := doMCP(http.MethodPost, `{bad`); !strings.Contains(rec.Body.String(), "-32700") {
 		t.Fatalf("expected -32700 parse error: %s", rec.Body.String())
@@ -1406,7 +1412,7 @@ func TestHubMCPMethodsAndErrorBranches(t *testing.T) {
 	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":1,"method":"ping"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"result":{}`) {
 		t.Fatalf("expected ping {}, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":2,"method":"resources/list"}`); !strings.Contains(rec.Body.String(), "-32601") {
+	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":2,"method":"resources/nope"}`); !strings.Contains(rec.Body.String(), "-32601") {
 		t.Fatalf("expected -32601 Method not found: %s", rec.Body.String())
 	}
 	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":123}`); !strings.Contains(rec.Body.String(), "-32602") {
@@ -1443,7 +1449,7 @@ func TestHubMCPMethodsAndErrorBranches(t *testing.T) {
 	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"fetch_url","arguments":{"url":"https://ex.example/ok","target":"agent"}}}`); !strings.Contains(rec.Body.String(), `"isError":true`) {
 		t.Fatalf("expected DispatchOrFallback error on fetch_url target=agent: %s", rec.Body.String())
 	}
-	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"fetch_url","arguments":{"url":"https://ex.example/ok","kind":"scrape"}}}`); !strings.Contains(rec.Body.String(), `"isError":false`) {
+	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"fetch_url","arguments":{"url":"https://ex.example/ok","kind":"scrape"}}}`); strings.Contains(rec.Body.String(), `"isError":true`) || !strings.Contains(rec.Body.String(), "MCP OK") {
 		t.Fatalf("expected fetch_url success: %s", rec.Body.String())
 	}
 }

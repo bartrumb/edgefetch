@@ -165,8 +165,4 @@ func TestGoHubMCPServerInfoIcons(t *testing.T) {
 	if !reflect.DeepEqual(dinfo["icons"], wantIcons) {
 		t.Fatalf("server/discover serverInfo.icons = %#v, want %#v", dinfo["icons"], wantIcons)
 	}
-
-	if got := mcpServerInfo("", true); got["icons"] != nil {
-		t.Fatalf("no origin must mean no icons, got %#v", got)
-	}
 }

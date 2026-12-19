@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
@@ -28,7 +30,34 @@ const (
 	batchInlineChars  = 3 << 10
 	maxBatchInline    = 64 << 10
 	defaultInlineSize = 64 << 10
+
+	// How much of a page that failed a hub shows to Finish. The pages of a whole batch go into one call of the engine,
+	// which takes 4 MiB.
+	errorPageChars      = 64 << 10
+	batchErrorPageChars = 16 << 10
 )
+
+// targets say where a call may run: on any crawler node, or on the one that site names.
+var targets = []string{"auto", "agent"}
+
+var reSite = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`) })
+
+// place reads where to run a call.
+func place(args map[string]any) (target, site, problem string) {
+	given, ok := args["target"].(string)
+	target = strings.ToLower(strings.TrimSpace(given))
+	if !ok || target == "container" { // the name of a target that is gone
+		target = targets[0]
+	}
+	if !slices.Contains(targets, target) {
+		return "", "", fmt.Sprintf("Unsupported target '%s' (allowed: %s)", target, strings.Join(targets, ", "))
+	}
+	site = strings.ToLower(strings.TrimSpace(textOf(args["site"])))
+	if site != "" && !reSite().MatchString(site) {
+		return "", "", fmt.Sprintf("Invalid site ID '%s'", site)
+	}
+	return target, site, ""
+}
 
 // Call is one call of fetch_url, or of fetch_batch.
 type Call struct {
@@ -70,6 +99,10 @@ type Plan struct {
 	Answer  map[string]any `json:"answer,omitempty"`
 	IsError bool           `json:"isError,omitempty"` // of the Answer
 
+	Target         string `json:"target"`
+	Site           string `json:"site,omitempty"`
+	ErrorPageChars int    `json:"errorPageChars"`
+
 	Batch       bool           `json:"batch"`
 	MaxSeconds  int            `json:"maxSeconds"`
 	Requests    []Request      `json:"requests"`
@@ -88,6 +121,10 @@ type Refusal struct {
 
 // NewPlan checks a call and decides what to ask a node for.
 func NewPlan(c Call, now time.Time) Plan {
+	target, site, problem := place(c.Args)
+	if problem != "" {
+		return Plan{Problem: problem}
+	}
 	entries := []any{c.Args["url"]}
 	if c.Batch {
 		entries, _ = c.Args["urls"].([]any)
@@ -102,8 +139,12 @@ func NewPlan(c Call, now time.Time) Plan {
 	}
 	pauseMs, notes := pacing(c.Args)
 	p := Plan{
+		Target: target, Site: site, ErrorPageChars: errorPageChars,
 		Batch: c.Batch, MaxSeconds: maxSeconds, Requests: []Request{}, Refused: []Refusal{}, Notes: notes,
 		Options: c.options(pauseMs), IncludeBody: !c.Batch, InlineChars: c.inlineChars(),
+	}
+	if c.Batch {
+		p.ErrorPageChars = batchErrorPageChars
 	}
 	if include, ok := c.Args["includeBody"].(bool); ok {
 		p.IncludeBody = include

@@ -9,49 +9,40 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
-// maxErrorPageBytes is how much of an error page fetchtool looks at.
-const maxErrorPageBytes = 64 << 10
-
-// fetchPagesForMCP runs fetch_url or fetch_batch. why is the error for the trace.
+// fetchPagesForMCP runs fetch_url or fetch_batch.
 func (h *RouteHandler) fetchPagesForMCP(
 	ctx context.Context, span *otel.ActiveSpan, batch bool, args map[string]any, hdr http.Header, p AuthPrincipal,
-) (out map[string]any, why string) {
+) mcpToolReply {
 	owner := p.EffectiveOwnerID()
 	plan := fetchtool.NewPlan(fetchtool.Call{
 		Batch: batch, Args: args, Caller: owner, Private: owner != "owner", Allow: h.allowURL,
 		SelfHost: hostOfURL(firstNonEmpty(h.deps.PublicOrigin, h.getenv("EDGEFETCH_PUBLIC_ORIGIN"))),
 	}, time.Now())
 	if plan.Problem != "" {
-		return formatMCPUntrustedText(plan.Problem, true), "invalid_request"
+		return mcpToolReply{outcome: mcpserver.Outcome{Failed: true, Text: &plan.Problem}}
 	}
 	if plan.Answer != nil {
-		return formatMCPToolPayload(plan.Answer, plan.IsError), strField(plan.Answer["error"])
-	}
-	addresses := make([]string, len(plan.Requests))
-	for i, rq := range plan.Requests {
-		addresses[i] = rq.URL
-	}
-	if !h.checkMCPRobotsBypassAllowed(ctx, args, addresses) {
-		return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true), "robots_bypass_forbidden"
+		return mcpToolReply{outcome: mcpserver.Outcome{Failed: plan.IsError}, body: plan.Answer}
 	}
 	if h.deps.DispatchFetch == nil {
-		return formatMCPToolPayload(map[string]any{"ok": false, "error": "hub_unavailable"}, true), "hub_unavailable"
+		return mcpReply(http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "hub_unavailable"})
 	}
 	rep, via, status, err := h.deps.DispatchFetch(
-		withSetOwner(ctx, owner), fetchCallFor(plan), strField(args["target"]), strField(args["site"]), hdr)
+		withSetOwner(ctx, owner), fetchCallFor(plan), plan.Target, plan.Site, hdr)
 	if err != nil {
-		return formatMCPToolPayload(map[string]any{"ok": false, "status": status, "error": err.Error()}, true), err.Error()
+		return mcpToolReply{
+			outcome: mcpserver.Outcome{Failed: true},
+			body:    map[string]any{"ok": false, "status": status, "error": err.Error()},
+		}
 	}
 	reply, failed := fetchAnswer(plan, rep, status, h.storeHiddenText(ctx, owner, plan, rep.Results))
 	reply["via"] = via
-	if host := crawl.RobotsBypassHostFromTrace(rep.Trace); host != "" {
-		span.SetAttribute("edgefetch.robots.bypassed", true)
-		span.SetAttribute("edgefetch.robots.bypass_host", host)
-	}
-	return formatMCPToolPayload(reply, failed), strField(reply["error"])
+	noteRobotsBypass(span, rep.Trace)
+	return mcpToolReply{outcome: mcpserver.Outcome{Failed: failed}, body: reply}
 }
 
 func fetchCallFor(plan fetchtool.Plan) crawl.FetchCall {
@@ -99,7 +90,7 @@ func fetchAnswer(plan fetchtool.Plan, rep crawl.FetchReply, status int, stored m
 			views[i].ArtifactSet.Chars = r.ArtifactSet.Bytes // offsets of this hub count bytes
 		}
 		if (r.Outcome != classify.OutcomeOK || r.Status == http.StatusForbidden) && r.BodyEncoding != "base64" {
-			views[i].Body = truncateUTF8(body, maxErrorPageBytes)
+			views[i].Body = truncateUTF8(body, plan.ErrorPageChars)
 		}
 	}
 	var summary map[string]any

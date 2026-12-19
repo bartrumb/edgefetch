@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -32,35 +32,42 @@ func (h *RouteHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 	if !okBody {
 		return
 	}
-	wantSSE := boolField(payload["stream"]) || strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream")
-	if wantSSE {
-		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Connection", "keep-alive")
-		flusher, _ := w.(http.Flusher)
-		wroteHdr := false
-		emit := func(ev string, data map[string]any) {
-			if !wroteHdr {
-				w.WriteHeader(http.StatusOK)
-				wroteHdr = true
-			}
-			b, _ := json.Marshal(data)
-			_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev, string(b))
-			if flusher != nil {
-				flusher.Flush()
-			}
-		}
-		out, st := h.ExecuteAgent(r.Context(), payload, r.Header, p, emit)
-		if !wroteHdr && st >= 400 {
-			w.Header().Set("Content-Type", "application/json")
-			writeJSON(w, st, out)
-			return
-		}
-		emit("agent.completed", out)
+	if r.Header.Get("Cookie") != "" || r.Header.Get("Cookie2") != "" {
+		writeJSON(w, http.StatusBadRequest, callerinput.CookiesRefused(callerinput.IsPrivate(payload, p.EffectiveOwnerID())))
+		return
+	}
+	if payload["stream"] == true || strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream") {
+		h.streamAgent(w, r, p, payload)
 		return
 	}
 	out, status := h.ExecuteAgent(r.Context(), payload, r.Header, p, nil)
 	writeJSON(w, status, out)
+}
+
+// streamAgent answers with the events of a run as it goes on. A call that is refused gets a plain answer.
+func (h *RouteHandler) streamAgent(w http.ResponseWriter, r *http.Request, p AuthPrincipal, payload map[string]any) {
+	flusher, _ := w.(http.Flusher)
+	hasBegun := false
+	emit := func(event string, data map[string]any) {
+		if !hasBegun {
+			hasBegun = true
+			w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Connection", "keep-alive")
+			w.WriteHeader(http.StatusOK)
+		}
+		b, _ := json.Marshal(data)
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+	out, status := h.ExecuteAgent(r.Context(), payload, r.Header, p, emit)
+	if !hasBegun && status >= http.StatusBadRequest {
+		writeJSON(w, status, out)
+		return
+	}
+	emit("agent.completed", out)
 }
 
 // llmTransportFor wraps each outbound BYO-LLM HTTP call in child span `edgefetch.llm.turn` with zero API keys.
@@ -158,10 +165,7 @@ func (h *RouteHandler) HandleAgentTrace(w http.ResponseWriter, r *http.Request, 
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "agent_not_found"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok": true, "success": true, "id": rec.ID, "threadId": rec.ThreadID,
-		"status": rec.Status, "count": len(rec.Trace), "spans": rec.Trace, "trace": rec.Trace,
-	})
+	writeJSON(w, http.StatusOK, agentloop.TraceReply(*rec))
 }
 
 func (h *RouteHandler) HandleSearch(w http.ResponseWriter, r *http.Request) {
@@ -171,6 +175,10 @@ func (h *RouteHandler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	payload, okBody := readV1JSON(w, r)
 	if !okBody {
+		return
+	}
+	if callerinput.HasCookies(payload) || r.Header.Get("Cookie") != "" || r.Header.Get("Cookie2") != "" {
+		writeJSON(w, http.StatusBadRequest, callerinput.CookiesRefused(callerinput.IsPrivate(payload, p.EffectiveOwnerID())))
 		return
 	}
 	if boolField(payload["scrape"]) && !p.HasScope("crawl:fetch") {
@@ -369,209 +377,6 @@ func (h *RouteHandler) HandleMCPQuery(w http.ResponseWriter, r *http.Request) {
 	}
 	out, status := h.ExecuteFederatedMcpQuery(r.Context(), payload, p)
 	writeJSON(w, status, out)
-}
-
-func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map[string]any, p AuthPrincipal) (map[string]any, int) {
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.mcp_query", 1, nil)
-	statusOut := http.StatusOK
-	defer func() { span.End(statusOut < 400, "") }()
-
-	action := firstNonEmpty(strField(payload["action"]), "list_connected")
-	if (action == "list_tools" || action == "call_tool") && !p.HasScope("mcp:call") {
-		statusOut = http.StatusForbidden
-		return map[string]any{"ok": false, "error": "insufficient_scope", "required": "mcp:call"}, statusOut
-	}
-	if !p.HasScope("crawl:read") && !p.HasScope("mcp:call") {
-		statusOut = http.StatusForbidden
-		return map[string]any{"ok": false, "error": "insufficient_scope", "required": "crawl:read"}, statusOut
-	}
-	var cfgs []ConnectedMcpConfig
-	if h.deps.ListConnectedMcp != nil {
-		cfgs, _ = h.deps.ListConnectedMcp(ctx, p.EffectiveOwnerID())
-	}
-	if action == "list_connected" {
-		summaries := make([]map[string]any, 0, len(cfgs))
-		for _, c := range cfgs {
-			summaries = append(summaries, map[string]any{"id": c.ID, "slug": mcpfed.NormalizeMCPConnectorSlug(firstNonEmpty(c.ID, c.Name)), "name": c.Name, "endpointUrl": c.EndpointURL, "enabled": c.Enabled, "authType": c.AuthType})
-		}
-		return map[string]any{"ok": true, "action": "list_connected", "visibility": "private", "count": len(summaries), "servers": summaries, "sanitized": true, "fullySanitized": true}, http.StatusOK
-	}
-
-	targetSrv := strings.ToLower(strings.TrimSpace(firstNonEmpty(strField(payload["server"]), strField(payload["serverId"]))))
-	if targetSrv != "" {
-		if refusal := mcpfed.CheckClosedAPIMCPTarget(targetSrv); refusal.Refused {
-			statusOut = http.StatusForbidden
-			return map[string]any{
-				"ok": false, "visibility": "private", "status": refusal.Error, "error": refusal.Error,
-				"target": refusal.Target, "guidance": refusal.Guidance, "message": refusal.Reason,
-				"sanitized": true, "fullySanitized": true,
-			}, statusOut
-		}
-		if mcpfed.IsCommunityDirectoryMcpOriginOrSlug(targetSrv, "") {
-			statusOut = http.StatusForbidden
-			return map[string]any{
-				"ok": false, "visibility": "private", "error": "community_mcp_vault_blocked",
-				"message":   "Community directory MCP servers are untrusted and blocked from Vault credential access.",
-				"sanitized": true, "fullySanitized": true,
-			}, statusOut
-		}
-	}
-	var allowedList []string
-	if payload["allowedMcpTools"] != nil {
-		rawAllowed, _ := json.Marshal(payload["allowedMcpTools"])
-		list, okAllowed, errCodeAllowed, msgAllowed := mcpfed.ParseAllowedMCPTools(rawAllowed)
-		if !okAllowed {
-			statusOut = http.StatusBadRequest
-			return map[string]any{"ok": false, "visibility": "private", "error": errCodeAllowed, "message": msgAllowed, "sanitized": true, "fullySanitized": true}, statusOut
-		}
-		allowedList = list
-	}
-	var found *ConnectedMcpConfig
-	for i := range cfgs {
-		slug := mcpfed.NormalizeMCPConnectorSlug(firstNonEmpty(cfgs[i].ID, cfgs[i].Name))
-		if strings.EqualFold(cfgs[i].ID, targetSrv) || strings.EqualFold(slug, targetSrv) || strings.EqualFold(cfgs[i].Name, targetSrv) {
-			found = &cfgs[i]
-			break
-		}
-	}
-	if found == nil || !found.Enabled {
-		statusOut = http.StatusNotFound
-		return map[string]any{"ok": false, "error": "mcp_server_not_found", "sanitized": true, "fullySanitized": true}, statusOut
-	}
-	epURL, err := url.Parse(strings.TrimSpace(found.EndpointURL))
-	if err != nil || epURL.Host == "" {
-		statusOut = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "invalid_mcp_endpoint"}, statusOut
-	}
-	remoteOrigin := epURL.Scheme + "://" + epURL.Host
-	foundSlug := mcpfed.NormalizeMCPConnectorSlug(firstNonEmpty(found.ID, found.Name))
-	if refusal := mcpfed.CheckClosedAPIMCPTarget(foundSlug, found.Name, found.EndpointURL); refusal.Refused {
-		statusOut = http.StatusForbidden
-		return map[string]any{
-			"ok": false, "visibility": "private", "status": refusal.Error, "error": refusal.Error,
-			"target": refusal.Target, "guidance": refusal.Guidance, "message": refusal.Reason,
-			"sanitized": true, "fullySanitized": true,
-		}, statusOut
-	}
-	if mcpfed.IsCommunityDirectoryMcpBlocked(foundSlug, found.Name, found.EndpointURL, remoteOrigin, found.TrustTier, found.Untrusted, found.Source) {
-		statusOut = http.StatusForbidden
-		return map[string]any{
-			"ok": false, "visibility": "private", "error": "community_mcp_vault_blocked",
-			"message":   "Community directory MCP servers are untrusted and blocked from Vault credential access.",
-			"sanitized": true, "fullySanitized": true,
-		}, statusOut
-	}
-	if !(isLoopbackHostnameOnly(epURL.Hostname()) && h.deps.OperatorClient != nil) {
-		if !mcpfed.IsSafePublicHTTPSURL(found.EndpointURL, hostOfURL(h.publicOriginOf(nil))).OK {
-			statusOut = http.StatusForbidden
-			return map[string]any{"ok": false, "error": "disallowed_mcp_endpoint"}, statusOut
-		}
-	}
-	secret, okSec := h.resolveMcpSecret(*found, p.EffectiveOwnerID(), remoteOrigin)
-	if !okSec {
-		statusOut = http.StatusBadGateway
-		return map[string]any{"ok": false, "error": "vault_unseal_failed"}, statusOut
-	}
-	hdrsObj, okH, msgH := mcpfed.BuildPinnedOutboundHeaders(secret, remoteOrigin, "")
-	if !okH {
-		statusOut = http.StatusForbidden
-		return map[string]any{"ok": false, "error": "origin_pin_mismatch", "message": msgH}, statusOut
-	}
-
-	rpcMethod, rpcParams, toolName := "tools/list", map[string]any{}, strings.TrimSpace(strField(payload["tool"]))
-	if action == "call_tool" {
-		if !mcpfed.IsSafeMCPIdentifier(toolName) {
-			statusOut = http.StatusBadRequest
-			return map[string]any{"ok": false, "error": "invalid_tool_name"}, statusOut
-		}
-		cachedTools, _ := json.Marshal(found.ToolsCache)
-		call := mcpfed.ToolCallRequest{Slug: foundSlug, RemoteOrigin: remoteOrigin, Tool: toolName, CachedTools: cachedTools, AllowedTools: allowedList}
-		if payload["writeConsent"] != nil {
-			consent := boolField(payload["writeConsent"])
-			call.WriteConsent = &consent
-		}
-		if decision := mcpfed.DecideToolCall(call); !decision.Permitted {
-			statusOut = http.StatusForbidden
-			return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": decision.ErrorCode, "message": decision.Reason, "sanitized": true, "fullySanitized": true}, statusOut
-		}
-		rpcMethod = "tools/call"
-		argsMap, _ := payload["arguments"].(map[string]any)
-		if argsMap == nil {
-			argsMap = map[string]any{}
-		}
-		rpcParams = map[string]any{"name": toolName, "arguments": argsMap}
-	}
-	reqBytes, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": "fed-1", "method": rpcMethod, "params": rpcParams})
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, found.EndpointURL, bytes.NewReader(reqBytes))
-	if err != nil {
-		statusOut = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "bad_request"}, statusOut
-	}
-	for _, kv := range hdrsObj {
-		if vs, ok := kv.Value.(string); ok {
-			httpReq.Header.Set(kv.Key, vs)
-		}
-	}
-	resp, err := h.safeOutboundClientFor(epURL).Do(httpReq)
-	if err != nil {
-		statusOut = http.StatusBadGateway
-		return map[string]any{"ok": false, "error": "upstream_unreachable"}, statusOut
-	}
-	defer func() { _ = resp.Body.Close() }()
-	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, mcpfed.MaxRemoteMCPResponseBytes))
-	rpcObj, _, okRPC := mcpfed.ParseRemoteJSONRPCBody(string(rawBody), resp.Header.Get("Content-Type"), mcpfed.RPCID{Present: true, Str: "fed-1"})
-	if !okRPC {
-		statusOut = http.StatusBadGateway
-		return map[string]any{"ok": false, "error": "invalid_remote_jsonrpc"}, statusOut
-	}
-	slug := mcpfed.NormalizeMCPConnectorSlug(firstNonEmpty(found.ID, found.Name))
-	if action == "list_tools" {
-		resObj, _ := rpcObj.GetObject("result")
-		toolsArr, _ := resObj.Get("tools")
-		tb, _ := mcpfed.MarshalUnescapedJSON(toolsArr)
-		sanTools := mcpfed.SanitizeRemoteMCPToolDefsForOrigin(tb, remoteOrigin)
-		sanTools.Tools = mcpfed.ListedVendorTools(slug, remoteOrigin, sanTools.Tools)
-		if h.deps.SaveConnectedMcpTools != nil && len(sanTools.Tools) > 0 {
-			h.deps.SaveConnectedMcpTools(p.EffectiveOwnerID(), found.ID, found.EndpointURL, sanTools.Tools)
-		}
-		return map[string]any{
-			"ok": true, "action": "list_tools", "visibility": "private", "server": slug,
-			"tools": sanTools.Tools, "sanitized": true, "fullySanitized": !sanTools.OversizedRejected,
-			"promptInjection": map[string]any{"detected": sanTools.PromptInjectionScrubbed, "scrubbed": sanTools.PromptInjectionScrubbed, "triggers": []string{}},
-		}, http.StatusOK
-	}
-	vmKey := firstNonEmpty(h.deps.VaultMasterKey, h.getenv("VAULT_MASTER_KEY"))
-	st, ordBody := mcpfed.SanitizeCallToolRPCResponseWithExtra(rpcObj, slug, found.Name, remoteOrigin, toolName, remoteOrigin, "", false, secret, vmKey)
-	statusOut = st
-	jb, _ := mcpfed.MarshalUnescapedJSON(ordBody)
-	var outMap map[string]any
-	_ = json.Unmarshal(jb, &outMap)
-	return outMap, st
-}
-
-func (h *RouteHandler) resolveMcpSecret(c ConnectedMcpConfig, ownerID, remoteOrigin string) (*mcpfed.VaultSecretPayload, bool) {
-	if c.SealedAuth != "" {
-		uRes := mcpfed.UnsealVaultCredentials(mcpfed.UnsealVaultParams{
-			VaultMasterKey: firstNonEmpty(h.deps.VaultMasterKey, h.getenv("VAULT_MASTER_KEY")),
-			UserID:         ownerID, RemoteOrigin: remoteOrigin, RemoteURL: c.EndpointURL, Ciphertext: c.SealedAuth,
-		})
-		if !uRes.OK {
-			return nil, false
-		}
-		sec, err := mcpfed.ParseVaultSecretPayloadObject(uRes.Payload)
-		if err != nil {
-			return nil, false
-		}
-		return &sec, true
-	}
-	if len(c.PlainHeaders) > 0 {
-		ord := make(mcpfed.OrderedObject, 0, len(c.PlainHeaders))
-		for k, v := range c.PlainHeaders {
-			ord.Set(k, v)
-		}
-		return &mcpfed.VaultSecretPayload{Kind: "headers", PinnedOrigin: remoteOrigin, Headers: ord}, true
-	}
-	return &mcpfed.VaultSecretPayload{Kind: "none", PinnedOrigin: remoteOrigin}, true
 }
 
 // HandleSearchSpend returns search-provider spend per provider per day (owner only): GET /v1/search/spend?days=30.

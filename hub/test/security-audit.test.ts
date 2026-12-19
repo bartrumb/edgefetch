@@ -34,10 +34,10 @@ import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import { executeCatalogCall, getCatalogRecords } from '../src/catalog.ts';
 import { verifyStoredArtifact } from '../src/ingest.ts';
 
-import { buildDeterministicSummary, completeLlmTurn, redactLlmConfigForLog, resolveLlmConfig } from '../src/llm.ts';
+import { completeLlmTurn, resolveLlmConfig } from '../src/llm.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import type { McpServerDeps } from '../src/mcp-call.ts';
-import { callTool } from '../src/mcp-tools.ts';
+import { runTool } from '../src/mcp-tools.ts';
 import {
   ADMIN_COOKIE_NAME,
   authorizeMcpRequest,
@@ -71,12 +71,12 @@ import { fetchSpans } from '../src/otlp-export.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import { encodeBodyForWire, sha256Base64Url } from '../src/bytes.ts';
 import { validatePublicHttpsTargetUrl } from '../src/public-url.ts';
-import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
+import { parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { clientRateLimitKey, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
 import { r2ArtifactKey } from '../src/storage.ts';
-import { assertFastAsync, assertFastSync } from './perf-budget.ts';
+import { assertFastAsync } from './perf-budget.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryAffinityStore, createMemoryCallerKeyMethods, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createTestHubEngine, sqlStorage, hostHealthRecord } from './support/stores.ts';
@@ -637,20 +637,6 @@ test('error logs are separate per site, the issuer is fixed, and admin revocatio
   }
 });
 
-test('a summary of hostile Markdown takes linear time', () => {
-  // 1. `buildDeterministicSummary` on `'['.repeat(100_000)` and `'[a]('.repeat(80_000)` MUST remain strictly linear!
-  buildDeterministicSummary('# Warmup\n\nSimple warmup paragraph with more than forty five characters for JIT.'); // JIT warm-up
-  const sumBrackets = assertFastSync("buildDeterministicSummary('['.repeat(100_000))", 100, () =>
-    buildDeterministicSummary('['.repeat(100_000), 'Adversarial Doc'),
-  );
-  assert.ok(typeof sumBrackets === 'string');
-
-  const sumHalfLinks = assertFastSync("buildDeterministicSummary('[a]('.repeat(80_000))", 100, () =>
-    buildDeterministicSummary('[a]('.repeat(80_000), 'Half Links'),
-  );
-  assert.ok(typeof sumHalfLinks === 'string');
-});
-
 test('an unreachable robots.txt, repeated 429, content kinds and safe headers', async () => {
 
   let mcpFetchSeenAccept = '';
@@ -1029,16 +1015,6 @@ test('forged markers, hostile hosts, and cleaning after conversion', async () =>
   } finally {
     r5Coord.close();
   }
-
-  // `llm.ts`: `redactLlmConfigForLog` strips query string (`?key=...`) and hash fragments from `baseUrl`
-  const redactedLlm = redactLlmConfigForLog({
-    provider: 'gemini',
-    baseUrl: 'https://user:pw@generativelanguage.googleapis.com/v1beta/openai?key=AIzaSecretKey123#frag',
-    apiKey: 'AIzaSecretKey123',
-    model: 'gemini-2.5-flash',
-    isOfflineLocal: false,
-  });
-  assert.equal(redactedLlm?.baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
 });
 
 test('what is sent to the collector holds no secret, query string or session id', async () => {
@@ -1327,8 +1303,6 @@ test('framework detection and Cloudflare fetches: edge cases', async () => {
 
   const allowlist = parseHostAllowlist('*,none,*.Allowed.Example.com.');
   assert.deepEqual(allowlist, ['allowed.example.com']);
-  assert.equal(isHostInAllowlist('sub.allowed.example.com', allowlist), true);
-  assert.equal(isHostInAllowlist('', allowlist), false);
   assert.deepEqual(parseHostAllowlist(''), []);
 
   assert.equal(validateCallRobotsPolicy('{bad-json', allowlist).ok, true);
@@ -2018,7 +1992,6 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
 
 test('robots.txt policy and refused addresses', async () => {
   assert.deepEqual(parseHostAllowlist('*, none, .Example.Com., *.sub.test'), ['example.com', 'sub.test']);
-  assert.equal(isHostInAllowlist('', ['example.com']), false);
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { robots: false } }), []).ok, true);
   assert.equal(
     validateCallRobotsPolicy(JSON.stringify({ options: { robots: false }, requests: [null, { url: 'bad-url' }] }), []).ok,

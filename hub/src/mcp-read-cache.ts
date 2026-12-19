@@ -1,8 +1,7 @@
-/** Keeps the answers of read-only tool calls for a minute, per user and connected server. */
+/** Keeps the answers of read-only tool calls for a minute. Go says which answers may be kept, and under what key. */
 import { sha256Hex } from './bytes';
 import type { QueryMcpCallOutput } from './mcp-sanitize';
 import type { McpVaultStore } from './mcp-vault';
-import { callCoreWasm } from './wasm-bridge';
 
 const MAX_ENTRIES = 256;
 const TTL_MS = 60_000;
@@ -15,36 +14,20 @@ export function resetMcpReadCacheForTests(): void {
   cachesByStore = new WeakMap();
 }
 
-export interface ReadCacheRequest {
+interface ReadCacheRequest {
   vaultStore: McpVaultStore;
-  userId: string;
-  /** Owner of the server. Two people may each have a server with the same slug. */
-  ownerId: string;
-  serverSlug: string;
-  toolName: string;
-  arguments: Record<string, unknown>;
+  /** Names the caller, the server, the tool and its arguments. */
+  key: string;
   /** Ask the server again, and keep its new answer. */
-  refresh?: boolean;
+  refresh: boolean;
   now: number;
-}
-
-async function cacheKey(req: ReadCacheRequest): Promise<string | null> {
-  const canonical = callCoreWasm<{ ok: boolean; key?: { preimage: string } }>('mcp_fed_canonical_cache_key', {
-    userId: req.ownerId === req.userId ? req.userId : `${req.userId}|${req.ownerId}`,
-    serverSlug: req.serverSlug,
-    toolName: req.toolName,
-    arguments: req.arguments,
-  });
-  if (!canonical.ok || !canonical.key) return null;
-  return sha256Hex(canonical.key.preimage);
 }
 
 export async function throughMcpReadCache(
   req: ReadCacheRequest,
   run: () => Promise<QueryMcpCallOutput>,
 ): Promise<QueryMcpCallOutput> {
-  const key = await cacheKey(req);
-  if (!key) return run();
+  const key = await sha256Hex(req.key);
   const scope = req.vaultStore.cacheScope ?? req.vaultStore;
   let cache = cachesByStore.get(scope);
   if (!cache) cachesByStore.set(scope, (cache = new Map()));
@@ -54,8 +37,7 @@ export async function throughMcpReadCache(
     return { status: hit.output.status, body: { ...hit.output.body, cached: true } };
   }
   const output = await run();
-  const { ok, isError, fullySanitized } = output.body;
-  if (output.status === 200 && ok === true && isError !== true && fullySanitized !== false) {
+  if (output.mayKeep) {
     cache.delete(key);
     const oldest = cache.keys().next();
     if (cache.size >= MAX_ENTRIES && !oldest.done) cache.delete(oldest.value);

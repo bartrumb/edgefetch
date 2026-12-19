@@ -8,7 +8,7 @@ import {
   putAccessPolicyRule,
   putMcpServerShare,
 } from '../access-policy';
-import { MCP_TOOL_SCHEMAS } from '../mcp-tools';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
 import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
 
@@ -128,7 +128,7 @@ export async function handlePolicyList(c: AdminSessionContext): Promise<Response
       {
         ok: true,
         rules,
-        toolNames: Object.keys(MCP_TOOL_SCHEMAS).sort(),
+        toolNames: callCoreWasm<{ names: string[] }>('mcp_tool_names', {}).names.sort(),
         routeHints: [...ADMIN_POLICY_ROUTE_HINTS],
         defaults: { tool: 'allow', route: 'allow', mcp_server: 'deny' },
         ownerBypass: true,

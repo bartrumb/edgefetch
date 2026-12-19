@@ -9,10 +9,9 @@ import {
   type AccessPolicyStore,
 } from './access-policy';
 import type { ApiKeyVaultStore } from './api-key-store';
-import { decideToolCall, filterVendorListedTools, type ToolCallDecision } from './mcp-catalog';
 import { withServerCredentials } from './mcp-credentials';
 import { throughMcpReadCache } from './mcp-read-cache';
-import { isSafePublicHttpsUrl, serverRefusal } from './mcp-registry';
+import { asciiUrl } from './mcp-registry';
 import {
   INITIALIZE_RPC,
   listRemoteMcpTools,
@@ -22,28 +21,12 @@ import {
   type RemoteMcpFailure,
   type RemoteMcpReply,
 } from './mcp-remote';
-import {
-  extractMarkdownFromQueryMcpBody,
-  sanitizeCallReply,
-  sanitizeConnectorStructuredValue,
-  sanitizeConnectorText,
-  type QueryMcpCallOutput,
-  type ToolCallContext,
-} from './mcp-sanitize';
-import {
-  filterSafeCachedMcpTools,
-  isSafeMcpIdentifier,
-  isValidMcpConnectorSlug,
-  parseAllowedMcpTools,
-  toPublicMcpServerSummary,
-  type McpVaultStore,
-  type PublicMcpServerSummary,
-  type StoredMcpServerRow,
-} from './mcp-vault';
-import { executeVirtualMcpRestCall, virtualServerForRow, type VirtualMcpServer } from './mcp-virtual';
+import { sanitizeCallReply, slimRow, type QueryMcpCallOutput, type ToolCallContext } from './mcp-sanitize';
+import type { CachedMcpToolSchema, McpVaultStore, StoredMcpServerRow } from './mcp-vault';
+import { executeVirtualMcpRestCall, type VirtualRequest } from './mcp-virtual';
 import { getActiveCallerAuthContext } from './oauth';
 import { withOptionalSpan, type RequestTracer } from './otel';
-import { callCoreWasm } from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const MAX_CONCURRENT_CALLS_PER_USER = 8;
 const activeCallsByUser = new Map<string, number>();
@@ -80,24 +63,36 @@ export interface QueryMcpParams extends ServerAccess {
   now?: number;
 }
 
+/** `mcpfed.Query`: what a caller asks, checked. */
+interface Query {
+  action: 'list_connected' | 'list_tools' | 'call_tool';
+  server: string;
+  tool: string;
+  arguments: Record<string, unknown>;
+  refresh: boolean;
+  allowedTools: string[];
+  writeConsent?: boolean;
+}
+
+/** `mcpfed.QueryPlan`: an answer, or what to ask the server. */
+interface QueryPlan {
+  reply?: QueryMcpCallOutput;
+  url?: string;
+  origin?: string;
+  virtual?: VirtualRequest;
+  cacheKey?: string;
+}
+
 /** A request whose server is known. */
 interface ServerQuery extends QueryMcpParams {
   row: StoredMcpServerRow;
-  allowedTools: ReadonlySet<string>;
+  query: Query;
+  /** `mcpfed.ServerAccess` */
+  access: { callerId: string; selfHost: string };
   extraSecrets: readonly string[];
   fetchFn: typeof fetch;
   now: number;
 }
-
-function refuse(status: number, error: string, message: string, extra: Record<string, unknown> = {}): QueryMcpCallOutput {
-  return {
-    status,
-    body: { ok: false, visibility: 'private', ...extra, error, message, sanitized: true, fullySanitized: true },
-  };
-}
-
-const refuseServer = ({ error, message, target }: NonNullable<ReturnType<typeof serverRefusal>>): QueryMcpCallOutput =>
-  refuse(403, error, message, target ? { target, guidance: message } : {});
 
 const policyOptions = (access: ServerAccess, store: AccessPolicyStore) => ({
   store,
@@ -112,155 +107,82 @@ const queryResult = (out: QueryMcpCallOutput) => ({
 });
 
 export async function executeFederatedMcpQuery(params: QueryMcpParams): Promise<QueryMcpCallOutput> {
-  const { input } = params;
-  const action = input.action ?? 'list_connected';
-  const allowedTools = new Set<string>();
-  for (const list of [params.allowedMcpTools, input.allowedMcpTools]) {
-    const parsed = parseAllowedMcpTools(list);
-    if (!parsed.ok) return refuse(400, parsed.error, parsed.message);
-    for (const tool of parsed.allowed) allowedTools.add(tool);
-  }
-  if (action === 'list_connected') return listConnected(params);
-  if (action !== 'list_tools' && action !== 'call_tool') {
-    return refuse(400, 'invalid_action', 'action must be one of "list_connected", "list_tools", or "call_tool"');
-  }
+  const { input, userId, vaultMasterKey } = params;
+  const { query, reply } = callCoreWasm<{ query: Query; reply: QueryMcpCallOutput | null }>('mcp_query_open', {
+    input,
+    allowedTools: [...(params.allowedMcpTools ?? [])],
+  });
+  if (reply) return reply;
+  if (query.action === 'list_connected') return listConnected(params);
 
-  const found = await findServer(params);
-  if (!('row' in found)) return found;
-  const { row } = found;
-  const masterKey = params.vaultMasterKey?.trim();
-  const out = await queryServer(
-    {
-      ...params,
-      row,
-      allowedTools,
-      extraSecrets: masterKey ? [masterKey] : [],
-      fetchFn: params.fetchFn ?? fetch,
-      now: params.now ?? Date.now(),
-    },
-    action,
-  );
-  return found.shared ? { ...out, body: redactSharedServerBody(out.body, row) } : out;
+  const found = await findServer(params, query.server);
+  if (!found) return callCoreWasm<QueryMcpCallOutput>('mcp_query_not_connected', query);
+  const masterKey = vaultMasterKey?.trim();
+  return queryServer({
+    ...params,
+    row: found,
+    query,
+    access: { callerId: userId, selfHost: params.selfHost ?? '' },
+    extraSecrets: masterKey ? [masterKey] : [],
+    fetchFn: params.fetchFn ?? fetch,
+    now: params.now ?? Date.now(),
+  });
 }
 
 async function listConnected(params: QueryMcpParams): Promise<QueryMcpCallOutput> {
   const rows = await params.vaultStore.listServers(params.userId);
-  const own = sanitizeConnectorStructuredValue(
-    rows.map(toPublicMcpServerSummary).map((s) => ({
-      slug: s.slug,
-      name: s.name,
-      remoteUrl: s.remoteUrl,
-      transport: s.transport,
-      authType: s.authType,
-      authSummary: s.authSummary,
-      domains: s.domains,
-      autoRouteScrape: s.autoRouteScrape,
-      toolCount: s.toolCount,
-      enabled: s.enabled,
-      lastVerifiedAt: s.lastVerifiedAt,
-    })),
-  );
-  const sharedRows = params.accessPolicy
+  const shared = params.accessPolicy
     ? await listSharedServersFor(params.userId, policyOptions(params, params.accessPolicy))
     : [];
-  const shared =
-    sharedRows.length > 0
-      ? sanitizeConnectorStructuredValue(
-          sharedRows.map(({ ref, ownerUserId, slug, name, enabled, toolCount }) => ({
-            ref,
-            sharedBy: ownerUserId,
-            slug,
-            name,
-            enabled,
-            toolCount,
-          })),
-        )
-      : null;
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      action: 'list_connected',
-      visibility: 'private',
-      userId: params.userId,
-      count: rows.length,
-      sanitized: own.sanitized && (shared?.sanitized ?? true),
-      fullySanitized: own.fullySanitized && (shared?.fullySanitized ?? true),
-      servers: own.value,
-      ...(shared ? { shared: shared.value } : {}),
-    },
-  };
+  return callCoreWasm<QueryMcpCallOutput>('mcp_query_connected', {
+    callerId: params.userId,
+    rows: rows.map((row) => ({ ...row, cachedTools: [], encryptedCredentials: null })),
+    shared: shared.map(({ ownerUserId, ...server }) => ({ ...server, sharedBy: ownerUserId })),
+  });
 }
 
 /** Finds the caller's own server, or one that was shared with them. A shared row belongs to its owner. */
-async function findServer(params: QueryMcpParams): Promise<{ row: StoredMcpServerRow; shared: boolean } | QueryMcpCallOutput> {
-  const ref = typeof params.input.server === 'string' ? params.input.server.trim() : '';
-  if (!ref) return refuse(400, 'missing_server', 'server id or slug is required for list_tools and call_tool');
-  const refusal = serverRefusal({ slug: ref, remoteUrl: ref });
-  if (refusal) return refuseServer(refusal);
-
+async function findServer(params: QueryMcpParams, ref: string): Promise<StoredMcpServerRow | null> {
   if (params.accessPolicy) {
     const resolved = await resolveMcpServerForCaller({
       ...policyOptions(params, params.accessPolicy),
       callerUserId: params.userId,
       ref,
     });
-    if (resolved.ok) return { row: resolved.server, shared: resolved.shared };
-    if (resolved.status === 409) return refuse(409, resolved.error, resolved.message);
-  } else {
-    const row = await params.vaultStore.getServer(params.userId, ref);
-    if (row && [row.id, row.slug].some((name) => name.toLowerCase() === ref.toLowerCase())) return { row, shared: false };
+    return resolved.ok ? resolved.server : null;
   }
-  const name = sanitizeConnectorText(ref, 80).text;
-  return refuse(404, 'mcp_server_not_connected', `No connected MCP server matching "${name}" found for current user`);
+  const row = await params.vaultStore.getServer(params.userId, ref);
+  return row && [row.id, row.slug].some((name) => name.toLowerCase() === ref.toLowerCase()) ? row : null;
 }
 
-/**
- * A member who calls a server SHARED with them must never learn its address: every occurrence of the owner's URL and
- * origin becomes `shared-mcp:<owner>/<slug>`, and `domains` goes.
- */
-function redactSharedServerBody(body: Record<string, unknown>, row: StoredMcpServerRow): Record<string, unknown> {
-  const label = `shared-mcp:${row.userId}/${row.slug}`;
-  let text = JSON.stringify(body);
-  for (const needle of [row.remoteUrl, row.remoteOrigin].filter((v) => typeof v === 'string' && v.length >= 8)) {
-    text = text.split(JSON.stringify(needle).slice(1, -1)).join(label);
-  }
-  const out = JSON.parse(text) as Record<string, unknown>;
-  delete out.domains;
-  return { ...out, sharedBy: row.userId };
-}
+async function queryServer(q: ServerQuery): Promise<QueryMcpCallOutput> {
+  const { row, query, userId } = q;
+  const plan = callCoreWasm<QueryPlan>('mcp_query_plan', {
+    query,
+    row: { ...row, encryptedCredentials: null },
+    access: q.access,
+  });
+  if (plan.reply) return plan.reply;
+  const keep = (run: () => Promise<QueryMcpCallOutput>) =>
+    plan.cacheKey
+      ? throughMcpReadCache({ vaultStore: q.vaultStore, key: plan.cacheKey, refresh: query.refresh, now: q.now }, run)
+      : run();
+  const { virtual } = plan;
+  if (virtual) return keep(() => callVirtualServer(q, virtual));
 
-async function queryServer(q: ServerQuery, action: 'list_tools' | 'call_tool'): Promise<QueryMcpCallOutput> {
-  const { row } = q;
-  if (!isValidMcpConnectorSlug(row.slug)) {
-    return refuse(400, 'invalid_server_slug', 'Connected MCP server has an invalid slug ("__" and unsafe characters are forbidden)');
-  }
-  if (!row.enabled) return refuse(409, 'mcp_server_disabled', `Connected MCP server "${row.slug}" is currently disabled`);
-  const refusal = serverRefusal(row);
-  if (refusal) return refuseServer(refusal);
-  const url = isSafePublicHttpsUrl(row.remoteUrl, q.selfHost);
-  if (!url.ok) return refuse(400, 'unsafe_remote_mcp_url', url.reason);
-  if (url.origin !== row.remoteOrigin.toLowerCase()) {
-    return refuse(400, 'unsafe_remote_mcp_url', 'Remote URL origin does not match pinned vault origin');
-  }
-
-  const virtual = virtualServerForRow(row);
-  if (virtual) return queryVirtualServer(q, action, virtual);
-  if (action === 'list_tools' && !q.input.refresh && row.cachedTools.length > 0) return listCachedTools(row);
-
-  const active = activeCallsByUser.get(q.userId) ?? 0;
+  const active = activeCallsByUser.get(userId) ?? 0;
   if (active >= MAX_CONCURRENT_CALLS_PER_USER) {
-    return refuse(
-      429,
-      'too_many_concurrent_mcp_queries',
-      `Too many concurrent federated MCP requests (${MAX_CONCURRENT_CALLS_PER_USER} max per user).`,
-    );
+    return failed(q, null, {
+      status: 429,
+      error: 'too_many_concurrent_mcp_queries',
+      message: `Too many concurrent federated MCP requests (${MAX_CONCURRENT_CALLS_PER_USER} max per user).`,
+    });
   }
-  activeCallsByUser.set(q.userId, active + 1);
+  activeCallsByUser.set(userId, active + 1);
   try {
     const x = startRemoteMcpExchange({
-      url: url.normalized,
-      origin: url.origin,
+      url: plan.url!,
+      origin: plan.origin!,
       transport: row.transport,
       secret: null,
       fetchFn: q.fetchFn,
@@ -268,168 +190,89 @@ async function queryServer(q: ServerQuery, action: 'list_tools' | 'call_tool'): 
       tracer: q.tracer,
       timeoutMs: q.timeoutMs,
     });
-    return await (action === 'list_tools' ? listTools(q, x) : callTool(q, x));
+    return await (query.action === 'list_tools' ? listTools(q, x) : keep(() => callTool(q, x, Boolean(plan.cacheKey))));
   } finally {
-    const left = (activeCallsByUser.get(q.userId) ?? 1) - 1;
-    if (left > 0) activeCallsByUser.set(q.userId, left);
-    else activeCallsByUser.delete(q.userId);
+    const left = (activeCallsByUser.get(userId) ?? 1) - 1;
+    if (left > 0) activeCallsByUser.set(userId, left);
+    else activeCallsByUser.delete(userId);
   }
 }
 
-/** The name and arguments of a requested tool call. */
-function requestedCall(input: QueryMcpCallInput): { toolName: string; args: Record<string, unknown> } {
-  const { arguments: args } = input;
-  return {
-    toolName: typeof input.tool === 'string' ? input.tool.trim() : '',
-    args: args && typeof args === 'object' && !Array.isArray(args) ? args : {},
-  };
-}
-
-const consent = (input: QueryMcpCallInput) => (input.writeConsent !== undefined ? { writeConsent: input.writeConsent } : {});
-
-const cacheRequest = (q: ServerQuery, toolName: string, args: Record<string, unknown>) => ({
-  vaultStore: q.vaultStore,
-  userId: q.userId,
-  ownerId: q.row.userId,
-  serverSlug: q.row.slug,
-  toolName,
-  arguments: args,
-  refresh: q.input.refresh,
-  now: q.now,
-});
-
-async function queryVirtualServer(
-  q: ServerQuery,
-  action: 'list_tools' | 'call_tool',
-  server: VirtualMcpServer,
-): Promise<QueryMcpCallOutput> {
-  const { toolName, args } = requestedCall(q.input);
-  const run = () =>
-    withOptionalSpan(
-      q.tracer,
-      'edgefetch.mcp.virtual',
-      { 'mcp.server': q.row.slug, 'mcp.action': action, ...(toolName ? { 'mcp.tool': toolName } : {}) },
-      () =>
-        executeVirtualMcpRestCall({
-          userId: q.userId,
-          serverRow: q.row,
-          server,
-          action,
-          toolName,
-          arguments: args,
-          allowedMcpTools: q.allowedTools,
-          ...consent(q.input),
-          vaultMasterKey: q.vaultMasterKey,
-          apiKeyVaultStore: q.apiKeyVaultStore,
-          fetchFn: q.fetchFn,
-          selfHost: q.selfHost,
-          timeoutMs: q.timeoutMs,
-        }),
-      queryResult,
-    );
-  const onlyReads = action === 'call_tool' && server.tools.some((t) => t.name === toolName && t.readOnlyHint === true);
-  return onlyReads ? throughMcpReadCache(cacheRequest(q, toolName, args), run) : run();
-}
-
-function toolListing(
-  row: StoredMcpServerRow,
-  count: number,
-  clean: ReturnType<typeof sanitizeConnectorStructuredValue>,
-  cached: boolean,
-): QueryMcpCallOutput {
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      action: 'list_tools',
-      visibility: 'private',
-      cached,
-      server: row.slug,
-      domains: row.domains,
-      count,
-      sanitized: clean.sanitized,
-      fullySanitized: clean.fullySanitized,
-      tools: clean.value,
-    },
-  };
-}
-
-function listCachedTools(row: StoredMcpServerRow): QueryMcpCallOutput {
-  const tools = filterVendorListedTools(row, filterSafeCachedMcpTools(row.cachedTools));
-  return toolListing(row, tools.length, sanitizeConnectorStructuredValue(tools, { baseUrl: row.remoteOrigin }), true);
-}
-
-/** Reports why an exchange with the server failed. The message may quote the server, so it is cleaned. */
-function exchangeFailed(q: ServerQuery, x: RemoteMcpExchange, problem: RemoteMcpFailure, toolName?: string): QueryMcpCallOutput {
-  const clean = sanitizeConnectorText(problem.message, 400, q.row.remoteOrigin, x.secret, q.extraSecrets);
-  const out = refuse(problem.status, problem.error, clean.text, { server: q.row.slug, ...(toolName ? { tool: toolName } : {}) });
-  return { ...out, body: { ...out.body, sanitized: clean.sanitized, fullySanitized: clean.fullySanitized } };
-}
-
-function listTools(q: ServerQuery, x: RemoteMcpExchange): Promise<QueryMcpCallOutput> {
-  const { row } = q;
+function callVirtualServer(q: ServerQuery, request: VirtualRequest): Promise<QueryMcpCallOutput> {
+  const { row, query, access } = q;
   return withOptionalSpan(
-    x.tracer,
-    'edgefetch.mcp.list_tools',
-    { 'mcp.server': row.slug, 'mcp.transport': row.transport, 'mcp.refresh': Boolean(q.input.refresh) },
+    q.tracer,
+    'edgefetch.mcp.virtual',
+    { 'mcp.server': row.slug, 'mcp.action': query.action, 'mcp.tool': query.tool },
     async () => {
-      const listed = await withServerCredentials(row, x, q, () => listRemoteMcpTools(x));
-      // The credentials may have been renewed meanwhile, so the result goes into the row as it is now.
-      const latest = (await q.vaultStore.getServer(row.userId, row.id)) ?? row;
-      if (!listed.ok) {
-        const out = exchangeFailed(q, x, listed);
-        await q.vaultStore.upsertServer({ ...latest, lastError: String(out.body.message), updatedAt: q.now });
-        return out;
-      }
-      const tools = filterVendorListedTools(row, listed.tools);
-      const clean = sanitizeConnectorStructuredValue(tools, { baseUrl: row.remoteOrigin, redactSecret: x.secret });
-      await q.vaultStore.upsertServer({
-        ...latest,
-        cachedTools: tools,
-        toolCount: tools.length,
-        lastVerifiedAt: q.now,
-        lastError: null,
-        updatedAt: q.now,
+      const out = await executeVirtualMcpRestCall({
+        row,
+        request,
+        toolName: query.tool,
+        access,
+        vaultMasterKey: q.vaultMasterKey,
+        apiKeyVaultStore: q.apiKeyVaultStore,
+        fetchFn: q.fetchFn,
+        timeoutMs: q.timeoutMs,
       });
-      const out = toolListing(row, tools.length, clean, false);
-      if (listed.promptInjectionScrubbed || clean.detected) out.body.promptInjectionScrubbed = true;
-      return out;
+      return 'body' in out ? out : failed(q, null, out);
     },
     queryResult,
   );
 }
 
-async function callTool(q: ServerQuery, x: RemoteMcpExchange): Promise<QueryMcpCallOutput> {
-  const { row } = q;
-  const { toolName, args } = requestedCall(q.input);
-  if (!isSafeMcpIdentifier(toolName)) {
-    return refuse(400, 'missing_tool', 'Valid tool name (without "__") is required when action="call_tool"');
-  }
-  const decision = decideToolCall(row, { tool: toolName, allowedTools: q.allowedTools, ...consent(q.input) });
-  if (!decision.permitted) {
-    return refuse(403, decision.errorCode ?? 'mcp_tool_not_permitted', decision.reason ?? 'The tool call is not permitted.', {
-      server: row.slug,
-      tool: toolName,
-      ...(decision.readOnlyOnly ? { readOnlyOnly: true } : {}),
-    });
-  }
-  const run = () => callRemoteTool(q, x, toolName, args, decision);
-  return decision.readOnly ? throughMcpReadCache(cacheRequest(q, toolName, args), run) : run();
+/** Reports why there is no answer from the server. The message may quote the server, so Go cleans it. */
+function failed(
+  q: ServerQuery,
+  x: RemoteMcpExchange | null,
+  { status, error, message }: { status: number; error: string; message: string },
+): QueryMcpCallOutput {
+  return callCoreWasm<QueryMcpCallOutput>('mcp_query_failed', {
+    query: q.query,
+    row: slimRow(q.row),
+    access: q.access,
+    problem: { status, error, message },
+    secret: x?.secret ?? null,
+    extraSecrets: q.extraSecrets,
+  });
 }
 
-function callRemoteTool(
-  q: ServerQuery,
-  x: RemoteMcpExchange,
-  toolName: string,
-  args: Record<string, unknown>,
-  decision: ToolCallDecision,
-): Promise<QueryMcpCallOutput> {
-  const { row } = q;
+function listTools(q: ServerQuery, x: RemoteMcpExchange): Promise<QueryMcpCallOutput> {
+  const { row, vaultStore, now } = q;
+  return withOptionalSpan(
+    x.tracer,
+    'edgefetch.mcp.list_tools',
+    { 'mcp.server': row.slug, 'mcp.transport': row.transport, 'mcp.refresh': q.query.refresh },
+    async () => {
+      const listed = await withServerCredentials(row, x, q, () => listRemoteMcpTools(x));
+      // The credentials may have been renewed meanwhile, so the result goes into the row as it is now.
+      const latest = (await vaultStore.getServer(row.userId, row.id)) ?? row;
+      if (!listed.ok) {
+        const out = failed(q, x, listed);
+        await vaultStore.upsertServer({ ...latest, lastError: String(out.body.message), updatedAt: now });
+        return out;
+      }
+      const { tools, reply } = callCoreWasm<{ tools: CachedMcpToolSchema[]; reply: QueryMcpCallOutput }>('mcp_query_listed', {
+        row: slimRow(row),
+        access: q.access,
+        tools: listed.tools,
+        wasScrubbed: listed.promptInjectionScrubbed,
+        secret: x.secret,
+      });
+      const checked = { cachedTools: tools, toolCount: tools.length, lastVerifiedAt: now, lastError: null, updatedAt: now };
+      await vaultStore.upsertServer({ ...latest, ...checked });
+      return reply;
+    },
+    queryResult,
+  );
+}
+
+function callTool(q: ServerQuery, x: RemoteMcpExchange, isReadOnly: boolean): Promise<QueryMcpCallOutput> {
+  const { row, query } = q;
   const context = (tokenRefreshed: boolean): ToolCallContext => ({
-    serverSlug: row.slug,
-    serverName: row.name,
-    remoteOrigin: row.remoteOrigin,
-    toolName,
+    row: slimRow(row),
+    access: q.access,
+    toolName: query.tool,
     sanitizeBaseUrl: q.baseUrlOverride ?? row.remoteOrigin,
     tokenRefreshed,
     extraSecrets: q.extraSecrets,
@@ -439,29 +282,24 @@ function callRemoteTool(
     'edgefetch.mcp.call_tool',
     {
       'mcp.server': row.slug,
-      'mcp.tool': toolName,
+      'mcp.tool': query.tool,
       'mcp.transport': row.transport,
-      'mcp.read_only': Boolean(decision.readOnly),
-      'mcp.refresh': Boolean(q.input.refresh),
+      'mcp.read_only': isReadOnly,
+      'mcp.refresh': query.refresh,
     },
     async () => {
-      const reply = await withServerCredentials(row, x, q, (refreshed) => sendToolCall(x, toolName, args, context(refreshed)));
-      if (!reply.ok) return exchangeFailed(q, x, reply, toolName);
+      const reply = await withServerCredentials(row, x, q, (refreshed) => sendToolCall(x, query, context(refreshed)));
+      if (!reply.ok) return failed(q, x, reply);
       // A server may accept a call without answering it (202). That is an empty result.
-      return reply.call ?? sanitizeCallReply({}, context(false), x.secret, x.selfHost);
+      return reply.call ?? sanitizeCallReply({}, context(false), x.secret);
     },
     queryResult,
   );
 }
 
 /** Calls a tool. Most servers need no session for it. One that asks for a session gets one, and the call again. */
-async function sendToolCall(
-  x: RemoteMcpExchange,
-  name: string,
-  args: Record<string, unknown>,
-  call: ToolCallContext,
-): Promise<RemoteMcpReply | RemoteMcpFailure> {
-  const rpc = { id: `ef-call-${Date.now()}`, method: 'tools/call', params: { name, arguments: args } };
+async function sendToolCall(x: RemoteMcpExchange, query: Query, call: ToolCallContext): Promise<RemoteMcpReply | RemoteMcpFailure> {
+  const rpc = { id: `ef-call-${Date.now()}`, method: 'tools/call', params: { name: query.tool, arguments: query.arguments } };
   const reply = await sendRemoteMcpRpc(x, rpc, { call, mayStartSession: true });
   if (!reply.ok || !reply.needsSessionInit) return reply;
   const started = await sendRemoteMcpRpc(x, INITIALIZE_RPC);
@@ -469,32 +307,18 @@ async function sendToolCall(
   return sendRemoteMcpRpc(x, rpc, { call, ...(sessionId ? { sessionId } : {}) });
 }
 
-export interface MatchedConnectedMcp {
-  server: PublicMcpServerSummary;
-  score: number;
-}
-
-export function matchConnectedMcpsForContext(params: {
-  servers: readonly StoredMcpServerRow[];
-  query?: string;
-  urls?: readonly string[];
-}): MatchedConnectedMcp[] {
-  const servers = params.servers.filter((row) => !serverRefusal(row));
-  if (servers.length === 0) return [];
-  return callCoreWasm<{ matches: MatchedConnectedMcp[] }>('mcp_fed_match_context', {
-    servers,
-    query: params.query ?? '',
-    urls: params.urls ?? [],
-  }).matches;
-}
-
+/** `mcpfed.ScrapeMCPPlan` */
 interface ScrapeToolPlan {
   matched: boolean;
-  normalizedTarget?: string;
-  safeForwardUrl?: string;
-  serverSlug?: string;
-  toolName?: string;
-  toolArguments?: Record<string, unknown>;
+  safeForwardUrl: string;
+  serverSlug: string;
+  toolName: string;
+  toolArguments: Record<string, unknown>;
+}
+
+/** `mcpfed.ScrapeAnswer` */
+export interface McpPage extends Record<string, unknown> {
+  via: string;
 }
 
 /** Reads a page through a connected server whose domains cover it. Null when none fits or the server has no text. */
@@ -506,73 +330,42 @@ export async function tryScrapeViaConnectedMcp(
     allowedServerIds?: ReadonlySet<string>;
     requireExplicitReadOnlyHint?: boolean;
   },
-): Promise<{ status: number; via: string; body: Record<string, unknown> } | null> {
+): Promise<{ status: number; via: string; body: McpPage } | null> {
   const auth = getActiveCallerAuthContext();
   if (auth?.principal.startsWith('oauth:') && !auth.scopes.includes('mcp:call')) return null;
-  const allowed = parseAllowedMcpTools(params.allowedMcpTools);
-  if (!allowed.ok) return null;
-  const target = isSafePublicHttpsUrl(params.targetUrl, params.selfHost);
-  if (!target.ok) return null;
-
+  const { targetUrl, query, preferMcp, allowedServerIds, requireExplicitReadOnlyHint, ...access } = params;
   const callable = params.accessPolicy
     ? await listCallableServersForCaller(params.userId, policyOptions(params, params.accessPolicy))
     : { rows: await params.vaultStore.listServers(params.userId), refBySlug: null };
-  const servers = callable.rows.filter((row) => !serverRefusal(row));
-  if (servers.length === 0) return null;
+  if (callable.rows.length === 0) return null;
+
   const { plan } = callCoreWasm<{ plan: ScrapeToolPlan }>('mcp_fed_select_scrape_tool', {
-    servers,
-    targetUrl: target.normalized,
-    query: params.query ?? '',
-    preferMcp: params.preferMcp === true,
-    hasAllowedServerIds: Boolean(params.allowedServerIds),
-    allowedServerIds: [...(params.allowedServerIds ?? [])],
-    allowedTools: [...allowed.allowed],
-    requireExplicitReadOnlyHint: params.requireExplicitReadOnlyHint !== false,
+    servers: callable.rows.map((row) => ({ ...row, encryptedCredentials: null })),
+    targetUrl: asciiUrl(targetUrl),
+    query: query ?? '',
+    preferMcp: preferMcp === true,
+    hasAllowedServerIds: Boolean(allowedServerIds),
+    allowedServerIds: [...(allowedServerIds ?? [])],
+    allowedTools: [...(params.allowedMcpTools ?? [])],
+    requireExplicitReadOnlyHint: requireExplicitReadOnlyHint !== false,
     selfHost: params.selfHost ?? '',
   });
-  const { serverSlug, toolName, safeForwardUrl, normalizedTarget } = plan;
-  if (!plan.matched || !serverSlug || !toolName || !safeForwardUrl || !normalizedTarget) return null;
+  if (!plan.matched) return null;
 
-  const { targetUrl: _targetUrl, query: _query, preferMcp: _preferMcp, ...access } = params;
   const out = await executeFederatedMcpQuery({
     ...access,
     input: {
       action: 'call_tool',
-      server: callable.refBySlug?.get(serverSlug.toLowerCase()) ?? serverSlug,
-      tool: toolName,
-      arguments: plan.toolArguments ?? {},
+      server: callable.refBySlug?.get(plan.serverSlug.toLowerCase()) ?? plan.serverSlug,
+      tool: plan.toolName,
+      arguments: plan.toolArguments,
     },
-    allowedMcpTools: allowed.allowed,
-    baseUrlOverride: safeForwardUrl,
+    baseUrlOverride: plan.safeForwardUrl,
   });
-  if (out.status !== 200 || !out.body.ok) return null;
-  const markdown = extractMarkdownFromQueryMcpBody(out.body);
-  if (!markdown.trim()) return null;
-
-  const via = `mcp:${serverSlug}`;
-  const sanitized = out.body.sanitized === true;
-  return {
-    status: 200,
-    via,
-    body: {
-      ok: true,
-      cached: false,
-      visibility: 'private',
-      url: normalizedTarget,
-      finalUrl: normalizedTarget,
-      status: 200,
-      via,
-      extractorId: `${via}:${toolName}`,
-      markdown,
-      sanitized,
-      fullySanitized: sanitized && out.body.fullySanitized !== false,
-      promptInjection: out.body.promptInjection ?? { detected: false, scrubbed: false, triggers: [] },
-      metadata: {
-        title: `${serverSlug} — ${toolName}`,
-        sourceMcpServer: serverSlug,
-        sourceMcpTool: toolName,
-        visibility: 'private',
-      },
-    },
-  };
+  const { page } = callCoreWasmRaw<{ page: McpPage | null }>(
+    'mcp_query_scraped',
+    { plan, status: out.status },
+    JSON.stringify(out.body),
+  );
+  return page && { status: 200, via: page.via, body: page };
 }

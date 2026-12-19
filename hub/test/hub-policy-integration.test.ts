@@ -1097,15 +1097,17 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
 // So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
 // request resolves its caller id; the dashboard is rendered; the admin state reports whether the vault key is usable and
-// whether an update is out), and nothing else may.
-const COLD_ISOLATE_ENGINE_CALLS: Record<string, Record<string, number>> = {
-  'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1 },
-  'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1 },
+// whether an update is out), and nothing else may. An MCP message is the exception: the engine reads it, with one call.
+const EXPECTED_ENGINE_CALLS: Record<string, Record<string, number>> = {
+  'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1, mcp_open: 1 },
+  'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1, mcp_open: 1 },
+  'warm POST /mcp tools/list (CALLER_TOKEN)': { mcp_open: 1 },
+  'warm POST /mcp tools/list (OAuth member)': { mcp_open: 1 },
   'cold GET /admin': { page_dashboard: 1 },
   'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1, release_check: 1 },
 };
 
-test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list, admin pages, favicons, OAuth metadata and CORS preflights never call the Go engine', async () => {
+test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, admin pages, favicons, OAuth metadata and CORS preflights never call the Go engine, and MCP tools/list calls it once', async () => {
   const h = await setup();
   try {
     const ownerBearer = { authorization: `Bearer ${OWNER_SECRET}` };
@@ -1176,7 +1178,7 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
         if (calls.size > 0) engineCalls[`${pass} ${label}`] = Object.fromEntries(calls);
       }
     }
-    assert.deepEqual(engineCalls, COLD_ISOLATE_ENGINE_CALLS, 'routes that called the engine (route -> op -> calls)');
+    assert.deepEqual(engineCalls, EXPECTED_ENGINE_CALLS, 'routes that called the engine (route -> op -> calls)');
   } finally {
     h.coordinator.close();
   }

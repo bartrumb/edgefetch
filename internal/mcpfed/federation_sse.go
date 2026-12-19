@@ -250,7 +250,8 @@ func extractCleanHostnameForMatch(rawURL string) string {
 	return h
 }
 
-// MatchConnectedMCPsForContext ranks a user's enabled connected MCP servers against URLs and query text.
+// MatchConnectedMCPsForContext ranks a user's enabled connected MCP servers against URLs and query text. Refused servers never
+// match.
 func MatchConnectedMCPsForContext(servers []StoredMCPServerRow, query string, urls []string) []MatchedConnectedMCP {
 	qSliced, _ := sliceUTF16(query, 4096)
 	qLower := strings.ToLower(qSliced)
@@ -275,7 +276,7 @@ func MatchConnectedMCPsForContext(servers []StoredMCPServerRow, query string, ur
 
 	out := make([]MatchedConnectedMCP, 0)
 	for _, row := range servers {
-		if !row.Enabled {
+		if !row.Enabled || row.Refusal() != nil {
 			continue
 		}
 		score := 0
@@ -401,7 +402,7 @@ func SelectScrapeMCPCandidate(
 
 	eligible := make([]StoredMCPServerRow, 0, len(allRows))
 	for _, r := range allRows {
-		if !r.Enabled || !IsValidMCPConnectorSlug(r.Slug) {
+		if !r.Enabled || !IsValidMCPConnectorSlug(r.Slug) || r.Refusal() != nil {
 			continue
 		}
 		if hasAllowedServerIDs && !allowedServerIDs[r.ID] {

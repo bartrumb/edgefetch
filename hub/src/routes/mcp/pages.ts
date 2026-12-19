@@ -1,5 +1,4 @@
 /** MCP tools that fetch and read pages. */
-import { cookiesRefused } from '../../caller-input';
 import {
   countExtractPayloadUrls,
   MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
@@ -10,7 +9,7 @@ import {
 } from '../../caller-limits';
 import type { McpServerDeps } from '../../mcp-call';
 import { tryScrapeViaConnectedMcp } from '../../mcp-federation';
-import { parseAllowedMcpTools, resolveCallerUserId } from '../../mcp-vault';
+import { resolveCallerUserId } from '../../mcp-vault';
 import { getActiveCallerAuthContext } from '../../oauth';
 import type { RouteContext } from '../context';
 import {
@@ -66,39 +65,8 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
 
   return async ({ args, principal, userId }) => {
     const activeAuth = getActiveCallerAuthContext();
-    const effectivePrincipal = activeAuth?.principal ?? principal ?? '';
-    const hasMcpCallScope = effectivePrincipal.startsWith('oauth:')
-      ? Boolean(activeAuth?.scopes.includes('mcp:call'))
-      : true;
     const effectiveUserId = userId ?? activeAuth?.userId ?? resolveCallerUserId({ principal });
     const { interact: _smuggledInteract, sessionId: _smuggledSessionId, ...cleanArgs } = args as Record<string, unknown>;
-    const hasAllowedMcpToolsArg = cleanArgs.allowedMcpTools !== undefined;
-    if (
-      (cleanArgs.preferMcp === true || cleanArgs.useConnectedMcp === true || hasAllowedMcpToolsArg) &&
-      !hasMcpCallScope
-    ) {
-      return {
-        status: 403,
-        body: {
-          ok: false,
-          error: 'insufficient_scope',
-          message: 'Scope mcp:call is required to route scrape through connected MCP servers.',
-        },
-      };
-    }
-    if (hasAllowedMcpToolsArg) {
-      const parsedAllowed = parseAllowedMcpTools(cleanArgs.allowedMcpTools);
-      if (!parsedAllowed.ok) {
-        return {
-          status: 400,
-          body: {
-            ok: false,
-            error: parsedAllowed.error,
-            message: parsedAllowed.message,
-          },
-        };
-      }
-    }
     const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
       inFlightScrapesByUser,
       effectiveUserId,
@@ -115,13 +83,10 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
       };
     }
     try {
-      const refusal = cookiesRefused(cleanArgs);
-      if (refusal) return { status: 400, body: refusal };
       if (cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
         cleanArgs.visibility = 'private';
       }
       if (
-        hasMcpCallScope &&
         typeof cleanArgs.url === 'string' &&
         cleanArgs.url.trim() &&
         cleanArgs.useConnectedMcp !== false
@@ -132,9 +97,7 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
           ...(typeof cleanArgs.query === 'string' ? { query: cleanArgs.query } : {}),
           preferMcp: cleanArgs.preferMcp === true,
           requireExplicitReadOnlyHint: true,
-          ...(hasAllowedMcpToolsArg
-            ? { allowedMcpTools: cleanArgs.allowedMcpTools as ReadonlyArray<string> }
-            : {}),
+          ...(Array.isArray(cleanArgs.allowedMcpTools) ? { allowedMcpTools: cleanArgs.allowedMcpTools } : {}),
           vaultStore,
           ...federationPolicyOpts(),
           vaultMasterKey: env.VAULT_MASTER_KEY,

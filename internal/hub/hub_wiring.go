@@ -353,8 +353,8 @@ func (s *Server) testConnector(ctx context.Context, caller hubauth.Principal, id
 	}
 	// Who is signed in to the dashboard may use their own connectors.
 	principal := AuthPrincipal{Authenticated: true, Kind: caller.Kind, UserID: caller.UserID, Role: caller.Role, IsOwner: caller.IsOwner, Scopes: []string{"mcp:call"}}
-	out, status := routes.ExecuteFederatedMcpQuery(ctx, map[string]any{"action": "list_tools", "server": id}, principal)
-	if tools, ok := out["tools"].([]mcpfed.CachedMCPToolSchema); ok {
+	out, status := routes.ExecuteFederatedMcpQuery(ctx, map[string]any{"action": "list_tools", "server": id, "refresh": true}, principal)
+	if tools, ok := out["tools"].([]any); ok {
 		out["toolCount"] = len(tools)
 	}
 	return out, status

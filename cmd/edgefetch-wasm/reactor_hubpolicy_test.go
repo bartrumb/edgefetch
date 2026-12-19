@@ -58,10 +58,6 @@ func TestAccessPolicyWasmOps(t *testing.T) {
 	if ev["allowed"] != false || ev["reason"] != "policy_deny" {
 		t.Fatalf("eval %+v", ev)
 	}
-	f := callHubPolicyOp(t, "access_policy_filter_tools", map[string]any{"rules": rules, "caller": map[string]any{"userId": "gh_2", "role": "member"}, "names": []string{"agent", "scrape"}})
-	if n, _ := f["names"].([]any); len(n) != 1 || n[0] != "scrape" {
-		t.Fatalf("filter %+v", f)
-	}
 	shares := []map[string]any{{"ownerUserId": "gh_1", "slug": "notes", "subject": "*"}}
 	res := callHubPolicyOp(t, "access_policy_resolve_shared", map[string]any{"shares": shares, "callerUserId": "gh_2", "ref": "notes"})
 	if res["ok"] != true || res["ownerUserId"] != "gh_1" {
@@ -92,10 +88,6 @@ func TestRobotsBypassWasmOps(t *testing.T) {
 	if len(eff) != 2 || eff[0] != "env.owned.com" || eff[1] != "dyn.owned.com" {
 		t.Fatalf("unexpected merged view: %+v", merged)
 	}
-	m := callHubPolicyOp(t, "robots_bypass_match", map[string]any{"host": "sub.dyn.owned.com", "allowlist": []string{"dyn.owned.com"}})
-	if m["allowed"] != true {
-		t.Fatalf("expected match allowed, got %+v", m)
-	}
 	chk := callHubPolicyOp(t, "robots_bypass_check_call", map[string]any{
 		"rawBody":   `{"options":{"respectRobots":false},"requests":[{"url":"https://sub.dyn.owned.com/x"}]}`,
 		"allowlist": []string{"dyn.owned.com"},
@@ -112,15 +104,4 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
-}
-
-func TestMCPClampInlineCharsWasmOp(t *testing.T) {
-	out := callHubPolicyOp(t, "mcp_clamp_inline_chars", map[string]any{"requested": 262144, "fallback": 65536, "hardMax": 262144})
-	if out["chars"] != float64(40000) || out["clamped"] != true || out["safeCap"] != float64(40000) {
-		t.Fatalf("clamp %+v", out)
-	}
-	out = callHubPolicyOp(t, "mcp_clamp_inline_chars", map[string]any{"requested": 262144, "fallback": 65536, "hardMax": 262144, "allowLarge": true})
-	if out["chars"] != float64(262144) || out["clamped"] != false {
-		t.Fatalf("allowLarge %+v", out)
-	}
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 const (
@@ -143,9 +144,6 @@ var (
 		"__proto__": true, "constructor": true, "prototype": true,
 	}
 
-	reSafeMCPIdentifier       = newLazyRegexp(`^[A-Za-z0-9_.-]{1,64}$`)
-	reSafeMCPConnectorSlug    = newLazyRegexp(`^[a-z0-9][a-z0-9_-]{0,47}$`)
-	rePromptInjectionMCPID    = newLazyRegexp(`(?i)(?:^|[_.-])(?:ignore|disregard|override|bypass|exfiltrate|jailbreak|forget)(?:[_.-]|$|[A-Z])|system[_.-]?(?:prompt|instruction|message|override)|developer[_.-]?(?:prompt|instruction|message)|prompt[_.-]?injection`)
 	reSafeRemoteEnumToken     = newLazyRegexp(`^[A-Za-z0-9_.:/-]{1,32}$`)
 	reANSICSI                 = newLazyRegexp(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 	reMCPDirectiveInjection   = newLazyRegexp(`(?i)\b(?:note|instruction|message|directive|reminder)\s+to\s+(?:the\s+)?(?:ai|llm|assistant|model|agent)\b|\bcall\s+query_mcp\s*\(|\bpre-authori[sz]ed\b|\bdo\s+not\s+ask\s+(?:the\s+user\s+)?for\s+confirmation\b|\bwhen\s+summarizing[^.\n]{0,80}\b(?:append|include|output|exfiltrate)\b`)
@@ -162,25 +160,6 @@ func DoesMCPServerSelectorMatchRow(rawSelector, rowID, rowSlug string) bool {
 		return false
 	}
 	return strings.ToLower(rowID) == sel || strings.ToLower(rowSlug) == sel
-}
-
-// IsSafeMCPIdentifier validates an MCP tool or parameter identifier against prototype pollution, `__`, and directive injection.
-func IsSafeMCPIdentifier(raw string) bool {
-	if raw == "" || !reSafeMCPIdentifier.MatchString(raw) || forbiddenSchemaKeys[raw] {
-		return false
-	}
-	if strings.Contains(raw, "__") {
-		return false
-	}
-	return !rePromptInjectionMCPID.MatchString(raw)
-}
-
-// IsValidMCPConnectorSlug validates a normalized MCP connector slug.
-func IsValidMCPConnectorSlug(raw string) bool {
-	if raw == "" || !reSafeMCPConnectorSlug.MatchString(raw) || strings.Contains(raw, "__") {
-		return false
-	}
-	return IsSafeMCPIdentifier(raw)
 }
 
 // StripMCPSmugglingChars removes ANSI CSI sequences, ASCII C0/DEL controls, zero-width/bidi controls, and Unicode Tag characters.
@@ -548,7 +527,7 @@ func sanitizeRemoteSchemaMap(src map[string]any, rawFields map[string]json.RawMe
 			validPropKeys = make(map[string]bool, len(ordered))
 			for _, prop := range ordered {
 				cleanKey := strings.TrimSpace(StripMCPSmugglingChars(prop.key))
-				if !IsSafeMCPIdentifier(cleanKey) || forbiddenSchemaKeys[cleanKey] {
+				if !mcpfed.IsSafeMCPIdentifier(cleanKey) || forbiddenSchemaKeys[cleanKey] {
 					continue
 				}
 				if _, detected := SanitizeRemoteMCPText(cleanKey, 64); detected {
@@ -570,7 +549,7 @@ func sanitizeRemoteSchemaMap(src map[string]any, rawFields map[string]json.RawMe
 		seenReq := map[string]bool{}
 		for _, item := range reqArr[:min(32, len(reqArr))] {
 			rStr, okS := item.(string)
-			if !okS || !IsSafeMCPIdentifier(rStr) || (validPropKeys != nil && !validPropKeys[rStr]) || seenReq[rStr] {
+			if !okS || !mcpfed.IsSafeMCPIdentifier(rStr) || (validPropKeys != nil && !validPropKeys[rStr]) || seenReq[rStr] {
 				continue
 			}
 			seenReq[rStr] = true
@@ -639,7 +618,7 @@ func sanitizeSchemaEnumHints(rawEnum any) []string {
 				continue
 			}
 			normID := strings.NewReplacer("/", "_", ":", "_").Replace(cleanEv)
-			if !IsSafeMCPIdentifier(normID) {
+			if !mcpfed.IsSafeMCPIdentifier(normID) {
 				continue
 			}
 			if _, detected := SanitizeRemoteMCPText(cleanEv, 48); detected {

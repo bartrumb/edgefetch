@@ -3,20 +3,13 @@
  * a server has. Requests stay on the server's pinned origin and within one time and byte budget.
  */
 import { readResponseCapped, TooLarge } from './bytes';
-import { isSafePublicHttpsUrl } from './mcp-registry';
-import {
-  callReplyMeta,
-  sanitizeCallReply,
-  sanitizeConnectorText,
-  sanitizeRemoteMcpToolDefs,
-  type QueryMcpCallOutput,
-  type ToolCallContext,
-} from './mcp-sanitize';
+import { asciiUrl, isSafePublicHttpsUrl } from './mcp-registry';
+import { sanitizeCallReply, sanitizeConnectorText, type QueryMcpCallOutput, type ToolCallContext } from './mcp-sanitize';
 import type { CachedMcpToolSchema, VaultSecretPayload } from './mcp-vault';
 import { withOptionalSpan, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-export const REMOTE_MCP_TIMEOUT_MS = 25_000;
+const REMOTE_MCP_TIMEOUT_MS = 25_000;
 const MAX_REMOTE_MCP_RESPONSE_BYTES = 4 * 1024 * 1024;
 
 export type McpTransport = 'streamable-http' | 'sse';
@@ -98,7 +91,7 @@ const redirectBlocked = (message: string) => failure(502, 'remote_mcp_redirect_b
 function connectionFailure(x: RemoteMcpExchange, err: unknown): RemoteMcpFailure {
   const raw = err instanceof Error ? err.message : String(err);
   if (/timeout|aborted/i.test(raw)) return timedOut();
-  const message = sanitizeConnectorText(raw, 240, x.origin, x.secret).text || 'Remote MCP request failed';
+  const message = sanitizeConnectorText(raw, 240, x.origin, x.secret) || 'Remote MCP request failed';
   return failure(502, 'remote_mcp_unreachable', message);
 }
 
@@ -147,7 +140,7 @@ async function send(
   return { ok: true, response };
 }
 
-export async function readBoundedText(
+async function readBoundedText(
   response: Response,
   maxBytes: number,
 ): Promise<{ ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' }> {
@@ -182,24 +175,25 @@ function readReply(
     found: boolean;
     depthExceeded?: boolean;
     needsSessionInit?: boolean;
-    status: number;
-    body: Record<string, unknown>;
+    call?: QueryMcpCallOutput;
   }>(
     'mcp_fed_parse_and_sanitize_call_result',
-    { ...meta, allowSessionRetry: opts.mayStartSession === true, ...callReplyMeta(opts.call, x.secret, x.selfHost) },
+    { ...meta, allowSessionRetry: opts.mayStartSession === true, ...opts.call, secret: x.secret },
     text,
   );
   if (read.depthExceeded) return tooDeep();
-  if (!read.found) return null;
   if (read.needsSessionInit) return { ok: true, rpc: null, needsSessionInit: true };
-  return { ok: true, rpc: null, call: { status: read.status, body: read.body } };
+  return read.call ? { ok: true, rpc: null, call: read.call } : null;
 }
 
-function redirectTarget(x: RemoteMcpExchange, from: string, location: string | null): string | null {
-  if (!location?.trim() || !URL.canParse(location.trim(), from)) return null;
-  const check = isSafePublicHttpsUrl(new URL(location.trim(), from).toString(), x.selfHost);
-  return check.ok && check.origin === x.origin ? check.normalized : null;
-}
+/** Resolves an address that the server named. Empty when the request may not go there. */
+const serverAddress = (x: RemoteMcpExchange, base: string, address: string): string =>
+  callCoreWasm<{ url: string }>('mcp_server_address', {
+    base,
+    address: asciiUrl(address),
+    origin: x.origin,
+    selfHost: x.selfHost ?? '',
+  }).url;
 
 const rpcSpan = <T>(x: RemoteMcpExchange, rpc: RpcRequest, transport: McpTransport, run: () => Promise<T>): Promise<T> =>
   withOptionalSpan(
@@ -224,7 +218,7 @@ async function sendOverHttp(
 
     if (status >= 300 && status < 400) {
       await discard(response);
-      const next = redirects === 0 && (status === 307 || status === 308) ? redirectTarget(x, url, response.headers.get('location')) : null;
+      const next = redirects === 0 && (status === 307 || status === 308) ? serverAddress(x, url, response.headers.get('location') ?? '') : null;
       if (!next) return redirectBlocked(`Blocked HTTP ${status} redirect from remote MCP endpoint`);
       url = next;
       continue;
@@ -253,27 +247,6 @@ async function sendOverHttp(
       ? failure(502, 'remote_mcp_invalid_jsonrpc', 'Remote MCP server did not return a valid JSON-RPC 2.0 response matching request id')
       : failure(502, 'remote_mcp_http_error', `Remote MCP server returned HTTP ${status}`);
   }
-}
-
-/** The URL in an `endpoint` event. The last block counts only once the stream has ended. */
-function sseEndpoint(text: string, ended: boolean): string | undefined {
-  const blocks = text.replace(/\r\n/g, '\n').split('\n\n');
-  for (const block of ended ? blocks : blocks.slice(0, -1)) {
-    const lines = block.split('\n');
-    const event = lines.filter((line) => line.startsWith('event:')).at(-1)?.slice(6).trim().toLowerCase();
-    if (event !== 'endpoint') continue;
-    return lines
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trimStart())
-      .join('\n')
-      .trim();
-  }
-  return undefined;
-}
-
-export function parseSseJsonRpcResponse(sseText: string, expectedId: string | number): Record<string, unknown> | null {
-  if (!sseText) return null;
-  return callCoreWasmRaw<{ rpc: Record<string, unknown> | null }>('mcp_fed_parse_sse_rpc', { expectedId }, sseText).rpc;
 }
 
 /** The older transport: one event stream stays open for the replies, and requests go to the address it names. */
@@ -305,21 +278,17 @@ class LegacySseSession {
   }
 
   private async readEndpoint(): Promise<RemoteMcpFailure | null> {
-    let endpoint = sseEndpoint(this.text, this.ended);
-    while (endpoint === undefined && !this.ended) {
+    const look = () =>
+      callCoreWasmRaw<{ address: string; found: boolean }>('mcp_server_sse_endpoint', { hasEnded: this.ended }, this.text);
+    let named = look();
+    while (!named.found && !this.ended) {
       const problem = await this.readMore();
       if (problem) return problem;
-      endpoint = sseEndpoint(this.text, this.ended);
+      named = look();
     }
-    if (!endpoint || !URL.canParse(endpoint, this.x.url)) {
-      return failure(502, 'remote_mcp_invalid_sse', 'Legacy MCP SSE stream did not name a message endpoint');
-    }
-    const check = isSafePublicHttpsUrl(new URL(endpoint, this.x.url).toString(), this.x.selfHost);
-    if (!check.ok || check.origin !== this.x.origin) {
-      return redirectBlocked('Blocked cross-origin or non-public SSE message endpoint');
-    }
-    this.endpoint = check.normalized;
-    return null;
+    if (!named.address) return failure(502, 'remote_mcp_invalid_sse', 'Legacy MCP SSE stream did not name a message endpoint');
+    this.endpoint = serverAddress(this.x, this.x.url, named.address);
+    return this.endpoint ? null : redirectBlocked('Blocked cross-origin or non-public SSE message endpoint');
   }
 
   private async readMore(): Promise<RemoteMcpFailure | null> {
@@ -368,9 +337,13 @@ class LegacySseSession {
     if (!response.ok) return failure(502, 'remote_mcp_http_error', `Legacy MCP message endpoint returned HTTP ${response.status}`);
 
     for (;;) {
-      const found = parseSseJsonRpcResponse(this.text, rpc.id);
+      const { rpc: found } = callCoreWasmRaw<{ rpc: Record<string, unknown> | null }>(
+        'mcp_fed_parse_sse_rpc',
+        { expectedId: rpc.id },
+        this.text,
+      );
       if (found) {
-        return { ok: true, rpc: found, ...(opts.call ? { call: sanitizeCallReply(found, opts.call, x.secret, x.selfHost) } : {}) };
+        return { ok: true, rpc: found, ...(opts.call ? { call: sanitizeCallReply(found, opts.call, x.secret) } : {}) };
       }
       if (this.ended) {
         return failure(502, 'remote_mcp_invalid_jsonrpc', 'Legacy MCP SSE stream closed before returning matching JSON-RPC response');
@@ -410,20 +383,21 @@ export async function sendRemoteMcpRpc(
   return inLegacySession(x, (session) => session.request(rpc, opts));
 }
 
-export interface RemoteMcpToolList {
+interface RemoteMcpToolList {
   ok: true;
   tools: CachedMcpToolSchema[];
   serverInfo?: { name?: string; version?: string };
   promptInjectionScrubbed: boolean;
 }
 
-const objectOrEmpty = (v: unknown): Record<string, unknown> =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-
-function rpcError(x: RemoteMcpExchange, reply: RemoteMcpReply, method: string): RemoteMcpFailure | null {
-  if (!reply.rpc?.error) return null;
-  const raw = String(objectOrEmpty(reply.rpc.error).message ?? `${method} failed`);
-  return failure(502, 'remote_mcp_rpc_error', sanitizeConnectorText(raw, 240, x.origin, x.secret).text);
+/** Reads the answers to initialize and, when the server was asked, to tools/list. */
+function readToolList(x: RemoteMcpExchange, initialized: RemoteMcpReply, listed: RemoteMcpReply | null): RemoteMcpToolList | RemoteMcpFailure {
+  const { problem, ...list } = callCoreWasmRaw<Omit<RemoteMcpToolList, 'ok'> & { problem?: Omit<RemoteMcpFailure, 'ok'> }>(
+    'mcp_server_tools',
+    { initialized: initialized.rpc, origin: x.origin, secret: x.secret },
+    JSON.stringify(listed?.rpc ?? null),
+  );
+  return problem ? { ok: false, ...problem } : { ok: true, ...list };
 }
 
 /** Finishes the handshake that `initialized` began, and lists the tools. */
@@ -434,32 +408,10 @@ async function listAfterInitialize(
   request: (rpc: RpcRequest, timeoutMs?: number) => Promise<RemoteMcpReply | RemoteMcpFailure>,
 ): Promise<RemoteMcpToolList | RemoteMcpFailure> {
   if (!initialized.ok) return initialized;
-  const refused = rpcError(x, initialized, 'initialize');
-  if (refused) return refused;
+  if (initialized.rpc?.error) return readToolList(x, initialized, null);
   if (notifyServer) await request({ method: 'notifications/initialized' }, 5_000);
-
   const listed = await request({ id: 'ef-tools-1', method: 'tools/list', params: {} });
-  if (!listed.ok) return listed;
-  const listError = rpcError(x, listed, 'tools/list');
-  if (listError) return listError;
-
-  const { tools, promptInjectionScrubbed, oversizedRejected } = sanitizeRemoteMcpToolDefs(
-    objectOrEmpty(listed.rpc?.result).tools,
-    x.origin,
-  );
-  if (oversizedRejected) return failure(502, 'remote_mcp_schema_too_large', 'The tools/list answer of the server is too large');
-
-  const info = objectOrEmpty(objectOrEmpty(initialized.rpc?.result).serverInfo);
-  const clean = (v: unknown, maxChars: number) =>
-    typeof v === 'string' ? sanitizeConnectorText(v, maxChars, x.origin, x.secret).text : undefined;
-  const name = clean(info.name, 120);
-  const version = clean(info.version, 48);
-  return {
-    ok: true,
-    tools,
-    ...(name || version ? { serverInfo: { ...(name ? { name } : {}), ...(version ? { version } : {}) } } : {}),
-    promptInjectionScrubbed,
-  };
+  return listed.ok ? readToolList(x, initialized, listed) : listed;
 }
 
 export async function listRemoteMcpTools(x: RemoteMcpExchange): Promise<RemoteMcpToolList | RemoteMcpFailure> {

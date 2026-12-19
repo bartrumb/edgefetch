@@ -1,16 +1,15 @@
 /** GitHub sign-in, owner-token login, logout, and the `/admin` page itself. */
 import { sha256Base64Url } from '../bytes';
-import { sameBytes } from '../auth';
+import { isValidSecretMatch, matchCallerToken, sameBytes } from '../auth';
 import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../github-sign-in';
 import { ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, formatCookie } from '../oauth';
+import { oauthLimits } from '../oauth/rules';
 import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
-import type { AdminMutationOp, AdminRequestContext, AdminSignInContext } from './context';
+import type { AdminOp, AdminRequestContext, AdminSignInContext } from './context';
 import { renderDashboardHtml } from './dashboard';
 import { ADMIN_HTML_HEADERS, ADMIN_JSON_HEADERS, adminJson, withAdminAuditSpan } from './http';
 import { renderLoginHtml } from './login-page';
-
-const RATE_LIMIT_WINDOW_MS = 5 * 60_000;
-const RATE_LIMIT_MAX_FAILURES = 5;
+import { refreshTrackerList } from './operations';
 
 /** GitHub OAuth start and callback. These run before the signing secret is required and before any session check. */
 export async function handleGitHubSignIn(c: AdminRequestContext): Promise<Response | null> {
@@ -108,74 +107,27 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
 
   if (path === '/admin/login' && request.method === 'POST') {
     return withAdminAuditSpan('login', async (span) => {
-      if (!hasOwnerSecret || !ownerSecret) {
-        span.setAttributes({ 'admin.outcome': 'owner_token_disabled', 'http.response.status_code': 403 });
-        span.setStatus(false, 'owner_token_disabled');
-        return new Response(
-          renderLoginHtml(deps.serviceName, 'Caller token login is disabled; sign in with GitHub.', {
-            githubEnabled,
-            ownerTokenEnabled: false,
-          }),
-          { status: 403, headers: ADMIN_HTML_HEADERS },
-        );
-      }
+      const refuse = (status: number, outcome: string, message: string, headers?: Record<string, string>) => {
+        span.setAttributes({ 'admin.outcome': outcome, 'http.response.status_code': status });
+        span.setStatus(false, outcome);
+        const page = renderLoginHtml(deps.serviceName, message, { githubEnabled, ownerTokenEnabled: hasOwnerSecret });
+        return new Response(page, { status, headers: { ...ADMIN_HTML_HEADERS, ...headers } });
+      };
+      if (!hasOwnerSecret) return refuse(403, 'owner_token_disabled', 'Caller token login is disabled; sign in with GitHub.');
       const now = Date.now();
       const clientIp = clientRateLimitKey(request.headers.get('cf-connecting-ip'));
       const cappedForm = await readBodyTextCapped(request, 8_192);
-      if (!cappedForm.ok) {
-        span.setAttributes({ 'admin.outcome': 'payload_too_large', 'http.response.status_code': 413 });
-        span.setStatus(false, 'payload_too_large');
-        return new Response(
-          renderLoginHtml(deps.serviceName, 'Login payload too large.', { githubEnabled, ownerTokenEnabled: hasOwnerSecret }),
-          {
-            status: 413,
-            headers: ADMIN_HTML_HEADERS,
-          },
-        );
-      }
+      if (!cappedForm.ok) return refuse(413, 'payload_too_large', 'Login payload too large.');
       const supplied = (new URLSearchParams(cappedForm.text).get('token') ?? '').trim();
-      // Verify constant-time `CALLER_TOKEN` match FIRST so an attacker spoofing `X-Forwarded-For` or sharing a
-      // reverse-proxy / IPv6 `/64` bucket can NEVER lock out the legitimate admin, while invalid tokens get `429` after 5 failures!
-      if (!supplied || !sameBytes(supplied, ownerSecret)) {
-        const preLock = await deps.oauthStore.checkAuthLockout(`admin:${clientIp}`, now, RATE_LIMIT_MAX_FAILURES);
-        if (!preLock.allowed) {
-          span.setAttributes({ 'admin.outcome': 'rate_limited', 'http.response.status_code': 429 });
-          span.setStatus(false, 'rate_limited');
-          return new Response(
-            renderLoginHtml(deps.serviceName, 'Too many failed attempts. Try again in 5 minutes.', {
-              githubEnabled,
-              ownerTokenEnabled: hasOwnerSecret,
-            }),
-            {
-              status: 429,
-              headers: { ...ADMIN_HTML_HEADERS, 'retry-after': String(preLock.retryAfterSec) },
-            },
-          );
-        }
-        const rl = await deps.oauthStore.recordAuthFailure(`admin:${clientIp}`, now, RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX_FAILURES);
-        if (!rl.allowed) {
-          span.setAttributes({ 'admin.outcome': 'rate_limited', 'http.response.status_code': 429 });
-          span.setStatus(false, 'rate_limited');
-          return new Response(
-            renderLoginHtml(deps.serviceName, 'Too many failed attempts. Try again in 5 minutes.', {
-              githubEnabled,
-              ownerTokenEnabled: hasOwnerSecret,
-            }),
-            {
-              status: 429,
-              headers: { ...ADMIN_HTML_HEADERS, 'retry-after': String(rl.retryAfterSec) },
-            },
-          );
-        }
-        span.setAttributes({ 'admin.outcome': 'unauthorized', 'http.response.status_code': 401 });
-        span.setStatus(false, 'unauthorized');
-        return new Response(
-          renderLoginHtml(deps.serviceName, 'Invalid caller token.', { githubEnabled, ownerTokenEnabled: hasOwnerSecret }),
-          {
-            status: 401,
-            headers: ADMIN_HTML_HEADERS,
-          },
-        );
+      // The right token works from a locked address too, or an attacker who shares the address could lock the owner out.
+      if (!isValidSecretMatch(supplied, ownerSecret)) {
+        const bucket = `admin:${clientIp}`;
+        const { attemptWindowMs, maxFailedLogins } = oauthLimits();
+        let lock = await deps.oauthStore.checkAuthLockout(bucket, now, maxFailedLogins);
+        if (lock.allowed) lock = await deps.oauthStore.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
+        if (lock.allowed) return refuse(401, 'unauthorized', 'Invalid caller token.');
+        const headers = { 'retry-after': String(lock.retryAfterSec) };
+        return refuse(429, 'rate_limited', 'Too many failed attempts. Try again in 5 minutes.', headers);
       }
 
       await deps.oauthStore.clearAuthFailures(`admin:${clientIp}`);
@@ -215,11 +167,12 @@ export async function handleLogout(c: AdminSignInContext): Promise<Response | nu
       }
       // Server-side revocation of this exact admin session cookie: revoke both `csrf` AND JWT `jti`!
       const nowRevoke = Date.now();
+      const { sessionTtlMs } = oauthLimits();
       const csrfHash = await sha256Base64Url(session.csrf);
-      await deps.oauthStore.recordAuthFailure(`revoked_admin:${csrfHash}`, nowRevoke, 8 * 60 * 60_000, 1);
+      await deps.oauthStore.recordAuthFailure(`revoked_admin:${csrfHash}`, nowRevoke, sessionTtlMs, 1);
       if (session.jti) {
         const jtiHash = await sha256Base64Url(session.jti);
-        await deps.oauthStore.recordAuthFailure(`revoked_admin:jti:${jtiHash}`, nowRevoke, 8 * 60 * 60_000, 1);
+        await deps.oauthStore.recordAuthFailure(`revoked_admin:jti:${jtiHash}`, nowRevoke, sessionTtlMs, 1);
       }
       const headers = new Headers({
         location: '/admin',
@@ -247,39 +200,16 @@ export async function handleLogout(c: AdminSignInContext): Promise<Response | nu
   return null;
 }
 
-/** `/admin` API requests without a session: only an owner bearer token on the tracker refresh gets past 401. */
-export async function handleSignedOut(c: AdminSignInContext, apiOp: AdminMutationOp | null): Promise<Response> {
-  const { path, request, hasOwnerSecret, ownerSecret, deps } = c;
+/** `/admin` API requests without a session: only the owner token on the tracker refresh gets past 401. */
+export async function handleSignedOut(c: AdminSignInContext, op: AdminOp): Promise<Response> {
+  const { request, ownerSecret, deps } = c;
 
-  if (path === '/admin/api/tracker-list/refresh' && request.method === 'POST') {
-    const rawAuth = (request.headers.get('authorization') ?? '').trim();
-    const bearerToken = /^Bearer\s+(\S+)$/i.exec(rawAuth)?.[1] ?? '';
-    const sfs = (request.headers.get('sec-fetch-site') ?? '').trim().toLowerCase();
-    if (hasOwnerSecret && ownerSecret && bearerToken && sameBytes(bearerToken, ownerSecret) && sfs !== 'cross-site') {
-      return withAdminAuditSpan('tracker_refresh', async (span) => {
-        if (!deps.refreshTrackerList) {
-          span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
-          span.setStatus(false, 'unsupported');
-          return adminJson({ error: 'tracker_refresh_unavailable' }, 501);
-        }
-        const out = await deps.refreshTrackerList();
-        span.setAttributes({
-          'admin.user_id': 'owner',
-          'admin.updated': out.updated,
-          'admin.outcome': out.ok ? (out.updated ? 'updated' : 'unchanged') : 'failed',
-          'http.response.status_code': out.ok ? 200 : 502,
-        });
-        if (!out.ok) span.setStatus(false, out.reason ?? 'refresh_failed');
-        return adminJson(out, out.ok ? 200 : 502);
-      });
-    }
-  }
-  if (apiOp) {
-    return withAdminAuditSpan(apiOp, async (span) => {
+  return withAdminAuditSpan(op.name, async (span) => {
+    if (op.name !== 'tracker_refresh' || request.method !== 'POST' || matchCallerToken(request, ownerSecret).match < 0) {
       span.setAttributes({ 'admin.outcome': 'unauthorized', 'http.response.status_code': 401 });
       span.setStatus(false, 'unauthorized');
       return adminJson({ error: 'unauthorized' }, 401);
-    });
-  }
-  return adminJson({ error: 'unauthorized' }, 401);
+    }
+    return refreshTrackerList(deps, 'owner', span);
+  });
 }

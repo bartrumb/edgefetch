@@ -400,6 +400,7 @@ func (m *Manager) signInWithGitHub(ctx context.Context, accessToken string, now 
 	_, existed := m.st.Users[profile.UserID]
 	m.mu.Unlock()
 	check := settings.CheckSignIn(profile, m.storedUsers(), false)
+	m.demote(check.Demote)
 	var org, sealed string
 	if check.AskOrgs {
 		status, body = m.askGitHub(ctx, accessToken, "/user/orgs?per_page=100")
@@ -408,7 +409,7 @@ func (m *Manager) signInWithGitHub(ctx context.Context, accessToken string, now 
 			sealed, _ = SealGitHubToken(m.signingSecret, profile.UserID, accessToken)
 		}
 		if sealed != "" {
-			check = hubrules.SignInCheck{AdmittedVia: "org"}
+			check.AdmittedVia = "org"
 		} else {
 			org = ""
 			check = settings.CheckSignIn(profile, m.storedUsers(), true)
@@ -457,6 +458,22 @@ func (m *Manager) signInWithGitHub(ctx context.Context, accessToken string, now 
 	m.st.Users[user.UserID] = user
 	_ = m.saveLocked()
 	return user, nil
+}
+
+// demote makes stored owners whom the settings do not allow any more members, and ends their sessions.
+func (m *Manager) demote(userIDs []string) {
+	if len(userIDs) == 0 {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, id := range userIDs {
+		if u, ok := m.st.Users[id]; ok {
+			u.Role, u.PromotedBy, u.SessionEpoch = "member", "", max(u.SessionEpoch, 1)+1
+			m.st.Users[id] = u
+		}
+	}
+	_ = m.saveLocked()
 }
 
 func (m *Manager) exchangeGitHubCode(r *http.Request, code, verifier, redirectURI string) (string, error) {

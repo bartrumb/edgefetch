@@ -1,26 +1,18 @@
 /** Single-use authorization codes. */
-import {
-  AUTH_CODE_TTL_MS,
-  MAX_OAUTH_CODES_GLOBAL,
-  MAX_OAUTH_CODES_OPEN_GLOBAL,
-  MAX_OAUTH_CODES_PER_OPEN_USER,
-  MAX_OAUTH_CODES_PER_USER,
-} from '../limits';
+import { oauthLimits } from '../rules';
 import { OAuthQuotaExceededError, type OAuthStore } from '../types';
 import { normalizeRoleForUser, type OAuthDb } from './schema';
 
 export function codeMethods(db: OAuthDb): Pick<OAuthStore, 'putCode' | 'consumeCode'> {
-  const { ensureMultiUserColumns, classifySqliteAdmissionTier, sql } = db;
+  const { ensureMultiUserColumns, quotaFor, sql } = db;
 
   return {
     putCode(code) {
       ensureMultiUserColumns();
       const userId = code.userId ?? 'owner';
       const userRole = normalizeRoleForUser(userId, code.userRole);
-      const tier = classifySqliteAdmissionTier(userId);
-      const perUserCodeCap = tier === 'open' ? MAX_OAUTH_CODES_PER_OPEN_USER : MAX_OAUTH_CODES_PER_USER;
-      const globalCodeCap = tier === 'open' ? MAX_OAUTH_CODES_OPEN_GLOBAL : MAX_OAUTH_CODES_GLOBAL;
-      sql.exec('DELETE FROM oauth_codes WHERE expires_at <= ?', code.expiresAt - AUTH_CODE_TTL_MS);
+      const { tier, codes: perUserCodeCap, globalCodes: globalCodeCap } = quotaFor(userId);
+      sql.exec('DELETE FROM oauth_codes WHERE expires_at <= ?', code.expiresAt - oauthLimits().codeTtlMs);
       // Per-user authorization code cap: evict ONLY this user's oldest pending codes beyond perUserCodeCap - 1.
       sql.exec(
         `DELETE FROM oauth_codes

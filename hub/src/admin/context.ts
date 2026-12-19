@@ -1,8 +1,9 @@
 /** The values the admin routes share, built once per request by `handleAdminRoute`. */
-import { MIN_TOKEN_LENGTH } from '../auth';
+import { hasUsableSecret } from '../auth';
 import { type GitHubAuthEnv, isGitHubAuthConfigured } from '../github-auth';
 import { MCP_OAUTH_BIND_COOKIE, MCP_OAUTH_BIND_COOKIE_DEV } from '../mcp-vault';
 import { resolveAdminCookieAttrs, verifyLiveAdminSession } from '../oauth';
+import { askOnce } from '../oauth/rules';
 import type { AdminPortalDeps } from './deps';
 
 /** Known for every `/admin` request, signed in or not. */
@@ -33,15 +34,15 @@ export interface AdminSessionContext extends AdminRequestContext {
   userId: string;
   safeFetch: typeof fetch;
   selfHost: string;
-  apiOp: AdminMutationOp | null;
+  op: AdminOp;
 }
 
 export function buildAdminRequestContext(request: Request, url: URL, deps: AdminPortalDeps): AdminRequestContext {
   const path = url.pathname;
   const cookieAttrs = resolveAdminCookieAttrs(url, deps.publicOrigin);
-  const mcpBindCookieName = cookieAttrs.strictHostPrefix ? MCP_OAUTH_BIND_COOKIE : MCP_OAUTH_BIND_COOKIE_DEV;
+  const mcpBindCookieName = cookieAttrs.secure ? MCP_OAUTH_BIND_COOKIE : MCP_OAUTH_BIND_COOKIE_DEV;
   const ownerSecret = deps.ownerSecret;
-  const hasOwnerSecret = Boolean(ownerSecret && ownerSecret.length >= MIN_TOKEN_LENGTH);
+  const hasOwnerSecret = hasUsableSecret(ownerSecret);
   const ghEnv: GitHubAuthEnv = {
     ...(deps.githubAuthEnv ?? {}),
     ...(ownerSecret ? { CALLER_TOKEN: ownerSecret } : {}),
@@ -61,78 +62,13 @@ export function buildAdminRequestContext(request: Request, url: URL, deps: Admin
   };
 }
 
-/** `/admin/api/users/{id}`; `role` and `delete` are their own routes, not user ids. */
-export function matchUserItemPath(path: string, method: string) {
-  const userIdPathMatch = /^\/admin\/api\/users\/([^/]+)$/.exec(path);
-  const isUserItemPatch = Boolean(
-    userIdPathMatch &&
-      method === 'PATCH' &&
-      userIdPathMatch[1] !== 'role' &&
-      userIdPathMatch[1] !== 'delete',
-  );
-  const isUserItemDelete = Boolean(
-    userIdPathMatch &&
-      method === 'DELETE' &&
-      userIdPathMatch[1] !== 'role' &&
-      userIdPathMatch[1] !== 'delete',
-  );
-  return { userIdPathMatch, isUserItemPatch, isUserItemDelete };
+/** What a changing request does. The name is also that of the audit span; it is empty if the path changes nothing. */
+export interface AdminOp {
+  name: string;
+  /** The last part of the path, for a request about one item. */
+  id: string;
 }
 
-export type AdminMutationOp = NonNullable<ReturnType<typeof resolveMutationOp>>;
-
-/** The audit span name of a mutating admin request, or null when the path has none. */
-export function resolveMutationOp(request: Request, path: string) {
-  const { isUserItemPatch, isUserItemDelete } = matchUserItemPath(path, request.method);
-  return request.method === 'POST' || request.method === 'PUT' || request.method === 'PATCH' || request.method === 'DELETE'
-    ? path === '/admin/api/events/clear'
-      ? ('events_clear' as const)
-      : path === '/admin/api/affinity/clear'
-        ? ('affinity_clear' as const)
-        : path === '/admin/api/grants/revoke'
-          ? ('grant_revoke' as const)
-          : path === '/admin/api/users/role' || isUserItemPatch
-            ? ('user_role' as const)
-            : path === '/admin/api/users/delete' || path === '/admin/api/users' || isUserItemDelete
-              ? ('user_delete' as const)
-              : path === '/admin/api/telemetry'
-              ? ('telemetry_toggle' as const)
-              : path === '/admin/api/tracker-list/refresh'
-                ? ('tracker_refresh' as const)
-                : path === '/admin/api/fetch'
-                ? ('fetch' as const)
-                : path === '/admin/api/mcp/connect'
-                  ? ('mcp_connect' as const)
-                  : path === '/admin/api/mcp/disconnect'
-                    ? ('mcp_disconnect' as const)
-                    : path === '/admin/api/mcp/test'
-                      ? ('mcp_test' as const)
-                      : path === '/admin/mcp/oauth/start'
-                        ? ('mcp_oauth' as const)
-                        : path === '/admin/api/api-keys'
-                          ? request.method === 'DELETE'
-                            ? ('api_keys_delete' as const)
-                            : ('api_keys_set' as const)
-                        : path === '/admin/api/caller-keys' || path.startsWith('/admin/api/caller-keys/')
-                          ? request.method === 'DELETE'
-                            ? ('caller_key_revoke' as const)
-                            : request.method === 'PATCH'
-                              ? ('caller_key_rename' as const)
-                              : ('caller_key_create' as const)
-                        : path === '/admin/api/secrets' || path.startsWith('/admin/api/secrets/')
-                          ? request.method === 'DELETE'
-                            ? ('secret_delete' as const)
-                            : ('secret_set' as const)
-                          : path === '/admin/api/policies'
-                            ? request.method === 'DELETE'
-                              ? ('policy_delete' as const)
-                              : ('policy_set' as const)
-                            : path === '/admin/api/mcp/shares'
-                              ? request.method === 'DELETE'
-                                ? ('share_delete' as const)
-                                : ('share_set' as const)
-                              : path === '/admin/settings/robots-bypass' || path === '/admin/api/settings/robots-bypass'
-                                ? ('robots_bypass_set' as const)
-                                : null
-    : null;
+export function readAdminOp(request: Request, path: string): AdminOp {
+  return askOnce<AdminOp>('admin_operation', { method: request.method, path });
 }

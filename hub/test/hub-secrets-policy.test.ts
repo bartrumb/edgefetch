@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import {
   ACCESS_POLICY_SQLITE_SCHEMA,
-  buildAccessPolicyAuditEvent,
+  accessPolicyEvent,
   createSqliteAccessPolicyStore,
   deleteAccessPolicyRule,
   deleteMcpServerShare,
@@ -259,9 +259,9 @@ test('hub secrets + policy: audit events are admin-category and never carry valu
   assert.deepEqual(ev.details, { name: 'SERPER_API_KEY', actor: 'gh_1', fingerprint: 'abcd1234' });
   await activity.recordEvent(ev);
   await activity.recordEvent(
-    buildAccessPolicyAuditEvent({ action: 'rule_set', actorUserId: 'gh_1', subject: '*', resource: 'tool:agent', effect: 'deny' }),
+    accessPolicyEvent({ action: 'rule_set', actorUserId: 'gh_1', subject: '*', resource: 'tool:agent', effect: 'deny' }),
   );
-  await activity.recordEvent(buildAccessPolicyAuditEvent({ action: 'share_set', actorUserId: 'gh_1', subject: 'gh_2', ownerUserId: 'gh_1', slug: 'notes' }));
+  await activity.recordEvent(accessPolicyEvent({ action: 'share_set', actorUserId: 'gh_1', subject: 'gh_2', ownerUserId: 'gh_1', slug: 'notes' }));
   const events = await activity.listEvents(10);
   assert.equal(events.length, 3);
   assert.ok(events.every((e) => e.category === 'admin'));

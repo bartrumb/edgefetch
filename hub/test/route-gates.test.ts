@@ -230,6 +230,10 @@ async function setup() {
   const env = {
     AGENT_HUB: coordinator.asNamespace(),
     CALLER_TOKEN: OWNER,
+    SESSION_SECRET: OWNER,
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
+    GITHUB_ALLOWED_USERS: 'member, denied',
     AGENT_TOKEN: NODE,
     VAULT_MASTER_KEY: 'route-gates-vault-master-key-0123456789abcdef',
     EDGEFETCH_DISABLE_UPDATE_CHECK: '1',

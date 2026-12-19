@@ -3,8 +3,10 @@ package hubrules
 import (
 	"encoding/json"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // The kinds of request the crawl tester of the dashboard may send.
@@ -65,4 +67,26 @@ func ReadTestFetch(fields map[string]json.RawMessage, defaultTarget string, targ
 		return f, "invalid_site"
 	}
 	return f, ""
+}
+
+var apiKeyProvider = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,63}$`) })
+
+// ReadAPIKeyChange reads a request to store a key for a provider, or to delete it. A deletion can name the provider in
+// the address instead.
+func ReadAPIKeyChange(fields map[string]json.RawMessage, queryProvider string, remove bool) (provider, key string, refusal *AdminRefusal) {
+	provider, _ = OptionalText(fields, "provider")
+	if remove && strings.TrimSpace(queryProvider) != "" {
+		provider = queryProvider
+	}
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	if !apiKeyProvider().MatchString(provider) {
+		return "", "", &AdminRefusal{400, "invalid_provider", "Invalid provider identifier."}
+	}
+	if remove {
+		return provider, "", nil
+	}
+	if key, _ = jsonText(fields["apiKey"]); strings.TrimSpace(key) == "" {
+		return provider, "", &AdminRefusal{400, "invalid_api_key", "API key must be non-empty."}
+	}
+	return provider, key, nil
 }

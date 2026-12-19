@@ -136,6 +136,10 @@ test('/admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings 
     const baseEnv = {
       AGENT_HUB: coordinator.asNamespace() as never,
       CALLER_TOKEN: OWNER_SECRET,
+      SESSION_SECRET: OWNER_SECRET,
+      GITHUB_CLIENT_ID: 'github-client-id',
+      GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
+      GITHUB_ALLOWED_USERS: 'member-bob',
       SAFE_PUBLIC_FETCH: (async () =>
         new Response(JSON.stringify({ tag_name: 'v2.7.0' }), {
           status: 200,
@@ -226,6 +230,14 @@ test('/admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings 
     assert.equal(await coordinator.settings.getSetting(DEV_TELEMETRY_SETTING_KEY), '0');
 
     // Member user (`role: 'member'`) gets 403 on POST /admin/api/telemetry and never sees fleet metadata in /admin/api/state!
+    await coordinator.oauth.upsertUser!({
+      userId: 'gh_2002',
+      githubId: '2002',
+      githubLogin: 'member-bob',
+      role: 'member',
+      createdAt: Date.now(),
+      lastLoginAt: Date.now(),
+    });
     const memberMinted = await mintSessionJwt({
       secret: OWNER_SECRET,
       userId: 'gh_2002',

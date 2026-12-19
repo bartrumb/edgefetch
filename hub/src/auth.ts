@@ -2,11 +2,15 @@
  * Who may call this hub: callers by `CALLER_TOKEN` / `MCP_TOKEN`, and nodes by a token of their own or the shared one.
  * The rules are in Go (`internal/hubrules`); this file hands them the request.
  */
+import type { CallerKeyScope } from './caller-keys';
 import type { NodeTokenLookup } from './node-tokens';
+import { askOnce } from './oauth/rules';
 import { callCoreWasm } from './wasm-bridge';
 
-export const MIN_TOKEN_LENGTH = 24;
-export const SITE_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+/** Whether the text can be the ID of a node's site. */
+export function isSiteId(text: string): boolean {
+  return callCoreWasm<{ ok: boolean }>('is_site_id', text).ok;
+}
 
 /** Length-independent constant-time string comparison. */
 export function sameBytes(a: string, b: string): boolean {
@@ -19,9 +23,23 @@ export function sameBytes(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** The token a caller presents, and which of the secrets it is (-1 for none). */
-export function matchCallerToken(request: Request, ...secrets: Array<string | undefined>): { token: string; match: number } {
-  return callCoreWasm('caller_token', {
+export interface PresentedToken {
+  token: string;
+  /** Which of the secrets it is, -1 for none. */
+  match: number;
+  /** The public part of a caller key, empty for any other token. */
+  keyPrefix: string;
+  /** What a caller key must be allowed to do for this request. */
+  keyScope: CallerKeyScope;
+  /** Names the request in the record of uses. */
+  route: string;
+}
+
+/** The token a caller presents, compared with the secrets of the hub. */
+export function matchCallerToken(request: Request, ...secrets: Array<string | undefined>): PresentedToken {
+  return callCoreWasm<PresentedToken>('caller_token', {
+    method: request.method,
+    path: URL.canParse(request.url) ? new URL(request.url).pathname : '',
     authorization: request.headers.get('authorization') ?? '',
     apiKey: request.headers.get('x-api-key') ?? '',
     secrets: secrets.map((s) => s ?? ''),
@@ -30,6 +48,11 @@ export function matchCallerToken(request: Request, ...secrets: Array<string | un
 
 export function callerToken(request: Request): string | null {
   return matchCallerToken(request).token || null;
+}
+
+/** Whether one of the secrets is long enough to let somebody in. */
+export function hasUsableSecret(...secrets: Array<string | undefined>): boolean {
+  return askOnce<{ usable: boolean }>('usable_secret', secrets.map((s) => s ?? '')).usable;
 }
 
 export function isValidSecretMatch(presented: string | null | undefined, ...secrets: Array<string | undefined>): boolean {
@@ -82,17 +105,9 @@ export function readNodeAuth(
   return auth;
 }
 
+/** `reason` is for the log of the hub, never for the node. */
 export function toAgentAuthResult({ decision }: NodeAuth): AgentAuthResult {
   return decision.ok ? { ok: true, siteId: decision.siteId ?? '' } : { ok: false, reason: decision.reason };
-}
-
-/** The gate without the dashboard store. `reason` is for the log of the hub, never for the node. */
-export function authorizeAgent(
-  request: Request,
-  env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
-  issued: NodeTokenLookup = { matchedSite: null, hintHasToken: false },
-): AgentAuthResult {
-  return toAgentAuthResult(readNodeAuth(request, env, issued));
 }
 
 export function extractAgentCredentials(request: Request): { token: string | null; siteHint: string } {

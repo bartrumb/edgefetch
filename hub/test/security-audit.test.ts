@@ -17,7 +17,8 @@ import {
   NodeSqliteD1Database,
 } from './stubs/cf-storage-mocks.ts';
 
-import { authorizeAgent, callerToken, isCallerAuthorized, isValidSecretMatch } from '../src/auth.ts';
+import { callerToken, isCallerAuthorized, isValidSecretMatch, matchCallerToken } from '../src/auth.ts';
+import { authorizeAgent } from './support/auth.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import {
   type AgentHubEngine,
@@ -61,13 +62,9 @@ import {
 } from '../src/oauth.ts';
 import {
   CALLER_KEY_LAST_USED_WRITE_MS,
-  callerRouteLabel,
   createSqliteCallerKeyMethods,
   generateCallerKey,
   noteLegacyCallerTokenUse,
-  normalizeCallerKeyScopes,
-  parseCallerKeyPrefix,
-  requiredCallerKeyScope,
   resetLegacyCallerTokenUsageBufferForTests,
   type CallerKeyScope,
 } from '../src/caller-keys.ts';
@@ -2801,28 +2798,16 @@ async function newCallerKey(methods: ReturnType<typeof createMemoryCallerKeyMeth
   return gen;
 }
 
-test('caller keys: ef_<prefix>_<secret> with a 12-char public prefix and 32 random bytes; scopes and routes map as documented', async () => {
+test('caller keys: ef_<prefix>_<secret> with a 12-char public prefix and 32 random bytes', async () => {
   const a = await generateCallerKey();
   const b = await generateCallerKey();
   assert.match(a.key, /^ef_[A-Za-z0-9]{12}_[A-Za-z0-9_-]{43}$/);
   assert.equal(Buffer.from(a.key.split('_').slice(2).join('_'), 'base64url').length, 32, 'secret is 32 random bytes');
   assert.notEqual(a.key, b.key);
   assert.notEqual(a.prefix, b.prefix);
-  assert.equal(parseCallerKeyPrefix(a.key), a.prefix);
+  const read = matchCallerToken(new Request('https://hub.test/mcp?token=x', { headers: { authorization: `Bearer ${a.key}` } }));
+  assert.deepEqual([read.keyPrefix, read.keyScope, read.route], [a.prefix, 'mcp', 'GET /mcp'], 'the hub recognizes the keys it makes');
   assert.equal(a.keyHash, createHash('sha256').update(a.key).digest('base64url'), 'only SHA-256(key) is stored');
-  for (const bad of ['', 'efa_abc', `ef_${a.prefix}`, `ef_${a.prefix}_short`, `ef_${a.prefix.slice(1)}_${'A'.repeat(43)}`, `ef_${a.prefix}_${'A'.repeat(43)} `]) {
-    assert.equal(parseCallerKeyPrefix(bad), null, bad);
-  }
-
-  assert.deepEqual(normalizeCallerKeyScopes(undefined), ['fetch'], 'default scope is fetch only');
-  assert.deepEqual(normalizeCallerKeyScopes(['mcp', 'fetch', 'mcp']), ['fetch', 'mcp']);
-  for (const bad of [[], ['admin'], 'fetch', [1], ['fetch', 'mcp', 'admin-read', 'fetch']]) {
-    assert.equal(normalizeCallerKeyScopes(bad), null, JSON.stringify(bad));
-  }
-  assert.equal(requiredCallerKeyScope('/mcp'), 'mcp');
-  assert.equal(requiredCallerKeyScope('/agents'), 'admin-read');
-  for (const p of ['/fetch', '/fetch/batch', '/v1/scrape', '/compat/firecrawl/v2/scrape']) assert.equal(requiredCallerKeyScope(p), 'fetch', p);
-  assert.equal(callerRouteLabel(new Request('https://hub.test/fetch?url=https%3A%2F%2Fsecret.example%2F&token=x', { method: 'POST' })), 'POST /fetch', 'no query string in usage records');
 });
 
 test('caller keys: lookup is by prefix with a constant-time hash compare; wrong secret, revoked key and missing scope never authorize', async () => {
@@ -2935,17 +2920,17 @@ test('caller keys: legacy token use is buffered per isolate (one hub write a min
   const store = { recordLegacyCallerTokenUse: (b: { kind: string; count: number; route: string }) => void writes.push(b) };
   const req = () => new Request('https://hub.test/fetch', { method: 'POST' });
   const first = req();
-  await noteLegacyCallerTokenUse({ store, request: first, kind: 'caller_token', now: 1_000 });
-  await noteLegacyCallerTokenUse({ store, request: first, kind: 'caller_token', now: 1_001 });
-  await noteLegacyCallerTokenUse({ store, request: req(), kind: 'caller_token', now: 1_002 });
-  await noteLegacyCallerTokenUse({ store, request: req(), kind: 'caller_token', now: 1_003 });
+  await noteLegacyCallerTokenUse({ store, request: first, route: 'POST /fetch', kind: 'caller_token', now: 1_000 });
+  await noteLegacyCallerTokenUse({ store, request: first, route: 'POST /fetch', kind: 'caller_token', now: 1_001 });
+  await noteLegacyCallerTokenUse({ store, request: req(), route: 'POST /fetch', kind: 'caller_token', now: 1_002 });
+  await noteLegacyCallerTokenUse({ store, request: req(), route: 'POST /fetch', kind: 'caller_token', now: 1_003 });
   assert.deepEqual(writes.map((w) => w.count), [1], 'the first use is written at once, later ones are buffered');
-  await noteLegacyCallerTokenUse({ store, request: req(), kind: 'caller_token', now: 1_000 + CALLER_KEY_LAST_USED_WRITE_MS });
+  await noteLegacyCallerTokenUse({ store, request: req(), route: 'POST /fetch', kind: 'caller_token', now: 1_000 + CALLER_KEY_LAST_USED_WRITE_MS });
   assert.deepEqual(writes.map((w) => w.count), [1, 3], 'the same request is counted once');
-  await noteLegacyCallerTokenUse({ store: undefined, request: req(), kind: 'caller_token', now: 1 });
+  await noteLegacyCallerTokenUse({ store: undefined, request: req(), route: 'POST /fetch', kind: 'caller_token', now: 1 });
   const failing = { recordLegacyCallerTokenUse: () => { throw new Error('hub down'); } };
   resetLegacyCallerTokenUsageBufferForTests();
-  await noteLegacyCallerTokenUse({ store: failing, request: req(), kind: 'mcp_token', now: 1 });
+  await noteLegacyCallerTokenUse({ store: failing, request: req(), route: 'POST /fetch', kind: 'mcp_token', now: 1 });
 });
 
 test('caller keys: auth failures and scope denials log the prefix at most, never the key or its secret', async () => {

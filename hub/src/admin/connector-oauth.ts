@@ -4,8 +4,9 @@ import { completeDownstreamMcpOAuthCallback, startDownstreamMcpOAuth } from '../
 import { testAndListRemoteMcpTools } from '../mcp-remote';
 import { toPublicMcpServerSummary, unsealVaultCredentials } from '../mcp-vault';
 import { formatCookie } from '../oauth';
+import { readCookie } from '../oauth';
 import type { AdminSessionContext } from './context';
-import { ADMIN_JSON_HEADERS, adminJson, readAdminJsonObject, readCookieFromHeader, refuseConnector, withAdminAuditSpan } from './http';
+import { ADMIN_JSON_HEADERS, adminJson, readAdminJsonObject, refuseConnector, withAdminAuditSpan } from './http';
 
 /** The link form of start. A GET cannot carry the CSRF header, so the token is in the query. */
 export async function handleConnectorOAuthStartLink(c: AdminSessionContext): Promise<Response | null> {
@@ -87,7 +88,7 @@ export async function handleConnectorOAuthCallback(c: AdminSessionContext): Prom
   if (path === '/admin/mcp/oauth/callback' && request.method === 'GET') {
     return withAdminAuditSpan('mcp_oauth', async () => {
       if (!deps.vaultStore) return adminJson({ error: 'vault_not_configured' }, 503);
-      const bindCookie = readCookieFromHeader(request.headers.get('cookie'), mcpBindCookieName);
+      const bindCookie = readCookie(request.headers.get('cookie'), mcpBindCookieName);
       const completed = await completeDownstreamMcpOAuthCallback({
         userId,
         sessionCsrf: session.csrf,

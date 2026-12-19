@@ -1,13 +1,14 @@
 /**
- * GitHub accounts on the hub: the settings that say who may sign in, the session tokens, and the repeated check that a
- * person is still in the organization that let them in. The sign-in itself is in `github-sign-in.ts`.
+ * GitHub accounts on the hub: the session tokens, the sealed GitHub tokens, and the repeated check that a stored user may
+ * still use the hub. The rules are in Go (`internal/hubrules`). The sign-in itself is in `github-sign-in.ts`.
  */
 
 import { base64ToBytes, bytesToBase64Url } from './bytes';
 import { SignJWT, jwtVerify } from 'jose';
-import { MIN_TOKEN_LENGTH } from './auth';
 import { randomUrlToken, type HubUserRecord, type OAuthStore, type UserRole } from './oauth';
 import { ensureD1ColumnsIfMissing } from './d1-schema';
+import { oauthLimits } from './oauth/rules';
+import { callCoreWasm } from './wasm-bridge';
 
 /** Columns added to `users` after the original schema; checked via PRAGMA so sign-ins emit no D1 error spans. */
 export const USERS_LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ column: string; alterSql: string }> = [
@@ -21,15 +22,8 @@ export const USERS_LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ column: string; alt
 ];
 export const USERS_PROMOTED_BY_MIGRATION = USERS_LEGACY_COLUMN_MIGRATIONS.slice(0, 1);
 
-export const GITHUB_ORG_REVERIFY_TTL_MS = 5 * 60_000; // Re-verify @org membership when > 5m stale (and on every refresh)
-const ADMIN_JWT_TTL_MS = 8 * 60 * 60_000; // 8h browser session
 const JWT_ISSUER = 'urn:edgefetch:hub';
 const JWT_AUDIENCE = 'urn:edgefetch:admin';
-
-export const GITHUB_LOGIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,38})$/i;
-const GITHUB_NUMERIC_ID_RE = /^[1-9][0-9]{0,19}$/;
-
-export type SignupMode = 'invite_only' | 'allowlist' | 'open' | 'bootstrap_first';
 
 export interface GitHubAuthEnv {
   SESSION_SECRET?: string;
@@ -57,92 +51,50 @@ export interface VerifiedSessionJwt {
   expiresAt: number;
 }
 
-export function isGitHubAuthConfigured(env: Pick<GitHubAuthEnv, 'GITHUB_CLIENT_ID' | 'GITHUB_CLIENT_SECRET'>): boolean {
-  const id = (env.GITHUB_CLIENT_ID ?? '').trim();
-  const secret = (env.GITHUB_CLIENT_SECRET ?? '').trim();
-  return id.length > 0 && secret.length >= 16;
+/** What the settings of the operator come down to. */
+export interface SignInSettings {
+  /** Signs sessions and OAuth tokens; empty if nothing configured is good enough. */
+  signingSecret: string;
+  /** Why there is no signing secret although SESSION_SECRET is set. */
+  secretProblem?: string;
+  gitHub: boolean;
+  /** The GitHub ID of the owner, or empty. */
+  ownerId: string;
+  ownerIdProblem?: string;
+  asksOrgs: boolean;
+  sealingSecrets: string[];
 }
 
-/**
- * Resolves the canonical Hub session/HMAC signing secret:
- *  - If `SESSION_SECRET` is configured, it MUST be `>= MIN_TOKEN_LENGTH` (fails closed as `undefined` if too short — never silently falling back to `CALLER_TOKEN`!).
- *  - When `SESSION_SECRET` is omitted and GitHub OAuth is configured, mixes `GITHUB_CLIENT_SECRET` with `CALLER_TOKEN` so `CALLER_TOKEN` alone cannot forge GitHub user JWTs.
- */
-export function resolveSessionSecret(env: Pick<GitHubAuthEnv, 'SESSION_SECRET' | 'CALLER_TOKEN' | 'GITHUB_CLIENT_ID' | 'GITHUB_CLIENT_SECRET'>): string | undefined {
-  const rawSessionSec = env.SESSION_SECRET;
-  if (typeof rawSessionSec === 'string' && rawSessionSec.trim().length > 0) {
-    const sessionSec = rawSessionSec.trim();
-    return sessionSec.length >= MIN_TOKEN_LENGTH ? sessionSec : undefined;
-  }
-  const callerTok = (env.CALLER_TOKEN ?? '').trim();
-  if (isGitHubAuthConfigured(env)) {
-    const ghSecret = (env.GITHUB_CLIENT_SECRET ?? '').trim();
-    return callerTok.length >= MIN_TOKEN_LENGTH ? `gh-sess:${callerTok}:${ghSecret}` : ghSecret;
-  }
-  if (callerTok.length >= MIN_TOKEN_LENGTH) return callerTok;
-  return undefined;
+/** The settings as the rules read them, without the bindings in the same object. */
+export function settingsForRules(env?: GitHubAuthEnv) {
+  return {
+    SESSION_SECRET: env?.SESSION_SECRET,
+    CALLER_TOKEN: env?.CALLER_TOKEN,
+    GITHUB_CLIENT_ID: env?.GITHUB_CLIENT_ID,
+    GITHUB_CLIENT_SECRET: env?.GITHUB_CLIENT_SECRET,
+    GITHUB_ALLOWED_USERS: env?.GITHUB_ALLOWED_USERS,
+    GITHUB_OWNER_LOGIN: env?.GITHUB_OWNER_LOGIN,
+    GITHUB_OWNER_ID: env?.GITHUB_OWNER_ID,
+    SIGNUP_MODE: env?.SIGNUP_MODE,
+  };
 }
 
-export function normalizeSignupMode(raw?: string): SignupMode {
-  const clean = (raw ?? '').trim().toLowerCase();
-  if (clean === 'open') return 'open';
-  if (clean === 'allowlist') return 'allowlist';
-  if (clean === 'bootstrap_first') return 'bootstrap_first';
-  return 'invite_only';
+let lastSettings: { key: string; value: SignInSettings } | undefined;
+
+/** Kept for the next request: the settings of a running Worker do not change. */
+export function signInSettings(env?: GitHubAuthEnv): SignInSettings {
+  const settings = settingsForRules(env);
+  const key = JSON.stringify(settings);
+  if (lastSettings?.key !== key) lastSettings = { key, value: callCoreWasm<SignInSettings>('sign_in_settings', settings) };
+  return lastSettings.value;
 }
 
-export function parseGitHubAllowlist(raw?: string): { users: Set<string>; userIds: Set<string>; orgs: Set<string> } {
-  const users = new Set<string>();
-  const userIds = new Set<string>();
-  const orgs = new Set<string>();
-  if (!raw || !raw.trim()) return { users, userIds, orgs };
-  for (const part of raw.split(/[\s,]+/)) {
-    const trimmed = part.trim().toLowerCase();
-    if (!trimmed) continue;
-    if (trimmed.startsWith('@')) {
-      const org = trimmed.slice(1);
-      if (GITHUB_LOGIN_RE.test(org)) orgs.add(org);
-    } else if (trimmed.startsWith('id:')) {
-      const idVal = trimmed.slice(3);
-      if (GITHUB_NUMERIC_ID_RE.test(idVal)) userIds.add(idVal);
-    } else if (trimmed.startsWith('login:')) {
-      const loginVal = trimmed.slice(6);
-      if (GITHUB_LOGIN_RE.test(loginVal)) users.add(loginVal);
-    } else if (/^[0-9]+$/.test(trimmed)) {
-      // Bare all-digit entries are ambiguous between numeric GitHub IDs and all-digit logins; require `id:` or `login:`.
-      continue;
-    } else if (GITHUB_LOGIN_RE.test(trimmed) && /[a-z-]/.test(trimmed)) {
-      users.add(trimmed);
-    }
-  }
-  return { users, userIds, orgs };
+export function isGitHubAuthConfigured(env: GitHubAuthEnv): boolean {
+  return signInSettings(env).gitHub;
 }
 
-export function isGitHubOwnerConfigMissingRequiredId(
-  env: Pick<GitHubAuthEnv, 'GITHUB_OWNER_ID' | 'GITHUB_OWNER_LOGIN' | 'SIGNUP_MODE'>,
-): boolean {
-  const rawOwnerId = (env.GITHUB_OWNER_ID ?? '').trim();
-  if (rawOwnerId) {
-    return !GITHUB_NUMERIC_ID_RE.test(rawOwnerId);
-  }
-  const ownerLogin = (env.GITHUB_OWNER_LOGIN ?? '').trim();
-  const mode = normalizeSignupMode(env.SIGNUP_MODE);
-  return Boolean(ownerLogin) || mode === 'bootstrap_first';
-}
-
-export function resolvePinnedGitHubOwnerId(env?: Pick<GitHubAuthEnv, 'GITHUB_OWNER_ID'>): string | null {
-  const raw = (env?.GITHUB_OWNER_ID ?? '').trim();
-  return GITHUB_NUMERIC_ID_RE.test(raw) ? raw : null;
-}
-
-export function isPinnedGitHubFounder(
-  user: Pick<HubUserRecord, 'userId' | 'githubId'>,
-  env?: Pick<GitHubAuthEnv, 'GITHUB_OWNER_ID'>,
-): boolean {
-  if (user.userId === 'owner') return true;
-  const pinnedOwnerId = resolvePinnedGitHubOwnerId(env);
-  if (!pinnedOwnerId) return false;
-  return String(user.githubId ?? '') === pinnedOwnerId && user.userId === `gh_${pinnedOwnerId}`;
+export function resolveSessionSecret(env: GitHubAuthEnv): string | undefined {
+  return signInSettings(env).signingSecret || undefined;
 }
 
 const migratedMetaDbSet = new WeakSet<object>();
@@ -152,7 +104,7 @@ export async function reconcileUpgradedFounderOwners(params: {
   env?: Pick<GitHubAuthEnv, 'GITHUB_OWNER_ID'>;
   metaDb?: D1Database;
 }): Promise<void> {
-  const pinnedOwnerId = resolvePinnedGitHubOwnerId(params.env);
+  const pinnedOwnerId = signInSettings(params.env).ownerId;
   if (!pinnedOwnerId) return;
   await params.store?.enforcePinnedFounderOwners(pinnedOwnerId);
   if (params.metaDb) {
@@ -176,42 +128,6 @@ export async function reconcileUpgradedFounderOwners(params: {
       .run()
       .catch(() => undefined);
   }
-}
-
-export function isGitHubUserDeAllowlisted(user: HubUserRecord, env?: GitHubAuthEnv): boolean {
-  if (!env || !isGitHubAuthConfigured(env)) return false;
-  if (isPinnedGitHubFounder(user, env)) return false;
-  const mode = normalizeSignupMode(env.SIGNUP_MODE);
-  if (mode === 'open') return false;
-  const allowlist = parseGitHubAllowlist(env.GITHUB_ALLOWED_USERS);
-  const directMatch = Boolean(
-    (user.githubId && allowlist.userIds.has(String(user.githubId))) ||
-      (user.githubLogin && allowlist.users.has(user.githubLogin.toLowerCase())),
-  );
-  if (directMatch) return false;
-  if (user.admittedVia === 'org' && user.admittedOrg) {
-    return !allowlist.orgs.has(user.admittedOrg.toLowerCase());
-  }
-  return true;
-}
-
-export function sanitizeRelativeReturnTo(raw: string | null | undefined): string {
-  if (typeof raw !== 'string') return '/admin';
-  const trimmed = raw.trim();
-  if (!trimmed || !trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
-    return '/admin';
-  }
-  if (/[\r\n\0]/.test(trimmed)) return '/admin';
-  const qIdx = trimmed.indexOf('?');
-  const pathPart = qIdx >= 0 ? trimmed.slice(0, qIdx) : trimmed;
-  if (pathPart === '/admin') {
-    // Strip arbitrary query parameters (`/admin?next=...`) to prevent post-login open-redirect gadget chains.
-    return '/admin';
-  }
-  if (pathPart === '/oauth/authorize') {
-    return trimmed.slice(0, 1_024);
-  }
-  return '/admin';
 }
 
 const hkdfKeyCache = new Map<string, Uint8Array>();
@@ -252,7 +168,7 @@ export async function mintSessionJwt(params: {
   ttlMs?: number;
 }): Promise<{ token: string; jti: string; csrf: string; epoch: number; maxAgeSec: number; expiresAt: number }> {
   const now = params.now ?? Date.now();
-  const ttlMs = params.ttlMs ?? ADMIN_JWT_TTL_MS;
+  const ttlMs = params.ttlMs ?? oauthLimits().sessionTtlMs;
   const expiresAt = now + ttlMs;
   const epoch = typeof params.epoch === 'number' && Number.isInteger(params.epoch) && params.epoch >= 1 ? params.epoch : 1;
   const jti = `jti_${randomUrlToken(18)}`;
@@ -307,7 +223,8 @@ export async function verifySessionJwt(
     const jti = typeof payload.jti === 'string' ? payload.jti.trim() : '';
     const csrf = typeof payload.csrf === 'string' ? payload.csrf.trim() : '';
     const role: UserRole | null = payload.role === 'owner' ? 'owner' : payload.role === 'member' ? 'member' : null;
-    const epoch = typeof payload.ep === 'number' && Number.isInteger(payload.ep) && payload.ep >= 1 ? payload.ep : 1;
+    const epoch = payload.ep ?? 1;
+    if (typeof epoch !== 'number' || !Number.isInteger(epoch)) return { ok: false };
     const expSec = typeof payload.exp === 'number' ? payload.exp : 0;
     if (!sub || !jti || csrf.length < 16 || !role || !Number.isFinite(expSec) || expSec * 1_000 <= now) {
       return { ok: false };
@@ -318,7 +235,7 @@ export async function verifySessionJwt(
       userId: sub,
       role,
       authMethod,
-      epoch,
+      epoch: Math.max(epoch, 1),
       jti,
       csrf,
       ...(typeof payload.login === 'string' && payload.login ? { githubLogin: payload.login } : {}),
@@ -332,24 +249,6 @@ export async function verifySessionJwt(
 
 export function resolveGitHubSafeFetch(env: Pick<GitHubAuthEnv, 'SAFE_PUBLIC_FETCH' | 'SAFE_FETCH'>): typeof fetch {
   return env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch;
-}
-
-function resolveGhTokenSecrets(env?: GitHubAuthEnv, sessionSecret?: string): string[] {
-  const candidates: string[] = [];
-  const add = (val?: string) => {
-    const trimmed = (val ?? '').trim();
-    if (trimmed.length >= 16 && !candidates.includes(trimmed)) {
-      candidates.push(trimmed);
-    }
-  };
-  if (env) {
-    add(resolveSessionSecret(env));
-    add(env.SESSION_SECRET);
-    add(env.CALLER_TOKEN);
-    add(env.GITHUB_CLIENT_SECRET);
-  }
-  add(sessionSecret);
-  return candidates;
 }
 
 async function deriveGhTokenAesKey(secret: string, salt: Uint8Array, userId: string): Promise<CryptoKey> {
@@ -420,81 +319,97 @@ export async function unsealGitHubUserAccessToken(params: {
   return null;
 }
 
+/** A refusal of the OAuth token endpoint, as the rules word it. */
+export interface OAuthRefusal {
+  status: number;
+  outcome: string;
+  code: string;
+  description?: string;
+}
+
+interface UserCheck {
+  status: 'ok' | 'refused' | 'ask_github' | 'unavailable';
+  role?: UserRole;
+  reason?: string;
+  endAdmission?: boolean;
+  org?: string;
+  refusal?: OAuthRefusal;
+}
+
+export type LiveUser =
+  | { status: 'ok'; user: HubUserRecord; role: UserRole }
+  /** `unavailable`: GitHub did not answer. The request is refused, but nothing may be revoked. */
+  | { status: 'refused' | 'unavailable'; reason: string; refusal: OAuthRefusal };
+
 /**
- * Re-verifies active GitHub `@org` membership against `https://api.github.com/user/orgs?per_page=100`
- * for users admitted via `@org` (called unconditionally on OAuth refresh rotation and when `orgVerifiedAt` is > 5m stale).
+ * Checks a stored user against the present settings, and asks GitHub if an organization let the user in and the last
+ * check is too old. Who is no longer a member loses the admission for good.
  */
-export async function reverifyGitHubOrgAdmission(params: {
-  user: HubUserRecord;
+export async function checkLiveUser(params: {
+  store: OAuthStore;
   env?: GitHubAuthEnv;
-  fetchFn?: typeof fetch;
-  sessionSecret?: string;
-  store?: Pick<OAuthStore, 'upsertUser' | 'getUser'>;
-  now?: number;
-}): Promise<{ ok: boolean; matchedOrg?: string; reason?: string }> {
-  const { user, env, store, now = Date.now() } = params;
-  if (isPinnedGitHubFounder(user, env)) return { ok: true };
-  if (!env || !isGitHubAuthConfigured(env)) return { ok: true };
-  if (normalizeSignupMode(env.SIGNUP_MODE) === 'open') return { ok: true };
-
-  const allowlist = parseGitHubAllowlist(env.GITHUB_ALLOWED_USERS);
-  const directMatch = Boolean(
-    (user.githubId && allowlist.userIds.has(String(user.githubId))) ||
-      (user.githubLogin && allowlist.users.has(user.githubLogin.toLowerCase())),
-  );
-  if (directMatch) return { ok: true };
-
-  if (user.admittedVia !== 'org') {
-    return { ok: false, reason: 'not_org_admitted' };
+  userId: string;
+  /** The row, if it was read already. */
+  user?: HubUserRecord | null;
+  /** The epoch in a session cookie. An OAuth token has none. */
+  sessionEpoch?: number;
+  /** Ask GitHub even if the last check is recent. */
+  always?: boolean;
+  signingSecret?: string;
+  now: number;
+}): Promise<LiveUser> {
+  const { store, env, userId, now } = params;
+  let user = params.user;
+  if (user === undefined) {
+    await reconcileUpgradedFounderOwners({ store, env });
+    user = await store.getUser(userId);
   }
-
-  const initialEpoch = user.sessionEpoch ?? 1;
-  const initialRole = user.role;
-
-  const revokeOrgAdmission = async (reason: string): Promise<{ ok: false; reason: string }> => {
-    if (store) {
-      const live = await store.getUser(user.userId);
-      if (!live || live.disabled || (live.sessionEpoch ?? 1) !== initialEpoch) {
-        return { ok: false, reason };
-      }
+  const settings = settingsForRules(env);
+  const { sessionEpoch, always } = params;
+  let check = callCoreWasm<UserCheck>('check_user', { settings, user, sessionEpoch, always, now });
+  if (check.status === 'ask_github' && user) {
+    const reply = await askForOrgs(user, env, params.signingSecret);
+    check = callCoreWasm<UserCheck>('check_user_orgs', { settings, check, ...reply, earlier: user.admittedOrg });
+    if (check.status === 'ok') {
+      const saved = await store.upsertUser({
+        ...user,
+        admittedVia: 'org',
+        admittedOrg: check.org,
+        orgVerifiedAt: now,
+        mutationKind: 'org_reverify',
+        expectedSessionEpoch: user.sessionEpoch ?? 1,
+        expectedRole: user.role,
+      });
+      // Somebody disabled or demoted the user while GitHub was asked.
+      if (!saved || saved.mutationAborted || saved.disabled) check = callCoreWasm<UserCheck>('check_user', { settings, user: null });
     }
-    await store?.upsertUser({
+  }
+  if (check.endAdmission && user) {
+    await store.upsertUser({
       ...user,
-      sessionEpoch: initialEpoch + 1,
+      sessionEpoch: (user.sessionEpoch ?? 1) + 1,
       admittedVia: undefined,
       admittedOrg: undefined,
       encryptedGhToken: undefined,
       orgVerifiedAt: undefined,
       mutationKind: 'org_revoke',
-      expectedSessionEpoch: initialEpoch,
+      expectedSessionEpoch: user.sessionEpoch ?? 1,
     });
-    return { ok: false, reason };
-  };
-
-  if (allowlist.orgs.size === 0 || (user.admittedOrg && !allowlist.orgs.has(user.admittedOrg.toLowerCase()))) {
-    return await revokeOrgAdmission('org_removed_from_allowlist');
   }
+  if (check.status === 'ok' && user) return { status: 'ok', user, role: check.role! };
+  return { status: check.status === 'unavailable' ? 'unavailable' : 'refused', reason: check.reason ?? '', refusal: check.refusal! };
+}
 
-  const secrets = resolveGhTokenSecrets(env, params.sessionSecret);
-  if (!user.encryptedGhToken || secrets.length === 0) {
-    return await revokeOrgAdmission('missing_sealed_gh_token');
-  }
-
-  const ghAccessToken = await unsealGitHubUserAccessToken({
-    secrets,
-    userId: user.userId,
-    ciphertext: user.encryptedGhToken,
-  });
-  if (!ghAccessToken) {
-    return await revokeOrgAdmission('unreadable_sealed_gh_token');
-  }
-
-  const fetchFn = params.fetchFn ?? resolveGitHubSafeFetch(env);
+/** The reply of GitHub about the organizations of the user. Status 0: no reply. 401: the stored token is of no use. */
+async function askForOrgs(user: HubUserRecord, env?: GitHubAuthEnv, signingSecret?: string): Promise<{ status: number; body: string }> {
+  const secrets = [...signInSettings(env).sealingSecrets, ...(signingSecret ? [signingSecret] : [])];
+  const token = await unsealGitHubUserAccessToken({ secrets, userId: user.userId, ciphertext: user.encryptedGhToken ?? '' });
+  if (!token) return { status: 401, body: '' };
   try {
-    const orgsRes = await fetchFn('https://api.github.com/user/orgs?per_page=100', {
+    const reply = await resolveGitHubSafeFetch(env ?? {})('https://api.github.com/user/orgs?per_page=100', {
       method: 'GET',
       headers: {
-        authorization: `Bearer ${ghAccessToken}`,
+        authorization: `Bearer ${token}`,
         accept: 'application/vnd.github+json',
         'user-agent': 'EdgeFetch-Hub',
         'x-github-api-version': '2022-11-28',
@@ -502,67 +417,10 @@ export async function reverifyGitHubOrgAdmission(params: {
       redirect: 'manual',
       signal: AbortSignal.timeout(10_000),
     });
-    if (orgsRes.status !== 200) {
-      await orgsRes.body?.cancel().catch(() => undefined);
-      return await revokeOrgAdmission(`github_orgs_http_${orgsRes.status}`);
-    }
-    const orgsText = await orgsRes.text();
-    if (orgsText.length > 262_144) {
-      return await revokeOrgAdmission('github_orgs_payload_too_large');
-    }
-    const orgsList = JSON.parse(orgsText) as Array<{ login?: unknown }>;
-    let matchedOrg: string | undefined;
-    if (Array.isArray(orgsList)) {
-      // Prefer keeping previously matched org if still active, otherwise any active allowed org
-      const activeOrgs = new Set<string>();
-      for (const o of orgsList) {
-        if (typeof o?.login === 'string') {
-          activeOrgs.add(o.login.trim().toLowerCase());
-        }
-      }
-      if (user.admittedOrg && activeOrgs.has(user.admittedOrg.toLowerCase()) && allowlist.orgs.has(user.admittedOrg.toLowerCase())) {
-        matchedOrg = user.admittedOrg.toLowerCase();
-      } else {
-        for (const allowedOrg of allowlist.orgs) {
-          if (activeOrgs.has(allowedOrg)) {
-            matchedOrg = allowedOrg;
-            break;
-          }
-        }
-      }
-    }
-    if (!matchedOrg) {
-      return await revokeOrgAdmission('org_membership_revoked');
-    }
-
-    if (store) {
-      const live = await store.getUser(user.userId);
-      if (!live || live.disabled || live.role !== initialRole || (live.sessionEpoch ?? 1) !== initialEpoch) {
-        return { ok: false, reason: 'user_state_changed' };
-      }
-    }
-    if (store?.upsertUser) {
-      const updated = await store.upsertUser({
-        ...user,
-        admittedVia: 'org',
-        admittedOrg: matchedOrg,
-        orgVerifiedAt: now,
-        mutationKind: 'org_reverify',
-        expectedSessionEpoch: initialEpoch,
-        expectedRole: initialRole,
-      });
-      if (
-        !updated ||
-        updated.mutationAborted ||
-        updated.disabled ||
-        updated.role !== initialRole ||
-        (updated.sessionEpoch ?? 1) !== initialEpoch
-      ) {
-        return { ok: false, reason: 'user_state_changed' };
-      }
-    }
-    return { ok: true, matchedOrg };
+    if (reply.status === 200) return { status: 200, body: await reply.text() };
+    await reply.body?.cancel().catch(() => undefined);
+    return { status: reply.status, body: '' };
   } catch {
-    return await revokeOrgAdmission('github_orgs_fetch_failed');
+    return { status: 0, body: '' };
   }
 }

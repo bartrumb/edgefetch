@@ -42,6 +42,14 @@ func ReadJSONObject(body string, emptyOK bool) (map[string]json.RawMessage, erro
 	return out, nil
 }
 
+// JSONProblem is the code with which the dashboard's API answers an error of ReadJSONObject.
+func JSONProblem(err error) string {
+	if errors.Is(err, errNotJSONObject) {
+		return "bad_json"
+	}
+	return "invalid_json"
+}
+
 // ReadForm reads the text parameters of a form or JSON body. A parameter that is given twice is an error (RFC 6749,
 // section 3.1): a proxy in front of the hub may look at the other one.
 func ReadForm(contentType, body string) (map[string]string, error) {

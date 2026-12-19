@@ -222,6 +222,10 @@ func TestCheckSignIn(t *testing.T) {
 			t.Errorf("%s: %q, want %q", tc.why, got, tc.want)
 		}
 	}
+	owners := []User{{UserID: "gh_5", Role: "owner"}, {UserID: "gh_6", GitHubLogin: "kept", Role: "owner"}, {UserID: "gh_7", AdmittedVia: "org", AdmittedOrg: "Acme", Role: "owner"}}
+	if got := (Settings{GitHubAllowedUsers: "kept @acme"}).CheckSignIn(person, owners, true).Demote; !reflect.DeepEqual(got, []string{"gh_5"}) {
+		t.Errorf("owners who become members: %v", got)
+	}
 	check := Settings{GitHubOwnerID: "5"}.CheckSignIn(person, []User{{UserID: "gh_4", GitHubLogin: "bob"}, {UserID: "gh_5", GitHubLogin: "bob"}}, false)
 	if !reflect.DeepEqual(check.Evict, []string{"gh_4"}) {
 		t.Errorf("the founder takes their login back: %v", check.Evict)

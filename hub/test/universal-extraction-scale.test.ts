@@ -254,6 +254,11 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
       headers: { authorization: `Bearer ${rawAccessTok}` },
     }),
     origin: 'https://hub.example.com',
+    githubAuthEnv: {
+      GITHUB_CLIENT_ID: 'gh_cid',
+      GITHUB_CLIENT_SECRET: 'gh_client_secret_0123456789',
+      GITHUB_ALLOWED_USERS: 'id:4242',
+    },
     store: countingStore,
   });
   assert.equal(authRes.ok, true);
@@ -397,7 +402,7 @@ test('board promotion, company names of several words, SmartRecruiters and map r
     origin: 'https://hub.example.com',
     githubAuthEnv: {
       GITHUB_CLIENT_ID: 'gh_cid',
-      GITHUB_CLIENT_SECRET: 'gh_csec',
+      GITHUB_CLIENT_SECRET: 'gh_client_secret_0123456789',
       GITHUB_OWNER_ID: '1001',
       GITHUB_ALLOWED_USERS: 'id:4242',
     },

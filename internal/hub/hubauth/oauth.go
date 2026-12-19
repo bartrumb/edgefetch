@@ -93,36 +93,12 @@ func (m *Manager) HandleOAuthOrWellKnown(w http.ResponseWriter, r *http.Request,
 
 // HandleProtectedResourceMetadata serves RFC 9728 Protected Resource Metadata.
 func (m *Manager) HandleProtectedResourceMetadata(w http.ResponseWriter, r *http.Request, origin string) {
-	serveDiscoveryJSON(w, r, origin, func(orig string) map[string]any {
-		return map[string]any{
-			"resource":                 orig + "/mcp",
-			"authorization_servers":    []string{orig},
-			"bearer_methods_supported": []string{"header"},
-			"scopes_supported":         SupportedScopes,
-			"resource_name":            m.cfg.ServiceName,
-		}
-	})
+	serveDiscoveryJSON(w, r, origin, func(orig string) map[string]any { return hubrules.ResourceMetadata(orig, m.cfg.ServiceName) })
 }
 
 // HandleAuthServerMetadata serves RFC 8414 Authorization Server Metadata.
 func (m *Manager) HandleAuthServerMetadata(w http.ResponseWriter, r *http.Request, origin string) {
-	serveDiscoveryJSON(w, r, origin, func(orig string) map[string]any {
-		return map[string]any{
-			"issuer":                                         orig,
-			"authorization_endpoint":                         orig + "/oauth/authorize",
-			"token_endpoint":                                 orig + "/oauth/token",
-			"registration_endpoint":                          orig + "/oauth/register",
-			"revocation_endpoint":                            orig + "/oauth/revoke",
-			"response_types_supported":                       []string{"code"},
-			"response_modes_supported":                       []string{"query"},
-			"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
-			"token_endpoint_auth_methods_supported":          []string{"none"},
-			"code_challenge_methods_supported":               []string{"S256"},
-			"authorization_response_iss_parameter_supported": true,
-			"client_id_metadata_document_supported":          true,
-			"scopes_supported":                               SupportedScopes,
-		}
-	})
+	serveDiscoveryJSON(w, r, origin, hubrules.ServerMetadata)
 }
 
 // takeAttempt counts one use of a limited endpoint, or returns after how many seconds it may be used again.

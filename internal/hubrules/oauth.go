@@ -18,6 +18,7 @@ var (
 
 // Lifetimes in milliseconds, and how often something may be tried.
 const (
+	SessionTTLMs      = 8 * 60 * 60_000 // a browser signed in to /admin
 	ConsentTTLMs      = 10 * 60_000
 	CodeTTLMs         = 90_000
 	AccessTokenTTLMs  = 60 * 60_000
@@ -363,4 +364,31 @@ func (s Settings) SignInSecret() (string, error) {
 		err = errNoSigningSecret
 	}
 	return secret, err
+}
+
+// ResourceMetadata is the document that tells clients where to sign in for this hub (RFC 9728).
+func ResourceMetadata(origin, name string) map[string]any {
+	return map[string]any{
+		"resource": Resource(origin), "authorization_servers": []string{origin}, "bearer_methods_supported": []string{"header"},
+		"scopes_supported": SupportedScopes, "resource_name": name,
+	}
+}
+
+// ServerMetadata describes the OAuth server of the hub (RFC 8414).
+func ServerMetadata(origin string) map[string]any {
+	return map[string]any{
+		"issuer":                                         origin,
+		"authorization_endpoint":                         origin + "/oauth/authorize",
+		"token_endpoint":                                 origin + "/oauth/token",
+		"registration_endpoint":                          origin + "/oauth/register",
+		"revocation_endpoint":                            origin + "/oauth/revoke",
+		"response_types_supported":                       []string{"code"},
+		"response_modes_supported":                       []string{"query"},
+		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
+		"token_endpoint_auth_methods_supported":          []string{"none"},
+		"code_challenge_methods_supported":               []string{"S256"},
+		"authorization_response_iss_parameter_supported": true,
+		"client_id_metadata_document_supported":          true,
+		"scopes_supported":                               SupportedScopes,
+	}
 }

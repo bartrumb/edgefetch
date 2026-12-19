@@ -247,3 +247,16 @@ func TestCheckRotation(t *testing.T) {
 		}
 	}
 }
+
+func TestReadLineage(t *testing.T) {
+	rand, sig := strings.Repeat("r", 32), strings.Repeat("s", 22)
+	if got := ReadLineage("efr_grant_12345678.7."+rand+"."+sig, "mcp_1"); got != (Lineage{"grant_12345678.7.mcp_1." + rand, "grant_12345678", 7, sig}) {
+		t.Errorf("%+v", got)
+	}
+	for _, token := range []string{"", "efr_" + rand, "efr_grant_12345678.7." + rand, "efr_grant_12345678.-1." + rand + "." + sig,
+		"efr_grant_12345678.7." + rand + "." + sig + "\n", "efr_grant_x.7." + rand + "." + sig} {
+		if got := ReadLineage(token, "mcp_1"); got != (Lineage{}) {
+			t.Errorf("%q: %+v", token, got)
+		}
+	}
+}

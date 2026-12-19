@@ -14,7 +14,7 @@
  *    the TTL.
  */
 import { bytesToBase64Url, sha256Base64Url } from './bytes';
-import { type AgentAuthResult, readNodeAuth, SITE_ID_PATTERN, toAgentAuthResult } from './auth';
+import { type AgentAuthResult, isSiteId, readNodeAuth, toAgentAuthResult } from './auth';
 import type { SqlStorageLike } from './oauth';
 
 export const NODE_TOKEN_CACHE_TTL_MS = 30_000;
@@ -113,7 +113,7 @@ export function createSqliteNodeTokenStore(sql: SqlStorageLike): NodeTokenStore 
 export function normalizeNodeSiteId(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const s = raw.trim().toLowerCase();
-  return SITE_ID_PATTERN.test(s) ? s : null;
+  return isSiteId(s) ? s : null;
 }
 
 export async function hashNodeToken(token: string): Promise<string> {

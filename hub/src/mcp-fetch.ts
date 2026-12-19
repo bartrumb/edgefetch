@@ -1,6 +1,6 @@
 /** The `fetch_url` and `fetch_batch` tools. Go decides what a node is asked for and how its results read (internal/fetchtool). */
 import type { FetchTarget } from './agent-hub';
-import { SITE_ID_PATTERN } from './auth';
+import { isSiteId } from './auth';
 import {
   hubUnavailable,
   jsonReply,
@@ -66,7 +66,7 @@ export async function fetchPages(call: ToolCall): Promise<ToolReply> {
     return textReply(`Unsupported target '${target}' (allowed: ${deps.allowedTargets.join(', ')})`, true);
   }
   const site = typeof args.site === 'string' ? args.site.trim().toLowerCase() : '';
-  if (site && !SITE_ID_PATTERN.test(site)) return textReply(`Invalid site ID '${site}'`, true);
+  if (site && !isSiteId(site)) return textReply(`Invalid site ID '${site}'`, true);
 
   const plan = callCoreWasm<Plan>('fetch_plan', {
     batch: call.name === 'fetch_batch',

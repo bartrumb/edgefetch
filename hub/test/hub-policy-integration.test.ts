@@ -152,6 +152,10 @@ async function setup() {
   const env = {
     AGENT_HUB: coordinator.asNamespace() as never,
     CALLER_TOKEN: OWNER_SECRET,
+    SESSION_SECRET: OWNER_SECRET,
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
+    GITHUB_ALLOWED_USERS: 'alice,bob',
     VAULT_MASTER_KEY: VAULT_KEY,
     SERPER_API_KEY: 'env-serper-value-111',
     EDGEFETCH_DISABLE_UPDATE_CHECK: '1',

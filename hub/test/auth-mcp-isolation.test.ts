@@ -19,13 +19,10 @@ import { findRelevantAdapters, loadAgentRun, startOrExecuteAgentCall } from '../
 import { UNTRUSTED_REMOTE_PARAM_PREFIX } from './support/agent-runner.ts';
 import { executeCatalogCall, getCatalogRecords, getCatalogStatus, resetCatalogStateForTests } from '../src/catalog.ts';
 import {
-  GITHUB_ORG_REVERIFY_TTL_MS,
+  checkLiveUser,
   type GitHubAuthEnv,
-  isGitHubUserDeAllowlisted,
   mintSessionJwt,
-  parseGitHubAllowlist,
   reconcileUpgradedFounderOwners,
-  reverifyGitHubOrgAdmission,
   sealGitHubUserAccessToken,
 } from '../src/github-auth.ts';
 import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../src/github-sign-in.ts';
@@ -70,7 +67,7 @@ import {
 import { createSqliteMcpVaultStore } from '../src/mcp-vault-store.ts';
 import { handleMcpRequest, isMcpRootRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
-import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, MAX_OAUTH_GRANTS_PER_OPEN_USER, MAX_OAUTH_GRANTS_PER_USER, MAX_OAUTH_TOKENS_GLOBAL, MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_PER_USER, MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, REFRESH_RATE_LIMIT_WINDOW_MS, RESERVED_VETTED_OAUTH_TOKEN_POOL, runWithCallerAuthContext, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, runWithCallerAuthContext, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type HubUserRecord, type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
@@ -81,6 +78,7 @@ import {
   cleanDocument,
   cleanPage,
 } from '../src/markdown-checks.ts';
+import { callCoreWasm } from '../src/wasm-bridge.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import { parseWikipediaArticleUrl } from '../src/wikipedia.ts';
 import {
@@ -90,6 +88,19 @@ import {
 } from '../scripts/propose-manifest.mjs';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import { createMemoryMcpVaultStore, createMemoryOAuthStore } from './support/stores.ts';
+
+/** What one user, and all users together, may keep in the OAuth store. */
+const quota = (mode: string) =>
+  callCoreWasm<{ grants: number; tokens: number; globalTokens: number }>('user_quota', {
+    settings: { SIGNUP_MODE: mode, GITHUB_ALLOWED_USERS: 'id:201' },
+    userId: mode === 'open' ? 'gh_202' : 'gh_201',
+    user: { userId: mode === 'open' ? 'gh_202' : 'gh_201', githubId: mode === 'open' ? '202' : '201', githubLogin: 'someone', role: 'member' },
+  });
+/** The owner may use the whole store. */
+const ALL_TOKENS = callCoreWasm<{ globalTokens: number }>('user_quota', { settings: {}, userId: 'owner' }).globalTokens;
+const MEMBER_QUOTA = quota('allowlist');
+const OPEN_QUOTA = quota('open');
+const ROTATIONS_PER_MINUTE = 6;
 
 /** A node that answers only after `gate`, however many pages it is asked for. Without a gate the test node answers. */
 function withSlowNode(coordinator: LocalAgentHubCoordinator, gate: () => Promise<void> | null) {
@@ -935,7 +946,7 @@ test('founder, sessions, scopes, private cache, crawls, batches, catalogs and ho
     assert.equal(getAuth.status, 200);
     const csrfCookie = extractSetCookies(getAuth.headers)
       .map((c) => c.split(';')[0]!.trim())
-      .find((c) => c.startsWith('ef_oauth_csrf='))!;
+      .find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!;
     const html = await getAuth.text();
     const sealed = /name="sealed"\s+value="([^"]+)"/.exec(html)![1]!;
     const csrf = /name="csrf"\s+value="([^"]+)"/.exec(html)![1]!;
@@ -1636,17 +1647,6 @@ async function sealLegacyV270Ciphertext(params: {
 }
 
 test('a removed organization does not restore a removed user, and GitHub tokens never leak', async () => {
-  // 1. Bare all-digit allowlist entries are rejected; id:<digits> and login:<digits> are strictly separated
-  const parsedAllow = parseGitHubAllowlist('12345, 0099, id:67890, login:54321, user42, @Trusted-Org');
-  assert.equal(parsedAllow.userIds.has('12345'), false, 'Bare digits must not populate userIds');
-  assert.equal(parsedAllow.users.has('12345'), false, 'Bare digits must not populate users');
-  assert.equal(parsedAllow.userIds.has('67890'), true);
-  assert.equal(parsedAllow.users.has('67890'), false);
-  assert.equal(parsedAllow.users.has('54321'), true);
-  assert.equal(parsedAllow.userIds.has('54321'), false);
-  assert.equal(parsedAllow.users.has('user42'), true);
-  assert.equal(parsedAllow.orgs.has('trusted-org'), true);
-
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-r8-h4-'));
   const coordinator = new LocalAgentHubCoordinator(join(tmpDir, 'hub.sqlite'));
   const metaDb = new NodeSqliteD1Database(':memory:', [
@@ -1752,7 +1752,7 @@ test('a removed organization does not restore a removed user, and GitHub tokens 
     );
     const csrfCookie = extractSetCookies(getAuth.headers)
       .map((c) => c.split(';')[0]!.trim())
-      .find((c) => c.startsWith('ef_oauth_csrf='))!;
+      .find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!;
     const html = await getAuth.text();
     const sealed = /name="sealed"\s+value="([^"]+)"/.exec(html)![1]!;
     const csrf = /name="csrf"\s+value="([^"]+)"/.exec(html)![1]!;
@@ -1827,22 +1827,6 @@ test('a removed organization does not restore a removed user, and GitHub tokens 
     });
     assert.equal(aliceRefresh.status, 400, 'Removing alice must immediately block refresh rotation');
 
-    // Legacy user row without `admittedVia` is ALSO revoked when not directly matched even with `@trusted-org` present
-    assert.equal(
-      isGitHubUserDeAllowlisted(
-        {
-          userId: 'gh_777',
-          githubId: '777',
-          githubLogin: 'legacy-removed',
-          role: 'member',
-          createdAt: 1,
-          lastLoginAt: 1,
-        },
-        env as never,
-      ),
-      true,
-    );
-
     // Meanwhile Charlie (admitted via `@trusted-org`, still in `Trusted-Org` on GitHub) CAN rotate his refresh token!
     const orgCallsBeforeGoodRefresh = githubOrgsApiCalls;
     const charlieGoodRefresh = await dispatch('/oauth/token', {
@@ -1887,7 +1871,7 @@ test('a removed organization does not restore a removed user, and GitHub tokens 
     env.GITHUB_ALLOWED_USERS = 'bob';
     assert.equal((await dispatch('/admin/api/state', { headers: { cookie: charlie2.sessionCookie! } })).status, 401);
 
-    // Missing `encryptedGhToken` fails closed in `reverifyGitHubOrgAdmission` + stale (> 5m) re-verification check
+    // Missing `encryptedGhToken` ends the admission once the last check is stale
     const memStore = createMemoryOAuthStore();
     const userWithoutToken = await memStore.upsertUser!({
       userId: 'gh_555',
@@ -1896,17 +1880,17 @@ test('a removed organization does not restore a removed user, and GitHub tokens 
       role: 'member',
       admittedVia: 'org',
       admittedOrg: 'trusted-org',
-      orgVerifiedAt: Date.now() - GITHUB_ORG_REVERIFY_TTL_MS - 1_000,
+      orgVerifiedAt: Date.now() - 10 * 60_000,
       createdAt: 1,
       lastLoginAt: 1,
     });
-    const missingTokCheck = await reverifyGitHubOrgAdmission({
-      user: userWithoutToken,
+    const missingTokCheck = await checkLiveUser({
+      userId: userWithoutToken.userId,
       env: { ...env, GITHUB_ALLOWED_USERS: '@trusted-org' } as never,
-      sessionSecret: TEST_SESSION_SECRET,
       store: memStore,
+      now: Date.now(),
     });
-    assert.equal(missingTokCheck.ok, false);
+    assert.equal(missingTokCheck.status, 'refused');
   } finally {
     coordinator.close();
     metaDb.close();
@@ -2222,7 +2206,7 @@ test('members\' crawls are stored privately, and limits per user answer 429', as
       `/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client_id)}&redirect_uri=${encodeURIComponent('http://127.0.0.1:54321/cb')}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&scope=crawl:read+crawl:fetch&state=s1`,
       { headers: { cookie: aliceCookie } },
     );
-    const csrfCookie = extractSetCookies(authGet.headers).map((c) => c.split(';')[0]!.trim()).find((c) => c.startsWith('ef_oauth_csrf='))!;
+    const csrfCookie = extractSetCookies(authGet.headers).map((c) => c.split(';')[0]!.trim()).find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!;
     const html = await authGet.text();
     const sealed = /name="sealed"\s+value="([^"]+)"/.exec(html)![1]!;
     const csrf = /name="csrf"\s+value="([^"]+)"/.exec(html)![1]!;
@@ -2854,7 +2838,7 @@ test('MCP scraping needs mcp:call, the agent asks before using the vault, and sh
         `/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client_id)}&redirect_uri=${encodeURIComponent('http://127.0.0.1:54321/cb')}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&scope=${encodeURIComponent(scopeStr)}&state=s`,
         { headers: { cookie: aliceCookie } },
       );
-      const csrfC = extractSetCookies(g.headers).map((c) => c.split(';')[0]!.trim()).find((c) => c.startsWith('ef_oauth_csrf='))!;
+      const csrfC = extractSetCookies(g.headers).map((c) => c.split(';')[0]!.trim()).find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!;
       const h = await g.text();
       const sealed = /name="sealed"\s+value="([^"]+)"/.exec(h)![1]!;
       const csrf = /name="csrf"\s+value="([^"]+)"/.exec(h)![1]!;
@@ -3104,34 +3088,37 @@ test('changes to a user during the GitHub check are never undone', async () => {
       });
     }
 
-    // (A) `reverifyGitHubOrgAdmission` success path (`github-auth.ts:592-597` + `oauth.ts` `upsertUser`)
+    // (A) GitHub confirms the organization
     const snapshot = (await store.getUser!(uid))!;
-    const reverifyOk = await reverifyGitHubOrgAdmission({
+    const reverifyOk = await checkLiveUser({
+      userId: snapshot.userId,
       user: snapshot,
-      env: ghEnv,
-      sessionSecret: TEST_SESSION_SECRET,
+      always: true,
       store,
       now: 10_000 + i,
-      fetchFn: async () => {
-        // Concurrent admin mutation happens WHILE `/user/orgs` is in flight!
-        if (mode === 0) {
-          rawDb.prepare('DELETE FROM users WHERE user_id = ?').run(uid);
-        } else if (mode === 1) {
-          await store.upsertUser!({
-            ...snapshot,
-            role: 'member',
-            disabled: true,
-            sessionEpoch: 2,
-          });
-        } else if (mode === 2) {
-          await store.updateUserRole!(uid, 'member', null);
-        } else {
-          rawDb.prepare('UPDATE users SET session_epoch = 5 WHERE user_id = ?').run(uid);
-        }
-        return Response.json([{ login: 'acme-org' }], { status: 200 });
+      env: {
+        ...ghEnv,
+        SAFE_PUBLIC_FETCH: async () => {
+          // Concurrent admin mutation happens WHILE `/user/orgs` is in flight!
+          if (mode === 0) {
+            rawDb.prepare('DELETE FROM users WHERE user_id = ?').run(uid);
+          } else if (mode === 1) {
+            await store.upsertUser!({
+              ...snapshot,
+              role: 'member',
+              disabled: true,
+              sessionEpoch: 2,
+            });
+          } else if (mode === 2) {
+            await store.upsertUser({ ...snapshot, role: 'member', promotedByOwnerId: undefined, mutationKind: 'admin_role' });
+          } else {
+            rawDb.prepare('UPDATE users SET session_epoch = 5 WHERE user_id = ?').run(uid);
+          }
+          return Response.json([{ login: 'acme-org' }], { status: 200 });
+        },
       },
     });
-    assert.equal(reverifyOk.ok, false, `Iteration ${i} (mode=${mode}): stale org re-verify must abort when live row changed`);
+    assert.equal(reverifyOk.status, 'refused', `Iteration ${i} (mode=${mode}): stale org re-verify must abort when live row changed`);
 
     const afterA = await store.getUser!(uid);
     if (mode === 0) {
@@ -3148,7 +3135,7 @@ test('changes to a user during the GitHub check are never undone', async () => {
       assert.equal(afterA?.sessionEpoch, 5, 'Bumped session_epoch must NOT be overwritten by stale snapshot');
     }
 
-    // (B) `reverifyGitHubOrgAdmission` revoke path (`github-auth.ts:517-524`) on `memStore` & `store`
+    // (B) GitHub says that the user left the organization
     const uidRev = `gh_${4000 + i}`;
     const sealedRev = await sealGitHubUserAccessToken({
       secret: TEST_SESSION_SECRET,
@@ -3170,22 +3157,25 @@ test('changes to a user during the GitHub check are never undone', async () => {
       lastLoginAt: 1_000,
     });
     const revSnap = (await store.getUser!(uidRev))!;
-    const revOut = await reverifyGitHubOrgAdmission({
+    const revOut = await checkLiveUser({
+      userId: revSnap.userId,
       user: revSnap,
-      env: ghEnv,
-      sessionSecret: TEST_SESSION_SECRET,
+      always: true,
       store,
       now: 20_000 + i,
-      fetchFn: async () => {
-        if (i % 2 === 0) {
-          rawDb.prepare('DELETE FROM users WHERE user_id = ?').run(uidRev);
-        } else {
-          await store.upsertUser!({ ...revSnap, disabled: true, sessionEpoch: 9 });
-        }
-        return Response.json([], { status: 200 }); // org revoked on GitHub
+      env: {
+        ...ghEnv,
+        SAFE_PUBLIC_FETCH: async () => {
+          if (i % 2 === 0) {
+            rawDb.prepare('DELETE FROM users WHERE user_id = ?').run(uidRev);
+          } else {
+            await store.upsertUser!({ ...revSnap, disabled: true, sessionEpoch: 9 });
+          }
+          return Response.json([], { status: 200 }); // org revoked on GitHub
+        },
       },
     });
-    assert.equal(revOut.ok, false);
+    assert.equal(revOut.status, 'refused');
     const afterRev = await store.getUser!(uidRev);
     if (i % 2 === 0) {
       if (afterRev !== null) resurrections++;
@@ -3252,7 +3242,8 @@ test('changes to a user during the GitHub check are never undone', async () => {
             } else if (raceCase === 'delete') {
               rawDb.prepare('DELETE FROM users WHERE user_id = ?').run(cbUid);
             } else if (raceCase === 'demote') {
-              await store.updateUserRole!(cbUid, 'member', null);
+              const cur = (await store.getUser(cbUid))!;
+              await store.upsertUser({ ...cur, role: 'member', promotedByOwnerId: undefined, mutationKind: 'admin_role' });
             } else if (raceCase === 'epoch-bump') {
               rawDb.prepare('UPDATE users SET session_epoch = 7 WHERE user_id = ?').run(cbUid);
             }
@@ -3498,7 +3489,7 @@ test('an upgraded database restores its founder and removes unapproved owners', 
       { headers: { cookie: bobCookie } },
     );
     const authHtml = await authGet.text();
-    const consentCsrfCookie = extractSetCookies(authGet.headers).find((c) => c.startsWith('ef_oauth_csrf='))!.split(';')[0]!;
+    const consentCsrfCookie = extractSetCookies(authGet.headers).find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!.split(';')[0]!;
     const sealedConsent = /name="sealed"\s+value="([^"]+)"/.exec(authHtml)![1]!;
     const formCsrf = /name="csrf"\s+value="([^"]+)"/.exec(authHtml)![1]!;
     const approveRes = await dispatch('/oauth/authorize', {
@@ -3548,7 +3539,6 @@ test('an upgraded database restores its founder and removes unapproved owners', 
       headers: { authorization: `Bearer ${bobAccess}` },
     });
     assert.equal(capAfterOrgRevoke.status, 401);
-    assert.ok(GITHUB_ORG_REVERIFY_TTL_MS > 0);
   } finally {
     coordinator.close();
     rmSync(tmpDir, { recursive: true, force: true });
@@ -3605,7 +3595,7 @@ test('the OAuth grant cap never evicts others, and member data stays private', a
       });
     }
 
-    // Noisy Member A (`gh_201`) mints 150 grants (> MAX_OAUTH_GRANTS_PER_USER = 64)
+    // Noisy Member A (`gh_201`) mints 150 grants (> MEMBER_QUOTA.grants = 64)
     for (let i = 0; i < 150; i++) {
       await oauthStore.putTokenPair({
         grantId: `alice_flood_${i}`,
@@ -3624,7 +3614,7 @@ test('the OAuth grant cap never evicts others, and member data stays private', a
     }
 
     const aliceGrants = await oauthStore.listGrants(now + 500, 'gh_201');
-    assert.equal(aliceGrants.length, MAX_OAUTH_GRANTS_PER_USER, 'Member A must be capped at MAX_OAUTH_GRANTS_PER_USER');
+    assert.equal(aliceGrants.length, MEMBER_QUOTA.grants, 'Member A must be capped at MEMBER_QUOTA.grants');
 
     // Every single Owner and Member B token MUST still be intact!
     for (const h of ownerHashes) {
@@ -3633,7 +3623,7 @@ test('the OAuth grant cap never evicts others, and member data stays private', a
     for (const h of userBHashes) {
       assert.ok(await oauthStore.getAccessToken(h, now + 500), 'Member B token must NEVER be evicted by Member A');
     }
-    assert.ok(MAX_OAUTH_TOKENS_GLOBAL >= 65_536);
+    assert.ok(ALL_TOKENS >= 65_536);
     assert.equal(new OAuthQuotaExceededError().status, 429);
   }
   rawDb.close();
@@ -6126,7 +6116,7 @@ test('refresh tokens: few rows, replay revokes the grant, and rates are limited'
     let curRefresh = r0;
 
     // 4a. Per-grant rate limit: 6 rotations within 60s succeed; 7th returns 429 `slow_down` with Retry-After and does NOT burn `curRefresh`!
-    for (let i = 0; i < MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW; i++) {
+    for (let i = 0; i < ROTATIONS_PER_MINUTE; i++) {
       const rotRes = await callOAuth('/oauth/token', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -6150,8 +6140,8 @@ test('refresh tokens: few rows, replay revokes the grant, and rates are limited'
 
     // 4b. Rotate 520 more times (advancing clock past rate-limit window every 6 rotations) and assert O(1) <= 3 rows in SQLite!
     for (let i = 0; i < 520; i++) {
-      if (i % MAX_REFRESH_ROTATIONS_PER_GRANT_WINDOW === 0) {
-        clockMs += REFRESH_RATE_LIMIT_WINDOW_MS + 1_000;
+      if (i % ROTATIONS_PER_MINUTE === 0) {
+        clockMs += 60_000 + 1_000;
       }
       const rotRes = await callOAuth('/oauth/token', {
         method: 'POST',
@@ -6243,7 +6233,7 @@ test('refresh tokens: few rows, replay revokes the grant, and rates are limited'
 
     // 4d. Tampered lineage signature does NOT revoke Alice's live grant
     const tamperedR0 = r0.slice(0, -4) + 'XXXX';
-    clockMs += REFRESH_RATE_LIMIT_WINDOW_MS + 1_000;
+    clockMs += 60_000 + 1_000;
     const tamperedRes = await callOAuth('/oauth/token', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -6289,9 +6279,9 @@ test('refresh tokens: few rows, replay revokes the grant, and rates are limited'
       'Replay of R_{n-1} must revoke the entire grant',
     );
 
-    // 4g. Per-user cap on refresh rotation: if Bob already exceeds MAX_OAUTH_GRANTS_PER_USER active grants in storage,
+    // 4g. Per-user cap on refresh rotation: if Bob already exceeds MEMBER_QUOTA.grants active grants in storage,
     //     refresh rotation rejects with `user_quota_exceeded` (429) without growing Bob's rows, and Founder can still mint grants!
-    for (let g = 0; g <= MAX_OAUTH_GRANTS_PER_USER; g++) {
+    for (let g = 0; g <= MEMBER_QUOTA.grants; g++) {
       db.prepare(
         `INSERT INTO oauth_tokens
          (token_hash, grant_id, kind, client_id, client_name, scopes_json, resource, user_id, user_role, used_at, rotation_counter, created_at, expires_at)
@@ -6310,7 +6300,7 @@ test('refresh tokens: few rows, replay revokes the grant, and rates are limited'
         clockMs + 86400_000,
       );
     }
-    assert.ok(MAX_OAUTH_TOKENS_PER_USER < 1000, 'Per-user token cap must remain strictly well below global 65,536 cap');
+    assert.ok(MEMBER_QUOTA.tokens < 1000, 'Per-user token cap must remain strictly well below global 65,536 cap');
     const bobOverCapRot = await store.rotateRefreshToken({
       refreshHash: 'bob_ref_0',
       clientId,
@@ -8462,7 +8452,7 @@ test('scraping through MCP needs an explicit read-only mark', async () => {
       `/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client_id)}&redirect_uri=${encodeURIComponent('http://127.0.0.1:54329/cb')}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&scope=${encodeURIComponent('crawl:read crawl:fetch mcp:call')}&state=s`,
       { headers: { cookie: aliceCookie } },
     );
-    const csrfCookie = extractSetCookies(authGet.headers).map((c) => c.split(';')[0]!.trim()).find((c) => c.startsWith('ef_oauth_csrf='))!;
+    const csrfCookie = extractSetCookies(authGet.headers).map((c) => c.split(';')[0]!.trim()).find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!;
     const html = await authGet.text();
     const sealed = /name="sealed"\s+value="([^"]+)"/.exec(html)![1]!;
     const csrf = /name="csrf"\s+value="([^"]+)"/.exec(html)![1]!;
@@ -8761,9 +8751,8 @@ test('jobs count toward the user\'s limit of 16 reads at once', async () => {
 });
 
 test('open sign-ups cannot use up the owner\'s OAuth grants', async () => {
-  assert.ok(MAX_OAUTH_GRANTS_PER_OPEN_USER <= 5);
-  assert.ok(RESERVED_VETTED_OAUTH_TOKEN_POOL >= Math.floor(MAX_OAUTH_TOKENS_GLOBAL * 0.2));
-  assert.equal(MAX_OAUTH_TOKENS_OPEN_GLOBAL, MAX_OAUTH_TOKENS_GLOBAL - RESERVED_VETTED_OAUTH_TOKEN_POOL);
+  assert.ok(OPEN_QUOTA.grants <= 5);
+  assert.ok(ALL_TOKENS - OPEN_QUOTA.globalTokens >= Math.floor(ALL_TOKENS * 0.2));
 
   const db = new DatabaseSync(':memory:');
   const sqlStore = createSqliteOAuthStore(wrapNodeSqlite(db));
@@ -8794,7 +8783,7 @@ test('open sign-ups cannot use up the owner\'s OAuth grants', async () => {
         lastLoginAt: now,
       });
 
-      // 1. Per-account cap: open user minting 12 grants retains at most `MAX_OAUTH_GRANTS_PER_OPEN_USER` (4) active grants!
+      // 1. Per-account cap: open user minting 12 grants retains at most `OPEN_QUOTA.grants` (4) active grants!
       for (let i = 0; i < 12; i++) {
         await store.putTokenPair({
           grantId: `open_g_${i}`,
@@ -8814,12 +8803,12 @@ test('open sign-ups cannot use up the owner\'s OAuth grants', async () => {
       const openGrants = await store.listGrants(now + 100, 'gh_open_1');
       assert.equal(
         openGrants.length,
-        MAX_OAUTH_GRANTS_PER_OPEN_USER,
-        `${label}: open-admission user must be capped at ${MAX_OAUTH_GRANTS_PER_OPEN_USER} active grants`,
+        OPEN_QUOTA.grants,
+        `${label}: open-admission user must be capped at ${OPEN_QUOTA.grants} active grants`,
       );
     }
 
-    // 2. Reserved pool protection: when open accounts reach `MAX_OAUTH_TOKENS_OPEN_GLOBAL`,
+    // 2. Reserved pool protection: when open accounts reach `OPEN_QUOTA.globalTokens`,
     //    new open accounts are rejected (429 OAuthQuotaExceededError) WITHOUT evicting allowlist/owner tokens,
     //    while both `allowlist` AND `owner` accounts continue minting freely in the 20% reserved pool!
     const dbFull = new DatabaseSync(':memory:');
@@ -8875,20 +8864,20 @@ test('open sign-ups cannot use up the owner\'s OAuth grants', async () => {
         refreshExpiresAt: now + 86_400_000,
       });
 
-      // Bulk-insert active open-user token pairs up to `MAX_OAUTH_TOKENS_OPEN_GLOBAL - 1`
+      // Bulk-insert active open-user token pairs up to `OPEN_QUOTA.globalTokens - 1`
       dbFull.exec('BEGIN');
       const insTok = dbFull.prepare(
         `INSERT INTO oauth_tokens
          (token_hash, grant_id, kind, client_id, client_name, scopes_json, resource, user_id, user_role, used_at, rotation_counter, created_at, expires_at)
          VALUES (?, ?, 'access', 'cli_1', 'Open', '["crawl:read"]', 'https://hub.example.com/mcp', ?, 'member', NULL, 0, ?, ?)`,
       );
-      const rowsToFill = MAX_OAUTH_TOKENS_OPEN_GLOBAL - 4;
+      const rowsToFill = OPEN_QUOTA.globalTokens - 4;
       for (let r = 0; r < rowsToFill; r++) {
         insTok.run(`bulk_open_tok_${r}`, `bulk_open_grant_${r}`, `gh_open_u_${r >> 2}`, now, now + 3_600_000);
       }
       dbFull.exec('COMMIT');
 
-      // Open user attempting to cross `MAX_OAUTH_TOKENS_OPEN_GLOBAL` MUST throw `OAuthQuotaExceededError`!
+      // Open user attempting to cross `OPEN_QUOTA.globalTokens` MUST throw `OAuthQuotaExceededError`!
       assert.throws(
         () =>
           fullStore.putTokenPair({

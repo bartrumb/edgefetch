@@ -1,16 +1,14 @@
 /** MCP server shares (any user, own servers) and access-policy rules (owner only). */
 import {
-  buildAccessPolicyAuditEvent,
+  accessPolicyEvent,
   deleteAccessPolicyRule,
   deleteMcpServerShare,
-  listAccessPolicyRules,
-  listMcpServerShares,
   putAccessPolicyRule,
   putMcpServerShare,
 } from '../access-policy';
 import { MCP_TOOL_SCHEMAS } from '../mcp-tools';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
+import { adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
 
 /** /v1 routes offered in the access-policy resource picker (UI hint only; any valid /v1 path is accepted). */
 const ADMIN_POLICY_ROUTE_HINTS = [
@@ -44,7 +42,7 @@ export async function handleShareList(c: AdminSessionContext): Promise<Response 
 
   if (path === '/admin/api/mcp/shares' && request.method === 'GET') {
     if (!deps.accessPolicyStore) return adminJson({ ok: false, error: 'access_policy_unavailable' }, 501);
-    const all = await listMcpServerShares(deps.accessPolicyStore);
+    const all = await deps.accessPolicyStore.listMcpServerShares();
     const own = all.filter((s) => s.ownerUserId === userId);
     const servers = deps.vaultStore
       ? (await deps.vaultStore.listServers(userId)).map((r) => ({ slug: r.slug, name: r.name, enabled: r.enabled }))
@@ -65,23 +63,13 @@ export async function handleShareMutation(c: AdminSessionContext): Promise<Respo
     const isDelete = request.method === 'DELETE';
     return withAdminAuditSpan(isDelete ? 'share_delete' : 'share_set', async (span) => {
       span.setAttribute('admin.user_id', session.userId);
-      if (!deps.accessPolicyStore) {
-        span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
-        span.setStatus(false, 'unsupported');
-        return adminJson({ ok: false, error: 'access_policy_unavailable' }, 501);
-      }
+      if (!deps.accessPolicyStore) return refuseAdmin(span, { status: 501, error: 'access_policy_unavailable' });
       const body = await readAdminJsonObject(request);
-      if (!body.ok) {
-        span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
-        span.setStatus(false, body.error);
-        return adminJson({ ok: false, error: body.error }, body.status);
-      }
+      if (!body.ok) return refuseAdmin(span, body);
       const requestedOwner = typeof body.value.ownerUserId === 'string' ? body.value.ownerUserId.trim() : '';
       // Members may only share/unshare their OWN servers; hub owners may manage any user's shares.
       if (session.role !== 'owner' && requestedOwner && requestedOwner !== userId) {
-        span.setAttributes({ 'admin.outcome': 'forbidden_role', 'http.response.status_code': 403 });
-        span.setStatus(false, 'forbidden_role');
-        return adminJson({ ok: false, error: 'forbidden_role', message: 'Members can only share their own MCP servers.' }, 403);
+        return refuseAdmin(span, { status: 403, error: 'forbidden_role', message: 'Members can only share their own MCP servers.' });
       }
       const ownerUserId = session.role === 'owner' && requestedOwner ? requestedOwner : userId;
       const slug = typeof body.value.slug === 'string' ? body.value.slug : '';
@@ -95,14 +83,10 @@ export async function handleShareMutation(c: AdminSessionContext): Promise<Respo
             slug,
             subject,
           });
-      if (!out.ok) {
-        span.setAttributes({ 'admin.outcome': out.error, 'http.response.status_code': out.status });
-        span.setStatus(false, out.error);
-        return adminJson(out, out.status);
-      }
+      if (!out.ok) return refuseAdmin(span, out);
       span.setAttributes({ 'admin.outcome': 'ok', 'admin.share_owner': ownerUserId, 'http.response.status_code': 200 });
       await deps.recordAdminEvent?.(
-        buildAccessPolicyAuditEvent({
+        accessPolicyEvent({
           action: isDelete ? 'share_delete' : 'share_set',
           actorUserId: session.userId,
           subject,
@@ -123,7 +107,7 @@ export async function handlePolicyList(c: AdminSessionContext): Promise<Response
   if (path === '/admin/api/policies' && request.method === 'GET') {
     if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
     if (!deps.accessPolicyStore) return adminJson({ ok: false, error: 'access_policy_unavailable' }, 501);
-    const rules = await listAccessPolicyRules(deps.accessPolicyStore);
+    const rules = await deps.accessPolicyStore.listAccessPolicyRules();
     return adminJson(
       {
         ok: true,
@@ -147,42 +131,26 @@ export async function handlePolicyMutation(c: AdminSessionContext): Promise<Resp
     const isDelete = request.method === 'DELETE';
     return withAdminAuditSpan(isDelete ? 'policy_delete' : 'policy_set', async (span) => {
       span.setAttribute('admin.user_id', session.userId);
-      if (!deps.accessPolicyStore) {
-        span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
-        span.setStatus(false, 'unsupported');
-        return adminJson({ ok: false, error: 'access_policy_unavailable' }, 501);
-      }
+      if (!deps.accessPolicyStore) return refuseAdmin(span, { status: 501, error: 'access_policy_unavailable' });
       const body = await readAdminJsonObject(request);
-      if (!body.ok) {
-        span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
-        span.setStatus(false, body.error);
-        return adminJson({ ok: false, error: body.error }, body.status);
-      }
+      if (!body.ok) return refuseAdmin(span, body);
       const subject = typeof body.value.subject === 'string' ? body.value.subject : '';
       const resource = typeof body.value.resource === 'string' ? body.value.resource : '';
       const effect = typeof body.value.effect === 'string' ? body.value.effect : '';
       if (isDelete) {
         const out = await deleteAccessPolicyRule({ store: deps.accessPolicyStore, subject, resource });
-        if (!out.ok) {
-          span.setAttributes({ 'admin.outcome': out.error, 'http.response.status_code': out.status });
-          span.setStatus(false, out.error);
-          return adminJson(out, out.status);
-        }
+        if (!out.ok) return refuseAdmin(span, out);
         span.setAttributes({ 'admin.outcome': 'ok', 'http.response.status_code': 200 });
         await deps.recordAdminEvent?.(
-          buildAccessPolicyAuditEvent({ action: 'rule_delete', actorUserId: session.userId, subject: out.subject, resource: out.resource }),
+          accessPolicyEvent({ action: 'rule_delete', actorUserId: session.userId, subject: out.subject, resource: out.resource }),
         );
         return adminJson(out, 200);
       }
       const out = await putAccessPolicyRule({ store: deps.accessPolicyStore, subject, resource, effect, actorUserId: session.userId });
-      if (!out.ok) {
-        span.setAttributes({ 'admin.outcome': out.error, 'http.response.status_code': out.status });
-        span.setStatus(false, out.error);
-        return adminJson(out, out.status);
-      }
+      if (!out.ok) return refuseAdmin(span, out);
       span.setAttributes({ 'admin.outcome': 'ok', 'http.response.status_code': 200 });
       await deps.recordAdminEvent?.(
-        buildAccessPolicyAuditEvent({
+        accessPolicyEvent({
           action: 'rule_set',
           actorUserId: session.userId,
           subject: out.rule.subject,

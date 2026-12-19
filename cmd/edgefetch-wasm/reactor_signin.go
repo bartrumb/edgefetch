@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 )
@@ -30,11 +31,16 @@ func handleSignInRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"decision": hubrules.AuthorizeNode(token, site, secrets, in.Issued),
 		}, true, nil
 
+	case "is_site_id":
+		return answer(payload, func(text string) any { return map[string]any{"ok": hubrules.ValidSiteID(text)} })
+
 	case "token_hint":
 		return changeText(payload, hubrules.TokenHint)
 
-	case "caller_token": // the token of a caller, and which of the secrets it is (-1 for none)
+	case "caller_token": // the token of a caller, which of the secrets it is (-1 for none), and what a caller key needs here
 		var in struct {
+			Method        string   `json:"method"`
+			Path          string   `json:"path"`
 			Authorization string   `json:"authorization"`
 			APIKey        string   `json:"apiKey"`
 			Secrets       []string `json:"secrets"`
@@ -43,7 +49,16 @@ func handleSignInRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		token := hubrules.PresentedToken(in.Authorization, in.APIKey)
-		return map[string]any{"token": token, "match": matchingSecret(token, in.Secrets)}, true, nil
+		return map[string]any{
+			"token": token, "match": matchingSecret(token, in.Secrets), "route": hubrules.RouteLabel(in.Method, in.Path),
+			"keyPrefix": hubrules.CallerKeyPrefix(token), "keyScope": hubrules.CallerKeyScope(in.Path),
+		}, true, nil
+
+	case "usable_secret": // is one of them long enough to let somebody in
+		return answer(payload, func(secrets []string) any {
+			usable := slices.ContainsFunc(secrets, func(s string) bool { return hubrules.MatchesSecret(s, s) })
+			return map[string]any{"usable": usable}
+		})
 
 	case "match_secret":
 		var in struct {

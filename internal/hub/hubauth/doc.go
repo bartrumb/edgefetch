@@ -40,7 +40,7 @@ const (
 	CookieGHStateDev      = "ef_gh_oauth"
 	CookieGHStateSecure   = "__Host-ef_gh_oauth"
 
-	adminSessionTTL = 8 * time.Hour
+	adminSessionTTL = hubrules.SessionTTLMs * time.Millisecond
 	attemptWindow   = hubrules.AttemptWindowMs * time.Millisecond
 	// maxAttemptBuckets bounds the memory that many addresses can take.
 	maxAttemptBuckets = 512
@@ -461,7 +461,7 @@ func readJSONFields(w http.ResponseWriter, r *http.Request, maxBytes int64, empt
 		fields, err = hubrules.ReadJSONObject(string(buf), emptyOK)
 	}
 	if err != nil {
-		return nil, http.StatusBadRequest, "invalid_json"
+		return nil, http.StatusBadRequest, hubrules.JSONProblem(err)
 	}
 	return fields, http.StatusOK, ""
 }

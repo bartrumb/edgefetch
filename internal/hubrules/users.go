@@ -231,11 +231,23 @@ type SignInCheck struct {
 	AskOrgs bool `json:"askOrgs,omitempty"`
 	// Evict are the users who hold the login of the owner. Their access ends.
 	Evict []string `json:"evict,omitempty"`
+	// Demote are stored owners whom nothing in the settings allows now. They become members.
+	Demote []string `json:"demote,omitempty"`
 }
 
 // CheckSignIn decides whether the person may sign in. users are all users of the hub. orgsAsked is set on the second
 // call, after the organizations were read and none was allowed. The role of an owner alone is no reason to let one in.
 func (s Settings) CheckSignIn(p GitHubProfile, users []User, orgsAsked bool) SignInCheck {
+	check := s.admit(p, users, orgsAsked)
+	for _, u := range users {
+		if u.UserID != TokenOwner && u.Role == "owner" && !u.Disabled && s.AdmittedVia(u) == "" && !(u.AdmittedVia == "org" && s.Allowlist().Orgs[strings.ToLower(u.AdmittedOrg)]) {
+			check.Demote = append(check.Demote, u.UserID)
+		}
+	}
+	return check
+}
+
+func (s Settings) admit(p GitHubProfile, users []User, orgsAsked bool) SignInCheck {
 	login, person := strings.ToLower(p.Login), User{UserID: p.UserID, GitHubID: p.ID, GitHubLogin: p.Login}
 	var holder *User
 	var evict []string

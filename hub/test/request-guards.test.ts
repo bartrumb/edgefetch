@@ -76,6 +76,8 @@ test('binary bodies, bad JSON, job-board redirects and read errors', async (t) =
     ARTIFACTS: bucket,
     CALLER_TOKEN: ownerTok,
     AGENT_TOKEN: 'tier5-agent-secret-0123456789abcdef',
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
     GITHUB_ALLOWED_USERS: 'bob-tier5',
     SAFE_PUBLIC_FETCH: safeFetch,
     TEST_BROWSER: (async () => ({ status: 400, body: { ok: false, error: 'invalid_url' } })) as TestBrowser,
@@ -254,6 +256,8 @@ test('prompt injection in large pages and app shells, private headers, empty bod
     ARTIFACTS: bucket,
     CALLER_TOKEN: ownerTok,
     AGENT_TOKEN: 'r2-agent-secret-0123456789abcdef01',
+    GITHUB_CLIENT_ID: 'github-client-id',
+    GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
     GITHUB_ALLOWED_USERS: 'bob-r2,limited-r2',
     SERPER_API_KEY: 'serper-test-key',
     SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {

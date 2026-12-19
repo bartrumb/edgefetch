@@ -1,7 +1,8 @@
 /** Caller API keys. Owner only: the reads check the role themselves, the mutations sit behind the owner gate. */
-import { generateCallerKey, MAX_CALLER_KEYS, normalizeCallerKeyName, normalizeCallerKeyScopes } from '../caller-keys';
+import { type CallerKeyScope, generateCallerKey } from '../caller-keys';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
+import { type AdminRefusal, adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
 
 export async function handleCallerKeyList(c: AdminSessionContext): Promise<Response | null> {
   const { path, request, session, deps } = c;
@@ -28,24 +29,15 @@ export async function handleCallerKeyEvents(c: AdminSessionContext): Promise<Res
 }
 
 export async function handleCallerKeyMutation(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
+  const { op, request, session, deps } = c;
 
-  const callerKeyPathMatch = /^\/admin\/api\/caller-keys(?:\/([A-Za-z0-9]{1,32}))?$/.exec(path);
-  const callerKeyOp =
-    callerKeyPathMatch && request.method === 'POST' && !callerKeyPathMatch[1]
-      ? ('caller_key_create' as const)
-      : callerKeyPathMatch && request.method === 'DELETE' && callerKeyPathMatch[1]
-        ? ('caller_key_revoke' as const)
-        : callerKeyPathMatch && request.method === 'PATCH' && callerKeyPathMatch[1]
-          ? ('caller_key_rename' as const)
-          : null;
-  if (callerKeyPathMatch && callerKeyOp) {
-    return withAdminAuditSpan(callerKeyOp, async (span) => {
+  if (op.name.startsWith('caller_key_')) {
+    return withAdminAuditSpan(op.name, async (span) => {
       span.setAttribute('admin.user_id', session.userId);
       const store = deps.oauthStore;
       const now = Date.now();
-      const id = callerKeyPathMatch[1] ?? '';
-      if (callerKeyOp === 'caller_key_revoke') {
+      const { id } = op;
+      if (op.name === 'caller_key_revoke') {
         const existing = (await store.listCallerKeys()).find((k) => k.id === id);
         const revoked = await store.revokeCallerKey(id, now, session.userId);
         span.setAttributes({ 'admin.outcome': revoked ? 'ok' : 'not_found', 'http.response.status_code': revoked ? 200 : 404 });
@@ -60,18 +52,17 @@ export async function handleCallerKeyMutation(c: AdminSessionContext): Promise<R
         return adminJson({ ok: true, id }, 200);
       }
       const body = await readAdminJsonObject(request, 4_096);
-      if (!body.ok) {
-        span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
-        span.setStatus(false, body.error);
-        return adminJson({ ok: false, error: body.error }, body.status);
-      }
-      const name = normalizeCallerKeyName(body.value.name);
-      if (!name) {
-        span.setAttributes({ 'admin.outcome': 'invalid_name', 'http.response.status_code': 400 });
-        return adminJson({ ok: false, error: 'invalid_name', message: 'Give the key a name (who or what will use it).' }, 400);
-      }
-      if (callerKeyOp === 'caller_key_rename') {
-        const existing = (await store.listCallerKeys()).find((k) => k.id === id);
+      if (!body.ok) return refuseAdmin(span, body);
+      const rename = op.name === 'caller_key_rename';
+      const keys = await store.listCallerKeys();
+      const { key, refusal } = callCoreWasm<{ key: { name: string; scopes: CallerKeyScope[] }; refusal: AdminRefusal | null }>(
+        'read_caller_key',
+        { fields: body.value, rename, live: keys.filter((k) => k.revokedAt === null).length },
+      );
+      if (refusal) return refuseAdmin(span, refusal);
+      const { name, scopes } = key;
+      if (rename) {
+        const existing = keys.find((k) => k.id === id);
         const renamed = existing ? await store.renameCallerKey(id, name, now, session.userId) : false;
         span.setAttributes({ 'admin.outcome': renamed ? 'ok' : 'not_found', 'http.response.status_code': renamed ? 200 : 404 });
         if (!renamed || !existing) return adminJson({ ok: false, error: 'caller_key_not_found' }, 404);
@@ -83,19 +74,6 @@ export async function handleCallerKeyMutation(c: AdminSessionContext): Promise<R
           details: { id, prefix: existing.prefix, from: existing.name, to: name, actor: session.userId },
         });
         return adminJson({ ok: true, id, name }, 200);
-      }
-      const scopes = normalizeCallerKeyScopes(body.value.scopes);
-      if (!scopes) {
-        span.setAttributes({ 'admin.outcome': 'invalid_scopes', 'http.response.status_code': 400 });
-        return adminJson(
-          { ok: false, error: 'invalid_scopes', message: 'Pick at least one scope: fetch, mcp or admin-read.' },
-          400,
-        );
-      }
-      const live = (await store.listCallerKeys()).filter((k) => k.revokedAt === null).length;
-      if (live >= MAX_CALLER_KEYS) {
-        span.setAttributes({ 'admin.outcome': 'too_many_keys', 'http.response.status_code': 409 });
-        return adminJson({ ok: false, error: 'too_many_keys', message: `Revoke an unused key first (limit ${MAX_CALLER_KEYS}).` }, 409);
       }
       const gen = await generateCallerKey();
       await store.createCallerKey({

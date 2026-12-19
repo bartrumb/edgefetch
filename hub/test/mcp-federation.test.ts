@@ -1298,7 +1298,7 @@ test('two GitHub users cannot see or use each other\'s MCP servers', async () =>
     assert.equal(authPage.status, 200);
     const csrfCookie = extractCookies(authPage.headers)
       .map((c) => c.split(';')[0]!.trim())
-      .find((c) => c.startsWith('ef_oauth_csrf='))!;
+      .find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!;
     assert.ok(csrfCookie);
     const html = await authPage.text();
     const sealedMatch = /name="sealed"\s+value="([^"]+)"/.exec(html);

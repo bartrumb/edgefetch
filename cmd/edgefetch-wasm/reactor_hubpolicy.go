@@ -106,6 +106,9 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "share": share}, true, nil
 
+	case "access_policy_event": // a change, worded for the activity log
+		return answer(payload, func(change mcpfed.AccessChange) any { return change.Event() })
+
 	case "access_policy_normalize_route":
 		var p struct {
 			Path string `json:"path"`

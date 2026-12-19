@@ -161,21 +161,24 @@ func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.A
 	}
 	var rec *agentloop.AgentRunRecord
 	var refusal *agentloop.AgentRefusal
+	host := agentloop.ResearchHost{
+		LLMConfig: run.plan.LLM, LLMTransport: transport, OnPersist: store, OnEvent: run.onEvent,
+		Call: func(ctx context.Context, c agentloop.ResearchCall) agentloop.ResearchReply {
+			return h.agentCall(ctx, c, run.hdr, run.p)
+		},
+		IsCancelled: h.agentCancelled(ctx, run.id, owner),
+	}
 	if run.plan.Question != nil {
-		rec, refusal = h.answerArtifactQuestion(ctx, run, transport, store)
+		rec, refusal = agentloop.RunQuestion(ctx, agentloop.QuestionInput{
+			ArtifactQAInput: *run.plan.Question, AgentID: run.id, UserID: owner, Private: run.plan.Private, HasArtifacts: true,
+		}, host)
 	} else {
 		in := *run.plan.Research
 		in.AgentID, in.HasSearchCollection, in.HasArtifacts = run.id, true, true
 		if run.plan.ThreadID != "" {
 			in.PriorThread, _ = h.agentRun(ctx, run.plan.ThreadID, owner)
 		}
-		rec, refusal = agentloop.RunResearch(ctx, in, agentloop.ResearchHost{
-			LLMConfig: run.plan.LLM, LLMTransport: transport, OnPersist: store, OnEvent: run.onEvent,
-			Call: func(ctx context.Context, c agentloop.ResearchCall) agentloop.ResearchReply {
-				return h.agentCall(ctx, c, run.hdr, run.p)
-			},
-			IsCancelled: h.agentCancelled(ctx, run.id, owner),
-		})
+		rec, refusal = agentloop.RunResearch(ctx, in, host)
 	}
 	if refusal != nil {
 		return nil, refusal
@@ -196,6 +199,7 @@ func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, 
 	}
 	artifact := ArtifactSliceRequest{
 		ArtifactID: strField(c.Payload["artifactId"]), OwnerID: ownerID, CallerIsOwner: p.IsTrueOwner(), Format: strField(c.Payload["format"]),
+		Visibility: strField(c.Payload["visibility"]),
 	}
 	if !p.IsTrueOwner() && ownerID != "owner" {
 		artifact.Visibility = "private"
@@ -244,7 +248,10 @@ func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, 
 		artifact.Offset, artifact.Limit = intField(c.Payload["offset"], 0, 0, 1<<30), intField(c.Payload["limit"], 65_536, 1, 262_144)
 		page, status, code := h.readArtifact(ctx, artifact)
 		if status != http.StatusOK || page == nil {
-			return reply(map[string]any{"ok": false, "error": firstNonEmpty(code, "artifact_not_found")}, "", max(status, http.StatusBadRequest))
+			if status < http.StatusBadRequest {
+				status = http.StatusNotFound
+			}
+			return reply(map[string]any{"ok": false, "error": firstNonEmpty(code, "artifact_not_found")}, "", status)
 		}
 		return reply(page, "", http.StatusOK)
 	default:

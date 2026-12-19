@@ -73,6 +73,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- **A question about a stored artifact runs the same way on both hubs.** `/v1/agent` with `artifactId` and a research run now share one driver in Go. The `agent.started` event of a question carries the same fields everywhere (status, artifact ID, effort, limits), its tool calls appear in the request trace, and a question that breaks off keeps the progress it had.
 - On the Cloudflare hub, polling an agent run from another Worker instance shows when the run has ended. Before, the first "processing" answer could be repeated until the run expired.
 - Cancelling an agent run holds when the run goes on in another Worker instance. Before, that instance could store it as running again.
 - Cancelling a batch scrape that has already ended keeps its result.

@@ -50,7 +50,7 @@ export interface AgentRunRecord {
   expiresAt: number;
   trace: AgentTraceSpan[];
   threadMemory?: string;
-  /** Set only on artifact questions (`agent-artifact.ts`). */
+  /** Set only on artifact questions (`agentloop.Question`). */
   artifactId?: string;
   artifactChars?: number;
   outputTokens?: number;

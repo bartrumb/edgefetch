@@ -116,7 +116,8 @@ type ResearchNotice struct {
 	Data  map[string]any `json:"data"`
 }
 
-// ResearchAction tells the host what to do next: exactly one of LLM, Calls, Synthesis and Done is set. Close lists
+// ResearchAction tells the host what to do next: exactly one of LLM, Calls, Synthesis, Done and
+// Refusal is set. Close lists
 // browser sessions to close, whatever the replies say; Notices are to be passed on first.
 type ResearchAction struct {
 	LLM   *ResearchTurn  `json:"llm,omitempty"`
@@ -126,6 +127,12 @@ type ResearchAction struct {
 	Done      bool             `json:"done,omitempty"`
 	Close     []ResearchCall   `json:"close,omitempty"`
 	Notices   []ResearchNotice `json:"notices,omitempty"`
+	// InOrder asks for one call after the other.
+	InOrder bool `json:"inOrder,omitempty"`
+	// Check says that the run has not begun: its calls find out whether it may, and nothing is stored or told before.
+	// Refusal says that it may not.
+	Check   bool          `json:"check,omitempty"`
+	Refusal *AgentRefusal `json:"refusal,omitempty"`
 }
 
 // ResearchEvent reports the outcome of the last action: LLM for a turn, Replies (same order) for calls. Cancelled and

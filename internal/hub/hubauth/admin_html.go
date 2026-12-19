@@ -179,11 +179,6 @@ func writeHTML(w http.ResponseWriter, isHTTPS bool, status int, body string) {
 	_, _ = w.Write([]byte(body))
 }
 
-// ValidateFederatedMcpServerURL validates a 3rd-party HTTPS MCP server URL via internal/mcpfed.
-func ValidateFederatedMcpServerURL(rawURL, selfHost string) mcpfed.SafeHTTPSURLResult {
-	return mcpfed.IsSafePublicHTTPSURL(rawURL, selfHost)
-}
-
 // SealVaultPayload encrypts a VaultSecretPayload with v2. AES-256-GCM row-bound AAD.
 func SealVaultPayload(params mcpfed.SealVaultParams) mcpfed.SealVaultResult {
 	return mcpfed.SealVaultCredentials(params)

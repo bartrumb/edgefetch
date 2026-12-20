@@ -9032,4 +9032,78 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
   replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] });
   const rAfterChal = await engine.dispatchFetch(JSON.stringify({ requests: [{ id: 'c-after', url: 'https://chal.example/ok' }] }), {});
   assert.equal(rAfterChal.ok, true, '429 bot challenge with >64 headers must not cool down node as plain 429 rate-limit');
+
+  // 8. Fractional (1.0005) and huge (1e20, 1e308) maxSeconds must not break Go int64 deadlineAt unmarshaling
+  replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] });
+  for (const ms of [1.0005, 1e20, 1e308]) {
+    const rMs = await engine.dispatchFetch(
+      JSON.stringify({ maxSeconds: ms, requests: [{ id: 'r-ms', url: 'https://example.com/ms' }] }),
+      {},
+    );
+    assert.equal(rMs.ok, true, `maxSeconds=${ms} must succeed, got ${!rMs.ok ? `${rMs.status} ${rMs.error}: ${rMs.message}` : 'ok'}`);
+  }
+
+  // 9. Artifact blobSha256 with forged suffix past byte 128 must fail closed and be stripped (not truncated & accepted)
+  const validSha = 'a'.repeat(64);
+  const forgedSha = `${validSha}${' '.repeat(64)}forged-suffix`;
+  const wsArt = makeFakeSocket(['site:s-art'], (raw) => {
+    const msg = JSON.parse(raw) as { jobId?: string; jobNonce?: string };
+    if (msg.jobId && msg.jobNonce) {
+      queueMicrotask(() => {
+        const auth = engine.authorizeArtifactUpload({
+          jobId: msg.jobId!,
+          jobNonce: msg.jobNonce!,
+          siteId: 's-art',
+          requestId: 'r-art',
+          retention: 'stored',
+          storedBytes: 100,
+          contentBytes: 100,
+          blobSha256: validSha,
+        });
+        assert.equal(auth.ok, true);
+        engine.completeJob(
+          msg.jobId!,
+          msg.jobNonce!,
+          's-art',
+          JSON.stringify({ results: [{ status: 200, outcome: 'ok', artifact: { blobSha256: forgedSha } }] }),
+        );
+      });
+    }
+  });
+  sockets.push(wsArt);
+  engine.registerAgent(wsArt, 's-art', { arch: 'amd64', version: '2.9.4', capabilities: ['artifacts-v1'] });
+  const rArt = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r-art', url: 'https://art.example/p' }] }),
+    {},
+    {
+      preferredSite: 's-art',
+      artifactPolicy: { mode: 'r2', retention: 'stored', maxContentBytes: 10_000, minBytes: 1 },
+    },
+  );
+  assert.equal(rArt.ok, true);
+  if (rArt.ok) {
+    const item = (JSON.parse(rArt.bodyText) as { results: Array<Record<string, unknown>> }).results[0]!;
+    assert.equal(item.artifact, undefined, 'forged >128B blobSha256 must be stripped, never truncated and accepted');
+  }
+
+  // 10. 429 multi-cookie set-cookie >2 KiB with _abck past byte 2500 + 80 x 15 KiB padding headers must stay classified as challenge
+  const bigCookieHeaders: Record<string, string> = {};
+  for (let i = 0; i < 80; i++) bigCookieHeaders[`x-pad-${i}`] = 'p'.repeat(15_000);
+  bigCookieHeaders['set-cookie'] = `session=${'s'.repeat(2_600)}; Path=/, _abck=123; Path=/`;
+  replyPayload = JSON.stringify({
+    results: [{ status: 429, outcome: 'rate_limited', headers: bigCookieHeaders, body: '<p>edgesuite.net denied</p>' }],
+  });
+  const rCookieChal = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r-ck', url: 'https://cookiechal.example/p' }], maxSeconds: 10 }),
+    {},
+    { preferredSite: 's1' },
+  );
+  assert.equal(rCookieChal.ok, true);
+  replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] });
+  const rAfterCookieChal = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r-ck2', url: 'https://cookiechal.example/ok' }] }),
+    {},
+    { preferredSite: 's1' },
+  );
+  assert.equal(rAfterCookieChal.ok, true, '429 challenge with >2 KiB set-cookie must not cool down node as plain 429');
 });

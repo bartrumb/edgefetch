@@ -27,6 +27,8 @@ func handleFleetRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return h, true, err
 	case "node_call_assign":
 		return answerWith(payload, nodecall.Assign)
+	case "node_reply_shape":
+		return nodecall.ShapeOfReply(), true, nil
 	}
 	return nil, false, nil
 }

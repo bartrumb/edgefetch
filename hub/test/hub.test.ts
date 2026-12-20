@@ -8991,4 +8991,16 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
     assert.equal(rCooldown.status, 429);
     assert.equal(rCooldown.error, 'all_agents_rate_limited');
   }
+
+  // 5. Hostile node reply (<20 MiB) with 300 x 15 KiB headers must stay under 4 MiB WASM budget and not throw
+  const bloatedHeaders: Record<string, string> = {};
+  for (let i = 0; i < 300; i++) bloatedHeaders[`x-pad-${i}`] = 'h'.repeat(15_000);
+  replyPayload = JSON.stringify({
+    results: [{ status: 200, outcome: 'ok', headers: bloatedHeaders }],
+  });
+  const rBloated = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r-hdr', url: 'https://example.com/hdr' }] }),
+    {},
+  );
+  assert.equal(rBloated.ok, true, `hostile 4.5 MiB headers reply must not trip WASM input budget: ${!rBloated.ok ? `${rBloated.status} ${rBloated.error}: ${rBloated.message}` : 'ok'}`);
 });

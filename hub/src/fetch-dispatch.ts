@@ -112,6 +112,12 @@ export async function dispatchFetch(
 }
 
 function readCall(raw: string): FetchCall {
+  if (
+    raw.length > MAX_CALL_UTF8_BYTES ||
+    (raw.length * 3 > MAX_CALL_UTF8_BYTES && new TextEncoder().encode(raw).byteLength > MAX_CALL_UTF8_BYTES)
+  ) {
+    throw new PermanentJobError(413, 'call_too_large', `call body exceeds ${MAX_CALL_UTF8_BYTES} UTF-8 bytes`);
+  }
   const { call, refusal } = callCoreWasmRaw<{ call: CallFacts; refusal: { status: number; code: string; message: string } | null }>(
     'node_call_read',
     {},
@@ -451,32 +457,56 @@ function artifactPolicyFor(node: AgentAttachment, policy: ArtifactDispatchPolicy
 
 /** The fields of a result that Go looks at. */
 const JUDGED_FIELDS = [
-  'status', 'outcome', 'problem', 'retryAfter', 'retryAfterMs', 'timing', 'waf', 'headers', 'finalUrl', 'actionResults', 'actions', 'interact', 'artifact', 'artifactSet',
+  'status', 'outcome', 'problem', 'retryAfter', 'retryAfterMs', 'timing', 'waf', 'headers', 'finalUrl', 'beforeUrl', 'afterUrl', 'actionResults', 'actions', 'interact', 'artifact', 'artifactSet',
 ];
 const MAX_JUDGED_TEXT = 16_384;
-const MAX_JUDGED_BODY = 256 * 1_024;
+/** Matches Go `internal/classify/waf_page.go` HTML scan ceiling. */
+const MAX_JUDGED_BODY = 98_304;
+const MAX_JUDGED_BATCH_BODY = 2_000_000;
+
+const utf8Encoder = new TextEncoder();
+
+function sliceUtf8(s: string, maxBytes: number): string {
+  if (s.length * 3 <= maxBytes) return s;
+  const { read } = utf8Encoder.encodeInto(s, new Uint8Array(maxBytes));
+  return s.slice(0, read ?? 0);
+}
 
 /** The results without their pages. Only a 429 keeps the start of its body, which may be a bot challenge. */
 function judgedPart(results: Json[]): string {
+  const perBodyCap = Math.min(MAX_JUDGED_BODY, Math.floor(MAX_JUDGED_BATCH_BODY / Math.max(1, results.length)));
   const parts = results.map((result) => {
-    const part = Object.fromEntries(JUDGED_FIELDS.filter((f) => result?.[f] !== undefined).map((f) => [f, result[f]]));
-    if (result?.status !== 429) return part;
-    return { ...part, bodyEncoding: result.bodyEncoding, bodyStart: String(result.body ?? '').slice(0, MAX_JUDGED_BODY) };
+    const obj = result && typeof result === 'object' && !Array.isArray(result) ? result : {};
+    const part = Object.fromEntries(JUDGED_FIELDS.filter((f) => obj[f] !== undefined).map((f) => [f, obj[f]]));
+    if (obj.status !== 429) return part;
+    return { ...part, bodyEncoding: obj.bodyEncoding, bodyStart: sliceUtf8(String(obj.body ?? ''), perBodyCap) };
   });
-  return JSON.stringify(parts, (key, value: unknown) =>
-    typeof value === 'string' && value.length > MAX_JUDGED_TEXT && key !== 'bodyStart' ? '' : value,
-  );
+  return JSON.stringify(parts, (key, value: unknown) => {
+    if (typeof value !== 'string' || key === 'bodyStart') return value;
+    if (value.length * 3 <= MAX_JUDGED_TEXT || utf8Encoder.encode(value).byteLength <= MAX_JUDGED_TEXT) return value;
+    return key === 'problem' ? sliceUtf8(value, MAX_JUDGED_TEXT) : '';
+  });
 }
 
 /** A node's result with the changes Go asks for. */
 function corrected(result: Json, changes: Judged['changes']): Json {
+  const target: Json = result && typeof result === 'object' && !Array.isArray(result) ? result : {};
   for (const { path, value } of changes) {
     const field = path.at(-1)!;
-    const holder = path.slice(0, -1).reduce<Json>((at, key) => at[key] as Json, result);
+    let holder: Json | undefined = target;
+    for (const key of path.slice(0, -1)) {
+      const next = holder?.[key];
+      if (!next || typeof next !== 'object') {
+        holder = undefined;
+        break;
+      }
+      holder = next as Json;
+    }
+    if (!holder) continue;
     if (value === undefined) delete holder[field];
     else holder[field] = value;
   }
-  return result;
+  return target;
 }
 
 function summarize(results: Json[]) {

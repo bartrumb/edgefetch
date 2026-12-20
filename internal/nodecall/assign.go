@@ -69,7 +69,7 @@ func Assign(round Round) Assignment {
 			continue
 		}
 		chosen := nodeOf[request.Host]
-		if request.Host == "" || !slices.ContainsFunc(able, func(n fleet.Node) bool { return n.SiteID == chosen }) {
+		if request.Host == "" || chosen == "" || !slices.ContainsFunc(able, func(n fleet.Node) bool { return n.SiteID == chosen }) {
 			pinned := round.Pins[request.Host]
 			if round.OnlySite != "" {
 				pinned = ""

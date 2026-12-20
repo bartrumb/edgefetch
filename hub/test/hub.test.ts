@@ -9138,4 +9138,53 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
   const memCd = createMemoryCooldownStore();
   memCd.setCooldown('Example.COM', 'SiteA', 50_000);
   assert.equal(memCd.coolingFor('example.com', 10_000).includes('sitea'), true);
+
+  // 14. Hostile structured arrays/objects (<20 MiB) in finalUrl, actions, and waf must project narrowly under 4 MiB WASM budget
+  replyPayload = JSON.stringify({
+    results: [
+      {
+        status: 200,
+        outcome: 'ok',
+        finalUrl: Array.from({ length: 300_000 }, () => 'z'.repeat(16)),
+        actions: Array.from({ length: 250_000 }, () => ({ x: '0123456789' })),
+      },
+    ],
+  });
+  const rHostileStruct = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r-hs', url: 'https://example.com/hs' }] }),
+    {},
+  );
+  assert.equal(rHostileStruct.ok, true, `hostile structured finalUrl/actions must succeed: ${!rHostileStruct.ok ? `${rHostileStruct.status} ${rHostileStruct.error}: ${rHostileStruct.message}` : 'ok'}`);
+  if (rHostileStruct.ok) {
+    const item = (JSON.parse(rHostileStruct.bodyText) as { results: Array<Record<string, unknown>> }).results[0]!;
+    assert.equal(item.finalUrl, undefined, 'non-string array finalUrl must be stripped');
+    assert.equal(item.actions, undefined, 'hostile >256 actions array must be stripped');
+  }
+
+  // 15. 45-item 429 batch crossing 4 MiB chunk boundary must preserve full 96 KiB bodyStart on boundary item #42 (no premature 8 KiB shrink)
+  const boundaryReqs = Array.from({ length: 45 }, (_, i) => ({
+    id: `bc${i}`,
+    url: i === 41 ? 'https://boundary-chal.example/hit' : `https://boundary-plain.example/p${i}`,
+  }));
+  const plain96k = 'p'.repeat(96_000);
+  const chalAt50k = `${'p'.repeat(50_000)}<iframe src="/_Incapsula_Resource?x=1"></iframe>${'p'.repeat(40_000)}`;
+  replyPayload = JSON.stringify({
+    results: boundaryReqs.map((_, i) => ({
+      status: 429,
+      outcome: 'rate_limited',
+      retryAfter: '60',
+      body: i === 41 ? chalAt50k : plain96k,
+    })),
+  });
+  const rBoundary = await engine.dispatchFetch(
+    JSON.stringify({ requests: boundaryReqs, maxSeconds: 10 }),
+    {},
+  );
+  assert.equal(rBoundary.ok, true, `45-item 429 batch must chunk cleanly: ${!rBoundary.ok ? `${rBoundary.status} ${rBoundary.error}` : 'ok'}`);
+  replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] });
+  const rAfterBoundaryChal = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'bc-after', url: 'https://boundary-chal.example/ok' }] }),
+    {},
+  );
+  assert.equal(rAfterBoundaryChal.ok, true, 'boundary 429 challenge at byte 50k must keep full 96 KiB bodyStart and not cool down host as plain 429');
 });

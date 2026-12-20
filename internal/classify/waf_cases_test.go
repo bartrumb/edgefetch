@@ -87,7 +87,11 @@ func TestClassifyWAFCases(t *testing.T) {
 		{"unclosed styles after an end tag", 406, nil, "</style>" + strings.Repeat("<style>", 2_000), "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// Best-of-5 timing keeps the linear-time hostile-page budget at 5ms (matching the former TS perf guard).
+			// Best-of-5 timing keeps the linear-time hostile-page budget at 5ms (20x under -race + covermode=atomic, matching internal/mcpfed).
+			budget := 5 * time.Millisecond
+			if raceDetectorEnabled {
+				budget = 100 * time.Millisecond
+			}
 			var got *WAFMatch
 			best := time.Hour
 			for range 5 {
@@ -96,9 +100,12 @@ func TestClassifyWAFCases(t *testing.T) {
 				if took := time.Since(began); took < best {
 					best = took
 				}
+				if best <= budget {
+					break
+				}
 			}
-			if best > 5*time.Millisecond {
-				t.Errorf("best of 5 took %v (> 5ms): a page must not be able to make the check slow", best)
+			if best > budget {
+				t.Errorf("best of 5 took %v (> %v): a page must not be able to make the check slow", best, budget)
 			}
 			if got == nil {
 				got = &WAFMatch{}

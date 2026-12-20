@@ -724,8 +724,6 @@ test('the compatibility routes and crawl status send private headers', async (t)
     assert.equal(searchRow?.title, pc.expectedTitle, `${pc.name} SEARCH.chunks.title`);
     assert.equal(metaRow?.title, searchRow?.title, `${pc.name} META vs SEARCH title parity`);
   }
-
-  // 5. A title is cut at 300 characters, never inside a character or an entity
 });
 
 test('agent streams, job changes, batch scrapes, MCP replies and catalogs stay private', async () => {

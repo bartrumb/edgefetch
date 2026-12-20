@@ -1400,11 +1400,13 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 	}
 
 	pinned := ""
-	if aff, ok := s.affinities[host]; ok && preferredSite == "" {
-		if now.Before(aff.expiresAt) {
-			pinned = aff.siteID
-		} else {
-			delete(s.affinities, host)
+	if host != "" && preferredSite == "" {
+		if aff, ok := s.affinities[host]; ok {
+			if now.Before(aff.expiresAt) {
+				pinned = aff.siteID
+			} else {
+				delete(s.affinities, host)
+			}
 		}
 	}
 	choice, ok := fleet.Choose(job, nodes, pinned)

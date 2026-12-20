@@ -33,7 +33,7 @@ type Request struct {
 	ID      string `json:"id,omitempty"`
 	EmptyID bool   `json:"emptyId,omitempty"`
 	URL     string `json:"url"`
-	Host string `json:"host,omitempty"`
+	Host    string `json:"host,omitempty"`
 	// NeedsBrowser is set when only a browser can do it, and MayRender also when a browser may turn out to be needed.
 	NeedsBrowser bool `json:"needsBrowser,omitempty"`
 	MayRender    bool `json:"mayRender,omitempty"`

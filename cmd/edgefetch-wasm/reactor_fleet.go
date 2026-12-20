@@ -20,7 +20,11 @@ func handleFleetRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return map[string]any{"start": fleet.Admit(line.Running, line.Waiting, fleet.ClampMaxJobs(line.MaxJobs))}
 		})
 	case "node_hello":
-		return answerWith(payload, fleet.Hello.Clean)
+		if len(payload) == 0 {
+			return fleet.Hello{}.Clean(), true, nil
+		}
+		h, err := fleet.ParseHello(payload)
+		return h, true, err
 	case "node_call_assign":
 		return answerWith(payload, nodecall.Assign)
 	}

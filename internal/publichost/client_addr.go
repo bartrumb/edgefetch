@@ -29,20 +29,14 @@ func ClientAddr(raw string) (netip.Addr, bool) {
 	return addr.Unmap(), true
 }
 
-// RateLimitKey returns what a caller's attempts are counted under. An IPv6 customer gets a whole /64, so that is what counts.
+// RateLimitKey returns a valid IP address (with non-loopback, non-unspecified IPv6 addresses masked to /64) for Go hub
+// rate limiting and caller IP tracking.
 func RateLimitKey(addr netip.Addr) string {
 	addr = addr.Unmap()
-	if addr.Is6() && addr.IsLoopback() {
-		return "127.0.0.1"
-	}
-	if addr.Is6() {
-		b := addr.As16()
-		return fmt.Sprintf("%04x:%04x:%04x:%04x::/64",
-			uint16(b[0])<<8|uint16(b[1]),
-			uint16(b[2])<<8|uint16(b[3]),
-			uint16(b[4])<<8|uint16(b[5]),
-			uint16(b[6])<<8|uint16(b[7]),
-		)
+	if addr.Is6() && !addr.IsLoopback() && !addr.IsUnspecified() {
+		if network, err := addr.Prefix(64); err == nil {
+			return network.Masked().Addr().String()
+		}
 	}
 	return addr.String()
 }
@@ -52,7 +46,7 @@ var reIPv4WithPort = sync.OnceValue(func() *regexp.Regexp {
 })
 
 // ClientRateLimitKey reads an untrusted client address header (which may be empty, a comma-separated proxy list,
-// bracketed, carry a port or zone, or be malformed) and returns the bucket key for login and registration lockouts.
+// bracketed, carry a port or zone, or be malformed) and returns the bucket key for Worker login and registration lockouts.
 func ClientRateLimitKey(raw string) string {
 	first, _, _ := strings.Cut(raw, ",")
 	clean := strings.ToLower(strings.TrimSpace(first))
@@ -60,7 +54,19 @@ func ClientRateLimitKey(raw string) string {
 		return "local"
 	}
 	if addr, ok := ClientAddr(clean); ok {
-		return RateLimitKey(addr)
+		if addr.Is6() && addr.IsLoopback() {
+			return "127.0.0.1"
+		}
+		if addr.Is6() {
+			b := addr.As16()
+			return fmt.Sprintf("%04x:%04x:%04x:%04x::/64",
+				uint16(b[0])<<8|uint16(b[1]),
+				uint16(b[2])<<8|uint16(b[3]),
+				uint16(b[4])<<8|uint16(b[5]),
+				uint16(b[6])<<8|uint16(b[7]),
+			)
+		}
+		return addr.String()
 	}
 	if strings.HasPrefix(clean, "[") {
 		if end := strings.IndexByte(clean, ']'); end > 0 {

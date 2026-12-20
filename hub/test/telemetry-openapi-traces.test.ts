@@ -63,6 +63,7 @@ import collectorWorker, {
   RATE_LIMIT_CAPACITY,
   resetCollectorRateLimiters,
 } from '../../telemetry/src/index.ts';
+import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import { createMemoryCooldownStore, createTestHubEngine } from './support/stores.ts';
 
@@ -310,6 +311,14 @@ test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpa
     await pubTracer.flush({ env: {}, nativeSpanSink: () => {} });
   }
   assert.equal(mayExport('public_unauth'), true, 'nativeSpanSink without OTLP endpoint must not drain OTLP budget');
+
+  // Empty span/result slices must not invoke Go WASM.
+  const emptyTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+  countWasmCallsForTests(true);
+  assert.deepEqual(emptyTracer.getRecordedSpans(), []);
+  assert.deepEqual(fetchSpans({ traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'site-1', endTimeMs: Date.now(), replyText: '{"results":[]}' }), []);
+  const emptyCalls = countWasmCallsForTests(false);
+  assert.equal(emptyCalls.size, 0, `expected 0 WASM calls for empty slices, got ${JSON.stringify(Object.fromEntries(emptyCalls))}`);
 });
 
 test('the collector limits addresses, checks its schema and keeps repeated errors', async () => {

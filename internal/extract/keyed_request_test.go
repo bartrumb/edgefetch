@@ -21,6 +21,14 @@ func TestRulesForKeyedRequest(t *testing.T) {
 	if r = RulesForKeyedRequest("https://nominatim.openstreetmap.org/search", "", 0, 0); r.PauseMs != 1000 || !r.OneAtATime {
 		t.Errorf("%+v", r)
 	}
+	const wantMusicBrainzUA = "EdgeFetch (bot@edgefetch.dev; musicbrainz-client)"
+	if ua := ResolveEffectiveUserAgent("musicbrainz", "musicbrainz.org", ""); ua != wantMusicBrainzUA {
+		t.Errorf("musicbrainz UA = %q, want %q", ua, wantMusicBrainzUA)
+	}
+	mb := RulesForKeyedRequest("https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json", "", 0, 0)
+	if mb.UserAgent != wantMusicBrainzUA || !mb.OneAtATime || mb.PauseMs < 1100 {
+		t.Errorf("musicbrainz rules = %+v, want UA=%q OneAtATime=true PauseMs>=1100", mb, wantMusicBrainzUA)
+	}
 }
 
 // testdata/adapter_policies.json holds the rules for the sites of several hundred adapters.

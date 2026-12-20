@@ -116,6 +116,7 @@ func TestCheckUser(t *testing.T) {
 		{"closed hub", allow("bob @acme", "closed"), &member, 0, false, "refused", "", false},
 		{"closed hub, organization", allow("bob @acme", "closed"), &org, 0, false, "refused", "", true},
 		{"removed from the list", allow("alice", ""), &member, 0, false, "refused", "", false},
+		{"removed from the list even with org allowed", allow("alice @acme", ""), &member, 0, false, "refused", "", false},
 		{"open hub closed later", allow("", ""), change(member, func(u *User) { u.AdmittedVia = "open" }), 0, false, "refused", "", false},
 		{"GitHub switched off", Settings{GitHubAllowedUsers: "bob"}, &member, 0, false, "refused", "", false},
 		{"founder on a closed hub", allow("", "closed"), &User{UserID: "gh_1", GitHubID: "1", Role: "member"}, 0, false, "ok", "owner", false},

@@ -75,10 +75,12 @@ export function resetOtlpExportLimitersForTests(): void {
   budgets.public_unauth.refill();
 }
 
-interface PreparedSpans {
+export interface PreparedSpans {
   /** Without secrets. */
   spans: OtlpSpanInput[];
   audience: ExportPriority | 'unauth_rejected';
+  /** Whether Go errorreport rules consider any span reportable. */
+  mayReport?: boolean;
   /** Empty when no collector is set up. */
   url: string;
   headers?: Record<string, string>;
@@ -95,20 +97,46 @@ export function prepareSpans(env: OtelEnvConfig, spans: OtlpSpanInput[]): Prepar
   });
 }
 
-/** The requests in a node's reply, as spans. */
+/** The requests in a node's reply, as spans. `isExpectedMiss` knows failures that are answers, such as the 422 of a guessed Workday site. */
 export function fetchSpans(params: {
   traceId: string;
   parentSpanId: string;
   via: string;
   endTimeMs: number;
   replyText: string;
+  isExpectedMiss?: (reply: { status: number; contentType: string; body: string }) => boolean;
 }): OtlpSpanInput[] {
-  const { traceId, parentSpanId, via, endTimeMs, replyText } = params;
+  const { traceId, parentSpanId, via, endTimeMs, replyText, isExpectedMiss } = params;
   try {
-    const { results = [] } = JSON.parse(replyText) as { results?: Array<Record<string, unknown> | null> };
+    const parsed = JSON.parse(replyText) as { results?: unknown };
+    const rawResults = Array.isArray(parsed?.results) ? parsed.results : [];
+    const objects = rawResults.filter(
+      (item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item),
+    );
+    const safeEndMs = Number.isFinite(endTimeMs) && endTimeMs > 0 ? endTimeMs : Date.now();
     // The pages themselves stay here: a trace has no use for them, and they can be large.
-    const reports = results.slice(0, MAX_FETCH_SPANS).map((result) => ({ ...result, body: undefined }));
-    const { spans } = callCoreWasm<{ spans: OtlpSpanInput[] }>('fetch_spans', { results: reports, via, endTimeMs });
+    const reports = objects.slice(0, MAX_FETCH_SPANS).map((result) => {
+      const { body, bodyEncoding, ...report } = result;
+      const status = typeof report.status === 'number' && Number.isFinite(report.status) ? report.status : 0;
+      const contentType = typeof report.contentType === 'string' ? report.contentType : '';
+      const outcome = typeof report.outcome === 'string' ? report.outcome : '';
+      let expectedMiss = false;
+      if (isExpectedMiss && outcome !== 'ok') {
+        try {
+          expectedMiss = Boolean(
+            isExpectedMiss({
+              status,
+              contentType,
+              body: bodyEncoding === 'base64' ? '' : typeof body === 'string' ? body : '',
+            }),
+          );
+        } catch {
+          expectedMiss = false;
+        }
+      }
+      return { ...report, expectedMiss };
+    });
+    const { spans } = callCoreWasm<{ spans: OtlpSpanInput[] }>('fetch_spans', { results: reports, via, endTimeMs: safeEndMs });
     return spans.map((span) => ({ ...span, traceId, parentSpanId, spanId: randomHex(8) }));
   } catch {
     return [];

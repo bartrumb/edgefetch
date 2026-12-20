@@ -109,7 +109,10 @@ func trimV(version string) string {
 
 // atLeast compares two versions of the form 1.2.3. A pre-release comes before its release.
 func atLeast(version, wanted string) bool {
-	core, pre, _ := strings.Cut(version, "-")
+	core, pre, hasDash := strings.Cut(version, "-")
+	if hasDash && pre == "" {
+		return false
+	}
 	have, ok := numbers(core)
 	if !ok {
 		return false
@@ -125,6 +128,9 @@ func numbers(version string) ([]int, bool) {
 	parts := strings.Split(version, ".")
 	out := make([]int, len(parts))
 	for i, part := range parts {
+		if part == "" || part[0] < '0' || part[0] > '9' {
+			return nil, false
+		}
 		n, err := strconv.Atoi(part)
 		if err != nil || n < 0 {
 			return nil, false

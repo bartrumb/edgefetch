@@ -209,7 +209,7 @@ func IsSourceTimeout(id, problem string) bool {
 // address must be public, and only what the node uploaded during this job may be named.
 func (reply Reply) corrections(request Request, result map[string]any) []Change {
 	changes := []Change{{Path: []any{"url"}, Value: quote(request.URL)}}
-	if request.ID != "" {
+	if request.ID != "" || request.EmptyID {
 		changes = append(changes, Change{Path: []any{"id"}, Value: quote(request.ID)})
 	}
 	addresses := func(from map[string]any, path ...any) {
@@ -248,8 +248,11 @@ func (reply Reply) corrections(request Request, result map[string]any) []Change 
 	if ref, present := result["artifact"]; present {
 		artifact, _ := ref.(map[string]any)
 		blob, _ := artifact["blobSha256"].(string)
-		if !containsFold(reply.Blobs, strings.TrimSpace(blob)) {
+		trimmed := strings.TrimSpace(blob)
+		if !containsFold(reply.Blobs, trimmed) {
 			changes = append(changes, Change{Path: []any{"artifact"}})
+		} else if trimmed != blob {
+			changes = append(changes, Change{Path: []any{"artifact", "blobSha256"}, Value: quote(trimmed)})
 		}
 	}
 	if ref, present := result["artifactSet"]; present {

@@ -33,9 +33,23 @@ type Hello struct {
 // Sandbox is "on", "off" or "unknown". Nodes also send true, false and other words for them.
 type Sandbox string
 
-// UnmarshalJSON accepts a word or a boolean.
+// UnmarshalJSON accepts a word or a boolean. Numbers and other JSON types are ignored.
 func (s *Sandbox) UnmarshalJSON(data []byte) error {
-	*s = Sandbox(strings.Trim(string(data), `"`))
+	var word string
+	if json.Unmarshal(data, &word) == nil {
+		*s = Sandbox(word)
+		return nil
+	}
+	var flag bool
+	if json.Unmarshal(data, &flag) == nil {
+		if flag {
+			*s = "true"
+		} else {
+			*s = "false"
+		}
+		return nil
+	}
+	*s = ""
 	return nil
 }
 

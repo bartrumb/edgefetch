@@ -8988,15 +8988,33 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
     assert.equal(rCooldown.error, 'all_agents_rate_limited');
   }
 
-  // 5. Hostile node reply (<20 MiB) with 300 x 15 KiB headers must stay under 4 MiB WASM budget and not throw
+  // 5. Hostile node reply (<20 MiB) with 300 x 15 KiB headers or 5 MB non-string finalUrl must stay under 4 MiB WASM budget
   const bloatedHeaders: Record<string, string> = {};
   for (let i = 0; i < 300; i++) bloatedHeaders[`x-pad-${i}`] = 'h'.repeat(15_000);
   replyPayload = JSON.stringify({
-    results: [{ status: 200, outcome: 'ok', headers: bloatedHeaders }],
+    results: [{ status: 200, outcome: 'ok', headers: bloatedHeaders, finalUrl: { pad: 'z'.repeat(5_000_000) } }],
   });
   const rBloated = await engine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'r-hdr', url: 'https://example.com/hdr' }] }),
     {},
   );
-  assert.equal(rBloated.ok, true, `hostile 4.5 MiB headers reply must not trip WASM input budget: ${!rBloated.ok ? `${rBloated.status} ${rBloated.error}: ${rBloated.message}` : 'ok'}`);
+  assert.equal(rBloated.ok, true, `hostile 4.5 MiB headers + 5 MB non-string finalUrl reply must not trip WASM input budget: ${!rBloated.ok ? `${rBloated.status} ${rBloated.error}: ${rBloated.message}` : 'ok'}`);
+  if (rBloated.ok) {
+    const item = (JSON.parse(rBloated.bodyText) as { results: Array<Record<string, unknown>> }).results[0]!;
+    assert.equal(item.finalUrl, undefined, 'non-string finalUrl must be stripped');
+  }
+
+  // 6. updateAgentHello via WASM node_hello must tolerate mistyped fields, comma-separated capabilities, and mixed-type arrays
+  const upd1 = engine.updateAgentHello(ws, { version: 2, arch: 'arm64', maxJobs: '3', capabilities: 'browser-v1,artifacts-v1' } as never);
+  assert.ok(upd1);
+  assert.equal(upd1.arch, 'arm64');
+  assert.equal(upd1.maxJobs, 3);
+  assert.deepEqual(upd1.capabilities, ['browser-v1', 'artifacts-v1']);
+  const upd2 = engine.updateAgentHello(ws, { version: '2.9.4', capabilities: ['browser-v1', 123, 'artifacts-v1'] } as never);
+  assert.ok(upd2);
+  assert.equal(upd2.version, '2.9.4');
+  assert.deepEqual(upd2.capabilities, ['browser-v1', 'artifacts-v1']);
+  const upd3 = engine.updateAgentHello(ws, { trackerListVersion: 20261201 } as never);
+  assert.ok(upd3);
+  assert.equal(upd3.version, '2.9.4');
 });

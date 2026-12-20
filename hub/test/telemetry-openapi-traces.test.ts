@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { declaredRoutes, readRouteSources } from './helpers/route-sources';
+import { declaredRoutes, discoverRawV1Routes, readRouteSources } from './helpers/route-sources';
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
 import { type HubSocketLike } from '../src/agent-hub.ts';
@@ -916,12 +916,17 @@ function extractCanonicalRoutesFromSource(sources: {
 
   // 2. Every `/v1/*` route, with the access that its declaration asks for.
   const kinds: Record<string, ExtractedSourceRoute['securityKind']> = { read: 'oauth_read', connector: 'oauth_read', fetch: 'oauth_fetch' };
-  for (const { path, methods, queryParams } of declaredRoutes(sources.indexSrc)) {
+  for (const { path, methods, queryParams, hasMcpCallGuard } of declaredRoutes(sources.indexSrc)) {
     for (const [method, access] of Object.entries(methods)) {
-      const kind = path === '/v1/mcp/query' ? 'oauth_mcp_query' : (kinds[access] ?? 'public');
+      const kind = path === '/v1/mcp/query' ? (hasMcpCallGuard ? 'oauth_mcp_query' : 'oauth_read') : (kinds[access] ?? 'public');
       upsert(path, method, kind, method === 'get' ? queryParams : []);
       const route = routes.get(path) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> };
       route.methodSecurity = { ...route.methodSecurity, [method]: kind };
+    }
+  }
+  for (const rawPath of discoverRawV1Routes(sources.indexSrc)) {
+    if (!routes.has(rawPath)) {
+      upsert(rawPath, 'get', 'public');
     }
   }
 
@@ -1374,9 +1379,24 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
         validateJsonValueAgainstSchema({ ok: 'yes' }, { $ref: '#/components/schemas/HealthResponse' }, allSchemas, 'GET /health');
       },
     },
+    {
+      name: '11. Missing mcp:call scope check in handleMcpQuery',
+      run: () => {
+        const weaker = indexSrc.replace("!scopes.includes('mcp:call')", 'false');
+        if (weaker === indexSrc) return;
+        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: weaker, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+      },
+    },
+    {
+      name: '12. Unregistered raw url.pathname === /v1/shadow branch outside callerRoute',
+      run: () => {
+        const shadow = `${indexSrc}\nif (url.pathname === '/v1/shadow') return null;\n`;
+        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: shadow, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+      },
+    },
   ];
 
-  assert.equal(mutations.length, 10);
+  assert.equal(mutations.length, 12);
   for (const m of mutations) {
     assert.throws(
       () => m.run(),

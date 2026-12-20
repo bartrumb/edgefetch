@@ -19,7 +19,7 @@ import type { Env } from './env';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { IngestWorkflow } from './ingest';
 import { CrawlWorkflow } from './crawl-job';
-import { annotateCallerAuthFailure, runWithCallerAuthContext } from './oauth';
+import { annotateCallerAuthFailure, mcpAuthFailureResponse, runWithCallerAuthContext } from './oauth';
 import { injectTraceHeaders } from './otel';
 import { AccessPolicyDeniedSignal } from './routes/access';
 import { handleAdmin, handleOAuth } from './routes/admin';
@@ -105,7 +105,17 @@ async function routeRequest(base: HubContext): Promise<Response> {
     const res = await handle(c);
     if (res) return res;
   }
-  const { request, env } = base;
+  const { request, env, url } = base;
+  if (url.pathname.startsWith('/v1/')) {
+    const auth = await c.authorizeMcpRequest({
+      request,
+      origin: url.origin,
+      ownerSecret: env.CALLER_TOKEN,
+      store: c.oauthStore,
+    });
+    if (!auth.ok) return mcpAuthFailureResponse(auth);
+    return Response.json({ error: 'not_found' }, { status: 404, headers: { 'cache-control': 'no-store' } });
+  }
   if (!isCallerAuthorized(request, env.CALLER_TOKEN, env.CALLER_TOKEN_PREVIOUS)) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   }

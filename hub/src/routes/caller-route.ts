@@ -36,6 +36,8 @@ interface CallerRoute {
   limit?: UserLimit;
   /** For routes that a browser page of any origin may call. */
   cors?: Record<string, string>;
+  /** Match `:id` across slashes and match any optional suffix case-insensitively (used by `/v1/artifacts/:id(/search)?`). */
+  greedyId?: true;
 }
 
 export interface Call {
@@ -84,7 +86,10 @@ function respond(reply: Reply, callIsPrivate: boolean, cors?: Record<string, str
 
 async function readPayload(request: Request, maxBytes: number): Promise<Payload | Reply> {
   const body = await readBodyTextCapped(request, maxBytes);
-  if (!body.ok && body.error === 'too_large') return refusal(413, 'payload_too_large', `The body may have at most ${maxBytes >> 20} MiB.`);
+  if (!body.ok && body.error === 'too_large') {
+    const limitText = maxBytes >= 1 << 20 ? `${maxBytes >> 20} MiB` : `${maxBytes >> 10} KiB`;
+    return refusal(413, 'payload_too_large', `The body may have at most ${limitText}.`);
+  }
   try {
     const parsed: unknown = JSON.parse(body.ok ? body.text : '');
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return { payload: parsed };
@@ -98,10 +103,14 @@ export function callerRoute(
   route: CallerRoute,
   handle: (call: Call, c: RouteContext) => Promise<Reply | Response>,
 ): (c: RouteContext) => Promise<Response | null> {
-  const pattern = new RegExp(`^${route.path.replace(':id', '([^/]+)')}$`);
+  const idExpr = route.greedyId ? '(.+?)' : '([^/]+)';
+  const expr = route.path
+    .replace(':id', idExpr)
+    .replace('(/search)?', route.greedyId ? '(\\/[Ss][Ee][Aa][Rr][Cc][Hh])?' : '(/search)?');
+  const pattern = new RegExp(`^${expr}$`);
   return async (c) => {
     const { request, url, env } = c;
-    const scope = route.methods[request.method as 'GET'];
+    const scope = Object.hasOwn(route.methods, request.method) ? route.methods[request.method as 'GET'] : undefined;
     const match = scope && pattern.exec(url.pathname);
     if (!match) return null;
     return c.withRouteSpan(route.span, route.op ? { 'edgefetch.op': route.op } : {}, async () => {

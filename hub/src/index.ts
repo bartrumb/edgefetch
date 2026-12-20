@@ -19,7 +19,7 @@ import type { Env } from './env';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { IngestWorkflow } from './ingest';
 import { CrawlWorkflow } from './crawl-job';
-import { annotateCallerAuthFailure, runWithCallerAuthContext } from './oauth';
+import { annotateCallerAuthFailure, mcpAuthFailureResponse, runWithCallerAuthContext } from './oauth';
 import { injectTraceHeaders } from './otel';
 import { AccessPolicyDeniedSignal } from './routes/access';
 import { handleAdmin, handleOAuth } from './routes/admin';
@@ -27,24 +27,19 @@ import { handleAgentRun, handleAgentStart, handleAgentTrace } from './routes/age
 import { handleArtifactRead } from './routes/artifacts';
 import { handleBatchScrapeJob, handleBatchScrapeStart } from './routes/batch-scrape';
 import { handleCatalogRecords, handleCatalogStart, handleCatalogStatus } from './routes/catalog';
-import { handleCollectionSearch } from './routes/collections';
 import { handleCompany, handleSalaries } from './routes/company';
 import { handleCompat } from './routes/compat';
 import { createHubContext, type HubContext, type RouteContext, withStores } from './routes/context';
 import { handleCrawlJob, handleCrawlPreview, handleCrawlStart } from './routes/crawl';
-import { handleExtract } from './routes/extract';
 import { handleIngestTab } from './routes/ingest-tab';
-import { handleInteract } from './routes/interact';
-import { handleJobs } from './routes/jobs';
-import { handleMap } from './routes/map';
 import { handleMcp } from './routes/mcp';
 import { handleMcpCatalog, handleMcpQuery, handleMcpRegistry, handleMcpShared } from './routes/mcp-connectors';
 import { handleNodeArtifactUpload, handleNodeRelayReply, handleNodeRelaySearch, handleNodeReply, handleNodeSocket } from './routes/node';
+import { handleExtract, handleInteract, handleJobs, handleMap, handleScrape } from './routes/pages';
 import { handlePublicRoutes } from './routes/public';
 import { handleAgentList, handleRawFetch } from './routes/raw-fetch';
 import { handleCapabilities, handleExtractors, handleHostGaps, handleHosts, handleSearchSpend } from './routes/reads';
-import { handleScrape } from './routes/scrape';
-import { handleSearch } from './routes/search';
+import { handleCollectionSearch, handleSearch } from './routes/search';
 import { runScheduled } from './scheduled';
 
 export { AgentHubDO } from './agent-hub-do';
@@ -110,7 +105,17 @@ async function routeRequest(base: HubContext): Promise<Response> {
     const res = await handle(c);
     if (res) return res;
   }
-  const { request, env } = base;
+  const { request, env, url } = base;
+  if (url.pathname.startsWith('/v1/')) {
+    const auth = await c.authorizeMcpRequest({
+      request,
+      origin: url.origin,
+      ownerSecret: env.CALLER_TOKEN,
+      store: c.oauthStore,
+    });
+    if (!auth.ok) return mcpAuthFailureResponse(auth);
+    return Response.json({ error: 'not_found' }, { status: 404, headers: { 'cache-control': 'no-store' } });
+  }
   if (!isCallerAuthorized(request, env.CALLER_TOKEN, env.CALLER_TOKEN_PREVIOUS)) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   }

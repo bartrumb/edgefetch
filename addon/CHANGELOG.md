@@ -66,6 +66,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **Every `/v1` route of the Cloudflare hub shares one entry path and refusal helper.** Route refusals return
+  `{ "ok": false, "error": "..." }` (with `"message"` when present), keeping existing status codes. `/v1/company` and
+  `/v1/salaries` both answer empty or non-JSON bodies with `bad_json`.
 - Trace spans and error reports: one redaction, in Go, for both hubs. The Cloudflare hub now also removes one-time tokens from URL paths (`/reset/<token>`); the Go hub now also removes `client_secret=`, `password=` and attributes named after secrets, drops unusable entries of `OTEL_EXPORTER_OTLP_HEADERS` instead of failing every export, and refuses a collector address with a password in it.
 - **A node that refuses an unencrypted hub address names the setting that allows it.** The message said that a local
   address is allowed while it refused one.

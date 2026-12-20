@@ -1,11 +1,37 @@
 /** How much one user may have running at once, per Worker instance. */
-export const MAX_CONCURRENT_MAPS_PER_USER = 4;
-export const MAX_CONCURRENT_EXTRACTS_PER_USER = 4;
-export const MAX_CONCURRENT_EXTRACT_URLS_PER_USER = 16;
+export interface UserLimit {
+  max: number;
+  message: string;
+  running: Map<string, number>;
+}
 
-const inFlightMapsByUser = new Map<string, number>();
-const inFlightExtractsByUser = new Map<string, number>();
-const inFlightExtractUrlsByUser = new Map<string, number>();
+const limitTo = (max: number, what: string): UserLimit => ({
+  max,
+  message: `Per-user concurrent ${what} limit (${max}) exceeded.`,
+  running: new Map(),
+});
+
+export const SCRAPE_LIMIT = limitTo(16, 'scrape');
+export const INTERACT_LIMIT = limitTo(4, 'interact');
+export const MAP_LIMIT = limitTo(4, 'map');
+const EXTRACT_LIMIT = limitTo(4, 'extract');
+const EXTRACT_URL_LIMIT = limitTo(16, 'extract URL');
+
+/** Takes `cost` places of a limit and returns what gives them back, or null when too few are free. */
+export function takePlaces(limit: UserLimit, userId: string | undefined, cost = 1): (() => void) | null {
+  const key = userId?.trim() || 'owner';
+  const taken = limit.running.get(key) ?? 0;
+  if (taken + cost > limit.max) return null;
+  limit.running.set(key, taken + cost);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const left = (limit.running.get(key) ?? cost) - cost;
+    if (left <= 0) limit.running.delete(key);
+    else limit.running.set(key, left);
+  };
+}
 
 export function countExtractPayloadUrls(payload: unknown): number {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return 1;
@@ -22,46 +48,28 @@ export function countExtractPayloadUrls(payload: unknown): number {
   return 1;
 }
 
-export function tryAcquireUserMapSlot(userId: string | undefined): (() => void) | null {
-  const key = (userId ?? '').trim() || 'owner';
-  const cur = inFlightMapsByUser.get(key) ?? 0;
-  if (cur >= MAX_CONCURRENT_MAPS_PER_USER) return null;
-  inFlightMapsByUser.set(key, cur + 1);
-  let released = false;
+export const EXTRACT_REFUSAL = `Per-user concurrent extract limit (${EXTRACT_LIMIT.max} requests / ${EXTRACT_URL_LIMIT.max} URLs) exceeded.`;
+
+/** An extract counts once as a call and once for each page it reads. */
+export function tryAcquireUserExtractSlots(userId: string | undefined, urlFanout: number): (() => void) | null {
+  const releaseCall = takePlaces(EXTRACT_LIMIT, userId);
+  if (!releaseCall) return null;
+  const releaseUrls = takePlaces(EXTRACT_URL_LIMIT, userId, Math.max(1, Math.floor(urlFanout)));
+  if (!releaseUrls) {
+    releaseCall();
+    return null;
+  }
   return () => {
-    if (released) return;
-    released = true;
-    const next = (inFlightMapsByUser.get(key) ?? 1) - 1;
-    if (next <= 0) inFlightMapsByUser.delete(key);
-    else inFlightMapsByUser.set(key, next);
+    releaseUrls();
+    releaseCall();
   };
 }
 
-export function tryAcquireUserExtractSlots(
-  userId: string | undefined,
-  urlFanout: number,
-): (() => void) | null {
-  const key = (userId ?? '').trim() || 'owner';
-  const cost = Math.max(1, Math.floor(urlFanout));
-  const curReqs = inFlightExtractsByUser.get(key) ?? 0;
-  const curUrls = inFlightExtractUrlsByUser.get(key) ?? 0;
-  if (curReqs >= MAX_CONCURRENT_EXTRACTS_PER_USER || curUrls + cost > MAX_CONCURRENT_EXTRACT_URLS_PER_USER) {
-    return null;
-  }
-  inFlightExtractsByUser.set(key, curReqs + 1);
-  inFlightExtractUrlsByUser.set(key, curUrls + cost);
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    const nextReqs = (inFlightExtractsByUser.get(key) ?? 1) - 1;
-    if (nextReqs <= 0) inFlightExtractsByUser.delete(key);
-    else inFlightExtractsByUser.set(key, nextReqs);
-    const nextUrls = (inFlightExtractUrlsByUser.get(key) ?? cost) - cost;
-    if (nextUrls <= 0) inFlightExtractUrlsByUser.delete(key);
-    else inFlightExtractUrlsByUser.set(key, nextUrls);
-  };
-}
+// The names that the MCP tools and the compatibility routes use.
+export const MAX_CONCURRENT_MAPS_PER_USER = MAP_LIMIT.max;
+export const MAX_CONCURRENT_EXTRACTS_PER_USER = EXTRACT_LIMIT.max;
+export const MAX_CONCURRENT_EXTRACT_URLS_PER_USER = EXTRACT_URL_LIMIT.max;
+export const tryAcquireUserMapSlot = (userId: string | undefined) => takePlaces(MAP_LIMIT, userId);
 
 const memberJobRateWindows = new Map<string, { count: number; resetAt: number }>();
 const MAX_MEMBER_JOBS_PER_MINUTE = 20;

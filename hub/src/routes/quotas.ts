@@ -1,28 +1,11 @@
-/** Limits on how many scrapes and interacts one user may have running in this isolate. */
-export const MAX_CONCURRENT_SCRAPES_PER_USER = 16;
-export const MAX_CONCURRENT_INTERACTS_PER_USER = 4;
+/** The scrape and interact limits under the names that the MCP tools use. */
+import { INTERACT_LIMIT, SCRAPE_LIMIT, takePlaces } from '../caller-limits';
 
-export const inFlightScrapesByUser = new Map<string, number>();
-export const inFlightInteractsByUser = new Map<string, number>();
-
-export function tryAcquireUserConcurrencySlot(
-  buckets: Map<string, number>,
-  userId: string | undefined,
-  maxConcurrent: number,
-): (() => void) | null {
-  const key = (userId ?? '').trim() || 'owner';
-  const cur = buckets.get(key) ?? 0;
-  if (cur >= maxConcurrent) return null;
-  buckets.set(key, cur + 1);
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    const next = (buckets.get(key) ?? 1) - 1;
-    if (next <= 0) buckets.delete(key);
-    else buckets.set(key, next);
-  };
-}
+export const MAX_CONCURRENT_SCRAPES_PER_USER = SCRAPE_LIMIT.max;
+export const MAX_CONCURRENT_INTERACTS_PER_USER = INTERACT_LIMIT.max;
+export const inFlightScrapesByUser = SCRAPE_LIMIT;
+export const inFlightInteractsByUser = INTERACT_LIMIT;
+export const tryAcquireUserConcurrencySlot = (limit: typeof SCRAPE_LIMIT, userId: string | undefined, _max?: number) => takePlaces(limit, userId);
 
 export function userQuotaExceededResponse(message: string, isPrivate = false): Response {
   return Response.json(

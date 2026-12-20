@@ -83,7 +83,7 @@ import {
 import { fetchSpans } from '../src/otlp-export.ts';
 
 import { executeSearchCall } from '../src/web-search.ts';
-import { encodeBodyForWire } from '../src/bytes.ts';
+import { encodeBodyForWire, sha256Base64Url } from '../src/bytes.ts';
 import { validatePublicHttpsTargetUrl } from '../src/public-url.ts';
 import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { clientRateLimitKey, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
@@ -93,6 +93,7 @@ import { r2ArtifactKey } from '../src/storage.ts';
 import { classifyWafAndChallenge } from '../src/waf.ts';
 import { assertFastAsync, assertFastSync } from './perf-budget.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryAffinityStore, createMemoryCallerKeyMethods, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createTestHubEngine, sqlStorage } from './support/stores.ts';
 
 /** The internet for a node, as a function that answers one address at a time. */
@@ -2778,19 +2779,48 @@ test('search without crawl:fetch never reads a site the caller chose', async () 
   });
   assert.ok(fetched.length > 0, `with crawl:fetch the search still maps the site: ${answers.join(' ')}`);
 
-  // Both ways to call it (MCP search and POST /v1/search) check the caller's scope.
-  const routes = readRouteSources(join(process.cwd(), 'src'));
-  assert.match(routes, /askNode: Array\.isArray\(scopes\) && scopes\.includes\('crawl:fetch'\) \? askNode : undefined/);
-  assert.match(routes, /askNode: auth\.scopes\.includes\('crawl:fetch'\) \? askNode : undefined/);
-
-  let given: readonly string[] | undefined;
-  const executeSearch: McpServerDeps['executeSearch'] = async ({ scopes }) => {
-    given = scopes;
-    return { status: 200, body: {} };
+  // Both ways to call it, POST /v1/search and the MCP tool, with a token that may only read and with one that may fetch.
+  const coordinator = new LocalAgentHubCoordinator(':memory:');
+  const asked: string[] = [];
+  const internet = async (input: RequestInfo | URL) => {
+    asked.push(String(input instanceof Request ? input.url : input));
+    return new Response('not found', { status: 404 });
   };
-  const deps = { executeSearch } as unknown as McpServerDeps;
-  await callTool({ name: 'search', args: { query: 'x' }, scopes: ['crawl:read'], principal: 'p', userId: 'owner', deps });
-  assert.deepEqual(given, ['crawl:read']);
+  const env = { AGENT_HUB: coordinator.asNamespace(), CALLER_TOKEN: 'search-scope-owner-secret-0123456789', SAFE_FETCH: internet, SAFE_PUBLIC_FETCH: internet };
+  const now = Date.now();
+  const search = async (scopes: string[], overMcp: boolean) => {
+    const token = `efa_search_scope_${scopes.length}_bearer_token_0123456789`;
+    await coordinator.oauth.putTokenPair({
+      grantId: `g_${scopes.length}`,
+      accessHash: await sha256Base64Url(token),
+      refreshHash: await sha256Base64Url(`efr_${scopes.length}`),
+      clientId: 'c_search',
+      clientName: 'Search scope',
+      scopes: scopes as never,
+      resource: 'https://hub.test/mcp',
+      userId: 'owner',
+      userRole: 'owner',
+      createdAt: now,
+      accessExpiresAt: now + 3_600_000,
+      refreshExpiresAt: now + 86_400_000,
+    });
+    const body = overMcp ? { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search', arguments: payload } } : payload;
+    const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+    asked.length = 0;
+    const res = await hubWorker.fetch(new Request(`https://hub.test/${overMcp ? 'mcp' : 'v1/search'}`, { method: 'POST', headers, body: JSON.stringify(body) }), env as never);
+    const reply = await res.text();
+    assert.notEqual(res.status, 401, reply);
+    assert.notEqual(res.status, 403, reply);
+    return asked.filter((url) => new URL(url).hostname === 'docs.example.com').length;
+  };
+  try {
+    for (const overMcp of [false, true]) {
+      assert.equal(await search(['crawl:read'], overMcp), 0);
+      assert.ok((await search(['crawl:read', 'crawl:fetch'], overMcp)) > 0, 'the same search with crawl:fetch reads the site');
+    }
+  } finally {
+    coordinator.close();
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------

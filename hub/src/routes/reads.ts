@@ -1,189 +1,54 @@
 /** Read-only information about the hub: capabilities, extractors, host health and search spend. */
 import { listAdapters } from '../adapters';
-import { queryHostGapRadar } from '../gap-radar';
-import { resolveCallerUserId } from '../mcp-vault';
-import { mcpAuthFailureResponse } from '../oauth';
 import { buildCapabilities } from '../capabilities';
-import { sanitizeStorageUserId } from '../storage';
-import { HUB_VERSION } from '../update-check';
+import { queryHostGapRadar } from '../gap-radar';
 import { readSearchSpend } from '../search-store';
-import type { RouteContext } from './context';
+import { HUB_VERSION } from '../update-check';
+import { callerRoute, flagParam, numberParam, refusal } from './caller-route';
 
-export async function handleCapabilities(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore } = c;
+export const handleCapabilities = callerRoute(
+  { path: '/v1/capabilities', methods: { GET: 'read' }, span: 'edgefetch.capabilities', sameForAll: true },
+  async (_call, { env }) => ({ body: buildCapabilities(env, HUB_VERSION) }),
+);
 
-  if (request.method === 'GET' && url.pathname === '/v1/capabilities') {
-    return withRouteSpan('edgefetch.capabilities', {}, async () => {
-      const auth = await authorizeMcpRequest({
-        request,
-        origin: url.origin,
-        ownerSecret: env.CALLER_TOKEN,
-        store: oauthStore,
-      });
-      if (!auth.ok) return mcpAuthFailureResponse(auth);
-      if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
-        const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
-        return Response.json(
-          { error: 'insufficient_scope', ...(isPriv403 ? { visibility: 'private' as const } : {}) },
-          { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
-        );
-      }
-      return Response.json(buildCapabilities(env, HUB_VERSION), {
-        status: 200,
-        headers: { 'cache-control': 'no-store' },
-      });
-    });
-  }
-
-  return null;
-}
-
-export async function handleExtractors(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore } = c;
-
-  if (request.method === 'GET' && url.pathname === '/v1/extractors') {
-    return withRouteSpan('edgefetch.extractors', {}, async () => {
-      const auth = await authorizeMcpRequest({
-        request,
-        origin: url.origin,
-        ownerSecret: env.CALLER_TOKEN,
-        store: oauthStore,
-      });
-      if (!auth.ok) return mcpAuthFailureResponse(auth);
-      if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
-        const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
-        return Response.json(
-          { error: 'insufficient_scope', ...(isPriv403 ? { visibility: 'private' as const } : {}) },
-          { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
-        );
-      }
-      const category = url.searchParams.get('category') ?? undefined;
-      const extractors = listAdapters(category);
-      const categories: Record<string, number> = {};
-      for (const ex of extractors) {
-        categories[ex.category] = (categories[ex.category] ?? 0) + 1;
-      }
-      return Response.json(
-        { ok: true, total: extractors.length, categories, extractors },
-        { status: 200, headers: { 'cache-control': 'no-store' } },
-      );
-    });
-  }
-
-  return null;
-}
+export const handleExtractors = callerRoute(
+  { path: '/v1/extractors', methods: { GET: 'read' }, span: 'edgefetch.extractors', sameForAll: true },
+  async (_call, { url }) => {
+    const extractors = listAdapters(url.searchParams.get('category') ?? undefined);
+    const categories: Record<string, number> = {};
+    for (const { category } of extractors) categories[category] = (categories[category] ?? 0) + 1;
+    return { body: { ok: true, total: extractors.length, categories, extractors } };
+  },
+);
 
 /** Host health; members get an empty list. */
-export async function handleHosts(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore, hub } = c;
-
-  if (request.method === 'GET' && url.pathname === '/v1/hosts') {
-    return withRouteSpan('edgefetch.hosts', {}, async () => {
-      const auth = await authorizeMcpRequest({
-        request,
-        origin: url.origin,
-        ownerSecret: env.CALLER_TOKEN,
-        store: oauthStore,
-      });
-      if (!auth.ok) return mcpAuthFailureResponse(auth);
-      if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
-        const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
-        return Response.json(
-          { error: 'insufficient_scope', ...(isPriv403 ? { visibility: 'private' as const } : {}) },
-          { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
-        );
-      }
-      if (auth.role !== 'owner') {
-        return Response.json(
-          { ok: true, visibility: 'private' as const, hosts: [] },
-          { status: 200, headers: { 'cache-control': 'private, no-store' } },
-        );
-      }
-      const rawLimit = Number(url.searchParams.get('limit') ?? 100);
-      const safeLimit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(500, Math.floor(rawLimit))) : 100;
-      const hosts = await hub().listHostHealth(safeLimit);
-      return Response.json({ ok: true, hosts }, { status: 200, headers: { 'cache-control': 'no-store' } });
-    });
-  }
-
-  return null;
-}
+export const handleHosts = callerRoute(
+  { path: '/v1/hosts', methods: { GET: 'read' }, span: 'edgefetch.hosts' },
+  async ({ role }, { url, hub }) => ({
+    body: { ok: true, hosts: role === 'owner' ? await hub().listHostHealth(numberParam(url, 'limit', 100, 1, 500)) : [] },
+  }),
+);
 
 /** What the search providers cost; owners only. */
-export async function handleSearchSpend(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore } = c;
-
-  if (request.method === 'GET' && url.pathname === '/v1/search/spend') {
-    return withRouteSpan('edgefetch.search_spend', {}, async () => {
-      const auth = await authorizeMcpRequest({ request, origin: url.origin, ownerSecret: env.CALLER_TOKEN, store: oauthStore });
-      if (!auth.ok) return mcpAuthFailureResponse(auth);
-      if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
-        return Response.json({ error: 'insufficient_scope' }, { status: 403, headers: { 'cache-control': 'no-store' } });
-      }
-      if (auth.role !== 'owner') {
-        return Response.json({ ok: false, error: 'owner_only' }, { status: 403, headers: { 'cache-control': 'no-store' } });
-      }
-      if (!env.META) return Response.json({ ok: false, error: 'meta_not_bound' }, { status: 503 });
-      const rawDays = Number(url.searchParams.get('days') ?? 30);
-      const days = Number.isFinite(rawDays) ? Math.max(1, Math.min(400, Math.floor(rawDays))) : 30;
-      return Response.json(
-        { ok: true, days, spend: await readSearchSpend(env.META, days) },
-        { headers: { 'cache-control': 'no-store' } },
-      );
-    });
-  }
-
-  return null;
-}
+export const handleSearchSpend = callerRoute(
+  { path: '/v1/search/spend', methods: { GET: 'read' }, span: 'edgefetch.search_spend' },
+  async ({ role }, { url, env }) => {
+    if (role !== 'owner') return refusal(403, 'owner_only');
+    if (!env.META) return refusal(503, 'meta_not_bound');
+    const days = numberParam(url, 'days', 30, 1, 400);
+    return { body: { ok: true, days, spend: await readSearchSpend(env.META, days) } };
+  },
+);
 
 /** Hosts that fail often and have no adapter; members get an empty list. */
-export async function handleHostGaps(c: RouteContext): Promise<Response | null> {
-  const { request, url, withRouteSpan, authorizeMcpRequest, env, oauthStore } = c;
-
-  if (request.method === 'GET' && url.pathname === '/v1/hosts/gaps') {
-    return withRouteSpan('edgefetch.hosts_gaps', {}, async () => {
-      const auth = await authorizeMcpRequest({
-        request,
-        origin: url.origin,
-        ownerSecret: env.CALLER_TOKEN,
-        store: oauthStore,
-      });
-      if (!auth.ok) return mcpAuthFailureResponse(auth);
-      if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
-        const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
-        return Response.json(
-          { error: 'insufficient_scope', ...(isPriv403 ? { visibility: 'private' as const } : {}) },
-          { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
-        );
-      }
-      const rawDays = Number(url.searchParams.get('days') ?? 7);
-      const safeDays = Number.isFinite(rawDays) ? Math.max(1, Math.min(90, Math.floor(rawDays))) : 7;
-      const rawLimit = Number(url.searchParams.get('limit') ?? 25);
-      const safeLimit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.floor(rawLimit))) : 25;
-      const onlyUnadapted =
-        url.searchParams.get('unadapted') === 'true' || url.searchParams.get('unadapted') === '1';
-      if (auth.role !== 'owner') {
-        return Response.json(
-          {
-            ok: true,
-            visibility: 'private' as const,
-            configured: Boolean(env.META),
-            windowDays: safeDays,
-            sinceMs: Date.now() - safeDays * 86_400_000,
-            hosts: [],
-          },
-          { status: 200, headers: { 'cache-control': 'private, no-store' } },
-        );
-      }
-      const radar = await queryHostGapRadar({
-        metaDb: env.META,
-        days: safeDays,
-        limit: safeLimit,
-        onlyUnadapted,
-      });
-      return Response.json(radar, { status: 200, headers: { 'cache-control': 'no-store' } });
-    });
-  }
-
-  return null;
-}
+export const handleHostGaps = callerRoute(
+  { path: '/v1/hosts/gaps', methods: { GET: 'read' }, span: 'edgefetch.hosts_gaps' },
+  async ({ role }, { url, env }) => {
+    const days = numberParam(url, 'days', 7, 1, 90);
+    if (role !== 'owner') {
+      return { body: { ok: true, configured: Boolean(env.META), windowDays: days, sinceMs: Date.now() - days * 86_400_000, hosts: [] } };
+    }
+    const limit = numberParam(url, 'limit', 25, 1, 100);
+    return { body: await queryHostGapRadar({ metaDb: env.META, days, limit, onlyUnadapted: flagParam(url, 'unadapted') }) };
+  },
+);

@@ -333,15 +333,17 @@ func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
 	if len(out.Batches) != 1 || !reflect.DeepEqual(out.Batches[0].Requests, []int{0}) {
 		t.Fatalf("unexpected batches with out-of-bounds pending & short Tried: %+v", out.Batches)
 	}
-	// All-blank SiteIDs: fleet.Choose returns ok=false; Assign must not panic or emit an empty-SiteID batch/pin.
-	blankOut := Assign(Round{
-		Requests: []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com"}},
-		Pending:  []int{0},
-		Nodes:    []fleet.Node{{Candidate: fleet.Candidate{SiteID: "   "}, MaxJobs: 1}},
-		Now:      1_000,
-	})
-	if len(blankOut.Batches) != 0 || len(blankOut.Pins) != 0 {
-		t.Fatalf("expected empty batches/pins for blank SiteID nodes, got %+v", blankOut)
+	// All-blank or literal empty SiteIDs: fleet.Choose returns ok=false; Assign must not panic or emit an empty-SiteID batch/pin.
+	for _, blank := range []string{"   ", ""} {
+		blankOut := Assign(Round{
+			Requests: []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com"}},
+			Pending:  []int{0},
+			Nodes:    []fleet.Node{{Candidate: fleet.Candidate{SiteID: blank}, MaxJobs: 1}},
+			Now:      1_000,
+		})
+		if len(blankOut.Batches) != 0 || len(blankOut.Pins) != 0 {
+			t.Fatalf("expected empty batches/pins for blank SiteID %q, got %+v", blank, blankOut)
+		}
 	}
 	// Judge with more results than requests must not panic.
 	j := Judge(Reply{Requests: []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com"}}}, []map[string]any{

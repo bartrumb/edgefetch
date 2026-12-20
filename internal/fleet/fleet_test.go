@@ -215,3 +215,14 @@ func TestPlanEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected ShardOrder with ShardSeq=2: %v", out.ShardOrder)
 	}
 }
+
+func TestChooseEmptySiteIDAndHelloVersionEdgeCases(t *testing.T) {
+	if _, ok := Choose(Job{}, []Node{{Candidate: Candidate{SiteID: "   "}, MaxJobs: 1}}, ""); ok {
+		t.Fatalf("expected ok=false when all candidate SiteIDs are blank")
+	}
+	for _, bad := range []string{"2.9.4-", "+2.9.4", "v+2.9.4"} {
+		if h := (Hello{Version: bad}).Clean(); h.Relay {
+			t.Errorf("version %q should not satisfy MinRelayVersion (Relay=true)", bad)
+		}
+	}
+}

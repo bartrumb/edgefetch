@@ -170,8 +170,8 @@ class FetchDispatch {
     this.hosts = call.facts.hosts;
     this.wantSite = opts.preferredSite?.trim().toLowerCase() || undefined;
     this.startedAt = engine.now();
-    this.deadlineAt = this.startedAt + this.facts.maxSeconds * 1_000;
-    this.queueDeadlineAt = opts.timeoutMs !== undefined ? this.startedAt + opts.timeoutMs : this.deadlineAt;
+    this.deadlineAt = Math.round(this.startedAt + this.facts.maxSeconds * 1_000);
+    this.queueDeadlineAt = opts.timeoutMs !== undefined ? Math.round(this.startedAt + opts.timeoutMs) : this.deadlineAt;
     this.results = this.facts.requests.map(() => undefined);
     this.tried = this.facts.requests.map(() => []);
   }
@@ -453,24 +453,9 @@ const MAX_JUDGED_TEXT = 16_384;
 /** Matches Go `internal/classify/waf_page.go` HTML scan ceiling. */
 const MAX_JUDGED_BODY = 98_304;
 const MAX_JUDGED_BATCH_BODY = 2_000_000;
-const MAX_JUDGED_HEADER_VALUE = 2_048;
+const MAX_JUDGED_HEADERS_BYTES = 32_768;
 /** Combined `meta + judgedPart` target well below `maxWasmInputBytes` (`4_259_840` B). */
 const MAX_WASM_JUDGED_BUDGET = 4_000_000;
-/** Exact header names inspected by Go `internal/classify/waf_page.go`. */
-const WAF_429_HEADERS = new Set([
-  'cf-mitigated',
-  'x-amzn-waf-action',
-  'x-vercel-mitigated',
-  'x-datadome',
-  'x-dd-b',
-  'x-kpsdk-ct',
-  'x-px-blocked',
-  'server',
-  'set-cookie',
-  'x-served-by',
-  'x-azure-ref',
-  'x-fd-healthprobe',
-]);
 
 const utf8Encoder = new TextEncoder();
 
@@ -501,12 +486,18 @@ function projectActionAddresses(list: unknown): unknown[] | undefined {
 
 function projectHeaders429(raw: unknown): Json | undefined {
   if (!isRecord(raw)) return undefined;
+  const entries = Object.entries(raw)
+    .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    .sort((a, b) => a[0].length + a[1].length - (b[0].length + b[1].length));
   const out: Json = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (typeof v !== 'string') continue;
-    const lower = k.toLowerCase();
-    if (!WAF_429_HEADERS.has(lower)) continue;
-    out[lower] = sliceUtf8(v, MAX_JUDGED_HEADER_VALUE);
+  let used = 0;
+  for (const [k, v] of entries) {
+    const key = sliceUtf8(k, 256);
+    const val = sliceUtf8(v, MAX_JUDGED_TEXT);
+    const cost = utf8ByteLength(key, 256) + utf8ByteLength(val, MAX_JUDGED_TEXT) + 8;
+    if (used + cost > MAX_JUDGED_HEADERS_BYTES) break;
+    out[key] = val;
+    used += cost;
   }
   return out;
 }
@@ -540,13 +531,13 @@ function judgedPart(results: Json[], totalBudget: number): string {
       if (iar) part.interact = { actionResults: iar };
     }
     if (obj.artifact !== undefined) {
-      part.artifact = isRecord(obj.artifact) && typeof obj.artifact.blobSha256 === 'string'
-        ? { blobSha256: sliceUtf8(obj.artifact.blobSha256, 128) }
+      part.artifact = isRecord(obj.artifact) && typeof obj.artifact.blobSha256 === 'string' && obj.artifact.blobSha256.length <= 128
+        ? { blobSha256: obj.artifact.blobSha256 }
         : {};
     }
     if (obj.artifactSet !== undefined) {
-      part.artifactSet = isRecord(obj.artifactSet) && typeof obj.artifactSet.id === 'string'
-        ? { id: sliceUtf8(obj.artifactSet.id, 256) }
+      part.artifactSet = isRecord(obj.artifactSet) && typeof obj.artifactSet.id === 'string' && obj.artifactSet.id.length <= 256
+        ? { id: obj.artifactSet.id }
         : {};
     }
     if (obj.status === 429) {

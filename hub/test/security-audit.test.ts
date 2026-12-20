@@ -71,7 +71,6 @@ import {
   resetLegacyCallerTokenUsageBufferForTests,
   type CallerKeyScope,
 } from '../src/caller-keys.ts';
-import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
 import {
   createRequestTraceContext,
   formatTraceparent,
@@ -81,14 +80,13 @@ import {
   RequestTracer,
   setActiveSpanAttribute,
 } from '../src/otel.ts';
-import { buildOtlpTracePayload, flushOtlpSpans, parseOtlpHeaders, resolveOtlpTracesUrl } from '../src/otlp-export.ts';
-import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
+import { fetchSpans } from '../src/otlp-export.ts';
 
 import { executeSearchCall } from '../src/web-search.ts';
 import { encodeBodyForWire } from '../src/bytes.ts';
 import { validatePublicHttpsTargetUrl } from '../src/public-url.ts';
 import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
-import { normalizeClientRateLimitIp, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
+import { clientRateLimitKey, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
 import { r2ArtifactKey } from '../src/storage.ts';
@@ -393,10 +391,16 @@ test('a node can answer only for its own job and stored files', async () => {
 });
 
 test('rate limits count an IPv6 /64 block as one client', async () => {
-
-  // 4. Low: IPv6 `/64` rate-limit bucket normalization!
-  assert.equal(normalizeClientRateLimitIp('2001:db8:abcd:1234:9999:8888:7777:6666'), '2001:0db8:abcd:1234::/64');
-  assert.equal(normalizeClientRateLimitIp('::ffff:198.51.100.42'), '198.51.100.42');
+  assert.equal(clientRateLimitKey('2001:db8:abcd:1234:9999:8888:7777:6666'), '2001:0db8:abcd:1234::/64');
+  assert.equal(clientRateLimitKey('2001:db8:abcd:1234::1'), '2001:0db8:abcd:1234::/64');
+  assert.notEqual(clientRateLimitKey('2001:db8:abcd:1234::1'), clientRateLimitKey('2001:db8:abcd:1235::1'));
+  assert.equal(clientRateLimitKey('::ffff:198.51.100.42'), '198.51.100.42');
+  assert.equal(clientRateLimitKey('::1'), '127.0.0.1');
+  assert.equal(clientRateLimitKey('[::1]:8080'), '127.0.0.1');
+  assert.equal(clientRateLimitKey('1.2.3.4:8080, 5.6.7.8'), '1.2.3.4');
+  assert.equal(clientRateLimitKey(null), 'local');
+  assert.equal(clientRateLimitKey(''), 'local');
+  assert.equal(clientRateLimitKey('not-an-ip'), 'not-an-ip');
 
   // 5. M8: `/v1/agent` strips `navigate` and `executeJavascript` from model-invented `interact_browser` actions!
   const dispatchedPayloads: Array<Record<string, unknown>> = [];
@@ -1076,85 +1080,42 @@ test('forged markers, hostile hosts, and cleaning after conversion', async () =>
   assert.equal(redactedLlm?.baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
 });
 
-test('no secret, query string or session id is in any span', async () => {
-  // 1. sanitizeErrorMessageForSpan & SENSITIVE_ATTR_KEY_RE (session_id redacted, session_hash preserved)
-  const safeErr = sanitizeErrorMessageForSpan(
-    new Error('HTTP 429 at https://user:pw_canary@api.search.brave.com/res/v1/web/search?q=CANARY_ERR_QUERY&api_key=CANARY_ERR_KEY with Bearer CANARY_BEARER_TOK'),
-  );
-  assert.ok(!safeErr.includes('pw_canary'));
-  assert.ok(!safeErr.includes('CANARY_ERR_QUERY'));
-  assert.ok(!safeErr.includes('CANARY_ERR_KEY'));
-  assert.ok(!safeErr.includes('CANARY_BEARER_TOK'));
-  assert.ok(safeErr.includes('https://api.search.brave.com/res/v1/web/search'));
-
-  const bareSecretErr = sanitizeErrorMessageForSpan(
-    new Error(
-      'HTTP 401 apiKey=SECRET_CANARY_BARE_1 api_key=SECRET_CANARY_BARE_2 token=SECRET_CANARY_BARE_3 secret=SECRET_CANARY_BARE_4 access_token="SECRET_CANARY_BARE_5"',
-    ),
-  );
-  for (const bareCanary of [
-    'SECRET_CANARY_BARE_1',
-    'SECRET_CANARY_BARE_2',
-    'SECRET_CANARY_BARE_3',
-    'SECRET_CANARY_BARE_4',
-    'SECRET_CANARY_BARE_5',
-  ]) {
-    assert.ok(!bareSecretErr.includes(bareCanary), `Bare inline secret leaked: ${bareCanary}`);
-  }
-  assert.ok(bareSecretErr.includes('apiKey=[redacted]'));
-  assert.ok(bareSecretErr.includes('api_key=[redacted]'));
-  assert.ok(bareSecretErr.includes('token=[redacted]'));
-  assert.ok(bareSecretErr.includes('secret=[redacted]'));
-  assert.ok(bareSecretErr.includes('access_token="[redacted]"'));
-
-  const sanitizedSessionAttrs = sanitizeSpanAttributes({
-    session_id: 'RAW_SESSION_ID_CANARY_1',
-    sessionId: 'RAW_SESSION_ID_CANARY_2',
-    'x-session-id': 'RAW_SESSION_ID_CANARY_3',
-    'edgefetch.interact.session_hash': 'a'.repeat(64),
+test('what is sent to the collector holds no secret, query string or session id', async () => {
+  const tracer = RequestTracer.fromContext({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true });
+  const span = tracer.startSpan('edgefetch.llm', {
+    attributes: { 'url.full': 'https://user:CANARY_PASS@llm.example/v1?key=CANARY_QUERY', session_id: 'CANARY_SESSION', safe: 'kept-value' },
   });
-  assert.equal(sanitizedSessionAttrs.session_id, '[redacted]');
-  assert.equal(sanitizedSessionAttrs.sessionId, '[redacted]');
-  assert.equal(sanitizedSessionAttrs['x-session-id'], '[redacted]');
-  assert.equal(sanitizedSessionAttrs['edgefetch.interact.session_hash'], 'a'.repeat(64));
-
-  // 2. End-to-end canary sweep across all M1-B instrumented sub-modules
-  const tracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/agent'));
-  const sessionSecret = 'CANARY_INTERACT_HMAC_KEY';
-  const rawAgentSid = 'CANARY_RAW_AGENT_SID_999';
-  const webhookSecret = 'CANARY_WEBHOOK_HMAC_SECRET';
-
-  const otlpJson = JSON.stringify(
-    buildOtlpTracePayload({
-      serviceName: 'edgefetch-sec-audit',
-      spans: tracer.getRecordedSpans(),
+  span.setAttribute('x-api-key', 'CANARY_ATTRIBUTE');
+  span.setAttributes({ note: 'webhook_secret=CANARY_NOTE' });
+  span.setStatus(false, 'HTTP 401 at https://api.example/search?q=CANARY_ERROR with Bearer CANARY_BEARER');
+  span.end();
+  tracer.recordSpans(
+    fetchSpans({
+      ...{ traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'agent:n1', endTimeMs: 1000 },
+      replyText: JSON.stringify({
+        results: [{ url: 'https://u:CANARY_NODE@bad url/reset?token=CANARY_NODE', outcome: 'ok Bearer CANARY_NODE', problem: 'sig=CANARY_NODE', body: 'CANARY_BODY' }],
+      }),
     }),
   );
+  let sent = '';
+  const env = { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' };
+  const flushed = await tracer.flush({
+    env,
+    fetchFn: async (_url, init) => {
+      sent += String(init?.body);
+      return new Response('{}');
+    },
+  });
+  assert.equal(flushed, true);
+  assert.match(sent, /edgefetch\.llm/);
+  assert.match(sent, /kept-value/);
+  assert.match(sent, /edgefetch\.fetch/);
+  assert.ok(!sent.includes('CANARY'), sent.match(/.{60}CANARY.{20}/)?.[0]);
 
-  for (const canary of [
-    'CANARY_SPA_URL_TOK',
-    'CANARY_CRAWL4AI_TOKEN',
-    'CANARY_FIRECRAWL_KEY',
-    'CANARY_SEARCH_QUERY_TEXT',
-    'CANARY_SERPER_SECRET',
-    'CANARY_BRAVE_SECRET',
-    'CANARY_SEARX_PASS',
-    'CANARY_TAVILY_SECRET',
-    'CANARY_PROV_ERR_TOK',
-    sessionSecret,
-    rawAgentSid,
-    'CANARY_INTERACT_QS',
-    'CANARY_LLM_URL_SECRET',
-    'CANARY_LLM_HDR_SECRET',
-    'CANARY_LLM_PROMPT_SECRET',
-    webhookSecret,
-    'CANARY_WH_URL_TOK',
-    'CANARY_JOBS_QUERY_SECRET',
-    'CANARY_CAT_QS',
-    'CANARY_AGENT_PROMPT_TEXT',
-    'CANARY_AGENT_URL_TOK',
-  ]) {
-    assert.ok(!otlpJson.includes(canary), `OTLP JSON leaked canary: ${canary}`);
+  for (const fetchFn of [async () => new Response('err', { status: 500 }), () => Promise.reject(new Error('net down'))]) {
+    const failing = RequestTracer.fromContext({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true });
+    failing.startSpan('s').end();
+    assert.equal(await failing.flush({ env, fetchFn }), false);
   }
 });
 
@@ -1295,9 +1256,6 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
   const okChunks = await readBodyTextCapped(twoChunks, 1000);
   assert.equal(okChunks.ok && okChunks.text, 'hello world');
   assert.equal(safeDecodeURIComponent('%zz'), null);
-  assert.equal(normalizeClientRateLimitIp('::ffff:c000:0201'), '192.0.2.1');
-  assert.equal(normalizeClientRateLimitIp('2001:db8:1:2::5%eth0'), '2001:0db8:0001:0002::/64');
-  assert.equal(resolveOtlpTracesUrl('ftp://bad.example.com'), null);
   const noopTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/x'), {});
   const noopSpan = noopTracer.startSpan('noop');
   noopSpan.setAttribute('a', 1);
@@ -1563,92 +1521,6 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   assert.equal(ctxFromRay.headers['x-request-id'], 'ray1');
   const ctxFromReqId = createRequestTraceContext(new Request('https://hub.example.com/x', { headers: { 'x-request-id': 'req1' } }));
   assert.equal(ctxFromReqId.headers['x-request-id'], 'req1');
-
-  assert.deepEqual(parseOtlpHeaders(''), {});
-  const parsedOtlpHdrs = parseOtlpHeaders('badentry,bad\nkey=v,ok=a%20b,badpct=%zz');
-  assert.deepEqual(parsedOtlpHdrs, { ok: 'a b', badpct: '%zz' });
-
-  assert.equal(resolveOtlpTracesUrl(''), null);
-  assert.equal(resolveOtlpTracesUrl('not a url'), null);
-  assert.equal(resolveOtlpTracesUrl('https://otel.example.com'), 'https://otel.example.com/v1/traces');
-  assert.equal(resolveOtlpTracesUrl('https://otel.example.com/ingest'), 'https://otel.example.com/ingest/v1/traces');
-  assert.equal(resolveOtlpTracesUrl('https://otel.example.com/v1/traces'), 'https://otel.example.com/v1/traces');
-
-  const otlpPayload = buildOtlpTracePayload({
-    spans: [
-      {
-        traceId: 'a'.repeat(32),
-        spanId: 'b'.repeat(16),
-        name: 's1',
-        startTimeMs: 100,
-        endTimeMs: 120,
-        statusOk: false,
-        errorMessage: 'boom',
-        attributes: { flag: true, intVal: 5, floatVal: 1.5, strVal: 'ok', undefVal: undefined },
-      },
-      {
-        traceId: 'a'.repeat(32),
-        spanId: 'c'.repeat(16),
-        parentSpanId: 'b'.repeat(16),
-        name: 's2',
-        kind: 3,
-        startTimeMs: 100,
-        endTimeMs: 105,
-        statusOk: false,
-      },
-    ],
-  });
-  assert.ok(Array.isArray((otlpPayload as { resourceSpans: unknown[] }).resourceSpans));
-
-  assert.equal(sanitizeErrorMessageForSpan(null, 'Bearer mysecret123'), 'Bearer [redacted]');
-  assert.equal(sanitizeErrorMessageForSpan(undefined, ''), '');
-  assert.equal(sanitizeErrorMessageForSpan(12345), '12345');
-  assert.equal(sanitizeErrorMessageForSpan('x'.repeat(5000)).length, 256);
-  assert.equal(sanitizeUrlForSpan(''), '');
-  assert.equal(sanitizeUrlForSpan('https://user:pass@bad host/path?token=1#frag'), 'https://bad host/path');
-  assert.deepEqual(sanitizeSpanAttributes(undefined), {});
-  assert.deepEqual(sanitizeSpanAttributes({ ok: 1, badNum: Infinity, skip: undefined, token: 'secret', arr: [1] as unknown as string }), {
-    ok: 1,
-    token: '[redacted]',
-  });
-
-  const childSpans = buildCrawlChildSpans({
-    traceId: 'a'.repeat(32),
-    parentSpanId: 'b'.repeat(16),
-    via: 'cf',
-    endTimeMs: 1000,
-    replyText: JSON.stringify({
-      results: [
-        { url: 'https://ex.com/a?tok=1', kind: 'page', status: 200, outcome: 'ok', timing: { dnsMs: 1, connectMs: 2, tlsMs: 3, ttfbMs: 4, reused: true, proto: 'h2' } },
-        { outcome: 'gone' },
-        { outcome: 'skip' },
-        {},
-      ],
-    }),
-  });
-  assert.equal(childSpans.length, 4);
-  assert.deepEqual(buildCrawlChildSpans({ traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'cf', endTimeMs: 10, replyText: '{bad' }), []);
-
-  assert.equal(await flushOtlpSpans({ env: {}, spans: [] }), false);
-  assert.equal(await flushOtlpSpans({ env: {}, spans: childSpans }), false);
-  assert.equal(
-    await flushOtlpSpans({
-      env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' },
-      spans: childSpans,
-      fetchFn: async () => new Response('err', { status: 500 }),
-    }),
-    false,
-  );
-  assert.equal(
-    await flushOtlpSpans({
-      env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' },
-      spans: childSpans,
-      fetchFn: async () => {
-        throw new Error('net down');
-      },
-    }),
-    false,
-  );
 
   const scrapeTracer = RequestTracer.fromRequest({
     method: 'GET',
@@ -2277,19 +2149,6 @@ test('scanners, code escapes, user patterns and IPv6: edge cases', async () => {
     { ok: false, error: 'read_error' },
   );
   assert.equal(safeDecodeURIComponent('a%20b'), 'a b');
-
-  // --- 5. normalizeClientRateLimitIp ---
-  assert.equal(normalizeClientRateLimitIp(null), 'local');
-  assert.equal(normalizeClientRateLimitIp('[2001:db8:1:2::9]:8443'), '2001:0db8:0001:0002::/64');
-  assert.equal(normalizeClientRateLimitIp('192.0.2.5:12345'), '192.0.2.5');
-  assert.equal(normalizeClientRateLimitIp('::ffff:192.0.2.9'), '192.0.2.9');
-  assert.equal(normalizeClientRateLimitIp('0:0:0:0:0:0:0:1'), '127.0.0.1');
-  assert.equal(normalizeClientRateLimitIp('2001:db8::192.0.2.1'), '2001:0db8:0000:0000::/64');
-  assert.equal(normalizeClientRateLimitIp('2001:db8::999.0.0.1'), '2001:db8::999.0.0.1');
-  assert.equal(normalizeClientRateLimitIp('2001::db8::1'), '2001::db8::1');
-  assert.equal(normalizeClientRateLimitIp('1:2:3'), '1:2:3');
-  assert.equal(normalizeClientRateLimitIp('zzzz::1'), 'zzzz::1');
-  assert.equal(normalizeClientRateLimitIp('not-an-ip'), 'not-an-ip');
 });
 
 test('all security modules: rare branches', async () => {
@@ -2305,8 +2164,6 @@ test('all security modules: rare branches', async () => {
   assert.ok(dirSigned?.headers.get('signature'));
 
   assert.equal(parseTraceparent('00-AABBCCDDEEFF00112233445566778899-0011223344556677-01')?.sampled, true);
-  assert.deepEqual(parseOtlpHeaders('k=v\nbad'), {});
-  assert.equal(buildCrawlChildSpans({ traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'cf', endTimeMs: 100, replyText: '{}' }).length, 0);
 
   // --- 5. Refused host names ---
   assert.equal(validatePublicHttpsTargetUrl('https://bad:host.com/').ok, false);
@@ -2823,19 +2680,6 @@ test('safe input: body limit, scanners, split tags, code, patterns and IPv6', as
     1024,
   );
   assert.equal(!errRead.ok && errRead.error, 'read_error');
-
-  // normalizeClientRateLimitIp & expandIpv6Hextets edge cases
-  assert.equal(normalizeClientRateLimitIp(null), 'local');
-  assert.equal(normalizeClientRateLimitIp('1.2.3.4:8080, 5.6.7.8'), '1.2.3.4');
-  assert.equal(normalizeClientRateLimitIp('[::1]:8080'), '127.0.0.1');
-  assert.equal(normalizeClientRateLimitIp('::ffff:192.0.2.1'), '192.0.2.1');
-  assert.equal(normalizeClientRateLimitIp('::ffff:c000:0201'), '192.0.2.1');
-  assert.equal(normalizeClientRateLimitIp('0:0:0:0:0:0:0:1'), '127.0.0.1');
-  assert.equal(normalizeClientRateLimitIp('2001:db8:1:2::5%eth0'), '2001:0db8:0001:0002::/64');
-  assert.equal(normalizeClientRateLimitIp('2001:db8::192.0.2.1'), '2001:0db8:0000:0000::/64');
-  assert.equal(normalizeClientRateLimitIp('2001:db8::999.0.2.1'), '2001:db8::999.0.2.1');
-  assert.equal(normalizeClientRateLimitIp('2001::1::2'), '2001::1::2');
-  assert.equal(normalizeClientRateLimitIp('not:an:ip:zzz'), 'not:an:ip:zzz');
 });
 
 test('framework detection, scrape options, firewalls and safe input: rare branches', async () => {
@@ -2906,11 +2750,6 @@ test('framework detection, scrape options, firewalls and safe input: rare branch
     (await readBodyTextCapped(new Request('https://x.test/', { method: 'POST', body: emptyChunkStream, duplex: 'half' } as RequestInit), 100)).ok,
     true,
   );
-
-  assert.equal(normalizeClientRateLimitIp('256.0.0.1'), '256.0.0.1');
-  assert.equal(normalizeClientRateLimitIp('::ffff:192.0.2.999'), '::ffff:192.0.2.999');
-  assert.equal(normalizeClientRateLimitIp('1:2:3:4:5:6:7'), '1:2:3:4:5:6:7');
-  assert.equal(normalizeClientRateLimitIp('1:2:3:4:5:6:7:8:9'), '1:2:3:4:5:6:7:8:9');
 });
 
 // Search needs crawl:read only, but a `site:` query maps that site and include_raw_content reads pages, which every other

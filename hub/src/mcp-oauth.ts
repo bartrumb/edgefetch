@@ -29,7 +29,6 @@ import {
   type VaultSecretPayload,
 } from './mcp-vault';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
-import { sanitizeUrlForSpan } from './span-redaction';
 import { callCoreWasm } from './wasm-bridge';
 
 const MAX_METADATA_BYTES = 256 * 1024;
@@ -182,7 +181,7 @@ export async function probeRemoteMcpOAuthMetadata(params: ProbeParams): Promise<
   };
   const active = getActiveRequestTracer(params.tracer);
   if (!active) return settle();
-  const attributes = { 'url.full': sanitizeUrlForSpan(params.remoteUrl) };
+  const attributes = { 'url.full': params.remoteUrl };
   return active.withSpan('edgefetch.mcp.oauth_probe', { kind: 3, attributes }, async (span) => {
     const result = await settle();
     span.setAttribute('mcp.oauth.supported', Boolean(result.supported));

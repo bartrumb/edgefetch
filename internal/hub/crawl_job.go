@@ -76,7 +76,7 @@ func (h *RouteHandler) HandleCrawlByID(w http.ResponseWriter, r *http.Request, i
 // ExecuteCrawl crawls a site breadth first: in the background (202 and a status URL), or with `sync: true` before it
 // answers.
 func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (out map[string]any, status int) {
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.crawl", 1, map[string]any{"url.full": otel.SanitizeURL(strings.TrimSpace(strField(payload["url"])))})
+	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.crawl", 1, map[string]any{"url.full": strings.TrimSpace(strField(payload["url"]))})
 	defer func() { finishJobReply(span, status) }()
 
 	if c, _ := relayCallerOf(ctx); c.CrawlStep != nil {
@@ -313,7 +313,7 @@ func (h *RouteHandler) sendCrawlWebhook(ctx context.Context, hook *crawlWebhook,
 		return
 	}
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.webhook", 3, map[string]any{
-		"webhook.event": event, "crawl.id": id, "url.full": otel.SanitizeURL(hook.url), "webhook.signed": hook.secret != "",
+		"webhook.event": event, "crawl.id": id, "url.full": hook.url, "webhook.signed": hook.secret != "",
 	})
 	delivered := false
 	defer func() {

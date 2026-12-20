@@ -10,7 +10,6 @@ import {
   type VaultSecretPayload,
 } from './mcp-vault';
 import { withOptionalSpan } from './otel';
-import { sanitizeUrlForSpan } from './span-redaction';
 import { callCoreWasm } from './wasm-bridge';
 
 const MAX_TOKEN_RESPONSE_BYTES = 256 * 1024;
@@ -189,7 +188,7 @@ export async function withServerCredentials<T extends { ok: true }>(
     const renewed = await withOptionalSpan(
       x.tracer,
       'edgefetch.mcp.oauth_refresh',
-      { 'mcp.server': server.slug, 'mcp.force_refresh': forced, 'url.full': sanitizeUrlForSpan(server.remoteOrigin) },
+      { 'mcp.server': server.slug, 'mcp.force_refresh': forced, 'url.full': server.remoteOrigin },
       () => renewToken(server, oauth, x, store),
       (result) => ({ 'mcp.oauth_refreshed': result.ok, 'mcp.error': !result.ok }),
     );

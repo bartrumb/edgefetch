@@ -62,7 +62,7 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 		return map[string]any{"ok": false, "error": "bad_url"}, status
 	}
 	if len(pages) > 0 {
-		span.SetAttribute("url.full", otel.SanitizeURL(pages[0]))
+		span.SetAttribute("url.full", pages[0])
 	}
 	opts := jobs.CallOptions{
 		Payload: payload, Pages: pages, UserID: ownerID, Cache: h.jobPages, Boards: h.jobBoards,

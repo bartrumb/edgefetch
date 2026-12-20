@@ -4,8 +4,7 @@
  * one provider apart, and remembers which providers fail.
  */
 
-import type { ActiveSpanHandle, RequestTracer } from './otel';
-import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './span-redaction';
+import { type ActiveSpanHandle, errorText, type RequestTracer } from './otel';
 import type { OptionalStorageBindings } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -263,12 +262,12 @@ export async function callSearchProvider(call: ProviderCall): Promise<SearchItem
   return runWithProviderPoliteness(id, req.minGapMs, call.isPaced, async () => {
     if (!tracer) return askProvider({ ...call, input }, req);
     const url = req.binding ? `binding:${req.binding}` : (req.url ?? '');
-    const attributes = { 'search.provider': id, 'http.request.method': req.method, 'url.full': sanitizeUrlForSpan(url) };
+    const attributes = { 'search.provider': id, 'http.request.method': req.method, 'url.full': url };
     return tracer.withSpan(`edgefetch.search.${id}`, { kind: 3, attributes }, async (span) => {
       try {
         return await askProvider({ ...call, input }, req, span);
       } catch (err) {
-        span.setStatus(false, sanitizeErrorMessageForSpan(err, `${id}_error`));
+        span.setStatus(false, errorText(err, `${id}_error`));
         throw err;
       }
     });

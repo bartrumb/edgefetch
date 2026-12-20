@@ -2,9 +2,8 @@
 // @ts-ignore: hub/tsconfig.json uses @cloudflare/workers-types without @types/node
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomHex } from './bytes';
-import { flushDevErrorTelemetry } from './dev-telemetry';
-import { classifyBatchAuthStatus, flushOtlpSpans, mayExport, type OtelEnvConfig, type OtlpSpanInput } from './otlp-export';
-import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, type SpanAttributes } from './span-redaction';
+import { flushDevErrorTelemetry, isDevTelemetryEnabled, isDoNotTrackEnabled } from './dev-telemetry';
+import { mayExport, prepareSpans, sendSpans, type OtelEnvConfig, type OtlpSpanInput, type SpanAttributes } from './otlp-export';
 
 export interface TraceContext {
   traceId: string; // 32 lowercase hex chars (16 bytes)
@@ -299,7 +298,7 @@ export class RequestTracer {
     const rawStart = opts?.startTimeMs ?? Date.now();
     const startTimeMs = Number.isFinite(rawStart) ? rawStart : Date.now();
     const kind = opts?.kind ?? 1;
-    const attributes: Record<string, string | number | boolean> = sanitizeSpanAttributes(opts?.attributes);
+    const attributes: SpanAttributes = { ...opts?.attributes };
     let statusOk = true;
     let errorMessage: string | undefined;
     let ended = false;
@@ -318,25 +317,18 @@ export class RequestTracer {
         if (key === 'admin.outcome' || key === 'oauth.outcome') {
           state.rootContext.sampled = true;
         }
-        const sanitized = sanitizeSpanAttributes({ [key]: value });
-        Object.assign(attributes, sanitized);
+        if (value !== undefined) attributes[key] = value;
       },
       setAttributes(attrs) {
         if (ended) return;
-        if ('admin.outcome' in attrs || 'oauth.outcome' in attrs) {
-          state.rootContext.sampled = true;
+        for (const [k, v] of Object.entries(attrs)) {
+          handle.setAttribute(k, v);
         }
-        Object.assign(attributes, sanitizeSpanAttributes(attrs));
       },
       setStatus(ok, errMsg) {
         if (ended) return;
         statusOk = ok;
-        if (!ok && errMsg) {
-          const safeMsg = sanitizeErrorMessageForSpan(errMsg);
-          errorMessage = safeMsg || undefined;
-        } else if (ok) {
-          errorMessage = undefined;
-        }
+        errorMessage = ok ? undefined : errMsg?.trim() || errorMessage;
       },
       end(endTimeMs = Date.now()) {
         if (ended) return;
@@ -391,11 +383,7 @@ export class RequestTracer {
   recordSpans(spans: OtlpSpanInput[]): void {
     if (this.state.suppressed || !this.sampled || spans.length === 0) return;
     for (const s of spans) {
-      this.state.spans.push({
-        ...s,
-        traceId: s.traceId || this.traceId,
-        attributes: sanitizeSpanAttributes(s.attributes),
-      });
+      this.state.spans.push({ ...s, traceId: s.traceId || this.traceId });
     }
   }
 
@@ -416,8 +404,9 @@ export class RequestTracer {
     return this.run(() => promise);
   }
 
+  /** The finished spans as they would be exported. */
   getRecordedSpans(): OtlpSpanInput[] {
-    return [...this.state.spans];
+    return this.state.spans.length === 0 ? [] : prepareSpans({}, this.state.spans, this.state.authenticated).spans;
   }
 
   async flush(params: {
@@ -432,31 +421,37 @@ export class RequestTracer {
       return false;
     }
 
-    const authClass = classifyBatchAuthStatus(batch, this.state.authenticated);
-    // Never emit outbound OTLP or Dev-Telemetry network POSTs on unauthenticated `401`/`403` gate rejections!
-    if (authClass === 'unauth_rejected') {
+    const hasSink = Boolean(params.env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim() || params.nativeSpanSink);
+    if (!hasSink && isDoNotTrackEnabled(params.env.DO_NOT_TRACK)) {
       return false;
     }
-    // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
-    emitNativeSpans(params.nativeSpanSink, batch);
-    const doFlush = Promise.all([
-      mayExport(authClass)
-        ? flushOtlpSpans({
-            env: params.env,
-            spans: batch,
-            priority: authClass,
-            ...(params.fetchFn ?? params.env.SAFE_FETCH ? { fetchFn: params.fetchFn ?? params.env.SAFE_FETCH } : {}),
-          })
-        : Promise.resolve(false),
-      authClass === 'authenticated'
-        ? flushDevErrorTelemetry(params.env, batch, params.fetchFn)
-        : Promise.resolve(false),
-    ]).then(([otlpOk, devTelOk]) => otlpOk || devTelOk);
+    const work = (async (): Promise<boolean> => {
+      // The response goes out first: on a new isolate any DO check or Go engine call happens after the reply.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (!hasSink && !(await isDevTelemetryEnabled(params.env))) return false;
+      let prepared: ReturnType<typeof prepareSpans>;
+      try {
+        prepared = prepareSpans(params.env, batch, this.state.authenticated);
+      } catch {
+        return false; // Spans that could not be redacted go nowhere.
+      }
+      const { audience } = prepared;
+      if (audience === 'unauth_rejected') return false;
+      // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
+      emitNativeSpans(params.nativeSpanSink, prepared.spans);
+      const [otlpOk, devTelOk] = await Promise.all([
+        Boolean(prepared.url) && mayExport(audience) ? sendSpans(prepared, params.fetchFn ?? params.env.SAFE_FETCH) : false,
+        audience === 'authenticated' && Boolean(prepared.mayReport)
+          ? flushDevErrorTelemetry(params.env, prepared.spans, params.fetchFn)
+          : false,
+      ]);
+      return otlpOk || devTelOk;
+    })();
     if (params.ctx?.waitUntil) {
-      params.ctx.waitUntil(doFlush);
+      params.ctx.waitUntil(work);
       return true;
     }
-    return await doFlush;
+    return await work;
   }
 }
 
@@ -475,6 +470,10 @@ export function getActiveRequestTracer(explicit?: RequestTracer | TraceContext):
   if (explicit) return RequestTracer.fromContext(explicit);
   return null;
 }
+
+/** What to say about a failure in its span. */
+export const errorText = (err: unknown, fallback: string): string =>
+  String((err instanceof Error ? err.message : err) ?? '').trim() || fallback;
 
 /** Runs work in a span when the request is traced, and without one when it is not. */
 export function withOptionalSpan<T>(

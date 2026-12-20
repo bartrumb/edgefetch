@@ -170,9 +170,14 @@ async function setup() {
   const drain = async () => {
     while (pending.length > 0) await Promise.all(pending.splice(0, pending.length));
   };
+  /** Ops of the Go engine that the last call ran, before its response and in the background after it. */
+  const engineCalls = { beforeResponse: new Map<string, number>(), afterResponse: new Map<string, number>() };
   const call = async (path: string, init: RequestInit = {}) => {
+    countWasmCallsForTests(true);
     const res = await hubWorker.fetch(new Request(`${ORIGIN}${path}`, init), env as never, ctx);
+    engineCalls.beforeResponse = countWasmCallsForTests(true);
     await drain();
+    engineCalls.afterResponse = countWasmCallsForTests(false);
     return res;
   };
 
@@ -216,7 +221,7 @@ async function setup() {
       headers: { ...bearer(uid), 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     });
-  return { coordinator, env, call, admin, owner, memberSessions, bearer, mcp, query, otlpSpans, otlpBodies, mapsCalls };
+  return { coordinator, env, call, engineCalls, admin, owner, memberSessions, bearer, mcp, query, otlpSpans, otlpBodies, mapsCalls };
 }
 
 const spanAttr = (span: OtlpSpan, key: string) => {
@@ -1160,16 +1165,27 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
     const engineCalls: Record<string, Record<string, number>> = {};
     for (const pass of ['cold', 'warm']) {
       for (const [label, send] of routes) {
-        countWasmCallsForTests(true);
         const res = await send();
-        const calls = countWasmCallsForTests(false);
+        // This hub has a trace collector; its spans are prepared in Go once the response is out, and nothing else is.
+        const { beforeResponse, afterResponse } = h.engineCalls;
+        assert.equal(beforeResponse.has('otlp_prepare'), false, `${pass} ${label}: otlp_prepare must not run before response`);
+        assert.ok((afterResponse.get('otlp_prepare') ?? 0) <= 1, `${pass} ${label}: at most 1 deferred otlp_prepare`);
+        afterResponse.delete('otlp_prepare');
+        const calls = new Map(beforeResponse);
+        for (const [op, count] of afterResponse) calls.set(op, (calls.get(op) ?? 0) + count);
         assert.ok(res.status < 500, `${pass} ${label}: status ${res.status}`);
         if (calls.size > 0) engineCalls[`${pass} ${label}`] = Object.fromEntries(calls);
       }
     }
     assert.deepEqual(engineCalls, COLD_ISOLATE_ENGINE_CALLS, 'routes that called the engine (route -> op -> calls)');
+
+    // When tracing sinks and dev telemetry are off, public routes invoke zero Go engine calls before or after response.
+    Object.assign(h.env, { OTEL_EXPORTER_OTLP_ENDPOINT: '', EDGEFETCH_CF_NATIVE_SPANS: 'off', DO_NOT_TRACK: '1' });
+    const quietRes = await h.call('/openapi.json');
+    assert.equal(quietRes.status, 200);
+    assert.equal(h.engineCalls.beforeResponse.size, 0, 'no engine calls before response when tracing is off');
+    assert.equal(h.engineCalls.afterResponse.size, 0, 'no engine calls after response when tracing is off');
   } finally {
-    countWasmCallsForTests(false);
     h.coordinator.close();
   }
 });

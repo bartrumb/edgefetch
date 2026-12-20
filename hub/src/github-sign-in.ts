@@ -41,7 +41,7 @@ import {
   type UserAdmissionMethod,
   type UserRole,
 } from './oauth';
-import { normalizeClientRateLimitIp } from './safe-input';
+import { clientRateLimitKey } from './safe-input';
 
 const GITHUB_STATE_COOKIE_SECURE = '__Host-ef_gh_oauth';
 const GITHUB_STATE_COOKIE_DEV = 'ef_gh_oauth';
@@ -373,7 +373,7 @@ export async function handleGitHubOAuthCallback(
   const { request, url, env, oauthStore, serviceName, publicOrigin, now = Date.now() } = params;
   const signingSecret = resolveSessionSecret(env);
   if (!isGitHubAuthConfigured(env) || !signingSecret) return notConfigured();
-  const attemptsKey = `gh_cb:${normalizeClientRateLimitIp(request.headers.get('cf-connecting-ip'))}`;
+  const attemptsKey = `gh_cb:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
   const { name, secure } = resolveGitHubStateCookieAttrs(url, publicOrigin);
   const clearState = formatCookie(name, '', { maxAge: 0, path: '/', sameSite: 'Lax', secure });
   try {

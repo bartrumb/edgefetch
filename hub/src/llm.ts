@@ -9,8 +9,8 @@
  */
 
 import { readTextCapped } from './bytes';
-import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer, type TraceContext } from './otel';
-import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan, type SpanAttributes } from './span-redaction';
+import { errorText, getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer, type TraceContext } from './otel';
+import type { SpanAttributes } from './otlp-export';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const MAX_LLM_RESPONSE_BYTES = 4 * 1024 * 1024; // 4 MiB ceiling on LLM API JSON responses
@@ -255,7 +255,7 @@ export async function completeLlmTurn(params: {
       }
     }
 
-    span?.setAttribute('url.full', sanitizeUrlForSpan(reqSpec.endpoint));
+    span?.setAttribute('url.full', reqSpec.endpoint);
     span?.setAttribute('http.request.method', 'POST');
     try {
       const res = await fetchFn(reqSpec.endpoint, {
@@ -309,7 +309,7 @@ export async function completeLlmTurn(params: {
         if (out.usage.totalTokens !== undefined) span.setAttribute('gen_ai.usage.total_tokens', out.usage.totalTokens);
       }
       if (!out.ok) {
-        span.setStatus(false, sanitizeErrorMessageForSpan(out.error, 'llm_error'));
+        span.setStatus(false, errorText(out.error, 'llm_error'));
       }
       return out;
     },

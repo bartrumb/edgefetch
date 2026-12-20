@@ -229,7 +229,7 @@ func doTracedProviderRequest(
 	spanCtx, span, _ := otel.StartChildSpan(ctx, exp, "edgefetch.search."+provider, 3, map[string]any{
 		"search.provider":     provider,
 		"http.request.method": method,
-		"url.full":            otel.SanitizeURL(reqURL),
+		"url.full":            reqURL,
 	})
 	if timeout <= 0 {
 		timeout = 12 * time.Second

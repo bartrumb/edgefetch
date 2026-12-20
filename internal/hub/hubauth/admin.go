@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
-	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
 // ConnectedMcpServer holds a decrypted user-scoped MCP connector for /v1/mcp/query and call_connected_mcp.
@@ -507,7 +506,7 @@ func (m *Manager) HandleAdminFetch(w http.ResponseWriter, r *http.Request, sess 
 		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "missing_url"})
 		return
 	}
-	span.SetAttribute("url.full", otel.SanitizeURL(req.URL))
+	span.SetAttribute("url.full", req.URL)
 	if m.cfg.Callbacks.ExecuteAdminFetch == nil {
 		finish(http.StatusNotImplemented)
 		writeJSONResp(w, isHTTPS, http.StatusNotImplemented, map[string]string{"error": "not_implemented"})

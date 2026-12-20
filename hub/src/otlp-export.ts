@@ -1,9 +1,13 @@
 /**
- * Sends finished spans to the collector that OTEL_EXPORTER_OTLP_ENDPOINT names, as OTLP over HTTP with JSON.
- * OTEL_EXPORTER_OTLP_HEADERS and OTEL_SERVICE_NAME work as the OpenTelemetry specification says.
+ * Sends finished spans to the collector that OTEL_EXPORTER_OTLP_ENDPOINT names. Go (internal/otlp) takes the secrets out
+ * of them, decides whose they are and writes the request.
  */
 import hubPkg from '../package.json';
+import { randomHex } from './bytes';
 import type { DevTelemetryEnvConfig } from './dev-telemetry';
+import { callCoreWasm } from './wasm-bridge';
+
+export type SpanAttributes = Record<string, string | number | boolean | undefined>;
 
 export interface OtlpSpanInput {
   traceId: string;
@@ -15,7 +19,7 @@ export interface OtlpSpanInput {
   endTimeMs: number;
   statusOk?: boolean;
   errorMessage?: string;
-  attributes?: Record<string, string | number | boolean | undefined>;
+  attributes?: SpanAttributes;
 }
 
 export interface OtelEnvConfig extends DevTelemetryEnvConfig {
@@ -24,29 +28,13 @@ export interface OtelEnvConfig extends DevTelemetryEnvConfig {
   OTEL_SERVICE_NAME?: string;
 }
 
-const RFC_HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/;
-const FORBIDDEN_OTLP_HEADER_NAMES = new Set([
-  '__proto__',
-  'constructor',
-  'prototype',
-  'host',
-  ':authority',
-  'content-length',
-  'transfer-encoding',
-  'connection',
-  'keep-alive',
-  'upgrade',
-  'te',
-  'trailer',
-  'proxy-connection',
-]);
-
 // Whose request the spans come from decides how much of the export it may take up.
 export type ExportPriority = 'authenticated' | 'security_audit' | 'public_unauth';
 
 export const MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP = 8;
 const MAX_SECURITY_AUDIT_INFLIGHT_OTLP = 24;
 const MAX_INFLIGHT_OTLP_EXPORTS = 32;
+const MAX_FETCH_SPANS = 32;
 export const SECURITY_AUDIT_OTLP_CAPACITY = 120;
 export const PUBLIC_UNAUTH_OTLP_CAPACITY = 30;
 
@@ -87,112 +75,81 @@ export function resetOtlpExportLimitersForTests(): void {
   budgets.public_unauth.refill();
 }
 
-/** Parses standard `OTEL_EXPORTER_OTLP_HEADERS` (`key1=val1,key2=val2` with URL-encoded value support). */
-export function parseOtlpHeaders(raw?: string): Record<string, string> {
-  const out: Record<string, string> = Object.create(null) as Record<string, string>;
-  if (!raw || !raw.trim()) return { ...out };
-  for (const entry of raw.split(',')) {
-    const eq = entry.indexOf('=');
-    if (eq <= 0) continue;
-    const key = entry.slice(0, eq).trim();
-    const rawVal = entry.slice(eq + 1).trim();
-    if (!key || !RFC_HEADER_NAME_RE.test(key)) continue;
-    if (FORBIDDEN_OTLP_HEADER_NAMES.has(key.toLowerCase())) continue;
-    if (/[\r\n\0]/.test(key) || /[\r\n\0]/.test(rawVal)) continue;
-    let decoded = rawVal;
-    try {
-      decoded = decodeURIComponent(rawVal);
-    } catch {
-      // Not encoded: take it as it is.
-    }
-    if (/[\r\n\0]/.test(decoded)) continue;
-    out[key] = decoded;
-  }
-  return { ...out };
-}
-
-/** Normalizes `OTEL_EXPORTER_OTLP_ENDPOINT` to its `/v1/traces` HTTP endpoint. */
-export function resolveOtlpTracesUrl(endpoint?: string): string | null {
-  const trimmed = (endpoint ?? '').trim().replace(/\/+$/, '');
-  if (!trimmed) return null;
-  let u: URL;
-  try {
-    u = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-  if (u.username || u.password || u.hash) return null;
-  if (!u.pathname || u.pathname === '/') {
-    u.pathname = '/v1/traces';
-  } else if (!u.pathname.endsWith('/v1/traces')) {
-    u.pathname = `${u.pathname.replace(/\/+$/, '')}/v1/traces`;
-  }
-  return u.toString();
-}
-
-function toOtlpAttribute(key: string, value: string | number | boolean) {
-  if (typeof value === 'boolean') {
-    return { key, value: { boolValue: value } };
-  }
-  if (typeof value === 'number') {
-    if (Number.isInteger(value)) {
-      return { key, value: { intValue: String(value) } };
-    }
-    return { key, value: { doubleValue: value } };
-  }
-  return { key, value: { stringValue: value } };
-}
-
-/** Builds a standard OTLP/HTTP JSON `ExportTraceServiceRequest` payload (`application/json`). */
-export function buildOtlpTracePayload(params: {
-  serviceName?: string;
+export interface PreparedSpans {
+  /** Without secrets. */
   spans: OtlpSpanInput[];
-}): Record<string, unknown> {
-  const serviceName = params.serviceName?.trim() || 'edgefetch-hub';
-  return {
-    resourceSpans: [
-      {
-        resource: {
-          attributes: [
-            toOtlpAttribute('service.name', serviceName),
-            toOtlpAttribute('service.version', hubPkg.version),
-            toOtlpAttribute('telemetry.sdk.name', 'edgefetch-otlp'),
-          ],
-        },
-        scopeSpans: [
-          {
-            scope: { name: 'edgefetch.tracer', version: hubPkg.version },
-            spans: params.spans.map((s) => {
-              const attrs: Array<Record<string, unknown>> = [];
-              for (const [k, v] of Object.entries(s.attributes ?? {})) {
-                if (v !== undefined) attrs.push(toOtlpAttribute(k, v));
-              }
-              const safeStartMs = Number.isFinite(s.startTimeMs) ? Math.max(0, Math.floor(s.startTimeMs)) : 0;
-              const safeEndMs = Number.isFinite(s.endTimeMs)
-                ? Math.max(safeStartMs, Math.floor(s.endTimeMs))
-                : safeStartMs;
-              return {
-                traceId: s.traceId,
-                spanId: s.spanId,
-                ...(s.parentSpanId ? { parentSpanId: s.parentSpanId } : {}),
-                name: s.name.slice(0, 128),
-                kind: s.kind ?? 2,
-                startTimeUnixNano: `${BigInt(safeStartMs) * 1_000_000n}`,
-                endTimeUnixNano: `${BigInt(safeEndMs) * 1_000_000n}`,
-                attributes: attrs,
-                status:
-                  s.statusOk === false
-                    ? { code: 2, ...(s.errorMessage ? { message: s.errorMessage.slice(0, 256) } : {}) }
-                    : { code: 1 },
-              };
-            }),
-          },
-        ],
-      },
-    ],
-  };
+  audience: ExportPriority | 'unauth_rejected';
+  /** Whether Go errorreport rules consider any span reportable. */
+  mayReport?: boolean;
+  /** Empty when no collector is set up. */
+  url: string;
+  headers?: Record<string, string>;
+  body?: string;
 }
+
+export function prepareSpans(env: OtelEnvConfig, spans: OtlpSpanInput[], authenticated = false): PreparedSpans {
+  return callCoreWasm<PreparedSpans>('otlp_prepare', {
+    endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT ?? '',
+    headers: env.OTEL_EXPORTER_OTLP_HEADERS ?? '',
+    service: env.OTEL_SERVICE_NAME?.trim() || 'edgefetch-hub',
+    version: hubPkg.version,
+    authenticated,
+    spans,
+  });
+}
+
+/** The requests in a node's reply, as spans. `isExpectedMiss` knows failures that are answers, such as the 422 of a guessed Workday site. */
+export function fetchSpans(params: {
+  traceId: string;
+  parentSpanId: string;
+  via: string;
+  endTimeMs: number;
+  replyText: string;
+  isExpectedMiss?: (reply: { status: number; contentType: string; body: string }) => boolean;
+}): OtlpSpanInput[] {
+  const { traceId, parentSpanId, via, endTimeMs, replyText, isExpectedMiss } = params;
+  try {
+    const parsed = JSON.parse(replyText) as { results?: unknown };
+    const rawResults = Array.isArray(parsed?.results) ? parsed.results : [];
+    const objects = rawResults.filter(
+      (item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item),
+    );
+    if (objects.length === 0) return [];
+    const safeEndMs = Number.isFinite(endTimeMs) && endTimeMs > 0 ? endTimeMs : Date.now();
+    // The pages themselves stay here: a trace has no use for them, and they can be large.
+    const reports = objects.slice(0, MAX_FETCH_SPANS).map((result) => {
+      const { body, bodyEncoding, ...report } = result;
+      const status =
+        typeof report.status === 'number' && Number.isFinite(report.status)
+          ? Math.max(0, Math.min(999, Math.trunc(report.status)))
+          : 0;
+      const contentType = typeof report.contentType === 'string' ? report.contentType : '';
+      const outcome = typeof report.outcome === 'string' ? report.outcome : '';
+      let expectedMiss = false;
+      if (isExpectedMiss && outcome !== 'ok') {
+        try {
+          expectedMiss = Boolean(
+            isExpectedMiss({
+              status,
+              contentType,
+              body: bodyEncoding === 'base64' ? '' : typeof body === 'string' ? body : '',
+            }),
+          );
+        } catch {
+          expectedMiss = false;
+        }
+      }
+      return { ...report, expectedMiss };
+    });
+    const { spans } = callCoreWasm<{ spans: OtlpSpanInput[] }>('fetch_spans', { results: reports, via, endTimeMs: safeEndMs });
+    return spans.map((span) => ({ ...span, traceId, parentSpanId, spanId: randomHex(8) }));
+  } catch {
+    return [];
+  }
+}
+
+export const redactUrl = (url: string): string => callCoreWasm<{ text: string }>('redact_url', { text: url }).text;
+export const redactText = (text: string): string => callCoreWasm<{ text: string }>('redact_text', { text }).text;
 
 function isExportFull(priority: ExportPriority): boolean {
   const { authenticated, security_audit: audit, public_unauth: open } = inflight;
@@ -204,23 +161,15 @@ function isExportFull(priority: ExportPriority): boolean {
 }
 
 /** Never throws: a collector that fails must not affect the request. */
-export async function flushOtlpSpans(params: {
-  env: OtelEnvConfig;
-  spans: OtlpSpanInput[];
-  fetchFn?: typeof fetch;
-  priority?: ExportPriority;
-}): Promise<boolean> {
-  const { env, spans, fetchFn, priority = 'authenticated' } = params;
-  const tracesUrl = resolveOtlpTracesUrl(env.OTEL_EXPORTER_OTLP_ENDPOINT);
-  if (spans.length === 0 || !tracesUrl || isExportFull(priority)) return false;
-  const send = fetchFn ?? fetch;
-  inflight[priority]++;
+export async function sendSpans({ url, headers, body, audience }: PreparedSpans, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  if (!url || !body || audience === 'unauth_rejected' || isExportFull(audience)) return false;
+  inflight[audience]++;
   try {
-    const res = await send(tracesUrl, {
+    const res = await fetchFn(url, {
       method: 'POST',
       redirect: 'manual',
-      headers: { 'content-type': 'application/json', ...parseOtlpHeaders(env.OTEL_EXPORTER_OTLP_HEADERS) },
-      body: JSON.stringify(buildOtlpTracePayload({ serviceName: env.OTEL_SERVICE_NAME, spans })),
+      headers: { 'content-type': 'application/json', ...headers },
+      body,
       signal: AbortSignal.timeout(4_000),
     });
     await res.body?.cancel().catch(() => undefined);
@@ -228,88 +177,6 @@ export async function flushOtlpSpans(params: {
   } catch {
     return false;
   } finally {
-    inflight[priority]--;
+    inflight[audience]--;
   }
-}
-
-const PROTECTED_ROUTE_SPAN_NAMES: ReadonlySet<string> = new Set([
-  'edgefetch.scrape',
-  'edgefetch.batch_scrape',
-  'edgefetch.ingest_tab',
-  'edgefetch.extract',
-  'edgefetch.search',
-  'edgefetch.collection_search',
-  'edgefetch.jobs',
-  'edgefetch.catalog',
-  'edgefetch.map',
-  'edgefetch.crawl',
-  'edgefetch.interact',
-  'edgefetch.agent',
-  'edgefetch.agents',
-  'edgefetch.fetch',
-  'edgefetch.capabilities',
-  'edgefetch.extractors',
-  'edgefetch.mcp_registry',
-  'edgefetch.mcp_query',
-  'edgefetch.hosts',
-  'edgefetch.artifacts',
-  'edgefetch.mcp.tool',
-  'edgefetch.dispatch',
-]);
-
-/** Decides whose spans these are. `unauth_rejected` ones are not exported at all. */
-export function classifyBatchAuthStatus(
-  batch: OtlpSpanInput[],
-  explicitAuthenticated: boolean,
-): ExportPriority | 'unauth_rejected' {
-  if (explicitAuthenticated) return 'authenticated';
-  const serverHttpSpan = batch.find((s) => s.name === 'edgefetch.http' && s.kind === 2);
-  if (!serverHttpSpan) {
-    // Non-HTTP background / direct unit-test tracer spans are caller-controlled programmatic traces
-    return 'authenticated';
-  }
-  const httpStatus = Number(serverHttpSpan.attributes?.['http.response.status_code'] ?? 0);
-  const hasAuthenticatedWork = batch.some(
-    (s) =>
-      s.kind === 3 ||
-      s.name === 'edgefetch.dispatch' ||
-      s.name.startsWith('edgefetch.fetch.') ||
-      s.name.startsWith('edgefetch.mcp.') ||
-      s.name.startsWith('edgefetch.agent.') ||
-      s.attributes?.['admin.outcome'] === 'authenticated' ||
-      s.attributes?.['admin.outcome'] === 'logged_out' ||
-      (s.name.startsWith('edgefetch.admin.') &&
-        s.name !== 'edgefetch.admin.login' &&
-        s.name !== 'edgefetch.admin.github_login' &&
-        s.name !== 'edgefetch.admin.github_callback' &&
-        httpStatus !== 401 &&
-        s.attributes?.['admin.outcome'] !== 'unauthorized') ||
-      (s.name === 'edgefetch.oauth.authorize' && s.attributes?.['oauth.outcome'] === 'approved') ||
-      ((s.name === 'edgefetch.oauth.token' ||
-        s.name === 'edgefetch.oauth.refresh' ||
-        s.name === 'edgefetch.oauth.revoke') &&
-        ((httpStatus >= 200 && httpStatus < 300) || s.attributes?.['oauth.outcome'] === 'replay_detected')) ||
-      (httpStatus !== 401 && httpStatus !== 403 && PROTECTED_ROUTE_SPAN_NAMES.has(s.name)),
-  );
-  if (hasAuthenticatedWork) return 'authenticated';
-  const hasAdminAuthenticated =
-    httpStatus >= 200 &&
-    httpStatus < 400 &&
-    typeof serverHttpSpan.attributes?.['url.path'] === 'string' &&
-    (serverHttpSpan.attributes['url.path'].startsWith('/admin/api/') ||
-      serverHttpSpan.attributes['url.path'].startsWith('/admin/mcp/'));
-  if (hasAdminAuthenticated) return 'authenticated';
-
-  // Isolate `/admin/*` and `/oauth/*` security audit spans onto a dedicated security-audit budget so public
-  // discovery traffic (`/openapi.json`, `/.well-known/*`, `/health`, `401` floods) can NEVER drain audit exports!
-  const hasSecurityAuditSpan = batch.some(
-    (s) => s.name.startsWith('edgefetch.admin.') || s.name.startsWith('edgefetch.oauth.'),
-  );
-  if (hasSecurityAuditSpan) {
-    return 'security_audit';
-  }
-  if (httpStatus === 401 || httpStatus === 403) {
-    return 'unauth_rejected';
-  }
-  return 'public_unauth';
 }

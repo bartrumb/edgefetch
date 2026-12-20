@@ -266,8 +266,8 @@ async function startMockOtlpCollector() {
       return entries.filter((e) => e.span?.traceId === traceId);
     },
     async waitForSpans(predicate, timeoutMs = 4500, pollMs = 50) {
-      const deadline = Date.now() + timeoutMs;
-      while (Date.now() < deadline) {
+      const deadline = performance.now() + timeoutMs;
+      while (performance.now() < deadline) {
         if (predicate(entries, requests)) {
           return entries;
         }
@@ -994,9 +994,9 @@ function buildEdgefetchBinary(outDir) {
 }
 
 async function waitForHttpReady(url, timeoutMs = 8000) {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = performance.now() + timeoutMs;
   let lastErr = null;
-  while (Date.now() < deadline) {
+  while (performance.now() < deadline) {
     try {
       const res = await fetch(url);
       if (res.status > 0) return res;
@@ -1139,9 +1139,9 @@ async function startGoAgent({
   child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
 
   const agentsUrl = pollHubAgentsUrl || `${hubUrl}/agents`;
-  const deadline = Date.now() + 10_000;
+  const deadline = performance.now() + 10_000;
   let connected = false;
-  while (Date.now() < deadline) {
+  while (performance.now() < deadline) {
     if (child.exitCode !== null) {
       throw new Error(`Go agent exited early with ${child.exitCode}\nstdout: ${stdout}\nstderr: ${stderr}`);
     }

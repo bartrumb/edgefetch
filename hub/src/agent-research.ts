@@ -7,8 +7,7 @@ import type { AgentMcpAnswer, AgentMcps } from './agent-mcp';
 import { type AgentRunRecord, isAgentRunStopped } from './agent-store';
 import { completeLlmTurn, type LlmChatCompletionResult, type LlmMessage, type LlmToolDefinition, type ResolvedLlmConfig } from './llm';
 import type { AskNode, NodeCall } from './node-processing';
-import { type ActiveSpanHandle, getActiveRequestTracer, type RequestTracer } from './otel';
-import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './span-redaction';
+import { type ActiveSpanHandle, errorText, getActiveRequestTracer, type RequestTracer } from './otel';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
 import { readArtifactPage, searchArtifact } from './artifact-read';
 import { type OptionalStorageBindings, storeMarkdown } from './storage';
@@ -123,7 +122,7 @@ export async function runResearch(started: StartedResearch, record: AgentRunReco
     }
   } catch (err) {
     const span = tracer()?.startSpan('edgefetch.agent.error', { kind: 1, attributes: { 'agent.id': record.id } });
-    span?.setStatus(false, sanitizeErrorMessageForSpan(err, 'unhandled_agent_exception'));
+    span?.setStatus(false, errorText(err, 'unhandled_agent_exception'));
     span?.end();
     // The run closes its browser session and keeps what it has.
     await step({ error: err instanceof Error ? err.message : String(err), replies: unread });
@@ -155,7 +154,7 @@ async function answer(call: ResearchCall, record: AgentRunRecord, host: Research
     span?.setAttributes({
       'http.response.status_code': reply.status,
       'edgefetch.adapter_id': adapter,
-      'url.full': typeof call.payload.url === 'string' ? sanitizeUrlForSpan(call.payload.url) : undefined,
+      'url.full': typeof call.payload.url === 'string' ? call.payload.url : undefined,
       'mcp.server': reply.mcp?.evidence?.mcpServer,
       'mcp.tool': reply.mcp?.evidence?.mcpTool,
     });

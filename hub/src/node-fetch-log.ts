@@ -1,8 +1,8 @@
 /** Records the requests a node made to sites while it answered a call: in the activity log, the fetch history and the trace. */
 import { buildCrawlActivityEvents, type HubEventInput } from './activity-log';
 import { type ManifestResultItem, trackManifestChunkInMetaD1 } from './ingest';
-import { buildCrawlChildSpans } from './crawl-spans';
 import { getActiveRequestTracer, setActiveSpanAttribute } from './otel';
+import { fetchSpans } from './otlp-export';
 import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import type { OptionalStorageBindings } from './storage';
 
@@ -25,7 +25,7 @@ export async function recordNodeFetches(
   const tracer = getActiveRequestTracer();
   const parent = tracer?.getTraceHeaders()['x-span-id'];
   if (tracer && parent) {
-    tracer.recordSpans(buildCrawlChildSpans({ traceId: tracer.traceId, parentSpanId: parent, via, endTimeMs: Date.now(), replyText }));
+    tracer.recordSpans(fetchSpans({ traceId: tracer.traceId, parentSpanId: parent, via, endTimeMs: Date.now(), replyText }));
   }
 
   const events = buildCrawlActivityEvents({ source, target: 'agent', via, httpStatus: 200, replyText });

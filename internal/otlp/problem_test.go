@@ -1,4 +1,4 @@
-package otel
+package otlp
 
 import (
 	"strings"
@@ -6,16 +6,16 @@ import (
 	"unicode/utf8"
 )
 
-func TestSanitizeSpanProblem(t *testing.T) {
-	if got := SanitizeSpanProblem(""); got != "" {
+func TestProblem(t *testing.T) {
+	if got := Problem(""); got != "" {
 		t.Fatalf("empty problem: got %q", got)
 	}
-	if got := SanitizeSpanProblem("  HTTP 403  "); got != "HTTP 403" {
+	if got := Problem("  HTTP 403  "); got != "HTTP 403" {
 		t.Fatalf("plain problem: got %q", got)
 	}
 
 	robots := "robots_unreachable: Get \"https://shop.example.com/robots.txt?sig=SECRET_SIG&x=1#frag\": context deadline exceeded"
-	got := SanitizeSpanProblem(robots)
+	got := Problem(robots)
 	if strings.Contains(got, "SECRET_SIG") || strings.Contains(got, "?") || strings.Contains(got, "#frag") {
 		t.Fatalf("query/fragment not stripped: %q", got)
 	}
@@ -23,18 +23,24 @@ func TestSanitizeSpanProblem(t *testing.T) {
 		t.Fatalf("diagnostic content lost: %q", got)
 	}
 
-	if got := SanitizeSpanProblem("line one\nline two\ttab"); got != "line one line two tab" {
+	if got := Problem("line one\nline two\ttab"); got != "line one line two tab" {
 		t.Fatalf("control characters not collapsed: %q", got)
 	}
 
 	long := strings.Repeat("é", 300) // 600 bytes of 2-byte runes
-	got = SanitizeSpanProblem(long)
-	if len(got) > MaxSpanProblemBytes || !utf8.ValidString(got) || len(got) < MaxSpanProblemBytes-1 {
+	got = Problem(long)
+	if len(got) > MaxProblemBytes || !utf8.ValidString(got) || len(got) < MaxProblemBytes-1 {
 		t.Fatalf("truncation: len=%d valid=%v", len(got), utf8.ValidString(got))
 	}
 
 	huge := strings.Repeat("x", 1<<20)
-	if got := SanitizeSpanProblem(huge); len(got) != MaxSpanProblemBytes {
+	if got := Problem(huge); len(got) != MaxProblemBytes {
 		t.Fatalf("huge input: len=%d", len(got))
+	}
+
+	longCreds := `robots_unreachable: Get "https://user:` + strings.Repeat("S", 900) + `@shop.example.com/robots.txt": timeout`
+	gotLongCreds := Problem(longCreds)
+	if strings.Contains(gotLongCreds, "SSSS") || !strings.Contains(gotLongCreds, "https://shop.example.com/robots.txt") {
+		t.Fatalf(">800B userinfo in Problem leaked or lost host: %q", gotLongCreds)
 	}
 }

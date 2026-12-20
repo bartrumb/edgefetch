@@ -1,6 +1,6 @@
 import { sha256Base64Url } from '../bytes';
 import { isValidSecretMatch, sameBytes } from '../auth';
-import { normalizeClientRateLimitIp } from '../safe-input';
+import { clientRateLimitKey } from '../safe-input';
 import {
   formatCookie,
   isEffectiveHttpsOrigin,
@@ -244,7 +244,7 @@ async function answerConsent(a: AuthorizeContext): Promise<Response> {
     return new Response(null, { status: 302, headers: denyHeaders });
   }
 
-  const clientIp = normalizeClientRateLimitIp(request.headers.get('cf-connecting-ip'));
+  const clientIp = clientRateLimitKey(request.headers.get('cf-connecting-ip'));
   const isExternalRedirect = !isLoopbackRedirectUri(sealed.redirectUri);
   const canReuseSession = adminSession.ok && (!isExternalRedirect || adminSession.authMethod === 'github');
   let grantedUserId = adminSession.ok ? adminSession.userId : 'owner';

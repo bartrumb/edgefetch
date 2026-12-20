@@ -20,7 +20,6 @@ import {
   type StoredTrackerList,
 } from '../src/tracker-list';
 import { base64ToBytes, gunzip } from '../src/bytes';
-import { buildCrawlChildSpans } from '../src/crawl-spans';
 import { buildCrawlActivityEvents } from '../src/activity-log';
 
 import { executeCatalogCall, getCatalogRecords, resetCatalogStateForTests } from '../src/catalog';
@@ -853,7 +852,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
     assert.equal(socketAlreadySyncedSends, 0, 'Hibernated socket already on version must NOT receive duplicate 300KB broadcast');
     assert.equal(socketStaleSends, 1, 'Unsynced socket must receive broadcast');
 
-    // 5. OTel child spans & Activity Log crawl events include `blockedTrackers`
+    // 5. Activity Log crawl events include `blockedTrackers`
     const mockReplyText = JSON.stringify({
       results: [
         {
@@ -869,16 +868,6 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         },
       ],
     });
-    const spans = buildCrawlChildSpans({
-      traceId: '0123456789abcdef0123456789abcdef',
-      parentSpanId: '0123456789abcdef',
-      via: 'agent:node-1',
-      endTimeMs: 1_760_000_001_000,
-      replyText: mockReplyText,
-    });
-    assert.equal(spans.length, 1);
-    assert.equal(spans[0]?.attributes?.['browser.blocked_trackers'], 5);
-
     const events = buildCrawlActivityEvents({
       source: 'scrape',
       target: 'agent',

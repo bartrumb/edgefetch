@@ -33,18 +33,16 @@ import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools
 import { handleMcpRequest } from '../src/mcp.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
-import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
-import { createRequestTraceContext, parseTraceparent } from '../src/otel.ts';
+import { createRequestTraceContext, parseTraceparent, RequestTracer } from '../src/otel.ts';
 import {
-  buildOtlpTracePayload,
+  fetchSpans,
   MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP,
-  parseOtlpHeaders,
+  mayExport,
+  prepareSpans,
   resetOtlpExportLimitersForTests,
-  resolveOtlpTracesUrl,
   SECURITY_AUDIT_OTLP_CAPACITY,
   PUBLIC_UNAUTH_OTLP_CAPACITY,
 } from '../src/otlp-export.ts';
-import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
 import {
   checkpointsOf,
   cleanDocument,
@@ -65,6 +63,7 @@ import collectorWorker, {
   RATE_LIMIT_CAPACITY,
   resetCollectorRateLimiters,
 } from '../../telemetry/src/index.ts';
+import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import { createMemoryCooldownStore, createTestHubEngine } from './support/stores.ts';
 
@@ -147,40 +146,14 @@ test('refused requests send no telemetry, and trace headers with line breaks are
     assert.equal(rAuthed.status, 200);
     assert.equal(otlpPosts, 1, 'Authenticated request must export OTLP trace');
 
-    // 4. Hardened OTel helper parsers (`fn.mjs` & `amp.mjs` regression assertions)
+    // 4. Trace headers from a caller
     assert.equal(parseTraceparent(' '.repeat(1024) + `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`), null);
-    const hdrs = parseOtlpHeaders(
-      'Authorization=Bearer%20tok,x-crlf=val%0d%0aX-Evil:%201,__proto__=bad,host=evil.test,content-length=99,bad key=v',
-    );
-    assert.deepEqual(hdrs, { Authorization: 'Bearer tok' });
-    assert.equal(resolveOtlpTracesUrl('https://user:pass@collector.example/otlp'), null);
-    assert.ok(sanitizeUrlForSpan('https://h.example/' + 'a'.repeat(5_000)).length <= 512);
-    assert.equal(sanitizeUrlForSpan('blob:https://h.example/uuid?token=SECRET'), 'blob:https://h.example/uuid');
-
     const traceCtx = createRequestTraceContext(
       new Request('https://hub.example/fetch', {
         headers: { 'x-request-id': '","call":{"requests":[]},"x":"' },
       }),
     );
     assert.equal(traceCtx.headers['x-request-id'], traceCtx.context.spanId);
-
-    const childSpans = buildCrawlChildSpans({
-      traceId: 'e'.repeat(32),
-      parentSpanId: 'f'.repeat(16),
-      via: 'agent:site-a',
-      endTimeMs: 1_700_000_000_000,
-      replyText: JSON.stringify({
-        results: [{ id: '1', url: 'https://example.com', kind: 'page\r\nX:1' + 'k'.repeat(500), status: 'abc', outcome: 'ok', durationMs: 'x' }],
-      }),
-    });
-    assert.equal(childSpans.length, 1);
-    assert.equal(childSpans[0]!.name, 'edgefetch.fetch.page');
-    assert.equal(Number.isFinite(childSpans[0]!.startTimeMs), true);
-    assert.doesNotThrow(() =>
-      buildOtlpTracePayload({
-        spans: [{ ...childSpans[0]!, startTimeMs: Number.NaN, endTimeMs: Number.POSITIVE_INFINITY }],
-      }),
-    );
   } finally {
     coordinator.close();
     otlpSink.close();
@@ -230,6 +203,122 @@ test('DO_NOT_TRACK is obeyed, error reports name no hosts, and an admin can opt 
   } finally {
     coordinator.close();
   }
+});
+
+test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpans isolates bad items, and flush registers waitUntil before awaiting', async () => {
+  const sampleSpan = {
+    traceId: 'a'.repeat(32),
+    spanId: 'b'.repeat(16),
+    name: 'edgefetch.http',
+    startTimeMs: 1000,
+    endTimeMs: 1010,
+    statusOk: true,
+  };
+  assert.equal(
+    prepareSpans({ OTEL_EXPORTER_OTLP_ENDPOINT: 'https://user:pass@collector.example/otlp' }, [sampleSpan]).url,
+    '',
+  );
+
+  // setAttributes must not overwrite existing attributes with undefined.
+  const attrTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+  const attrSpan = attrTracer.startSpan('edgefetch.scrape');
+  attrSpan.setAttribute('url.full', 'https://keep.example/page');
+  attrSpan.setAttributes({ 'url.full': undefined, 'http.response.status_code': 200 });
+  attrSpan.end();
+  const [recorded] = attrTracer.getRecordedSpans();
+  assert.equal(recorded?.attributes?.['url.full'], 'https://keep.example/page');
+  assert.equal(recorded?.attributes?.['http.response.status_code'], 200);
+
+  // fetchSpans skips non-object items, skips isExpectedMiss on outcome === 'ok', and catches callback errors per item.
+  const checkedStatuses: number[] = [];
+  const spans = fetchSpans({
+    traceId: 'a'.repeat(32),
+    parentSpanId: 'b'.repeat(16),
+    via: 'site-1',
+    endTimeMs: Date.now(),
+    replyText: JSON.stringify({
+      results: [
+        null,
+        123,
+        { url: 'https://ok.example/', status: 200, outcome: 'ok', body: 'ok' },
+        { url: 'https://throw.example/', status: 422, outcome: 'error', body: 'boom' },
+        { url: 'https://miss.example/', status: 422, outcome: 'error', body: 'miss' },
+      ],
+    }),
+    isExpectedMiss: (it) => {
+      checkedStatuses.push(it.status);
+      if (it.body === 'boom') throw new Error('classifier exploded');
+      return it.body === 'miss';
+    },
+  });
+  assert.equal(spans.length, 3);
+  assert.deepEqual(checkedStatuses, [422, 422], 'isExpectedMiss must not run on outcome === ok');
+  assert.equal(spans[0]?.attributes?.['url.full'], 'https://ok.example/');
+  assert.equal(spans[1]?.attributes?.['crawler.outcome'], 'error');
+  assert.equal(spans[2]?.attributes?.['crawler.outcome'], 'not_found');
+  assert.equal(spans[2]?.attributes?.['edgefetch.expected_miss'], true);
+
+  // flush registers its work with ctx.waitUntil synchronously before any await.
+  const waitUntilPromises: Promise<unknown>[] = [];
+  const flushTracer = RequestTracer.fromContext(
+    { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true },
+    'req-sync',
+    { authenticated: true },
+  );
+  const s = flushTracer.startSpan('edgefetch.scrape');
+  s.end();
+  const flushPromise = flushTracer.flush({
+    env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' },
+    fetchFn: (async () => new Response('{}', { status: 200 })) as unknown as typeof fetch,
+    ctx: { waitUntil: (p) => void waitUntilPromises.push(p) },
+  });
+  assert.equal(waitUntilPromises.length, 1, 'flush must call ctx.waitUntil before awaiting');
+  assert.equal(await flushPromise, true);
+  await Promise.all(waitUntilPromises);
+
+  // An authenticated tracer carrying a 403 HTTP span must still export its OTLP body.
+  let auth403Posts = 0;
+  const auth403Tracer = RequestTracer.fromContext(
+    { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true },
+    'req-auth-403',
+    { authenticated: true },
+  );
+  const auth403Span = auth403Tracer.startSpan('edgefetch.http', {
+    kind: 2,
+    attributes: { 'http.response.status_code': 403, 'url.path': '/v1/scrape' },
+  });
+  auth403Span.setStatus(false, 'forbidden');
+  auth403Span.end();
+  const auth403Flushed = await auth403Tracer.flush({
+    env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' },
+    fetchFn: (async () => {
+      auth403Posts++;
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch,
+  });
+  assert.equal(auth403Flushed, true);
+  assert.equal(auth403Posts, 1, 'authenticated 403 trace must export OTLP payload');
+
+  // Native-only flushes (no OTLP endpoint) must not drain the public_unauth OTLP rate-limit budget.
+  resetOtlpExportLimitersForTests();
+  for (let i = 0; i < PUBLIC_UNAUTH_OTLP_CAPACITY + 5; i++) {
+    const pubTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/openapi.json'));
+    const pubSpan = pubTracer.startSpan('edgefetch.http', {
+      kind: 2,
+      attributes: { 'http.response.status_code': 200, 'url.path': '/openapi.json' },
+    });
+    pubSpan.end();
+    await pubTracer.flush({ env: {}, nativeSpanSink: () => {} });
+  }
+  assert.equal(mayExport('public_unauth'), true, 'nativeSpanSink without OTLP endpoint must not drain OTLP budget');
+
+  // Empty span/result slices must not invoke Go WASM.
+  const emptyTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+  countWasmCallsForTests(true);
+  assert.deepEqual(emptyTracer.getRecordedSpans(), []);
+  assert.deepEqual(fetchSpans({ traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'site-1', endTimeMs: Date.now(), replyText: '{"results":[]}' }), []);
+  const emptyCalls = countWasmCallsForTests(false);
+  assert.equal(emptyCalls.size, 0, `expected 0 WASM calls for empty slices, got ${JSON.stringify(Object.fromEntries(emptyCalls))}`);
 });
 
 test('the collector limits addresses, checks its schema and keeps repeated errors', async () => {
@@ -1987,22 +2076,6 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
   assert.equal(((await transientAfterPromo.json()) as { deduplicated: boolean }).deduplicated, true);
   assert.equal(putCalls, 1, 'Transient upload after stored promotion must deduplicate without re-PUTting');
   assert.equal(headCalls, 1);
-
-  // `sanitizeErrorMessageForSpan` & `sanitizeSpanAttributes` scrub ws://, wss://, JSON-escaped https:\/\/, schemeless userinfo, colon tokens, and password=
-  const secretSamples = [
-    'WebSocket dial failed wss://agent:TEST_SECRET_123@hub.example.com/agent/ws?token=TEST_SECRET_456',
-    'connect ws://user:TEST_SECRET_123@198.51.100.10:8080/ws?sig=TEST_SECRET_456 refused',
-    'proxy connect user:TEST_SECRET_123@proxy.example.com:8080 failed',
-    'upstream body: {"url":"https:\\/\\/user:TEST_SECRET_123@example.com\\/cb?code=TEST_SECRET_456"}',
-    'auth header rejected: api_key: TEST_SECRET_123, access_token: "TEST_SECRET_456"',
-    'login error password=TEST_SECRET_123',
-  ];
-  for (const sample of secretSamples) {
-    const cleanErr = sanitizeErrorMessageForSpan(sample);
-    const cleanAttrs = sanitizeSpanAttributes({ detail: sample });
-    assert.ok(!cleanErr.includes('TEST_SECRET_'), `sanitizeErrorMessageForSpan leaked secret in: ${cleanErr}`);
-    assert.ok(!String(cleanAttrs.detail).includes('TEST_SECRET_'), `sanitizeSpanAttributes leaked secret in: ${String(cleanAttrs.detail)}`);
-  }
 
   // List-container fences escape `<` as prose without inverting trailing prose, while top-level blank-line fences preserve raw code across checkpoints
   const docC2 = [

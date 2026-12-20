@@ -4,7 +4,6 @@ import { isPrivateRequestPayload } from '../caller-input';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse } from '../oauth';
 import { setActiveSpanAttribute } from '../otel';
-import { sanitizeUrlForSpan } from '../span-redaction';
 import { readBodyTextCapped } from '../safe-input';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../search-index';
 import { renderStoredPage } from '../stored-pages';
@@ -120,7 +119,7 @@ export async function handleIngestTab(c: RouteContext): Promise<Response | null>
         );
       }
       const collectionId = resolvedClipCollection.displayId;
-      setActiveSpanAttribute('url.full', sanitizeUrlForSpan(cleanUrl));
+      setActiveSpanAttribute('url.full', cleanUrl);
       setActiveSpanAttribute('edgefetch.collection_id', collectionId);
 
       const clippedMarkdown = typeof clipPayload.markdown === 'string' ? clipPayload.markdown.trim() : '';

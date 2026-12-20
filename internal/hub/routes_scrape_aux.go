@@ -350,7 +350,7 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 	}
 	pu.Fragment = ""
 	cleanURL := pu.String()
-	span.SetAttribute("url.full", otel.SanitizeURL(cleanURL))
+	span.SetAttribute("url.full", cleanURL)
 
 	md := strings.TrimSpace(extract.SanitizeScrapedMarkdown(clip.Markdown))
 	title := strings.TrimSpace(extract.SanitizeScrapedMeta(clip.Title))

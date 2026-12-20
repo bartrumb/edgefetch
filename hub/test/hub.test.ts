@@ -51,7 +51,6 @@ import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
 import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, isValidRedirectUri, matchesRegisteredRedirectUri, oauthCorsHeaders, parseRequestedScopes, readCookie, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
-import { buildCrawlChildSpans } from '../src/crawl-spans.ts';
 import {
   RequestTracer,
   createRequestTraceContext,
@@ -60,8 +59,7 @@ import {
   parseTraceparent,
   setActiveSpanAttribute,
 } from '../src/otel.ts';
-import { flushOtlpSpans, parseOtlpHeaders, resolveOtlpTracesUrl } from '../src/otlp-export.ts';
-import { sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/span-redaction.ts';
+import { fetchSpans } from '../src/otlp-export.ts';
 import { encodeBodyForWire } from '../src/bytes.ts';
 import { validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
@@ -1169,15 +1167,8 @@ test('OTLP export, traceparent, and a client with several hubs', async () => {
   assert.equal(reqCtx.headers['x-trace-id'], '4bf92f3577b34da6a3ce929d0e0e4736');
   assert.match(reqCtx.headers.traceparent ?? '', /^00-4bf92f3577b34da6a3ce929d0e0e4736-[0-9a-f]{16}-01$/);
 
-  // 2. OTLP endpoint normalization, header parsing, and JSON trace export
-  assert.equal(resolveOtlpTracesUrl('https://api.honeycomb.io'), 'https://api.honeycomb.io/v1/traces');
-  assert.equal(resolveOtlpTracesUrl('https://otlp.grafana.net/otlp/'), 'https://otlp.grafana.net/otlp/v1/traces');
-  assert.deepEqual(parseOtlpHeaders('Authorization=Bearer%20secret, x-honeycomb-team=team_123'), {
-    Authorization: 'Bearer secret',
-    'x-honeycomb-team': 'team_123',
-  });
-
-  const childSpans = buildCrawlChildSpans({
+  // 2. The requests a node reports are exported with the trace, to the collector and with the headers of the settings
+  const childSpans = fetchSpans({
     traceId: reqCtx.context.traceId,
     parentSpanId: reqCtx.context.spanId,
     via: 'agent:mac-mini-1',
@@ -1197,18 +1188,18 @@ test('OTLP export, traceparent, and a client with several hubs', async () => {
     }),
   });
   assert.equal(childSpans.length, 1);
-  assert.equal(childSpans[0]?.attributes?.['url.full'], 'https://docs.example.com/guide');
+  const exported = RequestTracer.fromContext(reqCtx.context);
+  exported.recordSpans(childSpans);
 
   let capturedOtlpUrl = '';
   let capturedOtlpHeaders: Record<string, string> = {};
   let capturedOtlpBody = '';
-  const okFlush = await flushOtlpSpans({
+  const okFlush = await exported.flush({
     env: {
       OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com',
       OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer%20otlp_tok',
       OTEL_SERVICE_NAME: 'edgefetch-test-hub',
     },
-    spans: childSpans,
     fetchFn: async (input, init) => {
       capturedOtlpUrl = String(input);
       capturedOtlpHeaders = Object.fromEntries(new Headers(init?.headers).entries());
@@ -1221,6 +1212,7 @@ test('OTLP export, traceparent, and a client with several hubs', async () => {
   assert.equal(capturedOtlpHeaders.authorization, 'Bearer otlp_tok');
   assert.match(capturedOtlpBody, /"edgefetch-test-hub"/);
   assert.match(capturedOtlpBody, /"4bf92f3577b34da6a3ce929d0e0e4736"/);
+  assert.match(capturedOtlpBody, /"https:\/\/docs\.example\.com\/guide"/);
 
   // 3. EdgeFetchClient multi-controller HA failover (503 on primary -> 200 on standby Go hub)
   const hitUrls: string[] = [];
@@ -1900,49 +1892,7 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
   assert.equal(errSpan.statusOk, false);
   assert.ok(!errSpan.errorMessage?.includes('supersecrettoken123'));
 
-  // 3. Sanitization & malformed URL fallback in buildCrawlChildSpans
-  assert.equal(sanitizeUrlForSpan('https://user:pass@example.com/path?token=secret#frag'), 'https://example.com/path');
-  assert.equal(sanitizeUrlForSpan('http://user:pw@not a valid url/path?api_key=leak'), 'http://not a valid url/path');
-  assert.equal(sanitizeUrlForSpan('ht!tp://user:p@ss@evil.com/path?token=SECRET#frag'), 'ht!tp://evil.com/path');
-  const sanitizedAttrs = sanitizeSpanAttributes({
-    'url.full': 'https://a:b@docs.example.com/api?code=123',
-    authorization: 'Bearer top-secret',
-    'x-api-key': 'HYPHEN_API_KEY_SECRET',
-    'private-key': 'HYPHEN_PRIVATE_KEY_SECRET',
-    'api.key': 'DOT_API_KEY_SECRET',
-    'oauth.token_present': true,
-    note: 'using Bearer abcdefghij and efc_1234567890abcdef',
-  });
-  assert.equal(sanitizedAttrs['url.full'], 'https://docs.example.com/api');
-  assert.equal(sanitizedAttrs.authorization, '[redacted]');
-  assert.equal(sanitizedAttrs['x-api-key'], '[redacted]');
-  assert.equal(sanitizedAttrs['private-key'], '[redacted]');
-  assert.equal(sanitizedAttrs['api.key'], '[redacted]');
-  assert.equal(sanitizedAttrs['oauth.token_present'], true);
-  assert.ok(!String(sanitizedAttrs.note).includes('abcdefghij'));
-  assert.ok(!String(sanitizedAttrs.note).includes('efc_1234567890abcdef'));
-
-  const malformedChild = buildCrawlChildSpans({
-    traceId: '44444444444444444444444444444444',
-    parentSpanId: 'dddddddddddddddd',
-    via: 'container',
-    endTimeMs: 1_700_000_000_000,
-    replyText: JSON.stringify({
-      results: [
-        {
-          url: 'https://user:pw@bad url?token=CANARY',
-          status: 200,
-          outcome: 'ok Bearer child_secret_123',
-          timing: { proto: 'h2 Bearer proto_secret_456' },
-        },
-      ],
-    }),
-  });
-  assert.ok(!String(malformedChild[0]?.attributes?.['url.full']).includes('CANARY'));
-  assert.ok(!String(malformedChild[0]?.attributes?.['crawler.outcome']).includes('child_secret_123'));
-  assert.ok(!String(malformedChild[0]?.attributes?.['network.protocol.name']).includes('proto_secret_456'));
-
-  // 4. Unsampled trace (`-00`) suppresses OTLP POST while propagating `-00` headers
+  // 3. Unsampled trace (`-00`) suppresses OTLP POST while propagating `-00` headers
   let unsampledFetchCalled = false;
   const unsampled = RequestTracer.fromRequest(
     new Request('https://hub.example.com/v1/scrape', {

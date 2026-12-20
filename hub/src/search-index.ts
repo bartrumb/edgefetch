@@ -6,7 +6,6 @@
  */
 
 import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer, type TraceContext } from './otel';
-import { sanitizeUrlForSpan } from './span-redaction';
 import { fitOneCall } from './markdown-checks';
 import { sanitizeStorageUserId, type ArtifactVisibility } from './storage';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
@@ -166,7 +165,7 @@ export class D1FtsSearchIndex {
         'db.system': 'sqlite',
         'db.operation': 'replace_page_chunks',
         'edgefetch.collection_id': collectionId,
-        'url.full': sanitizeUrlForSpan(params.url),
+        'url.full': params.url,
       },
       async (span) => {
         const result = await this.replace(params);

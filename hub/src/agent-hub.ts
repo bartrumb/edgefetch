@@ -52,7 +52,8 @@ type CleanHello = Partial<
 > & { relay?: boolean };
 
 /** What can be believed of it, decided in Go (`fleet.Hello`). `relay` is set for a version that can answer whole requests. */
-const cleanHello = (hello: NodeHello): CleanHello => callCoreWasm<CleanHello>('node_hello', hello);
+const cleanHello = (hello: unknown): CleanHello =>
+  hello && typeof hello === 'object' && !Array.isArray(hello) ? callCoreWasm<CleanHello>('node_hello', hello) : {};
 
 /** The part of `nodecall.Round` that a call knows. */
 interface CallRound {

@@ -465,7 +465,7 @@ function sliceUtf8(s: string, maxBytes: number): string {
 const isRecord = (v: unknown): v is Json => Boolean(v && typeof v === 'object' && !Array.isArray(v));
 
 function capUrlValue(v: unknown): unknown {
-  if (typeof v !== 'string') return v;
+  if (typeof v !== 'string') return null;
   return v.length * 3 <= MAX_JUDGED_TEXT || utf8Encoder.encode(v).byteLength <= MAX_JUDGED_TEXT ? v : '';
 }
 

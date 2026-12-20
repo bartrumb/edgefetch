@@ -120,3 +120,15 @@ func TestHandleTraceRPCRateLimitKey(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleTraceRPCRedactTextBoundsAndTrims(t *testing.T) {
+	payload, _ := json.Marshal(map[string]string{"text": "   token=CANARY " + strings.Repeat("z", 400) + "   "})
+	out, handled, err := handleTraceRPC("redact_text", payload)
+	if err != nil || !handled {
+		t.Fatalf("redact_text err=%v handled=%v", err, handled)
+	}
+	got, _ := out.(map[string]any)["text"].(string)
+	if !strings.HasPrefix(got, "token=[REDACTED] ") || strings.Contains(got, "CANARY") || len(got) != 256 {
+		t.Errorf("redact_text = %q (len=%d), want trimmed 256-byte redacted text", got, len(got))
+	}
+}

@@ -6,6 +6,7 @@ package nodecall
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/url"
 	"slices"
 	"strings"
@@ -22,14 +23,16 @@ const (
 	MaxCallBytes = MaxFrameBytes - 8<<10
 
 	defaultMaxSeconds = 60
+	maxCallSeconds    = 365 * 24 * 3600
 	defaultPauseMs    = 1_000
 	maxPauseMs        = 30_000
 )
 
 // Request is what the rules need to know about one request of a call.
 type Request struct {
-	ID   string `json:"id,omitempty"`
-	URL  string `json:"url"`
+	ID      string `json:"id,omitempty"`
+	EmptyID bool   `json:"emptyId,omitempty"`
+	URL     string `json:"url"`
 	Host string `json:"host,omitempty"`
 	// NeedsBrowser is set when only a browser can do it, and MayRender also when a browser may turn out to be needed.
 	NeedsBrowser bool `json:"needsBrowser,omitempty"`
@@ -112,8 +115,8 @@ func Read(body string) (Call, *Refusal) {
 	}
 
 	call := Call{Hosts: []string{}, MaxSeconds: defaultMaxSeconds, PauseMs: defaultPauseMs}
-	if seconds, _ := raw["maxSeconds"].(float64); seconds > 0 {
-		call.MaxSeconds = seconds
+	if seconds, _ := raw["maxSeconds"].(float64); !math.IsNaN(seconds) && seconds > 0 {
+		call.MaxSeconds = min(seconds, maxCallSeconds)
 	}
 	options, _ := raw["options"].(map[string]any)
 	if pause, _ := options["pauseMs"].(float64); pause >= 1 {
@@ -125,6 +128,9 @@ func Read(body string) (Call, *Refusal) {
 		interact, _ := fields["interact"].(map[string]any)
 		session, _ := interact["sessionId"].(string)
 		r := NewRequest(text("id"), text("url"), text("kind"), text("renderMode"), fields["interact"] != nil, session)
+		if s, ok := fields["id"].(string); ok && s == "" {
+			r.EmptyID = true
+		}
 		r.SiteDoc = fields["siteDoc"] != nil && fields["siteDoc"] != false
 		call.Requests = append(call.Requests, r)
 		call.NeedsBrowser = call.NeedsBrowser || r.NeedsBrowser

@@ -1230,8 +1230,7 @@ async function loadTsSdk() {
 }
 
 async function loadHubBotAuth() {
-  const load = (...parts) => import(pathToFileURL(path.join(REPO_ROOT, 'hub', ...parts)).href);
-  return { ...(await load('src', 'bot-auth.ts')), ...(await load('test', 'support', 'bot-auth.ts')) };
+  return import(pathToFileURL(path.join(REPO_ROOT, 'test', 'support', 'bot-auth.mjs')).href);
 }
 
 function findPythonBinary() {

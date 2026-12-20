@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,7 +23,46 @@ const (
 	MaxCooldown = time.Hour
 	// PinTTL is how long a host stays with one node after its last request.
 	PinTTL = 30 * time.Minute
+
+	// MaxReplyBodyBytes matches internal/classify/waf_page.go's HTML scan window.
+	MaxReplyBodyBytes = 98_304
+	// MaxReplyTextBytes caps individual strings projected into Judge.
+	MaxReplyTextBytes = 16_384
+	// MaxReplyHeaderBytes caps serialized headers per judged result.
+	MaxReplyHeaderBytes = 32_768
+	// MaxActions bounds browser action arrays in a node reply (browser.MaxInteractActions is 50).
+	MaxActions = 256
 )
+
+var (
+	addressFields = []string{"finalUrl", "beforeUrl", "afterUrl"}
+	actionFields  = []string{"actionResults", "actions"}
+	bodyStatuses  = []int{429}
+)
+
+// ReplyShape tells a caller outside Go which parts of a node's reply Judge reads, so huge page bodies stay out of WASM.
+type ReplyShape struct {
+	AddressFields []string `json:"addressFields"`
+	ActionFields  []string `json:"actionFields"`
+	BodyStatuses  []int    `json:"bodyStatuses"`
+	BodyBytes     int      `json:"bodyBytes"`
+	TextBytes     int      `json:"textBytes"`
+	HeaderBytes   int      `json:"headerBytes"`
+	MaxActions    int      `json:"maxActions"`
+}
+
+// ShapeOfReply returns the exact field names and byte bounds Judge inspects.
+func ShapeOfReply() ReplyShape {
+	return ReplyShape{
+		AddressFields: slices.Clone(addressFields),
+		ActionFields:  slices.Clone(actionFields),
+		BodyStatuses:  slices.Clone(bodyStatuses),
+		BodyBytes:     MaxReplyBodyBytes,
+		TextBytes:     MaxReplyTextBytes,
+		HeaderBytes:   MaxReplyHeaderBytes,
+		MaxActions:    MaxActions,
+	}
+}
 
 // Reply is a node's reply, with what the hub knows about the job.
 type Reply struct {
@@ -147,7 +187,7 @@ func readAnswer(result map[string]any, now int64) answer {
 		a.RetryAfterMs, a.retry = int64(ms), true
 	}
 	a.challenge = a.Outcome.Outcome == string(classify.OutcomeChallenge) || object("waf") != nil
-	if a.Status == 429 && !a.challenge {
+	if slices.Contains(bodyStatuses, a.Status) && !a.challenge {
 		// A node older than the hub may not know the challenge page.
 		page := classify.WAFChallengeInput{Status: a.Status, Headers: map[string]string{}}
 		for name, value := range object("headers") {
@@ -165,7 +205,7 @@ func readAnswer(result map[string]any, now int64) answer {
 
 func (a answer) verdict(request Request, limits Limits) Verdict {
 	left := limits.DeadlineAt - limits.Now
-	if a.Status == 429 && !a.challenge {
+	if slices.Contains(bodyStatuses, a.Status) && !a.challenge {
 		wait := DefaultRateLimitWait.Milliseconds()
 		if a.retry {
 			wait = a.RetryAfterMs
@@ -226,7 +266,7 @@ func (reply Reply) corrections(request Request, result map[string]any) []Change 
 		changes = append(changes, Change{Path: []any{"id"}, Value: quote(request.ID)})
 	}
 	addresses := func(from map[string]any, path ...any) {
-		for _, field := range []string{"finalUrl", "beforeUrl", "afterUrl"} {
+		for _, field := range addressFields {
 			raw, present := from[field]
 			if !present {
 				continue
@@ -245,6 +285,10 @@ func (reply Reply) corrections(request Request, result map[string]any) []Change 
 	}
 	actions := func(from map[string]any, field string, path ...any) {
 		list, _ := from[field].([]any)
+		if len(list) > MaxActions {
+			changes = append(changes, Change{Path: append(append([]any{}, path...), field)})
+			return
+		}
 		for i, item := range list {
 			if action, ok := item.(map[string]any); ok {
 				addresses(action, append(append([]any{}, path...), field, i)...)
@@ -252,8 +296,9 @@ func (reply Reply) corrections(request Request, result map[string]any) []Change 
 		}
 	}
 	addresses(result)
-	actions(result, "actionResults")
-	actions(result, "actions")
+	for _, field := range actionFields {
+		actions(result, field)
+	}
 	if interact, ok := result["interact"].(map[string]any); ok {
 		actions(interact, "actionResults", "interact")
 	}

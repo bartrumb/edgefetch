@@ -78,6 +78,13 @@ func TestGenerateSignAndVerifyRFC9421(t *testing.T) {
 		t.Fatal("expected tampered @target-uri to fail verification")
 	}
 
+	// Changed method must fail closed
+	tamperedMethod, _ := http.NewRequest(http.MethodPost, "https://docs.example.com/guide?page=1", nil)
+	tamperedMethod.Header = req.Header.Clone()
+	if err := VerifyRequest(tamperedMethod, pub, now); err == nil {
+		t.Fatal("expected changed @method to fail verification")
+	}
+
 	// Self-signed Cloudflare Verified Bots directory response (`draft-meunier-http-message-signatures-directory`)
 	dirBody, err := signer.DirectoryJSON()
 	if err != nil {
@@ -449,6 +456,13 @@ func TestVerifyRequestEdgeCasesAndConcurrentRace(t *testing.T) {
 	missingCovered.Header.Del("Signature-Agent")
 	if err := VerifyRequest(missingCovered, pub, now); err == nil {
 		t.Fatal("expected missing covered header error")
+	}
+
+	// Changed covered header value (Signature-Agent tampered)
+	changedAgent := req.Clone(req.Context())
+	changedAgent.Header.Set("Signature-Agent", `"https://evil.example.org/dir"`)
+	if err := VerifyRequest(changedAgent, pub, now); err == nil {
+		t.Fatal("expected changed Signature-Agent value to fail verification")
 	}
 
 	// Invalid signature bytes & wrong public key

@@ -58,7 +58,7 @@ func Choose(job Job, nodes []Node, pinned string) (Choice, bool) {
 	least := slices.MinFunc(open, func(a, b Node) int { return cmp.Compare(a.load(), b.load()) }).load()
 
 	pin := ""
-	if i := slices.IndexFunc(nodes, func(n Node) bool { return pinned != "" && n.SiteID == pinned }); i >= 0 {
+	if i := slices.IndexFunc(nodes, func(n Node) bool { return strings.TrimSpace(pinned) != "" && n.SiteID == pinned }); i >= 0 {
 		if node := nodes[i]; node.starts(job) || !starts && node.load() <= least {
 			return Choice{Node: node, Starts: starts, Pin: pinned}, true
 		}

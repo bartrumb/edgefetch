@@ -85,7 +85,10 @@ type Judgement struct {
 func Judge(reply Reply, results []map[string]any) Judgement {
 	out := Judgement{Results: make([]Judged, len(results)), Health: map[string]HostHealth{}}
 	for i, result := range results {
-		request := reply.Requests[i]
+		var request Request
+		if i < len(reply.Requests) {
+			request = reply.Requests[i]
+		}
 		judged := Judged{Changes: reply.corrections(request, result)}
 		answer := readAnswer(result, reply.Now)
 		pause := reply.PauseMs

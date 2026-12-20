@@ -110,10 +110,30 @@ export async function persistFetch(
 }
 
 /** One child span per fetched URL. */
-export function recordChildSpans(spans: DispatchSpans, via: string, bodyText: string): void {
+export function recordChildSpans(call: HubFetchCall, spans: DispatchSpans, via: string, bodyText: string): void {
   const { localTracer, dispatchSpan } = spans;
   if (localTracer.suppressed || !localTracer.sampled) return;
+  const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(call.source)?.[1];
   localTracer.recordSpans(
-    fetchSpans({ traceId: localTracer.traceId, parentSpanId: dispatchSpan.spanId, via, endTimeMs: Date.now(), replyText: bodyText }),
+    fetchSpans({
+      traceId: localTracer.traceId,
+      parentSpanId: dispatchSpan.spanId,
+      via,
+      endTimeMs: Date.now(),
+      replyText: bodyText,
+      ...(workdaySpecForSpans
+        ? {
+            // A guessed Workday site answering its unknown-site 422 (or another definitive CXS miss)
+            // is an expected probe result, not a fetch error (Go: jobs.IsWorkdayDefinitiveMiss).
+            isExpectedMiss: (it: { status: number; contentType: string; body: string }) =>
+              callCoreWasm<{ ok: boolean }>('jobs_workday_miss', {
+                specId: workdaySpecForSpans,
+                status: it.status,
+                contentType: it.contentType,
+                body: it.body,
+              }).ok,
+          }
+        : {}),
+    }),
   );
 }

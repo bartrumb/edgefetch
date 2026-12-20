@@ -406,7 +406,7 @@ export class RequestTracer {
 
   /** The finished spans as they would be exported. */
   getRecordedSpans(): OtlpSpanInput[] {
-    return prepareSpans({}, this.state.spans, this.state.authenticated).spans;
+    return this.state.spans.length === 0 ? [] : prepareSpans({}, this.state.spans, this.state.authenticated).spans;
   }
 
   async flush(params: {
@@ -428,8 +428,7 @@ export class RequestTracer {
     const work = (async (): Promise<boolean> => {
       // The response goes out first: on a new isolate any DO check or Go engine call happens after the reply.
       await new Promise((resolve) => setTimeout(resolve, 0));
-      const devTelOn = await isDevTelemetryEnabled(params.env);
-      if (!hasSink && !devTelOn) return false;
+      if (!hasSink && !(await isDevTelemetryEnabled(params.env))) return false;
       let prepared: ReturnType<typeof prepareSpans>;
       try {
         prepared = prepareSpans(params.env, batch, this.state.authenticated);
@@ -442,7 +441,7 @@ export class RequestTracer {
       emitNativeSpans(params.nativeSpanSink, prepared.spans);
       const [otlpOk, devTelOk] = await Promise.all([
         Boolean(prepared.url) && mayExport(audience) ? sendSpans(prepared, params.fetchFn ?? params.env.SAFE_FETCH) : false,
-        devTelOn && audience === 'authenticated' && Boolean(prepared.mayReport)
+        audience === 'authenticated' && Boolean(prepared.mayReport)
           ? flushDevErrorTelemetry(params.env, prepared.spans, params.fetchFn)
           : false,
       ]);

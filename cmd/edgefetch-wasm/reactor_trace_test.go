@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 )
 
 func TestHandleTraceRPCOTLPPrepare(t *testing.T) {
@@ -78,6 +80,25 @@ func TestHandleTraceRPCOTLPPrepare(t *testing.T) {
 	um := outUnauth.(map[string]any)
 	if um["body"] != nil || um["headers"] != nil {
 		t.Errorf("expected unauth_rejected to skip body/headers serialization, got body=%v headers=%v", um["body"], um["headers"])
+	}
+
+	// 5. Authenticated flag overrides unauth_rejected in Go and preserves OTLP body/headers.
+	outAuth403, _, err := handleTraceRPC("otlp_prepare", json.RawMessage(`{
+		"endpoint": "https://collector.example",
+		"authenticated": true,
+		"service": "edgefetch-hub",
+		"version": "2.9.4",
+		"spans": [
+			{"traceId":"`+strings.Repeat("a", 32)+`","spanId":"`+strings.Repeat("b", 16)+`","name":"edgefetch.http","kind":2,"startTimeMs":1000,"endTimeMs":1010,"statusOk":false,"attributes":{"http.response.status_code":403,"url.path":"/v1/scrape"}},
+			{"traceId":"`+strings.Repeat("a", 32)+`","spanId":"`+strings.Repeat("c", 16)+`","name":"edgefetch.scrape","startTimeMs":1000,"endTimeMs":1010,"statusOk":false}
+		]
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	am := outAuth403.(map[string]any)
+	if bodyStr, _ := am["body"].(string); am["audience"] != "authenticated" && am["audience"] != otlp.Authenticated || bodyStr == "" {
+		t.Errorf("authenticated 403 trace dropped body: audience=%v body=%q", am["audience"], bodyStr)
 	}
 }
 

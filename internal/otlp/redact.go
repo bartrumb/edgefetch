@@ -1,6 +1,7 @@
 package otlp
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -88,12 +89,30 @@ func Redact(s Span) Span {
 // URL returns an address without credentials, query string, fragment and the one-time tokens some paths hold.
 func URL(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if len(raw) >= 5 && strings.EqualFold(raw[:5], "blob:") {
-		return truncate("blob:"+URL(raw[5:]), maxAttributeBytes)
+	hasBlob := false
+	for len(raw) >= 5 && strings.EqualFold(raw[:5], "blob:") {
+		hasBlob = true
+		raw = strings.TrimSpace(raw[5:])
+	}
+	raw = truncate(raw, maxReadBytes)
+	if raw == "" {
+		if hasBlob {
+			return "blob:"
+		}
+		return ""
 	}
 	cleaned := politeness.SanitizeURL(raw)
-	if !strings.Contains(cleaned, "://") && !strings.HasPrefix(cleaned, "/") {
-		cleaned = Text(cleaned)
+	if u, err := url.Parse(cleaned); err == nil && u.Scheme != "" && u.Host != "" {
+		if u.Path != "" {
+			u.Path = redactInlineSecrets(u.Path)
+			u.RawPath = ""
+		}
+		cleaned = u.String()
+	} else {
+		cleaned = redactInlineSecrets(cleaned)
+	}
+	if hasBlob {
+		return truncate("blob:"+cleaned, maxAttributeBytes)
 	}
 	return truncate(cleaned, maxAttributeBytes)
 }
@@ -103,7 +122,10 @@ func Text(s string) string {
 	if s == "" {
 		return ""
 	}
-	s = politeness.RedactEmbeddedURLs(truncate(s, maxReadBytes))
+	return redactInlineSecrets(politeness.RedactEmbeddedURLs(truncate(s, maxReadBytes)))
+}
+
+func redactInlineSecrets(s string) string {
 	p := patterns()
 	for _, re := range []*regexp.Regexp{p.bearer, p.basic, p.hubToken, p.assignment, p.userID, p.prefixedCode, p.code} {
 		s = replaceValue(re, s)

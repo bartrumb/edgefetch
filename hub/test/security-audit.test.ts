@@ -391,10 +391,16 @@ test('a node can answer only for its own job and stored files', async () => {
 });
 
 test('rate limits count an IPv6 /64 block as one client', async () => {
-  assert.equal(clientRateLimitKey('2001:db8:abcd:1234:9999:8888:7777:6666'), clientRateLimitKey('2001:db8:abcd:1234::1'));
+  assert.equal(clientRateLimitKey('2001:db8:abcd:1234:9999:8888:7777:6666'), '2001:0db8:abcd:1234::/64');
+  assert.equal(clientRateLimitKey('2001:db8:abcd:1234::1'), '2001:0db8:abcd:1234::/64');
   assert.notEqual(clientRateLimitKey('2001:db8:abcd:1234::1'), clientRateLimitKey('2001:db8:abcd:1235::1'));
   assert.equal(clientRateLimitKey('::ffff:198.51.100.42'), '198.51.100.42');
-  assert.equal(clientRateLimitKey(null), clientRateLimitKey('not-an-ip'));
+  assert.equal(clientRateLimitKey('::1'), '127.0.0.1');
+  assert.equal(clientRateLimitKey('[::1]:8080'), '127.0.0.1');
+  assert.equal(clientRateLimitKey('1.2.3.4:8080, 5.6.7.8'), '1.2.3.4');
+  assert.equal(clientRateLimitKey(null), 'local');
+  assert.equal(clientRateLimitKey(''), 'local');
+  assert.equal(clientRateLimitKey('not-an-ip'), 'not-an-ip');
 
   // 5. M8: `/v1/agent` strips `navigate` and `executeJavascript` from model-invented `interact_browser` actions!
   const dispatchedPayloads: Array<Record<string, unknown>> = [];

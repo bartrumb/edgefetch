@@ -17,6 +17,8 @@ func TestTracesURL(t *testing.T) {
 		{"not a url", ""},
 		{"ftp://otel.example.com", ""},
 		{"https:///nohost", ""},
+		{"https://user:pass@otel.example.com", ""},
+		{"https://user@otel.example.com/otlp", ""},
 		{"https://otel.example.com/#part", ""},
 		{"https://otel.example.com", "https://otel.example.com/v1/traces"},
 		{"https://otel.example.com/collector/", "https://otel.example.com/collector/v1/traces"},
@@ -102,6 +104,8 @@ func TestURL(t *testing.T) {
 		"https://u:p@[bad/p?tok=1#f":                                     "https://[bad/p",
 		"https://user:pass@bad host/path?token=1#frag":                   "https://bad host/path",
 		"blob:https://h.example/uuid?token=SECRET":                       "blob:https://h.example/uuid",
+		"ht!tp://user:p@ss@evil.com/path?token=SECRET#frag":              "ht!tp://evil.com/path",
+		"api_key=CANARY_SCHEMELESS":                                      "api_key=[REDACTED]",
 	} {
 		if got := URL(in); got != want {
 			t.Errorf("URL(%q) = %q, want %q", in, got, want)
@@ -135,8 +139,14 @@ func TestTextHidesSecrets(t *testing.T) {
 		`exchange failed for code=CANARY_0123456789`,
 		`using Bearer CANARYabcdefghij and efc_CANARY1234567890`,
 		`Bearer:CANARY123`,
+		`Bearer : CANARY123`,
+		`Authorization: Basic dXNlcjpwYXNz`,
+		`Authorization: Basic YWRtaW46cGFzcw`,
+		`Basic : CANARY123`,
+		`auth_code=CANARY_1 oauth_code=123456 device_code=CANARY_2 verification_code=654321`,
+		`Bearer [REDACTED]CANARY_BYPASS token=[REDACTED_CANARY_BYPASS token=[REDACTED]CANARY_BYPASS2`,
 	} {
-		if got := Text(text); strings.Contains(got, "CANARY") {
+		if got := Text(text); strings.Contains(got, "CANARY") || strings.Contains(got, "dXNlcjpwYXNz") || strings.Contains(got, "YWRtaW46cGFzcw") || strings.Contains(got, "123456") || strings.Contains(got, "654321") {
 			t.Errorf("Text(%q) = %q", text, got)
 		}
 	}
@@ -150,7 +160,7 @@ func TestTextKeepsDiagnostics(t *testing.T) {
 		"apiKey=CANARY_1 next":                               "apiKey=[REDACTED] next",
 		`access_token="CANARY_5"`:                            `access_token="[REDACTED]"`,
 		"Bearer mysecret123":                                 "Bearer [REDACTED]",
-		"token=abcdef0123456789 then token=abcdef0123456789": "token=[REDACTED] then token=[REDACTED]",
+		"token=abcdef0123456789 then token=abcdef0123456789": "token=[REDACTED] then token=[REDACTED]", // gitleaks:allow
 	} {
 		if got := Text(in); got != want {
 			t.Errorf("Text(%q) = %q, want %q", in, got, want)
@@ -160,25 +170,38 @@ func TestTextKeepsDiagnostics(t *testing.T) {
 
 func TestRedactSpan(t *testing.T) {
 	attributes := map[string]any{
-		"url.full": "https://a:b@docs.example.com/api?code=123", "authorization": "Bearer top", "x-api-key": "k", "private-key": "k",
-		"api.key": "k", "webKey": "k", "Authorization-Key": "k", "subscription-key": "k", "session_id": "k", "sessionId": "k",
+		"url.full": "https://a:b@docs.example.com/api?code=123", "authorization": "Bearer top", "x-api-key": "k", "apikey": "k", "private-key": "k",
+		"api.key": "k", "webKey": "k", "Authorization-Key": "k", "subscription-key": "k", "session_id": "k", "sessionId": "k", "x-session-id": "k",
 		"UserID": "k", "bea.UserID": "k",
-		"userId": "alice", "admin.user_id": "bob", "edgefetch.interact.session_hash": "abc", "oauth.token_present": true, "tokens": 12,
+		"userId": "alice", "admin.user_id": "bob", "edgefetch.user_id": "u_1", "edgefetch.interact.session_hash": "abc", "oauth.token_present": true, "tokens": 12, "llm.input_tokens": 50,
 		"note": "api_key=CANARY", "long": strings.Repeat("é", 400),
+		"arr": []any{1, 2}, "obj": map[string]any{"k": "v"}, "nan": math.NaN(), "inf": math.Inf(1),
+		"token": []any{"CANARY_SLICE"}, "secret": map[string]any{"k": "CANARY"}, "password": 123456, "api_key": 987654,
 	}
 	in := Span{ErrorMessage: strings.Repeat("x", 5000), Attributes: attributes}
 	out := Redact(in)
+	for _, dropped := range []string{"arr", "obj", "nan", "inf"} {
+		if _, exists := out.Attributes[dropped]; exists {
+			t.Errorf("non-primitive attribute %q survived Redact: %v", dropped, out.Attributes[dropped])
+		}
+	}
 	if len(out.ErrorMessage) != maxErrorBytes {
 		t.Errorf("error length = %d", len(out.ErrorMessage))
 	}
-	for _, key := range []string{"authorization", "x-api-key", "private-key", "api.key", "webKey", "Authorization-Key", "subscription-key", "session_id", "sessionId", "UserID", "bea.UserID"} {
+	for _, key := range []string{"authorization", "x-api-key", "apikey", "private-key", "api.key", "webKey", "Authorization-Key", "subscription-key", "session_id", "sessionId", "x-session-id", "UserID", "bea.UserID", "token", "secret", "password", "api_key"} {
 		if out.Attributes[key] != redacted {
-			t.Errorf("%s = %v", key, out.Attributes[key])
+			t.Errorf("%s = %v, want %q", key, out.Attributes[key], redacted)
+		}
+	}
+	nonStringSecrets := Redact(Span{Attributes: map[string]any{"UserID": 55555, "tokens": []any{"CANARY_TOKENS_SLICE"}}})
+	for _, key := range []string{"UserID", "tokens"} {
+		if nonStringSecrets.Attributes[key] != redacted {
+			t.Errorf("non-string %s = %v, want %q", key, nonStringSecrets.Attributes[key], redacted)
 		}
 	}
 	for key, want := range map[string]any{
-		"url.full": "https://docs.example.com/api", "userId": "alice", "admin.user_id": "bob", "edgefetch.interact.session_hash": "abc",
-		"oauth.token_present": true, "tokens": 12, "note": "api_key=[REDACTED]", "long": strings.Repeat("é", 256),
+		"url.full": "https://docs.example.com/api", "userId": "alice", "admin.user_id": "bob", "edgefetch.user_id": "u_1", "edgefetch.interact.session_hash": "abc",
+		"oauth.token_present": true, "tokens": 12, "llm.input_tokens": 50, "note": "api_key=[REDACTED]", "long": strings.Repeat("é", 256),
 	} {
 		if out.Attributes[key] != want {
 			t.Errorf("%s = %v, want %v", key, out.Attributes[key], want)
@@ -217,5 +240,40 @@ func TestRedactionOfUnusualAddresses(t *testing.T) {
 		if got := Text(raw); strings.Contains(got, "SECRET-") {
 			t.Errorf("Text(%q) = %q", raw, got)
 		}
+	}
+}
+
+func TestBodyClampsNegativeAndOverflowTimestamps(t *testing.T) {
+	raw, err := Body("svc", "1.0", []Span{{
+		TraceID: "4bf92f3577b34da6a3ce929d0e0e4736", SpanID: "1122334455667788", Name: "neg",
+		Start: time.UnixMilli(-5000), End: time.UnixMilli(-1000), StatusOK: true,
+	}, {
+		TraceID: "4bf92f3577b34da6a3ce929d0e0e4736", SpanID: "2233445566778899", Name: "huge",
+		Start: time.Unix(20_000_000_000, 0), End: time.Unix(20_000_000_001, 0), StatusOK: true,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"-`) {
+		t.Fatalf("Body emitted negative UnixNano timestamp: %s", string(raw))
+	}
+	var got struct {
+		ResourceSpans []struct {
+			ScopeSpans []struct {
+				Spans []struct {
+					Name, StartTimeUnixNano, EndTimeUnixNano string
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	spans := got.ResourceSpans[0].ScopeSpans[0].Spans
+	if spans[0].StartTimeUnixNano != "0" || spans[0].EndTimeUnixNano != "0" {
+		t.Errorf("negative span timestamps = (%s, %s), want (0, 0)", spans[0].StartTimeUnixNano, spans[0].EndTimeUnixNano)
+	}
+	if spans[1].StartTimeUnixNano != "9000000000000000000" || spans[1].EndTimeUnixNano != "9000000000000000000" {
+		t.Errorf("overflow span timestamps = (%s, %s), want (9000000000000000000, 9000000000000000000)", spans[1].StartTimeUnixNano, spans[1].EndTimeUnixNano)
 	}
 }

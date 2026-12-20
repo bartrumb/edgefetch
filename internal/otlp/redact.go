@@ -16,8 +16,9 @@ const (
 
 	maxErrorBytes     = 256
 	maxAttributeBytes = 512
-	// maxReadBytes is how much of a text is looked at. What follows is dropped, never sent unread.
-	maxReadBytes = 4096
+	// maxReadBytes bounds regex scans after O(N) URL scrubbing; maxInputBytes caps raw URL/error inputs before O(N) URL scrubbing.
+	maxReadBytes  = 4096
+	maxInputBytes = 128 << 10
 
 	redacted = "[REDACTED]"
 )
@@ -53,7 +54,7 @@ var patterns = sync.OnceValue(func() (p struct {
 
 // Redact returns a span without secrets, sign-in data and the query strings of addresses, and with bounded texts.
 func Redact(s Span) Span {
-	s.ErrorMessage = truncate(Text(s.ErrorMessage), maxErrorBytes)
+	s.ErrorMessage = ErrorText(s.ErrorMessage)
 	if s.Attributes == nil {
 		return s
 	}
@@ -94,14 +95,14 @@ func URL(raw string) string {
 		hasBlob = true
 		raw = strings.TrimSpace(raw[5:])
 	}
-	raw = truncate(raw, maxReadBytes)
+	raw = truncate(raw, maxInputBytes)
 	if raw == "" {
 		if hasBlob {
 			return "blob:"
 		}
 		return ""
 	}
-	cleaned := politeness.SanitizeURL(raw)
+	cleaned := truncate(politeness.SanitizeURL(raw), maxReadBytes)
 	if u, err := url.Parse(cleaned); err == nil && u.Scheme != "" && u.Host != "" {
 		if u.Path != "" {
 			u.Path = redactInlineSecrets(u.Path)
@@ -122,7 +123,12 @@ func Text(s string) string {
 	if s == "" {
 		return ""
 	}
-	return redactInlineSecrets(politeness.RedactEmbeddedURLs(truncate(s, maxReadBytes)))
+	return redactInlineSecrets(truncate(politeness.RedactEmbeddedURLs(truncate(s, maxInputBytes)), maxReadBytes))
+}
+
+// ErrorText prepares an error message for a span or a caller reply: trimmed, without secrets, at most 256 bytes.
+func ErrorText(s string) string {
+	return truncate(Text(strings.TrimSpace(s)), maxErrorBytes)
 }
 
 func redactInlineSecrets(s string) string {
@@ -146,10 +152,14 @@ func replaceValue(re *regexp.Regexp, s string) string {
 			continue
 		}
 		if strings.EqualFold(s[from:to], redacted[:len(redacted)-1]) && to < len(s) && s[to] == ']' {
-			if to+1 == len(s) || strings.ContainsRune(" \t\r\n&\"'`,;)]}", rune(s[to+1])) {
+			after := to + 1
+			for after < len(s) && strings.ContainsRune(")]}\"'", rune(s[after])) {
+				after++
+			}
+			if after == len(s) || strings.ContainsRune(" \t\r\n&`,;", rune(s[after])) {
 				continue
 			}
-			for to < len(s) && !strings.ContainsRune(" \t\r\n&\"'`,;)}", rune(s[to])) {
+			for to < len(s) && !strings.ContainsRune(" \t\r\n&\"'`,;", rune(s[to])) {
 				to++
 			}
 		}

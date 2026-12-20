@@ -228,8 +228,15 @@ func (reply Reply) corrections(request Request, result map[string]any) []Change 
 			if !present {
 				continue
 			}
-			if address, _ := raw.(string); !reply.isPublic(address) {
+			address, ok := raw.(string)
+			clean, valid := "", false
+			if ok {
+				clean, valid = reply.cleanPublic(address)
+			}
+			if !valid {
 				changes = append(changes, Change{Path: append(append([]any{}, path...), field)})
+			} else if clean != address {
+				changes = append(changes, Change{Path: append(append([]any{}, path...), field), Value: quote(clean)})
 			}
 		}
 	}
@@ -267,13 +274,33 @@ func (reply Reply) corrections(request Request, result map[string]any) []Change 
 	return changes
 }
 
-func (reply Reply) isPublic(address string) bool {
-	u, err := url.Parse(strings.TrimSpace(address))
-	if err != nil || address == "" {
-		return false
+func (reply Reply) cleanPublic(address string) (string, bool) {
+	trimmed := strings.TrimSpace(address)
+	u, err := url.Parse(trimmed)
+	if err != nil || trimmed == "" {
+		return "", false
 	}
-	reason, _ := publichost.CheckURL(u, reply.SelfHost)
-	return reason == ""
+	if reason, _ := publichost.CheckURL(u, reply.SelfHost); reason != "" {
+		return "", false
+	}
+	u.Scheme = strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	port := u.Port()
+	if (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+		port = ""
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if port != "" {
+		u.Host = host + ":" + port
+	} else {
+		u.Host = host
+	}
+	if u.Path == "" {
+		u.Path = "/"
+	}
+	return u.String(), true
 }
 
 func containsFold(list []string, value string) bool {

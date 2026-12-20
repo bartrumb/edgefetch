@@ -254,9 +254,10 @@ class FetchDispatch {
     try {
       const { reply, ...waits } = await this.sendInTurn(batch);
       if (!reply) return { ...waits, retry: [] };
+      const retry = this.readReply(batch, reply);
       this.engine.recordSocketJob(ws, att, 'ok');
       this.sitesUsed.push(att.siteId);
-      return { ...waits, retry: this.readReply(batch, reply) };
+      return { ...waits, retry };
     } catch (e) {
       if (e instanceof HubFault) return { retry: [], hubFault: e };
       if (e instanceof PermanentJobError) return { retry: [], refused: e };
@@ -455,14 +456,13 @@ function artifactPolicyFor(node: AgentAttachment, policy: ArtifactDispatchPolicy
   return plain.mode === 'r2' ? plain : undefined;
 }
 
-/** The fields of a result that Go looks at. */
-const JUDGED_FIELDS = [
-  'status', 'outcome', 'problem', 'retryAfter', 'retryAfterMs', 'timing', 'waf', 'headers', 'finalUrl', 'beforeUrl', 'afterUrl', 'actionResults', 'actions', 'interact', 'artifact', 'artifactSet',
-];
 const MAX_JUDGED_TEXT = 16_384;
 /** Matches Go `internal/classify/waf_page.go` HTML scan ceiling. */
 const MAX_JUDGED_BODY = 98_304;
 const MAX_JUDGED_BATCH_BODY = 2_000_000;
+const MAX_JUDGED_HEADERS = 64;
+const MAX_JUDGED_HEADER_VALUE = 2_048;
+const MAX_JUDGED_TOTAL_BYTES = 3_500_000;
 
 const utf8Encoder = new TextEncoder();
 
@@ -472,20 +472,105 @@ function sliceUtf8(s: string, maxBytes: number): string {
   return s.slice(0, read ?? 0);
 }
 
-/** The results without their pages. Only a 429 keeps the start of its body, which may be a bot challenge. */
+const isRecord = (v: unknown): v is Json => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+
+function capUrlValue(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  return v.length * 3 <= MAX_JUDGED_TEXT || utf8Encoder.encode(v).byteLength <= MAX_JUDGED_TEXT ? v : '';
+}
+
+function projectActionAddresses(list: unknown): unknown[] | undefined {
+  if (!Array.isArray(list)) return undefined;
+  return list.map((item) => {
+    if (!isRecord(item)) return null;
+    const out: Json = {};
+    for (const k of ['finalUrl', 'beforeUrl', 'afterUrl'] as const) {
+      if (item[k] !== undefined) out[k] = capUrlValue(item[k]);
+    }
+    return out;
+  });
+}
+
+function projectHeaders429(raw: unknown): Json | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: Json = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= MAX_JUDGED_HEADERS) break;
+    if (typeof v !== 'string') continue;
+    out[sliceUtf8(k, 256)] = sliceUtf8(v, MAX_JUDGED_HEADER_VALUE);
+    count++;
+  }
+  return out;
+}
+
+/** Projects only the fields Go's `nodecall.Judge` inspects, bounded well under the 4 MiB WASM input budget. */
 function judgedPart(results: Json[]): string {
   const perBodyCap = Math.min(MAX_JUDGED_BODY, Math.floor(MAX_JUDGED_BATCH_BODY / Math.max(1, results.length)));
-  const parts = results.map((result) => {
-    const obj = result && typeof result === 'object' && !Array.isArray(result) ? result : {};
-    const part = Object.fromEntries(JUDGED_FIELDS.filter((f) => obj[f] !== undefined).map((f) => [f, obj[f]]));
-    if (obj.status !== 429) return part;
-    return { ...part, bodyEncoding: obj.bodyEncoding, bodyStart: sliceUtf8(String(obj.body ?? ''), perBodyCap) };
+  const parts: Json[] = results.map((result) => {
+    const obj = isRecord(result) ? result : {};
+    const part: Json = {};
+    if (typeof obj.status === 'number') part.status = obj.status;
+    if (typeof obj.outcome === 'string') part.outcome = sliceUtf8(obj.outcome, 128);
+    if (typeof obj.problem === 'string') part.problem = sliceUtf8(obj.problem, MAX_JUDGED_TEXT);
+    if (typeof obj.retryAfter === 'string') part.retryAfter = sliceUtf8(obj.retryAfter, 256);
+    if (typeof obj.retryAfterMs === 'number') part.retryAfterMs = obj.retryAfterMs;
+    if (isRecord(obj.timing) && typeof obj.timing.ttfbMs === 'number') part.timing = { ttfbMs: obj.timing.ttfbMs };
+    if (isRecord(obj.waf)) {
+      part.waf = typeof obj.waf.vendor === 'string' ? { vendor: sliceUtf8(obj.waf.vendor, 128) } : {};
+    }
+    for (const k of ['finalUrl', 'beforeUrl', 'afterUrl'] as const) {
+      if (obj[k] !== undefined) part[k] = capUrlValue(obj[k]);
+    }
+    const ar = projectActionAddresses(obj.actionResults);
+    if (ar) part.actionResults = ar;
+    const acts = projectActionAddresses(obj.actions);
+    if (acts) part.actions = acts;
+    if (isRecord(obj.interact)) {
+      const iar = projectActionAddresses(obj.interact.actionResults);
+      if (iar) part.interact = { actionResults: iar };
+    }
+    if (obj.artifact !== undefined) {
+      part.artifact = isRecord(obj.artifact) && typeof obj.artifact.blobSha256 === 'string'
+        ? { blobSha256: sliceUtf8(obj.artifact.blobSha256, 128) }
+        : {};
+    }
+    if (obj.artifactSet !== undefined) {
+      part.artifactSet = isRecord(obj.artifactSet) && typeof obj.artifactSet.id === 'string'
+        ? { id: sliceUtf8(obj.artifactSet.id, 256) }
+        : {};
+    }
+    if (obj.status === 429) {
+      const h = projectHeaders429(obj.headers);
+      if (h) part.headers = h;
+      if (typeof obj.bodyEncoding === 'string') part.bodyEncoding = sliceUtf8(obj.bodyEncoding, 64);
+      part.bodyStart = sliceUtf8(String(obj.body ?? ''), perBodyCap);
+    }
+    return part;
   });
-  return JSON.stringify(parts, (key, value: unknown) => {
-    if (typeof value !== 'string' || key === 'bodyStart') return value;
-    if (value.length * 3 <= MAX_JUDGED_TEXT || utf8Encoder.encode(value).byteLength <= MAX_JUDGED_TEXT) return value;
-    return key === 'problem' ? sliceUtf8(value, MAX_JUDGED_TEXT) : '';
-  });
+  let raw = JSON.stringify(parts);
+  if (raw.length * 3 > MAX_JUDGED_TOTAL_BYTES && utf8Encoder.encode(raw).byteLength > MAX_JUDGED_TOTAL_BYTES) {
+    for (const p of parts) {
+      delete p.bodyStart;
+      delete p.headers;
+    }
+    raw = JSON.stringify(parts);
+    if (raw.length * 3 > MAX_JUDGED_TOTAL_BYTES && utf8Encoder.encode(raw).byteLength > MAX_JUDGED_TOTAL_BYTES) {
+      for (const p of parts) {
+        for (const list of [p.actionResults, p.actions, isRecord(p.interact) ? p.interact.actionResults : undefined]) {
+          if (!Array.isArray(list)) continue;
+          for (const item of list) {
+            if (!isRecord(item)) continue;
+            for (const k of ['finalUrl', 'beforeUrl', 'afterUrl'] as const) {
+              if (typeof item[k] === 'string' && item[k].length > 256) item[k] = '';
+            }
+          }
+        }
+      }
+      raw = JSON.stringify(parts);
+    }
+  }
+  return raw;
 }
 
 /** A node's result with the changes Go asks for. */

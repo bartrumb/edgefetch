@@ -37,4 +37,10 @@ func TestProblem(t *testing.T) {
 	if got := Problem(huge); len(got) != MaxProblemBytes {
 		t.Fatalf("huge input: len=%d", len(got))
 	}
+
+	longCreds := `robots_unreachable: Get "https://user:` + strings.Repeat("S", 900) + `@shop.example.com/robots.txt": timeout`
+	gotLongCreds := Problem(longCreds)
+	if strings.Contains(gotLongCreds, "SSSS") || !strings.Contains(gotLongCreds, "https://shop.example.com/robots.txt") {
+		t.Fatalf(">800B userinfo in Problem leaked or lost host: %q", gotLongCreds)
+	}
 }

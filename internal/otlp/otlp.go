@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,6 +30,8 @@ type Span struct {
 const (
 	maxNameBytes = 128
 	tracesPath   = "/v1/traces"
+	// maxTimeMs (~year 2255) stays below int64 UnixNano overflow (~year 2262).
+	maxTimeMs = 9_000_000_000_000
 )
 
 // TracesURL returns the address that OTEL_EXPORTER_OTLP_ENDPOINT stands for, or "" if it is not an HTTP address.
@@ -38,7 +41,7 @@ func TracesURL(endpoint string) string {
 		return ""
 	}
 	u, err := url.Parse(trimmed)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Fragment != "" {
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.Fragment != "" {
 		return ""
 	}
 	if !strings.HasSuffix(u.Path, tracesPath) {
@@ -47,7 +50,9 @@ func TracesURL(endpoint string) string {
 	return u.String()
 }
 
-var reHeaderName = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$")
+var reHeaderName = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$")
+})
 
 // forbiddenHeaders belong to the connection, or would send the request somewhere else.
 var forbiddenHeaders = map[string]bool{
@@ -62,7 +67,7 @@ func Headers(raw string) map[string]string {
 	for _, item := range strings.Split(raw, ",") {
 		name, value, ok := strings.Cut(item, "=")
 		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
-		if !ok || !reHeaderName.MatchString(name) || forbiddenHeaders[strings.ToLower(name)] {
+		if !ok || !reHeaderName().MatchString(name) || forbiddenHeaders[strings.ToLower(name)] {
 			continue
 		}
 		if decoded, err := url.PathUnescape(value); err == nil {
@@ -103,9 +108,10 @@ func spanJSON(s Span) map[string]any {
 			attributes = append(attributes, map[string]any{"key": key, "value": v})
 		}
 	}
-	end := s.End
-	if end.Before(s.Start) {
-		end = s.Start
+	start := clampTime(s.Start)
+	end := clampTime(s.End)
+	if end.Before(start) {
+		end = start
 	}
 	status := map[string]any{"code": 1}
 	if !s.StatusOK {
@@ -119,7 +125,7 @@ func spanJSON(s Span) map[string]any {
 		"spanId":            s.SpanID,
 		"name":              truncate(s.Name, maxNameBytes),
 		"kind":              max(1, s.Kind),
-		"startTimeUnixNano": strconv.FormatInt(s.Start.UnixNano(), 10),
+		"startTimeUnixNano": strconv.FormatInt(start.UnixNano(), 10),
 		"endTimeUnixNano":   strconv.FormatInt(end.UnixNano(), 10),
 		"attributes":        attributes,
 		"status":            status,
@@ -128,6 +134,18 @@ func spanJSON(s Span) map[string]any {
 		out["parentSpanId"] = s.ParentSpanID
 	}
 	return out
+}
+
+func clampTime(t time.Time) time.Time {
+	minT := time.Unix(0, 0).UTC()
+	if t.Before(minT) {
+		return minT
+	}
+	maxT := time.UnixMilli(maxTimeMs).UTC()
+	if t.After(maxT) {
+		return maxT
+	}
+	return t
 }
 
 func stringAttribute(key, value string) map[string]any {

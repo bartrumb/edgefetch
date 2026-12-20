@@ -171,3 +171,42 @@ func TestTheCollectorKnowsEveryWord(t *testing.T) {
 		t.Error("the collector takes other span names")
 	}
 }
+
+func TestMayReport(t *testing.T) {
+	cases := []struct {
+		name  string
+		spans []Span
+		want  bool
+	}{
+		{
+			name:  "waf vendor on statusOk true",
+			spans: []Span{{Name: "edgefetch.fetch", StatusOK: true, Attributes: map[string]any{"waf.vendor": "cloudflare"}}},
+			want:  true,
+		},
+		{
+			name:  "edgefetch outcome challenge on statusOk true",
+			spans: []Span{{Name: "edgefetch.scrape", StatusOK: true, Attributes: map[string]any{"edgefetch.outcome": "challenge"}}},
+			want:  true,
+		},
+		{
+			name:  "failed 502 span",
+			spans: []Span{{Name: "edgefetch.fetch", StatusOK: false, Attributes: map[string]any{"http.response.status_code": 502}}},
+			want:  true,
+		},
+		{
+			name:  "clean ok span",
+			spans: []Span{{Name: "edgefetch.fetch", StatusOK: true, Attributes: map[string]any{"crawler.outcome": "ok"}}},
+			want:  false,
+		},
+		{
+			name:  "expected 404 without waf",
+			spans: []Span{{Name: "edgefetch.fetch", StatusOK: false, Attributes: map[string]any{"http.response.status_code": 404}}},
+			want:  false,
+		},
+	}
+	for _, tc := range cases {
+		if got := MayReport(tc.spans); got != tc.want {
+			t.Errorf("%s: MayReport = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

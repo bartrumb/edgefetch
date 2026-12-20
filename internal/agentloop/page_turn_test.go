@@ -80,7 +80,7 @@ func TestBuildDeterministicSummaryCases(t *testing.T) {
 func TestRedactLLMConfigSecretsInPaths(t *testing.T) {
 	for _, path := range []string{
 		"/tok/S3CRET/v1", "/S3CRETpassword/v1", "/550e8400-e29b-41d4-a716-446655440000/v1",
-		"/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZW5hbnQifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c/v1",
+		"/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZW5hbnQifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c/v1", // gitleaks:allow
 		"/p/hunter2hunter2/v1", "/correct-horse-battery-staple-9/v1", "/v1/tenant.4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c",
 		"/abcdefghijklmnopqrstuvwxyzabcdef/v1", "/ABCDEFGHJKLMNPQRSTUVWXYZ234567AB/v1", "/a1b2c3d4e5f6a7b/v1",
 		"/v1;token=S3CRETS3CRETS3CRET", "/k=S3CRETS3CRETS3CRET/v1", "/hooks/T0001/B0002/XXXXXXXXXXXXXXXXXXXXXXXX",

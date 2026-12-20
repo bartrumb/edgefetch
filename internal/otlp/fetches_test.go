@@ -49,8 +49,31 @@ func TestFetchSpans(t *testing.T) {
 	if !spans[4].StatusOK {
 		t.Error("a plain 404 is an answer, not a failure")
 	}
-	if got := FetchSpans(make([]json.RawMessage, 100), "x", end); len(got) != MaxFetchSpans {
+	many := make([]json.RawMessage, 100)
+	for i := range many {
+		many[i] = json.RawMessage(`{"status":200,"outcome":"ok"}`)
+	}
+	if got := FetchSpans(many, "x", end); len(got) != MaxFetchSpans {
 		t.Errorf("got %d spans", len(got))
+	}
+}
+
+func TestFetchSpansSkipsNonObjectsAndClampsZeroEndTime(t *testing.T) {
+	spans := FetchSpans([]json.RawMessage{
+		json.RawMessage(`null`),
+		json.RawMessage(`42`),
+		json.RawMessage(`"str"`),
+		json.RawMessage(`[1,2]`),
+		json.RawMessage(`{"url":"https://ok.example/","status":200,"outcome":"ok","durationMs":25}`),
+	}, "site-1", time.UnixMilli(0))
+	if len(spans) != 1 {
+		t.Fatalf("got %d spans, want 1 (non-object entries must be skipped): %+v", len(spans), spans)
+	}
+	if spans[0].Attributes["url.full"] != "https://ok.example/" {
+		t.Errorf("url.full = %v", spans[0].Attributes["url.full"])
+	}
+	if spans[0].Start.Before(time.Unix(0, 0)) || spans[0].End.Before(time.Unix(0, 0)) {
+		t.Errorf("timestamps before unix epoch: start=%v end=%v", spans[0].Start, spans[0].End)
 	}
 }
 

@@ -105,6 +105,12 @@ async function settingOf(env: object): Promise<string | null> {
   }
 }
 
+/** Whether opt-in error reporting is currently enabled by env or the dashboard switch. */
+export async function isDevTelemetryEnabled(env: DevTelemetryEnvConfig): Promise<boolean> {
+  if (isDoNotTrackEnabled(env.DO_NOT_TRACK)) return false;
+  return resolveDevTelemetryState(env, await settingOf(env)).enabled;
+}
+
 const MAX_SENDING = 4;
 let sending = 0;
 

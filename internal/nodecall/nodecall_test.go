@@ -367,6 +367,11 @@ func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
 	if hInf.TTFBMs != 120 {
 		t.Fatalf("expected +Inf TTFBMs ignored, got %d", hInf.TTFBMs)
 	}
+	huge := 1e20
+	hHuge := (HostHealth{Host: "example.com"}).After(Outcome{Status: 200, Outcome: "ok", TTFBMs: &huge, Now: 1_000})
+	if hHuge.TTFBMs < 0 || hHuge.TTFBMs > 86_400_000 {
+		t.Fatalf("expected huge TTFBMs clamped into [0, 86400000], got %d", hHuge.TTFBMs)
+	}
 	// Huge maxSeconds is clamped to prevent int64 deadline overflow; explicit empty id:"" overwrites forged node id.
 	bigCall, ref := Read(`{"maxSeconds":1e20,"requests":[{"id":"","url":"https://example.com/"}]}`)
 	if ref != nil || bigCall.MaxSeconds > 365*24*3600 {

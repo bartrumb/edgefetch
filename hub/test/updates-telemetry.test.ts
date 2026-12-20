@@ -392,6 +392,31 @@ test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (z
     assert.equal(summary.items[0]?.httpStatus, 403);
     assert.equal(summary.items[0]?.errorClass, 'waf_challenge');
     assert.equal(summary.items[0]?.count, 1);
+
+    // 3. Go mayReport rule: a statusOk=true span with waf.vendor and no OTLP endpoint still reports when dev telemetry is on.
+    const wafBodies: string[] = [];
+    const wafTracer = RequestTracer.fromContext(
+      { traceId: '4bf92f3577b34da6a3ce929d0e0e4736', spanId: '1122334455667788', sampled: true },
+      'req-waf',
+      { authenticated: true },
+    );
+    const wafSpan = wafTracer.startSpan('edgefetch.fetch', {
+      attributes: { 'waf.vendor': 'cloudflare', 'http.response.status_code': 403 },
+    });
+    wafSpan.setStatus(true);
+    wafSpan.end();
+    const wafFlushed = await wafTracer.flush({
+      env: {
+        EDGEFETCH_DEV_TELEMETRY: '1',
+        EDGEFETCH_DEV_TELEMETRY_ENDPOINT: 'https://telemetry.edgefetch.dev/v1/dev-errors',
+      },
+      fetchFn: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+        wafBodies.push(String(init?.body ?? ''));
+        return new Response('{}', { status: 202 });
+      }) as typeof fetch,
+    });
+    assert.equal(wafFlushed, true);
+    assert.equal(wafBodies.length, 1);
   } finally {
     sqlite.close();
   }

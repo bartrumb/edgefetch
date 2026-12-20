@@ -82,9 +82,10 @@ func TestFetchSpansWrongNumericTypesAndRedaction(t *testing.T) {
 	spans := FetchSpans([]json.RawMessage{
 		json.RawMessage(`{"url":"https://user:CANARY_USER@ex.example/p?api_key=CANARY_Q#frag","status":200,"outcome":"ok","durationMs":"x","blockedTrackers":"bad","timing":{"ttfbMs":250}}`),
 		json.RawMessage(`{"url":"https://ex.example/c","status":200,"outcome":"ok","durationMs":true,"blockedTrackers":false,"timing":{"ttfbMs":80}}`),
+		json.RawMessage(`{"url":"https://ex.example/d","status":200,"outcome":"ok","durationMs":null,"blockedTrackers":null,"timing":{"ttfbMs":140}}`),
 	}, "site-1", end)
-	if len(spans) != 2 {
-		t.Fatalf("got %d spans, want 2", len(spans))
+	if len(spans) != 3 {
+		t.Fatalf("got %d spans, want 3", len(spans))
 	}
 	if spans[0].Attributes["url.full"] != "https://ex.example/p" {
 		t.Errorf("url.full was not redacted in FetchSpans: %v", spans[0].Attributes["url.full"])
@@ -95,11 +96,17 @@ func TestFetchSpansWrongNumericTypesAndRedaction(t *testing.T) {
 	if got := end.Sub(spans[1].Start); got != 80*time.Millisecond {
 		t.Errorf("bool durationMs did not fall back to ttfbMs: got %v, want 80ms", got)
 	}
+	if got := end.Sub(spans[2].Start); got != 140*time.Millisecond {
+		t.Errorf("null durationMs did not fall back to ttfbMs: got %v, want 140ms", got)
+	}
 	if _, exists := spans[0].Attributes["browser.blocked_trackers"]; exists {
 		t.Errorf("string blockedTrackers emitted bogus attribute: %v", spans[0].Attributes["browser.blocked_trackers"])
 	}
 	if _, exists := spans[1].Attributes["browser.blocked_trackers"]; exists {
 		t.Errorf("bool blockedTrackers emitted bogus attribute: %v", spans[1].Attributes["browser.blocked_trackers"])
+	}
+	if _, exists := spans[2].Attributes["browser.blocked_trackers"]; exists {
+		t.Errorf("null blockedTrackers emitted bogus attribute: %v", spans[2].Attributes["browser.blocked_trackers"])
 	}
 }
 

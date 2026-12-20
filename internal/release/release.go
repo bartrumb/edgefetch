@@ -24,7 +24,7 @@ const (
 	// LatestURL is GitHub's answer about the newest release.
 	LatestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
 	// SigningKeySPKI is the Ed25519 public key that signs checksums.txt, as base64 SPKI.
-	SigningKeySPKI = "MCowBQYDK2VwAyEAv8+ZT9d/404KI0pY1PILOVBzsUvTHWaL0aLghciWy90="
+	SigningKeySPKI = "MCowBQYDK2VwAyEAv8+ZT9d/404KI0pY1PILOVBzsUvTHWaL0aLghciWy90=" // gitleaks:allow
 	// SigningKeyPEM is the same key in the form of keys/release-signing-pub.pem.
 	SigningKeyPEM = "-----BEGIN PUBLIC KEY-----\n" + SigningKeySPKI + "\n-----END PUBLIC KEY-----"
 

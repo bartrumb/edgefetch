@@ -26,8 +26,8 @@ const secretNames = `api[_.-]?key|web[_.-]?key|registration[_.-]?key|authorizati
 
 // The patterns are compiled on first use, because most runs of the WASM engine never need them.
 var patterns = sync.OnceValue(func() (p struct {
-	secretKey, userIDKey, urlKey               *regexp.Regexp
-	assignment, userID, code, bearer, hubToken *regexp.Regexp
+	secretKey, userIDKey, urlKey, tokenCountKey                     *regexp.Regexp
+	assignment, userID, prefixedCode, code, bearer, basic, hubToken *regexp.Regexp
 }) {
 	const (
 		assign = `["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)`
@@ -38,11 +38,14 @@ var patterns = sync.OnceValue(func() (p struct {
 	// The key of one statistics API is called UserID. `userId` and `user_id` are ours and stay.
 	p.userIDKey = regexp.MustCompile(`(?:^|[._-])UserID$`)
 	p.urlKey = regexp.MustCompile(`(?i)^(?:url\.full|http\.url|url|target\.url|origin\.url)$`)
+	p.tokenCountKey = regexp.MustCompile(`(?i)(?:^|[._-])tokens$`)
 	p.assignment = regexp.MustCompile(`(?i)(\b[a-z0-9_.-]{0,32}(?:` + secretNames + `)` + assign + value)
 	p.userID = regexp.MustCompile(`(\bUserID` + assign + value)
-	// A sign-in code is long. `status code: 403` is not one.
+	p.prefixedCode = regexp.MustCompile(`(?i)(\b[a-z0-9_.-]{1,32}code` + assign + value)
+	// A bare sign-in code is long. `status code: 403` is not one.
 	p.code = regexp.MustCompile("(?i)(\\bcode" + assign + "([^\\s&\"'`,;)\\]}]{8,})")
-	p.bearer = regexp.MustCompile(`(?i)(\bBearer(?:[ \t]+|[ \t]*:[ \t]*))(\S+)`)
+	p.bearer = regexp.MustCompile(`(?i)(\bBearer(?:[ \t]*:[ \t]*|[ \t]+))(\S+)`)
+	p.basic = regexp.MustCompile(`(?i)(\bBasic(?:[ \t]*:[ \t]*|[ \t]+))(\S+)`)
 	p.hubToken = regexp.MustCompile(`()(\b(?:efc|efa|efr)_[A-Za-z0-9_-]{8,})`)
 	return p
 })
@@ -56,16 +59,26 @@ func Redact(s Span) Span {
 	p := patterns()
 	attributes := make(map[string]any, len(s.Attributes))
 	for key, value := range s.Attributes {
+		isSecret := p.secretKey.MatchString(key) || p.userIDKey.MatchString(key)
 		text, isText := value.(string)
-		switch {
-		case !isText:
-			attributes[key] = value
-		case p.secretKey.MatchString(key) || p.userIDKey.MatchString(key):
+		if isText {
+			switch {
+			case isSecret:
+				attributes[key] = redacted
+			case p.urlKey.MatchString(key):
+				attributes[key] = URL(text)
+			default:
+				attributes[key] = truncate(Text(text), maxAttributeBytes)
+			}
+			continue
+		}
+		_, isBool := value.(bool)
+		validPrimitive := attributeValue(value) != nil
+		isTokenCount := validPrimitive && !isBool && p.tokenCountKey.MatchString(key)
+		if isSecret && !isBool && !isTokenCount {
 			attributes[key] = redacted
-		case p.urlKey.MatchString(key):
-			attributes[key] = URL(text)
-		default:
-			attributes[key] = truncate(Text(text), maxAttributeBytes)
+		} else if validPrimitive {
+			attributes[key] = value
 		}
 	}
 	s.Attributes = attributes
@@ -76,9 +89,13 @@ func Redact(s Span) Span {
 func URL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if len(raw) >= 5 && strings.EqualFold(raw[:5], "blob:") {
-		return truncate("blob:"+politeness.SanitizeURL(raw[5:]), maxAttributeBytes)
+		return truncate("blob:"+URL(raw[5:]), maxAttributeBytes)
 	}
-	return truncate(politeness.SanitizeURL(raw), maxAttributeBytes)
+	cleaned := politeness.SanitizeURL(raw)
+	if !strings.Contains(cleaned, "://") && !strings.HasPrefix(cleaned, "/") {
+		cleaned = Text(cleaned)
+	}
+	return truncate(cleaned, maxAttributeBytes)
 }
 
 // Text returns a text without the secrets in it and without the query strings of the addresses in it.
@@ -88,7 +105,7 @@ func Text(s string) string {
 	}
 	s = politeness.RedactEmbeddedURLs(truncate(s, maxReadBytes))
 	p := patterns()
-	for _, re := range []*regexp.Regexp{p.bearer, p.hubToken, p.assignment, p.userID, p.code} {
+	for _, re := range []*regexp.Regexp{p.bearer, p.basic, p.hubToken, p.assignment, p.userID, p.prefixedCode, p.code} {
 		s = replaceValue(re, s)
 	}
 	return s
@@ -100,8 +117,19 @@ func replaceValue(re *regexp.Regexp, s string) string {
 	end := 0
 	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
 		from, to := m[4], m[5]
-		if strings.HasPrefix(s[from:], redacted[:len(redacted)-1]) {
+		if from < end {
 			continue
+		}
+		if strings.EqualFold(s[from:to], redacted) {
+			continue
+		}
+		if strings.EqualFold(s[from:to], redacted[:len(redacted)-1]) && to < len(s) && s[to] == ']' {
+			if to+1 == len(s) || strings.ContainsRune(" \t\r\n&\"'`,;)]}", rune(s[to+1])) {
+				continue
+			}
+			for to < len(s) && !strings.ContainsRune(" \t\r\n&\"'`,;)}", rune(s[to])) {
+				to++
+			}
 		}
 		out.WriteString(s[end:from])
 		out.WriteString(redacted)

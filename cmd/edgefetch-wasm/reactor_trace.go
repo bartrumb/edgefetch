@@ -58,11 +58,12 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "otlp_prepare": // the spans without secrets, whose they are, and the request that exports them (url "" when none is set up)
 		var in struct {
-			Endpoint string      `json:"endpoint"`
-			Headers  string      `json:"headers"`
-			Service  string      `json:"service"`
-			Version  string      `json:"version"`
-			Spans    []traceSpan `json:"spans"`
+			Endpoint      string      `json:"endpoint"`
+			Headers       string      `json:"headers"`
+			Service       string      `json:"service"`
+			Version       string      `json:"version"`
+			Authenticated bool        `json:"authenticated"`
+			Spans         []traceSpan `json:"spans"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, err
@@ -77,6 +78,9 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 			}
 		}
 		audience := otlp.AudienceOf(spans)
+		if in.Authenticated {
+			audience = otlp.Authenticated
+		}
 		url := otlp.TracesURL(in.Endpoint)
 		out := map[string]any{
 			"spans":     in.Spans,

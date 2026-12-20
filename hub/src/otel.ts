@@ -406,7 +406,7 @@ export class RequestTracer {
 
   /** The finished spans as they would be exported. */
   getRecordedSpans(): OtlpSpanInput[] {
-    return prepareSpans({}, this.state.spans).spans;
+    return prepareSpans({}, this.state.spans, this.state.authenticated).spans;
   }
 
   async flush(params: {
@@ -432,16 +432,16 @@ export class RequestTracer {
       if (!hasSink && !devTelOn) return false;
       let prepared: ReturnType<typeof prepareSpans>;
       try {
-        prepared = prepareSpans(params.env, batch);
+        prepared = prepareSpans(params.env, batch, this.state.authenticated);
       } catch {
         return false; // Spans that could not be redacted go nowhere.
       }
-      const audience = this.state.authenticated ? 'authenticated' : prepared.audience;
+      const { audience } = prepared;
       if (audience === 'unauth_rejected') return false;
       // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
       emitNativeSpans(params.nativeSpanSink, prepared.spans);
       const [otlpOk, devTelOk] = await Promise.all([
-        hasSink && mayExport(audience) ? sendSpans({ ...prepared, audience }, params.fetchFn ?? params.env.SAFE_FETCH) : false,
+        Boolean(prepared.url) && mayExport(audience) ? sendSpans(prepared, params.fetchFn ?? params.env.SAFE_FETCH) : false,
         devTelOn && audience === 'authenticated' && Boolean(prepared.mayReport)
           ? flushDevErrorTelemetry(params.env, prepared.spans, params.fetchFn)
           : false,

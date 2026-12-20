@@ -1,5 +1,4 @@
 import type { FetchTarget } from '../agent-hub';
-import { redactUrl } from '../otlp-export';
 import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
 import { type AdminAuditSpan, done, readAdminJsonObject, refuseAdmin } from './http';
@@ -27,7 +26,7 @@ export async function testFetch({ request, deps }: AdminSessionContext, span: Ad
     targets: deps.allowedTargets,
   });
   const { url, kind, target, site, includeBody, respectRobots, pauseMs, pauseJitterMs } = test;
-  if (url) span.setAttribute('url.full', redactUrl(url));
+  if (url) span.setAttribute('url.full', url);
   if (problem) return refuseAdmin(span, { status: 400, error: problem });
   span.setAttributes({ 'crawler.target': target, 'crawler.kind': kind });
   const call = { maxSeconds: 60, options: { includeBody, respectRobots, pauseMs, pauseJitterMs }, requests: [{ id: 'admin-1', url, kind }] };

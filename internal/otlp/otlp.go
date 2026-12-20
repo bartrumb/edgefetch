@@ -41,7 +41,7 @@ func TracesURL(endpoint string) string {
 		return ""
 	}
 	u, err := url.Parse(trimmed)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.Fragment != "" {
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
 		return ""
 	}
 	if !strings.HasSuffix(u.Path, tracesPath) {

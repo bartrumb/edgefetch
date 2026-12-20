@@ -16,8 +16,9 @@ export interface DeclaredRoute {
   /** Method, in lower case, to the access it needs. */
   methods: Record<string, string>;
   queryParams: string[];
-  /** Whether the route handler enforces `mcp:call` in source. */
+  /** Whether the route handler enforces `mcp:call` in source or forwards `scopes` to Go. */
   hasMcpCallGuard: boolean;
+  forwardsScopes: boolean;
 }
 
 const ID_NAMES: Record<string, string> = {
@@ -39,10 +40,11 @@ export function declaredRoutes(source: string): DeclaredRoute[] {
     const handler = block.split('\nexport ')[0]!;
     const queryParams = [...handler.matchAll(/(?:searchParams|query)\.(?:get|getAll)\('(\w+)'\)|(?:number|flag)Param\(\w+(?:\.url)?, '(\w+)'/g)].map((m) => (m[1] ?? m[2])!);
     const hasMcpCallGuard = handler.includes("includes('mcp:call')");
+    const forwardsScopes = /executeFederatedMcpQuery\s*\(\s*\{[\s\S]*?\bscopes\b/.test(handler);
     // `/path(/suffix)?` answers with and without the suffix.
     const suffix = /\(([^)]+)\)\?$/.exec(named);
     const paths = suffix ? [named.slice(0, suffix.index), named.slice(0, suffix.index) + suffix[1]!] : [named];
-    return paths.map((path) => ({ path, methods, queryParams, hasMcpCallGuard }));
+    return paths.map((path) => ({ path, methods, queryParams, hasMcpCallGuard, forwardsScopes }));
   });
 }
 

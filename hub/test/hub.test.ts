@@ -9105,25 +9105,57 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
     const item = (JSON.parse(rArt.bodyText) as { results: Array<Record<string, unknown>> }).results[0]!;
     assert.equal(item.artifact, undefined, 'forged >128B blobSha256 must be stripped, never truncated and accepted');
   }
+  sockets.pop();
 
-  // 10. 429 multi-cookie set-cookie >2 KiB with _abck past byte 2500 + 80 x 15 KiB padding headers must stay classified as challenge
+  // 10. 429 multi-cookie set-cookie >2 KiB with visid_incap_ past byte 2500 + 80 x 15 KiB padding headers must stay classified as challenge
   const bigCookieHeaders: Record<string, string> = {};
   for (let i = 0; i < 80; i++) bigCookieHeaders[`x-pad-${i}`] = 'p'.repeat(15_000);
-  bigCookieHeaders['set-cookie'] = `session=${'s'.repeat(2_600)}; Path=/, _abck=123; Path=/`;
+  bigCookieHeaders['set-cookie'] = `session=${'s'.repeat(2_600)}; Path=/, visid_incap_1=abc; Path=/`;
   replyPayload = JSON.stringify({
-    results: [{ status: 429, outcome: 'rate_limited', headers: bigCookieHeaders, body: '<p>edgesuite.net denied</p>' }],
+    results: [{ status: 429, outcome: 'rate_limited', headers: bigCookieHeaders, body: '<p>Incapsula incident ID 99</p>' }],
   });
   const rCookieChal = await engine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'r-ck', url: 'https://cookiechal.example/p' }], maxSeconds: 10 }),
     {},
-    { preferredSite: 's1' },
   );
   assert.equal(rCookieChal.ok, true);
   replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] });
   const rAfterCookieChal = await engine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'r-ck2', url: 'https://cookiechal.example/ok' }] }),
     {},
-    { preferredSite: 's1' },
   );
   assert.equal(rAfterCookieChal.ok, true, '429 challenge with >2 KiB set-cookie must not cool down node as plain 429');
+
+  // 11. Hostile timing.ttfbMs=1e20 must be clamped and never brick subsequent fetches to that host via int64 overflow
+  replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok', timing: { ttfbMs: 1e20 } }] });
+  const rHugeTtfb1 = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r-t1', url: 'https://ttfb.example/1' }] }),
+    {},
+  );
+  assert.equal(rHugeTtfb1.ok, true);
+  replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok', timing: { ttfbMs: 50 } }] });
+  const rHugeTtfb2 = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r-t2', url: 'https://ttfb.example/2' }] }),
+    {},
+  );
+  assert.equal(rHugeTtfb2.ok, true, `host must not be bricked after timing.ttfbMs=1e20: ${!rHugeTtfb2.ok ? `${rHugeTtfb2.status} ${rHugeTtfb2.error}: ${rHugeTtfb2.message}` : 'ok'}`);
+
+  // 12. 50x 429 batch with multi-byte + NUL headers (>4 MiB combined) must chunk cleanly across WASM calls without 502
+  const heavyHeaders: Record<string, string> = {};
+  for (let i = 0; i < 6; i++) heavyHeaders[`x-mb-${i}`] = `${'\u20ac'.repeat(2_000)}${'\u0000'.repeat(500)}`;
+  const fiftyReqs = Array.from({ length: 50 }, (_, i) => ({ id: `f${i}`, url: `https://chunk429.example/p${i}` }));
+  replyPayload = JSON.stringify({
+    results: fiftyReqs.map(() => ({ status: 429, outcome: 'rate_limited', retryAfter: '60', headers: heavyHeaders, body: 'b'.repeat(50_000) })),
+  });
+  const rChunk429 = await engine.dispatchFetch(
+    JSON.stringify({ requests: fiftyReqs, maxSeconds: 10 }),
+    {},
+  );
+  assert.equal(rChunk429.ok, true, `50x heavy 429 batch must chunk cleanly under WASM budget: ${!rChunk429.ok ? `${rChunk429.status} ${rChunk429.error}: ${rChunk429.message}` : 'ok'}`);
+  if (rChunk429.ok) assert.equal(rChunk429.retryAfterBudgetExceeded, true);
+
+  // 13. Memory cooldown store is case-insensitive on host and siteId
+  const memCd = createMemoryCooldownStore();
+  memCd.setCooldown('Example.COM', 'SiteA', 50_000);
+  assert.equal(memCd.coolingFor('example.com', 10_000).includes('sitea'), true);
 });

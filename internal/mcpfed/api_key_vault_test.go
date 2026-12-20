@@ -103,3 +103,19 @@ func TestAPIKeyVaultRefuses(t *testing.T) {
 		t.Errorf("two lines: %+v", refusal)
 	}
 }
+
+func TestSealAPIKeyHidesShortKeyHints(t *testing.T) {
+	for key, wantHint := range map[string]string{
+		"abcd1234":         "****",
+		"123456789012345":  "****",
+		"1234567890123456": "...3456",
+	} {
+		seal, refusal := SealAPIKey(testMasterKey, "gh_1001", "fred", key)
+		if refusal != nil {
+			t.Fatalf("SealAPIKey(%q) refused: %+v", key, refusal)
+		}
+		if seal.KeyHint != wantHint {
+			t.Errorf("SealAPIKey(%q).KeyHint = %q, want %q", key, seal.KeyHint, wantHint)
+		}
+	}
+}

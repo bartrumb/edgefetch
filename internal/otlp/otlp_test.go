@@ -17,6 +17,8 @@ func TestTracesURL(t *testing.T) {
 		{"not a url", ""},
 		{"ftp://otel.example.com", ""},
 		{"https:///nohost", ""},
+		{"https://:4318", ""},
+		{"http://:80/otlp", ""},
 		{"https://user:pass@otel.example.com", ""},
 		{"https://user@otel.example.com/otlp", ""},
 		{"https://otel.example.com/#part", ""},
@@ -138,6 +140,9 @@ func TestURL(t *testing.T) {
 	if got := URL(strings.Repeat("blob:", 2000) + "https://h.example/uuid?token=SECRET"); got != "blob:https://h.example/uuid" {
 		t.Errorf("repeated blob: URL = %q, want %q", got, "blob:https://h.example/uuid")
 	}
+	if got := URL("https://user:" + strings.Repeat("S", 5000) + "@api.example.com/v1/items?token=SECRET"); got != "https://api.example.com/v1/items" {
+		t.Errorf(">4KiB userinfo URL = %q, want %q", got, "https://api.example.com/v1/items")
+	}
 	if got := URL("https://h.example/reset/CANARY_0123456789abcdef"); strings.Contains(got, "CANARY") {
 		t.Errorf("a one-time token in the path stayed: %q", got)
 	}
@@ -171,9 +176,11 @@ func TestTextHidesSecrets(t *testing.T) {
 		`Authorization: Basic YWRtaW46cGFzcw`,
 		`Basic : CANARY123`,
 		`auth_code=CANARY_1 oauth_code=123456 device_code=CANARY_2 verification_code=654321`,
-		`Bearer [REDACTED]CANARY_BYPASS token=[REDACTED_CANARY_BYPASS token=[REDACTED]CANARY_BYPASS2`,
+		`Bearer [REDACTED]CANARY_BYPASS token=[REDACTED_CANARY_BYPASS token=[REDACTED]CANARY_BYPASS2 token=[REDACTED]]CANARY_DBL`,
+		`Get "https://user:` + strings.Repeat("S", 5000) + `@api.example.com/v1": EOF`,
 	} {
-		if got := Text(text); strings.Contains(got, "CANARY") || strings.Contains(got, "dXNlcjpwYXNz") || strings.Contains(got, "YWRtaW46cGFzcw") || strings.Contains(got, "123456") || strings.Contains(got, "654321") {
+		got := Text(text)
+		if strings.Contains(got, "CANARY") || strings.Contains(got, "SSSS") || strings.Contains(got, "dXNlcjpwYXNz") || strings.Contains(got, "YWRtaW46cGFzcw") || strings.Contains(got, "123456") || strings.Contains(got, "654321") {
 			t.Errorf("Text(%q) = %q", text, got)
 		}
 	}
@@ -187,11 +194,20 @@ func TestTextKeepsDiagnostics(t *testing.T) {
 		"apiKey=CANARY_1 next":                               "apiKey=[REDACTED] next",
 		`access_token="CANARY_5"`:                            `access_token="[REDACTED]"`,
 		"Bearer mysecret123":                                 "Bearer [REDACTED]",
+		"[token=[REDACTED]] next":                            "[token=[REDACTED]] next",
+		`{"token":"[REDACTED]"}`:                             `{"token":"[REDACTED]"}`,
 		"token=abcdef0123456789 then token=abcdef0123456789": "token=[REDACTED] then token=[REDACTED]", // gitleaks:allow
 	} {
 		if got := Text(in); got != want {
 			t.Errorf("Text(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestErrorText(t *testing.T) {
+	got := ErrorText("  api_key=CANARY " + strings.Repeat("x", 400) + "  ")
+	if !strings.HasPrefix(got, "api_key=[REDACTED] ") || strings.Contains(got, "CANARY") || len(got) != maxErrorBytes {
+		t.Errorf("ErrorText = %q (len=%d)", got, len(got))
 	}
 }
 

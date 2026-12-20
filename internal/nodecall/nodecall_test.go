@@ -350,8 +350,30 @@ func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
 	if len(out.Batches) != 1 || !reflect.DeepEqual(out.Batches[0].Requests, []int{0}) {
 		t.Fatalf("unexpected batches with out-of-bounds pending & short Tried: %+v", out.Batches)
 	}
+	// All-blank SiteIDs: fleet.Choose returns ok=false; Assign must not panic or emit an empty-SiteID batch/pin.
+	blankOut := Assign(Round{
+		Requests: []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com"}},
+		Pending:  []int{0},
+		Nodes:    []fleet.Node{{Candidate: fleet.Candidate{SiteID: "   "}, MaxJobs: 1}},
+		Now:      1_000,
+	})
+	if len(blankOut.Batches) != 0 || len(blankOut.Pins) != 0 {
+		t.Fatalf("expected empty batches/pins for blank SiteID nodes, got %+v", blankOut)
+	}
+	// Judge with more results than requests must not panic.
+	j := Judge(Reply{Requests: []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com"}}}, []map[string]any{
+		{"status": float64(200), "outcome": "ok"},
+		{"status": float64(200), "outcome": "ok"},
+	})
+	if len(j.Results) != 2 {
+		t.Fatalf("expected 2 judged results, got %d", len(j.Results))
+	}
 	h := (HostHealth{Host: "example.com", RateLimitStreak: -5}).After(Outcome{Status: 429, RetryAfterMs: 3_000, Now: 1_000})
 	if h.PauseMs <= 0 {
 		t.Fatalf("expected positive PauseMs for corrupted negative streak, got %+v", h)
+	}
+	h5 := (HostHealth{Host: "example.com", PauseMs: 99_999}).After(Outcome{Status: 503, Outcome: "error", Now: 1_000})
+	if h5.PauseMs > 30_000 {
+		t.Fatalf("expected 5xx PauseMs capped at 30000ms, got %d", h5.PauseMs)
 	}
 }

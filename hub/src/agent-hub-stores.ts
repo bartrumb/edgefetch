@@ -202,7 +202,7 @@ export function createSqliteHostHealthStore(sql: SqlStorage): HostHealthStore {
            host, ok_count, rate_limit_count, challenge_count, error_5xx_count,
            rate_limit_streak, ewma_ttfb_ms, recommended_pause_ms, last_waf_vendor, updated_at
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        record.host,
+        record.host.toLowerCase(),
         record.okCount,
         record.rateLimit429Count,
         record.challengeCount,

@@ -116,6 +116,7 @@ const suiteSpecs = [
   ['test/compile-adapters.test.ts', 'compile-adapters.test.mjs'],
   ['test/error-pages-and-budgets.test.ts', 'error-pages-and-budgets.test.mjs'],
   ['test/fetch-fallbacks.test.ts', 'fetch-fallbacks.test.mjs'],
+  ['test/large-adapter-pages.test.ts', 'large-adapter-pages.test.mjs'],
   ['test/markup-neutralization.test.ts', 'markup-neutralization.test.mjs'],
   ['test/mcp-community-servers.test.ts', 'mcp-community-servers.test.mjs'],
   ['test/official-api-keys.test.ts', 'official-api-keys.test.mjs'],
@@ -154,6 +155,7 @@ try {
   // a time in their own pass. Budgets are unchanged.
   const perfIsolatedOutNames = new Set([
     'security-audit.test.mjs',
+    'large-adapter-pages.test.mjs',
     'official-api-keys.test.mjs',
     'twin-redirect-trust.test.mjs',
   ]);

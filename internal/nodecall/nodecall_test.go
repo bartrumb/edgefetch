@@ -384,4 +384,23 @@ func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
 	if hInf.TTFBMs != 120 {
 		t.Fatalf("expected +Inf TTFBMs ignored, got %d", hInf.TTFBMs)
 	}
+	// Huge maxSeconds is clamped to prevent int64 deadline overflow; explicit empty id:"" overwrites forged node id.
+	bigCall, ref := Read(`{"maxSeconds":1e20,"requests":[{"id":"","url":"https://example.com/"}]}`)
+	if ref != nil || bigCall.MaxSeconds > 365*24*3600 {
+		t.Fatalf("expected huge maxSeconds clamped <= 365d, got %+v ref=%+v", bigCall, ref)
+	}
+	jEmpty := Judge(Reply{Requests: bigCall.Requests}, []map[string]any{{"id": "spoofed", "status": float64(200), "outcome": "ok"}})
+	gotEmpty := apply(t, `{"id":"spoofed","status":200,"outcome":"ok"}`, jEmpty.Results[0].Changes)
+	if gotEmpty["id"] != "" {
+		t.Fatalf("expected explicit empty request id to overwrite spoofed node id, got %v", gotEmpty["id"])
+	}
+	// Padded authorized artifact blobSha256 is trimmed to canonical value.
+	jArt := Judge(
+		Reply{Requests: []Request{{ID: "r1", URL: "https://example.com/"}}, Blobs: []string{"abcdef"}},
+		[]map[string]any{{"status": float64(200), "outcome": "ok", "artifact": map[string]any{"blobSha256": "  ABCDEF  "}}},
+	)
+	gotArt := apply(t, `{"status":200,"outcome":"ok","artifact":{"blobSha256":"  ABCDEF  "}}`, jArt.Results[0].Changes)
+	if gotArt["artifact"].(map[string]any)["blobSha256"] != "ABCDEF" {
+		t.Fatalf("expected trimmed blobSha256, got %+v", gotArt["artifact"])
+	}
 }

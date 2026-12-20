@@ -740,3 +740,29 @@ func TestExecuteFederatedMcpQueryWriteConsentAndCommunityMetadataParity(t *testi
 		}
 	}
 }
+
+func TestCompatSearchEmptyResultsArray(t *testing.T) {
+	rte := newRouteTestEnv(t, nil)
+	rte.handler.deps.ExecuteWebSearch = func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		return &WebSearchResponse{Provider: "fts5", Query: req.Query, Results: nil}, nil
+	}
+
+	recTav, bTav := doJSONReq(t, rte.handler, "POST", "/compat/tavily/search", map[string]any{"api_key": "tvly-1", "query": "empty"}, nil, nil)
+	if recTav.Code != http.StatusOK || bTav["ok"] != true {
+		t.Fatalf("/compat/tavily/search failed: status=%d body=%+v", recTav.Code, bTav)
+	}
+	tavResults, isSlice := bTav["results"].([]any)
+	if !isSlice || len(tavResults) != 0 {
+		t.Fatalf("/compat/tavily/search results = %#v (%T), want empty []any", bTav["results"], bTav["results"])
+	}
+
+	recFC, bFC := doJSONReq(t, rte.handler, "POST", "/v2/search", map[string]any{"query": "empty"}, nil, nil)
+	if recFC.Code != http.StatusOK || bFC["success"] != true {
+		t.Fatalf("/v2/search failed: status=%d body=%+v", recFC.Code, bFC)
+	}
+	fcData, _ := bFC["data"].(map[string]any)
+	fcWeb, isWebSlice := fcData["web"].([]any)
+	if !isWebSlice || len(fcWeb) != 0 {
+		t.Fatalf("/v2/search data.web = %#v (%T), want empty []any", fcData["web"], fcData["web"])
+	}
+}

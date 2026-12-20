@@ -1171,7 +1171,8 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
         // This hub has a trace collector; its spans are prepared in Go once the response is out, and nothing else is.
         const { beforeResponse, afterResponse } = h.engineCalls;
         afterResponse.delete('otlp_prepare');
-        const calls = new Map([...beforeResponse, ...afterResponse]);
+        const calls = new Map(beforeResponse);
+        for (const [op, count] of afterResponse) calls.set(op, (calls.get(op) ?? 0) + count);
         assert.ok(res.status < 500, `${pass} ${label}: status ${res.status}`);
         if (calls.size > 0) engineCalls[`${pass} ${label}`] = Object.fromEntries(calls);
       }

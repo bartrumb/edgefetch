@@ -85,6 +85,16 @@ func Endpoint(configured string) string {
 	return u.String()
 }
 
+// MayReport reports whether any span in spans would be sent when opt-in error reporting is on.
+func MayReport(spans []Span) bool {
+	for _, span := range spans {
+		if _, ok := reportOf(span, Sender{}); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // Body returns the request body that reports the failures among spans, or nil when there is nothing to report.
 func Body(spans []Span, from Sender) []byte {
 	var reports []Report

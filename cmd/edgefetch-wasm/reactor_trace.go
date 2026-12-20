@@ -5,9 +5,22 @@ import (
 	"math"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
+
+const maxTraceTimeMs = 9_000_000_000_000
+
+func msToTime(ms float64) time.Time {
+	if math.IsNaN(ms) || ms <= 0 {
+		return time.Unix(0, 0).UTC()
+	}
+	if ms >= maxTraceTimeMs {
+		return time.UnixMilli(maxTraceTimeMs).UTC()
+	}
+	return time.UnixMilli(int64(ms)).UTC()
+}
 
 // traceSpan is a span as the Worker holds it.
 type traceSpan struct {
@@ -35,7 +48,7 @@ func (s traceSpan) toSpan() otlp.Span {
 	}
 	return otlp.Span{
 		TraceID: s.TraceID, SpanID: s.SpanID, ParentSpanID: s.ParentSpanID, Name: s.Name, Kind: s.Kind,
-		Start: time.UnixMilli(int64(s.StartTimeMs)), End: time.UnixMilli(int64(s.EndTimeMs)),
+		Start: msToTime(s.StartTimeMs), End: msToTime(s.EndTimeMs),
 		StatusOK: s.StatusOK == nil || *s.StatusOK, ErrorMessage: s.ErrorMessage, Attributes: attributes,
 	}
 }
@@ -55,12 +68,23 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		spans := make([]otlp.Span, len(in.Spans))
+		errSpans := make([]errorreport.Span, len(in.Spans))
 		for i, s := range in.Spans {
 			spans[i] = otlp.Redact(s.toSpan())
 			in.Spans[i].Attributes, in.Spans[i].ErrorMessage = spans[i].Attributes, spans[i].ErrorMessage
+			errSpans[i] = errorreport.Span{
+				Name: spans[i].Name, StatusOK: spans[i].StatusOK, ErrorMessage: spans[i].ErrorMessage, Attributes: spans[i].Attributes,
+			}
 		}
-		out := map[string]any{"spans": in.Spans, "audience": otlp.AudienceOf(spans), "url": otlp.TracesURL(in.Endpoint)}
-		if out["url"] == "" {
+		audience := otlp.AudienceOf(spans)
+		url := otlp.TracesURL(in.Endpoint)
+		out := map[string]any{
+			"spans":     in.Spans,
+			"audience":  audience,
+			"mayReport": errorreport.MayReport(errSpans),
+			"url":       url,
+		}
+		if url == "" || audience == otlp.UnauthRejected {
 			return out, true, nil
 		}
 		body, err := otlp.Body(in.Service, in.Version, spans)
@@ -77,7 +101,7 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		spans := []traceSpan{}
-		for _, s := range otlp.FetchSpans(in.Results, in.Via, time.UnixMilli(int64(in.EndTimeMs))) {
+		for _, s := range otlp.FetchSpans(in.Results, in.Via, msToTime(in.EndTimeMs)) {
 			spans = append(spans, traceSpan{
 				Name: s.Name, Kind: s.Kind, StatusOK: &s.StatusOK, Attributes: s.Attributes,
 				StartTimeMs: float64(s.Start.UnixMilli()), EndTimeMs: float64(s.End.UnixMilli()),
@@ -91,13 +115,7 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return changeText(payload, otlp.Text)
 
 	case "rate_limit_key": // what the attempts of this caller are counted under
-		return changeText(payload, func(address string) string {
-			addr, ok := publichost.ClientAddr(address)
-			if !ok {
-				return "unknown"
-			}
-			return publichost.RateLimitKey(addr)
-		})
+		return changeText(payload, publichost.ClientRateLimitKey)
 	}
 	return nil, false, nil
 }

@@ -3,6 +3,7 @@ package nodecall
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -360,5 +361,10 @@ func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
 	h5 := (HostHealth{Host: "example.com", PauseMs: 99_999}).After(Outcome{Status: 503, Outcome: "error", Now: 1_000})
 	if h5.PauseMs > 30_000 {
 		t.Fatalf("expected 5xx PauseMs capped at 30000ms, got %d", h5.PauseMs)
+	}
+	inf := math.Inf(1)
+	hInf := (HostHealth{Host: "example.com", TTFBMs: 120}).After(Outcome{Status: 200, Outcome: "ok", TTFBMs: &inf, Now: 1_000})
+	if hInf.TTFBMs != 120 {
+		t.Fatalf("expected +Inf TTFBMs ignored, got %d", hInf.TTFBMs)
 	}
 }

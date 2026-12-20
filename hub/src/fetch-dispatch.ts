@@ -382,6 +382,7 @@ class FetchDispatch {
 
   private judge(att: AgentAttachment, indices: number[], results: Json[], { authorizedBlobs, sets }: JobReply): Judged[] {
     const { engine } = this;
+    const shape = getReplyShape();
     const allRequests = indices.map((i) => this.facts.requests[i]!);
     const baseMeta = {
       blobs: [...authorizedBlobs],
@@ -407,14 +408,13 @@ class FetchDispatch {
         const host = req.host;
         const hostHealth = host && !chunkHosts.has(host) ? engine.hostHealth.get(host) : null;
         const healthBytes = hostHealth ? utf8Encoder.encode(JSON.stringify([hostHealth.host, hostHealth])).byteLength + 2 : 0;
-        const remaining = MAX_WASM_JUDGED_BUDGET - usedBytes - reqBytes - healthBytes;
-        let partJson = serializeJudgedOne(results[cursor]!, Math.max(64_000, remaining));
+        let partJson = serializeJudgedOne(results[cursor]!, MAX_WASM_JUDGED_BUDGET, shape);
         let partBytes = utf8Encoder.encode(partJson).byteLength + 1;
         if (chunkParts.length > 0 && usedBytes + reqBytes + healthBytes + partBytes > MAX_WASM_JUDGED_BUDGET) {
           break;
         }
         if (chunkParts.length === 0 && usedBytes + reqBytes + healthBytes + partBytes > MAX_WASM_JUDGED_BUDGET) {
-          partJson = serializeJudgedOne(results[cursor]!, Math.max(16_384, MAX_WASM_JUDGED_BUDGET - usedBytes - reqBytes - healthBytes));
+          partJson = serializeJudgedOne(results[cursor]!, Math.max(16_384, MAX_WASM_JUDGED_BUDGET - usedBytes - reqBytes - healthBytes), shape);
           partBytes = utf8Encoder.encode(partJson).byteLength + 1;
         }
         chunkReqs.push(req);
@@ -491,13 +491,20 @@ function artifactPolicyFor(node: AgentAttachment, policy: ArtifactDispatchPolicy
   return plain.mode === 'r2' ? plain : undefined;
 }
 
-const JUDGED_FIELDS = [
-  'status', 'outcome', 'problem', 'retryAfter', 'retryAfterMs', 'timing', 'waf', 'finalUrl', 'beforeUrl', 'afterUrl', 'actionResults', 'actions', 'interact', 'artifact', 'artifactSet',
-] as const;
-const MAX_JUDGED_TEXT = 16_384;
-/** Matches Go `internal/classify/waf_page.go` HTML scan ceiling. */
-const MAX_JUDGED_BODY = 98_304;
-const MAX_JUDGED_HEADERS_BYTES = 32_768;
+/** Wire projection contract owned by Go (`nodecall.ShapeOfReply`). */
+interface ReplyShape {
+  addressFields: string[];
+  actionFields: string[];
+  bodyStatuses: number[];
+  bodyBytes: number;
+  textBytes: number;
+  headerBytes: number;
+  maxActions: number;
+}
+
+let cachedReplyShape: ReplyShape | null = null;
+const getReplyShape = (): ReplyShape => (cachedReplyShape ??= callCoreWasm<ReplyShape>('node_reply_shape', {}));
+
 /** Combined `meta + judgedPart` target well below `maxWasmInputBytes` (`4_259_840` B). */
 const MAX_WASM_JUDGED_BUDGET = 4_000_000;
 
@@ -509,9 +516,14 @@ function sliceUtf8(s: string, maxBytes: number): string {
   return s.slice(0, read ?? 0);
 }
 
+function capFailClosed(s: string, maxBytes: number): string {
+  if (s.length > maxBytes) return '';
+  return s.length * 3 <= maxBytes || utf8Encoder.encode(s).byteLength <= maxBytes ? s : '';
+}
+
 const isRecord = (v: unknown): v is Json => Boolean(v && typeof v === 'object' && !Array.isArray(v));
 
-function projectHeaders(raw: unknown): Json | undefined {
+function projectHeaders(raw: unknown, maxHeaderBytes: number, maxValBytes: number): Json | undefined {
   if (!isRecord(raw)) return undefined;
   const entries = Object.entries(raw)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
@@ -520,43 +532,97 @@ function projectHeaders(raw: unknown): Json | undefined {
   let used = 2; // '{}'
   for (const [k, v] of entries) {
     const key = sliceUtf8(k, 256);
-    const val = sliceUtf8(v, MAX_JUDGED_TEXT);
+    const val = sliceUtf8(v, maxValBytes);
     const cost = utf8Encoder.encode(JSON.stringify(key)).byteLength + utf8Encoder.encode(JSON.stringify(val)).byteLength + 2;
-    if (used + cost > MAX_JUDGED_HEADERS_BYTES) break;
+    if (used + cost > maxHeaderBytes) break;
     out[key] = val;
     used += cost;
   }
   return out;
 }
 
-function judgedReplacer(key: string, value: unknown): unknown {
-  if (typeof value !== 'string' || key === 'bodyStart') return value;
-  if (value.length <= MAX_JUDGED_TEXT && (value.length * 3 <= MAX_JUDGED_TEXT || utf8Encoder.encode(value).byteLength <= MAX_JUDGED_TEXT)) {
-    return value;
+function projectActions(list: unknown, shape: ReplyShape): unknown[] | undefined {
+  if (!Array.isArray(list)) return undefined;
+  const cap = Math.min(list.length, shape.maxActions + 1);
+  const out: unknown[] = new Array(cap);
+  for (let i = 0; i < cap; i++) {
+    const item = list[i];
+    if (!isRecord(item)) {
+      out[i] = 0;
+      continue;
+    }
+    let projected: Json | undefined;
+    for (const k of shape.addressFields) {
+      if (item[k] !== undefined) {
+        projected ??= {};
+        projected[k] = typeof item[k] === 'string' ? capFailClosed(item[k], shape.textBytes) : null;
+      }
+    }
+    out[i] = projected ?? 0;
   }
-  return key === 'problem' ? sliceUtf8(value, MAX_JUDGED_TEXT) : '';
+  return out;
 }
 
-/** Projects one result without its full page body, shrinking only `bodyStart` (never `headers`) if over `budget`. */
-function serializeJudgedOne(result: Json, budget: number): string {
+/** Projects one result to the narrow Go-owned `ReplyShape`, shrinking only `bodyStart` (never `headers`) if over `budget`. */
+function serializeJudgedOne(result: Json, budget: number, shape: ReplyShape): string {
   const obj = isRecord(result) ? result : {};
   const part: Json = {};
-  for (const field of JUDGED_FIELDS) {
-    if (obj[field] !== undefined) part[field] = obj[field];
+  if (typeof obj.status === 'number') part.status = obj.status;
+  if (typeof obj.outcome === 'string') part.outcome = sliceUtf8(obj.outcome, 128);
+  if (typeof obj.problem === 'string') part.problem = sliceUtf8(obj.problem, shape.textBytes);
+  if (typeof obj.retryAfter === 'string') part.retryAfter = sliceUtf8(obj.retryAfter, 256);
+  if (typeof obj.retryAfterMs === 'number') part.retryAfterMs = obj.retryAfterMs;
+  if (isRecord(obj.timing) && typeof obj.timing.ttfbMs === 'number') part.timing = { ttfbMs: obj.timing.ttfbMs };
+  if (isRecord(obj.waf)) {
+    part.waf = typeof obj.waf.vendor === 'string' ? { vendor: sliceUtf8(obj.waf.vendor, 128) } : {};
   }
-  if (obj.status !== 200) {
-    const h = projectHeaders(obj.headers);
+  for (const k of shape.addressFields) {
+    if (obj[k] !== undefined) part[k] = typeof obj[k] === 'string' ? capFailClosed(obj[k], shape.textBytes) : null;
+  }
+  for (const af of shape.actionFields) {
+    const projected = projectActions(obj[af], shape);
+    if (projected) part[af] = projected;
+  }
+  if (isRecord(obj.interact)) {
+    const iar = projectActions(obj.interact.actionResults, shape);
+    if (iar) part.interact = { actionResults: iar };
+  }
+  if (obj.artifact !== undefined) {
+    part.artifact = isRecord(obj.artifact) && typeof obj.artifact.blobSha256 === 'string'
+      ? { blobSha256: capFailClosed(obj.artifact.blobSha256, 256) }
+      : null;
+  }
+  if (obj.artifactSet !== undefined) {
+    part.artifactSet = isRecord(obj.artifactSet) && typeof obj.artifactSet.id === 'string'
+      ? { id: capFailClosed(obj.artifactSet.id, 256) }
+      : null;
+  }
+  if (typeof obj.status === 'number' && shape.bodyStatuses.includes(obj.status)) {
+    const h = projectHeaders(obj.headers, shape.headerBytes, shape.textBytes);
     if (h) part.headers = h;
     if (typeof obj.bodyEncoding === 'string') part.bodyEncoding = sliceUtf8(obj.bodyEncoding, 64);
-    if (obj.body !== undefined) part.bodyStart = sliceUtf8(String(obj.body), MAX_JUDGED_BODY);
+    if (obj.body !== undefined) part.bodyStart = sliceUtf8(String(obj.body), shape.bodyBytes);
   }
-  let raw = JSON.stringify(part, judgedReplacer);
+  let raw = JSON.stringify(part);
   for (const bodyLimit of [8_192, 2_048, 0]) {
     if (utf8Encoder.encode(raw).byteLength <= budget) return raw;
     if (typeof part.bodyStart !== 'string') break;
     if (bodyLimit === 0) delete part.bodyStart;
     else part.bodyStart = sliceUtf8(part.bodyStart, bodyLimit);
-    raw = JSON.stringify(part, judgedReplacer);
+    raw = JSON.stringify(part);
+  }
+  if (utf8Encoder.encode(raw).byteLength > budget) {
+    const lists = [...shape.actionFields.map((af) => part[af]), isRecord(part.interact) ? part.interact.actionResults : undefined];
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (!isRecord(item)) continue;
+        for (const k of shape.addressFields) {
+          if (typeof item[k] === 'string' && item[k].length > 256) item[k] = '';
+        }
+      }
+    }
+    raw = JSON.stringify(part);
   }
   return raw;
 }

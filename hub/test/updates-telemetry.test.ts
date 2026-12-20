@@ -405,6 +405,40 @@ test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (z
     });
     assert.equal(wafFlushed, true);
     assert.equal(wafBodies.length, 1);
+
+    // 4. With an active tracing sink, unauth 401, public routes, and clean 200 OK spans do not trigger DO getHubSetting RPCs.
+    let hubSettingReads = 0;
+    const countingHub = {
+      idFromName: (name: string) => name,
+      get: () => ({
+        getHubSetting: async () => {
+          hubSettingReads++;
+          return '0';
+        },
+      }),
+    };
+    const sinkEnv = { AGENT_HUB: countingHub } as never;
+    const unauthTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+    const unauthSpan = unauthTracer.startSpan('edgefetch.http', { kind: 2, attributes: { 'http.response.status_code': 401, 'url.path': '/v1/scrape' } });
+    unauthSpan.setStatus(false, 'unauthorized');
+    unauthSpan.end();
+    await unauthTracer.flush({ env: sinkEnv, nativeSpanSink: () => {} });
+
+    const publicTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/openapi.json'));
+    publicTracer.startSpan('edgefetch.http', { kind: 2, attributes: { 'http.response.status_code': 200, 'url.path': '/openapi.json' } }).end();
+    await publicTracer.flush({ env: sinkEnv, nativeSpanSink: () => {} });
+
+    const cleanAuthTracer = RequestTracer.fromContext({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true }, 'req-ok', { authenticated: true });
+    cleanAuthTracer.startSpan('edgefetch.scrape', { attributes: { 'http.response.status_code': 200 } }).end();
+    await cleanAuthTracer.flush({ env: sinkEnv, nativeSpanSink: () => {} });
+    assert.equal(hubSettingReads, 0, 'non-reportable flushes with an active sink must not query DO hub settings');
+
+    const reportableTracer = RequestTracer.fromContext({ traceId: 'a'.repeat(32), spanId: 'c'.repeat(16), sampled: true }, 'req-502', { authenticated: true });
+    const badSpan = reportableTracer.startSpan('edgefetch.scrape', { attributes: { 'http.response.status_code': 502 } });
+    badSpan.setStatus(false, 'upstream 502');
+    badSpan.end();
+    await reportableTracer.flush({ env: sinkEnv, nativeSpanSink: () => {} });
+    assert.equal(hubSettingReads, 1, 'authenticated reportable failure checks DO dev-telemetry setting once');
   } finally {
     sqlite.close();
   }

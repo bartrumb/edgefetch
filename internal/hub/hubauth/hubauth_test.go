@@ -591,6 +591,16 @@ func TestGuardedListenerOriginsAndHeaders(t *testing.T) {
 	if ResolveClientIP(xffReq, false, false) != "198.51.100.7" || ResolveClientIP(xffReq, true, false) != "203.0.113.44" || ResolveClientIP(xffReq, true, true) != "203.0.113.88" {
 		t.Fatalf("ResolveClientIP mismatch")
 	}
+	v6Req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/admin/login", nil)
+	v6Req.RemoteAddr = "[2001:db8:abcd:1234::9]:54321"
+	if got := ResolveClientIP(v6Req, false, false); got != "2001:db8:abcd:1234::" {
+		t.Fatalf("ResolveClientIP IPv6 = %q, want %q", got, "2001:db8:abcd:1234::")
+	}
+	loReq := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/admin/login", nil)
+	loReq.RemoteAddr = "[::1]:54321"
+	if got := ResolveClientIP(loReq, false, false); got != "::1" {
+		t.Fatalf("ResolveClientIP ::1 = %q, want %q", got, "::1")
+	}
 	rec := httptest.NewRecorder()
 	ApplySecurityHeaders(rec, true)
 	if rec.Header().Get("X-Frame-Options") != "DENY" || !strings.Contains(rec.Header().Get("Strict-Transport-Security"), "max-age=31536000") {

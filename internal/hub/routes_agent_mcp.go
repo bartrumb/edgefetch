@@ -229,7 +229,8 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		statusOut = http.StatusBadGateway
 		return map[string]any{"ok": false, "error": "search_failed"}, statusOut
 	}
-	hits := append([]WebSearchHit(nil), res.Results...)
+	hits := make([]WebSearchHit, len(res.Results))
+	copy(hits, res.Results)
 	if wantScrape {
 		for i := range hits {
 			if hits[i].Markdown == "" && hits[i].URL != "" {

@@ -246,3 +246,45 @@ func compareParity(t *testing.T, path string, want, got any) {
 	}
 	t.Errorf("%s:\n got %v\nwant %v", path, got, want)
 }
+
+type slowSaveBoardStore struct{ BoardStore }
+
+func (s slowSaveBoardStore) SaveBoard(ctx context.Context, key string, body []byte, fetchedAt time.Time) {
+	time.Sleep(time.Millisecond)
+	s.BoardStore.SaveBoard(ctx, key, body, fetchedAt)
+}
+
+func TestFetchPageFlightLeaderKeepsTurnOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := &call{
+			ctx:    t.Context(),
+			cache:  NewPageCache(),
+			caller: "owner",
+			opts: CallOptions{
+				Boards: slowSaveBoardStore{NewMemoryBoardStore()},
+				Scrape: func(_ context.Context, _ PageRequest) (int, map[string]any, error) {
+					time.Sleep(time.Millisecond)
+					return 200, map[string]any{
+						"ok": true, "status": 200.0, "outcome": "ok",
+						"jobs": []any{map[string]any{"title": "Engineer", "url": "https://boards.greenhouse.io/synthco/jobs/1"}},
+					}, nil
+				},
+			},
+		}
+		c.pages.deadline = time.Now().Add(time.Minute)
+		c.pages.busyHosts = map[string]bool{}
+		c.pages.misses = map[string]*PageReply{}
+		req := PageRequest{URL: "https://boards.greenhouse.io/synthco", Formats: []string{"markdown"}}
+
+		var order []int
+		c.turn.enter()
+		defer c.turn.leave()
+		c.turn.all(2, func(i int) {
+			_ = c.limitedPage(req)
+			order = append(order, i)
+		})
+		if !slices.Equal(order, []int{0, 1}) {
+			t.Fatalf("shared flight woke follower before leader regained turn: order=%v want=[0 1]", order)
+		}
+	})
+}

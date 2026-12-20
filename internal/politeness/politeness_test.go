@@ -989,4 +989,7 @@ func TestPenaltyDelaySeparatesOriginPenaltiesFromOwnPause(t *testing.T) {
 	if h4.PenaltyDelay(now.Add(8*time.Second)) != 0 {
 		t.Fatalf("penalties expire")
 	}
+	if _, ok := RetryAfter("+30", now); ok {
+		t.Fatalf("RetryAfter(\"+30\") should be rejected (RFC 9110 delay-seconds is 1*DIGIT)")
+	}
 }

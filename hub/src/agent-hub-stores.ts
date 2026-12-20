@@ -1,7 +1,6 @@
 /** The SQLite tables behind one hub shard: cooldowns, host windows, sticky sites, host health and node counters. */
 import {
   type AffinityStore,
-  computeNextHostHealth,
   type CooldownStore,
   type HostHealthRecord,
   type HostHealthStore,
@@ -51,22 +50,11 @@ export const AGENT_HUB_SQLITE_SCHEMA = `
 /** Which node may not fetch which host for now, after a 429. */
 export function createSqliteCooldownStore(sql: SqlStorage): CooldownStore {
   return {
-    isCooledDown: (host, siteId, now) => {
-      const rows = sql
-        .exec<{ expires_at: number }>(
-          'SELECT expires_at FROM site_cooldowns WHERE host = ? AND site_id = ?',
-          host.toLowerCase(),
-          siteId.toLowerCase(),
-        )
-        .toArray();
-      const row = rows[0];
-      if (!row) return false;
-      if (row.expires_at <= now) {
-        sql.exec('DELETE FROM site_cooldowns WHERE host = ? AND site_id = ?', host.toLowerCase(), siteId.toLowerCase());
-        return false;
-      }
-      return true;
-    },
+    coolingFor: (host, now) =>
+      sql
+        .exec<{ site_id: string }>('SELECT site_id FROM site_cooldowns WHERE host = ? AND expires_at > ?', host.toLowerCase(), now)
+        .toArray()
+        .map((row) => row.site_id),
     setCooldown: (host, siteId, expiresAt) => {
       sql.exec(
         'INSERT OR REPLACE INTO site_cooldowns (host, site_id, expires_at) VALUES (?, ?, ?)',
@@ -175,56 +163,58 @@ export function createSqliteAffinityStore(sql: SqlStorage, clock: () => number =
   };
 }
 
-/** Outcome counters per host, and the pause they recommend. */
+type HostHealthRow = {
+  host: string;
+  ok_count: number;
+  rate_limit_count: number;
+  challenge_count: number;
+  error_5xx_count: number;
+  rate_limit_streak: number;
+  ewma_ttfb_ms: number;
+  recommended_pause_ms: number;
+  last_waf_vendor: string | null;
+  updated_at: number;
+};
+
+const clampInt = (n: number, max: number): number => (Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : 0);
+
+const hostHealthOf = (row: HostHealthRow): HostHealthRecord => ({
+  host: row.host,
+  okCount: clampInt(row.ok_count, 2_147_483_647),
+  rateLimit429Count: clampInt(row.rate_limit_count, 2_147_483_647),
+  challengeCount: clampInt(row.challenge_count, 2_147_483_647),
+  error5xxCount: clampInt(row.error_5xx_count, 2_147_483_647),
+  rateLimitStreak: clampInt(row.rate_limit_streak, 2_147_483_647),
+  ewmaTtfbMs: clampInt(row.ewma_ttfb_ms, 86_400_000),
+  recommendedPauseMs: clampInt(row.recommended_pause_ms, 30_000),
+  ...(row.last_waf_vendor ? { lastWafVendor: row.last_waf_vendor } : {}),
+  updatedAt: clampInt(row.updated_at, Number.MAX_SAFE_INTEGER),
+});
+
+/** Outcome counters per host, and the pause they recommend. Counted in Go (`nodecall.HostHealth`). */
 export function createSqliteHostHealthStore(sql: SqlStorage): HostHealthStore {
   return {
-    recordOutcome: (params) => {
-      const key = params.host.toLowerCase();
-      if (!key) return;
-      const row = sql
-        .exec<{
-          host: string;
-          ok_count: number;
-          rate_limit_count: number;
-          challenge_count: number;
-          error_5xx_count: number;
-          rate_limit_streak: number;
-          ewma_ttfb_ms: number;
-          recommended_pause_ms: number;
-          last_waf_vendor: string | null;
-          updated_at: number;
-        }>('SELECT * FROM host_health WHERE host = ?', key)
-        .toArray()[0];
-      const prev: HostHealthRecord | undefined = row
-        ? {
-            host: row.host,
-            okCount: row.ok_count,
-            rateLimit429Count: row.rate_limit_count,
-            challengeCount: row.challenge_count,
-            error5xxCount: row.error_5xx_count,
-            rateLimitStreak: row.rate_limit_streak,
-            ewmaTtfbMs: row.ewma_ttfb_ms,
-            recommendedPauseMs: row.recommended_pause_ms,
-            ...(row.last_waf_vendor ? { lastWafVendor: row.last_waf_vendor } : {}),
-            updatedAt: row.updated_at,
-          }
-        : undefined;
-      const next = computeNextHostHealth(prev, params);
+    get: (host) => {
+      const row = sql.exec<HostHealthRow>('SELECT * FROM host_health WHERE host = ?', host.toLowerCase()).toArray()[0];
+      return row ? hostHealthOf(row) : null;
+    },
+    set: (record) => {
+      if (!record.host.trim()) return;
       sql.exec(
         `INSERT OR REPLACE INTO host_health (
            host, ok_count, rate_limit_count, challenge_count, error_5xx_count,
            rate_limit_streak, ewma_ttfb_ms, recommended_pause_ms, last_waf_vendor, updated_at
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        next.host,
-        next.okCount,
-        next.rateLimit429Count,
-        next.challengeCount,
-        next.error5xxCount,
-        next.rateLimitStreak,
-        next.ewmaTtfbMs,
-        next.recommendedPauseMs,
-        next.lastWafVendor ?? null,
-        next.updatedAt,
+        record.host.toLowerCase(),
+        record.okCount,
+        record.rateLimit429Count,
+        record.challengeCount,
+        record.error5xxCount,
+        record.rateLimitStreak,
+        record.ewmaTtfbMs,
+        record.recommendedPauseMs,
+        record.lastWafVendor ?? null,
+        record.updatedAt,
       );
       sql.exec(
         `DELETE FROM host_health
@@ -232,40 +222,9 @@ export function createSqliteHostHealthStore(sql: SqlStorage): HostHealthStore {
         MAX_SQLITE_TRACKED_HOSTS,
       );
     },
-    getRecommendedPauseMs: (host) => {
-      const row = sql
-        .exec<{ recommended_pause_ms: number }>('SELECT recommended_pause_ms FROM host_health WHERE host = ?', host.toLowerCase())
-        .toArray()[0];
-      return row?.recommended_pause_ms ?? 0;
-    },
     listHosts: (limit = 100) => {
       const cap = Math.max(1, Math.min(500, Math.floor(limit)));
-      return sql
-        .exec<{
-          host: string;
-          ok_count: number;
-          rate_limit_count: number;
-          challenge_count: number;
-          error_5xx_count: number;
-          rate_limit_streak: number;
-          ewma_ttfb_ms: number;
-          recommended_pause_ms: number;
-          last_waf_vendor: string | null;
-          updated_at: number;
-        }>('SELECT * FROM host_health ORDER BY updated_at DESC LIMIT ?', cap)
-        .toArray()
-        .map((row) => ({
-          host: row.host,
-          okCount: row.ok_count,
-          rateLimit429Count: row.rate_limit_count,
-          challengeCount: row.challenge_count,
-          error5xxCount: row.error_5xx_count,
-          rateLimitStreak: row.rate_limit_streak,
-          ewmaTtfbMs: row.ewma_ttfb_ms,
-          recommendedPauseMs: row.recommended_pause_ms,
-          ...(row.last_waf_vendor ? { lastWafVendor: row.last_waf_vendor } : {}),
-          updatedAt: row.updated_at,
-        }));
+      return sql.exec<HostHealthRow>('SELECT * FROM host_health ORDER BY updated_at DESC LIMIT ?', cap).toArray().map(hostHealthOf);
     },
     clearAll: () => {
       sql.exec('DELETE FROM host_health');

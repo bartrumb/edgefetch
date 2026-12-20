@@ -215,3 +215,35 @@ func TestPlanEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected ShardOrder with ShardSeq=2: %v", out.ShardOrder)
 	}
 }
+
+func TestChooseEmptySiteIDAndHelloVersionEdgeCases(t *testing.T) {
+	if _, ok := Choose(Job{}, []Node{{Candidate: Candidate{SiteID: "   "}, MaxJobs: 1}}, ""); ok {
+		t.Fatalf("expected ok=false when all candidate SiteIDs are blank")
+	}
+	if _, ok := Choose(Job{}, []Node{{Candidate: Candidate{SiteID: "   "}, MaxJobs: 1}}, "   "); ok {
+		t.Fatalf("expected ok=false when pinned and candidate SiteID are both whitespace")
+	}
+	for _, bad := range []string{"2.9.4-", "+2.9.4", "v+2.9.4"} {
+		if h := (Hello{Version: bad}).Clean(); h.Relay {
+			t.Errorf("version %q should not satisfy MinRelayVersion (Relay=true)", bad)
+		}
+	}
+	if got := ReadCount("+3"); got != 0 {
+		t.Errorf("ReadCount(\"+3\") = %d, want 0", got)
+	}
+	// ParseHello must sanitize each field independently and accept comma-separated or mixed-type capabilities.
+	h, err := ParseHello([]byte(`{"arch":"amd64","version":2,"maxJobs":"3","capabilities":"browser-v1,artifacts-v1"}`))
+	if err != nil {
+		t.Fatalf("ParseHello failed on single mistyped field: %v", err)
+	}
+	if h.Arch != "amd64" || h.MaxJobs != 3 || !reflect.DeepEqual(h.Capabilities, []string{"browser-v1", "artifacts-v1"}) {
+		t.Fatalf("unexpected ParseHello result with string capabilities + mistyped version: %+v", h)
+	}
+	h2, err := ParseHello([]byte(`{"version":"2.9.4","capabilities":["browser-v1",123,"artifacts-v1"],"browserSandbox":1}`))
+	if err != nil {
+		t.Fatalf("ParseHello failed on mixed-type capabilities array: %v", err)
+	}
+	if !h2.Relay || !reflect.DeepEqual(h2.Capabilities, []string{"browser-v1", "artifacts-v1"}) || h2.BrowserSandbox != "" {
+		t.Fatalf("unexpected ParseHello result with mixed-type capabilities + numeric sandbox: %+v", h2)
+	}
+}

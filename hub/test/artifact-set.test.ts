@@ -118,10 +118,9 @@ function engineWithNode(capabilities: string[], onJob: (f: Frame, engine: AgentH
   } as unknown as HubSocketLike;
   const engine: AgentHubEngine = createTestHubEngine({
     getSockets: () => [sock],
-    cooldowns: { isCooledDown: () => false, setCooldown() {}, clearSite() {} },
     hostWindows: createMemoryHostWindowStore(),
-  } as unknown as ConstructorParameters<typeof AgentHubEngine>[0]);
-  engine.registerAgent(sock, SITE, 'amd64', { version: '2.9.4', publicIp: '203.0.113.9', capabilities });
+  });
+  engine.registerAgent(sock, SITE, { arch: 'amd64', version: '2.9.4', publicIp: '203.0.113.9', capabilities });
   return engine;
 }
 

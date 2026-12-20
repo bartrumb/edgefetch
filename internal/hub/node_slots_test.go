@@ -76,13 +76,3 @@ func TestPickAgentFillsNodeSlots(t *testing.T) {
 		t.Fatalf("jobs per node = %v, want two:1 four:2", counts)
 	}
 }
-
-func TestAnnouncedMaxJobsIsClamped(t *testing.T) {
-	for raw, want := range map[string]int{
-		"": 1, "0": 1, "-3": 1, "abc": 1, "1.5": 1, "1": 1, " 3 ": 3, "4": 4, "5": 4, "999999999999999999999999": 4,
-	} {
-		if got := parseMaxJobs(raw); got != want {
-			t.Errorf("parseMaxJobs(%q) = %d, want %d", raw, got, want)
-		}
-	}
-}

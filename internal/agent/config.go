@@ -109,7 +109,7 @@ type Config struct {
 	AllowedHosts          []string `json:"allowed_hosts"`
 	RobotsBypassHosts     []string `json:"robots_bypass_hosts,omitempty"`
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
-	// MaxJobs is how many dispatched jobs run at once per hub connection, at most MaxJobsCeiling. 0 picks a default
+	// MaxJobs is how many dispatched jobs run at once per hub connection, at most fleet.MaxJobsCeiling. 0 picks a default
 	// from the Go heap limit (slots.go); 1 runs them one after another.
 	MaxJobs int `json:"max_jobs,omitempty"`
 }

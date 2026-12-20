@@ -845,9 +845,9 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
               ? [mockWsStale]
               : [],
     });
-    engine.registerAgent(mockWsSynced, 'site-a', 'amd64', { version: '2.7.8', capabilities: 'browser-v1' });
-    engine.registerAgent(mockWsStale, 'site-b', 'amd64', { version: '2.7.8', capabilities: 'browser-v1' });
-    engine.noteTrackerListAck(mockWsSynced, '2026112405');
+    engine.registerAgent(mockWsSynced, 'site-a', { arch: 'amd64', version: '2.7.8', capabilities: ['browser-v1'] });
+    engine.registerAgent(mockWsStale, 'site-b', { arch: 'amd64', version: '2.7.8', capabilities: ['browser-v1'] });
+    engine.updateAgentHello(mockWsSynced, { trackerListVersion: '2026112405' });
     engine.setTrackerListBroadcast('2026112405', [JSON.stringify({ type: 'tracker_list', version: '2026112405' })]);
     assert.equal(socketAlreadySyncedSends, 0, 'Hibernated socket already on version must NOT receive duplicate 300KB broadcast');
     assert.equal(socketStaleSends, 1, 'Unsynced socket must receive broadcast');

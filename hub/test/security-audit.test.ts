@@ -21,15 +21,13 @@ import { authorizeAgent, callerToken, isCallerAuthorized, isValidSecretMatch } f
 import { handleAdminRoute } from '../src/admin.ts';
 import {
   type AgentHubEngine,
-  MAX_COOLDOWN_MS,
   parseFetchTarget,
   readAgentReplyBody,
   routeFetchToNodes,
-  sanitizePublicIp,
   type AgentAttachment,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
-import { MAX_CALL_UTF8_BYTES, MAX_WS_FRAME_BYTES, parseExactRetryAfterMs } from '../src/fetch-dispatch.ts';
+import { MAX_CALL_UTF8_BYTES, MAX_WS_FRAME_BYTES } from '../src/fetch-dispatch.ts';
 import { HostQueue, MAX_HOST_QUEUE_DEPTH } from '../src/job-queue.ts';
 import { extractDistinctHostsFromBody, extractPrimaryHost } from '../src/request-host.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
@@ -90,11 +88,10 @@ import { clientRateLimitKey, readBodyTextCapped, safeDecodeURIComponent } from '
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
 import { r2ArtifactKey } from '../src/storage.ts';
-import { classifyWafAndChallenge } from '../src/waf.ts';
 import { assertFastAsync, assertFastSync } from './perf-budget.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
-import { createMemoryAffinityStore, createMemoryCallerKeyMethods, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createTestHubEngine, sqlStorage } from './support/stores.ts';
+import { createMemoryAffinityStore, createMemoryCallerKeyMethods, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createTestHubEngine, sqlStorage, hostHealthRecord } from './support/stores.ts';
 
 /** The internet for a node, as a function that answers one address at a time. */
 // biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs
@@ -262,7 +259,7 @@ test('a forged X-Forwarded-Host gains nothing, logout revokes the cookie, and lo
 
 test('a node can answer only for its own job and stored files', async () => {
   // 1. H6 + M7 in AgentHubEngine
-  const cooldownMap = new Map<string, number>();
+  const cooldowns = createMemoryCooldownStore();
   let capturedSentFrame = '';
   let engine!: AgentHubEngine;
   let currentAttachment: unknown = null;
@@ -310,18 +307,10 @@ test('a node can answer only for its own job and stored files', async () => {
   };
   engine = createTestHubEngine({
     getSockets: () => [fakeSocket],
-    cooldowns: {
-      isCooledDown: (host, site, now) => {
-        const exp = cooldownMap.get(`${host}|${site}`);
-        return Boolean(exp && exp > now);
-      },
-      setCooldown: (host, site, exp) => cooldownMap.set(`${host}|${site}`, exp),
-      clearSite: () => {},
-      listPins: () => [],
-      clearAll: () => cooldownMap.clear(),
-    },
+    cooldowns,
   });
-  engine.registerAgent(fakeSocket, 'site-1', 'amd64', {
+  engine.registerAgent(fakeSocket, 'site-1', {
+    arch: 'amd64',
     version: '2.5.3',
     publicIp: '198.51.100.10',
     capabilities: ['http-v2', 'scrape-v1'],
@@ -345,8 +334,8 @@ test('a node can answer only for its own job and stored files', async () => {
     assert.equal(parsedReply.results[0]?.url, 'https://trusted-target.example/docs');
     assert.equal(parsedReply.results[0]?.artifact, undefined);
   }
-  const cdExp = cooldownMap.get('trusted-target.example|site-1') ?? 0;
-  assert.ok(cdExp > beforeDispatch && cdExp <= Date.now() + MAX_COOLDOWN_MS + 1_000, `retryAfter was not clamped: ${cdExp}`);
+  const cdExp = cooldowns.listPins(beforeDispatch).find((pin) => pin.host === 'trusted-target.example' && pin.siteId === 'site-1')?.expiresAt ?? 0;
+  assert.ok(cdExp > beforeDispatch && cdExp <= Date.now() + 60 * 60_000 + 1_000, `retryAfter was not clamped: ${cdExp}`);
 
   // 2. H6 Part 2: `verifyStoredArtifact` MUST NOT delete a previously verified (or honest-metadata) blob on a false contentSha256 claim!
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-sec-h6-'));
@@ -881,11 +870,12 @@ test('framework detection, contained adapters and the browser sandbox', async ()
     },
   };
   sockets.push(mockWs);
-  engine.registerAgent(mockWs, 'fat-node-1', 'amd64', {
+  engine.registerAgent(mockWs, 'fat-node-1', {
+    arch: 'amd64',
     version: '2.6.0',
     browserVersion: 'Chromium/136.0.7103.92',
     browserSandbox: 'on',
-    capabilities: 'artifacts-v1,browser-v1',
+    capabilities: ['artifacts-v1', 'browser-v1'],
   });
   assert.equal(engine.listAgents().agents[0]?.browserVersion, 'Chromium/136.0.7103.92');
   assert.equal(engine.listAgents().agents[0]?.browserSandbox, 'on');
@@ -1173,30 +1163,6 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
       AGENT_TOKENS: '[]',
     }).ok,
     false,
-  );
-
-  // 3. waf.ts vendor signatures, wayback
-  const wafFixtures: Array<[string, number, Record<string, string>, string]> = [
-    ['cloudflare', 403, {}, '<title>Just a moment...</title>'],
-    ['datadome', 403, {}, '<script src="https://geo.captcha-delivery.com/captcha/"></script>'],
-    ['perimeterx', 403, { 'set-cookie': '_pxhd=abc' }, '<div id="px-captcha">verify</div>'],
-    ['akamai', 403, { server: 'AkamaiGHost' }, 'Access Denied Reference #18.abcd1234.1700000000'],
-    ['aws-waf', 403, {}, '<script>AwsWafIntegration.getToken()</script>'],
-    ['imperva', 403, {}, '<iframe src="/_incapsula_resource?x=1"></iframe>'],
-    ['fastly', 403, { server: 'fastly' }, '<p>Request blocked by security</p>'],
-    ['generic', 403, {}, '<title>Verify you are human</title><div class="g-recaptcha"></div>'],
-    ['generic', 200, {}, '<p>Checking your browser before accessing example.com</p>'],
-  ];
-  for (const [expVendor, st, hdrs, html] of wafFixtures) {
-    const res = classifyWafAndChallenge({ status: st, headers: hdrs, rawBody: html });
-    assert.equal(res?.vendor, expVendor);
-  }
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: `<p>${'word '.repeat(130)}</p><nav><a href="/a">a</a><a href="/b">b</a><a href="/c">c</a><a href="/d">d</a></nav>`,
-    }),
-    null,
   );
 
   // 4. bot-auth.ts
@@ -1583,117 +1549,6 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   assert.equal(injectTraceHeaders(wsLikeResp, scrapeTracer), wsLikeResp);
 });
 
-test('an Azure firewall 406 is recognized, and other 406 replies are not', async () => {
-  const azureHtml406 =
-    '<!doctype html><html><head><title>406 Not Acceptable</title></head>' +
-    '<body><h1>406</h1><p>Bad request. Reference: 0.abc123.1732800000.1234abcd</p></body></html>';
-  const wafHtml = classifyWafAndChallenge({ status: 406, rawBody: azureHtml406 });
-  assert.ok(wafHtml);
-  assert.equal(wafHtml.vendor, 'generic');
-  assert.equal(wafHtml.category, 'waf_block');
-
-  const wafText = classifyWafAndChallenge({
-    status: 406,
-    rawBody: 'Bad request. Reference: 12345abcde',
-  });
-  assert.ok(wafText);
-  assert.equal(wafText.category, 'waf_block');
-
-  // Plain 406 MIME negotiation error without Azure Reference or header must NOT false-positive
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 406,
-      rawBody: '<!doctype html><html><head><title>Not Acceptable</title></head><body><h1>406</h1></body></html>',
-    }),
-    null,
-  );
-  // HTTP 200 docs discussing Azure 406 reference string must NOT false-positive
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: azureHtml406 }), null);
-});
-
-test('firewall and scrape options: edge cases', async () => {
-  // --- 1. Layer 1 headers (Headers object + plain record), vetoes, DOM vendors, iframe, contentState, SSR hydration, wayback ---
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: new Headers({ 'cf-mitigated': 'block' }) })?.category, 'waf_block');
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'CF-Mitigated': 'managed' } })?.category, 'challenge');
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'x-amzn-waf-action': 'challenge' } })?.vendor, 'aws-waf');
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'x-amzn-waf-action': 'block' } })?.category, 'waf_block');
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'x-vercel-mitigated': 'deny' } })?.category, 'waf_block');
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'x-vercel-mitigated': 'challenge' } })?.category, 'challenge');
-  assert.equal(classifyWafAndChallenge({ status: 429, headers: { 'x-datadome': 'protected' } })?.vendor, 'datadome');
-  assert.equal(classifyWafAndChallenge({ status: 401, headers: { 'x-dd-b': '1' } })?.vendor, 'datadome');
-  assert.equal(classifyWafAndChallenge({ status: 429, headers: { 'x-kpsdk-ct': 'tok' } })?.vendor, 'kasada');
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'x-px-blocked': '1' } })?.vendor, 'perimeterx');
-
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: '' }), null);
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: 'x'.repeat(50_000) }), null);
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: `<title>Just a moment...</title><script type="application/ld+json">{"@type":["NewsArticle"]}</script>`,
-    }),
-    null,
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: `<title>Just a moment...</title><h2>One</h2><h2>Two</h2><p>${'word '.repeat(105)}</p>`,
-    }),
-    null,
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      rawBody: `${'a'.repeat(99_000)}`,
-    }),
-    null,
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      rawBody: '<title>Verify you are human</title><script>var _cf_chl_opt={};</script><script src="/cdn-cgi/challenge-platform/h/b"></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>',
-    })?.vendor,
-    'cloudflare',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      rawBody: '<title>Security</title><script>var x={"appId":"PX123","blockScript":"/px.js"};</script>',
-    })?.vendor,
-    'perimeterx',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'set-cookie': '_abck=123' },
-      rawBody: '<p>edgesuite.net denied</p>',
-    })?.vendor,
-    'akamai',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'set-cookie': 'visid_incap_1=abc' },
-      rawBody: '<p>Incapsula incident ID 99</p>',
-    })?.vendor,
-    'imperva',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'x-served-by': 'cache-iad123' },
-      rawBody: '<p>Request blocked</p>',
-    })?.vendor,
-    'fastly',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      rawBody: "<p>Making sure you're not a bot! Anubis proof-of-work</p>",
-    })?.vendor,
-    'generic',
-  );
-});
-
 test('framework detection and Cloudflare fetches: edge cases', async () => {
 
   const allowlist = parseHostAllowlist('*,none,*.Allowed.Example.com.');
@@ -1746,20 +1601,13 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
 
   // 1. The hub's stores: HostHealthStore, AffinityStore, HostWindowStore, CooldownStore
   const hh = createMemoryHostHealthStore();
-  hh.recordOutcome({ host: '', status: 200, outcome: 'ok', now: 1 });
-  hh.recordOutcome({ host: 'h.test', status: 429, outcome: 'rate_limited', retryAfterMs: 4_000, ttfbMs: 50, now: 100 });
-  hh.recordOutcome({ host: 'h.test', status: 429, outcome: 'rate_limited', now: 200 });
-  hh.recordOutcome({ host: 'c.test', status: 403, outcome: 'challenge', wafVendor: 'cloudflare', ttfbMs: 120, now: 300 });
-  hh.recordOutcome({ host: 'e.test', status: 503, outcome: 'error', now: 400 });
-  // Decay ok back to 0 (< 800)
-  for (let i = 0; i < 15; i++) {
-    hh.recordOutcome({ host: 'e.test', status: 200, outcome: 'ok', ttfbMs: 30, now: 500 + i });
-  }
-  assert.equal(hh.getRecommendedPauseMs('e.test'), 0);
+  hh.set(hostHealthRecord('h.test', { rateLimit429Count: 2, recommendedPauseMs: 8_000, lastWafVendor: 'cloudflare', updatedAt: 1 }));
+  assert.equal(hh.get('H.test')?.recommendedPauseMs, 8_000);
+  assert.equal(hh.get('h.test')?.lastWafVendor, 'cloudflare');
+  assert.equal(hh.get('other.test'), null);
   // > 512 eviction
-  for (let i = 0; i < 520; i++) {
-    hh.recordOutcome({ host: `evict-${i}.test`, status: 200, outcome: 'ok', now: 1000 + i });
-  }
+  for (let i = 0; i < 520; i++) hh.set(hostHealthRecord(`evict-${i}.test`, { updatedAt: 1000 + i }));
+  assert.equal(hh.get('h.test'), null);
   assert.equal(hh.listHosts(5).length, 5);
   hh.clearAll();
   assert.equal(hh.listHosts().length, 0);
@@ -1788,20 +1636,15 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   cd.setCooldown('a.test', 's1', 100);
   cd.setCooldown('b.test', 's2', 500);
   cd.setCooldown('a.test', 's3', 500);
-  assert.equal(cd.isCooledDown('a.test', 's1', 50), true);
-  assert.equal(cd.isCooledDown('a.test', 's1', 150), false);
+  assert.equal(cd.coolingFor('a.test', 50).includes('s1'), true);
+  assert.equal(cd.coolingFor('a.test', 150).includes('s1'), false);
   assert.equal(cd.listPins(200).length, 2);
   cd.clearSite('s2');
   assert.equal(cd.listPins(200).length, 1);
   cd.clearAll();
   assert.equal(cd.listPins(200).length, 0);
 
-  // 2. Helpers: parseExactRetryAfterMs, sanitizePublicIp, extractPrimaryHost, extractDistinctHostsFromBody
-  assert.equal(parseExactRetryAfterMs(null, 0), null);
-  assert.equal(parseExactRetryAfterMs(new Date(20_000).toUTCString(), 5_000), 15_000);
-  assert.equal(parseExactRetryAfterMs('not-a-date', 0), null);
-  assert.equal(sanitizePublicIp('1.2.3.4, 5.6.7.8'), '1.2.3.4');
-  assert.equal(sanitizePublicIp('bad host!'), undefined);
+  // 2. Helpers: extractPrimaryHost, extractDistinctHostsFromBody
   assert.equal(extractPrimaryHost('bad-url'), null);
   assert.deepEqual(extractDistinctHostsFromBody('{bad'), []);
   assert.deepEqual(extractDistinctHostsFromBody('{}'), []);
@@ -1839,10 +1682,10 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
     });
   });
 
-  engine.registerAgent(ws1Old, 'site1', 'arm64', { version: 'v2.7.0', goVersion: 'go1.24', browserVersion: 'Chromium 130', browserSandbox: true, publicIp: '198.51.100.1', capabilities: 'browser-v1,artifacts-v1' });
+  engine.registerAgent(ws1Old, 'site1', { arch: 'arm64', version: 'v2.7.0', goVersion: 'go1.24', browserVersion: 'Chromium 130', browserSandbox: true, publicIp: '198.51.100.1', capabilities: ['browser-v1', 'artifacts-v1'] });
   sockets.push(wsClosed, wsBadAtt, ws1Old);
   nowTs += 100;
-  engine.registerAgent(ws1New, 'site1', 'amd64', { browserSandbox: 'unknown' });
+  engine.registerAgent(ws1New, 'site1', { arch: 'amd64', browserSandbox: 'unknown' });
   sockets.push(ws1New);
 
   // Two open sockets with same siteId (one older, one newer) exercises activeSocketsBySite superseding branch
@@ -1860,7 +1703,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   const updHello = engine.updateAgentHello(ws1New, { version: '2.7.1', goVersion: 'go1.25', browserVersion: 'Chrome 131', browserSandbox: 'off', arch: 'x86_64', capabilities: ['browser-v1', 'artifacts-v1'] });
   assert.equal(updHello?.browserSandbox, 'off');
 
-  engine.hostHealth.recordOutcome({ host: 'h.test', status: 200, outcome: 'ok', now: nowTs });
+  engine.hostHealth.set(hostHealthRecord('h.test'));
   assert.equal(engine.listHostHealth().length, 1);
   assert.equal(engine.listAffinities().length, 0);
   engine.clearAffinities('site1');
@@ -1915,7 +1758,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
     now: () => nowTs,
     uuid: () => `h-${++seq}`,
   });
-  holdEngine.registerAgent(wsHold, 'holdsite', 'amd64', { capabilities: ['artifacts-v1', 'browser-v1'] });
+  holdEngine.registerAgent(wsHold, 'holdsite', { arch: 'amd64', capabilities: ['artifacts-v1', 'browser-v1'] });
   const pendingPromise = holdEngine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'r1', url: 'https://hold.example.com/1' }] }),
     {},
@@ -1975,7 +1818,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
       else if (modeFail === 'disconnect') holdEngine.handleDisconnect(ws, 'ws_closed');
     });
   });
-  holdEngine.registerAgent(wsFlaky, 'holdsite', 'amd64');
+  holdEngine.registerAgent(wsFlaky, 'holdsite', { arch: 'amd64' });
   // Replace wsHold with wsFlaky in holdEngine's getSockets via a shared array:
   const dynSockets: HubSocketLike[] = [wsFlaky];
   const dynEngine = createTestHubEngine({
@@ -1996,7 +1839,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
       else if (modeFail === 'disconnect') dynEngine.handleDisconnect(wsFlaky, 'ws_closed');
     });
   };
-  dynEngine.registerAgent(wsFlaky, 'flaky', 'amd64');
+  dynEngine.registerAgent(wsFlaky, 'flaky', { arch: 'amd64' });
   for (const m of ['send_throws', 'bad_json', 'mismatch_len', 'nonperm_fail', 'disconnect'] as const) {
     modeFail = m;
     const out = await dynEngine.dispatchFetch(JSON.stringify({ maxSeconds: 1, requests: [{ id: '1', url: `https://${m}.example.com/` }] }));
@@ -2011,7 +1854,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
       dynEngine.completeJob(jid, jn, 'flaky', JSON.stringify({ results: [{ status: 429, outcome: 'rate_limited', retryAfter: '120' }] }));
     });
   });
-  dynEngine.registerAgent(wsRl, 'flaky', 'amd64');
+  dynEngine.registerAgent(wsRl, 'flaky', { arch: 'amd64' });
   dynSockets[0] = wsRl;
   const rl1 = await dynEngine.dispatchFetch(JSON.stringify({ maxSeconds: 10, requests: [{ id: '1', url: 'https://rl.example.com/' }] }));
   assert.equal(rl1.ok, true);
@@ -2236,11 +2079,11 @@ test('all security modules: rare branches', async () => {
     });
   });
 
-  ahEngine.registerAgent(wsA1, 'sa1', 'arm64', { publicIp: '198.51.100.10', browserSandbox: 'bogus', capabilities: ['artifacts-v1'] });
+  ahEngine.registerAgent(wsA1, 'sa1', { arch: 'arm64', publicIp: '198.51.100.10', browserSandbox: 'bogus', capabilities: ['artifacts-v1'] });
   ahNow += 10;
-  ahEngine.registerAgent(wsA2, 'sa2', 'arm64', { publicIp: '198.51.100.10' }); // same publicIp
+  ahEngine.registerAgent(wsA2, 'sa2', { arch: 'arm64', publicIp: '198.51.100.10' }); // same publicIp
   ahNow += 10;
-  ahEngine.registerAgent(wsA3, 'sa3', 'arm64', { publicIp: '198.51.100.20' });
+  ahEngine.registerAgent(wsA3, 'sa3', { arch: 'arm64', publicIp: '198.51.100.20' });
   // Also add an older socket for sa1 BEFORE wsA1, which must be retired
   const wsA1Old = makeHubWs('sa1', () => {});
   wsA1Old.serializeAttachment({ siteId: 'sa1', arch: 'arm64', connectedAt: 1, lastJobAt: 0, jobsOk: 0, jobsErr: 0 });
@@ -2296,7 +2139,7 @@ test('all security modules: rare branches', async () => {
     noArtNonce = String(frame.jobNonce);
   });
   const noArtEngine = createTestHubEngine({ getSockets: () => [wsNoArt], cooldowns: createMemoryCooldownStore() });
-  noArtEngine.registerAgent(wsNoArt, 'noart', 'amd64');
+  noArtEngine.registerAgent(wsNoArt, 'noart', { arch: 'amd64' });
   const pendingNoArt = noArtEngine.dispatchFetch(JSON.stringify({ requests: [{ id: 'r1', url: 'https://noart.example.com/' }] }));
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(noArtEngine.authorizeArtifactUpload({ jobId: noArtJobId, jobNonce: noArtNonce, siteId: 'noart', requestId: 'r1', retention: 'transient', storedBytes: 1, contentBytes: 1 }).error, 'artifacts_not_enabled_for_job');
@@ -2430,9 +2273,9 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
   };
   const wsFirst = makeFoWs('first', '198.51.100.51', true);
   const wsSecond = makeFoWs('second', '198.51.100.52', false);
-  foEngine.registerAgent(wsFirst, 'first', 'amd64', { publicIp: '198.51.100.51' });
+  foEngine.registerAgent(wsFirst, 'first', { arch: 'amd64', publicIp: '198.51.100.51' });
   foNow += 10;
-  foEngine.registerAgent(wsSecond, 'second', 'amd64', { publicIp: '198.51.100.52' });
+  foEngine.registerAgent(wsSecond, 'second', { arch: 'amd64', publicIp: '198.51.100.52' });
   // Make wsSecond look recently used so wsFirst is strictly LRU!
   wsSecond.serializeAttachment({ ...(wsSecond.deserializeAttachment() as AgentAttachment), lastJobAt: foNow + 50 });
   foSockets.push(wsFirst, wsSecond);
@@ -2548,84 +2391,6 @@ test('robots.txt policy and refused addresses', async () => {
   assert.equal(validatePublicHttpsTargetUrl('https://a..b.com/').ok, false);
 });
 
-test('firewalls: vendor rules, frames, job pages, hydration and the archive', async () => {
-  // Layer 1/2/3/4 WAF branches
-  assert.equal(classifyWafAndChallenge({ status: 200, headers: { 'x-kpsdk-ct': 'tok' }, rawBody: '... ...' }), null);
-  assert.equal(classifyWafAndChallenge({ status: 200, rawBody: 'x'.repeat(50_000) }), null);
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: '<script type="text/plain">ld+json</script><script type="application/ld+json">{"@type":"WebSite"}</script><p>hello</p>',
-    }),
-    null,
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: '<title>Human Verification</title><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>',
-    })?.vendor,
-    'cloudflare',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'set-cookie': '_pxhd=1' },
-      rawBody: '<div class="px-captcha"></div>',
-    })?.vendor,
-    'perimeterx',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'set-cookie': '_abck=xyz' },
-      rawBody: '<p>edgesuite.net access denied</p>',
-    })?.vendor,
-    'akamai',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      rawBody: '<script>window.aws-waf-token = 1;</script>aws-waf-token',
-    })?.vendor,
-    'aws-waf',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'x-served-by': 'cache-sea' },
-      rawBody: '<p>Request blocked</p>',
-    })?.vendor,
-    'fastly',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 403,
-      headers: { 'x-served-by': 'cache-sea' },
-      rawBody: '<p>Fastly error: unknown domain: x.example</p><p>Request blocked</p>',
-    }),
-    null,
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: '<title>Security Check</title><div class="h-captcha"></div>',
-    })?.vendor,
-    'generic',
-  );
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: "<p>Making sure you're not a bot via Anubis</p>",
-    })?.vendor,
-    'generic',
-  );
-
-  // Deep walk + SKIP_KEYS + description + URL blob + short block + array primitive
-  let nested: Record<string, unknown> = { body: 'deep '.repeat(40) };
-  for (let d = 0; d < 10; d++) nested = { child: nested };
-
-});
-
 test('safe input: body limit, scanners, split tags, code, patterns and IPv6', async () => {
   // readBodyTextCapped: invalid CL, small CL drain > 2MiB cap, >2MiB CL skip drain, multi-chunk stream, read error
   assert.equal(
@@ -2683,43 +2448,8 @@ test('safe input: body limit, scanners, split tags, code, patterns and IPv6', as
   assert.equal(!errRead.ok && errRead.error, 'read_error');
 });
 
-test('framework detection, scrape options, firewalls and safe input: rare branches', async () => {
-
-  // 3. waf.ts remaining branches
-  assert.equal(
-    classifyWafAndChallenge({
-      status: 200,
-      rawBody: '<script type="application/ld+json">{"@type":"Article"}</script><script type="application/ld+json">{"@type":"Article"}</script>',
-    }),
-    null,
-  );
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { 'x-amzn-waf-action': 'allow' }, rawBody: 'ok' }), null);
-  assert.equal(classifyWafAndChallenge({ status: 403, rawBody: '<title>A</title><title>B</title>' + 'x'.repeat(50_000) }), null);
-  assert.equal(
-    classifyWafAndChallenge({ status: 403, rawBody: '<title>Home</title><div class="challenges.cloudflare.com/turnstile"></div>' }),
-    null,
-  );
-  assert.equal(
-    classifyWafAndChallenge({ status: 403, rawBody: '<div class="px-captcha">perimeterx</div>' })?.vendor,
-    'perimeterx',
-  );
-  assert.equal(
-    classifyWafAndChallenge({ status: 200, headers: { server: 'akamai' }, rawBody: '<p>Reference #18.abcd.123456</p>' })?.vendor,
-    'akamai',
-  );
-  assert.equal(classifyWafAndChallenge({ status: 403, headers: { server: 'fastly' }, rawBody: '<p>denied</p>' }), null);
-  assert.equal(
-    classifyWafAndChallenge({ status: 403, rawBody: '<title>Human Verification</title><div class="cf-turnstile"></div>' })?.vendor,
-    'generic',
-  );
-  assert.equal(
-    classifyWafAndChallenge({ status: 403, rawBody: '<p>Please wait while we check your browser</p>' })?.vendor,
-    'generic',
-  );
-  assert.equal(classifyWafAndChallenge({ status: 403, rawBody: 'word '.repeat(90) }), null);
-
-
-  // 4. Host lists and addresses
+test('framework detection, scrape options and safe input: rare branches', async () => {
+  // Host lists and addresses
   assert.deepEqual(parseHostAllowlist(', ,'), []);
   assert.equal(validatePublicHttpsTargetUrl('https://nodot/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://foo]/').ok, false);

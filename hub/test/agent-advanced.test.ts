@@ -42,7 +42,6 @@ import { type McpServerDeps } from '../src/mcp-call';
 import { type AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
 
 import { D1FtsSearchIndex, splitPassages } from '../src/search-index';
-import { classifyWafAndChallenge } from '../src/waf';
 import {
   executeSearchCall,
   resetSearchProviderPacingForTests,
@@ -502,24 +501,6 @@ test('scrape formats, prompt injection, batch scrape and the /v2 routes', async 
   });
   assert.ok(v2Res);
   assert.equal(v2Res.status, 200);
-});
-
-test('images instead of pages, empty app shells, bot challenges and live API twins', async () => {
-
-  // 5. Verify JS / PoW interstitial WAF classification + `<pre><code>` immunity!
-  const ncbiGate = classifyWafAndChallenge({
-    status: 200,
-    headers: new Headers({ 'content-type': 'text/html' }),
-    rawBody: '<html><head><title>NCBI</title></head><body><p>Checking your browser before accessing pubchem.ncbi.nlm.nih.gov...</p></body></html>',
-  });
-  assert.equal(ncbiGate?.category, 'challenge');
-
-  const docDiscussingGate = classifyWafAndChallenge({
-    status: 200,
-    headers: new Headers({ 'content-type': 'text/html' }),
-    rawBody: '<html><body><main><h1>Bot Docs</h1><code>Checking your browser before accessing example.gov</code></main></body></html>',
-  });
-  assert.equal(docDiscussingGate, null);
 });
 
 test('language model calls of four providers, agent spans and compatibility routes', async () => {
@@ -3747,22 +3728,14 @@ test('dispatch reports waiting for the host and waiting for a node separately', 
     deserializeAttachment: () => structuredClone(attachment),
   };
   sockets.push(ws);
-  const pins = new Map<string, number>();
   engine = createTestHubEngine({
     getSockets: () => sockets,
-    cooldowns: {
-      isCooledDown: (host, siteId, now) => (pins.get(`${host}|${siteId}`) ?? 0) > now,
-      setCooldown: (host, siteId, expiresAt) => void pins.set(`${host}|${siteId}`, expiresAt),
-      clearSite: () => undefined,
-      listPins: () => [],
-      clearAll: () => pins.clear(),
-    },
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
     },
   });
-  engine.registerAgent(ws, 'site-1', 'amd64', { version: '1.0.5', publicIp: '203.0.113.1' });
+  engine.registerAgent(ws, 'site-1', { arch: 'amd64', version: '1.0.5', publicIp: '203.0.113.1' });
 
   const call = (id: string) =>
     engine.dispatchFetch(JSON.stringify({ options: { pauseMs: 1500 }, requests: [{ id, url: `https://queue.example.com/${id}`, kind: 'page' }] }));
@@ -3858,13 +3831,6 @@ test('five calls to one site run at once at most, spread over idle nodes, one st
   };
   engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
-    cooldowns: {
-      isCooledDown: () => false,
-      setCooldown: () => undefined,
-      clearSite: () => undefined,
-      listPins: () => [],
-      clearAll: () => undefined,
-    },
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
@@ -3872,7 +3838,7 @@ test('five calls to one site run at once at most, spread over idle nodes, one st
   });
   for (let i = 1; i <= 6; i++) {
     const id = `site-${i}`;
-    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}` });
+    engine.registerAgent(attach(id), id, { arch: 'amd64', version: '1.0.5', publicIp: `203.0.113.${i}` });
     clock += 1;
   }
   const t0 = clock;
@@ -3907,7 +3873,6 @@ test('five calls to one site run at once at most, spread over idle nodes, one st
   // maxHostConcurrency: 1 restores strict per-origin serialization.
   const strict = createTestHubEngine({
     getSockets: () => [],
-    cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
     maxHostConcurrency: 1,
   });
   let inFlight = 0;
@@ -3958,7 +3923,6 @@ const makeFakeHub = (siteCount: number, meta: { maxJobs?: string | number; capab
   };
   engine = createTestHubEngine({
     getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
-    cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
@@ -3966,7 +3930,7 @@ const makeFakeHub = (siteCount: number, meta: { maxJobs?: string | number; capab
   });
   for (let i = 1; i <= siteCount; i++) {
     const id = `site-${i}`;
-    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}`, ...meta });
+    engine.registerAgent(attach(id), id, { arch: 'amd64', version: '1.0.5', publicIp: `203.0.113.${i}`, ...meta });
     clock += 1;
   }
   const settle = async () => {
@@ -4131,7 +4095,7 @@ test('jobs for one site keep their order on a node, and others pass', async () =
 });
 
 test('renders leave a slot free for plain fetches', async () => {
-  const hub = makeFakeHub(1, { maxJobs: 3, capabilities: 'http2-v1,browser-v1' });
+  const hub = makeFakeHub(1, { maxJobs: 3, capabilities: ['http2-v1', 'browser-v1'] });
   const render = { renderMode: 'always' };
   const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`, undefined, render));
   await hub.settle();
@@ -4163,10 +4127,10 @@ test('the number of slots a node claims is limited and kept with its socket', ()
     ['5', 4],
     ['9'.repeat(400), 4],
   ] as const) {
-    hub.engine.registerAgent(ws, 'site-1', 'amd64', { maxJobs: raw });
+    hub.engine.registerAgent(ws, 'site-1', { arch: 'amd64', maxJobs: raw });
     assert.equal(capacity(), want, `header ${JSON.stringify(raw)?.slice(0, 12)}`);
   }
-  hub.engine.registerAgent(ws, 'site-1', 'amd64', { maxJobs: '2' });
+  hub.engine.registerAgent(ws, 'site-1', { arch: 'amd64', maxJobs: '2' });
   hub.engine.updateAgentHello(ws, { version: '2.9.0' });
   assert.equal(capacity(), 2, 'a hello without the field keeps the header value');
   hub.engine.updateAgentHello(ws, { maxJobs: 1e9 });

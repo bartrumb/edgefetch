@@ -4,18 +4,6 @@ import type { HubSocketLike } from '../src/agent-hub.ts';
 import { createMemoryCooldownStore, createTestHubEngine } from './support/stores.ts';
 
 test('an API call that timed out is not sent to another node, and other failures are', async () => {
-  const { isAdapterSourceTimeout } = await import('../src/fetch-dispatch.ts');
-  
-  assert.equal(isAdapterSourceTimeout({ id: 'twin-pmc-europepmc' }, 'context deadline exceeded'), true);
-  // Production: a node's per-request timer on a site feed comes back as "context canceled" (nodes up to 2.8.63).
-  assert.equal(isAdapterSourceTimeout({ id: 'twin-pubmed-europepmc' }, 'context canceled'), true);
-  assert.equal(isAdapterSourceTimeout({ id: 'twin-pubmed-europepmc' }, 'Get "https://www.ebi.ac.uk/x": context canceled'), true);
-  assert.equal(isAdapterSourceTimeout({ id: 'twin-x' }, 'context deadline exceeded (no answer within the 30s request timeout)'), true);
-  assert.equal(isAdapterSourceTimeout({ id: 'scrape-1' }, 'context canceled'), false);
-  assert.equal(isAdapterSourceTimeout({ id: 'twin-x' }, 'Get "https://a.example/": net/http: request canceled (Client.Timeout exceeded)'), true);
-  assert.equal(isAdapterSourceTimeout({ id: 'twin-x' }, 'connection reset'), false);
-  assert.equal(isAdapterSourceTimeout({ id: 'scrape-1' }, 'context deadline exceeded'), false);
-
   let now = 1_700_000_000_000;
   let n = 0;
   const sockets: HubSocketLike[] = [];
@@ -45,9 +33,9 @@ test('an API call that timed out is not sent to another node, and other failures
   };
   const wsFirst = makeWs('first') as unknown as HubSocketLike;
   const wsSecond = makeWs('second') as unknown as HubSocketLike;
-  engine.registerAgent(wsFirst, 'first', 'amd64', { publicIp: '198.51.100.61' });
+  engine.registerAgent(wsFirst, 'first', { arch: 'amd64', publicIp: '198.51.100.61' });
   now += 10;
-  engine.registerAgent(wsSecond, 'second', 'amd64', { publicIp: '198.51.100.62' });
+  engine.registerAgent(wsSecond, 'second', { arch: 'amd64', publicIp: '198.51.100.62' });
   sockets.push(wsFirst, wsSecond);
   const makeFirstLru = () => {
     wsFirst.serializeAttachment({ ...(wsFirst.deserializeAttachment() as object), lastJobAt: 0 });

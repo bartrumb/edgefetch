@@ -45,7 +45,7 @@ func (h HostHealth) After(o Outcome) HostHealth {
 		h.PauseMs = max(h.PauseMs, 5_000)
 	case o.Status >= 500 && o.Status <= 599:
 		h.ErrorCount++
-		h.PauseMs = max(h.PauseMs, 2_500)
+		h.PauseMs = min(max(h.PauseMs, 2_500), maxPauseMs)
 	case o.Outcome == "ok" && o.Status >= 200 && o.Status < 400:
 		h.OKCount++
 		if h.PauseMs > 0 {

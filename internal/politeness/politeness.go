@@ -322,7 +322,7 @@ func RetryAfter(val string, now time.Time) (wait time.Duration, ok bool) {
 	val = strings.TrimSpace(val)
 	secs, err := strconv.ParseInt(val, 10, 64)
 	if err == nil || errors.Is(err, strconv.ErrRange) {
-		if strings.HasPrefix(val, "-") {
+		if strings.HasPrefix(val, "-") || strings.HasPrefix(val, "+") {
 			return 0, false
 		}
 		return time.Duration(min(secs, int64(limit/time.Second))) * time.Second, true

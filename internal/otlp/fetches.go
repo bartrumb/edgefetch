@@ -3,6 +3,7 @@ package otlp
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"regexp"
 	"strings"
 	"sync"
@@ -12,6 +13,20 @@ import (
 // MaxFetchSpans is how many requests of one node reply get a span.
 const MaxFetchSpans = 32
 
+// optFloat decodes an optional JSON number without turning wrong non-null JSON types into 0.
+type optFloat struct {
+	value float64
+	valid bool
+}
+
+func (o *optFloat) UnmarshalJSON(raw []byte) error {
+	var n float64
+	if err := json.Unmarshal(raw, &n); err == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
+		o.value, o.valid = n, true
+	}
+	return nil
+}
+
 // fetchReport is what a node says about one request it made. Wrong types are read as missing.
 type fetchReport struct {
 	URL             string   `json:"url"`
@@ -19,9 +34,9 @@ type fetchReport struct {
 	Status          float64  `json:"status"`
 	Outcome         string   `json:"outcome"`
 	Problem         string   `json:"problem"`
-	DurationMs      *float64 `json:"durationMs"`
+	DurationMs      optFloat `json:"durationMs"`
 	Rendered        bool     `json:"rendered"`
-	BlockedTrackers *float64 `json:"blockedTrackers"`
+	BlockedTrackers optFloat `json:"blockedTrackers"`
 	ExpectedMiss    bool     `json:"expectedMiss"`
 	WAF             struct {
 		Vendor string `json:"vendor"`
@@ -71,8 +86,8 @@ func (r fetchReport) span(via string, end time.Time) Span {
 		outcome = "not_found"
 	}
 	duration := r.Timing.TTFBMs
-	if r.DurationMs != nil {
-		duration = *r.DurationMs
+	if r.DurationMs.valid {
+		duration = r.DurationMs.value
 	}
 	status := wholeNumber(r.Status, 999)
 	kind := strings.ToLower(strings.TrimSpace(r.Kind))
@@ -112,11 +127,11 @@ func (r fetchReport) span(via string, end time.Time) Span {
 	if r.ExpectedMiss && r.Outcome != "ok" {
 		attributes["edgefetch.expected_miss"] = true
 	}
-	if r.BlockedTrackers != nil {
-		attributes["browser.blocked_trackers"] = wholeNumber(*r.BlockedTrackers, maxMs)
+	if r.BlockedTrackers.valid {
+		attributes["browser.blocked_trackers"] = wholeNumber(r.BlockedTrackers.value, maxMs)
 	}
 	start := clampTime(end.Add(-time.Duration(max(1, wholeNumber(duration, maxMs))) * time.Millisecond))
-	return Span{Name: "edgefetch.fetch." + kind, Kind: 3, Start: start, End: end, StatusOK: ok, Attributes: attributes}
+	return Redact(Span{Name: "edgefetch.fetch." + kind, Kind: 3, Start: start, End: end, StatusOK: ok, Attributes: attributes})
 }
 
 // bypassedHosts are the hosts whose robots.txt the owner chose to ignore.

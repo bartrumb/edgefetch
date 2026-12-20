@@ -316,6 +316,7 @@ func TestWhatANodeMayNotSay(t *testing.T) {
 	}{
 		{"its own ID and URL", nil, `{"id":"other","url":"https://evil.example/"}`, `{"id":"r1","url":"https://x.example/"}`},
 		{"public addresses stay", nil, `{"finalUrl":"https://y.example/"}`, `{"finalUrl":"https://y.example/","id":"r1","url":"https://x.example/"}`},
+		{"public addresses normalize", nil, `{"finalUrl":"  https://EXAMPLE.COM:443  ","beforeUrl":"https://B.EXAMPLE:443/p"}`, `{"finalUrl":"https://example.com/","beforeUrl":"https://b.example/p","id":"r1","url":"https://x.example/"}`},
 		{"private addresses", nil, `{"finalUrl":"http://10.0.0.1/","beforeUrl":"http://localhost/","afterUrl":7}`, `{"id":"r1","url":"https://x.example/"}`},
 		{"the hub's own address", nil, `{"finalUrl":"https://hub.example/admin"}`, `{"id":"r1","url":"https://x.example/"}`},
 		{
@@ -336,5 +337,21 @@ func TestWhatANodeMayNotSay(t *testing.T) {
 				t.Errorf("got %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
+	out := Assign(Round{
+		Requests: []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com"}},
+		Pending:  []int{-1, 0, 99},
+		Nodes:    []fleet.Node{{Candidate: fleet.Candidate{SiteID: "s1"}, MaxJobs: 1}},
+		Now:      1_000,
+	})
+	if len(out.Batches) != 1 || !reflect.DeepEqual(out.Batches[0].Requests, []int{0}) {
+		t.Fatalf("unexpected batches with out-of-bounds pending & short Tried: %+v", out.Batches)
+	}
+	h := (HostHealth{Host: "example.com", RateLimitStreak: -5}).After(Outcome{Status: 429, RetryAfterMs: 3_000, Now: 1_000})
+	if h.PauseMs <= 0 {
+		t.Fatalf("expected positive PauseMs for corrupted negative streak, got %+v", h)
 	}
 }

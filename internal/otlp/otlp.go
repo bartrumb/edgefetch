@@ -117,7 +117,7 @@ func spanJSON(s Span) map[string]any {
 	if !s.StatusOK {
 		status["code"] = 2
 		if s.ErrorMessage != "" {
-			status["message"] = s.ErrorMessage
+			status["message"] = truncate(s.ErrorMessage, maxErrorBytes)
 		}
 	}
 	out := map[string]any{

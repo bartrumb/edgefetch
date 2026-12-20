@@ -37,6 +37,7 @@ import { createRequestTraceContext, parseTraceparent, RequestTracer } from '../s
 import {
   fetchSpans,
   MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP,
+  mayExport,
   prepareSpans,
   resetOtlpExportLimitersForTests,
   SECURITY_AUDIT_OTLP_CAPACITY,
@@ -216,7 +217,7 @@ test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpa
     '',
   );
 
-  // Finding 9: setAttributes must not overwrite existing attributes with undefined.
+  // setAttributes must not overwrite existing attributes with undefined.
   const attrTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
   const attrSpan = attrTracer.startSpan('edgefetch.scrape');
   attrSpan.setAttribute('url.full', 'https://keep.example/page');
@@ -226,7 +227,7 @@ test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpa
   assert.equal(recorded?.attributes?.['url.full'], 'https://keep.example/page');
   assert.equal(recorded?.attributes?.['http.response.status_code'], 200);
 
-  // Item 3: fetchSpans skips non-object items, skips isExpectedMiss on outcome === 'ok', and catches callback errors per item.
+  // fetchSpans skips non-object items, skips isExpectedMiss on outcome === 'ok', and catches callback errors per item.
   const checkedStatuses: number[] = [];
   const spans = fetchSpans({
     traceId: 'a'.repeat(32),
@@ -255,7 +256,7 @@ test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpa
   assert.equal(spans[2]?.attributes?.['crawler.outcome'], 'not_found');
   assert.equal(spans[2]?.attributes?.['edgefetch.expected_miss'], true);
 
-  // Item 5: flush registers its work with ctx.waitUntil synchronously before any await.
+  // flush registers its work with ctx.waitUntil synchronously before any await.
   const waitUntilPromises: Promise<unknown>[] = [];
   const flushTracer = RequestTracer.fromContext(
     { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true },
@@ -272,6 +273,42 @@ test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpa
   assert.equal(waitUntilPromises.length, 1, 'flush must call ctx.waitUntil before awaiting');
   assert.equal(await flushPromise, true);
   await Promise.all(waitUntilPromises);
+
+  // An authenticated tracer carrying a 403 HTTP span must still export its OTLP body.
+  let auth403Posts = 0;
+  const auth403Tracer = RequestTracer.fromContext(
+    { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true },
+    'req-auth-403',
+    { authenticated: true },
+  );
+  const auth403Span = auth403Tracer.startSpan('edgefetch.http', {
+    kind: 2,
+    attributes: { 'http.response.status_code': 403, 'url.path': '/v1/scrape' },
+  });
+  auth403Span.setStatus(false, 'forbidden');
+  auth403Span.end();
+  const auth403Flushed = await auth403Tracer.flush({
+    env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' },
+    fetchFn: (async () => {
+      auth403Posts++;
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch,
+  });
+  assert.equal(auth403Flushed, true);
+  assert.equal(auth403Posts, 1, 'authenticated 403 trace must export OTLP payload');
+
+  // Native-only flushes (no OTLP endpoint) must not drain the public_unauth OTLP rate-limit budget.
+  resetOtlpExportLimitersForTests();
+  for (let i = 0; i < PUBLIC_UNAUTH_OTLP_CAPACITY + 5; i++) {
+    const pubTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/openapi.json'));
+    const pubSpan = pubTracer.startSpan('edgefetch.http', {
+      kind: 2,
+      attributes: { 'http.response.status_code': 200, 'url.path': '/openapi.json' },
+    });
+    pubSpan.end();
+    await pubTracer.flush({ env: {}, nativeSpanSink: () => {} });
+  }
+  assert.equal(mayExport('public_unauth'), true, 'nativeSpanSink without OTLP endpoint must not drain OTLP budget');
 });
 
 test('the collector limits addresses, checks its schema and keeps repeated errors', async () => {

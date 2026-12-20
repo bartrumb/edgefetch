@@ -71,8 +71,15 @@ func Choose(job Job, nodes []Node, pinned string) (Choice, bool) {
 			candidates = append(candidates, n.Candidate)
 		}
 	}
-	first := OrderCandidates(candidates, nil)[0]
+	ordered := OrderCandidates(candidates, nil)
+	if len(ordered) == 0 {
+		return Choice{}, false
+	}
+	first := ordered[0]
 	i := slices.IndexFunc(open, func(n Node) bool { return strings.EqualFold(strings.TrimSpace(n.SiteID), first) })
+	if i < 0 {
+		return Choice{}, false
+	}
 	if pin == "" {
 		pin = open[i].SiteID
 	}

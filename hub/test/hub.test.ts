@@ -8890,3 +8890,105 @@ test('callerRoute guards: 413 size text, prototype HTTP methods, collection sear
     rmSync(workDir, { recursive: true, force: true });
   }
 });
+
+test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8), null node result, top-level beforeUrl/afterUrl normalization, and 20x 429 batch WASM budget', async () => {
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  const cooldowns = createMemoryCooldownStore();
+  let engine!: AgentHubEngine;
+  engine = createTestHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns,
+    now: () => 10_000,
+  });
+
+  // 1a. >4 MiB ASCII call body must return 413 call_too_large, never 503 hub_unavailable (WasmInputBudgetExceededError)
+  const over4MiB = JSON.stringify({ requests: [{ id: 'r1', url: 'https://example.com/' }], pad: 'x'.repeat(4 * 1024 * 1024 + 64) });
+  const r413 = await engine.dispatchFetch(over4MiB, {});
+  assert.equal(r413.ok, false);
+  if (!r413.ok) {
+    assert.equal(r413.status, 413, `>4 MiB ASCII call body must be 413, got ${r413.status} ${r413.error}`);
+    assert.equal(r413.error, 'call_too_large');
+  }
+
+  // 1b. >4 MiB UTF-8 call body with <4M UTF-16 code units must also return 413 call_too_large
+  const over4MiBUtf8 = JSON.stringify({ requests: [{ id: 'r1', url: 'https://example.com/' }], pad: '\u20ac'.repeat(1_500_000) });
+  const r413Utf8 = await engine.dispatchFetch(over4MiBUtf8, {});
+  assert.equal(r413Utf8.ok, false);
+  if (!r413Utf8.ok) {
+    assert.equal(r413Utf8.status, 413, `>4 MiB UTF-8 call body must be 413, got ${r413Utf8.status} ${r413Utf8.error}`);
+    assert.equal(r413Utf8.error, 'call_too_large');
+  }
+
+  // 2. Hostile node returning [null] must not throw TypeError in corrected()
+  let replyPayload = '';
+  const ws = makeFakeSocket(['site:s1'], (raw) => {
+    const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
+    if (msg.jobId && msg.jobNonce) {
+      queueMicrotask(() => {
+        engine.completeJob(msg.jobId!, msg.jobNonce!, 's1', replyPayload);
+      });
+    }
+  });
+  sockets.push(ws);
+  engine.registerAgent(ws, 's1', { arch: 'amd64', version: '2.9.4', publicIp: '98.42.55.10' });
+
+  replyPayload = JSON.stringify({ results: [null] });
+  const rNull = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r1', url: 'https://example.com/' }] }),
+    {},
+  );
+  assert.equal(rNull.ok, true, 'null result item from node must be normalized safely without crashing');
+  if (rNull.ok) {
+    const body = JSON.parse(rNull.bodyText) as { results: Array<Record<string, unknown>> };
+    assert.equal(body.results[0]?.url, 'https://example.com/');
+    assert.equal(body.results[0]?.id, 'r1');
+  }
+
+  // 3. Top-level private beforeUrl/afterUrl must be stripped and public finalUrl normalized
+  replyPayload = JSON.stringify({
+    results: [
+      {
+        status: 200,
+        outcome: 'ok',
+        finalUrl: '  https://EXAMPLE.COM:443  ',
+        beforeUrl: 'http://127.0.0.1/secret',
+        afterUrl: 'http://10.0.0.1/internal',
+      },
+    ],
+  });
+  const rUrls = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'r2', url: 'https://example.com/' }] }),
+    {},
+  );
+  assert.equal(rUrls.ok, true);
+  if (rUrls.ok) {
+    const item = (JSON.parse(rUrls.bodyText) as { results: Array<Record<string, unknown>> }).results[0]!;
+    assert.equal(item.finalUrl, 'https://example.com/');
+    assert.equal(item.beforeUrl, undefined, 'private top-level beforeUrl must be stripped');
+    assert.equal(item.afterUrl, undefined, 'private top-level afterUrl must be stripped');
+  }
+
+  // 4. 20x 429 batch with 260 KiB multi-byte bodies must stay under 4 MiB WASM input budget and cool down the node
+  const bigBody = '\u20ac'.repeat(90_000);
+  const twentyReqs = Array.from({ length: 20 }, (_, i) => ({ id: `b${i}`, url: `https://rate.example/p${i}` }));
+  replyPayload = JSON.stringify({
+    results: twentyReqs.map(() => ({ status: 429, outcome: 'rate_limited', retryAfter: '60', body: bigBody })),
+  });
+  const r429 = await engine.dispatchFetch(JSON.stringify({ requests: twentyReqs, maxSeconds: 10 }), {});
+  assert.equal(r429.ok, true, `20x 429 batch must be judged cleanly under 4 MiB WASM budget, got ${!r429.ok ? `${r429.status} ${r429.error}: ${r429.message}` : 'ok'}`);
+  if (r429.ok) {
+    assert.equal(r429.retryAfterBudgetExceeded, true);
+    const body = JSON.parse(r429.bodyText) as { results: Array<{ status?: number }> };
+    assert.equal(body.results.length, 20);
+    assert.ok(body.results.every((r) => r.status === 429));
+  }
+  const rCooldown = await engine.dispatchFetch(
+    JSON.stringify({ requests: [{ id: 'b-next', url: 'https://rate.example/p0' }], maxSeconds: 10 }),
+    {},
+  );
+  assert.equal(rCooldown.ok, false);
+  if (!rCooldown.ok) {
+    assert.equal(rCooldown.status, 429);
+    assert.equal(rCooldown.error, 'all_agents_rate_limited');
+  }
+});

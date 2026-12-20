@@ -60,6 +60,9 @@ func Assign(round Round) Assignment {
 	stamp = fleet.NextJobStamp(round.Now, stamp, 0)
 
 	for _, place := range round.Pending {
+		if place < 0 || place >= len(round.Requests) {
+			continue
+		}
 		request := round.Requests[place]
 		able := round.able(place, nodes)
 		if len(able) == 0 {
@@ -117,9 +120,13 @@ func (round Round) able(place int, nodes []fleet.Node) []fleet.Node {
 	in := func(list []string, n fleet.Node) bool {
 		return slices.Contains(list, n.SiteID) || n.PublicIP != "" && slices.Contains(list, AddressKey(n.PublicIP))
 	}
+	var tried []string
+	if place >= 0 && place < len(round.Tried) {
+		tried = round.Tried[place]
+	}
 	var able []fleet.Node
 	for _, n := range nodes {
-		if !in(round.Tried[place], n) && (round.OnlySite != "" || !in(round.Cooling[request.Host], n)) {
+		if !in(tried, n) && (round.OnlySite != "" || !in(round.Cooling[request.Host], n)) {
 			able = append(able, n)
 		}
 	}

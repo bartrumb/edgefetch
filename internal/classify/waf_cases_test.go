@@ -81,10 +81,18 @@ func TestClassifyWAFCases(t *testing.T) {
 		{"unclosed styles after an end tag", 406, nil, "</style>" + strings.Repeat("<style>", 2_000), "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			began := time.Now()
-			got := ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: tc.status, Headers: tc.headers, RawHTML: tc.body})
-			if took := time.Since(began); took > 2*time.Second {
-				t.Errorf("took %v: a page must not be able to make the check slow", took)
+			// Best-of-5 timing keeps the linear-time hostile-page budget at 5ms (matching the former TS perf guard).
+			var got *WAFMatch
+			best := time.Hour
+			for range 5 {
+				began := time.Now()
+				got = ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: tc.status, Headers: tc.headers, RawHTML: tc.body})
+				if took := time.Since(began); took < best {
+					best = took
+				}
+			}
+			if best > 5*time.Millisecond {
+				t.Errorf("best of 5 took %v (> 5ms): a page must not be able to make the check slow", best)
 			}
 			if got == nil {
 				got = &WAFMatch{}

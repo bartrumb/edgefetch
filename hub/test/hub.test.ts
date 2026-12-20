@@ -9005,4 +9005,19 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
   const upd3 = engine.updateAgentHello(ws, { trackerListVersion: 20261201 } as never);
   assert.ok(upd3);
   assert.equal(upd3.version, '2.9.4');
+
+  // 7. 429 bot-challenge header past index 64 + large batch must still be classified as challenge (not plain 429 cooldown)
+  const manyHeaders: Record<string, string> = {};
+  for (let i = 0; i < 80; i++) manyHeaders[`x-cdn-noise-${i}`] = 'n'.repeat(1_500);
+  manyHeaders['cf-mitigated'] = 'challenge';
+  const chalReqs = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, url: `https://chal.example/p${i}` }));
+  replyPayload = JSON.stringify({
+    results: chalReqs.map(() => ({ status: 429, outcome: 'rate_limited', headers: manyHeaders, body: 'c'.repeat(200_000) })),
+  });
+  const rChal = await engine.dispatchFetch(JSON.stringify({ requests: chalReqs, maxSeconds: 10 }), {});
+  assert.equal(rChal.ok, true, `20x 429 challenge batch must succeed under WASM budget: ${!rChal.ok ? `${rChal.status} ${rChal.error}` : 'ok'}`);
+  // Because cf-mitigated: challenge was preserved, s1 must NOT be put into 429 cooldown for chal.example.
+  replyPayload = JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] });
+  const rAfterChal = await engine.dispatchFetch(JSON.stringify({ requests: [{ id: 'c-after', url: 'https://chal.example/ok' }] }), {});
+  assert.equal(rAfterChal.ok, true, '429 bot challenge with >64 headers must not cool down node as plain 429 rate-limit');
 });

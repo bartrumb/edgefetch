@@ -181,7 +181,7 @@ func Problem(problem string) string {
 			return ' '
 		}
 		return r
-	}, Text(truncate(problem, 4*MaxProblemBytes)))
+	}, Text(problem))
 	return strings.TrimSpace(truncate(strings.TrimSpace(oneLine), MaxProblemBytes))
 }
 

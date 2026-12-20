@@ -199,6 +199,7 @@ export function createSqliteHostHealthStore(sql: SqlStorage): HostHealthStore {
       return row ? hostHealthOf(row) : null;
     },
     set: (record) => {
+      if (!record.host.trim()) return;
       sql.exec(
         `INSERT OR REPLACE INTO host_health (
            host, ok_count, rate_limit_count, challenge_count, error_5xx_count,

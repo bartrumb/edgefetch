@@ -12,6 +12,7 @@ import type { ActivityStore } from '../src/activity-log.ts';
 import { MAX_RELAY_SEARCHES } from '../src/node-relay.ts';
 
 import { gzipSync } from 'node:zlib';
+import { discoverRawV1Routes, readRouteSources } from './helpers/route-sources';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
@@ -6510,6 +6511,11 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
         wCtx,
       );
       assert.equal(r413.status, 413, `Expected 413 for ${p}`);
+      if (p.startsWith('/v1/')) {
+        const body413 = (await r413.json()) as { ok?: boolean; error?: string; message?: string };
+        assert.equal(body413.error, 'payload_too_large', `Expected payload_too_large for ${p}`);
+        assert.equal(body413.message, 'The body may have at most 1016 KiB.', `Expected 1016 KiB limit message for ${p}`);
+      }
     }
 
     // Create & query/cancel crawl, batch, and agent jobs + MCP crawlId/agentId + makeCatalogHubFetch branches
@@ -8130,6 +8136,18 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
   assert.ok('crawl:read' in (authCodeFlow?.scopes as Record<string, unknown>));
   assert.ok('crawl:fetch' in (authCodeFlow?.scopes as Record<string, unknown>));
 
+  // 3. Anti-drift `/v1/*` route scanner across `hub/src/index.ts` and `hub/src/routes/` -> 100% must exist in `spec.paths`!
+  const indexSrc = readRouteSources(resolve(hubDir, 'src'));
+  const specPaths = liveSpec.paths as Record<string, Record<string, unknown>>;
+  const discoveredV1Routes = discoverRawV1Routes(indexSrc);
+  assert.ok(discoveredV1Routes.size >= 20, `Expected >= 20 /v1/* routes in route sources, found ${discoveredV1Routes.size}`);
+  for (const v1Path of discoveredV1Routes) {
+    assert.ok(
+      Object.prototype.hasOwnProperty.call(specPaths, v1Path),
+      `Anti-drift failure: Hub route "${v1Path}" is missing from OpenAPI spec.paths!`,
+    );
+  }
+
   // Also verify zero-drift sharing with all 20 canonical MCP tool schemas
   const canonicalTools = buildCanonicalMcpToolSchemas();
   assert.equal(canonicalTools.length, 20);
@@ -8714,4 +8732,135 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
   const out = await engine.relayToNode({ method: 'POST', path: '/v1/scrape', headers: {}, bodyB64: btoa('{}') });
   assert.equal(out?.siteId, 'site-x86');
   assert.deepEqual(triedOrder, plan.order, 'engine walk order must match WASM fleet_plan order');
+});
+
+test('callerRoute guards: 413 size text, prototype HTTP methods, collection search precedence, and OAuth 404/400', async () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'edgefetch-caller-route-guards-'));
+  const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001Sql }]);
+  const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: search0001Sql }]);
+  const bucket = new NodeFsR2Bucket(workDir);
+  const doSqlite = new DatabaseSync(':memory:');
+  const coord = new LocalAgentHubCoordinator(doSqlite);
+  const stub = coord.stub();
+  const ownerSecret = 'caller-route-owner-secret-0123456789';
+  const oauthReadTok = 'efa_caller_route_read_0123456789abcdef';
+  const now = Date.now();
+  await stub.oauthPutTokenPair({
+    grantId: 'grant_cr_guards',
+    accessHash: await sha256Base64Url(oauthReadTok),
+    refreshHash: await sha256Base64Url('efr_caller_route_read_0123456789abcdef'),
+    clientId: 'client_cr',
+    clientName: 'Caller Route Test',
+    scopes: ['crawl:read'],
+    resource: 'https://hub.example.com/mcp',
+    createdAt: now,
+    accessExpiresAt: now + 60_000,
+    refreshExpiresAt: now + 120_000,
+  });
+  const env = {
+    CALLER_TOKEN: ownerSecret,
+    ARTIFACTS: bucket as unknown as R2Bucket,
+    META: metaDb as unknown as D1Database,
+    SEARCH: searchDb as unknown as D1Database,
+    AGENT_HUB: { idFromName: (n: string) => ({ toString: () => n }), get: () => stub },
+  } as never;
+  const ctx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
+  const ownerHdrs = { authorization: `Bearer ${ownerSecret}`, 'content-type': 'application/json' };
+  const oauthHdrs = { authorization: `Bearer ${oauthReadTok}`, 'content-type': 'application/json' };
+
+  try {
+    // 1. 413 payload_too_large message reports real KiB/MiB limit (never "0 MiB")
+    const r413Scrape = await hubWorker.fetch(
+      new Request('https://hub.example.com/v1/scrape', { method: 'POST', headers: ownerHdrs, body: ' '.repeat(1_048_600) }),
+      env,
+      ctx,
+    );
+    assert.equal(r413Scrape.status, 413);
+    assert.equal(((await r413Scrape.json()) as { message?: string }).message, 'The body may have at most 1016 KiB.');
+
+    const r413Ingest = await hubWorker.fetch(
+      new Request('https://hub.example.com/v1/ingest-tab', { method: 'POST', headers: ownerHdrs, body: ' '.repeat(4 * 1024 * 1024 + 32) }),
+      env,
+      ctx,
+    );
+    assert.equal(r413Ingest.status, 413);
+    assert.equal(((await r413Ingest.json()) as { message?: string }).message, 'The body may have at most 4 MiB.');
+
+    // 2. Prototype property names as HTTP methods must not match Object.prototype or crash with 503
+    for (const protoMethod of ['toString', 'constructor', 'valueOf']) {
+      const rProto = await hubWorker.fetch(
+        new Request('https://hub.example.com/v1/scrape', { method: protoMethod, headers: ownerHdrs }),
+        env,
+        ctx,
+      );
+      assert.equal(rProto.status, 404, `prototype method ${protoMethod} must return 404, not 503`);
+    }
+
+    // 3. handleCollectionSearch preserves URL vs POST precedence, numeric limit validation, and string visibility
+    const idx = new D1FtsSearchIndex(searchDb as unknown as D1Database);
+    const privCol = resolveUserCollectionId('col-prec', 'owner', 'private');
+    assert.equal(privCol.ok, true);
+    if (privCol.ok) {
+      for (const n of [1, 2, 3]) {
+        await idx.replacePageChunks({
+          collectionId: privCol.scopedId,
+          documentId: `doc-prec-${n}`,
+          pageId: `pg-prec-${n}`,
+          url: `https://example.com/p${n}`,
+          title: `Doc ${n}`,
+          markdown: `needleword item ${n}`,
+          fetchedAt: now,
+        });
+      }
+    }
+    const rPostPrec = await hubWorker.fetch(
+      new Request('https://hub.example.com/v1/collections/col-prec/search?query=wrongUrl&limit=2&visibility=private', {
+        method: 'POST',
+        headers: ownerHdrs,
+        body: JSON.stringify({ q: 'needleword', limit: '', visibility: null }),
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(rPostPrec.status, 200);
+    const postPrec = (await rPostPrec.json()) as { query: string; visibility?: string; hits: unknown[] };
+    assert.equal(postPrec.query, 'needleword');
+    assert.equal(postPrec.visibility, 'private');
+    assert.equal(postPrec.hits.length, 2, 'empty string limit in POST body must not coerce to 0/1');
+
+    const rGetPrec = await hubWorker.fetch(
+      new Request('https://hub.example.com/v1/collections/col-prec/search?q=needleword&query=other&visibility=private', {
+        method: 'GET',
+        headers: ownerHdrs,
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(rGetPrec.status, 200);
+    assert.equal(((await rGetPrec.json()) as { query: string }).query, 'needleword');
+
+    // 4. OAuth callers get 404 on unsupported /v1/* methods and 400/404 on /v1/artifacts/* (not 401)
+    const rOauthMethod = await hubWorker.fetch(
+      new Request('https://hub.example.com/v1/crawl/c1', { method: 'PUT', headers: oauthHdrs }),
+      env,
+      ctx,
+    );
+    assert.equal(rOauthMethod.status, 404, 'OAuth caller on unsupported /v1/crawl/:id method should get 404, not 401');
+
+    const rOauthBadArt = await hubWorker.fetch(
+      new Request('https://hub.example.com/v1/artifacts/foo/bar', { method: 'GET', headers: oauthHdrs }),
+      env,
+      ctx,
+    );
+    assert.equal(rOauthBadArt.status, 400, 'OAuth caller on /v1/artifacts/foo/bar should get 400 invalid_blob_sha256, not 401');
+
+    const rOauthUpperSearch = await hubWorker.fetch(
+      new Request(`https://hub.example.com/v1/artifacts/${'a'.repeat(64)}/SEARCH?text=hello`, { method: 'GET', headers: oauthHdrs }),
+      env,
+      ctx,
+    );
+    assert.equal(rOauthUpperSearch.status, 404, 'OAuth caller on /v1/artifacts/<sha>/SEARCH should reach artifact handler (404 not_found), not 401');
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
 });

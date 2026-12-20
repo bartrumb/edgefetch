@@ -12,6 +12,8 @@ func TestClassifyWAFCases(t *testing.T) {
 	prose := func(n int) string { return strings.Repeat("word ", n) }
 	const azure406 = `<!doctype html><html><head><title>406 Not Acceptable</title></head>` +
 		`<body><h1>406</h1><p>Bad request. Reference: 0.abc123.1732800000.1234abcd</p></body></html>`
+	// Warm up compiled regexes once outside timing measurements.
+	_ = ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: 406, RawHTML: "<style>"})
 
 	for _, tc := range []struct {
 		name     string
@@ -49,6 +51,7 @@ func TestClassifyWAFCases(t *testing.T) {
 		{"akamai reference on a 200", 200, header("server", "akamai"), "<p>Reference #18.abcd.123456</p>", "akamai", ""},
 		{"akamai cookie", 403, header("set-cookie", "_abck=123"), "<p>edgesuite.net denied</p>", "akamai", ""},
 		{"imperva frame in small letters", 403, nil, `<iframe src="/_incapsula_resource?x=1"></iframe>`, "imperva", ""},
+		{"imperva frame on a 200 in mixed case", 200, nil, `<html><body><iframe src="/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3"></iframe></body></html>`, "imperva", ""},
 		{"imperva cookie", 403, header("set-cookie", "visid_incap_1=abc"), "<p>Incapsula incident ID 99</p>", "imperva", ""},
 		{"fastly server", 403, header("server", "fastly"), "<p>Request blocked by security</p>", "fastly", ""},
 		{"fastly cache", 403, header("x-served-by", "cache-iad123"), "<p>Request blocked</p>", "fastly", ""},
@@ -72,11 +75,14 @@ func TestClassifyWAFCases(t *testing.T) {
 		{"two titles", 403, nil, "<title>A</title><title>B</title>" + strings.Repeat("x", 50_000), "", ""},
 		{"turnstile address as a class", 403, nil, `<title>Home</title><div class="challenges.cloudflare.com/turnstile"></div>`, "", ""},
 		{"documentation in code", 200, nil, "<html><body><main><h1>Bot Docs</h1><code>Checking your browser before accessing example.gov</code></main></body></html>", "", ""},
+		{"turnstile migration docs in blockquote and pre code", 200, nil, `<html><head><title>Cloudflare Turnstile Migration Guide</title></head><body><main><h1>Migrating to Turnstile</h1><p>Learn how challenge widgets render inside modern web apps.</p><blockquote>"Just a moment... Verify you are human"</blockquote><pre><code>window._cf_chl_opt = { cType: 'managed' }; const script = "https://challenges.cloudflare.com/turnstile/v0/api.js"; const px = "px-captcha"; const dd = "geo.captcha-delivery.com";</code></pre></main></body></html>`, "", ""},
+		{"long article with footer recaptcha and turnstile", 200, nil, `<html><head><title>Just a moment in distributed systems history</title></head><body><article><p>` + prose(280) + `</p></article><footer><div class="g-recaptcha" data-sitekey="abc"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></footer></body></html>`, "", ""},
+		{"job posting json-ld with turnstile", 200, nil, `<html><head><title>Principal Systems Engineer</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Principal Systems Engineer"}</script></head><body><main><h1>Principal Systems Engineer</h1><p>Build reliable distributed edge infrastructure in Go and Rust.</p><div class="cf-turnstile" data-sitekey="1x0000"></div></main></body></html>`, "", ""},
 		{"news article", 200, nil, `<title>Just a moment...</title><script type="application/ld+json">{"@type":["NewsArticle"]}</script>`, "", ""},
 		{"site data", 200, nil, `<script type="text/plain">ld+json</script><script type="application/ld+json">{"@type":"WebSite"}</script><p>hello</p>`, "", ""},
 		{"article data twice", 200, nil, strings.Repeat(`<script type="application/ld+json">{"@type":"Article"}</script>`, 2), "", ""},
 		{"headings and prose", 200, nil, "<title>Just a moment...</title><h2>One</h2><h2>Two</h2><p>" + prose(105) + "</p>", "", ""},
-		{"links and prose", 200, nil, "<p>" + prose(130) + `</p><nav><a href="/a">a</a><a href="/b">b</a><a href="/c">c</a><a href="/d">d</a></nav>`, "", ""},
+		{"links and prose with hcaptcha", 200, nil, `<html><body><nav><a href="/a">Docs</a><a href="/b">API</a><a href="/c">Pricing</a><a href="/d">Status</a></nav><main><h1>Security Overview</h1><p>` + prose(140) + `</p><div class="h-captcha"></div></main></body></html>`, "", ""},
 		{"unclosed styles", 406, nil, strings.Repeat("<style>", 20_000), "", ""},
 		{"unclosed styles after an end tag", 406, nil, "</style>" + strings.Repeat("<style>", 2_000), "", ""},
 	} {

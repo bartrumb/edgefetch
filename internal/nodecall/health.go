@@ -54,11 +54,13 @@ func (h HostHealth) After(o Outcome) HostHealth {
 			}
 		}
 	}
+	const maxTTFBMs = 24 * 60 * 60 * 1_000
 	if o.TTFBMs != nil && !math.IsNaN(*o.TTFBMs) && !math.IsInf(*o.TTFBMs, 0) && *o.TTFBMs >= 0 {
+		sample := min(*o.TTFBMs, maxTTFBMs)
 		if h.TTFBMs == 0 {
-			h.TTFBMs = int64(math.Round(*o.TTFBMs))
+			h.TTFBMs = int64(math.Round(sample))
 		} else {
-			h.TTFBMs = int64(math.Round(float64(h.TTFBMs)*0.75 + *o.TTFBMs*0.25))
+			h.TTFBMs = int64(math.Round(float64(h.TTFBMs)*0.75 + sample*0.25))
 		}
 	}
 	if o.WAFVendor != "" {

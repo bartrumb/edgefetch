@@ -176,17 +176,19 @@ type HostHealthRow = {
   updated_at: number;
 };
 
+const clampInt = (n: number, max: number): number => (Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : 0);
+
 const hostHealthOf = (row: HostHealthRow): HostHealthRecord => ({
   host: row.host,
-  okCount: row.ok_count,
-  rateLimit429Count: row.rate_limit_count,
-  challengeCount: row.challenge_count,
-  error5xxCount: row.error_5xx_count,
-  rateLimitStreak: row.rate_limit_streak,
-  ewmaTtfbMs: row.ewma_ttfb_ms,
-  recommendedPauseMs: row.recommended_pause_ms,
+  okCount: clampInt(row.ok_count, 2_147_483_647),
+  rateLimit429Count: clampInt(row.rate_limit_count, 2_147_483_647),
+  challengeCount: clampInt(row.challenge_count, 2_147_483_647),
+  error5xxCount: clampInt(row.error_5xx_count, 2_147_483_647),
+  rateLimitStreak: clampInt(row.rate_limit_streak, 2_147_483_647),
+  ewmaTtfbMs: clampInt(row.ewma_ttfb_ms, 86_400_000),
+  recommendedPauseMs: clampInt(row.recommended_pause_ms, 30_000),
   ...(row.last_waf_vendor ? { lastWafVendor: row.last_waf_vendor } : {}),
-  updatedAt: row.updated_at,
+  updatedAt: clampInt(row.updated_at, Number.MAX_SAFE_INTEGER),
 });
 
 /** Outcome counters per host, and the pause they recommend. Counted in Go (`nodecall.HostHealth`). */

@@ -384,21 +384,24 @@ class FetchDispatch {
     const { engine } = this;
     const requests = indices.map((i) => this.facts.requests[i]!);
     const hosts = requests.flatMap((r) => r.host ?? []);
+    const meta = {
+      requests,
+      blobs: [...authorizedBlobs],
+      sets: Object.fromEntries(sets),
+      private: this.opts.artifactPolicy?.setUserId !== undefined,
+      selfHost: engine.selfHost,
+      health: Object.fromEntries(hosts.flatMap((host) => engine.hostHealth.get(host) ?? []).map((record) => [record.host, record])),
+      now: engine.now(),
+      deadlineAt: this.deadlineAt,
+      pauseMs: this.facts.pauseMs,
+      onlyThisNode: this.wantSite !== undefined,
+    };
+    const metaBytes = utf8Encoder.encode(JSON.stringify(meta)).byteLength;
+    const bodyBudget = Math.max(64_000, MAX_WASM_JUDGED_BUDGET - metaBytes);
     const { results: judged, health } = callCoreWasmRaw<{ results: Judged[]; health: HostHealthRecords }>(
       'node_reply_judge',
-      {
-        requests,
-        blobs: [...authorizedBlobs],
-        sets: Object.fromEntries(sets),
-        private: this.opts.artifactPolicy?.setUserId !== undefined,
-        selfHost: engine.selfHost,
-        health: Object.fromEntries(hosts.flatMap((host) => engine.hostHealth.get(host) ?? []).map((record) => [record.host, record])),
-        now: engine.now(),
-        deadlineAt: this.deadlineAt,
-        pauseMs: this.facts.pauseMs,
-        onlyThisNode: this.wantSite !== undefined,
-      },
-      judgedPart(results),
+      meta,
+      judgedPart(results, bodyBudget),
     );
     for (const record of Object.values(health)) engine.hostHealth.set(record);
     return judged;
@@ -450,9 +453,24 @@ const MAX_JUDGED_TEXT = 16_384;
 /** Matches Go `internal/classify/waf_page.go` HTML scan ceiling. */
 const MAX_JUDGED_BODY = 98_304;
 const MAX_JUDGED_BATCH_BODY = 2_000_000;
-const MAX_JUDGED_HEADERS = 64;
 const MAX_JUDGED_HEADER_VALUE = 2_048;
-const MAX_JUDGED_TOTAL_BYTES = 3_500_000;
+/** Combined `meta + judgedPart` target well below `maxWasmInputBytes` (`4_259_840` B). */
+const MAX_WASM_JUDGED_BUDGET = 4_000_000;
+/** Exact header names inspected by Go `internal/classify/waf_page.go`. */
+const WAF_429_HEADERS = new Set([
+  'cf-mitigated',
+  'x-amzn-waf-action',
+  'x-vercel-mitigated',
+  'x-datadome',
+  'x-dd-b',
+  'x-kpsdk-ct',
+  'x-px-blocked',
+  'server',
+  'set-cookie',
+  'x-served-by',
+  'x-azure-ref',
+  'x-fd-healthprobe',
+]);
 
 const utf8Encoder = new TextEncoder();
 
@@ -484,19 +502,20 @@ function projectActionAddresses(list: unknown): unknown[] | undefined {
 function projectHeaders429(raw: unknown): Json | undefined {
   if (!isRecord(raw)) return undefined;
   const out: Json = {};
-  let count = 0;
   for (const [k, v] of Object.entries(raw)) {
-    if (count >= MAX_JUDGED_HEADERS) break;
     if (typeof v !== 'string') continue;
-    out[sliceUtf8(k, 256)] = sliceUtf8(v, MAX_JUDGED_HEADER_VALUE);
-    count++;
+    const lower = k.toLowerCase();
+    if (!WAF_429_HEADERS.has(lower)) continue;
+    out[lower] = sliceUtf8(v, MAX_JUDGED_HEADER_VALUE);
   }
   return out;
 }
 
-/** Projects only the fields Go's `nodecall.Judge` inspects, bounded well under the 4 MiB WASM input budget. */
-function judgedPart(results: Json[]): string {
-  const perBodyCap = Math.min(MAX_JUDGED_BODY, Math.floor(MAX_JUDGED_BATCH_BODY / Math.max(1, results.length)));
+const utf8ByteLength = (s: string, limit: number): number => (s.length * 3 <= limit ? s.length : utf8Encoder.encode(s).byteLength);
+
+/** Projects only the fields Go's `nodecall.Judge` inspects, bounded inside `totalBudget` without stripping WAF headers. */
+function judgedPart(results: Json[], totalBudget: number): string {
+  const perBodyCap = Math.min(MAX_JUDGED_BODY, Math.floor(Math.min(MAX_JUDGED_BATCH_BODY, Math.floor(totalBudget / 2)) / Math.max(1, results.length)));
   const parts: Json[] = results.map((result) => {
     const obj = isRecord(result) ? result : {};
     const part: Json = {};
@@ -539,26 +558,28 @@ function judgedPart(results: Json[]): string {
     return part;
   });
   let raw = JSON.stringify(parts);
-  if (raw.length * 3 > MAX_JUDGED_TOTAL_BYTES && utf8Encoder.encode(raw).byteLength > MAX_JUDGED_TOTAL_BYTES) {
+  for (const bodyLimit of [8_192, 2_048, 0]) {
+    if (utf8ByteLength(raw, totalBudget) <= totalBudget) return raw;
     for (const p of parts) {
-      delete p.bodyStart;
-      delete p.headers;
+      if (typeof p.bodyStart !== 'string') continue;
+      if (bodyLimit === 0) delete p.bodyStart;
+      else p.bodyStart = sliceUtf8(p.bodyStart, bodyLimit);
     }
     raw = JSON.stringify(parts);
-    if (raw.length * 3 > MAX_JUDGED_TOTAL_BYTES && utf8Encoder.encode(raw).byteLength > MAX_JUDGED_TOTAL_BYTES) {
-      for (const p of parts) {
-        for (const list of [p.actionResults, p.actions, isRecord(p.interact) ? p.interact.actionResults : undefined]) {
-          if (!Array.isArray(list)) continue;
-          for (const item of list) {
-            if (!isRecord(item)) continue;
-            for (const k of ['finalUrl', 'beforeUrl', 'afterUrl'] as const) {
-              if (typeof item[k] === 'string' && item[k].length > 256) item[k] = '';
-            }
+  }
+  if (utf8ByteLength(raw, totalBudget) > totalBudget) {
+    for (const p of parts) {
+      for (const list of [p.actionResults, p.actions, isRecord(p.interact) ? p.interact.actionResults : undefined]) {
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+          if (!isRecord(item)) continue;
+          for (const k of ['finalUrl', 'beforeUrl', 'afterUrl'] as const) {
+            if (typeof item[k] === 'string' && item[k].length > 256) item[k] = '';
           }
         }
       }
-      raw = JSON.stringify(parts);
     }
+    raw = JSON.stringify(parts);
   }
   return raw;
 }

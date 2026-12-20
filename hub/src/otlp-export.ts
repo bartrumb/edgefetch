@@ -114,6 +114,7 @@ export function fetchSpans(params: {
     const objects = rawResults.filter(
       (item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item),
     );
+    if (objects.length === 0) return [];
     const safeEndMs = Number.isFinite(endTimeMs) && endTimeMs > 0 ? endTimeMs : Date.now();
     // The pages themselves stay here: a trace has no use for them, and they can be large.
     const reports = objects.slice(0, MAX_FETCH_SPANS).map((result) => {

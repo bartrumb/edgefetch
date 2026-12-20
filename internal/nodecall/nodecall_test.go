@@ -408,4 +408,22 @@ func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
 	if gotArt["artifact"].(map[string]any)["blobSha256"] != "ABCDEF" {
 		t.Fatalf("expected trimmed blobSha256, got %+v", gotArt["artifact"])
 	}
+	// Oversized action list (> MaxActions) is deleted by corrections.
+	tooMany := make([]any, 257)
+	for i := range tooMany {
+		tooMany[i] = map[string]any{"x": 1}
+	}
+	jMany := Judge(
+		Reply{Requests: []Request{{ID: "r1", URL: "https://example.com/"}}},
+		[]map[string]any{{"status": float64(200), "outcome": "ok", "actions": tooMany}},
+	)
+	hasDeleteActions := false
+	for _, ch := range jMany.Results[0].Changes {
+		if len(ch.Path) == 1 && ch.Path[0] == "actions" && ch.Value == nil {
+			hasDeleteActions = true
+		}
+	}
+	if !hasDeleteActions {
+		t.Fatalf("expected >256 actions array to be deleted, changes=%+v", jMany.Results[0].Changes)
+	}
 }

@@ -70,7 +70,10 @@ func Assign(round Round) Assignment {
 			if round.OnlySite != "" {
 				pinned = ""
 			}
-			choice, _ := fleet.Choose(Shape([]Request{request}), able, pinned)
+			choice, ok := fleet.Choose(Shape([]Request{request}), able, pinned)
+			if !ok {
+				continue
+			}
 			chosen = choice.Node.SiteID
 			// A node chosen in this round counts as just used.
 			stamp++
@@ -104,8 +107,11 @@ func Assign(round Round) Assignment {
 		for j, place := range batch.Requests {
 			requests[j] = round.Requests[place]
 		}
-		node := nodes[slices.IndexFunc(nodes, func(n fleet.Node) bool { return n.SiteID == batch.SiteID })]
-		batch.Job = node.Shape(Shape(requests))
+		idx := slices.IndexFunc(nodes, func(n fleet.Node) bool { return n.SiteID == batch.SiteID })
+		if idx < 0 {
+			continue
+		}
+		batch.Job = nodes[idx].Shape(Shape(requests))
 	}
 	return out
 }

@@ -33,9 +33,11 @@ import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-to
 import { handleMcpRequest } from '../src/mcp.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
-import { createRequestTraceContext, parseTraceparent } from '../src/otel.ts';
+import { createRequestTraceContext, parseTraceparent, RequestTracer } from '../src/otel.ts';
 import {
+  fetchSpans,
   MAX_PUBLIC_UNAUTH_INFLIGHT_OTLP,
+  prepareSpans,
   resetOtlpExportLimitersForTests,
   SECURITY_AUDIT_OTLP_CAPACITY,
   PUBLIC_UNAUTH_OTLP_CAPACITY,
@@ -199,6 +201,78 @@ test('DO_NOT_TRACK is obeyed, error reports name no hosts, and an admin can opt 
   } finally {
     coordinator.close();
   }
+});
+
+test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpans isolates bad items, and flush registers waitUntil before awaiting', async () => {
+  const sampleSpan = {
+    traceId: 'a'.repeat(32),
+    spanId: 'b'.repeat(16),
+    name: 'edgefetch.http',
+    startTimeMs: 1000,
+    endTimeMs: 1010,
+    statusOk: true,
+  };
+  assert.equal(
+    prepareSpans({ OTEL_EXPORTER_OTLP_ENDPOINT: 'https://user:pass@collector.example/otlp' }, [sampleSpan]).url,
+    '',
+  );
+
+  // Finding 9: setAttributes must not overwrite existing attributes with undefined.
+  const attrTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+  const attrSpan = attrTracer.startSpan('edgefetch.scrape');
+  attrSpan.setAttribute('url.full', 'https://keep.example/page');
+  attrSpan.setAttributes({ 'url.full': undefined, 'http.response.status_code': 200 });
+  attrSpan.end();
+  const [recorded] = attrTracer.getRecordedSpans();
+  assert.equal(recorded?.attributes?.['url.full'], 'https://keep.example/page');
+  assert.equal(recorded?.attributes?.['http.response.status_code'], 200);
+
+  // Item 3: fetchSpans skips non-object items, skips isExpectedMiss on outcome === 'ok', and catches callback errors per item.
+  const checkedStatuses: number[] = [];
+  const spans = fetchSpans({
+    traceId: 'a'.repeat(32),
+    parentSpanId: 'b'.repeat(16),
+    via: 'site-1',
+    endTimeMs: Date.now(),
+    replyText: JSON.stringify({
+      results: [
+        null,
+        123,
+        { url: 'https://ok.example/', status: 200, outcome: 'ok', body: 'ok' },
+        { url: 'https://throw.example/', status: 422, outcome: 'error', body: 'boom' },
+        { url: 'https://miss.example/', status: 422, outcome: 'error', body: 'miss' },
+      ],
+    }),
+    isExpectedMiss: (it) => {
+      checkedStatuses.push(it.status);
+      if (it.body === 'boom') throw new Error('classifier exploded');
+      return it.body === 'miss';
+    },
+  });
+  assert.equal(spans.length, 3);
+  assert.deepEqual(checkedStatuses, [422, 422], 'isExpectedMiss must not run on outcome === ok');
+  assert.equal(spans[0]?.attributes?.['url.full'], 'https://ok.example/');
+  assert.equal(spans[1]?.attributes?.['crawler.outcome'], 'error');
+  assert.equal(spans[2]?.attributes?.['crawler.outcome'], 'not_found');
+  assert.equal(spans[2]?.attributes?.['edgefetch.expected_miss'], true);
+
+  // Item 5: flush registers its work with ctx.waitUntil synchronously before any await.
+  const waitUntilPromises: Promise<unknown>[] = [];
+  const flushTracer = RequestTracer.fromContext(
+    { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true },
+    'req-sync',
+    { authenticated: true },
+  );
+  const s = flushTracer.startSpan('edgefetch.scrape');
+  s.end();
+  const flushPromise = flushTracer.flush({
+    env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com' },
+    fetchFn: (async () => new Response('{}', { status: 200 })) as unknown as typeof fetch,
+    ctx: { waitUntil: (p) => void waitUntilPromises.push(p) },
+  });
+  assert.equal(waitUntilPromises.length, 1, 'flush must call ctx.waitUntil before awaiting');
+  assert.equal(await flushPromise, true);
+  await Promise.all(waitUntilPromises);
 });
 
 test('the collector limits addresses, checks its schema and keeps repeated errors', async () => {

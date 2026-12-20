@@ -50,7 +50,11 @@ func (c *Count) UnmarshalJSON(data []byte) error {
 
 // ReadCount reads a positive whole number, or 0.
 func ReadCount(raw string) Count {
-	n, _ := strconv.Atoi(strings.TrimSpace(raw)) // 0 when it is not a number, the largest int when it is too large
+	s := strings.TrimSpace(raw)
+	if s == "" || s[0] < '0' || s[0] > '9' {
+		return 0
+	}
+	n, _ := strconv.Atoi(s) // 0 when it is not a number, the largest int when it is too large
 	return Count(max(n, 0))
 }
 
@@ -140,11 +144,54 @@ func numbers(version string) ([]int, bool) {
 	return out, len(out) == 3
 }
 
-// ParseHello reads a Hello as a hub got it and cleans it.
+// ParseHello reads a Hello as a hub got it and cleans it. Each field is read independently so one mistyped field does
+// not drop valid fields in the same frame; capabilities may be a string array (non-strings ignored) or comma-separated.
 func ParseHello(data []byte) (Hello, error) {
-	var h Hello
-	if err := json.Unmarshal(data, &h); err != nil {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
 		return Hello{}, err
+	}
+	var h Hello
+	readString := func(key string, dst *string) {
+		if raw, ok := fields[key]; ok {
+			var s string
+			if json.Unmarshal(raw, &s) == nil {
+				*dst = s
+			}
+		}
+	}
+	readString("arch", &h.Arch)
+	readString("version", &h.Version)
+	readString("goVersion", &h.GoVersion)
+	readString("browserVersion", &h.BrowserVersion)
+	readString("trackerListVersion", &h.TrackerListVersion)
+	readString("publicIp", &h.PublicIP)
+	if raw, ok := fields["browserSandbox"]; ok {
+		var sb Sandbox
+		if json.Unmarshal(raw, &sb) == nil {
+			h.BrowserSandbox = sb
+		}
+	}
+	if raw, ok := fields["maxJobs"]; ok {
+		var c Count
+		if json.Unmarshal(raw, &c) == nil {
+			h.MaxJobs = c
+		}
+	}
+	if raw, ok := fields["capabilities"]; ok {
+		var list []any
+		if json.Unmarshal(raw, &list) == nil {
+			for _, item := range list {
+				if s, ok := item.(string); ok {
+					h.Capabilities = append(h.Capabilities, s)
+				}
+			}
+		} else {
+			var csv string
+			if json.Unmarshal(raw, &csv) == nil {
+				h.Capabilities = strings.Split(csv, ",")
+			}
+		}
 	}
 	return h.Clean(), nil
 }

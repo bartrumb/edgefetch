@@ -20,6 +20,9 @@ type optFloat struct {
 }
 
 func (o *optFloat) UnmarshalJSON(raw []byte) error {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil
+	}
 	var n float64
 	if err := json.Unmarshal(raw, &n); err == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
 		o.value, o.valid = n, true

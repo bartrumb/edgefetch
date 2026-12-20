@@ -1,6 +1,7 @@
 package publichost
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 )
@@ -13,17 +14,22 @@ func TestRateLimitKey(t *testing.T) {
 		"192.0.2.5:12345":                        "192.0.2.5",
 		"::ffff:192.0.2.9":                       "192.0.2.9",
 		"::ffff:c000:0201":                       "192.0.2.1",
-		"::1":                                    "127.0.0.1",
-		"[::1]:8080":                             "127.0.0.1",
-		"0:0:0:0:0:0:0:1":                        "127.0.0.1",
-		"2001:db8:1:2::5%eth0":                   "2001:0db8:0001:0002::/64",
-		"[2001:db8:1:2::9]:8443":                 "2001:0db8:0001:0002::/64",
-		"2001:db8:abcd:1234:9999:8888:7777:6666": "2001:0db8:abcd:1234::/64",
-		"2001:db8::192.0.2.1":                    "2001:0db8:0000:0000::/64",
+		"::1":                                    "::1",
+		"[::1]:8080":                             "::1",
+		"0:0:0:0:0:0:0:1":                        "::1",
+		"::":                                     "::",
+		"2001:db8:1:2::5%eth0":                   "2001:db8:1:2::",
+		"[2001:db8:1:2::9]:8443":                 "2001:db8:1:2::",
+		"2001:db8:abcd:1234:9999:8888:7777:6666": "2001:db8:abcd:1234::",
+		"2001:db8::192.0.2.1":                    "2001:db8::",
 	} {
 		addr, ok := ClientAddr(raw)
-		if !ok || RateLimitKey(addr) != want {
-			t.Errorf("%q: got %q, %v, want %q", raw, RateLimitKey(addr), ok, want)
+		got := RateLimitKey(addr)
+		if !ok || got != want {
+			t.Errorf("%q: got %q, %v, want %q", raw, got, ok, want)
+		}
+		if _, err := netip.ParseAddr(got); err != nil {
+			t.Errorf("RateLimitKey(%q) = %q is not a valid netip.Addr: %v", raw, got, err)
 		}
 	}
 	for _, raw := range []string{"", "not-an-ip", "256.0.0.1", "1:2:3", "2001::db8::1", "1:2:3:4:5:6:7:8:9", "::ffff:192.0.2.999", "1.2.3.4, 5.6.7.8"} {

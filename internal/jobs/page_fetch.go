@@ -246,16 +246,16 @@ func (c *call) fetchPage(req PageRequest, key, missKey string) *PageReply {
 		} else {
 			flight.reply = c.scrapeWithin(req, timeout)
 		}
-		if key != "" {
-			c.cache.put(key, flight.reply)
-			c.cache.endFlight(key, flight)
-		}
-		close(flight.done)
 		c.storeBoard(boardKey, flight.reply)
 	})
-	if key != "" && finalMiss(flight.reply) {
-		p.misses[missKey] = flight.reply
+	if key != "" {
+		if finalMiss(flight.reply) {
+			p.misses[missKey] = flight.reply
+		}
+		c.cache.put(key, flight.reply)
+		c.cache.endFlight(key, flight)
 	}
+	close(flight.done)
 	p.active--
 	if p.used >= MaxPagesPerCall || p.noTime {
 		c.wakeAllFetches()

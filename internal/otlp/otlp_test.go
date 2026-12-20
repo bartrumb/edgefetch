@@ -84,6 +84,28 @@ func TestBody(t *testing.T) {
 	if span.Status.Code != 2 || span.Status.Message != "boom" {
 		t.Errorf("status = %+v", span.Status)
 	}
+	longErrRaw, err := Body("svc", "1.0", []Span{{
+		TraceID: "4bf92f3577b34da6a3ce929d0e0e4736", SpanID: "1122334455667788",
+		Name: "err", Start: start, End: start, ErrorMessage: strings.Repeat("e", 600),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var longErrGot struct {
+		ResourceSpans []struct {
+			ScopeSpans []struct {
+				Spans []struct {
+					Status struct{ Message string }
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(longErrRaw, &longErrGot); err != nil {
+		t.Fatal(err)
+	}
+	if msg := longErrGot.ResourceSpans[0].ScopeSpans[0].Spans[0].Status.Message; len(msg) != maxErrorBytes {
+		t.Errorf("unredacted ErrorMessage length = %d, want %d", len(msg), maxErrorBytes)
+	}
 	values := map[string]any{}
 	for _, a := range span.Attributes {
 		for _, v := range a.Value {
@@ -106,10 +128,15 @@ func TestURL(t *testing.T) {
 		"blob:https://h.example/uuid?token=SECRET":                       "blob:https://h.example/uuid",
 		"ht!tp://user:p@ss@evil.com/path?token=SECRET#frag":              "ht!tp://evil.com/path",
 		"api_key=CANARY_SCHEMELESS":                                      "api_key=[REDACTED]",
+		"/v1/scrape/token=CANARY_PATH_TOK":                               "/v1/scrape/token=[REDACTED]",
+		"https://bad host/path/api_key=CANARY_BADHOST":                   "https://bad host/path/api_key=[REDACTED]",
 	} {
 		if got := URL(in); got != want {
 			t.Errorf("URL(%q) = %q, want %q", in, got, want)
 		}
+	}
+	if got := URL(strings.Repeat("blob:", 2000) + "https://h.example/uuid?token=SECRET"); got != "blob:https://h.example/uuid" {
+		t.Errorf("repeated blob: URL = %q, want %q", got, "blob:https://h.example/uuid")
 	}
 	if got := URL("https://h.example/reset/CANARY_0123456789abcdef"); strings.Contains(got, "CANARY") {
 		t.Errorf("a one-time token in the path stayed: %q", got)

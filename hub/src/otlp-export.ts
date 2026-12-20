@@ -87,12 +87,13 @@ export interface PreparedSpans {
   body?: string;
 }
 
-export function prepareSpans(env: OtelEnvConfig, spans: OtlpSpanInput[]): PreparedSpans {
+export function prepareSpans(env: OtelEnvConfig, spans: OtlpSpanInput[], authenticated = false): PreparedSpans {
   return callCoreWasm<PreparedSpans>('otlp_prepare', {
     endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT ?? '',
     headers: env.OTEL_EXPORTER_OTLP_HEADERS ?? '',
     service: env.OTEL_SERVICE_NAME?.trim() || 'edgefetch-hub',
     version: hubPkg.version,
+    authenticated,
     spans,
   });
 }
@@ -117,7 +118,10 @@ export function fetchSpans(params: {
     // The pages themselves stay here: a trace has no use for them, and they can be large.
     const reports = objects.slice(0, MAX_FETCH_SPANS).map((result) => {
       const { body, bodyEncoding, ...report } = result;
-      const status = typeof report.status === 'number' && Number.isFinite(report.status) ? report.status : 0;
+      const status =
+        typeof report.status === 'number' && Number.isFinite(report.status)
+          ? Math.max(0, Math.min(999, Math.trunc(report.status)))
+          : 0;
       const contentType = typeof report.contentType === 'string' ? report.contentType : '';
       const outcome = typeof report.outcome === 'string' ? report.outcome : '';
       let expectedMiss = false;

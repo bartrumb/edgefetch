@@ -603,9 +603,16 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 	dataDir := t.TempDir()
 	callerTok := "caller_secret_token_abcdefghijklmnopqrstuvwxyz"
 	var toggleCalls []bool
+	var clockMu sync.Mutex
+	now := time.Unix(1_760_000_000, 0).UTC()
 	mgr, srv := newTestServer(t, Config{
 		DataDir:     dataDir,
 		CallerToken: callerTok,
+		Now: func() time.Time {
+			clockMu.Lock()
+			defer clockMu.Unlock()
+			return now
+		},
 		Getenv: func(k string) string {
 			if k == "EDGEFETCH_DEV_TELEMETRY" {
 				return "1"
@@ -639,6 +646,18 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 	_ = last.Body.Close()
 	if last.StatusCode != http.StatusTooManyRequests || last.Header.Get("Retry-After") != "300" {
 		t.Fatalf("expected 429 Retry-After=300 on 21st /oauth/register, got %d (%q)", last.StatusCode, last.Header.Get("Retry-After"))
+	}
+	// Advancing the clock past the 300s window resets the bucket and allows registration again.
+	clockMu.Lock()
+	now = now.Add(301 * time.Second)
+	clockMu.Unlock()
+	afterWindow, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(regPayload))
+	if err != nil {
+		t.Fatalf("register after window: %v", err)
+	}
+	_ = afterWindow.Body.Close()
+	if afterWindow.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 after 300s rate-limit window expires, got %d", afterWindow.StatusCode)
 	}
 
 	// Admin opts out of telemetry -> persisted to oauth_state.json -> fresh Manager reload calls OnTelemetryToggle(false).

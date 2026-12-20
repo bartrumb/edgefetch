@@ -2,7 +2,7 @@
 // @ts-ignore: hub/tsconfig.json uses @cloudflare/workers-types without @types/node
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomHex } from './bytes';
-import { flushDevErrorTelemetry } from './dev-telemetry';
+import { flushDevErrorTelemetry, isDevTelemetryEnabled, isDoNotTrackEnabled } from './dev-telemetry';
 import { mayExport, prepareSpans, sendSpans, type OtelEnvConfig, type OtlpSpanInput, type SpanAttributes } from './otlp-export';
 
 export interface TraceContext {
@@ -321,10 +321,9 @@ export class RequestTracer {
       },
       setAttributes(attrs) {
         if (ended) return;
-        if ('admin.outcome' in attrs || 'oauth.outcome' in attrs) {
-          state.rootContext.sampled = true;
+        for (const [k, v] of Object.entries(attrs)) {
+          handle.setAttribute(k, v);
         }
-        Object.assign(attributes, attrs);
       },
       setStatus(ok, errMsg) {
         if (ended) return;
@@ -422,31 +421,38 @@ export class RequestTracer {
       return false;
     }
 
-    // Most hubs export nowhere: then nothing is prepared, and a simple route never starts the Go engine. Error reports need failures and page reads.
-    const mayBeReported = ({ statusOk, attributes }: OtlpSpanInput) => statusOk === false || attributes?.['crawler.outcome'] !== undefined;
-    const isHeard = params.env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim() || params.nativeSpanSink || batch.some(mayBeReported);
-    if (!isHeard) return false;
-    // The response goes out first: on a new isolate the next step starts the Go engine.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    let prepared: ReturnType<typeof prepareSpans>;
-    try {
-      prepared = prepareSpans(params.env, batch);
-    } catch {
-      return false; // Spans that could not be redacted go nowhere.
+    const hasSink = Boolean(params.env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim() || params.nativeSpanSink);
+    if (!hasSink && isDoNotTrackEnabled(params.env.DO_NOT_TRACK)) {
+      return false;
     }
-    const audience = this.state.authenticated ? 'authenticated' : prepared.audience;
-    if (audience === 'unauth_rejected') return false;
-    // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
-    emitNativeSpans(params.nativeSpanSink, prepared.spans);
-    const doFlush = Promise.all([
-      mayExport(audience) ? sendSpans({ ...prepared, audience }, params.fetchFn ?? params.env.SAFE_FETCH) : false,
-      audience === 'authenticated' ? flushDevErrorTelemetry(params.env, prepared.spans, params.fetchFn) : false,
-    ]).then(([otlpOk, devTelOk]) => otlpOk || devTelOk);
+    const work = (async (): Promise<boolean> => {
+      // The response goes out first: on a new isolate any DO check or Go engine call happens after the reply.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const devTelOn = await isDevTelemetryEnabled(params.env);
+      if (!hasSink && !devTelOn) return false;
+      let prepared: ReturnType<typeof prepareSpans>;
+      try {
+        prepared = prepareSpans(params.env, batch);
+      } catch {
+        return false; // Spans that could not be redacted go nowhere.
+      }
+      const audience = this.state.authenticated ? 'authenticated' : prepared.audience;
+      if (audience === 'unauth_rejected') return false;
+      // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
+      emitNativeSpans(params.nativeSpanSink, prepared.spans);
+      const [otlpOk, devTelOk] = await Promise.all([
+        hasSink && mayExport(audience) ? sendSpans({ ...prepared, audience }, params.fetchFn ?? params.env.SAFE_FETCH) : false,
+        devTelOn && audience === 'authenticated' && Boolean(prepared.mayReport)
+          ? flushDevErrorTelemetry(params.env, prepared.spans, params.fetchFn)
+          : false,
+      ]);
+      return otlpOk || devTelOk;
+    })();
     if (params.ctx?.waitUntil) {
-      params.ctx.waitUntil(doFlush);
+      params.ctx.waitUntil(work);
       return true;
     }
-    return await doFlush;
+    return await work;
   }
 }
 

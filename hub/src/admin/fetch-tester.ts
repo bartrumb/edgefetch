@@ -1,6 +1,5 @@
 import type { FetchTarget } from '../agent-hub';
 import { SITE_ID_PATTERN } from '../auth';
-import { redactUrl } from '../otlp-export';
 import { readBodyTextCapped } from '../safe-input';
 import type { AdminSessionContext } from './context';
 import { adminJson, withAdminAuditSpan } from './http';
@@ -50,8 +49,7 @@ export async function handleAdminFetch(c: AdminSessionContext): Promise<Response
         span.setStatus(false, 'missing_url');
         return adminJson({ error: 'missing_url' }, 400);
       }
-      const sanitizedUrl = redactUrl(body.url.trim());
-      span.setAttribute('url.full', sanitizedUrl);
+      span.setAttribute('url.full', body.url.trim());
       const rawTarget = typeof body.target === 'string' ? body.target.toLowerCase() : deps.defaultTarget;
       const target = (rawTarget === 'container' ? 'auto' : rawTarget) as FetchTarget;
       if (!deps.allowedTargets.includes(target)) {

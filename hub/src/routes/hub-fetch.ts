@@ -219,7 +219,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   dispatchSpan.setAttribute('crawler.via', via);
   dispatchSpan.setAttribute('http.response.status_code', res.status);
   dispatchSpan.setStatus(res.status >= 200 && res.status < 400);
-  recordChildSpans(spans, via, bodyText);
+  recordChildSpans(call, spans, via, bodyText);
 
   const totalHubMs = Date.now() - startedAtMs;
   const stageTimingsMs = {

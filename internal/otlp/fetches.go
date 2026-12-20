@@ -1,6 +1,7 @@
 package otlp
 
 import (
+	"bytes"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -21,6 +22,7 @@ type fetchReport struct {
 	DurationMs      *float64 `json:"durationMs"`
 	Rendered        bool     `json:"rendered"`
 	BlockedTrackers *float64 `json:"blockedTrackers"`
+	ExpectedMiss    bool     `json:"expectedMiss"`
 	WAF             struct {
 		Vendor string `json:"vendor"`
 	} `json:"waf"`
@@ -43,11 +45,18 @@ var reFetchKind = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompi
 // FetchSpans turns the requests of a node's reply into spans, so that a trace shows them even if the node exports none.
 // They have no IDs yet.
 func FetchSpans(reports []json.RawMessage, via string, end time.Time) []Span {
-	reports = reports[:min(len(reports), MaxFetchSpans)]
-	spans := make([]Span, 0, len(reports))
+	end = clampTime(end)
+	spans := make([]Span, 0, min(len(reports), MaxFetchSpans))
 	for _, raw := range reports {
+		if len(spans) >= MaxFetchSpans {
+			break
+		}
+		trimmed := bytes.TrimSpace(raw)
+		if len(trimmed) == 0 || trimmed[0] != '{' {
+			continue
+		}
 		var r fetchReport
-		_ = json.Unmarshal(raw, &r)
+		_ = json.Unmarshal(trimmed, &r)
 		spans = append(spans, r.span(via, end))
 	}
 	return spans
@@ -57,6 +66,9 @@ func (r fetchReport) span(via string, end time.Time) Span {
 	outcome := r.Outcome
 	if outcome == "" {
 		outcome = "unknown"
+	}
+	if r.ExpectedMiss && outcome != "ok" {
+		outcome = "not_found"
 	}
 	duration := r.Timing.TTFBMs
 	if r.DurationMs != nil {
@@ -97,10 +109,13 @@ func (r fetchReport) span(via string, end time.Time) Span {
 	if attributes["edgefetch.robots.bypass_host"] != nil {
 		attributes["edgefetch.robots.bypassed"] = true
 	}
+	if r.ExpectedMiss && r.Outcome != "ok" {
+		attributes["edgefetch.expected_miss"] = true
+	}
 	if r.BlockedTrackers != nil {
 		attributes["browser.blocked_trackers"] = wholeNumber(*r.BlockedTrackers, maxMs)
 	}
-	start := end.Add(-time.Duration(max(1, wholeNumber(duration, maxMs))) * time.Millisecond)
+	start := clampTime(end.Add(-time.Duration(max(1, wholeNumber(duration, maxMs))) * time.Millisecond))
 	return Span{Name: "edgefetch.fetch." + kind, Kind: 3, Start: start, End: end, StatusOK: ok, Attributes: attributes}
 }
 

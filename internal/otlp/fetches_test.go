@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 func TestFetchSpans(t *testing.T) {
@@ -14,7 +16,7 @@ func TestFetchSpans(t *testing.T) {
 			"timing":{"dnsMs":1,"connectMs":2,"tlsMs":3,"ttfbMs":4,"reused":true,"proto":"h2"},
 			"trace":[{"step":"robots_bypass","host":"A.example"},{"step":"robots_bypass","host":"a.example"},{"step":"fetch","host":"b.example"}]}`),
 		json.RawMessage(`{"url":"https://ex.example/b","status":403,"outcome":"stop","problem":"HTTP 403\nat https://h.example/?key=CANARY","waf":{"vendor":"cloudflare"},"kind":"bad kind!"}`),
-		json.RawMessage(`{"status":410,"outcome":"gone"}`),
+		json.RawMessage(`{"status":422,"outcome":"stop","expectedMiss":true}`),
 		json.RawMessage(`{"url":["wrong"],"status":"wrong","outcome":"gone","trace":7}`),
 		json.RawMessage(`{"status":404,"outcome":"error"}`),
 	}, "site-1", end)
@@ -40,8 +42,8 @@ func TestFetchSpans(t *testing.T) {
 	if problem := blocked.Attributes["crawler.problem"].(string); !strings.HasPrefix(problem, "HTTP 403 at https://h.example/") || strings.Contains(problem, "CANARY") {
 		t.Errorf("problem = %q", problem)
 	}
-	if gone := spans[2]; !gone.StatusOK || gone.Attributes["crawler.outcome"] != "gone" {
-		t.Errorf("gone = %+v", gone)
+	if miss := spans[2]; !miss.StatusOK || miss.Attributes["crawler.outcome"] != "not_found" || miss.Attributes["edgefetch.expected_miss"] != true {
+		t.Errorf("miss = %+v", miss)
 	}
 	if odd := spans[3]; !odd.StatusOK || odd.Attributes["http.response.status_code"] != 0 || odd.Attributes["url.full"] != "" {
 		t.Errorf("odd = %+v", odd)
@@ -49,8 +51,57 @@ func TestFetchSpans(t *testing.T) {
 	if !spans[4].StatusOK {
 		t.Error("a plain 404 is an answer, not a failure")
 	}
-	if got := FetchSpans(make([]json.RawMessage, 100), "x", end); len(got) != MaxFetchSpans {
+	many := make([]json.RawMessage, 100)
+	for i := range many {
+		many[i] = json.RawMessage(`{"status":200,"outcome":"ok"}`)
+	}
+	if got := FetchSpans(many, "x", end); len(got) != MaxFetchSpans {
 		t.Errorf("got %d spans", len(got))
+	}
+}
+
+func TestFetchSpansSkipsNonObjectsAndClampsZeroEndTime(t *testing.T) {
+	spans := FetchSpans([]json.RawMessage{
+		json.RawMessage(`null`),
+		json.RawMessage(`42`),
+		json.RawMessage(`"str"`),
+		json.RawMessage(`[1,2]`),
+		json.RawMessage(`{"url":"https://ok.example/","status":200,"outcome":"ok","durationMs":25}`),
+	}, "site-1", time.UnixMilli(0))
+	if len(spans) != 1 {
+		t.Fatalf("got %d spans, want 1 (non-object entries must be skipped): %+v", len(spans), spans)
+	}
+	if spans[0].Attributes["url.full"] != "https://ok.example/" {
+		t.Errorf("url.full = %v", spans[0].Attributes["url.full"])
+	}
+	if spans[0].Start.Before(time.Unix(0, 0)) || spans[0].End.Before(time.Unix(0, 0)) {
+		t.Errorf("timestamps before unix epoch: start=%v end=%v", spans[0].Start, spans[0].End)
+	}
+}
+
+func TestFetchSpansWorkdayExpectedMiss(t *testing.T) {
+	cxsBody := `{"errorCode":"S17","errorCaseId":"case-9","httpStatus":422}`
+	wafBody := `<html><title>Access denied</title></html>`
+	cxsMiss := jobs.IsWorkdayDefinitiveMiss("workday-board", 422, "application/json", cxsBody)
+	wafMiss := jobs.IsWorkdayDefinitiveMiss("workday-board", 422, "text/html", wafBody)
+	if !cxsMiss || wafMiss {
+		t.Fatalf("IsWorkdayDefinitiveMiss: cxs=%v waf=%v, want true/false", cxsMiss, wafMiss)
+	}
+	missRaw, _ := json.Marshal(map[string]any{
+		"url": "https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/External/jobs", "status": 422, "outcome": "error", "expectedMiss": cxsMiss,
+	})
+	wafRaw, _ := json.Marshal(map[string]any{
+		"url": "https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/Careers/jobs", "status": 422, "outcome": "error", "expectedMiss": wafMiss,
+	})
+	spans := FetchSpans([]json.RawMessage{missRaw, wafRaw}, "site-1", time.UnixMilli(1_700_000_000_000))
+	if len(spans) != 2 {
+		t.Fatalf("got %d spans, want 2", len(spans))
+	}
+	if !spans[0].StatusOK || spans[0].Attributes["crawler.outcome"] != "not_found" || spans[0].Attributes["edgefetch.expected_miss"] != true {
+		t.Errorf("workday CXS miss span = %+v", spans[0])
+	}
+	if spans[1].StatusOK || spans[1].Attributes["crawler.outcome"] != "error" || spans[1].Attributes["edgefetch.expected_miss"] != nil {
+		t.Errorf("workday WAF 422 span = %+v", spans[1])
 	}
 }
 

@@ -54,7 +54,7 @@ func (h HostHealth) After(o Outcome) HostHealth {
 			}
 		}
 	}
-	if o.TTFBMs != nil && *o.TTFBMs >= 0 {
+	if o.TTFBMs != nil && !math.IsNaN(*o.TTFBMs) && !math.IsInf(*o.TTFBMs, 0) && *o.TTFBMs >= 0 {
 		if h.TTFBMs == 0 {
 			h.TTFBMs = int64(math.Round(*o.TTFBMs))
 		} else {

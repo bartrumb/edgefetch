@@ -36,16 +36,16 @@ func (h HostHealth) After(o Outcome) HostHealth {
 		h.RateLimitStreak++
 		wait := int64(3_000)
 		if o.RetryAfterMs > 0 {
-			wait = min(max(o.RetryAfterMs, 2_000), maxPauseMs)
+			wait = min(max(o.RetryAfterMs, 2_000), MaxPauseMs)
 		}
 		shift := max(0, min(3, h.RateLimitStreak-1))
-		h.PauseMs = min(wait<<shift, maxPauseMs)
+		h.PauseMs = min(wait<<shift, MaxPauseMs)
 	case o.Outcome == "challenge" || o.WAFVendor != "":
 		h.ChallengeCount++
 		h.PauseMs = max(h.PauseMs, 5_000)
 	case o.Status >= 500 && o.Status <= 599:
 		h.ErrorCount++
-		h.PauseMs = min(max(h.PauseMs, 2_500), maxPauseMs)
+		h.PauseMs = min(max(h.PauseMs, 2_500), MaxPauseMs)
 	case o.Outcome == "ok" && o.Status >= 200 && o.Status < 400:
 		h.OKCount++
 		if h.PauseMs > 0 {

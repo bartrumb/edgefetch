@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"math"
 	"slices"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
@@ -35,10 +36,10 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 		}
 		out := map[string]any{"kind": kind, "sha": sha, "offset": 0, "limit": artifactpage.Limit(0)}
 		if p.Offset != nil {
-			out["offset"] = int(min(max(*p.Offset, 0), 1<<40))
+			out["offset"] = clampRangeInt(*p.Offset, 0, math.MaxInt32)
 		}
 		if p.Limit != nil {
-			out["limit"] = artifactpage.Limit(max(1, int(min(max(*p.Limit, 1), 1<<40))))
+			out["limit"] = artifactpage.Limit(clampRangeInt(*p.Limit, 1, math.MaxInt32))
 		}
 		return out, true, nil
 
@@ -127,4 +128,14 @@ func handleArtifactSearchRawRPC(op string, meta json.RawMessage, chunk string) (
 
 func artifactSearchError(e *artifactsearch.Error) map[string]any {
 	return map[string]any{"ok": false, "status": e.Status, "error": e.Code, "message": e.Message}
+}
+
+func clampRangeInt(v float64, lo, hi int) int {
+	if math.IsNaN(v) || v <= float64(lo) {
+		return lo
+	}
+	if v >= float64(hi) {
+		return hi
+	}
+	return int(math.Floor(v))
 }

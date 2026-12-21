@@ -51,7 +51,8 @@ func RunArtifactQA(ctx context.Context, in RunArtifactQAInput, cb ArtifactQACall
 	now := time.Now().UnixMilli()
 	rec := &AgentRunRecord{
 		ID: in.AgentID, UserID: in.UserID, ThreadID: in.AgentID, Status: StatusProcessing, Prompt: q.Question,
-		ArtifactID: q.ArtifactID, Effort: q.Effort, MaxSteps: q.MaxSteps, MaxPages: q.MaxPages, Visibility: in.Visibility,
+		ArtifactID: q.ArtifactID, Effort: q.Effort, MaxSteps: q.MaxSteps, MaxPages: q.MaxPages,
+		ZeroDataRetention: in.ZeroDataRetention, Visibility: in.Visibility,
 		URLs: []string{}, RoutedAdapters: []string{}, Sources: []AgentSourceRef{{URL: "artifact://" + q.ArtifactID}},
 		LLMUsed: true, LLMInfo: RedactLLMConfigForLog(&LoggableLLMConfigInput{
 			Provider: in.LLMConfig.Provider, BaseURL: in.LLMConfig.BaseURL, APIKey: in.LLMConfig.APIKey,
@@ -62,7 +63,7 @@ func RunArtifactQA(ctx context.Context, in RunArtifactQAInput, cb ArtifactQACall
 	persist := func() {
 		rec.StepsUsed, rec.PagesRead, rec.ArtifactChars, rec.OutputTokens = q.Steps, q.Pages, q.Chars, q.OutputTokens
 		rec.UpdatedAt = time.Now().UnixMilli()
-		if cb.OnPersist != nil {
+		if cb.OnPersist != nil && !rec.ZeroDataRetention {
 			_ = cb.OnPersist(rec)
 		}
 	}

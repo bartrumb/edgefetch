@@ -121,12 +121,23 @@ func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[str
 		defer cancel()
 		defer stopWatch()
 		defer h.agents.end(run.id)
+		defer func() {
+			if r := recover(); r != nil {
+				reply(map[string]any{"ok": false, "success": false, "error": "agent_failed", "message": "Agent run failed to start."}, http.StatusInternalServerError)
+				return
+			}
+			reply(map[string]any{"ok": false, "success": false, "error": "agent_failed", "message": "Agent run ended before starting."}, http.StatusInternalServerError)
+		}()
 		if _, refusal := h.runAgent(runCtx, run); refusal != nil {
 			reply(agentloop.RefusalReply(*refusal), refusal.Status)
 		}
 	}()
-	out := <-begun
-	return out.body, out.status
+	select {
+	case out := <-begun:
+		return out.body, out.status
+	case <-ctx.Done():
+		return map[string]any{"ok": false, "success": false, "error": "request_cancelled", "message": "Caller disconnected before the agent run started."}, 499
+	}
 }
 
 // runAgent runs to the end and tells the webhook.

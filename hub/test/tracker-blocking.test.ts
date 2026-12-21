@@ -21,6 +21,7 @@ import {
 } from '../src/tracker-list';
 import { base64ToBytes, gunzip, gzip, sha256Hex } from '../src/bytes';
 import { replyEvents } from '../src/activity-log';
+import { bypassedHosts } from '../src/robots-bypass';
 import { recordBypass } from '../src/routes/hub-fetch-reply';
 
 import { executeCatalogCall, getCatalogRecords, resetCatalogStateForTests } from '../src/catalog';
@@ -1099,6 +1100,14 @@ test('stored tracker bounds, empty frame array, malformed replyEvents, and redir
     const spanErr = makeSpan();
     recordBypass(500, replyWithRedirect, { span: spanErr, dispatchSpan: makeSpan(), activeParent: undefined } as never);
     assert.equal(spanErr.attrs['edgefetch.robots.bypassed'], undefined);
+
+    // 5. Malformed or mixed-type trace entries must not throw in bypassedHosts or recordBypass.
+    const malformedTrace = ['bad', 42, null, { step: 123 }, { step: 'robots_bypass', host: 99 }, { step: 'robots_bypass', host: 'owned.example.com', extra: 'x'.repeat(256) }];
+    assert.deepEqual(bypassedHosts(malformedTrace), ['owned.example.com']);
+    const spanMalformed = makeSpan();
+    recordBypass(200, JSON.stringify({ results: [{ trace: malformedTrace }] }), { span: spanMalformed, dispatchSpan: makeSpan(), activeParent: undefined } as never);
+    assert.equal(spanMalformed.attrs['edgefetch.robots.bypassed'], true);
+    assert.equal(spanMalformed.attrs['edgefetch.robots.bypass_host'], 'owned.example.com');
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

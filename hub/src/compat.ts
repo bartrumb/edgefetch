@@ -258,8 +258,8 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
     store: params.oauthStore,
   });
   // Tavily's SDKs send their key in the body, so that body is read before anybody is signed in.
-  const mayHaveKeyInBody = url.pathname.startsWith('/compat/tavily/') && (auth.ok || auth.error !== 'insufficient_scope');
-  const mayCrawl = auth.ok && auth.scopes.some((s) => s.startsWith('crawl:'));
+  const mayHaveKeyInBody = url.pathname.startsWith('/compat/tavily/') && !auth.ok && auth.error !== 'insufficient_scope' && request.method === 'POST';
+  const mayCrawl = auth.ok && auth.scopes.some((s) => s === 'crawl:read' || s === 'crawl:fetch');
   const reads = request.method === 'POST' && (mayCrawl || mayHaveKeyInBody);
   const body = reads ? await readBodyTextCapped(request, mayCrawl ? MAX_CALL_UTF8_BYTES : 64 * 1024) : null;
   const { plan } = callCoreWasmRaw<{ plan: Plan | null }>(

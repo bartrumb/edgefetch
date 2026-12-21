@@ -26,14 +26,13 @@ func TestPagesAreComplete(t *testing.T) {
 		"dashboard, member":      dashboard("member"),
 		"login":                  Login(LoginParams{ServiceName: "Hub", Error: "no", GitHub: true, OwnerToken: true}),
 		"sign-in error":          SignInError(SignInErrorParams{ServiceName: "Hub", Title: "T", Message: "M"}),
+		"consent":                Consent(ConsentParams{ServiceName: "Hub", Scopes: []string{"mcp:call"}, GitHubLoginURL: "/x", OwnerToken: true, Error: "no"}),
 	}
 	for name, page := range pages {
-		if !strings.Contains(page, icon) || !strings.Contains(page, touchIcon) {
-			t.Errorf("%s: no icon links", name)
+		head, _, hasHead := strings.Cut(page, "</head>")
+		if !hasHead || !strings.Contains(head, icon) || !strings.Contains(head, touchIcon) {
+			t.Errorf("%s: icon links missing from <head>", name)
 		}
-	}
-	pages["consent"] = Consent(ConsentParams{ServiceName: "Hub", Scopes: []string{"mcp:call"}, GitHubLoginURL: "/x", OwnerToken: true, Error: "no"})
-	for name, page := range pages {
 		if strings.Contains(page, "{{") {
 			t.Errorf("%s: a placeholder is left in the page", name)
 		}

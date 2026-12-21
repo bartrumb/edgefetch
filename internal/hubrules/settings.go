@@ -7,8 +7,8 @@ import (
 	"sync"
 )
 
-// MinSessionSecretLength is the shortest SESSION_SECRET. It is below MinTokenLength because hubs run with such secrets.
-const MinSessionSecretLength = 16
+// MinSessionSecretLength is the shortest SESSION_SECRET.
+const MinSessionSecretLength = MinTokenLength
 
 const minGitHubSecretLength = 16
 
@@ -35,7 +35,7 @@ func (s Settings) GitHubConfigured() bool {
 }
 
 // ErrShortSessionSecret is the answer to a SESSION_SECRET that is set but too short.
-var ErrShortSessionSecret = errors.New("SESSION_SECRET must be at least 16 characters")
+var ErrShortSessionSecret = errors.New("SESSION_SECRET must be at least 24 characters")
 
 // SigningSecret is what sessions and OAuth tokens are signed with, or "" if nothing configured is good enough. A
 // SESSION_SECRET that is too short is an error: another secret in its place would hide the mistake. The owner token is

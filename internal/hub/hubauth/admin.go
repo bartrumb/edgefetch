@@ -353,7 +353,7 @@ func (m *Manager) HandleAdminLogin(w http.ResponseWriter, r *http.Request, origi
 	if !hubrules.MatchesSecret(strings.TrimSpace(form["token"]), m.cfg.CallerToken) {
 		if retry := m.attemptsLocked(bucket, now, hubrules.MaxFailedLogins); retry > 0 {
 			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
-			refuse(http.StatusTooManyRequests, "Too many failed attempts. Try again in 5 minutes.")
+			refuse(http.StatusTooManyRequests, "Too many failed attempts. Try again in 10 minutes.")
 			return
 		}
 		m.countAttempt(bucket, now, attemptWindow)

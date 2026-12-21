@@ -24,7 +24,7 @@ func webURL(raw string) (*url.URL, bool) {
 		}
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.User != nil || strings.Contains(u.Host, "@") {
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.User != nil || strings.Contains(u.Host, "@") || strings.HasSuffix(u.Hostname(), ".") {
 		return nil, false
 	}
 	host := hostOf(u)
@@ -38,7 +38,7 @@ func hostOf(u *url.URL) string { return strings.TrimRight(strings.ToLower(u.Host
 
 // originOf is the origin of u as a browser writes it, or of nothing as "".
 func originOf(u *url.URL) string {
-	host, port := strings.ToLower(u.Hostname()), u.Port()
+	host, port := hostOf(u), u.Port()
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}

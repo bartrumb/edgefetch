@@ -5,7 +5,7 @@ import { callerRoute, refusal } from './caller-route';
 
 export const handleScrape = callerRoute(
   { path: '/v1/scrape', methods: { POST: 'fetch' }, span: 'edgefetch.scrape', limit: SCRAPE_LIMIT },
-  ({ payload, userId, principal }, c) => scrapePage(c, payload, userId, `scrape:${principal}`),
+  ({ payload, userId, principal, scopes }, c) => scrapePage(c, payload, userId, `scrape:${principal}`, scopes.includes('mcp:call')),
 );
 
 export const handleExtract = callerRoute(

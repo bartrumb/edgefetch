@@ -24,7 +24,7 @@ type ExecutorName = {
 
 const passedTo = (uses: ExecutorName): Tool => ({
   uses,
-  run: ({ args, principal, userId, deps }) => deps[uses]!({ args, principal, userId }),
+  run: ({ args, principal, userId, scopes, deps }) => deps[uses]!({ args, principal, userId, scopes }),
 });
 
 /** A storage reply as a hub reply. */

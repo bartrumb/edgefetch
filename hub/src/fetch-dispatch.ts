@@ -376,7 +376,11 @@ class FetchDispatch {
       this.remember(index, judged, att);
       if (judged.tryAnother) retry.push(index);
     });
-    if (this.results.length === 1) this.singleReply = JSON.stringify({ ...parsed, results: this.results });
+    if (this.results.length === 1) {
+      const existingTrace = (parsed as { trace?: unknown }).trace;
+      const trace = Array.isArray(existingTrace) && existingTrace.length > 0 ? existingTrace : collectTrace(this.results as Json[]);
+      this.singleReply = JSON.stringify({ ...parsed, results: this.results, ...(trace.length > 0 ? { trace } : {}) });
+    }
     return retry;
   }
 
@@ -467,10 +471,16 @@ class FetchDispatch {
           : { reason: 'blocked', waitMs: this.longestBlockMs, maxSeconds: this.facts.maxSeconds };
       return { ...unanswered(why), ...overBudget };
     }
+    const trace = collectTrace(results);
     const bodyText =
       this.singleReply !== undefined && this.sitesUsed.length === 1
         ? this.singleReply
-        : JSON.stringify({ results, summary: callCoreWasm('fetch_summary', { results: results.map(({ outcome, status }) => ({ outcome, status })) }), durationMs: Math.max(0, this.engine.now() - this.startedAt) });
+        : JSON.stringify({
+            results,
+            summary: callCoreWasm('fetch_summary', { results: results.map(({ outcome, status }) => ({ outcome, status })) }),
+            durationMs: Math.max(0, this.engine.now() - this.startedAt),
+            ...(trace.length > 0 ? { trace } : {}),
+          });
     return {
       ok: true,
       siteId: [...new Set(this.sitesUsed)].join('+'),
@@ -481,6 +491,15 @@ class FetchDispatch {
   }
 }
 
+function collectTrace(results: Json[]): unknown[] {
+  const out: unknown[] = [];
+  for (const item of results) {
+    if (item && typeof item === 'object' && Array.isArray((item as { trace?: unknown }).trace)) {
+      out.push(...((item as { trace: unknown[] }).trace));
+    }
+  }
+  return out;
+}
 /** Wire projection contract owned by Go (`nodecall.ShapeOfReply`). */
 interface ReplyShape {
   addressFields: string[];

@@ -105,12 +105,12 @@ func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
 	if v, ok := s2.GetSetting("tracker_list"); !ok || v != "on" {
 		t.Fatalf("GetSetting after reload: ok=%v v=%q", ok, v)
 	}
-	evs := s2.ListEvents(10)
+	evs := s2.ListPortalEvents(10, 10)
 	if len(evs) != 2 || evs[0]["event"] != "agent_ws_closed" {
-		t.Fatalf("unexpected ListEvents: %+v", evs)
+		t.Fatalf("unexpected ListPortalEvents: %+v", evs)
 	}
 	s2.ClearEvents()
-	if len(s2.ListEvents(10)) != 0 {
+	if len(s2.ListPortalEvents(10, 10)) != 0 {
 		t.Fatal("expected empty events after ClearEvents")
 	}
 
@@ -527,15 +527,43 @@ func TestFetchesDoNotPushOutWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.AppendEvents(hubevent.RobotsBypassRejected("owner", "invalid"))
-	saved, _ := NewStore(dir, 0)
+	// A crawl-category warning (robots_bypass_used) must also persist immediately to disk.
+	store.AppendEvents(hubevent.ForReply(hubevent.Reply{
+		Via: "agent:one", HTTPStatus: 200,
+		Results: []hubevent.Fetch{{
+			URL: "https://owned.example.com/a", Status: 200, Outcome: "ok",
+			Trace: []hubevent.Step{{Step: "robots_bypass", Host: "owned.example.com"}},
+		}},
+	})...)
+	saved, err := NewStore(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for range 300 {
 		store.AppendEvents(hubevent.ForReply(hubevent.Reply{Via: "agent:one", HTTPStatus: 200})...)
 	}
-	events := store.ListEvents(1000)
-	if len(events) != hubevent.MaxInfo+1 || events[len(events)-1]["event"] != "robots_bypass_rejected" {
-		t.Errorf("%d entries, the oldest is %v", len(events), events[len(events)-1]["event"])
+	portal := store.ListPortalEvents(75, 75)
+	if len(portal) != 77 {
+		t.Fatalf("portal returned %d events, want 75 info + 2 warnings", len(portal))
 	}
-	if len(saved.ListEvents(10)) != 1 {
-		t.Error("a change by the owner was not saved at once")
+	if portal[len(portal)-1]["event"] != "robots_bypass_rejected" || portal[len(portal)-2]["event"] != "robots_bypass_used" {
+		t.Errorf("portal hid older warnings: tail = %v, %v", portal[len(portal)-2]["event"], portal[len(portal)-1]["event"])
+	}
+	all := store.ListPortalEvents(hubevent.MaxWarnings, hubevent.MaxInfo)
+	if len(all) != hubevent.MaxInfo+2 {
+		t.Errorf("%d retained entries, want %d", len(all), hubevent.MaxInfo+2)
+	}
+	savedEvents := saved.ListPortalEvents(10, 10)
+	if len(savedEvents) < 2 || savedEvents[len(savedEvents)-1]["event"] != "robots_bypass_rejected" {
+		t.Errorf("warnings were not persisted immediately: %+v", savedEvents)
+	}
+	foundBypassUsed := false
+	for _, ev := range savedEvents {
+		if ev["event"] == "robots_bypass_used" {
+			foundBypassUsed = true
+		}
+	}
+	if !foundBypassUsed {
+		t.Errorf("robots_bypass_used crawl warning was not persisted immediately: %+v", savedEvents)
 	}
 }

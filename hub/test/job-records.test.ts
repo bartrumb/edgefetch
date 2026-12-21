@@ -8,6 +8,7 @@ import { type AgentRunRecord, cancelAgentRun, isAgentRunStopped, loadAgentRun, p
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../src/batch-scrape';
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job';
 import { ensureTable } from '../src/d1-schema';
+import { reconcileUpgradedFounderOwners } from '../src/github-auth';
 import { createSqliteD1Tracker } from './helpers/d1-sqlite';
 import { NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 
@@ -45,6 +46,7 @@ test('an agent run of another Worker instance is seen to end, and its end stays'
     await persistAgentRun(mine, META);
     assert.equal(isAgentRunStopped(mine), false);
     await writeElsewhere(db, agentRun('mine', 'cancelled'));
+    assert.equal(await status('mine'), 'cancelled');
     await persistAgentRun(mine, META);
     assert.equal(isAgentRunStopped(mine), true);
     assert.equal(await status('mine'), 'cancelled');
@@ -72,20 +74,24 @@ test('cancelling a batch that has ended keeps its result', async () => {
 
 test('a crawl that runs out of time before it read a page has failed', async () => {
   const db = new NodeSqliteD1Database(':memory:');
-  await db.exec(meta0001Sql);
-  const META = db as unknown as D1Database;
-  const crawl = async (data: Array<Record<string, unknown>>) => {
-    const job = await createCrawlJob({ payload: { url: 'https://docs.example.com/', limit: 5 }, metaDb: META });
-    assert.ok(job.ok);
-    const askNode = async () => ({ status: 200, body: { ok: true, done: false, state: { left: 1 }, data, total: 5 } });
-    const { crawlId, rootUrl, options } = job;
-    const outcome = await executeCrawlJob({ crawlId, rootUrl, options, env: { META }, askNode: askNode as never, maxRuntimeMs: 0 });
-    const stored = await getCrawlJobStatus({ crawlId, metaDb: META });
-    assert.ok(stored.ok);
-    return [outcome.status, stored.crawl.status];
-  };
-  assert.deepEqual(await crawl([]), ['failed', 'failed']);
-  assert.deepEqual(await crawl([{ url: 'https://docs.example.com/', status: 200, markdown: '# Docs' }]), ['completed', 'completed']);
+  try {
+    await db.exec(meta0001Sql);
+    const META = db as unknown as D1Database;
+    const crawl = async (data: Array<Record<string, unknown>>) => {
+      const job = await createCrawlJob({ payload: { url: 'https://docs.example.com/', limit: 5 }, metaDb: META });
+      assert.ok(job.ok);
+      const askNode = async () => ({ status: 200, body: { ok: true, done: false, state: { left: 1 }, data, total: 5 } });
+      const { crawlId, rootUrl, options } = job;
+      const outcome = await executeCrawlJob({ crawlId, rootUrl, options, env: { META }, askNode: askNode as never, maxRuntimeMs: 0 });
+      const stored = await getCrawlJobStatus({ crawlId, metaDb: META });
+      assert.ok(stored.ok);
+      return [outcome.status, stored.crawl.status];
+    };
+    assert.deepEqual(await crawl([]), ['failed', 'failed']);
+    assert.deepEqual(await crawl([{ url: 'https://docs.example.com/', status: 200, markdown: '# Docs' }]), ['completed', 'completed']);
+  } finally {
+    db.close();
+  }
 });
 
 test('a table that could not be changed is tried again', async () => {
@@ -107,4 +113,39 @@ test('a table that could not be changed is tried again', async () => {
   assert.deepEqual(await ensureTable(flaky, 'things', { columns }), []);
   assert.equal(executedSql.length, before);
   sqlite.exec("INSERT INTO things (id, size) VALUES ('a', 1)");
+});
+
+test('founder reconciliation retries users table migration after a transient D1 failure', async () => {
+  const db = new NodeSqliteD1Database(':memory:');
+  try {
+    await db.exec(`CREATE TABLE users (
+      user_id TEXT PRIMARY KEY,
+      github_id TEXT,
+      role TEXT NOT NULL,
+      session_epoch INTEGER NOT NULL DEFAULT 1
+    )`);
+    await db.prepare("INSERT INTO users (user_id, github_id, role, session_epoch) VALUES ('gh_200', '200', 'owner', 1)").run();
+    let failAlter = true;
+    const flaky = {
+      prepare(sql: string) {
+        const stmt = db.prepare(sql);
+        const wrap = (bound: typeof stmt) => ({
+          bind: (...args: unknown[]) => wrap(bound.bind(...args) as typeof stmt),
+          all: <T>() => bound.all<T>(),
+          first: <T>() => bound.first<T>(),
+          run: () => (failAlter && sql.startsWith('ALTER TABLE users') ? Promise.reject(new Error('D1 is down')) : bound.run()),
+        });
+        return wrap(stmt);
+      },
+    } as unknown as D1Database;
+
+    await reconcileUpgradedFounderOwners({ env: { GITHUB_OWNER_ID: '100' }, metaDb: flaky });
+    failAlter = false;
+    await reconcileUpgradedFounderOwners({ env: { GITHUB_OWNER_ID: '100' }, metaDb: flaky });
+
+    const row = await db.prepare("SELECT role FROM users WHERE user_id = 'gh_200'").first<{ role: string }>();
+    assert.equal(row?.role, 'member');
+  } finally {
+    db.close();
+  }
 });

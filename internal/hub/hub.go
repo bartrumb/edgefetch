@@ -38,7 +38,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
-	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -1371,109 +1370,7 @@ func (s *Server) DispatchOrFallback(
 	return d.run(target, cloneHeaderWithTrace(traceHdr, traceMap))
 }
 
-// hasConnectedCandidateForHosts reports whether a node could do the job once it has a free slot.
-func (s *Server) hasConnectedCandidateForHosts(hosts []string, preferredSite string, needsBrowser bool) bool {
-	now := s.clock()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, sess := range s.agents {
-		if preferredSite != "" && sess.siteID != preferredSite {
-			continue
-		}
-		if needsBrowser && !sess.hasCapability("browser-v1") {
-			continue
-		}
-		if preferredSite == "" && now.Before(s.coolingUntilLocked(sess, hosts...)) {
-			continue
-		}
-		return true
-	}
-	return false
-}
-
-// waitForIdleAgentForHosts waits up to 10 s for a connected node with a free slot for job.
-func (s *Server) waitForIdleAgentForHosts(ctx context.Context, job agent.JobShape, hosts []string, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
-	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	ticker := time.NewTicker(25 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-waitCtx.Done():
-			return nil, nil
-		case <-ticker.C:
-			if sess, slot := s.pickAgentForHosts(job, hosts, preferredSite, needsBrowser, exclude); sess != nil {
-				return sess, slot
-			}
-			if !s.hasConnectedCandidateForHosts(hosts, preferredSite, needsBrowser) {
-				return nil, nil
-			}
-		}
-	}
-}
-
-// pickAgentForHosts claims a slot for job on an eligible node: the host's pinned node when it can start the job, else the
-// least loaded node (relative to its capacity), least recently used first. The caller releases the returned slot, or
-// hands it to dispatchToSessionRaw. It returns nil when no node can start the job now.
-func (s *Server) pickAgentForHosts(job agent.JobShape, hosts []string, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
-	now := s.clock()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	var nodes []fleet.Node
-	for _, sess := range s.agents {
-		if exclude[sess.siteID] || preferredSite != "" && sess.siteID != preferredSite {
-			continue
-		}
-		if preferredSite == "" && now.Before(s.coolingUntilLocked(sess, hosts...)) {
-			continue
-		}
-		sess.mu.Lock()
-		node := sess.node()
-		node.LastJobAt = fleet.MergeStats(s.siteStats[sess.siteID], sessionFleetStats(sess)).LastJobAt
-		sess.mu.Unlock()
-		if !needsBrowser || node.Can(fleet.BrowserCapability) {
-			nodes = append(nodes, node)
-		}
-	}
-
-	pinned := ""
-	if preferredSite == "" {
-		for _, host := range hosts {
-			if host == "" {
-				continue
-			}
-			if aff, ok := s.affinities[host]; ok {
-				if now.Before(aff.expiresAt) {
-					if pinned == "" {
-						pinned = aff.siteID
-					}
-				} else {
-					delete(s.affinities, host)
-				}
-			}
-		}
-	}
-	choice, ok := fleet.Choose(job, nodes, pinned)
-	if !ok || !choice.Starts {
-		return nil, nil
-	}
-	if preferredSite == "" {
-		for _, host := range hosts {
-			if host != "" {
-				s.affinities[host] = affinityEntry{siteID: choice.Pin, expiresAt: now.Add(nodecall.PinTTL)}
-			}
-		}
-	}
-	sess := s.agents[choice.Node.SiteID]
-	sess.mu.Lock()
-	defer sess.mu.Unlock()
-	slot := choice.Node.Shape(job)
-	sess.running = append(sess.running, &slot)
-	return sess, &slot
-}
-
-// dispatchToSessionRaw runs call on sess in the slot pickAgentForHosts claimed for it, and frees the slot when the job ends.
+// dispatchToSessionRaw runs call on sess in the slot assignRound claimed for it, and frees the slot when the job ends.
 func (s *Server) dispatchToSessionRaw(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, []int64, error) {
 	jobID := "job_" + randomHex(10)
 	jobNonce := randomHex(16)

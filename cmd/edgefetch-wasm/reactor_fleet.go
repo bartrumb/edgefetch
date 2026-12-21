@@ -49,6 +49,11 @@ func handleNodeCallRawRPC(op string, meta json.RawMessage, text string) (any, bo
 	case "node_call_read":
 		call, refusal := nodecall.Read(text)
 		return map[string]any{"call": call, "refusal": refusal}, true, nil
+	case "node_call_storage":
+		return answerWith(meta, func(ask nodecall.StorageAsk) map[string]any {
+			plan, refusal := nodecall.PlanStorage(text, ask)
+			return map[string]any{"plan": plan, "refusal": refusal}
+		})
 	case "node_reply_judge":
 		var results []map[string]any
 		if err := json.Unmarshal([]byte(text), &results); err != nil {

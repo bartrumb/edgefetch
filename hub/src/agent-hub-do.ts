@@ -366,9 +366,7 @@ export class AgentHubDO extends DurableObject<Env> {
       affinities: this.engine.listAffinities(),
       grants: await this.oauth.listGrants(now),
       mcpClients: await this.activity.listMcpClients(),
-      events: this.activity.listPortalEvents
-        ? await this.activity.listPortalEvents(75, 75)
-        : await this.activity.listEvents(150),
+      events: await this.activity.listPortalEvents(75, 75),
       users: await this.oauth.listUsers(),
     };
   }

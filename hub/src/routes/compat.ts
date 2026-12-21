@@ -2,18 +2,13 @@
 import { loadAccessPolicySnapshot } from '../access-policy';
 import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { isPrivateRequestPayload } from '../caller-input';
+import { SCRAPE_LIMIT, takePlaces } from '../caller-limits';
 import { handleCompatRoutes } from '../compat';
 import { resolveCallerUserId } from '../mcp-vault';
 import { getActiveRequestTracer } from '../otel';
 import { readBodyTextCapped } from '../safe-input';
 import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
-import {
-  inFlightScrapesByUser,
-  MAX_CONCURRENT_SCRAPES_PER_USER,
-  tryAcquireUserConcurrencySlot,
-  userQuotaExceededResponse,
-} from './quotas';
 import { wrapSseResponseWithFlush } from './telemetry';
 
 function resolveCompatSpanMeta(pathname: string): { spanName: string; flavor: 'firecrawl_v2' | 'tavily' } | null {
@@ -36,6 +31,15 @@ function resolveCompatSpanMeta(pathname: string): { spanName: string; flavor: 'f
   if (sub === '/agent' || sub.startsWith('/agent/')) return { spanName: 'edgefetch.agent', flavor: 'firecrawl_v2' };
   return { spanName: 'edgefetch.compat', flavor: 'firecrawl_v2' };
 }
+
+const overScrapeLimit = (isPrivate: boolean) =>
+  Response.json(
+    {
+      ...{ ok: false, success: false, error: 'user_quota_exceeded', message: SCRAPE_LIMIT.message },
+      ...(isPrivate ? { visibility: 'private' } : {}),
+    },
+    { status: 429, headers: { 'cache-control': isPrivate ? 'private, no-store' : 'no-store', 'retry-after': '2' } },
+  );
 
 export async function handleCompat(c: RouteContext): Promise<Response | null> {
   const {
@@ -124,28 +128,15 @@ export async function handleCompat(c: RouteContext): Promise<Response | null> {
               );
             }
           }
-          if (compatMeta.spanName === 'edgefetch.scrape') {
-            releaseCompatScrapeSlot = tryAcquireUserConcurrencySlot(
-              inFlightScrapesByUser,
-              callerUid,
-              MAX_CONCURRENT_SCRAPES_PER_USER,
-            );
-            if (!releaseCompatScrapeSlot) {
-              const isPriv = await resolveCompatPrePrivate();
-              void request.body?.cancel().catch(() => undefined);
-              return userQuotaExceededResponse(
-                `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,
-                isPriv,
-              );
-            }
-          } else if ((inFlightScrapesByUser.running.get(callerUid) ?? 0) >= MAX_CONCURRENT_SCRAPES_PER_USER) {
+          const place = takePlaces(SCRAPE_LIMIT, callerUid);
+          if (!place) {
             const isPriv = await resolveCompatPrePrivate();
             void request.body?.cancel().catch(() => undefined);
-            return userQuotaExceededResponse(
-              `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,
-              isPriv,
-            );
+            return overScrapeLimit(isPriv);
           }
+          // Each page of a batch takes its own place; here the batch only has to have a chance.
+          if (compatMeta.spanName === 'edgefetch.scrape') releaseCompatScrapeSlot = place;
+          else place();
         }
       }
       try {

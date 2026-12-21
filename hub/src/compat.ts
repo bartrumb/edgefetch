@@ -8,14 +8,7 @@ import { agentReply, cancelAgentRun, formatPublicAgentResponse, loadAgentRun, st
 import { isValidSecretMatch } from './auth';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';
 import { hasCookieHeader } from './caller-input';
-import {
-  countExtractPayloadUrls,
-  MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
-  MAX_CONCURRENT_EXTRACTS_PER_USER,
-  MAX_CONCURRENT_MAPS_PER_USER,
-  tryAcquireUserExtractSlots,
-  tryAcquireUserMapSlot,
-} from './caller-limits';
+import { EXTRACT_REFUSAL, inPlaces, MAP_LIMIT, takeExtractPlaces, takePlaces } from './caller-limits';
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from './crawl-job';
 import { MAX_CALL_UTF8_BYTES } from './fetch-dispatch';
 import type { GitHubAuthEnv } from './github-auth';
@@ -133,27 +126,11 @@ function shaped(shape: Shape, answer: Json, seconds: number): Json {
   return { ...out, ...shape.set };
 }
 
-async function withMapSlot(c: CompatCall, run: () => Promise<Answer>): Promise<Answer> {
-  const release = tryAcquireUserMapSlot(c.userId);
-  return withSlot(release, `Per-user concurrent map limit (${MAX_CONCURRENT_MAPS_PER_USER}) exceeded.`, run);
-}
+const withMapSlot = (c: CompatCall, run: () => Promise<Answer>): Promise<Answer> =>
+  inPlaces(takePlaces(MAP_LIMIT, c.userId), MAP_LIMIT.message, run);
 
-async function withExtractSlots(c: CompatCall, run: () => Promise<Answer>): Promise<Answer> {
-  const { urls } = c.payload;
-  const isValid = Array.isArray(urls) && urls.length > 0 && urls.length <= 20;
-  const release = isValid ? tryAcquireUserExtractSlots(c.userId, countExtractPayloadUrls(c.payload)) : () => undefined;
-  const limits = `${MAX_CONCURRENT_EXTRACTS_PER_USER} requests / ${MAX_CONCURRENT_EXTRACT_URLS_PER_USER} URLs`;
-  return withSlot(release, `Per-user concurrent extract limit (${limits}) exceeded.`, run);
-}
-
-async function withSlot(release: (() => void) | null, message: string, run: () => Promise<Answer>): Promise<Answer> {
-  if (!release) return { status: 429, body: { ok: false, error: 'user_quota_exceeded', message } };
-  try {
-    return await run();
-  } finally {
-    release();
-  }
-}
+const withExtractSlots = (c: CompatCall, run: () => Promise<Answer>): Promise<Answer> =>
+  inPlaces(takeExtractPlaces(c.userId, c.payload), EXTRACT_REFUSAL, run);
 
 /** The address under which a client asks for a job that has started. */
 const addressOf = (c: CompatCall, id: string) => `${c.url.origin}${c.plan.address}${id}`;

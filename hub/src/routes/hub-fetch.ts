@@ -11,13 +11,12 @@ import {
   QUEUE_WAIT_HEADER,
   routeFetchToNodes,
 } from '../agent-hub';
-import { MAX_ARTIFACT_SET_BYTES } from '../artifact-set';
 import type { Env } from '../env';
 import { getActiveCallerAuthContext } from '../oauth';
 import { type ActiveSpanHandle, getActiveRequestTracer, RequestTracer } from '../otel';
 import { validateCallRobotsPolicy } from '../robots-bypass';
-import { resolveUserCollectionId } from '../search-index';
-import { type ArtifactRetention, MAX_ARTIFACT_CONTENT_BYTES, sanitizeStorageUserId } from '../storage';
+import { type ArtifactRetention, sanitizeStorageUserId } from '../storage';
+import { callCoreWasmRaw } from '../wasm-bridge';
 import {
   persistFetch,
   recordBypass,
@@ -41,7 +40,8 @@ export interface HubFetchDeps {
 }
 
 /** What one fetch was asked to do, fixed before it is dispatched. */
-export interface HubFetchCall extends CallOptions, StoragePlan {
+export interface HubFetchCall extends StoragePlan {
+  body: string;
   target: FetchTarget;
   site: string | undefined;
   source: string;
@@ -67,6 +67,20 @@ export interface DispatchSpans {
 
 export type ExecuteHubFetch = ReturnType<typeof createHubFetch>;
 
+interface HubFetchResult {
+  status: number;
+  via: string;
+  bodyText: string;
+  retryAfter?: string;
+  stageTimingsMs?: { dispatchMs: number; hydrateR2Ms: number; totalHubMs: number; hostQueueMs?: number; nodeQueueMs?: number };
+}
+
+const refuse = (status: number, error: string, message: string): HubFetchResult => ({
+  status,
+  via: 'hub',
+  bodyText: JSON.stringify({ error, message }),
+});
+
 export function createHubFetch(d: HubFetchDeps) {
   const { env, ctx, resolveEffectiveBypassAllowlist, flushTracerWithTelemetry, request } = d;
   const executeHubFetch = async (
@@ -82,32 +96,34 @@ export function createHubFetch(d: HubFetchDeps) {
     // callers (scrape, crawl, catalog, agent) must keep seeing an artifact only when ingest owns it, because
     // `item.artifact` gates their FTS5 indexing and cache keys.
     storeMissingArtifacts = false,
-  ) =>
+  ): Promise<HubFetchResult> =>
     (tracing as unknown as { enterSpan<T>(n: string, fn: (s: { setAttribute(k: string, v: unknown): void }) => T): T }).enterSpan(
       'edgefetch.dispatch',
       async (span) => {
         const bypassAllowlist = body.includes('false') ? await resolveEffectiveBypassAllowlist() : [];
         const robotsCheck = validateCallRobotsPolicy(body, bypassAllowlist);
-        if (!robotsCheck.ok) {
-          return {
-            status: 400,
-            via: 'hub',
-            bodyText: JSON.stringify({ error: robotsCheck.error, message: robotsCheck.message }),
-            retryAfter: undefined as string | undefined,
-            stageTimingsMs: undefined as
-              | { dispatchMs: number; hydrateR2Ms: number; totalHubMs: number; hostQueueMs?: number; nodeQueueMs?: number }
-              | undefined,
-          };
-        }
+        if (!robotsCheck.ok) return refuse(400, robotsCheck.error, robotsCheck.message);
         const activeCaller = getActiveCallerAuthContext();
         const tenantUserId = activeCaller?.userId ? sanitizeStorageUserId(activeCaller.userId) : 'owner';
         const isPrivateTenant = tenantUserId !== 'owner' && tenantUserId !== 'anonymous';
 
-        const options = readCallOptions(env, body, { tenantUserId, isPrivateTenant, artifactRetention, storeMissingArtifacts });
-        const plan = planStorage(env, options, { tenantUserId, isPrivateTenant, artifactRetention, collectionId });
+        const { plan, refusal } = callCoreWasmRaw<StorageDecision>(
+          'node_call_storage',
+          {
+            userId: tenantUserId,
+            isMember: isPrivateTenant,
+            retention: artifactRetention,
+            collectionKey: collectionId,
+            keepsBodies: storeMissingArtifacts,
+            hasStore: Boolean(env.ARTIFACTS),
+            hasIndex: Boolean(env.META),
+          },
+          body,
+        );
+        if (refusal) return refuse(refusal.status, refusal.code, refusal.message);
         const call: HubFetchCall = {
-          ...options,
           ...plan,
+          body: plan.body ?? body,
           target,
           site,
           source,
@@ -153,161 +169,27 @@ export function createHubFetch(d: HubFetchDeps) {
   return executeHubFetch;
 }
 
-/** The parts of the call body that the hub acts on itself. */
-interface CallOptions {
-  /** The call as sent to the node; `storeLarge` may have been switched on. */
-  body: string;
-  wantsIncludeBody: boolean;
-  maxInlineBodyBytesOpt: number | undefined;
-  bodyRetentionOpt: ArtifactRetention | 'off' | undefined;
-  bodyCollectionId: string | undefined;
-  mayStoreSets: boolean;
-  wantsPrivateSet: boolean;
-  /** Requests whose body must stay base64. */
-  rawBase64RequestIds: Set<string>;
-}
-
-interface StorageRequest {
-  tenantUserId: string;
-  isPrivateTenant: boolean;
-  artifactRetention: ArtifactRetention | 'off' | undefined;
-}
-
-function readCallOptions(env: Env, body: string, p: StorageRequest & { storeMissingArtifacts: boolean }): CallOptions {
-  const { tenantUserId, isPrivateTenant, artifactRetention, storeMissingArtifacts } = p;
-  let wantsIncludeBody = false;
-  let maxInlineBodyBytesOpt: number | undefined;
-  let bodyRetentionOpt: ArtifactRetention | 'off' | undefined;
-  let bodyCollectionId: string | undefined;
-  let mayStoreSets = false;
-  let wantsPrivateSet = false;
-  let bodyChanged = false;
-  const rawBase64RequestIds = new Set<string>();
-  try {
-    const parsedCall = JSON.parse(body) as {
-      options?: {
-        includeBody?: boolean;
-        maxInlineBodyBytes?: number;
-        artifactRetention?: string;
-        collectionId?: string;
-      };
-      requests?: Array<{
-        id?: unknown;
-        kind?: unknown;
-        formats?: unknown;
-        storeLarge?: unknown;
-        siteDoc?: unknown;
-      }>;
-    };
-    wantsIncludeBody = Boolean(parsedCall.options?.includeBody);
-    if (
-      typeof parsedCall.options?.maxInlineBodyBytes === 'number' &&
-      Number.isFinite(parsedCall.options.maxInlineBodyBytes) &&
-      parsedCall.options.maxInlineBodyBytes > 0
-    ) {
-      maxInlineBodyBytesOpt = Math.floor(parsedCall.options.maxInlineBodyBytes);
-    }
-    const rawOptRet = parsedCall.options?.artifactRetention;
-    if (rawOptRet === 'stored' || rawOptRet === 'transient' || rawOptRet === 'off') {
-      bodyRetentionOpt = rawOptRet;
-    }
-    const rawColl = parsedCall.options?.collectionId;
-    if (typeof rawColl === 'string' && rawColl.trim()) {
-      const resolvedBodyColl = resolveUserCollectionId(
-        rawColl.trim(),
-        tenantUserId,
-        isPrivateTenant ? 'private' : 'public',
-      );
-      if (resolvedBodyColl.ok) {
-        bodyCollectionId = resolvedBodyColl.scopedId;
-      }
-    }
-    if (Array.isArray(parsedCall.requests)) {
-      const storesLarge = storeMissingArtifacts && wantsIncludeBody;
-      for (const reqItem of parsedCall.requests) {
-        if (!reqItem || typeof reqItem !== 'object') continue;
-        // A private scrape turns retention off and still asks to keep a large file, for its caller only.
-        wantsPrivateSet ||= !storeMissingArtifacts && artifactRetention === 'off' && reqItem.storeLarge === true;
-        // A body over the byte cap is stored as an artifact set instead of failing with too_large.
-        // So is the raw feed a site adapter turned into a document on the node.
-        if (env.ARTIFACTS && reqItem.storeLarge !== true && (storesLarge || reqItem.siteDoc)) {
-          reqItem.storeLarge = true;
-          bodyChanged = true;
-        }
-        mayStoreSets ||= reqItem.storeLarge === true;
-        if (typeof reqItem.id !== 'string' || !reqItem.id) continue;
-        const isBinaryKind = reqItem.kind === 'binary';
-        const hasRawBase64Format =
-          Array.isArray(reqItem.formats) &&
-          reqItem.formats.some((f) => f === 'rawBase64' || f === 'base64');
-        if (isBinaryKind || hasRawBase64Format) {
-          rawBase64RequestIds.add(reqItem.id);
-        }
-      }
-      if (bodyChanged) body = JSON.stringify(parsedCall);
-    }
-  } catch {
-    wantsIncludeBody = false;
-  }
-  return {
-    body,
-    wantsIncludeBody,
-    maxInlineBodyBytesOpt,
-    bodyRetentionOpt,
-    bodyCollectionId,
-    mayStoreSets,
-    wantsPrivateSet,
-    rawBase64RequestIds,
-  };
-}
-
-/** Where the fetched body may be kept, and for how long. */
+/** What happens to the bodies of a call, decided in Go (`nodecall.Storage`). */
 interface StoragePlan {
-  resolvedCollectionId: string | undefined;
-  effectiveRetentionPref: ArtifactRetention | 'off' | undefined;
-  resolvedRetention: ArtifactRetention | undefined;
-  artifactPolicy: ArtifactDispatchPolicy | undefined;
+  /** The call to send instead, if it changed. */
+  body?: string;
+  includeBody: boolean;
+  maxInlineBodyBytes?: number;
+  /** Requests whose body must stay base64. */
+  rawRequests: string[];
+  collectionKey?: string;
+  /** The retention that was asked for, and the one that applies. */
+  asked?: ArtifactRetention | 'off';
+  kept?: ArtifactRetention;
+  policy?: ArtifactDispatchPolicy;
 }
 
-function planStorage(env: Env, options: CallOptions, p: StorageRequest & { collectionId: string | undefined }): StoragePlan {
-  const { tenantUserId, isPrivateTenant, artifactRetention, collectionId } = p;
-  const { bodyCollectionId, bodyRetentionOpt, wantsIncludeBody, mayStoreSets, wantsPrivateSet } = options;
-  const resolvedCollectionId = collectionId ?? bodyCollectionId;
-  const effectiveRetentionPref = artifactRetention ?? bodyRetentionOpt ?? (resolvedCollectionId && env.ARTIFACTS && env.META ? 'stored' : undefined);
-  const resolvedRetention: ArtifactRetention | undefined =
-    effectiveRetentionPref === 'off'
-      ? undefined
-      : effectiveRetentionPref ?? (env.ARTIFACTS && wantsIncludeBody ? 'transient' : undefined);
-  const setPolicy = mayStoreSets ? { sets: { maxBytes: MAX_ARTIFACT_SET_BYTES } } : {};
-  const artifactPolicy: ArtifactDispatchPolicy | undefined =
-    env.ARTIFACTS && wantsPrivateSet && wantsIncludeBody
-      ? {
-          mode: 'sets',
-          retention: 'transient',
-          maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES,
-          ...setPolicy,
-          setUserId: tenantUserId,
-        }
-      : !env.ARTIFACTS || !resolvedRetention || !(wantsIncludeBody || effectiveRetentionPref === 'stored')
-      ? undefined
-      : !isPrivateTenant
-        ? { mode: 'r2', retention: resolvedRetention, maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES, ...setPolicy }
-        : mayStoreSets
-          ? {
-              mode: 'sets',
-              retention: resolvedRetention,
-              maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES,
-              ...setPolicy,
-              setUserId: tenantUserId,
-            }
-          : undefined;
-  return { resolvedCollectionId, effectiveRetentionPref, resolvedRetention, artifactPolicy };
-}
+type StorageDecision = { plan: StoragePlan; refusal: { status: number; code: string; message: string } | null };
 
 /** Sends the call to a node, then shapes, records and times the reply. */
-async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: DispatchSpans) {
+async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: DispatchSpans): Promise<HubFetchResult> {
   const { env, dispatchAcrossShards, trackedCtx } = d;
-  const { target, site, source, body, crawlId, artifactPolicy, bypassedHosts, resolvedCollectionId, effectiveRetentionPref } = call;
+  const { target, site, source, body, crawlId, policy, bypassedHosts, collectionKey, asked } = call;
   const { span, dispatchSpan, localTracer, startedAtMs } = spans;
   const trace = getActiveRequestTracer()?.getTraceHeaders() ?? localTracer.getTraceHeaders();
   const dispatchStartMs = Date.now();
@@ -320,7 +202,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
         b,
         t,
         s,
-        artifactPolicy,
+        policy,
         bypassedHosts.length > 0 ? bypassedHosts : undefined,
       ),
   });
@@ -337,10 +219,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   // Multi-tenant isolation: NEVER persist non-owner (`isPrivateTenant`) fetches into shared `META` (`pages`/`fetches`/`artifacts`/`documents`)!
   const runPostFetchPersistence = () => persistFetch(d, call, { status: res.status, via, rawCompletedBody, bodyText });
 
-  if (
-    trackedCtx?.waitUntil &&
-    ((env.INGEST && !crawlId && !resolvedCollectionId) || effectiveRetentionPref === 'off')
-  ) {
+  if (trackedCtx?.waitUntil && ((env.INGEST && !crawlId && !collectionKey) || asked === 'off')) {
     trackedCtx.waitUntil(runPostFetchPersistence());
   } else {
     await runPostFetchPersistence();

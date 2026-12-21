@@ -3410,7 +3410,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     await memAct.recordEvents?.(bulkEvents);
     await memAct.recordEvent({ ts: 2_000, level: 'error', category: 'oauth', event: 'sec_err', summary: 'err' });
     assert.ok((await memAct.listEvents(50)).length > 0);
-    assert.ok((await memAct.listPortalEvents?.(10, 10))!.length > 0);
+    assert.ok((await memAct.listPortalEvents(10, 10))!.length > 0);
     await memAct.recordMcpTurn?.({
       principal: 'p1',
       authType: 'oauth',
@@ -3468,7 +3468,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
       event: { ts: 201, level: 'info', category: 'mcp', event: 'm1', summary: 'map' },
     });
     assert.ok((await sqlAct.listEvents(10)).length >= 3);
-    assert.ok((await sqlAct.listPortalEvents?.(5, 5))!.length >= 3);
+    assert.ok((await sqlAct.listPortalEvents(5, 5))!.length >= 3);
     assert.equal((await sqlAct.listMcpClients())[0]?.calls, 2);
     await sqlAct.clearEvents();
     // 2. storage.ts & ingest.ts (including DigestStream fallback path!)
@@ -4250,7 +4250,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       await memAct.recordEvent({ ts: 1000 + i, level: 'info', category: 'crawl', event: 'inf', summary: `i${i}` });
     }
     assert.ok((await memAct.listEvents(300)).length <= 350);
-    assert.equal((await memAct.listPortalEvents?.(2, 2))?.length, 4);
+    assert.equal((await memAct.listPortalEvents(2, 2))?.length, 4);
     await memAct.recordMcpTurn?.({ principal: 'p-empty-ua', authType: 'oauth', userAgent: '', method: 'ping' });
     assert.equal((await memAct.listMcpClients())[0]?.userAgent, 'unknown');
 

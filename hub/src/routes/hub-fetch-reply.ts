@@ -16,28 +16,27 @@ export async function shapeReplyBody(
   rawCompletedBody: string,
 ): Promise<{ bodyText: string; hydrateR2Ms: number }> {
   const {
-    storeMissingArtifacts, isPrivateTenant, artifactPolicy, resolvedRetention, wantsIncludeBody, hydrateInline,
-    maxInlineBodyBytesOpt, rawBase64RequestIds, tenantUserId,
+    storeMissingArtifacts, isPrivateTenant, policy, kept, includeBody, hydrateInline, maxInlineBodyBytes, rawRequests, tenantUserId,
   } = call;
   // A node without artifact upload stores no artifact itself; keep each body pageable for the
   // caller only. Ingest still sees the untouched reply so no etag-less cache record shadows a real one.
   const callerReplyBody =
-    storeMissingArtifacts && status === 200 && !isPrivateTenant && env.ARTIFACTS && artifactPolicy
-      ? await storeReplyBodies(rawCompletedBody, env.ARTIFACTS, { retention: artifactPolicy.retention })
+    storeMissingArtifacts && status === 200 && !isPrivateTenant && env.ARTIFACTS && policy
+      ? await storeReplyBodies(rawCompletedBody, env.ARTIFACTS, { retention: policy.retention })
       : rawCompletedBody;
   let bodyText = callerReplyBody;
   let hydrateR2Ms = 0;
-  if (status === 200 && isPrivateTenant && env.ARTIFACTS && resolvedRetention) {
+  if (status === 200 && isPrivateTenant && env.ARTIFACTS && kept) {
     const tenant = { userId: tenantUserId, keepBodies: hydrateInline };
-    bodyText = await storeReplyBodies(rawCompletedBody, env.ARTIFACTS, { retention: resolvedRetention, tenant });
-  } else if (status === 200 && env.ARTIFACTS && wantsIncludeBody && hydrateInline) {
+    bodyText = await storeReplyBodies(rawCompletedBody, env.ARTIFACTS, { retention: kept, tenant });
+  } else if (status === 200 && env.ARTIFACTS && includeBody && hydrateInline) {
     const hydStart = Date.now();
     bodyText = await hydrateReplyBodiesFromR2(
       callerReplyBody,
       env.ARTIFACTS,
       undefined,
-      maxInlineBodyBytesOpt,
-      rawBase64RequestIds.size > 0 ? rawBase64RequestIds : undefined,
+      maxInlineBodyBytes,
+      rawRequests.length > 0 ? new Set(rawRequests) : undefined,
     );
     hydrateR2Ms = Date.now() - hydStart;
   }
@@ -76,9 +75,9 @@ export async function persistFetch(
   reply: { status: number; via: string; rawCompletedBody: string; bodyText: string },
 ): Promise<void> {
   const { env, hub } = d;
-  const { isPrivateTenant, effectiveRetentionPref, resolvedCollectionId, crawlId, pendingEvents, source, target } = call;
+  const { isPrivateTenant, asked, collectionKey, crawlId, pendingEvents, source, target } = call;
   const { status, via, rawCompletedBody, bodyText } = reply;
-  if (!isPrivateTenant && status === 200 && effectiveRetentionPref !== 'off' && env.ARTIFACTS && env.META) {
+  if (!isPrivateTenant && status === 200 && asked !== 'off' && env.ARTIFACTS && env.META) {
     const ingestJobId = `job_${crypto.randomUUID().replace(/-/g, '')}`;
     const siteMatch = /^agent:([a-z0-9_-]+)/i.exec(via);
     try {
@@ -87,7 +86,7 @@ export async function persistFetch(
         jobId: ingestJobId,
         via,
         ...(siteMatch?.[1] ? { siteId: siteMatch[1] } : {}),
-        ...(resolvedCollectionId ? { collectionId: resolvedCollectionId } : {}),
+        ...(collectionKey ? { collectionId: collectionKey } : {}),
         ...(crawlId ? { crawlId } : {}),
         rawReplyText: rawCompletedBody,
       });
@@ -96,7 +95,7 @@ export async function persistFetch(
           manifestKey: written.manifestKey,
           jobId: ingestJobId,
           ...(siteMatch?.[1] ? { siteId: siteMatch[1] } : {}),
-          ...(resolvedCollectionId ? { collectionId: resolvedCollectionId } : {}),
+          ...(collectionKey ? { collectionId: collectionKey } : {}),
           via,
         };
         if (env.INGEST && !crawlId) {

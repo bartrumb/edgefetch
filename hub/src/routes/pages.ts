@@ -1,6 +1,6 @@
 /** The routes that a node answers: scrape, extract, interact, map and jobs. */
 import { isPrivateRequestPayload } from '../caller-input';
-import { countExtractPayloadUrls, EXTRACT_REFUSAL, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, tryAcquireUserExtractSlots } from '../caller-limits';
+import { EXTRACT_REFUSAL, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces } from '../caller-limits';
 import { tryScrapeViaConnectedMcp } from '../mcp-federation';
 import { parseAllowedMcpTools } from '../mcp-vault';
 import { callerRoute, refusal } from './caller-route';
@@ -48,9 +48,7 @@ export const handleScrape = callerRoute(
 export const handleExtract = callerRoute(
   { path: '/v1/extract', methods: { POST: 'fetch' }, span: 'edgefetch.extract' },
   async ({ payload, userId, principal }, { askNode }) => {
-    const { urls } = payload;
-    const isValid = Array.isArray(urls) && urls.length > 0 && urls.length <= 20;
-    const release = isValid ? tryAcquireUserExtractSlots(userId, countExtractPayloadUrls(payload)) : () => undefined;
+    const release = takeExtractPlaces(userId, payload);
     if (!release) return refusal(429, 'user_quota_exceeded', EXTRACT_REFUSAL);
     try {
       return await askNode({ path: '/v1/extract', payload, userId, source: `extract:${principal}` });

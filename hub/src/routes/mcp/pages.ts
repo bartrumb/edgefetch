@@ -1,96 +1,36 @@
 /** MCP tools that fetch and read pages. */
-import {
-  countExtractPayloadUrls,
-  MAX_CONCURRENT_EXTRACT_URLS_PER_USER,
-  MAX_CONCURRENT_EXTRACTS_PER_USER,
-  MAX_CONCURRENT_MAPS_PER_USER,
-  tryAcquireUserExtractSlots,
-  tryAcquireUserMapSlot,
-} from '../../caller-limits';
+import { EXTRACT_REFUSAL, inPlaces, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from '../../caller-limits';
 import type { McpServerDeps } from '../../mcp-call';
 import { tryScrapeViaConnectedMcp } from '../../mcp-federation';
 import { resolveCallerUserId } from '../../mcp-vault';
+import type { NodeCall } from '../../node-processing';
 import { getActiveCallerAuthContext } from '../../oauth';
 import type { RouteContext } from '../context';
-import {
-  inFlightInteractsByUser,
-  inFlightScrapesByUser,
-  MAX_CONCURRENT_INTERACTS_PER_USER,
-  MAX_CONCURRENT_SCRAPES_PER_USER,
-  tryAcquireUserConcurrencySlot,
-} from '../quotas';
+
+const callerOf = (principal?: string, userId?: string): string =>
+  userId ?? getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
 
 export function fetchTool(c: RouteContext): NonNullable<McpServerDeps['executeFetch']> {
-  const { executeHubFetch } = c;
-
   return async ({ target, site, body, principal, hydrateInline }) => {
-    const effectiveUserId = getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
-    const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
-      inFlightScrapesByUser,
-      effectiveUserId,
-      MAX_CONCURRENT_SCRAPES_PER_USER,
-    );
-    if (!releaseScrapeSlot) {
-      return {
-        status: 429,
-        via: 'hub',
-        bodyText: JSON.stringify({
-          ok: false,
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,
-        }),
-        retryAfter: '2',
-      };
-    }
-    try {
-      return await executeHubFetch(
-        target,
-        body,
-        site,
-        `mcp:${principal ?? 'client'}`,
-        undefined,
-        hydrateInline ?? true,
-        undefined,
-        undefined,
-        true,
-      );
-    } finally {
-      releaseScrapeSlot();
-    }
+    const release = takePlaces(SCRAPE_LIMIT, callerOf(principal));
+    const fetched = () =>
+      c.executeHubFetch(target, body, site, `mcp:${principal ?? 'client'}`, undefined, hydrateInline ?? true, undefined, undefined, true);
+    const out = await inPlaces(release, SCRAPE_LIMIT.message, fetched);
+    return 'bodyText' in out ? out : { status: out.status, via: 'hub', bodyText: JSON.stringify(out.body), retryAfter: '2' };
   };
 }
 
 export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeScrape']> {
-  const { vaultStore, federationPolicyOpts, env, safePublicFetch, url, askNode } = c;
+  const { vaultStore, federationPolicyOpts, env, safePublicFetch, url } = c;
 
   return async ({ args, principal, userId }) => {
-    const activeAuth = getActiveCallerAuthContext();
-    const effectiveUserId = userId ?? activeAuth?.userId ?? resolveCallerUserId({ principal });
+    const effectiveUserId = callerOf(principal, userId);
     const { interact: _smuggledInteract, sessionId: _smuggledSessionId, ...cleanArgs } = args as Record<string, unknown>;
-    const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
-      inFlightScrapesByUser,
-      effectiveUserId,
-      MAX_CONCURRENT_SCRAPES_PER_USER,
-    );
-    if (!releaseScrapeSlot) {
-      return {
-        status: 429,
-        body: {
-          ok: false,
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,
-        },
-      };
-    }
-    try {
+    return inPlaces(takePlaces(SCRAPE_LIMIT, effectiveUserId), SCRAPE_LIMIT.message, async () => {
       if (cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
         cleanArgs.visibility = 'private';
       }
-      if (
-        typeof cleanArgs.url === 'string' &&
-        cleanArgs.url.trim() &&
-        cleanArgs.useConnectedMcp !== false
-      ) {
+      if (typeof cleanArgs.url === 'string' && cleanArgs.url.trim() && cleanArgs.useConnectedMcp !== false) {
         const mcpOut = await tryScrapeViaConnectedMcp({
           userId: effectiveUserId,
           targetUrl: cleanArgs.url.trim(),
@@ -106,94 +46,36 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
         });
         if (mcpOut) return { status: mcpOut.status, body: mcpOut.body };
       }
-      const out = await askNode({ path: '/v1/scrape', payload: cleanArgs, userId: effectiveUserId, source: `mcp-scrape:${principal ?? 'client'}` });
-      return { status: out.status, body: { via: out.via, ...out.body } };
-    } finally {
-      releaseScrapeSlot();
-    }
+      return asked(c, 'scrape', cleanArgs, effectiveUserId, principal);
+    });
   };
 }
 
-export function extractTool(c: RouteContext): NonNullable<McpServerDeps['executeExtract']> {
-  const { askNode } = c;
+/** Has a node do the work of `/v1/<name>` for a tool of the same name. */
+async function asked(c: RouteContext, name: string, payload: object, userId: string, principal = 'client', more: Partial<NodeCall> = {}) {
+  const out = await c.askNode({ path: `/v1/${name}`, payload, userId, source: `mcp-${name}:${principal}`, ...more } as NodeCall);
+  return { status: out.status, body: { via: out.via, ...out.body } };
+}
 
+export function extractTool(c: RouteContext): NonNullable<McpServerDeps['executeExtract']> {
   return async ({ args, principal, userId }) => {
-    const effectiveUserId = userId ?? getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
-    const argsObj = args as Record<string, unknown>;
-    const hasInvalidUrls =
-      !Array.isArray(argsObj.urls) || argsObj.urls.length === 0 || argsObj.urls.length > 20;
-    const releaseExtractSlots = hasInvalidUrls
-      ? () => undefined
-      : tryAcquireUserExtractSlots(effectiveUserId, countExtractPayloadUrls(argsObj));
-    if (!releaseExtractSlots) {
-      return {
-        status: 429,
-        body: {
-          ok: false,
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent extract limit (${MAX_CONCURRENT_EXTRACTS_PER_USER} requests / ${MAX_CONCURRENT_EXTRACT_URLS_PER_USER} URLs) exceeded.`,
-        },
-      };
-    }
-    try {
-      const out = await askNode({ path: '/v1/extract', payload: args, userId: effectiveUserId, source: `mcp-extract:${principal ?? 'client'}` });
-      return { status: out.status, body: { via: out.via, ...out.body } };
-    } finally {
-      releaseExtractSlots();
-    }
+    const caller = callerOf(principal, userId);
+    const run = () => asked(c, 'extract', args, caller, principal);
+    return inPlaces(takeExtractPlaces(caller, args as { urls?: unknown }), EXTRACT_REFUSAL, run);
   };
 }
 
 export function interactTool(c: RouteContext): NonNullable<McpServerDeps['executeInteract']> {
-  const { askNode } = c;
-
-  return async ({ args, principal, userId }) => {
-    const effectiveUserId = userId ?? getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
-    const releaseInteractSlot = tryAcquireUserConcurrencySlot(
-      inFlightInteractsByUser,
-      effectiveUserId,
-      MAX_CONCURRENT_INTERACTS_PER_USER,
-    );
-    if (!releaseInteractSlot) {
-      return {
-        status: 429,
-        body: {
-          ok: false,
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent interact limit (${MAX_CONCURRENT_INTERACTS_PER_USER}) exceeded.`,
-        },
-      };
-    }
-    try {
-      const out = await askNode({ path: '/v1/interact', payload: args, userId: effectiveUserId, source: `mcp-interact:${principal ?? 'client'}`, principal: principal ?? 'client' });
-      return { status: out.status, body: { via: out.via, ...out.body } };
-    } finally {
-      releaseInteractSlot();
-    }
+  return async ({ args, principal = 'client', userId }) => {
+    const caller = callerOf(principal, userId);
+    const run = () => asked(c, 'interact', args, caller, principal, { principal });
+    return inPlaces(takePlaces(INTERACT_LIMIT, caller), INTERACT_LIMIT.message, run);
   };
 }
 
 export function mapTool(c: RouteContext): NonNullable<McpServerDeps['executeMap']> {
-  const { askNode } = c;
-
   return async ({ args, principal, userId }) => {
-    const effectiveUserId = userId ?? getActiveCallerAuthContext()?.userId ?? resolveCallerUserId({ principal });
-    const releaseMapSlot = tryAcquireUserMapSlot(effectiveUserId);
-    if (!releaseMapSlot) {
-      return {
-        status: 429,
-        body: {
-          ok: false,
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent map limit (${MAX_CONCURRENT_MAPS_PER_USER}) exceeded.`,
-        },
-      };
-    }
-    try {
-      const out = await askNode({ path: '/v1/map', payload: args, userId: effectiveUserId, source: `mcp-map:${principal ?? 'client'}` });
-      return { status: out.status, body: { via: out.via, ...out.body } };
-    } finally {
-      releaseMapSlot();
-    }
+    const caller = callerOf(principal, userId);
+    return inPlaces(takePlaces(MAP_LIMIT, caller), MAP_LIMIT.message, () => asked(c, 'map', args, caller, principal));
   };
 }

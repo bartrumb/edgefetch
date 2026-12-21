@@ -67,7 +67,7 @@ export interface ActivityStore {
   recordEvent(input: HubEventInput): Promise<void> | void;
   recordEvents(inputs: HubEventInput[]): Promise<void> | void;
   listEvents(limit?: number): Promise<HubEventRecord[]> | HubEventRecord[];
-  listPortalEvents?(maxWarnError?: number, maxInfo?: number): Promise<HubEventRecord[]> | HubEventRecord[];
+  listPortalEvents(maxWarnError?: number, maxInfo?: number): Promise<HubEventRecord[]> | HubEventRecord[];
   clearEvents(): Promise<void> | void;
   recordMcpCall(params: {
     principal: string;

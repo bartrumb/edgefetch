@@ -1,4 +1,5 @@
 /** MCP tools that look something up: search, jobs, company, salaries and catalog. */
+import { inPlaces, SCRAPE_LIMIT, takePlaces } from '../../caller-limits';
 import { executeCatalogCall } from '../../catalog';
 import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
@@ -6,7 +7,6 @@ import { getActiveCallerAuthContext } from '../../oauth';
 import type { OptionalStorageBindings } from '../../storage';
 import { executeSearchCall, type SearchRequestPayload } from '../../web-search';
 import type { RouteContext } from '../context';
-import { inFlightScrapesByUser, MAX_CONCURRENT_SCRAPES_PER_USER, tryAcquireUserConcurrencySlot } from '../quotas';
 import { makeVerticalExecutors } from '../vertical-executors';
 
 export function searchTool(c: RouteContext): NonNullable<McpServerDeps['executeSearch']> {
@@ -33,26 +33,9 @@ export function jobsTool(c: RouteContext): NonNullable<McpServerDeps['executeJob
   return async ({ args, principal, userId }) => {
     const activeAuth = getActiveCallerAuthContext();
     const effectiveUserId = userId ?? activeAuth?.userId ?? resolveCallerUserId({ principal });
-    const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
-      inFlightScrapesByUser,
-      effectiveUserId,
-      MAX_CONCURRENT_SCRAPES_PER_USER,
+    return inPlaces(takePlaces(SCRAPE_LIMIT, effectiveUserId), SCRAPE_LIMIT.message, () =>
+      askNode({ path: '/v1/jobs', payload: args, userId: effectiveUserId, source: `mcp-jobs:${principal ?? 'client'}` }),
     );
-    if (!releaseScrapeSlot) {
-      return {
-        status: 429,
-        body: {
-          ok: false,
-          error: 'user_quota_exceeded',
-          message: `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,
-        },
-      };
-    }
-    try {
-      return await askNode({ path: '/v1/jobs', payload: args, userId: effectiveUserId, source: `mcp-jobs:${principal ?? 'client'}` });
-    } finally {
-      releaseScrapeSlot();
-    }
   };
 }
 

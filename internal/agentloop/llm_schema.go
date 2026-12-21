@@ -14,46 +14,55 @@ var (
 )
 
 func replaceBoundedSummaryLinksLinear(s string) string {
-	if !strings.Contains(s, "](") {
+	lastParen := strings.LastIndexByte(s, ')')
+	if lastParen < 0 || !strings.Contains(s[:lastParen], "](") {
 		return s
 	}
 	var sb strings.Builder
 	emitFrom := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] != '[' {
-			continue
+	termIdx := -1
+	for i := 0; i < lastParen; {
+		openRel := strings.IndexByte(s[i:lastParen], '[')
+		if openRel < 0 {
+			break
 		}
-		closeBr := -1
+		i += openRel
 		maxLabelEnd := min(len(s), i+1+1000)
-		for j := i + 1; j < maxLabelEnd; j++ {
-			if s[j] == '[' || s[j] == '\n' {
-				break
-			}
-			if s[j] == ']' {
-				closeBr = j
-				break
-			}
-		}
-		if closeBr <= i+1 || closeBr+1 >= len(s) || s[closeBr+1] != '(' {
+		labelRel := strings.IndexAny(s[i+1:maxLabelEnd], "[\n]")
+		if labelRel < 0 {
+			i = maxLabelEnd
 			continue
 		}
-		closeParen := -1
-		maxTargetEnd := min(len(s), closeBr+2+2048)
-		for k := closeBr + 2; k < maxTargetEnd; k++ {
-			if s[k] == '\n' {
-				break
-			}
-			if s[k] == ')' {
-				closeParen = k
-				break
-			}
+		pos := i + 1 + labelRel
+		if s[pos] == '[' {
+			i = pos
+			continue
 		}
-		if closeParen > closeBr+2 {
+		if s[pos] == '\n' {
+			i = pos + 1
+			continue
+		}
+		closeBr := pos
+		if closeBr <= i+1 || closeBr+1 >= len(s) || s[closeBr+1] != '(' {
+			i = closeBr + 1
+			continue
+		}
+		if termIdx < closeBr+2 {
+			rel := strings.IndexAny(s[closeBr+2:], ")\n")
+			if rel < 0 {
+				break
+			}
+			termIdx = closeBr + 2 + rel
+		}
+		maxTargetEnd := min(len(s), closeBr+2+2048)
+		if termIdx < maxTargetEnd && s[termIdx] == ')' && termIdx > closeBr+2 {
 			sb.WriteString(s[emitFrom:i])
 			sb.WriteString(s[i+1 : closeBr])
-			emitFrom = closeParen + 1
-			i = closeParen
+			emitFrom = termIdx + 1
+			i = termIdx + 1
+			continue
 		}
+		i = closeBr + 2
 	}
 	if emitFrom == 0 {
 		return s

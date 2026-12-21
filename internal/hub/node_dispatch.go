@@ -178,16 +178,6 @@ func (d *nodeDispatch) pick() (*agentSession, *agent.JobShape) {
 	return sess, slot
 }
 
-// host is the primary host for error messages.
-func (d *nodeDispatch) host() string {
-	for _, i := range d.pending {
-		if host := d.requests[i].Host; host != "" {
-			return host
-		}
-	}
-	return ""
-}
-
 // hosts are all distinct non-empty hosts among pending requests.
 func (d *nodeDispatch) hosts() []string {
 	var out []string

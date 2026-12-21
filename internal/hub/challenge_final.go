@@ -18,7 +18,7 @@ func markChallengeResults(rep *crawl.FetchReply) {
 	for i := range rep.Results {
 		res := &rep.Results[i]
 		switch res.Outcome {
-		case classify.OutcomeOK, classify.OutcomeStop, classify.OutcomeRateLimited, classify.OutcomeError, classify.OutcomeSkip:
+		case "", classify.OutcomeOK, classify.OutcomeStop, classify.OutcomeRateLimited, classify.OutcomeError, classify.OutcomeSkip:
 		default:
 			continue
 		}

@@ -77,7 +77,7 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 	plan := mcpserver.Open(mcpserver.Request{
 		Headers: mcpserver.Headers{
 			Version: headerOrNil(r, "Mcp-Protocol-Version"), Method: headerOrNil(r, "Mcp-Method"),
-			Name: headerOrNil(r, "Mcp-Name"), HasCookie: r.Header.Get("Cookie") != "",
+			Name: headerOrNil(r, "Mcp-Name"), HasCookie: r.Header.Get("Cookie") != "" || r.Header.Get("Cookie2") != "",
 		},
 		Caller: mcpCaller(p, r.UserAgent()),
 		Hub:    mcpserver.Hub{Name: "edgefetch-go-hub", Version: agent.Version, Origin: origin, Tools: mcpserver.ToolNames()},

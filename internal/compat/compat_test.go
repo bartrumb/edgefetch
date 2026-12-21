@@ -3,6 +3,7 @@ package compat
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -68,6 +69,8 @@ func TestOpenChecksTheCaller(t *testing.T) {
 		{"a key in the body does not open Firecrawl's routes", "/v2/scrape", `{"api_key":"k"}`, nil, "", false, 401, ""},
 		{"no scope", "/v2/scrape", `{}`, none, "", false, 403, ""},
 		{"search needs only to read", "/v2/search", `{"query":"q"}`, read, "", false, 0, ""},
+		{"fetch scope also opens Firecrawl search", "/v2/search", `{"query":"q"}`, []string{"crawl:fetch"}, "", false, 0, ""},
+		{"fetch scope also opens Tavily search", "/compat/tavily/search", `{"query":"q"}`, []string{"crawl:fetch"}, "", false, 0, ""},
 		{"other routes need to fetch", "/v2/map", `{}`, read, "", false, 403, ""},
 		{"Tavily without a key", "/compat/tavily/search", `{}`, nil, "", false, 401, ""},
 		{"Tavily with a key in the body", "/compat/tavily/search", `{"api_key":" k1 "}`, nil, "", false, 0, "k1"},
@@ -86,6 +89,15 @@ func TestOpenChecksTheCaller(t *testing.T) {
 		}
 		if status != tc.status || plan.Key != tc.key {
 			t.Errorf("%s: status %d, key %q", tc.name, status, plan.Key)
+		}
+		if status == 403 {
+			wantScope := "crawl:fetch"
+			if strings.HasSuffix(tc.path, "/search") {
+				wantScope = "crawl:read"
+			}
+			if plan.Refusal.Scope != wantScope {
+				t.Errorf("%s: refusal scope %q, want %q", tc.name, plan.Refusal.Scope, wantScope)
+			}
 		}
 		if plan.Key != "" && (plan.WrongKey == nil || plan.WrongKey.Status != 401) {
 			t.Errorf("%s: a wrong key must be refused: %+v", tc.name, plan.WrongKey)

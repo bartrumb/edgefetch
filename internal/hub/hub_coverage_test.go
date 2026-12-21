@@ -179,8 +179,15 @@ func TestHubBotTransparencyAndLaunchpad(t *testing.T) {
 	reqBot.Header.Set("X-Forwarded-Proto", "https")
 	recBot := httptest.NewRecorder()
 	s.ServeHTTP(recBot, reqBot)
-	if recBot.Code != http.StatusOK || !strings.Contains(recBot.Body.String(), `"https://bot.example/.well-known/http-message-signatures-directory"`) || !strings.Contains(recBot.Body.String(), `"CustomBot/1.0"`) {
-		t.Fatalf("unexpected edgefetch-bot.json response (%d): %s", recBot.Code, recBot.Body.String())
+	if recBot.Code != http.StatusOK || recBot.Header().Get("Cache-Control") != "public, max-age=3600" || !strings.Contains(recBot.Body.String(), `"https://bot.example/.well-known/http-message-signatures-directory"`) || !strings.Contains(recBot.Body.String(), `"CustomBot/1.0"`) {
+		t.Fatalf("unexpected edgefetch-bot.json response (%d, cc=%q): %s", recBot.Code, recBot.Header().Get("Cache-Control"), recBot.Body.String())
+	}
+
+	reqHeadBot := httptest.NewRequest(http.MethodHead, "https://bot.example/.well-known/edgefetch-bot.json", nil)
+	recHeadBot := httptest.NewRecorder()
+	s.ServeHTTP(recHeadBot, reqHeadBot)
+	if recHeadBot.Code != http.StatusOK || recHeadBot.Header().Get("Cache-Control") != "public, max-age=3600" || recHeadBot.Body.Len() != 0 {
+		t.Fatalf("unexpected HEAD edgefetch-bot.json response (%d, cc=%q, len=%d)", recHeadBot.Code, recHeadBot.Header().Get("Cache-Control"), recHeadBot.Body.Len())
 	}
 
 	// Tokenless Desktop Launchpad via ServeHTTP (writes without explicit WriteHeader) + /healthz + /v1/capabilities + /v1/extractors

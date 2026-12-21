@@ -3,7 +3,7 @@
  * the hub's own key) and the bot document at `/.well-known/edgefetch-bot.json`. Nodes sign their own requests; see
  * `internal/botauth`. Go writes both documents; this file holds the key, hashes and signs.
  */
-import { base64ToBytes, bytesToBase64, sha256Base64Url } from './bytes.ts'; // test/ loads this file without a bundler
+import { base64ToBytes, bytesToBase64, sha256Base64Url } from './bytes.ts';
 import { callCoreWasm } from './wasm-bridge.ts';
 
 export interface BotAuthEnv {
@@ -24,7 +24,7 @@ const ED25519_PKCS8_PREFIX = new Uint8Array([
 function botSigningSeed(encoded: string | undefined): Uint8Array | null {
   if (!encoded?.trim()) return null;
   try {
-    const raw = base64ToBytes(encoded);
+    const raw = base64ToBytes(encoded.trim());
     return raw.byteLength === 32 || raw.byteLength === 64 ? raw.slice(0, 32) : null;
   } catch {
     return null;
@@ -111,9 +111,13 @@ export async function handleBotTransparencyRoutes(
       selfSigned: signer !== null,
       exemptsHosts: (await robotsBypassHosts()).length > 0,
     }).document;
-    return Response.json(doc, {
+    const body = JSON.stringify(doc);
+    return new Response(request.method === 'HEAD' ? null : body, {
       status: 200,
-      headers: { 'cache-control': 'public, max-age=3600' },
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'public, max-age=3600',
+      },
     });
   }
 

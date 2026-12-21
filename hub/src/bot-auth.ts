@@ -3,7 +3,7 @@
  * the hub's own key) and the bot document at `/.well-known/edgefetch-bot.json`. Nodes sign their own requests; see
  * `internal/botauth`. The keys stay in WebCrypto.
  */
-import { base64ToBytes, bytesToBase64, bytesToBase64Url } from './bytes.ts'; // test/ loads this file without a bundler
+import { base64ToBytes, bytesToBase64, bytesToBase64Url } from './bytes.ts';
 import { callCoreWasm } from './wasm-bridge.ts';
 
 const DEFAULT_BOT_KEY_NBF = 1_767_225_600; // 2026-01-01T00:00:00Z deterministic cache-friendly default
@@ -85,7 +85,7 @@ async function importEd25519Seed(
 function botSigningSeed(encoded: string | undefined): Uint8Array | null {
   if (!encoded?.trim()) return null;
   try {
-    const raw = base64ToBytes(encoded);
+    const raw = base64ToBytes(encoded.trim());
     return raw.byteLength === 32 || raw.byteLength === 64 ? raw.slice(0, 32) : null;
   } catch {
     return null;
@@ -201,9 +201,13 @@ export async function handleBotTransparencyRoutes(
       selfSigned: botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY) !== null,
       exemptsHosts: (await robotsBypassHosts()).length > 0,
     }).document;
-    return Response.json(doc, {
+    const body = JSON.stringify(doc);
+    return new Response(request.method === 'HEAD' ? null : body, {
       status: 200,
-      headers: { 'cache-control': 'public, max-age=3600' },
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'public, max-age=3600',
+      },
     });
   }
 

@@ -767,3 +767,30 @@ func TestCompatSearchEmptyResultsArray(t *testing.T) {
 		t.Fatalf("/v2/search data.web = %#v (%T), want empty []any", fcData["web"], fcData["web"])
 	}
 }
+
+func TestCompatSearchScopeAndWWWAuthenticate(t *testing.T) {
+	rte := newRouteTestEnv(t, nil)
+	rte.handler.deps.ExecuteWebSearch = func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		return &WebSearchResponse{Provider: "fts5", Query: req.Query, Results: nil}, nil
+	}
+
+	mcpOnly := &AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u1", Scopes: []string{"mcp:call"}}
+	recSearchDenied, _ := doJSONReq(t, rte.handler, "POST", "/v2/search", map[string]any{"query": "q"}, nil, mcpOnly)
+	wantReadChallenge := `Bearer error="insufficient_scope", scope="crawl:read"`
+	if recSearchDenied.Code != http.StatusForbidden || recSearchDenied.Header().Get("WWW-Authenticate") != wantReadChallenge {
+		t.Fatalf("POST /v2/search with mcp:call: code=%d hdr=%q, want 403 %q", recSearchDenied.Code, recSearchDenied.Header().Get("WWW-Authenticate"), wantReadChallenge)
+	}
+
+	readOnly := &AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u1", Scopes: []string{"crawl:read"}}
+	recScrapeDenied, _ := doJSONReq(t, rte.handler, "POST", "/v2/scrape", map[string]any{"url": "https://example.com"}, nil, readOnly)
+	wantFetchChallenge := `Bearer error="insufficient_scope", scope="crawl:fetch"`
+	if recScrapeDenied.Code != http.StatusForbidden || recScrapeDenied.Header().Get("WWW-Authenticate") != wantFetchChallenge {
+		t.Fatalf("POST /v2/scrape with crawl:read: code=%d hdr=%q, want 403 %q", recScrapeDenied.Code, recScrapeDenied.Header().Get("WWW-Authenticate"), wantFetchChallenge)
+	}
+
+	fetchOnly := &AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u1", Scopes: []string{"crawl:fetch"}}
+	recSearchOK, _ := doJSONReq(t, rte.handler, "POST", "/v2/search", map[string]any{"query": "q"}, nil, fetchOnly)
+	if recSearchOK.Code != http.StatusOK {
+		t.Fatalf("POST /v2/search with crawl:fetch-only: code=%d, want 200", recSearchOK.Code)
+	}
+}

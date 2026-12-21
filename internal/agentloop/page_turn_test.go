@@ -71,7 +71,7 @@ func TestBuildDeterministicSummaryCases(t *testing.T) {
 	for _, hostile := range []string{strings.Repeat("[", 100_000), strings.Repeat("[a](", 80_000)} {
 		started := time.Now()
 		BuildDeterministicSummary(hostile, "Hostile")
-		if took := time.Since(started); took > 2*time.Second {
+		if took := time.Since(started); took > 100*time.Millisecond {
 			t.Errorf("%q...: %v, so the time is not linear", hostile[:4], took)
 		}
 	}

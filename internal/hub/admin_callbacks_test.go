@@ -48,6 +48,9 @@ func TestConnectorTestFromTheForm(t *testing.T) {
 		b, _ := json.Marshal(out)
 		t.Errorf("%d %s (authorization %q)", status, b, auth)
 	}
+	if s.routes.deps.SaveConnectedMcpTools == nil {
+		t.Error("testConnector mutated s.routes.deps.SaveConnectedMcpTools")
+	}
 	if out, status := s.testConnector(context.Background(), member, "mcp_1", nil); status != http.StatusNotFound || out["ok"] != false {
 		t.Errorf("a connector the caller does not have: %d %v", status, out)
 	}

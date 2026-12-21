@@ -120,7 +120,8 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_json"})
 		return
 	}
-	body, via, status := h.ExecuteScrape(r.Context(), req, r.Header, p.EffectiveOwnerID())
+	ans := h.executeScrapeAnswer(r.Context(), req, r.Header, p.EffectiveOwnerID())
+	body, via, status := ans.body, ans.via, ans.status
 	if via != "" {
 		w.Header().Set("X-Crawler-Via", via)
 	}
@@ -132,15 +133,20 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	passOnRetryAfter(w, status, body)
+	passOnRetryAfter(w, status, body, ans.retryAfterSec)
 	writeJSON(w, status, body)
 }
 
 // passOnRetryAfter tells the caller how long a site that answered 429 asked to wait.
-func passOnRetryAfter(w http.ResponseWriter, status int, body map[string]any) {
+func passOnRetryAfter(w http.ResponseWriter, status int, body map[string]any, retryAfterSec int) {
+	if status != http.StatusTooManyRequests {
+		return
+	}
 	blocked, _ := body["blocked"].(map[string]any)
-	if ms, ok := blocked["retryAfterMs"].(int64); ok && status == http.StatusTooManyRequests {
+	if ms, ok := blocked["retryAfterMs"].(int64); ok && ms > 0 {
 		w.Header().Set("Retry-After", strconv.FormatInt((ms+999)/1000, 10))
+	} else if retryAfterSec > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(retryAfterSec))
 	}
 }
 
@@ -167,6 +173,7 @@ type scrapeAnswer struct {
 	body                        map[string]any
 	via                         string
 	status                      int
+	retryAfterSec               int
 	problem, outcome, adapterID string
 }
 
@@ -200,6 +207,11 @@ func (r scrapeRun) kind() classify.Kind {
 
 // ExecuteScrape performs a single-URL scrape with cache, twin pre-fetch, raw HTML extraction, Content-Signal/x402 gates, SPA fallback, and artifact slicing.
 func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, int) {
+	ans := h.executeScrapeAnswer(ctx, req, hdr, ownerID)
+	return ans.body, ans.via, ans.status
+}
+
+func (h *RouteHandler) executeScrapeAnswer(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) *scrapeAnswer {
 	u := strings.TrimSpace(req.URL)
 	// Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
 	if raw, ok := extract.WaybackRawSnapshotURL(u); ok {
@@ -227,7 +239,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		span.End(ans.status >= 200 && ans.status < 400, ans.problem)
 	}()
 	ans = h.scrape(ctx, u, req, hdr, ownerID, span)
-	return ans.body, ans.via, ans.status
+	return ans
 }
 
 func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string, span *otel.ActiveSpan) *scrapeAnswer {
@@ -435,8 +447,11 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	reply, via, dStatus, err := h.fetchPage(ctx, r, call)
 	if err != nil {
 		return &scrapeAnswer{
-			body: map[string]any{"ok": false, "error": "hub_unavailable", "message": err.Error()}, via: via,
-			status: firstPositiveStatus(dStatus, http.StatusServiceUnavailable), problem: err.Error(),
+			body:          map[string]any{"ok": false, "error": dispatchErrorCode(dStatus), "message": err.Error()},
+			via:           via,
+			status:        firstPositiveStatus(dStatus, http.StatusServiceUnavailable),
+			retryAfterSec: retryAfterSeconds(err),
+			problem:       err.Error(),
 		}
 	}
 	if len(reply.Results) == 0 {

@@ -43,7 +43,7 @@ func TestRead(t *testing.T) {
 			{URL: "https://other.example/", Host: "other.example", NeedsBrowser: true, MayRender: true, Session: "s1"},
 			{},
 		},
-		Hosts: []string{"www.example.com", "other.example"}, NeedsBrowser: true, MaxSeconds: 20, PauseMs: maxPauseMs,
+		Hosts: []string{"www.example.com", "other.example"}, NeedsBrowser: true, MaxSeconds: 20, PauseMs: MaxPauseMs,
 	}
 	if refusal != nil || !reflect.DeepEqual(call, want) {
 		t.Errorf("got %+v (%+v)\nwant %+v", call, refusal, want)
@@ -54,7 +54,7 @@ func TestRead(t *testing.T) {
 	}
 
 	call, _ = Read(`{"requests":[{"url":"https://a.example/"}],"maxSeconds":-1,"options":{"pauseMs":"x"}}`)
-	if call.MaxSeconds != defaultMaxSeconds || call.PauseMs != defaultPauseMs || call.NeedsBrowser {
+	if call.MaxSeconds != DefaultMaxSeconds || call.PauseMs != DefaultPauseMs || call.NeedsBrowser {
 		t.Errorf("defaults = %+v", call)
 	}
 }
@@ -148,7 +148,7 @@ func TestHostHealth(t *testing.T) {
 	}{
 		{"Retry-After", Outcome{Status: 429, RetryAfterMs: 4_000}, 4_000},
 		{"tiny Retry-After", Outcome{Status: 429, RetryAfterMs: 10}, 2_000},
-		{"huge Retry-After", Outcome{Status: 429, RetryAfterMs: 3_600_000}, maxPauseMs},
+		{"huge Retry-After", Outcome{Status: 429, RetryAfterMs: 3_600_000}, MaxPauseMs},
 		{"challenge", Outcome{Status: 403, Outcome: "challenge", WAFVendor: "cloudflare"}, 5_000},
 		{"server error", Outcome{Status: 503, Outcome: "error"}, 2_500},
 		{"not found", Outcome{Status: 404, Outcome: "error"}, 0},
@@ -193,6 +193,7 @@ func TestWhatAResultMeansForTheNextNode(t *testing.T) {
 		{"challenge", Request{}, nil, `{"status":403,"outcome":"challenge"}`, Verdict{HostWaitMs: 5_000}},
 		{"429", Request{}, nil, `{"status":429,"outcome":"error"}`, Verdict{TryAnother: true, Unpin: true, HostWaitMs: 15_000, CoolNodeMs: 15_000 + 5*minute}},
 		{"429 with Retry-After", Request{}, nil, `{"status":429,"outcome":"error","retryAfter":"20"}`, Verdict{TryAnother: true, Unpin: true, HostWaitMs: 20_000, CoolNodeMs: 20_000 + 5*minute}},
+		{"429 with what is left of an earlier wait", Request{}, nil, `{"status":429,"outcome":"rate_limited","retryAfterMs":4000}`, Verdict{TryAnother: true, Unpin: true, HostWaitMs: 4_000, CoolNodeMs: 4_000 + 5*minute}},
 		{"429 that asks for too much", Request{}, nil, `{"status":429,"outcome":"error","retryAfter":"61"}`, Verdict{OverBudget: true, Unpin: true, HostWaitMs: 61_000, CoolNodeMs: 61_000 + 5*minute}},
 		{"429 that asks for a day", Request{}, nil, `{"status":429,"outcome":"error","retryAfter":"86400"}`, Verdict{OverBudget: true, Unpin: true, HostWaitMs: 60 * minute, CoolNodeMs: 60 * minute}},
 		{"429 on the caller's node", Request{}, onlyThis, `{"status":429,"outcome":"error"}`, Verdict{Unpin: true, HostWaitMs: 15_000, CoolNodeMs: 15_000 + 5*minute}},
@@ -213,6 +214,22 @@ func TestWhatAResultMeansForTheNextNode(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got.Verdict, tc.want)
 			}
 		})
+	}
+}
+
+func TestRequestsThatWereNotTriedFollowTheRateLimit(t *testing.T) {
+	r := requests("https://x.example/1", "https://y.example/1", "https://x.example/2", "https://y.example/2")
+	got := Judge(Reply{Requests: r, Limits: Limits{DeadlineAt: 60_000}}, []map[string]any{
+		{"status": 429.0, "outcome": "rate_limited"},
+		{"status": 403.0, "outcome": "stop"},
+		{"status": 0.0, "outcome": "not_tried"},
+		{"status": 0.0, "outcome": "not_tried"},
+	}).Results
+	if !got[0].TryAnother || got[2].Verdict != got[0].Verdict {
+		t.Errorf("after a 429: %+v, want %+v", got[2].Verdict, got[0].Verdict)
+	}
+	if got[3].TryAnother {
+		t.Errorf("after a refusal: %+v", got[3].Verdict)
 	}
 }
 
@@ -408,5 +425,140 @@ func TestAssignBoundsAndNegativeRateLimitStreakDoNotPanic(t *testing.T) {
 	}
 	if !hasDeleteActions {
 		t.Fatalf("expected >256 actions array to be deleted, changes=%+v", jMany.Results[0].Changes)
+	}
+}
+
+func TestJudgeShortRequestsAndOverflowAndChallengeBatch(t *testing.T) {
+	// More results than requests with 429 + not_tried must not panic.
+	jShort := Judge(
+		Reply{
+			Requests: []Request{{ID: "r0", URL: "https://a.example/", Host: "a.example"}},
+			Limits:   Limits{Now: 1_000, DeadlineAt: 61_000},
+		},
+		[]map[string]any{
+			{"status": float64(429), "outcome": "rate_limited", "retryAfter": "5"},
+			{"outcome": "not_tried"},
+		},
+	)
+	if len(jShort.Results) != 2 || jShort.Results[1].TryAnother {
+		t.Fatalf("short requests with not_tried: %+v", jShort.Results)
+	}
+
+	// Empty hosts must not match each other in the not_tried loop or poison other empty-host challenges.
+	jEmptyHost := Judge(
+		Reply{
+			Requests: []Request{{ID: "r0"}, {ID: "r1"}},
+			Limits:   Limits{Now: 1_000, DeadlineAt: 61_000},
+		},
+		[]map[string]any{
+			{"status": float64(429), "outcome": "rate_limited", "retryAfter": "5"},
+			{"outcome": "not_tried"},
+		},
+	)
+	if jEmptyHost.Results[1].TryAnother || jEmptyHost.Results[1].CoolNodeMs != 0 {
+		t.Fatalf("empty host matched another empty host: %+v", jEmptyHost.Results[1])
+	}
+	jEmptyChallenge := Judge(
+		Reply{
+			Requests: []Request{{ID: "r0"}, {ID: "r1"}},
+			Limits:   Limits{Now: 1_000, DeadlineAt: 61_000, PauseMs: DefaultPauseMs},
+		},
+		[]map[string]any{
+			{"status": float64(403), "outcome": "challenge"},
+			{"status": float64(0), "outcome": "error", "problem": "dial tcp: network is unreachable"},
+		},
+	)
+	if !jEmptyChallenge.Results[1].TryAnother {
+		t.Fatalf("empty-host challenge must not poison an unrelated empty-host node failure: %+v", jEmptyChallenge.Results[1])
+	}
+
+	// Huge/+Inf retryAfterMs must not overflow int64 to negative; NaN/<=0/<1 fall back to DefaultRateLimitWait;
+	// small retryAfterMs still respects host health pause floor.
+	for _, huge := range []float64{1e20, math.Inf(1)} {
+		j := Judge(
+			Reply{
+				Requests: []Request{{ID: "r0", URL: "https://a.example/", Host: "a.example"}},
+				Limits:   Limits{Now: 1_000, DeadlineAt: 61_000},
+			},
+			[]map[string]any{{"status": float64(429), "outcome": "rate_limited", "retryAfterMs": huge}},
+		)
+		v := j.Results[0].Verdict
+		if !v.OverBudget || v.TryAnother || v.HostWaitMs != MaxCooldown.Milliseconds() || v.CoolNodeMs != MaxCooldown.Milliseconds() {
+			t.Fatalf("huge retryAfterMs=%v produced %+v", huge, v)
+		}
+	}
+	for _, bad := range []float64{math.NaN(), -5, 0, 0.5} {
+		j := Judge(
+			Reply{
+				Requests: []Request{{ID: "r0", URL: "https://a.example/", Host: "a.example"}},
+				Limits:   Limits{Now: 1_000, DeadlineAt: 61_000},
+			},
+			[]map[string]any{{"status": float64(429), "outcome": "rate_limited", "retryAfterMs": bad}},
+		)
+		v := j.Results[0].Verdict
+		if v.HostWaitMs != DefaultRateLimitWait.Milliseconds() {
+			t.Fatalf("bad retryAfterMs=%v: HostWaitMs=%d, want %d", bad, v.HostWaitMs, DefaultRateLimitWait.Milliseconds())
+		}
+	}
+	jSmall := Judge(
+		Reply{
+			Requests: []Request{{ID: "r0", URL: "https://a.example/", Host: "a.example"}},
+			Limits:   Limits{Now: 1_000, DeadlineAt: 61_000, PauseMs: DefaultPauseMs},
+		},
+		[]map[string]any{{"status": float64(429), "outcome": "rate_limited", "retryAfterMs": float64(1)}},
+	)
+	if jSmall.Results[0].HostWaitMs < 2_000 || jSmall.Results[0].CoolNodeMs <= NodeRateLimitCooldown.Milliseconds() {
+		t.Fatalf("tiny retryAfterMs violated pause floor: %+v", jSmall.Results[0])
+	}
+
+	// Mixed [429, challenge, not_tried] across bare and www. variants of the same site must never fail over,
+	// while a 429 on a different host in the same batch still may.
+	jMix := Judge(
+		Reply{
+			Requests: []Request{
+				{ID: "r0", URL: "https://www.shop.example.com/a", Host: "www.shop.example.com"},
+				{ID: "r1", URL: "https://shop.example.com/b", Host: "shop.example.com"},
+				{ID: "r2", URL: "https://shop.example.com/c", Host: "shop.example.com"},
+				{ID: "r3", URL: "https://other.example.com/d", Host: "other.example.com"},
+			},
+			Limits: Limits{Now: 1_000, DeadlineAt: 61_000},
+		},
+		[]map[string]any{
+			{"status": float64(429), "outcome": "rate_limited", "retryAfter": "5"},
+			{"status": float64(403), "outcome": "challenge"},
+			{"outcome": "not_tried"},
+			{"status": float64(429), "outcome": "rate_limited", "retryAfter": "5"},
+		},
+	)
+	for _, idx := range []int{0, 1, 2} {
+		if jMix.Results[idx].TryAnother {
+			t.Errorf("same-site result %d must not retry alongside a challenge: %+v", idx, jMix.Results[idx])
+		}
+	}
+	if jMix.Results[0].CoolNodeMs <= 0 || !jMix.Results[0].Unpin {
+		t.Errorf("req0 429 cooldown/unpin should still be recorded: %+v", jMix.Results[0])
+	}
+	if !jMix.Results[3].TryAnother {
+		t.Errorf("different host req3 should still retry: %+v", jMix.Results[3])
+	}
+
+	// Intervening non-429 stop (e.g. 403 stop) between a 429 and not_tried must prevent not_tried from copying the 429 retry verdict.
+	jStop := Judge(
+		Reply{
+			Requests: []Request{
+				{ID: "r0", URL: "https://shop.example.com/a", Host: "shop.example.com"},
+				{ID: "r1", URL: "https://shop.example.com/b", Host: "shop.example.com"},
+				{ID: "r2", URL: "https://shop.example.com/c", Host: "shop.example.com"},
+			},
+			Limits: Limits{Now: 1_000, DeadlineAt: 61_000},
+		},
+		[]map[string]any{
+			{"status": float64(429), "outcome": "rate_limited", "retryAfter": "5"},
+			{"status": float64(403), "outcome": "stop"},
+			{"outcome": "not_tried"},
+		},
+	)
+	if jStop.Results[2].TryAnother || jStop.Results[2].CoolNodeMs != 0 {
+		t.Fatalf("not_tried copied earlier 429 across intervening 403 stop: %+v", jStop.Results[2])
 	}
 }

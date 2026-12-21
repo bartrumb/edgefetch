@@ -66,6 +66,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **The self-hosted hub judges what its nodes answer like the Cloudflare hub.** A 403 is final and is no longer taken to
+  another node or hub. After a 429 the hub waits as long as the site asks before another node tries, if the request has that
+  much time, and keeps the first node away from the site for five more minutes. When only some pages of a batch failed, only
+  those are read again. When every node has to leave a site alone, the answer is a 429 that says for how long, not a 503.
 - **The self-hosted hub has the same dashboard as the Cloudflare hub.** It shows your nodes, MCP clients' setup, connectors and
   the robots.txt bypass list, and leaves out the cards for what that hub does not have. Times that lie ahead are shown in hours
   up to two days: a key that ends in 24 hours no longer says "24d".

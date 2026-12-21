@@ -2,6 +2,7 @@ package nodecall
 
 import (
 	"encoding/json"
+	"math"
 	"net/url"
 	"regexp"
 	"slices"
@@ -21,6 +22,8 @@ const (
 	NodeRateLimitCooldown = 5 * time.Minute
 	// MaxCooldown bounds both.
 	MaxCooldown = time.Hour
+	// maxRetryAfterMs caps parsed Retry-After durations so huge values never overflow int64 while still tripping OverBudget.
+	maxRetryAfterMs = 24 * 60 * 60 * 1000
 	// PinTTL is how long a host stays with one node after its last request.
 	PinTTL = 30 * time.Minute
 
@@ -121,9 +124,12 @@ type Judgement struct {
 	Health  map[string]HostHealth `json:"health"`
 }
 
+func siteKey(host string) string { return strings.TrimPrefix(host, "www.") }
+
 // Judge checks the results of a reply. The pages themselves are not needed; a 429 has the start of its body in bodyStart.
 func Judge(reply Reply, results []map[string]any) Judgement {
 	out := Judgement{Results: make([]Judged, len(results)), Health: map[string]HostHealth{}}
+	challenged := map[string]bool{}
 	for i, result := range results {
 		var request Request
 		if i < len(reply.Requests) {
@@ -131,6 +137,9 @@ func Judge(reply Reply, results []map[string]any) Judgement {
 		}
 		judged := Judged{Changes: reply.corrections(request, result)}
 		answer := readAnswer(result, reply.Now)
+		if answer.challenge && request.Host != "" {
+			challenged[siteKey(request.Host)] = true
+		}
 		pause := reply.PauseMs
 		if host := request.Host; host != "" {
 			health, seen := out.Health[host]
@@ -146,6 +155,29 @@ func Judge(reply Reply, results []map[string]any) Judgement {
 		judged.HostWaitMs = max(judged.HostWaitMs, pause)
 		out.Results[i] = judged
 	}
+	for i, result := range results {
+		var host string
+		if i < len(reply.Requests) {
+			host = reply.Requests[i].Host
+		}
+		if host != "" && challenged[siteKey(host)] {
+			out.Results[i].TryAnother = false
+			continue
+		}
+		if result["outcome"] != string(classify.OutcomeNotTried) || host == "" {
+			continue
+		}
+		// Inherit only when the most recent earlier request that actually ran on this host triggered a node cooldown.
+		for j := min(i, len(reply.Requests)) - 1; j >= 0; j-- {
+			if reply.Requests[j].Host != host || results[j]["outcome"] == string(classify.OutcomeNotTried) {
+				continue
+			}
+			if out.Results[j].CoolNodeMs > 0 {
+				out.Results[i].Verdict = out.Results[j].Verdict
+			}
+			break
+		}
+	}
 	return out
 }
 
@@ -153,7 +185,7 @@ func Judge(reply Reply, results []map[string]any) Judgement {
 type answer struct {
 	Outcome
 	problem   string
-	retry     bool // it sent Retry-After
+	retry     bool // it said how long to wait
 	challenge bool
 }
 
@@ -171,7 +203,14 @@ func readAnswer(result map[string]any, now int64) answer {
 		a.TTFBMs = &ms
 	}
 	if wait, ok := politeness.RetryAfter(text(result, "retryAfter"), time.UnixMilli(now)); ok {
-		a.RetryAfterMs, a.retry = wait.Milliseconds(), true
+		a.RetryAfterMs, a.retry = min(max(0, wait.Milliseconds()), maxRetryAfterMs), true
+	} else if ms, ok := result["retryAfterMs"].(float64); ok && !math.IsNaN(ms) && ms >= 1 { // what is left of an earlier one
+		if ms >= float64(maxRetryAfterMs) {
+			a.RetryAfterMs = maxRetryAfterMs
+		} else {
+			a.RetryAfterMs = int64(math.Ceil(ms))
+		}
+		a.retry = true
 	}
 	a.challenge = a.Outcome.Outcome == string(classify.OutcomeChallenge) || object("waf") != nil
 	if slices.Contains(bodyStatuses, a.Status) && !a.challenge {

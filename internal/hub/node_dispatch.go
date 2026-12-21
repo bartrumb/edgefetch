@@ -1,0 +1,968 @@
+package hub
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
+	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/ws"
+)
+
+// nodeDispatch answers one fetch call with the connected nodes, peer hubs or the hub's own crawler. Assignment and reply
+// verdicts come from internal/nodecall, as on the Cloudflare hub.
+type nodeDispatch struct {
+	s        *Server
+	ctx      context.Context
+	call     crawl.FetchCall
+	requests []nodecall.Request
+	site     string // the node the caller asked for
+	trace    map[string]string
+	usePeers bool
+	started  time.Time
+	deadline time.Time
+
+	tried          [][]string // per request: node site IDs that must not get it again
+	askedNodes     bool
+	canceled       bool
+	busyTimedOut   bool
+	allCooling     bool
+	coolingHost    string
+	coolingUntil   time.Time
+	overBudgetWait time.Duration
+	overBudgetHost string
+	// pending are the requests that somebody else may still answer.
+	pending []int
+	// notBefore is when each host of the pending requests may be asked again.
+	notBefore map[string]time.Time
+	// results, by and answered track every request in call order as batches finish.
+	results  []crawl.Result
+	by       []string
+	answered []bool
+	whole    *crawl.FetchReply // the last reply, if it answers every request in one shot
+}
+
+type claimedBatch struct {
+	sess  *agentSession
+	slot  *agent.JobShape
+	batch nodecall.Batch
+}
+
+type roundPlan struct {
+	claimed        []claimedBatch
+	anyBusy        bool
+	allCooling     bool
+	coolingHost    string
+	coolingUntil   time.Time
+	waitUntil      time.Time
+	overBudgetWait time.Duration
+	overBudgetHost string
+}
+
+func newNodeDispatch(ctx context.Context, s *Server, call crawl.FetchCall, site string, trace map[string]string, usePeers bool) *nodeDispatch {
+	now := s.clock()
+	seconds := call.MaxSeconds
+	if seconds <= 0 {
+		seconds = nodecall.DefaultMaxSeconds
+	}
+	d := &nodeDispatch{
+		s: s, ctx: ctx, call: call, site: site, trace: trace, usePeers: usePeers, started: now,
+		deadline:  now.Add(time.Duration(seconds) * time.Second),
+		tried:     make([][]string, len(call.Requests)),
+		notBefore: map[string]time.Time{},
+		requests:  agent.RequestsOf(call),
+	}
+	for i := range call.Requests {
+		d.pending = append(d.pending, i)
+	}
+	return d
+}
+
+func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, string, int, error) {
+	if target == "auto" || target == "agent" {
+		d.askNodes()
+		if target == "agent" && !d.allAnswered() {
+			return d.noNode()
+		}
+	}
+	local := d.s.cfg.FallbackCrawler
+	if d.allAnswered() || local == nil {
+		d.askPeers()
+	}
+	if !d.allAnswered() && local == nil {
+		if reply, via, status, err := d.noNode(); status == http.StatusTooManyRequests {
+			return reply, via, status, err
+		}
+		return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no remote agents connected and local fallback crawler disabled")
+	}
+	if !d.allAnswered() {
+		indices := d.unanswered()
+		if until, host := d.waitForLocalHosts(indices); !until.IsZero() {
+			if d.canceled {
+				return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("request canceled while waiting for host rate limit")
+			}
+			sec := max(1, wholeSeconds(until.Sub(d.s.clock())))
+			return crawl.FetchReply{}, "hub", http.StatusTooManyRequests, &coolingError{
+				msg:           fmt.Sprintf("%s asked every connected node to slow down; try again in %d seconds", host, sec),
+				retryAfterSec: sec,
+			}
+		}
+		ctx := d.ctx
+		if owner := d.s.setOwnerFor(ctx, d.call); owner != "" {
+			ctx = crawl.WithSetStore(ctx, localSetStore{store: d.s.store, ownerID: owner})
+		}
+		reply := crawl.ExecuteCallWithTrace(ctx, local, d.partFor(indices), hdr, crawl.CallLogger(d.s.log, hdr), nil)
+		judged, retry := d.takeBatch(indices, reply, nil, "local-hub")
+		d.s.rememberVerdicts(nil, d.requests, indices, judged)
+		ran := make(map[int]bool, len(indices))
+		for _, idx := range indices {
+			ran[idx] = true
+		}
+		merged := slices.Clone(retry)
+		for _, idx := range d.pending {
+			if !ran[idx] && !slices.Contains(merged, idx) {
+				merged = append(merged, idx)
+			}
+		}
+		slices.Sort(merged)
+		d.pending = merged
+		d.askPeers()
+	}
+	return d.reply(), d.via(), http.StatusOK, nil
+}
+
+type coolingError struct {
+	msg           string
+	retryAfterSec int
+}
+
+func (e *coolingError) Error() string { return e.msg }
+
+func retryAfterSeconds(err error) int {
+	if ce := (*coolingError)(nil); errors.As(err, &ce) && ce.retryAfterSec > 0 {
+		return ce.retryAfterSec
+	}
+	return 0
+}
+
+func wholeSeconds(wait time.Duration) int {
+	if wait <= 0 {
+		return 0
+	}
+	return max(1, int((wait+time.Second-1)/time.Second))
+}
+
+// noNode says why no node answered: a host asked all of them to wait, or there is none.
+func (d *nodeDispatch) noNode() (crawl.FetchReply, string, int, error) {
+	if d.askedNodes && !d.canceled && !d.busyTimedOut && d.site == "" && !d.anyUnansweredTried() {
+		var wait time.Duration
+		var host string
+		if d.allCooling {
+			if w := d.coolingUntil.Sub(d.s.clock()); w > wait {
+				wait, host = w, d.coolingHost
+			}
+		}
+		if d.overBudgetWait > wait {
+			wait, host = d.overBudgetWait, d.overBudgetHost
+		}
+		if wait > 0 {
+			sec := wholeSeconds(wait)
+			return crawl.FetchReply{}, "hub", http.StatusTooManyRequests, &coolingError{
+				msg:           fmt.Sprintf("%s asked every connected node to slow down; try again in %d seconds", host, sec),
+				retryAfterSec: sec,
+			}
+		}
+	}
+	return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no matching healthy remote agents available")
+}
+
+func dispatchErrorCode(status int) string {
+	if status == http.StatusTooManyRequests {
+		return "all_agents_rate_limited"
+	}
+	return "hub_unavailable"
+}
+
+// askNodes assigns pending requests via nodecall.Assign and dispatches claimed batches concurrently.
+func (d *nodeDispatch) askNodes() {
+	d.askedNodes = true
+	var effectiveNow time.Time
+	rounds := 0
+	for rounds < nodecall.MaxRounds && len(d.pending) > 0 {
+		plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow)
+		if len(plan.claimed) == 0 {
+			if !plan.waitUntil.IsZero() {
+				if !d.sleepHostWait(plan.waitUntil, &effectiveNow) {
+					return
+				}
+				continue
+			}
+			if plan.overBudgetWait > 0 {
+				d.overBudgetWait = plan.overBudgetWait
+				d.overBudgetHost = plan.overBudgetHost
+			}
+			if plan.allCooling {
+				d.allCooling = true
+				d.coolingHost = plan.coolingHost
+				d.coolingUntil = plan.coolingUntil
+			}
+			if plan.anyBusy && !d.anyUnansweredTried() && d.s.cfg.FallbackCrawler == nil {
+				plan = d.waitForIdleRound(effectiveNow)
+				if len(plan.claimed) == 0 && !plan.waitUntil.IsZero() {
+					if !d.sleepHostWait(plan.waitUntil, &effectiveNow) {
+						return
+					}
+					continue
+				}
+			}
+			if len(plan.claimed) == 0 {
+				return
+			}
+		}
+
+		rounds++
+		type batchOutcome struct {
+			cb       claimedBatch
+			reply    crawl.FetchReply
+			rawRetry []int64
+			err      error
+		}
+		outcomes := make([]batchOutcome, len(plan.claimed))
+		for _, cb := range plan.claimed {
+			for _, idx := range cb.batch.Requests {
+				d.markTried(idx, cb.sess.siteID)
+			}
+		}
+		var wg sync.WaitGroup
+		for k, cb := range plan.claimed {
+			wg.Add(1)
+			go func(k int, cb claimedBatch) {
+				defer wg.Done()
+				reply, rawRetry, err := d.s.dispatchToSessionRaw(d.ctx, cb.sess, cb.slot, d.partFor(cb.batch.Requests), d.trace)
+				outcomes[k] = batchOutcome{cb: cb, reply: reply, rawRetry: rawRetry, err: err}
+			}(k, cb)
+		}
+		wg.Wait()
+
+		dispatched := make(map[int]bool, len(d.pending))
+		var nextPending []int
+		for _, out := range outcomes {
+			for _, idx := range out.cb.batch.Requests {
+				dispatched[idx] = true
+			}
+			if out.err != nil {
+				d.s.unpinHosts(out.cb.sess.siteID, d.requests, out.cb.batch.Requests)
+				if d.site == "" && d.ctx.Err() == nil {
+					nextPending = append(nextPending, out.cb.batch.Requests...)
+				}
+				continue
+			}
+			if d.call.Options.IncludeBody {
+				d.s.hydrateArtifacts(&out.reply)
+			}
+			judged, retry := d.takeBatch(out.cb.batch.Requests, out.reply, out.rawRetry, "agent:"+out.cb.sess.siteID)
+			d.s.rememberVerdicts(out.cb.sess, d.requests, out.cb.batch.Requests, judged)
+			if out.cb.sess.publicIP != "" {
+				ipKey := nodecall.AddressKey(out.cb.sess.publicIP)
+				for n, idx := range out.cb.batch.Requests {
+					if n < len(judged) && judged[n].CoolNodeMs > 0 {
+						d.markTried(idx, ipKey)
+					}
+				}
+			}
+			nextPending = append(nextPending, retry...)
+		}
+		for _, idx := range d.pending {
+			if !dispatched[idx] {
+				nextPending = append(nextPending, idx)
+			}
+		}
+		if d.ctx.Err() != nil {
+			d.canceled = true
+			return
+		}
+		if d.site != "" && len(outcomes) > 0 && outcomes[0].err != nil {
+			return
+		}
+		slices.Sort(nextPending)
+		d.pending = nextPending
+	}
+}
+
+func (d *nodeDispatch) waitForIdleRound(effectiveNow time.Time) roundPlan {
+	now := later(d.s.clock(), effectiveNow)
+	remaining := d.deadline.Sub(now)
+	if remaining <= 0 {
+		d.busyTimedOut = true
+		return roundPlan{}
+	}
+	wait := min(10*time.Second, remaining)
+	waitCtx, cancel := context.WithTimeout(d.ctx, wait)
+	defer cancel()
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-waitCtx.Done():
+			if d.ctx.Err() != nil {
+				d.canceled = true
+			} else {
+				d.busyTimedOut = true
+			}
+			return roundPlan{}
+		case <-ticker.C:
+			plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow)
+			if len(plan.claimed) > 0 || !plan.waitUntil.IsZero() {
+				return plan
+			}
+			if plan.overBudgetWait > 0 {
+				d.overBudgetWait = plan.overBudgetWait
+				d.overBudgetHost = plan.overBudgetHost
+				return plan
+			}
+			if plan.allCooling {
+				d.allCooling = true
+				d.coolingHost = plan.coolingHost
+				d.coolingUntil = plan.coolingUntil
+				return plan
+			}
+			if !plan.anyBusy {
+				return plan
+			}
+		}
+	}
+}
+
+func (d *nodeDispatch) markTried(idx int, siteID string) {
+	if idx < 0 || idx >= len(d.tried) {
+		return
+	}
+	if !slices.Contains(d.tried[idx], siteID) {
+		d.tried[idx] = append(d.tried[idx], siteID)
+	}
+}
+
+func (d *nodeDispatch) anyUnansweredTried() bool {
+	for i := range d.call.Requests {
+		if d.answered != nil && i < len(d.answered) && d.answered[i] {
+			continue
+		}
+		if i < len(d.tried) && len(d.tried[i]) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *nodeDispatch) allAnswered() bool {
+	if d.results == nil || len(d.answered) != len(d.call.Requests) {
+		return false
+	}
+	return !slices.Contains(d.answered, false)
+}
+
+func (d *nodeDispatch) unanswered() []int {
+	out := make([]int, 0, len(d.call.Requests))
+	for i := range d.call.Requests {
+		if d.answered == nil || i >= len(d.answered) || !d.answered[i] {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (d *nodeDispatch) hostsFor(indices []int) []string {
+	var out []string
+	for _, i := range indices {
+		if i >= 0 && i < len(d.requests) {
+			if host := d.requests[i].Host; host != "" && !slices.Contains(out, host) {
+				out = append(out, host)
+			}
+		}
+	}
+	return out
+}
+
+func (d *nodeDispatch) hostWaitFor(hosts []string, now time.Time) (time.Time, string) {
+	d.s.mu.Lock()
+	defer d.s.mu.Unlock()
+	var until time.Time
+	var waitHost string
+	for _, host := range hosts {
+		if host == "" {
+			continue
+		}
+		u := later(d.notBefore[host], d.s.hostWaits[host])
+		if now.Before(u) && u.After(until) {
+			until, waitHost = u, host
+		}
+	}
+	return until, waitHost
+}
+
+func (d *nodeDispatch) waitForLocalHosts(indices []int) (time.Time, string) {
+	if d.site != "" {
+		return time.Time{}, ""
+	}
+	hosts := d.hostsFor(indices)
+	var effectiveNow time.Time
+	for {
+		now := later(d.s.clock(), effectiveNow)
+		until, host := d.hostWaitFor(hosts, now)
+		if until.IsZero() {
+			return time.Time{}, ""
+		}
+		if until.After(d.deadline) {
+			return until, host
+		}
+		if !d.sleepHostWait(until, &effectiveNow) {
+			return until, host
+		}
+	}
+}
+
+// partFor is the call with the given request indices and the time that is left.
+func (d *nodeDispatch) partFor(indices []int) crawl.FetchCall {
+	call := d.call
+	call.Requests = make([]crawl.Request, len(indices))
+	for n, i := range indices {
+		call.Requests[n] = d.call.Requests[i]
+	}
+	limit := call.MaxSeconds
+	if limit <= 0 {
+		limit = nodecall.DefaultMaxSeconds
+	}
+	left := wholeSeconds(d.deadline.Sub(d.s.clock()))
+	call.MaxSeconds = max(1, min(limit, left))
+	return call
+}
+
+// takeBatch keeps the results for indices and returns verdicts plus which of them another node or peer may still try.
+func (d *nodeDispatch) takeBatch(indices []int, reply crawl.FetchReply, rawRetry []int64, from string) ([]nodecall.Judged, []int) {
+	markChallengeResults(&reply)
+	dropUnsafeAddresses(&reply, d.s.allow)
+	if d.results == nil {
+		n := len(d.call.Requests)
+		d.results, d.by, d.answered = make([]crawl.Result, n), make([]string, n), make([]bool, n)
+	}
+	d.whole = nil
+	if len(indices) == len(d.results) && len(reply.Results) == len(d.results) {
+		r := reply
+		d.whole = &r
+	}
+	now := d.s.clock()
+	facts := nodecall.Reply{Limits: nodecall.Limits{
+		Now:          now.UnixMilli(),
+		DeadlineAt:   d.deadline.UnixMilli(),
+		PauseMs:      nodecall.EffectivePauseMs(d.call.Options.PauseMs),
+		OnlyThisNode: d.site != "",
+	}}
+	results := make([]map[string]any, len(reply.Results))
+	for n, i := range indices {
+		if n >= len(reply.Results) {
+			break
+		}
+		d.results[i], d.by[i], d.answered[i] = reply.Results[n], from, true
+		facts.Requests = append(facts.Requests, d.requests[i])
+		retryMs := reply.Results[n].RetryAfterMs
+		if n < len(rawRetry) && rawRetry[n] > 0 {
+			retryMs = rawRetry[n]
+		}
+		results[n] = judgedPart(reply.Results[n], retryMs)
+	}
+	judged := nodecall.Judge(facts, results).Results
+
+	var retry []int
+	for n, i := range indices {
+		if n >= len(judged) || !judged[n].TryAnother {
+			continue
+		}
+		retry = append(retry, i)
+		if judged[n].CoolNodeMs > 0 {
+			if host := d.requests[i].Host; host != "" {
+				d.notBefore[host] = later(d.notBefore[host], now.Add(time.Duration(judged[n].HostWaitMs)*time.Millisecond))
+			}
+		}
+	}
+	return judged, retry
+}
+
+// judgedPart is what nodecall looks at in a result. markChallengeResults has read the body already.
+func judgedPart(res crawl.Result, retryAfterMs int64) map[string]any {
+	part := map[string]any{"status": float64(res.Status), "outcome": string(res.Outcome), "problem": res.Problem,
+		"retryAfter": res.RetryAfter, "retryAfterMs": float64(retryAfterMs)}
+	if res.WAF != nil {
+		part["waf"] = map[string]any{"vendor": res.WAF.Vendor}
+	}
+	return part
+}
+
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+func (d *nodeDispatch) waitForHost(until time.Time) bool {
+	wait := until.Sub(d.s.clock())
+	return wait <= 0 || d.s.sleep(d.ctx, wait) == nil
+}
+
+func (d *nodeDispatch) sleepHostWait(until time.Time, effectiveNow *time.Time) bool {
+	before := d.s.clock()
+	if !d.waitForHost(until) {
+		d.canceled = true
+		return false
+	}
+	after := d.s.clock()
+	if after.Before(until) && after.Sub(before) <= until.Sub(before)/2 {
+		*effectiveNow = later(*effectiveNow, until)
+	}
+	return true
+}
+
+func (d *nodeDispatch) reply() crawl.FetchReply {
+	if d.whole != nil {
+		return *d.whole
+	}
+	return crawl.FetchReply{
+		Results: d.results, Summary: crawl.Summarize(d.results), DurationMs: d.s.clock().Sub(d.started).Milliseconds(),
+		Trace: crawl.CollectBatchTrace(d.results),
+	}
+}
+
+// via names everybody whose results are in the reply, such as "agent:one+two".
+func (d *nodeDispatch) via() string {
+	var out strings.Builder
+	var seen []string
+	inAgents := false
+	for _, name := range d.by {
+		if name == "" || slices.Contains(seen, name) {
+			continue
+		}
+		seen = append(seen, name)
+		if out.Len() > 0 {
+			out.WriteByte('+')
+		}
+		if site, ok := strings.CutPrefix(name, "agent:"); ok {
+			if inAgents {
+				out.WriteString(site)
+			} else {
+				out.WriteString(name)
+				inAgents = true
+			}
+		} else {
+			out.WriteString(name)
+			inAgents = false
+		}
+	}
+	return out.String()
+}
+
+// askPeers sends the pending requests to the other hubs, one after the other.
+func (d *nodeDispatch) askPeers() {
+	if !d.usePeers {
+		return
+	}
+	client := d.s.cfg.PeerHTTPClient
+	if client == nil {
+		client = peerHTTPClient()
+	}
+	var effectiveNow time.Time
+	for _, raw := range d.s.cfg.PeerURLs {
+		if len(d.pending) == 0 {
+			return
+		}
+		base, host := peerAddress(raw)
+		name := "peer:" + base
+		hosts := d.hostsFor(d.pending)
+		if base == "" || d.s.clock().Before(d.s.peerCoolingUntil(name, hosts...)) {
+			continue
+		}
+		for {
+			now := later(d.s.clock(), effectiveNow)
+			until, _ := d.hostWaitFor(hosts, now)
+			if until.IsZero() {
+				break
+			}
+			if until.After(d.deadline) {
+				return
+			}
+			if !d.sleepHostWait(until, &effectiveNow) {
+				return
+			}
+		}
+		indices := slices.Clone(d.pending)
+		reply, ok := d.askPeer(client, base, indices)
+		if !ok {
+			continue
+		}
+		judged, retry := d.takeBatch(indices, reply, nil, "peer:"+host)
+		d.pending = retry
+		d.s.rememberVerdicts(&agentSession{siteID: name}, d.requests, indices, judged)
+	}
+}
+
+func (d *nodeDispatch) askPeer(client *http.Client, base string, indices []int) (crawl.FetchReply, bool) {
+	call := d.partFor(indices)
+	for i := range call.Requests {
+		call.Requests[i].StoreLarge = false // a set stored by a peer could not be read here
+	}
+	body, err := json.Marshal(call)
+	if err != nil {
+		return crawl.FetchReply{}, false
+	}
+	req, err := http.NewRequestWithContext(d.ctx, http.MethodPost, base+"/fetch", bytes.NewReader(body))
+	if err != nil {
+		return crawl.FetchReply{}, false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-EdgeFetch-Peer-Hop", "1")
+	if token := firstNonEmpty(d.s.cfg.PeerToken, d.s.cfg.CallerToken); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	for name, value := range d.trace {
+		if value != "" {
+			req.Header.Set(name, value)
+		}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return crawl.FetchReply{}, false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusTooManyRequests {
+		wait := nodecall.DefaultRateLimitWait
+		if parsed, ok := politeness.RetryAfter(resp.Header.Get("Retry-After"), d.s.clock()); ok && parsed > 0 {
+			wait = parsed
+		}
+		d.s.coolPeer("peer:"+base, d.hostsFor(indices), min(wait+nodecall.NodeRateLimitCooldown, nodecall.MaxCooldown))
+		return crawl.FetchReply{}, false
+	}
+	var reply crawl.FetchReply
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxDecodedReplyBytes)).Decode(&reply)
+	if err != nil || resp.StatusCode != http.StatusOK || len(reply.Results) != len(call.Requests) {
+		return crawl.FetchReply{}, false
+	}
+	trustedSets(reply.Results, nil)
+	return reply, true
+}
+
+func peerHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 35 * time.Second,
+		Transport: &http.Transport{
+			Proxy:                 nil,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+			ForceAttemptHTTP2:     true,
+			TLSClientConfig:       ws.ClassicTLSConfig(),
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+// peerAddress returns the base address of a peer hub and its host, or nothing for one that must not be used: a token
+// goes there, so plain HTTP is only for this machine.
+func peerAddress(raw string) (base, host string) {
+	base = strings.TrimRight(strings.TrimSpace(raw), "/")
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" || u.Scheme != "https" && (u.Scheme != "http" || !isLoopbackHostnameOnly(u.Hostname())) {
+		return "", ""
+	}
+	return base, u.Host
+}
+
+func sleepFor(ctx context.Context, wait time.Duration) error {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// coolingKey names a node, a public address (nodecall.AddressKey) or a peer that should leave a host alone.
+func coolingKey(name, host string) string { return name + "|" + host }
+
+// assignRound runs nodecall.Assign for pending requests, checks per-batch host waits before claiming slots or mutating
+// host affinities, and claims slots on the chosen nodes.
+func (s *Server) assignRound(
+	requests []nodecall.Request,
+	pending []int,
+	tried [][]string,
+	onlySite string,
+	deadline time.Time,
+	localNotBefore map[string]time.Time,
+	effectiveNow time.Time,
+) roundPlan {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := later(s.clock(), effectiveNow)
+	maps.DeleteFunc(s.cooldowns, func(_ string, until time.Time) bool { return !now.Before(until) })
+	maps.DeleteFunc(s.hostWaits, func(_ string, until time.Time) bool { return !now.Before(until) })
+	maps.DeleteFunc(s.affinities, func(_ string, aff affinityEntry) bool { return !now.Before(aff.expiresAt) })
+
+	needsBrowser := slices.ContainsFunc(pending, func(i int) bool {
+		return i >= 0 && i < len(requests) && requests[i].NeedsBrowser
+	})
+	var nodes []fleet.Node
+	sessions := make(map[string]*agentSession, len(s.agents))
+	for _, sess := range s.agents {
+		if onlySite != "" && sess.siteID != onlySite {
+			continue
+		}
+		sess.mu.Lock()
+		node := sess.node()
+		node.LastJobAt = fleet.MergeStats(s.siteStats[sess.siteID], sessionFleetStats(sess)).LastJobAt
+		sess.mu.Unlock()
+		if needsBrowser && !node.Can(fleet.BrowserCapability) {
+			continue
+		}
+		nodes = append(nodes, node)
+		sessions[sess.siteID] = sess
+	}
+	if len(nodes) == 0 {
+		return roundPlan{}
+	}
+
+	cooling := map[string][]string{}
+	for key, until := range s.cooldowns {
+		if !now.Before(until) {
+			continue
+		}
+		if name, host, ok := strings.Cut(key, "|"); ok && host != "" {
+			cooling[host] = append(cooling[host], name)
+		}
+	}
+	pins := map[string]string{}
+	if onlySite == "" {
+		for host, aff := range s.affinities {
+			if now.Before(aff.expiresAt) {
+				pins[host] = aff.siteID
+			}
+		}
+	}
+
+	assigned := nodecall.Assign(nodecall.Round{
+		Requests:  requests,
+		Pending:   pending,
+		Nodes:     nodes,
+		Tried:     tried,
+		Cooling:   cooling,
+		Pins:      pins,
+		OnlySite:  onlySite,
+		Now:       now.UnixMilli(),
+		LastStamp: s.lastJobStamp,
+	})
+	if len(assigned.Batches) == 0 {
+		var plan roundPlan
+		if onlySite == "" {
+			if host, until := s.earliestCoolingLocked(nodes, requests, pending, localNotBefore, now); !until.IsZero() {
+				plan.allCooling = true
+				plan.coolingHost = host
+				plan.coolingUntil = until
+			}
+		}
+		return plan
+	}
+
+	var plan roundPlan
+	pinTTL := time.Duration(assigned.PinMs) * time.Millisecond
+	if pinTTL <= 0 {
+		pinTTL = nodecall.PinTTL
+	}
+	for _, b := range assigned.Batches {
+		sess := sessions[b.SiteID]
+		if sess == nil {
+			continue
+		}
+		var waitHost string
+		var waitUntil time.Time
+		if onlySite == "" {
+			for _, host := range b.Hosts {
+				if host == "" {
+					continue
+				}
+				u := later(s.hostWaits[host], localNotBefore[host])
+				if now.Before(u) && u.After(waitUntil) {
+					waitUntil, waitHost = u, host
+				}
+			}
+		}
+		if !waitUntil.IsZero() {
+			if !deadline.IsZero() && waitUntil.After(deadline) {
+				if rem := waitUntil.Sub(now); rem > plan.overBudgetWait {
+					plan.overBudgetWait = rem
+					plan.overBudgetHost = waitHost
+				}
+			} else if plan.waitUntil.IsZero() || waitUntil.Before(plan.waitUntil) {
+				plan.waitUntil = waitUntil
+			}
+			continue
+		}
+
+		sess.mu.Lock()
+		node := sess.node()
+		choice, ok := fleet.Choose(b.Job, []fleet.Node{node}, "")
+		if !ok || !choice.Starts {
+			sess.mu.Unlock()
+			plan.anyBusy = true
+			continue
+		}
+		slot := choice.Node.Shape(b.Job)
+		sess.running = append(sess.running, &slot)
+		sess.mu.Unlock()
+
+		if onlySite == "" {
+			for _, host := range b.Hosts {
+				if pin := assigned.Pins[host]; host != "" && pin != "" {
+					s.affinities[host] = affinityEntry{siteID: pin, expiresAt: now.Add(pinTTL)}
+				}
+			}
+		}
+		plan.claimed = append(plan.claimed, claimedBatch{sess: sess, slot: &slot, batch: b})
+	}
+	return plan
+}
+
+func (s *Server) coolingUntilNodeLocked(n fleet.Node, host string) time.Time {
+	until := s.cooldowns[coolingKey(n.SiteID, host)]
+	if n.PublicIP != "" {
+		until = later(until, s.cooldowns[coolingKey(nodecall.AddressKey(n.PublicIP), host)])
+	}
+	return until
+}
+
+func (s *Server) earliestCoolingLocked(nodes []fleet.Node, requests []nodecall.Request, pending []int, localNotBefore map[string]time.Time, now time.Time) (string, time.Time) {
+	var bestHost string
+	var bestUntil time.Time
+	seen := map[string]bool{}
+	for _, i := range pending {
+		if i < 0 || i >= len(requests) {
+			continue
+		}
+		host := requests[i].Host
+		if host == "" || seen[host] {
+			continue
+		}
+		seen[host] = true
+		var first time.Time
+		allCooled := true
+		for _, n := range nodes {
+			u := s.coolingUntilNodeLocked(n, host)
+			if !now.Before(u) {
+				allCooled = false
+				break
+			}
+			if first.IsZero() || u.Before(first) {
+				first = u
+			}
+		}
+		if !allCooled || first.IsZero() {
+			continue
+		}
+		until := later(first, later(s.hostWaits[host], localNotBefore[host]))
+		if until.After(bestUntil) {
+			bestHost, bestUntil = host, until
+		}
+	}
+	return bestHost, bestUntil
+}
+
+func (s *Server) peerCoolingUntil(name string, hosts ...string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var until time.Time
+	for _, host := range hosts {
+		if host != "" {
+			until = later(until, s.cooldowns[coolingKey(name, host)])
+		}
+	}
+	return until
+}
+
+func (s *Server) coolPeer(name string, hosts []string, dur time.Duration) {
+	if dur <= 0 {
+		return
+	}
+	now := s.clock()
+	until := now.Add(dur)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, host := range hosts {
+		if host == "" {
+			continue
+		}
+		key := coolingKey(name, host)
+		s.cooldowns[key] = later(s.cooldowns[key], until)
+	}
+}
+
+func (s *Server) unpinHosts(siteID string, requests []nodecall.Request, indices []int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, i := range indices {
+		if i >= 0 && i < len(requests) {
+			if host := requests[i].Host; host != "" && s.affinities[host].siteID == siteID {
+				delete(s.affinities, host)
+			}
+		}
+	}
+}
+
+// rememberVerdicts keeps what the results of a node or peer mean for its next jobs.
+func (s *Server) rememberVerdicts(sess *agentSession, requests []nodecall.Request, indices []int, judged []nodecall.Judged) {
+	now := s.clock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.cooldowns, func(_ string, until time.Time) bool { return !now.Before(until) })
+	maps.DeleteFunc(s.hostWaits, func(_ string, until time.Time) bool { return !now.Before(until) })
+	for n, i := range indices {
+		if n >= len(judged) || i < 0 || i >= len(requests) {
+			continue
+		}
+		host, verdict := requests[i].Host, judged[n]
+		if host == "" {
+			continue
+		}
+		if verdict.CoolNodeMs > 0 {
+			until := now.Add(time.Duration(verdict.CoolNodeMs) * time.Millisecond)
+			if sess != nil {
+				key := coolingKey(sess.siteID, host)
+				s.cooldowns[key] = later(s.cooldowns[key], until)
+				if sess.publicIP != "" {
+					ipKey := coolingKey(nodecall.AddressKey(sess.publicIP), host)
+					s.cooldowns[ipKey] = later(s.cooldowns[ipKey], until)
+				}
+			}
+			if verdict.HostWaitMs > 0 {
+				if s.hostWaits == nil {
+					s.hostWaits = make(map[string]time.Time)
+				}
+				s.hostWaits[host] = later(s.hostWaits[host], now.Add(time.Duration(verdict.HostWaitMs)*time.Millisecond))
+			}
+		}
+		if sess != nil && verdict.Unpin && s.affinities[host].siteID == sess.siteID {
+			delete(s.affinities, host)
+		}
+	}
+}

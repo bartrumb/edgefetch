@@ -700,7 +700,7 @@ func TestHubArtifactPutEvictionHydrationAndReplyErrors(t *testing.T) {
 		t.Fatalf("expected clamped RetryAfterMs and stripped unauthorized artifact: %+v", outClamp.reply.Results[0])
 	}
 
-	// 4. completePending edge cases: missing job, session jobsErr++, invalid URL, OutcomeStop cooldown clearing affinity, full doneCh
+	// 4. completePending edge cases: missing job, session jobsErr++, full doneCh
 	s.completePending("no_such_job", "n", "site-1", jobOutcome{})
 
 	slot := &agent.JobShape{}
@@ -708,7 +708,6 @@ func TestHubArtifactPutEvictionHydrationAndReplyErrors(t *testing.T) {
 	jErr := &pendingJob{jobID: "job_cp_err", jobNonce: "ncp", siteID: "site-1", session: sess, slot: slot, doneCh: make(chan jobOutcome, 1)}
 	s.mu.Lock()
 	s.pending[jErr.jobID] = jErr
-	s.affinities["bad-cd.example"] = affinityEntry{siteID: "site-1", expiresAt: time.Now().Add(time.Minute)}
 	s.mu.Unlock()
 	s.completePending(jErr.jobID, jErr.jobNonce, "site-1", jobOutcome{err: errors.New("boom")})
 	if sess.jobsErr != 1 || len(sess.running) != 0 {
@@ -729,11 +728,10 @@ func TestHubArtifactPutEvictionHydrationAndReplyErrors(t *testing.T) {
 		},
 	})
 	s.mu.Lock()
-	_, affStill := s.affinities["bad-cd.example"]
-	_, cdSet := s.cooldowns["site-1|bad-cd.example"]
+	_, jobLeft := s.pending[jStop.jobID]
 	s.mu.Unlock()
-	if affStill || !cdSet {
-		t.Fatalf("expected affinity cleared and cooldown set on OutcomeStop (affStill=%v cdSet=%v)", affStill, cdSet)
+	if jobLeft {
+		t.Fatal("a job whose reader is gone stays pending")
 	}
 }
 
@@ -842,11 +840,14 @@ func TestHubPickAgentCapabilitiesLRUStickyAndCooldowns(t *testing.T) {
 		t.Fatalf("expected preferredSite site-br-old, got %+v", pref)
 	}
 	s.mu.Lock()
-	_, expiredLeft := s.affinities["expired.example"]
-	_, expiredCDLeft := s.cooldowns["site-br-old|cool.example"]
+	pin := s.affinities["expired.example"]
 	s.mu.Unlock()
-	if expiredLeft || expiredCDLeft {
-		t.Fatalf("expected expired affinity and cooldown deleted (aff=%v cd=%v)", expiredLeft, expiredCDLeft)
+	if !pin.expiresAt.After(now) {
+		t.Fatalf("the expired affinity was not renewed: %+v", pin)
+	}
+	s.rememberVerdicts(pref, nil, nil, nil)
+	if _, left := s.cooldowns["site-br-old|cool.example"]; left || len(s.cooldowns) != 1 {
+		t.Fatalf("expected only the active cooldown, got %v", s.cooldowns)
 	}
 }
 
@@ -854,7 +855,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	const agentTok = "agent-failover-token-012345678"
 	const callerTok = "caller-failover-token-01234567"
 
-	// 1. Peer servers: redirect peer, HTTP 500 peer, OutcomeStop peer, and healthy peer
+	// 1. Peer servers: redirect peer, HTTP 500 peer, rate-limited peer, and healthy peer
 	redirectPeer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "https://other.example/", http.StatusFound)
 	}))
@@ -865,12 +866,12 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	}))
 	defer err500Peer.Close()
 
-	stopPeer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	limitedPeer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, crawl.FetchReply{
-			Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeStop, RetryAfterMs: 500}},
+			Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Status: 429, Outcome: classify.OutcomeRateLimited, RetryAfterMs: 500}},
 		})
 	}))
-	defer stopPeer.Close()
+	defer limitedPeer.Close()
 
 	var peerAccepts atomic.Bool
 	healthyPeer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -900,7 +901,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 			closedPeerURL,
 			redirectPeer.URL,
 			err500Peer.URL,
-			stopPeer.URL,
+			limitedPeer.URL,
 			healthyPeer.URL,
 		},
 	})
@@ -918,7 +919,10 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		t.Fatalf("expected peer handoff success, got via=%q status=%d err=%v", via, status, err)
 	}
 
-	// Active peer cooldown on stopPeer + failing healthyPeer -> 503 when FallbackCrawler == nil
+	// The peer that was rate limited keeps away from the host, and a peer that fails gives no answer.
+	if time.Until(s.peerCoolingUntil("peer:"+limitedPeer.URL, "ex.example")) < 4*time.Minute {
+		t.Fatalf("no cooldown for the rate-limited peer: %v", s.cooldowns)
+	}
 	peerAccepts.Store(false)
 	_, _, status, err = s.DispatchOrFallback(context.Background(), crawl.FetchCall{
 		MaxSeconds: 1,
@@ -928,18 +932,21 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		t.Fatalf("expected 503 when no fallback and peers fail, got status=%d err=%v", status, err)
 	}
 
-	// Wait for stopPeer 500ms cooldown to expire so expired peer cooldown deletion runs next
-	time.Sleep(550 * time.Millisecond)
+	// Expire limitedPeer's cooldown and host wait, and confirm live DispatchOrFallback recovers and cleans up expired peer cooldowns.
+	s.mu.Lock()
+	s.cooldowns[coolingKey("peer:"+limitedPeer.URL, "ex.example")] = time.Now().Add(-time.Second)
+	delete(s.hostWaits, "ex.example")
+	s.mu.Unlock()
 	peerAccepts.Store(true)
 	_, viaCooldownExpired, _, errCooldownExpired := s.DispatchOrFallback(context.Background(), crawl.FetchCall{
-		MaxSeconds: 1,
+		MaxSeconds: 5,
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
 	}, "auto", "", nil)
 	if errCooldownExpired != nil || !strings.HasPrefix(viaCooldownExpired, "peer:") {
 		t.Fatalf("expected expired peer cooldown cleanup & peer success, got via=%q err=%v", viaCooldownExpired, errCooldownExpired)
 	}
 
-	// Connect 2 agents over WS: agent-1 returns Stop -> fails over to agent-2. A challenge stays with agent-1.
+	// Connect 2 agents over WS: agent-1 cannot connect -> agent-2 answers. A challenge stays with agent-1.
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/agent/ws"
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -985,7 +992,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		}
 	}
 
-	var mode atomic.Int32 // 4: challenge is final, 0: stop->ok failover, 1: stop->peer, 2: stop->lastAgentReply, 3: timeout
+	var mode atomic.Int32 // 4: challenge is final, 0: no connection->ok failover, 1: ->peer, 2: ->last answer, 3: timeout
 	c1 := dialAgent("site-1", func(jid, jn string) {
 		switch mode.Load() {
 		case 4:
@@ -993,7 +1000,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		case 5: // a node older than the hub reports the challenge page as a rate limit
 			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Status: 429, Outcome: classify.OutcomeRateLimited, Body: browserCheckPage}}})
 		case 0, 1, 2:
-			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeStop}}})
+			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeError, Problem: "dial tcp: connection refused"}}})
 		case 3:
 			// do not reply -> dispatchToSession times out!
 		}
@@ -1007,7 +1014,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		case 0, 4, 5:
 			sendAgentReply("site-2", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Status: 200, Outcome: classify.OutcomeOK, Markdown: "failover-ok"}}})
 		case 1, 2:
-			sendAgentReply("site-2", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeStop}}})
+			sendAgentReply("site-2", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeError, Problem: "dial tcp: connection refused"}}})
 		}
 	})
 	defer c2.CloseNow()
@@ -1040,7 +1047,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	}
 	mode.Store(0)
 
-	// Case 0: site-1 returns Stop -> automatic failover to site-2
+	// Case 0: site-1 cannot connect -> automatic failover to site-2
 	rep0, via0, _, err0 := s.DispatchOrFallback(ctx, crawl.FetchCall{
 		MaxSeconds: 5,
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
@@ -1054,7 +1061,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	s.cooldowns = map[string]time.Time{}
 	s.mu.Unlock()
 
-	// Case 1: both agents return Stop, healthyPeer succeeds -> peer:<host>
+	// Case 1: neither agent can connect, healthyPeer succeeds -> peer:<host>
 	mode.Store(1)
 	peerAccepts.Store(true)
 	_, via1, _, err1 := s.DispatchOrFallback(ctx, crawl.FetchCall{
@@ -1062,12 +1069,12 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
 	}, "auto", "", nil)
 	if err1 != nil || !strings.HasPrefix(via1, "peer:") {
-		t.Fatalf("expected peer handoff after agent stop, got via=%q err=%v", via1, err1)
+		t.Fatalf("expected peer handoff after both agents failed, got via=%q err=%v", via1, err1)
 	}
 
-	// Case 2: agents return Stop, peer fails -> returns *lastAgentReply
+	// Case 2: neither agent can connect, peer fails -> the last answer
 	s.mu.Lock()
-	s.cooldowns = map[string]time.Time{}
+	s.cooldowns = map[string]time.Time{coolingKey("peer:"+limitedPeer.URL, "ex.example"): time.Now().Add(time.Minute)}
 	s.mu.Unlock()
 	mode.Store(2)
 	peerAccepts.Store(false)
@@ -1075,8 +1082,8 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		MaxSeconds: 5,
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
 	}, "auto", "", nil)
-	if err2 != nil || !strings.HasPrefix(via2, "agent:") || rep2.Results[0].Outcome != classify.OutcomeStop {
-		t.Fatalf("expected lastAgentReply fallback, got via=%q rep=%+v err=%v", via2, rep2, err2)
+	if err2 != nil || !strings.HasPrefix(via2, "agent:") || rep2.Results[0].Outcome != classify.OutcomeError {
+		t.Fatalf("expected the last answer, got via=%q rep=%+v err=%v", via2, rep2, err2)
 	}
 
 	// Case 3: dispatchToSession timeout & write failure (closed c2 + preferredSite)
@@ -1137,7 +1144,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		t.Fatal("expected write error on closed preferred agent")
 	}
 
-	// Local fallback hits Stop -> tryPeerHandoff succeeds
+	// The hub's own crawler is rate limited -> a peer answers after the wait
 	stopRT := hubRTFunc(func(r *http.Request) (*http.Response, error) {
 		if strings.HasSuffix(r.URL.Path, "/robots.txt") {
 			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(""))}, nil
@@ -1154,13 +1161,15 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		PeerURLs:        []string{healthyPeer.URL},
 	})
 	defer sFB.Close()
+	var waited time.Duration
+	sFB.sleep = func(_ context.Context, d time.Duration) error { waited += d; return nil }
 	peerAccepts.Store(true)
 	_, viaFB, _, errFB := sFB.DispatchOrFallback(ctx, crawl.FetchCall{
-		MaxSeconds: 1,
+		MaxSeconds: 60,
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
 	}, "container", "", nil)
-	if errFB != nil || !strings.HasPrefix(viaFB, "peer:") {
-		t.Fatalf("expected local fallback Stop to hand off to peer, got via=%q err=%v", viaFB, errFB)
+	if errFB != nil || !strings.HasPrefix(viaFB, "peer:") || waited < 10*time.Second {
+		t.Fatalf("expected a rate-limited crawler to hand off to the peer after the wait, got via=%q waited=%v err=%v", viaFB, waited, errFB)
 	}
 }
 
@@ -1312,8 +1321,8 @@ func TestHubCallerFetchScrapeAndMapCoverage(t *testing.T) {
 	sPeerOnly := NewServer(Config{Allow: allowHTTPSOnly, PeerURLs: []string{emptyPeer.URL}})
 	defer sPeerOnly.Close()
 
-	if _, _, st := sPeerOnly.executeScrape(context.Background(), ScrapeRequest{URL: "https://docs.example.com/"}, nil); st != http.StatusBadGateway {
-		t.Fatalf("expected 502 empty_reply, got %d", st)
+	if _, _, st := sPeerOnly.executeScrape(context.Background(), ScrapeRequest{URL: "https://docs.example.com/"}, nil); st != http.StatusServiceUnavailable {
+		t.Fatalf("a peer that leaves the page out gave no answer: want 503, got %d", st)
 	}
 	outCS, _, stCS := sPeerOnly.executeScrape(context.Background(), ScrapeRequest{URL: "https://docs.example.com/cs"}, nil)
 	if stCS != http.StatusOK || outCS["contentSource"] != "llms.txt" {

@@ -7,7 +7,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { NonRetryableError } from 'cloudflare:workflows';
 import type { HubEventInput } from './activity-log';
 import { configureAdapterDiagnostics } from './adapter-diagnostics';
-import { checkMemberJobRateQuota } from './caller-limits';
+import { isMemberJobRateOver, recordMemberJobStart } from './caller-limits';
 import { ensureTable } from './d1-schema';
 import { hubShardNames } from './hub-shards';
 import { indexPage } from './node-page';
@@ -97,17 +97,18 @@ export async function createCrawlJob(params: {
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
   const crawlId = `crw_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
   if (metaDb) await crawlsTable(metaDb);
-  const limits = isMemberCaller && metaDb ? await memberLoad(metaDb, effectiveUserId, now) : {};
+  const running = isMemberCaller && metaDb ? await memberRunningCrawls(metaDb, effectiveUserId) : 0;
+  const overRate = isMemberCaller && Boolean(metaDb) && isMemberJobRateOver(`crawl:${effectiveUserId}`, now);
 
   const { webhook } = payload as { webhook?: { url?: unknown } };
   const asked = {
     ...payload,
     url: normalizeAddress(payload.url),
-    ...(webhook && typeof webhook === 'object' ? { webhook: { ...webhook, url: normalizeAddress(webhook.url) } } : {}),
+    ...(webhook && typeof webhook === 'object' && !Array.isArray(webhook) ? { webhook: { ...webhook, url: normalizeAddress(webhook.url) } } : {}),
   };
   const { refusal, rootUrl, options, stored } = callCoreWasm<{ refusal?: Refusal; rootUrl: string; options: CrawlJobOptions; stored: unknown }>(
     'crawl_request',
-    { payload: asked, selfHost, userId: effectiveUserId, crawlId, canStore: Boolean(metaDb), isMember: isMemberCaller, ...limits },
+    { payload: asked, selfHost, userId: effectiveUserId, crawlId, canStore: Boolean(metaDb), isMember: isMemberCaller, overRate, running },
   );
   if (refusal) return { ok: false, ...refusal };
   if (options.respectRobots === false) {
@@ -116,6 +117,7 @@ export async function createCrawlJob(params: {
     ]);
     if (!robots.ok) return { ok: false, status: 400, error: 'robots_required', message: robots.message };
   }
+  if (isMemberCaller) recordMemberJobStart(`crawl:${effectiveUserId}`, now);
 
   await metaDb!
     .prepare(
@@ -134,15 +136,14 @@ interface Refusal {
   message: string;
 }
 
-/** What a member has started and has going. */
-async function memberLoad(db: D1Database, userId: string, now: number): Promise<{ overRate: boolean; running: number }> {
-  const overRate = !checkMemberJobRateQuota(`crawl:${userId}`, now);
+/** How many crawls a member currently has queued or running. */
+async function memberRunningCrawls(db: D1Database, userId: string): Promise<number> {
   const row = await db
     .prepare("SELECT COUNT(*) AS c FROM crawls WHERE user_id = ? AND status IN ('queued', 'running')")
     .bind(userId)
     .first<{ c: number }>()
     .catch(() => null);
-  return { overRate, running: row?.c ?? 0 };
+  return row?.c ?? 0;
 }
 
 /** What a crawl has done so far. `state` is the node's own: the pages still to read and those already seen. */

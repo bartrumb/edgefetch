@@ -1,5 +1,5 @@
 /** Batch scrapes: one job for up to 100 URLs, kept in this Worker instance for a day. */
-import { checkMemberJobRateQuota } from './caller-limits';
+import { isMemberJobRateOver, recordMemberJobStart } from './caller-limits';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { normalizeAddress } from './public-url';
@@ -60,12 +60,13 @@ export async function startOrExecuteBatchScrape(params: {
     selfHost,
     userId: effectiveUserId,
     isMember: isMemberCaller,
-    overRate: isMemberCaller && !checkMemberJobRateQuota(`batch:${effectiveUserId}`, now),
+    overRate: isMemberCaller && isMemberJobRateOver(`batch:${effectiveUserId}`, now),
     running: held.filter((j) => j.userId === effectiveUserId && j.status === 'scraping').length,
     kept: [...held.map(({ id, userId, createdAt }) => ({ id, user: userId, at: createdAt })), { id: batchId, user: effectiveUserId, at: now }],
     now,
   });
   if (refusal) return { ok: false, ...refusal };
+  if (isMemberCaller) recordMemberJobStart(`batch:${effectiveUserId}`, now);
   for (const id of drop) inMemoryBatchJobs.delete(id);
 
   const { urls, invalid, concurrency, item } = batch;

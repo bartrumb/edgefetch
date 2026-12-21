@@ -1063,3 +1063,82 @@ func TestWaitForIdleRoundMixedClaimedAndHostWaitDoesNotLeakSlot(t *testing.T) {
 		}
 	}
 }
+
+func TestPartialMultiHostBatchWaitsForBusyNodeInRoundTwo(t *testing.T) {
+	// Round 1 dispatches beta on idle node two while node one (the only non-cooling node for alpha) is busy.
+	// Round 2 must still enter waitForIdleRound for unanswered alpha even though beta was already tried.
+	h := startTwoNodes(t, func(_ string, _ *http.Request, w http.ResponseWriter) error {
+		return bikeShop(w)
+	})
+	h.Server.sleep = sleepFor
+	h.Server.now = nil
+
+	busy := &agent.JobShape{Keys: []string{"site:alpha.example.com"}}
+	h.Server.mu.Lock()
+	sess1 := h.agents["one"]
+	h.cooldowns[coolingKey("two", "alpha.example.com")] = time.Now().Add(5 * time.Minute)
+	sess1.mu.Lock()
+	sess1.running = append(sess1.running, busy)
+	sess1.mu.Unlock()
+	h.Server.mu.Unlock()
+
+	released := make(chan struct{})
+	go func() {
+		defer close(released)
+		time.Sleep(60 * time.Millisecond)
+		sess1.release(busy)
+	}()
+
+	reply, via, status, err := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 10,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests: []crawl.Request{
+			{ID: "0", URL: "https://alpha.example.com/1", Kind: classify.KindPage},
+			{ID: "1", URL: "https://beta.example.com/2", Kind: classify.KindPage},
+		},
+	}, "agent", "", nil)
+	<-released
+	if err != nil || status != http.StatusOK || via != "agent:one+two" || len(reply.Results) != 2 {
+		t.Fatalf("partial batch round-2 wait failed: status=%d via=%q err=%v reply=%+v", status, via, err, reply)
+	}
+}
+
+func TestRequestsOfSiteDocPrefersSiteDocCapableNode(t *testing.T) {
+	reqs := agent.RequestsOf(crawl.FetchCall{
+		Requests: []crawl.Request{
+			{ID: "0", URL: "https://feed.example.com/a.json", Kind: classify.KindJSON, SiteDoc: &crawl.SiteDocSpec{PageURL: "https://feed.example.com/"}},
+			{ID: "1", URL: "https://feed.example.com/b.json", Kind: classify.KindJSON},
+		},
+	})
+	if !reqs[0].SiteDoc || reqs[1].SiteDoc {
+		t.Fatalf("RequestsOf SiteDoc = [%v, %v], want [true, false]", reqs[0].SiteDoc, reqs[1].SiteDoc)
+	}
+
+	h := startTwoNodes(t, func(_ string, _ *http.Request, w http.ResponseWriter) error {
+		w.Header().Set("Content-Type", "application/json")
+		_, err := io.WriteString(w, `{"ok":true}`)
+		return err
+	})
+	h.Server.mu.Lock()
+	sess1, sess2 := h.agents["one"], h.agents["two"]
+	sess1.mu.Lock()
+	sess1.capabilities = []string{"http2"}
+	sess1.lastJobAt = time.Now().Add(-10 * time.Minute)
+	sess1.mu.Unlock()
+	sess2.mu.Lock()
+	sess2.capabilities = []string{"http2", "site-doc-v1"}
+	sess2.lastJobAt = time.Now().Add(-1 * time.Minute)
+	sess2.mu.Unlock()
+	h.Server.mu.Unlock()
+
+	_, via, status, err := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 10,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests: []crawl.Request{
+			{ID: "0", URL: "https://feed.example.com/a.json", Kind: classify.KindJSON, SiteDoc: &crawl.SiteDocSpec{PageURL: "https://feed.example.com/"}},
+		},
+	}, "agent", "", nil)
+	if err != nil || status != http.StatusOK || via != "agent:two" {
+		t.Fatalf("SiteDoc request routed to %q (status=%d err=%v), want agent:two", via, status, err)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/rerank"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 // openRouterRoundTripper answers openrouter.ai rerank calls with reply and forwards everything else unchanged.
@@ -52,9 +53,9 @@ func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return out
+		return out.Body
 	}
-	first := func(out map[string]any) string { return out["results"].([]map[string]any)[0]["url"].(string) }
+	first := func(out map[string]any) string { return out["results"].([]websearch.Result)[0].URL }
 
 	good := &openRouterRoundTripper{reply: func(string) (int, string) {
 		return 200, `{"results":[{"index":2,"relevance_score":0.97},{"index":0,"relevance_score":0.2},{"index":1,"relevance_score":0.1}]}`

@@ -11,7 +11,7 @@ import (
 const searchCacheMaxEntries = 2_000
 
 type cachedList struct {
-	hits    []websearch.Hit
+	items   []websearch.Item
 	created time.Time
 	expires time.Time
 }
@@ -23,19 +23,19 @@ var searchCache = struct {
 }{entries: map[string]cachedList{}}
 
 // cacheGet returns a provider list no older than maxAge and not expired.
-func cacheGet(key string, maxAge time.Duration, now time.Time) ([]websearch.Hit, bool) {
+func cacheGet(key string, maxAge time.Duration, now time.Time) ([]websearch.Item, bool) {
 	searchCache.mu.Lock()
 	defer searchCache.mu.Unlock()
 	e, ok := searchCache.entries[key]
 	if !ok || now.After(e.expires) || now.Sub(e.created) > maxAge {
 		return nil, false
 	}
-	return e.hits, true
+	return e.items, true
 }
 
 // cachePut stores a list, evicting the entry closest to expiry when full.
-func cachePut(key string, hits []websearch.Hit, ttl time.Duration, now time.Time) {
-	if ttl <= 0 || len(hits) == 0 {
+func cachePut(key string, items []websearch.Item, ttl time.Duration, now time.Time) {
+	if ttl <= 0 || len(items) == 0 {
 		return
 	}
 	searchCache.mu.Lock()
@@ -50,5 +50,5 @@ func cachePut(key string, hits []websearch.Hit, ttl time.Duration, now time.Time
 		}
 		delete(searchCache.entries, oldest)
 	}
-	searchCache.entries[key] = cachedList{hits: hits, created: now, expires: now.Add(ttl)}
+	searchCache.entries[key] = cachedList{items: items, created: now, expires: now.Add(ttl)}
 }

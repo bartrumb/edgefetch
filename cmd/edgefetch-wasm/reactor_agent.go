@@ -91,45 +91,39 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"totalIndexedAdapters": agentloop.DefaultTotalIndexedAdapters(),
 		}, true, nil
 
-	case "agent_research_step":
-		// One step of a research run: start, or the previous state with the outcome of its action.
+	case "agent_step":
+		// One step of a run: start, or the previous state with the outcome of its action. A run is a question about an
+		// artifact or research.
+		type run struct {
+			Question *agentloop.Question `json:"question,omitempty"`
+			Research *agentloop.Research `json:"research,omitempty"`
+		}
 		var p struct {
-			Start *agentloop.ResearchInput `json:"start"`
-			State *agentloop.Research      `json:"state"`
-			Event agentloop.ResearchEvent  `json:"event"`
+			Start *struct {
+				Question *agentloop.QuestionInput `json:"question"`
+				Research *agentloop.ResearchInput `json:"research"`
+			} `json:"start"`
+			State run                     `json:"state"`
+			Event agentloop.ResearchEvent `json:"event"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		if p.Start != nil {
-			state, action, refusal := agentloop.StartResearch(*p.Start)
-			return map[string]any{"state": state, "action": action, "refusal": refusal}, true, nil
-		}
-		if p.State == nil {
+		var action agentloop.ResearchAction
+		state := p.State
+		switch {
+		case p.Start != nil && p.Start.Question != nil:
+			state.Question, action, action.Refusal = agentloop.StartQuestion(*p.Start.Question)
+		case p.Start != nil && p.Start.Research != nil:
+			state.Research, action, action.Refusal = agentloop.StartResearch(*p.Start.Research)
+		case state.Question != nil:
+			action = state.Question.Step(p.Event)
+		case state.Research != nil:
+			action = state.Research.Step(p.Event)
+		default:
 			return nil, true, errors.New("state or start is required")
 		}
-		action := p.State.Step(p.Event)
-		return map[string]any{"state": p.State, "action": action}, true, nil
-
-	case "agent_artifact_step":
-		// One step of an artifact question: start, or the previous state with the outcome of its action.
-		var p struct {
-			Start *agentloop.ArtifactQAInput `json:"start"`
-			State *agentloop.ArtifactQA      `json:"state"`
-			Event agentloop.ArtifactQAEvent  `json:"event"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		if p.Start != nil {
-			state, action := agentloop.StartArtifactQA(*p.Start)
-			return map[string]any{"state": state, "action": action}, true, nil
-		}
-		if p.State == nil {
-			return nil, true, errors.New("state or start is required")
-		}
-		action := p.State.Step(p.Event)
-		return map[string]any{"state": p.State, "action": action}, true, nil
+		return map[string]any{"state": state, "action": action}, true, nil
 
 	case "agent_format_response":
 		var p struct {

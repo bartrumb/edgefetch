@@ -1,11 +1,10 @@
 /**
  * Starts `/v1/agent` runs: has Go check the request, then runs it and answers with the result, an event stream or the ID
- * of a background run. The runs themselves are in `agent-research.ts` and `agent-artifact.ts`.
+ * of a background run. The run itself is in `agent-run.ts`.
  */
 import type { AccessPolicyStore } from './access-policy';
-import { artifactRunRecord, runArtifactQuestion, startArtifactQuestion } from './agent-artifact';
 import { type AgentMcps, connectAgentMcps, type McpWishes } from './agent-mcp';
-import { runResearch, startResearch } from './agent-research';
+import { finishRun, type RunHost, type StartedRun, startRun } from './agent-run';
 import { type AgentRunRecord, forgetAgentRunStop, formatPublicAgentResponse, loadAgentRun, persistAgentRun, stopAgentRun } from './agent-store';
 import { bindLlmConfig, type LlmConfigFromGo, type LlmEnvBindings, llmEnvForGo } from './llm';
 import { type McpVaultStore, resolveCallerUserId } from './mcp-vault';
@@ -82,10 +81,9 @@ interface AgentCallParams {
   tracer?: RequestTracer | TraceContext;
 }
 
-/** A run that has begun: its record, and what brings it to its end. */
-interface StartedRun {
-  record: AgentRunRecord;
-  run: (emit?: Emit) => Promise<void>;
+interface BegunRun {
+  started: StartedRun;
+  host: RunHost;
 }
 
 export async function startOrExecuteAgentCall(params: AgentCallParams): Promise<JsonAnswer | { kind: 'sse'; response: Response }> {
@@ -107,11 +105,12 @@ export async function startOrExecuteAgentCall(params: AgentCallParams): Promise<
   const release = takeRunSlot(userId);
   let released = false;
   try {
-    const started = await beginRun(params, plan, { userId, principal });
-    if ('kind' in started) return started;
-    await persistAgentRun(started.record, env.META);
+    const begun = await beginRun(params, plan, { userId, principal });
+    if ('kind' in begun) return begun;
+    const { record } = begun.started;
+    await persistAgentRun(record, env.META);
     released = true;
-    return await deliver(params, plan, (emit) => finishRun(params, started, plan.webhook, emit).finally(release), started.record);
+    return await deliver(params, plan, (emit) => runAndTell(params, begun, plan.webhook, emit).finally(release), record);
   } finally {
     if (!released) release();
   }
@@ -133,40 +132,26 @@ const refused = ({ status, error, message }: { status: number; error: string; me
   body: { ok: false, success: false, error, message },
 });
 
-/** Makes the first step, which asks for nothing yet. */
-async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { userId: string; principal: string }): Promise<StartedRun | JsonAnswer> {
-  const { payload, env, selfHost, llmFetchFn } = params;
-  const { userId, principal } = caller;
+/** Makes the first step. */
+async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { userId: string; principal: string }): Promise<BegunRun | JsonAnswer> {
+  const { env, selfHost } = params;
+  const { userId } = caller;
   const tracer = getActiveRequestTracer(params.tracer);
-  const llmConfig = plan.llm ? bindLlmConfig(env, plan.llm) : null;
-  const agentId = `agt_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
-
+  const host: RunHost = {
+    env,
+    askNode: params.askNode,
+    llmConfig: plan.llm ? bindLlmConfig(env, plan.llm) : null,
+    llmFetchFn: params.llmFetchFn,
+    tracer,
+    ...caller,
+  };
+  const common = {
+    agentId: `agt_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`,
+    ...(plan.llm ? { llm: { name: `${plan.llm.provider}:${plan.llm.model}`, info: plan.llmInfo } } : {}),
+  };
   if (plan.question) {
-    const { visibility } = payload;
-    const question = await startArtifactQuestion({ start: plan.question, visibility, env, userId });
-    if ('error' in question) return refused(question.error);
-    const rec = artifactRunRecord({
-      id: agentId,
-      userId,
-      prompt: plan.question.question,
-      keepsNothing: Boolean(plan.question.zeroDataRetention),
-      isPrivate: plan.private,
-      question,
-      llmInfo: plan.llmInfo,
-    });
-    return {
-      record: rec,
-      run: (emit) =>
-        runArtifactQuestion({
-          question,
-          record: rec,
-          llmConfig: llmConfig!,
-          ...(llmFetchFn ? { llmFetchFn } : {}),
-          ...(tracer ? { tracer } : {}),
-          ...(emit ? { emit } : {}),
-          persist: () => persistAgentRun(rec, env.META),
-        }),
-    };
+    const started = await startRun('question', { ...plan.question, ...common, private: plan.private }, host);
+    return 'refusal' in started ? refused(started.refusal) : { started, host };
   }
 
   const research = plan.research!;
@@ -182,37 +167,23 @@ async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { user
     accessPolicy: params.accessPolicy,
     accessPolicyCacheKey: params.accessPolicyCacheKey,
   });
+  host.mcps = mcps;
   const routerStart = Date.now();
-  const started = startResearch({
-    ...research,
-    agentId,
-    hasSearchCollection: Boolean(env.SEARCH),
-    hasArtifacts: Boolean(env.ARTIFACTS),
-    ...(plan.llm ? { llm: { name: `${plan.llm.provider}:${plan.llm.model}`, info: plan.llmInfo } } : {}),
-    connectedMcps: mcps.servers.map(({ id, slug, cachedTools }) => ({ id, slug, cachedTools })),
-    routedMcps: mcps.routed,
-    priorThread: plan.threadId ? await loadAgentRun(plan.threadId, env.META, userId) : null,
-  });
-  if (started.refusal) return refused(started.refusal);
-  // Progress is read from this object, so it stays the same one through the run.
-  const rec = started.state.record;
-  traceRouting(tracer, rec, mcps, routerStart);
-  return {
-    record: rec,
-    run: (emit) =>
-      runResearch(started, rec, {
-        env,
-        askNode: params.askNode,
-        mcps,
-        llmConfig,
-        llmFetchFn,
-        principal,
-        userId,
-        tracer,
-        persist: () => persistAgentRun(rec, env.META),
-        emit,
-      }),
-  };
+  const started = await startRun(
+    'research',
+    {
+      ...research,
+      ...common,
+      hasSearchCollection: Boolean(env.SEARCH),
+      connectedMcps: mcps.servers.map(({ id, slug, cachedTools }) => ({ id, slug, cachedTools })),
+      routedMcps: mcps.routed,
+      priorThread: plan.threadId ? await loadAgentRun(plan.threadId, env.META, userId) : null,
+    },
+    host,
+  );
+  if ('refusal' in started) return refused(started.refusal);
+  traceRouting(tracer, started.record, mcps, routerStart);
+  return { started, host };
 }
 
 function traceRouting(tracer: RequestTracer | null, rec: AgentRunRecord, mcps: AgentMcps, startTimeMs: number): void {
@@ -233,12 +204,13 @@ function traceRouting(tracer: RequestTracer | null, rec: AgentRunRecord, mcps: A
 }
 
 /** Runs to the end, and tells the webhook and the stream. */
-async function finishRun(
+async function runAndTell(
   { env, selfHost, tracer }: AgentCallParams,
-  { record: rec, run }: StartedRun,
+  { started, host }: BegunRun,
   webhook: WebhookConfig | undefined,
   emit: Emit | undefined,
 ): Promise<AgentRunRecord> {
+  const rec = started.record;
   const notify = async (event: WebhookEventType, data: Json) => {
     if (!webhook) return;
     const fetchFn = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH;
@@ -255,7 +227,7 @@ async function finishRun(
     }).catch(() => undefined);
   };
   await notify('agent.started', { agentId: rec.id, status: 'processing', prompt: rec.prompt.slice(0, 200) });
-  await run(emit);
+  await finishRun(started, host, emit);
   forgetAgentRunStop(rec.id);
   const answer = formatPublicAgentResponse(rec);
   const ended = rec.status === 'completed' || rec.status === 'cancelled' ? rec.status : 'failed';

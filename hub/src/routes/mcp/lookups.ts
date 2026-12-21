@@ -5,7 +5,7 @@ import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
 import { getActiveCallerAuthContext } from '../../oauth';
 import type { OptionalStorageBindings } from '../../storage';
-import { executeSearchCall, type SearchRequestPayload } from '../../web-search';
+import { executeSearchCall } from '../../web-search';
 import type { RouteContext } from '../context';
 import { makeVerticalExecutors } from '../vertical-executors';
 
@@ -14,7 +14,7 @@ export function searchTool(c: RouteContext): NonNullable<McpServerDeps['executeS
 
   return async ({ args, principal, userId, scopes }) => {
     const out = await executeSearchCall({
-      payload: args as SearchRequestPayload,
+      payload: args,
       env,
       source: `mcp-search:${principal ?? 'client'}`,
       defaultMode: 'rrf',

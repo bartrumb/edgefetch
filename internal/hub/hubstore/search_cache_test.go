@@ -21,11 +21,12 @@ func TestExecuteWebSearchServesRepeatsFromThePerProviderCache(t *testing.T) {
 	defer searx.Close()
 	cfg := SearchConfig{SearxngURL: searx.URL}
 	run := func(q string) map[string]any {
+		t.Helper()
 		out, err := ExecuteWebSearch(context.Background(), cfg, SearchParams{Query: q, Limit: 3})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return out
+		return out.Body
 	}
 	first := run("What is a cache?")
 	second := run("  what is a CACHE ")
@@ -39,12 +40,12 @@ func TestExecuteWebSearchServesRepeatsFromThePerProviderCache(t *testing.T) {
 	if tr[0].Code != "hit" || !tr[1].Cached || tr[1].CostUSD != 0 {
 		t.Fatalf("trace = %+v", tr)
 	}
-	if out, _ := ExecuteWebSearch(context.Background(), cfg, SearchParams{Payload: []byte(`{"query":"what is a cache","noCache":true}`)}); out["trace"].([]websearch.TraceStep)[0].Code != "bypass" || calls.Load() != 2 {
-		t.Fatalf("noCache bypasses the cache: %v", out["trace"])
+	if out, _ := ExecuteWebSearch(context.Background(), cfg, SearchParams{Payload: []byte(`{"query":"what is a cache","noCache":true}`)}); out.Body["trace"].([]websearch.TraceStep)[0].Code != "bypass" || calls.Load() != 2 {
+		t.Fatalf("noCache bypasses the cache: %v", out.Body["trace"])
 	}
 	private, err := ExecuteWebSearch(context.Background(), cfg, SearchParams{Query: "what is a cache", Private: true})
-	if err != nil || private["trace"].([]websearch.TraceStep)[0].Code != "bypass" || calls.Load() != 3 {
-		t.Fatalf("a private search must not read the shared cache: %v %v", private["trace"], err)
+	if err != nil || private.Body["trace"].([]websearch.TraceStep)[0].Code != "bypass" || calls.Load() != 3 {
+		t.Fatalf("a private search must not read the shared cache: %v %v", private.Body["trace"], err)
 	}
 	if _, err := ExecuteWebSearch(context.Background(), cfg, SearchParams{Query: "what does a member ask?", Private: true}); err != nil {
 		t.Fatal(err)

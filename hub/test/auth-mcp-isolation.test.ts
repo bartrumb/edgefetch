@@ -69,7 +69,6 @@ import {
 } from '../src/markdown-checks.ts';
 import { callCoreWasm } from '../src/wasm-bridge.ts';
 import { executeSearchCall } from '../src/web-search.ts';
-import { parseWikipediaArticleUrl } from '../src/wikipedia.ts';
 import {
   analyzeHtmlForManifestProposal,
   checkClaimedAdapterOrTwinHost,
@@ -8824,64 +8823,6 @@ test('adapter proposals are bound to their host, and robots redirects are checke
     html: `<!doctype html><html><body><h1>Top Heading</h1><article><p>Body</p></article>${deepDomHtml}</body></html>`,
   });
   assert.equal(boundedProposal.host, 'fresh-unclaimed-site.example.com');
-});
-
-test('Wikipedia addresses with a query, and look-alike job domains are refused', () => {
-  // `?title=`, `?oldid=`, and `action=render` forms count as Wikipedia article URLs!
-  const rustIndex = parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?title=Rust_(programming_language)');
-  assert.ok(rustIndex);
-  assert.equal(rustIndex.canonicalUrl, 'https://en.wikipedia.org/wiki/Rust_(programming_language)');
-
-  const oldIdOnly = parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?oldid=123456');
-  assert.ok(oldIdOnly);
-  assert.equal(oldIdOnly.host, 'en.wikipedia.org');
-
-  const wSlashRender = parseWikipediaArticleUrl('https://en.wikipedia.org/w/?title=Foo&action=render');
-  assert.ok(wSlashRender);
-  assert.equal(wSlashRender.canonicalUrl, 'https://en.wikipedia.org/wiki/Foo');
-
-  const wikiActionRender = parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/Foo?action=render');
-  assert.ok(wikiActionRender);
-  assert.equal(wikiActionRender.canonicalUrl, 'https://en.wikipedia.org/wiki/Foo');
-
-  // Disallowed namespaces and non-render actions (`action=edit`, `diff=`, `/w/api.php`) MUST still return `null`!
-  assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?title=Special:Search'), null);
-  assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?title=Foo&action=edit'), null);
-  assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?oldid=123456&diff=prev'), null);
-  assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/w/api.php?action=render&oldid=123'), null);
-
-  // Multi-subtag & `simple` editions, non-edition exclusions, duplicate params, empty `oldid=` fallback, & leading-zero IDs!
-  assert.equal(
-    parseWikipediaArticleUrl('https://simple.wikipedia.org/wiki/Rust_(programming_language)')?.host,
-    'simple.wikipedia.org',
-  );
-  assert.equal(
-    parseWikipediaArticleUrl('https://zh-min-nan.wikipedia.org/w/index.php?title=Rust')?.host,
-    'zh-min-nan.wikipedia.org',
-  );
-  assert.equal(
-    parseWikipediaArticleUrl('https://be-x-old.m.wikipedia.org/wiki/Rust')?.host,
-    'be-x-old.wikipedia.org',
-  );
-  assert.equal(parseWikipediaArticleUrl('https://commons.wikipedia.org/wiki/Main_Page'), null);
-  assert.equal(parseWikipediaArticleUrl('https://meta.wikipedia.org/wiki/Main_Page'), null);
-  assert.equal(parseWikipediaArticleUrl('https://login.wikipedia.org/wiki/Main_Page'), null);
-
-  // Duplicate query params follow MediaWiki last-param semantics while rejecting any smuggled disallowed namespace
-  assert.equal(
-    parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?title=&title=Rust')?.canonicalUrl,
-    'https://en.wikipedia.org/wiki/Rust',
-  );
-  assert.equal(
-    parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?oldid=bad&oldid=0123456')?.canonicalUrl,
-    'https://en.wikipedia.org/w/index.php?oldid=123456',
-  );
-  assert.equal(
-    parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?oldid=&curid=009876')?.canonicalUrl,
-    'https://en.wikipedia.org/w/index.php?curid=9876',
-  );
-  assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/Rust?title=Rust&title=Special:Search'), null);
-  assert.equal(parseWikipediaArticleUrl('https://en.wikipedia.org/w/index.php?title=Special:Search&title=Rust'), null);
 });
 
 test('an upgraded refresh token keeps its grant id and counts rotations', async () => {

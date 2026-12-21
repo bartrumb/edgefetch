@@ -1,12 +1,18 @@
 /** What web search keeps in D1: the providers' lists for a while, one row for each search, and the daily spend. */
 
-import type { CallRecord, SearchBindings, SearchItem } from './search-providers';
+import type { SearchBindings } from './web-search';
 
+export interface ProviderSpend {
+  provider: string;
+  costUsd: number;
+}
+
+/** websearch.Summary */
 export interface SearchSummary {
   mode: string;
   class?: string;
   cache: string;
-  providers: CallRecord[];
+  providers: unknown[];
   rerankModel?: string;
   rerankMs?: number;
   totalMs: number;
@@ -78,41 +84,41 @@ export async function readSearchSpend(
   return (rows.results ?? []).map((r) => ({ day: r.day, provider: r.provider, calls: r.calls, costUsd: r.cost_usd }));
 }
 
-/** Stores one search's telemetry row (query hash only) and adds its provider calls to the daily spend. */
+/** Adds the provider calls of a search to the daily spend, and stores its row (query hash only) unless it was private. */
 export async function writeSearchTelemetry(
   metaDb: D1Database,
-  queryHash: string,
-  summary: SearchSummary,
+  spend: ProviderSpend[],
+  summary: (SearchSummary & { queryHash: string }) | undefined,
 ): Promise<void> {
   try {
     await ensureSearchTelemetryTables(metaDb);
     const now = Date.now();
     const day = new Date(now).toISOString().slice(0, 10);
-    const stmts = [
-      metaDb
-        .prepare(
-          `INSERT INTO search_events (ts, query_hash, mode, class, cache, providers_json, rerank_model, rerank_ms, total_ms, cost_usd, result_count)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(now, queryHash, summary.mode, summary.class ?? null, summary.cache, JSON.stringify(summary.providers),
-          summary.rerankModel ?? null, summary.rerankMs ?? null, summary.totalMs, summary.costUsd, summary.resultCount),
-    ];
-    for (const c of summary.providers) {
-      if (c.skipped) continue;
+    const stmts: D1PreparedStatement[] = [];
+    if (summary) {
+      const insert = metaDb.prepare(
+        `INSERT INTO search_events (ts, query_hash, mode, class, cache, providers_json, rerank_model, rerank_ms, total_ms, cost_usd, result_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const { queryHash, mode, cache, totalMs, costUsd, resultCount } = summary;
+      stmts.push(
+        insert.bind(now, queryHash, mode, summary.class ?? null, cache, JSON.stringify(summary.providers),
+          summary.rerankModel ?? null, summary.rerankMs ?? null, totalMs, costUsd, resultCount),
+      );
+    }
+    for (const c of spend) {
       stmts.push(
         metaDb
           .prepare(
             `INSERT INTO search_spend (day, provider, calls, cost_usd) VALUES (?, ?, 1, ?)
              ON CONFLICT(day, provider) DO UPDATE SET calls = calls + 1, cost_usd = cost_usd + excluded.cost_usd`,
           )
-          .bind(day, c.provider, c.costUsd ?? 0),
+          .bind(day, c.provider, c.costUsd),
       );
     }
-    await metaDb.batch(stmts);
-    if (monthSpendCache) {
-      for (const c of summary.providers) {
-        if (!c.skipped) monthSpendCache.spent[c.provider] = (monthSpendCache.spent[c.provider] ?? 0) + (c.costUsd ?? 0);
-      }
+    if (stmts.length > 0) await metaDb.batch(stmts);
+    for (const c of monthSpendCache ? spend : []) {
+      monthSpendCache!.spent[c.provider] = (monthSpendCache!.spent[c.provider] ?? 0) + c.costUsd;
     }
   } catch {
     // Telemetry is best-effort and never fails a search.
@@ -143,7 +149,7 @@ async function ensureSearchCacheTable(metaDb: D1Database): Promise<void> {
 }
 
 /** One provider's cached list, if no older than maxAgeMs and not expired. */
-export async function readCachedList(metaDb: D1Database, cacheKey: string, now: number, maxAgeMs: number): Promise<SearchItem[] | null> {
+export async function readCachedList(metaDb: D1Database, cacheKey: string, now: number, maxAgeMs: number): Promise<unknown[] | null> {
   try {
     await ensureSearchCacheTable(metaDb);
     const row = await metaDb
@@ -152,14 +158,14 @@ export async function readCachedList(metaDb: D1Database, cacheKey: string, now: 
       .first<{ payload_json: string }>();
     if (!row?.payload_json) return null;
     const parsed = JSON.parse(row.payload_json) as unknown;
-    return Array.isArray(parsed) ? (parsed as SearchItem[]) : null;
+    return Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
 
 /** Stores one provider's list for ttlMs (the query class's lifetime from Go). */
-export async function writeCachedList(metaDb: D1Database, cacheKey: string, items: SearchItem[], now: number, ttlMs: number): Promise<void> {
+export async function writeCachedList(metaDb: D1Database, cacheKey: string, items: unknown[], now: number, ttlMs: number): Promise<void> {
   if (ttlMs <= 0) return;
   try {
     await ensureSearchCacheTable(metaDb);

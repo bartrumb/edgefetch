@@ -1,7 +1,10 @@
 package websearch
 
 import (
+	"fmt"
+	"maps"
 	"strings"
+	"sync"
 )
 
 const (
@@ -15,7 +18,89 @@ const (
 	MaxPacingWaitMs = 30_000
 )
 
-// BreakerState is one provider's circuit. Hubs keep it in memory (the Worker per isolate) and pass it to the plan.
+// Health is how the search providers do, as one hub process (or one instance of the Worker) sees it: their circuits, and
+// when the next request to each may go out. All searches of the process share one. The zero value is ready to use.
+type Health struct {
+	mu        sync.Mutex
+	circuits  map[string]BreakerState
+	nextAt    map[string]int64 // ms epoch
+	coolUntil map[string]int64 // after a 429
+}
+
+func (h *Health) plan(in PlanInput) Plan {
+	h.mu.Lock()
+	in.Breakers = maps.Clone(h.circuits)
+	h.mu.Unlock()
+	return MakePlan(in)
+}
+
+// mayAsk reports whether the provider's circuit lets a call out now. The caller must then make it.
+func (h *Health) mayAsk(provider string, nowMs int64) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	isAllowed, next := BreakerAllow(h.circuits[provider], nowMs)
+	h.setCircuit(provider, next)
+	return isAllowed
+}
+
+func (h *Health) setCircuit(provider string, state BreakerState) {
+	if h.circuits == nil {
+		h.circuits = map[string]BreakerState{}
+	}
+	h.circuits[provider] = state
+}
+
+// report counts a call for or against its provider, and returns the state of the circuit for the record.
+func (h *Health) report(call CallRecord, nowMs int64) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	next := BreakerRecord(h.circuits[call.Provider], call.Code != "" || SoftFailure(call), nowMs)
+	h.setCircuit(call.Provider, next)
+	return BreakerLabel(next, nowMs)
+}
+
+// reserve books the next free moment for a request, at least gapMs after the one before. It returns why not when the
+// provider asked for a pause, or when the wait would be too long.
+func (h *Health) reserve(provider string, gapMs int, nowMs, untilMs int64) (at int64, failure string) {
+	if failure := h.cooling(provider, nowMs); failure != "" {
+		return 0, failure
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	at = max(nowMs, h.nextAt[provider])
+	if at-nowMs > MaxPacingWaitMs {
+		return 0, provider + "_pacing_wait"
+	}
+	if untilMs > 0 && at >= untilMs {
+		return 0, "timeout"
+	}
+	if h.nextAt == nil {
+		h.nextAt = map[string]int64{}
+	}
+	h.nextAt[provider] = at + int64(gapMs)
+	return at, ""
+}
+
+// cooling returns an error text while a provider that answered 429 must be left alone.
+func (h *Health) cooling(provider string, nowMs int64) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if wait := h.coolUntil[provider] - nowMs; wait > 0 {
+		return fmt.Sprintf("%s_cooldown_%ds", provider, (wait+999)/1000)
+	}
+	return ""
+}
+
+func (h *Health) coolDown(provider string, untilMs int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.coolUntil == nil {
+		h.coolUntil = map[string]int64{}
+	}
+	h.coolUntil[provider] = untilMs
+}
+
+// BreakerState is one provider's circuit.
 type BreakerState struct {
 	Failures  int   `json:"failures"`
 	OpenUntil int64 `json:"openUntil,omitempty"`
@@ -24,16 +109,16 @@ type BreakerState struct {
 }
 
 // BreakerAllow says whether a call may go out now and returns the state to store before it does. An open circuit
-// refuses until OpenUntil; then exactly one probe goes out (others are refused until it reports back).
+// refuses until OpenUntil; then one probe goes out. The next one goes out when it has reported back, or BreakerOpenMs
+// later if it never does.
 func BreakerAllow(s BreakerState, nowMs int64) (bool, BreakerState) {
 	if s.OpenUntil == 0 {
 		return true, s
 	}
-	if nowMs < s.OpenUntil || s.Probing {
+	if nowMs < s.OpenUntil {
 		return false, s
 	}
-	s.Probing = true
-	return true, s
+	return true, BreakerState{Failures: s.Failures, OpenUntil: nowMs + BreakerOpenMs, Probing: true}
 }
 
 // BreakerRecord updates a circuit with a call's outcome: success closes it; a failure (hard, empty or slow) counts

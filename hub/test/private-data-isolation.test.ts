@@ -271,7 +271,7 @@ test('private crawls and searches, final URLs of rendered pages, and sitemap ent
 
     // Execute owner private crawl + owner public crawl in the SAME display collectionId 'my-col'
     const privCreate = await createCrawlJob({
-      payload: { url: 'https://private.example.test/secret', visibility: 'private', collectionId: 'private:owner:my-col', limit: 1, sitemap: 'skip' },
+      payload: { url: 'https://private.example.test/secret', visibility: 'private', collectionId: 'my-col', limit: 1, sitemap: 'skip' },
       metaDb: metaDb as unknown as D1Database,
       selfHost: 'hub.example.com',
       userId: 'owner',
@@ -642,7 +642,7 @@ test('private browser sessions, agents and jobs, and webhook payloads', async ()
       payload: {
         url: 'https://r7crawl.example.com/',
         visibility: 'private',
-        collectionId: 'private:owner:secret-notes',
+        collectionId: 'secret-notes',
         limit: 1,
         webhook: { url: 'https://webhook.example.com/hook', events: ['crawl.completed'], secret: 'wh-secret-0123456789' }, // gitleaks:allow
       },

@@ -451,6 +451,14 @@ type Result struct {
 	// normalized (0.95 at the top) or, when reranked, the blended reranker score.
 	RRFScore       float64        `json:"rrfScore,omitempty"`
 	ScoreBreakdown []Contribution `json:"scoreBreakdown,omitempty"`
+	// PromptInjection is set when the title, the snippet or the page carries instructions for the agent that reads it.
+	PromptInjection *Injection `json:"promptInjection,omitempty"`
+}
+
+// Injection names the signs of prompt injection in a result.
+type Injection struct {
+	Detected bool     `json:"detected"`
+	Triggers []string `json:"triggers"`
 }
 
 // MaxPerSite is the soft cap on results from one registrable domain (with diversity on): further results from that

@@ -1,5 +1,5 @@
 /** Batch scrapes: one job for up to 100 URLs, kept in this Worker instance for a day. */
-import { isMemberJobRateOver, recordMemberJobStart } from './caller-limits';
+import { isMember, isMemberJobRateOver, recordMemberJobStart } from './caller-limits';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { normalizeAddress } from './public-url';
@@ -21,6 +21,8 @@ export interface BatchScrapeJobRecord {
   data: Array<Record<string, unknown>>;
   errors: Array<{ url: string; error: string; status?: number }>;
 }
+
+const userOf = (userId?: string) => sanitizeStorageUserId(userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
 
 const inMemoryBatchJobs = new Map<string, BatchScrapeJobRecord>();
 interface BatchDecision {
@@ -47,9 +49,8 @@ export async function startOrExecuteBatchScrape(params: {
   tracer?: RequestTracer | TraceContext;
 }): Promise<{ ok: true; status: number; job: BatchScrapeJobRecord } | { ok: false; status: number; error: string; message: string }> {
   const { payload, selfHost, executeScrape, waitUntil } = params;
-  const activeAuth = getActiveCallerAuthContext();
-  const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
-  const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
+  const effectiveUserId = userOf(params.userId);
+  const isMemberCaller = isMember(effectiveUserId);
   const activeTracer = getActiveRequestTracer(params.tracer);
 
   const now = Date.now();
@@ -126,25 +127,16 @@ export async function startOrExecuteBatchScrape(params: {
 
 export function getBatchScrapeStatus(batchId: string, userId?: string): BatchScrapeJobRecord | null {
   const job = inMemoryBatchJobs.get(batchId);
-  if (!job) return null;
-  if (job.expiresAt <= Date.now()) {
+  if (job && job.expiresAt <= Date.now()) {
     inMemoryBatchJobs.delete(batchId);
     return null;
   }
-  const effectiveUserId = sanitizeStorageUserId(userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
-  if (job.userId !== effectiveUserId) {
-    return null;
-  }
-  return job;
+  return job?.userId === userOf(userId) ? job : null;
 }
 
 export function cancelBatchScrape(batchId: string, userId?: string): boolean {
-  const job = inMemoryBatchJobs.get(batchId);
+  const job = getBatchScrapeStatus(batchId, userId);
   if (!job) return false;
-  const effectiveUserId = sanitizeStorageUserId(userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
-  if (job.userId !== effectiveUserId) {
-    return false;
-  }
   if (job.status === 'scraping') {
     job.status = 'cancelled';
     job.updatedAt = Date.now();

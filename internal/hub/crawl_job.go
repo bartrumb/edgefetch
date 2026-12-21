@@ -150,13 +150,13 @@ func (h *RouteHandler) crawlSite(ctx context.Context, job *liveJob, o crawlOptio
 	cut := ctx.Err() != nil
 	ctx = context.WithoutCancel(ctx)
 	rec := job.snapshot()
+	problem := ""
 	if cut && crawljob.EndStatus(rec.Completed) == jobFailed {
-		h.sendCrawlWebhook(ctx, o.Webhook, crawljob.Failed, id, map[string]any{"rootUrl": o.root.String(), "error": "The crawl was stopped."})
-		return
+		problem = "The crawl was stopped."
 	}
-	h.sendCrawlWebhook(ctx, o.Webhook, crawljob.Completed, id, map[string]any{
-		"rootUrl": o.root.String(), "discoveredCount": rec.Total, "fetchedCount": rec.Completed, "failedCount": rec.Failed, "collectionId": o.CollectionID,
-	})
+	counts := crawljob.Counts{Discovered: rec.Total, Fetched: rec.Completed, Failed: rec.Failed}
+	event, data := crawljob.EndEvent(o.root.String(), o.CollectionID, ownerID, counts, problem)
+	h.sendCrawlWebhook(ctx, o.Webhook, event, id, data)
 }
 
 // crawlSeeds lists the site's pages from its sitemap and llms.txt.

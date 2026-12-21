@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/trackerlist"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 func TestStoreDiskPersistenceReloadAndMemoryRing(t *testing.T) {
@@ -338,27 +340,27 @@ func TestExecuteWebSearchRRFAndOTLPSecretStripping(t *testing.T) {
 		CollectionIndex: collIdx,
 		OperatorClient:  client,
 		OtelExporter:    exp,
-	}, SearchParams{Query: secretQuery, Limit: 10, TimeRange: "week", Collections: []SearchCollection{{Key: "default", Name: "default"}}})
+	}, SearchParams{Query: secretQuery, Limit: 10, TimeRange: "week", Collections: []websearch.StoredCollection{{Key: "default", Name: "default"}}})
 	if err != nil {
 		t.Fatalf("ExecuteWebSearch: %v", err)
 	}
 	_ = exp.Close()
 
-	results := out["results"].([]map[string]any)
+	results := out.Body["results"].([]websearch.Result)
 	// Same policy as the Cloudflare hub (package websearch): Serper, Brave and SearXNG run in parallel; Tavily is the
 	// paid fallback and stays idle because those already returned enough results.
 	if len(results) != 3 {
 		t.Fatalf("expected 3 deduplicated RRF results, got %d: %+v", len(results), results)
 	}
 	top := results[0]
-	if top["url"] != "https://shared.example.com/article/" || len(top["providers"].([]string)) != 4 {
+	if top.URL != "https://shared.example.com/article/" || len(top.Providers) != 4 {
 		t.Fatalf("expected the shared article ranked #1 with 4 fused sources, got %+v", top)
 	}
 	for _, r := range results {
-		if strings.Contains(r["title"].(string), "<script>") {
-			t.Fatalf("raw <script> leaked in search title: %q", r["title"])
+		if strings.Contains(r.Title, "<script>") {
+			t.Fatalf("raw <script> leaked in search title: %q", r.Title)
 		}
-		if strings.Contains(r["url"].(string), "tavily-only") {
+		if strings.Contains(r.URL, "tavily-only") {
 			t.Fatalf("Tavily must not run when results are not thin: %+v", r)
 		}
 	}
@@ -369,7 +371,7 @@ func TestExecuteWebSearchRRFAndOTLPSecretStripping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("thin search: %v", err)
 	}
-	if tr := thin["results"].([]map[string]any); len(tr) != 1 || tr[0]["url"] != "https://tavily-only.example.com/post" {
+	if tr := thin.Body["results"].([]websearch.Result); len(tr) != 1 || tr[0].URL != "https://tavily-only.example.com/post" {
 		t.Fatalf("Tavily fallback = %+v", thin)
 	}
 
@@ -564,5 +566,54 @@ func TestFetchesDoNotPushOutWarnings(t *testing.T) {
 	}
 	if !foundBypassUsed {
 		t.Errorf("robots_bypass_used crawl warning was not persisted immediately: %+v", savedEvents)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestExecuteWebSearchHonorsContextCancelDuringPacingWait(t *testing.T) {
+	providerHealth = websearch.Health{}
+	t.Cleanup(func() { providerHealth = websearch.Health{} })
+
+	var hits atomic.Int32
+	client := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			hits.Add(1)
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"web":{"results":[{"url":"https://a.example.com","title":"A","description":"a"}]}}`)),
+				Request:    r,
+			}, nil
+		}),
+	}
+	cfg := SearchConfig{BraveAPIKey: "brave-test-key", OperatorClient: client}
+
+	if _, err := ExecuteWebSearch(context.Background(), cfg, SearchParams{
+		Payload: []byte(`{"query":"first","providers":["brave"],"noCache":true}`),
+	}); err != nil {
+		t.Fatalf("first ExecuteWebSearch: %v", err)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("hits after first search = %d, want 1", hits.Load())
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := ExecuteWebSearch(ctx, cfg, SearchParams{
+		Payload: []byte(`{"query":"second","providers":["brave"],"noCache":true}`),
+	})
+	elapsed := time.Since(start)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("second ExecuteWebSearch err = %v, want context.DeadlineExceeded (elapsed %v)", err, elapsed)
+	}
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("cancelled search waited %v in pacing queue, want < 500ms", elapsed)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("cancelled search still fired provider call: hits = %d, want 1", hits.Load())
 	}
 }

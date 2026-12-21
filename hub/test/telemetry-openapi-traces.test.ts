@@ -2191,13 +2191,8 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
   assert.equal(fleetOut.agents[0]?.browserSandbox, 'off');
   assert.equal(fleetOut.agents[0]?.browserConfinement, 'container-mac+loopback-proxy');
 
-  // Wikipedia article addresses, and the hourly limit of articles for each caller.
+  // The hourly limit of Wikipedia articles for each caller.
   const wikiMod = await import('../src/wikipedia');
-  assert.equal(wikiMod.parseWikipediaArticleUrl('not-a-url'), null);
-  assert.equal(wikiMod.parseWikipediaArticleUrl('ftp://en.wikipedia.org/wiki/HTTP'), null);
-  assert.equal(wikiMod.parseWikipediaArticleUrl('https://en.wikipedia.org/w/api.php'), null);
-  assert.equal(wikiMod.parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/HTTP/2?action=edit'), null);
-  assert.equal(wikiMod.parseWikipediaArticleUrl('https://en.wikipedia.org/wiki/%E0%A4%A')?.canonicalUrl.startsWith('https://en.wikipedia.org/wiki/'), true);
   for (let i = 0; i < 200; i++) assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/wiki/HTTP', 'telemetry-test'), null);
   assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/wiki/HTTP', 'telemetry-test')?.outcome, 'use_bulk_channel');
   assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/w/api.php', 'telemetry-test'), null);

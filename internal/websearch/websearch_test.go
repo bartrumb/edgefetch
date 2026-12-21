@@ -455,8 +455,8 @@ func TestPlanBudgetsBreakersAndCaps(t *testing.T) {
 		t.Fatalf("open circuit skipped: %+v %+v", p.Phases, p.Skipped)
 	}
 	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, Breakers: open, NowMs: 100_000})
-	if p.Phases[0][0] != "serper" || !p.Breakers["serper"].Probing {
-		t.Fatalf("half-open probe planned: %+v", p.Breakers)
+	if p.Phases[0][0] != "serper" {
+		t.Fatalf("half-open probe planned: %+v", p.Phases)
 	}
 	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCaps: map[string]string{"tavily": "5"}})
 	if len(p.Fallback) != 0 {

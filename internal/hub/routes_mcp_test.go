@@ -16,6 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 type routeTestEnv struct {
@@ -72,7 +73,7 @@ func newRouteTestEnv(t *testing.T, opClient *http.Client) *routeTestEnv {
 		PublicOrigin:      "https://hub.edgefetch.test",
 		ListAgents:        func() map[string]any { return map[string]any{"connected": 1, "agents": []string{"mock-1"}} },
 		ExecuteWebSearch: func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
-			return &WebSearchResponse{Provider: "mock-search", Query: req.Query, Results: []WebSearchHit{{Title: "Result 1", URL: "https://example.com/r1", Snippet: "Mock search snippet", Score: 0.95}}}, nil
+			return &WebSearchResponse{Provider: "mock-search", Query: req.Query, Results: []WebSearchHit{{Result: websearch.Result{Title: "Result 1", URL: "https://example.com/r1", Score: 0.95}, Snippet: "Mock search snippet"}}}, nil
 		},
 		ListConnectedMcp: func(_ context.Context, _ string) ([]ConnectedMcpConfig, error) {
 			rte.mu.Lock()

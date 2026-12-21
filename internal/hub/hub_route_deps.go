@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"maps"
@@ -255,7 +256,7 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 	}
 	for _, name := range req.Collections {
 		key, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, name)
-		params.Collections = append(params.Collections, hubstore.SearchCollection{Key: key, Name: name})
+		params.Collections = append(params.Collections, websearch.StoredCollection{Key: key, Name: name})
 	}
 	if req.Payload != nil {
 		body := maps.Clone(req.Payload)
@@ -265,26 +266,25 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 			params.Payload = b
 		}
 	}
-	rawRes, err := hubstore.ExecuteWebSearch(ctx, w.searchConfig(), params)
+	found, err := hubstore.ExecuteWebSearch(ctx, w.searchConfig(), params)
 	if err != nil {
 		return nil, err
 	}
-	var hits []WebSearchHit
-	if b, mErr := json.Marshal(rawRes["results"]); mErr == nil {
-		_ = json.Unmarshal(b, &hits)
-	}
-	prov := "collections"
-	if pu, ok := rawRes["providersUsed"].([]string); ok && len(pu) > 0 {
-		prov = strings.Join(pu, ",")
-	}
-	failed, _ := rawRes["providerErrors"].([]map[string]string)
-	details := map[string]any{}
-	for _, field := range []string{"via", "cached", "unhonoredOptions", "providerErrors", "rerank", "class", "costUsd", "trace"} {
-		if v, ok := rawRes[field]; ok {
-			details[field] = v
+	out := &WebSearchResponse{Provider: cmp.Or(strings.Join(found.Sources, ","), "collections"), Query: req.Query, Details: map[string]any{"via": found.Via}}
+	for field, v := range found.Body {
+		switch v := v.(type) {
+		case []websearch.Result:
+			for _, r := range v {
+				out.Results = append(out.Results, WebSearchHit{Result: r, Description: r.Content, Snippet: r.Content})
+			}
+		case []websearch.ProviderError:
+			out.FailedProviders = len(v)
+			out.Details[field] = v
+		default:
+			out.Details[field] = v
 		}
 	}
-	return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits, FailedProviders: len(failed), Details: details}, nil
+	return out, nil
 }
 
 // searchMonthCaps returns the SEARCH_BUDGET_<PROVIDER>_USD_MONTH settings of the known search providers.

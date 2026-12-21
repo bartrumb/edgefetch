@@ -129,6 +129,15 @@ func TestConnectorTestEndpoint(t *testing.T) {
 	if code, out := askAdmin(t, m, ownerSession, test, `{"remoteUrl":"https://server.smithery.ai/mcp"}`); code != http.StatusForbidden || out["error"] != "community_mcp_vault_blocked" {
 		t.Errorf("community directory host: %d %v", code, out)
 	}
+	if code, out := askAdmin(t, m, ownerSession, test, `{"remoteUrl":"https://api.linkedin.com/mcp"}`); code != http.StatusForbidden || out["error"] != "closed_api_refusal" || out["target"] != "linkedin" {
+		t.Errorf("closed API target: %d %v", code, out)
+	}
+	if code, out := askAdmin(t, m, ownerSession, test, `{"remoteUrl":"https://mcp.example.com/mcp","untrusted":"true"}`); code != http.StatusForbidden || out["error"] != "community_mcp_vault_blocked" {
+		t.Errorf("string untrusted flag: %d %v", code, out)
+	}
+	if code, out := askAdmin(t, m, ownerSession, test, `{"slug":"linear","trustTier":"community"}`); code != http.StatusForbidden || out["error"] != "community_mcp_vault_blocked" {
+		t.Errorf("saved connector override metadata: %d %v", code, out)
+	}
 	if len(asked) != 0 {
 		t.Errorf("a refused test still ran: %v", asked)
 	}
@@ -201,7 +210,7 @@ func TestAdminFetchEndpoint(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	m.HandleAdminFetch(rec, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/admin/api/fetch", strings.NewReader(`{"url":"https://example.com"}`)), ownerSession, false)
+	m.HandleAdminFetch(rec, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/admin/api/fetch", strings.NewReader(`{"url":"https://example.com","includeBody":true}`)), ownerSession, false)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("owner fetch: %d %s", rec.Code, rec.Body.String())
 	}

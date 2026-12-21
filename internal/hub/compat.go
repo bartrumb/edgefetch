@@ -90,10 +90,9 @@ func writeCompat(w http.ResponseWriter, status int, body map[string]any, isPriva
 	case http.StatusUnauthorized:
 		w.Header().Set("WWW-Authenticate", "Bearer")
 	case http.StatusForbidden:
-		if scope == "" {
-			scope = "crawl:fetch"
+		if scope != "" {
+			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="`+scope+`"`)
 		}
-		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="`+scope+`"`)
 	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)

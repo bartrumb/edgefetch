@@ -32,6 +32,7 @@ test('the key directory is signed with the key it publishes', async () => {
   for (const secret of [key.seed, both]) {
     const res = await ask(DIRECTORY, { BOT_SIGNING_PRIVATE_KEY: secret });
     assert.match(res.headers.get('content-type') ?? '', /^application\/http-message-signatures-directory\+json/);
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=240');
     const body = await res.text();
     const { keys } = JSON.parse(body) as { keys: Key[] };
     assert.deepEqual(keys.map((k) => [k.kid, k.x]), [[key.kid, key.publicKey]]);
@@ -75,9 +76,12 @@ test('a hub without a usable private key does not claim to sign', async () => {
     const env = { BOT_SIGNING_PRIVATE_KEY: secret };
     const directory = await ask(DIRECTORY, env);
     assert.equal(directory.status, 200);
+    assert.equal(directory.headers.get('cache-control'), 'public, max-age=3600');
     assert.equal(directory.headers.get('signature'), null);
     assert.deepEqual(await directory.json(), { keys: [] });
-    const { webBotAuth } = (await (await ask(DOCUMENT, env)).json()) as { webBotAuth: { directorySelfSigned: boolean } };
+    const botRes = await ask(DOCUMENT, env);
+    assert.equal(botRes.headers.get('cache-control'), 'public, max-age=3600');
+    const { webBotAuth } = (await botRes.json()) as { webBotAuth: { directorySelfSigned: boolean } };
     assert.equal(webBotAuth.directorySelfSigned, false);
   }
 });
@@ -86,25 +90,33 @@ test('the bot document names the crawler, its contact and its rules', async () =
   const key = newKey();
   const doc = (await (
     await ask(DOCUMENT, { BOT_SIGNING_PRIVATE_KEY: key.seed, USER_AGENT: 'CustomUA/1.0', BOT_CONTACT_URL: 'https://contact.example.com' })
-  ).json()) as { policies: object };
-  assert.deepEqual(
-    { ...doc, policies: undefined },
-    {
-      bot: 'EdgeFetch',
-      version: '2.4.0',
-      category: 'user-triggered-agent-retrieval',
-      userAgent: 'CustomUA/1.0',
-      operatorContact: 'https://contact.example.com',
-      policies: undefined,
-      webBotAuth: { rfc9421Supported: true, directorySelfSigned: true, directoryUrl: DIRECTORY, activeKeyIds: [key.kid] },
+  ).json()) as object;
+  assert.deepEqual(doc, {
+    bot: 'EdgeFetch',
+    version: '2.4.0',
+    category: 'user-triggered-agent-retrieval',
+    userAgent: 'CustomUA/1.0',
+    operatorContact: 'https://contact.example.com',
+    policies: {
+      robotsTxt: 'strict-rfc9309',
+      contentSignals: 'honored (ai-input)',
+      crawlDelay: 'honored',
+      retryAfter: 'honored',
+      antiBotChallenges: 'halt-immediately-never-bypass',
+      aiModelTraining: false,
     },
-  );
+    webBotAuth: { rfc9421Supported: true, directorySelfSigned: true, directoryUrl: DIRECTORY, activeKeyIds: [key.kid] },
+  });
   const exempting = (await (await ask(DOCUMENT, {}, undefined, ['docs.example.com'])).json()) as { policies: { robotsTxt: string } };
   assert.equal(exempting.policies.robotsTxt, 'rfc9309-except-hosts-exempted-by-operator');
 });
 
 test('only GET and HEAD are answered', async () => {
-  assert.equal(await (await ask(DIRECTORY, {}, { method: 'HEAD' })).text(), '');
+  for (const url of [DIRECTORY, DOCUMENT]) {
+    const res = await ask(url, {}, { method: 'HEAD' });
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), '');
+  }
   for (const [url, method] of [[DOCUMENT, 'POST'], ['https://hub.example.com/other', 'GET']] as const) {
     assert.equal(await handleBotTransparencyRoutes(new Request(url, { method }), new URL(url), {}, '2.4.0'), null);
   }

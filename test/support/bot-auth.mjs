@@ -1,6 +1,5 @@
 /**
- * Standalone RFC 9421 Web Bot Auth test helpers for unbundled Node 22 E2E suites (`test/*.mjs`).
- * Independent of `hub/src/bot-auth.ts` and the Worker WASM bundle; uses standard WebCrypto only.
+ * RFC 9421 Web Bot Auth test verifiers, request signer, and keygen helpers for unbundled Node 22 E2E suites (`test/*.mjs`).
  */
 
 const BOT_DIRECTORY_PATH = '/.well-known/http-message-signatures-directory';
@@ -39,7 +38,7 @@ function newNonce() {
  * Computes the RFC 7638 SHA-256 JWK Thumbprint (`kid`) of a 32-byte Ed25519 public key,
  * matching Go `botauth.ComputeJWKThumbprint` byte-for-byte.
  */
-export async function computeEd25519JwkThumbprint(pubKeyBytes) {
+async function computeEd25519JwkThumbprint(pubKeyBytes) {
   if (pubKeyBytes.byteLength !== 32) {
     throw new Error(`Expected 32-byte Ed25519 public key, got ${pubKeyBytes.byteLength}`);
   }
@@ -88,32 +87,6 @@ function signatureAgentValue(directoryUrl) {
   }
   if (u.search || u.hash || u.pathname.replace(/\/$/, '') !== BOT_DIRECTORY_PATH) return dir;
   return `${u.protocol}//${u.host}`.toLowerCase();
-}
-
-/** Signs a `/.well-known/http-message-signatures-directory` HTTP response per draft-meunier. */
-export async function signDirectoryResponse(params) {
-  const raw = base64ToBytes(params.privateKeyEncoded);
-  const seed = raw.byteLength === 64 ? raw.subarray(0, 32) : raw;
-  if (seed.byteLength !== 32) {
-    throw new Error(`Invalid Ed25519 private key length: ${raw.byteLength}`);
-  }
-  const { privateKey, kid } = await importEd25519Seed(seed);
-  const bodyBytes = new TextEncoder().encode(params.body);
-  const shaBuf = await crypto.subtle.digest('SHA-256', bodyBytes);
-  const contentDigest = `sha-256=:${bytesToBase64(new Uint8Array(shaBuf))}:`;
-
-  const authority = params.authority.trim().toLowerCase();
-  const created = Math.floor((params.nowMs ?? Date.now()) / 1_000);
-  const expires = created + (params.ttlSeconds ?? 300);
-  const sigParams = `("@authority";req);created=${created};expires=${expires};keyid="${kid}";alg="ed25519";nonce="${newNonce()}";tag="http-message-signatures-directory"`;
-  const sigBase = [`"@authority";req: ${authority}`, `"@signature-params": ${sigParams}`].join('\n');
-
-  const sigBuf = await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new TextEncoder().encode(sigBase));
-  return {
-    'content-digest': contentDigest,
-    'signature-input': `sig1=${sigParams}`,
-    signature: `sig1=:${bytesToBase64(new Uint8Array(sigBuf))}:`,
-  };
 }
 
 /** Verifies a `draft-meunier-http-message-signatures-directory` `sig1` response signature covering `"@authority";req`. */

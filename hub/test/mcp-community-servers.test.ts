@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { handleAdminRoute } from '../src/admin';
 import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry';
-import { buildMaskedAuthSummary, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
+import { sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
 
@@ -58,7 +58,8 @@ test('directory servers are marked untrusted, and no credential can be stored fo
     return new Response('Unauthorized', { status: 401 });
   }) as typeof fetch;
 
-  const disc = await discoverMcps({ query: 'github', fetchFn: mockFetch, selfHost: 'hub.example', bypassCache: true });
+  resetMcpRegistryCacheForTests();
+  const disc = await discoverMcps({ query: 'github', fetchFn: mockFetch, selfHost: 'hub.example' });
   assert.equal(disc.ok, true);
   const official = disc.servers.find((s) => s.sources.includes('official-registry'));
   assert.ok(official);
@@ -193,7 +194,7 @@ test('the admin test call refuses a stored directory server before it reads the 
     authType: 'headers',
     secretVersion: sealed.secretVersion,
     encryptedCredentials: sealed.ciphertext,
-    authSummary: buildMaskedAuthSummary(secretPayload),
+    authSummary: { authMode: 'bearer', headerNames: ['Authorization'], maskedBadge: 'Bearer' },
     domains: [],
     autoRouteScrape: false,
     cachedTools: [],

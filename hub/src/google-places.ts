@@ -1,62 +1,58 @@
-/** Google Places, which the `company` tool asks for headquarters details. */
+/** Asks Google Maps for the headquarters of a company. What to ask is decided in Go (`internal/company`). */
 import { readTextCapped } from './bytes';
+import type { QueryMcpCallInput } from './mcp-federation';
+import type { QueryMcpCallOutput } from './mcp-sanitize';
 import { callCoreWasm } from './wasm-bridge';
 
-/** The Google Maps search for a company, or '' when the input names none. */
-export function companyPlacesQuery({ name, domain }: { name?: unknown; domain?: unknown }): string {
+const PLACES_TIMEOUT_MS = 10_000;
+const MAX_PLACES_BYTES = 2 * 1024 * 1024;
+
+/** `company.PlacesRequest` */
+interface PlacesRequest {
+  query: string;
+  url: string;
+  fieldMask: string;
+  body: string;
+}
+
+interface PlacesSources {
+  /** Asks the servers that the caller connected. A connected Google Maps goes before the hub's own key. */
+  askConnected?: ((input: QueryMcpCallInput) => Promise<QueryMcpCallOutput>) | undefined;
+  /** The hub's own key. Google bills its project. */
+  apiKey: string;
+  fetchFn: typeof fetch;
+}
+
+/** The answer of Google Maps as JSON text, or '' when there is none. */
+export async function findCompanyPlaces(company: { name?: unknown; domain?: unknown }, sources: PlacesSources): Promise<string> {
+  const { askConnected, apiKey, fetchFn } = sources;
   try {
-    const plan = callCoreWasm<{ name?: string; domain?: string }>('company_plan', { ...(name ? { name } : {}), ...(domain ? { domain } : {}) });
-    return callCoreWasm<{ query: string }>('company_places_query', { name: plan.name ?? '', domain: plan.domain ?? '' }).query;
+    const { name, domain } = company;
+    const { request, server } = callCoreWasm<{ request: PlacesRequest | null; server: string }>('company_places_request', { name, domain });
+    if (!request) return '';
+    const connected = askConnected && (await askMapsServer(request.query, server, askConnected).catch(() => ''));
+    return connected || (apiKey ? await askPlacesApi(request, apiKey, fetchFn) : '');
   } catch {
-    return '';
+    return ''; // The company is looked up without its places.
   }
 }
 
-const PLACES_TEXT_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText';
-const PLACES_FIELD_MASK = [
-  'places.displayName',
-  'places.formattedAddress',
-  'places.location',
-  'places.googleMapsUri',
-  'places.nationalPhoneNumber',
-  'places.internationalPhoneNumber',
-  'places.rating',
-  'places.userRatingCount',
-  'places.websiteUri',
-  'places.types',
-].join(',');
+async function askMapsServer(query: string, server: string, ask: NonNullable<PlacesSources['askConnected']>): Promise<string> {
+  const listed = await ask({ action: 'list_tools', server });
+  if (listed.status !== 200) return '';
+  const { call } = callCoreWasm<{ call: QueryMcpCallInput | null }>('company_places_call', { tools: listed.body.tools, query });
+  const found = call && (await ask(call));
+  return found?.status === 200 ? JSON.stringify(found.body.result ?? found.body) : '';
+}
 
-/**
- * Google Places API (New) Text Search with the hub's own `GOOGLE_MAPS_API_KEY` (admin-managed secret). Used by the
- * `company` tool when the caller has no Google Maps MCP connected. Returns the raw `{places:[...]}` JSON text (the
- * shape Go `company.Merge` parses), or null on any failure. Billed to the key's Google Cloud project.
- */
-export async function searchPlacesWithApiKey(params: {
-  apiKey: string;
-  query: string;
-  fetchFn: typeof fetch;
-  timeoutMs?: number;
-}): Promise<string | null> {
-  const query = params.query.trim().slice(0, 300);
-  if (!query || !params.apiKey.trim()) return null;
-  try {
-    const resp = await params.fetchFn(PLACES_TEXT_SEARCH_URL, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-goog-api-key': params.apiKey.trim(),
-        'x-goog-fieldmask': PLACES_FIELD_MASK,
-      },
-      body: JSON.stringify({ textQuery: query, pageSize: 5 }),
-      signal: AbortSignal.timeout(params.timeoutMs ?? 10_000),
-    });
-    if (!resp.ok) {
-      await resp.body?.cancel().catch(() => undefined);
-      return null;
-    }
-    const text = await readTextCapped(resp, 2 * 1024 * 1024);
-    return text || null;
-  } catch {
-    return null;
-  }
+async function askPlacesApi({ url, fieldMask, body }: PlacesRequest, apiKey: string, fetchFn: typeof fetch): Promise<string> {
+  const response = await fetchFn(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey, 'x-goog-fieldmask': fieldMask },
+    body,
+    signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
+  });
+  if (response.ok) return readTextCapped(response, MAX_PLACES_BYTES);
+  await response.body?.cancel().catch(() => undefined);
+  return '';
 }

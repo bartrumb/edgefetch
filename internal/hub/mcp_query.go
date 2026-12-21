@@ -29,10 +29,8 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 func (h *RouteHandler) queryConnectedServers(ctx context.Context, payload map[string]any, p AuthPrincipal) *mcpfed.QueryReply {
 	input, _ := json.Marshal(payload)
 	query, refusal := mcpfed.ReadQuery(input, nil)
-	if needed := query.MissingScope(p.HasScope); needed != "" {
-		return &mcpfed.QueryReply{Status: http.StatusForbidden, Body: mcpfed.OrderedObject{
-			{Key: "ok", Value: false}, {Key: "error", Value: "insufficient_scope"}, {Key: "required", Value: needed},
-		}}
+	if missing := query.RefuseScope(p.HasScope); missing != nil {
+		return missing
 	}
 	if refusal != nil {
 		return refusal
@@ -149,7 +147,7 @@ func (h *RouteHandler) sendConnectedRPC(ctx context.Context, plan mcpfed.QueryPl
 		}
 	}
 	unreachable := func(err error) *mcpfed.ExchangeFailure {
-		return &mcpfed.ExchangeFailure{Status: 502, Error: "remote_mcp_unreachable", Message: err.Error()}
+		return mcpfed.ServerUnreachable(err.Error(), plan.Origin, secret)
 	}
 	resp, err := h.safeOutboundClientFor(req.URL).Do(req)
 	if err != nil {
@@ -157,20 +155,25 @@ func (h *RouteHandler) sendConnectedRPC(ctx context.Context, plan mcpfed.QueryPl
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, &mcpfed.ExchangeFailure{Status: 401, Error: "remote_mcp_unauthorized", Message: "Remote MCP server rejected credentials (HTTP 401 Unauthorized)"}
+		return nil, mcpfed.ExchangeFailed("unauthorized", 0)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, mcpfed.MaxRemoteMCPResponseBytes+1))
 	if err != nil {
 		return nil, unreachable(err)
 	}
 	if len(raw) > mcpfed.MaxRemoteMCPResponseBytes {
-		return nil, &mcpfed.ExchangeFailure{Status: 502, Error: "remote_mcp_response_too_large", Message: "Remote MCP response exceeded the 4 MiB limit of an exchange"}
+		return nil, mcpfed.ExchangeFailed("too_large", 0)
 	}
-	answer, _, found := mcpfed.ParseRemoteJSONRPCBody(string(raw), resp.Header.Get("Content-Type"), mcpfed.RPCID{Present: true, Str: connectedRPCID})
-	if !found {
-		return nil, &mcpfed.ExchangeFailure{Status: 502, Error: "remote_mcp_invalid_jsonrpc", Message: "Remote MCP server did not return a valid JSON-RPC 2.0 response matching request id"}
+	answer, tooDeep, found := mcpfed.ParseRemoteJSONRPCBody(string(raw), resp.Header.Get("Content-Type"), mcpfed.RPCID{Present: true, Str: connectedRPCID})
+	switch {
+	case found:
+		return answer, nil
+	case tooDeep:
+		return nil, mcpfed.ExchangeFailed("too_deep", 0)
+	case resp.StatusCode >= 300:
+		return nil, mcpfed.ExchangeFailed("http", resp.StatusCode)
 	}
-	return answer, nil
+	return nil, mcpfed.ExchangeFailed("no_reply", 0)
 }
 
 // resolveMcpSecret opens the credentials of a connected server.

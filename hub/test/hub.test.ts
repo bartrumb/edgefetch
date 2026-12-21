@@ -3920,6 +3920,22 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
         askNode: nodeReading(execCompatFetch, { env: compatEnv }),
       });
     }
+    const crawlWithoutRobots = (hosts: string[]) =>
+      handleCompatRoutes({
+        request: new Request('https://hub.example.com/v2/crawl', {
+          method: 'POST',
+          headers: compatHeaders,
+          body: JSON.stringify({ url: 'https://example.com/docs', limit: 1, respectRobots: false }),
+        }),
+        url: new URL('https://hub.example.com/v2/crawl'),
+        env: compatEnv,
+        oauthStore: memOauth,
+        askNode: nodeReading(execCompatFetch, { env: compatEnv }),
+        resolveEffectiveBypassAllowlist: async () => hosts,
+        waitUntil: (p) => { void p.catch(() => undefined); },
+      });
+    assert.equal((await crawlWithoutRobots([]))?.status, 400, 'robots.txt counts unless the owner listed the site');
+    assert.equal((await crawlWithoutRobots(['*.example.com', 'example.com']))?.status, 200, 'the owner listed the site');
     assert.equal(
       (await handleCompatRoutes({
         request: new Request('https://hub.example.com/v2/unknown', { method: 'GET', headers: compatHeaders }),

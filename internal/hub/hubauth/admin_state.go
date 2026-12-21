@@ -4,11 +4,11 @@ import (
 	"cmp"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -113,24 +113,6 @@ func (m *Manager) HandleAdminMcpRegistry(w http.ResponseWriter, r *http.Request,
 	writeJSONResp(w, isHTTPS, status, out)
 }
 
-func refuseConnectorTarget(slug, name, remoteURL, remoteOrigin, trustTier string, untrusted bool, source string) (int, map[string]any) {
-	if closed := mcpfed.CheckClosedAPIMCPTarget(slug, name, remoteURL, remoteOrigin); closed.Refused {
-		return http.StatusForbidden, map[string]any{"ok": false, "error": closed.Error, "message": closed.Guidance, "target": closed.Target}
-	}
-	if mcpfed.IsCommunityDirectoryMcpBlocked(slug, name, remoteURL, remoteOrigin, trustTier, untrusted, source) {
-		return http.StatusForbidden, map[string]any{
-			"ok":      false,
-			"error":   "community_mcp_vault_blocked",
-			"message": "Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.",
-		}
-	}
-	return 0, nil
-}
-
-func isUntrustedFlag(v any) bool {
-	return v == true || v == "true" || v == "1"
-}
-
 // HandleAdminMcpTest serves POST /admin/api/mcp/test: it lists the tools of a saved connector, named by slug or id, or
 // of the one typed into the form.
 func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, sess verifiedSession, origin string, isHTTPS bool) {
@@ -141,57 +123,31 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 		refuse(http.StatusNotImplemented, "not_implemented", "This hub cannot test connectors.")
 		return
 	}
-	buf, tooBig, err := readCappedBody(w, r, 65536)
-	if tooBig {
-		refuse(http.StatusRequestEntityTooLarge, "payload_too_large", "The request is too large.")
+	form, fields, status, problem := readConnectorForm(w, r)
+	if problem != "" {
+		refuse(status, problem, "The request is too large or not valid JSON.")
 		return
 	}
-	var body struct {
-		ID          string          `json:"id"`
-		Slug        string          `json:"slug"`
-		Name        string          `json:"name"`
-		RemoteURL   string          `json:"remoteUrl"`
-		Transport   string          `json:"transport"`
-		TrustTier   string          `json:"trustTier"`
-		Untrusted   any             `json:"untrusted"`
-		Source      string          `json:"source"`
-		BearerToken *string         `json:"bearerToken"`
-		Headers     json.RawMessage `json:"headers"`
+	saved, _ := hubrules.OptionalText(fields, "slug")
+	if saved == "" {
+		saved, _ = hubrules.OptionalText(fields, "id")
 	}
-	if err != nil || json.Unmarshal(buf, &body) != nil {
-		refuse(http.StatusBadRequest, "invalid_json", "The request is not valid JSON.")
+	if address, _ := hubrules.OptionalText(fields, "remoteUrl"); saved != "" && address == "" {
+		var sent mcpfed.ServerIdentity
+		_ = json.Unmarshal(form, &sent)
+		m.testSavedConnector(w, r, sess, saved, sent, isHTTPS)
 		return
 	}
-	trustTier, untrusted, source := strings.TrimSpace(body.TrustTier), isUntrustedFlag(body.Untrusted), strings.TrimSpace(body.Source)
-	if saved := strings.TrimSpace(cmp.Or(body.Slug, body.ID)); saved != "" && strings.TrimSpace(body.RemoteURL) == "" {
-		m.testSavedConnector(w, r, sess, saved, trustTier, untrusted, source, isHTTPS)
-		return
-	}
-
-	selfHost := ""
-	if u, uErr := url.Parse(origin); uErr == nil {
-		selfHost = u.Hostname()
-	}
-	urlCheck := ValidateFederatedMcpServerURL(strings.TrimSpace(body.RemoteURL), selfHost)
-	if !urlCheck.OK {
-		refuse(http.StatusBadRequest, "invalid_remote_url", urlCheck.Reason)
-		return
-	}
-	slug := mcpfed.NormalizeMCPConnectorSlug(cmp.Or(strings.TrimSpace(body.Slug), strings.TrimSpace(body.Name), urlCheck.Hostname))
-	if st, refused := refuseConnectorTarget(slug, strings.TrimSpace(body.Name), urlCheck.Normalized, urlCheck.Origin, trustTier, untrusted, source); refused != nil {
-		writeJSONResp(w, isHTTPS, st, refused)
-		return
-	}
-	hdrs, ok, msg := mcpfed.SanitizeSecretHeadersInput(body.BearerToken, body.Headers, len(body.Headers) > 0)
-	if !ok {
-		refuse(http.StatusBadRequest, "invalid_headers", msg)
+	server, refusal := mcpfed.ReadConnectorServer(form, hostnameOf(origin))
+	if refusal != nil {
+		writeJSONResp(w, isHTTPS, refusal.Status, refusal.Body)
 		return
 	}
 	typed := ConnectedMcpServer{
-		ID: "unsaved", Name: urlCheck.Hostname, RemoteURL: urlCheck.Normalized, RemoteOrigin: urlCheck.Origin,
-		Transport: body.Transport, Headers: map[string]string{},
+		ID: "unsaved", Name: server.Hostname, RemoteURL: server.RemoteURL, RemoteOrigin: server.RemoteOrigin,
+		Transport: server.Transport, Headers: map[string]string{},
 	}
-	for _, h := range hdrs {
+	for _, h := range server.Secret.Headers {
 		if v, isText := h.Value.(string); isText {
 			typed.Headers[h.Key] = v
 		}
@@ -200,7 +156,7 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 	writeJSONResp(w, isHTTPS, status, out)
 }
 
-func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, sess verifiedSession, ref, trustTier string, untrusted bool, source string, isHTTPS bool) {
+func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, sess verifiedSession, ref string, sent mcpfed.ServerIdentity, isHTTPS bool) {
 	ownerID := sess.EffectiveOwnerID()
 	var found mcpfed.StoredMCPServerRow
 	m.mu.Lock()
@@ -215,8 +171,19 @@ func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, ses
 		writeJSONResp(w, isHTTPS, http.StatusNotFound, map[string]any{"ok": false, "error": "mcp_server_not_found"})
 		return
 	}
-	if st, refused := refuseConnectorTarget(found.Slug, found.Name, found.RemoteURL, found.RemoteOrigin, trustTier, untrusted, source); refused != nil {
-		writeJSONResp(w, isHTTPS, st, refused)
+	refusal := found.Refusal()
+	if refusal == nil {
+		refusal = mcpfed.ServerIdentity{
+			Slug: found.Slug, Name: found.Name, RemoteURL: found.RemoteURL, RemoteOrigin: found.RemoteOrigin,
+			TrustTier: sent.TrustTier, Untrusted: sent.Untrusted, Source: sent.Source,
+		}.Refusal()
+	}
+	if refusal != nil {
+		body := map[string]any{"ok": false, "error": refusal.Error, "message": refusal.Message}
+		if refusal.Target != "" {
+			body["status"], body["target"], body["guidance"] = "closed_api_refusal", refusal.Target, refusal.Message
+		}
+		writeJSONResp(w, isHTTPS, http.StatusForbidden, body)
 		return
 	}
 	out, status := m.cfg.Callbacks.TestConnector(r.Context(), sess.Principal, found.ID, nil)
@@ -236,16 +203,13 @@ func (m *Manager) recordConnectorTest(tested mcpfed.StoredMCPServerRow, out map[
 		if row.UserID != tested.UserID || row.ID != tested.ID || row.RemoteURL != tested.RemoteURL {
 			continue
 		}
-		now := m.cfg.Now().UnixMilli()
-		row.UpdatedAt = now
-		if passed, _ := out["ok"].(bool); passed {
-			row.LastVerifiedAt, row.LastError = &now, nil
-		} else {
-			message, _ := out["message"].(string)
-			code, _ := out["error"].(string)
-			text := cmp.Or(message, code)
-			row.LastError = &text
-		}
+		// The test has stored the tools already.
+		test := mcpfed.ConnectorTest{Tools: row.CachedTools}
+		test.OK, _ = out["ok"].(bool)
+		message, _ := out["message"].(string)
+		code, _ := out["error"].(string)
+		test.Message = cmp.Or(message, code)
+		row.RecordTest(test, m.cfg.Now().UnixMilli())
 		m.st.McpServers[key] = row
 		_ = m.saveLocked()
 		return

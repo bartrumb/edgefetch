@@ -8,8 +8,8 @@
 import type { HubEventInput } from './activity-log';
 import { callCoreWasm } from './wasm-bridge';
 
-export const ROBOTS_BYPASS_SETTING_KEY = 'robots_bypass_hosts';
-export const ROBOTS_BYPASS_CACHE_TTL_MS = 10_000;
+const ROBOTS_BYPASS_SETTING_KEY = 'robots_bypass_hosts';
+const ROBOTS_BYPASS_CACHE_TTL_MS = 10_000;
 
 export interface RobotsBypassView {
   hosts: string[];
@@ -55,218 +55,97 @@ export interface RobotsBypassStorageDeps {
   cacheScope?: object | string;
 }
 
-const d1SettingsVerified = new WeakSet<object>();
+const CREATE_SETTINGS_TABLE =
+  'CREATE TABLE IF NOT EXISTS hub_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)';
 
-async function ensureMetaSettingsTable(db: D1Database): Promise<void> {
-  const key = db as unknown as object;
-  if (d1SettingsVerified.has(key)) return;
+/** D1 has a copy, for a hub whose Durable Object lost its storage. A setting that cannot be read allows nothing. */
+async function readStored({ getHubSetting, metaDb }: RobotsBypassStorageDeps): Promise<string> {
   try {
-    await db
-      .prepare('CREATE TABLE IF NOT EXISTS hub_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)')
-      .run();
-    d1SettingsVerified.add(key);
+    const value = (await getHubSetting?.(ROBOTS_BYPASS_SETTING_KEY))?.trim();
+    if (value || !metaDb) return value ?? '';
+    const row = await metaDb
+      .prepare('SELECT value FROM hub_settings WHERE key = ?')
+      .bind(ROBOTS_BYPASS_SETTING_KEY)
+      .first<{ value?: string }>();
+    return row?.value ?? '';
   } catch {
-    // A read-only database: the read or write that follows reports it.
+    return ''; // Not the copy instead: it can still have a site that was removed.
   }
 }
 
-async function readStoredSettingJson(deps: RobotsBypassStorageDeps): Promise<string | null> {
-  if (deps.getHubSetting) {
-    try {
-      const val = await deps.getHubSetting(ROBOTS_BYPASS_SETTING_KEY);
-      if (typeof val === 'string' && val.trim() !== '') return val;
-    } catch {
-      // Fall through to metaDb if available.
-    }
+async function writeStored({ setHubSetting, metaDb }: RobotsBypassStorageDeps, value: string, now: number): Promise<void> {
+  await setHubSetting?.(ROBOTS_BYPASS_SETTING_KEY, value);
+  if (!metaDb) return;
+  try {
+    await metaDb.prepare(CREATE_SETTINGS_TABLE).run();
+    await metaDb
+      .prepare('INSERT OR REPLACE INTO hub_settings (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind(ROBOTS_BYPASS_SETTING_KEY, value, now)
+      .run();
+  } catch {
+    if (!setHubSetting) throw new Error('settings_save_failed');
   }
-  if (deps.metaDb) {
-    try {
-      await ensureMetaSettingsTable(deps.metaDb);
-      const row = await deps.metaDb
-        .prepare('SELECT value FROM hub_settings WHERE key = ?')
-        .bind(ROBOTS_BYPASS_SETTING_KEY)
-        .first<{ value?: string }>();
-      if (typeof row?.value === 'string') return row.value;
-    } catch {
-      return null;
-    }
-  }
-  return null;
 }
 
-async function writeStoredSettingJson(deps: RobotsBypassStorageDeps, jsonVal: string, now: number): Promise<boolean> {
-  let wrote = false;
-  if (deps.setHubSetting) {
-    await deps.setHubSetting(ROBOTS_BYPASS_SETTING_KEY, jsonVal);
-    wrote = true;
-  }
-  if (deps.metaDb) {
-    try {
-      await ensureMetaSettingsTable(deps.metaDb);
-      await deps.metaDb
-        .prepare('INSERT OR REPLACE INTO hub_settings (key, value, updated_at) VALUES (?, ?, ?)')
-        .bind(ROBOTS_BYPASS_SETTING_KEY, jsonVal, now)
-        .run();
-      wrote = true;
-    } catch {
-      if (!wrote) throw new Error('settings_save_failed');
-    }
-  }
-  return wrote;
-}
-
-interface CacheEntry {
-  expiresAt: number;
-  envRaw: string;
-  effectiveHosts: string[];
-}
-
-const effectiveCache = new Map<object | string, CacheEntry>();
+const effectiveCache = new Map<object | string, { expiresAt: number; envRaw: string; hosts: string[] }>();
 
 export function invalidateRobotsBypassCache(): void {
   effectiveCache.clear();
 }
 
-export function hasRobotsBypassBackingStore(deps: RobotsBypassStorageDeps): boolean {
-  return Boolean(deps.setHubSetting || deps.metaDb);
-}
+const viewOf = (envRaw: string, storedJson: string) => callCoreWasm<RobotsBypassView>('robots_bypass_merge', { envRaw, storedJson });
 
-/**
- * Resolves the effective `robots_bypass_hosts` list (union of startup `ROBOTS_BYPASS_HOSTS` + dynamic Admin Console
- * hosts). Avoids starting the Go WASM engine when both startup env and stored settings are empty.
- */
-export async function getEffectiveRobotsBypassHosts(
-  deps: RobotsBypassStorageDeps,
-  now = Date.now(),
-): Promise<string[]> {
+/** The sites that may be read without robots.txt: those set at startup and those an owner added. */
+export async function getEffectiveRobotsBypassHosts(deps: RobotsBypassStorageDeps, now = Date.now()): Promise<string[]> {
   const envRaw = (deps.envRaw ?? '').trim();
-  const key = deps.cacheScope ?? (deps.metaDb as unknown as object | undefined) ?? 'default';
-  const hit = effectiveCache.get(key);
-  if (hit && hit.expiresAt > now && hit.envRaw === envRaw) {
-    return hit.effectiveHosts;
-  }
-  const storedJson = (await readStoredSettingJson(deps)) ?? '';
-  if (!envRaw && !storedJson.trim()) {
-    effectiveCache.set(key, { expiresAt: now + ROBOTS_BYPASS_CACHE_TTL_MS, envRaw, effectiveHosts: [] });
-    return [];
-  }
-  const merged = callCoreWasm<RobotsBypassView>('robots_bypass_merge', {
-    envRaw,
-    storedJson,
-    allowPrivate: false,
-  });
-  const effectiveHosts = Array.isArray(merged.effectiveHosts) ? merged.effectiveHosts : [];
-  effectiveCache.set(key, { expiresAt: now + ROBOTS_BYPASS_CACHE_TTL_MS, envRaw, effectiveHosts });
-  return effectiveHosts;
+  const scope = deps.cacheScope ?? deps.metaDb ?? 'default';
+  const hit = effectiveCache.get(scope);
+  if (hit && hit.expiresAt > now && hit.envRaw === envRaw) return hit.hosts;
+  const stored = await readStored(deps);
+  // Most hubs have no such sites, and then the engine need not start.
+  const hosts = envRaw || stored ? viewOf(envRaw, stored).effectiveHosts : [];
+  effectiveCache.set(scope, { expiresAt: now + ROBOTS_BYPASS_CACHE_TTL_MS, envRaw, hosts });
+  return hosts;
 }
 
-/** Reads the full `RobotsBypassView` for `GET /admin/settings/robots-bypass`. */
-export async function getRobotsBypassSettings(deps: RobotsBypassStorageDeps): Promise<RobotsBypassView> {
-  const envRaw = (deps.envRaw ?? '').trim();
-  const storedJson = (await readStoredSettingJson(deps)) ?? '';
-  return callCoreWasm<RobotsBypassView>('robots_bypass_merge', {
-    envRaw,
-    storedJson,
-    allowPrivate: false,
-  });
-}
+export const getRobotsBypassSettings = async (deps: RobotsBypassStorageDeps): Promise<RobotsBypassView> =>
+  viewOf(deps.envRaw ?? '', await readStored(deps));
 
-/** Validates via Go WASM and persists dynamic `robots_bypass_hosts` for `PUT /admin/settings/robots-bypass`. */
+/** Checks and stores the sites that an owner adds. */
 export async function setRobotsBypassSettings(params: {
   deps: RobotsBypassStorageDeps;
   hosts: string[];
   actorUserId: string;
-  now?: number;
 }): Promise<{ ok: true; view: RobotsBypassView } | RobotsBypassFailure> {
-  if (!hasRobotsBypassBackingStore(params.deps)) {
-    return {
-      ok: false,
-      status: 501,
-      error: 'settings_unavailable',
-      message: 'Persistent hub settings storage is not configured on this worker.',
-    };
+  const { deps, hosts, actorUserId: actor } = params;
+  if (!deps.setHubSetting && !deps.metaDb) {
+    const message = 'Persistent hub settings storage is not configured on this worker.';
+    return { ok: false, status: 501, error: 'settings_unavailable', message };
   }
-  const validated = callCoreWasm<{
-    ok: boolean;
-    hosts?: string[];
-    status?: number;
-    error?: string;
-    message?: string;
-  }>('robots_bypass_validate', {
-    hosts: params.hosts,
-    allowPrivate: false,
+  const nowMs = Date.now();
+  const set = callCoreWasm<{ ok: true; storedJson: string; view: RobotsBypassView } | RobotsBypassFailure>('robots_bypass_set', {
+    hosts,
+    actor,
+    envRaw: deps.envRaw ?? '',
+    nowMs,
   });
-  if (!validated.ok || !Array.isArray(validated.hosts)) {
-    return {
-      ok: false,
-      status: validated.status ?? 400,
-      error: validated.error ?? 'invalid_robots_bypass_host',
-      message: validated.message ?? 'Invalid robots_bypass_hosts entry.',
-    };
-  }
-  const now = params.now ?? Date.now();
-  const actor = params.actorUserId.trim() || 'owner';
-  const storedJson = JSON.stringify({
-    hosts: validated.hosts,
-    updatedAt: now,
-    updatedBy: actor,
-  });
-  await writeStoredSettingJson(params.deps, storedJson, now);
+  if (!set.ok) return set;
+  await writeStored(deps, set.storedJson, nowMs);
   invalidateRobotsBypassCache();
-  const view = callCoreWasm<RobotsBypassView>('robots_bypass_merge', {
-    envRaw: (params.deps.envRaw ?? '').trim(),
-    storedJson,
-    allowPrivate: false,
-  });
-  const key = params.deps.cacheScope ?? (params.deps.metaDb as unknown as object | undefined) ?? 'default';
-  effectiveCache.set(key, {
-    expiresAt: now + ROBOTS_BYPASS_CACHE_TTL_MS,
-    envRaw: (params.deps.envRaw ?? '').trim(),
-    effectiveHosts: view.effectiveHosts,
-  });
-  return { ok: true, view };
+  return { ok: true, view: set.view };
 }
 
 /** The log entry for a new list, or for one that was refused because of `problem`. */
 export const robotsBypassEvent = (change: { actor: string; problem: string } | { actor: string; adminHosts: string[]; effective: number }) =>
   callCoreWasm<HubEventInput>('robots_bypass_event', change);
 
-export function parseHostAllowlist(raw?: string): string[] {
-  if (!raw?.trim()) return [];
-  const merged = callCoreWasm<{ envHosts?: string[] }>('robots_bypass_merge', {
-    envRaw: raw,
-    storedJson: '',
-    allowPrivate: false,
-  });
-  return Array.isArray(merged.envHosts) ? merged.envHosts : [];
-}
+export const parseHostAllowlist = (raw = ''): string[] => (raw.trim() ? viewOf(raw, '').envHosts : []);
 
-/** Validates a raw JSON call body against the owner's `ROBOTS_BYPASS_HOSTS` policy. */
+/** Whether a request may read its sites without robots.txt. Only the sites in `allowlist` may be. */
 export function validateCallRobotsPolicy(
   rawBody: string,
-  bypassAllowlist: string[],
+  allowlist: string[],
 ): { ok: true; bypassedHosts: string[] } | { ok: false; error: string; message: string } {
-  if (!rawBody.includes('false')) {
-    return { ok: true, bypassedHosts: [] };
-  }
-  const decision = callCoreWasm<{
-    ok: boolean;
-    error?: string;
-    message?: string;
-    bypassedHosts?: string[];
-  }>('robots_bypass_check_call', {
-    rawBody,
-    allowlist: bypassAllowlist,
-  });
-  if (!decision.ok) {
-    return {
-      ok: false,
-      error: decision.error ?? 'robots_required',
-      message: decision.message ?? 'disabling robots.txt is not permitted',
-    };
-  }
-  return {
-    ok: true,
-    bypassedHosts: Array.isArray(decision.bypassedHosts) ? decision.bypassedHosts : [],
-  };
+  if (!rawBody.includes('false')) return { ok: true, bypassedHosts: [] };
+  return callCoreWasm('robots_bypass_check_call', { rawBody, allowlist });
 }

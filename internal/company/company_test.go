@@ -619,6 +619,19 @@ func TestPlacesQuery(t *testing.T) {
 	}
 }
 
+func TestPlacesRequest(t *testing.T) {
+	got := PlacesRequestFor(PlanInput{Domain: "https://www.acmewidgets.com"})
+	if got == nil || got.Body != `{"pageSize":5,"textQuery":"acmewidgets headquarters"}` {
+		t.Errorf("request: %+v", got)
+	}
+	if got := PlacesRequestFor(PlanInput{}); got != nil {
+		t.Errorf("no company: %+v", got)
+	}
+	if long := NewPlacesRequest(strings.Repeat("é", 400)); long.Query != strings.Repeat("é", 300) {
+		t.Errorf("long query: %d bytes", len(long.Query))
+	}
+}
+
 func TestHostMatchesDomain(t *testing.T) {
 	cases := []struct {
 		host, domain string

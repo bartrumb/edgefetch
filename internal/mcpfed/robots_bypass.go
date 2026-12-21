@@ -713,6 +713,21 @@ func ParseStoredRobotsBypassRecord(storedJSON string, allowPrivate bool) StoredR
 	return StoredRobotsBypassRecord{Hosts: []string{}}
 }
 
+// NewRobotsBypassRecord checks the hosts that an owner lets the hub read without robots.txt, for storage.
+func NewRobotsBypassRecord(hosts []string, actor string, nowMs int64) (StoredRobotsBypassRecord, *RobotsBypassError) {
+	if hosts == nil {
+		return StoredRobotsBypassRecord{}, &RobotsBypassError{Status: 400, Error: "invalid_hosts", Message: "hosts must be a JSON array of hostname strings."}
+	}
+	clean, problem := ValidateAdminRobotsBypassHosts(hosts, false)
+	if problem != nil {
+		return StoredRobotsBypassRecord{}, problem
+	}
+	if actor = strings.TrimSpace(actor); actor == "" {
+		actor = "owner"
+	}
+	return StoredRobotsBypassRecord{Hosts: clean, UpdatedAt: nowMs, UpdatedBy: actor}, nil
+}
+
 // BuildRobotsBypassView merges immutable startup env/add-on hosts with mutable Admin Console hosts.
 func BuildRobotsBypassView(rawEnvHosts []string, rec StoredRobotsBypassRecord) RobotsBypassView {
 	envHosts := NormalizeStartupRobotsBypassHosts(rawEnvHosts)

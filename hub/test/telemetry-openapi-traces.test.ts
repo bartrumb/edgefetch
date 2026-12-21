@@ -850,6 +850,7 @@ function extractCanonicalRoutesFromSource(sources: {
   oauthSrc: string;
   githubAuthSrc: string;
   adminSrc?: string;
+  mcpQuerySrc?: string;
 }): Map<string, ExtractedSourceRoute> {
   const routes = new Map<string, ExtractedSourceRoute>();
   const upsert = (
@@ -915,9 +916,11 @@ function extractCanonicalRoutesFromSource(sources: {
 
   // 2. Every `/v1/*` route, with the access that its declaration asks for.
   const kinds: Record<string, ExtractedSourceRoute['securityKind']> = { read: 'oauth_read', connector: 'oauth_read', fetch: 'oauth_fetch' };
-  for (const { path, methods, queryParams, hasMcpCallGuard } of declaredRoutes(sources.indexSrc)) {
+  const goChecksMcpCall = Boolean(sources.mcpQuerySrc && /hasScope\("mcp:call"\)/.test(sources.mcpQuerySrc));
+  for (const { path, methods, queryParams, hasMcpCallGuard, forwardsScopes } of declaredRoutes(sources.indexSrc)) {
     for (const [method, access] of Object.entries(methods)) {
-      const kind = path === '/v1/mcp/query' ? (hasMcpCallGuard ? 'oauth_mcp_query' : 'oauth_read') : (kinds[access] ?? 'public');
+      const enforcesMcpCall = hasMcpCallGuard || (forwardsScopes && goChecksMcpCall);
+      const kind = path === '/v1/mcp/query' ? (enforcesMcpCall ? 'oauth_mcp_query' : 'oauth_read') : (kinds[access] ?? 'public');
       upsert(path, method, kind, method === 'get' ? queryParams : []);
       const route = routes.get(path) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> };
       route.methodSecurity = { ...route.methodSecurity, [method]: kind };
@@ -1009,6 +1012,7 @@ function assertOpenApiSourceAndSchemaContract(params: {
   spec: Record<string, unknown>;
   indexSrc: string;
   compatSrc: string;
+  mcpQuerySrc?: string;
   botAuthSrc: string;
   oauthSrc: string;
   githubAuthSrc: string;
@@ -1172,6 +1176,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
   const pkg = JSON.parse(readFileSync(resolve(hubDir, 'package.json'), 'utf8')) as { version: string };
   const indexSrc = readRouteSources(resolve(hubDir, 'src'));
   const compatSrc = readFileSync(resolve(hubDir, '../internal/compat/compat.go'), 'utf8');
+  const mcpQuerySrc = readFileSync(resolve(hubDir, '../internal/mcpfed/query.go'), 'utf8');
   const botAuthSrc = readFileSync(resolve(hubDir, 'src', 'bot-auth.ts'), 'utf8');
   const oauthSrc = readFileSync(resolve(hubDir, 'src', 'oauth.ts'), 'utf8');
   const githubAuthSrc = readFileSync(resolve(hubDir, 'src', 'github-sign-in.ts'), 'utf8');
@@ -1183,6 +1188,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
     spec,
     indexSrc,
     compatSrc,
+    mcpQuerySrc,
     botAuthSrc,
     oauthSrc,
     githubAuthSrc,
@@ -1294,7 +1300,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
       run: () => {
         const s = cloneSpec();
         delete (s.paths as Record<string, unknown>)['/v1/jobs'];
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1304,7 +1310,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
         (s.paths as Record<string, unknown>)['/v1/ghost-endpoint'] = {
           get: { operationId: 'ghost', security: [], responses: { '200': { description: 'ok' } } },
         };
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1312,7 +1318,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
       run: () => {
         const s = cloneSpec();
         delete ((s.paths as Record<string, Record<string, unknown>>)['/v1/crawl/{crawlId}'])!.delete;
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1321,7 +1327,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
         const s = cloneSpec();
         const op = ((s.paths as Record<string, Record<string, Record<string, unknown>>>)['/v1/scrape'])!.post!;
         op.security = [{ bearerAuth: [] }, { oauth2Pkce: ['crawl:read'] }];
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1329,7 +1335,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
       run: () => {
         const weaker = indexSrc.replace("{ path: '/v1/scrape', methods: { POST: 'fetch' }", "{ path: '/v1/scrape', methods: { POST: 'read' }");
         if (weaker === indexSrc) return; // Nothing was planted, so the check below fails.
-        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: weaker, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: weaker, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1338,7 +1344,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
         const s = cloneSpec();
         const params = (((s.paths as Record<string, Record<string, Record<string, unknown>>>)['/v1/crawl/{crawlId}'])!.get!.parameters as Array<{ name: string }>);
         params[0]!.name = 'id';
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1346,7 +1352,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
       run: () => {
         const s = cloneSpec();
         (((s.paths as Record<string, Record<string, Record<string, unknown>>>)['/v1/extractors'])!.get!).parameters = [];
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1357,7 +1363,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
           description: 'broken',
           content: { 'application/json': { schema: { $ref: '#/components/schemas/NonExistentSchema' } } },
         };
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1367,7 +1373,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
         const schemas = (s.components as { schemas: Record<string, Record<string, unknown>> }).schemas;
         const props = schemas.McpTool_SearchInput!.properties as Record<string, unknown>;
         delete props.maxResults;
-        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec: s, indexSrc, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
@@ -1378,18 +1384,18 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
       },
     },
     {
-      name: '11. Missing mcp:call scope check in handleMcpQuery',
+      name: '11. Missing mcp:call scope check in internal/mcpfed/query.go',
       run: () => {
-        const weaker = indexSrc.replace("!scopes.includes('mcp:call')", 'false');
-        if (weaker === indexSrc) return;
-        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: weaker, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        const weaker = mcpQuerySrc.replace('hasScope("mcp:call")', 'true');
+        if (weaker === mcpQuerySrc) return;
+        assertOpenApiSourceAndSchemaContract({ spec, indexSrc, compatSrc, mcpQuerySrc: weaker, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
     {
       name: '12. Unregistered raw url.pathname === /v1/shadow branch outside callerRoute',
       run: () => {
         const shadow = `${indexSrc}\nif (url.pathname === '/v1/shadow') return null;\n`;
-        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: shadow, compatSrc, botAuthSrc, oauthSrc, githubAuthSrc });
+        assertOpenApiSourceAndSchemaContract({ spec, indexSrc: shadow, compatSrc, mcpQuerySrc, botAuthSrc, oauthSrc, githubAuthSrc });
       },
     },
   ];

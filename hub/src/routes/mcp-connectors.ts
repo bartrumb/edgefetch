@@ -4,7 +4,7 @@ import { officialVendorDirectory } from '../mcp-catalog';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../mcp-federation';
 import { discoverMcps } from '../mcp-registry';
 import { sanitizeConnectorStructuredValue } from '../mcp-sanitize';
-import { callerRoute, flagParam, refusal } from './caller-route';
+import { callerRoute, flagParam } from './caller-route';
 
 export const handleMcpCatalog = callerRoute(
   { path: '/v1/mcp/catalog', methods: { GET: 'read' }, span: 'edgefetch.mcp_catalog', mcpToken: true },
@@ -44,11 +44,10 @@ export const handleMcpShared = callerRoute(
 export const handleMcpQuery = callerRoute(
   { path: '/v1/mcp/query', methods: { POST: 'connector' }, span: 'edgefetch.mcp_query', mcpToken: true, ignoresCookies: true },
   async ({ payload, userId, scopes }, c) => {
-    const { action } = payload as QueryMcpCallInput;
-    if ((action === 'call_tool' || action === 'list_tools') && !scopes.includes('mcp:call')) return refusal(403, 'insufficient_scope');
     const out = await executeFederatedMcpQuery({
       userId,
       input: payload as QueryMcpCallInput,
+      scopes,
       vaultStore: c.vaultStore,
       ...c.federationPolicyOpts(),
       vaultMasterKey: c.env.VAULT_MASTER_KEY,

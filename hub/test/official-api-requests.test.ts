@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { sealUserApiKey } from '../src/api-key-store';
 import { officialApiCompanions } from '../src/api-keys';
 import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
 import { RequestTracer } from '../src/otel';
@@ -170,16 +169,8 @@ test('Podcast Index requests are signed, and a client id counts as a secret', as
   assert.ok(igdb.secrets.includes(CLIENT));
 });
 
-test('a reply that repeats the key is redacted however it is encoded, and a short key has no hint', async () => {
+test('a reply that repeats the key is redacted however it is encoded', async () => {
   const piSecret = 'pi-api-secret-xyz+987 654';
-  const masterKey = 'made-up-vault-master-key-0123456789';
-  const shortKey = await sealUserApiKey({ vaultMasterKey: masterKey, userId: 'u1', provider: 'tmdb', apiKey: 'short-15-chars!' });
-  assert.equal(shortKey.ok, true);
-  if (shortKey.ok) assert.equal(shortKey.keyHint, '****');
-  const longKey = await sealUserApiKey({ vaultMasterKey: masterKey, userId: 'u1', provider: 'youtube-data-api', apiKey: 'long-enough-16ch' });
-  assert.equal(longKey.ok, true);
-  if (longKey.ok) assert.equal(longKey.keyHint, '...16ch');
-
   const plusSecret = 'sec+ret with=b6&99';
   const fetchCheck = await fetchWithOfficialApiKey({
     url: 'https://api.themoviedb.org/3/movie/550',

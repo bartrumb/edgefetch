@@ -57,21 +57,13 @@ interface Caller {
   userAgent: string;
 }
 
-function isAllowedMcpOrigin(
-  originHeader: string | null,
-  selfOrigin: string,
-  extraAllowedHosts: readonly string[] = [],
-): boolean {
-  return isTrustedMcpBrowserOrigin(originHeader, selfOrigin, extraAllowedHosts);
-}
-
 function mcpCorsHeaders(
   request: Request,
   selfOrigin: string,
   extraAllowedHosts: readonly string[] = [],
 ): Record<string, string> {
   const originHeader = request.headers.get('origin');
-  if (!originHeader || !isAllowedMcpOrigin(originHeader, selfOrigin, extraAllowedHosts)) return {};
+  if (!originHeader || !isTrustedMcpBrowserOrigin(originHeader, selfOrigin, extraAllowedHosts)) return {};
   return {
     'access-control-allow-origin': originHeader,
     'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
@@ -172,7 +164,7 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     selfHost: deps.selfHost || url.hostname,
     publicOrigin: deps.publicOrigin || origin,
   };
-  if (!isAllowedMcpOrigin(request.headers.get('origin'), origin, resolvedDeps.allowedOrigins)) {
+  if (!isTrustedMcpBrowserOrigin(request.headers.get('origin'), origin, resolvedDeps.allowedOrigins)) {
     return Response.json({ error: 'forbidden_origin' }, { status: 403 });
   }
 

@@ -177,6 +177,17 @@ func (q Query) MissingScope(hasScope func(string) bool) string {
 	return "crawl:read"
 }
 
+// RefuseScope answers a query that the caller has no scope for, and is nil for any other.
+func (q Query) RefuseScope(hasScope func(string) bool) *QueryReply {
+	needed := q.MissingScope(hasScope)
+	if needed == "" {
+		return nil
+	}
+	return &QueryReply{Status: 403, Body: OrderedObject{
+		{Key: "ok", Value: false}, {Key: "error", Value: "insufficient_scope"}, {Key: "required", Value: needed},
+	}}
+}
+
 // NotConnected answers a query whose server the caller does not have.
 func (q Query) NotConnected() *QueryReply {
 	name := SanitizeConnectorText(q.Server, 80, "", false, nil).Text
@@ -354,13 +365,6 @@ func ListedTools(row StoredMCPServerRow, sent []CachedMCPToolSchema, wasScrubbed
 		reply.Body.Set("promptInjectionScrubbed", true)
 	}
 	return tools, shared(reply, row, access)
-}
-
-// ExchangeFailure is why a hub got no answer from a server. The message may quote the server.
-type ExchangeFailure struct {
-	Status  int    `json:"status"`
-	Error   string `json:"error"`
-	Message string `json:"message"`
 }
 
 // ExchangeFailed answers a query to a server that gave no answer.

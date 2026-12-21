@@ -37,7 +37,6 @@ export async function scrapePage(
       ...opened.server,
       mayCallServers: canCallServers,
       userId,
-      requireExplicitReadOnlyHint: true,
       vaultStore: c.vaultStore,
       ...c.federationPolicyOpts?.(),
       vaultMasterKey: c.env.VAULT_MASTER_KEY,

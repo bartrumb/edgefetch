@@ -32,9 +32,12 @@ func TestKeyOfTheCallerBeatsTheHubsOwn(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			caller := OfficialAPICaller{APIKeys: json.RawMessage(c.keys), Headers: json.RawMessage(c.headers), Env: c.env}
-			got := PlanOfficialAPIKey(c.adapter, "", caller).Key
-			if got == nil || *got != (OfficialAPIKey{APIKey: c.wantKey, Source: c.source, EnvKeyName: c.setting}) {
-				t.Fatalf("key = %+v", got)
+			got := PlanOfficialAPIKey(c.adapter, "", caller).WithoutStored
+			if !got.OK || got.APIKey != c.wantKey || got.Source != c.source || got.EnvKeyName != c.setting {
+				t.Fatalf("answer = %+v", got)
+			}
+			if got.RequiresPrivateVisibility != (c.source == "caller") {
+				t.Errorf("private = %v for a key from %s", got.RequiresPrivateVisibility, c.source)
 			}
 		})
 	}
@@ -57,20 +60,26 @@ func TestPlanNamesWhereAStoredKeyCanBe(t *testing.T) {
 	if want := []string{"api-data-gov", "congress-gov"}; !slices.Equal(plan.ConnectorSlugs, want) {
 		t.Errorf("connector slugs = %q, want %q", plan.ConnectorSlugs, want)
 	}
-	if plan.Key != nil || plan.Unconfigured.EnvKeyName != "DATA_GOV_API_KEY" || !strings.Contains(plan.Unconfigured.Message, `payload.apiKeys["api-data-gov"]`) {
-		t.Errorf("plan = %+v", plan)
+	none := plan.WithoutStored
+	if none.OK || none.Status != 422 || none.Outcome != "key_required" || none.EnvKeyName != "DATA_GOV_API_KEY" || !strings.Contains(none.Message, `payload.apiKeys["api-data-gov"]`) {
+		t.Errorf("without a key = %+v", none)
+	}
+	if stored := plan.WithStored; !stored.OK || stored.Source != "vault" || !stored.RequiresPrivateVisibility || stored.Injection == nil {
+		t.Errorf("with a stored key = %+v", stored)
 	}
 }
 
 func TestPodcastIndexNeedsItsSecretToo(t *testing.T) {
 	env := map[string]string{"PODCASTINDEX_API_KEY": "key"}
 	plan := PlanOfficialAPIKey("podcast-index", "", OfficialAPICaller{Env: env})
-	if plan.Key == nil || plan.MissingSecret == nil || plan.MissingSecret.EnvKeyName != "PODCASTINDEX_API_SECRET" {
-		t.Fatalf("plan = %+v", plan)
+	for _, answer := range []OfficialAPIKeyAnswer{plan.WithStored, plan.WithoutStored} {
+		if answer.OK || answer.Error != "key_required" || answer.EnvKeyName != "PODCASTINDEX_API_SECRET" {
+			t.Fatalf("answer = %+v", answer)
+		}
 	}
 	plan = PlanOfficialAPIKey("podcast-index", "", OfficialAPICaller{Env: env, APIKeys: json.RawMessage(`{"podcastindex-api-secret":"s"}`)})
-	if plan.MissingSecret != nil {
-		t.Fatalf("missing = %+v", plan.MissingSecret)
+	if !plan.WithStored.OK || !plan.WithoutStored.OK {
+		t.Fatalf("plan = %+v", plan)
 	}
 }
 
@@ -120,22 +129,22 @@ func TestEachAPIHostHasItsOwnSettingAndPlaceForTheKey(t *testing.T) {
 		{"substack-notes-beehiiv", "https://api.beehiiv.com/v2/publications/pub_1/posts", "BEEHIIV_API_KEY", header("Authorization", "Bearer ")},
 		{"an-adapter-without-a-spec", "", "AN_ADAPTER_WITHOUT_A_SPEC_API_KEY", query("key")},
 	} {
-		plan := PlanOfficialAPIKey(c.adapter, c.url, OfficialAPICaller{})
-		if (c.setting != "" && plan.EnvKeyName != c.setting) || plan.Injection != c.injection {
-			t.Errorf("%s %s: %s %+v", c.adapter, c.url, plan.EnvKeyName, plan.Injection)
+		answer := PlanOfficialAPIKey(c.adapter, c.url, OfficialAPICaller{}).WithStored
+		if (c.setting != "" && answer.EnvKeyName != c.setting) || answer.Injection == nil || *answer.Injection != c.injection {
+			t.Errorf("%s %s: %s %+v", c.adapter, c.url, answer.EnvKeyName, answer.Injection)
 		}
 	}
 	for adapter, want := range map[string]string{
 		"upcitemdb-barcodelookup": "UPCITEMDB_API_KEY", "setlist-lastfm": "SETLISTFM_API_KEY", "open-icecat": "ICECAT_API_TOKEN",
 	} {
-		if got := PlanOfficialAPIKey(adapter, "", OfficialAPICaller{}).EnvKeyName; got != want {
+		if got := PlanOfficialAPIKey(adapter, "", OfficialAPICaller{}).WithStored.EnvKeyName; got != want {
 			t.Errorf("%s: %s, want %s", adapter, got, want)
 		}
 	}
-	if got := PlanOfficialAPIKey("va-lighthouse-facilities", "", OfficialAPICaller{}).Injection.Name; got != "apikey" {
+	if got := PlanOfficialAPIKey("va-lighthouse-facilities", "", OfficialAPICaller{}).WithStored.Injection.Name; got != "apikey" {
 		t.Errorf("va-lighthouse-facilities: %s", got)
 	}
-	if got := PlanOfficialAPIKey("discogs", "", OfficialAPICaller{}).Injection.Prefix; got != "Discogs token=" {
+	if got := PlanOfficialAPIKey("discogs", "", OfficialAPICaller{}).Prefix; got != "Discogs token=" {
 		t.Errorf("discogs: %s", got)
 	}
 }
@@ -153,7 +162,7 @@ func TestCompanionsOfAKey(t *testing.T) {
 		Env:     map[string]string{"TWITCH_CLIENT_ID": "client", "PODCASTINDEX_API_SECRET": "secret"},
 	}
 	ask := func(provider, url string) OfficialAPICompanions {
-		return ResolveOfficialAPICompanions(OfficialAPICompanionInput{Provider: provider, TargetURL: url, Caller: caller, RandomNonce: "abc"})
+		return ResolveOfficialAPICompanions(OfficialAPICompanionInput{Provider: provider, TargetURL: url, Caller: caller, RandomNonce: "abc", APIKey: "key", NowMs: 1_700_000_000_999})
 	}
 	if got := ask("google-places", "https://places.googleapis.com/v1/places/abc"); got.Headers["X-Goog-FieldMask"] != "id,displayName" || len(got.Secrets) != 0 {
 		t.Errorf("google: %+v", got)
@@ -164,7 +173,18 @@ func TestCompanionsOfAKey(t *testing.T) {
 	if got := ask("ups", "https://onlinetools.ups.com/api"); got.Headers["transId"] != "order-7" || got.Headers["transactionSrc"] != "edgefetch" {
 		t.Errorf("ups: %+v", got)
 	}
-	if got := ask("podcast-index", "https://api.podcastindex.org/api"); got.PodcastIndexSecret != "secret" || !slices.Equal(got.Secrets, []string{"secret"}) {
+	if got := ask("podcast-index", "https://api.podcastindex.org/api"); got.SignText != "keysecret1700000000" || got.Headers["X-Auth-Key"] != "key" ||
+		got.Headers["X-Auth-Date"] != "1700000000" || !slices.Equal(got.Secrets, []string{"secret"}) {
 		t.Errorf("podcast index: %+v", got)
+	}
+}
+
+func TestHintForAStoredKey(t *testing.T) {
+	for key, want := range map[string]string{
+		"abcd1234": "****", "short-15-chars!": "****", "long-enough-16ch": "...16ch", "a-long-enough-sample-key-9876": "...9876",
+	} {
+		if got := MakeAPIKeyHint(key); got != want {
+			t.Errorf("%s: %s, want %s", key, got, want)
+		}
 	}
 }

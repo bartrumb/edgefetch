@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
@@ -21,11 +22,18 @@ func handleMcpQueryRPC(op string, payload json.RawMessage) (any, bool, error) {
 		var p struct {
 			Input        json.RawMessage `json:"input"`
 			AllowedTools json.RawMessage `json:"allowedTools"`
+			// Scopes is set when nothing has checked the scopes of the caller yet.
+			Scopes []string `json:"scopes"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
 		query, reply := mcpfed.ReadQuery(p.Input, p.AllowedTools)
+		if p.Scopes != nil {
+			if missing := query.RefuseScope(func(scope string) bool { return slices.Contains(p.Scopes, scope) }); missing != nil {
+				reply = missing
+			}
+		}
 		return map[string]any{"query": query, "reply": reply}, true, nil
 
 	case "mcp_query_not_connected":
@@ -84,6 +92,23 @@ func handleMcpQueryRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return map[string]any{"refusal": p.Refusal()}, true, nil
+
+	case "mcp_exchange_failed":
+		var p struct {
+			Failure    string `json:"failure"`
+			HTTPStatus int    `json:"httpStatus"`
+			// Thrown is the error of a connection that broke.
+			Thrown string                     `json:"thrown"`
+			Origin string                     `json:"origin"`
+			Secret *mcpfed.VaultSecretPayload `json:"secret"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		if p.Failure == "" {
+			return map[string]any{"problem": mcpfed.ServerUnreachable(p.Thrown, p.Origin, p.Secret)}, true, nil
+		}
+		return map[string]any{"problem": mcpfed.ExchangeFailed(p.Failure, p.HTTPStatus)}, true, nil
 
 	case "mcp_server_address":
 		var p struct {
@@ -154,13 +179,7 @@ func handleMcpQueryRawRPC(op string, meta json.RawMessage, text string) (any, bo
 		return map[string]any{"page": page}, true, nil
 
 	case "mcp_server_sse_endpoint":
-		var p struct {
-			HasEnded bool `json:"hasEnded"`
-		}
-		if err := json.Unmarshal(meta, &p); err != nil {
-			return nil, true, err
-		}
-		address, found := mcpfed.SSEEndpoint(text, p.HasEnded)
+		address, found := mcpfed.SSEEndpoint(text)
 		return map[string]any{"address": address, "found": found}, true, nil
 
 	case "mcp_server_tools":

@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,11 +21,6 @@ const (
 	maxCompanyPageBytes = 4 << 20
 	maxCompanyJSONBytes = 16 << 20
 	maxPlacesBytes      = 2 << 20
-
-	placesSearchURL = "https://places.googleapis.com/v1/places:searchText"
-	placesFields    = "places.displayName,places.formattedAddress,places.location,places.googleMapsUri," +
-		"places.nationalPhoneNumber,places.internationalPhoneNumber,places.rating,places.userRatingCount," +
-		"places.websiteUri,places.types"
 )
 
 // HandleCompany serves `POST /v1/company`.
@@ -156,19 +150,16 @@ func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
 
 // searchPlaces runs a Google Places text search with the operator's own key.
 func (h *RouteHandler) searchPlaces(ctx context.Context, key, query string) string {
-	body, err := json.Marshal(map[string]any{"textQuery": query, "pageSize": 5})
-	if err != nil {
-		return ""
-	}
+	search := company.NewPlacesRequest(query)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, placesSearchURL, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, search.URL, strings.NewReader(search.Body))
 	if err != nil {
 		return ""
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Goog-Api-Key", key)
-	req.Header.Set("X-Goog-FieldMask", placesFields)
+	req.Header.Set("X-Goog-FieldMask", search.FieldMask)
 	return readAPIBody(h.pubCli, req, maxPlacesBytes)
 }
 

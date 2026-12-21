@@ -1,6 +1,6 @@
 /** The API keys that users store in the hub, each sealed for one user and one provider. */
 
-import { validateVaultMasterKey, openWithVaultKeyAead, sealWithVaultKeyAead } from './mcp-vault';
+import { openWithVaultKeyAead, sealWithVaultKeyAead, type VaultBinding, type VaultOpening } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -40,111 +40,59 @@ export interface ApiKeyRows {
   deleteUserKey(userId: string, provider: string): Promise<boolean> | boolean;
 }
 
+/** `mcpfed.VaultRefusal` */
+type Refusal = { ok: false; status: number; error: string; message: string };
+
+interface KeyOwner {
+  userId?: string | undefined;
+  provider: string;
+  vaultMasterKey: string | undefined;
+}
+
 export interface ApiKeyVaultStore extends ApiKeyRows {
-  setApiKey(params: {
-    userId: string;
-    provider: string;
-    apiKey: string;
-    vaultMasterKey: string | undefined;
-  }): Promise<{ ok: true; summary: PublicUserApiKeySummary } | { ok: false; status: 400 | 503; error: string; message: string }>;
-  getApiKey(params: {
-    userId: string;
-    provider: string;
-    vaultMasterKey: string | undefined;
-  }): Promise<{ ok: true; apiKey: string } | { ok: false; status: 403 | 404 | 500 | 503; error: string; message: string }>;
+  setApiKey(params: KeyOwner & { apiKey: string }): Promise<{ ok: true; summary: PublicUserApiKeySummary } | Refusal>;
+  getApiKey(params: KeyOwner): Promise<{ ok: true; apiKey: string } | Refusal>;
 }
 
 const filedUnder = (userId = '', provider = '') => callCoreWasm<{ userId: string; provider: string }>('api_key_names', { userId, provider });
 
 export const normalizeApiKeyUserId = (userId?: string): string => filedUnder(userId).userId;
 
-/** What a sealed key is bound to: it opens for this user and provider only. */
-const binding = (userId: string, provider: string, secretVersion: number) => ({
-  hkdfInfo: 'edgefetch-user-api-keys-v1',
-  aad: JSON.stringify({ v: 1, purpose: 'user_api_keys', userId, provider, secretVersion }),
-});
-
-export async function sealUserApiKey(params: {
-  vaultMasterKey: string | undefined;
+/** `mcpfed.APIKeySeal` */
+interface KeySeal extends VaultBinding {
+  ok: true;
   userId: string;
   provider: string;
-  apiKey: string;
-}): Promise<{ ok: true; encryptedKey: string; keyHint: string } | { ok: false; status: 400 | 503; error: string; message: string }> {
-  const master = validateVaultMasterKey(params.vaultMasterKey);
-  if (!master.ok) return master;
-  const { apiKey, hint } = callCoreWasm<{ apiKey: string; hint: string }>('api_key_check', { apiKey: params.apiKey });
-  if (!apiKey) {
-    return { ok: false, status: 400, error: 'invalid_api_key', message: 'API key must be a non-empty single-line string.' };
-  }
-  const { userId, provider } = filedUnder(params.userId, params.provider);
-  const sealed = await sealWithVaultKeyAead({
-    ...binding(userId, provider, 1),
-    cleanKey: master.key,
-    plaintext: JSON.stringify({ v: 1, userId, provider, apiKey }),
-  });
-  const envelope = { v: 1, alg: 'HKDF-SHA256-AES-256-GCM', salt: sealed.saltB64, iv: sealed.ivB64, ct: sealed.ctB64 };
-  return { ok: true, encryptedKey: JSON.stringify(envelope), keyHint: hint };
+  plaintext: string;
+  envelope: object;
+  secretVersion: number;
+  keyHint: string;
 }
 
-function parseEnvelope(text: string): { saltB64: string; ivB64: string; ctB64: string } | null {
-  try {
-    const { v, salt, iv, ct } = JSON.parse(text) as Record<string, unknown>;
-    if (v !== 1 || typeof salt !== 'string' || typeof iv !== 'string' || typeof ct !== 'string') return null;
-    return { saltB64: salt, ivB64: iv, ctB64: ct };
-  } catch {
-    return null;
-  }
-}
-
-export async function unsealUserApiKey(params: {
-  vaultMasterKey: string | undefined;
-  userId: string;
-  provider: string;
-  encryptedKey: string;
-  secretVersion?: number;
-}): Promise<{ ok: true; apiKey: string } | { ok: false; status: 403 | 500 | 503; error: string; message: string }> {
-  const master = validateVaultMasterKey(params.vaultMasterKey);
-  if (!master.ok) return master;
-  const envelope = parseEnvelope(params.encryptedKey);
-  if (!envelope) {
-    return { ok: false, status: 500, error: 'vault_corrupt_ciphertext', message: 'Encrypted API key envelope is invalid.' };
-  }
-  const { userId, provider } = filedUnder(params.userId, params.provider);
-  const plaintext = await openWithVaultKeyAead({ ...binding(userId, provider, params.secretVersion ?? 1), ...envelope, cleanKey: master.key });
-  if (plaintext === null) {
-    return { ok: false, status: 403, error: 'vault_unseal_failed', message: 'Unable to unseal API key for this user and provider.' };
-  }
-  const opened = JSON.parse(plaintext) as { userId?: string; provider?: string; apiKey?: string };
-  if (opened.userId !== userId || opened.provider !== provider || typeof opened.apiKey !== 'string' || !opened.apiKey) {
-    return { ok: false, status: 403, error: 'vault_user_mismatch', message: 'API key vault identity mismatch.' };
-  }
-  return { ok: true, apiKey: opened.apiKey };
-}
-
-/** Adds sealing and opening to the rows. It runs in the Worker, so the Durable Object never sees a key. */
+/**
+ * Adds sealing and opening to the rows. It runs in the Worker, so the Durable Object never sees a key. Go
+ * (`internal/mcpfed/api_key_vault.go`) decides what a key is bound to and what is stored; this runs the WebCrypto.
+ */
 export function withSealing(rows: ApiKeyRows): ApiKeyVaultStore {
   return {
     ...rows,
-    async setApiKey({ apiKey, vaultMasterKey, ...owner }) {
-      const { userId, provider } = filedUnder(owner.userId, owner.provider);
-      const sealed = await sealUserApiKey({ vaultMasterKey, userId, provider, apiKey });
-      if (!sealed.ok) return sealed;
+    async setApiKey(params) {
+      const seal = callCoreWasm<KeySeal | Refusal>('api_key_seal', params);
+      if (!seal.ok) return seal;
+      const { userId, provider, keyHint, secretVersion } = seal;
+      const { saltB64: salt, ivB64: iv, ctB64: ct } = await sealWithVaultKeyAead(seal);
       const existing = await rows.getEncryptedRow(userId, provider);
       const updatedAt = Date.now();
-      const summary = { provider, keyHint: sealed.keyHint, secretVersion: 1, createdAt: existing?.createdAt ?? updatedAt, updatedAt };
-      await rows.putEncryptedRow({ ...summary, id: existing?.id ?? `${userId}:${provider}`, userId, encryptedKey: sealed.encryptedKey });
+      const summary = { provider, keyHint, secretVersion, createdAt: existing?.createdAt ?? updatedAt, updatedAt };
+      const encryptedKey = JSON.stringify({ ...seal.envelope, salt, iv, ct });
+      await rows.putEncryptedRow({ ...summary, id: existing?.id ?? `${userId}:${provider}`, userId, encryptedKey });
       return { ok: true, summary };
     },
-    async getApiKey({ vaultMasterKey, ...owner }) {
-      const { userId, provider } = filedUnder(owner.userId, owner.provider);
+    async getApiKey({ userId = '', provider, vaultMasterKey }) {
       const row = await rows.getEncryptedRow(userId, provider);
-      if (!row) {
-        return { ok: false, status: 404, error: 'not_found', message: 'No stored API key for this user and provider.' };
-      }
-      if (row.userId !== userId || row.provider !== provider) {
-        return { ok: false, status: 403, error: 'vault_user_mismatch', message: 'API key vault row identity mismatch.' };
-      }
-      return unsealUserApiKey({ vaultMasterKey, userId, provider, encryptedKey: row.encryptedKey, secretVersion: row.secretVersion });
+      const opening = callCoreWasm<({ ok: true } & VaultOpening) | Refusal>('api_key_open', { userId, provider, vaultMasterKey, row });
+      if (!opening.ok) return opening;
+      return callCoreWasm('api_key_opened', { userId, provider, plaintext: await openWithVaultKeyAead(opening) });
     },
   };
 }

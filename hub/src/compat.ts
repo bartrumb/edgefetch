@@ -47,6 +47,7 @@ interface CompatParams {
   /** The gate with this hub's access rules. */
   authorize?: typeof authorizeMcpRequest;
   federationPolicyOpts?: RouteContext['federationPolicyOpts'];
+  resolveEffectiveBypassAllowlist?: RouteContext['resolveEffectiveBypassAllowlist'];
   safePublicFetch?: typeof fetch;
 }
 
@@ -145,7 +146,13 @@ async function crawl(c: CompatCall): Promise<Answer> {
   const { env, askNode, userId, waitUntil, payload } = c;
   const selfHost = c.url.hostname;
   if (c.plan.private) payload.visibility = 'private';
-  const created = await createCrawlJob({ payload, metaDb: env.META, selfHost, userId });
+  const created = await createCrawlJob({
+    payload,
+    metaDb: env.META,
+    selfHost,
+    userId,
+    ...(c.resolveEffectiveBypassAllowlist ? { robotsBypassHosts: c.resolveEffectiveBypassAllowlist } : {}),
+  });
   if (!created.ok) return { status: created.status, body: { error: created.error, message: created.message } };
   await startCrawl({ crawl: created, userId, env, askNode, selfHost, sync: payload.sync === true, waitUntil });
   return { status: 200, body: { id: created.crawlId, url: addressOf(c, created.crawlId) } };

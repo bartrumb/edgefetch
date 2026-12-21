@@ -36,7 +36,6 @@ export const LOCKSTEP_FILES = [
   'extensions/browser-clipper/manifest.json',
   'extensions/browser-clipper/offscreen.js',
   'hub/package.json',
-  'hub/src/mcp-remote.ts',
   'hub/test/hub.test.ts',
   'hub/test/live-mcp-audit.test.ts',
   'hub/test/updates-telemetry.test.ts',

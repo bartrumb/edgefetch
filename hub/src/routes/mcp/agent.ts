@@ -1,84 +1,45 @@
 /** The MCP `agent` tool: start, poll, trace or cancel. */
 import { agentReply, cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../../agent-runner';
 import { isPrivateRequestPayload } from '../../caller-input';
-import type { McpServerDeps } from '../../mcp-call';
-import { resolveCallerUserId } from '../../mcp-vault';
+import { type HubReply, markPrivate, type McpServerDeps } from '../../mcp-call';
 import { sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';
 
 export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAgent']> {
-  const {
-    env, trackedCtx, flushTracerWithTelemetry, rootTracer, askNode, url, vaultStore,
-    federationPolicyOpts,
-  } = c;
+  const { env, trackedCtx, flushTracerWithTelemetry, rootTracer, askNode, url, vaultStore, federationPolicyOpts } = c;
 
   return async ({ args, principal, userId }) => {
-    const effectiveUserId = userId ?? resolveCallerUserId({ principal });
-    const isCallerPrivate = sanitizeStorageUserId(effectiveUserId) !== 'owner';
-    if (typeof args.agentId === 'string' && args.agentId.trim()) {
-      const aid = args.agentId.trim();
-      if (args.cancel === true) {
-        const cRes = await cancelAgentRun(aid, env.META, effectiveUserId);
-        const isPrivCancel = isCallerPrivate || cRes.visibility === 'private';
-        return {
-          status: cRes.status,
-          body: {
-            ok: cRes.ok,
-            ...(isPrivCancel ? { visibility: 'private' as const } : {}),
-            id: aid,
-            status: 'cancelled',
-          },
-        };
-      }
-      const rec = await loadAgentRun(aid, env.META, effectiveUserId);
-      if (!rec) {
-        return {
-          status: 404,
-          body: { ok: false, ...(isCallerPrivate ? { visibility: 'private' as const } : {}), error: 'agent_not_found' },
-        };
-      }
-      const isPrivRec = isCallerPrivate || rec.visibility === 'private';
-      if (args.trace === true) {
-        return { status: 200, body: { ...agentReply(rec, 'steps'), ...(isPrivRec ? { visibility: 'private' as const } : {}) } };
-      }
-      return {
-        status: 200,
-        body: {
-          ...formatPublicAgentResponse(rec, false),
-          ...(isPrivRec ? { visibility: 'private' as const } : {}),
-        },
-      };
-    }
-    const mcpAgentWaitUntil = trackedCtx?.waitUntil
-      ? (p: Promise<unknown>) => trackedCtx.waitUntil(p)
-      : (p: Promise<unknown>) => {
-          void p
-            .catch(() => undefined)
-            .finally(() => flushTracerWithTelemetry(rootTracer).catch(() => false));
-        };
-    const isPrivateReq = isPrivateRequestPayload(args, effectiveUserId);
-    const effectiveArgs = isPrivateReq && args.visibility !== 'private' ? { ...args, visibility: 'private' } : args;
+    const runId = typeof args.agentId === 'string' ? args.agentId.trim() : '';
+    if (runId) return existingRun(c, runId, args, userId);
+
+    const isPrivate = isPrivateRequestPayload(args, userId);
     const out = await startOrExecuteAgentCall({
-      payload: effectiveArgs,
+      payload: markPrivate(args, isPrivate),
       env,
       askNode,
       selfHost: url.hostname,
-      principal: principal ?? 'mcp',
-      userId: effectiveUserId,
+      principal,
+      userId,
       vaultStore,
       ...federationPolicyOpts(),
-      waitUntil: mcpAgentWaitUntil,
+      waitUntil: (run) => {
+        if (trackedCtx?.waitUntil) trackedCtx.waitUntil(run);
+        else void run.catch(() => undefined).finally(() => flushTracerWithTelemetry(rootTracer).catch(() => false));
+      },
     });
-    if (out.kind === 'sse') {
-      return {
-        status: 200,
-        body: { ok: true, ...(isPrivateReq ? { visibility: 'private' as const } : {}), note: 'SSE stream completed' },
-      };
-    }
-    const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
-    return {
-      status: out.status,
-      body: { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
-    };
+    if (out.kind === 'sse') return { status: 200, body: markPrivate({ ok: true, note: 'SSE stream completed' }, isPrivate) };
+    return { status: out.status, body: markPrivate({ ...out.body }, isPrivate) };
   };
+}
+
+async function existingRun({ env }: RouteContext, id: string, args: Record<string, unknown>, userId: string): Promise<HubReply> {
+  const isMember = sanitizeStorageUserId(userId) !== 'owner';
+  if (args.cancel === true) {
+    const { ok, status, visibility } = await cancelAgentRun(id, env.META, userId);
+    return { status, body: markPrivate({ ok, id, status: 'cancelled' }, isMember || visibility === 'private') };
+  }
+  const run = await loadAgentRun(id, env.META, userId);
+  if (!run) return { status: 404, body: markPrivate({ ok: false, error: 'agent_not_found' }, isMember) };
+  const body = args.trace === true ? agentReply(run, 'steps') : formatPublicAgentResponse(run, false);
+  return { status: 200, body: markPrivate({ ...body }, isMember || run.visibility === 'private') };
 }

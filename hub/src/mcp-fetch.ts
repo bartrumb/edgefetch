@@ -62,6 +62,7 @@ export async function fetchPages(call: ToolCall): Promise<ToolOutcome> {
     ...(site ? { site } : {}),
     body: JSON.stringify({ maxSeconds, options, requests }),
     principal,
+    userId,
     ...(plan.includeBody ? {} : { hydrateInline: false }),
   });
   return fetchReply(plan, res);

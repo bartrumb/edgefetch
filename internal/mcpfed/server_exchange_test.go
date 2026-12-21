@@ -25,18 +25,15 @@ func TestServerAddressStaysOnTheOrigin(t *testing.T) {
 
 func TestSSEEndpoint(t *testing.T) {
 	for _, tc := range []struct {
-		name, stream string
-		hasEnded     bool
-		want         string
-		found        bool
+		name, events, want string
+		found              bool
 	}{
-		{"complete event", "event: endpoint\r\ndata: /messages\r\n\r\n", false, "/messages", true},
-		{"event still arriving", "event: endpoint\ndata: /mess", false, "", false},
-		{"stream ended without a blank line", "event: endpoint\ndata: /messages", true, "/messages", true},
-		{"another event first", "event: ping\ndata: x\n\nevent: endpoint\ndata: /m\n\n", false, "/m", true},
-		{"no such event", "event: message\ndata: {}\n\n", true, "", false},
+		{"complete event", "event: endpoint\r\ndata: /messages\r\n\r\n", "/messages", true},
+		{"stream ended without a blank line", "event: endpoint\ndata: /messages", "/messages", true},
+		{"another event first", "event: ping\ndata: x\n\nevent: endpoint\ndata: /m\n\n", "/m", true},
+		{"no such event", "event: message\ndata: {}\n\n", "", false},
 	} {
-		if got, found := SSEEndpoint(tc.stream, tc.hasEnded); got != tc.want || found != tc.found {
+		if got, found := SSEEndpoint(tc.events); got != tc.want || found != tc.found {
 			t.Errorf("%s: %q %v", tc.name, got, found)
 		}
 	}

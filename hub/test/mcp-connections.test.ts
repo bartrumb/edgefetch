@@ -20,9 +20,11 @@ import {
   officialVendorDirectory,
 } from '../src/mcp-catalog.ts';
 import { completeDownstreamMcpOAuthCallback, probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
-import { sanitizeSecretHeadersInput, sealVaultCredentials, type PendingMcpOAuthStateRow } from '../src/mcp-vault.ts';
+import { sealVaultCredentials, type PendingMcpOAuthStateRow } from '../src/mcp-vault.ts';
 import { RequestTracer, isNonSuppressibleAuditSpanName } from '../src/otel.ts';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
+import { HUB_VERSION } from '../src/update-check.ts';
+import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
 
@@ -511,11 +513,6 @@ test('connecting checks the remote origin, blocks community servers and refuses 
       if (!cbBlocked.ok) assert.equal(cbBlocked.error, 'community_mcp_vault_blocked');
     }
 
-    // Cookie / Cookie2 / Set-Cookie rejected in secret headers
-    for (const hdrName of ['Cookie', 'Cookie2', 'Set-Cookie']) {
-      const hdrRes = sanitizeSecretHeadersInput({ headers: { [hdrName]: 'session=secret' } });
-      assert.equal(hdrRes.ok, false);
-    }
   } finally {
     close();
   }
@@ -1644,4 +1641,111 @@ test('tool lists up to 128 KiB are accepted from a first-party server, and only 
   assert.equal(firstParty.tools.length, 20);
   const other = await listFrom('https://mcp.example.com/mcp');
   assert.equal(!other.ok && other.error, 'remote_mcp_schema_too_large');
+});
+
+test('signing in to another server keeps nothing of the old one, and the start link keeps the transport', async () => {
+  const { store: oauthStore, close } = createOAuthStoreForTest();
+  const vaultStore = createMemoryMcpVaultStore();
+  await vaultStore.upsertServer(
+    connectedRow({ id: 'srv-notes', userId: 'owner', slug: 'notes', remoteUrl: 'https://old.example/mcp', remoteOrigin: 'https://old.example' }),
+  );
+  let serverIsUp = false;
+  const clients: unknown[] = [];
+  const server = 'https://mcp.notes.example';
+  const fetchFn: typeof fetch = async (input, init) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === '/.well-known/oauth-protected-resource/mcp') return Response.json({ resource: `${server}/mcp`, authorization_servers: [server] });
+    if (pathname === '/.well-known/oauth-authorization-server') {
+      const endpoints = { authorization_endpoint: `${server}/authorize`, token_endpoint: `${server}/token`, registration_endpoint: `${server}/register` };
+      return Response.json({ issuer: server, ...endpoints, code_challenge_methods_supported: ['S256'] });
+    }
+    if (pathname === '/register') return Response.json({ client_id: 'client-1' }, { status: 201 });
+    if (pathname === '/token') return Response.json({ access_token: 'access-1', token_type: 'Bearer' });
+    if (pathname !== '/mcp' || !serverIsUp) return new Response('down', { status: 503 });
+    const { id, method, params } = JSON.parse(String(init?.body)) as { id?: string; method: string; params?: { clientInfo?: unknown } };
+    if (method === 'initialize') clients.push(params?.clientInfo);
+    const tools = [{ name: 'read_note', inputSchema: { type: 'object' } }];
+    return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/list' ? { tools } : {} });
+  };
+  const deps = {
+    serviceName: 'EdgeFetch Hub',
+    mcpSlug: 'edgefetch',
+    ownerSecret: OWNER_TOKEN,
+    vaultMasterKey: VAULT_MASTER_KEY as string | undefined,
+    vaultStore,
+    safePublicFetch: fetchFn,
+    selfHost: 'hub.example.test',
+    oauthStore,
+    allowedTargets: ['auto' as const],
+    defaultTarget: 'auto' as const,
+    getState: async () => ({ connected: 0, agents: [], affinities: [], grants: [] }),
+    clearAffinities: async () => undefined,
+    revokeGrant: async () => false,
+    executeFetch: async () => ({ status: 200, via: 'auto', bodyText: '{}' }),
+  };
+  const origin = 'https://hub.example.test';
+  const { cookiePair, csrf } = await loginAdminForTest(deps);
+  const ask = async (path: string, init: RequestInit = {}, cookie = cookiePair) => {
+    const headers = { cookie, origin, 'x-csrf-token': csrf, accept: 'application/json', 'content-type': 'application/json' };
+    const response = await handleAdminRoute(new Request(origin + path, { ...init, headers }), new URL(origin + path), deps);
+    assert.ok(response);
+    return response;
+  };
+  const signIn = async (transport: string) => {
+    const query = new URLSearchParams({ csrf, remoteUrl: `${server}/mcp`, slug: 'notes', transport });
+    const started = await ask(`/admin/mcp/oauth/start?${query}`);
+    assert.equal(started.status, 302);
+    const state = new URL(started.headers.get('location')!).searchParams.get('state')!;
+    const bindCookie = started.headers.get('set-cookie')!.split(';')[0]!;
+    const done = await ask(`/admin/mcp/oauth/callback?${new URLSearchParams({ code: 'c', state })}`, {}, `${cookiePair}; ${bindCookie}`);
+    assert.equal(done.status, 200);
+    return (await vaultStore.getServer('owner', 'notes'))!;
+  };
+  try {
+    const unlisted = await signIn('sse');
+    assert.equal(unlisted.transport, 'sse');
+    assert.deepEqual([unlisted.id, unlisted.remoteUrl, unlisted.cachedTools, unlisted.lastVerifiedAt], ['srv-notes', `${server}/mcp`, [], null]);
+    assert.match(String(unlisted.lastError), /HTTP 503/);
+
+    serverIsUp = true;
+    const listed = await signIn('streamable-http');
+    assert.deepEqual([listed.toolCount, listed.lastError, listed.transport], [1, null, 'streamable-http']);
+    assert.ok(listed.lastVerifiedAt);
+    assert.deepEqual(clients, [{ name: 'edgefetch-hub', version: HUB_VERSION }]);
+
+    deps.vaultMasterKey = undefined;
+    const noKey = await ask('/admin/api/mcp/test', { method: 'POST', body: JSON.stringify({ slug: 'notes' }) });
+    assert.equal(noKey.status, 503);
+    assert.equal(((await noKey.json()) as { error: string }).error, 'vault_master_key_unconfigured');
+  } finally {
+    close();
+  }
+});
+
+test('a reply that trickles in over the older transport is parsed once, when it is whole', async () => {
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const say = (text: string) => stream.enqueue(new TextEncoder().encode(text));
+  const fetchFn: typeof fetch = async (_input, init) => {
+    if (init?.method === 'GET') {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          stream = controller;
+          say('event: endpoint\r\ndata: /messages\r\n\r\n');
+        },
+      });
+      return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+    }
+    const { id, method } = JSON.parse(String(init?.body)) as { id?: string; method: string };
+    if (id === undefined) return new Response(null, { status: 202 });
+    const tools = [{ name: 'read_note', description: 'd'.repeat(300), inputSchema: { type: 'object' } }];
+    const reply = `data: ${JSON.stringify({ jsonrpc: '2.0', id, result: method === 'tools/list' ? { tools } : {} })}\r\n\r\n`;
+    for (const char of reply) say(char);
+    return new Response(null, { status: 202 });
+  };
+  countWasmCallsForTests(true);
+  const listed = await testAndListRemoteMcpTools({ remoteUrl: 'https://mcp.notes.example/sse', transport: 'sse', secret: null, fetchFn });
+  const calls = countWasmCallsForTests(false).get('mcp_fed_parse_sse_rpc') ?? 0;
+  assert.ok(listed.ok, JSON.stringify(listed));
+  assert.equal(listed.tools.length, 1);
+  assert.ok(calls <= 4, `${calls} calls for two replies`);
 });

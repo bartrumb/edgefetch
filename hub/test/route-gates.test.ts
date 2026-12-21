@@ -62,7 +62,9 @@ const ROUTES: Array<[handler: string, routes: Array<[method: string, path: strin
     ['POST', '/v2/scrape', 'fetch'],
     ['POST', '/compat/firecrawl/v2/scrape', 'fetch'],
     ['POST', '/v2/batch/scrape', 'fetch'],
+    ['POST', '/v2/search', 'read'],
     // Tavily clients may send their key in the body, so this one is parsed before the caller is known.
+    ['POST', '/compat/tavily/search', 'read', '{"query":"q"}'],
     ['POST', '/compat/tavily/extract', 'fetch', '{"urls":["https://example.com/"]}'],
   ]],
   ['handleArtifactRead', [['GET', `/v1/artifacts/${'a'.repeat(64)}`, 'read']]],

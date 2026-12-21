@@ -73,19 +73,26 @@ export function isMember(userId: string): boolean {
 const memberJobRateWindows = new Map<string, { count: number; resetAt: number }>();
 const MAX_MEMBER_JOBS_PER_MINUTE = 20;
 
-/** Counts a crawl or batch that a member starts. False when they started too many in the last minute. */
-export function checkMemberJobRateQuota(bucketKey: string, now: number): boolean {
+function pruneMemberJobRateWindows(now: number): void {
   for (const [k, v] of memberJobRateWindows.entries()) {
     if (v.resetAt <= now) memberJobRateWindows.delete(k);
   }
+}
+
+/** Reports whether a member already started too many crawls or batches in the current minute, without charging quota. */
+export function isMemberJobRateOver(bucketKey: string, now: number): boolean {
+  pruneMemberJobRateWindows(now);
+  const cur = memberJobRateWindows.get(bucketKey);
+  return Boolean(cur && cur.count >= MAX_MEMBER_JOBS_PER_MINUTE);
+}
+
+/** Charges one accepted crawl or batch start against the member's per-minute rate window. */
+export function recordMemberJobStart(bucketKey: string, now: number): void {
+  pruneMemberJobRateWindows(now);
   const cur = memberJobRateWindows.get(bucketKey);
   if (!cur) {
     memberJobRateWindows.set(bucketKey, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (cur.count >= MAX_MEMBER_JOBS_PER_MINUTE) {
-    return false;
+    return;
   }
   cur.count++;
-  return true;
 }

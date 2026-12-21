@@ -19,6 +19,7 @@ func TestCompare(t *testing.T) {
 		{"2.7.4-rc", "2.7.4-rc.1", -1},
 		{"2.7.4-rc.99999999999999999999999", "2.7.4-rc.100000000000000000000000", -1},
 		{"2.7.4+build.5", "2.7.4", 0},
+		{"4294967296.0.0", "4294967295.0.0", 1},
 	} {
 		if got, err := Compare(tc.a, tc.b); err != nil || got != tc.want {
 			t.Errorf("Compare(%q, %q) = %d, %v; want %d", tc.a, tc.b, got, err, tc.want)

@@ -209,24 +209,45 @@ func TestAdapterGoldens(t *testing.T) {
 		t.Fatalf("found %d adapters (%v)", len(manifests), err)
 	}
 	update := os.Getenv("UPDATE_ADAPTER_GOLDENS") != ""
+	type adapterEntry struct {
+		base string
+		dir  string
+		name string
+	}
 	known := map[string]bool{}
+	var entries []adapterEntry
 	for _, manifest := range manifests {
 		dir := filepath.Dir(manifest)
-		if markdownCleanAdapters[filepath.Base(dir)] {
+		base := filepath.Base(dir)
+		if markdownCleanAdapters[base] {
 			continue
 		}
-		name := filepath.Base(dir) + ".golden.json"
+		name := base + ".golden.json"
 		if known[name] {
-			t.Fatalf("two adapters are named %s", filepath.Base(dir))
+			t.Fatalf("two adapters are named %s", base)
 		}
 		known[name] = true
-		t.Run(filepath.Base(dir), func(t *testing.T) {
-			got, err := json.MarshalIndent(adapterGoldenCases(t, dir), "", "  ")
+		entries = append(entries, adapterEntry{base: base, dir: dir, name: name})
+	}
+	files, _ := filepath.Glob(filepath.Join(adapterGoldenDir, "*.golden.json"))
+	for _, f := range files {
+		if !known[filepath.Base(f)] {
+			t.Errorf("%s belongs to no adapter", f)
+		}
+	}
+	// Warm the shared compiled manifest router once before parallel subtests start.
+	_, _ = ResolveDeclarativeTwinWithOptions("https://example.com/", DeclarativeResolveOptions{})
+	for _, entry := range entries {
+		t.Run(entry.base, func(t *testing.T) {
+			if !update {
+				t.Parallel()
+			}
+			got, err := json.MarshalIndent(adapterGoldenCases(t, entry.dir), "", "  ")
 			if err != nil {
 				t.Fatal(err)
 			}
 			got = append(got, '\n')
-			golden := filepath.Join(adapterGoldenDir, name)
+			golden := filepath.Join(adapterGoldenDir, entry.name)
 			if update {
 				if err := os.WriteFile(golden, got, 0o644); err != nil {
 					t.Fatal(err)
@@ -239,16 +260,10 @@ func TestAdapterGoldens(t *testing.T) {
 			}
 			if !bytes.Equal(bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n")), got) {
 				if out := os.Getenv("ADAPTER_GOLDEN_GOT_DIR"); out != "" {
-					_ = os.WriteFile(filepath.Join(out, name), got, 0o644)
+					_ = os.WriteFile(filepath.Join(out, entry.name), got, 0o644)
 				}
 				t.Errorf("output differs from %s (see the top of this file)", golden)
 			}
 		})
-	}
-	files, _ := filepath.Glob(filepath.Join(adapterGoldenDir, "*.golden.json"))
-	for _, f := range files {
-		if !known[filepath.Base(f)] {
-			t.Errorf("%s belongs to no adapter", f)
-		}
 	}
 }

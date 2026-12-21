@@ -101,6 +101,9 @@ func TestValidRedirectURI(t *testing.T) {
 		"https://example.com/cb":                        true,
 		"https://hub.example.com/x":                     false, // the hub itself
 		"https://hub.example.com:443/x":                 false,
+		"https://hub.example.com./x":                    false,
+		"https://claude.ai./api/mcp/cb":                 false,
+		"http://localhost./cb":                          false,
 		"https://evil.com/cb":                           false,
 		"https://evil-example.com/cb":                   false,
 		"https://claude.ai@evil.com/cb":                 false,

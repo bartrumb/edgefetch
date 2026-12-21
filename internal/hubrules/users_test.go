@@ -20,8 +20,8 @@ func TestSigningSecret(t *testing.T) {
 		want string
 		err  error
 	}{
-		{"its own secret", Settings{SessionSecret: " " + strings.Repeat("s", 16) + " ", CallerToken: owner}, strings.Repeat("s", 16), nil},
-		{"too short never falls back", Settings{SessionSecret: strings.Repeat("s", 15), CallerToken: owner}, "", ErrShortSessionSecret},
+		{"its own secret", Settings{SessionSecret: " " + strings.Repeat("s", 24) + " ", CallerToken: owner}, strings.Repeat("s", 24), nil},
+		{"too short never falls back", Settings{SessionSecret: strings.Repeat("s", 23), CallerToken: owner}, "", ErrShortSessionSecret},
 		{"blank is not set", Settings{SessionSecret: "  ", CallerToken: owner}, owner, nil},
 		{"short owner token", Settings{CallerToken: owner[1:]}, "", nil},
 		{"owner token and GitHub", gitHub(Settings{CallerToken: owner}), "gh-sess:" + owner + ":client-secret-1234567890", nil},
@@ -35,7 +35,7 @@ func TestSigningSecret(t *testing.T) {
 	if _, err := (Settings{}).SignInSecret(); err == nil {
 		t.Error("an endpoint that signs needs a secret")
 	}
-	if got := gitHub(Settings{SessionSecret: strings.Repeat("s", 16)}).SealingSecrets("x"); !reflect.DeepEqual(got, []string{strings.Repeat("s", 16), "client-secret-1234567890"}) {
+	if got := gitHub(Settings{SessionSecret: strings.Repeat("s", 24)}).SealingSecrets("x"); !reflect.DeepEqual(got, []string{strings.Repeat("s", 24), "client-secret-1234567890"}) {
 		t.Errorf("%v", got)
 	}
 }

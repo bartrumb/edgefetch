@@ -79,7 +79,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   never saved to a collection.
 - **Sign-in, OAuth and `/admin` follow one set of rules on both hubs.** Where the hubs differed, the stricter answer won.
   **Check these before you update:**
-  - A `SESSION_SECRET` shorter than 16 characters is an error. The hub used to sign with another secret without saying so.
+  - A `SESSION_SECRET` shorter than 24 characters is an error. The hub used to sign with another secret without saying so.
   - `SIGNUP_MODE=closed` lets in only the owner, also when `GITHUB_ALLOWED_USERS` names others.
   - Members can use the hub only while `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set.
 - **Safer OAuth.** Consent needs an explicit approval, a parameter sent twice is a 400, and a guessed old refresh token no

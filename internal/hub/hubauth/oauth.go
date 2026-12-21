@@ -337,7 +337,7 @@ func (m *Manager) answerConsent(w http.ResponseWriter, r *http.Request, origin s
 	default:
 		if retry := m.takeAttempt(bucket, now, attemptWindow, hubrules.MaxFailedLogins); retry > 0 {
 			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
-			refuse(&hubrules.Refusal{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Message: "Too many failed authorization attempts. Please wait 5 minutes."})
+			refuse(&hubrules.Refusal{Status: http.StatusTooManyRequests, Outcome: "rate_limited", Message: "Too many failed authorization attempts. Please wait 10 minutes."})
 			return
 		}
 		refuse(&hubrules.Refusal{Status: http.StatusUnauthorized, Outcome: "unauthorized", Message: "Invalid token. Paste your MCP_TOKEN or CALLER_TOKEN."})

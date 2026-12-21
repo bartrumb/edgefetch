@@ -7,24 +7,10 @@ const render = (op: string, params: object): string => callCoreWasm<{ html: stri
 const MAX_KEPT = 8;
 const kept = new Map<string, string>();
 const CSRF_SENTINEL = '__EDGEFETCH_DASHBOARD_CSRF_SENTINEL__';
+const URL_SAFE_CSRF = /^[A-Za-z0-9_-]+$/;
 
 export function resetPagesCacheForTests(): void {
   kept.clear();
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (ch) =>
-    ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;',
-  );
-}
-
-function scriptJsonString(s: string): string {
-  return JSON.stringify(s)
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
 }
 
 function renderOnce(op: string, params: object): string {
@@ -73,13 +59,10 @@ export interface ConsentPage {
 }
 
 export const dashboardPage = (params: DashboardPage): string => {
-  if (JSON.stringify(params).includes(CSRF_SENTINEL)) {
+  if (!URL_SAFE_CSRF.test(params.csrf) || JSON.stringify(params).includes(CSRF_SENTINEL)) {
     return render('page_dashboard', params);
   }
-  const html = renderOnce('page_dashboard', { ...params, csrf: CSRF_SENTINEL });
-  return html
-    .replace(`value="${CSRF_SENTINEL}"`, () => `value="${escapeHtml(params.csrf)}"`)
-    .replace(`const CSRF = "${CSRF_SENTINEL}";`, () => `const CSRF = ${scriptJsonString(params.csrf)};`);
+  return renderOnce('page_dashboard', { ...params, csrf: CSRF_SENTINEL }).replaceAll(CSRF_SENTINEL, params.csrf);
 };
 export const loginPage = (params: LoginPage): string => renderOnce('page_login', params);
 export const consentPage = (params: ConsentPage): string => render('page_consent', params);

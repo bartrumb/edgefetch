@@ -16,11 +16,11 @@ func handleHubEventRPC(op string, payload json.RawMessage) (any, bool, error) {
 		_ = json.Unmarshal(payload, &reply) // a value of a wrong type counts as missing
 		return map[string]any{"events": hubevent.ForReply(reply)}, true, nil
 	case "robots_bypassed_hosts":
-		return answerWith(payload, func(in struct {
+		var in struct {
 			Trace []hubevent.Step `json:"trace"`
-		}) map[string]any {
-			return map[string]any{"hosts": hubevent.BypassedHosts(in.Trace)}
-		})
+		}
+		_ = json.Unmarshal(payload, &in) // malformed trace entries count as absent
+		return map[string]any{"hosts": hubevent.BypassedHosts(in.Trace)}, true, nil
 	case "robots_bypass_event":
 		return answerWith(payload, func(in struct {
 			Actor      string   `json:"actor"`

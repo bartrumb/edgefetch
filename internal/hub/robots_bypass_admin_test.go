@@ -287,7 +287,6 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 
 	// 5. Verify strict host validation rejections (`400 Bad Request`).
 	badPayloads := []string{
-		`{"hosts":["*"]}`,
 		`{"hosts":["docs.*.example.com"]}`,
 		`{"hosts":["com"]}`,
 		`{"hosts":["co.uk"]}`,
@@ -324,7 +323,6 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 		`{"hosts":["ad.corp"]}`,
 		`{"hosts":["hub.home"]}`,
 		`{"hosts":["hidden.onion"]}`,
-		`{"hosts":["www.rei.com"]}`,
 	}
 	for _, payload := range badPayloads {
 		res, body := putRaw(srv.URL, ownerCookie, srv.URL, ownerCSRF, payload)
@@ -466,6 +464,24 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 	firstItem, _ := results[0].(map[string]any)
 	if firstItem["outcome"] != "skip" || !strings.Contains(fmt.Sprint(firstItem["problem"]), "robots.txt disallowed") {
 		t.Fatalf("expected cross-host redirect to non-allowlisted host to be blocked by robots.txt, got %+v", firstItem)
+	}
+
+	// 8b. PUT `{"hosts":["*"]}` authorizes connected worker node across arbitrary external public domains & cross-host redirects!
+	putWildRes, putWildBody := putRaw(srv.URL, ownerCookie, srv.URL, ownerCSRF, `{"hosts":["*"]}`)
+	if putWildRes.StatusCode != http.StatusOK || fmt.Sprint(putWildBody["adminHosts"]) != "[*]" {
+		t.Fatalf("expected 200 on PUT [*], got %d %+v", putWildRes.StatusCode, putWildBody)
+	}
+	wildRedirSt, wildRedirBody := doRawFetch(srv.URL, "https://owned-acme.example.com/redir-external", false)
+	if wildRedirSt != http.StatusOK {
+		t.Fatalf("expected 200 envelope on [*] /fetch redirect test, got %d %+v", wildRedirSt, wildRedirBody)
+	}
+	wildResults, _ := wildRedirBody["results"].([]any)
+	if len(wildResults) != 1 || wildResults[0].(map[string]any)["outcome"] != "ok" {
+		t.Fatalf("expected [*] to allow cross-host redirect on connected worker node, got %+v", wildRedirBody)
+	}
+	// Restore owned-acme.example.com before testing persistence across restart.
+	if restoreRes, restoreBody := putRaw(srv.URL, ownerCookie, srv.URL, ownerCSRF, `{"hosts":["Owned-Acme.Example.COM"]}`); restoreRes.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 restoring owned-acme.example.com, got %d %+v", restoreRes.StatusCode, restoreBody)
 	}
 	cancelAgent()
 

@@ -127,6 +127,24 @@ func assertCanonicalRobotsBypassInvariants(t testing.TB, rawInput, out string) {
 	if out == "" {
 		t.Fatalf("CanonicalizeRobotsBypassHost(%q) succeeded with empty output", rawInput)
 	}
+	if out == "*" {
+		if strings.TrimSpace(rawInput) != "*" {
+			t.Fatalf("non-wildcard input %q canonicalized to *", rawInput)
+		}
+		if reCanon, err := CanonicalizeRobotsBypassHost("*"); err != nil || reCanon != "*" {
+			t.Fatalf("idempotence failure for *: got (%q, %v)", reCanon, err)
+		}
+		if norm := NormalizeRobotsBypassHosts([]string{"*"}); !slices.Equal(norm, []string{"*"}) {
+			t.Fatalf("NormalizeRobotsBypassHosts([*]) = %v", norm)
+		}
+		if !IsRobotsBypassHostAllowed("https://owned.example.com/private", []string{"*"}) {
+			t.Fatal("expected * to allow external public domain")
+		}
+		if IsRobotsBypassHostAllowed("https://localhost/private", []string{"*"}) || IsRobotsBypassHostAllowed("https://127.0.0.1/private", []string{"*"}) {
+			t.Fatal("expected * to refuse localhost and IP literals")
+		}
+		return
+	}
 	if len(out) > MaxRobotsBypassHostLen {
 		t.Fatalf("CanonicalizeRobotsBypassHost(%q) = %q (%d bytes > %d)", rawInput, out, len(out), MaxRobotsBypassHostLen)
 	}
@@ -196,9 +214,6 @@ func assertCanonicalRobotsBypassInvariants(t testing.TB, rawInput, out string) {
 	if extract.HasPrivateSharedHostingSuffix(out) {
 		t.Fatalf("CanonicalizeRobotsBypassHost(%q) = %q matched extract.HasPrivateSharedHostingSuffix", rawInput, out)
 	}
-	if extract.ResolveAdapterPolicyForURL("https://" + out + "/").StrictRobots {
-		t.Fatalf("CanonicalizeRobotsBypassHost(%q) = %q allowed strict_robots host", rawInput, out)
-	}
 	if !IsRobotsBypassHostAllowed("https://"+out+"/private", []string{out}) {
 		t.Fatalf("IsRobotsBypassHostAllowed failed to match canonicalized host %q", out)
 	}
@@ -261,6 +276,8 @@ func TestCanonicalizeRobotsBypassHostDeterministicPairs(t *testing.T) {
 		{"XN--BCHER-KVA.EXAMPLE.COM", "xn--bcher-kva.example.com"},
 		{"日本語.jp", "xn--wgv71a119e.jp"},
 		{"owned．example｡com", "owned.example.com"},
+		{"*", "*"},
+		{"www.rei.com", "www.rei.com"},
 	}
 	for _, tc := range validPairs {
 		got, err := CanonicalizeRobotsBypassHost(tc.in)
@@ -304,7 +321,6 @@ func TestCanonicalizeRobotsBypassHostDeterministicPairs(t *testing.T) {
 		"github.io",
 		"myshopify.com",
 		"a.*.example.com",
-		"*",
 		"owned.example.com:8443",
 		"evil.com@owned.example.com",
 		"https://evil.com@owned.example.com",

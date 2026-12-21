@@ -163,14 +163,12 @@ func ValidateCallWithBypassHosts(c *Crawler, call FetchCall, allow func(*url.URL
 			if err != nil {
 				return "bad_url", fmt.Sprintf("request %d: %v", i, err), false
 			}
-			if robotsDisabled {
+			if robotsDisabled && !c.AllowsRobotsBypassWithHosts(u.Hostname(), extraBypassHosts) {
 				canonHost := politeness.CanonicalHost(u.Hostname())
 				if canonHost != "" && extract.ResolveAdapterPolicyForURL("https://"+canonHost+"/").StrictRobots {
 					return "robots_required", fmt.Sprintf("request %d: disabling robots.txt is not permitted for strict-robots host %q", i, canonHost), false
 				}
-				if !c.AllowsRobotsBypassWithHosts(u.Hostname(), extraBypassHosts) {
-					return "robots_required", fmt.Sprintf("request %d: disabling robots.txt is not permitted for host %q", i, canonHost), false
-				}
+				return "robots_required", fmt.Sprintf("request %d: disabling robots.txt is not permitted for host %q", i, canonHost), false
 			}
 		}
 		if req.Interact != nil {

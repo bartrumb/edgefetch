@@ -5,6 +5,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Changed
+- **`robots_bypass_hosts` now accepts `*` for all external public domains**, and explicit entries or `*` also override
+  `strict_robots` adapter hosts when a caller sends `respectRobots: false`. SSRF / private-network / IP-literal /
+  internal-host checks and host pacing remain enforced.
 - **Collections are searched the same way on both hubs.** The Go hub now cuts a page at its headings and sentences, with
   some overlap, like the Cloudflare hub. Pages that are already stored keep their old passages until they are saved again.
 - **The command line works the way you first try it.** `edgefetch example.com` reads the page, a mistyped command names the

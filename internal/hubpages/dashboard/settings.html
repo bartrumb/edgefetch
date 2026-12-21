@@ -25,15 +25,15 @@
         </span>
       </h2>
       <div style="margin-bottom:12px;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem">
-        <strong>Only for sites you own or have permission to crawl.</strong> EdgeFetch does not check this. A request must still ask to ignore <code>robots.txt</code>, and each time it does is recorded in the answer's trace and in the hub's log. IP addresses, internal hosts and shared-hosting domains such as <code>github.io</code> are refused.
+        <strong>Only for sites you own or have permission to crawl.</strong> EdgeFetch does not check this. A request must still ask to ignore <code>robots.txt</code>, and each time it does is recorded in the answer's trace and in the hub's log. IP addresses and internal hosts are always refused, and bare shared-hosting suffixes such as <code>github.io</code> are refused as individual entries.
       </div>
       <div style="margin-bottom:12px">
         <div class="muted" style="margin-bottom:6px">Configured via environment / add-on (read-only):</div>
         <div class="chips" id="robots-bypass-env-chips"><span class="muted">None configured via environment / add-on.</span></div>
       </div>
       <form id="robots-bypass-form">
-        <label for="robots-bypass-input">Admin Console Owned Hosts (one per line or comma-separated, max 64; subdomains are included, so <code>example.com</code> and <code>*.example.com</code> are the same)</label>
-        <textarea id="robots-bypass-input" rows="4" placeholder="example.com&#10;*.example.org" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical"></textarea>
+        <label for="robots-bypass-input">Admin Console Owned Hosts (one per line or comma-separated, max 64; subdomains are included, so <code>example.com</code> and <code>*.example.com</code> are the same; <code>*</code> covers all public domains)</label>
+        <textarea id="robots-bypass-input" rows="4" placeholder="example.com&#10;*.example.org&#10;*" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical"></textarea>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
           <button type="submit" class="primary" id="robots-bypass-save-btn">Save Bypass Hosts</button>
           <span id="robots-bypass-status" class="muted" aria-live="polite"></span>

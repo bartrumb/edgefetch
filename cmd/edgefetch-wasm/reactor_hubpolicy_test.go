@@ -85,8 +85,12 @@ func TestRobotsBypassWasmOps(t *testing.T) {
 		"storedJson": `{"hosts":["dyn.owned.com"],"updatedAt":99,"updatedBy":"owner"}`,
 	})
 	eff, _ := merged["effectiveHosts"].([]any)
-	if len(eff) != 2 || eff[0] != "env.owned.com" || eff[1] != "dyn.owned.com" {
+	if len(eff) != 3 || eff[0] != "env.owned.com" || eff[1] != "*" || eff[2] != "dyn.owned.com" {
 		t.Fatalf("unexpected merged view: %+v", merged)
+	}
+	setWild := callHubPolicyOp(t, "robots_bypass_set", map[string]any{"hosts": []string{"*"}, "actor": "owner", "envRaw": "", "nowMs": 100})
+	if setWild["ok"] != true || setWild["storedJson"] != `{"hosts":["*"],"updatedAt":100,"updatedBy":"owner"}` {
+		t.Fatalf("setWild = %+v", setWild)
 	}
 	chk := callHubPolicyOp(t, "robots_bypass_check_call", map[string]any{
 		"rawBody":   `{"options":{"respectRobots":false},"requests":[{"url":"https://sub.dyn.owned.com/x"}]}`,
@@ -94,6 +98,13 @@ func TestRobotsBypassWasmOps(t *testing.T) {
 	})
 	if chk["ok"] != true {
 		t.Fatalf("expected check_call ok, got %+v", chk)
+	}
+	chkWild := callHubPolicyOp(t, "robots_bypass_check_call", map[string]any{
+		"rawBody":   `{"options":{"respectRobots":false},"requests":[{"url":"https://www.rei.com/product/1"}]}`,
+		"allowlist": []string{"*"},
+	})
+	if chkWild["ok"] != true {
+		t.Fatalf("expected check_call [*] ok for strict_robots host, got %+v", chkWild)
 	}
 }
 

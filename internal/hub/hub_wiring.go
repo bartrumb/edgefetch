@@ -482,6 +482,9 @@ func (s *Server) authorizedJobBypassHosts(ctx context.Context, reqs []crawl.Requ
 	if len(eff) == 0 {
 		return nil
 	}
+	if slices.Contains(eff, "*") {
+		return []string{"*"}
+	}
 	out := make([]string, 0, len(reqs))
 	seen := make(map[string]bool, len(reqs))
 	for _, rq := range reqs {

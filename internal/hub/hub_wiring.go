@@ -518,11 +518,7 @@ func (s *Server) executeAdminFetch(ctx context.Context, req hubauth.AdminFetchRe
 	}
 	rep, via, st, err := s.DispatchOrFallback(ctx, call, req.Target, req.Site, nil)
 	if err != nil {
-		errBody := map[string]any{"error": dispatchErrorCode(st), "message": err.Error()}
-		if sec := retryAfterSeconds(err); sec > 0 {
-			errBody["retryAfter"] = sec
-		}
-		b, _ := json.Marshal(errBody)
+		b, _ := json.Marshal(map[string]string{"error": dispatchErrorCode(st), "message": err.Error()})
 		return st, via, b, nil
 	}
 	b, _ := json.Marshal(rep)

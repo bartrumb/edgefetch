@@ -124,6 +124,8 @@ type Judgement struct {
 	Health  map[string]HostHealth `json:"health"`
 }
 
+func siteKey(host string) string { return strings.TrimPrefix(host, "www.") }
+
 // Judge checks the results of a reply. The pages themselves are not needed; a 429 has the start of its body in bodyStart.
 func Judge(reply Reply, results []map[string]any) Judgement {
 	out := Judgement{Results: make([]Judged, len(results)), Health: map[string]HostHealth{}}
@@ -135,8 +137,8 @@ func Judge(reply Reply, results []map[string]any) Judgement {
 		}
 		judged := Judged{Changes: reply.corrections(request, result)}
 		answer := readAnswer(result, reply.Now)
-		if answer.challenge {
-			challenged[request.Host] = true
+		if answer.challenge && request.Host != "" {
+			challenged[siteKey(request.Host)] = true
 		}
 		pause := reply.PauseMs
 		if host := request.Host; host != "" {
@@ -158,18 +160,22 @@ func Judge(reply Reply, results []map[string]any) Judgement {
 		if i < len(reply.Requests) {
 			host = reply.Requests[i].Host
 		}
-		if challenged[host] {
+		if host != "" && challenged[siteKey(host)] {
 			out.Results[i].TryAnother = false
 			continue
 		}
 		if result["outcome"] != string(classify.OutcomeNotTried) || host == "" {
 			continue
 		}
-		// The node did not ask, because of what the host said to a request before it.
-		for j := 0; j < i && j < len(reply.Requests); j++ {
-			if before := out.Results[j]; before.CoolNodeMs > 0 && reply.Requests[j].Host == host {
-				out.Results[i].Verdict = before.Verdict
+		// Inherit only when the most recent earlier request that actually ran on this host triggered a node cooldown.
+		for j := min(i, len(reply.Requests)) - 1; j >= 0; j-- {
+			if reply.Requests[j].Host != host || results[j]["outcome"] == string(classify.OutcomeNotTried) {
+				continue
 			}
+			if out.Results[j].CoolNodeMs > 0 {
+				out.Results[i].Verdict = out.Results[j].Verdict
+			}
+			break
 		}
 	}
 	return out

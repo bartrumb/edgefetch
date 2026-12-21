@@ -59,11 +59,11 @@ func (h *RouteHandler) HandleCompat(w http.ResponseWriter, r *http.Request) bool
 	}
 
 	started := time.Now()
-	answer, via, status := h.runCompat(r, p, plan)
+	answer, via, status, retryAfterSec := h.runCompat(r, p, plan)
 	if via != "" {
 		w.Header().Set("X-Crawler-Via", via)
 	}
-	passOnRetryAfter(w, status, answer)
+	passOnRetryAfter(w, status, answer, retryAfterSec)
 	if status == http.StatusTooManyRequests && w.Header().Get("Retry-After") == "" {
 		w.Header().Set("Retry-After", "2")
 	}
@@ -97,25 +97,28 @@ func writeCompat(w http.ResponseWriter, status int, body map[string]any, isPriva
 }
 
 // runCompat performs the action of a call with this hub's own routes.
-func (h *RouteHandler) runCompat(r *http.Request, p AuthPrincipal, plan compat.Plan) (answer map[string]any, via string, status int) {
+func (h *RouteHandler) runCompat(r *http.Request, p AuthPrincipal, plan compat.Plan) (answer map[string]any, via string, status int, retryAfterSec int) {
 	ctx, payload, owner, origin := r.Context(), plan.Payload, p.EffectiveOwnerID(), h.publicOriginOf(r)
 	switch plan.Action {
 	case "scrape":
 		var req ScrapeRequest
 		b, _ := json.Marshal(payload)
 		if err := json.Unmarshal(b, &req); err != nil {
-			return map[string]any{"ok": false, "error": "bad_request", "message": "A scrape option has the wrong type."}, "", http.StatusBadRequest
+			return map[string]any{"ok": false, "error": "bad_request", "message": "A scrape option has the wrong type."}, "", http.StatusBadRequest, 0
 		}
-		answer, via, status = h.ExecuteScrape(ctx, req, r.Header, owner)
+		ans := h.executeScrapeAnswer(ctx, req, r.Header, owner)
+		answer, via, status, retryAfterSec = ans.body, ans.via, ans.status, ans.retryAfterSec
 		delete(answer, "_etag")
 		if status >= http.StatusBadRequest && strField(answer["error"]) == "" {
 			answer["error"] = firstNonEmpty(strField(answer["problem"]), "scrape_failed")
 		}
-		return answer, via, status
+		return answer, via, status, retryAfterSec
 	case "map":
-		return h.ExecuteMap(ctx, payload, r.Header)
+		answer, via, status = h.ExecuteMap(ctx, payload, r.Header)
+		return answer, via, status, 0
 	case "extract":
-		return h.ExecuteExtract(ctx, payload, r.Header, owner)
+		answer, via, status = h.ExecuteExtract(ctx, payload, r.Header, owner)
+		return answer, via, status, 0
 	case "search":
 		answer, status = h.searchForCompat(ctx, payload, r.Header, p)
 	case "crawl_preview":
@@ -130,13 +133,13 @@ func (h *RouteHandler) runCompat(r *http.Request, p AuthPrincipal, plan compat.P
 		if !found {
 			return notFound(kind)
 		}
-		return asyncJobReply(*rec, plan.Offset, plan.Limit), "", http.StatusOK
+		return asyncJobReply(*rec, plan.Offset, plan.Limit), "", http.StatusOK, 0
 	case "crawl_cancel", "batch_cancel", "agent_cancel":
 		kind := strings.TrimSuffix(plan.Action, "_cancel")
 		if !h.cancelJob(ctx, kind, plan.ID, owner) {
 			return notFound(kind)
 		}
-		return map[string]any{}, "", http.StatusOK
+		return map[string]any{}, "", http.StatusOK, 0
 	case "agent":
 		answer, status = h.ExecuteAgent(ctx, payload, r.Header, p, nil)
 	case "agent_status", "agent_trace":
@@ -145,19 +148,19 @@ func (h *RouteHandler) runCompat(r *http.Request, p AuthPrincipal, plan compat.P
 			return notFound("agent")
 		}
 		if plan.Action == "agent_trace" {
-			return agentloop.TraceReply(*rec), "", http.StatusOK
+			return agentloop.TraceReply(*rec), "", http.StatusOK, 0
 		}
-		return agentloop.FormatPublicAgentResponse(*rec, false), "", http.StatusOK
+		return agentloop.FormatPublicAgentResponse(*rec, false), "", http.StatusOK, 0
 	}
 	if plan.Address != "" && status < http.StatusBadRequest {
 		// Firecrawl's clients take any 200 for a started job.
 		answer["url"], status = origin+plan.Address+strField(answer["id"]), http.StatusOK
 	}
-	return answer, "", status
+	return answer, "", status, 0
 }
 
-func notFound(kind string) (map[string]any, string, int) {
-	return map[string]any{"error": kind + "_not_found"}, "", http.StatusNotFound
+func notFound(kind string) (map[string]any, string, int, int) {
+	return map[string]any{"error": kind + "_not_found"}, "", http.StatusNotFound, 0
 }
 
 func (h *RouteHandler) searchForCompat(ctx context.Context, payload map[string]any, hdr http.Header, p AuthPrincipal) (map[string]any, int) {

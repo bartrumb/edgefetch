@@ -21,7 +21,12 @@ export async function ensureTable(
 ): Promise<string[]> {
   const known = upToDate.get(db) ?? new Set<string>();
   upToDate.set(db, known);
-  const form = [table, ...(want.columns ?? []).map((c) => c.column)].join(' ');
+  const form = [
+    table,
+    want.create ? '+c' : '',
+    want.index ? '+i' : '',
+    ...(want.columns ?? []).map((c) => c.column.toLowerCase()),
+  ].join(' ');
   if (known.has(form)) return [];
 
   let failed = false;
@@ -36,7 +41,7 @@ export async function ensureTable(
     const info = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>().catch(() => null);
     const has = new Set(info?.results?.map((c) => c.name.toLowerCase()));
     for (const { column, alterSql } of want.columns) {
-      if (has.has(column)) continue;
+      if (has.has(column.toLowerCase())) continue;
       await run(alterSql);
       added.push(column);
     }

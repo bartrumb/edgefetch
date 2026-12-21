@@ -101,8 +101,10 @@ function keepInMemory(record: AgentRunRecord): void {
  */
 export async function persistAgentRun(record: AgentRunRecord, metaDb?: D1Database): Promise<void> {
   if (record.zeroDataRetention) return;
-  keepInMemory(record);
-  if (!metaDb) return;
+  if (!metaDb) {
+    keepInMemory(record);
+    return;
+  }
   await agentRunsTable(metaDb);
   const written = await metaDb
     .prepare(
@@ -129,7 +131,9 @@ export async function persistAgentRun(record: AgentRunRecord, metaDb?: D1Databas
   if (written?.meta?.changes === 0) {
     inMemoryAgentRuns.delete(record.id);
     stopAgentRun(record.id);
+    return;
   }
+  if (!isGoingOn(record.status)) keepInMemory(record);
 }
 
 export async function loadAgentRun(agentId: string, metaDb?: D1Database, callerUserId?: string): Promise<AgentRunRecord | null> {
@@ -141,7 +145,7 @@ export async function loadAgentRun(agentId: string, metaDb?: D1Database, callerU
   };
   const now = Date.now();
   const mem = inMemoryAgentRuns.get(agentId);
-  if (mem && mem.expiresAt > now) return readable(mem);
+  if (mem && mem.expiresAt > now && (!metaDb || !isGoingOn(mem.status))) return readable(mem);
   inMemoryAgentRuns.delete(agentId);
   if (!metaDb) return null;
   await agentRunsTable(metaDb);

@@ -57,6 +57,7 @@ type Refusal struct {
 	Status  int    `json:"status"`
 	Body    object `json:"body"`
 	Private bool   `json:"private"`
+	Scope   string `json:"scope,omitempty"`
 }
 
 // Shape says how an answer of the hub reads for the client. The pages in an answer can be too large to pass through the
@@ -170,10 +171,11 @@ func Open(r Request, body []byte) (plan Plan, ok bool) {
 		needed = scopeRead
 	}
 	denied := refuse(403, "insufficient_scope")
+	denied.Refusal.Scope = needed
 	if r.Scopes == nil {
 		denied = refuse(401, "unauthorized")
 	}
-	isAllowed := has(r.Scopes, needed)
+	isAllowed := has(r.Scopes, needed) || has(r.Scopes, scopeFetch)
 	isShortOfScopes := r.Scopes != nil && len(r.Scopes) == 0
 	if !isAllowed && (isShortOfScopes || !TakesKeyInBody(r.Method, r.Path)) {
 		return denied, true

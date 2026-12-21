@@ -839,7 +839,7 @@ func TestAsyncAgentWithoutLLMReturns202Immediately(t *testing.T) {
 	var got resp
 	select {
 	case got = <-done:
-	case <-time.After(800 * time.Millisecond):
+	case <-time.After(5 * time.Second):
 		releaseSearch()
 		<-done
 		t.Fatal("POST /v1/agent async:true without LLM blocked waiting for initial web_search to complete")

@@ -87,8 +87,6 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   used to say 10 minutes, whatever was left.
 - **On the Go hub, a stored owner whom the settings no longer allow** loses the role and every session at the next sign-in,
   as on the Cloudflare hub.
-- **Access rules fail closed on every route.** If the Cloudflare hub cannot read its rules, members are refused on `/fetch`
-  too, not only on `/v1`. Owners are not affected.
 - On the self-hosted hub, a fetch that no node could take says why, with the same codes and texts as on the Cloudflare hub: `no_agents`, `browser_worker_required`, `all_agents_rate_limited` or `agent_failed`. It used to say `hub_unavailable`. If the nodes that tried it failed, the status is 502 and not 503.
 - `POST /fetch` on the self-hosted hub refuses session cookies and enforces the hourly Wikipedia limit (returning 429 with `Retry-After`). A bad `site` gives `bad_target`, not `bad_site`.
 - The activity log of the Cloudflare hub shortens long details. Before, an entry with long details showed none.

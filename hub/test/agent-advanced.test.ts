@@ -1541,7 +1541,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
           return stmt;
         },
         async run() {
-          if (sql.includes('INSERT OR REPLACE INTO agent_runs')) {
+          if (sql.includes('INTO agent_runs')) {
             const [id, , , recordJson, , , expiresAt] = args as [string, string, string, string, number, number, number];
             agentRunRows.set(id, { record_json: recordJson, expires_at: expiresAt });
           }

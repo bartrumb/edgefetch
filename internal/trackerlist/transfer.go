@@ -46,7 +46,7 @@ func (a Answer) Next() (string, error) {
 		if err != nil || to.User != nil {
 			return "", errors.New("invalid redirect location URL")
 		}
-		if to.Scheme != from.Scheme || to.Host != from.Host {
+		if to.Scheme != from.Scheme || !strings.EqualFold(to.Host, from.Host) {
 			return "", fmt.Errorf("disallowed redirect host or scheme (%s://%s)", to.Scheme, to.Host)
 		}
 		return to.String(), nil

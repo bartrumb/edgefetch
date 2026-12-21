@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import http from 'node:http';
-import { stripTypeScriptTypes } from 'node:module';
+import { createRequire, stripTypeScriptTypes } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -283,8 +283,34 @@ async function importStrippedTs(absPath) {
   return import(dataUrl);
 }
 
+async function bundleHubBotAuth(outDir) {
+  const hubRequire = createRequire(pathToFileURL(path.join(REPO_ROOT, 'hub', 'package.json')).href);
+  const esbuild = hubRequire('esbuild');
+  const { ensureCoreWasmBuilt } = await import(pathToFileURL(path.join(REPO_ROOT, 'hub', 'scripts', 'build-wasm.mjs')).href);
+  const { createNodeWasmPlugin } = await import(pathToFileURL(path.join(REPO_ROOT, 'hub', 'scripts', 'esbuild-wasm-plugin.mjs')).href);
+  const wasmAbsPath = ensureCoreWasmBuilt();
+  const outfile = path.join(outDir, 'hub-bot-auth.bundle.mjs');
+  try {
+    await esbuild.build({
+      entryPoints: [path.join(REPO_ROOT, 'hub', 'src', 'bot-auth.ts')],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      banner: {
+        js: "import { createRequire as __efCreateRequire } from 'node:module'; const require = __efCreateRequire(import.meta.url);",
+      },
+      plugins: [createNodeWasmPlugin({ wasmAbsPath })],
+      outfile,
+    });
+  } finally {
+    await esbuild.stop();
+  }
+  return import(pathToFileURL(outfile).href);
+}
+
 async function bundleTypeScriptDeps() {
   const sdkMod = await importStrippedTs(path.join(REPO_ROOT, 'sdk', 'ts', 'edgefetch-client.ts'));
+  const hubBotAuthMod = await bundleHubBotAuth(suiteTmpDir);
   const botAuthMod = await import(pathToFileURL(path.join(REPO_ROOT, 'test', 'support', 'bot-auth.mjs')).href);
 
   const startPortableHub = async ({ port = 0, host = '127.0.0.1', dataDir = '', envOverrides = {} } = {}) => {
@@ -339,9 +365,8 @@ async function bundleTypeScriptDeps() {
     startPortableHub,
     EdgeFetchClient: sdkMod.EdgeFetchClient,
     EdgeFetchError: sdkMod.EdgeFetchError,
-    computeEd25519JwkThumbprint: botAuthMod.computeEd25519JwkThumbprint,
+    handleBotTransparencyRoutes: hubBotAuthMod.handleBotTransparencyRoutes,
     generateBotAuthKeyPair: botAuthMod.generateBotAuthKeyPair,
-    signDirectoryResponse: botAuthMod.signDirectoryResponse,
     signOutboundBotHeaders: botAuthMod.signOutboundBotHeaders,
     verifyBotRequestSignature: botAuthMod.verifyBotRequestSignature,
     verifyDirectoryResponseSignature: botAuthMod.verifyDirectoryResponseSignature,
@@ -841,7 +866,8 @@ func TestCrossLangTSVerify(t *testing.T) {
 		t.Fatal("expected tampered @target-uri to fail Go VerifyRequest")
 	}
 
-	// 2. Verify TS signDirectoryResponse in Go VerifyDirectoryResponse
+	// 2. Verify Worker handleBotTransparencyRoutes directory response in Go VerifyDirectoryResponse
+	dirNow := time.Now().UTC()
 	dirReq, err := http.NewRequest(http.MethodGet, fx.DirectoryURL, nil)
 	if err != nil {
 		t.Fatalf("NewRequest(dir): %v", err)
@@ -850,11 +876,14 @@ func TestCrossLangTSVerify(t *testing.T) {
 	for k, v := range fx.DirectoryHdrs {
 		dirHdr.Set(k, v)
 	}
-	if err := VerifyDirectoryResponse(dirReq, dirHdr, []byte(fx.DirectoryBody), pub, now.Add(15*time.Second)); err != nil {
-		t.Fatalf("Go VerifyDirectoryResponse rejected valid TS directory signature: %v", err)
+	if err := VerifyDirectoryResponse(dirReq, dirHdr, []byte(fx.DirectoryBody), pub, dirNow); err != nil {
+		t.Fatalf("Go VerifyDirectoryResponse rejected valid Worker directory signature: %v", err)
 	}
-	if err := VerifyDirectoryResponse(dirReq, dirHdr, []byte(fx.DirectoryBody+" "), pub, now); err == nil {
+	if err := VerifyDirectoryResponse(dirReq, dirHdr, []byte(fx.DirectoryBody+" "), pub, dirNow); err == nil {
 		t.Fatal("expected tampered directory body to fail Go VerifyDirectoryResponse")
+	}
+	if err := VerifyDirectoryResponse(dirReq, dirHdr, []byte(fx.DirectoryBody), pub, dirNow.Add(10*time.Minute)); err == nil {
+		t.Fatal("expected expired Worker directory signature to fail Go VerifyDirectoryResponse")
 	}
 
 	// 3. Verify live Portable Hub /.well-known/http-message-signatures-directory response in Go
@@ -1522,18 +1551,24 @@ describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () =>
   test('Test 1 (TS Sign -> Go Verify): TypeScript request & directory signatures verify cleanly in Go internal/botauth', async () => {
     const {
       startPortableHub,
-      computeEd25519JwkThumbprint,
+      handleBotTransparencyRoutes,
       generateBotAuthKeyPair,
-      signDirectoryResponse,
       signOutboundBotHeaders,
     } = deps;
 
-    // Verify CLI keygen-bot-auth --json JWK thumbprint parity with TypeScript computeEd25519JwkThumbprint
+    // Verify CLI keygen-bot-auth --json JWK thumbprint parity with production Worker handleBotTransparencyRoutes
     const cliOut = execFileSync(goBin, ['keygen-bot-auth', '--json'], { encoding: 'utf8', timeout: 15_000 });
     const goGenerated = JSON.parse(cliOut.trim());
-    const pubBytes = Buffer.from(goGenerated.publicKey, 'base64url');
-    const tsThumbprint = await computeEd25519JwkThumbprint(new Uint8Array(pubBytes));
-    assert.equal(tsThumbprint, goGenerated.kid, 'RFC 7638 JWK thumbprint must match byte-for-byte between Go and TS');
+    const cliDirUrl = 'https://hub.example.com/.well-known/http-message-signatures-directory';
+    const cliDirRes = await handleBotTransparencyRoutes(
+      new Request(cliDirUrl),
+      new URL(cliDirUrl),
+      { BOT_SIGNING_PUBLIC_KEY: goGenerated.publicKey },
+      '2.9.3',
+    );
+    assert.equal(cliDirRes?.status, 200);
+    const cliDirDoc = await cliDirRes.json();
+    assert.equal(cliDirDoc.keys[0]?.kid, goGenerated.kid, 'RFC 7638 JWK thumbprint must match byte-for-byte between Go and Worker');
 
     const kp = await generateBotAuthKeyPair();
     const tokens = makeTokens();
@@ -1564,15 +1599,32 @@ describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () =>
         ttlSeconds: 300,
       });
 
-      // 2. Sign directory response in TypeScript
-      const directoryBody = JSON.stringify({ keys: [kp.jwk] }, null, 2);
-      const dirHeaders = await signDirectoryResponse({
-        authority: 'hub.example.com',
-        body: directoryBody,
-        privateKeyEncoded: kp.privateKeySeed,
-        nowMs,
-        ttlSeconds: 300,
+      // 2. Sign directory response via production Worker handleBotTransparencyRoutes & check bot page
+      const workerDirRes = await handleBotTransparencyRoutes(
+        new Request(directoryUrl),
+        new URL(directoryUrl),
+        { BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed },
+        '2.9.3',
+      );
+      assert.equal(workerDirRes?.status, 200);
+      assert.equal(workerDirRes.headers.get('cache-control'), 'public, max-age=240');
+      const directoryBody = await workerDirRes.text();
+      const dirHeaders = {};
+      workerDirRes.headers.forEach((v, k) => {
+        dirHeaders[k] = v;
       });
+
+      const botDocUrl = 'https://hub.example.com/.well-known/edgefetch-bot.json';
+      const workerBotRes = await handleBotTransparencyRoutes(
+        new Request(botDocUrl),
+        new URL(botDocUrl),
+        { BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed },
+        '2.9.3',
+      );
+      assert.equal(workerBotRes?.status, 200);
+      const workerBotDoc = await workerBotRes.json();
+      assert.equal(workerBotDoc.webBotAuth?.directorySelfSigned, true);
+      assert.deepEqual(workerBotDoc.webBotAuth?.activeKeyIds, [kp.kid]);
 
       // 3. Also capture live Portable Hub /.well-known/http-message-signatures-directory HTTP response
       const liveDirUrl = `http://127.0.0.1:${hub.port}/.well-known/http-message-signatures-directory`;

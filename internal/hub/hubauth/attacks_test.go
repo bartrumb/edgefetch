@@ -125,10 +125,10 @@ func TestCallerTokenExtractionAndLength(t *testing.T) {
 }
 
 func TestShortSessionSecretRefusesToStart(t *testing.T) {
-	if _, err := NewManager(Config{CallerToken: testCallerToken, SessionSecret: "fifteen-chars-x"}); err == nil {
+	if _, err := NewManager(Config{CallerToken: testCallerToken, SessionSecret: strings.Repeat("s", 23)}); err == nil {
 		t.Error("a SESSION_SECRET that is too short was accepted")
 	}
-	if _, err := NewManager(Config{CallerToken: testCallerToken, SessionSecret: "sixteen-chars-xx"}); err != nil {
+	if _, err := NewManager(Config{CallerToken: testCallerToken, SessionSecret: strings.Repeat("s", 24)}); err != nil {
 		t.Error(err)
 	}
 }

@@ -485,11 +485,7 @@ func (s *Server) unpinHosts(siteID string, requests []nodecall.Request, indices 
 	}
 }
 
-// allCoolingUntil returns when the first node may ask the host again, or the zero time when one may now or there is none.
-func (s *Server) allCoolingUntil(host string, needsBrowser bool) time.Time {
-	return s.allCoolingUntilHosts([]string{host}, needsBrowser)
-}
-
+// allCoolingUntilHosts returns when the first node may ask all hosts again, or the zero time when one may now or there is none.
 func (s *Server) allCoolingUntilHosts(hosts []string, needsBrowser bool) time.Time {
 	now := s.clock()
 	s.mu.Lock()

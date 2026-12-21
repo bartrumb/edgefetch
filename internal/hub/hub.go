@@ -1357,11 +1357,7 @@ func (s *Server) DispatchOrFallback(
 	return d.run(target, cloneHeaderWithTrace(traceHdr, traceMap))
 }
 
-// hasConnectedCandidate reports whether a node could do the job once it has a free slot.
-func (s *Server) hasConnectedCandidate(host, preferredSite string, needsBrowser bool) bool {
-	return s.hasConnectedCandidateForHosts([]string{host}, preferredSite, needsBrowser)
-}
-
+// hasConnectedCandidateForHosts reports whether a node could do the job once it has a free slot.
 func (s *Server) hasConnectedCandidateForHosts(hosts []string, preferredSite string, needsBrowser bool) bool {
 	now := s.clock()
 	s.mu.Lock()
@@ -1381,11 +1377,7 @@ func (s *Server) hasConnectedCandidateForHosts(hosts []string, preferredSite str
 	return false
 }
 
-// waitForIdleAgent waits up to 10 s for a connected node with a free slot for job.
-func (s *Server) waitForIdleAgent(ctx context.Context, job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
-	return s.waitForIdleAgentForHosts(ctx, job, []string{host}, preferredSite, needsBrowser, exclude)
-}
-
+// waitForIdleAgentForHosts waits up to 10 s for a connected node with a free slot for job.
 func (s *Server) waitForIdleAgentForHosts(ctx context.Context, job agent.JobShape, hosts []string, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
 	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -1406,13 +1398,9 @@ func (s *Server) waitForIdleAgentForHosts(ctx context.Context, job agent.JobShap
 	}
 }
 
-// pickAgent claims a slot for job on an eligible node: the host's pinned node when it can start the job, else the
+// pickAgentForHosts claims a slot for job on an eligible node: the host's pinned node when it can start the job, else the
 // least loaded node (relative to its capacity), least recently used first. The caller releases the returned slot, or
-// hands it to dispatchToSession. It returns nil when no node can start the job now.
-func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
-	return s.pickAgentForHosts(job, []string{host}, preferredSite, needsBrowser, exclude)
-}
-
+// hands it to dispatchToSessionRaw. It returns nil when no node can start the job now.
 func (s *Server) pickAgentForHosts(job agent.JobShape, hosts []string, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
 	now := s.clock()
 	s.mu.Lock()
@@ -1471,12 +1459,7 @@ func (s *Server) pickAgentForHosts(job agent.JobShape, hosts []string, preferred
 	return sess, &slot
 }
 
-// dispatchToSession runs call on sess in the slot pickAgent claimed for it, and frees the slot when the job ends.
-func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, error) {
-	rep, _, err := s.dispatchToSessionRaw(ctx, sess, slot, call, traceMap)
-	return rep, err
-}
-
+// dispatchToSessionRaw runs call on sess in the slot pickAgentForHosts claimed for it, and frees the slot when the job ends.
 func (s *Server) dispatchToSessionRaw(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, []int64, error) {
 	jobID := "job_" + randomHex(10)
 	jobNonce := randomHex(16)

@@ -119,9 +119,11 @@ function shaped(shape: Shape, answer: Json, seconds: number): Json {
   if (shape.whole) out[shape.whole] = answer;
   const { results } = shape;
   if (results && Array.isArray(answer.results)) {
-    out.results = answer.results.map((result: Json) => {
-      const added = Object.entries(results).map(([field, sources]) => [field, result[field] || sources.map((s) => result[s]).find(Boolean)]);
-      return { ...result, ...Object.fromEntries(added.filter(([, text]) => text)) };
+    out.results = answer.results.map((result: unknown) => {
+      if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
+      const rec = result as Json;
+      const added = Object.entries(results).map(([field, sources]) => [field, rec[field] || sources.map((s) => rec[s]).find(Boolean)]);
+      return { ...rec, ...Object.fromEntries(added.filter(([, text]) => text)) };
     });
   }
   if (shape.group) out.data = { [shape.group]: out.results };

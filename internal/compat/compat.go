@@ -176,7 +176,7 @@ func Open(r Request, body []byte) (plan Plan, ok bool) {
 		denied = refuse(401, "unauthorized")
 	}
 	isAllowed := has(r.Scopes, needed) || has(r.Scopes, scopeFetch)
-	isShortOfScopes := r.Scopes != nil && len(r.Scopes) == 0
+	isShortOfScopes := r.Scopes != nil
 	if !isAllowed && (isShortOfScopes || !TakesKeyInBody(r.Method, r.Path)) {
 		return denied, true
 	}

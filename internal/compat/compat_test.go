@@ -77,6 +77,8 @@ func TestOpenChecksTheCaller(t *testing.T) {
 		{"a key with a space is none", "/compat/tavily/search", `{"api_key":"k 1"}`, nil, "", false, 401, ""},
 		{"a signed-in caller without a scope", "/compat/tavily/search", `{"api_key":"k1"}`, none, "", false, 403, ""},
 		{"a caller for MCP only", "/compat/tavily/search", `{"query":"q"}`, []string{"mcp:call"}, "", false, 403, ""},
+		{"an MCP-only caller cannot fall back to a Tavily body key", "/compat/tavily/search", `{"api_key":"k1","query":"q"}`, []string{"mcp:call"}, "", false, 403, ""},
+		{"an MCP-only caller sending bad JSON on Tavily gets 403 not 400", "/compat/tavily/extract", `not json`, []string{"mcp:call"}, "", false, 403, ""},
 		{"too large", "/v2/scrape", ``, both, "too_large", false, 413, ""},
 		{"broken off", "/v2/scrape", ``, both, "read_error", false, 400, ""},
 		{"cookie header", "/v2/scrape", `{}`, both, "", true, 400, ""},

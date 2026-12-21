@@ -3,6 +3,7 @@ package crawljob
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -321,5 +322,12 @@ func TestEndEvent(t *testing.T) {
 	event, data = EndEvent("https://example.com/", "notes", "owner", counts, "The crawl was stopped.")
 	if event != Failed || data["error"] != "The crawl was stopped." || data["collectionId"] != nil {
 		t.Errorf("a failed crawl: %s %v", event, data)
+	}
+}
+
+func TestStatusReplyAvoidsSignedOverflow(t *testing.T) {
+	reply := StatusReply(Record{ID: "crw_1", UserID: "owner", Status: "completed"}, math.MaxInt-5, 25, 10)
+	if reply["hasMore"] != false || reply["nextOffset"] != nil {
+		t.Fatalf("near-MaxInt offset wrapped: hasMore=%v nextOffset=%v", reply["hasMore"], reply["nextOffset"])
 	}
 }

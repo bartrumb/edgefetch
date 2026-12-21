@@ -1,5 +1,5 @@
 /** The MCP `agent` tool: start, poll, trace or cancel. */
-import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../../agent-runner';
+import { agentReply, cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../../agent-runner';
 import { isPrivateRequestPayload } from '../../caller-input';
 import type { McpServerDeps } from '../../mcp-call';
 import { resolveCallerUserId } from '../../mcp-vault';
@@ -39,17 +39,7 @@ export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAg
       }
       const isPrivRec = isCallerPrivate || rec.visibility === 'private';
       if (args.trace === true) {
-        return {
-          status: 200,
-          body: {
-            ok: true,
-            ...(isPrivRec ? { visibility: 'private' as const } : {}),
-            id: rec.id,
-            threadId: rec.threadId,
-            status: rec.status,
-            spans: rec.trace,
-          },
-        };
+        return { status: 200, body: { ...agentReply(rec, 'steps'), ...(isPrivRec ? { visibility: 'private' as const } : {}) } };
       }
       return {
         status: 200,

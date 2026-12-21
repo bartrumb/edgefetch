@@ -5,7 +5,7 @@
  */
 
 import { type AgentRunRecord, type AgentTraceSpan, isAgentRunStopped } from './agent-store';
-import { completeLlmTurn, type LlmMessage, type LlmToolDefinition, redactLlmConfigForLog, type ResolvedLlmConfig } from './llm';
+import { completeLlmTurn, type LlmMessage, type LlmToolDefinition, type ResolvedLlmConfig } from './llm';
 import type { RequestTracer } from './otel';
 import { readArtifactPage, searchArtifact } from './artifact-read';
 import { callCoreWasm } from './wasm-bridge';
@@ -66,28 +66,14 @@ const progressOf = (s: RunProgress): RunProgress => ({
 
 /** Checks the request and the caller's access to the artifact. Nothing is spent or stored when it refuses. */
 export async function startArtifactQuestion(params: {
-  payload: Record<string, unknown>;
-  hasLlm: boolean;
+  /** `agentloop.ArtifactQAInput` */
+  start: Record<string, unknown>;
+  visibility?: unknown;
   env: { ARTIFACTS?: R2Bucket; META?: D1Database };
   userId?: string;
 }): Promise<ArtifactQuestion | { error: NonNullable<ArtifactAction['error']> }> {
-  const { payload, env } = params;
-  const num = (k: string) => (typeof payload[k] === 'number' && Number.isFinite(payload[k]) ? { [k]: payload[k] } : {});
-  const { state, action } = step({
-    start: {
-      artifactId: typeof payload.artifactId === 'string' ? payload.artifactId : '',
-      question: payload.prompt,
-      effort: typeof payload.effort === 'string' ? payload.effort : '',
-      ...num('maxSteps'),
-      ...num('maxPages'),
-      ...num('maxCredits'),
-      ...(payload.schema && typeof payload.schema === 'object' && !Array.isArray(payload.schema) ? { schema: payload.schema } : {}),
-      zeroDataRetention: Boolean(payload.zeroDataRetention),
-      hasLlm: params.hasLlm,
-      utf16: true,
-      request: payload,
-    },
-  });
+  const { start, visibility, env } = params;
+  const { state, action } = step({ start: { ...start, utf16: true } });
   if (action.error) return { error: action.error };
   if (!env.ARTIFACTS) {
     return { error: { status: 503, error: 'artifacts_not_configured', message: 'Artifact storage is not configured on this hub.' } };
@@ -97,7 +83,7 @@ export async function startArtifactQuestion(params: {
     ...(env.META ? { metaDb: env.META } : {}),
     blobSha256: state.artifactId!,
     ...(params.userId ? { userId: params.userId } : {}),
-    ...(payload.visibility === 'private' || payload.visibility === 'public' ? { visibility: payload.visibility } : {}),
+    ...(visibility === 'private' || visibility === 'public' ? { visibility } : {}),
   };
   const replies: unknown[] = [];
   for await (const { reply } of access(lookup, action.calls)) replies.push(reply);
@@ -108,10 +94,11 @@ export async function startArtifactQuestion(params: {
 export function artifactRunRecord(p: {
   id: string;
   userId: string;
-  payload: Record<string, unknown>;
+  prompt: string;
+  keepsNothing: boolean;
   isPrivate: boolean;
   question: ArtifactQuestion;
-  llmConfig: ResolvedLlmConfig;
+  llmInfo: Record<string, unknown> | undefined;
 }): AgentRunRecord {
   const now = Date.now();
   return {
@@ -120,13 +107,13 @@ export function artifactRunRecord(p: {
     userId: p.userId,
     threadId: p.id,
     status: 'processing',
-    prompt: String(p.payload.prompt).trim(),
+    prompt: p.prompt.trim(),
     urls: [],
     strictConstrainToURLs: false,
-    zeroDataRetention: Boolean(p.payload.zeroDataRetention),
+    zeroDataRetention: p.keepsNothing,
     ...(p.isPrivate ? { visibility: 'private' as const } : {}),
     llmUsed: true,
-    llmInfo: redactLlmConfigForLog(p.llmConfig),
+    ...(p.llmInfo ? { llmInfo: p.llmInfo } : {}),
     routedAdapters: [],
     sources: [{ url: `artifact://${p.question.state.artifactId}` }],
     createdAt: now,

@@ -59,18 +59,6 @@ func TestEvaluateAccessOwnerBypass(t *testing.T) {
 	}
 }
 
-func TestFilterAllowedToolNames(t *testing.T) {
-	member := AccessCaller{UserID: "gh_2", Role: "member"}
-	rules := []AccessRule{r("*", "tool:agent", "deny"), r("gh_2", "tool:crawl", "deny")}
-	got := FilterAllowedToolNames(rules, member, []string{"scrape", "agent", "crawl", "search"})
-	if len(got) != 2 || got[0] != "scrape" || got[1] != "search" {
-		t.Fatalf("got %v", got)
-	}
-	if all := FilterAllowedToolNames(rules, AccessCaller{UserID: "gh_1", Role: "owner"}, []string{"agent", "crawl"}); len(all) != 2 {
-		t.Fatalf("owner filter %v", all)
-	}
-}
-
 func TestNormalizeAccessRuleAndShare(t *testing.T) {
 	good := []struct{ in, want string }{
 		{"tool:scrape", "tool:scrape"},

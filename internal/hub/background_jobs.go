@@ -105,6 +105,17 @@ func (b *backgroundJobs) admit(kind, ownerID string, now time.Time) string {
 	return ""
 }
 
+// add counts one more piece of background work, which ends with wg.Done. It returns false while the hub shuts down.
+func (b *backgroundJobs) add() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ctx.Err() != nil {
+		return false
+	}
+	b.wg.Add(1)
+	return true
+}
+
 // runJob runs work as a job and returns it at once, or when it is done if wait is set. A background job outlives the
 // request that started it, and ends when it is cancelled, when it runs out of time or when the hub shuts down.
 func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool, work func(context.Context, *liveJob)) (*liveJob, map[string]any, int) {

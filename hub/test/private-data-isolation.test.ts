@@ -14,7 +14,7 @@ import { type HubSocketLike } from '../src/agent-hub';
 import { startOrExecuteAgentCall } from '../src/agent-runner';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../src/ingest';
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job';
-import { MCP_TOOL_SCHEMAS } from '../src/mcp-tools';
+import { MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index';
 import { r2ArtifactKey } from '../src/storage';

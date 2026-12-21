@@ -4,80 +4,195 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
-	"slices"
 	"strings"
+	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
-	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
-// maxAgentURLs is how many of the given URLs a run starts from.
-const maxAgentURLs = 25
+// agentRuns counts the runs that are going on, by the ID of the run.
+type agentRuns struct {
+	mu    sync.Mutex
+	users map[string]string
+}
 
-// ExecuteAgent runs /v1/agent. The rules of a run are agentloop's; this checks the request and performs what the run
+// begin adds a run and returns how many others its user has.
+func (a *agentRuns) begin(id, user string) (others int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, u := range a.users {
+		if u == user {
+			others++
+		}
+	}
+	if a.users == nil {
+		a.users = map[string]string{}
+	}
+	a.users[id] = user
+	return others
+}
+
+func (a *agentRuns) end(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.users, id)
+}
+
+func (a *agentRuns) has(id string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	_, ok := a.users[id]
+	return ok
+}
+
+// ExecuteAgent runs /v1/agent. Which requests it takes and the rules of a run are agentloop's; this performs what the run
 // asks for, with the caller's own rights.
 func (h *RouteHandler) ExecuteAgent(
 	ctx context.Context, payload map[string]any, hdr http.Header, p AuthPrincipal, onEvent func(string, map[string]any),
 ) (body map[string]any, status int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.agent", 1, nil)
 	defer func() { span.End(status < 400, "") }()
-	refuse := func(status int, code, message string) (map[string]any, int) {
-		return map[string]any{"ok": false, "error": code, "message": message}, status
-	}
 
-	llm := agentloop.ResolveLLMConfig(agentloop.ResolveLLMConfigInput{
-		Env: h.llmEnvConfig(), RequestLLM: rawJSONField(payload["llm"]), SelfHost: hostOfURL(h.publicOriginOf(nil)),
+	payload = structToMap(payload) // the checks read JSON values, and a list they cannot read would drop a limit of the run
+	id, owner := "agt_"+randomHex(10), p.EffectiveOwnerID()
+	others := h.agents.begin(id, owner)
+	plan, refusal := agentloop.PlanAgentRun(agentloop.AgentRequest{
+		Payload: payload, UserID: owner, MayCallMCP: p.HasScope("mcp:call"), ActiveRuns: others, WantsStream: onEvent != nil,
+		Env: h.llmEnvConfig(), SelfHost: hostOfURL(h.publicOriginOf(nil)), CheckURL: h.checkAgentURL,
 	})
-	if !llm.OK {
-		return refuse(http.StatusBadRequest, llm.Error, llm.Message)
-	}
-	agentID, ownerID := "agt_"+randomHex(10), p.EffectiveOwnerID()
-	if payload["artifactId"] != nil {
-		return h.executeArtifactQuestion(ctx, agentID, payload, p, llm.Config, onEvent)
-	}
-
-	var seeds []string
-	for _, s := range stringSliceField(payload["urls"]) {
-		if u, err := url.Parse(s); err != nil || h.allowURL(u) != nil {
-			return refuse(http.StatusBadRequest, "bad_url", "invalid seed url")
-		}
-		if len(seeds) < maxAgentURLs && !slices.Contains(seeds, s) {
-			seeds = append(seeds, s)
-		}
-	}
-	location, _ := payload["location"].(map[string]any)
-	schema, _ := payload["schema"].(map[string]any)
-	in := agentloop.ResearchInput{
-		AgentID: agentID, UserID: ownerID, Prompt: strField(payload["prompt"]), SeedURLs: seeds,
-		StrictConstrainToURLs: boolField(payload["strictConstrainToURLs"]) || boolField(payload["strictConstrainToUrls"]),
-		Effort:                strField(payload["effort"]), MaxSteps: optionalNumber(payload["maxSteps"]), MaxPages: optionalNumber(payload["maxPages"]),
-		MaxCredits: optionalNumber(payload["maxCredits"]), ZeroDataRetention: boolField(payload["zeroDataRetention"]),
-		Private: callerinput.IsPrivate(payload, ownerID), SafeSearch: boolField(payload["safe"]),
-		Country: strField(location["country"]), Languages: stringSliceField(location["languages"]), Schema: schema,
-		HasSearchCollection: true, HasArtifacts: true,
-	}
-	if id := strings.TrimSpace(strField(payload["threadId"])); id != "" && !in.ZeroDataRetention {
-		in.PriorThread, _ = h.agentRun(ctx, id, ownerID)
-	}
-	host := agentloop.ResearchHost{
-		LLMConfig: llm.Config,
-		Call: func(ctx context.Context, c agentloop.ResearchCall) agentloop.ResearchReply {
-			return h.agentCall(ctx, c, hdr, p)
-		},
-		IsCancelled: h.agentCancelled(ctx, agentID, ownerID),
-		OnPersist:   func(rec *agentloop.AgentRunRecord) { h.storeAgentRun(ctx, rec, ownerID) },
-		OnEvent:     onEvent,
-	}
-	if llm.Config != nil {
-		host.LLMTransport = h.llmTransportFor(ctx, *llm.Config)
-	}
-	rec, refusal := agentloop.RunResearch(ctx, in, host)
 	if refusal != nil {
-		return refuse(refusal.Status, refusal.Code, refusal.Message)
+		h.agents.end(id)
+		return agentloop.RefusalReply(*refusal), refusal.Status
 	}
-	return agentloop.FormatPublicAgentResponse(*rec, boolField(payload["includeTrace"])), http.StatusOK
+	run := agentRun{id: id, plan: plan, hdr: hdr, p: p, onEvent: onEvent}
+	if plan.Answer == "later" {
+		return h.runAgentLater(ctx, run)
+	}
+	defer h.agents.end(id)
+	rec, refusal := h.runAgent(ctx, run)
+	if refusal != nil {
+		return agentloop.RefusalReply(*refusal), refusal.Status
+	}
+	return agentloop.FormatPublicAgentResponse(*rec, plan.IncludeTrace), agentloop.ReplyStatus(*rec)
+}
+
+func (h *RouteHandler) checkAgentURL(raw string) agentloop.PublicURLCheckResult {
+	u, problem := h.mapValidateRootURL(raw)
+	if u == nil {
+		return agentloop.PublicURLCheckResult{Message: problem}
+	}
+	return agentloop.PublicURLCheckResult{OK: true, Normalized: u.String()}
+}
+
+// agentRun is one run of a checked request.
+type agentRun struct {
+	id      string
+	plan    agentloop.AgentPlan
+	hdr     http.Header
+	p       AuthPrincipal
+	onEvent func(string, map[string]any)
+	// onStart is called once, with the record of a run that has begun.
+	onStart func(agentloop.AgentRunRecord)
+}
+
+// runAgentLater answers with the ID of the run as soon as it has begun. The run outlives its request and ends when it is
+// cancelled or the hub shuts down.
+func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[string]any, int) {
+	type answer struct {
+		body   map[string]any
+		status int
+	}
+	begun := make(chan answer, 1)
+	var once sync.Once
+	reply := func(body map[string]any, status int) { once.Do(func() { begun <- answer{body, status} }) }
+	run.hdr = run.hdr.Clone()
+	run.onStart = func(rec agentloop.AgentRunRecord) { reply(agentloop.StartedReply(rec), http.StatusAccepted) }
+	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxJobRuntime)
+	if !h.jobs.add() {
+		cancel()
+		h.agents.end(run.id)
+		return map[string]any{"ok": false, "error": "hub_unavailable"}, http.StatusServiceUnavailable
+	}
+	stopWatch := context.AfterFunc(h.jobs.ctx, cancel)
+	go func() {
+		defer h.jobs.wg.Done()
+		defer cancel()
+		defer stopWatch()
+		defer h.agents.end(run.id)
+		defer func() {
+			if r := recover(); r != nil {
+				reply(map[string]any{"ok": false, "success": false, "error": "agent_failed", "message": "Agent run failed to start."}, http.StatusInternalServerError)
+				return
+			}
+			reply(map[string]any{"ok": false, "success": false, "error": "agent_failed", "message": "Agent run ended before starting."}, http.StatusInternalServerError)
+		}()
+		if _, refusal := h.runAgent(runCtx, run); refusal != nil {
+			reply(agentloop.RefusalReply(*refusal), refusal.Status)
+		}
+	}()
+	select {
+	case out := <-begun:
+		return out.body, out.status
+	case <-ctx.Done():
+		return map[string]any{"ok": false, "success": false, "error": "request_cancelled", "message": "Caller disconnected before the agent run started."}, 499
+	}
+}
+
+// runAgent runs to the end and tells the webhook.
+func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.AgentRunRecord, *agentloop.AgentRefusal) {
+	owner := run.p.EffectiveOwnerID()
+	var hook *crawlWebhook
+	if w := run.plan.Webhook; w != nil {
+		hook = &crawlWebhook{url: w.URL, secret: firstNonEmpty(w.Secret, strings.TrimSpace(h.getenv("WEBHOOK_SECRET"))), metadata: w.Metadata}
+	}
+	hasBegun := false
+	store := func(rec *agentloop.AgentRunRecord) {
+		if !rec.ZeroDataRetention {
+			h.storeAgentRun(ctx, rec, owner)
+		}
+		if hasBegun {
+			return
+		}
+		hasBegun = true
+		if run.onStart != nil {
+			run.onStart(*rec)
+		}
+		h.sendCrawlWebhook(ctx, hook, "agent.started", rec.ID, map[string]any{
+			"agentId": rec.ID, "status": agentloop.StatusProcessing, "prompt": firstRunes(rec.Prompt, 200),
+		})
+	}
+	var transport agentloop.LLMTransportFunc
+	if run.plan.LLM != nil {
+		transport = h.llmTransportFor(ctx, *run.plan.LLM)
+	}
+	var rec *agentloop.AgentRunRecord
+	var refusal *agentloop.AgentRefusal
+	if run.plan.Question != nil {
+		rec, refusal = h.answerArtifactQuestion(ctx, run, transport, store)
+	} else {
+		in := *run.plan.Research
+		in.AgentID, in.HasSearchCollection, in.HasArtifacts = run.id, true, true
+		if run.plan.ThreadID != "" {
+			in.PriorThread, _ = h.agentRun(ctx, run.plan.ThreadID, owner)
+		}
+		rec, refusal = agentloop.RunResearch(ctx, in, agentloop.ResearchHost{
+			LLMConfig: run.plan.LLM, LLMTransport: transport, OnPersist: store, OnEvent: run.onEvent,
+			Call: func(ctx context.Context, c agentloop.ResearchCall) agentloop.ResearchReply {
+				return h.agentCall(ctx, c, run.hdr, run.p)
+			},
+			IsCancelled: h.agentCancelled(ctx, run.id, owner),
+		})
+	}
+	if refusal != nil {
+		return nil, refusal
+	}
+	ended := rec.Status
+	if ended != agentloop.StatusCompleted && ended != agentloop.StatusCancelled {
+		ended = agentloop.StatusFailed
+	}
+	h.sendCrawlWebhook(context.WithoutCancel(ctx), hook, "agent."+string(ended), rec.ID, agentloop.FormatPublicAgentResponse(*rec, false))
+	return rec, nil
 }
 
 // agentCall performs one request of a run. Bodies pass through JSON, so the run sees what a caller of /v1 would.
@@ -151,6 +266,9 @@ func (h *RouteHandler) agentRun(ctx context.Context, id, ownerID string) (*agent
 	if err != nil || json.Unmarshal(b, &rec) != nil {
 		return nil, false
 	}
+	if (rec.Status == agentloop.StatusProcessing || rec.Status == agentloop.StatusQueued) && !h.agents.has(id) {
+		rec.Status, rec.StopReason, rec.Error = agentloop.StatusFailed, agentloop.StopFailed, interruptedJobErrorText
+	}
 	return &rec, true
 }
 
@@ -168,12 +286,4 @@ func (h *RouteHandler) agentCancelled(ctx context.Context, id, ownerID string) f
 		j, ok := h.getJob(ctx, "agent", id, ownerID)
 		return ok && j.Status == string(agentloop.StatusCancelled)
 	}
-}
-
-// optionalNumber returns a number of a JSON body, or nil when there is none.
-func optionalNumber(v any) *float64 {
-	if f, ok := floatField(v); ok {
-		return &f
-	}
-	return nil
 }

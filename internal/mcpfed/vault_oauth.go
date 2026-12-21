@@ -13,6 +13,7 @@ type DiscoveredRemoteOAuthMetadata struct {
 	Supported                      bool     `json:"supported"`
 	RequiresAuthOriginConfirmation bool     `json:"requiresAuthOriginConfirmation,omitempty"`
 	Error                          string   `json:"error,omitempty"`
+	Message                        string   `json:"message,omitempty"`
 	AuthOrigin                     string   `json:"authOrigin,omitempty"`
 	ConnectorOrigin                string   `json:"connectorOrigin,omitempty"`
 	Resource                       string   `json:"resource,omitempty"`
@@ -41,13 +42,16 @@ func NormalizeConfirmedAuthOrigin(raw, selfHost string) (origin string, ok bool,
 
 // OAuthProbePlan holds candidate RFC 9728 Protected Resource Metadata URLs for a remote MCP endpoint.
 type OAuthProbePlan struct {
-	OK                 bool     `json:"ok"`
-	Reason             string   `json:"reason,omitempty"`
-	NormalizedRemote   string   `json:"normalizedRemote,omitempty"`
-	ConnectorOrigin    string   `json:"connectorOrigin,omitempty"`
-	ConfirmedOrigin    string   `json:"confirmedOrigin,omitempty"`
-	PRCandidates       []string `json:"prCandidates,omitempty"`
-	FallbackCandidates []string `json:"fallbackCandidates,omitempty"`
+	OK     bool   `json:"ok"`
+	Reason string `json:"reason,omitempty"`
+	// Error is set when an address belongs to a community directory.
+	Error            string   `json:"error,omitempty"`
+	NormalizedRemote string   `json:"normalizedRemote,omitempty"`
+	ConnectorOrigin  string   `json:"connectorOrigin,omitempty"`
+	ConfirmedOrigin  string   `json:"confirmedOrigin,omitempty"`
+	PRCandidates     []string `json:"prCandidates,omitempty"`
+	// Fallback stands in for the metadata of a server that publishes none: it signs its users in itself.
+	Fallback OAuthPRMCheckResult `json:"fallback"`
 }
 
 // PrepareOAuthProbe validates remoteURL + confirmedAuthOrigin and computes RFC 9728 / RFC 8414 candidate URLs.
@@ -59,6 +63,9 @@ func PrepareOAuthProbe(remoteURL, confirmedAuthOrigin, selfHost string) OAuthPro
 	confOrigin, confOk, confReason := NormalizeConfirmedAuthOrigin(confirmedAuthOrigin, selfHost)
 	if !confOk {
 		return OAuthProbePlan{OK: false, Reason: confReason}
+	}
+	if isCommunityAddress(confOrigin, urlCheck.Origin) {
+		return OAuthProbePlan{OK: false, Reason: CommunityServerRefusal.Message, Error: CommunityServerRefusal.Error}
 	}
 	pathSuffix := ""
 	if urlCheck.Pathname != "" && urlCheck.Pathname != "/" {
@@ -79,9 +86,9 @@ func PrepareOAuthProbe(remoteURL, confirmedAuthOrigin, selfHost string) OAuthPro
 		ConnectorOrigin:  urlCheck.Origin,
 		ConfirmedOrigin:  confOrigin,
 		PRCandidates:     prCandidates,
-		FallbackCandidates: []string{
-			urlCheck.Origin + "/.well-known/oauth-authorization-server",
-			urlCheck.Origin + "/.well-known/openid-configuration",
+		Fallback: OAuthPRMCheckResult{
+			Valid: true, ResourceURI: urlCheck.Normalized, AuthIssuerURL: urlCheck.Origin, AllowedAuthOrigin: urlCheck.Origin,
+			ASCandidates: buildASCandidates(urlCheck.Origin),
 		},
 	}
 }
@@ -91,6 +98,7 @@ type OAuthPRMCheckResult struct {
 	Valid                          bool     `json:"valid"`
 	RequiresAuthOriginConfirmation bool     `json:"requiresAuthOriginConfirmation,omitempty"`
 	Error                          string   `json:"error,omitempty"`
+	Message                        string   `json:"message,omitempty"`
 	AuthOrigin                     string   `json:"authOrigin,omitempty"`
 	ConnectorOrigin                string   `json:"connectorOrigin,omitempty"`
 	ResourceURI                    string   `json:"resourceUri,omitempty"`
@@ -193,6 +201,9 @@ func ValidateOAuthProtectedResource(prRaw json.RawMessage, remoteURL, confirmedA
 		if !asCheck.OK || asCheck.Search != "" {
 			return OAuthPRMCheckResult{Valid: false}
 		}
+		if isCommunityAddress(asCheck.Normalized) {
+			return OAuthPRMCheckResult{Valid: false, Error: CommunityServerRefusal.Error, Message: CommunityServerRefusal.Message}
+		}
 		if asCheck.Origin != connectorOrigin {
 			if IsSharedHostingHostname(urlCheck.Hostname) && IsSharedHostingHostname(asCheck.Hostname) {
 				return OAuthPRMCheckResult{Valid: false}
@@ -228,11 +239,9 @@ func ValidateOAuthProtectedResource(prRaw json.RawMessage, remoteURL, confirmedA
 
 // ValidateOAuthAuthorizationServer enforces RFC 8414 issuer & endpoint same-origin pinning and S256 PKCE support.
 func ValidateOAuthAuthorizationServer(
-	asRaw json.RawMessage,
-	expectedIssuerURL, allowedAuthOrigin, connectorOrigin, resourceURI string,
-	prScopes []string,
-	selfHost string,
+	asRaw json.RawMessage, source OAuthPRMCheckResult, connectorOrigin, selfHost string,
 ) (meta DiscoveredRemoteOAuthMetadata, abort bool) {
+	allowedAuthOrigin := source.AllowedAuthOrigin
 	parsedAny, err := ParseOrderedJSON(asRaw, 32)
 	if err != nil {
 		return DiscoveredRemoteOAuthMetadata{Supported: false}, false
@@ -249,7 +258,7 @@ func ValidateOAuthAuthorizationServer(
 	if !issCheck.OK || issCheck.Search != "" {
 		return DiscoveredRemoteOAuthMetadata{Supported: false}, false
 	}
-	expectedNorm := strings.TrimRight(expectedIssuerURL, "/")
+	expectedNorm := strings.TrimRight(source.AuthIssuerURL, "/")
 	reportedNorm := strings.TrimRight(issCheck.Normalized, "/")
 	if reportedNorm != expectedNorm || issCheck.Origin != allowedAuthOrigin {
 		return DiscoveredRemoteOAuthMetadata{Supported: false}, false
@@ -300,7 +309,10 @@ func ValidateOAuthAuthorizationServer(
 		return DiscoveredRemoteOAuthMetadata{Supported: false}, false
 	}
 
-	scopes := prScopes
+	if isCommunityAddress(issCheck.Normalized, authEpCheck.Normalized, tokenEpCheck.Normalized, validatedRegEndpoint) {
+		return DiscoveredRemoteOAuthMetadata{Error: CommunityServerRefusal.Error, Message: CommunityServerRefusal.Message}, true
+	}
+	scopes := source.ScopesSupported
 	if len(scopes) == 0 {
 		if rawScopes, ok := asObj.GetArray("scopes_supported"); ok {
 			scopes = filterValidOAuthScopes(rawScopes)
@@ -309,7 +321,7 @@ func ValidateOAuthAuthorizationServer(
 
 	out := DiscoveredRemoteOAuthMetadata{
 		Supported:             true,
-		Resource:              resourceURI,
+		Resource:              source.ResourceURI,
 		Issuer:                reportedNorm,
 		AuthorizationEndpoint: authEpCheck.Normalized,
 		TokenEndpoint:         tokenEpCheck.Normalized,

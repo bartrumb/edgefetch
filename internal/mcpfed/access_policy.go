@@ -379,17 +379,6 @@ func EvaluateAccess(rules []AccessRule, caller AccessCaller, resource string) Ac
 	return evaluateWithDefault(rules, strings.TrimSpace(caller.UserID), target, true)
 }
 
-// FilterAllowedToolNames returns the subset of names the caller may see/call, preserving order.
-func FilterAllowedToolNames(rules []AccessRule, caller AccessCaller, names []string) []string {
-	out := make([]string, 0, len(names))
-	for _, n := range names {
-		if EvaluateAccess(rules, caller, "tool:"+n).Allowed {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
 func shareRules(shares []MCPServerShare, ownerUserID, slug string) []AccessRule {
 	out := make([]AccessRule, 0, 4)
 	for i, s := range shares {

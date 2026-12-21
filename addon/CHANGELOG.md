@@ -66,6 +66,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **MCP works the same on both hubs.** The self-hosted hub now speaks MCP 2025-11-25 and the 2026 stateless version, serves
+  MCP at `/` too, checks a token's scopes for each tool, and gives the Cloudflare hub's replies and error codes.
+- **The Firecrawl and Tavily routes work the same on both hubs.** The self-hosted hub pages crawl status, runs agents in the
+  background and streams them. On both, Firecrawl search results are grouped under `data.web` or `data.news`, and Tavily
+  replies have `raw_content` and `response_time`.
+- **Agent runs can go to the background on the self-hosted hub.** `async` answers at once, with at most four runs per user, and
+  webhooks are sent. A run that failed is a 502.
 - **A hub with an unusable signing key no longer says that it signs its key directory.** `/.well-known/edgefetch-bot.json` on
   the Cloudflare hub claimed so for any value of `BOT_SIGNING_PRIVATE_KEY`.
 - **The self-hosted hub's activity log shows what happened.** Fetches and nodes that connect or leave now appear in it, and a

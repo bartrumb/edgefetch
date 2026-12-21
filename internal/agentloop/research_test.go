@@ -525,4 +525,17 @@ func TestRunResearch(t *testing.T) {
 	if _, refusal = RunResearch(t.Context(), ResearchInput{AgentID: "agt_3", Prompt: "Compare", ZeroDataRetention: true}, host); refusal != nil || stored != 0 {
 		t.Fatalf("a run without retention was stored %d times", stored)
 	}
+
+	var persistedStatuses []AgentStatus
+	callSawInitialPersist := false
+	noLLMHost := ResearchHost{
+		Call: func(_ context.Context, c ResearchCall) ResearchReply {
+			callSawInitialPersist = len(persistedStatuses) == 1 && persistedStatuses[0] == StatusProcessing
+			return pricing(c)
+		},
+		OnPersist: func(r *AgentRunRecord) { persistedStatuses = append(persistedStatuses, r.Status) },
+	}
+	if rec, refusal = RunResearch(t.Context(), ResearchInput{AgentID: "agt_4", Prompt: "Compare", SeedURLs: []string{"https://example.com/a"}}, noLLMHost); refusal != nil || !callSawInitialPersist || len(persistedStatuses) < 2 {
+		t.Fatalf("no-LLM run initial persist failed: refusal=%v callSawInitialPersist=%v statuses=%v rec=%+v", refusal, callSawInitialPersist, persistedStatuses, rec)
+	}
 }

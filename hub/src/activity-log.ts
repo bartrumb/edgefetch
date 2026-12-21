@@ -12,18 +12,6 @@ export type ActivityLevel = 'info' | 'warn' | 'error';
 export type ActivityCategory = 'crawl' | 'mcp' | 'agent' | 'oauth' | 'failover' | 'admin';
 export type EventDetailMap = Record<string, string | number | boolean | null>;
 
-export function redactUrlForLog(rawUrl: string | undefined | null): string {
-  if (!rawUrl || typeof rawUrl !== 'string') return '';
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return '';
-  try {
-    const u = new URL(trimmed);
-    return `${u.origin}${u.pathname}`;
-  } catch {
-    return trimmed.split(/[?#]/)[0]?.slice(0, 200) ?? '';
-  }
-}
-
 export function sanitizeDetails(raw?: Record<string, unknown>): EventDetailMap {
   const out: EventDetailMap = {};
   if (!raw) return out;

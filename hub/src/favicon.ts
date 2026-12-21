@@ -7,11 +7,6 @@ import { APPLE_TOUCH_ICON_PNG_BASE64, FAVICON_PNG_BASE64 } from './favicon-asset
  */
 const FAVICON_CACHE_CONTROL = 'public, max-age=86400';
 
-/** Absolute `/favicon.png` URL plus metadata, for the MCP Implementation object's `icons` (MCP 2025-11-25+). */
-export function mcpServerIcons(origin: string): Array<{ src: string; mimeType: string; sizes: string[] }> {
-  return [{ src: `${origin.replace(/\/+$/, '')}/favicon.png`, mimeType: 'image/png', sizes: ['32x32'] }];
-}
-
 const decoded = new Map<string, Uint8Array<ArrayBuffer>>();
 function pngBytes(b64: string): Uint8Array<ArrayBuffer> {
   let bytes = decoded.get(b64);

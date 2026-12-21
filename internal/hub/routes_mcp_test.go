@@ -11,9 +11,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 )
 
 type routeTestEnv struct {
@@ -402,10 +404,7 @@ func TestInteractIngestTabJobsCatalogAgentAndCompatRoutes(t *testing.T) {
 		t.Fatalf("SSE /v1/agent failed: %d ct=%s body=%s", recSSE.Code, recSSE.Header().Get("Content-Type"), sseBody)
 	}
 
-	// 6. Firecrawl v2 & Tavily compatibility + ExtractTavilyBodyAPIKey
-	if gotKey := ExtractTavilyBodyAPIKey([]byte(`{"api_key":"tvly-secret-123","query":"golang"}`)); gotKey != "tvly-secret-123" {
-		t.Fatalf("ExtractTavilyBodyAPIKey got %q", gotKey)
-	}
+	// 6. Firecrawl v2 & Tavily compatibility
 	recFC, bFC := doJSONReq(t, rte.handler, "POST", "/v2/scrape", map[string]any{"url": "https://example.com/about"}, nil, nil)
 	if recFC.Code != 200 || bFC["success"] != true {
 		t.Fatalf("/v2/scrape failed: %d %+v", recFC.Code, bFC)
@@ -464,11 +463,10 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 		return crawl.Result{URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK, Body: `<html><head><title>MCP Test</title></head><body><main><h1>MCP OK</h1><a href="https://example.com/2">Next</a></main></body></html>`}
 	}
 
-	// Guards: GET/DELETE -> 405, untrusted Origin -> 403, >256KiB -> 413, bad protocol -> -32022, Mcp-Method mismatch -> -32020, [] / 21 batch -> 400
-	for _, m := range []string{"GET", "DELETE"} {
-		rec, _ := doJSONReq(t, rte.handler, m, "/mcp", nil, nil, nil)
-		if rec.Code != http.StatusMethodNotAllowed {
-			t.Fatalf("expected 405 on %s /mcp, got %d", m, rec.Code)
+	// Guards: GET -> 405, untrusted Origin -> 403, >256KiB -> 413, bad protocol -> -32022, Mcp-Method mismatch -> -32020, [] / 21 batch -> 400
+	for method, want := range map[string]int{"GET": http.StatusMethodNotAllowed, "DELETE": http.StatusNoContent} {
+		if rec, _ := doJSONReq(t, rte.handler, method, "/mcp", nil, nil, nil); rec.Code != want {
+			t.Fatalf("expected %d on %s /mcp, got %d", want, method, rec.Code)
 		}
 	}
 	recOrig, _ := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}, map[string]string{"Origin": "https://evil.attacker.example"}, nil)
@@ -487,7 +485,7 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	if bVer["error"].(map[string]any)["code"] != float64(-32022) {
 		t.Fatalf("expected -32022, got %+v", bVer)
 	}
-	_, bMeth := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}, map[string]string{"Mcp-Method": "tools/list"}, nil)
+	_, bMeth := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}, map[string]string{"Mcp-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/list"}, nil)
 	if bMeth["error"].(map[string]any)["code"] != float64(-32020) {
 		t.Fatalf("expected -32020, got %+v", bMeth)
 	}
@@ -506,7 +504,7 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	if recNotif.Code != http.StatusAccepted {
 		t.Fatalf("expected 202 on notification, got %d", recNotif.Code)
 	}
-	_, bDisc := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 2, "method": "server/discover"}, map[string]string{"Mcp-Protocol-Version": "2026-07-28"}, nil)
+	_, bDisc := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 2, "method": "server/discover"}, map[string]string{"Mcp-Protocol-Version": "2026-07-28", "Mcp-Method": "server/discover"}, nil)
 	if bDisc["result"].(map[string]any)["resultType"] != "complete" {
 		t.Fatalf("unexpected server/discover result: %+v", bDisc)
 	}
@@ -521,7 +519,7 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	recListen, _ := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{
 		"jsonrpc": "2.0", "id": "listen-1", "method": "subscriptions/listen",
 		"params": map[string]any{"notifications": map[string]any{"toolsListChanged": true}},
-	}, map[string]string{"Mcp-Protocol-Version": "2026-07-28", "Accept": "application/json, text/event-stream"}, nil)
+	}, map[string]string{"Mcp-Protocol-Version": "2026-07-28", "Mcp-Method": "subscriptions/listen", "Accept": "application/json, text/event-stream"}, nil)
 	if recListen.Code != http.StatusOK || !strings.HasPrefix(recListen.Header().Get("Content-Type"), "text/event-stream") {
 		t.Fatalf("subscriptions/listen: expected 200 text/event-stream, got %d %q: %s", recListen.Code, recListen.Header().Get("Content-Type"), recListen.Body.String())
 	}
@@ -551,8 +549,8 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	}
 	_, bList := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, nil, nil)
 	toolsArr := bList["result"].(map[string]any)["tools"].([]any)
-	if len(toolsArr) != len(CanonicalMCPToolNames) {
-		t.Fatalf("expected %d canonical tools, got %d", len(CanonicalMCPToolNames), len(toolsArr))
+	if len(toolsArr) != len(mcpserver.ToolNames()) {
+		t.Fatalf("expected %d canonical tools, got %d", len(mcpserver.ToolNames()), len(toolsArr))
 	}
 
 	// Call every canonical tool in one JSON-RPC batch. The public APIs that company asks answer 404.
@@ -585,8 +583,8 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 		{"find_extractors", map[string]any{"query": "github"}},
 		{"catalog", map[string]any{"url": "https://shop.example.com", "maxPages": 1}},
 		{"agent", map[string]any{"prompt": "Research Example", "urls": []string{"https://example.com"}}},
-		{"discover_mcp_servers", map[string]any{"query": "srv"}},
-		{"call_connected_mcp", map[string]any{"action": "call_tool", "server": "docs-mcp", "tool": "read_doc", "arguments": map[string]any{}}},
+		{"discover_mcps", map[string]any{"query": "srv"}},
+		{"query_mcp", map[string]any{"action": "call_tool", "server": "docs-mcp", "tool": "read_doc", "arguments": map[string]any{}}},
 	}
 	batchReq := make([]any, len(toolCalls))
 	for i, tc := range toolCalls {
@@ -600,8 +598,8 @@ func TestStreamableHTTPMCPToolsGuardsScopesAndRobots(t *testing.T) {
 	var batchReplies []map[string]any
 	_ = json.Unmarshal(recBatch.Body.Bytes(), &batchReplies)
 	rte.handler.pubCli = realClient
-	if len(batchReplies) != len(CanonicalMCPToolNames) {
-		t.Fatalf("expected %d batch replies, got %d", len(CanonicalMCPToolNames), len(batchReplies))
+	if len(batchReplies) != len(mcpserver.ToolNames()) {
+		t.Fatalf("expected %d batch replies, got %d", len(mcpserver.ToolNames()), len(batchReplies))
 	}
 	for i, rep := range batchReplies {
 		if resObj, _ := rep["result"].(map[string]any); resObj == nil || resObj["isError"] == true {
@@ -730,7 +728,7 @@ func TestExecuteFederatedMcpQueryWriteConsentAndCommunityMetadataParity(t *testi
 
 	// 5. query_mcp (formerly call_connected_mcp) inputSchema includes allowedMcpTools, writeConsent, and refresh
 	var callConnectedSchema map[string]any
-	for _, def := range mcpToolDefinitions {
+	for _, def := range servedTools(t) {
 		if def["name"] == "query_mcp" {
 			callConnectedSchema, _ = def["inputSchema"].(map[string]any)
 			break
@@ -742,4 +740,137 @@ func TestExecuteFederatedMcpQueryWriteConsentAndCommunityMetadataParity(t *testi
 			t.Fatalf("expected call_connected_mcp inputSchema to include %q, got %+v", key, props)
 		}
 	}
+}
+
+func TestCompatSearchEmptyResultsArray(t *testing.T) {
+	rte := newRouteTestEnv(t, nil)
+	rte.handler.deps.ExecuteWebSearch = func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		return &WebSearchResponse{Provider: "fts5", Query: req.Query, Results: nil}, nil
+	}
+
+	recTav, bTav := doJSONReq(t, rte.handler, "POST", "/compat/tavily/search", map[string]any{"api_key": "tvly-1", "query": "empty"}, nil, nil)
+	if recTav.Code != http.StatusOK || bTav["ok"] != true {
+		t.Fatalf("/compat/tavily/search failed: status=%d body=%+v", recTav.Code, bTav)
+	}
+	tavResults, isSlice := bTav["results"].([]any)
+	if !isSlice || len(tavResults) != 0 {
+		t.Fatalf("/compat/tavily/search results = %#v (%T), want empty []any", bTav["results"], bTav["results"])
+	}
+
+	recFC, bFC := doJSONReq(t, rte.handler, "POST", "/v2/search", map[string]any{"query": "empty"}, nil, nil)
+	if recFC.Code != http.StatusOK || bFC["success"] != true {
+		t.Fatalf("/v2/search failed: status=%d body=%+v", recFC.Code, bFC)
+	}
+	fcData, _ := bFC["data"].(map[string]any)
+	fcWeb, isWebSlice := fcData["web"].([]any)
+	if !isWebSlice || len(fcWeb) != 0 {
+		t.Fatalf("/v2/search data.web = %#v (%T), want empty []any", fcData["web"], fcData["web"])
+	}
+}
+
+func TestCompatSearchScopeAndWWWAuthenticate(t *testing.T) {
+	rte := newRouteTestEnv(t, nil)
+	rte.handler.deps.ExecuteWebSearch = func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		return &WebSearchResponse{Provider: "fts5", Query: req.Query, Results: nil}, nil
+	}
+
+	mcpOnly := &AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u1", Scopes: []string{"mcp:call"}}
+	recSearchDenied, _ := doJSONReq(t, rte.handler, "POST", "/v2/search", map[string]any{"query": "q"}, nil, mcpOnly)
+	wantReadChallenge := `Bearer error="insufficient_scope", scope="crawl:read"`
+	if recSearchDenied.Code != http.StatusForbidden || recSearchDenied.Header().Get("WWW-Authenticate") != wantReadChallenge {
+		t.Fatalf("POST /v2/search with mcp:call: code=%d hdr=%q, want 403 %q", recSearchDenied.Code, recSearchDenied.Header().Get("WWW-Authenticate"), wantReadChallenge)
+	}
+
+	readOnly := &AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u1", Scopes: []string{"crawl:read"}}
+	recScrapeDenied, _ := doJSONReq(t, rte.handler, "POST", "/v2/scrape", map[string]any{"url": "https://example.com"}, nil, readOnly)
+	wantFetchChallenge := `Bearer error="insufficient_scope", scope="crawl:fetch"`
+	if recScrapeDenied.Code != http.StatusForbidden || recScrapeDenied.Header().Get("WWW-Authenticate") != wantFetchChallenge {
+		t.Fatalf("POST /v2/scrape with crawl:read: code=%d hdr=%q, want 403 %q", recScrapeDenied.Code, recScrapeDenied.Header().Get("WWW-Authenticate"), wantFetchChallenge)
+	}
+
+	fetchOnly := &AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u1", Scopes: []string{"crawl:fetch"}}
+	recSearchOK, _ := doJSONReq(t, rte.handler, "POST", "/v2/search", map[string]any{"query": "q"}, nil, fetchOnly)
+	if recSearchOK.Code != http.StatusOK {
+		t.Fatalf("POST /v2/search with crawl:fetch-only: code=%d, want 200", recSearchOK.Code)
+	}
+}
+
+func TestAsyncAgentWithoutLLMReturns202Immediately(t *testing.T) {
+	rte := newRouteTestEnv(t, nil)
+	searchEntered := make(chan struct{}, 1)
+	unblockSearch := make(chan struct{})
+	var closeOnce sync.Once
+	releaseSearch := func() { closeOnce.Do(func() { close(unblockSearch) }) }
+	t.Cleanup(releaseSearch)
+
+	rte.handler.deps.ExecuteWebSearch = func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		select {
+		case searchEntered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-unblockSearch:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		var hit WebSearchHit
+		hit.Title, hit.URL, hit.Snippet = "Pricing", "https://example.com/pricing", "Starter plan $10/mo."
+		return &WebSearchResponse{
+			Provider: "fts5",
+			Query:    req.Query,
+			Results:  []WebSearchHit{hit},
+		}, nil
+	}
+
+	type resp struct {
+		rec  *httptest.ResponseRecorder
+		body map[string]any
+	}
+	done := make(chan resp, 1)
+	go func() {
+		rec, body := doJSONReq(t, rte.handler, "POST", "/v1/agent", map[string]any{
+			"prompt": "find pricing",
+			"async":  true,
+		}, nil, nil)
+		done <- resp{rec, body}
+	}()
+
+	var got resp
+	select {
+	case got = <-done:
+	case <-time.After(5 * time.Second):
+		releaseSearch()
+		<-done
+		t.Fatal("POST /v1/agent async:true without LLM blocked waiting for initial web_search to complete")
+	}
+
+	if got.rec.Code != http.StatusAccepted {
+		t.Fatalf("POST /v1/agent async:true status=%d body=%+v, want 202", got.rec.Code, got.body)
+	}
+	agentID, _ := got.body["id"].(string)
+	if agentID == "" {
+		t.Fatalf("POST /v1/agent async:true missing id: %+v", got.body)
+	}
+
+	// While search is still blocked, the run must already be persisted and queryable as processing.
+	select {
+	case <-searchEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("background agent never started web_search")
+	}
+	recStatus, bodyStatus := doJSONReq(t, rte.handler, "GET", "/v1/agent/"+agentID, nil, nil, nil)
+	if recStatus.Code != http.StatusOK || bodyStatus["status"] != "processing" {
+		t.Fatalf("GET /v1/agent/%s while blocked: code=%d body=%+v, want 200 processing", agentID, recStatus.Code, bodyStatus)
+	}
+
+	releaseSearch()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		recFinal, bodyFinal := doJSONReq(t, rte.handler, "GET", "/v1/agent/"+agentID, nil, nil, nil)
+		if recFinal.Code == http.StatusOK && bodyFinal["status"] != "processing" {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("GET /v1/agent/%s did not leave processing after releasing search", agentID)
 }

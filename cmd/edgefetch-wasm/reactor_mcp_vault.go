@@ -113,16 +113,6 @@ func mcpVaultVerifyUnseal(payload json.RawMessage) (any, error) {
 	}, []byte(p.Plaintext), p.AttemptShouldReseal), nil
 }
 
-func mcpVaultIsSafeID(payload json.RawMessage) (any, error) {
-	var p struct {
-		Raw string `json:"raw"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return map[string]any{"ok": mcpfed.IsSafeMCPIdentifier(p.Raw)}, nil
-}
-
 func mcpVaultIsValidSlug(payload json.RawMessage) (any, error) {
 	var p struct {
 		Raw string `json:"raw"`
@@ -155,32 +145,6 @@ func mcpVaultParseAllowedTools(payload json.RawMessage) (any, error) {
 		return map[string]any{"ok": false, "error": errCode, "message": msg}, nil
 	}
 	return map[string]any{"ok": true, "allowed": allowed}, nil
-}
-
-func mcpVaultIsToolPermitted(payload json.RawMessage) (any, error) {
-	var p struct {
-		ServerSlug   string                     `json:"serverSlug"`
-		RemoteOrigin string                     `json:"remoteOrigin"`
-		Tool         mcpfed.CachedMCPToolSchema `json:"tool"`
-		Allowed      []string                   `json:"allowed"`
-		WriteConsent *bool                      `json:"writeConsent"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	allowedSet := make(map[string]bool, len(p.Allowed))
-	for _, a := range p.Allowed {
-		allowedSet[a] = true
-	}
-	if p.RemoteOrigin != "" || p.WriteConsent != nil {
-		wc := len(allowedSet) > 0
-		if p.WriteConsent != nil {
-			wc = *p.WriteConsent
-		}
-		res := mcpfed.EvaluateMCPToolPermission(p.ServerSlug, p.RemoteOrigin, p.Tool, allowedSet, wc)
-		return map[string]any{"permitted": res.Permitted, "result": res}, nil
-	}
-	return map[string]any{"permitted": mcpfed.IsCachedMCPToolPermitted(p.ServerSlug, p.Tool, allowedSet)}, nil
 }
 
 func mcpVaultResolveUserID(payload json.RawMessage) (any, error) {

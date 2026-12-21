@@ -29,7 +29,7 @@ import {
   resolveDevTelemetryState,
 } from '../src/dev-telemetry.ts';
 import hubWorker from './helpers/worker-with-node';
-import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from '../src/mcp-tools.ts';
+import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
@@ -930,12 +930,11 @@ function extractCanonicalRoutesFromSource(sources: {
     }
   }
 
-  // 3. Parse `/v2/*` documented compatibility routes from `hub/src/compat.ts`
-  for (const fcMatch of sources.compatSrc.matchAll(/method: '([A-Z]+)', path: \/\^\\\/(scrape|crawl|map|search|extract|agent)\$\//g)) {
-    const sub = fcMatch[2]!;
-    const method = fcMatch[1]!.toLowerCase();
-    const hasFetchScope = sources.compatSrc.includes("auth.scopes.includes('crawl:fetch')");
-    upsert(`/v2/${sub}`, method, hasFetchScope ? 'oauth_fetch' : 'public');
+  // 3. The documented `/v2/*` routes, from the route table in internal/compat/compat.go
+  const [firecrawlTable = ''] = /var firecrawlRoutes = [\s\S]*?\n}\n/.exec(sources.compatSrc) ?? [];
+  const searchOnlyReads = /found\.action == "search" \{\n\t+needed = scopeRead/.test(sources.compatSrc);
+  for (const [, method = '', path = '', action] of firecrawlTable.matchAll(/\{"([A-Z]+)", "(\/[a-z]+)", "([a-z]+)"/g)) {
+    upsert(`/v2${path}`, method.toLowerCase(), action === 'search' && searchOnlyReads ? 'oauth_read' : 'oauth_fetch');
   }
 
   return routes;
@@ -1173,7 +1172,7 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
   const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
   const pkg = JSON.parse(readFileSync(resolve(hubDir, 'package.json'), 'utf8')) as { version: string };
   const indexSrc = readRouteSources(resolve(hubDir, 'src'));
-  const compatSrc = readFileSync(resolve(hubDir, 'src', 'compat.ts'), 'utf8');
+  const compatSrc = readFileSync(resolve(hubDir, '../internal/compat/compat.go'), 'utf8');
   const botAuthSrc = readFileSync(resolve(hubDir, 'src', 'bot-auth.ts'), 'utf8');
   const oauthSrc = readFileSync(resolve(hubDir, 'src', 'oauth.ts'), 'utf8');
   const githubAuthSrc = readFileSync(resolve(hubDir, 'src', 'github-sign-in.ts'), 'utf8');

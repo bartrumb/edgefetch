@@ -99,6 +99,9 @@ type StoredMCPServerRow struct {
 	AuthSummary          MaskedAuthSummary     `json:"authSummary"`
 	Domains              []string              `json:"domains"`
 	AutoRouteScrape      bool                  `json:"autoRouteScrape,omitempty"`
+	TrustTier            string                `json:"trustTier,omitempty"`
+	Untrusted            bool                  `json:"untrusted,omitempty"`
+	Source               string                `json:"source,omitempty"`
 	CachedTools          []CachedMCPToolSchema `json:"cachedTools"`
 	ToolCount            int                   `json:"toolCount"`
 	Enabled              bool                  `json:"enabled"`
@@ -342,11 +345,6 @@ func EvaluateMCPToolPermission(
 	}
 
 	return EvaluateVendorToolPolicy(cleanSlug, remoteOrigin, tool, allowedSet, writeConsent)
-}
-
-// IsCachedMCPToolPermitted enforces catalog/virtual/custom readOnlyHint/destructiveHint gating unless explicitly allowlisted as "<slug>/<tool>".
-func IsCachedMCPToolPermitted(serverSlug string, tool CachedMCPToolSchema, allowedSet map[string]bool) bool {
-	return EvaluateMCPToolPermission(serverSlug, "", tool, allowedSet, len(allowedSet) > 0).Permitted
 }
 
 // ResolveCallerUserID resolves the isolated tenant user_id.

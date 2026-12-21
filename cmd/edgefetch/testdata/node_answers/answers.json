@@ -74,6 +74,7 @@
       "contentType": "application/json",
       "body": {
         "failed_results": [],
+        "response_time": "<volatile>",
         "results": [
           {
             "cached": false,
@@ -92,6 +93,8 @@
               }
             ],
             "contentState": "active",
+            "rawContent": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+            "raw_content": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
             "status": 200,
             "title": "Parity Page",
             "url": "https://parity.example.com/page"
@@ -104,6 +107,7 @@
       "contentType": "application/json",
       "body": {
         "base_url": "https://parity.example.com/",
+        "response_time": "<volatile>",
         "results": [
           "https://parity.example.com/docs/a",
           "https://parity.example.com/docs/b",

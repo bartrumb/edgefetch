@@ -62,7 +62,9 @@ const ROUTES: Array<[handler: string, routes: Array<[method: string, path: strin
     ['POST', '/v2/scrape', 'fetch'],
     ['POST', '/compat/firecrawl/v2/scrape', 'fetch'],
     ['POST', '/v2/batch/scrape', 'fetch'],
+    ['POST', '/v2/search', 'read'],
     // Tavily clients may send their key in the body, so this one is parsed before the caller is known.
+    ['POST', '/compat/tavily/search', 'read', '{"query":"q"}'],
     ['POST', '/compat/tavily/extract', 'fetch', '{"urls":["https://example.com/"]}'],
   ]],
   ['handleArtifactRead', [['GET', `/v1/artifacts/${'a'.repeat(64)}`, 'read']]],
@@ -310,6 +312,16 @@ test('route gates: every route admits and refuses the callers it should', async 
   assert.equal(member.status, 403);
   assert.match(member.text, /owner_only/);
   assert.ok(!refused((await call('GET', '/v1/search/spend', bearer(OWNER))).status));
+
+  // An authenticated caller lacking crawl scopes cannot fall back to a Tavily body api_key, nor get past scope refusal with bad JSON.
+  const mcpWithBodyKey = await call('POST', '/compat/tavily/search', bearer(tokens.connector), JSON.stringify({ api_key: OWNER, query: 'q' }));
+  assert.equal(mcpWithBodyKey.status, 403, `mcp-only token with body api_key: ${mcpWithBodyKey.status} ${mcpWithBodyKey.text}`);
+  assert.match(mcpWithBodyKey.text, /insufficient_scope/);
+  const mcpBadJson = await call('POST', '/compat/tavily/extract', bearer(tokens.connector), '[');
+  assert.equal(mcpBadJson.status, 403, `mcp-only token with bad JSON: ${mcpBadJson.status} ${mcpBadJson.text}`);
+  assert.match(mcpBadJson.text, /insufficient_scope/);
+  const bodyKeyOnly = await call('POST', '/compat/tavily/search', {}, JSON.stringify({ api_key: OWNER, query: 'q' }));
+  assert.ok(!refused(bodyKeyOnly.status), `unauthenticated Tavily body api_key should be admitted: ${bodyKeyOnly.status} ${bodyKeyOnly.text}`);
 });
 
 test('admin gates: session, then origin, then CSRF token, then role', async () => {

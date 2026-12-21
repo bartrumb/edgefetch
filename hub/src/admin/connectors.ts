@@ -3,7 +3,7 @@
  * owners both have access.
  */
 import { probeRemoteMcpOAuthMetadata } from '../mcp-oauth';
-import { COMMUNITY_SERVER_REFUSAL, discoverMcps, isSafePublicHttpsUrl } from '../mcp-registry';
+import { discoverMcps, isSafePublicHttpsUrl } from '../mcp-registry';
 import { toPublicMcpServerSummary, validateVaultMasterKey } from '../mcp-vault';
 import type { AdminSessionContext } from './context';
 import { adminJson, readAdminJsonObject, refuseConnector, withAdminAuditSpan } from './http';
@@ -72,7 +72,7 @@ export async function handleConnectorProbe(c: AdminSessionContext): Promise<Resp
       fetchFn: safeFetch,
       selfHost,
     });
-    if (probe.error === COMMUNITY_SERVER_REFUSAL.error) return adminJson({ ok: false, ...unsupported, ...COMMUNITY_SERVER_REFUSAL }, 403);
+    if (probe.error === 'community_mcp_vault_blocked') return adminJson({ ok: false, ...probe }, 403);
     return adminJson({ ok: true, ...probe }, 200);
   }
 

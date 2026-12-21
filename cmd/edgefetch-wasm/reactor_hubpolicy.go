@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 
-	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -127,17 +126,6 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return mcpfed.EvaluateAccess(p.Rules, p.Caller, p.Resource), true, nil
 
-	case "access_policy_filter_tools":
-		var p struct {
-			Rules  []mcpfed.AccessRule `json:"rules"`
-			Caller mcpfed.AccessCaller `json:"caller"`
-			Names  []string            `json:"names"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"names": mcpfed.FilterAllowedToolNames(p.Rules, p.Caller, p.Names)}, true, nil
-
 	case "access_policy_list_shared":
 		var p struct {
 			Rules        []mcpfed.AccessRule     `json:"rules"`
@@ -200,16 +188,6 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		rec := mcpfed.ParseStoredRobotsBypassRecord(p.StoredJSON, p.AllowPrivate)
 		return mcpfed.BuildRobotsBypassView(envInputs, rec), true, nil
 
-	case "robots_bypass_match":
-		var p struct {
-			Host      string   `json:"host"`
-			Allowlist []string `json:"allowlist"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"allowed": mcpfed.IsRobotsBypassHostAllowed(p.Host, p.Allowlist)}, true, nil
-
 	case "robots_bypass_check_call":
 		var p struct {
 			RawBody   string   `json:"rawBody"`
@@ -219,20 +197,6 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return mcpfed.CheckCallRobotsBypassPolicy(p.RawBody, p.Allowlist), true, nil
-
-	case "mcp_clamp_inline_chars":
-		// the MCP inline output cap (scrape maxChars, read_artifact limit, fetch body previews) for hub/src/mcp.ts.
-		var p struct {
-			Requested  int  `json:"requested"`
-			Fallback   int  `json:"fallback"`
-			HardMax    int  `json:"hardMax"`
-			AllowLarge bool `json:"allowLarge"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		chars, clamped := extract.ClampMCPInlineChars(p.Requested, p.Fallback, p.HardMax, p.AllowLarge)
-		return map[string]any{"chars": chars, "clamped": clamped, "safeCap": extract.MCPSafeInlineChars}, true, nil
 
 	default:
 		return nil, false, nil

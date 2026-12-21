@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"net"
 	"net/http"
 	"net/url"
@@ -65,10 +64,6 @@ type ArtifactSlicePage struct {
 	Offset        int    `json:"offset"`
 	Truncated     bool   `json:"truncated"`
 	NextOffset    *int   `json:"nextOffset,omitempty"`
-	// LimitClamped is set by the MCP read_artifact tool when the requested limit was lowered to
-	// extract.MCPSafeInlineChars because the caller did not pass allowLarge:true.
-	LimitClamped bool   `json:"limitClamped,omitempty"`
-	Hint         string `json:"hint,omitempty"`
 }
 
 // ArtifactDocument is a whole artifact opened for one caller. Slice returns the bytes [start, end) as read_artifact
@@ -163,6 +158,7 @@ type WebSearchResponse struct {
 
 type ConnectedMcpConfig struct {
 	ID             string            `json:"id"`
+	Slug           string            `json:"slug,omitempty"`
 	Name           string            `json:"name"`
 	EndpointURL    string            `json:"endpointUrl"`
 	Transport      string            `json:"transport"`
@@ -265,6 +261,7 @@ type RouteHandler struct {
 
 	salaries *hubstore.SalaryLog
 	jobs     *backgroundJobs
+	agents   agentRuns
 
 	jobPages  *jobs.PageCache
 	jobBoards *jobs.MemoryBoardStore
@@ -389,17 +386,6 @@ func (h *RouteHandler) llmEnvConfig() agentloop.LLMEnvConfig {
 		AnthropicAPIKey:             h.getenv("ANTHROPIC_API_KEY"),
 		GeminiAPIKey:                h.getenv("GEMINI_API_KEY"),
 	}
-}
-
-func rawJSONField(v any) json.RawMessage {
-	if v == nil {
-		return nil
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return nil
-	}
-	return b
 }
 
 func (h *RouteHandler) hasBrowser() bool {

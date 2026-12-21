@@ -8,8 +8,6 @@ import {
   deleteAccessPolicyRule,
   deleteMcpServerShare,
   evaluateRouteAccess,
-  evaluateToolAccess,
-  filterToolDefinitions,
   invalidateAccessPolicyCache,
   listCallableServersForCaller,
   listSharedServersFor,
@@ -312,7 +310,6 @@ test('access policy: tool/route precedence, default allow, and owner bypass', as
   const owner = { userId: 'gh_1', role: 'owner' as const };
   const opts = { store };
 
-  assert.equal((await evaluateToolAccess(member, 'agent', opts)).allowed, true, 'default allow');
   assert.equal((await evaluateRouteAccess(member, '/v1/agent', opts)).allowed, true);
 
   assert.equal((await putAccessPolicyRule({ store, subject: '*', resource: 'tool:agent', effect: 'deny', actorUserId: 'gh_1' })).ok, true);
@@ -321,31 +318,17 @@ test('access policy: tool/route precedence, default allow, and owner bypass', as
   assert.equal((await putAccessPolicyRule({ store, subject: 'gh_2', resource: 'tool:crawl', effect: 'allow', actorUserId: 'gh_1' })).ok, true);
   assert.equal((await putAccessPolicyRule({ store, subject: 'gh_2', resource: 'tool:crawl', effect: 'deny', actorUserId: 'gh_1' })).ok, true, 'upsert replaces same (subject, resource)');
 
-  assert.deepEqual(await evaluateToolAccess(other, 'agent', opts), {
-    allowed: false,
-    reason: 'policy_deny',
-    matchedRule: { subject: '*', resource: 'tool:agent', effect: 'deny' },
-  });
-  assert.equal((await evaluateToolAccess(member, 'agent', opts)).allowed, true, 'user allow beats global deny');
-  assert.equal((await evaluateToolAccess(member, 'crawl', opts)).allowed, false);
   assert.equal((await evaluateRouteAccess(other, '/v1/agent/run?x=1', opts)).allowed, false);
   assert.equal((await evaluateRouteAccess(other, '/v1/scrape', opts)).allowed, true);
   assert.equal((await evaluateRouteAccess(other, '/health', opts)).allowed, true, 'non-/v1 paths are out of scope');
 
   // Owners bypass tool/route policy even with explicit user-specific deny rules.
   await putAccessPolicyRule({ store, subject: 'gh_1', resource: 'tool:*', effect: 'deny', actorUserId: 'gh_1' });
-  assert.deepEqual(await evaluateToolAccess(owner, 'agent', opts), { allowed: true, reason: 'owner_bypass' });
   assert.equal((await evaluateRouteAccess(owner, '/v1/agent', opts)).allowed, true);
-
-  const tools = [{ name: 'scrape' }, { name: 'agent' }, { name: 'crawl' }];
-  assert.deepEqual((await filterToolDefinitions(other, tools, opts)).map((t) => t.name), ['scrape', 'crawl']);
-  assert.deepEqual((await filterToolDefinitions(member, tools, opts)).map((t) => t.name), ['scrape', 'agent']);
-  assert.deepEqual((await filterToolDefinitions(owner, tools, opts)).map((t) => t.name), ['scrape', 'agent', 'crawl']);
 
   // Delete canonicalizes and invalidates the cache.
   const del = await deleteAccessPolicyRule({ store, subject: '*', resource: ' tool:agent ' });
   assert.ok(del.ok && del.deleted);
-  assert.equal((await evaluateToolAccess(other, 'agent', opts)).allowed, true);
 
   const bad = await putAccessPolicyRule({ store, subject: '*', resource: 'route:/admin', effect: 'deny', actorUserId: 'gh_1' });
   assert.ok(!bad.ok && bad.error === 'invalid_policy_resource');

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 var (
@@ -149,7 +151,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 
 	var safeServerSlugs []string
 	for _, s := range connectedMCPs {
-		if IsValidMCPConnectorSlug(s.Slug) {
+		if mcpfed.IsValidMCPConnectorSlug(s.Slug) {
 			safeServerSlugs = append(safeServerSlugs, s.Slug)
 		}
 	}
@@ -158,7 +160,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 		seenPerm := map[string]bool{}
 		for _, s := range connectedMCPs {
 			for _, t := range s.CachedTools {
-				if IsSafeMCPIdentifier(t.Name) && !seenPerm[t.Name] {
+				if mcpfed.IsSafeMCPIdentifier(t.Name) && !seenPerm[t.Name] {
 					seenPerm[t.Name] = true
 					permittedToolNames = append(permittedToolNames, t.Name)
 					if len(permittedToolNames) == 64 {
@@ -194,18 +196,18 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 
 		exposedDirect := 0
 		for _, srv := range connectedMCPs {
-			if !IsValidMCPConnectorSlug(srv.Slug) || len(srv.Slug) > 24 {
+			if !mcpfed.IsValidMCPConnectorSlug(srv.Slug) || len(srv.Slug) > 24 {
 				continue
 			}
 			for _, cached := range srv.CachedTools {
 				if exposedDirect >= 24 {
 					break
 				}
-				if !IsSafeMCPIdentifier(cached.Name) {
+				if !mcpfed.IsSafeMCPIdentifier(cached.Name) {
 					continue
 				}
 				compositeName := "mcp__" + srv.Slug + "__" + cached.Name
-				if len(compositeName) > 64 || !reSafeMCPIdentifier.MatchString(compositeName) {
+				if len(compositeName) > 64 {
 					continue
 				}
 				tools = append(tools, LLMToolDefinition{
@@ -533,7 +535,7 @@ func formatEvidenceForLLMSynthesis(gathered []AgentEvidenceItem, maxPerSource in
 			if e.MCPServer != "" {
 				attrs["server"] = e.MCPServer
 			}
-			if e.MCPTool != "" && IsSafeMCPIdentifier(e.MCPTool) {
+			if e.MCPTool != "" && mcpfed.IsSafeMCPIdentifier(e.MCPTool) {
 				attrs["tool"] = e.MCPTool
 			}
 			safeBody = WrapConnectorTextForAgentContext(e.Markdown, maxPerSource, attrs)
@@ -564,7 +566,7 @@ func formatEvidenceDeterministic(gathered []AgentEvidenceItem) string {
 			if e.MCPServer != "" {
 				attrs["server"] = e.MCPServer
 			}
-			if e.MCPTool != "" && IsSafeMCPIdentifier(e.MCPTool) {
+			if e.MCPTool != "" && mcpfed.IsSafeMCPIdentifier(e.MCPTool) {
 				attrs["tool"] = e.MCPTool
 			}
 			safeBody = WrapConnectorTextForAgentContext(e.Markdown, 3500, attrs)

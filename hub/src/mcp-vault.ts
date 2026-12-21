@@ -7,70 +7,19 @@
 import { base64ToBytes, bytesToBase64Url } from './bytes';
 import { callCoreWasm } from './wasm-bridge';
 
-export function isSafeMcpIdentifier(raw: string): boolean {
-  if (!raw || typeof raw !== 'string') return false;
-  return callCoreWasm<{ ok: boolean }>('mcp_vault_is_safe_id', { raw }).ok;
-}
-
 export function isValidMcpConnectorSlug(raw: string): boolean {
-  if (!raw || typeof raw !== 'string') return false;
   return callCoreWasm<{ ok: boolean }>('mcp_vault_is_valid_slug', { raw }).ok;
 }
 
 export function normalizeMcpConnectorSlug(rawName: string): string {
-  return callCoreWasm<{ slug: string }>('mcp_vault_normalize_slug', { rawName: String(rawName ?? '') }).slug;
+  return callCoreWasm<{ slug: string }>('mcp_vault_normalize_slug', { rawName }).slug;
 }
 
+/** Checks a list of exact "<slug>/<tool>" entries. */
 export function parseAllowedMcpTools(
   raw: unknown,
-): { ok: true; allowed: Set<string> } | { ok: false; error: 'invalid_allowed_mcp_tools'; message: string } {
-  if (raw === undefined || raw === null) {
-    return { ok: true, allowed: new Set() };
-  }
-  const items: unknown[] | null = raw instanceof Set ? [...raw] : Array.isArray(raw) ? raw : null;
-  if (!items) {
-    return {
-      ok: false,
-      error: 'invalid_allowed_mcp_tools',
-      message: 'allowedMcpTools must be an array of exact "<slug>/<tool>" strings.',
-    };
-  }
-  for (const entry of items) {
-    if (typeof entry !== 'string') {
-      return {
-        ok: false,
-        error: 'invalid_allowed_mcp_tools',
-        message: 'Every allowedMcpTools entry must be a "<slug>/<tool>" string.',
-      };
-    }
-  }
-  const res = callCoreWasm<{ ok: boolean; allowed?: string[]; message?: string }>('mcp_vault_parse_allowed_tools', {
-    raw: items,
-  });
-  if (!res.ok) {
-    return {
-      ok: false,
-      error: 'invalid_allowed_mcp_tools',
-      message: res.message ?? 'Invalid allowedMcpTools',
-    };
-  }
-  return { ok: true, allowed: new Set(res.allowed ?? []) };
-}
-
-export function isCachedMcpToolPermitted(
-  serverSlug: string,
-  tool: CachedMcpToolSchema,
-  allowedMcpTools?: ReadonlySet<string>,
-  remoteOrigin?: string,
-  writeConsent?: boolean,
-): boolean {
-  return callCoreWasm<{ permitted: boolean }>('mcp_vault_is_tool_permitted', {
-    serverSlug: String(serverSlug ?? ''),
-    ...(remoteOrigin ? { remoteOrigin } : {}),
-    tool,
-    allowed: allowedMcpTools ? [...allowedMcpTools] : [],
-    ...(writeConsent !== undefined ? { writeConsent } : {}),
-  }).permitted;
+): { ok: true; allowed: string[] } | { ok: false; error: 'invalid_allowed_mcp_tools'; message: string } {
+  return callCoreWasm('mcp_vault_parse_allowed_tools', { raw: raw ?? null });
 }
 
 export const MCP_OAUTH_STATE_TTL_MS = 10 * 60_000;
@@ -497,42 +446,17 @@ export async function unsealVaultCredentials(params: {
   return { ok: true, payload: verified.payload };
 }
 
+/** Checks the headers, and the bearer token, that a member gives for a server. */
 export function sanitizeSecretHeadersInput(params: {
   bearerToken?: unknown;
   headers?: unknown;
 }): { ok: true; headers: Record<string, string> } | { ok: false; error: string } {
-  const hasHeaders = params.headers !== undefined && params.headers !== null;
-  if (hasHeaders) {
-    if (typeof params.headers !== 'object' || Array.isArray(params.headers)) {
-      return { ok: false, error: 'headers must be a JSON object mapping header names to string values' };
-    }
-    for (const [k, v] of Object.entries(params.headers as Record<string, unknown>)) {
-      if (v !== undefined && v !== null && typeof v !== 'string') {
-        return { ok: false, error: `Header "${k}" value must be a string` };
-      }
-      const lowerKey = k.trim().toLowerCase();
-      if (
-        (lowerKey === 'cookie' || lowerKey === 'cookie2' || lowerKey === 'set-cookie') &&
-        v !== undefined &&
-        v !== null &&
-        String(v).trim() !== ''
-      ) {
-        return { ok: false, error: `Disallowed reserved HTTP header "${k.trim()}"` };
-      }
-    }
-  }
-  const res = callCoreWasm<{ ok: boolean; headers?: Record<string, string>; error?: string }>(
-    'mcp_vault_sanitize_headers',
-    {
-      ...(typeof params.bearerToken === 'string' ? { bearerToken: params.bearerToken } : {}),
-      headers: hasHeaders ? params.headers : null,
-      hasHeaders,
-    },
-  );
-  if (!res.ok) {
-    return { ok: false, error: res.error ?? 'Invalid custom headers' };
-  }
-  return { ok: true, headers: res.headers ?? {} };
+  const { bearerToken, headers = null } = params;
+  return callCoreWasm('mcp_vault_sanitize_headers', {
+    ...(typeof bearerToken === 'string' ? { bearerToken } : {}),
+    headers,
+    hasHeaders: headers !== null,
+  });
 }
 
 export function buildMaskedAuthSummary(payload: VaultSecretPayload): MaskedAuthSummary {
@@ -540,8 +464,6 @@ export function buildMaskedAuthSummary(payload: VaultSecretPayload): MaskedAuthS
 }
 
 export function filterSafeCachedMcpTools(rawTools: unknown): CachedMcpToolSchema[] {
-  if (!Array.isArray(rawTools)) return [];
-  return callCoreWasm<{ tools: CachedMcpToolSchema[] }>('mcp_vault_filter_cached_tools', {
-    tools: rawTools.slice(0, 64),
-  }).tools;
+  if (!Array.isArray(rawTools) || rawTools.length === 0) return [];
+  return callCoreWasm<{ tools: CachedMcpToolSchema[] }>('mcp_vault_filter_cached_tools', { tools: rawTools }).tools;
 }

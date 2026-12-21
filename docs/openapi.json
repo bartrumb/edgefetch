@@ -4252,7 +4252,7 @@
           },
           {
             "oauth2Pkce": [
-              "crawl:fetch"
+              "crawl:read"
             ]
           }
         ],

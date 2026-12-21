@@ -9,11 +9,6 @@ import (
 
 func handleAgentRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool, error) {
 	switch op {
-	case "llm_parse_loose_json":
-		return map[string]any{
-			"object": agentloop.ParseLooseJSONObject(rawStr),
-		}, true, nil
-
 	case "llm_parse_response":
 		var m struct {
 			Provider         agentloop.LLMProvider `json:"provider"`
@@ -28,16 +23,18 @@ func handleAgentRawRPC(op string, meta json.RawMessage, rawStr string) (any, boo
 		res := agentloop.ParseProviderHTTPResponse(m.Provider, m.Status, []byte(rawStr), m.AllowedToolNames)
 		return res, true, nil
 
-	case "llm_deterministic_summary":
+	case "llm_page_answer": // what the answer of a model says about a page; the text is that answer
 		var m struct {
-			Title string `json:"title"`
+			Mode  string         `json:"mode"`
+			Found map[string]any `json:"found"`
 		}
-		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
+		if err := json.Unmarshal(meta, &m); err != nil {
+			return nil, true, err
 		}
-		return map[string]any{
-			"summary": agentloop.BuildDeterministicSummary(rawStr, m.Title),
-		}, true, nil
+		if m.Mode == "extract_json" {
+			return map[string]any{"fields": agentloop.FieldsOf(rawStr, m.Found)}, true, nil
+		}
+		return map[string]any{"summary": agentloop.SummaryOf(rawStr)}, true, nil
 
 	default:
 		return nil, false, nil
@@ -52,15 +49,6 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return agentloop.ResolveLLMConfig(p), true, nil
-
-	case "llm_redact_config":
-		var p struct {
-			Config *agentloop.LoggableLLMConfigInput `json:"config"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"out": agentloop.RedactLLMConfigForLog(p.Config)}, true, nil
 
 	case "llm_build_request":
 		var p agentloop.LLMProviderTurnParams
@@ -86,26 +74,12 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return agentloop.ParseWorkersAIResponse(p.RawOut, p.AllowedToolNames), true, nil
 
-	case "llm_build_prompts":
-		var p struct {
-			Mode     string         `json:"mode"` // "summarize" or "extract_json"
-			Markdown string         `json:"markdown"`
-			Title    string         `json:"title"`
-			URL      string         `json:"url"`
-			Prompt   string         `json:"prompt"`
-			Schema   map[string]any `json:"schema"`
-		}
+	case "llm_page_turn":
+		var p agentloop.PageTurnRequest
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		if p.Mode == "extract_json" {
-			return map[string]any{
-				"messages": agentloop.BuildExtractJSONMessages(p.URL, p.Title, p.Prompt, p.Schema, p.Markdown),
-			}, true, nil
-		}
-		return map[string]any{
-			"messages": agentloop.BuildSummarizeMessages(p.Markdown, p.Title),
-		}, true, nil
+		return map[string]any{"turn": agentloop.PlanPageTurn(p)}, true, nil
 
 	case "agent_find_adapters":
 		var p agentloop.FindRelevantAdaptersInput
@@ -115,19 +89,6 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{
 			"matches":              agentloop.FindRelevantAdapters(p),
 			"totalIndexedAdapters": agentloop.DefaultTotalIndexedAdapters(),
-		}, true, nil
-
-	case "agent_mcp_selector_match":
-		var p struct {
-			Selector string `json:"selector"`
-			RowID    string `json:"rowId"`
-			RowSlug  string `json:"rowSlug"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{
-			"matched": agentloop.DoesMCPServerSelectorMatchRow(p.Selector, p.RowID, p.RowSlug),
 		}, true, nil
 
 	case "agent_research_step":

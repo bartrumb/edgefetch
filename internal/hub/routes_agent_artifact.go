@@ -8,46 +8,29 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 )
 
-// executeArtifactQuestion runs /v1/agent with artifactId: a question about one stored artifact. The rules are
-// agentloop.ArtifactQA's; this only supplies access to that artifact, with the caller's own read_artifact rights.
-func (h *RouteHandler) executeArtifactQuestion(
-	ctx context.Context, agentID string, payload map[string]any, p AuthPrincipal, cfg *agentloop.ResolvedLLMConfig, onSSE func(string, map[string]any),
-) (map[string]any, int) {
-	ownerID := p.EffectiveOwnerID()
+// answerArtifactQuestion runs a question about one stored artifact, with the caller's own right to read it.
+func (h *RouteHandler) answerArtifactQuestion(
+	ctx context.Context, run agentRun, transport agentloop.LLMTransportFunc, store func(*agentloop.AgentRunRecord),
+) (*agentloop.AgentRunRecord, *agentloop.AgentRefusal) {
+	ownerID := run.p.EffectiveOwnerID()
+	question := *run.plan.Question
 	req := ArtifactSliceRequest{
-		ArtifactID: strField(payload["artifactId"]), OwnerID: ownerID, Visibility: strField(payload["visibility"]), CallerIsOwner: p.IsTrueOwner(),
+		ArtifactID: question.ArtifactID, OwnerID: ownerID, Visibility: strField(question.Request["visibility"]), CallerIsOwner: run.p.IsTrueOwner(),
 	}
-	if !p.IsTrueOwner() && ownerID != "owner" {
+	if !run.p.IsTrueOwner() && ownerID != "owner" {
 		req.Visibility = "private"
 	}
-	schema, _ := payload["schema"].(map[string]any)
-	in := agentloop.RunArtifactQAInput{
-		ArtifactQAInput: agentloop.ArtifactQAInput{
-			ArtifactID: req.ArtifactID, Question: strField(payload["prompt"]), Schema: schema, Effort: strField(payload["effort"]),
-			MaxSteps: optionalNumber(payload["maxSteps"]), MaxPages: optionalNumber(payload["maxPages"]), MaxCredits: optionalNumber(payload["maxCredits"]),
-			ZeroDataRetention: boolField(payload["zeroDataRetention"]), Request: payload,
-		},
-		AgentID: agentID, UserID: ownerID, Visibility: req.Visibility, LLMConfig: cfg,
-	}
-	cb := agentloop.ArtifactQACallbacks{
+	return agentloop.RunArtifactQA(ctx, agentloop.RunArtifactQAInput{
+		ArtifactQAInput: question, AgentID: run.id, UserID: ownerID, Visibility: req.Visibility, LLMConfig: run.plan.LLM,
+	}, agentloop.ArtifactQACallbacks{
 		Access: func(ctx context.Context, call agentloop.ArtifactQACall) agentloop.ArtifactQAReply {
 			return h.accessQuestionedArtifact(ctx, req, call)
 		},
-		IsCancelled: h.agentCancelled(ctx, agentID, ownerID),
-		OnPersist: func(rec *agentloop.AgentRunRecord) error {
-			h.storeAgentRun(ctx, rec, ownerID)
-			return nil
-		},
-		OnEvent: onSSE,
-	}
-	if cfg != nil {
-		cb.LLMTransport = h.llmTransportFor(ctx, *cfg)
-	}
-	rec, refusal := agentloop.RunArtifactQA(ctx, in, cb)
-	if refusal != nil {
-		return map[string]any{"ok": false, "error": refusal.Code, "message": refusal.Message}, refusal.Status
-	}
-	return agentloop.FormatPublicAgentResponse(*rec, boolField(payload["includeTrace"])), http.StatusOK
+		IsCancelled:  h.agentCancelled(ctx, run.id, ownerID),
+		OnPersist:    func(rec *agentloop.AgentRunRecord) error { store(rec); return nil },
+		OnEvent:      run.onEvent,
+		LLMTransport: transport,
+	})
 }
 
 func (h *RouteHandler) accessQuestionedArtifact(ctx context.Context, req ArtifactSliceRequest, call agentloop.ArtifactQACall) agentloop.ArtifactQAReply {

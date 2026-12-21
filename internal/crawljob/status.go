@@ -89,8 +89,8 @@ func StatusReply(r Record, offset, limit, stored int) map[string]any {
 		"createdAt": r.CreatedAt, "updatedAt": r.UpdatedAt, "finishedAt": r.FinishedAt,
 		"offset": offset, "limit": limit, "hasMore": false, "nextOffset": nil,
 	}
-	if next := offset + limit; next < stored {
-		out["hasMore"], out["nextOffset"] = true, next
+	if offset >= 0 && limit >= 0 && offset < stored && limit < stored-offset {
+		out["hasMore"], out["nextOffset"] = true, offset+limit
 	}
 	if r.CollectionID != "" {
 		out["collectionId"] = tenant.CollectionName(r.CollectionID, r.UserID)

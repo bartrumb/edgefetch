@@ -10,6 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
 const (
@@ -177,6 +178,11 @@ func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool
 	return job, nil, http.StatusOK
 }
 
+func mayAccessJob(jobOwner, callerOwnerID string) bool {
+	caller := firstNonEmpty(callerOwnerID, tenant.Owner)
+	return tenant.MayReadRun(jobOwner, "private", &caller)
+}
+
 func (b *backgroundJobs) find(kind, id, ownerID string) *liveJob {
 	b.mu.Lock()
 	j := b.live[kind+":"+id]
@@ -184,7 +190,7 @@ func (b *backgroundJobs) find(kind, id, ownerID string) *liveJob {
 	if j == nil {
 		return nil
 	}
-	if owner := j.snapshot().OwnerID; owner != ownerID && ownerID != "" && ownerID != "owner" {
+	if !mayAccessJob(j.snapshot().OwnerID, ownerID) {
 		return nil
 	}
 	return j

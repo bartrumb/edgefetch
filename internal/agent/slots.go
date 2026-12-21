@@ -50,6 +50,7 @@ func RequestsOf(call crawl.FetchCall) []nodecall.Request {
 			session = r.Interact.SessionID
 		}
 		requests[i] = nodecall.NewRequest(r.ID, r.URL, string(r.Kind), r.RenderMode, r.Interact != nil, session)
+		requests[i].SiteDoc = r.SiteDoc != nil
 	}
 	return requests
 }

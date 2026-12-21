@@ -170,6 +170,9 @@ func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 	out, status := m.cfg.Callbacks.TestConnector(r.Context(), sess.Principal, found.ID, nil)
+	if out == nil {
+		out = map[string]any{}
+	}
 	out["slug"] = found.Slug
 	m.recordConnectorTest(found, out)
 	writeJSONResp(w, isHTTPS, status, out)

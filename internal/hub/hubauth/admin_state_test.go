@@ -123,11 +123,110 @@ func TestConnectorTestEndpoint(t *testing.T) {
 	if code, out := askAdmin(t, m, ownerSession, test, `{"remoteUrl":"https://127.0.0.1/mcp"}`); code != http.StatusBadRequest || out["error"] != "invalid_remote_url" {
 		t.Errorf("a private address: %d %v", code, out)
 	}
+	if code, out := askAdmin(t, m, ownerSession, test, `{"remoteUrl":"https://mcp.example.com/mcp","trustTier":"community","untrusted":true}`); code != http.StatusForbidden || out["error"] != "community_mcp_vault_blocked" {
+		t.Errorf("community directory metadata: %d %v", code, out)
+	}
+	if code, out := askAdmin(t, m, ownerSession, test, `{"remoteUrl":"https://server.smithery.ai/mcp"}`); code != http.StatusForbidden || out["error"] != "community_mcp_vault_blocked" {
+		t.Errorf("community directory host: %d %v", code, out)
+	}
 	if len(asked) != 0 {
 		t.Errorf("a refused test still ran: %v", asked)
 	}
+	reply = nil
+	if code, out := askAdmin(t, m, ownerSession, test, `{"slug":"linear"}`); code != http.StatusOK || out["slug"] != "linear" {
+		t.Errorf("nil callback reply: %d %v", code, out)
+	}
+	reply = map[string]any{"ok": true, "toolCount": 3}
 	askAdmin(t, m, ownerSession, test, `{"remoteUrl":"https://mcp.example.com/mcp","bearerToken":"secret-1"}`)
 	if typed == nil || typed.RemoteURL != "https://mcp.example.com/mcp" || typed.Headers["Authorization"] != "Bearer secret-1" {
 		t.Errorf("typed connector: %+v", typed)
+	}
+}
+
+func TestAdminMcpRegistryEndpoint(t *testing.T) {
+	unwired, err := NewManager(Config{CallerToken: "owner-token-0123456789"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	unwired.HandleAdminMcpRegistry(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/admin/api/mcp/registry?q=linear", nil), false)
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("unwired registry: %d %s", rec.Code, rec.Body.String())
+	}
+
+	var gotQuery string
+	var gotRemoteOnly bool
+	var gotLimit int
+	m, err := NewManager(Config{CallerToken: "owner-token-0123456789", Callbacks: Callbacks{
+		SearchMcpRegistry: func(_ context.Context, query string, remoteOnly bool, limit int) (map[string]any, int) {
+			gotQuery, gotRemoteOnly, gotLimit = query, remoteOnly, limit
+			return map[string]any{"ok": true, "servers": []any{}}, http.StatusOK
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec = httptest.NewRecorder()
+	m.HandleAdminMcpRegistry(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/admin/api/mcp/registry?q=+linear+&remoteOnly=true&limit=15", nil), false)
+	if rec.Code != http.StatusOK || gotQuery != "linear" || !gotRemoteOnly || gotLimit != 15 {
+		t.Errorf("q forwarding: code=%d q=%q remoteOnly=%v limit=%d", rec.Code, gotQuery, gotRemoteOnly, gotLimit)
+	}
+
+	rec = httptest.NewRecorder()
+	m.HandleAdminMcpRegistry(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/admin/api/mcp/registry?query=stripe&remoteOnly=1&limit=not-a-num", nil), false)
+	if rec.Code != http.StatusOK || gotQuery != "stripe" || !gotRemoteOnly || gotLimit != 20 {
+		t.Errorf("query fallback + default limit: code=%d q=%q remoteOnly=%v limit=%d", rec.Code, gotQuery, gotRemoteOnly, gotLimit)
+	}
+}
+
+func TestAdminFetchEndpoint(t *testing.T) {
+	var gotReq AdminFetchRequest
+	m, err := NewManager(Config{CallerToken: "owner-token-0123456789", Callbacks: Callbacks{
+		ExecuteAdminFetch: func(_ context.Context, req AdminFetchRequest) (int, string, []byte, error) {
+			gotReq = req
+			return http.StatusOK, "agent:node-1", []byte(`{"ok":true,"results":[{"body":"hello"}]}`), nil
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve := func(w http.ResponseWriter, r *http.Request, s verifiedSession) { m.HandleAdminFetch(w, r, s, false) }
+
+	if code, out := askAdmin(t, m, memberSession, serve, `{"url":"https://example.com"}`); code != http.StatusForbidden || out["error"] != "forbidden_role" {
+		t.Errorf("member fetch: %d %v", code, out)
+	}
+	if code, out := askAdmin(t, m, ownerSession, serve, `{}`); code != http.StatusBadRequest || out["error"] != "missing_url" {
+		t.Errorf("missing url: %d %v", code, out)
+	}
+
+	rec := httptest.NewRecorder()
+	m.HandleAdminFetch(rec, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/admin/api/fetch", strings.NewReader(`{"url":"https://example.com"}`)), ownerSession, false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner fetch: %d %s", rec.Code, rec.Body.String())
+	}
+	if viaHdr := rec.Header().Get("X-Crawler-Via"); viaHdr != "" {
+		t.Errorf("unexpected X-Crawler-Via header: %q", viaHdr)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out["status"] != 200.0 || out["via"] != "agent:node-1" || gotReq.URL != "https://example.com" || !gotReq.RespectRobots || !gotReq.IncludeBody {
+		t.Errorf("fetch response/request: out=%v req=%+v", out, gotReq)
+	}
+	replyMap, _ := out["reply"].(map[string]any)
+	if replyMap["ok"] != true {
+		t.Errorf("reply: %v", out["reply"])
+	}
+
+	unwired, err := NewManager(Config{CallerToken: "owner-token-0123456789"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, out := askAdmin(t, unwired, ownerSession, func(w http.ResponseWriter, r *http.Request, s verifiedSession) {
+		unwired.HandleAdminFetch(w, r, s, false)
+	}, `{"url":"https://example.com"}`); code != http.StatusNotImplemented || out["error"] != "not_implemented" {
+		t.Errorf("unwired fetch: %d %v", code, out)
 	}
 }

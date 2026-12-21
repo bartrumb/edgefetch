@@ -182,7 +182,7 @@ func TestLiveUserFollowsCurrentSettings(t *testing.T) {
 }
 
 func TestOrgRemovedFromAllowlistEndsAdmission(t *testing.T) {
-	cfg := Config{SessionSecret: "session_secret_at_least_24_chars!", GitHub: GitHubConfig{ClientID: "c", ClientSecret: "test-secret", AllowedUsers: "@other"}}
+	cfg := Config{SessionSecret: "session_secret_at_least_24_chars!", GitHub: GitHubConfig{ClientID: "c", ClientSecret: strings.Repeat("s", 24), AllowedUsers: "@other"}}
 	mgr, _ := newTestServer(t, cfg)
 	mgr.st.Users["gh_5"] = GitHubUser{UserID: "gh_5", GitHubID: "5", GitHubLogin: "Bob", Role: "member", AdmittedVia: "org", AdmittedOrg: "acme", EncryptedGHToken: "x", OrgVerifiedAt: time.Now().UnixMilli()}
 	if _, check := mgr.liveUser("gh_5", 0, false); check.Status != "refused" || mgr.st.Users["gh_5"].EncryptedGHToken != "" {

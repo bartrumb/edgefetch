@@ -210,7 +210,7 @@ func TestAdminFetchEndpoint(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	m.HandleAdminFetch(rec, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/admin/api/fetch", strings.NewReader(`{"url":"https://example.com"}`)), ownerSession, false)
+	m.HandleAdminFetch(rec, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/admin/api/fetch", strings.NewReader(`{"url":"https://example.com","includeBody":true}`)), ownerSession, false)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("owner fetch: %d %s", rec.Code, rec.Body.String())
 	}

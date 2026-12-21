@@ -56,8 +56,8 @@ func TestFrames(t *testing.T) {
 	if len(frames) != 3 || data != list.Hosts {
 		t.Errorf("%d frames with %d characters", len(frames), len(data))
 	}
-	if got := (Packed{Version: "1"}).Frames(); got != nil {
-		t.Errorf("no hosts: %v", got)
+	if got := (Packed{Version: "1"}).Frames(); got == nil || len(got) != 0 {
+		t.Errorf("no hosts: %#v", got)
 	}
 }
 

@@ -245,6 +245,7 @@ type Server struct {
 	authInitErr error
 
 	mu                 sync.Mutex
+	wsWG               sync.WaitGroup
 	startupBypassHosts []string
 	adminBypassRec     mcpfed.StoredRobotsBypassRecord
 	effectiveBypass    []string
@@ -378,8 +379,10 @@ func (s *Server) Close() error {
 	for _, sess := range sessions {
 		if sess.conn != nil {
 			_ = sess.conn.Close(websocket.StatusGoingAway, "hub_shutdown")
+			_ = sess.conn.CloseNow()
 		}
 	}
+	s.wsWG.Wait()
 	if s.cfg.OtelExporter != nil {
 		_ = s.cfg.OtelExporter.Close()
 	}
@@ -849,6 +852,12 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.Lock()
+	if s.closed.Load() {
+		s.mu.Unlock()
+		_ = conn.CloseNow()
+		return
+	}
+	s.wsWG.Add(1)
 	old := s.agents[siteID]
 	prevStats := s.siteStats[siteID]
 	prevStats.SiteID = siteID
@@ -862,9 +871,11 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	s.storeSiteStatsLocked(siteID, prevStats)
 	s.agents[siteID] = sess
 	s.mu.Unlock()
+	defer s.wsWG.Done()
 
 	if old != nil {
 		_ = old.conn.Close(websocket.StatusPolicyViolation, "replaced_by_newer_session")
+		_ = old.conn.CloseNow()
 	}
 
 	helloBytes, _ := json.Marshal(map[string]string{"type": "hello", "siteId": siteID})
@@ -896,7 +907,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		}
 		s.mu.Unlock()
 		_ = conn.CloseNow()
-		if !replaced {
+		if !replaced && !s.closed.Load() {
 			s.recordEvents(hubevent.NodeLeft(siteID, int(closed.Code), closed.Reason))
 		}
 	}()

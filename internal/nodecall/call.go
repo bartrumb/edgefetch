@@ -22,11 +22,25 @@ const (
 	// MaxCallBytes leaves room in that message for what goes with the call.
 	MaxCallBytes = MaxFrameBytes - 8<<10
 
-	defaultMaxSeconds = 60
-	maxCallSeconds    = 365 * 24 * 3600
-	defaultPauseMs    = 1_000
-	maxPauseMs        = 30_000
+	// DefaultMaxSeconds is the time budget of a call when it does not specify one.
+	DefaultMaxSeconds = 60
+	// DefaultPauseMs is the minimum spacing between requests to one host when a call does not specify one.
+	DefaultPauseMs = 1_000
+	// MaxPauseMs caps the per-host pause duration.
+	MaxPauseMs = 30_000
+	// MaxRounds bounds how many node assignment rounds one call may run.
+	MaxRounds = 4
+
+	maxCallSeconds = 365 * 24 * 3600
 )
+
+// EffectivePauseMs returns pauseMs clamped to [1, MaxPauseMs], or DefaultPauseMs when unset.
+func EffectivePauseMs(pauseMs int) int64 {
+	if pauseMs >= 1 {
+		return int64(min(pauseMs, MaxPauseMs))
+	}
+	return DefaultPauseMs
+}
 
 // Request is what the rules need to know about one request of a call.
 type Request struct {
@@ -110,13 +124,13 @@ func Read(body string) (Call, *Refusal) {
 		return Call{}, &Refusal{400, "bad_requests", "requests must be a non-empty array"}
 	}
 
-	call := Call{Hosts: []string{}, MaxSeconds: defaultMaxSeconds, PauseMs: defaultPauseMs}
+	call := Call{Hosts: []string{}, MaxSeconds: DefaultMaxSeconds, PauseMs: DefaultPauseMs}
 	if seconds, _ := raw["maxSeconds"].(float64); !math.IsNaN(seconds) && seconds > 0 {
 		call.MaxSeconds = min(seconds, maxCallSeconds)
 	}
 	options, _ := raw["options"].(map[string]any)
 	if pause, _ := options["pauseMs"].(float64); pause >= 1 {
-		call.PauseMs = int64(min(pause, maxPauseMs))
+		call.PauseMs = int64(min(pause, MaxPauseMs))
 	}
 	for _, item := range requests {
 		fields, _ := item.(map[string]any)

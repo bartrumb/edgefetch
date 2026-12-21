@@ -32,6 +32,7 @@ type Question struct {
 // StartQuestion checks the request. The first action is a check too: its call finds out whether the caller may read the
 // artifact, before anything is spent.
 func StartQuestion(in QuestionInput) (*Question, ResearchAction, *AgentRefusal) {
+	in.HasLLM = in.HasLLM && in.LLM != nil
 	qa, act := StartArtifactQA(in.ArtifactQAInput)
 	if act.Error != nil {
 		return nil, ResearchAction{}, act.Error

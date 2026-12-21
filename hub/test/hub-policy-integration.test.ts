@@ -16,6 +16,8 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-moc
 import prodWorker from '../src/index.ts';
 
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
+import { resetPagesCacheForTests } from '../src/pages.ts';
+import { resetUpdateCheckCacheForTests } from '../src/update-check.ts';
 import { resetSearchProviderPacingForTests } from '../src/web-search';
 
 const OWNER_SECRET = 'policy-int-owner-secret-0123456789abcdef';
@@ -1096,11 +1098,13 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
 // Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms.
 // So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
-// request resolves its caller id; the admin state reports whether the vault key is usable), and nothing else may.
+// request resolves its caller id; the dashboard is rendered; the admin state reports whether the vault key is usable and
+// whether an update is out), and nothing else may.
 const COLD_ISOLATE_ENGINE_CALLS: Record<string, Record<string, number>> = {
   'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1 },
   'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1 },
-  'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1 },
+  'cold GET /admin': { page_dashboard: 1 },
+  'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1, release_check: 1 },
 };
 
 test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list, admin pages, favicons, OAuth metadata and CORS preflights never call the Go engine', async () => {
@@ -1162,6 +1166,8 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
     invalidateHubSecretsCache();
     invalidateAccessPolicyCache();
     resetValidatedKeyMemoForTests();
+    resetPagesCacheForTests();
+    resetUpdateCheckCacheForTests();
     const engineCalls: Record<string, Record<string, number>> = {};
     for (const pass of ['cold', 'warm']) {
       for (const [label, send] of routes) {
@@ -1178,6 +1184,16 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
       }
     }
     assert.deepEqual(engineCalls, COLD_ISOLATE_ENGINE_CALLS, 'routes that called the engine (route -> op -> calls)');
+
+    // A different owner session (new CSRF token) on the warm isolate must reuse the cached dashboard shell without invoking page_dashboard.
+    const secondOwner = await createAdminSessionValue(OWNER_SECRET);
+    assert.notEqual(secondOwner.csrf, h.owner.csrf);
+    const secondAdminRes = await h.call('/admin', { headers: { cookie: `${ADMIN_COOKIE_NAME}=${secondOwner.value}` } });
+    assert.equal(secondAdminRes.status, 200);
+    const secondAdminHtml = await secondAdminRes.text();
+    assert.ok(secondAdminHtml.includes(`value="${secondOwner.csrf}"`), 'new session CSRF must appear in hidden form input');
+    assert.ok(secondAdminHtml.includes(`const CSRF = ${JSON.stringify(secondOwner.csrf)};`), 'new session CSRF must appear in inline script');
+    assert.equal(h.engineCalls.beforeResponse.get('page_dashboard') ?? 0, 0, 'warm GET /admin with new CSRF must not re-invoke page_dashboard');
 
     // When tracing sinks and dev telemetry are off, public routes invoke zero Go engine calls before or after response.
     Object.assign(h.env, { OTEL_EXPORTER_OTLP_ENDPOINT: '', EDGEFETCH_CF_NATIVE_SPANS: 'off', DO_NOT_TRACK: '1' });

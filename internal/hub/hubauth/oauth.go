@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -322,9 +323,11 @@ func (m *Manager) HandleAuthorize(w http.ResponseWriter, r *http.Request, origin
 		http.SetCookie(w, &http.Cookie{Name: csrfCookieName, Value: csrf, Path: "/", MaxAge: 600, HttpOnly: true, Secure: isHTTPS, SameSite: http.SameSiteLaxMode})
 		span.SetAttribute("oauth.client_id", client.ClientID)
 		finish(http.StatusOK, "consent_rendered")
-		v := oauthConsentView{ServiceName: m.cfg.ServiceName, ClientName: client.ClientName, RedirectURI: redirectURI, Scopes: scopes, Sealed: sealed, CSRF: csrf}
-		v.SignedInUser, v.HasSession, v.GitHubURL = sess.GitHubLogin, hasSess && sess.Kind == "github", ghLoginURL
-		writeHTML(w, isHTTPS, http.StatusOK, renderOAuthConsentHTML(v))
+		writeHTML(w, isHTTPS, http.StatusOK, hubpages.Consent(hubpages.ConsentParams{
+			ServiceName: m.cfg.ServiceName, ClientName: client.ClientName, RedirectURI: redirectURI, Scopes: scopes, Sealed: sealed, CSRF: csrf,
+			SignedIn: hasSess && sess.Kind == "github", SignedInLabel: "GitHub @" + sess.GitHubLogin, GitHubLoginURL: ghLoginURL,
+			OwnerToken: strings.TrimSpace(m.cfg.CallerToken) != "" || strings.TrimSpace(m.cfg.McpToken) != "",
+		}))
 		return
 	}
 

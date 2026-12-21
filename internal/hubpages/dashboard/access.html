@@ -1,10 +1,5 @@
-import { escapeHtml } from '../../../oauth';
-import type { DashboardParams } from '../params';
-
-export function renderAccessPane(params: DashboardParams): string {
-  const mcpCmd = `claude mcp add --transport http ${params.mcpSlug} ${params.origin}/mcp`;
-
-  return `    <div class="pane" id="pane-access" role="tabpanel" aria-labelledby="tab-access" tabindex="-1" hidden>
+    <div class="pane" id="pane-access" role="tabpanel" aria-labelledby="tab-access" tabindex="-1" hidden>
+{{if caller_keys}}
     <section class="card" id="caller-keys-card" style="display:none">
       <h2>
         <span>Caller API Keys (<span id="caller-keys-count">0</span> active)</span>
@@ -41,6 +36,7 @@ export function renderAccessPane(params: DashboardParams): string {
         </table>
       </details>
     </section>
+{{end}}
     <section class="card" id="users-card" style="display:none">
       <h2>
         <span>Hub Users &amp; Stored OAuth Tokens (<span id="users-count">0</span> users &middot; <span id="users-total-tokens">0</span> stored token rows)</span>
@@ -61,14 +57,16 @@ export function renderAccessPane(params: DashboardParams): string {
       </h2>
       <div style="margin-bottom:10px">
         <div class="cmd-bar">
-          <code id="mcp-cmd">${escapeHtml(mcpCmd)}</code>
+          <code id="mcp-cmd">claude mcp add --transport http {{slug}} {{origin}}/mcp</code>
           <button type="button" id="copy-mcp-btn">Copy</button>
         </div>
       </div>
+{{if mcp_clients}}
       <table>
         <thead><tr><th>Active MCP Client</th><th>Auth</th><th>Calls</th><th>Last Method</th><th>Seen</th></tr></thead>
         <tbody id="mcp-clients-tbody"><tr><td colspan="5" class="muted">No MCP calls recorded yet</td></tr></tbody>
       </table>
+{{end}}
       <h2 style="margin-top:14px;font-size:0.86rem;color:#cbd5e1"><span>Issued OAuth 2.1 Grants</span></h2>
       <table>
         <thead><tr><th>Client</th><th>Scopes</th><th>Expires</th><th></th></tr></thead>
@@ -76,6 +74,7 @@ export function renderAccessPane(params: DashboardParams): string {
       </table>
     </section>
 
+{{if access_policy}}
     <section class="card" id="policy-card" style="display:none">
       <h2><span>Access Policy (<span id="policy-count">0</span> rules)</span></h2>
       <p class="muted" style="margin:0 0 12px">Defaults: every MCP tool and <code>/v1</code> route is <strong>allowed</strong>; other users' MCP servers are <strong>denied</strong> unless shared. A rule for a specific user beats a global (<code>*</code>) rule, an exact resource beats a <code>*</code> prefix, and deny beats allow. Hub owners always bypass tool and route rules, so a rule can never lock the admin out.</p>
@@ -103,5 +102,5 @@ export function renderAccessPane(params: DashboardParams): string {
         <tbody id="policy-tbody"><tr><td colspan="5" class="muted">No rules: defaults apply.</td></tr></tbody>
       </table>
     </section>
-    </div>`;
-}
+{{end}}
+    </div>

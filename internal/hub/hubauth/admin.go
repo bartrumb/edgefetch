@@ -1,12 +1,14 @@
 package hubauth
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -279,6 +281,12 @@ func (m *Manager) HandleAdmin(w http.ResponseWriter, r *http.Request, origin str
 	switch {
 	case p == "/admin/api/state" && r.Method == http.MethodGet:
 		m.HandleAdminState(w, r, sess, isHTTPS)
+	case p == "/admin/api/users" && r.Method == http.MethodGet:
+		m.HandleAdminUsers(w, sess, isHTTPS)
+	case p == "/admin/api/mcp/registry" && r.Method == http.MethodGet:
+		m.HandleAdminMcpRegistry(w, r, isHTTPS)
+	case p == "/admin/api/mcp/test" && r.Method == http.MethodPost:
+		m.HandleAdminMcpTest(w, r, sess, origin, isHTTPS)
 	case p == "/admin/api/fetch" && r.Method == http.MethodPost:
 		m.HandleAdminFetch(w, r, sess, isHTTPS)
 	case p == "/admin/api/affinity/clear" && r.Method == http.MethodPost:
@@ -306,14 +314,19 @@ func (m *Manager) HandleAdminPage(w http.ResponseWriter, r *http.Request, origin
 	isHTTPS := isHTTPSOrigin(origin) || r.TLS != nil
 	sess, ok := m.verifySessionFromRequest(r, isHTTPS, m.cfg.Now())
 	if !ok {
-		writeHTML(w, isHTTPS, http.StatusOK, renderAdminLoginHTML(m.cfg.ServiceName, "", m.isGitHubConfigured(), strings.TrimSpace(m.cfg.CallerToken) != ""))
+		writeHTML(w, isHTTPS, http.StatusOK, m.loginPage(""))
 		return
 	}
-	viewer := sess.UserID
-	if sess.GitHubLogin != "" {
-		viewer = "@" + sess.GitHubLogin
-	}
-	writeHTML(w, isHTTPS, http.StatusOK, renderAdminDashboardHTML(m.cfg.ServiceName, m.cfg.McpSlug, origin, sess.CSRF, viewer, sess.Role))
+	writeHTML(w, isHTTPS, http.StatusOK, hubpages.Dashboard(hubpages.DashboardParams{
+		ServiceName: m.cfg.ServiceName, McpSlug: m.cfg.McpSlug, SampleURL: "https://example.com/", Origin: origin, CSRF: sess.CSRF,
+		UserID: sess.UserID, GitHubLogin: sess.GitHubLogin, Role: sess.Role, Targets: []string{"auto", "agent"}, DefaultTarget: "auto",
+	}))
+}
+
+func (m *Manager) loginPage(problem string) string {
+	return hubpages.Login(hubpages.LoginParams{
+		ServiceName: m.cfg.ServiceName, Error: problem, GitHub: m.isGitHubConfigured(), OwnerToken: strings.TrimSpace(m.cfg.CallerToken) != "",
+	})
 }
 
 // HandleAdminLogin authenticates POST /admin/login with per-IP brute-force lockout.
@@ -345,7 +358,7 @@ func (m *Manager) HandleAdminLogin(w http.ResponseWriter, r *http.Request, origi
 	if m.isLoginLocked(bucket, now) {
 		w.Header().Set("Retry-After", "600")
 		finish(http.StatusTooManyRequests, false)
-		writeHTML(w, isHTTPS, http.StatusTooManyRequests, renderAdminLoginHTML(m.cfg.ServiceName, "Too many failed login attempts.", m.isGitHubConfigured(), true))
+		writeHTML(w, isHTTPS, http.StatusTooManyRequests, m.loginPage("Too many failed login attempts."))
 		return
 	}
 	formMap, tooBig, ok := parseFormOrJSONBody(w, r, 8192)
@@ -355,7 +368,7 @@ func (m *Manager) HandleAdminLogin(w http.ResponseWriter, r *http.Request, origi
 			st = http.StatusRequestEntityTooLarge
 		}
 		finish(st, false)
-		writeHTML(w, isHTTPS, st, renderAdminLoginHTML(m.cfg.ServiceName, "Invalid login payload.", m.isGitHubConfigured(), true))
+		writeHTML(w, isHTTPS, st, m.loginPage("Invalid login payload."))
 		return
 	}
 	callerTok := strings.TrimSpace(m.cfg.CallerToken)
@@ -363,11 +376,11 @@ func (m *Manager) HandleAdminLogin(w http.ResponseWriter, r *http.Request, origi
 		if m.recordFailedLogin(bucket, now) {
 			w.Header().Set("Retry-After", "600")
 			finish(http.StatusTooManyRequests, false)
-			writeHTML(w, isHTTPS, http.StatusTooManyRequests, renderAdminLoginHTML(m.cfg.ServiceName, "Too many failed login attempts.", m.isGitHubConfigured(), callerTok != ""))
+			writeHTML(w, isHTTPS, http.StatusTooManyRequests, m.loginPage("Too many failed login attempts."))
 			return
 		}
 		finish(http.StatusUnauthorized, false)
-		writeHTML(w, isHTTPS, http.StatusUnauthorized, renderAdminLoginHTML(m.cfg.ServiceName, "Invalid caller token.", m.isGitHubConfigured(), callerTok != ""))
+		writeHTML(w, isHTTPS, http.StatusUnauthorized, m.loginPage("Invalid caller token."))
 		return
 	}
 	m.clearFailedLogin(bucket)
@@ -465,21 +478,25 @@ func (m *Manager) HandleAdminState(w http.ResponseWriter, r *http.Request, sess 
 	}
 	mcpSummaries := m.listPublicMcpServersLocked(ownerID)
 	tel := m.currentTelemetryViewLocked()
+	users, totalTokens := []listedUser{}, 0
+	if sess.IsOwner {
+		users, totalTokens = m.listUsersLocked(nowMs)
+	}
 	m.mu.Unlock()
 
-	if !sess.IsOwner {
-		writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{
-			"ok": true, "connected": hubSt.Connected, "distinctPublicIps": 0, "agents": []any{}, "affinities": []any{},
-			"grants": grants, "mcpServers": mcpSummaries, "telemetry": tel, "devTelemetry": tel, "events": []any{},
-		})
-		return
+	_, vaultOK, _ := mcpfed.ValidateVaultMasterKey(m.vaultKey)
+	state := map[string]any{
+		"ok": true, "userId": ownerID, "vaultConfigured": vaultOK, "connected": hubSt.Connected, "grants": grants, "mcpServers": mcpSummaries,
+		"viewer":     map[string]string{"userId": cmp.Or(sess.UserID, "owner"), "role": sess.Role, "githubLogin": sess.GitHubLogin, "avatarUrl": sess.AvatarURL},
+		"mcpClients": []any{}, "users": users, "agents": []any{}, "affinities": []any{}, "events": []any{},
 	}
-	upd := m.CheckHubUpdateStatus(r.Context(), hubSt.Agents)
-	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{
-		"ok": true, "connected": hubSt.Connected, "distinctPublicIps": hubSt.DistinctPublicIPs,
-		"agents": hubSt.AgentsRaw, "affinities": hubSt.Affinities, "grants": grants, "mcpServers": mcpSummaries,
-		"telemetry": tel, "devTelemetry": tel, "trackerList": hubSt.TrackerList, "updateStatus": upd, "events": hubSt.Events,
-	})
+	if sess.IsOwner { // a member sees nothing of the fleet, the events and the other users
+		state["distinctPublicIps"], state["agents"], state["affinities"] = hubSt.DistinctPublicIPs, hubSt.AgentsRaw, hubSt.Affinities
+		state["events"], state["totalStoredTokens"], state["trackerList"] = hubSt.Events, totalTokens, hubSt.TrackerList
+		state["telemetry"], state["devTelemetry"] = tel, tel
+		state["updateStatus"] = m.checkForUpdate(r.Context(), hubSt.Agents)
+	}
+	writeJSONResp(w, isHTTPS, http.StatusOK, state)
 }
 
 // HandleAdminFetch serves POST /admin/api/fetch.
@@ -519,19 +536,8 @@ func (m *Manager) HandleAdminFetch(w http.ResponseWriter, r *http.Request, sess 
 	if st == 0 {
 		st = http.StatusOK
 	}
-	if via != "" {
-		w.Header().Set("X-Crawler-Via", via)
-	}
-	finish(st)
-	if len(outBody) > 0 && json.Valid(outBody) {
-		ApplySecurityHeaders(w, isHTTPS)
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(st)
-		_, _ = w.Write(outBody)
-		return
-	}
-	writeJSONResp(w, isHTTPS, st, map[string]any{"ok": st < 400, "via": via, "body": string(outBody)})
+	finish(http.StatusOK)
+	writeJSONResp(w, isHTTPS, http.StatusOK, fetchPreview(st, via, outBody))
 }
 
 // HandleAdminAffinityClear serves POST /admin/api/affinity/clear with a strict 64 KiB body cap.

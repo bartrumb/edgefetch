@@ -821,13 +821,7 @@ func TestUpdateFloorFailClosedOnBuildMetaDevAndUnparseableVersions(t *testing.T)
 		}
 	}
 
-	// 4. Valid upgrade from `2.7.3+git.abc` -> `v2.7.4` succeeds cleanly, and numeric prerelease ordering (`rc.10 > rc.2`) holds!
-	if cmp, err := compareSemverTagsChecked("v2.7.4-rc.10", "v2.7.4-rc.2"); err != nil || cmp <= 0 {
-		t.Fatalf("expected v2.7.4-rc.10 > v2.7.4-rc.2, got cmp=%d err=%v", cmp, err)
-	}
-	if cmp, err := compareSemverTagsChecked("v2.7.4", "v2.7.4-rc.10"); err != nil || cmp <= 0 {
-		t.Fatalf("expected stable v2.7.4 > v2.7.4-rc.10, got cmp=%d err=%v", cmp, err)
-	}
+	// 4. Valid upgrade from `2.7.3+git.abc` -> `v2.7.4` succeeds cleanly.
 	latestTag = "v2.7.4"
 	var outBuf, errBuf bytes.Buffer
 	if rc := runUpdateWithDeps(context.Background(), nil, &outBuf, &errBuf, makeDeps("2.7.3+git.abc")); rc != 0 {

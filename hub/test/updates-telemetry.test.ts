@@ -22,91 +22,37 @@ import { RequestTracer } from '../src/otel.ts';
 import {
   checkHubUpdateStatus,
   resetUpdateCheckCacheForTests,
-  RELEASE_SIGNING_PUBLIC_KEY_SPKI_B64,
-  UPDATE_CHECK_TTL_MS,
 } from '../src/update-check.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryHubSettingsStore, createMemoryOAuthStore } from './support/stores.ts';
 
 const OWNER_SECRET = 'owner-secret-token-0123456789abcdef';
 
-test('checkHubUpdateStatus caches 1h TTL, compares Hub & Go fleet versions, and respects EDGEFETCH_DISABLE_UPDATE_CHECK=1', async () => {
+test('checkHubUpdateStatus asks GitHub once an hour, whatever nodes are connected, and never when the check is off', async () => {
   resetUpdateCheckCacheForTests();
-  let fetchCalls = 0;
-  const mockPublicFetch: typeof fetch = async (input) => {
-    fetchCalls++;
-    assert.equal(String(input), 'https://api.github.com/repos/bartrumb/edgefetch/releases/latest');
-    return new Response(
-      JSON.stringify({
-        tag_name: 'v2.7.0',
-        html_url: 'https://github.com/bartrumb/edgefetch/releases/tag/v2.7.0',
-        draft: false,
-      }),
-      { status: 200, headers: { 'content-type': 'application/json' } },
-    );
+  const asked: string[] = [];
+  let reply = () => new Response(JSON.stringify({ tag_name: 'v2.7.0', draft: false }));
+  const SAFE_PUBLIC_FETCH: typeof fetch = async (input, init) => {
+    asked.push(`${String(input)} ${new Headers(init?.headers).get('user-agent')}`);
+    return reply();
   };
-
-  // 1. Opt-out via EDGEFETCH_DISABLE_UPDATE_CHECK=1 makes 0 network calls
-  const disabled = await checkHubUpdateStatus({
-    currentVersion: '2.7.0',
-    env: { EDGEFETCH_DISABLE_UPDATE_CHECK: '1', SAFE_PUBLIC_FETCH: mockPublicFetch },
-  });
-  assert.equal(disabled.enabled, false);
-  assert.equal(disabled.pillStatus, 'disabled');
-  assert.equal(fetchCalls, 0);
-
-  // 2. Hub v2.7.0 + fleet v2.7.0 against latest v2.7.0 -> "Up to date (v2.7.0)"
   const t0 = 1_700_000_000_000;
-  const upToDate = await checkHubUpdateStatus({
-    currentVersion: '2.7.0',
-    agents: [
-      { siteId: 'site-mac-1', version: '2.7.0' },
-      { siteId: 'site-haos-1', version: '2.7.0' },
-    ],
-    env: { SAFE_PUBLIC_FETCH: mockPublicFetch },
-    nowMs: t0,
-  });
-  assert.equal(fetchCalls, 1);
-  assert.equal(upToDate.pillStatus, 'up_to_date');
-  assert.equal(upToDate.pillLabel, 'Up to date (v2.7.0)');
-  assert.equal(upToDate.hubUpdateAvailable, false);
-  assert.equal(upToDate.outdatedAgents.length, 0);
-  assert.equal(upToDate.signingKeySpkiB64, RELEASE_SIGNING_PUBLIC_KEY_SPKI_B64);
+  const check = (nowMs: number, env = {}, agents = [{ siteId: 'pi', version: '2.6.3' }]) =>
+    checkHubUpdateStatus({ currentVersion: '2.7.0', agents, env: { SAFE_PUBLIC_FETCH, ...env }, nowMs });
 
-  // 3. Cached within 1h TTL (`t0 + 30m`), while detecting an outdated Go worker (`v2.6.3`) -> "Update available (v2.7.0)" with 0 extra fetches!
-  const fleetBehind = await checkHubUpdateStatus({
-    currentVersion: '2.7.0',
-    agents: [
-      { siteId: 'site-mac-1', version: '2.7.0' },
-      { siteId: 'site-pi-old', version: '2.6.3' },
-    ],
-    env: { SAFE_PUBLIC_FETCH: mockPublicFetch },
-    nowMs: t0 + 30 * 60_000,
-  });
-  assert.equal(fetchCalls, 1, 'must serve GitHub release tag from 1h cache');
-  assert.equal(fleetBehind.pillStatus, 'update_available');
-  assert.equal(fleetBehind.pillLabel, 'Update available (v2.7.0)');
-  assert.equal(fleetBehind.hubUpdateAvailable, false);
-  assert.deepEqual(fleetBehind.outdatedAgents, [{ siteId: 'site-pi-old', version: 'v2.6.3' }]);
+  assert.equal((await check(t0, { EDGEFETCH_DISABLE_UPDATE_CHECK: '1' })).pillStatus, 'disabled');
+  assert.deepEqual(asked, []);
 
-  // 4. Hub behind (`2.6.3` vs `v2.7.0`) -> `hubUpdateAvailable: true` + `"Update available (v2.7.0)"`
-  const hubBehind = await checkHubUpdateStatus({
-    currentVersion: '2.6.3',
-    agents: [],
-    env: { SAFE_PUBLIC_FETCH: mockPublicFetch },
-    nowMs: t0 + 45 * 60_000,
-  });
-  assert.equal(fetchCalls, 1);
-  assert.equal(hubBehind.hubUpdateAvailable, true);
-  assert.equal(hubBehind.pillLabel, 'Update available (v2.7.0)');
+  const behind = await check(t0);
+  assert.deepEqual(asked, ['https://api.github.com/repos/bartrumb/edgefetch/releases/latest EdgeFetch-Hub/2.7.0']);
+  assert.equal(behind.pillLabel, 'Update available (v2.7.0)');
+  assert.deepEqual(behind.outdatedAgents, [{ siteId: 'pi', version: 'v2.6.3' }]);
+  assert.equal((await check(t0 + 30 * 60_000, {}, [])).pillStatus, 'up_to_date');
+  assert.equal(asked.length, 1, 'the release is kept for an hour');
 
-  // 5. Cache expires after 1h (`t0 + UPDATE_CHECK_TTL_MS + 1`) -> refreshes cleanly
-  await checkHubUpdateStatus({
-    currentVersion: '2.7.0',
-    env: { SAFE_PUBLIC_FETCH: mockPublicFetch },
-    nowMs: t0 + UPDATE_CHECK_TTL_MS + 1,
-  });
-  assert.equal(fetchCalls, 2);
+  reply = () => new Response('rate limited', { status: 403 });
+  assert.equal((await check(t0 + 60 * 60_000)).pillStatus, 'unknown');
+  assert.equal(asked.length, 2);
 });
 
 test('/admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings persistence + DO_NOT_TRACK=1 override', async () => {

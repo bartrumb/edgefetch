@@ -2,7 +2,7 @@
  * The `/admin` web control center: sign-in, the dashboard page, and the JSON API behind it.
  *
  * Sessions are an 8-hour HMAC-SHA256 `HttpOnly; Secure; SameSite=Lax` cookie with a per-session CSRF token, and failed
- * logins are rate limited in SQLite. The routes live in `admin/`, the page in `admin/dashboard/`. This file decides
+ * logins are rate limited in SQLite. The routes live in `admin/`, the page in Go (internal/hubpages). This file decides
  * the order of the checks; the lists below say which gate each route sits behind.
  */
 import { handlePolicyList, handlePolicyMutation, handleShareList, handleShareMutation } from './admin/access-policies';

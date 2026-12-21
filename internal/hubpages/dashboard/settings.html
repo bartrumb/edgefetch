@@ -1,7 +1,5 @@
-import type { DashboardParams } from '../params';
-
-export function renderSettingsPane(params: DashboardParams): string {
-  return `    <div class="pane" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="-1" hidden>
+    <div class="pane" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="-1" hidden>
+{{if secrets}}
     <section class="card" id="secrets-card" style="display:none">
       <h2>
         <span>Secrets &amp; Provider Keys</span>
@@ -15,10 +13,10 @@ export function renderSettingsPane(params: DashboardParams): string {
       </table>
       <div id="secrets-status" class="muted" style="margin-top:8px"></div>
     </section>
+{{end}}
 
-    ${
-      (params.principal?.role ?? 'owner') === 'owner'
-        ? `<section class="card" id="robots-bypass-card">
+{{if owner}}
+    <section class="card" id="robots-bypass-card">
       <h2>
         <span>Owned-Host <code>robots.txt</code> Bypass (<code>robots_bypass_hosts</code>)</span>
         <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -41,9 +39,8 @@ export function renderSettingsPane(params: DashboardParams): string {
           <span id="robots-bypass-status" class="muted" aria-live="polite"></span>
         </div>
       </form>
-    </section>`
-        : ''
-    }
+    </section>
+{{end}}
 
     <section class="card">
       <h2>
@@ -67,5 +64,4 @@ export function renderSettingsPane(params: DashboardParams): string {
       </div>
       <div class="muted" id="update-fleet-hint" style="margin-top:8px;display:none"></div>
     </section>
-    </div>`;
-}
+    </div>

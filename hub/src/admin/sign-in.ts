@@ -3,11 +3,10 @@ import { sha256Base64Url } from '../bytes';
 import { sameBytes } from '../auth';
 import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../github-sign-in';
 import { ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, formatCookie } from '../oauth';
+import { dashboardPage, loginPage } from '../pages';
 import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
 import type { AdminMutationOp, AdminRequestContext, AdminSignInContext } from './context';
-import { renderDashboardHtml } from './dashboard';
 import { ADMIN_HTML_HEADERS, ADMIN_JSON_HEADERS, adminJson, withAdminAuditSpan } from './http';
-import { renderLoginHtml } from './login-page';
 
 const RATE_LIMIT_WINDOW_MS = 5 * 60_000;
 const RATE_LIMIT_MAX_FAILURES = 5;
@@ -77,23 +76,21 @@ export async function handleAdminPage(c: AdminSignInContext): Promise<Response |
   if (path === '/admin' && request.method === 'GET') {
     if (!session.ok) {
       return new Response(
-        renderLoginHtml(deps.serviceName, undefined, { githubEnabled, ownerTokenEnabled: hasOwnerSecret }),
+        loginPage({ serviceName: deps.serviceName, github: githubEnabled, ownerToken: hasOwnerSecret }),
         { status: 200, headers: ADMIN_HTML_HEADERS },
       );
     }
     return new Response(
-      renderDashboardHtml({
+      dashboardPage({
         serviceName: deps.serviceName,
         mcpSlug: deps.mcpSlug,
         sampleUrl: deps.sampleUrl ?? 'https://example.com/',
         origin: url.origin,
         csrf: session.csrf,
-        principal: {
-          userId: session.userId,
-          role: session.role,
-          ...(session.githubLogin ? { githubLogin: session.githubLogin } : {}),
-        },
-        allowedTargets: deps.allowedTargets,
+        userId: session.userId,
+        ...(session.githubLogin ? { githubLogin: session.githubLogin } : {}),
+        role: session.role,
+        targets: deps.allowedTargets,
         defaultTarget: deps.defaultTarget,
       }),
       { status: 200, headers: ADMIN_HTML_HEADERS },
@@ -112,10 +109,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
         span.setAttributes({ 'admin.outcome': 'owner_token_disabled', 'http.response.status_code': 403 });
         span.setStatus(false, 'owner_token_disabled');
         return new Response(
-          renderLoginHtml(deps.serviceName, 'Caller token login is disabled; sign in with GitHub.', {
-            githubEnabled,
-            ownerTokenEnabled: false,
-          }),
+          loginPage({ serviceName: deps.serviceName, error: 'Caller token login is disabled; sign in with GitHub.', github: githubEnabled, ownerToken: false }),
           { status: 403, headers: ADMIN_HTML_HEADERS },
         );
       }
@@ -126,7 +120,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
         span.setAttributes({ 'admin.outcome': 'payload_too_large', 'http.response.status_code': 413 });
         span.setStatus(false, 'payload_too_large');
         return new Response(
-          renderLoginHtml(deps.serviceName, 'Login payload too large.', { githubEnabled, ownerTokenEnabled: hasOwnerSecret }),
+          loginPage({ serviceName: deps.serviceName, error: 'Login payload too large.', github: githubEnabled, ownerToken: hasOwnerSecret }),
           {
             status: 413,
             headers: ADMIN_HTML_HEADERS,
@@ -142,10 +136,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
           span.setAttributes({ 'admin.outcome': 'rate_limited', 'http.response.status_code': 429 });
           span.setStatus(false, 'rate_limited');
           return new Response(
-            renderLoginHtml(deps.serviceName, 'Too many failed attempts. Try again in 5 minutes.', {
-              githubEnabled,
-              ownerTokenEnabled: hasOwnerSecret,
-            }),
+            loginPage({ serviceName: deps.serviceName, error: 'Too many failed attempts. Try again in 5 minutes.', github: githubEnabled, ownerToken: hasOwnerSecret }),
             {
               status: 429,
               headers: { ...ADMIN_HTML_HEADERS, 'retry-after': String(preLock.retryAfterSec) },
@@ -157,10 +148,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
           span.setAttributes({ 'admin.outcome': 'rate_limited', 'http.response.status_code': 429 });
           span.setStatus(false, 'rate_limited');
           return new Response(
-            renderLoginHtml(deps.serviceName, 'Too many failed attempts. Try again in 5 minutes.', {
-              githubEnabled,
-              ownerTokenEnabled: hasOwnerSecret,
-            }),
+            loginPage({ serviceName: deps.serviceName, error: 'Too many failed attempts. Try again in 5 minutes.', github: githubEnabled, ownerToken: hasOwnerSecret }),
             {
               status: 429,
               headers: { ...ADMIN_HTML_HEADERS, 'retry-after': String(rl.retryAfterSec) },
@@ -170,7 +158,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
         span.setAttributes({ 'admin.outcome': 'unauthorized', 'http.response.status_code': 401 });
         span.setStatus(false, 'unauthorized');
         return new Response(
-          renderLoginHtml(deps.serviceName, 'Invalid caller token.', { githubEnabled, ownerTokenEnabled: hasOwnerSecret }),
+          loginPage({ serviceName: deps.serviceName, error: 'Invalid caller token.', github: githubEnabled, ownerToken: hasOwnerSecret }),
           {
             status: 401,
             headers: ADMIN_HTML_HEADERS,

@@ -1,45 +1,25 @@
-/**
- * The dashboard page. The script parts share one inline `<script>` scope and run in this order, so a later part may
- * use what an earlier one declares.
- */
-import { ICON_LINK_TAGS } from '../../favicon';
-import { escapeHtml } from '../../oauth';
-import { renderAccessPane } from './panes/access';
-import { CONNECTORS_PANE } from './panes/connectors';
-import { renderFleetPane } from './panes/fleet';
-import { OVERVIEW_PANE } from './panes/overview';
-import { renderSettingsPane } from './panes/settings';
-import type { DashboardParams } from './params';
-import { renderActionsScript } from './script/actions';
-import { CONNECTORS_SCRIPT } from './script/connectors';
-import { KEYS_SCRIPT } from './script/keys';
-import { SETTINGS_SCRIPT } from './script/settings';
-import { renderSetupScript } from './script/setup';
-import { STATE_SCRIPT } from './script/state';
-import { DASHBOARD_STYLE } from './style';
-
-export function renderDashboardHtml(params: DashboardParams): string {
-  return `<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  ${ICON_LINK_TAGS}
-  <title>${escapeHtml(params.serviceName)} — Control Center</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <title>{{service}} — Control Center</title>
   <style>
-${DASHBOARD_STYLE}
+{{file style.css}}
   </style>
 </head>
 <body>
   <header>
-    <h1>${escapeHtml(params.serviceName)} <span class="pill" id="conn-pill">Loading...</span> <a class="pill" id="update-pill" href="https://github.com/bartrumb/edgefetch/releases" target="_blank" rel="noopener noreferrer" style="display:none"></a></h1>
+    <h1>{{service}} <span class="pill" id="conn-pill">Loading...</span> <a class="pill" id="update-pill" href="https://github.com/bartrumb/edgefetch/releases" target="_blank" rel="noopener noreferrer" style="display:none"></a></h1>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span class="chip" id="viewer-pill">${escapeHtml(params.principal?.githubLogin ? `@${params.principal.githubLogin} (${params.principal.role})` : `${params.principal?.userId ?? 'owner'} (${params.principal?.role ?? 'owner'})`)}</span>
+      <span class="chip" id="viewer-pill">{{viewer}}</span>
       <span class="chip" title="Cloudflare Content Signals in robots.txt">Content Signals: honored (ai-input)</span>
       <span class="muted" id="last-poll">Live (15s)</span>
       <button type="button" id="refresh-btn">Refresh</button>
       <form method="post" action="/admin/logout" style="margin:0">
-        <input type="hidden" name="csrf" value="${escapeHtml(params.csrf)}">
+        <input type="hidden" name="csrf" value="{{csrf}}">
         <button type="submit">Sign Out</button>
       </form>
     </div>
@@ -56,30 +36,22 @@ ${DASHBOARD_STYLE}
   </nav>
 
   <div class="wrap">
-${OVERVIEW_PANE}
+{{file overview.html}}
 
-${renderFleetPane(params)}
+{{file fleet.html}}
 
-${CONNECTORS_PANE}
+{{file connectors.html}}
 
-${renderAccessPane(params)}
+{{file access.html}}
 
-${renderSettingsPane(params)}
+{{file settings.html}}
   </div>
 
   <script>
-${renderSetupScript(params)}
-
-${STATE_SCRIPT}
-
-${CONNECTORS_SCRIPT}
-
-${KEYS_SCRIPT}
-
-${SETTINGS_SCRIPT}
-
-${renderActionsScript(params)}
+const CSRF = {{csrfJSON}};
+const HUB_ORIGIN = {{originJSON}};
+const MCP_SLUG = {{slugJSON}};
+{{script}}
   </script>
 </body>
-</html>`;
-}
+</html>

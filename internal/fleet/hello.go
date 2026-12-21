@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
+	"github.com/bartrumb/edgefetch/v2/internal/release"
 )
 
 // MinRelayVersion is the first node version whose built-in hub follows every option of a request that is handed to it.
@@ -116,46 +117,13 @@ func (h Hello) Clean() Hello {
 	if h.MaxJobs > 0 {
 		out.MaxJobs = Count(ClampMaxJobs(int(h.MaxJobs)))
 	}
-	out.Relay = atLeast(out.Version, MinRelayVersion)
+	out.Relay = release.AtLeast(out.Version, MinRelayVersion)
 	return out
 }
 
 func trimV(version string) string {
 	version = strings.TrimSpace(version)
 	return strings.TrimPrefix(strings.TrimPrefix(version, "v"), "V")
-}
-
-// atLeast compares two versions of the form 1.2.3. A pre-release comes before its release.
-func atLeast(version, wanted string) bool {
-	core, pre, hasDash := strings.Cut(version, "-")
-	if hasDash && pre == "" {
-		return false
-	}
-	have, ok := numbers(core)
-	if !ok {
-		return false
-	}
-	want, _ := numbers(wanted)
-	if c := slices.Compare(have, want); c != 0 {
-		return c > 0
-	}
-	return pre == ""
-}
-
-func numbers(version string) ([]int, bool) {
-	parts := strings.Split(version, ".")
-	out := make([]int, len(parts))
-	for i, part := range parts {
-		if part == "" || part[0] < '0' || part[0] > '9' {
-			return nil, false
-		}
-		n, err := strconv.Atoi(part)
-		if err != nil || n < 0 {
-			return nil, false
-		}
-		out[i] = n
-	}
-	return out, len(out) == 3
 }
 
 // ParseHello reads a Hello as a hub got it and cleans it. Each field is read independently so one mistyped field does

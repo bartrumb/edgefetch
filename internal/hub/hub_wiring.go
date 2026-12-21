@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
+	"github.com/bartrumb/edgefetch/v2/internal/release"
 	"github.com/coder/websocket"
 )
 
@@ -223,6 +225,10 @@ func (s *Server) adminCallbacks() hubauth.Callbacks {
 				s.cfg.OtelExporter.SetRuntimeDevTelemetry(enabled)
 			}
 		},
+		SearchMcpRegistry: func(ctx context.Context, query string, remoteOnly bool, limit int) (map[string]any, int) {
+			return s.routes.ExecuteDiscoverMcpRegistry(ctx, query, remoteOnly, limit)
+		},
+		TestConnector: s.testConnector,
 		GetRobotsBypass: func(context.Context) (mcpfed.RobotsBypassView, error) {
 			return s.currentRobotsBypassView(), nil
 		},
@@ -308,15 +314,79 @@ func (s *Server) broadcastTrackerList(ver string, hosts []string) {
 	}
 }
 
+// adminAgent is a node as the dashboard shows it. The address and the Go version are for the owner only.
+type adminAgent struct {
+	AgentInfo
+	PublicIP  string `json:"publicIp,omitempty"`
+	GoVersion string `json:"goVersion,omitempty"`
+}
+
+// numberEvents gives each event, newest first, an ID that stays the same from one poll to the next. The dashboard uses
+// it to keep an opened event open.
+func numberEvents(events []map[string]any) []map[string]any {
+	var lastTS, sameTS int64
+	for _, ev := range slices.Backward(events) {
+		ts, _ := ev["ts"].(int64)
+		if read, isFloat := ev["ts"].(float64); isFloat { // as it comes back from disk
+			ts = int64(read)
+		}
+		if ts != lastTS {
+			lastTS, sameTS = ts, 0
+		}
+		ev["id"] = ts*1000 + sameTS
+		sameTS++
+	}
+	return events
+}
+
+// testConnector lists the tools of one of the caller's connectors, or those of unsaved when it is set. An unsaved one
+// passes the same checks as a saved one, but nothing about it is kept.
+func (s *Server) testConnector(ctx context.Context, caller hubauth.Principal, id string, unsaved *hubauth.ConnectedMcpServer) (map[string]any, int) {
+	routes := s.routes
+	if unsaved != nil {
+		deps := s.routes.deps
+		deps.SaveConnectedMcpTools = nil
+		deps.ListConnectedMcp = func(context.Context, string) ([]ConnectedMcpConfig, error) {
+			return []ConnectedMcpConfig{{ID: id, Name: unsaved.Name, EndpointURL: unsaved.RemoteURL, Transport: unsaved.Transport, Enabled: true, PlainHeaders: unsaved.Headers}}, nil
+		}
+		routes = &RouteHandler{
+			deps:      deps,
+			mem:       s.routes.mem,
+			catSt:     s.routes.catSt,
+			opCli:     s.routes.opCli,
+			pubCli:    s.routes.pubCli,
+			salaries:  s.routes.salaries,
+			jobs:      s.routes.jobs,
+			jobPages:  s.routes.jobPages,
+			jobBoards: s.routes.jobBoards,
+		}
+	}
+	// Who is signed in to the dashboard may use their own connectors.
+	principal := AuthPrincipal{Authenticated: true, Kind: caller.Kind, UserID: caller.UserID, Role: caller.Role, IsOwner: caller.IsOwner, Scopes: []string{"mcp:call"}}
+	out, status := routes.ExecuteFederatedMcpQuery(ctx, map[string]any{"action": "list_tools", "server": id}, principal)
+	if tools, ok := out["tools"].([]mcpfed.CachedMCPToolSchema); ok {
+		out["toolCount"] = len(tools)
+	}
+	return out, status
+}
+
 func (s *Server) buildAdminState(_ context.Context) (hubauth.AdminHubState, error) {
 	fleet := s.ListAgents()
 	agentsList, _ := fleet["agents"].([]AgentInfo)
-	vers := make([]hubauth.FleetAgentVersion, 0, len(agentsList))
-	for _, a := range agentsList {
-		vers = append(vers, hubauth.FleetAgentVersion{SiteID: a.SiteID, Version: a.Version})
-	}
+	nodes := make([]adminAgent, 0, len(agentsList))
+	vers := make([]release.Node, 0, len(agentsList))
 	now := time.Now()
 	s.mu.Lock()
+	for _, a := range agentsList {
+		node := adminAgent{AgentInfo: a}
+		if sess := s.agents[a.SiteID]; sess != nil {
+			sess.mu.Lock()
+			node.PublicIP, node.GoVersion = sess.publicIP, sess.goVersion
+			sess.mu.Unlock()
+		}
+		nodes = append(nodes, node)
+		vers = append(vers, release.Node{SiteID: a.SiteID, Version: a.Version})
+	}
 	affList := make([]map[string]any, 0, len(s.affinities))
 	for host, aff := range s.affinities {
 		if now.Before(aff.expiresAt) {
@@ -328,9 +398,9 @@ func (s *Server) buildAdminState(_ context.Context) (hubauth.AdminHubState, erro
 	if s.trackerMgr != nil {
 		tracker = s.trackerMgr.Status()
 	}
-	var events any = []any{}
+	events := []map[string]any{}
 	if s.store != nil {
-		events = s.store.ListEvents(100)
+		events = numberEvents(s.store.ListEvents(100))
 	}
 	connCount, _ := fleet["connected"].(int)
 	ipsCount, _ := fleet["distinctPublicIps"].(int)
@@ -338,7 +408,7 @@ func (s *Server) buildAdminState(_ context.Context) (hubauth.AdminHubState, erro
 		Connected:         connCount,
 		DistinctPublicIPs: ipsCount,
 		Agents:            vers,
-		AgentsRaw:         agentsList,
+		AgentsRaw:         nodes,
 		Affinities:        affList,
 		TrackerList:       tracker,
 		Events:            events,

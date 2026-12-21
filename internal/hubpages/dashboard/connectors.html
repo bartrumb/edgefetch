@@ -1,4 +1,4 @@
-export const CONNECTORS_PANE = `    <div class="pane" id="pane-connectors" role="tabpanel" aria-labelledby="tab-connectors" tabindex="-1" hidden>
+    <div class="pane" id="pane-connectors" role="tabpanel" aria-labelledby="tab-connectors" tabindex="-1" hidden>
     <section class="card" id="mcp-connectors">
       <h2>
         <span>MCP Registry &amp; Encrypted Connectors (<span id="mcp-conn-count">0</span> connected)</span>
@@ -7,7 +7,11 @@ export const CONNECTORS_PANE = `    <div class="pane" id="pane-connectors" role=
           <button type="button" class="primary" id="custom-mcp-btn" style="padding:4px 11px;font-size:0.78rem">+ Connect Custom HTTPS MCP</button>
         </span>
       </h2>
-      <p class="muted" style="margin:0 0 8px" id="mcp-gmaps-hint">Tip: search the registry for <strong>google maps</strong> to connect Google's hosted Maps MCP (preset slug <code>google-maps</code>). Paste your Google Maps Platform key into the <code>X-Goog-Api-Key</code> field; the <code>company</code> tool then adds place details. Share it below so members can use it without seeing the key.</p>
+      <p class="muted" style="margin:0 0 8px" id="mcp-gmaps-hint">Tip: search the registry for <strong>google maps</strong> to connect Google's hosted Maps MCP (preset slug <code>google-maps</code>). Paste your Google Maps Platform key into the <code>X-Goog-Api-Key</code> field; the <code>company</code> tool then adds place details.
+{{if sharing}}
+ Share it below so members can use it without seeing the key.
+{{end}}
+      </p>
       <p class="muted" style="margin:0 0 12px">Connect downstream Streamable HTTP / SSE MCP servers once in your per-user <code>AES-256-GCM</code> vault. EdgeFetch routes matching domains and <code>query_mcp</code> calls agent-to-agent with zero prompt schema bloat.</p>
 
       <div style="margin-bottom:14px">
@@ -22,10 +26,12 @@ export const CONNECTORS_PANE = `    <div class="pane" id="pane-connectors" role=
           <strong id="mcp-form-title" style="color:#f8fafc">Connect Remote MCP Server</strong>
           <button type="button" id="mcp-form-close-btn" style="padding:3px 9px;font-size:0.76rem">Close</button>
         </div>
+{{if connector_oauth}}
         <div id="mcp-oauth-banner" style="display:none;margin-bottom:12px;padding:10px 12px;background:#064e3b;border:1px solid #059669;border-radius:8px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <span style="font-size:0.83rem;color:#ecfdf5">OAuth 2.1 PKCE metadata detected on this remote MCP endpoint!</span>
           <button type="button" class="primary" id="mcp-oauth-start-btn">1-Click Connect with OAuth 2.1 (PKCE)</button>
         </div>
+{{end}}
         <form id="mcp-connect-form">
           <div class="form-grid">
             <div>
@@ -84,6 +90,7 @@ export const CONNECTORS_PANE = `    <div class="pane" id="pane-connectors" role=
       <div id="mcp-reg-grid" class="grid-3"><div class="muted">Click "Search Registry" to browse live remote MCP connectors from registry.modelcontextprotocol.io and glama.ai.</div></div>
     </section>
 
+{{if sharing}}
     <section class="card" id="sharing-card">
       <h2><span>MCP Server Sharing</span></h2>
       <p class="muted" style="margin:0 0 12px">Share your connected MCP servers with everyone or specific hub users. Credentials stay sealed in your vault: others see only the server's name, slug, and tools, and call it through the hub as <code>&lt;yourUserId&gt;/&lt;slug&gt;</code>.</p>
@@ -100,4 +107,5 @@ export const CONNECTORS_PANE = `    <div class="pane" id="pane-connectors" role=
       </div>
       <div id="sharing-status" class="muted" style="margin-top:8px"></div>
     </section>
-    </div>`;
+{{end}}
+    </div>

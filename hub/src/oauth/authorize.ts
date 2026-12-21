@@ -9,7 +9,8 @@ import {
   verifyLiveAdminSession,
 } from './admin-session';
 import { resolveCimdClient } from './client-metadata';
-import { CONSENT_CSRF_COOKIE, CONSENT_PAGE_HEADERS, renderAuthorizePage, sealConsent, unsealConsent } from './consent';
+import { CONSENT_CSRF_COOKIE, CONSENT_PAGE_HEADERS, sealConsent, unsealConsent } from './consent';
+import { consentPage } from '../pages';
 import {
   OAUTH_SECURITY_HEADERS,
   type OAuthAuditSpan,
@@ -174,17 +175,17 @@ async function showConsent(a: AuthorizeContext): Promise<Response> {
     'http.response.status_code': 200,
   });
   return new Response(
-    renderAuthorizePage({
+    consentPage({
       serviceName: deps.serviceName,
       clientName: client.clientName,
       redirectUri,
       scopes,
-      sealedState,
+      sealed: sealedState,
       csrf,
-      alreadySignedIn: canReuseSession,
+      signedIn: canReuseSession,
       ...(signedInLabel ? { signedInLabel } : {}),
       ...(githubLoginUrl ? { githubLoginUrl } : {}),
-      hasOwnerTokenAuth,
+      ownerToken: hasOwnerTokenAuth,
     }),
     { status: 200, headers },
   );
@@ -280,17 +281,17 @@ async function answerConsent(a: AuthorizeContext): Promise<Response> {
       span.setAttributes({ 'oauth.phase': 'error', 'oauth.outcome': 'unauthorized', 'http.response.status_code': 401 });
       span.setStatus(false, 'unauthorized');
       return new Response(
-        renderAuthorizePage({
+        consentPage({
           serviceName: deps.serviceName,
           clientName: sealed.clientName,
           redirectUri: sealed.redirectUri,
           scopes: sealed.scopes,
-          sealedState: form.sealed ?? '',
+          sealed: form.sealed ?? '',
           csrf: sealed.csrf,
-          alreadySignedIn: false,
+          signedIn: false,
           ...(deps.githubAuthEnabled ? { githubLoginUrl: '/admin/auth/github' } : {}),
-          hasOwnerTokenAuth,
-          errorMessage: hasOwnerTokenAuth
+          ownerToken: hasOwnerTokenAuth,
+          error: hasOwnerTokenAuth
             ? 'Invalid token. Paste your MCP_TOKEN or CALLER_TOKEN.'
             : 'Sign in with GitHub first to authorize MCP access.',
         }),

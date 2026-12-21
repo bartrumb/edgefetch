@@ -11,7 +11,6 @@ import { base64ToBytes, bytesToBase64Url } from './bytes';
 import * as oauth from 'oauth4webapi';
 import { sameBytes } from './auth';
 import { ensureD1ColumnsIfMissing } from './d1-schema';
-import { ICON_LINK_TAGS } from './favicon';
 import {
   GITHUB_LOGIN_RE,
   isGitHubAuthConfigured,
@@ -31,7 +30,6 @@ import {
   type GitHubAuthEnv,
 } from './github-auth';
 import {
-  escapeHtml,
   formatCookie,
   randomUrlToken,
   readCookie,
@@ -41,6 +39,7 @@ import {
   type UserAdmissionMethod,
   type UserRole,
 } from './oauth';
+import { signInErrorPage } from './pages';
 import { clientRateLimitKey } from './safe-input';
 
 const GITHUB_STATE_COOKIE_SECURE = '__Host-ef_gh_oauth';
@@ -123,36 +122,6 @@ async function unsealGitHubState(secret: string, raw: string, now: number): Prom
   } catch {
     return null;
   }
-}
-
-function renderGitHubAuthErrorHtml(serviceName: string, title: string, message: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  ${ICON_LINK_TAGS}
-  <title>${escapeHtml(title)} — ${escapeHtml(serviceName)}</title>
-  <style>
-    :root { color-scheme: dark light; }
-    body { font: 15px/1.55 system-ui, -apple-system, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b1120; color: #e2e8f0; padding: 16px; }
-    main { width: 100%; max-width: 440px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 28px; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
-    h1 { margin: 0 0 8px; font-size: 1.2rem; color: #f8fafc; }
-    p { margin: 0 0 18px; color: #cbd5e1; font-size: 0.92rem; }
-    .err { background: #450a0a; border: 1px solid #dc2626; color: #fecaca; padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; font-size: 0.88rem; }
-    a.btn { display: inline-block; text-decoration: none; padding: 9px 16px; border-radius: 8px; background: #2563eb; border: 1px solid #3b82f6; color: #fff; font-weight: 600; font-size: 0.9rem; }
-    a.btn:hover { background: #1d4ed8; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>${escapeHtml(title)}</h1>
-    <div class="err">${escapeHtml(message)}</div>
-    <p>Return to the Hub login screen to sign in with an authorized account.</p>
-    <a class="btn" href="/admin">Back to Sign In</a>
-  </main>
-</body>
-</html>`;
 }
 
 async function mirrorUserToMetaD1(metaDb: D1Database | undefined, user: HubUserRecord): Promise<void> {
@@ -390,7 +359,7 @@ export async function handleGitHubOAuthCallback(
     }
     const headers = new Headers({ ...GITHUB_HTML_HEADERS, ...err.headers });
     headers.append('set-cookie', clearState);
-    const page = renderGitHubAuthErrorHtml(serviceName, err.title, err.message);
+    const page = signInErrorPage({ serviceName, title: err.title, message: err.message });
     return { outcome: err.outcome, response: new Response(page, { status: err.status, headers }) };
   }
 }

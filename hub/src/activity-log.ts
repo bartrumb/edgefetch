@@ -307,12 +307,21 @@ const LOGGED_FIELDS = ['id', 'url', 'kind', 'status', 'outcome', 'problem', 'byt
 
 /** The entries for a node's reply to a fetch call, written in Go (internal/hubevent). */
 export function replyEvents(call: { source: string; target: string; via: string; httpStatus: number }, replyText: string): HubEventInput[] {
-  let results: Array<Record<string, unknown> | null> = [];
+  let results: unknown[] = [];
   try {
-    results = (JSON.parse(replyText) as { results?: typeof results }).results ?? [];
+    const parsed = JSON.parse(replyText) as { results?: unknown } | null;
+    if (Array.isArray(parsed?.results)) results = parsed.results;
   } catch {
     // An error page: the entry says only what the call came back with.
   }
-  const logged = results.map((result) => Object.fromEntries(LOGGED_FIELDS.map((field) => [field, result?.[field] ?? undefined])));
-  return callCoreWasm<{ events: HubEventInput[] }>('reply_events', { ...call, results: logged }).events;
+  const logged = results.map((result) => {
+    if (!result || typeof result !== 'object') return {};
+    const rec = result as Record<string, unknown>;
+    return Object.fromEntries(LOGGED_FIELDS.map((field) => [field, rec[field] ?? undefined]));
+  });
+  try {
+    return callCoreWasm<{ events: HubEventInput[] }>('reply_events', { ...call, results: logged }).events ?? [];
+  } catch {
+    return callCoreWasm<{ events: HubEventInput[] }>('reply_events', { ...call, results: [] }).events ?? [];
+  }
 }

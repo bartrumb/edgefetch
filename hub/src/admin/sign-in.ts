@@ -124,7 +124,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
         if (lock.allowed) lock = await deps.oauthStore.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
         if (lock.allowed) return refuse(401, 'unauthorized', 'Invalid caller token.');
         const headers = { 'retry-after': String(lock.retryAfterSec) };
-        return refuse(429, 'rate_limited', 'Too many failed attempts. Try again in 5 minutes.', headers);
+        return refuse(429, 'rate_limited', 'Too many failed attempts. Try again in 10 minutes.', headers);
       }
 
       await deps.oauthStore.clearAuthFailures(`admin:${clientIp}`);

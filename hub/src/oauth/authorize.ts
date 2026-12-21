@@ -196,7 +196,7 @@ async function checkOwnerToken(a: AuthorizeContext, form: Record<string, string>
   let lock = await deps.store.checkAuthLockout(bucket, now, maxFailedLogins);
   if (lock.allowed) lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
   if (!lock.allowed) {
-    const message = 'Too many failed authorization attempts. Please wait 5 minutes.';
+    const message = 'Too many failed authorization attempts. Please wait 10 minutes.';
     const response = refuse(a, { status: 429, outcome: 'rate_limited', message });
     response.headers.set('retry-after', String(lock.retryAfterSec));
     return response;

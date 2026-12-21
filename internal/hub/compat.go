@@ -50,7 +50,7 @@ func (h *RouteHandler) HandleCompat(w http.ResponseWriter, r *http.Request) bool
 		refusal = plan.WrongKey
 	}
 	if refusal != nil {
-		writeCompat(w, refusal.Status, refusal.Body, refusal.Private)
+		writeCompat(w, refusal.Status, refusal.Body, refusal.Private, refusal.Scope)
 		return true
 	}
 	if plan.Action == "agent" && (plan.Payload["stream"] == true || strings.Contains(strings.ToLower(request.Accept), "text/event-stream")) {
@@ -76,11 +76,11 @@ func (h *RouteHandler) HandleCompat(w http.ResponseWriter, r *http.Request) bool
 	if isPrivate {
 		reply["visibility"] = "private"
 	}
-	writeCompat(w, status, reply, isPrivate)
+	writeCompat(w, status, reply, isPrivate, "")
 	return true
 }
 
-func writeCompat(w http.ResponseWriter, status int, body map[string]any, isPrivate bool) {
+func writeCompat(w http.ResponseWriter, status int, body map[string]any, isPrivate bool, scope string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	if isPrivate {
@@ -90,7 +90,10 @@ func writeCompat(w http.ResponseWriter, status int, body map[string]any, isPriva
 	case http.StatusUnauthorized:
 		w.Header().Set("WWW-Authenticate", "Bearer")
 	case http.StatusForbidden:
-		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="crawl:fetch"`)
+		if scope == "" {
+			scope = "crawl:fetch"
+		}
+		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="`+scope+`"`)
 	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)

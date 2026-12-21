@@ -15,7 +15,7 @@ import { type AskNode, createAskNode, type NodeRelayStub } from './node-processi
 import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
 import { validatePublicHttpsTargetUrl } from './public-url';
-import { extractRobotsBypassHostsFromTrace, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
+import { bypassedHosts, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
 import { COLLECTION_ID_RE, ensureD1ColumnIfMissing, INTERNAL_COLLECTION_ID_RE, resolveUserCollectionId } from './search-index';
 import {
   type ArtifactVisibility,
@@ -462,7 +462,7 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
       progress.discovered, progress.fetched, progress.failed, now, now, crawlId,
     )
     .run();
-  const bypassed = extractRobotsBypassHostsFromTrace(progress.trace);
+  const bypassed = bypassedHosts(progress.trace);
   if (bypassed.length > 0) {
     setActiveSpanAttribute('edgefetch.robots.bypassed', true);
     setActiveSpanAttribute('edgefetch.robots.bypass_host', bypassed.join(','));

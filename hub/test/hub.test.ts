@@ -18,7 +18,6 @@ import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
 import {
   ACTIVITY_SQLITE_SCHEMA,
-  buildCrawlActivityEvents,
   createSqliteActivityStore,
   redactUrlForLog,
   sanitizeDetails,
@@ -780,18 +779,6 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
     'H-S5: shared AGENT_TOKEN must not claim a siteId configured in AGENT_TOKENS',
   );
 
-  // Query strings stripped from crawl activity events & MCP tool call logs.
-  const crawlEvs = buildCrawlActivityEvents({
-    source: 'rest',
-    target: 'auto',
-    via: 'agent:s1',
-    httpStatus: 200,
-    replyText: JSON.stringify({
-      results: [{ id: '1', url: 'https://store.example.com/products?api_key=TOP_SECRET_123#frag', status: 200, outcome: 'ok' }],
-    }),
-  });
-  assert.equal(crawlEvs[0]?.summary.includes('TOP_SECRET_123'), false, 'H-S5: activity summary must strip URL query string');
-  assert.equal(String(crawlEvs[0]?.details?.url ?? '').includes('TOP_SECRET_123'), false, 'H-S5: activity details.url must strip query string');
 });
 
 test('resets of the hub object, waiting per host, reconnects and MCP content kinds', async () => {
@@ -3589,23 +3576,6 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     assert.ok((await sqlAct.listPortalEvents?.(5, 5))!.length >= 3);
     assert.equal((await sqlAct.listMcpClients())[0]?.calls, 2);
     await sqlAct.clearEvents();
-    const crawlEvs = buildCrawlActivityEvents({
-      source: 'mcp',
-      principal: 'p',
-      target: 'auto',
-      siteHint: 'site1',
-      via: 'agent',
-      status: 502,
-      now: 5_000,
-      payloadText: JSON.stringify({
-        results: [
-          { url: 'https://a.example.com/ok', outcome: 'ok', status: 200, via: 'agent' },
-          { url: 'https://b.example.com/err', outcome: 'challenge', status: 403, problem: 'waf' },
-        ],
-      }),
-    });
-    assert.ok(crawlEvs.length >= 1);
-
     // 2. storage.ts & ingest.ts (including DigestStream fallback path!)
     const rawContent = `<html><head><title>Artifact Doc</title></head><body><main><h1>Artifact Title</h1><p>${'knowledge '.repeat(80)}</p></main></body></html>`;
     const rawBytes = new TextEncoder().encode(rawContent);
@@ -4418,42 +4388,6 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     const listedSql = await sqlAct.listEvents(10);
     assert.ok(listedSql.some((e) => e.event === 'badjson' && Object.keys(e.details).length === 0));
     await sqlAct.recordMcpTurn?.({ principal: 'cli-no-ev', authType: 'bearer_token', userAgent: '', method: 'tools/list' });
-
-    const nonJsonEvs = buildCrawlActivityEvents({
-      source: 'fetch',
-      target: 'auto',
-      via: 'cf',
-      httpStatus: 200,
-      replyText: 'not-json',
-    });
-    assert.equal(nonJsonEvs[0]?.level, 'info');
-    const nonJsonErrEvs = buildCrawlActivityEvents({
-      source: 'fetch',
-      target: 'auto',
-      via: 'cf',
-      httpStatus: 500,
-      replyText: '{}',
-    });
-    assert.equal(nonJsonErrEvs[0]?.level, 'error');
-    const richEvs = buildCrawlActivityEvents({
-      source: 'mcp',
-      target: 'auto',
-      via: 'agent:s1',
-      httpStatus: 200,
-      replyText: JSON.stringify({
-        results: [
-          { url: 'https://a.example.com/429', status: 429, outcome: 'rate_limit', timing: { dnsMs: 1, connectMs: 2, tlsMs: 3, ttfbMs: 4, reused: true, proto: 'h2', remoteAddr: '1.1.1.1' }, bytes: 10, durationMs: 20 },
-          { url: 'https://a.example.com/402', status: 402, outcome: 'payment_required', problem: '402 pay' },
-          { url: 'https://a.example.com/stop', status: 403, outcome: 'stop' },
-          { url: 'https://a.example.com/cs', status: 403, outcome: 'content_signal_disallowed' },
-          { url: 'https://a.example.com/err', status: 502, outcome: 'error' },
-          { url: 'https://a.example.com/empty' },
-        ],
-      }),
-    });
-    assert.equal(richEvs[0]?.level, 'warn');
-    assert.equal(richEvs[4]?.level, 'error');
-    assert.equal(richEvs[5]?.level, 'error');
 
     // ── 3. src/admin.ts remaining error/branch coverage ──
     const memOauth = createMemoryOAuthStore();
@@ -8198,26 +8132,6 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
       authorizeAgent(new Request('https://hub.example.com/agent/ws', { headers: { authorization: 'Bearer x', 'x-agent-site': 's1' } }), {}).ok,
       false,
     );
-
-    // 6) src/activity-log.ts: buildCrawlActivityEvents level branches
-    const actEvents = buildCrawlActivityEvents({
-      source: 'test',
-      target: 'cf',
-      via: 'cf',
-      httpStatus: 200,
-      replyText: JSON.stringify({
-        results: [
-          { url: 'https://a.example.com/1', status: 402, outcome: 'payment_required', timing: { reused: true } },
-          { url: 'https://a.example.com/2', status: 403, outcome: 'challenge' },
-          { url: 'https://a.example.com/3', status: 200, outcome: 'content_signal_disallowed' },
-          { url: 'https://a.example.com/4', status: 500, outcome: 'error' },
-          { url: 'https://a.example.com/5', status: 0, outcome: 'stop' },
-        ],
-      }),
-    });
-    assert.equal(actEvents.length, 5);
-    assert.equal(actEvents[0]?.level, 'warn');
-    assert.equal(actEvents[3]?.level, 'error');
 
     // 8) src/admin.ts & src/compat.ts remaining branches
     const adminResUnconf = await handleAdminRoute(

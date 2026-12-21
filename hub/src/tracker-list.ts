@@ -7,7 +7,7 @@
  */
 
 import { bytesToBase64, gunzip, gzip, readCapped, sha256Hex } from './bytes';
-import { MAX_WASM_INPUT_BYTES, callCoreWasmRaw } from './wasm-bridge';
+import { MAX_WASM_INPUT_BYTES, callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.txt';
 export const EASYPRIVACY_LICENCE_URL = 'https://easylist.to/pages/licence.html';
@@ -15,14 +15,10 @@ const TRACKER_LIST_USER_AGENT = 'EdgeFetch';
 
 /** The least time between two downloads, also after a failed one. */
 const MIN_TRACKER_POLL_INTERVAL_MS = 6 * 60 * 60_000;
-const MIN_TRACKER_HOST_COUNT = 5_000;
-const MAX_TRACKER_HOST_COUNT = 200_000;
 
 const R2_TRACKER_META_KEY = 'system/tracker-list/meta.json';
 const R2_TRACKER_ATTEMPT_KEY = 'system/tracker-list/attempt.json';
 const R2_TRACKER_HOSTS_GZ_KEY = 'system/tracker-list/hosts.txt.gz';
-const MAX_SINGLE_WS_GZIP_B64_CHARS = 700_000; // Comfortably below 1 MiB WebSocket frame cap
-const WS_CHUNK_B64_CHARS = 450_000;
 
 export interface TrackerListMetadata {
   version: string;
@@ -71,61 +67,14 @@ export function isTrackerListDisabled(
   env?: { EDGEFETCH_TRACKER_LIST?: string },
   hubSettingValue?: string | null,
 ): boolean {
-  for (const raw of [env?.EDGEFETCH_TRACKER_LIST, hubSettingValue]) {
-    const clean = (raw ?? '').trim().toLowerCase();
-    if (clean === 'off' || clean === 'false' || clean === '0' || clean === 'disabled' || clean === 'no') {
-      return true;
-    }
-  }
-  return false;
+  const settings = [env?.EDGEFETCH_TRACKER_LIST, hubSettingValue].filter(Boolean);
+  return settings.length > 0 && callCoreWasm<{ disabled: boolean }>('tracker_list_disabled', { settings }).disabled;
 }
 
-function countNonEmptyNewlineLines(bytes: Uint8Array): number {
-  let count = 0;
-  let lineLen = 0;
-  for (let i = 0; i < bytes.byteLength; i++) {
-    const b = bytes[i]!;
-    if (b === 0x0a) {
-      if (lineLen > 0) count++;
-      lineLen = 0;
-    } else if (b !== 0x0d) {
-      lineLen++;
-    }
-  }
-  if (lineLen > 0) count++;
-  return count;
-}
-
-export function buildTrackerListWsFrames(stored: StoredTrackerList): string[] {
-  if (stored.hostsGzipB64.length <= MAX_SINGLE_WS_GZIP_B64_CHARS) {
-    return [
-      JSON.stringify({
-        type: 'tracker_list',
-        version: stored.meta.version,
-        sha256: stored.meta.sha256,
-        hostCount: stored.meta.hostCount,
-        fetchedAt: stored.meta.fetchedAt,
-        hostsGzipB64: stored.hostsGzipB64,
-      }),
-    ];
-  }
-  const totalChunks = Math.ceil(stored.hostsGzipB64.length / WS_CHUNK_B64_CHARS);
-  const frames: string[] = [];
-  for (let idx = 0; idx < totalChunks; idx++) {
-    frames.push(
-      JSON.stringify({
-        type: 'tracker_list_chunk',
-        version: stored.meta.version,
-        sha256: stored.meta.sha256,
-        hostCount: stored.meta.hostCount,
-        fetchedAt: stored.meta.fetchedAt,
-        chunkIndex: idx,
-        totalChunks,
-        data: stored.hostsGzipB64.slice(idx * WS_CHUNK_B64_CHARS, (idx + 1) * WS_CHUNK_B64_CHARS),
-      }),
-    );
-  }
-  return frames;
+/** The messages that bring the list to a node. */
+export function buildTrackerListWsFrames({ meta, hostsGzipB64 }: StoredTrackerList): string[] {
+  const { version, sha256, hostCount, fetchedAt } = meta;
+  return callCoreWasm<{ frames: string[] | null }>('tracker_list_frames', { version, sha256, hostCount, fetchedAt, hostsGzipB64 }).frames ?? [];
 }
 
 export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): Promise<StoredTrackerList | null> {
@@ -155,13 +104,19 @@ export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): 
     if (actualSha !== meta.sha256.toLowerCase()) {
       return null;
     }
-    const lineCount = countNonEmptyNewlineLines(rawUtf8);
-    if (lineCount < MIN_TRACKER_HOST_COUNT || lineCount > MAX_TRACKER_HOST_COUNT) return null;
+    const checked = callCoreWasmRaw<{ ok: true; hostCount: number } | { ok: false; reason: string }>(
+      'validate_stored_tracker_list',
+      {},
+      rawUtf8,
+    );
+    if (!checked.ok) {
+      return null;
+    }
     const loaded: StoredTrackerList = {
       meta: {
         ...meta,
+        hostCount: checked.hostCount,
         sha256: actualSha,
-        hostCount: lineCount,
         sourceUrl: EASYPRIVACY_SOURCE_URL,
         licenseUrl: EASYPRIVACY_LICENCE_URL,
       },
@@ -231,7 +186,6 @@ export interface RefreshTrackerListOutcome {
 }
 
 const DEFAULT_TRACKER_FETCH_TIMEOUT_MS = 20_000;
-const MAX_TRACKER_REDIRECT_HOPS = 2;
 
 /** What the download gave: the list, the news that it has not changed, or why there is none. */
 type TrackerDownload =
@@ -239,23 +193,23 @@ type TrackerDownload =
   | { notModified: true }
   | { reason: string };
 
-/** Fetches the list, following redirects only within easylist.to. */
+/** Fetches the list. Go decides which redirects to follow and whether the answer can be the list. */
 async function fetchFromEasyList(fetchFn: typeof fetch, headers: Headers, signal: AbortSignal): Promise<Response | string> {
-  let url = EASYPRIVACY_SOURCE_URL;
-  for (let hop = 0; ; hop++) {
-    const res = await fetchFn(url, { method: 'GET', headers, redirect: 'manual', signal });
-    if (![301, 302, 303, 307, 308].includes(res.status)) return res;
-
-    const location = res.headers.get('location')?.trim() ?? '';
+  let asked = EASYPRIVACY_SOURCE_URL;
+  for (let redirects = 0; ; redirects++) {
+    const res = await fetchFn(asked, { method: 'GET', headers, redirect: 'manual', signal });
+    if (res.status === 304) return res;
+    const { next, problem } = callCoreWasm<{ next?: string; problem?: string }>('tracker_list_next', {
+      asked,
+      redirects,
+      status: res.status,
+      location: res.headers.get('location') ?? '',
+      contentType: res.headers.get('content-type') ?? '',
+    });
+    if (!next && !problem) return res;
     await res.body?.cancel().catch(() => undefined);
-    if (!location) return `redirect HTTP ${res.status} missing location`;
-    if (hop >= MAX_TRACKER_REDIRECT_HOPS) return 'too many redirects';
-    if (!URL.canParse(location, url)) return 'invalid redirect location URL';
-    const next = new URL(location, url);
-    if (next.protocol !== 'https:' || next.hostname !== 'easylist.to') {
-      return `disallowed redirect host or scheme (${next.protocol}//${next.hostname})`;
-    }
-    url = next.toString();
+    if (problem) return problem;
+    asked = next!;
   }
 }
 
@@ -274,16 +228,6 @@ async function downloadTrackerList(params: RefreshTrackerListParams, existing: S
     if (typeof res === 'string') return { reason: res };
     if (res.status === 304) return existing ? { notModified: true } : { reason: 'unexpected_304_without_cached_list' };
 
-    const contentType = (res.headers.get('content-type') ?? '').trim().toLowerCase();
-    if (res.status !== 200 || !contentType.startsWith('text/plain')) {
-      await res.body?.cancel().catch(() => undefined);
-      return {
-        reason:
-          res.status !== 200
-            ? `unexpected HTTP status ${res.status}`
-            : `invalid content-type "${contentType}" (expected text/plain)`,
-      };
-    }
     const body = await readCappedBodyBytes(res, MAX_WASM_INPUT_BYTES);
     if (!body.ok) return { reason: body.reason };
     return {

@@ -100,6 +100,7 @@ import {
   loadStoredTrackerList,
   refreshHubTrackerList,
 } from './tracker-list';
+import { callCoreWasm } from './wasm-bridge';
 
 const DAILY_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
 
@@ -280,13 +281,7 @@ export class AgentHubDO extends DurableObject<Env> {
     const att = this.engine.registerAgent(socket, siteId, hello);
     server.send(JSON.stringify({ type: 'hello', siteId: att.siteId }));
     this.engine.sendCurrentTrackerListToSocket(socket);
-    await this.activity.recordEvent({
-      level: 'info',
-      category: 'agent',
-      event: 'agent_ws_connected',
-      summary: `Remote node "${att.siteId}" (${att.version ? `v${att.version}, ` : ''}${att.arch}) connected over WebSocket`,
-      details: sanitizeDetails({ siteId: att.siteId, arch: att.arch, version: att.version ?? null }),
-    });
+    await this.activity.recordEvent(callCoreWasm<HubEventInput>('node_event', { siteId: att.siteId, arch: att.arch, version: att.version }));
   }
 
   async listAgents(): Promise<{
@@ -678,13 +673,7 @@ export class AgentHubDO extends DurableObject<Env> {
     const att = ws.deserializeAttachment() as AgentAttachment | null;
     this.engine.handleDisconnect(ws as unknown as HubSocketLike, reason || `closed_${code}`);
     if (att?.siteId && !att.replaced) {
-      await this.activity.recordEvent({
-        level: 'warn',
-        category: 'agent',
-        event: 'agent_ws_closed',
-        summary: `Remote node "${att.siteId}" WebSocket closed (code ${code})`,
-        details: { siteId: att.siteId, code, reason },
-      });
+      await this.activity.recordEvent(callCoreWasm<HubEventInput>('node_event', { siteId: att.siteId, left: true, code, reason }));
     }
   }
 

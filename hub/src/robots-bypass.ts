@@ -5,8 +5,7 @@
  * All validation, IDNA/punycode canonicalization, PSL / shared-hosting suffix rejection, startup+admin merging, and
  * host/call policy matching live in Go (`internal/mcpfed/robots_bypass.go`) behind the `robots_bypass_*` WASM ops.
  */
-import type { EventDetailMap, HubEventInput } from './activity-log';
-import { sanitizeDetails } from './activity-log';
+import type { HubEventInput } from './activity-log';
 import { callCoreWasm } from './wasm-bridge';
 
 export const ROBOTS_BYPASS_SETTING_KEY = 'robots_bypass_hosts';
@@ -22,23 +21,23 @@ export interface RobotsBypassView {
   updatedBy?: string;
 }
 
-/** Extracts unique canonical hostnames recorded in `trace` entries with `step === 'robots_bypass'`. */
-export function extractRobotsBypassHostsFromTrace(trace: unknown): string[] {
-  if (!Array.isArray(trace)) return [];
-  const hosts: string[] = [];
-  const seen = new Set<string>();
-  for (const entry of trace) {
-    if (!entry || typeof entry !== 'object') continue;
-    const rec = entry as { step?: unknown; host?: unknown };
-    if (rec.step === 'robots_bypass' && typeof rec.host === 'string' && rec.host.trim()) {
-      const h = rec.host.trim().toLowerCase();
-      if (!seen.has(h)) {
-        seen.add(h);
-        hosts.push(h);
-      }
+/** The sites whose robots.txt was ignored with the owner's permission, as a trace tells. */
+export function bypassedHosts(trace: unknown): string[] {
+  if (!Array.isArray(trace) || trace.length === 0) return [];
+  const projected: Array<{ step: string; host: string }> = [];
+  for (const item of trace) {
+    if (!item || typeof item !== 'object') continue;
+    const { step, host } = item as { step?: unknown; host?: unknown };
+    if (typeof step === 'string' && typeof host === 'string') {
+      projected.push({ step, host });
     }
   }
-  return hosts;
+  if (projected.length === 0) return [];
+  try {
+    return callCoreWasm<{ hosts?: string[] }>('robots_bypassed_hosts', { trace: projected }).hosts ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export type RobotsBypassFailure = {
@@ -228,35 +227,9 @@ export async function setRobotsBypassSettings(params: {
   return { ok: true, view };
 }
 
-export function buildRobotsBypassAuditEvent(
-  params:
-    | { action: 'updated'; actorUserId: string; adminHosts: string[]; effectiveCount: number }
-    | { action: 'rejected'; actorUserId: string; error: string },
-): HubEventInput {
-  if (params.action === 'rejected') {
-    const details: EventDetailMap = sanitizeDetails({ actor: params.actorUserId, error: params.error });
-    return {
-      level: 'warn',
-      category: 'admin',
-      event: 'robots_bypass_rejected',
-      summary: `Rejected invalid robots_bypass_hosts update (${params.error})`,
-      details,
-    };
-  }
-  const details: EventDetailMap = sanitizeDetails({
-    actor: params.actorUserId,
-    adminCount: params.adminHosts.length,
-    effectiveCount: params.effectiveCount,
-    hosts: params.adminHosts.join(','),
-  });
-  return {
-    level: 'warn',
-    category: 'admin',
-    event: 'robots_bypass_updated',
-    summary: `Updated dynamic robots_bypass_hosts (${params.adminHosts.length} admin hosts, ${params.effectiveCount} effective)`,
-    details,
-  };
-}
+/** The log entry for a new list, or for one that was refused because of `problem`. */
+export const robotsBypassEvent = (change: { actor: string; problem: string } | { actor: string; adminHosts: string[]; effective: number }) =>
+  callCoreWasm<HubEventInput>('robots_bypass_event', change);
 
 export function parseHostAllowlist(raw?: string): string[] {
   if (!raw?.trim()) return [];

@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -23,8 +22,6 @@ const (
 	DefaultTrackerInitialDelay = 3 * time.Minute
 	DefaultTrackerPollInterval = 6 * time.Hour
 	DefaultTrackerRefreshAge   = 24 * time.Hour
-	MaxSingleTrackerFrameBytes = 768 * 1024
-	TrackerChunkB64Chars       = 450000
 
 	trackerBlobNamespace = "system_tracker"
 	trackerMetaSetting   = "tracker_list_meta"
@@ -78,51 +75,20 @@ type TrackerManager struct {
 	stopCh    chan struct{}
 }
 
-func isTrackerDisabledFlag(raw string) bool {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "off", "false", "0", "disabled", "no":
-		return true
-	}
-	return false
-}
-
-// BuildTrackerListFrames builds WebSocket JSON frames (`tracker_list` when <= 768 KiB, else `tracker_list_chunk` frames).
-func BuildTrackerListFrames(version string, hosts []string) [][]byte {
-	if strings.TrimSpace(version) == "" || len(hosts) == 0 {
+// BuildTrackerListFrames returns the messages that bring a list to a node.
+func BuildTrackerListFrames(version string, hosts []string) []string {
+	if len(hosts) == 0 {
 		return nil
 	}
-	fetchedAtMs := time.Now().UnixMilli()
-	rawBytes := []byte(strings.Join(hosts, "\n"))
-	sha := sha256Hex(rawBytes)
-	gzBytes, err := gzipCompressBytes(rawBytes)
+	raw := []byte(strings.Join(hosts, "\n"))
+	packed, err := gzipCompressBytes(raw)
 	if err != nil {
 		return nil
 	}
-	b64 := base64.StdEncoding.EncodeToString(gzBytes)
-
-	singleFrame, err := json.Marshal(map[string]any{
-		"type": "tracker_list", "version": version, "sha256": sha,
-		"hostCount": len(hosts), "fetchedAt": fetchedAtMs, "hostsGzipB64": b64,
-	})
-	if err == nil && len(singleFrame) <= MaxSingleTrackerFrameBytes {
-		return [][]byte{singleFrame}
-	}
-
-	totalChunks := (len(b64) + TrackerChunkB64Chars - 1) / TrackerChunkB64Chars
-	frames := make([][]byte, 0, totalChunks)
-	for idx := 0; idx < totalChunks; idx++ {
-		start, end := idx*TrackerChunkB64Chars, min(len(b64), (idx+1)*TrackerChunkB64Chars)
-		frameBytes, err := json.Marshal(map[string]any{
-			"type": "tracker_list_chunk", "version": version, "sha256": sha,
-			"hostCount": len(hosts), "fetchedAt": fetchedAtMs,
-			"chunkIndex": idx, "totalChunks": totalChunks, "data": b64[start:end],
-		})
-		if err != nil {
-			return nil
-		}
-		frames = append(frames, frameBytes)
-	}
-	return frames
+	return trackerlist.Packed{
+		Version: strings.TrimSpace(version), SHA256: sha256Hex(raw), HostCount: len(hosts), FetchedAt: time.Now().UnixMilli(),
+		Hosts: base64.StdEncoding.EncodeToString(packed),
+	}.Frames()
 }
 
 // NewTrackerManager creates a TrackerManager, loading any persisted list from Store with ZERO network I/O.
@@ -171,15 +137,11 @@ func NewTrackerManager(cfg TrackerConfig) (*TrackerManager, error) {
 
 // IsEnabled reports whether runtime EasyPrivacy tracker blocking is enabled via env and Hub settings.
 func (tm *TrackerManager) IsEnabled() bool {
-	if isTrackerDisabledFlag(tm.getenv("EDGEFETCH_TRACKER_LIST")) {
-		return false
-	}
+	setting := ""
 	if tm.store != nil {
-		if v, ok := tm.store.GetSetting("tracker_list"); ok && isTrackerDisabledFlag(v) {
-			return false
-		}
+		setting, _ = tm.store.GetSetting("tracker_list")
 	}
-	return true
+	return !trackerlist.Disabled(tm.getenv("EDGEFETCH_TRACKER_LIST"), setting)
 }
 
 func (tm *TrackerManager) loadPersistedFromStore() {
@@ -195,14 +157,8 @@ func (tm *TrackerManager) loadPersistedFromStore() {
 	if !found || err != nil || sha256Hex(decoded) != meta.SHA256 {
 		return
 	}
-	lines := strings.Split(strings.TrimSpace(string(decoded)), "\n")
-	hosts := make([]string, 0, len(lines))
-	for _, l := range lines {
-		if h := strings.TrimSpace(l); h != "" {
-			hosts = append(hosts, h)
-		}
-	}
-	if len(hosts) < trackerlist.MinHosts || len(hosts) > trackerlist.MaxHosts {
+	hosts, err := trackerlist.ReadStored(string(decoded))
+	if err != nil {
 		return
 	}
 	meta.HostCount = len(hosts)
@@ -267,36 +223,16 @@ func (tm *TrackerManager) RefreshNow(ctx context.Context) (updated bool, err err
 
 	reqCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, tm.sourceURL, nil)
-	if err != nil {
-		return false, err
-	}
-	req.Header.Set("User-Agent", TrackerListUserAgent)
-	req.Header.Set("Accept", "text/plain")
-	if prevMeta.ETag != "" {
-		req.Header.Set("If-None-Match", prevMeta.ETag)
-	}
-	if prevMeta.LastModified != "" {
-		req.Header.Set("If-Modified-Since", prevMeta.LastModified)
-	}
-
-	resp, err := tm.client.Do(req)
+	resp, err := tm.download(reqCtx, prevMeta)
 	if err != nil {
 		return false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-
 	if resp.StatusCode == http.StatusNotModified {
 		if prevCount == 0 {
 			return false, errors.New("unexpected 304 Not Modified without cached list")
 		}
 		return false, nil
-	}
-	if resp.StatusCode != http.StatusOK {
-		return false, fmt.Errorf("unexpected HTTP status %d", resp.StatusCode)
-	}
-	if ct := strings.ToLower(strings.TrimSpace(resp.Header.Get("Content-Type"))); ct != "" && !strings.HasPrefix(ct, "text/plain") {
-		return false, fmt.Errorf("invalid content-type %q (expected text/plain)", ct)
 	}
 
 	rawBytes, err := io.ReadAll(io.LimitReader(resp.Body, trackerlist.MaxBytes+1))
@@ -341,6 +277,42 @@ func (tm *TrackerManager) RefreshNow(ctx context.Context) (updated bool, err err
 		cb(list.Version, slices.Clone(list.Hosts))
 	}
 	return changed, nil
+}
+
+// download asks for the list, unless it is still the one that prev describes: then the answer is a 304.
+func (tm *TrackerManager) download(ctx context.Context, prev persistedTrackerMeta) (*http.Response, error) {
+	client := *tm.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	for address, redirects := tm.sourceURL, 0; ; redirects++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", TrackerListUserAgent)
+		req.Header.Set("Accept", "text/plain")
+		if prev.ETag != "" {
+			req.Header.Set("If-None-Match", prev.ETag)
+		}
+		if prev.LastModified != "" {
+			req.Header.Set("If-Modified-Since", prev.LastModified)
+		}
+		resp, err := client.Do(req)
+		if err != nil || resp.StatusCode == http.StatusNotModified {
+			return resp, err
+		}
+		next, err := trackerlist.Answer{
+			Asked: address, Redirects: redirects, Status: resp.StatusCode,
+			Location: resp.Header.Get("Location"), ContentType: resp.Header.Get("Content-Type"),
+		}.Next()
+		if err == nil && next == "" {
+			return resp, nil
+		}
+		_ = resp.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		address = next
+	}
 }
 
 // StartBackground schedules the initial delayed refresh (`InitialDelay`) followed by `PollInterval` checks.

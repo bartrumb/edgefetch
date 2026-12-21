@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 )
 
 type blobMeta struct {
@@ -594,33 +595,73 @@ func (s *Store) SetSetting(key, val string) {
 	}
 }
 
-// AppendEvent appends an operational event to the bounded ring (`MaxRetainedEvents`).
-func (s *Store) AppendEvent(ev map[string]any) {
-	cloned := nonNilMap(cloneMap(ev))
-	if _, hasTS := cloned["ts"]; !hasTS {
-		cloned["ts"] = time.Now().UnixMilli()
-	}
+// AppendEvents adds entries to the activity log, which keeps the newest of each level. Entries about fetches reach the
+// disk with the next other change: the whole state is one file, and there is one such entry for every page.
+func (s *Store) AppendEvents(events ...hubevent.Event) {
+	now := time.Now().UnixMilli()
 	s.mu.Lock()
-	if len(s.state.Events) >= MaxRetainedEvents {
-		s.state.Events = append([]map[string]any(nil), s.state.Events[len(s.state.Events)-MaxRetainedEvents+1:]...)
+	defer s.mu.Unlock()
+	save := false
+	for _, ev := range events {
+		save = save || ev.Category != "crawl" || ev.Level != hubevent.Info
+		s.state.Events = append(s.state.Events, map[string]any{
+			"ts": now, "level": ev.Level, "category": ev.Category, "event": ev.Name, "summary": ev.Summary, "details": ev.Details,
+		})
 	}
-	s.state.Events = append(s.state.Events, cloned)
-	_ = s.saveStateLocked()
-	s.mu.Unlock()
+	s.state.Events = newestEvents(s.state.Events)
+	if save {
+		_ = s.saveStateLocked()
+	}
 }
 
-// ListEvents returns up to limit most recent events (newest first).
-func (s *Store) ListEvents(limit int) []map[string]any {
-	if limit <= 0 {
-		limit = 100
+func newestEvents(events []map[string]any) []map[string]any {
+	info, warnings := 0, 0
+	first := len(events)
+	kept := make([]map[string]any, len(events))
+	for _, ev := range slices.Backward(events) {
+		count, limit := &warnings, hubevent.MaxWarnings
+		if ev["level"] == hubevent.Info {
+			count, limit = &info, hubevent.MaxInfo
+		}
+		if *count < limit {
+			*count++
+			first--
+			kept[first] = ev
+		}
+	}
+	return kept[first:]
+}
+
+// ListPortalEvents returns up to maxWarn warn/error events and maxInfo info events (newest first), matching the
+// Cloudflare hub's admin portal query so high-volume fetches cannot hide older warnings.
+func (s *Store) ListPortalEvents(maxWarn, maxInfo int) []map[string]any {
+	if maxWarn <= 0 {
+		maxWarn = 75
+	}
+	if maxInfo <= 0 {
+		maxInfo = 75
 	}
 	s.mu.RLock()
-	n := len(s.state.Events)
-	out := make([]map[string]any, min(limit, n))
-	for i := range out {
-		out[i] = cloneMap(s.state.Events[n-1-i])
+	defer s.mu.RUnlock()
+	out := make([]map[string]any, 0, min(maxWarn+maxInfo, len(s.state.Events)))
+	warnings, info := 0, 0
+	for _, ev := range slices.Backward(s.state.Events) {
+		if ev["level"] == hubevent.Info {
+			if info >= maxInfo {
+				continue
+			}
+			info++
+		} else {
+			if warnings >= maxWarn {
+				continue
+			}
+			warnings++
+		}
+		out = append(out, cloneMap(ev))
+		if warnings >= maxWarn && info >= maxInfo {
+			break
+		}
 	}
-	s.mu.RUnlock()
 	return out
 }
 

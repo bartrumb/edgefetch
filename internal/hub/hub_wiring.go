@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,6 +18,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/release"
 	"github.com/coder/websocket"
@@ -284,7 +284,7 @@ func (s *Server) sendTrackerListToSession(ctx context.Context, sess *agentSessio
 	wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	for _, fr := range frames {
-		if sess.conn.Write(wctx, websocket.MessageText, fr) != nil {
+		if sess.conn.Write(wctx, websocket.MessageText, []byte(fr)) != nil {
 			return
 		}
 	}
@@ -306,7 +306,7 @@ func (s *Server) broadcastTrackerList(ver string, hosts []string) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			for _, fr := range frames {
-				if target.conn.Write(ctx, websocket.MessageText, fr) != nil {
+				if target.conn.Write(ctx, websocket.MessageText, []byte(fr)) != nil {
 					return
 				}
 			}
@@ -400,7 +400,7 @@ func (s *Server) buildAdminState(_ context.Context) (hubauth.AdminHubState, erro
 	}
 	events := []map[string]any{}
 	if s.store != nil {
-		events = numberEvents(s.store.ListEvents(100))
+		events = numberEvents(s.store.ListPortalEvents(75, 75))
 	}
 	connCount, _ := fleet["connected"].(int)
 	ipsCount, _ := fleet["distinctPublicIps"].(int)
@@ -442,15 +442,7 @@ func (s *Server) updateAdminRobotsBypassHosts(rawHosts []string, actor string) (
 	actorID := firstNonEmpty(actor, "owner")
 	cleanHosts, rErr := mcpfed.ValidateAdminRobotsBypassHosts(rawHosts, false)
 	if rErr != nil {
-		if s.store != nil {
-			s.store.AppendEvent(map[string]any{
-				"level":    "warn",
-				"category": "admin",
-				"event":    "robots_bypass_rejected",
-				"summary":  "Rejected invalid robots_bypass_hosts update (" + rErr.Error + ")",
-				"details":  map[string]any{"actor": actorID, "error": rErr.Error},
-			})
-		}
+		s.recordEvents(hubevent.RobotsBypassRejected(actorID, rErr.Error))
 		return mcpfed.RobotsBypassView{}, rErr, nil
 	}
 	rec := mcpfed.StoredRobotsBypassRecord{
@@ -475,21 +467,7 @@ func (s *Server) updateAdminRobotsBypassHosts(rawHosts []string, actor string) (
 	if s.cfg.FallbackCrawler != nil {
 		s.cfg.FallbackCrawler.SetRobotsBypassHosts(view.EffectiveHosts)
 	}
-	if s.store != nil {
-		summary := fmt.Sprintf("Updated dynamic robots_bypass_hosts (%d admin hosts, %d effective)", len(view.AdminHosts), len(view.EffectiveHosts))
-		s.store.AppendEvent(map[string]any{
-			"level":    "warn",
-			"category": "admin",
-			"event":    "robots_bypass_updated",
-			"summary":  summary,
-			"details": map[string]any{
-				"actor":          actorID,
-				"adminCount":     len(view.AdminHosts),
-				"effectiveCount": len(view.EffectiveHosts),
-				"hosts":          strings.Join(view.AdminHosts, ","),
-			},
-		})
-	}
+	s.recordEvents(hubevent.RobotsBypassUpdated(actorID, view.AdminHosts, len(view.EffectiveHosts)))
 	s.log.Info("admin_robots_bypass_updated", "actor", actorID, "admin_hosts", len(view.AdminHosts), "effective_hosts", len(view.EffectiveHosts))
 	return view, nil, nil
 }
@@ -515,45 +493,6 @@ func (s *Server) authorizedJobBypassHosts(ctx context.Context, reqs []crawl.Requ
 		}
 	}
 	return out
-}
-
-func (s *Server) ensureBypassTraceOnReply(ctx context.Context, call crawl.FetchCall, rep *crawl.FetchReply) {
-	if rep == nil {
-		return
-	}
-	if !call.Options.RobotsEnabled() {
-		effBypass := s.robotsBypassHostsFor(ctx)
-		for i := range rep.Results {
-			if len(rep.Results[i].Trace) > 0 || rep.Results[i].Outcome == classify.OutcomeNotTried {
-				continue
-			}
-			var reqURL string
-			if i < len(call.Requests) {
-				reqURL = call.Requests[i].URL
-			} else {
-				reqURL = rep.Results[i].URL
-			}
-			if !IsRobotBypassedHost(reqURL, effBypass) {
-				continue
-			}
-			canonHost := hostOfURL(reqURL)
-			if ch, ok := mcpfed.CanonicalizeHostnameLabels(canonHost); ok {
-				canonHost = ch
-			}
-			if canonHost != "" {
-				rep.Results[i].Trace = []crawl.TraceStep{{
-					Step:    "robots_bypass",
-					Outcome: "robots_bypassed",
-					Host:    canonHost,
-					Source:  "robots_bypass_hosts",
-					Hop:     0,
-				}}
-			}
-		}
-	}
-	if len(rep.Trace) == 0 {
-		rep.Trace = crawl.CollectBatchTrace(rep.Results)
-	}
 }
 
 func (s *Server) executeAdminFetch(ctx context.Context, req hubauth.AdminFetchRequest) (int, string, []byte, error) {
@@ -619,4 +558,33 @@ func extractAgentSubprotocolToken(r *http.Request) (token string, wantsAgentSubp
 		}
 	}
 	return token, wantsAgentSubproto
+}
+
+// recordEvents adds entries to the activity log, if this hub keeps one.
+func (s *Server) recordEvents(events ...hubevent.Event) {
+	if s.store != nil && !s.closed.Load() {
+		s.store.AppendEvents(events...)
+	}
+}
+
+func (s *Server) recordFetches(target, via string, status int, reply crawl.FetchReply) {
+	if s.store == nil {
+		return
+	}
+	answer := hubevent.Reply{Target: target, Via: via, HTTPStatus: status}
+	for _, r := range reply.Results {
+		f := hubevent.Fetch{
+			ID: r.ID, URL: r.URL, Kind: string(r.Kind), Status: r.Status, Outcome: string(r.Outcome), Problem: r.Problem, Bytes: r.Bytes,
+			DurationMs: r.DurationMs, BlockedTrackers: r.BlockedTrackers,
+			Timing: hubevent.Timing{
+				DNSMs: r.Timing.DNSMs, ConnectMs: r.Timing.ConnectMs, TLSMs: r.Timing.TLSMs, TTFBMs: r.Timing.TTFBMs,
+				Reused: r.Timing.Reused, Proto: r.Timing.Proto, RemoteAddr: r.Timing.RemoteAddr,
+			},
+		}
+		for _, step := range r.Trace {
+			f.Trace = append(f.Trace, hubevent.Step{Step: step.Step, Host: step.Host})
+		}
+		answer.Results = append(answer.Results, f)
+	}
+	s.store.AppendEvents(hubevent.ForReply(answer)...)
 }

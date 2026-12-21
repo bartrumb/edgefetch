@@ -19,8 +19,11 @@ import {
   buildTrackerListWsFrames,
   type StoredTrackerList,
 } from '../src/tracker-list';
-import { base64ToBytes, gunzip } from '../src/bytes';
-import { buildCrawlActivityEvents } from '../src/activity-log';
+import type { HubSocketLike } from '../src/agent-hub';
+import { base64ToBytes, gunzip, gzip, sha256Hex } from '../src/bytes';
+import { replyEvents } from '../src/activity-log';
+import { bypassedHosts } from '../src/robots-bypass';
+import { recordBypass } from '../src/routes/hub-fetch-reply';
 
 import { executeCatalogCall, getCatalogRecords, resetCatalogStateForTests } from '../src/catalog';
 import { createTestHubEngine } from './support/stores.ts';
@@ -852,34 +855,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
     assert.equal(socketAlreadySyncedSends, 0, 'Hibernated socket already on version must NOT receive duplicate 300KB broadcast');
     assert.equal(socketStaleSends, 1, 'Unsynced socket must receive broadcast');
 
-    // 5. Activity Log crawl events include `blockedTrackers`
-    const mockReplyText = JSON.stringify({
-      results: [
-        {
-          id: 'scrape-1',
-          url: 'https://spa.example.com/dashboard?secret=1',
-          kind: 'render',
-          status: 200,
-          outcome: 'ok',
-          rendered: true,
-          blockedTrackers: 5,
-          durationMs: 420,
-          timing: { dnsMs: 5, connectMs: 12, tlsMs: 18, ttfbMs: 95, reused: true, proto: 'h2' },
-        },
-      ],
-    });
-    const events = buildCrawlActivityEvents({
-      source: 'scrape',
-      target: 'agent',
-      via: 'agent:node-1',
-      httpStatus: 200,
-      replyText: mockReplyText,
-    });
-    assert.equal(events.length, 1);
-    assert.match(events[0]!.summary, /blocked=5/);
-    assert.equal((events[0]!.details as Record<string, unknown>).blockedTrackers, 5);
-
-    // 6. Owner-only `POST /admin/api/tracker-list/refresh` hydrates cold R2, broadcasts over WS, and respects 6h floor
+    // 5. Owner-only `POST /admin/api/tracker-list/refresh` hydrates cold R2, broadcasts over WS, and respects 6h floor
     const adminRefreshBucket = new NodeFsR2Bucket(join(tmp, 'worker-admin-refresh-r2'));
     const adminRefreshMetaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
     const adminRefreshCoord = new LocalAgentHubCoordinator(join(tmp, 'worker-admin-refresh.sqlite'));
@@ -1051,6 +1027,161 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
     }
   } finally {
     process.off('unhandledRejection', onUnhandled);
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('stored tracker bounds, empty frame array, malformed replyEvents, and redirected recordBypass', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ef-tracker-stored-'));
+  try {
+    // 1. Corrupt R2 blob with valid SHA-256 but fewer than 5,000 hosts must be rejected on cold load.
+    const bucket = new NodeFsR2Bucket(join(tmp, 'r2'));
+    const tiny = new TextEncoder().encode('a.tracker.example\nb.tracker.example\n');
+    await bucket.put('system/tracker-list/hosts.txt.gz', await gzip(tiny));
+    await bucket.put(
+      'system/tracker-list/meta.json',
+      JSON.stringify({
+        version: '202612210001',
+        lastModified: null,
+        etag: null,
+        fetchedAt: Date.now(),
+        hostCount: 5500,
+        rawParsedHostCount: 5500,
+        sha256: await sha256Hex(tiny),
+        sourceUrl: EASYPRIVACY_SOURCE_URL,
+        licenseUrl: EASYPRIVACY_LICENCE_URL,
+      }),
+    );
+    assert.equal(await loadStoredTrackerList(bucket), null, 'stored tracker list below MinHosts must be rejected');
+
+    // 2. Empty version or hostsGzipB64 returns [] (not null).
+    const emptyFrames = buildTrackerListWsFrames({
+      meta: {
+        version: '',
+        lastModified: null,
+        etag: null,
+        fetchedAt: 0,
+        hostCount: 0,
+        rawParsedHostCount: 0,
+        sha256: '',
+        sourceUrl: EASYPRIVACY_SOURCE_URL,
+        licenseUrl: EASYPRIVACY_LICENCE_URL,
+      },
+      hostsGzipB64: '',
+    });
+    assert.ok(Array.isArray(emptyFrames) && emptyFrames.length === 0);
+
+    // 3. replyEvents must not throw TypeError when JSON results is non-array, and projects valid replies cleanly.
+    for (const badBody of ['{"results":{}}', '{"results":"failed"}', '{"results":0}', '{"results":false}']) {
+      const evs = replyEvents({ source: 'fetch', target: 'agent', via: 'hub', httpStatus: 500 }, badBody);
+      assert.equal(evs.length, 1);
+      assert.equal(evs[0]?.level, 'error');
+    }
+    const validEvs = replyEvents(
+      { source: 'scrape', target: 'auto', via: 'agent:one', httpStatus: 200 },
+      JSON.stringify({
+        results: [
+          {
+            id: 'r1',
+            url: 'https://owned.example.com/p',
+            kind: 'page',
+            status: 200,
+            outcome: 'ok',
+            durationMs: 25,
+            blockedTrackers: 5,
+            timing: { ttfbMs: 4, reused: true, proto: 'h2' },
+            trace: [{ step: 'robots_bypass', host: 'owned.example.com' }],
+          },
+        ],
+      }),
+    );
+    assert.equal(validEvs.length, 2);
+    assert.equal(validEvs[0]?.event, 'robots_bypass_used');
+    assert.equal(validEvs[1]?.details?.blockedTrackers, 5);
+
+    // 4. recordBypass captures redirected robots_bypass hosts from reply trace on 200 and ignores 500.
+    const makeSpan = () => {
+      const attrs: Record<string, unknown> = {};
+      return { attrs, setAttribute: (k: string, v: unknown) => { attrs[k] = v; } };
+    };
+    const spanOk = makeSpan();
+    const replyWithRedirect = JSON.stringify({
+      results: [
+        {
+          trace: [
+            { step: 'robots_bypass', host: 'staging.owned.example.com' },
+            { step: 'robots_bypass', host: 'docs.staging.owned.example.com' },
+          ],
+        },
+      ],
+    });
+    recordBypass(200, replyWithRedirect, { span: spanOk, dispatchSpan: makeSpan(), activeParent: undefined } as never);
+    assert.equal(spanOk.attrs['edgefetch.robots.bypassed'], true);
+    assert.equal(spanOk.attrs['edgefetch.robots.bypass_host'], 'staging.owned.example.com,docs.staging.owned.example.com');
+
+    const spanErr = makeSpan();
+    recordBypass(500, replyWithRedirect, { span: spanErr, dispatchSpan: makeSpan(), activeParent: undefined } as never);
+    assert.equal(spanErr.attrs['edgefetch.robots.bypassed'], undefined);
+
+    // 5. Malformed or mixed-type trace entries must not throw in bypassedHosts or recordBypass.
+    const malformedTrace = ['bad', 42, null, { step: 123 }, { step: 'robots_bypass', host: 99 }, { step: 'robots_bypass', host: 'owned.example.com', extra: 'x'.repeat(256) }];
+    assert.deepEqual(bypassedHosts(malformedTrace), ['owned.example.com']);
+    const spanMalformed = makeSpan();
+    recordBypass(200, JSON.stringify({ results: [{ trace: malformedTrace }] }), { span: spanMalformed, dispatchSpan: makeSpan(), activeParent: undefined } as never);
+    assert.equal(spanMalformed.attrs['edgefetch.robots.bypassed'], true);
+    assert.equal(spanMalformed.attrs['edgefetch.robots.bypass_host'], 'owned.example.com');
+
+    // 6. Multi-URL dispatch aggregates results[].trace into top-level trace on Cloudflare hub.
+    const sockets: HubSocketLike[] = [];
+    const engine = createTestHubEngine({ getSockets: () => sockets });
+    const traceA = { step: 'robots_bypass', outcome: 'robots_bypassed', host: 'alpha.owned.example.com', hop: 0 };
+    const traceB = { step: 'robots_bypass', outcome: 'robots_bypassed', host: 'beta.owned.example.com', hop: 0 };
+    let att: unknown;
+    const ws = {
+      send(raw: string) {
+        const msg = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string }> } };
+        if (msg.type === 'dispatch') {
+          queueMicrotask(() => {
+            engine.completeJob(
+              String(msg.jobId),
+              String(msg.jobNonce),
+              'trace-node',
+              JSON.stringify({
+                results: msg.call.requests.map((r) => ({
+                  id: r.id,
+                  url: r.url,
+                  status: 200,
+                  outcome: 'ok',
+                  trace: [r.url.includes('alpha') ? traceA : traceB],
+                })),
+              }),
+            );
+          });
+        }
+      },
+      close() {},
+      deserializeAttachment() {
+        return att;
+      },
+      serializeAttachment(v: unknown) {
+        att = v;
+      },
+    } as unknown as HubSocketLike;
+    engine.registerAgent(ws, 'trace-node', { arch: 'amd64', publicIp: '198.51.100.9' });
+    sockets.push(ws);
+    const batchRes = await engine.dispatchFetch(
+      JSON.stringify({
+        maxSeconds: 30,
+        requests: [
+          { id: '0', url: 'https://alpha.owned.example.com/1', kind: 'page' },
+          { id: '1', url: 'https://beta.owned.example.com/2', kind: 'page' },
+        ],
+      }),
+    );
+    assert.equal(batchRes.ok, true);
+    const parsedBatch = JSON.parse((batchRes as { ok: true; bodyText: string }).bodyText) as { trace?: unknown[] };
+    assert.deepEqual(parsedBatch.trace, [traceA, traceB]);
+  } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 });

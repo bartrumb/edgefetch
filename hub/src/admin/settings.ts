@@ -1,7 +1,7 @@
 /** Hub secrets and the robots.txt bypass list. Owner only. */
 import { buildHubSecretAuditEvent, deleteHubSecret, listHubSecretStatus, setHubSecret } from '../hub-secrets';
 import { validateVaultMasterKey } from '../mcp-vault';
-import { buildRobotsBypassAuditEvent, getRobotsBypassSettings, setRobotsBypassSettings } from '../robots-bypass';
+import { getRobotsBypassSettings, robotsBypassEvent, setRobotsBypassSettings } from '../robots-bypass';
 import type { AdminSessionContext } from './context';
 import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
 
@@ -142,9 +142,7 @@ export async function handleRobotsBypassUpdate(c: AdminSessionContext): Promise<
       if (!out.ok) {
         span.setAttributes({ 'admin.outcome': out.error, 'http.response.status_code': out.status });
         span.setStatus(false, out.error);
-        await deps.recordAdminEvent?.(
-          buildRobotsBypassAuditEvent({ action: 'rejected', actorUserId: session.userId, error: out.error }),
-        );
+        await deps.recordAdminEvent?.(robotsBypassEvent({ actor: session.userId, problem: out.error }));
         return adminJson({ ok: false, error: out.error, message: out.message }, out.status);
       }
       span.setAttributes({
@@ -152,14 +150,8 @@ export async function handleRobotsBypassUpdate(c: AdminSessionContext): Promise<
         'admin.host_count': out.view.adminHosts.length,
         'http.response.status_code': 200,
       });
-      await deps.recordAdminEvent?.(
-        buildRobotsBypassAuditEvent({
-          action: 'updated',
-          actorUserId: session.userId,
-          adminHosts: out.view.adminHosts,
-          effectiveCount: out.view.effectiveHosts.length,
-        }),
-      );
+      const { adminHosts, effectiveHosts } = out.view;
+      await deps.recordAdminEvent?.(robotsBypassEvent({ actor: session.userId, adminHosts, effective: effectiveHosts.length }));
       return adminJson({ ok: true, ...out.view }, 200);
     });
   }

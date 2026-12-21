@@ -1,10 +1,10 @@
 /** What happens to a node's reply: filling in or storing bodies, trace notes, spans, and recording the fetch. */
-import { buildCrawlActivityEvents } from '../activity-log';
+import { replyEvents } from '../activity-log';
 import { hydrateReplyBodiesFromR2, storeReplyBodies } from '../artifact-hydrate';
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
 import { fetchSpans } from '../otlp-export';
-import { extractRobotsBypassHostsFromTrace, isHostInAllowlist } from '../robots-bypass';
+import { bypassedHosts } from '../robots-bypass';
 import { callCoreWasm } from '../wasm-bridge';
 import type { DispatchSpans, HubFetchCall, HubFetchDeps } from './hub-fetch';
 
@@ -44,94 +44,28 @@ export async function shapeReplyBody(
   return { bodyText, hydrateR2Ms };
 }
 
-/** Puts any robots.txt bypass into the reply's trace. */
-export function annotateReply(call: HubFetchCall, status: number, replyBody: string) {
-  const { bypassedHosts, bypassAllowlist } = call;
-  let bodyText = replyBody;
-  const recordedBypassHostsSet = new Set<string>(bypassedHosts);
-  if (status === 200) {
-    try {
-      const parsedReply = JSON.parse(bodyText) as {
-        results?: Array<Record<string, unknown>>;
-        trace?: unknown;
-        [k: string]: unknown;
-      };
-      let mutatedReply = false;
-      if (Array.isArray(parsedReply.results)) {
-        const aggregatedTrace: Array<Record<string, unknown>> = [];
-        for (const item of parsedReply.results) {
-          if (!item || typeof item !== 'object') continue;
-          if (!Array.isArray(item.trace) && bypassedHosts.length > 0 && item.outcome !== 'not_tried') {
-            const rawItemUrl = typeof item.url === 'string' ? item.url : '';
-            if (rawItemUrl && isHostInAllowlist(rawItemUrl, bypassAllowlist)) {
-              let canonItemHost = '';
-              try {
-                canonItemHost = new URL(rawItemUrl).hostname.toLowerCase().replace(/\.+$/, '');
-              } catch {
-                canonItemHost = '';
-              }
-              if (canonItemHost) {
-                item.trace = [
-                  {
-                    step: 'robots_bypass',
-                    outcome: 'robots_bypassed',
-                    host: canonItemHost,
-                    source: 'robots_bypass_hosts',
-                    hop: 0,
-                  },
-                ];
-                mutatedReply = true;
-              }
-            }
-          }
-          if (Array.isArray(item.trace)) {
-            for (const st of item.trace) {
-              if (st && typeof st === 'object') {
-                aggregatedTrace.push(st as Record<string, unknown>);
-              }
-            }
-            for (const h of extractRobotsBypassHostsFromTrace(item.trace)) {
-              recordedBypassHostsSet.add(h);
-            }
-          }
-        }
-        if (aggregatedTrace.length > 0 && !Array.isArray(parsedReply.trace)) {
-          parsedReply.trace = aggregatedTrace;
-          mutatedReply = true;
+/** Says in the trace for which sites the node bypassed robots.txt on this reply. */
+export function recordBypass(status: number, bodyText: string, { span, dispatchSpan, activeParent }: DispatchSpans): void {
+  if (status < 200 || status >= 400) return;
+  const trace: unknown[] = [];
+  try {
+    const parsed = JSON.parse(bodyText) as { results?: unknown } | null;
+    if (Array.isArray(parsed?.results)) {
+      for (const item of parsed.results) {
+        if (item && typeof item === 'object' && Array.isArray((item as { trace?: unknown }).trace)) {
+          trace.push(...((item as { trace: unknown[] }).trace));
         }
       }
-      if (mutatedReply) {
-        bodyText = JSON.stringify(parsedReply);
-      }
-    } catch {
-      // Preserve bodyText if non-JSON
     }
+  } catch {
+    return;
   }
-  return { bodyText, recordedBypassHostsSet };
-}
-
-export function recordReplyAttributes(
-  call: HubFetchCall,
-  spans: DispatchSpans,
-  allBypassedHosts: string[],
-): void {
-  const { pendingEvents, source } = call;
-  const { span, dispatchSpan, activeParent } = spans;
-  if (allBypassedHosts.length > 0) {
-    pendingEvents.push({
-      level: 'warn',
-      category: 'crawl',
-      event: 'robots_bypass_used',
-      summary: `Owner-allowlisted robots.txt bypass used for ${allBypassedHosts.join(', ')}`,
-      details: { hosts: allBypassedHosts.join(','), source },
-    });
-    const bypassHostAttr = allBypassedHosts.join(',');
-    span.setAttribute('edgefetch.robots.bypassed', true);
-    span.setAttribute('edgefetch.robots.bypass_host', bypassHostAttr);
-    dispatchSpan.setAttribute('edgefetch.robots.bypassed', true);
-    dispatchSpan.setAttribute('edgefetch.robots.bypass_host', bypassHostAttr);
-    activeParent?.setAttribute('edgefetch.robots.bypassed', true);
-    activeParent?.setAttribute('edgefetch.robots.bypass_host', bypassHostAttr);
+  if (trace.length === 0) return;
+  const hosts = bypassedHosts(trace);
+  if (hosts.length === 0) return;
+  for (const s of [span, dispatchSpan, activeParent]) {
+    s?.setAttribute('edgefetch.robots.bypassed', true);
+    s?.setAttribute('edgefetch.robots.bypass_host', hosts.join(','));
   }
 }
 
@@ -204,7 +138,7 @@ export async function persistFetch(
       });
     }
   }
-  pendingEvents.push(...buildCrawlActivityEvents({ source, target, via, httpStatus: status, replyText: bodyText }));
+  pendingEvents.push(...replyEvents({ source, target, via, httpStatus: status }, bodyText));
   await hub()
     .recordHubEvents(pendingEvents)
     .catch(() => undefined);

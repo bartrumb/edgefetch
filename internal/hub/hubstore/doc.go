@@ -36,7 +36,6 @@ const (
 	MaxArtifactPageSize     = 1 << 20
 	MaxScrapeCacheEntries   = 2048
 	MaxTrackedHostRecords   = 4096
-	MaxRetainedEvents       = 500
 )
 
 var (

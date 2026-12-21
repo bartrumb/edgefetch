@@ -66,6 +66,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **The self-hosted hub's activity log shows what happened.** Fetches and nodes that connect or leave now appear in it, and a
+  busy hour of fetches no longer pushes out older warnings.
+- **A trace lists only what the node did.** The hub used to add a robots.txt step of its own when a node sent none.
+- **The tracker list is only downloaded from its own site.** A redirect to another site, or an answer that is not plain text,
+  is refused on both hubs.
 - **The self-hosted hub judges what its nodes answer like the Cloudflare hub.** A 403 is final and is no longer taken to
   another node or hub. After a 429 the hub waits as long as the site asks before another node tries, if the request has that
   much time, and keeps the first node away from the site for five more minutes. When only some pages of a batch failed, only

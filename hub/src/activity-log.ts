@@ -6,6 +6,7 @@
  * `createSqliteActivityStore` inside `AgentHubDO`.
  */
 import type { SqlStorageLike } from './oauth';
+import { callCoreWasm } from './wasm-bridge';
 
 export type ActivityLevel = 'info' | 'warn' | 'error';
 export type ActivityCategory = 'crawl' | 'mcp' | 'agent' | 'oauth' | 'failover' | 'admin';
@@ -313,109 +314,26 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
   return store;
 }
 
-interface CrawlReplyLogShape {
-  results?: Array<{
-    id?: string;
-    url?: string;
-    kind?: string;
-    status?: number;
-    outcome?: string;
-    problem?: string;
-    bytes?: number;
-    durationMs?: number;
-    blockedTrackers?: number;
-    timing?: {
-      dnsMs?: number;
-      connectMs?: number;
-      tlsMs?: number;
-      ttfbMs?: number;
-      reused?: boolean;
-      proto?: string;
-      remoteAddr?: string;
-    };
-  }>;
-  durationMs?: number;
-}
+/** The fields of a result that the log has. */
+const LOGGED_FIELDS = ['id', 'url', 'kind', 'status', 'outcome', 'problem', 'bytes', 'durationMs', 'blockedTrackers', 'timing', 'trace'];
 
-/** Builds structured `HubEventInput` entries from a completed `/fetch`, `/mcp`, or `/admin` crawl batch. */
-export function buildCrawlActivityEvents(params: {
-  source: string;
-  target: string;
-  via: string;
-  httpStatus: number;
-  replyText: string;
-  now?: number;
-}): HubEventInput[] {
-  const ts = params.now ?? Date.now();
-  let parsed: CrawlReplyLogShape | null = null;
+/** The entries for a node's reply to a fetch call, written in Go (internal/hubevent). */
+export function replyEvents(call: { source: string; target: string; via: string; httpStatus: number }, replyText: string): HubEventInput[] {
+  let results: unknown[] = [];
   try {
-    parsed = JSON.parse(params.replyText) as CrawlReplyLogShape;
+    const parsed = JSON.parse(replyText) as { results?: unknown } | null;
+    if (Array.isArray(parsed?.results)) results = parsed.results;
   } catch {
-    parsed = null;
+    // An error page: the entry says only what the call came back with.
   }
-
-  const results = Array.isArray(parsed?.results) ? parsed!.results : [];
-  if (results.length === 0) {
-    return [
-      {
-        ts,
-        level: params.httpStatus >= 400 ? 'error' : 'info',
-        category: 'crawl',
-        event: 'fetch_call',
-        summary: `[${params.source}] HTTP ${params.httpStatus} via ${params.via}`,
-        details: { source: params.source, target: params.target, via: params.via, httpStatus: params.httpStatus },
-      },
-    ];
-  }
-
-  return results.slice(0, 10).map((r) => {
-    const status = r.status ?? 0;
-    const outcome = r.outcome ?? 'error';
-    const level: ActivityLevel =
-      status === 429 ||
-      status === 402 ||
-      outcome === 'challenge' ||
-      outcome === 'stop' ||
-      outcome === 'payment_required' ||
-      outcome === 'content_signal_disallowed'
-        ? 'warn'
-        : outcome === 'error' || status >= 500 || status === 0
-          ? 'error'
-          : 'info';
-    const tm = r.timing ?? {};
-    const safeUrl = redactUrlForLog(r.url);
-    const urlShort = safeUrl.slice(0, 140);
-    const blockedTrackers =
-      typeof r.blockedTrackers === 'number' && Number.isFinite(r.blockedTrackers)
-        ? Math.max(0, Math.floor(r.blockedTrackers))
-        : undefined;
-    return {
-      ts,
-      level,
-      category: 'crawl',
-      event: 'fetch_url',
-      summary: `[${params.source}] ${status} ${outcome} via ${params.via} — ${urlShort} (${r.durationMs ?? 0}ms, ttfb=${tm.ttfbMs ?? 0}ms${tm.reused ? ', H2-reused' : ''}${blockedTrackers && blockedTrackers > 0 ? `, blocked=${blockedTrackers}` : ''})`,
-      details: sanitizeDetails({
-        source: params.source,
-        target: params.target,
-        via: params.via,
-        id: r.id,
-        url: safeUrl,
-        kind: r.kind,
-        status,
-        outcome,
-        ...(r.problem ? { problem: r.problem } : {}),
-        ...(blockedTrackers !== undefined ? { blockedTrackers } : {}),
-        bytes: r.bytes ?? 0,
-        durationMs: r.durationMs ?? 0,
-        dnsMs: tm.dnsMs ?? 0,
-        connectMs: tm.connectMs ?? 0,
-        tlsMs: tm.tlsMs ?? 0,
-        ttfbMs: tm.ttfbMs ?? 0,
-        reused: Boolean(tm.reused),
-        proto: tm.proto ?? '',
-        remoteAddr: tm.remoteAddr ?? '',
-      }),
-    };
+  const logged = results.map((result) => {
+    if (!result || typeof result !== 'object') return {};
+    const rec = result as Record<string, unknown>;
+    return Object.fromEntries(LOGGED_FIELDS.map((field) => [field, rec[field] ?? undefined]));
   });
+  try {
+    return callCoreWasm<{ events: HubEventInput[] }>('reply_events', { ...call, results: logged }).events ?? [];
+  } catch {
+    return callCoreWasm<{ events: HubEventInput[] }>('reply_events', { ...call, results: [] }).events ?? [];
+  }
 }

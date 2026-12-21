@@ -4,7 +4,7 @@ import type { ActivityStore } from './activity-log';
 import type { AffinityPin, AgentAttachment, FetchTarget } from './agent-hub';
 import type { OAuthStore } from './oauth';
 import { setActiveSpanAttribute, type RequestTracer } from './otel';
-import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
+import { bypassedHosts } from './robots-bypass';
 import { callCoreWasm } from './wasm-bridge';
 
 export const MAX_BODY_PREVIEW_CHARS = 64 * 1024;
@@ -145,7 +145,7 @@ export function clampInlineChars(
 
 /** Notes in the trace for which sites robots.txt was ignored, with the owner's permission. */
 export function recordRobotsBypass(trace: unknown): void {
-  const hosts = extractRobotsBypassHostsFromTrace(trace);
+  const hosts = bypassedHosts(trace);
   if (hosts.length === 0) return;
   setActiveSpanAttribute('edgefetch.robots.bypassed', true);
   setActiveSpanAttribute('edgefetch.robots.bypass_host', hosts.join(','));

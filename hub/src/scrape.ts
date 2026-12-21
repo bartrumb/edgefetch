@@ -1,8 +1,7 @@
-/** Reads a page for a caller of `/v1/scrape`, the MCP `scrape` tool, `/v2/scrape` or a batch. */
+/** Reads a page for a caller of `/v1/scrape`, the MCP `scrape` tool or `/v2/scrape`. */
 import { inPlaces, SCRAPE_LIMIT, takePlaces } from './caller-limits';
 import { tryScrapeViaConnectedMcp } from './mcp-federation';
 import type { NodeAnswer } from './node-processing';
-import { mayCallServers } from './oauth';
 import type { RouteContext } from './routes/context';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -21,14 +20,22 @@ type ScrapeContext = Pick<RouteContext, 'askNode' | 'url'> &
 type ScrapeAnswer = Pick<NodeAnswer, 'status' | 'body'> & { via?: string; retryAfter?: string; isPrivate?: boolean };
 
 /** Has one of the caller's connected servers read the page, if one covers the site, and a node otherwise. */
-export async function scrapePage(c: ScrapeContext, payload: Json, userId: string, source: string): Promise<ScrapeAnswer> {
-  const opened = callCoreWasm<Scrape>('scrape_open', { payload, userId, mayCallServers: mayCallServers() });
+export async function scrapePage(
+  c: ScrapeContext,
+  payload: Json,
+  userId: string,
+  source: string,
+  canCallServers: boolean,
+): Promise<ScrapeAnswer> {
+  const opened = callCoreWasm<Scrape>('scrape_open', { payload, userId, mayCallServers: canCallServers });
   if (opened.refusal) return { ...opened.refusal, isPrivate: opened.private };
   const viaServer =
+    canCallServers &&
     opened.server &&
     c.vaultStore &&
     (await tryScrapeViaConnectedMcp({
       ...opened.server,
+      mayCallServers: canCallServers,
       userId,
       vaultStore: c.vaultStore,
       ...c.federationPolicyOpts?.(),

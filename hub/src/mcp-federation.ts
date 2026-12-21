@@ -332,10 +332,11 @@ export async function tryScrapeViaConnectedMcp(
     query?: string;
     preferMcp?: boolean;
     allowedServerIds?: ReadonlySet<string>;
+    mayCallServers?: boolean;
   },
 ): Promise<{ status: number; via: string; body: McpPage } | null> {
-  if (!mayCallServers()) return null;
-  const { targetUrl, query, preferMcp, allowedServerIds, ...access } = params;
+  if (!(params.mayCallServers ?? mayCallServers())) return null;
+  const { targetUrl, query, preferMcp, allowedServerIds, mayCallServers: _mayCallServers, ...access } = params;
   const callable = params.accessPolicy
     ? await listCallableServersForCaller(params.userId, policyOptions(params, params.accessPolicy))
     : { rows: await params.vaultStore.listServers(params.userId), refBySlug: null };

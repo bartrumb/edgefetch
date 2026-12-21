@@ -2,6 +2,7 @@
 import { EXTRACT_REFUSAL, inPlaces, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from '../../caller-limits';
 import type { McpServerDeps } from '../../mcp-call';
 import type { NodeCall } from '../../node-processing';
+import { mayCallServers } from '../../oauth';
 import { scrapeInPlace } from '../../scrape';
 import type { RouteContext } from '../context';
 
@@ -16,8 +17,14 @@ export function fetchTool(c: RouteContext): NonNullable<McpServerDeps['executeFe
 }
 
 export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeScrape']> {
-  return async ({ args, principal, userId }) => {
-    const { status, body } = await scrapeInPlace(c, args as Record<string, unknown>, userId, `mcp-scrape:${principal}`);
+  return async ({ args, principal, userId, scopes }) => {
+    const { status, body } = await scrapeInPlace(
+      c,
+      args as Record<string, unknown>,
+      userId,
+      `mcp-scrape:${principal}`,
+      scopes ? scopes.includes('mcp:call') : mayCallServers(),
+    );
     return { status, body };
   };
 }

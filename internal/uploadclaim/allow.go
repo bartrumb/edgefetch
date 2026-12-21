@@ -46,16 +46,15 @@ func (j Job) Allow(u Upload) (used Amount, refusal *Refusal) {
 		return refuse(400, "retention_mismatch")
 	case !u.OfJob:
 		return refuse(400, "unknown_request_id")
-	case u.ContentBytes < 0 || u.ContentBytes > j.MaxContentBytes:
+	case u.ContentBytes < 0 || u.StoredBytes < 0 || u.ContentBytes > j.MaxContentBytes:
 		return refuse(413, "content_bytes_exceeds_limit")
 	}
 	if !u.Arrived {
-		next := Amount{j.Used.Objects + 1, j.Used.StoredBytes + u.StoredBytes, j.Used.ContentBytes + u.ContentBytes}
-		over := func(n, limit int) bool { return limit > 0 && n > limit }
-		if over(next.Objects, j.Limit.Objects) || over(next.StoredBytes, j.Limit.StoredBytes) || over(next.ContentBytes, j.Limit.ContentBytes) {
+		over := func(used, add, limit int) bool { return limit > 0 && add > limit-used }
+		if over(j.Used.Objects, 1, j.Limit.Objects) || over(j.Used.StoredBytes, u.StoredBytes, j.Limit.StoredBytes) || over(j.Used.ContentBytes, u.ContentBytes, j.Limit.ContentBytes) {
 			return refuse(413, "job_artifact_quota_exceeded")
 		}
-		j.Used = next
+		j.Used = Amount{j.Used.Objects + 1, j.Used.StoredBytes + u.StoredBytes, j.Used.ContentBytes + u.ContentBytes}
 	}
 	if u.LacksBlocks {
 		return refuse(422, "artifact_set_block_missing")

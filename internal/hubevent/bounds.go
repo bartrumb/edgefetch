@@ -28,10 +28,10 @@ func (e Event) Bounded() Event {
 		}
 	}
 	for size(details) > maxDetailsBytes {
-		longest := ""
+		longest, hasLongest := "", false
 		for _, key := range slices.Sorted(maps.Keys(details)) {
-			if longest == "" || size(details[key]) > size(details[longest]) {
-				longest = key
+			if !hasLongest || size(details[key]) > size(details[longest]) {
+				longest, hasLongest = key, true
 			}
 		}
 		if text, ok := details[longest].(string); ok && len(text) > maxNameBytes {

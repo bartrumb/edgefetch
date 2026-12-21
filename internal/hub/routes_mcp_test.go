@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -793,4 +794,82 @@ func TestCompatSearchScopeAndWWWAuthenticate(t *testing.T) {
 	if recSearchOK.Code != http.StatusOK {
 		t.Fatalf("POST /v2/search with crawl:fetch-only: code=%d, want 200", recSearchOK.Code)
 	}
+}
+
+func TestAsyncAgentWithoutLLMReturns202Immediately(t *testing.T) {
+	rte := newRouteTestEnv(t, nil)
+	searchEntered := make(chan struct{}, 1)
+	unblockSearch := make(chan struct{})
+	var closeOnce sync.Once
+	releaseSearch := func() { closeOnce.Do(func() { close(unblockSearch) }) }
+	t.Cleanup(releaseSearch)
+
+	rte.handler.deps.ExecuteWebSearch = func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		select {
+		case searchEntered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-unblockSearch:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return &WebSearchResponse{
+			Provider: "fts5",
+			Query:    req.Query,
+			Results:  []WebSearchHit{{Title: "Pricing", URL: "https://example.com/pricing", Snippet: "Starter plan $10/mo."}},
+		}, nil
+	}
+
+	type resp struct {
+		rec  *httptest.ResponseRecorder
+		body map[string]any
+	}
+	done := make(chan resp, 1)
+	go func() {
+		rec, body := doJSONReq(t, rte.handler, "POST", "/v1/agent", map[string]any{
+			"prompt": "find pricing",
+			"async":  true,
+		}, nil, nil)
+		done <- resp{rec, body}
+	}()
+
+	var got resp
+	select {
+	case got = <-done:
+	case <-time.After(800 * time.Millisecond):
+		releaseSearch()
+		<-done
+		t.Fatal("POST /v1/agent async:true without LLM blocked waiting for initial web_search to complete")
+	}
+
+	if got.rec.Code != http.StatusAccepted {
+		t.Fatalf("POST /v1/agent async:true status=%d body=%+v, want 202", got.rec.Code, got.body)
+	}
+	agentID, _ := got.body["id"].(string)
+	if agentID == "" {
+		t.Fatalf("POST /v1/agent async:true missing id: %+v", got.body)
+	}
+
+	// While search is still blocked, the run must already be persisted and queryable as processing.
+	select {
+	case <-searchEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("background agent never started web_search")
+	}
+	recStatus, bodyStatus := doJSONReq(t, rte.handler, "GET", "/v1/agent/"+agentID, nil, nil, nil)
+	if recStatus.Code != http.StatusOK || bodyStatus["status"] != "processing" {
+		t.Fatalf("GET /v1/agent/%s while blocked: code=%d body=%+v, want 200 processing", agentID, recStatus.Code, bodyStatus)
+	}
+
+	releaseSearch()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		recFinal, bodyFinal := doJSONReq(t, rte.handler, "GET", "/v1/agent/"+agentID, nil, nil, nil)
+		if recFinal.Code == http.StatusOK && bodyFinal["status"] != "processing" {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("GET /v1/agent/%s did not leave processing after releasing search", agentID)
 }

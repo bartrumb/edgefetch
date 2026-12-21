@@ -75,13 +75,17 @@ func ReadRaw(ask RawAsk, body string, now time.Time) (RawCall, *RawRefusal) {
 	if ask.HasCookie || sendsCookies(payload) {
 		return refuse(callerinput.CookiesRefused(false))
 	}
-	addresses := []any{payload["url"]}
+	var addresses []any
 	urls, hasURLs := payload["urls"].([]any)
-	if ask.Batch {
-		addresses = urls
-		if requests, ok := payload["requests"].([]any); ok {
-			addresses, hasURLs = requests, false
+	if requests, ok := payload["requests"].([]any); ok {
+		addresses, hasURLs = requests, false
+		if !ask.Batch && payload["url"] != nil {
+			addresses = append([]any{payload["url"]}, addresses...)
 		}
+	} else if ask.Batch {
+		addresses = urls
+	} else {
+		addresses = []any{payload["url"]}
 	}
 	for _, address := range addresses {
 		if item, ok := address.(map[string]any); ok {

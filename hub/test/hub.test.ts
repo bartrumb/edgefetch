@@ -3477,6 +3477,44 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     assert.ok((await sqlAct.listPortalEvents(5, 5))!.length >= 3);
     assert.equal((await sqlAct.listMcpClients())[0]?.calls, 2);
     await sqlAct.clearEvents();
+    await sqlAct.recordEvents?.(
+      Array.from({ length: 30 }, (_, i) => ({
+        ts: 500 + i,
+        level: 'info' as const,
+        category: 'crawl' as const,
+        event: `b_${i}`,
+        summary: 's',
+      })),
+    );
+    assert.equal((await sqlAct.listEvents(100)).length, 25, 'recordEvents caps each batch at 25');
+    for (let b = 0; b < 9; b++) {
+      await sqlAct.recordEvents?.(
+        Array.from({ length: 25 }, (_, i) => ({
+          ts: 1_000 + b * 25 + i,
+          level: 'info' as const,
+          category: 'crawl' as const,
+          event: `inf_${b}_${i}`,
+          summary: 's',
+        })),
+      );
+    }
+    for (let b = 0; b < 7; b++) {
+      await sqlAct.recordEvents?.(
+        Array.from({ length: 25 }, (_, i) => ({
+          ts: 2_000 + b * 25 + i,
+          level: 'warn' as const,
+          category: 'failover' as const,
+          event: `wrn_${b}_${i}`,
+          summary: 's',
+        })),
+      );
+    }
+    assert.equal((await sqlAct.listEvents(500)).length, 300, 'listEvents caps at 300');
+    assert.equal((await sqlAct.listEvents(Number.POSITIVE_INFINITY)).length, 300, 'listEvents clamps Infinity to 300');
+    assert.equal((await sqlAct.listPortalEvents(10, 20))!.length, 30, 'listPortalEvents respects separate warn/info caps');
+    assert.equal((await sqlAct.listPortalEvents(500, 500))!.length, 348, 'listPortalEvents stays bounded by retained ring rows');
+    assert.equal((await sqlAct.listPortalEvents(5, Number.NaN))!.length, 6, 'listPortalEvents clamps NaN to 1');
+    await sqlAct.clearEvents();
     // 2. storage.ts & ingest.ts
     const rawContent = `<html><head><title>Artifact Doc</title></head><body><main><h1>Artifact Title</h1><p>${'knowledge '.repeat(80)}</p></main></body></html>`;
     const rawBytes = new TextEncoder().encode(rawContent);

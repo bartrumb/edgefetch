@@ -170,7 +170,7 @@ func (d *nodeDispatch) noNode() (crawl.FetchReply, string, int, error) {
 			}
 		}
 		if wait > 0 && d.site == "" {
-			why.Reason, why.WaitMs = nodecall.Cooling, wait.Milliseconds()
+			why.Reason, why.WaitMs = nodecall.Cooling, max(int64(1), wait.Milliseconds())
 		} else if d.busyTimedOut || d.hasNodes {
 			why.Reason = nodecall.Busy
 		}

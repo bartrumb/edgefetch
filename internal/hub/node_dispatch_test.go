@@ -21,6 +21,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/coder/websocket"
 )
@@ -1140,5 +1141,42 @@ func TestRequestsOfSiteDocPrefersSiteDocCapableNode(t *testing.T) {
 	}, "agent", "", nil)
 	if err != nil || status != http.StatusOK || via != "agent:two" {
 		t.Fatalf("SiteDoc request routed to %q (status=%d err=%v), want agent:two", via, status, err)
+	}
+}
+
+func TestHandleCallerFetchReadRaw429SendsRetryAfterAndSubMsCooling(t *testing.T) {
+	s := NewServer(Config{CallerToken: setOwnerTok, AgentToken: setAgentTok, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	defer s.Close()
+
+	// Part 1: POST /fetch hitting ReadRaw's Wikipedia hourly limit inside requests[] must return 429 with Retry-After: 60.
+	reqs := make([]map[string]any, extract.DefaultWikipediaHourlyArticleLimit+1)
+	for i := range reqs {
+		reqs[i] = map[string]any{"id": strconv.Itoa(i), "url": "https://xh.wikipedia.org/wiki/Bicycle", "kind": "page"}
+	}
+	payload, _ := json.Marshal(map[string]any{"maxSeconds": 10, "requests": reqs})
+	req := httptest.NewRequest(http.MethodPost, "/fetch?target=agent", bytes.NewReader(payload))
+	req.Header.Set("Authorization", "Bearer "+setOwnerTok)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("/fetch Wikipedia limit status = %d, want 429 (body=%s)", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Retry-After"); got != "60" {
+		t.Fatalf("/fetch ReadRaw 429 Retry-After = %q, want 60", got)
+	}
+
+	// Part 2: Sub-millisecond cooling wait must still yield RetryAfterSec >= 1 on 429.
+	now := time.Unix(1_700_000_000, 0)
+	s.now = func() time.Time { return now }
+	d := &nodeDispatch{
+		s:            s,
+		askedNodes:   true,
+		allCooling:   true,
+		coolingUntil: now.Add(500 * time.Microsecond),
+	}
+	_, _, status, err := d.noNode()
+	var refusal *nodecall.Refusal
+	if status != http.StatusTooManyRequests || !errors.As(err, &refusal) || refusal.RetryAfterSec < 1 {
+		t.Fatalf("sub-ms cooling noNode() = status %d err %v refusal %+v, want 429 with RetryAfterSec >= 1", status, err, refusal)
 	}
 }

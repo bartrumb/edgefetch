@@ -1437,6 +1437,9 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 		HasCookie: strings.TrimSpace(r.Header.Get("Cookie")+r.Header.Get("Cookie2")) != "",
 	}, string(body), time.Now())
 	if refusal != nil {
+		if refusal.RetryAfterSec > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(refusal.RetryAfterSec))
+		}
 		writeJSON(w, refusal.Status, refusal.Body)
 		return
 	}

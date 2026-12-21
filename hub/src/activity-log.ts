@@ -109,19 +109,23 @@ function readDetails(json: string): EventDetailMap {
 const WARNINGS = "level IN ('warn', 'error')";
 const INFO = "level = 'info'";
 // As in internal/hubevent.
+const MAX_RING_EVENTS = 300;
 const MAX_INFO_EVENTS = 200;
 const MAX_WARNING_EVENTS = 150;
+const MAX_BATCH_EVENTS = 25;
 
 export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
   /** The newest entries of one kind. */
-  const newest = (kind: string, limit: number): HubEventRecord[] =>
-    sql
+  const newest = (kind: string, limit: number, maxLimit: number): HubEventRecord[] => {
+    const safeLimit = Number.isFinite(limit) ? Math.min(maxLimit, Math.max(1, Math.floor(limit))) : limit === Infinity ? maxLimit : 1;
+    return sql
       .exec<EventRow>(
         `SELECT id, ts, level, category, event, summary, details_json FROM hub_events WHERE ${kind} ORDER BY id DESC LIMIT ?`,
-        Math.max(1, Math.floor(limit)),
+        safeLimit,
       )
       .toArray()
       .map(({ details_json, ...row }) => ({ ...row, details: readDetails(details_json) }));
+  };
 
   /** Deletes what is older than the newest `limit` entries of one kind, so that neither kind pushes out the other. */
   const prune = (kind: string, limit: number) =>
@@ -153,12 +157,13 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
     recordEvent: (input) => store.recordEvents([input]),
     recordEvents(inputs) {
       if (inputs.length === 0) return;
-      const { events } = callCoreWasm<{ events: HubEventInput[] }>('hub_events_bound', { events: inputs });
-      insert(events.map((event, i) => ({ ...event, ts: inputs[i]!.ts })));
+      const batch = inputs.slice(0, MAX_BATCH_EVENTS);
+      const { events } = callCoreWasm<{ events: HubEventInput[] }>('hub_events_bound', { events: batch });
+      insert(events.map((event, i) => ({ ...event, ts: batch[i]!.ts })));
     },
-    listEvents: (limit = 120) => newest('TRUE', limit),
+    listEvents: (limit = 120) => newest('TRUE', limit, MAX_RING_EVENTS),
     listPortalEvents: (maxWarnError = 75, maxInfo = 75) =>
-      [...newest(WARNINGS, maxWarnError), ...newest(INFO, maxInfo)].sort((a, b) => b.id - a.id),
+      [...newest(WARNINGS, maxWarnError, MAX_WARNING_EVENTS), ...newest(INFO, maxInfo, MAX_INFO_EVENTS)].sort((a, b) => b.id - a.id),
     clearEvents() {
       sql.exec('DELETE FROM hub_events');
     },

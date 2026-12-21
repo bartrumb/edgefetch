@@ -49,8 +49,7 @@ import {
   cleanPage,
 } from '../src/markdown-checks.ts';
 
-import { ensureD1ColumnIfMissing } from '../src/search-index.ts';
-import { ensureD1ColumnsIfMissing } from '../src/d1-schema.ts';
+import { ensureTable } from '../src/d1-schema.ts';
 import { USERS_LEGACY_COLUMN_MIGRATIONS } from '../src/github-auth.ts';
 
 import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/artifact-upload.ts';
@@ -1832,20 +1831,11 @@ test('a missing user_id column is added without an error', async () => {
   const legacySqlite = new DatabaseSync(':memory:');
   legacySqlite.exec(`CREATE TABLE crawls (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);`);
   const legacyTracker = createSqliteD1Tracker(legacySqlite);
-  const addedFirst = await ensureD1ColumnIfMissing({
-    db: legacyTracker.db,
-    table: 'crawls',
-    column: 'user_id',
-    alterSql: "ALTER TABLE crawls ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'",
-  });
-  const addedSecond = await ensureD1ColumnIfMissing({
-    db: legacyTracker.db,
-    table: 'crawls',
-    column: 'user_id',
-    alterSql: "ALTER TABLE crawls ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'",
-  });
-  assert.equal(addedFirst, true);
-  assert.equal(addedSecond, false);
+  const columns = [{ column: 'user_id', alterSql: "ALTER TABLE crawls ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'" }];
+  const addedFirst = await ensureTable(legacyTracker.db, 'crawls', { columns });
+  const addedSecond = await ensureTable(legacyTracker.db, 'crawls', { columns });
+  assert.deepEqual(addedFirst, ['user_id']);
+  assert.deepEqual(addedSecond, []);
   assert.equal(legacyTracker.alterErrors.length, 0);
   assert.equal(legacyTracker.executedSql.filter((s) => /^\s*ALTER\s+TABLE/i.test(s)).length, 1);
 });
@@ -1860,7 +1850,7 @@ test('the users table is updated with one query and no error spans', async () =>
     promoted_by_owner_id TEXT, session_epoch INTEGER NOT NULL DEFAULT 1, disabled INTEGER NOT NULL DEFAULT 0,
     admitted_via TEXT, admitted_org TEXT, encrypted_gh_token TEXT, org_verified_at INTEGER);`);
   const migratedTracker = createSqliteD1Tracker(migrated);
-  const addedA = await ensureD1ColumnsIfMissing({ db: migratedTracker.db, table: 'users', columns: USERS_LEGACY_COLUMN_MIGRATIONS });
+  const addedA = await ensureTable(migratedTracker.db, 'users', { columns: USERS_LEGACY_COLUMN_MIGRATIONS });
   assert.deepEqual(addedA, []);
   assert.equal(migratedTracker.executedSql.filter(isAlter).length, 0, 'migrated schema must not run blind ALTERs');
   assert.equal(migratedTracker.executedSql.filter(isPragma).length, 1, 'one PRAGMA read for all seven columns');
@@ -1868,7 +1858,7 @@ test('the users table is updated with one query and no error spans', async () =>
 
   // Second sign-in on the same isolate: cached, no further D1 round-trips at all.
   const before = migratedTracker.executedSql.length;
-  assert.deepEqual(await ensureD1ColumnsIfMissing({ db: migratedTracker.db, table: 'users', columns: USERS_LEGACY_COLUMN_MIGRATIONS }), []);
+  assert.deepEqual(await ensureTable(migratedTracker.db, 'users', { columns: USERS_LEGACY_COLUMN_MIGRATIONS }), []);
   assert.equal(migratedTracker.executedSql.length, before);
 
   // Case B: legacy schema missing three columns -> exactly those three ALTERs, all succeed, columns now exist.
@@ -1877,7 +1867,7 @@ test('the users table is updated with one query and no error spans', async () =>
     promoted_by_owner_id TEXT, session_epoch INTEGER NOT NULL DEFAULT 1, disabled INTEGER NOT NULL DEFAULT 0,
     admitted_via TEXT);`);
   const legacyTracker = createSqliteD1Tracker(legacy);
-  const addedB = await ensureD1ColumnsIfMissing({ db: legacyTracker.db, table: 'users', columns: USERS_LEGACY_COLUMN_MIGRATIONS });
+  const addedB = await ensureTable(legacyTracker.db, 'users', { columns: USERS_LEGACY_COLUMN_MIGRATIONS });
   assert.deepEqual(addedB, ['admitted_org', 'encrypted_gh_token', 'org_verified_at']);
   assert.equal(legacyTracker.executedSql.filter(isAlter).length, 3);
   assert.equal(legacyTracker.alterErrors.length, 0);
@@ -1897,7 +1887,7 @@ test('the users table is updated with one query and no error spans', async () =>
       },
     }),
   };
-  const addedC = await ensureD1ColumnsIfMissing({ db: opaqueDb, table: 'users', columns: USERS_LEGACY_COLUMN_MIGRATIONS });
+  const addedC = await ensureTable(opaqueDb, 'users', { columns: USERS_LEGACY_COLUMN_MIGRATIONS });
   assert.equal(addedC.length, USERS_LEGACY_COLUMN_MIGRATIONS.length);
   assert.equal(attempted.filter(isAlter).length, USERS_LEGACY_COLUMN_MIGRATIONS.length);
 

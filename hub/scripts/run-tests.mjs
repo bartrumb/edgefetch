@@ -104,6 +104,7 @@ const suiteSpecs = [
   ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
   ['test/node-relay.test.ts', 'node-relay.test.mjs'],
   ['test/crawl-page-size.test.ts', 'crawl-page-size.test.mjs'],
+  ['test/job-records.test.ts', 'job-records.test.mjs'],
   ['test/node-page.test.ts', 'node-page.test.mjs'],
   ['test/mcp-schema-parity.test.ts', 'mcp-schema-parity.test.mjs'],
   ['test/mcp-session-redeploy.test.ts', 'mcp-session-redeploy.test.mjs'],

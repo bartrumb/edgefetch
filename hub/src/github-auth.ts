@@ -6,7 +6,7 @@
 import { base64ToBytes, bytesToBase64Url } from './bytes';
 import { SignJWT, jwtVerify } from 'jose';
 import { randomUrlToken, type HubUserRecord, type OAuthStore, type UserRole } from './oauth';
-import { ensureD1ColumnsIfMissing } from './d1-schema';
+import { ensureTable } from './d1-schema';
 import { oauthLimits } from './oauth/rules';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -97,8 +97,6 @@ export function resolveSessionSecret(env: GitHubAuthEnv): string | undefined {
   return signInSettings(env).signingSecret || undefined;
 }
 
-const migratedMetaDbSet = new WeakSet<object>();
-
 export async function reconcileUpgradedFounderOwners(params: {
   store?: Pick<OAuthStore, 'enforcePinnedFounderOwners'>;
   env?: Pick<GitHubAuthEnv, 'GITHUB_OWNER_ID'>;
@@ -108,11 +106,7 @@ export async function reconcileUpgradedFounderOwners(params: {
   if (!pinnedOwnerId) return;
   await params.store?.enforcePinnedFounderOwners(pinnedOwnerId);
   if (params.metaDb) {
-    const dbObj = params.metaDb as unknown as object;
-    if (!migratedMetaDbSet.has(dbObj)) {
-      await ensureD1ColumnsIfMissing({ db: params.metaDb, table: 'users', columns: USERS_PROMOTED_BY_MIGRATION });
-      migratedMetaDbSet.add(dbObj);
-    }
+    await ensureTable(params.metaDb, 'users', { columns: USERS_PROMOTED_BY_MIGRATION });
     await params.metaDb
       .prepare(
         `UPDATE users

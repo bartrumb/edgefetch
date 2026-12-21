@@ -73,6 +73,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- On the Cloudflare hub, polling an agent run from another Worker instance shows when the run has ended. Before, the first "processing" answer could be repeated until the run expired.
+- Cancelling an agent run holds when the run goes on in another Worker instance. Before, that instance could store it as running again.
+- Cancelling a batch scrape that has already ended keeps its result.
+- A crawl that runs out of time before it has read a page is `failed` on the Cloudflare hub, as on the self-hosted one, and not `completed` with no pages.
+- If a database table could not be brought up to date, the hub tries again on the next request and not only after a restart.
+- When an official API's reply stops halfway, the request fails and does not return half a reply.
 - **`/v2/scrape` can use your connected MCP servers, like `/v1/scrape`.** On the Cloudflare hub it took the options for them and
   ignored them. Pages of a `/v2/batch/scrape` now count against the limit of scrapes at once, as in `/v1/batch/scrape`.
 - **A fetch with a bad `collectionId` is refused.** The Cloudflare hub used to ignore the name, so the pages were fetched but

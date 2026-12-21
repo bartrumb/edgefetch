@@ -9,7 +9,7 @@ import type { AskNode, NodeAnswer } from './node-processing';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import type { OtelEnvConfig } from './otlp-export';
-import { ensureD1ColumnIfMissing } from './search-index';
+import { ensureTable } from './d1-schema';
 import { sanitizeStorageUserId, storageKey, type OptionalStorageBindings } from './storage';
 import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
@@ -102,31 +102,22 @@ function rememberRun(run: Run): void {
 
 // ── Runs in D1 and R2 ────────────────────────────────────────────────────────────────────────────────────────────────
 
-const HAS_TABLE = new WeakSet<object>();
 /** D1 refuses a value over 2 MB. */
 const MAX_HASHES_COLUMN_CHARS = 1_000_000;
 
 async function catalogTable(env: Env | undefined): Promise<D1Database | undefined> {
   const db = env?.META as D1Database | undefined;
-  if (!db || HAS_TABLE.has(db)) return db;
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS catalog_runs (
+  if (!db) return undefined;
+  await ensureTable(db, 'catalog_runs', {
+    create: `CREATE TABLE IF NOT EXISTS catalog_runs (
         catalog_id TEXT PRIMARY KEY, user_id TEXT NOT NULL DEFAULT 'owner', origin TEXT NOT NULL,
         platform TEXT NOT NULL, collection TEXT NOT NULL DEFAULT '', status TEXT NOT NULL,
         products_count INTEGER NOT NULL DEFAULT 0, variants_count INTEGER NOT NULL DEFAULT 0,
         pages_read INTEGER NOT NULL DEFAULT 0, artifact_id TEXT, hashes_json TEXT,
         summary_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
       )`,
-    )
-    .run();
-  await ensureD1ColumnIfMissing({
-    db,
-    table: 'catalog_runs',
-    column: 'user_id',
-    alterSql: "ALTER TABLE catalog_runs ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'",
+    columns: [{ column: 'user_id', alterSql: "ALTER TABLE catalog_runs ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'" }],
   });
-  HAS_TABLE.add(db);
   return db;
 }
 

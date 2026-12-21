@@ -227,7 +227,7 @@ export async function handleAgentArtifactUpload(params: {
 
   const key = r2ArtifactKey(retention, blobSha256);
   const stored = (copy: StoredCopy, step: string, isNew = false): Response => {
-    if (copy.uploadedAt !== undefined) recentUploads.set(key, copy.uploadedAt);
+    if (copy.uploadedAt !== undefined) recentUploads.set(copy.key, copy.uploadedAt);
     rememberDecodedArtifact(bucket, { retention: copy.retention, blobSha256, contentSha256, bytes: content }, now);
     times.done(step);
     return times.addTo(Response.json({ ok: true, stored: isNew, deduplicated: !isNew, key: copy.key }));

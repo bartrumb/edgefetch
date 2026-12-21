@@ -1002,3 +1002,64 @@ func TestFeed429CooldownUnpinsAndPeerHTTP429CoolsPeer(t *testing.T) {
 		t.Fatalf("cooled 429 peer was hit again: hits=%d", peerHits)
 	}
 }
+
+func TestWaitForIdleRoundMixedClaimedAndHostWaitDoesNotLeakSlot(t *testing.T) {
+	// If waitForIdleRound returns a plan with both a claimed batch and a host wait on another batch,
+	// askNodes must dispatch the claimed batch instead of sleeping and leaking its slot.
+	h := startTwoNodes(t, func(_ string, _ *http.Request, w http.ResponseWriter) error {
+		return bikeShop(w)
+	})
+	h.Server.sleep = sleepFor
+	h.Server.now = nil
+
+	busy1 := &agent.JobShape{Keys: []string{"site:alpha.example.com", "site:beta.example.com"}}
+	busy2 := &agent.JobShape{Keys: []string{"site:alpha.example.com", "site:beta.example.com"}}
+	h.Server.mu.Lock()
+	sess1 := h.agents["one"]
+	sess2 := h.agents["two"]
+	h.affinities["alpha.example.com"] = affinityEntry{siteID: "one", expiresAt: time.Now().Add(time.Minute)}
+	h.affinities["beta.example.com"] = affinityEntry{siteID: "two", expiresAt: time.Now().Add(time.Minute)}
+	sess1.mu.Lock()
+	sess1.running = append(sess1.running, busy1)
+	sess1.mu.Unlock()
+	sess2.mu.Lock()
+	sess2.running = append(sess2.running, busy2)
+	sess2.mu.Unlock()
+	h.Server.mu.Unlock()
+
+	released := make(chan struct{})
+	go func() {
+		defer close(released)
+		time.Sleep(60 * time.Millisecond)
+		h.Server.mu.Lock()
+		h.hostWaits["beta.example.com"] = time.Now().Add(200 * time.Millisecond)
+		h.Server.mu.Unlock()
+		sess1.release(busy1)
+		sess2.release(busy2)
+	}()
+
+	started := time.Now()
+	reply, via, status, err := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 10,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests: []crawl.Request{
+			{ID: "0", URL: "https://alpha.example.com/1", Kind: classify.KindPage},
+			{ID: "1", URL: "https://beta.example.com/2", Kind: classify.KindPage},
+		},
+	}, "agent", "", nil)
+	<-released
+	if err != nil || status != http.StatusOK || len(reply.Results) != 2 || via != "agent:one+two" {
+		t.Fatalf("mixed waitForIdleRound dispatch failed: status=%d via=%q err=%v reply=%+v", status, via, err, reply)
+	}
+	if elapsed := time.Since(started); elapsed < 180*time.Millisecond {
+		t.Fatalf("expected >= 180ms waiting for busy release + beta hostWait, took %v", elapsed)
+	}
+	for _, sess := range []*agentSession{sess1, sess2} {
+		sess.mu.Lock()
+		leaked := len(sess.running)
+		sess.mu.Unlock()
+		if leaked != 0 {
+			t.Fatalf("node %s leaked %d running slot(s) after mixed waitForIdleRound", sess.siteID, leaked)
+		}
+	}
+}

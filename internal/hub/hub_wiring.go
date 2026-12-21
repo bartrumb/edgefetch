@@ -344,12 +344,12 @@ func numberEvents(events []map[string]any) []map[string]any {
 func (s *Server) testConnector(ctx context.Context, caller hubauth.Principal, id string, unsaved *hubauth.ConnectedMcpServer) (map[string]any, int) {
 	routes := s.routes
 	if unsaved != nil {
-		deps := s.routes.deps
-		deps.SaveConnectedMcpTools = nil
-		deps.ListConnectedMcp = func(context.Context, string) ([]ConnectedMcpConfig, error) {
+		clone := *s.routes
+		clone.deps.SaveConnectedMcpTools = nil
+		clone.deps.ListConnectedMcp = func(context.Context, string) ([]ConnectedMcpConfig, error) {
 			return []ConnectedMcpConfig{{ID: id, Name: unsaved.Name, EndpointURL: unsaved.RemoteURL, Transport: unsaved.Transport, Enabled: true, PlainHeaders: unsaved.Headers}}, nil
 		}
-		routes = NewRouteHandler(deps)
+		routes = &clone
 	}
 	// Who is signed in to the dashboard may use their own connectors.
 	principal := AuthPrincipal{Authenticated: true, Kind: caller.Kind, UserID: caller.UserID, Role: caller.Role, IsOwner: caller.IsOwner, Scopes: []string{"mcp:call"}}

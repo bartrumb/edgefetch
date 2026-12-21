@@ -588,7 +588,7 @@ func (h *RouteHandler) storedJob(ctx context.Context, kind, id, ownerID string) 
 	h.mem.mu.RLock()
 	rec, ok := h.mem.jobs[kind+":"+id]
 	h.mem.mu.RUnlock()
-	if !ok || (rec.OwnerID != "" && ownerID != "" && ownerID != "owner" && rec.OwnerID != ownerID) {
+	if !ok || !mayAccessJob(rec.OwnerID, ownerID) {
 		return nil, false
 	}
 	cp := rec
@@ -603,7 +603,7 @@ func (h *RouteHandler) cancelStoredJob(ctx context.Context, kind, id, ownerID st
 	defer h.mem.mu.Unlock()
 	k := kind + ":" + id
 	rec, ok := h.mem.jobs[k]
-	if !ok || (rec.OwnerID != "" && ownerID != "" && ownerID != "owner" && rec.OwnerID != ownerID) {
+	if !ok || !mayAccessJob(rec.OwnerID, ownerID) {
 		return false
 	}
 	if jobIsActive(rec.Status) {

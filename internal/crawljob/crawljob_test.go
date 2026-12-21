@@ -3,6 +3,7 @@ package crawljob
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -272,4 +273,11 @@ func TestJobsToDrop(t *testing.T) {
 	add("gh_2", 1, now-5000)
 	add("owner", maxKeptJobs, now-1000)
 	check("who has the most loses one", "owner-0")
+}
+
+func TestStatusReplyAvoidsSignedOverflow(t *testing.T) {
+	reply := StatusReply(Record{ID: "crw_1", UserID: "owner", Status: "completed"}, math.MaxInt-5, 25, 10)
+	if reply["hasMore"] != false || reply["nextOffset"] != nil {
+		t.Fatalf("near-MaxInt offset wrapped: hasMore=%v nextOffset=%v", reply["hasMore"], reply["nextOffset"])
+	}
 }

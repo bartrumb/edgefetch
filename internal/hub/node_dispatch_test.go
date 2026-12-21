@@ -17,11 +17,29 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/coder/websocket"
 )
+
+func (s *Server) hasConnectedCandidate(host, preferredSite string, needsBrowser bool) bool {
+	return s.hasConnectedCandidateForHosts([]string{host}, preferredSite, needsBrowser)
+}
+
+func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
+	return s.pickAgentForHosts(job, []string{host}, preferredSite, needsBrowser, exclude)
+}
+
+func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, error) {
+	rep, _, err := s.dispatchToSessionRaw(ctx, sess, slot, call, traceMap)
+	return rep, err
+}
+
+func (s *Server) allCoolingUntil(host string, needsBrowser bool) time.Time {
+	return s.allCoolingUntilHosts([]string{host}, needsBrowser)
+}
 
 // twoNodes is a hub with the nodes "one" and "two". Both read with a real crawler from a web that the test describes.
 type twoNodes struct {

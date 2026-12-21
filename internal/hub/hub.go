@@ -442,8 +442,7 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 	for _, k := range keys {
 		kids = append(kids, k.Kid)
 	}
-	w.Header().Set("Cache-Control", "public, max-age=3600")
-	writeJSON(w, http.StatusOK, hubpages.BotDocument(hubpages.BotParams{
+	body, _ := json.Marshal(hubpages.BotDocument(hubpages.BotParams{
 		Version:      agent.Version,
 		UserAgent:    s.cfg.UserAgent,
 		Contact:      s.cfg.BotContactURL,
@@ -452,6 +451,12 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 		SelfSigned:   s.cfg.BotSigner != nil,
 		ExemptsHosts: len(s.effectiveRobotsBypassHosts()) > 0,
 	}))
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
 }
 
 type statusResponseWriter struct {

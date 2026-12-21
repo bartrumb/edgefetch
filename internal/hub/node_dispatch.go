@@ -119,8 +119,20 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 			ctx = crawl.WithSetStore(ctx, localSetStore{store: d.s.store, ownerID: owner})
 		}
 		reply := crawl.ExecuteCallWithTrace(ctx, local, d.partFor(indices), hdr, crawl.CallLogger(d.s.log, hdr), nil)
-		_, retry := d.takeBatch(indices, reply, nil, "local-hub")
-		d.pending = retry
+		judged, retry := d.takeBatch(indices, reply, nil, "local-hub")
+		d.s.rememberVerdicts(nil, d.requests, indices, judged)
+		ran := make(map[int]bool, len(indices))
+		for _, idx := range indices {
+			ran[idx] = true
+		}
+		merged := slices.Clone(retry)
+		for _, idx := range d.pending {
+			if !ran[idx] && !slices.Contains(merged, idx) {
+				merged = append(merged, idx)
+			}
+		}
+		slices.Sort(merged)
+		d.pending = merged
 		d.askPeers()
 	}
 	return d.reply(), d.via(), http.StatusOK, nil
@@ -186,14 +198,8 @@ func (d *nodeDispatch) askNodes() {
 		d.hasNodes = d.hasNodes || plan.hasNodes
 		if len(plan.claimed) == 0 {
 			if !plan.waitUntil.IsZero() {
-				before := d.s.clock()
-				if !d.waitForHost(plan.waitUntil) {
-					d.canceled = true
+				if !d.sleepHostWait(plan.waitUntil, &effectiveNow) {
 					return
-				}
-				after := d.s.clock()
-				if after.Before(plan.waitUntil) && after.Sub(before) < plan.waitUntil.Sub(before)/2 {
-					effectiveNow = later(effectiveNow, plan.waitUntil)
 				}
 				continue
 			}
@@ -206,15 +212,9 @@ func (d *nodeDispatch) askNodes() {
 			}
 			if plan.anyBusy && !d.anyTried() && d.s.cfg.FallbackCrawler == nil {
 				plan = d.waitForIdleRound(effectiveNow)
-				if !plan.waitUntil.IsZero() {
-					before := d.s.clock()
-					if !d.waitForHost(plan.waitUntil) {
-						d.canceled = true
+				if len(plan.claimed) == 0 && !plan.waitUntil.IsZero() {
+					if !d.sleepHostWait(plan.waitUntil, &effectiveNow) {
 						return
-					}
-					after := d.s.clock()
-					if after.Before(plan.waitUntil) && after.Sub(before) < plan.waitUntil.Sub(before)/2 {
-						effectiveNow = later(effectiveNow, plan.waitUntil)
 					}
 					continue
 				}
@@ -421,14 +421,8 @@ func (d *nodeDispatch) waitForLocalHosts(indices []int) (time.Time, string) {
 		if until.After(d.deadline) {
 			return until, host
 		}
-		before := d.s.clock()
-		if !d.waitForHost(until) {
-			d.canceled = true
+		if !d.sleepHostWait(until, &effectiveNow) {
 			return until, host
-		}
-		after := d.s.clock()
-		if after.Before(until) && after.Sub(before) < until.Sub(before)/2 {
-			effectiveNow = later(effectiveNow, until)
 		}
 	}
 }
@@ -521,6 +515,19 @@ func (d *nodeDispatch) waitForHost(until time.Time) bool {
 	return wait <= 0 || d.s.sleep(d.ctx, wait) == nil
 }
 
+func (d *nodeDispatch) sleepHostWait(until time.Time, effectiveNow *time.Time) bool {
+	before := d.s.clock()
+	if !d.waitForHost(until) {
+		d.canceled = true
+		return false
+	}
+	after := d.s.clock()
+	if after.Before(until) && after.Sub(before) <= until.Sub(before)/2 {
+		*effectiveNow = later(*effectiveNow, until)
+	}
+	return true
+}
+
 func (d *nodeDispatch) reply() crawl.FetchReply {
 	if d.whole != nil {
 		return *d.whole
@@ -588,14 +595,8 @@ func (d *nodeDispatch) askPeers() {
 			if until.After(d.deadline) {
 				return
 			}
-			before := d.s.clock()
-			if !d.waitForHost(until) {
-				d.canceled = true
+			if !d.sleepHostWait(until, &effectiveNow) {
 				return
-			}
-			after := d.s.clock()
-			if after.Before(until) && after.Sub(before) < until.Sub(before)/2 {
-				effectiveNow = later(effectiveNow, until)
 			}
 		}
 		indices := slices.Clone(d.pending)
@@ -934,11 +935,13 @@ func (s *Server) rememberVerdicts(sess *agentSession, requests []nodecall.Reques
 		}
 		if verdict.CoolNodeMs > 0 {
 			until := now.Add(time.Duration(verdict.CoolNodeMs) * time.Millisecond)
-			key := coolingKey(sess.siteID, host)
-			s.cooldowns[key] = later(s.cooldowns[key], until)
-			if sess.publicIP != "" {
-				ipKey := coolingKey(nodecall.AddressKey(sess.publicIP), host)
-				s.cooldowns[ipKey] = later(s.cooldowns[ipKey], until)
+			if sess != nil {
+				key := coolingKey(sess.siteID, host)
+				s.cooldowns[key] = later(s.cooldowns[key], until)
+				if sess.publicIP != "" {
+					ipKey := coolingKey(nodecall.AddressKey(sess.publicIP), host)
+					s.cooldowns[ipKey] = later(s.cooldowns[ipKey], until)
+				}
 			}
 			if verdict.HostWaitMs > 0 {
 				if s.hostWaits == nil {
@@ -947,7 +950,7 @@ func (s *Server) rememberVerdicts(sess *agentSession, requests []nodecall.Reques
 				s.hostWaits[host] = later(s.hostWaits[host], now.Add(time.Duration(verdict.HostWaitMs)*time.Millisecond))
 			}
 		}
-		if verdict.Unpin && s.affinities[host].siteID == sess.siteID {
+		if sess != nil && verdict.Unpin && s.affinities[host].siteID == sess.siteID {
 			delete(s.affinities, host)
 		}
 	}

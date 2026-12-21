@@ -203,7 +203,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   const dispatchMs = Date.now() - dispatchStartMs;
   const { via = target, queueWaitMs: queueWait, retryAfter, bodyText: rawCompletedBody } = res;
   const { bodyText, hydrateR2Ms } = await shapeReplyBody(env, call, res.status, rawCompletedBody);
-  recordBypass(call, spans);
+  recordBypass(res.status, bodyText, spans);
 
   // Move R2 manifest write + Cloudflare Workflows `INGEST.create(...)` + activity-log RPC off the
   // synchronous HTTP response path into `ctx.waitUntil(...)` whenever `env.INGEST` and `ctx.waitUntil` are bound!

@@ -4,6 +4,7 @@ import { hubShardNames } from './hub-shards';
 import { pruneExpiredFetchHistory } from './ingest';
 import {
   buildTrackerListWsFrames,
+  isTrackerListDisabled,
   refreshHubTrackerList,
 } from './tracker-list';
 
@@ -12,7 +13,7 @@ export async function runScheduled(env: Env): Promise<void> {
     await pruneExpiredFetchHistory(env.META).catch(() => undefined);
   }
   const trackerBucket = env.ARTIFACTS ?? env.TRACKER_BUCKET;
-  if (trackerBucket) {
+  if (trackerBucket && !isTrackerListDisabled(env)) {
     const shardNames = hubShardNames(env.HUB_SHARDS);
     const hubShard = (name: string) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
     const settingVal = env.AGENT_HUB ? await hubShard(shardNames[0]).getHubSetting('tracker_list').catch(() => null) : null;

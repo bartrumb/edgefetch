@@ -19,7 +19,9 @@ import {
   buildTrackerListWsFrames,
   type StoredTrackerList,
 } from '../src/tracker-list';
-import { base64ToBytes, gunzip } from '../src/bytes';
+import { base64ToBytes, gunzip, gzip, sha256Hex } from '../src/bytes';
+import { replyEvents } from '../src/activity-log';
+import { recordBypass } from '../src/routes/hub-fetch-reply';
 
 import { executeCatalogCall, getCatalogRecords, resetCatalogStateForTests } from '../src/catalog';
 import { createTestHubEngine } from './support/stores.ts';
@@ -1023,6 +1025,81 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
     }
   } finally {
     process.off('unhandledRejection', onUnhandled);
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('stored tracker bounds, empty frame array, malformed replyEvents, and redirected recordBypass', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'ef-tracker-stored-'));
+  try {
+    // 1. Corrupt R2 blob with valid SHA-256 but fewer than 5,000 hosts must be rejected on cold load.
+    const bucket = new NodeFsR2Bucket(join(tmp, 'r2'));
+    const tiny = new TextEncoder().encode('a.tracker.example\nb.tracker.example\n');
+    await bucket.put('system/tracker-list/hosts.txt.gz', await gzip(tiny));
+    await bucket.put(
+      'system/tracker-list/meta.json',
+      JSON.stringify({
+        version: '202612210001',
+        lastModified: null,
+        etag: null,
+        fetchedAt: Date.now(),
+        hostCount: 5500,
+        rawParsedHostCount: 5500,
+        sha256: await sha256Hex(tiny),
+        sourceUrl: EASYPRIVACY_SOURCE_URL,
+        licenseUrl: EASYPRIVACY_LICENCE_URL,
+      }),
+    );
+    assert.equal(await loadStoredTrackerList(bucket), null, 'stored tracker list below MinHosts must be rejected');
+
+    // 2. Empty version or hostsGzipB64 returns [] (not null).
+    const emptyFrames = buildTrackerListWsFrames({
+      meta: {
+        version: '',
+        lastModified: null,
+        etag: null,
+        fetchedAt: 0,
+        hostCount: 0,
+        rawParsedHostCount: 0,
+        sha256: '',
+        sourceUrl: EASYPRIVACY_SOURCE_URL,
+        licenseUrl: EASYPRIVACY_LICENCE_URL,
+      },
+      hostsGzipB64: '',
+    });
+    assert.ok(Array.isArray(emptyFrames) && emptyFrames.length === 0);
+
+    // 3. replyEvents must not throw TypeError when JSON results is non-array.
+    for (const badBody of ['{"results":{}}', '{"results":"failed"}', '{"results":0}', '{"results":false}']) {
+      const evs = replyEvents({ source: 'fetch', target: 'agent', via: 'hub', httpStatus: 500 }, badBody);
+      assert.equal(evs.length, 1);
+      assert.equal(evs[0]?.level, 'error');
+    }
+
+    // 4. recordBypass captures redirected robots_bypass hosts from reply trace on 200 and ignores 500.
+    const makeSpan = () => {
+      const attrs: Record<string, unknown> = {};
+      return { attrs, setAttribute: (k: string, v: unknown) => { attrs[k] = v; } };
+    };
+    const spanOk = makeSpan();
+    const replyWithRedirect = JSON.stringify({
+      results: [
+        {
+          trace: [
+            { step: 'robots_bypass', host: 'staging.owned.example.com' },
+            { step: 'robots_bypass', host: 'docs.staging.owned.example.com' },
+          ],
+        },
+      ],
+    });
+    recordBypass(200, replyWithRedirect, { span: spanOk, dispatchSpan: makeSpan(), activeParent: undefined } as never);
+    assert.equal(spanOk.attrs['edgefetch.robots.bypassed'], true);
+    assert.equal(spanOk.attrs['edgefetch.robots.bypass_host'], 'staging.owned.example.com,docs.staging.owned.example.com');
+
+    const spanErr = makeSpan();
+    recordBypass(500, replyWithRedirect, { span: spanErr, dispatchSpan: makeSpan(), activeParent: undefined } as never);
+    assert.equal(spanErr.attrs['edgefetch.robots.bypassed'], undefined);
+  } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 });

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/url"
 	"slices"
 	"strings"
@@ -38,11 +39,11 @@ func (a Answer) Next() (string, error) {
 			return "", errors.New("too many redirects")
 		}
 		from, err := url.Parse(a.Asked)
-		if err != nil {
-			return "", err
+		if err != nil || from.Scheme == "" || from.Host == "" {
+			return "", errors.New("invalid source URL")
 		}
 		to, err := from.Parse(location)
-		if err != nil {
+		if err != nil || to.User != nil {
 			return "", errors.New("invalid redirect location URL")
 		}
 		if to.Scheme != from.Scheme || to.Host != from.Host {
@@ -53,10 +54,26 @@ func (a Answer) Next() (string, error) {
 	if a.Status != 200 {
 		return "", fmt.Errorf("unexpected HTTP status %d", a.Status)
 	}
-	if kind := strings.ToLower(strings.TrimSpace(a.ContentType)); !strings.HasPrefix(kind, "text/plain") {
-		return "", fmt.Errorf("invalid content-type %q (expected text/plain)", kind)
+	mediaType, _, err := mime.ParseMediaType(a.ContentType)
+	if err != nil || !strings.EqualFold(mediaType, "text/plain") {
+		return "", fmt.Errorf("invalid content-type %q (expected text/plain)", strings.TrimSpace(a.ContentType))
 	}
 	return "", nil
+}
+
+// ReadStored splits a persisted newline-delimited host list and verifies its count is within [MinHosts, MaxHosts].
+func ReadStored(raw string) ([]string, error) {
+	lines := strings.Split(strings.TrimSpace(raw), "\n")
+	hosts := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if h := strings.TrimSpace(line); h != "" {
+			hosts = append(hosts, h)
+		}
+	}
+	if len(hosts) < MinHosts || len(hosts) > MaxHosts {
+		return nil, fmt.Errorf("stored host count %d outside [%d, %d]", len(hosts), MinHosts, MaxHosts)
+	}
+	return hosts, nil
 }
 
 // Packed is a list as a hub keeps it and sends it to the nodes.
@@ -71,7 +88,7 @@ type Packed struct {
 // Frames returns the messages that bring the list to a node.
 func (p Packed) Frames() []string {
 	if p.Version == "" || p.Hosts == "" {
-		return nil
+		return []string{}
 	}
 	if len(p.Hosts) <= maxSingleFrame {
 		return []string{frame(struct {

@@ -60,13 +60,14 @@ func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Re
 		var req ScrapeRequest
 		b, _ := json.Marshal(payload)
 		_ = json.Unmarshal(b, &req)
-		out, via, status := h.ExecuteScrape(r.Context(), req, r.Header, pr.EffectiveOwnerID())
+		ans := h.executeScrapeAnswer(r.Context(), req, r.Header, pr.EffectiveOwnerID())
+		out, via, status := ans.body, ans.via, ans.status
 		if via != "" {
 			w.Header().Set("X-Crawler-Via", via)
 		}
 		delete(out, "_etag")
 		if okVal, _ := out["ok"].(bool); status != http.StatusOK || !okVal {
-			passOnRetryAfter(w, status, out)
+			passOnRetryAfter(w, status, out, ans.retryAfterSec)
 			writeJSON(w, status, map[string]any{
 				"success": false,
 				"error":   firstNonEmpty(strField(out["problem"]), strField(out["error"]), "scrape_failed"),

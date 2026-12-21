@@ -40,3 +40,24 @@ func TestHowAScrapeIsRead(t *testing.T) {
 		t.Errorf("a member's page is private, and a server is not asked against their wish: %+v", s)
 	}
 }
+
+func TestOpenScrapeNilPayloadAndPrivateRefusals(t *testing.T) {
+	// Must not panic when payload is nil for a non-owner member.
+	s := OpenScrape(nil, "gh_7", true)
+	if s.Refusal != nil || !s.Private || s.Payload["visibility"] != "private" {
+		t.Fatalf("nil payload for member: %+v", s)
+	}
+	// Refusals for members or private payloads must preserve Private: true.
+	for _, tc := range []struct {
+		name, raw, user string
+	}{
+		{"member refusal", `{"useConnectedMcp":true}`, "gh_7"},
+		{"owner preferMcp refusal", `{"preferMcp":true}`, "owner"},
+		{"owner explicit private refusal", `{"visibility":"private","useConnectedMcp":true}`, "owner"},
+	} {
+		got := openScrape(t, tc.raw, tc.user, false)
+		if got.Refusal == nil || got.Refusal.Status != 403 || !got.Private {
+			t.Errorf("%s: refusal=%+v private=%v, want 403 private=true", tc.name, got.Refusal, got.Private)
+		}
+	}
+}

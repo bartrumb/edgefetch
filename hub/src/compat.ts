@@ -90,6 +90,7 @@ interface CompatCall extends Omit<CompatParams, 'tracer'> {
   userId: string | undefined;
   principal: string;
   mayFetch: boolean;
+  mayCallMcp: boolean;
   payload: Json;
   id: string;
   plan: Plan;
@@ -210,7 +211,7 @@ async function storedAgent(c: CompatCall, read: (run: NonNullable<Awaited<Return
 }
 
 const ACTIONS: Record<string, (c: CompatCall, source: string) => Promise<Answer | Response>> = {
-  scrape: (c, source) => scrapeInPlace(c, c.payload, c.userId ?? 'owner', source),
+  scrape: (c, source) => scrapeInPlace(c, c.payload, c.userId ?? 'owner', source, c.mayCallMcp),
   map: (c, source) => withMapSlot(c, () => c.askNode({ path: '/v1/map', payload: c.payload, userId: c.userId, source })),
   extract: (c, source) => withExtractSlots(c, () => c.askNode({ path: '/v1/extract', payload: c.payload, userId: c.userId, source })),
   search: (c, source) =>
@@ -301,6 +302,7 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
       userId: auth.ok ? auth.userId : 'owner',
       principal: auth.ok ? auth.principal : 'compat',
       mayFetch: !auth.ok || auth.scopes.includes('crawl:fetch'),
+      mayCallMcp: !auth.ok || auth.scopes.includes('mcp:call'),
     },
     `compat:${service}:${plan.action}`,
   );

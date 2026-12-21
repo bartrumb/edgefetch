@@ -932,6 +932,20 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		t.Fatalf("expected 503 when no fallback and peers fail, got status=%d err=%v", status, err)
 	}
 
+	// Expire limitedPeer's cooldown and host wait, and confirm live DispatchOrFallback recovers and cleans up expired peer cooldowns.
+	s.mu.Lock()
+	s.cooldowns[coolingKey("peer:"+limitedPeer.URL, "ex.example")] = time.Now().Add(-time.Second)
+	delete(s.hostWaits, "ex.example")
+	s.mu.Unlock()
+	peerAccepts.Store(true)
+	_, viaCooldownExpired, _, errCooldownExpired := s.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 5,
+		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
+	}, "auto", "", nil)
+	if errCooldownExpired != nil || !strings.HasPrefix(viaCooldownExpired, "peer:") {
+		t.Fatalf("expected expired peer cooldown cleanup & peer success, got via=%q err=%v", viaCooldownExpired, errCooldownExpired)
+	}
+
 	// Connect 2 agents over WS: agent-1 cannot connect -> agent-2 answers. A challenge stays with agent-1.
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/agent/ws"
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

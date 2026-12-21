@@ -28,7 +28,6 @@ import {
 
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../src/batch-scrape';
 import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCrawlJobStatus, previewCrawlParams } from '../src/crawl-job';
-import { computeMarkdownChanges } from '../src/node-page';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
 import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer } from '../src/otel';
@@ -464,19 +463,7 @@ test('scrape formats, prompt injection, batch scrape and the /v2 routes', async 
     };
   };
 
-  // 4. `previewCrawlParams` + `batch/scrape` + Root `/v2/scrape` & `/v2/batch/scrape` drop-in Firecrawl compatibility!
-  const preview = previewCrawlParams({
-    url: 'https://docs.example.com',
-    prompt: 'Crawl only /docs and /api up to 40 pages at depth 3, skip /changelog, allow subdomains',
-  });
-  assert.equal(preview.ok, true);
-  const previewData = preview.body.data as Record<string, unknown>;
-  assert.equal(previewData.limit, 40);
-  assert.equal(previewData.maxDiscoveryDepth, 3);
-  assert.equal(previewData.allowSubdomains, true);
-  assert.deepEqual(previewData.includePaths, ['/docs', '/api']);
-  assert.deepEqual(previewData.excludePaths, ['/changelog']);
-
+  // 4. Root `/v2/scrape` and `/v2/batch/scrape`, as Firecrawl clients call them.
   // Root `/v2/scrape` (zero `/compat/firecrawl` prefix needed!)
   const v2Req = new Request('https://hub.example.com/v2/scrape', {
     method: 'POST',
@@ -691,10 +678,8 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
     });
     assert.ok(extRes.data);
   }
-  assert.equal(computeMarkdownChanges('line1\nline2', 'line1\nline2\nline3').status, 'changed');
-  assert.equal(computeMarkdownChanges(null, 'new').status, 'new');
 
-  const sig = await signWebhookPayload('wh-sec', 1700000000, '{"ok":true}');
+  const sig = await signWebhookPayload('wh-sec', '1700000000.{"ok":true}');
   assert.ok(sig.startsWith('sha256=') || sig.length > 16);
   const whRes = await deliverSignedWebhook({
     webhook: { url: 'https://hooks.example.com/cb', events: ['crawl.completed'], secret: 'wh-sec' },
@@ -1381,11 +1366,11 @@ test('search index: chunking, capacity, and extract with rendering, archive and 
     '~~~python',
     'print("unclosed fence")',
   ].join('\n');
-  const passages = splitPassages(richMd);
+  const { passages } = splitPassages(richMd);
   assert.ok(passages.length >= 2);
   assert.ok(passages.some((c) => c.text.includes('| ColA | ColB |')));
   assert.ok(passages.some((c) => c.text.includes('```ts')));
-  assert.equal(splitPassages('   ').length, 0);
+  assert.equal(splitPassages('   ').passages.length, 0);
 
   // 2. D1FtsSearchIndex: multi-batch (>40 chunks), capacity warning callback, capacity_reached initial & mid-loop
   let warnedSize = 0;
@@ -1523,8 +1508,6 @@ test('a crawl is stored, reported, cancelled and started over a Workflow, and ba
   }
 
   assert.equal(previewCrawlParams({ url: 'http://bad' }).status, 400);
-  const prevOk = previewCrawlParams({ url: 'https://docs.example.com/', prompt: 'only /docs and /api skip /admin limit 10 depth 3 allow subdomains sitemap only' });
-  assert.equal(prevOk.ok, true);
   assert.equal((await startOrExecuteBatchScrape({ payload: { urls: [] }, executeScrape: async () => ({ status: 200, body: {} }) })).status, 400);
   assert.equal((await startOrExecuteBatchScrape({ payload: { urls: Array.from({ length: 101 }, () => 'https://example.com') }, executeScrape: async () => ({ status: 200, body: {} }) })).status, 400);
   assert.equal((await startOrExecuteBatchScrape({ payload: { urls: ['http://bad'] }, executeScrape: async () => ({ status: 200, body: {} }) })).status, 400);
@@ -2942,7 +2925,6 @@ test('web search: rare paths', async () => {
 });
 
 test('search index and crawl: rare paths', async () => {
-  assert.equal(computeMarkdownChanges('Line 1\r\nLine 2', 'Line 1\nLine 2').status, 'same');
   assert.equal((await deliverSignedWebhook({ webhook: { url: 'http://127.0.0.1/bad' }, event: 'crawl.started', crawlId: 'c1', data: {} })).delivered, false);
 
   // createCrawlJob error branches + executeCrawlJob cancelled before/during/after, runtimeBudgetMs exceeded, 502 wave, crawlEntireDomain:false, ignoreQueryParameters, deduplicateSimilarURLs, nextFrontier sort

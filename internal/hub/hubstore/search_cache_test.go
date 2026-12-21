@@ -42,4 +42,14 @@ func TestExecuteWebSearchServesRepeatsFromThePerProviderCache(t *testing.T) {
 	if out, _ := ExecuteWebSearch(context.Background(), cfg, SearchParams{Payload: []byte(`{"query":"what is a cache","noCache":true}`)}); out["trace"].([]websearch.TraceStep)[0].Code != "bypass" || calls.Load() != 2 {
 		t.Fatalf("noCache bypasses the cache: %v", out["trace"])
 	}
+	private, err := ExecuteWebSearch(context.Background(), cfg, SearchParams{Query: "what is a cache", Private: true})
+	if err != nil || private["trace"].([]websearch.TraceStep)[0].Code != "bypass" || calls.Load() != 3 {
+		t.Fatalf("a private search must not read the shared cache: %v %v", private["trace"], err)
+	}
+	if _, err := ExecuteWebSearch(context.Background(), cfg, SearchParams{Query: "what does a member ask?", Private: true}); err != nil {
+		t.Fatal(err)
+	}
+	if out := run("what does a member ask?"); out["trace"].([]websearch.TraceStep)[0].Code != "miss" {
+		t.Fatalf("a private search must not fill the shared cache: %v", out["trace"])
+	}
 }

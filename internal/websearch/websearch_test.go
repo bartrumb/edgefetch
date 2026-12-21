@@ -458,11 +458,11 @@ func TestPlanBudgetsBreakersAndCaps(t *testing.T) {
 	if p.Phases[0][0] != "serper" || !p.Breakers["serper"].Probing {
 		t.Fatalf("half-open probe planned: %+v", p.Breakers)
 	}
-	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCapUSD: map[string]float64{"tavily": 5}})
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCaps: map[string]string{"tavily": "5"}})
 	if len(p.Fallback) != 0 {
 		t.Fatal("a cap with unknown spend fails closed")
 	}
-	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCapUSD: map[string]float64{"tavily": 5}, MonthSpentUSD: map[string]float64{"tavily": 1}, SpendKnown: true})
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCaps: map[string]string{"tavily": "5"}, MonthSpentUSD: map[string]float64{"tavily": 1}, SpendKnown: true})
 	if len(p.Fallback) != 1 {
 		t.Fatal("under the cap the provider stays")
 	}

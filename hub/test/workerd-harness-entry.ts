@@ -332,7 +332,7 @@ export default {
           return new Response('ok', { status: 200 });
         },
       });
-      const expectedSig = `sha256=${await signWebhookPayload('whsec_test_123', capturedTs, capturedBody)}`;
+      const expectedSig = `sha256=${await signWebhookPayload('whsec_test_123', `${capturedTs}.${capturedBody}`)}`;
       const ssrfBlocked = await deliverSignedWebhook({
         webhook: { url: 'https://127.0.0.1/hook', secret: 'whsec_test_123' },
         event: 'crawl.completed',

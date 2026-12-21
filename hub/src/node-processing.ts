@@ -8,55 +8,21 @@
  */
 import type { HubEventInput } from './activity-log';
 import { MAX_ARTIFACT_SET_BYTES } from './artifact-set';
-import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { recordNodeFetches } from './node-fetch-log';
-import { findOfficialApis, type KeyStores, type RefusedPage, withoutCallerKeys } from './node-official-api';
+import { findOfficialApis, type KeyStores, type RefusedPage } from './node-official-api';
 import { addHubPart, splitPayload } from './node-page';
 import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayCatalog, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { storeNodeScreenshots } from './node-screenshots';
 import { getActiveRequestTracer } from './otel';
 import { type SalaryObservation, storeSalaryObservations } from './salaries';
 import { type OptionalStorageBindings, sanitizeStorageUserId, storeMarkdown } from './storage';
+import { callCoreWasm, WasmInputBudgetExceededError } from './wasm-bridge';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody, opts?: RelayOptions): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
 }
 
 const MAX_EXTRACT_URLS = 20;
-
-/** Whether only a node with a browser can answer. */
-function asksForBrowser(payload: Record<string, unknown>): boolean {
-  const mode = typeof payload.renderMode === 'string' ? payload.renderMode.trim().toLowerCase() : '';
-  return (
-    mode === 'always' ||
-    mode === 'browser' ||
-    payload.mobile === true ||
-    (Array.isArray(payload.actions) && payload.actions.length > 0) ||
-    (Array.isArray(payload.formats) && payload.formats.some((f) => (typeof f === 'string' ? f : (f as { type?: unknown } | null)?.type) === 'screenshot'))
-  );
-}
-
-/** Whether the caller takes an answer that was kept for a while. */
-function acceptsCachedAnswer(payload: Record<string, unknown>): boolean {
-  return payload.noCache !== true && Number(payload.maxAgeMs ?? payload.maxAge) > 0;
-}
-
-/**
- * The node that holds a kept browser session, and the ID the session has there: `<node>.<ID>`. The node signs its ID for
- * the caller and their client, so only they can use it.
- */
-function sessionOf(payload: Record<string, unknown>): { site: string; id: string } | null {
-  const m = typeof payload.sessionId === 'string' ? /^([a-z0-9][a-z0-9_-]{0,31})\.(efi_[0-9a-z.]+)$/i.exec(payload.sessionId.trim()) : null;
-  return m ? { site: m[1]!.toLowerCase(), id: m[2]! } : null;
-}
-
-/** Whether a request names this hub's own address, which the hub refuses. A node would not know it. */
-function asksForHubItself(payload: Record<string, unknown>, selfHost: string | undefined): boolean {
-  if (!selfHost) return false;
-  return [payload.url, ...(Array.isArray(payload.urls) ? payload.urls : [])].some(
-    (u) => typeof u === 'string' && URL.canParse(u.trim()) && new URL(u.trim()).hostname === selfHost,
-  );
-}
 
 /** Stores the pages a node sent back. One that cannot be stored is logged: only a later `read_artifact` needs it. */
 async function storePages(bucket: R2Bucket, userId: string, privateOnly: boolean, reply: RelayReplyBody): Promise<void> {
@@ -117,14 +83,13 @@ export interface NodeDeps {
 
 /** The web search this hub can run for a node: "serper" when it has that provider, else "any". */
 function searchForNode(env: object): RelayRequestBody['search'] {
-  const keys = env as Record<string, unknown>;
-  if (keys.SERPER_API_KEY) return 'serper';
-  return keys.BRAVE_API_KEY || keys.TAVILY_API_KEY || keys.SEARXNG_URL || keys.SEARCH ? 'any' : undefined;
+  const configured = Object.entries(env).filter(([, value]) => value).map(([name]) => name);
+  return callCoreWasm<{ mode: 'serper' | 'any' | '' }>('node_search_mode', { configured }).mode || undefined;
 }
 
-function refusal(status: number, error: string, message: string): NodeAnswer {
-  return { status, via: 'hub', body: { ok: false, error, message } };
-}
+const tooLarge = (): NodeAnswer => ({
+  status: 413, via: 'hub', body: { ok: false, error: 'payload_too_large', message: 'The request is over 4 MiB.' },
+});
 
 /** What a node may say on this hub's trace about the answer it gave. */
 const NODE_TRACE_ATTRIBUTES = [
@@ -167,30 +132,18 @@ export function createAskNode(deps: NodeDeps): AskNode {
     const env = call.keepNothing ? {} : deps.env;
     const bucket = path === '/v1/crawl' ? undefined : env.ARTIFACTS; // a crawl stores its own pages
     const userId = sanitizeStorageUserId(call.userId);
-    let isPrivate = isPrivateRequestPayload(payload, userId);
-    if (asksForHubItself(payload, selfHost)) return refusal(400, 'invalid_url', `disallowed hostname: ${selfHost}`);
-    const cookies = cookiesRefused(payload);
-    if (cookies) return { status: 400, via: 'hub', body: cookies };
-
     const readsPages = path === '/v1/scrape' || path === '/v1/extract';
-    const split = readsPages
-      ? splitPayload(payload, { env, userId, isPrivate, selfHost })
-      : { ok: true as const, forNode: payload, part: null };
-    if (!split.ok) return refusal(split.status, split.error, 'Invalid or unauthorized collectionId');
-    const { part } = split;
-
-    // The hub picks the node and has tried the caller's connected servers, so the node need not know about either. With
-    // `target` "agent" the node would look for nodes of its own.
-    const { site, target: _target, auth: _auth, preferMcp: _prefer, useConnectedMcp: _connected, allowedMcpTools: _tools, ...rest } = split.forNode;
-    const forNode = withoutCallerKeys(rest);
-    let onlySite = typeof site === 'string' ? site.trim().toLowerCase() : '';
-    const session = path === '/v1/interact' ? sessionOf(payload) : null;
-    if (session) {
-      onlySite = session.site;
-      forNode.sessionId = session.id;
-    } else if (path === '/v1/interact' && payload.sessionId) {
-      return refusal(400, 'invalid_session_id', 'malformed interact sessionId');
+    let split: ReturnType<typeof splitPayload>;
+    try {
+      split = splitPayload(payload, { env, path, userId, selfHost });
+    } catch (err) {
+      if (err instanceof WasmInputBudgetExceededError) return tooLarge();
+      throw err;
     }
+    const { plan, part } = split;
+    if (plan.refusal) return { ...plan.refusal, via: 'hub' };
+    const { forNode } = plan;
+    let isPrivate = plan.private;
 
     const refused: RefusedPage[] = [];
     const pageUrls = path === '/v1/extract' && Array.isArray(payload.urls) ? payload.urls.slice(0, MAX_EXTRACT_URLS) : [payload.url];
@@ -209,7 +162,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
         }),
       );
     const envelope = await requestForNode();
-    if (!envelope) return refusal(413, 'payload_too_large', 'The request is over 4 MiB.');
+    if (!envelope) return tooLarge();
     envelope.userId = userId;
     if (path === '/v1/interact') envelope.principal = call.principal?.trim() || 'default';
     if (!bucket) envelope.keepNothing = true;
@@ -222,9 +175,9 @@ export function createAskNode(deps: NodeDeps): AskNode {
     const keepsLargeFiles = path === '/v1/scrape' && bucket !== undefined && payload.ephemeral !== true;
     if (keepsLargeFiles) envelope.largeFiles = { maxBytes: MAX_ARTIFACT_SET_BYTES };
     const options: RelayOptions = {
-      needsBrowser: path === '/v1/interact' || asksForBrowser(payload),
+      needsBrowser: plan.needsBrowser,
       ...(search && isPrivate ? { privateSearches: true } : {}),
-      ...(onlySite ? { site: onlySite } : {}),
+      ...(plan.site ? { site: plan.site } : {}),
       ...(keepsLargeFiles && (isPrivate || userId !== 'owner') ? { largeFilesOf: userId } : {}),
     };
 
@@ -256,7 +209,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
           body.failedResults.push(...refused.map((r) => ({ url: r.url, status: r.status, error: r.body.error, message: r.body.message, retryable: false })));
         }
         if (path === '/v1/interact') {
-          if (typeof body.sessionId === 'string' && (payload.keepSession || session)) body.sessionId = `${siteId}.${body.sessionId}`;
+          if (typeof body.sessionId === 'string' && (payload.keepSession || plan.keepsSession)) body.sessionId = `${siteId}.${body.sessionId}`;
           else delete body.sessionId; // the node has closed it
         }
         // A node's own hub calls the node "local-hub". Callers know it by its name.
@@ -284,7 +237,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
     };
 
     let answer: Awaited<ReturnType<typeof relay>> = 'not_cached';
-    if (apis?.hasRequests && path === '/v1/scrape' && acceptsCachedAnswer(payload)) {
+    if (apis?.hasRequests && path === '/v1/scrape' && plan.takesCached) {
       envelope.onlyCached = true;
       answer = await relay();
       delete envelope.onlyCached;
@@ -307,11 +260,8 @@ export function createAskNode(deps: NodeDeps): AskNode {
     }
     if (answer && answer !== 'not_cached') return answer;
     if (problem) console.warn(JSON.stringify({ msg: 'edgefetch.relay_failed', path, error: problem }));
-    if (session) return refusal(503, 'session_node_unavailable', 'The node that holds this browser session is busy or not connected.');
-    const what = options.needsBrowser ? 'a browser' : 'room for this request';
-    return {
-      ...refusal(503, 'no_agents', onlySite ? `The node "${onlySite}" is busy or not connected.` : `No connected node has ${what} right now.`),
-      retryAfter: '10',
-    };
+    const { site, keepsSession, needsBrowser } = plan;
+    const missing = callCoreWasm<{ status: number; body: Record<string, unknown> }>('node_missing', { site, keepsSession, needsBrowser });
+    return { ...missing, via: 'hub', ...(keepsSession ? {} : { retryAfter: '10' }) };
   };
 }

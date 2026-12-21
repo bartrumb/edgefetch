@@ -1,12 +1,8 @@
 /**
- * Telemetry-Driven Adapter Gap Radar (`GET /v1/hosts/gaps` & `/admin` Gap Radar panel).
- *
- * Queries `META` D1 (`fetches` indexed by `fetches_time_idx`) to rank origin hosts burning headless browser time
- * (`request_id` starts with `render-`, see `node-fetch-log.ts`) or experiencing elevated non-OK fetch rates, cross-referenced
- * against `listAdapters()` so operators and contributors can target the highest-ROI domains first.
+ * The sites that cost the most browser time or fail the most, from the log of fetches in META (`GET /v1/hosts/gaps` and
+ * the admin page). Go picks and describes them (`internal/hostgaps`).
  */
-
-import { type Adapter, listAdapters } from './adapters';
+import { callCoreWasm } from './wasm-bridge';
 
 export interface HostGapCandidate {
   host: string;
@@ -31,154 +27,56 @@ export interface HostGapRadarResponse {
   note?: string;
 }
 
-const SAFE_HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
-
-function matchesCatalogPattern(hostLower: string, rawPattern: string): boolean {
-  const pat = rawPattern.trim().toLowerCase().replace(/\.+$/, '');
-  if (!pat) return false;
-  if (!pat.includes('*')) return hostLower === pat;
-  if (pat.startsWith('*.') && !pat.slice(2).includes('*')) {
-    const suf = pat.slice(2);
-    return hostLower !== suf && hostLower.endsWith(`.${suf}`);
-  }
-  if (pat.endsWith('.*') && !pat.slice(0, -2).includes('*')) {
-    const pre = pat.slice(0, -2);
-    return hostLower.startsWith(`${pre}.`) && hostLower.length > pre.length + 1;
-  }
-  const star = pat.indexOf('*');
-  if (star > 0 && pat.lastIndexOf('*') === star) {
-    const head = pat.slice(0, star);
-    const tail = pat.slice(star + 1);
-    return hostLower.startsWith(head) && hostLower.endsWith(tail) && hostLower.length > head.length + tail.length;
-  }
-  return false;
+interface Asked {
+  windowDays: number;
+  sinceMs: number;
+  mostRows: number;
 }
 
-export function matchHostAgainstRegisteredAdapters(
-  rawHost: string,
-  catalog?: readonly Adapter[],
-): { hasAdapter: boolean; matchedAdapterId?: string } {
-  const host = rawHost.trim().toLowerCase().replace(/\.+$/, '');
-  if (!host) return { hasAdapter: false };
-  const entries = catalog ?? listAdapters();
-  // Prefer exact-domain matches first, then wildcard matches.
-  for (const entry of entries) {
-    for (const dom of entry.domains) {
-      if (!dom.includes('*') && dom.trim().toLowerCase() === host) {
-        return { hasAdapter: true, matchedAdapterId: entry.id };
-      }
-    }
-  }
-  for (const entry of entries) {
-    for (const dom of entry.domains) {
-      if (dom.includes('*') && matchesCatalogPattern(host, dom)) {
-        return { hasAdapter: true, matchedAdapterId: entry.id };
-      }
-    }
-  }
-  return { hasAdapter: false };
+/** What the caller asks for, as Go reads it. The numbers may still be the text of a query string. */
+const readAsked = (params: { days?: unknown; limit?: unknown; unadapted?: unknown; now?: number }): Asked =>
+  callCoreWasm<Asked>('host_gaps_request', { ...params, nowMs: params.now ?? Date.now() });
+
+/** The reply of a hub that has nothing to show. */
+function noGaps(asked: Asked, configured: boolean, note: string): HostGapRadarResponse {
+  return { ok: true, configured, windowDays: asked.windowDays, sinceMs: asked.sinceMs, hosts: [], note };
 }
 
 export async function queryHostGapRadar(params: {
   metaDb?: D1Database;
-  days?: number;
-  limit?: number;
+  days?: unknown;
+  limit?: unknown;
   onlyUnadapted?: boolean;
   now?: number;
 }): Promise<HostGapRadarResponse> {
-  const now = typeof params.now === 'number' && Number.isFinite(params.now) ? params.now : Date.now();
-  const rawDays = typeof params.days === 'number' && Number.isFinite(params.days) ? params.days : 7;
-  const windowDays = Math.max(1, Math.min(90, Math.floor(rawDays)));
-  const rawLimit = typeof params.limit === 'number' && Number.isFinite(params.limit) ? params.limit : 25;
-  const limit = Math.max(1, Math.min(100, Math.floor(rawLimit)));
-  const sinceMs = now - windowDays * 24 * 60 * 60_000;
-
-  if (!params.metaDb) {
-    return {
-      ok: true,
-      configured: false,
-      windowDays,
-      sinceMs,
-      hosts: [],
-      note: 'META D1 database is not configured on this Hub instance.',
-    };
-  }
-
-  const sqlLimit = params.onlyUnadapted ? Math.min(250, limit * 3) : limit;
-  let rows: Array<Record<string, unknown>> = [];
+  const { metaDb, onlyUnadapted: unadapted, ...rest } = params;
+  const asked = readAsked({ ...rest, unadapted });
+  if (!metaDb) return noGaps(asked, false, 'META D1 database is not configured on this Hub instance.');
+  let rows: Array<Record<string, unknown>>;
   try {
-    const stmt = params.metaDb
+    const { results } = await metaDb
       .prepare(
         `SELECT
-           final_host,
-           COUNT(*) AS total_fetches,
-           SUM(CASE WHEN request_id LIKE 'render-%' THEN 1 ELSE 0 END) AS browser_fallbacks,
-           SUM(CASE WHEN request_id LIKE 'render-%' THEN COALESCE(duration_ms, 0) ELSE 0 END) AS browser_ms_total,
-           SUM(CASE WHEN outcome != 'ok' AND status NOT IN (404, 410) THEN 1 ELSE 0 END) AS non_ok_count,
-           AVG(COALESCE(duration_ms, 0)) AS avg_duration_ms,
-           MAX(fetched_at) AS last_seen_at
+           final_host AS host,
+           COUNT(*) AS totalFetches,
+           SUM(CASE WHEN request_id LIKE 'render-%' THEN 1 ELSE 0 END) AS browserFallbacks,
+           SUM(CASE WHEN request_id LIKE 'render-%' THEN COALESCE(duration_ms, 0) ELSE 0 END) AS browserMsTotal,
+           SUM(CASE WHEN outcome != 'ok' AND status NOT IN (404, 410) THEN 1 ELSE 0 END) AS nonOkCount,
+           AVG(COALESCE(duration_ms, 0)) AS avgDurationMs,
+           MAX(fetched_at) AS lastSeenAt
          FROM fetches
          WHERE fetched_at >= ?1 AND final_host != ''
          GROUP BY final_host
-         HAVING browser_fallbacks > 0 OR non_ok_count >= 2
-         ORDER BY browser_ms_total DESC, browser_fallbacks DESC, non_ok_count DESC, total_fetches DESC
+         HAVING browserFallbacks > 0 OR nonOkCount >= 2
+         ORDER BY browserMsTotal DESC, browserFallbacks DESC, nonOkCount DESC, totalFetches DESC
          LIMIT ?2`,
       )
-      .bind(sinceMs, sqlLimit);
-    const res = await stmt.all<Record<string, unknown>>();
-    rows = Array.isArray(res?.results) ? res.results : [];
+      .bind(asked.sinceMs, asked.mostRows)
+      .all<Record<string, unknown>>();
+    rows = results ?? [];
   } catch {
-    return {
-      ok: true,
-      configured: true,
-      windowDays,
-      sinceMs,
-      hosts: [],
-      note: 'META D1 fetches table is empty or awaiting initial migration.',
-    };
+    return noGaps(asked, true, 'META D1 fetches table is empty or awaiting initial migration.');
   }
-
-  const catalog = listAdapters();
-  const candidates: HostGapCandidate[] = [];
-
-  for (const row of rows) {
-    const rawHost = typeof row.final_host === 'string' ? row.final_host.trim().toLowerCase().replace(/\.+$/, '') : '';
-    if (!rawHost || !SAFE_HOSTNAME_RE.test(rawHost) || !rawHost.includes('.')) continue;
-
-    const match = matchHostAgainstRegisteredAdapters(rawHost, catalog);
-    if (params.onlyUnadapted && match.hasAdapter) continue;
-
-    const totalFetches = Math.max(0, Math.round(Number(row.total_fetches ?? 0)));
-    const browserFallbacks = Math.max(0, Math.round(Number(row.browser_fallbacks ?? 0)));
-    const browserMsTotal = Math.max(0, Math.round(Number(row.browser_ms_total ?? 0)));
-    const nonOkCount = Math.max(0, Math.round(Number(row.non_ok_count ?? 0)));
-    const avgDurationMs = Math.max(0, Math.round(Number(row.avg_duration_ms ?? 0)));
-    const lastSeenAt = Math.max(0, Math.round(Number(row.last_seen_at ?? 0)));
-    const browserSharePct = totalFetches > 0 ? Math.min(100, Math.round((browserFallbacks / totalFetches) * 1000) / 10) : 0;
-
-    candidates.push({
-      host: rawHost,
-      totalFetches,
-      browserFallbacks,
-      browserSharePct,
-      browserMsTotal,
-      nonOkCount,
-      avgDurationMs,
-      lastSeenAt,
-      hasAdapter: match.hasAdapter,
-      ...(match.matchedAdapterId ? { matchedAdapterId: match.matchedAdapterId } : {}),
-      ...(!match.hasAdapter
-        ? { proposeCommand: `npm --prefix hub run adapter:propose -- https://${rawHost}` }
-        : {}),
-    });
-    if (candidates.length >= limit) break;
-  }
-
-  return {
-    ok: true,
-    configured: true,
-    windowDays,
-    sinceMs,
-    hosts: candidates,
-  };
+  const { hosts } = callCoreWasm<{ hosts: HostGapCandidate[] }>('host_gaps', { asked, hosts: rows });
+  return { ok: true, configured: true, windowDays: asked.windowDays, sinceMs: asked.sinceMs, hosts };
 }

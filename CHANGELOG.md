@@ -64,6 +64,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Added
 - **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
+- **Crawls, batches, searches, collections and salaries follow one set of rules on both hubs.** Numbers may be sent as text.
+  An unknown webhook event is a 400 that names the valid ones, `ignoreInvalidURLs` must be a boolean, and a malformed
+  collection name is a 400. A collection name that starts with `private:` is refused.
+- **The Go hub answers more like the Cloudflare hub.** A member's crawls and batches are private. A crawl that ran out of time
+  with pages read is `completed`. `GET /v1/hosts/gaps` has the fields of the Cloudflare hub instead of its own. A malformed
+  artifact ID is a 400, and a page of a stored text is 65,536 bytes unless you ask for another size. `search` can read several
+  collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
 - **MCP works the same on both hubs.** The self-hosted hub now speaks MCP 2025-11-25 and the 2026 stateless version, serves
@@ -93,6 +100,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   `{ "ok": false, "error": "..." }` (with `"message"` when present), keeping existing status codes. `/v1/company` and
   `/v1/salaries` both answer empty or non-JSON bodies with `bad_json`.
 - Trace spans and error reports: one redaction, in Go, for both hubs. The Cloudflare hub now also removes one-time tokens from URL paths (`/reset/<token>`); the Go hub now also removes `client_secret=`, `password=` and attributes named after secrets, drops unusable entries of `OTEL_EXPORTER_OTLP_HEADERS` instead of failing every export, and refuses a collector address with a password in it.
+- `scrape` on the Go hub answers the formats `changes` and `changeTracking`. It used to ignore them.
+- Private searches never enter the shared cache of search results on the Go hub.
+- Login walls and missing pages are not added to collections on the Go hub.
+- The limit for all bodies in one fetch reply of the Cloudflare hub counts bytes. It counted characters, so pages in other
+  scripts could make a reply larger than promised.
 - **A node that refuses an unencrypted hub address names the setting that allows it.** The message said that a local
   address is allowed while it refused one.
 - **A list of links is not opened in a browser when its scripts cannot add any text.** Crawls of such sites, for example

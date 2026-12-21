@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"math"
+	"slices"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactpage"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
@@ -18,6 +21,40 @@ import (
 // Offsets are UTF-16 code units, the unit the Worker's read_artifact pages in.
 func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
+	case "artifact_request": // what an artifact ID names, and the page asked for
+		var p struct {
+			ID     string   `json:"id"`
+			Offset *float64 `json:"offset"`
+			Limit  *float64 `json:"limit"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		kind, sha, ok := artifactpage.ReadID(p.ID)
+		if !ok {
+			return map[string]any{"refusal": artifactpage.InvalidID}, true, nil
+		}
+		out := map[string]any{"kind": kind, "sha": sha, "offset": 0, "limit": artifactpage.Limit(0)}
+		if p.Offset != nil {
+			out["offset"] = clampRangeInt(*p.Offset, 0, math.MaxInt32)
+		}
+		if p.Limit != nil {
+			out["limit"] = artifactpage.Limit(clampRangeInt(*p.Limit, 1, math.MaxInt32))
+		}
+		return out, true, nil
+
+	case "artifact_page": // `splits` lists the units of the text that a cut must not stand before
+		var p struct {
+			Total  int   `json:"total"`
+			Offset int   `json:"offset"`
+			Limit  int   `json:"limit"`
+			Splits []int `json:"splits"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return artifactpage.Cut(p.Total, p.Offset, p.Limit, func(i int) bool { return slices.Contains(p.Splits, i) }), true, nil
+
 	case "artifact_search_start":
 		var p struct {
 			Args  map[string]any `json:"args"`
@@ -91,4 +128,14 @@ func handleArtifactSearchRawRPC(op string, meta json.RawMessage, chunk string) (
 
 func artifactSearchError(e *artifactsearch.Error) map[string]any {
 	return map[string]any{"ok": false, "status": e.Status, "error": e.Code, "message": e.Message}
+}
+
+func clampRangeInt(v float64, lo, hi int) int {
+	if math.IsNaN(v) || v <= float64(lo) {
+		return lo
+	}
+	if v >= float64(hi) {
+		return hi
+	}
+	return int(math.Floor(v))
 }

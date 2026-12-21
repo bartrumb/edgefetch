@@ -2,10 +2,9 @@ package hub
 
 import (
 	"net/http"
-	"net/url"
 	"strconv"
-	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -31,11 +30,11 @@ func (h *RouteHandler) HandleCrawlParamsPreview(w http.ResponseWriter, r *http.R
 }
 
 func (h *RouteHandler) previewCrawlParams(payload map[string]any) (map[string]any, int) {
-	pu, err := url.Parse(strings.TrimSpace(strField(payload["url"])))
-	if err != nil || pu.Host == "" || h.allowURL(pu) != nil {
-		return map[string]any{"ok": false, "error": "invalid_url"}, http.StatusBadRequest
+	out, refusal := crawljob.Preview(payload, h.callerAddress)
+	if refusal != nil {
+		return refusal.Body(), refusal.Status
 	}
-	return map[string]any{"ok": true, "url": pu.String(), "limit": intField(payload["limit"], 10, 1, 100), "maxDepth": intField(payload["maxDepth"], 2, 0, 6), "sameHost": payload["allowExternalLinks"] != true, "prompt": strField(payload["prompt"])}, http.StatusOK
+	return out, http.StatusOK
 }
 
 func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request, kind, spanName, id string) {

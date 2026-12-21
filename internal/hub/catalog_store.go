@@ -8,17 +8,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 )
 
-// Limits of the catalog store. A run is at most catalog.MaxCatalogInMemoryBytes.
-const (
-	maxCatalogBytes          = 32 << 20
-	maxCatalogBytesPerUser   = 8 << 20 // the owner may use all of it
-	maxCatalogRuns           = 256
-	maxCatalogRunsPerUser    = 32
-	maxActiveCatalogs        = 8
-	maxActiveForMembers      = 6
-	maxActivePerCaller       = 2
-	maxCatalogShopCurrencies = 256
-)
+const maxCatalogShopCurrencies = 256
 
 // storedCatalogRun is one run that catalogStore keeps.
 type storedCatalogRun struct {
@@ -33,12 +23,10 @@ func (r *storedCatalogRun) size() int { return r.Bytes + catalog.ApproxHashBundl
 
 // catalogStore keeps catalog runs in memory, and limits how many run at once.
 type catalogStore struct {
-	mu             sync.Mutex
-	runs           []*storedCatalogRun // oldest first
-	activeByBucket map[string]int
-	activeGlobal   int
-	activeNonOwner int
-	currencies     map[string]shopCurrency
+	mu         sync.Mutex
+	runs       []*storedCatalogRun // oldest first
+	active     []catalog.ActiveRun
+	currencies map[string]shopCurrency
 }
 
 type shopCurrency struct {
@@ -48,92 +36,43 @@ type shopCurrency struct {
 
 // newCatalogStore returns an empty store.
 func newCatalogStore() *catalogStore {
-	return &catalogStore{activeByBucket: make(map[string]int), currencies: make(map[string]shopCurrency)}
+	return &catalogStore{currencies: make(map[string]shopCurrency)}
 }
 
-// acquire admits a run, or reports false when too many are active. Two of the slots are only for the owner.
+// acquire admits a run, or reports false when too many are active.
 func (s *catalogStore) acquire(tenant catalog.CatalogTenantInfo) (func(), bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	bucket := tenant.ConcurrencyBucketKey
-	if s.activeGlobal >= maxActiveCatalogs || s.activeByBucket[bucket] >= maxActivePerCaller ||
-		(!tenant.IsOwner && s.activeNonOwner >= maxActiveForMembers) {
+	run := catalog.ActiveRun{Bucket: tenant.ConcurrencyBucketKey, IsOwner: tenant.IsOwner}
+	if !catalog.HasRoom(s.active, run) {
 		return nil, false
 	}
-	count := func(n int) {
-		s.activeGlobal += n
-		if !tenant.IsOwner {
-			s.activeNonOwner += n
-		}
-		if s.activeByBucket[bucket] += n; s.activeByBucket[bucket] == 0 {
-			delete(s.activeByBucket, bucket)
-		}
-	}
-	count(1)
+	s.active = append(s.active, run)
 	var once sync.Once
 	return func() {
 		once.Do(func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			count(-1)
+			i := slices.Index(s.active, run)
+			s.active = slices.Delete(s.active, i, i+1)
 		})
 	}, true
 }
 
-// remember keeps a run, or its newer state, and forgets old runs when there is no room. A run is forgotten as a
-// whole: one without its products would look like an empty shop.
+// remember keeps a run, or its newer state, and forgets old runs when there is no room.
 func (s *catalogStore) remember(entry storedCatalogRun) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.runs = slices.DeleteFunc(s.runs, func(r *storedCatalogRun) bool { return r.Summary.CatalogID == entry.Summary.CatalogID })
 	s.runs = append(s.runs, &entry)
-
-	maxBytes := maxCatalogBytesPerUser
-	if entry.UserID == "owner" {
-		maxBytes = maxCatalogBytes
+	held := make([]catalog.HeldRun, len(s.runs))
+	for i, r := range s.runs {
+		held[i] = catalog.HeldRun{UserID: r.UserID, Size: r.size()}
 	}
-	for {
-		runs, bytes := s.heldBy(entry.UserID)
-		if (runs <= maxCatalogRunsPerUser && bytes <= maxBytes) || !s.forgetOldest(entry.UserID, &entry) {
-			break
-		}
+	for _, i := range catalog.RunsToForget(held) {
+		s.runs[i] = nil
 	}
-	for {
-		heaviest, total := "", 0
-		most := -1
-		for _, r := range s.runs {
-			_, bytes := s.heldBy(r.UserID)
-			if total += r.size(); bytes > most {
-				heaviest, most = r.UserID, bytes
-			}
-		}
-		if len(s.runs) <= maxCatalogRuns && total <= maxCatalogBytes {
-			return
-		}
-		if !s.forgetOldest(heaviest, &entry) && !s.forgetOldest("", &entry) {
-			return
-		}
-	}
-}
-
-func (s *catalogStore) heldBy(userID string) (runs, bytes int) {
-	for _, r := range s.runs {
-		if r.UserID == userID {
-			runs++
-			bytes += r.size()
-		}
-	}
-	return runs, bytes
-}
-
-// forgetOldest drops a user's oldest run, or anyone's when userID is empty. It spares the run just stored.
-func (s *catalogStore) forgetOldest(userID string, spare *storedCatalogRun) bool {
-	i := slices.IndexFunc(s.runs, func(r *storedCatalogRun) bool { return r != spare && (userID == "" || r.UserID == userID) })
-	if i < 0 {
-		return false
-	}
-	s.runs = slices.Delete(s.runs, i, i+1)
-	return true
+	s.runs = slices.DeleteFunc(s.runs, func(r *storedCatalogRun) bool { return r == nil })
 }
 
 // find finds one of the user's runs.
@@ -149,16 +88,13 @@ func (s *catalogStore) find(catalogID, ownerKey string) (*storedCatalogRun, bool
 	return nil, false
 }
 
-// lastComplete returns the product count and hashes of the user's latest complete run of a shop. Private
-// and public runs are never compared with each other, and a run that shrank suspiciously is no baseline.
-func (s *catalogStore) lastComplete(userID, origin, collection, excludeCatalogID string, private bool) (int, *catalog.SnapshotHashBundle, bool) {
+// lastComplete returns the product count and hashes of the run that a run of this user is compared with.
+func (s *catalogStore) lastComplete(userID string, run catalog.CatalogStatusSummary) (int, *catalog.SnapshotHashBundle, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, r := range slices.Backward(s.runs) {
-		sum := r.Summary
-		if r.UserID == userID && sum.CatalogID != excludeCatalogID && (sum.Visibility == "private") == private &&
-			sum.Origin == origin && sum.Collection == collection && sum.Status == catalog.StatusComplete && sum.Warning != "shrink" {
-			return sum.Products, r.Hashes, true
+		if r.UserID == userID && r.Summary.IsBaselineFor(run) {
+			return r.Summary.Products, r.Hashes, true
 		}
 	}
 	return 0, nil, false

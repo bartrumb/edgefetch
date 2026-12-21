@@ -14,6 +14,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -342,6 +343,12 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "bad_json"})
 		return
 	}
+	colID, ownerID := firstNonEmpty(strings.TrimSpace(clip.CollectionID), "browser-clips"), p.EffectiveOwnerID()
+	if refusal := checkCollectionName(colID, ownerID); refusal != nil {
+		statusOut = refusal.Status
+		writeJSON(w, statusOut, refusal.Body())
+		return
+	}
 	pu, uErr := url.Parse(strings.TrimSpace(clip.URL))
 	if uErr != nil || pu.Host == "" || (pu.Scheme != "http" && pu.Scheme != "https") {
 		statusOut = http.StatusBadRequest
@@ -367,9 +374,7 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "empty_content"})
 		return
 	}
-	colID := firstNonEmpty(clip.CollectionID, "browser-clips")
 	vis := firstNonEmpty(clip.Visibility, "public")
-	ownerID := p.EffectiveOwnerID()
 	artID := h.persistArtifact(ctx, md, ownerID, vis)
 	chunks := h.ingestCollectionDoc(ctx, CollectionDocInput{
 		CollectionID: colID, OwnerID: ownerID, Visibility: vis,
@@ -390,6 +395,11 @@ func (h *RouteHandler) HandleCollectionSearch(w http.ResponseWriter, r *http.Req
 	}
 	ctx, span, _ := otel.StartChildSpan(r.Context(), h.deps.OtelExporter, "edgefetch.collection_search", 1, map[string]any{"edgefetch.collection_id": collectionID})
 	defer span.End(true, "")
+	collectionID = firstNonEmpty(strings.TrimSpace(collectionID), "default")
+	if refusal := checkCollectionName(collectionID, p.EffectiveOwnerID()); refusal != nil {
+		writeJSON(w, refusal.Status, refusal.Body())
+		return
+	}
 
 	query := firstNonEmpty(r.URL.Query().Get("q"), r.URL.Query().Get("query"))
 	limit := intField(r.URL.Query().Get("limit"), 10, 1, 100)
@@ -407,11 +417,14 @@ func (h *RouteHandler) HandleCollectionSearch(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
-	hits := h.searchCollectionDocs(ctx, firstNonEmpty(collectionID, "default"), query, p.EffectiveOwnerID(), limit)
+	hits := h.searchCollectionDocs(ctx, collectionID, query, p.EffectiveOwnerID(), limit)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "collectionId": collectionID, "query": query, "hits": hits})
 }
 
 func (h *RouteHandler) ingestCollectionDoc(ctx context.Context, doc CollectionDocInput) int {
+	if !classify.IsPage(doc.ContentState) {
+		return 0
+	}
 	if h.deps.IngestCollectionPage != nil {
 		if n, err := h.deps.IngestCollectionPage(ctx, doc); err == nil {
 			return n
@@ -449,9 +462,6 @@ func (h *RouteHandler) searchCollectionDocs(ctx context.Context, collectionID, q
 	tokens := strings.Fields(qLow)
 	h.mem.mu.RLock()
 	docs := append([]CollectionDocInput(nil), h.mem.collections[ownerID+":"+collectionID]...)
-	if ownerID != "owner" && len(docs) == 0 {
-		docs = append(docs, h.mem.collections["owner:"+collectionID]...)
-	}
 	h.mem.mu.RUnlock()
 
 	hits := make([]CollectionSearchHit, 0, min(limit, len(docs)))

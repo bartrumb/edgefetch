@@ -1828,14 +1828,10 @@ func TestPolicyDefaultsAurAndYelp(t *testing.T) {
 	if aur.AdapterID != "os-package-pack" || aur.MinIntervalMs < 2000 || !aur.StrictRobots {
 		t.Fatalf("expected aur.archlinux.org policy os-package-pack >=2000ms strictRobots, got %+v", aur)
 	}
-	osPack := ResolveAdapterPolicyByID("os-package-pack")
-	if osPack.MinIntervalMs < 2000 || !osPack.StrictRobots {
-		t.Fatalf("expected ResolveAdapterPolicyByID(os-package-pack) >=2000ms strictRobots, got %+v", osPack)
-	}
 	yelpHost := ResolveHostPolicyDefaults("api.yelp.com")
-	yelpID := ResolveAdapterPolicyByID("yelp-fusion")
-	if yelpHost.MaxCacheTtlMs != 86_400_000 || yelpID.MaxCacheTtlMs != 86_400_000 {
-		t.Fatalf("expected yelp 24h TTL cap, got host=%+v id=%+v", yelpHost, yelpID)
+	yelpURL := ResolveAdapterPolicyForURL("https://api.yelp.com/v3/businesses/search?location=denver")
+	if yelpHost.MaxCacheTtlMs != 86_400_000 || yelpURL.MaxCacheTtlMs != 86_400_000 {
+		t.Fatalf("expected yelp 24h TTL cap, got host=%+v url=%+v", yelpHost, yelpURL)
 	}
 }
 

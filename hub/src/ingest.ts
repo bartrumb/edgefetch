@@ -10,12 +10,11 @@
 import { base64ToBytes, bytesToHex, sha256Hex } from './bytes';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { NOT_A_PAGE } from './node-page';
-import { D1FtsSearchIndex, INTERNAL_COLLECTION_ID_RE } from './search-index';
+import { isPage } from './node-page';
+import { D1FtsSearchIndex, isCollectionKey } from './search-index';
 import { deriveMarkdownDocument } from './stored-pages';
 import {
   MAX_ARTIFACT_CONTENT_BYTES,
-  isValidRetention,
   isValidSha256Hex,
   r2ArtifactKey,
   r2ManifestKey,
@@ -23,6 +22,7 @@ import {
   type IngestWorkflowParams,
   type OptionalStorageBindings,
 } from './storage';
+import { callCoreWasm } from './wasm-bridge';
 
 const TRACK_BATCH_CHUNK = 25; // Up to 3 statements per item (artifact + page + fetch) = <= 75 statements per D1 batch()
 const FETCH_RETENTION_MS = 90 * 24 * 60 * 60_000; // 90-day default fetch history retention
@@ -63,14 +63,6 @@ export interface JobManifest {
   results: ManifestResultItem[];
 }
 
-function classifyRobotsDecision(outcome?: string, problem?: string): 'allowed' | 'disallowed' | 'unreachable' | 'not_checked' {
-  const p = (problem ?? '').toLowerCase();
-  if (p.includes('robots.txt disallowed')) return 'disallowed';
-  if (p.includes('robots.txt') && (p.includes('unreachable') || p.includes('returned http'))) return 'unreachable';
-  if (outcome === 'not_tried') return 'not_checked';
-  return 'allowed';
-}
-
 /**
  * Strips inline `body` fields from a completed reply and writes a compact JSON manifest to `tmp/manifests/<jobId>.json` in R2.
  */
@@ -94,77 +86,16 @@ export async function writeJobManifestToR2(params: {
     return { ok: false, error: 'empty_results' };
   }
 
+  const { kept } = callCoreWasm<{ kept: Array<{ item: ManifestResultItem; from: number; needsHash: boolean }> }>('ingest_items', {
+    results: parsed.results.map((r) => ({
+      fields: Object.fromEntries(KEPT_FIELDS.map((name) => [name, r?.[name]])),
+      body: hasInlineBody(r) ? 'inline' : r?.body === '' ? 'empty' : '',
+    })),
+  });
   const cleanItems: ManifestResultItem[] = [];
-  for (let i = 0; i < parsed.results.length; i++) {
-    const r = parsed.results[i] ?? {};
-    const url = typeof r.url === 'string' ? r.url : '';
-    if (!url) continue;
-    const rawId = typeof r.id === 'string' && r.id.trim() ? r.id.trim() : `req-${i + 1}`;
-    const art = r.artifact as Record<string, unknown> | undefined;
-    let cleanArtifact: ManifestResultItem['artifact'] | undefined;
-    if (
-      art &&
-      isValidSha256Hex(art.blobSha256) &&
-      isValidSha256Hex(art.contentSha256) &&
-      typeof art.contentBytes === 'number' &&
-      typeof art.storedBytes === 'number' &&
-      isValidRetention(art.retention)
-    ) {
-      cleanArtifact = {
-        blobSha256: art.blobSha256,
-        contentSha256: art.contentSha256,
-        contentBytes: Math.max(0, Math.floor(art.contentBytes)),
-        storedBytes: Math.max(0, Math.floor(art.storedBytes)),
-        encoding: 'gzip',
-        retention: art.retention,
-      };
-    }
-
-    const status = typeof r.status === 'number' ? Math.floor(r.status) : 0;
-    const outcome = typeof r.outcome === 'string' ? r.outcome : 'error';
-    let resolvedContentSha256: string | undefined = cleanArtifact?.contentSha256;
-    if (!resolvedContentSha256 && isValidSha256Hex(r.contentSha256)) {
-      resolvedContentSha256 = r.contentSha256;
-    }
-    if (!resolvedContentSha256 && outcome === 'ok' && status !== 304 && r.truncated !== true) {
-      if (typeof r.body === 'string' && r.body.length > 0) {
-        if (r.bodyEncoding === 'base64') {
-          try {
-            resolvedContentSha256 = await sha256Hex(base64ToBytes(r.body));
-          } catch {
-            // Ignore malformed base64
-          }
-        } else {
-          resolvedContentSha256 = await sha256Hex(r.body);
-        }
-      } else if (typeof r.bodyBase64 === 'string' && r.bodyBase64.length > 0) {
-        try {
-          resolvedContentSha256 = await sha256Hex(base64ToBytes(r.bodyBase64));
-        } catch {
-          // Ignore malformed base64
-        }
-      } else if (typeof r.body === 'string' && r.body.length === 0 && r.bodyOmitted !== true && status >= 200 && status < 300) {
-        resolvedContentSha256 = await sha256Hex('');
-      }
-    }
-
-    const tm = r.timing as { ttfbMs?: unknown } | undefined;
-    cleanItems.push({
-      id: rawId,
-      url,
-      ...(typeof r.kind === 'string' ? { kind: r.kind } : {}),
-      status,
-      outcome,
-      ...(typeof r.problem === 'string' && r.problem ? { problem: r.problem.slice(0, 500) } : {}),
-      ...(typeof r.contentType === 'string' && r.contentType ? { contentType: r.contentType.slice(0, 160) } : {}),
-      ...(typeof r.etag === 'string' && r.etag ? { etag: r.etag.slice(0, 200) } : {}),
-      ...(typeof r.lastModified === 'string' && r.lastModified ? { lastModified: r.lastModified.slice(0, 120) } : {}),
-      attempts: typeof r.attempts === 'number' ? Math.max(0, Math.floor(r.attempts)) : 1,
-      durationMs: typeof r.durationMs === 'number' ? Math.max(0, Math.floor(r.durationMs)) : 0,
-      ...(typeof tm?.ttfbMs === 'number' ? { timing: { ttfbMs: Math.max(0, Math.floor(tm.ttfbMs)) } } : {}),
-      ...(resolvedContentSha256 ? { contentSha256: resolvedContentSha256 } : {}),
-      ...(cleanArtifact ? { artifact: cleanArtifact } : {}),
-    });
+  for (const { item, from, needsHash } of kept) {
+    const contentSha256 = needsHash ? await hashOfBody(parsed.results[from]!) : undefined;
+    cleanItems.push(contentSha256 ? { ...item, contentSha256 } : item);
   }
 
   if (cleanItems.length === 0) {
@@ -176,7 +107,7 @@ export async function writeJobManifestToR2(params: {
     via: params.via,
     ...(params.siteId ? { siteId: params.siteId } : {}),
     ...(params.crawlId ? { crawlId: params.crawlId } : {}),
-    ...(params.collectionId && INTERNAL_COLLECTION_ID_RE.test(params.collectionId) ? { collectionId: params.collectionId } : {}),
+    ...(params.collectionId && isCollectionKey(params.collectionId) ? { collectionId: params.collectionId } : {}),
     fetchedAt: params.now ?? Date.now(),
     results: cleanItems,
   };
@@ -186,6 +117,26 @@ export async function writeJobManifestToR2(params: {
     httpMetadata: { contentType: 'application/json' },
   });
   return { ok: true, manifestKey, itemCount: cleanItems.length };
+}
+
+/** The fields of a result that the manifest can keep. A body is too large for a WASM call, and only its hash is kept. */
+const KEPT_FIELDS = [
+  'id', 'url', 'kind', 'status', 'outcome', 'problem', 'contentType', 'etag', 'lastModified', 'attempts', 'durationMs',
+  'timing', 'contentSha256', 'artifact', 'truncated', 'bodyOmitted',
+];
+
+const hasInlineBody = (r: Record<string, unknown> | undefined): boolean =>
+  (typeof r?.body === 'string' && r.body !== '') || (typeof r?.bodyBase64 === 'string' && r.bodyBase64 !== '');
+
+async function hashOfBody(r: Record<string, unknown>): Promise<string | undefined> {
+  const text = typeof r.body === 'string' ? r.body : '';
+  const encoded = text ? (r.bodyEncoding === 'base64' ? text : '') : r.bodyBase64;
+  if (typeof encoded !== 'string' || !encoded) return sha256Hex(text);
+  try {
+    return await sha256Hex(base64ToBytes(encoded));
+  } catch {
+    return undefined; // not base64
+  }
 }
 
 export async function loadManifestFromR2(bucket: R2Bucket, manifestKey: string): Promise<JobManifest> {
@@ -200,6 +151,18 @@ export async function loadManifestFromR2(bucket: R2Bucket, manifestKey: string):
   return parsed;
 }
 
+/** What a database row says about an item beyond the item's own fields (`internal/ingest`). */
+interface ItemRow {
+  host: string;
+  robots: string;
+  problem: string | null;
+  contentSha256: string | null;
+  artifactKey?: string;
+  forgetsOther: boolean;
+}
+
+const pageIdOf = async (url: string): Promise<string> => `pg_${(await sha256Hex(url)).slice(0, 32)}`;
+
 /**
  * Writes one chunk (<= 25 items) of `JobManifest` into `META` D1 inside a single atomic `db.batch()`.
  * Idempotent under retries: re-running the same `(jobId, requestId)` updates in place without creating duplicates.
@@ -212,31 +175,24 @@ export async function trackManifestChunkInMetaD1(
   const stmts: D1PreparedStatement[] = [];
   const now = manifest.fetchedAt;
 
-  for (const item of items) {
-    let host = '';
-    try {
-      host = new URL(item.url).hostname.toLowerCase().replace(/\.+$/, '');
-    } catch {
-      continue;
-    }
-    if (!host) continue;
+  const { rows } = callCoreWasm<{ rows: Array<ItemRow | null> }>('ingest_rows', {
+    via: manifest.via,
+    items: items.map(({ url, outcome, status, problem, etag, lastModified, contentSha256, artifact }) => ({
+      url, outcome: outcome ?? 'error', status, problem, etag, lastModified, contentSha256, artifact,
+    })),
+  });
 
-    const pageId = `pg_${(await sha256Hex(item.url)).slice(0, 32)}`;
+  for (const [i, item] of items.entries()) {
+    const row = rows[i];
+    if (!row) continue;
+    const { host, contentSha256: contentSha } = row;
+    const pageId = await pageIdOf(item.url);
     const fetchId = `ft_${(await sha256Hex(`${manifest.jobId}:${item.id}`)).slice(0, 32)}`;
     const artifactContentSha = item.artifact?.contentSha256 ?? null;
-    const contentSha =
-      artifactContentSha ?? (isValidSha256Hex(item.contentSha256) ? item.contentSha256 : null);
     const blobSha = item.artifact?.blobSha256 ?? null;
-    const isOkNon304 = (item.outcome ?? 'error') === 'ok' && (item.status ?? 0) !== 304;
-    const invalidateMismatchOnNoArtifact =
-      artifactContentSha === null &&
-      isOkNon304 &&
-      (manifest.via === 'container' || Boolean(item.etag) || Boolean(item.lastModified))
-        ? 1
-        : 0;
+    const forgetsOther = row.forgetsOther ? 1 : 0;
 
     if (item.artifact) {
-      const r2Key = r2ArtifactKey(item.artifact.retention, item.artifact.blobSha256);
       stmts.push(
         metaDb
           .prepare(
@@ -250,7 +206,7 @@ export async function trackManifestChunkInMetaD1(
           .bind(
             item.artifact.blobSha256,
             item.artifact.contentSha256,
-            r2Key,
+            row.artifactKey,
             item.artifact.retention,
             item.artifact.storedBytes,
             item.artifact.contentBytes,
@@ -325,19 +281,18 @@ export async function trackManifestChunkInMetaD1(
           now,
           now,
           artifactContentSha ? now : null,
-          invalidateMismatchOnNoArtifact,
+          forgetsOther,
           contentSha,
           contentSha,
-          invalidateMismatchOnNoArtifact,
+          forgetsOther,
           contentSha,
           contentSha,
-          invalidateMismatchOnNoArtifact,
+          forgetsOther,
           contentSha,
           contentSha,
         ),
     );
 
-    const safeProblem = item.problem ? item.problem.replace(/\?[^\s]*/g, '').slice(0, 300) : null;
     stmts.push(
       metaDb
         .prepare(
@@ -362,8 +317,8 @@ export async function trackManifestChunkInMetaD1(
           host,
           item.status ?? 0,
           item.outcome ?? 'error',
-          classifyRobotsDecision(item.outcome, item.problem),
-          safeProblem,
+          row.robots,
+          row.problem,
           item.attempts ?? 1,
           item.durationMs ?? 0,
           item.timing?.ttfbMs ?? null,
@@ -378,6 +333,21 @@ export async function trackManifestChunkInMetaD1(
   const batchRes = await metaDb.batch(stmts);
   const rowsWritten = batchRes.reduce((sum, r) => sum + (r.meta?.rows_written ?? 0), 0);
   return { tracked: items.length, rowsWritten };
+}
+
+interface StoredBody {
+  blobSha256: string;
+  contentSha256: string;
+  contentBytes: number;
+  contentType?: string;
+  url?: string;
+}
+
+interface IndexPage {
+  pageId: string;
+  url: string;
+  contentSha256: string;
+  fetchedAt: number;
 }
 
 export type ArtifactRejectionReason =
@@ -510,24 +480,20 @@ export async function verifyStoredArtifact(params: {
     .bind(blobSha256)
     .first<{ content_sha256: string; content_bytes: number; verified_at: number | null; retention?: string | null }>();
 
+  const claimed = { sha256: expectedContentSha256, bytes: expectedContentBytes ?? null };
+  const recorded = existingRow && {
+    sha256: existingRow.content_sha256, bytes: existingRow.content_bytes, verified: existingRow.verified_at !== null,
+  };
+  // Go decides (`internal/ingest`): a false claim about a body never removes one that is what its record says.
+  const judge = (read?: { sha256: string; bytes: number }) =>
+    callCoreWasm<{ status: string; reason?: ArtifactRejectionReason; stamp?: boolean; delete?: boolean }>('ingest_judge', { claimed, recorded, read });
   if (existingRow && existingRow.verified_at !== null) {
-    if (existingRow.content_sha256 === expectedContentSha256) {
-      if (typeof expectedContentBytes === 'number' && existingRow.content_bytes !== expectedContentBytes) {
-        return { status: 'rejected', blobSha256, reason: 'content_bytes_mismatch' };
-      }
-      if (captureBytesMax <= 0) {
-        return {
-          status: 'verified',
-          blobSha256,
-          contentSha256: existingRow.content_sha256,
-          contentBytes: existingRow.content_bytes,
-          alreadyVerified: true,
-        };
-      }
-    } else {
-      // NEVER delete an already-verified blob when another agent/caller submits a false
-      // `expectedContentSha256` claim against that blob's content-addressed key!
-      return { status: 'rejected', blobSha256, reason: 'content_hash_mismatch' };
+    const known = judge();
+    if (known.status === 'rejected') return { status: 'rejected', blobSha256, reason: known.reason! };
+    if (captureBytesMax <= 0) {
+      return {
+        status: 'verified', blobSha256, contentSha256: existingRow.content_sha256, contentBytes: existingRow.content_bytes, alreadyVerified: true,
+      };
     }
   }
 
@@ -622,56 +588,24 @@ export async function verifyStoredArtifact(params: {
   }
 
   const actualSha256 = bytesToHex(await digestStream.digest);
-  if (actualSha256 !== expectedContentSha256) {
-    // If the stored object's decompressed SHA-256 matches its recorded `existingRow.content_sha256`, the stored
-    // object itself is genuine — only the caller's `expectedContentSha256` claim was false. Stamp `verified_at` and
-    // preserve the genuine object instead of letting a bogus claim delete it!
-    if (existingRow && existingRow.content_sha256 === actualSha256) {
-      await metaDb
-        .prepare(
-          `UPDATE artifacts
-           SET verified_at = COALESCE(verified_at, ?),
-               content_bytes = ?,
-               last_seen_at = MAX(last_seen_at, ?)
-           WHERE blob_sha256 = ?`,
-        )
-        .bind(now, totalBytes, now, blobSha256)
-        .run();
-      return { status: 'rejected', blobSha256, reason: 'content_hash_mismatch' };
-    }
-    await rejectPoisonedArtifact({
-      bucket,
-      metaDb,
-      blobSha256,
-      claimedContentSha256: expectedContentSha256,
-      reason: 'content_hash_mismatch',
-    });
-    return { status: 'rejected', blobSha256, reason: 'content_hash_mismatch' };
+  const verdict = judge({ sha256: actualSha256, bytes: totalBytes });
+  if (verdict.stamp) {
+    await metaDb
+      .prepare(
+        `UPDATE artifacts
+         SET verified_at = COALESCE(verified_at, ?),
+             content_bytes = ?,
+             last_seen_at = MAX(last_seen_at, ?)
+         WHERE blob_sha256 = ?`,
+      )
+      .bind(now, totalBytes, now, blobSha256)
+      .run();
   }
-  if (typeof expectedContentBytes === 'number' && totalBytes !== expectedContentBytes) {
-    if (existingRow && existingRow.content_sha256 === actualSha256 && existingRow.content_bytes === totalBytes) {
-      return { status: 'rejected', blobSha256, reason: 'content_bytes_mismatch' };
-    }
-    await rejectPoisonedArtifact({
-      bucket,
-      metaDb,
-      blobSha256,
-      claimedContentSha256: expectedContentSha256,
-      reason: 'content_bytes_mismatch',
-    });
-    return { status: 'rejected', blobSha256, reason: 'content_bytes_mismatch' };
+  if (verdict.status === 'rejected') {
+    const reason = verdict.reason!;
+    if (verdict.delete) await rejectPoisonedArtifact({ bucket, metaDb, blobSha256, claimedContentSha256: expectedContentSha256, reason });
+    return { status: 'rejected', blobSha256, reason };
   }
-
-  await metaDb
-    .prepare(
-      `UPDATE artifacts
-       SET verified_at = COALESCE(verified_at, ?),
-           content_bytes = ?,
-           last_seen_at = MAX(last_seen_at, ?)
-       WHERE blob_sha256 = ?`,
-    )
-    .bind(now, totalBytes, now, blobSha256)
-    .run();
 
   let uncompressedBytes: Uint8Array | undefined;
   if (capturedChunks && capturedChunks.length > 0) {
@@ -734,33 +668,12 @@ export async function executeIngestPipeline(
     if (trackedInLoad && manifest.results.length > 0) {
       await trackManifestChunkInMetaD1(env.META!, manifest, manifest.results);
     }
-    const storedMap = new Map<
-      string,
-      { blobSha256: string; contentSha256: string; contentBytes: number; contentType?: string; url?: string }
-    >();
-    const pageMap = new Map<string, { pageId: string; url: string; contentSha256: string; fetchedAt: number }>();
-    for (const item of manifest.results) {
-      if (item.artifact && item.artifact.retention === 'stored') {
-        storedMap.set(item.artifact.blobSha256, {
-          blobSha256: item.artifact.blobSha256,
-          contentSha256: item.artifact.contentSha256,
-          contentBytes: item.artifact.contentBytes,
-          ...(item.contentType ? { contentType: item.contentType } : {}),
-          ...(item.url ? { url: item.url } : {}),
-        });
-        if (item.url && item.outcome === 'ok') {
-          const pageId = `pg_${(await sha256Hex(item.url)).slice(0, 32)}`;
-          pageMap.set(pageId, {
-            pageId,
-            url: item.url,
-            contentSha256: item.artifact.contentSha256,
-            fetchedAt: manifest.fetchedAt,
-          });
-        }
-      }
-    }
-    const storedArtifacts = [...storedMap.values()].sort((a, b) => a.blobSha256.localeCompare(b.blobSha256));
-    const indexPages = [...pageMap.values()].sort((a, b) => a.pageId.localeCompare(b.pageId));
+    const { bodies: storedArtifacts, pages } = callCoreWasm<{ bodies: StoredBody[]; pages: Array<{ url: string; contentSha256: string }> }>(
+      'ingest_bodies', { items: manifest.results.filter((item) => item.artifact) },
+    );
+    const indexPages: IndexPage[] = [];
+    for (const { url, contentSha256 } of pages) indexPages.push({ pageId: await pageIdOf(url), url, contentSha256, fetchedAt: manifest.fetchedAt });
+    indexPages.sort((a, b) => a.pageId.localeCompare(b.pageId));
     return {
       totalItems: manifest.results.length,
       chunks,
@@ -787,10 +700,10 @@ export async function executeIngestPipeline(
   let derivedCount = 0;
   let indexedCount = 0;
   let capacityStoppedCount = 0;
-  const activeCollection = summary.collectionId && INTERNAL_COLLECTION_ID_RE.test(summary.collectionId) ? summary.collectionId : undefined;
+  const activeCollection = summary.collectionId && isCollectionKey(summary.collectionId) ? summary.collectionId : undefined;
   const shouldIndexSearch = Boolean(env.SEARCH && activeCollection);
 
-  const pagesByContentSha = new Map<string, Array<{ pageId: string; url: string; contentSha256: string; fetchedAt: number }>>();
+  const pagesByContentSha = new Map<string, IndexPage[]>();
   for (const pg of summary.indexPages) {
     const list = pagesByContentSha.get(pg.contentSha256) ?? [];
     list.push(pg);
@@ -859,7 +772,7 @@ export async function executeIngestPipeline(
               derivedShas.push(verifyRes.contentSha256);
               if (needMdForSearch && searchIndex) {
                 const markdown = deriveRes.markdown?.trim();
-                if (markdown && !NOT_A_PAGE.has(deriveRes.state ?? '')) {
+                if (markdown && isPage(deriveRes.state)) {
                   for (const pg of pagesForSha) {
                     const idxRes = await searchIndex.replacePageChunks({
                       collectionId: activeCollection!,

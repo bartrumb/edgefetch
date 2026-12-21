@@ -7,12 +7,10 @@ import (
 	"net/url"
 	"runtime"
 	"runtime/debug"
-	"strings"
 	"unsafe"
 
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
-	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
@@ -121,6 +119,12 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleHubPagesRPC,
 	handleHubEventRPC,
 	handleTrackerListRPC,
+	handleCrawlRPC,
+	handleTenantRPC,
+	handleHostGapsRPC,
+	handleSearchStepsRPC,
+	handleIngestRPC,
+	handleNodeRequestRPC,
 }
 
 // rawHandlers do the same for dispatchWasmRawRPC, whose operations get one large text next to their JSON.
@@ -353,10 +357,6 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 	switch env.Op {
 	case "sanitize_slice":
 		return sanitizeSlice(env.Payload)
-	case "rerank_prepare":
-		return prepareRerank(env.Payload)
-	case "rerank_blend":
-		return blendRerank(env.Payload)
 	case "search_plan":
 		return planSearch(env.Payload)
 	case "search_provider_request":
@@ -379,22 +379,14 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		return recordSearchCall(env.Payload)
 	case "search_summarize":
 		return summarizeSearch(env.Payload)
-	case "rerank_choose":
-		return chooseRerank(env.Payload)
 	case "eval_adapter_fixture":
 		return evalAdapterFixtureOp(env.Payload)
 	case "wasm_mem_stats":
 		return wasmMemStats()
-	case "path_patterns":
-		return validatePathPatterns(env.Payload)
 	case "wiki_parse_url":
 		return parseWikiURL(env.Payload)
 	case "check_public_url":
 		return checkPublicURL(env.Payload)
-	case "resolve_user_agent_profile":
-		return resolveUserAgentProfile(env.Payload)
-	case "resolve_adapter_policy":
-		return resolveAdapterPolicy(env.Payload)
 	default:
 		for _, handle := range handlers {
 			if out, handled, err := handle(env.Op, env.Payload); handled {
@@ -437,18 +429,6 @@ func wasmMemStats() (any, error) {
 	}, nil
 }
 
-func validatePathPatterns(payload json.RawMessage) (any, error) {
-	var p struct {
-		Patterns any    `json:"patterns"`
-		Field    string `json:"field"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	patterns, msg, ok := pathpattern.Validate(p.Patterns, p.Field)
-	return map[string]any{"ok": ok, "patterns": patterns, "message": msg}, nil
-}
-
 func parseWikiURL(payload json.RawMessage) (any, error) {
 	var p struct {
 		URL string `json:"url"`
@@ -473,38 +453,4 @@ func checkPublicURL(payload json.RawMessage) (any, error) {
 	}
 	reason, message := publichost.CheckURL(u, p.SelfHost)
 	return map[string]any{"reason": reason, "message": message}, nil
-}
-
-func resolveUserAgentProfile(payload json.RawMessage) (any, error) {
-	var p struct {
-		Profile  string `json:"profile"`
-		Host     string `json:"host"`
-		Fallback string `json:"fallback"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	return map[string]any{
-		"userAgent": extract.ResolveEffectiveUserAgent(p.Profile, p.Host, p.Fallback),
-	}, nil
-}
-
-func resolveAdapterPolicy(payload json.RawMessage) (any, error) {
-	var p struct {
-		AdapterID string `json:"adapterId"`
-		URL       string `json:"url"`
-		MaxAgeMs  *int   `json:"maxAgeMs"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	if p.MaxAgeMs != nil {
-		return map[string]any{
-			"clampedMaxAgeMs": extract.ClampMaxAgeMsByPolicy(*p.MaxAgeMs, p.URL, p.AdapterID),
-		}, nil
-	}
-	if strings.TrimSpace(p.URL) != "" {
-		return extract.ResolveAdapterPolicyForURL(p.URL), nil
-	}
-	return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
 }

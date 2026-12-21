@@ -7,8 +7,12 @@ import { gzipSync } from 'node:zlib';
 
 import { hydrateReplyBodiesFromR2, storeReplyBodies } from '../src/artifact-hydrate';
 import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/artifact-upload';
-import { type ArtifactRetention, r2ArtifactKey, STORED_RETENTION_MS, TRANSIENT_RETENTION_MS } from '../src/storage';
+import { type ArtifactRetention, r2ArtifactKey } from '../src/storage';
 import { createSqliteD1Tracker } from './helpers/d1-sqlite';
+
+/** How long the bucket keeps an object (the lifecycle rules of R2). */
+const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000;
+const STORED_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 const content = new TextEncoder().encode('<p>The same page as before</p>');

@@ -10,10 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
-const (
-	maxSalaryObservations     = 5000
-	maxSalaryObservationsRead = 2000
-)
+const maxSalaryObservations = 5000
 
 // SalaryLog keeps the employer-posted pay ranges that jobs searches returned, one per posting URL.
 type SalaryLog struct {
@@ -72,7 +69,7 @@ func (l *SalaryLog) Read(titleFamily string, sinceMs int64) []jobs.SalaryObserva
 	defer l.mu.Unlock()
 	out := []jobs.SalaryObservation{}
 	for _, o := range newestFirst(l.byID) {
-		if o.TitleFamily == titleFamily && o.SeenAt >= sinceMs && len(out) < maxSalaryObservationsRead {
+		if o.TitleFamily == titleFamily && o.SeenAt >= sinceMs && len(out) < jobs.MaxSalaryObservationsRead {
 			out = append(out, o)
 		}
 	}

@@ -292,19 +292,4 @@ func (m *siteMap) trace() []crawl.TraceStep {
 	return steps
 }
 
-// truthy is JavaScript's Boolean(v) for decoded JSON values.
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case string:
-		return x != ""
-	case float64:
-		return x != 0 && !math.IsNaN(x)
-	case int:
-		return x != 0
-	}
-	return true
-}
+func truthy(v any) bool { return callerinput.Truthy(v) }

@@ -155,7 +155,7 @@ func (h *RouteHandler) searchForJobs(ctx context.Context, req jobs.WebSearchRequ
 	if h.deps.ExecuteWebSearch == nil {
 		return jobs.WebSearchReply{}, errors.New("no web search on this hub")
 	}
-	search := WebSearchRequest{Query: req.Query, Limit: req.MaxResults, OwnerID: ownerID}
+	search := WebSearchRequest{Query: req.Query, Limit: req.MaxResults, OwnerID: ownerID, Collections: []string{"default"}}
 	if req.Mode != "" {
 		search.Payload = map[string]any{"mode": req.Mode}
 	}

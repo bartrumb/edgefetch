@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { sealUserApiKey } from '../src/api-key-store';
 import { officialApiCompanions } from '../src/api-keys';
 import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
@@ -142,11 +141,6 @@ test('an API that wants a key is not asked without one, and never sends it to an
   assert.notEqual(moved.status, 200);
   assert.deepEqual(moved.sent.map((s) => s.url.hostname), ['data.usajobs.gov']);
   assert.equal(JSON.stringify(moved.body).includes(KEY), false);
-});
-
-test('USAJOBS has its own user agent, and Yelp limits how long its data is kept', () => {
-  assert.equal(resolveAdapterPolicyForUrl('https://data.usajobs.gov/api/search?Keyword=software').userAgentProfile, 'usajobs');
-  assert.equal(resolveAdapterPolicyForUrl('https://api.yelp.com/v3/businesses/search').maxCacheTtlMs, 86_400_000);
 });
 
 test('Podcast Index requests are signed, and a client id counts as a secret', async () => {

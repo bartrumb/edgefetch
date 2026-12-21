@@ -8,13 +8,12 @@
  * its blocks are only ever looked up next to the index, so an index ID opens nothing the caller could not open.
  */
 import type { ArtifactRetention } from './storage';
-import { isValidSha256Hex, r2ArtifactKey, readVerifiedObject, sanitizeStorageUserId } from './storage';
+import { readVerifiedObject, storageKey } from './storage';
 import { callCoreWasmRaw } from './wasm-bridge';
 
 /** Most text in one set and in one block, and the index size cap (Go `artifactset.MaxBytes`, `MaxBlockBytes`, `MaxIndexBytes`). */
 export const MAX_ARTIFACT_SET_BYTES = 256 << 20;
-export const MAX_ARTIFACT_SET_BLOCK_BYTES = 1 << 20;
-export const MAX_ARTIFACT_SET_INDEX_BYTES = 128 << 10;
+const MAX_ARTIFACT_SET_INDEX_BYTES = 128 << 10;
 /** Blocks fetched ahead of the one a search is reading. */
 const SEARCH_READ_AHEAD = 2;
 
@@ -49,19 +48,9 @@ const NOT_FOUND: SetFailure = {
   message: 'Artifact was not found or has expired.',
 };
 
-/** The index hash of a `set:` ID, or null for any other ID. An invalid hash gives ''. */
-export function artifactSetSha(id: string): string | null {
-  if (!id.startsWith('set:')) return null;
-  const sha = id.slice(4);
-  return isValidSha256Hex(sha) ? sha : '';
-}
-
-/** R2 key of one part. `userId` is set for a private set; the prefix keeps the bucket's `tmp/` and `raw/` expiry rules. */
+/** R2 key of one part. `userId` is set for a private set. */
 export function r2SetPartKey(kind: ArtifactSetPartKind, retention: ArtifactRetention, blobSha256: string, userId?: string): string {
-  if (kind === 'set-block' && userId === undefined) return r2ArtifactKey(retention, blobSha256);
-  const prefix = retention === 'stored' ? 'raw' : 'tmp';
-  const owner = userId === undefined ? '' : `private/${sanitizeStorageUserId(userId)}/`;
-  return `${prefix}/${owner}${kind === 'set-block' ? 'sha256' : 'sets'}/${blobSha256.slice(0, 2)}/${blobSha256}.gz`;
+  return storageKey({ kind, retention, sha256: blobSha256, userId });
 }
 
 /** Checks an index a node uploaded and describes it for the fetch result. */

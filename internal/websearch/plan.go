@@ -40,9 +40,9 @@ type PlanInput struct {
 	// Breakers are the hub's circuit states by provider; NowMs is the hub's clock.
 	Breakers map[string]BreakerState `json:"breakers,omitempty"`
 	NowMs    int64                   `json:"nowMs,omitempty"`
-	// MonthCapUSD are operator caps (SEARCH_BUDGET_<PROVIDER>_USD_MONTH) and MonthSpentUSD this month's spend.
+	// MonthCaps are the operator's SEARCH_BUDGET_<PROVIDER>_USD_MONTH by provider, and MonthSpentUSD this month's spend.
 	// SpendKnown false with a cap set skips the provider (fail closed).
-	MonthCapUSD   map[string]float64 `json:"monthCapUsd,omitempty"`
+	MonthCaps     map[string]string  `json:"monthCaps,omitempty"`
 	MonthSpentUSD map[string]float64 `json:"monthSpentUsd,omitempty"`
 	SpendKnown    bool               `json:"spendKnown,omitempty"`
 }
@@ -570,7 +570,7 @@ func applyHealthAndBudgets(out *Plan, in PlanInput) {
 	spent := 0.0
 	keep := func(id string) bool {
 		cost := CostOf(id)
-		if capUSD := in.MonthCapUSD[id]; capUSD > 0 && (!in.SpendKnown || in.MonthSpentUSD[id] >= capUSD) {
+		if capUSD := monthCap(in.MonthCaps[id]); capUSD > 0 && (!in.SpendKnown || in.MonthSpentUSD[id] >= capUSD) {
 			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "budget_exceeded", Skipped: true})
 			return false
 		}

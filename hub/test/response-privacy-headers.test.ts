@@ -13,7 +13,6 @@ import { executeIngestPipeline, writeJobManifestToR2 } from '../src/ingest';
 import { createCrawlJob } from '../src/crawl-job';
 import { readBodyTextCapped } from '../src/safe-input';
 import { deriveMarkdownDocument } from '../src/stored-pages';
-import { capExtractedTitleLength } from '../src/search-index';
 import { r2ArtifactKey } from '../src/storage';
 
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
@@ -725,10 +724,6 @@ test('the compatibility routes and crawl status send private headers', async (t)
     assert.equal(searchRow?.title, pc.expectedTitle, `${pc.name} SEARCH.chunks.title`);
     assert.equal(metaRow?.title, searchRow?.title, `${pc.name} META vs SEARCH title parity`);
   }
-
-  // 5. A title is cut at 300 characters, never inside a character or an entity
-  assert.equal(capExtractedTitleLength(`${'A'.repeat(299)}🚲TAIL`, 300), 'A'.repeat(299));
-  assert.equal(capExtractedTitleLength(`${'A'.repeat(298)} &lt; 5`, 300), 'A'.repeat(298));
 });
 
 test('agent streams, job changes, batch scrapes, MCP replies and catalogs stay private', async () => {

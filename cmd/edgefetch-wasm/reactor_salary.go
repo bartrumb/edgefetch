@@ -10,34 +10,27 @@ import (
 // internal/jobs/salary.go; the Worker only persists observations (one per posting URL) and calls these.
 func handleSalaryRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
-	case "salary_match_query":
+	case "salary_request": // checks a call of `salaries`
 		var p struct {
-			Title    string `json:"title"`
-			Location string `json:"location"`
+			Payload map[string]any `json:"payload"`
+			NowMs   int64          `json:"nowMs"`
 		}
-		if len(payload) > 0 {
-			if err := json.Unmarshal(payload, &p); err != nil {
-				return nil, true, err
-			}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
 		}
-		family, seniority := jobs.MatchTitleQuery(p.Title)
-		return map[string]any{
-			"titleFamily":    family,
-			"seniority":      seniority,
-			"locationBucket": jobs.NormalizeLocationQuery(p.Location),
-		}, true, nil
-
-	case "salary_aggregate":
+		req, refusal := jobs.ReadSalaryRequest(p.Payload, p.NowMs)
+		return map[string]any{"request": req, "refusal": refusal, "maxStored": jobs.MaxSalaryObservationsRead}, true, nil
+	case "salary_answer": // makes its reply from the stored pay ranges
 		var p struct {
-			Observations []jobs.SalaryObservation `json:"observations"`
-			Query        jobs.SalaryQuery         `json:"query"`
+			Request   jobs.SalaryRequest       `json:"request"`
+			Stored    []jobs.SalaryObservation `json:"stored"`
+			Refreshed bool                     `json:"refreshed"`
 		}
-		if len(payload) > 0 {
-			if err := json.Unmarshal(payload, &p); err != nil {
-				return nil, true, err
-			}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
 		}
-		return jobs.AggregateSalaries(p.Observations, p.Query), true, nil
+		answer, needsSearch := p.Request.Answer(p.Stored, p.Refreshed)
+		return map[string]any{"answer": answer, "needsSearch": needsSearch}, true, nil
 	}
 	return nil, false, nil
 }

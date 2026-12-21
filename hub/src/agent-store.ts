@@ -133,7 +133,9 @@ export async function persistAgentRun(record: AgentRunRecord, metaDb?: D1Databas
 
 export async function loadAgentRun(agentId: string, metaDb?: D1Database, callerUserId?: string): Promise<AgentRunRecord | null> {
   const readable = (rec: AgentRunRecord): AgentRunRecord | null => {
-    const mayRead = callerUserId !== undefined ? (rec.userId ?? 'owner') === callerUserId : rec.visibility !== 'private' || !rec.userId;
+    const { mayRead } = callCoreWasm<{ mayRead: boolean }>('agent_run_access', {
+      owner: rec.userId, visibility: rec.visibility, caller: callerUserId ?? null,
+    });
     return mayRead ? rec : null;
   };
   const now = Date.now();

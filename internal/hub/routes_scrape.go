@@ -20,6 +20,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 )
 
 const (
@@ -246,6 +247,8 @@ func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, 
 	if callerinput.HasCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
 		return &scrapeAnswer{body: callerinput.CookiesRefused(true), via: "hub", status: http.StatusBadRequest, problem: "session_cookies_not_supported"}
 	}
+	tracking, formats := pagechange.Asked(req.Formats)
+	req.Formats = formats
 	r := scrapeRun{req: req, opts: req.options(), u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots(), failed: &failedSource{}}
 	if r.req.MaxChars <= 0 {
 		r.req.MaxChars = req.DefaultMaxChars
@@ -259,7 +262,12 @@ func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, 
 	}
 	ans := h.scrapeRequestRefusal(ctx, r)
 	if ans == nil {
+		compare := func(*scrapeAnswer) {}
+		if tracking != nil {
+			ctx, compare = h.withComparison(ctx, r, *tracking, private)
+		}
 		ans = h.scrapeAllowed(ctx, r, span)
+		compare(ans)
 	}
 	if private && ans.body != nil {
 		ans.body["visibility"] = "private"

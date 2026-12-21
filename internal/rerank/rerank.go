@@ -1,8 +1,8 @@
 // Package rerank re-orders fused web-search candidates with a hosted cross-encoder reranker (OpenRouter's
 // /api/v1/rerank, which serves Cohere and Voyage/MongoDB rerank models).
 //
-// Both hubs use it: the self-hosted Go hub calls Rerank directly, and the Cloudflare Worker reaches BuildRequest and
-// Blend through the WASM ops rerank_prepare / rerank_blend, making only the HTTPS call itself. Reranking is advisory:
+// Both hubs use it: the self-hosted Go hub calls Rerank directly, and the Cloudflare Worker reaches Decide and
+// ReadReply through the WASM ops rerank_decide and rerank_reply, making only the HTTPS call itself. Reranking is advisory:
 // any failure, timeout or malformed reply leaves the reciprocal-rank-fusion order unchanged.
 package rerank
 
@@ -41,7 +41,7 @@ const (
 )
 
 // The HTTP client (Rerank) lives in client.go behind !wasip1: net/http would pull crypto/tls into the WASM engine,
-// which only needs BuildRequest, ParseResponse and Blend (the Worker sends the request itself).
+// which does not need it (the Worker sends the request itself).
 
 // allowedModels are the OpenRouter rerank models a caller or operator may select.
 var allowedModels = map[string]bool{

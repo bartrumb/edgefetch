@@ -157,14 +157,8 @@ func (tm *TrackerManager) loadPersistedFromStore() {
 	if !found || err != nil || sha256Hex(decoded) != meta.SHA256 {
 		return
 	}
-	lines := strings.Split(strings.TrimSpace(string(decoded)), "\n")
-	hosts := make([]string, 0, len(lines))
-	for _, l := range lines {
-		if h := strings.TrimSpace(l); h != "" {
-			hosts = append(hosts, h)
-		}
-	}
-	if len(hosts) < trackerlist.MinHosts || len(hosts) > trackerlist.MaxHosts {
+	hosts, err := trackerlist.ReadStored(string(decoded))
+	if err != nil {
 		return
 	}
 	meta.HostCount = len(hosts)

@@ -26,7 +26,7 @@ func TestRefusals(t *testing.T) {
 	}
 
 	// The wait is what is left of the window, not the window.
-	for seconds, want := range map[int64]string{0: "in 1 minute.", 1: "in 1 minute.", 60: "in 1 minute.", 61: "in 2 minutes.", AttemptWindowMs / 1000: "in 5 minutes."} {
+	for seconds, want := range map[int64]string{0: "in 1 minute.", 1: "in 1 minute.", 60: "in 1 minute.", 61: "in 2 minutes.", AttemptWindowMs / 1000: "in 10 minutes."} {
 		for page, message := range map[string]string{
 			"login":    LoginRefused("rate_limited", seconds).Message,
 			"consent":  ConsentRefused("rate_limited", seconds).Message,

@@ -76,7 +76,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **The Go hub logs what the Cloudflare hub logs about access:** GitHub sign-ins and refused ones, issued OAuth tokens,
   refresh tokens used twice, revoked grants, the telemetry switch and tracker list updates.
 - **A lockout says how long it lasts.** After too many wrong tokens, both hubs show the minutes that are left. They
-  used to say 5 minutes, whatever was left.
+  used to say 10 minutes, whatever was left.
 - **On the Go hub, a stored owner whom the settings no longer allow** loses the role and every session at the next sign-in,
   as on the Cloudflare hub.
 - **Access rules fail closed on every route.** If the Cloudflare hub cannot read its rules, members are refused on `/fetch`

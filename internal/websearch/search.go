@@ -501,6 +501,9 @@ func (s *Search) record(slot int) *CallRecord { return &s.Calls[len(s.Plan.Skipp
 
 // send sends a request of the call when it is the provider's turn, or returns why it cannot.
 func (s *Search) send(c *openCall, address, body string, now int64, act *SearchAction) (failure string) {
+	if s.until() > 0 && now >= s.until() {
+		return "timeout"
+	}
 	r := c.Request
 	call := &ProviderCall{
 		Provider: c.Provider, Method: r.Method, URL: address, Headers: r.Headers, Body: body,
@@ -508,7 +511,7 @@ func (s *Search) send(c *openCall, address, body string, now int64, act *SearchA
 		TimeoutMs: s.timeLeft(r.TimeoutMs, now), Binding: r.Binding, BindingBody: r.BindingBody,
 	}
 	if !s.Want.IsUnpaced {
-		at, failure := s.health.reserve(c.Provider, r.MinGapMs, now)
+		at, failure := s.health.reserve(c.Provider, r.MinGapMs, now, s.until())
 		if failure != "" {
 			return failure
 		}
@@ -519,6 +522,7 @@ func (s *Search) send(c *openCall, address, body string, now int64, act *SearchA
 			return ""
 		}
 	}
+	c.StartedAt = now
 	s.start(act, c, SearchCall{Provider: call})
 	return ""
 }
@@ -540,11 +544,17 @@ func (s *Search) sendQueued(now int64, act *SearchAction) {
 		}
 		call := c.Queued
 		c.Queued = nil
+		if s.until() > 0 && now >= s.until() {
+			delete(s.Open, id)
+			s.record(c.Slot).Code = ErrorCode("timeout")
+			continue
+		}
 		if failure := s.health.cooling(c.Provider, now); failure != "" {
 			delete(s.Open, id)
 			s.record(c.Slot).Code = ErrorCode(failure)
 			continue
 		}
+		c.StartedAt = now
 		call.TimeoutMs = s.timeLeft(call.TimeoutMs, now)
 		act.Calls = append(act.Calls, SearchCall{ID: id, Provider: call})
 	}
@@ -685,6 +695,7 @@ func (s *Search) waitsForSiteMap(now int64, act *SearchAction) bool {
 		return true
 	}
 	if now >= s.GraceUntil {
+		maps.DeleteFunc(s.Open, func(_ int, c *openCall) bool { return c.Kind == toSiteMap })
 		return false
 	}
 	act.waitUntil(s.GraceUntil, now)
@@ -764,6 +775,10 @@ func (s *Search) askReranker(now int64, act *SearchAction) {
 	}
 	s.Rerank = d.Info
 	if d.Request != nil {
+		if s.until() > 0 && now >= s.until() {
+			s.Rerank = &rerank.Info{Model: d.Request.Model, Candidates: d.Request.N, Fallback: "timeout"}
+			return
+		}
 		d.Request.TimeoutMs = int64(s.timeLeft(int(d.Request.TimeoutMs), now))
 		s.start(act, &openCall{Kind: toReranker, StartedAt: now, Rerank: &rerank.Request{Model: d.Request.Model, N: d.Request.N}}, SearchCall{Rerank: d.Request})
 	}

@@ -222,6 +222,9 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 	ended, isOver := make(chan outcome), make(chan struct{})
 	defer close(isOver)
 	for next.Reply == nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		for _, c := range next.Calls {
 			go func() {
 				out := cfg.call(ctx, client, c)
@@ -232,14 +235,27 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 				}
 			}()
 		}
+		var timer *time.Timer
 		var waited <-chan time.Time
 		if next.WaitMs > 0 {
-			waited = time.After(time.Duration(next.WaitMs) * time.Millisecond)
+			timer = time.NewTimer(time.Duration(next.WaitMs) * time.Millisecond)
+			waited = timer.C
 		}
 		var out outcome
 		select {
 		case out = <-ended:
+			if timer != nil {
+				timer.Stop()
+			}
 		case <-waited:
+		case <-ctx.Done():
+			if timer != nil {
+				timer.Stop()
+			}
+			return nil, ctx.Err()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
 		out.NowMs = time.Now().UnixMilli()
 		next = search.Step(&providerHealth, out)

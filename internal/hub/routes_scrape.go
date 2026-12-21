@@ -139,9 +139,14 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 
 // passOnRetryAfter tells the caller how long a site that answered 429 asked to wait.
 func passOnRetryAfter(w http.ResponseWriter, status int, body map[string]any) {
+	if status != http.StatusTooManyRequests {
+		return
+	}
 	blocked, _ := body["blocked"].(map[string]any)
-	if ms, ok := blocked["retryAfterMs"].(int64); ok && status == http.StatusTooManyRequests {
+	if ms, ok := blocked["retryAfterMs"].(int64); ok && ms > 0 {
 		w.Header().Set("Retry-After", strconv.FormatInt((ms+999)/1000, 10))
+	} else if sec, ok := body["retryAfter"].(int); ok && sec > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(sec))
 	}
 }
 
@@ -442,8 +447,12 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	}
 	reply, via, dStatus, err := h.fetchPage(ctx, r, call)
 	if err != nil {
+		errBody := map[string]any{"ok": false, "error": dispatchErrorCode(dStatus), "message": err.Error()}
+		if sec := retryAfterSeconds(err); sec > 0 {
+			errBody["retryAfter"] = sec
+		}
 		return &scrapeAnswer{
-			body: map[string]any{"ok": false, "error": "hub_unavailable", "message": err.Error()}, via: via,
+			body: errBody, via: via,
 			status: firstPositiveStatus(dStatus, http.StatusServiceUnavailable), problem: err.Error(),
 		}
 	}

@@ -166,7 +166,7 @@ func TestOwnerTokenIsNotLockedOut(t *testing.T) {
 }
 
 func TestGitHubCallbackLimit(t *testing.T) {
-	_, srv := newTestServer(t, Config{GitHub: GitHubConfig{ClientID: "c", ClientSecret: "test-secret", OwnerID: "1"}})
+	_, srv := newTestServer(t, Config{GitHub: GitHubConfig{ClientID: "c", ClientSecret: strings.Repeat("s", 24), OwnerID: "1"}})
 	last := 0
 	for range 11 {
 		res, err := http.Get(srv.URL + "/admin/auth/github/callback?code=a&state=b")

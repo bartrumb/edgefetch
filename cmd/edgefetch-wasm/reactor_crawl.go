@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"math"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
@@ -80,19 +81,32 @@ func crawlStatus(payload json.RawMessage) (any, error) {
 	var p struct {
 		Record crawljob.Record `json:"record"`
 		Stored crawljob.Stored `json:"stored"`
-		Offset int             `json:"offset"`
-		Limit  int             `json:"limit"`
+		Offset float64         `json:"offset"`
+		Limit  float64         `json:"limit"`
 		Now    int64           `json:"now"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
 	record, ended := crawljob.Settle(p.Record, p.Stored, p.Now)
-	offset, limit := crawljob.PageRange(p.Offset, p.Limit)
+	offset, limit := crawljob.PageRange(clampInt32(p.Offset), clampInt32(p.Limit))
 	return map[string]any{
 		"record": record, "ended": ended, "offset": offset, "limit": limit,
 		"reply": crawljob.StatusReply(record, offset, limit, p.Stored.Fetched+p.Stored.Failed),
 	}, nil
+}
+
+func clampInt32(v float64) int {
+	if math.IsNaN(v) {
+		return 0
+	}
+	if v <= math.MinInt32 {
+		return math.MinInt32
+	}
+	if v >= math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int(math.Trunc(v))
 }
 
 // batchRequest decides whether a batch scrape may start, with which addresses, and which finished jobs make room for it.

@@ -151,6 +151,56 @@ func TestCancelStopsARunningJob(t *testing.T) {
 	}
 }
 
+func TestJobOwnerIsolationLiveAndMemory(t *testing.T) {
+	h, started, _ := blockingHandler(t)
+	ctx := context.Background()
+
+	// Live member job: owner and empty caller must not read or cancel it.
+	out, st := h.ExecuteBatchScrape(ctx, map[string]any{"urls": []any{"https://docs.example.com/a"}}, http.Header{}, "alice", "")
+	if st != http.StatusAccepted {
+		t.Fatalf("start alice job: %d %v", st, out)
+	}
+	memberID := strField(out["id"])
+	<-started
+	for _, caller := range []string{"owner", "", "bob"} {
+		if _, ok := h.getJob(ctx, "batch", memberID, caller); ok {
+			t.Fatalf("caller %q read alice's live job", caller)
+		}
+		if h.cancelJob(ctx, "batch", memberID, caller) {
+			t.Fatalf("caller %q cancelled alice's live job", caller)
+		}
+	}
+	if !h.cancelJob(ctx, "batch", memberID, "alice") {
+		t.Fatal("alice could not cancel her own live job")
+	}
+	h.jobs.wg.Wait()
+
+	// Stored member job in memory mode: owner must not read or cancel it.
+	for _, caller := range []string{"owner", "", "bob"} {
+		if _, ok := h.storedJob(ctx, "batch", memberID, caller); ok {
+			t.Fatalf("caller %q read alice's stored job", caller)
+		}
+		if h.cancelStoredJob(ctx, "batch", memberID, caller) {
+			t.Fatalf("caller %q cancelled alice's stored job", caller)
+		}
+	}
+
+	// Stored owner job with empty OwnerID in memory mode: members must not read or cancel it; owner can.
+	h.putJob(ctx, AsyncJobRecord{Kind: "crawl", ID: "crw_owner_empty", OwnerID: "", Status: jobRunning, UpdatedAtMs: time.Now().UnixMilli()})
+	if _, ok := h.storedJob(ctx, "crawl", "crw_owner_empty", "alice"); ok {
+		t.Fatal("member read owner job with empty OwnerID")
+	}
+	if h.cancelStoredJob(ctx, "crawl", "crw_owner_empty", "alice") {
+		t.Fatal("member cancelled owner job with empty OwnerID")
+	}
+	if _, ok := h.storedJob(ctx, "crawl", "crw_owner_empty", "owner"); !ok {
+		t.Fatal("owner could not read owner job with empty OwnerID")
+	}
+	if !h.cancelStoredJob(ctx, "crawl", "crw_owner_empty", "owner") {
+		t.Fatal("owner could not cancel owner job with empty OwnerID")
+	}
+}
+
 func TestMemberJobLimit(t *testing.T) {
 	h, _, _ := blockingHandler(t)
 	start := func(owner string) int {

@@ -690,7 +690,11 @@ func normalizeRobotsBypassRule(raw string) string {
 	if strings.TrimSpace(raw) == "*" {
 		return "*"
 	}
-	return normalizeHostRule(raw)
+	h := normalizeHostRule(raw)
+	if h == "" || strings.ContainsRune(h, '*') {
+		return ""
+	}
+	return h
 }
 
 func matchesRobotsBypassRule(h, allowed string) bool {

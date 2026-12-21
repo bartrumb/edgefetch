@@ -2417,6 +2417,22 @@ func TestCrawlerRobotsBypassWildcardAllAndStrictRobots(t *testing.T) {
 		}
 	}
 
+	// 2b. Malformed wildcards must never reduce to "*" via SetRobotsBypassHosts, WithJobRobotsBypassHosts, or AllowsRobotsBypassWithHosts.
+	for _, badWild := range []string{"*.*", ".*", ".*.", "*..*", ".*..", "https://*/path", "https://*.*/path"} {
+		if c.AllowsRobotsBypassWithHosts("example.com", []string{badWild}) {
+			t.Errorf("expected AllowsRobotsBypassWithHosts(example.com, [%q]) = false", badWild)
+		}
+		c.SetRobotsBypassHosts([]string{badWild})
+		if c.AllowsRobotsBypass("example.com") {
+			t.Errorf("expected SetRobotsBypassHosts([%q]) not to escalate to *", badWild)
+		}
+		badCtx := WithJobRobotsBypassHosts(context.Background(), []string{badWild})
+		if len(jobRobotsBypassHostsFromContext(badCtx)) != 0 {
+			t.Errorf("expected WithJobRobotsBypassHosts([%q]) empty, got %v", badWild, jobRobotsBypassHostsFromContext(badCtx))
+		}
+	}
+	c.SetRobotsBypassHosts(nil)
+
 	// 3. Per-job WithJobRobotsBypassHosts(ctx, ["*"]) bypasses /robots.txt across cross-domain redirect into strict_robots host.
 	ctx := WithJobRobotsBypassHosts(context.Background(), []string{"*"})
 	rep := ExecuteCallWithTrace(ctx, c, FetchCall{

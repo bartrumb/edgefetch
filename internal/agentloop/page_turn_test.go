@@ -106,3 +106,27 @@ func TestRedactLLMConfigSecretsInPaths(t *testing.T) {
 		t.Error("no configuration has nothing to show")
 	}
 }
+
+func TestReplaceBoundedSummaryLinksLinearEdgeAndHostileCases(t *testing.T) {
+	longUnclosed := "[Alpha](" + strings.Repeat("x", 2050)
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"[Alpha](https://example.com/a) and [Beta](https://example.com/b)", "Alpha and Beta"},
+		{"[x][Alpha](https://example.com)", "[x]Alpha"},
+		{"[](https://example.com) and [Alpha]()", "[](https://example.com) and [Alpha]()"},
+		{"[Alpha](https://example.com\nbroken) [Beta](https://example.com/ok)", "[Alpha](https://example.com\nbroken) Beta"},
+		{longUnclosed + "[Beta](https://example.com)", longUnclosed + "Beta"},
+	} {
+		if got := replaceBoundedSummaryLinksLinear(tc.in); got != tc.want {
+			t.Errorf("replaceBoundedSummaryLinksLinear(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	hostileWithClose := strings.Repeat("[a](", 80_000) + ")"
+	started := time.Now()
+	BuildDeterministicSummary(hostileWithClose, "Hostile")
+	if took := time.Since(started); took > 100*time.Millisecond {
+		t.Errorf("hostile with trailing ')': %v, so the time is not linear", took)
+	}
+}

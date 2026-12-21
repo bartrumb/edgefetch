@@ -75,20 +75,27 @@ func handleTrackerListRPC(op string, payload json.RawMessage) (any, bool, error)
 }
 
 func handleTrackerListRawRPC(op string, meta json.RawMessage, text string) (any, bool, error) {
-	if op != "parse_tracker_list" {
-		return nil, false, nil
-	}
-	return answerWith(meta, func(in struct {
-		PreviousHostCount int      `json:"previousHostCount"`
-		OwnOrigins        []string `json:"ownOrigins"`
-	}) map[string]any {
-		list, err := trackerlist.Parse(text, in.PreviousHostCount, in.OwnOrigins...)
+	switch op {
+	case "parse_tracker_list":
+		return answerWith(meta, func(in struct {
+			PreviousHostCount int      `json:"previousHostCount"`
+			OwnOrigins        []string `json:"ownOrigins"`
+		}) map[string]any {
+			list, err := trackerlist.Parse(text, in.PreviousHostCount, in.OwnOrigins...)
+			if err != nil {
+				return map[string]any{"ok": false, "reason": err.Error()}
+			}
+			return map[string]any{
+				"ok": true, "version": list.Version, "lastModified": list.LastModified,
+				"hostCount": len(list.Hosts), "parsedHostCount": list.ParsedHosts, "hosts": strings.Join(list.Hosts, "\n"),
+			}
+		})
+	case "validate_stored_tracker_list":
+		hosts, err := trackerlist.ReadStored(text)
 		if err != nil {
-			return map[string]any{"ok": false, "reason": err.Error()}
+			return map[string]any{"ok": false, "reason": err.Error()}, true, nil
 		}
-		return map[string]any{
-			"ok": true, "version": list.Version, "lastModified": list.LastModified,
-			"hostCount": len(list.Hosts), "parsedHostCount": list.ParsedHosts, "hosts": strings.Join(list.Hosts, "\n"),
-		}
-	})
+		return map[string]any{"ok": true, "hostCount": len(hosts)}, true, nil
+	}
+	return nil, false, nil
 }

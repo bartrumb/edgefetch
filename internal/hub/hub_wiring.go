@@ -400,7 +400,7 @@ func (s *Server) buildAdminState(_ context.Context) (hubauth.AdminHubState, erro
 	}
 	events := []map[string]any{}
 	if s.store != nil {
-		events = numberEvents(s.store.ListEvents(100))
+		events = numberEvents(s.store.ListPortalEvents(75, 75))
 	}
 	connCount, _ := fleet["connected"].(int)
 	ipsCount, _ := fleet["distinctPublicIps"].(int)

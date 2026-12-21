@@ -35,6 +35,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/compat"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
@@ -43,6 +44,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
+	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -890,6 +892,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 
 	s.recordEvents(hubevent.NodeConnected(siteID, sess.arch, sess.version))
 
+	var readyLoggedAt time.Time
 	closed := websocket.CloseError{Code: websocket.StatusAbnormalClosure}
 	defer func() {
 		s.mu.Lock()
@@ -945,7 +948,14 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			if hello.MaxJobs > 0 {
 				sess.maxJobs = int(hello.MaxJobs)
 			}
+			version := sess.version
 			sess.mu.Unlock()
+			if time.Since(readyLoggedAt) >= time.Minute { // so that a node cannot fill the log
+				readyLoggedAt = time.Now()
+				var about map[string]any
+				_ = json.Unmarshal(data, &about) // ParseHello has read it
+				s.recordEvents(hubevent.NodeReady(siteID, version, about))
+			}
 		}
 	}
 }
@@ -1351,8 +1361,17 @@ func (s *Server) dispatchToSessionRaw(ctx context.Context, sess *agentSession, s
 		createdAt:     time.Now(),
 	}
 
-	if owner := s.setOwnerFor(ctx, call); owner != "" {
-		if sess.hasCapability("artifact-sets-v1") {
+	var policy *nodecall.UploadPolicy
+	if call.Options.IncludeBody {
+		policy = &nodecall.UploadPolicy{Mode: "r2", Retention: nodecall.Transient, MaxContentBytes: crawl.MaxMaxBytes}
+		owner := s.setOwnerFor(ctx, call)
+		if owner != "" {
+			policy.Sets = &nodecall.SetLimit{MaxBytes: artifactset.MaxBytes}
+		}
+		sess.mu.Lock()
+		policy = policy.For(sess.node())
+		sess.mu.Unlock()
+		if policy != nil && policy.Sets != nil {
 			pj.sets = &jobSets{ownerID: owner, blocks: map[string]artifactset.Block{}, stored: map[string]artifactset.Summary{}}
 		}
 	}
@@ -1380,15 +1399,7 @@ func (s *Server) dispatchToSessionRaw(ctx context.Context, sess *agentSession, s
 			env["robotsBypassHosts"] = jobBypass
 		}
 	}
-	if call.Options.IncludeBody {
-		policy := map[string]any{
-			"mode":            "r2",
-			"retention":       "transient",
-			"maxContentBytes": crawl.MaxMaxBytes,
-		}
-		if pj.sets != nil {
-			policy["sets"] = map[string]any{"maxBytes": artifactset.MaxBytes}
-		}
+	if policy != nil {
 		env["artifacts"] = policy
 	}
 	frame, err := json.Marshal(env)
@@ -1425,20 +1436,31 @@ func allowAgentDispatchURL(u *url.URL) error {
 }
 
 func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
-	target := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("target")))
-	if target != "" && target != "auto" && target != "agent" && target != "container" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_target"})
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, crawl.MaxCallBodyBytes))
+	if err != nil {
+		if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+			return
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_json"})
 		return
 	}
-	site := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("site")))
-	if site != "" && !hubrules.ValidSiteID(site) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_site"})
+	query := r.URL.Query()
+	raw, refusal := fetchtool.ReadRaw(fetchtool.RawAsk{
+		Target: query.Get("target"), Site: query.Get("site"), OwnCrawler: true,
+		HasCookie: strings.TrimSpace(r.Header.Get("Cookie")+r.Header.Get("Cookie2")) != "",
+	}, string(body), time.Now())
+	if refusal != nil {
+		if refusal.RetryAfterSec > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(refusal.RetryAfterSec))
+		}
+		writeJSON(w, refusal.Status, refusal.Body)
 		return
 	}
+	target, site := raw.Target, raw.Site
 
 	var call crawl.FetchCall
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, crawl.MaxCallBodyBytes))
-	if err := dec.Decode(&call); err != nil {
+	if err := json.Unmarshal(body, &call); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_json", "message": err.Error()})
 		return
 	}
@@ -1465,7 +1487,7 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 		if sec := retryAfterSeconds(err); sec > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(sec))
 		}
-		writeJSON(w, status, map[string]string{"error": dispatchErrorCode(status), "message": err.Error()})
+		writeJSON(w, status, dispatchErrorBody(err))
 		return
 	}
 	w.Header().Set("X-Crawler-Via", via)

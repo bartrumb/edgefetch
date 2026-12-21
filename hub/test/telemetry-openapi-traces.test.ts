@@ -2190,13 +2190,6 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
   };
   assert.equal(fleetOut.agents[0]?.browserSandbox, 'off');
   assert.equal(fleetOut.agents[0]?.browserConfinement, 'container-mac+loopback-proxy');
-
-  // The hourly limit of Wikipedia articles for each caller.
-  const wikiMod = await import('../src/wikipedia');
-  for (let i = 0; i < 200; i++) assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/wiki/HTTP', 'telemetry-test'), null);
-  assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/wiki/HTTP', 'telemetry-test')?.outcome, 'use_bulk_channel');
-  assert.equal(wikiMod.takeWikipediaArticle('https://en.wikipedia.org/w/api.php', 'telemetry-test'), null);
-
 });
 }
 

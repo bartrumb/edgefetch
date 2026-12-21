@@ -11,7 +11,7 @@ import { MAX_ARTIFACT_SET_BYTES } from './artifact-set';
 import { recordNodeFetches } from './node-fetch-log';
 import { findOfficialApis, type KeyStores, type RefusedPage } from './node-official-api';
 import { addHubPart, splitPayload } from './node-page';
-import { buildRelayRequest, relayReplyError, relayReplyToResponse, type RelayCatalog, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { relayEnvelope, relayReplyError, relayReplyToResponse, type RelayCatalog, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { storeNodeScreenshots } from './node-screenshots';
 import { getActiveRequestTracer } from './otel';
 import { type SalaryObservation, storeSalaryObservations } from './salaries';
@@ -153,15 +153,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
       forNode.visibility = 'private';
     }
 
-    const requestForNode = () =>
-      buildRelayRequest(
-        new Request(`https://node.invalid${path}`, {
-          method: 'POST',
-          headers: { accept: 'application/json', 'content-type': 'application/json' },
-          body: JSON.stringify(forNode),
-        }),
-      );
-    const envelope = await requestForNode();
+    const envelope = relayEnvelope(path, forNode);
     if (!envelope) return tooLarge();
     envelope.userId = userId;
     if (path === '/v1/interact') envelope.principal = call.principal?.trim() || 'default';
@@ -253,7 +245,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
         if (asked.refused.length > 0) {
           refused.push(...asked.refused);
           forNode.urls = (payload.urls as unknown[]).filter((u) => !refused.some((r) => r.url === u));
-          Object.assign(envelope, await requestForNode());
+          Object.assign(envelope, relayEnvelope(path, forNode));
         }
       }
       answer = await relay();

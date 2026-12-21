@@ -1,15 +1,19 @@
 /** robots.txt for the requests the hub makes itself (APIs that need the owner's key). Nodes have their own check in Go. */
-import { validatePublicHttpsTargetUrl } from './public-url';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const MAX_BYTES = 1024 * 1024; // what internal/politeness reads; RFC 9309 asks for at least 500 KiB
 const TIMEOUT_MS = 10_000;
-const MAX_REDIRECTS = 5;
 const RETRY_DELAY_MS = 250;
 
 export type RobotsVerdict = { allowed: true } | { allowed: false; reason: string; dnsNotFound?: true };
 
-const unreachable = (why: string): RobotsVerdict => ({ allowed: false, reason: `robots_unreachable: ${why}` });
+interface RobotsStep {
+  ask?: true;
+  again?: true;
+  read?: true;
+  allowed?: true;
+  refusal?: string;
+}
 
 /**
  * Says whether robots.txt lets `userAgent` request `page`. A file that is missing (4xx) or does not arrive allows it, and
@@ -75,34 +79,32 @@ async function readAndCheck(
   signal: AbortSignal,
   progress: Progress,
 ): Promise<RobotsVerdict> {
-  let url = new URL('/robots.txt', page.origin);
+  let url = new URL('/robots.txt', page.origin).href;
   let retried = false;
-  for (;;) {
-    if (!validatePublicHttpsTargetUrl(url.href, selfHost).ok) return unreachable('robots.txt disallowed redirect target');
-    const resp = await fetchFn(url.href, {
+  /** What to do next, decided in Go (`politeness.RobotsAnswer`). */
+  const step = (status: number, next: string) =>
+    callCoreWasm<RobotsStep>('robots_step', { status, next, redirects: progress.redirects, retried: retried || deadlineAt - Date.now() <= 400, selfHost });
+  for (let todo = step(0, url); ; ) {
+    if (todo.refusal) return { allowed: false, reason: todo.refusal };
+    const resp = await fetchFn(url, {
       method: 'GET',
       headers: { 'user-agent': userAgent, accept: 'text/plain,*/*;q=0.8' },
       redirect: 'manual',
       signal,
     });
-    if (resp.ok) return checkRules(page, userAgent, await readText(resp.body, signal, progress));
+    const location = resp.headers.get('location')?.trim();
+    const next = location ? (URL.parse(location, url)?.href ?? '') : '';
+    todo = step(resp.status, next);
+    if (todo.read) return checkRules(page, userAgent, await readText(resp.body, signal, progress));
     await resp.body?.cancel().catch(() => undefined);
-    if (resp.status >= 502 && resp.status <= 504 && !retried && deadlineAt - Date.now() > 400) {
+    if (todo.allowed) return { allowed: true };
+    if (todo.again) {
       retried = true;
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-      continue;
+    } else if (todo.ask) {
+      progress.redirects++;
+      url = next;
     }
-    if (resp.status >= 400 && resp.status < 500 && resp.status !== 429) return { allowed: true };
-    if (![301, 302, 303, 307, 308].includes(resp.status)) {
-      return unreachable(`robots.txt returned HTTP ${resp.status} (disallow assumed per RFC 9309)`);
-    }
-    const location = resp.headers.get('location')?.trim();
-    const next = location ? URL.parse(location, url) : null;
-    if (!next) return { allowed: true }; // leads nowhere, so there are no rules
-    if (!validatePublicHttpsTargetUrl(next.href, selfHost).ok) return unreachable('robots.txt disallowed redirect target');
-    if (progress.redirects === MAX_REDIRECTS) return { allowed: true };
-    progress.redirects++;
-    url = next;
   }
 }
 

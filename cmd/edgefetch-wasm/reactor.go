@@ -125,6 +125,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleSearchRPC,
 	handleIngestRPC,
 	handleNodeRequestRPC,
+	handleNodesRPC,
 	handleSignInRPC,
 	handleUserRPC,
 	handleBrowserRPC,
@@ -135,6 +136,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 // rawHandlers do the same for dispatchWasmRawRPC, whose operations get one large text next to their JSON.
 var rawHandlers = []func(op string, meta json.RawMessage, text string) (any, bool, error){
 	handleNodeCallRawRPC,
+	handleRawFetchRPC,
 	handleCatalogRawRPC,
 	handleAgentRawRPC,
 	handleMcpRawRPC,

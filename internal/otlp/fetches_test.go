@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 func TestFetchSpans(t *testing.T) {
@@ -74,6 +76,32 @@ func TestFetchSpansSkipsNonObjectsAndClampsZeroEndTime(t *testing.T) {
 	}
 	if spans[0].Start.Before(time.Unix(0, 0)) || spans[0].End.Before(time.Unix(0, 0)) {
 		t.Errorf("timestamps before unix epoch: start=%v end=%v", spans[0].Start, spans[0].End)
+	}
+}
+
+func TestFetchSpansWorkdayExpectedMiss(t *testing.T) {
+	cxsBody := `{"errorCode":"S17","errorCaseId":"case-9","httpStatus":422}`
+	wafBody := `<html><title>Access denied</title></html>`
+	cxsMiss := jobs.IsWorkdayDefinitiveMiss("workday-board", 422, "application/json", cxsBody)
+	wafMiss := jobs.IsWorkdayDefinitiveMiss("workday-board", 422, "text/html", wafBody)
+	if !cxsMiss || wafMiss {
+		t.Fatalf("IsWorkdayDefinitiveMiss: cxs=%v waf=%v, want true/false", cxsMiss, wafMiss)
+	}
+	missRaw, _ := json.Marshal(map[string]any{
+		"url": "https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/External/jobs", "status": 422, "outcome": "error", "expectedMiss": cxsMiss,
+	})
+	wafRaw, _ := json.Marshal(map[string]any{
+		"url": "https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/Careers/jobs", "status": 422, "outcome": "error", "expectedMiss": wafMiss,
+	})
+	spans := FetchSpans([]json.RawMessage{missRaw, wafRaw}, "site-1", time.UnixMilli(1_700_000_000_000))
+	if len(spans) != 2 {
+		t.Fatalf("got %d spans, want 2", len(spans))
+	}
+	if !spans[0].StatusOK || spans[0].Attributes["crawler.outcome"] != "not_found" || spans[0].Attributes["edgefetch.expected_miss"] != true {
+		t.Errorf("workday CXS miss span = %+v", spans[0])
+	}
+	if spans[1].StatusOK || spans[1].Attributes["crawler.outcome"] != "error" || spans[1].Attributes["edgefetch.expected_miss"] != nil {
+		t.Errorf("workday WAF 422 span = %+v", spans[1])
 	}
 }
 

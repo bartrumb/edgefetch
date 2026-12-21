@@ -1,30 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildRelayRequest, MAX_RELAY_REQUEST_BYTES, relayReplyToResponse } from '../src/node-relay.ts';
+import { MAX_RELAY_REQUEST_BYTES, relayEnvelope, relayReplyToResponse } from '../src/node-relay.ts';
 
-test('relay envelope forwards only allowlisted headers and base64 bodies within the limit', async () => {
-  const req = new Request('https://relay.example/v1/scrape?x=1&y=2', {
-    method: 'POST',
-    headers: {
-      authorization: 'Bearer caller-secret',
-      'x-api-key': 'caller-secret',
-      cookie: 'a=b',
-      'content-type': 'application/json',
-      'mcp-session-id': 'sess-1',
-    },
-    body: '{"url":"https://example.com"}',
-  });
-  const env = await buildRelayRequest(req);
+test('relay envelope carries the request as base64 within the limit', () => {
+  const env = relayEnvelope('/v1/scrape', { url: 'https://example.com/ü' });
   assert.ok(env);
-  assert.equal(env.method, 'POST');
-  assert.equal(env.path, '/v1/scrape');
-  assert.equal(env.rawQuery, 'x=1&y=2');
-  assert.deepEqual(env.headers, { 'content-type': 'application/json', 'mcp-session-id': 'sess-1' });
-  assert.equal(atob(env.bodyB64 ?? ''), '{"url":"https://example.com"}');
-
-  const big = new Request('https://relay.example/v1/scrape', { method: 'POST', body: new Uint8Array(MAX_RELAY_REQUEST_BYTES + 1) });
-  assert.equal(await buildRelayRequest(big), null);
+  assert.deepEqual([env.method, env.path, env.headers], ['POST', '/v1/scrape', { accept: 'application/json', 'content-type': 'application/json' }]);
+  assert.equal(Buffer.from(env.bodyB64 ?? '', 'base64').toString(), '{"url":"https://example.com/ü"}');
+  assert.equal(relayEnvelope('/v1/scrape', 'x'.repeat(MAX_RELAY_REQUEST_BYTES)), null);
 });
 
 test('relay reply becomes the caller response with a bounded status and clean headers', async () => {

@@ -1,5 +1,5 @@
 /**
- * Bounded SQLite ring-buffer activity log (`hub_events`, max 300 rows) + MCP client session tracker (`mcp_activity`)
+ * The activity log (`hub_events`, the newest entries of each kind) and the MCP clients seen (`mcp_activity`)
  * for `/admin` and single-pane-of-glass debugging.
  *
  * Kept free of `cloudflare:workers` imports so root `tsconfig.json` and Vitest exercise it in memory alongside
@@ -12,27 +12,14 @@ export type ActivityLevel = 'info' | 'warn' | 'error';
 export type ActivityCategory = 'crawl' | 'mcp' | 'agent' | 'oauth' | 'failover' | 'admin';
 export type EventDetailMap = Record<string, string | number | boolean | null>;
 
-export function sanitizeDetails(raw?: Record<string, unknown>): EventDetailMap {
-  const out: EventDetailMap = {};
-  if (!raw) return out;
-  for (const [k, v] of Object.entries(raw)) {
-    if (v === undefined) continue;
-    if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-      out[k] = v;
-    } else {
-      out[k] = JSON.stringify(v).slice(0, 512);
-    }
-  }
-  return out;
-}
-
 export interface HubEventInput {
   ts?: number;
   level: ActivityLevel;
   category: ActivityCategory;
   event: string;
   summary: string;
-  details?: EventDetailMap;
+  /** Anything. The log keeps simple values, and the rest as JSON text. */
+  details?: Record<string, unknown>;
 }
 
 export interface HubEventRecord {
@@ -80,10 +67,6 @@ export interface ActivityStore {
   listMcpClients(): Promise<McpClientActivity[]> | McpClientActivity[];
 }
 
-export const MAX_RING_EVENTS = 300;
-export const MAX_INFO_RING_EVENTS = 200;
-export const MAX_SECURITY_RING_EVENTS = 150;
-
 export const ACTIVITY_SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS hub_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,151 +88,82 @@ export const ACTIVITY_SQLITE_SCHEMA = `
   );
 `;
 
+interface EventRow extends Record<string, unknown> {
+  id: number;
+  ts: number;
+  level: ActivityLevel;
+  category: ActivityCategory;
+  event: string;
+  summary: string;
+  details_json: string;
+}
+
+function readDetails(json: string): EventDetailMap {
+  try {
+    return (JSON.parse(json) as EventDetailMap | null) ?? {};
+  } catch {
+    return {}; // an old row that was cut off
+  }
+}
+
+const WARNINGS = "level IN ('warn', 'error')";
+const INFO = "level = 'info'";
+// As in internal/hubevent.
+const MAX_RING_EVENTS = 300;
+const MAX_INFO_EVENTS = 200;
+const MAX_WARNING_EVENTS = 150;
+const MAX_BATCH_EVENTS = 25;
+
 export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
-  const mapRowToEvent = (r: {
-    id: number;
-    ts: number;
-    level: ActivityLevel;
-    category: ActivityCategory;
-    event: string;
-    summary: string;
-    details_json: string;
-  }): HubEventRecord => {
-    let details: EventDetailMap = {};
-    try {
-      details = sanitizeDetails(JSON.parse(r.details_json) as Record<string, unknown>);
-    } catch {
-      details = {};
-    }
-    return {
-      id: r.id,
-      ts: r.ts,
-      level: r.level,
-      category: r.category,
-      event: r.event,
-      summary: r.summary,
-      details,
-    };
+  /** The newest entries of one kind. */
+  const newest = (kind: string, limit: number, maxLimit: number): HubEventRecord[] => {
+    const safeLimit = Number.isFinite(limit) ? Math.min(maxLimit, Math.max(1, Math.floor(limit))) : limit === Infinity ? maxLimit : 1;
+    return sql
+      .exec<EventRow>(
+        `SELECT id, ts, level, category, event, summary, details_json FROM hub_events WHERE ${kind} ORDER BY id DESC LIMIT ?`,
+        safeLimit,
+      )
+      .toArray()
+      .map(({ details_json, ...row }) => ({ ...row, details: readDetails(details_json) }));
   };
 
-  // Enforce strict per-severity ring quotas (`info <= 200`, `warn/error <= 150`) (`M9`).
-  const pruneRingQuotas = (addedInfo: number, addedSec: number) => {
-    if (addedSec > 0) {
-      sql.exec(
-        `DELETE FROM hub_events
-         WHERE level IN ('warn', 'error')
-           AND id <= COALESCE((SELECT id FROM hub_events WHERE level IN ('warn', 'error') ORDER BY id DESC LIMIT 1 OFFSET ?), 0)`,
-        MAX_SECURITY_RING_EVENTS - 1,
-      );
-    }
-    if (addedInfo > 0) {
-      sql.exec(
-        `DELETE FROM hub_events
-         WHERE level = 'info'
-           AND id <= COALESCE((SELECT id FROM hub_events WHERE level = 'info' ORDER BY id DESC LIMIT 1 OFFSET ?), 0)`,
-        MAX_INFO_RING_EVENTS - 1,
-      );
-    }
-  };
+  /** Deletes what is older than the newest `limit` entries of one kind, so that neither kind pushes out the other. */
+  const prune = (kind: string, limit: number) =>
+    sql.exec(
+      `DELETE FROM hub_events
+       WHERE ${kind} AND id <= COALESCE((SELECT id FROM hub_events WHERE ${kind} ORDER BY id DESC LIMIT 1 OFFSET ?), 0)`,
+      limit - 1,
+    );
 
-  const store: ActivityStore = {
-    recordEvent(input) {
-      const ts = input.ts ?? Date.now();
+  /** Adds entries that Go wrote or bounded (`hubevent.Event.Bounded`). */
+  const insert = (events: HubEventInput[]) => {
+    for (const { ts = Date.now(), level, category, event, summary, details = {} } of events) {
       sql.exec(
         `INSERT INTO hub_events (ts, level, category, event, summary, details_json)
          VALUES (?, ?, ?, ?, ?, ?)`,
         ts,
-        input.level,
-        input.category,
-        input.event.slice(0, 64),
-        input.summary.slice(0, 320),
-        JSON.stringify(input.details ?? {}).slice(0, 4096),
+        level,
+        category,
+        event,
+        summary,
+        JSON.stringify(details),
       );
-      const isSec = input.level === 'warn' || input.level === 'error';
-      pruneRingQuotas(isSec ? 0 : 1, isSec ? 1 : 0);
-    },
+    }
+    if (events.some(({ level }) => level === 'info')) prune(INFO, MAX_INFO_EVENTS);
+    if (events.some(({ level }) => level !== 'info')) prune(WARNINGS, MAX_WARNING_EVENTS);
+  };
+
+  const store: ActivityStore = {
+    recordEvent: (input) => store.recordEvents([input]),
     recordEvents(inputs) {
       if (inputs.length === 0) return;
-      if (inputs.length === 1) {
-        store.recordEvent(inputs[0]!);
-        return;
-      }
-      const defaultNow = Date.now();
-      const batch = inputs.slice(0, 25);
-      const placeholders: string[] = [];
-      const bindArgs: Array<string | number> = [];
-      let addedInfo = 0;
-      let addedSec = 0;
-      for (const input of batch) {
-        placeholders.push('(?, ?, ?, ?, ?, ?)');
-        bindArgs.push(
-          input.ts ?? defaultNow,
-          input.level,
-          input.category,
-          input.event.slice(0, 64),
-          input.summary.slice(0, 320),
-          JSON.stringify(input.details ?? {}).slice(0, 4096),
-        );
-        if (input.level === 'warn' || input.level === 'error') addedSec++;
-        else addedInfo++;
-      }
-      sql.exec(
-        `INSERT INTO hub_events (ts, level, category, event, summary, details_json)
-         VALUES ${placeholders.join(', ')}`,
-        ...bindArgs,
-      );
-      pruneRingQuotas(addedInfo, addedSec);
+      const batch = inputs.slice(0, MAX_BATCH_EVENTS);
+      const { events } = callCoreWasm<{ events: HubEventInput[] }>('hub_events_bound', { events: batch });
+      insert(events.map((event, i) => ({ ...event, ts: batch[i]!.ts })));
     },
-    listEvents(limit = 120) {
-      const safeLimit = Math.min(MAX_RING_EVENTS, Math.max(1, Math.floor(limit)));
-      return sql
-        .exec<{
-          id: number;
-          ts: number;
-          level: ActivityLevel;
-          category: ActivityCategory;
-          event: string;
-          summary: string;
-          details_json: string;
-        }>('SELECT id, ts, level, category, event, summary, details_json FROM hub_events ORDER BY id DESC LIMIT ?', safeLimit)
-        .toArray()
-        .map(mapRowToEvent);
-    },
-    listPortalEvents(maxWarnError = 75, maxInfo = 75) {
-      const secCap = Math.max(1, Math.min(MAX_SECURITY_RING_EVENTS, Math.floor(maxWarnError)));
-      const infoCap = Math.max(1, Math.min(MAX_INFO_RING_EVENTS, Math.floor(maxInfo)));
-      const secRows = sql
-        .exec<{
-          id: number;
-          ts: number;
-          level: ActivityLevel;
-          category: ActivityCategory;
-          event: string;
-          summary: string;
-          details_json: string;
-        }>(
-          "SELECT id, ts, level, category, event, summary, details_json FROM hub_events WHERE level IN ('warn', 'error') ORDER BY id DESC LIMIT ?",
-          secCap,
-        )
-        .toArray()
-        .map(mapRowToEvent);
-      const infoRows = sql
-        .exec<{
-          id: number;
-          ts: number;
-          level: ActivityLevel;
-          category: ActivityCategory;
-          event: string;
-          summary: string;
-          details_json: string;
-        }>(
-          "SELECT id, ts, level, category, event, summary, details_json FROM hub_events WHERE level = 'info' ORDER BY id DESC LIMIT ?",
-          infoCap,
-        )
-        .toArray()
-        .map(mapRowToEvent);
-      return [...secRows, ...infoRows].sort((a, b) => b.id - a.id);
-    },
+    listEvents: (limit = 120) => newest('TRUE', limit, MAX_RING_EVENTS),
+    listPortalEvents: (maxWarnError = 75, maxInfo = 75) =>
+      [...newest(WARNINGS, maxWarnError, MAX_WARNING_EVENTS), ...newest(INFO, maxInfo, MAX_INFO_EVENTS)].sort((a, b) => b.id - a.id),
     clearEvents() {
       sql.exec('DELETE FROM hub_events');
     },
@@ -274,9 +188,8 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
     },
     recordMcpTurn(params) {
       store.recordMcpCall(params);
-      if (params.event) {
-        store.recordEvent(params.event);
-      }
+      // Go bounds these as it writes them, so that listing the tools takes no further call.
+      if (params.event) insert([params.event]);
     },
     listMcpClients() {
       return sql

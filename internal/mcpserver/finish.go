@@ -350,10 +350,10 @@ func (f *finishing) answer(durationMs int64) Answer {
 		Reply: resultReply(f.ID, result), Fill: f.text == nil, Remove: f.remove, Set: f.set,
 		Private: f.body["visibility"] == "private" || f.set["visibility"] == "private",
 		Trace:   trace, Failed: f.failed,
-		Event: &Event{
-			Level: "info", Category: "mcp", Event: "mcp_tool_call",
+		Event: logged(Event{
+			Level: "info", Category: "mcp", Name: "mcp_tool_call",
 			Summary: fmt.Sprintf("MCP %s called by %s (%dms)", f.Name, f.Principal, durationMs), Details: details,
-		},
+		}),
 	}
 }
 

@@ -4,6 +4,8 @@ import {
   type AgentAttachment,
   type AgentDispatchResult,
   type ArtifactDispatchPolicy,
+  fleetView,
+  type FleetView,
   runFleetPlan,
 } from '../agent-hub';
 import { extractDistinctHostsFromBody } from '../request-host';
@@ -19,12 +21,12 @@ export function createShards(env: Env) {
   const hubShard = (name = shardNames[0]) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
   const hub = () => hubShard();
 
-  const rotatedShardNames = (hostHint?: string, preferredSite?: string): string[] =>
-    shardNames.length <= 1 || preferredSite
+  const rotatedShardNames = (hostHint?: string): string[] =>
+    shardNames.length <= 1
       ? shardNames
       : (runFleetPlan({ shardHint: hostHint ?? '', shardSeq: multiShardCursor++, shards: shardNames }).shardOrder ?? shardNames);
 
-  const combineShardAgentLists = (parts: Array<{ trackerListVersion: string | null; agents: AgentAttachment[] }>) => {
+  const combineShardAgentLists = (parts: FleetView[]): FleetView => {
     const bySite = new Map<string, AgentAttachment>();
     let trackerListVersion: string | null = null;
     for (const p of parts) {
@@ -39,13 +41,7 @@ export function createShards(env: Env) {
         }
       }
     }
-    const agents = [...bySite.values()].sort((a, b) => a.siteId.localeCompare(b.siteId));
-    return {
-      connected: agents.length,
-      distinctPublicIps: new Set(agents.map((a) => a.publicIp ?? `site:${a.siteId}`)).size,
-      trackerListVersion,
-      agents,
-    };
+    return fleetView([...bySite.values()], trackerListVersion);
   };
 
   const mergeAgentsAcrossShards = async () =>
@@ -78,7 +74,7 @@ export function createShards(env: Env) {
     let lastErr: unknown;
     const ordered =
       shardNames.length > 1 && !preferredSite
-        ? rotatedShardNames(extractDistinctHostsFromBody(rawBody)[0], preferredSite)
+        ? rotatedShardNames(extractDistinctHostsFromBody(rawBody)[0])
         : shardNames;
     for (const sName of ordered) {
       try {

@@ -3,82 +3,45 @@
 import { base64ToBytes } from './bytes';
 import { MAX_ARTIFACT_CONTENT_BYTES, writeArtifactToR2 } from './storage';
 
-export async function storeScreenshotArtifactIfEnabled(params: {
-  screenshotBase64: string;
-  bucket?: R2Bucket;
+interface Owner {
+  bucket: R2Bucket;
   userId: string;
-  privateOnly: boolean;
-}): Promise<{ screenshotArtifactId: string; screenshotMimeType: 'image/png'; screenshotBytes: number } | undefined> {
-  const { screenshotBase64, bucket, userId, privateOnly } = params;
-  if (!bucket || !screenshotBase64) return undefined;
-  const trimmed = screenshotBase64.trim();
-  if (!trimmed || trimmed.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) {
-    return undefined;
-  }
+  isPrivate: boolean;
+}
+
+interface StoredShot {
+  artifactId: string;
+  mimeType: 'image/png' | 'image/jpeg';
+  bytes: number;
+}
+
+async function storeShot(base64: string, { bucket, userId, isPrivate }: Owner): Promise<StoredShot | undefined> {
+  const text = base64.trim();
+  if (!text || text.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) return undefined;
   try {
-    const pngBytes = base64ToBytes(trimmed);
-    if (pngBytes.length === 0 || pngBytes.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
-    const stored = await writeArtifactToR2({
-      bucket,
-      rawBytes: pngBytes,
-      retention: 'transient',
-      userId,
-      privateOnly,
-    });
-    return {
-      screenshotArtifactId: stored.blobSha256,
-      screenshotMimeType: 'image/png',
-      screenshotBytes: pngBytes.byteLength,
-    };
+    const rawBytes = base64ToBytes(text);
+    if (rawBytes.length === 0 || rawBytes.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
+    const { blobSha256 } = await writeArtifactToR2({ bucket, rawBytes, retention: 'transient', userId, privateOnly: isPrivate });
+    const isJpeg = rawBytes[0] === 0xff && rawBytes[1] === 0xd8 && rawBytes[2] === 0xff;
+    return { artifactId: blobSha256, mimeType: isJpeg ? 'image/jpeg' : 'image/png', bytes: rawBytes.byteLength };
   } catch {
     return undefined;
   }
 }
 
 /** Stores the screenshots in a node's answer, which has no storage of its own, and adds their references to the answer. */
-export async function storeNodeScreenshots(
-  body: Record<string, unknown>,
-  owner: { bucket: R2Bucket; userId: string; isPrivate: boolean },
-): Promise<void> {
-  const { bucket, userId, isPrivate } = owner;
+export async function storeNodeScreenshots(body: Record<string, unknown>, owner: Owner): Promise<void> {
   if (typeof body.screenshotBase64 === 'string') {
-    Object.assign(body, await storeScreenshotArtifactIfEnabled({ screenshotBase64: body.screenshotBase64, bucket, userId, privateOnly: isPrivate }));
+    const shot = await storeShot(body.screenshotBase64, owner);
+    if (shot) Object.assign(body, { screenshotArtifactId: shot.artifactId, screenshotMimeType: shot.mimeType, screenshotBytes: shot.bytes });
   }
-  if (Array.isArray(body.actionScreenshots)) {
-    const shots = body.actionScreenshots.filter((s): s is string => typeof s === 'string');
-    const refs = await storeActionScreenshotArtifacts({ shots, bucket, userId });
-    if (refs) body.actionScreenshotArtifacts = refs;
+  if (!Array.isArray(body.actionScreenshots)) return;
+  // References replace the pictures, in the same order. Without all of them, the caller keeps the pictures.
+  const refs: StoredShot[] = [];
+  for (const shot of body.actionScreenshots.filter((s): s is string => typeof s === 'string')) {
+    const ref = await storeShot(shot, { ...owner, isPrivate: true });
+    if (!ref) return;
+    refs.push(ref);
   }
-}
-
-function sniffScreenshotMimeType(bytes: Uint8Array): 'image/png' | 'image/jpeg' {
-  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'image/jpeg' : 'image/png';
-}
-
-/**
- * Stores each per-action screenshot (PNG, or JPEG for annotated `observe` captures) as a transient private R2 artifact,
- * like `screenshotBase64`, so MCP can return refs instead of megabytes of inline base64. The refs keep the order of
- * `shots`; when any one fails to store, no refs are returned and callers keep the inline screenshots.
- */
-export async function storeActionScreenshotArtifacts(params: {
-  shots: string[];
-  bucket?: R2Bucket;
-  userId: string;
-}): Promise<Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> | undefined> {
-  const { shots, bucket, userId } = params;
-  if (!bucket || shots.length === 0) return undefined;
-  const refs: Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> = [];
-  for (const shot of shots) {
-    const trimmed = shot.trim();
-    if (!trimmed || trimmed.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) return undefined;
-    try {
-      const imgBytes = base64ToBytes(trimmed);
-      if (imgBytes.length === 0 || imgBytes.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
-      const stored = await writeArtifactToR2({ bucket, rawBytes: imgBytes, retention: 'transient', userId, privateOnly: true });
-      refs.push({ artifactId: stored.blobSha256, mimeType: sniffScreenshotMimeType(imgBytes), bytes: imgBytes.byteLength });
-    } catch {
-      return undefined;
-    }
-  }
-  return refs;
+  if (refs.length > 0) body.actionScreenshotArtifacts = refs;
 }

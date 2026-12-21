@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -38,13 +37,13 @@ type nodeDispatch struct {
 
 	tried          [][]string // per request: node site IDs that must not get it again
 	askedNodes     bool
+	hasNodes       bool
+	problem        string // why the last node gave no answer
 	canceled       bool
 	busyTimedOut   bool
 	allCooling     bool
-	coolingHost    string
 	coolingUntil   time.Time
 	overBudgetWait time.Duration
-	overBudgetHost string
 	// pending are the requests that somebody else may still answer.
 	pending []int
 	// notBefore is when each host of the pending requests may be asked again.
@@ -64,13 +63,12 @@ type claimedBatch struct {
 
 type roundPlan struct {
 	claimed        []claimedBatch
+	hasNodes       bool
 	anyBusy        bool
 	allCooling     bool
-	coolingHost    string
 	coolingUntil   time.Time
 	waitUntil      time.Time
 	overBudgetWait time.Duration
-	overBudgetHost string
 }
 
 func newNodeDispatch(ctx context.Context, s *Server, call crawl.FetchCall, site string, trace map[string]string, usePeers bool) *nodeDispatch {
@@ -104,22 +102,17 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 		d.askPeers()
 	}
 	if !d.allAnswered() && local == nil {
-		if reply, via, status, err := d.noNode(); status == http.StatusTooManyRequests {
-			return reply, via, status, err
-		}
-		return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no remote agents connected and local fallback crawler disabled")
+		return d.noNode()
 	}
 	if !d.allAnswered() {
 		indices := d.unanswered()
-		if until, host := d.waitForLocalHosts(indices); !until.IsZero() {
+		if until, _ := d.waitForLocalHosts(indices); !until.IsZero() {
 			if d.canceled {
-				return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("request canceled while waiting for host rate limit")
+				refusal := (nodecall.Unanswered{Reason: nodecall.NoNodes, Site: d.site, NeedsBrowser: d.needsBrowser()}).Refusal()
+				return crawl.FetchReply{}, "hub", refusal.Status, refusal
 			}
-			sec := max(1, wholeSeconds(until.Sub(d.s.clock())))
-			return crawl.FetchReply{}, "hub", http.StatusTooManyRequests, &coolingError{
-				msg:           fmt.Sprintf("%s asked every connected node to slow down; try again in %d seconds", host, sec),
-				retryAfterSec: sec,
-			}
+			refusal := (nodecall.Unanswered{Reason: nodecall.Cooling, WaitMs: max(int64(1), until.Sub(d.s.clock()).Milliseconds())}).Refusal()
+			return crawl.FetchReply{}, "hub", refusal.Status, refusal
 		}
 		ctx := d.ctx
 		if owner := d.s.setOwnerFor(ctx, d.call); owner != "" {
@@ -145,16 +138,9 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 	return d.reply(), d.via(), http.StatusOK, nil
 }
 
-type coolingError struct {
-	msg           string
-	retryAfterSec int
-}
-
-func (e *coolingError) Error() string { return e.msg }
-
 func retryAfterSeconds(err error) int {
-	if ce := (*coolingError)(nil); errors.As(err, &ce) && ce.retryAfterSec > 0 {
-		return ce.retryAfterSec
+	if refused := (*nodecall.Refusal)(nil); errors.As(err, &refused) && refused.RetryAfterSec > 0 {
+		return refused.RetryAfterSec
 	}
 	return 0
 }
@@ -166,35 +152,40 @@ func wholeSeconds(wait time.Duration) int {
 	return max(1, int((wait+time.Second-1)/time.Second))
 }
 
-// noNode says why no node answered: a host asked all of them to wait, or there is none.
+// noNode says why no node answered.
 func (d *nodeDispatch) noNode() (crawl.FetchReply, string, int, error) {
-	if d.askedNodes && !d.canceled && !d.busyTimedOut && d.site == "" && !d.anyUnansweredTried() {
+	why := nodecall.Unanswered{Reason: nodecall.NoNodes, Site: d.site, NeedsBrowser: d.needsBrowser(), Problem: d.problem}
+	if d.anyUnansweredTried() {
+		why.Reason = nodecall.Failed
+	} else if d.askedNodes && !d.canceled {
 		var wait time.Duration
-		var host string
-		if d.allCooling {
-			if w := d.coolingUntil.Sub(d.s.clock()); w > wait {
-				wait, host = w, d.coolingHost
+		if !d.busyTimedOut && d.site == "" {
+			if d.allCooling {
+				if w := d.coolingUntil.Sub(d.s.clock()); w > wait {
+					wait = w
+				}
+			}
+			if d.overBudgetWait > wait {
+				wait = d.overBudgetWait
 			}
 		}
-		if d.overBudgetWait > wait {
-			wait, host = d.overBudgetWait, d.overBudgetHost
-		}
-		if wait > 0 {
-			sec := wholeSeconds(wait)
-			return crawl.FetchReply{}, "hub", http.StatusTooManyRequests, &coolingError{
-				msg:           fmt.Sprintf("%s asked every connected node to slow down; try again in %d seconds", host, sec),
-				retryAfterSec: sec,
-			}
+		if wait > 0 && d.site == "" {
+			why.Reason, why.WaitMs = nodecall.Cooling, max(int64(1), wait.Milliseconds())
+		} else if d.busyTimedOut || d.hasNodes {
+			why.Reason = nodecall.Busy
 		}
 	}
-	return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no matching healthy remote agents available")
+	refusal := why.Refusal()
+	return crawl.FetchReply{}, "hub", refusal.Status, refusal
 }
 
-func dispatchErrorCode(status int) string {
-	if status == http.StatusTooManyRequests {
-		return "all_agents_rate_limited"
+// dispatchErrorBody answers a call that DispatchOrFallback could not serve.
+func dispatchErrorBody(err error) map[string]string {
+	code := "hub_unavailable"
+	if refusal := (*nodecall.Refusal)(nil); errors.As(err, &refusal) {
+		code = refusal.Code
 	}
-	return "hub_unavailable"
+	return map[string]string{"error": code, "message": err.Error()}
 }
 
 // askNodes assigns pending requests via nodecall.Assign and dispatches claimed batches concurrently.
@@ -204,6 +195,7 @@ func (d *nodeDispatch) askNodes() {
 	rounds := 0
 	for rounds < nodecall.MaxRounds && len(d.pending) > 0 {
 		plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow)
+		d.hasNodes = d.hasNodes || plan.hasNodes
 		if len(plan.claimed) == 0 {
 			if !plan.waitUntil.IsZero() {
 				if !d.sleepHostWait(plan.waitUntil, &effectiveNow) {
@@ -213,11 +205,9 @@ func (d *nodeDispatch) askNodes() {
 			}
 			if plan.overBudgetWait > 0 {
 				d.overBudgetWait = plan.overBudgetWait
-				d.overBudgetHost = plan.overBudgetHost
 			}
 			if plan.allCooling {
 				d.allCooling = true
-				d.coolingHost = plan.coolingHost
 				d.coolingUntil = plan.coolingUntil
 			}
 			if plan.anyBusy && !d.anyUnansweredTried() && d.s.cfg.FallbackCrawler == nil {
@@ -265,6 +255,7 @@ func (d *nodeDispatch) askNodes() {
 				dispatched[idx] = true
 			}
 			if out.err != nil {
+				d.problem = out.err.Error()
 				d.s.unpinHosts(out.cb.sess.siteID, d.requests, out.cb.batch.Requests)
 				if d.site == "" && d.ctx.Err() == nil {
 					nextPending = append(nextPending, out.cb.batch.Requests...)
@@ -326,17 +317,16 @@ func (d *nodeDispatch) waitForIdleRound(effectiveNow time.Time) roundPlan {
 			return roundPlan{}
 		case <-ticker.C:
 			plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow)
+			d.hasNodes = d.hasNodes || plan.hasNodes
 			if len(plan.claimed) > 0 || !plan.waitUntil.IsZero() {
 				return plan
 			}
 			if plan.overBudgetWait > 0 {
 				d.overBudgetWait = plan.overBudgetWait
-				d.overBudgetHost = plan.overBudgetHost
 				return plan
 			}
 			if plan.allCooling {
 				d.allCooling = true
-				d.coolingHost = plan.coolingHost
 				d.coolingUntil = plan.coolingUntil
 				return plan
 			}
@@ -383,6 +373,12 @@ func (d *nodeDispatch) unanswered() []int {
 		}
 	}
 	return out
+}
+
+func (d *nodeDispatch) needsBrowser() bool {
+	return slices.ContainsFunc(d.unanswered(), func(i int) bool {
+		return i >= 0 && i < len(d.requests) && d.requests[i].NeedsBrowser
+	})
 }
 
 func (d *nodeDispatch) hostsFor(indices []int) []string {
@@ -774,18 +770,17 @@ func (s *Server) assignRound(
 		LastStamp: s.lastJobStamp,
 	})
 	if len(assigned.Batches) == 0 {
-		var plan roundPlan
+		plan := roundPlan{hasNodes: true}
 		if onlySite == "" {
-			if host, until := s.earliestCoolingLocked(nodes, requests, pending, localNotBefore, now); !until.IsZero() {
+			if _, until := s.earliestCoolingLocked(nodes, requests, pending, localNotBefore, now); !until.IsZero() {
 				plan.allCooling = true
-				plan.coolingHost = host
 				plan.coolingUntil = until
 			}
 		}
 		return plan
 	}
 
-	var plan roundPlan
+	plan := roundPlan{hasNodes: true}
 	pinTTL := time.Duration(assigned.PinMs) * time.Millisecond
 	if pinTTL <= 0 {
 		pinTTL = nodecall.PinTTL
@@ -795,7 +790,6 @@ func (s *Server) assignRound(
 		if sess == nil {
 			continue
 		}
-		var waitHost string
 		var waitUntil time.Time
 		if onlySite == "" {
 			for _, host := range b.Hosts {
@@ -804,7 +798,7 @@ func (s *Server) assignRound(
 				}
 				u := later(s.hostWaits[host], localNotBefore[host])
 				if now.Before(u) && u.After(waitUntil) {
-					waitUntil, waitHost = u, host
+					waitUntil = u
 				}
 			}
 		}
@@ -812,7 +806,6 @@ func (s *Server) assignRound(
 			if !deadline.IsZero() && waitUntil.After(deadline) {
 				if rem := waitUntil.Sub(now); rem > plan.overBudgetWait {
 					plan.overBudgetWait = rem
-					plan.overBudgetHost = waitHost
 				}
 			} else if plan.waitUntil.IsZero() || waitUntil.Before(plan.waitUntil) {
 				plan.waitUntil = waitUntil

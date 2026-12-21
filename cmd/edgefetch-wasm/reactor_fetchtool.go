@@ -33,17 +33,6 @@ func handleFetchToolRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return p.Plan.Finish(p.Status, p.Results, p.Summary, time.UnixMilli(p.NowMs)), true, nil
 
-	case "fetch_take_article": // counts a page against the hourly limit if it is a Wikipedia article
-		var p struct {
-			URL    string `json:"url"`
-			Caller string `json:"caller"`
-			NowMs  int64  `json:"nowMs"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"refusal": fetchtool.TakeArticle(p.URL, p.Caller, time.UnixMilli(p.NowMs))}, true, nil
-
 	case "fetch_dns_not_found": // does this error say that the domain does not exist?
 		var p struct {
 			Problem string `json:"problem"`

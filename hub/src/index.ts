@@ -2,9 +2,7 @@
  * Reference Cloudflare Hub Worker + Hibernating WebSocket Durable Object (`AgentHubDO`) for EdgeFetch.
  *
  * Routing & security boundary:
- *  - Load-balances requests across all connected remote edge nodes (`amd64` / `aarch64` Go binaries)
- *    via Least-Recently-Used (`lastJobAt` ascending), sharding multi-URL batches across healthy nodes and cooling down
- *    any `(host, siteId)` that receives HTTP `429` while failing over to remaining healthy remote nodes.
+ *  - Sends every fetch to the connected nodes. `agent-hub.ts` says how a node is picked.
  *  - The hub never fetches pages itself (only official-API calls that use a stored key leave from here). With no
  *    connected node a fetch fails with `503 no_agents`.
  *  - ONLY this Cloudflare Hub hosts inbound HTTP routes (`/admin`, `/mcp`, `/oauth/*`, `/fetch`, `/agents`). Edge nodes

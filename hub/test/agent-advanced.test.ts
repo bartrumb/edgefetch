@@ -34,7 +34,7 @@ import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer 
 import type { OtlpSpanInput } from '../src/otlp-export';
 import { handleMcpRequest } from '../src/mcp';
 import { type McpServerDeps } from '../src/mcp-call';
-import { type AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
+import { type AgentHubEngine, type HubSocketLike } from '../src/agent-hub';
 
 import { D1FtsSearchIndex, splitPassages } from '../src/search-index';
 import {
@@ -3694,10 +3694,6 @@ test('dispatch reports waiting for the host and waiting for a node separately', 
       { hostMs: 3_000, nodeMs: 0 },
     ],
   );
-
-  assert.deepEqual(parseQueueWaitHeader('host=1500;node=20'), { hostMs: 1_500, nodeMs: 20 });
-  assert.equal(parseQueueWaitHeader('host=-1;node=2'), undefined);
-  assert.equal(parseQueueWaitHeader(null), undefined);
 });
 
 test('tools/call warns about unknown arguments and suggests the closest name', async () => {

@@ -582,6 +582,7 @@ func (s *Store) AppendEvents(events ...hubevent.Event) {
 	defer s.mu.Unlock()
 	save := false
 	for _, ev := range events {
+		ev = ev.Bounded()
 		save = save || ev.Category != "crawl" || ev.Level != hubevent.Info
 		s.state.Events = append(s.state.Events, map[string]any{
 			"ts": now, "level": ev.Level, "category": ev.Category, "event": ev.Name, "summary": ev.Summary, "details": ev.Details,

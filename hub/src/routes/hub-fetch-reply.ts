@@ -1,5 +1,5 @@
 /** What happens to a node's reply: filling in or storing bodies, trace notes, spans, and recording the fetch. */
-import { replyEvents } from '../activity-log';
+import { type HubEventInput, replyEvents } from '../activity-log';
 import { hydrateReplyBodiesFromR2, storeReplyBodies } from '../artifact-hydrate';
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
@@ -68,6 +68,8 @@ export function recordBypass(status: number, bodyText: string, { span, dispatchS
   }
 }
 
+const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
 /** Queues the reply for ingest (the owner's only) and writes the activity log. */
 export async function persistFetch(
   d: HubFetchDeps,
@@ -79,6 +81,10 @@ export async function persistFetch(
   const { status, via, rawCompletedBody, bodyText } = reply;
   if (!isPrivateTenant && status === 200 && asked !== 'off' && env.ARTIFACTS && env.META) {
     const ingestJobId = `job_${crypto.randomUUID().replace(/-/g, '')}`;
+    const unsaved = (what: { manifestKey?: string; problem: string; blobSha256?: string; siteId?: string }) => {
+      const { event } = callCoreWasm<{ event: HubEventInput | null }>('unsaved_event', { jobId: ingestJobId, ...what });
+      if (event) pendingEvents.push(event);
+    };
     const siteMatch = /^agent:([a-z0-9_-]+)/i.exec(via);
     try {
       const written = await writeJobManifestToR2({
@@ -101,40 +107,17 @@ export async function persistFetch(
         if (env.INGEST && !crawlId) {
           try {
             await env.INGEST.create({ id: `ingest-${ingestJobId}`, params: wfParams });
-          } catch (wfErr) {
-            const wfMsg = wfErr instanceof Error ? wfErr.message : String(wfErr);
-            if (!/already exists|duplicate/i.test(wfMsg)) {
-              pendingEvents.push({
-                level: 'warn',
-                category: 'crawl',
-                event: 'ingest_workflow_error',
-                summary: `Failed to enqueue IngestWorkflow for ${ingestJobId}: ${wfMsg.slice(0, 140)}`,
-                details: { jobId: ingestJobId, manifestKey: written.manifestKey },
-              });
-            }
+          } catch (err) {
+            unsaved({ manifestKey: written.manifestKey, problem: errorText(err) });
           }
         } else {
           await executeIngestPipeline(env, wfParams, undefined, {
-            onArtifactRejected: ({ blobSha256, reason, siteId }) => {
-              pendingEvents.push({
-                level: 'warn',
-                category: 'crawl',
-                event: 'artifact_verification_failed',
-                summary: `Rejected unverified artifact ${blobSha256.slice(0, 12)} (${reason})`,
-                details: { jobId: ingestJobId, blobSha256, reason, siteId: siteId ?? null },
-              });
-            },
+            onArtifactRejected: ({ blobSha256, reason, siteId }) => unsaved({ blobSha256, problem: reason, siteId }),
           });
         }
       }
-    } catch (manifestErr) {
-      const mMsg = manifestErr instanceof Error ? manifestErr.message : String(manifestErr);
-      pendingEvents.push({
-        level: 'warn',
-        category: 'crawl',
-        event: 'ingest_manifest_error',
-        summary: `Failed to write R2 ingest manifest: ${mMsg.slice(0, 140)}`,
-      });
+    } catch (err) {
+      unsaved({ problem: errorText(err) });
     }
   }
   pendingEvents.push(...replyEvents({ source, target, via, httpStatus: status }, bodyText));
@@ -145,31 +128,29 @@ export async function persistFetch(
 
 /** One child span per fetched URL. */
 export function recordChildSpans(call: HubFetchCall, spans: DispatchSpans, via: string, bodyText: string): void {
-  const { source } = call;
   const { localTracer, dispatchSpan } = spans;
-  if (!localTracer.suppressed && localTracer.sampled) {
-    const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(source)?.[1];
-    localTracer.recordSpans(
-      fetchSpans({
-        traceId: localTracer.traceId,
-        parentSpanId: dispatchSpan.spanId,
-        via,
-        endTimeMs: Date.now(),
-        replyText: bodyText,
-        ...(workdaySpecForSpans
-          ? {
-              // A guessed Workday site answering its unknown-site 422 (or another definitive CXS miss)
-              // is an expected probe result, not a fetch error (Go: jobs.IsWorkdayDefinitiveMiss).
-              isExpectedMiss: (it: { status: number; contentType: string; body: string }) =>
-                callCoreWasm<{ ok: boolean }>('jobs_workday_miss', {
-                  specId: workdaySpecForSpans,
-                  status: it.status,
-                  contentType: it.contentType,
-                  body: it.body,
-                }).ok,
-            }
-          : {}),
-      }),
-    );
-  }
+  if (localTracer.suppressed || !localTracer.sampled) return;
+  const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(call.source)?.[1];
+  localTracer.recordSpans(
+    fetchSpans({
+      traceId: localTracer.traceId,
+      parentSpanId: dispatchSpan.spanId,
+      via,
+      endTimeMs: Date.now(),
+      replyText: bodyText,
+      ...(workdaySpecForSpans
+        ? {
+            // A guessed Workday site answering its unknown-site 422 (or another definitive CXS miss)
+            // is an expected probe result, not a fetch error (Go: jobs.IsWorkdayDefinitiveMiss).
+            isExpectedMiss: (it: { status: number; contentType: string; body: string }) =>
+              callCoreWasm<{ ok: boolean }>('jobs_workday_miss', {
+                specId: workdaySpecForSpans,
+                status: it.status,
+                contentType: it.contentType,
+                body: it.body,
+              }).ok,
+          }
+        : {}),
+    }),
+  );
 }

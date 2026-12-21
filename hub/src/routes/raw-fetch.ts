@@ -1,16 +1,27 @@
 /** The raw owner routes: `/fetch`, `/fetch/batch` and the node list at `/agents`. */
-import { parseFetchTarget } from '../agent-hub';
+import type { FetchTarget } from '../agent-hub';
 import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
-import { refuseCookies } from '../caller-input';
+import { hasCookieHeader } from '../caller-input';
 import { authorizeRawCallerRequest } from '../oauth';
 import { readBodyTextCapped } from '../safe-input';
-import { type ArtifactRetention } from '../storage';
-import { takeWikipediaArticle } from '../wikipedia';
+import type { ArtifactRetention } from '../storage';
+import { callCoreWasmRaw } from '../wasm-bridge';
 import type { RouteContext } from './context';
 
-function tooManyArticles(url: unknown): Response | null {
-  const refusal = typeof url === 'string' ? takeWikipediaArticle(url, 'owner') : null;
-  return refusal && Response.json(refusal, { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': '60' } });
+/** `fetchtool.RawCall` */
+interface RawCall {
+  target: FetchTarget;
+  site?: string;
+  body?: string;
+  retention?: ArtifactRetention | 'off';
+  hydrate: boolean;
+}
+
+/** `fetchtool.RawRefusal` */
+interface RawRefusal {
+  status: number;
+  body: Record<string, unknown>;
+  retryAfterSec?: number;
 }
 
 export async function handleRawFetch(c: RouteContext): Promise<Response | null> {
@@ -31,8 +42,6 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
       if (!rawAuth.ok) {
         return Response.json({ error: rawAuth.error }, { status: rawAuth.status, headers: { 'cache-control': 'no-store' } });
       }
-      const parsedTarget = parseFetchTarget(url);
-      if (!parsedTarget.ok) return Response.json({ error: 'bad_target', message: parsedTarget.message }, { status: 400, headers: { 'cache-control': 'no-store' } });
       const cappedFetch = await readBodyTextCapped(request, MAX_CALL_UTF8_BYTES);
       if (!cappedFetch.ok) {
         return Response.json(
@@ -40,72 +49,31 @@ export async function handleRawFetch(c: RouteContext): Promise<Response | null> 
           { status: cappedFetch.error === 'too_large' ? 413 : 400, headers: { 'cache-control': 'no-store' } },
         );
       }
-      let body = cappedFetch.text;
-      try {
-        const parsedRaw = JSON.parse(body);
-        if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
-          return Response.json({ error: 'bad_json' }, { status: 400, headers: { 'cache-control': 'no-store' } });
-        }
-        const parsedReq = parsedRaw as Record<string, unknown>;
-        const cookieRefusal = refuseCookies(request, parsedReq, false) ?? refuseCookies(request, parsedReq.options, false);
-        if (cookieRefusal) return cookieRefusal;
-        if (url.pathname === '/fetch') {
-          const refusal = tooManyArticles(parsedReq.url);
-          if (refusal) return refusal;
-        } else {
-          const rawItems: unknown[] = Array.isArray(parsedReq.requests)
-            ? (parsedReq.requests as unknown[])
-            : Array.isArray(parsedReq.urls)
-              ? (parsedReq.urls as unknown[])
-              : [];
-          for (const item of rawItems) {
-            const itemRefusal =
-              refuseCookies(request, item, false) ?? refuseCookies(request, (item as { options?: unknown } | null)?.options, false);
-            if (itemRefusal) return itemRefusal;
-            const rawItemUrl =
-              item && typeof item === 'object' && !Array.isArray(item)
-                ? (item as Record<string, unknown>).url
-                : item;
-            const refusal = tooManyArticles(rawItemUrl);
-            if (refusal) return refusal;
-          }
-          if (Array.isArray(parsedReq.urls) && !Array.isArray(parsedReq.requests)) {
-            body = JSON.stringify({
-              maxSeconds: typeof parsedReq.maxSeconds === 'number' ? parsedReq.maxSeconds : 60,
-              options: {
-                includeBody: true,
-                respectRobots: true,
-                concurrency: 4,
-                ...(parsedReq.options && typeof parsedReq.options === 'object' ? (parsedReq.options as object) : {}),
-              },
-              requests: (parsedReq.urls as unknown[]).map((u, idx) => ({
-                id: `b-${idx + 1}`,
-                url: String(u),
-                kind: 'page',
-              })),
-            });
-          }
-        }
-      } catch {
-        return Response.json({ error: 'bad_json' }, { status: 400, headers: { 'cache-control': 'no-store' } });
+      const query = url.searchParams;
+      const { call, refusal } = callCoreWasmRaw<{ call: RawCall; refusal: RawRefusal | null }>(
+        'raw_fetch_read',
+        {
+          batch: url.pathname === '/fetch/batch',
+          target: query.get('target') ?? '',
+          site: query.get('site') ?? '',
+          artifacts: query.get('artifacts') ?? '',
+          hydrate: query.get('hydrate') ?? '',
+          hasCookie: hasCookieHeader(request),
+          nowMs: Date.now(),
+        },
+        cappedFetch.text,
+      );
+      if (refusal) {
+        const { status, body, retryAfterSec } = refusal;
+        return Response.json(body, { status, headers: { 'cache-control': 'no-store', ...(retryAfterSec ? { 'retry-after': String(retryAfterSec) } : {}) } });
       }
-      const rawRetention = url.searchParams.get('artifacts');
-      const artifactRetention: ArtifactRetention | 'off' | undefined =
-        rawRetention === 'stored'
-          ? 'stored'
-          : rawRetention === 'transient'
-            ? 'transient'
-            : rawRetention === 'off'
-              ? 'off'
-              : undefined;
-      const hydrateInline = url.searchParams.get('hydrate') !== 'false' && url.searchParams.get('hydrate') !== '0';
       const out = await executeHubFetch(
-        parsedTarget.target,
-        body,
-        parsedTarget.site,
+        call.target,
+        call.body ?? cappedFetch.text,
+        call.site,
         'rest',
-        artifactRetention,
-        hydrateInline,
+        call.retention,
+        call.hydrate,
         undefined,
         undefined,
         true,

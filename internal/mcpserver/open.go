@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -61,13 +62,7 @@ type Request struct {
 }
 
 // Event is an entry for the activity log.
-type Event struct {
-	Level    string `json:"level"`
-	Category string `json:"category"`
-	Event    string `json:"event"`
-	Summary  string `json:"summary"`
-	Details  object `json:"details"`
-}
+type Event = hubevent.Event
 
 // Plan is what to do for a request. With a Problem, that is the whole reply. Without steps the reply is empty (202).
 type Plan struct {
@@ -290,7 +285,13 @@ func (o *opening) answer(m message) *Answer {
 
 func (o *opening) event(name, summary string, details object) *Event {
 	details["principal"], details["authType"] = o.Caller.Principal, o.Caller.authType()
-	return &Event{Level: "info", Category: "mcp", Event: name, Summary: summary, Details: details}
+	return logged(Event{Level: hubevent.Info, Category: "mcp", Name: name, Summary: summary, Details: details})
+}
+
+// logged is an entry as the log keeps it, so that the Worker can store it without asking Go again.
+func logged(event Event) *Event {
+	event = event.Bounded()
+	return &event
 }
 
 func (o *opening) policyUnavailable() bool {
@@ -384,11 +385,11 @@ func (o *opening) refusedByPolicy(id json.RawMessage, name, reason string) *Answ
 		Status: 403,
 		Reply: errorReply(id, codePolicy, "Tool "+name+" is not permitted by the hub access policy.",
 			object{"error": "forbidden_by_policy", "status": 403, "tool": name, "reason": reason}),
-		Event: &Event{
-			Level: "warn", Category: "admin", Event: "access_denied_tool",
+		Event: logged(Event{
+			Level: "warn", Category: "admin", Name: "access_denied_tool",
 			Summary: "Tool " + name + " denied by access policy for " + o.Caller.UserID,
 			Details: object{"userId": o.Caller.UserID, "tool": name, "reason": reason, "principal": o.Caller.Principal},
-		},
+		}),
 	}
 }
 

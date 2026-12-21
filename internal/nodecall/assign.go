@@ -20,9 +20,11 @@ type Round struct {
 	// Pins holds the node each host stays with.
 	Pins map[string]string `json:"pins"`
 	// OnlySite is the node the caller asked for. It is used even when the host wants to hear less from it.
-	OnlySite  string `json:"onlySite"`
-	Now       int64  `json:"now"`
-	LastStamp int64  `json:"lastStamp"`
+	OnlySite string `json:"onlySite"`
+	// Policy says what the nodes may upload.
+	Policy    *UploadPolicy `json:"policy"`
+	Now       int64         `json:"now"`
+	LastStamp int64         `json:"lastStamp"`
 }
 
 // Batch is what one node gets in one round.
@@ -31,6 +33,8 @@ type Batch struct {
 	Requests []int     `json:"requests"`
 	Hosts    []string  `json:"hosts"`
 	Job      fleet.Job `json:"job"`
+	// Policy is what this node may upload.
+	Policy *UploadPolicy `json:"policy,omitempty"`
 }
 
 // Assignment says which node gets which request. A request that no node may take is in no batch.
@@ -111,7 +115,8 @@ func Assign(round Round) Assignment {
 		if idx < 0 {
 			continue
 		}
-		batch.Job = nodes[idx].Shape(Shape(requests))
+		node := nodes[idx]
+		batch.Job, batch.Policy = node.Shape(Shape(requests)), round.Policy.For(node)
 	}
 	return out
 }

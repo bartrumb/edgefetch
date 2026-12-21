@@ -22,7 +22,6 @@ import { authorizeAgent } from './support/auth.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import {
   type AgentHubEngine,
-  parseFetchTarget,
   readAgentReplyBody,
   routeFetchToNodes,
   type AgentAttachment,
@@ -1426,7 +1425,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
     const jobId = String(frame.jobId);
     const jobNonce = String(frame.jobNonce);
     if (String(frame.call && (frame.call as { requests?: Array<{ url?: string }> }).requests?.[0]?.url).includes('hold')) {
-      return; // leave pending so we can inspect hasPendingJob / verifyPendingJob / authorizeArtifactUpload / failJob
+      return; // leave pending so we can inspect verifyPendingJob / authorizeArtifactUpload / failJob
     }
     queueMicrotask(() => {
       engine.completeJob(jobId, jobNonce, 'site1', JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] }));
@@ -1516,8 +1515,6 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
     { artifactPolicy: { mode: 'r2', retention: 'transient', maxContentBytes: 1000 } },
   );
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(holdEngine.hasPendingJob(capturedJobId, 'holdsite'), true);
-  assert.equal(holdEngine.hasPendingJob('missing', 'holdsite'), false);
   assert.equal(holdEngine.verifyPendingJob(capturedJobId, capturedNonce, 'holdsite'), true);
   assert.equal(holdEngine.verifyPendingJob('missing', capturedNonce, 'holdsite'), false);
 
@@ -1615,41 +1612,33 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   assert.equal(rl2.ok, false);
   if (!rl2.ok) assert.equal(rl2.status, 429);
 
-  // 5. parseFetchTarget, routeFetchToNodes, readAgentReplyBody
-  assert.equal(parseFetchTarget(new URL('https://hub.example.com/fetch?target=bogus')).ok, false);
-  assert.equal(parseFetchTarget(new URL('https://hub.example.com/fetch?target=agent&site=BAD!')).ok, false);
-  assert.deepEqual(parseFetchTarget(new URL('https://hub.example.com/fetch?target=agent&site=home')), { ok: true, target: 'agent', site: 'home' });
-  // 'container' used to fetch from the Worker; it is now an alias of 'auto'.
-  assert.deepEqual(parseFetchTarget(new URL('https://hub.example.com/fetch?target=container')), { ok: true, target: 'auto' });
-
+  // 5. routeFetchToNodes, readAgentReplyBody
   const bodyCall = JSON.stringify({ maxSeconds: 10, options: { pauseMs: 1 }, requests: [{ url: 'https://ex.com/' }] });
   const routed = async (callAgent: Parameters<typeof routeFetchToNodes>[0]['callAgent']) => {
     const res = await routeFetchToNodes({ body: bodyCall, trace: {}, callAgent });
-    const json = (await res.clone().json().catch(() => ({}))) as { error?: string };
-    return { status: res.status, error: json.error, retryAfter: res.headers.get('retry-after'), via: res.headers.get('x-crawler-via') };
+    const { error } = JSON.parse(res.bodyText) as { error?: string };
+    return { status: res.status, error, retryAfter: res.retryAfter, via: res.via };
   };
   assert.deepEqual(
     await routed(async () => {
       throw new Error('coord_reset');
     }),
-    { status: 503, error: 'hub_unavailable', retryAfter: null, via: null },
+    { status: 503, error: 'hub_unavailable', retryAfter: undefined, via: undefined },
   );
   assert.deepEqual(await routed(async () => ({ ok: false, status: 503, error: 'no_agents', message: '' })), {
     status: 503,
     error: 'no_agents',
-    retryAfter: null,
-    via: null,
+    retryAfter: undefined,
+    via: undefined,
   });
   assert.deepEqual(
     await routed(async () => ({ ok: false, status: 429, error: 'all_agents_rate_limited', message: 'wait', retryAfterSec: 12 })),
-    { status: 429, error: 'all_agents_rate_limited', retryAfter: '12', via: null },
+    { status: 429, error: 'all_agents_rate_limited', retryAfter: '12', via: undefined },
   );
   // A node's reply is passed on untouched, including a throttled result and a body that is not JSON.
   for (const bodyText of ['{"results":[]}', '{bad-json', '{"results":[{"status":429,"retryAfter":"0"}]}']) {
     const res = await routeFetchToNodes({ body: bodyCall, trace: {}, callAgent: async () => ({ ok: true, siteId: 's1', bodyText }) });
-    assert.equal(res.status, 200);
-    assert.equal(res.headers.get('x-crawler-via'), 'agent:s1');
-    assert.equal(await res.text(), bodyText);
+    assert.deepEqual(res, { status: 200, bodyText, via: 'agent:s1', queueWaitMs: undefined });
   }
 
   // readAgentReplyBody: empty, unsupported encoding, valid gzip, bad gzip, too_large

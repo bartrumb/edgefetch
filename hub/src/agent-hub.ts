@@ -14,7 +14,7 @@
  *    asked for has passed, and only if the caller can wait that long.
  */
 import { gunzip, readCapped, TooLarge } from './bytes';
-import { isSiteId, sameBytes } from './auth';
+import { sameBytes } from './auth';
 import { dispatchFetch, type DispatchOptions, MAX_WS_FRAME_BYTES } from './fetch-dispatch';
 import { HostQueue, MAX_HOST_QUEUE_DEPTH, type NodeJob, NodeSlots, PermanentJobError } from './job-queue';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
@@ -63,11 +63,12 @@ interface CallRound {
   hosts: string[];
   nodes: AgentAttachment[];
   onlySite: string | undefined;
+  policy: ArtifactDispatchPolicy | undefined;
 }
 
 /** `nodecall.Assignment` */
 interface Assignment {
-  batches: Array<{ siteId: string; requests: number[]; hosts: string[]; job: NodeJob }>;
+  batches: Array<{ siteId: string; requests: number[]; hosts: string[]; job: NodeJob; policy?: ArtifactDispatchPolicy }>;
   pins: Record<string, string>;
   pinMs: number;
 }
@@ -100,6 +101,24 @@ export interface AgentAttachment {
   replaced?: boolean;
 }
 
+/** The connected nodes, as the dashboard and `GET /agents` show them. */
+export interface FleetView {
+  connected: number;
+  distinctPublicIps: number;
+  trackerListVersion: string | null;
+  agents: AgentAttachment[];
+}
+
+export function fleetView(nodes: AgentAttachment[], trackerListVersion: string | null): FleetView {
+  const agents = [...nodes].sort((a, b) => a.siteId.localeCompare(b.siteId));
+  return {
+    connected: agents.length,
+    distinctPublicIps: new Set(agents.map((a) => a.publicIp ?? `site:${a.siteId}`)).size,
+    trackerListVersion,
+    agents,
+  };
+}
+
 export interface ArtifactDispatchPolicy {
   /** `sets` allows only artifact sets; nodes that do not know them ignore the policy. */
   mode: 'r2' | 'sets';
@@ -130,9 +149,14 @@ export type AuthorizeArtifactUploadResult =
   | { ok: true; setUserId?: string }
   | { ok: false; status: number; error: string };
 
-const MAX_JOB_ARTIFACT_OBJECTS = 400;
-const MAX_JOB_STORED_BYTES = 128 << 20; // 128 MiB gzipped per job
-const MAX_JOB_CONTENT_BYTES = 512 << 20; // 512 MiB logical uncompressed per job
+/** `uploadclaim.Amount`: what one job uploaded, gzipped and unpacked. */
+interface UploadAmount {
+  objects: number;
+  storedBytes: number;
+  contentBytes: number;
+}
+
+const MAX_JOB_UPLOADS: UploadAmount = { objects: 400, storedBytes: 128 << 20, contentBytes: 512 << 20 };
 
 export interface HubSocketLike {
   readyState?: number;
@@ -231,18 +255,14 @@ interface JobUploads {
   setBlocks: Map<string, string>;
   sets: Map<string, ArtifactSetSummary>;
   artifactPolicy?: ArtifactDispatchPolicy;
-  uploadedObjects: number;
-  uploadedStoredBytes: number;
-  uploadedContentBytes: number;
+  uploaded: UploadAmount;
 }
 
 const nothingUploaded = () => ({
   authorizedBlobs: new Set<string>(),
   setBlocks: new Map<string, string>(),
   sets: new Map<string, ArtifactSetSummary>(),
-  uploadedObjects: 0,
-  uploadedStoredBytes: 0,
-  uploadedContentBytes: 0,
+  uploaded: { objects: 0, storedBytes: 0, contentBytes: 0 },
 });
 
 interface PendingJob extends JobUploads {
@@ -472,7 +492,6 @@ export class AgentHubEngine {
 
   /** Sends the currently active tracker list frames (if any) to a newly connected or reconnected agent socket. */
   sendCurrentTrackerListToSocket(ws: HubSocketLike): void {
-    if (!this.activeTrackerListVersion || this.activeTrackerListFrames.length === 0) return;
     if (!isOpenSocket(ws)) return;
     for (const frame of this.activeTrackerListFrames) {
       try {
@@ -499,16 +518,9 @@ export class AgentHubEngine {
     this.activeTrackerListFrames = [...frames];
     if (changed) {
       for (const ws of this.getSockets()) {
-        if (!isOpenSocket(ws)) continue;
         const att = ws.deserializeAttachment();
         if (isAttachment(att) && att.trackerListVersion === cleanVer) continue;
-        for (const frame of this.activeTrackerListFrames) {
-          try {
-            ws.send(frame);
-          } catch {
-            break;
-          }
-        }
+        this.sendCurrentTrackerListToSocket(ws);
       }
     }
   }
@@ -693,22 +705,8 @@ export class AgentHubEngine {
   }
 
   /** Lists all currently connected nodes and their health, version, and publicIp metadata. */
-  listAgents(): {
-    connected: number;
-    distinctPublicIps: number;
-    trackerListVersion: string | null;
-    agents: AgentAttachment[];
-  } {
-    const agents = this.activeSocketsBySite()
-      .map(({ att }) => ({ ...att }))
-      .sort((a, b) => a.siteId.localeCompare(b.siteId));
-    const distinctIps = new Set(agents.map((a) => a.publicIp ?? `site:${a.siteId}`)).size;
-    return {
-      connected: agents.length,
-      distinctPublicIps: distinctIps,
-      trackerListVersion: this.activeTrackerListVersion,
-      agents,
-    };
+  listAgents(): FleetView {
+    return fleetView(this.activeSocketsBySite().map(({ att }) => att), this.activeTrackerListVersion);
   }
 
   listAffinities(): AffinityPin[] {
@@ -796,181 +794,120 @@ export class AgentHubEngine {
     });
   }
 
-  hasPendingJob(jobId: string, siteId: string): boolean {
-    const job = this.pending.get(jobId);
-    return Boolean(job && job.siteId === siteId.trim().toLowerCase());
+  /** The job that a node answers: only the node it was sent to, with the job's nonce, may. */
+  private claimedJob<T extends { jobNonce: string; siteId: string }>(
+    job: T | undefined,
+    { jobNonce, siteId }: { jobNonce: string; siteId: string },
+  ): { job: T } | { job?: undefined; refused: { ok: false; status: number; error: string } } {
+    if (!job) return { refused: { ok: false, status: 404, error: 'unknown_or_expired_job' } };
+    const isItsNode = jobNonce.length > 0 && sameBytes(jobNonce, job.jobNonce) && siteId.trim().toLowerCase() === job.siteId;
+    return isItsNode ? { job } : { refused: { ok: false, status: 403, error: 'invalid_job_credentials' } };
   }
 
   verifyPendingJob(jobId: string, jobNonce: string, siteId: string): boolean {
-    const job = this.pending.get(jobId);
-    if (!job) return false;
-    return jobNonce.length > 0 && sameBytes(jobNonce, job.jobNonce) && job.siteId === siteId.trim().toLowerCase();
+    return this.claimedJob(this.pending.get(jobId), { jobNonce, siteId }).job !== undefined;
   }
 
+  /** Says whether a node may upload a body ahead of its reply, as Go decides (`uploadclaim.Job`), and keeps count. */
   authorizeArtifactUpload(params: AuthorizeArtifactUploadParams): AuthorizeArtifactUploadResult {
-    const job: JobUploads | undefined = this.pending.get(params.jobId) ?? this.pendingRelays.get(params.jobId)?.uploads;
-    if (!job) return { ok: false, status: 404, error: 'unknown_or_expired_job' };
-    const nonceOk = params.jobNonce.length > 0 && sameBytes(params.jobNonce, job.jobNonce);
-    const siteOk = params.siteId.trim().toLowerCase() === job.siteId;
-    if (!nonceOk || !siteOk) {
-      return { ok: false, status: 403, error: 'invalid_job_credentials' };
-    }
-    if (!job.artifactPolicy || (params.setPart ? !job.artifactPolicy.sets : job.artifactPolicy.mode !== 'r2')) {
-      return { ok: false, status: 400, error: 'artifacts_not_enabled_for_job' };
-    }
-    if (params.retention !== job.artifactPolicy.retention) {
-      return { ok: false, status: 400, error: 'retention_mismatch' };
-    }
-    if (!params.requestId || job.requestIds?.has(params.requestId) === false) {
-      return { ok: false, status: 400, error: 'unknown_request_id' };
-    }
-    if (params.contentBytes < 0 || params.contentBytes > job.artifactPolicy.maxContentBytes) {
-      return { ok: false, status: 413, error: 'content_bytes_exceeds_limit' };
-    }
-    if (!params.confirmOnly) {
-      if (
-        job.uploadedObjects + 1 > MAX_JOB_ARTIFACT_OBJECTS ||
-        job.uploadedStoredBytes + params.storedBytes > MAX_JOB_STORED_BYTES ||
-        job.uploadedContentBytes + params.contentBytes > MAX_JOB_CONTENT_BYTES
-      ) {
-        return { ok: false, status: 413, error: 'job_artifact_quota_exceeded' };
-      }
-      job.uploadedObjects += 1;
-      job.uploadedStoredBytes += params.storedBytes;
-      job.uploadedContentBytes += params.contentBytes;
-    }
-    if (params.setPart) {
-      // Set parts never count as artifacts of the reply. An index is accepted only when this job uploaded every block
-      // it lists with that content, so a node cannot point a set at objects it has not shown.
-      const { blobSha256: blob = '', setContent, setIndex } = params;
+    const claimed = this.claimedJob<JobUploads>(this.pending.get(params.jobId) ?? this.pendingRelays.get(params.jobId)?.uploads, params);
+    if (!claimed.job) return claimed.refused;
+    const { job } = claimed;
+    const { setPart, blobSha256: blob = '', setContent, setIndex, requestId } = params;
+    const policy = job.artifactPolicy;
+    const { used, refusal } = callCoreWasm<{ used: UploadAmount; refusal: { status: number; error: string } | null }>('upload_allow', {
+      job: {
+        mode: policy?.mode,
+        takesSets: Boolean(policy?.sets),
+        retention: policy?.retention,
+        maxContentBytes: policy?.maxContentBytes,
+        used: job.uploaded,
+        limit: MAX_JOB_UPLOADS,
+      },
+      upload: {
+        retention: params.retention,
+        storedBytes: params.storedBytes,
+        contentBytes: params.contentBytes,
+        setPart,
+        // A relayed request makes its own requests, so any name will do.
+        ofJob: Boolean(requestId) && job.requestIds?.has(requestId) !== false,
+        arrived: params.confirmOnly,
+        lacksBlocks: setIndex?.blocks.some(([b, content]) => job.setBlocks.get(b) !== content),
+      },
+    });
+    job.uploaded = used;
+    if (refusal) return { ok: false, status: refusal.status, error: refusal.error };
+    if (setPart) {
+      // Set parts never count as artifacts of the reply.
       if (setContent && blob) job.setBlocks.set(blob, setContent);
-      if (setIndex) {
-        if (!setIndex.blocks.every(([b, content]) => job.setBlocks.get(b) === content)) {
-          return { ok: false, status: 422, error: 'artifact_set_block_missing' };
-        }
-        job.sets.set(setIndex.summary.id, setIndex.summary);
-      }
-      const { setUserId } = job.artifactPolicy;
-      return { ok: true, ...(setUserId !== undefined ? { setUserId } : {}) };
+      if (setIndex) job.sets.set(setIndex.summary.id, setIndex.summary);
+      return { ok: true, ...(policy?.setUserId !== undefined ? { setUserId: policy.setUserId } : {}) };
     }
-    if (typeof params.blobSha256 === 'string' && /^[0-9a-f]{64}$/i.test(params.blobSha256.trim())) {
-      job.authorizedBlobs.add(params.blobSha256.trim().toLowerCase());
-    }
+    if (/^[0-9a-f]{64}$/i.test(blob.trim())) job.authorizedBlobs.add(blob.trim().toLowerCase());
     return { ok: true };
   }
 
-  failJob(jobId: string, jobNonce: string, siteId: string, reason: string, permanent = true): CompleteJobResult {
-    const job = this.pending.get(jobId);
-    if (!job) return { ok: false, status: 404, error: 'unknown_or_expired_job' };
-    const nonceOk = jobNonce.length > 0 && sameBytes(jobNonce, job.jobNonce);
-    const siteOk = siteId.trim().toLowerCase() === job.siteId;
-    if (!nonceOk || !siteOk) {
-      return { ok: false, status: 403, error: 'invalid_job_credentials' };
-    }
-    clearTimeout(job.timer);
+  /** Takes a job off the list, so that it can be answered once. */
+  private finishJob(jobId: string, jobNonce: string, siteId: string, answer: (job: PendingJob) => void): CompleteJobResult {
+    const claimed = this.claimedJob(this.pending.get(jobId), { jobNonce, siteId });
+    if (!claimed.job) return claimed.refused;
+    clearTimeout(claimed.job.timer);
     this.pending.delete(jobId);
-    if (permanent) {
-      const status = reason === 'too_large' ? 413 : 502;
-      job.reject(new PermanentJobError(status, reason, `agent ${job.siteId} reply failed permanently: ${reason}`));
-    } else {
-      job.reject(new Error(`agent ${job.siteId} reply failed: ${reason}`));
-    }
+    answer(claimed.job);
     return { ok: true, status: 200 };
   }
 
+  failJob(jobId: string, jobNonce: string, siteId: string, reason: string, permanent = true): CompleteJobResult {
+    return this.finishJob(jobId, jobNonce, siteId, (job) => {
+      job.reject(
+        permanent
+          ? new PermanentJobError(reason === 'too_large' ? 413 : 502, reason, `agent ${job.siteId} reply failed permanently: ${reason}`)
+          : new Error(`agent ${job.siteId} reply failed: ${reason}`),
+      );
+    });
+  }
+
   completeJob(jobId: string, jobNonce: string, siteId: string, bodyText: string): CompleteJobResult {
-    const job = this.pending.get(jobId);
-    if (!job) return { ok: false, status: 404, error: 'unknown_or_expired_job' };
-    const nonceOk = jobNonce.length > 0 && sameBytes(jobNonce, job.jobNonce);
-    const siteOk = siteId.trim().toLowerCase() === job.siteId;
-    if (!nonceOk || !siteOk) {
-      return { ok: false, status: 403, error: 'invalid_job_credentials' };
-    }
-    clearTimeout(job.timer);
-    this.pending.delete(jobId);
-    job.resolve({ bodyText, authorizedBlobs: new Set(job.authorizedBlobs), sets: job.sets });
-    return { ok: true, status: 200 };
+    return this.finishJob(jobId, jobNonce, siteId, ({ resolve, authorizedBlobs, sets }) => resolve({ bodyText, authorizedBlobs, sets }));
   }
 }
 
 /** `auto` picks any connected node; `agent` is the same and is kept for callers that pin a `site`. */
 export type FetchTarget = 'auto' | 'agent';
 
-/**
- * Normalizes a caller's `target`. `container` used to fetch from Cloudflare itself; the hub no longer requests any
- * site, so it is accepted as an alias of `auto` to keep existing callers working.
- */
-export function normalizeFetchTarget(raw: unknown): FetchTarget {
-  return raw === 'agent' ? 'agent' : 'auto';
-}
-
-export function parseFetchTarget(url: URL): { ok: true; target: FetchTarget; site?: string } | { ok: false; message: string } {
-  const rawTarget = (url.searchParams.get('target') ?? 'auto').trim().toLowerCase();
-  if (rawTarget !== 'auto' && rawTarget !== 'container' && rawTarget !== 'agent') {
-    return { ok: false, message: `unsupported target '${rawTarget}' (expected auto or agent)` };
-  }
-  const rawSite = (url.searchParams.get('site') ?? '').trim().toLowerCase();
-  if (rawSite && !isSiteId(rawSite)) {
-    return { ok: false, message: `invalid site '${rawSite}'` };
-  }
-  return { ok: true, target: normalizeFetchTarget(rawTarget), ...(rawSite ? { site: rawSite } : {}) };
-}
-
-/** Response header carrying `AgentDispatchResult.queueWaitMs` as `host=<ms>;node=<ms>`. */
-export const QUEUE_WAIT_HEADER = 'x-crawler-queue-ms';
-
-export function parseQueueWaitHeader(value: string | null): { hostMs: number; nodeMs: number } | undefined {
-  const m = /^host=(\d{1,9});node=(\d{1,9})$/.exec((value ?? '').trim());
-  return m ? { hostMs: Number(m[1]), nodeMs: Number(m[2]) } : undefined;
-}
-
-function jsonWithVia(bodyText: string, status: number, via: string, agentOut?: AgentDispatchResult): Response {
-  const q = agentOut?.ok ? agentOut.queueWaitMs : undefined;
-  return new Response(bodyText, {
-    status,
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'no-store',
-      'x-crawler-via': via,
-      ...(q ? { [QUEUE_WAIT_HEADER]: `host=${Math.round(q.hostMs)};node=${Math.round(q.nodeMs)}` } : {}),
-    },
-  });
+/** The answer to a fetch call. `via` names the nodes that gave it, if any did. */
+export interface RoutedFetch {
+  status: number;
+  bodyText: string;
+  via?: string;
+  retryAfter?: string;
+  queueWaitMs?: { hostMs: number; nodeMs: number };
 }
 
 /**
- * Sends a fetch call to the connected nodes and returns the reply as a Response. The coordinator already retries other
- * nodes and waits out `Retry-After`; when no node can serve the call the caller gets that error. The hub itself never
- * requests the site.
+ * Sends a fetch call to the connected nodes. The coordinator already retries other nodes and waits out `Retry-After`; when
+ * no node can serve the call the caller gets that error. The hub itself never requests the site.
  */
 export async function routeFetchToNodes(params: {
   site?: string;
   body: string;
   trace: Record<string, string>;
   callAgent: (body: string, trace: Record<string, string>, site?: string) => Promise<AgentDispatchResult>;
-}): Promise<Response> {
+}): Promise<RoutedFetch> {
   const { site, body, trace, callAgent } = params;
-  let out: AgentDispatchResult;
-  try {
-    out = await callAgent(body, trace, site);
-  } catch (e) {
-    return Response.json(
-      { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'coordinator reset during dispatch' },
-      { status: 503, headers: { 'cache-control': 'no-store' } },
-    );
-  }
-  if (!out.ok) {
-    return Response.json(
-      { error: out.error, message: out.message },
-      {
-        status: out.status,
-        headers: {
-          'cache-control': 'no-store',
-          ...(out.status === 429 && out.retryAfterSec ? { 'retry-after': String(out.retryAfterSec) } : {}),
-        },
-      },
-    );
-  }
-  return jsonWithVia(out.bodyText, 200, `agent:${out.siteId}`, out);
+  const out = await callAgent(body, trace, site).catch((e: unknown): Extract<AgentDispatchResult, { ok: false }> => ({
+    ok: false,
+    status: 503,
+    error: 'hub_unavailable',
+    message: e instanceof Error ? e.message : 'coordinator reset during dispatch',
+  }));
+  if (out.ok) return { status: 200, bodyText: out.bodyText, via: `agent:${out.siteId}`, queueWaitMs: out.queueWaitMs };
+  const { status, error, message, retryAfterSec } = out;
+  return {
+    status,
+    bodyText: JSON.stringify({ error, message }),
+    ...(status === 429 && retryAfterSec ? { retryAfter: String(retryAfterSec) } : {}),
+  };
 }
 
 export async function readAgentReplyBody(

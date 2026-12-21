@@ -1,31 +1,29 @@
 import { sha256Base64Url } from '../bytes';
 import { checkLiveUser } from '../github-auth';
 import {
-  METHOD_NOT_ALLOWED,
   type OAuthEndpointContext,
   oauthJson,
   oauthRefuse,
-  quotaRefusal,
   readForm,
   withOAuthAuditSpan,
 } from './context';
 import { randomUrlToken } from './encoding';
 import { mintRefreshToken, rotateTokens } from './refresh';
-import { checkCode, oauthLimits, readCodeRequest } from './rules';
+import { checkCode, oauthLimits, oauthRefusal, quotaRefusal, readCodeRequest, tokenReply, writeAudit } from './rules';
 import { OAuthQuotaExceededError, type UserRole } from './types';
 
 /** `POST /oauth/token`: reads the form once, then hands over to the grant type. */
 export async function handleToken(c: OAuthEndpointContext): Promise<Response> {
   const { request, cors } = c;
 
-  const form = request.method === 'POST' ? await readForm(request) : { refusal: METHOD_NOT_ALLOWED };
+  const form = request.method === 'POST' ? await readForm(request) : { refusal: oauthRefusal('method_not_allowed') };
   if (form.refusal) return withOAuthAuditSpan('token', async (span) => oauthRefuse(span, form.refusal, cors));
   const grantType = form.params.grant_type ?? '';
   if (grantType === 'authorization_code') return exchangeAuthorizationCode(c, form.params);
   if (grantType === 'refresh_token') return rotateTokens(c, form.params);
   return withOAuthAuditSpan('token', async (span) => {
     if (grantType) span.setAttribute('oauth.grant_type', grantType.slice(0, 64));
-    return oauthRefuse(span, { status: 400, outcome: 'unsupported_grant_type', code: 'unsupported_grant_type' }, cors);
+    return oauthRefuse(span, oauthRefusal('unsupported_grant_type'), cors);
   });
 }
 
@@ -74,13 +72,7 @@ async function exchangeAuthorizationCode(c: OAuthEndpointContext, params: Record
       if (!(err instanceof OAuthQuotaExceededError)) throw err;
       return oauthRefuse(span, quotaRefusal(err.message), { ...cors, 'retry-after': '2' });
     }
-    await deps.onEvent?.({
-      level: 'info',
-      category: 'oauth',
-      event: 'oauth_token_issued',
-      summary: `Issued OAuth 2.1 access + refresh tokens for "${clientName}" (${grantId})`,
-      details: { grantId, clientId, clientName, userId, scopes },
-    });
+    await writeAudit(deps.onEvent, 'oauth_token_issued', { grantId, clientId, clientName, userId, scopes });
     span.setAttributes({
       'oauth.grant_id': grantId,
       'oauth.user_id': userId,
@@ -90,15 +82,4 @@ async function exchangeAuthorizationCode(c: OAuthEndpointContext, params: Record
     });
     return oauthJson(tokenReply(accessToken, refreshToken, scopes, resource), 200, cors);
   });
-}
-
-export function tokenReply(accessToken: string, refreshToken: string, scopes: string[], resource: string) {
-  return {
-    access_token: accessToken,
-    token_type: 'Bearer',
-    expires_in: Math.floor(oauthLimits().accessTokenTtlMs / 1_000),
-    refresh_token: refreshToken,
-    scope: scopes.join(' '),
-    resource,
-  };
 }

@@ -1,6 +1,7 @@
 package mcpfed
 
 import (
+	"slices"
 	"sort"
 	"strings"
 )
@@ -493,5 +494,31 @@ func ResolveSharedServerRef(rules []AccessRule, shares []MCPServerShare, callerU
 		return matches[0], nil
 	default:
 		return SharedServerRef{}, &AccessPolicyError{Status: 409, Error: "ambiguous_shared_server", Message: `More than one shared MCP server uses that slug; pass "<ownerUserId>/<slug>".`}
+	}
+}
+
+// EvaluateRouteAccess decides a request to a /v1 path. A path that cannot be brought to its normal form is refused, since
+// a rule could miss it.
+func EvaluateRouteAccess(rules []AccessRule, caller AccessCaller, path string) AccessDecision {
+	normal, ok := NormalizeAccessRoutePath(path)
+	if !ok {
+		return AccessDecision{Allowed: false, Reason: "invalid_resource"}
+	}
+	return EvaluateAccess(rules, caller, "route:"+normal)
+}
+
+// PolicyChoices is what the dashboard offers for a new rule, and what holds without one.
+func PolicyChoices(toolNames []string) map[string]any {
+	return map[string]any{
+		"toolNames": slices.Sorted(slices.Values(toolNames)),
+		// Examples: a rule can name any other /v1 path too.
+		"routeHints": []string{
+			"/v1/*", "/v1/scrape", "/v1/search", "/v1/extract", "/v1/interact", "/v1/map", "/v1/crawl*", "/v1/crawl/params-preview",
+			"/v1/batch/scrape*", "/v1/agent*", "/v1/jobs", "/v1/company", "/v1/salaries", "/v1/catalog*", "/v1/collections/*",
+			"/v1/artifacts/*", "/v1/ingest-tab", "/v1/mcp/query", "/v1/mcp/registry", "/v1/mcp/shared", "/v1/capabilities",
+			"/v1/extractors", "/v1/hosts*",
+		},
+		"defaults":    map[string]string{"tool": "allow", "route": "allow", "mcp_server": "deny"},
+		"ownerBypass": true,
 	}
 }

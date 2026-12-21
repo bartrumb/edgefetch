@@ -253,16 +253,56 @@ function makeRoomForPair(db: OAuthDb, params: RotateRefreshParams, target: Rotat
   return null;
 }
 
+interface TokenPairRows {
+  accessHash: string;
+  accessExpiresAt: number;
+  refreshHash: string;
+  refreshExpiresAt: number;
+  grantId: string;
+  clientId: string;
+  clientName: string;
+  scopesJson: string;
+  resource: string;
+  userId: string;
+  userRole: string;
+  /** How often the grant was refreshed. */
+  counter: number;
+  createdAt: number;
+}
+
+export function insertTokenPair(sql: OAuthDb['sql'], p: TokenPairRows): void {
+  const pair = [
+    ['access', p.accessHash, p.accessExpiresAt],
+    ['refresh', p.refreshHash, p.refreshExpiresAt],
+  ] as const;
+  for (const [kind, hash, expiresAt] of pair) {
+    sql.exec(
+      `INSERT OR REPLACE INTO oauth_tokens
+       (token_hash, grant_id, kind, client_id, client_name, scopes_json, resource, user_id, user_role, used_at, rotation_counter, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+      hash,
+      p.grantId,
+      kind,
+      p.clientId,
+      p.clientName,
+      p.scopesJson,
+      p.resource,
+      p.userId,
+      p.userRole,
+      p.counter,
+      p.createdAt,
+      expiresAt,
+    );
+  }
+}
+
 /** Counts the rotation, marks the old refresh token as used and writes the new pair. */
 function writeRotatedPair(db: OAuthDb, params: RotateRefreshParams, target: RotationTarget): RotateRefreshResult {
   const { sql } = db;
 
   const { row: r, userId, userRole, rlRow } = target;
 
-  const effectiveGrantId =
-    params.upgradeLegacyGrantId && /^grant_[A-Za-z0-9_-]{8,40}$/.test(params.upgradeLegacyGrantId)
-      ? params.upgradeLegacyGrantId
-      : r.grant_id;
+  const effectiveGrantId = params.upgradeLegacyGrantId || r.grant_id;
   const nextCounter = effectiveGrantId !== r.grant_id ? 1 : Number(r.rotation_counter ?? 0) + 1;
 
   // Record per-grant rate limit hit (migrating rate-limit row if legacy grant_id upgraded)
@@ -294,38 +334,21 @@ function writeRotatedPair(db: OAuthDb, params: RotateRefreshParams, target: Rota
     Math.max(r.expires_at, params.refreshExpiresAt),
     params.refreshHash,
   );
-  sql.exec(
-    `INSERT OR REPLACE INTO oauth_tokens
-     (token_hash, grant_id, kind, client_id, client_name, scopes_json, resource, user_id, user_role, used_at, rotation_counter, created_at, expires_at)
-     VALUES (?, ?, 'access', ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-    params.nextAccessHash,
-    effectiveGrantId,
-    r.client_id,
-    r.client_name,
-    r.scopes_json,
-    r.resource,
+  insertTokenPair(sql, {
+    accessHash: params.nextAccessHash,
+    accessExpiresAt: params.accessExpiresAt,
+    refreshHash: params.nextRefreshHash,
+    refreshExpiresAt: params.refreshExpiresAt,
+    grantId: effectiveGrantId,
+    clientId: r.client_id,
+    clientName: r.client_name,
+    scopesJson: r.scopes_json,
+    resource: r.resource,
     userId,
     userRole,
-    nextCounter,
-    r.created_at,
-    params.accessExpiresAt,
-  );
-  sql.exec(
-    `INSERT OR REPLACE INTO oauth_tokens
-     (token_hash, grant_id, kind, client_id, client_name, scopes_json, resource, user_id, user_role, used_at, rotation_counter, created_at, expires_at)
-     VALUES (?, ?, 'refresh', ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-    params.nextRefreshHash,
-    effectiveGrantId,
-    r.client_id,
-    r.client_name,
-    r.scopes_json,
-    r.resource,
-    userId,
-    userRole,
-    nextCounter,
-    r.created_at,
-    params.refreshExpiresAt,
-  );
+    counter: nextCounter,
+    createdAt: r.created_at,
+  });
   return {
     ok: true,
     grantId: effectiveGrantId,

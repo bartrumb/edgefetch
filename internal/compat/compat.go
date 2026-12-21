@@ -121,6 +121,18 @@ func surface(path string) (prefix, rest string, isTavily, ok bool) {
 	return "", "", false, false
 }
 
+// PolicyPath is the /v1 path whose access rules count for a request, or "" if none do. The compatible addresses follow the
+// rules of the /v1 route that they stand for.
+func PolicyPath(path string) string {
+	if path == "/v1" || strings.HasPrefix(path, "/v1/") {
+		return path
+	}
+	if _, rest, _, ok := surface(path); ok {
+		return "/v1" + rest
+	}
+	return ""
+}
+
 // TakesKeyInBody reports whether a call may carry its key in the body, as Tavily's clients send it.
 func TakesKeyInBody(method, path string) bool {
 	_, _, isTavily, _ := surface(path)

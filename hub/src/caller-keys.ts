@@ -225,7 +225,7 @@ export class CallerKeyUseBuffer {
   }
 }
 
-export function isDue(lastUsedAt: number | null, now: number): boolean {
+function isDue(lastUsedAt: number | null, now: number): boolean {
   return lastUsedAt === null || now - lastUsedAt >= CALLER_KEY_LAST_USED_WRITE_MS;
 }
 

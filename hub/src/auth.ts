@@ -7,11 +7,6 @@ import type { NodeTokenLookup } from './node-tokens';
 import { askOnce } from './oauth/rules';
 import { callCoreWasm } from './wasm-bridge';
 
-/** Whether the text can be the ID of a node's site. */
-export function isSiteId(text: string): boolean {
-  return callCoreWasm<{ ok: boolean }>('is_site_id', text).ok;
-}
-
 /** Length-independent constant-time string comparison. */
 export function sameBytes(a: string, b: string): boolean {
   const enc = new TextEncoder();

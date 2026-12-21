@@ -8,6 +8,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { randomUrlToken, type HubUserRecord, type OAuthStore, type UserRole } from './oauth';
 import { ensureTable } from './d1-schema';
 import { oauthLimits } from './oauth/rules';
+import { USER_UPSERT_SQL, userValues } from './oauth/store/users';
 import { callCoreWasm } from './wasm-bridge';
 
 /** Columns added to `users` after the original schema; checked via PRAGMA so sign-ins emit no D1 error spans. */
@@ -20,7 +21,7 @@ export const USERS_LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ column: string; alt
   { column: 'encrypted_gh_token', alterSql: 'ALTER TABLE users ADD COLUMN encrypted_gh_token TEXT' },
   { column: 'org_verified_at', alterSql: 'ALTER TABLE users ADD COLUMN org_verified_at INTEGER' },
 ];
-export const USERS_PROMOTED_BY_MIGRATION = USERS_LEGACY_COLUMN_MIGRATIONS.slice(0, 1);
+const USERS_PROMOTED_BY_MIGRATION = USERS_LEGACY_COLUMN_MIGRATIONS.slice(0, 1);
 
 const JWT_ISSUER = 'urn:edgefetch:hub';
 const JWT_AUDIENCE = 'urn:edgefetch:admin';
@@ -121,6 +122,34 @@ export async function reconcileUpgradedFounderOwners(params: {
       .bind(pinnedOwnerId)
       .run()
       .catch(() => undefined);
+  }
+}
+
+const CREATE_USERS_TABLE = `CREATE TABLE IF NOT EXISTS users (
+  user_id TEXT PRIMARY KEY,
+  github_id TEXT UNIQUE,
+  github_login TEXT NOT NULL,
+  avatar_url TEXT,
+  role TEXT NOT NULL DEFAULT 'member',
+  promoted_by_owner_id TEXT,
+  session_epoch INTEGER NOT NULL DEFAULT 1,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  admitted_via TEXT,
+  admitted_org TEXT,
+  encrypted_gh_token TEXT,
+  org_verified_at INTEGER,
+  created_at INTEGER NOT NULL,
+  last_login_at INTEGER NOT NULL
+)`;
+
+/** Keeps a copy of the user in D1. Best effort: the store of the hub decides who may do what. */
+export async function mirrorUserToD1(metaDb: D1Database | undefined, user: HubUserRecord): Promise<void> {
+  if (!metaDb) return;
+  try {
+    await ensureTable(metaDb, 'users', { create: CREATE_USERS_TABLE, columns: USERS_LEGACY_COLUMN_MIGRATIONS });
+    await metaDb.prepare(USER_UPSERT_SQL).bind(...userValues(user)).run();
+  } catch {
+    // The sign-in or the change is already stored.
   }
 }
 
@@ -367,28 +396,18 @@ export async function checkLiveUser(params: {
     if (check.status === 'ok') {
       const saved = await store.upsertUser({
         ...user,
-        admittedVia: 'org',
         admittedOrg: check.org,
         orgVerifiedAt: now,
         mutationKind: 'org_reverify',
-        expectedSessionEpoch: user.sessionEpoch ?? 1,
+        expectedSessionEpoch: user.sessionEpoch,
         expectedRole: user.role,
       });
       // Somebody disabled or demoted the user while GitHub was asked.
-      if (!saved || saved.mutationAborted || saved.disabled) check = callCoreWasm<UserCheck>('check_user', { settings, user: null });
+      if (saved.mutationAborted) check = callCoreWasm<UserCheck>('check_user', { settings, user: null });
     }
   }
   if (check.endAdmission && user) {
-    await store.upsertUser({
-      ...user,
-      sessionEpoch: (user.sessionEpoch ?? 1) + 1,
-      admittedVia: undefined,
-      admittedOrg: undefined,
-      encryptedGhToken: undefined,
-      orgVerifiedAt: undefined,
-      mutationKind: 'org_revoke',
-      expectedSessionEpoch: user.sessionEpoch ?? 1,
-    });
+    await store.upsertUser({ ...user, mutationKind: 'org_revoke', expectedSessionEpoch: user.sessionEpoch });
   }
   if (check.status === 'ok' && user) return { status: 'ok', user, role: check.role! };
   return { status: check.status === 'unavailable' ? 'unavailable' : 'refused', reason: check.reason ?? '', refusal: check.refusal! };

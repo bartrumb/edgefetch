@@ -482,9 +482,6 @@ export class AgentHubDO extends DurableObject<Env> {
   async oauthListUsers(): Promise<HubUserRecord[]> {
     return await this.oauth.listUsers();
   }
-  async oauthCountUsers(): Promise<number> {
-    return await this.oauth.countUsers();
-  }
   async oauthEnforcePinnedFounderOwners(pinnedOwnerId: string): Promise<number> {
     return await this.oauth.enforcePinnedFounderOwners(pinnedOwnerId);
   }

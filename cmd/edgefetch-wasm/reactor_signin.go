@@ -31,9 +31,6 @@ func handleSignInRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"decision": hubrules.AuthorizeNode(token, site, secrets, in.Issued),
 		}, true, nil
 
-	case "is_site_id":
-		return answer(payload, func(text string) any { return map[string]any{"ok": hubrules.ValidSiteID(text)} })
-
 	case "token_hint":
 		return changeText(payload, hubrules.TokenHint)
 

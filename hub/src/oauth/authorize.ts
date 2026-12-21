@@ -6,18 +6,27 @@ import { resolveCimdClient } from './client-metadata';
 import { CONSENT_CSRF_COOKIE, CONSENT_PAGE_HEADERS, sealConsent, unsealConsent } from './consent';
 import { consentPage } from '../pages';
 import {
-  METHOD_NOT_ALLOWED,
   noteRefusal,
   type OAuthAuditSpan,
   type OAuthEndpointContext,
   oauthRedirect,
   oauthRefuse,
-  quotaRefusal,
   readForm,
   withOAuthAuditSpan,
 } from './context';
 import { randomUrlToken } from './encoding';
-import { checkAuthorize, checkConsent, type Consent, cookieName, oauthLimits, type PageRefusal, readHostCookie } from './rules';
+import {
+  checkAuthorize,
+  checkConsent,
+  type Consent,
+  cookieName,
+  oauthLimits,
+  oauthRefusal,
+  pageRefusal,
+  type PageRefusal,
+  quotaRefusal,
+  readHostCookie,
+} from './rules';
 import { OAuthQuotaExceededError } from './types';
 
 interface AuthorizeContext extends OAuthEndpointContext {
@@ -43,7 +52,7 @@ export async function handleAuthorize(c: OAuthEndpointContext): Promise<Response
     const a: AuthorizeContext = { ...c, span, csrfCookie, adminSession };
     if (request.method === 'GET') return showConsent(a);
     if (request.method === 'POST') return answerConsent(a);
-    return oauthRefuse(span, METHOD_NOT_ALLOWED, cors);
+    return oauthRefuse(span, oauthRefusal('method_not_allowed'), cors);
   });
 }
 
@@ -128,9 +137,7 @@ function renderConsent(
 async function answerConsent(a: AuthorizeContext): Promise<Response> {
   const { span, adminSession, request, url, deps, signingSecret, now, cors, site } = a;
 
-  if (!isSameOriginFormPost(request, url, deps.publicOrigin)) {
-    return refuse(a, { status: 403, outcome: 'invalid_origin', message: 'Cross-origin authorization submission rejected.' });
-  }
+  if (!isSameOriginFormPost(request, url, deps.publicOrigin)) return refuse(a, pageRefusal('consent', 'invalid_origin'));
   const read = await readForm(request);
   if (read.refusal) return refuse(a, { ...read.refusal, message: `${read.refusal.description}.` });
   const form = read.params;
@@ -193,21 +200,17 @@ async function checkOwnerToken(a: AuthorizeContext, form: Record<string, string>
     return null;
   }
   const { attemptWindowMs, maxFailedLogins } = oauthLimits();
-  let lock = await deps.store.checkAuthLockout(bucket, now, maxFailedLogins);
-  if (lock.allowed) lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
+  const lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
   if (!lock.allowed) {
-    const message = 'Too many failed authorization attempts. Please wait 10 minutes.';
-    const response = refuse(a, { status: 429, outcome: 'rate_limited', message });
+    const response = refuse(a, pageRefusal('consent', 'rate_limited', lock.retryAfterSec));
     response.headers.set('retry-after', String(lock.retryAfterSec));
     return response;
   }
   a.span.setAttribute('oauth.phase', 'error');
-  noteRefusal(a.span, { status: 401, outcome: 'unauthorized' });
-  const errorMessage = hasOwnerTokenAuth
-    ? 'Invalid token. Paste your MCP_TOKEN or CALLER_TOKEN.'
-    : 'Sign in with GitHub first to authorize MCP access.';
-  return new Response(renderConsent(a, consent, form.sealed ?? '', consent.csrf, { signedIn: false, error: errorMessage }), {
-    status: 401,
+  const refusal = pageRefusal('consent', hasOwnerTokenAuth ? 'unauthorized' : 'github_only');
+  noteRefusal(a.span, refusal);
+  return new Response(renderConsent(a, consent, form.sealed ?? '', consent.csrf, { signedIn: false, error: refusal.message }), {
+    status: refusal.status,
     headers: CONSENT_PAGE_HEADERS,
   });
 }

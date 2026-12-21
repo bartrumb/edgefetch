@@ -13,7 +13,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,16 +20,18 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/botauth/botkeys"
 )
 
 // DefaultSignatureTTL is the validity window (`expires - created`) stamped on outbound RFC 9421 signatures.
-const DefaultSignatureTTL = 5 * time.Minute
+const DefaultSignatureTTL = botkeys.SignatureSeconds * time.Second
 
 // DirectoryPath is the well-known path a signature agent publishes its key directory at.
 const DirectoryPath = "/.well-known/http-message-signatures-directory"
 
 // DefaultKeyNotBefore (`2026-01-01T00:00:00Z`) is the deterministic default `nbf` (Unix seconds) on published JWKs.
-const DefaultKeyNotBefore int64 = 1_767_225_600
+const DefaultKeyNotBefore = botkeys.DefaultNotBefore
 
 // KeyPair bundles a freshly generated Ed25519 keypair, its RFC 7638 JWK thumbprint (`kid`), and ready-to-serve JWK.
 type KeyPair struct {
@@ -40,21 +41,8 @@ type KeyPair struct {
 	JWK                  PublicJWK `json:"jwk"`
 }
 
-// PublicJWK represents an OKP Ed25519 public key entry inside `/.well-known/http-message-signatures-directory`.
-type PublicJWK struct {
-	Kty string `json:"kty"`
-	Crv string `json:"crv"`
-	Kid string `json:"kid,omitempty"`
-	X   string `json:"x"`
-	Nbf int64  `json:"nbf,omitempty"`
-	Exp int64  `json:"exp,omitempty"`
-}
-
-// DirectoryDocument is the JSON body served at `/.well-known/http-message-signatures-directory`.
-type DirectoryDocument struct {
-	Keys    []PublicJWK `json:"keys"`
-	Purpose string      `json:"purpose,omitempty"`
-}
+// PublicJWK is a public key as the directory lists it.
+type PublicJWK = botkeys.PublicJWK
 
 // ComputeJWKThumbprint computes the RFC 7638 SHA-256 thumbprint (`base64url`, unpadded) of an Ed25519 public key.
 // Per RFC 7638 Section 3.2, members of an OKP JWK are ordered lexicographically: `{"crv":"Ed25519","kty":"OKP","x":"..."}`
@@ -63,9 +51,7 @@ func ComputeJWKThumbprint(pub ed25519.PublicKey) (string, error) {
 	if len(pub) != ed25519.PublicKeySize {
 		return "", fmt.Errorf("botauth: invalid Ed25519 public key length %d", len(pub))
 	}
-	x := base64.RawURLEncoding.EncodeToString(pub)
-	canonical := fmt.Sprintf(`{"crv":"Ed25519","kty":"OKP","x":"%s"}`, x)
-	sum := sha256.Sum256([]byte(canonical))
+	sum := sha256.Sum256([]byte(botkeys.ThumbprintInput(base64.RawURLEncoding.EncodeToString(pub))))
 	return base64.RawURLEncoding.EncodeToString(sum[:]), nil
 }
 
@@ -89,13 +75,7 @@ func generateKeyPair(rng io.Reader) (KeyPair, error) {
 		PrivateKeySeedB64URL: seedB64,
 		PublicKeyB64URL:      pubB64,
 		KeyID:                kid,
-		JWK: PublicJWK{
-			Kty: "OKP",
-			Crv: "Ed25519",
-			Kid: kid,
-			X:   pubB64,
-			Nbf: time.Now().UTC().Unix(),
-		},
+		JWK:                  botkeys.NewPublicJWK(pubB64, kid, time.Now().UTC().Unix(), 0),
 	}, nil
 }
 
@@ -105,7 +85,7 @@ func ParsePrivateKey(encoded string) (ed25519.PrivateKey, error) {
 	if clean == "" {
 		return nil, errors.New("botauth: empty private key")
 	}
-	raw, err := decodeFlexibleBase64(clean)
+	raw, err := botkeys.DecodeBase64(clean)
 	if err != nil {
 		return nil, fmt.Errorf("botauth: invalid base64 key: %w", err)
 	}
@@ -117,17 +97,6 @@ func ParsePrivateKey(encoded string) (ed25519.PrivateKey, error) {
 	default:
 		return nil, fmt.Errorf("botauth: expected 32-byte seed or 64-byte Ed25519 private key, got %d bytes", len(raw))
 	}
-}
-
-func decodeFlexibleBase64(s string) ([]byte, error) {
-	trimmed := strings.TrimRight(s, "=")
-	if strings.ContainsAny(trimmed, "-_") {
-		return base64.RawURLEncoding.DecodeString(trimmed)
-	}
-	if b, err := base64.RawStdEncoding.DecodeString(trimmed); err == nil {
-		return b, nil
-	}
-	return base64.RawURLEncoding.DecodeString(trimmed)
 }
 
 // Signer signs outbound HTTP requests per IETF RFC 9421 (`tag="web-bot-auth"`) and signs directory responses
@@ -169,12 +138,15 @@ func newNonce() string {
 	return base64.StdEncoding.EncodeToString(b[:])
 }
 
-func (s *Signer) nonceParam() string {
-	gen := s.nonce
-	if gen == nil {
-		gen = newNonce
+func (s *Signer) nextNonce() string {
+	if s.nonce != nil {
+		return s.nonce()
 	}
-	if n := gen(); n != "" {
+	return newNonce()
+}
+
+func (s *Signer) nonceParam() string {
+	if n := s.nextNonce(); n != "" {
 		return `;nonce="` + n + `"`
 	}
 	return ""
@@ -225,21 +197,12 @@ func (s *Signer) PublicJWK() PublicJWK {
 	if nbf <= 0 {
 		nbf = DefaultKeyNotBefore
 	}
-	return PublicJWK{
-		Kty: "OKP",
-		Crv: "Ed25519",
-		Kid: s.keyID,
-		X:   base64.RawURLEncoding.EncodeToString(s.pub),
-		Nbf: nbf,
-		Exp: s.exp,
-	}
+	return botkeys.NewPublicJWK(base64.RawURLEncoding.EncodeToString(s.pub), s.keyID, nbf, s.exp)
 }
 
 // DirectoryJSON serializes the `/.well-known/http-message-signatures-directory` JSON document for this signer.
 func (s *Signer) DirectoryJSON() ([]byte, error) {
-	return json.MarshalIndent(DirectoryDocument{
-		Keys: []PublicJWK{s.PublicJWK()},
-	}, "", "  ")
+	return botkeys.Directory{Keys: []PublicJWK{s.PublicJWK()}}.JSON(), nil
 }
 
 func authorityForRequest(req *http.Request) string {
@@ -268,21 +231,7 @@ func (s *Signer) SignDirectoryResponse(hdr http.Header, req *http.Request, body 
 	}
 	sum := sha256.Sum256(body)
 	contentDigest := "sha-256=:" + base64.StdEncoding.EncodeToString(sum[:]) + ":"
-	created := now.Unix()
-	expires := now.Add(s.ttl).Unix()
-
-	sigParams := fmt.Sprintf(
-		`("@authority";req);created=%d;expires=%d;keyid="%s";alg="ed25519"%s;tag="http-message-signatures-directory"`,
-		created,
-		expires,
-		s.keyID,
-		s.nonceParam(),
-	)
-	sigBase := strings.Join([]string{
-		fmt.Sprintf(`"@authority";req: %s`, authority),
-		fmt.Sprintf(`"@signature-params": %s`, sigParams),
-	}, "\n")
-
+	sigParams, sigBase := botkeys.DirectorySignature(authority, s.keyID, s.nextNonce(), now.Unix())
 	sigBytes := ed25519.Sign(s.priv, []byte(sigBase))
 	hdr.Set("Content-Digest", contentDigest)
 	hdr.Set("Signature-Input", "sig1="+sigParams)

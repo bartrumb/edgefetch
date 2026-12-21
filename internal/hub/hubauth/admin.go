@@ -335,29 +335,28 @@ func (m *Manager) HandleAdminLogin(w http.ResponseWriter, r *http.Request, origi
 		return
 	}
 	now := m.cfg.Now()
-	refuse := func(status int, message string) {
-		finish(status, false)
-		writeHTML(w, isHTTPS, status, m.loginPage(message))
+	refuse := func(refusal *hubrules.Refusal) {
+		finish(refusal.Status, false)
+		writeHTML(w, isHTTPS, refusal.Status, m.loginPage(refusal.Message))
 	}
 	form, tooBig, err := readParams(w, r, 8192)
 	if tooBig {
-		refuse(http.StatusRequestEntityTooLarge, "Login payload too large.")
+		refuse(hubrules.LoginRefused("payload_too_large", 0))
 		return
 	}
 	if err != nil {
-		refuse(http.StatusBadRequest, "Invalid login payload.")
+		refuse(&hubrules.Refusal{Status: http.StatusBadRequest, Message: "Invalid login payload."})
 		return
 	}
 	bucket := "admin:" + ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly)
 	// The token comes before the limit, so that somebody else behind the same address cannot lock out the owner.
 	if !hubrules.MatchesSecret(strings.TrimSpace(form["token"]), m.cfg.CallerToken) {
-		if retry := m.attemptsLocked(bucket, now, hubrules.MaxFailedLogins); retry > 0 {
+		if retry := m.takeAttempt(bucket, now, attemptWindow, hubrules.MaxFailedLogins); retry > 0 {
 			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
-			refuse(http.StatusTooManyRequests, "Too many failed attempts. Try again in 10 minutes.")
+			refuse(hubrules.LoginRefused("rate_limited", retry))
 			return
 		}
-		m.countAttempt(bucket, now, attemptWindow)
-		refuse(http.StatusUnauthorized, "Invalid caller token.")
+		refuse(hubrules.LoginRefused("unauthorized", 0))
 		return
 	}
 	m.clearFailedLogin(bucket)
@@ -598,42 +597,16 @@ func (m *Manager) HandleAdminGrantsRevoke(w http.ResponseWriter, r *http.Request
 		_ = m.saveLocked()
 	}
 	m.mu.Unlock()
+	if revoked {
+		facts := map[string]any{"grantId": gid}
+		if !sess.IsOwner {
+			facts["userId"] = sess.UserID
+		}
+		m.audit("oauth_grant_revoked", facts)
+	}
 	span.SetAttribute("admin.grant_id", gid)
 	finish(http.StatusOK)
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "revoked": revoked})
-}
-
-func decodeRobotsBypassRequestBody(buf []byte) ([]string, bool) {
-	var rawMap map[string]json.RawMessage
-	if err := json.Unmarshal(buf, &rawMap); err != nil || rawMap == nil {
-		return nil, false
-	}
-	rawField, ok := rawMap["hosts"]
-	if !ok {
-		rawField, ok = rawMap["adminHosts"]
-	}
-	if !ok {
-		rawField, ok = rawMap["robots_bypass_hosts"]
-	}
-	if !ok {
-		return nil, false
-	}
-	var rawItems []json.RawMessage
-	if err := json.Unmarshal(rawField, &rawItems); err != nil || rawItems == nil {
-		return nil, false
-	}
-	out := make([]string, 0, len(rawItems))
-	for _, elem := range rawItems {
-		if strings.TrimSpace(string(elem)) == "null" {
-			return nil, false
-		}
-		var s string
-		if err := json.Unmarshal(elem, &s); err != nil {
-			return nil, false
-		}
-		out = append(out, s)
-	}
-	return out, true
 }
 
 func formatRobotsBypassJSON(view mcpfed.RobotsBypassView) map[string]any {
@@ -704,25 +677,16 @@ func (m *Manager) HandleAdminRobotsBypass(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	buf, tooBig, err := readCappedBody(w, r, 16384)
-	if tooBig {
-		finish(http.StatusRequestEntityTooLarge, "payload_too_large")
-		writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+	fields, status, code := readJSONFields(w, r, 16384, true)
+	if code != "" {
+		finish(status, code)
+		writeJSONResp(w, isHTTPS, status, map[string]string{"error": code})
 		return
 	}
-	if err != nil {
-		finish(http.StatusBadRequest, "bad_json")
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "bad_json"})
-		return
-	}
-	rawHosts, validShape := decodeRobotsBypassRequestBody(buf)
-	if !validShape {
-		finish(http.StatusBadRequest, "invalid_hosts")
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{
-			"ok":      false,
-			"error":   "invalid_hosts",
-			"message": "hosts must be a JSON array of hostname strings.",
-		})
+	rawHosts, refusal := hubrules.ReadBypassHosts(fields)
+	if refusal != nil {
+		finish(refusal.Status, refusal.Error)
+		writeJSONResp(w, isHTTPS, refusal.Status, map[string]any{"ok": false, "error": refusal.Error, "message": refusal.Message})
 		return
 	}
 

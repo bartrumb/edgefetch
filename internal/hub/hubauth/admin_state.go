@@ -31,7 +31,7 @@ func (m *Manager) listUsersLocked(nowMs int64) (users []listedUser, totalTokens 
 		if u.Disabled {
 			continue
 		}
-		u.EncryptedGHToken = ""
+		u.SealedToken = ""
 		row := listedUser{GitHubUser: u}
 		live := map[string]bool{}
 		for _, g := range m.st.Grants {

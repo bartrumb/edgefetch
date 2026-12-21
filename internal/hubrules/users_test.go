@@ -234,19 +234,24 @@ func TestCheckSignIn(t *testing.T) {
 }
 
 func TestCompleteSignIn(t *testing.T) {
-	s, p := gitHub(Settings{GitHubOwnerID: "1", GitHubAllowedUsers: "bob"}), GitHubProfile{ID: "5", Login: "Bob", UserID: "gh_5"}
-	if got := s.CompleteSignIn(p, nil, false); got.Role != "member" || got.Epoch != 1 || got.Refusal != nil {
-		t.Errorf("new: %+v", got)
-	}
-	if got := s.CompleteSignIn(p, &User{UserID: "gh_5", GitHubID: "5", Role: "owner", PromotedBy: "1", SessionEpoch: 3}, true); got.Role != "owner" || got.PromotedBy != "1" || got.Epoch != 3 {
-		t.Errorf("promoted: %+v", got)
-	}
-	if s.CompleteSignIn(p, nil, true).Refusal == nil || s.CompleteSignIn(p, &User{UserID: "gh_5", Disabled: true}, true).Refusal == nil {
-		t.Error("someone deleted or disabled during the sign-in got in")
-	}
-	founder := GitHubProfile{ID: "1", Login: "a", UserID: "gh_1"}
-	if got := s.CompleteSignIn(founder, &User{UserID: "gh_1", GitHubID: "1", Disabled: true, SessionEpoch: 3}, true); got.Role != "owner" || got.Epoch != 4 {
-		t.Errorf("a founder who was disabled gets in with new sessions: %+v", got)
+	s := gitHub(Settings{GitHubOwnerID: "1", GitHubAllowedUsers: "bob"})
+	bob, founder := GitHubProfile{ID: "5", Login: "Bob", UserID: "gh_5"}, GitHubProfile{ID: "1", Login: "a", UserID: "gh_1"}
+	for _, tc := range []struct {
+		name    string
+		p       GitHubProfile
+		latest  *User
+		existed bool
+		want    string
+	}{
+		{"new", bob, nil, false, "oauth_login_new"},
+		{"known", bob, &User{UserID: "gh_5"}, true, "oauth_login_existing"},
+		{"deleted during the sign-in", bob, nil, true, ""},
+		{"disabled during the sign-in", bob, &User{UserID: "gh_5", Disabled: true}, true, ""},
+		{"a founder who was disabled", founder, &User{UserID: "gh_1", Disabled: true}, true, "founder_heal"},
+	} {
+		if got, refusal := s.CompleteSignIn(tc.p, tc.latest, tc.existed); got != tc.want || (refusal == nil) != (tc.want != "") {
+			t.Errorf("%s: %q %+v", tc.name, got, refusal)
+		}
 	}
 }
 

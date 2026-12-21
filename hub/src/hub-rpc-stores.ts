@@ -33,7 +33,6 @@ export function hubOAuthStore(hub: Hub): OAuthStore {
     upsertUser: (u) => hub().oauthUpsertUser(u),
     getUser: (id) => hub().oauthGetUser(id),
     listUsers: () => hub().oauthListUsers(),
-    countUsers: () => hub().oauthCountUsers(),
     resolveMcpAccessToken: (params) => hub().oauthResolveMcpAccessToken(params),
     enforcePinnedFounderOwners: (pinnedOwnerId) => hub().oauthEnforcePinnedFounderOwners(pinnedOwnerId),
   };

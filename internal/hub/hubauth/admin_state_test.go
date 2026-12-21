@@ -37,7 +37,7 @@ func TestAdminStateUsersAndMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := m.cfg.Now().UnixMilli() + 60_000
-	m.st.Users["gh_1"] = GitHubUser{UserID: "gh_1", GitHubLogin: "ann", LastLoginAt: 1, EncryptedGHToken: "sealed-secret"}
+	m.st.Users["gh_1"] = GitHubUser{UserID: "gh_1", GitHubLogin: "ann", LastLoginAt: 1, SealedToken: "sealed-secret"}
 	m.st.Users["gh_2"] = GitHubUser{UserID: "gh_2", GitHubLogin: "bob", LastLoginAt: 2}
 	m.st.Users["gh_3"] = GitHubUser{UserID: "gh_3", Disabled: true}
 	m.st.Grants["live"] = &OAuthGrant{GrantID: "live", UserID: "gh_1", ExpiresAt: later}

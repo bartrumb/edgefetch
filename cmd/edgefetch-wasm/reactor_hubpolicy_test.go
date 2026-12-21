@@ -53,9 +53,9 @@ func TestHubSecretsWasmOps(t *testing.T) {
 }
 
 func TestAccessPolicyWasmOps(t *testing.T) {
-	rules := []map[string]any{{"subject": "*", "resource": "tool:agent", "effect": "deny"}}
-	ev := callHubPolicyOp(t, "access_policy_evaluate", map[string]any{"rules": rules, "caller": map[string]any{"userId": "gh_2", "role": "member"}, "resource": "tool:agent"})
-	if ev["allowed"] != false || ev["reason"] != "policy_deny" {
+	rules := []map[string]any{{"subject": "*", "resource": "route:/v1/agent*", "effect": "deny"}}
+	ev := callHubPolicyOp(t, "access_policy_route", map[string]any{"rules": rules, "caller": map[string]any{"userId": "gh_2", "role": "member"}, "path": "/v2/agent"})
+	if ev["allowed"] != false || ev["reason"] != "policy_deny" || ev["path"] != "/v1/agent" {
 		t.Fatalf("eval %+v", ev)
 	}
 	shares := []map[string]any{{"ownerUserId": "gh_1", "slug": "notes", "subject": "*"}}

@@ -1,21 +1,10 @@
 /**
  * Web Bot Auth for the hub: the key directory at `/.well-known/http-message-signatures-directory` (RFC 9421, signed with
  * the hub's own key) and the bot document at `/.well-known/edgefetch-bot.json`. Nodes sign their own requests; see
- * `internal/botauth`. The keys stay in WebCrypto.
+ * `internal/botauth`. Go writes both documents; this file holds the key, hashes and signs.
  */
-import { base64ToBytes, bytesToBase64, bytesToBase64Url } from './bytes.ts';
+import { base64ToBytes, bytesToBase64, sha256Base64Url } from './bytes.ts';
 import { callCoreWasm } from './wasm-bridge.ts';
-
-const DEFAULT_BOT_KEY_NBF = 1_767_225_600; // 2026-01-01T00:00:00Z deterministic cache-friendly default
-
-interface PublicEd25519Jwk {
-  kty: 'OKP';
-  crv: 'Ed25519';
-  kid: string;
-  x: string;
-  nbf: number;
-  exp?: number;
-}
 
 export interface BotAuthEnv {
   BOT_SIGNING_PRIVATE_KEY?: string;
@@ -31,56 +20,6 @@ const ED25519_PKCS8_PREFIX = new Uint8Array([
   0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
 ]);
 
-function resolveValidityBounds(env?: BotAuthEnv): { nbf: number; exp?: number } {
-  const rawNbf = env?.BOT_KEY_NBF?.trim() ? Number(env.BOT_KEY_NBF.trim()) : NaN;
-  const nbf = Number.isInteger(rawNbf) && rawNbf > 0 ? rawNbf : DEFAULT_BOT_KEY_NBF;
-  const rawExp = env?.BOT_KEY_EXP?.trim() ? Number(env.BOT_KEY_EXP.trim()) : NaN;
-  const exp = Number.isInteger(rawExp) && rawExp > nbf ? rawExp : undefined;
-  return exp !== undefined ? { nbf, exp } : { nbf };
-}
-
-/**
- * Computes the RFC 7638 SHA-256 JWK Thumbprint (`kid`) of an Ed25519 public key (`{"crv":"Ed25519","kty":"OKP","x":"..."}`),
- * matching Go `botauth.ComputeJWKThumbprint` byte-for-byte. Per RFC 7638 §3.2, optional metadata members (`nbf`, `exp`)
- * are NEVER included in the canonical thumbprint input.
- */
-async function computeEd25519JwkThumbprint(pubKeyBytes: Uint8Array): Promise<string> {
-  if (pubKeyBytes.byteLength !== 32) {
-    throw new Error(`Expected 32-byte Ed25519 public key, got ${pubKeyBytes.byteLength}`);
-  }
-  const x = bytesToBase64Url(pubKeyBytes);
-  const canonical = `{"crv":"Ed25519","kty":"OKP","x":"${x}"}`;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
-  return bytesToBase64Url(new Uint8Array(digest));
-}
-
-async function importEd25519Seed(
-  seed32: Uint8Array,
-  bounds: { nbf: number; exp?: number } = { nbf: DEFAULT_BOT_KEY_NBF },
-): Promise<{ privateKey: CryptoKey; publicJwk: PublicEd25519Jwk }> {
-  const pkcs8 = new Uint8Array(ED25519_PKCS8_PREFIX.length + 32);
-  pkcs8.set(ED25519_PKCS8_PREFIX, 0);
-  pkcs8.set(seed32, ED25519_PKCS8_PREFIX.length);
-  const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, true, ['sign']);
-  const exportedJwk = (await crypto.subtle.exportKey('jwk', privateKey)) as { x?: string };
-  if (!exportedJwk.x) {
-    throw new Error('WebCrypto Ed25519 JWK export missing public coordinate x');
-  }
-  const pubBytes = base64ToBytes(exportedJwk.x);
-  const kid = await computeEd25519JwkThumbprint(pubBytes);
-  return {
-    privateKey,
-    publicJwk: {
-      kty: 'OKP',
-      crv: 'Ed25519',
-      kid,
-      x: bytesToBase64Url(pubBytes),
-      nbf: bounds.nbf,
-      ...(bounds.exp !== undefined ? { exp: bounds.exp } : {}),
-    },
-  };
-}
-
 /** The 32-byte seed in `BOT_SIGNING_PRIVATE_KEY`, or null if there is no usable key. */
 function botSigningSeed(encoded: string | undefined): Uint8Array | null {
   if (!encoded?.trim()) return null;
@@ -92,77 +31,62 @@ function botSigningSeed(encoded: string | undefined): Uint8Array | null {
   }
 }
 
-/** Resolves the public Ed25519 JWK(s) configured on the Hub (`BOT_SIGNING_PUBLIC_KEY` and/or `BOT_SIGNING_PRIVATE_KEY`). */
-async function resolveConfiguredBotJwks(env: BotAuthEnv): Promise<PublicEd25519Jwk[]> {
-  const seen = new Map<string, PublicEd25519Jwk>();
-  const bounds = resolveValidityBounds(env);
+interface PublishedKey {
+  x: string;
+  kid: string;
+}
 
+interface HubKeys {
+  /** The key that the hub signs with, or null if it has none. It comes first in `published`. */
+  signer: CryptoKey | null;
+  published: PublishedKey[];
+}
+
+async function hubKeys(env: BotAuthEnv): Promise<HubKeys> {
   const seed = botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY);
+  let signer: CryptoKey | null = null;
+  let own = '';
   if (seed) {
-    const { publicJwk } = await importEd25519Seed(seed, bounds);
-    seen.set(publicJwk.kid, publicJwk);
+    const pkcs8 = new Uint8Array([...ED25519_PKCS8_PREFIX, ...seed]);
+    signer = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, true, ['sign']);
+    own = ((await crypto.subtle.exportKey('jwk', signer)) as { x: string }).x;
   }
-
-  if (env.BOT_SIGNING_PUBLIC_KEY?.trim()) {
-    for (const part of env.BOT_SIGNING_PUBLIC_KEY.split(',')) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      try {
-        const pubBytes = base64ToBytes(trimmed);
-        if (pubBytes.byteLength === 32) {
-          const kid = await computeEd25519JwkThumbprint(pubBytes);
-          seen.set(kid, {
-            kty: 'OKP',
-            crv: 'Ed25519',
-            kid,
-            x: bytesToBase64Url(pubBytes),
-            nbf: bounds.nbf,
-            ...(bounds.exp !== undefined ? { exp: bounds.exp } : {}),
-          });
-        }
-      } catch {
-        // Ignore invalid entry.
-      }
-    }
-  }
-
-  return [...seen.values()];
-}
-
-/** 32 random bytes as standard base64: the `nonce` signature parameter Cloudflare recommends. */
-function newNonce(): string {
-  return bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-/**
- * Signs a `/.well-known/http-message-signatures-directory` HTTP response in the form Cloudflare's Web Bot Auth
- * documentation shows:
- *  - `Content-Digest: sha-256=:<base64>:` (RFC 9530, sent but not covered)
- *  - `Signature-Input: sig1=("@authority";req);created=...;expires=...;keyid="<kid>";alg="ed25519";nonce="...";tag="http-message-signatures-directory"`
- *  - `Signature: sig1=:<base64>:`
- */
-async function signDirectoryResponse(params: {
-  authority: string;
-  body: string;
-  seed: Uint8Array;
-}): Promise<Record<string, string>> {
-  const { privateKey, publicJwk } = await importEd25519Seed(params.seed);
-  const bodyBytes = new TextEncoder().encode(params.body);
-  const shaBuf = await crypto.subtle.digest('SHA-256', bodyBytes);
-  const contentDigest = `sha-256=:${bytesToBase64(new Uint8Array(shaBuf))}:`;
-
-  const authority = params.authority.trim().toLowerCase();
-  const created = Math.floor(Date.now() / 1_000);
-  const expires = created + 300;
-  const sigParams = `("@authority";req);created=${created};expires=${expires};keyid="${publicJwk.kid}";alg="ed25519";nonce="${newNonce()}";tag="http-message-signatures-directory"`;
-  const sigBase = [`"@authority";req: ${authority}`, `"@signature-params": ${sigParams}`].join('\n');
-
-  const sigBuf = await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new TextEncoder().encode(sigBase));
+  const list = `${own},${env.BOT_SIGNING_PUBLIC_KEY ?? ''}`;
+  const { keys } = callCoreWasm<{ keys: { x: string; thumbprintInput: string }[] }>('bot_keys', { list });
   return {
-    'content-digest': contentDigest,
-    'signature-input': `sig1=${sigParams}`,
-    signature: `sig1=:${bytesToBase64(new Uint8Array(sigBuf))}:`,
+    signer,
+    published: await Promise.all(keys.map(async ({ x, thumbprintInput }) => ({ x, kid: await sha256Base64Url(thumbprintInput) }))),
   };
+}
+
+/** The key directory, signed if the hub has a key of its own. */
+async function keyDirectory(request: Request, url: URL, env: BotAuthEnv): Promise<Response> {
+  const { signer, published } = await hubKeys(env);
+  const { body, cacheControl, params, base } = callCoreWasm<{ body: string; cacheControl: string; params: string; base: string }>(
+    'bot_directory',
+    {
+      keys: published,
+      notBefore: env.BOT_KEY_NBF,
+      expires: env.BOT_KEY_EXP,
+      signAs: signer ? published[0]?.kid : '',
+      authority: url.host,
+      nonce: bytesToBase64(crypto.getRandomValues(new Uint8Array(32))),
+      now: Date.now(),
+    },
+  );
+  const headers = new Headers({
+    'content-type': 'application/http-message-signatures-directory+json; charset=utf-8',
+    'cache-control': cacheControl,
+  });
+  if (signer) {
+    const text = new TextEncoder();
+    const digest = await crypto.subtle.digest('SHA-256', text.encode(body));
+    const signature = await crypto.subtle.sign({ name: 'Ed25519' }, signer, text.encode(base));
+    headers.set('content-digest', `sha-256=:${bytesToBase64(new Uint8Array(digest))}:`);
+    headers.set('signature-input', `sig1=${params}`);
+    headers.set('signature', `sig1=:${bytesToBase64(new Uint8Array(signature))}:`);
+  }
+  return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers });
 }
 
 /** Handles public unauthenticated `/.well-known/http-message-signatures-directory` and `/.well-known/edgefetch-bot.json` routes. */
@@ -174,31 +98,17 @@ export async function handleBotTransparencyRoutes(
   robotsBypassHosts: () => Promise<string[]> = async () => [],
 ): Promise<Response | null> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
-
-  if (url.pathname === '/.well-known/http-message-signatures-directory') {
-    const keys = await resolveConfiguredBotJwks(env);
-    const body = JSON.stringify({ keys }, null, 2);
-    const seed = botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY);
-    const headers: Record<string, string> = {
-      'content-type': 'application/http-message-signatures-directory+json; charset=utf-8',
-      'cache-control': seed ? 'public, max-age=240' : 'public, max-age=3600',
-      ...(seed ? await signDirectoryResponse({ authority: url.host, body, seed }) : {}),
-    };
-    return new Response(request.method === 'HEAD' ? null : body, {
-      status: 200,
-      headers,
-    });
-  }
+  if (url.pathname === '/.well-known/http-message-signatures-directory') return keyDirectory(request, url, env);
 
   if (url.pathname === '/.well-known/edgefetch-bot.json') {
-    const keys = await resolveConfiguredBotJwks(env);
+    const { signer, published } = await hubKeys(env);
     const doc = callCoreWasm<{ document: object }>('bot_document', {
       version,
       userAgent: env.USER_AGENT,
       contact: env.BOT_CONTACT_URL,
       origin: url.origin,
-      keyIds: keys.map((k) => k.kid),
-      selfSigned: botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY) !== null,
+      keyIds: published.map((k) => k.kid),
+      selfSigned: signer !== null,
       exemptsHosts: (await robotsBypassHosts()).length > 0,
     }).document;
     const body = JSON.stringify(doc);

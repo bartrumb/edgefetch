@@ -149,7 +149,7 @@ func TestLiveUserFollowsCurrentSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	mgr.mu.Lock()
-	mgr.st.Users["gh_5"] = GitHubUser{UserID: "gh_5", GitHubID: "5", GitHubLogin: "Bob", Role: "member", SessionEpoch: 1, AdmittedVia: "org", AdmittedOrg: "acme", EncryptedGHToken: sealed}
+	mgr.st.Users["gh_5"] = GitHubUser{UserID: "gh_5", GitHubID: "5", GitHubLogin: "Bob", Role: "member", SessionEpoch: 1, AdmittedVia: "org", AdmittedOrg: "acme", SealedToken: sealed}
 	mgr.st.Users["gh_6"] = GitHubUser{UserID: "gh_6", GitHubID: "6", GitHubLogin: "Alice", Role: "owner", SessionEpoch: 1, AdmittedVia: "owner"}
 	mgr.mu.Unlock()
 
@@ -176,7 +176,7 @@ func TestLiveUserFollowsCurrentSettings(t *testing.T) {
 	expect("someone who left the organisation", "refused", 5)
 	orgs = `[{"login":"acme"}]`
 	expect("leaving ends the admission until the next sign-in", "refused", 5)
-	if u := mgr.st.Users["gh_5"]; u.SessionEpoch != 2 || u.EncryptedGHToken != "" {
+	if u := mgr.st.Users["gh_5"]; u.SessionEpoch != 2 || u.SealedToken != "" {
 		t.Errorf("the sessions and the GitHub token must be gone: %+v", u)
 	}
 }
@@ -184,8 +184,8 @@ func TestLiveUserFollowsCurrentSettings(t *testing.T) {
 func TestOrgRemovedFromAllowlistEndsAdmission(t *testing.T) {
 	cfg := Config{SessionSecret: "session_secret_at_least_24_chars!", GitHub: GitHubConfig{ClientID: "c", ClientSecret: strings.Repeat("s", 24), AllowedUsers: "@other"}}
 	mgr, _ := newTestServer(t, cfg)
-	mgr.st.Users["gh_5"] = GitHubUser{UserID: "gh_5", GitHubID: "5", GitHubLogin: "Bob", Role: "member", AdmittedVia: "org", AdmittedOrg: "acme", EncryptedGHToken: "x", OrgVerifiedAt: time.Now().UnixMilli()}
-	if _, check := mgr.liveUser("gh_5", 0, false); check.Status != "refused" || mgr.st.Users["gh_5"].EncryptedGHToken != "" {
+	mgr.st.Users["gh_5"] = GitHubUser{UserID: "gh_5", GitHubID: "5", GitHubLogin: "Bob", Role: "member", AdmittedVia: "org", AdmittedOrg: "acme", SealedToken: "x", OrgVerifiedAt: time.Now().UnixMilli()}
+	if _, check := mgr.liveUser("gh_5", 0, false); check.Status != "refused" || mgr.st.Users["gh_5"].SealedToken != "" {
 		t.Errorf("the organisation was removed from the allowlist: %+v", check)
 	}
 }

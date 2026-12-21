@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { sha256Base64Url } from '../src/bytes.ts';
 import { type HubSocketLike } from '../src/agent-hub.ts';
 import { agentTokenHint } from '../src/auth.ts';
 import { authorizeAgent } from './support/auth.ts';
@@ -7,7 +8,6 @@ import {
   authorizeAgentRequest,
   clearNodeTokenCache,
   generateNodeToken,
-  hashNodeToken,
   lookupNodeTokenCached,
   NODE_TOKEN_MISS_TTL_MS,
 } from '../src/node-tokens.ts';
@@ -32,7 +32,7 @@ test('node tokens: generated tokens are long, random and stored only as a hash',
   const b = await generateNodeToken();
   assert.match(a.token, /^efn_[A-Za-z0-9_-]{43}$/);
   assert.notEqual(a.token, b.token);
-  assert.equal(a.tokenHash, await hashNodeToken(a.token));
+  assert.equal(a.tokenHash, await sha256Base64Url(a.token));
   assert.ok(!a.tokenHash.includes(a.token.slice(4)));
   assert.ok(a.token.startsWith(a.prefix) && a.prefix.length === 10);
 });
@@ -159,7 +159,7 @@ test('node tokens: owner issues, rotates and revokes from the admin API; nodes c
     const listed = await (await admin('/admin/api/node-tokens')).text();
     assert.ok(listed.includes('"siteId":"home"') && listed.includes(created.prefix));
     assert.ok(!listed.includes(created.token), 'the token is never listed');
-    assert.ok(!listed.includes(await hashNodeToken(created.token)), 'nor its hash');
+    assert.ok(!listed.includes(await sha256Base64Url(created.token)), 'nor its hash');
 
     const rotated = (await (await admin('/admin/api/node-tokens', 'POST', { siteId: 'home' })).json()) as { token: string; rotated: boolean };
     assert.equal(rotated.rotated, true);

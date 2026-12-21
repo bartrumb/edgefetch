@@ -35,9 +35,11 @@ export interface HubUserRecord {
   activeTokenCount?: number;
   usedTokenCount?: number;
   grantCount?: number;
+  /** With one of these, only the fields of that change are written; without, the whole record. */
   mutationKind?: UserMutationKind;
   expectedSessionEpoch?: number;
   expectedRole?: UserRole;
+  /** The GitHub ID of the owner: before the change, owners that they did not approve become members. */
   reconcilePinnedOwnerId?: string;
   callerIsImmutableFounder?: boolean;
   configuredFounderUserId?: string | null;
@@ -197,7 +199,6 @@ export interface OAuthStore extends CallerKeyStoreMethods {
   upsertUser(user: HubUserRecord): Promise<HubUserRecord> | HubUserRecord;
   getUser(userId: string): Promise<HubUserRecord | null> | HubUserRecord | null;
   listUsers(): Promise<HubUserRecord[]> | HubUserRecord[];
-  countUsers(): Promise<number> | number;
   enforcePinnedFounderOwners(pinnedOwnerId: string): Promise<number> | number;
   resolveMcpAccessToken(params: {
     tokenHash: string;

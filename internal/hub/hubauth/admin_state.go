@@ -113,24 +113,6 @@ func (m *Manager) HandleAdminMcpRegistry(w http.ResponseWriter, r *http.Request,
 	writeJSONResp(w, isHTTPS, status, out)
 }
 
-func refuseConnectorTarget(slug, name, remoteURL, remoteOrigin, trustTier string, untrusted bool, source string) (int, map[string]any) {
-	if closed := mcpfed.CheckClosedAPIMCPTarget(slug, name, remoteURL, remoteOrigin); closed.Refused {
-		return http.StatusForbidden, map[string]any{"ok": false, "error": closed.Error, "message": closed.Guidance, "target": closed.Target}
-	}
-	if mcpfed.IsCommunityDirectoryMcpBlocked(slug, name, remoteURL, remoteOrigin, trustTier, untrusted, source) {
-		return http.StatusForbidden, map[string]any{
-			"ok":      false,
-			"error":   "community_mcp_vault_blocked",
-			"message": "Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.",
-		}
-	}
-	return 0, nil
-}
-
-func isUntrustedFlag(v any) bool {
-	return v == true || v == "true" || v == "1"
-}
-
 // HandleAdminMcpTest serves POST /admin/api/mcp/test: it lists the tools of a saved connector, named by slug or id, or
 // of the one typed into the form.
 func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, sess verifiedSession, origin string, isHTTPS bool) {
@@ -151,9 +133,9 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 		saved, _ = hubrules.OptionalText(fields, "id")
 	}
 	if address, _ := hubrules.OptionalText(fields, "remoteUrl"); saved != "" && address == "" {
-		trustTier, _ := hubrules.OptionalText(fields, "trustTier")
-		source, _ := hubrules.OptionalText(fields, "source")
-		m.testSavedConnector(w, r, sess, saved, trustTier, isUntrustedFlag(fields["untrusted"]), source, isHTTPS)
+		var sent mcpfed.ServerIdentity
+		_ = json.Unmarshal(form, &sent)
+		m.testSavedConnector(w, r, sess, saved, sent, isHTTPS)
 		return
 	}
 	server, refusal := mcpfed.ReadConnectorServer(form, hostnameOf(origin))
@@ -174,7 +156,7 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 	writeJSONResp(w, isHTTPS, status, out)
 }
 
-func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, sess verifiedSession, ref, trustTier string, untrusted bool, source string, isHTTPS bool) {
+func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, sess verifiedSession, ref string, sent mcpfed.ServerIdentity, isHTTPS bool) {
 	ownerID := sess.EffectiveOwnerID()
 	var found mcpfed.StoredMCPServerRow
 	m.mu.Lock()
@@ -189,8 +171,19 @@ func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, ses
 		writeJSONResp(w, isHTTPS, http.StatusNotFound, map[string]any{"ok": false, "error": "mcp_server_not_found"})
 		return
 	}
-	if st, refused := refuseConnectorTarget(found.Slug, found.Name, found.RemoteURL, found.RemoteOrigin, trustTier, untrusted, source); refused != nil {
-		writeJSONResp(w, isHTTPS, st, refused)
+	refusal := found.Refusal()
+	if refusal == nil {
+		refusal = mcpfed.ServerIdentity{
+			Slug: found.Slug, Name: found.Name, RemoteURL: found.RemoteURL, RemoteOrigin: found.RemoteOrigin,
+			TrustTier: sent.TrustTier, Untrusted: sent.Untrusted, Source: sent.Source,
+		}.Refusal()
+	}
+	if refusal != nil {
+		body := map[string]any{"ok": false, "error": refusal.Error, "message": refusal.Message}
+		if refusal.Target != "" {
+			body["status"], body["target"], body["guidance"] = "closed_api_refusal", refusal.Target, refusal.Message
+		}
+		writeJSONResp(w, isHTTPS, http.StatusForbidden, body)
 		return
 	}
 	out, status := m.cfg.Callbacks.TestConnector(r.Context(), sess.Principal, found.ID, nil)

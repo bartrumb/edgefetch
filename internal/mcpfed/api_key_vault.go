@@ -100,15 +100,21 @@ func OpenAPIKey(masterKey, userID, provider string, row *SealedAPIKeyRow) (APIKe
 	if row.UserID != userID || row.Provider != provider {
 		return APIKeyOpening{}, &VaultRefusal{Status: 403, Error: "vault_user_mismatch", Message: "API key vault row identity mismatch."}
 	}
-	binding, refusal := bindAPIKey(masterKey, userID, provider, row.SecretVersion)
+	secretVersion := row.SecretVersion
+	if secretVersion <= 0 {
+		secretVersion = 1
+	}
+	binding, refusal := bindAPIKey(masterKey, userID, provider, secretVersion)
 	if refusal != nil {
 		return APIKeyOpening{}, refusal
 	}
 	var envelope struct {
-		V            int
-		Salt, IV, CT string
+		V    int    `json:"v"`
+		Salt string `json:"salt"`
+		IV   string `json:"iv"`
+		CT   string `json:"ct"`
 	}
-	if json.Unmarshal([]byte(row.EncryptedKey), &envelope) != nil || envelope.V != 1 {
+	if json.Unmarshal([]byte(row.EncryptedKey), &envelope) != nil || envelope.V != 1 || envelope.Salt == "" || envelope.IV == "" || envelope.CT == "" {
 		return APIKeyOpening{}, &VaultRefusal{Status: 500, Error: "vault_corrupt_ciphertext", Message: "Encrypted API key envelope is invalid."}
 	}
 	return APIKeyOpening{OK: true, APIKeyBinding: binding, SaltB64: envelope.Salt, IVB64: envelope.IV, CTB64: envelope.CT}, nil

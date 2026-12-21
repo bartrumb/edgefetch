@@ -54,10 +54,13 @@ func TestAPIKeyEnvelopeStaysTheSame(t *testing.T) {
 		t.Errorf("envelope:\n%s\nwant\n%s", got, storedAPIKeyEnvelope)
 	}
 
-	row := SealedAPIKeyRow{UserID: "gh_1001", Provider: "api-data-gov", EncryptedKey: storedAPIKeyEnvelope, SecretVersion: 1}
+	row := SealedAPIKeyRow{UserID: "gh_1001", Provider: "api-data-gov", EncryptedKey: storedAPIKeyEnvelope, SecretVersion: 0}
 	opening, refusal := OpenAPIKey(testMasterKey, "gh_1001", "api-data-gov", &row)
 	if refusal != nil {
 		t.Fatalf("open: %+v", refusal)
+	}
+	if opening.AAD != storedAPIKeyBinding {
+		t.Fatalf("SecretVersion 0 AAD = %q, want %q", opening.AAD, storedAPIKeyBinding)
 	}
 	ct, _ := base64.RawURLEncoding.DecodeString(opening.CTB64)
 	plain, err := apiKeyAEAD(t, opening.APIKeyBinding, salt).Open(nil, iv, ct, []byte(opening.AAD))
@@ -91,6 +94,7 @@ func TestAPIKeyVaultRefuses(t *testing.T) {
 		{"no master key", "", row(func(*SealedAPIKeyRow) {}), 503, "vault_master_key_unconfigured"},
 		{"not an envelope", testMasterKey, row(func(r *SealedAPIKeyRow) { r.EncryptedKey = "x" }), 500, "vault_corrupt_ciphertext"},
 		{"newer envelope", testMasterKey, row(func(r *SealedAPIKeyRow) { r.EncryptedKey = `{"v":2}` }), 500, "vault_corrupt_ciphertext"},
+		{"incomplete envelope", testMasterKey, row(func(r *SealedAPIKeyRow) { r.EncryptedKey = `{"v":1}` }), 500, "vault_corrupt_ciphertext"},
 	} {
 		if _, refusal := OpenAPIKey(tc.masterKey, "gh_1001", "api-data-gov", tc.row); refusal == nil || refusal.Status != tc.status || refusal.Error != tc.code {
 			t.Errorf("%s: %+v", tc.name, refusal)

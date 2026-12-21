@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 const testCallerToken = "ef_caller_secret_token_for_tests_12345"
@@ -200,6 +202,31 @@ func TestClosedAPIConnectorIsNotSaved(t *testing.T) {
 		mgr.HandleAdminMcpTest(w, httptest.NewRequest(http.MethodPost, "/admin/api/mcp/test", strings.NewReader(body)), verifiedSession{Principal: Principal{UserID: "owner"}}, "https://hub.example.com", true)
 		if w.Code != http.StatusForbidden {
 			t.Errorf("test of %s: %d %s", body, w.Code, w.Body)
+		}
+	}
+
+	// Saved connectors must also be refused when the request flags them untrusted (bool or string) or the stored row is untrusted.
+	mgr.mu.Lock()
+	mgr.st.McpServers["owner:good-srv"] = mcpfed.StoredMCPServerRow{
+		ID: "srv_1", UserID: "owner", Slug: "good-srv", Name: "Good",
+		RemoteURL: "https://mcp.example.com/mcp", RemoteOrigin: "https://mcp.example.com",
+	}
+	mgr.st.McpServers["owner:untrusted-srv"] = mcpfed.StoredMCPServerRow{
+		ID: "srv_2", UserID: "owner", Slug: "untrusted-srv", Name: "Stored Untrusted",
+		RemoteURL: "https://mcp.example.com/mcp", RemoteOrigin: "https://mcp.example.com",
+		Untrusted: true,
+	}
+	mgr.mu.Unlock()
+	for _, body := range []string{
+		`{"slug":"good-srv","untrusted":true}`,
+		`{"slug":"good-srv","untrusted":"true"}`,
+		`{"slug":"good-srv","untrusted":"1"}`,
+		`{"slug":"untrusted-srv"}`,
+	} {
+		w := httptest.NewRecorder()
+		mgr.HandleAdminMcpTest(w, httptest.NewRequest(http.MethodPost, "/admin/api/mcp/test", strings.NewReader(body)), verifiedSession{Principal: Principal{UserID: "owner"}}, "https://hub.example.com", true)
+		if w.Code != http.StatusForbidden {
+			t.Errorf("saved test %s: got %d %s, want 403", body, w.Code, w.Body)
 		}
 	}
 }

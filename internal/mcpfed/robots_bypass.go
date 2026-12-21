@@ -620,7 +620,7 @@ func normalizeLenientHostEntry(raw string) string {
 	h = normalizeIDNADots(h)
 	h = strings.TrimPrefix(h, "*.")
 	h = strings.Trim(h, ".")
-	if h == "" {
+	if h == "" || strings.ContainsRune(h, '*') {
 		return ""
 	}
 	canon, hErr := ValidateAdminRobotsBypassHost(h, false)

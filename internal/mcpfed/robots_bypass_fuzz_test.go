@@ -185,7 +185,7 @@ func assertCanonicalRobotsBypassInvariants(t testing.TB, rawInput, out string) {
 		t.Fatalf("normalize mismatch for %q -> %q: normIn=%v normOut=%v", rawInput, out, normIn, normOut)
 	}
 
-	// Security & scope invariants: never IP literal, never internal/reserved suffix, never PSL public/private suffix, never strict_robots.
+	// Security & scope invariants: never IP literal, never internal/reserved suffix, never PSL public/private suffix.
 	if _, addrErr := netip.ParseAddr(out); addrErr == nil {
 		t.Fatalf("CanonicalizeRobotsBypassHost(%q) = %q parsed as netip.Addr", rawInput, out)
 	}
@@ -242,11 +242,23 @@ func FuzzNormalizeRobotsBypassHosts(f *testing.F) {
 	}
 	f.Add("owned.example.com, bücher.example.com, *.sub.example.com", "https://docs.example.org/path, 127.0.0.1, github.io")
 	f.Add("https://evil.com@owned.example.com", "evil.com@owned.example.com, [::ffff:127.0.0.1]")
+	f.Add("*.*, *..*, .*, .*., *。*", "https://*/path, https://*.*/path")
 
 	f.Fuzz(func(t *testing.T, a, b string) {
 		norm := NormalizeRobotsBypassHosts([]string{a, b})
+		hasExactStarToken := false
+		for _, item := range []string{a, b} {
+			for _, part := range strings.Split(item, ",") {
+				if strings.TrimSpace(part) == "*" {
+					hasExactStarToken = true
+				}
+			}
+		}
 		seen := make(map[string]bool, len(norm))
 		for _, host := range norm {
+			if host == "*" && !hasExactStarToken {
+				t.Fatalf("NormalizeRobotsBypassHosts(%q, %q) escalated non-star input to * in %v", a, b, norm)
+			}
 			if seen[host] {
 				t.Fatalf("NormalizeRobotsBypassHosts(%q, %q) returned duplicate host %q in %v", a, b, host, norm)
 			}
@@ -259,7 +271,11 @@ func FuzzNormalizeRobotsBypassHosts(f *testing.F) {
 			t.Fatalf("NormalizeRobotsBypassHosts not idempotent: first=%v second=%v", norm, reNorm)
 		}
 		sanitized := SanitizeDispatchedRobotsBypassHosts([]string{a, b}, false)
+		hasExactStarArg := strings.TrimSpace(a) == "*" || strings.TrimSpace(b) == "*"
 		for _, host := range sanitized {
+			if host == "*" && !hasExactStarArg {
+				t.Fatalf("SanitizeDispatchedRobotsBypassHosts(%q, %q) escalated non-star input to * in %v", a, b, sanitized)
+			}
 			assertCanonicalRobotsBypassInvariants(t, host, host)
 		}
 	})

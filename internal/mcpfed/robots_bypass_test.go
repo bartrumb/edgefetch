@@ -61,6 +61,8 @@ func TestValidateAdminRobotsBypassHostsAndMerge(t *testing.T) {
 		{"docs.example.com:443", "port_not_allowed"},
 		{"[::1]:8080", "port_not_allowed"},
 		{"", "invalid_robots_bypass_host"},
+		{" *", "invalid_robots_bypass_host"},
+		{"* ", "invalid_robots_bypass_host"},
 		{" docs.example.com", "invalid_robots_bypass_host"},
 		{"docs.example.com ", "invalid_robots_bypass_host"},
 		{"bad host.example.com", "invalid_robots_bypass_host"},
@@ -179,9 +181,18 @@ func TestRobotsBypassWildcardAllAndStrictRobotsOverride(t *testing.T) {
 		t.Fatalf("ValidateAdminRobotsBypassHosts strict_robots hosts: got (%v, %+v), want ([www.rei.com weather.gov], nil)", strictGot, hErr)
 	}
 
-	// NormalizeRobotsBypassHosts & SanitizeDispatchedRobotsBypassHosts preserve "*".
+	// NormalizeRobotsBypassHosts & SanitizeDispatchedRobotsBypassHosts preserve "*" while rejecting malformed wildcard shapes
+	// that would otherwise reduce to "*" after stripping "*." / dots / URL schemes.
 	if norm := NormalizeRobotsBypassHosts([]string{"*, none, localhost, docs.owned.com"}); strings.Join(norm, ",") != "*,docs.owned.com" {
 		t.Fatalf("NormalizeRobotsBypassHosts(*): got %v, want [* docs.owned.com]", norm)
+	}
+	for _, badWild := range []string{"*.*", "*..*", ".*", ".*.", "..*..", "*。*", "https://*/path", "https://*.*/path"} {
+		if norm := NormalizeRobotsBypassHosts([]string{badWild}); len(norm) != 0 {
+			t.Errorf("NormalizeRobotsBypassHosts(%q) = %v, want empty (must not escalate to *)", badWild, norm)
+		}
+		if disp := SanitizeDispatchedRobotsBypassHosts([]string{badWild}, false); len(disp) != 0 {
+			t.Errorf("SanitizeDispatchedRobotsBypassHosts(%q) = %v, want empty (must not escalate to *)", badWild, disp)
+		}
 	}
 	if disp := SanitizeDispatchedRobotsBypassHosts([]string{"*", "127.0.0.1", "www.rei.com"}, false); strings.Join(disp, ",") != "*,www.rei.com" {
 		t.Fatalf("SanitizeDispatchedRobotsBypassHosts(*): got %v, want [* www.rei.com]", disp)

@@ -321,6 +321,24 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
     body: JSON.stringify({ url: 'https://staging.owned-acme.com/internal-guide', respectRobots: false }),
   });
   assert.equal(wildAllowed.status, 200);
+  // Direct /fetch path must also forward ["*"] to the worker node so cross-domain redirects succeed!
+  const wildFetchRedir = await call('/fetch', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      options: { respectRobots: false },
+      requests: [{ id: 'wild-redir', url: 'https://staging.owned-acme.com/redir-external', kind: 'page' }],
+    }),
+  });
+  assert.equal(wildFetchRedir.status, 200);
+  const wildFetchJson = (await wildFetchRedir.json()) as {
+    results?: Array<{ outcome?: string; trace?: Array<{ step?: string; host?: string }> }>;
+  };
+  assert.equal(wildFetchJson.results?.[0]?.outcome, 'ok');
+  assert.deepEqual(
+    (wildFetchJson.results?.[0]?.trace ?? []).filter((t) => t.step === 'robots_bypass').map((t) => t.host),
+    ['staging.owned-acme.com', 'thirdparty.example.com'],
+  );
   const clearWild = await putAdmin([]);
   assert.equal(clearWild.status, 200);
 

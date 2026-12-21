@@ -109,32 +109,37 @@ func TestSchemaAndCompilerAgree(t *testing.T) {
 		"uses does not exist":  useGo("legacy/nonexistent_formatter_xyz"),
 		"uses without a cause": useGo("engines/schema-org"),
 	}
-	for _, f := range adapters(t) {
-		var original any
-		if err := json.Unmarshal(f.Manifest, &original); err != nil {
-			t.Fatal(err)
-		}
-		if bad := schema.errors(schema.root, original, ""); len(bad) > 0 {
-			t.Errorf("the schema refuses %s: %v", f.ID, bad[0])
-		}
-		if bad := check(f); bad != "" {
-			t.Errorf("the compiler refuses %s", bad)
-		}
-		for name, change := range changes {
-			var m map[string]any
-			if err := json.Unmarshal(f.Manifest, &m); err != nil {
+	files := adapters(t)
+	for _, f := range files {
+		t.Run(f.ID, func(t *testing.T) {
+			t.Parallel()
+			subSchema := schemaChecker{t: t, root: schema.root}
+			var original any
+			if err := json.Unmarshal(f.Manifest, &original); err != nil {
 				t.Fatal(err)
 			}
-			change(m)
-			changed := f
-			changed.Manifest, _ = json.Marshal(m)
-			if len(schema.errors(schema.root, any(m), "")) == 0 {
-				t.Errorf("%s, %s: the schema accepts it", f.ID, name)
+			if bad := subSchema.errors(subSchema.root, original, ""); len(bad) > 0 {
+				t.Errorf("the schema refuses %s: %v", f.ID, bad[0])
 			}
-			if check(changed) == "" {
-				t.Errorf("%s, %s: the compiler accepts it", f.ID, name)
+			if bad := check(f); bad != "" {
+				t.Errorf("the compiler refuses %s", bad)
 			}
-		}
+			for name, change := range changes {
+				var m map[string]any
+				if err := json.Unmarshal(f.Manifest, &m); err != nil {
+					t.Fatal(err)
+				}
+				change(m)
+				changed := f
+				changed.Manifest, _ = json.Marshal(m)
+				if len(subSchema.errors(subSchema.root, any(m), "")) == 0 {
+					t.Errorf("%s, %s: the schema accepts it", f.ID, name)
+				}
+				if check(changed) == "" {
+					t.Errorf("%s, %s: the compiler accepts it", f.ID, name)
+				}
+			}
+		})
 	}
 }
 

@@ -174,27 +174,15 @@ jobs:
       - name: Check for unused Go functions
         run: bash scripts/check-unused-go.sh
 
-      # CPU-budget tests assert wall-clock ceilings calibrated for -race alone (race-on budgets / testRaceSlowdown).
-      # -race with -coverprofile forces covermode=atomic, which made them ~40x slower than plain -race (~5ms ->
-      # ~200ms, past 500ms on a busy runner), so they run in their own -race step below, uninstrumented for coverage.
-      # Budgets are unchanged and no test is dropped: each runs in exactly one of the two steps.
-      # -timeout 30m: internal/extract under -race + atomic coverage validates and decodes the growing pure-data
-      # compiled bundle (631+ pure-data routes across 491 adapters) in manifest sweeps, taking 18-22m
-      # depending on hosted runner speed.
-      - name: Run tests with ThreadSanitizer race detector (-race) & coverage
+      # -race with -coverprofile forces covermode=atomic, which multiplies runtime across every package and pushes
+      # CPU-budget tests past their ceilings. Run -race without coverage instrumentation here, run the 37 CPU-budget
+      # tests with -race below, and collect full-suite coverage (including all deterministic catalog sweeps) in the
+      # non-race coverage step. Budgets are unchanged and every test runs.
+      - name: Run tests with ThreadSanitizer race detector (-race)
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
-        run: go test -v -race -count=1 -timeout 30m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
-
-      # Long tests that start no goroutines: -race cannot find anything in them and makes them ten times slower.
-      - name: Run long single-threaded tests without -race
-        env:
-          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap)$'
-        run: |
-          set -o pipefail
-          go test -v -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./... | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
-          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 4
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting)$'
+        run: go test -v -race -count=1 -timeout 20m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" ./...
 
       - name: Run CPU-budget tests with -race (no coverage instrumentation)
         env:
@@ -203,27 +191,19 @@ jobs:
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract ./internal/extract/dsl | tee cpu-budget.log
           test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 37
 
+      # Pure-computation sweeps over the full adapter catalog and artifact scanner run here along with every other
+      # Go test so coverage covers the entire suite without -race + covermode=atomic overhead.
+      - name: Run full test suite with coverage (non-race, includes single-threaded sweeps)
+        run: go test -count=1 -timeout 15m -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
+
   go-extra:
     name: Go 32-bit Vet, Fuzz Smoke, Benchmarks & WASM
     runs-on: ubuntu-24.04
     # Split from the go job so both run in parallel. Every step here compiles internal/extract, which embeds the
-    # generated compiled.json.gz, so it regenerates first. `go test -bench=. ./...` also runs the whole (non-race) test
-    # suite, live-Chromium tests included, so it keeps the go job's Chrome binary and warm-up.
-    env:
-      EDGEFETCH_CHROME_BIN: /usr/bin/google-chrome
+    # generated compiled.json.gz, so it regenerates first. Benchmarks run with -run='^$' so they do not re-run the
+    # full test suite that the go job already executes.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Warm up Chrome once before live-browser tests
-        # A fresh runner's first Chrome start does one-time per-user setup (fontconfig cache, NSS db, profile/crash dirs).
-        # When the live-Chromium tests cold-start four browsers at once, all four sat in that setup together and hit their
-        # 30-35 s render deadlines, while every later launch in the same run took 3-10 s. Pay the cost once, timed, here.
-        run: |
-          for pass in cold warm; do
-            start=$(date +%s%N)
-            timeout 90 "$EDGEFETCH_CHROME_BIN" --headless=new --no-first-run --disable-gpu --dump-dom 'data:text/html,<p>warm</p>' > /dev/null
-            echo "chrome ${pass} start+render: $(( ($(date +%s%N) - start) / 1000000 )) ms"
-          done
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -266,7 +246,7 @@ jobs:
 
       - name: Run allocation microbenchmarks & WASI WebAssembly build check
         run: |
-          go test -bench=. -benchmem ./...
+          go test -run='^$' -bench=. -benchmem ./...
           GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o /tmp/edgefetch-wasm.wasm ./cmd/edgefetch-wasm
           rm -f /tmp/edgefetch-wasm.wasm
 

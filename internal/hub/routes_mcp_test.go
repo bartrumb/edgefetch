@@ -814,10 +814,12 @@ func TestAsyncAgentWithoutLLMReturns202Immediately(t *testing.T) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+		var hit WebSearchHit
+		hit.Title, hit.URL, hit.Snippet = "Pricing", "https://example.com/pricing", "Starter plan $10/mo."
 		return &WebSearchResponse{
 			Provider: "fts5",
 			Query:    req.Query,
-			Results:  []WebSearchHit{{Title: "Pricing", URL: "https://example.com/pricing", Snippet: "Starter plan $10/mo."}},
+			Results:  []WebSearchHit{hit},
 		}, nil
 	}
 

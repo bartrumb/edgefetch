@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -25,11 +26,41 @@ import (
 )
 
 func (s *Server) hasConnectedCandidate(host, preferredSite string, needsBrowser bool) bool {
-	return s.hasConnectedCandidateForHosts([]string{host}, preferredSite, needsBrowser)
+	now := s.clock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sess := range s.agents {
+		if preferredSite != "" && sess.siteID != preferredSite {
+			continue
+		}
+		if needsBrowser && !sess.hasCapability("browser-v1") {
+			continue
+		}
+		if preferredSite == "" && host != "" {
+			until := s.cooldowns[coolingKey(sess.siteID, host)]
+			if sess.publicIP != "" {
+				until = later(until, s.cooldowns[coolingKey(nodecall.AddressKey(sess.publicIP), host)])
+			}
+			if now.Before(until) {
+				continue
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
-	return s.pickAgentForHosts(job, []string{host}, preferredSite, needsBrowser, exclude)
+	req := nodecall.Request{Host: host, NeedsBrowser: needsBrowser, MayRender: job.MayRender || needsBrowser}
+	var tried [][]string
+	if len(exclude) > 0 {
+		tried = [][]string{slices.Collect(maps.Keys(exclude))}
+	}
+	plan := s.assignRound([]nodecall.Request{req}, []int{0}, tried, preferredSite, time.Time{}, nil, time.Time{})
+	if len(plan.claimed) == 0 {
+		return nil, nil
+	}
+	return plan.claimed[0].sess, plan.claimed[0].slot
 }
 
 func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, error) {
@@ -38,7 +69,26 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot
 }
 
 func (s *Server) allCoolingUntil(host string, needsBrowser bool) time.Time {
-	return s.allCoolingUntilHosts([]string{host}, needsBrowser)
+	now := s.clock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var first time.Time
+	for _, sess := range s.agents {
+		if needsBrowser && !sess.hasCapability("browser-v1") {
+			continue
+		}
+		until := s.cooldowns[coolingKey(sess.siteID, host)]
+		if sess.publicIP != "" {
+			until = later(until, s.cooldowns[coolingKey(nodecall.AddressKey(sess.publicIP), host)])
+		}
+		if !now.Before(until) {
+			return time.Time{}
+		}
+		if first.IsZero() || until.Before(first) {
+			first = until
+		}
+	}
+	return first
 }
 
 // twoNodes is a hub with the nodes "one" and "two". Both read with a real crawler from a web that the test describes.
@@ -169,6 +219,9 @@ func TestARateLimitIsWaitedOut(t *testing.T) {
 		}
 		return bikeShop(w)
 	})
+	h.Server.mu.Lock()
+	h.affinities["news.example.com"] = affinityEntry{siteID: "one", expiresAt: h.clock().Add(time.Minute)}
+	h.Server.mu.Unlock()
 	reply, via, _, err := h.get(t, "", 120, "shop.example.com/a", "news.example.com/b")
 	if err != nil || via != "agent:two+one" || reply.Results[0].Outcome != classify.OutcomeOK || reply.Results[1].Outcome != classify.OutcomeOK {
 		t.Fatalf("via=%q err=%v reply=%+v", via, err, reply)
@@ -240,7 +293,7 @@ func TestNodesWithOneAddressShareARateLimit(t *testing.T) {
 }
 
 func TestRateLimitAndTransportErrorsUnpinHost(t *testing.T) {
-	// Finding #5 & #9: 429 unpins without h.get re-seeding affinities, and transport/timeout failure also unpins.
+	// A 429 verdict or a transport/timeout failure must clear the host's pin on that node.
 	h := startTwoNodes(t, func(node string, _ *http.Request, w http.ResponseWriter) error {
 		if node == "one" {
 			w.Header().Set("Retry-After", "300")
@@ -303,7 +356,7 @@ func TestRateLimitAndTransportErrorsUnpinHost(t *testing.T) {
 }
 
 func TestEmptyOutcome429ChallengeAndMixedBatchDoNotFailOver(t *testing.T) {
-	// Finding #3b & #9: empty-outcome 429 WAF challenge page must be classified as challenge and not retried.
+	// An empty-outcome 429 WAF challenge page must be classified as a challenge and never retried on another node.
 	rep := crawl.FetchReply{Results: []crawl.Result{{
 		ID: "r0", URL: "https://shop.example.com/a", Status: http.StatusTooManyRequests, Outcome: "",
 		ContentType: "text/html", Body: browserCheckPage,
@@ -396,7 +449,7 @@ func TestEmptyOutcome429ChallengeAndMixedBatchDoNotFailOver(t *testing.T) {
 }
 
 func TestCapabilitiesReadRaceFreeUnderAgentHello(t *testing.T) {
-	// Finding #4: concurrent agent_hello updates vs allCoolingUntil & hasConnectedCandidate under -race.
+	// Concurrent agent_hello capability updates must remain race-free with dispatch reads.
 	s := NewServer(Config{CallerToken: setOwnerTok, AgentToken: setAgentTok, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	defer s.Close()
 	ts := httptest.NewServer(s)
@@ -429,7 +482,7 @@ func TestCapabilitiesReadRaceFreeUnderAgentHello(t *testing.T) {
 }
 
 func TestUnclampedRetryAfterMsHonorsOverBudget(t *testing.T) {
-	// Finding #6: node returning RetryAfterMs=295000 on a 180s call must stop OverBudget (no retry on node two)
+	// A node returning RetryAfterMs=295000 on a 180s call must stop OverBudget (no retry on node two)
 	// while still capping outgoing Result.RetryAfterMs at 120000.
 	s := NewServer(Config{CallerToken: setOwnerTok, AgentToken: setAgentTok, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	defer s.Close()
@@ -513,7 +566,6 @@ func TestUnclampedRetryAfterMsHonorsOverBudget(t *testing.T) {
 }
 
 func TestRateLimited429HeadersAndContainerTargetAndHelpers(t *testing.T) {
-	// Finding #7, #10, #11, #12, #13, #14.
 	h := startTwoNodes(t, func(node string, r *http.Request, w http.ResponseWriter) error {
 		if r.URL.Host == "shop.example.com" {
 			if node == "one" && r.URL.Path == "/short" {
@@ -535,7 +587,7 @@ func TestRateLimited429HeadersAndContainerTargetAndHelpers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Finding #11: shorter 429 on explicit site="one" must NOT shorten existing 300s+5m cooldown.
+	// A shorter 429 on explicit site="one" must not shorten an existing longer cooldown.
 	h.Server.mu.Lock()
 	beforeUntil := h.cooldowns[coolingKey("one", "shop.example.com")]
 	h.Server.mu.Unlock()
@@ -549,7 +601,7 @@ func TestRateLimited429HeadersAndContainerTargetAndHelpers(t *testing.T) {
 		t.Errorf("shorter 429 shortened cooldown from %v to %v", beforeUntil, afterUntil)
 	}
 
-	// Finding #7: HTTP /fetch and /v1/scrape return 429 + all_agents_rate_limited + Retry-After header.
+	// HTTP /fetch and /v1/scrape return 429 + all_agents_rate_limited + Retry-After header (no extra JSON retryAfter field on /v1/scrape).
 	fetchReq := httptest.NewRequest(http.MethodPost, "/fetch?target=agent", strings.NewReader(`{"maxSeconds":30,"requests":[{"id":"0","url":"https://shop.example.com/c","kind":"page"}]}`))
 	fetchReq.Header.Set("Authorization", "Bearer "+setOwnerTok)
 	fetchRec := httptest.NewRecorder()
@@ -570,11 +622,14 @@ func TestRateLimited429HeadersAndContainerTargetAndHelpers(t *testing.T) {
 	if scrapeRec.Code != http.StatusTooManyRequests || scrapeBody["error"] != "all_agents_rate_limited" {
 		t.Fatalf("/v1/scrape 429: status=%d body=%v", scrapeRec.Code, scrapeBody)
 	}
+	if _, hasExtra := scrapeBody["retryAfter"]; hasExtra {
+		t.Errorf("/v1/scrape must not add extra retryAfter JSON field: %v", scrapeBody)
+	}
 	if ra, err := strconv.Atoi(scrapeRec.Header().Get("Retry-After")); err != nil || ra <= 0 {
 		t.Errorf("/v1/scrape missing Retry-After header: %q (body=%v)", scrapeRec.Header().Get("Retry-After"), scrapeBody)
 	}
 
-	// Finding #12: target="container" with FallbackCrawler==nil must return 503, not 429.
+	// target="container" with FallbackCrawler==nil must return 503, not 429.
 	_, _, containerStatus, _ := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
 		MaxSeconds: 30,
 		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/c", Kind: classify.KindPage}},
@@ -583,22 +638,22 @@ func TestRateLimited429HeadersAndContainerTargetAndHelpers(t *testing.T) {
 		t.Errorf("target=container with no local crawler: status=%d, want 503", containerStatus)
 	}
 
-	// Finding #10: via() preserves agent: after peer: or local-hub.
+	// via() preserves agent: after peer: or local-hub.
 	dVia := &nodeDispatch{by: []string{"peer:hub2.example:8443", "agent:one", "agent:two"}}
 	if got := dVia.via(); got != "peer:hub2.example:8443+agent:one+two" {
 		t.Errorf("via() = %q, want peer:hub2.example:8443+agent:one+two", got)
 	}
 
-	// Finding #13: part() tightens MaxSeconds even when call.MaxSeconds == 0.
+	// partFor() tightens MaxSeconds even when call.MaxSeconds == 0.
 	dZero := newNodeDispatch(context.Background(), h.Server, crawl.FetchCall{
 		Requests: []crawl.Request{{ID: "0", URL: "https://news.example.com/a", Kind: classify.KindPage}},
 	}, "", nil, false)
 	dZero.deadline = time.Now().Add(18 * time.Second)
-	if got := dZero.part().MaxSeconds; got <= 0 || got > 20 {
-		t.Errorf("part().MaxSeconds for default-budget call = %d, want in (0, 20]", got)
+	if got := dZero.partFor(dZero.pending).MaxSeconds; got <= 0 || got > 20 {
+		t.Errorf("partFor().MaxSeconds for default-budget call = %d, want in (0, 20]", got)
 	}
 
-	// Finding #14: multi-host batch skips node one when node one is cooling on the second host.
+	// Multi-host batch splits across nodes: news goes to pinned node one while shop avoids cooled node one and goes to node two.
 	h.Server.mu.Lock()
 	delete(h.cooldowns, coolingKey("two", "shop.example.com"))
 	delete(h.cooldowns, coolingKey(nodecall.AddressKey("198.51.100.2"), "shop.example.com"))
@@ -613,13 +668,16 @@ func TestRateLimited429HeadersAndContainerTargetAndHelpers(t *testing.T) {
 			{ID: "1", URL: "https://shop.example.com/b", Kind: classify.KindPage},
 		},
 	}, "agent", "", nil)
-	if err != nil || viaMulti != "agent:two" {
-		t.Errorf("multi-host batch dispatched to cooled node one: via=%q err=%v", viaMulti, err)
+	if err != nil || viaMulti != "agent:one+two" {
+		t.Errorf("multi-host batch split: via=%q err=%v, want agent:one+two", viaMulti, err)
+	}
+	if nodes := h.nodesThatAsked("shop.example.com/b"); !slices.Equal(nodes, []string{"two"}) {
+		t.Errorf("cooled node one was asked for shop.example.com/b: %v", nodes)
 	}
 }
 
 func TestSharedHostWaitAcrossCalls(t *testing.T) {
-	// Finding #8: Call 1 (10s budget) hits 429 Retry-After: 40 on node one and stops OverBudget;
+	// Call 1 (10s budget) hits 429 Retry-After: 40 on node one and stops OverBudget;
 	// Call 2 (60s budget) arriving immediately must wait out the ~40s host wait before asking node two.
 	h := startTwoNodes(t, func(node string, _ *http.Request, w http.ResponseWriter) error {
 		if node == "one" {
@@ -642,5 +700,305 @@ func TestSharedHostWaitAcrossCalls(t *testing.T) {
 	}
 	if h.waited < 35*time.Second || h.waited > 41*time.Second {
 		t.Errorf("call 2 did not wait out shared host rate limit: waited=%v", h.waited)
+	}
+}
+
+func TestMultiHostBatchSplitsAndPreservesPerHostPins(t *testing.T) {
+	// Node one cooling on shop.example.com and node two cooling on news.example.com:
+	// a single call requesting both hosts splits via nodecall.Assign and succeeds.
+	h := startTwoNodes(t, func(_ string, _ *http.Request, w http.ResponseWriter) error {
+		return bikeShop(w)
+	})
+	now := h.clock()
+	h.Server.mu.Lock()
+	h.cooldowns[coolingKey("one", "shop.example.com")] = now.Add(5 * time.Minute)
+	h.cooldowns[coolingKey("two", "news.example.com")] = now.Add(5 * time.Minute)
+	h.Server.mu.Unlock()
+
+	reply, via, status, err := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 30,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests: []crawl.Request{
+			{ID: "0", URL: "https://news.example.com/a", Kind: classify.KindPage},
+			{ID: "1", URL: "https://shop.example.com/b", Kind: classify.KindPage},
+		},
+	}, "agent", "", nil)
+	if err != nil || status != http.StatusOK || via != "agent:one+two" {
+		t.Fatalf("split multi-host batch: status=%d via=%q err=%v", status, via, err)
+	}
+	if reply.Results[0].Outcome != classify.OutcomeOK || reply.Results[1].Outcome != classify.OutcomeOK {
+		t.Fatalf("unexpected split results: %+v", reply.Results)
+	}
+	if got := h.nodesThatAsked("news.example.com/a"); !slices.Equal(got, []string{"one"}) {
+		t.Errorf("news asked by %v, want [one]", got)
+	}
+	if got := h.nodesThatAsked("shop.example.com/b"); !slices.Equal(got, []string{"two"}) {
+		t.Errorf("shop asked by %v, want [two]", got)
+	}
+
+	// Per-host pins stay intact when hostA's pinned node (one) is busy and hostB's pinned node (two) is idle:
+	// two handles both requests, yet hostA stays pinned to one and hostB stays pinned to two.
+	h.Server.mu.Lock()
+	clear(h.cooldowns)
+	h.affinities["alpha.example.com"] = affinityEntry{siteID: "one", expiresAt: now.Add(10 * time.Minute)}
+	h.affinities["beta.example.com"] = affinityEntry{siteID: "two", expiresAt: now.Add(10 * time.Minute)}
+	busyJob := &agent.JobShape{Keys: []string{"site:alpha.example.com"}}
+	h.agents["one"].mu.Lock()
+	h.agents["one"].running = append(h.agents["one"].running, busyJob)
+	h.agents["one"].mu.Unlock()
+	h.Server.mu.Unlock()
+	defer h.agents["one"].release(busyJob)
+
+	_, viaBusy, statusBusy, errBusy := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 30,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests: []crawl.Request{
+			{ID: "0", URL: "https://alpha.example.com/1", Kind: classify.KindPage},
+			{ID: "1", URL: "https://beta.example.com/2", Kind: classify.KindPage},
+		},
+	}, "agent", "", nil)
+	if errBusy != nil || statusBusy != http.StatusOK || viaBusy != "agent:two" {
+		t.Fatalf("busy spillover: status=%d via=%q err=%v", statusBusy, viaBusy, errBusy)
+	}
+	h.Server.mu.Lock()
+	pinA := h.affinities["alpha.example.com"].siteID
+	pinB := h.affinities["beta.example.com"].siteID
+	h.Server.mu.Unlock()
+	if pinA != "one" || pinB != "two" {
+		t.Fatalf("pins after spillover = (alpha:%q, beta:%q), want (one, two)", pinA, pinB)
+	}
+}
+
+func TestHostWaitWakeupRecheckFastFailCancelAndCeiling(t *testing.T) {
+	// 1. Wakeup re-check: hostWaits extended during sleep causes a second wait before dispatch.
+	h := startTwoNodes(t, func(_ string, _ *http.Request, w http.ResponseWriter) error {
+		return bikeShop(w)
+	})
+	base := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	var fakeNow time.Time = base
+	var clockMu sync.Mutex
+	h.Server.now = func() time.Time {
+		clockMu.Lock()
+		defer clockMu.Unlock()
+		return fakeNow
+	}
+	extended := false
+	h.Server.sleep = func(_ context.Context, d time.Duration) error {
+		clockMu.Lock()
+		fakeNow = fakeNow.Add(d)
+		cur := fakeNow
+		clockMu.Unlock()
+		h.mu.Lock()
+		h.waited += d
+		h.mu.Unlock()
+		if !extended {
+			extended = true
+			h.Server.mu.Lock()
+			h.hostWaits["shop.example.com"] = cur.Add(15 * time.Second)
+			h.Server.mu.Unlock()
+		}
+		return nil
+	}
+	h.Server.mu.Lock()
+	h.hostWaits["shop.example.com"] = base.Add(10 * time.Second)
+	h.Server.mu.Unlock()
+
+	reply, _, status, err := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 60,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/recheck", Kind: classify.KindPage}},
+	}, "agent", "", nil)
+	if err != nil || status != http.StatusOK || reply.Results[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("wakeup re-check failed: status=%d err=%v reply=%+v", status, err, reply)
+	}
+	if h.waited != 25*time.Second {
+		t.Fatalf("expected 10s + 15s = 25s wait across extension, got %v", h.waited)
+	}
+
+	// 2. Over-budget hostWait fast-fails immediately (no 10s busy wait) with exact ceiling seconds (10s -> 10).
+	clockMu.Lock()
+	now := fakeNow
+	clockMu.Unlock()
+	h.Server.mu.Lock()
+	h.hostWaits["exact.example.com"] = now.Add(10 * time.Second)
+	h.Server.mu.Unlock()
+	startReal := time.Now()
+	_, _, statusExact, errExact := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 5,
+		Requests:   []crawl.Request{{ID: "0", URL: "https://exact.example.com/a", Kind: classify.KindPage}},
+	}, "agent", "", nil)
+	if elapsed := time.Since(startReal); elapsed > time.Second {
+		t.Fatalf("over-budget hostWait took %v (should fast-fail)", elapsed)
+	}
+	if statusExact != http.StatusTooManyRequests || retryAfterSeconds(errExact) != 10 {
+		t.Fatalf("exact 10s wait: status=%d retryAfter=%d err=%v (want 429, 10)", statusExact, retryAfterSeconds(errExact), errExact)
+	}
+	if wholeSeconds(10*time.Second+time.Millisecond) != 11 {
+		t.Fatalf("wholeSeconds(10.001s) = %d, want 11", wholeSeconds(10*time.Second+time.Millisecond))
+	}
+
+	// 3. Context cancellation during hostWait returns 503, not 429.
+	h.Server.sleep = sleepFor
+	h.Server.mu.Lock()
+	h.hostWaits["cancel.example.com"] = now.Add(10 * time.Second)
+	h.Server.mu.Unlock()
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(25 * time.Millisecond)
+		cancel()
+	}()
+	_, _, statusCancel, _ := h.DispatchOrFallback(cancelCtx, crawl.FetchCall{
+		MaxSeconds: 60,
+		Requests:   []crawl.Request{{ID: "0", URL: "https://cancel.example.com/a", Kind: classify.KindPage}},
+	}, "agent", "", nil)
+	if statusCancel != http.StatusServiceUnavailable {
+		t.Fatalf("canceled during hostWait: status=%d, want 503", statusCancel)
+	}
+
+	// 4. Busy timeout when all nodes are occupied returns 503, not 429, and respects call deadline.
+	busy1 := &agent.JobShape{Keys: []string{"site:free.example.com"}}
+	busy2 := &agent.JobShape{Keys: []string{"site:free.example.com"}}
+	h.agents["one"].mu.Lock()
+	h.agents["one"].running = append(h.agents["one"].running, busy1)
+	h.agents["one"].mu.Unlock()
+	h.agents["two"].mu.Lock()
+	h.agents["two"].running = append(h.agents["two"].running, busy2)
+	h.agents["two"].mu.Unlock()
+	defer func() {
+		h.agents["one"].release(busy1)
+		h.agents["two"].release(busy2)
+	}()
+	h.Server.now = nil // use real clock so deadline expires in 1s
+	busyStart := time.Now()
+	_, _, statusBusy, _ := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 1,
+		Requests:   []crawl.Request{{ID: "0", URL: "https://free.example.com/a", Kind: classify.KindPage}},
+	}, "agent", "", nil)
+	if statusBusy != http.StatusServiceUnavailable {
+		t.Fatalf("busy timeout: status=%d, want 503", statusBusy)
+	}
+	if elapsed := time.Since(busyStart); elapsed > 3*time.Second {
+		t.Fatalf("busy timeout exceeded 1s call deadline: took %v", elapsed)
+	}
+}
+
+func TestFallbackCrawlerHonorsHostWaits(t *testing.T) {
+	silent := slog.New(slog.NewTextHandler(io.Discard, nil))
+	var hits int
+	local := crawl.NewCrawler(hubRTFunc(func(r *http.Request) (*http.Response, error) {
+		w := httptest.NewRecorder()
+		if strings.HasSuffix(r.URL.Path, ".txt") {
+			http.NotFound(w, r)
+			return w.Result(), nil
+		}
+		hits++
+		_ = bikeShop(w)
+		return w.Result(), nil
+	}), crawl.PublicHTTPS, crawl.DefaultUserAgent, silent)
+	local.Sleep = func(context.Context, time.Duration) error { return nil }
+
+	s := NewServer(Config{FallbackCrawler: local, Logger: silent})
+	defer s.Close()
+	base := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	fakeNow := base
+	var waited time.Duration
+	s.now = func() time.Time { return fakeNow }
+	s.sleep = func(_ context.Context, d time.Duration) error {
+		fakeNow = fakeNow.Add(d)
+		waited += d
+		return nil
+	}
+
+	// Over-budget hostWait blocks FallbackCrawler with 429 and zero origin hits.
+	s.mu.Lock()
+	s.hostWaits["shop.example.com"] = base.Add(120 * time.Second)
+	s.mu.Unlock()
+	_, _, status, err := s.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 30,
+		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/a", Kind: classify.KindPage}},
+	}, "auto", "", nil)
+	if status != http.StatusTooManyRequests || retryAfterSeconds(err) != 120 || hits != 0 {
+		t.Fatalf("over-budget fallback: status=%d retryAfter=%d hits=%d err=%v", status, retryAfterSeconds(err), hits, err)
+	}
+
+	// In-budget hostWait sleeps first, then succeeds via local-hub.
+	s.mu.Lock()
+	s.hostWaits["shop.example.com"] = base.Add(5 * time.Second)
+	s.mu.Unlock()
+	reply, via, status, err := s.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 30,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/b", Kind: classify.KindPage}},
+	}, "auto", "", nil)
+	if err != nil || status != http.StatusOK || via != "local-hub" || reply.Results[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("in-budget fallback: status=%d via=%q err=%v reply=%+v", status, via, err, reply)
+	}
+	if waited != 5*time.Second || hits != 1 {
+		t.Fatalf("expected 5s wait and 1 hit, got waited=%v hits=%d", waited, hits)
+	}
+}
+
+func TestFeed429CooldownUnpinsAndPeerHTTP429CoolsPeer(t *testing.T) {
+	// 1. KindFeed 429 cools node, sets hostWait, and unpins host.
+	h := startTwoNodes(t, func(node string, _ *http.Request, w http.ResponseWriter) error {
+		if node == "one" {
+			w.Header().Set("Retry-After", "90")
+			http.Error(w, "Slow down", http.StatusTooManyRequests)
+			return nil
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, err := io.WriteString(w, `{"products":[]}`)
+		return err
+	})
+	h.Server.mu.Lock()
+	h.affinities["shop.example.com"] = affinityEntry{siteID: "one", expiresAt: h.clock().Add(time.Minute)}
+	h.Server.mu.Unlock()
+	reply, via, status, err := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 30,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/products.json?page=2", Kind: classify.KindFeed}},
+	}, "agent", "", nil)
+	if err != nil || status != http.StatusOK || via != "agent:one" || reply.Results[0].Status != http.StatusTooManyRequests {
+		t.Fatalf("feed 429: status=%d via=%q err=%v reply=%+v", status, via, err, reply)
+	}
+	h.Server.mu.Lock()
+	pin, pinned := h.affinities["shop.example.com"]
+	coolUntil := h.cooldowns[coolingKey("one", "shop.example.com")]
+	waitUntil := h.hostWaits["shop.example.com"]
+	h.Server.mu.Unlock()
+	if pinned && pin.siteID == "one" {
+		t.Fatalf("feed 429 left node one pinned: %+v", pin)
+	}
+	if time.Until(coolUntil) < 5*time.Minute || time.Until(waitUntil) < 80*time.Second {
+		t.Fatalf("feed 429 missing cooldown/hostWait: cool=%v wait=%v", time.Until(coolUntil), time.Until(waitUntil))
+	}
+
+	// 2. Peer hub returning HTTP 429 cools that peer so subsequent calls skip it.
+	var peerHits int
+	peer429 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		peerHits++
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer peer429.Close()
+
+	s := NewServer(Config{PeerURLs: []string{peer429.URL}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	defer s.Close()
+	_, _, _, _ = s.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 5,
+		Requests:   []crawl.Request{{ID: "0", URL: "https://peer429.example.com/a", Kind: classify.KindPage}},
+	}, "auto", "", nil)
+	if peerHits != 1 {
+		t.Fatalf("expected 1 hit to 429 peer, got %d", peerHits)
+	}
+	if time.Until(s.peerCoolingUntil("peer:"+peer429.URL, "peer429.example.com")) < 5*time.Minute {
+		t.Fatalf("peer HTTP 429 did not cool peer: %v", s.cooldowns)
+	}
+	_, _, _, _ = s.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 5,
+		Requests:   []crawl.Request{{ID: "0", URL: "https://peer429.example.com/b", Kind: classify.KindPage}},
+	}, "auto", "", nil)
+	if peerHits != 1 {
+		t.Fatalf("cooled 429 peer was hit again: hits=%d", peerHits)
 	}
 }

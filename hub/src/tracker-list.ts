@@ -74,7 +74,7 @@ export function isTrackerListDisabled(
 /** The messages that bring the list to a node. */
 export function buildTrackerListWsFrames({ meta, hostsGzipB64 }: StoredTrackerList): string[] {
   const { version, sha256, hostCount, fetchedAt } = meta;
-  return callCoreWasm<{ frames: string[] }>('tracker_list_frames', { version, sha256, hostCount, fetchedAt, hostsGzipB64 }).frames;
+  return callCoreWasm<{ frames: string[] | null }>('tracker_list_frames', { version, sha256, hostCount, fetchedAt, hostsGzipB64 }).frames ?? [];
 }
 
 export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): Promise<StoredTrackerList | null> {
@@ -104,9 +104,18 @@ export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): 
     if (actualSha !== meta.sha256.toLowerCase()) {
       return null;
     }
+    const checked = callCoreWasmRaw<{ ok: true; hostCount: number } | { ok: false; reason: string }>(
+      'validate_stored_tracker_list',
+      {},
+      rawUtf8,
+    );
+    if (!checked.ok) {
+      return null;
+    }
     const loaded: StoredTrackerList = {
       meta: {
         ...meta,
+        hostCount: checked.hostCount,
         sha256: actualSha,
         sourceUrl: EASYPRIVACY_SOURCE_URL,
         licenseUrl: EASYPRIVACY_LICENCE_URL,

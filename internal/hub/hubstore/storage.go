@@ -583,7 +583,7 @@ func (s *Store) AppendEvents(events ...hubevent.Event) {
 	save := false
 	for _, ev := range events {
 		ev = ev.Bounded()
-		save = save || ev.Category != "crawl"
+		save = save || ev.Category != "crawl" || ev.Level != hubevent.Info
 		s.state.Events = append(s.state.Events, map[string]any{
 			"ts": now, "level": ev.Level, "category": ev.Category, "event": ev.Name, "summary": ev.Summary, "details": ev.Details,
 		})
@@ -612,18 +612,36 @@ func newestEvents(events []map[string]any) []map[string]any {
 	return kept[first:]
 }
 
-// ListEvents returns up to limit most recent events (newest first).
-func (s *Store) ListEvents(limit int) []map[string]any {
-	if limit <= 0 {
-		limit = 100
+// ListPortalEvents returns up to maxWarn warn/error events and maxInfo info events (newest first), matching the
+// Cloudflare hub's admin portal query so high-volume fetches cannot hide older warnings.
+func (s *Store) ListPortalEvents(maxWarn, maxInfo int) []map[string]any {
+	if maxWarn <= 0 {
+		maxWarn = 75
+	}
+	if maxInfo <= 0 {
+		maxInfo = 75
 	}
 	s.mu.RLock()
-	n := len(s.state.Events)
-	out := make([]map[string]any, min(limit, n))
-	for i := range out {
-		out[i] = cloneMap(s.state.Events[n-1-i])
+	defer s.mu.RUnlock()
+	out := make([]map[string]any, 0, min(maxWarn+maxInfo, len(s.state.Events)))
+	warnings, info := 0, 0
+	for _, ev := range slices.Backward(s.state.Events) {
+		if ev["level"] == hubevent.Info {
+			if info >= maxInfo {
+				continue
+			}
+			info++
+		} else {
+			if warnings >= maxWarn {
+				continue
+			}
+			warnings++
+		}
+		out = append(out, cloneMap(ev))
+		if warnings >= maxWarn && info >= maxInfo {
+			break
+		}
 	}
-	s.mu.RUnlock()
 	return out
 }
 

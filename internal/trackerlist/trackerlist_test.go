@@ -1,6 +1,7 @@
 package trackerlist
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -81,5 +82,47 @@ func TestParseRefusesWhatIsNotAGoodList(t *testing.T) {
 	}
 	if _, err := Parse(list(header, 5000), 6250); err != nil {
 		t.Errorf("a change of exactly 20%% was refused: %v", err)
+	}
+}
+
+func TestReadStoredFramesAndAnswerNext(t *testing.T) {
+	var valid strings.Builder
+	for i := range MinHosts {
+		fmt.Fprintf(&valid, "t%05d.tracker.example\n", i)
+	}
+	hosts, err := ReadStored(valid.String())
+	if err != nil || len(hosts) != MinHosts {
+		t.Fatalf("ReadStored valid: len=%d err=%v", len(hosts), err)
+	}
+	if _, err := ReadStored("a.example\nb.example\n"); err == nil {
+		t.Fatal("ReadStored accepted < MinHosts")
+	}
+	var tooMany strings.Builder
+	for i := range MaxHosts + 1 {
+		fmt.Fprintf(&tooMany, "t%06d.tracker.example\n", i)
+	}
+	if _, err := ReadStored(tooMany.String()); err == nil {
+		t.Fatal("ReadStored accepted > MaxHosts")
+	}
+
+	emptyFrames := Packed{}.Frames()
+	if emptyFrames == nil {
+		t.Fatal("Packed.Frames() returned nil instead of non-nil empty slice")
+	}
+	if raw, _ := json.Marshal(emptyFrames); string(raw) != "[]" {
+		t.Fatalf("empty Frames() marshaled as %s, want []", raw)
+	}
+
+	if _, err := (Answer{Asked: "", Status: 302, Location: "/x"}).Next(); err == nil {
+		t.Error("Answer.Next accepted empty source URL")
+	}
+	if _, err := (Answer{Asked: SourceURL, Status: 302, Location: "https://user:pw@easylist.to/easylist/easyprivacy.txt"}).Next(); err == nil {
+		t.Error("Answer.Next accepted redirect with userinfo")
+	}
+	if _, err := (Answer{Asked: SourceURL, Status: 200, ContentType: "text/plain-anything"}).Next(); err == nil {
+		t.Error("Answer.Next accepted non-text/plain media type")
+	}
+	if next, err := (Answer{Asked: SourceURL, Status: 200, ContentType: "text/plain; charset=utf-8"}).Next(); err != nil || next != "" {
+		t.Errorf("Answer.Next rejected valid text/plain; charset=utf-8: next=%q err=%v", next, err)
 	}
 }

@@ -61,19 +61,19 @@ func (h ResearchHost) drive(ctx context.Context, run stepper, act ResearchAction
 			return nil, act.Refusal
 		}
 	}
-	h.publish(ctx, act, rec)
+	h.publish(ctx, act, rec, true)
 	for !act.Done {
 		ev := h.perform(ctx, act)
 		// A run that was cancelled meanwhile must not be stored as running again.
 		ev.Cancelled = ctx.Err() != nil || (h.IsCancelled != nil && h.IsCancelled())
 		act = run.Step(ev)
-		h.publish(ctx, act, rec)
+		h.publish(ctx, act, rec, false)
 	}
 	return rec, nil
 }
 
 // publish tells who follows the run, closes what it is done with, and stores it.
-func (h ResearchHost) publish(ctx context.Context, act ResearchAction, rec *AgentRunRecord) {
+func (h ResearchHost) publish(ctx context.Context, act ResearchAction, rec *AgentRunRecord, initial bool) {
 	if h.OnEvent != nil {
 		for _, n := range act.Notices {
 			h.OnEvent(n.Event, n.Data)
@@ -84,7 +84,7 @@ func (h ResearchHost) publish(ctx context.Context, act ResearchAction, rec *Agen
 	for _, c := range act.Close {
 		h.Call(closeCtx, c)
 	}
-	if len(act.Calls) == 0 && h.OnPersist != nil && !rec.ZeroDataRetention {
+	if (initial || len(act.Calls) == 0) && h.OnPersist != nil && !rec.ZeroDataRetention {
 		h.OnPersist(rec)
 	}
 }

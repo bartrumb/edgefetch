@@ -66,6 +66,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 
 ### Fixed
+- **A hub with an unusable signing key no longer says that it signs its key directory.** `/.well-known/edgefetch-bot.json` on
+  the Cloudflare hub claimed so for any value of `BOT_SIGNING_PRIVATE_KEY`.
 - **The self-hosted hub's activity log shows what happened.** Fetches and nodes that connect or leave now appear in it, and a
   busy hour of fetches no longer pushes out older warnings.
 - **A trace lists only what the node did.** The hub used to add a robots.txt step of its own when a node sent none.

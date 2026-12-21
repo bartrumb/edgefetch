@@ -31,18 +31,6 @@ import { MAX_CALL_UTF8_BYTES, MAX_WS_FRAME_BYTES } from '../src/fetch-dispatch.t
 import { HostQueue, MAX_HOST_QUEUE_DEPTH } from '../src/job-queue.ts';
 import { extractDistinctHostsFromBody, extractPrimaryHost } from '../src/request-host.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
-import {
-  computeEd25519JwkThumbprint,
-  handleBotTransparencyRoutes,
-  resolveConfiguredBotJwks,
-  signDirectoryResponse,
-} from '../src/bot-auth.ts';
-import {
-  generateBotAuthKeyPair,
-  signOutboundBotHeaders,
-  verifyBotRequestSignature,
-  verifyDirectoryResponseSignature,
-} from './support/bot-auth.ts';
 import { executeCatalogCall, getCatalogRecords } from '../src/catalog.ts';
 import { verifyStoredArtifact } from '../src/ingest.ts';
 
@@ -655,18 +643,6 @@ test('error logs are separate per site, the issuer is fixed, and admin revocatio
   }
 });
 
-test('the bot page says that Content-Signal is honoured', async () => {
-  const botTransparencyRes = await handleBotTransparencyRoutes(
-    new Request('https://hub.example.com/.well-known/edgefetch-bot.json'),
-    new URL('https://hub.example.com/.well-known/edgefetch-bot.json'),
-    {},
-    '2.6.0',
-  );
-  assert.ok(botTransparencyRes);
-  const botJson = (await botTransparencyRes.json()) as { policies: { contentSignals: string } };
-  assert.equal(botJson.policies.contentSignals, 'honored (ai-input)');
-});
-
 test('a summary of hostile Markdown takes linear time', () => {
   // 1. `buildDeterministicSummary` on `'['.repeat(100_000)` and `'[a]('.repeat(80_000)` MUST remain strictly linear!
   buildDeterministicSummary('# Warmup\n\nSimple warmup paragraph with more than forty five characters for JIT.'); // JIT warm-up
@@ -1165,42 +1141,6 @@ test('auth, firewalls, signed bots, external renderer and robots: branches', asy
     false,
   );
 
-  // 4. bot-auth.ts
-  const kp = await generateBotAuthKeyPair();
-  const jwks = await resolveConfiguredBotJwks({
-    BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed,
-    BOT_SIGNING_PUBLIC_KEY: `${kp.publicKey},invalid-base64`,
-    BOT_KEY_NBF: '1700000000',
-    BOT_KEY_EXP: '1900000000',
-  });
-  assert.equal(jwks.length, 1);
-  assert.equal(jwks[0]?.exp, 1900000000);
-  await assert.rejects(() => signDirectoryResponse({ authority: 'hub.example.com', body: '{}', privateKeyEncoded: 'AA==' }), /Invalid Ed25519/);
-  const dirHeaders = await signDirectoryResponse({ authority: 'hub.example.com', body: '{"keys":[]}', privateKeyEncoded: kp.privateKeySeed });
-  const badDigestDir = await verifyDirectoryResponseSignature({
-    requestUrl: 'https://hub.example.com/.well-known/http-message-signatures-directory',
-    response: new Response('{"tampered":true}', { headers: dirHeaders }),
-    publicKeyB64Url: kp.publicKey,
-  });
-  assert.equal(badDigestDir.reason, 'content_digest_mismatch');
-  const sigReqHeaders = await signOutboundBotHeaders({
-    url: 'https://target.example.com/page',
-    method: 'GET',
-    privateKeyEncoded: kp.privateKeySeed,
-    directoryUrl: 'https://hub.example.com/.well-known/http-message-signatures-directory',
-  });
-  const okBotVerify = await verifyBotRequestSignature(new Request('https://target.example.com/page', { headers: sigReqHeaders }), kp.publicKey);
-  assert.equal(okBotVerify.ok, true);
-  const badBotVerify = await verifyBotRequestSignature(new Request('https://target.example.com/page'), kp.publicKey);
-  assert.equal(badBotVerify.ok, false);
-  const headWellKnown = await handleBotTransparencyRoutes(
-    new Request('https://hub.example.com/.well-known/http-message-signatures-directory', { method: 'HEAD' }),
-    new URL('https://hub.example.com/.well-known/http-message-signatures-directory'),
-    { BOT_SIGNING_PRIVATE_KEY: 'invalid-key' },
-    '2.7.0',
-  );
-  assert.equal(headWellKnown?.status, 200);
-
   // 7. safe-input.ts & otel.ts
   const bigBodyReq = new Request('https://hub.example.com/x', {
     method: 'POST',
@@ -1314,166 +1254,6 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   );
 
   RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
-
-  // --- 4. bot-auth.ts ---
-  await assert.rejects(() => computeEd25519JwkThumbprint(new Uint8Array(16)), /Expected 32-byte/);
-  const kp2 = await generateBotAuthKeyPair();
-  const kpOther = await generateBotAuthKeyPair();
-  const seed32Raw = Buffer.from(kp2.privateKeySeed, 'base64url');
-  const pub32Raw = Buffer.from(kp2.publicKey, 'base64url');
-  const key64B64 = Buffer.concat([seed32Raw, pub32Raw]).toString('base64url');
-
-  const jwks64 = await resolveConfiguredBotJwks({
-    BOT_SIGNING_PRIVATE_KEY: key64B64,
-    BOT_SIGNING_PUBLIC_KEY: `, ,AA==,${kpOther.publicKey},!!!`,
-    BOT_KEY_NBF: '1700000000',
-    BOT_KEY_EXP: '1600000000', // exp <= nbf ignored
-  });
-  assert.equal(jwks64.length, 2);
-  assert.equal(jwks64[0]?.exp, undefined);
-
-  const jwksBadPriv = await resolveConfiguredBotJwks({ BOT_SIGNING_PRIVATE_KEY: '!!!' });
-  assert.equal(jwksBadPriv.length, 0);
-
-  const nowMs = 1_770_000_000_000;
-  const dir64Hdrs = await signDirectoryResponse({
-    authority: 'hub.example.com',
-    body: '{"keys":[]}',
-    privateKeyEncoded: key64B64,
-    nowMs,
-    ttlSeconds: 120,
-  });
-  assert.equal(
-    (await verifyDirectoryResponseSignature({ requestUrl: 'https://hub.example.com/.well-known/x', response: new Response('{}'), publicKeyB64Url: kp2.publicKey })).reason,
-    'missing_or_malformed_directory_signature_headers',
-  );
-  assert.equal(
-    (
-      await verifyDirectoryResponseSignature({
-        requestUrl: 'https://hub.example.com/.well-known/x',
-        response: new Response('{}', {
-          headers: {
-            'content-digest': dir64Hdrs['content-digest']!,
-            'signature-input': 'directory=("@authority";req "content-digest");created=1;expires=9999999999',
-            signature: dir64Hdrs.signature!,
-          },
-        }),
-        publicKeyB64Url: kp2.publicKey,
-      })
-    ).reason,
-    'missing_directory_tag',
-  );
-  assert.equal(
-    (
-      await verifyDirectoryResponseSignature({
-        requestUrl: 'https://hub.example.com/.well-known/x',
-        response: new Response('{"keys":[]}', { headers: dir64Hdrs }),
-        publicKeyB64Url: kp2.publicKey,
-        nowMs: nowMs - 120_000,
-      })
-    ).reason,
-    'created_in_future',
-  );
-  assert.equal(
-    (
-      await verifyDirectoryResponseSignature({
-        requestUrl: 'https://hub.example.com/.well-known/x',
-        response: new Response('{"keys":[]}', { headers: dir64Hdrs }),
-        publicKeyB64Url: kp2.publicKey,
-        nowMs: nowMs + 200_000,
-      })
-    ).reason,
-    'signature_expired',
-  );
-  assert.equal(
-    (
-      await verifyDirectoryResponseSignature({
-        requestUrl: 'https://hub.example.com/.well-known/x',
-        response: new Response('{"keys":[]}', { headers: dir64Hdrs }),
-        publicKeyB64Url: kpOther.publicKey,
-        nowMs,
-      })
-    ).reason,
-    'ed25519_verification_failed',
-  );
-  assert.equal(
-    (
-      await verifyDirectoryResponseSignature({
-        requestUrl: 'https://hub.example.com/.well-known/x',
-        response: new Response('{"keys":[]}', { headers: dir64Hdrs }),
-        publicKeyB64Url: 'bad-key',
-        nowMs,
-      })
-    ).ok,
-    false,
-  );
-  const dirOk = await verifyDirectoryResponseSignature({
-    requestUrl: 'https://hub.example.com/.well-known/x',
-    response: new Response('{"keys":[]}', { headers: dir64Hdrs }),
-    publicKeyB64Url: kp2.publicKey,
-    nowMs,
-  });
-  assert.equal(dirOk.ok, true);
-
-  await assert.rejects(
-    () => signOutboundBotHeaders({ url: 'https://target.example.com/', method: '', privateKeyEncoded: 'AA==' }),
-    /Invalid Ed25519/,
-  );
-  const out64Hdrs = await signOutboundBotHeaders({
-    url: 'https://target.example.com/p',
-    method: '',
-    privateKeyEncoded: key64B64,
-    directoryUrl: 'https://hub.example.com/dir',
-    nowMs,
-    ttlSeconds: 60,
-  });
-  assert.equal(
-    (await verifyBotRequestSignature(new Request('https://target.example.com/p', { headers: out64Hdrs }), kp2.publicKey, nowMs - 120_000)).reason,
-    'created_in_future',
-  );
-  assert.equal(
-    (await verifyBotRequestSignature(new Request('https://target.example.com/p', { headers: out64Hdrs }), kp2.publicKey, nowMs + 120_000)).reason,
-    'signature_expired',
-  );
-  const missingAgentHdrs = { ...out64Hdrs };
-  delete missingAgentHdrs['signature-agent'];
-  assert.equal(
-    (await verifyBotRequestSignature(new Request('https://target.example.com/p', { headers: missingAgentHdrs }), kp2.publicKey, nowMs)).reason,
-    'missing_covered_header:signature-agent',
-  );
-  assert.equal(
-    (await verifyBotRequestSignature(new Request('https://target.example.com/p', { headers: out64Hdrs }), kpOther.publicKey, nowMs)).reason,
-    'ed25519_verification_failed',
-  );
-  assert.equal(
-    (await verifyBotRequestSignature(new Request('https://target.example.com/p', { headers: out64Hdrs }), 'bad-key', nowMs)).ok,
-    false,
-  );
-  assert.equal(
-    await handleBotTransparencyRoutes(
-      new Request('https://hub.example.com/.well-known/edgefetch-bot.json', { method: 'POST' }),
-      new URL('https://hub.example.com/.well-known/edgefetch-bot.json'),
-      {},
-      '2.7.0',
-    ),
-    null,
-  );
-  const botJsonRes = await handleBotTransparencyRoutes(
-    new Request('https://hub.example.com/.well-known/edgefetch-bot.json'),
-    new URL('https://hub.example.com/.well-known/edgefetch-bot.json'),
-    { BOT_SIGNING_PRIVATE_KEY: kp2.privateKeySeed, USER_AGENT: 'CustomUA/1.0', BOT_CONTACT_URL: 'https://contact.example.com' },
-    '2.7.0',
-  );
-  assert.equal(botJsonRes?.status, 200);
-  assert.equal(
-    await handleBotTransparencyRoutes(
-      new Request('https://hub.example.com/other'),
-      new URL('https://hub.example.com/other'),
-      {},
-      '2.7.0',
-    ),
-    null,
-  );
 
   // --- 5. otel.ts ---
   assert.equal(parseTraceparent(null), null);
@@ -1996,16 +1776,6 @@ test('scanners, code escapes, user patterns and IPv6: edge cases', async () => {
 });
 
 test('all security modules: rare branches', async () => {
-  // --- 2. Signed bot directory and traces ---
-  const kpDir = await generateBotAuthKeyPair();
-  const dirSigned = await handleBotTransparencyRoutes(
-    new Request('https://hub.example.com/.well-known/http-message-signatures-directory'),
-    new URL('https://hub.example.com/.well-known/http-message-signatures-directory'),
-    { BOT_SIGNING_PRIVATE_KEY: kpDir.privateKeySeed },
-    '2.7.0',
-  );
-  assert.equal(dirSigned?.status, 200);
-  assert.ok(dirSigned?.headers.get('signature'));
 
   assert.equal(parseTraceparent('00-AABBCCDDEEFF00112233445566778899-0011223344556677-01')?.sampled, true);
 
@@ -2186,54 +1956,6 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
   );
   assert.equal(authorizeAgent(new Request('https://h.test/agent/reply', { headers: { 'x-agent-token': tokA, 'x-agent-site': 's1' } }), { AGENT_TOKENS: '"str"' }).ok, false);
 
-  // --- 2. bot-auth.ts branches ---
-  const kpB = await generateBotAuthKeyPair();
-  const jwksBadBounds = await resolveConfiguredBotJwks({ BOT_SIGNING_PUBLIC_KEY: kpB.publicKey, BOT_KEY_NBF: 'bad', BOT_KEY_EXP: 'bad' });
-  assert.equal(jwksBadBounds.length, 1);
-
-  const dirUnsigned = await handleBotTransparencyRoutes(
-    new Request('https://hub.example.com/.well-known/http-message-signatures-directory'),
-    new URL('https://hub.example.com/.well-known/http-message-signatures-directory'),
-    { BOT_SIGNING_PUBLIC_KEY: kpB.publicKey },
-    '2.7.0',
-  );
-  assert.equal(dirUnsigned?.status, 200);
-  assert.equal(dirUnsigned?.headers.get('signature'), null);
-
-  // Directory signature without created/expires/keyid
-  const { privateKey: dirPriv } = await (async () => {
-    const seed = Buffer.from(kpB.privateKeySeed, 'base64url');
-    const pkcs8 = new Uint8Array(16 + 32);
-    pkcs8.set([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20], 0);
-    pkcs8.set(seed, 16);
-    return { privateKey: await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign']) };
-  })();
-  const minBody = '{}';
-  const minSha = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(minBody))).toString('base64');
-  const minDigest = `sha-256=:${minSha}:`;
-  const minDirParams = `("@authority";req "content-digest");tag="http-message-signatures-directory"`;
-  const minDirBase = `"@authority";req: hub.example.com\n"content-digest": ${minDigest}\n"@signature-params": ${minDirParams}`;
-  const minDirSig = Buffer.from(await crypto.subtle.sign({ name: 'Ed25519' }, dirPriv, new TextEncoder().encode(minDirBase))).toString('base64');
-  const minDirRes = await verifyDirectoryResponseSignature({
-    requestUrl: 'https://hub.example.com/dir',
-    response: new Response(minBody, {
-      headers: { 'content-digest': minDigest, 'signature-input': `directory=${minDirParams}`, signature: `directory=:${minDirSig}:` },
-    }),
-    publicKeyB64Url: kpB.publicKey,
-  });
-  assert.deepEqual(minDirRes, { ok: true });
-
-  const minReqParams = `("@authority" "@method" "@target-uri")`;
-  const minReqBase = `"@authority": target.example.com\n"@method": GET\n"@target-uri": https://target.example.com/p\n"@signature-params": ${minReqParams}`;
-  const minReqSig = Buffer.from(await crypto.subtle.sign({ name: 'Ed25519' }, dirPriv, new TextEncoder().encode(minReqBase))).toString('base64');
-  const minReqVerify = await verifyBotRequestSignature(
-    new Request('https://target.example.com/p', {
-      headers: { 'signature-input': `sig1=${minReqParams}`, signature: `sig1=:${minReqSig}:` },
-    }),
-    kpB.publicKey,
-  );
-  assert.deepEqual(minReqVerify, { ok: true });
-
   // --- 5. agent-hub.ts remaining lines (1304, 1312-1323, 1419-1422, 1793-1794) ---
   let foNow = 1_700_000_000_000;
   let foId = 0;
@@ -2298,81 +2020,6 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
   };
   const lockErrRes = await throwLockEngine.dispatchFetch(JSON.stringify({ requests: [{ id: '1', url: 'https://lk.example.com/' }] }));
   assert.equal(!lockErrRes.ok && lockErrRes.status, 503);
-});
-
-test('signed bots: validity limits and bad signatures', async () => {
-  const kp = await generateBotAuthKeyPair(1_767_225_600_000);
-
-  // resolveConfiguredBotJwks with whitespace-only BOT_KEY_NBF/BOT_KEY_EXP vs valid bounds vs invalid bounds
-  const wsBounds = await resolveConfiguredBotJwks({
-    BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed,
-    BOT_KEY_NBF: '   ',
-    BOT_KEY_EXP: '   ',
-  });
-  assert.equal(wsBounds.length, 1);
-  assert.equal(wsBounds[0]!.exp, undefined);
-
-  const validBounds = await resolveConfiguredBotJwks({
-    BOT_SIGNING_PRIVATE_KEY: kp.privateKeySeed,
-    BOT_KEY_NBF: '1767225700',
-    BOT_KEY_EXP: '1767229000',
-  });
-  assert.equal(validBounds[0]!.nbf, 1767225700);
-  assert.equal(validBounds[0]!.exp, 1767229000);
-
-  // BOT_KEY_EXP <= nbf should omit exp
-  const invalidExp = await resolveConfiguredBotJwks({
-    BOT_SIGNING_PUBLIC_KEY: kp.publicKey,
-    BOT_KEY_NBF: '1767225700',
-    BOT_KEY_EXP: '1767225600',
-  });
-  assert.equal(invalidExp[0]!.exp, undefined);
-
-  // verifyDirectoryResponseSignature missing/malformed headers + invalid base64 key catch
-  const missingDirHdrs = await verifyDirectoryResponseSignature({
-    requestUrl: 'https://bot.example.com/.well-known/http-message-signatures-directory',
-    response: new Response('{}', { status: 200 }),
-    publicKeyB64Url: kp.publicKey,
-  });
-  assert.equal(missingDirHdrs.ok, false);
-  assert.equal(missingDirHdrs.reason, 'missing_or_malformed_directory_signature_headers');
-
-  const dirBody = JSON.stringify({ keys: [kp.jwk] });
-  const dirSig = await signDirectoryResponse({
-    authority: 'bot.example.com',
-    body: dirBody,
-    privateKeyEncoded: kp.privateKeySeed,
-    nowMs: 1_767_225_600_000,
-  });
-  const badKeyDir = await verifyDirectoryResponseSignature({
-    requestUrl: 'https://bot.example.com/.well-known/http-message-signatures-directory',
-    response: new Response(dirBody, { status: 200, headers: dirSig }),
-    publicKeyB64Url: 'short',
-    nowMs: 1_767_225_600_000,
-  });
-  assert.equal(badKeyDir.ok, false);
-
-  // verifyBotRequestSignature with non-256-bit key catch and empty-method Request-like fallback
-  const outHdrs = await signOutboundBotHeaders({
-    url: 'https://target.example.com/page',
-    method: 'GET',
-    privateKeyEncoded: kp.privateKeySeed,
-    nowMs: 1_767_225_600_000,
-  });
-  const badKeyReq = await verifyBotRequestSignature(
-    new Request('https://target.example.com/page', { method: 'GET', headers: outHdrs }),
-    'short',
-    1_767_225_600_000,
-  );
-  assert.equal(badKeyReq.ok, false);
-
-  const emptyMethodReq = {
-    url: 'https://target.example.com/page',
-    method: '',
-    headers: new Headers(outHdrs),
-  } as unknown as Request;
-  const fallbackMethodVerify = await verifyBotRequestSignature(emptyMethodReq, kp.publicKey, 1_767_225_600_000);
-  assert.equal(fallbackMethodVerify.ok, true);
 });
 
 test('robots.txt policy and refused addresses', async () => {

@@ -38,6 +38,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
+	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -437,14 +438,6 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	ua := strings.TrimSpace(s.cfg.UserAgent)
-	if ua == "" {
-		ua = crawl.DefaultUserAgent
-	}
-	contact := strings.TrimSpace(s.cfg.BotContactURL)
-	if contact == "" {
-		contact = "https://github.com/bartrumb/edgefetch"
-	}
 	scheme := "https"
 	if r.TLS == nil && !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
 		scheme = "http"
@@ -457,33 +450,21 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 	for _, k := range keys {
 		kids = append(kids, k.Kid)
 	}
-	// The owner may exempt sites of their own, and this page must say so.
-	robotsPolicy := "strict-rfc9309"
-	if len(s.effectiveRobotsBypassHosts()) > 0 {
-		robotsPolicy = "rfc9309-except-hosts-exempted-by-operator"
-	}
+	body, _ := json.Marshal(hubpages.BotDocument(hubpages.BotParams{
+		Version:      agent.Version,
+		UserAgent:    s.cfg.UserAgent,
+		Contact:      s.cfg.BotContactURL,
+		Origin:       scheme + "://" + host,
+		KeyIDs:       kids,
+		SelfSigned:   s.cfg.BotSigner != nil,
+		ExemptsHosts: len(s.effectiveRobotsBypassHosts()) > 0,
+	}))
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	writeJSON(w, http.StatusOK, map[string]any{
-		"bot":             "EdgeFetch",
-		"version":         agent.Version,
-		"category":        "user-triggered-agent-retrieval",
-		"userAgent":       ua,
-		"operatorContact": contact,
-		"policies": map[string]any{
-			"robotsTxt":         robotsPolicy,
-			"contentSignals":    "honored (ai-input)",
-			"crawlDelay":        "honored",
-			"retryAfter":        "honored",
-			"antiBotChallenges": "halt-immediately-never-bypass",
-			"aiModelTraining":   false,
-		},
-		"webBotAuth": map[string]any{
-			"rfc9421Supported":    true,
-			"directorySelfSigned": s.cfg.BotSigner != nil,
-			"directoryUrl":        scheme + "://" + host + "/.well-known/http-message-signatures-directory",
-			"activeKeyIds":        kids,
-		},
-	})
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
 }
 
 type statusResponseWriter struct {

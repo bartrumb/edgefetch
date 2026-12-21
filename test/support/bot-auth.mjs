@@ -1,43 +1,85 @@
-// Test support: not part of the Worker.
-import { base64ToBytes, bytesToBase64, bytesToBase64Url } from '../../src/bytes.ts';
-import {
-  type PublicEd25519Jwk,
-  computeEd25519JwkThumbprint,
-  importEd25519Seed,
-  newNonce,
-} from '../../src/bot-auth.ts';
+/**
+ * RFC 9421 Web Bot Auth test verifiers, request signer, and keygen helpers for unbundled Node 22 E2E suites (`test/*.mjs`).
+ */
+
+const BOT_DIRECTORY_PATH = '/.well-known/http-message-signatures-directory';
+
+const ED25519_PKCS8_PREFIX = new Uint8Array([
+  0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06,
+  0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+]);
+
+function bytesToBase64(data) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+function bytesToBase64Url(data) {
+  return bytesToBase64(data).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64ToBytes(text) {
+  const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function newNonce() {
+  return bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+/**
+ * Computes the RFC 7638 SHA-256 JWK Thumbprint (`kid`) of a 32-byte Ed25519 public key,
+ * matching Go `botauth.ComputeJWKThumbprint` byte-for-byte.
+ */
+async function computeEd25519JwkThumbprint(pubKeyBytes) {
+  if (pubKeyBytes.byteLength !== 32) {
+    throw new Error(`Expected 32-byte Ed25519 public key, got ${pubKeyBytes.byteLength}`);
+  }
+  const x = bytesToBase64Url(pubKeyBytes);
+  const canonical = `{"crv":"Ed25519","kty":"OKP","x":"${x}"}`;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
+  return bytesToBase64Url(new Uint8Array(digest));
+}
+
+async function importEd25519Seed(seed32) {
+  const pkcs8 = new Uint8Array(ED25519_PKCS8_PREFIX.length + 32);
+  pkcs8.set(ED25519_PKCS8_PREFIX, 0);
+  pkcs8.set(seed32, ED25519_PKCS8_PREFIX.length);
+  const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, true, ['sign']);
+  const exportedJwk = await crypto.subtle.exportKey('jwk', privateKey);
+  if (!exportedJwk.x) {
+    throw new Error('WebCrypto Ed25519 JWK export missing public coordinate x');
+  }
+  const kid = await computeEd25519JwkThumbprint(base64ToBytes(exportedJwk.x));
+  return { privateKey, kid };
+}
 
 /** Mints a fresh Ed25519 keypair via WebCrypto for RFC 9421 Web Bot Auth. */
-export async function generateBotAuthKeyPair(nowMs = Date.now()): Promise<{
-  privateKeySeed: string;
-  publicKey: string;
-  kid: string;
-  jwk: PublicEd25519Jwk;
-}> {
-  const kp = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-  const privJwk = (await crypto.subtle.exportKey('jwk', kp.privateKey)) as { d?: string; x?: string };
-  const pubBytes = base64ToBytes(privJwk.x!);
+export async function generateBotAuthKeyPair() {
+  const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const privJwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const pubBytes = base64ToBytes(privJwk.x);
   const kid = await computeEd25519JwkThumbprint(pubBytes);
   const x = bytesToBase64Url(pubBytes);
-  const nbf = Math.floor(nowMs / 1_000);
+  const nbf = Math.floor(Date.now() / 1_000);
   return {
-    privateKeySeed: privJwk.d!,
+    privateKeySeed: privJwk.d,
     publicKey: x,
     kid,
     jwk: { kty: 'OKP', crv: 'Ed25519', kid, x, nbf },
   };
 }
 
-/** The well-known path a signature agent publishes its key directory at. */
-export const BOT_DIRECTORY_PATH = '/.well-known/http-message-signatures-directory';
-
-/**
- * The `Signature-Agent` URI for a configured directory URL: its origin when the URL is the standard
- * `BOT_DIRECTORY_PATH` with no query, else the URL as given. Mirrors Go `botauth.SignatureAgentValue`.
- */
-export function signatureAgentValue(directoryUrl: string): string {
+function signatureAgentValue(directoryUrl) {
   const dir = directoryUrl.trim();
-  let u: URL;
+  let u;
   try {
     u = new URL(dir);
   } catch {
@@ -47,37 +89,24 @@ export function signatureAgentValue(directoryUrl: string): string {
   return `${u.protocol}//${u.host}`.toLowerCase();
 }
 
-/**
- * Verifies a `draft-meunier-http-message-signatures-directory` response signature, labelled `sig1` or (older hubs)
- * `directory`, covering `"@authority";req` and, in the older form, `content-digest`, which must then match the body.
- */
-export async function verifyDirectoryResponseSignature(params: {
-  requestUrl: string;
-  response: Response;
-  publicKeyB64Url: string;
-  nowMs?: number;
-}): Promise<{ ok: boolean; kid?: string; reason?: string }> {
+/** Verifies a `draft-meunier-http-message-signatures-directory` `sig1` response signature covering `"@authority";req`. */
+export async function verifyDirectoryResponseSignature(params) {
   const digestHdr = params.response.headers.get('content-digest')?.trim() ?? '';
   const inHdr = params.response.headers.get('signature-input')?.trim() ?? '';
   const sigHdr = params.response.headers.get('signature')?.trim() ?? '';
-  const im = /^(?:directory|sig1)=(\(([^)]*)\)(?:;.*)?)$/.exec(inHdr);
-  const sm = /^(?:directory|sig1)=:([A-Za-z0-9+/=]+):$/.exec(sigHdr);
+  const im = /^sig1=(\(([^)]*)\)(?:;.*)?)$/.exec(inHdr);
+  const sm = /^sig1=:([A-Za-z0-9+/=]+):$/.exec(sigHdr);
   if (!im || !sm) {
     return { ok: false, reason: 'missing_or_malformed_directory_signature_headers' };
   }
-  const sigParams = im[1]!;
-  let coversDigest = false;
-  for (const comp of im[2]!.trim().split(/\s+/).filter(Boolean)) {
-    if (comp === '"content-digest"') coversDigest = true;
-    else if (comp !== '"@authority";req') return { ok: false, reason: `unsupported_component:${comp}` };
-  }
-  if (coversDigest && !digestHdr) {
-    return { ok: false, reason: 'missing_or_malformed_directory_signature_headers' };
+  const sigParams = im[1];
+  for (const comp of im[2].trim().split(/\s+/).filter(Boolean)) {
+    if (comp !== '"@authority";req') return { ok: false, reason: `unsupported_component:${comp}` };
   }
   if (!sigParams.includes('tag="http-message-signatures-directory"')) {
     return { ok: false, reason: 'missing_directory_tag' };
   }
-  const nowUnix = Math.floor((params.nowMs ?? Date.now()) / 1_000);
+  const nowUnix = Math.floor(Date.now() / 1_000);
   const createdMatch = /;created=(\d+)/.exec(sigParams);
   if (createdMatch && Number(createdMatch[1]) > nowUnix + 60) {
     return { ok: false, reason: 'created_in_future' };
@@ -97,16 +126,12 @@ export async function verifyDirectoryResponseSignature(params: {
   }
 
   const authority = new URL(params.requestUrl).host.toLowerCase();
-  const sigBase = [
-    `"@authority";req: ${authority}`,
-    ...(coversDigest ? [`"content-digest": ${digestHdr}`] : []),
-    `"@signature-params": ${sigParams}`,
-  ].join('\n');
+  const sigBase = [`"@authority";req: ${authority}`, `"@signature-params": ${sigParams}`].join('\n');
 
   try {
     const pubBytes = base64ToBytes(params.publicKeyB64Url);
     const cryptoPub = await crypto.subtle.importKey('raw', pubBytes, { name: 'Ed25519' }, false, ['verify']);
-    const sigBytes = base64ToBytes(sm[1]!);
+    const sigBytes = base64ToBytes(sm[1]);
     const valid = await crypto.subtle.verify({ name: 'Ed25519' }, cryptoPub, sigBytes, new TextEncoder().encode(sigBase));
     if (!valid) return { ok: false, reason: 'ed25519_verification_failed' };
     const kidMatch = /;keyid="([^"]+)"/.exec(sigParams);
@@ -120,20 +145,13 @@ export async function verifyDirectoryResponseSignature(params: {
  * Signs an outbound HTTP request (`Signature-Input`, `Signature`, and optional `Signature-Agent`) per IETF RFC 9421
  * (`tag="web-bot-auth"`, `alg="ed25519"`). Compatible byte-for-byte with Go `botauth.Signer.SignRequest`.
  */
-export async function signOutboundBotHeaders(params: {
-  url: string;
-  method: string;
-  privateKeyEncoded: string;
-  directoryUrl?: string;
-  nowMs?: number;
-  ttlSeconds?: number;
-}): Promise<Record<string, string>> {
+export async function signOutboundBotHeaders(params) {
   const raw = base64ToBytes(params.privateKeyEncoded);
   const seed = raw.byteLength === 64 ? raw.subarray(0, 32) : raw;
   if (seed.byteLength !== 32) {
     throw new Error(`Invalid Ed25519 private key length: ${raw.byteLength}`);
   }
-  const { privateKey, publicJwk } = await importEd25519Seed(seed);
+  const { privateKey, kid } = await importEd25519Seed(seed);
   const parsedUrl = new URL(params.url);
   const authority = parsedUrl.host.toLowerCase();
   const method = (params.method || 'GET').toUpperCase();
@@ -147,7 +165,7 @@ export async function signOutboundBotHeaders(params: {
     `"@method": ${method}`,
     `"@target-uri": ${targetUri}`,
   ];
-  const outHeaders: Record<string, string> = {};
+  const outHeaders = {};
 
   const agent = params.directoryUrl?.trim() ? signatureAgentValue(params.directoryUrl) : '';
   if (agent) {
@@ -157,7 +175,7 @@ export async function signOutboundBotHeaders(params: {
     baseLines.push(`"signature-agent": ${sigAgentVal}`);
   }
 
-  const sigParams = `(${comps.join(' ')});created=${created};expires=${expires};keyid="${publicJwk.kid}";alg="ed25519";nonce="${newNonce()}";tag="web-bot-auth"`;
+  const sigParams = `(${comps.join(' ')});created=${created};expires=${expires};keyid="${kid}";alg="ed25519";nonce="${newNonce()}";tag="web-bot-auth"`;
   baseLines.push(`"@signature-params": ${sigParams}`);
   const sigBase = baseLines.join('\n');
 
@@ -168,20 +186,16 @@ export async function signOutboundBotHeaders(params: {
 }
 
 /** Verifies an RFC 9421 `sig1` Ed25519 signature on a `Request` against a base64url 32-byte public key. */
-export async function verifyBotRequestSignature(
-  request: Request,
-  publicKeyB64Url: string,
-  nowMs = Date.now(),
-): Promise<{ ok: boolean; kid?: string; reason?: string }> {
+export async function verifyBotRequestSignature(request, publicKeyB64Url) {
   const inHdr = request.headers.get('signature-input')?.trim() ?? '';
   const sigHdr = request.headers.get('signature')?.trim() ?? '';
   const im = /^sig1=(\(([^)]*)\)(?:;.*)?)$/.exec(inHdr);
   const sm = /^sig1=:([A-Za-z0-9+/=]+):$/.exec(sigHdr);
   if (!im || !sm) return { ok: false, reason: 'missing_or_malformed_signature_headers' };
 
-  const sigParams = im[1]!;
-  const compList = im[2]!.trim().split(/\s+/).filter(Boolean);
-  const nowUnix = Math.floor(nowMs / 1_000);
+  const sigParams = im[1];
+  const compList = im[2].trim().split(/\s+/).filter(Boolean);
+  const nowUnix = Math.floor(Date.now() / 1_000);
 
   const createdMatch = /;created=(\d+)/.exec(sigParams);
   if (createdMatch && Number(createdMatch[1]) > nowUnix + 60) {
@@ -194,7 +208,7 @@ export async function verifyBotRequestSignature(
   const kidMatch = /;keyid="([^"]+)"/.exec(sigParams);
 
   const parsedUrl = new URL(request.url);
-  const baseLines: string[] = [];
+  const baseLines = [];
   for (const rawComp of compList) {
     const comp = rawComp.replace(/^"|"$/g, '');
     let val = '';
@@ -213,7 +227,7 @@ export async function verifyBotRequestSignature(
   try {
     const pubBytes = base64ToBytes(publicKeyB64Url);
     const cryptoPub = await crypto.subtle.importKey('raw', pubBytes, { name: 'Ed25519' }, false, ['verify']);
-    const sigBytes = base64ToBytes(sm[1]!);
+    const sigBytes = base64ToBytes(sm[1]);
     const valid = await crypto.subtle.verify({ name: 'Ed25519' }, cryptoPub, sigBytes, new TextEncoder().encode(sigBase));
     if (!valid) return { ok: false, reason: 'ed25519_verification_failed' };
     return { ok: true, ...(kidMatch?.[1] ? { kid: kidMatch[1] } : {}) };

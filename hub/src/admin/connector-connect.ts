@@ -97,8 +97,10 @@ export async function handleConnectorConnect(c: AdminSessionContext): Promise<Re
         secretVersion = sealed.secretVersion;
       }
 
-      let cachedTools = existing?.cachedTools ?? [];
-      let lastVerifiedAt = existing?.lastVerifiedAt ?? null;
+      // The tool list of another server says nothing about this one.
+      const sameServer = existing?.remoteUrl === urlCheck.normalized;
+      let cachedTools = sameServer ? (existing?.cachedTools ?? []) : [];
+      let lastVerifiedAt = sameServer ? (existing?.lastVerifiedAt ?? null) : null;
       let lastError: string | null = null;
 
       if (body.skipVerify !== true) {

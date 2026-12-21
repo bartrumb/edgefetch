@@ -73,6 +73,17 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- **Sign-in, OAuth and `/admin` follow one set of rules on both hubs.** Where the hubs differed, the stricter answer won.
+  **Check these before you update:**
+  - A `SESSION_SECRET` shorter than 24 characters is an error. The hub used to sign with another secret without saying so.
+  - `SIGNUP_MODE=closed` lets in only the owner, also when `GITHUB_ALLOWED_USERS` names others.
+  - Members can use the hub only while `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set.
+- **Safer OAuth.** Consent needs an explicit approval, a parameter sent twice is a 400, and a guessed old refresh token no
+  longer ends a grant. An outage at GitHub refuses the request but keeps the sign-in. The Go hub now accepts access tokens
+  only for its own address, sends `iss`, and limits how many grants one user can hold.
+- **The Go hub accepts the browser MCP clients that the Cloudflare hub accepts,** such as `claude.ai`. It answered them with 403.
+- **The owner token works from a locked address.** On the Go hub, failed guesses by others could lock out the owner.
+- A malformed request to `/admin` is refused. It was read as empty, which could clear every cooldown or site affinity.
 - **MCP works the same on both hubs.** The self-hosted hub now speaks MCP 2025-11-25 and the 2026 stateless version, serves
   MCP at `/` too, checks a token's scopes for each tool, and gives the Cloudflare hub's replies and error codes.
 - **The Firecrawl and Tavily routes work the same on both hubs.** The self-hosted hub pages crawl status, runs agents in the

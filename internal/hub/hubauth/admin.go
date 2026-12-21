@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -60,12 +62,8 @@ func (m *Manager) verifySessionFromRequest(r *http.Request, isHTTPS bool, now ti
 	if r == nil {
 		return verifiedSession{}, false
 	}
-	candidates := []string{CookieAdminDev, CookieAdminSecure, CookieUserDev, CookieUserSecure}
-	if isHTTPS {
-		candidates = []string{CookieAdminSecure, CookieUserSecure}
-	}
-	for _, name := range candidates {
-		if raw := readCookieVal(r, name); raw != "" {
+	for _, name := range []string{CookieAdminDev, CookieUserDev} {
+		if raw := hostCookie(r, name, isHTTPS); raw != "" {
 			if sess, ok := m.verifySessionToken(raw, now); ok {
 				return sess, true
 			}
@@ -113,8 +111,8 @@ func (m *Manager) verifySessionToken(raw string, now time.Time) (verifiedSession
 	if rev {
 		return verifiedSession{}, false
 	}
-	liveUser, admitted := m.liveUser(claims.Sub)
-	if !admitted || max(liveUser.SessionEpoch, 1) != max(claims.Epoch, 1) {
+	liveUser, check := m.liveUser(claims.Sub, max(claims.Epoch, 1), false)
+	if check.Status != "ok" {
 		return verifiedSession{}, false
 	}
 	return verifiedSession{
@@ -126,55 +124,63 @@ func (m *Manager) verifySessionToken(raw string, now time.Time) (verifiedSession
 	}, true
 }
 
-func (m *Manager) isLoginLocked(bucket string, now time.Time) bool {
+// attemptsLocked returns after how many seconds the bucket may be used again, or 0 if it may be used now.
+func (m *Manager) attemptsLocked(bucket string, now time.Time, limit int) int64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	b, ok := m.loginFails[bucket]
-	if !ok || b.ResetAt <= now.UnixMilli() {
-		delete(m.loginFails, bucket)
-		return false
+	if left := b.ResetAt - now.UnixMilli(); ok && left > 0 && b.Count >= limit {
+		return max(1, (left+999)/1000)
 	}
-	return b.Count >= loginMaxFails
+	return 0
 }
 
-func (m *Manager) recordFailedLogin(bucket string, now time.Time) bool {
-	nowMs := now.UnixMilli()
+// countAttempt counts one use of the bucket. The count starts again when the window is over.
+func (m *Manager) countAttempt(bucket string, now time.Time, window time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, exists := m.loginFails[bucket]; !exists && len(m.loginFails) >= 512 {
-		for k, v := range m.loginFails {
-			if v.ResetAt <= nowMs {
-				delete(m.loginFails, k)
-			}
+	m.countAttemptLocked(bucket, now, window)
+}
+
+func (m *Manager) countAttemptLocked(bucket string, now time.Time, window time.Duration) {
+	nowMs := now.UnixMilli()
+	if b := m.loginFails[bucket]; b.ResetAt > nowMs {
+		b.Count++
+		m.loginFails[bucket] = b
+		return
+	}
+	delete(m.loginFails, bucket)
+	if len(m.loginFails) >= maxAttemptBuckets {
+		m.dropAttemptBucketLocked(nowMs)
+	}
+	m.loginFails[bucket] = loginBucket{Count: 1, ResetAt: now.Add(window).UnixMilli()}
+}
+
+// dropAttemptBucketLocked makes room for a bucket: the finished ones go, else the one with the fewest attempts, so that
+// an attacker with many addresses cannot push out a locked one.
+func (m *Manager) dropAttemptBucketLocked(nowMs int64) {
+	evict := ""
+	for name, b := range m.loginFails {
+		if b.ResetAt <= nowMs {
+			delete(m.loginFails, name)
+			continue
 		}
-		if len(m.loginFails) >= 512 {
-			var evictKey string
-			var evictReset int64
-			for k, v := range m.loginFails {
-				if v.Count < loginMaxFails && (evictKey == "" || v.ResetAt < evictReset) {
-					evictKey, evictReset = k, v.ResetAt
-				}
-			}
-			if evictKey == "" {
-				for k, v := range m.loginFails {
-					if evictKey == "" || v.ResetAt < evictReset {
-						evictKey, evictReset = k, v.ResetAt
-					}
-				}
-			}
-			if evictKey != "" {
-				delete(m.loginFails, evictKey)
-			}
+		if least := m.loginFails[evict]; evict == "" || b.Count < least.Count || b.Count == least.Count && b.ResetAt < least.ResetAt {
+			evict = name
 		}
 	}
-	cur, ok := m.loginFails[bucket]
-	if !ok || cur.ResetAt <= nowMs {
-		m.loginFails[bucket] = loginBucket{Count: 1, ResetAt: now.Add(loginLockWindow).UnixMilli()}
-		return false
+	if len(m.loginFails) >= maxAttemptBuckets {
+		delete(m.loginFails, evict)
 	}
-	cur.Count++
-	m.loginFails[bucket] = cur
-	return cur.Count > loginMaxFails
+}
+
+// isOwnerToken reports whether this is one of the tokens of the operator.
+func (m *Manager) isOwnerToken(presented string) bool {
+	return hubrules.MatchesSecret(presented, m.cfg.CallerToken, m.cfg.McpToken)
+}
+
+func (m *Manager) ownerTokenEnabled() bool {
+	return len(strings.TrimSpace(m.cfg.CallerToken)) >= hubrules.MinTokenLength
 }
 
 func (m *Manager) clearFailedLogin(bucket string) {
@@ -187,40 +193,16 @@ func isMutatingMethod(method string) bool {
 	return method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch || method == http.MethodDelete
 }
 
+// isSameOriginRequest reports whether a request that changes something comes from a page of this hub.
 func (m *Manager) isSameOriginRequest(r *http.Request, origin string) bool {
 	if r == nil {
 		return false
 	}
-	sfs := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")))
-	if sfs == "cross-site" || sfs == "same-site" {
-		return false
+	scheme := "http://"
+	if r.TLS != nil || isHTTPSOrigin(origin) {
+		scheme = "https://"
 	}
-	rawOrigin := strings.TrimSpace(r.Header.Get("Origin"))
-	if rawOrigin == "" {
-		return true
-	}
-	if strings.EqualFold(rawOrigin, "null") {
-		return sfs == "same-origin"
-	}
-	reqOrig := parseOriginCandidate(rawOrigin)
-	if reqOrig == "" {
-		return false
-	}
-	for _, allowed := range []string{origin, m.cfg.PublicOrigin} {
-		if a := parseOriginCandidate(allowed); a != "" && strings.EqualFold(reqOrig, a) {
-			return true
-		}
-	}
-	if r.Host != "" {
-		scheme := "http"
-		if r.TLS != nil || isHTTPSOrigin(origin) {
-			scheme = "https"
-		}
-		if hostOrig, err := formatCanonicalOrigin(scheme, r.Host); err == nil && strings.EqualFold(reqOrig, hostOrig) {
-			return true
-		}
-	}
-	return false
+	return hubrules.SameOrigin(r.Header.Get("Sec-Fetch-Site"), r.Header.Get("Origin"), origin, m.cfg.PublicOrigin, scheme+r.Host)
 }
 
 // HandleAdmin routes /admin and /admin/* requests, returning true if the path belongs to /admin.
@@ -251,9 +233,8 @@ func (m *Manager) HandleAdmin(w http.ResponseWriter, r *http.Request, origin str
 	}
 
 	if p == "/admin/api/tracker-list/refresh" && r.Method == http.MethodPost {
-		if tok, _ := extractPresentedToken(r); tok != "" {
-			callerTok := strings.TrimSpace(m.cfg.CallerToken)
-			if callerTok != "" && constantTimeEqual(tok, callerTok) && strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))) != "cross-site" {
+		if tok := presentedToken(r); tok != "" {
+			if hubrules.MatchesSecret(tok, m.cfg.CallerToken) && strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))) != "cross-site" {
 				m.HandleAdminTrackerListRefresh(w, r, verifiedSession{
 					Principal: Principal{Authenticated: true, Kind: "owner", UserID: "owner", Role: "owner", IsOwner: true},
 				}, isHTTPS)
@@ -325,7 +306,7 @@ func (m *Manager) HandleAdminPage(w http.ResponseWriter, r *http.Request, origin
 
 func (m *Manager) loginPage(problem string) string {
 	return hubpages.Login(hubpages.LoginParams{
-		ServiceName: m.cfg.ServiceName, Error: problem, GitHub: m.isGitHubConfigured(), OwnerToken: strings.TrimSpace(m.cfg.CallerToken) != "",
+		ServiceName: m.cfg.ServiceName, Error: problem, GitHub: m.isGitHubConfigured(), OwnerToken: m.ownerTokenEnabled(),
 	})
 }
 
@@ -354,33 +335,29 @@ func (m *Manager) HandleAdminLogin(w http.ResponseWriter, r *http.Request, origi
 		return
 	}
 	now := m.cfg.Now()
+	refuse := func(status int, message string) {
+		finish(status, false)
+		writeHTML(w, isHTTPS, status, m.loginPage(message))
+	}
+	form, tooBig, err := readParams(w, r, 8192)
+	if tooBig {
+		refuse(http.StatusRequestEntityTooLarge, "Login payload too large.")
+		return
+	}
+	if err != nil {
+		refuse(http.StatusBadRequest, "Invalid login payload.")
+		return
+	}
 	bucket := "admin:" + ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly)
-	if m.isLoginLocked(bucket, now) {
-		w.Header().Set("Retry-After", "600")
-		finish(http.StatusTooManyRequests, false)
-		writeHTML(w, isHTTPS, http.StatusTooManyRequests, m.loginPage("Too many failed login attempts."))
-		return
-	}
-	formMap, tooBig, ok := parseFormOrJSONBody(w, r, 8192)
-	if tooBig || !ok {
-		st := http.StatusBadRequest
-		if tooBig {
-			st = http.StatusRequestEntityTooLarge
-		}
-		finish(st, false)
-		writeHTML(w, isHTTPS, st, m.loginPage("Invalid login payload."))
-		return
-	}
-	callerTok := strings.TrimSpace(m.cfg.CallerToken)
-	if callerTok == "" || !constantTimeEqual(strings.TrimSpace(formMap["token"]), callerTok) {
-		if m.recordFailedLogin(bucket, now) {
-			w.Header().Set("Retry-After", "600")
-			finish(http.StatusTooManyRequests, false)
-			writeHTML(w, isHTTPS, http.StatusTooManyRequests, m.loginPage("Too many failed login attempts."))
+	// The token comes before the limit, so that somebody else behind the same address cannot lock out the owner.
+	if !hubrules.MatchesSecret(strings.TrimSpace(form["token"]), m.cfg.CallerToken) {
+		if retry := m.attemptsLocked(bucket, now, hubrules.MaxFailedLogins); retry > 0 {
+			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
+			refuse(http.StatusTooManyRequests, "Too many failed attempts. Try again in 10 minutes.")
 			return
 		}
-		finish(http.StatusUnauthorized, false)
-		writeHTML(w, isHTTPS, http.StatusUnauthorized, m.loginPage("Invalid caller token."))
+		m.countAttempt(bucket, now, attemptWindow)
+		refuse(http.StatusUnauthorized, "Invalid caller token.")
 		return
 	}
 	m.clearFailedLogin(bucket)
@@ -413,8 +390,8 @@ func (m *Manager) HandleAdminLogout(w http.ResponseWriter, r *http.Request, orig
 	}
 	now := m.cfg.Now()
 	sess, ok := m.verifySessionFromRequest(r, isHTTPS, now)
-	formMap, _, _ := parseFormOrJSONBody(w, r, 4096)
-	csrfCand := strings.TrimSpace(formMap["csrf"])
+	form, _, _ := readParams(w, r, 4096)
+	csrfCand := strings.TrimSpace(form["csrf"])
 	if csrfCand == "" {
 		csrfCand = strings.TrimSpace(r.Header.Get("X-CSRF-Token"))
 	}
@@ -499,6 +476,9 @@ func (m *Manager) HandleAdminState(w http.ResponseWriter, r *http.Request, sess 
 	writeJSONResp(w, isHTTPS, http.StatusOK, state)
 }
 
+// testFetchTargets are the places the crawl tester may send a request to.
+var testFetchTargets = []string{"auto", "agent"}
+
 // HandleAdminFetch serves POST /admin/api/fetch.
 func (m *Manager) HandleAdminFetch(w http.ResponseWriter, r *http.Request, sess verifiedSession, isHTTPS bool) {
 	span := m.startSpan(r, "edgefetch.admin.fetch", nil)
@@ -511,16 +491,16 @@ func (m *Manager) HandleAdminFetch(w http.ResponseWriter, r *http.Request, sess 
 		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]string{"error": "forbidden_role"})
 		return
 	}
-	buf, tooBig, err := readCappedBody(w, r, 65536)
-	if tooBig {
-		finish(http.StatusRequestEntityTooLarge)
-		writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
-		return
+	fields, status, code := readJSONFields(w, r, 65536, true)
+	var req AdminFetchRequest
+	if code == "" {
+		if req, code = hubrules.ReadTestFetch(fields, "auto", testFetchTargets); code != "" {
+			status = http.StatusBadRequest
+		}
 	}
-	req := AdminFetchRequest{RespectRobots: true, IncludeBody: true}
-	if err != nil || json.Unmarshal(buf, &req) != nil || strings.TrimSpace(req.URL) == "" {
-		finish(http.StatusBadRequest)
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "missing_url"})
+	if code != "" {
+		finish(status)
+		writeJSONResp(w, isHTTPS, status, map[string]string{"error": code})
 		return
 	}
 	span.SetAttribute("url.full", req.URL)
@@ -552,20 +532,19 @@ func (m *Manager) HandleAdminAffinityClear(w http.ResponseWriter, r *http.Reques
 		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]string{"error": "forbidden_role"})
 		return
 	}
-	buf, tooBig, _ := readCappedBody(w, r, 65536)
-	if tooBig {
-		finish(http.StatusRequestEntityTooLarge)
-		writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+	// A broken request must not be read as "all sites".
+	fields, status, code := readJSONFields(w, r, 65536, true)
+	site, ok := hubrules.OptionalText(fields, "siteId")
+	if code == "" && !ok {
+		status, code = http.StatusBadRequest, "invalid_site"
+	}
+	if code != "" {
+		finish(status)
+		writeJSONResp(w, isHTTPS, status, map[string]string{"error": code})
 		return
 	}
-	var body struct {
-		SiteID string `json:"siteId"`
-	}
-	if len(strings.TrimSpace(string(buf))) > 0 {
-		_ = json.Unmarshal(buf, &body)
-	}
 	if m.cfg.Callbacks.ClearAffinities != nil {
-		_ = m.cfg.Callbacks.ClearAffinities(r.Context(), strings.TrimSpace(body.SiteID))
+		_ = m.cfg.Callbacks.ClearAffinities(r.Context(), site)
 	}
 	finish(http.StatusOK)
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]bool{"ok": true})
@@ -602,20 +581,14 @@ func (m *Manager) HandleAdminGrantsRevoke(w http.ResponseWriter, r *http.Request
 		span.SetAttribute("http.response.status_code", status)
 		span.End(status >= 200 && status < 400, "")
 	}
-	buf, tooBig, _ := readCappedBody(w, r, 65536)
-	if tooBig {
-		finish(http.StatusRequestEntityTooLarge)
-		writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
-		return
+	fields, status, code := readJSONFields(w, r, 65536, true)
+	gid, _ := hubrules.OptionalText(fields, "grantId")
+	if code == "" && gid == "" {
+		status, code = http.StatusBadRequest, "missing_grant_id"
 	}
-	var body struct {
-		GrantID string `json:"grantId"`
-	}
-	_ = json.Unmarshal(buf, &body)
-	gid := strings.TrimSpace(body.GrantID)
-	if gid == "" {
-		finish(http.StatusBadRequest)
-		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "missing_grant_id"})
+	if code != "" {
+		finish(status)
+		writeJSONResp(w, isHTTPS, status, map[string]string{"error": code})
 		return
 	}
 	m.mu.Lock()

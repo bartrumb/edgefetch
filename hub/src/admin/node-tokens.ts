@@ -1,7 +1,7 @@
 /** Dashboard-issued node tokens. Owner only: the read checks the role itself, the mutations sit behind the owner gate. */
 import { clearNodeTokenCache, generateNodeToken, MAX_NODE_TOKENS, normalizeNodeSiteId } from '../node-tokens';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
+import { adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
 
 export async function handleNodeTokenList(c: AdminSessionContext): Promise<Response | null> {
   const { path, request, session, deps } = c;
@@ -16,56 +16,33 @@ export async function handleNodeTokenList(c: AdminSessionContext): Promise<Respo
 }
 
 export async function handleNodeTokenMutation(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, session, deps } = c;
+  const { op, request, session, deps } = c;
 
-  const nodeTokenPathMatch = /^\/admin\/api\/node-tokens(?:\/([^/]{1,64}))?$/.exec(path);
-  const nodeTokenOp =
-    nodeTokenPathMatch && request.method === 'POST' && !nodeTokenPathMatch[1]
-      ? ('node_token_create' as const)
-      : nodeTokenPathMatch && request.method === 'DELETE' && nodeTokenPathMatch[1]
-        ? ('node_token_revoke' as const)
-        : null;
-  if (nodeTokenPathMatch && nodeTokenOp) {
-    return withAdminAuditSpan(nodeTokenOp, async (span) => {
+  const revoke = op.name === 'node_token_revoke';
+  if (revoke || op.name === 'node_token_create') {
+    return withAdminAuditSpan(op.name, async (span) => {
       span.setAttribute('admin.user_id', session.userId);
       const store = deps.nodeTokenStore;
       if (!store) {
-        span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
-        span.setStatus(false, 'unsupported');
-        return adminJson({ ok: false, error: 'node_tokens_unavailable' }, 501);
+        return refuseAdmin(span, { status: 501, error: 'node_tokens_unavailable' });
       }
-      let rawSite: unknown = '';
-      if (nodeTokenOp === 'node_token_revoke') {
-        try {
-          rawSite = decodeURIComponent(nodeTokenPathMatch[1] ?? '');
-        } catch {
-          rawSite = '';
-        }
-      } else {
+      let rawSite: unknown = op.id;
+      if (!revoke) {
         const body = await readAdminJsonObject(request, 1_024);
-        if (!body.ok) {
-          span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
-          span.setStatus(false, body.error);
-          return adminJson({ ok: false, error: body.error }, body.status);
-        }
+        if (!body.ok) return refuseAdmin(span, body);
         rawSite = body.value.siteId;
       }
       const siteId = normalizeNodeSiteId(rawSite);
       if (!siteId) {
-        span.setAttributes({ 'admin.outcome': 'invalid_site_id', 'http.response.status_code': 400 });
-        span.setStatus(false, 'invalid_site_id');
-        return adminJson(
-          {
-            ok: false,
-            error: 'invalid_site_id',
-            message: 'Site ID: 1-32 lowercase letters, digits, "-" or "_", starting with a letter or digit.',
-          },
-          400,
-        );
+        return refuseAdmin(span, {
+          status: 400,
+          error: 'invalid_site_id',
+          message: 'Site ID: 1-32 lowercase letters, digits, "-" or "_", starting with a letter or digit.',
+        });
       }
       span.setAttribute('admin.site_id', siteId);
       const existing = (await store.listNodeTokenRows()).find((t) => t.siteId === siteId);
-      if (nodeTokenOp === 'node_token_revoke') {
+      if (revoke) {
         const removed = await store.deleteNodeTokenRow(siteId);
         clearNodeTokenCache();
         if (!removed) {

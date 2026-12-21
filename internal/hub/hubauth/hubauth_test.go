@@ -45,7 +45,7 @@ func newTestServer(t *testing.T, cfg Config) (*Manager, *httptest.Server) {
 			return
 		}
 		rootTC := otel.ExtractOrNew(r.Header)
-		r = r.WithContext(otel.WithTraceContext(r.Context(), rootTC))
+		r = r.WithContext(WithOrigin(otel.WithTraceContext(r.Context(), rootTC), orig))
 		if mgr.HandleOAuthOrWellKnown(w, r, orig) || mgr.HandleAdmin(w, r, orig) {
 			return
 		}
@@ -613,9 +613,16 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 	dataDir := t.TempDir()
 	callerTok := "caller_secret_token_abcdefghijklmnopqrstuvwxyz"
 	var toggleCalls []bool
+	var clockMu sync.Mutex
+	now := time.Unix(1_760_000_000, 0).UTC()
 	mgr, srv := newTestServer(t, Config{
 		DataDir:     dataDir,
 		CallerToken: callerTok,
+		Now: func() time.Time {
+			clockMu.Lock()
+			defer clockMu.Unlock()
+			return now
+		},
 		Getenv: func(k string) string {
 			if k == "EDGEFETCH_DEV_TELEMETRY" {
 				return "1"
@@ -642,13 +649,25 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 			t.Fatalf("register %d expected 201, got %d", i+1, res.StatusCode)
 		}
 	}
-	res6, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(regPayload))
+	last, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(regPayload))
 	if err != nil {
 		t.Fatalf("register 6: %v", err)
 	}
-	_ = res6.Body.Close()
-	if res6.StatusCode != http.StatusTooManyRequests || res6.Header.Get("Retry-After") != "600" {
-		t.Fatalf("expected 429 Retry-After=600 on 6th /oauth/register, got %d (%q)", res6.StatusCode, res6.Header.Get("Retry-After"))
+	_ = last.Body.Close()
+	if last.StatusCode != http.StatusTooManyRequests || last.Header.Get("Retry-After") != "600" {
+		t.Fatalf("expected 429 Retry-After=600 on 6th /oauth/register, got %d (%q)", last.StatusCode, last.Header.Get("Retry-After"))
+	}
+	// Advancing the clock past the 600s window resets the bucket and allows registration again.
+	clockMu.Lock()
+	now = now.Add(601 * time.Second)
+	clockMu.Unlock()
+	afterWindow, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(regPayload))
+	if err != nil {
+		t.Fatalf("register after window: %v", err)
+	}
+	_ = afterWindow.Body.Close()
+	if afterWindow.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 after 600s rate-limit window expires, got %d", afterWindow.StatusCode)
 	}
 
 	// Admin opts out of telemetry -> persisted to oauth_state.json -> fresh Manager reload calls OnTelemetryToggle(false).

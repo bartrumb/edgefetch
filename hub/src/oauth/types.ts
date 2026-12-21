@@ -1,9 +1,6 @@
 /** The records and the store interface shared by the OAuth server, the admin sessions and the caller authorizer. */
 import type { CallerKeyStoreMethods } from '../caller-keys';
 
-export const MCP_SCOPES = ['crawl:read', 'crawl:fetch'] as const;
-export const SUPPORTED_MCP_SCOPES = ['crawl:read', 'crawl:fetch', 'mcp:call'] as const;
-export type McpScope = (typeof SUPPORTED_MCP_SCOPES)[number];
 export type UserRole = 'owner' | 'member';
 
 export type UserAdmissionMethod = 'owner' | 'allowlist_id' | 'allowlist_login' | 'org' | 'open';
@@ -116,6 +113,14 @@ export interface OAuthGrantSummary {
   expiresAt: number;
 }
 
+export interface ActiveRefreshToken {
+  grantId: string;
+  rotationCounter: number;
+  clientId: string;
+  userId: string;
+  limited: boolean;
+}
+
 export interface RotateRefreshParams {
   refreshHash: string;
   clientId: string;
@@ -183,12 +188,8 @@ export interface OAuthStore extends CallerKeyStoreMethods {
     accessExpiresAt: number;
     refreshExpiresAt: number;
   }): Promise<void> | void;
-  getAccessToken(tokenHash: string, now: number): Promise<OAuthTokenRecord | null> | OAuthTokenRecord | null;
-  consumeRefreshToken(tokenHash: string, now: number): Promise<OAuthTokenRecord | null> | OAuthTokenRecord | null;
-  getRefreshTokenLineageHint(
-    refreshHash: string,
-    now: number,
-  ): Promise<{ grantId: string; rotationCounter: number } | null> | { grantId: string; rotationCounter: number } | null;
+  /** The grant of a refresh token that was not used yet. `limited`: it was refreshed too often lately. */
+  getRefreshTokenLineageHint(refreshHash: string, now: number): Promise<ActiveRefreshToken | null> | ActiveRefreshToken | null;
   rotateRefreshToken(params: RotateRefreshParams): Promise<RotateRefreshResult> | RotateRefreshResult;
   listGrants(now: number, userId?: string): Promise<OAuthGrantSummary[]> | OAuthGrantSummary[];
   revokeGrant(grantId: string, userId?: string): Promise<boolean> | boolean;
@@ -197,7 +198,6 @@ export interface OAuthStore extends CallerKeyStoreMethods {
   getUser(userId: string): Promise<HubUserRecord | null> | HubUserRecord | null;
   listUsers(): Promise<HubUserRecord[]> | HubUserRecord[];
   countUsers(): Promise<number> | number;
-  updateUserRole(userId: string, role: UserRole, promotedByOwnerId?: string | null): Promise<boolean> | boolean;
   enforcePinnedFounderOwners(pinnedOwnerId: string): Promise<number> | number;
   resolveMcpAccessToken(params: {
     tokenHash: string;

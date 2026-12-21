@@ -14,7 +14,7 @@
  *    asked for has passed, and only if the caller can wait that long.
  */
 import { gunzip, readCapped, TooLarge } from './bytes';
-import { sameBytes, SITE_ID_PATTERN } from './auth';
+import { isSiteId, sameBytes } from './auth';
 import { dispatchFetch, type DispatchOptions, MAX_WS_FRAME_BYTES } from './fetch-dispatch';
 import { HostQueue, MAX_HOST_QUEUE_DEPTH, type NodeJob, NodeSlots, PermanentJobError } from './job-queue';
 import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
@@ -910,7 +910,7 @@ export function parseFetchTarget(url: URL): { ok: true; target: FetchTarget; sit
     return { ok: false, message: `unsupported target '${rawTarget}' (expected auto or agent)` };
   }
   const rawSite = (url.searchParams.get('site') ?? '').trim().toLowerCase();
-  if (rawSite && !SITE_ID_PATTERN.test(rawSite)) {
+  if (rawSite && !isSiteId(rawSite)) {
     return { ok: false, message: `invalid site '${rawSite}'` };
   }
   return { ok: true, target: normalizeFetchTarget(rawTarget), ...(rawSite ? { site: rawSite } : {}) };

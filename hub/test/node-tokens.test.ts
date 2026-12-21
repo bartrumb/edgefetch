@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type HubSocketLike } from '../src/agent-hub.ts';
-import { agentTokenHint, authorizeAgent } from '../src/auth.ts';
+import { agentTokenHint } from '../src/auth.ts';
+import { authorizeAgent } from './support/auth.ts';
 import {
   authorizeAgentRequest,
   clearNodeTokenCache,

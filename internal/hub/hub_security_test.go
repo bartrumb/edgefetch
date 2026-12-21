@@ -417,3 +417,25 @@ func TestHubTwinRedirectEnforcesValidateRedirectTarget(t *testing.T) {
 		t.Fatalf("expected declared non-wildcard domain twin redirect (rubygems.org -> www.rubygems.org) to succeed, got: %+v", legit)
 	}
 }
+
+func TestMCPBrowserOrigins(t *testing.T) {
+	s := NewServer(Config{CallerToken: "caller-token-of-the-test-hub-1", PublicOrigin: "https://hub.example.com", DataDir: t.TempDir()})
+	for _, tc := range []struct {
+		method, origin string
+		want           int
+	}{
+		{http.MethodOptions, "https://claude.ai", http.StatusNoContent}, // a preflight brings no token
+		{http.MethodPost, "https://claude.ai", http.StatusUnauthorized},
+		{http.MethodOptions, "https://evil.example", http.StatusForbidden},
+		{http.MethodPost, "https://claude.ai.evil.example", http.StatusForbidden},
+	} {
+		r := httptest.NewRequest(tc.method, "https://hub.example.com/mcp", nil)
+		r.Header.Set("Origin", tc.origin)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		allowed := w.Header().Get("Access-Control-Allow-Origin")
+		if w.Code != tc.want || (allowed == tc.origin) != (tc.want != http.StatusForbidden) {
+			t.Errorf("%s from %s: %d, allowed %q", tc.method, tc.origin, w.Code, allowed)
+		}
+	}
+}

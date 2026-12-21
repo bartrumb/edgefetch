@@ -2,7 +2,7 @@
  * Writes to a user row, one function per kind of change. Each re-reads the live row first, so a concurrent disable or
  * delete wins: the change is then reported back with `mutationAborted` instead of applied.
  */
-import { resolvePinnedGitHubOwnerId } from '../../github-auth';
+import { signInSettings } from '../../github-auth';
 import { callerAuthAls } from '../caller-context';
 import type { HubUserRecord, SqlStorageLike, UserRole } from '../types';
 import { normalizeRoleForUser, type OAuthDb } from './schema';
@@ -355,7 +355,7 @@ function signInNewUser(m: UserMutation): HubUserRecord {
 function disableUser(m: UserMutation): HubUserRecord {
   const { user, getUser, readRawUser, sql } = m;
 
-  const resolvedPin = resolvePinnedGitHubOwnerId(callerAuthAls.getStore()?.githubAuthEnv);
+  const resolvedPin = signInSettings(callerAuthAls.getStore()?.githubAuthEnv).ownerId;
   const founderUserId =
     user.configuredFounderUserId !== undefined
       ? (user.configuredFounderUserId ?? '')

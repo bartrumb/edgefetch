@@ -1,0 +1,168 @@
+package hubrules
+
+import (
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+)
+
+// trustedMCPHosts are the web apps that run MCP clients in the browser. Their subdomains count too.
+var trustedMCPHosts = []string{
+	"claude.ai", "claude.com", "antigravity.google", "chatgpt.com", "openai.com", "platform.openai.com", "cursor.sh",
+	"cursor.com", "vscode.dev", "insiders.vscode.dev", "windsurf.com", "codeium.com", "modelcontextprotocol.io", "smithery.ai",
+}
+
+var hostName = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+)*$`) })
+
+// webURL reads an http or https address. It refuses what browsers and Go read differently (backslashes, control
+// characters, hosts that are not plain ASCII), so that no address means one thing here and another in the browser.
+func webURL(raw string) (*url.URL, bool) {
+	for _, c := range raw {
+		if c <= ' ' || c == '\\' || c == 0x7F {
+			return nil, false
+		}
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.User != nil || strings.Contains(u.Host, "@") || strings.HasSuffix(u.Hostname(), ".") {
+		return nil, false
+	}
+	host := hostOf(u)
+	if !IsLoopbackHost(host) && !hostName().MatchString(host) {
+		return nil, false
+	}
+	return u, true
+}
+
+func hostOf(u *url.URL) string { return strings.TrimRight(strings.ToLower(u.Hostname()), ".") }
+
+// originOf is the origin of u as a browser writes it, or of nothing as "".
+func originOf(u *url.URL) string {
+	host, port := hostOf(u), u.Port()
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if port != "" && !(u.Scheme == "http" && port == "80" || u.Scheme == "https" && port == "443") {
+		host += ":" + port
+	}
+	return u.Scheme + "://" + host
+}
+
+func originOfAddress(raw string) string {
+	if u, ok := webURL(strings.TrimSpace(raw)); ok {
+		return originOf(u)
+	}
+	return ""
+}
+
+// IsLoopbackHost reports whether the host is this computer, by one of the names that a browser cannot be lied to about.
+func IsLoopbackHost(host string) bool {
+	switch strings.ToLower(host) {
+	case "localhost", "127.0.0.1", "::1", "[::1]":
+		return true
+	}
+	return false
+}
+
+// hostAllowed reports whether the host is in the list or below an entry of it. `*.example.com` and `.example.com` mean
+// the same as `example.com`.
+func hostAllowed(host string, allowed []string) bool {
+	for _, entry := range allowed {
+		entry = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(entry)), "*.")
+		entry = strings.TrimRight(strings.TrimPrefix(entry, "."), ".")
+		if entry != "" && (host == entry || strings.HasSuffix(host, "."+entry)) {
+			return true
+		}
+	}
+	return false
+}
+
+// TrustedBrowserOrigin reports whether a page with this Origin header may call the MCP and OAuth endpoints. Programs
+// send no Origin. extra are the hosts in OAUTH_REDIRECT_ALLOWLIST.
+func TrustedBrowserOrigin(origin, self string, extra []string) bool {
+	origin = strings.TrimSpace(origin)
+	if origin == "" {
+		return true
+	}
+	if id, ok := strings.CutPrefix(origin, "vscode-webview://"); ok {
+		return id != "" && strings.Trim(strings.ToLower(id), "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
+	}
+	u, ok := webURL(origin)
+	if !ok {
+		return false
+	}
+	host := hostOf(u)
+	if IsLoopbackHost(host) {
+		return true
+	}
+	if u.Scheme != "https" {
+		return originOf(u) == originOfAddress(self)
+	}
+	if own, ok := webURL(strings.TrimSpace(self)); ok && host == hostOf(own) {
+		return true
+	}
+	return hostAllowed(host, trustedMCPHosts) || hostAllowed(host, extra)
+}
+
+// SameOrigin reports whether a form or API call that changes something comes from a page of this hub. own are the
+// addresses of the hub. Programs send neither header; browsers always send one of them on such a request.
+func SameOrigin(secFetchSite, origin string, own ...string) bool {
+	secFetchSite, origin = strings.ToLower(strings.TrimSpace(secFetchSite)), strings.TrimSpace(origin)
+	if secFetchSite == "cross-site" || secFetchSite == "same-site" {
+		return false
+	}
+	if origin == "" {
+		return true
+	}
+	if strings.EqualFold(origin, "null") {
+		// Privacy extensions and `Referrer-Policy: no-referrer` hide the origin of a genuine form.
+		return secFetchSite == "same-origin"
+	}
+	from := originOfAddress(origin)
+	for _, address := range own {
+		if from != "" && from == originOfAddress(address) {
+			return true
+		}
+	}
+	return false
+}
+
+// SecureCookies reports whether browsers reach the hub over HTTPS, at its own or its public address.
+func SecureCookies(self, public string) bool {
+	return hasHTTPS(self) || hasHTTPS(public)
+}
+
+func hasHTTPS(address string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(address)), "https://")
+}
+
+// CookieName adds the prefix that makes a browser take the cookie only from this very host over HTTPS.
+func CookieName(name string, secure bool) string {
+	if secure {
+		return "__Host-" + name
+	}
+	return name
+}
+
+// ReadCookie returns the first cookie of that name in a Cookie header.
+func ReadCookie(header, name string) (value string, found bool) {
+	for part := range strings.SplitSeq(header, ";") {
+		if value, found = strings.CutPrefix(strings.TrimSpace(part), name+"="); found {
+			if decoded, err := url.PathUnescape(value); err == nil {
+				return decoded, true
+			}
+			return value, true
+		}
+	}
+	return "", false
+}
+
+// HostCookie reads a cookie that the hub set under CookieName. Over HTTPS only the prefixed one counts: another host of
+// the same domain can set the plain one.
+func HostCookie(header, name string, secure bool) string {
+	value, found := ReadCookie(header, CookieName(name, true))
+	if !found && !secure {
+		value, _ = ReadCookie(header, name)
+	}
+	return value
+}

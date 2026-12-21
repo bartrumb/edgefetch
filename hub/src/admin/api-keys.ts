@@ -1,8 +1,8 @@
 /** Per-user provider API keys, sealed in the vault. */
 import { validateVaultMasterKey } from '../mcp-vault';
-import { readBodyTextCapped } from '../safe-input';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { adminJson, withAdminAuditSpan } from './http';
+import { type AdminRefusal, adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
 
 export async function handleApiKeyList(c: AdminSessionContext): Promise<Response | null> {
   const { path, request, deps, userId } = c;
@@ -26,6 +26,16 @@ export async function handleApiKeyList(c: AdminSessionContext): Promise<Response
   return null;
 }
 
+interface ApiKeyChange {
+  provider: string;
+  apiKey: string;
+  refusal: AdminRefusal | null;
+}
+
+function readApiKeyChange(input: { fields: Record<string, unknown>; queryProvider?: string; remove?: boolean }): ApiKeyChange {
+  return callCoreWasm<ApiKeyChange>('read_api_key_change', input);
+}
+
 export async function handleApiKeyMutation(c: AdminSessionContext): Promise<Response | null> {
   const { path, request, deps, url, userId } = c;
 
@@ -33,29 +43,14 @@ export async function handleApiKeyMutation(c: AdminSessionContext): Promise<Resp
     if (request.method === 'DELETE') {
       return withAdminAuditSpan('api_keys_delete', async (span) => {
         if (!deps.apiKeyVaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
-        let provider = (url.searchParams.get('provider') ?? '').trim().toLowerCase();
-        if (!provider) {
-          const capped = await readBodyTextCapped(request, 16_384);
-          if (!capped.ok) {
-            return adminJson({ ok: false, error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
-          }
-          if (capped.text.trim()) {
-            let body: { provider?: unknown } = {};
-            try {
-              const parsed = JSON.parse(capped.text) as unknown;
-              if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-                return adminJson({ ok: false, error: 'bad_json' }, 400);
-              }
-              body = parsed as { provider?: unknown };
-            } catch {
-              return adminJson({ ok: false, error: 'invalid_json' }, 400);
-            }
-            provider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : '';
-          }
-        }
-        if (!provider || !/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(provider)) {
-          return adminJson({ ok: false, error: 'invalid_provider' }, 400);
-        }
+        const body = await readAdminJsonObject(request);
+        if (!body.ok) return refuseAdmin(span, body);
+        const { provider, refusal } = readApiKeyChange({
+          fields: body.value,
+          queryProvider: url.searchParams.get('provider') ?? '',
+          remove: true,
+        });
+        if (refusal) return refuseAdmin(span, refusal);
         const deleted = await deps.apiKeyVaultStore.deleteUserKey(userId, provider);
         span.setAttributes({ 'admin.user_id': userId, 'admin.api_key_provider': provider, 'admin.deleted': deleted });
         return adminJson({ ok: true, provider, deleted }, 200);
@@ -64,28 +59,10 @@ export async function handleApiKeyMutation(c: AdminSessionContext): Promise<Resp
     if (request.method === 'POST') {
       return withAdminAuditSpan('api_keys_set', async (span) => {
         if (!deps.apiKeyVaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
-        const capped = await readBodyTextCapped(request, 16_384);
-        if (!capped.ok) {
-          return adminJson({ ok: false, error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
-        }
-        let body: { provider?: unknown; apiKey?: unknown } = {};
-        try {
-          const parsed = JSON.parse(capped.text || '{}') as unknown;
-          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            return adminJson({ ok: false, error: 'bad_json' }, 400);
-          }
-          body = parsed as { provider?: unknown; apiKey?: unknown };
-        } catch {
-          return adminJson({ ok: false, error: 'invalid_json' }, 400);
-        }
-        const provider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : '';
-        if (!provider || !/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(provider)) {
-          return adminJson({ ok: false, error: 'invalid_provider', message: 'Invalid provider identifier.' }, 400);
-        }
-        const apiKey = typeof body.apiKey === 'string' ? body.apiKey : '';
-        if (!apiKey.trim()) {
-          return adminJson({ ok: false, error: 'invalid_api_key', message: 'API key must be non-empty.' }, 400);
-        }
+        const body = await readAdminJsonObject(request);
+        if (!body.ok) return refuseAdmin(span, body);
+        const { provider, apiKey, refusal } = readApiKeyChange({ fields: body.value });
+        if (refusal) return refuseAdmin(span, refusal);
         const saved = await deps.apiKeyVaultStore.setApiKey({
           userId,
           provider,

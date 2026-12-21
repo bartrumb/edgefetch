@@ -4,53 +4,43 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
-func isAllowedMCPOriginHeader(rawOrigin, hubPublicOrigin string) bool {
-	rawOrigin = strings.TrimSpace(rawOrigin)
-	if rawOrigin == "" {
-		return true
-	}
-	ou, err := url.Parse(rawOrigin)
-	if err != nil || (ou.Scheme != "http" && ou.Scheme != "https") || ou.Host == "" || ou.User != nil {
+// admitMCPOrigin sets the CORS headers for a browser and answers its preflight. It returns false if the request is
+// answered, by that or because the page is not a trusted one.
+func (h *RouteHandler) admitMCPOrigin(w http.ResponseWriter, r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if !hubrules.TrustedBrowserOrigin(origin, h.publicOriginOf(r), h.deps.RedirectAllowlist) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "forbidden_origin"})
 		return false
 	}
-	if isLoopbackHostnameOnly(ou.Hostname()) {
-		return true
-	}
-	normalized := strings.ToLower(ou.Scheme + "://" + ou.Host)
-	return strings.EqualFold(normalized, strings.TrimRight(strings.TrimSpace(hubPublicOrigin), "/"))
-}
-
-func applyMCPResponseCORS(w http.ResponseWriter, r *http.Request) {
-	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+	if origin != "" {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Vary", "Origin")
 		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Traceparent")
 		w.Header().Set("Access-Control-Expose-Headers", "Mcp-Protocol-Version, X-Trace-Id, Traceparent")
 	}
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return false
+	}
+	return true
 }
 
 // HandleMCP serves MCP over Streamable HTTP. What a request gets is decided in internal/mcpserver.
 func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
+	if !h.admitMCPOrigin(w, r) {
+		return
+	}
 	origin := h.publicOriginOf(r)
-	if !isAllowedMCPOriginHeader(r.Header.Get("Origin"), origin) {
-		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "forbidden_origin"})
-		return
-	}
-	applyMCPResponseCORS(w, r)
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
 	p := h.principalOf(r)
 	if !p.Authenticated {
 		w.Header().Set("WWW-Authenticate", "Bearer")

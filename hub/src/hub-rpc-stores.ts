@@ -14,8 +14,6 @@ export function hubOAuthStore(hub: Hub): OAuthStore {
     putCode: (c) => hub().oauthPutCode(c),
     consumeCode: (h, now) => hub().oauthConsumeCode(h, now),
     putTokenPair: (p) => hub().oauthPutTokenPair(p),
-    getAccessToken: (h, now) => hub().oauthGetAccessToken(h, now),
-    consumeRefreshToken: (h, now) => hub().oauthConsumeRefreshToken(h, now),
     getRefreshTokenLineageHint: (h, now) => hub().oauthGetRefreshTokenLineageHint(h, now),
     rotateRefreshToken: (p) => hub().oauthRotateRefreshToken(p),
     listGrants: (now, userId) => hub().oauthListGrants(now, userId),
@@ -36,7 +34,6 @@ export function hubOAuthStore(hub: Hub): OAuthStore {
     getUser: (id) => hub().oauthGetUser(id),
     listUsers: () => hub().oauthListUsers(),
     countUsers: () => hub().oauthCountUsers(),
-    updateUserRole: (id, role, promotedByOwnerId) => hub().oauthUpdateUserRole(id, role, promotedByOwnerId),
     resolveMcpAccessToken: (params) => hub().oauthResolveMcpAccessToken(params),
     enforcePinnedFounderOwners: (pinnedOwnerId) => hub().oauthEnforcePinnedFounderOwners(pinnedOwnerId),
   };

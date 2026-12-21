@@ -1,6 +1,7 @@
 /**
  * Named caller keys: one API key per caller (an app, script or teammate), managed from the admin Access tab.
  *
+ * - The rules (shape, scopes, names, limits) are in Go (`internal/hubrules/callerkeys.go`).
  * - Format `ef_<prefix>_<secret>`: `prefix` is 12 public alphanumerics used to find the row, `secret` is 32 random
  *   bytes (base64url). Only SHA-256(key) is stored; the presented key's hash is compared in constant time.
  * - Scopes: `fetch` (POST /fetch, /fetch/batch, /v1/*, /compat/*), `mcp` (/mcp), `admin-read` (GET /agents).
@@ -16,17 +17,11 @@ import { bytesToBase64Url, sha256Base64Url } from './bytes';
 import { sameBytes } from './auth';
 import type { SqlStorageLike } from './oauth';
 
-export const CALLER_KEY_SCOPES = ['fetch', 'mcp', 'admin-read'] as const;
-export type CallerKeyScope = (typeof CALLER_KEY_SCOPES)[number];
-export const DEFAULT_CALLER_KEY_SCOPES: readonly CallerKeyScope[] = ['fetch'];
+export type CallerKeyScope = 'fetch' | 'mcp' | 'admin-read';
 
 /** Writes of a key's last-used time (and its buffered use count) are throttled to one per this interval. */
 export const CALLER_KEY_LAST_USED_WRITE_MS = 60_000;
-export const CALLER_KEY_NAME_MAX = 64;
-export const MAX_CALLER_KEYS = 200;
-export const CALLER_KEY_PREFIX_LEN = 12;
-const CALLER_KEY_ROUTE_MAX = 120;
-export const CALLER_KEY_EVENTS_MAX_READ = 500;
+const CALLER_KEY_EVENTS_MAX_READ = 500;
 
 /** A named caller key as stored: the key itself is never stored, only its SHA-256 (base64url). */
 export interface CallerKeyRow {
@@ -82,7 +77,7 @@ export interface ResolveCallerKeyParams {
 }
 
 export type LegacyCallerTokenKind = 'caller_token' | 'caller_token_previous' | 'mcp_token';
-export const LEGACY_CALLER_TOKEN_KINDS: readonly LegacyCallerTokenKind[] = ['caller_token', 'caller_token_previous', 'mcp_token'];
+const LEGACY_CALLER_TOKEN_KINDS: readonly LegacyCallerTokenKind[] = ['caller_token', 'caller_token_previous', 'mcp_token'];
 
 export interface LegacyCallerTokenUsage {
   kind: LegacyCallerTokenKind;
@@ -131,61 +126,11 @@ function randomAlnum(len: number): string {
 
 /** Generates a named caller key `ef_<prefix>_<secret>`, shown to the owner once. */
 export async function generateCallerKey(): Promise<{ id: string; prefix: string; key: string; keyHash: string }> {
-  const prefix = randomAlnum(CALLER_KEY_PREFIX_LEN);
+  const prefix = randomAlnum(12);
   const secret = new Uint8Array(32);
   crypto.getRandomValues(secret);
   const key = `ef_${prefix}_${bytesToBase64Url(secret)}`;
   return { id: randomAlnum(10), prefix, key, keyHash: await sha256Base64Url(key) };
-}
-
-const CALLER_KEY_RE = new RegExp(`^ef_([A-Za-z0-9]{${CALLER_KEY_PREFIX_LEN}})_([A-Za-z0-9_-]{43,128})$`);
-
-/** Returns the public prefix when `token` has the caller-key shape, else null (no lookup is attempted). */
-export function parseCallerKeyPrefix(token: string): string | null {
-  const m = CALLER_KEY_RE.exec(token);
-  return m ? (m[1] as string) : null;
-}
-
-/** Normalizes an owner-supplied key name (no control characters, trimmed, bounded). */
-export function normalizeCallerKeyName(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const name = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CALLER_KEY_NAME_MAX);
-  return name.length > 0 ? name : null;
-}
-
-/** `undefined` means the default (`fetch` only); an explicit list must be non-empty and contain only known scopes. */
-export function normalizeCallerKeyScopes(raw: unknown): CallerKeyScope[] | null {
-  if (raw === undefined || raw === null) return [...DEFAULT_CALLER_KEY_SCOPES];
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > CALLER_KEY_SCOPES.length) return null;
-  const out: CallerKeyScope[] = [];
-  for (const s of raw) {
-    if (typeof s !== 'string' || !(CALLER_KEY_SCOPES as readonly string[]).includes(s)) return null;
-    if (!out.includes(s as CallerKeyScope)) out.push(s as CallerKeyScope);
-  }
-  return CALLER_KEY_SCOPES.filter((s) => out.includes(s));
-}
-
-function parseStoredScopes(raw: unknown): CallerKeyScope[] {
-  const parts = String(raw ?? '').split(',');
-  return CALLER_KEY_SCOPES.filter((s) => parts.includes(s));
-}
-
-/** Which scope a caller key needs for this path (only consulted for caller keys, never for owner or OAuth tokens). */
-export function requiredCallerKeyScope(pathname: string): CallerKeyScope {
-  if (pathname === '/mcp' || pathname.startsWith('/mcp/')) return 'mcp';
-  if (pathname === '/agents') return 'admin-read';
-  return 'fetch';
-}
-
-/** `METHOD /path` with no query string (targets and other parameters stay out of the usage record). */
-export function callerRouteLabel(request: Request): string {
-  let path = '';
-  try {
-    path = new URL(request.url).pathname;
-  } catch {
-    path = '';
-  }
-  return `${request.method.toUpperCase()} ${path}`.slice(0, CALLER_KEY_ROUTE_MAX);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -215,13 +160,13 @@ export async function noteLegacyCallerTokenUse(params: {
   /** May be absent (some callers authenticate owner tokens without a hub store); tracking is then skipped. */
   store: Pick<CallerKeyStoreMethods, 'recordLegacyCallerTokenUse'> | null | undefined;
   request: Request;
+  route: string;
   kind: LegacyCallerTokenKind;
   now: number;
 }): Promise<void> {
-  const store = params.store;
+  const { store, route } = params;
   if (!store) return;
   if (!claimRequestUseCount(params.request)) return;
-  const route = callerRouteLabel(params.request);
   const p = legacyPending.get(params.kind) ?? { count: 0, route, lastFlushAt: null };
   p.count += 1;
   p.route = route;
@@ -307,7 +252,7 @@ function summaryFromSql(r: CallerKeySqlRow): CallerKeySummary {
     id: String(r.id),
     name: String(r.name),
     prefix: String(r.prefix),
-    scopes: parseStoredScopes(r.scopes),
+    scopes: String(r.scopes).split(',') as CallerKeyScope[],
     createdAt: Number(r.created_at),
     createdBy: String(r.created_by),
     lastUsedAt: r.last_used_at == null ? null : Number(r.last_used_at),

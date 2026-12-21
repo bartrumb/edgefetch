@@ -23,6 +23,7 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 	deps.GetRobotsBypassHosts = s.effectiveRobotsBypassHosts
 	deps.SessionSecret = firstNonEmpty(w.sessionSecret, s.cfg.CallerToken)
 	deps.PublicOrigin = w.publicOrigin
+	deps.RedirectAllowlist = w.redirectAllowlist()
 	deps.VaultMasterKey = w.vaultKey
 	deps.Capabilities = s.capabilitiesPayload
 	deps.CatalogStore = newCatalogStore()

@@ -40,6 +40,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -55,7 +56,6 @@ const (
 )
 
 var (
-	reSiteID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 	reJobID  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	reSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
@@ -262,29 +262,17 @@ type Server struct {
 	maxBlobCap         int
 }
 
-// ParseAgentTokensJSON parses `EDGEFETCH_AGENT_TOKENS` (`{"site-1":"<token>"}`) and enforces >= 24-char secrets.
+// ParseAgentTokensJSON reads `EDGEFETCH_AGENT_TOKENS` (`{"site-1":"<token>"}`). A hub does not start with an entry that
+// no node could use.
 func ParseAgentTokensJSON(raw string) (map[string]string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return nil, nil
+	sites, problems, err := hubrules.ParseNodeTokens(raw)
+	if err == nil && len(problems) > 0 {
+		err = errors.New(strings.Join(problems, "; "))
 	}
-	var parsed map[string]string
-	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
-		return nil, fmt.Errorf("invalid EDGEFETCH_AGENT_TOKENS JSON: %w", err)
+	if err != nil {
+		return nil, err
 	}
-	out := make(map[string]string, len(parsed))
-	for k, v := range parsed {
-		site := strings.ToLower(strings.TrimSpace(k))
-		tok := strings.TrimSpace(v)
-		if !reSiteID.MatchString(site) {
-			return nil, fmt.Errorf("invalid site_id %q in EDGEFETCH_AGENT_TOKENS", k)
-		}
-		if len(tok) < agent.MinTokenLength {
-			return nil, fmt.Errorf("token for site %q must be at least %d characters", site, agent.MinTokenLength)
-		}
-		out[site] = tok
-	}
-	return out, nil
+	return sites, nil
 }
 
 // AuthSetupError returns why sign-in could not be set up, or nil. A server with such an error answers only the health
@@ -620,6 +608,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.authMgr != nil {
+		r = r.WithContext(hubauth.WithOrigin(r.Context(), origin))
 		if !s.cfg.DisableOAuth && s.authMgr.HandleOAuthOrWellKnown(w, r, origin) {
 			return
 		}
@@ -651,6 +640,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, code, map[string]string{"error": "loopback_origin_rejected", "message": msg})
 			return
 		}
+	} else if r.URL.Path == "/mcp" && s.routes != nil && !s.routes.admitMCPOrigin(w, r) {
+		// A browser sends its preflight without a token.
+		return
 	}
 
 	ownerOnly := r.URL.Path == "/fetch" || r.URL.Path == "/agents"
@@ -804,52 +796,23 @@ func (s *Server) isCallerAuthorized(r *http.Request) bool {
 	if got == "" {
 		return false
 	}
-	return constantTimeEquals(got, want)
+	return hubrules.MatchesSecret(got, want)
 }
 
 func (s *Server) authorizeAgent(r *http.Request) (string, bool) {
-	siteID, _, ok := s.authorizeAgentWithSubprotocol(r)
-	return siteID, ok
-}
-
-func (s *Server) authorizeAgentWithSubprotocol(r *http.Request) (siteID string, wantsSubproto bool, ok bool) {
-	tok := extractBearer(r)
-	if tok == "" {
-		tok = strings.TrimSpace(r.Header.Get("X-Agent-Token"))
-	}
-	subTok, subProto := extractAgentSubprotocolToken(r)
-	if tok == "" {
-		tok = subTok
-	}
-	if tok == "" {
-		return "", subProto, false
-	}
-	hdrSite := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Agent-Site")))
-	if hdrSite == "" && r.URL != nil {
-		hdrSite = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("site")))
-	}
-	mappedSites := make(map[string]bool, len(s.cfg.AgentTokens))
-
-	if len(s.cfg.AgentTokens) > 0 {
-		matchedSite := ""
-		for site, secret := range s.cfg.AgentTokens {
-			mappedSites[site] = true
-			if len(secret) >= agent.MinTokenLength && constantTimeEquals(tok, secret) {
-				matchedSite = site
-			}
-		}
-		if matchedSite != "" && (hdrSite == "" || hdrSite == matchedSite) {
-			return matchedSite, subProto, true
-		}
-	}
-
-	shared := strings.TrimSpace(s.cfg.AgentToken)
-	if len(shared) >= agent.MinTokenLength && constantTimeEquals(tok, shared) {
-		if reSiteID.MatchString(hdrSite) && !mappedSites[hdrSite] {
-			return hdrSite, subProto, true
-		}
-	}
-	return "", subProto, false
+	token, site := hubrules.NodeRequest{
+		Method: r.Method, Path: r.URL.Path, SiteParam: r.URL.Query().Get("site"),
+		Authorization: r.Header.Get("Authorization"),
+		AgentToken:    r.Header.Get("X-Agent-Token"),
+		AgentSite:     r.Header.Get("X-Agent-Site"),
+		Upgrade:       r.Header.Get("Upgrade"),
+		Protocols:     strings.Join(r.Header.Values("Sec-WebSocket-Protocol"), ","),
+	}.Credentials()
+	// This hub issues no node tokens from its dashboard.
+	decision := hubrules.AuthorizeNode(token, site, hubrules.NodeSecrets{
+		Sites: s.cfg.AgentTokens, Shared: strings.TrimSpace(s.cfg.AgentToken),
+	}, &hubrules.IssuedNodeToken{})
+	return decision.Site, decision.OK
 }
 
 func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
@@ -857,7 +820,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
 		return
 	}
-	siteID, wantsSubproto, ok := s.authorizeAgentWithSubprotocol(r)
+	siteID, ok := s.authorizeAgent(r)
 	if !ok {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
@@ -866,7 +829,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	acceptOpts := &websocket.AcceptOptions{
 		CompressionMode: websocket.CompressionDisabled,
 	}
-	if wantsSubproto {
+	if offersNodeProtocol(r) {
 		acceptOpts.Subprotocols = []string{"edgefetch-agent"}
 	}
 	conn, err := websocket.Accept(w, r, acceptOpts)
@@ -1468,7 +1431,7 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	site := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("site")))
-	if site != "" && !reSiteID.MatchString(site) {
+	if site != "" && !hubrules.ValidSiteID(site) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_site"})
 		return
 	}
@@ -1529,23 +1492,8 @@ func (s *Server) handleCallerExtractors(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func extractBearer(r *http.Request) string {
-	val := strings.TrimSpace(r.Header.Get("Authorization"))
-	if len(val) < 8 || !strings.EqualFold(val[:7], "Bearer ") {
-		return ""
-	}
-	return strings.TrimSpace(val[7:])
-}
-
 func extractCallerToken(r *http.Request) string {
-	if b := extractBearer(r); b != "" {
-		return b
-	}
-	apiKey := strings.TrimSpace(r.Header.Get("X-Api-Key"))
-	if apiKey != "" && !strings.ContainsAny(apiKey, " \t\r\n") {
-		return apiKey
-	}
-	return ""
+	return hubrules.PresentedToken(r.Header.Get("Authorization"), r.Header.Get("X-Api-Key"))
 }
 
 func constantTimeEquals(a, b string) bool {

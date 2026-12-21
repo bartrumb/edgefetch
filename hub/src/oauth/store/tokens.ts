@@ -1,36 +1,27 @@
 /** Access and refresh tokens: issuing a pair and looking tokens up. Rotation is in `token-rotation.ts`. */
-import {
-  MAX_OAUTH_GRANTS_PER_OPEN_USER,
-  MAX_OAUTH_GRANTS_PER_USER,
-  MAX_OAUTH_TOKENS_GLOBAL,
-  MAX_OAUTH_TOKENS_NON_OWNER_GLOBAL,
-  MAX_OAUTH_TOKENS_OPEN_GLOBAL,
-  MAX_OAUTH_TOKENS_PER_OPEN_USER,
-  MAX_OAUTH_TOKENS_PER_USER,
-} from '../limits';
-import { OAuthQuotaExceededError, type OAuthStore } from '../types';
+import { OAuthQuotaExceededError, type OAuthStore, type OAuthTokenRecord } from '../types';
 import { normalizeRoleForUser, type OAuthDb } from './schema';
-import { rotateRefreshToken } from './token-rotation';
+import { findActiveRefreshToken, rotateRefreshToken } from './token-rotation';
+
+export interface AccessTokenLookup {
+  getAccessToken(tokenHash: string, now: number): OAuthTokenRecord | null;
+}
 
 export function tokenMethods(db: OAuthDb): Pick<
   OAuthStore,
   | 'putTokenPair'
-  | 'getAccessToken'
-  | 'consumeRefreshToken'
   | 'getRefreshTokenLineageHint'
   | 'rotateRefreshToken'
-> {
-  const { ensureMultiUserColumns, classifySqliteAdmissionTier, sql } = db;
+> &
+  AccessTokenLookup {
+  const { ensureMultiUserColumns, quotaFor, sql } = db;
 
   return {
     putTokenPair(p) {
       ensureMultiUserColumns();
       const userId = p.userId ?? 'owner';
       const userRole = normalizeRoleForUser(userId, p.userRole);
-      const tier = classifySqliteAdmissionTier(userId);
-      const isOwnerTier = tier === 'owner';
-      const userGrantCap = tier === 'open' ? MAX_OAUTH_GRANTS_PER_OPEN_USER : MAX_OAUTH_GRANTS_PER_USER;
-      const userTokenCap = tier === 'open' ? MAX_OAUTH_TOKENS_PER_OPEN_USER : MAX_OAUTH_TOKENS_PER_USER;
+      const { tier, grants: userGrantCap, tokens: userTokenCap, globalTokens: effectiveGlobalCap } = quotaFor(userId);
       sql.exec('DELETE FROM oauth_tokens WHERE expires_at <= ?', p.createdAt);
       sql.exec('DELETE FROM oauth_grant_rate_limits WHERE reset_at <= ?', p.createdAt);
       // Ensure at most 1 used marker per grant for this user before checking caps
@@ -93,12 +84,6 @@ export function tokenMethods(db: OAuthDb): Pick<
         userTokenCap - 2,
       );
       const totalTokens = sql.exec<{ c: number }>('SELECT COUNT(*) AS c FROM oauth_tokens').toArray()[0]?.c ?? 0;
-      const effectiveGlobalCap =
-        tier === 'owner'
-          ? MAX_OAUTH_TOKENS_GLOBAL
-          : tier === 'open'
-            ? MAX_OAUTH_TOKENS_OPEN_GLOBAL
-            : MAX_OAUTH_TOKENS_NON_OWNER_GLOBAL;
       if (totalTokens + 2 > effectiveGlobalCap) {
         const needed = totalTokens + 2 - effectiveGlobalCap;
         if (tier === 'open') {
@@ -137,7 +122,7 @@ export function tokenMethods(db: OAuthDb): Pick<
         }
         const afterTrimTotal = sql.exec<{ c: number }>('SELECT COUNT(*) AS c FROM oauth_tokens').toArray()[0]?.c ?? 0;
         if (afterTrimTotal + 2 > effectiveGlobalCap) {
-          if (!isOwnerTier) {
+          if (tier !== 'owner') {
             throw new OAuthQuotaExceededError();
           }
           sql.exec(
@@ -224,55 +209,7 @@ export function tokenMethods(db: OAuthDb): Pick<
         expiresAt: r.expires_at,
       };
     },
-    consumeRefreshToken(tokenHash, now) {
-      ensureMultiUserColumns();
-      const rows = sql
-        .exec<{
-          grant_id: string;
-          kind: string;
-          client_id: string;
-          client_name: string;
-          scopes_json: string;
-          resource: string;
-          user_id?: string;
-          user_role?: string;
-          created_at: number;
-          expires_at: number;
-        }>("SELECT * FROM oauth_tokens WHERE token_hash = ? AND kind = 'refresh'", tokenHash)
-        .toArray();
-      const r = rows[0];
-      if (!r) return null;
-      // Rotate both previous access & refresh tokens under this grant before minting the fresh pair.
-      sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', r.grant_id);
-      if (r.expires_at <= now) return null;
-      const userId = r.user_id || 'owner';
-      return {
-        grantId: r.grant_id,
-        kind: 'refresh',
-        clientId: r.client_id,
-        clientName: r.client_name,
-        scopes: JSON.parse(r.scopes_json) as string[],
-        resource: r.resource,
-        userId,
-        userRole: normalizeRoleForUser(userId, r.user_role),
-        createdAt: r.created_at,
-        expiresAt: r.expires_at,
-      };
-    },
-    getRefreshTokenLineageHint(refreshHash, now) {
-      ensureMultiUserColumns();
-      const row = sql
-        .exec<{ grant_id: string; rotation_counter?: number; expires_at: number }>(
-          "SELECT grant_id, rotation_counter, expires_at FROM oauth_tokens WHERE token_hash = ? AND kind = 'refresh' AND used_at IS NULL LIMIT 1",
-          refreshHash,
-        )
-        .toArray()[0];
-      if (!row || row.expires_at <= now || !row.grant_id) return null;
-      return {
-        grantId: row.grant_id,
-        rotationCounter: Number(row.rotation_counter ?? 0),
-      };
-    },
+    getRefreshTokenLineageHint: (refreshHash, now) => findActiveRefreshToken(db, refreshHash, now),
     rotateRefreshToken: (params) => rotateRefreshToken(db, params),
   };
 }

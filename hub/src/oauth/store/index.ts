@@ -1,15 +1,15 @@
 import { createSqliteCallerKeyMethods } from '../../caller-keys';
-import type { HubUserRecord, OAuthStore, OAuthTokenRecord, SqlStorageLike } from '../types';
+import type { HubUserRecord, OAuthStore, SqlStorageLike } from '../types';
 import { clientMethods } from './clients';
 import { codeMethods } from './codes';
 import { grantMethods } from './grants';
 import { lockoutMethods } from './lockouts';
 import { openOAuthDb } from './schema';
-import { tokenMethods } from './tokens';
+import { type AccessTokenLookup, tokenMethods } from './tokens';
 import { userMethods } from './users';
 
 /** SQLite-backed `OAuthStore` living inside `AgentHubDO` (requires zero separate KV namespaces). */
-export function createSqliteOAuthStore(sql: SqlStorageLike): OAuthStore {
+export function createSqliteOAuthStore(sql: SqlStorageLike): OAuthStore & AccessTokenLookup {
   const db = openOAuthDb(sql);
   const { demoteUnapprovedOwnersSqlite } = db;
 
@@ -23,7 +23,7 @@ export function createSqliteOAuthStore(sql: SqlStorageLike): OAuthStore {
     ...lockoutMethods(db),
     /** Looks the token and its user up in one round trip. */
     resolveMcpAccessToken(params) {
-      const token = this.getAccessToken(params.tokenHash, params.now) as OAuthTokenRecord | null;
+      const token = this.getAccessToken(params.tokenHash, params.now);
       if (!token) return { token: null, user: null };
       const uid = token.userId ?? 'owner';
       if (uid === 'owner') return { token, user: null };

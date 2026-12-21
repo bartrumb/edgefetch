@@ -25,12 +25,12 @@ import {
   type AdminSessionContext,
   type AdminSignInContext,
   buildAdminRequestContext,
-  resolveMutationOp,
+  readAdminOp,
 } from './admin/context';
 import type { AdminPortalDeps } from './admin/deps';
 import { handleAdminFetch } from './admin/fetch-tester';
 import { handleGrantRevoke } from './admin/grants';
-import { adminJson, withAdminAuditSpan } from './admin/http';
+import { adminJson, refuseAdmin, withAdminAuditSpan } from './admin/http';
 import { handleNodeTokenList, handleNodeTokenMutation } from './admin/node-tokens';
 import {
   handleAffinityClear,
@@ -52,9 +52,9 @@ import {
   handleSignedOut,
 } from './admin/sign-in';
 import { handleState, handleUserList } from './admin/state';
-import { handleUserDelete, handleUserRole } from './admin/users';
+import { handleUserChange } from './admin/users';
 import { sameBytes } from './auth';
-import { resolveSessionSecret } from './github-auth';
+import { signInSettings } from './github-auth';
 import { resolveCallerUserId } from './mcp-vault';
 import { isSameOriginFormPost, verifyLiveAdminSession } from './oauth';
 
@@ -99,8 +99,7 @@ const OWNER_MUTATIONS: AdminRoute[] = [
   handleSecretMutation,
   handleRobotsBypassUpdate,
   handlePolicyMutation,
-  handleUserRole,
-  handleUserDelete,
+  handleUserChange,
   handleEventsClear,
   handleAffinityClear,
   handleTelemetryToggle,
@@ -118,37 +117,21 @@ async function firstResponse(routes: AdminRoute[], c: AdminSessionContext): Prom
 
 /** Runs a mutation: the CSRF check, then the member routes, then the owner check, then the owner routes. */
 async function handleMutation(c: AdminSessionContext): Promise<Response | null> {
-  const { request, session, apiOp } = c;
+  const { request, session, op } = c;
 
-  const hdrCsrf = request.headers.get('x-csrf-token') ?? '';
-  if (!hdrCsrf || !sameBytes(hdrCsrf, session.csrf)) {
-    if (apiOp) {
-      return withAdminAuditSpan(apiOp, async (span) => {
-        span.setAttributes({ 'admin.outcome': 'invalid_csrf', 'http.response.status_code': 403 });
-        span.setStatus(false, 'invalid_csrf');
-        return adminJson({ error: 'invalid_csrf' }, 403);
-      });
-    }
-    return adminJson({ error: 'invalid_csrf' }, 403);
-  }
+  const refuse = (error: string, message?: string) =>
+    withAdminAuditSpan(op.name, async (span) => {
+      span.setAttribute('admin.user_id', session.userId);
+      return refuseAdmin(span, { status: 403, error, message });
+    });
+
+  const csrf = request.headers.get('x-csrf-token');
+  if (!csrf || !sameBytes(csrf, session.csrf)) return refuse('invalid_csrf');
 
   const memberResponse = await firstResponse(MEMBER_MUTATIONS, c);
   if (memberResponse) return memberResponse;
 
-  if (session.role !== 'owner') {
-    if (apiOp) {
-      return withAdminAuditSpan(apiOp, async (span) => {
-        span.setAttributes({
-          'admin.user_id': session.userId,
-          'admin.outcome': 'forbidden_role',
-          'http.response.status_code': 403,
-        });
-        span.setStatus(false, 'forbidden_role');
-        return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
-      });
-    }
-    return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
-  }
+  if (session.role !== 'owner') return refuse('forbidden_role', 'Owner role required');
 
   return firstResponse(OWNER_MUTATIONS, c);
 }
@@ -159,14 +142,14 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
   if (path !== '/admin' && !path.startsWith('/admin/')) return null;
 
   const base = buildAdminRequestContext(request, url, deps);
-  const { ghEnv, hasOwnerSecret, ownerSecret, cookieAttrs } = base;
-  const signingSecret = resolveSessionSecret(ghEnv) ?? (hasOwnerSecret ? ownerSecret : undefined);
+  const { ghEnv, cookieAttrs } = base;
+  const { signingSecret, secretProblem } = signInSettings(ghEnv);
 
   const github = await handleGitHubSignIn(base);
   if (github) return github;
 
   if (!signingSecret) {
-    return adminJson({ error: 'owner_secret_unconfigured' }, 503);
+    return adminJson({ error: 'owner_secret_unconfigured', ...(secretProblem ? { message: secretProblem } : {}) }, 503);
   }
 
   const nowMs = Date.now();
@@ -175,7 +158,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     signingSecret,
     store: deps.oauthStore,
     now: nowMs,
-    strictHostPrefix: cookieAttrs.strictHostPrefix,
+    secure: cookieAttrs.secure,
     githubAuthEnv: ghEnv,
   });
 
@@ -190,8 +173,8 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
   const signedOutRoute = (await handleAdminPage(signIn)) ?? (await handleOwnerTokenLogin(signIn)) ?? (await handleLogout(signIn));
   if (signedOutRoute) return signedOutRoute;
 
-  const apiOp = resolveMutationOp(request, path);
-  if (!session.ok) return handleSignedOut(signIn, apiOp);
+  const op = readAdminOp(request, path);
+  if (!session.ok) return handleSignedOut(signIn, op);
 
   const c: AdminSessionContext = {
     ...base,
@@ -199,7 +182,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     userId: resolveCallerUserId(session as { userId?: string }),
     safeFetch: deps.safePublicFetch ?? fetch,
     selfHost: deps.selfHost ?? url.hostname,
-    apiOp,
+    op,
   };
   const read = await firstResponse(SIGNED_IN_READS, c);
   if (read) return read;

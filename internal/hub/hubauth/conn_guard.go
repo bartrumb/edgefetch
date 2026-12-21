@@ -548,22 +548,3 @@ func ParseRedirectAllowlist(raw string) []string {
 	}
 	return out
 }
-
-func normalizeOAuthResource(raw, origin string) (string, bool) {
-	canon := strings.TrimRight(origin, "/") + "/mcp"
-	if strings.TrimSpace(raw) == "" {
-		return canon, true
-	}
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Host == "" {
-		return "", false
-	}
-	candOrig, oErr := formatCanonicalOrigin(u.Scheme, u.Host)
-	if oErr != nil || !strings.EqualFold(candOrig, strings.TrimRight(origin, "/")) {
-		return "", false
-	}
-	if u.Path == "" || u.Path == "/" || u.Path == "/mcp" {
-		return canon, true
-	}
-	return "", false
-}

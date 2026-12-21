@@ -1,8 +1,18 @@
 import type { FetchTarget } from '../agent-hub';
-import { SITE_ID_PATTERN } from '../auth';
-import { readBodyTextCapped } from '../safe-input';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
-import { adminJson, withAdminAuditSpan } from './http';
+import { adminJson, readAdminJsonObject, refuseAdmin, withAdminAuditSpan } from './http';
+
+interface TestFetch {
+  url: string;
+  kind: string;
+  target: FetchTarget;
+  site?: string;
+  includeBody: boolean;
+  respectRobots: boolean;
+  pauseMs: number;
+  pauseJitterMs: number;
+}
 
 /** `POST /admin/api/fetch`: the dashboard's crawl tester. Owner only. */
 export async function handleAdminFetch(c: AdminSessionContext): Promise<Response | null> {
@@ -10,77 +20,22 @@ export async function handleAdminFetch(c: AdminSessionContext): Promise<Response
 
   if (path === '/admin/api/fetch') {
     return withAdminAuditSpan('fetch', async (span) => {
-      const capped = await readBodyTextCapped(request, 65_536);
-      if (!capped.ok) {
-        const st = capped.error === 'too_large' ? 413 : 400;
-        span.setAttributes({ 'admin.outcome': 'payload_too_large', 'http.response.status_code': st });
-        span.setStatus(false, 'payload_too_large');
-        return adminJson({ error: 'payload_too_large' }, st);
-      }
-      let body: {
-        url?: string;
-        kind?: string;
-        target?: string;
-        site?: string;
-        pauseMs?: number;
-        pauseJitterMs?: number;
-        respectRobots?: boolean;
-        robots?: boolean;
-        includeBody?: boolean;
-      } = {};
-      if (capped.text.trim()) {
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(capped.text);
-        } catch {
-          span.setAttributes({ 'admin.outcome': 'invalid_json', 'http.response.status_code': 400 });
-          span.setStatus(false, 'invalid_json');
-          return adminJson({ error: 'invalid_json' }, 400);
-        }
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          span.setAttributes({ 'admin.outcome': 'bad_json', 'http.response.status_code': 400 });
-          span.setStatus(false, 'bad_json');
-          return adminJson({ error: 'bad_json' }, 400);
-        }
-        body = parsed as typeof body;
-      }
-      if (!body.url || typeof body.url !== 'string') {
-        span.setAttributes({ 'admin.outcome': 'missing_url', 'http.response.status_code': 400 });
-        span.setStatus(false, 'missing_url');
-        return adminJson({ error: 'missing_url' }, 400);
-      }
-      span.setAttribute('url.full', body.url.trim());
-      const rawTarget = typeof body.target === 'string' ? body.target.toLowerCase() : deps.defaultTarget;
-      const target = (rawTarget === 'container' ? 'auto' : rawTarget) as FetchTarget;
-      if (!deps.allowedTargets.includes(target)) {
-        span.setAttributes({ 'admin.outcome': 'invalid_target', 'http.response.status_code': 400 });
-        span.setStatus(false, 'invalid_target');
-        return adminJson({ error: 'invalid_target' }, 400);
-      }
-      const site = typeof body.site === 'string' && body.site.trim() ? body.site.trim().toLowerCase() : undefined;
-      if (site && !SITE_ID_PATTERN.test(site)) {
-        span.setAttributes({ 'admin.outcome': 'invalid_site', 'http.response.status_code': 400 });
-        span.setStatus(false, 'invalid_site');
-        return adminJson({ error: 'invalid_site' }, 400);
-      }
-
-      const respectRobots =
-        typeof body.respectRobots === 'boolean' ? body.respectRobots : body.robots !== false;
-
-      const allowedAdminKinds = new Set(['feed', 'page', 'scrape', 'render', 'pdf', 'json']);
-      const adminKind = typeof body.kind === 'string' && allowedAdminKinds.has(body.kind) ? body.kind : 'scrape';
-      span.setAttributes({ 'crawler.target': target, 'crawler.kind': adminKind });
+      const body = await readAdminJsonObject(request, 65_536);
+      if (!body.ok) return refuseAdmin(span, body);
+      const { request: test, problem } = callCoreWasm<{ request: TestFetch; problem: string }>('read_test_fetch', {
+        fields: body.value,
+        defaultTarget: deps.defaultTarget,
+        targets: deps.allowedTargets,
+      });
+      const { url, kind, target, site, includeBody, respectRobots, pauseMs, pauseJitterMs } = test;
+      if (url) span.setAttribute('url.full', url);
+      if (problem) return refuseAdmin(span, { status: 400, error: problem });
+      span.setAttributes({ 'crawler.target': target, 'crawler.kind': kind });
       const callPayload = JSON.stringify({
         maxSeconds: 60,
-        options: {
-          includeBody: Boolean(body.includeBody),
-          respectRobots,
-          pauseMs: Math.min(30_000, Math.max(0, Math.floor(Number(body.pauseMs ?? 1500)))),
-          pauseJitterMs: Math.min(15_000, Math.max(0, Math.floor(Number(body.pauseJitterMs ?? 750)))),
-        },
-        requests: [{ id: 'admin-1', url: body.url.trim(), kind: adminKind }],
+        options: { includeBody, respectRobots, pauseMs, pauseJitterMs },
+        requests: [{ id: 'admin-1', url, kind }],
       });
-
       const out = await deps.executeFetch({ target, ...(site ? { site } : {}), body: callPayload });
       span.setAttributes({
         'crawler.via': out.via,

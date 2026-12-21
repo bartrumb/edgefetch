@@ -61,7 +61,7 @@ func (h *Health) report(call CallRecord, nowMs int64) string {
 
 // reserve books the next free moment for a request, at least gapMs after the one before. It returns why not when the
 // provider asked for a pause, or when the wait would be too long.
-func (h *Health) reserve(provider string, gapMs int, nowMs int64) (at int64, failure string) {
+func (h *Health) reserve(provider string, gapMs int, nowMs, untilMs int64) (at int64, failure string) {
 	if failure := h.cooling(provider, nowMs); failure != "" {
 		return 0, failure
 	}
@@ -70,6 +70,9 @@ func (h *Health) reserve(provider string, gapMs int, nowMs int64) (at int64, fai
 	at = max(nowMs, h.nextAt[provider])
 	if at-nowMs > MaxPacingWaitMs {
 		return 0, provider + "_pacing_wait"
+	}
+	if untilMs > 0 && at >= untilMs {
+		return 0, "timeout"
 	}
 	if h.nextAt == nil {
 		h.nextAt = map[string]int64{}

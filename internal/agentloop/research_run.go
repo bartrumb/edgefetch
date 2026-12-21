@@ -38,6 +38,7 @@ func RunResearch(ctx context.Context, in ResearchInput, host ResearchHost) (*Age
 // RunQuestion drives Question to its end. The refusal comes before anything is spent or stored.
 func RunQuestion(ctx context.Context, in QuestionInput, host ResearchHost) (*AgentRunRecord, *AgentRefusal) {
 	in.NowMs, in.LLM = time.Now().UnixMilli(), host.model()
+	in.HasLLM = in.LLM != nil
 	run, act, refusal := StartQuestion(in)
 	if refusal != nil {
 		return nil, refusal

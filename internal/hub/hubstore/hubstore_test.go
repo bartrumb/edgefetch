@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -565,5 +566,54 @@ func TestFetchesDoNotPushOutWarnings(t *testing.T) {
 	}
 	if !foundBypassUsed {
 		t.Errorf("robots_bypass_used crawl warning was not persisted immediately: %+v", savedEvents)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestExecuteWebSearchHonorsContextCancelDuringPacingWait(t *testing.T) {
+	providerHealth = websearch.Health{}
+	t.Cleanup(func() { providerHealth = websearch.Health{} })
+
+	var hits atomic.Int32
+	client := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			hits.Add(1)
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"web":{"results":[{"url":"https://a.example.com","title":"A","description":"a"}]}}`)),
+				Request:    r,
+			}, nil
+		}),
+	}
+	cfg := SearchConfig{BraveAPIKey: "brave-test-key", OperatorClient: client}
+
+	if _, err := ExecuteWebSearch(context.Background(), cfg, SearchParams{
+		Payload: []byte(`{"query":"first","providers":["brave"],"noCache":true}`),
+	}); err != nil {
+		t.Fatalf("first ExecuteWebSearch: %v", err)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("hits after first search = %d, want 1", hits.Load())
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := ExecuteWebSearch(ctx, cfg, SearchParams{
+		Payload: []byte(`{"query":"second","providers":["brave"],"noCache":true}`),
+	})
+	elapsed := time.Since(start)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("second ExecuteWebSearch err = %v, want context.DeadlineExceeded (elapsed %v)", err, elapsed)
+	}
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("cancelled search waited %v in pacing queue, want < 500ms", elapsed)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("cancelled search still fired provider call: hits = %d, want 1", hits.Load())
 	}
 }

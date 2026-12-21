@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 )
 
 // testHub answers the calls of a search in the order they were asked for. Its clock moves only when a test says so.
@@ -383,5 +385,67 @@ func TestSearchStopsAtItsTimeout(t *testing.T) {
 	ev.ID, ev.NowMs = act.Calls[0].ID, 2000
 	if act = s.Step(&Health{}, ev); act.Reply == nil || errorsOf(act.Reply)[0] != (ProviderError{"serper", "timeout"}) {
 		t.Fatalf("action = %+v", act)
+	}
+}
+
+func TestSearchPacingQueueLatencyAndTimeoutBounds(t *testing.T) {
+	// (a) Queue wait time must not count toward CallRecord.Ms / SoftFailure and falsely trip the breaker.
+	h := &Health{}
+	braveOK := `{"web":{"results":[{"url":"https://a.example.com","title":"A","description":"a"}]}}`
+	for i := range BreakerThreshold + 1 {
+		base := int64(i * 20_000)
+		h.nextAt = map[string]int64{"brave": base + 9_000}
+		s, act := StartSearch(h, searchInputAt(searchFor(`{"query":"x","providers":["brave"]}`, "brave"), base))
+		if act.WaitMs != 9_000 || len(act.Calls) != 0 {
+			t.Fatalf("iter %d start = %+v, want WaitMs=9000 and no calls", i, act)
+		}
+		act = s.Step(h, SearchEvent{NowMs: base + 9_000})
+		if len(act.Calls) != 1 || act.Calls[0].Provider == nil {
+			t.Fatalf("iter %d after wait = %+v, want 1 brave call", i, act)
+		}
+		act = s.Step(h, SearchEvent{ID: act.Calls[0].ID, NowMs: base + 9_150, Status: 200, Body: braveOK})
+		if act.Reply == nil {
+			t.Fatalf("iter %d expected final reply", i)
+		}
+		var braveStep *TraceStep
+		for _, step := range act.Reply.Body["trace"].([]TraceStep) {
+			if step.Step == "brave" {
+				braveStep = &step
+				break
+			}
+		}
+		if braveStep == nil || braveStep.Ms != 150 || h.circuits["brave"].Failures != 0 || BreakerLabel(h.circuits["brave"], base+9_150) != "closed" {
+			t.Fatalf("iter %d trace = %+v, breaker = %+v, want brave ms=150 failures=0 closed", i, act.Reply.Body["trace"], h.circuits["brave"])
+		}
+	}
+
+	// (b) Pacing slot beyond timeoutMs fails immediately without advancing nextAt or sending a 1ms call.
+	h2 := &Health{nextAt: map[string]int64{"brave": 2_500}}
+	_, act := StartSearch(h2, searchInputAt(searchFor(`{"query":"x","timeoutMs":1000,"providers":["brave"]}`, "brave"), 1_000))
+	if act.Reply == nil || act.WaitMs != 0 || len(act.Calls) != 0 {
+		t.Fatalf("expected immediate timeout reply, got %+v", act)
+	}
+	if !slices.Equal(errorsOf(act.Reply), []ProviderError{{"brave", "timeout"}}) {
+		t.Fatalf("errors = %+v, want brave timeout", errorsOf(act.Reply))
+	}
+	if h2.nextAt["brave"] != 2_500 {
+		t.Fatalf("nextAt advanced to %d, want unchanged 2500", h2.nextAt["brave"])
+	}
+
+	// (c) Rerank skips with fallback="timeout" instead of issuing a doomed 1ms call when now >= until.
+	in := searchInputAt(searchFor(`{"query":"x","timeoutMs":1000,"rerank":true}`, "serper"), 0)
+	in.HasRerankKey, in.RerankModel = true, "cohere/rerank-5-fast"
+	s3, act3 := StartSearch(&Health{}, in)
+	if len(act3.Calls) != 1 {
+		t.Fatalf("start calls = %+v", act3.Calls)
+	}
+	serperOK := `{"organic":[{"link":"https://a.example.com","title":"A","snippet":"a"},{"link":"https://b.example.com","title":"B","snippet":"b"}]}`
+	act3 = s3.Step(&Health{}, SearchEvent{ID: act3.Calls[0].ID, NowMs: 1_200, Status: 200, Body: serperOK})
+	if act3.Reply == nil || len(act3.Calls) != 0 {
+		t.Fatalf("expected immediate reply without rerank call when past deadline, got %+v", act3)
+	}
+	info, _ := act3.Reply.Body["rerank"].(*rerank.Info)
+	if info == nil || info.Fallback != "timeout" {
+		t.Fatalf("rerank info = %+v, want Fallback=timeout", info)
 	}
 }

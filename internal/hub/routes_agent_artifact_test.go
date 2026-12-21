@@ -206,3 +206,28 @@ func TestAskAboutHostileArtifact(t *testing.T) {
 		t.Fatalf("%d, %d fetches, %d turns: %s", rec.Code, fetched, *turns, rec.Body)
 	}
 }
+
+func TestArtifactQAZeroDataRetentionDoesNotPersist(t *testing.T) {
+	llm, turns := fakeChat(t, func(int, qaChat) map[string]any {
+		return map[string]any{"role": "assistant", "content": `{"answer":"should not run"}`}
+	})
+	rte := newRouteTestEnv(t, llm.Client())
+	rte.env["EDGEFETCH_LLM_PROVIDER"], rte.env["EDGEFETCH_LLM_BASE_URL"], rte.env["EDGEFETCH_LLM_MODEL"] = "ollama", llm.URL, "fake"
+	id := rte.handler.persistArtifact(context.Background(), "Rule 14: 500 EUR", "owner", "public")
+
+	rec, out := doJSONReq(t, rte.handler, "POST", "/v1/agent", map[string]any{
+		"prompt": "What is the limit?", "artifactId": id, "zeroDataRetention": true,
+	}, nil, nil)
+	if rec.Code != http.StatusBadRequest || out["error"] != "zdr_active" {
+		t.Fatalf("zdr artifact Q&A = %d %v, want 400 zdr_active", rec.Code, out)
+	}
+	if *turns != 0 {
+		t.Fatalf("LLM turns = %d, want 0", *turns)
+	}
+	rte.handler.mem.mu.RLock()
+	stored := len(rte.handler.mem.jobs)
+	rte.handler.mem.mu.RUnlock()
+	if stored != 0 {
+		t.Fatalf("stored jobs = %d, want 0 for zero-data-retention request", stored)
+	}
+}

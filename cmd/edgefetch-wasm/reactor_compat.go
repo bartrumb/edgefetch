@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/compat"
@@ -47,7 +48,11 @@ func handleAgentRequestRPC(op string, payload json.RawMessage) (any, bool, error
 		views := map[string]func(agentloop.AgentRunRecord) map[string]any{
 			"started": agentloop.StartedReply, "trace": agentloop.TraceReply, "steps": agentloop.StepsReply,
 		}
-		return map[string]any{"reply": views[p.View](p.Record)}, true, nil
+		fn, ok := views[p.View]
+		if !ok {
+			return nil, true, errors.New("unknown agent reply view: " + p.View)
+		}
+		return map[string]any{"reply": fn(p.Record)}, true, nil
 	}
 	return nil, false, nil
 }

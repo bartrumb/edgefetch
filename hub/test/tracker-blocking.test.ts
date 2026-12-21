@@ -19,6 +19,7 @@ import {
   buildTrackerListWsFrames,
   type StoredTrackerList,
 } from '../src/tracker-list';
+import type { HubSocketLike } from '../src/agent-hub';
 import { base64ToBytes, gunzip, gzip, sha256Hex } from '../src/bytes';
 import { replyEvents } from '../src/activity-log';
 import { bypassedHosts } from '../src/robots-bypass';
@@ -1070,12 +1071,33 @@ test('stored tracker bounds, empty frame array, malformed replyEvents, and redir
     });
     assert.ok(Array.isArray(emptyFrames) && emptyFrames.length === 0);
 
-    // 3. replyEvents must not throw TypeError when JSON results is non-array.
+    // 3. replyEvents must not throw TypeError when JSON results is non-array, and projects valid replies cleanly.
     for (const badBody of ['{"results":{}}', '{"results":"failed"}', '{"results":0}', '{"results":false}']) {
       const evs = replyEvents({ source: 'fetch', target: 'agent', via: 'hub', httpStatus: 500 }, badBody);
       assert.equal(evs.length, 1);
       assert.equal(evs[0]?.level, 'error');
     }
+    const validEvs = replyEvents(
+      { source: 'scrape', target: 'auto', via: 'agent:one', httpStatus: 200 },
+      JSON.stringify({
+        results: [
+          {
+            id: 'r1',
+            url: 'https://owned.example.com/p',
+            kind: 'page',
+            status: 200,
+            outcome: 'ok',
+            durationMs: 25,
+            blockedTrackers: 5,
+            timing: { ttfbMs: 4, reused: true, proto: 'h2' },
+            trace: [{ step: 'robots_bypass', host: 'owned.example.com' }],
+          },
+        ],
+      }),
+    );
+    assert.equal(validEvs.length, 2);
+    assert.equal(validEvs[0]?.event, 'robots_bypass_used');
+    assert.equal(validEvs[1]?.details?.blockedTrackers, 5);
 
     // 4. recordBypass captures redirected robots_bypass hosts from reply trace on 200 and ignores 500.
     const makeSpan = () => {
@@ -1108,6 +1130,57 @@ test('stored tracker bounds, empty frame array, malformed replyEvents, and redir
     recordBypass(200, JSON.stringify({ results: [{ trace: malformedTrace }] }), { span: spanMalformed, dispatchSpan: makeSpan(), activeParent: undefined } as never);
     assert.equal(spanMalformed.attrs['edgefetch.robots.bypassed'], true);
     assert.equal(spanMalformed.attrs['edgefetch.robots.bypass_host'], 'owned.example.com');
+
+    // 6. Multi-URL dispatch aggregates results[].trace into top-level trace on Cloudflare hub.
+    const sockets: HubSocketLike[] = [];
+    const engine = createTestHubEngine({ getSockets: () => sockets });
+    const traceA = { step: 'robots_bypass', outcome: 'robots_bypassed', host: 'alpha.owned.example.com', hop: 0 };
+    const traceB = { step: 'robots_bypass', outcome: 'robots_bypassed', host: 'beta.owned.example.com', hop: 0 };
+    let att: unknown;
+    const ws = {
+      send(raw: string) {
+        const msg = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string }> } };
+        if (msg.type === 'dispatch') {
+          queueMicrotask(() => {
+            engine.completeJob(
+              String(msg.jobId),
+              String(msg.jobNonce),
+              'trace-node',
+              JSON.stringify({
+                results: msg.call.requests.map((r) => ({
+                  id: r.id,
+                  url: r.url,
+                  status: 200,
+                  outcome: 'ok',
+                  trace: [r.url.includes('alpha') ? traceA : traceB],
+                })),
+              }),
+            );
+          });
+        }
+      },
+      close() {},
+      deserializeAttachment() {
+        return att;
+      },
+      serializeAttachment(v: unknown) {
+        att = v;
+      },
+    } as unknown as HubSocketLike;
+    engine.registerAgent(ws, 'trace-node', { arch: 'amd64', publicIp: '198.51.100.9' });
+    sockets.push(ws);
+    const batchRes = await engine.dispatchFetch(
+      JSON.stringify({
+        maxSeconds: 30,
+        requests: [
+          { id: '0', url: 'https://alpha.owned.example.com/1', kind: 'page' },
+          { id: '1', url: 'https://beta.owned.example.com/2', kind: 'page' },
+        ],
+      }),
+    );
+    assert.equal(batchRes.ok, true);
+    const parsedBatch = JSON.parse((batchRes as { ok: true; bodyText: string }).bodyText) as { trace?: unknown[] };
+    assert.deepEqual(parsedBatch.trace, [traceA, traceB]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

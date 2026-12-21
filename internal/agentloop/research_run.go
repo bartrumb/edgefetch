@@ -32,7 +32,7 @@ func RunResearch(ctx context.Context, in ResearchInput, host ResearchHost) (*Age
 	if refusal != nil {
 		return nil, refusal
 	}
-	publish := func() {
+	publish := func(initial bool) {
 		if host.OnEvent != nil {
 			for _, n := range act.Notices {
 				host.OnEvent(n.Event, n.Data)
@@ -43,17 +43,17 @@ func RunResearch(ctx context.Context, in ResearchInput, host ResearchHost) (*Age
 		for _, c := range act.Close {
 			host.Call(closeCtx, c)
 		}
-		if len(act.Calls) == 0 && host.OnPersist != nil && !run.Record.ZeroDataRetention {
+		if (initial || len(act.Calls) == 0) && host.OnPersist != nil && !run.Record.ZeroDataRetention {
 			host.OnPersist(&run.Record)
 		}
 	}
-	publish()
+	publish(true)
 	for !act.Done {
 		ev := host.perform(ctx, act)
 		// A run that was cancelled meanwhile must not be stored as running again.
 		ev.Cancelled = ctx.Err() != nil || (host.IsCancelled != nil && host.IsCancelled())
 		act = run.Step(ev)
-		publish()
+		publish(false)
 	}
 	return &run.Record, nil
 }

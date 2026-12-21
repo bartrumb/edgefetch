@@ -21,7 +21,7 @@ export interface ToolOutcome {
   body?: Record<string, unknown>;
 }
 
-export type ToolExecutor = (params: { args: ToolArgs; principal?: string; userId?: string }) => Promise<HubReply>;
+export type ToolExecutor = (params: { args: ToolArgs; principal?: string; userId?: string; scopes?: readonly string[] }) => Promise<HubReply>;
 
 export type ArtifactFailure = { ok: false; status: number; via?: string; error: string; message?: string };
 

@@ -123,3 +123,9 @@ export function setActiveCallerAuthContext(ctx: ActiveCallerAuthContext): void {
 export function getActiveCallerAuthContext(): ActiveCallerAuthContext | undefined {
   return callerAuthAls.getStore()?.current;
 }
+
+/** Whether the caller holds the scope for connected MCP servers. The hub's own keys have every scope. */
+export function mayCallServers(): boolean {
+  const auth = getActiveCallerAuthContext();
+  return !auth || auth.scopes.includes('mcp:call');
+}

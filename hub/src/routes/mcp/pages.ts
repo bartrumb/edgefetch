@@ -1,10 +1,10 @@
 /** MCP tools that fetch and read pages. */
 import { EXTRACT_REFUSAL, inPlaces, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from '../../caller-limits';
 import type { McpServerDeps } from '../../mcp-call';
-import { tryScrapeViaConnectedMcp } from '../../mcp-federation';
 import { resolveCallerUserId } from '../../mcp-vault';
 import type { NodeCall } from '../../node-processing';
-import { getActiveCallerAuthContext } from '../../oauth';
+import { getActiveCallerAuthContext, mayCallServers } from '../../oauth';
+import { scrapeInPlace } from '../../scrape';
 import type { RouteContext } from '../context';
 
 const callerOf = (principal?: string, userId?: string): string =>
@@ -21,33 +21,15 @@ export function fetchTool(c: RouteContext): NonNullable<McpServerDeps['executeFe
 }
 
 export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeScrape']> {
-  const { vaultStore, federationPolicyOpts, env, safePublicFetch, url } = c;
-
-  return async ({ args, principal, userId }) => {
-    const effectiveUserId = callerOf(principal, userId);
-    const { interact: _smuggledInteract, sessionId: _smuggledSessionId, ...cleanArgs } = args as Record<string, unknown>;
-    return inPlaces(takePlaces(SCRAPE_LIMIT, effectiveUserId), SCRAPE_LIMIT.message, async () => {
-      if (cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
-        cleanArgs.visibility = 'private';
-      }
-      if (typeof cleanArgs.url === 'string' && cleanArgs.url.trim() && cleanArgs.useConnectedMcp !== false) {
-        const mcpOut = await tryScrapeViaConnectedMcp({
-          userId: effectiveUserId,
-          targetUrl: cleanArgs.url.trim(),
-          ...(typeof cleanArgs.query === 'string' ? { query: cleanArgs.query } : {}),
-          preferMcp: cleanArgs.preferMcp === true,
-          requireExplicitReadOnlyHint: true,
-          ...(Array.isArray(cleanArgs.allowedMcpTools) ? { allowedMcpTools: cleanArgs.allowedMcpTools } : {}),
-          vaultStore,
-          ...federationPolicyOpts(),
-          vaultMasterKey: env.VAULT_MASTER_KEY,
-          fetchFn: safePublicFetch,
-          selfHost: url.hostname,
-        });
-        if (mcpOut) return { status: mcpOut.status, body: mcpOut.body };
-      }
-      return asked(c, 'scrape', cleanArgs, effectiveUserId, principal);
-    });
+  return async ({ args, principal, userId, scopes }) => {
+    const { status, body } = await scrapeInPlace(
+      c,
+      args as Record<string, unknown>,
+      callerOf(principal, userId),
+      `mcp-scrape:${principal ?? 'client'}`,
+      scopes ? scopes.includes('mcp:call') : mayCallServers(),
+    );
+    return { status, body };
   };
 }
 

@@ -1,7 +1,7 @@
 /** `company` and `salaries`, shared by the MCP tools and the REST routes. */
 import { companyPlacesQuery, searchPlacesWithApiKey } from '../google-places';
 import { executeFederatedMcpQuery } from '../mcp-federation';
-import { getActiveCallerAuthContext } from '../oauth';
+import { mayCallServers } from '../oauth';
 import { executeSalariesCall, type SalariesToolPayload } from '../salaries';
 import type { RouteContext } from './context';
 
@@ -11,10 +11,8 @@ const GOOGLE_MAPS_MCP_SLUG = 'google-maps';
 export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, callerUserId: string) {
   const { env, askNode, url, vaultStore, federationPolicyOpts, safePublicFetch } = c;
 
-  const activeScopes = getActiveCallerAuthContext()?.scopes ?? [];
   // Google Maps enrichment calls the caller's own connected Maps MCP, so it needs the same `mcp:call` scope.
-  const mayCallMcp = activeScopes.length === 0 || activeScopes.includes('mcp:call');
-  const viaMapsMcp = mayCallMcp
+  const viaMapsMcp = mayCallServers()
     ? async (query: string): Promise<string | null> => {
         const listed = await executeFederatedMcpQuery({
           userId: callerUserId,

@@ -51,8 +51,6 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return handled(mcpVaultIsValidSlug(payload))
 	case "mcp_vault_normalize_slug":
 		return handled(mcpVaultNormalizeSlug(payload))
-	case "mcp_vault_parse_allowed_tools":
-		return handled(mcpVaultParseAllowedTools(payload))
 	case "mcp_vendor_directory":
 		return handled(mcpVendorDirectory())
 	case "mcp_virtual_credential":

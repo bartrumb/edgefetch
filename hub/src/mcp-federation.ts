@@ -24,7 +24,7 @@ import {
 import { sanitizeCallReply, slimRow, type QueryMcpCallOutput, type ToolCallContext } from './mcp-sanitize';
 import type { CachedMcpToolSchema, McpVaultStore, StoredMcpServerRow } from './mcp-vault';
 import { executeVirtualMcpRestCall, type VirtualRequest } from './mcp-virtual';
-import { getActiveCallerAuthContext } from './oauth';
+import { mayCallServers } from './oauth';
 import { withOptionalSpan, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
@@ -329,11 +329,11 @@ export async function tryScrapeViaConnectedMcp(
     preferMcp?: boolean;
     allowedServerIds?: ReadonlySet<string>;
     requireExplicitReadOnlyHint?: boolean;
+    mayCallServers?: boolean;
   },
 ): Promise<{ status: number; via: string; body: McpPage } | null> {
-  const auth = getActiveCallerAuthContext();
-  if (auth?.principal.startsWith('oauth:') && !auth.scopes.includes('mcp:call')) return null;
-  const { targetUrl, query, preferMcp, allowedServerIds, requireExplicitReadOnlyHint, ...access } = params;
+  if (!(params.mayCallServers ?? mayCallServers())) return null;
+  const { targetUrl, query, preferMcp, allowedServerIds, requireExplicitReadOnlyHint, mayCallServers: _mayCallServers, ...access } = params;
   const callable = params.accessPolicy
     ? await listCallableServersForCaller(params.userId, policyOptions(params, params.accessPolicy))
     : { rows: await params.vaultStore.listServers(params.userId), refBySlug: null };

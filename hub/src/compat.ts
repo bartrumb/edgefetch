@@ -8,7 +8,7 @@ import { agentReply, cancelAgentRun, formatPublicAgentResponse, loadAgentRun, st
 import { isValidSecretMatch } from './auth';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';
 import { hasCookieHeader } from './caller-input';
-import { EXTRACT_REFUSAL, inPlaces, MAP_LIMIT, takeExtractPlaces, takePlaces } from './caller-limits';
+import { EXTRACT_REFUSAL, inPlaces, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from './caller-limits';
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from './crawl-job';
 import { MAX_CALL_UTF8_BYTES } from './fetch-dispatch';
 import type { GitHubAuthEnv } from './github-auth';
@@ -17,7 +17,9 @@ import type { McpVaultStore } from './mcp-vault';
 import type { AskNode } from './node-processing';
 import { authorizeMcpRequest, type OAuthStore } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
+import type { RouteContext } from './routes/context';
 import { readBodyTextCapped } from './safe-input';
+import { scrapeInPlace } from './scrape';
 import { resolveUserCollectionId } from './search-index';
 import type { OptionalStorageBindings } from './storage';
 import { callCoreWasmRaw } from './wasm-bridge';
@@ -43,7 +45,10 @@ interface CompatParams {
   askNode: AskNode;
   waitUntil?: (p: Promise<unknown>) => void;
   tracer?: RequestTracer | TraceContext;
-  preReadBody?: { ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' };
+  /** The gate with this hub's access rules. */
+  authorize?: typeof authorizeMcpRequest;
+  federationPolicyOpts?: RouteContext['federationPolicyOpts'];
+  safePublicFetch?: typeof fetch;
 }
 
 /** `compat.Shape` */
@@ -85,6 +90,7 @@ interface CompatCall extends Omit<CompatParams, 'tracer'> {
   userId: string | undefined;
   principal: string;
   mayFetch: boolean;
+  mayCallMcp: boolean;
   payload: Json;
   id: string;
   plan: Plan;
@@ -94,6 +100,7 @@ interface Answer {
   status: number;
   body: Json;
   retryAfter?: string;
+  isPrivate?: boolean;
 }
 
 const notFound = (kind: string): Answer => ({ status: 404, body: { error: `${kind}_not_found` } });
@@ -150,16 +157,22 @@ async function crawl(c: CompatCall): Promise<Answer> {
   return { status: 200, body: { id: created.crawlId, url: addressOf(c, created.crawlId) } };
 }
 
+const overScrapeLimit: Answer = { status: 429, body: { ok: false, error: 'user_quota_exceeded', message: SCRAPE_LIMIT.message } };
+
 async function batchScrape(c: CompatCall): Promise<Answer> {
   const { userId } = c;
+  // Each page of the batch takes its own place; here it only has to have a chance.
+  const probe = takePlaces(SCRAPE_LIMIT, userId);
+  if (!probe) return overScrapeLimit;
+  probe();
   const out = await startOrExecuteBatchScrape({
     payload: c.payload,
     selfHost: c.url.hostname,
     userId,
-    executeScrape: async (payload) => {
-      const res = await c.askNode({ path: '/v1/scrape', payload, userId, source: 'compat:firecrawl:batch-scrape' });
-      return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
-    },
+    executeScrape: (payload) =>
+      inPlaces(takePlaces(SCRAPE_LIMIT, userId), SCRAPE_LIMIT.message, () =>
+        c.askNode({ path: '/v1/scrape', payload, userId, source: 'compat:firecrawl:batch-scrape' }),
+      ),
     ...(c.waitUntil ? { waitUntil: c.waitUntil } : {}),
     ...(c.tracer ? { tracer: c.tracer } : {}),
   });
@@ -198,7 +211,7 @@ async function storedAgent(c: CompatCall, read: (run: NonNullable<Awaited<Return
 }
 
 const ACTIONS: Record<string, (c: CompatCall, source: string) => Promise<Answer | Response>> = {
-  scrape: ({ askNode, payload, userId }, source) => askNode({ path: '/v1/scrape', payload, userId, source }),
+  scrape: (c, source) => scrapeInPlace(c, c.payload, c.userId ?? 'owner', source, c.mayCallMcp),
   map: (c, source) => withMapSlot(c, () => c.askNode({ path: '/v1/map', payload: c.payload, userId: c.userId, source })),
   extract: (c, source) => withExtractSlots(c, () => c.askNode({ path: '/v1/extract', payload: c.payload, userId: c.userId, source })),
   search: (c, source) =>
@@ -243,8 +256,8 @@ export async function handleCompatRoutes(params: CompatParams): Promise<Response
 }
 
 async function handle(params: CompatParams, tracer: RequestTracer | null): Promise<Response | null> {
-  const { request, url, env } = params;
-  const auth = await authorizeMcpRequest({
+  const { request, url, env, authorize = authorizeMcpRequest } = params;
+  const auth = await authorize({
     request,
     origin: url.origin,
     ownerSecret: env.CALLER_TOKEN,
@@ -255,7 +268,7 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
   const mayHaveKeyInBody = url.pathname.startsWith('/compat/tavily/') && !auth.ok && auth.error !== 'insufficient_scope' && request.method === 'POST';
   const mayCrawl = auth.ok && auth.scopes.some((s) => s === 'crawl:read' || s === 'crawl:fetch');
   const reads = request.method === 'POST' && (mayCrawl || mayHaveKeyInBody);
-  const body = reads ? (params.preReadBody ?? (await readBodyTextCapped(request, mayCrawl ? MAX_CALL_UTF8_BYTES : 64 * 1024))) : null;
+  const body = reads ? await readBodyTextCapped(request, mayCrawl ? MAX_CALL_UTF8_BYTES : 64 * 1024) : null;
   const { plan } = callCoreWasmRaw<{ plan: Plan | null }>(
     'compat_open',
     {
@@ -289,11 +302,12 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
       userId: auth.ok ? auth.userId : 'owner',
       principal: auth.ok ? auth.principal : 'compat',
       mayFetch: !auth.ok || auth.scopes.includes('crawl:fetch'),
+      mayCallMcp: !auth.ok || auth.scopes.includes('mcp:call'),
     },
     `compat:${service}:${plan.action}`,
   );
   if (answer instanceof Response) return answer;
-  const isPrivate = plan.private || answer.body.visibility === 'private';
+  const isPrivate = plan.private || answer.isPrivate || answer.body.visibility === 'private';
   const out = shaped(answer.status < 400 ? plan.good : plan.failed, answer.body, (Date.now() - startedAt) / 1000);
   return send({ ...out, ...(isPrivate ? { visibility: 'private' } : {}) }, answer.status, isPrivate, answer.retryAfter);
 }

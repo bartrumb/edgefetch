@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { generateCallerKey, type CallerKeyScope } from '../src/caller-keys.ts';
+import { handleCompatRoutes } from '../src/compat.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import worker from '../src/index.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
@@ -357,4 +358,29 @@ test('admin gates: session, then origin, then CSRF token, then role', async () =
     const owner = await call(method, path, as('owner'));
     assert.ok(!refused(owner.status), `${name} as the owner: ${owner.status} ${owner.text.slice(0, 200)}`);
   }
+});
+
+test('handleCompatRoutes /v2/scrape enforces mcp:call scope even without ambient ALS context', async () => {
+  let asked = 0;
+  const req = new Request(`${ORIGIN}/v2/scrape`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url: 'https://example.com/', preferMcp: true }),
+  });
+  const res = await handleCompatRoutes({
+    request: req,
+    url: new URL(req.url),
+    env: { CALLER_TOKEN: OWNER } as never,
+    oauthStore: {} as never,
+    authorize: async () => ({ ok: true, principal: 'oauth:gh_1', userId: 'gh_1', role: 'member', scopes: ['crawl:fetch'] }),
+    askNode: async () => {
+      asked++;
+      return { status: 200, via: 'node', body: { ok: true, markdown: 'should not run' } };
+    },
+  });
+  assert.ok(res);
+  const body = (await res.json()) as { error?: string };
+  assert.equal(res.status, 403, `expected 403 insufficient_scope without ALS, got ${res.status} ${JSON.stringify(body)}`);
+  assert.equal(body.error, 'insufficient_scope');
+  assert.equal(asked, 0);
 });

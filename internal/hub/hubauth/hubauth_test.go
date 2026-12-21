@@ -391,7 +391,7 @@ func TestAdminLockoutLogoutCSRFBodyCapVaultAndPersistence(t *testing.T) {
 		t.Fatalf("DO_NOT_TRACK=1 must force telemetry off: %+v", telJSON)
 	}
 
-	// 5 failed logins rotating spoofed X-Forwarded-For with trustProxy=false -> 6th returns 429 Retry-After: 300
+	// 5 failed logins rotating spoofed X-Forwarded-For with trustProxy=false -> 6th returns 429 Retry-After: 600
 	for i := range 5 {
 		fReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/admin/login", strings.NewReader("token=wrong_"+strconv.Itoa(i)))
 		fReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -406,8 +406,8 @@ func TestAdminLockoutLogoutCSRFBodyCapVaultAndPersistence(t *testing.T) {
 	lockReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	lockReq.Header.Set("X-Forwarded-For", "203.0.113.99")
 	lockRes, _ := noRedir.Do(lockReq)
-	if lockRes.StatusCode != http.StatusTooManyRequests || lockRes.Header.Get("Retry-After") != "300" {
-		t.Fatalf("expected 429 Retry-After=300, got %d (%q)", lockRes.StatusCode, lockRes.Header.Get("Retry-After"))
+	if lockRes.StatusCode != http.StatusTooManyRequests || lockRes.Header.Get("Retry-After") != "600" {
+		t.Fatalf("expected 429 Retry-After=600, got %d (%q)", lockRes.StatusCode, lockRes.Header.Get("Retry-After"))
 	}
 	_ = lockRes.Body.Close()
 
@@ -637,9 +637,9 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 	})
 	_ = mgr
 
-	// 20 valid dynamic client registrations from the same IP succeed; the 21st returns 429 Retry-After: 300.
+	// 5 valid dynamic client registrations from the same IP succeed; the 6th returns 429 Retry-After: 600.
 	regPayload := `{"client_name":"cli","redirect_uris":["http://127.0.0.1:53123/cb"]}`
-	for i := range 20 {
+	for i := range 5 {
 		res, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(regPayload))
 		if err != nil {
 			t.Fatalf("register %d: %v", i+1, err)
@@ -651,15 +651,15 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 	}
 	last, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(regPayload))
 	if err != nil {
-		t.Fatalf("register 21: %v", err)
+		t.Fatalf("register 6: %v", err)
 	}
 	_ = last.Body.Close()
-	if last.StatusCode != http.StatusTooManyRequests || last.Header.Get("Retry-After") != "300" {
-		t.Fatalf("expected 429 Retry-After=300 on 21st /oauth/register, got %d (%q)", last.StatusCode, last.Header.Get("Retry-After"))
+	if last.StatusCode != http.StatusTooManyRequests || last.Header.Get("Retry-After") != "600" {
+		t.Fatalf("expected 429 Retry-After=600 on 6th /oauth/register, got %d (%q)", last.StatusCode, last.Header.Get("Retry-After"))
 	}
-	// Advancing the clock past the 300s window resets the bucket and allows registration again.
+	// Advancing the clock past the 600s window resets the bucket and allows registration again.
 	clockMu.Lock()
-	now = now.Add(301 * time.Second)
+	now = now.Add(601 * time.Second)
 	clockMu.Unlock()
 	afterWindow, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(regPayload))
 	if err != nil {
@@ -667,7 +667,7 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 	}
 	_ = afterWindow.Body.Close()
 	if afterWindow.StatusCode != http.StatusCreated {
-		t.Fatalf("expected 201 after 300s rate-limit window expires, got %d", afterWindow.StatusCode)
+		t.Fatalf("expected 201 after 600s rate-limit window expires, got %d", afterWindow.StatusCode)
 	}
 
 	// Admin opts out of telemetry -> persisted to oauth_state.json -> fresh Manager reload calls OnTelemetryToggle(false).

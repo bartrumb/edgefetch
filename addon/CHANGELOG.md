@@ -84,7 +84,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **The Go hub logs what the Cloudflare hub logs about access:** GitHub sign-ins and refused ones, issued OAuth tokens,
   refresh tokens used twice, revoked grants, the telemetry switch and tracker list updates.
 - **A lockout says how long it lasts.** After too many wrong tokens, both hubs show the minutes that are left. They
-  used to say 5 minutes, whatever was left.
+  used to say 10 minutes, whatever was left.
 - **On the Go hub, a stored owner whom the settings no longer allow** loses the role and every session at the next sign-in,
   as on the Cloudflare hub.
 - **Access rules fail closed on every route.** If the Cloudflare hub cannot read its rules, members are refused on `/fetch`
@@ -115,7 +115,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   never saved to a collection.
 - **Sign-in, OAuth and `/admin` follow one set of rules on both hubs.** Where the hubs differed, the stricter answer won.
   **Check these before you update:**
-  - A `SESSION_SECRET` shorter than 16 characters is an error. The hub used to sign with another secret without saying so.
+  - A `SESSION_SECRET` shorter than 24 characters is an error. The hub used to sign with another secret without saying so.
   - `SIGNUP_MODE=closed` lets in only the owner, also when `GITHUB_ALLOWED_USERS` names others.
   - Members can use the hub only while `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set.
 - **Safer OAuth.** Consent needs an explicit approval, a parameter sent twice is a 400, and a guessed old refresh token no

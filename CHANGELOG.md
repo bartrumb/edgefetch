@@ -79,8 +79,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - Testing a connector on a Cloudflare hub without a vault key gives 503 `vault_master_key_unconfigured`, not 500.
 - On the Cloudflare hub, a closed or community connector no longer supplies its API key for official APIs.
 - The Cloudflare hub tells connected MCP servers its real version.
-- The self-hosted hub checks connectors as the Cloudflare hub does: refusals have a message, connecting a closed or community server is refused, and `routeScrapeDomains` is accepted.
-- On the self-hosted hub, a connected MCP server that times out gives 504 `remote_mcp_timeout`, and one that answers with an HTTP error gives `remote_mcp_http_error`. Secrets are removed from the error text.
+- The self-hosted hub checks connectors as the Cloudflare hub does: refusals have a message, directory metadata (`trustTier`, `untrusted`, `source`) is checked on connect, and `routeScrapeDomains` is accepted.
+- On the self-hosted hub, a connected MCP server that times out gives 504 `remote_mcp_timeout`, and one that answers with an HTTP error gives `remote_mcp_http_error`.
 - **The Go hub logs what the Cloudflare hub logs about access:** GitHub sign-ins and refused ones, issued OAuth tokens,
   refresh tokens used twice, revoked grants, the telemetry switch and tracker list updates.
 - **A lockout says how long it lasts.** After too many wrong tokens, both hubs show the minutes that are left. They

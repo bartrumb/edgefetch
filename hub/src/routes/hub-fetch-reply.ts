@@ -4,6 +4,7 @@ import { hydrateReplyBodiesFromR2, storeReplyBodies } from '../artifact-hydrate'
 import type { Env } from '../env';
 import { executeIngestPipeline, writeJobManifestToR2 } from '../ingest';
 import { fetchSpans } from '../otlp-export';
+import { bypassedHosts } from '../robots-bypass';
 import { callCoreWasm } from '../wasm-bridge';
 import type { DispatchSpans, HubFetchCall, HubFetchDeps } from './hub-fetch';
 
@@ -42,12 +43,28 @@ export async function shapeReplyBody(
   return { bodyText, hydrateR2Ms };
 }
 
-/** Says in the trace for which sites the owner let this call ignore robots.txt. */
-export function recordBypass({ bypassedHosts }: HubFetchCall, { span, dispatchSpan, activeParent }: DispatchSpans): void {
-  if (bypassedHosts.length === 0) return;
+/** Says in the trace for which sites the node bypassed robots.txt on this reply. */
+export function recordBypass(status: number, bodyText: string, { span, dispatchSpan, activeParent }: DispatchSpans): void {
+  if (status < 200 || status >= 400) return;
+  const trace: unknown[] = [];
+  try {
+    const parsed = JSON.parse(bodyText) as { results?: unknown } | null;
+    if (Array.isArray(parsed?.results)) {
+      for (const item of parsed.results) {
+        if (item && typeof item === 'object' && Array.isArray((item as { trace?: unknown }).trace)) {
+          trace.push(...((item as { trace: unknown[] }).trace));
+        }
+      }
+    }
+  } catch {
+    return;
+  }
+  if (trace.length === 0) return;
+  const hosts = bypassedHosts(trace);
+  if (hosts.length === 0) return;
   for (const s of [span, dispatchSpan, activeParent]) {
     s?.setAttribute('edgefetch.robots.bypassed', true);
-    s?.setAttribute('edgefetch.robots.bypass_host', bypassedHosts.join(','));
+    s?.setAttribute('edgefetch.robots.bypass_host', hosts.join(','));
   }
 }
 

@@ -93,6 +93,9 @@ func TestReadClientDocument(t *testing.T) {
 			t.Errorf("%.60s would be fetched", bad)
 		}
 	}
+	if IsClientDocument("https://hub.example.com./x", hubOrigin, []string{"*.example.com"}) {
+		t.Error("trailing dot bypassed self-origin exclusion in IsClientDocument")
+	}
 }
 
 func TestCheckAuthorize(t *testing.T) {

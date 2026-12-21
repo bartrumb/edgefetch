@@ -23,10 +23,10 @@ const (
 	AccessTokenTTLMs  = 60 * 60_000
 	RefreshTokenTTLMs = 90 * 24 * 60 * 60_000
 
-	AttemptWindowMs      = 5 * 60_000
+	AttemptWindowMs      = 10 * 60_000
 	MaxFailedLogins      = 5
 	MaxFailedCallbacks   = 10
-	MaxRegistrations     = 20
+	MaxRegistrations     = 5
 	RotationWindowMs     = 60_000
 	MaxRotations         = 6
 	defaultClientName    = "MCP Client"

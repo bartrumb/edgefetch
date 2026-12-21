@@ -34,6 +34,10 @@ func TestBounded(t *testing.T) {
 	if details := (Event{}).Bounded().Details; details == nil {
 		t.Error("no details are an empty object, not null")
 	}
+	emptyKey := Event{Details: map[string]any{"": long, "keep": "ok"}}.Bounded()
+	if emptyKey.Details["keep"] != "ok" {
+		t.Errorf("empty-string key caused unrelated key to be dropped: %+v", emptyKey.Details)
+	}
 }
 
 func TestNodeReady(t *testing.T) {

@@ -210,7 +210,7 @@ func (d *nodeDispatch) askNodes() {
 				d.allCooling = true
 				d.coolingUntil = plan.coolingUntil
 			}
-			if plan.anyBusy && !d.anyTried() && d.s.cfg.FallbackCrawler == nil {
+			if plan.anyBusy && !d.anyUnansweredTried() && d.s.cfg.FallbackCrawler == nil {
 				plan = d.waitForIdleRound(effectiveNow)
 				if len(plan.claimed) == 0 && !plan.waitUntil.IsZero() {
 					if !d.sleepHostWait(plan.waitUntil, &effectiveNow) {
@@ -267,6 +267,14 @@ func (d *nodeDispatch) askNodes() {
 			}
 			judged, retry := d.takeBatch(out.cb.batch.Requests, out.reply, out.rawRetry, "agent:"+out.cb.sess.siteID)
 			d.s.rememberVerdicts(out.cb.sess, d.requests, out.cb.batch.Requests, judged)
+			if out.cb.sess.publicIP != "" {
+				ipKey := nodecall.AddressKey(out.cb.sess.publicIP)
+				for n, idx := range out.cb.batch.Requests {
+					if n < len(judged) && judged[n].CoolNodeMs > 0 {
+						d.markTried(idx, ipKey)
+					}
+				}
+			}
 			nextPending = append(nextPending, retry...)
 		}
 		for _, idx := range d.pending {
@@ -336,10 +344,6 @@ func (d *nodeDispatch) markTried(idx int, siteID string) {
 	if !slices.Contains(d.tried[idx], siteID) {
 		d.tried[idx] = append(d.tried[idx], siteID)
 	}
-}
-
-func (d *nodeDispatch) anyTried() bool {
-	return slices.ContainsFunc(d.tried, func(list []string) bool { return len(list) > 0 })
 }
 
 func (d *nodeDispatch) anyUnansweredTried() bool {

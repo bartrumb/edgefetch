@@ -131,8 +131,12 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 	var body struct {
 		ID          string          `json:"id"`
 		Slug        string          `json:"slug"`
+		Name        string          `json:"name"`
 		RemoteURL   string          `json:"remoteUrl"`
 		Transport   string          `json:"transport"`
+		TrustTier   string          `json:"trustTier"`
+		Untrusted   bool            `json:"untrusted"`
+		Source      string          `json:"source"`
 		BearerToken *string         `json:"bearerToken"`
 		Headers     json.RawMessage `json:"headers"`
 	}
@@ -152,6 +156,11 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 	urlCheck := ValidateFederatedMcpServerURL(strings.TrimSpace(body.RemoteURL), selfHost)
 	if !urlCheck.OK {
 		refuse(http.StatusBadRequest, "invalid_remote_url", urlCheck.Reason)
+		return
+	}
+	slug := mcpfed.NormalizeMCPConnectorSlug(cmp.Or(strings.TrimSpace(body.Slug), strings.TrimSpace(body.Name), urlCheck.Hostname))
+	if mcpfed.IsCommunityDirectoryMcpBlocked(slug, strings.TrimSpace(body.Name), urlCheck.Normalized, urlCheck.Origin, strings.TrimSpace(body.TrustTier), body.Untrusted, strings.TrimSpace(body.Source)) {
+		refuse(http.StatusForbidden, "community_mcp_vault_blocked", "Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.")
 		return
 	}
 	hdrs, ok, msg := mcpfed.SanitizeSecretHeadersInput(body.BearerToken, body.Headers, len(body.Headers) > 0)
@@ -188,6 +197,9 @@ func (m *Manager) testSavedConnector(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 	out, status := m.cfg.Callbacks.TestConnector(r.Context(), sess.Principal, found.ID, nil)
+	if out == nil {
+		out = map[string]any{}
+	}
 	out["slug"] = found.Slug
 	m.recordConnectorTest(found, out)
 	writeJSONResp(w, isHTTPS, status, out)

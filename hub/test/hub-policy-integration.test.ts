@@ -16,6 +16,8 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-moc
 import prodWorker from '../src/index.ts';
 
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
+import { resetPagesCacheForTests } from '../src/pages.ts';
+import { resetUpdateCheckCacheForTests } from '../src/update-check.ts';
 import { resetSearchProviderPacingForTests } from '../src/web-search';
 
 const OWNER_SECRET = 'policy-int-owner-secret-0123456789abcdef';
@@ -1179,6 +1181,8 @@ test('engine calls: on a warm isolate, public routes never call the Go engine, a
     invalidateHubSecretsCache();
     invalidateAccessPolicyCache();
     resetValidatedKeyMemoForTests();
+    resetPagesCacheForTests();
+    resetUpdateCheckCacheForTests();
     const engineCalls: Record<string, Record<string, number>> = {};
     for (const pass of ['cold', 'warm']) {
       for (const [label, send] of routes) {
@@ -1195,6 +1199,16 @@ test('engine calls: on a warm isolate, public routes never call the Go engine, a
       }
     }
     assert.deepEqual(engineCalls, EXPECTED_ENGINE_CALLS, 'routes that called the engine (route -> op -> calls)');
+
+    // A different owner session (new CSRF token) on the warm isolate must reuse the cached dashboard shell without invoking page_dashboard.
+    const secondOwner = await createAdminSessionValue(OWNER_SECRET);
+    assert.notEqual(secondOwner.csrf, h.owner.csrf);
+    const secondAdminRes = await h.call('/admin', { headers: { cookie: `${ADMIN_COOKIE_NAME}=${secondOwner.value}` } });
+    assert.equal(secondAdminRes.status, 200);
+    const secondAdminHtml = await secondAdminRes.text();
+    assert.ok(secondAdminHtml.includes(`value="${secondOwner.csrf}"`), 'new session CSRF must appear in hidden form input');
+    assert.ok(secondAdminHtml.includes(`const CSRF = ${JSON.stringify(secondOwner.csrf)};`), 'new session CSRF must appear in inline script');
+    assert.equal(h.engineCalls.beforeResponse.get('page_dashboard') ?? 0, 0, 'warm GET /admin with new CSRF must not re-invoke page_dashboard');
 
     // When tracing sinks and dev telemetry are off, public routes invoke zero Go engine calls before or after response.
     Object.assign(h.env, { OTEL_EXPORTER_OTLP_ENDPOINT: '', EDGEFETCH_CF_NATIVE_SPANS: 'off', DO_NOT_TRACK: '1' });

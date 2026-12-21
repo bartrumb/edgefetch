@@ -63,8 +63,8 @@ func Compare(a, b string) (int, error) {
 	}
 	partsA, partsB := tagPattern().FindStringSubmatch(tagA), tagPattern().FindStringSubmatch(tagB)
 	for i := 1; i <= 3; i++ {
-		numA, errA := strconv.Atoi(partsA[i])
-		numB, errB := strconv.Atoi(partsB[i])
+		numA, errA := strconv.ParseUint(partsA[i], 10, 64)
+		numB, errB := strconv.ParseUint(partsB[i], 10, 64)
 		if errA != nil || errB != nil {
 			return 0, fmt.Errorf("numeric overflow in semantic version (%q vs %q)", a, b)
 		}

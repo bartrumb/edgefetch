@@ -30,23 +30,25 @@ type ServerRead struct {
 
 // OpenScrape reads a scrape. mayCallServers means that the caller holds the scope for connected servers.
 func OpenScrape(payload map[string]any, userID string, mayCallServers bool) Scrape {
-	s := Scrape{Payload: maps.Clone(payload)}
+	s := Scrape{Payload: make(map[string]any, len(payload))}
+	maps.Copy(s.Payload, payload)
 	// A browser session belongs to /v1/interact.
 	delete(s.Payload, "interact")
 	delete(s.Payload, "sessionId")
-	tools, problem := mcpfed.CheckScrape(payload, mayCallServers)
+	s.Private = callerinput.IsPrivate(s.Payload, userID)
+	tools, problem := mcpfed.CheckScrape(s.Payload, mayCallServers)
 	if problem != nil {
 		s.Refusal = refuse(problem.Status, problem.Code, problem.Message).Refusal
 		return s
 	}
-	prefers := payload["preferMcp"] == true
-	if prefers || callerinput.Truthy(payload["auth"]) || callerinput.IsPrivate(nil, userID) {
+	prefers := s.Payload["preferMcp"] == true
+	if prefers || callerinput.Truthy(s.Payload["auth"]) || callerinput.IsPrivate(nil, userID) {
 		s.Payload["visibility"] = "private"
 	}
 	s.Private = callerinput.IsPrivate(s.Payload, userID)
-	address, _ := payload["url"].(string)
-	if address = strings.TrimSpace(address); address != "" && mayCallServers && payload["useConnectedMcp"] != false {
-		query, _ := payload["query"].(string)
+	address, _ := s.Payload["url"].(string)
+	if address = strings.TrimSpace(address); address != "" && mayCallServers && s.Payload["useConnectedMcp"] != false {
+		query, _ := s.Payload["query"].(string)
 		s.Server = &ServerRead{TargetURL: address, Query: query, Prefer: prefers, AllowedTools: tools}
 	}
 	return s

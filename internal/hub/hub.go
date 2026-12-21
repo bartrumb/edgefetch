@@ -119,6 +119,8 @@ type agentSession struct {
 }
 
 func (s *agentSession) hasCapability(want string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for _, c := range s.capabilities {
 		if strings.EqualFold(strings.TrimSpace(c), want) {
 			return true
@@ -165,9 +167,10 @@ type pendingJob struct {
 }
 
 type jobOutcome struct {
-	reply crawl.FetchReply
-	raw   string
-	err   error
+	reply        crawl.FetchReply
+	retryAfterMs []int64
+	raw          string
+	err          error
 }
 
 type storedBlob struct {
@@ -228,6 +231,7 @@ type Server struct {
 	configuredOrigin string
 	hubID            string
 	sleep            func(context.Context, time.Duration) error
+	now              func() time.Time
 
 	store      *hubstore.Store
 	colIndex   *hubstore.CollectionIndex
@@ -248,6 +252,7 @@ type Server struct {
 	lastJobStamp       int64
 	pending            map[string]*pendingJob
 	cooldowns          map[string]time.Time     // coolingKey -> end
+	hostWaits          map[string]time.Time     // host -> notBefore after 429
 	affinities         map[string]affinityEntry // host -> the node it stays with
 	blobs              map[string]storedBlob
 	blobOrder          []string
@@ -314,13 +319,22 @@ func NewServer(cfg Config) *Server {
 		siteStats:  make(map[string]fleet.Stats),
 		pending:    make(map[string]*pendingJob),
 		cooldowns:  make(map[string]time.Time),
+		hostWaits:  make(map[string]time.Time),
 		affinities: make(map[string]affinityEntry),
 		blobs:      make(map[string]storedBlob),
 		maxBlobCap: maxCap,
 		sleep:      sleepFor,
+		now:        time.Now,
 	}
 	srv.initSubsystems()
 	return srv
+}
+
+func (s *Server) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
 }
 
 const maxTrackedSiteStats = 512
@@ -1104,9 +1118,11 @@ func (s *Server) handleAgentReply(w http.ResponseWriter, r *http.Request) int {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "mismatched_result_count"})
 		return http.StatusBadRequest
 	}
+	rawRetry := make([]int64, len(reply.Results))
 	for i := range reply.Results {
 		reply.Results[i].ID = dispatchedReqs[i].ID
 		reply.Results[i].URL = dispatchedReqs[i].URL
+		rawRetry[i] = reply.Results[i].RetryAfterMs
 		if reply.Results[i].RetryAfterMs > 120_000 {
 			reply.Results[i].RetryAfterMs = 120_000
 		}
@@ -1119,7 +1135,7 @@ func (s *Server) handleAgentReply(w http.ResponseWriter, r *http.Request) int {
 	}
 	trustedSets(reply.Results, storedSets)
 
-	s.completePending(jobID, jobNonce, siteID, jobOutcome{reply: reply, raw: string(decoded)})
+	s.completePending(jobID, jobNonce, siteID, jobOutcome{reply: reply, retryAfterMs: rawRetry, raw: string(decoded)})
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	return http.StatusOK
 }
@@ -1336,6 +1352,11 @@ func (s *Server) DispatchOrFallback(
 
 // hasConnectedCandidate reports whether a node could do the job once it has a free slot.
 func (s *Server) hasConnectedCandidate(host, preferredSite string, needsBrowser bool) bool {
+	return s.hasConnectedCandidateForHosts([]string{host}, preferredSite, needsBrowser)
+}
+
+func (s *Server) hasConnectedCandidateForHosts(hosts []string, preferredSite string, needsBrowser bool) bool {
+	now := s.clock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, sess := range s.agents {
@@ -1345,7 +1366,7 @@ func (s *Server) hasConnectedCandidate(host, preferredSite string, needsBrowser 
 		if needsBrowser && !sess.hasCapability("browser-v1") {
 			continue
 		}
-		if preferredSite == "" && time.Now().Before(s.coolingUntilLocked(sess, host)) {
+		if preferredSite == "" && now.Before(s.coolingUntilLocked(sess, hosts...)) {
 			continue
 		}
 		return true
@@ -1355,6 +1376,10 @@ func (s *Server) hasConnectedCandidate(host, preferredSite string, needsBrowser 
 
 // waitForIdleAgent waits up to 10 s for a connected node with a free slot for job.
 func (s *Server) waitForIdleAgent(ctx context.Context, job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
+	return s.waitForIdleAgentForHosts(ctx, job, []string{host}, preferredSite, needsBrowser, exclude)
+}
+
+func (s *Server) waitForIdleAgentForHosts(ctx context.Context, job agent.JobShape, hosts []string, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
 	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	ticker := time.NewTicker(25 * time.Millisecond)
@@ -1364,10 +1389,10 @@ func (s *Server) waitForIdleAgent(ctx context.Context, job agent.JobShape, host,
 		case <-waitCtx.Done():
 			return nil, nil
 		case <-ticker.C:
-			if sess, slot := s.pickAgent(job, host, preferredSite, needsBrowser, exclude); sess != nil {
+			if sess, slot := s.pickAgentForHosts(job, hosts, preferredSite, needsBrowser, exclude); sess != nil {
 				return sess, slot
 			}
-			if !s.hasConnectedCandidate(host, preferredSite, needsBrowser) {
+			if !s.hasConnectedCandidateForHosts(hosts, preferredSite, needsBrowser) {
 				return nil, nil
 			}
 		}
@@ -1378,7 +1403,11 @@ func (s *Server) waitForIdleAgent(ctx context.Context, job agent.JobShape, host,
 // least loaded node (relative to its capacity), least recently used first. The caller releases the returned slot, or
 // hands it to dispatchToSession. It returns nil when no node can start the job now.
 func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
-	now := time.Now()
+	return s.pickAgentForHosts(job, []string{host}, preferredSite, needsBrowser, exclude)
+}
+
+func (s *Server) pickAgentForHosts(job agent.JobShape, hosts []string, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
+	now := s.clock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -1387,7 +1416,7 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 		if exclude[sess.siteID] || preferredSite != "" && sess.siteID != preferredSite {
 			continue
 		}
-		if preferredSite == "" && now.Before(s.coolingUntilLocked(sess, host)) {
+		if preferredSite == "" && now.Before(s.coolingUntilLocked(sess, hosts...)) {
 			continue
 		}
 		sess.mu.Lock()
@@ -1400,12 +1429,19 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 	}
 
 	pinned := ""
-	if host != "" && preferredSite == "" {
-		if aff, ok := s.affinities[host]; ok {
-			if now.Before(aff.expiresAt) {
-				pinned = aff.siteID
-			} else {
-				delete(s.affinities, host)
+	if preferredSite == "" {
+		for _, host := range hosts {
+			if host == "" {
+				continue
+			}
+			if aff, ok := s.affinities[host]; ok {
+				if now.Before(aff.expiresAt) {
+					if pinned == "" {
+						pinned = aff.siteID
+					}
+				} else {
+					delete(s.affinities, host)
+				}
 			}
 		}
 	}
@@ -1413,8 +1449,12 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 	if !ok || !choice.Starts {
 		return nil, nil
 	}
-	if preferredSite == "" && host != "" {
-		s.affinities[host] = affinityEntry{siteID: choice.Pin, expiresAt: now.Add(nodecall.PinTTL)}
+	if preferredSite == "" {
+		for _, host := range hosts {
+			if host != "" {
+				s.affinities[host] = affinityEntry{siteID: choice.Pin, expiresAt: now.Add(nodecall.PinTTL)}
+			}
+		}
 	}
 	sess := s.agents[choice.Node.SiteID]
 	sess.mu.Lock()
@@ -1426,6 +1466,11 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 
 // dispatchToSession runs call on sess in the slot pickAgent claimed for it, and frees the slot when the job ends.
 func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, error) {
+	rep, _, err := s.dispatchToSessionRaw(ctx, sess, slot, call, traceMap)
+	return rep, err
+}
+
+func (s *Server) dispatchToSessionRaw(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, []int64, error) {
 	jobID := "job_" + randomHex(10)
 	jobNonce := randomHex(16)
 	pj := &pendingJob{
@@ -1441,10 +1486,7 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot
 	}
 
 	if owner := s.setOwnerFor(ctx, call); owner != "" {
-		sess.mu.Lock()
-		capable := sess.hasCapability("artifact-sets-v1")
-		sess.mu.Unlock()
-		if capable {
+		if sess.hasCapability("artifact-sets-v1") {
 			pj.sets = &jobSets{ownerID: owner, blocks: map[string]artifactset.Block{}, stored: map[string]artifactset.Summary{}}
 		}
 	}
@@ -1485,7 +1527,7 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot
 	}
 	frame, err := json.Marshal(env)
 	if err != nil {
-		return crawl.FetchReply{}, err
+		return crawl.FetchReply{}, nil, err
 	}
 
 	timeout := s.cfg.DispatchTimeout
@@ -1498,14 +1540,14 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot
 	defer cancel()
 
 	if werr := sess.conn.Write(dctx, websocket.MessageText, frame); werr != nil {
-		return crawl.FetchReply{}, werr
+		return crawl.FetchReply{}, nil, werr
 	}
 
 	select {
 	case out := <-pj.doneCh:
-		return out.reply, out.err
+		return out.reply, out.retryAfterMs, out.err
 	case <-dctx.Done():
-		return crawl.FetchReply{}, dctx.Err()
+		return crawl.FetchReply{}, nil, dctx.Err()
 	}
 }
 
@@ -1554,6 +1596,9 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 	}
 	reply, via, status, err := s.DispatchOrFallback(ctx, call, target, site, r.Header)
 	if err != nil {
+		if sec := retryAfterSeconds(err); sec > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(sec))
+		}
 		writeJSON(w, status, map[string]string{"error": dispatchErrorCode(status), "message": err.Error()})
 		return
 	}

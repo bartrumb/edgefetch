@@ -558,7 +558,7 @@ func offersNodeProtocol(r *http.Request) bool {
 
 // recordEvents adds entries to the activity log, if this hub keeps one.
 func (s *Server) recordEvents(events ...hubevent.Event) {
-	if s.store != nil {
+	if s.store != nil && !s.closed.Load() {
 		s.store.AppendEvents(events...)
 	}
 }

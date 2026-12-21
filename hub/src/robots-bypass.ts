@@ -24,7 +24,20 @@ export interface RobotsBypassView {
 /** The sites whose robots.txt was ignored with the owner's permission, as a trace tells. */
 export function bypassedHosts(trace: unknown): string[] {
   if (!Array.isArray(trace) || trace.length === 0) return [];
-  return callCoreWasm<{ hosts: string[] }>('robots_bypassed_hosts', { trace }).hosts;
+  const projected: Array<{ step: string; host: string }> = [];
+  for (const item of trace) {
+    if (!item || typeof item !== 'object') continue;
+    const { step, host } = item as { step?: unknown; host?: unknown };
+    if (typeof step === 'string' && typeof host === 'string') {
+      projected.push({ step, host });
+    }
+  }
+  if (projected.length === 0) return [];
+  try {
+    return callCoreWasm<{ hosts?: string[] }>('robots_bypassed_hosts', { trace: projected }).hosts ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export type RobotsBypassFailure = {

@@ -1117,6 +1117,46 @@ func isPermanentFetchError(err error) bool {
 
 const maxCuratedResponseHeaderBytes = 512
 
+const maxPaymentHeaderBytes = 8192
+
+var paymentHeaderAllowlist = []string{
+	"payment-required",
+	"x-payment-required",
+	"www-authenticate",
+}
+
+func extractPaymentHeaders(h http.Header) map[string]string {
+	if len(h) == 0 {
+		return nil
+	}
+	var out map[string]string
+	for _, key := range paymentHeaderAllowlist {
+		vals := h.Values(key)
+		if len(vals) == 0 {
+			vals = h[key]
+		}
+		if len(vals) == 0 {
+			continue
+		}
+		val := strings.TrimSpace(strings.Join(vals, ", "))
+		if val == "" {
+			continue
+		}
+		if len(val) > maxPaymentHeaderBytes {
+			cut := maxPaymentHeaderBytes
+			for cut > 0 && !utf8.RuneStart(val[cut]) {
+				cut--
+			}
+			val = val[:cut]
+		}
+		if out == nil {
+			out = make(map[string]string, 3)
+		}
+		out[key] = val
+	}
+	return out
+}
+
 // safeResponseHeaderAllowlist is the one list of origin headers a node reports (extract.SafeResponseHeaderAllowlist).
 var safeResponseHeaderAllowlist = extract.SafeResponseHeaderAllowlist
 
@@ -1239,6 +1279,9 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 		res.Truncated = truncated
 		res.ContentType = header.Get("content-type")
 		res.ResponseHeaders = extractSafeResponseHeaders(header)
+		if status == http.StatusPaymentRequired {
+			res.PaymentHeaders = extractPaymentHeaders(header)
+		}
 		res.CfMitigated = header.Get("cf-mitigated")
 		res.ETag = header.Get("etag")
 		res.LastModified = header.Get("last-modified")

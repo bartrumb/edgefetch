@@ -489,6 +489,9 @@ func (r *requestRun) renderFetched(ctx context.Context, res Result, body []byte)
 	if len(rendered.ResponseHeaders) == 0 && len(res.ResponseHeaders) > 0 {
 		rendered.ResponseHeaders = res.ResponseHeaders
 	}
+	if len(rendered.PaymentHeaders) == 0 && len(res.PaymentHeaders) > 0 {
+		rendered.PaymentHeaders = res.PaymentHeaders
+	}
 	if res.botAuthSigned {
 		rendered.botAuthSigned = true
 	}

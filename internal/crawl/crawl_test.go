@@ -1878,6 +1878,59 @@ func TestHTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
 	}
 }
 
+func TestPaymentRequiredPopulatesPaymentHeadersOnlyOn402(t *testing.T) {
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Payment-Required", "eyJ4NDAyVmVyc2lvbiI6MSwiYXNzZXQiOiJVU0RDIn0=")
+		w.Header().Set("X-Payment-Required", "alt-terms")
+		w.Header().Set("WWW-Authenticate", `x402 currency="USD" price="1.00 USD"`)
+		w.Header().Set("Set-Cookie", "session=secret")
+		switch r.URL.Path {
+		case "/402":
+			w.WriteHeader(http.StatusPaymentRequired)
+			_, _ = w.Write([]byte(`{"error":"payment_required"}`))
+		case "/200":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		case "/403":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":"forbidden"}`))
+		}
+	}))
+
+	res402 := c.Run(context.Background(), []Request{
+		{ID: "p402", URL: "http://x402-hdrs.test/402", Kind: classify.KindScrape},
+	}, Options{PauseMs: 1})
+	if len(res402) != 1 || res402[0].Status != http.StatusPaymentRequired || res402[0].Outcome != classify.OutcomePaymentRequired {
+		t.Fatalf("expected 402 payment_required result, got %+v", res402)
+	}
+	if res402[0].PaymentHeaders["payment-required"] == "" ||
+		res402[0].PaymentHeaders["x-payment-required"] != "alt-terms" ||
+		res402[0].PaymentHeaders["www-authenticate"] != `x402 currency="USD" price="1.00 USD"` {
+		t.Fatalf("expected all three payment headers on HTTP 402, got %+v", res402[0].PaymentHeaders)
+	}
+	if _, leaked := res402[0].PaymentHeaders["set-cookie"]; leaked {
+		t.Fatalf("SECURITY: Set-Cookie must never appear in PaymentHeaders: %+v", res402[0].PaymentHeaders)
+	}
+	if _, leaked := res402[0].ResponseHeaders["set-cookie"]; leaked {
+		t.Fatalf("SECURITY: Set-Cookie must never appear in ResponseHeaders: %+v", res402[0].ResponseHeaders)
+	}
+
+	resOther := c.Run(context.Background(), []Request{
+		{ID: "p200", URL: "http://x402-ok.test/200", Kind: classify.KindScrape},
+		{ID: "p403", URL: "http://x402-forbid.test/403", Kind: classify.KindScrape},
+	}, Options{PauseMs: 1})
+	for _, r := range resOther {
+		if r.PaymentHeaders != nil {
+			t.Fatalf("expected nil PaymentHeaders on HTTP %d, got %+v", r.Status, r.PaymentHeaders)
+		}
+	}
+}
+
 func TestNXDOMAINNotFound404AndSSRFBlockedMetadata(t *testing.T) {
 	// 1. NXDOMAIN on /robots.txt AND direct page fetch -> OutcomeDNSNotFound ("dns_not_found"),
 	//    Status 0, Problem "domain does not exist (DNS NXDOMAIN)", zero 127.0.0.11:53 leak, zero retries!

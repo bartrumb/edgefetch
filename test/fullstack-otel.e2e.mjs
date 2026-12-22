@@ -24,6 +24,15 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { loadCapturedFixture, serveCapturedFixture } from './support/captured-fixtures.mjs';
+import {
+  startAgentLocalOriginBridge,
+  startCapturedSiteOrigin,
+  startContentSignalAiInputNoServer,
+  startHttp402PaymentRequiredServer,
+  startRfc9421SignatureCaptureServer,
+  startSearxngSearchProtocolServer,
+} from './support/origin-bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -170,7 +179,7 @@ async function startHttpServer(handler, host = '127.0.0.1') {
   };
 }
 
-async function startMockOtlpCollector() {
+async function startLocalOtlpReceiver() {
   const requests = [];
   const entries = [];
   const srv = await startHttpServer((req, res) => {
@@ -432,279 +441,6 @@ async function killChildCleanly(child) {
       finish();
     }
   });
-}
-
-/**
- * Transparent local HTTP + WebSocket bridge between the compiled Go `--mode=agent --allow-private`
- * worker and `startPortableHub`:
- *  - Preserves W3C `msg.trace` (`traceparent`, `x-trace-id`, `x-span-id`, `x-request-id`),
- *    `jobId`, `jobNonce`, and R2 gzipped artifact uploads untouched.
- *  - Maps public `https://<virtualHost>` URLs validated by the Hub onto local mock HTTP origins
- *    (`http://127.0.0.1:<mockPort>`) so the real Go `--mode=agent` binary executes live `robots.txt`,
- *    RFC 9421 signing, HTTP fetches, and OTLP exports against local ephemeral servers with zero external DNS.
- */
-function encodeWsFrame(payloadBuf, opcode = 0x1, maskFrame = false) {
-  const len = payloadBuf.length;
-  const maskBit = maskFrame ? 0x80 : 0;
-  let hdr;
-  if (len < 126) {
-    hdr = Buffer.from([0x80 | opcode, maskBit | len]);
-  } else if (len < 65536) {
-    hdr = Buffer.alloc(4);
-    hdr[0] = 0x80 | opcode;
-    hdr[1] = maskBit | 126;
-    hdr.writeUInt16BE(len, 2);
-  } else {
-    hdr = Buffer.alloc(10);
-    hdr[0] = 0x80 | opcode;
-    hdr[1] = maskBit | 127;
-    hdr.writeBigUInt64BE(BigInt(len), 2);
-  }
-  if (!maskFrame) return Buffer.concat([hdr, payloadBuf]);
-  const mask = randomBytes(4);
-  const masked = Buffer.alloc(len);
-  for (let i = 0; i < len; i++) masked[i] = payloadBuf[i] ^ mask[i & 3];
-  return Buffer.concat([hdr, mask, masked]);
-}
-
-function attachWsFrameDecoder(socket, initialHead, onFrame) {
-  let buf = initialHead && initialHead.length ? Buffer.from(initialHead) : Buffer.alloc(0);
-  const drain = () => {
-    while (buf.length >= 2) {
-      const opcode = buf[0] & 0x0f;
-      const isMasked = (buf[1] & 0x80) !== 0;
-      let len = buf[1] & 0x7f;
-      let off = 2;
-      if (len === 126) {
-        if (buf.length < 4) return;
-        len = buf.readUInt16BE(2);
-        off = 4;
-      } else if (len === 127) {
-        if (buf.length < 10) return;
-        len = Number(buf.readBigUInt64BE(2));
-        off = 10;
-      }
-      const maskLen = isMasked ? 4 : 0;
-      if (buf.length < off + maskLen + len) return;
-      let payload = buf.subarray(off + maskLen, off + maskLen + len);
-      if (isMasked) {
-        const maskKey = buf.subarray(off, off + 4);
-        const unmasked = Buffer.alloc(len);
-        for (let i = 0; i < len; i++) unmasked[i] = payload[i] ^ maskKey[i & 3];
-        payload = unmasked;
-      }
-      buf = buf.subarray(off + maskLen + len);
-      onFrame(opcode, payload);
-    }
-  };
-  socket.on('data', (chunk) => {
-    buf = Buffer.concat([buf, chunk]);
-    drain();
-  });
-  drain();
-}
-
-async function startAgentLocalOriginBridge({ hubPort, hostToLocalOrigin }) {
-  const reverseUrlMap = new Map();
-
-  function rewriteOutboundUrl(rawUrl) {
-    if (typeof rawUrl !== 'string') return rawUrl;
-    let parsed;
-    try {
-      parsed = new URL(rawUrl);
-    } catch {
-      return rawUrl;
-    }
-    const targetOrigin = hostToLocalOrigin[parsed.hostname.toLowerCase()];
-    if (!targetOrigin) return rawUrl;
-    const localBase = new URL(targetOrigin);
-    const rewritten = `${localBase.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
-    reverseUrlMap.set(`${localBase.origin}${parsed.pathname}${parsed.search}`, `${parsed.origin}${parsed.pathname}${parsed.search}`);
-    reverseUrlMap.set(localBase.origin, parsed.origin);
-    return rewritten;
-  }
-
-  function restoreInboundUrl(rawUrl) {
-    if (typeof rawUrl !== 'string') return rawUrl;
-    if (reverseUrlMap.has(rawUrl)) return reverseUrlMap.get(rawUrl);
-    for (const [localPrefix, publicPrefix] of reverseUrlMap.entries()) {
-      if (localPrefix.startsWith('http://127.') && rawUrl.startsWith(`${localPrefix}/`)) {
-        return `${publicPrefix}${rawUrl.slice(localPrefix.length)}`;
-      }
-    }
-    return rawUrl;
-  }
-
-  const openSockets = new Set();
-
-  const server = http.createServer((req, res) => {
-    const chunks = [];
-    req.on('data', (c) => chunks.push(c));
-    req.on('end', () => {
-      let bodyBuf = Buffer.concat(chunks);
-      if (req.method === 'POST' && (req.url || '').startsWith('/agent/reply')) {
-        try {
-          const isGz = (req.headers['content-encoding'] || '').toLowerCase().includes('gzip');
-          const rawJsonBuf = isGz ? gunzipSync(bodyBuf) : bodyBuf;
-          const parsed = JSON.parse(rawJsonBuf.toString('utf8'));
-          if (Array.isArray(parsed?.results)) {
-            for (const item of parsed.results) {
-              if (item && typeof item === 'object') {
-                if (typeof item.url === 'string') item.url = restoreInboundUrl(item.url);
-                if (typeof item.finalUrl === 'string') item.finalUrl = restoreInboundUrl(item.finalUrl);
-              }
-            }
-            bodyBuf = Buffer.from(JSON.stringify(parsed), 'utf8');
-            delete req.headers['content-encoding'];
-          }
-        } catch {
-          // forward raw bytes if non-JSON
-        }
-      }
-
-      const fwdHeaders = { ...req.headers, host: `127.0.0.1:${hubPort}`, 'content-length': String(bodyBuf.byteLength) };
-      const proxyReq = http.request(
-        {
-          host: '127.0.0.1',
-          port: hubPort,
-          method: req.method,
-          path: req.url,
-          headers: fwdHeaders,
-        },
-        (proxyRes) => {
-          res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
-          proxyRes.pipe(res);
-        },
-      );
-      proxyReq.on('error', (err) => {
-        res.writeHead(502, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: 'bridge_error', message: err.message }));
-      });
-      if (bodyBuf.byteLength > 0) proxyReq.write(bodyBuf);
-      proxyReq.end();
-    });
-  });
-
-  server.on('upgrade', (req, agentSock, agentHead) => {
-    agentSock.on('error', () => undefined);
-    const secKey = req.headers['sec-websocket-key'];
-    if (!secKey) {
-      agentSock.destroy();
-      return;
-    }
-    const acceptVal = createHash('sha1')
-      .update(`${secKey}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
-      .digest('base64');
-
-    const upstreamHeaders = {
-      Connection: 'Upgrade',
-      Upgrade: 'websocket',
-      'Sec-WebSocket-Key': randomBytes(16).toString('base64'),
-      'Sec-WebSocket-Version': '13',
-    };
-    for (const [k, v] of Object.entries(req.headers)) {
-      const lower = k.toLowerCase();
-      if (lower === 'authorization' || lower.startsWith('x-agent-') || lower === 'user-agent' || lower === 'sec-websocket-protocol') {
-        upstreamHeaders[k] = v;
-      }
-    }
-
-    const upReq = http.request({
-      host: '127.0.0.1',
-      port: hubPort,
-      path: req.url || '/agent/ws',
-      method: 'GET',
-      headers: upstreamHeaders,
-    });
-    upReq.on('error', () => agentSock.destroy());
-    upReq.on('response', (res) => {
-      agentSock.write(`HTTP/1.1 ${res.statusCode || 401} Unauthorized\r\nConnection: close\r\n\r\n`);
-      agentSock.destroy();
-    });
-    upReq.on('upgrade', (upRes, hubSock, hubHead) => {
-      hubSock.on('error', () => undefined);
-      openSockets.add(agentSock);
-      openSockets.add(hubSock);
-
-      const subProto = upRes.headers['sec-websocket-protocol'];
-      const respLines = [
-        'HTTP/1.1 101 Switching Protocols',
-        'Upgrade: websocket',
-        'Connection: Upgrade',
-        `Sec-WebSocket-Accept: ${acceptVal}`,
-      ];
-      if (subProto) respLines.push(`Sec-WebSocket-Protocol: ${subProto}`);
-      respLines.push('', '');
-      agentSock.write(respLines.join('\r\n'));
-
-      const closeBoth = () => {
-        openSockets.delete(agentSock);
-        openSockets.delete(hubSock);
-        agentSock.destroy();
-        hubSock.destroy();
-      };
-      agentSock.on('close', closeBoth);
-      hubSock.on('close', closeBoth);
-
-      attachWsFrameDecoder(agentSock, agentHead, (opcode, payload) => {
-        if (opcode === 0x8) {
-          closeBoth();
-          return;
-        }
-        if (opcode === 0x9) {
-          agentSock.write(encodeWsFrame(payload, 0x0a, false));
-          return;
-        }
-        hubSock.write(encodeWsFrame(payload, opcode, true));
-      });
-
-      attachWsFrameDecoder(hubSock, hubHead, (opcode, payload) => {
-        if (opcode === 0x8) {
-          closeBoth();
-          return;
-        }
-        if (opcode === 0x9) {
-          hubSock.write(encodeWsFrame(payload, 0x0a, true));
-          return;
-        }
-        if (opcode === 0x1) {
-          try {
-            const msg = JSON.parse(payload.toString('utf8'));
-            if (msg && msg.type === 'dispatch' && Array.isArray(msg.call?.requests)) {
-              for (const r of msg.call.requests) {
-                if (r && typeof r.url === 'string') r.url = rewriteOutboundUrl(r.url);
-              }
-              agentSock.write(encodeWsFrame(Buffer.from(JSON.stringify(msg), 'utf8'), 0x1, false));
-              return;
-            }
-          } catch {
-            // forward untouched
-          }
-        }
-        agentSock.write(encodeWsFrame(payload, opcode, false));
-      });
-    });
-    upReq.end();
-  });
-
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  const addr = server.address();
-  const port = typeof addr === 'object' && addr ? addr.port : 0;
-
-  return {
-    port,
-    url: `http://127.0.0.1:${port}`,
-    async close() {
-      for (const s of openSockets) {
-        try { s.destroy(); } catch {}
-      }
-      openSockets.clear();
-      await closeServerCleanly(server);
-    },
-  };
 }
 
 async function startRealGoAgent({
@@ -979,166 +715,58 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       WsClient,
     } = deps;
 
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpReceiver();
     const botKey = await generateBotAuthKeyPair();
     const tokens = makeTokens();
     const querySecret = 'super-secret-do-not-leak';
-    const originHits = [];
-    const csOriginHits = [];
 
-    // 1. Primary Mock Origin Server (HTML, robots.txt, Greenhouse ATS JSON, Shopify /products.json, HTTP 402 x402)
-    const origin = await startHttpServer((req, res) => {
-      req.resume();
-      req.on('end', () => {
-        const rawUrl = req.url || '/';
-        const parsed = new URL(rawUrl, 'http://127.0.0.1');
-        originHits.push({
-          method: req.method || 'GET',
-          url: rawUrl,
-          pathname: parsed.pathname,
-          headers: { ...req.headers },
-        });
+    const docsUvIndexFixture = loadCapturedFixture('docs-uv-index-html');
+    const planetscaleCareersFixture = loadCapturedFixture('planetscale-careers-html');
+    const greenhouseBoardHtmlFixture = loadCapturedFixture('greenhouse-board-html');
+    const greenhouseBoardJobsFixture = loadCapturedFixture('greenhouse-board-jobs');
+    const shopifyProductsFixture = loadCapturedFixture('shopify-products-snapshot-2');
+    const expectedShopifyProductCount = JSON.parse(shopifyProductsFixture.body).products.length;
 
-        if (parsed.pathname === '/robots.txt') {
-          res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-          res.end('User-agent: *\nAllow: /\n');
-          return;
-        }
-        if (parsed.pathname === '/llms.txt' || parsed.pathname === '/.well-known/llms.txt' || parsed.pathname === '/sitemap.xml') {
-          res.writeHead(404, { 'content-type': 'text/plain' });
-          res.end('not found');
-          return;
-        }
-        if (parsed.pathname === '/articles/otel-guide') {
-          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-          res.end(
-            '<!doctype html><html><head><title>Distributed OTLP Guide</title></head>' +
-              '<body><main><h1>Distributed OTLP Guide</h1>' +
-              '<p>End-to-end W3C traceparent correlation across EdgeFetch Hub and Go edge workers.</p>' +
-              '</main></body></html>',
-          );
-          return;
-        }
-        if (parsed.pathname === '/' || parsed.pathname === '/careers' || parsed.pathname === '/jobs') {
-          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-          res.end(
-            '<!doctype html><html><head><title>Acme Careers</title></head>' +
-              '<body><main><h1>Join Acme Engineering</h1>' +
-              '<p>Explore our open engineering positions:</p>' +
-              '<a href="https://boards.greenhouse.io/acme">Open Roles on Greenhouse</a>' +
-              '</main></body></html>',
-          );
-          return;
-        }
-        if (parsed.pathname === '/v1/boards/acme/jobs') {
-          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
-          res.end(
-            JSON.stringify({
-              jobs: [
-                {
-                  id: 90101,
-                  title: 'Principal Distributed Systems Engineer',
-                  absolute_url: 'https://boards.greenhouse.io/acme/jobs/90101',
-                  updated_at: new Date().toISOString(),
-                  location: { name: 'Remote - United States' },
-                  content:
-                    '&lt;p&gt;Build low-latency telemetry pipelines. Base salary range: $215,000 - $265,000 USD per year. 100% Remote.&lt;/p&gt;',
-                },
-              ],
-            }),
-          );
-          return;
-        }
-        if (parsed.pathname === '/products.json') {
+    // 1. Real Captured Site Origin Server (Astral uv docs, PlanetScale Greenhouse board, xkcd Shopify storefront)
+    const capturedSiteOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 1,
+      routes: {
+        '/uv/': docsUvIndexFixture,
+        '/uv': docsUvIndexFixture,
+        '/': planetscaleCareersFixture,
+        '/careers': planetscaleCareersFixture,
+        '/jobs': planetscaleCareersFixture,
+        '/planetscale': greenhouseBoardHtmlFixture,
+        '/v1/boards/planetscale/jobs': greenhouseBoardJobsFixture,
+        '/products.json': (req, res, { parsed }) => {
           const pageNum = Number(parsed.searchParams.get('page') || '1');
           const isFollowUp = pageNum > 1 || parsed.searchParams.has('page_info');
-          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
-          res.end(
-            JSON.stringify({
-              products: isFollowUp
-                ? []
-                : [
-                    {
-                      id: 5001,
-                      title: 'EdgeFetch Telemetry Appliance',
-                      handle: 'ef-telemetry-appliance',
-                      vendor: 'EdgeFetch Labs',
-                      product_type: 'Hardware',
-                      variants: [
-                        {
-                          id: 6001,
-                          title: 'Rackmount 1U',
-                          price: '299.00',
-                          available: true,
-                          sku: 'EF-1U-OTLP',
-                        },
-                      ],
-                    },
-                  ],
-            }),
-          );
-          return;
-        }
-        if (parsed.pathname === '/paywall/x402') {
-          const termsB64 = Buffer.from(
-            JSON.stringify({
-              x402Version: 1,
-              scheme: 'exact',
-              amount: '1000000',
-              asset: 'USDC',
-              network: 'base',
-              description: 'Premium research dossier',
-            }),
-            'utf8',
-          ).toString('base64');
-          res.writeHead(402, {
-            'content-type': 'application/json; charset=utf-8',
-            'payment-required': termsB64,
-            'www-authenticate': 'x402 currency="USD" price="1.00 USD"',
-          });
-          res.end(JSON.stringify({ error: 'payment_required', message: 'x402 payment required' }));
-          return;
-        }
-
-        res.writeHead(404, { 'content-type': 'text/plain' });
-        res.end('not found');
-      });
+          if (isFollowUp) {
+            res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ products: [] }));
+            return;
+          }
+          serveCapturedFixture(res, shopifyProductsFixture);
+        },
+      },
     });
+    const originHits = capturedSiteOrigin.recorded;
 
-    // 2. Dedicated Content-Signal: ai-input=no Mock Origin Server on 127.0.0.2 (isolated Go HostState robots.txt cache)
-    const csOrigin = await startHttpServer((req, res) => {
-      req.resume();
-      req.on('end', () => {
-        const rawUrl = req.url || '/';
-        csOriginHits.push({ method: req.method || 'GET', url: rawUrl });
-        if (rawUrl.startsWith('/robots.txt')) {
-          res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-          res.end('User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no\nAllow: /\n');
-          return;
-        }
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        res.end('<html><body>Should never be fetched when ai-input=no</body></html>');
-      });
-    }, '127.0.0.2');
+    // 2. Dedicated Content-Signal: ai-input=no Policy-Refusal Server on 127.0.0.2 (isolated Go HostState robots.txt cache)
+    const contentSignalAiInputNoServer = await startContentSignalAiInputNoServer({ loopbackIndex: 2 });
+    const csOriginHits = contentSignalAiInputNoServer.recorded;
 
-    // 3. Mock SearXNG JSON Search Endpoint
-    const searxMock = await startHttpServer((req, res) => {
-      req.resume();
-      req.on('end', () => {
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(
-          JSON.stringify({
-            results: [
-              {
-                url: 'https://origin.example.com/articles/otel-guide',
-                title: 'Distributed OTLP Guide',
-                content: 'QuantumTelemetry99 cross-process OpenTelemetry trace propagation reference.',
-              },
-            ],
-          }),
-        );
-      });
-    });
+    // 3. Dedicated HTTP 402 Payment Required (x402) Protocol Server on 127.0.0.3
+    const http402PaymentRequiredServer = await startHttp402PaymentRequiredServer({ loopbackIndex: 3 });
+
+    // 4. Explicitly Named SearXNG Wire-Protocol Server (pointing at the real captured uv docs page)
+    const searxngSearchProtocolServer = await startSearxngSearchProtocolServer([
+      {
+        url: 'https://docs.astral.sh/uv/',
+        title: 'uv',
+        content: 'QuantumTelemetry99 An extremely fast Python package and project manager, written in Rust.',
+      },
+    ]);
 
     const hubDataDir = path.join(suiteTmpDir, 'hub-f16-data');
     const hub = await startPortableHub({
@@ -1150,7 +778,7 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
         MCP_TOKEN: tokens.mcpToken,
         AGENT_TOKEN: tokens.agentToken,
         BOT_SIGNING_PRIVATE_KEY: botKey.privateKeySeed,
-        SEARXNG_URL: searxMock.url,
+        SEARXNG_URL: searxngSearchProtocolServer.url,
         OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
         OTEL_SERVICE_NAME: 'edgefetch-hub',
       },
@@ -1160,14 +788,14 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
     const bridge = await startAgentLocalOriginBridge({
       hubPort: hub.port,
       hostToLocalOrigin: {
-        'origin.example.com': origin.url,
-        'acme.example.com': origin.url,
-        'boards.greenhouse.io': origin.url,
-        'job-boards.greenhouse.io': origin.url,
-        'boards-api.greenhouse.io': origin.url,
-        'shop.example.com': origin.url,
-        'paywall.example.com': origin.url,
-        'cs-blocked.example.com': csOrigin.url,
+        'docs.astral.sh': capturedSiteOrigin.url,
+        'planetscale.com': capturedSiteOrigin.url,
+        'boards.greenhouse.io': capturedSiteOrigin.url,
+        'job-boards.greenhouse.io': capturedSiteOrigin.url,
+        'boards-api.greenhouse.io': capturedSiteOrigin.url,
+        'store.xkcd.com': capturedSiteOrigin.url,
+        'paywall.example.com': http402PaymentRequiredServer.url,
+        'cs-blocked.example.com': contentSignalAiInputNoServer.url,
       },
     });
 
@@ -1194,12 +822,12 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       });
 
       // -----------------------------------------------------------------------
-      // 1) SCRAPE (dispatched over WebSocket to real Go --mode=agent -> mock origin, with ?api_key= secret)
+      // 1) SCRAPE (dispatched over WebSocket to real Go --mode=agent -> real captured page, with ?api_key= secret)
       // -----------------------------------------------------------------------
       const tpScrape = makeTraceIds('01');
       const scrapeOut = await client.scrape(
         {
-          url: `https://origin.example.com/articles/otel-guide?api_key=${querySecret}`,
+          url: `https://docs.astral.sh/uv/?api_key=${querySecret}`,
           target: 'agent',
           site: siteId,
           noCache: true,
@@ -1207,20 +835,20 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
         { traceparent: tpScrape.traceparent },
       );
       assert.equal(scrapeOut.ok, true);
-      assert.match(String(scrapeOut.markdown || ''), /Distributed OTLP Guide/);
+      assert.match(String(scrapeOut.markdown || ''), /Python package/i);
       assert.equal(client.lastTraceId, tpScrape.traceId, 'client.lastTraceId must match scrape traceparent traceId');
       assert.ok(
-        originHits.some((h) => h.url === `/articles/otel-guide?api_key=${querySecret}`),
-        'Real Go --mode=agent worker must fetch the target URL on the local mock origin',
+        originHits.some((h) => h.url === `/uv/?api_key=${querySecret}`),
+        'Real Go --mode=agent worker must fetch the target URL on the local captured origin',
       );
 
       // Verify Go agent signed the outbound request with RFC 9421 headers while fetching
-      const signedArticleHit = originHits.find((h) => h.pathname === '/articles/otel-guide');
+      const signedArticleHit = originHits.find((h) => h.pathname === '/uv/');
       assert.ok(signedArticleHit?.headers['signature-input'], 'Go agent must attach Signature-Input header');
       assert.ok(signedArticleHit?.headers.signature, 'Go agent must attach Signature header');
       assert.ok(signedArticleHit?.headers['signature-agent'], 'Go agent must attach Signature-Agent header');
       const verifyAgentSig = await verifyBotRequestSignature(
-        new Request(`${origin.url}${signedArticleHit.url}`, {
+        new Request(`${capturedSiteOrigin.url}${signedArticleHit.url}`, {
           method: signedArticleHit.method,
           headers: signedArticleHit.headers,
         }),
@@ -1268,7 +896,7 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
         {
           maxSeconds: 20,
           options: { includeBody: false, respectRobots: true },
-          requests: [{ id: 'page-1', url: `${origin.url}/articles/otel-guide?api_key=${querySecret}`, kind: 'page' }],
+          requests: [{ id: 'page-1', url: `${capturedSiteOrigin.url}/uv/?api_key=${querySecret}`, kind: 'page' }],
         },
         { traceparent: tpPage.traceparent },
       );
@@ -1294,13 +922,13 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       );
 
       // -----------------------------------------------------------------------
-      // 2) JOBS (Greenhouse ATS board discovery + JSON feed via real Go --mode=agent)
+      // 2) JOBS (Real captured PlanetScale Greenhouse ATS board discovery + JSON feed via real Go --mode=agent)
       // -----------------------------------------------------------------------
       const tpJobs = makeTraceIds('01');
       const jobsOut = await client.jobs(
         {
-          domains: ['acme.example.com'],
-          query: 'Distributed Systems',
+          domains: ['planetscale.com'],
+          query: 'Solutions Engineer',
           remote: true,
         },
         { traceparent: tpJobs.traceparent },
@@ -1308,7 +936,7 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       assert.equal(jobsOut.ok, true);
       assert.equal(client.lastTraceId, tpJobs.traceId, 'client.lastTraceId must match jobs traceparent traceId');
       assert.ok(
-        Array.isArray(jobsOut.jobs) && jobsOut.jobs.some((j) => String(j.title).includes('Principal Distributed Systems Engineer')),
+        Array.isArray(jobsOut.jobs) && jobsOut.jobs.some((j) => String(j.title).includes('Solutions Engineer')),
         `Expected Greenhouse job in jobsOut: ${JSON.stringify(jobsOut)}`,
       );
 
@@ -1341,14 +969,14 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       );
 
       // -----------------------------------------------------------------------
-      // 3) CATALOG (Shopify /products.json pagination via real Go --mode=agent)
+      // 3) CATALOG (Real captured xkcd Shopify /products.json pagination via real Go --mode=agent)
       // -----------------------------------------------------------------------
       const tpCatalog = makeTraceIds('01');
       const catalogOut = await client.requestJson(
         'POST',
         '/v1/catalog',
         {
-          url: 'https://shop.example.com',
+          url: 'https://store.xkcd.com',
           platform: 'shopify',
           sync: true,
           pauseMs: 10,
@@ -1359,7 +987,7 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       );
       assert.equal(catalogOut.ok, true);
       assert.equal(catalogOut.status, 'complete');
-      assert.equal(catalogOut.products, 1);
+      assert.equal(catalogOut.products, expectedShopifyProductCount);
       assert.equal(client.lastTraceId, tpCatalog.traceId, 'client.lastTraceId must match catalog traceparent traceId');
 
       await collector.waitForSpans((entries) => {
@@ -1386,7 +1014,7 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       );
 
       // -----------------------------------------------------------------------
-      // 4) SEARCH (FTS5 collection + mocked SearXNG JSON search)
+      // 4) SEARCH (FTS5 collection + SearXNG wire-protocol server)
       // -----------------------------------------------------------------------
       const colId = 'col_fullstack_e2e';
       const ingestRes = await fetch(`${hubBaseUrl}/v1/ingest-tab`, {
@@ -1396,9 +1024,9 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
           'content-type': 'application/json',
         },
         body: JSON.stringify({
-          url: 'https://origin.example.com/docs/fts5-entry',
-          title: 'FTS5 Indexed Telemetry Doc',
-          html: '<main><h1>FTS5 Indexed Telemetry Doc</h1><p>QuantumTelemetry99 local SQLite FTS5 corpus hit.</p></main>',
+          url: 'https://docs.astral.sh/uv/',
+          title: 'uv',
+          html: docsUvIndexFixture.body,
           collectionId: colId,
         }),
       });
@@ -1537,7 +1165,12 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       await goAgent.close();
       await bridge.close();
       await hub.close();
-      await Promise.all([origin.close(), csOrigin.close(), searxMock.close()]);
+      await Promise.all([
+        capturedSiteOrigin.close(),
+        contentSignalAiInputNoServer.close(),
+        http402PaymentRequiredServer.close(),
+        searxngSearchProtocolServer.close(),
+      ]);
       await collector.close();
     }
   });
@@ -1669,25 +1302,10 @@ describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () =>
 
     const kp = await generateBotAuthKeyPair();
     const tokens = makeTokens();
-    const capturedRequests = [];
-
-    const origin = await startHttpServer((req, res) => {
-      req.resume();
-      req.on('end', () => {
-        capturedRequests.push({
-          method: req.method || 'GET',
-          url: req.url || '/',
-          headers: { ...req.headers },
-        });
-        if ((req.url || '').startsWith('/robots.txt')) {
-          res.writeHead(200, { 'content-type': 'text/plain' });
-          res.end('User-agent: *\nAllow: /\n');
-          return;
-        }
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        res.end('<!doctype html><html><body><main><h1>Verified Bot Origin</h1></main></body></html>');
-      });
+    const rfc9421SignatureCaptureServer = await startRfc9421SignatureCaptureServer({
+      fixture: loadCapturedFixture('docs-uv-index-html'),
     });
+    const capturedRequests = rfc9421SignatureCaptureServer.recorded;
 
     const goHubPort = await allocPort();
     const goHubBaseUrl = `http://127.0.0.1:${goHubPort}`;
@@ -1733,7 +1351,7 @@ describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () =>
       assert.equal(dirVerify.ok, true, `TS verifyDirectoryResponseSignature rejected Go directory response: ${dirVerify.reason}`);
       assert.equal(dirVerify.kid, kp.kid);
 
-      // 2. Trigger real Go crawler outbound signed HTTP request to mock origin & verify captured headers in TypeScript
+      // 2. Trigger real Go crawler outbound signed HTTP request to signature-capture server & verify captured headers in TypeScript
       const targetPath = '/bot-verified/page?check=rfc9421';
       const scrapeRes = await fetch(`${goHubBaseUrl}/v1/scrape`, {
         method: 'POST',
@@ -1741,19 +1359,19 @@ describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () =>
           authorization: `Bearer ${tokens.callerToken}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ url: `${origin.url}${targetPath}` }),
+        body: JSON.stringify({ url: `${rfc9421SignatureCaptureServer.url}${targetPath}` }),
       });
       assert.equal(scrapeRes.status, 200);
 
       const hit = capturedRequests.find((r) => r.url === targetPath);
-      assert.ok(hit, 'Mock origin did not receive signed request from Go crawler');
+      assert.ok(hit, 'Signature-capture server did not receive signed request from Go crawler');
       // The directory sits at the standard well-known path, so Signature-Agent names the hub origin.
       assert.equal(hit.headers['signature-agent'], `"${new URL(goDirUrl).origin}"`, 'Signature-Agent header mismatch');
       assert.match(String(hit.headers['signature-input'] || ''), /^sig1=\("@authority" "@method" "@target-uri" "signature-agent"\);.*tag="web-bot-auth"/);
       assert.match(String(hit.headers.signature || ''), /^sig1=:[A-Za-z0-9+/=]+:$/);
 
       const reqVerify = await verifyBotRequestSignature(
-        new Request(`${origin.url}${hit.url}`, {
+        new Request(`${rfc9421SignatureCaptureServer.url}${hit.url}`, {
           method: hit.method,
           headers: hit.headers,
         }),
@@ -1764,7 +1382,7 @@ describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () =>
 
       // Negative check: tampering with public key or URL fails closed in TypeScript verifier
       const tamperedVerify = await verifyBotRequestSignature(
-        new Request(`${origin.url}/tampered-path`, {
+        new Request(`${rfc9421SignatureCaptureServer.url}/tampered-path`, {
           method: hit.method,
           headers: hit.headers,
         }),
@@ -1773,7 +1391,7 @@ describe('Bidirectional Go <-> TypeScript RFC 9421 Web Bot Auth Contract', () =>
       assert.equal(tamperedVerify.ok, false);
     } finally {
       await killChildCleanly(goHubChild);
-      await origin.close();
+      await rfc9421SignatureCaptureServer.close();
     }
   });
 });

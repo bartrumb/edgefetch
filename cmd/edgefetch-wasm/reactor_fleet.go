@@ -18,6 +18,16 @@ func handleFleetRPC(op string, payload json.RawMessage) (any, bool, error) {
 			order, distinct := fleet.ViewOrder(in.Nodes)
 			return map[string]any{"order": order, "distinctPublicIps": distinct}
 		})
+	case "fleet_mcp_view":
+		return answerWith(payload, func(in struct {
+			Role               string  `json:"role"`
+			Connected          int     `json:"connected"`
+			TrackerListVersion *string `json:"trackerListVersion"`
+			Agents             any     `json:"agents"`
+			Affinities         any     `json:"affinities"`
+		}) map[string]any {
+			return fleet.FilterMCPFleetView(in.Role, in.Connected, in.TrackerListVersion, in.Agents, in.Affinities)
+		})
 	case "fleet_merge_shards":
 		return answerWith(payload, fleet.MergeShards)
 	case "fleet_relay_error":

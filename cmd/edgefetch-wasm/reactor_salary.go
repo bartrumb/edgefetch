@@ -30,7 +30,11 @@ func handleSalaryRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		answer, needsSearch := p.Request.Answer(p.Stored, p.Refreshed)
-		return map[string]any{"answer": answer, "needsSearch": needsSearch}, true, nil
+		out := map[string]any{"answer": answer, "needsSearch": needsSearch}
+		if needsSearch {
+			out["refreshJobsPayload"] = p.Request.RefreshJobsPayload()
+		}
+		return out, true, nil
 	}
 	return nil, false, nil
 }

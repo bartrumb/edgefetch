@@ -5,7 +5,7 @@
 import type { AccessPolicyStore } from './access-policy';
 import { type AgentMcps, connectAgentMcps, type McpWishes } from './agent-mcp';
 import { finishRun, type RunHost, type StartedRun, startRun } from './agent-run';
-import { type AgentRunRecord, forgetAgentRunStop, formatPublicAgentResponse, loadAgentRun, persistAgentRun, stopAgentRun } from './agent-store';
+import { type AgentRunRecord, forgetAgentRunStop, formatAgentReply, loadAgentRun, persistAgentRun, stopAgentRun } from './agent-store';
 import { bindLlmConfig, type LlmConfigFromGo, type LlmEnvBindings, llmEnvForGo } from './llm';
 import { type McpVaultStore, resolveCallerUserId } from './mcp-vault';
 import type { AskNode } from './node-processing';
@@ -93,7 +93,8 @@ export async function startOrExecuteAgentCall(params: AgentCallParams): Promise<
   const checked = callCoreWasm<{ plan: AgentPlan; refusal?: undefined } | { refusal: { status: number; body: Json } }>('agent_plan', {
     payload,
     userId,
-    mayCallMcp: !(auth?.principal ?? principal).startsWith('oauth:') || Boolean(auth?.scopes.includes('mcp:call')),
+    principal: auth?.principal ?? principal,
+    scopes: auth?.scopes ?? [],
     activeRuns: activeAgentRunsByUser.get(userId) ?? 0,
     wantsStream: Boolean(wantSseStream),
     env: llmEnvForGo(env),
@@ -126,12 +127,6 @@ function takeRunSlot(userId: string): () => void {
   };
 }
 
-const refused = ({ status, error, message }: { status: number; error: string; message: string }): JsonAnswer => ({
-  kind: 'json',
-  status,
-  body: { ok: false, success: false, error, message },
-});
-
 /** Makes the first step. */
 async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { userId: string; principal: string }): Promise<BegunRun | JsonAnswer> {
   const { env, selfHost } = params;
@@ -151,7 +146,7 @@ async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { user
   };
   if (plan.question) {
     const started = await startRun('question', { ...plan.question, ...common, private: plan.private }, host);
-    return 'refusal' in started ? refused(started.refusal) : { started, host };
+    return 'refusalReply' in started ? { kind: 'json', ...started.refusalReply } : { started, host };
   }
 
   const research = plan.research!;
@@ -181,7 +176,7 @@ async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { user
     },
     host,
   );
-  if ('refusal' in started) return refused(started.refusal);
+  if ('refusalReply' in started) return { kind: 'json', ...started.refusalReply };
   traceRouting(tracer, started.record, mcps, routerStart);
   return { started, host };
 }
@@ -226,12 +221,11 @@ async function runAndTell(
       ...(active ? { tracer: active } : {}),
     }).catch(() => undefined);
   };
-  await notify('agent.started', { agentId: rec.id, status: 'processing', prompt: rec.prompt.slice(0, 200) });
+  if (started.startedWebhook) await notify('agent.started', started.startedWebhook);
   await finishRun(started, host, emit);
   forgetAgentRunStop(rec.id);
-  const answer = formatPublicAgentResponse(rec);
-  const ended = rec.status === 'completed' || rec.status === 'cancelled' ? rec.status : 'failed';
-  await notify(`agent.${ended}`, answer);
+  const { out: answer, webhookEvent } = formatAgentReply(rec);
+  await notify(webhookEvent, answer);
   emit?.('agent.completed', answer);
   return rec;
 }
@@ -253,7 +247,8 @@ async function deliver(
     return { kind: 'json', status: 202, body: agentReply(rec, 'started') };
   }
   const done = await run();
-  return { kind: 'json', status: done.status === 'failed' ? 502 : 200, body: formatPublicAgentResponse(done, plan.includeTrace) };
+  const { out, httpStatus } = formatAgentReply(done, plan.includeTrace);
+  return { kind: 'json', status: httpStatus, body: out };
 }
 
 function streamRun(run: (emit: Emit) => Promise<AgentRunRecord>, rec: AgentRunRecord): Response {

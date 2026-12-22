@@ -31,10 +31,11 @@ interface Asked {
   windowDays: number;
   sinceMs: number;
   mostRows: number;
+  memberReply?: HostGapRadarResponse;
 }
 
 /** What the caller asks for, as Go reads it. The numbers may still be the text of a query string. */
-const readAsked = (params: { days?: unknown; limit?: unknown; unadapted?: unknown; now?: number }): Asked =>
+const readAsked = (params: { days?: unknown; limit?: unknown; unadapted?: unknown; role?: string; hasMeta?: boolean; now?: number }): Asked =>
   callCoreWasm<Asked>('host_gaps_request', { ...params, nowMs: params.now ?? Date.now() });
 
 /** The reply of a hub that has nothing to show. */
@@ -46,11 +47,13 @@ export async function queryHostGapRadar(params: {
   metaDb?: D1Database;
   days?: unknown;
   limit?: unknown;
-  onlyUnadapted?: boolean;
+  onlyUnadapted?: unknown;
+  role?: string;
   now?: number;
 }): Promise<HostGapRadarResponse> {
-  const { metaDb, onlyUnadapted: unadapted, ...rest } = params;
-  const asked = readAsked({ ...rest, unadapted });
+  const { metaDb, onlyUnadapted: unadapted, role, ...rest } = params;
+  const asked = readAsked({ ...rest, unadapted, ...(role ? { role } : {}), hasMeta: Boolean(metaDb) });
+  if (asked.memberReply) return asked.memberReply;
   if (!metaDb) return noGaps(asked, false, 'META D1 database is not configured on this Hub instance.');
   let rows: Array<Record<string, unknown>>;
   try {

@@ -15,7 +15,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
-	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/release"
 )
 
@@ -27,24 +26,27 @@ func (m *Manager) getenv(k string) string {
 }
 
 func (m *Manager) currentTelemetryViewLocked() map[string]any {
-	dnt := errorreport.DoNotTrack(m.getenv("DO_NOT_TRACK"))
-	endpoint := cmp.Or(otel.DevTelemetryEndpoint(m.getenv), errorreport.DefaultURL)
-	if dnt {
-		return map[string]any{"enabled": false, "source": "do_not_track", "doNotTrack": true, "endpoint": endpoint}
-	}
+	setting := ""
 	if m.st.TelemetryOptIn != nil {
-		src := "admin_opt_out"
 		if *m.st.TelemetryOptIn {
-			src = "admin_opt_in"
+			setting = "1"
+		} else {
+			setting = "0"
 		}
-		return map[string]any{"enabled": *m.st.TelemetryOptIn, "source": src, "doNotTrack": false, "endpoint": endpoint}
 	}
-	envOn := otel.IsDevTelemetryEnabled(m.cfg.Getenv)
-	src := "default_off"
-	if envOn {
-		src = "env"
+	st := errorreport.ResolveState(
+		m.getenv("DO_NOT_TRACK"),
+		setting,
+		m.getenv("EDGEFETCH_DEV_TELEMETRY"),
+		m.getenv("EDGEFETCH_DEV_TELEMETRY_URL"),
+		m.getenv("EDGEFETCH_DEV_TELEMETRY_ENDPOINT"),
+	)
+	return map[string]any{
+		"enabled":    st.Enabled,
+		"source":     st.Source,
+		"doNotTrack": st.DoNotTrack,
+		"endpoint":   st.Endpoint,
 	}
-	return map[string]any{"enabled": envOn, "source": src, "doNotTrack": false, "endpoint": endpoint}
 }
 
 // HandleAdminTelemetry serves GET and POST /admin/api/telemetry, enforcing DO_NOT_TRACK=1 hard disable.

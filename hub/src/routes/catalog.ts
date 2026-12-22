@@ -1,7 +1,7 @@
 /** Shopify and WooCommerce catalogs: start, records and status. */
 import { executeCatalogCall, getCatalogRecords, getCatalogStatus } from '../catalog';
 import type { OptionalStorageBindings } from '../storage';
-import { callerRoute, flagParam } from './caller-route';
+import { callerRoute } from './caller-route';
 import type { RouteContext } from './context';
 
 const storageOf = (c: RouteContext) => c.env as unknown as OptionalStorageBindings & Record<string, unknown>;
@@ -30,7 +30,7 @@ export const handleCatalogRecords = callerRoute(
       limit: query.get('limit') ?? undefined,
       vendor: query.getAll('vendor'),
       productType: query.getAll('productType'),
-      availableOnly: flagParam(c.url, 'availableOnly'),
+      availableOnly: query.get('availableOnly') ?? undefined,
       query: query.get('query') ?? query.get('q') ?? undefined,
       fields: query.get('fields') ?? undefined,
       catalogId: id,

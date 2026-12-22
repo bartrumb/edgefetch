@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 )
 
 const (
@@ -26,6 +28,19 @@ type Answer struct {
 	Status      int    `json:"status"`
 	Location    string `json:"location"`
 	ContentType string `json:"contentType"`
+	HasCached   bool   `json:"hasCached,omitempty"`
+}
+
+// Check evaluates an HTTP response including HTTP 304 Not Modified rules.
+func (a Answer) Check() (next string, notModified bool, err error) {
+	if a.Status == 304 {
+		if a.HasCached {
+			return "", true, nil
+		}
+		return "", false, errors.New("unexpected_304_without_cached_list")
+	}
+	next, err = a.Next()
+	return next, false, err
 }
 
 // Next returns the address to ask next, or "" when the answer has the list. A redirect must stay on the same site.
@@ -110,4 +125,74 @@ func (p Packed) Frames() []string {
 func frame(message any) string {
 	b, _ := json.Marshal(message) // text and numbers only
 	return string(b)
+}
+
+// StoredMeta is the persisted R2 metadata document for the cached EasyPrivacy host list.
+type StoredMeta struct {
+	Version            string  `json:"version"`
+	LastModified       *string `json:"lastModified"`
+	ETag               *string `json:"etag"`
+	FetchedAt          int64   `json:"fetchedAt"`
+	HostCount          int     `json:"hostCount"`
+	RawParsedHostCount int     `json:"rawParsedHostCount"`
+	SHA256             string  `json:"sha256"`
+	SourceURL          string  `json:"sourceUrl"`
+	LicenseURL         string  `json:"licenseUrl"`
+}
+
+// ValidateStoredMeta checks persisted R2 metadata and host text against the WebCrypto SHA-256 digest.
+func ValidateStoredMeta(rawMetaJSON, actualSHA256, rawHosts string) (StoredMeta, error) {
+	var meta StoredMeta
+	if err := json.Unmarshal([]byte(rawMetaJSON), &meta); err != nil {
+		return StoredMeta{}, errors.New("invalid stored tracker metadata JSON")
+	}
+	if meta.Version == "" || !artifactset.IsSHA256(meta.SHA256) {
+		return StoredMeta{}, errors.New("invalid stored tracker metadata fields")
+	}
+	normSHA := strings.ToLower(strings.TrimSpace(actualSHA256))
+	if !artifactset.IsSHA256(normSHA) || normSHA != strings.ToLower(meta.SHA256) {
+		return StoredMeta{}, errors.New("stored tracker list sha256 mismatch")
+	}
+	hosts, err := ReadStored(rawHosts)
+	if err != nil {
+		return StoredMeta{}, err
+	}
+	meta.HostCount = len(hosts)
+	meta.SHA256 = normSHA
+	meta.SourceURL = SourceURL
+	meta.LicenseURL = LicenseURL
+	return meta, nil
+}
+
+// PollDue reports whether enough time has passed since lastAttemptAt to poll EasyPrivacy again.
+func PollDue(lastAttemptAt, nowMs int64) bool {
+	return lastAttemptAt <= 0 || nowMs-lastAttemptAt >= MinPollIntervalMs
+}
+
+// FinalizeMeta builds the canonical StoredMeta for a freshly downloaded list and reports whether it changed.
+func FinalizeMeta(version, headerLastMod, listLastMod, etag, sha256Hex string, fetchedAt int64, hostCount, rawParsedHostCount int, prevVersion, prevSHA256 string) (StoredMeta, bool) {
+	var lastModPtr *string
+	if v := strings.TrimSpace(headerLastMod); v != "" {
+		lastModPtr = &v
+	} else if v := strings.TrimSpace(listLastMod); v != "" {
+		lastModPtr = &v
+	}
+	var etagPtr *string
+	if v := strings.TrimSpace(etag); v != "" {
+		etagPtr = &v
+	}
+	normSHA := strings.ToLower(strings.TrimSpace(sha256Hex))
+	meta := StoredMeta{
+		Version:            version,
+		LastModified:       lastModPtr,
+		ETag:               etagPtr,
+		FetchedAt:          fetchedAt,
+		HostCount:          hostCount,
+		RawParsedHostCount: rawParsedHostCount,
+		SHA256:             normSHA,
+		SourceURL:          SourceURL,
+		LicenseURL:         LicenseURL,
+	}
+	updated := prevVersion != meta.Version || !strings.EqualFold(prevSHA256, meta.SHA256)
+	return meta, updated
 }

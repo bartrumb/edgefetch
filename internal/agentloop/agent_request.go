@@ -6,9 +6,11 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
 const (
@@ -26,7 +28,10 @@ type AgentRequest struct {
 	Payload map[string]any `json:"payload"`
 	UserID  string         `json:"userId"`
 	// MayCallMCP says whether the caller may use connected MCP servers.
-	MayCallMCP bool `json:"mayCallMcp"`
+	// When Principal is set, Go derives it from Principal and Scopes instead.
+	MayCallMCP bool     `json:"mayCallMcp"`
+	Principal  string   `json:"principal,omitempty"`
+	Scopes     []string `json:"scopes,omitempty"`
 	// ActiveRuns counts the runs of this user that are going on.
 	ActiveRuns int `json:"activeRuns"`
 	// WantsStream is set when the caller asked for an event stream in a header.
@@ -112,7 +117,11 @@ func PlanAgentRun(r AgentRequest) (AgentPlan, *AgentRefusal) {
 		}
 		return plan, nil
 	}
-	if plan.MCP, refusal = mcpWishes(payload, r.MayCallMCP); refusal != nil {
+	mayCallMCP := r.MayCallMCP
+	if r.Principal != "" {
+		mayCallMCP = !strings.HasPrefix(r.Principal, "oauth:") || slices.Contains(r.Scopes, "mcp:call")
+	}
+	if plan.MCP, refusal = mcpWishes(payload, mayCallMCP); refusal != nil {
 		return plan, refusal
 	}
 	if !keepsNothing {
@@ -298,4 +307,109 @@ func ReplyStatus(rec AgentRunRecord) int {
 		return 502
 	}
 	return 200
+}
+
+func sliceUTF16Max(s string, maxUnits int) string {
+	if maxUnits <= 0 || s == "" {
+		return ""
+	}
+	units := 0
+	for i, r := range s {
+		n := utf16.RuneLen(r)
+		if n < 0 {
+			n = 1
+		}
+		if units+n > maxUnits {
+			return s[:i]
+		}
+		units += n
+	}
+	return s
+}
+
+// StartedWebhookData returns the payload emitted for the agent.started webhook event.
+func StartedWebhookData(rec AgentRunRecord) map[string]any {
+	return map[string]any{
+		"agentId": rec.ID,
+		"status":  string(StatusProcessing),
+		"prompt":  sliceUTF16Max(rec.Prompt, 200),
+	}
+}
+
+// EndedWebhookEvent returns the webhook event name for a finished run.
+func EndedWebhookEvent(rec AgentRunRecord) string {
+	switch rec.Status {
+	case StatusCompleted, StatusCancelled:
+		return "agent." + string(rec.Status)
+	default:
+		return "agent.failed"
+	}
+}
+
+// IsActiveStatus reports whether a run status is still in progress.
+func IsActiveStatus(status AgentStatus) bool {
+	return status == StatusQueued || status == StatusProcessing
+}
+
+// CancelRunRecord transitions an active run to cancelled and builds the cancel reply.
+func CancelRunRecord(rec *AgentRunRecord, nowMs int64) (mutated bool, reply map[string]any) {
+	if rec == nil {
+		return false, map[string]any{"ok": false, "status": 404}
+	}
+	if IsActiveStatus(rec.Status) {
+		rec.Status = StatusCancelled
+		rec.StopReason = "cancelled"
+		rec.UpdatedAt = nowMs
+		finished := nowMs
+		rec.FinishedAt = &finished
+		mutated = true
+	}
+	reply = map[string]any{"ok": true, "status": 200}
+	if rec.Visibility == "private" {
+		reply["visibility"] = "private"
+	}
+	return mutated, reply
+}
+
+// ReplyAdapterID extracts the adapter label for a tool-call span from an extractorId or jobs sources list.
+func ReplyAdapterID(extractorID string, jobSources []string) string {
+	if extractorID != "" {
+		return extractorID
+	}
+	if len(jobSources) == 0 {
+		return ""
+	}
+	seen := make(map[string]struct{}, len(jobSources))
+	out := make([]string, 0, len(jobSources))
+	for _, s := range jobSources {
+		if s == "" {
+			continue
+		}
+		if _, dup := seen[s]; !dup {
+			seen[s] = struct{}{}
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+// MCPAgentCallPlan describes how the MCP `agent` tool should route an incoming call.
+type MCPAgentCallPlan struct {
+	RunID     string `json:"runId"`
+	IsPrivate bool   `json:"isPrivate"`
+	IsMember  bool   `json:"isMember"`
+	Cancel    bool   `json:"cancel"`
+	Trace     bool   `json:"trace"`
+}
+
+// PlanMCPAgentCall reads the routing, visibility, and action flags for an MCP `agent` tool call.
+func PlanMCPAgentCall(args map[string]any, userID string) MCPAgentCallPlan {
+	runID, _ := args["agentId"].(string)
+	return MCPAgentCallPlan{
+		RunID:     strings.TrimSpace(runID),
+		IsPrivate: callerinput.IsPrivate(args, userID),
+		IsMember:  tenant.User(userID) != tenant.Owner,
+		Cancel:    args["cancel"] == true,
+		Trace:     args["trace"] == true,
+	}
 }

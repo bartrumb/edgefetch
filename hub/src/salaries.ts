@@ -113,7 +113,7 @@ interface SalaryRequest {
 export async function executeSalariesCall(params: {
   payload: SalariesToolPayload;
   env: { META?: D1Database };
-  runJobsSearch?: (args: { query: string; locations?: string[]; company?: string }) => Promise<unknown>;
+  runJobsSearch?: (payload: Record<string, unknown>) => Promise<unknown>;
   now?: number;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
   const { META } = params.env;
@@ -130,17 +130,16 @@ export async function executeSalariesCall(params: {
     return { status: 503, body: { ok: false, error: 'storage_unavailable', message: 'Salary observations need the META D1 binding.' } };
   }
   const answer = async (refreshed: boolean) =>
-    callCoreWasm<{ answer: Record<string, unknown>; needsSearch: boolean }>('salary_answer', {
+    callCoreWasm<{ answer: Record<string, unknown>; needsSearch: boolean; refreshJobsPayload?: Record<string, unknown> }>('salary_answer', {
       request,
       stored: await readSalaryObservations(META, request.query.titleFamily, request.sinceMs, maxStored),
       refreshed,
     });
 
   let found = await answer(false);
-  if (found.needsSearch && params.runJobsSearch) {
-    const { title, location, company } = request;
+  if (found.needsSearch && params.runJobsSearch && found.refreshJobsPayload) {
     try {
-      const refreshed = await params.runJobsSearch({ query: title, ...(location ? { locations: [location] } : {}), ...(company ? { company } : {}) });
+      const refreshed = await params.runJobsSearch(found.refreshJobsPayload);
       const reply = refreshed && typeof refreshed === 'object' ? (refreshed as { status?: unknown; body?: unknown }) : null;
       const body = reply?.body && typeof reply.body === 'object' ? (reply.body as { ok?: unknown }) : null;
       const succeeded = !reply || ((reply.status === undefined || reply.status === 200) && body?.ok !== false);

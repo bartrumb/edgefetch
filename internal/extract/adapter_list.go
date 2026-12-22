@@ -47,6 +47,7 @@ var jobBoardAdapters = []DeclarativeAdapterSummary{
 
 // ListAdapters returns every site adapter, the job boards included. An empty category means all of them.
 func ListAdapters(category string) []DeclarativeAdapterSummary {
+	category = strings.ToLower(strings.TrimSpace(category))
 	all := ListDeclarativeAdapters()
 	for _, board := range jobBoardAdapters {
 		if !slices.ContainsFunc(all, func(a DeclarativeAdapterSummary) bool { return a.ID == board.ID }) {
@@ -57,6 +58,15 @@ func ListAdapters(category string) []DeclarativeAdapterSummary {
 		return all
 	}
 	return slices.DeleteFunc(all, func(a DeclarativeAdapterSummary) bool { return a.Category != category })
+}
+
+// CountAdapterCategories tallies adapters by category name.
+func CountAdapterCategories(adapters []DeclarativeAdapterSummary) map[string]int {
+	categories := make(map[string]int)
+	for _, a := range adapters {
+		categories[a.Category]++
+	}
+	return categories
 }
 
 // AdapterIDs returns every id an adapter can report for a page: its own, and those of its API and page routes.

@@ -63,9 +63,11 @@ interface RunState {
 interface RunStep {
   state: RunState;
   action: RunAction;
+  refusalReply?: { status: number; body: Json };
+  startedWebhook?: Json;
 }
 
-export interface StartedRun extends RunStep {
+export interface StartedRun extends Omit<RunStep, 'refusalReply'> {
   record: AgentRunRecord;
 }
 
@@ -85,16 +87,22 @@ const agentStep = (payload: Json) => callCoreWasm<RunStep>('agent_step', payload
 const recordOf = ({ question, research }: RunState) => (question ?? research)!.record;
 
 /** Starts `agentloop.QuestionInput` or `agentloop.ResearchInput`. Nothing is spent or stored when it refuses. */
-export async function startRun(kind: 'question' | 'research', input: Json, host: RunHost): Promise<StartedRun | { refusal: RunRefusal }> {
+export async function startRun(
+  kind: 'question' | 'research',
+  input: Json,
+  host: RunHost,
+): Promise<StartedRun | { refusalReply: { status: number; body: Json } }> {
   const { env, userId } = host;
   const start = { ...input, userId, hasArtifacts: Boolean(env.ARTIFACTS), utf16: true, nowMs: Date.now() };
-  let { state, action } = agentStep({ start: { [kind]: start } });
-  while (action.check) {
+  let step = agentStep({ start: { [kind]: start } });
+  const { startedWebhook } = step;
+  while (step.action.check) {
     const replies: RunReply[] = [];
-    for (const c of action.calls ?? []) replies.push(await perform(c, host));
-    ({ state, action } = agentStep({ state, event: { replies, nowMs: Date.now() } }));
+    for (const c of step.action.calls ?? []) replies.push(await perform(c, host));
+    step = agentStep({ state: step.state, event: { replies, nowMs: Date.now() } });
   }
-  return action.refusal ? { refusal: action.refusal } : { state, action, record: recordOf(state) };
+  if (step.action.refusal && step.refusalReply) return { refusalReply: step.refusalReply };
+  return { state: step.state, action: step.action, record: recordOf(step.state), ...(startedWebhook ? { startedWebhook } : {}) };
 }
 
 /** Runs to the end. The record follows the run, and whoever holds it sees its progress. */
@@ -193,10 +201,17 @@ async function answer(call: RunCall, record: AgentRunRecord, host: RunHost, trac
 
 /** The adapters a page or a list of jobs came from. */
 function adaptersOf({ body }: RunReply): string | undefined {
-  if (typeof body?.extractorId === 'string') return body.extractorId;
-  if (!Array.isArray(body?.jobs)) return undefined;
-  const sources = body.jobs.map((j: { source?: unknown }) => j.source).filter((s) => typeof s === 'string' && s !== '');
-  return [...new Set(sources)].join(',') || undefined;
+  if (!body) return undefined;
+  const extractorId = typeof body.extractorId === 'string' ? body.extractorId.slice(0, 256) : '';
+  const jobSources = Array.isArray(body.jobs)
+    ? body.jobs
+        .slice(0, 200)
+        .map((j: { source?: unknown }) => (typeof j?.source === 'string' ? j.source.slice(0, 128) : ''))
+        .filter(Boolean)
+    : [];
+  if (!extractorId && jobSources.length === 0) return undefined;
+  const { adapter } = callCoreWasm<{ adapter: string }>('agent_reply_adapter', { extractorId, jobSources });
+  return adapter || undefined;
 }
 
 /** Performs one request of the run. */

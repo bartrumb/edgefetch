@@ -13,8 +13,9 @@ import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 const SEARCH_BATCH_INSERT_LIMIT = 45; // <= 46 statements per db.batch() including initial DELETE
 export const WARN_SEARCH_DB_BYTES = 7 * 1024 * 1024 * 1024; // 7 GB warning threshold
 export const MAX_SEARCH_DB_BYTES = 9 * 1024 * 1024 * 1024; // 9 GB hard stop for new indexing
-/** Whether a key can be one that `resolveUserCollectionId` gave. */
-export const isCollectionKey = (key: string): boolean => /^[A-Za-z0-9_.:-]{1,128}$/.test(key);
+/** Whether a key can be one that `resolveUserCollectionId` gave (Go `internal/tenant`). */
+export const isCollectionKey = (key: string): boolean =>
+  key.length > 0 && key.length <= 128 && callCoreWasm<{ valid: boolean }>('collection_key_valid', { key }).valid;
 
 /**
  * Finds the collection a caller names (Go `internal/tenant`). What a member stores, and what the owner stores as private,
@@ -197,11 +198,20 @@ export class D1FtsSearchIndex {
     limit?: number;
     tracer?: RequestTracer | TraceContext;
   }): Promise<SearchChunkHit[]> {
-    const { collectionId, query, limit = 10, tracer } = params;
-    if (!isCollectionKey(collectionId)) return [];
-    const terms = callCoreWasm<{ terms: string[] | null }>('collection_terms', { query }).terms ?? [];
-    if (terms.length === 0) return [];
-    const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
+    const { collectionId, query, limit, tracer } = params;
+    const prepared = callCoreWasm<{
+      validKey: boolean;
+      terms: string[] | null;
+      matchQuery: string;
+      limit: number;
+    }>('collection_terms', {
+      collectionId,
+      query,
+      ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+    });
+    const terms = prepared.terms ?? [];
+    if (!prepared.validKey || !prepared.matchQuery || terms.length === 0) return [];
+    const safeLimit = prepared.limit;
 
     return inSpan(
       tracer,
@@ -215,7 +225,7 @@ export class D1FtsSearchIndex {
         'edgefetch.fts5.term_count': terms.length,
       },
       async (span) => {
-        const hits = await this.search(collectionId, terms, safeLimit);
+        const hits = await this.search(collectionId, terms, prepared.matchQuery, safeLimit);
         span?.setAttribute('edgefetch.fts5.hit_count', hits.length);
         span?.setAttribute('search.hit_count', hits.length);
         return hits;
@@ -223,7 +233,7 @@ export class D1FtsSearchIndex {
     );
   }
 
-  private async search(collectionId: string, terms: string[], limit: number): Promise<SearchChunkHit[]> {
+  private async search(collectionId: string, terms: string[], matchQuery: string, limit: number): Promise<SearchChunkHit[]> {
     const rows = await this.db
       .prepare(
         `SELECT c.page_id, c.document_id, c.ordinal, c.url, c.title, c.heading, c.text, c.fetched_at,
@@ -235,8 +245,7 @@ export class D1FtsSearchIndex {
          ORDER BY rank
          LIMIT ?`,
       )
-      // Terms are letters, digits and underscores only, so the quotes hold.
-      .bind(terms.map((term) => `"${term}"`).join(' OR '), collectionId, limit)
+      .bind(matchQuery, collectionId, limit)
       .all<FoundRow>();
     this.observeMeta(rows.meta);
     const found = rows.results ?? [];

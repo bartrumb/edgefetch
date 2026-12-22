@@ -123,7 +123,20 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 		default:
 			return nil, true, errors.New("state or start is required")
 		}
-		return map[string]any{"state": state, "action": action}, true, nil
+		out := map[string]any{"state": state, "action": action}
+		if action.Refusal != nil {
+			out["refusalReply"] = map[string]any{
+				"status": action.Refusal.Status,
+				"body":   agentloop.RefusalReply(*action.Refusal),
+			}
+		} else if p.Start != nil {
+			if state.Question != nil {
+				out["startedWebhook"] = agentloop.StartedWebhookData(state.Question.Record)
+			} else if state.Research != nil {
+				out["startedWebhook"] = agentloop.StartedWebhookData(state.Research.Record)
+			}
+		}
+		return out, true, nil
 
 	case "agent_format_response":
 		var p struct {
@@ -138,8 +151,40 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 			p.Record.HasData = true
 		}
 		return map[string]any{
-			"out": agentloop.FormatPublicAgentResponse(p.Record, p.IncludeTrace),
+			"out":          agentloop.FormatPublicAgentResponse(p.Record, p.IncludeTrace),
+			"httpStatus":   agentloop.ReplyStatus(p.Record),
+			"webhookEvent": agentloop.EndedWebhookEvent(p.Record),
 		}, true, nil
+
+	case "agent_status":
+		var p struct {
+			Status agentloop.AgentStatus `json:"status"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"active": agentloop.IsActiveStatus(p.Status)}, true, nil
+
+	case "agent_cancel":
+		var p struct {
+			Record *agentloop.AgentRunRecord `json:"record"`
+			NowMs  int64                     `json:"nowMs"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		mutated, reply := agentloop.CancelRunRecord(p.Record, p.NowMs)
+		return map[string]any{"mutated": mutated, "record": p.Record, "reply": reply}, true, nil
+
+	case "agent_reply_adapter":
+		var p struct {
+			ExtractorID string   `json:"extractorId"`
+			JobSources  []string `json:"jobSources"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"adapter": agentloop.ReplyAdapterID(p.ExtractorID, p.JobSources)}, true, nil
 
 	default:
 		return nil, false, nil

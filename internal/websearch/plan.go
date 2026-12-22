@@ -26,11 +26,16 @@ type PlanInput struct {
 	// CloudflareEngine is CLOUDFLARE_WEBSEARCH_PROVIDER (ceramic, exa or linkup).
 	CloudflareEngine string `json:"cloudflareEngine,omitempty"`
 	// EnvDefaultMode is SEARCH_DEFAULT_MODE; "waterfall" forces the waterfall everywhere.
-	EnvDefaultMode string `json:"envDefaultMode,omitempty"`
-	BraveDisabled  bool   `json:"braveDisabled,omitempty"`
+	EnvDefaultMode  string `json:"envDefaultMode,omitempty"`
+	EnvDisableBrave string `json:"envDisableBrave,omitempty"`
+	BraveDisabled   bool   `json:"braveDisabled,omitempty"`
+	// DirectSurface selects "rrf" when DefaultMode is empty (direct search surfaces: MCP search, /v1/search, compat).
+	DirectSurface bool `json:"directSurface,omitempty"`
 	// DefaultMode is the surface's strategy when the payload names none: "rrf" for direct search surfaces (MCP
 	// search, /v1/search), "" (waterfall) for internal fan-out that must not queue behind Brave's pacing.
 	DefaultMode string `json:"defaultMode,omitempty"`
+	// CallerScopes, when non-nil, requires "crawl:fetch" to allow live site fetches.
+	CallerScopes *[]string `json:"callerScopes,omitempty"`
 	// AllowLiveFetch is false for a crawl:read-only caller: no edge-map crawl or Wikipedia title guess.
 	AllowLiveFetch bool `json:"allowLiveFetch"`
 	// CollectionsRequested is how many stored collections the hub will search (after access checks).
@@ -161,8 +166,22 @@ type searchPayload struct {
 // DefaultCacheMaxAgeMs bounds a cached result's age when the request names no max_age_ms.
 const DefaultCacheMaxAgeMs = int64(24 * 60 * 60 * 1000)
 
+// normalizeSurfacePolicy applies raw env/surface/scope inputs onto PlanInput so callers do not repeat them in TS.
+func (in *PlanInput) normalizeSurfacePolicy() {
+	if s := strings.TrimSpace(in.EnvDisableBrave); s == "true" || s == "1" {
+		in.BraveDisabled = true
+	}
+	if in.DirectSurface && in.DefaultMode == "" {
+		in.DefaultMode = "rrf"
+	}
+	if in.CallerScopes != nil && !slices.Contains(*in.CallerScopes, "crawl:fetch") {
+		in.AllowLiveFetch = false
+	}
+}
+
 // MakePlan resolves a search request into providers, phases, inputs and filters.
 func MakePlan(in PlanInput) Plan {
+	in.normalizeSurfacePolicy()
 	var p searchPayload
 	if len(in.Payload) > 0 {
 		if err := json.Unmarshal(in.Payload, &p); err != nil {

@@ -46,8 +46,9 @@ var ErrInvalidDomain = errors.New("company: invalid or non-public domain")
 
 // PlanInput is the company to look up.
 type PlanInput struct {
-	Name   string `json:"name,omitempty"`
-	Domain string `json:"domain,omitempty"`
+	Name          string `json:"name,omitempty"`
+	Domain        string `json:"domain,omitempty"`
+	IncludePlaces any    `json:"includePlaces,omitempty"`
 }
 
 // FetchRequest is one GET the hub should perform. Kind is "html" or "json".

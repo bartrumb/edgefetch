@@ -11,15 +11,28 @@ func handleHostGapsRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "host_gaps_request":
 		var p struct {
-			Days      any   `json:"days"`
-			Limit     any   `json:"limit"`
-			Unadapted any   `json:"unadapted"`
-			NowMs     int64 `json:"nowMs"`
+			Days      any    `json:"days"`
+			Limit     any    `json:"limit"`
+			Unadapted any    `json:"unadapted"`
+			NowMs     int64  `json:"nowMs"`
+			Role      string `json:"role"`
+			HasMeta   bool   `json:"hasMeta"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return hostgaps.Read(p.Days, p.Limit, p.Unadapted, p.NowMs), true, nil
+		asked := hostgaps.Read(p.Days, p.Limit, p.Unadapted, p.NowMs)
+		if p.Role != "" && p.Role != "owner" {
+			return map[string]any{
+				"windowDays":    asked.Days,
+				"sinceMs":       asked.SinceMs,
+				"limit":         asked.Limit,
+				"onlyUnadapted": asked.OnlyUnadapted,
+				"mostRows":      asked.MostRows,
+				"memberReply":   asked.MemberEmptyReply(p.HasMeta),
+			}, true, nil
+		}
+		return asked, true, nil
 	case "host_gaps":
 		var p struct {
 			Asked hostgaps.Asked  `json:"asked"`

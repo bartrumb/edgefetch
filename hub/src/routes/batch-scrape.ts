@@ -4,14 +4,14 @@ import { SCRAPE_LIMIT, takePlaces } from '../caller-limits';
 import { callCoreWasm } from '../wasm-bridge';
 import { callerRoute, refusal } from './caller-route';
 
-const overLimit = refusal(429, 'user_quota_exceeded', SCRAPE_LIMIT.message);
+const overLimit = () => refusal(429, 'user_quota_exceeded', SCRAPE_LIMIT.message);
 
 export const handleBatchScrapeStart = callerRoute(
   { path: '/v1/batch/scrape', methods: { POST: 'fetch' }, span: 'edgefetch.batch_scrape' },
   async ({ payload, userId, principal, isPrivate }, { url, askNode, trackedCtx }) => {
     // Each page of the batch takes its own place; here it only has to have a chance.
     const probe = takePlaces(SCRAPE_LIMIT, userId);
-    if (!probe) return overLimit;
+    if (!probe) return overLimit();
     probe();
     const out = await startOrExecuteBatchScrape({
       payload,
@@ -19,7 +19,7 @@ export const handleBatchScrapeStart = callerRoute(
       userId,
       executeScrape: async (page) => {
         const release = takePlaces(SCRAPE_LIMIT, userId);
-        if (!release) return { status: 429, body: { ...overLimit.body, ...(isPrivate ? { visibility: 'private' } : {}) } };
+        if (!release) return { status: 429, body: { ...overLimit().body, ...(isPrivate ? { visibility: 'private' } : {}) } };
         try {
           const { status, body, retryAfter } = await askNode({ path: '/v1/scrape', payload: page, userId, source: `batch-scrape:${principal}` });
           return { status, body, ...(retryAfter ? { retryAfter } : {}) };

@@ -56,6 +56,33 @@ func SearchTerms(query string) []string {
 	return terms
 }
 
+// ClampSearchLimit bounds a collection search limit to [1, 50], defaulting to 10 when absent or non-finite.
+func ClampSearchLimit(limit *float64) int {
+	if limit == nil || math.IsNaN(*limit) || math.IsInf(*limit, 0) {
+		return 10
+	}
+	f := math.Floor(*limit)
+	if f < 1 {
+		return 1
+	}
+	if f > 50 {
+		return 50
+	}
+	return int(f)
+}
+
+// FTSMatchQuery formats sanitized search terms into an SQLite FTS5 OR MATCH expression.
+func FTSMatchQuery(terms []string) string {
+	if len(terms) == 0 {
+		return ""
+	}
+	quoted := make([]string, len(terms))
+	for i, term := range terms {
+		quoted[i] = `"` + term + `"`
+	}
+	return strings.Join(quoted, " OR ")
+}
+
 // RankStored orders what full-text search found, best first. It scores the passages against each other, because the
 // engine's own scores are all close to zero in a small collection. A passage without any of the terms is left out.
 func RankStored(found []StoredPassage, terms []string) []StoredHit {

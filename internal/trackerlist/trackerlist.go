@@ -14,8 +14,11 @@ import (
 )
 
 const (
-	SourceURL  = "https://easylist.to/easylist/easyprivacy.txt"
-	LicenseURL = "https://easylist.to/pages/licence.html"
+	SourceURL             = "https://easylist.to/easylist/easyprivacy.txt"
+	LicenseURL            = "https://easylist.to/pages/licence.html"
+	UserAgent             = "EdgeFetch"
+	MinPollIntervalMs     = 6 * 60 * 60_000
+	DefaultFetchTimeoutMs = 20_000
 
 	MinBytes = 200 * 1024
 	MaxBytes = 10 * 1024 * 1024

@@ -86,7 +86,13 @@ interface SearchStep {
     calls?: Call[];
     waitMs?: number;
     store?: { key: string; items: unknown[]; ttlMs: number };
-    reply?: SearchReply & { attributes?: Json; telemetry?: SearchSummary; query?: string; spend?: ProviderSpend[] };
+    reply?: SearchReply & {
+      attributes?: Json;
+      telemetry?: SearchSummary;
+      query?: string;
+      spend?: ProviderSpend[];
+      operatorHint?: string;
+    };
   };
 }
 
@@ -105,12 +111,13 @@ interface SearchParams {
   userId?: string;
   tracer?: RequestTracer | TraceContext;
   /**
-   * Strategy when the payload names no `mode`, `federate` or `providers`. Direct search surfaces (MCP `search`,
-   * `/v1/search`, compat search) pass `'rrf'`: Serper and Brave in parallel, fused. Internal fan-out (agent loop, jobs)
-   * keeps the Serper-first waterfall so it never queues behind Brave's 1 req/s pacing. `SEARCH_DEFAULT_MODE=waterfall`
-   * forces the waterfall everywhere.
+   * Strategy when the payload names no `mode`, `federate` or `providers`. Direct search surfaces pass `directSurface: true`
+   * (or `defaultMode: 'rrf'`); Go chooses the default mode and honors `SEARCH_DEFAULT_MODE=waterfall`.
    */
   defaultMode?: 'waterfall' | 'rrf';
+  directSurface?: boolean;
+  /** When set, Go checks `crawl:fetch` before enabling live site fetches. */
+  callerScopes?: readonly string[];
 }
 
 interface SearchHost extends SearchParams {
@@ -158,7 +165,7 @@ async function search(host: SearchHost): Promise<SearchReply> {
     if (store && env.META) await writeCachedList(env.META, await sha256Hex(store.key), store.items, Date.now(), store.ttlMs);
   }
 
-  const { status, via, body, attributes = {}, telemetry, query = '', spend = [] } = action.reply;
+  const { status, via, body, attributes = {}, telemetry, query = '', spend = [], operatorHint } = action.reply;
   for (const [name, value] of Object.entries(attributes)) host.span?.setAttribute(name, value as string | number | boolean);
   if (env.META) await writeSearchTelemetry(env.META, spend, telemetry && { ...telemetry, queryHash: await sha256Hex(query.toLowerCase()) });
   for (const result of Array.isArray(body.results) ? (body.results as Json[]) : []) {
@@ -166,16 +173,24 @@ async function search(host: SearchHost): Promise<SearchReply> {
     if (typeof rawContent === 'string') result.rawContent = rawContent;
     if (Array.isArray(chunks)) result.chunks = chunks;
   }
-  if (body.error === 'search_backend_unavailable') {
+  if (operatorHint) {
     // The hint is for the operator. The caller only gets the error code.
-    const hint = 'web search has no provider: set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, or bind the SEARCH D1 index';
-    console.warn(JSON.stringify({ event: body.error, hint }));
+    console.warn(JSON.stringify({ event: body.error, hint: operatorHint }));
   }
   return { status, via, body };
 }
 
 /** websearch.SearchInput: the request, and what this hub has. */
-async function searchInput({ payload, env, userId, askNode, defaultMode, providerFetchFn }: SearchHost): Promise<Json> {
+async function searchInput({
+  payload,
+  env,
+  userId,
+  askNode,
+  defaultMode,
+  directSurface,
+  callerScopes,
+  providerFetchFn,
+}: SearchHost): Promise<Json> {
   const has = (value: string | undefined) => Boolean(value?.trim());
   const hasBinding = typeof env.AI?.websearch === 'function';
   const configured = {
@@ -205,9 +220,11 @@ async function searchInput({ payload, env, userId, askNode, defaultMode, provide
     },
     cloudflareEngine: env.CLOUDFLARE_WEBSEARCH_PROVIDER ?? '',
     envDefaultMode: env.SEARCH_DEFAULT_MODE ?? '',
-    braveDisabled: ['true', '1'].includes((env.SEARCH_DISABLE_BRAVE ?? '').trim()),
+    envDisableBrave: env.SEARCH_DISABLE_BRAVE ?? '',
     defaultMode: defaultMode ?? '',
+    directSurface: Boolean(directSurface),
     allowLiveFetch: askNode !== undefined,
+    ...(callerScopes ? { callerScopes: [...callerScopes] } : {}),
     hasCollectionSearch: Boolean(env.SEARCH),
     cacheName: env.META && !providerFetchFn ? 'cache:d1' : '',
     isUnpaced: Boolean(providerFetchFn),

@@ -4,8 +4,10 @@ package tenant
 
 import (
 	"cmp"
+	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -124,4 +126,48 @@ func MayReadRun(runOwner, visibility string, caller *string) bool {
 // for anyone who asks for private ones. Others read their own first, and then the public ones.
 func ReadsPrivateOnly(userID, role, visibility string) bool {
 	return visibility == "private" || (userID != "" && User(userID) != Owner && role != Owner)
+}
+
+// CollectionSearchPlan holds the resolved parameters for GET/POST /v1/collections/:id/search.
+type CollectionSearchPlan struct {
+	Collection Collection `json:"collection"`
+	Query      string     `json:"query"`
+	Limit      float64    `json:"limit"`
+	IsPrivate  bool       `json:"isPrivate"`
+}
+
+// ReadCollectionSearch merges query parameters and optional POST JSON body for collection search.
+func ReadCollectionSearch(id, userID, method string, callPrivate bool, queryParams map[string]string, payload map[string]any) (CollectionSearchPlan, *callerinput.Refusal) {
+	query := ""
+	if q, ok := queryParams["q"]; ok {
+		query = q
+	} else if q, ok := queryParams["query"]; ok {
+		query = q
+	}
+	limit := 10.0
+	if rawLimit, ok := queryParams["limit"]; ok {
+		if f, err := strconv.ParseFloat(strings.TrimSpace(rawLimit), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
+			limit = f
+		}
+	}
+	reqVis := queryParams["visibility"]
+	if strings.EqualFold(method, "POST") && payload != nil {
+		if q, ok := payload["query"].(string); ok {
+			query = q
+		} else if q, ok := payload["q"].(string); ok {
+			query = q
+		}
+		if f, ok := payload["limit"].(float64); ok && !math.IsNaN(f) && !math.IsInf(f, 0) {
+			limit = f
+		}
+		if vis, ok := payload["visibility"].(string); ok {
+			reqVis = vis
+		}
+	}
+	isPrivate := callPrivate || strings.EqualFold(strings.TrimSpace(reqVis), "private")
+	col, refusal := ResolveCollection(id, userID, isPrivate)
+	if refusal != nil {
+		return CollectionSearchPlan{IsPrivate: isPrivate}, refusal
+	}
+	return CollectionSearchPlan{Collection: col, Query: query, Limit: limit, IsPrivate: isPrivate}, nil
 }

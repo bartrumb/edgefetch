@@ -32,7 +32,12 @@ func handleAdapterRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return nil, true, err
 	}
 	if op == "list_adapters" {
-		return map[string]any{"adapters": extract.ListAdapters(p.Category)}, true, nil
+		list := extract.ListAdapters(p.Category)
+		return map[string]any{
+			"adapters":   list,
+			"total":      len(list),
+			"categories": extract.CountAdapterCategories(list),
+		}, true, nil
 	}
 	return map[string]any{"api": keyedAPIForPage(p.URL)}, true, nil
 }

@@ -4,6 +4,7 @@
 package errorreport
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/netip"
 	"net/url"
@@ -58,6 +59,48 @@ type Sender struct {
 // (https://consoledonottrack.com).
 func DoNotTrack(value string) bool {
 	return !slices.Contains([]string{"", "0", "false", "no", "off", "unset"}, strings.ToLower(strings.TrimSpace(value)))
+}
+
+// State describes the effective opt-in error-reporting state for the dashboard and Worker.
+type State struct {
+	Enabled    bool   `json:"enabled"`
+	Source     string `json:"source"`
+	DoNotTrack bool   `json:"doNotTrack"`
+	Endpoint   string `json:"endpoint"`
+}
+
+func isTelemetryYes(value string) bool {
+	return slices.Contains([]string{"1", "true", "yes", "on"}, strings.ToLower(strings.TrimSpace(value)))
+}
+
+func isTelemetryExplicitOff(value string) bool {
+	return slices.Contains([]string{"0", "false", "no", "off"}, strings.ToLower(strings.TrimSpace(value)))
+}
+
+// ResolveState computes the effective opt-in error telemetry state from DO_NOT_TRACK, admin setting, and env vars.
+func ResolveState(doNotTrack, setting, envEnabled, configuredURL, configuredEndpoint string) State {
+	endpoint := cmp.Or(strings.TrimSpace(configuredURL), strings.TrimSpace(configuredEndpoint), DefaultURL)
+	makeState := func(source string) State {
+		return State{
+			Enabled:    source == "admin_opt_in" || source == "env",
+			Source:     source,
+			DoNotTrack: source == "do_not_track",
+			Endpoint:   endpoint,
+		}
+	}
+	if DoNotTrack(doNotTrack) {
+		return makeState("do_not_track")
+	}
+	if isTelemetryYes(setting) {
+		return makeState("admin_opt_in")
+	}
+	if isTelemetryExplicitOff(setting) {
+		return makeState("admin_opt_out")
+	}
+	if isTelemetryYes(envEnabled) {
+		return makeState("env")
+	}
+	return makeState("default_off")
 }
 
 // Endpoint returns the collector to send to: the configured one, or the project's when none is configured. It returns

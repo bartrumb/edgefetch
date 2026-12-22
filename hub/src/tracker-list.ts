@@ -11,10 +11,6 @@ import { MAX_WASM_INPUT_BYTES, callCoreWasm, callCoreWasmRaw } from './wasm-brid
 
 export const EASYPRIVACY_SOURCE_URL = 'https://easylist.to/easylist/easyprivacy.txt';
 export const EASYPRIVACY_LICENCE_URL = 'https://easylist.to/pages/licence.html';
-const TRACKER_LIST_USER_AGENT = 'EdgeFetch';
-
-/** The least time between two downloads, also after a failed one. */
-const MIN_TRACKER_POLL_INTERVAL_MS = 6 * 60 * 60_000;
 
 const R2_TRACKER_META_KEY = 'system/tracker-list/meta.json';
 const R2_TRACKER_ATTEMPT_KEY = 'system/tracker-list/attempt.json';
@@ -88,38 +84,18 @@ export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): 
       bucket.get(R2_TRACKER_HOSTS_GZ_KEY),
     ]);
     if (!metaObj || !gzObj) return null;
-    const meta = JSON.parse(await metaObj.text()) as TrackerListMetadata;
-    if (
-      !meta ||
-      typeof meta.version !== 'string' ||
-      !meta.version ||
-      typeof meta.sha256 !== 'string' ||
-      !/^[0-9a-f]{64}$/i.test(meta.sha256)
-    ) {
-      return null;
-    }
+    const rawMeta = await metaObj.text();
     const gzBytes = new Uint8Array(await gzObj.arrayBuffer());
     const rawUtf8 = await readCapped(gunzip(gzBytes), 16 * 1024 * 1024);
     const actualSha = await sha256Hex(rawUtf8);
-    if (actualSha !== meta.sha256.toLowerCase()) {
-      return null;
-    }
-    const checked = callCoreWasmRaw<{ ok: true; hostCount: number } | { ok: false; reason: string }>(
-      'validate_stored_tracker_list',
-      {},
-      rawUtf8,
-    );
+    const checked = callCoreWasmRaw<
+      { ok: true; hostCount: number; meta: TrackerListMetadata } | { ok: false; reason: string }
+    >('validate_stored_tracker_list', { rawMeta, actualSha256: actualSha }, rawUtf8);
     if (!checked.ok) {
       return null;
     }
     const loaded: StoredTrackerList = {
-      meta: {
-        ...meta,
-        hostCount: checked.hostCount,
-        sha256: actualSha,
-        sourceUrl: EASYPRIVACY_SOURCE_URL,
-        licenseUrl: EASYPRIVACY_LICENCE_URL,
-      },
+      meta: checked.meta,
       hostsGzipB64: bytesToBase64(gzBytes),
     };
     memoryCacheByBucket.set(bucket, loaded);
@@ -185,7 +161,13 @@ export interface RefreshTrackerListOutcome {
   current: StoredTrackerList | null;
 }
 
-const DEFAULT_TRACKER_FETCH_TIMEOUT_MS = 20_000;
+interface TrackerPollPlan {
+  due: boolean;
+  sourceUrl: string;
+  licenseUrl: string;
+  userAgent: string;
+  defaultTimeoutMs: number;
+}
 
 /** What the download gave: the list, the news that it has not changed, or why there is none. */
 type TrackerDownload =
@@ -194,18 +176,31 @@ type TrackerDownload =
   | { reason: string };
 
 /** Fetches the list. Go decides which redirects to follow and whether the answer can be the list. */
-async function fetchFromEasyList(fetchFn: typeof fetch, headers: Headers, signal: AbortSignal): Promise<Response | string> {
-  let asked = EASYPRIVACY_SOURCE_URL;
+async function fetchFromEasyList(
+  fetchFn: typeof fetch,
+  sourceUrl: string,
+  headers: Headers,
+  hasCached: boolean,
+  signal: AbortSignal,
+): Promise<Response | { notModified: true } | string> {
+  let asked = sourceUrl;
   for (let redirects = 0; ; redirects++) {
     const res = await fetchFn(asked, { method: 'GET', headers, redirect: 'manual', signal });
-    if (res.status === 304) return res;
-    const { next, problem } = callCoreWasm<{ next?: string; problem?: string }>('tracker_list_next', {
-      asked,
-      redirects,
-      status: res.status,
-      location: res.headers.get('location') ?? '',
-      contentType: res.headers.get('content-type') ?? '',
-    });
+    const { next, notModified, problem } = callCoreWasm<{ next?: string; notModified?: boolean; problem?: string }>(
+      'tracker_list_next',
+      {
+        asked,
+        redirects,
+        status: res.status,
+        location: res.headers.get('location') ?? '',
+        contentType: res.headers.get('content-type') ?? '',
+        hasCached,
+      },
+    );
+    if (notModified) {
+      await res.body?.cancel().catch(() => undefined);
+      return { notModified: true };
+    }
     if (!next && !problem) return res;
     await res.body?.cancel().catch(() => undefined);
     if (problem) return problem;
@@ -213,20 +208,24 @@ async function fetchFromEasyList(fetchFn: typeof fetch, headers: Headers, signal
   }
 }
 
-async function downloadTrackerList(params: RefreshTrackerListParams, existing: StoredTrackerList | null): Promise<TrackerDownload> {
-  const headers = new Headers({ 'user-agent': TRACKER_LIST_USER_AGENT, accept: 'text/plain' });
+async function downloadTrackerList(
+  params: RefreshTrackerListParams,
+  plan: TrackerPollPlan,
+  existing: StoredTrackerList | null,
+): Promise<TrackerDownload> {
+  const headers = new Headers({ 'user-agent': plan.userAgent, accept: 'text/plain' });
   if (existing?.meta.etag) headers.set('if-none-match', existing.meta.etag);
   if (existing?.meta.lastModified) headers.set('if-modified-since', existing.meta.lastModified);
 
   const abort = new AbortController();
   const timer = setTimeout(
     () => abort.abort(new Error('tracker_list_fetch_timeout')),
-    params.fetchTimeoutMs ?? DEFAULT_TRACKER_FETCH_TIMEOUT_MS,
+    params.fetchTimeoutMs ?? plan.defaultTimeoutMs,
   );
   try {
-    const res = await fetchFromEasyList(params.fetchFn, headers, abort.signal);
+    const res = await fetchFromEasyList(params.fetchFn, plan.sourceUrl, headers, Boolean(existing), abort.signal);
     if (typeof res === 'string') return { reason: res };
-    if (res.status === 304) return existing ? { notModified: true } : { reason: 'unexpected_304_without_cached_list' };
+    if ('notModified' in res) return res;
 
     const body = await readCappedBodyBytes(res, MAX_WASM_INPUT_BYTES);
     if (!body.ok) return { reason: body.reason };
@@ -249,26 +248,31 @@ type ParsedTrackerList =
 async function storeTrackerList(
   bucket: TrackerBucketLike,
   list: Extract<ParsedTrackerList, { ok: true }>,
-  source: Pick<TrackerListMetadata, 'etag' | 'lastModified' | 'fetchedAt'>,
-): Promise<StoredTrackerList> {
+  download: { etag: string | null; lastModified: string | null },
+  fetchedAt: number,
+  existing: StoredTrackerList | null,
+): Promise<{ stored: StoredTrackerList; updated: boolean }> {
   const hosts = new TextEncoder().encode(list.hosts);
-  const gzBytes = await gzip(hosts);
-  const meta: TrackerListMetadata = {
+  const [gzBytes, sha256] = await Promise.all([gzip(hosts), sha256Hex(hosts)]);
+  const { meta, updated } = callCoreWasm<{ meta: TrackerListMetadata; updated: boolean }>('tracker_list_finalize', {
     version: list.version,
-    ...source,
+    headerLastModified: download.lastModified ?? '',
+    listLastModified: list.lastModified ?? '',
+    etag: download.etag ?? '',
+    sha256,
+    fetchedAt,
     hostCount: list.hostCount,
     rawParsedHostCount: list.parsedHostCount,
-    sha256: await sha256Hex(hosts),
-    sourceUrl: EASYPRIVACY_SOURCE_URL,
-    licenseUrl: EASYPRIVACY_LICENCE_URL,
-  };
+    previousVersion: existing?.meta.version ?? '',
+    previousSha256: existing?.meta.sha256 ?? '',
+  });
   await Promise.all([
     bucket.put(R2_TRACKER_HOSTS_GZ_KEY, gzBytes),
     bucket.put(R2_TRACKER_META_KEY, JSON.stringify(meta)),
   ]);
   const stored = { meta, hostsGzipB64: bytesToBase64(gzBytes) };
   memoryCacheByBucket.set(bucket, stored);
-  return stored;
+  return { stored, updated };
 }
 
 /** Downloads the list if it is due. A list that cannot be used leaves the last good one in place. */
@@ -284,7 +288,8 @@ export async function refreshHubTrackerList(params: RefreshTrackerListParams): P
 
   const existing = await loadStoredTrackerList(bucket);
   const lastAttempt = await readLastAttemptAt(bucket);
-  if (lastAttempt > 0 && now - lastAttempt < MIN_TRACKER_POLL_INTERVAL_MS) {
+  const plan = callCoreWasm<TrackerPollPlan>('tracker_list_poll_plan', { lastAttemptAt: lastAttempt, nowMs: now });
+  if (!plan.due) {
     return { ok: true, rateLimited: true, updated: false, current: existing };
   }
   // Written before the download, so that a failed one counts too.
@@ -294,7 +299,7 @@ export async function refreshHubTrackerList(params: RefreshTrackerListParams): P
     console.warn(JSON.stringify({ event: 'tracker_list_rejected', reason }));
     return { ok: false, updated: false, reason, current: existing };
   };
-  const download = await downloadTrackerList(params, existing);
+  const download = await downloadTrackerList(params, plan, existing);
   if ('reason' in download) return reject(download.reason);
   if ('notModified' in download) return { ok: true, notModified: true, updated: false, current: existing };
 
@@ -308,12 +313,7 @@ export async function refreshHubTrackerList(params: RefreshTrackerListParams): P
   );
   if (!list.ok) return reject(list.reason);
 
-  const current = await storeTrackerList(bucket, list, {
-    etag: download.etag,
-    lastModified: download.lastModified || list.lastModified || null,
-    fetchedAt: now,
-  });
-  const updated = existing?.meta.version !== current.meta.version || existing.meta.sha256 !== current.meta.sha256;
+  const { stored: current, updated } = await storeTrackerList(bucket, list, download, now, existing);
   return { ok: true, updated, notModified: false, current };
 }
 

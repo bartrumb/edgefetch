@@ -78,6 +78,22 @@ func (r *SalaryRequest) Answer(stored []SalaryObservation, refreshed bool) (answ
 	return answer, !refreshed && (r.Refresh || report.Matched < salaryRefreshBelow)
 }
 
+// RefreshJobsPayload builds the /v1/jobs search payload used to collect fresh salary observations.
+func (r *SalaryRequest) RefreshJobsPayload() map[string]any {
+	out := map[string]any{
+		"query":          r.Title,
+		"limit":          50,
+		"includeBuiltIn": false,
+	}
+	if r.Location != "" {
+		out["locations"] = []any{r.Location}
+	}
+	if r.Company != "" {
+		out["company"] = r.Company
+	}
+	return out
+}
+
 func firstRunes(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s

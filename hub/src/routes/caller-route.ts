@@ -4,24 +4,20 @@ import { takePlaces, type UserLimit } from '../caller-limits';
 import { MAX_CALL_UTF8_BYTES } from '../fetch-dispatch';
 import { resolveCallerUserId } from '../mcp-vault';
 import { mcpAuthFailureResponse, type UserRole } from '../oauth';
+import { askOnce, oauthLimits } from '../oauth/rules';
 import { readBodyTextCapped, safeDecodeURIComponent } from '../safe-input';
 import { sanitizeStorageUserId } from '../storage';
 import type { RouteContext } from './context';
 
 type Payload = Record<string, unknown>;
 
-/** Any one of these lets the caller in. */
-const SCOPES = {
-  fetch: ['crawl:fetch'],
-  read: ['crawl:read', 'crawl:fetch'],
-  connector: ['crawl:read', 'crawl:fetch', 'mcp:call'],
-};
+type ScopeKind = 'fetch' | 'read' | 'connector';
 
 interface CallerRoute {
   /** The whole path; `:id` is the part the handler gets. */
   path: string;
   /** The methods answered, with what each one needs. Other methods are not this route. */
-  methods: Partial<Record<'GET' | 'POST' | 'DELETE', keyof typeof SCOPES>>;
+  methods: Partial<Record<'GET' | 'POST' | 'DELETE', ScopeKind>>;
   span: string;
   /** Tells apart the operations that share a span name. */
   op?: string;
@@ -72,7 +68,7 @@ export const refusal = (status: number, error: string, message?: string): Reply 
 function respond(reply: Reply, callIsPrivate: boolean, cors?: Record<string, string>): Response {
   const { status = 200, body, via, retryAfter } = reply;
   const isPrivate = callIsPrivate || reply.isPrivate || (body as { visibility?: unknown }).visibility === 'private';
-  const wait = retryAfter || (status === 429 ? '2' : '');
+  const wait = retryAfter || (status === 429 ? oauthLimits().callerLimits.defaultRetryAfterSec : '');
   return Response.json(isPrivate ? { ...body, visibility: 'private' } : body, {
     status,
     headers: {
@@ -87,8 +83,8 @@ function respond(reply: Reply, callIsPrivate: boolean, cors?: Record<string, str
 async function readPayload(request: Request, maxBytes: number): Promise<Payload | Reply> {
   const body = await readBodyTextCapped(request, maxBytes);
   if (!body.ok && body.error === 'too_large') {
-    const limitText = maxBytes >= 1 << 20 ? `${maxBytes >> 20} MiB` : `${maxBytes >> 10} KiB`;
-    return refusal(413, 'payload_too_large', `The body may have at most ${limitText}.`);
+    const { message } = askOnce<{ message: string }>('caller_body_too_large', { maxBytes });
+    return refusal(413, 'payload_too_large', message);
   }
   try {
     const parsed: unknown = JSON.parse(body.ok ? body.text : '');
@@ -96,7 +92,7 @@ async function readPayload(request: Request, maxBytes: number): Promise<Payload 
   } catch {
     // Not JSON.
   }
-  return refusal(400, 'bad_json', 'The body must be a JSON object.');
+  return refusal(400, 'bad_json', oauthLimits().callerLimits.badJsonMessage);
 }
 
 export function callerRoute(
@@ -136,14 +132,14 @@ export function callerRoute(
         payload: {},
         isPrivate: false,
       };
-      const mayEnter = SCOPES[scope].some((needed) => scopes.includes(needed));
+      const mayEnter = oauthLimits().routeScopes[scope].some((needed) => scopes.includes(needed));
       // A refusal is about this caller, even where the answer would be the same for all.
       if (!route.sameForAll || !mayEnter) call.isPrivate = sanitizeStorageUserId(call.userId) !== 'owner';
       const answer = (reply: Reply) => respond(reply, call.isPrivate, route.cors);
 
       if (!mayEnter) return answer(refusal(403, 'insufficient_scope'));
       const id = safeDecodeURIComponent(match[1] ?? '');
-      if (id === null) return answer(refusal(400, 'bad_request', 'Malformed URL path parameter'));
+      if (id === null) return answer(refusal(400, 'bad_request', oauthLimits().callerLimits.malformedPathMessage));
       call.id = id.trim();
 
       if (request.method === 'POST') {
@@ -166,11 +162,3 @@ export function callerRoute(
     });
   };
 }
-
-/** A whole number from the query string, kept between min and max. */
-export function numberParam(url: URL, name: string, fallback: number, min: number, max: number): number {
-  const value = Number(url.searchParams.get(name) ?? fallback);
-  return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.floor(value))) : fallback;
-}
-
-export const flagParam = (url: URL, name: string): boolean => ['true', '1'].includes(url.searchParams.get(name) ?? '');

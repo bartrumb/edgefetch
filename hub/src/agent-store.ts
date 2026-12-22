@@ -1,5 +1,6 @@
 /** Stored `/v1/agent` runs: in memory for this isolate, in D1 for the others. */
 import { ensureTable } from './d1-schema';
+import { askOnce } from './oauth/rules';
 import { callCoreWasm } from './wasm-bridge';
 
 type AgentStatus = 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
@@ -62,12 +63,23 @@ const MAX_IN_MEMORY_AGENT_RUNS = 256;
 const inMemoryAgentRuns = new Map<string, AgentRunRecord>();
 const cancelledAgentIds = new Set<string>();
 
-export function formatPublicAgentResponse(record: AgentRunRecord, includeTrace = false): Record<string, unknown> {
-  return callCoreWasm<{ out: Record<string, unknown> }>('agent_format_response', {
+export function formatAgentReply(
+  record: AgentRunRecord,
+  includeTrace = false,
+): { out: Record<string, unknown>; httpStatus: number; webhookEvent: 'agent.completed' | 'agent.cancelled' | 'agent.failed' } {
+  return callCoreWasm<{
+    out: Record<string, unknown>;
+    httpStatus: number;
+    webhookEvent: 'agent.completed' | 'agent.cancelled' | 'agent.failed';
+  }>('agent_format_response', {
     record,
     hasData: record.data !== undefined,
     includeTrace,
-  }).out;
+  });
+}
+
+export function formatPublicAgentResponse(record: AgentRunRecord, includeTrace = false): Record<string, unknown> {
+  return formatAgentReply(record, includeTrace).out;
 }
 
 const agentRunsTable = (db: D1Database) =>
@@ -85,7 +97,7 @@ const agentRunsTable = (db: D1Database) =>
     columns: [{ column: 'user_id', alterSql: "ALTER TABLE agent_runs ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'" }],
   });
 
-const isGoingOn = (status: AgentStatus): boolean => status === 'queued' || status === 'processing';
+const isGoingOn = (status: AgentStatus): boolean => askOnce<{ active: boolean }>('agent_status', { status }).active;
 
 function keepInMemory(record: AgentRunRecord): void {
   if (inMemoryAgentRuns.size >= MAX_IN_MEMORY_AGENT_RUNS && !inMemoryAgentRuns.has(record.id)) {
@@ -173,16 +185,17 @@ export async function cancelAgentRun(
   callerUserId?: string,
 ): Promise<{ ok: boolean; status: number; visibility?: 'private' }> {
   const existing = await loadAgentRun(agentId, metaDb, callerUserId);
-  if (!existing) return { ok: false, status: 404 };
-  if (isGoingOn(existing.status)) {
+  const { mutated, record, reply } = callCoreWasm<{
+    mutated: boolean;
+    record: AgentRunRecord | null;
+    reply: { ok: boolean; status: number; visibility?: 'private' };
+  }>('agent_cancel', { record: existing, nowMs: Date.now() });
+  if (mutated && record && existing) {
     stopAgentRun(agentId);
-    existing.status = 'cancelled';
-    existing.stopReason = 'cancelled';
-    existing.updatedAt = Date.now();
-    existing.finishedAt = existing.updatedAt;
+    Object.assign(existing, record);
     await persistAgentRun(existing, metaDb);
   }
-  return { ok: true, status: 200, ...(existing.visibility === 'private' ? { visibility: 'private' as const } : {}) };
+  return reply;
 }
 
 /** Ends a run of this isolate at its next step. */

@@ -1,5 +1,5 @@
 /** MCP tools that fetch and read pages. */
-import { EXTRACT_REFUSAL, inPlaces, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from '../../caller-limits';
+import { extractRefusal, inPlaces, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from '../../caller-limits';
 import type { McpServerDeps } from '../../mcp-call';
 import type { NodeCall } from '../../node-processing';
 import { mayCallServers } from '../../oauth';
@@ -38,7 +38,7 @@ async function asked(c: RouteContext, name: string, payload: object, userId: str
 export function extractTool(c: RouteContext): NonNullable<McpServerDeps['executeExtract']> {
   return async ({ args, principal, userId }) => {
     const run = () => asked(c, 'extract', args, userId, principal);
-    return inPlaces(takeExtractPlaces(userId, args as { urls?: unknown }), EXTRACT_REFUSAL, run);
+    return inPlaces(takeExtractPlaces(userId, args as { urls?: unknown }), extractRefusal(), run);
   };
 }
 

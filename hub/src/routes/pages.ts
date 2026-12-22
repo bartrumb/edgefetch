@@ -1,5 +1,5 @@
 /** The routes that a node answers: scrape, extract, interact, map and jobs. */
-import { EXTRACT_REFUSAL, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces } from '../caller-limits';
+import { extractRefusal, INTERACT_LIMIT, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces } from '../caller-limits';
 import { scrapePage } from '../scrape';
 import { callerRoute, refusal } from './caller-route';
 
@@ -12,7 +12,7 @@ export const handleExtract = callerRoute(
   { path: '/v1/extract', methods: { POST: 'fetch' }, span: 'edgefetch.extract' },
   async ({ payload, userId, principal }, { askNode }) => {
     const release = takeExtractPlaces(userId, payload);
-    if (!release) return refusal(429, 'user_quota_exceeded', EXTRACT_REFUSAL);
+    if (!release) return refusal(429, 'user_quota_exceeded', extractRefusal());
     try {
       return await askNode({ path: '/v1/extract', payload, userId, source: `extract:${principal}` });
     } finally {

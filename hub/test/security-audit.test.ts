@@ -1303,13 +1303,16 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
 
 test('framework detection and Cloudflare fetches: edge cases', async () => {
 
-  const allowlist = parseHostAllowlist('*,none,*.Allowed.Example.com.');
+  const allowlist = parseHostAllowlist('none,*.Allowed.Example.com.');
   assert.deepEqual(allowlist, ['allowed.example.com']);
+  assert.deepEqual(parseHostAllowlist('*,none'), ['*']);
   assert.deepEqual(parseHostAllowlist(''), []);
 
   assert.equal(validateCallRobotsPolicy('{bad-json', allowlist).ok, true);
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { robots: false }, requests: [{ url: 'bad' }, { url: 'https://sub.allowed.example.com/a' }] }), allowlist).ok, true);
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { respectRobots: false }, requests: [{ url: 'https://forbidden.example.com/a' }] }), allowlist).ok, false);
+  assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { respectRobots: false }, requests: [{ url: 'https://forbidden.example.com/a' }] }), ['*']).ok, true);
+  assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { respectRobots: false }, requests: [{ url: 'https://localhost/a' }] }), ['*']).ok, false);
 
   assert.equal(validatePublicHttpsTargetUrl('https://localhost/').ok, false);
   assert.equal(validatePublicHttpsTargetUrl('https://a.nip.io/').ok, false);
@@ -1983,7 +1986,8 @@ test('auth, signed bots, external renderer, Cloudflare fetches and hub object: r
 });
 
 test('robots.txt policy and refused addresses', async () => {
-  assert.deepEqual(parseHostAllowlist('*, none, .Example.Com., *.sub.test'), ['example.com', 'sub.test']);
+  assert.deepEqual(parseHostAllowlist('none, .Example.Com., *.sub.test'), ['example.com', 'sub.test']);
+  assert.deepEqual(parseHostAllowlist('*, .Example.Com.'), ['*', 'example.com']);
   assert.equal(validateCallRobotsPolicy(JSON.stringify({ options: { robots: false } }), []).ok, true);
   assert.equal(
     validateCallRobotsPolicy(JSON.stringify({ options: { robots: false }, requests: [null, { url: 'bad-url' }] }), []).ok,

@@ -33,6 +33,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // DefaultUserAgent is sent when no custom User-Agent is configured. Always identify crawlers honestly
@@ -685,6 +686,27 @@ func (c *Crawler) Capabilities() []string {
 
 type jobRobotsBypassCtxKey struct{}
 
+func normalizeRobotsBypassRule(raw string) string {
+	if strings.TrimSpace(raw) == "*" {
+		return "*"
+	}
+	h := normalizeHostRule(raw)
+	if h == "" || strings.ContainsRune(h, '*') {
+		return ""
+	}
+	return h
+}
+
+func matchesRobotsBypassRule(h, allowed string) bool {
+	if allowed == "" {
+		return false
+	}
+	if allowed == "*" {
+		return publichost.Name(h) && !extract.IsPublicOrPrivateSuffix(h)
+	}
+	return h == allowed || strings.HasSuffix(h, "."+allowed)
+}
+
 // WithJobRobotsBypassHosts attaches Hub-authorized per-job robots_bypass_hosts onto ctx for remote worker execution.
 func WithJobRobotsBypassHosts(ctx context.Context, hosts []string) context.Context {
 	if ctx == nil {
@@ -695,7 +717,7 @@ func WithJobRobotsBypassHosts(ctx context.Context, hosts []string) context.Conte
 	}
 	clean := make([]string, 0, len(hosts))
 	for _, raw := range hosts {
-		if h := normalizeHostRule(raw); h != "" {
+		if h := normalizeRobotsBypassRule(raw); h != "" {
 			clean = append(clean, h)
 		}
 	}
@@ -718,7 +740,7 @@ func jobRobotsBypassHostsFromContext(ctx context.Context) []string {
 func (c *Crawler) SetRobotsBypassHosts(hosts []string) {
 	clean := make([]string, 0, len(hosts))
 	for _, raw := range hosts {
-		if h := normalizeHostRule(raw); h != "" {
+		if h := normalizeRobotsBypassRule(raw); h != "" {
 			clean = append(clean, h)
 		}
 	}
@@ -744,16 +766,13 @@ func canonicalBypassHost(raw string) string {
 }
 
 // AllowsRobotsBypassWithHosts reports whether `host` matches either `c`'s configured `robots_bypass_hosts` or `extra`
-// (such as Hub-authorized per-job bypass hosts), while never bypassing `strict_robots` adapter hosts.
+// (such as Hub-authorized per-job bypass hosts), including "*" for any external public non-suffix domain.
 func (c *Crawler) AllowsRobotsBypassWithHosts(host string, extra []string) bool {
 	if c == nil && len(extra) == 0 {
 		return false
 	}
 	h := canonicalBypassHost(host)
 	if h == "" {
-		return false
-	}
-	if extract.ResolveAdapterPolicyForURL("https://" + h + "/").StrictRobots {
 		return false
 	}
 	var allowedList []string
@@ -763,13 +782,12 @@ func (c *Crawler) AllowsRobotsBypassWithHosts(host string, extra []string) bool 
 		c.hostsMu.Unlock()
 	}
 	for _, allowed := range allowedList {
-		if h == allowed || strings.HasSuffix(h, "."+allowed) {
+		if matchesRobotsBypassRule(h, allowed) {
 			return true
 		}
 	}
 	for _, rawAllowed := range extra {
-		allowed := normalizeHostRule(rawAllowed)
-		if allowed != "" && (h == allowed || strings.HasSuffix(h, "."+allowed)) {
+		if matchesRobotsBypassRule(h, normalizeRobotsBypassRule(rawAllowed)) {
 			return true
 		}
 	}

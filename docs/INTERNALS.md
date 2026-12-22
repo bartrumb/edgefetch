@@ -99,8 +99,9 @@ much as its content:
 - A matching call has a scan budget of 4 MiB. When it runs out the answer is "disallowed". Patterns come from the site,
   and matching must stay linear.
 - `Content-Signal: ai-input=no` disallows the whole host for the group it applies to.
-- A caller cannot turn robots off alone. The host must also be on the operator's bypass list, and adapters marked
-  `strict_robots` ignore that list. The bypass appears in the trace. See `shouldCheckRobots` in
+- A caller cannot turn robots off alone. The host must also be on the operator's bypass list (`ROBOTS_BYPASS_HOSTS` or
+  `/admin` Settings: domains, `*.domain`, or `*` for all external public domains), which also overrides `strict_robots`
+  adapter hosts when listed. The bypass appears in the trace. See `shouldCheckRobots` in
   `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
 - Navigation inside the browser always checks robots, including clicks made by `interact`.
 

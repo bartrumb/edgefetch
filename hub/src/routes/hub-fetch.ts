@@ -126,7 +126,10 @@ export function createHubFetch(d: HubFetchDeps) {
           storeMissingArtifacts,
           tenantUserId,
           isPrivateTenant,
-          bypassedHosts: robotsCheck.bypassedHosts,
+          bypassedHosts:
+            bypassAllowlist.includes('*') && robotsCheck.bypassedHosts.length > 0
+              ? ['*']
+              : robotsCheck.bypassedHosts,
           pendingEvents: [],
         };
 

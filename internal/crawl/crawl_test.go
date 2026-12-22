@@ -2372,3 +2372,93 @@ func TestKindJSONSendsRequestedVendorAccept(t *testing.T) {
 		t.Fatalf("expected fallback Accept application/json on the second request, got %q", a)
 	}
 }
+
+func TestCrawlerRobotsBypassWildcardAllAndStrictRobots(t *testing.T) {
+	var robotsHits atomic.Int32
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			robotsHits.Add(1)
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
+			return
+		}
+		if r.Host == "start.example.com" && r.URL.Path == "/go" {
+			http.Redirect(w, r, "http://www.rei.com/product/1", http.StatusFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body><h1>Wildcard OK</h1></body></html>"))
+	}))
+
+	// 1. ValidateCallWithBypassHosts accepts "*" for any public domain (including strict_robots) while rejecting unallowlisted hosts.
+	if code, _, ok := ValidateCallWithBypassHosts(c, FetchCall{
+		Requests: []Request{{ID: "s1", URL: "https://www.rei.com/product/1", Kind: classify.KindPage}},
+		Options:  Options{RespectRobots: Bool(false)},
+	}, PublicHTTPS, []string{"*"}); !ok {
+		t.Fatalf("expected [*] extraBypassHosts to allow strict_robots host, got code=%q", code)
+	}
+	if code, _, ok := ValidateCallWithBypassHosts(c, FetchCall{
+		Requests: []Request{{ID: "s2", URL: "https://www.rei.com/product/1", Kind: classify.KindPage}},
+		Options:  Options{RespectRobots: Bool(false)},
+	}, PublicHTTPS, []string{"rei.com"}); !ok {
+		t.Fatalf("expected explicit [rei.com] to allow strict_robots host, got code=%q", code)
+	}
+	if code, msg, ok := ValidateCallWithBypassHosts(c, FetchCall{
+		Requests: []Request{{ID: "s3", URL: "https://www.rei.com/product/1", Kind: classify.KindPage}},
+		Options:  Options{RespectRobots: Bool(false)},
+	}, PublicHTTPS, []string{"other.example.com"}); ok || code != "robots_required" || !strings.Contains(msg, "strict-robots host") {
+		t.Fatalf("expected unallowlisted strict_robots rejection, got ok=%v code=%q msg=%q", ok, code, msg)
+	}
+
+	// 2. "*" never matches localhost, IP literals, internal suffixes, or bare TLDs even directly on AllowsRobotsBypassWithHosts.
+	for _, bad := range []string{"localhost", "127.0.0.1", "nas.local", "printer.home.arpa", "svc.internal", "com", "co.uk"} {
+		if c.AllowsRobotsBypassWithHosts(bad, []string{"*"}) {
+			t.Errorf("expected AllowsRobotsBypassWithHosts(%q, [*]) = false", bad)
+		}
+	}
+
+	// 2b. Malformed wildcards must never reduce to "*" via SetRobotsBypassHosts, WithJobRobotsBypassHosts, or AllowsRobotsBypassWithHosts.
+	for _, badWild := range []string{"*.*", ".*", ".*.", "*..*", ".*..", "https://*/path", "https://*.*/path"} {
+		if c.AllowsRobotsBypassWithHosts("example.com", []string{badWild}) {
+			t.Errorf("expected AllowsRobotsBypassWithHosts(example.com, [%q]) = false", badWild)
+		}
+		c.SetRobotsBypassHosts([]string{badWild})
+		if c.AllowsRobotsBypass("example.com") {
+			t.Errorf("expected SetRobotsBypassHosts([%q]) not to escalate to *", badWild)
+		}
+		badCtx := WithJobRobotsBypassHosts(context.Background(), []string{badWild})
+		if len(jobRobotsBypassHostsFromContext(badCtx)) != 0 {
+			t.Errorf("expected WithJobRobotsBypassHosts([%q]) empty, got %v", badWild, jobRobotsBypassHostsFromContext(badCtx))
+		}
+	}
+	c.SetRobotsBypassHosts(nil)
+
+	// 3. Per-job WithJobRobotsBypassHosts(ctx, ["*"]) bypasses /robots.txt across cross-domain redirect into strict_robots host.
+	ctx := WithJobRobotsBypassHosts(context.Background(), []string{"*"})
+	rep := ExecuteCallWithTrace(ctx, c, FetchCall{
+		Options:  Options{RespectRobots: Bool(false), IncludeBody: true, PauseMs: 1},
+		Requests: []Request{{ID: "w1", URL: "http://start.example.com/go", Kind: classify.KindPage}},
+	}, nil, c.Logger(), nil)
+	if len(rep.Results) != 1 || rep.Results[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("expected OutcomeOK under job [*], got %+v", rep.Results)
+	}
+	if got := robotsHits.Load(); got != 0 {
+		t.Fatalf("expected 0 /robots.txt fetches under [*], got %d", got)
+	}
+	if len(rep.Results[0].Trace) != 2 || rep.Results[0].Trace[0].Host != "start.example.com" || rep.Results[0].Trace[1].Host != "www.rei.com" {
+		t.Fatalf("unexpected wildcard redirect trace: %+v", rep.Results[0].Trace)
+	}
+
+	// 4. respectRobots: true still enforces /robots.txt even when SetRobotsBypassHosts(["*"]) is configured.
+	c.SetRobotsBypassHosts([]string{"*"})
+	repTrue := ExecuteCallWithTrace(context.Background(), c, FetchCall{
+		Options:  Options{RespectRobots: Bool(true), IncludeBody: true, PauseMs: 1},
+		Requests: []Request{{ID: "w2", URL: "http://www.rei.com/product/1", Kind: classify.KindPage}},
+	}, nil, c.Logger(), nil)
+	if len(repTrue.Results) != 1 || repTrue.Results[0].Outcome != classify.OutcomeSkip {
+		t.Fatalf("expected OutcomeSkip when respectRobots=true, got %+v", repTrue.Results)
+	}
+	if robotsHits.Load() == 0 {
+		t.Fatal("expected /robots.txt to be fetched when respectRobots=true")
+	}
+}

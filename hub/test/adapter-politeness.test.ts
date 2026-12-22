@@ -173,18 +173,18 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
 
 test('strict robots rules, one request at a time and the crawl delay cannot be bypassed', async () => {
 
-  // ROBOTS_BYPASS_HOSTS allowlist MUST NOT bypass strictRobots hosts
-  const bypassRes = validateCallRobotsPolicy(
-    JSON.stringify({
-      options: { respectRobots: false },
-      requests: [{ id: 'r1', url: 'https://www.rei.com/product/230456/co-op', kind: 'page' }],
-    }),
-    ['rei.com', 'www.rei.com'],
-  );
-  assert.equal(bypassRes.ok, false);
-  if (!bypassRes.ok) {
-    assert.equal(bypassRes.error, 'robots_required');
+  // Unallowlisted strictRobots host is refused; explicit host or "*" in ROBOTS_BYPASS_HOSTS overrides strictRobots.
+  const strictBody = JSON.stringify({
+    options: { respectRobots: false },
+    requests: [{ id: 'r1', url: 'https://www.rei.com/product/230456/co-op', kind: 'page' }],
+  });
+  const bypassDenied = validateCallRobotsPolicy(strictBody, ['other.example.com']);
+  assert.equal(bypassDenied.ok, false);
+  if (!bypassDenied.ok) {
+    assert.equal(bypassDenied.error, 'robots_required');
   }
+  assert.equal(validateCallRobotsPolicy(strictBody, ['rei.com']).ok, true);
+  assert.equal(validateCallRobotsPolicy(strictBody, ['*']).ok, true);
   let fakeClockOffsetMs = 0;
   const realDateNow = Date.now;
   // Fully fake clock: real event-loop time must not leak into the pacing math,

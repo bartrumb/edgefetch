@@ -205,7 +205,7 @@ names the file, line and column and suggests the nearest valid key.
 | `auth_mode` | `pub`, `html`, `page-key` or `key`. |
 | `requires_page_key_opt_in` | The route uses a key that the page itself publishes, and runs only when the operator allows that. |
 | `min_interval_ms`, `max_concurrent` | Extra pacing for the host: 0 to 604800000, and 0 to 100. |
-| `strict_robots` | The operator's robots bypass list does not apply. |
+| `strict_robots` | Marks a host as strict-robots in refusal messages when not allowlisted; overridden when the host or `*` is in `robots_bypass_hosts`. |
 | `max_cache_ttl_ms` | Longest time a result may be cached: 0 to 604800000. |
 | `user_agent_profile` | Name of a user agent profile, at most 128 characters. |
 | `catalog` | `{ platform: shopify }` or `{ platform: woocommerce }`, for storefront catalog support. |

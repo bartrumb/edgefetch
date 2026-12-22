@@ -90,8 +90,8 @@ func PrincipalFromContext(ctx context.Context) AuthPrincipal {
 	return AuthPrincipal{}
 }
 
-// IsRobotBypassedHost reports whether `rawURL`'s host matches `bypassHosts` (exact or subdomain) and is not a
-// strict_robots adapter host.
+// IsRobotBypassedHost reports whether `rawURL`'s host matches `bypassHosts` ("*" for any external public non-suffix
+// domain, or an exact/subdomain entry).
 func IsRobotBypassedHost(rawURL string, bypassHosts []string) bool {
 	return mcpfed.IsRobotsBypassHostAllowed(rawURL, bypassHosts)
 }

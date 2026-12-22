@@ -290,8 +290,10 @@ checks each quote in the answer against it. This needs a [language model](#searc
 
 **Your own sites.** `respectRobots: false` is accepted only for hosts listed in `ROBOTS_BYPASS_HOSTS` on the hub or
 under **Settings** in `/admin`; others get `400 robots_required`. `example.com` and `*.example.com` both cover the site
-and all its subdomains. List only sites you own or have permission to crawl.
-EdgeFetch does not check this. The node also needs the host in `EDGEFETCH_ROBOTS_BYPASS_HOSTS`.
+and all its subdomains, and `*` covers all external public domains (including adapters marked `strict_robots`; IP
+addresses and internal/LAN hosts remain blocked). List only sites you own or have permission to crawl. EdgeFetch does
+not check this. The hub forwards authorized bypass entries to connected worker nodes per job; standalone nodes can also
+set `EDGEFETCH_ROBOTS_BYPASS_HOSTS`.
 
 **Keys per caller.** On the Cloudflare hub, create them in `/admin` under **Access**. Each key has scopes (`fetch`,
 `mcp`, `admin-read`), shows when it was last used, and can be revoked without changing the others.

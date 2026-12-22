@@ -250,7 +250,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   assert.deepEqual(initJson.effectiveHosts, ['env-docs.acme-corp.com']);
   assert.equal(initJson.maxHosts, 64);
 
-  // 4. Reject invalid entries via Go WASM (`*`, `a.*.example.com`, `com`, `github.io`, `https://...`, `:8080`, whitespace, IPs, `.local`, `>64` hosts).
+  // 4. Reject invalid entries via Go WASM (`a.*.example.com`, `com`, `github.io`, `https://...`, `:8080`, whitespace, IPs, `.local`, `>64` hosts).
   let adminIpCounter = 10;
   const putAdmin = (hosts: unknown) => {
     adminIpCounter++;
@@ -268,7 +268,6 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   };
 
   for (const invalidHost of [
-    '*',
     'a.*.example.com',
     'com',
     'co.uk',
@@ -302,13 +301,46 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
     'ad.corp',
     'hub.home',
     'hidden.onion',
-    'www.rei.com',
   ]) {
     const r = await putAdmin([invalidHost]);
     assert.equal(r.status, 400, `expected 400 for invalid host ${invalidHost}`);
   }
   const sixtyFive = Array.from({ length: 65 }, (_, i) => `h${i}.owned-acme.com`);
   assert.equal((await putAdmin(sixtyFive)).status, 400);
+
+  // 4b. Wildcard "*" is accepted by owner PUT, allows any external public domain (including strict_robots), and clearing restores enforcement.
+  const putWild = await putAdmin(['*']);
+  assert.equal(putWild.status, 200);
+  const putWildJson = (await putWild.json()) as { ok: boolean; adminHosts: string[]; effectiveHosts: string[] };
+  assert.equal(putWildJson.ok, true);
+  assert.deepEqual(putWildJson.adminHosts, ['*']);
+  assert.ok(putWildJson.effectiveHosts.includes('*'));
+  const wildAllowed = await call('/v1/scrape', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ url: 'https://staging.owned-acme.com/internal-guide', respectRobots: false }),
+  });
+  assert.equal(wildAllowed.status, 200);
+  // Direct /fetch path must also forward ["*"] to the worker node so cross-domain redirects succeed!
+  const wildFetchRedir = await call('/fetch', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      options: { respectRobots: false },
+      requests: [{ id: 'wild-redir', url: 'https://staging.owned-acme.com/redir-external', kind: 'page' }],
+    }),
+  });
+  assert.equal(wildFetchRedir.status, 200);
+  const wildFetchJson = (await wildFetchRedir.json()) as {
+    results?: Array<{ outcome?: string; trace?: Array<{ step?: string; host?: string }> }>;
+  };
+  assert.equal(wildFetchJson.results?.[0]?.outcome, 'ok');
+  assert.deepEqual(
+    (wildFetchJson.results?.[0]?.trace ?? []).filter((t) => t.step === 'robots_bypass').map((t) => t.host),
+    ['staging.owned-acme.com', 'thirdparty.example.com'],
+  );
+  const clearWild = await putAdmin([]);
+  assert.equal(clearWild.status, 200);
 
   // 5. Before allowlisting `staging.owned-acme.com`:
   // - `staging.owned-acme.com` with `respectRobots: false` -> 400 `robots_required`.

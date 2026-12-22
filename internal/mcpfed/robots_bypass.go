@@ -19,12 +19,13 @@ import (
 // Invariants:
 //   - Strictly external public domain names ONLY — never bypasses SSRF or private/LAN network restrictions.
 //   - Maximum 64 Admin Console hosts (MaxRobotsBypassHosts).
-//   - Accepts *.example.com, which means the same as example.com: the site and all its subdomains. Rejects any other use
-//     of *, URL schemes/paths/queries/fragments/credentials, ports (:8080),
+//   - Accepts "*" to allow respectRobots: false across all external public domains, and accepts *.example.com (the same as
+//     example.com: the site and all its subdomains). Explicit entries and "*" also override strict_robots adapter hosts.
+//     Rejects any other use of *, URL schemes/paths/queries/fragments/credentials, ports (:8080),
 //     whitespace, control/smuggling characters, ALL IP literals (private, loopback, link-local, ULA, Supervisor, CGNAT,
 //     or public), single-label internal hostnames (localhost, supervisor, homeassistant, hassio, intranet), internal/LAN
 //     suffixes (.local, .home.arpa, .lan, .internal, .localdomain, .corp, .home, .arpa, .onion), bare TLDs / public
-//     suffixes, PSL PRIVATE DOMAINS shared-hosting suffixes (e.g. github.io, myshopify.com), and strict_robots hosts.
+//     suffixes, and PSL PRIVATE DOMAINS shared-hosting suffixes (e.g. github.io, myshopify.com) as individual entries.
 //   - Effective allowlist = union(immutable startup env/add-on hosts, mutable Admin Console hosts).
 
 const (
@@ -448,12 +449,15 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 			Message: "Hostname must be a non-empty string with no whitespace or control characters.",
 		}
 	}
+	if raw == "*" {
+		return "*", nil
+	}
 	raw = strings.TrimPrefix(raw, "*.")
 	if strings.ContainsRune(raw, '*') {
 		return "", &RobotsBypassError{
 			Status:  400,
 			Error:   "wildcard_not_allowed",
-			Message: fmt.Sprintf("%q: a wildcard can only stand in front of a domain, as in *.example.com.", raw),
+			Message: fmt.Sprintf("%q: use * for all public domains, or *.example.com in front of a domain.", raw),
 		}
 	}
 	if strings.Contains(raw, "://") || strings.ContainsAny(raw, `/\?#@`) {
@@ -567,14 +571,6 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	if extract.ResolveAdapterPolicyForURL("https://" + canon + "/").StrictRobots {
-		return "", &RobotsBypassError{
-			Status:  400,
-			Error:   "strict_robots_host",
-			Message: fmt.Sprintf("Host %q enforces strict robots.txt compliance and cannot be bypassed.", canon),
-		}
-	}
-
 	return canon, nil
 }
 
@@ -605,8 +601,11 @@ func ValidateAdminRobotsBypassHosts(rawHosts []string, allowPrivate bool) ([]str
 
 func normalizeLenientHostEntry(raw string) string {
 	h := strings.TrimSpace(raw)
-	if h == "" || len(h) > MaxRobotsBypassHostLen*4 || !utf8.ValidString(h) || h == "[]" || h == "*" || strings.EqualFold(h, "none") {
+	if h == "" || len(h) > MaxRobotsBypassHostLen*4 || !utf8.ValidString(h) || h == "[]" || strings.EqualFold(h, "none") {
 		return ""
+	}
+	if h == "*" {
+		return "*"
 	}
 	if strings.ContainsRune(h, '@') {
 		return ""
@@ -621,7 +620,7 @@ func normalizeLenientHostEntry(raw string) string {
 	h = normalizeIDNADots(h)
 	h = strings.TrimPrefix(h, "*.")
 	h = strings.Trim(h, ".")
-	if h == "" {
+	if h == "" || strings.ContainsRune(h, '*') {
 		return ""
 	}
 	canon, hErr := ValidateAdminRobotsBypassHost(h, false)
@@ -632,8 +631,8 @@ func normalizeLenientHostEntry(raw string) string {
 }
 
 // NormalizeRobotsBypassHosts canonicalizes startup environment / Home Assistant add-on robots_bypass_hosts values
-// (splitting any comma-delimited entries and dropping wildcards, IP literals, internal/LAN/single-label hosts,
-// public/shared-hosting suffixes, and strict_robots hosts).
+// (splitting any comma-delimited entries, keeping "*" and canonical external public FQDNs, and dropping malformed
+// wildcards, IP literals, internal/LAN/single-label hosts, and public/shared-hosting suffixes).
 func NormalizeRobotsBypassHosts(rawItems []string) []string {
 	out := make([]string, 0, len(rawItems))
 	seen := make(map[string]bool, len(rawItems))
@@ -654,8 +653,8 @@ func NormalizeStartupRobotsBypassHosts(rawItems []string) []string {
 	return NormalizeRobotsBypassHosts(rawItems)
 }
 
-// SanitizeDispatchedRobotsBypassHosts filters per-job Hub->Agent bypass hosts so a worker node only honors canonical
-// external public FQDNs (never IP literals, internal/LAN/single-label hosts, public/shared suffixes, or strictRobots).
+// SanitizeDispatchedRobotsBypassHosts filters per-job Hub->Agent bypass hosts so a worker node only honors "*" or
+// canonical external public FQDNs (never IP literals, internal/LAN/single-label hosts, or public/shared suffixes).
 func SanitizeDispatchedRobotsBypassHosts(rawHosts []string, allowPrivate bool) []string {
 	_ = allowPrivate
 	limit := min(len(rawHosts), MaxRobotsBypassHosts*2)
@@ -797,8 +796,8 @@ func extractCanonicalTargetHost(hostOrURL string) string {
 	return canon
 }
 
-// IsRobotsBypassHostAllowed reports whether hostOrURL matches an entry in allowlist (exact or subdomain) and is not a
-// strict_robots adapter host.
+// IsRobotsBypassHostAllowed reports whether hostOrURL matches an entry in allowlist ("*" for any external public
+// non-suffix domain, or an exact/subdomain entry), including strict_robots adapter hosts when allowlisted.
 func IsRobotsBypassHostAllowed(hostOrURL string, allowlist []string) bool {
 	if len(allowlist) == 0 {
 		return false
@@ -807,12 +806,15 @@ func IsRobotsBypassHostAllowed(hostOrURL string, allowlist []string) bool {
 	if h == "" {
 		return false
 	}
-	if extract.ResolveAdapterPolicyForURL("https://" + h + "/").StrictRobots {
-		return false
-	}
 	for _, rawAllowed := range allowlist {
 		allowed := normalizeLenientHostEntry(rawAllowed)
 		if allowed == "" {
+			continue
+		}
+		if allowed == "*" {
+			if publichost.Name(h) && !extract.IsPublicOrPrivateSuffix(h) {
+				return true
+			}
 			continue
 		}
 		if h == allowed || strings.HasSuffix(h, "."+allowed) {
@@ -877,18 +879,15 @@ func CheckCallRobotsBypassPolicy(rawCallBody string, allowlist []string) RobotsB
 			}
 			continue
 		}
-		if extract.ResolveAdapterPolicyForURL("https://" + host + "/").StrictRobots {
-			return RobotsBypassCallDecision{
-				OK:      false,
-				Error:   "robots_required",
-				Message: fmt.Sprintf("request %d: disabling robots.txt is not permitted for strict-robots host '%s'", i, host),
-			}
-		}
 		if !IsRobotsBypassHostAllowed(host, allowlist) {
+			kind := "host"
+			if extract.ResolveAdapterPolicyForURL("https://" + host + "/").StrictRobots {
+				kind = "strict-robots host"
+			}
 			return RobotsBypassCallDecision{
 				OK:      false,
 				Error:   "robots_required",
-				Message: fmt.Sprintf("request %d: disabling robots.txt is not permitted for host '%s'", i, host),
+				Message: fmt.Sprintf("request %d: disabling robots.txt is not permitted for %s '%s'", i, kind, host),
 			}
 		}
 		if !seen[host] {

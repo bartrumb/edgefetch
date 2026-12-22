@@ -562,3 +562,66 @@ func TestJudgeShortRequestsAndOverflowAndChallengeBatch(t *testing.T) {
 		t.Fatalf("not_tried copied earlier 429 across intervening 403 stop: %+v", jStop.Results[2])
 	}
 }
+
+func TestAttemptBudgetJobFailureRoutedReplyAndHelpers(t *testing.T) {
+	maxSec, timeoutMs := AttemptBudget(60, 12_500, nil)
+	if maxSec != 13 || timeoutMs != 23_000 {
+		t.Fatalf("AttemptBudget(60, 12500, nil) = (%v, %d), want (13, 23000)", maxSec, timeoutMs)
+	}
+	maxSecLow, timeoutLow := AttemptBudget(60, 0, nil)
+	if maxSecLow != 1 || timeoutLow != 11_000 {
+		t.Fatalf("AttemptBudget(60, 0, nil) = (%v, %d), want (1, 11000)", maxSecLow, timeoutLow)
+	}
+	override := int64(42_000)
+	_, timeoutOver := AttemptBudget(60, 12_500, &override)
+	if timeoutOver != 42_000 {
+		t.Fatalf("AttemptBudget override = %d, want 42000", timeoutOver)
+	}
+	if _, timeoutHigh := AttemptBudget(999, 999_000, nil); timeoutHigh != MaxJobTimeoutMs {
+		t.Fatalf("AttemptBudget upper clamp = %d, want %d", timeoutHigh, MaxJobTimeoutMs)
+	}
+
+	if st, msg := JobFailure("site-1", "too_large", true); st != 413 || msg != "agent site-1 reply failed permanently: too_large" {
+		t.Fatalf("JobFailure permanent too_large = (%d, %q)", st, msg)
+	}
+	if st, msg := JobFailure("site-1", "eof", false); st != 502 || msg != "agent site-1 reply failed: eof" {
+		t.Fatalf("JobFailure transient = (%d, %q)", st, msg)
+	}
+
+	okOut := FormatRoutedReply(RoutedReplyInput{OK: true, SiteID: "s1+s2"})
+	if okOut.Status != 200 || okOut.Via != "agent:s1+s2" {
+		t.Fatalf("FormatRoutedReply ok = %+v", okOut)
+	}
+	rlOut := FormatRoutedReply(RoutedReplyInput{OK: false, Status: 429, Error: "rate_limited", Message: "wait", RetryAfterSec: 15})
+	if rlOut.Status != 429 || rlOut.RetryAfter != "15" || rlOut.BodyText != `{"error":"rate_limited","message":"wait"}` {
+		t.Fatalf("FormatRoutedReply 429 = %+v", rlOut)
+	}
+
+	nodes := []fleet.Node{
+		{Candidate: fleet.Candidate{SiteID: "plain"}, MaxJobs: 1},
+		{Candidate: fleet.Candidate{SiteID: "browser"}, Capabilities: []string{"browser-v1"}, MaxJobs: 1},
+	}
+	if !HasEligibleNode(nodes, "", true) || HasEligibleNode(nodes, "plain", true) || !HasEligibleNode(nodes, "PLAIN", false) {
+		t.Fatal("HasEligibleNode filtering failed")
+	}
+	out := Assign(Round{
+		Requests:     []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com", NeedsBrowser: true}},
+		Pending:      []int{0},
+		Nodes:        nodes,
+		NeedsBrowser: true,
+		Now:          1_000,
+	})
+	if len(out.Batches) != 1 || out.Batches[0].SiteID != "browser" {
+		t.Fatalf("Assign NeedsBrowser = %+v, want [browser]", out.Batches)
+	}
+	if got := DistinctSites([]string{"b", "a", "b", "", "c"}); got != "b+a+c" {
+		t.Fatalf("DistinctSites = %q, want b+a+c", got)
+	}
+	if !ValidRelayReplyStatus(true, float64(200)) || ValidRelayReplyStatus(false, float64(200)) || ValidRelayReplyStatus(true, "200") {
+		t.Fatal("ValidRelayReplyStatus failed")
+	}
+	shape := ShapeOfReply()
+	if shape.MaxFrameBytes != MaxFrameBytes || shape.MaxCallBytes != MaxCallBytes || shape.MaxRounds != MaxRounds || shape.MaxTurnsGivenBack != MaxTurnsGivenBack {
+		t.Fatalf("ShapeOfReply missing dispatch bounds: %+v", shape)
+	}
+}

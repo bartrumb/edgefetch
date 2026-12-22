@@ -4,13 +4,12 @@ import {
   type AgentAttachment,
   type AgentDispatchResult,
   type ArtifactDispatchPolicy,
-  fleetView,
   type FleetView,
   runFleetPlan,
 } from '../agent-hub';
-import { extractDistinctHostsFromBody } from '../request-host';
 import type { Env } from '../env';
 import { hubShardNames } from '../hub-shards';
+import { callCoreWasm } from '../wasm-bridge';
 
 let multiShardCursor = 0;
 
@@ -21,31 +20,57 @@ export function createShards(env: Env) {
   const hubShard = (name = shardNames[0]) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
   const hub = () => hubShard();
 
-  const rotatedShardNames = (hostHint?: string): string[] =>
-    shardNames.length <= 1
-      ? shardNames
-      : (runFleetPlan({ shardHint: hostHint ?? '', shardSeq: multiShardCursor++, shards: shardNames }).shardOrder ?? shardNames);
+  const rotatedShardNames = (hint?: string | { url?: string; body?: string }): string[] => {
+    if (shardNames.length <= 1) return shardNames;
+    const req: Record<string, unknown> = { shardSeq: multiShardCursor++, shards: shardNames };
+    if (typeof hint === 'string') req.shardHint = hint;
+    else if (hint?.url) req.shardHintUrl = hint.url;
+    else if (hint?.body) req.shardHintBody = hint.body;
+    return runFleetPlan(req).shardOrder ?? shardNames;
+  };
 
-  const combineShardAgentLists = (parts: FleetView[]): FleetView => {
-    const bySite = new Map<string, AgentAttachment>();
-    let trackerListVersion: string | null = null;
-    for (const p of parts) {
-      if (!trackerListVersion && p.trackerListVersion) trackerListVersion = p.trackerListVersion;
-      for (const a of p.agents) {
-        const prev = bySite.get(a.siteId);
-        if (!prev) bySite.set(a.siteId, a);
-        else {
-          const folded = runFleetPlan({ statsList: [prev, a] }).foldedStats;
-          const newer = a.connectedAt >= prev.connectedAt ? a : prev;
-          bySite.set(a.siteId, folded ? { ...newer, lastJobAt: folded.lastJobAt, jobsOk: folded.jobsOk, jobsErr: folded.jobsErr } : newer);
-        }
-      }
-    }
-    return fleetView([...bySite.values()], trackerListVersion);
+  interface MergedShardResult {
+    connected: number;
+    distinctPublicIps: number;
+    trackerListVersion: string | null;
+    picks: Array<{ partIndex: number; agentIndex: number; lastJobAt: number; jobsOk: number; jobsErr: number }>;
+    affinities?: AffinityPin[];
+  }
+
+  const mergeShardSnapshots = (parts: FleetView[], affinities?: AffinityPin[][]): { fleet: FleetView; affinities?: AffinityPin[] } => {
+    const merged = callCoreWasm<MergedShardResult>('fleet_merge_shards', {
+      parts: parts.map((p) => ({
+        trackerListVersion: p.trackerListVersion,
+        agents: p.agents.map((a) => ({
+          siteId: a.siteId,
+          publicIp: a.publicIp,
+          connectedAt: a.connectedAt,
+          lastJobAt: a.lastJobAt,
+          jobsOk: a.jobsOk,
+          jobsErr: a.jobsErr,
+        })),
+      })),
+      ...(affinities ? { affinities } : {}),
+    });
+    const agents: AgentAttachment[] = merged.picks.map((pick) => {
+      const base = parts[pick.partIndex]!.agents[pick.agentIndex]!;
+      return { ...base, lastJobAt: pick.lastJobAt, jobsOk: pick.jobsOk, jobsErr: pick.jobsErr };
+    });
+    return {
+      fleet: {
+        connected: merged.connected,
+        distinctPublicIps: merged.distinctPublicIps,
+        trackerListVersion: merged.trackerListVersion ?? null,
+        agents,
+      },
+      affinities: merged.affinities,
+    };
   };
 
   const mergeAgentsAcrossShards = async () =>
-    shardNames.length === 1 ? hub().listAgents() : combineShardAgentLists(await Promise.all(shardNames.map((n) => hubShard(n).listAgents())));
+    shardNames.length === 1
+      ? hub().listAgents()
+      : mergeShardSnapshots(await Promise.all(shardNames.map((n) => hubShard(n).listAgents()))).fleet;
 
   const getMergedPortalState = async (now: number) => {
     const primary = await hub().getPortalState(now);
@@ -53,13 +78,14 @@ export function createShards(env: Env) {
     const extras = await Promise.all(
       shardNames.slice(1).map(async (sName) => ({ fleet: await hubShard(sName).listAgents(), affinities: await hubShard(sName).listAffinities() })),
     );
-    const mergedFleet = combineShardAgentLists([primary, ...extras.map((e) => e.fleet)]);
-    const affByKey = new Map<string, AffinityPin>(primary.affinities.map((p) => [`${p.host}|${p.siteId}`, p]));
-    for (const ex of extras) for (const pin of ex.affinities) if ((affByKey.get(`${pin.host}|${pin.siteId}`)?.expiresAt ?? 0) < pin.expiresAt) affByKey.set(`${pin.host}|${pin.siteId}`, pin);
+    const { fleet: mergedFleet, affinities } = mergeShardSnapshots(
+      [primary, ...extras.map((e) => e.fleet)],
+      [primary.affinities, ...extras.map((e) => e.affinities)],
+    );
     return {
       ...primary,
       ...mergedFleet,
-      affinities: [...affByKey.values()].sort((a, b) => a.host.localeCompare(b.host) || a.siteId.localeCompare(b.siteId)),
+      affinities: affinities ?? [],
     };
   };
 
@@ -74,7 +100,7 @@ export function createShards(env: Env) {
     let lastErr: unknown;
     const ordered =
       shardNames.length > 1 && !preferredSite
-        ? rotatedShardNames(extractDistinctHostsFromBody(rawBody)[0])
+        ? rotatedShardNames({ body: rawBody })
         : shardNames;
     for (const sName of ordered) {
       try {

@@ -81,14 +81,73 @@ func ParseNodeTokens(raw string) (sites map[string]string, problems []string, er
 
 // NodeRequest is what a node sends to prove who it is.
 type NodeRequest struct {
-	Method        string `json:"method"`
-	Path          string `json:"path"`
-	SiteParam     string `json:"siteParam"`
-	Authorization string `json:"authorization"`
-	AgentToken    string `json:"agentToken"`
-	AgentSite     string `json:"agentSite"`
-	Upgrade       string `json:"upgrade"`
-	Protocols     string `json:"protocols"`
+	Method         string   `json:"method"`
+	Path           string   `json:"path"`
+	SiteParam      string   `json:"siteParam"`
+	Authorization  string   `json:"authorization"`
+	AgentToken     string   `json:"agentToken"`
+	AgentSite      string   `json:"agentSite"`
+	Upgrade        string   `json:"upgrade"`
+	Protocols      string   `json:"protocols"`
+	JobID          string   `json:"jobId,omitempty"`
+	JobNonce       string   `json:"jobNonce,omitempty"`
+	CFConnectingIP string   `json:"cfConnectingIp,omitempty"`
+	XForwardedFor  string   `json:"xForwardedFor,omitempty"`
+	ShardParam     string   `json:"shardParam,omitempty"`
+	Shards         []string `json:"shards,omitempty"`
+}
+
+// ValidJobHeader reports whether s matches ^[A-Za-z0-9_-]{1,64}$.
+func ValidJobHeader(s string) bool {
+	if s == "" || len(s) > 64 {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// AuthLogEnabled reports whether EDGEFETCH_AGENT_AUTH_LOG enables rejected node-auth diagnostics.
+func AuthLogEnabled(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+// VerifiedNodeIP picks cf-connecting-ip when present, else the rightmost non-empty entry of x-forwarded-for.
+func VerifiedNodeIP(cfConnectingIP, xForwardedFor string) string {
+	if cfConnectingIP != "" {
+		return cfConnectingIP
+	}
+	if xForwardedFor == "" {
+		return ""
+	}
+	parts := strings.Split(xForwardedFor, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if entry := strings.TrimSpace(parts[i]); entry != "" {
+			return entry
+		}
+	}
+	return ""
+}
+
+// SelectNodeShard chooses the requested shard when it is configured, otherwise the first configured shard.
+func SelectNodeShard(requested string, shards []string) string {
+	req := strings.TrimSpace(requested)
+	if req != "" && slices.Contains(shards, req) {
+		return req
+	}
+	if len(shards) > 0 {
+		return shards[0]
+	}
+	return ""
 }
 
 // Credentials are the token and the site that a node gives. Only the request that opens the WebSocket may give them

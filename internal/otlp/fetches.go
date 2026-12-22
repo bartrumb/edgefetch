@@ -41,6 +41,8 @@ type fetchReport struct {
 	Rendered        bool     `json:"rendered"`
 	BlockedTrackers optFloat `json:"blockedTrackers"`
 	ExpectedMiss    bool     `json:"expectedMiss"`
+	ContentType     string   `json:"contentType"`
+	Body            string   `json:"body"`
 	WAF             struct {
 		Vendor string `json:"vendor"`
 	} `json:"waf"`
@@ -60,9 +62,25 @@ type fetchReport struct {
 
 var reFetchKind = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9_-]{1,24}$`) })
 
+// WorkdaySpecFromSource returns "workday-board" or "workday-job" when source ends with ":ats:workday-board" or ":ats:workday-job".
+func WorkdaySpecFromSource(source string) string {
+	switch {
+	case strings.HasSuffix(source, ":ats:workday-board"):
+		return "workday-board"
+	case strings.HasSuffix(source, ":ats:workday-job"):
+		return "workday-job"
+	default:
+		return ""
+	}
+}
+
 // FetchSpans turns the requests of a node's reply into spans, so that a trace shows them even if the node exports none.
-// They have no IDs yet.
-func FetchSpans(reports []json.RawMessage, via string, end time.Time) []Span {
+// They have no IDs yet. An optional isExpectedMiss classifier may mark non-ok replies as expected misses.
+func FetchSpans(reports []json.RawMessage, via string, end time.Time, isExpectedMiss ...func(status int, contentType, body string) bool) []Span {
+	var classifyMiss func(status int, contentType, body string) bool
+	if len(isExpectedMiss) > 0 {
+		classifyMiss = isExpectedMiss[0]
+	}
 	end = clampTime(end)
 	spans := make([]Span, 0, min(len(reports), MaxFetchSpans))
 	for _, raw := range reports {
@@ -75,6 +93,9 @@ func FetchSpans(reports []json.RawMessage, via string, end time.Time) []Span {
 		}
 		var r fetchReport
 		_ = json.Unmarshal(trimmed, &r)
+		if !r.ExpectedMiss && classifyMiss != nil && r.Outcome != "ok" {
+			r.ExpectedMiss = classifyMiss(wholeNumber(r.Status, 999), r.ContentType, r.Body)
+		}
 		spans = append(spans, r.span(via, end))
 	}
 	return spans

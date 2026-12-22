@@ -6,10 +6,31 @@ type Payload = Record<string, unknown>;
 
 const asObject = (value: unknown): Payload => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Payload) : {});
 
+const MAX_WASM_FIELD_CHARS = 16_384;
+const MAX_WASM_PAYLOAD_BUDGET = 262_144;
+
+function boundForWasm(value: unknown, depth = 0, budget = { left: MAX_WASM_PAYLOAD_BUDGET }): unknown {
+  if (typeof value === 'string') {
+    const cap = Math.min(MAX_WASM_FIELD_CHARS, Math.max(64, budget.left));
+    const cut = value.length > cap ? value.slice(0, cap) : value;
+    budget.left = Math.max(0, budget.left - cut.length);
+    return cut;
+  }
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    if (depth >= 3) return value.length > 0 ? [1] : [];
+    return value.slice(0, 64).map((v) => boundForWasm(v, depth + 1, budget));
+  }
+  const entries = Object.entries(value as Payload);
+  if (depth >= 3) return entries.length > 0 ? { _: 1 } : {};
+  const out: Payload = {};
+  for (const [k, v] of entries.slice(0, 128)) out[k] = boundForWasm(v, depth + 1, budget);
+  return out;
+}
+
 function readCaller(payload: unknown, userId?: string): { private: boolean; headers: boolean } {
-  const { visibility, headers, cookies, auth, useConnectedMcp, preferMcp, apiKeys } = asObject(payload);
   return callCoreWasm('caller_private', {
-    payload: { visibility, headers, cookies, auth: Boolean(auth), useConnectedMcp, preferMcp, apiKeys },
+    payload: boundForWasm(asObject(payload)),
     userId: userId ?? getActiveCallerAuthContext()?.userId ?? '',
   });
 }
@@ -29,9 +50,13 @@ export function hasCookieHeader(request: Request): boolean {
 
 /** The answer to a caller who sends session cookies, null for all others. */
 export function cookiesRefused(payload: unknown, isPrivate = true, cookieHeader = false): Payload | null {
-  const { cookies, headers } = asObject(payload);
-  if (!cookies && !headers && !cookieHeader) return null;
-  return callCoreWasm<{ refusal: Payload | null }>('caller_cookies', { payload: { cookies, headers }, cookieHeader, private: isPrivate }).refusal;
+  const obj = asObject(payload);
+  if (!obj.cookies && !obj.headers && !cookieHeader) return null;
+  return callCoreWasm<{ refusal: Payload | null }>('caller_cookies', {
+    payload: boundForWasm(obj),
+    cookieHeader,
+    private: isPrivate,
+  }).refusal;
 }
 
 /** The same for an HTTP request: its own Cookie header and its payload. */

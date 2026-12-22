@@ -183,8 +183,10 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
     assert.ok(!okOut.finalUrl.includes('SUPER_SECRET_API_KEY_1234'));
   }
 
-  // 5. A request with keys is private
+  // 5. A request with keys is private; an empty auth object {} matches Go callerinput.IsPrivate (public for owner)
   assert.equal(isPrivateRequestPayload({ visibility: 'public', apiKeys: { nps: 'abcdef123456' } }), true);
+  assert.equal(isPrivateRequestPayload({ auth: {} }, 'owner'), false);
+  assert.equal(isPrivateRequestPayload({ auth: { bearer: 'tok' } }, 'owner'), true);
 });
 
 test('the admin key routes need a session and a CSRF token, and never show a stored key', async (t) => {

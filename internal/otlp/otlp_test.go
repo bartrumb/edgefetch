@@ -320,3 +320,54 @@ func TestBodyClampsNegativeAndOverflowTimestamps(t *testing.T) {
 		t.Errorf("overflow span timestamps = (%s, %s), want (9000000000000000000, 9000000000000000000)", spans[1].StartTimeUnixNano, spans[1].EndTimeUnixNano)
 	}
 }
+
+func TestNativeSpansAndAttributes(t *testing.T) {
+	attrs := map[string]any{
+		"edgefetch.trace_id": "hijacked",
+		"search.provider":    "serper",
+		"nil.attr":           nil,
+	}
+	for i := range MaxNativeAttributes + 10 {
+		attrs[strings.Repeat("k", 2)+string(rune('a'+(i/26)))+string(rune('a'+(i%26)))] = i
+	}
+	s := Span{
+		TraceID:      strings.Repeat("a", 32),
+		SpanID:       strings.Repeat("b", 16),
+		ParentSpanID: strings.Repeat("c", 16),
+		Name:         "edgefetch.search.provider",
+		Start:        time.UnixMilli(1_000),
+		End:          time.UnixMilli(1_250),
+		StatusOK:     false,
+		ErrorMessage: "upstream 503",
+		Attributes:   attrs,
+	}
+	gotAttrs := NativeSpanAttributes(s)
+	if gotAttrs["edgefetch.span.start_ms"] != int64(1_000) || gotAttrs["edgefetch.span.duration_ms"] != int64(250) ||
+		gotAttrs["edgefetch.span.status"] != "error" || gotAttrs["edgefetch.trace_id"] != strings.Repeat("a", 32) ||
+		gotAttrs["edgefetch.parent_span_id"] != strings.Repeat("c", 16) || gotAttrs["edgefetch.span.error"] != "upstream 503" {
+		t.Fatalf("unexpected reserved native attributes: %+v", gotAttrs)
+	}
+	// 7 reserved keys + at most MaxNativeAttributes custom keys
+	if len(gotAttrs) != 7+MaxNativeAttributes {
+		t.Fatalf("len(gotAttrs) = %d, want %d", len(gotAttrs), 7+MaxNativeAttributes)
+	}
+
+	batch := make([]Span, 0, MaxNativeSpansPerFlush+25)
+	batch = append(batch, Span{Name: "edgefetch.dispatch", StatusOK: true})
+	batch = append(batch, Span{Name: "", StatusOK: true})
+	for range MaxNativeSpansPerFlush + 20 {
+		batch = append(batch, Span{Name: "edgefetch.fetch.page", StatusOK: true})
+	}
+	native := NativeSpans(batch)
+	if len(native) != MaxNativeSpansPerFlush {
+		t.Fatalf("len(NativeSpans) = %d, want %d", len(native), MaxNativeSpansPerFlush)
+	}
+	if native[0].Name != "edgefetch.span" {
+		t.Fatalf("empty span name fallback = %q, want edgefetch.span", native[0].Name)
+	}
+	for _, ns := range native {
+		if ns.Name == "edgefetch.dispatch" {
+			t.Fatal("edgefetch.dispatch must be skipped from NativeSpans")
+		}
+	}
+}

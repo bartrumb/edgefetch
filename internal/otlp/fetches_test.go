@@ -165,3 +165,43 @@ func TestAudienceOf(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkdaySpecFromSourceAndFetchSpansWithMiss(t *testing.T) {
+	if got := WorkdaySpecFromSource("scrape:ats:workday-board"); got != "workday-board" {
+		t.Fatalf("WorkdaySpecFromSource board = %q", got)
+	}
+	if got := WorkdaySpecFromSource("mcp:ats:workday-job"); got != "workday-job" {
+		t.Fatalf("WorkdaySpecFromSource job = %q", got)
+	}
+	if got := WorkdaySpecFromSource("scrape:ats:greenhouse"); got != "" {
+		t.Fatalf("WorkdaySpecFromSource non-workday = %q", got)
+	}
+	cxsBody := `{"errorCode":"S17","errorCaseId":"case-9","httpStatus":422}`
+	called := 0
+	spans := FetchSpans([]json.RawMessage{
+		json.RawMessage(`{"url":"https://ok.example/","status":200,"outcome":"ok","body":"ok"}`),
+		json.RawMessage(`{"url":"https://wd.example/jobs","status":422,"outcome":"error","contentType":"application/json","body":` + string(mustJSON(t, cxsBody)) + `}`),
+		json.RawMessage(`{"url":"https://waf.example/jobs","status":422,"outcome":"error","contentType":"text/html","body":"<html>Access denied</html>"}`),
+	}, "site-1", time.UnixMilli(1_700_000_000_000), func(status int, ct, body string) bool {
+		called++
+		return jobs.IsWorkdayDefinitiveMiss("workday-board", status, ct, body)
+	})
+	if called != 2 {
+		t.Fatalf("isExpectedMiss called %d times, want 2 (skipping outcome=ok)", called)
+	}
+	if len(spans) != 3 || !spans[1].StatusOK || spans[1].Attributes["crawler.outcome"] != "not_found" || spans[1].Attributes["edgefetch.expected_miss"] != true {
+		t.Fatalf("expected workday miss span to be ok/not_found, got %+v", spans)
+	}
+	if spans[2].StatusOK || spans[2].Attributes["crawler.outcome"] != "error" {
+		t.Fatalf("expected WAF 422 to remain error, got %+v", spans[2])
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}

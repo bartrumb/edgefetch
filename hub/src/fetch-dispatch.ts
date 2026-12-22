@@ -4,14 +4,9 @@ import type { AgentAttachment, AgentDispatchResult, AgentHubEngine, ArtifactDisp
 import { type NodeJob, PermanentJobError } from './job-queue';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-export const MAX_WS_FRAME_BYTES = 1 << 20; // the Go node refuses larger control frames
-export const MAX_CALL_UTF8_BYTES = MAX_WS_FRAME_BYTES - 8_192; // leaves room for the rest of the dispatch frame
-const MIN_JOB_TIMEOUT_MS = 5_000;
-const MAX_JOB_TIMEOUT_MS = 300_000;
-/** Rounds of sending what is still unanswered, each to nodes that have not tried it. */
-const MAX_ROUNDS = 4;
-/** Times a batch gives its turn at the host back because its node got busy meanwhile, before it queues anyway. */
-const MAX_TURNS_GIVEN_BACK = 3;
+// Pre-WASM input caps pinned to `nodecall.ShapeOfReply()` (module load must make 0 WASM calls).
+export const MAX_WS_FRAME_BYTES = 1 << 20;
+export const MAX_CALL_UTF8_BYTES = MAX_WS_FRAME_BYTES - 8_192;
 
 export interface DispatchOptions {
   preferredSite?: string;
@@ -105,8 +100,6 @@ function unanswered(why: { reason: string; site?: string; needsBrowser?: boolean
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-const wholeSeconds = (ms: number): number => Math.max(1, Math.ceil(ms / 1_000));
-
 export async function dispatchFetch(
   engine: AgentHubEngine,
   rawCallBody: string,
@@ -114,31 +107,42 @@ export async function dispatchFetch(
   opts: DispatchOptions,
 ): Promise<AgentDispatchResult> {
   try {
-    const dispatch = new FetchDispatch(engine, readCall(rawCallBody), trace, opts);
-    if (dispatch.connectedNodes().length === 0) return dispatch.noNode();
+    const active = engine.activeSocketsBySite();
+    const { call, hasEligibleNode } = readCall(rawCallBody, active, opts.preferredSite);
+    const dispatch = new FetchDispatch(engine, call, trace, opts);
+    if (!hasEligibleNode) return dispatch.noNode();
     return await engine.hostSlots.run(dispatch.hosts, () => dispatch.run(), dispatch.queueDeadlineAt);
   } catch (e) {
     return e instanceof PermanentJobError ? failure(e.status, e.code, e.message) : failure(503, 'hub_unavailable', errorText(e));
   }
 }
 
-function readCall(raw: string): FetchCall {
+function readCall(
+  raw: string,
+  active: ConnectedNode[],
+  preferredSite?: string,
+): { call: FetchCall; hasEligibleNode: boolean } {
   if (
     raw.length > MAX_CALL_UTF8_BYTES ||
     (raw.length * 3 > MAX_CALL_UTF8_BYTES && new TextEncoder().encode(raw).byteLength > MAX_CALL_UTF8_BYTES)
   ) {
     throw new PermanentJobError(413, 'call_too_large', `call body exceeds ${MAX_CALL_UTF8_BYTES} UTF-8 bytes`);
   }
-  const { call, refusal } = callCoreWasmRaw<{ call: CallFacts; refusal: { status: number; code: string; message: string } | null }>(
+  const { call, refusal, hasEligibleNode } = callCoreWasmRaw<{
+    call: CallFacts;
+    refusal: { status: number; code: string; message: string } | null;
+    hasEligibleNode: boolean;
+  }>(
     'node_call_read',
-    {},
+    {
+      nodes: active.map(({ att }) => ({ siteId: att.siteId, capabilities: att.capabilities })),
+      onlySite: preferredSite?.trim().toLowerCase() ?? '',
+    },
     raw,
   );
   if (refusal) throw new PermanentJobError(refusal.status, refusal.code, refusal.message);
-  return { raw: JSON.parse(raw) as FetchCall['raw'], facts: call };
+  return { call: { raw: JSON.parse(raw) as FetchCall['raw'], facts: call }, hasEligibleNode };
 }
-
-const can = (att: AgentAttachment, capability: string): boolean => Boolean(att.capabilities?.includes(capability));
 
 class FetchDispatch {
   readonly hosts: string[];
@@ -176,22 +180,16 @@ class FetchDispatch {
     this.tried = this.facts.requests.map(() => []);
   }
 
-  /** The connected nodes that can take this call. */
-  connectedNodes(): ConnectedNode[] {
-    return this.engine
-      .activeSocketsBySite()
-      .filter(({ att }) => (!this.wantSite || att.siteId === this.wantSite) && (!this.facts.needsBrowser || can(att, 'browser-v1')));
-  }
-
   noNode(): Failure {
     return unanswered({ reason: 'no_nodes', site: this.wantSite, needsBrowser: this.facts.needsBrowser });
   }
 
   async run(): Promise<AgentDispatchResult> {
     this.hostWaitMs = Math.max(0, this.engine.now() - this.startedAt);
+    const { maxRounds } = getReplyShape();
     let pending = this.results.map((_, i) => i);
-    for (let round = 0; pending.length > 0 && round < MAX_ROUNDS; round++) {
-      const nodes = this.connectedNodes();
+    for (let round = 0; pending.length > 0 && round < maxRounds; round++) {
+      const nodes = this.engine.activeSocketsBySite();
       if (nodes.length === 0) break;
       const batches = this.assign(pending, nodes);
       if (batches.length === 0) {
@@ -214,7 +212,7 @@ class FetchDispatch {
         this.longestBlockMs = Math.max(...blocked);
         break;
       }
-      pending = outcomes.flatMap((o) => o.retry).sort((a, b) => a - b);
+      pending = outcomes.flatMap((o) => o.retry);
     }
     return this.answer();
   }
@@ -228,6 +226,7 @@ class FetchDispatch {
       hosts: this.hosts,
       nodes: nodes.map(({ att }) => att),
       onlySite: this.wantSite,
+      needsBrowser: this.facts.needsBrowser,
       policy: this.opts.artifactPolicy,
     });
     const now = this.engine.now();
@@ -285,8 +284,9 @@ class FetchDispatch {
       const nodeFreeAt = engine.now();
       nodeWaitMs += Math.max(0, nodeFreeAt - askedAt);
 
+      const { maxTurnsGivenBack } = getReplyShape();
       const turn = await engine.hostLocks
-        .run(batch.hosts, () => this.takeTurn(batch, givenBack >= MAX_TURNS_GIVEN_BACK), this.queueDeadlineAt)
+        .run(batch.hosts, () => this.takeTurn(batch, givenBack >= maxTurnsGivenBack), this.queueDeadlineAt)
         .catch((e: unknown) => {
           throw e instanceof PermanentJobError ? e : new HubFault(e);
         });
@@ -342,13 +342,17 @@ class FetchDispatch {
   private send({ ws, att, indices, policy }: NodeBatch): Promise<JobReply> {
     const now = this.engine.now();
     this.engine.recordSocketJob(ws, att, 'start', now + this.sitesUsed.length);
-    const maxSeconds = Math.min(this.facts.maxSeconds, wholeSeconds(this.deadlineAt - now));
+    const { maxSeconds, timeoutMs } = callCoreWasm<{ maxSeconds: number; timeoutMs: number }>('node_call_budget', {
+      maxCallSeconds: this.facts.maxSeconds,
+      remainingMs: this.deadlineAt - now,
+      ...(this.opts.timeoutMs !== undefined ? { overrideTimeoutMs: this.opts.timeoutMs } : {}),
+    });
     return this.engine.sendAndAwaitJob({
       ws,
       siteId: att.siteId,
       call: { ...this.call.raw, maxSeconds, requests: indices.map((i) => this.call.raw.requests[i]) },
       trace: this.trace,
-      timeoutMs: this.opts.timeoutMs ?? Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, maxSeconds * 1_000 + 10_000)),
+      timeoutMs,
       requestIds: new Set(indices.flatMap((i) => this.facts.requests[i]!.id ?? [])),
       artifactPolicy: policy,
       robotsBypassHosts: this.opts.robotsBypassHosts,
@@ -472,18 +476,28 @@ class FetchDispatch {
       return { ...unanswered(why), ...overBudget };
     }
     const trace = collectTrace(results);
-    const bodyText =
-      this.singleReply !== undefined && this.sitesUsed.length === 1
-        ? this.singleReply
-        : JSON.stringify({
-            results,
-            summary: callCoreWasm('fetch_summary', { results: results.map(({ outcome, status }) => ({ outcome, status })) }),
-            durationMs: Math.max(0, this.engine.now() - this.startedAt),
-            ...(trace.length > 0 ? { trace } : {}),
-          });
+    if (this.singleReply !== undefined && this.sitesUsed.length === 1) {
+      return {
+        ok: true,
+        siteId: this.sitesUsed[0]!,
+        bodyText: this.singleReply,
+        queueWaitMs: { hostMs: this.hostWaitMs, nodeMs: this.nodeWaitMs },
+        ...overBudget,
+      };
+    }
+    const { summary, siteId } = callCoreWasm<{ summary: unknown; siteId: string }>('fetch_summary', {
+      results: results.map(({ outcome, status }) => ({ outcome, status })),
+      sitesUsed: this.sitesUsed,
+    });
+    const bodyText = JSON.stringify({
+      results,
+      summary,
+      durationMs: Math.max(0, this.engine.now() - this.startedAt),
+      ...(trace.length > 0 ? { trace } : {}),
+    });
     return {
       ok: true,
-      siteId: [...new Set(this.sitesUsed)].join('+'),
+      siteId,
       bodyText,
       queueWaitMs: { hostMs: this.hostWaitMs, nodeMs: this.nodeWaitMs },
       ...overBudget,
@@ -509,6 +523,10 @@ interface ReplyShape {
   textBytes: number;
   headerBytes: number;
   maxActions: number;
+  maxFrameBytes: number;
+  maxCallBytes: number;
+  maxRounds: number;
+  maxTurnsGivenBack: number;
 }
 
 let cachedReplyShape: ReplyShape | null = null;

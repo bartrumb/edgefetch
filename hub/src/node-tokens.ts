@@ -14,7 +14,7 @@
  *    the TTL.
  */
 import { bytesToBase64Url, sha256Base64Url } from './bytes';
-import { type AgentAuthResult, readNodeAuth, toAgentAuthResult } from './auth';
+import { readNodeAuth } from './auth';
 import type { SqlStorageLike } from './oauth';
 
 export const NODE_TOKEN_CACHE_TTL_MS = 30_000;
@@ -149,19 +149,56 @@ export async function lookupNodeTokenCached(
   return value;
 }
 
+export type NodeRouteAuthResult =
+  | {
+      ok: true;
+      siteId: string;
+      jobId: string;
+      jobNonce: string;
+      validJobHeaders: boolean;
+      verifiedIp: string;
+      selectedShard: string;
+    }
+  | {
+      ok: false;
+      reason?: string;
+      authLog: boolean;
+      siteHint: string;
+      tokenHint: string;
+    };
+
 /**
- * The node gate for `/agent/ws`, `/agent/reply` and `/agent/artifacts/*`. The store is asked only if the token of a site
- * from `AGENT_TOKENS` does not already let the node in.
+ * The node gate for `/agent/ws`, `/agent/reply`, `/agent/relay-*` and `/agent/artifacts/*`. The store is asked only if
+ * the token of a site from `AGENT_TOKENS` does not already let the node in. Returns Go-validated job headers, verified
+ * IP, shard selection, and auth-log metadata from the same `node_auth` call.
  */
-export async function authorizeAgentRequest(
+export async function authorizeNodeRoute(
   request: Request,
-  env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
+  env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string; EDGEFETCH_AGENT_AUTH_LOG?: string },
   store?: NodeTokenStore,
-): Promise<AgentAuthResult> {
-  let auth = readNodeAuth(request, env);
+  shardNames?: string[],
+): Promise<NodeRouteAuthResult> {
+  let auth = readNodeAuth(request, env, undefined, shardNames);
   if (auth.decision.needsLookup) {
     const issued = store ? await lookupNodeTokenCached(store, auth.token, auth.siteHint) : { matchedSite: null, hintHasToken: false };
-    auth = readNodeAuth(request, env, issued);
+    auth = readNodeAuth(request, env, issued, shardNames);
   }
-  return toAgentAuthResult(auth);
+  if (auth.decision.ok) {
+    return {
+      ok: true,
+      siteId: auth.decision.siteId ?? '',
+      jobId: auth.jobId ?? '',
+      jobNonce: auth.jobNonce ?? '',
+      validJobHeaders: Boolean(auth.validJobHeaders),
+      verifiedIp: auth.verifiedIp ?? '',
+      selectedShard: auth.selectedShard ?? shardNames?.[0] ?? '',
+    };
+  }
+  return {
+    ok: false,
+    reason: auth.decision.reason,
+    authLog: Boolean(auth.authLog),
+    siteHint: auth.siteHint,
+    tokenHint: auth.tokenHint ?? 'none',
+  };
 }

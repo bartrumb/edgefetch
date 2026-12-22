@@ -7,11 +7,36 @@ import (
 )
 
 const (
-	maxNameBytes    = 64
-	maxSummaryBytes = 320
-	maxNestedBytes  = 512 // of a list or an object, which is kept as its JSON text
-	maxDetailsBytes = 4096
+	maxNameBytes         = 64
+	maxSummaryBytes      = 320
+	maxNestedBytes       = 512 // of a list or an object, which is kept as its JSON text
+	maxDetailsBytes      = 4096
+	maxMcpPrincipalRunes = 120
+	maxMcpUserAgentRunes = 120
+	maxMcpMethodRunes    = 80
 )
+
+// BoundMcpActivity defaults empty userAgent to "unknown" and bounds principal, userAgent, and method lengths.
+func BoundMcpActivity(principal, userAgent, method string) (cleanPrincipal, cleanUA, cleanMethod string) {
+	if userAgent == "" {
+		userAgent = "unknown"
+	}
+	return cutRunes(principal, maxMcpPrincipalRunes), cutRunes(userAgent, maxMcpUserAgentRunes), cutRunes(method, maxMcpMethodRunes)
+}
+
+func cutRunes(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if n == maxLen {
+			return s[:i]
+		}
+		n++
+	}
+	return s
+}
 
 // Bounded returns the entry as the log keeps it: with simple values only, and no longer than a row may be. Of details that
 // are too long, the longest text is shortened first, so that the rest can still be read.

@@ -23,15 +23,20 @@ const maxStoredBody = 16 << 20
 // StorageAsk is who calls, and what the hub and its route know about keeping the pages.
 type StorageAsk struct {
 	UserID string `json:"userId"`
+	// RawUserID, when set with empty UserID, is sanitized via tenant.User and determines IsMember.
+	RawUserID string `json:"rawUserId,omitempty"`
 	// IsMember means that nothing may reach the storage that everybody reads.
 	IsMember bool `json:"isMember"`
 	// Retention and CollectionKey are set by a route. They win over what the call says.
 	Retention     string `json:"retention"`
 	CollectionKey string `json:"collectionKey"`
 	// KeepsBodies is set for calls whose caller pages through the bodies later.
-	KeepsBodies bool `json:"keepsBodies"`
-	HasStore    bool `json:"hasStore"`
-	HasIndex    bool `json:"hasIndex"`
+	KeepsBodies bool   `json:"keepsBodies"`
+	HasStore    bool   `json:"hasStore"`
+	HasIndex    bool   `json:"hasIndex"`
+	HasIngest   bool   `json:"hasIngest,omitempty"`
+	CrawlID     string `json:"crawlId,omitempty"`
+	Source      string `json:"source,omitempty"`
 }
 
 // Storage says what happens to the bodies of a call.
@@ -44,9 +49,13 @@ type Storage struct {
 	RawRequests   []string `json:"rawRequests"`
 	CollectionKey string   `json:"collectionKey,omitempty"`
 	// Asked is the retention that was asked for, or "". Kept is the one that applies, or "" if nothing is kept.
-	Asked  string        `json:"asked,omitempty"`
-	Kept   string        `json:"kept,omitempty"`
-	Policy *UploadPolicy `json:"policy,omitempty"`
+	Asked           string        `json:"asked,omitempty"`
+	Kept            string        `json:"kept,omitempty"`
+	Policy          *UploadPolicy `json:"policy,omitempty"`
+	TenantUserID    string        `json:"tenantUserId,omitempty"`
+	IsPrivateTenant bool          `json:"isPrivateTenant"`
+	DeferPersist    bool          `json:"deferPersist"`
+	TraceSource     string        `json:"traceSource,omitempty"`
 }
 
 // UploadPolicy says what a node may upload for a call.
@@ -68,11 +77,28 @@ type SetLimit struct {
 // PlanStorage decides what is kept of the pages that a call fetches. A body that is not JSON is kept nowhere; Read
 // refuses it.
 func PlanStorage(body string, ask StorageAsk) (Storage, *Refusal) {
-	plan := Storage{RawRequests: []string{}, CollectionKey: ask.CollectionKey}
+	if ask.UserID == "" {
+		ask.UserID = tenant.User(ask.RawUserID)
+		if !ask.IsMember {
+			ask.IsMember = ask.UserID != tenant.Owner && ask.UserID != "anonymous"
+		}
+	}
+	traceSource := ask.Source
+	if len(traceSource) > 64 {
+		traceSource = traceSource[:64]
+	}
+	plan := Storage{
+		RawRequests:     []string{},
+		CollectionKey:   ask.CollectionKey,
+		TenantUserID:    ask.UserID,
+		IsPrivateTenant: ask.IsMember,
+		TraceSource:     traceSource,
+	}
 	var call map[string]any
 	dec := json.NewDecoder(strings.NewReader(body))
 	dec.UseNumber()
 	if dec.Decode(&call) != nil {
+		plan.DeferPersist = (ask.HasIngest && ask.CrawlID == "" && plan.CollectionKey == "") || ask.Retention == KeepNone
 		return plan, nil
 	}
 	options, _ := call["options"].(map[string]any)
@@ -136,6 +162,7 @@ func PlanStorage(body string, ask StorageAsk) (Storage, *Refusal) {
 		plan.Kept = Transient
 	}
 	plan.Policy = uploadPolicy(plan, ask, mayStoreSets, wantsPrivateSet)
+	plan.DeferPersist = (ask.HasIngest && ask.CrawlID == "" && plan.CollectionKey == "") || plan.Asked == KeepNone
 	return plan, nil
 }
 

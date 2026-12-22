@@ -33,7 +33,6 @@ import {
   runFleetPlan,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
-import { extractPrimaryHost } from '../src/request-host.ts';
 import { authorizeAgent } from './support/auth.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
 import { sha256Hex } from '../src/bytes.ts';
@@ -122,10 +121,6 @@ const unexpectedPublicFetchSentinel: typeof fetch = async (input) => {
 const unexpectedSiteFetchSentinel: SiteReplies = async (_target, body) => {
   throw new Error(`unexpected site fetch in test: ${String(body)}`);
 };
-
-test('extractPrimaryHost strips trailing FQDN dot', () => {
-  assert.equal(extractPrimaryHost('https://HUB.Example.COM./fetch'), 'hub.example.com');
-});
 
 test('all-nodes timeout returns clean 502 instead of sparse-array TypeError', async () => {
   const clock = 1_700_000_000_000;

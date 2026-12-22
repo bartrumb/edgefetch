@@ -41,3 +41,24 @@ func TestAllow(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultWorkerLimitAndAuthorizedBlob(t *testing.T) {
+	j := Job{
+		Mode: "r2", Retention: "transient", MaxContentBytes: 100,
+		Used: Amount{Objects: DefaultWorkerLimit.Objects}, UseDefaultLimit: true,
+	}
+	_, refusal := j.Allow(Upload{Retention: "transient", StoredBytes: 1, ContentBytes: 1, OfJob: true})
+	if refusal == nil || refusal.Code != "job_artifact_quota_exceeded" {
+		t.Fatalf("expected DefaultWorkerLimit quota error, got %+v", refusal)
+	}
+	hexUpper := "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789"
+	if got := (Upload{BlobSHA256: " " + hexUpper + " "}).AuthorizedBlob(); got != "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" {
+		t.Fatalf("AuthorizedBlob = %q", got)
+	}
+	if got := (Upload{BlobSHA256: hexUpper, SetPart: "set-block"}).AuthorizedBlob(); got != "" {
+		t.Fatalf("set-part AuthorizedBlob = %q, want empty", got)
+	}
+	if got := (Upload{BlobSHA256: "not-a-sha"}).AuthorizedBlob(); got != "" {
+		t.Fatalf("invalid AuthorizedBlob = %q, want empty", got)
+	}
+}

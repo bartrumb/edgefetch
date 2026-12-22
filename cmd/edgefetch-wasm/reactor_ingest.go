@@ -24,7 +24,7 @@ func handleIngestRPC(op string, payload json.RawMessage) (any, bool, error) {
 	}
 	switch op {
 	case "ingest_items":
-		return map[string]any{"kept": ingest.Items(p.Results)}, true, nil
+		return map[string]any{"kept": ingest.Items(p.Results), "siteId": ingest.SiteIDFromVia(p.Via)}, true, nil
 	case "ingest_rows":
 		rows, err := ingest.Rows(p.Items, p.Via)
 		return map[string]any{"rows": rows}, true, err

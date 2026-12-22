@@ -31,9 +31,9 @@ import {
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../src/batch-scrape';
 import { cancelCrawlJob, CrawlWorkflow, createCrawlJob, executeCrawlJob, getCrawlJobStatus, previewCrawlParams } from '../src/crawl-job';
 import { deliverSignedWebhook, signWebhookPayload } from '../src/webhook';
-import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
-import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer } from '../src/otel';
-import type { OtlpSpanInput } from '../src/otlp-export';
+import { cloudflareNativeSpanSink } from '../src/cf-native-spans';
+import { RequestTracer } from '../src/otel';
+import type { PreparedNativeSpan } from '../src/otlp-export';
 import { handleMcpRequest } from '../src/mcp';
 import { type McpServerDeps } from '../src/mcp-call';
 import { type AgentHubEngine, type HubSocketLike } from '../src/agent-hub';
@@ -3275,8 +3275,8 @@ test('fusion mode asks Serper and Brave together, and explicit settings keep the
 });
 
 test('spans are copied to native tracing with their times, but not for refused requests', async () => {
-  const emitted: OtlpSpanInput[] = [];
-  const sink = (s: OtlpSpanInput) => {
+  const emitted: PreparedNativeSpan[] = [];
+  const sink = (s: PreparedNativeSpan) => {
     emitted.push(s);
   };
   const tracer = RequestTracer.fromContext({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true });
@@ -3285,7 +3285,7 @@ test('spans are copied to native tracing with their times, but not for refused r
   span.end(1_250);
   await tracer.flush({ env: {}, nativeSpanSink: sink });
   assert.equal(emitted.length, 1);
-  const attrs = nativeSpanAttributes(emitted[0]!);
+  const attrs = emitted[0]!.attributes;
   assert.equal(attrs['edgefetch.span.duration_ms'], 250);
   assert.equal(attrs['edgefetch.span.start_ms'], 1_000);
   assert.equal(attrs['edgefetch.span.status'], 'error');
@@ -3293,12 +3293,12 @@ test('spans are copied to native tracing with their times, but not for refused r
   assert.equal(attrs['search.provider'], 'serper');
   assert.ok(String(attrs['edgefetch.span.error'] ?? '').includes('503'));
 
-  // A throwing sink never breaks the flush, and at most MAX_NATIVE_SPANS_PER_FLUSH spans are emitted per flush.
+  // A throwing sink never breaks the flush, and at most 128 spans (otlp.MaxNativeSpansPerFlush) are emitted per flush.
   const many = RequestTracer.fromContext({ traceId: 'c'.repeat(32), spanId: 'd'.repeat(16), sampled: true });
-  for (let i = 0; i < MAX_NATIVE_SPANS_PER_FLUSH + 20; i++) many.startSpan(`s${i}`).end();
+  for (let i = 0; i < 148; i++) many.startSpan(`s${i}`).end();
   let n = 0;
   await many.flush({ env: {}, nativeSpanSink: () => { n++; throw new Error('boom'); } });
-  assert.equal(n, MAX_NATIVE_SPANS_PER_FLUSH);
+  assert.equal(n, 128);
 
   // Unauthenticated 401 gate rejections emit no native spans (same gate as OTLP).
   const rejected = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
@@ -3313,7 +3313,6 @@ test('spans are copied to native tracing with their times, but not for refused r
 });
 
 test('dispatch spans are not copied to native tracing twice', async () => {
-  assert.ok(NATIVELY_EMITTED_SPAN_NAMES.has('edgefetch.dispatch'));
   const names: string[] = [];
   const tracer = RequestTracer.fromContext({ traceId: 'e'.repeat(32), spanId: 'f'.repeat(16), sampled: true });
   tracer.startSpan('edgefetch.dispatch', { kind: 2 }).end();

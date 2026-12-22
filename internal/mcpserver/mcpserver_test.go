@@ -397,3 +397,22 @@ func TestIsRootRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenBoundsMcpActivityFields(t *testing.T) {
+	req := Request{
+		Caller: Caller{
+			UserID:    "owner",
+			Role:      "owner",
+			Principal: strings.Repeat("p", 150),
+			UserAgent: "",
+		},
+		Hub: Hub{Name: "edgefetch", Version: "2.9.4", Origin: "https://hub.example"},
+	}
+	plan := Open(req, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if len(plan.BoundedPrincipal) != 120 || plan.BoundedUserAgent != "unknown" {
+		t.Fatalf("Open bounded caller = (%d, %q), want (120, unknown)", len(plan.BoundedPrincipal), plan.BoundedUserAgent)
+	}
+	if len(plan.Steps) != 1 || plan.Steps[0].BoundedMethod != "tools/list" {
+		t.Fatalf("Open bounded step method = %+v", plan.Steps)
+	}
+}

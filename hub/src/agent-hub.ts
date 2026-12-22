@@ -17,7 +17,7 @@ import { gunzip, readCapped, TooLarge } from './bytes';
 import { sameBytes } from './auth';
 import { dispatchFetch, type DispatchOptions, MAX_WS_FRAME_BYTES } from './fetch-dispatch';
 import { HostQueue, MAX_HOST_QUEUE_DEPTH, type NodeJob, NodeSlots, PermanentJobError } from './job-queue';
-import { MAX_RELAY_SEARCHES, relayReplyError, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
+import { MAX_RELAY_SEARCHES, RELAY_TIMEOUT_MS, type RelayOptions, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import type { ArtifactSetSummary } from './artifact-set';
 import { type ArtifactSetPartAuthorization } from './artifact-upload';
 import { MAX_ARTIFACT_CONTENT_BYTES } from './storage';
@@ -63,6 +63,7 @@ interface CallRound {
   hosts: string[];
   nodes: AgentAttachment[];
   onlySite: string | undefined;
+  needsBrowser: boolean;
   policy: ArtifactDispatchPolicy | undefined;
 }
 
@@ -110,12 +111,17 @@ export interface FleetView {
 }
 
 export function fleetView(nodes: AgentAttachment[], trackerListVersion: string | null): FleetView {
-  const agents = [...nodes].sort((a, b) => a.siteId.localeCompare(b.siteId));
+  if (nodes.length === 0) {
+    return { connected: 0, distinctPublicIps: 0, trackerListVersion, agents: [] };
+  }
+  const { order, distinctPublicIps } = callCoreWasm<{ order: number[]; distinctPublicIps: number }>('fleet_view', {
+    nodes: nodes.map((n) => ({ siteId: n.siteId, publicIp: n.publicIp })),
+  });
   return {
-    connected: agents.length,
-    distinctPublicIps: new Set(agents.map((a) => a.publicIp ?? `site:${a.siteId}`)).size,
+    connected: order.length,
+    distinctPublicIps,
     trackerListVersion,
-    agents,
+    agents: order.map((i) => nodes[i]!),
   };
 }
 
@@ -155,8 +161,6 @@ interface UploadAmount {
   storedBytes: number;
   contentBytes: number;
 }
-
-const MAX_JOB_UPLOADS: UploadAmount = { objects: 400, storedBytes: 128 << 20, contentBytes: 512 << 20 };
 
 export interface HubSocketLike {
   readyState?: number;
@@ -313,7 +317,7 @@ export interface NodeRelayResult {
 }
 
 function relayErrorReply(status: number, code: string): RelayReplyBody {
-  return { status, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify({ ok: false, error: code })) };
+  return callCoreWasm<RelayReplyBody>('fleet_relay_error', { status, code });
 }
 
 function isOpenSocket(ws: HubSocketLike): boolean {
@@ -594,43 +598,47 @@ export class AgentHubEngine {
    * Delegates candidate ordering to Go `internal/fleet` (`fleet_plan` WASM op) and records Fleet job counters.
    */
   async relayToNode(envelope: RelayRequestBody, opts: RelayOptions & { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
-    const eligible = this.activeSocketsBySite().filter(
-      ({ att }) =>
-        !att.replaced &&
-        cleanHello({ version: att.version }).relay &&
-        (!opts.needsBrowser || att.capabilities?.includes('browser-v1')) &&
-        (!opts.site || att.siteId === opts.site),
-    );
-    if (eligible.length === 0) return null;
-    const bySite = new Map(eligible.map((e) => [e.att.siteId, e]));
+    const active = this.activeSocketsBySite();
+    if (active.length === 0) return null;
+    const bySite = new Map(active.map((e) => [e.att.siteId, e]));
     const busy = new Set<string>();
     for (const p of this.pendingRelays.values()) busy.add(p.siteId);
-    for (const { att } of eligible) if (this.nodeSlots.isBusy(att.siteId)) busy.add(att.siteId);
+    for (const { att } of active) if (this.nodeSlots.isBusy(att.siteId)) busy.add(att.siteId);
     const stats: Record<string, SiteStatsRecord[]> = {};
-    for (const { att } of eligible) {
+    for (const { att } of active) {
       const s = this.siteStats.getStats(att.siteId);
       if (s) stats[att.siteId] = [s];
     }
     const order =
-      eligible.length === 1
-        ? [eligible[0]!.att.siteId]
-        : (runFleetPlan({
-            candidates: eligible.map(({ att }) => ({ siteId: att.siteId, publicIp: att.publicIp, lastJobAt: att.lastJobAt, connectedAt: att.connectedAt })),
-            busy: [...busy],
-            stats,
-          }).order ?? eligible.map((e) => e.att.siteId));
+      runFleetPlan({
+        candidates: active.map(({ att }) => ({
+          siteId: att.siteId,
+          publicIp: att.publicIp,
+          lastJobAt: att.lastJobAt,
+          connectedAt: att.connectedAt,
+          version: att.version,
+          capabilities: att.capabilities,
+          replaced: att.replaced,
+        })),
+        relayFilter: {
+          ...(opts.needsBrowser ? { needsBrowser: true } : {}),
+          ...(opts.site ? { site: opts.site } : {}),
+        },
+        busy: [...busy],
+        stats,
+      }).order ?? [];
+    if (order.length === 0) return null;
 
     for (let attempt = 0; attempt < order.length; attempt++) {
       const { ws, att } = bySite.get(order[attempt]!)!;
       const reply = await this.sendRelay(ws, att.siteId, envelope, opts);
-      const errCode = relayReplyError(reply);
-      if (reply.status === 503 && errCode === 'relay_node_busy' && attempt + 1 < order.length) continue;
-      if (errCode === 'relay_node_unreachable' || errCode === 'relay_timeout') {
-        this.recordSocketJob(ws, att, 'err');
-        if (errCode === 'relay_node_unreachable' && attempt + 1 < order.length) continue;
-        return { siteId: att.siteId, reply };
-      }
-      this.recordSocketJob(ws, att, 'ok');
+      const { action, record } = callCoreWasm<{ action: 'retry' | 'return'; record: '' | 'ok' | 'err' }>('fleet_relay_judge', {
+        status: reply.status,
+        bodyB64: reply.bodyB64 ?? '',
+        hasMore: attempt + 1 < order.length,
+      });
+      if (record) this.recordSocketJob(ws, att, record);
+      if (action === 'retry') continue;
       return { siteId: att.siteId, reply };
     }
     return null;
@@ -815,20 +823,25 @@ export class AgentHubEngine {
     const { job } = claimed;
     const { setPart, blobSha256: blob = '', setContent, setIndex, requestId } = params;
     const policy = job.artifactPolicy;
-    const { used, refusal } = callCoreWasm<{ used: UploadAmount; refusal: { status: number; error: string } | null }>('upload_allow', {
+    const { used, refusal, authorizedBlob } = callCoreWasm<{
+      used: UploadAmount;
+      refusal: { status: number; error: string } | null;
+      authorizedBlob?: string;
+    }>('upload_allow', {
       job: {
         mode: policy?.mode,
         takesSets: Boolean(policy?.sets),
         retention: policy?.retention,
         maxContentBytes: policy?.maxContentBytes,
         used: job.uploaded,
-        limit: MAX_JOB_UPLOADS,
+        useDefaultLimit: true,
       },
       upload: {
         retention: params.retention,
         storedBytes: params.storedBytes,
         contentBytes: params.contentBytes,
         setPart,
+        blobSha256: blob,
         // A relayed request makes its own requests, so any name will do.
         ofJob: Boolean(requestId) && job.requestIds?.has(requestId) !== false,
         arrived: params.confirmOnly,
@@ -843,7 +856,7 @@ export class AgentHubEngine {
       if (setIndex) job.sets.set(setIndex.summary.id, setIndex.summary);
       return { ok: true, ...(policy?.setUserId !== undefined ? { setUserId: policy.setUserId } : {}) };
     }
-    if (/^[0-9a-f]{64}$/i.test(blob.trim())) job.authorizedBlobs.add(blob.trim().toLowerCase());
+    if (authorizedBlob) job.authorizedBlobs.add(authorizedBlob);
     return { ok: true };
   }
 
@@ -859,11 +872,12 @@ export class AgentHubEngine {
 
   failJob(jobId: string, jobNonce: string, siteId: string, reason: string, permanent = true): CompleteJobResult {
     return this.finishJob(jobId, jobNonce, siteId, (job) => {
-      job.reject(
-        permanent
-          ? new PermanentJobError(reason === 'too_large' ? 413 : 502, reason, `agent ${job.siteId} reply failed permanently: ${reason}`)
-          : new Error(`agent ${job.siteId} reply failed: ${reason}`),
-      );
+      const { status, message } = callCoreWasm<{ status: number; message: string }>('node_job_failure', {
+        siteId: job.siteId,
+        reason,
+        permanent,
+      });
+      job.reject(permanent ? new PermanentJobError(status, reason, message) : new Error(message));
     });
   }
 
@@ -901,12 +915,17 @@ export async function routeFetchToNodes(params: {
     error: 'hub_unavailable',
     message: e instanceof Error ? e.message : 'coordinator reset during dispatch',
   }));
-  if (out.ok) return { status: 200, bodyText: out.bodyText, via: `agent:${out.siteId}`, queueWaitMs: out.queueWaitMs };
-  const { status, error, message, retryAfterSec } = out;
+  const formatted = callCoreWasm<{ status: number; via?: string; bodyText?: string; retryAfter?: string }>(
+    'node_routed_reply',
+    out.ok
+      ? { ok: true, siteId: out.siteId }
+      : { ok: false, status: out.status, error: out.error, message: out.message, retryAfterSec: out.retryAfterSec ?? 0 },
+  );
+  if (out.ok) return { status: formatted.status, bodyText: out.bodyText, via: formatted.via, queueWaitMs: out.queueWaitMs };
   return {
-    status,
-    bodyText: JSON.stringify({ error, message }),
-    ...(status === 429 && retryAfterSec ? { retryAfter: String(retryAfterSec) } : {}),
+    status: formatted.status,
+    bodyText: formatted.bodyText ?? '',
+    ...(formatted.retryAfter ? { retryAfter: formatted.retryAfter } : {}),
   };
 }
 

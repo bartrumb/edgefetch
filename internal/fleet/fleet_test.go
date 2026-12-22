@@ -247,3 +247,124 @@ func TestChooseEmptySiteIDAndHelloVersionEdgeCases(t *testing.T) {
 		t.Fatalf("unexpected ParseHello result with mixed-type capabilities + numeric sandbox: %+v", h2)
 	}
 }
+
+func TestExtractPrimaryHostAndDistinctHostsFromBody(t *testing.T) {
+	if got := ExtractPrimaryHost("https://HUB.Example.COM./fetch"); got != "hub.example.com" {
+		t.Fatalf("ExtractPrimaryHost FQDN = %q, want hub.example.com", got)
+	}
+	if got := ExtractPrimaryHost("bad-url"); got != "" {
+		t.Fatalf("ExtractPrimaryHost bad-url = %q, want empty", got)
+	}
+	if got := ExtractPrimaryHost(""); got != "" {
+		t.Fatalf("ExtractPrimaryHost empty = %q, want empty", got)
+	}
+	if got := ExtractDistinctHostsFromBody("{bad"); len(got) != 0 {
+		t.Fatalf("ExtractDistinctHostsFromBody bad JSON = %v, want []", got)
+	}
+	if got := ExtractDistinctHostsFromBody("{}"); len(got) != 0 {
+		t.Fatalf("ExtractDistinctHostsFromBody empty = %v, want []", got)
+	}
+	body := `{"requests":[{"url":"https://Z.example./a"},{"url":"https://a.example/1"},{"url":"https://a.example/2"},{"url":123},{"url":"not-a-url"}]}`
+	want := []string{"a.example", "z.example"}
+	if got := ExtractDistinctHostsFromBody(body); !reflect.DeepEqual(got, want) {
+		t.Fatalf("ExtractDistinctHostsFromBody = %v, want %v", got, want)
+	}
+	// Plan resolves ShardHintURL and ShardHintBody deterministically to the same shard order as ShardHint.
+	shards := []string{"s0", "s1", "s2", "s3"}
+	direct := Plan(PlanRequest{ShardHint: "a.example", Shards: shards}).ShardOrder
+	fromURL := Plan(PlanRequest{ShardHintURL: "https://A.Example./path", Shards: shards}).ShardOrder
+	fromBody := Plan(PlanRequest{ShardHintBody: body, Shards: shards}).ShardOrder
+	if !reflect.DeepEqual(direct, fromURL) || !reflect.DeepEqual(direct, fromBody) {
+		t.Fatalf("ShardOrder mismatch: direct=%v fromURL=%v fromBody=%v", direct, fromURL, fromBody)
+	}
+}
+
+func TestViewOrderAndDistinctPublicIPs(t *testing.T) {
+	nodes := []ViewNode{
+		{SiteID: "site-z", PublicIP: "73.14.10.20"},
+		{SiteID: "site-a", PublicIP: "73.14.10.20"},
+		{SiteID: "site-m", PublicIP: "98.42.55.10"},
+	}
+	order, distinct := ViewOrder(nodes)
+	if !reflect.DeepEqual(order, []int{1, 2, 0}) || distinct != 2 {
+		t.Fatalf("ViewOrder = (%v, %d), want ([1 2 0], 2)", order, distinct)
+	}
+	// Loopback, unspecified, and empty publicIp must fall back to site:<id>, never collapsing distinct local sites.
+	local := []ViewNode{
+		{SiteID: "local-b", PublicIP: "127.0.0.1"},
+		{SiteID: "local-a", PublicIP: "127.0.0.1"},
+		{SiteID: "local-v6", PublicIP: "::1"},
+		{SiteID: "local-unspec", PublicIP: "0.0.0.0"},
+		{SiteID: "local-empty", PublicIP: ""},
+		{SiteID: "local-empty-2", PublicIP: "   "},
+	}
+	if got := DistinctPublicIPs(local); got != 6 {
+		t.Fatalf("DistinctPublicIPs(loopback/unspecified/empty) = %d, want 6", got)
+	}
+}
+
+func TestRelayFilterAndJudgeAndMergeShards(t *testing.T) {
+	cands := []Candidate{
+		{SiteID: "old", Version: "2.9.3", Capabilities: []string{"browser-v1"}},
+		{SiteID: "replaced", Version: "2.9.4", Capabilities: []string{"browser-v1"}, Replaced: true},
+		{SiteID: "plain", Version: "2.9.4"},
+		{SiteID: "browser", Version: "2.9.4", Capabilities: []string{"browser-v1"}, PublicIP: "1.2.3.4"},
+	}
+	gotAll := Plan(PlanRequest{Candidates: cands, RelayFilter: &RelayFilter{}}).Order
+	if len(gotAll) != 2 {
+		t.Fatalf("RelayFilter{} order = %v, want 2 candidates (plain, browser)", gotAll)
+	}
+	gotBrowser := Plan(PlanRequest{Candidates: cands, RelayFilter: &RelayFilter{NeedsBrowser: true}}).Order
+	if !reflect.DeepEqual(gotBrowser, []string{"browser"}) {
+		t.Fatalf("RelayFilter{NeedsBrowser:true} = %v, want [browser]", gotBrowser)
+	}
+	gotSite := Plan(PlanRequest{Candidates: cands, RelayFilter: &RelayFilter{Site: "PLAIN"}}).Order
+	if !reflect.DeepEqual(gotSite, []string{"plain"}) {
+		t.Fatalf("RelayFilter{Site:PLAIN} = %v, want [plain]", gotSite)
+	}
+
+	busyEnv := RelayErrorReply(503, "relay_node_busy")
+	if busyEnv.Status != 503 || busyEnv.Headers["content-type"] != "application/json" || busyEnv.BodyB64 == "" {
+		t.Fatalf("unexpected RelayErrorReply: %+v", busyEnv)
+	}
+	if d := JudgeRelayAttempt(503, busyEnv.BodyB64, true); d != (RelayDisposition{Action: "retry", Record: ""}) {
+		t.Fatalf("busy with more = %+v", d)
+	}
+	if d := JudgeRelayAttempt(503, busyEnv.BodyB64, false); d != (RelayDisposition{Action: "return", Record: "ok"}) {
+		t.Fatalf("busy last = %+v", d)
+	}
+	unreachEnv := RelayErrorReply(502, "relay_node_unreachable")
+	if d := JudgeRelayAttempt(502, unreachEnv.BodyB64, true); d != (RelayDisposition{Action: "retry", Record: "err"}) {
+		t.Fatalf("unreachable with more = %+v", d)
+	}
+	timeoutEnv := RelayErrorReply(504, "relay_timeout")
+	if d := JudgeRelayAttempt(504, timeoutEnv.BodyB64, true); d != (RelayDisposition{Action: "return", Record: "err"}) {
+		t.Fatalf("timeout = %+v", d)
+	}
+
+	v1 := "2026.1"
+	merged := MergeShards(MergedShardRequest{
+		Parts: []ShardFleetPart{
+			{TrackerListVersion: nil, Agents: []ShardAgentSummary{{SiteID: "b", PublicIP: "127.0.0.1", ConnectedAt: 10, LastJobAt: 50, JobsOK: 4, JobsErr: 1}}},
+			{TrackerListVersion: &v1, Agents: []ShardAgentSummary{
+				{SiteID: "b", PublicIP: "127.0.0.1", ConnectedAt: 20, LastJobAt: 40, JobsOK: 2, JobsErr: 3},
+				{SiteID: "a", PublicIP: "127.0.0.1", ConnectedAt: 15, LastJobAt: 10, JobsOK: 1, JobsErr: 0},
+			}},
+		},
+		Affinities: [][]AffinityPin{
+			{{Host: "z.example", SiteID: "b", ExpiresAt: 100}, {Host: "a.example", SiteID: "a", ExpiresAt: 50}},
+			{{Host: "a.example", SiteID: "a", ExpiresAt: 200}},
+		},
+	})
+	if merged.Connected != 2 || merged.DistinctPublicIPs != 2 || merged.TrackerListVersion == nil || *merged.TrackerListVersion != v1 {
+		t.Fatalf("unexpected MergeShards header: %+v", merged)
+	}
+	if len(merged.Picks) != 2 || merged.Picks[0].PartIndex != 1 || merged.Picks[0].AgentIndex != 1 ||
+		merged.Picks[1].PartIndex != 1 || merged.Picks[1].AgentIndex != 0 ||
+		merged.Picks[1].LastJobAt != 50 || merged.Picks[1].JobsOK != 4 || merged.Picks[1].JobsErr != 3 {
+		t.Fatalf("unexpected MergeShards picks: %+v", merged.Picks)
+	}
+	if len(merged.Affinities) != 2 || merged.Affinities[0].Host != "a.example" || merged.Affinities[0].ExpiresAt != 200 || merged.Affinities[1].Host != "z.example" {
+		t.Fatalf("unexpected MergeShards affinities: %+v", merged.Affinities)
+	}
+}

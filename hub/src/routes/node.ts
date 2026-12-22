@@ -2,31 +2,27 @@
 import { TooLarge } from '../bytes';
 import { type AuthorizeArtifactUploadResult, readAgentReplyBody } from '../agent-hub';
 import type { AgentHubDO } from '../agent-hub-do';
-import { type AgentAuthResult, agentTokenHint, extractAgentCredentials } from '../auth';
 import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody } from '../node-relay';
-import { authorizeAgentRequest, type NodeTokenStore } from '../node-tokens';
+import { authorizeNodeRoute, type NodeRouteAuthResult, type NodeTokenStore } from '../node-tokens';
 import { readBodyTextCapped } from '../safe-input';
 import { handleAgentArtifactUpload } from '../artifact-upload';
+import { callCoreWasm } from '../wasm-bridge';
 import { executeSearchCall } from '../web-search';
 import type { HubContext } from './context';
 
-const JOB_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-
-async function authorizeNode(c: HubContext, route: string): Promise<AgentAuthResult> {
-  const { env, hub, request } = c;
+async function authorizeNode(c: HubContext, route: string): Promise<NodeRouteAuthResult> {
+  const { env, hub, request, shardNames } = c;
 
   const nodeTokenStore = (): NodeTokenStore | undefined => (env.AGENT_HUB ? (hub() as unknown as NodeTokenStore) : undefined);
-  const agentAuthLogOn = /^(1|true|yes|on)$/i.test((env.EDGEFETCH_AGENT_AUTH_LOG ?? '').trim());
-  const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
-  if (!auth.ok && agentAuthLogOn) {
-    const { token, siteHint } = extractAgentCredentials(request);
+  const auth = await authorizeNodeRoute(request, env, nodeTokenStore(), shardNames);
+  if (!auth.ok && auth.authLog) {
     console.warn(
       JSON.stringify({
         msg: 'edgefetch.agent_auth_rejected',
         route,
         reason: auth.reason ?? 'unknown_token',
-        site: siteHint || null,
-        token: agentTokenHint(token),
+        site: auth.siteHint || null,
+        token: auth.tokenHint,
       }),
     );
   }
@@ -44,10 +40,8 @@ async function readNodeJob(c: HubContext, route: string): Promise<{ jobId: strin
   const { request } = c;
   const auth = await authorizeNode(c, route);
   if (!auth.ok) return refuseNode(request, 401, 'unauthorized');
-  const jobId = (request.headers.get('x-job-id') ?? '').trim();
-  const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
-  if (!JOB_ID_RE.test(jobId) || !JOB_ID_RE.test(jobNonce)) return refuseNode(request, 400, 'bad_job_headers');
-  return { jobId, jobNonce, siteId: auth.siteId };
+  if (!auth.validJobHeaders) return refuseNode(request, 400, 'bad_job_headers');
+  return { jobId: auth.jobId, jobNonce: auth.jobNonce, siteId: auth.siteId };
 }
 
 type Shard = DurableObjectStub<AgentHubDO>;
@@ -70,18 +64,8 @@ export async function handleNodeSocket(c: HubContext): Promise<Response | null> 
     if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
     const headers = new Headers(request.headers);
     headers.set('x-verified-site', auth.siteId);
-    const xffRaw = request.headers.get('x-forwarded-for');
-    const rightmostXff = xffRaw
-      ? xffRaw
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .pop()
-      : undefined;
-    const clientIp = request.headers.get('cf-connecting-ip') ?? rightmostXff;
-    if (clientIp) headers.set('x-verified-ip', clientIp);
-    const reqShard = (url.searchParams.get('shard') ?? '').trim();
-    const targetShard = reqShard && shardNames.includes(reqShard) ? reqShard : shardNames[0]!;
+    if (auth.verifiedIp) headers.set('x-verified-ip', auth.verifiedIp);
+    const targetShard = auth.selectedShard || shardNames[0]!;
     return await hubShard(targetShard).fetch(new Request(request.url, { method: 'GET', headers }));
   }
 
@@ -135,7 +119,11 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
       return Response.json({ error: e instanceof TooLarge ? 'reply_too_large' : 'bad_reply' }, { status: 400 });
     }
     const reply = parsed as RelayReplyBody;
-    if (!reply || typeof reply !== 'object' || typeof reply.status !== 'number') {
+    const { ok: validReply } = callCoreWasm<{ ok: boolean }>('node_relay_reply_check', {
+      isObject: Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed)),
+      status: (parsed as { status?: unknown } | null)?.status,
+    });
+    if (!validReply) {
       return Response.json({ error: 'bad_reply' }, { status: 400 });
     }
     const delivered = await waiting.deliverRelayReply(jobId, jobNonce, siteId, reply);
@@ -165,27 +153,23 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
     }
     if (!asker) return refuseNode(request, 404, 'unknown_job');
     const text = await readBodyTextCapped(request, MAX_RELAY_SEARCH_BYTES);
-    let asked: { query?: unknown; maxResults?: unknown; mode?: unknown } = {};
-    try {
-      asked = Object(JSON.parse(text.ok ? text.text : ''));
-    } catch {
-      // answered below
-    }
-    if (typeof asked.query !== 'string' || !asked.query.trim()) return Response.json({ error: 'bad_search' }, { status: 400 });
-    const { query, maxResults, mode } = asked;
+    const read = callCoreWasm<{ ok: boolean; payload?: Record<string, unknown> }>('relay_search_read', {
+      raw: text.ok ? text.text : '',
+      isPrivate: asker.isPrivate,
+    });
+    if (!read.ok || !read.payload) return Response.json({ error: 'bad_search' }, { status: 400 });
     const out = await executeSearchCall({
-      payload: { query, maxResults, ...(mode === 'serper' ? { mode } : {}), ...(asker.isPrivate ? { visibility: 'private' } : {}) },
+      payload: read.payload,
       env,
       source: `node-search:${siteId}`,
       userId: asker.userId,
     });
-    const body = out.body as { ok?: unknown; results?: unknown; providerErrors?: unknown };
-    const results = Array.isArray(body.results) ? (body.results as Array<Record<string, unknown>>) : [];
-    return Response.json({
-      status: out.status === 200 && body.ok === false ? 502 : out.status,
-      results: results.map(({ title, url: hitUrl, content }) => ({ title, url: hitUrl, snippet: content })),
-      failedProviders: Array.isArray(body.providerErrors) ? body.providerErrors.length : 0,
-    });
+    return Response.json(
+      callCoreWasm<Record<string, unknown>>('relay_search_format', {
+        status: out.status,
+        body: out.body && typeof out.body === 'object' ? out.body : {},
+      }),
+    );
   }
 
   return null;

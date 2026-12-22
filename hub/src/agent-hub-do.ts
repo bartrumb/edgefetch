@@ -328,6 +328,7 @@ export class AgentHubDO extends DurableObject<Env> {
     userAgent: string;
     method: string;
     now?: number;
+    bounded?: boolean;
   }): Promise<void> {
     await this.activity.recordMcpCall(params);
   }

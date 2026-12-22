@@ -12,10 +12,13 @@ import (
 
 // Candidate describes one connected remote worker node eligible for dispatch.
 type Candidate struct {
-	SiteID      string `json:"siteId"`
-	PublicIP    string `json:"publicIp,omitempty"`
-	LastJobAt   int64  `json:"lastJobAt"`
-	ConnectedAt int64  `json:"connectedAt"`
+	SiteID       string   `json:"siteId"`
+	PublicIP     string   `json:"publicIp,omitempty"`
+	LastJobAt    int64    `json:"lastJobAt"`
+	ConnectedAt  int64    `json:"connectedAt"`
+	Version      string   `json:"version,omitempty"`
+	Capabilities []string `json:"capabilities,omitempty"`
+	Replaced     bool     `json:"replaced,omitempty"`
 }
 
 // Stats holds cumulative per-site job counters and the last-job timestamp (epoch ms).
@@ -28,16 +31,19 @@ type Stats struct {
 
 // PlanRequest bundles all inputs for the single `fleet_plan` WASM op.
 type PlanRequest struct {
-	Candidates []Candidate        `json:"candidates,omitempty"`
-	Busy       []string           `json:"busy,omitempty"`
-	Stats      map[string][]Stats `json:"stats,omitempty"`
-	StatsList  []Stats            `json:"statsList,omitempty"`
-	Now        int64              `json:"now,omitempty"`
-	LastStamp  int64              `json:"lastStamp,omitempty"`
-	Floor      int64              `json:"floor,omitempty"`
-	ShardHint  string             `json:"shardHint,omitempty"`
-	ShardSeq   uint64             `json:"shardSeq,omitempty"`
-	Shards     []string           `json:"shards,omitempty"`
+	Candidates    []Candidate        `json:"candidates,omitempty"`
+	RelayFilter   *RelayFilter       `json:"relayFilter,omitempty"`
+	Busy          []string           `json:"busy,omitempty"`
+	Stats         map[string][]Stats `json:"stats,omitempty"`
+	StatsList     []Stats            `json:"statsList,omitempty"`
+	Now           int64              `json:"now,omitempty"`
+	LastStamp     int64              `json:"lastStamp,omitempty"`
+	Floor         int64              `json:"floor,omitempty"`
+	ShardHint     string             `json:"shardHint,omitempty"`
+	ShardHintURL  string             `json:"shardHintUrl,omitempty"`
+	ShardHintBody string             `json:"shardHintBody,omitempty"`
+	ShardSeq      uint64             `json:"shardSeq,omitempty"`
+	Shards        []string           `json:"shards,omitempty"`
 }
 
 // PlanResponse returns the full fleet decision in one call.
@@ -136,11 +142,7 @@ func orderPartition(subset []Candidate) []string {
 	}
 	groups := make(map[string]*ipGroup, len(subset))
 	for _, c := range subset {
-		ip := strings.ToLower(strings.TrimSpace(c.PublicIP))
-		key := "site:" + c.SiteID
-		if ip != "" && !isLoopbackOrUnspecifiedIP(ip) {
-			key = "ip:" + ip
-		}
+		key := ipGroupKey(c.SiteID, c.PublicIP)
 		g := groups[key]
 		if g == nil {
 			g = &ipGroup{
@@ -266,31 +268,34 @@ func Plan(req PlanRequest) PlanResponse {
 	}
 
 	if len(req.Candidates) > 0 {
-		busyMap := make(map[string]bool, len(req.Busy))
-		for _, b := range req.Busy {
-			id := strings.ToLower(strings.TrimSpace(b))
-			if id != "" {
-				busyMap[id] = true
+		cands := filterRelayCandidates(req.Candidates, req.RelayFilter)
+		if len(cands) > 0 {
+			busyMap := make(map[string]bool, len(req.Busy))
+			for _, b := range req.Busy {
+				id := strings.ToLower(strings.TrimSpace(b))
+				if id != "" {
+					busyMap[id] = true
+				}
 			}
+			adjusted := make([]Candidate, len(cands))
+			for i, c := range cands {
+				id := strings.ToLower(strings.TrimSpace(c.SiteID))
+				lj := c.LastJobAt
+				if merged, ok := resp.MergedStats[id]; ok && merged.LastJobAt > lj {
+					lj = merged.LastJobAt
+				}
+				if lj > maxSeenStamp {
+					maxSeenStamp = lj
+				}
+				adjusted[i] = Candidate{
+					SiteID:      id,
+					PublicIP:    c.PublicIP,
+					LastJobAt:   lj,
+					ConnectedAt: c.ConnectedAt,
+				}
+			}
+			resp.Order = OrderCandidates(adjusted, busyMap)
 		}
-		adjusted := make([]Candidate, len(req.Candidates))
-		for i, c := range req.Candidates {
-			id := strings.ToLower(strings.TrimSpace(c.SiteID))
-			lj := c.LastJobAt
-			if merged, ok := resp.MergedStats[id]; ok && merged.LastJobAt > lj {
-				lj = merged.LastJobAt
-			}
-			if lj > maxSeenStamp {
-				maxSeenStamp = lj
-			}
-			adjusted[i] = Candidate{
-				SiteID:      id,
-				PublicIP:    c.PublicIP,
-				LastJobAt:   lj,
-				ConnectedAt: c.ConnectedAt,
-			}
-		}
-		resp.Order = OrderCandidates(adjusted, busyMap)
 	}
 
 	if req.Now > 0 || req.LastStamp > 0 || req.Floor > 0 {
@@ -298,7 +303,15 @@ func Plan(req PlanRequest) PlanResponse {
 	}
 
 	if len(req.Shards) > 0 {
-		resp.ShardOrder = shardOrderWithSeq(req.ShardHint, req.ShardSeq, req.ShardHint == "", req.Shards)
+		hint := req.ShardHint
+		if hint == "" && req.ShardHintURL != "" {
+			hint = ExtractPrimaryHost(req.ShardHintURL)
+		} else if hint == "" && req.ShardHintBody != "" {
+			if hosts := ExtractDistinctHostsFromBody(req.ShardHintBody); len(hosts) > 0 {
+				hint = hosts[0]
+			}
+		}
+		resp.ShardOrder = shardOrderWithSeq(hint, req.ShardSeq, hint == "", req.Shards)
 	}
 
 	return resp

@@ -47,6 +47,7 @@ export interface McpTurnRecordInput {
   userAgent: string;
   method: string;
   now?: number;
+  bounded?: boolean;
   event?: HubEventInput;
 }
 
@@ -62,6 +63,7 @@ export interface ActivityStore {
     userAgent: string;
     method: string;
     now?: number;
+    bounded?: boolean;
   }): Promise<void> | void;
   recordMcpTurn(params: McpTurnRecordInput): Promise<void> | void;
   listMcpClients(): Promise<McpClientActivity[]> | McpClientActivity[];
@@ -115,17 +117,20 @@ const MAX_WARNING_EVENTS = 150;
 const MAX_BATCH_EVENTS = 25;
 
 export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
+  const clampLimit = (limit: number, maxLimit: number): number =>
+    Number.isFinite(limit) ? Math.min(maxLimit, Math.max(1, Math.floor(limit))) : limit === Infinity ? maxLimit : 1;
+
+  const toRecord = ({ details_json, ...row }: EventRow): HubEventRecord => ({ ...row, details: readDetails(details_json) });
+
   /** The newest entries of one kind. */
-  const newest = (kind: string, limit: number, maxLimit: number): HubEventRecord[] => {
-    const safeLimit = Number.isFinite(limit) ? Math.min(maxLimit, Math.max(1, Math.floor(limit))) : limit === Infinity ? maxLimit : 1;
-    return sql
+  const newest = (kind: string, limit: number, maxLimit: number): HubEventRecord[] =>
+    sql
       .exec<EventRow>(
         `SELECT id, ts, level, category, event, summary, details_json FROM hub_events WHERE ${kind} ORDER BY id DESC LIMIT ?`,
-        safeLimit,
+        clampLimit(limit, maxLimit),
       )
       .toArray()
-      .map(({ details_json, ...row }) => ({ ...row, details: readDetails(details_json) }));
-  };
+      .map(toRecord);
 
   /** Deletes what is older than the newest `limit` entries of one kind, so that neither kind pushes out the other. */
   const prune = (kind: string, limit: number) =>
@@ -136,7 +141,7 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
     );
 
   /** Adds entries that Go wrote or bounded (`hubevent.Event.Bounded`). */
-  const insert = (events: HubEventInput[]) => {
+  const insert = (events: HubEventInput[], maxInfo = MAX_INFO_EVENTS, maxWarnings = MAX_WARNING_EVENTS) => {
     for (const { ts = Date.now(), level, category, event, summary, details = {} } of events) {
       sql.exec(
         `INSERT INTO hub_events (ts, level, category, event, summary, details_json)
@@ -149,8 +154,8 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
         JSON.stringify(details),
       );
     }
-    if (events.some(({ level }) => level === 'info')) prune(INFO, MAX_INFO_EVENTS);
-    if (events.some(({ level }) => level !== 'info')) prune(WARNINGS, MAX_WARNING_EVENTS);
+    if (events.some(({ level }) => level === 'info')) prune(INFO, maxInfo);
+    if (events.some(({ level }) => level !== 'info')) prune(WARNINGS, maxWarnings);
   };
 
   const store: ActivityStore = {
@@ -158,18 +163,41 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
     recordEvents(inputs) {
       if (inputs.length === 0) return;
       const batch = inputs.slice(0, MAX_BATCH_EVENTS);
-      const { events } = callCoreWasm<{ events: HubEventInput[] }>('hub_events_bound', { events: batch });
-      insert(events.map((event, i) => ({ ...event, ts: batch[i]!.ts })));
+      const { events, maxInfo, maxWarnings } = callCoreWasm<{
+        events: HubEventInput[];
+        maxInfo?: number;
+        maxWarnings?: number;
+      }>('hub_events_bound', { events: batch });
+      insert(
+        events.map((event, i) => ({ ...event, ts: batch[i]!.ts })),
+        maxInfo ?? MAX_INFO_EVENTS,
+        maxWarnings ?? MAX_WARNING_EVENTS,
+      );
     },
     listEvents: (limit = 120) => newest('TRUE', limit, MAX_RING_EVENTS),
     listPortalEvents: (maxWarnError = 75, maxInfo = 75) =>
-      [...newest(WARNINGS, maxWarnError, MAX_WARNING_EVENTS), ...newest(INFO, maxInfo, MAX_INFO_EVENTS)].sort((a, b) => b.id - a.id),
+      sql
+        .exec<EventRow>(
+          `SELECT * FROM (SELECT id, ts, level, category, event, summary, details_json FROM hub_events WHERE ${WARNINGS} ORDER BY id DESC LIMIT ?)
+           UNION ALL
+           SELECT * FROM (SELECT id, ts, level, category, event, summary, details_json FROM hub_events WHERE ${INFO} ORDER BY id DESC LIMIT ?)
+           ORDER BY id DESC`,
+          clampLimit(maxWarnError, MAX_WARNING_EVENTS),
+          clampLimit(maxInfo, MAX_INFO_EVENTS),
+        )
+        .toArray()
+        .map(toRecord),
     clearEvents() {
       sql.exec('DELETE FROM hub_events');
     },
-    recordMcpCall({ principal, authType, userAgent, method, now = Date.now() }) {
-      const cleanUa = (userAgent || 'unknown').slice(0, 120);
-      const cleanMethod = method.slice(0, 80);
+    recordMcpCall({ principal, authType, userAgent, method, now = Date.now(), bounded }) {
+      const clean = bounded
+        ? { principal, userAgent, method }
+        : callCoreWasm<{ principal: string; userAgent: string; method: string }>('hub_mcp_activity_bound', {
+            principal,
+            userAgent,
+            method,
+          });
       sql.exec(
         `INSERT INTO mcp_activity (principal, auth_type, user_agent, calls, last_method, last_seen_at)
          VALUES (?, ?, ?, 1, ?, ?)
@@ -179,10 +207,10 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
            calls = mcp_activity.calls + 1,
            last_method = excluded.last_method,
            last_seen_at = excluded.last_seen_at`,
-        principal.slice(0, 120),
+        clean.principal,
         authType,
-        cleanUa,
-        cleanMethod,
+        clean.userAgent,
+        clean.method,
         now,
       );
     },

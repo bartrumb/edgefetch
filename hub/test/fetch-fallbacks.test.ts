@@ -7,8 +7,6 @@ import test from 'node:test';
 
 import { fetchSpans } from '../src/otlp-export';
 
-import { callCoreWasm } from '../src/wasm-bridge';
-
 test('fetch spans record an unknown Workday site as not_found and not as an error', () => {
   const replyText = JSON.stringify({
     results: [
@@ -30,15 +28,8 @@ test('fetch spans record an unknown Workday site as not_found and not as an erro
       },
     ],
   });
-  const isExpectedMiss = (it: { status: number; contentType: string; body: string }) =>
-    callCoreWasm<{ ok: boolean }>('jobs_workday_miss', {
-      specId: 'workday-board',
-      status: it.status,
-      contentType: it.contentType,
-      body: it.body,
-    }).ok;
   const base = { traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'container', endTimeMs: Date.now(), replyText };
-  const [miss, waf] = fetchSpans({ ...base, isExpectedMiss });
+  const [miss, waf] = fetchSpans({ ...base, source: 'scrape:ats:workday-board' });
   assert.equal(miss!.statusOk, true);
   assert.equal(miss!.attributes?.['crawler.outcome'], 'not_found');
   assert.equal(miss!.attributes?.['edgefetch.expected_miss'], true);

@@ -85,13 +85,11 @@ export async function persistFetch(
       const { event } = callCoreWasm<{ event: HubEventInput | null }>('unsaved_event', { jobId: ingestJobId, ...what });
       if (event) pendingEvents.push(event);
     };
-    const siteMatch = /^agent:([a-z0-9_-]+)/i.exec(via);
     try {
       const written = await writeJobManifestToR2({
         bucket: env.ARTIFACTS,
         jobId: ingestJobId,
         via,
-        ...(siteMatch?.[1] ? { siteId: siteMatch[1] } : {}),
         ...(collectionKey ? { collectionId: collectionKey } : {}),
         ...(crawlId ? { crawlId } : {}),
         rawReplyText: rawCompletedBody,
@@ -100,7 +98,7 @@ export async function persistFetch(
         const wfParams = {
           manifestKey: written.manifestKey,
           jobId: ingestJobId,
-          ...(siteMatch?.[1] ? { siteId: siteMatch[1] } : {}),
+          ...(written.siteId ? { siteId: written.siteId } : {}),
           ...(collectionKey ? { collectionId: collectionKey } : {}),
           via,
         };
@@ -130,7 +128,6 @@ export async function persistFetch(
 export function recordChildSpans(call: HubFetchCall, spans: DispatchSpans, via: string, bodyText: string): void {
   const { localTracer, dispatchSpan } = spans;
   if (localTracer.suppressed || !localTracer.sampled) return;
-  const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(call.source)?.[1];
   localTracer.recordSpans(
     fetchSpans({
       traceId: localTracer.traceId,
@@ -138,19 +135,7 @@ export function recordChildSpans(call: HubFetchCall, spans: DispatchSpans, via: 
       via,
       endTimeMs: Date.now(),
       replyText: bodyText,
-      ...(workdaySpecForSpans
-        ? {
-            // A guessed Workday site answering its unknown-site 422 (or another definitive CXS miss)
-            // is an expected probe result, not a fetch error (Go: jobs.IsWorkdayDefinitiveMiss).
-            isExpectedMiss: (it: { status: number; contentType: string; body: string }) =>
-              callCoreWasm<{ ok: boolean }>('jobs_workday_miss', {
-                specId: workdaySpecForSpans,
-                status: it.status,
-                contentType: it.contentType,
-                body: it.body,
-              }).ok,
-          }
-        : {}),
+      source: call.source,
     }),
   );
 }

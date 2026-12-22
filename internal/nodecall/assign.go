@@ -2,6 +2,7 @@ package nodecall
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 )
@@ -21,6 +22,8 @@ type Round struct {
 	Pins map[string]string `json:"pins"`
 	// OnlySite is the node the caller asked for. It is used even when the host wants to hear less from it.
 	OnlySite string `json:"onlySite"`
+	// NeedsBrowser filters candidate nodes to those advertising fleet.BrowserCapability.
+	NeedsBrowser bool `json:"needsBrowser,omitempty"`
 	// Policy says what the nodes may upload.
 	Policy    *UploadPolicy `json:"policy"`
 	Now       int64         `json:"now"`
@@ -52,14 +55,26 @@ func AddressKey(ip string) string { return "ip:" + ip }
 func Assign(round Round) Assignment {
 	out := Assignment{Batches: []Batch{}, Pins: map[string]string{}, PinMs: PinTTL.Milliseconds()}
 	nodeOf := map[string]string{} // per host
-	nodes := slices.Clone(round.Nodes)
+	wantSite := strings.ToLower(strings.TrimSpace(round.OnlySite))
+	nodes := make([]fleet.Node, 0, len(round.Nodes))
+	for _, n := range round.Nodes {
+		if wantSite != "" && strings.ToLower(strings.TrimSpace(n.SiteID)) != wantSite {
+			continue
+		}
+		if round.NeedsBrowser && !n.Can(fleet.BrowserCapability) {
+			continue
+		}
+		nodes = append(nodes, n)
+	}
 	stamp := round.LastStamp
 	for _, n := range nodes {
 		stamp = max(stamp, n.LastJobAt)
 	}
 	stamp = fleet.NextJobStamp(round.Now, stamp, 0)
 
-	for _, place := range round.Pending {
+	pending := slices.Clone(round.Pending)
+	slices.Sort(pending)
+	for _, place := range pending {
 		if place < 0 || place >= len(round.Requests) {
 			continue
 		}

@@ -137,3 +137,17 @@ func TestJudge(t *testing.T) {
 		}
 	}
 }
+
+func TestSiteIDFromVia(t *testing.T) {
+	for in, want := range map[string]string{
+		"agent:site-1":        "site-1",
+		"AGENT:Site_2+site-3": "Site_2",
+		"local-hub":           "",
+		"auto":                "",
+		"agent:":              "",
+	} {
+		if got := SiteIDFromVia(in); got != want {
+			t.Errorf("SiteIDFromVia(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

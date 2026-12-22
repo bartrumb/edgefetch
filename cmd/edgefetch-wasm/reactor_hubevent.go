@@ -124,16 +124,16 @@ func handleTrackerListRawRPC(op string, meta json.RawMessage, text string) (any,
 		})
 	case "validate_stored_tracker_list":
 		var in struct {
-			RawMeta      string `json:"rawMeta"`
-			ActualSHA256 string `json:"actualSha256"`
+			RawMeta      *string `json:"rawMeta"`
+			ActualSHA256 string  `json:"actualSha256"`
 		}
 		if len(meta) > 0 {
 			if err := json.Unmarshal(meta, &in); err != nil {
 				return nil, true, err
 			}
 		}
-		if in.RawMeta != "" {
-			storedMeta, err := trackerlist.ValidateStoredMeta(in.RawMeta, in.ActualSHA256, text)
+		if in.RawMeta != nil {
+			storedMeta, err := trackerlist.ValidateStoredMeta(*in.RawMeta, in.ActualSHA256, text)
 			if err != nil {
 				return map[string]any{"ok": false, "reason": err.Error()}, true, nil
 			}

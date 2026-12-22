@@ -57,9 +57,6 @@ export interface DevTelemetrySettingsView {
 export const isDoNotTrackEnabled = (value?: string | null): boolean =>
   !['', '0', 'false', 'no', 'off', 'unset'].includes((value ?? '').trim().toLowerCase());
 
-const endpointOf = (env: DevTelemetryEnvConfig) =>
-  env.EDGEFETCH_DEV_TELEMETRY_URL?.trim() || env.EDGEFETCH_DEV_TELEMETRY_ENDPOINT?.trim() || '';
-
 /** `setting` is what the dashboard's switch saved. */
 export function resolveDevTelemetryState(env: DevTelemetryEnvConfig, setting: string | null): DevTelemetrySettingsView {
   const doNotTrack = env.DO_NOT_TRACK ?? '';
@@ -68,7 +65,7 @@ export function resolveDevTelemetryState(env: DevTelemetryEnvConfig, setting: st
   const configuredEndpoint = env.EDGEFETCH_DEV_TELEMETRY_ENDPOINT ?? '';
   const saved = setting ?? '';
   if (!doNotTrack && !saved && !envEnabled && !configuredUrl && !configuredEndpoint) {
-    return oauthLimits().defaultDevTelemetry;
+    return { ...oauthLimits().defaultDevTelemetry };
   }
   return askOnce<DevTelemetrySettingsView>('error_report_state', {
     doNotTrack,
@@ -122,9 +119,10 @@ export async function flushDevErrorTelemetry(env: DevTelemetryEnvConfig, spans: 
   if (isDoNotTrackEnabled(env.DO_NOT_TRACK) || spans.length === 0 || sending >= MAX_SENDING) return false;
   sending++;
   try {
-    if (!resolveDevTelemetryState(env, await settingOf(env)).enabled) return false;
+    const state = resolveDevTelemetryState(env, await settingOf(env));
+    if (!state.enabled) return false;
     const report = callCoreWasm<{ url: string; body: string }>('error_report', {
-      endpoint: endpointOf(env),
+      endpoint: state.endpoint,
       version: hubPkg.version,
       spans: spans.map(({ name, statusOk, errorMessage, attributes }) => ({ name, statusOk: statusOk !== false, errorMessage, attributes })),
     });

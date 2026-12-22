@@ -167,14 +167,37 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "agent_cancel":
 		var p struct {
-			Record *agentloop.AgentRunRecord `json:"record"`
-			NowMs  int64                     `json:"nowMs"`
+			Found      *bool                     `json:"found"`
+			Status     agentloop.AgentStatus     `json:"status"`
+			Visibility string                    `json:"visibility"`
+			Record     *agentloop.AgentRunRecord `json:"record"`
+			NowMs      int64                     `json:"nowMs"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		mutated, reply := agentloop.CancelRunRecord(p.Record, p.NowMs)
-		return map[string]any{"mutated": mutated, "record": p.Record, "reply": reply}, true, nil
+		rec := p.Record
+		if p.Found != nil {
+			if *p.Found {
+				rec = &agentloop.AgentRunRecord{Status: p.Status, Visibility: p.Visibility}
+			} else {
+				rec = nil
+			}
+		}
+		mutated, reply := agentloop.CancelRunRecord(rec, p.NowMs)
+		out := map[string]any{"mutated": mutated, "reply": reply}
+		if mutated && rec != nil {
+			patch := map[string]any{
+				"status":     rec.Status,
+				"stopReason": rec.StopReason,
+				"updatedAt":  rec.UpdatedAt,
+			}
+			if rec.FinishedAt != nil {
+				patch["finishedAt"] = *rec.FinishedAt
+			}
+			out["patch"] = patch
+		}
+		return out, true, nil
 
 	case "agent_reply_adapter":
 		var p struct {

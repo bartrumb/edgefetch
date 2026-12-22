@@ -93,7 +93,7 @@ export async function startOrExecuteAgentCall(params: AgentCallParams): Promise<
   const checked = callCoreWasm<{ plan: AgentPlan; refusal?: undefined } | { refusal: { status: number; body: Json } }>('agent_plan', {
     payload,
     userId,
-    principal: auth?.principal ?? principal,
+    principal: (auth?.principal ?? principal) || 'api',
     scopes: auth?.scopes ?? [],
     activeRuns: activeAgentRunsByUser.get(userId) ?? 0,
     wantsStream: Boolean(wantSseStream),

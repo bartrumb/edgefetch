@@ -52,7 +52,7 @@ export function takePlaces(limit: UserLimit, userId: string | undefined, cost = 
 export function takeExtractPlaces(userId: string | undefined, payload: { urls?: unknown }): (() => void) | null {
   const { urls } = payload;
   if (!Array.isArray(urls)) return () => undefined;
-  const bounded = urls.slice(0, limits().maxExtractUrls + 1).map((u) => (typeof u === 'string' ? u.slice(0, 2048) : u));
+  const bounded = urls.slice(0, limits().maxExtractUrls + 1).map((u) => (typeof u === 'string' ? u.slice(0, 2048) : null));
   const { take, urlCost } = callCoreWasm<{ take: boolean; urlCost: number }>('extract_slot_cost', { urls: bounded });
   if (!take) return () => undefined;
   const releaseCall = takePlaces(EXTRACT_LIMIT, userId);

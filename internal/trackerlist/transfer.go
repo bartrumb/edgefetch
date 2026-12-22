@@ -146,11 +146,12 @@ func ValidateStoredMeta(rawMetaJSON, actualSHA256, rawHosts string) (StoredMeta,
 	if err := json.Unmarshal([]byte(rawMetaJSON), &meta); err != nil {
 		return StoredMeta{}, errors.New("invalid stored tracker metadata JSON")
 	}
-	if meta.Version == "" || !artifactset.IsSHA256(meta.SHA256) {
+	metaSHA := strings.ToLower(strings.TrimSpace(meta.SHA256))
+	if meta.Version == "" || !artifactset.IsSHA256(metaSHA) {
 		return StoredMeta{}, errors.New("invalid stored tracker metadata fields")
 	}
 	normSHA := strings.ToLower(strings.TrimSpace(actualSHA256))
-	if !artifactset.IsSHA256(normSHA) || normSHA != strings.ToLower(meta.SHA256) {
+	if !artifactset.IsSHA256(normSHA) || normSHA != metaSHA {
 		return StoredMeta{}, errors.New("stored tracker list sha256 mismatch")
 	}
 	hosts, err := ReadStored(rawHosts)

@@ -5,7 +5,7 @@
 
 import { readTextCapped } from './bytes';
 import type { VendorDirectoryEntry } from './mcp-catalog';
-import { getActiveRequestTracer, type RequestTracer } from './otel';
+import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer } from './otel';
 import { SizeCappedCache } from './size-capped-cache';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
@@ -186,13 +186,8 @@ interface DiscoverMcpsParams {
 export async function discoverMcps(params: DiscoverMcpsParams): Promise<DiscoverMcpsResult> {
   const tracer = getActiveRequestTracer(params.tracer);
   if (!tracer) return searchDirectories(params);
-  const queryText = params.q ?? params.query ?? '';
-  const attributes = {
-    'mcp.remote_only': params.remoteOnly === true || params.remoteOnly === 'true' || params.remoteOnly === '1',
-    'mcp.query_present': Boolean(queryText.trim()),
-  };
-  return tracer.withSpan('edgefetch.mcp.discover', { kind: 1, attributes }, async (span) => {
-    const result = await searchDirectories(params);
+  return tracer.withSpan('edgefetch.mcp.discover', { kind: 1 }, async (span) => {
+    const result = await searchDirectories(params, span);
     span.setAttribute('mcp.cache', result.cached ? 'hit' : 'miss');
     span.setAttribute('mcp.result_count', result.count);
     span.setAttribute('http.response.status_code', result.status);
@@ -201,7 +196,7 @@ export async function discoverMcps(params: DiscoverMcpsParams): Promise<Discover
   });
 }
 
-async function searchDirectories(params: DiscoverMcpsParams): Promise<DiscoverMcpsResult> {
+async function searchDirectories(params: DiscoverMcpsParams, span?: ActiveSpanHandle): Promise<DiscoverMcpsResult> {
   const glamaApiKey = (params.glamaApiKey ?? '').trim();
   const { search, requests, cacheKey, fullTtlMs, partialTtlMs } = callCoreWasm<{
     search: DirectorySearch;
@@ -217,6 +212,7 @@ async function searchDirectories(params: DiscoverMcpsParams): Promise<DiscoverMc
     selfHost: params.selfHost ?? '',
     hasGlamaKey: glamaApiKey !== '',
   });
+  span?.setAttributes({ 'mcp.remote_only': search.remoteOnly, 'mcp.query_present': Boolean(search.query) });
 
   const now = params.now ?? Date.now();
   const hit = registryCache.get(cacheKey);

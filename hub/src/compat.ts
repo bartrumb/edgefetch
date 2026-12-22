@@ -115,31 +115,53 @@ function sendRefusal(body: Json, status: number, isPrivate: boolean): Response {
   });
 }
 
-const COMPAT_SHAPE_MAX_CHARS = 3_500_000;
-const BLOB_PLACEHOLDER_THRESHOLD = 65_536;
+const COMPAT_SHAPE_MAX_BYTES = 3_500_000;
+const utf8Encoder = new TextEncoder();
 
-function replaceLargeStrings(value: unknown, blobs: Map<string, string>): unknown {
-  if (typeof value === 'string') {
-    if (value.length <= BLOB_PLACEHOLDER_THRESHOLD) return value;
-    const token = `__ef_blob_${blobs.size}__`;
+function compactAnswerForShape(answer: Json, shape: Shape, nonce: string, blobs: Map<string, unknown>): Json {
+  const stash = (value: unknown): string => {
+    const token = `${nonce}${blobs.size}__`;
     blobs.set(token, value);
     return token;
+  };
+  const compact: Json = {};
+  for (const [k, v] of Object.entries(answer)) {
+    if (k === 'results' && shape.results && Array.isArray(v)) {
+      compact[k] = v.map((item) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          if (typeof item === 'string' && item.length > 64) return stash(item);
+          if (item && typeof item === 'object') return { [nonce]: stash(item) };
+          return item;
+        }
+        const rec: Json = {};
+        for (const [rk, rv] of Object.entries(item as Json)) {
+          if (typeof rv === 'string' && rv.length > 64) rec[rk] = stash(rv);
+          else if (rv !== null && typeof rv === 'object') rec[rk] = { [nonce]: stash(rv) };
+          else rec[rk] = rv;
+        }
+        return rec;
+      });
+    } else if (k === 'status' && typeof v === 'string' && v.length <= 64) {
+      compact[k] = v;
+    } else if ((typeof v === 'string' && v.length > 64) || (v !== null && typeof v === 'object')) {
+      compact[k] = stash(v);
+    } else {
+      compact[k] = v;
+    }
   }
-  if (Array.isArray(value)) return value.map((item) => replaceLargeStrings(item, blobs));
-  if (value && typeof value === 'object') {
-    const out: Json = {};
-    for (const [k, v] of Object.entries(value)) out[k] = replaceLargeStrings(v, blobs);
-    return out;
-  }
-  return value;
+  return compact;
 }
 
-function restoreLargeStrings(value: unknown, blobs: Map<string, string>): unknown {
-  if (typeof value === 'string') return blobs.get(value) ?? value;
-  if (Array.isArray(value)) return value.map((item) => restoreLargeStrings(item, blobs));
+function restorePlaceholders(value: unknown, nonce: string, blobs: Map<string, unknown>): unknown {
+  if (typeof value === 'string') return blobs.has(value) ? blobs.get(value) : value;
+  if (Array.isArray(value)) return value.map((item) => restorePlaceholders(item, nonce, blobs));
   if (value && typeof value === 'object') {
+    const rec = value as Json;
+    if (Object.hasOwn(rec, nonce) && typeof rec[nonce] === 'string' && blobs.has(rec[nonce])) {
+      return blobs.get(rec[nonce]);
+    }
     const out: Json = {};
-    for (const [k, v] of Object.entries(value)) out[k] = restoreLargeStrings(v, blobs);
+    for (const [k, v] of Object.entries(rec)) out[k] = restorePlaceholders(v, nonce, blobs);
     return out;
   }
   return value;
@@ -156,19 +178,15 @@ function sendFormatted(
 ): Response {
   const meta = { shape, seconds, status, isPrivate, retryAfter: retryAfter ?? '' };
   const raw = JSON.stringify(answer);
-  if (raw.length <= COMPAT_SHAPE_MAX_CHARS) {
+  if (utf8Encoder.encode(raw).byteLength <= COMPAT_SHAPE_MAX_BYTES) {
     const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, raw);
     return Response.json(shaped.body, { status, headers: shaped.headers });
   }
-  if (shape.whole) {
-    const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, '{}');
-    shaped.body[shape.whole] = answer;
-    return Response.json(shaped.body, { status, headers: shaped.headers });
-  }
-  const blobs = new Map<string, string>();
-  const compact = replaceLargeStrings(answer, blobs);
-  const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, JSON.stringify(compact));
-  return Response.json(restoreLargeStrings(shaped.body, blobs), { status, headers: shaped.headers });
+  const nonce = `__ef_blob_${crypto.randomUUID()}_`;
+  const blobs = new Map<string, unknown>();
+  const compactJson = JSON.stringify(compactAnswerForShape(answer, shape, nonce, blobs));
+  const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, compactJson);
+  return Response.json(restorePlaceholders(shaped.body, nonce, blobs), { status, headers: shaped.headers });
 }
 
 const withMapSlot = (c: CompatCall, run: () => Promise<Answer>): Promise<Answer> =>

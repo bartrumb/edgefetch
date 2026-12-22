@@ -70,4 +70,15 @@ func TestValidateStoredMeta(t *testing.T) {
 	if _, err := ValidateStoredMeta(`{bad`, sha, hosts); err == nil {
 		t.Fatal("expected bad JSON error")
 	}
+	if _, err := ValidateStoredMeta("", sha, hosts); err == nil {
+		t.Fatal("expected empty meta JSON error")
+	}
+	upperMeta := fmt.Sprintf(`{"version":"202604010000","sha256":"%s","fetchedAt":100,"rawParsedHostCount":5005}`, strings.ToUpper(sha))
+	metaUpper, err := ValidateStoredMeta(upperMeta, sha, hosts)
+	if err != nil {
+		t.Fatalf("ValidateStoredMeta uppercase meta.sha256: %v", err)
+	}
+	if metaUpper.SHA256 != sha {
+		t.Fatalf("normalized sha256 = %q, want %q", metaUpper.SHA256, sha)
+	}
 }

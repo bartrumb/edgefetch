@@ -89,9 +89,9 @@ export async function loadStoredTrackerList(bucket?: TrackerBucketLike | null): 
     const rawUtf8 = await readCapped(gunzip(gzBytes), 16 * 1024 * 1024);
     const actualSha = await sha256Hex(rawUtf8);
     const checked = callCoreWasmRaw<
-      { ok: true; hostCount: number; meta: TrackerListMetadata } | { ok: false; reason: string }
+      { ok: true; hostCount: number; meta?: TrackerListMetadata } | { ok: false; reason: string }
     >('validate_stored_tracker_list', { rawMeta, actualSha256: actualSha }, rawUtf8);
-    if (!checked.ok) {
+    if (!checked.ok || !checked.meta) {
       return null;
     }
     const loaded: StoredTrackerList = {

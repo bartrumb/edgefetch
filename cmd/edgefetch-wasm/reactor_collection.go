@@ -10,7 +10,7 @@ import (
 // handleCollectionRPC serves the search of a collection. The Worker asks its database for the terms in between.
 func handleCollectionRPC(op string, payload json.RawMessage) (any, bool, error) {
 	var p struct {
-		CollectionID string                   `json:"collectionId"`
+		CollectionID *string                  `json:"collectionId"`
 		Query        string                   `json:"query"`
 		Limit        *float64                 `json:"limit"`
 		Terms        []string                 `json:"terms"`
@@ -24,7 +24,7 @@ func handleCollectionRPC(op string, payload json.RawMessage) (any, bool, error) 
 	}
 	switch op {
 	case "collection_terms": // the words to look for, clamped limit, and FTS5 MATCH query
-		validKey := p.CollectionID == "" || tenant.ValidCollectionKey(p.CollectionID)
+		validKey := p.CollectionID == nil || tenant.ValidCollectionKey(*p.CollectionID)
 		if !validKey {
 			return map[string]any{"validKey": false, "terms": []string{}, "matchQuery": "", "limit": passages.ClampSearchLimit(p.Limit)}, true, nil
 		}

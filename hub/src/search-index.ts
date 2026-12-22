@@ -199,6 +199,7 @@ export class D1FtsSearchIndex {
     tracer?: RequestTracer | TraceContext;
   }): Promise<SearchChunkHit[]> {
     const { collectionId, query, limit, tracer } = params;
+    if (!collectionId || collectionId.length > 128) return [];
     const prepared = callCoreWasm<{
       validKey: boolean;
       terms: string[] | null;

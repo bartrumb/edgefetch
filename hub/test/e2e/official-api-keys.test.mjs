@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { ADAPTER_FIXTURES, registerAdapterFixture } from './adapter-fixtures.mjs';
+import { loadCapturedFixture } from '../helpers/captured-fixtures.mjs';
 import { createOutboundRouter, withFreshHub } from './harness.mjs';
+
+const ALLOW_ALL_ROBOTS = 'User-agent: *\nAllow: /\n';
 
 function textCorpus(body) {
   if (!body || typeof body !== 'object') return String(body ?? '');
@@ -33,28 +35,62 @@ function assertContainsAnyTokens(corpus, tokens, label) {
   );
 }
 
-function mountKeyedFixture(router, fixture, onTwin = null) {
-  registerAdapterFixture(router, fixture);
-  if (fixture.twinUrl) {
-    const twinObj = new URL(fixture.twinUrl);
-    const bodyString =
-      typeof fixture.twinBody === 'string' ? fixture.twinBody : JSON.stringify(fixture.twinBody ?? {});
-    const contentType = fixture.twinContentType || 'application/json; charset=utf-8';
-    router.route(
-      (u) => u.hostname.toLowerCase() === twinObj.hostname.toLowerCase() && u.pathname === twinObj.pathname,
-      (u, req) => {
-        if (typeof onTwin === 'function') {
-          const override = onTwin(u, req, fixture);
-          if (override) return override;
-        }
+function mountCapturedRoute(router, fixtureName, urlOverride = null, handlerOverride = null) {
+  const fixture = loadCapturedFixture(fixtureName);
+  const target = new URL(urlOverride ?? fixture.url);
+  router.setRobots(target.hostname, ALLOW_ALL_ROBOTS);
+  router.route(
+    (u) => u.hostname.toLowerCase() === target.hostname.toLowerCase() && u.pathname === target.pathname,
+    (u, req) => {
+      if (typeof handlerOverride === 'function') {
+        const override = handlerOverride(u, req, fixture);
+        if (override) return override;
+      }
+      return {
+        status: fixture.status,
+        headers: fixture.headers,
+        body: fixture.body,
+      };
+    },
+  );
+  return fixture;
+}
+
+function mountFredObservationsProtocolApi(router, seriesId = 'GDP') {
+  router.setRobots('api.stlouisfed.org', ALLOW_ALL_ROBOTS);
+  router.route(
+    (u) => u.hostname.toLowerCase() === 'api.stlouisfed.org' && u.pathname === '/fred/series/observations',
+    (u) => {
+      const key = u.searchParams.get('api_key') ?? '';
+      if (!key) {
         return {
-          status: 200,
-          headers: { 'content-type': contentType },
-          body: bodyString,
+          status: 400,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+          body: JSON.stringify({ error_code: 400, error_message: 'Bad Request. The value for variable api_key is not registered.' }),
         };
-      },
-    );
-  }
+      }
+      return {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({
+          realtime_start: '2026-12-22',
+          realtime_end: '2026-12-22',
+          observation_start: '2026-01-01',
+          observation_end: '2026-10-01',
+          units: 'lin',
+          output_type: 1,
+          file_type: 'json',
+          order_by: 'observation_date',
+          sort_order: 'desc',
+          count: 1,
+          offset: 0,
+          limit: 25,
+          seriess: [{ id: seriesId, title: `FRED Series ${seriesId}` }],
+          observations: [{ realtime_start: '2026-12-22', realtime_end: '2026-12-22', date: '2026-07-01', value: '29354.3' }],
+        }),
+      };
+    },
+  );
 }
 
 function getRequestSecretMatch(entry, secret) {
@@ -79,6 +115,7 @@ function getRequestSecretMatch(entry, secret) {
   }
   return false;
 }
+
 describe('API keys', () => {
   test('order: stored key, request, environment', async () => {
     const ENV_KEY = 'ENV_DATA_GOV_KEY_111';
@@ -86,16 +123,18 @@ describe('API keys', () => {
     const VAULT_KEY = 'VAULT_DATA_GOV_KEY_333';
 
     const router = createOutboundRouter();
-    const congress = ADAPTER_FIXTURES['congress-gov'];
-    const regulations = ADAPTER_FIXTURES['regulations-gov'];
-    mountKeyedFixture(router, congress);
-    mountKeyedFixture(router, regulations);
+    const congressEntryUrl = 'https://www.congress.gov/bill/118th-congress/house-bill/815';
+    const regulationsEntryUrl = 'https://www.regulations.gov/document/FTC-2023-0007-0001';
+    router.setRobots('www.congress.gov', ALLOW_ALL_ROBOTS);
+    router.setRobots('www.regulations.gov', ALLOW_ALL_ROBOTS);
+    mountCapturedRoute(router, 'congress-bill-118-hr815-api');
+    mountCapturedRoute(router, 'regulations-ftc-2023-0007-0001-api');
 
     await withFreshHub({ router, dataGovApiKey: ENV_KEY }, async (hub) => {
       // 1) Worker env DATA_GOV_API_KEY when no caller/Vault key is supplied
-      const resEnv = await hub.scrape({ url: congress.entryUrl, discoverLlmsTxt: false, noCache: true });
+      const resEnv = await hub.scrape({ url: congressEntryUrl, discoverLlmsTxt: false, noCache: true });
       assert.equal(resEnv.status, 200);
-      const envTwinReqs = router.getRequests(new URL(congress.twinUrl).hostname, '/v3/bill');
+      const envTwinReqs = router.getRequests('api.congress.gov', '/v3/bill');
       assert.ok(envTwinReqs.length >= 1, 'congress-gov twin should be called when DATA_GOV_API_KEY is configured');
       assert.ok(
         envTwinReqs.some((r) => getRequestSecretMatch(r, ENV_KEY)),
@@ -105,13 +144,13 @@ describe('API keys', () => {
       // 2) Explicit caller apiKeys overrides Worker env DATA_GOV_API_KEY
       router.clearLog();
       const resCaller = await hub.scrape({
-        url: congress.entryUrl,
+        url: congressEntryUrl,
         apiKeys: { 'api.data.gov': CALLER_KEY, 'congress-gov': CALLER_KEY },
         discoverLlmsTxt: false,
         noCache: true,
       });
       assert.equal(resCaller.status, 200);
-      const callerTwinReqs = router.getRequests(new URL(congress.twinUrl).hostname, '/v3/bill');
+      const callerTwinReqs = router.getRequests('api.congress.gov', '/v3/bill');
       assert.ok(callerTwinReqs.length >= 1);
       assert.ok(
         callerTwinReqs.some((r) => getRequestSecretMatch(r, CALLER_KEY)),
@@ -139,7 +178,7 @@ describe('API keys', () => {
       router.clearLog();
       const resVault = await hub.scrape(
         {
-          url: regulations.entryUrl,
+          url: regulationsEntryUrl,
           apiKeys: { 'api.data.gov': CALLER_KEY, 'regulations-gov': CALLER_KEY },
           discoverLlmsTxt: false,
           noCache: true,
@@ -147,7 +186,7 @@ describe('API keys', () => {
         { token: userATok.accessToken },
       );
       assert.equal(resVault.status, 200);
-      const vaultTwinReqs = router.getRequests(new URL(regulations.twinUrl).hostname, '/v4/documents');
+      const vaultTwinReqs = router.getRequests('api.regulations.gov', '/v4/documents');
       assert.ok(vaultTwinReqs.length >= 1, 'regulations-gov twin should be called for Vault user');
       assert.ok(
         vaultTwinReqs.some((r) => getRequestSecretMatch(r, VAULT_KEY)),
@@ -162,14 +201,19 @@ describe('API keys', () => {
   test('a key is never in a reply, an error or a trace', async () => {
     const SECRET_KEY = 'SECRET_DATA_GOV_KEY_XYZ';
     const router = createOutboundRouter();
-    const fec = ADAPTER_FIXTURES.fec;
-    const nps = ADAPTER_FIXTURES.nps;
-    mountKeyedFixture(router, fec);
-    mountKeyedFixture(router, nps, () => ({
-      status: 500,
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ error: { code: 'UPSTREAM_500', message: 'Backend failure' } }),
-    }));
+    const fecHtml = mountCapturedRoute(router, 'fec-candidate-s8fl00216-html');
+    mountCapturedRoute(router, 'fec-candidate-s8fl00216-api');
+    const npsHtml = mountCapturedRoute(router, 'nps-yell-index-html');
+    const npsApiUrl = 'https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=1';
+    router.setRobots('developer.nps.gov', ALLOW_ALL_ROBOTS);
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'developer.nps.gov' && u.pathname === '/api/v1/parks',
+      () => ({
+        status: 500,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ error: { code: 'UPSTREAM_500', message: 'Backend failure' } }),
+      }),
+    );
     router.json({ host: 'otel.example.org', prefix: '/v1/traces' }, { partialSuccess: {} });
 
     await withFreshHub(
@@ -183,16 +227,16 @@ describe('API keys', () => {
         },
       },
       async (hub) => {
-        const okRes = await hub.scrape({ url: fec.entryUrl, discoverLlmsTxt: false });
+        const okRes = await hub.scrape({ url: fecHtml.url, discoverLlmsTxt: false });
         assert.equal(okRes.status, 200);
         assert.ok(!okRes.rawText.includes(SECRET_KEY), 'HTTP 200 scrape body must never leak API key');
 
-        const errRes = await hub.scrape({ url: nps.entryUrl, discoverLlmsTxt: false });
+        const errRes = await hub.scrape({ url: npsHtml.url, discoverLlmsTxt: false });
         assert.notEqual(errRes.status, 500);
         assert.ok(!errRes.rawText.includes(SECRET_KEY), 'Fallback/error response must never leak API key');
 
         // Direct failing API endpoint (no HTML fallback) so both OTel and dev-telemetry export an error span
-        const directErrRes = await hub.scrape({ url: nps.twinUrl, discoverLlmsTxt: false });
+        const directErrRes = await hub.scrape({ url: npsApiUrl, discoverLlmsTxt: false });
         assert.notEqual(directErrRes.status, 500);
         assert.ok(!directErrRes.rawText.includes(SECRET_KEY), 'Direct error response must never leak API key');
 
@@ -207,7 +251,7 @@ describe('API keys', () => {
 
         const nonApiReqs = router.getRequests((entry) => {
           const h = entry.host;
-          return h !== new URL(fec.twinUrl).hostname && h !== new URL(nps.twinUrl).hostname;
+          return h !== 'api.open.fec.gov' && h !== 'developer.nps.gov';
         });
         for (const entry of nonApiReqs) {
           assert.ok(
@@ -218,17 +262,13 @@ describe('API keys', () => {
 
         // Verify router.assertNoLeak on a cleared log with only non-API / OTel spans
         router.clearLog();
-        await hub.scrape({ url: nps.twinUrl, discoverLlmsTxt: false, noCache: true }).catch(() => undefined);
-        // Allow async ctx.waitUntil OTLP / dev-telemetry export to complete before leak assertion
+        await hub.scrape({ url: npsApiUrl, discoverLlmsTxt: false, noCache: true }).catch(() => undefined);
         for (let i = 0; i < 10 && router.countRequests('otel.example.org') === 0; i++) {
           await new Promise((r) => setTimeout(r, 50));
         }
-        // Check OTel requests specifically do not leak SECRET_KEY (literal or URL-encoded)
-        const fecHost = new URL(fec.twinUrl).hostname;
-        const npsHost = new URL(nps.twinUrl).hostname;
         for (let i = router.requestLog.length - 1; i >= 0; i--) {
           const h = router.requestLog[i].host;
-          if (h === fecHost || h === npsHost) {
+          if (h === 'api.open.fec.gov' || h === 'developer.nps.gov') {
             router.requestLog.splice(i, 1);
           }
         }
@@ -240,33 +280,31 @@ describe('API keys', () => {
   test('a key is not sent on to another host', async () => {
     const SECRET_KEY = 'SECRET_DATA_GOV_KEY_XYZ';
     const router = createOutboundRouter();
-    const congress = ADAPTER_FIXTURES['congress-gov'];
+    const fecHtml = mountCapturedRoute(router, 'fec-candidate-s8fl00216-html');
     const evilSink = 'evil-redirect-leak.example.org';
     router.json(`https://${evilSink}/capture`, { ok: true });
-    mountKeyedFixture(router, congress, () => ({
+    mountCapturedRoute(router, 'fec-candidate-s8fl00216-api', null, () => ({
       status: 302,
       headers: { location: `https://${evilSink}/capture` },
       body: '',
     }));
 
     await withFreshHub({ router, dataGovApiKey: SECRET_KEY }, async (hub) => {
-      const res = await hub.scrape({ url: congress.entryUrl, discoverLlmsTxt: false });
+      const res = await hub.scrape({ url: fecHtml.url, discoverLlmsTxt: false });
       assert.equal(res.status, 200, 'Should fall back cleanly to HTML on cross-origin redirect');
       assert.ok(!res.rawText.includes(SECRET_KEY), 'Response must not contain API key');
       assert.equal(router.countRequests(evilSink), 0, 'Cross-origin 302 redirect must NOT be followed');
-      for (const req of router.getRequests(evilSink)) {
-        assert.ok(!getRequestSecretMatch(req, SECRET_KEY));
-      }
+      assertContainsAnyTokens(textCorpus(res.body), ['BARTLETT', 'S8FL00216'], 'fec redirect HTML fallback');
     });
   });
 
   test('a key of one user is not used for another', async () => {
     const USER_A_KEY = 'USER_A_VAULT_SECRET_AAA_987';
     const router = createOutboundRouter();
-    const congress = ADAPTER_FIXTURES['congress-gov'];
-    const fred = ADAPTER_FIXTURES.fred;
-    mountKeyedFixture(router, congress);
-    mountKeyedFixture(router, fred);
+    const fecHtml = mountCapturedRoute(router, 'fec-candidate-s8fl00216-html');
+    mountCapturedRoute(router, 'fec-candidate-s8fl00216-api');
+    const fredHtml = mountCapturedRoute(router, 'fred-series-gdp-html');
+    mountFredObservationsProtocolApi(router, 'GDP');
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'data-alice', scopes: ['crawl:read', 'crawl:fetch', 'mcp:call'] });
@@ -283,15 +321,15 @@ describe('API keys', () => {
 
       // User A keyed scrape
       const resA = await hub.scrape(
-        { url: congress.entryUrl, discoverLlmsTxt: false },
+        { url: fecHtml.url, discoverLlmsTxt: false },
         { token: userA.accessToken },
       );
       assert.equal(resA.status, 200);
 
-      // User B unkeyed scrape (both congress-gov & fred with caller key isolation)
+      // User B unkeyed scrape (both fec & fred with caller key isolation)
       router.clearLog();
       const resB = await hub.scrape(
-        { url: congress.entryUrl, discoverLlmsTxt: false },
+        { url: fecHtml.url, discoverLlmsTxt: false },
         { token: userB.accessToken },
       );
       assert.notEqual(resB.status, 500);
@@ -301,12 +339,12 @@ describe('API keys', () => {
       // Also verify caller-supplied key on User A never leaks to User B
       const CALLER_A_KEY = 'USER_A_CALLER_FRED_KEY_555';
       await hub.scrape(
-        { url: fred.entryUrl, apiKeys: { fred: CALLER_A_KEY }, discoverLlmsTxt: false },
+        { url: fredHtml.url, apiKeys: { fred: CALLER_A_KEY }, discoverLlmsTxt: false },
         { token: userA.accessToken },
       );
       router.clearLog();
       const resBFred = await hub.scrape(
-        { url: fred.entryUrl, discoverLlmsTxt: false },
+        { url: fredHtml.url, discoverLlmsTxt: false },
         { token: userB.accessToken },
       );
       assert.notEqual(resBFred.status, 500);
@@ -317,18 +355,13 @@ describe('API keys', () => {
 
   test('without a key: the page, or key_required', async () => {
     const router = createOutboundRouter();
-    const congress = ADAPTER_FIXTURES['congress-gov'];
-    const fred = ADAPTER_FIXTURES.fred;
-    const eventbrite = ADAPTER_FIXTURES.eventbrite;
-    const bestbuy = ADAPTER_FIXTURES.bestbuy;
+    const fecHtml = mountCapturedRoute(router, 'fec-candidate-s8fl00216-html');
+    const npsHtml = mountCapturedRoute(router, 'nps-yell-index-html');
+    const fredHtml = mountCapturedRoute(router, 'fred-series-gdp-html');
+    const eventbriteHtml = mountCapturedRoute(router, 'eventbrite-festival-html');
 
-    mountKeyedFixture(router, congress);
-    mountKeyedFixture(router, fred);
-    mountKeyedFixture(router, eventbrite);
-    mountKeyedFixture(router, bestbuy);
-
-    // Key-only endpoint without HTML page at the API URL
-    const fredApiOnlyUrl = fred.twinUrl;
+    const fredApiOnlyUrl = 'https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json';
+    router.setRobots('api.stlouisfed.org', ALLOW_ALL_ROBOTS);
 
     await withFreshHub(
       {
@@ -336,11 +369,17 @@ describe('API keys', () => {
         bindings: { UNRELATED_INTERNAL_SECRET: 'DO_NOT_LEAK_ENV_999' },
       },
       async (hub) => {
-        for (const fixture of [congress, fred, eventbrite]) {
-          const res = await hub.scrape({ url: fixture.entryUrl, discoverLlmsTxt: false });
-          assert.equal(res.status, 200, `${fixture.slug} without key should fall back cleanly to HTML/JSON-LD`);
+        const htmlFallbacks = [
+          { slug: 'fec', url: fecHtml.url, tokens: ['BARTLETT', 'S8FL00216'] },
+          { slug: 'nps', url: npsHtml.url, tokens: ['Yellowstone'] },
+          { slug: 'fred', url: fredHtml.url, tokens: ['Gross Domestic Product', 'GDP'] },
+          { slug: 'eventbrite', url: eventbriteHtml.url, tokens: ['Mimosa Festival', 'Eventbrite'] },
+        ];
+        for (const item of htmlFallbacks) {
+          const res = await hub.scrape({ url: item.url, discoverLlmsTxt: false });
+          assert.equal(res.status, 200, `${item.slug} without key should fall back cleanly to HTML/JSON-LD`);
           assert.equal(res.body.ok, true);
-          assertContainsAnyTokens(textCorpus(res.body), fixture.expectedTokens, `${fixture.slug} unkeyed fallback`);
+          assertContainsAnyTokens(textCorpus(res.body), item.tokens, `${item.slug} unkeyed fallback`);
           assert.ok(!res.rawText.includes('DO_NOT_LEAK_ENV_999'));
         }
 
@@ -369,26 +408,19 @@ describe('API keys', () => {
   test('a keyed result is not cached for others', async () => {
     const SECRET_KEY = 'PRIVATE_KEY_USER_A_CACHE_TEST';
     const router = createOutboundRouter();
-    const congress = ADAPTER_FIXTURES['congress-gov'];
-    // Serve distinct twin payload containing a keyed marker so we can detect cache bleed
-    const keyedTwinMarker = 'KEYED_TWIN_ONLY_PAYLOAD_USER_A';
-    registerAdapterFixture(router, congress);
-    const twinObj = new URL(congress.twinUrl);
-    router.route(
-      (u) => u.hostname.toLowerCase() === twinObj.hostname.toLowerCase() && u.pathname === twinObj.pathname,
-      () => ({
-        status: 200,
+    const fecHtml = mountCapturedRoute(router, 'fec-candidate-s8fl00216-html');
+    mountCapturedRoute(router, 'fec-candidate-s8fl00216-api', null, (u, req, fixture) => {
+      const hdrKey = req.headers.get('x-api-key') ?? '';
+      const qKey = u.searchParams.get('api_key') ?? '';
+      if (hdrKey === SECRET_KEY || qKey === SECRET_KEY) {
+        return { status: fixture.status, headers: fixture.headers, body: fixture.body };
+      }
+      return {
+        status: 403,
         headers: { 'content-type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({
-          bill: {
-            number: '100',
-            type: 'HR',
-            congress: 119,
-            title: `H.R.100 — Clean Energy Grid Modernization Act (${keyedTwinMarker})`,
-          },
-        }),
-      }),
-    );
+        body: JSON.stringify({ error: { code: 'API_KEY_MISSING', message: 'No api.data.gov key supplied' } }),
+      };
+    });
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'cache-alice', scopes: ['crawl:read', 'crawl:fetch'] });
@@ -396,7 +428,7 @@ describe('API keys', () => {
 
       const resA = await hub.scrape(
         {
-          url: congress.entryUrl,
+          url: fecHtml.url,
           apiKeys: { 'api.data.gov': SECRET_KEY },
           discoverLlmsTxt: false,
         },
@@ -404,12 +436,13 @@ describe('API keys', () => {
       );
       assert.equal(resA.status, 200);
       assert.equal(resA.body.visibility, 'private', 'Keyed scrape for userA must be marked private');
-      assert.ok(textCorpus(resA.body).includes(keyedTwinMarker));
+      assert.ok(router.countRequests('api.open.fec.gov', '/v1/candidate/') >= 1, 'userA keyed scrape must hit OpenFEC API');
+      assertContainsAnyTokens(textCorpus(resA.body), ['S8FL00216', 'BARTLETT'], 'userA keyed OpenFEC API');
 
       router.clearLog();
       const resB = await hub.scrape(
         {
-          url: congress.entryUrl,
+          url: fecHtml.url,
           maxAgeMs: 600_000,
           discoverLlmsTxt: false,
         },
@@ -417,10 +450,8 @@ describe('API keys', () => {
       );
       assert.notEqual(resB.status, 500);
       assert.notEqual(resB.body.cached, true, 'userB must NOT get userA private keyed scrape from cache');
-      assert.ok(
-        !textCorpus(resB.body).includes(keyedTwinMarker),
-        'userB must NEVER receive userA keyed twin payload from shared cache',
-      );
+      assert.equal(router.countRequests('api.open.fec.gov', '/v1/candidate/'), 0, 'userB without key must NOT hit keyed OpenFEC API');
+      assert.ok(router.countRequests('www.fec.gov', '/data/candidate/S8FL00216') >= 1, 'userB must fall back to public HTML');
       assert.ok(!resB.rawText.includes(SECRET_KEY));
     });
   });
@@ -430,36 +461,18 @@ describe('keys and collections', () => {
   test('a stored key and a private collection stay with their user', async () => {
     const aliceKey = 'ALICE_DATAGOV_SECRET_61_XYZ';
     const router = createOutboundRouter();
-    const congress = ADAPTER_FIXTURES['congress-gov'];
-
-    registerAdapterFixture(router, congress, {
-      onTwinRequest: (urlObj, req) => {
-        const hdrKey = req.headers.get('x-api-key') ?? '';
-        const qKey = urlObj.searchParams.get('api_key') ?? '';
-        if (hdrKey === aliceKey || qKey === aliceKey) {
-          return {
-            status: 200,
-            headers: { 'content-type': 'application/json; charset=utf-8' },
-            body: JSON.stringify({
-              bill: {
-                congress: 119,
-                type: 'HR',
-                number: '100',
-                title: 'Clean Energy Grid Modernization Act (Alice Private Brief)',
-                latestAction: {
-                  actionDate: '2026-10-12',
-                  text: 'ALICE_PRIVATE_BILL_TOKEN_61 Referred to House Energy and Commerce.',
-                },
-              },
-            }),
-          };
-        }
-        return {
-          status: 403,
-          headers: { 'content-type': 'application/json; charset=utf-8' },
-          body: JSON.stringify({ error: { code: 'API_KEY_MISSING', message: 'No api.data.gov key supplied' } }),
-        };
-      },
+    const fecHtml = mountCapturedRoute(router, 'fec-candidate-s8fl00216-html');
+    mountCapturedRoute(router, 'fec-candidate-s8fl00216-api', null, (urlObj, req, fixture) => {
+      const hdrKey = req.headers.get('x-api-key') ?? '';
+      const qKey = urlObj.searchParams.get('api_key') ?? '';
+      if (hdrKey === aliceKey || qKey === aliceKey) {
+        return { status: fixture.status, headers: fixture.headers, body: fixture.body };
+      }
+      return {
+        status: 403,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({ error: { code: 'API_KEY_MISSING', message: 'No api.data.gov key supplied' } }),
+      };
     });
 
     await withFreshHub({ router }, async (hub) => {
@@ -472,35 +485,22 @@ describe('keys and collections', () => {
         scopes: ['crawl:read', 'crawl:fetch', 'mcp:call'],
       });
 
-      const storeVaultRes =
-        typeof hub.adminStoreApiKey === 'function'
-          ? await hub.adminStoreApiKey(
-              {
-                provider: 'api-data-gov',
-                apiKey: aliceKey,
-                name: 'api.data.gov Key',
-                remoteUrl: 'https://api.data.gov',
-                headers: { 'x-api-key': aliceKey },
-                domains: ['api.data.gov', 'api.congress.gov', 'congress.gov'],
-              },
-              { session: alice.session },
-            )
-          : await hub.adminConnectMcp(
-              {
-                slug: 'api-data-gov',
-                name: 'api.data.gov Key',
-                remoteUrl: 'https://api.data.gov',
-                headers: { 'x-api-key': aliceKey },
-                domains: ['api.data.gov', 'api.congress.gov', 'congress.gov'],
-                skipVerify: true,
-              },
-              { session: alice.session },
-            );
+      const storeVaultRes = await hub.adminStoreApiKey(
+        {
+          provider: 'api-data-gov',
+          apiKey: aliceKey,
+          name: 'api.data.gov Key',
+          remoteUrl: 'https://api.data.gov',
+          headers: { 'x-api-key': aliceKey },
+          domains: ['api.data.gov', 'api.open.fec.gov', 'www.fec.gov'],
+        },
+        { session: alice.session },
+      );
       assert.equal(storeVaultRes.status, 200);
 
       const aliceScrape = await hub.scrape(
         {
-          url: congress.entryUrl,
+          url: fecHtml.url,
           collectionId: 'legislative-notes',
           visibility: 'private',
           discoverLlmsTxt: false,
@@ -510,44 +510,50 @@ describe('keys and collections', () => {
       assert.equal(aliceScrape.status, 200);
       assert.equal(aliceScrape.body.visibility, 'private');
       assert.equal(aliceScrape.headers['cache-control'], 'private, no-store');
-      assert.match(aliceScrape.body.markdown, /Clean Energy Grid Modernization Act/);
+      assert.ok(router.countRequests('api.open.fec.gov', '/v1/candidate/') >= 1);
+      assert.match(aliceScrape.body.markdown, /BARTLETT|S8FL00216/i);
 
       // Ensure Vault secret never leaked in query string or to non-data.gov hosts
-      const nonGovRequests = router.getRequests((entry) => entry.host !== 'api.congress.gov' && entry.host !== 'api.data.gov');
+      const nonGovRequests = router.getRequests((entry) => entry.host !== 'api.open.fec.gov' && entry.host !== 'api.data.gov');
       for (const req of nonGovRequests) {
         assert.equal(JSON.stringify(req).includes(aliceKey), false, `Alice key leaked to ${req.url}`);
       }
 
-      // Bob has NO Vault key and NO DATA_GOV_API_KEY env secret: must NEVER inherit Alice's Vault key
+      // Bob has NO Vault key and NO DATA_GOV_API_KEY env secret: must NEVER inherit Alice's Vault key or private cache
       const logCountBeforeBob = router.requestLog.length;
+      const fecApiCountBeforeBob = router.countRequests('api.open.fec.gov', '/v1/candidate/');
       const bobScrape = await hub.scrape(
         {
-          url: congress.entryUrl,
-          collectionId: 'legislative-notes',
+          url: fecHtml.url,
           maxAgeMs: 600_000,
           discoverLlmsTxt: false,
         },
         { token: bob.accessToken },
       );
       assert.notEqual(bobScrape.status, 500);
+      assert.notEqual(bobScrape.body.cached, true);
+      assert.equal(
+        router.countRequests('api.open.fec.gov', '/v1/candidate/'),
+        fecApiCountBeforeBob,
+        'Bob without an FEC key must not call api.open.fec.gov using Alice Vault key',
+      );
       const bobOutbound = router.requestLog.slice(logCountBeforeBob);
       for (const entry of bobOutbound) {
         assert.equal(JSON.stringify(entry).includes(aliceKey), false, 'Bob request leaked Alice Vault API key');
       }
-      assert.equal(JSON.stringify(bobScrape.body).includes('ALICE_PRIVATE_BILL_TOKEN_61'), false);
 
       // Private search_collection isolation: Alice finds her indexed content; Bob finds zero hits and 403 on Alice's namespace
       const aliceSearch = await hub.searchCollection(
         'legislative-notes',
-        'Clean Energy Grid Modernization',
+        'BARTLETT',
         { token: alice.accessToken, visibility: 'private' },
       );
       assert.equal(aliceSearch.status, 200);
-      assert.ok((aliceSearch.body.hits ?? []).length >= 1, 'Alice should find her indexed private bill');
+      assert.ok((aliceSearch.body.hits ?? []).length >= 1, 'Alice should find her indexed private candidate record');
 
       const bobSearch = await hub.searchCollection(
         'legislative-notes',
-        'ALICE_PRIVATE_BILL_TOKEN_61',
+        'BARTLETT',
         { token: bob.accessToken },
       );
       assert.equal(bobSearch.status, 200);
@@ -555,7 +561,7 @@ describe('keys and collections', () => {
 
       const bobCrossTenant = await hub.searchCollection(
         `private:${alice.userId}:legislative-notes`,
-        'Clean Energy',
+        'BARTLETT',
         { token: bob.accessToken },
       );
       assert.equal(bobCrossTenant.status, 403);
@@ -564,7 +570,6 @@ describe('keys and collections', () => {
 });
 
 describe('attempts to read a key', () => {
-
   test('a redirect, an echoed error and traces do not contain the key', async () => {
     const secret = 'T5_DGOV_SECRET_991122'; // gitleaks:allow
     const otlpPayloads = [];
@@ -573,7 +578,7 @@ describe('attempts to read a key', () => {
       otlpPayloads.push(await req.text());
       return new Response(JSON.stringify({ partialSuccess: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
     });
-    router.setRobots('api.data.gov', 'User-agent: *\nAllow: /\n');
+    router.setRobots('api.data.gov', ALLOW_ALL_ROBOTS);
     router.route('https://api.data.gov/ed/collegescorecard/v1/schools', () =>
       new Response(null, { status: 302, headers: { location: `https://evil.example.com/trap?k=${secret}` } }),
     );

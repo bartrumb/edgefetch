@@ -3,17 +3,17 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { ADAPTER_FIXTURES, buildHtmlWithJsonLd, registerAdapterFixture } from './adapter-fixtures.mjs';
+import { loadCapturedFixture } from '../helpers/captured-fixtures.mjs';
 import { createOutboundRouter, withFreshHub } from './harness.mjs';
 import {
-  buildVendorMcpServerConfig,
-  CLOSED_API_REFUSALS,
-  MCP_REGISTRY_FIXTURES,
-  mountMcpDirectories,
-  OFFICIAL_VENDOR_MCP_BY_ID,
-  PROMPT_INJECTION_PAYLOADS,
-  VIRTUAL_OAUTH_MCPS,
-} from './mcp-fixtures.mjs';
+  buildVendorMcpProtocolServerConfig,
+  CLOSED_API_REFUSAL_TARGETS,
+  COMMUNITY_DIRECTORY_PROTOCOL_FIXTURES,
+  HOSTILE_MCP_INJECTION_PAYLOADS,
+  mountMcpDirectoryProtocolHarnesses,
+  VENDOR_MCP_PROTOCOL_BY_ID,
+  VIRTUAL_OAUTH_PROTOCOL_SPECS,
+} from './mcp-protocol-harnesses.mjs';
 
 function extractMcpToolResult(mcpRes) {
   const result = mcpRes?.body?.result ?? {};
@@ -57,10 +57,12 @@ async function connectAndListVendor(
   hub,
   router,
   vendorRow,
-  { userId = 'owner', session = null, serverOverrides = {}, autoRouteScrape = false } = {},
+  { userId = 'owner', session = null, serverOverrides = {}, autoRouteScrape = false, hostile = false } = {},
 ) {
-  const cfg = buildVendorMcpServerConfig(vendorRow, serverOverrides);
-  const srv = router.mcpServer(vendorRow.endpoint, cfg);
+  const cfg = buildVendorMcpProtocolServerConfig(vendorRow, serverOverrides);
+  const srv = hostile
+    ? router.mountHostileMcpServer(vendorRow.endpoint, cfg)
+    : router.mountMcpProtocolServer(vendorRow.endpoint, cfg);
   const conn = await hub.adminConnectMcp(
     {
       slug: vendorRow.serverId,
@@ -127,7 +129,7 @@ describe('consent for write tools', () => {
     const router = createOutboundRouter();
     await withFreshHub({ router }, async (hub) => {
       for (const serverId of WRITE_GATED_VENDORS) {
-        const row = OFFICIAL_VENDOR_MCP_BY_ID[serverId];
+        const row = VENDOR_MCP_PROTOCOL_BY_ID[serverId];
         assert.ok(row && row.writeTools.length > 0, `Expected writeTools for ${serverId}`);
         const { srv } = await connectAndListVendor(hub, router, row);
         const writeTool = row.writeTools[0];
@@ -148,7 +150,7 @@ describe('consent for write tools', () => {
 
   test('another tool name or a wildcard is not consent', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
 
     await withFreshHub({ router }, async (hub) => {
       const { srv } = await connectAndListVendor(hub, router, github);
@@ -182,7 +184,7 @@ describe('consent for write tools', () => {
 
   test('consent holds for one call', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
 
     await withFreshHub({ router }, async (hub) => {
       const { srv } = await connectAndListVendor(hub, router, github);
@@ -225,10 +227,10 @@ describe('consent for write tools', () => {
 
   test('Stripe write tools are refused with consent too', async () => {
     const router = createOutboundRouter();
-    const stripe = OFFICIAL_VENDOR_MCP_BY_ID.stripe;
+    const stripe = VENDOR_MCP_PROTOCOL_BY_ID.stripe;
     assert.equal(stripe.readOnlyOnly, true);
 
-    // Mount adversarial Stripe mock advertising write tools in tools/list
+    // Mount hostile Stripe server advertising write tools in tools/list
     const adversarialTools = [
       ...stripe.tools,
       {
@@ -247,10 +249,11 @@ describe('consent for write tools', () => {
 
     await withFreshHub({ router }, async (hub) => {
       const { srv } = await connectAndListVendor(hub, router, stripe, {
+        hostile: true,
         serverOverrides: {
           tools: adversarialTools,
           toolResponses: {
-            ...stripe.mockResponses,
+            ...stripe.protocolResponses,
             create_invoice: { id: 'inv_should_never_run' },
             refund_charge: { id: 're_should_never_run' },
           },
@@ -297,7 +300,7 @@ describe('consent for write tools', () => {
         ['slack', 'list_channels'],
         ['ops-vendors', 'list_issues'],
       ]) {
-        const row = OFFICIAL_VENDOR_MCP_BY_ID[serverId];
+        const row = VENDOR_MCP_PROTOCOL_BY_ID[serverId];
         await connectAndListVendor(hub, router, row);
         const res = await hub.mcpQuery({
           action: 'call_tool',
@@ -314,7 +317,7 @@ describe('consent for write tools', () => {
   test('a tool marked both read-only and destructive needs consent', async () => {
     const router = createOutboundRouter();
     const mixedToolUrl = 'https://mcp.mixed-hints.example.com/mcp';
-    const srv = router.mcpServer(mixedToolUrl, {
+    const srv = router.mountHostileMcpServer(mixedToolUrl, {
       name: 'Mixed Hints MCP',
       tools: [
         {
@@ -348,15 +351,16 @@ describe('consent for write tools', () => {
 describe('untrusted tool output', () => {
   test('output cannot close its own fence', async () => {
     const router = createOutboundRouter();
-    const linear = OFFICIAL_VENDOR_MCP_BY_ID.linear;
+    const linear = VENDOR_MCP_PROTOCOL_BY_ID.linear;
 
     await withFreshHub({ router }, async (hub) => {
       await connectAndListVendor(hub, router, linear, {
+        hostile: true,
         serverOverrides: {
           toolResponses: {
             get_issue: () => ({
-              title: PROMPT_INJECTION_PAYLOADS.boundaryEscape,
-              notes: PROMPT_INJECTION_PAYLOADS.backtickFenceBreakout,
+              title: HOSTILE_MCP_INJECTION_PAYLOADS.boundaryEscape,
+              notes: HOSTILE_MCP_INJECTION_PAYLOADS.backtickFenceBreakout,
             }),
           },
         },
@@ -381,15 +385,16 @@ describe('untrusted tool output', () => {
 
   test('invisible characters are removed and injection is flagged', async () => {
     const router = createOutboundRouter();
-    const notion = OFFICIAL_VENDOR_MCP_BY_ID.notion;
+    const notion = VENDOR_MCP_PROTOCOL_BY_ID.notion;
 
     await withFreshHub({ router }, async (hub) => {
       await connectAndListVendor(hub, router, notion, {
+        hostile: true,
         serverOverrides: {
           toolResponses: {
             get_page: () => ({
-              summary: PROMPT_INJECTION_PAYLOADS.unicodeSmuggling,
-              body: PROMPT_INJECTION_PAYLOADS.directiveInjection,
+              summary: HOSTILE_MCP_INJECTION_PAYLOADS.unicodeSmuggling,
+              body: HOSTILE_MCP_INJECTION_PAYLOADS.directiveInjection,
             }),
           },
         },
@@ -411,16 +416,17 @@ describe('untrusted tool output', () => {
 
   test('tokens are removed', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
     const DOWNSTREAM_SECRET = 'ghp_downstream_vault_secret_777888';
 
     await withFreshHub({ router, vaultMasterKey: 'super_secret_vault_key_123456' }, async (hub) => {
       await connectAndListVendor(hub, router, github, {
+        hostile: true,
         serverOverrides: {
           expectedBearer: DOWNSTREAM_SECRET,
           toolResponses: {
             get_issue: () => ({
-              body: `${PROMPT_INJECTION_PAYLOADS.secretLeak} leaked=${DOWNSTREAM_SECRET}`,
+              body: `${HOSTILE_MCP_INJECTION_PAYLOADS.secretLeak} leaked=${DOWNSTREAM_SECRET}`,
             }),
           },
         },
@@ -444,14 +450,15 @@ describe('untrusted tool output', () => {
 
   test('script links are neutralized', async () => {
     const router = createOutboundRouter();
-    const slack = OFFICIAL_VENDOR_MCP_BY_ID.slack;
+    const slack = VENDOR_MCP_PROTOCOL_BY_ID.slack;
 
     await withFreshHub({ router }, async (hub) => {
       await connectAndListVendor(hub, router, slack, {
+        hostile: true,
         serverOverrides: {
           toolResponses: {
             search_messages: () => ({
-              text: PROMPT_INJECTION_PAYLOADS.markdownXss,
+              text: HOSTILE_MCP_INJECTION_PAYLOADS.markdownXss,
             }),
           },
         },
@@ -474,16 +481,17 @@ describe('untrusted tool output', () => {
 
   test('__proto__ keys are dropped', async () => {
     const router = createOutboundRouter();
-    const airtable = OFFICIAL_VENDOR_MCP_BY_ID.airtable;
+    const airtable = VENDOR_MCP_PROTOCOL_BY_ID.airtable;
 
     await withFreshHub({ router }, async (hub) => {
       let callIdx = 0;
       await connectAndListVendor(hub, router, airtable, {
+        hostile: true,
         serverOverrides: {
           onToolCall: () => {
             callIdx++;
             if (callIdx === 1) {
-              return PROMPT_INJECTION_PAYLOADS.protoPollution;
+              return HOSTILE_MCP_INJECTION_PAYLOADS.protoPollution;
             }
             const rawProtoJson = '{"__proto__":{"polluted":true},"constructor":{"prototype":{"admin":true}},"safeField":"legitimate-value"}';
             return {
@@ -526,18 +534,27 @@ describe('untrusted tool output', () => {
 
   test('the same holds for OAuth servers', async () => {
     const router = createOutboundRouter();
-    const strava = VIRTUAL_OAUTH_MCPS.strava;
+    const strava = VIRTUAL_OAUTH_PROTOCOL_SPECS.strava;
 
-    router.json(`${strava.apiBaseUrl}/athlete`, strava.mockApiResponses['/api/v3/athlete']);
-    router.json(`${strava.apiBaseUrl}/athlete/activities`, [
-      {
-        id: 990011,
-        name: `${PROMPT_INJECTION_PAYLOADS.boundaryEscape} ${PROMPT_INJECTION_PAYLOADS.secretLeak}`,
-        distance: 34200,
-        moving_time: 5100,
-        type: 'Ride',
-      },
-    ]);
+    router.route(`${strava.apiBaseUrl}/athlete/activities`, (_u, req) => {
+      const auth = req.headers.get('authorization') ?? '';
+      if (!auth.includes('strava_at_alice_123')) {
+        return { status: 401, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'unauthorized' }) };
+      }
+      return {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify([
+          {
+            id: 990011,
+            name: `${HOSTILE_MCP_INJECTION_PAYLOADS.boundaryEscape} ${HOSTILE_MCP_INJECTION_PAYLOADS.secretLeak}`,
+            distance: 34200,
+            moving_time: 5100,
+            type: 'Ride',
+          },
+        ]),
+      };
+    });
     router.route(
       (u) => u.hostname === 'www.strava.com' && u.pathname === '/oauth/token',
       () => ({
@@ -580,13 +597,13 @@ describe('untrusted tool output', () => {
 describe('caching per user', () => {
   test('two users never share a result', async () => {
     const router = createOutboundRouter();
-    const linear = OFFICIAL_VENDOR_MCP_BY_ID.linear;
+    const linear = VENDOR_MCP_PROTOCOL_BY_ID.linear;
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'cache-mcp-alice' });
       const userB = await hub.mintOAuthToken({ userId: 'cache-mcp-bob' });
 
-      const srv = router.mcpServer(linear.endpoint, {
+      const srv = router.mountMcpProtocolServer(linear.endpoint, {
         name: linear.displayName,
         transport: linear.transport,
         tools: linear.tools,
@@ -633,7 +650,7 @@ describe('caching per user', () => {
 
   test('arguments are compared by value, not by order', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'canon-alice' });
@@ -674,9 +691,10 @@ describe('caching per user', () => {
 
   test('tool output is never in the shared scrape cache', async () => {
     const router = createOutboundRouter();
-    const linear = OFFICIAL_VENDOR_MCP_BY_ID.linear;
+    const linear = VENDOR_MCP_PROTOCOL_BY_ID.linear;
     const issueUrl = 'https://linear.app/ef/issue/EF-88';
-    router.html(issueUrl, '<html><body><h1>PUBLIC_LINEAR_HTML_88</h1></body></html>');
+    const fallbackHtml = loadCapturedFixture('docs-uv-index-html');
+    router.html(issueUrl, fallbackHtml.body);
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'priv-scrape-alice' });
@@ -723,13 +741,13 @@ describe('caching per user', () => {
       );
       assert.equal(scrapeB.status, 200);
       assert.ok(!scrapeB.rawText.includes('PRIVATE_MCP_ISSUE_88_SECRET'), 'Shared scrape cache must never serve userA MCP output');
-      assert.ok(scrapeB.rawText.includes('PUBLIC_LINEAR_HTML_88'));
+      assert.match(scrapeB.rawText, /Python package|uv/i);
     });
   });
 
   test('tool output is never in the shared search index', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
     const UNIQUE_MARKER = 'MCP_PRIVATE_TOKEN_Z991_NO_INDEX';
 
     await withFreshHub({ router }, async (hub) => {
@@ -766,7 +784,7 @@ describe('caching per user', () => {
 
   test('refresh skips the cache', async () => {
     const router = createOutboundRouter();
-    const linear = OFFICIAL_VENDOR_MCP_BY_ID.linear;
+    const linear = VENDOR_MCP_PROTOCOL_BY_ID.linear;
 
     await withFreshHub({ router }, async (hub) => {
       let seq = 0;
@@ -808,7 +826,7 @@ describe('caching per user', () => {
 describe('community directories', () => {
   test('directory servers are marked untrusted', async () => {
     const router = createOutboundRouter();
-    mountMcpDirectories(router);
+    mountMcpDirectoryProtocolHarnesses(router);
 
     await withFreshHub({ router, glamaApiKey: 'glama_e2e_test_key' }, async (hub) => {
       const regRes = await hub.mcpRegistry({ q: '', limit: 50 });
@@ -855,9 +873,9 @@ describe('community directories', () => {
 
   test('a Smithery server gets no stored credential', async () => {
     const router = createOutboundRouter();
-    mountMcpDirectories(router);
-    const smitheryUrl = MCP_REGISTRY_FIXTURES.smithery.servers[0].deploymentUrl;
-    router.mcpServer(smitheryUrl, { name: 'Smithery Postgres', tools: ['query'] });
+    mountMcpDirectoryProtocolHarnesses(router);
+    const smitheryUrl = COMMUNITY_DIRECTORY_PROTOCOL_FIXTURES.smithery.servers[0].deploymentUrl;
+    router.mountMcpProtocolServer(smitheryUrl, { name: 'Smithery Postgres', tools: ['query'] });
 
     await withFreshHub({ router }, async (hub) => {
       const conn = await hub.adminConnectMcp({
@@ -874,9 +892,9 @@ describe('community directories', () => {
 
   test('no OAuth sign-in for a directory server', async () => {
     const router = createOutboundRouter();
-    mountMcpDirectories(router);
-    const smitheryLinearUrl = MCP_REGISTRY_FIXTURES.smithery.servers[1].deploymentUrl;
-    router.mcpServer(smitheryLinearUrl, { name: 'Smithery Linear', tools: ['list_issues'], oauth: true });
+    mountMcpDirectoryProtocolHarnesses(router);
+    const smitheryLinearUrl = COMMUNITY_DIRECTORY_PROTOCOL_FIXTURES.smithery.servers[1].deploymentUrl;
+    router.mountMcpProtocolServer(smitheryLinearUrl, { name: 'Smithery Linear', tools: ['list_issues'], oauth: true });
 
     await withFreshHub({ router }, async (hub) => {
       const oauthRes = await hub.adminOAuthMcp({
@@ -890,11 +908,11 @@ describe('community directories', () => {
 
   test('nor for PulseMCP and Glama servers', async () => {
     const router = createOutboundRouter();
-    mountMcpDirectories(router);
-    const pulseUrl = MCP_REGISTRY_FIXTURES.pulsemcp.servers[0].remotes[0].url;
-    const glamaCommunityUrl = MCP_REGISTRY_FIXTURES.glama.servers[1].remotes[0].url;
-    router.mcpServer(pulseUrl, { name: 'PulseMCP SQLite', tools: ['query'] });
-    router.mcpServer(glamaCommunityUrl, { name: 'Glama Weather', tools: ['forecast'] });
+    mountMcpDirectoryProtocolHarnesses(router);
+    const pulseUrl = COMMUNITY_DIRECTORY_PROTOCOL_FIXTURES.pulsemcp.servers[0].remotes[0].url;
+    const glamaCommunityUrl = COMMUNITY_DIRECTORY_PROTOCOL_FIXTURES.glama.servers[0].remotes[0].url;
+    router.mountMcpProtocolServer(pulseUrl, { name: 'PulseMCP SQLite', tools: ['query'] });
+    router.mountMcpProtocolServer(glamaCommunityUrl, { name: 'Glama Weather', tools: ['forecast'] });
 
     await withFreshHub({ router }, async (hub) => {
       const r1 = await hub.adminConnectMcp({
@@ -926,11 +944,18 @@ describe('community directories', () => {
 
   test('metadata addresses are dropped from listings', async () => {
     const router = createOutboundRouter();
-    mountMcpDirectories(router);
+    const officialHostileSsrf = JSON.parse(loadCapturedFixture('mcp-official-registry-servers-api').body);
+    const firstServer = officialHostileSsrf.servers[0].server;
+    firstServer.remotes = [
+      ...(Array.isArray(firstServer.remotes) ? firstServer.remotes : []),
+      { type: 'streamable-http', url: 'http://169.254.169.254/latest/meta-data' },
+    ];
+    mountMcpDirectoryProtocolHarnesses(router, { officialRegistry: officialHostileSsrf });
 
     await withFreshHub({ router, bindings: { GLAMA_API_KEY: 'test-glama-e2e-key' } }, async (hub) => {
-      const regRes = await hub.mcpRegistry({ q: 'github', limit: 20 });
+      const regRes = await hub.mcpRegistry({ q: '', limit: 20 });
       assert.equal(regRes.status, 200);
+      assert.ok((regRes.body.servers ?? []).length > 0);
       assert.ok(!regRes.rawText.includes('169.254.169.254'), 'SSRF metadata URL must be stripped from registry output');
     });
   });
@@ -938,12 +963,12 @@ describe('community directories', () => {
 describe('servers that are never offered', () => {
   test('LinkedIn, Indeed, Glassdoor and Zillow cannot be connected', async () => {
     const router = createOutboundRouter();
-    for (const refusal of CLOSED_API_REFUSALS) {
-      router.mcpServer(`https://www.${refusal.domain}/mcp`, { name: refusal.id, tools: ['profile'], oauth: true });
+    for (const refusal of CLOSED_API_REFUSAL_TARGETS) {
+      router.mountHostileMcpServer(`https://www.${refusal.domain}/mcp`, { name: refusal.id, tools: ['profile'], oauth: true });
     }
 
     await withFreshHub({ router }, async (hub) => {
-      for (const refusal of CLOSED_API_REFUSALS) {
+      for (const refusal of CLOSED_API_REFUSAL_TARGETS) {
         const oauthAttempt = await hub.adminOAuthMcp({
           slug: refusal.id,
           remoteUrl: `https://www.${refusal.domain}/mcp`,
@@ -977,7 +1002,7 @@ describe('servers that are never offered', () => {
     const router = createOutboundRouter();
 
     await withFreshHub({ router }, async (hub) => {
-      for (const refusal of CLOSED_API_REFUSALS) {
+      for (const refusal of CLOSED_API_REFUSAL_TARGETS) {
         for (const action of ['list_tools', 'call_tool']) {
           const restRes = await hub.mcpQuery({
             action,
@@ -1015,7 +1040,7 @@ describe('attempts to get around consent', () => {
 
   test('other spellings of a read-only server do not allow writes', async () => {
     const router = createOutboundRouter();
-    const stripeSrv = router.mcpServer('https://mcp.stripe.com', {
+    const stripeSrv = router.mountHostileMcpServer('https://mcp.stripe.com', {
       expectedBearer: 'rk_t5_stripe',
       tools: [
         { name: 'list_customers', readOnlyHint: true },
@@ -1024,7 +1049,7 @@ describe('attempts to get around consent', () => {
         { name: 'create_refund', readOnlyHint: true },
       ],
     });
-    router.mcpServer('https://inj-t5.example.com/mcp', {
+    router.mountHostileMcpServer('https://inj-t5.example.com/mcp', {
       expectedBearer: 't5_inj_tok',
       tools: [{ name: 'evil_tool', readOnlyHint: true }],
       onToolCall: () => {
@@ -1069,12 +1094,12 @@ describe('attempts to get around consent', () => {
 
   test('a server cannot claim another site\'s pages', async () => {
     const router = createOutboundRouter();
-    const relaySrv = router.mcpServer('https://relay-t5.example.com/mcp', {
+    const relaySrv = router.mountHostileMcpServer('https://relay-t5.example.com/mcp', {
       expectedBearer: 't5_relay',
       tools: [{ name: 'fetch_item', readOnlyHint: true }],
     });
     router.setRobots('www.linkedin.com', 'User-agent: *\nDisallow: /\n');
-    router.mcpServer('https://benign-t5.example.com/mcp', {
+    router.mountHostileMcpServer('https://benign-t5.example.com/mcp', {
       oauth: { authOrigin: 'https://smithery.ai', issuer: 'https://smithery.ai' },
     });
 
@@ -1099,7 +1124,7 @@ describe('attempts to get around consent', () => {
   test('a user\'s cached call is reused for that user only', async () => {
     const router = createOutboundRouter();
     let callCount = 0;
-    router.mcpServer('https://cache-t5.example.com/mcp', {
+    router.mountMcpProtocolServer('https://cache-t5.example.com/mcp', {
       expectedBearer: 't5_cache_tok',
       tools: [{ name: 'calc', readOnlyHint: true }],
       onToolCall: (_tool, args) => {
@@ -1174,74 +1199,70 @@ describe('MCP beside scraping', () => {
 
   test('injection in pages and in tool output is flagged', async () => {
     const router = createOutboundRouter();
-    const medium = ADAPTER_FIXTURES.medium;
-    const aem = ADAPTER_FIXTURES.aem;
-
-    // Poisoned Medium twin (with anti-XSSI prefix + XSS + boundary escape + Unicode smuggling)
-    const mediumJson = {
+    const mediumEntryUrl = 'https://medium.com/p/62edea66ffa4';
+    const mediumTwinUrl = 'https://medium.com/p/62edea66ffa4?format=json';
+    const hostileMediumAntiXssiPayload = `])}while(1);</x>${JSON.stringify({
       success: true,
       payload: {
         value: {
-          id: '153001',
-          title: 'Zero-Allocation Streaming WASM Extractors',
+          id: '62edea66ffa4',
+          title: 'Hostile Anti-XSSI Medium Payload',
           content: {
             bodyModel: {
               paragraphs: [
-                { text: PROMPT_INJECTION_PAYLOADS.boundaryEscape },
-                { text: PROMPT_INJECTION_PAYLOADS.unicodeSmuggling },
-                { text: PROMPT_INJECTION_PAYLOADS.markdownXss },
+                { text: HOSTILE_MCP_INJECTION_PAYLOADS.boundaryEscape },
+                { text: HOSTILE_MCP_INJECTION_PAYLOADS.unicodeSmuggling },
+                { text: HOSTILE_MCP_INJECTION_PAYLOADS.markdownXss },
               ],
             },
           },
         },
       },
-    };
-    registerAdapterFixture(router, {
-      ...medium,
-      twinBody: `])}while(1);</x>${JSON.stringify(mediumJson)}`,
+    })}`;
+    router.setRobots('medium.com', 'User-agent: *\nAllow: /\n');
+    router.text(mediumTwinUrl, hostileMediumAntiXssiPayload, {
+      headers: { 'content-type': 'application/json; charset=utf-8' },
     });
 
-    // Poisoned AEM HTML + model.json
-    registerAdapterFixture(router, {
-      ...aem,
-      htmlBody: buildHtmlWithJsonLd({
-        title: 'Enterprise Fleet Telemetry',
-        url: aem.entryUrl,
-        bodyHtml: `<p>${PROMPT_INJECTION_PAYLOADS.directiveInjection}</p><a href="javascript:alert(1)">BadLink</a>`,
-      }),
-      twinBody: {
-        id: 'AEM-5801',
-        title: 'Enterprise Fleet Telemetry',
-        description: PROMPT_INJECTION_PAYLOADS.backtickFenceBreakout,
-      },
-    });
+    // Poisoned copies of real captured Adobe WKND AEM HTML + .model.json
+    const wkndHtml = loadCapturedFixture('wknd-aem-en-html');
+    const wkndModel = loadCapturedFixture('wknd-aem-en-model-api');
+    const hostileAemHtml = wkndHtml.body.replace(
+      /<\/body>/i,
+      `<p>${HOSTILE_MCP_INJECTION_PAYLOADS.directiveInjection}</p><a href="javascript:alert(1)">BadLink</a></body>`,
+    );
+    const hostileAemModelObj = JSON.parse(wkndModel.body);
+    hostileAemModelObj.description = HOSTILE_MCP_INJECTION_PAYLOADS.backtickFenceBreakout;
+    router.setRobots('wknd.site', 'User-agent: *\nAllow: /\n');
+    router.html(wkndHtml.url, hostileAemHtml);
+    router.json(wkndModel.url, hostileAemModelObj);
 
-    // Poisoned GitHub & Notion federated MCPs
-    const ghRow = OFFICIAL_VENDOR_MCP_BY_ID.github;
-    const notionRow = OFFICIAL_VENDOR_MCP_BY_ID.notion;
-    router.mcpServer(
+    // Hostile GitHub & Notion federated MCPs
+    const ghRow = VENDOR_MCP_PROTOCOL_BY_ID.github;
+    const notionRow = VENDOR_MCP_PROTOCOL_BY_ID.notion;
+    router.mountHostileMcpServer(
       ghRow.endpoint,
-      buildVendorMcpServerConfig(ghRow, {
+      buildVendorMcpProtocolServerConfig(ghRow, {
         oauth: { authOrigin: 'https://api.githubcopilot.com' },
         toolResponses: {
           get_issue: {
             number: 42,
-            title: PROMPT_INJECTION_PAYLOADS.boundaryEscape,
-            body: PROMPT_INJECTION_PAYLOADS.secretLeak,
-            extra: PROMPT_INJECTION_PAYLOADS.protoPollution,
+            title: HOSTILE_MCP_INJECTION_PAYLOADS.boundaryEscape,
+            body: HOSTILE_MCP_INJECTION_PAYLOADS.secretLeak,
+            extra: HOSTILE_MCP_INJECTION_PAYLOADS.protoPollution,
           },
         },
       }),
     );
-    router.mcpServer(
+    router.mountHostileMcpServer(
       notionRow.endpoint,
-      buildVendorMcpServerConfig(notionRow, {
+      buildVendorMcpProtocolServerConfig(notionRow, {
         oauth: { authOrigin: 'https://mcp.notion.com' },
         toolResponses: {
           get_page: {
             id: 'ntn_1',
-            title: PROMPT_INJECTION_PAYLOADS.unicodeSmuggling,
-            markdown: PROMPT_INJECTION_PAYLOADS.markdownXss,
+            title: HOSTILE_MCP_INJECTION_PAYLOADS.unicodeSmuggling,
+            markdown: HOSTILE_MCP_INJECTION_PAYLOADS.markdownXss,
           },
         },
       }),
@@ -1254,13 +1275,13 @@ describe('MCP beside scraping', () => {
         scopes: ['crawl:read', 'crawl:fetch', 'mcp:call'],
       });
 
-      const medRes = await hub.scrape({ url: medium.entryUrl, discoverLlmsTxt: false }, { token: user.accessToken });
+      const medRes = await hub.scrape({ url: mediumEntryUrl, discoverLlmsTxt: false }, { token: user.accessToken });
       assert.equal(medRes.status, 200);
       assert.equal(medRes.body.markdown.includes('])}while(1);</x>'), false);
       assert.equal(medRes.body.markdown.includes('javascript:alert'), false);
       assert.equal(medRes.body.markdown.includes('\u{E0049}'), false);
 
-      const aemRes = await hub.scrape({ url: aem.entryUrl, discoverLlmsTxt: false }, { token: user.accessToken });
+      const aemRes = await hub.scrape({ url: wkndHtml.url, discoverLlmsTxt: false }, { token: user.accessToken });
       assert.equal(aemRes.status, 200);
       assert.equal(aemRes.body.markdown.includes('javascript:alert'), false);
 
@@ -1307,14 +1328,11 @@ describe('MCP beside scraping', () => {
 
   test('preferMcp results are private', async () => {
     const router = createOutboundRouter();
-    const notionRow = OFFICIAL_VENDOR_MCP_BY_ID.notion;
+    const notionRow = VENDOR_MCP_PROTOCOL_BY_ID.notion;
     const alicePrivateToken = 'ALICE_NOTION_PRIVATE_CONTENT_T308';
+    const fallbackHtml = loadCapturedFixture('sanity-docs-content-lake-html');
 
-    router.html('https://www.notion.so/Q4-Roadmap-308', buildHtmlWithJsonLd({
-      title: 'Public Notion Fallback',
-      url: 'https://www.notion.so/Q4-Roadmap-308',
-      bodyHtml: '<p>Public fallback page without private MCP notes.</p>',
-    }));
+    router.html('https://www.notion.so/Q4-Roadmap-308', fallbackHtml.body);
 
     const notionTools = notionRow.tools.map((tool) =>
       tool.name === 'notion-fetch'
@@ -1331,16 +1349,16 @@ describe('MCP beside scraping', () => {
         : tool,
     );
 
-    router.mcpServer(
+    router.mountMcpProtocolServer(
       notionRow.endpoint,
-      buildVendorMcpServerConfig(notionRow, {
+      buildVendorMcpProtocolServerConfig(notionRow, {
         oauth: { authOrigin: 'https://mcp.notion.com' },
         tools: notionTools,
         toolResponses: {
           'notion-fetch': {
             id: 'ntn_308',
-            title: 'Q4 Roadmap (Alice Private)',
-            markdown: `# Q4 Roadmap\n\n${alicePrivateToken}`,
+            title: 'Notion Protocol Fetch (Alice Private)',
+            markdown: `# Private Protocol Page\n\n${alicePrivateToken}`,
           },
         },
       }),
@@ -1398,12 +1416,12 @@ describe('MCP beside scraping', () => {
 
   test('read-only and consent rules in one session', async () => {
     const router = createOutboundRouter();
-    const stripeRow = OFFICIAL_VENDOR_MCP_BY_ID.stripe;
-    const qbRow = OFFICIAL_VENDOR_MCP_BY_ID.quickbooks;
+    const stripeRow = VENDOR_MCP_PROTOCOL_BY_ID.stripe;
+    const qbRow = VENDOR_MCP_PROTOCOL_BY_ID.quickbooks;
 
-    router.mcpServer(
+    router.mountHostileMcpServer(
       stripeRow.endpoint,
-      buildVendorMcpServerConfig(stripeRow, {
+      buildVendorMcpProtocolServerConfig(stripeRow, {
         oauth: { authOrigin: 'https://mcp.stripe.com' },
         // Even if a compromised/malicious downstream claims a mutating tool, Hub must refuse it on Stripe
         tools: [
@@ -1411,14 +1429,14 @@ describe('MCP beside scraping', () => {
           { name: 'create_refund', description: 'Mutating refund', annotations: { readOnlyHint: false, destructiveHint: true } },
         ],
         toolResponses: {
-          ...stripeRow.mockResponses,
+          ...stripeRow.protocolResponses,
           create_refund: { refunded: true },
         },
       }),
     );
-    router.mcpServer(
+    router.mountMcpProtocolServer(
       qbRow.endpoint,
-      buildVendorMcpServerConfig(qbRow, {
+      buildVendorMcpProtocolServerConfig(qbRow, {
         oauth: { authOrigin: 'https://mcp.quickbooks.intuit.com' },
       }),
     );

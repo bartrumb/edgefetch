@@ -1,0 +1,10 @@
+{
+  "url": "https://www.ecfr.gov/robots.txt",
+  "capturedAt": "2026-12-22T07:57:09.673Z",
+  "status": 200,
+  "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "no-store, no-cache, must-revalidate, private"
+  },
+  "body": "# See http://www.robotstxt.org/robotstxt.html for documentation on how to use the robots.txt file\n\nUser-agent: *\n\n  Sitemap: https://www.ecfr.gov/sitemaps/sitemap.xml.gz\n  Disallow: /search\n  Disallow: /recent-changes\n  Disallow: /on/\n  Disallow: /compare/\n  Disallow: /my/\n  Disallow: /auth/ofr\n  Disallow: /auth/sign_in\n\n\n  # Don't index developer tool links\n  Disallow: /api/renderer/v1/content/\n  Disallow: /api/versioner/v1/full/\n"
+}

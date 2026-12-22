@@ -109,38 +109,6 @@ export function isSafePublicHttpsUrl(
   return { ok: true, url: new URL(check.normalized), normalized: check.normalized, origin: check.origin };
 }
 
-/** What is known about a server. The last three come from the directory that listed it. */
-interface ServerIdentity {
-  slug?: unknown;
-  name?: unknown;
-  remoteUrl?: unknown;
-  remoteOrigin?: unknown;
-  trustTier?: unknown;
-  untrusted?: unknown;
-  source?: unknown;
-}
-
-interface ServerRefusal {
-  error: string;
-  message: string;
-  /** The site whose API is closed. */
-  target?: string;
-}
-
-/** Why a server may not be used at all, or null when it may: a closed API, or a community directory entry. */
-export function serverRefusal(server: ServerIdentity): ServerRefusal | null {
-  const { slug, name, remoteUrl, remoteOrigin, trustTier, untrusted, source } = server;
-  return callCoreWasm<{ refusal: ServerRefusal | null }>('mcp_server_refusal', {
-    slug,
-    name,
-    remoteUrl,
-    remoteOrigin,
-    trustTier,
-    untrusted,
-    source,
-  }).refusal;
-}
-
 const registryCache = new SizeCappedCache<{ expiresAt: number; result: DiscoverMcpsResult }>(MAX_REGISTRY_CACHE_ENTRIES);
 
 export function resetMcpRegistryCacheForTests(): void {

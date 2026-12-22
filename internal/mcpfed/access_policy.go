@@ -1,6 +1,7 @@
 package mcpfed
 
 import (
+	"encoding/json"
 	"slices"
 	"sort"
 	"strings"
@@ -521,4 +522,245 @@ func PolicyChoices(toolNames []string) map[string]any {
 		"defaults":    map[string]string{"tool": "allow", "route": "allow", "mcp_server": "deny"},
 		"ownerBypass": true,
 	}
+}
+
+// NormalizeActorUserID bounds an audit actor identifier to 128 UTF-16 code units with default "owner".
+func NormalizeActorUserID(raw string) string {
+	s, _ := sliceUTF16(strings.TrimSpace(raw), maxAccessUserIDLen)
+	if s == "" {
+		return "owner"
+	}
+	return s
+}
+
+// AccessRuleRow is a persisted access policy rule with audit metadata.
+type AccessRuleRow struct {
+	Subject   string `json:"subject"`
+	Resource  string `json:"resource"`
+	Effect    string `json:"effect"`
+	UpdatedAt int64  `json:"updatedAt"`
+	UpdatedBy string `json:"updatedBy"`
+}
+
+// NormalizeAccessRuleRow validates an access policy rule and stamps its updatedAt/updatedBy metadata.
+func NormalizeAccessRuleRow(r AccessRule, actorUserID string, nowMs int64) (AccessRuleRow, *AccessPolicyError) {
+	norm, err := NormalizeAccessRule(r)
+	if err != nil {
+		return AccessRuleRow{}, err
+	}
+	return AccessRuleRow{
+		Subject:   norm.Subject,
+		Resource:  norm.Resource,
+		Effect:    norm.Effect,
+		UpdatedAt: nowMs,
+		UpdatedBy: NormalizeActorUserID(actorUserID),
+	}, nil
+}
+
+// CheckMCPServerShareServer verifies that the owner actually has a connected server matching the share target.
+func CheckMCPServerShareServer(share MCPServerShare, rowOwnerUserID, rowSlug string, hasRow bool) *AccessPolicyError {
+	if !hasRow || rowOwnerUserID != share.OwnerUserID || !strings.EqualFold(rowSlug, share.Slug) {
+		return &AccessPolicyError{
+			Status:  404,
+			Error:   "mcp_server_not_connected",
+			Message: "The owner has no connected MCP server with that slug.",
+		}
+	}
+	return nil
+}
+
+// OwnServerMeta is the secret-free identity of one of the caller's own servers.
+type OwnServerMeta struct {
+	Index  int    `json:"index"`
+	ID     string `json:"id"`
+	UserID string `json:"userId"`
+	Slug   string `json:"slug"`
+}
+
+// SharedServerCandidateMeta carries one shared server candidate and its resolved row identity without credentials.
+type SharedServerCandidateMeta struct {
+	Index  int             `json:"index"`
+	Ref    SharedServerRef `json:"ref"`
+	HasRow bool            `json:"hasRow"`
+	UserID string          `json:"userId"`
+	Slug   string          `json:"slug"`
+}
+
+// CallableServersSelection chooses own-first server indices and ordered [lowerSlug, ref] entries.
+type CallableServersSelection struct {
+	OwnIndices    []int       `json:"ownIndices"`
+	SharedIndices []int       `json:"sharedIndices"`
+	RefEntries    [][2]string `json:"refEntries"`
+}
+
+// SelectCallableServers merges a caller's own servers ahead of shared servers, dropping shared slug collisions while
+// keeping credentials out of WASM memory.
+func SelectCallableServers(own []OwnServerMeta, shared []SharedServerCandidateMeta) CallableServersSelection {
+	out := CallableServersSelection{
+		OwnIndices:    make([]int, 0, len(own)),
+		SharedIndices: make([]int, 0, len(shared)),
+		RefEntries:    make([][2]string, 0, len(own)+len(shared)),
+	}
+	seenSlugs := make(map[string]bool, len(own)+len(shared))
+	for _, o := range own {
+		slug := strings.ToLower(o.Slug)
+		out.OwnIndices = append(out.OwnIndices, o.Index)
+		if !seenSlugs[slug] {
+			seenSlugs[slug] = true
+			out.RefEntries = append(out.RefEntries, [2]string{slug, o.Slug})
+		}
+	}
+	for _, s := range shared {
+		if !s.HasRow || s.UserID != s.Ref.OwnerUserID || !strings.EqualFold(s.Slug, s.Ref.Slug) {
+			continue
+		}
+		slug := strings.ToLower(s.Slug)
+		if seenSlugs[slug] {
+			continue
+		}
+		seenSlugs[slug] = true
+		out.SharedIndices = append(out.SharedIndices, s.Index)
+		out.RefEntries = append(out.RefEntries, [2]string{slug, s.Ref.Ref})
+	}
+	return out
+}
+
+// SharedServerSummaryRow is the safe public view of a server shared with a caller.
+type SharedServerSummaryRow struct {
+	Ref         string                `json:"ref"`
+	OwnerUserID string                `json:"ownerUserId"`
+	Slug        string                `json:"slug"`
+	Name        string                `json:"name"`
+	Enabled     bool                  `json:"enabled"`
+	ToolCount   int                   `json:"toolCount"`
+	Tools       []CachedMCPToolSchema `json:"tools"`
+}
+
+// SharedServerSummaryInput carries the non-secret row fields for one shared server candidate.
+type SharedServerSummaryInput struct {
+	Ref         SharedServerRef `json:"ref"`
+	HasRow      bool            `json:"hasRow"`
+	UserID      string          `json:"userId"`
+	Slug        string          `json:"slug"`
+	Name        string          `json:"name"`
+	Enabled     bool            `json:"enabled"`
+	CachedTools json.RawMessage `json:"cachedTools"`
+}
+
+// BuildSharedServerSummaries verifies owner/slug match and filters cached tools for each shared server candidate.
+func BuildSharedServerSummaries(candidates []SharedServerSummaryInput) []SharedServerSummaryRow {
+	out := make([]SharedServerSummaryRow, 0, len(candidates))
+	for _, c := range candidates {
+		if !c.HasRow || c.UserID != c.Ref.OwnerUserID || !strings.EqualFold(c.Slug, c.Ref.Slug) {
+			continue
+		}
+		tools := FilterSafeCachedMCPTools(c.CachedTools)
+		if tools == nil {
+			tools = []CachedMCPToolSchema{}
+		}
+		out = append(out, SharedServerSummaryRow{
+			Ref:         c.Ref.Ref,
+			OwnerUserID: c.Ref.OwnerUserID,
+			Slug:        c.Slug,
+			Name:        c.Name,
+			Enabled:     c.Enabled,
+			ToolCount:   len(tools),
+			Tools:       tools,
+		})
+	}
+	return out
+}
+
+// CallerServerResolution describes whether a server ref resolved to the caller's own server or a shared server.
+type CallerServerResolution struct {
+	Shared      bool   `json:"shared"`
+	OwnerUserID string `json:"ownerUserId,omitempty"`
+	Slug        string `json:"slug,omitempty"`
+	Ref         string `json:"ref,omitempty"`
+}
+
+func callerServerNotFound() *AccessPolicyError {
+	return &AccessPolicyError{
+		Status:  404,
+		Error:   "mcp_server_not_connected",
+		Message: "No connected or shared MCP server matches that reference for the current user.",
+	}
+}
+
+// ResolveCallerServerRef resolves ref against the caller's own server (if any) first, then against shared servers.
+func ResolveCallerServerRef(rules []AccessRule, shares []MCPServerShare, callerUserID, rawRef string, own *OwnServerMeta) (CallerServerResolution, *AccessPolicyError) {
+	clean := strings.TrimSpace(rawRef)
+	if clean == "" {
+		return CallerServerResolution{}, callerServerNotFound()
+	}
+	if own != nil && (strings.EqualFold(own.ID, clean) || strings.EqualFold(own.Slug, clean)) {
+		return CallerServerResolution{
+			Shared:      false,
+			OwnerUserID: own.UserID,
+			Slug:        own.Slug,
+			Ref:         own.Slug,
+		}, nil
+	}
+	if len(shares) == 0 {
+		return CallerServerResolution{}, callerServerNotFound()
+	}
+	sharedRef, err := ResolveSharedServerRef(rules, shares, callerUserID, clean)
+	if err != nil {
+		return CallerServerResolution{}, err
+	}
+	return CallerServerResolution{
+		Shared:      true,
+		OwnerUserID: sharedRef.OwnerUserID,
+		Slug:        sharedRef.Slug,
+		Ref:         sharedRef.Ref,
+	}, nil
+}
+
+// VerifyResolvedSharedRow confirms that the fetched vault row still matches the resolved shared owner and slug.
+func VerifyResolvedSharedRow(ownerUserID, slug string, hasRow bool, rowUserID, rowSlug string) *AccessPolicyError {
+	if !hasRow || rowUserID != ownerUserID || !strings.EqualFold(rowSlug, slug) {
+		return callerServerNotFound()
+	}
+	return nil
+}
+
+// ShareableServerSummary is the compact server listing shown in the admin shares view.
+type ShareableServerSummary struct {
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
+}
+
+// AdminSharesView is the JSON payload for GET /admin/api/mcp/shares.
+type AdminSharesView struct {
+	OK        bool                     `json:"ok"`
+	UserID    string                   `json:"userId"`
+	Servers   []ShareableServerSummary `json:"servers"`
+	Shares    []MCPServerShare         `json:"shares"`
+	AllShares *[]MCPServerShare        `json:"allShares,omitempty"`
+}
+
+// SharesAdminView projects the admin shares response, including allShares (non-nil slice even when empty) only for owners.
+func SharesAdminView(userID, role string, servers []ShareableServerSummary, allShares []MCPServerShare) AdminSharesView {
+	if servers == nil {
+		servers = []ShareableServerSummary{}
+	}
+	ownShares := make([]MCPServerShare, 0)
+	for _, s := range allShares {
+		if s.OwnerUserID == userID {
+			ownShares = append(ownShares, s)
+		}
+	}
+	out := AdminSharesView{
+		OK:      true,
+		UserID:  userID,
+		Servers: servers,
+		Shares:  ownShares,
+	}
+	if role == "owner" {
+		allCopy := make([]MCPServerShare, len(allShares))
+		copy(allCopy, allShares)
+		out.AllShares = &allCopy
+	}
+	return out
 }

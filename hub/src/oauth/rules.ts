@@ -30,6 +30,26 @@ export interface CallerLimitsConfig {
   malformedPathMessage: string;
 }
 
+interface McpMethodPolicy {
+  post?: boolean;
+  status?: number;
+  allow?: string;
+  error?: string;
+}
+
+export interface McpHttpPolicy {
+  maxBodyBytes: number;
+  corsAllowMethods: string;
+  corsAllowHeaders: string;
+  corsExposeHeaders: string;
+  corsVary: string;
+  forbiddenOriginError: string;
+  defaultUserAgent: string;
+  authRefusals: Record<'insufficient_scope' | 'unauthorized', { error: string; message: string }>;
+  methods: Record<string, McpMethodPolicy>;
+  defaultMethod: McpMethodPolicy;
+}
+
 interface OAuthLimits {
   supportedScopes: string[];
   defaultScopes: string[];
@@ -51,6 +71,7 @@ interface OAuthLimits {
     doNotTrack: boolean;
     endpoint: string;
   };
+  mcpHttp: McpHttpPolicy;
 }
 
 /** A registered client, or what a client says about itself. */
@@ -109,6 +130,14 @@ export function askOnce<T>(op: string, question: unknown): T {
   return answers.get(key) as T;
 }
 
+/** Test hook: forgets memoized answers for one engine op without disturbing unrelated memos. */
+export function forgetAskOnceOpForTests(op: string): void {
+  const prefix = `${op} `;
+  for (const key of answers.keys()) {
+    if (key.startsWith(prefix)) answers.delete(key);
+  }
+}
+
 /** Where events go: the activity log of the hub. */
 export type EventSink = (ev: HubEventInput) => Promise<void> | void;
 
@@ -136,7 +165,7 @@ export function oauthLimits(): OAuthLimits {
 }
 
 /** The name of a cookie of the hub: with the `__Host-` prefix if browsers reach it over HTTPS. */
-export function cookieName(name: string, url: URL, publicOrigin?: string): { name: string; secure: boolean } {
+export function cookieName(name: string, url: URL, publicOrigin?: string): { name: string; secure: boolean; mcpBindName: string } {
   return askOnce('cookie_name', { name, self: url.origin, public: publicOrigin });
 }
 

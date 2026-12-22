@@ -18,6 +18,7 @@ import prodWorker from '../src/index.ts';
 
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { resetPagesCacheForTests } from '../src/pages.ts';
+import { resetCapabilitiesCacheForTests } from '../src/routes/reads.ts';
 import { resetUpdateCheckCacheForTests } from '../src/update-check.ts';
 import { resetSearchProviderPacingForTests } from '../src/web-search';
 
@@ -1225,7 +1226,7 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
 const EXPECTED_ENGINE_CALLS: Record<string, Record<string, number>> = {
   'cold GET /.well-known/oauth-protected-resource': { oauth_metadata: 1 },
   'cold OPTIONS /oauth/token (preflight)': { trusted_browser_origin: 1 },
-  'cold GET /v1/capabilities (CALLER_TOKEN)': { caller_token: 1 },
+  'cold GET /v1/capabilities (CALLER_TOKEN)': { caller_token: 1, hub_capabilities: 1 },
   'cold GET /agents (CALLER_TOKEN)': { caller_token: 1 },
   'cold POST /mcp tools/list (CALLER_TOKEN)': { caller_token: 1, mcp_vault_resolve_user_id: 1, mcp_open: 1 },
   'cold POST /mcp tools/list (OAuth member)': { caller_token: 1, check_user: 1, mcp_vault_resolve_user_id: 1, mcp_open: 1 },
@@ -1301,6 +1302,7 @@ test('engine calls: on a warm isolate, public routes never call the Go engine, a
     invalidateAccessPolicyCache();
     resetValidatedKeyMemoForTests();
     resetPagesCacheForTests();
+    resetCapabilitiesCacheForTests();
     resetUpdateCheckCacheForTests();
     const engineCalls: Record<string, Record<string, number>> = {};
     for (const pass of ['cold', 'warm']) {

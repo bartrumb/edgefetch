@@ -194,10 +194,16 @@ func (q Query) NotConnected() *QueryReply {
 	return refuseQuery(404, "mcp_server_not_connected", fmt.Sprintf(`No connected MCP server matching "%s" found for current user`, name))
 }
 
+// MaxConcurrentCallsPerUser caps simultaneous outbound federated MCP exchanges per user.
+const MaxConcurrentCallsPerUser = 8
+
 // ServerAccess says who asks a server, and through which hub.
 type ServerAccess struct {
-	CallerID string `json:"callerId"`
-	SelfHost string `json:"selfHost"`
+	CallerID    string `json:"callerId"`
+	SelfHost    string `json:"selfHost"`
+	ActiveCalls int    `json:"activeCalls,omitempty"`
+	// VerifyRef asks Plan to confirm that q.Server matches row.ID or row.Slug case-insensitively (false when access policy resolved a shared ref).
+	VerifyRef bool `json:"verifyRef,omitempty"`
 	// MayUseLoopback is set by a hub whose operator runs servers on the same machine.
 	MayUseLoopback bool `json:"-"`
 }
@@ -225,6 +231,9 @@ type QueryPlan struct {
 func (q Query) Plan(row StoredMCPServerRow, access ServerAccess) QueryPlan {
 	refuse := func(status int, code, message string) QueryPlan {
 		return QueryPlan{Reply: refuseQuery(status, code, message)}
+	}
+	if access.VerifyRef && !strings.EqualFold(row.ID, q.Server) && !strings.EqualFold(row.Slug, q.Server) {
+		return QueryPlan{Reply: q.NotConnected()}
 	}
 	if !IsValidMCPConnectorSlug(row.Slug) {
 		return refuse(400, "invalid_server_slug", `Connected MCP server has an invalid slug ("__" and unsafe characters are forbidden)`)
@@ -256,6 +265,13 @@ func (q Query) Plan(row StoredMCPServerRow, access ServerAccess) QueryPlan {
 			tools := ListedVendorTools(row.Slug, row.RemoteOrigin, FilterSafeCachedMCPTools(cached))
 			return QueryPlan{Reply: shared(toolListing(row.Slug, row.Domains, true, tools, cleanTools(tools, row, StructuredSanitizeOptions{})), row, access)}
 		}
+		if access.ActiveCalls >= MaxConcurrentCallsPerUser {
+			return QueryPlan{Reply: q.ExchangeFailed(row, ExchangeFailure{
+				Status:  429,
+				Error:   "too_many_concurrent_mcp_queries",
+				Message: fmt.Sprintf("Too many concurrent federated MCP requests (%d max per user).", MaxConcurrentCallsPerUser),
+			}, nil, nil, access)}
+		}
 		return plan
 	}
 	if !IsSafeMCPIdentifier(q.Tool) {
@@ -272,6 +288,13 @@ func (q Query) Plan(row StoredMCPServerRow, access ServerAccess) QueryPlan {
 			about = append(about, OrderedEntry{Key: "readOnlyOnly", Value: true})
 		}
 		return QueryPlan{Reply: refuseQuery(403, decision.ErrorCode, decision.Reason, about...)}
+	}
+	if access.ActiveCalls >= MaxConcurrentCallsPerUser {
+		return QueryPlan{Reply: q.ExchangeFailed(row, ExchangeFailure{
+			Status:  429,
+			Error:   "too_many_concurrent_mcp_queries",
+			Message: fmt.Sprintf("Too many concurrent federated MCP requests (%d max per user).", MaxConcurrentCallsPerUser),
+		}, nil, nil, access)}
 	}
 	if decision.ReadOnly {
 		plan.CacheKey = q.cacheKey(row, access)

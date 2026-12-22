@@ -16,17 +16,18 @@ import (
 // admitMCPOrigin sets the CORS headers for a browser and answers its preflight. It returns false if the request is
 // answered, by that or because the page is not a trusted one.
 func (h *RouteHandler) admitMCPOrigin(w http.ResponseWriter, r *http.Request) bool {
+	policy := mcpserver.HTTPPolicy()
 	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	if !hubrules.TrustedBrowserOrigin(origin, h.publicOriginOf(r), h.deps.RedirectAllowlist) {
-		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "forbidden_origin"})
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": policy.ForbiddenOriginError})
 		return false
 	}
 	if origin != "" {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
-		w.Header().Set("Vary", "Origin")
-		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Traceparent")
-		w.Header().Set("Access-Control-Expose-Headers", "Mcp-Protocol-Version, X-Trace-Id, Traceparent")
+		w.Header().Set("Vary", policy.CORSVary)
+		w.Header().Set("Access-Control-Allow-Methods", policy.CORSAllowMethods)
+		w.Header().Set("Access-Control-Allow-Headers", policy.CORSAllowHeaders)
+		w.Header().Set("Access-Control-Expose-Headers", policy.CORSExposeHeaders)
 	}
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
@@ -53,7 +54,7 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	default:
-		w.Header().Set("Allow", "POST, DELETE, OPTIONS")
+		w.Header().Set("Allow", mcpserver.HTTPPolicy().Methods["GET"].Allow)
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}

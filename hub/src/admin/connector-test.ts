@@ -1,10 +1,12 @@
 /** `POST /admin/api/mcp/test`: `initialize` + `tools/list` against a stored or an unsaved connector. */
 import { unsealServerSecret } from '../mcp-credentials';
+import { asciiUrl } from '../mcp-registry';
 import { testAndListRemoteMcpTools } from '../mcp-remote';
 import { type StoredMcpServerRow, storeConnectorTest } from '../mcp-vault';
-import { readConnectorForm } from './connector-connect';
+import { callCoreWasm } from '../wasm-bridge';
+import type { ConnectorServer } from './connector-connect';
 import type { AdminSessionContext } from './context';
-import { adminJson, readAdminJsonObject, refuseConnector, withAdminAuditSpan } from './http';
+import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
 
 type ToolTest = Awaited<ReturnType<typeof testAndListRemoteMcpTools>>;
 
@@ -16,24 +18,32 @@ export async function handleConnectorTest(c: AdminSessionContext): Promise<Respo
     const read = await readAdminJsonObject(request, 65_536);
     if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
     const body = read.value;
-    const stored = [body.slug, body.id].find((ref): ref is string => typeof ref === 'string' && ref.trim() !== '');
-    if (stored && !body.remoteUrl) return retest(c, body, stored.trim());
+    const form = typeof body.remoteUrl === 'string' ? { ...body, remoteUrl: asciiUrl(body.remoteUrl.trim()) } : body;
+    const opened = callCoreWasm<{
+      savedRef: string;
+      sent: Record<string, unknown>;
+      server: ConnectorServer;
+      refusal: { status: number; body: object } | null;
+    }>('mcp_connector_test', { mode: 'open', form, selfHost });
+    if (opened.refusal) return adminJson(opened.refusal.body, opened.refusal.status);
+    if (opened.savedRef) return retest(c, opened.sent, opened.savedRef);
 
-    const { connector, refused } = readConnectorForm(body, selfHost, true);
-    if (refused) return refused;
-    const { remoteUrl, remoteOrigin, transport, secret } = connector;
+    const { remoteUrl, remoteOrigin, transport, secret } = opened.server;
     return testReply({ remoteOrigin }, await testAndListRemoteMcpTools({ remoteUrl, transport, secret, fetchFn: safeFetch, selfHost }));
   });
 }
 
-async function retest(c: AdminSessionContext, body: Record<string, unknown>, ref: string): Promise<Response> {
+async function retest(c: AdminSessionContext, sent: Record<string, unknown>, ref: string): Promise<Response> {
   const { vaultStore } = c.deps;
   if (!vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
   const server = await vaultStore.getServer(c.userId, ref);
-  if (!server) return adminJson({ ok: false, error: 'mcp_server_not_found' }, 404);
-  const { trustTier, untrusted, source } = body;
-  const refused = refuseConnector(server) ?? refuseConnector({ ...server, trustTier, untrusted, source });
-  return refused ?? testReply({ slug: server.slug }, (await testStoredConnector(c, server)).test);
+  const checked = callCoreWasm<{ refusal: { status: number; body: object } | null }>('mcp_connector_test', {
+    mode: 'retest',
+    server: server ? { ...server, encryptedCredentials: null } : null,
+    sent,
+  });
+  if (checked.refusal) return adminJson(checked.refusal.body, checked.refusal.status);
+  return testReply({ slug: server!.slug }, (await testStoredConnector(c, server!)).test);
 }
 
 /** Lists the tools of a stored connector with its own credentials, and notes how that went. */
@@ -46,8 +56,12 @@ export async function testStoredConnector({ deps, safeFetch, selfHost }: AdminSe
   return { test, server: await storeConnectorTest(server, test, vaultStore) };
 }
 
-function testReply(tested: { slug: string } | { remoteOrigin: string }, test: ToolTest): Response {
-  if (!test.ok) return adminJson({ ok: false, error: test.error, message: test.message }, test.status);
-  const { tools, serverInfo } = test;
-  return adminJson({ ok: true, ...tested, toolCount: tools.length, tools, ...(serverInfo ? { serverInfo } : {}) });
+function testReply(tested: { slug?: string; remoteOrigin?: string }, test: ToolTest): Response {
+  const reply = callCoreWasm<{ status: number; body: object }>('mcp_connector_test', {
+    mode: 'reply',
+    slug: tested.slug ?? '',
+    remoteOrigin: tested.remoteOrigin ?? '',
+    test,
+  });
+  return adminJson(reply.body, reply.status);
 }

@@ -39,6 +39,7 @@ import {
   MAX_MCP_BLOCK_TEXT_CHARS,
   MAX_MCP_CONTENT_BLOCKS,
   MAX_MCP_RPC_ERROR_DATA_BYTES,
+  filterSafeCachedMcpTools,
 } from './support/mcp-federation.ts';
 import {
   discoverMcps,
@@ -47,7 +48,6 @@ import {
 } from '../src/mcp-registry.ts';
 import { completeDownstreamMcpOAuthCallback, probeRemoteMcpOAuthMetadata, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
 import {
-  filterSafeCachedMcpTools,
   sealVaultCredentials,
   unsealVaultCredentials,
 } from '../src/mcp-vault.ts';

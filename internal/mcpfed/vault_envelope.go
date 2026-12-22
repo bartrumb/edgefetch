@@ -20,6 +20,9 @@ const (
 
 	// VaultPKCEStatePurposeV2 is the HKDF info purpose label for pkce2 mcp_oauth_states blobs.
 	VaultPKCEStatePurposeV2 = "mcp_oauth_states:pkce:v2"
+
+	// VaultPKCEEnvelopeVersion is the ciphertext envelope prefix for downstream MCP OAuth PKCE state blobs.
+	VaultPKCEEnvelopeVersion = "pkce2"
 )
 
 // VaultSecretOAuth holds downstream OAuth 2.1 tokens inside VaultSecretPayload.
@@ -129,6 +132,38 @@ type VaultUnsealAttempt struct {
 	FailMessage  string `json:"failMessage"`
 }
 
+// ServerSecretGate describes whether a server's credentials are refused, unencrypted, or require vault unsealing.
+type ServerSecretGate struct {
+	OK            bool                `json:"ok"`
+	Status        int                 `json:"status,omitempty"`
+	Error         string              `json:"error,omitempty"`
+	Message       string              `json:"message,omitempty"`
+	Secret        *VaultSecretPayload `json:"secret,omitempty"`
+	NeedsUnseal   bool                `json:"needsUnseal,omitempty"`
+	SecretVersion int                 `json:"secretVersion,omitempty"`
+}
+
+// NoneSecret returns the unauthenticated credential payload pinned to pinnedOrigin.
+func NoneSecret(pinnedOrigin string) VaultSecretPayload {
+	return VaultSecretPayload{Kind: "none", PinnedOrigin: pinnedOrigin}
+}
+
+// GateServerSecret enforces server-level refusals and classifies whether a stored row needs vault decryption.
+func GateServerSecret(row StoredMCPServerRow) ServerSecretGate {
+	if refusal := row.Refusal(); refusal != nil {
+		return ServerSecretGate{OK: false, Status: 403, Error: refusal.Error, Message: refusal.Message}
+	}
+	if row.AuthType == "none" || row.EncryptedCredentials == nil || *row.EncryptedCredentials == "" {
+		secret := NoneSecret(row.RemoteOrigin)
+		return ServerSecretGate{OK: true, Secret: &secret}
+	}
+	ver := 1
+	if row.SecretVersion != nil && *row.SecretVersion >= 1 {
+		ver = *row.SecretVersion
+	}
+	return ServerSecretGate{OK: true, NeedsUnseal: true, SecretVersion: ver}
+}
+
 // PreparedVaultUnseal holds validated envelope components and ordered AEAD attempts.
 type PreparedVaultUnseal struct {
 	OK        bool                 `json:"ok"`
@@ -140,6 +175,7 @@ type PreparedVaultUnseal struct {
 	IVBytes   []byte               `json:"-"`
 	CTBytes   []byte               `json:"-"`
 	Attempts  []VaultUnsealAttempt `json:"attempts,omitempty"`
+	Failure   *VaultRefusal        `json:"failure,omitempty"`
 	Status    int                  `json:"status,omitempty"`
 	Error     string               `json:"error,omitempty"`
 	Message   string               `json:"message,omitempty"`
@@ -441,6 +477,15 @@ func PrepareUnsealVaultEnvelope(params UnsealVaultParams) PreparedVaultUnseal {
 		}
 	}
 
+	var failure *VaultRefusal
+	if len(attempts) > 0 {
+		failure = &VaultRefusal{
+			OK:      false,
+			Status:  500,
+			Error:   "vault_decryption_failed",
+			Message: attempts[len(attempts)-1].FailMessage,
+		}
+	}
 	return PreparedVaultUnseal{
 		OK:        true,
 		CleanKey:  cleanKey,
@@ -451,6 +496,7 @@ func PrepareUnsealVaultEnvelope(params UnsealVaultParams) PreparedVaultUnseal {
 		IVBytes:   iv,
 		CTBytes:   ct,
 		Attempts:  attempts,
+		Failure:   failure,
 	}
 }
 
@@ -528,7 +574,8 @@ func PreparePKCEStateSeal(userID, remoteOrigin string, blob OrderedObject) (hkdf
 	canonicalOrigin := strings.ToLower(strings.TrimSpace(remoteOrigin))
 	hkdfInfo = BuildPerUserOriginHKDFInfo(userID, canonicalOrigin, VaultPKCEStatePurposeV2)
 	aad = fmt.Sprintf(
-		"pkce2|mcp_oauth_states:pkce|%d:%s|%d:%s",
+		"%s|mcp_oauth_states:pkce|%d:%s|%d:%s",
+		VaultPKCEEnvelopeVersion,
 		utf16Len(userID), userID,
 		utf16Len(canonicalOrigin), canonicalOrigin,
 	)
@@ -544,7 +591,7 @@ func PreparePKCEStateSeal(userID, remoteOrigin string, blob OrderedObject) (hkdf
 // PreparePKCEStateUnseal validates a pkce2 ciphertext header and returns HKDF info, AAD, and decoded byte slices.
 func PreparePKCEStateUnseal(userID, remoteOrigin, ciphertext string) (hkdfInfo, aad, saltB64, ivB64, ctB64 string, salt, iv, ct []byte, ok bool) {
 	parts := strings.Split(ciphertext, ".")
-	if len(parts) != 4 || parts[0] != "pkce2" {
+	if len(parts) != 4 || parts[0] != VaultPKCEEnvelopeVersion {
 		return "", "", "", "", "", nil, nil, nil, false
 	}
 	salt, sOk := decodeBase64URL(parts[1])
@@ -584,6 +631,21 @@ func VerifyPKCEStatePlaintext(plain []byte) (OrderedObject, bool) {
 		return nil, false
 	}
 	return parsed, true
+}
+
+// IsValidOAuthBindCookie checks that a bind cookie has the 43-character base64url HMAC-SHA256 alphabet.
+// It intentionally does not reject non-zero trailing pad bits so tampered 43-character cookies still undergo constant-time HMAC verification.
+func IsValidOAuthBindCookie(cookie string) bool {
+	if len(cookie) != 43 {
+		return false
+	}
+	for i := 0; i < len(cookie); i++ {
+		c := cookie[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 // BuildOAuthBindMACInputs returns the canonical HMAC-SHA256 key and message strings for MCP OAuth bind cookies.

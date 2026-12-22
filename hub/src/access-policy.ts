@@ -15,11 +15,10 @@
  * made through this module; other isolates converge within the TTL.
  */
 import type { HubEventInput } from './activity-log';
-import {
-  filterSafeCachedMcpTools,
-  type CachedMcpToolSchema,
-  type McpVaultStore,
-  type StoredMcpServerRow,
+import type {
+  CachedMcpToolSchema,
+  McpVaultStore,
+  StoredMcpServerRow,
 } from './mcp-vault';
 import type { SqlStorageLike, UserRole } from './oauth';
 import { callCoreWasm } from './wasm-bridge';
@@ -200,9 +199,7 @@ export async function evaluateRouteAccess(
   path: string,
   opts: AccessPolicyOptions,
 ): Promise<RouteDecision> {
-  if (caller.role === 'owner') return { allowed: true, reason: 'owner_bypass', path };
-  const { rules } = await loadAccessPolicySnapshot(opts);
-  if (rules.length === 0) return { allowed: true, reason: 'default_allow', path };
+  const { rules } = caller.role === 'owner' ? { rules: [] } : await loadAccessPolicySnapshot(opts);
   return callCoreWasm<RouteDecision>('access_policy_route', { rules, caller, path });
 }
 
@@ -212,12 +209,22 @@ export async function evaluateRouteAccess(
 
 type Checked<T> = ({ ok: true } & T) | AccessPolicyFailure;
 
-function checkRule(rule: { subject: string; resource: string; effect: string }) {
-  return callCoreWasm<Checked<{ rule: { subject: string; resource: string; effect: AccessEffect } }>>('access_policy_normalize_rule', { rule });
+function checkRule(rule: { subject: string; resource: string; effect: string }, meta?: { actorUserId: string; now: number }) {
+  return callCoreWasm<Checked<{ rule: AccessPolicyRuleRow }>>('access_policy_normalize_rule', {
+    rule,
+    ...(meta ? { actorUserId: meta.actorUserId, now: meta.now } : {}),
+  });
 }
 
-function checkShare(share: { ownerUserId: string; slug: string; subject: string }) {
-  return callCoreWasm<Checked<{ share: { ownerUserId: string; slug: string; subject: string } }>>('access_policy_normalize_share', { share });
+function checkShare(
+  share: { ownerUserId: string; slug: string; subject: string },
+  extra?: { now?: number; checkServer?: boolean; server?: { userId: string; slug: string } | null },
+) {
+  return callCoreWasm<Checked<{ share: McpServerShareRow }>>('access_policy_normalize_share', {
+    share,
+    ...(extra?.now !== undefined ? { now: extra.now } : {}),
+    ...(extra?.checkServer ? { checkServer: true, server: extra.server ?? null } : {}),
+  });
 }
 
 export async function putAccessPolicyRule(params: {
@@ -229,16 +236,11 @@ export async function putAccessPolicyRule(params: {
   now?: number;
 }): Promise<{ ok: true; rule: AccessPolicyRuleRow } | AccessPolicyFailure> {
   const { subject, resource, effect } = params;
-  const norm = checkRule({ subject, resource, effect });
+  const norm = checkRule({ subject, resource, effect }, { actorUserId: params.actorUserId ?? '', now: params.now ?? Date.now() });
   if (!norm.ok) return norm;
-  const row: AccessPolicyRuleRow = {
-    ...norm.rule,
-    updatedAt: params.now ?? Date.now(),
-    updatedBy: String(params.actorUserId ?? '').slice(0, 128) || 'owner',
-  };
-  await params.store.putAccessPolicyRule(row);
+  await params.store.putAccessPolicyRule(norm.rule);
   invalidateAccessPolicyCache();
-  return { ok: true, rule: row };
+  return { ok: true, rule: norm.rule };
 }
 
 export async function deleteAccessPolicyRule(params: {
@@ -268,17 +270,21 @@ export async function putMcpServerShare(params: {
   now?: number;
 }): Promise<{ ok: true; share: McpServerShareRow } | AccessPolicyFailure> {
   const { ownerUserId, slug, subject } = params;
-  const norm = checkShare({ ownerUserId, slug, subject });
+  const now = params.now ?? Date.now();
+  const norm = checkShare({ ownerUserId, slug, subject }, { now });
   if (!norm.ok) return norm;
   if (params.vaultStore) {
-    if (!(await sharedServer(params.vaultStore, norm.share.ownerUserId, norm.share.slug))) {
-      return { ok: false, status: 404, error: 'mcp_server_not_connected', message: 'The owner has no connected MCP server with that slug.' };
-    }
+    const row = await params.vaultStore.getServer(norm.share.ownerUserId, norm.share.slug);
+    const verified = checkShare(norm.share, {
+      now,
+      checkServer: true,
+      server: row ? { userId: row.userId, slug: row.slug } : null,
+    });
+    if (!verified.ok) return verified;
   }
-  const share: McpServerShareRow = { ...norm.share, createdAt: params.now ?? Date.now() };
-  await params.store.putMcpServerShare(share);
+  await params.store.putMcpServerShare(norm.share);
   invalidateAccessPolicyCache();
-  return { ok: true, share };
+  return { ok: true, share: norm.share };
 }
 
 export async function deleteMcpServerShare(params: {
@@ -310,12 +316,6 @@ export interface SharedMcpServerSummary {
   tools: CachedMcpToolSchema[];
 }
 
-/** The server that a share is about. Null if its owner deleted it. */
-async function sharedServer(vaultStore: McpVaultStore, ownerUserId: string, slug: string): Promise<StoredMcpServerRow | null> {
-  const row = await vaultStore.getServer(ownerUserId, slug);
-  return row?.slug.toLowerCase() === slug && row.userId === ownerUserId ? row : null;
-}
-
 async function listAllowedShareRefs(
   userId: string,
   opts: AccessPolicyOptions,
@@ -334,14 +334,23 @@ export async function listSharedServersFor(
   userId: string,
   opts: AccessPolicyOptions & { vaultStore: McpVaultStore },
 ): Promise<SharedMcpServerSummary[]> {
-  const out: SharedMcpServerSummary[] = [];
-  for (const ref of await listAllowedShareRefs(userId, opts)) {
-    const row = await sharedServer(opts.vaultStore, ref.ownerUserId, ref.slug);
-    if (!row) continue;
-    const tools = filterSafeCachedMcpTools(row.cachedTools);
-    out.push({ ref: ref.ref, ownerUserId: ref.ownerUserId, slug: row.slug, name: row.name, enabled: row.enabled, toolCount: tools.length, tools });
-  }
-  return out;
+  const refs = await listAllowedShareRefs(userId, opts);
+  if (refs.length === 0) return [];
+  const candidates = await Promise.all(
+    refs.map(async (ref) => {
+      const row = await opts.vaultStore.getServer(ref.ownerUserId, ref.slug);
+      return {
+        ref,
+        hasRow: Boolean(row),
+        userId: row?.userId ?? '',
+        slug: row?.slug ?? '',
+        name: row?.name ?? '',
+        enabled: row?.enabled ?? false,
+        cachedTools: row?.cachedTools ?? [],
+      };
+    }),
+  );
+  return callCoreWasm<{ summaries: SharedMcpServerSummary[] }>('access_policy_list_shared', { candidates }).summaries;
 }
 
 /**
@@ -354,17 +363,24 @@ export async function listCallableServersForCaller(
   opts: AccessPolicyOptions & { vaultStore: McpVaultStore },
 ): Promise<{ rows: StoredMcpServerRow[]; refBySlug: Map<string, string> }> {
   const own = await opts.vaultStore.listServers(userId);
-  const rows: StoredMcpServerRow[] = [...own];
-  const refBySlug = new Map<string, string>();
-  for (const r of own) refBySlug.set(r.slug.toLowerCase(), r.slug);
-  for (const ref of await listAllowedShareRefs(userId, opts)) {
-    if (refBySlug.has(ref.slug)) continue;
-    const row = await sharedServer(opts.vaultStore, ref.ownerUserId, ref.slug);
-    if (!row) continue;
-    rows.push(row);
-    refBySlug.set(ref.slug, ref.ref);
-  }
-  return { rows, refBySlug };
+  const shareRefs = await listAllowedShareRefs(userId, opts);
+  const sharedRows = await Promise.all(shareRefs.map((ref) => opts.vaultStore.getServer(ref.ownerUserId, ref.slug)));
+  const selected = callCoreWasm<{
+    ownIndices: number[];
+    sharedIndices: number[];
+    refEntries: Array<[string, string]>;
+  }>('access_policy_callable', {
+    own: own.map((r, index) => ({ index, id: r.id, userId: r.userId, slug: r.slug })),
+    shared: shareRefs.map((ref, index) => {
+      const row = sharedRows[index];
+      return { index, ref, hasRow: Boolean(row), userId: row?.userId ?? '', slug: row?.slug ?? '' };
+    }),
+  });
+  const rows: StoredMcpServerRow[] = [
+    ...selected.ownIndices.map((i) => own[i]!),
+    ...selected.sharedIndices.map((i) => sharedRows[i]!),
+  ];
+  return { rows, refBySlug: new Map(selected.refEntries) };
 }
 
 /**
@@ -376,31 +392,33 @@ export async function listCallableServersForCaller(
 export async function resolveMcpServerForCaller(
   params: AccessPolicyOptions & { vaultStore: McpVaultStore; callerUserId: string; ref: string },
 ): Promise<{ ok: true; ownerUserId: string; server: StoredMcpServerRow; shared: boolean } | AccessPolicyFailure> {
-  const ref = String(params.ref ?? '').trim();
-  const refNorm = ref.toLowerCase();
-  const notFound: AccessPolicyFailure = {
-    ok: false,
-    status: 404,
-    error: 'mcp_server_not_connected',
-    message: 'No connected or shared MCP server matches that reference for the current user.',
-  };
-  if (!ref) return notFound;
-  const own = await params.vaultStore.getServer(params.callerUserId, ref);
-  if (own && (own.id.toLowerCase() === refNorm || own.slug.toLowerCase() === refNorm)) {
-    return { ok: true, ownerUserId: own.userId, server: own, shared: false };
-  }
-  const snap = await loadAccessPolicySnapshot(params);
-  if (snap.shares.length === 0) return notFound;
-  const res = callCoreWasm<{ ok: boolean; ownerUserId?: string; slug?: string; status?: number; error?: string; message?: string }>(
-    'access_policy_resolve_shared',
-    { rules: snap.rules, shares: snap.shares, callerUserId: params.callerUserId, ref },
-  );
-  if (!res.ok || !res.ownerUserId || !res.slug) {
-    return { ok: false, status: res.status ?? 404, error: res.error ?? notFound.error, message: res.message ?? notFound.message };
-  }
-  const row = await sharedServer(params.vaultStore, res.ownerUserId, res.slug);
-  if (!row) return notFound;
-  return { ok: true, ownerUserId: res.ownerUserId, server: row, shared: true };
+  const rawRef = String(params.ref ?? '');
+  const own = rawRef.trim() ? await params.vaultStore.getServer(params.callerUserId, rawRef.trim()) : null;
+  const snap = own ? { rules: [], shares: [] } : await loadAccessPolicySnapshot(params);
+  const res = callCoreWasm<
+    ({ ok: true; shared: boolean; ownerUserId: string; slug: string; ref: string } | AccessPolicyFailure)
+  >('access_policy_resolve_shared', {
+    rules: snap.rules,
+    shares: snap.shares,
+    callerUserId: params.callerUserId,
+    ref: rawRef,
+    checkCaller: true,
+    own: own ? { index: 0, id: own.id, userId: own.userId, slug: own.slug } : null,
+  });
+  if (!res.ok) return res;
+  if (!res.shared) return { ok: true, ownerUserId: res.ownerUserId, server: own!, shared: false };
+  const row = await params.vaultStore.getServer(res.ownerUserId, res.slug);
+  const verified = callCoreWasm<{ ok: true } | AccessPolicyFailure>('access_policy_resolve_shared', {
+    verifyRow: {
+      ownerUserId: res.ownerUserId,
+      slug: res.slug,
+      hasRow: Boolean(row),
+      rowUserId: row?.userId ?? '',
+      rowSlug: row?.slug ?? '',
+    },
+  });
+  if (!verified.ok) return verified;
+  return { ok: true, ownerUserId: res.ownerUserId, server: row!, shared: true };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

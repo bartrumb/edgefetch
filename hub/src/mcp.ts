@@ -9,11 +9,10 @@ import { recordRobotsBypass, type McpServerDeps, type ToolArgs, type ToolOutcome
 import { runnableTools, runTool } from './mcp-tools';
 import { resolveCallerUserId } from './mcp-vault';
 import { authorizeMcpRequest, getActiveCallerAuthContext, isTrustedMcpBrowserOrigin } from './oauth';
+import { oauthLimits } from './oauth/rules';
 import { getActiveRequestTracer } from './otel';
 import { readBodyTextCapped } from './safe-input';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
-
-const MAX_MCP_REQUEST_BYTES = 256 * 1024;
 
 type Message = Record<string, unknown>;
 
@@ -26,6 +25,7 @@ interface Plan {
   batch: boolean;
   private: boolean;
   authType: 'bearer_token' | 'oauth';
+  callerRole?: string;
   boundedPrincipal?: string;
   boundedUserAgent?: string;
   steps: Step[];
@@ -55,6 +55,8 @@ interface Answer {
 interface Caller {
   userId: string;
   role: string;
+  activeUserId?: string;
+  activeRole?: string;
   principal: string;
   scopes: string[];
   userAgent: string;
@@ -67,19 +69,20 @@ function mcpCorsHeaders(
 ): Record<string, string> {
   const originHeader = request.headers.get('origin');
   if (!originHeader || !isTrustedMcpBrowserOrigin(originHeader, selfOrigin, extraAllowedHosts)) return {};
+  const http = oauthLimits().mcpHttp;
   return {
     'access-control-allow-origin': originHeader,
-    'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-    'access-control-allow-headers':
-      'authorization, x-api-key, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id',
-    'access-control-expose-headers': 'www-authenticate, mcp-protocol-version, mcp-session-id',
-    vary: 'Origin',
+    'access-control-allow-methods': http.corsAllowMethods,
+    'access-control-allow-headers': http.corsAllowHeaders,
+    'access-control-expose-headers': http.corsExposeHeaders,
+    vary: http.corsVary,
   };
 }
 
 /** The owner's rules on tools. They do not bind the owner, so those requests need not read them. */
 async function policyFor(caller: Caller, deps: McpServerDeps): Promise<object | null> {
-  if (!deps.accessPolicy || caller.role === 'owner') return null;
+  const isOwner = caller.activeUserId === caller.userId ? caller.activeRole === 'owner' : caller.userId === 'owner';
+  if (!deps.accessPolicy || isOwner) return null;
   try {
     const { rules } = await loadAccessPolicySnapshot({
       store: deps.accessPolicy,
@@ -168,7 +171,7 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     publicOrigin: deps.publicOrigin || origin,
   };
   if (!isTrustedMcpBrowserOrigin(request.headers.get('origin'), origin, resolvedDeps.allowedOrigins)) {
-    return Response.json({ error: 'forbidden_origin' }, { status: 403 });
+    return Response.json({ error: oauthLimits().mcpHttp.forbiddenOriginError }, { status: 403 });
   }
 
   const cors = mcpCorsHeaders(request, origin, resolvedDeps.allowedOrigins);
@@ -185,42 +188,38 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     // MCP is also served at `/`, so the scope cannot come from the path.
     callerKeyScope: 'mcp',
   });
+  const http = oauthLimits().mcpHttp;
   if (!auth.ok) {
-    return Response.json(
-      auth.error === 'insufficient_scope'
-        ? { error: 'insufficient_scope', message: 'This caller key does not have the mcp scope' }
-        : { error: 'unauthorized', message: 'OAuth 2.1 or Bearer token required' },
-      {
-        status: auth.status,
-        headers: {
-          'cache-control': 'no-store',
-          'www-authenticate': auth.wwwAuthenticate,
-          ...cors,
-        },
+    const refusal = auth.error === 'insufficient_scope' ? http.authRefusals.insufficient_scope : http.authRefusals.unauthorized;
+    return Response.json(refusal, {
+      status: auth.status,
+      headers: {
+        'cache-control': 'no-store',
+        'www-authenticate': auth.wwwAuthenticate,
+        ...cors,
       },
-    );
+    });
   }
 
   const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
 
-  if (request.method === 'DELETE') {
-    return new Response(null, { status: 204, headers: cors });
-  }
-  if (request.method === 'GET') {
-    // Per MCP Streamable HTTP stateless specification: return 405 when standalone GET SSE is unused.
-    return new Response(null, { status: 405, headers: { allow: 'POST, DELETE, OPTIONS', ...cors } });
-  }
-  if (request.method !== 'POST') {
-    return Response.json({ error: 'method_not_allowed' }, { status: 405, headers: cors });
+  const methodPolicy = http.methods[request.method] ?? http.defaultMethod;
+  if (!methodPolicy.post) {
+    const methodHeaders = { ...(methodPolicy.allow ? { allow: methodPolicy.allow } : {}), ...cors };
+    if (methodPolicy.error) {
+      return Response.json({ error: methodPolicy.error }, { status: methodPolicy.status ?? 405, headers: methodHeaders });
+    }
+    return new Response(null, { status: methodPolicy.status ?? 405, headers: methodHeaders });
   }
 
   const active = getActiveCallerAuthContext();
   const caller: Caller = {
     userId: callerUserId,
-    role: active?.userId === callerUserId ? active.role : callerUserId === 'owner' ? 'owner' : 'member',
+    role: '',
+    ...(active ? { activeUserId: active.userId, activeRole: active.role } : {}),
     principal: auth.principal,
     scopes: auth.scopes,
-    userAgent: request.headers.get('user-agent') ?? 'mcp-client',
+    userAgent: request.headers.get('user-agent') ?? http.defaultUserAgent,
   };
   const send = (body: unknown, status: number, isPrivate: boolean, more: Record<string, string> = {}) =>
     new Response(typeof body === 'string' ? body : JSON.stringify(body), {
@@ -228,10 +227,13 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
       headers: { 'content-type': 'application/json', 'cache-control': isPrivate ? 'private, no-store' : 'no-store', ...more, ...cors },
     });
 
-  const body = await readBodyTextCapped(request, MAX_MCP_REQUEST_BYTES);
+  const body = await readBodyTextCapped(request, http.maxBodyBytes);
   if (!body.ok) {
-    const problem = callCoreWasm<{ status: number; reply: Message }>('mcp_body_problem', { tooLarge: body.error === 'too_large' });
-    return send(problem.reply, problem.status, callerUserId !== 'owner');
+    const problem = callCoreWasm<{ status: number; reply: Message; private: boolean }>('mcp_body_problem', {
+      tooLarge: body.error === 'too_large',
+      userId: callerUserId,
+    });
+    return send(problem.reply, problem.status, problem.private);
   }
   const plan = callCoreWasmRaw<Plan>(
     'mcp_open',
@@ -253,6 +255,7 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     },
     body.text,
   );
+  if (plan.callerRole) caller.role = plan.callerRole;
   const headers: Record<string, string> = {
     ...(plan.version ? { 'mcp-protocol-version': plan.version } : {}),
     ...(plan.challenge ? { 'www-authenticate': plan.challenge } : {}),

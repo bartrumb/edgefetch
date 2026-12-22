@@ -9,6 +9,10 @@ import (
 
 const (
 	maxSecretHeadersTotalBytes = 32 * 1024
+	// MaxServersPerUser is the maximum number of connected MCP servers retained per user.
+	MaxServersPerUser = 64
+	// MaxPendingSignInsPerUser is the maximum number of concurrent pending MCP OAuth sign-ins retained per user.
+	MaxPendingSignInsPerUser = 16
 )
 
 var (
@@ -681,4 +685,397 @@ func CheckScrape(payload map[string]any, mayCall bool) ([]string, *ScrapeProblem
 		return nil, &ScrapeProblem{400, code, message}
 	}
 	return tools, nil
+}
+
+// LookupServerKey normalizes (userId, slugOrId) for vault lookup and rejects empty or "__"-containing needles.
+func LookupServerKey(userID, slugOrID string) (cleanUID, needle string, ok bool) {
+	cleanUID = strings.TrimSpace(userID)
+	if cleanUID == "" {
+		cleanUID = "owner"
+	}
+	needle = strings.ToLower(strings.TrimSpace(slugOrID))
+	if needle == "" || strings.Contains(needle, "__") {
+		return cleanUID, "", false
+	}
+	return cleanUID, needle, true
+}
+
+// RawStoredMCPServerRow mirrors the snake_case SQLite row from user_mcp_servers.
+type RawStoredMCPServerRow struct {
+	ID                   any `json:"id"`
+	UserID               any `json:"user_id"`
+	Slug                 any `json:"slug"`
+	Name                 any `json:"name"`
+	RemoteURL            any `json:"remote_url"`
+	RemoteOrigin         any `json:"remote_origin"`
+	Transport            any `json:"transport"`
+	AuthType             any `json:"auth_type"`
+	EncryptedCredentials any `json:"encrypted_credentials"`
+	SecretVersion        any `json:"secret_version"`
+	AuthSummaryJSON      any `json:"auth_summary_json"`
+	DomainsJSON          any `json:"domains_json"`
+	AutoRouteScrape      any `json:"auto_route_scrape"`
+	TrustTier            any `json:"trust_tier"`
+	Untrusted            any `json:"untrusted"`
+	Source               any `json:"source"`
+	CachedToolsJSON      any `json:"cached_tools_json"`
+	ToolCount            any `json:"tool_count"`
+	Enabled              any `json:"enabled"`
+	LastVerifiedAt       any `json:"last_verified_at"`
+	LastError            any `json:"last_error"`
+	CreatedAt            any `json:"created_at"`
+	UpdatedAt            any `json:"updated_at"`
+}
+
+func rawStr(v any, fallback string) string {
+	if v == nil {
+		return fallback
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return fmt.Sprint(v)
+}
+
+func rawInt64(v any, fallback int64) int64 {
+	switch n := v.(type) {
+	case float64:
+		return int64(n)
+	case int64:
+		return n
+	case int:
+		return int64(n)
+	case json.Number:
+		if i, err := n.Int64(); err == nil {
+			return i
+		}
+		if f, err := n.Float64(); err == nil {
+			return int64(f)
+		}
+	}
+	return fallback
+}
+
+func rawOptInt64(v any) *int64 {
+	switch n := v.(type) {
+	case float64:
+		i := int64(n)
+		return &i
+	case int64:
+		i := n
+		return &i
+	case int:
+		i := int64(n)
+		return &i
+	case json.Number:
+		if i, err := n.Int64(); err == nil {
+			return &i
+		}
+		if f, err := n.Float64(); err == nil {
+			i := int64(f)
+			return &i
+		}
+	}
+	return nil
+}
+
+func rawBoolFlag(v any, defaultVal bool) bool {
+	if v == nil {
+		return defaultVal
+	}
+	switch b := v.(type) {
+	case bool:
+		return b
+	case float64:
+		return b != 0
+	case int64:
+		return b != 0
+	case int:
+		return b != 0
+	case json.Number:
+		if f, err := b.Float64(); err == nil {
+			return f != 0
+		}
+	}
+	return defaultVal
+}
+
+func parseDomainsJSON(raw any) []string {
+	s, ok := raw.(string)
+	if !ok || s == "" {
+		return []string{}
+	}
+	var arr []any
+	if err := json.Unmarshal([]byte(s), &arr); err != nil {
+		return []string{}
+	}
+	out := make([]string, 0, len(arr))
+	for _, item := range arr {
+		if str, isStr := item.(string); isStr {
+			out = append(out, str)
+		}
+	}
+	return out
+}
+
+func parseAuthSummaryJSON(raw any) MaskedAuthSummary {
+	fallback := MaskedAuthSummary{AuthMode: "none", HeaderNames: []string{}, MaskedBadge: "Configured"}
+	s, ok := raw.(string)
+	if !ok || strings.TrimSpace(s) == "" {
+		return fallback
+	}
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(s), &probe); err != nil || probe == nil {
+		return fallback
+	}
+	var out MaskedAuthSummary
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		return fallback
+	}
+	if out.HeaderNames == nil {
+		out.HeaderNames = []string{}
+	}
+	return out
+}
+
+// NormalizeStoredRows converts raw SQLite user_mcp_servers rows into validated StoredMCPServerRow structs.
+func NormalizeStoredRows(raw []RawStoredMCPServerRow) []StoredMCPServerRow {
+	out := make([]StoredMCPServerRow, 0, len(raw))
+	for _, r := range raw {
+		rawTransport := rawStr(r.Transport, "streamable-http")
+		transport := cleanTransport(rawTransport)
+		rawAuthType := rawStr(r.AuthType, "headers")
+		authType := "headers"
+		if rawAuthType == "oauth2" || rawAuthType == "none" {
+			authType = rawAuthType
+		}
+		var encCreds *string
+		if s, ok := r.EncryptedCredentials.(string); ok && s != "" {
+			cp := s
+			encCreds = &cp
+		}
+		secretVer := 1
+		if sv := rawInt64(r.SecretVersion, 1); sv >= 1 && sv <= 1_000_000 {
+			// Check integer (not fractional float)
+			if f, isF := r.SecretVersion.(float64); !isF || f == float64(sv) {
+				secretVer = int(sv)
+			}
+		}
+		var cachedTools []CachedMCPToolSchema
+		if s, ok := r.CachedToolsJSON.(string); ok && s != "" {
+			cachedTools = FilterSafeCachedMCPTools([]byte(s))
+		}
+		if cachedTools == nil {
+			cachedTools = []CachedMCPToolSchema{}
+		}
+		toolCount := int(rawInt64(r.ToolCount, int64(len(cachedTools))))
+		var lastErr *string
+		if s, ok := r.LastError.(string); ok && s != "" {
+			cp := s
+			lastErr = &cp
+		}
+		trustTier := ""
+		if s, ok := r.TrustTier.(string); ok && s != "" {
+			trustTier = s
+		}
+		source := ""
+		if s, ok := r.Source.(string); ok && s != "" {
+			source = s
+		}
+		svCopy := secretVer
+		out = append(out, StoredMCPServerRow{
+			ID:                   rawStr(r.ID, ""),
+			UserID:               rawStr(r.UserID, "owner"),
+			Slug:                 rawStr(r.Slug, ""),
+			Name:                 rawStr(r.Name, ""),
+			RemoteURL:            rawStr(r.RemoteURL, ""),
+			RemoteOrigin:         rawStr(r.RemoteOrigin, ""),
+			Transport:            transport,
+			AuthType:             authType,
+			EncryptedCredentials: encCreds,
+			SecretVersion:        &svCopy,
+			AuthSummary:          parseAuthSummaryJSON(r.AuthSummaryJSON),
+			Domains:              parseDomainsJSON(r.DomainsJSON),
+			AutoRouteScrape:      rawBoolFlag(r.AutoRouteScrape, false),
+			TrustTier:            trustTier,
+			Untrusted:            rawBoolFlag(r.Untrusted, false),
+			Source:               source,
+			CachedTools:          cachedTools,
+			ToolCount:            toolCount,
+			Enabled:              rawBoolFlag(r.Enabled, true),
+			LastVerifiedAt:       rawOptInt64(r.LastVerifiedAt),
+			LastError:            lastErr,
+			CreatedAt:            rawInt64(r.CreatedAt, 0),
+			UpdatedAt:            rawInt64(r.UpdatedAt, 0),
+		})
+	}
+	return out
+}
+
+// PreparedUpsertRow holds Go-validated and serialized fields for inserting/updating a user_mcp_servers SQLite row.
+type PreparedUpsertRow struct {
+	OK              bool   `json:"ok"`
+	Error           string `json:"error,omitempty"`
+	UserID          string `json:"userId,omitempty"`
+	CleanSlug       string `json:"cleanSlug,omitempty"`
+	SecretVersion   int    `json:"secretVersion"`
+	SafeToolCount   int    `json:"safeToolCount"`
+	AuthSummaryJSON string `json:"authSummaryJson,omitempty"`
+	DomainsJSON     string `json:"domainsJson,omitempty"`
+	CachedToolsJSON string `json:"cachedToolsJson,omitempty"`
+	EvictOffset     int    `json:"evictOffset"`
+}
+
+// PrepareUpsertRow validates the connector slug, filters cached tools, clamps secretVersion, and returns serialized JSON columns.
+func PrepareUpsertRow(raw json.RawMessage) PreparedUpsertRow {
+	var in struct {
+		UserID        string          `json:"userId"`
+		Slug          string          `json:"slug"`
+		SecretVersion any             `json:"secretVersion"`
+		AuthSummary   json.RawMessage `json:"authSummary"`
+		Domains       json.RawMessage `json:"domains"`
+		CachedTools   json.RawMessage `json:"cachedTools"`
+		ToolCount     int             `json:"toolCount"`
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return PreparedUpsertRow{OK: false, Error: "Invalid MCP connector row payload"}
+	}
+	uid := strings.TrimSpace(in.UserID)
+	if uid == "" {
+		uid = "owner"
+	}
+	cleanSlug := strings.ToLower(strings.TrimSpace(in.Slug))
+	if !IsValidMCPConnectorSlug(cleanSlug) {
+		return PreparedUpsertRow{
+			OK:    false,
+			Error: fmt.Sprintf("Invalid MCP connector slug %q: %s", in.Slug, invalidSlugMessage),
+		}
+	}
+	safeTools := FilterSafeCachedMCPTools(in.CachedTools)
+	if safeTools == nil {
+		safeTools = []CachedMCPToolSchema{}
+	}
+	var rawToolsArr []any
+	safeToolCount := in.ToolCount
+	if json.Unmarshal(in.CachedTools, &rawToolsArr) == nil && len(rawToolsArr) > 0 {
+		safeToolCount = len(safeTools)
+	}
+	secretVersion := 1
+	if f, ok := in.SecretVersion.(float64); ok && f >= 1 && f == float64(int(f)) {
+		secretVersion = int(f)
+	}
+	authSummaryBytes := []byte("{}")
+	if len(in.AuthSummary) > 0 && string(in.AuthSummary) != "null" {
+		authSummaryBytes = in.AuthSummary
+	}
+	domainsBytes := []byte("[]")
+	if len(in.Domains) > 0 && string(in.Domains) != "null" {
+		domainsBytes = in.Domains
+	}
+	cachedToolsBytes, err := MarshalUnescapedJSON(safeTools)
+	if err != nil {
+		cachedToolsBytes = []byte("[]")
+	}
+	return PreparedUpsertRow{
+		OK:              true,
+		UserID:          uid,
+		CleanSlug:       cleanSlug,
+		SecretVersion:   secretVersion,
+		SafeToolCount:   safeToolCount,
+		AuthSummaryJSON: string(authSummaryBytes),
+		DomainsJSON:     string(domainsBytes),
+		CachedToolsJSON: string(cachedToolsBytes),
+		EvictOffset:     MaxServersPerUser - 1,
+	}
+}
+
+// PreparedPutOAuthState holds Go-computed eviction bounds and serialized domains for putOAuthState.
+type PreparedPutOAuthState struct {
+	UserID      string `json:"userId"`
+	DomainsJSON string `json:"domainsJson"`
+	EvictBefore int64  `json:"evictBefore"`
+	EvictOffset int    `json:"evictOffset"`
+}
+
+// PreparePutOAuthState computes the normalized userId, serialized domains, and eviction bounds for a pending MCP OAuth state.
+func PreparePutOAuthState(userID string, domains []string, expiresAt int64) PreparedPutOAuthState {
+	uid := strings.TrimSpace(userID)
+	if uid == "" {
+		uid = "owner"
+	}
+	if domains == nil {
+		domains = []string{}
+	}
+	domBytes, err := MarshalUnescapedJSON(domains)
+	if err != nil {
+		domBytes = []byte("[]")
+	}
+	return PreparedPutOAuthState{
+		UserID:      uid,
+		DomainsJSON: string(domBytes),
+		EvictBefore: expiresAt - OAuthStateTTLMs,
+		EvictOffset: MaxPendingSignInsPerUser - 1,
+	}
+}
+
+// PendingMCPOAuthStateRow is a normalized pending downstream MCP OAuth sign-in state row.
+type PendingMCPOAuthStateRow struct {
+	StateHash           string   `json:"stateHash"`
+	UserID              string   `json:"userId"`
+	Slug                string   `json:"slug"`
+	Name                string   `json:"name"`
+	RemoteURL           string   `json:"remoteUrl"`
+	RemoteOrigin        string   `json:"remoteOrigin"`
+	Transport           string   `json:"transport"`
+	Domains             []string `json:"domains"`
+	AutoRouteScrape     bool     `json:"autoRouteScrape"`
+	ConfirmedAuthOrigin string   `json:"confirmedAuthOrigin,omitempty"`
+	EncryptedPKCEBlob   string   `json:"encryptedPkceBlob"`
+	ExpiresAt           int64    `json:"expiresAt"`
+}
+
+// NormalizeOAuthStateRow validates expiry and normalizes a raw SQLite mcp_oauth_states row. Returns nil if missing or expired.
+func NormalizeOAuthStateRow(raw json.RawMessage, nowMs int64) *PendingMCPOAuthStateRow {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var r struct {
+		StateHash           any `json:"state_hash"`
+		UserID              any `json:"user_id"`
+		Slug                any `json:"slug"`
+		Name                any `json:"name"`
+		RemoteURL           any `json:"remote_url"`
+		RemoteOrigin        any `json:"remote_origin"`
+		Transport           any `json:"transport"`
+		DomainsJSON         any `json:"domains_json"`
+		AutoRouteScrape     any `json:"auto_route_scrape"`
+		ConfirmedAuthOrigin any `json:"confirmed_auth_origin"`
+		EncryptedPKCEBlob   any `json:"encrypted_pkce_blob"`
+		ExpiresAt           any `json:"expires_at"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil
+	}
+	expiresAt := rawInt64(r.ExpiresAt, 0)
+	if expiresAt <= nowMs {
+		return nil
+	}
+	confirmed := ""
+	if s, ok := r.ConfirmedAuthOrigin.(string); ok && s != "" {
+		confirmed = s
+	}
+	return &PendingMCPOAuthStateRow{
+		StateHash:           rawStr(r.StateHash, ""),
+		UserID:              rawStr(r.UserID, "owner"),
+		Slug:                rawStr(r.Slug, ""),
+		Name:                rawStr(r.Name, ""),
+		RemoteURL:           rawStr(r.RemoteURL, ""),
+		RemoteOrigin:        rawStr(r.RemoteOrigin, ""),
+		Transport:           cleanTransport(rawStr(r.Transport, "streamable-http")),
+		Domains:             parseDomainsJSON(r.DomainsJSON),
+		AutoRouteScrape:     rawBoolFlag(r.AutoRouteScrape, false),
+		ConfirmedAuthOrigin: confirmed,
+		EncryptedPKCEBlob:   rawStr(r.EncryptedPKCEBlob, ""),
+		ExpiresAt:           expiresAt,
+	}
 }

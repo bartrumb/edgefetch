@@ -6,6 +6,11 @@ import (
 	"strings"
 )
 
+const (
+	// OAuthStateTTLMs is the lifetime of a pending downstream MCP OAuth PKCE sign-in state (10 minutes).
+	OAuthStateTTLMs int64 = 10 * 60_000
+)
+
 var oauthScopeTokenRe = newLazyRegexp(`^[\x21-\x7e]{1,80}$`)
 
 // DiscoveredRemoteOAuthMetadata describes validated RFC 9728 / RFC 8414 OAuth 2.1 endpoints.
@@ -106,6 +111,24 @@ type OAuthPRMCheckResult struct {
 	AllowedAuthOrigin              string   `json:"allowedAuthOrigin,omitempty"`
 	ASCandidates                   []string `json:"asCandidates,omitempty"`
 	ScopesSupported                []string `json:"scopesSupported,omitempty"`
+}
+
+// FailureMeta converts an invalid OAuthPRMCheckResult into the DiscoveredRemoteOAuthMetadata refusal shape.
+func (r OAuthPRMCheckResult) FailureMeta() *DiscoveredRemoteOAuthMetadata {
+	if r.Valid {
+		return nil
+	}
+	out := &DiscoveredRemoteOAuthMetadata{
+		Supported: false,
+		Error:     r.Error,
+		Message:   r.Message,
+	}
+	if r.RequiresAuthOriginConfirmation {
+		out.RequiresAuthOriginConfirmation = true
+		out.AuthOrigin = r.AuthOrigin
+		out.ConnectorOrigin = r.ConnectorOrigin
+	}
+	return out
 }
 
 func buildASCandidates(authIssuerURL string) []string {

@@ -340,9 +340,13 @@ type PreparedHubSecretSeal struct {
 	EnvelopeVersion string `json:"envelopeVersion,omitempty"`
 	// NormalizedValue is the trimmed value the host fingerprints (SHA-256, first 8 hex) for status display.
 	NormalizedValue string `json:"normalizedValue,omitempty"`
-	Status          int    `json:"status,omitempty"`
-	Error           string `json:"error,omitempty"`
-	Message         string `json:"message,omitempty"`
+	// Fingerprint is the 8-hex prefix computed from a caller-provided SHA-256 hex digest.
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// UpdatedBy is the normalized actor identifier for the audit column.
+	UpdatedBy string `json:"updatedBy,omitempty"`
+	Status    int    `json:"status,omitempty"`
+	Error     string `json:"error,omitempty"`
+	Message   string `json:"message,omitempty"`
 }
 
 func hubSecretKeyUnconfigured(msg string) *HubSecretError {
@@ -489,9 +493,22 @@ type HubSecretStatus struct {
 	Info *HubSecretInfo `json:"info,omitempty"`
 }
 
+// ValidateHubSecretDelete verifies the vault master key and managed secret name before deleting an override.
+func ValidateHubSecretDelete(vaultMasterKey, rawName string) (string, *HubSecretError) {
+	if _, ok, keyMsg := ValidateVaultMasterKey(vaultMasterKey); !ok {
+		return "", hubSecretKeyUnconfigured(keyMsg)
+	}
+	return ValidateHubSecretName(rawName)
+}
+
+// CleanHubSecretFingerprint validates an 8-char fingerprint or full 64-char SHA-256 hex digest and returns its 8-char prefix.
+func CleanHubSecretFingerprint(raw string) (string, bool) {
+	return cleanFingerprint(raw)
+}
+
 func cleanFingerprint(raw string) (string, bool) {
 	fp := strings.ToLower(strings.TrimSpace(raw))
-	if len(fp) != hubSecretFingerprintChars {
+	if len(fp) != hubSecretFingerprintChars && len(fp) != 64 {
 		return "", false
 	}
 	for i := 0; i < len(fp); i++ {
@@ -500,7 +517,7 @@ func cleanFingerprint(raw string) (string, bool) {
 			return "", false
 		}
 	}
-	return fp, true
+	return fp[:hubSecretFingerprintChars], true
 }
 
 // BuildHubSecretStatus merges env presence and override metadata into the ordered status list

@@ -89,14 +89,54 @@ func handleAPIKeyVaultRPC(op string, payload json.RawMessage) (any, bool, error)
 	return out, true, nil
 }
 
-func mcpVaultIsValidSlug(payload json.RawMessage) (any, error) {
+func mcpVaultNormalizeRows(payload json.RawMessage) (any, error) {
 	var p struct {
-		Raw string `json:"raw"`
+		Rows []mcpfed.RawStoredMCPServerRow `json:"rows"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
-	return map[string]any{"ok": mcpfed.IsValidMCPConnectorSlug(p.Raw)}, nil
+	return map[string]any{"rows": mcpfed.NormalizeStoredRows(p.Rows)}, nil
+}
+
+func mcpVaultLookup(payload json.RawMessage) (any, error) {
+	var p struct {
+		UserID   string `json:"userId"`
+		SlugOrID string `json:"slugOrId"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	uid, needle, ok := mcpfed.LookupServerKey(p.UserID, p.SlugOrID)
+	return map[string]any{"ok": ok, "userId": uid, "needle": needle}, nil
+}
+
+func mcpVaultPrepareUpsert(payload json.RawMessage) (any, error) {
+	var p struct {
+		Row json.RawMessage `json:"row"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return mcpfed.PrepareUpsertRow(p.Row), nil
+}
+
+func mcpVaultOAuthState(payload json.RawMessage) (any, error) {
+	var p struct {
+		Mode      string          `json:"mode"`
+		UserID    string          `json:"userId"`
+		Domains   []string        `json:"domains"`
+		ExpiresAt int64           `json:"expiresAt"`
+		Row       json.RawMessage `json:"row"`
+		NowMs     int64           `json:"nowMs"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	if p.Mode == "consume" {
+		return map[string]any{"row": mcpfed.NormalizeOAuthStateRow(p.Row, p.NowMs)}, nil
+	}
+	return mcpfed.PreparePutOAuthState(p.UserID, p.Domains, p.ExpiresAt), nil
 }
 
 func mcpVaultResolveUserID(payload json.RawMessage) (any, error) {

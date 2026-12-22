@@ -26,11 +26,20 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			VaultMasterKey string `json:"vaultMasterKey"`
 			Name           string `json:"name"`
 			Value          string `json:"value"`
+			ValueSHA256    string `json:"valueSha256"`
+			ActorUserID    string `json:"actorUserId"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return mcpfed.PrepareHubSecretSeal(p.VaultMasterKey, p.Name, p.Value), true, nil
+		prep := mcpfed.PrepareHubSecretSeal(p.VaultMasterKey, p.Name, p.Value)
+		if prep.OK {
+			if fp, ok := mcpfed.CleanHubSecretFingerprint(p.ValueSHA256); ok {
+				prep.Fingerprint = fp
+			}
+			prep.UpdatedBy = mcpfed.NormalizeActorUserID(p.ActorUserID)
+		}
+		return prep, true, nil
 
 	case "hub_secrets_prepare_unseal":
 		var p struct {
@@ -59,12 +68,19 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "hub_secrets_validate_name":
 		var p struct {
-			Name string `json:"name"`
+			VaultMasterKey *string `json:"vaultMasterKey"`
+			Name           string  `json:"name"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		name, nErr := mcpfed.ValidateHubSecretName(p.Name)
+		var name string
+		var nErr *mcpfed.HubSecretError
+		if p.VaultMasterKey != nil {
+			name, nErr = mcpfed.ValidateHubSecretDelete(*p.VaultMasterKey, p.Name)
+		} else {
+			name, nErr = mcpfed.ValidateHubSecretName(p.Name)
+		}
 		if nErr != nil {
 			return map[string]any{"ok": false, "status": nErr.Status, "error": nErr.Error, "message": nErr.Message}, true, nil
 		}
@@ -82,10 +98,19 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "access_policy_normalize_rule":
 		var p struct {
-			Rule mcpfed.AccessRule `json:"rule"`
+			Rule        mcpfed.AccessRule `json:"rule"`
+			ActorUserID string            `json:"actorUserId"`
+			Now         int64             `json:"now"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
+		}
+		if p.Now > 0 || p.ActorUserID != "" {
+			row, rErr := mcpfed.NormalizeAccessRuleRow(p.Rule, p.ActorUserID, p.Now)
+			if rErr != nil {
+				return map[string]any{"ok": false, "status": rErr.Status, "error": rErr.Error, "message": rErr.Message}, true, nil
+			}
+			return map[string]any{"ok": true, "rule": row}, true, nil
 		}
 		rule, rErr := mcpfed.NormalizeAccessRule(p.Rule)
 		if rErr != nil {
@@ -95,7 +120,13 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "access_policy_normalize_share":
 		var p struct {
-			Share mcpfed.MCPServerShare `json:"share"`
+			Share       mcpfed.MCPServerShare `json:"share"`
+			Now         int64                 `json:"now"`
+			CheckServer bool                  `json:"checkServer"`
+			Server      *struct {
+				UserID string `json:"userId"`
+				Slug   string `json:"slug"`
+			} `json:"server"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
@@ -103,6 +134,19 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		share, sErr := mcpfed.NormalizeMCPServerShare(p.Share)
 		if sErr != nil {
 			return map[string]any{"ok": false, "status": sErr.Status, "error": sErr.Error, "message": sErr.Message}, true, nil
+		}
+		if p.Now > 0 {
+			share.CreatedAt = p.Now
+		}
+		if p.CheckServer {
+			var ownerID, slug string
+			hasRow := p.Server != nil
+			if p.Server != nil {
+				ownerID, slug = p.Server.UserID, p.Server.Slug
+			}
+			if srvErr := mcpfed.CheckMCPServerShareServer(share, ownerID, slug, hasRow); srvErr != nil {
+				return map[string]any{"ok": false, "status": srvErr.Status, "error": srvErr.Error, "message": srvErr.Message}, true, nil
+			}
 		}
 		return map[string]any{"ok": true, "share": share}, true, nil
 
@@ -119,20 +163,36 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			path := compat.PolicyPath(in.Path)
 			if path != "" {
 				decision = mcpfed.EvaluateRouteAccess(in.Rules, in.Caller, path)
+			} else if in.Caller.Role == "owner" {
+				decision.Reason = "owner_bypass"
 			}
 			return map[string]any{"path": path, "allowed": decision.Allowed, "reason": decision.Reason}
 		})
 
 	case "access_policy_list_shared":
 		var p struct {
-			Rules        []mcpfed.AccessRule     `json:"rules"`
-			Shares       []mcpfed.MCPServerShare `json:"shares"`
-			CallerUserID string                  `json:"callerUserId"`
+			Rules        []mcpfed.AccessRule               `json:"rules"`
+			Shares       []mcpfed.MCPServerShare           `json:"shares"`
+			CallerUserID string                            `json:"callerUserId"`
+			Candidates   []mcpfed.SharedServerSummaryInput `json:"candidates"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
+		if p.Candidates != nil {
+			return map[string]any{"summaries": mcpfed.BuildSharedServerSummaries(p.Candidates)}, true, nil
+		}
 		return map[string]any{"servers": mcpfed.ListSharedServersFor(p.Rules, p.Shares, p.CallerUserID)}, true, nil
+
+	case "access_policy_callable":
+		var p struct {
+			Own    []mcpfed.OwnServerMeta             `json:"own"`
+			Shared []mcpfed.SharedServerCandidateMeta `json:"shared"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return mcpfed.SelectCallableServers(p.Own, p.Shared), true, nil
 
 	case "access_policy_resolve_shared":
 		var p struct {
@@ -140,15 +200,49 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Shares       []mcpfed.MCPServerShare `json:"shares"`
 			CallerUserID string                  `json:"callerUserId"`
 			Ref          string                  `json:"ref"`
+			CheckCaller  bool                    `json:"checkCaller"`
+			Own          *mcpfed.OwnServerMeta   `json:"own"`
+			VerifyRow    *struct {
+				OwnerUserID string `json:"ownerUserId"`
+				Slug        string `json:"slug"`
+				HasRow      bool   `json:"hasRow"`
+				RowUserID   string `json:"rowUserId"`
+				RowSlug     string `json:"rowSlug"`
+			} `json:"verifyRow"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
+		}
+		if p.VerifyRow != nil {
+			if rErr := mcpfed.VerifyResolvedSharedRow(p.VerifyRow.OwnerUserID, p.VerifyRow.Slug, p.VerifyRow.HasRow, p.VerifyRow.RowUserID, p.VerifyRow.RowSlug); rErr != nil {
+				return map[string]any{"ok": false, "status": rErr.Status, "error": rErr.Error, "message": rErr.Message}, true, nil
+			}
+			return map[string]any{"ok": true}, true, nil
+		}
+		if p.CheckCaller {
+			res, rErr := mcpfed.ResolveCallerServerRef(p.Rules, p.Shares, p.CallerUserID, p.Ref, p.Own)
+			if rErr != nil {
+				return map[string]any{"ok": false, "status": rErr.Status, "error": rErr.Error, "message": rErr.Message}, true, nil
+			}
+			return map[string]any{"ok": true, "shared": res.Shared, "ownerUserId": res.OwnerUserID, "slug": res.Slug, "ref": res.Ref}, true, nil
 		}
 		res, rErr := mcpfed.ResolveSharedServerRef(p.Rules, p.Shares, p.CallerUserID, p.Ref)
 		if rErr != nil {
 			return map[string]any{"ok": false, "status": rErr.Status, "error": rErr.Error, "message": rErr.Message}, true, nil
 		}
 		return map[string]any{"ok": true, "ownerUserId": res.OwnerUserID, "slug": res.Slug, "ref": res.Ref}, true, nil
+
+	case "access_policy_shares_view":
+		var p struct {
+			UserID    string                          `json:"userId"`
+			Role      string                          `json:"role"`
+			Servers   []mcpfed.ShareableServerSummary `json:"servers"`
+			AllShares []mcpfed.MCPServerShare         `json:"allShares"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return mcpfed.SharesAdminView(p.UserID, p.Role, p.Servers, p.AllShares), true, nil
 
 	case "robots_bypass_set":
 		var p struct {

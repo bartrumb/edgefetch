@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 )
@@ -32,13 +33,14 @@ func handleMcpServerRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "mcp_body_problem": // the answer to a request whose body could not be read
 		var p struct {
-			TooLarge bool `json:"tooLarge"`
+			TooLarge bool   `json:"tooLarge"`
+			UserID   string `json:"userId"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
 		status, reply := mcpserver.BodyProblem(p.TooLarge)
-		return map[string]any{"status": status, "reply": reply}, true, nil
+		return map[string]any{"status": status, "reply": reply, "private": callerinput.IsPrivate(nil, p.UserID)}, true, nil
 
 	case "mcp_is_root_request": // is this request to the root of the site meant for the MCP server?
 		var p struct {

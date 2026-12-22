@@ -59,7 +59,7 @@ export async function createAdminSessionValue(
   return { value: `${payload}.${sig}`, csrf, maxAgeSec: Math.floor(ttlMs / 1_000) };
 }
 
-export function resolveAdminCookieAttrs(url: URL, publicOrigin?: string): { name: string; secure: boolean } {
+export function resolveAdminCookieAttrs(url: URL, publicOrigin?: string): { name: string; secure: boolean; mcpBindName: string } {
   return cookieName(ADMIN_COOKIE_NAME_DEV, url, publicOrigin);
 }
 

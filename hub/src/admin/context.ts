@@ -1,7 +1,6 @@
 /** The values the admin routes share, built once per request by `handleAdminRoute`. */
 import { hasUsableSecret } from '../auth';
 import { type GitHubAuthEnv, isGitHubAuthConfigured } from '../github-auth';
-import { MCP_OAUTH_BIND_COOKIE, MCP_OAUTH_BIND_COOKIE_DEV } from '../mcp-vault';
 import { resolveAdminCookieAttrs, verifyLiveAdminSession } from '../oauth';
 import { askOnce } from '../oauth/rules';
 import type { AdminPortalDeps } from './deps';
@@ -42,7 +41,7 @@ export interface AdminSessionContext extends AdminRequestContext {
 export function buildAdminRequestContext(request: Request, url: URL, deps: AdminPortalDeps): AdminRequestContext {
   const path = url.pathname;
   const cookieAttrs = resolveAdminCookieAttrs(url, deps.publicOrigin);
-  const mcpBindCookieName = cookieAttrs.secure ? MCP_OAUTH_BIND_COOKIE : MCP_OAUTH_BIND_COOKIE_DEV;
+  const mcpBindCookieName = cookieAttrs.mcpBindName;
   const ownerSecret = deps.ownerSecret;
   const hasOwnerSecret = hasUsableSecret(ownerSecret);
   const ghEnv: GitHubAuthEnv = {

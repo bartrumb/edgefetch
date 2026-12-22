@@ -116,6 +116,11 @@ func handleAdminRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return answer(payload, func(in input) any {
 			return hubrules.ReadInfoQuery(in.Route, in.Role, in.HasMeta, in.Days, in.Limit)
 		})
+
+	case "hub_capabilities":
+		return answer(payload, func(in hubrules.CapabilitiesInput) any {
+			return hubrules.BuildCapabilities(in)
+		})
 	}
 	return nil, false, nil
 }

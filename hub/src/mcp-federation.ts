@@ -13,7 +13,7 @@ import { withServerCredentials } from './mcp-credentials';
 import { throughMcpReadCache } from './mcp-read-cache';
 import { asciiUrl } from './mcp-registry';
 import {
-  INITIALIZE_RPC,
+  initializeRpc,
   listRemoteMcpTools,
   sendRemoteMcpRpc,
   startRemoteMcpExchange,
@@ -28,7 +28,6 @@ import { mayCallServers } from './oauth';
 import { withOptionalSpan, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-const MAX_CONCURRENT_CALLS_PER_USER = 8;
 const activeCallsByUser = new Map<string, number>();
 
 export interface QueryMcpCallInput {
@@ -154,16 +153,16 @@ async function findServer(params: QueryMcpParams, ref: string): Promise<StoredMc
     });
     return resolved.ok ? resolved.server : null;
   }
-  const row = await params.vaultStore.getServer(params.userId, ref);
-  return row && [row.id, row.slug].some((name) => name.toLowerCase() === ref.toLowerCase()) ? row : null;
+  return params.vaultStore.getServer(params.userId, ref);
 }
 
 async function queryServer(q: ServerQuery): Promise<QueryMcpCallOutput> {
   const { row, query, userId } = q;
+  const active = activeCallsByUser.get(userId) ?? 0;
   const plan = callCoreWasm<QueryPlan>('mcp_query_plan', {
     query,
     row: { ...row, encryptedCredentials: null },
-    access: q.access,
+    access: { ...q.access, activeCalls: active, verifyRef: !q.accessPolicy },
   });
   if (plan.reply) return plan.reply;
   const keep = (run: () => Promise<QueryMcpCallOutput>) =>
@@ -173,14 +172,6 @@ async function queryServer(q: ServerQuery): Promise<QueryMcpCallOutput> {
   const { virtual } = plan;
   if (virtual) return keep(() => callVirtualServer(q, virtual));
 
-  const active = activeCallsByUser.get(userId) ?? 0;
-  if (active >= MAX_CONCURRENT_CALLS_PER_USER) {
-    return failed(q, null, {
-      status: 429,
-      error: 'too_many_concurrent_mcp_queries',
-      message: `Too many concurrent federated MCP requests (${MAX_CONCURRENT_CALLS_PER_USER} max per user).`,
-    });
-  }
   activeCallsByUser.set(userId, active + 1);
   try {
     const x = startRemoteMcpExchange({
@@ -308,7 +299,7 @@ async function sendToolCall(x: RemoteMcpExchange, query: Query, call: ToolCallCo
   const rpc = { id: `ef-call-${Date.now()}`, method: 'tools/call', params: { name: query.tool, arguments: query.arguments } };
   const reply = await sendRemoteMcpRpc(x, rpc, { call, mayStartSession: true });
   if (!reply.ok || !reply.needsSessionInit) return reply;
-  const started = await sendRemoteMcpRpc(x, INITIALIZE_RPC);
+  const started = await sendRemoteMcpRpc(x, initializeRpc());
   const sessionId = started.ok ? started.sessionId : undefined;
   return sendRemoteMcpRpc(x, rpc, { call, ...(sessionId ? { sessionId } : {}) });
 }

@@ -230,11 +230,33 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 	case "oauth_register":
 		type input struct {
 			site
-			Body string `json:"body"`
+			Body        string `json:"body"`
+			LogRejected bool   `json:"logRejected"`
+			UserAgent   string `json:"userAgent"`
 		}
 		return answer(payload, func(in input) any {
 			client, refusal := hubrules.ReadRegistration(in.Body, in.Origin, in.Allowed)
-			return map[string]any{"client": client, "refusal": refusal}
+			out := map[string]any{"client": client, "refusal": refusal}
+			if refusal != nil && in.LogRejected {
+				out["diagnostic"] = hubrules.SummarizeRejectedRegistration(in.Body, in.UserAgent, refusal)
+			}
+			return out
+		})
+
+	case "oauth_register_rejected_diag":
+		type input struct {
+			Body        string `json:"body"`
+			UserAgent   string `json:"userAgent"`
+			Outcome     string `json:"outcome"`
+			Code        string `json:"code"`
+			Description string `json:"description"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.SummarizeRejectedRegistration(in.Body, in.UserAgent, &hubrules.OAuthError{
+				Outcome:     in.Outcome,
+				Code:        in.Code,
+				Description: in.Description,
+			})
 		})
 
 	case "oauth_client_document": // without a status: may it be fetched

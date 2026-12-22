@@ -617,6 +617,98 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   assert.equal(extRegRes.status, 201);
   const extClient = (await extRegRes.json()) as { client_id: string };
 
+  // ── Google OAuth relay path restriction + EDGEFETCH_OAUTH_REGISTER_LOG off-by-default diagnostics ──
+  const googleRelayHosts = [
+    'oauth-redirect.googleusercontent.com',
+    'oauth-redirect-sandbox.googleusercontent.com',
+    'oauth-redirect-test.googleusercontent.com',
+  ];
+  const geminiReg = await callOAuth(
+    '/oauth/register',
+    {
+      method: 'POST',
+      headers: { 'cf-connecting-ip': '198.51.100.41' },
+      body: JSON.stringify({
+        client_name: 'Gemini',
+        token_endpoint_auth_method: 'client_secret_post',
+        redirect_uris: [
+          'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-abc123',
+          'https://oauth-redirect.googleusercontent.com/a/user_bound_custom-mcp-abc123',
+          'https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-abc123',
+          'https://oauth-redirect-sandbox.googleusercontent.com/a/user_bound_custom-mcp-abc123',
+          'https://oauth-redirect-test.googleusercontent.com/r/user_bound_custom-mcp-abc123',
+          'https://oauth-redirect-test.googleusercontent.com/a/user_bound_custom-mcp-abc123',
+        ],
+      }),
+    },
+    googleRelayHosts,
+  );
+  assert.equal(geminiReg.status, 201, 'Gemini 6-URI registration must succeed when Google relay hosts are allowlisted');
+
+  const warnLogs: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnLogs.push(args.map(String).join(' '));
+  };
+  try {
+    const gcpPayload = JSON.stringify({
+      client_name: 'Arbitrary GCP',
+      client_secret: 'never-log-this-secret',
+      token_endpoint_auth_method: 'client_secret_post',
+      grant_types: ['authorization_code'],
+      response_types: ['code'],
+      redirect_uris: ['https://user:pw@oauth-redirect.googleusercontent.com/r/my-gcp-project?token=leak#frag'],
+    });
+    // Default (logRegisterRejections omitted/false): rejects 400 and logs nothing.
+    const gcpRejectedSilent = await callOAuth(
+      '/oauth/register',
+      { method: 'POST', headers: { 'cf-connecting-ip': '198.51.100.42', 'user-agent': 'ProbeUA/1' }, body: gcpPayload },
+      googleRelayHosts,
+    );
+    assert.equal(gcpRejectedSilent.status, 400);
+    assert.equal(warnLogs.length, 0, 'rejected registration must not log when switch is off');
+
+    // Enabled (logRegisterRejections: true): logs sanitized fields with zero secrets/queries/userinfo.
+    const gcpRejectedLogged = await handleOAuthRoute(
+      new Request('https://hub.example.com/oauth/register', {
+        method: 'POST',
+        headers: { 'cf-connecting-ip': '198.51.100.43', 'user-agent': 'ProbeUA/2' },
+        body: gcpPayload,
+      }),
+      new URL('https://hub.example.com/oauth/register'),
+      {
+        store,
+        ownerSecret: OWNER,
+        serviceName: 'Test Hub',
+        redirectAllowlist: googleRelayHosts,
+        logRegisterRejections: true,
+      },
+    );
+    assert.equal(gcpRejectedLogged?.status, 400);
+    assert.equal(warnLogs.length, 1);
+    const parsedWarn = JSON.parse(warnLogs[0]!) as {
+      msg?: string;
+      reason?: string;
+      redirectUris?: string[];
+      grantTypes?: string[];
+      responseTypes?: string[];
+      tokenEndpointAuthMethod?: string;
+      userAgent?: string;
+    };
+    assert.equal(parsedWarn.msg, 'edgefetch.oauth_register_rejected');
+    assert.equal(parsedWarn.reason, 'invalid_redirect_uri');
+    assert.deepEqual(parsedWarn.redirectUris, ['https://oauth-redirect.googleusercontent.com/r/my-gcp-project']);
+    assert.deepEqual(parsedWarn.grantTypes, ['authorization_code']);
+    assert.deepEqual(parsedWarn.responseTypes, ['code']);
+    assert.equal(parsedWarn.tokenEndpointAuthMethod, 'client_secret_post');
+    assert.equal(parsedWarn.userAgent, 'ProbeUA/2');
+    assert.equal(warnLogs[0]!.includes('never-log-this-secret'), false);
+    assert.equal(warnLogs[0]!.includes('token=leak'), false);
+    assert.equal(warnLogs[0]!.includes('user:pw'), false);
+  } finally {
+    console.warn = origWarn;
+  }
+
   const verifier = 'v'.repeat(50);
   const challenge = await sha256Base64Url(verifier);
 

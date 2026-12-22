@@ -5,6 +5,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Changed
+- **Google OAuth relay redirects are path-scoped, and rejected OAuth registrations can be logged on demand.** When
+  `oauth-redirect*.googleusercontent.com` hosts are listed in `OAUTH_REDIRECT_ALLOWLIST`, EdgeFetch accepts only
+  Gemini's `/(r|a)/user_bound_custom-mcp-<id>` paths (rejecting arbitrary Cloud project IDs, dot segments, encoded
+  slashes, queries, and fragments). Set `EDGEFETCH_OAUTH_REGISTER_LOG=1` (off by default) on either hub to log
+  secret-free diagnostics when `/oauth/register` refuses a client.
 - **`robots_bypass_hosts` now accepts `*` for all external public domains**, and explicit entries or `*` also override
   `strict_robots` adapter hosts when a caller sends `respectRobots: false`. SSRF / private-network / IP-literal /
   internal-host checks and host pacing remain enforced.

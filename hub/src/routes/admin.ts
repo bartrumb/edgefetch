@@ -27,6 +27,7 @@ export async function handleOAuth(c: RouteContext): Promise<Response | null> {
     githubAuthEnv: env,
     serviceName: 'EdgeFetch Hub',
     redirectAllowlist: parseHostAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
+    logRegisterRejections: /^(1|true|yes|on)$/i.test((env.EDGEFETCH_OAUTH_REGISTER_LOG ?? '').trim()),
     onEvent: (ev) => activity.recordEvent(ev),
   });
 }

@@ -345,6 +345,12 @@ pages that need a browser only to nodes that have one. If no node connects at al
 | `no_token` | The node sent no token. |
 | `secrets_malformed` | `AGENT_TOKENS` is not a JSON object. |
 
+**An AI app fails OAuth sign-in (`invalid_redirect_uri`).** OAuth clients may redirect only to loopback addresses or
+`https` hosts listed in `OAUTH_REDIRECT_ALLOWLIST` (see [AI-app OAuth callback hosts](#ai-app-oauth-callback-hosts)).
+Set `EDGEFETCH_OAUTH_REGISTER_LOG=1` on either hub to log `edgefetch.oauth_register_rejected` with the refusal reason,
+each redirect URI's host and path (query strings and credentials removed), `grant_types`, `response_types`,
+`token_endpoint_auth_method` and `User-Agent`, without logging secrets or the request body.
+
 **A site adapter returns nothing.** Start with `--adapter-diagnostics` or `EDGEFETCH_ADAPTER_DIAGNOSTICS=1`. The log then
 shows `twin_rejected` (the site's API answer was refused), `guard_rejected` (the adapter refused the page and another
 took it), `generic_fallback` (all adapters refused it) or `empty_records` (the adapter found no records). It names the
@@ -369,7 +375,7 @@ both.
 | `AGENT_TOKEN` | none | One token for all nodes that have none of their own. | both |
 | `SESSION_SECRET` | from the caller token | Signs `/admin` sessions, which last 8 hours. | both |
 | `VAULT_MASTER_KEY` | none | Encrypts stored credentials. On CF, needed to enter provider keys in `/admin`. | both |
-| `OAUTH_REDIRECT_ALLOWLIST` | localhost only | Hosts that OAuth clients may return to. | both |
+| `OAUTH_REDIRECT_ALLOWLIST` | localhost only | Hosts that OAuth clients may return to (see [AI-app OAuth callback hosts](#ai-app-oauth-callback-hosts)). | both |
 | `ROBOTS_BYPASS_HOSTS` | none | Your own sites, where `robots.txt` may be skipped. | both |
 | `WEBHOOK_SECRET` | none | Signs webhooks (HMAC-SHA256). | CF |
 | `BOT_CONTACT_URL` | this project | Contact for site owners, shown in `/.well-known/edgefetch-bot.json`. | both |
@@ -392,6 +398,23 @@ To let several people sign in with GitHub, create a GitHub OAuth app and set `GI
 `GITHUB_CLIENT_SECRET`. Set `GITHUB_OWNER_ID` to your numeric GitHub user ID, and list others in `GITHUB_ALLOWED_USERS`
 (`alice,@my-org`). `SIGNUP_MODE=open` admits anyone with a GitHub account. Otherwise only the owner and the listed users
 get in.
+
+#### AI-app OAuth callback hosts
+
+List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST` (comma-separated). Loopback addresses
+(`http://127.0.0.1`, `http://localhost`, `http://[::1]`) are always allowed.
+
+| App | Callback host(s) & notes |
+|---|---|
+| Claude | `claude.ai` (and `claude.com` if used) |
+| ChatGPT | `chatgpt.com` (`/connector_platform_oauth_redirect`, and `/connector/oauth/{id}` when `iss` is omitted) |
+| Gemini | `oauth-redirect.googleusercontent.com`, `oauth-redirect-sandbox.googleusercontent.com`, `oauth-redirect-test.googleusercontent.com` — EdgeFetch restricts these three Google relay hosts to Gemini's `/(r\|a)/user_bound_custom-mcp-<id>` paths |
+| Perplexity | `www.perplexity.ai`, `enterprise.perplexity.ai` (`/rest/connections/oauth_callback`) |
+| Mistral Le Chat | `callback.mistral.ai` (`/v1/integrations_auth/oauth2_callback`) |
+| Grok | `grok.com` (`/connectors-oauth-exchange-code/`, per community reports) |
+| VS Code | `vscode.dev` (`/redirect`, plus loopback port `33418`) |
+| Cursor | Newer versions use loopback port `8787` (no allowlist entry needed); older `cursor://` custom-scheme callbacks are rejected |
+| Microsoft Copilot Studio | `global.consent.azure-apim.net` (`/redirect/<connector>`); not allowed unless you add it |
 
 ### Nodes
 
@@ -495,6 +518,7 @@ Both hubs and the nodes send OpenTelemetry traces over HTTP as JSON. A request h
 | `OTEL_BSP_SCHEDULE_DELAY` | `1000` | Longest wait before sending, 10 to 60000 ms (Go only). |
 | `EDGEFETCH_ADAPTER_DIAGNOSTICS` | off | Logs adapters that did not deliver. Add-on: `adapter_diagnostics`. |
 | `EDGEFETCH_AGENT_AUTH_LOG` | off | Logs why a node was refused (Cloudflare hub). |
+| `EDGEFETCH_OAUTH_REGISTER_LOG` | off | Logs why `/oauth/register` refused a client, without secrets or the request body (both hubs). |
 
 The binary logs JSON lines to stderr. The Cloudflare hub's logs and traces are also in the Cloudflare dashboard under
 **Observability**.

@@ -2,15 +2,38 @@ package hubrules
 
 import (
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 const maxRedirectLength = 512
 
+var geminiRelayPath = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^/(r|a)/user_bound_custom-mcp-[A-Za-z0-9_-]+$`)
+})
+
+func isGoogleOAuthRelayHost(host string) bool {
+	switch host {
+	case "oauth-redirect.googleusercontent.com",
+		"oauth-redirect-sandbox.googleusercontent.com",
+		"oauth-redirect-test.googleusercontent.com":
+		return true
+	}
+	return false
+}
+
+func isGoogleOAuthRelaySubdomain(host string) bool {
+	return strings.HasSuffix(host, ".oauth-redirect.googleusercontent.com") ||
+		strings.HasSuffix(host, ".oauth-redirect-sandbox.googleusercontent.com") ||
+		strings.HasSuffix(host, ".oauth-redirect-test.googleusercontent.com")
+}
+
 // ValidRedirectURI reports whether a client may ask for codes to be sent there: to a program on the same computer over
 // http, or over https to a host that the operator allowed. The hub itself is never one, because a page of it must not
-// receive codes.
+// receive codes. Google's oauth-redirect*.googleusercontent.com relay hosts are further restricted to Gemini's
+// /(r|a)/user_bound_custom-mcp-<id> paths so no arbitrary Cloud project can claim the host.
 func ValidRedirectURI(raw, self string, allowed []string) bool {
 	u, ok := webURL(raw)
 	if !ok || len(raw) > maxRedirectLength || strings.Contains(raw, "#") {
@@ -19,7 +42,23 @@ func ValidRedirectURI(raw, self string, allowed []string) bool {
 	if u.Scheme == "http" {
 		return IsLoopbackHost(u.Hostname())
 	}
-	return originOf(u) != originOfAddress(self) && hostAllowed(hostOf(u), allowed)
+	host := hostOf(u)
+	if originOf(u) == originOfAddress(self) || !hostAllowed(host, allowed) {
+		return false
+	}
+	if isGoogleOAuthRelaySubdomain(host) {
+		return false
+	}
+	if isGoogleOAuthRelayHost(host) {
+		if strings.Contains(u.Host, ":") && u.Port() != "443" {
+			return false
+		}
+		if strings.Contains(raw, "?") || u.RawQuery != "" || u.ForceQuery || hasDotSegment(u.Path) {
+			return false
+		}
+		return u.Path == u.EscapedPath() && geminiRelayPath().MatchString(u.EscapedPath())
+	}
+	return true
 }
 
 // IsLoopbackRedirect reports whether the address is a program on the computer of the person.

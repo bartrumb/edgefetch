@@ -45,7 +45,13 @@ minimal environment, so they do not see your tokens.
 **The local API** (`edgefetch serve`, `desktop`) works without a token on loopback only. It rejects requests with a
 foreign `Host` or `Origin`, so a web page in your browser cannot use it.
 
-**Hub sign-in.** OAuth clients may redirect to loopback addresses, or to hosts in `OAUTH_REDIRECT_ALLOWLIST`. Refresh
+**Hub sign-in.** OAuth clients may redirect to loopback addresses, or to `https` hosts in `OAUTH_REDIRECT_ALLOWLIST`
+(see [docs/USAGE.md](docs/USAGE.md#ai-app-oauth-callback-hosts) for known AI-app callback hosts; custom schemes such as
+`cursor://` are rejected). When Google's `oauth-redirect*.googleusercontent.com` relay hosts are listed, EdgeFetch
+restricts them to Gemini's `/(r|a)/user_bound_custom-mcp-<id>` paths (no subdomains, query, fragment, dot segments,
+non-443 ports, or encoded slashes) so arbitrary Google Cloud projects cannot claim those hosts. Setting
+`EDGEFETCH_OAUTH_REGISTER_LOG=1` (off by default) logs secret-free refusal diagnostics for `/oauth/register` without
+logging credentials, query strings, or the request body. Refresh
 tokens change on every use, and a reused old one ends the whole grant. GitHub sign-in is off until you configure it,
 admits invited accounts only by default, and identifies the owner by numeric account id, because names can be taken
 over.

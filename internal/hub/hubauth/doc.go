@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -154,6 +155,7 @@ type Config struct {
 	RedirectAllowlist                           []string
 	GitHub                                      GitHubConfig
 	Getenv                                      func(string) string
+	Logger                                      *slog.Logger
 	HTTPClient                                  *http.Client
 	OtelExporter                                *otel.Exporter
 	Now                                         func() time.Time

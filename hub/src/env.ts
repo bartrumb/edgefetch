@@ -11,6 +11,8 @@ export interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv,
   HUB_SHARDS?: string;
   /** Startup switch: `1` logs why the hub refused a node (`edgefetch.agent_auth_rejected`). Off by default. */
   EDGEFETCH_AGENT_AUTH_LOG?: string;
+  /** Startup switch: `1` logs secret-free diagnostics when `/oauth/register` refuses a client. Off by default. */
+  EDGEFETCH_OAUTH_REGISTER_LOG?: string;
   SAFE_FETCH?: typeof fetch;
   SAFE_PUBLIC_FETCH?: typeof fetch;
   CALLER_TOKEN?: string;

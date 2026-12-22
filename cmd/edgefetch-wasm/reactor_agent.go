@@ -167,22 +167,17 @@ func handleAgentRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "agent_cancel":
 		var p struct {
-			Found      *bool                     `json:"found"`
-			Status     agentloop.AgentStatus     `json:"status"`
-			Visibility string                    `json:"visibility"`
-			Record     *agentloop.AgentRunRecord `json:"record"`
-			NowMs      int64                     `json:"nowMs"`
+			Found      bool                  `json:"found"`
+			Status     agentloop.AgentStatus `json:"status"`
+			Visibility string                `json:"visibility"`
+			NowMs      int64                 `json:"nowMs"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		rec := p.Record
-		if p.Found != nil {
-			if *p.Found {
-				rec = &agentloop.AgentRunRecord{Status: p.Status, Visibility: p.Visibility}
-			} else {
-				rec = nil
-			}
+		var rec *agentloop.AgentRunRecord
+		if p.Found {
+			rec = &agentloop.AgentRunRecord{Status: p.Status, Visibility: p.Visibility}
 		}
 		mutated, reply := agentloop.CancelRunRecord(rec, p.NowMs)
 		out := map[string]any{"mutated": mutated, "reply": reply}

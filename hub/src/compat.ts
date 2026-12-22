@@ -177,9 +177,9 @@ function sendFormatted(
   retryAfter?: string,
 ): Response {
   const meta = { shape, seconds, status, isPrivate, retryAfter: retryAfter ?? '' };
-  const raw = JSON.stringify(answer);
-  if (utf8Encoder.encode(raw).byteLength <= COMPAT_SHAPE_MAX_BYTES) {
-    const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, raw);
+  const rawBytes = utf8Encoder.encode(JSON.stringify(answer));
+  if (rawBytes.byteLength <= COMPAT_SHAPE_MAX_BYTES) {
+    const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, rawBytes);
     return Response.json(shaped.body, { status, headers: shaped.headers });
   }
   const nonce = `__ef_blob_${crypto.randomUUID()}_`;

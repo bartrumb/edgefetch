@@ -95,7 +95,7 @@ func List(hosts []Host, asked Asked) []Gap {
 			g.BrowserSharePct = min(100, math.Round(float64(g.BrowserFallbacks)/float64(g.TotalFetches)*1000)/10)
 		}
 		if adapter == "" {
-			g.ProposeCommand = "npm --prefix hub run adapter:propose -- https://" + name
+			g.ProposeCommand = "edgefetch adapter-where https://" + name
 		}
 		gaps = append(gaps, g)
 	}

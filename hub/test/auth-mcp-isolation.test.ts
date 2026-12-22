@@ -67,11 +67,6 @@ import {
 } from '../src/markdown-checks.ts';
 import { callCoreWasm } from '../src/wasm-bridge.ts';
 import { executeSearchCall } from '../src/web-search.ts';
-import {
-  analyzeHtmlForManifestProposal,
-  checkClaimedAdapterOrTwinHost,
-  fetchPolitePublicHttps,
-} from '../scripts/propose-manifest.mjs';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import { createMemoryMcpVaultStore, createMemoryOAuthStore } from './support/stores.ts';
 
@@ -8827,107 +8822,6 @@ test('open sign-ups cannot use up the owner\'s OAuth grants', async () => {
   } finally {
     db.close();
   }
-});
-
-test('adapter proposals are bound to their host, and robots redirects are checked', async () => {
-  // `fetchPolitePublicHttps` refuses cross-host redirects, treats `robots.txt` `3xx` as disallow,
-  //                and re-checks `robots.txt` on every same-host redirect hop!
-  const exampleComPublicIpv4Resolver = async () => ({ address: '93.184.216.34', family: 4 });
-  const allowRobotsTxt = loadCapturedFixture('store-xkcd-robots-txt').body;
-  const exampleHtml = loadCapturedFixture('example-com-index-html').body;
-  const HOSTILE_DISALLOW_PRIVATE_ROBOTS = 'User-agent: *\nDisallow: /private-internal/\nAllow: /\n';
-
-  // 1a) Cross-host redirect is refused
-  await assert.rejects(
-    () =>
-      fetchPolitePublicHttps(new URL('https://user-named.example.com/start'), 'text/html', {
-        resolveAddr: exampleComPublicIpv4Resolver,
-        fetchOnce: async (u: URL) => {
-          if (u.pathname === '/robots.txt') return { status: 200, headers: {}, body: allowRobotsTxt };
-          return { status: 302, headers: { location: 'https://other-host.example.org/landed' }, body: '' };
-        },
-      }),
-    /cross-host/i,
-  );
-
-  // 1b) `analyzeHtmlForManifestProposal` also refuses mismatched `requestedUrlStr` vs `urlStr` host
-  assert.throws(
-    () =>
-      analyzeHtmlForManifestProposal({
-        html: exampleHtml,
-        urlStr: 'https://redirected.example.org/docs',
-        requestedUrlStr: 'https://user-named.example.com/docs',
-      }),
-    /cross-host/i,
-  );
-
-  // 2a) `robots.txt` returning `301`/`302` redirect is treated as disallow!
-  await assert.rejects(
-    () =>
-      fetchPolitePublicHttps(new URL('https://redir-robots.example.com/docs'), 'text/html', {
-        resolveAddr: exampleComPublicIpv4Resolver,
-        fetchOnce: async (u: URL) => {
-          if (u.pathname === '/robots.txt') {
-            return { status: 302, headers: { location: 'https://redir-robots.example.com/login' }, body: '' };
-          }
-          return { status: 200, headers: {}, body: exampleHtml };
-        },
-      }),
-    /robots\.txt.*302.*disallow/i,
-  );
-
-  // 2b) Same-host redirect into a `Disallow:` path is caught on hop 1 BEFORE fetching the disallowed target!
-  let fetchedSecretHop = false;
-  await assert.rejects(
-    () =>
-      fetchPolitePublicHttps(new URL('https://hop-check.example.com/public-entry'), 'text/html', {
-        resolveAddr: exampleComPublicIpv4Resolver,
-        fetchOnce: async (u: URL) => {
-          if (u.pathname === '/robots.txt') {
-            return { status: 200, headers: {}, body: HOSTILE_DISALLOW_PRIVATE_ROBOTS };
-          }
-          if (u.pathname === '/public-entry') {
-            return { status: 302, headers: { location: '/private-internal/dump' }, body: '' };
-          }
-          fetchedSecretHop = true;
-          return { status: 200, headers: {}, body: 'SECRET' };
-        },
-      }),
-    /Disallowed by .*\/robots\.txt for path \/private-internal\/dump/i,
-  );
-  assert.equal(fetchedSecretHop, false, 'Must block disallowed redirect hop BEFORE fetching redirected path');
-
-  // Refuse hosts already claimed as an adapter domain, wildcard domain, or twin `fetchUrl` host!
-  for (const claimedHost of [
-    'rubygems.org', // exact YAML manifest domain
-    'en.wikipedia.org', // wildcard `*.wikipedia.org` manifest domain
-    'jobs.ashbyhq.com', // built-in ATS core adapter domain
-    'acme.wd5.myworkdayjobs.com', // built-in Workday wildcard domain
-    'api.crossref.org', // cross-domain twin `fetchUrl` host
-    'hn.algolia.com', // cross-domain twin `fetchUrl` host
-    'registry.npmjs.org', // cross-domain twin `fetchUrl` host
-    'boards-api.greenhouse.io', // built-in ATS twin `fetchUrl` host
-  ]) {
-    assert.ok(checkClaimedAdapterOrTwinHost(claimedHost), `Expected "${claimedHost}" to be recognized as claimed`);
-    assert.throws(
-      () =>
-        analyzeHtmlForManifestProposal({
-          urlStr: `https://${claimedHost}/sample/1`,
-          html: exampleHtml,
-        }),
-      /already claimed/i,
-      `propose-manifest must refuse already-claimed host "${claimedHost}"`,
-    );
-  }
-
-  // Deeply nested DOM (`5,000` levels) and deeply nested JSON-LD (`10,000` levels) complete cleanly without RangeError!
-  const HOSTILE_DEEP_DOM_AND_JSONLD_HTML = `${'<div>'.repeat(2_500)}<h1>Safe Title</h1>${'</div>'.repeat(2_500)}<script type="application/ld+json">${'['.repeat(5_000)}"Article"${']'.repeat(5_000)}</script>`;
-  const boundedProposal = analyzeHtmlForManifestProposal({
-    urlStr: 'https://fresh-unclaimed-site.example.com/articles/1',
-    slugOverride: 'fresh-unclaimed',
-    html: `<!doctype html><html><body><h1>Top Heading</h1><article><p>Body</p></article>${HOSTILE_DEEP_DOM_AND_JSONLD_HTML}</body></html>`,
-  });
-  assert.equal(boundedProposal.host, 'fresh-unclaimed-site.example.com');
 });
 
 test('an upgraded refresh token keeps its grant id and counts rotations', async () => {

@@ -2,18 +2,31 @@ package hub
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/bartrumb/edgefetch/v2/docs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 )
 
-// mcpToolSchemaContractPath is recorded from hub/src/mcp.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts.
-var mcpToolSchemaContractPath = filepath.Join("..", "..", "hub", "test", "fixtures", "hub-parity", "mcp-tool-schemas.json")
+// requiredMCPToolMentions lists facts both hubs must state in docs/mcp-tools.json: `<tool>` checks the tool
+// description, `<tool>.<property>` checks that property's description.
+var requiredMCPToolMentions = map[string][]string{
+	"jobs": {"coverage", "complete", "boardSource"},
+	"search.rerank": {
+		"cohere/rerank-5-fast",
+		"cohere/rerank-5-pro",
+		"cohere/rerank-4-fast",
+		"cohere/rerank-4-pro",
+		"cohere/rerank-v3.5",
+		"mongodb/rerank-2.5",
+		"mongodb/rerank-2.5-lite",
+		"voyage/",
+		"voyageai/",
+	},
+}
 
 // mcpSchemaPropertyPaths mirrors schemaPropertyPaths in hub/test/mcp-schema-parity.test.ts: top-level property names
 // plus one level of nesting (`obj.key`, `arr[].key`), sorted.
@@ -56,22 +69,28 @@ func servedTools(t *testing.T) []map[string]any {
 	return tools
 }
 
-// TestMCPToolSchemaParity fails when the Go Hub's tools/list and the Cloudflare hub's MCP_TOOL_SCHEMAS disagree on
-// tool names or input properties, so schema drift fails CI instead of production.
+// TestMCPToolSchemaParity verifies that the Go Hub's tools/list matches the canonical docs/mcp-tools.json contract
+// (shared by both hubs), including tool order, input schema property paths, and required description mentions.
 func TestMCPToolSchemaParity(t *testing.T) {
-	raw, err := os.ReadFile(mcpToolSchemaContractPath)
-	if err != nil {
-		t.Fatalf("read contract: %v", err)
+	var canonical []struct {
+		Name        string         `json:"name"`
+		InputSchema map[string]any `json:"inputSchema"`
 	}
-	var contract struct {
-		Tools            map[string][]string `json:"tools"`
-		RequiredMentions map[string][]string `json:"requiredMentions"`
+	if err := json.Unmarshal(docs.MCPTools, &canonical); err != nil {
+		t.Fatalf("parse docs/mcp-tools.json: %v", err)
 	}
-	if err := json.Unmarshal(raw, &contract); err != nil {
-		t.Fatalf("parse contract: %v", err)
+	if len(canonical) == 0 {
+		t.Fatal("docs/mcp-tools.json lists no tools")
 	}
-	if len(contract.Tools) == 0 {
-		t.Fatal("contract lists no tools")
+
+	wantTools := map[string][]string{}
+	wantOrder := make([]string, 0, len(canonical))
+	for _, tool := range canonical {
+		if _, dup := wantTools[tool.Name]; dup {
+			t.Errorf("canonical tool %q declared twice in docs/mcp-tools.json", tool.Name)
+		}
+		wantTools[tool.Name] = mcpSchemaPropertyPaths(tool.InputSchema)
+		wantOrder = append(wantOrder, tool.Name)
 	}
 
 	goTools := map[string][]string{}
@@ -87,10 +106,10 @@ func TestMCPToolSchemaParity(t *testing.T) {
 		goNames = append(goNames, name)
 	}
 
-	for name, want := range contract.Tools {
+	for name, want := range wantTools {
 		got, ok := goTools[name]
 		if !ok {
-			t.Errorf("tool %q is in MCP_TOOL_SCHEMAS but missing from docs/mcp-tools.json", name)
+			t.Errorf("tool %q is in docs/mcp-tools.json but missing from Go hub tools/list", name)
 			continue
 		}
 		for _, p := range want {
@@ -100,18 +119,18 @@ func TestMCPToolSchemaParity(t *testing.T) {
 		}
 		for _, p := range got {
 			if !slices.Contains(want, p) {
-				t.Errorf("tool %q: Go schema declares %q, which MCP_TOOL_SCHEMAS does not", name, p)
+				t.Errorf("tool %q: Go schema declares %q, which docs/mcp-tools.json does not", name, p)
 			}
 		}
 	}
 	for name := range goTools {
-		if _, ok := contract.Tools[name]; !ok {
-			t.Errorf("Go tool %q is not in MCP_TOOL_SCHEMAS", name)
+		if _, ok := wantTools[name]; !ok {
+			t.Errorf("Go tool %q is not in docs/mcp-tools.json", name)
 		}
 	}
 
 	// Facts both hubs must state: `<tool>` checks the tool description, `<tool>.<property>` that property's description.
-	for key, terms := range contract.RequiredMentions {
+	for key, terms := range requiredMCPToolMentions {
 		tool, prop, hasProp := strings.Cut(key, ".")
 		var text string
 		for _, def := range defs {
@@ -129,11 +148,14 @@ func TestMCPToolSchemaParity(t *testing.T) {
 		}
 		for _, term := range terms {
 			if !strings.Contains(text, term) {
-				t.Errorf("Go %s description must mention %q (as MCP_TOOL_SCHEMAS does), got %q", key, term, text)
+				t.Errorf("Go %s description must mention %q, got %q", key, term, text)
 			}
 		}
 	}
 
+	if !slices.Equal(goNames, wantOrder) {
+		t.Errorf("served tool order %v does not match docs/mcp-tools.json order %v", goNames, wantOrder)
+	}
 	if !slices.Equal(goNames, mcpserver.ToolNames()) {
 		t.Errorf("the tool names %v do not match tools/list order %v", mcpserver.ToolNames(), goNames)
 	}

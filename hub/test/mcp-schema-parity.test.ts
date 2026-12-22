@@ -1,29 +1,14 @@
-// MCP tool schema parity (v2.8.45 #4).
+// MCP tool schema parity.
 //
-// The Cloudflare hub's `MCP_TOOL_SCHEMAS` (hub/src/mcp.ts) and the Go hub's `buildMCPCanonicalToolDefinitions()`
-// (internal/hub/mcp_tools.go) must declare the same tools and the same input properties. This file records the
-// TypeScript side as a contract in test/fixtures/hub-parity/mcp-tool-schemas.json and fails when the two disagree;
-// internal/hub/mcp_tools_parity_test.go checks the Go definitions against the same file. A schema change on either
-// side therefore fails CI until both sides (and the fixture) move together.
-//
-// After an intended TS schema change, regenerate with EDGEFETCH_PARITY_UPDATE=1, then update the Go definitions
-// until `go test ./internal/hub -run TestMCPToolSchemaParity` passes.
+// Both hubs read the canonical tool definitions from docs/mcp-tools.json. This suite verifies that the Worker's
+// live `tools/list` response matches docs/mcp-tools.json (names, order, inputSchema property paths, and required
+// description mentions), while internal/hub/mcp_tools_parity_test.go verifies the Go hub's `tools/list` against
+// the same file.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
+import type { McpServerDeps } from '../src/mcp-call.ts';
 import { handleMcpRequest } from '../src/mcp.ts';
-
-
-const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
-const contractPath = resolve(hubDir, 'test', 'fixtures', 'hub-parity', 'mcp-tool-schemas.json');
-
-interface ParityContract {
-  about: string;
-  tools: Record<string, string[]>;
-  requiredMentions: Record<string, string[]>;
-}
 
 /**
  * Facts both hubs must state in their schema text, keyed by `<tool>` (tool description) or `<tool>.<property>`
@@ -44,16 +29,12 @@ const REQUIRED_MENTIONS: Record<string, string[]> = {
   ],
 };
 
-function mentionText(key: string): string {
-  const [tool, prop] = key.split('.') as [string, string | undefined];
-  if (prop) {
-    const p = (MCP_TOOL_SCHEMAS[tool] as JsonSchemaish & { properties?: Record<string, { description?: string }> }).properties?.[prop];
-    return String((p as { description?: string } | undefined)?.description ?? '');
-  }
-  return String(buildCanonicalMcpToolSchemas().find((t) => t.name === tool)?.description ?? '');
-}
-
-type JsonSchemaish = { type?: unknown; properties?: Record<string, JsonSchemaish>; items?: JsonSchemaish };
+type JsonSchemaish = {
+  type?: unknown;
+  description?: string;
+  properties?: Record<string, JsonSchemaish>;
+  items?: JsonSchemaish;
+};
 
 /** Top-level property names plus one level of nesting (`obj.key`, `arr[].key`); mirrored in the Go parity test. */
 function schemaPropertyPaths(schema: JsonSchemaish): string[] {
@@ -70,36 +51,82 @@ function schemaPropertyPaths(schema: JsonSchemaish): string[] {
   return out.sort();
 }
 
-function currentContract(): ParityContract {
-  const tools: Record<string, string[]> = {};
-  for (const name of Object.keys(MCP_TOOL_SCHEMAS).sort()) {
-    tools[name] = schemaPropertyPaths(MCP_TOOL_SCHEMAS[name] as JsonSchemaish);
-  }
-  return {
-    about:
-      'MCP tool input-schema contract recorded from hub/src/mcp-tools.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts ' +
-      '(EDGEFETCH_PARITY_UPDATE=1 regenerates it). internal/hub/mcp_tools_parity_test.go holds the Go hub tools/list to it.',
-    tools,
-    requiredMentions: REQUIRED_MENTIONS,
+test('MCP schema parity: Worker tools/list matches canonical docs/mcp-tools.json', async () => {
+  const owner = 'test-caller-secret-0123456789abcdef';
+  const unreachable = async (): Promise<never> => {
+    throw new Error('tools/list must not execute any tool handler');
   };
-}
-
-test('MCP schema parity: MCP_TOOL_SCHEMAS matches the recorded Go/TS contract', () => {
-  const current = currentContract();
-  if (process.env.EDGEFETCH_PARITY_UPDATE === '1') {
-    writeFileSync(contractPath, `${JSON.stringify(current, null, 2)}\n`);
-  }
-  const recorded = JSON.parse(readFileSync(contractPath, 'utf8')) as ParityContract;
-  assert.deepEqual(
-    current.tools,
-    recorded.tools,
-    'MCP_TOOL_SCHEMAS drifted from test/fixtures/hub-parity/mcp-tool-schemas.json. Regenerate with EDGEFETCH_PARITY_UPDATE=1 ' +
-      'and update buildMCPCanonicalToolDefinitions() in internal/hub/mcp_tools.go to match.',
+  const mcpResp = await handleMcpRequest(
+    new Request('https://hub.example/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${owner}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2025-03-26',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    }),
+    new URL('https://hub.example/mcp'),
+    {
+      ownerSecret: owner,
+      listFleet: unreachable,
+      executeFetch: unreachable,
+      executeScrape: unreachable,
+      executeExtract: unreachable,
+      executeMap: unreachable,
+      executeCrawl: unreachable,
+      executeSearch: unreachable,
+      searchCollection: unreachable,
+      executeInteract: unreachable,
+      readArtifact: unreachable,
+      searchArtifact: unreachable,
+      executeJobs: unreachable,
+      findExtractors: () => {
+        throw new Error('tools/list must not execute any tool handler');
+      },
+      executeCompany: unreachable,
+      executeSalaries: unreachable,
+      executeCatalog: unreachable,
+      executeAgent: unreachable,
+      discoverMcps: unreachable,
+      executeQueryMcp: unreachable,
+    } as unknown as McpServerDeps,
   );
-  assert.deepEqual(current.requiredMentions, recorded.requiredMentions, 'requiredMentions drifted; regenerate with EDGEFETCH_PARITY_UPDATE=1');
+  assert.equal(mcpResp.status, 200);
+  const body = (await mcpResp.json()) as {
+    result: { tools: Array<{ name: string; description?: string; inputSchema: JsonSchemaish }> };
+  };
+  const served = body.result.tools;
+  const canonical = buildCanonicalMcpToolSchemas();
+
+  assert.deepEqual(
+    served.map((t) => t.name),
+    canonical.map((t) => t.name),
+    'Worker tools/list order must match docs/mcp-tools.json',
+  );
+
+  const servedByName = new Map(served.map((t) => [t.name, t]));
+  for (const tool of canonical) {
+    const got = servedByName.get(tool.name);
+    assert.ok(got, `Worker tools/list missing tool "${tool.name}"`);
+    assert.deepEqual(
+      schemaPropertyPaths(got.inputSchema),
+      schemaPropertyPaths(tool.inputSchema as JsonSchemaish),
+      `Worker schema property paths drifted for tool "${tool.name}"`,
+    );
+  }
+
   for (const [key, terms] of Object.entries(REQUIRED_MENTIONS)) {
-    const text = mentionText(key);
-    for (const term of terms) assert.ok(text.includes(term), `MCP_TOOL_SCHEMAS ${key} description must mention "${term}"`);
+    const [toolName, prop] = key.split('.') as [string, string | undefined];
+    const servedTool = servedByName.get(toolName);
+    assert.ok(servedTool, `Worker tools/list missing "${toolName}" for required mention check`);
+    const text = prop
+      ? String(servedTool.inputSchema.properties?.[prop]?.description ?? '')
+      : String(servedTool.description ?? '');
+    for (const term of terms) {
+      assert.ok(text.includes(term), `Worker tools/list ${key} description must mention "${term}"`);
+    }
   }
 });
 

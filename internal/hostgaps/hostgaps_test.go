@@ -32,7 +32,7 @@ func TestList(t *testing.T) {
 	if len(got) != 3 || got[0].Host != "portal.example" || got[1].Host != "jobs.ashbyhq.com" || got[2].Host != "failing.example" {
 		t.Fatalf("got %+v", got)
 	}
-	if g := got[0]; g.BrowserSharePct != 83.3 || g.AvgDurationMs != 8100 || g.HasAdapter || g.ProposeCommand == "" {
+	if g := got[0]; g.BrowserSharePct != 83.3 || g.AvgDurationMs != 8100 || g.HasAdapter || g.ProposeCommand != "edgefetch adapter-where https://portal.example" {
 		t.Errorf("got %+v", g)
 	}
 	if g := got[1]; !g.HasAdapter || g.MatchedAdapterID != "ashby" || g.ProposeCommand != "" {

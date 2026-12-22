@@ -47,9 +47,8 @@ step that fails, saying why.
    c) Structured data inside the HTML: JSON-LD, __NEXT_DATA__, __NUXT_DATA__, SSR state. Use `htmlRoutes` with
       `mode: dsl_v2` (`source.kind: html` or `source.kind: hydration`).
    d) CSS selectors, `<table>`, or `<dl>` on server-rendered HTML. Use `htmlRoutes` with `mode: dsl_v2`.
-   Start from the proposer or `adapter:new` scaffold. `docs/adapters/DSL.md` describes every field, and
+   Start from the `adapter:new` scaffold. `docs/adapters/DSL.md` describes every field, and
    `docs/adapters/adapter.schema.json` checks them in the editor:
-     cd hub && npm run adapter:propose -- <url>            (dry run: prints a draft manifest)
      cd hub && npm run adapter:new <category>/<id>         (scaffolds pure-data `dsl: 2` twin; add `--html` for HTML)
 
 3. Write the manifest (`internal/extract/adapters/<category>/<id>/adapter.yaml`).

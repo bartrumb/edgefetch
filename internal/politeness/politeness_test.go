@@ -327,22 +327,32 @@ func TestSSRFGuardBlocksPrivateLoopbackCGNATAndIPv6TransitionRanges(t *testing.T
 		"[64:ff9b:1::7f00:1]:443",   // Local-use NAT64 wrapping 127.0.0.1!
 		"[2002:c0a8:101::1]:443",    // 6to4 wrapping 192.168.1.1
 		"[2001:0000:4136:e378:8000:63bf:3fff:fdd2]:443", // Teredo tunnel
-		"0.1.2.3:443",              // RFC 1122 0.0.0.0/8 "this network"
-		"[fec0::1]:443",            // RFC 3879 deprecated site-local IPv6
-		"[::7f00:1]:443",           // RFC 4291 deprecated IPv4-compatible IPv6 (127.0.0.1)
-		"[::ffff:0:127.0.0.1]:443", // RFC 2765 SIIT IPv4-translated IPv6
-		"[100::1]:443",             // RFC 6666 discard prefix
-		"[2001:db8::1]:443",        // RFC 3849 documentation prefix
-		"192.88.99.1:443",          // RFC 7526 deprecated 6to4 relay anycast
-		"[3fff::1]:443",            // RFC 9637 IPv6 documentation prefix
-		"[2001:10::1]:443",         // RFC 4843 ORCHID
-		"[2001:20::1]:443",         // RFC 7343 ORCHIDv2
-		"[5f00::1]:443",            // RFC 9602 SRv6 SIDs / outside 2000::/3
-		"[4000::1]:443",            // IANA reserved IPv6 outside 2000::/3 global unicast
+		"0.1.2.3:443",                 // RFC 1122 0.0.0.0/8 "this network"
+		"[fec0::1]:443",               // RFC 3879 deprecated site-local IPv6
+		"[::7f00:1]:443",              // RFC 4291 deprecated IPv4-compatible IPv6 (127.0.0.1)
+		"[::ffff:0:127.0.0.1]:443",    // RFC 2765 SIIT IPv4-translated IPv6
+		"[100::1]:443",                // RFC 6666 discard prefix
+		"[2001:db8::1]:443",           // RFC 3849 documentation prefix
+		"192.88.99.1:443",             // RFC 7526 deprecated 6to4 relay anycast
+		"[3fff::1]:443",               // RFC 9637 IPv6 documentation prefix
+		"[2001:10::1]:443",            // RFC 4843 ORCHID
+		"[2001:20::1]:443",            // RFC 7343 ORCHIDv2
+		"[5f00::1]:443",               // RFC 9602 SRv6 SIDs / outside 2000::/3
+		"[4000::1]:443",               // IANA reserved IPv6 outside 2000::/3 global unicast
+		"100.64.0.1:443",              // RFC 6598 CGNAT base
+		"[::ffff:10.0.0.1]:443",       // IPv4-mapped RFC 1918
+		"[2001::1]:443",               // Teredo 2001::/32
+		"[2001:2::1]:443",             // RFC 5180 benchmarking 2001:2::/48
+		"[2002:7f00:1::1]:443",        // 6to4 loopback 2002::/16
+		"[0:0:0:0:0:ffff:7f00:1]:443", // Expanded hex IPv4-mapped loopback
+		"[64:ff9b:1::1]:443",          // Local-use NAT64 64:ff9b:1::/48
 	}
 	for _, addr := range blocked {
 		if err := CheckPublicPeerAddress(addr); err == nil {
 			t.Errorf("SECURITY: expected %s to be blocked by SSRF guard, but it was allowed", addr)
+		}
+		if err := RejectNonPublicPeer("tcp", addr, nil); !errors.Is(err, ErrNonPublicPeer) {
+			t.Errorf("SECURITY: RejectNonPublicPeer(%s) = %v, want ErrNonPublicPeer", addr, err)
 		}
 	}
 
@@ -357,6 +367,9 @@ func TestSSRFGuardBlocksPrivateLoopbackCGNATAndIPv6TransitionRanges(t *testing.T
 	for _, addr := range allowed {
 		if err := CheckPublicPeerAddress(addr); err != nil {
 			t.Errorf("expected public peer %s allowed, got %v", addr, err)
+		}
+		if err := RejectNonPublicPeer("tcp", addr, nil); err != nil {
+			t.Errorf("expected RejectNonPublicPeer(%s) nil, got %v", addr, err)
 		}
 	}
 

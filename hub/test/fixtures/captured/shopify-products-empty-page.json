@@ -1,0 +1,10 @@
+{
+  "url": "https://store.xkcd.com/products.json?limit=250&page=2",
+  "capturedAt": "2026-12-22T05:30:24.558Z",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "etag": "\"sfr:computation:v2:2b8ac04263117b1ce9d885b93cae1ff4edc623c7e845f33a44cc052c10c375c6\""
+  },
+  "body": "{\"products\":[]}"
+}

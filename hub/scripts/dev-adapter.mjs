@@ -553,12 +553,14 @@ export function runAdapterDevPass({
       const diffs = [];
       const tCase0 = performance.now();
 
+      const payloadBody = pc.body ?? pc.mockPayload;
+
       if (pc.mode === 'twin' && pc.allowPageKeyTwins === true) {
         const offRes = evalAdapterFixtureWasm(
           {
             manifestJson,
             url: pc.inputUrl,
-            body: pc.mockPayload,
+            body: payloadBody,
             mode: 'twin',
             allowPageKeyTwins: false,
           },
@@ -579,7 +581,7 @@ export function runAdapterDevPass({
         {
           manifestJson,
           url: pc.inputUrl,
-          body: pc.mockPayload,
+          body: payloadBody,
           contentType: pc.contentType || (pc.mode === 'html' ? 'text/html' : ''),
           mode: pc.mode || 'auto',
           allowPageKeyTwins: pc.allowPageKeyTwins,

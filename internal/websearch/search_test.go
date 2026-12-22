@@ -527,4 +527,17 @@ func TestSearchReturnsErrorWhenAllAttemptedExternalProvidersFail(t *testing.T) {
 	if errs := errorsOf(budgetReply); len(errs) != 1 || errs[0] != (ProviderError{"serper", "budget_exceeded"}) {
 		t.Fatalf("budget exceeded providerErrors = %+v, want [{serper budget_exceeded}]", errs)
 	}
+
+	// (g) Mixed failure: one provider fails with 500 while another is dropped by budget cap -> both preserved in providerErrors.
+	mixedHub := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 500, Body: "down"}
+	}}
+	mixedReply := mixedHub.run(searchFor(`{"query":"mixed fail","mode":"rrf","budgetUsd":0.002}`, "serper", "brave"))
+	if mixedReply.Status != 502 || mixedReply.Body["ok"] != false || mixedReply.Body["error"] != "search_providers_failed" {
+		t.Fatalf("mixed fail reply: status=%d body=%+v", mixedReply.Status, mixedReply.Body)
+	}
+	errs := errorsOf(mixedReply)
+	if !slices.Contains(errs, ProviderError{"serper", "upstream_error"}) || !slices.Contains(errs, ProviderError{"brave", "budget_exceeded"}) {
+		t.Fatalf("mixed fail providerErrors = %+v, want both serper upstream_error and brave budget_exceeded", errs)
+	}
 }

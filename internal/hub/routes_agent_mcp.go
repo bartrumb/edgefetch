@@ -252,6 +252,7 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 	out := map[string]any{"ok": true, "provider": res.Provider, "query": q, "results": hits}
 	maps.Copy(out, res.Details)
 	if res.Status >= http.StatusBadRequest {
+		out["ok"] = false
 		statusOut = res.Status
 	}
 	return out, statusOut

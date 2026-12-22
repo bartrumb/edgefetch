@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -166,7 +167,11 @@ func (h *RouteHandler) searchForJobs(ctx context.Context, req jobs.WebSearchRequ
 	if res == nil || res.Provider == "" {
 		return jobs.WebSearchReply{}, errors.New("no web search provider answered")
 	}
-	reply := jobs.WebSearchReply{Status: http.StatusOK, ProviderErrors: res.FailedProviders}
+	reply := jobs.WebSearchReply{
+		Status:         cmp.Or(res.Status, http.StatusOK),
+		Failed:         res.Details["ok"] == false,
+		ProviderErrors: res.FailedProviders,
+	}
 	for _, r := range res.Results {
 		reply.Hits = append(reply.Hits, jobs.FallbackSearchHit{Title: r.Title, URL: r.URL, Description: r.Description, Snippet: r.Snippet})
 	}

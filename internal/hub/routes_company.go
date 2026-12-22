@@ -92,7 +92,7 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 		}
 		return map[string]any{"ok": false, "error": code, "message": msg}, status
 	}
-	if !slices.ContainsFunc(profile.Sources, func(s string) bool { return s != "" && s != "input" }) {
+	if !slices.ContainsFunc(profile.Sources, func(s string) bool { return s != "" && s != company.SourceInput }) {
 		status = http.StatusBadGateway
 		return map[string]any{
 			"ok":        false,

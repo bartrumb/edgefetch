@@ -921,11 +921,9 @@ func (s *Search) reply(now int64) *SearchReply {
 			body["ok"] = false
 			body["error"] = "search_providers_failed"
 			body["retryable"] = status == 503
-			if len(failed) == 0 {
-				for _, c := range s.Calls[:len(s.Plan.Skipped)] {
-					if c.Code != "" {
-						failed = append(failed, ProviderError{c.Provider, c.Code})
-					}
+			for _, c := range s.Calls[:len(s.Plan.Skipped)] {
+				if c.Code != "" {
+					failed = append(failed, ProviderError{c.Provider, c.Code})
 				}
 			}
 		}

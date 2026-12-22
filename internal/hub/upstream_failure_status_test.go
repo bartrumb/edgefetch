@@ -10,6 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 func TestExecuteCompanyFailsWhenAllExternalSourcesFail(t *testing.T) {
@@ -182,5 +183,13 @@ func TestExecuteSearchPropagatesProviderFailureStatusAndErrors(t *testing.T) {
 	}
 	if errs, _ := out["providerErrors"].([]map[string]any); len(errs) != 1 {
 		t.Fatalf("ExecuteSearch providerErrors = %+v, want 1 preserved error", out["providerErrors"])
+	}
+
+	jobReply, err := h.searchForJobs(context.Background(), jobs.WebSearchRequest{Query: "all fail", MaxResults: 5}, "owner")
+	if err != nil {
+		t.Fatalf("searchForJobs unexpected err: %v", err)
+	}
+	if jobReply.Status != http.StatusBadGateway || !jobReply.Failed || jobReply.ProviderErrors != 1 {
+		t.Fatalf("searchForJobs = %+v, want status=502 failed=true providerErrors=1", jobReply)
 	}
 }

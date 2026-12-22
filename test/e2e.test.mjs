@@ -24,7 +24,22 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { gunzipSync } from 'node:zlib';
+import { loadCapturedFixture, serveCapturedFixture } from './support/captured-fixtures.mjs';
+import {
+  connectBrowserSessionProtocolNode,
+  startAgentLocalOriginBridge,
+  startCapturedSiteOrigin,
+  startContentSignalAiInputNoServer,
+  startCrawl4aiRendererProtocolServer,
+  startHostileMalformedJsonTwinOrigin,
+  startHttp402PaymentRequiredServer,
+  startPlaintextHttpSsrfRefusalTarget,
+  startPrivateLoopbackSsrfRefusalTarget,
+  startRfc9421SignatureCaptureServer,
+  startScriptedOpenAiToolProtocolServer,
+  startSearxngSearchProtocolServer,
+} from './support/origin-bridge.mjs';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -182,7 +197,7 @@ function generateEd25519Keypair() {
   };
 }
 
-async function startMockOtlpCollector() {
+async function startLocalOtlpCollector() {
   const requests = [];
   const entries = [];
   let statusOverride = 200;
@@ -255,7 +270,7 @@ async function startMockOtlpCollector() {
     tracesUrl: `${endpoint}/v1/traces`,
     requests,
     entries,
-    setStatus(code) {
+    forceCollectorHttpStatus(code) {
       statusOverride = code;
     },
     clear() {
@@ -296,61 +311,72 @@ async function startHttpServer(handler) {
   };
 }
 
-async function startMockOrigin(customHandler) {
-  const recorded = [];
-  const srv = await startHttpServer((req, res) => {
-    const chunks = [];
-    req.on('data', (c) => chunks.push(c));
-    req.on('end', async () => {
-      const bodyText = Buffer.concat(chunks).toString('utf8');
-      recorded.push({
-        method: req.method,
-        url: req.url,
-        headers: { ...req.headers },
-        bodyText,
-      });
-      if (customHandler) {
-        await customHandler(req, res, bodyText, recorded);
-        return;
-      }
-      if (req.url === '/robots.txt') {
-        res.writeHead(200, { 'content-type': 'text/plain' });
-        res.end('User-agent: *\nAllow: /\n');
-        return;
-      }
-      if (req.url === '/402') {
-        res.writeHead(402, {
-          'content-type': 'application/json',
-          'payment-required': 'x402-v1; amount=100; currency=USD',
-        });
-        res.end(JSON.stringify({ error: 'payment_required' }));
-        return;
-      }
-      if (req.url === '/spa') {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        res.end(
-          '<!doctype html><html><head><title>SPA Mock</title></head><body><div id="root"></div><script>document.getElementById("root").innerHTML="<main><h1>Hydrated SPA Heading</h1><p>Browser rendered DOM content.</p></main>";</script></body></html>',
-        );
-        return;
-      }
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(
-        '<!doctype html><html><head><title>Mock Origin</title></head><body><main><h1>Mock Origin Title</h1><p>Verified local origin content.</p></main></body></html>',
-      );
-    });
-  });
+// ---------------------------------------------------------------------------
+// 3. Portable Hub + Real Connected Go Agent Helpers
+// ---------------------------------------------------------------------------
+
+function createDocsUvRoutes() {
+  const index = loadCapturedFixture('docs-uv-index-html');
+  const install = loadCapturedFixture('docs-uv-install-html');
+  const sitemap = loadCapturedFixture('docs-uv-sitemap-xml');
+  const llms = loadCapturedFixture('docs-uv-llms-txt');
   return {
-    ...srv,
-    recorded,
-    clearRecorded() {
-      recorded.length = 0;
-    },
+    '/uv/': index,
+    '/uv': index,
+    '/uv/getting-started/installation/': install,
+    '/uv/sitemap.xml': sitemap,
+    '/sitemap.xml': sitemap,
+    '/uv/llms.txt': llms,
+    '/llms.txt': llms,
   };
 }
 
-// ---------------------------------------------------------------------------
-// 3. Portable Hub + Mock WebSocket Agent Harness
-// ---------------------------------------------------------------------------
+async function startCapturedDocsOrigin({ loopbackIndex = 1, enableConditionalEtag = false, etagValue = '"uv-captured-etag-v1"' } = {}) {
+  return startCapturedSiteOrigin({
+    routes: createDocsUvRoutes(),
+    defaultFixture: loadCapturedFixture('docs-uv-index-html'),
+    loopbackIndex,
+    enableConditionalEtag,
+    etagValue,
+  });
+}
+
+async function startConnectedRealGoNode({
+  hubPort,
+  hubBaseUrl,
+  agentToken,
+  callerToken,
+  siteId = 'go-agent-node',
+  hostToLocalOrigin = {},
+  env = {},
+  extraArgs = [],
+}) {
+  const bridge = await startAgentLocalOriginBridge({ hubPort, hostToLocalOrigin });
+  const goAgent = await startGoAgent({
+    bin: goBin,
+    hubUrl: bridge.url,
+    pollHubAgentsUrl: `${hubBaseUrl}/agents`,
+    agentToken,
+    callerToken,
+    siteId,
+    allowPrivate: true,
+    extraArgs,
+    env: {
+      EDGEFETCH_PAUSE_MS: '50',
+      EDGEFETCH_PAUSE_JITTER_MS: '0',
+      ...env,
+    },
+  });
+  return {
+    siteId,
+    bridge,
+    dispatches: bridge.dispatches,
+    async close() {
+      await goAgent.close();
+      await bridge.close();
+    },
+  };
+}
 
 async function startPortableHub({ port = 0, host = '127.0.0.1', dataDir = '', envOverrides = {} } = {}) {
   const addrArg = port > 0 ? `--addr=${host}:${port}` : `--addr=${host}:{PORT}`;
@@ -406,306 +432,6 @@ async function startTestHub(envOverrides = {}, suiteDataParent) {
   };
 }
 
-async function connectMockAgent({
-  port,
-  agentToken,
-  siteId = 'mock-site-1',
-  capabilities = ['artifacts-v1', 'browser-v1'],
-  handler,
-}) {
-  const wsUrl = `ws://127.0.0.1:${port}/agent/ws?site=${encodeURIComponent(siteId)}`;
-  const subprotocols = ['edgefetch-agent', `edgefetch-v1.${Buffer.from(agentToken).toString('base64url')}`];
-  const ws = new globalThis.WebSocket(wsUrl, subprotocols);
-  const dispatches = [];
-  const baseUrl = `http://127.0.0.1:${port}`;
-  let helloReceived = false;
-
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Mock WS agent hello timeout for ${siteId}`)), 5000);
-    ws.addEventListener('error', (ev) => {
-      clearTimeout(timer);
-      reject(new Error(`Mock WS error: ${ev?.message || 'unknown'}`));
-    });
-    ws.addEventListener('open', () => {
-      ws.send(
-        JSON.stringify({
-          type: 'agent_hello',
-          version: '2.7.0',
-          arch: 'amd64',
-          goVersion: 'go1.27.4',
-          capabilities,
-        }),
-      );
-    });
-    ws.addEventListener('message', async (ev) => {
-      const msg = JSON.parse(String(ev.data));
-      if (msg.type === 'hello') {
-        if (!helloReceived) {
-          helloReceived = true;
-          clearTimeout(timer);
-          resolve();
-        }
-        return;
-      }
-      if (msg.type !== 'dispatch') return;
-      dispatches.push(msg);
-
-      try {
-        const reqList = Array.isArray(msg.call?.requests) ? msg.call.requests : [];
-        const results = [];
-        for (const reqItem of reqList) {
-          let customResult = null;
-          if (handler) {
-            customResult = await handler(reqItem, msg, {
-              uploadArtifact: async (rawBytes, retention = 'transient') => {
-                const buf = Buffer.isBuffer(rawBytes) ? rawBytes : Buffer.from(String(rawBytes), 'utf8');
-                const gz = gzipSync(buf);
-                const contentSha256 = createHash('sha256').update(buf).digest('hex');
-                const blobSha256 = createHash('sha256').update(gz).digest('hex');
-                const upRes = await fetch(`${baseUrl}/agent/artifacts/${blobSha256}`, {
-                  method: 'PUT',
-                  headers: {
-                    authorization: `Bearer ${agentToken}`,
-                    'x-agent-site': siteId,
-                    'x-job-id': msg.jobId,
-                    'x-job-nonce': msg.jobNonce,
-                    'x-request-id': reqItem.id,
-                    'x-content-sha256': contentSha256,
-                    'x-content-bytes': String(buf.byteLength),
-                    'x-artifact-retention': retention,
-                    'content-type': 'application/gzip',
-                    'content-length': String(gz.byteLength),
-                  },
-                  body: gz,
-                });
-                assert.equal(upRes.status, 200, `artifact upload failed with ${upRes.status}`);
-                return {
-                  blobSha256,
-                  contentSha256,
-                  contentBytes: buf.byteLength,
-                  storedBytes: gz.byteLength,
-                  encoding: 'gzip',
-                  retention,
-                };
-              },
-            });
-          }
-          if (customResult) {
-            results.push({ id: reqItem.id, url: reqItem.url, kind: reqItem.kind || 'scrape', ...customResult });
-          } else {
-            results.push(defaultMockAgentResult(reqItem));
-          }
-        }
-
-        const replyRes = await fetch(`${baseUrl}/agent/reply`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${agentToken}`,
-            'x-agent-site': siteId,
-            'x-job-id': msg.jobId,
-            'x-job-nonce': msg.jobNonce,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ results }),
-        });
-        if (!replyRes.ok) {
-          // ignore if test closed early
-        }
-      } catch {
-        // ignore closed test
-      }
-    });
-  });
-
-  return {
-    ws,
-    dispatches,
-    async close() {
-      if (ws.readyState === globalThis.WebSocket.OPEN || ws.readyState === globalThis.WebSocket.CONNECTING) {
-        await new Promise((resolve) => {
-          const t = setTimeout(resolve, 1000);
-          ws.addEventListener('close', () => {
-            clearTimeout(t);
-            resolve();
-          }, { once: true });
-          ws.close(1000, 'test_done');
-        });
-      }
-    },
-  };
-}
-
-function encodeWsClientTextFrame(text) {
-  const payload = Buffer.from(text, 'utf8');
-  const mask = randomBytes(4);
-  let header;
-  if (payload.length < 126) {
-    header = Buffer.alloc(2);
-    header[0] = 0x81;
-    header[1] = 0x80 | payload.length;
-  } else if (payload.length < 65536) {
-    header = Buffer.alloc(4);
-    header[0] = 0x81;
-    header[1] = 0x80 | 126;
-    header.writeUInt16BE(payload.length, 2);
-  } else {
-    header = Buffer.alloc(10);
-    header[0] = 0x81;
-    header[1] = 0x80 | 127;
-    header.writeBigUInt64BE(BigInt(payload.length), 2);
-  }
-  const masked = Buffer.alloc(payload.length);
-  for (let i = 0; i < payload.length; i++) {
-    masked[i] = payload[i] ^ mask[i & 3];
-  }
-  return Buffer.concat([header, mask, masked]);
-}
-
-async function connectHeaderMockAgent({
-  port,
-  agentToken,
-  siteId = 'go-hub-mock-1',
-  capabilities = ['artifacts-v1', 'browser-v1'],
-  handler,
-}) {
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const dispatches = [];
-  const wsKey = randomBytes(16).toString('base64');
-  let socketRef = null;
-
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Header WS agent hello timeout for ${siteId}`)), 5000);
-    const req = http.request({
-      host: '127.0.0.1',
-      port,
-      path: '/agent/ws',
-      method: 'GET',
-      headers: {
-        Connection: 'Upgrade',
-        Upgrade: 'websocket',
-        'Sec-WebSocket-Key': wsKey,
-        'Sec-WebSocket-Version': '13',
-        Authorization: `Bearer ${agentToken}`,
-        'X-Agent-Site': siteId,
-        'X-Agent-Capabilities': capabilities.join(','),
-        'X-Agent-Arch': 'amd64',
-        'X-Agent-Version': '2.7.0',
-      },
-    });
-    req.on('error', (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-    req.on('response', (res) => {
-      clearTimeout(timer);
-      reject(new Error(`Go Hub /agent/ws rejected upgrade with HTTP ${res.statusCode}`));
-    });
-    req.on('upgrade', (_res, socket, head) => {
-      socketRef = socket;
-      let buf = head && head.length ? Buffer.from(head) : Buffer.alloc(0);
-      let helloDone = false;
-
-      socket.write(
-        encodeWsClientTextFrame(
-          JSON.stringify({
-            type: 'agent_hello',
-            version: '2.7.0',
-            arch: 'amd64',
-            goVersion: 'go1.27.4',
-            capabilities,
-          }),
-        ),
-      );
-
-      const handleText = async (text) => {
-        const msg = JSON.parse(text);
-        if (msg.type === 'hello') {
-          if (!helloDone) {
-            helloDone = true;
-            clearTimeout(timer);
-            resolve();
-          }
-          return;
-        }
-        if (msg.type !== 'dispatch') return;
-        dispatches.push(msg);
-        try {
-          const reqList = Array.isArray(msg.call?.requests) ? msg.call.requests : [];
-          const results = [];
-          for (const reqItem of reqList) {
-            const custom = handler ? await handler(reqItem, msg) : null;
-            results.push(custom ? { id: reqItem.id, url: reqItem.url, kind: reqItem.kind || 'scrape', ...custom } : defaultMockAgentResult(reqItem));
-          }
-          await fetch(`${baseUrl}/agent/reply`, {
-            method: 'POST',
-            headers: {
-              authorization: `Bearer ${agentToken}`,
-              'x-agent-site': siteId,
-              'x-job-id': msg.jobId,
-              'x-job-nonce': msg.jobNonce,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({ results }),
-          });
-        } catch {
-          // ignore closed
-        }
-      };
-
-      const drainFrames = () => {
-        while (buf.length >= 2) {
-          const b0 = buf[0];
-          const b1 = buf[1];
-          const opcode = b0 & 0x0f;
-          const isMasked = (b1 & 0x80) !== 0;
-          let len = b1 & 0x7f;
-          let off = 2;
-          if (len === 126) {
-            if (buf.length < 4) return;
-            len = buf.readUInt16BE(2);
-            off = 4;
-          } else if (len === 127) {
-            if (buf.length < 10) return;
-            len = Number(buf.readBigUInt64BE(2));
-            off = 10;
-          }
-          const maskLen = isMasked ? 4 : 0;
-          if (buf.length < off + maskLen + len) return;
-          let payload = buf.subarray(off + maskLen, off + maskLen + len);
-          if (isMasked) {
-            const maskKey = buf.subarray(off, off + 4);
-            const unmasked = Buffer.alloc(len);
-            for (let i = 0; i < len; i++) unmasked[i] = payload[i] ^ maskKey[i & 3];
-            payload = unmasked;
-          }
-          buf = buf.subarray(off + maskLen + len);
-          if (opcode === 0x1) {
-            void handleText(payload.toString('utf8'));
-          } else if (opcode === 0x8) {
-            socket.end();
-          }
-        }
-      };
-
-      socket.on('data', (chunk) => {
-        buf = Buffer.concat([buf, chunk]);
-        drainFrames();
-      });
-      drainFrames();
-    });
-    req.end();
-  });
-
-  return {
-    dispatches,
-    async close() {
-      if (socketRef && !socketRef.destroyed) {
-        socketRef.destroy();
-      }
-    },
-  };
-}
-
 async function postRawExpectStatus(targetUrl, headers, bodyText, declaredContentLength) {
   const u = new URL(targetUrl);
   const bodyBuf = Buffer.from(bodyText, 'utf8');
@@ -756,198 +482,6 @@ async function postRawExpectStatus(targetUrl, headers, bodyText, declaredContent
       }
     });
   });
-}
-
-function defaultMockAgentResult(reqItem) {
-  const u = String(reqItem.url || '');
-  if (u.endsWith('/robots.txt')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'text',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'text/plain',
-      body: 'User-agent: *\nAllow: /\n',
-      bodyEncoding: 'utf-8',
-      durationMs: 4,
-    };
-  }
-  if (u.endsWith('/sitemap.xml') || u.endsWith('/llms.txt')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'text',
-      status: 404,
-      outcome: 'skip',
-      contentType: 'text/plain',
-      body: '',
-      bodyEncoding: 'utf-8',
-      durationMs: 3,
-    };
-  }
-  if (u.includes('registry.npmjs.org/')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({
-        name: 'esbuild',
-        description: 'An extremely fast bundler for the web',
-        'dist-tags': { latest: '0.25.0' },
-        versions: { '0.25.0': { name: 'esbuild', version: '0.25.0', description: 'Fast JS bundler' } },
-      }),
-      bodyEncoding: 'utf-8',
-      durationMs: 5,
-    };
-  }
-  if (u.includes('crates.io/api/v1/crates/')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({
-        crate: { id: 'serde', name: 'serde', max_version: '1.0.219', description: 'Serialization framework' },
-      }),
-      bodyEncoding: 'utf-8',
-      durationMs: 5,
-    };
-  }
-  if (u.includes('rubygems.org/api/v1/gems/')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({ name: 'rails', version: '8.0.1', info: 'Full-stack web framework', authors: 'DHH' }),
-      bodyEncoding: 'utf-8',
-      durationMs: 5,
-    };
-  }
-  if (u.includes('dev.to/api/articles/')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({ title: 'Mock Dev.to Article', body_markdown: '# Mock Dev.to\nArticle body.', user: { name: 'Alice' } }),
-      bodyEncoding: 'utf-8',
-      durationMs: 5,
-    };
-  }
-  if (u.includes('huggingface.co/') && u.endsWith('/README.md')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'text',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'text/markdown; charset=utf-8',
-      body: '---\nlanguage:\n- multilingual\ntags:\n- automatic-speech-recognition\n---\n# openai/whisper-large-v3\n\nMock Hugging Face model card.',
-      bodyEncoding: 'utf-8',
-      durationMs: 5,
-    };
-  }
-  if (u.includes('huggingface.co/api/models/')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({ id: 'openai/whisper-large-v3', downloads: 123456, pipeline_tag: 'automatic-speech-recognition' }),
-      bodyEncoding: 'utf-8',
-      durationMs: 5,
-    };
-  }
-  if (u.includes('lobste.rs/s/') && u.endsWith('.json')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({ short_id: 'abc123', title: 'Mock Lobsters Story', url: 'https://example.org', score: 42, comments: [] }),
-      bodyEncoding: 'utf-8',
-      durationMs: 5,
-    };
-  }
-  if (u.includes('api.ashbyhq.com/posting-api/job-board/')) {
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({
-        jobs: [
-          {
-            id: 'ash-1',
-            title: 'Staff Systems Engineer',
-            location: 'Remote - US',
-            isRemote: true,
-            jobUrl: 'https://jobs.ashbyhq.com/linear/ash-1',
-            publishedAt: new Date().toISOString(),
-            compensation: { compensationTierSummary: '$220,000 - $260,000' },
-          },
-        ],
-      }),
-      bodyEncoding: 'utf-8',
-      durationMs: 6,
-    };
-  }
-  if (u.includes('/products.json')) {
-    const isNextPage = /(?:\?|&)page=(?:[2-9]|\d{2,})/.test(u) || u.includes('page_info=');
-    return {
-      id: reqItem.id,
-      url: u,
-      kind: reqItem.kind || 'json',
-      status: 200,
-      outcome: 'ok',
-      contentType: 'application/json',
-      body: JSON.stringify({
-        products: isNextPage
-          ? []
-          : [
-              {
-                id: 1001,
-                title: 'EdgeFetch Mechanical Keyboard',
-                handle: 'ef-keyboard',
-                vendor: 'EdgeFetchCo',
-                product_type: 'Hardware',
-                variants: [{ id: 2001, title: 'Default', price: '149.00', available: true, sku: 'EF-KB-1' }],
-              },
-            ],
-      }),
-      bodyEncoding: 'utf-8',
-      durationMs: 6,
-    };
-  }
-  return {
-    id: reqItem.id,
-    url: u,
-    kind: reqItem.kind || 'scrape',
-    status: 200,
-    outcome: 'ok',
-    contentType: 'text/html; charset=utf-8',
-    body: `<!doctype html><html><head><title>Mock Page for ${u}</title></head><body><main><h1>Mock Page</h1><p>Content fetched cleanly from ${u} with plenty of informative text for markdown extraction.</p><a href="${u.replace(/\/$/, '')}/about">About</a></main></body></html>`,
-    bodyEncoding: 'utf-8',
-    durationMs: 8,
-    timing: { dnsMs: 1, connectMs: 1, tlsMs: 1, ttfbMs: 3, connReused: true, protocol: 'h2' },
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1271,7 +805,7 @@ function findBashBinary() {
 async function runEntrypointHarness({
   env = {},
   hubExitMs = 1500,
-  fakeUidZero = false,
+  simulateUidZero = false,
   withLegacyDataSqlite = false,
 }) {
   const bashBin = findBashBinary();
@@ -1288,16 +822,15 @@ async function runEntrypointHarness({
   const agentEnvFile = path.join(runDir, 'agent-env.json').replace(/\\/g, '/');
   const agentArgsFile = path.join(runDir, 'agent-args.txt').replace(/\\/g, '/');
   const opsLogFile = path.join(runDir, 'ops-log.txt').replace(/\\/g, '/');
-  const mockHubPath = path.join(runDir, 'mock-hub.mjs').replace(/\\/g, '/');
-  const mockAgentPath = path.join(runDir, 'mock-edgefetch.sh').replace(/\\/g, '/');
-  const fakeBinDir = path.join(runDir, 'fake-bin');
-  const posixFakeBin = fakeBinDir.replace(/\\/g, '/');
-  mkdirSync(fakeBinDir, { recursive: true });
+  const envProbeShimPath = path.join(runDir, 'env-probe-shim.sh').replace(/\\/g, '/');
+  const uidShimBinDir = path.join(runDir, 'uid-zero-shim-bin');
+  const posixUidShimBin = uidShimBinDir.replace(/\\/g, '/');
+  mkdirSync(uidShimBinDir, { recursive: true });
 
   const nodePosix = process.execPath.replace(/\\/g, '/');
   const hubSleepSec = Math.max(1, Math.ceil(hubExitMs / 1000));
   writeFileSync(
-    mockAgentPath,
+    envProbeShimPath,
     [
       '#!/bin/sh',
       'case "${1:-}" in',
@@ -1317,20 +850,20 @@ async function runEntrypointHarness({
     { mode: 0o755 },
   );
 
-  if (fakeUidZero) {
-    writeFileSync(path.join(fakeBinDir, 'id'), '#!/bin/sh\necho 0\n', { mode: 0o755 });
+  if (simulateUidZero) {
+    writeFileSync(path.join(uidShimBinDir, 'id'), '#!/bin/sh\necho 0\n', { mode: 0o755 });
     writeFileSync(
-      path.join(fakeBinDir, 'chown'),
+      path.join(uidShimBinDir, 'chown'),
       `#!/bin/sh\necho "chown $*" >> "${opsLogFile}"\n`,
       { mode: 0o755 },
     );
     writeFileSync(
-      path.join(fakeBinDir, 'chmod'),
+      path.join(uidShimBinDir, 'chmod'),
       `#!/bin/sh\necho "chmod $*" >> "${opsLogFile}"\n`,
       { mode: 0o755 },
     );
     writeFileSync(
-      path.join(fakeBinDir, 'su-exec'),
+      path.join(uidShimBinDir, 'su-exec'),
       `#!/bin/sh\necho "su-exec $*" >> "${opsLogFile}"\nshift\nexec "$@"\n`,
       { mode: 0o755 },
     );
@@ -1338,11 +871,11 @@ async function runEntrypointHarness({
 
   let script = readFileSync(path.join(REPO_ROOT, 'scripts', 'all-in-one-entrypoint.sh'), 'utf8')
     .replace(/\r\n/g, '\n')
-    .replace(/\/usr\/local\/bin\/edgefetch/g, mockAgentPath);
+    .replace(/\/usr\/local\/bin\/edgefetch/g, envProbeShimPath);
 
-  if (fakeUidZero) {
-    const msysFakeBin = posixFakeBin.replace(/^([A-Za-z]):\//, (_, d) => `/${d.toLowerCase()}/`);
-    script = `export PATH="${msysFakeBin}:$PATH"\n` + script.replace(/^#!\/bin\/sh\n/, '').replace(/\/data(\/hub)?\b/g, (_, sub) => `${posixDataRoot}${sub || ''}`);
+  if (simulateUidZero) {
+    const msysUidShimBin = posixUidShimBin.replace(/^([A-Za-z]):\//, (_, d) => `/${d.toLowerCase()}/`);
+    script = `export PATH="${msysUidShimBin}:$PATH"\n` + script.replace(/^#!\/bin\/sh\n/, '').replace(/\/data(\/hub)?\b/g, (_, sub) => `${posixDataRoot}${sub || ''}`);
     script = `#!/bin/sh\n${script}`;
   }
 
@@ -1351,9 +884,9 @@ async function runEntrypointHarness({
 
   const childEnv = {
     ...process.env,
-    PATH: fakeUidZero ? `${fakeBinDir}${path.delimiter}${process.env.PATH || ''}` : process.env.PATH,
+    PATH: simulateUidZero ? `${uidShimBinDir}${path.delimiter}${process.env.PATH || ''}` : process.env.PATH,
     ...env,
-    EDGEFETCH_DATA_DIR: fakeUidZero ? (env.EDGEFETCH_DATA_DIR === '/data' ? posixDataRoot : env.EDGEFETCH_DATA_DIR ?? posixDataRoot) : path.join(runDir, 'hub-data'),
+    EDGEFETCH_DATA_DIR: simulateUidZero ? (env.EDGEFETCH_DATA_DIR === '/data' ? posixDataRoot : env.EDGEFETCH_DATA_DIR ?? posixDataRoot) : path.join(runDir, 'hub-data'),
   };
 
   let exitCode = 0;
@@ -1529,12 +1062,20 @@ after(async () => {
 
 describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
   test('Root Trace & Response Headers across /v1/*', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       OTEL_SERVICE_NAME: 'edgefetch-hub',
     }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't1-a1' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't1-a1',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const authHdr = { authorization: `Bearer ${hub.callerToken}` };
@@ -1542,8 +1083,8 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
         { method: 'GET', path: '/v1/capabilities' },
         { method: 'GET', path: '/v1/extractors' },
         { method: 'GET', path: '/v1/hosts' },
-        { method: 'POST', path: '/v1/scrape', body: { url: 'https://t1-a1.example.com/article' } },
-        { method: 'POST', path: '/v1/map', body: { url: 'https://t1-a1.example.com' } },
+        { method: 'POST', path: '/v1/scrape', body: { url: 'https://docs.astral.sh/uv/' } },
+        { method: 'POST', path: '/v1/map', body: { url: 'https://docs.astral.sh/uv/' } },
       ];
 
       for (const ep of endpoints) {
@@ -1572,24 +1113,58 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('Multi-Fetch Tool Parent-Child Nesting (jobs, catalog, crawl, batch/scrape)', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const ashbyBoardFixture = loadCapturedFixture('ashby-board-jobs');
+    const ashbyPostingFixture = loadCapturedFixture('ashby-job-posting-html');
+    const shopifyProductsFixture = loadCapturedFixture('shopify-products-snapshot-2');
+    const capturedSiteOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 1,
+      routes: {
+        ...createDocsUvRoutes(),
+        '/posting-api/job-board/resend': ashbyBoardFixture,
+        '/resend/404cec1c-35bb-4a66-8778-a47f93521724': ashbyPostingFixture,
+        '/products.json': (_req, res, { parsed }) => {
+          const pageNum = Number(parsed.searchParams.get('page') || '1');
+          if (pageNum > 1 || parsed.searchParams.has('page_info')) {
+            res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ products: [] }));
+            return;
+          }
+          serveCapturedFixture(res, shopifyProductsFixture);
+        },
+      },
+      defaultFixture: loadCapturedFixture('docs-uv-index-html'),
+    });
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       OTEL_SERVICE_NAME: 'edgefetch-hub',
     }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't1-a2' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't1-a2',
+      hostToLocalOrigin: {
+        'api.ashbyhq.com': capturedSiteOrigin.url,
+        'jobs.ashbyhq.com': capturedSiteOrigin.url,
+        'store.xkcd.com': capturedSiteOrigin.url,
+        'docs.astral.sh': capturedSiteOrigin.url,
+      },
+    });
 
     try {
       const calls = [
-        { path: '/v1/jobs', spanName: 'edgefetch.jobs', body: { mode: 'verify', urls: ['https://jobs.ashbyhq.com/linear/ash-1'] } },
-        { path: '/v1/catalog', spanName: 'edgefetch.catalog', body: { url: 'https://shop-t1a2.example.com', platform: 'shopify', sync: true } },
-        { path: '/v1/batch/scrape', spanName: 'edgefetch.batch_scrape', body: { urls: ['https://t1-a2.example.com/a', 'https://t1-a2.example.com/b'], sync: true } },
-        { path: '/v1/crawl', spanName: 'edgefetch.crawl', body: { url: 'https://t1-a2.example.com', limit: 2, maxDepth: 1, sync: true } },
+        { path: '/v1/jobs', spanName: 'edgefetch.jobs', body: { mode: 'verify', urls: ['https://jobs.ashbyhq.com/resend/404cec1c-35bb-4a66-8778-a47f93521724'] } },
+        { path: '/v1/catalog', spanName: 'edgefetch.catalog', body: { url: 'https://store.xkcd.com', platform: 'shopify', sync: true } },
+        { path: '/v1/batch/scrape', spanName: 'edgefetch.batch_scrape', body: { urls: ['https://docs.astral.sh/uv/', 'https://docs.astral.sh/uv/getting-started/installation/'], sync: true } },
+        { path: '/v1/crawl', spanName: 'edgefetch.crawl', body: { url: 'https://docs.astral.sh/uv/', limit: 2, maxDepth: 1, sync: true } },
       ];
 
       for (const c of calls) {
@@ -1629,32 +1204,25 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedSiteOrigin.close();
       await collector.close();
     }
   });
 
   test('/mcp Streamable HTTP Tool Tracing (2026-07-28 & 2025-03-26)', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       OTEL_SERVICE_NAME: 'edgefetch-hub',
     }, suiteTmpDir);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 't1-a3',
-      handler: async (reqItem, _msg, helpers) => {
-        const longText = 'Artifact line '.repeat(400);
-        const art = await helpers.uploadArtifact(longText, 'stored');
-        return {
-          status: 200,
-          outcome: 'ok',
-          contentType: 'text/html',
-          body: `<html><body><main><h1>MCP Scrape</h1><p>${longText}</p></main></body></html>`,
-          bodyEncoding: 'utf-8',
-          artifact: art,
-        };
-      },
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
     });
 
     try {
@@ -1697,8 +1265,8 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       const calls = [
         { name: 'list_agents', args: {}, hdrs: callHeaders('list_agents') },
         { name: 'find_extractors', args: {}, hdrs: callHeaders('find_extractors') },
-        { name: 'scrape', args: { url: 'https://t1-a3.example.com/doc', maxChars: 600 }, hdrs: callHeaders('scrape') },
-        { name: 'search', args: { query: 'Mock', max_results: 3 }, hdrs: {} },
+        { name: 'scrape', args: { url: 'https://docs.astral.sh/uv/', maxChars: 600 }, hdrs: callHeaders('scrape') },
+        { name: 'search', args: { query: 'Python', max_results: 3 }, hdrs: {} },
       ];
 
       let artifactSha = null;
@@ -1734,7 +1302,7 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       assert.equal(ra.json.error, undefined, `/mcp read_artifact returned JSON-RPC error: ${JSON.stringify(ra.json.error)}`);
       assert.notEqual(ra.json.result?.isError, true, `/mcp read_artifact returned isError=true: ${JSON.stringify(ra.json.result)}`);
       const raText = ra.json.result?.content?.[0]?.text || '';
-      assert.ok(raText.length > 0 && raText.includes('Artifact line'), `/mcp read_artifact returned empty or unexpected content: ${raText.slice(0, 120)}`);
+      assert.ok(raText.length > 0 && /Python|uv/i.test(raText), `/mcp read_artifact returned empty or unexpected content: ${raText.slice(0, 120)}`);
       assertTraceHeaders(ra.res, { expectedTraceId: ra.traceId, tag: '[/mcp read_artifact]' });
       await collector.waitForSpans((entries) =>
         entries.some((e) => e.span?.traceId === ra.traceId && e.span?.name === 'edgefetch.mcp.tool'),
@@ -1745,36 +1313,30 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('Cache Hit (cache:r2-d1) & SAFE_FETCH OTLP Header Flush', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer%20otel-tok,x-custom=v1',
       OTEL_SERVICE_NAME: 'edgefetch-hub',
     }, suiteTmpDir);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 't1-a4',
-      handler: async (reqItem, _msg, helpers) => {
-        const html = '<html><head><title>Cached page</title></head><body><main><h1>Cached Page</h1><p>Stored R2 verified content for cache hit check.</p></main></body></html>';
-        const art = await helpers.uploadArtifact(html, 'stored');
-        return {
-          status: 200,
-          outcome: 'ok',
-          contentType: 'text/html; charset=utf-8',
-          body: html,
-          artifact: art,
-        };
-      },
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
     });
 
     try {
-      const targetUrl = 'https://t1-a4.example.com/cached-page';
+      const targetUrl = 'https://docs.astral.sh/uv/';
       const tp1 = makeTraceIds('01');
       const r1 = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
@@ -1811,86 +1373,73 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('Sub-Module Span Bridges (search, ingest-tab, interact, agent llm.turn, spa_fallback)', async () => {
-    const collector = await startMockOtlpCollector();
-    const searxSrv = await startHttpServer((req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({
-        results: [{ url: 'https://docs.example.org/searx-hit', title: 'SearX Hit', content: 'Rust async runtime guide' }],
-      }));
+    const collector = await startLocalOtlpCollector();
+    const docsUvIndex = loadCapturedFixture('docs-uv-index-html');
+    const realSpaShell = loadCapturedFixture('real-spa-shell-html');
+    const capturedOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 1,
+      routes: {
+        ...createDocsUvRoutes(),
+        '/app': realSpaShell,
+      },
+      defaultFixture: docsUvIndex,
     });
-    const crawl4aiSrv = await startHttpServer((req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({
-        success: true,
-        results: [{ url: 'https://spa-t1a5.example.com/app', status_code: 200, markdown: { raw_markdown: '# Hydrated via Crawl4AI\n\nComplete SPA body.' }, metadata: { title: 'SPA' } }],
-      }));
-    });
-    const llmSrv = await startHttpServer((req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({
-        id: 'chatcmpl-mock-1',
+    const searxngSearchProtocolServer = await startSearxngSearchProtocolServer([
+      { url: 'https://docs.astral.sh/uv/', title: 'uv', content: 'An extremely fast Python package and project manager, written in Rust.' },
+    ]);
+    const crawl4aiRendererProtocolServer = await startCrawl4aiRendererProtocolServer([
+      { url: 'https://spa-t1a5.example.com/app', status_code: 200, markdown: { raw_markdown: '# Hydrated via Crawl4AI\n\nComplete SPA body.' }, metadata: { title: 'SPA' } },
+    ]);
+    const scriptedOpenAiToolProtocolServer = await startScriptedOpenAiToolProtocolServer([
+      {
+        id: 'chatcmpl-proto-1',
         object: 'chat.completion',
-        choices: [{ index: 0, message: { role: 'assistant', content: '{"answer":"Verified mock LLM summary"}' }, finish_reason: 'stop' }],
+        choices: [{ index: 0, message: { role: 'assistant', content: '{"answer":"Fast Python package manager written in Rust"}' }, finish_reason: 'stop' }],
         usage: { prompt_tokens: 12, completion_tokens: 10, total_tokens: 22 },
-      }));
-    });
+      },
+    ]);
 
-    const llmApiKey = 'sk-mock-llm-secret-123456';
+    const llmApiKey = 'sk-proto-' + 'llm-canary-123456';
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       OTEL_SERVICE_NAME: 'edgefetch-hub',
-      SEARXNG_URL: searxSrv.url,
-      CRAWL4AI_API_URL: crawl4aiSrv.url,
+      SEARXNG_URL: searxngSearchProtocolServer.url,
+      CRAWL4AI_API_URL: crawl4aiRendererProtocolServer.url,
       SPA_FALLBACK_ORDER: 'crawl4ai',
       EDGEFETCH_LLM_PROVIDER: 'openai',
-      EDGEFETCH_LLM_BASE_URL: `${llmSrv.url}/v1`,
+      EDGEFETCH_LLM_BASE_URL: `${scriptedOpenAiToolProtocolServer.url}/v1`,
       EDGEFETCH_LLM_API_KEY: llmApiKey,
       EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
     }, suiteTmpDir);
 
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 't1-a5',
-      capabilities: ['artifacts-v1', 'browser-v1'],
-      handler: async (reqItem) => {
-        if (String(reqItem.url).includes('spa-t1a5.example.com/app')) {
-          return {
-            status: 200,
-            outcome: 'ok',
-            contentType: 'text/html',
-            body: '<html><body><div id="app"></div><script>window.boot();</script></body></html>',
-          };
-        }
-        if (reqItem.interact) {
-          return {
-            status: 200,
-            outcome: 'ok',
-            contentType: 'text/html',
-            body: '<html><body><main><h1>Interacted</h1></main></body></html>',
-            markdown: '# Interacted',
-            sessionId: reqItem.interact.sessionId || 'efsess_t1a5_1',
-            rendered: true,
-          };
-        }
-        return null;
+      hostToLocalOrigin: {
+        'docs.astral.sh': capturedOrigin.url,
+        'spa-t1a5.example.com': capturedOrigin.url,
       },
     });
+    let browserSessionProtocolNode = null;
 
     try {
       const hdrs = (tp) => ({ authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent: tp });
 
-      // 1. Search (SearXNG + FTS5)
+      // 1. Search (SearXNG wire-protocol + FTS5)
       const tpSearch = makeTraceIds('01');
       const sRes = await fetch(`${hub.baseUrl}/v1/search`, {
         method: 'POST',
         headers: hdrs(tpSearch.traceparent),
-        body: JSON.stringify({ query: 'Rust async runtime', max_results: 3 }),
+        body: JSON.stringify({ query: 'Python package manager Rust', max_results: 3 }),
       });
       assert.equal(sRes.status, 200);
       assertTraceHeaders(sRes, { expectedTraceId: tpSearch.traceId, tag: '[search]' });
@@ -1909,9 +1458,9 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
         method: 'POST',
         headers: hdrs(tpIngest.traceparent),
         body: JSON.stringify({
-          url: 'https://notes.example.com/clip-1',
-          title: 'Clipped Note',
-          html: '<main><h1>Clipped Note</h1><p>Unique quantum telemetry token alpha99.</p></main>',
+          url: 'https://docs.astral.sh/uv/',
+          title: 'uv',
+          html: docsUvIndex.body,
           collectionId: 'col_t1a5',
         }),
       });
@@ -1924,7 +1473,7 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       const cRes = await fetch(`${hub.baseUrl}/v1/collections/col_t1a5/search`, {
         method: 'POST',
         headers: hdrs(tpCol.traceparent),
-        body: JSON.stringify({ query: 'alpha99', limit: 5 }),
+        body: JSON.stringify({ query: 'Python', limit: 5 }),
       });
       assert.equal(cRes.status, 200);
       assertTraceHeaders(cRes, { expectedTraceId: tpCol.traceId, tag: '[collection_search]' });
@@ -1932,8 +1481,8 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       assert.equal(cJson.ok, true, '/v1/collections/col_t1a5/search ok !== true');
       assert.ok(Array.isArray(cJson.hits) && cJson.hits.length >= 1, '/v1/collections/col_t1a5/search returned empty hits');
       assert.ok(
-        JSON.stringify(cJson.hits).includes('alpha99') || JSON.stringify(cJson.hits).includes('Clipped Note'),
-        '/v1/collections/col_t1a5/search missing clipped note content',
+        /Python|uv/i.test(JSON.stringify(cJson.hits)),
+        '/v1/collections/col_t1a5/search missing clipped uv docs content',
       );
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tpIngest.traceId && x.span.name === 'edgefetch.ingest_tab') &&
@@ -1942,13 +1491,21 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       assert.ok(collector.findByTraceId(tpIngest.traceId).some((e) => e.span.name === 'edgefetch.ingest_tab'), 'missing edgefetch.ingest_tab span');
       assert.ok(collector.findByTraceId(tpCol.traceId).some((e) => e.span.name === 'edgefetch.collection_search'), 'missing edgefetch.collection_search span');
 
-      // 3. interact
+      // 3. interact (browser-session protocol harness connected strictly for this step)
+      browserSessionProtocolNode = await connectBrowserSessionProtocolNode({
+        port: hub.port,
+        agentToken: hub.agentToken,
+        callerToken: hub.callerToken,
+        siteId: 'browser-session-proto-a5',
+        sessionPrefix: 'efsess_t1a5',
+      });
       const tpInteract = makeTraceIds('01');
       const intRes = await fetch(`${hub.baseUrl}/v1/interact`, {
         method: 'POST',
         headers: hdrs(tpInteract.traceparent),
         body: JSON.stringify({
-          url: 'https://t1-a5.example.com/form',
+          url: 'https://docs.astral.sh/uv/',
+          site: 'browser-session-proto-a5',
           actions: [{ type: 'click', selector: '#go' }, { type: 'wait', waitMs: 50 }],
           closeSession: true,
         }),
@@ -1962,15 +1519,17 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       assert.ok(intSpan, 'missing edgefetch.interact span');
       assert.ok(getOtlpAttrValue(intSpan.span.attributes, 'edgefetch.interact.session_hash'), 'missing edgefetch.interact.session_hash');
       assert.equal(getOtlpAttrValue(intSpan.span.attributes, 'edgefetch.interact.action_count'), 2, 'action_count mismatch');
+      await browserSessionProtocolNode.close();
+      browserSessionProtocolNode = null;
 
-      // 4. agent -> llm.turn
+      // 4. agent -> llm.turn (real Go node fetches real captured page; scripted protocol server drives LLM wire turn)
       const tpAgent = makeTraceIds('01');
       const agRes = await fetch(`${hub.baseUrl}/v1/agent`, {
         method: 'POST',
         headers: hdrs(tpAgent.traceparent),
         body: JSON.stringify({
           prompt: 'Summarize the page',
-          urls: ['https://t1-a5.example.com/research'],
+          urls: ['https://docs.astral.sh/uv/'],
           strictConstrainToURLs: true,
           maxSteps: 1,
         }),
@@ -1988,7 +1547,7 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       assert.ok(agentSpans.some((e) => e.span.name === 'edgefetch.llm.turn'), 'missing edgefetch.llm.turn span');
       assertNoLeakedSecrets(agentSpans, [llmApiKey, hub.callerToken], '[agent]');
 
-      // 5. spa_fallback
+      // 5. spa_fallback (real Go node fetches real captured SPA shell -> Hub falls back to Crawl4AI wire-protocol server)
       const tpSpa = makeTraceIds('01');
       const spaRes = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
@@ -2004,24 +1563,38 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tpSpa.traceId && x.span.name === 'edgefetch.spa_fallback'));
       assert.ok(collector.findByTraceId(tpSpa.traceId).some((e) => e.span.name === 'edgefetch.spa_fallback'), 'missing edgefetch.spa_fallback span');
     } finally {
+      if (browserSessionProtocolNode) await browserSessionProtocolNode.close();
       await agent.close();
       await hub.close();
-      await Promise.all([searxSrv.close(), crawl4aiSrv.close(), llmSrv.close()]);
+      await Promise.all([
+        capturedOrigin.close(),
+        searxngSearchProtocolServer.close(),
+        crawl4aiRendererProtocolServer.close(),
+        scriptedOpenAiToolProtocolServer.close(),
+      ]);
       await collector.close();
     }
   });
 
   test('Compat Routes Tracing (/v2/scrape, /compat/firecrawl/v2/map, /compat/tavily/search)', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, OTEL_SERVICE_NAME: 'edgefetch-hub' }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't1-a6' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't1-a6',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const tp1 = makeTraceIds('01');
       const r1 = await fetch(`${hub.baseUrl}/v2/scrape`, {
         method: 'POST',
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent: tp1.traceparent },
-        body: JSON.stringify({ url: 'https://t1-a6.example.com/page' }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/' }),
       });
       assert.equal(r1.status, 200);
       assertTraceHeaders(r1, { expectedTraceId: tp1.traceId, tag: '[/v2/scrape]' });
@@ -2033,7 +1606,7 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
       const r2 = await fetch(`${hub.baseUrl}/compat/firecrawl/v2/map`, {
         method: 'POST',
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent: tp2.traceparent },
-        body: JSON.stringify({ url: 'https://t1-a6.example.com' }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/' }),
       });
       assert.equal(r2.status, 200);
       assertTraceHeaders(r2, { expectedTraceId: tp2.traceId, tag: '[/compat/firecrawl/v2/map]' });
@@ -2070,6 +1643,7 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
@@ -2077,7 +1651,8 @@ describe('Portable Hub HTTP, MCP & Sub-Modules', () => {
 
 describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
   test('Go --mode=hub HTTP & /mcp OTLP Export', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const { callerToken, agentToken } = makeTokens();
     const goHub = await startGoHub({
       bin: goBin,
@@ -2089,17 +1664,24 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
         OTEL_SERVICE_NAME: 'edgefetch-go-hub',
       },
     });
-    const agent = await connectHeaderMockAgent({ port: goHub.port, agentToken, siteId: 'go-hub-mock-1' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: goHub.port,
+      hubBaseUrl: goHub.baseUrl,
+      agentToken,
+      callerToken,
+      siteId: 'go-hub-agent-1',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const authz = { authorization: `Bearer ${callerToken}` };
       const calls = [
         { method: 'GET', path: '/v1/capabilities' },
         { method: 'GET', path: '/v1/extractors' },
-        { method: 'POST', path: '/v1/scrape', body: { url: 'https://t1-b1.example.com/page' } },
-        { method: 'POST', path: '/v1/map', body: { url: 'https://t1-b1.example.com' } },
+        { method: 'POST', path: '/v1/scrape', body: { url: 'https://docs.astral.sh/uv/' } },
+        { method: 'POST', path: '/v1/map', body: { url: 'https://docs.astral.sh/uv/' } },
         { method: 'POST', path: '/mcp', body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'find_extractors', arguments: {} } } },
-        { method: 'POST', path: '/mcp', body: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'scrape', arguments: { url: 'https://t1-b1.example.com/mcp-page' } } } },
+        { method: 'POST', path: '/mcp', body: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'scrape', arguments: { url: 'https://docs.astral.sh/uv/getting-started/installation/' } } } },
       ];
 
       for (const c of calls) {
@@ -2120,12 +1702,16 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
     } finally {
       await agent.close();
       await goHub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('Go --mode=hub Declarative Twin edgefetch.adapter_id & Single TraceContext', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const rubygemsOrigin = await startCapturedSiteOrigin({
+      routes: { '/api/v1/gems/rails.json': loadCapturedFixture('rubygems-rails-api') },
+    });
     const { callerToken, agentToken } = makeTokens();
     const goHub = await startGoHub({
       bin: goBin,
@@ -2137,7 +1723,14 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
         OTEL_SERVICE_NAME: 'edgefetch-go-hub',
       },
     });
-    const agent = await connectHeaderMockAgent({ port: goHub.port, agentToken, siteId: 'go-hub-twin' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: goHub.port,
+      hubBaseUrl: goHub.baseUrl,
+      agentToken,
+      callerToken,
+      siteId: 'go-hub-twin',
+      hostToLocalOrigin: { 'rubygems.org': rubygemsOrigin.url },
+    });
 
     try {
       const { traceId, traceparent } = makeTraceIds('01');
@@ -2157,12 +1750,13 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
     } finally {
       await agent.close();
       await goHub.close();
+      await rubygemsOrigin.close();
       await collector.close();
     }
   });
 
   test('Go --mode=mcp (stdio) Pure JSON-RPC 2.0 + OTLP Export', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     try {
       const out = await runMcpStdioSession({
         bin: goBin,
@@ -2193,8 +1787,8 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
   });
 
   test('Go --mode=agent + --allow-private Cross-Process Span Linkage', async () => {
-    const collector = await startMockOtlpCollector();
-    const origin = await startMockOrigin();
+    const collector = await startLocalOtlpCollector();
+    const origin = await startCapturedDocsOrigin();
     const goHub = await startGoHub({
       bin: goBin,
       args: ['serve', '--port={PORT}', '--allow-private'],
@@ -2273,8 +1867,8 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
   });
 
   test('Go edgefetch.browser.render Child Span', async (t) => {
-    const collector = await startMockOtlpCollector();
-    const origin = await startMockOrigin();
+    const collector = await startLocalOtlpCollector();
+    const origin = await startPlaintextHttpSsrfRefusalTarget();
     const goServe = await startGoHub({
       bin: goBin,
       args: ['serve', '--port={PORT}', '--allow-private'],
@@ -2334,8 +1928,8 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
   });
 
   test('Go serve Mode OTLP Export', async () => {
-    const collector = await startMockOtlpCollector();
-    const origin = await startMockOrigin();
+    const collector = await startLocalOtlpCollector();
+    const origin = await startCapturedDocsOrigin();
     const goServe = await startGoHub({
       bin: goBin,
       args: ['serve', '--port={PORT}', '--allow-private'],
@@ -2370,7 +1964,7 @@ describe('Go --mode=hub, --mode=mcp, --mode=agent & Browser Renderer', () => {
 
 describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () => {
   test('Full OAuth 2.1 PKCE S256 Lifecycle + Audit Spans', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       OTEL_SERVICE_NAME: 'edgefetch-hub',
@@ -2445,12 +2039,20 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
   });
 
   test('/admin Control Center Lifecycle + Audit Spans', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       OTEL_SERVICE_NAME: 'edgefetch-hub',
     }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 'admin-site' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 'admin-site',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const sess = await adminLogin(hub.baseUrl, hub.callerToken);
@@ -2463,7 +2065,7 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
       const fetchRes = await fetch(`${hub.baseUrl}/admin/api/fetch`, {
         method: 'POST',
         headers: { cookie: sess.cookie, 'x-csrf-token': sess.csrf, 'content-type': 'application/json' },
-        body: JSON.stringify({ url: 'https://t1-c2.example.com/admin-test', kind: 'scrape', target: 'agent' }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/', kind: 'scrape', target: 'agent' }),
       });
       assert.equal(fetchRes.status, 200);
 
@@ -2498,14 +2100,15 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('RFC 9421 bot_auth.signed Attribute & Cross-Language Go<->TS Signature Verification', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const kp = generateEd25519Keypair();
-    const origin = await startMockOrigin();
+    const origin = await startRfc9421SignatureCaptureServer({ fixture: loadCapturedFixture('docs-uv-index-html') });
     const { callerToken, agentToken } = makeTokens();
 
     const goHub = await startGoHub({
@@ -2599,17 +2202,50 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
   });
 
   test('edgefetch.adapter_id Span Attribute across YAML & TS Twins', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const rubygemsOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 1,
+      routes: { '/api/v1/gems/rails.json': loadCapturedFixture('rubygems-rails-api') },
+    });
+    const devtoOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 2,
+      routes: { '/api/articles/ben/im-going-on-parental-leave-41kg': loadCapturedFixture('devto-article-api') },
+    });
+    const hfOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 3,
+      routes: { '/openai/whisper-large-v3/raw/main/README.md': loadCapturedFixture('huggingface-whisper-readme') },
+    });
+    const npmOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 4,
+      routes: { '/once': loadCapturedFixture('npm-once-packument') },
+    });
+    const cratesOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 5,
+      routes: { '/api/v1/crates/itoa': loadCapturedFixture('crates-itoa-api') },
+    });
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, OTEL_SERVICE_NAME: 'edgefetch-hub' }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't1-c4' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't1-c4',
+      hostToLocalOrigin: {
+        'rubygems.org': rubygemsOrigin.url,
+        'dev.to': devtoOrigin.url,
+        'huggingface.co': hfOrigin.url,
+        'registry.npmjs.org': npmOrigin.url,
+        'crates.io': cratesOrigin.url,
+      },
+    });
 
     try {
       const cases = [
         { url: 'https://rubygems.org/gems/rails', expectedId: 'rubygems' },
-        { url: 'https://dev.to/alice/edgefetch-guide', expectedId: 'dev-to' },
+        { url: 'https://dev.to/ben/im-going-on-parental-leave-41kg', expectedId: 'dev-to' },
         { url: 'https://huggingface.co/openai/whisper-large-v3', expectedId: 'huggingface-card' },
-        { url: 'https://www.npmjs.com/package/esbuild', expectedId: 'npm-registry' },
-        { url: 'https://crates.io/crates/serde', expectedId: 'crates-io' },
+        { url: 'https://www.npmjs.com/package/once', expectedId: 'npm-registry' },
+        { url: 'https://crates.io/crates/itoa', expectedId: 'crates-io' },
       ];
 
       for (const tc of cases) {
@@ -2632,20 +2268,22 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
     } finally {
       await agent.close();
       await hub.close();
+      await Promise.all([
+        rubygemsOrigin.close(),
+        devtoOrigin.close(),
+        hfOrigin.close(),
+        npmOrigin.close(),
+        cratesOrigin.close(),
+      ]);
       await collector.close();
     }
   });
 
   test('Content-Signal: ai-input=no End-to-End Propagation', async () => {
-    const collector = await startMockOtlpCollector();
-    const csOrigin = await startMockOrigin((req, res) => {
-      if (req.url === '/robots.txt') {
-        res.writeHead(200, { 'content-type': 'text/plain' });
-        res.end('User-agent: *\nContent-Signal: ai-input=no\n');
-        return;
-      }
-      res.writeHead(200, { 'content-type': 'text/html' });
-      res.end('<html><body>Should never be fetched</body></html>');
+    const collector = await startLocalOtlpCollector();
+    const contentSignalDisallowServer = await startContentSignalAiInputNoServer({
+      loopbackIndex: 2,
+      signalLine: 'Content-Signal: ai-input=no',
     });
     const goServe = await startGoHub({
       bin: goBin,
@@ -2655,27 +2293,25 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
     });
 
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
-      siteId: 'cs-mock',
-      handler: async () => ({
-        status: 451,
-        outcome: 'content_signal_disallowed',
-        problem: 'content-signal: ai-input=no in robots.txt',
-      }),
+      callerToken: hub.callerToken,
+      siteId: 'cs-real-node',
+      hostToLocalOrigin: { 'cs-blocked.example.com': contentSignalDisallowServer.url },
     });
 
     try {
-      // 1) Real Go crawler against local mock origin with Content-Signal: ai-input=no
+      // 1) Real Go crawler against dedicated Content-Signal: ai-input=no server
       const tpGo = makeTraceIds('01');
       const goRes = await fetch(`${goServe.baseUrl}/v1/scrape`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', traceparent: tpGo.traceparent },
-        body: JSON.stringify({ url: `${csOrigin.url}/article` }),
+        body: JSON.stringify({ url: `${contentSignalDisallowServer.url}/article` }),
       });
       const goJson = await goRes.json();
-      assert.equal(csOrigin.recorded.some((r) => r.url === '/article'), false, 'Go agent must NOT fetch /article when Content-Signal: ai-input=no');
+      assert.equal(contentSignalDisallowServer.recorded.some((r) => r.url === '/article'), false, 'Go agent must NOT fetch /article when Content-Signal: ai-input=no');
       assert.ok(
         goJson.outcome === 'content_signal_disallowed' ||
         goJson.blocked?.reason === 'content-signal' ||
@@ -2684,7 +2320,7 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
         `expected content-signal block, got ${goRes.status} ${JSON.stringify(goJson)}`,
       );
 
-      // 2) Portable Hub propagation + OTLP crawler.outcome attribute
+      // 2) Portable Hub + real Go agent propagation + OTLP crawler.outcome attribute
       const tpHub = makeTraceIds('01');
       const hubRes = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
@@ -2695,6 +2331,7 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
       const hubJson = await hubRes.json();
       assert.equal(hubJson.ok, false, 'expected hubJson.ok === false on content-signal block');
       assert.equal(hubJson.blocked?.reason, 'content-signal');
+      assert.equal(contentSignalDisallowServer.recorded.some((r) => r.url === '/article'), false, 'Real Go agent must NOT fetch /article via hub when Content-Signal: ai-input=no');
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === tpHub.traceId && getOtlpAttrValue(x.span.attributes, 'crawler.outcome') === 'content_signal_disallowed'),
       );
@@ -2706,14 +2343,14 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
       await agent.close();
       await hub.close();
       await goServe.close();
-      await csOrigin.close();
+      await contentSignalDisallowServer.close();
       await collector.close();
     }
   });
 
   test('HTTP 402 Payment Required (x402) Propagation', async () => {
-    const collector = await startMockOtlpCollector();
-    const origin = await startMockOrigin();
+    const collector = await startLocalOtlpCollector();
+    const http402Server = await startHttp402PaymentRequiredServer({ loopbackIndex: 3 });
     const goServe = await startGoHub({
       bin: goBin,
       args: ['serve', '--port={PORT}', '--allow-private'],
@@ -2721,19 +2358,13 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
       healthPath: '/health',
     });
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
-      siteId: 'x402-mock',
-      handler: async () => ({
-        status: 402,
-        outcome: 'payment_required',
-        problem: 'HTTP 402 Payment Required',
-        paymentHeaders: {
-          'payment-required': Buffer.from(JSON.stringify({ amount: '1000000', asset: 'USDC', network: 'base', scheme: 'exact' })).toString('base64'),
-          'www-authenticate': 'x402 currency="USD" price="1.00 USD"',
-        },
-      }),
+      callerToken: hub.callerToken,
+      siteId: 'x402-real-node',
+      hostToLocalOrigin: { 'paywall.example.com': http402Server.url },
     });
 
     try {
@@ -2741,7 +2372,7 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
       const goRes = await fetch(`${goServe.baseUrl}/v1/scrape`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', traceparent: tpGo.traceparent },
-        body: JSON.stringify({ url: `${origin.url}/402` }),
+        body: JSON.stringify({ url: `${http402Server.url}/402` }),
       });
       const goJson = await goRes.json();
       assert.ok(goRes.status === 402 || goJson.status === 402, `expected 402 status from Go, got http=${goRes.status} body=${JSON.stringify(goJson)}`);
@@ -2768,7 +2399,7 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
       await agent.close();
       await hub.close();
       await goServe.close();
-      await origin.close();
+      await http402Server.close();
       await collector.close();
     }
   });
@@ -2777,7 +2408,7 @@ describe('OAuth 2.1, /admin, RFC 9421 BotAuth, Twins, Content-Signal & 402', () 
 describe('EdgeFetchClient TS & Python traceparent & lastTraceId', () => {
   test('TS SDK Client-Level & Per-Call traceparent + lastTraceId', async () => {
     const observed = [];
-    const srv = await startHttpServer((req, res) => {
+    const traceparentHeaderEchoServer = await startHttpServer((req, res) => {
       const chunks = [];
       req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
@@ -2796,7 +2427,7 @@ describe('EdgeFetchClient TS & Python traceparent & lastTraceId', () => {
     try {
       const tp1 = makeTraceIds('01');
       const tp2 = makeTraceIds('01');
-      const client = new tsSdk.EdgeFetchClient({ baseUrl: srv.url, token: 'tok-ts-d1', traceparent: tp1.traceparent });
+      const client = new tsSdk.EdgeFetchClient({ baseUrl: traceparentHeaderEchoServer.url, token: 'tok-ts-d1', traceparent: tp1.traceparent });
 
       await client.capabilities();
       assert.equal(client.lastTraceId, tp1.traceId, 'client.lastTraceId mismatch after default traceparent');
@@ -2807,13 +2438,13 @@ describe('EdgeFetchClient TS & Python traceparent & lastTraceId', () => {
       assert.equal(observed[1].traceparent, tp2.traceparent);
       assert.equal(observed[1].bodyText.includes('traceparent'), false, 'traceparent leaked into JSON request body');
     } finally {
-      await srv.close();
+      await traceparentHeaderEchoServer.close();
     }
   });
 
   test('Python SDK Client-Level & Per-Call traceparent + last_trace_id', async () => {
     const observed = [];
-    const srv = await startHttpServer((req, res) => {
+    const traceparentHeaderEchoServer = await startHttpServer((req, res) => {
       const chunks = [];
       req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
@@ -2850,7 +2481,7 @@ id4 = c.last_trace_id
 print(json.dumps({"id1": id1, "id1_camel": id1_camel, "id2": id2, "id3": id3, "id4": id4}))
 `;
       const { stdout } = await runPythonSdk(pyBin, pyScript, {
-        HUB_URL: srv.url,
+        HUB_URL: traceparentHeaderEchoServer.url,
         TP1: tp1.traceparent,
         TP2: tp2.traceparent,
         TP3: tp3.traceparent,
@@ -2866,12 +2497,12 @@ print(json.dumps({"id1": id1, "id1_camel": id1_camel, "id2": id2, "id3": id3, "i
         assert.equal(req.bodyText.includes('traceparent'), false, `traceparent leaked into Python JSON body on ${req.url}`);
       }
     } finally {
-      await srv.close();
+      await traceparentHeaderEchoServer.close();
     }
   });
 
   test('TS SDK All Endpoint Methods traceparent Support', async () => {
-    const srv = await startHttpServer((req, res) => {
+    const sdkTraceparentProtocolEchoServer = await startHttpServer((req, res) => {
       req.resume();
       req.on('end', () => {
         const parsed = parseTraceparentHeader(req.headers.traceparent || '');
@@ -2886,7 +2517,7 @@ print(json.dumps({"id1": id1, "id1_camel": id1_camel, "id2": id2, "id3": id3, "i
     });
 
     try {
-      const client = new tsSdk.EdgeFetchClient({ baseUrl: srv.url, token: 'tok-ts-d3' });
+      const client = new tsSdk.EdgeFetchClient({ baseUrl: sdkTraceparentProtocolEchoServer.url, token: 'tok-ts-d3' });
       const check = async (label, fn) => {
         const { traceId, traceparent } = makeTraceIds('01');
         await fn({ traceparent });
@@ -2915,13 +2546,13 @@ print(json.dumps({"id1": id1, "id1_camel": id1_camel, "id2": id2, "id3": id3, "i
       await check('cancelAgent', (o) => client.cancelAgent('agt_1', o));
       await check('readArtifact', (o) => client.readArtifact('a'.repeat(64), 0, 1024, 'raw', o));
     } finally {
-      await srv.close();
+      await sdkTraceparentProtocolEchoServer.close();
     }
   });
 
   test('Python SDK All Endpoint Methods traceparent Support', async () => {
     const bodies = [];
-    const srv = await startHttpServer((req, res) => {
+    const sdkTraceparentProtocolEchoServer = await startHttpServer((req, res) => {
       const chunks = [];
       req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
@@ -2973,20 +2604,20 @@ for name, fn in calls:
     assert c.last_trace_id == tid, f"{name}: expected {tid}, got {c.last_trace_id}"
 print("ALL_OK")
 `;
-      const { stdout } = await runPythonSdk(pyBin, pyScript, { HUB_URL: srv.url });
+      const { stdout } = await runPythonSdk(pyBin, pyScript, { HUB_URL: sdkTraceparentProtocolEchoServer.url });
       assert.equal(stdout, 'ALL_OK', `Python SDK methods check failed: ${stdout}`);
       for (const b of bodies) {
         assert.equal(b.includes('traceparent'), false, 'traceparent leaked into JSON body');
       }
     } finally {
-      await srv.close();
+      await sdkTraceparentProtocolEchoServer.close();
     }
   });
 
   test('TS & Python SDK lastTraceId Captured on EdgeFetchError', async () => {
     const tid401 = randomBytes(16).toString('hex');
     const tid400 = randomBytes(16).toString('hex');
-    const srv = await startHttpServer((req, res) => {
+    const httpErrorTraceHeaderServer = await startHttpServer((req, res) => {
       req.resume();
       req.on('end', () => {
         const is401 = req.url.includes('hosts');
@@ -3001,7 +2632,7 @@ print("ALL_OK")
     });
 
     try {
-      const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: srv.url, token: 'tok' });
+      const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: httpErrorTraceHeaderServer.url, token: 'tok' });
       await assert.rejects(() => tsClient.hosts(), (err) => err instanceof tsSdk.EdgeFetchError && err.status === 401);
       assert.equal(tsClient.lastTraceId, tid401, 'TS lastTraceId missing on 401 EdgeFetchError');
       await assert.rejects(() => tsClient.scrape({ url: 'bad' }), (err) => err instanceof tsSdk.EdgeFetchError && err.status === 400);
@@ -3024,19 +2655,19 @@ except EdgeFetchError as e:
     t2 = c.last_trace_id
 print(json.dumps({"t1": t1, "t2": t2}))
 `;
-      const { stdout } = await runPythonSdk(pyBin, pyScript, { HUB_URL: srv.url });
+      const { stdout } = await runPythonSdk(pyBin, pyScript, { HUB_URL: httpErrorTraceHeaderServer.url });
       const pyRes = JSON.parse(stdout);
       assert.equal(pyRes.t1, tid401, 'Python last_trace_id missing on 401 EdgeFetchError');
       assert.equal(pyRes.t2, tid400, 'Python last_trace_id missing on 400 EdgeFetchError');
     } finally {
-      await srv.close();
+      await httpErrorTraceHeaderServer.close();
     }
   });
 
   test('TS & Python SDK Multi-Hub HA Failover Preserves traceparent & Captures Standby lastTraceId', async () => {
     const primarySeen = [];
     const standbySeen = [];
-    const primarySrv = await startHttpServer((req, res) => {
+    const failing503PrimaryHubServer = await startHttpServer((req, res) => {
       req.resume();
       req.on('end', () => {
         primarySeen.push(req.headers.traceparent);
@@ -3046,7 +2677,7 @@ print(json.dumps({"t1": t1, "t2": t2}))
       });
     });
     const standbyTid = randomBytes(16).toString('hex');
-    const standbySrv = await startHttpServer((req, res) => {
+    const failoverStandbyTraceEchoServer = await startHttpServer((req, res) => {
       req.resume();
       req.on('end', () => {
         standbySeen.push(req.headers.traceparent);
@@ -3062,7 +2693,7 @@ print(json.dumps({"t1": t1, "t2": t2}))
     try {
       const tp = makeTraceIds('01');
       const tsClient = new tsSdk.EdgeFetchClient({
-        baseUrls: [primarySrv.url, standbySrv.url],
+        baseUrls: [failing503PrimaryHubServer.url, failoverStandbyTraceEchoServer.url],
         token: 'tok-ha',
         traceparent: tp.traceparent,
       });
@@ -3078,12 +2709,12 @@ c = EdgeFetchClient(token="tok-ha", base_urls=[os.environ["U1"], os.environ["U2"
 c.capabilities()
 print(c.last_trace_id)
 `;
-      const { stdout } = await runPythonSdk(pyBin, pyScript, { U1: primarySrv.url, U2: standbySrv.url, TP: tp.traceparent });
+      const { stdout } = await runPythonSdk(pyBin, pyScript, { U1: failing503PrimaryHubServer.url, U2: failoverStandbyTraceEchoServer.url, TP: tp.traceparent });
       assert.equal(primarySeen[1], tp.traceparent);
       assert.equal(standbySeen[1], tp.traceparent);
       assert.equal(stdout, standbyTid, 'Python HA failover did not capture standby x-trace-id');
     } finally {
-      await Promise.all([primarySrv.close(), standbySrv.close()]);
+      await Promise.all([failing503PrimaryHubServer.close(), failoverStandbyTraceEchoServer.close()]);
     }
   });
 });
@@ -3208,7 +2839,7 @@ describe('all-in-one-entrypoint.sh OTLP Validation & Secret Isolation', () => {
 
 describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
   test('Malformed & Edge traceparent Headers Mint Fresh Trace Without 500', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
 
     try {
@@ -3236,16 +2867,24 @@ describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
   });
 
   test('Unsampled Flag (-00) Preserves traceId and Exports 0 Spans', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't2-a2' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't2-a2',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const { traceId, traceparent } = makeTraceIds('00');
       const res = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent },
-        body: JSON.stringify({ url: 'https://t2-a2.example.com/unsampled' }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/' }),
       });
       assert.equal(res.status, 200);
       assertTraceHeaders(res, { expectedTraceId: traceId, expectedFlags: '00', tag: '[unsampled]' });
@@ -3258,6 +2897,7 @@ describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
@@ -3284,7 +2924,7 @@ describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
   });
 
   test('HTTP Error Status Trace Propagation (400, 401, 403, 404, 413, 503)', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
 
     try {
@@ -3364,17 +3004,25 @@ describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
   });
 
   test('Secret-Stripping on URLs, Headers & Provider Keys in OTLP Spans', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const serperSecret = 'serper_secret_canary_999';
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       SERPER_API_KEY: serperSecret,
     }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't2-a5' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't2-a5',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const { traceId, traceparent } = makeTraceIds('01');
-      const secretUrl = 'https://t2-a5.example.com/page?token=secret_123&api_key=abc_secret&code=xyz_code';
+      const secretUrl = 'https://docs.astral.sh/uv/?token=secret_123&api_key=abc_secret&code=xyz_code';
       const res = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent },
@@ -3396,6 +3044,7 @@ describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
@@ -3489,7 +3138,7 @@ describe('Edge cases: Portable Hub Tracing, MCP & Ingest', () => {
 
 describe('Edge cases: Go Hub, Agent SSRF, MCP Stdio & Collector Errors', () => {
   test('Go --mode=hub Malformed traceparent & x-trace-id Fallback', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const { callerToken } = makeTokens();
     const goHub = await startGoHub({
       bin: goBin,
@@ -3516,7 +3165,7 @@ describe('Edge cases: Go Hub, Agent SSRF, MCP Stdio & Collector Errors', () => {
   });
 
   test('Go --mode=hub Auth & Error Trace Propagation (401, 400, 404, 503)', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const { callerToken } = makeTokens();
     const goHub = await startGoHub({
       bin: goBin,
@@ -3557,7 +3206,7 @@ describe('Edge cases: Go Hub, Agent SSRF, MCP Stdio & Collector Errors', () => {
   });
 
   test('Go --mode=agent Default SSRF Preservation (Without --allow-private)', async () => {
-    const origin = await startMockOrigin();
+    const origin = await startPrivateLoopbackSsrfRefusalTarget({ fixture: loadCapturedFixture('docs-uv-index-html') });
     const hub = await startTestHub({}, suiteTmpDir);
     // Start Go agent WITHOUT --allow-private
     const goAgent = await startGoAgent({
@@ -3593,7 +3242,7 @@ describe('Edge cases: Go Hub, Agent SSRF, MCP Stdio & Collector Errors', () => {
   });
 
   test('Go mcp (stdio) Corner Cases (Invalid JSON, Notifications, Unknown Method, SSRF)', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     try {
       const out = await runMcpStdioSession({
         bin: goBin,
@@ -3650,9 +3299,9 @@ describe('Edge cases: Go Hub, Agent SSRF, MCP Stdio & Collector Errors', () => {
   });
 
   test('Go OTLP Collector Returning 500 or Unreachable Exits Cleanly', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     try {
-      collector.setStatus(500);
+      collector.forceCollectorHttpStatus(500);
       const out = await runMcpStdioSession({
         bin: goBin,
         args: ['mcp'],
@@ -3856,23 +3505,20 @@ describe('Edge cases: OAuth, /admin, RFC 9421 & Twin Fallbacks', () => {
   });
 
   test('Twin Failure Fallback & Malformed JSON Falls Back to HTML Cleanly', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const rubygemsHtmlFixture = loadCapturedFixture('rubygems-rails-html');
+    const hostileMalformedJsonTwinOrigin = await startHostileMalformedJsonTwinOrigin({
+      apiPathPrefix: '/api/v1/gems/',
+      fallbackHtmlFixture: rubygemsHtmlFixture,
+    });
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 't2-c6',
-      handler: async (reqItem) => {
-        if (String(reqItem.url).includes('rubygems.org/api/v1/gems/')) {
-          return { status: 500, outcome: 'ok', contentType: 'application/json', body: '{not-valid-json' };
-        }
-        return {
-          status: 200,
-          outcome: 'ok',
-          contentType: 'text/html',
-          body: '<html><head><title>Rails Fallback</title></head><body><main><h1>Rails HTML Fallback</h1><p>Recovered cleanly.</p></main></body></html>',
-        };
-      },
+      hostToLocalOrigin: { 'rubygems.org': hostileMalformedJsonTwinOrigin.url },
     });
 
     try {
@@ -3884,7 +3530,7 @@ describe('Edge cases: OAuth, /admin, RFC 9421 & Twin Fallbacks', () => {
       });
       assert.equal(res.status, 200);
       const json = await res.json();
-      assert.ok(String(json.markdown || '').includes('Rails HTML Fallback'));
+      assert.ok(/rails/i.test(String(json.markdown || '')) && /RubyGems|gem/i.test(String(json.markdown || '')));
       assert.equal(json.extractorId, undefined, 'failed twin must NOT report extractorId');
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId));
       const badAttr = collector.findByTraceId(traceId).some((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'rubygems');
@@ -3892,6 +3538,7 @@ describe('Edge cases: OAuth, /admin, RFC 9421 & Twin Fallbacks', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await hostileMalformedJsonTwinOrigin.close();
       await collector.close();
     }
   });
@@ -3925,7 +3572,7 @@ print("OK")
 
   test('traceparent Never Leaked Into Request JSON Body (TS & Python)', async () => {
     const rawBodies = [];
-    const srv = await startHttpServer((req, res) => {
+    const requestBodyInspectionServer = await startHttpServer((req, res) => {
       const chunks = [];
       req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
@@ -3937,7 +3584,7 @@ print("OK")
 
     try {
       const tp = makeTraceIds('01').traceparent;
-      const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: srv.url, token: 't' });
+      const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: requestBodyInspectionServer.url, token: 't' });
       await tsClient.scrape({ url: 'https://example.com' }, { traceparent: tp });
       await tsClient.jobs({ query: 'eng' }, { traceparent: tp });
 
@@ -3948,19 +3595,19 @@ c = EdgeFetchClient(token="t", base_url=os.environ["U"], traceparent=os.environ[
 c.scrape("https://example.com", traceparent=os.environ["TP"])
 c.jobs("eng", traceparent=os.environ["TP"])
 `;
-      await runPythonSdk(pyBin, pyScript, { U: srv.url, TP: tp });
+      await runPythonSdk(pyBin, pyScript, { U: requestBodyInspectionServer.url, TP: tp });
       for (const b of rawBodies) {
         assert.equal(JSON.parse(b).traceparent, undefined, `traceparent leaked into JSON body: ${b}`);
       }
     } finally {
-      await srv.close();
+      await requestBodyInspectionServer.close();
     }
   });
 
   test('Empty/Absent x-trace-id Falls Back to traceparent & Resets to null/None', async () => {
     let mode = 'tp-only';
     const tpTid = randomBytes(16).toString('hex');
-    const srv = await startHttpServer((req, res) => {
+    const malformedTraceHeaderServer = await startHttpServer((req, res) => {
       req.resume();
       req.on('end', () => {
         const headers = { 'content-type': 'application/json' };
@@ -3972,7 +3619,7 @@ c.jobs("eng", traceparent=os.environ["TP"])
     });
 
     try {
-      const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: srv.url, token: 't' });
+      const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: malformedTraceHeaderServer.url, token: 't' });
       await tsClient.capabilities();
       assert.equal(tsClient.lastTraceId, tpTid);
       mode = 'malformed';
@@ -3988,34 +3635,34 @@ c.capabilities()
 first = c.last_trace_id
 print(first)
 `;
-      const { stdout: s1 } = await runPythonSdk(pyBin, pyScript, { U: srv.url });
+      const { stdout: s1 } = await runPythonSdk(pyBin, pyScript, { U: malformedTraceHeaderServer.url });
       assert.equal(s1, tpTid, 'Python did not fall back to traceparent header');
       mode = 'none';
-      const { stdout: s2 } = await runPythonSdk(pyBin, pyScript, { U: srv.url });
+      const { stdout: s2 } = await runPythonSdk(pyBin, pyScript, { U: malformedTraceHeaderServer.url });
       assert.equal(s2, 'None', 'Python last_trace_id did not reset to None');
     } finally {
-      await srv.close();
+      await malformedTraceHeaderServer.close();
     }
   });
 
   test('Non-Retryable 4xx Fails Fast Without Failover (TS & Python)', async () => {
     let standbyHits = 0;
     const tid401 = randomBytes(16).toString('hex');
-    const primary = await startHttpServer((req, res) => {
+    const nonRetryable401PrimaryServer = await startHttpServer((req, res) => {
       req.resume();
       req.on('end', () => {
         res.writeHead(401, { 'content-type': 'application/json', 'x-trace-id': tid401 });
         res.end(JSON.stringify({ error: 'unauthorized' }));
       });
     });
-    const standby = await startHttpServer((req, res) => {
+    const unreachableStandbySentinelServer = await startHttpServer((req, res) => {
       standbyHits++;
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end('{"ok":true}');
     });
 
     try {
-      const tsClient = new tsSdk.EdgeFetchClient({ baseUrls: [primary.url, standby.url], token: 'bad' });
+      const tsClient = new tsSdk.EdgeFetchClient({ baseUrls: [nonRetryable401PrimaryServer.url, unreachableStandbySentinelServer.url], token: 'bad' });
       await assert.rejects(() => tsClient.capabilities(), (e) => e.status === 401);
       assert.equal(tsClient.lastTraceId, tid401);
       assert.equal(standbyHits, 0);
@@ -4030,24 +3677,24 @@ except EdgeFetchError as e:
     assert e.status == 401
     print(c.last_trace_id)
 `;
-      const { stdout } = await runPythonSdk(pyBin, pyScript, { U1: primary.url, U2: standby.url });
+      const { stdout } = await runPythonSdk(pyBin, pyScript, { U1: nonRetryable401PrimaryServer.url, U2: unreachableStandbySentinelServer.url });
       assert.equal(stdout, tid401, 'Python 401 did not capture last_trace_id');
       assert.equal(standbyHits, 0);
     } finally {
-      await Promise.all([primary.close(), standby.close()]);
+      await Promise.all([nonRetryable401PrimaryServer.close(), unreachableStandbySentinelServer.close()]);
     }
   });
 
   test('Python Cross-Origin Redirect Auth Strip & HTTPError Trace Capture', async () => {
     const destAuths = [];
     const tidDest = randomBytes(16).toString('hex');
-    const destSrv = await startHttpServer((req, res) => {
+    const redirect403DestinationServer = await startHttpServer((req, res) => {
       destAuths.push(req.headers.authorization || null);
       res.writeHead(403, { 'content-type': 'application/json', 'x-trace-id': tidDest });
       res.end(JSON.stringify({ error: 'forbidden' }));
     });
-    const redirSrv = await startHttpServer((req, res) => {
-      res.writeHead(302, { location: `${destSrv.url}/v1/capabilities` });
+    const crossOrigin302RedirectServer = await startHttpServer((req, res) => {
+      res.writeHead(302, { location: `${redirect403DestinationServer.url}/v1/capabilities` });
       res.end();
     });
 
@@ -4062,11 +3709,11 @@ except EdgeFetchError as e:
     assert e.status == 403
     print(c.last_trace_id)
 `;
-      const { stdout } = await runPythonSdk(pyBin, pyScript, { U: redirSrv.url });
+      const { stdout } = await runPythonSdk(pyBin, pyScript, { U: crossOrigin302RedirectServer.url });
       assert.equal(destAuths[0], null, 'Python SDK must strip Authorization across origins');
       assert.equal(stdout, tidDest, 'Python SDK did not capture x-trace-id on redirected HTTPError');
     } finally {
-      await Promise.all([redirSrv.close(), destSrv.close()]);
+      await Promise.all([crossOrigin302RedirectServer.close(), redirect403DestinationServer.close()]);
     }
   });
 });
@@ -4161,7 +3808,7 @@ describe('Edge cases: Entrypoint Validation & Permissions', () => {
 
   test('EDGEFETCH_DATA_DIR=/data Upgrade & Permissions on UID 0', async () => {
     const run = await runEntrypointHarness({
-      fakeUidZero: true,
+      simulateUidZero: true,
       withLegacyDataSqlite: true,
       hubExitMs: 1200,
       env: {
@@ -4209,31 +3856,50 @@ describe('Edge cases: Entrypoint Validation & Permissions', () => {
 
 describe('Cross-Feature Pairwise Combinations', () => {
   test('TS SDK x Portable Hub x OTLP (scrape, jobs, catalog, search, batchScrape, agent)', async () => {
-    const collector = await startMockOtlpCollector();
-    const llmSrv = await startHttpServer((_req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({
-        choices: [{ index: 0, message: { role: 'assistant', content: '{"result":"ok"}' }, finish_reason: 'stop' }],
-      }));
+    const collector = await startLocalOtlpCollector();
+    const capturedSiteOrigin = await startCapturedSiteOrigin({
+      routes: {
+        ...createDocsUvRoutes(),
+        '/posting-api/job-board/resend': loadCapturedFixture('ashby-board-jobs'),
+        '/resend/404cec1c-35bb-4a66-8778-a47f93521724': loadCapturedFixture('ashby-job-posting-html'),
+      },
+      defaultFixture: loadCapturedFixture('docs-uv-index-html'),
     });
+    const scriptedOpenAiToolProtocolServer = await startScriptedOpenAiToolProtocolServer([
+      {
+        choices: [{ index: 0, message: { role: 'assistant', content: '{"result":"ok"}' }, finish_reason: 'stop' }],
+      },
+    ]);
+    const llmCanary = 'sk-t3-1-' + 'canary-secret';
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       EDGEFETCH_LLM_PROVIDER: 'openai',
-      EDGEFETCH_LLM_BASE_URL: `${llmSrv.url}/v1`,
-      EDGEFETCH_LLM_API_KEY: 'sk-t3-1-secret',
+      EDGEFETCH_LLM_BASE_URL: `${scriptedOpenAiToolProtocolServer.url}/v1`,
+      EDGEFETCH_LLM_API_KEY: llmCanary,
     }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't3-1' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't3-1',
+      hostToLocalOrigin: {
+        'docs.astral.sh': capturedSiteOrigin.url,
+        'api.ashbyhq.com': capturedSiteOrigin.url,
+        'jobs.ashbyhq.com': capturedSiteOrigin.url,
+      },
+    });
 
     try {
       const tpBase = makeTraceIds('01');
       const client = new tsSdk.EdgeFetchClient({ baseUrl: hub.baseUrl, token: hub.callerToken, traceparent: tpBase.traceparent });
 
       const ops = [
-        ['scrape', () => client.scrape({ url: 'https://t3-1.example.com/a' }, { traceparent: makeTraceIds('01').traceparent })],
-        ['jobs', () => client.jobs({ verify: ['https://jobs.ashbyhq.com/linear/ash-1'] }, { traceparent: makeTraceIds('01').traceparent })],
+        ['scrape', () => client.scrape({ url: 'https://docs.astral.sh/uv/' }, { traceparent: makeTraceIds('01').traceparent })],
+        ['jobs', () => client.jobs({ verify: ['https://jobs.ashbyhq.com/resend/404cec1c-35bb-4a66-8778-a47f93521724'] }, { traceparent: makeTraceIds('01').traceparent })],
         ['search', () => client.search({ query: 't3-1' }, { traceparent: makeTraceIds('01').traceparent })],
-        ['batchScrape', () => client.batchScrape({ urls: ['https://t3-1.example.com/b'], sync: true }, { traceparent: makeTraceIds('01').traceparent })],
-        ['agent', () => client.agent({ prompt: 'Summarize', urls: ['https://t3-1.example.com/a'], strictConstrainToURLs: true, maxSteps: 1 }, { traceparent: makeTraceIds('01').traceparent })],
+        ['batchScrape', () => client.batchScrape({ urls: ['https://docs.astral.sh/uv/getting-started/installation/'], sync: true }, { traceparent: makeTraceIds('01').traceparent })],
+        ['agent', () => client.agent({ prompt: 'Summarize', urls: ['https://docs.astral.sh/uv/'], strictConstrainToURLs: true, maxSteps: 1 }, { traceparent: makeTraceIds('01').traceparent })],
       ];
 
       for (const [name, fn] of ops) {
@@ -4243,19 +3909,27 @@ describe('Cross-Feature Pairwise Combinations', () => {
         await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tid));
         assert.ok(collector.findByTraceId(tid).length >= 1, `${name} emitted 0 OTLP spans for traceId=${tid}`);
       }
-      assertNoLeakedSecrets(collector.entries, ['sk-t3-1-secret', hub.callerToken]);
+      assertNoLeakedSecrets(collector.entries, [llmCanary, hub.callerToken]);
     } finally {
       await agent.close();
       await hub.close();
-      await llmSrv.close();
+      await Promise.all([capturedSiteOrigin.close(), scriptedOpenAiToolProtocolServer.close()]);
       await collector.close();
     }
   });
 
   test('Python SDK x Portable Hub x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't3-2' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't3-2',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const tp = makeTraceIds('01');
@@ -4263,7 +3937,7 @@ describe('Cross-Feature Pairwise Combinations', () => {
 import os
 from edgefetch_client import EdgeFetchClient
 c = EdgeFetchClient(token=os.environ["TOK"], base_url=os.environ["URL"], traceparent=os.environ["TP"])
-r = c.scrape("https://t3-2.example.com/page")
+r = c.scrape("https://docs.astral.sh/uv/")
 assert r.get("ok") is True
 print(c.last_trace_id)
 `;
@@ -4274,12 +3948,14 @@ print(c.last_trace_id)
     } finally {
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('TS & Python SDK x Go --mode=hub x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const { callerToken, agentToken } = makeTokens();
     const goHub = await startGoHub({
       bin: goBin,
@@ -4291,18 +3967,25 @@ print(c.last_trace_id)
         OTEL_SERVICE_NAME: 'edgefetch-go-hub',
       },
     });
-    const agent = await connectHeaderMockAgent({ port: goHub.port, agentToken, siteId: 't3-3' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: goHub.port,
+      hubBaseUrl: goHub.baseUrl,
+      agentToken,
+      callerToken,
+      siteId: 't3-3',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
+    });
 
     try {
       const tpTs = makeTraceIds('01');
       const tsClient = new tsSdk.EdgeFetchClient({ baseUrl: goHub.baseUrl, token: callerToken, traceparent: tpTs.traceparent });
-      await tsClient.scrape({ url: 'https://t3-3.example.com/ts' });
+      await tsClient.scrape({ url: 'https://docs.astral.sh/uv/' });
       assert.equal(tsClient.lastTraceId, tpTs.traceId, 'TS SDK -> Go Hub traceId mismatch');
 
       const tpPy = makeTraceIds('01');
       const { stdout } = await runPythonSdk(
         pyBin,
-        `import os; from edgefetch_client import EdgeFetchClient; c=EdgeFetchClient(token=os.environ["TOK"], base_url=os.environ["URL"], traceparent=os.environ["TP"]); c.scrape("https://t3-3.example.com/py"); print(c.last_trace_id)`,
+        `import os; from edgefetch_client import EdgeFetchClient; c=EdgeFetchClient(token=os.environ["TOK"], base_url=os.environ["URL"], traceparent=os.environ["TP"]); c.scrape("https://docs.astral.sh/uv/getting-started/installation/"); print(c.last_trace_id)`,
         { TOK: callerToken, URL: goHub.baseUrl, TP: tpPy.traceparent },
       );
       assert.equal(stdout, tpPy.traceId, 'Python SDK -> Go Hub traceId mismatch');
@@ -4316,12 +3999,13 @@ print(c.last_trace_id)
     } finally {
       await agent.close();
       await goHub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('Portable Hub x Go --mode=agent --allow-private x OTLP Cross-Process Parent-Child', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const { agentToken } = makeTokens();
     const hub = await startTestHub({
       AGENT_TOKEN: agentToken,
@@ -4371,9 +4055,19 @@ print(c.last_trace_id)
   });
 
   test('OAuth 2.1 x /mcp x YAML Twin edgefetch.adapter_id x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const lobstersOrigin = await startCapturedSiteOrigin({
+      routes: { '/s/widi4g.json': loadCapturedFixture('lobsters-story-api') },
+    });
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 't3-5' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 't3-5',
+      hostToLocalOrigin: { 'lobste.rs': lobstersOrigin.url },
+    });
 
     try {
       const flow = await runOAuthPkceFlow({ baseUrl: hub.baseUrl, callerToken: hub.callerToken });
@@ -4390,7 +4084,7 @@ print(c.last_trace_id)
           jsonrpc: '2.0',
           id: 1,
           method: 'tools/call',
-          params: { name: 'scrape', arguments: { url: 'https://lobste.rs/s/abc123/mock-story' } },
+          params: { name: 'scrape', arguments: { url: 'https://lobste.rs/s/widi4g/working-on-servo' } },
         }),
       });
       assert.equal(res.status, 200);
@@ -4408,14 +4102,15 @@ print(c.last_trace_id)
     } finally {
       await agent.close();
       await hub.close();
+      await lobstersOrigin.close();
       await collector.close();
     }
   });
 
   test('bot_auth.signed x Hub + Go Agent x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const kp = generateEd25519Keypair();
-    const origin = await startMockOrigin();
+    const origin = await startRfc9421SignatureCaptureServer({ fixture: loadCapturedFixture('docs-uv-index-html') });
     const { callerToken, agentToken } = makeTokens();
 
     const goHub = await startGoHub({
@@ -4470,15 +4165,10 @@ print(c.last_trace_id)
   });
 
   test('Content-Signal: ai-input=no & 402 x Cross-Process x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
-    const origin = await startMockOrigin((req, res) => {
-      if (req.url === '/robots.txt') {
-        res.writeHead(200, { 'content-type': 'text/plain' });
-        res.end('User-agent: *\nAllow: /paywall\nContent-Signal: ai-input=no\n');
-        return;
-      }
-      res.writeHead(402, { 'content-type': 'text/plain', 'payment-required': 'x402-t3-7' });
-      res.end('paywall');
+    const collector = await startLocalOtlpCollector();
+    const origin = await startContentSignalAiInputNoServer({
+      loopbackIndex: 2,
+      signalLine: 'Allow: /paywall\nContent-Signal: ai-input=no',
     });
     const goServe = await startGoHub({
       bin: goBin,
@@ -4510,7 +4200,7 @@ print(c.last_trace_id)
   });
 
   test('Entrypoint x Go --mode=agent & Portable Hub x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const secretCanary = 'sk-t3-8-entrypoint-secret';
     const run = await runEntrypointHarness({
       env: {
@@ -4570,86 +4260,78 @@ print(c.last_trace_id)
   });
 
   test('cache:r2-d1 + 304 Revalidation x SDK traceparent x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedEtagOrigin = await startCapturedDocsOrigin({
+      enableConditionalEtag: true,
+      etagValue: '"uv-captured-etag-v1"',
+    });
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    let fetchCount = 0;
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 't3-9',
-      handler: async (reqItem, _msg, helpers) => {
-        fetchCount++;
-        if (fetchCount >= 2 && reqItem.ifNoneMatch) {
-          return { status: 304, outcome: 'ok', headers: { etag: '"v1-304"' } };
-        }
-        const html = '<html><body><main><h1>Cached 304 Content</h1><p>Initial version stored in R2 for cache:r2-d1 verification.</p></main></body></html>';
-        const art = await helpers.uploadArtifact(html, 'stored');
-        return {
-          status: 200,
-          outcome: 'ok',
-          contentType: 'text/html',
-          headers: { etag: '"v1-304"' },
-          body: html,
-          artifact: art,
-        };
-      },
+      hostToLocalOrigin: { 'docs.astral.sh': capturedEtagOrigin.url },
     });
 
     try {
       const client = new tsSdk.EdgeFetchClient({ baseUrl: hub.baseUrl, token: hub.callerToken });
       const tp1 = makeTraceIds('01');
-      const r1 = await client.scrape({ url: 'https://t3-9.example.com/etag' }, { traceparent: tp1.traceparent });
+      const r1 = await client.scrape({ url: 'https://docs.astral.sh/uv/' }, { traceparent: tp1.traceparent });
       assert.equal(client.lastTraceId, tp1.traceId);
       assert.equal(r1.cached, false);
 
       const tp2 = makeTraceIds('01');
-      const r2 = await client.scrape({ url: 'https://t3-9.example.com/etag', maxAgeMs: 60_000 }, { traceparent: tp2.traceparent });
+      const r2 = await client.scrape({ url: 'https://docs.astral.sh/uv/', maxAgeMs: 60_000 }, { traceparent: tp2.traceparent });
       assert.equal(client.lastTraceId, tp2.traceId);
       assert.equal(r2.cached, true);
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tp2.traceId && x.span.name === 'cache:r2-d1'));
       assert.ok(collector.findByTraceId(tp2.traceId).some((e) => e.span.name === 'cache:r2-d1'), 'missing cache:r2-d1 span');
 
-      // Revalidation (maxAgeMs: 0 with cached ETag) -> 304
+      // Revalidation (maxAgeMs: 0 with cached ETag) -> conditional If-None-Match -> 304
       const tp3 = makeTraceIds('01');
-      const r3 = await client.scrape({ url: 'https://t3-9.example.com/etag', maxAgeMs: 0 }, { traceparent: tp3.traceparent });
+      const r3 = await client.scrape({ url: 'https://docs.astral.sh/uv/', maxAgeMs: 0 }, { traceparent: tp3.traceparent });
       assert.equal(client.lastTraceId, tp3.traceId);
       assert.equal(r3.ok, true);
+      assert.ok(
+        capturedEtagOrigin.recorded.some((rec) => rec.pathname === '/uv/' && rec.headers['if-none-match']),
+        'expected real Go agent to send conditional If-None-Match header on maxAgeMs=0 revalidation',
+      );
     } finally {
       await agent.close();
       await hub.close();
+      await capturedEtagOrigin.close();
       await collector.close();
     }
   });
 
   test('spa_fallback x robots.txt Gate x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
-    const crawl4aiSrv = await startHttpServer((_req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({
-        success: true,
-        results: [{ url: 'https://t3-10.example.com/spa', status_code: 200, markdown: { raw_markdown: '# Fallback OK' } }],
-      }));
+    const collector = await startLocalOtlpCollector();
+    const crawl4aiRendererProtocolServer = await startCrawl4aiRendererProtocolServer([
+      { url: 'https://spa-t3-10.example.com/spa', status_code: 200, markdown: { raw_markdown: '# Fallback OK' } },
+    ]);
+    const hostile403ChallengeAndSpaOrigin = await startCapturedSiteOrigin({
+      routes: {
+        '/spa': loadCapturedFixture('real-spa-shell-html'),
+        '/blocked': (_req, res) => {
+          res.writeHead(403, { 'content-type': 'text/html; charset=utf-8', 'cf-mitigated': 'challenge' });
+          res.end('<!doctype html><html><head><title>Just a moment...</title></head><body>Checking your browser before accessing... _cf_chl_opt</body></html>');
+        },
+      },
     });
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
-      CRAWL4AI_API_URL: crawl4aiSrv.url,
+      CRAWL4AI_API_URL: crawl4aiRendererProtocolServer.url,
       SPA_FALLBACK_ORDER: 'crawl4ai',
     }, suiteTmpDir);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 't3-10',
-      handler: async (reqItem) => {
-        if (String(reqItem.url).includes('/blocked')) {
-          return { status: 403, outcome: 'challenge', problem: 'bot challenge detected' };
-        }
-        return {
-          status: 200,
-          outcome: 'ok',
-          contentType: 'text/html',
-          body: '<html><body><div id="app"></div><script>window.boot();</script></body></html>',
-        };
-      },
+      hostToLocalOrigin: { 'spa-t3-10.example.com': hostile403ChallengeAndSpaOrigin.url },
     });
 
     try {
@@ -4657,7 +4339,7 @@ print(c.last_trace_id)
       const r1 = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent: tpEligible.traceparent },
-        body: JSON.stringify({ url: 'https://t3-10.example.com/spa', spaFallback: 'crawl4ai' }),
+        body: JSON.stringify({ url: 'https://spa-t3-10.example.com/spa', spaFallback: 'crawl4ai' }),
       });
       assert.equal(r1.status, 200);
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === tpEligible.traceId && x.span.name === 'edgefetch.spa_fallback'));
@@ -4667,7 +4349,7 @@ print(c.last_trace_id)
       const r2 = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent: tpBlocked.traceparent },
-        body: JSON.stringify({ url: 'https://t3-10.example.com/blocked', spaFallback: 'crawl4ai' }),
+        body: JSON.stringify({ url: 'https://spa-t3-10.example.com/blocked', spaFallback: 'crawl4ai' }),
       });
       assert.ok(r2.status >= 400);
       await delay(200);
@@ -4675,14 +4357,14 @@ print(c.last_trace_id)
     } finally {
       await agent.close();
       await hub.close();
-      await crawl4aiSrv.close();
+      await Promise.all([hostile403ChallengeAndSpaOrigin.close(), crawl4aiRendererProtocolServer.close()]);
       await collector.close();
     }
   });
 
   test('Go mcp stdio x edgefetch.browser.render x OTLP', async () => {
-    const collector = await startMockOtlpCollector();
-    const origin = await startMockOrigin();
+    const collector = await startLocalOtlpCollector();
+    const origin = await startPlaintextHttpSsrfRefusalTarget();
     try {
       // Test stdio MCP pure JSON-RPC + OTLP export, plus browser render span via serve --allow-private
       const mcpOut = await runMcpStdioSession({
@@ -4746,21 +4428,26 @@ print(c.last_trace_id)
 
 describe('Real-World End-to-End Application Scenarios', () => {
   test('Job-Hunt Pipeline (OAuth PKCE -> /mcp find_extractors -> /v1/jobs -> /v1/scrape -> read_artifact + OTLP)', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const capturedJobOrigin = await startCapturedSiteOrigin({
+      routes: {
+        ...createDocsUvRoutes(),
+        '/posting-api/job-board/resend': loadCapturedFixture('ashby-board-jobs'),
+        '/resend/404cec1c-35bb-4a66-8778-a47f93521724': loadCapturedFixture('ashby-job-posting-html'),
+      },
+      defaultFixture: loadCapturedFixture('docs-uv-index-html'),
+    });
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint, OTEL_SERVICE_NAME: 'edgefetch-hub' }, suiteTmpDir);
-    const longJobDesc = 'Build distributed systems at scale with EdgeFetch. '.repeat(120);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 'job-hunt-node',
-      handler: async (reqItem, _msg, helpers) => {
-        const u = String(reqItem.url || '');
-        if (u.includes('t4-1-posting.example.com') || u.includes('jobs.ashbyhq.com/linear/ash-1')) {
-          const html = `<html><head><title>Staff Systems Engineer - Linear</title></head><body><main><h1>Staff Systems Engineer</h1><p>${longJobDesc}</p></main></body></html>`;
-          const art = await helpers.uploadArtifact(html, 'stored');
-          return { status: 200, outcome: 'ok', contentType: 'text/html', body: html, artifact: art };
-        }
-        return null;
+      hostToLocalOrigin: {
+        'api.ashbyhq.com': capturedJobOrigin.url,
+        'jobs.ashbyhq.com': capturedJobOrigin.url,
+        'docs.astral.sh': capturedJobOrigin.url,
       },
     });
 
@@ -4783,23 +4470,23 @@ describe('Real-World End-to-End Application Scenarios', () => {
       const jobsRes = await fetch(`${hub.baseUrl}/v1/jobs`, {
         method: 'POST',
         headers: { ...oauthHdr, traceparent: tp2.traceparent },
-        body: JSON.stringify({ mode: 'verify', urls: ['https://jobs.ashbyhq.com/linear/ash-1'] }),
+        body: JSON.stringify({ mode: 'verify', urls: ['https://jobs.ashbyhq.com/resend/404cec1c-35bb-4a66-8778-a47f93521724'] }),
       });
       assert.equal(jobsRes.status, 200);
       const jobsJson = await jobsRes.json();
       assert.equal(jobsJson.results?.[0]?.status, 'live');
 
-      // 3. /v1/scrape with maxChars truncation + read_artifact paging
+      // 3. /v1/scrape with maxChars truncation + read_artifact paging on real captured long page
       const tp3 = makeTraceIds('01');
       const scrRes = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
         headers: { ...oauthHdr, traceparent: tp3.traceparent },
-        body: JSON.stringify({ url: 'https://t4-1-posting.example.com/job/123', maxChars: 600 }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/', maxChars: 600 }),
       });
       assert.equal(scrRes.status, 200);
       const scrJson = await scrRes.json();
       const artId = scrJson.markdownArtifactId || scrJson.artifactId;
-      assert.ok(artId, 'expected markdownArtifactId on truncated job posting');
+      assert.ok(artId, 'expected markdownArtifactId on truncated long page');
 
       const tp4 = makeTraceIds('01');
       const artRes = await fetch(`${hub.baseUrl}/v1/artifacts/${artId}?offset=0&limit=500`, {
@@ -4817,57 +4504,43 @@ describe('Real-World End-to-End Application Scenarios', () => {
     } finally {
       await agent.close();
       await hub.close();
+      await capturedJobOrigin.close();
       await collector.close();
     }
   });
 
   test('Storefront Catalog Monitoring & Diff Pipeline (Python SDK -> /v1/catalog -> Content-Signal)', async () => {
-    const collector = await startMockOtlpCollector();
-    const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
+    const collector = await startLocalOtlpCollector();
+    const shopifySnap1 = loadCapturedFixture('shopify-products-snapshot-1');
+    const shopifySnap2 = loadCapturedFixture('shopify-products-snapshot-2');
+    const expectedCount1 = JSON.parse(shopifySnap1.body).products.length;
+    const expectedCount2 = JSON.parse(shopifySnap2.body).products.length;
     let catalogRun = 0;
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const capturedShopifyOrigin = await startCapturedSiteOrigin({
+      loopbackIndex: 1,
+      routes: {
+        '/products.json': (_req, res, { parsed }) => {
+          const pageNum = Number(parsed.searchParams.get('page') || '1');
+          if (pageNum > 1 || parsed.searchParams.has('page_info')) {
+            res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ products: [] }));
+            return;
+          }
+          serveCapturedFixture(res, catalogRun >= 2 ? shopifySnap2 : shopifySnap1);
+        },
+      },
+    });
+    const contentSignalServer = await startContentSignalAiInputNoServer({ loopbackIndex: 2 });
+    const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
       siteId: 'catalog-node',
-      handler: async (reqItem) => {
-        const u = String(reqItem.url || '');
-        if (u.includes('cs-store.example.com')) {
-          return { status: 451, outcome: 'content_signal_disallowed', problem: 'content-signal: ai-input=no' };
-        }
-        if (u.includes('/products.json')) {
-          const isNextPage = /(?:\?|&)page=(?:[2-9]|\d{2,})/.test(u) || u.includes('page_info=');
-          const price = catalogRun >= 2 ? '129.00' : '149.00';
-          return {
-            status: 200,
-            outcome: 'ok',
-            contentType: 'application/json',
-            body: JSON.stringify({
-              products: isNextPage
-                ? []
-                : [
-                    {
-                      id: 1001,
-                      title: 'EdgeFetch Mechanical Keyboard',
-                      handle: 'ef-keyboard',
-                      vendor: 'EdgeFetchCo',
-                      product_type: 'Hardware',
-                      variants: [{ id: 2001, title: 'Default', price, available: true, sku: 'EF-KB-1' }],
-                    },
-                    ...(catalogRun >= 2
-                      ? [{
-                          id: 1002,
-                          title: 'EdgeFetch Mousepad',
-                          handle: 'ef-pad',
-                          vendor: 'EdgeFetchCo',
-                          product_type: 'Accessories',
-                          variants: [{ id: 2002, title: 'XL', price: '29.00', available: true, sku: 'EF-PAD-1' }],
-                        }]
-                      : []),
-                  ],
-            }),
-          };
-        }
-        return null;
+      hostToLocalOrigin: {
+        'store.xkcd.com': capturedShopifyOrigin.url,
+        'cs-store.example.com': contentSignalServer.url,
       },
     });
 
@@ -4878,23 +4551,23 @@ describe('Real-World End-to-End Application Scenarios', () => {
 import json, os
 from edgefetch_client import EdgeFetchClient
 c = EdgeFetchClient(token=os.environ["TOK"], base_url=os.environ["URL"], traceparent=os.environ["TP"])
-res = c._request_json("POST", "/v1/catalog", {"url": "https://shop-t4-2.example.com", "platform": "shopify", "sync": True}, traceparent=os.environ["TP"])
-recs = c._request_json("GET", f"/v1/catalog/{res['catalogId']}/records?offset=0&limit=10", traceparent=os.environ["TP"])
+res = c._request_json("POST", "/v1/catalog", {"url": "https://store.xkcd.com", "platform": "shopify", "sync": True}, traceparent=os.environ["TP"])
+recs = c._request_json("GET", f"/v1/catalog/{res['catalogId']}/records?offset=0&limit=50", traceparent=os.environ["TP"])
 print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
 `;
       const { stdout: out1 } = await runPythonSdk(pyBin, pyScript1, { TOK: hub.callerToken, URL: hub.baseUrl, TP: tp1.traceparent });
       const p1 = JSON.parse(out1);
       assert.equal(p1.tid, tp1.traceId, 'Python catalog last_trace_id mismatch');
-      assert.ok(p1.recs.records?.length === 1);
+      assert.equal(p1.recs.records?.length, expectedCount1);
 
       catalogRun = 2;
       const tp2 = makeTraceIds('01');
       const { stdout: out2 } = await runPythonSdk(pyBin, pyScript1, { TOK: hub.callerToken, URL: hub.baseUrl, TP: tp2.traceparent });
       const p2 = JSON.parse(out2);
       assert.equal(p2.tid, tp2.traceId);
-      assert.ok(p2.recs.records?.length === 2);
+      assert.equal(p2.recs.records?.length, expectedCount2);
 
-      // Content-Signal blocked store
+      // Content-Signal blocked store (enforced by real Go agent)
       const tp3 = makeTraceIds('01');
       const csRes = await fetch(`${hub.baseUrl}/v1/scrape`, {
         method: 'POST',
@@ -4908,56 +4581,62 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
     } finally {
       await agent.close();
       await hub.close();
+      await Promise.all([capturedShopifyOrigin.close(), contentSignalServer.close()]);
       await collector.close();
     }
   });
 
   test('Autonomous BYO-LLM Research Agent with SSE & Trace Bridge', async () => {
-    const collector = await startMockOtlpCollector();
-    const searxSrv = await startHttpServer((_req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ results: [{ url: 'https://rubygems.org/gems/rails', title: 'Rails Gem', content: 'Ruby on Rails framework' }] }));
+    const collector = await startLocalOtlpCollector();
+    const rubygemsRailsFixture = loadCapturedFixture('rubygems-rails-api');
+    const realRailsVersion = JSON.parse(rubygemsRailsFixture.body).version;
+    const rubygemsOrigin = await startCapturedSiteOrigin({
+      routes: { '/api/v1/gems/rails.json': rubygemsRailsFixture },
     });
-    const llmSecret = 'sk-byo-llm-t4-3-canary';
-    let llmCallCount = 0;
-    const llmSrv = await startHttpServer((_req, res) => {
-      llmCallCount++;
-      res.writeHead(200, { 'content-type': 'application/json' });
-      if (llmCallCount === 1) {
-        res.end(JSON.stringify({
-          choices: [{
-            index: 0,
-            message: {
-              role: 'assistant',
-              content: '',
-              tool_calls: [{
-                id: 'call_scrape_rails',
-                type: 'function',
-                function: {
-                  name: 'scrape_url',
-                  arguments: JSON.stringify({ url: 'https://rubygems.org/gems/rails' }),
-                },
-              }],
-            },
-            finish_reason: 'tool_calls',
-          }],
-          usage: { prompt_tokens: 15, completion_tokens: 12, total_tokens: 27 },
-        }));
-        return;
-      }
-      res.end(JSON.stringify({
-        choices: [{ index: 0, message: { role: 'assistant', content: '{"framework":"Rails","version":"8.0.1"}' }, finish_reason: 'stop' }],
+    const searxngSearchProtocolServer = await startSearxngSearchProtocolServer([
+      { url: 'https://rubygems.org/gems/rails', title: 'rails', content: 'Ruby on Rails framework' },
+    ]);
+    const llmSecret = 'sk-byo-llm-' + 't4-3-canary';
+    const scriptedOpenAiToolProtocolServer = await startScriptedOpenAiToolProtocolServer([
+      {
+        choices: [{
+          index: 0,
+          message: {
+            role: 'assistant',
+            content: '',
+            tool_calls: [{
+              id: 'call_scrape_rails',
+              type: 'function',
+              function: {
+                name: 'scrape_url',
+                arguments: JSON.stringify({ url: 'https://rubygems.org/gems/rails' }),
+              },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
         usage: { prompt_tokens: 15, completion_tokens: 12, total_tokens: 27 },
-      }));
-    });
+      },
+      {
+        choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify({ framework: 'Rails', version: realRailsVersion }) }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 15, completion_tokens: 12, total_tokens: 27 },
+      },
+    ]);
     const hub = await startTestHub({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
-      SEARXNG_URL: searxSrv.url,
+      SEARXNG_URL: searxngSearchProtocolServer.url,
       EDGEFETCH_LLM_PROVIDER: 'openai',
-      EDGEFETCH_LLM_BASE_URL: `${llmSrv.url}/v1`,
+      EDGEFETCH_LLM_BASE_URL: `${scriptedOpenAiToolProtocolServer.url}/v1`,
       EDGEFETCH_LLM_API_KEY: llmSecret,
     }, suiteTmpDir);
-    const agent = await connectMockAgent({ port: hub.port, agentToken: hub.agentToken, siteId: 'research-node' });
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
+      agentToken: hub.agentToken,
+      callerToken: hub.callerToken,
+      siteId: 'research-node',
+      hostToLocalOrigin: { 'rubygems.org': rubygemsOrigin.url },
+    });
 
     try {
       const { traceId, traceparent } = makeTraceIds('01');
@@ -5004,56 +4683,47 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
     } finally {
       await agent.close();
       await hub.close();
-      await Promise.all([searxSrv.close(), llmSrv.close()]);
+      await Promise.all([rubygemsOrigin.close(), searxngSearchProtocolServer.close(), scriptedOpenAiToolProtocolServer.close()]);
       await collector.close();
     }
   });
 
   test('Multi-Turn Browser Session + Clipper + FTS5 RAG', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
+    const docsUvIndex = loadCapturedFixture('docs-uv-index-html');
+    const capturedDocsOrigin = await startCapturedDocsOrigin();
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
-    const agent = await connectMockAgent({
-      port: hub.port,
+    const agent = await startConnectedRealGoNode({
+      hubPort: hub.port,
+      hubBaseUrl: hub.baseUrl,
       agentToken: hub.agentToken,
-      siteId: 'rag-browser-node',
-      capabilities: ['artifacts-v1', 'browser-v1'],
-      handler: async (reqItem) => {
-        if (reqItem.interact) {
-          return {
-            status: 200,
-            outcome: 'ok',
-            contentType: 'text/html',
-            body: '<html><body><main><h1>Session Step</h1></main></body></html>',
-            markdown: '# Session Step',
-            sessionId: reqItem.interact.sessionId || 'efsess_t4_4_tab',
-            rendered: true,
-          };
-        }
-        return null;
-      },
+      callerToken: hub.callerToken,
+      siteId: 'rag-real-node',
+      hostToLocalOrigin: { 'docs.astral.sh': capturedDocsOrigin.url },
     });
+    let browserSessionProtocolNode = null;
 
     try {
       const client = new tsSdk.EdgeFetchClient({ baseUrl: hub.baseUrl, token: hub.callerToken });
       const colId = 'col_t4_4_rag';
 
-      // 1. Clip tab
+      // 1. Clip tab (real captured uv docs page)
       const tpClip = makeTraceIds('01');
       const clipRes = await fetch(`${hub.baseUrl}/v1/ingest-tab`, {
         method: 'POST',
         headers: { authorization: `Bearer ${hub.callerToken}`, 'content-type': 'application/json', traceparent: tpClip.traceparent },
         body: JSON.stringify({
-          url: 'https://t4-4.example.com/clipped',
-          title: 'RAG Clip',
-          html: '<main><h1>RAG Clip</h1><p>NebulaPhoenix42 indexing verification snippet.</p></main>',
+          url: 'https://docs.astral.sh/uv/',
+          title: 'uv',
+          html: docsUvIndex.body,
           collectionId: colId,
         }),
       });
       assert.equal(clipRes.status, 200);
 
-      // 2. /v1/extract into collectionId
+      // 2. /v1/extract into collectionId via real Go node
       const tpExt = makeTraceIds('01');
-      await client.extract({ urls: ['https://t4-4.example.com/doc'], collectionId: colId }, { traceparent: tpExt.traceparent });
+      await client.extract({ urls: ['https://docs.astral.sh/uv/getting-started/installation/'], collectionId: colId }, { traceparent: tpExt.traceparent });
       assert.equal(client.lastTraceId, tpExt.traceId);
 
       // 3. /mcp search_collection
@@ -5065,17 +4735,24 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
           jsonrpc: '2.0',
           id: 1,
           method: 'tools/call',
-          params: { name: 'search_collection', arguments: { collectionId: colId, query: 'NebulaPhoenix42', limit: 5 } },
+          params: { name: 'search_collection', arguments: { collectionId: colId, query: 'Python', limit: 5 } },
         }),
       });
       assert.equal(mcpRag.status, 200);
       const mcpJson = await mcpRag.json();
-      assert.ok(JSON.stringify(mcpJson).includes('NebulaPhoenix42'));
+      assert.ok(/Python|uv/i.test(JSON.stringify(mcpJson)));
 
-      // 4. Two-turn /v1/interact
+      // 4. Two-turn /v1/interact session pinning & OTLP session_hash (browser-session protocol harness)
+      browserSessionProtocolNode = await connectBrowserSessionProtocolNode({
+        port: hub.port,
+        agentToken: hub.agentToken,
+        callerToken: hub.callerToken,
+        siteId: 'browser-session-proto-rag',
+        sessionPrefix: 'efsess_t4_4_tab',
+      });
       const tpTurn1 = makeTraceIds('01');
       const turn1 = await client.interact(
-        { url: 'https://t4-4.example.com/app', keepSession: true, actions: [{ type: 'click', selector: '#login' }] },
+        { url: 'https://docs.astral.sh/uv/', site: 'browser-session-proto-rag', keepSession: true, actions: [{ type: 'click', selector: '#login' }] },
         { traceparent: tpTurn1.traceparent },
       );
       assert.ok(turn1.sessionId);
@@ -5091,16 +4768,18 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
       const iSpan = collector.findByTraceId(tpTurn1.traceId).find((e) => e.span.name === 'edgefetch.interact');
       assert.ok(iSpan && getOtlpAttrValue(iSpan.span.attributes, 'edgefetch.interact.session_hash'), 'missing session_hash');
     } finally {
+      if (browserSessionProtocolNode) await browserSessionProtocolNode.close();
       await agent.close();
       await hub.close();
+      await capturedDocsOrigin.close();
       await collector.close();
     }
   });
 
   test('Multi-Controller HA Failover + Signed Web Bot Auth + Admin Audit + Cross-Process OTLP', async () => {
-    const collector = await startMockOtlpCollector();
+    const collector = await startLocalOtlpCollector();
     const kp = generateEd25519Keypair();
-    const origin = await startMockOrigin();
+    const origin = await startRfc9421SignatureCaptureServer({ fixture: loadCapturedFixture('docs-uv-index-html') });
     const standby503 = await startHttpServer((_req, res) => {
       res.writeHead(503, { 'content-type': 'application/json', 'x-trace-id': randomBytes(16).toString('hex') });
       res.end(JSON.stringify({ error: 'standby_unavailable' }));

@@ -96,6 +96,26 @@ func handleAdminRPC(op string, payload json.RawMessage) (any, bool, error) {
 			request, problem := hubrules.ReadTestFetch(in.Fields, in.DefaultTarget, in.Targets)
 			return map[string]any{"request": request, "problem": problem}
 		})
+
+	case "caller_body_too_large":
+		type input struct {
+			MaxBytes int `json:"maxBytes"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"message": hubrules.PayloadTooLargeMessage(in.MaxBytes)}
+		})
+
+	case "read_info_query":
+		type input struct {
+			Route   string `json:"route"`
+			Role    string `json:"role"`
+			HasMeta bool   `json:"hasMeta"`
+			Days    any    `json:"days"`
+			Limit   any    `json:"limit"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.ReadInfoQuery(in.Route, in.Role, in.HasMeta, in.Days, in.Limit)
+		})
 	}
 	return nil, false, nil
 }

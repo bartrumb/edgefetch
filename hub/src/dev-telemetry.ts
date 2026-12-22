@@ -6,10 +6,10 @@
 import hubPkg from '../package.json';
 import { hubShardNames } from './hub-shards';
 import type { SqlStorageLike } from './oauth';
+import { askOnce, oauthLimits } from './oauth/rules';
 import type { OtlpSpanInput } from './otlp-export';
 import { callCoreWasm } from './wasm-bridge';
 
-const DEFAULT_ENDPOINT = 'https://telemetry.edgefetch.dev/v1/dev-errors';
 export const DEV_TELEMETRY_SETTING_KEY = 'dev_error_telemetry';
 
 export const HUB_SETTINGS_SQLITE_SCHEMA = `
@@ -53,27 +53,27 @@ export interface DevTelemetrySettingsView {
   endpoint: string;
 }
 
-const isOneOf = (words: string[], value: string | null | undefined) => words.includes((value ?? '').trim().toLowerCase());
-const isYes = (value: string | null | undefined) => isOneOf(['1', 'true', 'yes', 'on'], value);
-
-/** Any value but an explicit no counts (https://consoledonottrack.com). */
-export const isDoNotTrackEnabled = (value?: string | null): boolean => !isOneOf(['', '0', 'false', 'no', 'off', 'unset'], value);
-
-const endpointOf = (env: DevTelemetryEnvConfig) =>
-  env.EDGEFETCH_DEV_TELEMETRY_URL?.trim() || env.EDGEFETCH_DEV_TELEMETRY_ENDPOINT?.trim() || '';
+/** Fast-off check so public routes stay zero-WASM when DO_NOT_TRACK is set (https://consoledonottrack.com). */
+export const isDoNotTrackEnabled = (value?: string | null): boolean =>
+  !['', '0', 'false', 'no', 'off', 'unset'].includes((value ?? '').trim().toLowerCase());
 
 /** `setting` is what the dashboard's switch saved. */
 export function resolveDevTelemetryState(env: DevTelemetryEnvConfig, setting: string | null): DevTelemetrySettingsView {
-  const state = (source: DevTelemetrySettingsView['source']) => ({
-    enabled: source === 'admin_opt_in' || source === 'env',
-    source,
-    doNotTrack: source === 'do_not_track',
-    endpoint: endpointOf(env) || DEFAULT_ENDPOINT,
+  const doNotTrack = env.DO_NOT_TRACK ?? '';
+  const envEnabled = env.EDGEFETCH_DEV_TELEMETRY ?? '';
+  const configuredUrl = env.EDGEFETCH_DEV_TELEMETRY_URL ?? '';
+  const configuredEndpoint = env.EDGEFETCH_DEV_TELEMETRY_ENDPOINT ?? '';
+  const saved = setting ?? '';
+  if (!doNotTrack && !saved && !envEnabled && !configuredUrl && !configuredEndpoint) {
+    return { ...oauthLimits().defaultDevTelemetry };
+  }
+  return askOnce<DevTelemetrySettingsView>('error_report_state', {
+    doNotTrack,
+    setting: saved,
+    envEnabled,
+    configuredUrl,
+    configuredEndpoint,
   });
-  if (isDoNotTrackEnabled(env.DO_NOT_TRACK)) return state('do_not_track');
-  if (isYes(setting)) return state('admin_opt_in');
-  if (isOneOf(['0', 'false', 'no', 'off'], setting)) return state('admin_opt_out');
-  return state(isYes(env.EDGEFETCH_DEV_TELEMETRY) ? 'env' : 'default_off');
 }
 
 const SETTING_TTL_MS = 30_000;
@@ -119,9 +119,10 @@ export async function flushDevErrorTelemetry(env: DevTelemetryEnvConfig, spans: 
   if (isDoNotTrackEnabled(env.DO_NOT_TRACK) || spans.length === 0 || sending >= MAX_SENDING) return false;
   sending++;
   try {
-    if (!resolveDevTelemetryState(env, await settingOf(env)).enabled) return false;
+    const state = resolveDevTelemetryState(env, await settingOf(env));
+    if (!state.enabled) return false;
     const report = callCoreWasm<{ url: string; body: string }>('error_report', {
-      endpoint: endpointOf(env),
+      endpoint: state.endpoint,
       version: hubPkg.version,
       spans: spans.map(({ name, statusOk, errorMessage, attributes }) => ({ name, statusOk: statusOk !== false, errorMessage, attributes })),
     });

@@ -153,11 +153,25 @@ func mcpRegistryCheckHTTPSURL(payload json.RawMessage) (any, error) {
 }
 
 func mcpDirectoryRequests(payload json.RawMessage) (any, error) {
-	var search mcpfed.DirectorySearch
-	if err := json.Unmarshal(payload, &search); err != nil {
+	var in struct {
+		Q           *string `json:"q"`
+		Query       *string `json:"query"`
+		RemoteOnly  any     `json:"remoteOnly"`
+		Limit       any     `json:"limit"`
+		SelfHost    string  `json:"selfHost"`
+		HasGlamaKey bool    `json:"hasGlamaKey"`
+	}
+	if err := json.Unmarshal(payload, &in); err != nil {
 		return nil, err
 	}
-	return map[string]any{"search": search.Normalized(), "requests": search.Requests()}, nil
+	search := mcpfed.ReadDirectoryQuery(in.Q, in.Query, in.RemoteOnly, in.Limit, in.SelfHost, in.HasGlamaKey)
+	return map[string]any{
+		"search":       search,
+		"requests":     search.Requests(),
+		"cacheKey":     search.CacheKey(),
+		"fullTtlMs":    mcpfed.RegistryCacheTTLMs,
+		"partialTtlMs": mcpfed.RegistryPartialCacheTTLMs,
+	}, nil
 }
 
 func mcpDirectoryMerge(payload json.RawMessage) (any, error) {

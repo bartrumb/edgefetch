@@ -78,8 +78,11 @@ func NewPlacesRequest(query string) PlacesRequest {
 	}
 }
 
-// PlacesRequestFor searches for the headquarters of a company, or is nil when the input names none.
+// PlacesRequestFor searches for the headquarters of a company, or is nil when the input names none or opts out.
 func PlacesRequestFor(in PlanInput) *PlacesRequest {
+	if in.IncludePlaces == false {
+		return nil
+	}
 	plan, err := Plan(in)
 	if err != nil {
 		return nil

@@ -1,7 +1,19 @@
 /** Web search, and full-text search in a saved collection. */
-import { D1FtsSearchIndex, resolveUserCollectionId } from '../search-index';
+import { D1FtsSearchIndex } from '../search-index';
+import { callCoreWasm } from '../wasm-bridge';
 import { executeSearchCall } from '../web-search';
 import { callerRoute, refusal } from './caller-route';
+
+interface CollectionSearchReadResult {
+  ok: boolean;
+  plan: {
+    collection: { key: string; name: string };
+    query: string;
+    limit: number;
+    isPrivate: boolean;
+  };
+  refusal?: { status: number; error: string; message: string } | null;
+}
 
 export const handleSearch = callerRoute(
   { path: '/v1/search', methods: { POST: 'read' }, span: 'edgefetch.search' },
@@ -10,10 +22,10 @@ export const handleSearch = callerRoute(
       payload,
       env,
       source: `search:${principal}`,
-      defaultMode: 'rrf',
+      directSurface: true,
+      callerScopes: scopes,
       userId,
-      // crawl:read may search; only crawl:fetch may make the hub fetch caller-chosen sites (as /v1/map requires).
-      askNode: scopes.includes('crawl:fetch') ? askNode : undefined,
+      askNode,
     });
     // `via` (the upstream search providers used) in the body too, matching the MCP search tool.
     return { ...out, body: { via: out.via, ...out.body } };
@@ -24,24 +36,29 @@ export const handleCollectionSearch = callerRoute(
   { path: '/v1/collections/:id/search', methods: { GET: 'read', POST: 'read' }, span: 'edgefetch.collection_search', ignoresCookies: true },
   async (call, { url, env }) => {
     if (!env.SEARCH) return refusal(503, 'search_not_configured');
-    let query = url.searchParams.get('q') ?? url.searchParams.get('query') ?? '';
-    let limit = Number(url.searchParams.get('limit') ?? 10);
-    let reqVisibility = url.searchParams.get('visibility') ?? '';
-    if (call.method === 'POST') {
-      if (typeof call.payload.query === 'string') query = call.payload.query;
-      else if (typeof call.payload.q === 'string') query = call.payload.q;
-      if (typeof call.payload.limit === 'number' && Number.isFinite(call.payload.limit)) limit = call.payload.limit;
-      if (typeof call.payload.visibility === 'string') reqVisibility = call.payload.visibility;
+    const queryParams: Record<string, string> = {};
+    for (const key of ['q', 'query', 'limit', 'visibility']) {
+      const value = url.searchParams.get(key);
+      if (value !== null) queryParams[key] = value;
     }
-    const isPrivate = call.isPrivate || reqVisibility.trim().toLowerCase() === 'private';
-    const collection = resolveUserCollectionId(call.id, call.userId, isPrivate ? 'private' : 'public');
-    if (!collection.ok) return { ...refusal(collection.status, collection.error, collection.message), isPrivate };
-    const hits = await new D1FtsSearchIndex(env.SEARCH).searchCollection({
-      collectionId: collection.scopedId,
-      query: query as string,
-      limit: Number.isFinite(limit) ? limit : 10,
+    const read = callCoreWasm<CollectionSearchReadResult>('collection_search_read', {
+      id: call.id,
+      userId: call.userId,
+      method: call.method,
+      callPrivate: call.isPrivate,
+      queryParams,
+      payload: call.payload,
     });
-    const collectionId = collection.displayId;
+    if (!read.ok && read.refusal) {
+      return { ...refusal(read.refusal.status, read.refusal.error, read.refusal.message), isPrivate: read.plan.isPrivate };
+    }
+    const {
+      collection: { key: scopedId, name: collectionId },
+      query,
+      limit,
+      isPrivate,
+    } = read.plan;
+    const hits = await new D1FtsSearchIndex(env.SEARCH).searchCollection({ collectionId: scopedId, query, limit });
     return { body: { ok: true, collectionId, query, hits: hits.map((hit) => ({ ...hit, collectionId })) }, isPrivate };
   },
 );

@@ -3,6 +3,7 @@ import { findRelevantAdapters } from '../../agent-runner';
 import { handleMcpRequest, isMcpRootRequest } from '../../mcp';
 import { getActiveCallerAuthContext } from '../../oauth';
 import { HUB_VERSION } from '../../update-check';
+import { callCoreWasm } from '../../wasm-bridge';
 import type { RouteContext } from '../context';
 import { agentTool } from './agent';
 import { discoverMcpsTool, queryMcpTool } from './connectors';
@@ -34,15 +35,18 @@ export async function handleMcp(c: RouteContext): Promise<Response | null> {
       getRobotsBypassAllowlist: resolveEffectiveBypassAllowlist,
       listFleet: async () => {
         const state = await getMergedPortalState(Date.now());
-        if (getActiveCallerAuthContext()?.role === 'member') {
-          return { connected: state.connected, agents: [], affinities: [] };
-        }
-        return {
+        return callCoreWasm<{
+          connected: number;
+          trackerListVersion?: string | null;
+          agents: typeof state.agents;
+          affinities: typeof state.affinities;
+        }>('fleet_mcp_view', {
+          role: getActiveCallerAuthContext()?.role ?? '',
           connected: state.connected,
           trackerListVersion: state.trackerListVersion,
           agents: state.agents,
           affinities: state.affinities,
-        };
+        });
       },
       executeFetch: fetchTool(c),
       executeScrape: scrapeTool(c),

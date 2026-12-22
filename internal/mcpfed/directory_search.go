@@ -7,10 +7,18 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 )
 
-// GlamaSource is the one directory that needs an API key; it is skipped without one.
-const GlamaSource = "glama"
+const (
+	// GlamaSource is the one directory that needs an API key; it is skipped without one.
+	GlamaSource = "glama"
+	// RegistryCacheTTLMs is the cache lifetime when every enabled MCP directory answered.
+	RegistryCacheTTLMs = 5 * 60_000
+	// RegistryPartialCacheTTLMs is the shorter cache lifetime when one or more directories failed.
+	RegistryPartialCacheTTLMs = 15_000
+)
 
 // glamaAttribution is required by the Glama API Data License wherever Glama records are displayed.
 const glamaAttribution = "MCP server data from Glama (https://glama.ai/mcp/servers). Each Glama record links to its Glama listing."
@@ -113,14 +121,46 @@ type DirectoryResult struct {
 	Error         string                 `json:"error,omitempty"`
 }
 
-// Normalized returns the search with its query cleaned and its limit in range.
+// Normalized returns the search with its query cleaned, host lowercased, and limit in range.
 func (s DirectorySearch) Normalized() DirectorySearch {
 	s.Query = SanitizeManifestString(s.Query, 120)
-	if s.Limit == 0 {
+	s.SelfHost = strings.ToLower(strings.TrimSpace(s.SelfHost))
+	if s.Limit <= 0 {
 		s.Limit = 20
 	}
 	s.Limit = min(max(s.Limit, 1), 100)
 	return s
+}
+
+// ReadDirectoryQuery parses raw HTTP/tool directory query inputs into a normalized DirectorySearch.
+func ReadDirectoryQuery(q, query *string, remoteOnly, limit any, selfHost string, hasGlamaKey bool) DirectorySearch {
+	rawQuery := ""
+	if q != nil {
+		rawQuery = *q
+	} else if query != nil {
+		rawQuery = *query
+	}
+	remote := remoteOnly == true || remoteOnly == "true" || remoteOnly == "1"
+	lim := 0
+	if limit != nil {
+		lim = callerinput.Int(limit, 0, 1, 100)
+	}
+	return DirectorySearch{
+		Query:       rawQuery,
+		RemoteOnly:  remote,
+		Limit:       lim,
+		SelfHost:    selfHost,
+		HasGlamaKey: hasGlamaKey,
+	}.Normalized()
+}
+
+// CacheKey returns the canonical cache key for a normalized directory search.
+func (s DirectorySearch) CacheKey() string {
+	s = s.Normalized()
+	keyObj := s
+	keyObj.Query = strings.ToLower(s.Query)
+	raw, _ := json.Marshal(keyObj)
+	return string(raw)
 }
 
 // upstreamLimit asks for more when entries without a remote endpoint will be dropped.

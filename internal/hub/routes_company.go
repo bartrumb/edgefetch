@@ -271,15 +271,8 @@ func (h *RouteHandler) ExecuteSalaries(ctx context.Context, payload map[string]a
 	stored := func() []jobs.SalaryObservation { return h.salaries.Read(req.Query.TitleFamily, req.SinceMs) }
 	answer, needsSearch := req.Answer(stored(), false)
 	if needsSearch {
-		args := map[string]any{"query": req.Title, "limit": 50}
-		if req.Location != "" {
-			args["locations"] = []any{req.Location}
-		}
-		if req.Company != "" {
-			args["company"] = req.Company
-		}
 		// ExecuteJobs records the ranges it finds.
-		if _, st := h.ExecuteJobs(ctx, args, hdr, ownerID); st == http.StatusOK {
+		if _, st := h.ExecuteJobs(ctx, req.RefreshJobsPayload(), hdr, ownerID); st == http.StatusOK {
 			answer, _ = req.Answer(stored(), true)
 		}
 	}

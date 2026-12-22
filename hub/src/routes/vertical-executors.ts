@@ -32,9 +32,7 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
         userId: callerUserId,
         source: `${sourceLabel}-company`,
         company: async () => ({
-          ...(hasMaps
-            ? { places: args.includePlaces === false ? '' : await findCompanyPlaces(args, { askConnected, apiKey, fetchFn: safePublicFetch }) }
-            : {}),
+          ...(hasMaps ? { places: await findCompanyPlaces(args, { askConnected, apiKey, fetchFn: safePublicFetch }) } : {}),
           ...(secContact ? { secContact } : {}),
         }),
       }),
@@ -42,10 +40,10 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
       executeSalariesCall({
         payload: args as SalariesToolPayload,
         env: { ...(env.META ? { META: env.META } : {}) },
-        runJobsSearch: ({ query, locations, company }) =>
+        runJobsSearch: (payload) =>
           askNode({
             path: '/v1/jobs',
-            payload: { query, ...(locations ? { locations } : {}), ...(company ? { company } : {}), limit: 50, includeBuiltIn: false },
+            payload,
             userId: callerUserId,
             source: `${sourceLabel}-salaries`,
           }),

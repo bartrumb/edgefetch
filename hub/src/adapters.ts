@@ -28,9 +28,13 @@ export interface KeyedApi {
   maxBytes: number;
 }
 
-/** Every adapter, or those of one category. */
-export function listAdapters(category = ''): Adapter[] {
-  return callCoreWasm<{ adapters: Adapter[] }>('list_adapters', { category: category.trim().toLowerCase() }).adapters;
+/** Every adapter, or those of one category, with Go-computed totals and category counts. */
+export function listAdaptersSummary(category = ''): {
+  adapters: Adapter[];
+  total: number;
+  categories: Record<string, number>;
+} {
+  return callCoreWasm<{ adapters: Adapter[]; total: number; categories: Record<string, number> }>('list_adapters', { category });
 }
 
 /** The API to ask for a page, or null when its adapter needs no key. */

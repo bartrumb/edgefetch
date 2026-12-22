@@ -62,11 +62,43 @@ func handleTrackerListRPC(op string, payload json.RawMessage) (any, bool, error)
 		})
 	case "tracker_list_next": // where to ask next, or why the answer has no list
 		return answerWith(payload, func(answer trackerlist.Answer) map[string]any {
-			next, err := answer.Next()
+			next, notModified, err := answer.Check()
 			if err != nil {
 				return map[string]any{"problem": err.Error()}
 			}
-			return map[string]any{"next": next}
+			return map[string]any{"next": next, "notModified": notModified}
+		})
+	case "tracker_list_poll_plan":
+		return answerWith(payload, func(in struct {
+			LastAttemptAt int64 `json:"lastAttemptAt"`
+			NowMs         int64 `json:"nowMs"`
+		}) map[string]any {
+			return map[string]any{
+				"due":              trackerlist.PollDue(in.LastAttemptAt, in.NowMs),
+				"sourceUrl":        trackerlist.SourceURL,
+				"licenseUrl":       trackerlist.LicenseURL,
+				"userAgent":        trackerlist.UserAgent,
+				"defaultTimeoutMs": trackerlist.DefaultFetchTimeoutMs,
+			}
+		})
+	case "tracker_list_finalize":
+		return answerWith(payload, func(in struct {
+			Version            string `json:"version"`
+			HeaderLastModified string `json:"headerLastModified"`
+			ListLastModified   string `json:"listLastModified"`
+			ETag               string `json:"etag"`
+			SHA256             string `json:"sha256"`
+			FetchedAt          int64  `json:"fetchedAt"`
+			HostCount          int    `json:"hostCount"`
+			RawParsedHostCount int    `json:"rawParsedHostCount"`
+			PreviousVersion    string `json:"previousVersion"`
+			PreviousSHA256     string `json:"previousSha256"`
+		}) map[string]any {
+			meta, updated := trackerlist.FinalizeMeta(
+				in.Version, in.HeaderLastModified, in.ListLastModified, in.ETag, in.SHA256,
+				in.FetchedAt, in.HostCount, in.RawParsedHostCount, in.PreviousVersion, in.PreviousSHA256,
+			)
+			return map[string]any{"meta": meta, "updated": updated}
 		})
 	case "tracker_list_frames":
 		return answerWith(payload, func(list trackerlist.Packed) map[string]any { return map[string]any{"frames": list.Frames()} })
@@ -91,6 +123,22 @@ func handleTrackerListRawRPC(op string, meta json.RawMessage, text string) (any,
 			}
 		})
 	case "validate_stored_tracker_list":
+		var in struct {
+			RawMeta      *string `json:"rawMeta"`
+			ActualSHA256 string  `json:"actualSha256"`
+		}
+		if len(meta) > 0 {
+			if err := json.Unmarshal(meta, &in); err != nil {
+				return nil, true, err
+			}
+		}
+		if in.RawMeta != nil {
+			storedMeta, err := trackerlist.ValidateStoredMeta(*in.RawMeta, in.ActualSHA256, text)
+			if err != nil {
+				return map[string]any{"ok": false, "reason": err.Error()}, true, nil
+			}
+			return map[string]any{"ok": true, "hostCount": storedMeta.HostCount, "meta": storedMeta}, true, nil
+		}
 		hosts, err := trackerlist.ReadStored(text)
 		if err != nil {
 			return map[string]any{"ok": false, "reason": err.Error()}, true, nil

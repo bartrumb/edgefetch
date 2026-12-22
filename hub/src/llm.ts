@@ -135,15 +135,7 @@ export async function completeLlmTurn(params: {
   tracer?: RequestTracer | TraceContext;
   traceAttributes?: SpanAttributes;
 }): Promise<LlmChatCompletionResult> {
-  const {
-    config,
-    messages,
-    tools = [],
-    jsonMode = false,
-    temperature = 0.1,
-    maxTokens = 2048,
-    timeoutMs = 45_000,
-  } = params;
+  const { config, messages, tools = [], jsonMode = false } = params;
   const fetchFn = params.fetchFn ?? config.safeFetch ?? fetch;
   const allowedToolNames = tools.map((t) => t.name);
   const activeTracer = getActiveRequestTracer(params.tracer);
@@ -153,6 +145,7 @@ export async function completeLlmTurn(params: {
     endpoint: string;
     headers?: Record<string, string>;
     body?: string;
+    timeoutMs: number;
     workersAiInput?: Record<string, unknown>;
   }>('llm_build_request', {
     config: {
@@ -165,8 +158,9 @@ export async function completeLlmTurn(params: {
     messages,
     tools,
     jsonMode,
-    temperature,
-    maxTokens,
+    ...(params.temperature !== undefined ? { temperature: params.temperature } : {}),
+    ...(params.maxTokens !== undefined ? { maxTokens: params.maxTokens } : {}),
+    ...(params.timeoutMs !== undefined ? { timeoutMs: params.timeoutMs } : {}),
   });
 
   const runTurn = async (span?: ActiveSpanHandle): Promise<LlmChatCompletionResult> => {
@@ -191,7 +185,7 @@ export async function completeLlmTurn(params: {
         headers: reqSpec.headers ?? { 'content-type': 'application/json' },
         body: reqSpec.body ?? '{}',
         redirect: 'manual',
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(reqSpec.timeoutMs),
       });
       span?.setAttribute('http.response.status_code', res.status);
       if (res.status >= 300 && res.status < 400) {

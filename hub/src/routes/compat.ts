@@ -1,19 +1,24 @@
 /** The Firecrawl- and Tavily-compatible routes in their spans. `../compat` answers them. */
 import { handleCompatRoutes } from '../compat';
+import { askOnce } from '../oauth/rules';
 import { getActiveRequestTracer } from '../otel';
 import type { RouteContext } from './context';
 import { wrapSseResponseWithFlush } from './telemetry';
 
-const PATHS = /^\/(?:(?:compat\/firecrawl\/)?v2|compat\/(tavily))\/([^/]*)/;
-const SPANS = ['scrape', 'extract', 'map', 'crawl', 'batch', 'search', 'agent'];
+interface CompatRouteMeta {
+  matched: boolean;
+  span: string;
+  compat: string;
+}
 
 export async function handleCompat(c: RouteContext): Promise<Response | null> {
+  const { pathname } = c.url;
+  // Prefix guard keeps non-compat routes (including /agents and /v1/ingest-tab) from invoking WASM.
+  if (!pathname.startsWith('/v2/') && !pathname.startsWith('/compat/')) return null;
+  const meta = askOnce<CompatRouteMeta>('compat_route_meta', { method: c.request.method, path: pathname });
+  if (!meta.matched) return null;
   const { trackedCtx, flushTracerWithTelemetry, rootTracer, ctx } = c;
-  const path = PATHS.exec(c.url.pathname);
-  if (!path) return null;
-  const [, tavily, name = ''] = path;
-  const span = SPANS.includes(name) ? name.replace('batch', 'batch_scrape') : 'compat';
-  return c.withRouteSpan(`edgefetch.${span}`, { 'edgefetch.compat': tavily ?? 'firecrawl_v2' }, async () => {
+  return c.withRouteSpan(meta.span, { 'edgefetch.compat': meta.compat }, async () => {
     const flush = () => flushTracerWithTelemetry(rootTracer).catch(() => false);
     const res = await handleCompatRoutes({
       ...c,

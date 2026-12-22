@@ -40,6 +40,17 @@ func Read(days, limit, unadapted any, nowMs int64) Asked {
 	return a
 }
 
+// MemberEmptyReply returns the redacted empty response served to non-owner callers of GET /v1/hosts/gaps.
+func (a Asked) MemberEmptyReply(configured bool) map[string]any {
+	return map[string]any{
+		"ok":         true,
+		"configured": configured,
+		"windowDays": a.Days,
+		"sinceMs":    a.SinceMs,
+		"hosts":      []Gap{},
+	}
+}
+
 // Host is what was recorded about the requests to one site.
 type Host struct {
 	Host             string  `json:"host"`

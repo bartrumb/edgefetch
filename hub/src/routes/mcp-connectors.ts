@@ -4,7 +4,7 @@ import { officialVendorDirectory } from '../mcp-catalog';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../mcp-federation';
 import { discoverMcps } from '../mcp-registry';
 import { sanitizeConnectorStructuredValue } from '../mcp-sanitize';
-import { callerRoute, flagParam } from './caller-route';
+import { callerRoute } from './caller-route';
 
 export const handleMcpCatalog = callerRoute(
   { path: '/v1/mcp/catalog', methods: { GET: 'read' }, span: 'edgefetch.mcp_catalog', mcpToken: true },
@@ -17,11 +17,15 @@ export const handleMcpCatalog = callerRoute(
 export const handleMcpRegistry = callerRoute(
   { path: '/v1/mcp/registry', methods: { GET: 'read' }, span: 'edgefetch.mcp_registry', mcpToken: true },
   async (_call, { url, env, safePublicFetch }) => {
-    const limit = Number(url.searchParams.get('limit') ?? 20);
+    const q = url.searchParams.get('q');
+    const query = url.searchParams.get('query');
+    const remoteOnly = url.searchParams.get('remoteOnly');
+    const limit = url.searchParams.get('limit');
     const out = await discoverMcps({
-      query: url.searchParams.get('q') ?? url.searchParams.get('query') ?? '',
-      remoteOnly: flagParam(url, 'remoteOnly'),
-      ...(Number.isFinite(limit) ? { limit } : {}),
+      ...(q !== null ? { q } : {}),
+      ...(query !== null ? { query } : {}),
+      ...(remoteOnly !== null ? { remoteOnly } : {}),
+      ...(limit !== null ? { limit } : {}),
       fetchFn: safePublicFetch,
       selfHost: url.hostname,
       ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),

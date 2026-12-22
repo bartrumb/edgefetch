@@ -8,20 +8,20 @@ import { agentReply, cancelAgentRun, formatPublicAgentResponse, loadAgentRun, st
 import { isValidSecretMatch } from './auth';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';
 import { hasCookieHeader } from './caller-input';
-import { EXTRACT_REFUSAL, inPlaces, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from './caller-limits';
+import { extractRefusal, inPlaces, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from './caller-limits';
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from './crawl-job';
-import { MAX_CALL_UTF8_BYTES } from './fetch-dispatch';
 import type { GitHubAuthEnv } from './github-auth';
 import type { LlmEnvBindings } from './llm';
 import type { McpVaultStore } from './mcp-vault';
 import type { AskNode } from './node-processing';
 import { authorizeMcpRequest, type OAuthStore } from './oauth';
+import { oauthLimits } from './oauth/rules';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import type { RouteContext } from './routes/context';
 import { readBodyTextCapped } from './safe-input';
 import { scrapeInPlace } from './scrape';
 import type { OptionalStorageBindings } from './storage';
-import { callCoreWasmRaw } from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 import { executeSearchCall, type SearchBindings } from './web-search';
 
 type Json = Record<string, unknown>;
@@ -75,6 +75,7 @@ interface Plan {
   key?: string;
   wrongKey?: Refusal;
   action: string;
+  source?: string;
   id?: string;
   payload?: Json;
   private: boolean;
@@ -103,41 +104,96 @@ interface Answer {
   isPrivate?: boolean;
 }
 
-const notFound = (kind: string): Answer => ({ status: 404, body: { error: `${kind}_not_found` } });
+const notFound = (resource: string): Answer =>
+  callCoreWasm<{ status: number; body: Json }>('compat_job_reply', { kind: 'not_found', resource });
 
-function send(body: Json, status: number, isPrivate: boolean, retryAfter?: string): Response {
-  const wait = retryAfter ?? (status === 429 ? '2' : undefined);
+function sendRefusal(body: Json, status: number, isPrivate: boolean): Response {
+  const wait = status === 429 ? oauthLimits().callerLimits.defaultRetryAfterSec : undefined;
   return Response.json(body, {
     status,
     headers: { 'cache-control': isPrivate ? 'private, no-store' : 'no-store', ...(wait ? { 'retry-after': wait } : {}) },
   });
 }
 
-/** Applies a shape to an answer, as `Shape.Reply` does in Go: an answer can be too large to pass to the engine. */
-function shaped(shape: Shape, answer: Json, seconds: number): Json {
-  const out: Json = shape.keep ? { ...answer } : {};
-  for (const [field, from] of Object.entries(shape.take ?? {})) if (from in answer) out[field] = answer[from];
-  if (shape.whole) out[shape.whole] = answer;
-  const { results } = shape;
-  if (results && Array.isArray(answer.results)) {
-    out.results = answer.results.map((result: unknown) => {
-      if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
-      const rec = result as Json;
-      const added = Object.entries(results).map(([field, sources]) => [field, rec[field] || sources.map((s) => rec[s]).find(Boolean)]);
-      return { ...rec, ...Object.fromEntries(added.filter(([, text]) => text)) };
-    });
+const COMPAT_SHAPE_MAX_BYTES = 3_500_000;
+const utf8Encoder = new TextEncoder();
+
+function compactAnswerForShape(answer: Json, shape: Shape, nonce: string, blobs: Map<string, unknown>): Json {
+  const stash = (value: unknown): string => {
+    const token = `${nonce}${blobs.size}__`;
+    blobs.set(token, value);
+    return token;
+  };
+  const compact: Json = {};
+  for (const [k, v] of Object.entries(answer)) {
+    if (k === 'results' && shape.results && Array.isArray(v)) {
+      compact[k] = v.map((item) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          if (typeof item === 'string' && item.length > 64) return stash(item);
+          if (item && typeof item === 'object') return { [nonce]: stash(item) };
+          return item;
+        }
+        const rec: Json = {};
+        for (const [rk, rv] of Object.entries(item as Json)) {
+          if (typeof rv === 'string' && rv.length > 64) rec[rk] = stash(rv);
+          else if (rv !== null && typeof rv === 'object') rec[rk] = { [nonce]: stash(rv) };
+          else rec[rk] = rv;
+        }
+        return rec;
+      });
+    } else if (k === 'status' && typeof v === 'string' && v.length <= 64) {
+      compact[k] = v;
+    } else if ((typeof v === 'string' && v.length > 64) || (v !== null && typeof v === 'object')) {
+      compact[k] = stash(v);
+    } else {
+      compact[k] = v;
+    }
   }
-  if (shape.group) out.data = { [shape.group]: out.results };
-  if (shape.status && typeof out.status === 'string') out.status = shape.status[out.status] ?? out.status;
-  if (shape.seconds) out[shape.seconds] = seconds;
-  return { ...out, ...shape.set };
+  return compact;
+}
+
+function restorePlaceholders(value: unknown, nonce: string, blobs: Map<string, unknown>): unknown {
+  if (typeof value === 'string') return blobs.has(value) ? blobs.get(value) : value;
+  if (Array.isArray(value)) return value.map((item) => restorePlaceholders(item, nonce, blobs));
+  if (value && typeof value === 'object') {
+    const rec = value as Json;
+    if (Object.hasOwn(rec, nonce) && typeof rec[nonce] === 'string' && blobs.has(rec[nonce])) {
+      return blobs.get(rec[nonce]);
+    }
+    const out: Json = {};
+    for (const [k, v] of Object.entries(rec)) out[k] = restorePlaceholders(v, nonce, blobs);
+    return out;
+  }
+  return value;
+}
+
+/** Applies Go `compat.FormatResponse` while keeping oversized page payloads below the 4 MiB WASM buffer limit. */
+function sendFormatted(
+  shape: Shape,
+  answer: Json,
+  seconds: number,
+  status: number,
+  isPrivate: boolean,
+  retryAfter?: string,
+): Response {
+  const meta = { shape, seconds, status, isPrivate, retryAfter: retryAfter ?? '' };
+  const rawBytes = utf8Encoder.encode(JSON.stringify(answer));
+  if (rawBytes.byteLength <= COMPAT_SHAPE_MAX_BYTES) {
+    const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, rawBytes);
+    return Response.json(shaped.body, { status, headers: shaped.headers });
+  }
+  const nonce = `__ef_blob_${crypto.randomUUID()}_`;
+  const blobs = new Map<string, unknown>();
+  const compactJson = JSON.stringify(compactAnswerForShape(answer, shape, nonce, blobs));
+  const shaped = callCoreWasmRaw<{ body: Json; headers: Record<string, string> }>('compat_shape', meta, compactJson);
+  return Response.json(restorePlaceholders(shaped.body, nonce, blobs), { status, headers: shaped.headers });
 }
 
 const withMapSlot = (c: CompatCall, run: () => Promise<Answer>): Promise<Answer> =>
   inPlaces(takePlaces(MAP_LIMIT, c.userId), MAP_LIMIT.message, run);
 
 const withExtractSlots = (c: CompatCall, run: () => Promise<Answer>): Promise<Answer> =>
-  inPlaces(takeExtractPlaces(c.userId, c.payload), EXTRACT_REFUSAL, run);
+  inPlaces(takeExtractPlaces(c.userId, c.payload), extractRefusal(), run);
 
 /** The address under which a client asks for a job that has started. */
 const addressOf = (c: CompatCall, id: string) => `${c.url.origin}${c.plan.address}${id}`;
@@ -155,29 +211,31 @@ async function crawl(c: CompatCall): Promise<Answer> {
   });
   if (!created.ok) return { status: created.status, body: { error: created.error, message: created.message } };
   const finished = await startCrawl({ crawl: created, userId, env, askNode, selfHost, sync: payload.sync === true, waitUntil });
-  if (finished && finished.status === 'failed' && finished.fetchedCount === 0) {
-    return {
-      status: finished.httpStatus === 503 ? 503 : 502,
-      body: {
-        ok: false,
-        error: 'crawl_failed',
-        ...(finished.error ? { message: finished.error } : {}),
-        id: created.crawlId,
-        status: finished.status,
-        url: addressOf(c, created.crawlId),
-      },
-    };
-  }
-  return { status: 200, body: { id: created.crawlId, url: addressOf(c, created.crawlId) } };
+  return callCoreWasm<{ status: number; body: Json }>('compat_job_reply', {
+    kind: 'crawl_start',
+    origin: c.url.origin,
+    address: c.plan.address ?? '',
+    crawlId: created.crawlId,
+    ...(finished
+      ? {
+          finished: {
+            status: finished.status,
+            fetchedCount: finished.fetchedCount,
+            ...(finished.httpStatus ? { httpStatus: finished.httpStatus } : {}),
+            ...(finished.error ? { error: finished.error } : {}),
+          },
+        }
+      : {}),
+  });
 }
 
-const overScrapeLimit: Answer = { status: 429, body: { ok: false, error: 'user_quota_exceeded', message: SCRAPE_LIMIT.message } };
+const overScrapeLimit = (): Answer => ({ status: 429, body: { ok: false, error: 'user_quota_exceeded', message: SCRAPE_LIMIT.message } });
 
 async function batchScrape(c: CompatCall): Promise<Answer> {
   const { userId } = c;
   // Each page of the batch takes its own place; here it only has to have a chance.
   const probe = takePlaces(SCRAPE_LIMIT, userId);
-  if (!probe) return overScrapeLimit;
+  if (!probe) return overScrapeLimit();
   probe();
   const out = await startOrExecuteBatchScrape({
     payload: c.payload,
@@ -198,9 +256,18 @@ async function batchStatus(c: CompatCall): Promise<Answer> {
   const job = getBatchScrapeStatus(c.id, c.userId);
   if (!job) return notFound('batch');
   const { status, total, completed, data, errors, visibility } = job;
-  const expiresAt = new Date(job.expiresAt).toISOString();
-  const body = { status, total, completed, creditsUsed: 0, expiresAt, data, visibility, ...(errors.length > 0 ? { errors } : {}) };
-  return { status: 200, body };
+  const reply = callCoreWasm<{ status: number; body: Json }>('compat_job_reply', {
+    kind: 'batch_status',
+    status,
+    total,
+    completed,
+    expiresAtMs: job.expiresAt,
+    data: [],
+    errors,
+    visibility: visibility ?? '',
+  });
+  reply.body.data = data;
+  return reply;
 }
 
 async function agent(c: CompatCall): Promise<Answer | Response> {
@@ -235,7 +302,7 @@ const ACTIONS: Record<string, (c: CompatCall, source: string) => Promise<Answer 
       askNode: c.mayFetch ? c.askNode : undefined,
       userId: c.userId,
       source,
-      defaultMode: 'rrf',
+      directSurface: true,
       ...(c.tracer ? { tracer: c.tracer } : {}),
     }),
   crawl_preview: async (c) => previewCrawlParams(c.payload, c.url.hostname),
@@ -278,11 +345,15 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
     mcpToken: env.MCP_TOKEN,
     store: params.oauthStore,
   });
-  // Tavily's SDKs send their key in the body, so that body is read before anybody is signed in.
-  const mayHaveKeyInBody = url.pathname.startsWith('/compat/tavily/') && !auth.ok && auth.error !== 'insufficient_scope' && request.method === 'POST';
-  const mayCrawl = auth.ok && auth.scopes.some((s) => s === 'crawl:read' || s === 'crawl:fetch');
-  const reads = request.method === 'POST' && (mayCrawl || mayHaveKeyInBody);
-  const body = reads ? await readBodyTextCapped(request, mayCrawl ? MAX_CALL_UTF8_BYTES : 64 * 1024) : null;
+  const routeMeta = callCoreWasm<{ readsBody: boolean; maxBodyBytes: number }>('compat_route_meta', {
+    method: request.method,
+    path: url.pathname,
+    authOk: auth.ok,
+    authErr: auth.ok ? '' : (auth.error ?? ''),
+    scopes: auth.ok ? auth.scopes : [],
+  });
+  const reads = routeMeta.readsBody;
+  const body = reads ? await readBodyTextCapped(request, routeMeta.maxBodyBytes) : null;
   const { plan } = callCoreWasmRaw<{ plan: Plan | null }>(
     'compat_open',
     {
@@ -301,11 +372,10 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
   const refusal = plan.key && !isValidSecretMatch(plan.key, env.CALLER_TOKEN, env.MCP_TOKEN) ? plan.wrongKey : plan.refusal;
   if (refusal) {
     if (!reads) void request.body?.cancel().catch(() => undefined);
-    return send(refusal.body, refusal.status, refusal.private);
+    return sendRefusal(refusal.body, refusal.status, refusal.private);
   }
 
   const startedAt = Date.now();
-  const service = url.pathname.startsWith('/compat/tavily/') ? 'tavily' : 'firecrawl';
   const answer = await ACTIONS[plan.action]!(
     {
       ...params,
@@ -318,10 +388,16 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
       mayFetch: !auth.ok || auth.scopes.includes('crawl:fetch'),
       mayCallMcp: !auth.ok || auth.scopes.includes('mcp:call'),
     },
-    `compat:${service}:${plan.action}`,
+    plan.source ?? `compat:firecrawl:${plan.action}`,
   );
   if (answer instanceof Response) return answer;
   const isPrivate = plan.private || answer.isPrivate || answer.body.visibility === 'private';
-  const out = shaped(answer.status < 400 ? plan.good : plan.failed, answer.body, (Date.now() - startedAt) / 1000);
-  return send({ ...out, ...(isPrivate ? { visibility: 'private' } : {}) }, answer.status, isPrivate, answer.retryAfter);
+  return sendFormatted(
+    answer.status < 400 ? plan.good : plan.failed,
+    answer.body,
+    (Date.now() - startedAt) / 1000,
+    answer.status,
+    isPrivate,
+    answer.retryAfter,
+  );
 }

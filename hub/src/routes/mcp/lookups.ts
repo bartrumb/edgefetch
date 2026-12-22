@@ -15,11 +15,10 @@ export function searchTool(c: RouteContext): NonNullable<McpServerDeps['executeS
       payload: args,
       env,
       source: `mcp-search:${principal}`,
-      defaultMode: 'rrf',
+      directSurface: true,
+      callerScopes: scopes,
       userId,
-      // search is a crawl:read tool, but its site crawl and raw-content extraction fetch caller-chosen sites,
-      // which every other route requires crawl:fetch for.
-      askNode: scopes.includes('crawl:fetch') ? askNode : undefined,
+      askNode,
     });
     return { status: out.status, body: { via: out.via, ...out.body } };
   };

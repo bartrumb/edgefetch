@@ -5,15 +5,12 @@
 
 import { readTextCapped } from './bytes';
 import type { VendorDirectoryEntry } from './mcp-catalog';
-import { getActiveRequestTracer, type RequestTracer } from './otel';
+import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer } from './otel';
 import { SizeCappedCache } from './size-capped-cache';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const REGISTRY_TIMEOUT_MS = 10_000;
 const MAX_REGISTRY_RESPONSE_BYTES = 2 * 1024 * 1024;
-const REGISTRY_CACHE_TTL_MS = 5 * 60_000;
-/** An answer some directory is missing from is asked for again sooner. */
-const REGISTRY_PARTIAL_CACHE_TTL_MS = 15_000;
 const MAX_REGISTRY_CACHE_ENTRIES = 128;
 
 interface McpRemoteHeaderSpec {
@@ -173,9 +170,10 @@ interface DirectoryAnswer {
 }
 
 interface DiscoverMcpsParams {
-  query?: string;
-  remoteOnly?: boolean;
-  limit?: number;
+  q?: string | undefined;
+  query?: string | undefined;
+  remoteOnly?: boolean | string | undefined;
+  limit?: number | string | undefined;
   fetchFn?: typeof fetch;
   selfHost?: string;
   now?: number;
@@ -188,9 +186,8 @@ interface DiscoverMcpsParams {
 export async function discoverMcps(params: DiscoverMcpsParams): Promise<DiscoverMcpsResult> {
   const tracer = getActiveRequestTracer(params.tracer);
   if (!tracer) return searchDirectories(params);
-  const attributes = { 'mcp.remote_only': Boolean(params.remoteOnly), 'mcp.query_present': Boolean(params.query?.trim()) };
-  return tracer.withSpan('edgefetch.mcp.discover', { kind: 1, attributes }, async (span) => {
-    const result = await searchDirectories(params);
+  return tracer.withSpan('edgefetch.mcp.discover', { kind: 1 }, async (span) => {
+    const result = await searchDirectories(params, span);
     span.setAttribute('mcp.cache', result.cached ? 'hit' : 'miss');
     span.setAttribute('mcp.result_count', result.count);
     span.setAttribute('http.response.status_code', result.status);
@@ -199,18 +196,25 @@ export async function discoverMcps(params: DiscoverMcpsParams): Promise<Discover
   });
 }
 
-async function searchDirectories(params: DiscoverMcpsParams): Promise<DiscoverMcpsResult> {
+async function searchDirectories(params: DiscoverMcpsParams, span?: ActiveSpanHandle): Promise<DiscoverMcpsResult> {
   const glamaApiKey = (params.glamaApiKey ?? '').trim();
-  const { search, requests } = callCoreWasm<{ search: DirectorySearch; requests: DirectoryRequest[] }>('mcp_directory_requests', {
-    query: params.query ?? '',
-    remoteOnly: Boolean(params.remoteOnly),
-    limit: Number.isFinite(params.limit) ? Math.max(1, Math.floor(params.limit!)) : 0,
-    selfHost: (params.selfHost ?? '').trim().toLowerCase(),
+  const { search, requests, cacheKey, fullTtlMs, partialTtlMs } = callCoreWasm<{
+    search: DirectorySearch;
+    requests: DirectoryRequest[];
+    cacheKey: string;
+    fullTtlMs: number;
+    partialTtlMs: number;
+  }>('mcp_directory_requests', {
+    ...(params.q !== undefined ? { q: params.q } : {}),
+    ...(params.query !== undefined ? { query: params.query } : {}),
+    ...(params.remoteOnly !== undefined ? { remoteOnly: params.remoteOnly } : {}),
+    ...(params.limit !== undefined ? { limit: params.limit } : {}),
+    selfHost: params.selfHost ?? '',
     hasGlamaKey: glamaApiKey !== '',
   });
+  span?.setAttributes({ 'mcp.remote_only': search.remoteOnly, 'mcp.query_present': Boolean(search.query) });
 
   const now = params.now ?? Date.now();
-  const cacheKey = JSON.stringify({ ...search, query: search.query.toLowerCase() });
   const hit = registryCache.get(cacheKey);
   if (hit && hit.expiresAt > now) return { ...hit.result, cached: true };
 
@@ -223,7 +227,7 @@ async function searchDirectories(params: DiscoverMcpsParams): Promise<DiscoverMc
   );
   const result = callCoreWasm<DiscoverMcpsResult>('mcp_directory_merge', { search, answers });
   if (result.ok) {
-    registryCache.set(cacheKey, { expiresAt: now + (result.partial ? REGISTRY_PARTIAL_CACHE_TTL_MS : REGISTRY_CACHE_TTL_MS), result });
+    registryCache.set(cacheKey, { expiresAt: now + (result.partial ? partialTtlMs : fullTtlMs), result });
   }
   return result;
 }

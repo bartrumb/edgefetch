@@ -12,6 +12,9 @@ import (
 // MaxLLMResponseBytes caps raw LLM API JSON responses at 4 MiB.
 const MaxLLMResponseBytes = 4 * 1024 * 1024
 
+// DefaultTurnTimeoutMs is the default per-turn LLM request timeout in milliseconds.
+const DefaultTurnTimeoutMs = 45_000
+
 // LLMToolDefinition describes a structured tool declaration passed to an LLM provider.
 type LLMToolDefinition struct {
 	Name        string         `json:"name"`
@@ -59,6 +62,7 @@ type LLMProviderTurnParams struct {
 	JSONMode    bool                `json:"jsonMode,omitempty"`
 	Temperature *float64            `json:"temperature,omitempty"`
 	MaxTokens   *int                `json:"maxTokens,omitempty"`
+	TimeoutMs   *int                `json:"timeoutMs,omitempty"`
 }
 
 // ProviderHTTPRequest describes an outbound HTTP request (or Workers AI binding call) for an LLM turn.
@@ -69,6 +73,7 @@ type ProviderHTTPRequest struct {
 	Headers        map[string]string `json:"headers,omitempty"`
 	Body           string            `json:"body,omitempty"`
 	WorkersAIInput map[string]any    `json:"workersAiInput,omitempty"`
+	TimeoutMs      int               `json:"timeoutMs"`
 }
 
 // LLMTransportRequest is passed to LLMTransportFunc in native Go (--mode=hub) execution.
@@ -172,12 +177,17 @@ func BuildWorkersAIInput(params LLMProviderTurnParams) map[string]any {
 
 // BuildProviderHTTPRequest builds the outbound HTTP request (or Workers AI binding spec) for any supported LLM provider.
 func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPRequest, error) {
+	timeoutMs := DefaultTurnTimeoutMs
+	if params.TimeoutMs != nil && *params.TimeoutMs > 0 {
+		timeoutMs = *params.TimeoutMs
+	}
 	cfg := params.Config
 	if cfg.Provider == ProviderWorkersAI {
 		return &ProviderHTTPRequest{
 			Kind:           "workers-ai",
 			Endpoint:       "workers-ai://binding",
 			WorkersAIInput: BuildWorkersAIInput(params),
+			TimeoutMs:      timeoutMs,
 		}, nil
 	}
 
@@ -260,11 +270,12 @@ func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPReques
 			hdrs["x-api-key"] = cfg.APIKey
 		}
 		return &ProviderHTTPRequest{
-			Kind:     "http",
-			Method:   "POST",
-			Endpoint: AppendEndpointToBaseURL(cfg.BaseURL, "/messages", "/messages"),
-			Headers:  hdrs,
-			Body:     bodyStr,
+			Kind:      "http",
+			Method:    "POST",
+			Endpoint:  AppendEndpointToBaseURL(cfg.BaseURL, "/messages", "/messages"),
+			Headers:   hdrs,
+			Body:      bodyStr,
+			TimeoutMs: timeoutMs,
 		}, nil
 
 	case ProviderGemini:
@@ -344,11 +355,12 @@ func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPReques
 			hdrs["x-goog-api-key"] = cfg.APIKey
 		}
 		return &ProviderHTTPRequest{
-			Kind:     "http",
-			Method:   "POST",
-			Endpoint: endpoint,
-			Headers:  hdrs,
-			Body:     bodyStr,
+			Kind:      "http",
+			Method:    "POST",
+			Endpoint:  endpoint,
+			Headers:   hdrs,
+			Body:      bodyStr,
+			TimeoutMs: timeoutMs,
 		}, nil
 
 	default:
@@ -420,11 +432,12 @@ func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPReques
 			hdrs["authorization"] = "Bearer " + cfg.APIKey
 		}
 		return &ProviderHTTPRequest{
-			Kind:     "http",
-			Method:   "POST",
-			Endpoint: endpoint,
-			Headers:  hdrs,
-			Body:     bodyStr,
+			Kind:      "http",
+			Method:    "POST",
+			Endpoint:  endpoint,
+			Headers:   hdrs,
+			Body:      bodyStr,
+			TimeoutMs: timeoutMs,
 		}, nil
 	}
 }

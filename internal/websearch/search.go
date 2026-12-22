@@ -269,6 +269,8 @@ type SearchReply struct {
 	Query     string   `json:"query,omitempty"`
 	// Spend counts against the operator's monthly budgets, also when the search was private.
 	Spend []ProviderSpend `json:"spend,omitempty"`
+	// OperatorHint is for hub server logs only when search_backend_unavailable; never echoed inside Body.
+	OperatorHint string `json:"operatorHint,omitempty"`
 }
 
 // ProviderSpend is what a call to a provider cost.
@@ -279,6 +281,7 @@ type ProviderSpend struct {
 
 // StartSearch plans a search and returns its first calls, or at once the reply that refuses it.
 func StartSearch(h *Health, in SearchInput) (*Search, SearchAction) {
+	in.PlanInput.normalizeSurfacePolicy()
 	if !in.HasCollectionSearch {
 		in.Collections = nil
 	}
@@ -317,7 +320,11 @@ func refusal(plan Plan, isPrivate bool) *SearchReply {
 	if isPrivate && status == statusBadRequest {
 		body["visibility"] = "private"
 	}
-	return &SearchReply{Status: status, Via: "hub", Body: body}
+	out := &SearchReply{Status: status, Via: "hub", Body: body}
+	if plan.Error == NotConfiguredError {
+		out.OperatorHint = NotConfiguredOperatorHint
+	}
+	return out
 }
 
 func readWanted(in SearchInput) wanted {

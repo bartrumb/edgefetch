@@ -10,6 +10,26 @@ export interface OAuthSite {
   allowed: readonly string[];
 }
 
+interface ConcurrencyLimitSpec {
+  max: number;
+  message: string;
+}
+
+export interface CallerLimitsConfig {
+  scrape: ConcurrencyLimitSpec;
+  interact: ConcurrencyLimitSpec;
+  map: ConcurrencyLimitSpec;
+  extract: ConcurrencyLimitSpec;
+  extractUrl: ConcurrencyLimitSpec;
+  extractRefusal: string;
+  maxExtractUrls: number;
+  maxMemberJobsPerMinute: number;
+  memberJobWindowMs: number;
+  defaultRetryAfterSec: string;
+  badJsonMessage: string;
+  malformedPathMessage: string;
+}
+
 interface OAuthLimits {
   supportedScopes: string[];
   defaultScopes: string[];
@@ -23,6 +43,14 @@ interface OAuthLimits {
   maxFailedCallbacks: number;
   maxRegistrations: number;
   rotationWindowMs: number;
+  routeScopes: Record<'fetch' | 'read' | 'connector', string[]>;
+  callerLimits: CallerLimitsConfig;
+  defaultDevTelemetry: {
+    enabled: boolean;
+    source: 'default_off' | 'env' | 'admin_opt_in' | 'admin_opt_out' | 'do_not_track';
+    doNotTrack: boolean;
+    endpoint: string;
+  };
 }
 
 /** A registered client, or what a client says about itself. */

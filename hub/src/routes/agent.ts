@@ -1,5 +1,5 @@
 /** Agent runs: start, trace, status and cancel. */
-import { cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../agent-runner';
+import { agentReply, cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from '../agent-runner';
 import { callerRoute, refusal } from './caller-route';
 import { wrapSseResponseWithFlush } from './telemetry';
 
@@ -35,9 +35,8 @@ export const handleAgentTrace = callerRoute(
   async (call, { env }) => {
     const run = await loadAgentRun(call.id, env.META, call.userId);
     if (!run) return refusal(404, 'agent_not_found');
-    const { id, threadId, status, trace } = run;
     return {
-      body: { ok: true, success: true, id, threadId, status, count: trace.length, spans: trace, trace, events: trace },
+      body: agentReply(run, 'trace'),
       isPrivate: run.visibility === 'private',
     };
   },

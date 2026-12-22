@@ -35,7 +35,7 @@ func ReadCall(in map[string]any) Call {
 	}
 	call := Call{CatalogID: id, Filter: CatalogRecordFilter{
 		Cursor: text(in["cursor"]), Vendors: texts(in["vendor"]), ProductTypes: texts(in["productType"]), Tags: texts(in["tag"]),
-		AvailableOnly: in["availableOnly"] == true || in["inStockOnly"] == true,
+		AvailableOnly: isTrueFlag(in["availableOnly"]) || isTrueFlag(in["inStockOnly"]),
 		MinPrice:      number(in["minPrice"]), MaxPrice: number(in["maxPrice"]), Query: text(in["query"]),
 	}}
 	if n := wholeNumber(in["offset"]); n != nil {
@@ -53,6 +53,10 @@ func ReadCall(in map[string]any) Call {
 		call.WantsRecords = call.WantsRecords || in[name] != nil
 	}
 	return call
+}
+
+func isTrueFlag(v any) bool {
+	return v == true || v == "true" || v == "1"
 }
 
 func text(v any) string {

@@ -24,11 +24,18 @@ interface PlacesSources {
 }
 
 /** The answer of Google Maps as JSON text, or '' when there is none. */
-export async function findCompanyPlaces(company: { name?: unknown; domain?: unknown }, sources: PlacesSources): Promise<string> {
+export async function findCompanyPlaces(
+  company: { name?: unknown; domain?: unknown; includePlaces?: unknown },
+  sources: PlacesSources,
+): Promise<string> {
   const { askConnected, apiKey, fetchFn } = sources;
   try {
-    const { name, domain } = company;
-    const { request, server } = callCoreWasm<{ request: PlacesRequest | null; server: string }>('company_places_request', { name, domain });
+    const { name, domain, includePlaces } = company;
+    const { request, server } = callCoreWasm<{ request: PlacesRequest | null; server: string }>('company_places_request', {
+      name,
+      domain,
+      includePlaces,
+    });
     if (!request) return '';
     const connected = askConnected && (await askMapsServer(request.query, server, askConnected).catch(() => ''));
     return connected || (apiKey ? await askPlacesApi(request, apiKey, fetchFn) : '');

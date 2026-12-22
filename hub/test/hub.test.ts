@@ -9433,3 +9433,87 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
   );
   assert.equal(rAfterBoundaryChal.ok, true, 'boundary 429 challenge at byte 50k must keep full 96 KiB bodyStart and not cool down host as plain 429');
 });
+
+test('compat oversized responses: keep+whole, UTF-8 multi-byte >4 MiB, 80x60KiB medium strings, and token-collision safety', async () => {
+  const callerSecret = 'compat-oversized-caller-secret-0123456789';
+  const oauthDb = new DatabaseSync(':memory:');
+  oauthDb.exec(OAUTH_SQLITE_SCHEMA);
+  const oauthStore = createSqliteOAuthStore({
+    exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]) {
+      const stmt = oauthDb.prepare(query);
+      const upper = query.trimStart().toUpperCase();
+      if (upper.startsWith('SELECT') || upper.startsWith('PRAGMA')) {
+        const rows = stmt.all(...(bindings as Array<string | number | null>)) as T[];
+        return { toArray: () => rows };
+      }
+      stmt.run(...(bindings as Array<string | number | null>));
+      return { toArray: () => [] as T[] };
+    },
+  });
+  let nextBody: Record<string, unknown> = {};
+  const callCompat = async (path: string, reqBody: Record<string, unknown>) => {
+    const url = new URL(`https://hub.example.com${path}`);
+    const request = new Request(url.toString(), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${callerSecret}`, 'content-type': 'application/json' },
+      body: JSON.stringify(reqBody),
+    });
+    const res = await handleCompatRoutes({
+      request,
+      url,
+      env: { CALLER_TOKEN: callerSecret },
+      oauthStore,
+      askNode: async () => ({ status: 200, via: 'agent:test', body: nextBody }),
+    });
+    assert.ok(res);
+    return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+  };
+
+  // 1. Firecrawl /v2/extract has BOTH keep: true AND whole: 'data'; also test literal "__ef_blob_0__" collision safety.
+  const huge4m = 'A'.repeat(3_700_000);
+  nextBody = {
+    ok: true,
+    results: [{ url: 'https://example.com/a', title: '__ef_blob_0__', rawContent: huge4m }],
+    failedResults: [],
+  };
+  const fcExtract = await callCompat('/v2/extract', { urls: ['https://example.com/a'] });
+  assert.equal(fcExtract.status, 200);
+  assert.equal(fcExtract.json.success, true);
+  assert.equal(fcExtract.json.ok, true, 'keep: true must preserve top-level ok on oversized /v2/extract');
+  assert.ok(Array.isArray(fcExtract.json.results), 'keep: true must preserve top-level results on oversized /v2/extract');
+  const fcRow = (fcExtract.json.results as Array<Record<string, unknown>>)[0]!;
+  assert.equal(fcRow.title, '__ef_blob_0__', 'literal __ef_blob_0__ must never be overwritten by blob restoration');
+  assert.equal((fcRow.rawContent as string).length, huge4m.length);
+  const fcData = fcExtract.json.data as Record<string, unknown>;
+  assert.equal(fcData?.ok, true, 'whole: data must also contain the full answer');
+
+  // 2. Multi-byte CJK payload: 1.5M chars (<3.5M UTF-16) = 4.5M UTF-8 bytes (>4 MiB WASM limit).
+  const cjk = '漢'.repeat(1_500_000);
+  nextBody = { ok: true, results: [{ url: 'https://example.com/cjk', rawContent: cjk }], failedResults: [] };
+  const tavCjk = await callCompat('/compat/tavily/extract', { urls: ['https://example.com/cjk'] });
+  assert.equal(tavCjk.status, 200);
+  const cjkRow = (tavCjk.json.results as Array<Record<string, unknown>>)[0]!;
+  assert.equal((cjkRow.raw_content as string).length, cjk.length);
+
+  // 3. 80 strings of 60 KiB each (~4.8 MiB total, zero strings > 64 KiB).
+  const med60k = 'm'.repeat(60_000);
+  nextBody = {
+    ok: true,
+    results: Array.from({ length: 80 }, (_, i) => ({ url: `https://example.com/m/${i}`, rawContent: med60k })),
+    failedResults: [],
+  };
+  const tavMed = await callCompat('/compat/tavily/extract', { urls: ['https://example.com/m/0'] });
+  assert.equal(tavMed.status, 200);
+  const medRows = tavMed.json.results as Array<Record<string, unknown>>;
+  assert.equal(medRows.length, 80);
+  assert.equal((medRows[79]!.raw_content as string).length, 60_000);
+
+  // 4. 100,000 short 45-char URLs (>4.5 MiB total, every string < 64 chars) on /v2/map.
+  const manyLinks = Array.from({ length: 100_000 }, (_, i) => `https://example.com/pages/${String(i).padStart(16, '0')}`);
+  nextBody = { ok: true, links: manyLinks, entries: [] };
+  const fcMap = await callCompat('/v2/map', { url: 'https://example.com' });
+  assert.equal(fcMap.status, 200);
+  assert.equal(fcMap.json.success, true);
+  assert.equal((fcMap.json.links as string[]).length, 100_000);
+  assert.equal((fcMap.json.links as string[])[99_999], manyLinks[99_999]);
+});

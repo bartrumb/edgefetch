@@ -8,13 +8,15 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 )
 
 const (
-	scopeRead  = "crawl:read"
-	scopeFetch = "crawl:fetch"
+	scopeRead          = "crawl:read"
+	scopeFetch         = "crawl:fetch"
+	MaxUnauthBodyBytes = 64 * 1024
 )
 
 type object = map[string]any
@@ -42,6 +44,7 @@ type Plan struct {
 	WrongKey *Refusal `json:"wrongKey,omitempty"`
 
 	Action  string `json:"action"`
+	Source  string `json:"source,omitempty"`
 	ID      string `json:"id,omitempty"`
 	Payload object `json:"payload,omitempty"`
 	Private bool   `json:"private"`
@@ -211,6 +214,11 @@ func Open(r Request, body []byte) (plan Plan, ok bool) {
 		return plan, true
 	}
 	plan.Action, plan.Payload = found.action, payload
+	if isTavily {
+		plan.Source = "compat:tavily:" + found.action
+	} else {
+		plan.Source = "compat:firecrawl:" + found.action
+	}
 	plan.Offset, plan.Limit = paging(r.Query)
 	if isTavily {
 		plan.forTavily()
@@ -444,4 +452,128 @@ func (s Shape) resultsOf(results []any) []any {
 		out[i] = fields
 	}
 	return out
+}
+
+// RouteMetaResult describes span naming and pre-auth body-read policy for a compatibility route.
+type RouteMetaResult struct {
+	Matched        bool   `json:"matched"`
+	Span           string `json:"span,omitempty"`
+	Compat         string `json:"compat,omitempty"`
+	TakesKeyInBody bool   `json:"takesKeyInBody,omitempty"`
+	ReadsBody      bool   `json:"readsBody,omitempty"`
+	MaxBodyBytes   int    `json:"maxBodyBytes,omitempty"`
+}
+
+// RouteMeta inspects a path (and optional auth state) for Firecrawl v2 and Tavily compatibility routing.
+func RouteMeta(method, path string, authOK bool, authErr string, scopes []string, maxCallBytes int) RouteMetaResult {
+	_, rest, isTavily, ok := surface(path)
+	if !ok {
+		return RouteMetaResult{}
+	}
+	name, _, _ := strings.Cut(strings.TrimPrefix(rest, "/"), "/")
+	span := "compat"
+	switch name {
+	case "scrape", "extract", "map", "crawl", "search", "agent":
+		span = name
+	case "batch":
+		span = "batch_scrape"
+	}
+	compatAttr := "firecrawl_v2"
+	if isTavily {
+		compatAttr = "tavily"
+	}
+	takesKey := isTavily && method == "POST"
+	mayHaveKeyInBody := takesKey && !authOK && authErr != "insufficient_scope"
+	mayCrawl := authOK && (has(scopes, scopeRead) || has(scopes, scopeFetch))
+	reads := method == "POST" && (mayCrawl || mayHaveKeyInBody)
+	maxBytes := MaxUnauthBodyBytes
+	if mayCrawl && maxCallBytes > 0 {
+		maxBytes = maxCallBytes
+	}
+	return RouteMetaResult{
+		Matched:        true,
+		Span:           "edgefetch." + span,
+		Compat:         compatAttr,
+		TakesKeyInBody: takesKey,
+		ReadsBody:      reads,
+		MaxBodyBytes:   maxBytes,
+	}
+}
+
+// NotFoundReply returns the standard 404 body for a missing compatibility resource.
+func NotFoundReply(kind string) object {
+	return object{"error": kind + "_not_found"}
+}
+
+// CrawlFinishSummary carries the completed crawl fields needed to build a compat crawl start reply.
+type CrawlFinishSummary struct {
+	Status       string `json:"status"`
+	FetchedCount int    `json:"fetchedCount"`
+	HTTPStatus   int    `json:"httpStatus,omitempty"`
+	Error        string `json:"error,omitempty"`
+}
+
+// CrawlStartReply builds the compatibility reply after starting a crawl job.
+func CrawlStartReply(origin, address, crawlID string, finished *CrawlFinishSummary) (int, object) {
+	urlStr := origin + address + crawlID
+	if finished != nil && finished.Status == "failed" && finished.FetchedCount == 0 {
+		status := 502
+		if finished.HTTPStatus == 503 {
+			status = 503
+		}
+		body := object{
+			"ok":     false,
+			"error":  "crawl_failed",
+			"id":     crawlID,
+			"status": finished.Status,
+			"url":    urlStr,
+		}
+		if finished.Error != "" {
+			body["message"] = finished.Error
+		}
+		return status, body
+	}
+	return 200, object{"id": crawlID, "url": urlStr}
+}
+
+// BatchStatusReply builds the Firecrawl v2 batch status body.
+func BatchStatusReply(status string, total, completed int, expiresAtMs int64, data, errs []any, visibility string) object {
+	if data == nil {
+		data = []any{}
+	}
+	body := object{
+		"status":      status,
+		"total":       total,
+		"completed":   completed,
+		"creditsUsed": 0,
+		"expiresAt":   time.UnixMilli(expiresAtMs).UTC().Format("2006-01-02T15:04:05.000Z"),
+		"data":        data,
+	}
+	if visibility != "" {
+		body["visibility"] = visibility
+	}
+	if len(errs) > 0 {
+		body["errors"] = errs
+	}
+	return body
+}
+
+// FormatResponse applies Shape.Reply and builds response headers and privacy visibility.
+func FormatResponse(shape Shape, answer object, seconds float64, status int, isPrivate bool, retryAfter string) (object, map[string]string) {
+	out := shape.Reply(answer, seconds)
+	if isPrivate {
+		out["visibility"] = "private"
+	}
+	headers := map[string]string{"cache-control": "no-store"}
+	if isPrivate {
+		headers["cache-control"] = "private, no-store"
+	}
+	wait := retryAfter
+	if wait == "" && status == 429 {
+		wait = "2"
+	}
+	if wait != "" {
+		headers["retry-after"] = wait
+	}
+	return out, headers
 }

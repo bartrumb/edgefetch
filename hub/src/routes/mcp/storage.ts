@@ -2,17 +2,13 @@
 import type { McpServerDeps } from '../../mcp-call';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../../search-index';
 import { readArtifactPage, searchArtifact } from '../../artifact-read';
-import { sanitizeStorageUserId } from '../../storage';
 import type { RouteContext } from '../context';
 
 export function searchCollectionTool(c: RouteContext): NonNullable<McpServerDeps['searchCollection']> {
   const { env } = c;
 
   return async ({ collectionId, query, limit, userId, visibility }) => {
-    const effectiveUser = userId ?? 'owner';
-    const effectiveVis =
-      visibility === 'private' || sanitizeStorageUserId(effectiveUser) !== 'owner' ? 'private' : 'public';
-    const resolved = resolveUserCollectionId(collectionId, effectiveUser, effectiveVis);
+    const resolved = resolveUserCollectionId(collectionId, userId ?? 'owner', visibility === 'private' ? 'private' : 'public');
     if (!resolved.ok) {
       return { ok: false as const, status: resolved.status, error: resolved.error };
     }

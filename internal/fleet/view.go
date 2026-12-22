@@ -321,3 +321,20 @@ func MergeShards(req MergedShardRequest) MergedShardResult {
 	}
 	return out
 }
+
+// FilterMCPFleetView enforces role-based redaction on the MCP `list_agents` fleet view.
+func FilterMCPFleetView(role string, connected int, trackerListVersion *string, agents, affinities any) map[string]any {
+	if role == "member" {
+		return map[string]any{
+			"connected":  connected,
+			"agents":     []any{},
+			"affinities": []any{},
+		}
+	}
+	return map[string]any{
+		"connected":          connected,
+		"trackerListVersion": trackerListVersion,
+		"agents":             agents,
+		"affinities":         affinities,
+	}
+}

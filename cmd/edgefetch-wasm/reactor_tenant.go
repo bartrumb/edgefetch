@@ -98,6 +98,28 @@ func handleTenantRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return map[string]any{"privateOnly": tenant.ReadsPrivateOnly(caller.UserID, caller.Role, caller.Visibility)}, true, nil
+	case "collection_key_valid":
+		var in struct {
+			Key string `json:"key"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"valid": tenant.ValidCollectionKey(in.Key)}, true, nil
+	case "collection_search_read":
+		var in struct {
+			ID          string            `json:"id"`
+			UserID      string            `json:"userId"`
+			Method      string            `json:"method"`
+			CallPrivate bool              `json:"callPrivate"`
+			QueryParams map[string]string `json:"queryParams"`
+			Payload     map[string]any    `json:"payload"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		plan, refusal := tenant.ReadCollectionSearch(in.ID, in.UserID, in.Method, in.CallPrivate, in.QueryParams, in.Payload)
+		return map[string]any{"ok": refusal == nil, "plan": plan, "refusal": refusal}, true, nil
 	case "tenant_user", "collection_resolve", "collection_key":
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err

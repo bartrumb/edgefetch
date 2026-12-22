@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 )
 
@@ -193,8 +194,29 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"refreshTokenTtlMs": int64(hubrules.RefreshTokenTTLMs), "sessionTtlMs": hubrules.SessionTTLMs,
 			"attemptWindowMs": hubrules.AttemptWindowMs, "maxFailedLogins": hubrules.MaxFailedLogins,
 			"maxFailedCallbacks": hubrules.MaxFailedCallbacks, "maxRegistrations": hubrules.MaxRegistrations,
-			"rotationWindowMs": hubrules.RotationWindowMs,
+			"rotationWindowMs":    hubrules.RotationWindowMs,
+			"routeScopes":         hubrules.RouteScopes,
+			"callerLimits":        hubrules.CallerConcurrencyLimits(),
+			"defaultDevTelemetry": errorreport.ResolveState("", "", "", "", ""),
 		}, true, nil
+
+	case "extract_slot_cost":
+		type input struct {
+			URLs []any `json:"urls"`
+		}
+		return answer(payload, func(in input) any {
+			take, urlCost := hubrules.ExtractSlotCost(in.URLs)
+			return map[string]any{"take": take, "urlCost": urlCost}
+		})
+
+	case "caller_is_member":
+		type input struct {
+			UserID string `json:"userId"`
+			Role   string `json:"role"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"isMember": hubrules.IsMemberCaller(in.UserID, in.Role)}
+		})
 
 	case "oauth_metadata":
 		type input struct {

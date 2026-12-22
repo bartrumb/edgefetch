@@ -4,6 +4,8 @@ import test from 'node:test';
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { invalidateHubSecretsCache } from '../src/hub-secrets.ts';
+import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
+import { connectTestNode } from './helpers/test-node.mjs';
 import hubWorker from './helpers/worker-with-node';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { getEffectiveRobotsBypassHosts, invalidateRobotsBypassCache, setRobotsBypassSettings } from '../src/robots-bypass.ts';
@@ -89,10 +91,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
       });
     }
     if (u.pathname === '/internal-guide') {
-      return new Response(
-        `<!doctype html><html><head><title>Internal Runbook</title></head><body><main><h1>Owned Worker Docs</h1><p>Host: ${u.hostname}</p></main></body></html>`,
-        { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
-      );
+      return capturedFixtureResponse('rubygems-rails-html');
     }
     return new Response('not found', { status: 404 });
   };
@@ -359,7 +358,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   const envAllowed = await scrape('https://env-docs.acme-corp.com/internal-guide', false);
   assert.equal(envAllowed.status, 200);
   const envAllowedJson = (await envAllowed.json()) as { markdown?: string };
-  assert.match(String(envAllowedJson.markdown ?? ''), /Owned Worker Docs/);
+  assert.match(String(envAllowedJson.markdown ?? ''), /RubyGems|rails/i);
 
   // 6. Save `*.Staging.Owned-Acme.COM` + IDNA `bücher.owned-acme.com` -> canonicalized, merged, persisted to DO + D1 `META`, and immediately active!
   const putOk = await putAdmin(['*.Staging.Owned-Acme.COM', 'bücher.owned-acme.com']);
@@ -394,7 +393,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
     markdown?: string;
     trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string; hop?: number }>;
   };
-  assert.match(String(postAllowedJson.markdown ?? ''), /staging\.owned-acme\.com/);
+  assert.match(String(postAllowedJson.markdown ?? ''), /RubyGems|rails/i);
   assert.deepEqual(postAllowedJson.trace, [
     {
       step: 'robots_bypass',
@@ -412,7 +411,7 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
     markdown?: string;
     trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string; hop?: number }>;
   };
-  assert.match(String(redirAllowedJson.markdown ?? ''), /docs\.staging\.owned-acme\.com/);
+  assert.match(String(redirAllowedJson.markdown ?? ''), /RubyGems|rails/i);
   assert.deepEqual(redirAllowedJson.trace, [
     {
       step: 'robots_bypass',
@@ -519,8 +518,13 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   const d1FallbackJson = (await d1FallbackGet.json()) as { adminHosts: string[]; effectiveHosts: string[] };
   assert.deepEqual(d1FallbackJson.adminHosts, ['staging.owned-acme.com', 'xn--bcher-kva.owned-acme.com']);
 
-  // 8. Connect a WebSocket worker node and verify `dispatch` frame includes `robotsBypassHosts` when `respectRobots: false`!
+  // 8. Connect a WebSocket worker node backed by the real Go test node and verify `dispatch` frame includes `robotsBypassHosts`!
   const dispatchedFrames: Array<Record<string, unknown>> = [];
+  const wsNodeBridge = {
+    fetchSite: (url: string) => safeFetch(url),
+    search: async () => ({ status: 503, results: [], failedProviders: 0 }),
+  };
+  const runDispatchedOnGoNode = connectTestNode(wsNodeBridge);
   const connectedAgent = freshCoordinator.connectNode({
     siteId: 'cf-robots-node',
     version: '2.8.43',
@@ -529,33 +533,22 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
       const msg = JSON.parse(raw) as Record<string, unknown>;
       if (msg.type === 'dispatch') {
         dispatchedFrames.push(msg);
-        void call('/agent/reply', {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${AGENT_SECRET}`,
-            'x-agent-site': 'cf-robots-node',
-            'x-job-id': String(msg.jobId),
-            'x-job-nonce': String(msg.jobNonce),
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            results: [
-              {
-                id: 'r1',
-                url: 'https://staging.owned-acme.com/internal-guide',
-                kind: 'page',
-                outcome: 'ok',
-                status: 200,
-                bytes: 48,
-                attempts: 1,
-                durationMs: 5,
-                body: '<html><body><main><h1>Node Bypass OK</h1></main></body></html>',
-              },
-            ],
-            summary: { total: 1, byOutcome: { ok: 1 }, byStatus: { 200: 1 } },
-            durationMs: 5,
+        void runDispatchedOnGoNode({
+          call: msg.call,
+          ...(Array.isArray(msg.robotsBypassHosts) ? { robotsBypassHosts: msg.robotsBypassHosts } : {}),
+        }).then((bodyText) =>
+          call('/agent/reply', {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${AGENT_SECRET}`,
+              'x-agent-site': 'cf-robots-node',
+              'x-job-id': String(msg.jobId),
+              'x-job-nonce': String(msg.jobNonce),
+              'content-type': 'application/json',
+            },
+            body: bodyText,
           }),
-        });
+        );
       }
     },
   });

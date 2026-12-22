@@ -4,6 +4,7 @@ import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -204,6 +205,20 @@ test('pages indexed by a browser tab, a crawl or an import are neutralized', asy
 
   // 2. Sibling Caller 2: executeCrawlJob
   const webhookPayloads: Array<{ event?: string; data?: { title?: string; markdownPreview?: string } }> = [];
+  const localWebhookProtocolReceiver = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (raw) webhookPayloads.push(JSON.parse(raw));
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end('ok');
+    });
+  });
+  await new Promise<void>((resolve) => localWebhookProtocolReceiver.listen(0, '127.0.0.1', resolve));
+  t.after(() => localWebhookProtocolReceiver.close());
+  const webhookPort = (localWebhookProtocolReceiver.address() as { port: number }).port;
+
   const crawlCreated = await createCrawlJob({
     payload: {
       url: 'https://crawl-xss.example.com/',
@@ -217,49 +232,50 @@ test('pages indexed by a browser tab, a crawl or an import are neutralized', asy
   });
   assert.equal(crawlCreated.ok, true);
   if (crawlCreated.ok) {
+    const hostileXssCrawlNodeReplies = async (_t: unknown, rawBody: string) => {
+      const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+      return {
+        status: 200,
+        via: 'agent:crawl',
+        bodyText: JSON.stringify({
+          results: reqs.map((req) =>
+            req.url.endsWith('/md-page')
+              ? {
+                  id: req.id,
+                  url: req.url,
+                  finalUrl: req.url,
+                  status: 200,
+                  outcome: 'ok',
+                  contentType: 'text/markdown; charset=utf-8',
+                  title: '&lt;script&gt;alert(3)&lt;/script&gt; ITEM_TITLE_21',
+                  body: '---\ntitle: <script>alert(1)</script> FM_CRAWL_21\n---\nCRAWL_MD_TOK_21 <img src=x onerror=alert(1)>',
+                }
+              : {
+                  id: req.id,
+                  url: req.url,
+                  finalUrl: req.url,
+                  status: 200,
+                  outcome: 'ok',
+                  contentType: 'text/html; charset=utf-8',
+                  body: '<html><head><title><script>alert(1)</script> CRAWL_HTML_TITLE_21</title></head><body><main><a href="/md-page">Next</a><p>CRAWL_HTML_TOK_21 <img src=x onerror=alert(1)></p></main></body></html>',
+                },
+          ),
+        }),
+      };
+    };
     await executeCrawlJob({
       crawlId: crawlCreated.crawlId,
       rootUrl: crawlCreated.rootUrl,
       options: crawlCreated.options,
       userId: 'gh_alice',
       env: { ARTIFACTS: bucket as unknown as R2Bucket, META: metaDb as unknown as D1Database, SEARCH: searchDb as unknown as D1Database },
-      webhookFetchFn: async (_input, init) => {
-        if (typeof init?.body === 'string') {
-          webhookPayloads.push(JSON.parse(init.body));
-        }
-        return new Response('ok', { status: 200 });
-      },
-      askNode: nodeReading(async (_t, rawBody) => {
-        const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
-        return {
-          status: 200,
-          via: 'agent:crawl',
-          bodyText: JSON.stringify({
-            results: reqs.map((req) =>
-              req.url.endsWith('/md-page')
-                ? {
-                    id: req.id,
-                    url: req.url,
-                    finalUrl: req.url,
-                    status: 200,
-                    outcome: 'ok',
-                    contentType: 'text/markdown; charset=utf-8',
-                    title: '&lt;script&gt;alert(3)&lt;/script&gt; ITEM_TITLE_21',
-                    body: '---\ntitle: <script>alert(1)</script> FM_CRAWL_21\n---\nCRAWL_MD_TOK_21 <img src=x onerror=alert(1)>',
-                  }
-                : {
-                    id: req.id,
-                    url: req.url,
-                    finalUrl: req.url,
-                    status: 200,
-                    outcome: 'ok',
-                    contentType: 'text/html; charset=utf-8',
-                    body: '<html><head><title><script>alert(1)</script> CRAWL_HTML_TITLE_21</title></head><body><main><a href="/md-page">Next</a><p>CRAWL_HTML_TOK_21 <img src=x onerror=alert(1)></p></main></body></html>',
-                  },
-            ),
-          }),
-        };
-      }),
+      webhookFetchFn: async (_input, init) =>
+        fetch(`http://127.0.0.1:${webhookPort}/crawl-events`, {
+          method: init?.method ?? 'POST',
+          headers: init?.headers,
+          body: init?.body,
+        }),
+      askNode: nodeReading(hostileXssCrawlNodeReplies),
     });
     const crawlChunks = await searchDb
       .prepare("SELECT title, text FROM chunks WHERE collection_id = 'private:gh_alice:crawl-xss-coll'")
@@ -286,7 +302,7 @@ test('pages indexed by a browser tab, a crawl or an import are neutralized', asy
   }
 
   // 3. deriveMarkdownDocument non-HTML XSS hardening + executeIngestPipeline (derived & cached paths)
-  const nonHtmlFixtures = [
+  const hostileXssNonHtmlPayloads = [
     {
       label: 'vcard',
       url: 'https://derive-xss.example.com/contact.vcf',
@@ -330,7 +346,7 @@ test('pages indexed by a browser tab, a crawl or an import are neutralized', asy
   ];
 
   // Direct deriveMarkdownDocument check (fresh 'derived' + subsequent 'cached')
-  for (const fx of nonHtmlFixtures) {
+  for (const fx of hostileXssNonHtmlPayloads) {
     const rawBuf = Buffer.from(fx.body, 'utf-8');
     const cSha = createHash('sha256').update(rawBuf).digest('hex');
     const bSha = createHash('sha256').update(rawBuf).digest('hex');
@@ -365,7 +381,7 @@ test('pages indexed by a browser tab, a crawl or an import are neutralized', asy
 
   // executeIngestPipeline end-to-end (hits 'cached' on the already-derived shas AND indexes into SEARCH chunks!)
   const ingestResults = await Promise.all(
-    nonHtmlFixtures.map(async (fx, idxNum) => {
+    hostileXssNonHtmlPayloads.map(async (fx, idxNum) => {
       const rawBuf = Buffer.from(fx.body, 'utf-8');
       const gz = gzipSync(rawBuf);
       const bSha = createHash('sha256').update(gz).digest('hex');
@@ -416,8 +432,8 @@ test('pages indexed by a browser tab, a crawl or an import are neutralized', asy
   const ingestChunks = await searchDb
     .prepare("SELECT url, title, text FROM chunks WHERE collection_id = 'ingest-xss-coll'")
     .all<{ url: string; title: string; text: string }>();
-  assert.ok(ingestChunks.results.length >= nonHtmlFixtures.length);
-  assert.equal(new Set(ingestChunks.results.map((r) => r.url)).size, nonHtmlFixtures.length);
+  assert.ok(ingestChunks.results.length >= hostileXssNonHtmlPayloads.length);
+  assert.equal(new Set(ingestChunks.results.map((r) => r.url)).size, hostileXssNonHtmlPayloads.length);
   for (const row of ingestChunks.results) {
     assertNoXss(row.title, `ingest chunks.title (${row.url})`);
     assertNoXss(row.text, `ingest chunks.text (${row.url})`);

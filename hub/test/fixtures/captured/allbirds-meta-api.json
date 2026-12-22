@@ -1,0 +1,10 @@
+{
+  "url": "https://www.allbirds.com/meta.json",
+  "capturedAt": "2026-12-22T09:12:34.194Z",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "etag": "\"sfr:computation:v2:0d664d3349481353d2de28651f8dd6821e1a81a9cd916c8342f7c0ce0211c0b0\""
+  },
+  "body": "{\"id\":11044168,\"name\":\"Allbirds\",\"city\":\"Beverly Hills\",\"province\":\"California\",\"country\":\"US\",\"currency\":\"USD\",\"domain\":\"www.allbirds.com\",\"url\":\"https:\\/\\/www.allbirds.com\",\"myshopify_domain\":\"weareallbirds.myshopify.com\",\"description\":\"The world’s most comfortable shoes, made with natural materials like merino wool, eucalyptus tree fiber, and sugar cane, Allbirds has created the comfiest shoes on the planet.\",\"ships_to_countries\":[\"AT\",\"AU\",\"BE\",\"BG\",\"CA\",\"CZ\",\"DE\",\"DK\",\"EE\",\"ES\",\"FI\",\"FR\",\"GR\",\"HR\",\"HU\",\"IE\",\"IT\",\"LT\",\"LU\",\"LV\",\"MT\",\"NL\",\"NZ\",\"PL\",\"PT\",\"RO\",\"SE\",\"SI\",\"SK\",\"US\"],\"money_format\":\"${{amount}}\",\"published_collections_count\":1357,\"published_products_count\":327,\"shopify_pay_enabled_card_brands\":[\"visa\",\"master\",\"american_express\",\"discover\",\"diners_club\"],\"offers_shop_pay_installments\":true}"
+}

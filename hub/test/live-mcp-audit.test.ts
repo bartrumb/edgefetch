@@ -10,6 +10,7 @@ import metaSql2 from '../migrations/meta/0002_multiuser.sql';
 import metaSql3 from '../migrations/meta/0003_round7_multiuser_hardening.sql';
 import searchSql1 from '../migrations/search/0001_fts.sql';
 
+import { capturedFixtureResponse, loadCapturedFixture } from './helpers/captured-fixtures.ts';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
@@ -184,10 +185,7 @@ test('A.5: wrangler.toml binds CRAWL CrawlWorkflow in production, and MCP crawl 
       const s = String(u);
       if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
       if (s.endsWith('/sitemap.xml')) return new Response('not found', { status: 404 });
-      return new Response('<html><head><title>IANA Example</title></head><body><h1>IANA Domains</h1><p>Reserved domains documentation.</p></body></html>', {
-        status: 200,
-        headers: { 'content-type': 'text/html; charset=utf-8' },
-      });
+      return capturedFixtureResponse('example-com-index-html');
     }) as typeof fetch,
   };
 
@@ -233,10 +231,7 @@ test('A.5b: MCP crawl with limit <= 5 waits for the crawl and returns its pages 
       const s = String(u);
       if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
       if (s.endsWith('/sitemap.xml')) return new Response('not found', { status: 404 });
-      return new Response('<html><head><title>Small Crawl</title></head><body><h1>Small Crawl</h1><p>One page of documentation.</p></body></html>', {
-        status: 200,
-        headers: { 'content-type': 'text/html; charset=utf-8' },
-      });
+      return capturedFixtureResponse('docs-uv-index-html');
     }) as typeof fetch,
   };
   const ctx = { waitUntil(p: Promise<unknown>) { pending.push(p); }, passThroughOnException() {} };
@@ -347,7 +342,9 @@ test('read_artifact gives the same 404 for a missing artifact everywhere', async
     allowedTargets: ['auto', 'agent', 'container'],
     defaultTarget: 'auto',
     listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
-    executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+    executeFetch: async () => {
+      throw new Error('read_artifact / initialize tests must not execute fetches');
+    },
     readArtifact: async ({ blobSha256 }) => readArtifactPage({ bucket, blobSha256 }),
   };
   const mcpMissRes = await handleMcpRequest(
@@ -388,7 +385,9 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.9
     allowedTargets: ['auto', 'agent', 'container'],
     defaultTarget: 'auto',
     listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
-    executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+    executeFetch: async () => {
+      throw new Error('read_artifact / initialize tests must not execute fetches');
+    },
   };
 
   for (const method of ['initialize', 'server/discover'] as const) {
@@ -514,8 +513,9 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.9
 
 test('a JSON batch fetch stores the exact body, to be read in pages', async () => {
   const bucket = createMemoryR2Bucket();
-  const recs = Array.from({ length: 300 }, (_, i) => `{"id":"r${i}","name":"Synthetic item ${i} café \u{1F600}","price":${i}.10}`);
-  const jsonBody = `{"items":[\n${recs.join(',\n')}\n]}`;
+  const capturedShopify = loadCapturedFixture('shopify-products-snapshot-1');
+  const jsonBody = capturedShopify.body;
+  assert.ok(jsonBody.length > 10_000, 'captured Shopify JSON must span multiple 4093-char artifact pages');
   const env = {
     AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
     CALLER_TOKEN: 'owner-secret-token-for-k2-json-artifact-1234',
@@ -525,7 +525,7 @@ test('a JSON batch fetch stores the exact body, to be read in pages', async () =
     SAFE_PUBLIC_FETCH: (async (u: RequestInfo | URL) => {
       const s = String(u instanceof Request ? u.url : u);
       if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-      return new Response(jsonBody, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+      return capturedFixtureResponse(capturedShopify);
     }) as typeof fetch,
   };
   const ctx = { waitUntil() {}, passThroughOnException() {} } as never;
@@ -577,7 +577,9 @@ function makeArtifactMcpDeps(bucket: R2Bucket, ownerSecret: string): McpServerDe
     allowedTargets: ['auto', 'agent', 'container'],
     defaultTarget: 'auto',
     listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
-    executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+    executeFetch: async () => {
+      throw new Error('read_artifact / initialize tests must not execute fetches');
+    },
     readArtifact: async (p) => readArtifactPage({ bucket, ...p }),
   };
 }

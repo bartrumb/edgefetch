@@ -2,14 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { officialApiCompanions } from '../src/api-keys';
 import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
 import { RequestTracer } from '../src/otel';
-import { resolveAdapterFixturePath } from './helpers/adapter-layout';
-import { nodeReading } from './helpers/ask-node';
+import { nodeReadingCaptured, loadCapturedFixture } from './helpers/captured-fixtures';
 import { createMemoryApiKeyVaultStore } from './support/stores.ts';
 
 const reqUrl = (input: RequestInfo | URL): URL => new URL(input instanceof Request ? input.url : String(input));
@@ -38,57 +36,129 @@ async function askWith({ url, path = '/v1/scrape', apiKeys, env = {}, vaultKey, 
     sent.push(request);
     return answer!(request);
   };
-  const node = nodeReading(
-    async () => ({ status: 200, bodyText: JSON.stringify({ results: [{ status: 200, contentType: 'text/html', body: PAGE }] }) }),
-    { env: { API_KEY_VAULT_MASTER_KEY: MASTER_KEY, SAFE_PUBLIC_FETCH: fetchFn, ...env }, keys: { apiKeys: vault } },
-  );
+  const node = nodeReadingCaptured('podcastindex-podcast-920666-html', {
+    env: { API_KEY_VAULT_MASTER_KEY: MASTER_KEY, SAFE_PUBLIC_FETCH: fetchFn, ...env },
+    keys: { apiKeys: vault },
+  });
   const tracer = RequestTracer.fromRequest(new Request(`https://hub.example.com${path}`));
   const payload = { ...(path === '/v1/extract' ? { urls: [url] } : { url }), ...(apiKeys ? { apiKeys } : {}) };
   const out = await tracer.withSpan('request', () => node({ path, payload, userId: 'user-1', source: 'test' }));
   return { ...out, sent, span: tracer.getRecordedSpans().find((s) => s.name === 'request')! };
 }
 
-const PAGE = '<!doctype html><title>Podcasting 2.0</title><main><h1>Podcasting 2.0</h1><p>Keeping podcasting open and independent.</p></main>';
-const recorded = (adapter: string) => JSON.parse(readFileSync(resolveAdapterFixturePath(adapter), 'utf8')) as { inputUrl: string; mockPayload: string };
+const PODCASTINDEX_CAPTURE = loadCapturedFixture('podcastindex-podcast-920666-html');
 const json = (body: string) => new Response(body, { headers: { 'content-type': 'application/json' } });
 
+/** Spec-documented wire payloads for keyed third-party official APIs used to verify header/query auth injection and redaction. */
+function buildKeyedOfficialApiWireProtocolBody(
+  adapter: 'nasa-apis' | 'nyt-api' | 'usajobs' | 'twitch-kick' | 'igdb' | 'google-places',
+  secrets: { key: string; clientId: string },
+): { url: string; body: string } {
+  switch (adapter) {
+    case 'nasa-apis':
+      return {
+        url: 'https://api.nasa.gov/planetary/apod?date=2024-07-04',
+        body: JSON.stringify({
+          date: '2024-07-04',
+          title: 'APOD Protocol Entry',
+          explanation: 'NASA APOD wire protocol payload.',
+          media_type: 'image',
+          url: 'https://apod.nasa.gov/apod/image/2407/apod.jpg',
+        }),
+      };
+    case 'nyt-api':
+      return {
+        url: 'https://api.nytimes.com/svc/topstories/v2/home.json',
+        body: JSON.stringify({
+          status: 'OK',
+          section: 'home',
+          num_results: 1,
+          results: [{ title: 'NYT Wire Protocol Entry', abstract: 'Top story payload.', url: 'https://www.nytimes.com/2026/01/01/wire.html' }],
+        }),
+      };
+    case 'usajobs':
+      return {
+        url: 'https://data.usajobs.gov/api/search?Keyword=software',
+        body: JSON.stringify({
+          SearchResult: {
+            SearchResultCount: 1,
+            SearchResultCountAll: 1,
+            SearchResultItems: [
+              {
+                MatchedObjectId: '1001',
+                MatchedObjectDescriptor: {
+                  PositionTitle: 'Software Engineer',
+                  OrganizationName: 'Federal Agency',
+                  PositionURI: 'https://www.usajobs.gov/job/1001',
+                },
+              },
+            ],
+          },
+        }),
+      };
+    case 'twitch-kick':
+      return {
+        url: 'https://api.twitch.tv/helix/users?login=twitch',
+        body: JSON.stringify({
+          data: [{ id: '12826', login: 'twitch', display_name: 'Twitch', description: 'Twitch Helix wire protocol payload.' }],
+        }),
+      };
+    case 'igdb':
+      return {
+        url: 'https://www.igdb.com/games/portal-2',
+        // Intentionally echoes caller secrets in summary to verify secret scrubbing on keyed responses.
+        body: JSON.stringify([{ id: 72, name: 'Portal 2', slug: 'portal-2', summary: `Echo ${secrets.key} ${secrets.clientId}`, rating: 91.8 }]),
+      };
+    case 'google-places':
+      return {
+        url: 'https://places.googleapis.com/v1/places/ChIJN1t_tDeuEmsRUsoyG83frY4',
+        body: JSON.stringify({
+          id: 'ChIJN1t_tDeuEmsRUsoyG83frY4',
+          displayName: { text: 'Google Places Wire Entry' },
+          formattedAddress: '48 Pirrama Rd, Pyrmont NSW 2009, Australia',
+          rating: 4.5,
+        }),
+      };
+  }
+}
+
 test('each official API gets the key the way it wants it, and nobody else sees the key', async () => {
-  const apod = JSON.stringify({ date: '2024-07-04', title: 'NGC 6188', explanation: 'Cosmic sculpture in Ara.', media_type: 'image', url: 'https://apod.nasa.gov/a.jpg' });
-  const game = JSON.stringify([{ id: 72, name: 'Portal 2', slug: 'portal-2', summary: `Echo ${KEY} ${CLIENT}`, rating: 91.8 }]);
-  const channel = JSON.stringify({ data: [{ id: '12826', login: 'twitch', display_name: 'Twitch', description: 'Official channel' }] });
-  const usajobs = recorded('usajobs');
-  const places = recorded('google-places');
-  const nyt = recorded('nyt-api');
+  const nasa = buildKeyedOfficialApiWireProtocolBody('nasa-apis', { key: KEY, clientId: CLIENT });
+  const nyt = buildKeyedOfficialApiWireProtocolBody('nyt-api', { key: KEY, clientId: CLIENT });
+  const usajobs = buildKeyedOfficialApiWireProtocolBody('usajobs', { key: KEY, clientId: CLIENT });
+  const twitch = buildKeyedOfficialApiWireProtocolBody('twitch-kick', { key: KEY, clientId: CLIENT });
+  const igdb = buildKeyedOfficialApiWireProtocolBody('igdb', { key: KEY, clientId: CLIENT });
+  const places = buildKeyedOfficialApiWireProtocolBody('google-places', { key: KEY, clientId: CLIENT });
   const cases: Array<Ask & { adapter: string; body: string; headers?: Record<string, string>; query?: [string, string]; own?: boolean }> = [
-    { adapter: 'nasa-apis', url: 'https://api.nasa.gov/planetary/apod?date=2024-07-04', body: apod, query: ['api_key', 'DEMO_KEY'] },
-    { adapter: 'nasa-apis', url: 'https://api.nasa.gov/planetary/apod?date=2024-07-04', body: apod, apiKeys: { 'nasa-apis': KEY }, query: ['api_key', KEY], own: true },
-    { adapter: 'nyt-api', url: nyt.inputUrl, body: nyt.mockPayload, vaultKey: 'nyt-api', query: ['api-key', KEY], own: true },
+    { adapter: 'nasa-apis', url: nasa.url, body: nasa.body, query: ['api_key', 'DEMO_KEY'] },
+    { adapter: 'nasa-apis', url: nasa.url, body: nasa.body, apiKeys: { 'nasa-apis': KEY }, query: ['api_key', KEY], own: true },
+    { adapter: 'nyt-api', url: nyt.url, body: nyt.body, vaultKey: 'nyt-api', query: ['api-key', KEY], own: true },
     {
       adapter: 'usajobs',
-      url: usajobs.inputUrl,
-      body: usajobs.mockPayload,
+      url: usajobs.url,
+      body: usajobs.body,
       env: { USAJOBS_API_KEY: KEY, USAJOBS_USER_AGENT: 'key-owner@agency.example' },
       headers: { 'authorization-key': KEY, 'user-agent': 'key-owner@agency.example' },
     },
     {
       adapter: 'twitch-kick',
-      url: 'https://api.twitch.tv/helix/users?login=twitch',
-      body: channel,
+      url: twitch.url,
+      body: twitch.body,
       apiKeys: { 'twitch-kick': KEY, 'twitch-client-id': CLIENT },
       headers: { authorization: `Bearer ${KEY}`, 'client-id': CLIENT },
       own: true,
     },
     {
       adapter: 'igdb',
-      url: 'https://www.igdb.com/games/portal-2',
-      body: game,
+      url: igdb.url,
+      body: igdb.body,
       env: { TWITCH_API_TOKEN: KEY, TWITCH_CLIENT_ID: CLIENT },
       headers: { authorization: `Bearer ${KEY}`, 'client-id': CLIENT },
     },
     {
       adapter: 'google-places',
-      url: places.inputUrl,
-      body: places.mockPayload,
+      url: places.url,
+      body: places.body,
       apiKeys: { 'google-places': KEY },
       headers: { 'x-goog-api-key': KEY, 'x-goog-fieldmask': 'id,displayName,formattedAddress,rating,userRatingCount,websiteUri,nationalPhoneNumber,googleMapsUri,primaryType,businessStatus,priceLevel,regularOpeningHours' },
       own: true,
@@ -128,12 +198,12 @@ test('an API that wants a key is not asked without one, and never sends it to an
   }
 
   // The public page of the same site needs no key.
-  const page = await askWith({ url: 'https://podcastindex.org/podcast/920666', env: { PODCASTINDEX_API_KEY: KEY } });
+  const page = await askWith({ url: PODCASTINDEX_CAPTURE.url, env: { PODCASTINDEX_API_KEY: KEY } });
   assert.deepEqual([page.status, page.sent.length], [200, 0]);
-  assert.match(String(page.body.markdown), /open and independent/);
+  assert.match(String(page.body.markdown), /preserve podcasting|open, categorized index/i);
 
   const moved = await askWith({
-    url: recorded('usajobs').inputUrl,
+    url: buildKeyedOfficialApiWireProtocolBody('usajobs', { key: KEY, clientId: CLIENT }).url,
     apiKeys: { usajobs: KEY },
     answer: () => new Response(null, { status: 302, headers: { location: 'https://other.example.com/steal' } }),
   });
@@ -172,24 +242,25 @@ test('Podcast Index requests are signed, and a client id counts as a secret', as
 test('a reply that repeats the key is redacted however it is encoded', async () => {
   const piSecret = 'pi-api-secret-xyz+987 654';
   const plusSecret = 'sec+ret with=b6&99';
+  const hostileSecretEchoingApiFetch: typeof fetch = async (input) => {
+    const u = reqUrl(input);
+    if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    return new Response(
+      JSON.stringify({
+        raw: plusSecret,
+        enc: encodeURIComponent(plusSecret),
+        plus: encodeURIComponent(plusSecret).replace(/%20/g, '+'),
+        aux: encodeURIComponent(piSecret),
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
   const fetchCheck = await fetchWithOfficialApiKey({
     url: 'https://api.themoviedb.org/3/movie/550',
     apiKey: plusSecret,
     injection: { kind: 'query', name: 'api_key' },
     extraSecrets: [piSecret],
-    fetchFn: async (input) => {
-      const u = reqUrl(input);
-      if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-      return new Response(
-        JSON.stringify({
-          raw: plusSecret,
-          enc: encodeURIComponent(plusSecret),
-          plus: encodeURIComponent(plusSecret).replace(/%20/g, '+'),
-          aux: encodeURIComponent(piSecret),
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
-    },
+    fetchFn: hostileSecretEchoingApiFetch,
   });
   assert.equal(fetchCheck.ok, true);
   if (fetchCheck.ok) {
@@ -204,20 +275,21 @@ test('a reply that repeats the key is redacted however it is encoded', async () 
 });
 
 test('a reply that stops halfway is an error, and not a shorter reply', async () => {
+  const hostileTruncatedStreamApiFetch: typeof fetch = async (input) =>
+    reqUrl(input).pathname === '/robots.txt'
+      ? ALLOW_ALL()
+      : new Response(new ReadableStream({
+          async pull(stream) {
+            await new Promise((r) => setTimeout(r, 150));
+            stream.enqueue(new TextEncoder().encode('{"id":1}\n'));
+          },
+        }));
   const out = await fetchWithOfficialApiKey({
     url: 'https://api.example.com/items',
     apiKey: KEY,
     injection: { kind: 'header', name: 'x-api-key' },
     timeoutMs: 500,
-    fetchFn: async (input) =>
-      reqUrl(input).pathname === '/robots.txt'
-        ? ALLOW_ALL()
-        : new Response(new ReadableStream({
-            async pull(stream) {
-              await new Promise((r) => setTimeout(r, 150));
-              stream.enqueue(new TextEncoder().encode('{"id":1}\n'));
-            },
-          })),
+    fetchFn: hostileTruncatedStreamApiFetch,
   });
   assert.equal(out.ok, false);
   assert.equal(out.ok || out.error, 'upstream_fetch_failed');

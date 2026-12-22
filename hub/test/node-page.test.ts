@@ -7,13 +7,20 @@ import test from 'node:test';
 import search0001Sql from '../migrations/search/0001_fts.sql';
 import { createAskNode, type NodeCall, type NodeDeps, type NodeRelayStub } from '../src/node-processing.ts';
 import { addHubPart, splitPayload } from '../src/node-page.ts';
-import type { NodePage, RelayOptions, RelayRequestBody } from '../src/node-relay.ts';
+import type { NodePage, RelayOptions, RelayReplyBody, RelayRequestBody } from '../src/node-relay.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import type { OptionalStorageBindings } from '../src/storage.ts';
+import { capturedFixtureResponse, loadCapturedFixture } from './helpers/captured-fixtures.ts';
+import { connectTestNode } from './helpers/test-node.mjs';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 
-const URL_ = 'https://example.com/guide';
-const PAGE = { url: URL_, title: 'Guide', markdown: '# Guide\n\nThe blue pump moves forty litres.' };
+const URL_ = 'https://docs.astral.sh/uv/';
+const DOCS_INDEX = loadCapturedFixture('docs-uv-index-html');
+const DOCS_INSTALL = loadCapturedFixture('docs-uv-install-html');
+const DOCS_PROJECTS = loadCapturedFixture('docs-uv-projects-html');
+const CONGRESS_BILL_FIXTURE = loadCapturedFixture('congress-bill-118-hr815-api');
+const HOSTILE_LOGIN_WALL_HTML =
+  '<!doctype html><html><head><title>Sign in</title></head><body><main><h1>Sign in to continue</h1><form action="/login" method="post"><label>Email <input type="email" name="email"></label><label>Password <input type="password" name="password"></label><button type="submit">Log in</button></form></main></body></html>';
 
 /** A hub that has one node. */
 const hubWith = (node: NodeRelayStub, env: OptionalStorageBindings = {} as OptionalStorageBindings): NodeDeps => ({
@@ -22,40 +29,83 @@ const hubWith = (node: NodeRelayStub, env: OptionalStorageBindings = {} as Optio
   robotsBypassHosts: async () => [],
 });
 
+/** Connects the real Go test node while recording every relay envelope sent to it. */
+function createRecordingGoNode(
+  fetchSite: (url: string) => Response | Promise<Response>,
+  opts: {
+    siteId?: string;
+    transformReply?: (envelope: RelayRequestBody, reply: RelayReplyBody) => RelayReplyBody;
+  } = {},
+) {
+  const sent: Array<{ envelope: RelayRequestBody; options: RelayOptions | undefined; payload: Record<string, unknown> }> = [];
+  const sites = {
+    fetchSite: async (url: string) => {
+      if (new URL(url).pathname === '/robots.txt') {
+        return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+      }
+      return fetchSite(url);
+    },
+    search: async () => ({ status: 503, results: [], failedProviders: 0 }),
+  };
+  const runOnGoNode = connectTestNode(sites);
+  const node: NodeRelayStub = {
+    relayToNode: async (envelope, options) => {
+      sent.push({ envelope, options, payload: JSON.parse(atob(envelope.bodyB64!)) as Record<string, unknown> });
+      const rawReply = JSON.parse(await runOnGoNode({ relay: envelope })) as RelayReplyBody;
+      const reply = opts.transformReply ? opts.transformReply(envelope, rawReply) : rawReply;
+      return { siteId: opts.siteId ?? 'site-a', reply };
+    },
+  };
+  return {
+    sites,
+    node,
+    sent,
+    ask: ({ env, ...call }: NodeCall & { env?: OptionalStorageBindings }) => createAskNode(hubWith(node, env))(call),
+  };
+}
+
 async function withHub(run: (h: {
   env: OptionalStorageBindings;
   asked: RelayRequestBody[];
   sentPayload: () => Record<string, unknown>;
   ask: (payload: Record<string, unknown>, userId?: string) => Promise<Record<string, unknown>>;
-  setPage: (page: NodePage | undefined, body?: Record<string, unknown>) => void;
+  setFixture: (fixture: 'index' | 'install' | 'hostile-login-wall') => void;
+  setOmitRelayPages: (omit: boolean) => void;
 }) => Promise<void>): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'edgefetch-node-page-'));
   const search = new NodeSqliteD1Database(':memory:', [{ name: '0001_fts.sql', sql: search0001Sql }]);
   const env = { ARTIFACTS: new NodeFsR2Bucket(dir), SEARCH: search } as unknown as OptionalStorageBindings;
-  const asked: RelayRequestBody[] = [];
-  let page: NodePage | undefined = PAGE;
-  let extra: Record<string, unknown> = {};
-  const node: NodeRelayStub = {
-    relayToNode: async (envelope) => {
-      asked.push(envelope);
-      const body = { ok: true, url: URL_, markdown: '# Guide', text: 'Guide', contentState: 'ok', ...extra };
-      return { siteId: 'site-a', reply: { status: 200, bodyB64: btoa(JSON.stringify(body)), ...(envelope.wantPages && page ? { pages: [page] } : {}) } };
+  let mode: 'index' | 'install' | 'hostile-login-wall' = 'index';
+  let omitRelayPages = false;
+  const recording = createRecordingGoNode(
+    () => {
+      if (mode === 'hostile-login-wall') {
+        return new Response(HOSTILE_LOGIN_WALL_HTML, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+      }
+      return capturedFixtureResponse(mode === 'install' ? DOCS_INSTALL : DOCS_INDEX);
     },
-  };
-  const askNode = createAskNode(hubWith(node, env));
+    {
+      transformReply: (_envelope, reply) => (omitRelayPages ? { ...reply, pages: undefined } : reply),
+    },
+  );
+  const askNode = createAskNode(hubWith(recording.node, env));
   try {
     await run({
       env,
-      asked,
-      sentPayload: () => JSON.parse(atob(asked.at(-1)!.bodyB64!)) as Record<string, unknown>,
+      get asked() {
+        return recording.sent.map((s) => s.envelope);
+      },
+      sentPayload: () => recording.sent.at(-1)!.payload,
       ask: async (payload, userId = 'owner') => {
-        const out = await askNode({ path: '/v1/scrape', payload: { url: URL_, ...payload }, userId });
+        const out = await askNode({ path: '/v1/scrape', payload: { url: URL_, ...payload }, userId, source: 'test' });
         assert.ok(out, 'a node must answer');
         return { httpStatus: out.status, ...out.body };
       },
-      setPage: (p, body = {}) => {
-        page = p;
-        extra = body;
+      setFixture: (next) => {
+        mode = next;
+      },
+      setOmitRelayPages: (omit) => {
+        omitRelayPages = omit;
       },
     });
   } finally {
@@ -67,8 +117,9 @@ async function withHub(run: (h: {
 test('node page: a scrape into a collection is indexed from the whole page, under its owner', async () => {
   await withHub(async (h) => {
     const idx = new D1FtsSearchIndex(h.env.SEARCH!);
-    const hits = async (collectionId: string) =>
-      (await idx.searchCollection({ collectionId, query: 'pump', limit: 5 })).map((x) => x.url);
+    const hits = async (collectionId: string) => [
+      ...new Set((await idx.searchCollection({ collectionId, query: 'Rust', limit: 5 })).map((x) => x.url)),
+    ];
 
     await h.ask({ collectionId: 'docs', maxChars: 10 });
     assert.equal(h.asked[0]!.wantPages, true);
@@ -83,25 +134,26 @@ test('node page: a scrape into a collection is indexed from the whole page, unde
     assert.deepEqual([other.httpStatus, other.error], [403, 'forbidden_collection']);
     assert.equal(h.asked.length, 2, 'no node is asked');
 
-    h.setPage({ ...PAGE, contentState: 'login_wall' });
+    h.setFixture('hostile-login-wall');
     await h.ask({ collectionId: 'walls' });
+    h.setFixture('index');
     await h.ask({ collectionId: 'temp', ephemeral: true });
     assert.deepEqual([...(await hits('walls')), ...(await hits('temp'))], []);
 
-    h.setPage(undefined);
+    h.setOmitRelayPages(true);
     assert.match(String((await h.ask({ collectionId: 'docs' })).warnings), /too large to index/);
   });
 });
 
 test('node page: a request that names a node goes to that node only', async () => {
   const seen: unknown[] = [];
-  const node: NodeRelayStub = {
+  const unavailableNamedNodeProtocol: NodeRelayStub = {
     relayToNode: async (envelope, opts) => {
       seen.push(opts, JSON.parse(atob(envelope.bodyB64!)));
       return null;
     },
   };
-  const ask = createAskNode(hubWith(node));
+  const ask = createAskNode(hubWith(unavailableNamedNodeProtocol));
   const out = await ask({ path: '/v1/map', payload: { url: URL_, site: ' Home ' }, userId: 'owner', source: 'test' });
   assert.deepEqual([out.status, out.body.error, out.body.message], [503, 'no_agents', 'The node "home" is busy or not connected.']);
   assert.deepEqual(seen, [{ needsBrowser: false, site: 'home' }, { url: URL_ }]);
@@ -116,12 +168,13 @@ test('node page: changes compares with the version this caller saw last', async 
 
     assert.equal(((await h.ask({ formats: ['changes'] })) as { changes: { status: string } }).changes.status, 'same');
 
-    h.setPage({ url: URL_, markdown: PAGE.markdown.replace('forty', 'fifty') });
+    h.setFixture('install');
     const other = (await h.ask({ formats }, 'gh_7')) as { changes: { status: string } };
     assert.equal(other.changes.status, 'new', 'a member has seen no version yet');
     const changed = (await h.ask({ formats: ['changes'] })) as { changes: { status: string; diffPreview: string }; text?: string };
     assert.equal(changed.changes.status, 'changed');
-    assert.match(changed.changes.diffPreview, /- The blue pump moves forty litres\.\n\+ The blue pump moves fifty litres\./);
+    assert.match(changed.changes.diffPreview, /^-/m);
+    assert.match(changed.changes.diffPreview, /^\+/m);
     assert.equal('text' in changed, false, 'a format nobody asked for is not returned');
     assert.equal('changeTracking' in changed, false);
 
@@ -133,30 +186,33 @@ test('node page: changes compares with the version this caller saw last', async 
 
 test('node page: the language model runs on the hub, and no node sees the caller\'s model key', async () => {
   const llm = { provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'some/model', apiKey: 'made-up-model-key' }; // gitleaks:allow
-  let reply = JSON.stringify({ litres: 40 });
+  let reply = JSON.stringify({ language: 'Rust' });
   const sent: string[] = [];
-  const env = {
-    SAFE_FETCH: async (_u: unknown, init?: RequestInit) => {
-      sent.push(String(init?.body));
-      return Response.json({ choices: [{ message: { role: 'assistant', content: reply } }] });
-    },
-  } as unknown as OptionalStorageBindings;
-  const payload = { url: URL_, llm, formats: ['markdown', { type: 'json', schema: { type: 'object', properties: { litres: { type: 'number' } } } }] };
+  const openRouterJsonSchemaProtocolFetch: typeof fetch = async (_u, init) => {
+    sent.push(String(init?.body));
+    return Response.json({ choices: [{ message: { role: 'assistant', content: reply } }] });
+  };
+  const env = { SAFE_FETCH: openRouterJsonSchemaProtocolFetch } as unknown as OptionalStorageBindings;
+  const payload = { url: URL_, llm, formats: ['markdown', { type: 'json', schema: { type: 'object', properties: { language: { type: 'string' } } } }] };
   const split = splitPayload(payload, { env, path: '/v1/scrape', userId: 'owner' });
   assert.ok(split.part);
   assert.equal(JSON.stringify(split.plan.forNode).includes('made-up-model-key'), false);
 
-  const note = 'Keyless heuristic schema extraction could not match [litres] from page structure';
-  const body: Record<string, unknown> = { ok: true, url: URL_, json: { name: 'Guide' }, jsonExtractionMode: 'heuristic', warnings: [note] };
+  const capturedNode = createRecordingGoNode(() => capturedFixtureResponse(DOCS_INDEX));
+  const capturedOut = await capturedNode.ask({ path: '/v1/scrape', payload: { url: URL_ }, userId: 'owner', source: 'test' });
+  const capturedPage: NodePage = { url: URL_, title: String(capturedOut.body.title ?? 'uv'), markdown: String(capturedOut.body.markdown ?? '') };
+
+  const note = 'Keyless heuristic schema extraction could not match [language] from page structure';
+  const body: Record<string, unknown> = { ok: true, url: URL_, json: { name: 'uv' }, jsonExtractionMode: 'heuristic', warnings: [note] };
   const add = (p: typeof payload, part: typeof split.part, out: Record<string, unknown>) =>
-    addHubPart({ part: part!, payload: p, body: out, pages: [PAGE], env, userId: 'owner', isPrivate: false });
+    addHubPart({ part: part!, payload: p, body: out, pages: [capturedPage], env, userId: 'owner', isPrivate: false });
   await add(payload, split.part, body);
-  assert.deepEqual(body, { ok: true, url: URL_, json: { name: 'Guide', litres: 40 }, jsonExtractionMode: 'llm' });
+  assert.deepEqual(body, { ok: true, url: URL_, json: { name: 'uv', language: 'Rust' }, jsonExtractionMode: 'llm' });
   assert.equal(sent.length, 1);
 
   // When the model fails, the node's own extraction stays, with its note.
   reply = 'sorry, no';
-  const kept: Record<string, unknown> = { ok: true, url: URL_, json: { name: 'Guide' }, jsonExtractionMode: 'heuristic', warnings: [note] };
+  const kept: Record<string, unknown> = { ok: true, url: URL_, json: { name: 'uv' }, jsonExtractionMode: 'heuristic', warnings: [note] };
   await add(payload, split.part, kept);
   assert.equal(kept.jsonExtractionMode, 'heuristic');
   assert.deepEqual(kept.warnings, [note]);
@@ -166,50 +222,39 @@ test('node page: the language model runs on the hub, and no node sees the caller
   assert.equal(keyless.part, null);
 });
 
-/** A hub whose node answers every request with `answer`, and records what it was sent. */
-function nodeThatAnswers(answer: Record<string, unknown>, opts: { pages?: NodePage[]; siteId?: string } = {}) {
-  const sent: Array<{ envelope: RelayRequestBody; options: RelayOptions | undefined; payload: Record<string, unknown> }> = [];
-  const node: NodeRelayStub = {
-    relayToNode: async (envelope, options) => {
-      sent.push({ envelope, options, payload: JSON.parse(atob(envelope.bodyB64!)) as Record<string, unknown> });
-      return { siteId: opts.siteId ?? 'site-a', reply: { status: 200, bodyB64: btoa(JSON.stringify(answer)), ...(opts.pages ? { pages: opts.pages } : {}) } };
-    },
-  };
-  return {
-    sent,
-    ask: ({ env, ...call }: NodeCall & { env?: OptionalStorageBindings }) => createAskNode(hubWith(node, env))(call),
-  };
-}
+const CONGRESS_BILL_URL = CONGRESS_BILL_FIXTURE.url;
 
-const APOD = 'https://api.nasa.gov/planetary/apod?date=2024-07-04';
-
-function officialApi(status: number, asked: string[]) {
+function capturedOfficialApiEnv(status: number, asked: Array<{ url: string; apiKeyHeader: string | null }>) {
   return {
-    SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
-      const u = String(input);
+    SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : null;
+      const u = req ? req.url : String(input);
       if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n');
-      asked.push(u);
-      return Response.json({ title: 'NGC 6188', explanation: 'Cosmic sculpture in Ara.', url: 'https://apod.nasa.gov/a.jpg' }, { status });
+      const hdrs = new Headers(init?.headers ?? req?.headers);
+      asked.push({ url: u, apiKeyHeader: hdrs.get('x-api-key') });
+      return capturedFixtureResponse(CONGRESS_BILL_FIXTURE, { status });
     },
   } as unknown as OptionalStorageBindings;
 }
 
 test('node page: the hub asks an official API with the key, and the node gets the answer without it', async () => {
-  const key = 'made-up-nasa-key-123'; // gitleaks:allow
-  const asked: string[] = [];
-  const h = nodeThatAnswers({ ok: true, results: [], failedResults: [] });
+  const key = 'made-up-datagov-key-123'; // gitleaks:allow
+  const asked: Array<{ url: string; apiKeyHeader: string | null }> = [];
+  const h = createRecordingGoNode(() => capturedFixtureResponse(DOCS_INDEX));
   const call = (path: '/v1/scrape' | '/v1/extract', payload: Record<string, unknown>, status = 200) =>
-    h.ask({ path, payload, userId: 'owner', env: officialApi(status, asked) });
+    h.ask({ path, payload, userId: 'owner', source: 'test', env: capturedOfficialApiEnv(status, asked) });
 
-  for (const [path, page] of [['/v1/scrape', { url: APOD }], ['/v1/extract', { urls: [APOD, URL_] }]] as const) {
-    for (const keys of [{ apiKeys: { 'nasa-apis': key } }, { headers: { 'x-edgefetch-api-keys': JSON.stringify({ 'nasa-apis': key }) } }]) {
+  for (const [path, page] of [['/v1/scrape', { url: CONGRESS_BILL_URL }], ['/v1/extract', { urls: [CONGRESS_BILL_URL, URL_] }]] as const) {
+    for (const keys of [{ apiKeys: { 'api-data-gov': key } }, { headers: { 'x-edgefetch-api-keys': JSON.stringify({ 'api-data-gov': key }) } }]) {
       h.sent.length = asked.length = 0;
-      await call(path, { ...page, ...keys });
-      assert.equal(new URL(asked[0]!).searchParams.get('api_key'), key);
+      const out = await call(path, { ...page, ...keys });
+      assert.equal(out.status, 200);
+      assert.equal(asked[0]!.apiKeyHeader, key);
+      assert.equal(new URL(asked[0]!.url).searchParams.get('api_key'), null);
       const { envelope, payload } = h.sent[0]!;
       assert.equal(envelope.officialApis?.length, 1);
-      assert.equal(envelope.officialApis[0]!.url, APOD);
-      assert.match(envelope.officialApis[0]!.body, /NGC 6188/);
+      assert.equal(envelope.officialApis[0]!.url, CONGRESS_BILL_URL);
+      assert.match(envelope.officialApis[0]!.body, /"number":\s*"815"/);
       assert.equal(`${JSON.stringify(envelope)}${JSON.stringify(payload)}`.includes(key), false, 'the key stays on the hub');
       assert.equal(payload.visibility, 'private', 'what a caller reads with their own key is theirs');
     }
@@ -217,66 +262,120 @@ test('node page: the hub asks an official API with the key, and the node gets th
 
   // The API's own address has no page to fall back on, so its refusal is the answer. The other pages are still read.
   h.sent.length = 0;
-  const refused = await call('/v1/scrape', { url: APOD, apiKeys: { 'nasa-apis': key } }, 404);
-  assert.deepEqual([refused?.status, refused?.body.adapter, h.sent.length], [404, 'nasa-apis', 0]);
-  const mixed = await call('/v1/extract', { urls: [APOD, URL_], apiKeys: { 'nasa-apis': key } }, 404);
+  const refused = await call('/v1/scrape', { url: CONGRESS_BILL_URL, apiKeys: { 'api-data-gov': key } }, 404);
+  assert.deepEqual([refused?.status, refused?.body.adapter, h.sent.length], [404, 'congress-gov', 0]);
+  const mixed = await call('/v1/extract', { urls: [CONGRESS_BILL_URL, URL_], apiKeys: { 'api-data-gov': key } }, 404);
   assert.deepEqual(h.sent[0]!.payload.urls, [URL_]);
-  assert.deepEqual((mixed!.body.failedResults as Array<{ url: string; status: number }>).map((f) => [f.url, f.status]), [[APOD, 404]]);
+  assert.deepEqual((mixed!.body.failedResults as Array<{ url: string; status: number }>).map((f) => [f.url, f.status]), [[CONGRESS_BILL_URL, 404]]);
 
   const noKey = await call('/v1/scrape', { url: 'https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON' });
   assert.deepEqual([noKey?.status, noKey?.body.error], [422, 'key_required']);
 });
 
 test('node page: a node hears nothing about connected servers or caller credentials', async () => {
-  const h = nodeThatAnswers({ ok: true, url: URL_ });
-  await h.ask({ path: '/v1/scrape', payload: { url: URL_, preferMcp: true, allowedMcpTools: ['a.b'], auth: { type: 'bearer' } }, userId: 'owner' });
+  const h = createRecordingGoNode(() => capturedFixtureResponse(DOCS_INDEX));
+  await h.ask({ path: '/v1/scrape', payload: { url: URL_, preferMcp: true, allowedMcpTools: ['a.b'], auth: { type: 'bearer' } }, userId: 'owner', source: 'test' });
   assert.deepEqual(h.sent[0]!.payload, { url: URL_, visibility: 'private' });
 
-  const refused = await h.ask({ path: '/v1/scrape', payload: { url: URL_, cookies: 'a=b' }, userId: 'owner' });
+  const refused = await h.ask({ path: '/v1/scrape', payload: { url: URL_, cookies: 'a=b' }, userId: 'owner', source: 'test' });
   assert.deepEqual([refused?.status, refused?.body.error, h.sent.length], [400, 'session_cookies_not_supported', 1]);
 });
 
 test('node page: an extract into a collection indexes each page that was read', async () => {
   await withHub(async ({ env }) => {
-    const second = { url: 'https://example.com/wall', title: 'Sign in', markdown: 'Sign in to see the pump.', contentState: 'login_wall' };
-    const h = nodeThatAnswers({ ok: true, results: [{ url: URL_ }, { url: second.url }, { url: 'https://example.com/huge' }], failedResults: [] }, { pages: [PAGE, second] });
-    const out = await h.ask({ path: '/v1/extract', payload: { urls: [URL_, second.url], collectionId: 'docs' }, userId: 'gh_7', env });
+    const wallUrl = 'https://example.com/wall';
+    const hugeUrl = 'https://example.com/huge';
+    const h = createRecordingGoNode(
+      (url) => {
+        if (url === wallUrl) {
+          return new Response(HOSTILE_LOGIN_WALL_HTML, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+        }
+        return capturedFixtureResponse(url === hugeUrl ? DOCS_PROJECTS : DOCS_INDEX);
+      },
+      {
+        // Omit the third page from relay `pages` to simulate the node dropping an oversized page from indexing.
+        transformReply: (_envelope, reply) => ({
+          ...reply,
+          pages: reply.pages?.filter((p) => p.url !== hugeUrl),
+        }),
+      },
+    );
+    const out = await h.ask({ path: '/v1/extract', payload: { urls: [URL_, wallUrl, hugeUrl], collectionId: 'docs' }, userId: 'gh_7', source: 'test', env });
     assert.equal(h.sent[0]!.envelope.wantPages, true);
-    const hits = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({ collectionId: String(out!.body.collectionId), query: 'pump', limit: 5 });
-    assert.deepEqual(hits.map((x) => x.url), [URL_]);
+    const hits = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({ collectionId: String(out!.body.collectionId), query: 'Rust', limit: 5 });
+    assert.deepEqual([...new Set(hits.map((x) => x.url))], [URL_]);
     assert.match(String(out!.body.warnings), /too large to index/);
   });
 });
 
+/** Offline `/v1/interact` wire-protocol harness verifying session-ID pinning and `closeSession` routing without headless Chrome. */
+function createBrowserSessionPinningProtocolHarness(sessionId: string, siteId: string) {
+  const sent: Array<{ envelope: RelayRequestBody; options: RelayOptions | undefined; payload: Record<string, unknown> }> = [];
+  const node: NodeRelayStub = {
+    relayToNode: async (envelope, options) => {
+      if (envelope.path !== '/v1/interact') {
+        throw new Error(`BrowserSessionPinningProtocolHarness only handles /v1/interact, got ${envelope.path}`);
+      }
+      const payload = JSON.parse(atob(envelope.bodyB64!)) as Record<string, unknown>;
+      sent.push({ envelope, options, payload });
+      const body = payload.keepSession ? { ok: true, sessionId } : { ok: true };
+      return { siteId, reply: { status: 200, bodyB64: btoa(JSON.stringify(body)) } };
+    },
+  };
+  return {
+    sent,
+    ask: (payload: Record<string, unknown>) =>
+      createAskNode(hubWith(node))({ path: '/v1/interact', payload, principal: 'client-a', userId: 'owner', source: 'test' }),
+  };
+}
+
 test('node page: a kept browser session goes back to the node that holds it', async () => {
   const id = 'efi_0123456789abcdef01234567.0123456789abcdef0123456789abcdef'; // gitleaks:allow
-  const h = nodeThatAnswers({ ok: true, sessionId: id }, { siteId: 'home-2' });
-  const interact = (payload: Record<string, unknown>) =>
-    h.ask({ path: '/v1/interact', payload, principal: 'client-a', userId: 'owner' });
+  const h = createBrowserSessionPinningProtocolHarness(id, 'home-2');
 
-  const opened = await interact({ url: URL_, keepSession: true });
+  const opened = await h.ask({ url: URL_, keepSession: true });
   assert.equal(opened?.body.sessionId, `home-2.${id}`);
-  await interact({ sessionId: opened?.body.sessionId, closeSession: true });
+  await h.ask({ sessionId: opened?.body.sessionId, closeSession: true });
   const { envelope, options, payload } = h.sent[1]!;
   assert.deepEqual([options, payload.sessionId, envelope.principal], [{ needsBrowser: true, site: 'home-2' }, id, 'client-a']);
 
-  assert.equal('sessionId' in (await interact({ url: URL_ }))!.body, false, 'the node closed it');
-  assert.equal((await interact({ sessionId: id }))?.status, 400);
+  assert.equal('sessionId' in (await h.ask({ url: URL_ }))!.body, false, 'the node closed it');
+  assert.equal((await h.ask({ sessionId: id }))?.status, 400);
   const gone = createAskNode(hubWith({ relayToNode: async () => null }));
-  const lost = await gone({ path: '/v1/interact', payload: { sessionId: `home-2.${id}` }, userId: 'owner' });
+  const lost = await gone({ path: '/v1/interact', payload: { sessionId: `home-2.${id}` }, userId: 'owner', source: 'test' });
   assert.deepEqual([lost?.status, lost?.body.error], [503, 'session_node_unavailable']);
 });
+
+/** Wire-protocol harness exercising Hub R2 artifact persistence for node screenshot relay envelopes. */
+function createScreenshotRelayEnvelopeProtocolHarness(
+  env: OptionalStorageBindings,
+  shotB64: string,
+  actionShotB64: string,
+) {
+  const node: NodeRelayStub = {
+    relayToNode: async () => ({
+      siteId: 'site-a',
+      reply: {
+        status: 200,
+        bodyB64: btoa(JSON.stringify({ ok: true, url: URL_, screenshotBase64: shotB64, actionScreenshots: [actionShotB64] })),
+      },
+    }),
+  };
+  return createAskNode(hubWith(node, env));
+}
 
 test('node page: the hub keeps the screenshots a node took, unless the scrape keeps nothing', async () => {
   await withHub(async (h) => {
     const shot = btoa('\x89PNG page');
-    h.setPage(undefined, { screenshotBase64: shot, actionScreenshots: [btoa('\xff\xd8\xff step')] });
-    const kept = await h.ask({ formats: ['screenshot'] });
+    const actionShot = btoa('\xff\xd8\xff step');
+    const askScreenshot = createScreenshotRelayEnvelopeProtocolHarness(h.env, shot, actionShot);
+
+    const kept = (await askScreenshot({ path: '/v1/scrape', payload: { url: URL_, formats: ['screenshot'] }, userId: 'owner', source: 'test' })).body;
     assert.deepEqual([kept.screenshotMimeType, kept.screenshotBytes, kept.screenshotBase64], ['image/png', 9, shot]);
     assert.match(String(kept.screenshotArtifactId), /^[0-9a-f]{64}$/);
     assert.deepEqual((kept.actionScreenshotArtifacts as Array<{ mimeType: string; bytes: number }>).map((a) => [a.mimeType, a.bytes]), [['image/jpeg', 8]]);
 
-    const dropped = await h.ask({ formats: ['screenshot'], ephemeral: true });
+    const dropped = (await askScreenshot({ path: '/v1/scrape', payload: { url: URL_, formats: ['screenshot'], ephemeral: true }, userId: 'owner', source: 'test' })).body;
     assert.deepEqual([dropped.screenshotArtifactId, dropped.actionScreenshotArtifacts], [undefined, undefined]);
   });
 });

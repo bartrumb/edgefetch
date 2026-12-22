@@ -5,7 +5,7 @@
 import { type AskNode, createAskNode, type NodeDeps } from '../../src/node-processing';
 import type { RelayOptions, RelayReplyBody, RelayRequestBody } from '../../src/node-relay';
 import { connectTestNode } from './test-node.mjs';
-import { askBrowser, type TestBrowser } from './test-browser';
+import { askBrowserSessionProtocolHarness, type BrowserSessionProtocolHarness, type TestBrowser } from './test-browser';
 
 interface SiteReply {
   status?: number;
@@ -55,20 +55,30 @@ export function siteFrom(replies: SiteReplies) {
   };
 }
 
-type NodeOptions = Pick<NodeDeps, 'selfHost' | 'keys'> & { env?: object; browser?: TestBrowser };
+type NodeOptions = Pick<NodeDeps, 'selfHost' | 'keys'> & {
+  env?: object;
+  browser?: TestBrowser;
+  browserSessionProtocolHarness?: BrowserSessionProtocolHarness;
+};
 const nodes = new WeakMap<object, AskNode>();
 
 /** One node for each `replies` function, so that its caches last for the whole test. */
-export function nodeReading(replies: SiteReplies, { env = {}, selfHost, keys, browser }: NodeOptions = {}): AskNode {
+export function nodeReading(
+  replies: SiteReplies,
+  { env = {}, selfHost, keys, browser, browserSessionProtocolHarness }: NodeOptions = {},
+): AskNode {
   const known = nodes.get(replies);
   if (known) return known;
+  const activeBrowserHarness = browserSessionProtocolHarness ?? browser;
   const sites = { fetchSite: siteFrom(replies), search: async () => ({ status: 503, results: [], failedProviders: 0 }) };
   const ask = connectTestNode(sites);
   const shard = {
     sites, // the connection lasts as long as this object
     relayToNode: async (relay: RelayRequestBody, opts: RelayOptions = {}) => {
-      if (opts.needsBrowser && !browser) return null;
-      const reply = opts.needsBrowser ? await askBrowser(browser!, relay) : (JSON.parse(await ask({ relay })) as RelayReplyBody);
+      if (opts.needsBrowser && !activeBrowserHarness) return null;
+      const reply = opts.needsBrowser
+        ? await askBrowserSessionProtocolHarness(activeBrowserHarness!, relay)
+        : (JSON.parse(await ask({ relay })) as RelayReplyBody);
       return { siteId: 'test-node', reply };
     },
   };

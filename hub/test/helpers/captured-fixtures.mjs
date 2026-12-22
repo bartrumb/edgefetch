@@ -1,9 +1,14 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CAPTURED_DIR = join(HERE, '..', 'fixtures', 'captured');
+const CAPTURED_DIR =
+  [
+    join(HERE, '..', 'fixtures', 'captured'),
+    resolve('test', 'fixtures', 'captured'),
+    resolve('hub', 'test', 'fixtures', 'captured'),
+  ].find((dir) => existsSync(dir)) ?? join(HERE, '..', 'fixtures', 'captured');
 const SAFE_HEADERS = ['content-type', 'cache-control', 'etag', 'last-modified'];
 
 const cache = new Map();

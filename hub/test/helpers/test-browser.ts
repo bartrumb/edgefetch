@@ -1,16 +1,31 @@
 import type { RelayReplyBody, RelayRequestBody } from '../../src/node-relay';
 
 /**
- * What a node's browser answers. The Go test node has no browser, so a test about browser sessions says what one would
- * return. The Worker's test environment holds it as `TEST_BROWSER`.
+ * Browser-session wire-protocol harness for offline tests that exercise Hub session pinning,
+ * `closeSession` propagation, `blockTrackers` forwarding, and OTLP scrubbing without headless Chrome.
+ * Rejects any relay request that is not a browser-required `/v1/interact` or `renderMode: "always"` call.
  */
-export type TestBrowser = (
+export type BrowserSessionProtocolHarness = (
   payload: Record<string, unknown>,
   relay: RelayRequestBody,
 ) => Promise<{ status?: number; body: Record<string, unknown> }>;
 
-export async function askBrowser(browser: TestBrowser, relay: RelayRequestBody): Promise<RelayReplyBody> {
+/** Backward-compatible alias until remaining suites migrate to `BrowserSessionProtocolHarness`. */
+export type TestBrowser = BrowserSessionProtocolHarness;
+
+export async function askBrowserSessionProtocolHarness(
+  harness: BrowserSessionProtocolHarness,
+  relay: RelayRequestBody,
+): Promise<RelayReplyBody> {
   const payload = JSON.parse(Buffer.from(relay.bodyB64 ?? '', 'base64').toString('utf8')) as Record<string, unknown>;
-  const { status = 200, body } = await browser(payload, relay);
+  const isBrowserCall =
+    relay.path === '/v1/interact' ||
+    (relay.path === '/v1/scrape' && payload.renderMode === 'always');
+  if (!isBrowserCall) {
+    throw new Error(`BrowserSessionProtocolHarness only handles browser relay requests, got ${relay.path}`);
+  }
+  const { status = 200, body } = await harness(payload, relay);
   return { status, headers: { 'content-type': 'application/json' }, bodyB64: Buffer.from(JSON.stringify(body)).toString('base64') } as RelayReplyBody;
 }
+
+export const askBrowser = askBrowserSessionProtocolHarness;

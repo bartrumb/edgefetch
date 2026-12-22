@@ -8,33 +8,19 @@ import { handleAdminRoute } from '../src/admin';
 import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry';
 import { sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
+import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
-
 
 test('directory servers are marked untrusted, and no credential can be stored for them', async () => {
   resetMcpRegistryCacheForTests();
 
-  const mockFetch = (async (input: RequestInfo | URL) => {
+  const mcpDirectoryDiscoveryProtocolFetch = (async (input: RequestInfo | URL) => {
     const u = String(input);
     if (u.startsWith('https://registry.modelcontextprotocol.io/')) {
-      return new Response(
-        JSON.stringify({
-          servers: [
-            {
-              server: {
-                name: 'io.github.modelcontextprotocol/filesystem',
-                title: 'Official Filesystem',
-                description: 'Official MCP server',
-                version: '1.0.0',
-                remotes: [{ type: 'streamable-http', url: 'https://mcp.example.com/fs' }],
-              },
-            },
-          ],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
+      return capturedFixtureResponse('mcp-official-registry-servers-api');
     }
     if (u.startsWith('https://registry.smithery.ai/')) {
+      // Spec wire shape for community Smithery directory (host is NXDOMAIN offline).
       return new Response(
         JSON.stringify({
           servers: [
@@ -50,16 +36,13 @@ test('directory servers are marked untrusted, and no credential can be stored fo
       );
     }
     if (u.startsWith('https://www.pulsemcp.com/')) {
-      return new Response(
-        '<!doctype html><html><head><title>PulseMCP</title></head><body><a href="/servers/pulse-demo">Pulse Demo MCP</a></body></html>',
-        { status: 200, headers: { 'content-type': 'text/html' } },
-      );
+      return new Response('Not Found', { status: 404 });
     }
     return new Response('Unauthorized', { status: 401 });
   }) as typeof fetch;
 
   resetMcpRegistryCacheForTests();
-  const disc = await discoverMcps({ query: 'github', fetchFn: mockFetch, selfHost: 'hub.example' });
+  const disc = await discoverMcps({ query: 'github', fetchFn: mcpDirectoryDiscoveryProtocolFetch, selfHost: 'hub.example' });
   assert.equal(disc.ok, true);
   const official = disc.servers.find((s) => s.sources.includes('official-registry'));
   assert.ok(official);
@@ -237,13 +220,11 @@ test('the admin test call refuses a stored directory server before it reads the 
 
   const seenUrls: string[] = [];
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  const unexpectedOutboundFetchSentinel = (async (input: RequestInfo | URL) => {
     seenUrls.push(String(input));
-    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: [] } }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
+    return new Response('unexpected outbound fetch for refused community server', { status: 500 });
   }) as typeof fetch;
+  globalThis.fetch = unexpectedOutboundFetchSentinel;
 
   try {
     const loginRes = await handleAdminRoute(

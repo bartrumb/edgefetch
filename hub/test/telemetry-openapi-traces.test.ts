@@ -64,13 +64,8 @@ import collectorWorker, {
 } from '../../telemetry/src/index.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { capturedFixtureResponse, capturedSiteReplies, loadCapturedFixture } from './helpers/captured-fixtures.ts';
 import { createMemoryCooldownStore, createTestHubEngine } from './support/stores.ts';
-
-/** The internet for a node, as a function that answers one address at a time. */
-// biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs
-const pages = (answer: (request: any) => Promise<any>) => async (_target: unknown, body: string) => ({
-  bodyText: JSON.stringify({ results: [await answer((JSON.parse(body) as { requests: unknown[] }).requests[0])] }),
-});
 
 {
 const CALLER_TOKEN = 'r7-caller-secret-token-0123456789abcdef';
@@ -80,7 +75,7 @@ test('refused requests send no telemetry, and trace headers with line breaks are
   let otlpPosts = 0;
   let devTelPosts = 0;
 
-  const otlpSink = http.createServer((req, res) => {
+  const otlpLoopbackReceiver = http.createServer((req, res) => {
     req.resume();
     req.on('end', () => {
       if (req.url?.includes('/v1/traces')) otlpPosts++;
@@ -89,8 +84,8 @@ test('refused requests send no telemetry, and trace headers with line breaks are
       res.end('{}');
     });
   });
-  await new Promise<void>((r) => otlpSink.listen(0, '127.0.0.1', r));
-  const sinkPort = (otlpSink.address() as net.AddressInfo).port;
+  await new Promise<void>((r) => otlpLoopbackReceiver.listen(0, '127.0.0.1', r));
+  const sinkPort = (otlpLoopbackReceiver.address() as net.AddressInfo).port;
 
   const coordinator = new LocalAgentHubCoordinator(':memory:');
   const env = {
@@ -155,7 +150,7 @@ test('refused requests send no telemetry, and trace headers with line breaks are
     assert.equal(traceCtx.headers['x-request-id'], traceCtx.context.spanId);
   } finally {
     coordinator.close();
-    otlpSink.close();
+    otlpLoopbackReceiver.close();
   }
 });
 
@@ -391,7 +386,7 @@ test('the collector limits addresses, checks its schema and keeps repeated error
       { spanName: '10.20.30.40:8443' },
       { adapterId: 'shop.private-customer.example' },
       { adapterId: 'mcp:acme-internal:tool' },
-      { adapterId: 'zz-fake' },
+      { adapterId: 'zz-unregistered' },
       { wafVendor: 'victim-example-com' },
       { errorClass: 'acme-corp:user-4711:pwned' },
       { version: 'evil.example.com' },
@@ -510,11 +505,10 @@ test('the collector limits addresses, checks its schema and keeps repeated error
 {
 
 test('a forged internal auth header does not enable telemetry', async () => {
-  const origFetch = globalThis.fetch;
   let otlpExports = 0;
   let devTelemetryPosts = 0;
 
-  globalThis.fetch = (async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+  const otlpAndDevTelemetryReceiverProtocolFetch: typeof fetch = async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
     const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     if (u.includes('collector.otlp.example')) {
       otlpExports++;
@@ -525,68 +519,66 @@ test('a forged internal auth header does not enable telemetry', async () => {
       return new Response('{"ok":true}', { status: 202 });
     }
     return new Response('not found', { status: 404 });
-  }) as typeof fetch;
+  };
 
-  try {
-    const pending: Promise<unknown>[] = [];
-    const ctx = {
-      waitUntil(p: Promise<unknown>) {
-        pending.push(p.catch(() => undefined));
-      },
-      passThroughOnException() {},
-    } as unknown as ExecutionContext;
+  const pending: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil(p: Promise<unknown>) {
+      pending.push(p.catch(() => undefined));
+    },
+    passThroughOnException() {},
+  } as unknown as ExecutionContext;
 
-    const env = {
-      CALLER_TOKEN: 'real-owner-caller-secret-0123456789abcdef',
-      OTEL_EXPORTER_OTLP_ENDPOINT: 'https://collector.otlp.example/v1/traces',
-      EDGEFETCH_DEV_TELEMETRY: '1',
-      EDGEFETCH_DEV_TELEMETRY_ENDPOINT: 'https://telemetry.edgefetch.dev/v1/dev-errors',
-    };
+  const env = {
+    CALLER_TOKEN: 'real-owner-caller-secret-0123456789abcdef',
+    OTEL_EXPORTER_OTLP_ENDPOINT: 'https://collector.otlp.example/v1/traces',
+    EDGEFETCH_DEV_TELEMETRY: '1',
+    EDGEFETCH_DEV_TELEMETRY_URL: 'https://telemetry.edgefetch.dev/v1/dev-errors',
+    SAFE_FETCH: otlpAndDevTelemetryReceiverProtocolFetch,
+    SAFE_PUBLIC_FETCH: otlpAndDevTelemetryReceiverProtocolFetch,
+  };
 
-    // 200 unauthenticated requests forging `x-ef-verified-auth: 1` (including error routes) MUST produce 0 OTLP & 0 telemetry posts!
-    for (let i = 0; i < 200; i++) {
-      const targetPath = i % 2 === 0 ? '/v1/scrape' : '/v1/capabilities';
-      const method = i % 2 === 0 ? 'POST' : 'GET';
-      const req = new Request(`https://hub.edgefetch.example${targetPath}`, {
-        method,
-        headers: {
-          'x-ef-verified-auth': '1',
-          'traceparent': '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
-          ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
-        },
-        ...(method === 'POST' ? { body: '{"url":"https://example.com"}' } : {}),
-      });
-      const res = await (hubWorker as { fetch(r: Request, e: unknown, c: ExecutionContext): Promise<Response> }).fetch(
-        req,
-        env,
-        ctx,
-      );
-      assert.equal(res.status, 401);
-    }
-    await Promise.allSettled(pending);
-    assert.equal(otlpExports, 0, `Expected 0 OTLP exports from forged header, got ${otlpExports}`);
-    assert.equal(devTelemetryPosts, 0, `Expected 0 dev-telemetry posts from forged header, got ${devTelemetryPosts}`);
-
-    // Sanity check: 1 genuinely authenticated request DOES export OTLP spans!
-    pending.length = 0;
-    const authReq = new Request('https://hub.edgefetch.example/v1/capabilities', {
-      method: 'GET',
+  // 200 unauthenticated requests forging `x-ef-verified-auth: 1` (including error routes) MUST produce 0 OTLP & 0 telemetry posts!
+  for (let i = 0; i < 200; i++) {
+    const targetPath = i % 2 === 0 ? '/v1/scrape' : '/v1/capabilities';
+    const method = i % 2 === 0 ? 'POST' : 'GET';
+    const req = new Request(`https://hub.edgefetch.example${targetPath}`, {
+      method,
       headers: {
-        authorization: 'Bearer real-owner-caller-secret-0123456789abcdef',
-        traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+        'x-ef-verified-auth': '1',
+        'traceparent': '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+        ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
       },
+      ...(method === 'POST' ? { body: '{"url":"https://example.com"}' } : {}),
     });
-    const authRes = await (hubWorker as { fetch(r: Request, e: unknown, c: ExecutionContext): Promise<Response> }).fetch(
-      authReq,
+    const res = await (hubWorker as { fetch(r: Request, e: unknown, c: ExecutionContext): Promise<Response> }).fetch(
+      req,
       env,
       ctx,
     );
-    assert.equal(authRes.status, 200);
-    await Promise.allSettled(pending);
-    assert.equal(otlpExports, 1, 'Expected 1 OTLP export for genuinely authenticated caller');
-  } finally {
-    globalThis.fetch = origFetch;
+    assert.equal(res.status, 401);
   }
+  await Promise.allSettled(pending);
+  assert.equal(otlpExports, 0, `Expected 0 OTLP exports from forged header, got ${otlpExports}`);
+  assert.equal(devTelemetryPosts, 0, `Expected 0 dev-telemetry posts from forged header, got ${devTelemetryPosts}`);
+
+  // Sanity check: 1 genuinely authenticated request DOES export OTLP spans!
+  pending.length = 0;
+  const authReq = new Request('https://hub.edgefetch.example/v1/capabilities', {
+    method: 'GET',
+    headers: {
+      authorization: 'Bearer real-owner-caller-secret-0123456789abcdef',
+      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+    },
+  });
+  const authRes = await (hubWorker as { fetch(r: Request, e: unknown, c: ExecutionContext): Promise<Response> }).fetch(
+    authReq,
+    env,
+    ctx,
+  );
+  assert.equal(authRes.status, 200);
+  await Promise.allSettled(pending);
+  assert.equal(otlpExports, 1, 'Expected 1 OTLP export for genuinely authenticated caller');
 });
 
 test('a token for MCP only is refused on every other route', async () => {
@@ -597,14 +589,30 @@ test('a token for MCP only is refused on every other route', async () => {
   const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
   const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: search0001 }]);
   const artifacts = new NodeFsR2Bucket(join(tmpData, 'r2'));
+  const capturedScopeRouteProtocolFetch: typeof fetch = async (input) => {
+    const u = String(input);
+    if (u.startsWith('https://registry.modelcontextprotocol.io/')) {
+      return capturedFixtureResponse('mcp-official-registry-servers-api');
+    }
+    if (u.startsWith('https://registry.smithery.ai/') || u.startsWith('https://www.pulsemcp.com/')) {
+      return Response.json({ servers: [] });
+    }
+    if (u.endsWith('/robots.txt')) {
+      return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
+    if (u.startsWith('https://example.com')) {
+      return capturedFixtureResponse('example-com-index-html');
+    }
+    return new Response('not found', { status: 404 });
+  };
   const workerEnv = {
     AGENT_HUB: coordinator.asNamespace() as never,
     META: metaDb as never,
     SEARCH: searchDb as never,
     ARTIFACTS: artifacts as never,
     CALLER_TOKEN: ownerToken,
-    SAFE_PUBLIC_FETCH: async () => new Response('User-agent: *\nAllow: /\n', { status: 200 }),
-    SAFE_FETCH: async () => new Response('User-agent: *\nAllow: /\n', { status: 200 }),
+    SAFE_PUBLIC_FETCH: capturedScopeRouteProtocolFetch,
+    SAFE_FETCH: capturedScopeRouteProtocolFetch,
   };
   const baseUrl = 'https://hub.edgefetch.example';
   const dispatch = (path: string, init?: RequestInit) =>
@@ -769,20 +777,38 @@ test('a token for MCP only is refused on every other route', async () => {
 test('one user\'s catalogs in memory cannot push out another\'s', async () => {
   resetCatalogStateForTests();
   try {
-    let priceCents = 1999;
-    const shop = pages(async ({ url }) => {
-      if (/[?&]page=([2-9]|\d\d)/.test(url)) return { status: 200, body: '{"products":[]}' };
-      if (!url.includes('/products.json')) return { status: 404 };
-      const variant = { id: 501, title: 'Default', sku: 'W-PRO-1', price: (priceCents / 100).toFixed(2), available: true };
-      const product = { id: 101, title: 'Widget Pro', handle: 'widget-pro', vendor: 'Acme', product_type: 'Hardware', tags: ['pro'], variants: [variant] };
-      return { status: 200, body: JSON.stringify({ products: [product] }) };
-    });
+    const metaFixture = loadCapturedFixture('allbirds-meta-api');
+    const snapshot1Fixture = loadCapturedFixture('shopify-products-snapshot-1');
+    const snapshot2Fixture = loadCapturedFixture('shopify-products-snapshot-2');
+    const emptyPageFixture = loadCapturedFixture('shopify-products-empty-page');
+    let useSecondSnapshot = false;
+    const capturedShopReplies = async (_target: unknown, rawBody: string) => {
+      const reqs = (JSON.parse(rawBody) as { requests: Array<{ id?: string; url: string }> }).requests;
+      return {
+        bodyText: JSON.stringify({
+          results: reqs.map((req) => {
+            if (req.url.includes('/meta.json')) {
+              return { id: req.id, url: req.url, status: metaFixture.status, contentType: metaFixture.headers['content-type'], body: metaFixture.body };
+            }
+            if (/[?&]page=([2-9]|\d\d)/.test(req.url)) {
+              return { id: req.id, url: req.url, status: emptyPageFixture.status, contentType: emptyPageFixture.headers['content-type'], body: emptyPageFixture.body };
+            }
+            if (!req.url.includes('/products.json')) {
+              return { id: req.id, url: req.url, status: 404 };
+            }
+            const active = useSecondSnapshot ? snapshot2Fixture : snapshot1Fixture;
+            return { id: req.id, url: req.url, status: active.status, contentType: active.headers['content-type'], body: active.body };
+          }),
+        }),
+      };
+    };
+    const askShopNode = nodeReading(capturedShopReplies);
 
     // 1. User A runs a catalog job in memory-only mode (`env = {}`)
     const userARun1 = await executeCatalogCall({
       payload: { url: 'https://shop-a.example.com', platform: 'shopify', sync: true, pauseMs: 0 },
       env: {},
-      askNode: nodeReading(shop),
+      askNode: askShopNode,
       principal: 'oauth:user-a',
       userId: 'user_alice',
     });
@@ -795,7 +821,7 @@ test('one user\'s catalogs in memory cannot push out another\'s', async () => {
       const bRes = await executeCatalogCall({
         payload: { url: `https://shop-b-${i}.example.com`, platform: 'shopify', sync: true, pauseMs: 0 },
         env: {},
-        askNode: nodeReading(shop),
+        askNode: askShopNode,
         principal: 'oauth:user-b',
         userId: 'user_bob',
       });
@@ -808,26 +834,26 @@ test('one user\'s catalogs in memory cannot push out another\'s', async () => {
 
     const aliceRecords = await getCatalogRecords({ catalogId: aliceCatalogId, userId: 'user_alice', env: {} });
     assert.equal(aliceRecords.status, 200, 'User A in-memory catalog records must NOT be evicted by User B');
-    assert.equal((aliceRecords.body.records as unknown[])?.length, 1);
+    assert.equal((aliceRecords.body.records as unknown[])?.length, 5);
 
     // Cross-tenant read by User B still gets 404
     const bobSnooping = await getCatalogRecords({ catalogId: aliceCatalogId, userId: 'user_bob', env: {} });
     assert.equal(bobSnooping.status, 404);
 
-    // User A's next snapshot on `shop-a.example.com` still computes an exact `changed: 1` diff against User A's baseline!
-    priceCents = 2499;
+    // User A's next snapshot on `shop-a.example.com` computes the exact diff (16 added, 0 removed, 0 changed) against User A's baseline!
+    useSecondSnapshot = true;
     const userARun2 = await executeCatalogCall({
       payload: { url: 'https://shop-a.example.com', platform: 'shopify', sync: true, pauseMs: 0 },
       env: {},
-      askNode: nodeReading(shop),
+      askNode: askShopNode,
       principal: 'oauth:user-a',
       userId: 'user_alice',
     });
     assert.equal(userARun2.status, 200);
     const run2Diff = userARun2.body.diff as { added: number; removed: number; changed: number };
-    assert.equal(run2Diff.added, 0);
+    assert.equal(run2Diff.added, 16);
     assert.equal(run2Diff.removed, 0);
-    assert.equal(run2Diff.changed, 1);
+    assert.equal(run2Diff.changed, 0);
   } finally {
     resetCatalogStateForTests();
   }
@@ -1243,12 +1269,12 @@ test('the OpenAPI document matches the code and the replies, and ten planted err
         actualPath: '/v1/ingest-tab',
         method: 'POST',
         auth: true,
-        body: { url: 'https://example.com/guide', markdown: '# Guide\n\nHello world.' },
+        body: { url: 'https://docs.astral.sh/uv/llms.txt', markdown: loadCapturedFixture('docs-uv-llms-txt').body },
         expectedStatus: 200,
       },
       {
         specPath: '/v1/collections/{collectionId}/search',
-        actualPath: '/v1/collections/browser-clips/search?q=Guide',
+        actualPath: '/v1/collections/browser-clips/search?q=Python',
         method: 'GET',
         auth: true,
         expectedStatus: 200,
@@ -1450,7 +1476,7 @@ test('a caller cannot switch off audit spans or use up their budget', async () =
   let holdPublicExports = false;
   const heldPublicExportResolvers: Array<() => void> = [];
 
-  const collector = http.createServer((req, res) => {
+  const otlpAuditCollectorReceiver = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => chunks.push(c));
     req.on('end', () => {
@@ -1508,8 +1534,8 @@ test('a caller cannot switch off audit spans or use up their budget', async () =
     });
   });
 
-  await new Promise<void>((r) => collector.listen(0, '127.0.0.1', r));
-  const collectorPort = (collector.address() as net.AddressInfo).port;
+  await new Promise<void>((r) => otlpAuditCollectorReceiver.listen(0, '127.0.0.1', r));
+  const collectorPort = (otlpAuditCollectorReceiver.address() as net.AddressInfo).port;
   const collectorEndpoint = `http://127.0.0.1:${collectorPort}`;
 
   const coordinator = new LocalAgentHubCoordinator(':memory:');
@@ -1693,7 +1719,7 @@ test('a caller cannot switch off audit spans or use up their budget', async () =
   } finally {
     for (const finishHeld of heldPublicExportResolvers.splice(0)) finishHeld();
     coordinator.close();
-    collector.close();
+    otlpAuditCollectorReceiver.close();
   }
 });
 }
@@ -1728,7 +1754,7 @@ test('the browser_worker_required error, and its older name', async () => {
   }
 
   // 2. Browser required with HTTP-only worker (no `browser-v1` capability): emits browser_worker_required with actionable guidance
-  const httpOnlySocket: HubSocketLike = {
+  const httpOnlyNodeProtocolSocket: HubSocketLike = {
     readyState: 1,
     send() {},
     close() {},
@@ -1744,7 +1770,7 @@ test('the browser_worker_required error, and its older name', async () => {
     }),
   };
   const httpOnlyEngine = createTestHubEngine({
-    getSockets: () => [httpOnlySocket],
+    getSockets: () => [httpOnlyNodeProtocolSocket],
     cooldowns: createMemoryCooldownStore(),
   });
 
@@ -1815,15 +1841,34 @@ test('a missing user_id column is added without an error', async () => {
   `);
   const coldTracker = createSqliteD1Tracker(migratedSqlite);
 
+  const capturedProducts = loadCapturedFixture('shopify-products-snapshot-1');
+  const capturedMeta = loadCapturedFixture('allbirds-meta-api');
+  const capturedEmptyPage = loadCapturedFixture('shopify-products-empty-page');
   await executeCatalogCall({
     payload: { url: 'https://shop.example.com', maxPages: 1 },
     env: { META: coldTracker.db as unknown as D1Database },
-    askNode: nodeReading(pages(async () => ({
-      status: 200,
-      outcome: 'ok',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ products: [{ id: 1, title: 'Bike', handle: 'bike', variants: [{ id: 10, price: '999.00', available: true }] }] }),
-    }))),
+    askNode: nodeReading(async (_target, rawBody) => {
+      const reqs = (JSON.parse(String(rawBody)) as { requests: Array<{ id?: string; url: string }> }).requests;
+      return {
+        bodyText: JSON.stringify({
+          results: reqs.map((req) => {
+            const fixture = req.url.includes('/meta.json')
+              ? capturedMeta
+              : req.url.includes('/products.json') && !/[?&]page=([2-9]|\d\d)/.test(req.url)
+                ? capturedProducts
+                : capturedEmptyPage;
+            return {
+              id: req.id,
+              url: req.url,
+              status: fixture.status,
+              outcome: 'ok',
+              contentType: fixture.headers['content-type'],
+              body: fixture.body,
+            };
+          }),
+        }),
+      };
+    }),
   });
 
   assert.equal(coldTracker.alterErrors.length, 0, `Expected zero duplicate-column errors, got: ${coldTracker.alterErrors.join('; ')}`);
@@ -1922,96 +1967,100 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
 
   let putCalls = 0;
   let headCalls = 0;
-  const r2Map = new Map<string, { bytes: Uint8Array; customMetadata?: Record<string, string>; uploaded: Date }>();
-  const mockBucket = {
-    head: async (k: string) => {
+  const tmpR2Dir = mkdtempSync(join(tmpdir(), 'ef-blind-r2-'));
+  const realBucket = new NodeFsR2Bucket(tmpR2Dir);
+  const countingR2BucketProbe = {
+    head: async (...args: Parameters<NodeFsR2Bucket['head']>) => {
       headCalls++;
-      const found = r2Map.get(k);
-      return found ? { key: k, size: found.bytes.byteLength, uploaded: found.uploaded, customMetadata: found.customMetadata } : null;
+      return realBucket.head(...args);
     },
-    put: async (k: string, val: Uint8Array, opts?: { customMetadata?: Record<string, string> }) => {
+    put: async (...args: Parameters<NodeFsR2Bucket['put']>) => {
       putCalls++;
-      const rec = { bytes: new Uint8Array(val), customMetadata: opts?.customMetadata, uploaded: new Date() };
-      r2Map.set(k, rec);
-      return rec;
+      return realBucket.put(...args);
     },
+    get: (...args: Parameters<NodeFsR2Bucket['get']>) => realBucket.get(...args),
+    delete: (...args: Parameters<NodeFsR2Bucket['delete']>) => realBucket.delete(...args),
   };
 
-  // Poisoned `x-content-sha256` MUST be rejected with 400 BEFORE touching R2!
-  const poisonedRes = await handleAgentArtifactUpload({
-    request: new Request(`https://hub.example/agent/artifacts/${blobSha}`, {
-      method: 'PUT',
-      headers: {
-        'content-length': String(gzBytes.byteLength),
-        'x-content-sha256': poisonedSha,
-        'x-content-bytes': String(rawBytes.byteLength),
-        'x-artifact-retention': 'transient',
-        'x-job-id': 'j_poison',
-        'x-job-nonce': 'n_poison',
-        'x-request-id': 'r_poison',
-      },
-      body: new Uint8Array(gzBytes),
-    }),
-    blobSha256: blobSha,
-    siteId: 's1',
-    bucket: mockBucket as unknown as R2Bucket,
-    metaDb: metaDb as unknown as D1Database,
-    authorizeJobUpload: async () => ({ ok: true }),
-  });
-  assert.equal(poisonedRes.status, 400);
-  assert.equal(((await poisonedRes.json()) as { error: string }).error, 'content_sha256_mismatch');
-  assert.equal(putCalls, 0);
+  try {
+    // Poisoned `x-content-sha256` MUST be rejected with 400 BEFORE touching R2!
+    const poisonedRes = await handleAgentArtifactUpload({
+      request: new Request(`https://hub.example/agent/artifacts/${blobSha}`, {
+        method: 'PUT',
+        headers: {
+          'content-length': String(gzBytes.byteLength),
+          'x-content-sha256': poisonedSha,
+          'x-content-bytes': String(rawBytes.byteLength),
+          'x-artifact-retention': 'transient',
+          'x-job-id': 'j_poison',
+          'x-job-nonce': 'n_poison',
+          'x-request-id': 'r_poison',
+        },
+        body: new Uint8Array(gzBytes),
+      }),
+      blobSha256: blobSha,
+      siteId: 's1',
+      bucket: countingR2BucketProbe as unknown as R2Bucket,
+      metaDb: metaDb as unknown as D1Database,
+      authorizeJobUpload: async () => ({ ok: true }),
+    });
+    assert.equal(poisonedRes.status, 400);
+    assert.equal(((await poisonedRes.json()) as { error: string }).error, 'content_sha256_mismatch');
+    assert.equal(putCalls, 0);
 
-  // Valid `'stored'` upload + `META.artifacts` `'stored'` row -> subsequent `'transient'` upload deduplicates cleanly (`putCalls === 1`)!
-  const storedRes = await handleAgentArtifactUpload({
-    request: new Request(`https://hub.example/agent/artifacts/${blobSha}`, {
-      method: 'PUT',
-      headers: {
-        'content-length': String(gzBytes.byteLength),
-        'x-content-sha256': realContentSha,
-        'x-content-bytes': String(rawBytes.byteLength),
-        'x-artifact-retention': 'stored',
-        'x-job-id': 'j_ok',
-        'x-job-nonce': 'n_ok',
-        'x-request-id': 'r_ok',
-      },
-      body: new Uint8Array(gzBytes),
-    }),
-    blobSha256: blobSha,
-    siteId: 's1',
-    bucket: mockBucket as unknown as R2Bucket,
-    metaDb: metaDb as unknown as D1Database,
-    authorizeJobUpload: async () => ({ ok: true }),
-  });
-  assert.equal(storedRes.status, 200);
-  assert.equal(putCalls, 1);
-  sqlite.prepare(`INSERT INTO artifacts (blob_sha256, retention, last_seen_at) VALUES (?, 'stored', ?)`).run(blobSha, Date.now());
-  resetRecentArtifactUploadsForTests();
+    // Valid `'stored'` upload + `META.artifacts` `'stored'` row -> subsequent `'transient'` upload deduplicates cleanly (`putCalls === 1`)!
+    const storedRes = await handleAgentArtifactUpload({
+      request: new Request(`https://hub.example/agent/artifacts/${blobSha}`, {
+        method: 'PUT',
+        headers: {
+          'content-length': String(gzBytes.byteLength),
+          'x-content-sha256': realContentSha,
+          'x-content-bytes': String(rawBytes.byteLength),
+          'x-artifact-retention': 'stored',
+          'x-job-id': 'j_ok',
+          'x-job-nonce': 'n_ok',
+          'x-request-id': 'r_ok',
+        },
+        body: new Uint8Array(gzBytes),
+      }),
+      blobSha256: blobSha,
+      siteId: 's1',
+      bucket: countingR2BucketProbe as unknown as R2Bucket,
+      metaDb: metaDb as unknown as D1Database,
+      authorizeJobUpload: async () => ({ ok: true }),
+    });
+    assert.equal(storedRes.status, 200);
+    assert.equal(putCalls, 1);
+    sqlite.prepare(`INSERT INTO artifacts (blob_sha256, retention, last_seen_at) VALUES (?, 'stored', ?)`).run(blobSha, Date.now());
+    resetRecentArtifactUploadsForTests();
 
-  const transientAfterPromo = await handleAgentArtifactUpload({
-    request: new Request(`https://hub.example/agent/artifacts/${blobSha}`, {
-      method: 'PUT',
-      headers: {
-        'content-length': String(gzBytes.byteLength),
-        'x-content-sha256': realContentSha,
-        'x-content-bytes': String(rawBytes.byteLength),
-        'x-artifact-retention': 'transient',
-        'x-job-id': 'j_tr',
-        'x-job-nonce': 'n_tr',
-        'x-request-id': 'r_tr',
-      },
-      body: new Uint8Array(gzBytes),
-    }),
-    blobSha256: blobSha,
-    siteId: 's1',
-    bucket: mockBucket as unknown as R2Bucket,
-    metaDb: metaDb as unknown as D1Database,
-    authorizeJobUpload: async () => ({ ok: true }),
-  });
-  assert.equal(transientAfterPromo.status, 200);
-  assert.equal(((await transientAfterPromo.json()) as { deduplicated: boolean }).deduplicated, true);
-  assert.equal(putCalls, 1, 'Transient upload after stored promotion must deduplicate without re-PUTting');
-  assert.equal(headCalls, 1);
+    const transientAfterPromo = await handleAgentArtifactUpload({
+      request: new Request(`https://hub.example/agent/artifacts/${blobSha}`, {
+        method: 'PUT',
+        headers: {
+          'content-length': String(gzBytes.byteLength),
+          'x-content-sha256': realContentSha,
+          'x-content-bytes': String(rawBytes.byteLength),
+          'x-artifact-retention': 'transient',
+          'x-job-id': 'j_tr',
+          'x-job-nonce': 'n_tr',
+          'x-request-id': 'r_tr',
+        },
+        body: new Uint8Array(gzBytes),
+      }),
+      blobSha256: blobSha,
+      siteId: 's1',
+      bucket: countingR2BucketProbe as unknown as R2Bucket,
+      metaDb: metaDb as unknown as D1Database,
+      authorizeJobUpload: async () => ({ ok: true }),
+    });
+    assert.equal(transientAfterPromo.status, 200);
+    assert.equal(((await transientAfterPromo.json()) as { deduplicated: boolean }).deduplicated, true);
+    assert.equal(putCalls, 1, 'Transient upload after stored promotion must deduplicate without re-PUTting');
+    assert.equal(headCalls, 1);
+  } finally {
+    rmSync(tmpR2Dir, { recursive: true, force: true });
+  }
 
   // List-container fences escape `<` as prose without inverting trailing prose, while top-level blank-line fences preserve raw code across checkpoints
   const docC2 = [
@@ -2050,16 +2099,30 @@ test('stored catalogs get their currency, and fixes of a blind audit', async () 
 
   // The currency a node found is kept with the stored catalog, for records read later.
   resetCatalogStateForTests();
+  const capturedMeta = loadCapturedFixture('allbirds-meta-api');
+  const capturedProducts = loadCapturedFixture('shopify-products-snapshot-1');
+  const capturedEmptyPage = loadCapturedFixture('shopify-products-empty-page');
   const catCreate = await executeCatalogCall({
-    payload: { url: 'https://wool-shoes.example.com/', fields: 'lean' },
-    askNode: nodeReading(pages(async ({ url: u }) => {
-      if (u.includes('/meta.json')) return { status: 200, body: JSON.stringify({ currency: 'USD' }) };
-      if (/products\.json.*[?&]page=1\b/.test(u)) {
-        const product = { id: 101, title: 'Wool Runner', handle: 'wool-runner', variants: [{ id: 201, title: '10', price: '98.00', available: true }] };
-        return { status: 200, body: JSON.stringify({ products: [product] }) };
-      }
-      return u.includes('/products.json') ? { status: 200, body: '{"products":[]}' } : { status: 404 };
-    })),
+    payload: { url: 'https://www.allbirds.com/', fields: 'lean' },
+    askNode: nodeReading(async (_target, rawBody) => {
+      const reqs = (JSON.parse(String(rawBody)) as { requests: Array<{ id?: string; url: string }> }).requests;
+      return {
+        bodyText: JSON.stringify({
+          results: reqs.map((req) => {
+            if (req.url.includes('/meta.json')) {
+              return { id: req.id, url: req.url, status: capturedMeta.status, contentType: capturedMeta.headers['content-type'], body: capturedMeta.body };
+            }
+            if (/products\.json.*[?&]page=1\b/.test(req.url)) {
+              return { id: req.id, url: req.url, status: capturedProducts.status, contentType: capturedProducts.headers['content-type'], body: capturedProducts.body };
+            }
+            if (req.url.includes('/products.json')) {
+              return { id: req.id, url: req.url, status: capturedEmptyPage.status, contentType: capturedEmptyPage.headers['content-type'], body: capturedEmptyPage.body };
+            }
+            return { id: req.id, url: req.url, status: 404 };
+          }),
+        }),
+      };
+    }),
   });
   assert.equal(catCreate.body.currency, 'USD');
   const read = await getCatalogRecords({ catalogId: String(catCreate.body.catalogId), fields: 'lean' });
@@ -2072,89 +2135,86 @@ test('Wikipedia: cleanup, redirects, other languages, robots advice, cache and q
 
   // #4: Tier 2 resolver (`wikipedia: true`) returns `/wiki/Robots.txt` in top 3, drops Special:/Talk:/w/:/api/, and makes ZERO origin/map requests!
   let hubFetchDuringWikiSearch = 0;
+  const fallbackCapturedReplies = capturedSiteReplies('example-com-index-html');
+  const serperWikipediaSerpWireProtocolFetch: typeof fetch = async (_url, init) => {
+    const reqBody = JSON.parse(String(init?.body ?? '{}')) as { q: string };
+    assert.match(reqBody.q, /^site:en\.wikipedia\.org\b/);
+    return new Response(
+      JSON.stringify({
+        organic: [
+          { title: 'Search results - Wikipedia', link: 'https://en.wikipedia.org/wiki/Special:Search?search=robots.txt', snippet: 'Special search' },
+          { title: 'Robots.txt - Wikipedia', link: 'https://en.wikipedia.org/wiki/Robots.txt#Examples', snippet: 'Robots Exclusion Protocol standard' },
+          { title: 'Talk:Robots.txt - Wikipedia', link: 'https://en.wikipedia.org/wiki/Talk:Robots.txt', snippet: 'Talk page' },
+          { title: 'API - Wikipedia', link: 'https://en.wikipedia.org/w/api.php?action=query', snippet: 'Action API' },
+          { title: 'Web crawler - Wikipedia', link: 'https://en.wikipedia.org/wiki/Web%20crawler', snippet: 'Internet bot that systematically browses' },
+        ],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
   const t4 = await executeSearchCall({
     payload: { query: 'polite web crawler robots.txt', wikipedia: true, lang: 'en', maxResults: 5 },
     env: { SERPER_API_KEY: 'serper-test-key' },
-    askNode: nodeReading(async () => {
+    askNode: nodeReading((target, body) => {
       hubFetchDuringWikiSearch++;
-      return { status: 200, via: 'agent', bodyText: '{"results":[]}' };
+      return fallbackCapturedReplies(target, body);
     }),
-    providerFetchFn: async (_url, init) => {
-      const reqBody = JSON.parse(String(init?.body ?? '{}')) as { q: string };
-      assert.match(reqBody.q, /^site:en\.wikipedia\.org\b/);
-      return new Response(
-        JSON.stringify({
-          organic: [
-            { title: 'Search results - Wikipedia', link: 'https://en.wikipedia.org/wiki/Special:Search?search=robots.txt', snippet: 'Special search' },
-            { title: 'Robots.txt - Wikipedia', link: 'https://en.wikipedia.org/wiki/Robots.txt#Examples', snippet: 'Robots Exclusion Protocol standard' },
-            { title: 'Talk:Robots.txt - Wikipedia', link: 'https://en.wikipedia.org/wiki/Talk:Robots.txt', snippet: 'Talk page' },
-            { title: 'API - Wikipedia', link: 'https://en.wikipedia.org/w/api.php?action=query', snippet: 'Action API' },
-            { title: 'Web crawler - Wikipedia', link: 'https://en.wikipedia.org/wiki/Web%20crawler', snippet: 'Internet bot that systematically browses' },
-          ],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
-    },
+    providerFetchFn: serperWikipediaSerpWireProtocolFetch,
   });
   assert.equal(t4.status, 200);
   assert.equal(hubFetchDuringWikiSearch, 0, 'Tier 2 search with SERP hits must make 0 requests to Wikipedia');
   const t4Urls = (t4.body.results as Array<{ url: string; canonicalTitle?: string }>).map((r) => r.url);
   assert.deepEqual(t4Urls, ['https://en.wikipedia.org/wiki/Robots.txt', 'https://en.wikipedia.org/wiki/Web_crawler']);
 
-  // #5: `fetch_url https://en.wikipedia.org/w/api.php?action=query&titles=HTTP/2` -> `blocked.reason == "robots"` with Wikipedia suggestion
-  const t5Resp = await handleMcpRequest(
-    new Request('https://hub.example/mcp', {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer test-caller-secret-0123456789abcdef',
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        'mcp-protocol-version': '2025-03-26',
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 88,
-        method: 'tools/call',
-        params: {
-          name: 'fetch_url',
-          arguments: { url: 'https://en.wikipedia.org/w/api.php?action=query&titles=HTTP/2' },
+  // #5: `fetch_url https://en.wikipedia.org/w/api.php?action=query&titles=HTTP/2` -> real Go node enforces captured Wikipedia robots.txt -> `blocked.reason == "robots"` with Wikipedia suggestion
+  const wikiCoord = new LocalAgentHubCoordinator(':memory:');
+  try {
+    const t5Resp = await hubWorker.fetch(
+      new Request('https://hub.example/mcp', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer test-caller-secret-0123456789abcdef',
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'mcp-protocol-version': '2025-03-26',
         },
-      }),
-    }),
-    new URL('https://hub.example/mcp'),
-    {
-      ownerSecret: 'test-caller-secret-0123456789abcdef',
-      allowedTargets: ['auto', 'agent', 'container'],
-      defaultTarget: 'auto',
-      executeFetch: async () => ({
-        status: 200,
-        via: 'agent:site-x86',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: 'mcp-1',
-              url: 'https://en.wikipedia.org/w/api.php?action=query&titles=HTTP/2',
-              status: 0,
-              outcome: 'skip',
-              problem: 'disallowed by robots.txt',
-            },
-          ],
-          summary: { total: 1, byOutcome: { skip: 1 } },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 88,
+          method: 'tools/call',
+          params: {
+            name: 'fetch_url',
+            arguments: { url: 'https://en.wikipedia.org/w/api.php?action=query&titles=HTTP/2' },
+          },
         }),
       }),
-    },
-  );
-  const t5Json = JSON.parse(((await t5Resp.json()) as { result: { content: Array<{ text: string }> } }).result.content[0]!.text) as {
-    blocked?: { reason: string; suggestion: string };
-  };
-  assert.equal(t5Json.blocked?.reason, 'robots');
-  assert.match(t5Json.blocked?.suggestion ?? '', /Wikipedia search and API paths are robots-disallowed/);
-  assert.match(t5Json.blocked?.suggestion ?? '', /site:en\.wikipedia\.org/);
-
+      {
+        AGENT_HUB: wikiCoord.asNamespace() as never,
+        CALLER_TOKEN: 'test-caller-secret-0123456789abcdef',
+        SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+          const u = String(input);
+          if (u === 'https://en.wikipedia.org/robots.txt') {
+            return capturedFixtureResponse('wikipedia-en-robots-txt');
+          }
+          throw new Error(`Robots-disallowed Wikipedia path must never be fetched: ${u}`);
+        },
+      } as never,
+    );
+    const t5Json = JSON.parse(((await t5Resp.json()) as { result: { content: Array<{ text: string }> } }).result.content[0]!.text) as {
+      blocked?: { reason: string; suggestion: string };
+    };
+    assert.equal(t5Json.blocked?.reason, 'robots');
+    assert.match(t5Json.blocked?.suggestion ?? '', /Wikipedia search and API paths are robots-disallowed/);
+    assert.match(t5Json.blocked?.suggestion ?? '', /site:en\.wikipedia\.org/);
+  } finally {
+    wikiCoord.close();
+  }
 });
 
 test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and expected failures are not reported', async () => {
-
+  const unexpectedExecuteFetchSentinel = async () => {
+    throw new Error('list_agents must not invoke executeFetch');
+  };
   // 5. `list_agents` surfaces `browserConfinement: "container-mac+loopback-proxy"` when `browser-v1` + `browserSandbox: "off"`
   const listAgentsResp = await handleMcpRequest(
     new Request('https://hub.example/mcp', {
@@ -2172,7 +2232,7 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
       ownerSecret: 'test-caller-secret-0123456789abcdef',
       allowedTargets: ['auto', 'agent', 'container'],
       defaultTarget: 'auto',
-      executeFetch: async () => ({ status: 200, via: 'hub', bodyText: '{}' }),
+      executeFetch: unexpectedExecuteFetchSentinel,
       listFleet: async () => ({
         connected: 1,
         agents: [

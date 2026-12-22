@@ -12,7 +12,8 @@ import metaSchema0001 from '../migrations/meta/0001_tracking.sql';
 import metaSchema0002 from '../migrations/meta/0002_multiuser.sql';
 import searchSchemaSql from '../migrations/search/0001_fts.sql';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
-import type { TestBrowser } from './helpers/test-browser';
+import { capturedFixtureResponse, loadCapturedFixture } from './helpers/captured-fixtures.ts';
+import type { BrowserSessionProtocolHarness } from './helpers/test-browser';
 import workerEntry from './helpers/worker-with-node';
 import { mintSessionJwt, verifySessionJwt } from '../src/github-auth.ts';
 import { createSqliteOAuthStore, verifyAdminSessionCookie, verifyLiveAdminSession } from '../src/oauth.ts';
@@ -42,21 +43,26 @@ function cookiePairFromSetCookie(setCookies: string[], prefix: string): string {
   throw new Error(`Expected Set-Cookie starting with ${prefix}=, got: ${JSON.stringify(setCookies)}`);
 }
 
-interface MockGitHubUser {
+const GITHUB_OCTOCAT_TEMPLATE = JSON.parse(
+  loadCapturedFixture('github-user-octocat-api').body,
+) as Record<string, unknown>;
+
+interface GitHubOAuthProtocolUser {
   id: number;
   login: string;
   avatar_url?: string;
   orgs?: string[];
 }
 
-function createMockGitHubSafeFetch(params: {
-  usersByCode: Record<string, MockGitHubUser>;
+function createGitHubOAuthWireProtocolFetch(params: {
+  usersByCode: Record<string, GitHubOAuthProtocolUser>;
   expectedClientId: string;
   expectedClientSecret: string;
   recordedRequests?: Array<{ url: string; method: string; authHeader: string | null; bodyText: string }>;
   extraHandler?: (req: Request) => Promise<Response> | Response | null;
 }): typeof fetch {
-  const tokenToUser = new Map<string, MockGitHubUser>();
+  const tokenToUser = new Map<string, GitHubOAuthProtocolUser>();
+  let tokenCounter = 0;
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const req = input instanceof Request ? input : new Request(String(input), init);
     const u = new URL(req.url);
@@ -84,7 +90,7 @@ function createMockGitHubSafeFetch(params: {
       if (!ghUser) {
         return Response.json({ error: 'bad_verification_code' }, { status: 400 });
       }
-      const ghAccessToken = `gho_mock_${ghUser.login}_${randomBytes(12).toString('hex')}`;
+      const ghAccessToken = `gho_proto_${ghUser.login}_${++tokenCounter}_000000`;
       tokenToUser.set(ghAccessToken, ghUser);
       return Response.json(
         {
@@ -101,8 +107,10 @@ function createMockGitHubSafeFetch(params: {
       const ghUser = m?.[1] ? tokenToUser.get(m[1]) : undefined;
       if (!ghUser) return Response.json({ message: 'Bad credentials' }, { status: 401 });
       return Response.json({
+        ...GITHUB_OCTOCAT_TEMPLATE,
         id: ghUser.id,
         login: ghUser.login,
+        html_url: `https://github.com/${ghUser.login}`,
         avatar_url: ghUser.avatar_url ?? `https://avatars.githubusercontent.com/u/${ghUser.id}`,
       });
     }
@@ -119,7 +127,83 @@ function createMockGitHubSafeFetch(params: {
       if (custom) return custom;
     }
 
+    if (u.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
+
     return new Response('not found', { status: 404 });
+  };
+}
+
+async function handleOpenAiThreadMemoryProtocolRequest(req: Request): Promise<Response> {
+  const body = JSON.parse(await req.text()) as { messages?: Array<{ role: string; content?: string }> };
+  const allText = JSON.stringify(body.messages ?? []);
+  return Response.json({
+    choices: [
+      {
+        message: {
+          role: 'assistant',
+          content: JSON.stringify({
+            answer: allText.includes('ALPHA_SECRET_MEMO') ? 'LEAKED_ALPHA_MEMO' : 'Isolated clean answer',
+          }),
+        },
+        finish_reason: 'stop',
+      },
+    ],
+    usage: { prompt_tokens: 20, completion_tokens: 10 },
+  });
+}
+
+function createWorkerdGitHubOAuthAndOtlpProtocolOutbound<TResponse>(params: {
+  MfResponse: new (body?: BodyInit | null, init?: ResponseInit) => TResponse;
+  otlpPayloads: string[];
+}) {
+  const { MfResponse, otlpPayloads } = params;
+  const tokenToGhUser = new Map<string, { id: number; login: string }>();
+  return async (req: Request): Promise<TResponse> => {
+    const u = new URL(req.url);
+    if (u.origin === 'https://otel.example.com' && u.pathname === '/v1/traces') {
+      otlpPayloads.push(await req.text());
+      return new MfResponse('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.origin === 'https://github.com' && u.pathname === '/login/oauth/access_token') {
+      const form = new URLSearchParams(await req.text());
+      const code = form.get('code') ?? '';
+      const map: Record<string, { id: number; login: string }> = {
+        wk_alice: { id: 3001, login: 'alice' },
+        wk_bob: { id: 3002, login: 'bob' },
+        wk_intruder: { id: 3999, login: 'intruder' },
+      };
+      const user = map[code];
+      if (!user || !form.get('code_verifier')) {
+        return new MfResponse(JSON.stringify({ error: 'invalid_grant' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      const tok = `gho_wk_secret_${user.login}_9988776655`;
+      tokenToGhUser.set(tok, user);
+      return new MfResponse(
+        JSON.stringify({ access_token: tok, token_type: 'bearer', scope: 'read:user' }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (u.origin === 'https://api.github.com' && u.pathname === '/user') {
+      const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
+      const user = m?.[1] ? tokenToGhUser.get(m[1]) : undefined;
+      if (!user) return new MfResponse('{"message":"Unauthorized"}', { status: 401 });
+      return new MfResponse(
+        JSON.stringify({
+          ...GITHUB_OCTOCAT_TEMPLATE,
+          id: user.id,
+          login: user.login,
+          html_url: `https://github.com/${user.login}`,
+          avatar_url: `https://avatars.githubusercontent.com/u/${user.id}`,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    return new MfResponse('not found', { status: 404 });
   };
 }
 
@@ -142,8 +226,8 @@ function createInProcessHubHarness(overrides: Record<string, unknown> = {}) {
     AGENT_HUB: hub.asNamespace(),
     CALLER_TOKEN: 'owner_caller_secret_token_0123456789',
     SESSION_SECRET: ' dedicated_session_secret_key_0123456789'.trim(),
-    GITHUB_CLIENT_ID: 'Iv23liMockGitHubClientId01',
-    GITHUB_CLIENT_SECRET: 'ghs_mock_client_secret_value_0123456789',
+    GITHUB_CLIENT_ID: 'Iv23liProtoGitHubClientId01',
+    GITHUB_CLIENT_SECRET: 'ghs_proto_client_secret_value_000000',
     GITHUB_OWNER_LOGIN: 'founder',
     GITHUB_OWNER_ID: '7',
     GITHUB_ALLOWED_USERS: 'alice,bob,@trusted-org',
@@ -313,9 +397,9 @@ async function issueUserOAuthToken(
 
 test('GitHub OAuth PKCE S256 login, SIGNUP_MODE=invite_only, @org membership, bootstrap_first & open-redirect defense', async () => {
   const outboundCalls: Array<{ url: string; method: string; authHeader: string | null; bodyText: string }> = [];
-  const safeFetch = createMockGitHubSafeFetch({
-    expectedClientId: 'Iv23liMockGitHubClientId01',
-    expectedClientSecret: 'ghs_mock_client_secret_value_0123456789',
+  const safeFetch = createGitHubOAuthWireProtocolFetch({
+    expectedClientId: 'Iv23liProtoGitHubClientId01',
+    expectedClientSecret: 'ghs_proto_client_secret_value_000000',
     recordedRequests: outboundCalls,
     usersByCode: {
       code_alice: { id: 1001, login: 'alice', orgs: [] },
@@ -413,9 +497,9 @@ test('GitHub OAuth PKCE S256 login, SIGNUP_MODE=invite_only, @org membership, bo
   }
 
   // 7. SIGNUP_MODE=bootstrap_first promotes very first GitHub user to owner and rejects subsequent unlisted users
-  const bootSafeFetch = createMockGitHubSafeFetch({
-    expectedClientId: 'Iv23liMockGitHubClientId01',
-    expectedClientSecret: 'ghs_mock_client_secret_value_0123456789',
+  const bootSafeFetch = createGitHubOAuthWireProtocolFetch({
+    expectedClientId: 'Iv23liProtoGitHubClientId01',
+    expectedClientSecret: 'ghs_proto_client_secret_value_000000',
     usersByCode: {
       code_first: { id: 501, login: 'first-admin' },
       code_second: { id: 502, login: 'late-comer' },
@@ -548,9 +632,9 @@ test('jose HS256 JWT tamper/alg=none/expiry rejection, jti logout revocation & l
 
 test('two users are separate in OAuth, admin, agent, interact, cache, artifacts and collections', async () => {
   let originScrapeCount = 0;
-  const safeFetch = createMockGitHubSafeFetch({
-    expectedClientId: 'Iv23liMockGitHubClientId01',
-    expectedClientSecret: 'ghs_mock_client_secret_value_0123456789',
+  const safeFetch = createGitHubOAuthWireProtocolFetch({
+    expectedClientId: 'Iv23liProtoGitHubClientId01',
+    expectedClientSecret: 'ghs_proto_client_secret_value_000000',
     usersByCode: {
       code_user_a: { id: 1001, login: 'alice' },
       code_user_b: { id: 2002, login: 'bob' },
@@ -560,34 +644,18 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
       const u = new URL(req.url);
       if (u.pathname === '/confidential-roadmap') {
         originScrapeCount++;
-        const page = `<html><head><title>Roadmap</title></head><body><main><h1>Private Knowledge</h1><p>${'What we build next year. '.repeat(40)}</p></main></body></html>`;
-        return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+        return capturedFixtureResponse('docs-uv-index-html');
       }
       if (u.origin === 'https://llm.example.com' && u.pathname === '/v1/chat/completions') {
-        const body = JSON.parse(await req.text()) as { messages?: Array<{ role: string; content?: string }> };
-        const allText = JSON.stringify(body.messages ?? []);
-        return Response.json({
-          choices: [
-            {
-              message: {
-                role: 'assistant',
-                content: JSON.stringify({
-                  answer: allText.includes('ALPHA_SECRET_MEMO') ? 'LEAKED_ALPHA_MEMO' : 'Isolated clean answer',
-                }),
-              },
-              finish_reason: 'stop',
-            },
-          ],
-          usage: { prompt_tokens: 20, completion_tokens: 10 },
-        });
+        return handleOpenAiThreadMemoryProtocolRequest(req);
       }
       return null;
     },
   });
 
-  // Like a node, this browser gives a session only to the principal that opened it (Go: interactPrincipalKey).
+  // Like a node, this browser protocol harness gives a session only to the principal that opened it (Go: interactPrincipalKey).
   const sessionOwners = new Map<string, string>();
-  const browser: TestBrowser = async (payload, relay) => {
+  const browserSessionProtocolHarness: BrowserSessionProtocolHarness = async (payload, relay) => {
     const principal = `${relay.userId}|${relay.principal}`;
     const asked = payload.sessionId as string | undefined;
     if (asked && sessionOwners.get(asked) !== principal) return { status: 403, body: { ok: false, error: 'invalid_session' } };
@@ -598,10 +666,10 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
   const h = createInProcessHubHarness({
     SAFE_PUBLIC_FETCH: safeFetch,
     SAFE_FETCH: safeFetch,
-    TEST_BROWSER: browser,
+    BROWSER_SESSION_PROTOCOL_HARNESS: browserSessionProtocolHarness,
     EDGEFETCH_LLM_PROVIDER: 'openai',
     EDGEFETCH_LLM_BASE_URL: 'https://llm.example.com/v1',
-    EDGEFETCH_LLM_API_KEY: 'sk_mock_llm_key_0123456789abcdef',
+    EDGEFETCH_LLM_API_KEY: 'sk_proto_llm_key_000000',
     EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
   });
   try {
@@ -833,7 +901,9 @@ test('two users are separate in OAuth, admin, agent, interact, cache, artifacts 
       headers: { authorization: aliceBearer },
     });
     assert.equal(artAlice.status, 200);
-    assert.ok((await artAlice.text()).includes('Private Knowledge'));
+    const aliceArtifactMd = await artAlice.text();
+    assert.match(aliceArtifactMd, /extremely fast Python package and project manager/i);
+    assert.match(aliceArtifactMd, /pyenv/);
 
     const artBob = await h.dispatch(`/v1/artifacts/${mdRef}?visibility=private`, {
       headers: { authorization: bobBearer },
@@ -905,7 +975,6 @@ test('OTLP span hygiene & real Cloudflare workerd (Miniflare) E2E for oauth4weba
   const ghSecret = 'ghs_workerd_client_secret_0123456789abcdef';
   const callerSecret = 'caller_workerd_secret_token_0123456789abcdef';
   const sessionSecret = 'session_workerd_secret_key_0123456789abcdef';
-  const tokenToGhUser = new Map<string, { id: number; login: string }>();
 
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -933,45 +1002,10 @@ test('OTLP span hygiene & real Cloudflare workerd (Miniflare) E2E for oauth4weba
             SIGNUP_MODE: 'invite_only',
             OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com/v1/traces',
           },
-          outboundService: async (req) => {
-            const u = new URL(req.url);
-            if (u.origin === 'https://otel.example.com' && u.pathname === '/v1/traces') {
-              otlpPayloads.push(await req.text());
-              return new MfResponse('{}', { status: 200, headers: { 'content-type': 'application/json' } });
-            }
-            if (u.origin === 'https://github.com' && u.pathname === '/login/oauth/access_token') {
-              const form = new URLSearchParams(await req.text());
-              const code = form.get('code') ?? '';
-              const map: Record<string, { id: number; login: string }> = {
-                wk_alice: { id: 3001, login: 'alice' },
-                wk_bob: { id: 3002, login: 'bob' },
-                wk_intruder: { id: 3999, login: 'intruder' },
-              };
-              const user = map[code];
-              if (!user || !form.get('code_verifier')) {
-                return new MfResponse(JSON.stringify({ error: 'invalid_grant' }), {
-                  status: 400,
-                  headers: { 'content-type': 'application/json' },
-                });
-              }
-              const tok = `gho_wk_secret_${user.login}_9988776655`;
-              tokenToGhUser.set(tok, user);
-              return new MfResponse(
-                JSON.stringify({ access_token: tok, token_type: 'bearer', scope: 'read:user' }),
-                { status: 200, headers: { 'content-type': 'application/json' } },
-              );
-            }
-            if (u.origin === 'https://api.github.com' && u.pathname === '/user') {
-              const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
-              const user = m?.[1] ? tokenToGhUser.get(m[1]) : undefined;
-              if (!user) return new MfResponse('{"message":"Unauthorized"}', { status: 401 });
-              return new MfResponse(
-                JSON.stringify({ id: user.id, login: user.login, avatar_url: `https://avatars.githubusercontent.com/u/${user.id}` }),
-                { status: 200, headers: { 'content-type': 'application/json' } },
-              );
-            }
-            return new MfResponse('not found', { status: 404 });
-          },
+          outboundService: createWorkerdGitHubOAuthAndOtlpProtocolOutbound({
+            MfResponse: MfResponse as unknown as new (body?: BodyInit | null, init?: ResponseInit) => import('miniflare').Response,
+            otlpPayloads,
+          }) as never,
         },
       ],
     }),

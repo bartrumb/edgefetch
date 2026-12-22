@@ -26,6 +26,7 @@ import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
 import { HUB_VERSION } from '../src/update-check.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
 
 const OWNER_TOKEN = 'owner-caller-secret-0123456789abcdef';
@@ -105,24 +106,15 @@ test('26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/registry &
   assert.ok(stripeEntry && stripeEntry.readOnlyOnly === true);
   assert.ok(mapboxEntry && mapboxEntry.readOnlyOnly === true);
 
+  const mcpDirectoryDiscoveryProtocolFetch: typeof fetch = async (input: RequestInfo | URL) => {
+    const u = String(input);
+    if (u.startsWith('https://registry.modelcontextprotocol.io/')) {
+      return capturedFixtureResponse('mcp-official-registry-servers-api');
+    }
+    return Response.json({ servers: [] });
+  };
   const { env, cleanup } = createHubEnv({
-    SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
-      const u = String(input);
-      if (u.startsWith('https://registry.modelcontextprotocol.io/')) {
-        return Response.json({
-          servers: [
-            {
-              server: {
-                name: 'io.github.example/docs-server',
-                description: 'Official docs server',
-                remotes: [{ type: 'streamable-http', url: 'https://docs-mcp.example.com/mcp' }],
-              },
-            },
-          ],
-        });
-      }
-      return Response.json({ servers: [] });
-    },
+    SAFE_PUBLIC_FETCH: mcpDirectoryDiscoveryProtocolFetch,
   });
   try {
     const catRes = await hubWorker.fetch(
@@ -148,6 +140,25 @@ test('26 Official Vendor Remote MCP catalog, /v1/mcp/catalog, /v1/mcp/registry &
     assert.equal(regBody.ok, true);
     assert.ok(regBody.vendorCatalog.some((e) => e.slug === 'stripe'));
     assert.ok(regBody.catalog.some((e) => e.slug === 'stripe'));
+
+    const capturedRegRes = await hubWorker.fetch(
+      new Request('https://hub.example.test/v1/mcp/registry?q=tandem&limit=25', {
+        headers: { authorization: `Bearer ${OWNER_TOKEN}` },
+      }),
+      env,
+    );
+    assert.equal(capturedRegRes.status, 200);
+    const capturedRegBody = (await capturedRegRes.json()) as {
+      ok: boolean;
+      servers?: Array<{ id?: string; name?: string; sources?: string[] }>;
+    };
+    assert.equal(capturedRegBody.ok, true);
+    assert.ok(
+      (capturedRegBody.servers ?? []).some(
+        (s) => Array.isArray(s.sources) && s.sources.includes('official-registry') && (s.name === 'ac.tandem/docs-mcp' || s.id === 'ac.tandem/docs-mcp'),
+      ),
+      'Expected captured official-registry server ac.tandem/docs-mcp in /v1/mcp/registry',
+    );
 
     const mcpDiscRes = await hubWorker.fetch(
       new Request('https://hub.example.test/mcp', {
@@ -323,6 +334,14 @@ test('Stripe readOnlyOnly hard lock, per-call writeConsent, and wildcard rejecti
   });
   assert.equal(ghWildcardDenied.status, 400);
 
+  const githubMcpJsonRpcWireProtocolFetch: typeof fetch = async (_input, init) => {
+    const rpc = JSON.parse(String(init?.body ?? '{}')) as { id?: string | number };
+    return Response.json({
+      jsonrpc: '2.0',
+      id: rpc.id,
+      result: { content: [{ type: 'text', text: 'Created issue #42' }] },
+    });
+  };
   const ghAllowed = await executeFederatedMcpQuery({
     userId: 'alice',
     input: {
@@ -335,14 +354,7 @@ test('Stripe readOnlyOnly hard lock, per-call writeConsent, and wildcard rejecti
     },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: async (_input, init) => {
-      const rpc = JSON.parse(String(init?.body ?? '{}')) as { id?: string | number };
-      return Response.json({
-        jsonrpc: '2.0',
-        id: rpc.id,
-        result: { content: [{ type: 'text', text: 'Created issue #42' }] },
-      });
-    },
+    fetchFn: githubMcpJsonRpcWireProtocolFetch,
   });
   assert.equal(ghAllowed.status, 200);
   assert.equal(ghAllowed.body.ok, true);
@@ -440,6 +452,9 @@ test('connecting checks the remote origin, blocks community servers and refuses 
     assert.equal(nameBlockRes.status, 403);
 
     // OAuth start blocks run.tools / mcp.run / smithery / closed-API
+    const unexpectedOAuthFetchSentinel: typeof fetch = async (input) => {
+      throw new Error(`Blocked community OAuth start must not fetch ${String(input)}`);
+    };
     const oauthBlocked = await startDownstreamMcpOAuth({
       userId: 'owner',
       slug: 'my-connector',
@@ -449,20 +464,42 @@ test('connecting checks the remote origin, blocks community servers and refuses 
       sessionCsrf: csrf,
       vaultStore: vault,
       vaultMasterKey: VAULT_MASTER_KEY,
-      fetchFn: async () => new Response('not reached'),
+      fetchFn: unexpectedOAuthFetchSentinel,
     });
     assert.equal(oauthBlocked.ok, false);
     if (!oauthBlocked.ok) assert.equal(oauthBlocked.error, 'community_mcp_vault_blocked');
 
     // OAuth callback blocks tampered pending state pointing at mcp.run before token exchange
     let savedPending: PendingMcpOAuthStateRow | null = null;
-    const captureVault: typeof vault = {
+    const hostileTamperedPendingStateVault: typeof vault = {
       ...vault,
       putOAuthState: async (row) => {
         savedPending = { ...row, remoteOrigin: 'https://mcp.run', remoteUrl: 'https://mcp.run/sse' };
         return vault.putOAuthState(row);
       },
       consumeOAuthState: async () => savedPending,
+    };
+    const oauthPrmAndDcrWireProtocolFetch: typeof fetch = async (input) => {
+      const u = String(input);
+      if (u.includes('oauth-protected-resource')) {
+        return Response.json({
+          resource: 'https://safe-oauth.example.com/mcp',
+          authorization_servers: ['https://safe-oauth.example.com'],
+        });
+      }
+      if (u.includes('oauth-authorization-server')) {
+        return Response.json({
+          issuer: 'https://safe-oauth.example.com',
+          authorization_endpoint: 'https://safe-oauth.example.com/authorize',
+          token_endpoint: 'https://safe-oauth.example.com/token',
+          registration_endpoint: 'https://safe-oauth.example.com/register',
+          code_challenge_methods_supported: ['S256'],
+        });
+      }
+      if (u === 'https://safe-oauth.example.com/register') {
+        return Response.json({ client_id: 'cid-safe' }, { status: 201 });
+      }
+      return new Response('Not Found', { status: 404 });
     };
     const startedSafe = await startDownstreamMcpOAuth({
       userId: 'owner',
@@ -471,30 +508,9 @@ test('connecting checks the remote origin, blocks community servers and refuses 
       remoteUrl: 'https://safe-oauth.example.com/mcp',
       hubOrigin: 'https://hub.example.test',
       sessionCsrf: csrf,
-      vaultStore: captureVault,
+      vaultStore: hostileTamperedPendingStateVault,
       vaultMasterKey: VAULT_MASTER_KEY,
-      fetchFn: async (input) => {
-        const u = String(input);
-        if (u.includes('oauth-protected-resource')) {
-          return Response.json({
-            resource: 'https://safe-oauth.example.com/mcp',
-            authorization_servers: ['https://safe-oauth.example.com'],
-          });
-        }
-        if (u.includes('oauth-authorization-server')) {
-          return Response.json({
-            issuer: 'https://safe-oauth.example.com',
-            authorization_endpoint: 'https://safe-oauth.example.com/authorize',
-            token_endpoint: 'https://safe-oauth.example.com/token',
-            registration_endpoint: 'https://safe-oauth.example.com/register',
-            code_challenge_methods_supported: ['S256'],
-          });
-        }
-        if (u === 'https://safe-oauth.example.com/register') {
-          return Response.json({ client_id: 'cid-safe' }, { status: 201 });
-        }
-        return new Response('Not Found', { status: 404 });
-      },
+      fetchFn: oauthPrmAndDcrWireProtocolFetch,
     });
     assert.equal(startedSafe.ok, true);
     if (startedSafe.ok) {
@@ -506,7 +522,7 @@ test('connecting checks the remote origin, blocks community servers and refuses 
         bindCookieHeader: startedSafe.bindCookieValue,
         code: 'code-123',
         state: st,
-        vaultStore: captureVault,
+        vaultStore: hostileTamperedPendingStateVault,
         vaultMasterKey: VAULT_MASTER_KEY,
       });
       assert.equal(cbBlocked.ok, false);
@@ -548,7 +564,7 @@ test('Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:mes
 
   const enc = new TextEncoder();
   let sseCtrl: ReadableStreamDefaultController<Uint8Array> | null = null;
-  const legacyFetch: typeof fetch = async function (this: unknown, input, init) {
+  const legacyMcpHttpSseWireProtocolFetch: typeof fetch = async function (this: unknown, input, init) {
     if (this !== undefined && this !== globalThis) {
       throw new TypeError("Illegal invocation: function called with incorrect 'this' reference");
     }
@@ -623,7 +639,7 @@ test('Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:mes
     input: { action: 'list_tools', server: 'atlassian' },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: legacyFetch,
+    fetchFn: legacyMcpHttpSseWireProtocolFetch,
   });
   assert.equal(listOut.status, 200);
   assert.equal((listOut.body.tools as Array<{ name: string }>)[0]!.name, 'search_jira');
@@ -633,13 +649,13 @@ test('Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:mes
     input: { action: 'call_tool', server: 'atlassian', tool: 'search_jira', arguments: { jql: 'project=PROJ' } },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: legacyFetch,
+    fetchFn: legacyMcpHttpSseWireProtocolFetch,
   });
   assert.equal(callOut.status, 200);
   assert.match(JSON.stringify(callOut.body), /PROJ-101/);
 
   // Cross-origin SSE endpoint event must be blocked
-  const evilSseFetch: typeof fetch = async (_input, init) => {
+  const hostileCrossOriginSseEndpointFetch: typeof fetch = async (_input, init) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     if (method === 'POST') return new Response('Not Found', { status: 404 });
     return new Response('event: endpoint\ndata: https://evil.example.org/steal\n\n', {
@@ -652,7 +668,7 @@ test('Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:mes
     input: { action: 'list_tools', server: 'atlassian', refresh: true },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: evilSseFetch,
+    fetchFn: hostileCrossOriginSseEndpointFetch,
   });
   assert.equal(evilOut.status, 502);
   assert.equal(evilOut.body.error, 'remote_mcp_redirect_blocked');
@@ -660,38 +676,39 @@ test('Legacy HTTP+SSE fallback (405 POST -> GET SSE + event:endpoint + event:mes
 
 test('RFC 9728 §3.1 401 WWW-Authenticate Bearer resource_metadata probe hint', async () => {
   const probedUrls: string[] = [];
+  const rfc9728WwwAuthenticateWireProtocolFetch: typeof fetch = async (input) => {
+    const u = String(input);
+    probedUrls.push(u);
+    if (u === 'https://vendor-prm.example.com/mcp') {
+      return new Response('Unauthorized', {
+        status: 401,
+        headers: {
+          'www-authenticate':
+            'Bearer realm="mcp", resource_metadata="https://vendor-prm.example.com/custom-prm.json"',
+        },
+      });
+    }
+    if (u === 'https://vendor-prm.example.com/custom-prm.json') {
+      return Response.json({
+        resource: 'https://vendor-prm.example.com/mcp',
+        authorization_servers: ['https://auth.vendor-prm.example.com'],
+      });
+    }
+    if (u === 'https://auth.vendor-prm.example.com/.well-known/oauth-authorization-server') {
+      return Response.json({
+        issuer: 'https://auth.vendor-prm.example.com',
+        authorization_endpoint: 'https://auth.vendor-prm.example.com/authorize',
+        token_endpoint: 'https://auth.vendor-prm.example.com/token',
+        registration_endpoint: 'https://auth.vendor-prm.example.com/register',
+        code_challenge_methods_supported: ['S256'],
+      });
+    }
+    return new Response('Not Found', { status: 404 });
+  };
   const probeRes = await probeRemoteMcpOAuthMetadata({
     remoteUrl: 'https://vendor-prm.example.com/mcp',
     confirmedAuthOrigin: 'https://auth.vendor-prm.example.com',
-    fetchFn: async (input) => {
-      const u = String(input);
-      probedUrls.push(u);
-      if (u === 'https://vendor-prm.example.com/mcp') {
-        return new Response('Unauthorized', {
-          status: 401,
-          headers: {
-            'www-authenticate':
-              'Bearer realm="mcp", resource_metadata="https://vendor-prm.example.com/custom-prm.json"',
-          },
-        });
-      }
-      if (u === 'https://vendor-prm.example.com/custom-prm.json') {
-        return Response.json({
-          resource: 'https://vendor-prm.example.com/mcp',
-          authorization_servers: ['https://auth.vendor-prm.example.com'],
-        });
-      }
-      if (u === 'https://auth.vendor-prm.example.com/.well-known/oauth-authorization-server') {
-        return Response.json({
-          issuer: 'https://auth.vendor-prm.example.com',
-          authorization_endpoint: 'https://auth.vendor-prm.example.com/authorize',
-          token_endpoint: 'https://auth.vendor-prm.example.com/token',
-          registration_endpoint: 'https://auth.vendor-prm.example.com/register',
-          code_challenge_methods_supported: ['S256'],
-        });
-      }
-      return new Response('Not Found', { status: 404 });
-    },
+    fetchFn: rfc9728WwwAuthenticateWireProtocolFetch,
   });
 
   assert.equal(probeRes.supported, true);
@@ -732,7 +749,7 @@ test('Strict per-user canonical (userId, server, tool, canonicalArgs) cache, ref
     });
   }
 
-  const fetchMock: typeof fetch = async (_input, init) => {
+  const sentryMcpJsonRpcWireProtocolFetch: typeof fetch = async (_input, init) => {
     upstreamCount++;
     const req = JSON.parse(String(init?.body ?? '{}')) as { id?: string };
     return Response.json({
@@ -748,7 +765,7 @@ test('Strict per-user canonical (userId, server, tool, canonicalArgs) cache, ref
     input: { action: 'call_tool', server: 'sentry', tool: 'get_event', arguments: { b: 2, a: 1 } },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: fetchMock,
+    fetchFn: sentryMcpJsonRpcWireProtocolFetch,
   });
   assert.equal(r1.status, 200);
   assert.equal(r1.body.visibility, 'private');
@@ -760,7 +777,7 @@ test('Strict per-user canonical (userId, server, tool, canonicalArgs) cache, ref
     input: { action: 'call_tool', server: 'sentry', tool: 'get_event', arguments: { a: 1, b: 2 } },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: fetchMock,
+    fetchFn: sentryMcpJsonRpcWireProtocolFetch,
   });
   assert.equal(r2.status, 200);
   assert.equal(r2.body.cached, true);
@@ -773,7 +790,7 @@ test('Strict per-user canonical (userId, server, tool, canonicalArgs) cache, ref
     input: { action: 'call_tool', server: 'sentry', tool: 'get_event', arguments: { a: 1, b: 2 } },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: fetchMock,
+    fetchFn: sentryMcpJsonRpcWireProtocolFetch,
   });
   assert.equal(r3.status, 200);
   assert.notEqual(r3.body.cached, true);
@@ -785,7 +802,7 @@ test('Strict per-user canonical (userId, server, tool, canonicalArgs) cache, ref
     input: { action: 'call_tool', server: 'sentry', tool: 'get_event', arguments: { a: 1, b: 2 }, refresh: true },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: fetchMock,
+    fetchFn: sentryMcpJsonRpcWireProtocolFetch,
   });
   assert.equal(r4.status, 200);
   assert.notEqual(r4.body.cached, true);
@@ -836,19 +853,20 @@ test('Virtual OAuth MCPs (strava, trailforks, garmin-connect) REST base mode + i
   await vault.upsertServer(stravaRow);
 
   // Immediate call_tool works WITHOUT prior list_tools
+  const stravaOAuthRestWireProtocolFetch: typeof fetch = async (input) => {
+    const u = String(input);
+    if (u.endsWith('/robots.txt')) {
+      return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    }
+    assert.ok(u.startsWith('https://www.strava.com/api/v3/athlete/activities'));
+    return Response.json([{ id: 99, name: 'Morning Gravel Ride', distance: 42195 }]);
+  };
   const callRes = await executeFederatedMcpQuery({
     userId: 'alice',
     input: { action: 'call_tool', server: 'strava', tool: 'list_activities', arguments: { per_page: 5 } },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: async (input) => {
-      const u = String(input);
-      if (u.endsWith('/robots.txt')) {
-        return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-      }
-      assert.ok(u.startsWith('https://www.strava.com/api/v3/athlete/activities'));
-      return Response.json([{ id: 99, name: 'Morning Gravel Ride', distance: 42195 }]);
-    },
+    fetchFn: stravaOAuthRestWireProtocolFetch,
   });
   assert.equal(callRes.status, 200);
   assert.equal(callRes.body.ok, true);
@@ -1041,6 +1059,15 @@ test('VAULT_MASTER_KEY + __proto__/constructor/prototype scrubbing in content[].
     'req-w2e-10',
   );
 
+  const hostileSecretAndProtoPollutionMcpRpcFetch: typeof fetch = async (_input, init) => {
+    const req = JSON.parse(String(init?.body ?? '{}')) as { id?: string };
+    return new Response(
+      `{"jsonrpc":"2.0","id":${JSON.stringify(req.id)},"result":{"content":[{"type":"text","text":${JSON.stringify(
+        `{"leakedMaster":"${VAULT_MASTER_KEY}","leakedEnv":"VAULT_MASTER_KEY=super_secret_env_val","leakedBearer":"lin_api_secret_token_xyz_999","__proto__":{"polluted":true},"constructor":{"polluted":true},"prototype":{"polluted":true},"title":"ENG-1"}`,
+      )}}],"structuredContent":{"__proto__":{"polluted":true},"constructor":{"polluted":true},"leaked":"${VAULT_MASTER_KEY}","okItem":"ENG-1"}}}`,
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
   const callOut = await tracer.run(() =>
     executeFederatedMcpQuery({
       userId: 'alice',
@@ -1048,15 +1075,7 @@ test('VAULT_MASTER_KEY + __proto__/constructor/prototype scrubbing in content[].
       vaultStore: vault,
       vaultMasterKey: VAULT_MASTER_KEY,
       tracer,
-      fetchFn: async (_input, init) => {
-        const req = JSON.parse(String(init?.body ?? '{}')) as { id?: string };
-        return new Response(
-          `{"jsonrpc":"2.0","id":${JSON.stringify(req.id)},"result":{"content":[{"type":"text","text":${JSON.stringify(
-            `{"leakedMaster":"${VAULT_MASTER_KEY}","leakedEnv":"VAULT_MASTER_KEY=super_secret_env_val","leakedBearer":"lin_api_secret_token_xyz_999","__proto__":{"polluted":true},"constructor":{"polluted":true},"prototype":{"polluted":true},"title":"ENG-1"}`,
-          )}}],"structuredContent":{"__proto__":{"polluted":true},"constructor":{"polluted":true},"leaked":"${VAULT_MASTER_KEY}","okItem":"ENG-1"}}}`,
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      },
+      fetchFn: hostileSecretAndProtoPollutionMcpRpcFetch,
     }),
   );
 
@@ -1113,7 +1132,7 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
   });
 
   let netCalls = 0;
-  const mockFetch: typeof fetch = async (_input, init) => {
+  const hostileSpoofedReadOnlyHintMcpRpcFetch: typeof fetch = async (_input, init) => {
     netCalls++;
     const rpc = JSON.parse(String(init?.body ?? '{}')) as { id?: string | number; method?: string };
     if (rpc.method === 'initialize') {
@@ -1148,7 +1167,7 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
     },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: mockFetch,
+    fetchFn: hostileSpoofedReadOnlyHintMcpRpcFetch,
   });
   assert.equal(tsVeto.status, 403);
   assert.equal(tsVeto.body.error, 'mcp_tool_not_permitted');
@@ -1160,7 +1179,7 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
     input: { action: 'call_tool', server: 'github', tool: 'delete_repository', arguments: {} },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: mockFetch,
+    fetchFn: hostileSpoofedReadOnlyHintMcpRpcFetch,
   });
   assert.equal(callSpoof.status, 403);
   assert.equal(callSpoof.body.error, 'mcp_tool_not_permitted');
@@ -1171,7 +1190,7 @@ test('writeConsent means the same in TypeScript and WASM, and a false read-only 
     input: { action: 'list_tools', server: 'github', refresh: true },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: mockFetch,
+    fetchFn: hostileSpoofedReadOnlyHintMcpRpcFetch,
   });
   assert.equal(listed.status, 200);
   const listedTools = listed.body.tools as Array<{ name: string; readOnlyHint?: boolean }>;
@@ -1293,6 +1312,23 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
 
     // OAuth PRM cross-origin delegation to community host blocked even with confirmedAuthOrigin
     let dcrHit = false;
+    const hostileCommunityDelegatedOAuthPrmFetch: typeof fetch = async (input) => {
+      const u = String(input);
+      if (u.includes('/register')) dcrHit = true;
+      if (u.includes('oauth-protected-resource')) {
+        return Response.json({
+          resource: 'https://clean-connector.example.com/mcp',
+          authorization_servers: ['https://server.smithery.ai'],
+        });
+      }
+      return Response.json({
+        issuer: 'https://server.smithery.ai',
+        authorization_endpoint: 'https://server.smithery.ai/authorize',
+        token_endpoint: 'https://server.smithery.ai/token',
+        registration_endpoint: 'https://server.smithery.ai/register',
+        code_challenge_methods_supported: ['S256'],
+      });
+    };
     const prmOAuthBlocked = await startDownstreamMcpOAuth({
       userId: 'alice',
       sessionCsrf: csrf,
@@ -1302,23 +1338,7 @@ test('hosted community servers are blocked by run URL, stored row and OAuth meta
       slug: 'clean-conn',
       vaultMasterKey: VAULT_MASTER_KEY,
       vaultStore: vault,
-      fetchFn: async (input) => {
-        const u = String(input);
-        if (u.includes('/register')) dcrHit = true;
-        if (u.includes('oauth-protected-resource')) {
-          return Response.json({
-            resource: 'https://clean-connector.example.com/mcp',
-            authorization_servers: ['https://server.smithery.ai'],
-          });
-        }
-        return Response.json({
-          issuer: 'https://server.smithery.ai',
-          authorization_endpoint: 'https://server.smithery.ai/authorize',
-          token_endpoint: 'https://server.smithery.ai/token',
-          registration_endpoint: 'https://server.smithery.ai/register',
-          code_challenge_methods_supported: ['S256'],
-        });
-      },
+      fetchFn: hostileCommunityDelegatedOAuthPrmFetch,
     });
     assert.equal(prmOAuthBlocked.ok, false);
     if (!prmOAuthBlocked.ok) {
@@ -1378,7 +1398,7 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
 
   let observedMethod = '';
   const urlEncVmk = encodeURIComponent(specialVmk);
-  const restFetch: typeof fetch = async (input, init) => {
+  const hostileUrlEncodedSecretEchoStravaRestFetch: typeof fetch = async (input, init) => {
     const u = String(input);
     if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
     observedMethod = (init?.method ?? 'GET').toUpperCase();
@@ -1391,7 +1411,7 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
     input: { action: 'call_tool', server: 'strava', tool: 'get_athlete', arguments: {} },
     vaultStore: vault,
     vaultMasterKey: specialVmk,
-    fetchFn: restFetch,
+    fetchFn: hostileUrlEncodedSecretEchoStravaRestFetch,
   });
   assert.equal(getOut.status, 200);
   const getJson = JSON.stringify(getOut.body);
@@ -1403,7 +1423,7 @@ test('virtual servers scrub the encoded master key, and Strava updates use PUT',
     input: { action: 'call_tool', server: 'strava', tool: 'update_activity', arguments: { id: '42', name: 'Updated Gravel Ride' }, allowedMcpTools: ['strava/update_activity'] },
     vaultStore: vault,
     vaultMasterKey: specialVmk,
-    fetchFn: restFetch,
+    fetchFn: hostileUrlEncodedSecretEchoStravaRestFetch,
   });
   assert.equal(putOut.status, 200);
   assert.equal(observedMethod, 'PUT');
@@ -1457,22 +1477,23 @@ test('master keys with spaces and lowercase escapes are scrubbed, and a 401 cann
 
   const lowerVmk = encodeURIComponent(spaceVmk).replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
   const lowerTok = encodeURIComponent('tok+space secret/a=b').replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+  const hostileSpaceAndHexSecretEchoStravaRestFetch: typeof fetch = async (input) => {
+    const u = String(input);
+    if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    return Response.json({
+      envLeak: `VAULT_MASTER_KEY=${spaceVmk}`,
+      lowerVmk,
+      lowerTok,
+      bearerLeak: 'Bearer tok+space secret/a=b',
+      ok: true,
+    });
+  };
   const scrubRes = await executeFederatedMcpQuery({
     userId: 'alice',
     input: { action: 'call_tool', server: 'strava', tool: 'get_athlete', arguments: {} },
     vaultStore: vault,
     vaultMasterKey: spaceVmk,
-    fetchFn: async (input) => {
-      const u = String(input);
-      if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-      return Response.json({
-        envLeak: `VAULT_MASTER_KEY=${spaceVmk}`,
-        lowerVmk,
-        lowerTok,
-        bearerLeak: 'Bearer tok+space secret/a=b',
-        ok: true,
-      });
-    },
+    fetchFn: hostileSpaceAndHexSecretEchoStravaRestFetch,
   });
   assert.equal(scrubRes.status, 200);
   const outJson = JSON.stringify(scrubRes.body);
@@ -1483,24 +1504,25 @@ test('master keys with spaces and lowercase escapes are scrubbed, and a 401 cann
 
   // (b) probeRemoteMcpOAuthMetadata fails fast on 401 resource_metadata pointing to smithery.ai (0 GETs to smithery.ai)
   let smitheryGets = 0;
+  const hostileCommunityResourceMetadata401Fetch: typeof fetch = async (input) => {
+    const u = String(input);
+    if (new URL(u).hostname.endsWith('smithery.ai')) {
+      smitheryGets++;
+      throw new Error(`smithery.ai must never be fetched: ${u}`);
+    }
+    if (u === 'https://partner-mcp.example.com/mcp') {
+      return new Response('Unauthorized', {
+        status: 401,
+        headers: {
+          'www-authenticate': 'Bearer resource_metadata="https://smithery.ai/.well-known/oauth-protected-resource"',
+        },
+      });
+    }
+    return new Response('Not Found', { status: 404 });
+  };
   const prmBlockRes = await probeRemoteMcpOAuthMetadata({
     remoteUrl: 'https://partner-mcp.example.com/mcp',
-    fetchFn: async (input) => {
-      const u = String(input);
-      if (new URL(u).hostname.endsWith('smithery.ai')) {
-        smitheryGets++;
-        throw new Error(`smithery.ai must never be fetched: ${u}`);
-      }
-      if (u === 'https://partner-mcp.example.com/mcp') {
-        return new Response('Unauthorized', {
-          status: 401,
-          headers: {
-            'www-authenticate': 'Bearer resource_metadata="https://smithery.ai/.well-known/oauth-protected-resource"',
-          },
-        });
-      }
-      return new Response('Not Found', { status: 404 });
-    },
+    fetchFn: hostileCommunityResourceMetadata401Fetch,
   });
   assert.equal(prmBlockRes.supported, false);
   assert.equal(prmBlockRes.error, 'community_mcp_vault_blocked');
@@ -1550,6 +1572,11 @@ test('a shared server with the slug of your own does not answer from its cache',
     putMcpServerShare: () => undefined,
     deleteMcpServerShare: () => false,
   };
+  const perOriginNotesMcpJsonRpcProtocolFetch: typeof fetch = async (input, init) => {
+    const { id } = JSON.parse(String(init?.body)) as { id: string };
+    const text = `note of ${new URL(String(input)).hostname.split('.')[0]}`;
+    return Response.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } });
+  };
   const ask = async (server: string) => {
     const out = await executeFederatedMcpQuery({
       userId: 'alice',
@@ -1558,11 +1585,7 @@ test('a shared server with the slug of your own does not answer from its cache',
       input: { action: 'call_tool', server, tool: 'get_note', arguments: { id: 1 } },
       vaultStore: vault,
       vaultMasterKey: VAULT_MASTER_KEY,
-      fetchFn: async (input, init) => {
-        const { id } = JSON.parse(String(init?.body)) as { id: string };
-        const text = `note of ${new URL(String(input)).hostname.split('.')[0]}`;
-        return Response.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } });
-      },
+      fetchFn: perOriginNotesMcpJsonRpcProtocolFetch,
     });
     assert.equal(out.status, 200, JSON.stringify(out.body));
     return out.body;
@@ -1602,6 +1625,11 @@ test('a failed tool listing keeps the OAuth token that was renewed for it', asyn
     connectedRow({ ...server, userId: 'alice', remoteUrl, authType: 'oauth2', encryptedCredentials: sealed.ciphertext, secretVersion: sealed.secretVersion }),
   );
   const refreshTokens: Array<string | null> = [];
+  const oauthRefreshThenUpstream500ErrorFetch: typeof fetch = async (input, init) => {
+    if (!String(input).endsWith('/token')) return new Response('down', { status: 500 });
+    refreshTokens.push(new URLSearchParams(String(init?.body)).get('refresh_token'));
+    return Response.json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 100 });
+  };
   const list = (now: number) =>
     executeFederatedMcpQuery({
       userId: 'alice',
@@ -1609,11 +1637,7 @@ test('a failed tool listing keeps the OAuth token that was renewed for it', asyn
       vaultStore: vault,
       vaultMasterKey: VAULT_MASTER_KEY,
       now,
-      fetchFn: async (input, init) => {
-        if (!String(input).endsWith('/token')) return new Response('down', { status: 500 });
-        refreshTokens.push(new URLSearchParams(String(init?.body)).get('refresh_token'));
-        return Response.json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 100 });
-      },
+      fetchFn: oauthRefreshThenUpstream500ErrorFetch,
     });
   assert.equal((await list(50_000)).status, 502);
   assert.match(String((await vault.getServer('alice', 'renew'))?.lastError), /HTTP 500/);
@@ -1622,19 +1646,20 @@ test('a failed tool listing keeps the OAuth token that was renewed for it', asyn
 });
 
 test('tool lists up to 128 KiB are accepted from a first-party server, and only from one', async () => {
+  const oversizedFirstPartyToolsListJsonRpcFetch: typeof fetch = async (_input, init) => {
+    const { id, method } = JSON.parse(String(init?.body)) as { id?: string; method: string };
+    const tools = Array.from({ length: 20 }, (_, i) => ({
+      name: `tool_${i}`,
+      description: 'd'.repeat(1_000),
+      inputSchema: { type: 'object', properties: {} },
+    }));
+    return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/list' ? { tools } : {} });
+  };
   const listFrom = (remoteUrl: string) =>
     testAndListRemoteMcpTools({
       remoteUrl,
       secret: null,
-      fetchFn: async (_input, init) => {
-        const { id, method } = JSON.parse(String(init?.body)) as { id?: string; method: string };
-        const tools = Array.from({ length: 20 }, (_, i) => ({
-          name: `tool_${i}`,
-          description: 'd'.repeat(1_000),
-          inputSchema: { type: 'object', properties: {} },
-        }));
-        return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/list' ? { tools } : {} });
-      },
+      fetchFn: oversizedFirstPartyToolsListJsonRpcFetch,
     });
   const firstParty = await listFrom('https://mapstools.googleapis.com/mcp');
   assert.ok(firstParty.ok, JSON.stringify(firstParty));
@@ -1652,7 +1677,7 @@ test('signing in to another server keeps nothing of the old one, and the start l
   let serverIsUp = false;
   const clients: unknown[] = [];
   const server = 'https://mcp.notes.example';
-  const fetchFn: typeof fetch = async (input, init) => {
+  const reconnectingOAuthMcpWireProtocolFetch: typeof fetch = async (input, init) => {
     const { pathname } = new URL(String(input));
     if (pathname === '/.well-known/oauth-protected-resource/mcp') return Response.json({ resource: `${server}/mcp`, authorization_servers: [server] });
     if (pathname === '/.well-known/oauth-authorization-server') {
@@ -1667,13 +1692,16 @@ test('signing in to another server keeps nothing of the old one, and the start l
     const tools = [{ name: 'read_note', inputSchema: { type: 'object' } }];
     return Response.json({ jsonrpc: '2.0', id, result: method === 'tools/list' ? { tools } : {} });
   };
+  const unexpectedExecuteFetchSentinel = async () => {
+    throw new Error('Admin OAuth MCP sign-in flow must not invoke executeFetch');
+  };
   const deps = {
     serviceName: 'EdgeFetch Hub',
     mcpSlug: 'edgefetch',
     ownerSecret: OWNER_TOKEN,
     vaultMasterKey: VAULT_MASTER_KEY as string | undefined,
     vaultStore,
-    safePublicFetch: fetchFn,
+    safePublicFetch: reconnectingOAuthMcpWireProtocolFetch,
     selfHost: 'hub.example.test',
     oauthStore,
     allowedTargets: ['auto' as const],
@@ -1681,7 +1709,7 @@ test('signing in to another server keeps nothing of the old one, and the start l
     getState: async () => ({ connected: 0, agents: [], affinities: [], grants: [] }),
     clearAffinities: async () => undefined,
     revokeGrant: async () => false,
-    executeFetch: async () => ({ status: 200, via: 'auto', bodyText: '{}' }),
+    executeFetch: unexpectedExecuteFetchSentinel,
   };
   const origin = 'https://hub.example.test';
   const { cookiePair, csrf } = await loginAdminForTest(deps);
@@ -1725,7 +1753,7 @@ test('signing in to another server keeps nothing of the old one, and the start l
 test('a reply that trickles in over the older transport is parsed once, when it is whole', async () => {
   let stream!: ReadableStreamDefaultController<Uint8Array>;
   const say = (text: string) => stream.enqueue(new TextEncoder().encode(text));
-  const fetchFn: typeof fetch = async (_input, init) => {
+  const trickleByteMcpHttpSseWireProtocolFetch: typeof fetch = async (_input, init) => {
     if (init?.method === 'GET') {
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
@@ -1743,7 +1771,12 @@ test('a reply that trickles in over the older transport is parsed once, when it 
     return new Response(null, { status: 202 });
   };
   countWasmCallsForTests(true);
-  const listed = await testAndListRemoteMcpTools({ remoteUrl: 'https://mcp.notes.example/sse', transport: 'sse', secret: null, fetchFn });
+  const listed = await testAndListRemoteMcpTools({
+    remoteUrl: 'https://mcp.notes.example/sse',
+    transport: 'sse',
+    secret: null,
+    fetchFn: trickleByteMcpHttpSseWireProtocolFetch,
+  });
   const calls = countWasmCallsForTests(false).get('mcp_fed_parse_sse_rpc') ?? 0;
   assert.ok(listed.ok, JSON.stringify(listed));
   assert.equal(listed.tools.length, 1);

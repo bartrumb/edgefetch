@@ -494,6 +494,9 @@ func (o *opening) checkScrape(_ *Call, args object) object {
 				return object{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 non-empty https:// URL strings"}
 			}
 		}
+		if actions, ok := args["actions"].([]any); ok && len(actions) > 0 {
+			return object{"ok": false, "error": "actions_not_supported_for_multi_url", "message": "use single-URL scrape or interact when running browser actions"}
+		}
 		if formats, ok := args["formats"].([]any); ok {
 			for _, f := range formats {
 				if spec, _ := f.(map[string]any); f == any("screenshot") || spec["type"] == "screenshot" {

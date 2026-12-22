@@ -64,6 +64,10 @@ func OpenScrape(payload map[string]any, userID string, mayCallServers bool) Scra
 				return s
 			}
 		}
+		if actions, ok := s.Payload["actions"].([]any); ok && len(actions) > 0 {
+			s.Refusal = refuse(400, "actions_not_supported_for_multi_url", "use single-URL scrape or interact when running browser actions").Refusal
+			return s
+		}
 		if formats, ok := s.Payload["formats"].([]any); ok {
 			for _, f := range formats {
 				if spec, _ := f.(map[string]any); f == any("screenshot") || spec["type"] == "screenshot" {

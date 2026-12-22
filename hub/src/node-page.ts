@@ -103,7 +103,7 @@ export async function addHubPart(params: {
     ephemeral: payload.ephemeral === true,
     hasUrlsArray: Array.isArray(payload.urls),
     hasResultsArray: Array.isArray(body.results),
-    resultsCount: Array.isArray(body.results) ? body.results.length : 0,
+    resultsCount: Array.isArray(body.results) ? (typeof body.succeeded === 'number' ? body.succeeded : body.results.length) : 0,
     pagesCount: pages.length,
     hasFirstPage: Boolean(pages[0]),
     sendsHeaders: sendsHeaders(payload),

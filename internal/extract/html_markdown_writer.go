@@ -3,6 +3,8 @@ package extract
 import (
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // htmlMarkdownWriter turns HTML into Markdown, one kind of element after the other, inner elements before outer ones.
@@ -452,7 +454,7 @@ func writeDetails(html string) string {
 // replaceInnermostDetailsExtract replaces every innermost <details>...</details> block (containing no nested
 // <details> open tag) in a single O(N) linear scan.
 func replaceInnermostDetailsExtract(html string, fn func(attrs, inner string) string) (string, bool) {
-	lower := strings.ToLower(html)
+	lower := asciiLowerExtractString(html)
 	n := len(html)
 	var out strings.Builder
 	out.Grow(n)
@@ -516,7 +518,7 @@ func findTagEndQuotedExtract(s string, start int) int {
 			}
 			continue
 		}
-		if c == '"' || c == '\'' {
+		if (c == '"' || c == '\'') && htmlquote.OpensValue(s, i) {
 			quote = c
 			continue
 		}

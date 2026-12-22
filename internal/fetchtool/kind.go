@@ -124,14 +124,14 @@ func acceptFor(kind, address string, asked any) (accept string, ok bool) {
 		return "application/rss+xml", true
 	case l.isAtom():
 		return "application/atom+xml", true
-	case l.isJSON(), l.has("api"):
-		return "application/json", true
 	case l.ext == "ics":
 		return "text/calendar", true
 	case l.ext == "svg":
 		return "image/svg+xml", true
 	case l.ext == "vtt":
 		return "text/vtt", true
+	case l.isJSON(), l.has("api"):
+		return "application/json", true
 	case l.isTextFile(), l.isRawFile():
 		return "text/plain", true
 	}

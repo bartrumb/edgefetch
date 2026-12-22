@@ -440,6 +440,9 @@ func (p *pageReading) readAlternate() {
 	if off || err != nil || alt.Scheme != "https" || !strings.EqualFold(alt.Hostname(), hostOfURL(p.finalURL)) {
 		return
 	}
+	if p.res.Llms != nil && p.res.Llms.CompanionStale && strings.EqualFold(alt.String(), p.res.Llms.CompanionMdURL) {
+		return
+	}
 	body, resAlt := p.fetchSource("", crawl.Request{URL: alt.String(), Kind: classify.KindText, Accept: "text/plain"})
 	if text := strings.TrimSpace(body); len(text) >= 32 && !reHTMLStart.MatchString(text) {
 		altLastMod := firstNonEmpty(resAlt.LastModified, lowerHeadersMap(resAlt.ResponseHeaders)["last-modified"])

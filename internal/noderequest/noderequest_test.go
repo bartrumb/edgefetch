@@ -216,4 +216,11 @@ func TestReadMultiURLScrapePlan(t *testing.T) {
 	if len(shaped.AppendedFailed) != 1 || shaped.AppendedFailed[0]["url"] != "https://a.test/" {
 		t.Fatalf("expected ShapeReply AppendedFailed on /v1/scrape refusal, got %+v", shaped)
 	}
+	actRef := OpenScrape(map[string]any{
+		"urls":    []any{"https://docs.example.com/a"},
+		"actions": []any{map[string]any{"type": "wait"}},
+	}, "owner", false)
+	if actRef.Refusal == nil || actRef.Refusal.Status != 400 || actRef.Refusal.Body["error"] != "actions_not_supported_for_multi_url" {
+		t.Fatalf("expected OpenScrape to refuse multi-URL actions with 400, got %+v", actRef.Refusal)
+	}
 }

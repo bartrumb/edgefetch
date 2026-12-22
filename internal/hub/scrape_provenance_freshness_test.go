@@ -458,4 +458,103 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 	if recShot.Code != 400 || outShot["error"] != "screenshot_not_supported_for_multi_url" {
 		t.Fatalf("multi-URL screenshot expected 400 screenshot_not_supported_for_multi_url, got %d %+v", recShot.Code, outShot)
 	}
+
+	// 5. v3 parity: MCP multi-URL actions refusal, Pure-Go empty-element urls refusal,
+	//    truncated adapter item must not re-inject unrequested "text", and stale llms+<link alternate> dedupe.
+	actPlan := mcpserver.Open(mcpserver.Request{
+		Caller: mcpserver.Caller{UserID: "owner", Role: "owner", Scopes: []string{"crawl:fetch"}},
+		Hub:    mcpserver.Hub{Name: "test", Version: "2.9.4", Origin: "https://hub.example.com", Tools: []string{"scrape"}},
+	}, []byte(`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"scrape","arguments":{"urls":["https://docs.example.com/a"],"actions":[{"type":"wait"}]}}}`))
+	actReplyJSON, _ := json.Marshal(actPlan.Steps[0].Answer)
+	if len(actPlan.Steps) != 1 || actPlan.Steps[0].Answer == nil || !strings.Contains(string(actReplyJSON), "actions_not_supported_for_multi_url") {
+		t.Fatalf("MCP multi-URL actions must refuse with actions_not_supported_for_multi_url, got %s", actReplyJSON)
+	}
+	recBlank, outBlank := doJSONReq(t, rte.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{"https://docs.example.com/a", "   "},
+	}, nil, nil)
+	if recBlank.Code != 400 || outBlank["error"] != "invalid_urls" {
+		t.Fatalf("blank element in urls[] expected 400 invalid_urls, got %d %+v", recBlank.Code, outBlank)
+	}
+
+	// Truncated adapter/OCR item under default formats:["markdown"] must not re-inject unrequested "text".
+	rteProj := newRouteTestEnv(t, nil)
+	const ocrU = "https://docs.example.com/ocr-long"
+	rteProj.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		return crawl.Result{
+			URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK,
+			ContentType: "text/plain", ExtractorID: "demo-adapter",
+			Body: strings.Repeat("Structured adapter markdown line with concrete data. ", 120),
+		}
+	}
+	recProj, outProj := doJSONReq(t, rteProj.handler, "POST", "/v1/scrape", map[string]any{
+		"urls":     []string{ocrU},
+		"maxChars": 500,
+	}, nil, nil)
+	if recProj.Code != 200 {
+		t.Fatalf("multi-URL adapter projection status=%d body=%+v", recProj.Code, outProj)
+	}
+	projItems, _ := outProj["results"].([]any)
+	proj0, _ := projItems[0].(map[string]any)
+	if _, hasText := proj0["text"]; hasText {
+		t.Fatalf("truncated multi-URL adapter item re-injected unrequested text field: keys=%+v", proj0)
+	}
+
+	// Stale llms.txt companion + same <link rel="alternate"> must fetch alternate 0 times and warn once;
+	// stale llms.txt + DIFFERENT fresh <link rel="alternate"> must serve companion_markdown without false HTML warning.
+	const (
+		dupStaleU  = "https://docs.example.com/dup-stale/"
+		dupStaleMD = "https://docs.example.com/dup-stale/index.md"
+		altWinU    = "https://docs.example.com/alt-win/"
+		altWinOld  = "https://docs.example.com/alt-win/old.md"
+		altWinNew  = "https://docs.example.com/alt-win/fresh.md"
+	)
+	dupAltFetches := 0
+	rteDup := newRouteTestEnv(t, nil)
+	rteDup.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		switch rq.URL {
+		case dupStaleU:
+			return crawl.Result{
+				URL: dupStaleU, FinalURL: dupStaleU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", LastModified: "Wed, 22 Apr 2026 12:00:00 GMT",
+				Body: `<!doctype html><html><head><title>Dup</title><link rel="alternate" type="text/markdown" href="/dup-stale/index.md"></head><body><main><h1>Dup</h1><p>Live origin HTML body.</p></main></body></html>`,
+				Llms: &extract.LlmsDiscovery{
+					Found: true, CompanionMdURL: dupStaleMD, CompanionStale: true,
+					CompanionLastModified: "Mon, 01 Jan 2026 00:00:00 GMT", CompanionSHA256: strings.Repeat("e", 64),
+				},
+			}
+		case dupStaleMD:
+			dupAltFetches++
+			return crawl.Result{
+				URL: dupStaleMD, FinalURL: dupStaleMD, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8", LastModified: "Mon, 01 Jan 2026 00:00:00 GMT",
+				Body: "# Dup\n\nStale duplicate markdown copy.",
+			}
+		case altWinU:
+			return crawl.Result{
+				URL: altWinU, FinalURL: altWinU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", LastModified: "Wed, 22 Apr 2026 12:00:00 GMT",
+				Body: `<!doctype html><html><head><title>AltWin</title><link rel="alternate" type="text/markdown" href="/alt-win/fresh.md"></head><body><main><h1>AltWin</h1><p>Origin HTML.</p></main></body></html>`,
+				Llms: &extract.LlmsDiscovery{
+					Found: true, CompanionMdURL: altWinOld, CompanionStale: true,
+					CompanionLastModified: "Mon, 01 Jan 2026 00:00:00 GMT", CompanionSHA256: strings.Repeat("f", 64),
+				},
+			}
+		case altWinNew:
+			return crawl.Result{
+				URL: altWinNew, FinalURL: altWinNew, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8", LastModified: "Thu, 23 Apr 2026 12:00:00 GMT",
+				Body: "# AltWin\n\nFresh alternate markdown file with plenty of content for selection.",
+			}
+		default:
+			return crawl.Result{URL: rq.URL, Status: 404, Outcome: classify.OutcomeNotFound}
+		}
+	}
+	outDup, _, stDup := rteDup.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: dupStaleU}, http.Header{}, "owner")
+	if stDup != 200 || dupAltFetches != 0 || len(stringSliceField(outDup["warnings"])) != 1 {
+		t.Fatalf("same stale llms+<link alternate> should fetch 0 times and warn once: st=%d fetches=%d warnings=%+v", stDup, dupAltFetches, outDup["warnings"])
+	}
+	outWin, _, stWin := rteDup.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: altWinU}, http.Header{}, "owner")
+	if stWin != 200 || outWin["sourceUsed"] != "companion_markdown" || strings.Contains(strings.Join(stringSliceField(outWin["warnings"]), " "), "served live origin HTML instead") {
+		t.Fatalf("fresh <link alternate> winning over stale llms must not warn 'served live origin HTML instead': st=%d sourceUsed=%v warnings=%+v", stWin, outWin["sourceUsed"], outWin["warnings"])
+	}
 }

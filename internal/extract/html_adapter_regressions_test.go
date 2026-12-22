@@ -251,6 +251,30 @@ func TestDetailsDisclosureStatePreservedInMarkdown(t *testing.T) {
 	if strings.Contains(md, "Collapsed section: **Child Only**\n\nOuter summary-less") {
 		t.Fatalf("outer summary-less <details> stole child <summary>:\n%s", md)
 	}
+
+	// Non-ASCII byte-length-changing characters (U+212A Kelvin sign 3->1 bytes, U+0130 Turkish I 2->3 bytes)
+	// and unquoted apostrophes in attributes must never panic or corrupt UTF-8.
+	uniRaw := "<!doctype html><html><head><title>Unicode</title></head><body><main>" +
+		"<p>\u212a\u212a\u212a\u212a\u212a\u212a</p><details><summary>Kelvin</summary><p>Safe body.</p></details>" +
+		"<p>\u0130\u0130\u0130</p><details open title=don't><summary>Turkish I</summary><p>Second body.</p></details>" +
+		"</main></body></html>"
+	uniDoc := ExtractHTMLDocumentFull(uniRaw, FullExtractOptions{
+		BaseURL:         "https://docs.example.com/unicode/",
+		OnlyMainContent: true,
+	})
+	uniMD := SanitizeScrapedMarkdown(uniDoc.Markdown)
+	for _, want := range []string{
+		"> [Collapsed section: **Kelvin**]",
+		"Safe body.",
+		"> [/Collapsed section]",
+		"> [Expanded section: **Turkish I**]",
+		"Second body.",
+		"> [/Expanded section]",
+	} {
+		if !strings.Contains(uniMD, want) {
+			t.Fatalf("unicode/apostrophe <details> missing %q:\n%s", want, uniMD)
+		}
+	}
 }
 
 func TestEmbeddedMediaJSONLDScopedAwayFromPageMetadata(t *testing.T) {

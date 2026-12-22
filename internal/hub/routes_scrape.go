@@ -772,7 +772,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	in.Text = firstNonEmpty(in.Text, in.Markdown)
 	out := h.scrapeEnvelope(in)
-	if res.Llms != nil && res.Llms.CompanionStale {
+	if !usedCompanion && res.Llms != nil && res.Llms.CompanionStale && (page == nil || page.staleAltSHA256 == "") {
 		addScrapeWarnings(out, fmt.Sprintf("companion Markdown (%s, Last-Modified %s) is older than origin HTML (Last-Modified %s); served live origin HTML instead",
 			res.Llms.CompanionMdURL, res.Llms.CompanionLastModified, originFresh.lastModified))
 	}

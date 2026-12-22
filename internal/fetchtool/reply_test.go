@@ -220,6 +220,8 @@ func TestAutoKindSVGAndStructuredTextAssets(t *testing.T) {
 	}{
 		{"https://docs.example.com/diagrams/review.svg", "text", "image/svg+xml"},
 		{"https://docs.example.com/media/captions.vtt", "text", "text/vtt"},
+		{"https://docs.example.com/api/diagram.svg", "text", "image/svg+xml"},
+		{"https://docs.example.com/api/captions.vtt", "text", "text/vtt"},
 	} {
 		plan := NewPlan(Call{Args: map[string]any{"url": tc.u}}, now)
 		if plan.Problem != "" || len(plan.Requests) != 1 {

@@ -39,6 +39,16 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			problem: "invalid_urls",
 		}
 	}
+	for _, u := range urls {
+		if strings.TrimSpace(u) == "" {
+			return &scrapeAnswer{
+				body:    map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 public https:// URLs"},
+				via:     "hub",
+				status:  http.StatusBadRequest,
+				problem: "invalid_urls",
+			}
+		}
+	}
 	if len(req.Actions) > 0 || req.interactSpec != nil {
 		return &scrapeAnswer{
 			body:    map[string]any{"ok": false, "error": "actions_not_supported_for_multi_url", "message": "use single-URL scrape or interact when running browser actions"},
@@ -110,7 +120,6 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		len int
 	}
 	var okItems []sizedItem
-	totalChars := 0
 	succeeded, failed := 0, 0
 	for i, item := range results {
 		if item["visibility"] == "private" {
@@ -120,35 +129,40 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			succeeded++
 			n := utf16Len(strField(item["markdown"]))
 			okItems = append(okItems, sizedItem{idx: i, len: n})
-			totalChars += n
 		} else {
 			failed++
 		}
 	}
 
-	if totalChars > totalBudget && len(okItems) > 0 {
+	if len(okItems) > 0 {
 		sort.Slice(okItems, func(i, j int) bool {
 			if okItems[i].len != okItems[j].len {
 				return okItems[i].len < okItems[j].len
 			}
 			return okItems[i].idx < okItems[j].idx
 		})
+		opts := req.options()
 		remaining := totalBudget
 		for pos, it := range okItems {
 			left := len(okItems) - pos
 			share := remaining / left
-			if it.len <= share {
-				remaining -= it.len
-				continue
-			}
-			alloc := max(1, share)
+			item := results[it.idx]
 			cutReq := req
-			cutReq.URL = strField(results[it.idx]["url"])
+			cutReq.URL = strField(item["url"])
 			cutReq.URLs = nil
-			cutReq.MaxChars = alloc
 			cutReq.DefaultMaxChars = 0
-			h.cutToMaxChars(ctx, results[it.idx], cutReq, ownerID)
-			used := utf16Len(strField(results[it.idx]["markdown"]))
+			if it.len > share {
+				cutReq.MaxChars = max(1, share)
+				h.cutToMaxChars(ctx, item, cutReq, ownerID)
+				projectScrapeFormats(item, opts.formats)
+			} else if item["records"] != nil || item["jobs"] != nil || item["chunks"] != nil || item["jsonText"] != nil {
+				// Keep markdown intact (even for multi-byte UTF-8 where len(md) > utf16Len(md)) while still
+				// enforcing maxChars budgets on records, chunks, and jsonText.
+				cutReq.MaxChars = max(len(strField(item["markdown"])), max(1, share))
+				h.cutToMaxChars(ctx, item, cutReq, ownerID)
+				projectScrapeFormats(item, opts.formats)
+			}
+			used := utf16Len(strField(item["markdown"]))
 			remaining -= min(remaining, used)
 		}
 	}

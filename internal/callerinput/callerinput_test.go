@@ -74,4 +74,10 @@ func TestIsPrivate(t *testing.T) {
 			t.Errorf("user %q: %v", user, got)
 		}
 	}
+	if IsPrivate(payload(t, `{"auth": {}}`), "owner") {
+		t.Error("empty auth object {} must remain public for owner")
+	}
+	if !IsPrivate(payload(t, `{"auth": {"bearer": "tok"}}`), "owner") {
+		t.Error("non-empty auth object must mark request private")
+	}
 }

@@ -63,4 +63,21 @@ func TestPlanStorageReadsTheCall(t *testing.T) {
 			t.Errorf("collection %q: refusal %v, want %d", name, refusal, status)
 		}
 	}
+	// RawUserID, DeferPersist, and TraceSource truncation (64 chars).
+	longSrc := strings.Repeat("s", 80)
+	plan2, refusal2 := PlanStorage(`{"requests":[{}],"options":{"includeBody":true}}`, StorageAsk{
+		RawUserID: "gh:user/9",
+		HasStore:  true,
+		HasIngest: true,
+		Source:    longSrc,
+	})
+	if refusal2 != nil || plan2.TenantUserID != "gh_user_9" || !plan2.IsPrivateTenant || !plan2.DeferPersist || len(plan2.TraceSource) != 64 {
+		t.Fatalf("unexpected RawUserID/DeferPersist/TraceSource plan: %+v, err=%v", plan2, refusal2)
+	}
+	planCrawl, _ := PlanStorage(`{"requests":[{}],"options":{"includeBody":true}}`, StorageAsk{
+		HasStore: true, HasIngest: true, CrawlID: "crawl_1",
+	})
+	if planCrawl.TenantUserID != "owner" || planCrawl.IsPrivateTenant || planCrawl.DeferPersist {
+		t.Fatalf("crawl with ingest must not defer persist: %+v", planCrawl)
+	}
 }

@@ -9,7 +9,7 @@ import type { Env } from '../env';
 import { getActiveCallerAuthContext } from '../oauth';
 import { type ActiveSpanHandle, getActiveRequestTracer, RequestTracer } from '../otel';
 import { validateCallRobotsPolicy } from '../robots-bypass';
-import { type ArtifactRetention, sanitizeStorageUserId } from '../storage';
+import type { ArtifactRetention } from '../storage';
 import { callCoreWasmRaw } from '../wasm-bridge';
 import {
   persistFetch,
@@ -98,19 +98,18 @@ export function createHubFetch(d: HubFetchDeps) {
         const robotsCheck = validateCallRobotsPolicy(body, bypassAllowlist);
         if (!robotsCheck.ok) return refuse(400, robotsCheck.error, robotsCheck.message);
         const activeCaller = getActiveCallerAuthContext();
-        const tenantUserId = activeCaller?.userId ? sanitizeStorageUserId(activeCaller.userId) : 'owner';
-        const isPrivateTenant = tenantUserId !== 'owner' && tenantUserId !== 'anonymous';
-
         const { plan, refusal } = callCoreWasmRaw<StorageDecision>(
           'node_call_storage',
           {
-            userId: tenantUserId,
-            isMember: isPrivateTenant,
+            rawUserId: activeCaller?.userId ?? '',
             retention: artifactRetention,
             collectionKey: collectionId,
             keepsBodies: storeMissingArtifacts,
             hasStore: Boolean(env.ARTIFACTS),
             hasIndex: Boolean(env.META),
+            hasIngest: Boolean(env.INGEST),
+            crawlId: crawlId ?? '',
+            source,
           },
           body,
         );
@@ -124,8 +123,8 @@ export function createHubFetch(d: HubFetchDeps) {
           crawlId,
           hydrateInline,
           storeMissingArtifacts,
-          tenantUserId,
-          isPrivateTenant,
+          tenantUserId: plan.tenantUserId ?? 'owner',
+          isPrivateTenant: plan.isPrivateTenant,
           bypassedHosts:
             bypassAllowlist.includes('*') && robotsCheck.bypassedHosts.length > 0
               ? ['*']
@@ -179,6 +178,10 @@ interface StoragePlan {
   asked?: ArtifactRetention | 'off';
   kept?: ArtifactRetention;
   policy?: ArtifactDispatchPolicy;
+  tenantUserId?: string;
+  isPrivateTenant: boolean;
+  deferPersist: boolean;
+  traceSource?: string;
 }
 
 type StorageDecision = { plan: StoragePlan; refusal: { status: number; code: string; message: string } | null };
@@ -186,7 +189,7 @@ type StorageDecision = { plan: StoragePlan; refusal: { status: number; code: str
 /** Sends the call to a node, then shapes, records and times the reply. */
 async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: DispatchSpans): Promise<HubFetchResult> {
   const { env, dispatchAcrossShards, trackedCtx } = d;
-  const { target, site, source, body, crawlId, policy, bypassedHosts, collectionKey, asked } = call;
+  const { target, site, body, policy, bypassedHosts, deferPersist, traceSource } = call;
   const { span, dispatchSpan, localTracer, startedAtMs } = spans;
   const trace = getActiveRequestTracer()?.getTraceHeaders() ?? localTracer.getTraceHeaders();
   const dispatchStartMs = Date.now();
@@ -213,7 +216,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   // Multi-tenant isolation: NEVER persist non-owner (`isPrivateTenant`) fetches into shared `META` (`pages`/`fetches`/`artifacts`/`documents`)!
   const runPostFetchPersistence = () => persistFetch(d, call, { status: res.status, via, rawCompletedBody, bodyText });
 
-  if (trackedCtx?.waitUntil && ((env.INGEST && !crawlId && !collectionKey) || asked === 'off')) {
+  if (trackedCtx?.waitUntil && deferPersist) {
     trackedCtx.waitUntil(runPostFetchPersistence());
   } else {
     await runPostFetchPersistence();
@@ -244,7 +247,7 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   span.setAttribute('edgefetch.span.duration_ms', totalHubMs);
   span.setAttribute('edgefetch.span.status', res.status < 400 ? 'ok' : 'error');
   span.setAttribute('edgefetch.via', via);
-  span.setAttribute('edgefetch.source', source.slice(0, 64));
+  span.setAttribute('edgefetch.source', traceSource ?? '');
   span.setAttribute('edgefetch.target', target);
   span.setAttribute('edgefetch.dispatch_ms', dispatchMs);
   span.setAttribute('http.response.status_code', res.status);

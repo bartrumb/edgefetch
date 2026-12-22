@@ -252,6 +252,27 @@ test('OTLP endpoint rejects user:pass, setAttributes ignores undefined, fetchSpa
   assert.equal(spans[2]?.attributes?.['crawler.outcome'], 'not_found');
   assert.equal(spans[2]?.attributes?.['edgefetch.expected_miss'], true);
 
+  // fetchSpans projects only the 11 otlp.fetchReport fields so huge screenshots/markdown never overflow WASM input limits.
+  const largeSpans = fetchSpans({
+    traceId: 'a'.repeat(32),
+    parentSpanId: 'b'.repeat(16),
+    via: 'agent:site-1',
+    endTimeMs: Date.now(),
+    replyText: JSON.stringify({
+      results: [
+        {
+          url: 'https://huge-shot.example/',
+          status: 200,
+          outcome: 'ok',
+          durationMs: 55,
+          screenshotBase64: 'A'.repeat(5 * 1024 * 1024),
+        },
+      ],
+    }),
+  });
+  assert.equal(largeSpans.length, 1);
+  assert.equal(largeSpans[0]?.attributes?.['url.full'], 'https://huge-shot.example/');
+
   // flush registers its work with ctx.waitUntil synchronously before any await.
   const waitUntilPromises: Promise<unknown>[] = [];
   const flushTracer = RequestTracer.fromContext(

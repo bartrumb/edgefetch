@@ -17,20 +17,40 @@ func handleNodesRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "node_call_unanswered":
 		return answerWith(payload, nodecall.Unanswered.Refusal)
+	case "node_job_failure":
+		return answerWith(payload, func(in struct {
+			SiteID    string `json:"siteId"`
+			Reason    string `json:"reason"`
+			Permanent bool   `json:"permanent"`
+		}) map[string]any {
+			status, message := nodecall.JobFailure(in.SiteID, in.Reason, in.Permanent)
+			return map[string]any{"status": status, "message": message}
+		})
+	case "node_routed_reply":
+		return answerWith(payload, nodecall.FormatRoutedReply)
+	case "node_relay_reply_check":
+		return answerWith(payload, func(in struct {
+			IsObject bool `json:"isObject"`
+			Status   any  `json:"status"`
+		}) map[string]any {
+			return map[string]any{"ok": nodecall.ValidRelayReplyStatus(in.IsObject, in.Status)}
+		})
 	case "fetch_summary": // how the requests of a call that several nodes answered went
 		return answerWith(payload, func(in struct {
 			Results []struct {
 				Outcome classify.Outcome `json:"outcome"`
 				Status  int              `json:"status"`
 			} `json:"results"`
-		}) classify.Summary {
-			return classify.Summarize(func(yield func(classify.Outcome, int) bool) {
+			SitesUsed []string `json:"sitesUsed"`
+		}) map[string]any {
+			summary := classify.Summarize(func(yield func(classify.Outcome, int) bool) {
 				for _, r := range in.Results {
 					if !yield(r.Outcome, r.Status) {
 						return
 					}
 				}
 			})
+			return map[string]any{"summary": summary, "siteId": nodecall.DistinctSites(in.SitesUsed)}
 		})
 	case "robots_step": // what to do after an answer to a request for robots.txt
 		return answerWith(payload, politeness.RobotsAnswer.Step)
@@ -40,7 +60,13 @@ func handleNodesRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Upload uploadclaim.Upload `json:"upload"`
 		}) map[string]any {
 			used, refusal := in.Job.Allow(in.Upload)
-			return map[string]any{"used": used, "refusal": refusal}
+			out := map[string]any{"used": used, "refusal": refusal}
+			if refusal == nil {
+				if blob := in.Upload.AuthorizedBlob(); blob != "" {
+					out["authorizedBlob"] = blob
+				}
+			}
+			return out
 		})
 	case "hub_events_bound": // the entries as the log keeps them
 		return answerWith(payload, func(in struct {
@@ -49,7 +75,16 @@ func handleNodesRPC(op string, payload json.RawMessage) (any, bool, error) {
 			for i, event := range in.Events {
 				in.Events[i] = event.Bounded()
 			}
-			return map[string]any{"events": in.Events}
+			return map[string]any{"events": in.Events, "maxInfo": hubevent.MaxInfo, "maxWarnings": hubevent.MaxWarnings}
+		})
+	case "hub_mcp_activity_bound":
+		return answerWith(payload, func(in struct {
+			Principal string `json:"principal"`
+			UserAgent string `json:"userAgent"`
+			Method    string `json:"method"`
+		}) map[string]any {
+			p, ua, m := hubevent.BoundMcpActivity(in.Principal, in.UserAgent, in.Method)
+			return map[string]any{"principal": p, "userAgent": ua, "method": m}
 		})
 	case "node_ready_event":
 		return answerWith(payload, func(in struct {

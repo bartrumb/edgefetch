@@ -76,3 +76,14 @@ func TestTrackerListBootstrapped(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+func TestBoundMcpActivity(t *testing.T) {
+	p, ua, m := BoundMcpActivity(strings.Repeat("p", 150), "", strings.Repeat("m", 100))
+	if len(p) != 120 || ua != "unknown" || len(m) != 80 {
+		t.Fatalf("BoundMcpActivity = (%d, %q, %d), want (120, unknown, 80)", len(p), ua, len(m))
+	}
+	_, ua2, _ := BoundMcpActivity("cli", strings.Repeat("u", 150), "ping")
+	if len(ua2) != 120 {
+		t.Fatalf("BoundMcpActivity ua len = %d, want 120", len(ua2))
+	}
+}

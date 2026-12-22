@@ -15,7 +15,7 @@ import { sealVaultCredentials } from '../src/mcp-vault';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 
 
-import { isPrivateRequestPayload } from '../src/caller-input';
+import { cookiesRefused, isPrivateRequestPayload } from '../src/caller-input';
 import { capturedFixtureResponse } from './helpers/captured-fixtures';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
@@ -183,8 +183,22 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
     assert.ok(!okOut.finalUrl.includes('SUPER_SECRET_API_KEY_1234'));
   }
 
-  // 5. A request with keys is private
+  // 5. A request with keys is private; an empty auth object {} matches Go callerinput.IsPrivate (public for owner).
+  // Padding keys, leading whitespace, and oversized (>1 MiB) auth/cookie payloads must never bypass privacy or cookie refusal.
   assert.equal(isPrivateRequestPayload({ visibility: 'public', apiKeys: { nps: 'abcdef123456' } }), true);
+  assert.equal(isPrivateRequestPayload({ auth: {} }, 'owner'), false);
+  assert.equal(isPrivateRequestPayload({ auth: { bearer: 'tok' } }, 'owner'), true);
+  const paddedAuth: Record<string, unknown> = {};
+  for (let i = 0; i < 200; i++) paddedAuth[`pad_${i}`] = 'x';
+  paddedAuth.auth = { bearer: 'tok' };
+  assert.equal(isPrivateRequestPayload(paddedAuth, 'owner'), true);
+  const paddedCookies: Record<string, unknown> = {};
+  for (let i = 0; i < 200; i++) paddedCookies[`pad_${i}`] = 'x';
+  paddedCookies.cookies = ' '.repeat(200) + 'sid=1';
+  assert.equal(isPrivateRequestPayload(paddedCookies, 'owner'), true);
+  assert.ok(cookiesRefused(paddedCookies, true, false), 'cookies after 200 padding keys with leading spaces must be refused');
+  assert.equal(isPrivateRequestPayload({ auth: { blob: 'a'.repeat(1_200_000) } }, 'owner'), true, 'oversized auth fails closed');
+  assert.ok(cookiesRefused({ cookies: 'a'.repeat(1_200_000) }, true, false), 'oversized cookies must be refused');
 });
 
 test('the admin key routes need a session and a CSRF token, and never show a stored key', async (t) => {

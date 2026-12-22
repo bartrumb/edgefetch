@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -30,9 +31,113 @@ const (
 	MaxPauseMs = 30_000
 	// MaxRounds bounds how many node assignment rounds one call may run.
 	MaxRounds = 4
+	// MaxTurnsGivenBack bounds how many times a batch yields its host turn when its node became busy.
+	MaxTurnsGivenBack = 3
+	// MinJobTimeoutMs is the lower bound on per-attempt job timeouts.
+	MinJobTimeoutMs = 5_000
+	// MaxJobTimeoutMs is the upper bound on per-attempt job timeouts.
+	MaxJobTimeoutMs = 300_000
 
 	maxCallSeconds = 365 * 24 * 3600
 )
+
+// AttemptBudget computes the per-attempt maxSeconds and timeoutMs from the call's budget and remaining deadline.
+func AttemptBudget(maxCallSeconds float64, remainingMs int64, overrideTimeoutMs *int64) (maxSeconds float64, timeoutMs int64) {
+	remSec := max(1.0, math.Ceil(float64(remainingMs)/1000.0))
+	maxSeconds = min(maxCallSeconds, remSec)
+	if overrideTimeoutMs != nil {
+		return maxSeconds, *overrideTimeoutMs
+	}
+	computed := int64(math.Round(maxSeconds*1000.0)) + 10_000
+	timeoutMs = max(int64(MinJobTimeoutMs), min(int64(MaxJobTimeoutMs), computed))
+	return maxSeconds, timeoutMs
+}
+
+// JobFailure maps a node reply failure reason to its HTTP status and error message.
+func JobFailure(siteID, reason string, permanent bool) (status int, message string) {
+	status = 502
+	if reason == "too_large" {
+		status = 413
+	}
+	if permanent {
+		return status, fmt.Sprintf("agent %s reply failed permanently: %s", siteID, reason)
+	}
+	return status, fmt.Sprintf("agent %s reply failed: %s", siteID, reason)
+}
+
+// RoutedReplyInput describes the dispatch outcome to format into a RoutedFetch reply.
+type RoutedReplyInput struct {
+	OK            bool   `json:"ok"`
+	SiteID        string `json:"siteId,omitempty"`
+	Status        int    `json:"status,omitempty"`
+	Error         string `json:"error,omitempty"`
+	Message       string `json:"message,omitempty"`
+	RetryAfterSec int    `json:"retryAfterSec,omitempty"`
+}
+
+// RoutedReplyOutput holds the HTTP status, JSON error body (on failure), via label, and Retry-After header.
+type RoutedReplyOutput struct {
+	Status     int    `json:"status"`
+	Via        string `json:"via,omitempty"`
+	BodyText   string `json:"bodyText,omitempty"`
+	RetryAfter string `json:"retryAfter,omitempty"`
+}
+
+// FormatRoutedReply formats either the agent:<siteId> via label on success or the JSON error body and Retry-After on failure.
+func FormatRoutedReply(in RoutedReplyInput) RoutedReplyOutput {
+	if in.OK {
+		return RoutedReplyOutput{Status: 200, Via: "agent:" + in.SiteID}
+	}
+	body, _ := json.Marshal(struct {
+		Error   string `json:"error"`
+		Message string `json:"message"`
+	}{Error: in.Error, Message: in.Message})
+	out := RoutedReplyOutput{Status: in.Status, BodyText: string(body)}
+	if in.Status == 429 && in.RetryAfterSec > 0 {
+		out.RetryAfter = strconv.Itoa(in.RetryAfterSec)
+	}
+	return out
+}
+
+// HasEligibleNode reports whether any connected node satisfies onlySite and needsBrowser.
+func HasEligibleNode(nodes []fleet.Node, onlySite string, needsBrowser bool) bool {
+	want := strings.ToLower(strings.TrimSpace(onlySite))
+	for _, n := range nodes {
+		if want != "" && strings.ToLower(strings.TrimSpace(n.SiteID)) != want {
+			continue
+		}
+		if needsBrowser && !n.Can(fleet.BrowserCapability) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// DistinctSites deduplicates site IDs preserving first-seen order and joins them with "+".
+func DistinctSites(sites []string) string {
+	seen := make(map[string]struct{}, len(sites))
+	out := make([]string, 0, len(sites))
+	for _, s := range sites {
+		if s == "" {
+			continue
+		}
+		if _, dup := seen[s]; !dup {
+			seen[s] = struct{}{}
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, "+")
+}
+
+// ValidRelayReplyStatus reports whether a decoded relay reply is a JSON object with a finite numeric status.
+func ValidRelayReplyStatus(isObject bool, status any) bool {
+	if !isObject {
+		return false
+	}
+	n, ok := status.(float64)
+	return ok && !math.IsNaN(n) && !math.IsInf(n, 0)
+}
 
 // EffectivePauseMs returns pauseMs clamped to [1, MaxPauseMs], or DefaultPauseMs when unset.
 func EffectivePauseMs(pauseMs int) int64 {

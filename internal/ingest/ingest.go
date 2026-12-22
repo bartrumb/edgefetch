@@ -72,6 +72,17 @@ type Kept struct {
 	NeedsHash bool `json:"needsHash"`
 }
 
+// SiteIDFromVia extracts the site ID from a "agent:<siteId>" via label, or "" when via does not name an agent site.
+var reViaSite = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`(?i)^agent:([a-z0-9_-]+)`) })
+
+func SiteIDFromVia(via string) string {
+	m := reViaSite().FindStringSubmatch(via)
+	if len(m) < 2 {
+		return ""
+	}
+	return m[1]
+}
+
 // Items returns what is kept of a node's results. One without an address is left out.
 func Items(results []Result) []Kept {
 	kept := []Kept{}

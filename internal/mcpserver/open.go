@@ -66,22 +66,25 @@ type Event = hubevent.Event
 
 // Plan is what to do for a request. With a Problem, that is the whole reply. Without steps the reply is empty (202).
 type Plan struct {
-	Status    int    `json:"status"`
-	Problem   object `json:"problem,omitempty"`
-	Challenge string `json:"challenge,omitempty"` // for the WWW-Authenticate header
-	Version   string `json:"version,omitempty"`   // for the MCP-Protocol-Version header
-	Batch     bool   `json:"batch"`               // reply with a list
-	Private   bool   `json:"private"`             // no shared cache may keep the reply
-	AuthType  string `json:"authType"`
-	Steps     []Step `json:"steps"`
+	Status           int    `json:"status"`
+	Problem          object `json:"problem,omitempty"`
+	Challenge        string `json:"challenge,omitempty"` // for the WWW-Authenticate header
+	Version          string `json:"version,omitempty"`   // for the MCP-Protocol-Version header
+	Batch            bool   `json:"batch"`               // reply with a list
+	Private          bool   `json:"private"`             // no shared cache may keep the reply
+	AuthType         string `json:"authType"`
+	BoundedPrincipal string `json:"boundedPrincipal,omitempty"`
+	BoundedUserAgent string `json:"boundedUserAgent,omitempty"`
+	Steps            []Step `json:"steps"`
 }
 
 // Step is one message that gets a reply: the one in Answer, or the one that the tool call ends with.
 type Step struct {
-	Method string  `json:"method"` // for the activity log
-	Call   *Call   `json:"call,omitempty"`
-	Answer *Answer `json:"answer,omitempty"`
-	Trace  object  `json:"trace,omitempty"` // attributes for the span of a tool call
+	Method        string  `json:"method"` // for the activity log
+	BoundedMethod string  `json:"boundedMethod,omitempty"`
+	Call          *Call   `json:"call,omitempty"`
+	Answer        *Answer `json:"answer,omitempty"`
+	Trace         object  `json:"trace,omitempty"` // attributes for the span of a tool call
 }
 
 // Call is a tool to run. Finish turns its outcome into the answer.
@@ -112,7 +115,14 @@ type State struct {
 
 // Open reads a request and decides what each message in it gets.
 func Open(r Request, body []byte) Plan {
-	o := opening{Request: r, plan: Plan{Status: 200, AuthType: r.Caller.authType(), Steps: []Step{}}}
+	boundedPrincipal, boundedUA, _ := hubevent.BoundMcpActivity(r.Caller.Principal, r.Caller.UserAgent, "")
+	o := opening{Request: r, plan: Plan{
+		Status:           200,
+		AuthType:         r.Caller.authType(),
+		BoundedPrincipal: boundedPrincipal,
+		BoundedUserAgent: boundedUA,
+		Steps:            []Step{},
+	}}
 	o.plan.Private = callerinput.IsPrivate(nil, r.Caller.UserID)
 	if !json.Valid(body) {
 		return o.refuse(400, errorReply(nil, codeParse, "Parse error", nil))
@@ -205,6 +215,7 @@ func (o *opening) add(m message) {
 	if o.plan.Batch && step.Answer != nil {
 		step.Answer.Status = 0 // one message does not decide the status of the whole reply
 	}
+	_, _, step.BoundedMethod = hubevent.BoundMcpActivity("", "", step.Method)
 	o.plan.Steps = append(o.plan.Steps, step)
 }
 

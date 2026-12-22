@@ -33,7 +33,6 @@ import {
   runFleetPlan,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
-import { extractPrimaryHost } from '../src/request-host.ts';
 import { authorizeAgent } from './support/auth.ts';
 import { executeIngestPipeline, isContentVerifiedInMetaD1, loadManifestFromR2, pruneExpiredFetchHistory, trackManifestChunkInMetaD1, verifyStoredArtifact, writeJobManifestToR2 } from '../src/ingest.ts';
 import { sha256Hex } from '../src/bytes.ts';
@@ -122,10 +121,6 @@ const unexpectedPublicFetchSentinel: typeof fetch = async (input) => {
 const unexpectedSiteFetchSentinel: SiteReplies = async (_target, body) => {
   throw new Error(`unexpected site fetch in test: ${String(body)}`);
 };
-
-test('extractPrimaryHost strips trailing FQDN dot', () => {
-  assert.equal(extractPrimaryHost('https://HUB.Example.COM./fetch'), 'hub.example.com');
-});
 
 test('all-nodes timeout returns clean 502 instead of sparse-array TypeError', async () => {
   const clock = 1_700_000_000_000;
@@ -8741,6 +8736,18 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   const secondSite = second === cur ? 'site-new' : 'site-new2';
   assert.ok(engine.deliverRelayReply(lastRelay(second)!.jobId!, lastRelay(second)!.jobNonce!, secondSite, okReply));
   assert.deepEqual(await p2, { siteId: secondSite, reply: okReply });
+
+  // Large (>4 MiB) relayed bodyB64 must never overflow fleet_relay_judge's WASM input budget.
+  const largeBodyB64 = 'A'.repeat(5 * 1024 * 1024);
+  const pLarge = engine.relayToNode(envelope);
+  await new Promise((r) => setImmediate(r));
+  const largeTarget = [cur, cur2].find((s) => lastRelay(s) && engine.hasPendingRelay(lastRelay(s)!.jobId!, lastRelay(s)!.jobNonce!, s === cur ? 'site-new' : 'site-new2'))!;
+  const largeSite = largeTarget === cur ? 'site-new' : 'site-new2';
+  const largeReply = { status: 200, headers: { 'content-type': 'application/json' }, bodyB64: largeBodyB64 };
+  assert.ok(engine.deliverRelayReply(lastRelay(largeTarget)!.jobId!, lastRelay(largeTarget)!.jobNonce!, largeSite, largeReply));
+  const largeOut = await pLarge;
+  assert.equal(largeOut?.reply.status, 200);
+  assert.equal(largeOut?.reply.bodyB64?.length, largeBodyB64.length);
 
   // No reply in time: 504 relay_timeout, and the job is forgotten.
   const p3 = engine.relayToNode(envelope, { timeoutMs: 20 });

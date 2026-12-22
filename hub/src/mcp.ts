@@ -26,11 +26,14 @@ interface Plan {
   batch: boolean;
   private: boolean;
   authType: 'bearer_token' | 'oauth';
+  boundedPrincipal?: string;
+  boundedUserAgent?: string;
   steps: Step[];
 }
 
 interface Step {
   method: string;
+  boundedMethod?: string;
   call?: { name: string; args: ToolArgs; openedSites?: unknown[]; view?: string[]; state: unknown };
   answer?: Answer;
   trace?: Record<string, string>;
@@ -262,9 +265,16 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     const now = Date.now();
     const answer = await answerStep(step, caller, resolvedDeps);
     answers.push(answer);
-    const { principal, userAgent } = caller;
     await recordTurn(
-      { principal, authType: plan.authType, userAgent, method: step.method, now, ...(answer.event ? { event: answer.event } : {}) },
+      {
+        principal: plan.boundedPrincipal ?? caller.principal,
+        authType: plan.authType,
+        userAgent: plan.boundedUserAgent ?? caller.userAgent,
+        method: step.boundedMethod ?? step.method,
+        now,
+        bounded: true,
+        ...(answer.event ? { event: answer.event } : {}),
+      },
       resolvedDeps,
     );
   }

@@ -96,7 +96,6 @@ func efOutPtr() uint32 {
 // handlers are asked in turn for the operations that dispatchWasmRPC does not serve itself. Each reports whether the
 // operation is one of its own.
 var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
-	handleJobsRPC,
 	handleCatalogRPC,
 	handleAgentRPC,
 	handleCallerInputRPC,

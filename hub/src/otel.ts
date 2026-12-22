@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomHex } from './bytes';
 import { flushDevErrorTelemetry, isDevTelemetryEnabled, isDoNotTrackEnabled } from './dev-telemetry';
-import { mayExport, prepareSpans, sendSpans, type OtelEnvConfig, type OtlpSpanInput, type SpanAttributes } from './otlp-export';
+import { mayExport, prepareSpans, sendSpans, type OtelEnvConfig, type OtlpSpanInput, type PreparedNativeSpan, type SpanAttributes } from './otlp-export';
 
 export interface TraceContext {
   traceId: string; // 32 lowercase hex chars (16 bytes)
@@ -13,28 +13,14 @@ export interface TraceContext {
 }
 
 /**
- * Receives each finished span at flush time so the host can re-emit it into the platform's native tracing (on
- * Cloudflare: `tracing.enterSpan`, see `cf-native-spans.ts`). Native spans cannot be backdated, so the sink gets the
- * real start/end in `OtlpSpanInput` and carries them as attributes.
+ * Receives each filtered, bounded span at flush time so the host can re-emit it into the platform's native tracing (on
+ * Cloudflare: `tracing.enterSpan`, see `cf-native-spans.ts`). Go (`otlp.NativeSpans`) builds the name and attributes.
  */
-export type NativeSpanSink = (span: OtlpSpanInput) => void;
+export type NativeSpanSink = (span: PreparedNativeSpan) => void;
 
-/** Upper bound on native spans emitted per flush (one request), so a pathological request cannot flood tracing. */
-export const MAX_NATIVE_SPANS_PER_FLUSH = 128;
-
-/**
- * Span names the hub already opens as Cloudflare native spans (`tracing.enterSpan`) with real timing and the
- * `edgefetch.trace_id` / `edgefetch.span_id` link attributes. The native sink skips them so each appears once.
- */
-export const NATIVELY_EMITTED_SPAN_NAMES: ReadonlySet<string> = new Set(['edgefetch.dispatch']);
-
-function emitNativeSpans(sink: NativeSpanSink | undefined, batch: OtlpSpanInput[]): void {
-  if (!sink) return;
-  let emitted = 0;
+function emitNativeSpans(sink: NativeSpanSink | undefined, batch: PreparedNativeSpan[] | undefined): void {
+  if (!sink || !batch || batch.length === 0) return;
   for (const span of batch) {
-    if (emitted >= MAX_NATIVE_SPANS_PER_FLUSH) break;
-    if (NATIVELY_EMITTED_SPAN_NAMES.has(span.name)) continue;
-    emitted++;
     try {
       sink(span);
     } catch {
@@ -438,7 +424,7 @@ export class RequestTracer {
       const { audience } = prepared;
       if (audience === 'unauth_rejected') return false;
       // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
-      emitNativeSpans(params.nativeSpanSink, prepared.spans);
+      emitNativeSpans(params.nativeSpanSink, prepared.nativeSpans);
       const [otlpOk, devTelOk] = await Promise.all([
         Boolean(prepared.url) && mayExport(audience) ? sendSpans(prepared, params.fetchFn ?? params.env.SAFE_FETCH) : false,
         audience === 'authenticated' && Boolean(prepared.mayReport)

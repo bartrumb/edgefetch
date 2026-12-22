@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 )
@@ -16,6 +17,7 @@ func handleSignInRPC(op string, payload json.RawMessage) (any, bool, error) {
 			SiteTokens string                    `json:"siteTokens"`
 			Shared     string                    `json:"sharedToken"`
 			Issued     *hubrules.IssuedNodeToken `json:"issued"`
+			AuthLogEnv string                    `json:"authLogEnv"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, err
@@ -26,13 +28,24 @@ func handleSignInRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		token, site := in.Request.Credentials()
 		secrets := hubrules.NodeSecrets{Sites: sites, Shared: in.Shared, Malformed: err != nil}
+		decision := hubrules.AuthorizeNode(token, site, secrets, in.Issued)
+		jobID := strings.TrimSpace(in.Request.JobID)
+		jobNonce := strings.TrimSpace(in.Request.JobNonce)
+		tokenHint := "none"
+		if token != "" {
+			tokenHint = hubrules.TokenHint(token)
+		}
 		return map[string]any{
 			"token": token, "siteHint": site, "problems": problems,
-			"decision": hubrules.AuthorizeNode(token, site, secrets, in.Issued),
+			"decision":        decision,
+			"authLog":         hubrules.AuthLogEnabled(in.AuthLogEnv),
+			"tokenHint":       tokenHint,
+			"jobId":           jobID,
+			"jobNonce":        jobNonce,
+			"validJobHeaders": hubrules.ValidJobHeader(jobID) && hubrules.ValidJobHeader(jobNonce),
+			"verifiedIp":      hubrules.VerifiedNodeIP(in.Request.CFConnectingIP, in.Request.XForwardedFor),
+			"selectedShard":   hubrules.SelectNodeShard(in.Request.ShardParam, in.Request.Shards),
 		}, true, nil
-
-	case "token_hint":
-		return changeText(payload, hubrules.TokenHint)
 
 	case "caller_token": // the token of a caller, which of the secrets it is (-1 for none), and what a caller key needs here
 		var in struct {

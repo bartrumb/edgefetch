@@ -59,13 +59,18 @@ export function isCallerAuthorized(request: Request, token?: string, extraToken?
   return matchCallerToken(request, token, extraToken).match >= 0;
 }
 
-export type AgentAuthResult = { ok: true; siteId: string } | { ok: false; reason?: string };
-
-interface NodeAuth {
+export interface NodeAuth {
   token: string;
   siteHint: string;
   problems: string[] | null;
   decision: { ok: boolean; siteId?: string; reason?: string; needsLookup?: boolean };
+  authLog?: boolean;
+  tokenHint?: string;
+  jobId?: string;
+  jobNonce?: string;
+  validJobHeaders?: boolean;
+  verifiedIp?: string;
+  selectedShard?: string;
 }
 
 let reportedSiteTokens: string | undefined;
@@ -73,8 +78,9 @@ let reportedSiteTokens: string | undefined;
 /** Without `issued`, the answer may be that the store has to be asked first. */
 export function readNodeAuth(
   request: Request,
-  env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
+  env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string; EDGEFETCH_AGENT_AUTH_LOG?: string },
   issued?: NodeTokenLookup,
+  shardNames?: string[],
 ): NodeAuth {
   const url = URL.canParse(request.url) ? new URL(request.url) : null;
   const header = (name: string) => request.headers.get(name) ?? '';
@@ -88,9 +94,16 @@ export function readNodeAuth(
       agentSite: header('x-agent-site'),
       upgrade: header('upgrade'),
       protocols: header('sec-websocket-protocol'),
+      jobId: header('x-job-id'),
+      jobNonce: header('x-job-nonce'),
+      cfConnectingIp: header('cf-connecting-ip'),
+      xForwardedFor: header('x-forwarded-for'),
+      shardParam: url?.searchParams.get('shard') ?? '',
+      ...(shardNames?.length ? { shards: shardNames } : {}),
     },
     siteTokens: env.AGENT_TOKENS ?? '',
     sharedToken: env.AGENT_TOKEN ?? '',
+    authLogEnv: env.EDGEFETCH_AGENT_AUTH_LOG ?? '',
     issued: issued && { matchedSite: issued.matchedSite ?? '', hintHasToken: issued.hintHasToken },
   });
   if (auth.problems?.length && reportedSiteTokens !== env.AGENT_TOKENS) {
@@ -98,19 +111,4 @@ export function readNodeAuth(
     console.error(JSON.stringify({ msg: 'edgefetch.agent_tokens_invalid', problems: auth.problems }));
   }
   return auth;
-}
-
-/** `reason` is for the log of the hub, never for the node. */
-export function toAgentAuthResult({ decision }: NodeAuth): AgentAuthResult {
-  return decision.ok ? { ok: true, siteId: decision.siteId ?? '' } : { ok: false, reason: decision.reason };
-}
-
-export function extractAgentCredentials(request: Request): { token: string | null; siteHint: string } {
-  const { token, siteHint } = readNodeAuth(request, {});
-  return { token: token || null, siteHint };
-}
-
-/** What a log line may say about a refused token. Never the token itself. */
-export function agentTokenHint(token: string | null): string {
-  return token ? callCoreWasm<{ text: string }>('token_hint', { text: token }).text : 'none';
 }

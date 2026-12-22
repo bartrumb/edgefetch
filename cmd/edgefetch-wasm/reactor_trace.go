@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
@@ -88,6 +89,9 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"mayReport": errorreport.MayReport(errSpans),
 			"url":       url,
 		}
+		if audience != otlp.UnauthRejected {
+			out["nativeSpans"] = otlp.NativeSpans(spans)
+		}
 		if url == "" || audience == otlp.UnauthRejected {
 			return out, true, nil
 		}
@@ -100,12 +104,19 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Results   []json.RawMessage `json:"results"`
 			Via       string            `json:"via"`
 			EndTimeMs float64           `json:"endTimeMs"`
+			Source    string            `json:"source"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, err
 		}
+		var missFn func(status int, contentType, body string) bool
+		if specID := otlp.WorkdaySpecFromSource(in.Source); specID != "" {
+			missFn = func(status int, contentType, body string) bool {
+				return jobs.IsWorkdayDefinitiveMiss(specID, status, contentType, body)
+			}
+		}
 		spans := []traceSpan{}
-		for _, s := range otlp.FetchSpans(in.Results, in.Via, msToTime(in.EndTimeMs)) {
+		for _, s := range otlp.FetchSpans(in.Results, in.Via, msToTime(in.EndTimeMs), missFn) {
 			spans = append(spans, traceSpan{
 				Name: s.Name, Kind: s.Kind, StatusOK: &s.StatusOK, Attributes: s.Attributes,
 				StartTimeMs: float64(s.Start.UnixMilli()), EndTimeMs: float64(s.End.UnixMilli()),

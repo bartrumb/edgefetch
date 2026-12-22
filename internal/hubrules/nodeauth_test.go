@@ -161,3 +161,34 @@ func TestParseNodeTokens(t *testing.T) {
 		t.Errorf("a problem shows a token: %s", text)
 	}
 }
+
+func TestNodeRouteHelpers(t *testing.T) {
+	if !ValidJobHeader("job_123-ABC") || ValidJobHeader("") || ValidJobHeader("bad space") || ValidJobHeader(strings.Repeat("a", 65)) {
+		t.Fatal("ValidJobHeader failed")
+	}
+	for _, on := range []string{"1", "true", "TRUE", " yes ", "On"} {
+		if !AuthLogEnabled(on) {
+			t.Errorf("AuthLogEnabled(%q) = false, want true", on)
+		}
+	}
+	for _, off := range []string{"", "0", "false", "no", "off", "2"} {
+		if AuthLogEnabled(off) {
+			t.Errorf("AuthLogEnabled(%q) = true, want false", off)
+		}
+	}
+	if got := VerifiedNodeIP("1.2.3.4", "5.6.7.8, 9.10.11.12"); got != "1.2.3.4" {
+		t.Errorf("VerifiedNodeIP cf = %q", got)
+	}
+	if got := VerifiedNodeIP("", "5.6.7.8, , 9.10.11.12 "); got != "9.10.11.12" {
+		t.Errorf("VerifiedNodeIP xff = %q", got)
+	}
+	if got := VerifiedNodeIP("", " , "); got != "" {
+		t.Errorf("VerifiedNodeIP blank = %q", got)
+	}
+	if got := SelectNodeShard(" shard-b ", []string{"shard-a", "shard-b"}); got != "shard-b" {
+		t.Errorf("SelectNodeShard match = %q", got)
+	}
+	if got := SelectNodeShard("unknown", []string{"shard-a", "shard-b"}); got != "shard-a" {
+		t.Errorf("SelectNodeShard fallback = %q", got)
+	}
+}

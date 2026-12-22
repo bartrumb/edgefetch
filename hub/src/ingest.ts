@@ -75,7 +75,7 @@ export async function writeJobManifestToR2(params: {
   collectionId?: string;
   rawReplyText: string;
   now?: number;
-}): Promise<{ ok: true; manifestKey: string; itemCount: number } | { ok: false; error: string }> {
+}): Promise<{ ok: true; manifestKey: string; itemCount: number; siteId?: string } | { ok: false; error: string }> {
   let parsed: { results?: Array<Record<string, unknown>> };
   try {
     parsed = JSON.parse(params.rawReplyText) as typeof parsed;
@@ -86,12 +86,17 @@ export async function writeJobManifestToR2(params: {
     return { ok: false, error: 'empty_results' };
   }
 
-  const { kept } = callCoreWasm<{ kept: Array<{ item: ManifestResultItem; from: number; needsHash: boolean }> }>('ingest_items', {
+  const { kept, siteId: viaSiteId } = callCoreWasm<{
+    kept: Array<{ item: ManifestResultItem; from: number; needsHash: boolean }>;
+    siteId?: string;
+  }>('ingest_items', {
+    via: params.via,
     results: parsed.results.map((r) => ({
       fields: Object.fromEntries(KEPT_FIELDS.map((name) => [name, r?.[name]])),
       body: hasInlineBody(r) ? 'inline' : r?.body === '' ? 'empty' : '',
     })),
   });
+  const effectiveSiteId = params.siteId || viaSiteId || undefined;
   const cleanItems: ManifestResultItem[] = [];
   for (const { item, from, needsHash } of kept) {
     const contentSha256 = needsHash ? await hashOfBody(parsed.results[from]!) : undefined;
@@ -105,7 +110,7 @@ export async function writeJobManifestToR2(params: {
   const manifest: JobManifest = {
     jobId: params.jobId,
     via: params.via,
-    ...(params.siteId ? { siteId: params.siteId } : {}),
+    ...(effectiveSiteId ? { siteId: effectiveSiteId } : {}),
     ...(params.crawlId ? { crawlId: params.crawlId } : {}),
     ...(params.collectionId && isCollectionKey(params.collectionId) ? { collectionId: params.collectionId } : {}),
     fetchedAt: params.now ?? Date.now(),
@@ -116,7 +121,7 @@ export async function writeJobManifestToR2(params: {
   await params.bucket.put(manifestKey, JSON.stringify(manifest), {
     httpMetadata: { contentType: 'application/json' },
   });
-  return { ok: true, manifestKey, itemCount: cleanItems.length };
+  return { ok: true, manifestKey, itemCount: cleanItems.length, ...(effectiveSiteId ? { siteId: effectiveSiteId } : {}) };
 }
 
 /** The fields of a result that the manifest can keep. A body is too large for a WASM call, and only its hash is kept. */

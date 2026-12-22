@@ -14,7 +14,24 @@ var searchHealth websearch.Health
 
 // handleSearchRPC runs a web search (websearch.Search): start it, or pass its state with how a call ended.
 func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
-	if op != "search_step" {
+	switch op {
+	case "relay_search_read":
+		return answerWith(payload, func(in struct {
+			Raw       string `json:"raw"`
+			IsPrivate bool   `json:"isPrivate"`
+		}) map[string]any {
+			out, ok := websearch.ReadNodeRelaySearch(in.Raw, in.IsPrivate)
+			return map[string]any{"ok": ok, "payload": out}
+		})
+	case "relay_search_format":
+		return answerWith(payload, func(in struct {
+			Status int            `json:"status"`
+			Body   map[string]any `json:"body"`
+		}) map[string]any {
+			return websearch.FormatNodeRelaySearch(in.Status, in.Body)
+		})
+	case "search_step":
+	default:
 		return nil, false, nil
 	}
 	var p struct {

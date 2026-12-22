@@ -45,25 +45,33 @@ var (
 
 // ReplyShape tells a caller outside Go which parts of a node's reply Judge reads, so huge page bodies stay out of WASM.
 type ReplyShape struct {
-	AddressFields []string `json:"addressFields"`
-	ActionFields  []string `json:"actionFields"`
-	BodyStatuses  []int    `json:"bodyStatuses"`
-	BodyBytes     int      `json:"bodyBytes"`
-	TextBytes     int      `json:"textBytes"`
-	HeaderBytes   int      `json:"headerBytes"`
-	MaxActions    int      `json:"maxActions"`
+	AddressFields     []string `json:"addressFields"`
+	ActionFields      []string `json:"actionFields"`
+	BodyStatuses      []int    `json:"bodyStatuses"`
+	BodyBytes         int      `json:"bodyBytes"`
+	TextBytes         int      `json:"textBytes"`
+	HeaderBytes       int      `json:"headerBytes"`
+	MaxActions        int      `json:"maxActions"`
+	MaxFrameBytes     int      `json:"maxFrameBytes"`
+	MaxCallBytes      int      `json:"maxCallBytes"`
+	MaxRounds         int      `json:"maxRounds"`
+	MaxTurnsGivenBack int      `json:"maxTurnsGivenBack"`
 }
 
 // ShapeOfReply returns the exact field names and byte bounds Judge inspects.
 func ShapeOfReply() ReplyShape {
 	return ReplyShape{
-		AddressFields: slices.Clone(addressFields),
-		ActionFields:  slices.Clone(actionFields),
-		BodyStatuses:  slices.Clone(bodyStatuses),
-		BodyBytes:     MaxReplyBodyBytes,
-		TextBytes:     MaxReplyTextBytes,
-		HeaderBytes:   MaxReplyHeaderBytes,
-		MaxActions:    MaxActions,
+		AddressFields:     slices.Clone(addressFields),
+		ActionFields:      slices.Clone(actionFields),
+		BodyStatuses:      slices.Clone(bodyStatuses),
+		BodyBytes:         MaxReplyBodyBytes,
+		TextBytes:         MaxReplyTextBytes,
+		HeaderBytes:       MaxReplyHeaderBytes,
+		MaxActions:        MaxActions,
+		MaxFrameBytes:     MaxFrameBytes,
+		MaxCallBytes:      MaxCallBytes,
+		MaxRounds:         MaxRounds,
+		MaxTurnsGivenBack: MaxTurnsGivenBack,
 	}
 }
 

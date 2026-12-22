@@ -75,9 +75,16 @@ export function resetOtlpExportLimitersForTests(): void {
   budgets.public_unauth.refill();
 }
 
+export interface PreparedNativeSpan {
+  name: string;
+  attributes: Record<string, string | number | boolean>;
+}
+
 export interface PreparedSpans {
   /** Without secrets. */
   spans: OtlpSpanInput[];
+  /** Filtered and bounded for native platform tracing (`otlp.NativeSpans`). */
+  nativeSpans?: PreparedNativeSpan[];
   audience: ExportPriority | 'unauth_rejected';
   /** Whether Go errorreport rules consider any span reportable. */
   mayReport?: boolean;
@@ -98,16 +105,33 @@ export function prepareSpans(env: OtelEnvConfig, spans: OtlpSpanInput[], authent
   });
 }
 
-/** The requests in a node's reply, as spans. `isExpectedMiss` knows failures that are answers, such as the 422 of a guessed Workday site. */
+const FETCH_SPAN_FIELDS = [
+  'url',
+  'kind',
+  'status',
+  'outcome',
+  'problem',
+  'durationMs',
+  'rendered',
+  'blockedTrackers',
+  'waf',
+  'trace',
+  'timing',
+] as const;
+
+const MAX_WORKDAY_ERROR_BODY_CHARS = 2_048;
+
+/** The requests in a node's reply, as spans. Go (`otlp.FetchSpans`) classifies Workday probes when `source` names one. */
 export function fetchSpans(params: {
   traceId: string;
   parentSpanId: string;
   via: string;
   endTimeMs: number;
   replyText: string;
+  source?: string;
   isExpectedMiss?: (reply: { status: number; contentType: string; body: string }) => boolean;
 }): OtlpSpanInput[] {
-  const { traceId, parentSpanId, via, endTimeMs, replyText, isExpectedMiss } = params;
+  const { traceId, parentSpanId, via, endTimeMs, replyText, source, isExpectedMiss } = params;
   try {
     const parsed = JSON.parse(replyText) as { results?: unknown };
     const rawResults = Array.isArray(parsed?.results) ? parsed.results : [];
@@ -116,32 +140,46 @@ export function fetchSpans(params: {
     );
     if (objects.length === 0) return [];
     const safeEndMs = Number.isFinite(endTimeMs) && endTimeMs > 0 ? endTimeMs : Date.now();
-    // The pages themselves stay here: a trace has no use for them, and they can be large.
+    // Project only the 11 fields otlp.fetchReport reads so large bodies/screenshots never cross into WASM.
     const reports = objects.slice(0, MAX_FETCH_SPANS).map((result) => {
-      const { body, bodyEncoding, ...report } = result;
-      const status =
-        typeof report.status === 'number' && Number.isFinite(report.status)
-          ? Math.max(0, Math.min(999, Math.trunc(report.status)))
-          : 0;
-      const contentType = typeof report.contentType === 'string' ? report.contentType : '';
-      const outcome = typeof report.outcome === 'string' ? report.outcome : '';
-      let expectedMiss = false;
+      const projected: Record<string, unknown> = {};
+      for (const field of FETCH_SPAN_FIELDS) {
+        if (result[field] !== undefined) projected[field] = result[field];
+      }
+      const outcome = typeof result.outcome === 'string' ? result.outcome : '';
+      const contentType = typeof result.contentType === 'string' ? result.contentType : '';
+      const textBody = result.bodyEncoding === 'base64' ? '' : typeof result.body === 'string' ? result.body : '';
       if (isExpectedMiss && outcome !== 'ok') {
+        const status =
+          typeof result.status === 'number' && Number.isFinite(result.status)
+            ? Math.max(0, Math.min(999, Math.trunc(result.status)))
+            : 0;
         try {
-          expectedMiss = Boolean(
-            isExpectedMiss({
-              status,
-              contentType,
-              body: bodyEncoding === 'base64' ? '' : typeof body === 'string' ? body : '',
-            }),
-          );
+          projected.expectedMiss = Boolean(isExpectedMiss({ status, contentType, body: textBody }));
         } catch {
-          expectedMiss = false;
+          projected.expectedMiss = false;
+        }
+      } else if (source && outcome !== 'ok') {
+        if (contentType) projected.contentType = contentType.slice(0, 128);
+        if (result.bodyEncoding === 'base64') {
+          if (typeof result.body === 'string' && result.body.length > 0) {
+            projected.body = 'x'.repeat(MAX_WORKDAY_ERROR_BODY_CHARS + 1);
+          }
+        } else if (textBody) {
+          projected.body =
+            textBody.length > MAX_WORKDAY_ERROR_BODY_CHARS
+              ? textBody.slice(0, MAX_WORKDAY_ERROR_BODY_CHARS + 1)
+              : textBody;
         }
       }
-      return { ...report, expectedMiss };
+      return projected;
     });
-    const { spans } = callCoreWasm<{ spans: OtlpSpanInput[] }>('fetch_spans', { results: reports, via, endTimeMs: safeEndMs });
+    const { spans } = callCoreWasm<{ spans: OtlpSpanInput[] }>('fetch_spans', {
+      results: reports,
+      via,
+      endTimeMs: safeEndMs,
+      ...(source ? { source } : {}),
+    });
     return spans.map((span) => ({ ...span, traceId, parentSpanId, spanId: randomHex(8) }));
   } catch {
     return [];

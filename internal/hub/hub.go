@@ -20,7 +20,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1214,8 +1213,8 @@ func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome)
 // ListAgents returns fleet status across all currently connected WebSocket workers.
 func (s *Server) ListAgents() map[string]any {
 	s.mu.Lock()
-	list := make([]AgentInfo, 0, len(s.agents))
-	ips := make(map[string]bool)
+	rawList := make([]AgentInfo, 0, len(s.agents))
+	viewNodes := make([]fleet.ViewNode, 0, len(s.agents))
 	for _, sess := range s.agents {
 		sess.mu.Lock()
 		info := AgentInfo{
@@ -1233,14 +1232,17 @@ func (s *Server) ListAgents() map[string]any {
 		if !sess.lastJobAt.IsZero() {
 			info.LastJobAt = sess.lastJobAt.UnixMilli()
 		}
-		if sess.publicIP != "" {
-			ips[sess.publicIP] = true
-		}
+		pubIP := sess.publicIP
 		sess.mu.Unlock()
-		list = append(list, info)
+		rawList = append(rawList, info)
+		viewNodes = append(viewNodes, fleet.ViewNode{SiteID: info.SiteID, PublicIP: pubIP})
 	}
 	s.mu.Unlock()
-	sort.Slice(list, func(i, j int) bool { return list[i].SiteID < list[j].SiteID })
+	order, distinctIPs := fleet.ViewOrder(viewNodes)
+	list := make([]AgentInfo, len(order))
+	for i, idx := range order {
+		list[i] = rawList[idx]
+	}
 
 	trackerAvail := false
 	var trackerVer any
@@ -1253,7 +1255,7 @@ func (s *Server) ListAgents() map[string]any {
 	}
 	return map[string]any{
 		"connected":                len(list),
-		"distinctPublicIps":        len(ips),
+		"distinctPublicIps":        distinctIPs,
 		"trackerBlockingAvailable": trackerAvail,
 		"trackerListVersion":       trackerVer,
 		"agents":                   list,

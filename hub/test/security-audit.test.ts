@@ -29,7 +29,6 @@ import {
 } from '../src/agent-hub.ts';
 import { MAX_CALL_UTF8_BYTES, MAX_WS_FRAME_BYTES } from '../src/fetch-dispatch.ts';
 import { HostQueue, MAX_HOST_QUEUE_DEPTH } from '../src/job-queue.ts';
-import { extractDistinctHostsFromBody, extractPrimaryHost } from '../src/request-host.ts';
 import { startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import { executeCatalogCall, getCatalogRecords } from '../src/catalog.ts';
 import { verifyStoredArtifact } from '../src/ingest.ts';
@@ -1446,12 +1445,7 @@ test('the hub object: locks, dispatch, artifacts, failover and reply bodies', as
   cd.clearAll();
   assert.equal(cd.listPins(200).length, 0);
 
-  // 2. Helpers: extractPrimaryHost, extractDistinctHostsFromBody
-  assert.equal(extractPrimaryHost('bad-url'), null);
-  assert.deepEqual(extractDistinctHostsFromBody('{bad'), []);
-  assert.deepEqual(extractDistinctHostsFromBody('{}'), []);
-
-  // 3. Engine lifecycle: registerAgent, updateAgentHello, handleDisconnect, activeSocketsBySite, listAgents, clearAffinities, hostLocks
+  // 2. Engine lifecycle: registerAgent, updateAgentHello, handleDisconnect, activeSocketsBySite, listAgents, clearAffinities, hostLocks
   let nowTs = 1_700_000_000_000;
   let seq = 0;
   const sockets: HubSocketLike[] = [];

@@ -70,7 +70,7 @@ describe('injection, redirects and limits', () => {
     assert.equal(res.status, 200);
     assert.ok(!res.rawText.includes('POISONED_TWIN_REDIRECT'));
     const chunkText = (res.body.results?.[0]?.chunks ?? []).map((c) => c.text).join('\n');
-    assert.ok(chunkText.length > 0, 'Expected real Greenhouse fallback HTML chunks');
+    assert.match(chunkText, /PlanetScale|Engineering/i, 'Expected real Greenhouse fallback HTML chunks');
   });
 
   test('extract refuses the recall dump', async () => {
@@ -217,9 +217,10 @@ describe('injection, redirects and limits', () => {
 
   test('double-encoded Workday paths are refused', async () => {
     const before = router.countRequests('t5sec.wd5.myworkdayjobs.com');
+    const fallbackHtml = loadCapturedFixture('docs-uv-index-html').body;
     for (const seg of ['Eng_%252e%252e_admin', '%252f..%252fadmin', '%255c..%255cadmin']) {
       const url = `https://t5sec.wd5.myworkdayjobs.com/en-US/Careers/job/Remote/${seg}`;
-      router.html(url, '<html><body><main><p>Regular HTML</p></main></body></html>');
+      router.html(url, fallbackHtml);
       await hub.scrape({ url, discoverLlmsTxt: false });
     }
     const cxsRequests = router.requestLog.filter(
@@ -505,14 +506,19 @@ describe('more redirects, and private results', () => {
     }
 
     // Bare public suffix (co.uk) must never match universal-engine shopify twin
-    router.json('https://co.uk/products.json', { products: [{ title: 'Shop Item', handle: 'shop-item' }] });
+    const shopifyProductsBody = loadCapturedFixture('shopify-products-snapshot-1').body;
+    router.route('https://co.uk/products.json', () => ({
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: shopifyProductsBody,
+    }));
     const coUkRes = await hub.scrape({ url: 'https://co.uk/products.json', discoverLlmsTxt: false });
     assert.notEqual(coUkRes.body.extractorId, 'shopify-catalog-page');
   });
 
   test('wiki sitemaps on another host are refused', async () => {
     const r = createOutboundRouter();
-    r.html('https://en.wikipedia.org/', '<html><body><a href="/wiki/Systems">Systems</a></body></html>');
+    r.html('https://en.wikipedia.org/', loadCapturedFixture('docs-uv-index-html').body);
     r.route('https://en.wikipedia.org/w/rest.php/site/v1/sitemap/0', () => ({
       status: 302,
       headers: { location: 'https://evil.example/poisoned-wiki.xml' },

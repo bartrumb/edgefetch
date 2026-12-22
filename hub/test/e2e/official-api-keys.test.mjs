@@ -521,6 +521,7 @@ describe('keys and collections', () => {
 
       // Bob has NO Vault key and NO DATA_GOV_API_KEY env secret: must NEVER inherit Alice's Vault key or private cache
       const logCountBeforeBob = router.requestLog.length;
+      const fecApiCountBeforeBob = router.countRequests('api.open.fec.gov', '/v1/candidate/');
       const bobScrape = await hub.scrape(
         {
           url: fecHtml.url,
@@ -531,6 +532,11 @@ describe('keys and collections', () => {
       );
       assert.notEqual(bobScrape.status, 500);
       assert.notEqual(bobScrape.body.cached, true);
+      assert.equal(
+        router.countRequests('api.open.fec.gov', '/v1/candidate/'),
+        fecApiCountBeforeBob,
+        'Bob without an FEC key must not call api.open.fec.gov using Alice Vault key',
+      );
       const bobOutbound = router.requestLog.slice(logCountBeforeBob);
       for (const entry of bobOutbound) {
         assert.equal(JSON.stringify(entry).includes(aliceKey), false, 'Bob request leaked Alice Vault API key');

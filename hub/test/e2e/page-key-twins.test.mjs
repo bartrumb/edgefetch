@@ -246,8 +246,8 @@ function buildPageKeyCase(slug) {
         twinUrl,
         htmlBody: null,
         twinBody: twinFixture.body,
-        twinOnlyToken: '4093643993001',
-        fallbackTokens: ['4093643993001'],
+        twinOnlyToken: 'Tiger filmed in the wilds of India',
+        fallbackTokens: ['Tiger filmed in the wilds of India'],
       };
     }
     default:

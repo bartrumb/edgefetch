@@ -291,7 +291,7 @@ describe('injection, redirects and limits', () => {
     const gzBytes = gzipSync(Buffer.from(bigXml, 'utf8'));
 
     r.binary('https://t5gz-r3.example.com/sitemap.xml', gzBytes, 'application/gzip');
-    r.html('https://t5gz-r3.example.com/', '<html><body><a href="/home-only">Home</a></body></html>');
+    r.html('https://t5gz-r3.example.com/', loadCapturedFixture('rubygems-rails-html').body);
 
     await withFreshHub({ router: r }, async (h) => {
       const mapRes = await h.fetch('/v1/map', {
@@ -448,7 +448,7 @@ describe('more redirects, and private results', () => {
     r.text('https://evil.example/evil-llms.txt', '# Evil\n- [Pwned](https://evil.example/pwned-page)\n- [Victim Poison](https://victim-map1.example.com/injected-llms)\n');
 
     // Case B: home 200 OK, sitemap index points to child sub.xml which 302 -> evil.example
-    r.html('https://victim-map2.example.com/', '<html><body><a href="/home">Home</a></body></html>');
+    r.html('https://victim-map2.example.com/', loadCapturedFixture('rubygems-rails-html').body);
     r.text(
       'https://victim-map2.example.com/sitemap.xml',
       '<?xml version="1.0"?><sitemapindex><sitemap><loc>https://victim-map2.example.com/sub.xml</loc></sitemap></sitemapindex>',
@@ -479,7 +479,7 @@ describe('more redirects, and private results', () => {
       });
       assert.equal(m2.status, 200);
       const links2 = (await m2.json()).links ?? [];
-      assert.ok(links2.includes('https://victim-map2.example.com/home'));
+      assert.ok(links2.includes('https://victim-map2.example.com/explore'));
       assert.ok(!links2.some((l) => l.includes('injected-by-evil')), `map2 parsed poisoned child sitemap: ${JSON.stringify(links2)}`);
     });
   });

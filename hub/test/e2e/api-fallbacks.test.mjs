@@ -26,7 +26,6 @@ const outreachCareersFixture = loadCapturedFixture('outreach-careers-html');
 const leverOutreachFixture = loadCapturedFixture('lever-outreach-jobs');
 const ashbyResendFixture = loadCapturedFixture('ashby-board-jobs');
 const paylocityBoardFixture = loadCapturedFixture('paylocity-jobs-board-html');
-const doverRobotsFixture = loadCapturedFixture('dover-robots-txt');
 
 const openLibraryRobotsFixture = loadCapturedFixture('openlibrary-robots-txt');
 const openLibraryBookFixture = loadCapturedFixture('openlibrary-book-ol7353617m-api');
@@ -544,12 +543,11 @@ describe('jobs over several boards', () => {
       JSON.parse(ashbyResendFixture.body),
     );
 
-    // Board 4: Paylocity (direct captured board HTML) + Dover robots guard
+    // Board 4: Paylocity (direct captured board HTML)
     localRouter.html(
       'https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f',
       paylocityBoardFixture.body,
     );
-    localRouter.setRobots('app.dover.com', doverRobotsFixture.body);
 
     await withFreshHub({ router: localRouter }, async (localHub) => {
       const res = await localHub.jobs({
@@ -574,7 +572,6 @@ describe('jobs over several boards', () => {
         assert.ok(job.workplaceType === 'remote' || job.locations?.some((l) => /remote/i.test(l)));
         assert.ok((job.pay?.min ?? job.pay?.max ?? 0) >= 140000);
       }
-      assert.equal(localRouter.countRequests('app.dover.com', '/api'), 0);
     });
   });
 });

@@ -683,6 +683,7 @@ describe('crawls (2)', () => {
         discoverLlmsTxt: false,
       });
       assert.equal(piiRes.status, 200);
+      assert.match(piiRes.body.markdown, /byroot/);
       assert.equal(piiRes.body.markdown.includes('jean.boussier@gmail.com'), false);
     });
   });

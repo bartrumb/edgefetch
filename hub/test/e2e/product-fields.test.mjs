@@ -15,13 +15,18 @@ const wcYithemesHtml = loadCapturedFixture('woocommerce-yithemes-product-html');
 const wcYithemesApi = loadCapturedFixture('woocommerce-yithemes-product-api');
 const wcYithemesProduct = JSON.parse(wcYithemesApi.body)[0];
 
-/** Strip existing product metadata tags from a real captured HTML page and inject one test head snippet. */
-function withTestProductHead(rawHtml, headSnippet) {
-  const stripped = rawHtml
+/** Strip embedded JSON-LD, Shopify `var meta`, and OG/product meta tags from a real captured HTML page. */
+function stripEmbeddedProductMeta(rawHtml) {
+  return rawHtml
     .replace(/<script[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<script[^>]*>[^<]*\bvar\s+meta\s*=[\s\S]*?<\/script>/gi, '')
     .replace(/<link[^>]*rel=["']canonical["'][^>]*>/gi, '')
     .replace(/<meta[^>]*property=["'](?:og:url|og:title|product:price:[^"']*|og:price:[^"']*)["'][^>]*>/gi, '');
-  return stripped.replace(/<\/head>/i, `${headSnippet}\n</head>`);
+}
+
+/** Strip existing product metadata tags from a real captured HTML page and inject one test head snippet. */
+function withTestProductHead(rawHtml, headSnippet) {
+  return stripEmbeddedProductMeta(rawHtml).replace(/<\/head>/i, `${headSnippet}\n</head>`);
 }
 
 describe('product fields', () => {
@@ -89,7 +94,10 @@ describe('product fields', () => {
 
   test('a Shopify page on its own domain fills product and json', async () => {
     const router = createOutboundRouter();
-    router.html('https://store.xkcd.com/products/xkc-tshirt-00073-sudo', shopifySudoHtml.body);
+    router.html(
+      'https://store.xkcd.com/products/xkc-tshirt-00073-sudo',
+      stripEmbeddedProductMeta(shopifySudoHtml.body),
+    );
     router.json('https://store.xkcd.com/products/xkc-tshirt-00073-sudo.json', JSON.parse(shopifySudoApi.body));
     await withFreshHub({ router }, async (hub) => {
       const res = await hub.scrape({
@@ -102,6 +110,7 @@ describe('product fields', () => {
         discoverLlmsTxt: false,
       });
       assert.equal(res.status, 200);
+      assert.ok(router.countRequests('store.xkcd.com', '/products/xkc-tshirt-00073-sudo.json') >= 1);
       assert.equal(res.body.product?.sku, shopifyFirstVariant.sku);
       assert.equal(res.body.product?.price, Number(shopifyFirstVariant.price));
       assert.equal(res.body.product?.currency, shopifyFirstVariant.price_currency);
@@ -235,6 +244,7 @@ describe('product field edge cases (2)', () => {
         discoverLlmsTxt: false,
       });
       assert.equal(res.status, 200);
+      assert.ok(r.countRequests('store.xkcd.com', '/products/xkc-tshirt-00073-sudo.json') >= 1);
       assert.equal(res.body.product?.sku, 'EXPLICIT-SKU');
       assert.equal(res.body.product?.price, 1999);
       assert.equal(res.body.product?.currency, 'USD');

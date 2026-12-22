@@ -46,6 +46,8 @@ type Assignment struct {
 	// Pins are the hosts' nodes for the next PinMs.
 	Pins  map[string]string `json:"pins"`
 	PinMs int64             `json:"pinMs"`
+	// EligibleNodes is how many connected nodes satisfied OnlySite and NeedsBrowser.
+	EligibleNodes int `json:"eligibleNodes"`
 }
 
 // AddressKey is how a node's public address is named next to site IDs.
@@ -66,6 +68,7 @@ func Assign(round Round) Assignment {
 		}
 		nodes = append(nodes, n)
 	}
+	out.EligibleNodes = len(nodes)
 	stamp := round.LastStamp
 	for _, n := range nodes {
 		stamp = max(stamp, n.LastJobAt)

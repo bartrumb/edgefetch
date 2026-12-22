@@ -83,10 +83,7 @@ func PlanStorage(body string, ask StorageAsk) (Storage, *Refusal) {
 			ask.IsMember = ask.UserID != tenant.Owner && ask.UserID != "anonymous"
 		}
 	}
-	traceSource := ask.Source
-	if len(traceSource) > 64 {
-		traceSource = traceSource[:64]
-	}
+	traceSource := cutStorageRunes(ask.Source, 64)
 	plan := Storage{
 		RawRequests:     []string{},
 		CollectionKey:   ask.CollectionKey,
@@ -189,4 +186,18 @@ func uploadPolicy(plan Storage, ask StorageAsk, mayStoreSets, wantsPrivateSet bo
 		policy.Mode, policy.SetUserID = "sets", ask.UserID
 	}
 	return policy
+}
+
+func cutStorageRunes(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if n == maxLen {
+			return s[:i]
+		}
+		n++
+	}
+	return s
 }

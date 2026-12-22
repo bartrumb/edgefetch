@@ -191,7 +191,11 @@ class FetchDispatch {
     for (let round = 0; pending.length > 0 && round < maxRounds; round++) {
       const nodes = this.engine.activeSocketsBySite();
       if (nodes.length === 0) break;
-      const batches = this.assign(pending, nodes);
+      const { batches, eligibleNodes } = this.assign(pending, nodes);
+      if (eligibleNodes === 0) {
+        if (this.tried.every((names) => names.length === 0)) return this.noNode();
+        break;
+      }
       if (batches.length === 0) {
         if (this.tried.every((names) => names.length === 0)) return this.allCoolingDown();
         break;
@@ -218,8 +222,8 @@ class FetchDispatch {
   }
 
   /** Splits the requests over nodes, and remembers which node each host stays with. */
-  private assign(pending: number[], nodes: ConnectedNode[]): NodeBatch[] {
-    const { batches, pins, pinMs } = this.engine.assign({
+  private assign(pending: number[], nodes: ConnectedNode[]): { batches: NodeBatch[]; eligibleNodes: number } {
+    const { batches, pins, pinMs, eligibleNodes } = this.engine.assign({
       requests: this.facts.requests,
       pending,
       tried: this.tried,
@@ -231,11 +235,14 @@ class FetchDispatch {
     });
     const now = this.engine.now();
     for (const [host, siteId] of Object.entries(pins)) this.engine.affinities.setStickyHost(host, siteId, now + pinMs);
-    return batches.map(({ siteId, requests, ...batch }) => ({
-      ...nodes.find((n) => n.att.siteId === siteId)!,
-      indices: requests,
-      ...batch,
-    }));
+    return {
+      eligibleNodes,
+      batches: batches.map(({ siteId, requests, ...batch }) => ({
+        ...nodes.find((n) => n.att.siteId === siteId)!,
+        indices: requests,
+        ...batch,
+      })),
+    };
   }
 
   private allCoolingDown(): Failure {

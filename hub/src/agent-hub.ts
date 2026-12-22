@@ -72,6 +72,7 @@ interface Assignment {
   batches: Array<{ siteId: string; requests: number[]; hosts: string[]; job: NodeJob; policy?: ArtifactDispatchPolicy }>;
   pins: Record<string, string>;
   pinMs: number;
+  eligibleNodes: number;
 }
 
 export const MAX_REPLY_BYTES = 20 << 20; // 20 MiB decompressed cap
@@ -634,7 +635,7 @@ export class AgentHubEngine {
       const reply = await this.sendRelay(ws, att.siteId, envelope, opts);
       const { action, record } = callCoreWasm<{ action: 'retry' | 'return'; record: '' | 'ok' | 'err' }>('fleet_relay_judge', {
         status: reply.status,
-        bodyB64: reply.bodyB64 ?? '',
+        bodyB64: reply.bodyB64 && reply.bodyB64.length <= 4096 ? reply.bodyB64 : '',
         hasMore: attempt + 1 < order.length,
       });
       if (record) this.recordSocketJob(ws, att, record);

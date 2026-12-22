@@ -119,9 +119,10 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
       return Response.json({ error: e instanceof TooLarge ? 'reply_too_large' : 'bad_reply' }, { status: 400 });
     }
     const reply = parsed as RelayReplyBody;
+    const rawStatus = (parsed as { status?: unknown } | null)?.status;
     const { ok: validReply } = callCoreWasm<{ ok: boolean }>('node_relay_reply_check', {
       isObject: Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed)),
-      status: (parsed as { status?: unknown } | null)?.status,
+      status: typeof rawStatus === 'number' ? rawStatus : null,
     });
     if (!validReply) {
       return Response.json({ error: 'bad_reply' }, { status: 400 });
@@ -167,7 +168,7 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
     return Response.json(
       callCoreWasm<Record<string, unknown>>('relay_search_format', {
         status: out.status,
-        body: out.body && typeof out.body === 'object' ? out.body : {},
+        body: out.body && typeof out.body === 'object' && !Array.isArray(out.body) ? out.body : {},
       }),
     );
   }

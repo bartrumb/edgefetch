@@ -611,8 +611,18 @@ func TestAttemptBudgetJobFailureRoutedReplyAndHelpers(t *testing.T) {
 		NeedsBrowser: true,
 		Now:          1_000,
 	})
-	if len(out.Batches) != 1 || out.Batches[0].SiteID != "browser" {
-		t.Fatalf("Assign NeedsBrowser = %+v, want [browser]", out.Batches)
+	if out.EligibleNodes != 1 || len(out.Batches) != 1 || out.Batches[0].SiteID != "browser" {
+		t.Fatalf("Assign NeedsBrowser = %+v, want EligibleNodes=1 [browser]", out)
+	}
+	noBrowserOut := Assign(Round{
+		Requests:     []Request{{ID: "r0", URL: "https://example.com/", Host: "example.com", NeedsBrowser: true}},
+		Pending:      []int{0},
+		Nodes:        []fleet.Node{{Candidate: fleet.Candidate{SiteID: "plain"}, MaxJobs: 1}},
+		NeedsBrowser: true,
+		Now:          1_000,
+	})
+	if noBrowserOut.EligibleNodes != 0 || len(noBrowserOut.Batches) != 0 {
+		t.Fatalf("Assign with no browser node = %+v, want EligibleNodes=0", noBrowserOut)
 	}
 	if got := DistinctSites([]string{"b", "a", "b", "", "c"}); got != "b+a+c" {
 		t.Fatalf("DistinctSites = %q, want b+a+c", got)

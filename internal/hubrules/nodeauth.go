@@ -123,8 +123,8 @@ func AuthLogEnabled(raw string) bool {
 
 // VerifiedNodeIP picks cf-connecting-ip when present, else the rightmost non-empty entry of x-forwarded-for.
 func VerifiedNodeIP(cfConnectingIP, xForwardedFor string) string {
-	if cfConnectingIP != "" {
-		return cfConnectingIP
+	if ip := strings.TrimSpace(cfConnectingIP); ip != "" {
+		return ip
 	}
 	if xForwardedFor == "" {
 		return ""

@@ -6,31 +6,38 @@ type Payload = Record<string, unknown>;
 
 const asObject = (value: unknown): Payload => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Payload) : {});
 
-const MAX_WASM_FIELD_CHARS = 16_384;
-const MAX_WASM_PAYLOAD_BUDGET = 262_144;
+const MAX_CALLER_INPUT_JSON = 1 << 20; // 1 MiB ceiling well below 4 MiB WASM input cap
 
-function boundForWasm(value: unknown, depth = 0, budget = { left: MAX_WASM_PAYLOAD_BUDGET }): unknown {
-  if (typeof value === 'string') {
-    const cap = Math.min(MAX_WASM_FIELD_CHARS, Math.max(64, budget.left));
-    const cut = value.length > cap ? value.slice(0, cap) : value;
-    budget.left = Math.max(0, budget.left - cut.length);
-    return cut;
+function fitsWasm(obj: Payload): boolean {
+  try {
+    return JSON.stringify(obj).length <= MAX_CALLER_INPUT_JSON;
+  } catch {
+    return false;
   }
-  if (!value || typeof value !== 'object') return value;
-  if (Array.isArray(value)) {
-    if (depth >= 3) return value.length > 0 ? [1] : [];
-    return value.slice(0, 64).map((v) => boundForWasm(v, depth + 1, budget));
+}
+
+function hasOversizedCookie(cookies: unknown, headers: unknown): boolean {
+  if (typeof cookies === 'string' ? cookies.trim() !== '' : Array.isArray(cookies) ? cookies.length > 0 : Boolean(cookies && typeof cookies === 'object' && Object.keys(cookies).length > 0)) {
+    return true;
   }
-  const entries = Object.entries(value as Payload);
-  if (depth >= 3) return entries.length > 0 ? { _: 1 } : {};
-  const out: Payload = {};
-  for (const [k, v] of entries.slice(0, 128)) out[k] = boundForWasm(v, depth + 1, budget);
-  return out;
+  const isCookieName = (k: unknown) =>
+    typeof k === 'string' && ['cookie', 'cookie2', 'set-cookie'].includes(k.trim().toLowerCase());
+  if (Array.isArray(headers)) return headers.some((pair) => Array.isArray(pair) && isCookieName(pair[0]));
+  if (headers && typeof headers === 'object') {
+    return Object.entries(headers as Payload).some(([k, v]) => isCookieName(k) && v != null && String(v).trim() !== '');
+  }
+  return false;
 }
 
 function readCaller(payload: unknown, userId?: string): { private: boolean; headers: boolean } {
+  const { visibility, headers, cookies, auth, useConnectedMcp, preferMcp, apiKeys } = asObject(payload);
+  const projected: Payload = { visibility, headers, cookies, auth, useConnectedMcp, preferMcp, apiKeys };
+  if (!fitsWasm(projected)) {
+    // Fail closed when caller-auth/header fields alone exceed 1 MiB so private data can never enter a shared cache.
+    return { private: true, headers: Boolean(headers) };
+  }
   return callCoreWasm('caller_private', {
-    payload: boundForWasm(asObject(payload)),
+    payload: projected,
     userId: userId ?? getActiveCallerAuthContext()?.userId ?? '',
   });
 }
@@ -50,10 +57,19 @@ export function hasCookieHeader(request: Request): boolean {
 
 /** The answer to a caller who sends session cookies, null for all others. */
 export function cookiesRefused(payload: unknown, isPrivate = true, cookieHeader = false): Payload | null {
-  const obj = asObject(payload);
-  if (!obj.cookies && !obj.headers && !cookieHeader) return null;
+  const { cookies, headers } = asObject(payload);
+  if (!cookies && !headers && !cookieHeader) return null;
+  const projected: Payload = { cookies, headers };
+  if (!fitsWasm(projected)) {
+    if (!cookieHeader && !hasOversizedCookie(cookies, headers)) return null;
+    return callCoreWasm<{ refusal: Payload | null }>('caller_cookies', {
+      payload: { cookies: 'oversized' },
+      cookieHeader,
+      private: isPrivate,
+    }).refusal;
+  }
   return callCoreWasm<{ refusal: Payload | null }>('caller_cookies', {
-    payload: boundForWasm(obj),
+    payload: projected,
     cookieHeader,
     private: isPrivate,
   }).refusal;

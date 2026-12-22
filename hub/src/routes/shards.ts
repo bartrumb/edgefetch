@@ -25,8 +25,12 @@ export function createShards(env: Env) {
     const req: Record<string, unknown> = { shardSeq: multiShardCursor++, shards: shardNames };
     if (typeof hint === 'string') req.shardHint = hint;
     else if (hint?.url) req.shardHintUrl = hint.url;
-    else if (hint?.body) req.shardHintBody = hint.body;
-    return runFleetPlan(req).shardOrder ?? shardNames;
+    else if (hint?.body && hint.body.length <= 1 << 20) req.shardHintBody = hint.body;
+    try {
+      return runFleetPlan(req).shardOrder ?? shardNames;
+    } catch {
+      return shardNames;
+    }
   };
 
   interface MergedShardResult {

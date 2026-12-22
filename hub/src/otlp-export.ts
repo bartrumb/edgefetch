@@ -161,7 +161,16 @@ export function fetchSpans(params: {
         }
       } else if (source && outcome !== 'ok') {
         if (contentType) projected.contentType = contentType.slice(0, 128);
-        if (textBody && textBody.length <= MAX_WORKDAY_ERROR_BODY_CHARS) projected.body = textBody;
+        if (result.bodyEncoding === 'base64') {
+          if (typeof result.body === 'string' && result.body.length > 0) {
+            projected.body = 'x'.repeat(MAX_WORKDAY_ERROR_BODY_CHARS + 1);
+          }
+        } else if (textBody) {
+          projected.body =
+            textBody.length > MAX_WORKDAY_ERROR_BODY_CHARS
+              ? textBody.slice(0, MAX_WORKDAY_ERROR_BODY_CHARS + 1)
+              : textBody;
+        }
       }
       return projected;
     });

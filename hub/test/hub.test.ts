@@ -55,7 +55,7 @@ import { encodeBodyForWire } from '../src/bytes.ts';
 import { validateCallRobotsPolicy } from '../src/robots-bypass.ts';
 import { deriveMarkdownDocument } from '../src/stored-pages.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
-import { stripInvisible } from '../src/markdown-checks.ts';
+import { stripInvisible } from './support/markdown-checks.ts';
 
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.ts';

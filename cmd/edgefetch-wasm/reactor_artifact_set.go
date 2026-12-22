@@ -3,9 +3,63 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactpage"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
+	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 )
+
+// handleArtifactSetRPC plans R2 lookups for an artifact set (private-first, preferred-retention-first) and exposes Go's
+// set limits and 404 refusal.
+func handleArtifactSetRPC(op string, payload json.RawMessage) (any, bool, error) {
+	if op != "artifact_set_plan" {
+		return nil, false, nil
+	}
+	var p struct {
+		SHA         string `json:"sha"`
+		Retention   string `json:"retention"`
+		UserID      string `json:"userId"`
+		PrivateOnly bool   `json:"privateOnly"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, true, err
+	}
+	order := []string{"transient", "stored"}
+	if p.Retention == "stored" {
+		order = []string{"stored", "transient"}
+	}
+	type candidate struct {
+		Key       string  `json:"key"`
+		Retention string  `json:"retention"`
+		Owner     *string `json:"owner,omitempty"`
+	}
+	lookups := make([]candidate, 0, 4)
+	if p.UserID != "" {
+		owner := p.UserID
+		for _, ret := range order {
+			key, err := storagekeys.Key(storagekeys.Object{Kind: "set-index", Retention: ret, SHA256: p.SHA, UserID: &owner})
+			if err != nil {
+				return nil, true, err
+			}
+			lookups = append(lookups, candidate{Key: key, Retention: ret, Owner: &owner})
+		}
+	}
+	if !p.PrivateOnly {
+		for _, ret := range order {
+			key, err := storagekeys.Key(storagekeys.Object{Kind: "set-index", Retention: ret, SHA256: p.SHA})
+			if err != nil {
+				return nil, true, err
+			}
+			lookups = append(lookups, candidate{Key: key, Retention: ret})
+		}
+	}
+	return map[string]any{
+		"maxBytes":      artifactset.MaxBytes,
+		"maxIndexBytes": artifactset.MaxIndexBytes,
+		"notFound":      artifactpage.NotFound,
+		"lookups":       lookups,
+	}, true, nil
+}
 
 // The artifact set ops for hub/src/artifact-set.ts. All take the index JSON as the raw payload; reading and hashing
 // the stored objects stays in the Worker. Offsets are UTF-16 code units.
@@ -36,11 +90,12 @@ func handleArtifactSetRawRPC(op string, meta json.RawMessage, raw string) (any, 
 	}
 	switch op {
 	case "artifact_set_check":
-		return map[string]any{"ok": true, "summary": x.Summary(m.SHA, m.Retention), "blocks": x.Blocks}, true, nil
+		return map[string]any{"ok": true, "summary": x.Summary(m.SHA, m.Retention), "blocks": x.Blocks, "blockTuples": x.BlockTuples()}, true, nil
 
 	case "artifact_set_page":
 		// One unit more on each side, so the Worker never splits a surrogate pair at the edge of a page.
-		span := x.Covering(max(0, m.Offset-1), m.Limit+2, true)
+		off := min(m.Offset, artifactset.MaxBytes)
+		span := x.Covering(max(0, off-1), m.Limit+2, true)
 		return map[string]any{
 			"ok": true, "totalChars": x.Chars, "totalBytes": x.Bytes, "contentSha256": x.SHA256,
 			"offset": span.Offset, "blocks": x.Blocks[span.First : span.First+span.Count],

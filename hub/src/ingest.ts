@@ -87,19 +87,22 @@ export async function writeJobManifestToR2(params: {
   }
 
   const { kept, siteId: viaSiteId } = callCoreWasm<{
-    kept: Array<{ item: ManifestResultItem; from: number; needsHash: boolean }>;
+    kept: Array<{ item: ManifestResultItem; from: number; needsHash: boolean; hashField?: 'body' | 'bodyBase64'; hashIsBase64?: boolean }>;
     siteId?: string;
   }>('ingest_items', {
     via: params.via,
     results: parsed.results.map((r) => ({
       fields: Object.fromEntries(KEPT_FIELDS.map((name) => [name, r?.[name]])),
-      body: hasInlineBody(r) ? 'inline' : r?.body === '' ? 'empty' : '',
+      hasBody: typeof r?.body === 'string' && r.body !== '',
+      bodyEmpty: r?.body === '',
+      hasBodyBase64: typeof r?.bodyBase64 === 'string' && r.bodyBase64 !== '',
+      bodyEncoding: typeof r?.bodyEncoding === 'string' ? r.bodyEncoding : '',
     })),
   });
   const effectiveSiteId = params.siteId || viaSiteId || undefined;
   const cleanItems: ManifestResultItem[] = [];
-  for (const { item, from, needsHash } of kept) {
-    const contentSha256 = needsHash ? await hashOfBody(parsed.results[from]!) : undefined;
+  for (const { item, from, needsHash, hashField, hashIsBase64 } of kept) {
+    const contentSha256 = needsHash ? await hashBodyField(parsed.results[from]!, hashField, Boolean(hashIsBase64)) : undefined;
     cleanItems.push(contentSha256 ? { ...item, contentSha256 } : item);
   }
 
@@ -130,15 +133,11 @@ const KEPT_FIELDS = [
   'timing', 'contentSha256', 'artifact', 'truncated', 'bodyOmitted',
 ];
 
-const hasInlineBody = (r: Record<string, unknown> | undefined): boolean =>
-  (typeof r?.body === 'string' && r.body !== '') || (typeof r?.bodyBase64 === 'string' && r.bodyBase64 !== '');
-
-async function hashOfBody(r: Record<string, unknown>): Promise<string | undefined> {
-  const text = typeof r.body === 'string' ? r.body : '';
-  const encoded = text ? (r.bodyEncoding === 'base64' ? text : '') : r.bodyBase64;
-  if (typeof encoded !== 'string' || !encoded) return sha256Hex(text);
+async function hashBodyField(r: Record<string, unknown>, field: 'body' | 'bodyBase64' | undefined, isBase64: boolean): Promise<string | undefined> {
+  const raw = field && typeof r[field] === 'string' ? (r[field] as string) : '';
+  if (!isBase64) return sha256Hex(raw);
   try {
-    return await sha256Hex(base64ToBytes(encoded));
+    return await sha256Hex(base64ToBytes(raw));
   } catch {
     return undefined; // not base64
   }
@@ -164,9 +163,9 @@ interface ItemRow {
   contentSha256: string | null;
   artifactKey?: string;
   forgetsOther: boolean;
+  pageId: string;
+  fetchId: string;
 }
-
-const pageIdOf = async (url: string): Promise<string> => `pg_${(await sha256Hex(url)).slice(0, 32)}`;
 
 /**
  * Writes one chunk (<= 25 items) of `JobManifest` into `META` D1 inside a single atomic `db.batch()`.
@@ -180,19 +179,30 @@ export async function trackManifestChunkInMetaD1(
   const stmts: D1PreparedStatement[] = [];
   const now = manifest.fetchedAt;
 
+  const preparedItems = await Promise.all(
+    items.map(async ({ id, url, outcome, status, problem, etag, lastModified, contentSha256, artifact }) => ({
+      url,
+      outcome: outcome ?? 'error',
+      status,
+      problem,
+      etag,
+      lastModified,
+      contentSha256,
+      artifact,
+      urlSha256: await sha256Hex(url),
+      fetchKeySha256: await sha256Hex(`${manifest.jobId}:${id}`),
+    })),
+  );
+
   const { rows } = callCoreWasm<{ rows: Array<ItemRow | null> }>('ingest_rows', {
     via: manifest.via,
-    items: items.map(({ url, outcome, status, problem, etag, lastModified, contentSha256, artifact }) => ({
-      url, outcome: outcome ?? 'error', status, problem, etag, lastModified, contentSha256, artifact,
-    })),
+    items: preparedItems,
   });
 
   for (const [i, item] of items.entries()) {
     const row = rows[i];
     if (!row) continue;
-    const { host, contentSha256: contentSha } = row;
-    const pageId = await pageIdOf(item.url);
-    const fetchId = `ft_${(await sha256Hex(`${manifest.jobId}:${item.id}`)).slice(0, 32)}`;
+    const { host, contentSha256: contentSha, pageId, fetchId } = row;
     const artifactContentSha = item.artifact?.contentSha256 ?? null;
     const blobSha = item.artifact?.blobSha256 ?? null;
     const forgetsOther = row.forgetsOther ? 1 : 0;
@@ -414,9 +424,9 @@ async function rejectPoisonedArtifact(params: {
   metaDb: D1Database;
   blobSha256: string;
   claimedContentSha256: string;
-  reason: ArtifactRejectionReason;
+  problem: string;
 }): Promise<void> {
-  const { bucket, metaDb, blobSha256, claimedContentSha256, reason } = params;
+  const { bucket, metaDb, blobSha256, claimedContentSha256, problem } = params;
   // Delete both raw/ and tmp/ keys from R2 so a poisoned or gzip-bomb payload can never be hydrated or reused.
   await Promise.all([
     bucket.delete(r2ArtifactKey('stored', blobSha256)).catch(() => undefined),
@@ -434,7 +444,7 @@ async function rejectPoisonedArtifact(params: {
              problem = ?
          WHERE blob_sha256 = ?`,
       )
-      .bind(`artifact verification failed: ${reason}`, blobSha256),
+      .bind(problem, blobSha256),
     metaDb
       .prepare(
         `UPDATE pages
@@ -485,14 +495,20 @@ export async function verifyStoredArtifact(params: {
 
   const claimed = { sha256: expectedContentSha256, bytes: expectedContentBytes ?? null };
   const recorded = existingRow && {
-    sha256: existingRow.content_sha256, bytes: existingRow.content_bytes, verified: existingRow.verified_at !== null,
+    sha256: existingRow.content_sha256,
+    bytes: existingRow.content_bytes,
+    verified: existingRow.verified_at !== null,
+    retention: existingRow.retention ?? undefined,
   };
   // Go decides (`internal/ingest`): a false claim about a body never removes one that is what its record says.
-  const judge = (read?: { sha256: string; bytes: number }) =>
-    callCoreWasm<{ status: string; reason?: ArtifactRejectionReason; stamp?: boolean; delete?: boolean }>('ingest_judge', { claimed, recorded, read });
+  const judge = (read?: { sha256: string; bytes: number }, reason?: ArtifactRejectionReason) =>
+    callCoreWasm<{ status: string; reason?: ArtifactRejectionReason; problem?: string; tiers?: ArtifactRetention[]; stamp?: boolean; delete?: boolean }>(
+      'ingest_judge',
+      { claimed, recorded, read, ...(reason ? { reason } : {}) },
+    );
+  const initial = judge();
   if (existingRow && existingRow.verified_at !== null) {
-    const known = judge();
-    if (known.status === 'rejected') return { status: 'rejected', blobSha256, reason: known.reason! };
+    if (initial.status === 'rejected') return { status: 'rejected', blobSha256, reason: initial.reason! };
     if (captureBytesMax <= 0) {
       return {
         status: 'verified', blobSha256, contentSha256: existingRow.content_sha256, contentBytes: existingRow.content_bytes, alreadyVerified: true,
@@ -500,11 +516,10 @@ export async function verifyStoredArtifact(params: {
     }
   }
 
-  const primaryTier: ArtifactRetention = existingRow?.retention === 'transient' ? 'transient' : 'stored';
-  const fallbackTier: ArtifactRetention = primaryTier === 'stored' ? 'transient' : 'stored';
-  let obj = await bucket.get(r2ArtifactKey(primaryTier, blobSha256));
-  if (!obj) {
-    obj = await bucket.get(r2ArtifactKey(fallbackTier, blobSha256));
+  let obj: R2ObjectBody | null = null;
+  for (const tier of initial.tiers ?? (['stored', 'transient'] as ArtifactRetention[])) {
+    obj = await bucket.get(r2ArtifactKey(tier, blobSha256));
+    if (obj) break;
   }
   if (!obj) {
     return { status: 'expired', blobSha256, error: 'artifact_expired' };
@@ -526,12 +541,13 @@ export async function verifyStoredArtifact(params: {
         if (totalBytes > maxContentBytes) {
           await reader.cancel('decompression bomb cap exceeded').catch(() => undefined);
           await digestWriter.abort('decompression bomb cap exceeded').catch(() => undefined);
+          const bomb = judge(undefined, 'decompression_limit_exceeded');
           await rejectPoisonedArtifact({
             bucket,
             metaDb,
             blobSha256,
             claimedContentSha256: expectedContentSha256,
-            reason: 'decompression_limit_exceeded',
+            problem: bomb.problem!,
           });
           return { status: 'rejected', blobSha256, reason: 'decompression_limit_exceeded' };
         }
@@ -549,12 +565,13 @@ export async function verifyStoredArtifact(params: {
   } catch {
     await reader.cancel('corrupt gzip').catch(() => undefined);
     await digestWriter.abort('corrupt gzip').catch(() => undefined);
+    const corrupt = judge(undefined, 'corrupt_gzip');
     await rejectPoisonedArtifact({
       bucket,
       metaDb,
       blobSha256,
       claimedContentSha256: expectedContentSha256,
-      reason: 'corrupt_gzip',
+      problem: corrupt.problem!,
     });
     return { status: 'rejected', blobSha256, reason: 'corrupt_gzip' };
   }
@@ -575,7 +592,9 @@ export async function verifyStoredArtifact(params: {
   }
   if (verdict.status === 'rejected') {
     const reason = verdict.reason!;
-    if (verdict.delete) await rejectPoisonedArtifact({ bucket, metaDb, blobSha256, claimedContentSha256: expectedContentSha256, reason });
+    if (verdict.delete) {
+      await rejectPoisonedArtifact({ bucket, metaDb, blobSha256, claimedContentSha256: expectedContentSha256, problem: verdict.problem! });
+    }
     return { status: 'rejected', blobSha256, reason };
   }
 
@@ -623,12 +642,16 @@ export async function executeIngestPipeline(
     if (trackedInLoad && manifest.results.length > 0) {
       await trackManifestChunkInMetaD1(env.META!, manifest, manifest.results);
     }
-    const { bodies: storedArtifacts, pages } = callCoreWasm<{ bodies: StoredBody[]; pages: Array<{ url: string; contentSha256: string }> }>(
-      'ingest_bodies', { items: manifest.results.filter((item) => item.artifact) },
+    const artifactItems = await Promise.all(
+      manifest.results
+        .filter((item) => item.artifact)
+        .map(async (item) => ({ ...item, urlSha256: await sha256Hex(item.url) })),
     );
-    const indexPages: IndexPage[] = [];
-    for (const { url, contentSha256 } of pages) indexPages.push({ pageId: await pageIdOf(url), url, contentSha256, fetchedAt: manifest.fetchedAt });
-    indexPages.sort((a, b) => a.pageId.localeCompare(b.pageId));
+    const { bodies: storedArtifacts, pages: indexPages, pagesByContentSha } = callCoreWasm<{
+      bodies: StoredBody[];
+      pages: IndexPage[];
+      pagesByContentSha: Record<string, IndexPage[]>;
+    }>('ingest_bodies', { items: artifactItems, fetchedAt: manifest.fetchedAt });
     return {
       totalItems: manifest.results.length,
       chunks,
@@ -636,6 +659,7 @@ export async function executeIngestPipeline(
       collectionId: params.collectionId ?? manifest.collectionId,
       storedArtifacts,
       indexPages,
+      pagesByContentSha,
     };
   });
 
@@ -651,13 +675,7 @@ export async function executeIngestPipeline(
 
   const activeCollection = summary.collectionId && isCollectionKey(summary.collectionId) ? summary.collectionId : undefined;
   const shouldIndexSearch = Boolean(env.SEARCH && activeCollection);
-
-  const pagesByContentSha = new Map<string, IndexPage[]>();
-  for (const pg of summary.indexPages) {
-    const list = pagesByContentSha.get(pg.contentSha256) ?? [];
-    list.push(pg);
-    pagesByContentSha.set(pg.contentSha256, list);
-  }
+  const pagesByContentSha = summary.pagesByContentSha;
 
   const INGEST_ARTIFACT_STEP_BATCH = 8;
   const INLINE_DERIVE_CAPTURE_BYTES = 2 * 1024 * 1024;
@@ -691,7 +709,7 @@ export async function executeIngestPipeline(
         if (verifyRes.status === 'verified') {
           done.verifiedCount++;
           if (!seenDerivedShas.has(verifyRes.contentSha256)) {
-            const pagesForSha = pagesByContentSha.get(verifyRes.contentSha256) ?? [];
+            const pagesForSha = pagesByContentSha[verifyRes.contentSha256] ?? [];
             const needMdForSearch = Boolean(searchIndex && pagesForSha.length > 0 && done.capacityStoppedCount === 0);
             const deriveRes = await deriveMarkdownDocument({
               bucket: env.ARTIFACTS!,

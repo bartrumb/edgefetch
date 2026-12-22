@@ -7,7 +7,6 @@
  * is added to the answer (node-page.ts).
  */
 import type { HubEventInput } from './activity-log';
-import { MAX_ARTIFACT_SET_BYTES } from './artifact-set';
 import { recordNodeFetches } from './node-fetch-log';
 import { findOfficialApis, type KeyStores, type RefusedPage } from './node-official-api';
 import { addHubPart, splitPayload } from './node-page';
@@ -21,8 +20,6 @@ import { callCoreWasm, WasmInputBudgetExceededError } from './wasm-bridge';
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody, opts?: RelayOptions): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
 }
-
-const MAX_EXTRACT_URLS = 20;
 
 /** Stores the pages a node sent back. One that cannot be stored is logged: only a later `read_artifact` needs it. */
 async function storePages(bucket: R2Bucket, userId: string, privateOnly: boolean, reply: RelayReplyBody): Promise<void> {
@@ -88,7 +85,8 @@ function searchForNode(env: object): RelayRequestBody['search'] {
 }
 
 const tooLarge = (): NodeAnswer => ({
-  status: 413, via: 'hub', body: { ok: false, error: 'payload_too_large', message: 'The request is over 4 MiB.' },
+  ...callCoreWasm<{ status: number; body: Record<string, unknown> }>('node_missing', { tooLarge: true }),
+  via: 'hub',
 });
 
 /** What a node may say on this hub's trace about the answer it gave. */
@@ -132,10 +130,9 @@ export function createAskNode(deps: NodeDeps): AskNode {
     const env = call.keepNothing ? {} : deps.env;
     const bucket = path === '/v1/crawl' ? undefined : env.ARTIFACTS; // a crawl stores its own pages
     const userId = sanitizeStorageUserId(call.userId);
-    const readsPages = path === '/v1/scrape' || path === '/v1/extract';
     let split: ReturnType<typeof splitPayload>;
     try {
-      split = splitPayload(payload, { env, path, userId, selfHost });
+      split = splitPayload(payload, { env, path, userId, selfHost, principal: call.principal, hasBucket: bucket !== undefined });
     } catch (err) {
       if (err instanceof WasmInputBudgetExceededError) return tooLarge();
       throw err;
@@ -146,8 +143,8 @@ export function createAskNode(deps: NodeDeps): AskNode {
     let isPrivate = plan.private;
 
     const refused: RefusedPage[] = [];
-    const pageUrls = path === '/v1/extract' && Array.isArray(payload.urls) ? payload.urls.slice(0, MAX_EXTRACT_URLS) : [payload.url];
-    const apis = readsPages ? await findOfficialApis(pageUrls, payload, { env, userId, isPrivate, selfHost, keys: deps.keys ?? {} }) : null;
+    const pageUrls = plan.pageUrls ?? [];
+    const apis = plan.readsPages ? await findOfficialApis(pageUrls, payload, { env, userId, isPrivate, selfHost, keys: deps.keys ?? {} }) : null;
     if (apis?.isPrivate) {
       isPrivate = true;
       forNode.visibility = 'private';
@@ -156,21 +153,21 @@ export function createAskNode(deps: NodeDeps): AskNode {
     const envelope = relayEnvelope(path, forNode);
     if (!envelope) return tooLarge();
     envelope.userId = userId;
-    if (path === '/v1/interact') envelope.principal = call.principal?.trim() || 'default';
+    if (plan.principal) envelope.principal = plan.principal;
     if (!bucket) envelope.keepNothing = true;
     if (part) envelope.wantPages = true;
-    const search = path === '/v1/jobs' || path === '/v1/company' ? searchForNode(env) : undefined;
+    const search = plan.allowsSearch ? searchForNode(env) : undefined;
     if (search) envelope.search = search;
     if (call.crawl) envelope.crawl = call.crawl;
-    if (forNode.respectRobots === false || forNode.robots === false) envelope.robotsBypassHosts = await deps.robotsBypassHosts();
+    if (plan.needsRobotsBypass) envelope.robotsBypassHosts = await deps.robotsBypassHosts();
     if (call.company) envelope.company = await call.company();
-    const keepsLargeFiles = path === '/v1/scrape' && bucket !== undefined && payload.ephemeral !== true;
-    if (keepsLargeFiles) envelope.largeFiles = { maxBytes: MAX_ARTIFACT_SET_BYTES };
+    if (plan.largeFilesMaxBytes) envelope.largeFiles = { maxBytes: plan.largeFilesMaxBytes };
+    const largeFilesOf = plan.largeFilesMaxBytes && isPrivate ? userId : plan.largeFilesOf;
     const options: RelayOptions = {
       needsBrowser: plan.needsBrowser,
       ...(search && isPrivate ? { privateSearches: true } : {}),
       ...(plan.site ? { site: plan.site } : {}),
-      ...(keepsLargeFiles && (isPrivate || userId !== 'owner') ? { largeFilesOf: userId } : {}),
+      ...(largeFilesOf ? { largeFilesOf } : {}),
     };
 
     let problem = '';
@@ -192,26 +189,38 @@ export function createAskNode(deps: NodeDeps): AskNode {
           await storePages(bucket, userId, isPrivate, reply);
           if (payload.ephemeral !== true) {
             // What a browser session shows belongs to its caller.
-            await storeNodeScreenshots(body, { bucket, userId, isPrivate: isPrivate || path === '/v1/interact' });
+            await storeNodeScreenshots(body, { bucket, userId, isPrivate: isPrivate || plan.privateScreenshots });
           }
         }
         if (part) await addHubPart({ part, payload, body, pages: reply.pages ?? [], env, userId, isPrivate });
         if (Array.isArray(reply.salaries)) await storeSalaryObservations(env.META, reply.salaries as SalaryObservation[]);
-        if (refused.length > 0 && Array.isArray(body.failedResults)) {
-          body.failedResults.push(...refused.map((r) => ({ url: r.url, status: r.status, error: r.body.error, message: r.body.message, retryable: false })));
+        const shaped = callCoreWasm<{
+          via: string;
+          setBodyVia?: string;
+          setSessionId?: string;
+          deleteSession?: boolean;
+          appendedFailed?: unknown[];
+        }>('node_shape_reply', {
+          path,
+          siteId,
+          headerVia: res.headers.get('x-crawler-via') ?? '',
+          bodyVia: typeof body.via === 'string' ? body.via : '',
+          sessionId: typeof body.sessionId === 'string' ? body.sessionId : '',
+          keepSession: Boolean(payload.keepSession || plan.keepsSession),
+          hasFailedResults: Array.isArray(body.failedResults),
+          refused,
+        });
+        if (shaped.appendedFailed?.length && Array.isArray(body.failedResults)) {
+          body.failedResults.push(...shaped.appendedFailed);
         }
-        if (path === '/v1/interact') {
-          if (typeof body.sessionId === 'string' && (payload.keepSession || plan.keepsSession)) body.sessionId = `${siteId}.${body.sessionId}`;
-          else delete body.sessionId; // the node has closed it
-        }
-        // A node's own hub calls the node "local-hub". Callers know it by its name.
-        const named = res.headers.get('x-crawler-via');
-        const via = named && named !== 'local-hub' ? named : `agent:${siteId}`;
-        if (body.via === 'local-hub') body.via = via;
+        if (shaped.setSessionId) body.sessionId = shaped.setSessionId;
+        else if (shaped.deleteSession) delete body.sessionId;
+        const { via } = shaped;
+        if (shaped.setBodyVia) body.via = shaped.setBodyVia;
         if (!call.keepNothing && Array.isArray(reply.fetches)) {
           const logged = recordNodeFetches(
             { env, recordEvents: deps.recordEvents },
-            { fetches: reply.fetches, via: `agent:${siteId}`, siteId, source: call.source, isPrivate: isPrivate || payload.ephemeral === true },
+            { fetches: reply.fetches, via: `agent:${siteId}`, siteId, source: call.source, isPrivate: isPrivate || plan.privateFetches },
           );
           if (deps.waitUntil) deps.waitUntil(logged);
           else await logged;
@@ -237,23 +246,37 @@ export function createAskNode(deps: NodeDeps): AskNode {
     if (answer === 'not_cached') {
       if (apis) {
         const asked = await apis.ask();
-        if (pageUrls.length > 0 && asked.refused.length === pageUrls.length) {
-          const { status, body } = asked.refused[0]!;
-          return { status, via: 'hub', body: { ...body, ...(isPrivate ? { visibility: 'private' } : {}) } };
-        }
-        if (asked.answers.length > 0) envelope.officialApis = asked.answers;
         if (asked.refused.length > 0) {
+          const filtered = callCoreWasm<{
+            shortCircuit: boolean;
+            status?: number;
+            body?: Record<string, unknown>;
+            remainingUrls?: unknown[];
+          }>('node_official_api_filter', {
+            pageUrls,
+            payloadUrls: Array.isArray(payload.urls) ? payload.urls : [],
+            refused: asked.refused,
+            isPrivate,
+          });
+          if (filtered.shortCircuit) {
+            return { status: filtered.status!, via: 'hub', body: filtered.body! };
+          }
           refused.push(...asked.refused);
-          forNode.urls = (payload.urls as unknown[]).filter((u) => !refused.some((r) => r.url === u));
+          forNode.urls = filtered.remainingUrls ?? [];
           Object.assign(envelope, relayEnvelope(path, forNode));
         }
+        if (asked.answers.length > 0) envelope.officialApis = asked.answers;
       }
       answer = await relay();
     }
     if (answer && answer !== 'not_cached') return answer;
     if (problem) console.warn(JSON.stringify({ msg: 'edgefetch.relay_failed', path, error: problem }));
     const { site, keepsSession, needsBrowser } = plan;
-    const missing = callCoreWasm<{ status: number; body: Record<string, unknown> }>('node_missing', { site, keepsSession, needsBrowser });
-    return { ...missing, via: 'hub', ...(keepsSession ? {} : { retryAfter: '10' }) };
+    const missing = callCoreWasm<{ status: number; body: Record<string, unknown>; retryAfter?: string }>('node_missing', {
+      site,
+      keepsSession,
+      needsBrowser,
+    });
+    return { ...missing, via: 'hub' };
   };
 }

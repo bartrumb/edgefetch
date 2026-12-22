@@ -96,24 +96,27 @@ func TestBodiesToCheck(t *testing.T) {
 	stored := func(blob, retention string) *Artifact {
 		return &Artifact{BlobSHA256: blob, ContentSHA256: shaA, Retention: retention}
 	}
-	bodies, pages := BodiesToCheck([]Item{
+	bodies, pages, _ := PlanBodies([]Item{
 		{URL: "https://b.test/", Outcome: "ok", Artifact: stored(shaB, "stored")},
 		{URL: "https://a.test/", Outcome: "ok", Artifact: stored(shaA, "stored")},
 		{URL: "https://c.test/", Outcome: "http_error", Artifact: stored(shaA, "stored")},
 		{URL: "https://d.test/", Outcome: "ok", Artifact: stored(shaB, "transient")},
-	})
+	}, 0)
 	if len(bodies) != 2 || bodies[0].BlobSHA256 != shaA || bodies[0].URL != "https://c.test/" {
 		t.Errorf("bodies = %+v", bodies)
 	}
-	if !reflect.DeepEqual(pages, []PageBody{{"https://a.test/", shaA}, {"https://b.test/", shaA}}) {
+	if !reflect.DeepEqual(pages, []PageBody{{URL: "https://a.test/", ContentSHA256: shaA}, {URL: "https://b.test/", ContentSHA256: shaA}}) {
 		t.Errorf("pages = %+v", pages)
 	}
 }
 
 func TestJudge(t *testing.T) {
 	of := func(sha string, bytes int64) Content { return Content{SHA256: sha, Bytes: &bytes} }
-	known := func(sha string, bytes int64, verified bool) *Recorded { return &Recorded{of(sha, bytes), verified} }
+	known := func(sha string, bytes int64, verified bool) *Recorded {
+		return &Recorded{Content: of(sha, bytes), Verified: verified}
+	}
 	a5, b5, a6 := of(shaA, 5), of(shaB, 5), of(shaA, 6)
+	tiers := []string{"stored", "transient"}
 	for _, tc := range []struct {
 		name     string
 		claimed  Content
@@ -121,18 +124,18 @@ func TestJudge(t *testing.T) {
 		read     *Content
 		want     Verdict
 	}{
-		{"unknown", a5, nil, nil, Verdict{}},
-		{"not verified yet", a5, known(shaA, 5, false), nil, Verdict{}},
-		{"verified before", a5, known(shaA, 5, true), nil, Verdict{Status: "verified"}},
-		{"false hash about a verified body", b5, known(shaA, 5, true), nil, Verdict{Status: "rejected", Reason: "content_hash_mismatch"}},
-		{"false size about a verified body", a6, known(shaA, 5, true), nil, Verdict{Status: "rejected", Reason: "content_bytes_mismatch"}},
+		{"unknown", a5, nil, nil, Verdict{Tiers: tiers}},
+		{"not verified yet", a5, known(shaA, 5, false), nil, Verdict{Tiers: tiers}},
+		{"verified before", a5, known(shaA, 5, true), nil, Verdict{Status: "verified", Tiers: tiers}},
+		{"false hash about a verified body", b5, known(shaA, 5, true), nil, Verdict{Status: "rejected", Reason: "content_hash_mismatch", Problem: RejectionProblem("content_hash_mismatch")}},
+		{"false size about a verified body", a6, known(shaA, 5, true), nil, Verdict{Status: "rejected", Reason: "content_bytes_mismatch", Problem: RejectionProblem("content_bytes_mismatch")}},
 		{"as claimed", a5, nil, &a5, Verdict{Status: "verified", Stamp: true}},
-		{"not as claimed", b5, known(shaB, 5, false), &a5, Verdict{Status: "rejected", Reason: "content_hash_mismatch", Delete: true}},
-		{"not as claimed, but as recorded", b5, known(shaA, 5, false), &a5, Verdict{Status: "rejected", Reason: "content_hash_mismatch", Stamp: true}},
-		{"other size", a6, nil, &a5, Verdict{Status: "rejected", Reason: "content_bytes_mismatch", Delete: true}},
-		{"other size, but as recorded", a6, known(shaA, 5, false), &a5, Verdict{Status: "rejected", Reason: "content_bytes_mismatch"}},
+		{"not as claimed", b5, known(shaB, 5, false), &a5, Verdict{Status: "rejected", Reason: "content_hash_mismatch", Problem: RejectionProblem("content_hash_mismatch"), Delete: true}},
+		{"not as claimed, but as recorded", b5, known(shaA, 5, false), &a5, Verdict{Status: "rejected", Reason: "content_hash_mismatch", Problem: RejectionProblem("content_hash_mismatch"), Stamp: true}},
+		{"other size", a6, nil, &a5, Verdict{Status: "rejected", Reason: "content_bytes_mismatch", Problem: RejectionProblem("content_bytes_mismatch"), Delete: true}},
+		{"other size, but as recorded", a6, known(shaA, 5, false), &a5, Verdict{Status: "rejected", Reason: "content_bytes_mismatch", Problem: RejectionProblem("content_bytes_mismatch")}},
 	} {
-		if got := Judge(tc.claimed, tc.recorded, tc.read); got != tc.want {
+		if got := Judge(tc.claimed, tc.recorded, tc.read); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
@@ -149,5 +152,79 @@ func TestSiteIDFromVia(t *testing.T) {
 		if got := SiteIDFromVia(in); got != want {
 			t.Errorf("SiteIDFromVia(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestIngestItemsHashFieldAndRowsIDsAndTrackedFetches(t *testing.T) {
+	kept := Items([]Result{
+		{Fields: map[string]any{"url": "https://a.test/", "outcome": "ok", "status": float64(200)}, HasBody: true, BodyEncoding: "base64"},
+		{Fields: map[string]any{"url": "https://b.test/", "outcome": "ok", "status": float64(200)}, HasBodyBase64: true},
+		{Fields: map[string]any{"url": "https://c.test/", "outcome": "ok", "status": float64(200)}, BodyEmpty: true},
+	})
+	if len(kept) != 3 {
+		t.Fatalf("got %d kept, want 3", len(kept))
+	}
+	if !kept[0].NeedsHash || kept[0].HashField != "body" || !kept[0].HashIsBase64 {
+		t.Errorf("kept[0]=%+v", kept[0])
+	}
+	if !kept[1].NeedsHash || kept[1].HashField != "bodyBase64" || !kept[1].HashIsBase64 {
+		t.Errorf("kept[1]=%+v", kept[1])
+	}
+	if !kept[2].NeedsHash || kept[2].HashField != "body" || kept[2].HashIsBase64 {
+		t.Errorf("kept[2]=%+v", kept[2])
+	}
+
+	sha := strings.Repeat("a", 64)
+	rows, err := Rows([]Item{{URL: "https://a.test/", Outcome: "ok", Status: 200, URLSHA256: sha, FetchKeySHA256: strings.Repeat("b", 64)}}, "agent:s1")
+	if err != nil || rows[0] == nil || rows[0].PageID != "pg_"+sha[:32] || rows[0].FetchID != "ft_"+strings.Repeat("b", 32) {
+		t.Fatalf("rows=%+v err=%v", rows, err)
+	}
+
+	rendered := make([]bool, MaxTrackedFetches+5)
+	rendered[0] = true
+	jobID, ids := PrepareTrackedFetchIDs(rendered, "1234-5678")
+	if jobID != "job_12345678" || len(ids) != MaxTrackedFetches || ids[0] != "render-1" || ids[1] != "fetch-2" {
+		t.Fatalf("jobID=%q len=%d ids[0..1]=%v", jobID, len(ids), ids[:2])
+	}
+}
+
+func TestIngestJudgeTiersAndPlanBodiesAndTabIngest(t *testing.T) {
+	v := Judge(Content{SHA256: "a"}, &Recorded{Content: Content{SHA256: "a"}, Retention: "transient"}, nil)
+	if len(v.Tiers) != 2 || v.Tiers[0] != "transient" || v.Tiers[1] != "stored" {
+		t.Errorf("tiers=%v", v.Tiers)
+	}
+	if got := RejectionProblem("corrupt_gzip"); got != "artifact verification failed: corrupt_gzip" {
+		t.Errorf("problem=%q", got)
+	}
+
+	sha1, sha2 := strings.Repeat("1", 64), strings.Repeat("2", 64)
+	bodies, pages, bySha := PlanBodies([]Item{
+		{URL: "https://b.test/", Outcome: "ok", URLSHA256: sha2, Artifact: &Artifact{BlobSHA256: sha2, ContentSHA256: sha1, Retention: "stored"}},
+		{URL: "https://a.test/", Outcome: "ok", URLSHA256: sha1, Artifact: &Artifact{BlobSHA256: sha1, ContentSHA256: sha1, Retention: "stored"}},
+	}, 999)
+	if len(bodies) != 2 || len(pages) != 2 || pages[0].PageID != "pg_"+sha1[:32] || len(bySha[sha1]) != 2 || pages[0].FetchedAt != 999 {
+		t.Fatalf("bodies=%+v pages=%+v bySha=%+v", bodies, pages, bySha)
+	}
+
+	if _, ok := NormalizeTabURL("javascript:alert(1)"); ok {
+		t.Fatal("javascript: URL must be rejected")
+	}
+	if _, ok := NormalizeTabURL("file:///etc/passwd"); ok {
+		t.Fatal("file: URL must be rejected")
+	}
+	if got, ok := NormalizeTabURL("https://example.com/a#frag"); !ok || got != "https://example.com/a" {
+		t.Fatalf("NormalizeTabURL = %q, %v", got, ok)
+	}
+
+	plan := PlanTabIngest(TabIngestInput{URL: "https://example.com/p#x", HasMarkdown: true, UserID: "gh_42", IsPrivate: true})
+	if !plan.OK || plan.Visibility != "private" || plan.Collection.Name != DefaultTabCollection || plan.ContentType != "text/markdown" || plan.PageIDInput != "gh_42:https://example.com/p" {
+		t.Fatalf("plan=%+v", plan)
+	}
+	fin, err := FinishTabIngest(TabIngestFinishInput{
+		URL: plan.URL, HasMarkdown: true, ContentSHA256: sha1, PageIDSHA256: sha2,
+		CollectionID: plan.Collection.Name, Visibility: "private", UserID: "gh_42", IsPrivate: true, PipelineVersion: 51,
+	})
+	if err != nil || !fin.OK || fin.DocumentID != "clip:"+sha1[:32] || fin.PageID != sha2[:32] || fin.Title != plan.URL {
+		t.Fatalf("fin=%+v err=%v", fin, err)
 	}
 }

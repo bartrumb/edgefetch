@@ -4,15 +4,28 @@ package noderequest
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/inlinebody"
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
+	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 	"github.com/bartrumb/edgefetch/v2/internal/weburl"
+)
+
+const (
+	// MaxExtractURLs caps how many URLs /v1/extract inspects for official APIs.
+	MaxExtractURLs = 20
+	// SummaryMaxChars caps the Markdown prefix passed to the summary LLM.
+	SummaryMaxChars = 32_768
 )
 
 // Caller is who asks, for which route.
@@ -20,13 +33,22 @@ type Caller struct {
 	Path   string `json:"path"`
 	UserID string `json:"userId"`
 	// SelfHost is the hub's own host name, which no request may read. A node would not know it.
-	SelfHost string `json:"selfHost"`
+	SelfHost  string `json:"selfHost"`
+	Principal string `json:"principal,omitempty"`
+	HasBucket bool   `json:"hasBucket,omitempty"`
 }
 
 // Refusal is the answer to a request that no node gets.
 type Refusal struct {
-	Status int            `json:"status"`
-	Body   map[string]any `json:"body"`
+	Status     int            `json:"status"`
+	Body       map[string]any `json:"body"`
+	RetryAfter string         `json:"retryAfter,omitempty"`
+}
+
+// TooLargeRefusal is returned when a request exceeds the 4 MiB hub/node input ceiling.
+var TooLargeRefusal = Refusal{
+	Status: 413,
+	Body:   map[string]any{"ok": false, "error": "payload_too_large", "message": "The request is over 4 MiB."},
 }
 
 // Plan is a request split between the hub and a node.
@@ -41,6 +63,17 @@ type Plan struct {
 	NeedsBrowser bool `json:"needsBrowser"`
 	// TakesCached is set when the caller takes an answer that was kept for a while.
 	TakesCached bool `json:"takesCached"`
+
+	// Envelope and routing flags computed from caller + payload so the Worker never duplicates them.
+	ReadsPages         bool   `json:"readsPages"`
+	PageURLs           []any  `json:"pageUrls,omitempty"`
+	Principal          string `json:"principal,omitempty"`
+	AllowsSearch       bool   `json:"allowsSearch"`
+	NeedsRobotsBypass  bool   `json:"needsRobotsBypass"`
+	LargeFilesMaxBytes int    `json:"largeFilesMaxBytes,omitempty"`
+	LargeFilesOf       string `json:"largeFilesOf,omitempty"`
+	PrivateScreenshots bool   `json:"privateScreenshots"`
+	PrivateFetches     bool   `json:"privateFetches"`
 
 	// What the hub adds to a node's answer.
 	CollectionID string               `json:"collectionId,omitempty"`
@@ -69,7 +102,7 @@ func Read(payload map[string]any, caller Caller) Plan {
 		return refuse(400, "invalid_url", "disallowed hostname: "+caller.SelfHost)
 	}
 	if callerinput.HasCookies(payload) {
-		return Plan{Refusal: &Refusal{400, callerinput.CookiesRefused(true)}}
+		return Plan{Refusal: &Refusal{Status: 400, Body: callerinput.CookiesRefused(true)}}
 	}
 	for name, v := range payload {
 		if !slices.Contains(notForNodes, name) {
@@ -86,16 +119,42 @@ func Read(payload map[string]any, caller Caller) Plan {
 		p.ForNode["headers"] = rest
 	}
 	if caller.Path == "/v1/scrape" || caller.Path == "/v1/extract" {
+		p.ReadsPages = true
 		if refusal := p.takeHubParts(payload, caller); refusal != nil {
 			return refuse(refusal.Status, refusal.Code, refusal.Message)
+		}
+		if caller.Path == "/v1/extract" {
+			if urls, ok := payload["urls"].([]any); ok {
+				p.PageURLs = urls[:min(len(urls), MaxExtractURLs)]
+			} else {
+				p.PageURLs = []any{payload["url"]}
+			}
+		} else {
+			p.PageURLs = []any{payload["url"]}
 		}
 	}
 
 	p.Site = strings.ToLower(callerinput.Text(payload["site"]))
 	p.NeedsBrowser = needsBrowser(payload)
 	p.TakesCached = takesCached(payload)
+	p.AllowsSearch = caller.Path == "/v1/jobs" || caller.Path == "/v1/company"
+	p.NeedsRobotsBypass = p.ForNode["respectRobots"] == false || p.ForNode["robots"] == false
+	ephemeral := payload["ephemeral"] == true
+	user := tenant.User(caller.UserID)
+	if caller.Path == "/v1/scrape" && caller.HasBucket && !ephemeral {
+		p.LargeFilesMaxBytes = artifactset.MaxBytes
+		if p.Private || user != "owner" {
+			p.LargeFilesOf = user
+		}
+	}
+	p.PrivateScreenshots = p.Private || caller.Path == "/v1/interact"
+	p.PrivateFetches = p.Private || ephemeral
 	if caller.Path == "/v1/interact" {
 		p.NeedsBrowser = true
+		p.Principal = strings.TrimSpace(caller.Principal)
+		if p.Principal == "" {
+			p.Principal = "default"
+		}
 		if callerinput.Truthy(payload["sessionId"]) {
 			m := reSession().FindStringSubmatch(callerinput.Text(payload["sessionId"]))
 			if m == nil {
@@ -108,7 +167,7 @@ func Read(payload map[string]any, caller Caller) Plan {
 }
 
 func refuse(status int, code, message string) Plan {
-	return Plan{Refusal: &Refusal{status, map[string]any{"ok": false, "error": code, "message": message}}}
+	return Plan{Refusal: &Refusal{Status: status, Body: map[string]any{"ok": false, "error": code, "message": message}}}
 }
 
 // takeHubParts takes the collection, the comparison and the language model out of a request to read pages.
@@ -195,16 +254,338 @@ func SearchMode(configured []string) string {
 
 // NoNode is the answer when no node could take the request.
 func (p Plan) NoNode() Refusal {
-	body := func(code, message string) Refusal {
-		return Refusal{503, map[string]any{"ok": false, "error": code, "message": message}}
+	body := func(code, message string, retryAfter string) Refusal {
+		return Refusal{Status: 503, Body: map[string]any{"ok": false, "error": code, "message": message}, RetryAfter: retryAfter}
 	}
 	switch {
 	case p.KeepsSession:
-		return body("session_node_unavailable", "The node that holds this browser session is busy or not connected.")
+		return body("session_node_unavailable", "The node that holds this browser session is busy or not connected.", "")
 	case p.Site != "":
-		return body("no_agents", fmt.Sprintf("The node %q is busy or not connected.", p.Site))
+		return body("no_agents", fmt.Sprintf("The node %q is busy or not connected.", p.Site), "10")
 	case p.NeedsBrowser:
-		return body("no_agents", "No connected node has a browser right now.")
+		return body("no_agents", "No connected node has a browser right now.", "10")
 	}
-	return body("no_agents", "No connected node has room for this request right now.")
+	return body("no_agents", "No connected node has room for this request right now.", "10")
+}
+
+// RefusedPage is a single page refused by an official API preflight.
+type RefusedPage struct {
+	URL    any            `json:"url"`
+	Status int            `json:"status"`
+	Body   map[string]any `json:"body"`
+}
+
+// ShapeReplyInput holds lightweight metadata from a node's HTTP reply (never large page bodies).
+type ShapeReplyInput struct {
+	Path             string        `json:"path"`
+	SiteID           string        `json:"siteId"`
+	HeaderVia        string        `json:"headerVia"`
+	BodyVia          string        `json:"bodyVia"`
+	SessionID        string        `json:"sessionId"`
+	KeepSession      bool          `json:"keepSession"`
+	HasFailedResults bool          `json:"hasFailedResults"`
+	Refused          []RefusedPage `json:"refused"`
+}
+
+// ShapeReplyOutput describes the small field updates the Worker applies to a node reply.
+type ShapeReplyOutput struct {
+	Via            string           `json:"via"`
+	SetBodyVia     string           `json:"setBodyVia,omitempty"`
+	SetSessionID   string           `json:"setSessionId,omitempty"`
+	DeleteSession  bool             `json:"deleteSession,omitempty"`
+	AppendedFailed []map[string]any `json:"appendedFailed,omitempty"`
+}
+
+// ShapeReply computes caller-facing via, interact sessionId prefixing/stripping, and merged failedResults entries.
+func ShapeReply(in ShapeReplyInput) ShapeReplyOutput {
+	via := "agent:" + in.SiteID
+	if in.HeaderVia != "" && in.HeaderVia != "local-hub" {
+		via = in.HeaderVia
+	}
+	out := ShapeReplyOutput{Via: via}
+	if in.BodyVia == "local-hub" {
+		out.SetBodyVia = via
+	}
+	if in.Path == "/v1/interact" {
+		if in.SessionID != "" && in.KeepSession {
+			out.SetSessionID = in.SiteID + "." + in.SessionID
+		} else {
+			out.DeleteSession = true
+		}
+	}
+	if in.HasFailedResults && len(in.Refused) > 0 {
+		out.AppendedFailed = make([]map[string]any, 0, len(in.Refused))
+		for _, r := range in.Refused {
+			out.AppendedFailed = append(out.AppendedFailed, map[string]any{
+				"url":       r.URL,
+				"status":    r.Status,
+				"error":     r.Body["error"],
+				"message":   r.Body["message"],
+				"retryable": false,
+			})
+		}
+	}
+	return out
+}
+
+// OfficialAPIFilterInput describes official-API refusals for a scrape/extract request.
+type OfficialAPIFilterInput struct {
+	PageURLs    []any         `json:"pageUrls"`
+	PayloadURLs []any         `json:"payloadUrls"`
+	Refused     []RefusedPage `json:"refused"`
+	IsPrivate   bool          `json:"isPrivate"`
+}
+
+// OfficialAPIFilterOutput decides whether all pages were refused or which remaining URLs go to the node.
+type OfficialAPIFilterOutput struct {
+	ShortCircuit  bool           `json:"shortCircuit"`
+	Status        int            `json:"status,omitempty"`
+	Body          map[string]any `json:"body,omitempty"`
+	RemainingURLs []any          `json:"remainingUrls,omitempty"`
+}
+
+// ResolveOfficialAPIRefusals handles all-refused short-circuiting and partial-refusal URL filtering.
+func ResolveOfficialAPIRefusals(in OfficialAPIFilterInput) OfficialAPIFilterOutput {
+	if len(in.PageURLs) > 0 && len(in.Refused) == len(in.PageURLs) {
+		first := in.Refused[0]
+		body := maps.Clone(first.Body)
+		if body == nil {
+			body = map[string]any{}
+		}
+		if in.IsPrivate {
+			body["visibility"] = "private"
+		}
+		return OfficialAPIFilterOutput{ShortCircuit: true, Status: first.Status, Body: body}
+	}
+	if len(in.Refused) == 0 {
+		return OfficialAPIFilterOutput{}
+	}
+	remaining := make([]any, 0, len(in.PayloadURLs))
+	for _, u := range in.PayloadURLs {
+		us, uok := u.(string)
+		skip := false
+		for _, r := range in.Refused {
+			if rs, rok := r.URL.(string); rok && uok && rs == us {
+				skip = true
+				break
+			}
+		}
+		if !skip {
+			remaining = append(remaining, u)
+		}
+	}
+	return OfficialAPIFilterOutput{RemainingURLs: remaining}
+}
+
+// HubPageInput holds lightweight metadata for addHubPart (never raw page markdown).
+type HubPageInput struct {
+	BodyOK          bool   `json:"bodyOk"`
+	HasChanges      bool   `json:"hasChanges"`
+	KeepsText       bool   `json:"keepsText"`
+	BodyURL         string `json:"bodyUrl"`
+	PayloadURL      string `json:"payloadUrl"`
+	UserID          string `json:"userId"`
+	IsPrivate       bool   `json:"isPrivate"`
+	HasCollectionID bool   `json:"hasCollectionId"`
+	HasSearch       bool   `json:"hasSearch"`
+	Ephemeral       bool   `json:"ephemeral"`
+	HasURLsArray    bool   `json:"hasUrlsArray"`
+	HasResultsArray bool   `json:"hasResultsArray"`
+	ResultsCount    int    `json:"resultsCount"`
+	PagesCount      int    `json:"pagesCount"`
+	HasFirstPage    bool   `json:"hasFirstPage"`
+	SendsHeaders    bool   `json:"sendsHeaders"`
+	HasBucket       bool   `json:"hasBucket"`
+	URLSHA256       string `json:"urlSha256"`
+	PipelineVersion int    `json:"pipelineVersion"`
+}
+
+// HubPagePlan holds the decisions, warnings, keys, and summary cap for addHubPart.
+type HubPagePlan struct {
+	Active               bool   `json:"active"`
+	DeleteText           bool   `json:"deleteText"`
+	URL                  string `json:"url"`
+	ShouldIndex          bool   `json:"shouldIndex"`
+	IndexOwner           string `json:"indexOwner"`
+	TooLargeWarning      string `json:"tooLargeWarning,omitempty"`
+	Comparable           bool   `json:"comparable"`
+	LastVersionKey       string `json:"lastVersionKey,omitempty"`
+	CutComparisonWarning string `json:"cutComparisonWarning"`
+	SummaryMaxChars      int    `json:"summaryMaxChars"`
+}
+
+// PlanHubPage computes the hub-side post-processing plan for a node's scrape/extract answer.
+func PlanHubPage(in HubPageInput) (HubPagePlan, error) {
+	if !in.BodyOK {
+		return HubPagePlan{}, nil
+	}
+	user := tenant.User(in.UserID)
+	pageURL := in.BodyURL
+	if pageURL == "" {
+		pageURL = in.PayloadURL
+	}
+	kept := !in.Ephemeral
+	tooLarge := false
+	if in.HasResultsArray {
+		tooLarge = in.ResultsCount > in.PagesCount
+	} else {
+		tooLarge = !in.HasFirstPage
+	}
+	plan := HubPagePlan{
+		Active:               true,
+		DeleteText:           in.HasChanges && !in.KeepsText,
+		URL:                  pageURL,
+		ShouldIndex:          in.HasCollectionID && in.HasSearch && (kept || in.HasURLsArray),
+		Comparable:           kept && !in.SendsHeaders,
+		CutComparisonWarning: "Only the start of the page was compared with its previous version.",
+		SummaryMaxChars:      SummaryMaxChars,
+	}
+	if in.IsPrivate {
+		plan.IndexOwner = user
+	}
+	if tooLarge {
+		plan.TooLargeWarning = "A page was too large to index, compare with its previous version or send to the language model."
+	}
+	if in.HasBucket && in.URLSHA256 != "" && in.PipelineVersion > 0 {
+		obj := storagekeys.Object{Kind: "derived", Version: in.PipelineVersion, Format: "last-version", SHA256: in.URLSHA256}
+		if in.IsPrivate {
+			obj.UserID = &user
+		}
+		key, err := storagekeys.Key(obj)
+		if err != nil {
+			return HubPagePlan{}, err
+		}
+		plan.LastVersionKey = key
+	}
+	return plan, nil
+}
+
+// HubLLMJSONOutput holds URL-encoded LLM JSON data and filtered warnings for addHubPart.
+type HubLLMJSONOutput struct {
+	JSON               any    `json:"json"`
+	JSONExtractionMode string `json:"jsonExtractionMode"`
+	Warnings           []any  `json:"warnings,omitempty"`
+	DeleteWarnings     bool   `json:"deleteWarnings"`
+}
+
+// FinishHubLLMJSON encodes record URLs on LLM-extracted JSON and removes obsolete heuristic-extraction warnings.
+func FinishHubLLMJSON(data any, warnings []any, hasWarnings bool) HubLLMJSONOutput {
+	out := HubLLMJSONOutput{
+		JSON:               extract.EncodeRecordURLs(data),
+		JSONExtractionMode: "llm",
+	}
+	if hasWarnings {
+		kept := make([]any, 0, len(warnings))
+		for _, w := range warnings {
+			if strings.HasPrefix(fmt.Sprint(w), "Keyless heuristic schema extraction") {
+				continue
+			}
+			kept = append(kept, w)
+		}
+		if len(kept) == 0 {
+			out.DeleteWarnings = true
+		} else {
+			out.Warnings = kept
+		}
+	}
+	return out
+}
+
+// IndexPageCheck decides whether a page is indexable and returns its hash scope and failure warning text.
+type IndexPageCheck struct {
+	Indexable     bool   `json:"indexable"`
+	Scope         string `json:"scope"`
+	FailedWarning string `json:"failedWarning"`
+}
+
+// CheckIndexPage checks whether a page should be added to a collection index.
+func CheckIndexPage(hasMarkdown bool, contentState, owner string) IndexPageCheck {
+	indexable := hasMarkdown && (contentState == "" || classify.IsPage(contentState))
+	scope := ""
+	if owner != "" {
+		scope = owner + ":"
+	}
+	return IndexPageCheck{
+		Indexable:     indexable,
+		Scope:         scope,
+		FailedWarning: "The page could not be added to the collection.",
+	}
+}
+
+// IndexPageIDs holds formatted document/page identifiers and fallback title for D1 FTS indexing.
+type IndexPageIDs struct {
+	DocumentID string `json:"documentId"`
+	PageID     string `json:"pageId"`
+	Title      string `json:"title"`
+}
+
+// FormatIndexPageIDs builds pdoc_/doc_ and pg_ identifiers from WebCrypto SHA-256 hex digests.
+func FormatIndexPageIDs(owner, pageURL, title, markdownSHA256, urlSHA256 string) IndexPageIDs {
+	docPrefix := "doc_"
+	if owner != "" {
+		docPrefix = "pdoc_"
+	}
+	if len(markdownSHA256) > 32 {
+		markdownSHA256 = markdownSHA256[:32]
+	}
+	if len(urlSHA256) > 32 {
+		urlSHA256 = urlSHA256[:32]
+	}
+	if title == "" {
+		title = pageURL
+	}
+	return IndexPageIDs{
+		DocumentID: docPrefix + markdownSHA256,
+		PageID:     "pg_" + urlSHA256,
+		Title:      title,
+	}
+}
+
+// StoredShot describes a screenshot stored in R2.
+type StoredShot struct {
+	ArtifactID string `json:"artifactId"`
+	MimeType   string `json:"mimeType"`
+	Bytes      int    `json:"bytes"`
+}
+
+// ScreenshotCheckResult reports whether a base64 or decoded screenshot passes size limits and its MIME type.
+type ScreenshotCheckResult struct {
+	OK       bool   `json:"ok"`
+	MimeType string `json:"mimeType,omitempty"`
+}
+
+// CheckScreenshot validates screenshot base64/decoded lengths against inlinebody.MaxContentBytes and sniffs JPEG vs PNG
+// from the first 3 decoded bytes (never passing raw screenshot data into WASM).
+func CheckScreenshot(base64Len, decodedLen int, magic []int) ScreenshotCheckResult {
+	maxB64 := (inlinebody.MaxContentBytes*4+2)/3 + 16
+	if base64Len <= 0 || base64Len > maxB64 {
+		return ScreenshotCheckResult{OK: false}
+	}
+	if decodedLen < 0 {
+		// Pre-decode base64 length check only.
+		return ScreenshotCheckResult{OK: true}
+	}
+	if decodedLen == 0 || decodedLen > inlinebody.MaxContentBytes {
+		return ScreenshotCheckResult{OK: false}
+	}
+	mime := "image/png"
+	if len(magic) >= 3 && magic[0] == 0xff && magic[1] == 0xd8 && magic[2] == 0xff {
+		mime = "image/jpeg"
+	}
+	return ScreenshotCheckResult{OK: true, MimeType: mime}
+}
+
+// AttachScreenshots builds the screenshot artifact reference fields to attach to a node response.
+// actionScreenshotArtifacts is included only when every action screenshot was stored (all-or-nothing).
+func AttachScreenshots(mainShot *StoredShot, expectedActionCount int, actionShots []StoredShot) map[string]any {
+	fields := map[string]any{}
+	if mainShot != nil {
+		fields["screenshotArtifactId"] = mainShot.ArtifactID
+		fields["screenshotMimeType"] = mainShot.MimeType
+		fields["screenshotBytes"] = mainShot.Bytes
+	}
+	if expectedActionCount > 0 && len(actionShots) == expectedActionCount {
+		fields["actionScreenshotArtifacts"] = actionShots
+	}
+	return fields
 }

@@ -20,8 +20,8 @@ import (
 
 const (
 	// Crawls up to this size answer the MCP tool with their pages, if they finish within smallCrawlWait.
-	smallCrawlPages = 5
-	smallCrawlWait  = 25 * time.Second
+	smallCrawlPages = crawljob.SmallCrawlSyncLimit
+	smallCrawlWait  = crawljob.SmallCrawlSyncWaitMs * time.Millisecond
 )
 
 type crawlOptions struct {

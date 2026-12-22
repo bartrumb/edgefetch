@@ -187,7 +187,6 @@ export function fetchSpans(params: {
 }
 
 export const redactUrl = (url: string): string => callCoreWasm<{ text: string }>('redact_url', { text: url }).text;
-export const redactText = (text: string): string => callCoreWasm<{ text: string }>('redact_text', { text }).text;
 
 function isExportFull(priority: ExportPriority): boolean {
   const { authenticated, security_audit: audit, public_unauth: open } = inflight;

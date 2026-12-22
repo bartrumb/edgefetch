@@ -121,14 +121,13 @@ func TestHandleTraceRPCRateLimitKey(t *testing.T) {
 	}
 }
 
-func TestHandleTraceRPCRedactTextBoundsAndTrims(t *testing.T) {
-	payload, _ := json.Marshal(map[string]string{"text": "   token=CANARY " + strings.Repeat("z", 400) + "   "})
-	out, handled, err := handleTraceRPC("redact_text", payload)
-	if err != nil || !handled {
-		t.Fatalf("redact_text err=%v handled=%v", err, handled)
+func TestScrubSecretsFromTextBoundsAndTrims(t *testing.T) {
+	meta := []byte(`{"op":"scrub_secrets_from_text","meta":{"secrets":["EXTRA_SECRET"]}}`)
+	got, _, err := dispatchWasmRawStrRPC(meta, "   token=CANARY EXTRA_SECRET "+strings.Repeat("z", 400)+"   ")
+	if err != nil {
+		t.Fatalf("scrub_secrets_from_text err=%v", err)
 	}
-	got, _ := out.(map[string]any)["text"].(string)
-	if !strings.HasPrefix(got, "token=[REDACTED] ") || strings.Contains(got, "CANARY") || len(got) != 256 {
-		t.Errorf("redact_text = %q (len=%d), want trimmed 256-byte redacted text", got, len(got))
+	if !strings.HasPrefix(got, "token=[REDACTED] [redacted] ") || strings.Contains(got, "CANARY") || strings.Contains(got, "EXTRA_SECRET") || len(got) != 256 {
+		t.Errorf("scrub_secrets_from_text = %q (len=%d), want trimmed 256-byte redacted text", got, len(got))
 	}
 }

@@ -114,3 +114,71 @@ func TestSearchMode(t *testing.T) {
 		t.Error("an empty request")
 	}
 }
+
+func TestNodeRequestEnvelopeShapePageAndScreenshots(t *testing.T) {
+	urls := make([]any, MaxExtractURLs+5)
+	for i := range urls {
+		urls[i] = "https://example.com/"
+	}
+	p := Read(map[string]any{"urls": urls, "respectRobots": false}, Caller{Path: "/v1/extract", UserID: "owner", HasBucket: true})
+	if !p.ReadsPages || len(p.PageURLs) != MaxExtractURLs || !p.NeedsRobotsBypass || p.LargeFilesMaxBytes != 0 {
+		t.Fatalf("extract plan=%+v", p)
+	}
+	sp := Read(map[string]any{"url": "https://example.com/"}, Caller{Path: "/v1/scrape", UserID: "gh_1", HasBucket: true})
+	if sp.LargeFilesMaxBytes == 0 || sp.LargeFilesOf != "gh_1" || !sp.PrivateScreenshots || !sp.PrivateFetches {
+		t.Fatalf("scrape plan=%+v", sp)
+	}
+	ip := Read(map[string]any{"url": "https://example.com/"}, Caller{Path: "/v1/interact", UserID: "owner", Principal: "  "})
+	if ip.Principal != "default" || !ip.PrivateScreenshots {
+		t.Fatalf("interact plan=%+v", ip)
+	}
+	if nn := (Plan{KeepsSession: false}).NoNode(); nn.RetryAfter != "10" {
+		t.Fatalf("NoNode retryAfter=%+v", nn)
+	}
+	if nn := (Plan{KeepsSession: true}).NoNode(); nn.RetryAfter != "" {
+		t.Fatalf("NoNode keepsSession retryAfter=%+v", nn)
+	}
+
+	shaped := ShapeReply(ShapeReplyInput{
+		Path: "/v1/interact", SiteID: "s1", HeaderVia: "local-hub", BodyVia: "local-hub",
+		SessionID: "efi_abc.sig", KeepSession: true, HasFailedResults: true,
+		Refused: []RefusedPage{{URL: "https://a.test/", Status: 403, Body: map[string]any{"error": "key_missing", "message": "need key"}}},
+	})
+	if shaped.Via != "agent:s1" || shaped.SetBodyVia != "agent:s1" || shaped.SetSessionID != "s1.efi_abc.sig" || len(shaped.AppendedFailed) != 1 {
+		t.Fatalf("shaped=%+v", shaped)
+	}
+	filt := ResolveOfficialAPIRefusals(OfficialAPIFilterInput{
+		PageURLs: []any{"https://a.test/"}, Refused: []RefusedPage{{URL: "https://a.test/", Status: 401, Body: map[string]any{"error": "x"}}}, IsPrivate: true,
+	})
+	if !filt.ShortCircuit || filt.Status != 401 || filt.Body["visibility"] != "private" {
+		t.Fatalf("filt=%+v", filt)
+	}
+
+	sha := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	hp, err := PlanHubPage(HubPageInput{BodyOK: true, HasChanges: true, KeepsText: false, PayloadURL: "https://a.test/", UserID: "gh_1", IsPrivate: true, HasBucket: true, URLSHA256: sha, PipelineVersion: 51})
+	if err != nil || !hp.Active || !hp.DeleteText || hp.TooLargeWarning == "" || hp.LastVersionKey == "" || hp.SummaryMaxChars != SummaryMaxChars {
+		t.Fatalf("hp=%+v err=%v", hp, err)
+	}
+	llm := FinishHubLLMJSON(map[string]any{"u": "https://a.test/a b"}, []any{"Keyless heuristic schema extraction used"}, true)
+	if llm.JSONExtractionMode != "llm" || !llm.DeleteWarnings {
+		t.Fatalf("llm=%+v", llm)
+	}
+	chk := CheckIndexPage(true, "active", "gh_1")
+	if !chk.Indexable || chk.Scope != "gh_1:" {
+		t.Fatalf("chk=%+v", chk)
+	}
+	ids := FormatIndexPageIDs("gh_1", "https://a.test/", "", sha, sha)
+	if ids.DocumentID != "pdoc_"+sha[:32] || ids.PageID != "pg_"+sha[:32] || ids.Title != "https://a.test/" {
+		t.Fatalf("ids=%+v", ids)
+	}
+	if sc := CheckScreenshot(100, 50, []int{0xff, 0xd8, 0xff}); !sc.OK || sc.MimeType != "image/jpeg" {
+		t.Fatalf("jpeg sc=%+v", sc)
+	}
+	if sc := CheckScreenshot(100, 50, []int{0x89, 0x50, 0x4e}); !sc.OK || sc.MimeType != "image/png" {
+		t.Fatalf("png sc=%+v", sc)
+	}
+	attached := AttachScreenshots(&StoredShot{ArtifactID: "a", MimeType: "image/png", Bytes: 10}, 2, []StoredShot{{ArtifactID: "b", MimeType: "image/png", Bytes: 5}})
+	if attached["screenshotArtifactId"] != "a" || attached["actionScreenshotArtifacts"] != nil {
+		t.Fatalf("attached=%+v", attached)
+	}
+}

@@ -10,9 +10,6 @@ import type { NodePage } from './node-relay';
 import { D1FtsSearchIndex } from './search-index';
 import {
   type OptionalStorageBindings,
-  r2DerivedKey,
-  r2PrivateDerivedKey,
-  sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
 } from './storage';
 import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
@@ -33,6 +30,15 @@ export interface NodeRequestPlan {
   keepsSession: boolean;
   needsBrowser: boolean;
   takesCached: boolean;
+  readsPages: boolean;
+  pageUrls?: unknown[];
+  principal?: string;
+  allowsSearch: boolean;
+  needsRobotsBypass: boolean;
+  largeFilesMaxBytes?: number;
+  largeFilesOf?: string;
+  privateScreenshots: boolean;
+  privateFetches: boolean;
 }
 
 /** Whether an answer with this content state is the page itself. A login wall, for one, is not indexed. */
@@ -45,12 +51,12 @@ export const isPage = (state: string | undefined): boolean =>
  */
 export function splitPayload(
   payload: Record<string, unknown>,
-  caller: { env: OptionalStorageBindings; path: string; userId: string; selfHost?: string | undefined },
+  caller: { env: OptionalStorageBindings; path: string; userId: string; selfHost?: string | undefined; principal?: string | undefined; hasBucket?: boolean },
 ): { plan: NodeRequestPlan; part: HubPart | null } {
-  const { path, userId, selfHost } = caller;
+  const { path, userId, selfHost, principal, hasBucket } = caller;
   const { collectionId, changes, summary, json, ...plan } = callCoreWasm<
     NodeRequestPlan & Pick<HubPart, 'collectionId' | 'changes'> & { summary: boolean; json?: { prompt?: string; schema?: Record<string, unknown> } }
-  >('node_request', { payload, caller: { path, userId, selfHost } });
+  >('node_request', { payload, caller: { path, userId, selfHost, principal, hasBucket } });
   const part: HubPart = { ...(collectionId ? { collectionId } : {}), ...(changes ? { changes } : {}) };
   if (summary || json) {
     const resolved = resolveLlmConfig({ env: caller.env, requestLlm: payload.llm, ...(selfHost ? { selfHost } : {}) });
@@ -71,49 +77,78 @@ export async function addHubPart(params: {
   now?: number;
 }): Promise<void> {
   const { part, payload, body, pages, env, isPrivate, now = Date.now() } = params;
-  if (body.ok !== true) return;
-  if (part.changes && !part.changes.keepsText) delete body.text;
-  const url = typeof body.url === 'string' ? body.url : String(payload.url);
-  const userId = sanitizeStorageUserId(params.userId);
-  const kept = payload.ephemeral !== true;
+  const rawUrl = typeof body.url === 'string' && body.url ? body.url : String(payload.url);
+  const urlSha256 = part.changes && env.ARTIFACTS ? await sha256Hex(rawUrl) : '';
+  const plan = callCoreWasm<{
+    active: boolean;
+    deleteText: boolean;
+    url: string;
+    shouldIndex: boolean;
+    indexOwner: string;
+    tooLargeWarning?: string;
+    comparable: boolean;
+    lastVersionKey?: string;
+    cutComparisonWarning: string;
+    summaryMaxChars: number;
+  }>('node_page_plan', {
+    bodyOk: body.ok === true,
+    hasChanges: Boolean(part.changes),
+    keepsText: Boolean(part.changes?.keepsText),
+    bodyUrl: typeof body.url === 'string' ? body.url : '',
+    payloadUrl: String(payload.url),
+    userId: params.userId,
+    isPrivate,
+    hasCollectionId: Boolean(part.collectionId),
+    hasSearch: Boolean(env.SEARCH),
+    ephemeral: payload.ephemeral === true,
+    hasUrlsArray: Array.isArray(payload.urls),
+    hasResultsArray: Array.isArray(body.results),
+    resultsCount: Array.isArray(body.results) ? body.results.length : 0,
+    pagesCount: pages.length,
+    hasFirstPage: Boolean(pages[0]),
+    sendsHeaders: sendsHeaders(payload),
+    hasBucket: Boolean(env.ARTIFACTS),
+    urlSha256,
+    pipelineVersion: SCRAPE_PIPELINE_VERSION,
+  });
+  if (!plan.active) return;
+  if (plan.deleteText) delete body.text;
   if (part.collectionId) {
     body.collectionId = part.collectionId;
-    if (env.SEARCH && (kept || Array.isArray(payload.urls))) {
-      for (const page of pages) await indexPage(env.SEARCH, { collectionId: part.collectionId, page, owner: isPrivate ? userId : '', now, body });
+    if (plan.shouldIndex) {
+      for (const page of pages) await indexPage(env.SEARCH!, { collectionId: part.collectionId, page, owner: plan.indexOwner, now, body });
     }
   }
+  if (plan.tooLargeWarning) addWarning(body, plan.tooLargeWarning);
   const page = pages[0];
-  if (Array.isArray(body.results) ? body.results.length > pages.length : !page) {
-    addWarning(body, 'A page was too large to index, compare with its previous version or send to the language model.');
-  }
   if (!page) return;
 
   if (part.changes) {
-    const comparable = kept && !sendsHeaders(payload);
-    const previous = comparable ? await swapLastVersion(env.ARTIFACTS, { url, userId, isPrivate, markdown: page.markdown }) : null;
+    const previous = plan.comparable && plan.lastVersionKey ? await swapLastVersion(env.ARTIFACTS, plan.lastVersionKey, page.markdown) : null;
     const compared = compareVersions(part.changes, previous, page.markdown);
     Object.assign(body, compared.fields);
-    if (compared.isCut) addWarning(body, 'Only the start of the page was compared with its previous version.');
+    if (compared.isCut) addWarning(body, plan.cutComparisonWarning);
   }
 
   if (part.llm) {
     const { config, summary, json } = part.llm;
     const title = page.title ? { title: page.title } : {};
     if (summary) {
-      const out = await summarizeMarkdownWithOptionalLlm({ markdown: page.markdown.slice(0, 32_768), ...title, llmConfig: config });
+      const out = await summarizeMarkdownWithOptionalLlm({ markdown: page.markdown.slice(0, plan.summaryMaxChars), ...title, llmConfig: config });
       if (out.viaLlm) body.summary = out.summary;
     }
     if (json) {
       const heuristic = body.json && typeof body.json === 'object' && !Array.isArray(body.json) ? (body.json as Record<string, unknown>) : {};
-      const out = await extractJsonWithOptionalLlm({ markdown: page.markdown, ...title, url, ...json, heuristicFallback: heuristic, llmConfig: config });
+      const out = await extractJsonWithOptionalLlm({ markdown: page.markdown, ...title, url: plan.url, ...json, heuristicFallback: heuristic, llmConfig: config });
       if (out.viaLlm) {
-        body.json = callCoreWasm<{ value: unknown }>('encode_urls', { value: out.data }).value;
-        body.jsonExtractionMode = 'llm';
-        // The node's note that its own extraction missed some fields no longer applies.
-        if (Array.isArray(body.warnings)) {
-          body.warnings = body.warnings.filter((w) => !String(w).startsWith('Keyless heuristic schema extraction'));
-          if ((body.warnings as unknown[]).length === 0) delete body.warnings;
-        }
+        const finished = callCoreWasm<{ json: unknown; jsonExtractionMode: string; warnings?: unknown[]; deleteWarnings: boolean }>(
+          'node_page_llm_json',
+          { data: out.data, warnings: Array.isArray(body.warnings) ? body.warnings : [], hasWarnings: Array.isArray(body.warnings) },
+        );
+        body.json = finished.json;
+        body.jsonExtractionMode = finished.jsonExtractionMode;
+        if (finished.deleteWarnings) delete body.warnings;
+        else if (finished.warnings) body.warnings = finished.warnings;
       }
     }
   }
@@ -125,21 +160,32 @@ export async function indexPage(
   params: { collectionId: string; page: NodePage; owner: string; now: number; body?: Record<string, unknown> },
 ): Promise<void> {
   const { collectionId, page, owner, now, body } = params;
-  if (!page.markdown.trim() || !isPage(page.contentState)) return;
-  const scope = owner ? `${owner}:` : '';
+  const check = callCoreWasm<{ indexable: boolean; scope: string; failedWarning: string }>('node_page_index_check', {
+    hasMarkdown: page.markdown.trim().length > 0,
+    contentState: page.contentState ?? '',
+    owner,
+  });
+  if (!check.indexable) return;
   try {
+    const ids = callCoreWasm<{ documentId: string; pageId: string; title: string }>('node_page_index_ids', {
+      owner,
+      url: page.url,
+      title: page.title ?? '',
+      markdownSha256: await sha256Hex(check.scope + page.markdown),
+      urlSha256: await sha256Hex(check.scope + page.url),
+    });
     await new D1FtsSearchIndex(db).replacePageChunks({
       collectionId,
-      documentId: `${owner ? 'pdoc' : 'doc'}_${(await sha256Hex(scope + page.markdown)).slice(0, 32)}`,
-      pageId: `pg_${(await sha256Hex(scope + page.url)).slice(0, 32)}`,
+      documentId: ids.documentId,
+      pageId: ids.pageId,
       url: page.url,
-      title: page.title || page.url,
+      title: ids.title,
       markdown: page.markdown,
       fetchedAt: now,
     });
   } catch (err) {
     console.warn(JSON.stringify({ msg: 'edgefetch.node_page_not_indexed', error: err instanceof Error ? err.message : String(err) }));
-    if (body) addWarning(body, 'The page could not be added to the collection.');
+    if (body) addWarning(body, check.failedWarning);
   }
 }
 
@@ -148,21 +194,14 @@ function addWarning(body: Record<string, unknown>, text: string): void {
 }
 
 /** Returns the version of the page kept by the last comparison, and keeps this one in its place. */
-async function swapLastVersion(
-  bucket: R2Bucket | undefined,
-  page: { url: string; userId: string; isPrivate: boolean; markdown: string },
-): Promise<string | null> {
+async function swapLastVersion(bucket: R2Bucket | undefined, key: string, markdown: string): Promise<string | null> {
   if (!bucket) return null;
-  const urlSha = await sha256Hex(page.url);
-  const key = page.isPrivate
-    ? r2PrivateDerivedKey(page.userId, SCRAPE_PIPELINE_VERSION, 'last-version', urlSha)
-    : r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'last-version', urlSha);
   const previous = await bucket
     .get(key)
     .then((o) => (o ? o.text() : null))
     .catch(() => null);
-  if (previous !== page.markdown) {
-    await bucket.put(key, page.markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).catch(() => undefined);
+  if (previous !== markdown) {
+    await bucket.put(key, markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).catch(() => undefined);
   }
   return previous;
 }

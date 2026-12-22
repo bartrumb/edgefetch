@@ -1263,3 +1263,13 @@ func RedactSecretsInBody(body string, secrets []string) string {
 	}
 	return out
 }
+
+// ScrubSecretsFromText removes injected secrets, runs the caller-supplied text redactor (e.g. otlp.ErrorText), and
+// re-scrubs secrets in one pass.
+func ScrubSecretsFromText(text string, secrets []string, redactText func(string) string) string {
+	out := RedactSecretsInBody(text, secrets)
+	if redactText != nil {
+		out = redactText(out)
+	}
+	return RedactSecretsInBody(out, secrets)
+}

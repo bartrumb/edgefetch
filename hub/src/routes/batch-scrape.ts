@@ -1,6 +1,7 @@
 /** Batch scrape jobs: start, status and cancel. */
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from '../batch-scrape';
 import { SCRAPE_LIMIT, takePlaces } from '../caller-limits';
+import { callCoreWasm } from '../wasm-bridge';
 import { callerRoute, refusal } from './caller-route';
 
 const overLimit = refusal(429, 'user_quota_exceeded', SCRAPE_LIMIT.message);
@@ -29,13 +30,23 @@ export const handleBatchScrapeStart = callerRoute(
       ...(trackedCtx ? { waitUntil: (work: Promise<unknown>) => trackedCtx.waitUntil(work) } : {}),
     });
     if (!out.ok) return refusal(out.status, out.error, out.message);
-    const { id, status, total, completed, failed, retryable, data, errors } = out.job;
+    const { id, status, total, completed, failed, retryable, visibility, data, errors } = out.job;
+    const reply = callCoreWasm<{ includeData: boolean; body: Record<string, unknown> }>('batch_reply', {
+      action: 'start',
+      found: true,
+      origin: url.origin,
+      sync: out.syncRequested,
+      id,
+      status,
+      visibility,
+      total,
+      completed,
+      failed,
+      retryable,
+    });
     return {
       status: out.status,
-      body: {
-        ...{ ok: true, id, status, total, completed, failed, retryable, url: `${url.origin}/v1/batch/scrape/${id}` },
-        ...(payload.sync === true ? { data, errors } : {}),
-      },
+      body: { ...reply.body, ...(reply.includeData ? { data, errors } : {}) },
     };
   },
 );
@@ -44,13 +55,39 @@ export const handleBatchScrapeJob = callerRoute(
   { path: '/v1/batch/scrape/:id', methods: { GET: 'read', DELETE: 'fetch' }, span: 'edgefetch.batch_scrape' },
   async ({ method, id, userId }) => {
     const job = getBatchScrapeStatus(id, userId);
-    const isPrivate = job?.visibility === 'private';
     if (method === 'DELETE') {
-      const ok = cancelBatchScrape(id, userId);
-      return { status: ok ? 200 : 404, body: { ok, id, status: 'cancelled' }, isPrivate };
+      const found = cancelBatchScrape(id, userId);
+      const reply = callCoreWasm<{ httpStatus: number; isPrivate: boolean; body: Record<string, unknown> }>('batch_reply', {
+        action: 'cancel',
+        found,
+        id,
+        visibility: job?.visibility ?? '',
+      });
+      return { status: reply.httpStatus, body: reply.body, isPrivate: reply.isPrivate };
     }
-    if (!job) return refusal(404, 'batch_not_found');
-    const { visibility: _visibility, ...rest } = job;
-    return { body: { ok: true, ...rest }, isPrivate };
+    const reply = callCoreWasm<{ httpStatus: number; isPrivate: boolean; includeData?: boolean; body: Record<string, unknown> }>('batch_reply', {
+      action: 'status',
+      found: Boolean(job),
+      id,
+      ...(job
+        ? {
+            userId: job.userId,
+            visibility: job.visibility,
+            status: job.status,
+            total: job.total,
+            completed: job.completed,
+            failed: job.failed,
+            retryable: job.retryable,
+            createdAt: job.createdAt,
+            updatedAt: job.updatedAt,
+            expiresAt: job.expiresAt,
+          }
+        : {}),
+    });
+    return {
+      status: reply.httpStatus,
+      body: reply.includeData && job ? { ...reply.body, data: job.data, errors: job.errors } : reply.body,
+      isPrivate: reply.isPrivate,
+    };
   },
 );

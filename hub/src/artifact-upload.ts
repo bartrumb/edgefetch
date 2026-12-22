@@ -10,7 +10,6 @@ import { gunzip, readCapped, sha256Hex, TooLarge } from './bytes';
 import { SizeCappedCache } from './size-capped-cache';
 import {
   type ArtifactRetention,
-  isValidSha256Hex,
   r2ArtifactKey,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
@@ -58,6 +57,7 @@ interface UploadClaim extends UploadJob {
   storedBytes: number;
   contentBytes: number;
   setPart?: ArtifactSetPartKind;
+  setContent?: string;
   /** How old a stored copy of the same bytes may be, before they are written again. */
   rewriteAfterMs: Record<ArtifactRetention, number>;
 }
@@ -67,8 +67,11 @@ const CLAIM_HEADERS = [
   'x-job-id', 'x-job-nonce', 'x-request-id',
 ];
 
-function readClaim(headers: Headers): { claim: UploadClaim; refusal: Omit<Refusal, 'ok'> | null } {
-  return callCoreWasm('upload_claim', { headers: Object.fromEntries(CLAIM_HEADERS.map((name) => [name, headers.get(name) ?? ''])) });
+function readClaim(blobSha256: string, headers: Headers): { claim: UploadClaim; refusal: Omit<Refusal, 'ok'> | null } {
+  return callCoreWasm('upload_claim', {
+    blobSha256,
+    headers: Object.fromEntries(CLAIM_HEADERS.map((name) => [name, headers.get(name) ?? ''])),
+  });
 }
 
 /** Reads the body into one buffer of the size the node declared. */
@@ -132,7 +135,7 @@ interface StoredCopy {
   uploadedAt?: number;
 }
 
-/** Looks for a copy that makes storing the same bytes again unnecessary. */
+/** Looks for a copy that makes storing the same bytes again unnecessary. Go owns the retention/age policy (`internal/uploadclaim`). */
 async function findCopy(
   bucket: R2Bucket,
   row: ArtifactRow | undefined,
@@ -140,19 +143,25 @@ async function findCopy(
   { retention, rewriteAfterMs }: UploadClaim,
   now: number,
 ): Promise<{ fresh?: StoredCopy; overwrite: boolean }> {
-  if (row === null) return { overwrite: true }; // never seen, so there is nothing to look up
-  const isAging = (atMs: number, kept: ArtifactRetention) => now - atMs >= rewriteAfterMs[kept];
-  // A stored copy outlives a transient one, so it serves both.
-  const rowRetention = row?.retention === 'stored' ? 'stored' : retention;
-  const rowServes = row?.retention === retention || rowRetention !== retention;
-  const seenLately = rowServes && row?.last_seen_at && !isAging(row.last_seen_at, rowRetention);
-  const copyRetention = seenLately ? rowRetention : retention;
-  const key = r2ArtifactKey(copyRetention, blobSha256);
-  const uploadedAt = (await headQuietly(bucket, key))?.uploaded.getTime();
-  if (uploadedAt !== undefined && !isAging(uploadedAt, copyRetention)) {
-    return { fresh: { key, retention: copyRetention, uploadedAt }, overwrite: false };
-  }
-  return { overwrite: uploadedAt !== undefined && copyRetention === retention };
+  const input = {
+    hasRow: row !== null,
+    rowRetention: row?.retention ?? '',
+    rowLastSeenAt: row?.last_seen_at ?? null,
+    blobSha256,
+    retention,
+    rewriteAfterMs,
+    now,
+  };
+  const plan = callCoreWasm<{ lookup: boolean; copyRetention?: ArtifactRetention; key?: string; fresh: boolean; overwrite: boolean }>(
+    'upload_copy_plan',
+    input,
+  );
+  if (!plan.lookup || !plan.key || !plan.copyRetention) return { overwrite: plan.overwrite };
+  const uploadedAt = (await headQuietly(bucket, plan.key))?.uploaded.getTime();
+  if (uploadedAt === undefined) return { overwrite: false };
+  const judged = callCoreWasm<{ fresh: boolean; overwrite: boolean }>('upload_copy_plan', { ...input, uploadedAt });
+  if (judged.fresh) return { fresh: { key: plan.key, retention: plan.copyRetention, uploadedAt }, overwrite: false };
+  return { overwrite: judged.overwrite };
 }
 
 /** Wall-clock time of each step, for the `Server-Timing` header, from which nodes record where upload time goes. */
@@ -190,8 +199,7 @@ export async function handleAgentArtifactUpload(params: {
   };
 
   if (!bucket) return refuse(refused(503, 'artifacts_not_configured'));
-  if (!isValidSha256Hex(blobSha256)) return refuse(refused(400, 'invalid_blob_sha256'));
-  const { claim, refusal } = readClaim(request.headers);
+  const { claim, refusal } = readClaim(blobSha256, request.headers);
   if (refusal) return refuse({ ok: false, ...refusal });
   if (!request.body) return refuse(refused(400, 'empty_body'));
   const { setPart, contentSha256, contentBytes, storedBytes, retention, jobId, jobNonce, requestId } = claim;
@@ -250,12 +258,14 @@ export async function handleAgentArtifactUpload(params: {
     // Null: the object was there after all, of unknown age.
     return stored({ key, retention, ...(put ? { uploadedAt: now } : {}) }, 'r2', put !== null);
   } catch (e) {
-    const message = (e instanceof Error ? e.message : String(e)).slice(0, 180);
-    if (/sha-?256|checksum|digest/i.test(message)) return Response.json({ error: 'blob_sha256_mismatch', message }, { status: 400 });
+    const putErr = callCoreWasm<{ checksumMismatch: boolean; status: number; code: string; message: string }>('upload_put_error', {
+      message: (e instanceof Error ? e.message : String(e)).slice(0, 1024),
+    });
+    if (putErr.checksumMismatch) return Response.json({ error: putErr.code, message: putErr.message }, { status: putErr.status });
     // Two nodes may write the same object at once. If one of them managed, both are done.
     const other = await headQuietly(bucket, key);
     if (other) return stored({ key, retention, uploadedAt: other.uploaded.getTime() }, 'r2head');
-    return Response.json({ error: 'r2_upload_failed', message }, { status: 409 });
+    return Response.json({ error: putErr.code, message: putErr.message }, { status: putErr.status });
   }
 }
 
@@ -275,12 +285,12 @@ async function storeSetPart(p: {
   now: number;
 }): Promise<Response> {
   const { bucket, kind, blobSha256, content, now } = p;
-  const { contentSha256, retention, rewriteAfterMs } = p.claim;
-  let part: ArtifactSetPartAuthorization = { setContent: `${contentSha256}:${content.byteLength}` };
+  const { contentSha256, retention, rewriteAfterMs, setContent } = p.claim;
+  let part: ArtifactSetPartAuthorization = setContent ? { setContent } : {};
   if (kind === 'set-index') {
     const index = checkArtifactSetIndex(new TextDecoder().decode(content), blobSha256, retention);
     if (!index.ok) return Response.json({ error: index.error, message: index.message }, { status: index.status });
-    part = { setIndex: { summary: index.summary, blocks: index.blocks.map((b) => [b.blob, `${b.content}:${b.bytes}`]) } };
+    part = { setIndex: { summary: index.summary, blocks: index.blockTuples } };
   }
   // The job records a block before it can be listed, and accepts an index only when it recorded every block in it.
   const confirmed = await p.confirm({ setPart: kind, ...part });

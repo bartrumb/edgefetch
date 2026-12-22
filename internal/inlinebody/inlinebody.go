@@ -1,35 +1,104 @@
-// Package inlinebody decides which stored bodies go back into a fetch reply. The rest stay stored, and the caller pages
-// them.
+// Package inlinebody decides which stored bodies go back into a fetch reply, and which inline bodies should be stored
+// as artifacts. The rest stay stored, and the caller pages them.
 package inlinebody
+
+// MaxContentBytes is the maximum uncompressed body size stored as an ordinary artifact (16 MiB).
+const MaxContentBytes = 16 << 20
 
 // Result is one entry of a reply.
 type Result struct {
 	// Bytes is the size of the body that is already there.
 	Bytes int `json:"bytes"`
-	// Missing is set when the body is stored and not in the reply. ContentBytes is its size as far as it is known.
-	Missing      bool `json:"missing"`
-	ContentBytes int  `json:"contentBytes"`
+	// Missing is set when the body is stored and not in the reply. Alternatively, callers may pass HasArtifactBlob,
+	// HasBodyString, and HasBodyBase64 so Go computes missingness directly.
+	Missing         bool `json:"missing"`
+	HasArtifactBlob bool `json:"hasArtifactBlob,omitempty"`
+	HasBodyString   bool `json:"hasBodyString,omitempty"`
+	HasBodyBase64   bool `json:"hasBodyBase64,omitempty"`
+	ContentBytes    int  `json:"contentBytes"`
 	// Whole is set for a binary body, and for one the caller wants in one piece however large it is.
 	Whole bool `json:"whole"`
 	// Extracted is set when the node sent the text of the page, so the body is not needed.
 	Extracted bool `json:"extracted"`
 }
 
-// Choose returns the results whose body is to be loaded, in their order, and the bytes left for them. budget is for all
-// bodies in the reply and perItem, when it is not zero, for each body that is not wanted whole.
-func Choose(results []Result, budget, perItem int) (load []int, left int) {
-	load, left = []int{}, budget
+func (r Result) isMissing() bool {
+	if r.Missing {
+		return true
+	}
+	return r.HasArtifactBlob && !r.HasBodyString && !r.HasBodyBase64
+}
+
+// PlanHydrate returns the indices to load from R2, all indices currently missing an inline body (which should be marked
+// bodyOmitted: true unless loaded), and the remaining byte budget.
+func PlanHydrate(results []Result, budget, perItem int) (load []int, omitted []int, left int) {
+	load, omitted, left = []int{}, []int{}, budget
 	for _, r := range results {
 		left -= r.Bytes
 	}
 	for i, r := range results {
+		missing := r.isMissing()
+		if missing {
+			omitted = append(omitted, i)
+		}
 		limit := budget
 		if !r.Whole && perItem > 0 {
 			limit = min(budget, perItem)
 		}
-		if r.Missing && (r.Whole || !r.Extracted) && r.ContentBytes <= limit {
+		if missing && (r.Whole || !r.Extracted) && r.ContentBytes <= limit {
 			load = append(load, i)
 		}
 	}
-	return load, left
+	return load, omitted, left
+}
+
+// StoreCandidate holds lightweight metadata (never raw body bytes) for deciding whether storeReplyBodies should write a
+// result body to R2.
+type StoreCandidate struct {
+	Outcome        string `json:"outcome"`
+	HasBodyString  bool   `json:"hasBodyString"`
+	BodyNonEmpty   bool   `json:"bodyNonEmpty"`
+	HasArtifact    bool   `json:"hasArtifact"`
+	HasArtifactSet bool   `json:"hasArtifactSet"`
+	Truncated      bool   `json:"truncated"`
+}
+
+// StorePlan tells storeReplyBodies which result indices to upload, the content-byte cap, the shared artifact metadata,
+// and whether inline bodies must be stripped after storing.
+type StorePlan struct {
+	Store           []int          `json:"store"`
+	MaxContentBytes int            `json:"maxContentBytes"`
+	StripBody       bool           `json:"stripBody"`
+	ArtifactMeta    map[string]any `json:"artifactMeta"`
+}
+
+// PlanStore decides which reply results are eligible for artifact storage and how their metadata/body should be updated.
+func PlanStore(candidates []StoreCandidate, retention string, hasTenant, keepBodies bool) StorePlan {
+	store := []int{}
+	for i, c := range candidates {
+		if c.Outcome != "ok" || !c.HasBodyString {
+			continue
+		}
+		if hasTenant {
+			if c.HasArtifactSet {
+				continue
+			}
+		} else if !c.BodyNonEmpty || c.HasArtifact || c.Truncated {
+			continue
+		}
+		store = append(store, i)
+	}
+	meta := map[string]any{
+		"encoding":  "gzip",
+		"retention": retention,
+	}
+	if hasTenant {
+		meta["visibility"] = "private"
+	}
+	return StorePlan{
+		Store:           store,
+		MaxContentBytes: MaxContentBytes,
+		StripBody:       hasTenant && !keepBodies,
+		ArtifactMeta:    meta,
+	}
 }

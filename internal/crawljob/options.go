@@ -22,7 +22,27 @@ const (
 	maxDepth     = 8
 	defaultDepth = 2
 	maxDelayMs   = 30_000
+
+	// StepSeconds is how long one crawl step reads pages before handing them back.
+	StepSeconds = 45
+	// SmallCrawlSyncLimit is the max page limit for an MCP crawl that waits synchronously for pages.
+	SmallCrawlSyncLimit = 5
+	// SmallCrawlSyncWaitMs is how long a small MCP crawl waits before returning a queued handle.
+	SmallCrawlSyncWaitMs = 25_000
+	// InlineMarkdownMaxChars caps markdown stored inline in D1 when R2 is unavailable.
+	InlineMarkdownMaxChars = 262_144
+	// WebhookPreviewMaxChars caps markdown previews emitted on crawl.page webhooks.
+	WebhookPreviewMaxChars = 2_000
 )
+
+// FormatCrawlID formats a crawl job identifier from a raw UUID string.
+func FormatCrawlID(rawUUID string) string {
+	clean := strings.ReplaceAll(strings.TrimSpace(rawUUID), "-", "")
+	if len(clean) > 24 {
+		clean = clean[:24]
+	}
+	return "crw_" + clean
+}
 
 // Options are the settings of a crawl, as a hub stores them and sends them to a node.
 type Options struct {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
@@ -111,6 +112,7 @@ var handlers = []func(op string, payload json.RawMessage) (any, bool, error){
 	handleHubPolicyRPC,
 	handleAdapterRPC,
 	handleArtifactSearchRPC,
+	handleArtifactSetRPC,
 	handleFleetRPC,
 	handleCompanyRPC,
 	handleSalaryRPC,
@@ -274,6 +276,16 @@ func dispatchWasmRawStrRPC(metaBytes []byte, rawStr string) (string, bool, error
 			}
 		}
 		return extract.RedactSecretsInBody(rawStr, p.Secrets), true, nil
+	case "scrub_secrets_from_text":
+		var p struct {
+			Secrets []string `json:"secrets"`
+		}
+		if len(env.Meta) > 0 {
+			if err := json.Unmarshal(env.Meta, &p); err != nil {
+				return "", false, err
+			}
+		}
+		return extract.ScrubSecretsFromText(rawStr, p.Secrets, otlp.ErrorText), true, nil
 	default:
 		return "", false, fmt.Errorf("unknown raw_str op %q", env.Op)
 	}
@@ -317,6 +329,23 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		}
 		return map[string]any{
 			"checkpoints": extract.ComputeMarkdownSliceCheckpoints(rawStr, p.StepChars),
+		}, nil
+
+	case "clean_stored_markdown":
+		var p struct {
+			Cleaned   bool `json:"cleaned"`
+			StepChars int  `json:"stepChars"`
+		}
+		if len(env.Meta) > 0 {
+			if err := json.Unmarshal(env.Meta, &p); err != nil {
+				return nil, err
+			}
+		}
+		text, byteLength, checkpoints := extract.SanitizeStoredMarkdown(rawStr, p.Cleaned, p.StepChars)
+		return map[string]any{
+			"text":        text,
+			"byteLength":  byteLength,
+			"checkpoints": checkpoints,
 		}, nil
 
 	case "render_stored_page":

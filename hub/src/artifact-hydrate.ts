@@ -3,7 +3,6 @@ import { base64ToBytes, encodeBodyForWire } from './bytes';
 import { SizeCappedCache } from './size-capped-cache';
 import {
   type ArtifactRetention,
-  MAX_ARTIFACT_CONTENT_BYTES,
   readVerifiedArtifactFromR2,
   writeArtifactToR2,
 } from './storage';
@@ -74,9 +73,6 @@ function parseReply(text: string): { results: Array<ReplyResult | null> } | null
   }
 }
 
-const lacksBody = (r: ReplyResult | null): r is ReplyResult & { artifact: ReplyArtifact & { blobSha256: string } } =>
-  Boolean(r?.artifact?.blobSha256) && typeof r!.body !== 'string' && !(typeof r!.bodyBase64 === 'string' && r!.bodyBase64);
-
 function utf8Length(text: string): number {
   let bytes = 0;
   for (let at = 0; at < text.length; at += 1 << 20) bytes += new TextEncoder().encode(text.slice(at, at + (1 << 20))).byteLength;
@@ -96,20 +92,23 @@ export async function hydrateReplyBodiesFromR2(
   wholeBodyIds?: ReadonlySet<string>,
 ): Promise<string> {
   const reply = parseReply(replyText);
-  if (!reply?.results.some(lacksBody)) return replyText;
+  if (!reply || !reply.results.some((r) => Boolean(r?.artifact?.blobSha256))) return replyText;
 
-  const { load, left } = callCoreWasm<{ load: number[]; left: number }>('inline_bodies', {
+  const { load, omitted, left } = callCoreWasm<{ load: number[]; omitted: number[]; left: number }>('inline_bodies', {
     budgetBytes,
     perItemBytes: Number.isFinite(maxPerItemBytes) ? maxPerItemBytes : 0,
     results: reply.results.map((r) => ({
       bytes: typeof r?.body === 'string' ? utf8Length(r.body) : 0,
-      missing: lacksBody(r),
+      hasArtifactBlob: Boolean(r?.artifact?.blobSha256),
+      hasBodyString: typeof r?.body === 'string',
+      hasBodyBase64: typeof r?.bodyBase64 === 'string' && r.bodyBase64.length > 0,
       contentBytes: r?.artifact?.contentBytes ?? 0,
       whole: r?.kind === 'binary' || (r?.id !== undefined && wholeBodyIds?.has(r.id)),
       extracted: r?.extractedOnNode === true,
     })),
   });
-  for (const r of reply.results) if (lacksBody(r)) r.bodyOmitted = true;
+  if (omitted.length === 0) return replyText;
+  for (const i of omitted) reply.results[i]!.bodyOmitted = true;
 
   let room = left;
   for (const i of load) {
@@ -150,23 +149,41 @@ export async function storeReplyBodies(
 ): Promise<string> {
   const reply = parseReply(replyText);
   if (!reply) return replyText;
+  const plan = callCoreWasm<{
+    store: number[];
+    maxContentBytes: number;
+    stripBody: boolean;
+    artifactMeta: Record<string, unknown>;
+  }>('inline_bodies_store', {
+    candidates: reply.results.map((r) => ({
+      outcome: typeof r?.outcome === 'string' ? r.outcome : '',
+      hasBodyString: typeof r?.body === 'string',
+      bodyNonEmpty: typeof r?.body === 'string' && r.body.length > 0,
+      hasArtifact: Boolean(r?.artifact),
+      hasArtifactSet: Boolean(r?.artifactSet),
+      truncated: r?.truncated === true,
+    })),
+    retention,
+    hasTenant: Boolean(tenant),
+    keepBodies: Boolean(tenant?.keepBodies),
+  });
+  if (plan.store.length === 0) return replyText;
   let changed = false;
-  for (const r of reply.results) {
-    if (r?.outcome !== 'ok' || typeof r.body !== 'string' || (tenant ? r.artifactSet : !r.body || r.artifact || r.truncated)) continue;
+  for (const i of plan.store) {
+    const r = reply.results[i]!;
+    const body = r.body as string;
     try {
-      const rawBytes = r.bodyEncoding === 'base64' ? base64ToBytes(r.body) : new TextEncoder().encode(r.body);
-      if (rawBytes.byteLength > MAX_ARTIFACT_CONTENT_BYTES) continue;
+      const rawBytes = r.bodyEncoding === 'base64' ? base64ToBytes(body) : new TextEncoder().encode(body);
+      if (rawBytes.byteLength > plan.maxContentBytes) continue;
       const stored = await writeArtifactToR2({
         bucket, rawBytes, retention, ...(tenant ? { userId: tenant.userId, privateOnly: true } : {}),
       });
-      r.artifact = {
-        ...stored, contentBytes: rawBytes.byteLength, encoding: 'gzip', retention, ...(tenant ? { visibility: 'private' } : {}),
-      };
+      r.artifact = { ...stored, contentBytes: rawBytes.byteLength, ...plan.artifactMeta };
       changed = true;
     } catch {
       continue; // The result keeps its body, only without an ID.
     }
-    if (tenant && !tenant.keepBodies) {
+    if (plan.stripBody) {
       delete r.body;
       delete r.bodyEncoding;
       r.bodyOmitted = true;

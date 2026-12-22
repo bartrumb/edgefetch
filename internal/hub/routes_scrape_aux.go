@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/ingest"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -352,20 +352,18 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "bad_json"})
 		return
 	}
-	colID, ownerID := firstNonEmpty(strings.TrimSpace(clip.CollectionID), "browser-clips"), p.EffectiveOwnerID()
+	colID, ownerID := firstNonEmpty(strings.TrimSpace(clip.CollectionID), ingest.DefaultTabCollection), p.EffectiveOwnerID()
 	if refusal := checkCollectionName(colID, ownerID); refusal != nil {
 		statusOut = refusal.Status
 		writeJSON(w, statusOut, refusal.Body())
 		return
 	}
-	pu, uErr := url.Parse(strings.TrimSpace(clip.URL))
-	if uErr != nil || pu.Host == "" || (pu.Scheme != "http" && pu.Scheme != "https") {
+	cleanURL, okURL := ingest.NormalizeTabURL(clip.URL)
+	if !okURL {
 		statusOut = http.StatusBadRequest
 		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "invalid_url"})
 		return
 	}
-	pu.Fragment = ""
-	cleanURL := pu.String()
 	span.SetAttribute("url.full", cleanURL)
 
 	md := strings.TrimSpace(extract.SanitizeScrapedMarkdown(clip.Markdown))
@@ -387,7 +385,7 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 	artID := h.persistArtifact(ctx, md, ownerID, vis)
 	chunks := h.ingestCollectionDoc(ctx, CollectionDocInput{
 		CollectionID: colID, OwnerID: ownerID, Visibility: vis,
-		DocumentID: "clip:" + artID[:32], PageID: sha256HexStr(ownerID + ":" + cleanURL)[:32],
+		DocumentID: ingest.TabDocumentID(artID), PageID: sha256HexStr(ownerID + ":" + cleanURL)[:32],
 		URL: cleanURL, Title: firstNonEmpty(title, cleanURL), Markdown: md, FetchedAtMs: time.Now().UnixMilli(),
 	})
 	writeJSON(w, http.StatusOK, map[string]any{

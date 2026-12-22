@@ -5,14 +5,13 @@ import { getActiveRequestTracer, setActiveSpanAttribute } from './otel';
 import { fetchSpans } from './otlp-export';
 import { bypassedHosts } from './robots-bypass';
 import type { OptionalStorageBindings } from './storage';
+import { callCoreWasm } from './wasm-bridge';
 
 /** Matches `FetchReport` (internal/crawl/report.go). */
 export interface NodeFetch extends ManifestResultItem {
   rendered?: boolean;
   trace?: unknown[];
 }
-
-const MAX_TRACKED_FETCHES = 100;
 
 export async function recordNodeFetches(
   deps: { env: OptionalStorageBindings; recordEvents?: ((events: HubEventInput[]) => Promise<void>) | undefined },
@@ -34,9 +33,12 @@ export async function recordNodeFetches(
     setActiveSpanAttribute('edgefetch.robots.bypassed', true);
     setActiveSpanAttribute('edgefetch.robots.bypass_host', bypassed.join(','));
   }
-  // A node numbers the requests of each step from one. A job's rows need ids of their own; `render-` marks browser time.
-  const rows = fetches.slice(0, MAX_TRACKED_FETCHES).map((f, i) => ({ ...f, id: `${f.rendered ? 'render' : 'fetch'}-${i + 1}` }));
-  const jobId = `job_${crypto.randomUUID().replace(/-/g, '')}`;
+  // Go owns the tracked-fetch cap and `render-N`/`fetch-N` request IDs (`internal/ingest`).
+  const { jobId, ids } = callCoreWasm<{ jobId: string; ids: string[] }>('ingest_tracked_fetches', {
+    rendered: fetches.map((f) => Boolean(f.rendered)),
+    uuid: crypto.randomUUID(),
+  });
+  const rows = ids.map((id, i) => ({ ...fetches[i]!, id }));
   const work = [
     deps.recordEvents?.(events),
     deps.env.META && !isPrivate

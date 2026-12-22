@@ -1,9 +1,10 @@
 /** `/v1/ingest-tab`: the page open in a browser, sent in by the clipper. */
 import { sha256Hex } from '../bytes';
 import { setActiveSpanAttribute } from '../otel';
-import { D1FtsSearchIndex, resolveUserCollectionId } from '../search-index';
+import { D1FtsSearchIndex } from '../search-index';
 import { renderStoredPage } from '../stored-pages';
-import { r2DerivedKey, r2PrivateDerivedKey, sanitizeStorageUserId, SCRAPE_PIPELINE_VERSION } from '../storage';
+import { SCRAPE_PIPELINE_VERSION } from '../storage';
+import { callCoreWasm } from '../wasm-bridge';
 import { callerRoute, refusal } from './caller-route';
 import type { RouteContext } from './context';
 
@@ -13,64 +14,94 @@ const CORS = {
   'access-control-allow-headers': 'Authorization, Content-Type',
 };
 
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+interface TabRefusal {
+  status: number;
+  error: string;
+  message: string;
+}
 
-/** The address of the page without its fragment, or null when it is not a web page. */
-function pageUrl(value: unknown): string | null {
-  const url = URL.parse(text(value));
-  if (!url || !['http:', 'https:'].includes(url.protocol)) return null;
-  url.hash = '';
-  return url.toString();
+interface TabPlan {
+  ok: boolean;
+  refusal?: TabRefusal;
+  url: string;
+  visibility: string;
+  collection: { key: string; name: string };
+  contentType: string;
+  title: string;
+  wholePage: boolean;
+  pageIdInput: string;
+}
+
+interface TabFinished {
+  ok: boolean;
+  refusal?: TabRefusal;
+  title: string;
+  r2Key: string;
+  documentId: string;
+  pageId: string;
+  body: Record<string, unknown>;
 }
 
 const ingest = callerRoute(
   { path: '/v1/ingest-tab', methods: { POST: 'fetch' }, span: 'edgefetch.ingest_tab', maxBodyBytes: 4 * 1024 * 1024, ignoresCookies: true, cors: CORS },
   async ({ payload, userId, isPrivate }, { env }) => {
-    const url = pageUrl(payload.url);
-    if (!url) return refusal(400, 'invalid_url', 'Valid http(s) tab url required');
-    const visibility = isPrivate ? 'private' : 'public';
-    const collection = resolveUserCollectionId(text(payload.collectionId) || 'browser-clips', userId, visibility);
-    if (!collection.ok) return refusal(collection.status, collection.error, collection.message);
-    setActiveSpanAttribute('url.full', url);
-    setActiveSpanAttribute('edgefetch.collection_id', collection.displayId);
-
-    const clipped = text(payload.markdown);
-    const page = renderStoredPage(clipped || text(payload.html), {
-      contentType: clipped ? 'text/markdown' : 'text/html',
-      url,
-      title: text(payload.title),
-      wholePage: payload.onlyMainContent === false,
+    const clipped = typeof payload.markdown === 'string' ? payload.markdown.trim() : '';
+    const html = typeof payload.html === 'string' ? payload.html.trim() : '';
+    const capStr = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const plan = callCoreWasm<TabPlan>('ingest_tab_plan', {
+      url: capStr(payload.url, 65_536),
+      collectionId: capStr(payload.collectionId, 16_384),
+      title: capStr(payload.title, 16_384),
+      hasMarkdown: clipped.length > 0,
+      onlyMainContent: typeof payload.onlyMainContent === 'boolean' ? payload.onlyMainContent : undefined,
+      userId,
+      isPrivate,
     });
-    if (!page?.markdown) return refusal(400, 'empty_content', 'Clipped tab produced empty Markdown');
-    const { markdown, description } = page;
-    const title = page.title || url;
-    const contentSha256 = await sha256Hex(markdown);
+    if (!plan.ok && plan.refusal) return refusal(plan.refusal.status, plan.refusal.error, plan.refusal.message);
+    setActiveSpanAttribute('url.full', plan.url);
+    setActiveSpanAttribute('edgefetch.collection_id', plan.collection.name);
 
-    const key = isPrivate
-      ? r2PrivateDerivedKey(userId, SCRAPE_PIPELINE_VERSION, 'markdown', contentSha256)
-      : r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', contentSha256);
-    await env.ARTIFACTS?.put(key, markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).catch(() => undefined);
+    const page = renderStoredPage(clipped || html, {
+      contentType: plan.contentType,
+      url: plan.url,
+      title: plan.title,
+      wholePage: plan.wholePage,
+    });
+    const markdown = page?.markdown ?? '';
+    const contentSha256 = markdown ? await sha256Hex(markdown) : '';
+    const pageIdSha256 = markdown ? await sha256Hex(plan.pageIdInput) : '';
+    const finished = callCoreWasm<TabFinished>('ingest_tab_finish', {
+      url: plan.url,
+      pageTitle: page?.title ?? '',
+      description: page?.description ?? '',
+      hasMarkdown: Boolean(markdown),
+      contentSha256,
+      pageIdSha256,
+      collectionId: plan.collection.name,
+      visibility: plan.visibility,
+      userId,
+      isPrivate,
+      pipelineVersion: SCRAPE_PIPELINE_VERSION,
+    });
+    if (!finished.ok && finished.refusal) return refusal(finished.refusal.status, finished.refusal.error, finished.refusal.message);
+
+    await env.ARTIFACTS?.put(finished.r2Key, markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).catch(() => undefined);
 
     let indexedChunks = 0;
     if (env.SEARCH) {
       const indexed = await new D1FtsSearchIndex(env.SEARCH).replacePageChunks({
-        collectionId: collection.scopedId,
-        documentId: `clip:${contentSha256.slice(0, 32)}`,
-        pageId: (await sha256Hex(isPrivate ? `${sanitizeStorageUserId(userId)}:${url}` : url)).slice(0, 32),
-        url,
-        title,
+        collectionId: plan.collection.key,
+        documentId: finished.documentId,
+        pageId: finished.pageId,
+        url: plan.url,
+        title: finished.title,
         markdown,
         fetchedAt: Date.now(),
       });
       if (indexed.status === 'indexed') indexedChunks = indexed.chunkCount;
     }
     setActiveSpanAttribute('edgefetch.ingest_tab.indexed_chunks', indexedChunks);
-    return {
-      body: {
-        ...{ ok: true, url, title, ...(description ? { description } : {}), collectionId: collection.displayId, visibility },
-        ...{ indexedChunks, contentSha256, pipelineVersion: SCRAPE_PIPELINE_VERSION, markdown },
-      },
-    };
+    return { body: { ...finished.body, indexedChunks, markdown } };
   },
 );
 

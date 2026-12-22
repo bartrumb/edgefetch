@@ -41,3 +41,26 @@ func TestRobotsStep(t *testing.T) {
 		}
 	}
 }
+
+func TestRobotsRemainingMsAndCheckRobotsTxt(t *testing.T) {
+	low := int64(400)
+	if got := (RobotsAnswer{Status: 503, RemainingMs: &low}).Step(); !strings.HasPrefix(got.Refusal, "robots_unreachable: ") {
+		t.Fatalf("low remainingMs must not retry: %+v", got)
+	}
+	high := int64(401)
+	if got := (RobotsAnswer{Status: 503, RemainingMs: &high}).Step(); !got.Again {
+		t.Fatalf("high remainingMs should retry: %+v", got)
+	}
+	v := CheckRobotsTxt("User-agent: *\nDisallow: /secret\nDisallow: /cut", "Bot", "/cut", "/cut", true)
+	if !v.Allowed {
+		t.Fatalf("truncated trailing partial line should be dropped: %+v", v)
+	}
+	v2 := CheckRobotsTxt("User-agent: *\nDisallow: /secret\n", "Bot", "/secret?a=1", "/secret", false)
+	if v2.Allowed || v2.Reason != "robots.txt disallowed /secret" {
+		t.Fatalf("disallowed=%+v", v2)
+	}
+	v3 := CheckRobotsTxt("User-agent: *\nContent-Signal: ai-input=no\n", "Bot", "/ok", "/ok", false)
+	if v3.Allowed || !v3.AIInputBlocked || v3.Reason != "content-signal: ai-input=no in robots.txt" {
+		t.Fatalf("ai-input=%+v", v3)
+	}
+}

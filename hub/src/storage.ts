@@ -40,11 +40,7 @@ export const SCRAPE_PIPELINE_VERSION = 51;
 export const MAX_ARTIFACT_CONTENT_BYTES = 16 << 20;
 
 export function isValidSha256Hex(raw: unknown): raw is string {
-  return typeof raw === 'string' && /^[0-9a-f]{64}$/.test(raw);
-}
-
-export function isValidRetention(raw: unknown): raw is ArtifactRetention {
-  return raw === 'transient' || raw === 'stored';
+  return typeof raw === 'string' && raw.length === 64 && callCoreWasm<{ valid: boolean }>('storage_is_sha256', { sha256: raw }).valid;
 }
 
 /** The names of users seen lately, as storage keys have them: most requests ask for the same few. */
@@ -83,19 +79,13 @@ export const r2ManifestKey = (jobId: string): string => storageKey({ kind: 'mani
 export const r2DerivedKey = (version: number, format: string, sha256: string): string =>
   storageKey({ kind: 'derived', version, format, sha256 });
 
-export function r2PrivateArtifactKey(userId: string, retention: ArtifactRetention, blobSha256: string): string {
-  return storageKey({ kind: 'artifact', retention, sha256: blobSha256, userId });
-}
-
 export function r2PrivateDerivedKey(userId: string, pipelineVersion: number, format: string, contentSha256: string): string {
   return storageKey({ kind: 'derived', version: pipelineVersion, format, sha256: contentSha256, userId });
 }
 
-/** Where an object of this user goes, and what is recorded with it. What a member reads is always private. */
-function placeFor(userId: string, privateOnly: boolean, object: StoredObject): { key: string; owner: Record<string, string> } {
-  const user = sanitizeStorageUserId(userId);
-  if (!privateOnly && user === 'owner') return { key: storageKey(object), owner: {} };
-  return { key: storageKey({ ...object, userId: user }), owner: { userId: user, visibility: 'private' } };
+/** Where an object of this user goes, and what is recorded with it. Go decides (`internal/storagekeys`). */
+function placeFor(userId: string, privateOnly: boolean, object: StoredObject): { key: string; owner: Record<string, string>; id?: string } {
+  return callCoreWasm('storage_place', { userId, privateOnly, object });
 }
 
 export async function writeArtifactToR2(params: {
@@ -123,12 +113,12 @@ export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; 
   const bytes = new TextEncoder().encode(params.markdown);
   const sha = await sha256Hex(bytes);
   const page = { kind: 'derived', version: SCRAPE_PIPELINE_VERSION, format: 'markdown', sha256: sha } as const;
-  const { key, owner } = placeFor(params.userId, params.privateOnly, page);
+  const { key, owner, id } = placeFor(params.userId, params.privateOnly, page);
   await params.bucket.put(key, bytes, {
     httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
     customMetadata: { pipelineVersion: String(SCRAPE_PIPELINE_VERSION), ...owner },
   });
-  return `md:${sha}`;
+  return id!;
 }
 
 type ReadArtifactResult =
@@ -163,22 +153,25 @@ export async function readVerifiedArtifactFromR2(params: {
     userId,
     visibility,
   } = params;
-  if (!isValidSha256Hex(blobSha256)) {
-    return { ok: false, status: 400, error: 'artifact_expired' };
+  const plan = callCoreWasm<{
+    valid: boolean;
+    status?: number;
+    code?: 'artifact_expired';
+    lookups?: Array<{ key: string; retention: ArtifactRetention }>;
+  }>('storage_read_plan', {
+    blobSha256: typeof blobSha256 === 'string' ? blobSha256 : '',
+    preferredRetention: preferredRetention ?? '',
+    userId: userId ?? '',
+    visibility: visibility ?? '',
+  });
+  if (!plan.valid) {
+    return { ok: false, status: plan.status ?? 400, error: plan.code ?? 'artifact_expired' };
   }
-
-  const keyOf = [
-    ...(userId ? [(retention: ArtifactRetention) => r2PrivateArtifactKey(userId, retention, blobSha256)] : []),
-    ...(visibility !== 'private' ? [(retention: ArtifactRetention) => r2ArtifactKey(retention, blobSha256)] : []),
-  ];
-  const order: ArtifactRetention[] = preferredRetention === 'stored' ? ['stored', 'transient'] : ['transient', 'stored'];
-  for (const key of keyOf) {
-    for (const retention of order) {
-      const obj = await bucket.get(key(retention));
-      if (!obj) continue;
-      const read = await readVerifiedObject(obj, expectedContentSha256, maxContentBytes);
-      return read.ok ? { ...read, retention } : read;
-    }
+  for (const { key, retention } of plan.lookups ?? []) {
+    const obj = await bucket.get(key);
+    if (!obj) continue;
+    const read = await readVerifiedObject(obj, expectedContentSha256, maxContentBytes);
+    return read.ok ? { ...read, retention } : read;
   }
   return { ok: false, status: 404, error: 'artifact_expired' };
 }

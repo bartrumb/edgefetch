@@ -105,6 +105,17 @@ func (p Plan) Finish(status int, results []Result, summary map[string]any, now t
 	return reply
 }
 
+// RawFallback formats a non-JSON reply envelope without pulling up to 16 MiB raw text across the WASM boundary.
+func (p Plan) RawFallback(status int, via string) Reply {
+	return Reply{
+		IsError: status >= 400,
+		Fields: map[string]any{
+			"via":        via,
+			"httpStatus": status,
+		},
+	}
+}
+
 // single repeats the outcome of the only page at the top of the reply.
 func (reply *Reply) single(r Result) {
 	c := reply.Changes[0]

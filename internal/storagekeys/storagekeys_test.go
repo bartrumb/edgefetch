@@ -36,3 +36,37 @@ func TestKey(t *testing.T) {
 		}
 	}
 }
+
+func TestPlaceReadPlanRecordedAndDerivedPlan(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	if got := HashesKey("catalog/cat_1.ndjson"); got != "catalog/cat_1.hashes.json" {
+		t.Fatalf("HashesKey=%q", got)
+	}
+	pPub, err := Place("owner", false, Object{Kind: "derived", Version: 51, Format: "markdown", SHA256: sha})
+	if err != nil || len(pPub.Owner) != 0 || pPub.ID != "md:"+sha {
+		t.Fatalf("pPub=%+v err=%v", pPub, err)
+	}
+	pPriv, err := Place("gh_7", false, Object{Kind: "artifact", Retention: "transient", SHA256: sha})
+	if err != nil || pPriv.Owner["userId"] != "gh_7" || pPriv.Owner["visibility"] != "private" || !strings.HasPrefix(pPriv.Key, "private/gh_7/") {
+		t.Fatalf("pPriv=%+v err=%v", pPriv, err)
+	}
+	badPlan, err := PlanArtifactRead("bad", "stored", "owner", "")
+	if err != nil || badPlan.Valid || badPlan.Status != 400 {
+		t.Fatalf("badPlan=%+v err=%v", badPlan, err)
+	}
+	okPlan, err := PlanArtifactRead(sha, "stored", "gh_7", "")
+	if err != nil || !okPlan.Valid || len(okPlan.Lookups) != 4 || okPlan.Lookups[0].Retention != "stored" || !strings.HasPrefix(okPlan.Lookups[0].Key, "private/gh_7/") {
+		t.Fatalf("okPlan=%+v err=%v", okPlan, err)
+	}
+	rec := ValidateRecorded(sha, "stored")
+	if rec.ContentSHA256 != sha || rec.Retention != "stored" {
+		t.Fatalf("rec=%+v", rec)
+	}
+	if bad := ValidateRecorded("nope", "bogus"); bad.ContentSHA256 != "" || bad.Retention != "" {
+		t.Fatalf("bad=%+v", bad)
+	}
+	dp, err := PlanDerivedDocument(sha, sha, "markdown", 51, strings.Repeat("b", 64))
+	if err != nil || !dp.Valid || dp.DocHashInput != sha+":markdown:51" || dp.DocumentID != "doc_"+strings.Repeat("b", 32) {
+		t.Fatalf("dp=%+v err=%v", dp, err)
+	}
+}

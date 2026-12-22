@@ -48,7 +48,7 @@ export async function checkRobotsTxt(
       if (reason) return { allowed: false, reason, dnsNotFound: true };
     }
     const text = progress.received?.() ?? '';
-    return checkRules(page, userAgent, text.slice(0, text.lastIndexOf('\n') + 1));
+    return checkRules(page, userAgent, text, true);
   } finally {
     clearTimeout(timer);
   }
@@ -57,17 +57,13 @@ export async function checkRobotsTxt(
 /** What is known when the time runs out. */
 type Progress = { redirects: number; received?: () => string };
 
-function checkRules(page: URL, userAgent: string, text: string): RobotsVerdict {
-  const verdict = callCoreWasmRaw<{ allowed: boolean; aiInputBlocked: boolean }>(
+function checkRules(page: URL, userAgent: string, text: string, truncated = false): RobotsVerdict {
+  const verdict = callCoreWasmRaw<{ allowed: boolean; reason?: string }>(
     'robots_check',
-    { userAgent, path: page.pathname + page.search },
+    { userAgent, path: page.pathname + page.search, pathname: page.pathname, truncated },
     text,
   );
-  if (verdict.allowed === true) return { allowed: true };
-  return {
-    allowed: false,
-    reason: verdict.aiInputBlocked ? 'content-signal: ai-input=no in robots.txt' : `robots.txt disallowed ${page.pathname}`,
-  };
+  return verdict.allowed === true ? { allowed: true } : { allowed: false, reason: verdict.reason ?? '' };
 }
 
 async function readAndCheck(
@@ -83,7 +79,7 @@ async function readAndCheck(
   let retried = false;
   /** What to do next, decided in Go (`politeness.RobotsAnswer`). */
   const step = (status: number, next: string) =>
-    callCoreWasm<RobotsStep>('robots_step', { status, next, redirects: progress.redirects, retried: retried || deadlineAt - Date.now() <= 400, selfHost });
+    callCoreWasm<RobotsStep>('robots_step', { status, next, redirects: progress.redirects, retried, remainingMs: deadlineAt - Date.now(), selfHost });
   for (let todo = step(0, url); ; ) {
     if (todo.refusal) return { allowed: false, reason: todo.refusal };
     const resp = await fetchFn(url, {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
@@ -17,14 +18,28 @@ func handleCrawlRPC(op string, payload json.RawMessage) (any, bool, error) {
 		call = crawlRequest
 	case "crawl_step":
 		call = crawlStep
+	case "crawl_prepare_page":
+		call = crawlPreparePage
+	case "crawl_step_budget":
+		call = crawlStepBudget
+	case "crawl_poll_step":
+		call = crawlPollStep
 	case "crawl_end":
 		call = crawlEnd
 	case "crawl_preview":
 		call = crawlPreview
 	case "crawl_status":
 		call = crawlStatus
+	case "crawl_cancel":
+		call = crawlCancel
+	case "crawl_start_reply":
+		call = crawlStartReply
+	case "crawl_mcp_plan":
+		call = crawlMCPPlan
 	case "batch_request":
 		call = batchRequest
+	case "batch_reply":
+		call = batchReply
 	case "job_problems":
 		call = jobProblems
 	case "webhook_delivery":
@@ -39,17 +54,23 @@ func handleCrawlRPC(op string, payload json.RawMessage) (any, bool, error) {
 // crawlRequest decides whether a crawl may start, and with which options.
 func crawlRequest(payload json.RawMessage) (any, error) {
 	var p struct {
-		Payload  map[string]any `json:"payload"`
-		SelfHost string         `json:"selfHost"`
-		UserID   string         `json:"userId"`
-		CrawlID  string         `json:"crawlId"`
-		CanStore bool           `json:"canStore"`
-		IsMember bool           `json:"isMember"`
-		OverRate bool           `json:"overRate"`
-		Running  int            `json:"running"`
+		Payload           map[string]any `json:"payload"`
+		SelfHost          string         `json:"selfHost"`
+		UserID            string         `json:"userId"`
+		CrawlID           string         `json:"crawlId"`
+		RawUUID           string         `json:"rawUuid"`
+		CanStore          bool           `json:"canStore"`
+		IsMember          bool           `json:"isMember"`
+		OverRate          bool           `json:"overRate"`
+		Running           int            `json:"running"`
+		RobotsBypassHosts []string       `json:"robotsBypassHosts"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
+	}
+	crawlID := p.CrawlID
+	if crawlID == "" && p.RawUUID != "" {
+		crawlID = crawljob.FormatCrawlID(p.RawUUID)
 	}
 	if name := callerinput.Text(p.Payload["collectionId"]); name != "" {
 		collection, refusal := tenant.ResolveCollection(name, p.UserID, callerinput.IsPrivate(p.Payload, p.UserID))
@@ -58,20 +79,70 @@ func crawlRequest(payload json.RawMessage) (any, error) {
 		}
 		p.Payload["collectionId"] = collection.Key
 	}
-	root, options, refusal := crawljob.ReadOptions(p.Payload, p.UserID, p.CrawlID, crawljob.PublicAddress(p.SelfHost))
+	root, options, refusal := crawljob.ReadOptions(p.Payload, p.UserID, crawlID, crawljob.PublicAddress(p.SelfHost))
 	if refusal == nil && !p.CanStore {
 		refusal = &callerinput.Refusal{Status: 503, Code: "tracking_not_configured", Message: "Async crawl requires META D1 binding"}
 	}
 	if refusal == nil && p.IsMember {
 		refusal = crawljob.RefuseJob("crawl", p.OverRate, p.Running)
 	}
+	if refusal == nil && options.IgnoresRobots() {
+		rawCheck, err := json.Marshal(map[string]any{
+			"options":  map[string]any{"respectRobots": false},
+			"requests": []map[string]any{{"url": root.String()}},
+		})
+		if err != nil {
+			return nil, err
+		}
+		if dec := mcpfed.CheckCallRobotsBypassPolicy(string(rawCheck), p.RobotsBypassHosts); !dec.OK {
+			refusal = &callerinput.Refusal{Status: 400, Code: "robots_required", Message: dec.Message}
+		}
+	}
 	if refusal != nil {
 		return map[string]any{"refusal": refusal}, nil
 	}
 	return map[string]any{
-		"rootUrl": root.String(), "options": options, "stored": crawljob.StoredOptions(options),
-		"collection": tenant.CollectionName(options.CollectionID, p.UserID),
+		"crawlId":             crawlID,
+		"rootUrl":             root.String(),
+		"options":             options,
+		"stored":              crawljob.StoredOptions(options),
+		"collection":          tenant.CollectionName(options.CollectionID, p.UserID),
+		"stepSeconds":         crawljob.StepSeconds,
+		"smallCrawlSyncLimit": crawljob.SmallCrawlSyncLimit,
+		"smallCrawlWaitMs":    crawljob.SmallCrawlSyncWaitMs,
 	}, nil
+}
+
+func crawlPreparePage(payload json.RawMessage) (any, error) {
+	var p crawljob.StoredPageInput
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return crawljob.PrepareStoredPage(p)
+}
+
+func crawlStepBudget(payload json.RawMessage) (any, error) {
+	var p struct {
+		RemainingMs int64 `json:"remainingMs"`
+		HasState    bool  `json:"hasState"`
+		Fetched     int   `json:"fetched"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return crawljob.StepBudget(p.RemainingMs, p.HasState, p.Fetched), nil
+}
+
+func crawlPollStep(payload json.RawMessage) (any, error) {
+	var p struct {
+		Status      string `json:"status"`
+		DelayMs     int    `json:"delayMs"`
+		RemainingMs int64  `json:"remainingMs"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return crawljob.SmallCrawlPollStep(p.Status, p.DelayMs, p.RemainingMs), nil
 }
 
 // crawlStep counts what a node did in one step of a crawl.
@@ -123,21 +194,118 @@ func crawlPreview(payload json.RawMessage) (any, error) {
 // crawlStatus brings a crawl up to date and describes it, without its pages.
 func crawlStatus(payload json.RawMessage) (any, error) {
 	var p struct {
-		Record crawljob.Record `json:"record"`
-		Stored crawljob.Stored `json:"stored"`
-		Offset float64         `json:"offset"`
-		Limit  float64         `json:"limit"`
-		Now    int64           `json:"now"`
+		Record      crawljob.Record `json:"record"`
+		OptionsJSON *string         `json:"optionsJson"`
+		Stored      crawljob.Stored `json:"stored"`
+		Offset      *float64        `json:"offset"`
+		Limit       *float64        `json:"limit"`
+		OffsetStr   string          `json:"offsetStr"`
+		LimitStr    string          `json:"limitStr"`
+		Now         int64           `json:"now"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
+	var parsed *crawljob.StoredCrawlOptions
+	if p.OptionsJSON != nil {
+		opts := crawljob.ParseStoredOptions(*p.OptionsJSON, p.Record.UserID)
+		parsed = &opts
+		p.Record.Private = opts.Private
+		p.Record.CollectionID = opts.CollectionID
+		p.Record.Limit = opts.Limit
+	}
 	record, ended := crawljob.Settle(p.Record, p.Stored, p.Now)
-	offset, limit := crawljob.PageRange(clampInt32(p.Offset), clampInt32(p.Limit))
-	return map[string]any{
-		"record": record, "ended": ended, "offset": offset, "limit": limit,
-		"reply": crawljob.StatusReply(record, offset, limit, p.Stored.Fetched+p.Stored.Failed),
-	}, nil
+	var offset, limit int
+	if p.OffsetStr != "" || p.LimitStr != "" || p.Offset == nil || p.Limit == nil {
+		offset, limit = crawljob.ParseRangeQuery(p.OffsetStr, p.LimitStr, p.Offset, p.Limit)
+	} else {
+		offset, limit = crawljob.PageRange(clampInt32(*p.Offset), clampInt32(*p.Limit))
+	}
+	reply := crawljob.StatusReply(record, offset, limit, p.Stored.Fetched+p.Stored.Failed)
+	out := map[string]any{
+		"record": record, "ended": ended, "offset": offset, "limit": limit, "reply": reply,
+	}
+	if parsed != nil {
+		out["isPrivate"] = parsed.Private
+		out["allowedKeyPrefix"] = parsed.AllowedKeyPrefix
+		if len(parsed.Trace) > 0 {
+			reply["trace"] = parsed.Trace
+		}
+		if parsed.ErrorStatus != nil {
+			out["errorStatus"] = *parsed.ErrorStatus
+		}
+	}
+	return out, nil
+}
+
+func crawlCancel(payload json.RawMessage) (any, error) {
+	var p struct {
+		UserID      string `json:"userId"`
+		OptionsJSON string `json:"optionsJson"`
+		Found       bool   `json:"found"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	if !p.Found {
+		return map[string]any{"ok": false, "status": 404}, nil
+	}
+	opts := crawljob.ParseStoredOptions(p.OptionsJSON, p.UserID)
+	out := map[string]any{"ok": true, "status": 200}
+	if opts.Private {
+		out["visibility"] = "private"
+	}
+	return out, nil
+}
+
+func crawlStartReply(payload json.RawMessage) (any, error) {
+	var p struct {
+		CrawlID    string                    `json:"crawlId"`
+		Origin     string                    `json:"origin"`
+		Collection string                    `json:"collection"`
+		Finished   *crawljob.FinishedOutcome `json:"finished"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	status, body := crawljob.FormatStartReply(p.CrawlID, p.Origin, p.Collection, p.Finished)
+	return map[string]any{"status": status, "body": body}, nil
+}
+
+func crawlMCPPlan(payload json.RawMessage) (any, error) {
+	var p struct {
+		Action       string         `json:"action"` // "read", "cancel", "should_wait", "sync_done", "queued"
+		Args         map[string]any `json:"args"`
+		OK           bool           `json:"ok"`
+		Status       int            `json:"status"`
+		CrawlID      string         `json:"crawlId"`
+		UserID       string         `json:"userId"`
+		Visibility   string         `json:"visibility"`
+		Collection   string         `json:"collection"`
+		Async        bool           `json:"async"`
+		Limit        int            `json:"limit"`
+		CrawlStatus  string         `json:"crawlStatus"`
+		FetchedCount int            `json:"fetchedCount"`
+		ErrorStatus  *int           `json:"errorStatus"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	switch p.Action {
+	case "cancel":
+		status, body := crawljob.FormatMCPCancel(p.OK, p.Status, p.CrawlID, p.UserID, p.Visibility)
+		return map[string]any{"status": status, "body": body}, nil
+	case "should_wait":
+		return map[string]any{"wait": crawljob.ShouldWaitSync(p.Async, p.Limit)}, nil
+	case "sync_done":
+		status, isFailure := crawljob.FormatMCPSyncStatus(p.CrawlStatus, p.FetchedCount, p.ErrorStatus)
+		return map[string]any{"status": status, "isFailure": isFailure}, nil
+	case "queued":
+		status, body := crawljob.FormatMCPQueued(p.CrawlID, p.Collection, p.Visibility)
+		return map[string]any{"status": status, "body": body}, nil
+	default:
+		return crawljob.ReadMCPAction(p.Args), nil
+	}
 }
 
 func clampInt32(v float64) int {
@@ -156,18 +324,24 @@ func clampInt32(v float64) int {
 // batchRequest decides whether a batch scrape may start, with which addresses, and which finished jobs make room for it.
 func batchRequest(payload json.RawMessage) (any, error) {
 	var p struct {
-		Payload  map[string]any `json:"payload"`
-		SelfHost string         `json:"selfHost"`
-		UserID   string         `json:"userId"`
-		IsMember bool           `json:"isMember"`
-		OverRate bool           `json:"overRate"`
-		Running  int            `json:"running"`
-
-		Kept []crawljob.KeptJob `json:"kept"` // the jobs held now, and the new one
-		Now  int64              `json:"now"`
+		Payload      map[string]any     `json:"payload"`
+		SelfHost     string             `json:"selfHost"`
+		UserID       string             `json:"userId"`
+		RawUUID      string             `json:"rawUuid"`
+		HasWaitUntil bool               `json:"hasWaitUntil"`
+		IsMember     bool               `json:"isMember"`
+		OverRate     bool               `json:"overRate"`
+		Running      int                `json:"running"`
+		Kept         []crawljob.KeptJob `json:"kept"` // the jobs held now, and the new one
+		Now          int64              `json:"now"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
+	}
+	batchID := ""
+	if p.RawUUID != "" {
+		batchID = crawljob.FormatBatchID(p.RawUUID)
+		p.Kept = append(p.Kept, crawljob.KeptJob{ID: batchID, User: p.UserID, At: p.Now})
 	}
 	batch, refusal := crawljob.ReadBatch(p.Payload, p.UserID, crawljob.PublicAddress(p.SelfHost))
 	if refusal == nil && p.IsMember {
@@ -176,7 +350,25 @@ func batchRequest(payload json.RawMessage) (any, error) {
 	if refusal != nil {
 		return map[string]any{"refusal": refusal}, nil
 	}
-	return map[string]any{"batch": batch, "drop": crawljob.JobsToDrop(p.Kept, p.Now)}, nil
+	syncRequested := p.Payload["sync"] == true
+	out := map[string]any{
+		"batch":         batch,
+		"drop":          crawljob.JobsToDrop(p.Kept, p.Now),
+		"syncRequested": syncRequested,
+		"runSync":       syncRequested || !p.HasWaitUntil,
+	}
+	if batchID != "" {
+		out["job"] = crawljob.NewBatchRecord(batchID, p.UserID, batch, p.Now)
+	}
+	return out, nil
+}
+
+func batchReply(payload json.RawMessage) (any, error) {
+	var p crawljob.BatchReplyInput
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return crawljob.FormatBatchReply(p), nil
 }
 
 // jobProblems says for each scrape of a batch why it failed, or "" if it did not.

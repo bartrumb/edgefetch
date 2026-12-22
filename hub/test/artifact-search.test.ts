@@ -11,7 +11,7 @@ import { handleMcpRequest } from '../src/mcp';
 import { type McpServerDeps } from '../src/mcp-call';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import { handleArtifactGetRequest, readArtifactPage, searchArtifact } from '../src/artifact-read';
-import { r2DerivedKey, writeArtifactToR2 } from '../src/storage';
+import { isValidSha256Hex, r2DerivedKey, writeArtifactToR2 } from '../src/storage';
 import { countWasmCallsForTests } from '../src/wasm-bridge';
 import { createMemoryOAuthStore } from './support/stores.ts';
 
@@ -221,6 +221,24 @@ test('a 16 MB artifact is searched whole, in bounded WASM calls', async (t) => {
         assert.equal(last.totalMatches, want, label);
         assert.equal(last.totalMatchesComplete, true, label);
       }
+    }
+  });
+});
+
+test('searchArtifact refuses empty or missing artifactId with 400 and isValidSha256Hex handles >4 MiB strings safely', async () => {
+  assert.equal(isValidSha256Hex('a'.repeat(5 << 20)), false);
+  await withBucket(async (bucket) => {
+    const empty = await searchArtifact({ bucket, blobSha256: '', args: { text: 'hello' } });
+    assert.equal(empty.ok, false);
+    if (!empty.ok) {
+      assert.equal(empty.status, 400);
+      assert.equal(empty.error, 'invalid_artifact_id');
+    }
+    const undef = await searchArtifact({ bucket, blobSha256: undefined as unknown as string, args: { text: 'hello' } });
+    assert.equal(undef.ok, false);
+    if (!undef.ok) {
+      assert.equal(undef.status, 400);
+      assert.equal(undef.error, 'invalid_artifact_id');
     }
   });
 });

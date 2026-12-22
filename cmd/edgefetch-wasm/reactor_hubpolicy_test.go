@@ -108,6 +108,33 @@ func TestRobotsBypassWasmOps(t *testing.T) {
 	}
 }
 
+func TestOAuthRegisterWasmDiagOps(t *testing.T) {
+	reg := callHubPolicyOp(t, "oauth_register", map[string]any{
+		"origin":      "https://hub.example.com",
+		"allowed":     []string{"oauth-redirect.googleusercontent.com"},
+		"body":        `{"client_secret":"s3cr3t","grant_types":["authorization_code"],"response_types":["code"],"token_endpoint_auth_method":"client_secret_post","redirect_uris":["https://oauth-redirect.googleusercontent.com/r/my-gcp-project?q=1"]}`,
+		"logRejected": true,
+		"userAgent":   "WasmTest/1.0",
+	})
+	diag, _ := reg["diagnostic"].(map[string]any)
+	if reg["refusal"] == nil || diag == nil || diag["reason"] != "invalid_redirect_uri" || diag["userAgent"] != "WasmTest/1.0" {
+		t.Fatalf("unexpected oauth_register diag: %+v", reg)
+	}
+	uris, _ := diag["redirectUris"].([]any)
+	if len(uris) != 1 || uris[0] != "https://oauth-redirect.googleusercontent.com/r/my-gcp-project" {
+		t.Fatalf("unexpected diagnostic redirectUris: %+v", diag)
+	}
+	pre := callHubPolicyOp(t, "oauth_register_rejected_diag", map[string]any{
+		"userAgent":   "WasmTest/2.0",
+		"outcome":     "registration_limit",
+		"code":        "invalid_request",
+		"description": "Too many client registrations",
+	})
+	if pre["reason"] != "registration_limit" || pre["userAgent"] != "WasmTest/2.0" {
+		t.Fatalf("unexpected pre-body diag: %+v", pre)
+	}
+}
+
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)

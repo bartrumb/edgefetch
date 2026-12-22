@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -115,27 +116,54 @@ func oauthRefuse(w http.ResponseWriter, isHTTPS bool, finish func(int, string), 
 	writeJSONResp(w, isHTTPS, e.Status, body)
 }
 
+func (m *Manager) logRejectedRegistration(r *http.Request, body string, refused *hubrules.OAuthError) {
+	if !hubrules.IsTruthySwitch(m.getenv("EDGEFETCH_OAUTH_REGISTER_LOG")) {
+		return
+	}
+	log := m.cfg.Logger
+	if log == nil {
+		log = slog.Default()
+	}
+	diag := hubrules.SummarizeRejectedRegistration(body, r.Header.Get("User-Agent"), refused)
+	log.Warn("edgefetch.oauth_register_rejected",
+		"reason", diag.Reason,
+		"problem", diag.Problem,
+		"redirect_uris", diag.RedirectURIs,
+		"grant_types", diag.GrantTypes,
+		"response_types", diag.ResponseTypes,
+		"token_endpoint_auth_method", diag.TokenEndpointAuthMethod,
+		"user_agent", diag.UserAgent,
+	)
+}
+
 // HandleRegister implements POST /oauth/register (RFC 7591 Dynamic Client Registration).
 func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request, origin string) {
 	isHTTPS := r.TLS != nil || isHTTPSOrigin(m.cfg.PublicOrigin)
 	span, finish := m.startOAuthSpan(r, "register")
 	if r.Method != http.MethodPost {
-		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("method_not_allowed"))
+		refused := hubrules.OAuthRefused("method_not_allowed")
+		m.logRejectedRegistration(r, "", refused)
+		oauthRefuse(w, isHTTPS, finish, refused)
 		return
 	}
 	now := m.cfg.Now()
 	if retry := m.takeAttempt("reg:"+ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly), now, attemptWindow, hubrules.MaxRegistrations); retry > 0 {
 		w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
-		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("registration_limit"))
+		refused := hubrules.OAuthRefused("registration_limit")
+		m.logRejectedRegistration(r, "", refused)
+		oauthRefuse(w, isHTTPS, finish, refused)
 		return
 	}
 	buf, tooBig, err := readCappedBody(w, r, 16384)
 	if tooBig || err != nil {
-		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("registration_too_large"))
+		refused := hubrules.OAuthRefused("registration_too_large")
+		m.logRejectedRegistration(r, "", refused)
+		oauthRefuse(w, isHTTPS, finish, refused)
 		return
 	}
 	client, refused := hubrules.ReadRegistration(string(buf), origin, m.cfg.RedirectAllowlist)
 	if refused != nil {
+		m.logRejectedRegistration(r, string(buf), refused)
 		oauthRefuse(w, isHTTPS, finish, refused)
 		return
 	}

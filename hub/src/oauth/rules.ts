@@ -132,8 +132,40 @@ export function readOAuthForm(contentType: string, body: string): { params?: Rec
   return callCoreWasm('oauth_form', { contentType, body });
 }
 
-export function readRegistration(site: OAuthSite, body: string): { client: OAuthClient; refusal?: OAuthRefusal } {
-  return callCoreWasm('oauth_register', { ...site, body });
+export interface RegistrationRejectionDiag {
+  reason: string;
+  problem?: string;
+  redirectUris: string[];
+  grantTypes: string[];
+  responseTypes: string[];
+  tokenEndpointAuthMethod?: string;
+  userAgent?: string;
+}
+
+export function readRegistration(
+  site: OAuthSite,
+  body: string,
+  opts?: { logRejected?: boolean; userAgent?: string },
+): { client: OAuthClient; refusal?: OAuthRefusal; diagnostic?: RegistrationRejectionDiag } {
+  return callCoreWasm('oauth_register', {
+    ...site,
+    body,
+    ...(opts?.logRejected ? { logRejected: true, userAgent: opts.userAgent ?? '' } : {}),
+  });
+}
+
+export function rejectedRegistrationDiag(input: {
+  body?: string;
+  userAgent?: string;
+  refusal: OAuthRefusal;
+}): RegistrationRejectionDiag {
+  return callCoreWasm('oauth_register_rejected_diag', {
+    body: input.body ?? '',
+    userAgent: input.userAgent ?? '',
+    outcome: input.refusal.outcome,
+    code: input.refusal.code,
+    description: input.refusal.description ?? '',
+  });
 }
 
 export function isClientDocument(site: OAuthSite, clientId: string): boolean {

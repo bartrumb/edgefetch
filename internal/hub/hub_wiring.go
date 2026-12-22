@@ -190,6 +190,7 @@ func (w *hubWiring) startAuth() {
 		RedirectAllowlist:   w.redirectAllowlist(),
 		GitHub:              w.gitHubConfig(),
 		Getenv:              w.getenv,
+		Logger:              s.log,
 		HTTPClient:          w.client,
 		OtelExporter:        s.cfg.OtelExporter,
 		Callbacks:           s.adminCallbacks(),

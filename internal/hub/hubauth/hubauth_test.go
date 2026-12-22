@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -711,5 +712,87 @@ func TestRegisterRateLimitAndPersistedTelemetrySync(t *testing.T) {
 	}
 	if len(startupToggles) != 1 || startupToggles[0] != false {
 		t.Fatalf("expected persisted TelemetryOptIn=false to sync on Hub startup, got %v", startupToggles)
+	}
+}
+
+func TestOAuthRegisterDiagnosticsStartupSwitch(t *testing.T) {
+	relayHosts := []string{
+		"oauth-redirect.googleusercontent.com",
+		"oauth-redirect-sandbox.googleusercontent.com",
+		"oauth-redirect-test.googleusercontent.com",
+	}
+	logEnabled := false
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	_, srv := newTestServer(t, Config{
+		DataDir:           t.TempDir(),
+		CallerToken:       "ef_caller_secret_token_diag_12345678",
+		RedirectAllowlist: relayHosts,
+		Logger:            logger,
+		Getenv: func(k string) string {
+			if k == "EDGEFETCH_OAUTH_REGISTER_LOG" && logEnabled {
+				return "1"
+			}
+			return ""
+		},
+	})
+
+	// 1. Gemini 6-URI registration succeeds.
+	geminiBody := `{"client_name":"Gemini","token_endpoint_auth_method":"client_secret_post","redirect_uris":[
+		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1",
+		"https://oauth-redirect.googleusercontent.com/a/user_bound_custom-mcp-1",
+		"https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-1",
+		"https://oauth-redirect-sandbox.googleusercontent.com/a/user_bound_custom-mcp-1",
+		"https://oauth-redirect-test.googleusercontent.com/r/user_bound_custom-mcp-1",
+		"https://oauth-redirect-test.googleusercontent.com/a/user_bound_custom-mcp-1"
+	]}`
+	okRes, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(geminiBody))
+	if err != nil || okRes.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 for Gemini 6-URI registration, got status=%v err=%v", okRes, err)
+	}
+	_ = okRes.Body.Close()
+
+	badBody := `{"client_name":"GCP","client_secret":"top-secret-never-log","token_endpoint_auth_method":"client_secret_post","grant_types":["authorization_code"],"response_types":["code"],"redirect_uris":["https://u:p@oauth-redirect.googleusercontent.com/r/my-gcp-project?code=secret#frag"]}`
+
+	// 2. Default (switch OFF): rejected 400 and emits ZERO log lines.
+	reqOff, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/register", strings.NewReader(badBody))
+	reqOff.Header.Set("Content-Type", "application/json")
+	reqOff.Header.Set("User-Agent", "DiagTest/1.0")
+	resOff, err := http.DefaultClient.Do(reqOff)
+	if err != nil || resOff.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for /r/my-gcp-project, got %v %v", resOff, err)
+	}
+	_ = resOff.Body.Close()
+	if logBuf.Len() != 0 {
+		t.Fatalf("expected 0 logs when EDGEFETCH_OAUTH_REGISTER_LOG is unset, got: %s", logBuf.String())
+	}
+
+	// 3. Switch ON: logs sanitized fields and zero secrets/query/userinfo.
+	logEnabled = true
+	reqOn, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/register", strings.NewReader(badBody))
+	reqOn.Header.Set("Content-Type", "application/json")
+	reqOn.Header.Set("User-Agent", "DiagTest/2.0")
+	resOn, err := http.DefaultClient.Do(reqOn)
+	if err != nil || resOn.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for /r/my-gcp-project with logging on, got %v %v", resOn, err)
+	}
+	_ = resOn.Body.Close()
+	logged := logBuf.String()
+	for _, want := range []string{
+		`"msg":"edgefetch.oauth_register_rejected"`,
+		`"reason":"invalid_redirect_uri"`,
+		`https://oauth-redirect.googleusercontent.com/r/my-gcp-project`,
+		`"authorization_code"`,
+		`"token_endpoint_auth_method":"client_secret_post"`,
+		`"user_agent":"DiagTest/2.0"`,
+	} {
+		if !strings.Contains(logged, want) {
+			t.Errorf("expected %s in log output: %s", want, logged)
+		}
+	}
+	for _, secret := range []string{"top-secret-never-log", "code=secret", "u:p@", "#frag"} {
+		if strings.Contains(logged, secret) {
+			t.Errorf("log leaked %q: %s", secret, logged)
+		}
 	}
 }

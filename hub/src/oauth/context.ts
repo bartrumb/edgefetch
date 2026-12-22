@@ -15,6 +15,7 @@ export interface OAuthHandlerDeps {
   serviceName: string;
   publicOrigin?: string;
   redirectAllowlist?: readonly string[];
+  logRegisterRejections?: boolean;
   now?: () => number;
   onEvent?: EventSink;
 }

@@ -149,6 +149,128 @@ func hasDotSegment(path string) bool {
 	return slices.ContainsFunc(strings.Split(path, "/"), func(s string) bool { return s == "." || s == ".." })
 }
 
+// IsTruthySwitch reports whether an off-by-default environment toggle is enabled (`1`, `true`, `yes`, or `on`).
+func IsTruthySwitch(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// RegistrationRejectionDiag holds secret-free diagnostic fields logged for a refused /oauth/register request when
+// EDGEFETCH_OAUTH_REGISTER_LOG is enabled.
+type RegistrationRejectionDiag struct {
+	Reason                  string   `json:"reason"`
+	Problem                 string   `json:"problem,omitempty"`
+	RedirectURIs            []string `json:"redirectUris"`
+	GrantTypes              []string `json:"grantTypes"`
+	ResponseTypes           []string `json:"responseTypes"`
+	TokenEndpointAuthMethod string   `json:"tokenEndpointAuthMethod,omitempty"`
+	UserAgent               string   `json:"userAgent,omitempty"`
+}
+
+func cleanDiagString(raw string, maxRunes int) string {
+	var b strings.Builder
+	count := 0
+	for _, r := range strings.TrimSpace(raw) {
+		if r < 0x20 || r == 0x7F {
+			continue
+		}
+		if count >= maxRunes {
+			break
+		}
+		b.WriteRune(r)
+		count++
+	}
+	return b.String()
+}
+
+func sanitizeDiagRedirectURI(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "(invalid)"
+	}
+	if i := strings.IndexAny(trimmed, "?#"); i >= 0 {
+		trimmed = trimmed[:i]
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u == nil || u.Scheme == "" || u.Host == "" {
+		return "(invalid)"
+	}
+	path := u.EscapedPath()
+	return cleanDiagString(strings.ToLower(u.Scheme)+"://"+strings.ToLower(u.Host)+path, 256)
+}
+
+func readDiagStringList(raw json.RawMessage, maxItems, maxRunes int) []string {
+	out := []string{}
+	if len(raw) == 0 {
+		return out
+	}
+	var items []json.RawMessage
+	if json.Unmarshal(raw, &items) != nil {
+		return out
+	}
+	for _, item := range items {
+		if len(out) >= maxItems {
+			break
+		}
+		if s, ok := jsonText(item); ok {
+			if cleaned := cleanDiagString(s, maxRunes); cleaned != "" {
+				out = append(out, cleaned)
+			}
+		}
+	}
+	return out
+}
+
+// SummarizeRejectedRegistration extracts safe, secret-free diagnostic fields from a rejected RFC 7591 registration
+// request: reason, each redirect URI's scheme/host/path (query, fragment, and userinfo removed), grant_types,
+// response_types, token_endpoint_auth_method, and User-Agent. Never includes secrets or the raw body.
+func SummarizeRejectedRegistration(body, userAgent string, refused *OAuthError) RegistrationRejectionDiag {
+	diag := RegistrationRejectionDiag{
+		RedirectURIs:  []string{},
+		GrantTypes:    []string{},
+		ResponseTypes: []string{},
+		UserAgent:     cleanDiagString(userAgent, 256),
+	}
+	if refused != nil {
+		diag.Reason = cleanDiagString(refused.Outcome, 64)
+		if diag.Reason == "" {
+			diag.Reason = cleanDiagString(refused.Code, 64)
+		}
+		diag.Problem = cleanDiagString(refused.Description, 256)
+	}
+	if strings.TrimSpace(body) == "" {
+		return diag
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(body), &fields) != nil || len(fields) == 0 {
+		return diag
+	}
+	if rawRedirects := fields["redirect_uris"]; len(rawRedirects) > 0 {
+		var items []json.RawMessage
+		if json.Unmarshal(rawRedirects, &items) == nil {
+			for _, item := range items {
+				if len(diag.RedirectURIs) >= 16 {
+					break
+				}
+				if s, ok := jsonText(item); ok {
+					diag.RedirectURIs = append(diag.RedirectURIs, sanitizeDiagRedirectURI(s))
+				} else {
+					diag.RedirectURIs = append(diag.RedirectURIs, "(invalid)")
+				}
+			}
+		}
+	}
+	diag.GrantTypes = readDiagStringList(fields["grant_types"], 10, 64)
+	diag.ResponseTypes = readDiagStringList(fields["response_types"], 10, 64)
+	if authMethod, ok := jsonText(fields["token_endpoint_auth_method"]); ok {
+		diag.TokenEndpointAuthMethod = cleanDiagString(authMethod, 64)
+	}
+	return diag
+}
+
 // ReadClientDocument reads a Client ID Metadata Document, or returns nil if it is not one for this client ID.
 func ReadClientDocument(clientID string, httpStatus int, body, origin string, allowed []string) *Client {
 	if httpStatus != 200 || len(body) > maxClientDocBytes || !IsClientDocument(clientID, origin, allowed) {

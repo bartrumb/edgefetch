@@ -1,0 +1,10 @@
+{
+  "url": "https://rubygems.org/api/v1/gems/rails/owners.json",
+  "capturedAt": "2026-12-22T06:54:11.099Z",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-cache"
+  },
+  "body": "[{\"id\":32977,\"handle\":\"fxn\",\"role\":\"owner\"},{\"id\":207,\"handle\":\"tenderlove\",\"role\":\"owner\"},{\"id\":429,\"handle\":\"cantoniodasilva\",\"role\":\"owner\"},{\"id\":43998,\"handle\":\"guilleiguaran\",\"role\":\"owner\"},{\"id\":47349,\"handle\":\"rafaelfranca\",\"role\":\"owner\"},{\"id\":528,\"handle\":\"matthewd\",\"role\":\"owner\"},{\"id\":96878,\"handle\":\"eileencodes\",\"role\":\"owner\"},{\"id\":46413,\"handle\":\"byroot\",\"email\":\"jean.boussier@gmail.com\",\"role\":\"owner\"},{\"id\":43492,\"handle\":\"jhawthorn\",\"email\":\"john@hawthorn.email\",\"role\":\"owner\"},{\"id\":54617,\"handle\":\"kamipo\",\"role\":\"owner\"}]"
+}

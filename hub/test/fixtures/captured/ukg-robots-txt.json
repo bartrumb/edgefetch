@@ -1,0 +1,9 @@
+{
+  "url": "https://recruiting.ultipro.com/robots.txt",
+  "capturedAt": "2026-12-22T06:54:19.073Z",
+  "status": 200,
+  "headers": {
+    "content-type": "text/plain"
+  },
+  "body": "User-agent: *\nDisallow: /\nAllow: */JobBoard/\nDisallow: */JobBoardView\nDisallow: */JobBoard/*/Styles\nDisallow: */JobBoard/*/AnonymousSessionCheck"
+}

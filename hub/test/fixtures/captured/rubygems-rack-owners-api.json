@@ -1,0 +1,10 @@
+{
+  "url": "https://rubygems.org/api/v1/gems/rack/owners.json",
+  "capturedAt": "2026-12-22T06:54:11.112Z",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-cache"
+  },
+  "body": "[{\"id\":31711,\"handle\":\"chneukirchen\",\"role\":\"owner\"},{\"id\":264,\"handle\":\"raggi\",\"role\":\"owner\"},{\"id\":207,\"handle\":\"tenderlove\",\"role\":\"owner\"},{\"id\":96878,\"handle\":\"eileencodes\",\"role\":\"owner\"},{\"id\":47349,\"handle\":\"rafaelfranca\",\"role\":\"owner\"},{\"id\":44200,\"handle\":\"ioquatix\",\"email\":\"samuel@ruby-lang.org\",\"role\":\"owner\"}]"
+}

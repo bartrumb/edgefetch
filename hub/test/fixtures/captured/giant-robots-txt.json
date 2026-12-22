@@ -1,0 +1,11 @@
+{
+  "url": "https://www.giant-bicycles.com/robots.txt",
+  "capturedAt": "2026-12-22T06:54:17.764Z",
+  "status": 200,
+  "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "public, max-age=604800",
+    "last-modified": "Thu, 17 Dec 2026 08:20:59 GMT"
+  },
+  "body": "# All bots are allowed by default, but should take it easy (Crawl-delay) and not crawl the paths below\r\nUser-agent: *\r\nCrawl-delay: 2\r\nDisallow: /*?v=2\r\nDisallow: /*flush=1\r\nDisallow: /*comparison*\r\nDisallow: /*shop*\r\nDisallow: /*account*\r\nDisallow: /__COUNTRY__/\r\nDisallow: /*/search\r\nDisallow: /*/archive\r\nDisallow: /*/powerreviews\r\nDisallow: /*/stores?\r\nDisallow: /*/showcase/*?*\r\nDisallow: /*wtime=\r\nDisallow: /*wvideo=\r\nDisallow: /*frame=popup\r\nDisallow: /*modal=true\r\nDisallow: /*_kx=\r\nDisallow: /*keyword=\r\nDisallow: /*q=\r\nDisallow: /*search=true\r\nDisallow: /*usage=\r\nDisallow: /*gender=\r\nDisallow: /*level=\r\nDisallow: /*subcategory=\r\nDisallow: /*Length=\r\nDisallow: /*preview=true\r\nDisallow: /*notFound=True\r\nDisallow: /*NewsAnimation\r\nDisallow: /*WYeo7eb=\r\nDisallow: /*sn=\r\n\r\n# These bots are not allowed because they have misbehaved in the past\r\nUser-agent: MJ12bot\r\nUser-agent: voltron\r\nUser-agent: spbot\r\nUser-agent: HaosouSpider\r\nUser-agent: 360Spider\r\nUser-agent: Exabot\r\nUser-agent: XoviBot\r\nUser-agent: SEOkicks-Robot\r\nUser-agent: PetalBot\r\nUser-agent: MegaIndex.ru/2.0\r\nUser-agent: MegaIndex.ru\r\nUser-agent: rogerbot\r\nUser-agent: barkrowler\r\nDisallow: /\r\n\r\nSitemap: https://static.giant-bicycles.com/sitemaps/sitemap-giant.xml\r\n"
+}

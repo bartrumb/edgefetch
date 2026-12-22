@@ -96,8 +96,8 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
     assert.equal(plainRes.exitCode, 1);
     assert.match(plainRes.output, /--- expected metadata/);
     assert.match(plainRes.output, /\+\+\+ actual metadata/);
-    assert.match(plainRes.output, /- title: rails 8\.0\.1 \(RubyGem\)/);
-    assert.match(plainRes.output, /\+ title: rails v8\.0\.1 — Ruby Gem/);
+    assert.match(plainRes.output, /- title: rails 8\.1\.4\.1 \(RubyGem\)/);
+    assert.match(plainRes.output, /\+ title: rails v8\.1\.4\.1 — Ruby Gem/);
     assert.match(plainRes.output, /--- expected markdown/);
     assert.match(plainRes.output, /\+\+\+ actual markdown/);
     assert.match(plainRes.output, /- - \*\*Install\*\*: `gem install rails`/);
@@ -117,7 +117,10 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
     assert.ok(cliProc.stdout.includes('\x1b[31m- '), 'Expected ANSI red deletion lines in --color mode');
     assert.ok(cliProc.stdout.includes('\x1b[32m+ '), 'Expected ANSI green addition lines in --color mode');
 
-    // 3. Structured records[] unified diff on a DSL v2 manifest
+    // 3. Structured records[] unified diff on a DSL v2 manifest evaluated against real captured RubyGems API JSON
+    const capturedRails = JSON.parse(
+      readFileSync(join(hubRoot, 'test', 'fixtures', 'captured', 'rubygems-rails-api.json'), 'utf8'),
+    );
     const recordsYaml = [
       'id: demo-records-diff',
       'name: Demo Records Diff',
@@ -125,14 +128,14 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
       'dsl: 2',
       'description: Verifies structured records[] unified diff output in adapter:dev.',
       'domains:',
-      '  - pkg.example.com',
+      '  - rubygems.org',
       'exampleUrls:',
-      '  - https://pkg.example.com/gems/rails',
+      '  - https://rubygems.org/gems/rails',
       'match:',
       '  exactSegments: true',
       '  pathSegments: [gems, rails]',
       'twin:',
-      '  fetchUrl: https://pkg.example.com/api/rails.json',
+      '  fetchUrl: https://rubygems.org/api/v1/gems/rails.json',
       '  kind: json',
       '  accept: application/json',
       'dslV2:',
@@ -144,16 +147,17 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
       '  emit:',
       '    titleTemplate: "{name}"',
       '    sections:',
-      '      - heading: Releases',
-      '        arrayPath: releases',
+      '      - heading: Runtime Dependencies',
+      '        arrayPath: dependencies.runtime',
+      '        limit: 1',
       '        itemVars:',
-      '          ver:',
-      '            paths: [ver]',
+      '          dep:',
+      '            paths: [name]',
       '        columns:',
-      '          - header: Version',
-      '            template: "{ver}"',
+      '          - header: Dependency',
+      '            template: "{dep}"',
       '        recordFields:',
-      '          version: "v{ver}"',
+      '          package: "gem:{dep}"',
     ].join('\n');
     const recordsManifestPath = join(tmpDir, 'records.yaml');
     const recordsFixturePath = join(tmpDir, 'records-fixture.json');
@@ -163,10 +167,12 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
       JSON.stringify({
         adapterId: 'demo-records-diff',
         mode: 'twin',
-        inputUrl: 'https://pkg.example.com/gems/rails',
-        expectedFetchUrl: 'https://pkg.example.com/api/rails.json',
-        mockPayload: JSON.stringify({ name: 'rails', releases: [{ ver: '8.0.1' }] }),
-        expectedRecords: [{ version: '8.0.1' }],
+        inputUrl: 'https://rubygems.org/gems/rails',
+        expectedFetchUrl: 'https://rubygems.org/api/v1/gems/rails.json',
+        sourceUrl: capturedRails.url,
+        capturedAt: capturedRails.capturedAt,
+        body: capturedRails.body,
+        expectedRecords: [{ package: 'actioncable' }],
       }),
       'utf8',
     );
@@ -181,8 +187,8 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
     assert.equal(recRes.ok, false);
     assert.match(recRes.output, /--- expected records\[\]/);
     assert.match(recRes.output, /\+\+\+ actual records\[\]/);
-    assert.match(recRes.output, /-     "version": "8\.0\.1"/);
-    assert.match(recRes.output, /\+     "version": "v8\.0\.1"/);
+    assert.match(recRes.output, /-     "package": "actioncable"/);
+    assert.match(recRes.output, /\+     "package": "gem:actioncable"/);
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

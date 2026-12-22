@@ -66,7 +66,8 @@ export default {
     }
     if (url.pathname === '/__test_s4_idempotency' && request.method === 'POST') {
       const storageEnv = env as unknown as OptionalStorageBindings;
-      const sampleReply = JSON.stringify({
+      // Hostile query-secret URL + robots-disallowed entry used intentionally to test replay idempotency and secret scrubbing.
+      const hostileSecretUrlIngestManifest = JSON.stringify({
         results: [
           {
             id: 'req-1',
@@ -96,7 +97,7 @@ export default {
         jobId: 'job_idem_1',
         via: 'agent:site-1',
         siteId: 'site-1',
-        rawReplyText: sampleReply,
+        rawReplyText: hostileSecretUrlIngestManifest,
       });
       if (!written.ok) return Response.json(written, { status: 500 });
 
@@ -318,19 +319,20 @@ export default {
       let capturedSig = '';
       let capturedTs = 0;
       let capturedBody = '';
+      const webhookSignatureCaptureProtocolFetch: typeof fetch = async (_u, init) => {
+        const hdrs = new Headers(init?.headers);
+        capturedSig = hdrs.get('x-edgefetch-signature') ?? '';
+        capturedTs = Number(hdrs.get('x-edgefetch-timestamp') ?? 0);
+        capturedBody = String(init?.body ?? '');
+        return new Response('ok', { status: 200 });
+      };
       const whRes = await deliverSignedWebhook({
         webhook: { url: 'https://hooks.example.com/edgefetch', secret: 'whsec_test_123' },
         event: 'crawl.completed',
         crawlId: 'crw_test_1',
         data: { fetchedCount: 2 },
         selfHost: 'hub.local',
-        fetchFn: async (_u, init) => {
-          const hdrs = new Headers(init?.headers);
-          capturedSig = hdrs.get('x-edgefetch-signature') ?? '';
-          capturedTs = Number(hdrs.get('x-edgefetch-timestamp') ?? 0);
-          capturedBody = String(init?.body ?? '');
-          return new Response('ok', { status: 200 });
-        },
+        fetchFn: webhookSignatureCaptureProtocolFetch,
       });
       const expectedSig = `sha256=${await signWebhookPayload('whsec_test_123', `${capturedTs}.${capturedBody}`)}`;
       const ssrfBlocked = await deliverSignedWebhook({
@@ -340,39 +342,43 @@ export default {
         data: {},
       });
 
-      // Test RRF fusion across Brave API + SearXNG JSON API + Private SEARCH D1 FTS5 collection!
+      // Test RRF fusion across spec-documented Brave + SearXNG wire protocol handlers and private SEARCH D1 FTS5 collection.
+      const scriptedSearchProviderProtocolFetch: typeof fetch = async (reqUrl) => {
+        const u = String(reqUrl);
+        if (u.includes('api.search.brave.com')) {
+          return Response.json({
+            web: {
+              results: [
+                { url: 'https://docs.astral.sh/uv/', title: 'Installing uv (Brave)', description: 'Install uv via winget or standalone installer' },
+                { url: 'https://spam.example.com/ad', title: 'Excluded Ad', description: 'Excluded domain' },
+              ],
+            },
+          });
+        }
+        if (u.includes('searx.example.org')) {
+          return Response.json({
+            results: [
+              { url: 'https://docs.astral.sh/uv/', title: 'Installing uv (SearXNG)', content: 'Upgrading uv and uninstallation guide' },
+              { url: 'https://docs.astral.sh/uv/concepts/projects/', title: 'uv Projects', content: 'Project structure and lockfile management' },
+            ],
+          });
+        }
+        throw new Error(`unexpected search provider protocol request: ${u}`);
+      };
       const searchOut = await executeSearchCall({
         payload: {
-          query: 'titanium stem',
+          query: 'winget uninstallation',
           max_results: 5,
           include_answer: true,
           exclude_domains: ['spam.example.com'],
-          collections: ['ebike-kb'],
+          collections: ['uv-kb'],
         },
         env: {
           ...storageEnv,
-          BRAVE_API_KEY: 'brave_mock_key',
+          BRAVE_API_KEY: 'brave_protocol_test_key',
           SEARXNG_URL: 'https://searx.example.org',
         },
-        providerFetchFn: async (reqUrl) => {
-          const u = String(reqUrl);
-          if (u.includes('api.search.brave.com')) {
-            return Response.json({
-              web: {
-                results: [
-                  { url: 'https://docs.example.com/torque', title: 'Torque Guide (Brave)', description: 'Titanium stem 6 Nm' },
-                  { url: 'https://spam.example.com/ad', title: 'Spam', description: 'Excluded domain' },
-                ],
-              },
-            });
-          }
-          return Response.json({
-            results: [
-              { url: 'https://docs.example.com/torque', title: 'Torque Guide (SearXNG)', content: 'Titanium stem bolts' },
-              { url: 'https://parktool.example.com/stem', title: 'Stem Guide', content: 'Use a torque wrench' },
-            ],
-          });
-        },
+        providerFetchFn: scriptedSearchProviderProtocolFetch,
       });
 
       return Response.json({

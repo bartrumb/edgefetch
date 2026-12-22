@@ -36,7 +36,7 @@ function nodeMethods(env: AnyEnv, ask: AskTestNode) {
     async relayToNode(relay: RelayRequestBody, opts: RelayOptions = {}): Promise<{ siteId: string; reply: RelayReplyBody } | null> {
       if (opts.site && opts.site !== TEST_NODE_SITE) return null;
       if (opts.needsBrowser) {
-        const browser = (env.BROWSER_SESSION_PROTOCOL_HARNESS ?? env.TEST_BROWSER) as BrowserSessionProtocolHarness | undefined;
+        const browser = env.BROWSER_SESSION_PROTOCOL_HARNESS as BrowserSessionProtocolHarness | undefined;
         return browser ? { siteId: TEST_NODE_SITE, reply: await askBrowserSessionProtocolHarness(browser, relay) } : null;
       }
       return { siteId: TEST_NODE_SITE, reply: JSON.parse(await ask(env, { relay })) as RelayReplyBody };

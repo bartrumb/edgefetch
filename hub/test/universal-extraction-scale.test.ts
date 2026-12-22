@@ -2,6 +2,9 @@ import { sha256Base64Url } from '../src/bytes';
 import { nodeReading } from './helpers/ask-node';
 import { loadCapturedFixture } from './helpers/captured-fixtures';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { queryHostGapRadar } from '../src/gap-radar';
 import hubWorker from './helpers/worker-with-node';
@@ -17,16 +20,20 @@ import {
   isPublicGlobalIp,
   validateProposeTargetUrl,
 } from '../scripts/propose-manifest.mjs';
+import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import { createMemoryOAuthStore } from './support/stores.ts';
 
-/** The internet for a node, as a function that answers one address at a time. */
-// biome-ignore lint/suspicious/noExplicitAny: each stub reads and returns only the fields it needs
-const pages = (answer: (request: any) => Promise<any>) => async (_target: unknown, body: string) => ({
-  bodyText: JSON.stringify({ results: [await answer((JSON.parse(body) as { requests: unknown[] }).requests[0])] }),
-});
+function singleRequestReplies(
+  answer: (request: { url: string }) => Promise<Record<string, unknown>>,
+): Parameters<typeof nodeReading>[0] {
+  return async (_target: unknown, body: string) => {
+    const req = (JSON.parse(body) as { requests: Array<{ url: string }> }).requests[0]!;
+    return { status: 200, bodyText: JSON.stringify({ results: [await answer(req)] }) };
+  };
+}
 
 test('the list of sites without an adapter, and the adapter proposal tool', async () => {
-  const mockRows = [
+  const gapRadarRows = [
     {
       host: 'portal.unadapted-spa.example',
       totalFetches: 18,
@@ -46,15 +53,15 @@ test('the list of sites without an adapter, and the adapter proposal tool', asyn
       lastSeenAt: Date.now() - 2_000,
     },
   ];
-  const mockMetaDb = {
+  const gapRadarQueryDb = {
     prepare: () => ({
       bind: () => ({
-        all: async () => ({ results: mockRows }),
+        all: async () => ({ results: gapRadarRows }),
       }),
     }),
   } as unknown as D1Database;
 
-  const allGaps = await queryHostGapRadar({ metaDb: mockMetaDb, days: 7, limit: 10 });
+  const allGaps = await queryHostGapRadar({ metaDb: gapRadarQueryDb, days: 7, limit: 10 });
   assert.equal(allGaps.ok, true);
   assert.equal(allGaps.hosts.length, 2);
   assert.equal(allGaps.hosts[0]?.host, 'portal.unadapted-spa.example');
@@ -64,7 +71,7 @@ test('the list of sites without an adapter, and the adapter proposal tool', asyn
   assert.equal(allGaps.hosts[1]?.hasAdapter, true);
   assert.equal(allGaps.hosts[1]?.matchedAdapterId, 'ashby');
 
-  const unadaptedOnly = await queryHostGapRadar({ metaDb: mockMetaDb, days: 7, limit: 10, onlyUnadapted: true });
+  const unadaptedOnly = await queryHostGapRadar({ metaDb: gapRadarQueryDb, days: 7, limit: 10, onlyUnadapted: true });
   assert.equal(unadaptedOnly.hosts.length, 1);
   assert.equal(unadaptedOnly.hosts[0]?.host, 'portal.unadapted-spa.example');
 
@@ -73,7 +80,7 @@ test('the list of sites without an adapter, and the adapter proposal tool', asyn
   createMemoryOAuthStore();
   const baseEnv = {
     CALLER_TOKEN: ownerToken,
-    META: mockMetaDb,
+    META: gapRadarQueryDb,
   } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
   const unauthRes = await hubWorker.fetch(new Request('https://hub.example.com/v1/hosts/gaps'), baseEnv);
@@ -185,7 +192,7 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
   const polymerCatalog = await executeCatalogCall({
     payload: { url: 'https://shop-spa.example.com/', maxPages: 1, fields: 'lean' },
     env: {},
-    askNode: nodeReading(pages(async ({ url }) => {
+    askNode: nodeReading(singleRequestReplies(async ({ url }) => {
       if (url.includes('/products.json')) {
         return { status: 404, outcome: 'ok', headers: { 'content-type': 'text/html' }, body: 'Not Found' };
       }
@@ -270,60 +277,63 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
   const blobSha = Array.from(new Uint8Array(blobShaBuf), (b) => b.toString(16).padStart(2, '0')).join('');
 
   let r2GetCalls = 0;
-  const storedObjects = new Map<string, Uint8Array>();
-  const mockR2 = {
-    list: async () => ({ objects: [] }),
-    head: async () => null,
-    put: async (k: string, v: Uint8Array) => {
-      storedObjects.set(k, v);
-      return { key: k };
-    },
-    get: async (k: string) => {
-      r2GetCalls++;
-      const found = storedObjects.get(k);
-      if (!found) return null;
-      return { body: new Blob([found as unknown as BlobPart]).stream(), customMetadata: { contentSha256: contentSha } };
-    },
-  } as unknown as R2Bucket;
-
-  const upRes = await handleAgentArtifactUpload({
-    request: new Request(`https://hub.example.com/agent/artifacts/${blobSha}`, {
-      method: 'PUT',
-      headers: {
-        'content-type': 'application/gzip',
-        'content-length': String(gzBytes.byteLength),
-        'x-content-sha256': contentSha,
-        'x-content-bytes': String(rawHtmlBytes.byteLength),
-        'x-artifact-retention': 'transient',
-        'x-job-id': 'job_1',
-        'x-job-nonce': 'nonce_1',
-        'x-request-id': 'scrape-1',
+  const r2TmpDir = mkdtempSync(join(tmpdir(), 'ef-ues-r2-'));
+  try {
+    const fsBucket = new NodeFsR2Bucket(r2TmpDir);
+    const countingR2 = new Proxy(fsBucket as unknown as R2Bucket, {
+      get(target, prop, receiver) {
+        if (prop === 'get') {
+          return async (...args: Parameters<R2Bucket['get']>) => {
+            r2GetCalls++;
+            return await target.get(...args);
+          };
+        }
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
       },
-      body: gzBytes,
-    }),
-    blobSha256: blobSha,
-    siteId: 'site-x86',
-    bucket: mockR2,
-    authorizeJobUpload: async () => ({ ok: true }),
-  });
-  assert.equal(upRes.status, 200);
+    });
 
-  const hydratedJson = await hydrateReplyBodiesFromR2(
-    JSON.stringify({
-      results: [
-        {
-          id: 'scrape-1',
-          url: 'https://example.com/',
-          status: 200,
-          outcome: 'ok',
-          artifact: { blobSha256: blobSha, contentSha256: contentSha, retention: 'transient' },
+    const upRes = await handleAgentArtifactUpload({
+      request: new Request(`https://hub.example.com/agent/artifacts/${blobSha}`, {
+        method: 'PUT',
+        headers: {
+          'content-type': 'application/gzip',
+          'content-length': String(gzBytes.byteLength),
+          'x-content-sha256': contentSha,
+          'x-content-bytes': String(rawHtmlBytes.byteLength),
+          'x-artifact-retention': 'transient',
+          'x-job-id': 'job_1',
+          'x-job-nonce': 'nonce_1',
+          'x-request-id': 'scrape-1',
         },
-      ],
-    }),
-    mockR2,
-  );
-  assert.equal(r2GetCalls, 0, 'hydrateReplyBodiesFromR2 must serve freshly verified upload from RAM without R2 GET');
-  assert.ok(hydratedJson.includes('Example Domain'));
+        body: gzBytes,
+      }),
+      blobSha256: blobSha,
+      siteId: 'site-x86',
+      bucket: countingR2,
+      authorizeJobUpload: async () => ({ ok: true }),
+    });
+    assert.equal(upRes.status, 200);
+
+    const hydratedJson = await hydrateReplyBodiesFromR2(
+      JSON.stringify({
+        results: [
+          {
+            id: 'scrape-1',
+            url: 'https://example.com/',
+            status: 200,
+            outcome: 'ok',
+            artifact: { blobSha256: blobSha, contentSha256: contentSha, retention: 'transient' },
+          },
+        ],
+      }),
+      countingR2,
+    );
+    assert.equal(r2GetCalls, 0, 'hydrateReplyBodiesFromR2 must serve freshly verified upload from RAM without R2 GET');
+    assert.ok(hydratedJson.includes('Example Domain'));
+  } finally {
+    rmSync(r2TmpDir, { recursive: true, force: true });
+  }
 });
 
 test('board promotion, company names of several words, SmartRecruiters and map redirects', async () => {
@@ -345,7 +355,7 @@ test('board promotion, company names of several words, SmartRecruiters and map r
     const challengedCatalog = await executeCatalogCall({
       payload: { url: 'https://protected-shopify.example.com/', maxPages: 1 },
       env: {},
-      askNode: nodeReading(pages(async ({ url }) => {
+      askNode: nodeReading(singleRequestReplies(async ({ url }) => {
         if (!url.endsWith('/robots.txt')) fetchCount++;
         return { status: 200, outcome: 'ok', headers: wafCase.headers, body: wafCase.body };
       })),

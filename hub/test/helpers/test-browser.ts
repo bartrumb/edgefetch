@@ -10,9 +10,6 @@ export type BrowserSessionProtocolHarness = (
   relay: RelayRequestBody,
 ) => Promise<{ status?: number; body: Record<string, unknown> }>;
 
-/** Backward-compatible alias until remaining suites migrate to `BrowserSessionProtocolHarness`. */
-export type TestBrowser = BrowserSessionProtocolHarness;
-
 export async function askBrowserSessionProtocolHarness(
   harness: BrowserSessionProtocolHarness,
   relay: RelayRequestBody,
@@ -27,5 +24,3 @@ export async function askBrowserSessionProtocolHarness(
   const { status = 200, body } = await harness(payload, relay);
   return { status, headers: { 'content-type': 'application/json' }, bodyB64: Buffer.from(JSON.stringify(body)).toString('base64') } as RelayReplyBody;
 }
-
-export const askBrowser = askBrowserSessionProtocolHarness;

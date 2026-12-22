@@ -18,7 +18,7 @@ Bounded Range-streaming XML scanner for OFAC SDN.XML (<= 2 MiB) plus recent-acti
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ofac-sdn` | hosts: `sanctionslistservice.ofac.treas.gov`, equals: `/api/PublicationPreview/exports/SDN.XML, /api/PublicationPreview/exports/CONS_PRIM.XML, /api/PublicationPreview/exports/SDN_ENHANCED.XML` | `legacy/ofac_sdn_xml` ([wave3TradeFormatOFACSDNXML](../../../wave3_trade.go#L299-L489)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses bounded streaming xml.NewDecoder token loop to parse 2 MiB Range-clipped OFAC SDN.XML exports within 25ms. |
+| `twin` | `ofac-sdn` | hosts: `sanctionslistservice.ofac.treas.gov`, equals: `/api/PublicationPreview/exports/SDN.XML, /api/PublicationPreview/exports/CONS_PRIM.XML, /api/PublicationPreview/exports/SDN_ENHANCED.XML` | `legacy/ofac_sdn_xml` ([formatOFACSanctions](../../../trade.go)) | Uses bounded streaming xml.NewDecoder token loop to parse 2 MiB Range-clipped OFAC SDN.XML exports within 25ms. |
 | `html` | `ofac-sdn` | hosts: `ofac.treasury.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

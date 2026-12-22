@@ -6,7 +6,8 @@
 // by the deploy) must get a JSON-RPC error that says to re-initialize, never a bare "Unknown tool: <name>" result.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import hubWorker from '../src/index.ts';
+import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
+import hubWorker from './helpers/worker-with-node.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 
 const OWNER = 'redeploy-owner-secret-0123456789abcdef';
@@ -14,8 +15,13 @@ const OWNER = 'redeploy-owner-secret-0123456789abcdef';
 /** One "deployment": fresh DO storage and a fresh env, as after `wrangler deploy`. */
 function deployment() {
   const coordinator = new LocalAgentHubCoordinator(':memory:');
-  const safeFetch: typeof fetch = async () =>
-    new Response('<html><body><h1>Careers</h1></body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  const safeFetch: typeof fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
+    return capturedFixtureResponse('planetscale-careers-html');
+  };
   const env = {
     AGENT_HUB: coordinator.asNamespace(),
     CALLER_TOKEN: OWNER,

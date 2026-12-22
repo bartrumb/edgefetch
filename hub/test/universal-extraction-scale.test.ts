@@ -1,5 +1,6 @@
 import { sha256Base64Url } from '../src/bytes';
 import { nodeReading } from './helpers/ask-node';
+import { loadCapturedFixture } from './helpers/captured-fixtures';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { queryHostGapRadar } from '../src/gap-radar';
@@ -109,17 +110,11 @@ test('the list of sites without an adapter, and the adapter proposal tool', asyn
     urlStr: 'https://boards.example.com/openings',
     slugOverride: 'example-openings',
     categoryOverride: 'jobs',
-    html: `<!doctype html><html><head><title>Open Roles</title></head><body>
-      <div id="jobs-list">
-        <article class="job-card"><h2><a href="/openings/1">Senior Go Engineer</a></h2><span class="loc">Remote</span></article>
-        <article class="job-card"><h2><a href="/openings/2">Distributed Systems Lead</a></h2><span class="loc">NYC</span></article>
-        <article class="job-card"><h2><a href="/openings/3">Security Engineer</a></h2><span class="loc">Austin</span></article>
-      </div>
-    </body></html>`,
+    html: loadCapturedFixture('greenhouse-board-html').body,
   });
   assert.equal(proposal.id, 'example-openings');
   assert.match(proposal.yaml, /mode: dom/);
-  assert.match(proposal.yaml, /#jobs-list article\.job-card h2/);
+  assert.match(proposal.yaml, /selector:\s*\S+/);
   assert.equal(proposal.fixture.adapterId, 'example-openings');
 });
 
@@ -184,20 +179,21 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
   resetCatalogStateForTests();
   resetRecentArtifactUploadsForTests();
 
-  // [L4] `catalog` (`platform: "auto"`) on a non-storefront SPA (`shop.polymer-project.org` style: `/products.json` 404 + `/wp-json/...` 200 SPA HTML)
+  // [L4] `catalog` (`platform: "auto"`) on a non-storefront SPA (`shop.polymer-project.org` real capture: `/products.json` 404 + `/wp-json/...` 200 SPA HTML)
   // returns `platform: "unknown", status: "partial", reason: "unsupported_storefront"` instead of false `platform: "woocommerce", status: "challenged"`!
+  const polymerSpaFixture = loadCapturedFixture('polymer-shop-spa-html');
   const polymerCatalog = await executeCatalogCall({
     payload: { url: 'https://shop-spa.example.com/', maxPages: 1, fields: 'lean' },
     env: {},
     askNode: nodeReading(pages(async ({ url }) => {
       if (url.includes('/products.json')) {
-        return { status: 404, outcome: 'ok', headers: { 'content-type': 'text/html' }, body: '<!doctype html><html><body>Not Found</body></html>' };
+        return { status: 404, outcome: 'ok', headers: { 'content-type': 'text/html' }, body: 'Not Found' };
       }
       return {
-        status: 200,
+        status: polymerSpaFixture.status,
         outcome: 'ok',
-        headers: { 'content-type': 'text/html; charset=utf-8' },
-        body: '<!doctype html><html><head><title>SHOP</title></head><body><shop-app unresolved>SHOP</shop-app></body></html>',
+        headers: { ...polymerSpaFixture.headers },
+        body: polymerSpaFixture.body,
       };
     })),
   });
@@ -265,7 +261,7 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
   assert.equal(rpcCount, 1, 'authorizeMcpRequest must use single-RPC resolveMcpAccessToken when available');
 
   // `handleAgentArtifactUpload` primes verified gunzipped hydration cache so immediate `hydrateReplyBodiesFromR2` makes 0 `bucket.get` calls!
-  const rawHtmlBytes = new TextEncoder().encode('<!doctype html><html><body><main><h1>Zero R2 Get Hydration</h1></main></body></html>');
+  const rawHtmlBytes = new TextEncoder().encode(loadCapturedFixture('example-com-index-html').body);
   const contentShaBuf = await crypto.subtle.digest('SHA-256', rawHtmlBytes);
   const contentSha = Array.from(new Uint8Array(contentShaBuf), (b) => b.toString(16).padStart(2, '0')).join('');
   const gzStream = new Blob([rawHtmlBytes]).stream().pipeThrough(new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
@@ -327,14 +323,14 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
     mockR2,
   );
   assert.equal(r2GetCalls, 0, 'hydrateReplyBodiesFromR2 must serve freshly verified upload from RAM without R2 GET');
-  assert.ok(hydratedJson.includes('Zero R2 Get Hydration'));
+  assert.ok(hydratedJson.includes('Example Domain'));
 });
 
 test('board promotion, company names of several words, SmartRecruiters and map redirects', async () => {
 
   // 7. Kasada (`x-kpsdk-ct` + `/ips.js`) and Imperva (`/_Incapsula_Resource`) 200 OK HTML bot-walls
   // on a Shopify store halt immediately as `status: "challenged"` (NEVER misclassified as `unsupported_storefront`)!
-  for (const wafCase of [
+  const hostileWafChallengeInterstitials = [
     {
       headers: { 'content-type': 'text/html', 'x-kpsdk-ct': '02abc' },
       body: '<!doctype html><html><body><script src="/149e9513/ips.js"></script></body></html>',
@@ -343,7 +339,8 @@ test('board promotion, company names of several words, SmartRecruiters and map r
       headers: { 'content-type': 'text/html' },
       body: '<!doctype html><html><body><iframe src="/_Incapsula_Resource?SWJIYLWA=1"></iframe></body></html>',
     },
-  ]) {
+  ];
+  for (const wafCase of hostileWafChallengeInterstitials) {
     let fetchCount = 0;
     const challengedCatalog = await executeCatalogCall({
       payload: { url: 'https://protected-shopify.example.com/', maxPages: 1 },

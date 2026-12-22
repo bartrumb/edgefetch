@@ -9,6 +9,7 @@ import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } fr
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job';
 import { ensureTable } from '../src/d1-schema';
 import { reconcileUpgradedFounderOwners } from '../src/github-auth';
+import { loadCapturedFixture, nodeReadingCaptured } from './helpers/captured-fixtures';
 import { createSqliteD1Tracker } from './helpers/d1-sqlite';
 import { NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 
@@ -63,9 +64,13 @@ test('an agent run of another Worker instance is seen to end, and its end stays'
 });
 
 test('cancelling a batch that has ended keeps its result', async () => {
+  const askExampleNode = nodeReadingCaptured('example-com-index-html');
   const out = await startOrExecuteBatchScrape({
     payload: { urls: ['https://example.com/a'], sync: true },
-    executeScrape: async () => ({ status: 200, body: { ok: true } }),
+    executeScrape: async (scrapePayload) => {
+      const res = await askExampleNode({ path: '/v1/scrape', payload: scrapePayload, userId: 'owner', source: 'batch' });
+      return { status: res.status, body: res.body };
+    },
   });
   assert.ok(out.ok);
   assert.equal(cancelBatchScrape(out.job.id), true);
@@ -74,21 +79,32 @@ test('cancelling a batch that has ended keeps its result', async () => {
 
 test('a crawl that runs out of time before it read a page has failed', async () => {
   const db = new NodeSqliteD1Database(':memory:');
+  const capturedDocs = loadCapturedFixture('docs-uv-index-html');
   try {
     await db.exec(meta0001Sql);
     const META = db as unknown as D1Database;
     const crawl = async (data: Array<Record<string, unknown>>) => {
-      const job = await createCrawlJob({ payload: { url: 'https://docs.example.com/', limit: 5 }, metaDb: META });
+      const job = await createCrawlJob({ payload: { url: capturedDocs.url, limit: 5 }, metaDb: META });
       assert.ok(job.ok);
-      const askNode = async () => ({ status: 200, body: { ok: true, done: false, state: { left: 1 }, data, total: 5 } });
+      const timedOutPartialCrawlStepProtocolNode = async () => ({
+        status: 200,
+        body: { ok: true, done: false, state: { left: 1 }, data, total: 5 },
+      });
       const { crawlId, rootUrl, options } = job;
-      const outcome = await executeCrawlJob({ crawlId, rootUrl, options, env: { META }, askNode: askNode as never, maxRuntimeMs: 0 });
+      const outcome = await executeCrawlJob({
+        crawlId,
+        rootUrl,
+        options,
+        env: { META },
+        askNode: timedOutPartialCrawlStepProtocolNode as never,
+        maxRuntimeMs: 0,
+      });
       const stored = await getCrawlJobStatus({ crawlId, metaDb: META });
       assert.ok(stored.ok);
       return [outcome.status, stored.crawl.status];
     };
     assert.deepEqual(await crawl([]), ['failed', 'failed']);
-    assert.deepEqual(await crawl([{ url: 'https://docs.example.com/', status: 200, markdown: '# Docs' }]), ['completed', 'completed']);
+    assert.deepEqual(await crawl([{ url: capturedDocs.url, status: 200, markdown: capturedDocs.body.slice(0, 200) }]), ['completed', 'completed']);
   } finally {
     db.close();
   }

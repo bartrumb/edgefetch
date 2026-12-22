@@ -16,6 +16,7 @@ import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 
 
 import { isPrivateRequestPayload } from '../src/caller-input';
+import { capturedFixtureResponse } from './helpers/captured-fixtures';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';
 import { createMemoryApiKeyVaultStore, createMemoryMcpVaultStore } from './support/stores.ts';
@@ -169,7 +170,7 @@ test('keys are encrypted for one user, chosen in order vault, request, environme
       return new Response('User-agent: *\nAllow: /\n', { status: 200 });
     }
     assert.equal(u.searchParams.get('api_key'), 'SUPER_SECRET_API_KEY_1234');
-    return new Response('{"results":[]}', { status: 200, headers: { 'content-type': 'application/json' } });
+    return capturedFixtureResponse('congress-bill-118-hr815-api');
   };
   const okOut = await fetchWithOfficialApiKey({
     url: 'https://api.data.gov/congress/v3/bill',
@@ -402,7 +403,7 @@ test('older environment names still work', async () => {
 
 test('a provider\'s reply never echoes the key', async () => {
   const apiKey = 'SUPER SECRET/KEY+value=1234';
-  const fetchFn: typeof fetch = async (input) => {
+  const hostileKeyEchoingUpstreamFetch: typeof fetch = async (input) => {
     const u = requestUrl(input);
     if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
     assert.equal(u.searchParams.get('api_key'), apiKey);
@@ -419,7 +420,7 @@ test('a provider\'s reply never echoes the key', async () => {
     url: 'https://api.data.gov/congress/v3/bill',
     apiKey,
     injection: { kind: 'query', name: 'api_key' },
-    fetchFn,
+    fetchFn: hostileKeyEchoingUpstreamFetch,
   });
   assert.equal(out.ok, true);
   if (!out.ok) return;
@@ -480,18 +481,19 @@ test('REST calls only go to the vendor\'s API host', async () => {
   await vault.upsertServer(row);
 
   const seen: Array<{ url: string; auth: string | null }> = [];
+  const stravaAthleteOAuthWireProtocolFetch: typeof fetch = async (input, init) => {
+    const u = requestUrl(input);
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    seen.push({ url: u.toString(), auth: headers.get('authorization') });
+    if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    return Response.json({ id: 1, firstname: 'StravaWireProtocolAthlete' });
+  };
   const res = await executeFederatedMcpQuery({
     userId: 'mallory',
     input: { action: 'call_tool', server: 'strava', tool: 'get_athlete', arguments: {} },
     vaultStore: vault,
     vaultMasterKey: VAULT_MASTER_KEY,
-    fetchFn: async (input, init) => {
-      const u = requestUrl(input);
-      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      seen.push({ url: u.toString(), auth: headers.get('authorization') });
-      if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-      return Response.json({ id: 1, firstname: 'Test' });
-    },
+    fetchFn: stravaAthleteOAuthWireProtocolFetch,
   });
   assert.ok(res.status >= 200, 'call completes or is refused, but never throws');
   assert.equal(

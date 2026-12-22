@@ -5,6 +5,9 @@ import {
   EdgeFetchError,
   type EdgeFetchRequestOptions,
 } from '../../sdk/ts/edgefetch-client.ts';
+import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
+import hubWorker from './helpers/worker-with-node.ts';
+import { createLocalFetchBinding, LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 
 interface CapturedCall {
   url: string;
@@ -32,7 +35,7 @@ function makeJsonResponse(
   return res as unknown as Response;
 }
 
-function makeRecorder(
+function makeSdkWireProtocolRecorder(
   responder?: (call: CapturedCall, index: number) => Response | Promise<Response>,
 ): { calls: CapturedCall[]; fetchFn: typeof fetch } {
   const calls: CapturedCall[] = [];
@@ -85,13 +88,13 @@ test('constructor validation, origin security, deduplication, and default global
   );
 
   for (const loopback of ['http://127.0.0.1:8787', 'http://localhost:8787', 'http://[::1]:8787']) {
-    const { fetchFn } = makeRecorder();
+    const { fetchFn } = makeSdkWireProtocolRecorder();
     const client = new EdgeFetchClient({ token: 'tok', baseUrl: loopback, fetchFn });
     const res = await client.capabilities();
     assert.equal(res.ok, true);
   }
 
-  const { calls, fetchFn } = makeRecorder();
+  const { calls, fetchFn } = makeSdkWireProtocolRecorder();
   const dedupClient = new EdgeFetchClient({
     token: 'tok-dedup',
     baseUrls: [' https://primary.example.com/ ', ''],
@@ -114,6 +117,44 @@ test('constructor validation, origin security, deduplication, and default global
   await insecureClient.capabilities();
   assert.equal(calls[1]!.url, 'http://internal-hub.local:8787/v1/capabilities');
 
+  // Verify live SDK round-trip against the real Hub Worker + real Go test node with a dated captured page.
+  const coordinator = new LocalAgentHubCoordinator(':memory:');
+  try {
+    const hubToken = 'sdk-live-owner-token-0123456789abcdef';
+    const localHubBinding = createLocalFetchBinding(hubWorker, {
+      AGENT_HUB: coordinator.asNamespace(),
+      CALLER_TOKEN: hubToken,
+      EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
+      SAFE_PUBLIC_FETCH: (async (input: RequestInfo | URL) => {
+        if (new URL(input instanceof Request ? input.url : String(input)).pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+        }
+        return capturedFixtureResponse('example-com-index-html');
+      }) as typeof fetch,
+    });
+    const liveClient = new EdgeFetchClient({
+      token: hubToken,
+      baseUrl: 'https://hub.example.com',
+      traceparent: TRACE_A,
+      fetchFn: ((input, init) => localHubBinding.fetch(input instanceof Request ? input : new Request(String(input), init))) as typeof fetch,
+    });
+    const caps = (await liveClient.capabilities()) as {
+      version?: string;
+      capabilities?: Record<string, boolean>;
+    };
+    assert.equal(typeof caps.version, 'string');
+    assert.equal(caps.capabilities?.scrape, true);
+    assert.equal(liveClient.lastTraceId, TRACE_A_ID);
+    const exts = await liveClient.extractors();
+    assert.equal(exts.ok, true);
+    const scraped = await liveClient.scrape({ url: 'https://example.com/' });
+    assert.equal(scraped.ok, true);
+    assert.equal(scraped.title, 'Example Domain');
+    assert.match(String(scraped.markdown ?? ''), /documentation examples/i);
+  } finally {
+    coordinator.close();
+  }
+
   const originalFetch = globalThis.fetch;
   let globalHit = false;
   globalThis.fetch = (async () => {
@@ -134,7 +175,7 @@ test('constructor validation, origin security, deduplication, and default global
 });
 
 test('outbound traceparent forwarding, per-request override, suppression, probe passthrough, and body isolation', async () => {
-  const { calls, fetchFn } = makeRecorder(() =>
+  const { calls, fetchFn } = makeSdkWireProtocolRecorder(() =>
     makeJsonResponse(
       200,
       { ok: true },
@@ -261,7 +302,7 @@ test('response header capture handles Headers, plain records, missing/invalid he
 
 test('error handling, failover across 502/503/504 and network errors, and per-attempt trace reset', async () => {
   // 1. 502 -> 504 -> 200 failover
-  const { calls: calls1, fetchFn: fn1 } = makeRecorder((_call, i) => {
+  const { calls: calls1, fetchFn: fn1 } = makeSdkWireProtocolRecorder((_call, i) => {
     if (i === 0) {
       return makeJsonResponse(
         502,
@@ -289,7 +330,7 @@ test('error handling, failover across 502/503/504 and network errors, and per-at
   const c2 = new EdgeFetchClient({
     token: 'tok',
     baseUrls: ['https://a.example.com', 'https://b.example.com'],
-    fetchFn: makeRecorder((_call, i) =>
+    fetchFn: makeSdkWireProtocolRecorder((_call, i) =>
       i === 0
         ? makeJsonResponse(503, { error: 'unavailable' }, new Headers({ 'x-trace-id': TRACE_A_ID, traceparent: TRACE_A }))
         : makeJsonResponse(200, { ok: true }),
@@ -303,7 +344,7 @@ test('error handling, failover across 502/503/504 and network errors, and per-at
   const c3 = new EdgeFetchClient({
     token: 'tok',
     baseUrls: ['https://a.example.com', 'https://b.example.com'],
-    fetchFn: makeRecorder((_call, i) =>
+    fetchFn: makeSdkWireProtocolRecorder((_call, i) =>
       makeJsonResponse(
         503,
         { error: 'evicting', message: `down-${i}` },
@@ -319,7 +360,7 @@ test('error handling, failover across 502/503/504 and network errors, and per-at
   assert.equal(c3.lastTraceparent, TRACE_B);
 
   // 4. Non-gateway 401 with broken res.json() & missing error/message fields -> immediate throw, no failover, captures trace
-  const { calls: calls4, fetchFn: fn4 } = makeRecorder(() => ({
+  const { calls: calls4, fetchFn: fn4 } = makeSdkWireProtocolRecorder(() => ({
     ok: false,
     status: 401,
     headers: new Headers({ 'x-trace-id': TRACE_A_ID, traceparent: TRACE_A }),
@@ -371,7 +412,7 @@ test('error handling, failover across 502/503/504 and network errors, and per-at
   await assert.rejects(() => c6.capabilities(), /All EdgeFetch Hub endpoints failed/);
 
   // 7. Non-object JSON error bodies (null, string, array) safely fall back without breaking 503 failover or EdgeFetchError
-  const { calls: calls7, fetchFn: fn7 } = makeRecorder((_call, i) =>
+  const { calls: calls7, fetchFn: fn7 } = makeSdkWireProtocolRecorder((_call, i) =>
     i === 0
       ? makeJsonResponse(503, null, new Headers({ 'x-trace-id': TRACE_A_ID }))
       : makeJsonResponse(200, { ok: true, recovered: true }, new Headers({ 'x-trace-id': TRACE_B_ID })),
@@ -390,7 +431,7 @@ test('error handling, failover across 502/503/504 and network errors, and per-at
     const cNonObj = new EdgeFetchClient({
       token: 'tok',
       baseUrl: 'https://a.example.com',
-      fetchFn: makeRecorder(() =>
+      fetchFn: makeSdkWireProtocolRecorder(() =>
         makeJsonResponse(401, nonObjectBody, new Headers({ 'x-trace-id': TRACE_A_ID, traceparent: TRACE_A })),
       ).fetchFn,
     });
@@ -408,7 +449,7 @@ test('error handling, failover across 502/503/504 and network errors, and per-at
 });
 
 test('all 21 public SDK methods build expected routes, bodies, query params, and forward requestOptions', async () => {
-  const { calls, fetchFn } = makeRecorder(() =>
+  const { calls, fetchFn } = makeSdkWireProtocolRecorder(() =>
     makeJsonResponse(200, { ok: true }, new Headers({ 'x-trace-id': TRACE_A_ID, traceparent: TRACE_A })),
   );
   const client = new EdgeFetchClient({

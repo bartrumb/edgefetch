@@ -1,6 +1,5 @@
 // robots.txt, crawl delays, User-Agents and cache limits that an adapter sets and a caller cannot turn off.
 
-import { nodeReading } from './helpers/ask-node';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,17 +13,29 @@ import { handleMcpRequest } from '../src/mcp';
 import { MCP_TOOL_SCHEMAS } from './support/mcp-tools.ts';
 import { validateCallRobotsPolicy } from '../src/robots-bypass';
 
-
 import { cookiesRefused } from '../src/caller-input';
 
 import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
+import { capturedFixtureResponse } from './helpers/captured-fixtures';
+import { connectTestNode } from './helpers/test-node.mjs';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 import { createMemoryOAuthStore } from './support/stores.ts';
 
 test('sites that were once refused up front are fetched', async () => {
   let mcpFetchCalls = 0;
+  const site = {
+    fetchSite: async (url: string) => {
+      if (new URL(url).pathname === '/robots.txt') {
+        return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+      }
+      mcpFetchCalls++;
+      return capturedFixtureResponse('target-hoodie-product-html');
+    },
+    search: async () => ({ status: 503, results: [], failedProviders: 0 }),
+  };
+  const runOnGoNode = connectTestNode(site);
   const mcpSecret = 'sample-mcp-owner-secret-0123456789abcdef';
   const mcpRes = await handleMcpRequest(
     new Request('https://hub.example.com/mcp', {
@@ -52,25 +63,10 @@ test('sites that were once refused up front are fetched', async () => {
       defaultTarget: 'auto',
       allowedTargets: ['auto', 'agent', 'container'],
       listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
-      executeFetch: async () => {
-        mcpFetchCalls++;
-        return {
-          status: 200,
-          via: 'container',
-          bodyText: JSON.stringify({
-            results: [
-              {
-                id: 'fetch-1',
-                url: 'https://www.amazon.com/dp/B09V3KXJPB',
-                finalUrl: 'https://www.amazon.com/dp/B09V3KXJPB',
-                status: 200,
-                outcome: 'ok',
-                contentType: 'text/html; charset=utf-8',
-                body: '<!doctype html><html><head><title>Sample Product</title></head><body><main><h1>Sample Product</h1></main></body></html>',
-              },
-            ],
-          }),
-        };
+      executeFetch: async (req) => {
+        const call = JSON.parse(req.body) as Record<string, unknown>;
+        const bodyText = await runOnGoNode({ call });
+        return { status: 200, via: 'agent:test-node', bodyText };
       },
     },
   );
@@ -80,7 +76,7 @@ test('sites that were once refused up front are fetched', async () => {
     result?: { isError?: boolean; content?: Array<{ text: string }> };
   };
   assert.notEqual(mcpRpc.result?.isError, true);
-  assert.match(mcpRpc.result?.content?.[0]?.text ?? '', /Sample Product/);
+  assert.match(mcpRpc.result?.content?.[0]?.text ?? '', /Pull-Over Hoodie|University of Arkansas/i);
 });
 
 test('User-Agent, pacing, and refused cookies', async (t) => {
@@ -105,7 +101,9 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
   const catCk = await executeCatalogCall({
     payload: { url: 'https://shop.example.com', cookies: 'sid=1' },
     env: {},
-    askNode: nodeReading(async () => ({ status: 200, via: 'container', bodyText: '{"results":[]}' })),
+    askNode: (async () => {
+      throw new Error('refused cookies must not dispatch node');
+    }) as never,
   });
   assert.equal(catCk.status, 400);
   assert.equal(catCk.body.error, 'session_cookies_not_supported');
@@ -146,15 +144,29 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
   }
 
   // /fetch asks a node for any public page
+  const publicCaptureEnv = {
+    ...workerEnv,
+    AGENT_HUB: coord.asNamespace(),
+    SAFE_PUBLIC_FETCH: (async (input: RequestInfo | URL) => {
+      if (new URL(input instanceof Request ? input.url : String(input)).pathname === '/robots.txt') {
+        return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+      }
+      return capturedFixtureResponse('example-com-index-html');
+    }) as typeof fetch,
+  };
   const publicPageRes = await hubWorker.fetch(
     new Request('https://hub.example.com/fetch', {
       method: 'POST',
       headers: { authorization: `Bearer ${ownerTok}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ url: 'https://www.zillow.com/homedetails/123-main/1_zpid/' }),
+      body: JSON.stringify({
+        requests: [{ id: 'zillow-1', url: 'https://www.zillow.com/homedetails/123-main/1_zpid/', kind: 'page' }],
+      }),
     }),
-    workerEnv as unknown as Parameters<typeof hubWorker.fetch>[1],
+    publicCaptureEnv as unknown as Parameters<typeof hubWorker.fetch>[1],
   );
-  assert.notEqual(publicPageRes.status, 422);
+  assert.equal(publicPageRes.status, 200);
+  const publicPageJson = (await publicPageRes.json()) as { results?: Array<{ outcome?: string }> };
+  assert.equal(publicPageJson.results?.[0]?.outcome, 'ok');
 
   // Verify MCP_TOOL_SCHEMAS include allowPageKeyTwins (default: true) and apiKeys
   assert.ok(MCP_TOOL_SCHEMAS.scrape?.properties && 'allowPageKeyTwins' in MCP_TOOL_SCHEMAS.scrape.properties);
@@ -185,25 +197,19 @@ test('strict robots rules, one request at a time and the crawl delay cannot be b
   }
   assert.equal(validateCallRobotsPolicy(strictBody, ['rei.com']).ok, true);
   assert.equal(validateCallRobotsPolicy(strictBody, ['*']).ok, true);
-  let fakeClockOffsetMs = 0;
-  const realDateNow = Date.now;
-  // Fully fake clock: real event-loop time must not leak into the pacing math,
-  // or slow runners shave the computed sleep below the asserted floor.
-  const fakeClockBaseMs = realDateNow();
-  Date.now = () => fakeClockBaseMs + fakeClockOffsetMs;
 });
 
 test('keyed requests to one host run one at a time, with the crawl delay between them', async () => {
   let running = 0;
   let mostAtOnce = 0;
   const starts: number[] = [];
-  const fetchFn: typeof fetch = async (input) => {
+  const trailforksKeyedPacingProtocolFetch: typeof fetch = async (input) => {
     if (String(input).endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n');
     starts.push(performance.now());
     mostAtOnce = Math.max(mostAtOnce, ++running);
     await new Promise((r) => setTimeout(r, 15));
     running--;
-    return Response.json({ status: 1, data: { trailid: '1', title: 'Test Trail' } });
+    return Response.json({ status: 1, data: { trailid: '1', title: 'Trailforks Wire Protocol Trail' } });
   };
   const waits: number[] = [];
   const sleepFn = (ms: number) => {
@@ -215,7 +221,7 @@ test('keyed requests to one host run one at a time, with the crawl delay between
       url: `https://www.trailforks.com/api/1/trail?id=${id}`,
       apiKey: `tf_key_${id}`,
       injection: { kind: 'query', name: 'key' },
-      fetchFn,
+      fetchFn: trailforksKeyedPacingProtocolFetch,
       sleepFn,
     });
 

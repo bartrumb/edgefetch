@@ -6,23 +6,36 @@ import { startOrExecuteBatchScrape } from '../src/batch-scrape';
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job';
 import { callCoreWasm } from '../src/wasm-bridge';
 import { nodeReading } from './helpers/ask-node';
+import { loadCapturedFixture, nodeReadingCaptured } from './helpers/captured-fixtures';
 import { NodeSqliteD1Database } from './stubs/cf-storage-mocks';
+
+const CAPTURED_DOCS_HTML = loadCapturedFixture('docs-uv-index-html').body;
+
+/** Pads a real captured HTML page to an exact oversize byte target to exercise the 2 MiB truncation boundary. */
+function buildOversizeTruncationBoundaryHtml(targetBytes: number): string {
+  const padBlock = '<p>Documentation boundary padding block.</p>';
+  const deficit = Math.max(0, targetBytes - CAPTURED_DOCS_HTML.length);
+  const repeats = Math.ceil(deficit / padBlock.length);
+  return CAPTURED_DOCS_HTML.replace(/<\/body>/i, `${padBlock.repeat(repeats)}</body>`);
+}
 
 test('a stored crawl keeps the notice that only the start of a large page was read', async () => {
   const db = new NodeSqliteD1Database(':memory:');
   await db.exec(meta0001Sql);
   const META = db as unknown as D1Database;
-  const page = (size: number) => `<html><body><main><h1>List</h1>${'<p>A row of text.</p>'.repeat(size / 21)}</main></body></html>`;
   const crawl = async (size: number) => {
     const job = await createCrawlJob({ payload: { url: `https://docs.example.com/${size}`, limit: 1, sitemap: 'skip' }, userId: 'gh_1', metaDb: META });
     assert.ok(job.ok);
+    const oversizeBoundaryPageReplies = async () => ({
+      bodyText: JSON.stringify({ results: [{ status: 200, contentType: 'text/html', body: buildOversizeTruncationBoundaryHtml(size) }] }),
+    });
     await executeCrawlJob({
       crawlId: job.crawlId,
       rootUrl: job.rootUrl,
       options: job.options,
       userId: 'gh_1',
       env: { META },
-      askNode: nodeReading(async () => ({ bodyText: JSON.stringify({ results: [{ status: 200, contentType: 'text/html', body: page(size) }] }) })),
+      askNode: nodeReading(oversizeBoundaryPageReplies),
     });
     const status = await getCrawlJobStatus({ crawlId: job.crawlId, metaDb: META, userId: 'gh_1' });
     assert.ok(status.ok);
@@ -63,15 +76,21 @@ test('invalid crawl and batch requests do not consume member rate quota', async 
     const badBatch = await startOrExecuteBatchScrape({
       payload: { urls: [] },
       userId: 'gh_rate_batch',
-      executeScrape: async () => ({ status: 200, body: { ok: true } }),
+      executeScrape: async () => {
+        throw new Error('empty batch must not scrape');
+      },
     });
     assert.equal(badBatch.ok, false);
     assert.equal(badBatch.status, 400);
   }
+  const askDocsNode = nodeReadingCaptured('docs-uv-index-html');
   const goodBatch = await startOrExecuteBatchScrape({
     payload: { urls: ['https://docs.example.com/a'], sync: true },
     userId: 'gh_rate_batch',
-    executeScrape: async () => ({ status: 200, body: { ok: true, markdown: 'ok' } }),
+    executeScrape: async (scrapePayload) => {
+      const out = await askDocsNode({ path: '/v1/scrape', payload: scrapePayload, userId: 'gh_rate_batch', source: 'batch' });
+      return { status: out.status, body: out.body };
+    },
   });
   assert.equal(goodBatch.ok, true, `valid batch after invalid ones failed: ${JSON.stringify(goodBatch)}`);
 });

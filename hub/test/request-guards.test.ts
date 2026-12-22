@@ -17,7 +17,8 @@ import { validatePublicHttpsTargetUrl } from '../src/public-url';
 
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
-import type { TestBrowser } from './helpers/test-browser';
+import { capturedFixtureResponse } from './helpers/captured-fixtures';
+import type { BrowserSessionProtocolHarness } from './helpers/test-browser';
 import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 import { createMemoryCooldownStore, createMemoryMcpVaultStore, createMemoryOAuthStore, createTestHubEngine } from './support/stores.ts';
@@ -64,10 +65,7 @@ test('binary bodies, bad JSON, job-board redirects and read errors', async (t) =
     if (u.pathname === '/robots.txt') {
       return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
     }
-    return new Response('<html><head><title>Tier5</title></head><body><main><p>OK</p></main></body></html>', {
-      status: 200,
-      headers: { 'content-type': 'text/html; charset=utf-8' },
-    });
+    return capturedFixtureResponse('example-com-index-html');
   };
   const workerEnv = {
     AGENT_HUB: coord.asNamespace(),
@@ -80,7 +78,7 @@ test('binary bodies, bad JSON, job-board redirects and read errors', async (t) =
     GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
     GITHUB_ALLOWED_USERS: 'bob-tier5',
     SAFE_PUBLIC_FETCH: safeFetch,
-    TEST_BROWSER: (async () => ({ status: 400, body: { ok: false, error: 'invalid_url' } })) as TestBrowser,
+    BROWSER_SESSION_PROTOCOL_HARNESS: (async () => ({ status: 400, body: { ok: false, error: 'invalid_url' } })) as BrowserSessionProtocolHarness,
   };
   t.after(() => {
     coord.close();
@@ -249,6 +247,16 @@ test('prompt injection in large pages and app shells, private headers, empty bod
     });
   }
 
+  const serperSearchWireProtocolFetch: typeof fetch = async (input) => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+    if (u.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({ organic: [{ title: 'uv', link: 'https://docs.astral.sh/uv/', snippet: 'An extremely fast Python package and project manager.' }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
   const workerEnv = {
     AGENT_HUB: coord.asNamespace(),
     META: metaDb,
@@ -260,16 +268,7 @@ test('prompt injection in large pages and app shells, private headers, empty bod
     GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
     GITHUB_ALLOWED_USERS: 'bob-r2,limited-r2',
     SERPER_API_KEY: 'serper-test-key',
-    SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
-      const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
-      if (u.pathname === '/robots.txt') {
-        return new Response('User-agent: *\nAllow: /\n', { status: 200 });
-      }
-      return new Response(JSON.stringify({ organic: [{ title: 'Hit', link: 'https://example.org/doc', snippet: 'Doc' }] }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    },
+    SAFE_PUBLIC_FETCH: serperSearchWireProtocolFetch,
   };
   t.after(() => {
     coord.close();
@@ -357,7 +356,9 @@ test('prompt injection in large pages and app shells, private headers, empty bod
     clearAffinities: async () => undefined,
     revokeGrant: async () => false,
     setTelemetryOptIn: async (enabled: boolean) => ({ enabled, source: 'admin' as const, doNotTrack: false }),
-    executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+    executeFetch: async () => {
+      throw new Error('bad_json admin requests must not execute fetches');
+    },
   };
   for (const adminPath of [
     '/admin/api/grants/revoke',
@@ -479,7 +480,7 @@ test('wiki cache scope, unsafe host names, OCR text and the final URL a node rep
 
   // AgentHubEngine drops an unsafe finalUrl that a node reports
   let attState: unknown = null;
-  const fakeSocket = {
+  const forgedFinalUrlHostileNodeSocket = {
     readyState: 1,
     sent: [] as string[],
     send(msg: string) {
@@ -494,20 +495,20 @@ test('wiki cache scope, unsafe host names, OCR text and the final URL a node rep
     },
   } as unknown as HubSocketLike & { sent: string[] };
   const engine = createTestHubEngine({
-    getSockets: () => [fakeSocket],
+    getSockets: () => [forgedFinalUrlHostileNodeSocket],
     cooldowns: createMemoryCooldownStore(),
     selfHost: 'hub.example.com',
   });
-  engine.registerAgent(fakeSocket, 'node-r5', { arch: 'amd64' });
+  engine.registerAgent(forgedFinalUrlHostileNodeSocket, 'node-r5', { arch: 'amd64' });
   const dispatchPromise = engine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'r1', url: 'https://r5agent.example.com/page', kind: 'html' }] }),
     {},
     { preferredSite: 'node-r5' },
   );
-  for (let w = 0; w < 20 && fakeSocket.sent.length === 0; w++) {
+  for (let w = 0; w < 20 && forgedFinalUrlHostileNodeSocket.sent.length === 0; w++) {
     await new Promise((r) => setTimeout(r, 5));
   }
-  const dispatchedMsg = JSON.parse(fakeSocket.sent.at(-1)!) as { jobId: string; jobNonce: string };
+  const dispatchedMsg = JSON.parse(forgedFinalUrlHostileNodeSocket.sent.at(-1)!) as { jobId: string; jobNonce: string };
   engine.completeJob(
     dispatchedMsg.jobId,
     dispatchedMsg.jobNonce,

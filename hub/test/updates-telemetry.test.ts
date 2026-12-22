@@ -23,6 +23,7 @@ import {
   checkHubUpdateStatus,
   resetUpdateCheckCacheForTests,
 } from '../src/update-check.ts';
+import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import { createMemoryHubSettingsStore, createMemoryOAuthStore } from './support/stores.ts';
 
@@ -31,22 +32,22 @@ const OWNER_SECRET = 'owner-secret-token-0123456789abcdef';
 test('checkHubUpdateStatus asks GitHub once an hour, whatever nodes are connected, and never when the check is off', async () => {
   resetUpdateCheckCacheForTests();
   const asked: string[] = [];
-  let reply = () => new Response(JSON.stringify({ tag_name: 'v2.7.0', draft: false }));
+  let reply = () => capturedFixtureResponse('github-edgefetch-release-latest-api');
   const SAFE_PUBLIC_FETCH: typeof fetch = async (input, init) => {
     asked.push(`${String(input)} ${new Headers(init?.headers).get('user-agent')}`);
     return reply();
   };
   const t0 = 1_700_000_000_000;
-  const check = (nowMs: number, env = {}, agents = [{ siteId: 'pi', version: '2.6.3' }]) =>
-    checkHubUpdateStatus({ currentVersion: '2.7.0', agents, env: { SAFE_PUBLIC_FETCH, ...env }, nowMs });
+  const check = (nowMs: number, env = {}, agents = [{ siteId: 'pi', version: '2.8.0' }]) =>
+    checkHubUpdateStatus({ currentVersion: '2.9.3', agents, env: { SAFE_PUBLIC_FETCH, ...env }, nowMs });
 
   assert.equal((await check(t0, { EDGEFETCH_DISABLE_UPDATE_CHECK: '1' })).pillStatus, 'disabled');
   assert.deepEqual(asked, []);
 
   const behind = await check(t0);
-  assert.deepEqual(asked, ['https://api.github.com/repos/bartrumb/edgefetch/releases/latest EdgeFetch-Hub/2.7.0']);
-  assert.equal(behind.pillLabel, 'Update available (v2.7.0)');
-  assert.deepEqual(behind.outdatedAgents, [{ siteId: 'pi', version: 'v2.6.3' }]);
+  assert.deepEqual(asked, ['https://api.github.com/repos/bartrumb/edgefetch/releases/latest EdgeFetch-Hub/2.9.3']);
+  assert.equal(behind.pillLabel, 'Update available (v2.9.3)');
+  assert.deepEqual(behind.outdatedAgents, [{ siteId: 'pi', version: 'v2.8.0' }]);
   assert.equal((await check(t0 + 30 * 60_000, {}, [])).pillStatus, 'up_to_date');
   assert.equal(asked.length, 1, 'the release is kept for an hour');
 
@@ -86,11 +87,7 @@ test('/admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings 
       GITHUB_CLIENT_ID: 'github-client-id',
       GITHUB_CLIENT_SECRET: 'github-client-secret-0123456789',
       GITHUB_ALLOWED_USERS: 'member-bob',
-      SAFE_PUBLIC_FETCH: (async () =>
-        new Response(JSON.stringify({ tag_name: 'v2.7.0' }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        })) as typeof fetch,
+      SAFE_PUBLIC_FETCH: (async () => capturedFixtureResponse('github-edgefetch-release-latest-api')) as typeof fetch,
     };
 
     // Initial /admin/api/state -> default telemetry OFF + updateStatus present
@@ -243,7 +240,9 @@ test('/admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings 
         getState: async () => ({ connected: 0, agents: [], affinities: [], grants: [] }),
         clearAffinities: async () => {},
         revokeGrant: async () => false,
-        executeFetch: async () => ({ status: 200, via: 'hub', bodyText: '{}' }),
+        executeFetch: async () => {
+          throw new Error('admin login must not execute fetches');
+        },
       },
     );
     assert.ok(loginRes);
@@ -410,9 +409,17 @@ test('Hub RequestTracer -> DevErrorTelemetry scrubber -> Collector Worker E2E (z
         EDGEFETCH_DEV_TELEMETRY: '1',
         EDGEFETCH_DEV_TELEMETRY_ENDPOINT: 'https://telemetry.edgefetch.dev/v1/dev-errors',
       },
-      fetchFn: (async (_url: RequestInfo | URL, init?: RequestInit) => {
-        wafBodies.push(String(init?.body ?? ''));
-        return new Response('{}', { status: 202 });
+      fetchFn: (async (url: RequestInfo | URL, init?: RequestInit) => {
+        const bodyText = String(init?.body ?? '');
+        wafBodies.push(bodyText);
+        return collectorWorker.fetch(
+          new Request(String(url), {
+            method: init?.method ?? 'POST',
+            headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.100' },
+            body: bodyText,
+          }),
+          { DB: collectorD1, TELEMETRY_ADMIN_TOKEN: adminToken },
+        );
       }) as typeof fetch,
     });
     assert.equal(wafFlushed, true);

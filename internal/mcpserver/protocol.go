@@ -15,6 +15,57 @@ import (
 // MaxBodyBytes is the largest request that a hub reads.
 const MaxBodyBytes = 256 << 10
 
+// MethodPolicy describes how the MCP HTTP endpoint answers a given HTTP method.
+type MethodPolicy struct {
+	Post   bool   `json:"post,omitempty"`
+	Status int    `json:"status,omitempty"`
+	Allow  string `json:"allow,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+// AuthRefusalText holds the error code and user-facing message for an MCP authentication or scope refusal.
+type AuthRefusalText struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+// HTTPConfig is the single source of truth for the MCP Streamable HTTP transport policy shared by both hubs.
+type HTTPConfig struct {
+	MaxBodyBytes         int                        `json:"maxBodyBytes"`
+	CORSAllowMethods     string                     `json:"corsAllowMethods"`
+	CORSAllowHeaders     string                     `json:"corsAllowHeaders"`
+	CORSExposeHeaders    string                     `json:"corsExposeHeaders"`
+	CORSVary             string                     `json:"corsVary"`
+	ForbiddenOriginError string                     `json:"forbiddenOriginError"`
+	DefaultUserAgent     string                     `json:"defaultUserAgent"`
+	AuthRefusals         map[string]AuthRefusalText `json:"authRefusals"`
+	Methods              map[string]MethodPolicy    `json:"methods"`
+	DefaultMethod        MethodPolicy               `json:"defaultMethod"`
+}
+
+// HTTPPolicy returns the authoritative HTTP transport policy for the MCP endpoint.
+func HTTPPolicy() HTTPConfig {
+	return HTTPConfig{
+		MaxBodyBytes:         MaxBodyBytes,
+		CORSAllowMethods:     "GET, POST, DELETE, OPTIONS",
+		CORSAllowHeaders:     "authorization, x-api-key, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, traceparent",
+		CORSExposeHeaders:    "www-authenticate, mcp-protocol-version, mcp-session-id, x-trace-id, traceparent",
+		CORSVary:             "Origin",
+		ForbiddenOriginError: "forbidden_origin",
+		DefaultUserAgent:     "mcp-client",
+		AuthRefusals: map[string]AuthRefusalText{
+			"insufficient_scope": {Error: "insufficient_scope", Message: "This caller key does not have the mcp scope"},
+			"unauthorized":       {Error: "unauthorized", Message: "OAuth 2.1 or Bearer token required"},
+		},
+		Methods: map[string]MethodPolicy{
+			"DELETE": {Status: 204},
+			"GET":    {Status: 405, Allow: "POST, DELETE, OPTIONS"},
+			"POST":   {Post: true},
+		},
+		DefaultMethod: MethodPolicy{Status: 405, Error: "method_not_allowed"},
+	}
+}
+
 const (
 	modernVersion    = "2026-07-28"
 	defaultVersion   = "2025-03-26" // what a request without a version header speaks

@@ -17,13 +17,13 @@ export async function listShares({ deps, userId, session }: AdminSessionContext)
   if (!deps.accessPolicyStore) return adminJson({ ok: false, error: UNAVAILABLE.error }, UNAVAILABLE.status);
   const allShares = await deps.accessPolicyStore.listMcpServerShares();
   const servers = ((await deps.vaultStore?.listServers(userId)) ?? []).map(({ slug, name, enabled }) => ({ slug, name, enabled }));
-  return adminJson({
-    ok: true,
+  const view = callCoreWasm<object>('access_policy_shares_view', {
     userId,
+    role: session.role,
     servers,
-    shares: allShares.filter((s) => s.ownerUserId === userId),
-    ...(session.role === 'owner' ? { allShares } : {}),
+    allShares,
   });
+  return adminJson(view);
 }
 
 export async function changeShare(c: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {

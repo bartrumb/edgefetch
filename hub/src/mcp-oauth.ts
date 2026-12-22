@@ -5,9 +5,8 @@
  */
 import { base64ToBytes, bytesToBase64Url, readTextCapped, sha256Base64Url } from './bytes';
 import { asciiUrl } from './mcp-registry';
-import { INITIALIZE_RPC } from './mcp-remote';
+import { initializeRpc } from './mcp-remote';
 import {
-  MCP_OAUTH_STATE_TTL_MS,
   type MaskedAuthSummary,
   type McpVaultStore,
   openWithVaultKeyAead,
@@ -190,27 +189,24 @@ async function findSignInHost(params: ProbeParams): Promise<DiscoveredRemoteOAut
   };
 
   let source = plan.fallback;
+  let failure: DiscoveredRemoteOAuthMetadata | null = null;
   const hint = await challengeHint(plan.normalizedRemote, fetchFn, selfHost);
   if (hint.refusal) return { supported: false, error: 'community_mcp_vault_blocked', message: hint.refusal.message };
   for (const url of new Set([...(hint.url ? [hint.url] : []), ...plan.prCandidates])) {
     const body = await getMetadata(url);
     if (body === null) continue;
-    source = callCoreWasm<{ source: SignInSource }>('mcp_oauth_resource_metadata', {
+    const checked = callCoreWasm<{ source: SignInSource; failure: DiscoveredRemoteOAuthMetadata | null }>('mcp_oauth_resource_metadata', {
       body,
       remoteUrl: plan.normalizedRemote,
       confirmedAuthOrigin,
       selfHost,
-    }).source;
+    });
+    source = checked.source;
+    failure = checked.failure;
     break;
   }
   if (!source.valid) {
-    const { requiresAuthOriginConfirmation, error, message, authOrigin, connectorOrigin } = source;
-    return {
-      supported: false,
-      ...(error ? { error } : {}),
-      ...(message ? { message } : {}),
-      ...(requiresAuthOriginConfirmation ? { requiresAuthOriginConfirmation, authOrigin, connectorOrigin } : {}),
-    };
+    return failure ?? { supported: false };
   }
 
   for (const url of source.asCandidates ?? []) {
@@ -240,7 +236,7 @@ async function challengeHint(remoteUrl: string, fetchFn: typeof fetch, selfHost:
   try {
     response = await knock({ method: 'GET', headers: { accept } });
     if (response.status === 405) {
-      const body = JSON.stringify({ jsonrpc: '2.0', ...INITIALIZE_RPC });
+      const body = JSON.stringify({ jsonrpc: '2.0', ...initializeRpc() });
       response = await knock({ method: 'POST', headers: { 'content-type': 'application/json', accept }, body });
     }
   } catch {
@@ -334,7 +330,15 @@ async function startSignIn(params: StartParams): Promise<StartedSignIn> {
 
   const codeVerifier = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-  const { authorizationUrl, ...secret } = callCoreWasm<{ authorizationUrl: string; hkdfInfo: string; aad: string; plaintext: string }>(
+  const now = params.now ?? Date.now();
+  const { authorizationUrl, envelopeVersion, expiresAt, ...secret } = callCoreWasm<{
+    authorizationUrl: string;
+    envelopeVersion: string;
+    expiresAt: number;
+    hkdfInfo: string;
+    aad: string;
+    plaintext: string;
+  }>(
     'mcp_vault_prepare_oauth_pkce_init',
     {
       userId,
@@ -352,6 +356,7 @@ async function startSignIn(params: StartParams): Promise<StartedSignIn> {
       codeVerifier,
       codeChallenge: await sha256Base64Url(codeVerifier),
       state,
+      nowMs: now,
     },
   );
   const sealed = await sealWithVaultKeyAead({ ...secret, cleanKey: key });
@@ -359,8 +364,8 @@ async function startSignIn(params: StartParams): Promise<StartedSignIn> {
     stateHash: await sha256Base64Url(state),
     userId,
     ...connector,
-    encryptedPkceBlob: `pkce2.${sealed.saltB64}.${sealed.ivB64}.${sealed.ctB64}`,
-    expiresAt: (params.now ?? Date.now()) + MCP_OAUTH_STATE_TTL_MS,
+    encryptedPkceBlob: `${envelopeVersion}.${sealed.saltB64}.${sealed.ivB64}.${sealed.ctB64}`,
+    expiresAt,
   });
   return { authorizationUrl, bindCookieValue: await signBinding(key, userId, state, params.sessionCsrf), slug: connector.slug };
 }
@@ -403,10 +408,10 @@ async function finishSignIn(params: CallbackParams): Promise<{ server: StoredMcp
     started: pending ? await openStartedSignIn(pending, userId, key) : '',
     selfHost: params.selfHost,
   });
-  const answer = await askForTokens(request, params.fetchFn ?? fetch).catch((err: unknown) => {
-    const message = err instanceof Error ? err.message : 'Downstream OAuth token exchange failed';
-    throw new Refused({ status: 502, error: 'token_exchange_failed', message });
-  });
+  const answer = await askForTokens(request, params.fetchFn ?? fetch).catch((err: unknown) => ({
+    status: 0,
+    body: err instanceof Error ? err.message : '',
+  }));
   const { remoteUrl, remoteOrigin } = pending!;
   const issued = nextStep<IssuedSecret>('mcp_oauth_exchanged', { ...answer, oauth: request.oauth, remoteUrl, remoteOrigin, nowMs: now });
   const { secret, authSummary } = issued;
@@ -438,21 +443,30 @@ async function openStartedSignIn(pending: PendingMcpOAuthStateRow, userId: strin
 }
 
 /** The HMAC that ties a sign-in to the session that began it. Go lays out its key and message. */
-async function bindingMac(vaultMasterKey: string, userId: string, state: string, sessionCsrf: string, use: 'sign' | 'verify') {
-  const { macKey, macMessage } = callCoreWasm<{ macKey: string; macMessage: string }>('mcp_vault_prepare_oauth_bind', {
+async function bindingMac(
+  vaultMasterKey: string,
+  userId: string,
+  state: string,
+  sessionCsrf: string,
+  use: 'sign' | 'verify',
+  cookie?: string,
+) {
+  const prep = callCoreWasm<{ ok: boolean; macKey?: string; macMessage?: string }>('mcp_vault_prepare_oauth_bind', {
     vaultMasterKey,
     userId,
     state,
     sessionCsrf,
+    ...(cookie !== undefined ? { cookie } : {}),
   });
+  if (!prep.ok || !prep.macKey || !prep.macMessage) return null;
   const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', encoder.encode(macKey), { name: 'HMAC', hash: 'SHA-256' }, false, [use]);
-  return { key, message: encoder.encode(macMessage) };
+  const key = await crypto.subtle.importKey('raw', encoder.encode(prep.macKey), { name: 'HMAC', hash: 'SHA-256' }, false, [use]);
+  return { key, message: encoder.encode(prep.macMessage) };
 }
 
 async function signBinding(vaultMasterKey: string, userId: string, state: string, sessionCsrf: string): Promise<string> {
-  const { key, message } = await bindingMac(vaultMasterKey, userId, state, sessionCsrf, 'sign');
-  return bytesToBase64Url(await crypto.subtle.sign('HMAC', key, message));
+  const mac = (await bindingMac(vaultMasterKey, userId, state, sessionCsrf, 'sign'))!;
+  return bytesToBase64Url(await crypto.subtle.sign('HMAC', mac.key, mac.message));
 }
 
 async function bindingMatches(
@@ -462,7 +476,8 @@ async function bindingMatches(
   state: string,
   sessionCsrf: string,
 ): Promise<boolean> {
-  if (!cookie || !/^[A-Za-z0-9_-]{43}$/.test(cookie)) return false;
-  const { key, message } = await bindingMac(vaultMasterKey, userId, state, sessionCsrf, 'verify');
-  return crypto.subtle.verify('HMAC', key, base64ToBytes(cookie), message);
+  if (!cookie) return false;
+  const mac = await bindingMac(vaultMasterKey, userId, state, sessionCsrf, 'verify', cookie);
+  if (!mac) return false;
+  return crypto.subtle.verify('HMAC', mac.key, base64ToBytes(cookie), mac.message);
 }

@@ -3,9 +3,13 @@ package hubrules
 import (
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 )
+
+// MCPOAuthBindCookie is the unprefixed name of the short-lived cookie binding a browser to an MCP OAuth sign-in.
+const MCPOAuthBindCookie = "ef_mcp_oauth_bind"
 
 // trustedMCPHosts are the web apps that run MCP clients in the browser. Their subdomains count too.
 var trustedMCPHosts = []string{
@@ -53,6 +57,70 @@ func originOfAddress(raw string) string {
 		return originOf(u)
 	}
 	return ""
+}
+
+// ParsePublicOrigin reads a configured public origin (such as EDGEFETCH_PUBLIC_ORIGIN) and returns its canonical
+// origin, scheme with trailing colon (protocol), and host[:port]. Returns empty strings if invalid.
+func ParsePublicOrigin(raw string) (origin, protocol, host string) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || len(trimmed) > 2048 {
+		return "", "", ""
+	}
+	for _, c := range trimmed {
+		if c <= ' ' || c == '\\' || c == 0x7F {
+			return "", "", ""
+		}
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || strings.Contains(u.Host, "@") {
+		return "", "", ""
+	}
+	hostname := strings.ToLower(u.Hostname())
+	if hostname == "" || strings.HasSuffix(hostname, ".") || strings.Contains(hostname, "..") {
+		return "", "", ""
+	}
+	if !IsLoopbackHost(hostname) && !validPublicHostname(hostname) {
+		return "", "", ""
+	}
+	portStr := ""
+	if port := u.Port(); port != "" {
+		portNum, pErr := strconv.Atoi(port)
+		if pErr != nil || portNum < 1 || portNum > 65535 {
+			return "", "", ""
+		}
+		if !((u.Scheme == "http" && portNum == 80) || (u.Scheme == "https" && portNum == 443)) {
+			portStr = strconv.Itoa(portNum)
+		}
+	}
+	authority := hostOf(u)
+	if strings.Contains(authority, ":") {
+		authority = "[" + authority + "]"
+	}
+	if portStr != "" {
+		authority += ":" + portStr
+	}
+	if authority == "" {
+		return "", "", ""
+	}
+	return u.Scheme + "://" + authority, u.Scheme + ":", authority
+}
+
+func validPublicHostname(host string) bool {
+	if len(host) == 0 || len(host) > 255 {
+		return false
+	}
+	for label := range strings.SplitSeq(host, ".") {
+		if len(label) == 0 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // IsLoopbackHost reports whether the host is this computer, by one of the names that a browser cannot be lied to about.

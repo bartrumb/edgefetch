@@ -7,13 +7,6 @@
 import { base64ToBytes, bytesToBase64Url } from './bytes';
 import { callCoreWasm } from './wasm-bridge';
 
-export function isValidMcpConnectorSlug(raw: string): boolean {
-  return callCoreWasm<{ ok: boolean }>('mcp_vault_is_valid_slug', { raw }).ok;
-}
-
-export const MCP_OAUTH_STATE_TTL_MS = 10 * 60_000;
-export const MCP_OAUTH_BIND_COOKIE = '__Host-ef_mcp_oauth_bind';
-export const MCP_OAUTH_BIND_COOKIE_DEV = 'ef_mcp_oauth_bind';
 export interface CachedMcpToolSchema {
   name: string;
   title?: string;
@@ -173,20 +166,7 @@ let vaultMasterKeyMemo: { input: string; result: VaultMasterKeyCheck } | null = 
 export function validateVaultMasterKey(vaultMasterKey: string | undefined): VaultMasterKeyCheck {
   const input = vaultMasterKey ?? '';
   if (vaultMasterKeyMemo && vaultMasterKeyMemo.input === input) return vaultMasterKeyMemo.result;
-  const res = callCoreWasm<{
-    ok: boolean;
-    key?: string;
-    message?: string;
-  }>('mcp_vault_validate_master_key', { vaultMasterKey: input });
-  const result: VaultMasterKeyCheck =
-    !res.ok || !res.key
-      ? {
-          ok: false,
-          status: 503,
-          error: 'vault_master_key_unconfigured',
-          message: res.message ?? 'VAULT_MASTER_KEY unconfigured',
-        }
-      : { ok: true, key: res.key };
+  const result = callCoreWasm<VaultMasterKeyCheck>('mcp_vault_validate_master_key', { vaultMasterKey: input });
   vaultMasterKeyMemo = { input, result };
   return result;
 }
@@ -299,18 +279,13 @@ export async function unsealVaultCredentials(
 ): Promise<{ ok: true; payload: VaultSecretPayload; resealed?: { ciphertext: string; secretVersion: number } } | VaultRefusal> {
   // Older envelopes were sealed with other key information, which Go lists in the order to try.
   type Attempt = Pick<VaultBinding, 'hkdfInfo' | 'aad'> & { shouldReseal: boolean; failMessage: string };
-  const step = callCoreWasm<(Omit<VaultOpening, 'hkdfInfo' | 'aad'> & { ok: true; attempts: Attempt[] }) | VaultRefusal>(
-    'mcp_vault_prepare_unseal',
-    params,
-  );
+  const step = callCoreWasm<
+    (Omit<VaultOpening, 'hkdfInfo' | 'aad'> & { ok: true; attempts: Attempt[]; failure: VaultRefusal }) | VaultRefusal
+  >('mcp_vault_prepare_unseal', params);
   if (!step.ok) return step;
-  let message = '';
-  for (const { hkdfInfo, aad, shouldReseal, failMessage } of step.attempts) {
+  for (const { hkdfInfo, aad, shouldReseal } of step.attempts) {
     const plaintext = await openWithVaultKeyAead({ ...step, hkdfInfo, aad });
-    if (plaintext === null) {
-      message = failMessage;
-      continue;
-    }
+    if (plaintext === null) continue;
     const opened = callCoreWasm<{ ok: true; payload: VaultSecretPayload; needsReseal?: boolean } | VaultRefusal>(
       'mcp_vault_verify_unseal',
       { ...params, plaintext, shouldReseal },
@@ -320,7 +295,7 @@ export async function unsealVaultCredentials(
     const resealed = needsReseal ? await sealVaultCredentials({ ...params, payload }) : null;
     return { ok: true, payload, ...(resealed?.ok ? { resealed } : {}) };
   }
-  return { ok: false, status: 500, error: 'vault_decryption_failed', message };
+  return step.failure;
 }
 
 /** `mcpfed.Connector`: a server under the name and for the sites that its owner gave it. */
@@ -330,7 +305,9 @@ export type Connector = Pick<
 >;
 
 /** How a server answered when it was asked for its tools. */
-type ConnectorTest = { ok: true; tools: CachedMcpToolSchema[] } | { ok: false; message: string };
+type ConnectorTest =
+  | { ok: true; tools: CachedMcpToolSchema[] }
+  | { ok: false; status?: number; error?: string; message: string };
 
 interface ConnectorRow {
   row: StoredMcpServerRow;
@@ -343,12 +320,17 @@ export async function storeConnector(params: {
   connector: Connector;
   secret: VaultSecretPayload;
   test?: ConnectorTest;
+  requireVerify?: boolean;
   userId: string;
   vaultStore: McpVaultStore;
   vaultMasterKey: string | undefined;
   now: number;
 }): Promise<({ ok: true } & ConnectorRow) | VaultRefusal> {
-  const { connector, secret, test, userId, vaultStore, vaultMasterKey, now: nowMs } = params;
+  const { connector, secret, test, requireVerify, userId, vaultStore, vaultMasterKey, now: nowMs } = params;
+  if (requireVerify && test && !test.ok) {
+    const early = callCoreWasm<{ refusal?: VaultRefusal }>('mcp_connector_row', { requireVerify: true, test });
+    if (early.refusal) return early.refusal;
+  }
   const { slug, authType, remoteOrigin } = connector;
   const existing = await vaultStore.getServer(userId, slug);
   const id = existing?.id ?? `mcp_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
@@ -357,9 +339,20 @@ export async function storeConnector(params: {
       ? null
       : await sealVaultCredentials({ vaultMasterKey, userId, id, slug, authType, remoteOrigin, payload: secret });
   if (sealed && !sealed.ok) return sealed;
-  const stored = callCoreWasm<ConnectorRow>('mcp_connector_row', { connector, id, userId, existing, sealed, test, nowMs });
-  await vaultStore.upsertServer(stored.row);
-  return { ok: true, ...stored };
+  const stored = callCoreWasm<(ConnectorRow & { refusal?: null }) | { refusal: VaultRefusal }>('mcp_connector_row', {
+    connector,
+    id,
+    userId,
+    existing,
+    sealed,
+    test,
+    requireVerify: requireVerify === true,
+    nowMs,
+  });
+  if ('refusal' in stored && stored.refusal) return stored.refusal;
+  const rowOut = stored as ConnectorRow;
+  await vaultStore.upsertServer(rowOut.row);
+  return { ok: true, ...rowOut };
 }
 
 /** Notes how a test of a stored connector went. */
@@ -371,9 +364,4 @@ export async function storeConnectorTest(
   const { row, server } = callCoreWasm<ConnectorRow>('mcp_connector_row', { existing, test, nowMs: Date.now() });
   await vaultStore.upsertServer(row);
   return server;
-}
-
-export function filterSafeCachedMcpTools(rawTools: unknown): CachedMcpToolSchema[] {
-  if (!Array.isArray(rawTools) || rawTools.length === 0) return [];
-  return callCoreWasm<{ tools: CachedMcpToolSchema[] }>('mcp_vault_filter_cached_tools', { tools: rawTools }).tools;
 }

@@ -47,8 +47,22 @@ func handleMcpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return handled(mcpVaultPrepareOAuthBind(payload))
 	case "mcp_vault_prepare_oauth_pkce_init":
 		return handled(mcpVaultPrepareOAuthPKCEInit(payload))
-	case "mcp_vault_is_valid_slug":
-		return handled(mcpVaultIsValidSlug(payload))
+	case "mcp_vault_normalize_rows":
+		return handled(mcpVaultNormalizeRows(payload))
+	case "mcp_vault_lookup":
+		return handled(mcpVaultLookup(payload))
+	case "mcp_vault_prepare_upsert":
+		return handled(mcpVaultPrepareUpsert(payload))
+	case "mcp_vault_oauth_state":
+		return handled(mcpVaultOAuthState(payload))
+	case "mcp_exchange_budget":
+		return handled(mcpExchangeBudget(payload))
+	case "mcp_initialize_rpc":
+		return handled(mcpInitializeRPC(payload))
+	case "mcp_server_http_step":
+		return handled(mcpServerHTTPStep(payload))
+	case "mcp_server_secret_gate":
+		return handled(mcpServerSecretGate(payload))
 	case "mcp_vendor_directory":
 		return handled(mcpVendorDirectory())
 	case "mcp_virtual_credential":
@@ -78,18 +92,57 @@ func mcpVendorDirectory() (any, error) {
 	return map[string]any{"entries": mcpfed.OfficialVendorDirectory()}, nil
 }
 
-func mcpVirtualCredential(payload json.RawMessage) (any, error) {
+func mcpExchangeBudget(payload json.RawMessage) (any, error) {
 	var p struct {
-		Secret json.RawMessage `json:"secret"`
+		NowMs     int64    `json:"nowMs"`
+		TimeoutMs *float64 `json:"timeoutMs"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
-	credential, ok := mcpfed.RESTCredentialFor(decodeOptionalVaultSecret(p.Secret))
-	if !ok {
-		return map[string]any{"credential": nil}, nil
+	deadlineAt, remainingBytes := mcpfed.ExchangeBudget(p.NowMs, p.TimeoutMs)
+	return map[string]any{"deadlineAt": deadlineAt, "remainingBytes": remainingBytes}, nil
+}
+
+func mcpInitializeRPC(payload json.RawMessage) (any, error) {
+	var p struct {
+		Version string `json:"version"`
 	}
-	return map[string]any{"credential": credential}, nil
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"rpc": mcpfed.InitializeRPC(p.Version)}, nil
+}
+
+func mcpServerHTTPStep(payload json.RawMessage) (any, error) {
+	var p mcpfed.ServerHTTPStepInput
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return mcpfed.EvaluateServerHTTPStep(p), nil
+}
+
+func mcpServerSecretGate(payload json.RawMessage) (any, error) {
+	var p struct {
+		Row mcpfed.StoredMCPServerRow `json:"row"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	return mcpfed.GateServerSecret(p.Row), nil
+}
+
+func mcpVirtualCredential(payload json.RawMessage) (any, error) {
+	var p struct {
+		Secret         json.RawMessage `json:"secret"`
+		FallbackAPIKey string          `json:"fallbackApiKey"`
+		ServerID       string          `json:"serverId"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	credential, refusal := mcpfed.ResolveVirtualRESTCredential(decodeOptionalVaultSecret(p.Secret), p.FallbackAPIKey, p.ServerID)
+	return map[string]any{"credential": credential, "refusal": refusal}, nil
 }
 
 func mcpFedSelectScrapeTool(payload json.RawMessage) (any, error) {
@@ -130,11 +183,12 @@ func mcpFedBuildOutboundHeaders(payload json.RawMessage) (any, error) {
 		Secret       json.RawMessage `json:"secret"`
 		TargetOrigin string          `json:"targetOrigin"`
 		SessionID    string          `json:"sessionId"`
+		SSE          bool            `json:"sse"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
-	hdrs, ok, errMsg := mcpfed.BuildPinnedOutboundHeaders(decodeOptionalVaultSecret(p.Secret), p.TargetOrigin, p.SessionID)
+	hdrs, ok, errMsg := mcpfed.BuildPinnedOutboundHeaders(decodeOptionalVaultSecret(p.Secret), p.TargetOrigin, p.SessionID, p.SSE)
 	if !ok {
 		return map[string]any{"ok": false, "error": errMsg}, nil
 	}
@@ -249,9 +303,17 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 	case "mcp_fed_parse_sse_rpc":
 		var m struct {
 			ExpectedID mcpfed.RPCID `json:"expectedId"`
+			Ended      *bool        `json:"ended"`
 		}
 		if len(meta) > 0 {
 			_ = json.Unmarshal(meta, &m)
+		}
+		if m.Ended != nil {
+			rpc, ok, consumed := mcpfed.ParseSSEJSONRPCStream(rawStr, *m.Ended, m.ExpectedID)
+			if !ok {
+				return map[string]any{"rpc": nil, "consumed": consumed}, true, nil
+			}
+			return map[string]any{"rpc": rpc, "consumed": consumed}, true, nil
 		}
 		rpc, ok := mcpfed.ParseSSEJSONRPCResponse(rawStr, m.ExpectedID)
 		if !ok {

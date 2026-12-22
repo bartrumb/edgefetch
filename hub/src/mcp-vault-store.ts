@@ -1,16 +1,11 @@
 /** SQLite storage for MCP connectors and for sign-ins that are under way. One Durable Object holds it for the hub. */
 import {
-  filterSafeCachedMcpTools,
-  isValidMcpConnectorSlug,
-  type MaskedAuthSummary,
-  MCP_OAUTH_STATE_TTL_MS,
   type McpVaultStore,
+  type PendingMcpOAuthStateRow,
   type StoredMcpServerRow,
 } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
-
-const MAX_SERVERS_PER_USER = 64;
-const MAX_PENDING_SIGN_INS_PER_USER = 16;
+import { callCoreWasm, WasmInputBudgetExceededError } from './wasm-bridge';
 
 export const MCP_VAULT_SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS user_mcp_servers (
@@ -67,51 +62,68 @@ const COLUMNS_ADDED_LATER = [
   'mcp_oauth_states ADD COLUMN confirmed_auth_origin TEXT',
 ];
 
-/** A stored JSON column, or null when it is empty or damaged. */
-function parseJson(value: unknown): unknown {
+const rowUtf8Encoder = new TextEncoder();
+const MAX_NORMALIZE_BATCH_BYTES = 2 * 1024 * 1024;
+const MAX_NORMALIZE_BATCH_ROWS = 16;
+
+function normalizeBatchWithFallback(batch: Record<string, unknown>[]): StoredMcpServerRow[] {
   try {
-    return typeof value === 'string' && value ? JSON.parse(value) : null;
-  } catch {
-    return null;
+    return callCoreWasm<{ rows: StoredMcpServerRow[] }>('mcp_vault_normalize_rows', { rows: batch }).rows;
+  } catch (err) {
+    if (!(err instanceof WasmInputBudgetExceededError)) throw err;
+    const out: StoredMcpServerRow[] = [];
+    for (const single of batch) {
+      try {
+        out.push(...callCoreWasm<{ rows: StoredMcpServerRow[] }>('mcp_vault_normalize_rows', { rows: [single] }).rows);
+      } catch (singleErr) {
+        if (!(singleErr instanceof WasmInputBudgetExceededError)) throw singleErr;
+        const trimmed = { ...single, cached_tools_json: '[]', tool_count: 0 };
+        out.push(...callCoreWasm<{ rows: StoredMcpServerRow[] }>('mcp_vault_normalize_rows', { rows: [trimmed] }).rows);
+      }
+    }
+    return out;
   }
 }
 
-function parseDomains(value: unknown): string[] {
-  const domains = parseJson(value);
-  return Array.isArray(domains) ? domains.filter((d): d is string => typeof d === 'string') : [];
-}
+function normalizeStoredRows(rawRows: Record<string, unknown>[]): StoredMcpServerRow[] {
+  if (rawRows.length === 0) return [];
+  const encByIndex: Array<string | null> = new Array(rawRows.length);
+  const out: StoredMcpServerRow[] = [];
+  let batch: Record<string, unknown>[] = [];
+  let batchIndices: number[] = [];
+  let batchBytes = 0;
 
-function parseStoredRow(r: Record<string, unknown>): StoredMcpServerRow {
-  const authSummary = parseJson(r.auth_summary_json) as MaskedAuthSummary | null;
-  const cachedTools = filterSafeCachedMcpTools(parseJson(r.cached_tools_json));
-  const rawTransport = String(r.transport ?? 'streamable-http');
-  const rawAuthType = String(r.auth_type ?? 'headers');
-  const rawSecretVer = Number(r.secret_version ?? 1);
-  return {
-    id: String(r.id),
-    userId: String(r.user_id ?? 'owner'),
-    slug: String(r.slug),
-    name: String(r.name),
-    remoteUrl: String(r.remote_url),
-    remoteOrigin: String(r.remote_origin),
-    transport: rawTransport === 'sse' ? 'sse' : 'streamable-http',
-    authType: rawAuthType === 'oauth2' ? 'oauth2' : rawAuthType === 'none' ? 'none' : 'headers',
-    encryptedCredentials: typeof r.encrypted_credentials === 'string' && r.encrypted_credentials ? r.encrypted_credentials : null,
-    secretVersion: Number.isInteger(rawSecretVer) && rawSecretVer >= 1 ? rawSecretVer : 1,
-    authSummary: authSummary ?? { authMode: 'none', headerNames: [], maskedBadge: 'Configured' },
-    domains: parseDomains(r.domains_json),
-    autoRouteScrape: Number(r.auto_route_scrape ?? 0) !== 0,
-    ...(typeof r.trust_tier === 'string' && r.trust_tier ? { trustTier: r.trust_tier } : {}),
-    ...(Number(r.untrusted ?? 0) !== 0 ? { untrusted: true } : {}),
-    ...(typeof r.source === 'string' && r.source ? { source: r.source } : {}),
-    cachedTools,
-    toolCount: Number(r.tool_count ?? cachedTools.length),
-    enabled: Number(r.enabled ?? 1) !== 0,
-    lastVerifiedAt: typeof r.last_verified_at === 'number' ? r.last_verified_at : null,
-    lastError: typeof r.last_error === 'string' && r.last_error ? r.last_error : null,
-    createdAt: Number(r.created_at ?? 0),
-    updatedAt: Number(r.updated_at ?? 0),
+  const flush = () => {
+    if (batch.length === 0) return;
+    const normalized = normalizeBatchWithFallback(batch);
+    for (let j = 0; j < normalized.length; j++) {
+      const idx = batchIndices[j]!;
+      normalized[j]!.encryptedCredentials = encByIndex[idx] ?? null;
+      out.push(normalized[j]!);
+    }
+    batch = [];
+    batchIndices = [];
+    batchBytes = 0;
   };
+
+  for (let i = 0; i < rawRows.length; i++) {
+    const r = rawRows[i]!;
+    encByIndex[i] = typeof r.encrypted_credentials === 'string' && r.encrypted_credentials.length > 0 ? r.encrypted_credentials : null;
+    let stripped: Record<string, unknown> = { ...r, encrypted_credentials: null };
+    let rowBytes = rowUtf8Encoder.encode(JSON.stringify(stripped)).byteLength;
+    if (rowBytes > MAX_NORMALIZE_BATCH_BYTES) {
+      stripped = { ...stripped, cached_tools_json: '[]', tool_count: 0 };
+      rowBytes = rowUtf8Encoder.encode(JSON.stringify(stripped)).byteLength;
+    }
+    if (batch.length >= MAX_NORMALIZE_BATCH_ROWS || (batch.length > 0 && batchBytes + rowBytes > MAX_NORMALIZE_BATCH_BYTES)) {
+      flush();
+    }
+    batch.push(stripped);
+    batchIndices.push(i);
+    batchBytes += rowBytes;
+  }
+  flush();
+  return out;
 }
 
 export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
@@ -135,39 +147,41 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
     listServers(userId) {
       ensureTables();
       const uid = userId.trim() || 'owner';
-      return sql
+      const rawRows = sql
         .exec<Record<string, unknown>>('SELECT * FROM user_mcp_servers WHERE user_id = ? ORDER BY updated_at DESC', uid)
-        .toArray()
-        .map(parseStoredRow);
+        .toArray();
+      return normalizeStoredRows(rawRows);
     },
     getServer(userId, slugOrId) {
       ensureTables();
-      const uid = userId.trim() || 'owner';
-      const needle = slugOrId.trim().toLowerCase();
-      if (!needle || needle.includes('__')) return null;
+      const lookup = callCoreWasm<{ ok: boolean; userId: string; needle: string }>('mcp_vault_lookup', { userId, slugOrId });
+      if (!lookup.ok) return null;
       const direct = sql
         .exec<Record<string, unknown>>(
           'SELECT * FROM user_mcp_servers WHERE user_id = ? AND (LOWER(slug) = ? OR LOWER(id) = ?) LIMIT 1',
-          uid,
-          needle,
-          needle,
+          lookup.userId,
+          lookup.needle,
+          lookup.needle,
         )
-        .toArray()[0];
-      return direct ? parseStoredRow(direct) : null;
+        .toArray();
+      return normalizeStoredRows(direct)[0] ?? null;
     },
     upsertServer(row) {
       ensureTables();
-      const uid = row.userId.trim() || 'owner';
-      const cleanSlug = row.slug.trim().toLowerCase();
-      if (!isValidMcpConnectorSlug(cleanSlug)) {
-        throw new Error(`Invalid MCP connector slug "${row.slug}": must match /^[a-z0-9][a-z0-9_-]{0,47}$/ without "__"`);
-      }
-      const safeTools = filterSafeCachedMcpTools(row.cachedTools);
-      const safeToolCount = Array.isArray(row.cachedTools) && row.cachedTools.length > 0 ? safeTools.length : row.toolCount;
-      const secretVersion =
-        typeof row.secretVersion === 'number' && Number.isInteger(row.secretVersion) && row.secretVersion >= 1
-          ? row.secretVersion
-          : 1;
+      const prep = callCoreWasm<{
+        ok: boolean;
+        error?: string;
+        userId: string;
+        cleanSlug: string;
+        secretVersion: number;
+        safeToolCount: number;
+        authSummaryJson: string;
+        domainsJson: string;
+        cachedToolsJson: string;
+        evictOffset: number;
+      }>('mcp_vault_prepare_upsert', { row });
+      if (!prep.ok) throw new Error(prep.error ?? 'Invalid MCP connector row');
+      const { userId: uid, cleanSlug, secretVersion, safeToolCount, authSummaryJson, domainsJson, cachedToolsJson, evictOffset } = prep;
       sql.exec(
         `DELETE FROM user_mcp_servers
          WHERE user_id = ? AND slug != ? AND id IN (
@@ -176,7 +190,7 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
         uid,
         cleanSlug,
         uid,
-        MAX_SERVERS_PER_USER - 1,
+        evictOffset,
       );
       sql.exec(
         `INSERT INTO user_mcp_servers (
@@ -215,13 +229,13 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
         row.authType,
         row.encryptedCredentials,
         secretVersion,
-        JSON.stringify(row.authSummary),
-        JSON.stringify(row.domains),
+        authSummaryJson,
+        domainsJson,
         row.autoRouteScrape ? 1 : 0,
         row.trustTier ?? null,
         row.untrusted ? 1 : 0,
         row.source ?? null,
-        JSON.stringify(safeTools),
+        cachedToolsJson,
         safeToolCount,
         row.enabled ? 1 : 0,
         row.lastVerifiedAt,
@@ -268,29 +282,32 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
     },
     putOAuthState(row) {
       ensureTables();
-      const uid = row.userId.trim() || 'owner';
-      sql.exec('DELETE FROM mcp_oauth_states WHERE expires_at <= ?', row.expiresAt - MCP_OAUTH_STATE_TTL_MS);
+      const prep = callCoreWasm<{ userId: string; domainsJson: string; evictBefore: number; evictOffset: number }>(
+        'mcp_vault_oauth_state',
+        { mode: 'put', userId: row.userId, domains: row.domains, expiresAt: row.expiresAt },
+      );
+      sql.exec('DELETE FROM mcp_oauth_states WHERE expires_at <= ?', prep.evictBefore);
       sql.exec(
         `DELETE FROM mcp_oauth_states
          WHERE user_id = ? AND state_hash IN (
            SELECT state_hash FROM mcp_oauth_states WHERE user_id = ? ORDER BY expires_at DESC LIMIT -1 OFFSET ?
          )`,
-        uid,
-        uid,
-        MAX_PENDING_SIGN_INS_PER_USER - 1,
+        prep.userId,
+        prep.userId,
+        prep.evictOffset,
       );
       sql.exec(
         `INSERT OR REPLACE INTO mcp_oauth_states (
            state_hash, user_id, slug, name, remote_url, remote_origin, transport, domains_json, auto_route_scrape, confirmed_auth_origin, encrypted_pkce_blob, expires_at
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         row.stateHash,
-        uid,
+        prep.userId,
         row.slug,
         row.name,
         row.remoteUrl,
         row.remoteOrigin,
         row.transport,
-        JSON.stringify(row.domains),
+        prep.domainsJson,
         row.autoRouteScrape ? 1 : 0,
         row.confirmedAuthOrigin ?? null,
         row.encryptedPkceBlob,
@@ -309,23 +326,12 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
         .toArray();
       sql.exec('DELETE FROM mcp_oauth_states WHERE (state_hash = ? AND user_id = ?) OR expires_at <= ?', stateHash, uid, now);
       const r = rows[0];
-      if (!r || Number(r.expires_at ?? 0) <= now) return null;
-      return {
-        stateHash: String(r.state_hash),
-        userId: String(r.user_id ?? 'owner'),
-        slug: String(r.slug),
-        name: String(r.name),
-        remoteUrl: String(r.remote_url),
-        remoteOrigin: String(r.remote_origin),
-        transport: String(r.transport) === 'sse' ? 'sse' : 'streamable-http',
-        domains: parseDomains(r.domains_json),
-        autoRouteScrape: Number(r.auto_route_scrape ?? 0) !== 0,
-        ...(typeof r.confirmed_auth_origin === 'string' && r.confirmed_auth_origin
-          ? { confirmedAuthOrigin: r.confirmed_auth_origin }
-          : {}),
-        encryptedPkceBlob: String(r.encrypted_pkce_blob),
-        expiresAt: Number(r.expires_at),
-      };
+      if (!r) return null;
+      return callCoreWasm<{ row: PendingMcpOAuthStateRow | null }>('mcp_vault_oauth_state', {
+        mode: 'consume',
+        row: r,
+        nowMs: now,
+      }).row;
     },
   };
 }

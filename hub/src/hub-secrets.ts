@@ -136,20 +136,6 @@ export function createSqliteHubSecretsStore(sql: SqlStorageLike): HubSecretsStor
   };
 }
 
-// The overlay runs on every request (index.ts default.fetch), so it must not call the engine there. The key check is
-// memoized per isolate (shared with mcp-vault.ts), and applyHubSecretOverlay only asks for it when stored overrides
-// exist: a hub with no overrides never starts the engine for the overlay, not even on a fresh isolate's first request.
-function validateKey(vaultMasterKey: string | undefined): { ok: true; key: string } | HubSecretFailure {
-  const res = validateVaultMasterKey(vaultMasterKey);
-  if (res.ok) return res;
-  return {
-    ok: false,
-    status: 503,
-    error: 'vault_master_key_unconfigured',
-    message: 'VAULT_MASTER_KEY must be configured (>= 24 random characters) before Hub secret overrides can be stored.',
-  };
-}
-
 /** Test hook: forget the memoized key validation so the next call asks the engine again. */
 export function resetValidatedKeyMemoForTests(): void {
   resetVaultMemosForTests();
@@ -254,7 +240,7 @@ export async function applyHubSecretOverlay<E extends object>(
   opts: { cacheKey?: HubCacheKey; now?: number } = {},
 ): Promise<E> {
   const lazyKey = () => {
-    const key = validateKey(vaultMasterKey);
+    const key = validateVaultMasterKey(vaultMasterKey);
     return key.ok ? key.key : null;
   };
   let entry: OverlayCacheEntry;
@@ -288,7 +274,7 @@ function hubSecretsStoreFromBinding(env: object): HubSecretsStore | null {
  */
 export async function applyHubSecretOverlayFromBinding<E extends object>(env: E): Promise<E> {
   const e = env as HubBindingEnv;
-  if (typeof e.VAULT_MASTER_KEY !== 'string' || e.VAULT_MASTER_KEY.trim().length < 24) return env;
+  if (typeof e.VAULT_MASTER_KEY !== 'string' || !e.VAULT_MASTER_KEY) return env;
   try {
     const store = hubSecretsStoreFromBinding(env);
     if (!store) return env;
@@ -306,8 +292,7 @@ export async function setHubSecret(params: {
   actorUserId: string;
   now?: number;
 }): Promise<{ ok: true; name: string; fingerprint: string; updatedAt: number; updatedBy: string } | HubSecretFailure> {
-  const key = validateKey(params.vaultMasterKey);
-  if (!key.ok) return key;
+  const valueSha256 = typeof params.value === 'string' ? await sha256Hex(params.value.trim()) : '';
   const prep = callCoreWasm<
     | HubSecretFailure
     | {
@@ -319,8 +304,16 @@ export async function setHubSecret(params: {
         plaintext: string;
         envelopeVersion: string;
         normalizedValue: string;
+        fingerprint: string;
+        updatedBy: string;
       }
-  >('hub_secrets_prepare_seal', { vaultMasterKey: key.key, name: params.name, value: params.value });
+  >('hub_secrets_prepare_seal', {
+    vaultMasterKey: params.vaultMasterKey ?? '',
+    name: params.name,
+    value: params.value,
+    valueSha256,
+    actorUserId: params.actorUserId ?? '',
+  });
   if (!prep.ok) return prep;
   const sealed = await sealWithVaultKeyAead({
     cleanKey: prep.cleanKey,
@@ -328,18 +321,16 @@ export async function setHubSecret(params: {
     aad: prep.aad,
     plaintext: prep.plaintext,
   });
-  const fingerprint = (await sha256Hex(prep.normalizedValue)).slice(0, 8);
   const updatedAt = params.now ?? Date.now();
-  const updatedBy = String(params.actorUserId ?? '').slice(0, 128) || 'owner';
   await params.store.putHubSecretRow({
     name: prep.name,
     ciphertext: `${prep.envelopeVersion}.${sealed.saltB64}.${sealed.ivB64}.${sealed.ctB64}`,
     updatedAt,
-    updatedBy,
-    fingerprint,
+    updatedBy: prep.updatedBy,
+    fingerprint: prep.fingerprint,
   });
   invalidateHubSecretsCache();
-  return { ok: true, name: prep.name, fingerprint, updatedAt, updatedBy };
+  return { ok: true, name: prep.name, fingerprint: prep.fingerprint, updatedAt, updatedBy: prep.updatedBy };
 }
 
 export async function deleteHubSecret(params: {
@@ -347,9 +338,10 @@ export async function deleteHubSecret(params: {
   vaultMasterKey: string | undefined;
   name: string;
 }): Promise<{ ok: true; name: string; deleted: boolean } | HubSecretFailure> {
-  const key = validateKey(params.vaultMasterKey);
-  if (!key.ok) return key;
-  const valid = callCoreWasm<HubSecretFailure | { ok: true; name: string }>('hub_secrets_validate_name', { name: params.name });
+  const valid = callCoreWasm<HubSecretFailure | { ok: true; name: string }>('hub_secrets_validate_name', {
+    vaultMasterKey: params.vaultMasterKey ?? '',
+    name: params.name,
+  });
   if (!valid.ok) return valid;
   const deleted = await params.store.deleteHubSecretRow(valid.name);
   invalidateHubSecretsCache();
@@ -375,7 +367,7 @@ export async function listHubSecretStatus(
     const trimmed = raw.trim();
     envProbes.push({
       name,
-      fingerprint: (await sha256Hex(trimmed)).slice(0, 8),
+      fingerprint: await sha256Hex(trimmed),
       ...(plain.has(name) ? { plainValue: trimmed } : {}),
     });
   }
@@ -386,7 +378,7 @@ export async function listHubSecretStatus(
   const rows = await store.listHubSecretRows();
   let plainOverrides: Record<string, string> = {};
   if (opts.vaultMasterKey !== undefined && rows.some((r) => plain.has(r.name))) {
-    const key = validateKey(opts.vaultMasterKey);
+    const key = validateVaultMasterKey(opts.vaultMasterKey);
     if (key.ok) {
       try {
         plainOverrides = (await loadOverlay(store, key.key, opts.cacheKey ?? 'default', opts.now ?? Date.now())).values;

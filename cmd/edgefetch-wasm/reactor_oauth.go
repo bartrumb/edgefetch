@@ -5,6 +5,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 )
 
 // answer decodes the input of an operation and returns what f makes of it.
@@ -139,7 +140,11 @@ func handleBrowserRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return answer(payload, func(in input) any {
 			secure := hubrules.SecureCookies(in.Self, in.Public)
-			return map[string]any{"name": hubrules.CookieName(in.Name, secure), "secure": secure}
+			return map[string]any{
+				"name":        hubrules.CookieName(in.Name, secure),
+				"secure":      secure,
+				"mcpBindName": hubrules.CookieName(hubrules.MCPOAuthBindCookie, secure),
+			}
 		})
 
 	case "read_cookie": // host asks for the cookie that the hub set, which has the __Host- prefix over HTTPS
@@ -198,6 +203,7 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"routeScopes":         hubrules.RouteScopes,
 			"callerLimits":        hubrules.CallerConcurrencyLimits(),
 			"defaultDevTelemetry": errorreport.ResolveState("", "", "", "", ""),
+			"mcpHttp":             mcpserver.HTTPPolicy(),
 		}, true, nil
 
 	case "extract_slot_cost":

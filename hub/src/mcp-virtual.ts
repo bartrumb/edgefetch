@@ -45,15 +45,21 @@ export async function executeVirtualMcpRestCall(
   const unsealed = await unsealServerSecret(row, { vaultStore: params.vaultStore, vaultMasterKey, now: Date.now() });
   if (!unsealed.ok) return unsealed;
   const { secret } = unsealed;
-  let { credential } = callCoreWasm<{ credential: RestCredential | null }>('mcp_virtual_credential', { secret });
-  if (!credential && apiKeyVaultStore) {
+  type CredentialChoice =
+    | { credential: RestCredential; refusal?: null }
+    | { credential?: null; refusal: { status: number; error: string; message: string } };
+  let chosen = callCoreWasm<CredentialChoice>('mcp_virtual_credential', { secret, serverId: request.serverId });
+  if (!chosen.credential && apiKeyVaultStore) {
     const own = await apiKeyVaultStore.getApiKey({ userId: row.userId, provider: request.serverId, vaultMasterKey });
-    if (own.ok) credential = { apiKey: own.apiKey, header: 'Authorization', prefix: 'Bearer ', extra: {} };
+    if (own.ok) {
+      chosen = callCoreWasm<CredentialChoice>('mcp_virtual_credential', {
+        serverId: request.serverId,
+        fallbackApiKey: own.apiKey,
+      });
+    }
   }
-  if (!credential) {
-    const message = `Per-user OAuth token in Vault is required for "${request.serverId}".`;
-    return { status: 401, error: 'mcp_oauth_required', message };
-  }
+  if (!chosen.credential) return chosen.refusal!;
+  const { credential } = chosen;
 
   const reply = await fetchWithOfficialApiKey({
     url: request.url,

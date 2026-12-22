@@ -1,11 +1,61 @@
 /** Read-only information about the hub: capabilities, extractors, host health and search spend. */
 import { listAdaptersSummary } from '../adapters';
-import { buildCapabilities } from '../capabilities';
 import { queryHostGapRadar } from '../gap-radar';
+import { askOnce, forgetAskOnceOpForTests } from '../oauth/rules';
 import { readSearchSpend } from '../search-store';
+import type { OptionalStorageBindings } from '../storage';
 import { HUB_VERSION } from '../update-check';
 import { callCoreWasm } from '../wasm-bridge';
 import { callerRoute, refusal } from './caller-route';
+
+interface HubCapabilities {
+  version: string;
+  capabilities: Record<
+    | 'fetch' | 'scrape' | 'extract' | 'map' | 'crawl' | 'interact' | 'mcp' | 'oauth'
+    | 'artifacts' | 'tracking' | 'ingestWorkflow' | 'search' | 'webSearch' | 'webBotAuth',
+    boolean
+  >;
+  searchProviders: string[];
+}
+
+type CapabilityEnv = OptionalStorageBindings & {
+  SERPER_API_KEY?: string;
+  BRAVE_API_KEY?: string;
+  TAVILY_API_KEY?: string;
+  SEARXNG_URL?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_WEBSEARCH_API_TOKEN?: string;
+  CERAMIC_API_KEY?: string;
+  BOT_SIGNING_PRIVATE_KEY?: string;
+  BOT_SIGNING_PUBLIC_KEY?: string;
+};
+
+/** `/v1/capabilities`: derives what this hub can do from boolean binding/key presence flags in Go (`hubrules.BuildCapabilities`). */
+export function buildCapabilities(env: CapabilityEnv, version: string): HubCapabilities {
+  const present = (v: string | undefined): boolean => Boolean(v?.trim());
+  return askOnce<HubCapabilities>('hub_capabilities', {
+    version,
+    hasMeta: Boolean(env.META),
+    hasArtifacts: Boolean(env.ARTIFACTS),
+    hasIngest: Boolean(env.INGEST),
+    hasSearch: Boolean(env.SEARCH),
+    hasAiWebsearch: typeof env.AI?.websearch === 'function',
+    serper: present(env.SERPER_API_KEY),
+    brave: present(env.BRAVE_API_KEY),
+    tavily: present(env.TAVILY_API_KEY),
+    searxng: present(env.SEARXNG_URL),
+    cloudflareAccount: present(env.CLOUDFLARE_ACCOUNT_ID),
+    cloudflareToken: present(env.CLOUDFLARE_WEBSEARCH_API_TOKEN),
+    ceramic: present(env.CERAMIC_API_KEY),
+    botPrivateKey: present(env.BOT_SIGNING_PRIVATE_KEY),
+    botPublicKey: present(env.BOT_SIGNING_PUBLIC_KEY),
+  });
+}
+
+/** Test hook: forgets memoized `hub_capabilities` answers so cold-isolate tests re-invoke the engine. */
+export function resetCapabilitiesCacheForTests(): void {
+  forgetAskOnceOpForTests('hub_capabilities');
+}
 
 interface InfoQueryDecision {
   ok: boolean;

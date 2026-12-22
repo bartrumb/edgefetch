@@ -62,7 +62,7 @@ import { D1FtsSearchIndex, resolveUserCollectionId } from '../src/search-index.t
 import { hydrateReplyBodiesFromR2 } from '../src/artifact-hydrate.ts';
 import { handleArtifactGetRequest, readArtifactPage } from '../src/artifact-read.ts';
 import { handleAgentArtifactUpload } from '../src/artifact-upload.ts';
-import { buildCapabilities } from '../src/capabilities.ts';
+import { buildCapabilities } from '../src/routes/reads.ts';
 import {
   isValidSha256Hex,
   r2ArtifactKey,

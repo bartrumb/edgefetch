@@ -189,7 +189,8 @@ func (h *RouteHandler) resolveMcpSecret(c ConnectedMcpConfig, ownerID, remoteOri
 		secret, err := mcpfed.ParseVaultSecretPayloadObject(opened.Payload)
 		return &secret, err == nil
 	}
-	secret := &mcpfed.VaultSecretPayload{Kind: "none", PinnedOrigin: remoteOrigin}
+	none := mcpfed.NoneSecret(remoteOrigin)
+	secret := &none
 	if len(c.PlainHeaders) > 0 {
 		secret.Kind = "headers"
 		for _, name := range slices.Sorted(maps.Keys(c.PlainHeaders)) {

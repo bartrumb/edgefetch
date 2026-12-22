@@ -16,11 +16,26 @@ import (
 
 // Caller is who sent a request.
 type Caller struct {
-	UserID    string   `json:"userId"`
-	Role      string   `json:"role"`
-	Principal string   `json:"principal"`
-	Scopes    []string `json:"scopes"`
-	UserAgent string   `json:"userAgent"`
+	UserID       string   `json:"userId"`
+	Role         string   `json:"role"`
+	ActiveUserID string   `json:"activeUserId,omitempty"`
+	ActiveRole   string   `json:"activeRole,omitempty"`
+	Principal    string   `json:"principal"`
+	Scopes       []string `json:"scopes"`
+	UserAgent    string   `json:"userAgent"`
+}
+
+func (c Caller) normalized() Caller {
+	if c.ActiveUserID != "" && c.ActiveUserID == c.UserID && c.ActiveRole != "" {
+		c.Role = c.ActiveRole
+	} else if c.Role == "" {
+		if c.UserID == "owner" {
+			c.Role = "owner"
+		} else {
+			c.Role = "member"
+		}
+	}
+	return c
 }
 
 func (c Caller) authType() string {
@@ -73,6 +88,7 @@ type Plan struct {
 	Batch            bool   `json:"batch"`               // reply with a list
 	Private          bool   `json:"private"`             // no shared cache may keep the reply
 	AuthType         string `json:"authType"`
+	CallerRole       string `json:"callerRole,omitempty"`
 	BoundedPrincipal string `json:"boundedPrincipal,omitempty"`
 	BoundedUserAgent string `json:"boundedUserAgent,omitempty"`
 	Steps            []Step `json:"steps"`
@@ -115,10 +131,12 @@ type State struct {
 
 // Open reads a request and decides what each message in it gets.
 func Open(r Request, body []byte) Plan {
+	r.Caller = r.Caller.normalized()
 	boundedPrincipal, boundedUA, _ := hubevent.BoundMcpActivity(r.Caller.Principal, r.Caller.UserAgent, "")
 	o := opening{Request: r, plan: Plan{
 		Status:           200,
 		AuthType:         r.Caller.authType(),
+		CallerRole:       r.Caller.Role,
 		BoundedPrincipal: boundedPrincipal,
 		BoundedUserAgent: boundedUA,
 		Steps:            []Step{},

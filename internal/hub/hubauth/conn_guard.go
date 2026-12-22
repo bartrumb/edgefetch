@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
@@ -340,21 +341,7 @@ func formatCanonicalOrigin(scheme, host string) (string, error) {
 }
 
 func parseOriginCandidate(rawURL string) string {
-	trimmed := strings.TrimSpace(rawURL)
-	if trimmed == "" || strings.ContainsAny(trimmed, " \t\r\n") {
-		return ""
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || strings.Contains(u.Host, "@") {
-		return ""
-	}
-	if _, ok := parseStrictSingleHost(u.Host); !ok && !isLoopbackHostname(u.Hostname()) {
-		return ""
-	}
-	orig, err := formatCanonicalOrigin(u.Scheme, u.Host)
-	if err != nil {
-		return ""
-	}
+	orig, _, _ := hubrules.ParsePublicOrigin(rawURL)
 	return orig
 }
 

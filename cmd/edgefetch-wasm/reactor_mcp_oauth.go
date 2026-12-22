@@ -31,13 +31,17 @@ func mcpVaultPreparePKCEUnseal(payload json.RawMessage) (any, error) {
 
 func mcpVaultPrepareOAuthBind(payload json.RawMessage) (any, error) {
 	var p struct {
-		VaultMasterKey string `json:"vaultMasterKey"`
-		UserID         string `json:"userId"`
-		State          string `json:"state"`
-		SessionCSRF    string `json:"sessionCsrf"`
+		VaultMasterKey string  `json:"vaultMasterKey"`
+		UserID         string  `json:"userId"`
+		State          string  `json:"state"`
+		SessionCSRF    string  `json:"sessionCsrf"`
+		Cookie         *string `json:"cookie"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
+	}
+	if p.Cookie != nil && !mcpfed.IsValidOAuthBindCookie(*p.Cookie) {
+		return map[string]any{"ok": false}, nil
 	}
 	macKey, macMsg := mcpfed.BuildOAuthBindMACInputs(p.VaultMasterKey, p.UserID, p.State, p.SessionCSRF)
 	return map[string]any{"ok": true, "macKey": macKey, "macMessage": macMsg}, nil
@@ -60,6 +64,7 @@ func mcpVaultPrepareOAuthPKCEInit(payload json.RawMessage) (any, error) {
 		CodeVerifier          string   `json:"codeVerifier"`
 		CodeChallenge         string   `json:"codeChallenge"`
 		State                 string   `json:"state"`
+		NowMs                 int64    `json:"nowMs"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
@@ -82,6 +87,9 @@ func mcpVaultPrepareOAuthPKCEInit(payload json.RawMessage) (any, error) {
 		"hkdfInfo":         hkdfInfo,
 		"aad":              aad,
 		"plaintext":        plain,
+		"envelopeVersion":  mcpfed.VaultPKCEEnvelopeVersion,
+		"ttlMs":            mcpfed.OAuthStateTTLMs,
+		"expiresAt":        p.NowMs + mcpfed.OAuthStateTTLMs,
 	}, nil
 }
 
@@ -135,6 +143,17 @@ func handleMcpOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 		address, refusal := mcpfed.ResourceMetadataHint(p.Challenge, p.SelfHost)
 		return map[string]any{"url": address, "refusal": refusal}, true, nil
 
+	case "mcp_oauth_start_form":
+		var p struct {
+			Form      json.RawMessage `json:"form"`
+			FromQuery bool            `json:"fromQuery"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		input, refusal := mcpfed.ReadOAuthStartForm(p.Form, p.FromQuery)
+		return map[string]any{"input": input, "refusal": refusal}, true, nil
+
 	case "mcp_oauth_resource_metadata":
 		var p struct {
 			Body                string `json:"body"`
@@ -146,7 +165,7 @@ func handleMcpOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		source := mcpfed.ValidateOAuthProtectedResource(json.RawMessage(p.Body), p.RemoteURL, p.ConfirmedAuthOrigin, p.SelfHost)
-		return map[string]any{"source": source}, true, nil
+		return map[string]any{"source": source, "failure": source.FailureMeta()}, true, nil
 
 	case "mcp_oauth_host_metadata":
 		var p struct {
@@ -183,32 +202,44 @@ func handleMcpOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 			RemoteURL    string                  `json:"remoteUrl"`
 			RemoteOrigin string                  `json:"remoteOrigin"`
 			NowMs        int64                   `json:"nowMs"`
+			Forced       bool                    `json:"forced"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
 		var oauth mcpfed.VaultSecretOAuth
 		var refusal *mcpfed.SignInRefusal
+		var failure *mcpfed.ExchangeFailure
 		problem := ""
 		if op == "mcp_oauth_exchanged" {
 			oauth, refusal = mcpfed.ReadCodeExchange(p.TokenAnswer, p.OAuth, p.NowMs)
 		} else {
 			oauth, problem = mcpfed.ReadRenewal(p.TokenAnswer, p.OAuth, p.NowMs)
+			failure = mcpfed.RenewalFailure(p.OAuth, p.NowMs, p.Forced, problem)
 		}
 		secret := mcpfed.OAuthSecret(oauth, p.RemoteURL, p.RemoteOrigin)
-		return map[string]any{"secret": secret, "authSummary": mcpfed.BuildMaskedAuthSummary(secret), "refusal": refusal, "problem": problem}, true, nil
+		return map[string]any{
+			"secret":      secret,
+			"authSummary": mcpfed.BuildMaskedAuthSummary(secret),
+			"refusal":     refusal,
+			"problem":     problem,
+			"failure":     failure,
+		}, true, nil
 
 	case "mcp_oauth_renewal":
 		var p struct {
 			OAuth        mcpfed.VaultSecretOAuth `json:"oauth"`
 			RemoteOrigin string                  `json:"remoteOrigin"`
 			SelfHost     string                  `json:"selfHost"`
+			NowMs        int64                   `json:"nowMs"`
+			DeadlineAt   int64                   `json:"deadlineAt"`
+			WallNowMs    int64                   `json:"wallNowMs"`
+			Forced       bool                    `json:"forced"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		request, problem := mcpfed.RenewalRequest(p.OAuth, p.RemoteOrigin, p.SelfHost)
-		return map[string]any{"request": request, "problem": problem}, true, nil
+		return mcpfed.PlanOAuthRenewal(p.OAuth, p.RemoteOrigin, p.SelfHost, p.NowMs, p.DeadlineAt, p.WallNowMs, p.Forced), true, nil
 	}
 	return nil, false, nil
 }

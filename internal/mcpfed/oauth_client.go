@@ -7,6 +7,18 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
+)
+
+const (
+	// OAuthRefreshSkewMs triggers proactive token renewal 60 seconds before expiry.
+	OAuthRefreshSkewMs int64 = 60_000
+	// MinOAuthRefreshBudgetMs is the minimum remaining exchange budget needed to attempt OAuth token renewal.
+	MinOAuthRefreshBudgetMs int64 = 50
+	// MinOAuthRefreshTimeoutMs is the lower bound for an OAuth token refresh HTTP request timeout.
+	MinOAuthRefreshTimeoutMs int64 = 250
+	// MaxOAuthRefreshTimeoutMs is the upper bound for an OAuth token refresh HTTP request timeout.
+	MaxOAuthRefreshTimeoutMs int64 = 15_000
 )
 
 // The hub as an OAuth client of the servers that members connect. Each step takes what the hub has fetched or opened and
@@ -342,6 +354,14 @@ func (a TokenAnswer) applyTo(known VaultSecretOAuth, nowMs int64) (oauth VaultSe
 
 // ReadCodeExchange reads the answer to a TokenRequest of a sign-in.
 func ReadCodeExchange(answer TokenAnswer, known VaultSecretOAuth, nowMs int64) (VaultSecretOAuth, *SignInRefusal) {
+	if answer.Status <= 0 {
+		msg := strings.TrimSpace(StripMCPSmugglingChars(answer.Body))
+		if msg == "" {
+			msg = "Downstream OAuth token exchange failed"
+		}
+		msg, _ = sliceUTF16(msg, 160)
+		return known, refuseSignIn(502, "token_exchange_failed", msg)
+	}
 	oauth, ok := answer.applyTo(known, nowMs)
 	said := answer.object()
 	if answer.Status != 200 || !ok {
@@ -372,8 +392,69 @@ func RenewalRequest(oauth VaultSecretOAuth, remoteOrigin, selfHost string) (requ
 	return TokenRequest{URL: endpoint.NormalizedURL, Form: form.Encode(), OAuth: oauth}, ""
 }
 
+// OAuthRenewalPlan decides whether a downstream OAuth token should be renewed now and with what request/timeout.
+type OAuthRenewalPlan struct {
+	Due         bool             `json:"due"`
+	Request     *TokenRequest    `json:"request,omitempty"`
+	TimeoutMs   int64            `json:"timeoutMs,omitempty"`
+	Problem     string           `json:"problem,omitempty"`
+	HardFailure *ExchangeFailure `json:"hardFailure,omitempty"`
+}
+
+// PlanOAuthRenewal applies proactive-skew, budget, and endpoint safety checks for downstream OAuth token renewal.
+func PlanOAuthRenewal(oauth VaultSecretOAuth, remoteOrigin, selfHost string, nowMs, deadlineAt, wallNowMs int64, forced bool) OAuthRenewalPlan {
+	due := forced || (oauth.ExpiresAt != nil && *oauth.ExpiresAt <= nowMs+OAuthRefreshSkewMs)
+	if !due {
+		return OAuthRenewalPlan{Due: false}
+	}
+	if oauth.RefreshToken == "" {
+		return OAuthRenewalPlan{Due: false}
+	}
+	req, problem := RenewalRequest(oauth, remoteOrigin, selfHost)
+	if problem != "" {
+		return OAuthRenewalPlan{
+			Due:         true,
+			Problem:     problem,
+			HardFailure: RenewalFailure(oauth, nowMs, forced, problem),
+		}
+	}
+	remaining := deadlineAt - wallNowMs
+	if remaining <= MinOAuthRefreshBudgetMs {
+		const msg = "Request time budget exhausted before OAuth token refresh"
+		return OAuthRenewalPlan{
+			Due:         true,
+			Problem:     msg,
+			HardFailure: RenewalFailure(oauth, nowMs, forced, msg),
+		}
+	}
+	timeoutMs := remaining
+	if timeoutMs > MaxOAuthRefreshTimeoutMs {
+		timeoutMs = MaxOAuthRefreshTimeoutMs
+	}
+	if timeoutMs < MinOAuthRefreshTimeoutMs {
+		timeoutMs = MinOAuthRefreshTimeoutMs
+	}
+	return OAuthRenewalPlan{Due: true, Request: &req, TimeoutMs: timeoutMs}
+}
+
+// RenewalFailure returns a hard 502 oauth_refresh_failed ExchangeFailure when a proactive renewal failed on an already-expired token.
+func RenewalFailure(oauth VaultSecretOAuth, nowMs int64, forced bool, problem string) *ExchangeFailure {
+	if !forced && problem != "" && oauth.ExpiresAt != nil && *oauth.ExpiresAt <= nowMs {
+		return &ExchangeFailure{Status: 502, Error: "oauth_refresh_failed", Message: problem}
+	}
+	return nil
+}
+
 // ReadRenewal reads the answer to a RenewalRequest. A host that sends no new refresh token lets the old one stay in use.
 func ReadRenewal(answer TokenAnswer, known VaultSecretOAuth, nowMs int64) (oauth VaultSecretOAuth, problem string) {
+	if answer.Status <= 0 {
+		msg := strings.TrimSpace(StripMCPSmugglingChars(answer.Body))
+		if msg == "" {
+			msg = "OAuth token refresh network error"
+		}
+		msg, _ = sliceUTF16(msg, 160)
+		return known, msg
+	}
 	if answer.Status != 200 {
 		return known, fmt.Sprintf("Downstream OAuth refresh failed (HTTP %d)", answer.Status)
 	}
@@ -385,6 +466,107 @@ func ReadRenewal(answer TokenAnswer, known VaultSecretOAuth, nowMs int64) (oauth
 		return known, "Downstream OAuth refresh response missing valid access_token"
 	}
 	return oauth, ""
+}
+
+// OAuthStartFormInput is the normalized admin form/query payload passed into downstream MCP OAuth start.
+type OAuthStartFormInput struct {
+	RemoteURL           string   `json:"remoteUrl"`
+	Slug                *string  `json:"slug,omitempty"`
+	Name                string   `json:"name,omitempty"`
+	Transport           string   `json:"transport"`
+	Domains             []string `json:"domains"`
+	AutoRouteScrape     bool     `json:"autoRouteScrape"`
+	ClientID            string   `json:"clientId,omitempty"`
+	ClientSecret        string   `json:"clientSecret,omitempty"`
+	Scope               string   `json:"scope,omitempty"`
+	ConfirmedAuthOrigin string   `json:"confirmedAuthOrigin,omitempty"`
+	TrustTier           string   `json:"trustTier,omitempty"`
+	Untrusted           bool     `json:"untrusted,omitempty"`
+	Source              string   `json:"source,omitempty"`
+}
+
+// ReadOAuthStartForm validates and coerces the JSON body or GET query parameters for starting downstream MCP OAuth.
+func ReadOAuthStartForm(raw json.RawMessage, fromQuery bool) (OAuthStartFormInput, *FormRefusal) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+		return OAuthStartFormInput{}, refuseForm(400, "invalid_json", "The request is not valid JSON.")
+	}
+	var slugPtr *string
+	if rawSlug, hasSlug := fields["slug"]; hasSlug {
+		if !fromQuery {
+			var s string
+			if string(rawSlug) == "null" || json.Unmarshal(rawSlug, &s) != nil {
+				return OAuthStartFormInput{}, refuseForm(400, "invalid_slug", "Connector slug must be a string.")
+			}
+			slugPtr = &s
+		} else {
+			var s string
+			if json.Unmarshal(rawSlug, &s) == nil && s != "" {
+				slugPtr = &s
+			}
+		}
+	}
+	var about ServerIdentity
+	_ = json.Unmarshal(raw, &about)
+	if refusal := about.Refusal(); refusal != nil {
+		return OAuthStartFormInput{}, FormRefusalForServer(refusal)
+	}
+	strField := func(key string) string {
+		var s string
+		if rawVal, ok := fields[key]; ok {
+			_ = json.Unmarshal(rawVal, &s)
+		}
+		return s
+	}
+	boolField := func(key string) bool {
+		var b bool
+		if rawVal, ok := fields[key]; ok {
+			_ = json.Unmarshal(rawVal, &b)
+		}
+		return b
+	}
+	out := OAuthStartFormInput{
+		RemoteURL:           strField("remoteUrl"),
+		Slug:                slugPtr,
+		Name:                strField("name"),
+		Transport:           cleanTransport(strField("transport")),
+		Domains:             []string{},
+		ClientID:            strField("clientId"),
+		Scope:               strField("scope"),
+		ConfirmedAuthOrigin: strings.TrimSpace(strField("confirmedAuthOrigin")),
+		TrustTier:           about.TrustTier,
+		Untrusted:           about.Untrusted,
+		Source:              about.Source,
+	}
+	if fromQuery {
+		rawDomains := strField("domains")
+		if rawDomains != "" {
+			for _, part := range strings.FieldsFunc(rawDomains, func(r rune) bool {
+				return unicode.IsSpace(r) || r == ','
+			}) {
+				if part != "" {
+					out.Domains = append(out.Domains, part)
+				}
+			}
+		}
+		out.AutoRouteScrape = strField("autoRouteScrape") == "true"
+		// Never accept clientSecret in a GET query string.
+		out.ClientSecret = ""
+	} else {
+		var domEntries []any
+		if rawDom, ok := fields["domains"]; ok {
+			if json.Unmarshal(rawDom, &domEntries) == nil {
+				for _, item := range domEntries {
+					if s, isStr := item.(string); isStr {
+						out.Domains = append(out.Domains, s)
+					}
+				}
+			}
+		}
+		out.AutoRouteScrape = boolField("autoRouteScrape") || boolField("routeScrapeDomains")
+		out.ClientSecret = strField("clientSecret")
+	}
+	return out, nil
 }
 
 // OAuthSecret is what the vault keeps of a sign-in to a server.

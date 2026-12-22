@@ -8,10 +8,7 @@ import { sanitizeCallReply, type QueryMcpCallOutput, type ToolCallContext } from
 import type { CachedMcpToolSchema, VaultSecretPayload } from './mcp-vault';
 import { withOptionalSpan, type RequestTracer } from './otel';
 import { HUB_VERSION } from './update-check';
-import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
-
-const REMOTE_MCP_TIMEOUT_MS = 25_000;
-const MAX_REMOTE_MCP_RESPONSE_BYTES = 4 * 1024 * 1024;
+import { callCoreWasm, callCoreWasmRaw, WasmInputBudgetExceededError } from './wasm-bridge';
 
 export type McpTransport = 'streamable-http' | 'sse';
 
@@ -32,12 +29,12 @@ export interface RemoteMcpExchange {
 export function startRemoteMcpExchange(
   params: Omit<RemoteMcpExchange, 'deadlineAt' | 'remainingBytes'> & { timeoutMs?: number },
 ): RemoteMcpExchange {
-  const { timeoutMs = REMOTE_MCP_TIMEOUT_MS, ...server } = params;
-  return {
-    ...server,
-    deadlineAt: Date.now() + Math.min(REMOTE_MCP_TIMEOUT_MS, Math.max(500, timeoutMs)),
-    remainingBytes: MAX_REMOTE_MCP_RESPONSE_BYTES,
-  };
+  const { timeoutMs, ...server } = params;
+  const budget = callCoreWasm<{ deadlineAt: number; remainingBytes: number }>('mcp_exchange_budget', {
+    nowMs: Date.now(),
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+  });
+  return { ...server, ...budget };
 }
 
 export interface RemoteMcpFailure {
@@ -74,15 +71,13 @@ interface RpcOptions {
   mayStartSession?: boolean;
 }
 
-export const INITIALIZE_RPC: RpcRequest = {
-  id: 'ef-init-1',
-  method: 'initialize',
-  params: {
-    protocolVersion: '2025-03-26',
-    capabilities: {},
-    clientInfo: { name: 'edgefetch-hub', version: HUB_VERSION },
-  },
-};
+let cachedInitializeRpc: RpcRequest | null = null;
+export function initializeRpc(): RpcRequest {
+  if (!cachedInitializeRpc) {
+    cachedInitializeRpc = callCoreWasm<{ rpc: RpcRequest }>('mcp_initialize_rpc', { version: HUB_VERSION }).rpc;
+  }
+  return cachedInitializeRpc;
+}
 
 /** `failure` is a name in `mcpfed.exchangeFailures`, which has the words for it. */
 function failed(failure: string, httpStatus = 0): RemoteMcpFailure {
@@ -110,13 +105,10 @@ async function send(
     secret: x.secret,
     targetOrigin: x.origin,
     sessionId: opts.sessionId ?? '',
+    sse: !rpc,
   });
   if (!built.ok || !built.headers) return { ok: false, status: 502, error: 'origin_pin_violation', message: built.error ?? '' };
   const headers = new Headers(built.headers);
-  if (!rpc) {
-    headers.delete('content-type');
-    headers.set('accept', 'text/event-stream');
-  }
   // Called on its own: the Worker's fetch throws when it is called as a method of another object.
   const { fetchFn } = x;
   let response: Response;
@@ -158,28 +150,33 @@ function readReply(
   opts: RpcOptions,
 ): RemoteMcpReply | RemoteMcpFailure | null {
   const meta = { contentType: response.headers.get('content-type') ?? '', expectedId: id };
-  if (!opts.call) {
-    const read = callCoreWasmRaw<{ found: boolean; depthExceeded: boolean; rpc?: Record<string, unknown> }>(
-      'mcp_fed_parse_remote_rpc',
-      meta,
+  try {
+    if (!opts.call) {
+      const read = callCoreWasmRaw<{ found: boolean; depthExceeded: boolean; rpc?: Record<string, unknown> }>(
+        'mcp_fed_parse_remote_rpc',
+        meta,
+        text,
+      );
+      if (read.depthExceeded) return failed('too_deep');
+      return read.found && read.rpc ? { ok: true, rpc: read.rpc } : null;
+    }
+    const read = callCoreWasmRaw<{
+      found: boolean;
+      depthExceeded?: boolean;
+      needsSessionInit?: boolean;
+      call?: QueryMcpCallOutput;
+    }>(
+      'mcp_fed_parse_and_sanitize_call_result',
+      { ...meta, allowSessionRetry: opts.mayStartSession === true, ...opts.call, secret: x.secret },
       text,
     );
     if (read.depthExceeded) return failed('too_deep');
-    return read.found && read.rpc ? { ok: true, rpc: read.rpc } : null;
+    if (read.needsSessionInit) return { ok: true, rpc: null, needsSessionInit: true };
+    return read.call ? { ok: true, rpc: null, call: read.call } : null;
+  } catch (err) {
+    if (err instanceof WasmInputBudgetExceededError) return failed('too_large');
+    throw err;
   }
-  const read = callCoreWasmRaw<{
-    found: boolean;
-    depthExceeded?: boolean;
-    needsSessionInit?: boolean;
-    call?: QueryMcpCallOutput;
-  }>(
-    'mcp_fed_parse_and_sanitize_call_result',
-    { ...meta, allowSessionRetry: opts.mayStartSession === true, ...opts.call, secret: x.secret },
-    text,
-  );
-  if (read.depthExceeded) return failed('too_deep');
-  if (read.needsSessionInit) return { ok: true, rpc: null, needsSessionInit: true };
-  return read.call ? { ok: true, rpc: null, call: read.call } : null;
 }
 
 /** Resolves an address that the server named. Empty when the request may not go there. */
@@ -212,31 +209,43 @@ async function sendOverHttp(
     const { response } = sent;
     const { status } = response;
 
-    if (status >= 300 && status < 400) {
+    const step = callCoreWasm<{
+      action: 'redirect' | 'fallback_sse' | 'done' | 'fail' | 'read_body';
+      nextUrl?: string;
+      sessionId?: string;
+      problem?: Omit<RemoteMcpFailure, 'ok'>;
+    }>('mcp_server_http_step', {
+      baseUrl: url,
+      origin: x.origin,
+      selfHost: x.selfHost ?? '',
+      status,
+      location: asciiUrl(response.headers.get('location') ?? ''),
+      sessionHeader: response.headers.get('mcp-session-id') ?? '',
+      prevSessionId: opts.sessionId ?? '',
+      redirects,
+      hasId: rpc.id !== undefined,
+    });
+    if (step.action === 'redirect' && step.nextUrl) {
       await discard(response);
-      const next = redirects === 0 && (status === 307 || status === 308) ? serverAddress(x, url, response.headers.get('location') ?? '') : null;
-      if (!next) return failed('redirect', status);
-      url = next;
+      url = step.nextUrl;
       continue;
     }
-    if ((status === 404 || status === 405) && redirects === 0) {
+    if (step.action === 'fallback_sse') {
       await discard(response);
       return null;
     }
-
-    const sessionId = response.headers.get('mcp-session-id')?.trim() || opts.sessionId;
-    const session = sessionId ? { sessionId } : {};
-    if (rpc.id === undefined) {
+    if (step.action === 'fail' && step.problem) {
+      await discard(response);
+      return { ok: false, ...step.problem };
+    }
+    const session = step.sessionId ? { sessionId: step.sessionId } : {};
+    if (step.action === 'done') {
       await discard(response);
       return { ok: true, rpc: null, ...session };
     }
-    if (status === 202 || status === 204) {
-      await discard(response);
-      return failed('no_reply', status);
-    }
     const body = await readBody(x, response);
     if (!body.ok) return body;
-    const reply = readReply(x, response, body.text, rpc.id, opts);
+    const reply = readReply(x, response, body.text, rpc.id!, opts);
     if (reply) return reply.ok ? { ...reply, ...session } : reply;
     return response.ok ? failed('no_reply') : failed('http', status);
   }
@@ -272,24 +281,24 @@ class LegacySseSession {
 
   private async readEndpoint(): Promise<RemoteMcpFailure | null> {
     for (;;) {
-      const { address, found } = callCoreWasmRaw<{ address: string; found: boolean }>('mcp_server_sse_endpoint', {}, this.takeEvents());
-      if (found) {
-        this.endpoint = address && serverAddress(this.x, this.x.url, address);
-        return this.endpoint ? null : failed(address ? 'other_endpoint' : 'no_endpoint');
+      if (this.text || this.ended) {
+        let parsed: { address: string; found: boolean; consumed: number };
+        try {
+          parsed = callCoreWasmRaw('mcp_server_sse_endpoint', { ended: this.ended }, this.text);
+        } catch (err) {
+          if (err instanceof WasmInputBudgetExceededError) return failed('too_large');
+          throw err;
+        }
+        if (parsed.consumed > 0) this.text = this.text.slice(parsed.consumed);
+        if (parsed.found) {
+          this.endpoint = parsed.address && serverAddress(this.x, this.x.url, parsed.address);
+          return this.endpoint ? null : failed(parsed.address ? 'other_endpoint' : 'no_endpoint');
+        }
       }
       if (this.ended) return failed('no_endpoint');
       const problem = await this.readEvents();
       if (problem) return problem;
     }
-  }
-
-  /** Takes the events that have arrived whole, so that each is parsed once. */
-  private takeEvents(): string {
-    const { text } = this;
-    const blankLine = Math.max(text.lastIndexOf('\n\n'), text.lastIndexOf('\n\r\n'));
-    const end = this.ended ? text.length : blankLine < 0 ? 0 : text.indexOf('\n', blankLine + 1) + 1;
-    this.text = text.slice(end);
-    return text.slice(0, end);
   }
 
   /** Waits until another event has arrived whole, or the stream ends. */
@@ -347,13 +356,18 @@ class LegacySseSession {
     if (!response.ok) return failed('http', response.status);
 
     for (;;) {
-      const { rpc: found } = callCoreWasmRaw<{ rpc: Record<string, unknown> | null }>(
-        'mcp_fed_parse_sse_rpc',
-        { expectedId: rpc.id },
-        this.takeEvents(),
-      );
-      if (found) {
-        return { ok: true, rpc: found, ...(opts.call ? { call: sanitizeCallReply(found, opts.call, x.secret) } : {}) };
+      if (this.text || this.ended) {
+        let parsed: { rpc: Record<string, unknown> | null; consumed: number };
+        try {
+          parsed = callCoreWasmRaw('mcp_fed_parse_sse_rpc', { expectedId: rpc.id, ended: this.ended }, this.text);
+        } catch (err) {
+          if (err instanceof WasmInputBudgetExceededError) return failed('too_large');
+          throw err;
+        }
+        if (parsed.consumed > 0) this.text = this.text.slice(parsed.consumed);
+        if (parsed.rpc) {
+          return { ok: true, rpc: parsed.rpc, ...(opts.call ? { call: sanitizeCallReply(parsed.rpc, opts.call, x.secret) } : {}) };
+        }
       }
       if (this.ended) return failed('no_reply');
       const problem = await this.readEvents();
@@ -423,8 +437,9 @@ async function listAfterInitialize(
 }
 
 export async function listRemoteMcpTools(x: RemoteMcpExchange): Promise<RemoteMcpToolList | RemoteMcpFailure> {
+  const initRpc = initializeRpc();
   if (x.transport !== 'sse') {
-    const initialized = await rpcSpan(x, INITIALIZE_RPC, 'streamable-http', () => sendOverHttp(x, INITIALIZE_RPC, {}));
+    const initialized = await rpcSpan(x, initRpc, 'streamable-http', () => sendOverHttp(x, initRpc, {}));
     if (initialized) {
       const session = initialized.ok && initialized.sessionId ? { sessionId: initialized.sessionId } : {};
       return listAfterInitialize(x, initialized, 'sessionId' in session, (rpc, timeoutMs) =>
@@ -433,7 +448,7 @@ export async function listRemoteMcpTools(x: RemoteMcpExchange): Promise<RemoteMc
     }
   }
   return inLegacySession(x, async (session) =>
-    listAfterInitialize(x, await session.request(INITIALIZE_RPC), true, (rpc, timeoutMs) =>
+    listAfterInitialize(x, await session.request(initRpc), true, (rpc, timeoutMs) =>
       session.request(rpc, timeoutMs ? { timeoutMs } : {}),
     ),
   );

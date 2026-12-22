@@ -123,15 +123,16 @@ async function routeRequest(base: HubContext): Promise<Response> {
 /** The request URL, with the configured public origin in place of the one the proxy used. */
 function publicUrl(request: Request, env: Env): URL {
   const url = new URL(request.url);
-  if (typeof env.EDGEFETCH_PUBLIC_ORIGIN === 'string' && env.EDGEFETCH_PUBLIC_ORIGIN.trim() !== '') {
+  const raw = env.EDGEFETCH_PUBLIC_ORIGIN?.trim();
+  if (raw && raw.length <= 2048) {
     try {
-      const pub = new URL(env.EDGEFETCH_PUBLIC_ORIGIN.trim());
+      const pub = new URL(raw);
       if ((pub.protocol === 'https:' || pub.protocol === 'http:') && !pub.username && !pub.password) {
         url.protocol = pub.protocol;
         url.host = pub.host;
       }
     } catch {
-      // Ignore malformed EDGEFETCH_PUBLIC_ORIGIN and fall back to request URL
+      // Bad setting: keep the request's own origin rather than failing every route.
     }
   }
   return url;

@@ -224,6 +224,26 @@ func RESTCredentialFor(secret *VaultSecretPayload) (RESTCredential, bool) {
 	return RESTCredential{APIKey: extra[0].Value.(string), Header: extra[0].Key, Extra: extra[1:]}, true
 }
 
+// ResolveVirtualRESTCredential picks a credential from secret or fallbackAPIKey, or returns the 401 mcp_oauth_required refusal.
+func ResolveVirtualRESTCredential(secret *VaultSecretPayload, fallbackAPIKey, serverID string) (*RESTCredential, *ExchangeFailure) {
+	if cred, ok := RESTCredentialFor(secret); ok {
+		return &cred, nil
+	}
+	if key := strings.TrimSpace(fallbackAPIKey); key != "" && !containsCRorLForNUL(key) {
+		return &RESTCredential{
+			APIKey: key,
+			Header: "Authorization",
+			Prefix: "Bearer ",
+			Extra:  OrderedObject{},
+		}, nil
+	}
+	return nil, &ExchangeFailure{
+		Status:  401,
+		Error:   "mcp_oauth_required",
+		Message: fmt.Sprintf(`Per-user OAuth token in Vault is required for "%s".`, serverID),
+	}
+}
+
 func redactSecretsNode(node any, secret *VaultSecretPayload, extraSecrets []string) any {
 	switch v := node.(type) {
 	case string:

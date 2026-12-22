@@ -75,6 +75,36 @@ func hasRPCResultOrError(msg OrderedObject) bool {
 	return false
 }
 
+// WholeSSEEvents slices complete SSE events delimited by a blank line (\n\n or \n\r\n) from a streaming text buffer.
+// When ended is true, the entire remaining buffer is returned. consumedUTF16 is measured in UTF-16 code units for JS string.slice.
+func WholeSSEEvents(text string, ended bool) (whole string, consumedUTF16 int) {
+	if ended {
+		return text, utf16Len(text)
+	}
+	endBytes := 0
+	if i := strings.LastIndex(text, "\n\n"); i >= 0 {
+		endBytes = i + 2
+	}
+	if j := strings.LastIndex(text, "\n\r\n"); j >= 0 && j+3 > endBytes {
+		endBytes = j + 3
+	}
+	if endBytes == 0 {
+		return "", 0
+	}
+	part := text[:endBytes]
+	return part, utf16Len(part)
+}
+
+// ParseSSEJSONRPCStream parses complete SSE events from a streaming buffer and returns the UTF-16 code unit offset consumed.
+func ParseSSEJSONRPCStream(sseText string, ended bool, expected RPCID) (OrderedObject, bool, int) {
+	whole, consumed := WholeSSEEvents(sseText, ended)
+	if whole == "" {
+		return nil, false, consumed
+	}
+	msg, ok := ParseSSEJSONRPCResponse(whole, expected)
+	return msg, ok, consumed
+}
+
 // ParseSSEJSONRPCResponse parses a Streamable HTTP text/event-stream SSE payload and extracts the JSON-RPC 2.0 response matching expected.
 func ParseSSEJSONRPCResponse(sseText string, expected RPCID) (OrderedObject, bool) {
 	normalized := strings.ReplaceAll(sseText, "\r\n", "\n")
@@ -489,13 +519,23 @@ func SelectScrapeMCPCandidate(
 	}
 }
 
-// BuildPinnedOutboundHeaders verifies secret.pinnedOrigin === targetOrigin and constructs outbound JSON-RPC headers.
-func BuildPinnedOutboundHeaders(secret *VaultSecretPayload, targetOrigin, sessionID string) (OrderedObject, bool, string) {
-	headers := OrderedObject{
-		{Key: "content-type", Value: "application/json"},
-		{Key: "accept", Value: "application/json, text/event-stream"},
-		{Key: "user-agent", Value: "EdgeFetch-MCP-Federation"},
-		{Key: "mcp-protocol-version", Value: "2025-03-26"},
+// BuildPinnedOutboundHeaders verifies secret.pinnedOrigin === targetOrigin and constructs outbound JSON-RPC (or SSE GET) headers.
+func BuildPinnedOutboundHeaders(secret *VaultSecretPayload, targetOrigin, sessionID string, sse ...bool) (OrderedObject, bool, string) {
+	isSSE := len(sse) > 0 && sse[0]
+	var headers OrderedObject
+	if isSSE {
+		headers = OrderedObject{
+			{Key: "accept", Value: "text/event-stream"},
+			{Key: "user-agent", Value: "EdgeFetch-MCP-Federation"},
+			{Key: "mcp-protocol-version", Value: MCPProtocolVersion},
+		}
+	} else {
+		headers = OrderedObject{
+			{Key: "content-type", Value: "application/json"},
+			{Key: "accept", Value: "application/json, text/event-stream"},
+			{Key: "user-agent", Value: "EdgeFetch-MCP-Federation"},
+			{Key: "mcp-protocol-version", Value: MCPProtocolVersion},
+		}
 	}
 	if sessionID != "" && mcpSessionIDHeaderRe.MatchString(sessionID) {
 		headers.Set("mcp-session-id", sessionID)

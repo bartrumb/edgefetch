@@ -86,13 +86,6 @@ func handleMcpQueryRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return p.Query.ExchangeFailed(p.Row, p.Problem, decodeOptionalVaultSecret(p.Secret), p.ExtraSecrets, p.Access), true, nil
 
-	case "mcp_server_refusal":
-		var p mcpfed.ServerIdentity
-		if err := json.Unmarshal(payload, &p); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"refusal": p.Refusal()}, true, nil
-
 	case "mcp_exchange_failed":
 		var p struct {
 			Failure    string `json:"failure"`
@@ -179,6 +172,16 @@ func handleMcpQueryRawRPC(op string, meta json.RawMessage, text string) (any, bo
 		return map[string]any{"page": page}, true, nil
 
 	case "mcp_server_sse_endpoint":
+		var m struct {
+			Ended *bool `json:"ended"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		if m.Ended != nil {
+			address, found, consumed := mcpfed.SSEEndpointStream(text, *m.Ended)
+			return map[string]any{"address": address, "found": found, "consumed": consumed}, true, nil
+		}
 		address, found := mcpfed.SSEEndpoint(text)
 		return map[string]any{"address": address, "found": found}, true, nil
 

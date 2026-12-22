@@ -62,14 +62,14 @@ func originOfAddress(raw string) string {
 // ParsePublicOrigin reads a configured public origin (such as EDGEFETCH_PUBLIC_ORIGIN) and returns its canonical
 // origin, scheme with trailing colon (protocol), and host[:port]. Returns empty strings if invalid.
 func ParsePublicOrigin(raw string) (origin, protocol, host string) {
-	for _, c := range raw {
-		if c < ' ' || c == '\\' || c == 0x7F {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || len(trimmed) > 2048 {
+		return "", "", ""
+	}
+	for _, c := range trimmed {
+		if c <= ' ' || c == '\\' || c == 0x7F {
 			return "", "", ""
 		}
-	}
-	trimmed := strings.Trim(raw, " ")
-	if trimmed == "" || len(trimmed) > 2048 || strings.ContainsRune(trimmed, ' ') {
-		return "", "", ""
 	}
 	u, err := url.Parse(trimmed)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || strings.Contains(u.Host, "@") {
@@ -82,18 +82,27 @@ func ParsePublicOrigin(raw string) (origin, protocol, host string) {
 	if !IsLoopbackHost(hostname) && !validPublicHostname(hostname) {
 		return "", "", ""
 	}
+	portStr := ""
 	if port := u.Port(); port != "" {
 		portNum, pErr := strconv.Atoi(port)
 		if pErr != nil || portNum < 1 || portNum > 65535 {
 			return "", "", ""
 		}
+		if !((u.Scheme == "http" && portNum == 80) || (u.Scheme == "https" && portNum == 443)) {
+			portStr = strconv.Itoa(portNum)
+		}
 	}
-	orig := originOf(u)
-	_, after, ok := strings.Cut(orig, "://")
-	if !ok || after == "" {
+	authority := hostOf(u)
+	if strings.Contains(authority, ":") {
+		authority = "[" + authority + "]"
+	}
+	if portStr != "" {
+		authority += ":" + portStr
+	}
+	if authority == "" {
 		return "", "", ""
 	}
-	return orig, u.Scheme + ":", after
+	return u.Scheme + "://" + authority, u.Scheme + ":", authority
 }
 
 func validPublicHostname(host string) bool {

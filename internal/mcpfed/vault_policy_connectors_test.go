@@ -90,10 +90,18 @@ func TestReadOAuthStartForm(t *testing.T) {
 
 func TestRemoteExchangeAndSSEUTF16(t *testing.T) {
 	now := int64(1_750_000_000_000)
-	tiny := int64(10)
+	tiny := float64(10)
 	dl, rem := ExchangeBudget(now, &tiny)
 	if dl != now+MinRemoteMCPTimeoutMs || rem != MaxRemoteMCPResponseBytes {
 		t.Fatalf("ExchangeBudget clamp failed: dl=%d rem=%d", dl, rem)
+	}
+	zero := float64(0)
+	if dl0, _ := ExchangeBudget(now, &zero); dl0 != now+MinRemoteMCPTimeoutMs {
+		t.Fatalf("ExchangeBudget(0) = %d, want %d", dl0, now+MinRemoteMCPTimeoutMs)
+	}
+	frac := 1250.75
+	if dlf, _ := ExchangeBudget(now, &frac); dlf != now+1250 {
+		t.Fatalf("ExchangeBudget(1250.75) = %d, want %d", dlf, now+1250)
 	}
 	rpc := InitializeRPC("2.9.4")
 	if id, _ := rpc.GetString("id"); id != "ef-init-1" {

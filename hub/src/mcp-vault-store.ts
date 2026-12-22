@@ -5,7 +5,7 @@ import {
   type StoredMcpServerRow,
 } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
-import { callCoreWasm } from './wasm-bridge';
+import { callCoreWasm, WasmInputBudgetExceededError } from './wasm-bridge';
 
 export const MCP_VAULT_SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS user_mcp_servers (
@@ -62,15 +62,67 @@ const COLUMNS_ADDED_LATER = [
   'mcp_oauth_states ADD COLUMN confirmed_auth_origin TEXT',
 ];
 
+const rowUtf8Encoder = new TextEncoder();
+const MAX_NORMALIZE_BATCH_BYTES = 2 * 1024 * 1024;
+const MAX_NORMALIZE_BATCH_ROWS = 16;
+
+function normalizeBatchWithFallback(batch: Record<string, unknown>[]): StoredMcpServerRow[] {
+  try {
+    return callCoreWasm<{ rows: StoredMcpServerRow[] }>('mcp_vault_normalize_rows', { rows: batch }).rows;
+  } catch (err) {
+    if (!(err instanceof WasmInputBudgetExceededError)) throw err;
+    const out: StoredMcpServerRow[] = [];
+    for (const single of batch) {
+      try {
+        out.push(...callCoreWasm<{ rows: StoredMcpServerRow[] }>('mcp_vault_normalize_rows', { rows: [single] }).rows);
+      } catch (singleErr) {
+        if (!(singleErr instanceof WasmInputBudgetExceededError)) throw singleErr;
+        const trimmed = { ...single, cached_tools_json: '[]', tool_count: 0 };
+        out.push(...callCoreWasm<{ rows: StoredMcpServerRow[] }>('mcp_vault_normalize_rows', { rows: [trimmed] }).rows);
+      }
+    }
+    return out;
+  }
+}
+
 function normalizeStoredRows(rawRows: Record<string, unknown>[]): StoredMcpServerRow[] {
   if (rawRows.length === 0) return [];
+  const encByIndex: Array<string | null> = new Array(rawRows.length);
   const out: StoredMcpServerRow[] = [];
-  for (let i = 0; i < rawRows.length; i += 16) {
-    const chunk = callCoreWasm<{ rows: StoredMcpServerRow[] }>('mcp_vault_normalize_rows', {
-      rows: rawRows.slice(i, i + 16),
-    }).rows;
-    out.push(...chunk);
+  let batch: Record<string, unknown>[] = [];
+  let batchIndices: number[] = [];
+  let batchBytes = 0;
+
+  const flush = () => {
+    if (batch.length === 0) return;
+    const normalized = normalizeBatchWithFallback(batch);
+    for (let j = 0; j < normalized.length; j++) {
+      const idx = batchIndices[j]!;
+      normalized[j]!.encryptedCredentials = encByIndex[idx] ?? null;
+      out.push(normalized[j]!);
+    }
+    batch = [];
+    batchIndices = [];
+    batchBytes = 0;
+  };
+
+  for (let i = 0; i < rawRows.length; i++) {
+    const r = rawRows[i]!;
+    encByIndex[i] = typeof r.encrypted_credentials === 'string' && r.encrypted_credentials.length > 0 ? r.encrypted_credentials : null;
+    let stripped: Record<string, unknown> = { ...r, encrypted_credentials: null };
+    let rowBytes = rowUtf8Encoder.encode(JSON.stringify(stripped)).byteLength;
+    if (rowBytes > MAX_NORMALIZE_BATCH_BYTES) {
+      stripped = { ...stripped, cached_tools_json: '[]', tool_count: 0 };
+      rowBytes = rowUtf8Encoder.encode(JSON.stringify(stripped)).byteLength;
+    }
+    if (batch.length >= MAX_NORMALIZE_BATCH_ROWS || (batch.length > 0 && batchBytes + rowBytes > MAX_NORMALIZE_BATCH_BYTES)) {
+      flush();
+    }
+    batch.push(stripped);
+    batchIndices.push(i);
+    batchBytes += rowBytes;
   }
+  flush();
   return out;
 }
 

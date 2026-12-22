@@ -15,6 +15,8 @@ func TestParsePublicOrigin(t *testing.T) {
 	}{
 		{"https standard", "https://hub.example.com/path?q=1", "https://hub.example.com", "https:", "hub.example.com"},
 		{"https default port stripped", "https://hub.example.com:443", "https://hub.example.com", "https:", "hub.example.com"},
+		{"https trailing newline and leading-zero default port", "  https://hub.example.com:0443\r\n", "https://hub.example.com", "https:", "hub.example.com"},
+		{"https trailing newline and leading-zero custom port", "https://hub.example.com:08443\n", "https://hub.example.com:8443", "https:", "hub.example.com:8443"},
 		{"https custom port", "https://hub.example.com:8443/", "https://hub.example.com:8443", "https:", "hub.example.com:8443"},
 		{"http loopback", "http://127.0.0.1:8787/mcp", "http://127.0.0.1:8787", "http:", "127.0.0.1:8787"},
 		{"http default port stripped", "http://localhost:80", "http://localhost", "http:", "localhost"},
@@ -23,7 +25,7 @@ func TestParsePublicOrigin(t *testing.T) {
 		{"reject bare user", "https://user@hub.example.com", "", "", ""},
 		{"reject ftp scheme", "ftp://hub.example.com", "", "", ""},
 		{"reject backslash", "https://hub.example.com\\evil.com", "", "", ""},
-		{"reject control char", "https://hub.example.com\r\n", "", "", ""},
+		{"reject interior control char", "https://hub.example.com\r\n/evil", "", "", ""},
 		{"reject invalid port", "https://hub.example.com:99999", "", "", ""},
 		{"reject empty", "   ", "", "", ""},
 		{"reject double dot", "https://a..b.example.com", "", "", ""},

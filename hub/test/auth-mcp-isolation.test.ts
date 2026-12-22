@@ -8985,3 +8985,153 @@ test('a 401 says why, logs a fingerprint, and the previous token works during ro
     }
   }
 });
+
+test('SQLite MCP vault store normalizes >4 MiB tool caches without exceeding WASM input budget and refuses untrusted saved-connector retest', async () => {
+  const db = new DatabaseSync(':memory:');
+  const coordinator = new LocalAgentHubCoordinator(':memory:');
+  try {
+    const sql = createNodeSqlStorage(db);
+    const store = createSqliteMcpVaultStore(sql);
+    assert.deepEqual(store.listServers('owner'), []);
+
+    // Build a ~300 KiB valid cached_tools_json payload per row -> 16 rows = ~4.8 MiB (> 4 MiB WASM input budget).
+    const desc = 'd'.repeat(450);
+    const toolsPayload = JSON.stringify(
+      Array.from({ length: 600 }, (_, i) => ({
+        name: `tool_${i}`,
+        description: desc,
+        readOnlyHint: true,
+        inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+      })),
+    );
+    assert.ok(toolsPayload.length > 290_000, `expected >290 KiB payload, got ${toolsPayload.length}`);
+    const now = Date.now();
+    for (let i = 0; i < 16; i++) {
+      sql.exec(
+        `INSERT INTO user_mcp_servers (
+          id, user_id, slug, name, remote_url, remote_origin, transport, auth_type,
+          encrypted_credentials, secret_version, auth_summary_json, domains_json, auto_route_scrape,
+          cached_tools_json, tool_count, enabled, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `mcp_big_${i}`,
+        'owner',
+        `slug-${i}`,
+        `Server ${i}`,
+        `https://mcp-${i}.example.com/mcp`,
+        `https://mcp-${i}.example.com`,
+        'streamable-http',
+        'headers',
+        'efv2.salt.iv.ct',
+        2,
+        '{"authMode":"headers","headerNames":["Authorization"],"maskedBadge":"Bearer"}',
+        '[]',
+        0,
+        toolsPayload,
+        600,
+        1,
+        now - i,
+        now - i,
+      );
+    }
+
+    const listed = store.listServers('owner');
+    assert.equal(listed.length, 16);
+    for (const row of listed) {
+      assert.equal(row.encryptedCredentials, 'efv2.salt.iv.ct');
+      assert.equal(row.autoRouteScrape, false);
+      assert.ok(row.cachedTools.length > 0, `expected cachedTools preserved for ${row.slug}`);
+    }
+
+    // Pathological single row > 4 MiB must degrade cachedTools to [] without crashing or losing encryptedCredentials.
+    const hugeToolsPayload = JSON.stringify([
+      {
+        name: 'huge_tool',
+        description: 'x'.repeat(4_200_000),
+        readOnlyHint: true,
+        inputSchema: { type: 'object', properties: {} },
+      },
+    ]);
+    sql.exec(
+      `INSERT INTO user_mcp_servers (
+        id, user_id, slug, name, remote_url, remote_origin, transport, auth_type,
+        encrypted_credentials, secret_version, auth_summary_json, domains_json, auto_route_scrape,
+        cached_tools_json, tool_count, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      'mcp_huge_row',
+      'owner',
+      'slug-huge',
+      'Huge Server',
+      'https://mcp-huge.example.com/mcp',
+      'https://mcp-huge.example.com',
+      'streamable-http',
+      'headers',
+      'efv2.huge.iv.ct',
+      2,
+      '{"authMode":"headers","headerNames":["Authorization"],"maskedBadge":"Bearer"}',
+      '[]',
+      0,
+      hugeToolsPayload,
+      1,
+      1,
+      now + 10,
+      now + 10,
+    );
+    const huge = store.getServer('owner', 'slug-huge');
+    assert.ok(huge, 'huge row must still load');
+    assert.equal(huge.encryptedCredentials, 'efv2.huge.iv.ct');
+    assert.deepEqual(huge.cachedTools, []);
+
+    // Saved-connector retest via POST /admin/api/mcp/test must refuse untrusted/community metadata sent in the request.
+    const ownerToken = 'owner-secret-retest-check-0123456789abcdef';
+    const session = await createAdminSessionValue(ownerToken);
+    const env: Record<string, unknown> = {
+      AGENT_HUB: coordinator.asNamespace(),
+      CALLER_TOKEN: ownerToken,
+      SAFE_PUBLIC_FETCH: async () => new Response('{"jsonrpc":"2.0","id":"1","result":{"tools":[]}}', { status: 200, headers: { 'content-type': 'application/json' } }),
+    };
+    const connectRes = await hubWorker.fetch(
+      new Request('https://hub.example.com/admin/api/mcp/connect', {
+        method: 'POST',
+        headers: {
+          cookie: `${ADMIN_COOKIE_NAME}=${session.value}`,
+          origin: 'https://hub.example.com',
+          'x-csrf-token': session.csrf,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'Saved Custom MCP',
+          slug: 'saved-custom',
+          remoteUrl: 'https://mcp.example.com/mcp',
+          skipVerify: true,
+        }),
+      }),
+      env as unknown as Parameters<typeof hubWorker.fetch>[1],
+    );
+    assert.equal(connectRes.status, 200);
+
+    const retestRes = await hubWorker.fetch(
+      new Request('https://hub.example.com/admin/api/mcp/test', {
+        method: 'POST',
+        headers: {
+          cookie: `${ADMIN_COOKIE_NAME}=${session.value}`,
+          origin: 'https://hub.example.com',
+          'x-csrf-token': session.csrf,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          slug: 'saved-custom',
+          untrusted: true,
+          trustTier: 'community',
+          source: 'smithery',
+        }),
+      }),
+      env as unknown as Parameters<typeof hubWorker.fetch>[1],
+    );
+    assert.equal(retestRes.status, 403, 'retest with community/untrusted metadata must return 403');
+    const retestBody = (await retestRes.json()) as { error?: string };
+    assert.equal(retestBody.error, 'community_mcp_vault_blocked');
+  } finally {
+    db.close();
+    coordinator.close();
+  }
+});

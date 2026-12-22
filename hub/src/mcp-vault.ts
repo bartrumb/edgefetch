@@ -327,6 +327,10 @@ export async function storeConnector(params: {
   now: number;
 }): Promise<({ ok: true } & ConnectorRow) | VaultRefusal> {
   const { connector, secret, test, requireVerify, userId, vaultStore, vaultMasterKey, now: nowMs } = params;
+  if (requireVerify && test && !test.ok) {
+    const early = callCoreWasm<{ refusal?: VaultRefusal }>('mcp_connector_row', { requireVerify: true, test });
+    if (early.refusal) return early.refusal;
+  }
   const { slug, authType, remoteOrigin } = connector;
   const existing = await vaultStore.getServer(userId, slug);
   const id = existing?.id ?? `mcp_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;

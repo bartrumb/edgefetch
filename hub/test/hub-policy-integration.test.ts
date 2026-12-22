@@ -1337,6 +1337,24 @@ test('engine calls: on a warm isolate, public routes never call the Go engine, a
     assert.equal(quietRes.status, 200);
     assert.equal(h.engineCalls.beforeResponse.size, 0, 'no engine calls before response when tracing is off');
     assert.equal(h.engineCalls.afterResponse.size, 0, 'no engine calls after response when tracing is off');
+
+    // Public routes must still avoid starting the Go engine when EDGEFETCH_PUBLIC_ORIGIN is configured.
+    Object.assign(h.env, { EDGEFETCH_PUBLIC_ORIGIN: 'https://public.example.com\n' });
+    resetPagesCacheForTests();
+    for (const pubPath of ['/health', '/openapi.json', '/favicon.ico']) {
+      const pubRes = await h.call(pubPath);
+      assert.equal(pubRes.status, 200, `${pubPath} with EDGEFETCH_PUBLIC_ORIGIN`);
+      assert.equal(h.engineCalls.beforeResponse.size, 0, `${pubPath} must make zero engine calls before response with EDGEFETCH_PUBLIC_ORIGIN`);
+      assert.equal(h.engineCalls.afterResponse.size, 0, `${pubPath} must make zero engine calls after response with EDGEFETCH_PUBLIC_ORIGIN`);
+    }
+    const discRes = await h.call('/.well-known/oauth-authorization-server');
+    assert.equal(discRes.status, 200);
+    assert.equal(h.engineCalls.beforeResponse.has('public_origin'), false, 'publicUrl must not call public_origin engine op');
+    assert.equal(((await discRes.json()) as { issuer?: string }).issuer, 'https://public.example.com', 'discovery issuer must reflect trimmed EDGEFETCH_PUBLIC_ORIGIN');
+    const warmDiscRes = await h.call('/.well-known/oauth-authorization-server');
+    assert.equal(warmDiscRes.status, 200);
+    assert.equal(h.engineCalls.beforeResponse.size, 0, 'warm discovery with EDGEFETCH_PUBLIC_ORIGIN makes zero engine calls');
+    assert.equal(h.engineCalls.afterResponse.size, 0, 'warm discovery with EDGEFETCH_PUBLIC_ORIGIN makes zero deferred engine calls');
   } finally {
     h.coordinator.close();
   }

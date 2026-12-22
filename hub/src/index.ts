@@ -17,9 +17,7 @@ import type { Env } from './env';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { IngestWorkflow } from './ingest';
 import { CrawlWorkflow } from './crawl-job';
-import { asciiUrl } from './mcp-registry';
 import { annotateCallerAuthFailure, mcpAuthFailureResponse, runWithCallerAuthContext } from './oauth';
-import { askOnce } from './oauth/rules';
 import { injectTraceHeaders } from './otel';
 import { AccessPolicyDeniedSignal } from './routes/access';
 import { handleAdmin, handleOAuth } from './routes/admin';
@@ -125,12 +123,16 @@ async function routeRequest(base: HubContext): Promise<Response> {
 /** The request URL, with the configured public origin in place of the one the proxy used. */
 function publicUrl(request: Request, env: Env): URL {
   const url = new URL(request.url);
-  const raw = env.EDGEFETCH_PUBLIC_ORIGIN;
-  if (typeof raw === 'string' && raw !== '' && raw.length <= 2048) {
-    const { protocol, host } = askOnce<{ protocol: string; host: string }>('public_origin', { raw: asciiUrl(raw) });
-    if (protocol && host) {
-      url.protocol = protocol;
-      url.host = host;
+  const raw = env.EDGEFETCH_PUBLIC_ORIGIN?.trim();
+  if (raw && raw.length <= 2048) {
+    try {
+      const pub = new URL(raw);
+      if ((pub.protocol === 'https:' || pub.protocol === 'http:') && !pub.username && !pub.password) {
+        url.protocol = pub.protocol;
+        url.host = pub.host;
+      }
+    } catch {
+      // Bad setting: keep the request's own origin rather than failing every route.
     }
   }
   return url;

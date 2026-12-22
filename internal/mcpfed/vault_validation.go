@@ -102,7 +102,7 @@ type StoredMCPServerRow struct {
 	SecretVersion        *int                  `json:"secretVersion,omitempty"`
 	AuthSummary          MaskedAuthSummary     `json:"authSummary"`
 	Domains              []string              `json:"domains"`
-	AutoRouteScrape      bool                  `json:"autoRouteScrape,omitempty"`
+	AutoRouteScrape      bool                  `json:"autoRouteScrape"`
 	TrustTier            string                `json:"trustTier,omitempty"`
 	Untrusted            bool                  `json:"untrusted,omitempty"`
 	Source               string                `json:"source,omitempty"`
@@ -961,7 +961,7 @@ func PrepareUpsertRow(raw json.RawMessage) PreparedUpsertRow {
 		safeToolCount = len(safeTools)
 	}
 	secretVersion := 1
-	if f, ok := in.SecretVersion.(float64); ok && f >= 1 && f == float64(int(f)) {
+	if f, ok := in.SecretVersion.(float64); ok && f >= 1 && f <= 1_000_000 && f == float64(int(f)) {
 		secretVersion = int(f)
 	}
 	authSummaryBytes := []byte("{}")

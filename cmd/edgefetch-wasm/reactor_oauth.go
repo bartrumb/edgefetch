@@ -147,15 +147,6 @@ func handleBrowserRPC(op string, payload json.RawMessage) (any, bool, error) {
 			}
 		})
 
-	case "public_origin":
-		type input struct {
-			Raw string `json:"raw"`
-		}
-		return answer(payload, func(in input) any {
-			origin, protocol, host := hubrules.ParsePublicOrigin(in.Raw)
-			return map[string]any{"origin": origin, "protocol": protocol, "host": host}
-		})
-
 	case "read_cookie": // host asks for the cookie that the hub set, which has the __Host- prefix over HTTPS
 		type input struct {
 			Header string `json:"header"`

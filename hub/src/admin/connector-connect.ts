@@ -44,6 +44,10 @@ export async function handleConnectorConnect(c: AdminSessionContext): Promise<Re
       vaultMasterKey,
       now: Date.now(),
     });
-    return stored.ok ? adminJson({ ok: true, server: stored.server }) : adminJson(stored, stored.status);
+    if (!stored.ok) {
+      const { status, ...body } = stored;
+      return adminJson(body, status);
+    }
+    return adminJson({ ok: true, server: stored.server });
   });
 }

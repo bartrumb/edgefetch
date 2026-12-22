@@ -44,7 +44,7 @@ func TestReactorEmptyRawMetaAndEmptyCollectionIDRejected(t *testing.T) {
 	}
 }
 
-func TestReactorCapabilitiesPublicOriginAndMCPVaultOps(t *testing.T) {
+func TestReactorCapabilitiesAndMCPVaultOps(t *testing.T) {
 	capsOut, ok, err := handleAdminRPC("hub_capabilities", json.RawMessage(`{"version":"2.9.4","hasSearch":true,"serper":true}`))
 	if !ok || err != nil {
 		t.Fatalf("hub_capabilities ok=%v err=%v", ok, err)
@@ -52,15 +52,6 @@ func TestReactorCapabilitiesPublicOriginAndMCPVaultOps(t *testing.T) {
 	rawCaps, _ := json.Marshal(capsOut)
 	if !strings.Contains(string(rawCaps), `"serper"`) || !strings.Contains(string(rawCaps), `"d1-fts5"`) {
 		t.Fatalf("unexpected hub_capabilities output: %s", rawCaps)
-	}
-
-	origOut, ok, err := handleBrowserRPC("public_origin", json.RawMessage(`{"raw":"https://hub.example.com:443/x"}`))
-	if !ok || err != nil {
-		t.Fatalf("public_origin ok=%v err=%v", ok, err)
-	}
-	origMap := origOut.(map[string]any)
-	if origMap["protocol"] != "https:" || origMap["host"] != "hub.example.com" {
-		t.Fatalf("unexpected public_origin: %#v", origMap)
 	}
 
 	cookieOut, ok, err := handleBrowserRPC("cookie_name", json.RawMessage(`{"name":"ef_admin_session","self":"https://hub.example.com"}`))
@@ -98,5 +89,72 @@ func TestReactorCapabilitiesPublicOriginAndMCPVaultOps(t *testing.T) {
 	delOut, ok, err := handleHubPolicyRPC("hub_secrets_validate_name", json.RawMessage(`{"vaultMasterKey":"short","name":"SERPER_API_KEY"}`))
 	if !ok || err != nil || delOut.(map[string]any)["status"] != 503 {
 		t.Fatalf("hub_secrets_validate_name short key: ok=%v err=%v out=%#v", ok, err, delOut)
+	}
+}
+
+func TestReactorConnectorRetestPreservesUntrustedIdentityAcrossJSONBoundary(t *testing.T) {
+	openOut, ok, err := handleMcpConnectorRPC("mcp_connector_test", json.RawMessage(`{
+		"mode": "open",
+		"selfHost": "hub.example.com",
+		"form": {
+			"slug": "my-saved",
+			"untrusted": true,
+			"trustTier": "community",
+			"source": "smithery"
+		}
+	}`))
+	if !ok || err != nil {
+		t.Fatalf("mcp_connector_test open ok=%v err=%v", ok, err)
+	}
+	openJSON, err := json.Marshal(openOut)
+	if err != nil {
+		t.Fatalf("marshal openOut: %v", err)
+	}
+	var wire struct {
+		SavedRef string          `json:"savedRef"`
+		Sent     json.RawMessage `json:"sent"`
+	}
+	if err := json.Unmarshal(openJSON, &wire); err != nil {
+		t.Fatalf("unmarshal openOut wire: %v", err)
+	}
+	if wire.SavedRef != "my-saved" {
+		t.Fatalf("savedRef = %q, want my-saved", wire.SavedRef)
+	}
+	retestPayload := fmt.Sprintf(`{
+		"mode": "retest",
+		"server": {
+			"id": "mcp_1",
+			"userId": "owner",
+			"slug": "my-saved",
+			"name": "My Saved",
+			"remoteUrl": "https://mcp.example.com/mcp",
+			"remoteOrigin": "https://mcp.example.com",
+			"transport": "streamable-http",
+			"authType": "none",
+			"enabled": true
+		},
+		"sent": %s
+	}`, string(wire.Sent))
+	retestOut, ok, err := handleMcpConnectorRPC("mcp_connector_test", json.RawMessage(retestPayload))
+	if !ok || err != nil {
+		t.Fatalf("mcp_connector_test retest ok=%v err=%v", ok, err)
+	}
+	retestJSON, err := json.Marshal(retestOut)
+	if err != nil {
+		t.Fatalf("marshal retestOut: %v", err)
+	}
+	var retestWire struct {
+		Refusal *struct {
+			Status int `json:"status"`
+			Body   struct {
+				Error string `json:"error"`
+			} `json:"body"`
+		} `json:"refusal"`
+	}
+	if err := json.Unmarshal(retestJSON, &retestWire); err != nil {
+		t.Fatalf("unmarshal retestOut wire: %v", err)
+	}
+	if retestWire.Refusal == nil || retestWire.Refusal.Status != 403 || retestWire.Refusal.Body.Error != "community_mcp_vault_blocked" {
+		t.Fatalf("expected 403 community_mcp_vault_blocked refusal across JSON boundary, got %s", string(retestJSON))
 	}
 }

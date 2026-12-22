@@ -393,8 +393,12 @@ export async function resolveMcpServerForCaller(
   params: AccessPolicyOptions & { vaultStore: McpVaultStore; callerUserId: string; ref: string },
 ): Promise<{ ok: true; ownerUserId: string; server: StoredMcpServerRow; shared: boolean } | AccessPolicyFailure> {
   const rawRef = String(params.ref ?? '');
-  const own = rawRef.trim() ? await params.vaultStore.getServer(params.callerUserId, rawRef.trim()) : null;
-  const snap = own ? { rules: [], shares: [] } : await loadAccessPolicySnapshot(params);
+  const cleanRef = rawRef.trim();
+  const own = cleanRef ? await params.vaultStore.getServer(params.callerUserId, cleanRef) : null;
+  const ownMatches = Boolean(
+    own && (own.id.toLowerCase() === cleanRef.toLowerCase() || own.slug.toLowerCase() === cleanRef.toLowerCase()),
+  );
+  const snap = ownMatches ? { rules: [], shares: [] } : await loadAccessPolicySnapshot(params);
   const res = callCoreWasm<
     ({ ok: true; shared: boolean; ownerUserId: string; slug: string; ref: string } | AccessPolicyFailure)
   >('access_policy_resolve_shared', {

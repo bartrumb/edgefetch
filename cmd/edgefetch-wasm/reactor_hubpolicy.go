@@ -100,13 +100,17 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		var p struct {
 			Rule        mcpfed.AccessRule `json:"rule"`
 			ActorUserID string            `json:"actorUserId"`
-			Now         int64             `json:"now"`
+			Now         *int64            `json:"now"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		if p.Now > 0 || p.ActorUserID != "" {
-			row, rErr := mcpfed.NormalizeAccessRuleRow(p.Rule, p.ActorUserID, p.Now)
+		if p.Now != nil || p.ActorUserID != "" {
+			var now int64
+			if p.Now != nil {
+				now = *p.Now
+			}
+			row, rErr := mcpfed.NormalizeAccessRuleRow(p.Rule, p.ActorUserID, now)
 			if rErr != nil {
 				return map[string]any{"ok": false, "status": rErr.Status, "error": rErr.Error, "message": rErr.Message}, true, nil
 			}
@@ -121,7 +125,7 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 	case "access_policy_normalize_share":
 		var p struct {
 			Share       mcpfed.MCPServerShare `json:"share"`
-			Now         int64                 `json:"now"`
+			Now         *int64                `json:"now"`
 			CheckServer bool                  `json:"checkServer"`
 			Server      *struct {
 				UserID string `json:"userId"`
@@ -135,8 +139,8 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		if sErr != nil {
 			return map[string]any{"ok": false, "status": sErr.Status, "error": sErr.Error, "message": sErr.Message}, true, nil
 		}
-		if p.Now > 0 {
-			share.CreatedAt = p.Now
+		if p.Now != nil {
+			share.CreatedAt = *p.Now
 		}
 		if p.CheckServer {
 			var ownerID, slug string

@@ -41,11 +41,12 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 	if !h.admitMCPOrigin(w, r) {
 		return
 	}
+	policy := mcpserver.HTTPPolicy()
 	origin := h.publicOriginOf(r)
 	p := h.principalOf(r)
 	if !p.Authenticated {
 		w.Header().Set("WWW-Authenticate", "Bearer")
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": policy.AuthRefusals["unauthorized"].Error})
 		return
 	}
 	switch r.Method {
@@ -54,7 +55,7 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	default:
-		w.Header().Set("Allow", mcpserver.HTTPPolicy().Methods["GET"].Allow)
+		w.Header().Set("Allow", policy.Methods["GET"].Allow)
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}

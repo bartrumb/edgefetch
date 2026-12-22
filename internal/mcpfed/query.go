@@ -60,13 +60,13 @@ var CommunityServerRefusal = ServerRefusal{
 
 // ServerIdentity is what is known about a server. The last three come from the directory that listed it.
 type ServerIdentity struct {
-	Slug         string
-	Name         string
-	RemoteURL    string
-	RemoteOrigin string
-	TrustTier    string
-	Untrusted    bool
-	Source       string
+	Slug         string `json:"slug"`
+	Name         string `json:"name"`
+	RemoteURL    string `json:"remoteUrl"`
+	RemoteOrigin string `json:"remoteOrigin"`
+	TrustTier    string `json:"trustTier"`
+	Untrusted    bool   `json:"untrusted"`
+	Source       string `json:"source"`
 }
 
 // UnmarshalJSON reads an identity that a caller sent: a field of another type counts as absent.

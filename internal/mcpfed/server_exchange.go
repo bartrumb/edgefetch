@@ -1,6 +1,7 @@
 package mcpfed
 
 import (
+	"math"
 	"net/url"
 	"strings"
 	"time"
@@ -18,15 +19,16 @@ const (
 )
 
 // ExchangeBudget computes the clamped exchange deadline (epoch ms) and remaining response byte cap.
-func ExchangeBudget(nowMs int64, timeoutMs *int64) (deadlineAt int64, remainingBytes int) {
+func ExchangeBudget(nowMs int64, timeoutMs *float64) (deadlineAt int64, remainingBytes int) {
 	ms := RemoteMCPTimeoutMs
-	if timeoutMs != nil && *timeoutMs > 0 {
-		ms = *timeoutMs
-		if ms < MinRemoteMCPTimeoutMs {
+	if timeoutMs != nil && !math.IsNaN(*timeoutMs) {
+		switch {
+		case *timeoutMs <= float64(MinRemoteMCPTimeoutMs):
 			ms = MinRemoteMCPTimeoutMs
-		}
-		if ms > RemoteMCPTimeoutMs {
+		case *timeoutMs >= float64(RemoteMCPTimeoutMs):
 			ms = RemoteMCPTimeoutMs
+		default:
+			ms = int64(*timeoutMs)
 		}
 	}
 	return nowMs + ms, MaxRemoteMCPResponseBytes

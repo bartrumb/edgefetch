@@ -94,8 +94,8 @@ func mcpVendorDirectory() (any, error) {
 
 func mcpExchangeBudget(payload json.RawMessage) (any, error) {
 	var p struct {
-		NowMs     int64  `json:"nowMs"`
-		TimeoutMs *int64 `json:"timeoutMs"`
+		NowMs     int64    `json:"nowMs"`
+		TimeoutMs *float64 `json:"timeoutMs"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err

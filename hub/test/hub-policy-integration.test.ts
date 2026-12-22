@@ -9,6 +9,8 @@ import { resetLegacyCallerTokenUsageBufferForTests } from '../src/caller-keys.ts
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache, resetValidatedKeyMemoForTests } from '../src/hub-secrets.ts';
+import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
+import { connectTestNode } from './helpers/test-node.mjs';
 import hubWorker from './helpers/worker-with-node';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
@@ -24,14 +26,32 @@ const VAULT_KEY = 'policy-int-vault-master-key-0123456789abcdef';
 const ORIGIN = 'https://hub.example.com';
 const MAPS_URL = 'https://mapstools.example.com/mcp';
 const ALICE_MAPS_KEY = 'AIzaALICE_PRIVATE_MAPS_KEY_123';
-// The hub's own web searches go out with the global fetch. No test may reach the real service.
-const noResults = async (_req: Request): Promise<Response> => Response.json({ organic: [] });
-let answerSearch = noResults;
+const RELAY_NODE_BUSY_503_ERROR_REPLY = {
+  status: 503,
+  headers: { 'content-type': 'application/json' },
+  bodyB64: btoa(JSON.stringify({ ok: false, error: 'relay_node_busy' })),
+};
+const RELAY_RESPONSE_TOO_LARGE_502_ERROR_REPLY = {
+  status: 502,
+  headers: { 'content-type': 'application/json' },
+  bodyB64: btoa(JSON.stringify({ ok: false, error: 'relay_response_too_large' })),
+};
+
+function upstreamCatalogOutage503ErrorResponse(): Response {
+  return new Response('Service Unavailable', { status: 503, headers: { 'content-type': 'text/plain' } });
+}
+
+// The hub's own keyed Serper web searches go out with global fetch; intercept only google.serper.dev.
+const emptySerperSearchWireProtocolReply = async (_req: Request): Promise<Response> => Response.json({ organic: [] });
+let serperSearchWireProtocolHandler = emptySerperSearchWireProtocolReply;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = new Request(input, init);
-  return req.url.startsWith('https://google.serper.dev/') ? answerSearch(req) : realFetch(req);
+  return req.url.startsWith('https://google.serper.dev/') ? serperSearchWireProtocolHandler(req) : realFetch(req);
 }) as typeof fetch;
+test.after(() => {
+  globalThis.fetch = realFetch;
+});
 
 const SERPER_OVERRIDE = 'serper-override-value-XYZ-987';
 
@@ -53,7 +73,7 @@ async function setup() {
   const otlpBodies: string[] = [];
   const mapsCalls: Array<{ method: string; key: string | null; args?: unknown }> = [];
 
-  const mcpRemote = async (req: Request): Promise<Response> => {
+  const googleMapsMcpWireProtocolServer = async (req: Request): Promise<Response> => {
     const rpc = JSON.parse(await req.text()) as { id?: number | string; method?: string; params?: Record<string, unknown> };
     mapsCalls.push({ method: String(rpc.method), key: req.headers.get('x-goog-api-key'), args: rpc.params?.arguments });
     if (req.headers.get('x-goog-api-key') !== ALICE_MAPS_KEY) return new Response('Unauthorized', { status: 401 });
@@ -109,8 +129,11 @@ async function setup() {
       for (const rs of parsed.resourceSpans ?? []) for (const ss of rs.scopeSpans ?? []) otlpSpans.push(...(ss.spans ?? []));
       return new Response('{}', { status: 200 });
     }
-    if (`${u.origin}${u.pathname}` === MAPS_URL && req.method === 'POST') return mcpRemote(req);
+    if (`${u.origin}${u.pathname}` === MAPS_URL && req.method === 'POST') return googleMapsMcpWireProtocolServer(req);
     if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    if (u.hostname === 'example.com' || u.hostname === 'acmewidgets.com' || u.hostname.endsWith('.acmewidgets.com')) {
+      return capturedFixtureResponse('example-com-index-html');
+    }
     return new Response('not found', { status: 404 });
   };
 
@@ -468,21 +491,35 @@ test('policy integration: members share their own MCP server; shared calls unsea
     assert.ok(h.mapsCalls.some((c) => c.method === 'tools/call' && c.key === ALICE_MAPS_KEY));
     assert.ok(!JSON.stringify(companyJson).includes(ALICE_MAPS_KEY));
 
-    // A node that builds the profile gets the Maps answer, never the key or the server.
+    // A real connected Go node that builds the profile gets the Maps answer, never the key or the server.
     Object.assign(h.env, { AGENT_TOKEN: 'agent-token-for-node-processing-0123456789', SEC_CONTACT: 'ops@example.com' });
     const relayed: string[] = [];
+    const companyGoSite = {
+      fetchSite: async (url: string) => {
+        const u = new URL(url);
+        if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+        if (u.hostname === 'acmewidgets.com' || u.hostname.endsWith('.acmewidgets.com')) {
+          return capturedFixtureResponse('docs-uv-index-html');
+        }
+        return new Response('not found', { status: 404 });
+      },
+      search: async () => ({ status: 200, results: [], failedProviders: 0 }),
+    };
+    const runCompanyGoNode = connectTestNode(companyGoSite);
     const node = h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (raw) => {
-        const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string };
+        const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay?: Record<string, unknown> };
         if (m.type !== 'relay') return;
         relayed.push(raw);
-        void h.call('/agent/relay-reply', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${h.env.AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
-          body: JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":true,"name":"from the node"}') }),
-        });
+        void runCompanyGoNode({ relay: m.relay }).then((replyJson) =>
+          h.call('/agent/relay-reply', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${h.env.AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
+            body: replyJson,
+          }),
+        );
       },
     });
     const profile = async (extra: object = {}) => {
@@ -491,7 +528,9 @@ test('policy integration: members share their own MCP server; shared calls unsea
         headers: { ...h.bearer('gh_202'), 'content-type': 'application/json' },
         body: JSON.stringify({ name: 'Acme Widgets', domain: 'acmewidgets.com', ...extra }),
       });
-      assert.equal(((await res.json()) as { name?: string }).name, 'from the node');
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('x-crawler-via'), 'agent:site-node');
+      assert.equal(((await res.json()) as { ok?: boolean }).ok, true);
       return (JSON.parse(relayed.at(-1)!) as { relay: { path: string; search?: string; company?: { places?: string; secContact?: string } } }).relay;
     };
     const asked = await profile();
@@ -752,15 +791,24 @@ test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node 
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
     Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<{ jobId: string; jobNonce: string; relay: { method: string; path: string; headers: Record<string, string>; bodyB64?: string } }> = [];
-    const nodeAnswer = { ok: true, url: 'https://example.com/', markdown: '# answered by the node' };
-    const reply = (m: { jobId: string; jobNonce: string }, site: string, nonce = m.jobNonce) =>
+    const exampleGoSite = {
+      fetchSite: async (url: string) => {
+        if (new URL(url).pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+        }
+        return capturedFixtureResponse('example-com-index-html');
+      },
+      search: async () => ({ status: 503, results: [], failedProviders: 0 }),
+    };
+    const runExampleGoNode = connectTestNode(exampleGoSite);
+    const postReply = (m: { jobId: string; jobNonce: string }, site: string, nonce: string, body: string) =>
       h.call('/agent/relay-reply', {
         method: 'POST',
         headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': site, 'x-job-id': m.jobId, 'x-job-nonce': nonce, 'content-type': 'application/json' },
-        body: JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify(nodeAnswer)) }),
+        body,
       });
     const replies: Promise<Response>[] = [];
-    const wrongReplies: Promise<Response>[] = [];
+    const wrongReplies: Response[] = [];
     h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
@@ -768,10 +816,16 @@ test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node 
         const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: (typeof relayed)[number]['relay'] };
         if (m.type !== 'relay') return;
         relayed.push(m);
-        // Wrong node, then wrong nonce: both refused. Then the real answer.
-        wrongReplies.push(reply(m, 'site-other'));
-        wrongReplies.push(reply(m, 'site-node', 'x'.repeat(32)));
-        replies.push(reply(m, 'site-node'));
+        replies.push(
+          (async () => {
+            // Wrong node, then wrong nonce: both refused while the job is still open. Then the real Go node answer.
+            const forgedBody = JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false}') });
+            wrongReplies.push(await postReply(m, 'site-other', m.jobNonce, forgedBody));
+            wrongReplies.push(await postReply(m, 'site-node', 'x'.repeat(32), forgedBody));
+            const replyJson = await runExampleGoNode({ relay: m.relay });
+            return await postReply(m, 'site-node', m.jobNonce, replyJson);
+          })(),
+        );
       },
     });
 
@@ -783,7 +837,11 @@ test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node 
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-crawler-via'), 'agent:site-node');
     // As for every scrape, the hub names the node that answered.
-    assert.deepEqual(await res.json(), { via: 'agent:site-node', ...nodeAnswer });
+    const scrapeJson = (await res.json()) as { ok?: boolean; via?: string; url?: string; markdown?: string };
+    assert.equal(scrapeJson.ok, true);
+    assert.equal(scrapeJson.via, 'agent:site-node');
+    assert.equal(scrapeJson.url, 'https://example.com/');
+    assert.match(String(scrapeJson.markdown ?? ''), /documentation examples without needing permission/);
 
     assert.equal(relayed.length, 1);
     const env = relayed[0]!.relay;
@@ -795,7 +853,7 @@ test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node 
     assert.ok(!('interact' in sentBody), 'smuggled fields are stripped before forwarding');
 
     for (const [path, payload] of [
-      ['/v1/extract', { urls: ['https://example.com/'], query: 'anything' }],
+      ['/v1/extract', { urls: ['https://example.com/'], query: 'permission' }],
       ['/v1/map', { url: 'https://example.com/' }],
     ] as const) {
       const send = (body: Record<string, unknown>) =>
@@ -805,8 +863,12 @@ test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node 
           body: JSON.stringify(body),
         });
       const answered = await send(payload);
+      assert.equal(answered.status, 200, path);
       assert.equal(answered.headers.get('x-crawler-via'), 'agent:site-node', path);
-      assert.deepEqual(await answered.json(), nodeAnswer, path);
+      const answeredBody = (await answered.json()) as { ok?: boolean; results?: unknown[]; links?: unknown[] };
+      assert.equal(answeredBody.ok, true, path);
+      if (path === '/v1/extract') assert.ok(Array.isArray(answeredBody.results) && answeredBody.results.length >= 1, path);
+      if (path === '/v1/map') assert.ok(Array.isArray(answeredBody.links), path);
       assert.equal(relayed.at(-1)!.relay.path, path);
       const before = relayed.length;
       const withCookies = await send({ ...payload, cookies: 'session=1' });
@@ -814,9 +876,9 @@ test('node processing: scrapes, extracts and maps are answered by a 2.9.4+ node 
       assert.equal(relayed.length, before, `${path} with caller cookies never reaches a node`);
     }
 
-    const wrong = await Promise.all(wrongReplies);
-    for (const w of wrong) assert.equal(w.status, 404, 'only the right node with the right nonce can answer');
     assert.equal((await Promise.all(replies))[0]!.status, 200);
+    assert.ok(wrongReplies.length >= 2);
+    for (const w of wrongReplies) assert.equal(w.status, 404, 'only the right node with the right nonce can answer');
     const unauth = await h.call('/agent/relay-reply', { method: 'POST', headers: { 'x-job-id': 'abcdefgh', 'x-job-nonce': 'abcdefgh' }, body: '{}' });
     assert.equal(unauth.status, 401, 'nodes must authenticate to reply');
   } finally {
@@ -830,8 +892,16 @@ test('node processing: a node acts for a member, and the page it sends back is s
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
     Object.assign(h.env, { AGENT_TOKEN, ARTIFACTS: new NodeFsR2Bucket(dir) });
-    const page = `# Guide\n\n${'Useful text about the product. '.repeat(40)}`;
-    const id = `md:${createHash('sha256').update(page).digest('hex')}`;
+    const docsGoSite = {
+      fetchSite: async (url: string) => {
+        if (new URL(url).pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+        }
+        return capturedFixtureResponse('docs-uv-index-html');
+      },
+      search: async () => ({ status: 503, results: [], failedProviders: 0 }),
+    };
+    const runDocsGoNode = connectTestNode(docsGoSite);
     const callers: unknown[] = [];
     h.coordinator.connectNode({
       siteId: 'site-node',
@@ -840,16 +910,17 @@ test('node processing: a node acts for a member, and the page it sends back is s
         const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: { userId?: string } };
         if (m.type !== 'relay') return;
         callers.push(m.relay.userId);
-        void h.call('/agent/relay-reply', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-            bodyB64: btoa(JSON.stringify({ ok: true, markdown: page.slice(0, 50), truncated: true, markdownArtifactId: id })),
-            // Not marked private: this hub decides, because it knows who asked.
-            artifacts: [{ markdown: page }],
-          }),
+        void runDocsGoNode({ relay: m.relay }).then((replyJson) => {
+          // Strip `private` from node artifacts to prove the hub decides visibility from the authenticated caller.
+          const parsedReply = JSON.parse(replyJson) as { artifacts?: Array<{ markdown: string; private?: boolean }> };
+          if (Array.isArray(parsedReply.artifacts)) {
+            parsedReply.artifacts = parsedReply.artifacts.map(({ markdown }) => ({ markdown }));
+          }
+          return h.call('/agent/relay-reply', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
+            body: JSON.stringify(parsedReply),
+          });
         });
       },
     });
@@ -857,20 +928,21 @@ test('node processing: a node acts for a member, and the page it sends back is s
       h.call('/v1/scrape', {
         method: 'POST',
         headers: { ...headers, 'content-type': 'application/json' },
-        body: JSON.stringify({ url: 'https://example.com/guide', maxChars: 50, ...body }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/', maxChars: 50, noCache: true, ...body }),
       });
-    const read = (headers: Record<string, string>) => h.call(`/v1/artifacts/${id}`, { headers });
     const owner = { authorization: `Bearer ${OWNER_SECRET}` };
 
     const res = await scrape(h.bearer('gh_101'));
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-crawler-via'), 'agent:site-node');
     assert.equal(res.headers.get('cache-control'), 'private, no-store');
-    assert.equal(((await res.json()) as { markdownArtifactId: string }).markdownArtifactId, id);
+    const { markdownArtifactId: id } = (await res.json()) as { markdownArtifactId: string };
+    assert.match(id, /^md:[0-9a-f]{64}$/);
+    const read = (headers: Record<string, string>) => h.call(`/v1/artifacts/${id}`, { headers });
 
     const own = await read(h.bearer('gh_101'));
     assert.equal(own.status, 200, 'the member reads the page a node processed');
-    assert.ok((await own.text()).includes('Useful text about the product.'));
+    assert.match(await own.text(), /extremely fast Python package and project manager/i);
     assert.notEqual((await read(h.bearer('gh_202'))).status, 200, 'another member does not');
 
     // The owner's public page is stored once for the owner, and still not under another member's name.
@@ -894,6 +966,16 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
     Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<{ path: string; userId?: string; keepNothing?: boolean; robotsBypassHosts?: string[] }> = [];
+    const exampleGoSite = {
+      fetchSite: async (url: string) => {
+        if (new URL(url).pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+        }
+        return capturedFixtureResponse('example-com-index-html');
+      },
+      search: async () => ({ status: 503, results: [], failedProviders: 0 }),
+    };
+    const runExampleGoNode = connectTestNode(exampleGoSite);
     let busy = false;
     h.coordinator.connectNode({
       siteId: 'site-node',
@@ -902,14 +984,14 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
         const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: (typeof relayed)[number] };
         if (m.type !== 'relay') return;
         relayed.push({ path: m.relay.path, userId: m.relay.userId, keepNothing: m.relay.keepNothing, ...(m.relay.robotsBypassHosts ? { robotsBypassHosts: m.relay.robotsBypassHosts } : {}) });
-        const answer = busy
-          ? { ok: false, error: 'relay_node_busy' }
-          : { ok: true, url: 'https://example.com/', markdown: '# answered by the node', results: [], links: [] };
-        void h.call('/agent/relay-reply', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
-          body: JSON.stringify({ status: busy ? 503 : 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify(answer)) }),
-        });
+        const headers = { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' };
+        if (busy) {
+          void h.call('/agent/relay-reply', { method: 'POST', headers, body: JSON.stringify(RELAY_NODE_BUSY_503_ERROR_REPLY) });
+          return;
+        }
+        void runExampleGoNode({ relay: m.relay }).then((replyJson) =>
+          h.call('/agent/relay-reply', { method: 'POST', headers, body: replyJson }),
+        );
       },
     });
     const member = { ...h.bearer('gh_101'), 'content-type': 'application/json' };
@@ -919,11 +1001,11 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
     const post = (path: string, body: Record<string, unknown>) => h.call(path, { method: 'POST', headers: member, body: JSON.stringify(body) });
     for (const [label, path, send] of [
       ['MCP scrape', '/v1/scrape', () => tool('scrape', { url })],
-      ['MCP extract', '/v1/extract', () => tool('extract', { urls: [url], query: 'anything' })],
+      ['MCP extract', '/v1/extract', () => tool('extract', { urls: [url], query: 'permission' })],
       ['MCP map', '/v1/map', () => tool('map', { url })],
       ['Firecrawl scrape', '/v1/scrape', () => post('/v2/scrape', { url })],
       ['Firecrawl map', '/v1/map', () => post('/v2/map', { url })],
-      ['Tavily extract', '/v1/extract', () => post('/compat/tavily/extract', { urls: [url], query: 'anything' })],
+      ['Tavily extract', '/v1/extract', () => post('/compat/tavily/extract', { urls: [url], query: 'permission' })],
       ['batch scrape', '/v1/scrape', () => post('/v1/batch/scrape', { urls: [url], sync: true })],
     ] as Array<[string, string, () => Promise<unknown>]>) {
       relayed.length = 0;
@@ -958,23 +1040,38 @@ test('node processing: MCP tools, compatibility routes and batches hand their pa
 test('node processing: a node answers jobs, and this hub runs its web searches without handing over a key', async () => {
   const h = await setup();
   const searched: Array<{ url: string; key: string | null; q: string }> = [];
+  const resendJobUrl = 'https://jobs.ashbyhq.com/resend/404cec1c-35bb-4a66-8778-a47f93521724';
   resetSearchProviderPacingForTests(); // searches without results make the hub skip a provider
-  answerSearch = async (req) => {
+  serperSearchWireProtocolHandler = async (req) => {
     const { q } = (await req.json()) as { q: string };
     searched.push({ url: req.url, key: req.headers.get('x-api-key'), q });
-    return Response.json({ organic: [{ title: 'Engineer', link: 'https://jobs.lever.co/example/1', snippet: 'An opening.' }] });
+    return Response.json({ organic: [{ title: 'Recruiter at Resend', link: resendJobUrl, snippet: 'Resend open role.' }] });
   };
   try {
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
     Object.assign(h.env, { AGENT_TOKEN });
     const raw: string[] = [];
     const replies: Array<{ status: number; body: Record<string, unknown> }> = [];
+    let cachedHubSearchReply: Record<string, unknown> = { status: 200, results: [], failedProviders: 0 };
+    const jobsGoSite = {
+      fetchSite: async (url: string) => {
+        const u = new URL(url);
+        if (u.pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+        }
+        if (u.hostname === 'api.ashbyhq.com') return capturedFixtureResponse('ashby-board-jobs');
+        if (u.hostname === 'jobs.ashbyhq.com') return capturedFixtureResponse('ashby-job-posting-html');
+        return new Response('not found', { status: 404 });
+      },
+      search: async () => cachedHubSearchReply,
+    };
+    const runJobsGoNode = connectTestNode(jobsGoSite);
     let done: Promise<unknown> = Promise.resolve();
     h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
       onServerMessage: (text) => {
-        const m = JSON.parse(text) as { type: string; jobId: string; jobNonce: string };
+        const m = JSON.parse(text) as { type: string; jobId: string; jobNonce: string; relay?: Record<string, unknown> };
         if (m.type !== 'relay') return;
         raw.push(text);
         const headers = { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' };
@@ -983,16 +1080,14 @@ test('node processing: a node answers jobs, and this hub runs its web searches w
           replies.push({ status: res.status, body: (await res.json()) as Record<string, unknown> });
         };
         done = (async () => {
-          await search({ query: 'example engineer jobs', maxResults: 5, mode: 'serper', include_raw_content: true });
+          await search({ query: 'resend recruiter jobs', maxResults: 5, mode: 'serper', include_raw_content: true });
+          cachedHubSearchReply = replies[0]!.body;
           await search({ query: 'x' }, { 'x-job-nonce': 'not-the-nonce' });
           await search({ query: 'x' }, { 'x-agent-site': 'site-other' });
           await search({ query: 'x' }, { authorization: 'Bearer wrong' });
           await search({ query: '' });
-          await h.call('/agent/relay-reply', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":true,"jobs":[]}') }),
-          });
+          const replyJson = await runJobsGoNode({ relay: m.relay });
+          await h.call('/agent/relay-reply', { method: 'POST', headers, body: replyJson });
           await search({ query: 'after the answer' });
         })();
       },
@@ -1000,11 +1095,12 @@ test('node processing: a node answers jobs, and this hub runs its web searches w
     const out = await h.call('/v1/jobs', {
       method: 'POST',
       headers: { ...h.bearer('gh_101'), 'content-type': 'application/json' },
-      body: JSON.stringify({ query: 'engineer', company: 'Example' }),
+      body: JSON.stringify({ query: 'Recruiter', company: 'Resend' }),
     });
     await done;
     assert.equal(out.status, 200);
-    assert.deepEqual(((await out.json()) as { jobs: unknown }).jobs, []);
+    const outJson = (await out.json()) as { jobs?: unknown[] };
+    assert.ok(Array.isArray(outJson.jobs) && outJson.jobs.length >= 1, `expected real Ashby Resend jobs, got ${JSON.stringify(outJson)}`);
     assert.equal(raw.length, 1);
     const { relay } = JSON.parse(raw[0]!) as { relay: { path: string; search: string; userId: string } };
     assert.deepEqual([relay.path, relay.search, relay.userId], ['/v1/jobs', 'serper', 'gh_101']);
@@ -1012,16 +1108,16 @@ test('node processing: a node answers jobs, and this hub runs its web searches w
 
     assert.equal(replies[0]!.status, 200, JSON.stringify(replies[0]));
     assert.equal(replies[0]!.body.status, 200);
-    assert.deepEqual((replies[0]!.body.results as Array<{ url: string }>).map((r) => r.url), ['https://jobs.lever.co/example/1']);
+    assert.deepEqual((replies[0]!.body.results as Array<{ url: string }>).map((r) => r.url), [resendJobUrl]);
     assert.deepEqual(
       replies.slice(1).map((r) => r.status),
       [404, 404, 401, 400, 404],
       'wrong nonce, another node, wrong token, empty query, and a request that is already answered',
     );
-    assert.deepEqual(searched.map((s) => [s.key, s.q]), [[h.env.SERPER_API_KEY, 'example engineer jobs']], 'only the valid search is paid for');
+    assert.deepEqual(searched.map((s) => [s.key, s.q]), [[h.env.SERPER_API_KEY, 'resend recruiter jobs']], 'only the valid search is paid for');
     assert.ok(!JSON.stringify(replies).includes(h.env.SERPER_API_KEY));
   } finally {
-    answerSearch = noResults;
+    serperSearchWireProtocolHandler = emptySerperSearchWireProtocolReply;
     h.coordinator.close();
   }
 });
@@ -1033,7 +1129,31 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
     const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
     Object.assign(h.env, { AGENT_TOKEN });
     const relayed: Array<Record<string, unknown>> = [];
-    const replies: object[] = [];
+    type CatalogStep = 'snap1-stamp' | 'snap2' | 'snap1' | 'partial-503' | 'too-large-502';
+    const steps: CatalogStep[] = [];
+    let currentStep: CatalogStep = 'snap1-stamp';
+    const catalogGoSite = {
+      fetchSite: async (url: string) => {
+        const u = new URL(url);
+        if (u.pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+        }
+        if (u.pathname === '/meta.json') {
+          return capturedFixtureResponse('allbirds-meta-api');
+        }
+        if (u.pathname.includes('/products.json')) {
+          const page = Number(u.searchParams.get('page') ?? '1');
+          if (currentStep === 'partial-503') {
+            return page === 1 ? capturedFixtureResponse('shopify-products-snapshot-1') : upstreamCatalogOutage503ErrorResponse();
+          }
+          if (page > 1) return capturedFixtureResponse('shopify-products-empty-page');
+          return capturedFixtureResponse(currentStep === 'snap2' ? 'shopify-products-snapshot-2' : 'shopify-products-snapshot-1');
+        }
+        return capturedFixtureResponse('example-com-index-html');
+      },
+      search: async () => ({ status: 503, results: [], failedProviders: 0 }),
+    };
+    const runCatalogGoNode = connectTestNode(catalogGoSite);
     h.coordinator.connectNode({
       siteId: 'site-node',
       version: '2.9.4',
@@ -1041,23 +1161,27 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
         const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: { path: string; bodyB64: string } };
         if (m.type !== 'relay') return;
         relayed.push({ path: m.relay.path, ...(JSON.parse(atob(m.relay.bodyB64)) as object) });
-        void h.call('/agent/relay-reply', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' },
-          body: JSON.stringify(replies.shift()),
+        const step = steps.shift()!;
+        currentStep = step;
+        const headers = { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': 'site-node', 'x-job-id': m.jobId, 'x-job-nonce': m.jobNonce, 'content-type': 'application/json' };
+        if (step === 'too-large-502') {
+          void h.call('/agent/relay-reply', { method: 'POST', headers, body: JSON.stringify(RELAY_RESPONSE_TOO_LARGE_502_ERROR_REPLY) });
+          return;
+        }
+        void runCatalogGoNode({ relay: m.relay }).then((replyJson) => {
+          let bodyToSend = replyJson;
+          if (step === 'snap1-stamp') {
+            const parsed = JSON.parse(replyJson) as { bodyB64: string };
+            const inner = JSON.parse(atob(parsed.bodyB64)) as Record<string, unknown>;
+            inner.catalogId = 'cat_nodes_own_id';
+            parsed.bodyB64 = btoa(JSON.stringify(inner));
+            bodyToSend = JSON.stringify(parsed);
+          }
+          return h.call('/agent/relay-reply', { method: 'POST', headers, body: bodyToSend });
         });
       },
     });
     const origin = 'https://shop.example.com';
-    const reply = (prices: number[], status = 'complete') => ({
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-      bodyB64: btoa(JSON.stringify({ ok: true, catalogId: 'cat_nodes_own_id', status, platform: 'shopify', origin, products: prices.length, variants: prices.length, pages: 1, pagesRead: 1, diff: null, createdAt: 'x', updatedAt: 'x' })),
-      catalog: {
-        products: prices.map((price, i) => `${JSON.stringify({ platform: 'shopify', origin, productId: `${i}`, title: `Mug ${i}`, variants: [{ variantId: `${i}`, price, currency: 'CAD', available: true }] })}\n`).join(''),
-        hashes: { products: Object.fromEntries(prices.map((p, i) => [`${i}`, `p${p}`])), variants: Object.fromEntries(prices.map((p, i) => [`${i}::${i}`, `v${p}`])) },
-      },
-    });
     const post = async (body: object, who = 'gh_101') => {
       const res = await h.call('/v1/catalog', { method: 'POST', headers: { ...h.bearer(who), 'content-type': 'application/json' }, body: JSON.stringify(body) });
       return { status: res.status, body: (await res.json()) as Record<string, any> };
@@ -1070,22 +1194,22 @@ test('node processing: a node reads a catalog, and this hub keeps it and compare
     for (const kept of ['in memory', 'in the bucket']) {
       if (kept === 'in the bucket') Object.assign(h.env, { ARTIFACTS: new NodeFsR2Bucket(dir) });
       const shop = kept === 'in memory' ? origin : `${origin}/collections/mugs`;
-      replies.push(reply([9, 10, 11]), reply([9, 12, 11]), reply([9]), reply([9, 12], 'partial'));
+      steps.push('snap1-stamp', 'snap2', 'snap1', 'partial-503');
       const first = (await post({ url: shop, pauseMs: 1000, sync: true })).body;
       assert.notEqual(first.catalogId, 'cat_nodes_own_id', 'this hub names the run');
-      assert.deepEqual([first.status, first.products, first.diff, first.visibility], ['complete', 3, null, 'private'], kept);
+      assert.deepEqual([first.status, first.products, first.diff, first.visibility], ['complete', 5, null, 'private'], kept);
       assert.deepEqual(relayed.at(-1), { path: '/v1/catalog', url: shop, pauseMs: 1000 });
       const records = await read(`${first.catalogId}/records?limit=2`);
-      assert.deepEqual([records.body.totalProducts, records.body.records.map((r: { title: string }) => r.title)], [3, ['Mug 0', 'Mug 1']], kept);
+      assert.deepEqual([records.body.totalProducts, records.body.records.map((r: { title: string }) => r.title)], [5, ['Sudo', 'Self Reference']], kept);
       assert.equal((await read(`${first.catalogId}/records`, 'gh_202')).status, 404, 'another member cannot read it');
 
-      assert.equal((await post({ url: shop })).body.diff.changed, 1, kept);
+      assert.equal((await post({ url: shop })).body.diff.added, 16, kept);
       const shrunk = (await post({ url: shop })).body;
-      assert.deepEqual([shrunk.warning, shrunk.previousProducts, shrunk.diff.removed], ['shrink', 3, 2], kept);
-      assert.equal((await post({ url: shop })).body.diff, null, 'an unfinished run is not compared');
+      assert.deepEqual([shrunk.warning, shrunk.previousProducts, shrunk.diff.removed], ['shrink', 21, 16], kept);
+      assert.equal((await post({ url: shop, maxPages: 2 })).body.diff, null, 'an unfinished run is not compared');
     }
 
-    replies.push({ status: 502, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_response_too_large"}') });
+    steps.push('too-large-502');
     const failed = (await post({ url: origin })).body;
     assert.deepEqual([failed.ok, failed.status, failed.reason], [false, 'partial', 'relay_response_too_large']);
   } finally {
@@ -1218,17 +1342,18 @@ test('engine calls: on a warm isolate, public routes never call the Go engine, a
 
 test('the hub never requests a site itself: without a connected node every fetch route fails and no site is contacted', async () => {
   const requested: string[] = [];
-  const record = (async (input: RequestInfo | URL) => {
+  const unexpectedOutboundFetchSentinel = (async (input: RequestInfo | URL) => {
     requested.push(input instanceof Request ? input.url : String(input));
-    return new Response('<html><body><main><p>from the hub</p></main></body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    return capturedFixtureResponse('example-com-index-html');
   }) as typeof fetch;
+  const hubCoord = new LocalAgentHubCoordinator(':memory:');
   const env = {
-    AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
+    AGENT_HUB: hubCoord.asNamespace() as never,
     CALLER_TOKEN: OWNER_SECRET,
     EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
     CRAWL4AI_API_URL: 'https://renderer.example.net',
-    SAFE_FETCH: record,
-    SAFE_PUBLIC_FETCH: record,
+    SAFE_FETCH: unexpectedOutboundFetchSentinel,
+    SAFE_PUBLIC_FETCH: unexpectedOutboundFetchSentinel,
   };
   const pending: Promise<unknown>[] = [];
   const ctx = {
@@ -1237,8 +1362,8 @@ test('the hub never requests a site itself: without a connected node every fetch
   } as unknown as ExecutionContext;
   const url = 'https://site.example.com/page';
   const fetchBody = { requests: [{ id: '1', url, kind: 'page' }] };
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = record;
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = unexpectedOutboundFetchSentinel;
   try {
     for (const [path, body] of [
       ['/fetch?target=auto', fetchBody],
@@ -1261,10 +1386,11 @@ test('the hub never requests a site itself: without a connected node every fetch
       const text = await res.text();
       await Promise.all(pending.splice(0));
       assert.ok(res.status === 503 || /no_agents|No remote worker nodes/.test(text), `${path}: ${res.status} ${text.slice(0, 200)}`);
-      assert.equal(text.includes('from the hub'), false, path);
+      assert.equal(text.includes('Example Domain'), false, path);
     }
   } finally {
-    globalThis.fetch = realFetch;
+    globalThis.fetch = prevFetch;
+    hubCoord.close();
   }
   assert.deepEqual(requested, []);
 });

@@ -53,6 +53,7 @@ func (w *htmlMarkdownWriter) write(html string) string {
 	md = w.writeInlineCode(md)
 	md = w.writeLinkedHeadings(md)
 	md = writeHeadings(md)
+	md = writeDetails(md)
 	md = writeSummaries(md)
 	md = w.writeInlineLinks(md)
 	for _, mark := range textMarks {
@@ -399,6 +400,53 @@ func writeHeadings(html string) string {
 		}
 		return "\n\n" + strings.Repeat("#", int(tag[1]-'0')) + " " + text + "\n\n"
 	}, maxHTMLScanCharsFullDocGo, 8192)
+}
+
+func writeDetails(html string) string {
+	if indexFoldASCIIExtract(html, "<details") < 0 {
+		return html
+	}
+	for range 4 {
+		if indexFoldASCIIExtract(html, "<details") < 0 {
+			break
+		}
+		changed := false
+		html = replacePairedHTMLElementsLinearFullDocGo(html, []string{"details"}, func(_, _, attrs, inner string) string {
+			changed = true
+			parsed := parseTagAttrsFullDocGo(attrs)
+			openVal, hasOpen := parsed["open"]
+			isOpen := hasOpen && !strings.EqualFold(strings.TrimSpace(openVal), "false")
+
+			label := ""
+			bodyInner := inner
+			if indexFoldASCIIExtract(inner, "<summary") >= 0 {
+				took := false
+				bodyInner = replacePairedHTMLElementsLinearFullDocGo(inner, []string{"summary"}, func(full, _, _, sumInner string) string {
+					if took {
+						return full
+					}
+					took = true
+					text := reSummarySeeAllFullDocGo.ReplaceAllString(cleanInlineHTMLMarkdownProseFullDocGo(sumInner), "")
+					label = cleanHeadingPermalinksFullDocGo(text)
+					return ""
+				}, maxHTMLScanCharsFullDocGo, 4096)
+			}
+			kind := "Collapsed section"
+			if isOpen {
+				kind = "Expanded section"
+			}
+			header := "\n\n> [" + kind + "]\n\n"
+			if label != "" {
+				header = "\n\n> [" + kind + ": **" + label + "**]\n\n"
+			}
+			footer := "\n\n> [/" + kind + "]\n\n"
+			return header + strings.TrimSpace(bodyInner) + footer
+		}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+		if !changed {
+			break
+		}
+	}
+	return html
 }
 
 func writeSummaries(html string) string {

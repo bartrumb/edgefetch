@@ -41,7 +41,7 @@ type tool struct {
 }
 
 var tools = map[string]tool{
-	"scrape":            {scope: scopeFetch, readsPages: true, sites: theURL, args: scrapeArgs},
+	"scrape":            {scope: scopeFetch, readsPages: true, sites: scrapeSites, args: scrapeArgs},
 	"extract":           {scope: scopeFetch, readsPages: true, sites: allURLs},
 	"map":               {scope: scopeFetch, readsPages: true, sites: theURL},
 	"crawl":             {scope: scopeFetch, readsPages: true, sites: crawledURL},
@@ -72,6 +72,17 @@ func (t tool) missingScope(scopes []string) string {
 }
 
 func theURL(args object) []any { return []any{args["url"]} }
+
+func scrapeSites(args object) []any {
+	if args["urls"] != nil {
+		sites := allURLs(args)
+		if args["url"] != nil {
+			sites = append([]any{args["url"]}, sites...)
+		}
+		return sites
+	}
+	return theURL(args)
+}
 
 func allURLs(args object) []any {
 	entries, _ := args["urls"].([]any)

@@ -182,3 +182,38 @@ func TestNodeRequestEnvelopeShapePageAndScreenshots(t *testing.T) {
 		t.Fatalf("attached=%+v", attached)
 	}
 }
+
+func TestReadMultiURLScrapePlan(t *testing.T) {
+	urls := make([]any, 20)
+	for i := range urls {
+		urls[i] = "https://example.com/p"
+	}
+	plan := Read(map[string]any{
+		"urls":         urls,
+		"maxAgeMs":     float64(60000),
+		"collectionId": "docs",
+		"formats":      []any{"markdown", "summary", "changes"},
+	}, Caller{Path: "/v1/scrape", UserID: "owner", HasBucket: true})
+	if plan.Refusal != nil {
+		t.Fatalf("unexpected refusal: %+v", plan.Refusal)
+	}
+	if len(plan.PageURLs) != MaxScrapeURLs {
+		t.Fatalf("expected PageURLs capped at %d, got %d", MaxScrapeURLs, len(plan.PageURLs))
+	}
+	if plan.TakesCached {
+		t.Fatalf("multi-URL scrape must not enable single-URL onlyCached probe")
+	}
+	if plan.CollectionID == "" {
+		t.Fatalf("multi-URL scrape should keep CollectionID for per-page indexing")
+	}
+	if plan.Summary || plan.Changes != nil || plan.JSON != nil {
+		t.Fatalf("multi-URL scrape must skip single-page summary/changes/json hub parts: %+v", plan)
+	}
+	shaped := ShapeReply(ShapeReplyInput{
+		Path: "/v1/scrape", SiteID: "s1",
+		Refused: []RefusedPage{{URL: "https://a.test/", Status: 403, Body: map[string]any{"error": "key_missing", "message": "need key"}}},
+	})
+	if len(shaped.AppendedFailed) != 1 || shaped.AppendedFailed[0]["url"] != "https://a.test/" {
+		t.Fatalf("expected ShapeReply AppendedFailed on /v1/scrape refusal, got %+v", shaped)
+	}
+}

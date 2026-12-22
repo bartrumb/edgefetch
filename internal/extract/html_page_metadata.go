@@ -26,7 +26,7 @@ func readHTMLPageMetadata(html, baseURL string) htmlPageMetadata {
 	r := pageMetadataReader{baseURL: baseURL, faviconRank: 2}
 	if hasJSONLDScript(html) {
 		r.structuredData = flattenJsonLdEntitiesFullDocGo(html)
-		r.schema = extractSchemaMetadataAndBodyFullDocGo(r.structuredData)
+		r.schema = extractSchemaMetadataAndBodyFullDocGo(r.structuredData, baseURL)
 	}
 	if t := documentTitle(html); !isPlaceholderMetaValueFullDocGo(t) {
 		r.title = t

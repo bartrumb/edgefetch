@@ -47,7 +47,26 @@ func OpenScrape(payload map[string]any, userID string, mayCallServers bool) Scra
 	}
 	s.Private = callerinput.IsPrivate(s.Payload, userID)
 	address, _ := s.Payload["url"].(string)
-	if address = strings.TrimSpace(address); address != "" && mayCallServers && s.Payload["useConnectedMcp"] != false {
+	address = strings.TrimSpace(address)
+	if rawURLs, hasURLs := s.Payload["urls"]; hasURLs && rawURLs != nil {
+		if address != "" {
+			s.Refusal = refuse(400, "invalid_input", "pass either url or urls, not both").Refusal
+			return s
+		}
+		entries, ok := rawURLs.([]any)
+		if !ok || len(entries) == 0 || len(entries) > 15 {
+			s.Refusal = refuse(400, "invalid_urls", "urls must contain 1 to 15 public https:// URLs").Refusal
+			return s
+		}
+		for _, item := range entries {
+			if u, isStr := item.(string); !isStr || strings.TrimSpace(u) == "" {
+				s.Refusal = refuse(400, "invalid_urls", "urls must contain 1 to 15 public https:// URLs").Refusal
+				return s
+			}
+		}
+		return s
+	}
+	if address != "" && mayCallServers && s.Payload["useConnectedMcp"] != false {
 		query, _ := s.Payload["query"].(string)
 		s.Server = &ServerRead{TargetURL: address, Query: query, Prefer: prefers, AllowedTools: tools}
 	}

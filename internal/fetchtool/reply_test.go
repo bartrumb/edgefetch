@@ -211,3 +211,35 @@ func TestPlanRawFallback(t *testing.T) {
 		t.Fatalf("RawFallback ok=%+v", ok)
 	}
 }
+
+func TestAutoKindSVGAndStructuredTextAssets(t *testing.T) {
+	for _, tc := range []struct {
+		u          string
+		wantKind   string
+		wantAccept string
+	}{
+		{"https://docs.example.com/diagrams/review.svg", "text", "image/svg+xml"},
+		{"https://docs.example.com/media/captions.vtt", "text", "text/vtt"},
+	} {
+		plan := NewPlan(Call{Args: map[string]any{"url": tc.u}}, now)
+		if plan.Problem != "" || len(plan.Requests) != 1 {
+			t.Fatalf("%s: unexpected plan: %+v", tc.u, plan)
+		}
+		req := plan.Requests[0]
+		if req.Kind != tc.wantKind || !req.KindAuto || req.Accept != tc.wantAccept {
+			t.Fatalf("%s: got kind=%q auto=%v accept=%q, want (%q, true, %q)", tc.u, req.Kind, req.KindAuto, req.Accept, tc.wantKind, tc.wantAccept)
+		}
+	}
+
+	// Extensionless URL returning image/svg+xml when kind was auto-detected promotes kind to "text".
+	got := finish(t, 100, nil,
+		`{"id":"1","url":"https://docs.example.com/diagram","status":200,"outcome":"ok","kind":"page","contentType":"image/svg+xml","body":"<svg/>"}`,
+		`{"id":"2","url":"https://docs.example.com/photo","status":200,"outcome":"skip","kind":"page","contentType":"image/png"}`,
+	)
+	if got.Changes[0]["kind"] != "text" {
+		t.Fatalf("expected autoKind image/svg+xml to promote kind to text, got %v", got.Changes[0])
+	}
+	if prob, _ := got.Changes[1]["problem"].(string); strings.Contains(prob, "omit kind to auto-detect") {
+		t.Fatalf("autoKind skip message must not tell caller to omit kind when already omitted: %q", prob)
+	}
+}

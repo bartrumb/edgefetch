@@ -183,3 +183,80 @@ func TestTQEbikeBodyStartsAtProductContentNotNavigation(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailsDisclosureStatePreservedInMarkdown(t *testing.T) {
+	raw := `<!doctype html><html><head><title>Credentials</title></head><body><main>
+		<h1>Profile</h1>
+		<p>Current role summary.</p>
+		<details>
+			<summary>Legacy Certifications (2010-2013)</summary>
+			<ul><li>MCITP Enterprise Administrator</li><li>MCTS Windows Server</li></ul>
+		</details>
+		<details open>
+			<summary>Current Architecture</summary>
+			<p>Comparison check:</p>
+			<pre><code>if a &lt; b { return true }</code></pre>
+		</details>
+		<p>Footer note.</p>
+	</main></body></html>`
+	doc := ExtractHTMLDocumentFull(raw, FullExtractOptions{
+		BaseURL:         "https://docs.example.com/profile/",
+		OnlyMainContent: true,
+		IncludeImages:   true,
+	})
+	md := SanitizeScrapedMarkdown(doc.Markdown)
+	for _, want := range []string{
+		"> [Collapsed section: **Legacy Certifications (2010-2013)**]",
+		"MCITP Enterprise Administrator",
+		"> [/Collapsed section]",
+		"> [Expanded section: **Current Architecture**]",
+		"if a < b { return true }",
+		"> [/Expanded section]",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("expected %q in markdown, got:\n%s", want, md)
+		}
+	}
+}
+
+func TestEmbeddedMediaJSONLDScopedAwayFromPageMetadata(t *testing.T) {
+	raw := `<!doctype html><html><head><title>Talks &amp; Demos</title>
+		<script type="application/ld+json">{
+			"@context": "https://schema.org",
+			"@type": "VideoObject",
+			"name": "Embedded Conference Recording",
+			"url": "https://www.youtube.com/watch?v=demo123",
+			"datePublished": "2023-06-25",
+			"dateModified": "2023-06-26",
+			"author": {"@type": "Person", "name": "Guest Speaker"},
+			"publisher": {"@type": "Organization", "name": "External Conference Venue"}
+		}</script>
+		<script type="application/ld+json">{
+			"@context": "https://schema.org",
+			"@type": "ImageObject",
+			"contentUrl": "https://cdn.example.org/banner.png",
+			"datePublished": "2022-01-10",
+			"publisher": {"@type": "Organization", "name": "Stock Photo Agency"}
+		}</script>
+	</head><body><main>
+		<h1>Talks &amp; Demos</h1>
+		<p>This page lists recent architecture talks and engineering recordings published across several venues.</p>
+	</main></body></html>`
+	const pageURL = "https://docs.example.com/talks/"
+	doc := ExtractHTMLDocumentFull(raw, FullExtractOptions{BaseURL: pageURL, OnlyMainContent: true})
+	if doc.PublishedTime != "" {
+		t.Fatalf("embedded media JSON-LD leaked publishedTime=%q", doc.PublishedTime)
+	}
+	if doc.ModifiedTime != "" {
+		t.Fatalf("embedded media JSON-LD leaked modifiedTime=%q", doc.ModifiedTime)
+	}
+	if doc.SiteName != "" {
+		t.Fatalf("embedded media JSON-LD leaked siteName=%q", doc.SiteName)
+	}
+	if doc.Author != "" {
+		t.Fatalf("embedded media JSON-LD leaked author=%q", doc.Author)
+	}
+	if res := ExtractUniversalSchemaOrg(raw, pageURL, nil); res != nil && res.SchemaType == "VideoObject" {
+		t.Fatalf("embedded VideoObject must not become primary schema.org entity on non-watch page: %+v", res)
+	}
+}

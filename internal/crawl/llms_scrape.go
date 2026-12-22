@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -309,18 +310,49 @@ func (c *Crawler) fetchLlmsIndex(ctx context.Context, target *url.URL, opts Opti
 	return nil
 }
 
-func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, opts Options) (string, bool) {
+type companionMarkdownFetch struct {
+	body         string
+	contentType  string
+	etag         string
+	lastModified string
+	sha256       string
+}
+
+func parseHTTPOrRFC3339Time(raw string) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}, false
+	}
+	if t, err := http.ParseTime(s); err == nil {
+		return t, true
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, true
+	}
+	return time.Time{}, false
+}
+
+func headerFoldValue(hdrs map[string]string, name string) string {
+	for k, v := range hdrs {
+		if strings.EqualFold(strings.TrimSpace(k), name) {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, opts Options) (companionMarkdownFetch, bool) {
 	if mdURL == "" {
-		return "", false
+		return companionMarkdownFetch{}, false
 	}
 	res, raw, ok := c.runAuxiliaryFetch(ctx, mdURL, "text/markdown", opts.MaxBytes, opts)
 	if !ok || res.Status != 200 {
-		return "", false
+		return companionMarkdownFetch{}, false
 	}
 	ct := strings.ToLower(res.ContentType)
 	text := strings.TrimSpace(string(raw))
 	if len(text) < 24 {
-		return "", false
+		return companionMarkdownFetch{}, false
 	}
 	prefixLen := len(text)
 	if prefixLen > 256 {
@@ -328,9 +360,28 @@ func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, o
 	}
 	lowerPrefix := strings.ToLower(text[:prefixLen])
 	if strings.Contains(ct, "text/html") || strings.HasPrefix(lowerPrefix, "<!doctype") || strings.HasPrefix(lowerPrefix, "<html") {
-		return "", false
+		return companionMarkdownFetch{}, false
 	}
-	return text, true
+	sum := sha256.Sum256(raw)
+	etag := res.ETag
+	if etag == "" {
+		etag = headerFoldValue(res.ResponseHeaders, "etag")
+	}
+	lastMod := res.LastModified
+	if lastMod == "" {
+		lastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
+	}
+	compCT := strings.TrimSpace(res.ContentType)
+	if compCT == "" {
+		compCT = "text/markdown; charset=utf-8"
+	}
+	return companionMarkdownFetch{
+		body:         text,
+		contentType:  compCT,
+		etag:         etag,
+		lastModified: lastMod,
+		sha256:       hex.EncodeToString(sum[:]),
+	}, true
 }
 
 func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, rawBody []byte, res *Result) {
@@ -374,16 +425,31 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 				candidate = extract.CandidateCompanionMarkdownURL(targetForLlms)
 			}
 			if preferMd && candidate != "" {
-				if mdBody, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
+				if comp, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
 					disc.CompanionMdURL = candidate
-					disc.UsedCompanionMd = true
-					if r.Query != "" {
-						mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
+					disc.CompanionContentType = comp.contentType
+					disc.CompanionETag = comp.etag
+					disc.CompanionLastModified = comp.lastModified
+					disc.CompanionSHA256 = comp.sha256
+					originLastMod := res.LastModified
+					if originLastMod == "" {
+						originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
 					}
-					if r.RedactPII {
-						mdBody = extract.RedactPII(mdBody)
+					originT, okOrigin := parseHTTPOrRFC3339Time(originLastMod)
+					compT, okComp := parseHTTPOrRFC3339Time(comp.lastModified)
+					if okOrigin && okComp && originT.After(compT) {
+						disc.CompanionStale = true
+					} else {
+						disc.UsedCompanionMd = true
+						mdBody := comp.body
+						if r.Query != "" {
+							mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
+						}
+						if r.RedactPII {
+							mdBody = extract.RedactPII(mdBody)
+						}
+						res.Markdown = mdBody
 					}
-					res.Markdown = mdBody
 				}
 			}
 			res.Llms = disc

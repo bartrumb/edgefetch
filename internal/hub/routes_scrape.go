@@ -32,6 +32,7 @@ const (
 // ScrapeRequest models `POST /v1/scrape` parameters.
 type ScrapeRequest struct {
 	URL             string                   `json:"url"`
+	URLs            []string                 `json:"urls,omitempty"`
 	Formats         []any                    `json:"formats,omitempty"`
 	OnlyMainContent *bool                    `json:"onlyMainContent,omitempty"`
 	IncludeImages   *bool                    `json:"includeImages,omitempty"`
@@ -215,6 +216,17 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 
 func (h *RouteHandler) executeScrapeAnswer(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) *scrapeAnswer {
 	u := strings.TrimSpace(req.URL)
+	if len(req.URLs) > 0 {
+		if u != "" {
+			return &scrapeAnswer{
+				body:    map[string]any{"ok": false, "error": "invalid_input", "message": "pass either url or urls, not both"},
+				via:     "hub",
+				status:  http.StatusBadRequest,
+				problem: "invalid_input",
+			}
+		}
+		return h.executeMultiScrapeAnswer(ctx, req, hdr, ownerID)
+	}
 	// Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
 	if raw, ok := extract.WaybackRawSnapshotURL(u); ok {
 		u = raw
@@ -704,12 +716,45 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 
 	in.FinalURL, in.Status, in.RawBody, in.ContentType, in.Rendered = finalURL, res.Status, rawBody, res.ContentType, res.Rendered
+	originFresh := freshnessFromHeaders(res.ETag, res.LastModified, res.ResponseHeaders)
+	in.ETag, in.LastModified, in.CacheControl, in.UpstreamCacheStatus, in.Age =
+		originFresh.etag, originFresh.lastModified, originFresh.cacheControl, originFresh.upstreamCacheStatus, originFresh.age
+	switch {
+	case companion:
+		in.SourceUsed = "companion_markdown"
+		in.SourceURL = res.Llms.CompanionMdURL
+		in.OriginContentType = res.ContentType
+		in.ContentType = firstNonEmpty(res.Llms.CompanionContentType, "text/markdown; charset=utf-8")
+		in.OriginSHA256 = contentSHA
+		in.CompanionSHA256 = firstNonEmpty(res.Llms.CompanionSHA256, sha256HexStr(in.Markdown))
+		contentSHA = in.CompanionSHA256
+		in.OriginETag = originFresh.etag
+		in.OriginLastModified = originFresh.lastModified
+		in.ETag = extract.SanitizeScrapedMetadataField(res.Llms.CompanionETag, 256)
+		in.LastModified = extract.SanitizeScrapedMetadataField(res.Llms.CompanionLastModified, 256)
+	case res.ContentSource == "origin-markdown":
+		in.SourceUsed = "negotiated_markdown"
+		in.SourceURL = finalURL
+	case in.AlternateURL != "":
+		in.SourceUsed = "adapter_twin"
+		in.SourceURL = in.AlternateURL
+	case isHTML:
+		in.SourceUsed = "origin_html"
+		in.SourceURL = finalURL
+	default:
+		in.SourceUsed = "origin_document"
+		in.SourceURL = finalURL
+	}
 	if isPDF { // a node names the Markdown it made of the file
 		in.ContentType = "application/pdf"
 		in.Title = firstNonEmpty(in.Title, extract.ExtractPDFTitle(in.Markdown, finalURL))
 	}
 	in.Text = firstNonEmpty(in.Text, in.Markdown)
 	out := h.scrapeEnvelope(in)
+	if res.Llms != nil && res.Llms.CompanionStale {
+		addScrapeWarnings(out, fmt.Sprintf("companion Markdown (%s, Last-Modified %s) is older than origin HTML (Last-Modified %s); served live origin HTML instead",
+			res.Llms.CompanionMdURL, res.Llms.CompanionLastModified, originFresh.lastModified))
+	}
 	if contentSHA != "" {
 		out["contentSha256"] = contentSHA
 	}

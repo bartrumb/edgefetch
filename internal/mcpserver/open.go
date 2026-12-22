@@ -477,8 +477,24 @@ func (o *opening) checkQuery(call *Call, args object) object {
 	return nil
 }
 
-// checkScrape checks a scrape that asks for the caller's connected servers.
+// checkScrape checks scrape url/urls shape and connected-server permissions.
 func (o *opening) checkScrape(_ *Call, args object) object {
+	hasURL := trimmed(args["url"]) != ""
+	rawURLs, hasURLsKey := args["urls"]
+	if hasURLsKey && rawURLs != nil {
+		if hasURL {
+			return object{"ok": false, "error": "invalid_input", "message": "pass either url or urls, not both"}
+		}
+		entries, ok := rawURLs.([]any)
+		if !ok || len(entries) == 0 || len(entries) > 15 {
+			return object{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 non-empty https:// URL strings"}
+		}
+		for _, entry := range entries {
+			if trimmed(entry) == "" {
+				return object{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 non-empty https:// URL strings"}
+			}
+		}
+	}
 	if _, problem := mcpfed.CheckScrape(args, slices.Contains(o.Caller.Scopes, scopeMCP)); problem != nil {
 		return object{"ok": false, "error": problem.Code, "message": problem.Message}
 	}

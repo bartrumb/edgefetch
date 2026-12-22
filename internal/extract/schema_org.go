@@ -588,6 +588,7 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 	var fallbackOrg *UniversalSchemaOrgResult
 	fallbackDomainIsVideo := false
 	videoIsPageEntity := false
+	sawEmbeddedVideo := false
 
 	var matched *UniversalSchemaOrgResult
 
@@ -660,11 +661,17 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 			if fallbackDomain == nil && lowerSet["course"] {
 				fallbackDomain = extractDomainEntitySchemaGo(entity, "Course", "course", baseURL)
 			}
-			if fallbackDomain == nil && lowerSet["videoobject"] {
-				fallbackDomain = extractDomainEntitySchemaGo(entity, "VideoObject", "video", baseURL)
-				if fallbackDomain != nil {
-					fallbackDomainIsVideo = true
-					videoIsPageEntity = schemaEntityDescribesPageSchemaGo(entity, baseURL)
+			if lowerSet["videoobject"] {
+				if schemaEntityDescribesPageSchemaGo(entity, baseURL) {
+					if fallbackDomain == nil {
+						fallbackDomain = extractDomainEntitySchemaGo(entity, "VideoObject", "video", baseURL)
+						if fallbackDomain != nil {
+							fallbackDomainIsVideo = true
+							videoIsPageEntity = true
+						}
+					}
+				} else {
+					sawEmbeddedVideo = true
 				}
 			}
 			if fallbackDomain == nil {
@@ -689,7 +696,7 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 
 	// An embedded player's VideoObject (ESPN / NCAA story pages, news sites) must not outrank the page's own
 	// NewsArticle/Article: only a VideoObject that describes this very page (watch pages) keeps precedence.
-	if matched == nil && fallbackItemList == nil && fallbackDomainIsVideo && !videoIsPageEntity && fallbackArticle != nil {
+	if matched == nil && fallbackItemList == nil && ((fallbackDomainIsVideo && !videoIsPageEntity) || sawEmbeddedVideo) && fallbackArticle != nil {
 		if strings.TrimSpace(fallbackArticle.Markdown) == "" {
 			fallbackArticle.Markdown = articleTeaserMarkdownSchemaGo(fallbackArticle)
 		}
@@ -1701,6 +1708,66 @@ func extractArticleSchemaGo(obj map[string]any, schemaType, baseURL string, html
 		HeaderMarkdown: headerMD,
 		Structured:     structured,
 	}
+}
+
+var embeddedMediaSchemaTypesGo = map[string]bool{
+	"videoobject":      true,
+	"audioobject":      true,
+	"imageobject":      true,
+	"mediaobject":      true,
+	"musicvideoobject": true,
+	"clip":             true,
+	"tvclip":           true,
+	"radioclip":        true,
+}
+
+var pageIdentitySchemaTypesGo = map[string]bool{
+	"webpage":               true,
+	"article":               true,
+	"newsarticle":           true,
+	"blogposting":           true,
+	"techarticle":           true,
+	"scholarlyarticle":      true,
+	"report":                true,
+	"profilepage":           true,
+	"aboutpage":             true,
+	"contactpage":           true,
+	"collectionpage":        true,
+	"faqpage":               true,
+	"qapage":                true,
+	"itempage":              true,
+	"person":                true,
+	"organization":          true,
+	"corporation":           true,
+	"newsmediaorganization": true,
+	"localbusiness":         true,
+	"product":               true,
+	"jobposting":            true,
+	"softwareapplication":   true,
+	"webapplication":        true,
+}
+
+// isEmbeddedMediaSchemaEntityGo reports whether a JSON-LD entity is a media object (VideoObject, ImageObject,
+// AudioObject, etc.) embedded inside another page rather than describing the page itself (e.g. a watch page).
+func isEmbeddedMediaSchemaEntityGo(ent map[string]any, baseURL string) bool {
+	if ent == nil {
+		return false
+	}
+	types := normalizeSchemaTypesSchemaGo(ent["@type"])
+	hasMedia := false
+	for _, rawType := range types {
+		t := strings.ToLower(strings.TrimSpace(rawType))
+		if pageIdentitySchemaTypesGo[t] {
+			return false
+		}
+		if embeddedMediaSchemaTypesGo[t] {
+			hasMedia = true
+		}
+	}
+	if !hasMedia {
+		return false
+	}
+	return !schemaEntityDescribesPageSchemaGo(ent, baseURL)
 }
 
 // schemaEntityDescribesPageSchemaGo reports whether a JSON-LD entity's own `url` / `@id` is the page being

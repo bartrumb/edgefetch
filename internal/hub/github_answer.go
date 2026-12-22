@@ -152,11 +152,13 @@ func (h *RouteHandler) gitHubAnswer(ctx context.Context, r scrapeRun) *scrapeAns
 	meta := map[string]any{
 		"title": extract.SanitizeScrapedMetadataField(doc.Title, maxTitleChars), "alternateMarkdownUrl": src.url, "contentType": firstNonEmpty(res.ContentType, defaultType),
 	}
+	applyFreshnessMeta(meta, freshnessFromHeaders(res.ETag, res.LastModified, res.ResponseHeaders))
 	if desc := extract.SanitizeScrapedMetadataField(doc.Description, maxDescriptionChars); desc != "" {
 		meta["description"] = desc
 	}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u,
+		"sourceUsed": "adapter_twin", "sourceUrl": src.url,
 		"status": res.Status, "via": via, "markdown": md, "text": extract.SanitizeScrapedMarkdown(text), "metadata": meta,
 		"contentSha256": sha256HexStr(text),
 	}

@@ -240,14 +240,23 @@ func (r *Result) correctOutcome(autoKind bool, c map[string]any) {
 		// The kind was our guess, so a different kind of text is what the caller wants.
 		r.Outcome, r.Problem, c["problem"] = "ok", "", nil
 	}
-	if autoKind && r.Outcome == "ok" && r.Kind == "page" && isJSONType(r.ContentType) {
-		c["kind"] = "json"
+	if autoKind && r.Outcome == "ok" && r.Kind == "page" {
+		if isJSONType(r.ContentType) {
+			c["kind"] = "json"
+		} else if mt := mediaType(r.ContentType); mt != "text/html" && mt != "application/xhtml+xml" && isText(r.ContentType) {
+			c["kind"] = "text"
+		}
 	}
 	if r.Outcome == "skip" && strings.TrimSpace(r.Problem) == "" {
 		r.Problem = fmt.Sprintf("HTTP %d skipped", r.Status)
 		if arrived {
-			r.Problem = fmt.Sprintf("non-HTML content-type %q skipped for kind=\"page\" (omit kind to auto-detect, or set kind=\"text\" / \"json\")",
-				cmp.Or(r.ContentType, "unknown"))
+			if autoKind {
+				r.Problem = fmt.Sprintf("non-text content-type %q skipped during auto-detection (set kind=\"text\" to force text decoding, or use scrape with formats:[\"rawBase64\"] for binary assets)",
+					cmp.Or(r.ContentType, "unknown"))
+			} else {
+				r.Problem = fmt.Sprintf("non-HTML content-type %q skipped for kind=\"page\" (omit kind to auto-detect, or set kind=\"text\" / \"json\")",
+					cmp.Or(r.ContentType, "unknown"))
+			}
 		}
 		c["problem"] = r.Problem
 	}

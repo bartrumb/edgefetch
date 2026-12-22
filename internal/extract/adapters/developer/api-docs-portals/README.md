@@ -19,7 +19,7 @@ Universal extractor for OpenAPI 2/3 JSON specs, Postman Collection JSON, and Red
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([wave2dDevFormatOpenAPIPostmanJSON](../../../wave2d_dev.go#L255-L454)) | `needs-code:complex-graph-or-state-machine` — Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
+| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([formatOpenAPIOrPostman](../../../dev.go)) | Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
 | `html` | `api-docs-portals` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -424,12 +425,14 @@ func (p *pageReading) readAlternate() {
 		return
 	}
 	if llms := p.res.Llms; !off && llms != nil && llms.UsedCompanionMd && len(strings.TrimSpace(p.res.Markdown)) >= 32 && !reHTMLStart.MatchString(p.res.Markdown) {
-		p.altMarkdown, p.altURL = strings.TrimSpace(p.res.Markdown), firstNonEmpty(llms.CompanionMdURL, p.doc.MarkdownAlternateURL)
+		p.altMarkdown, p.altURL, p.altKind = strings.TrimSpace(p.res.Markdown), firstNonEmpty(llms.CompanionMdURL, p.doc.MarkdownAlternateURL), "companion_markdown"
+		p.altContentType = firstNonEmpty(llms.CompanionContentType, "text/markdown; charset=utf-8")
+		p.altETag, p.altLastModified, p.altSHA256 = llms.CompanionETag, llms.CompanionLastModified, llms.CompanionSHA256
 		return
 	}
 	if file := gitHubFileOf(p.finalURL); file != nil {
 		if text, _, _ := p.h.fetchGitHubText(p.ctx, p.run, file); text != "" {
-			p.altMarkdown, p.altURL = file.document(text, p.finalURL).Markdown, file.url
+			p.altMarkdown, p.altURL, p.altKind = file.document(text, p.finalURL).Markdown, file.url, "adapter_twin"
 		}
 		return
 	}
@@ -437,9 +440,23 @@ func (p *pageReading) readAlternate() {
 	if off || err != nil || alt.Scheme != "https" || !strings.EqualFold(alt.Hostname(), hostOfURL(p.finalURL)) {
 		return
 	}
-	body, _ := p.fetchSource("", crawl.Request{URL: alt.String(), Kind: classify.KindText, Accept: "text/plain"})
+	body, resAlt := p.fetchSource("", crawl.Request{URL: alt.String(), Kind: classify.KindText, Accept: "text/plain"})
 	if text := strings.TrimSpace(body); len(text) >= 32 && !reHTMLStart.MatchString(text) {
-		p.altMarkdown, p.altURL = text, alt.String()
+		altLastMod := firstNonEmpty(resAlt.LastModified, lowerHeadersMap(resAlt.ResponseHeaders)["last-modified"])
+		originLastMod := firstNonEmpty(p.res.LastModified, lowerHeadersMap(p.res.ResponseHeaders)["last-modified"])
+		originT, okOrigin := crawl.ParseHTTPOrRFC3339Time(originLastMod)
+		altT, okAlt := crawl.ParseHTTPOrRFC3339Time(altLastMod)
+		if okOrigin && okAlt && originT.After(altT) {
+			p.staleAltSHA256 = sha256HexStr(body)
+			p.warnings = append(p.warnings, fmt.Sprintf("companion Markdown (%s, Last-Modified %s) is older than origin HTML (Last-Modified %s); served live origin HTML instead",
+				alt.String(), altLastMod, originLastMod))
+			return
+		}
+		p.altMarkdown, p.altURL, p.altKind = text, alt.String(), "companion_markdown"
+		p.altContentType = firstNonEmpty(resAlt.ContentType, "text/markdown; charset=utf-8")
+		p.altETag = firstNonEmpty(resAlt.ETag, lowerHeadersMap(resAlt.ResponseHeaders)["etag"])
+		p.altLastModified = altLastMod
+		p.altSHA256 = sha256HexStr(body)
 	}
 }
 

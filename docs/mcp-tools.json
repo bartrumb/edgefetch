@@ -53,7 +53,9 @@
             "application/atom+xml",
             "application/json",
             "text/calendar",
-            "text/plain"
+            "text/plain",
+            "image/svg+xml",
+            "text/vtt"
           ],
           "description": "Optional Accept header media type override (defaults automatically based on the URL when omitted)."
         },
@@ -153,7 +155,9 @@
             "application/atom+xml",
             "application/json",
             "text/calendar",
-            "text/plain"
+            "text/plain",
+            "image/svg+xml",
+            "text/vtt"
           ],
           "description": "Optional Accept media type for text requests; omit to infer per URL."
         },

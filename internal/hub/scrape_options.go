@@ -215,7 +215,7 @@ func (o scrapeOptions) needsPage() bool {
 
 // wantsHTMLBody reports that Markdown in place of the HTML page, sent by the site or found beside it, will not do.
 func (req ScrapeRequest) wantsHTMLBody(o scrapeOptions) bool {
-	return o.needsPage() || o.wants("links") || req.CheckPromptInjection || (req.PreferOriginMarkdown != nil && !*req.PreferOriginMarkdown)
+	return o.needsPage() || o.wants("links") || o.json != nil || req.CheckPromptInjection || (req.PreferOriginMarkdown != nil && !*req.PreferOriginMarkdown)
 }
 
 // applyTo sets the options on the fetch a node runs.
@@ -328,6 +328,7 @@ func (req ScrapeRequest) cacheURL(u string, o scrapeOptions) string {
 // Fields that identify the answer. Redaction leaves them alone.
 var notRedacted = map[string]bool{
 	"url": true, "finalUrl": true, "via": true, "artifactId": true, "artifactSet": true, "contentSha256": true,
+	"sourceUsed": true, "sourceUrl": true, "originSha256": true, "companionSha256": true, "rawHtmlSameAsHtml": true,
 	"markdownArtifactId": true, "extractorId": true, "contentSource": true, "contentType": true, "timing": true, "trace": true,
 	"rawBase64": true, "screenshot": true, "screenshotBase64": true, "warnings": true, "pdfEngine": true, "ocr": true,
 	"jsonExtractionMode": true, "detected": true, "nextCursor": true, "waybackSnapshotUrl": true, "waybackTimestamp": true,

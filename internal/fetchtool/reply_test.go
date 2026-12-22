@@ -242,4 +242,23 @@ func TestAutoKindSVGAndStructuredTextAssets(t *testing.T) {
 	if prob, _ := got.Changes[1]["problem"].(string); strings.Contains(prob, "omit kind to auto-detect") {
 		t.Fatalf("autoKind skip message must not tell caller to omit kind when already omitted: %q", prob)
 	}
+
+	// Explicit Accept overrides image/svg+xml and text/vtt, plus extensionless structured text promotion.
+	for _, wantAccept := range []string{"image/svg+xml", "text/vtt"} {
+		planAcc := NewPlan(Call{Args: map[string]any{"url": "https://docs.example.com/asset", "kind": "text", "accept": wantAccept}}, now)
+		if planAcc.Problem != "" || len(planAcc.Requests) != 1 || planAcc.Requests[0].Accept != wantAccept {
+			t.Fatalf("expected accept=%q allowed, got %+v", wantAccept, planAcc)
+		}
+	}
+	promo := finish(t, 100, nil,
+		`{"id":"1","url":"https://docs.example.com/a","status":200,"outcome":"ok","kind":"page","contentType":"application/toml","body":"a = 1"}`,
+		`{"id":"2","url":"https://docs.example.com/b","status":200,"outcome":"ok","kind":"page","contentType":"application/sql","body":"SELECT 1;"}`,
+		`{"id":"3","url":"https://docs.example.com/c","status":200,"outcome":"ok","kind":"page","contentType":"application/graphql","body":"query { ok }"}`,
+		`{"id":"4","url":"https://docs.example.com/d","status":200,"outcome":"ok","kind":"page","contentType":"application/x-javascript","body":"var x = 1;"}`,
+	)
+	for i := range 4 {
+		if promo.Changes[i]["kind"] != "text" {
+			t.Fatalf("expected extensionless autoKind item %d to promote kind to text, got %+v", i, promo.Changes[i])
+		}
+	}
 }

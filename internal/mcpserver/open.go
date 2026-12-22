@@ -494,6 +494,13 @@ func (o *opening) checkScrape(_ *Call, args object) object {
 				return object{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 non-empty https:// URL strings"}
 			}
 		}
+		if formats, ok := args["formats"].([]any); ok {
+			for _, f := range formats {
+				if spec, _ := f.(map[string]any); f == any("screenshot") || spec["type"] == "screenshot" {
+					return object{"ok": false, "error": "screenshot_not_supported_for_multi_url", "message": "use single-URL scrape or interact when capturing screenshots"}
+				}
+			}
+		}
 	}
 	if _, problem := mcpfed.CheckScrape(args, slices.Contains(o.Caller.Scopes, scopeMCP)); problem != nil {
 		return object{"ok": false, "error": problem.Code, "message": problem.Message}

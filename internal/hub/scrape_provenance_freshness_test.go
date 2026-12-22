@@ -3,7 +3,11 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -236,5 +240,222 @@ func TestMCPMultiURLScrapeSharedBudgetAndRobotsGuard(t *testing.T) {
 	}
 	if ans := plan.Steps[0].Call.RefuseSites([]string{"allowed.example.com"}); ans == nil || !ans.Failed {
 		t.Fatalf("expected robots bypass refusal when second URL in urls[] is not allowlisted, got %+v", ans)
+	}
+}
+
+type rewriteHostRT struct {
+	base *url.URL
+	rt   http.RoundTripper
+}
+
+func (r rewriteHostRT) RoundTrip(req *http.Request) (*http.Response, error) {
+	cp := req.Clone(req.Context())
+	cp.URL.Scheme = r.base.Scheme
+	cp.URL.Host = r.base.Host
+	return r.rt.RoundTrip(cp)
+}
+
+func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
+	// 1. Live crawl.NewCrawler -> extractSafeResponseHeaders -> scrape.metadata (age + x-vercel-cache).
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/fresh":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("ETag", `W/"live-1"`)
+			w.Header().Set("Last-Modified", "Wed, 22 Apr 2026 12:00:00 GMT")
+			w.Header().Set("Cache-Control", "public, max-age=120")
+			w.Header().Set("Age", "142")
+			w.Header().Set("X-Vercel-Cache", "HIT")
+			_, _ = w.Write([]byte(`<!doctype html><html><head><title>Fresh</title></head><body><main><h1>Fresh</h1><p>Live freshness headers test page with enough words.</p></main></body></html>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	srvURL, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	realCrawler := crawl.NewCrawler(rewriteHostRT{base: srvURL, rt: srv.Client().Transport}, func(*url.URL) error { return nil }, "EdgeFetch-Test/1.0", discardLog)
+	defer func() { _ = realCrawler.Close() }()
+
+	rteLive := newRouteTestEnv(t, nil)
+	rteLive.mockHandler = func(rq crawl.Request, opts crawl.Options) crawl.Result {
+		opts.IncludeBody = true
+		opts.PauseMs = 1
+		opts.RespectRobots = crawl.Bool(false)
+		res := realCrawler.Run(context.Background(), []crawl.Request{rq}, opts)
+		return res[0]
+	}
+	outFresh, _, stFresh := rteLive.handler.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:             "https://cdn.example.com/fresh",
+		DiscoverLlmsTxt: crawl.Bool(false),
+	}, http.Header{}, "owner")
+	if stFresh != 200 {
+		t.Fatalf("live freshness scrape status=%d body=%+v", stFresh, outFresh)
+	}
+	freshMeta, _ := outFresh["metadata"].(map[string]any)
+	if strField(freshMeta["age"]) != "142" || strField(freshMeta["upstreamCacheStatus"]) != "HIT" {
+		t.Fatalf("live crawl stripped freshness headers: age=%v upstreamCacheStatus=%v meta=%+v", freshMeta["age"], freshMeta["upstreamCacheStatus"], freshMeta)
+	}
+
+	// 2. Provenance accuracy when readAlternate skips companion .md (renderMode=always),
+	//    <link rel="alternate" type="text/markdown"> fresh + stale, CompanionStale hashes, and redactPii.
+	const (
+		renderURL  = "https://docs.example.com/render-case/"
+		renderMD   = "https://docs.example.com/render-case/index.md"
+		altFreshU  = "https://docs.example.com/posts/5551234567/guide"
+		altFreshMD = "https://docs.example.com/posts/5551234567/guide.md"
+		altStaleU  = "https://docs.example.com/alt-stale/guide"
+		altStaleMD = "https://docs.example.com/alt-stale/guide.md"
+		staleLlmU  = "https://docs.example.com/llms-stale/"
+		staleLlmMD = "https://docs.example.com/llms-stale/index.md"
+	)
+	rte := newRouteTestEnv(t, nil)
+	rte.hasBrowser = true
+	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		switch rq.URL {
+		case renderURL:
+			return crawl.Result{
+				URL: renderURL, FinalURL: renderURL, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", Rendered: true,
+				Body:     `<!doctype html><html><head><title>Rendered</title></head><body><main><h1>Rendered</h1><p>Browser rendered HTML body text.</p></main></body></html>`,
+				Markdown: "# Rendered\n\nStale or skipped companion markdown.",
+				Llms: &extract.LlmsDiscovery{
+					Found: true, CompanionMdURL: renderMD, UsedCompanionMd: true,
+					CompanionContentType: "text/markdown; charset=utf-8", CompanionSHA256: strings.Repeat("c", 64),
+				},
+			}
+		case altFreshU:
+			return crawl.Result{
+				URL: altFreshU, FinalURL: altFreshU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", LastModified: "Mon, 01 Jan 2026 00:00:00 GMT",
+				Body: `<!doctype html><html><head><title>Alt Guide</title><link rel="alternate" type="text/markdown" href="/posts/5551234567/guide.md"></head><body><main><h1>Alt Guide</h1><p>Origin HTML content.</p></main></body></html>`,
+			}
+		case altFreshMD:
+			return crawl.Result{
+				URL: altFreshMD, FinalURL: altFreshMD, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8", ETag: `W/"alt-md-1"`, LastModified: "Wed, 22 Apr 2026 12:00:00 GMT",
+				Body: "# Alt Guide\n\nClean alternate markdown document with enough length for selection.",
+			}
+		case altStaleU:
+			return crawl.Result{
+				URL: altStaleU, FinalURL: altStaleU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", LastModified: "Wed, 22 Apr 2026 12:00:00 GMT",
+				Body: `<!doctype html><html><head><title>Stale Alt</title><link rel="alternate" type="text/markdown" href="/alt-stale/guide.md"></head><body><main><h1>Stale Alt</h1><p>Fresh live HTML paragraph that must win.</p></main></body></html>`,
+			}
+		case altStaleMD:
+			return crawl.Result{
+				URL: altStaleMD, FinalURL: altStaleMD, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8", LastModified: "Mon, 01 Jan 2026 00:00:00 GMT",
+				Body: "# Stale Alt\n\nOutdated alternate markdown copy from January.",
+			}
+		case staleLlmU:
+			return crawl.Result{
+				URL: staleLlmU, FinalURL: staleLlmU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", LastModified: "Wed, 22 Apr 2026 12:00:00 GMT",
+				Body: `<!doctype html><html><head><title>Stale LLMs</title></head><body><main><h1>Stale LLMs</h1><p>Live origin HTML wins over stale llms companion.</p></main></body></html>`,
+				Llms: &extract.LlmsDiscovery{
+					Found: true, CompanionMdURL: staleLlmMD, UsedCompanionMd: false, CompanionStale: true,
+					CompanionLastModified: "Mon, 01 Jan 2026 00:00:00 GMT", CompanionSHA256: strings.Repeat("d", 64),
+				},
+			}
+		default:
+			return crawl.Result{
+				URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8",
+				Body:        `<html><body><main><h1>Item</h1><p>` + strings.Repeat("Engineering benchmark paragraph with real content. ", 60) + `</p></main></body></html>`,
+			}
+		}
+	}
+
+	// 2a: renderMode=always skips readAlternate -> sourceUsed must honestly be origin_html!
+	outRender, _, stRender := rte.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: renderURL, RenderMode: "always"}, http.Header{}, "owner")
+	if stRender != 200 || outRender["sourceUsed"] != "origin_html" || outRender["sourceUrl"] != renderURL || !strings.Contains(strField(outRender["contentType"]), "text/html") {
+		t.Fatalf("renderMode=always lied about provenance: status=%d sourceUsed=%v sourceUrl=%v ct=%v", stRender, outRender["sourceUsed"], outRender["sourceUrl"], outRender["contentType"])
+	}
+
+	// 2b: fresh <link rel="alternate" type="text/markdown"> + redactPii must not corrupt sourceUrl or hashes.
+	outAltFresh, _, stAltFresh := rte.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: altFreshU, RedactPII: true}, http.Header{}, "owner")
+	if stAltFresh != 200 || outAltFresh["sourceUsed"] != "companion_markdown" || outAltFresh["sourceUrl"] != altFreshMD {
+		t.Fatalf("fresh <link alternate> provenance/redaction mismatch: status=%d sourceUsed=%v sourceUrl=%v", stAltFresh, outAltFresh["sourceUsed"], outAltFresh["sourceUrl"])
+	}
+	altFreshMeta, _ := outAltFresh["metadata"].(map[string]any)
+	if !strings.Contains(strField(outAltFresh["contentType"]), "text/markdown") || strField(altFreshMeta["originContentType"]) != "text/html; charset=utf-8" {
+		t.Fatalf("fresh <link alternate> contentType/originContentType mismatch: ct=%v meta=%+v", outAltFresh["contentType"], altFreshMeta)
+	}
+	if len(strField(outAltFresh["originSha256"])) != 64 || len(strField(outAltFresh["companionSha256"])) != 64 {
+		t.Fatalf("fresh <link alternate> hashes missing or corrupted by redactPii: origin=%q companion=%q", outAltFresh["originSha256"], outAltFresh["companionSha256"])
+	}
+
+	// 2c: stale <link rel="alternate" type="text/markdown"> keeps live HTML, warns, and exposes both hashes.
+	outAltStale, _, stAltStale := rte.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: altStaleU}, http.Header{}, "owner")
+	if stAltStale != 200 || outAltStale["sourceUsed"] != "origin_html" || !strings.Contains(strField(outAltStale["markdown"]), "Fresh live HTML paragraph") {
+		t.Fatalf("stale <link alternate> must keep live HTML: status=%d sourceUsed=%v md=%q", stAltStale, outAltStale["sourceUsed"], outAltStale["markdown"])
+	}
+	if len(strField(outAltStale["originSha256"])) != 64 || len(strField(outAltStale["companionSha256"])) != 64 {
+		t.Fatalf("stale <link alternate> must expose originSha256 & companionSha256: origin=%q companion=%q", outAltStale["originSha256"], outAltStale["companionSha256"])
+	}
+	if !strings.Contains(strings.Join(stringSliceField(outAltStale["warnings"]), " "), "older than origin HTML") {
+		t.Fatalf("stale <link alternate> missing warning: %+v", outAltStale["warnings"])
+	}
+
+	// 2d: CompanionStale from llms.txt also exposes originSha256 and companionSha256.
+	outStaleLlm, _, stStaleLlm := rte.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: staleLlmU}, http.Header{}, "owner")
+	if stStaleLlm != 200 || outStaleLlm["sourceUsed"] != "origin_html" || len(strField(outStaleLlm["originSha256"])) != 64 || strField(outStaleLlm["companionSha256"]) != strings.Repeat("d", 64) {
+		t.Fatalf("llms CompanionStale must expose originSha256 & companionSha256: status=%d origin=%q companion=%q", stStaleLlm, outStaleLlm["originSha256"], outStaleLlm["companionSha256"])
+	}
+
+	// 3. Multi-URL water-filling fairness (10 long pages, maxChars=5000 -> no item starved to 1 char),
+	//    visibility:"private" on outer envelope, and If-None-Match stripped on sub-calls.
+	tenURLs := make([]string, 10)
+	for i := range tenURLs {
+		tenURLs[i] = "https://docs.example.com/fair/" + string(rune('a'+i))
+	}
+	// Warm cache on first URL so it has an ETag for If-None-Match test.
+	firstWarm, _, _ := rte.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: tenURLs[0]}, http.Header{}, "owner")
+	warmETag := strField(firstWarm["_etag"])
+
+	inmHdr := map[string]string{}
+	if warmETag != "" {
+		inmHdr["If-None-Match"] = warmETag
+	}
+	recFair, outFair := doJSONReq(t, rte.handler, "POST", "/v1/scrape", map[string]any{
+		"urls":       tenURLs,
+		"maxChars":   5000,
+		"visibility": "private",
+	}, inmHdr, nil)
+	if recFair.Code != 200 || outFair["visibility"] != "private" || outFair["succeeded"] != float64(10) {
+		t.Fatalf("multi-URL private/fairness/INM failed: code=%d visibility=%v succeeded=%v body=%+v", recFair.Code, outFair["visibility"], outFair["succeeded"], outFair)
+	}
+	fairResults, _ := outFair["results"].([]any)
+	for i, raw := range fairResults {
+		item, _ := raw.(map[string]any)
+		if item["ok"] != true || len(strField(item["markdown"])) < 300 {
+			t.Fatalf("item %d starved or failed under water-filling (len=%d ok=%v)", i, len(strField(item["markdown"])), item["ok"])
+		}
+	}
+
+	// 4. Pure-Go REST preflight parity: empty urls:[], url+urls:[], and multi-URL screenshot refusal.
+	recBoth, outBoth := doJSONReq(t, rte.handler, "POST", "/v1/scrape", map[string]any{
+		"url":  "https://docs.example.com/a",
+		"urls": []string{},
+	}, nil, nil)
+	if recBoth.Code != 400 || outBoth["error"] != "invalid_input" {
+		t.Fatalf("url+urls:[] expected 400 invalid_input, got %d %+v", recBoth.Code, outBoth)
+	}
+	recEmpty, outEmpty := doJSONReq(t, rte.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{},
+	}, nil, nil)
+	if recEmpty.Code != 400 || outEmpty["error"] != "invalid_urls" {
+		t.Fatalf("urls:[] expected 400 invalid_urls, got %d %+v", recEmpty.Code, outEmpty)
+	}
+	recShot, outShot := doJSONReq(t, rte.handler, "POST", "/v1/scrape", map[string]any{
+		"urls":    []string{"https://docs.example.com/a"},
+		"formats": []string{"markdown", "screenshot"},
+	}, nil, nil)
+	if recShot.Code != 400 || outShot["error"] != "screenshot_not_supported_for_multi_url" {
+		t.Fatalf("multi-URL screenshot expected 400 screenshot_not_supported_for_multi_url, got %d %+v", recShot.Code, outShot)
 	}
 }

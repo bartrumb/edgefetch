@@ -197,6 +197,22 @@ func TestDetailsDisclosureStatePreservedInMarkdown(t *testing.T) {
 			<p>Comparison check:</p>
 			<pre><code>if a &lt; b { return true }</code></pre>
 		</details>
+		<details open>
+			<summary>Outer Group</summary>
+			<p>Before inner.</p>
+			<details>
+				<summary>Inner Secret</summary>
+				<p>Hidden detail.</p>
+			</details>
+			<p>After inner.</p>
+		</details>
+		<details>
+			<p>Outer summary-less intro.</p>
+			<details>
+				<summary>Child Only</summary>
+				<p>Child body.</p>
+			</details>
+		</details>
 		<p>Footer note.</p>
 	</main></body></html>`
 	doc := ExtractHTMLDocumentFull(raw, FullExtractOptions{
@@ -212,10 +228,28 @@ func TestDetailsDisclosureStatePreservedInMarkdown(t *testing.T) {
 		"> [Expanded section: **Current Architecture**]",
 		"if a < b { return true }",
 		"> [/Expanded section]",
+		"> [Expanded section: **Outer Group**]",
+		"> [Collapsed section: **Inner Secret**]",
+		"> [Collapsed section]",
+		"> [Collapsed section: **Child Only**]",
 	} {
 		if !strings.Contains(md, want) {
 			t.Fatalf("expected %q in markdown, got:\n%s", want, md)
 		}
+	}
+	// Verify nested markers appear in exact outer -> inner -> /inner -> after -> /outer order.
+	idxOuter := strings.Index(md, "> [Expanded section: **Outer Group**]")
+	idxBefore := strings.Index(md, "Before inner.")
+	idxInner := strings.Index(md, "> [Collapsed section: **Inner Secret**]")
+	idxHidden := strings.Index(md, "Hidden detail.")
+	idxCloseInner := strings.Index(md[idxHidden:], "> [/Collapsed section]")
+	idxAfter := strings.Index(md, "After inner.")
+	idxCloseOuter := strings.Index(md[idxAfter:], "> [/Expanded section]")
+	if !(idxOuter >= 0 && idxOuter < idxBefore && idxBefore < idxInner && idxInner < idxHidden && idxCloseInner > 0 && idxHidden+idxCloseInner < idxAfter && idxCloseOuter > 0) {
+		t.Fatalf("nested <details> markers crossed or misordered:\n%s", md)
+	}
+	if strings.Contains(md, "Collapsed section: **Child Only**\n\nOuter summary-less") {
+		t.Fatalf("outer summary-less <details> stole child <summary>:\n%s", md)
 	}
 }
 
@@ -237,6 +271,26 @@ func TestEmbeddedMediaJSONLDScopedAwayFromPageMetadata(t *testing.T) {
 			"contentUrl": "https://cdn.example.org/banner.png",
 			"datePublished": "2022-01-10",
 			"publisher": {"@type": "Organization", "name": "Stock Photo Agency"}
+		}</script>
+		<script type="application/ld+json">{
+			"@context": "https://schema.org",
+			"@graph": [
+				{
+					"@type": "VideoObject",
+					"@id": "https://docs.example.com/talks/#video-1",
+					"url": "https://www.youtube.com/watch?v=graphvid",
+					"name": "Graph Embedded Talk",
+					"datePublished": "2021-05-01",
+					"publisher": {"@type": "Organization", "name": "Video Host"}
+				},
+				{
+					"@type": "ImageObject",
+					"@id": "https://docs.example.com/talks/#primaryimage",
+					"contentUrl": "https://cdn.example.org/hero.png",
+					"datePublished": "2020-01-01",
+					"author": {"@type": "Person", "name": "Stock Photographer"}
+				}
+			]
 		}</script>
 	</head><body><main>
 		<h1>Talks &amp; Demos</h1>

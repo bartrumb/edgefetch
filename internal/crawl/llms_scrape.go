@@ -318,7 +318,8 @@ type companionMarkdownFetch struct {
 	sha256       string
 }
 
-func parseHTTPOrRFC3339Time(raw string) (time.Time, bool) {
+// ParseHTTPOrRFC3339Time parses an HTTP-date (RFC 1123/850/ANSIC) or RFC 3339 timestamp.
+func ParseHTTPOrRFC3339Time(raw string) (time.Time, bool) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return time.Time{}, false
@@ -351,7 +352,7 @@ func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, o
 	}
 	ct := strings.ToLower(res.ContentType)
 	text := strings.TrimSpace(string(raw))
-	if len(text) < 24 {
+	if len(text) < 32 {
 		return companionMarkdownFetch{}, false
 	}
 	prefixLen := len(text)
@@ -359,7 +360,12 @@ func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, o
 		prefixLen = 256
 	}
 	lowerPrefix := strings.ToLower(text[:prefixLen])
-	if strings.Contains(ct, "text/html") || strings.HasPrefix(lowerPrefix, "<!doctype") || strings.HasPrefix(lowerPrefix, "<html") {
+	if strings.Contains(ct, "text/html") || strings.HasPrefix(lowerPrefix, "<!doctype") ||
+		strings.HasPrefix(lowerPrefix, "<html") || strings.HasPrefix(lowerPrefix, "<head") ||
+		strings.HasPrefix(lowerPrefix, "<body") || strings.HasPrefix(lowerPrefix, "<div") ||
+		strings.HasPrefix(lowerPrefix, "<script") || strings.HasPrefix(lowerPrefix, "<style") ||
+		strings.HasPrefix(lowerPrefix, "<meta") || strings.HasPrefix(lowerPrefix, "<title") ||
+		strings.HasPrefix(lowerPrefix, "<link") {
 		return companionMarkdownFetch{}, false
 	}
 	sum := sha256.Sum256(raw)
@@ -435,8 +441,8 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 					if originLastMod == "" {
 						originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
 					}
-					originT, okOrigin := parseHTTPOrRFC3339Time(originLastMod)
-					compT, okComp := parseHTTPOrRFC3339Time(comp.lastModified)
+					originT, okOrigin := ParseHTTPOrRFC3339Time(originLastMod)
+					compT, okComp := ParseHTTPOrRFC3339Time(comp.lastModified)
 					if okOrigin && okComp && originT.After(compT) {
 						disc.CompanionStale = true
 					} else {

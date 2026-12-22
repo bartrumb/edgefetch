@@ -1770,9 +1770,10 @@ func isEmbeddedMediaSchemaEntityGo(ent map[string]any, baseURL string) bool {
 	return !schemaEntityDescribesPageSchemaGo(ent, baseURL)
 }
 
-// schemaEntityDescribesPageSchemaGo reports whether a JSON-LD entity's own `url` / `@id` is the page being
-// extracted (same host + path, ignoring query, fragment and trailing slash). `mainEntityOfPage` is deliberately
-// ignored: publishers (e.g. NCAA.com) stamp the host article URL there on embedded VideoObjects too.
+// schemaEntityDescribesPageSchemaGo reports whether a JSON-LD entity's own `url` (or `@id` when `url` is
+// absent) is the page being extracted (same host + path, ignoring query and trailing slash, rejecting
+// fragment identifiers like `#video-1` or `#primaryimage` used by `@graph` sub-entities). `mainEntityOfPage`
+// is deliberately ignored: publishers (e.g. NCAA.com) stamp the host article URL there on embedded VideoObjects.
 func schemaEntityDescribesPageSchemaGo(obj map[string]any, baseURL string) bool {
 	page, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || page.Host == "" {
@@ -1782,18 +1783,22 @@ func schemaEntityDescribesPageSchemaGo(obj map[string]any, baseURL string) bool 
 		return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.") + strings.TrimSuffix(u.EscapedPath(), "/")
 	}
 	want := norm(page)
-	for _, c := range []any{obj["url"], obj["@id"]} {
-		cs, ok := c.(string)
-		if !ok || strings.TrimSpace(cs) == "" {
-			continue
+	matchesPage := func(raw string) bool {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || strings.Contains(trimmed, "#") {
+			return false
 		}
-		cu, err := page.Parse(strings.TrimSpace(cs))
-		if err != nil || cu.Host == "" {
-			continue
+		cu, err := page.Parse(trimmed)
+		if err != nil || cu.Host == "" || cu.Fragment != "" {
+			return false
 		}
-		if norm(cu) == want {
-			return true
-		}
+		return norm(cu) == want
+	}
+	if urlStr, ok := obj["url"].(string); ok && strings.TrimSpace(urlStr) != "" {
+		return matchesPage(urlStr)
+	}
+	if idStr, ok := obj["@id"].(string); ok && strings.TrimSpace(idStr) != "" {
+		return matchesPage(idStr)
 	}
 	return false
 }

@@ -6,19 +6,32 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 )
 
 const (
 	maxMultiScrapeURLs       = 15
 	multiScrapeConcurrency   = 4
 	defaultMultiScrapeBudget = 100_000
-	minMultiScrapeItemFloor  = 1_000
 )
 
 // executeMultiScrapeAnswer scrapes 1..15 URLs in a single call with bounded concurrency and a fair
 // water-filling shared inline Markdown character budget, spilling oversized items to stored artifacts.
 func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) *scrapeAnswer {
-	if len(req.URLs) == 0 || len(req.URLs) > maxMultiScrapeURLs {
+	if callerinput.HasCookies(map[string]any{"cookies": req.Cookies, "headers": req.Headers}) {
+		return &scrapeAnswer{
+			body:    callerinput.CookiesRefused(true),
+			via:     "hub",
+			status:  http.StatusBadRequest,
+			problem: "session_cookies_not_supported",
+		}
+	}
+	var urls []string
+	if req.URLs != nil {
+		urls = *req.URLs
+	}
+	if len(urls) == 0 || len(urls) > maxMultiScrapeURLs {
 		return &scrapeAnswer{
 			body:    map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 public https:// URLs"},
 			via:     "hub",
@@ -34,6 +47,25 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			problem: "actions_not_supported_for_multi_url",
 		}
 	}
+	if req.options().wantScreenshot {
+		return &scrapeAnswer{
+			body:    map[string]any{"ok": false, "error": "screenshot_not_supported_for_multi_url", "message": "use single-URL scrape or interact when capturing screenshots"},
+			via:     "hub",
+			status:  http.StatusBadRequest,
+			problem: "screenshot_not_supported_for_multi_url",
+		}
+	}
+
+	private := callerinput.IsPrivate(map[string]any{"visibility": req.Visibility, "headers": req.Headers}, ownerID)
+	if private {
+		req.Visibility = "private"
+	}
+	subHdr := http.Header{}
+	if hdr != nil {
+		subHdr = hdr.Clone()
+		subHdr.Del("If-None-Match")
+		subHdr.Del("If-Modified-Since")
+	}
 
 	totalBudget := req.MaxChars
 	if totalBudget <= 0 {
@@ -43,10 +75,10 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		totalBudget = defaultMultiScrapeBudget
 	}
 
-	results := make([]map[string]any, len(req.URLs))
+	results := make([]map[string]any, len(urls))
 	sem := make(chan struct{}, multiScrapeConcurrency)
 	var wg sync.WaitGroup
-	for i, rawURL := range req.URLs {
+	for i, rawURL := range urls {
 		wg.Add(1)
 		go func(idx int, target string) {
 			defer wg.Done()
@@ -60,7 +92,7 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			sub.DefaultMaxChars = 0
 			sub.skipRouteSpan = true
 
-			ans := h.executeScrapeAnswer(ctx, sub, hdr, ownerID)
+			ans := h.executeScrapeAnswer(ctx, sub, subHdr, ownerID)
 			body := ans.body
 			if body == nil {
 				body = map[string]any{"ok": false, "url": sub.URL, "status": ans.status, "error": "scrape_failed"}
@@ -71,8 +103,8 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 	}
 	wg.Wait()
 
-	// Allocate shared inline Markdown budget via water-filling so short pages keep 100% of their text
-	// and only oversized pages spill over to artifactId + nextOffset.
+	// Allocate shared inline Markdown budget via pure water-filling so short pages keep 100% of their text
+	// and oversized pages divide the remaining budget equally without starving trailing URLs.
 	type sizedItem struct {
 		idx int
 		len int
@@ -81,6 +113,9 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 	totalChars := 0
 	succeeded, failed := 0, 0
 	for i, item := range results {
+		if item["visibility"] == "private" {
+			private = true
+		}
 		if okVal, _ := item["ok"].(bool); okVal {
 			succeeded++
 			n := utf16Len(strField(item["markdown"]))
@@ -102,9 +137,6 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		for pos, it := range okItems {
 			left := len(okItems) - pos
 			share := remaining / left
-			if share < minMultiScrapeItemFloor && remaining >= minMultiScrapeItemFloor {
-				share = minMultiScrapeItemFloor
-			}
 			if it.len <= share {
 				remaining -= it.len
 				continue
@@ -127,16 +159,20 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			inlineUsed += utf16Len(strField(item["markdown"]))
 		}
 	}
+	outBody := map[string]any{
+		"ok":                true,
+		"total":             len(results),
+		"succeeded":         succeeded,
+		"failed":            failed,
+		"inlineCharsUsed":   inlineUsed,
+		"inlineCharsBudget": totalBudget,
+		"results":           results,
+	}
+	if private {
+		outBody["visibility"] = "private"
+	}
 	return &scrapeAnswer{
-		body: map[string]any{
-			"ok":                true,
-			"total":             len(results),
-			"succeeded":         succeeded,
-			"failed":            failed,
-			"inlineCharsUsed":   inlineUsed,
-			"inlineCharsBudget": totalBudget,
-			"results":           results,
-		},
+		body:    outBody,
 		via:     "hub",
 		status:  http.StatusOK,
 		outcome: "ok",

@@ -64,6 +64,14 @@ func OpenScrape(payload map[string]any, userID string, mayCallServers bool) Scra
 				return s
 			}
 		}
+		if formats, ok := s.Payload["formats"].([]any); ok {
+			for _, f := range formats {
+				if spec, _ := f.(map[string]any); f == any("screenshot") || spec["type"] == "screenshot" {
+					s.Refusal = refuse(400, "screenshot_not_supported_for_multi_url", "use single-URL scrape or interact when capturing screenshots").Refusal
+					return s
+				}
+			}
+		}
 		return s
 	}
 	if address != "" && mayCallServers && s.Payload["useConnectedMcp"] != false {

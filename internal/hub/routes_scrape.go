@@ -32,7 +32,7 @@ const (
 // ScrapeRequest models `POST /v1/scrape` parameters.
 type ScrapeRequest struct {
 	URL             string                   `json:"url"`
-	URLs            []string                 `json:"urls,omitempty"`
+	URLs            *[]string                `json:"urls,omitempty"`
 	Formats         []any                    `json:"formats,omitempty"`
 	OnlyMainContent *bool                    `json:"onlyMainContent,omitempty"`
 	IncludeImages   *bool                    `json:"includeImages,omitempty"`
@@ -216,7 +216,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 
 func (h *RouteHandler) executeScrapeAnswer(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) *scrapeAnswer {
 	u := strings.TrimSpace(req.URL)
-	if len(req.URLs) > 0 {
+	if req.URLs != nil {
 		if u != "" {
 			return &scrapeAnswer{
 				body:    map[string]any{"ok": false, "error": "invalid_input", "message": "pass either url or urls, not both"},
@@ -719,19 +719,28 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	originFresh := freshnessFromHeaders(res.ETag, res.LastModified, res.ResponseHeaders)
 	in.ETag, in.LastModified, in.CacheControl, in.UpstreamCacheStatus, in.Age =
 		originFresh.etag, originFresh.lastModified, originFresh.cacheControl, originFresh.upstreamCacheStatus, originFresh.age
+	usedCompanion := (page == nil && companion) || (page != nil && page.altKind == "companion_markdown" && page.altMarkdown != "")
 	switch {
-	case companion:
+	case usedCompanion:
 		in.SourceUsed = "companion_markdown"
-		in.SourceURL = res.Llms.CompanionMdURL
 		in.OriginContentType = res.ContentType
-		in.ContentType = firstNonEmpty(res.Llms.CompanionContentType, "text/markdown; charset=utf-8")
 		in.OriginSHA256 = contentSHA
-		in.CompanionSHA256 = firstNonEmpty(res.Llms.CompanionSHA256, sha256HexStr(in.Markdown))
-		contentSHA = in.CompanionSHA256
 		in.OriginETag = originFresh.etag
 		in.OriginLastModified = originFresh.lastModified
-		in.ETag = extract.SanitizeScrapedMetadataField(res.Llms.CompanionETag, 256)
-		in.LastModified = extract.SanitizeScrapedMetadataField(res.Llms.CompanionLastModified, 256)
+		if page != nil {
+			in.SourceURL = page.altURL
+			in.ContentType = firstNonEmpty(page.altContentType, "text/markdown; charset=utf-8")
+			in.CompanionSHA256 = firstNonEmpty(page.altSHA256, sha256HexStr(in.Markdown))
+			in.ETag = extract.SanitizeScrapedMetadataField(page.altETag, 256)
+			in.LastModified = extract.SanitizeScrapedMetadataField(page.altLastModified, 256)
+		} else {
+			in.SourceURL = res.Llms.CompanionMdURL
+			in.ContentType = firstNonEmpty(res.Llms.CompanionContentType, "text/markdown; charset=utf-8")
+			in.CompanionSHA256 = firstNonEmpty(res.Llms.CompanionSHA256, sha256HexStr(in.Markdown))
+			in.ETag = extract.SanitizeScrapedMetadataField(res.Llms.CompanionETag, 256)
+			in.LastModified = extract.SanitizeScrapedMetadataField(res.Llms.CompanionLastModified, 256)
+		}
+		contentSHA = in.CompanionSHA256
 	case res.ContentSource == "origin-markdown":
 		in.SourceUsed = "negotiated_markdown"
 		in.SourceURL = finalURL
@@ -744,6 +753,18 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	default:
 		in.SourceUsed = "origin_document"
 		in.SourceURL = finalURL
+	}
+	if !usedCompanion {
+		staleCompSHA := ""
+		if page != nil && page.staleAltSHA256 != "" {
+			staleCompSHA = page.staleAltSHA256
+		} else if res.Llms != nil && res.Llms.CompanionStale {
+			staleCompSHA = res.Llms.CompanionSHA256
+		}
+		if staleCompSHA != "" {
+			in.OriginSHA256 = contentSHA
+			in.CompanionSHA256 = staleCompSHA
+		}
 	}
 	if isPDF { // a node names the Markdown it made of the file
 		in.ContentType = "application/pdf"

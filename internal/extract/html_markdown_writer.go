@@ -406,16 +406,15 @@ func writeDetails(html string) string {
 	if indexFoldASCIIExtract(html, "<details") < 0 {
 		return html
 	}
-	for range 4 {
+	// Resolve innermost (leaf) <details>...</details> blocks first so nested <details> pair cleanly
+	// and a summary-less outer <details> never steals a nested child's <summary>.
+	for range 8 {
 		if indexFoldASCIIExtract(html, "<details") < 0 {
 			break
 		}
-		changed := false
-		html = replacePairedHTMLElementsLinearFullDocGo(html, []string{"details"}, func(_, _, attrs, inner string) string {
-			changed = true
+		next, changed := replaceInnermostDetailsExtract(html, func(attrs, inner string) string {
 			parsed := parseTagAttrsFullDocGo(attrs)
-			openVal, hasOpen := parsed["open"]
-			isOpen := hasOpen && !strings.EqualFold(strings.TrimSpace(openVal), "false")
+			_, isOpen := parsed["open"]
 
 			label := ""
 			bodyInner := inner
@@ -441,12 +440,91 @@ func writeDetails(html string) string {
 			}
 			footer := "\n\n> [/" + kind + "]\n\n"
 			return header + strings.TrimSpace(bodyInner) + footer
-		}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+		})
 		if !changed {
 			break
 		}
+		html = next
 	}
 	return html
+}
+
+// replaceInnermostDetailsExtract replaces every innermost <details>...</details> block (containing no nested
+// <details> open tag) in a single O(N) linear scan.
+func replaceInnermostDetailsExtract(html string, fn func(attrs, inner string) string) (string, bool) {
+	lower := strings.ToLower(html)
+	n := len(html)
+	var out strings.Builder
+	out.Grow(n)
+	emit := 0
+	openStart, openEnd := -1, -1
+	var openAttrs string
+	changed := false
+
+	for i := 0; i < n; {
+		lt := strings.IndexByte(lower[i:], '<')
+		if lt < 0 {
+			break
+		}
+		pos := i + lt
+		if strings.HasPrefix(lower[pos:], "<details") {
+			after := pos + len("<details")
+			if after < n && (lower[after] == '>' || lower[after] == '/' || lower[after] == ' ' || lower[after] == '\t' || lower[after] == '\n' || lower[after] == '\r') {
+				gt := findTagEndQuotedExtract(html, after)
+				if gt >= 0 {
+					// If we already had an unclosed outer <details>, defer it to the next pass and track this inner one.
+					openStart = pos
+					openEnd = gt + 1
+					openAttrs = strings.TrimSuffix(strings.TrimSpace(html[after:gt]), "/")
+					i = openEnd
+					continue
+				}
+			}
+		} else if openStart >= 0 && strings.HasPrefix(lower[pos:], "</details") {
+			after := pos + len("</details")
+			j := after
+			for j < n && (lower[j] == ' ' || lower[j] == '\t' || lower[j] == '\n' || lower[j] == '\r') {
+				j++
+			}
+			if j < n && lower[j] == '>' {
+				out.WriteString(html[emit:openStart])
+				out.WriteString(fn(openAttrs, html[openEnd:pos]))
+				emit = j + 1
+				openStart, openEnd = -1, -1
+				openAttrs = ""
+				changed = true
+				i = emit
+				continue
+			}
+		}
+		i = pos + 1
+	}
+	if !changed {
+		return html, false
+	}
+	out.WriteString(html[emit:])
+	return out.String(), true
+}
+
+func findTagEndQuotedExtract(s string, start int) int {
+	var quote byte
+	for i := start; i < len(s); i++ {
+		c := s[i]
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '>' {
+			return i
+		}
+	}
+	return -1
 }
 
 func writeSummaries(html string) string {

@@ -278,7 +278,7 @@ func isText(contentType string) bool {
 		return true
 	}
 	sub, _ := strings.CutPrefix(kind, "application/")
-	return slices.Contains([]string{"xml", "yaml", "x-yaml", "csv", "javascript", "x-ndjson"}, sub)
+	return slices.Contains([]string{"xml", "yaml", "x-yaml", "toml", "csv", "sql", "graphql", "javascript", "x-javascript", "ecmascript", "jsonl", "x-ndjson"}, sub)
 }
 
 // A crawler behind some proxies gets this page instead of a refused redirect.

@@ -126,7 +126,7 @@ func SyncHTTPStatus(ok bool, pagesRead int, reason string) int {
 	if ok || pagesRead > 0 {
 		return 200
 	}
-	if slices.Contains([]string{"no_agents", "no_agent_connected", "time_budget_exceeded", "rate_limited", "robots_unreachable"}, reason) {
+	if slices.Contains([]string{"no_agents", "no_agent_connected", "time_budget_exceeded", "sleep_budget_exceeded", "rate_limited", "robots_unreachable"}, reason) {
 		return 503
 	}
 	return 502

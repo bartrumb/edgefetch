@@ -72,7 +72,7 @@ func TestExecuteCatalogSyncReturnsErrorStatusWhenZeroPagesRead(t *testing.T) {
 		"challenge":  {crawl.Result{Status: 403, Outcome: classify.OutcomeChallenge}, http.StatusBadGateway},
 		"http_500":   {crawl.Result{Status: 500, Outcome: classify.OutcomeError}, http.StatusBadGateway},
 		"robots":     {crawl.Result{Status: 403, Outcome: "robots_disallowed", Problem: "robots.txt disallows this URL"}, http.StatusBadGateway},
-		"rate_limit": {crawl.Result{Status: 429, Outcome: "rate_limited", RetryAfter: "290"}, http.StatusBadGateway},
+		"rate_limit": {crawl.Result{Status: 429, Outcome: "rate_limited", RetryAfter: "290"}, http.StatusServiceUnavailable},
 	} {
 		var calls [][]crawl.Request
 		h := mapTestSite{testPage1: tc.page}.handler(t, &calls)
@@ -134,6 +134,17 @@ func TestInteractClosePropagatesBackendError(t *testing.T) {
 		t.Fatalf("active session close on 503: got status=%d out=%+v, want 503 ok=false closed=false", status, out)
 	}
 
+	// Retrying close while backend is still down must still fail (session entry was not deleted on 503).
+	retryOut, _, retryStatus := h.ExecuteInteract(
+		ctx,
+		map[string]any{"sessionId": sessionID, "close": true},
+		http.Header{},
+		"owner",
+	)
+	if retryStatus != http.StatusServiceUnavailable || retryOut["ok"] != false || retryOut["closed"] != false {
+		t.Fatalf("retry active session close on 503: got status=%d out=%+v, want 503 ok=false closed=false", retryStatus, retryOut)
+	}
+
 	// Unknown or already-closed session stays idempotent 200 ok=true closed=true.
 	unknownID, _ := h.verifyOrMintInteractSession("", interactPrincipalKey(ctx, "owner"))
 	idemOut, _, idemStatus := h.ExecuteInteract(
@@ -144,5 +155,32 @@ func TestInteractClosePropagatesBackendError(t *testing.T) {
 	)
 	if idemStatus != http.StatusOK || idemOut["ok"] != true || idemOut["closed"] != true {
 		t.Fatalf("unknown session close: got status=%d out=%+v, want 200 ok=true closed=true", idemStatus, idemOut)
+	}
+}
+
+func TestExecuteSearchPropagatesProviderFailureStatusAndErrors(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{}.handler(t, &calls)
+	h.deps.ExecuteWebSearch = func(_ context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		return &WebSearchResponse{
+			Provider:        "search",
+			Query:           req.Query,
+			Status:          http.StatusBadGateway,
+			FailedProviders: 1,
+			Details: map[string]any{
+				"ok":             false,
+				"error":          "search_providers_failed",
+				"retryable":      false,
+				"providerErrors": []map[string]any{{"provider": "serper", "error": "upstream_error"}},
+			},
+		}, nil
+	}
+
+	out, status := h.ExecuteSearch(context.Background(), map[string]any{"query": "all fail"}, http.Header{}, "owner")
+	if status != http.StatusBadGateway || out["ok"] != false || out["error"] != "search_providers_failed" {
+		t.Fatalf("ExecuteSearch provider failure: status=%d out=%+v, want 502 ok=false search_providers_failed", status, out)
+	}
+	if errs, _ := out["providerErrors"].([]map[string]any); len(errs) != 1 {
+		t.Fatalf("ExecuteSearch providerErrors = %+v, want 1 preserved error", out["providerErrors"])
 	}
 }

@@ -269,6 +269,11 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 		return next.Reply, nil
 	case http.StatusBadRequest:
 		return nil, ErrInvalidSearchQuery
+	case http.StatusBadGateway, http.StatusServiceUnavailable:
+		if next.Reply.Body["error"] == websearch.NotConfiguredError {
+			return nil, ErrSearchNotConfigured
+		}
+		return next.Reply, nil
 	}
 	return nil, ErrSearchNotConfigured
 }

@@ -7,6 +7,7 @@ import test from 'node:test';
 import hubWorker from '../src/index';
 import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
 import { executeFederatedMcpQuery } from '../src/mcp-federation';
+import { sendRemoteMcpRpc, startRemoteMcpExchange } from '../src/mcp-remote';
 import { executeSalariesCall, storeSalaryObservations } from '../src/salaries';
 import { nodeReading } from './helpers/ask-node';
 import { LocalAgentHubCoordinator, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
@@ -161,6 +162,21 @@ test('remote MCP rejects empty 202/204 replies to JSON-RPC requests while accept
       return new Response(null, { status: emptyStatus });
     };
 
+    // Notifications (no JSON-RPC id) accept empty 202/204 responses.
+    const exchange = startRemoteMcpExchange({
+      url: 'https://broken-mcp.example.com/mcp',
+      origin: 'https://broken-mcp.example.com',
+      transport: 'streamable-http',
+      secret: null,
+      fetchFn: brokenEmptyMcpFetch,
+      selfHost: 'hub.example.com',
+    });
+    const notif = await sendRemoteMcpRpc(exchange, { method: 'notifications/initialized' });
+    assert.equal(notif.ok, true, `empty ${emptyStatus} on notification must succeed`);
+    if (notif.ok) assert.equal(notif.rpc, null);
+    assert.equal(sawNotification, true);
+
+    // JSON-RPC requests (with id) must reject empty 202/204 with 502 remote_mcp_invalid_jsonrpc.
     const res = await executeFederatedMcpQuery({
       userId: 'owner',
       input: { action: 'call_tool', server: 'empty-reply', tool: 'get_item', arguments: {} },
@@ -172,7 +188,6 @@ test('remote MCP rejects empty 202/204 replies to JSON-RPC requests while accept
     assert.equal(res.status, 502, `empty ${emptyStatus} on tools/call must fail with 502, got ${res.status}: ${JSON.stringify(res.body)}`);
     assert.equal(res.body.ok, false);
     assert.equal(res.body.error, 'remote_mcp_invalid_jsonrpc');
-    assert.equal(sawNotification, false, 'direct tools/call does not require notification when initialize is not triggered');
   }
 });
 
@@ -193,6 +208,21 @@ test('sync POST /v1/crawl and MCP crawl return non-200 and ok:false when crawl f
     assert.equal(body.ok, false);
     assert.equal(body.status, 'failed');
     assert.equal(body.error, 'crawl_failed');
+
+    // Firecrawl compat POST /v2/crawl with sync:true must also fail with 503 and success:false.
+    const compatRes = await hubWorker.fetch(
+      new Request('https://hub.example.com/v2/crawl', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${OWNER_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ url: 'https://down.example.com/', limit: 1, sync: true }),
+      }),
+      env,
+    );
+    const compatBody = (await compatRes.json()) as { success?: boolean; ok?: boolean; error?: string };
+    assert.equal(compatRes.status, 503, `sync /v2/crawl with no nodes must return 503, got ${compatRes.status}: ${JSON.stringify(compatBody)}`);
+    assert.equal(compatBody.success, false);
+    assert.equal(compatBody.ok, false);
+    assert.equal(compatBody.error, 'crawl_failed');
 
     const mcpRes = await hubWorker.fetch(
       new Request('https://hub.example.com/mcp', {

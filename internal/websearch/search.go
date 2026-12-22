@@ -892,21 +892,19 @@ func (s *Search) reply(now int64) *SearchReply {
 	if len(s.Plan.Unhonored) > 0 {
 		body["unhonoredOptions"] = s.Plan.Unhonored
 	}
-	if failed := s.errors(); len(failed) > 0 {
-		body["providerErrors"] = failed
-	}
+	failed := s.errors()
 	status := statusOK
 	if s.Plan.HasExternal && len(s.Results) == 0 && !s.Want.CollectionsChosen {
 		attemptedExternal, succeededExternal := 0, 0
 		allTransient := true
-		for _, c := range s.Calls[len(s.Plan.Skipped):] {
+		for _, c := range s.Calls {
 			switch {
 			case c.Cached:
 				attemptedExternal++
 				succeededExternal++
 			case c.Code != "":
 				attemptedExternal++
-				if !slices.Contains([]string{"rate_limited", "cooling_down", "pacing_timeout", "breaker_open", "timeout", "network_error"}, c.Code) {
+				if !slices.Contains([]string{"rate_limited", "cooling_down", "pacing_timeout", "breaker_open", "timeout", "unavailable"}, c.Code) {
 					allTransient = false
 				}
 			case !c.Skipped:
@@ -923,7 +921,17 @@ func (s *Search) reply(now int64) *SearchReply {
 			body["ok"] = false
 			body["error"] = "search_providers_failed"
 			body["retryable"] = status == 503
+			if len(failed) == 0 {
+				for _, c := range s.Calls[:len(s.Plan.Skipped)] {
+					if c.Code != "" {
+						failed = append(failed, ProviderError{c.Provider, c.Code})
+					}
+				}
+			}
 		}
+	}
+	if len(failed) > 0 {
+		body["providerErrors"] = failed
 	}
 	out := &SearchReply{Status: status, Via: via, Body: body, Sources: names, Attributes: attributes}
 	if !s.Want.Private {

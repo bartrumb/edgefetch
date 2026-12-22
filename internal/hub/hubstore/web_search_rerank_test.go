@@ -3,6 +3,7 @@ package hubstore
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -88,5 +89,32 @@ func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 	out = run(optIn, "", `"mongodb/rerank-2.5"`)
 	if optIn.called != 1 || first(out) != "https://c.example.com/" || out["rerank"].(*rerank.Info).Model != "mongodb/rerank-2.5" {
 		t.Fatalf("a named per-request model must rerank: %+v", out)
+	}
+}
+
+func TestExecuteWebSearchPreservesProviderFailureReply(t *testing.T) {
+	t.Cleanup(func() { providerHealth = websearch.Health{} })
+
+	failingSearx := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "upstream error", http.StatusInternalServerError)
+	}))
+	defer failingSearx.Close()
+
+	reply, err := ExecuteWebSearch(context.Background(), SearchConfig{
+		SearxngURL:     failingSearx.URL,
+		OperatorClient: &http.Client{Timeout: 5 * time.Second},
+	}, SearchParams{Query: "provider failure", Limit: 3, Sources: []string{"web"}})
+	if err != nil {
+		t.Fatalf("configured provider failure must return reply, not error: %v", err)
+	}
+	if reply.Status != http.StatusBadGateway || reply.Body["ok"] != false || reply.Body["error"] != "search_providers_failed" {
+		t.Fatalf("reply = status %d body %+v, want 502 ok=false search_providers_failed", reply.Status, reply.Body)
+	}
+	if errs, _ := reply.Body["providerErrors"].([]websearch.ProviderError); len(errs) == 0 {
+		t.Fatalf("expected providerErrors preserved in %+v", reply.Body)
+	}
+
+	if _, err := ExecuteWebSearch(context.Background(), SearchConfig{}, SearchParams{Query: "unconfigured", Limit: 3}); !errors.Is(err, ErrSearchNotConfigured) {
+		t.Fatalf("unconfigured search err = %v, want ErrSearchNotConfigured", err)
 	}
 }

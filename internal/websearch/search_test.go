@@ -498,4 +498,33 @@ func TestSearchReturnsErrorWhenAllAttemptedExternalProvidersFail(t *testing.T) {
 	if replyPartial.Status != 200 || replyPartial.Body["ok"] != true || len(errorsOf(replyPartial)) != 1 || len(urlsOf(replyPartial)) == 0 {
 		t.Fatalf("partial reply: status=%d body=%+v", replyPartial.Status, replyPartial.Body)
 	}
+
+	// (e) Once circuit breaker opens for every configured provider (dropped into Plan.Skipped),
+	// search still returns 503 search_providers_failed with providerErrors (never flipping back to 200 ok=true).
+	breakerHub := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 500, Body: "down"}
+	}}
+	for i := range BreakerThreshold {
+		r := breakerHub.run(searchFor(`{"query":"open breaker"}`, "serper"))
+		if r.Status != 502 {
+			t.Fatalf("failure %d: got status=%d, want 502", i+1, r.Status)
+		}
+	}
+	openReply := breakerHub.run(searchFor(`{"query":"after breaker opens"}`, "serper"))
+	if openReply.Status != 503 || openReply.Body["ok"] != false || openReply.Body["error"] != "search_providers_failed" || openReply.Body["retryable"] != true {
+		t.Fatalf("open breaker reply: status=%d body=%+v", openReply.Status, openReply.Body)
+	}
+	if errs := errorsOf(openReply); len(errs) != 1 || errs[0] != (ProviderError{"serper", "breaker_open"}) {
+		t.Fatalf("open breaker providerErrors = %+v, want [{serper breaker_open}]", errs)
+	}
+
+	// (f) Budget cap dropping every configured provider returns 502 search_providers_failed with budget_exceeded.
+	budgetHub := &testHub{t: t, answer: hitsOf}
+	budgetReply := budgetHub.run(searchFor(`{"query":"over budget","budgetUsd":0.0001}`, "serper"))
+	if budgetReply.Status != 502 || budgetReply.Body["ok"] != false || budgetReply.Body["error"] != "search_providers_failed" {
+		t.Fatalf("budget exceeded reply: status=%d body=%+v", budgetReply.Status, budgetReply.Body)
+	}
+	if errs := errorsOf(budgetReply); len(errs) != 1 || errs[0] != (ProviderError{"serper", "budget_exceeded"}) {
+		t.Fatalf("budget exceeded providerErrors = %+v, want [{serper budget_exceeded}]", errs)
+	}
 }

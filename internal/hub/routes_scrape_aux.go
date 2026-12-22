@@ -156,9 +156,6 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	}
 
 	if closeReq && rawURL == "" && len(actions) == 0 {
-		h.mem.mu.Lock()
-		delete(h.mem.interactSessions, sessionID)
-		h.mem.mu.Unlock()
 		if existing.backendSessionID != "" {
 			closeOut, closeVia, closeSt := h.ExecuteScrape(ctx, ScrapeRequest{
 				URL: "", RenderMode: "always", Target: strField(payload["target"]), Site: pinnedSite,
@@ -178,6 +175,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 				}, closeVia, closeSt
 			}
 		}
+		h.mem.mu.Lock()
+		delete(h.mem.interactSessions, sessionID)
+		h.mem.mu.Unlock()
 		return map[string]any{"ok": true, "sessionId": sessionID, "closed": true}, "hub", http.StatusOK
 	}
 

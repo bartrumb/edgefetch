@@ -295,9 +295,9 @@ async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): P
   const { catalogId, createdAt, origin, collection, visibility } = run.summary;
   if (answer.status !== 200 || !answer.catalog) {
     const reason =
-      typeof answer.body.reason === 'string'
+      typeof answer.body.reason === 'string' && answer.body.reason
         ? answer.body.reason
-        : typeof answer.body.error === 'string'
+        : typeof answer.body.error === 'string' && answer.body.error
           ? answer.body.error
           : `http_${answer.status}`;
     const status = answer.body.status === 'challenged' ? 'challenged' : 'partial';

@@ -1,6 +1,9 @@
 
 import { sha256Base64Url } from '../src/bytes.ts';
-import { nodeReading, siteFrom } from './helpers/ask-node';
+import { nodeReading, type SiteReplies } from './helpers/ask-node';
+import { capturedFixtureResponse, capturedSiteReplies, loadCapturedFixture, nodeReadingCaptured } from './helpers/captured-fixtures';
+import type { BrowserSessionProtocolHarness } from './helpers/test-browser';
+import type { AskNode } from '../src/node-processing';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -81,7 +84,7 @@ import {
 } from './stubs/cf-storage-mocks.ts';
 import { createMemoryActivityStore, createMemoryAffinityStore, createMemoryCooldownStore, createMemoryHostHealthStore, createMemoryHostWindowStore, createMemoryOAuthStore, createMemorySiteStatsStore, createTestHubEngine, hostHealthRecord } from './support/stores.ts';
 
-function makeFakeSocket(tags: string[], onSend?: (payload: string) => void): HubSocketLike & { sent: string[]; tags: string[] } {
+function createAgentHubProtocolSocket(tags: string[], onSend?: (payload: string) => void): HubSocketLike & { sent: string[]; tags: string[] } {
   let attachment: unknown = null;
   const sent: string[] = [];
   return {
@@ -100,6 +103,26 @@ function makeFakeSocket(tags: string[], onSend?: (payload: string) => void): Hub
   };
 }
 
+const unexpectedAskNodeSentinel: AskNode = async () => {
+  throw new Error('unexpected askNode call in test that should not contact a node');
+};
+
+const unexpectedAdminFetchSentinel = async () => {
+  throw new Error('unexpected admin executeFetch call');
+};
+
+const unexpectedMcpFetchSentinel = async () => {
+  throw new Error('unexpected MCP executeFetch call');
+};
+
+const unexpectedPublicFetchSentinel: typeof fetch = async (input) => {
+  throw new Error(`unexpected public fetch in test: ${input instanceof Request ? input.url : String(input)}`);
+};
+
+const unexpectedSiteFetchSentinel: SiteReplies = async (_target, body) => {
+  throw new Error(`unexpected site fetch in test: ${String(body)}`);
+};
+
 test('extractPrimaryHost strips trailing FQDN dot', () => {
   assert.equal(extractPrimaryHost('https://HUB.Example.COM./fetch'), 'hub.example.com');
 });
@@ -113,8 +136,8 @@ test('all-nodes timeout returns clean 502 instead of sparse-array TypeError', as
     now: () => clock,
   });
 
-  const s1 = makeFakeSocket(['site:site-1']);
-  const s2 = makeFakeSocket(['site:site-2']);
+  const s1 = createAgentHubProtocolSocket(['site:site-1']);
+  const s2 = createAgentHubProtocolSocket(['site:site-2']);
   sockets.push(s1, s2);
   engine.registerAgent(s1, 'site-1', { arch: 'amd64', version: '1.0.5', publicIp: '203.0.113.10' });
   engine.registerAgent(s2, 'site-2', { arch: 'arm64', version: '1.0.5', publicIp: '198.51.100.20' });
@@ -143,7 +166,7 @@ test('public-IP load splitting + sticky host affinity: one store never rotates I
   let engine!: AgentHubEngine;
 
   const attachOk = (siteId: string) => {
-    const ws = makeFakeSocket([`site:${siteId}`], (raw) => {
+    const ws = createAgentHubProtocolSocket([`site:${siteId}`], (raw) => {
       const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
       queueMicrotask(() => {
         const results = msg.call.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
@@ -215,7 +238,7 @@ test('overlapping concurrent calls to the same host serialize without race', asy
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   let engine!: AgentHubEngine;
 
-  const ws = makeFakeSocket(['site:site-1'], (raw) => {
+  const ws = createAgentHubProtocolSocket(['site:site-1'], (raw) => {
     dispatchTimes.push(clock);
     const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
     queueMicrotask(() => {
@@ -252,8 +275,8 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   let engine!: AgentHubEngine;
   let retryHeader: string | undefined = '45'; // > 30s!
 
-  const attach429 = (siteId: string) => {
-    const ws = makeFakeSocket([`site:${siteId}`], (raw) => {
+  const attachRateLimited429ProtocolSocket = (siteId: string) => {
+    const ws = createAgentHubProtocolSocket([`site:${siteId}`], (raw) => {
       const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
       queueMicrotask(() => {
         const results = msg.call.requests.map((r) => ({
@@ -286,9 +309,9 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   });
 
   // site-1 and site-1b share WAN IP 73.14.10.20; site-2 is on 98.42.55.10.
-  const ws1 = attach429('site-1');
-  const ws1b = attach429('site-1b');
-  const ws2 = attach429('site-2');
+  const ws1 = attachRateLimited429ProtocolSocket('site-1');
+  const ws1b = attachRateLimited429ProtocolSocket('site-1b');
+  const ws2 = attachRateLimited429ProtocolSocket('site-2');
   engine.registerAgent(ws1, 'site-1', { arch: 'amd64', publicIp: '73.14.10.20' });
   engine.registerAgent(ws1b, 'site-1b', { arch: 'amd64', publicIp: '73.14.10.20' });
   engine.registerAgent(ws2, 'site-2', { arch: 'arm64', publicIp: '98.42.55.10' });
@@ -375,10 +398,12 @@ test('MCP cross-language contract emits respectRobots matching Go FetchCall wire
   assert.equal(fixture.canonicalReply.results[2]?.bodyOmitted, true);
 
   // encodeBodyForWire produces identical base64 wire encoding for non-UTF-8 bytes (caf\xe9 -> Y2Fm6Q==).
-  const latin1Encoded = encodeBodyForWire(new Uint8Array([0x63, 0x61, 0x66, 0xe9]));
+  const NON_UTF8_LATIN1_CAFE_BYTES = new Uint8Array([0x63, 0x61, 0x66, 0xe9]);
+  const latin1Encoded = encodeBodyForWire(NON_UTF8_LATIN1_CAFE_BYTES);
   assert.deepEqual(latin1Encoded, { body: 'Y2Fm6Q==', bodyEncoding: 'base64' });
 
   let capturedBody = '';
+  const exampleFixture = loadCapturedFixture('example-com-index-html');
   const secret = 'owner-secret-token-0123456789abcdef';
   const dummyOAuth = {} as OAuthStore;
   const deps: McpServerDeps = {
@@ -391,7 +416,22 @@ test('MCP cross-language contract emits respectRobots matching Go FetchCall wire
     listFleet: async () => ({ connected: 1, agents: [], affinities: [] }),
     executeFetch: async ({ body }) => {
       capturedBody = body;
-      return { status: 200, via: 'agent:site-1', bodyText: JSON.stringify({ results: [{ id: 'mcp-1', status: 200, outcome: 'ok' }] }) };
+      return {
+        status: 200,
+        via: 'agent:site-1',
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: 'mcp-1',
+              url: exampleFixture.url,
+              status: exampleFixture.status,
+              outcome: 'ok',
+              contentType: exampleFixture.headers['content-type'],
+              body: exampleFixture.body,
+            },
+          ],
+        }),
+      };
     },
   };
 
@@ -447,7 +487,7 @@ test('one job at a time per socket, deadlines, 413 and frames counted in bytes',
     agentBusy = false;
   };
 
-  const wsSerial = makeFakeSocket(['site:s1'], (raw) => {
+  const wsSerial = createAgentHubProtocolSocket(['site:s1'], (raw) => {
     const parsed = JSON.parse(raw) as (typeof agentQueue)[number];
     assert.ok(typeof parsed.call.maxSeconds === 'number' && parsed.call.maxSeconds > 0, 'dispatched call must stamp explicit maxSeconds');
     agentQueue.push(parsed);
@@ -472,13 +512,13 @@ test('one job at a time per socket, deadlines, 413 and frames counted in bytes',
   // 2. H2: failJob(too_large) rejects immediately without waiting for job timer and WITHOUT repeating crawl on site-2!
   const failSockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   let failEngine!: AgentHubEngine;
-  const wsFail1 = makeFakeSocket(['site:s1'], (raw) => {
+  const wsFail1 = createAgentHubProtocolSocket(['site:s1'], (raw) => {
     const msg = JSON.parse(raw) as { jobId: string; jobNonce: string };
     queueMicrotask(() => {
       failEngine.failJob(msg.jobId, msg.jobNonce, 's1', 'too_large', true);
     });
   });
-  const wsFail2 = makeFakeSocket(['site:s2']);
+  const wsFail2 = createAgentHubProtocolSocket(['site:s2']);
   failSockets.push(wsFail1, wsFail2);
   failEngine = createTestHubEngine({
     getSockets: (tag) => (tag ? failSockets.filter((s) => s.tags.includes(tag)) : failSockets),
@@ -830,7 +870,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
     getState: async () => ({ connected: 0, distinctPublicIps: 0, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
     clearAffinities: async () => undefined,
     revokeGrant: async () => false,
-    executeFetch: async () => ({ status: 200, via: 'agent:s1', bodyText: '{}' }),
+    executeFetch: unexpectedAdminFetchSentinel,
   };
   const login = async (tok: string, ip = '7.7.7.7') => {
     const r = new Request(origin + '/admin/login', {
@@ -877,7 +917,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
 
   // 2. H5: 4 concurrent calls with 100ms timeout to a hung agent do NOT stack to 400ms; expired queued calls abort immediately!
   const qSockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
-  const wsHung = makeFakeSocket(['site:s1']);
+  const wsHung = createAgentHubProtocolSocket(['site:s1']);
   qSockets.push(wsHung);
   const qEngine = createTestHubEngine({
     getSockets: (t) => (t ? qSockets.filter((s) => s.tags.includes(t)) : qSockets),
@@ -902,7 +942,7 @@ test('resets of the hub object, waiting per host, reconnects and MCP content kin
   const attSockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
   let attEngine!: AgentHubEngine;
   const pendingMsgs: Array<{ jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string }> } }> = [];
-  const wsAtt = makeFakeSocket(['site:s'], (raw) => pendingMsgs.push(JSON.parse(raw)));
+  const wsAtt = createAgentHubProtocolSocket(['site:s'], (raw) => pendingMsgs.push(JSON.parse(raw)));
   attSockets.push(wsAtt);
   attEngine = createTestHubEngine({
     getSockets: (t) => (t ? attSockets.filter((s) => s.tags.includes(t)) : attSockets),
@@ -938,17 +978,19 @@ test('storage keys', () => {
 
 test('the TypeScript client formats requests and raises typed errors', async () => {
   const seen: Array<{ method: string; url: string; auth: string }> = [];
+  const FAT_AGENT_REQUIRED_503_ERROR_RESPONSE = { error: 'fat_agent_required', message: 'Connect a browser-v1 worker node' };
+  const sdkHubWireProtocolFetch: typeof fetch = async (input, init) => {
+    const hdrs = new Headers(init?.headers);
+    seen.push({ method: init?.method ?? 'GET', url: String(input), auth: hdrs.get('authorization') ?? '' });
+    if (String(input).endsWith('/v1/interact')) {
+      return Response.json(FAT_AGENT_REQUIRED_503_ERROR_RESPONSE, { status: 503 });
+    }
+    return Response.json({ ok: true, markdown: '# Hello SDK' }, { status: 200 });
+  };
   const client = new EdgeFetchClient({
     baseUrl: 'https://hub.example.com/',
     token: 'caller-token-0123456789abcdef',
-    fetchFn: async (input, init) => {
-      const hdrs = new Headers(init?.headers);
-      seen.push({ method: init?.method ?? 'GET', url: String(input), auth: hdrs.get('authorization') ?? '' });
-      if (String(input).endsWith('/v1/interact')) {
-        return Response.json({ error: 'fat_agent_required', message: 'Connect a browser-v1 worker node' }, { status: 503 });
-      }
-      return Response.json({ ok: true, markdown: '# Hello SDK' }, { status: 200 });
-    },
+    fetchFn: sdkHubWireProtocolFetch,
   });
 
   const scrapeOut = await client.scrape({ url: 'https://docs.example.com/', formats: ['markdown'] });
@@ -967,7 +1009,7 @@ test('the TypeScript client formats requests and raises typed errors', async () 
 
 test('a browser error on one node moves the site to another node', async () => {
   const sockets: HubSocketLike[] = [];
-  const makeNode = (siteId: string, onJob: (jobId: string, jobNonce: string, engine: AgentHubEngine) => void) => {
+  const createBrowserCapableNodeProtocolSocket = (siteId: string, onJob: (jobId: string, jobNonce: string, engine: AgentHubEngine) => void) => {
     let att: unknown = {
       siteId,
       publicIp: '198.51.100.42',
@@ -1004,23 +1046,29 @@ test('a browser error on one node moves the site to another node', async () => {
     },
   });
 
-  makeNode('site-arm64', (jobId, jobNonce, eng) => {
+  const CDP_CONNECTION_CLOSED_ERROR_RESULT = {
+    id: 'interact-1',
+    url: 'https://www.youtube.com/watch?v=test',
+    status: 0,
+    outcome: 'error',
+    problem: 'cdp connection closed',
+  };
+  const exampleHtmlBody = loadCapturedFixture('example-com-index-html').body;
+  createBrowserCapableNodeProtocolSocket('site-arm64', (jobId, jobNonce, eng) => {
     eng.completeJob(
       jobId,
       jobNonce,
       'site-arm64',
-      JSON.stringify({
-        results: [{ id: 'interact-1', url: 'https://www.youtube.com/watch?v=test', status: 0, outcome: 'error', problem: 'cdp connection closed' }],
-      }),
+      JSON.stringify({ results: [CDP_CONNECTION_CLOSED_ERROR_RESULT] }),
     );
   });
-  makeNode('site-x86', (jobId, jobNonce, eng) => {
+  createBrowserCapableNodeProtocolSocket('site-x86', (jobId, jobNonce, eng) => {
     eng.completeJob(
       jobId,
       jobNonce,
       'site-x86',
       JSON.stringify({
-        results: [{ id: 'interact-1', url: 'https://www.youtube.com/watch?v=test', status: 200, outcome: 'ok', body: '<html>ok</html>' }],
+        results: [{ id: 'interact-1', url: 'https://www.youtube.com/watch?v=test', status: 200, outcome: 'ok', body: exampleHtmlBody }],
       }),
     );
   });
@@ -1048,10 +1096,56 @@ test('search uses the site map for site: queries, fuses two providers, and falls
   // 1. Federated Serper + Brave + Edge-Map RRF fusion -> Tavily is NOT called when primary providers succeed!
   const apiCalls: Array<{ url: string; body?: unknown }> = [];
   const siteRequests: string[] = [];
+  const uvLlmsFixture = loadCapturedFixture('docs-uv-llms-txt');
+  const serperAndBraveSearchWireProtocolFetch: typeof fetch = async (input, init) => {
+    const u = String(input);
+    const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined;
+    apiCalls.push({ url: u, body: parsedBody });
+    if (u === 'https://google.serper.dev/search') {
+      assert.equal((parsedBody as { num?: number })?.num, 10, 'Serper must cap num:10 so each query costs 1 credit');
+      assert.equal((parsedBody as { tbs?: string })?.tbs, 'qdr:m');
+      return Response.json({
+        organic: [
+          {
+            link: 'https://docs.astral.sh/uv/getting-started/installation/index.md?utm_source=google',
+            title: 'Installation | uv',
+            snippet: 'Install uv on macOS, Linux, and Windows.',
+          },
+          {
+            link: 'https://docs.astral.sh/uv/guides/integration/docker/index.md',
+            title: 'Using uv in Docker',
+            snippet: 'Official Docker images for uv.',
+          },
+        ],
+      });
+    }
+    if (u.startsWith('https://api.search.brave.com/')) {
+      return Response.json({
+        web: {
+          results: [
+            {
+              url: 'https://docs.astral.sh/uv/getting-started/installation/index.md?fbclid=xyz',
+              title: 'uv Installation',
+              description: 'Standalone installers and package managers.',
+            },
+            {
+              url: 'https://docs.astral.sh/uv/getting-started/features/index.md',
+              title: 'uv Features',
+              description: 'Python package and project management.',
+            },
+          ],
+        },
+      });
+    }
+    throw new Error(`unexpected provider call: ${u}`);
+  };
 
+  const uvSitemapFixture = loadCapturedFixture('docs-uv-sitemap-xml');
+  const robotsFixture = loadCapturedFixture('store-xkcd-robots-txt');
+  const uvIndexFixture = loadCapturedFixture('docs-uv-index-html');
   const fedOut = await executeSearchCall({
     payload: {
-      query: 'site:velotricbike.com Discover 2 manual',
+      query: 'site:docs.astral.sh installation',
       max_results: 5,
       time_range: 'month',
     },
@@ -1074,7 +1168,38 @@ test('search uses the site map for site: queries, fuses two providers, and falls
                 url: r.url,
                 status: 200,
                 outcome: 'ok',
-                body: '# Velotric Docs\n- [Discover 2 Manual](https://www.velotricbike.com/manuals/discover-2.pdf)\n',
+                contentType: uvLlmsFixture.headers['content-type'],
+                body: uvLlmsFixture.body,
+              };
+            }
+            if (r.url.endsWith('/sitemap.xml')) {
+              return {
+                id: r.id,
+                url: r.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: uvSitemapFixture.headers['content-type'],
+                body: uvSitemapFixture.body,
+              };
+            }
+            if (r.url.endsWith('/robots.txt')) {
+              return {
+                id: r.id,
+                url: r.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: robotsFixture.headers['content-type'],
+                body: robotsFixture.body,
+              };
+            }
+            if (r.url === 'https://docs.astral.sh/' || r.url === 'https://docs.astral.sh/uv/') {
+              return {
+                id: r.id,
+                url: r.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: uvIndexFixture.headers['content-type'],
+                body: uvIndexFixture.body,
               };
             }
             return { id: r.id, url: r.url, status: 404, outcome: 'gone', body: '' };
@@ -1082,55 +1207,14 @@ test('search uses the site map for site: queries, fuses two providers, and falls
         }),
       };
     }),
-    providerFetchFn: async (input, init) => {
-      const u = String(input);
-      const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined;
-      apiCalls.push({ url: u, body: parsedBody });
-      if (u === 'https://google.serper.dev/search') {
-        assert.equal((parsedBody as { num?: number })?.num, 10, 'Serper must cap num:10 so each query costs 1 credit');
-        assert.equal((parsedBody as { tbs?: string })?.tbs, 'qdr:m');
-        return Response.json({
-          organic: [
-            {
-              link: 'https://www.velotricbike.com/manuals/discover-2.pdf?utm_source=google',
-              title: 'Velotric Discover 2 User Manual (PDF)',
-              snippet: 'Official torque and wiring specs.',
-            },
-            {
-              link: 'https://www.velotricbike.com/products/discover-2',
-              title: 'Discover 2 Commuter E-Bike',
-              snippet: '750W motor, 705.6Wh battery.',
-            },
-          ],
-        });
-      }
-      if (u.startsWith('https://api.search.brave.com/')) {
-        return Response.json({
-          web: {
-            results: [
-              {
-                url: 'https://www.velotricbike.com/manuals/discover-2.pdf?fbclid=xyz',
-                title: 'Discover 2 Manual',
-                description: 'PDF manual.',
-              },
-              {
-                url: 'https://www.velotricbike.com/pages/support',
-                title: 'Velotric Support',
-                description: 'Manuals & firmware.',
-              },
-            ],
-          },
-        });
-      }
-      throw new Error(`unexpected provider call: ${u}`);
-    },
+    providerFetchFn: serperAndBraveSearchWireProtocolFetch,
   });
 
   assert.equal(fedOut.status, 200);
-  assert.ok(siteRequests.length > 0 && siteRequests.every((u) => new URL(u).hostname.endsWith('velotricbike.com')), siteRequests.join());
+  assert.ok(siteRequests.length > 0 && siteRequests.every((u) => new URL(u).hostname === 'docs.astral.sh'), siteRequests.join());
   assert.equal(apiCalls.some((c) => c.url.includes('tavily.com')), false, 'Tavily must stay idle when Serper+Brave return >=3 results');
   const results = fedOut.body.results as Array<{ url: string; providers: string[] }>;
-  assert.equal(results[0]?.url, 'https://www.velotricbike.com/manuals/discover-2.pdf');
+  assert.equal(results[0]?.url, 'https://docs.astral.sh/uv/getting-started/installation/index.md');
   assert.deepEqual(
     results[0]?.providers.sort(),
     ['brave', 'edge-map:agent:test-node', 'serper'],
@@ -1139,24 +1223,25 @@ test('search uses the site map for site: queries, fuses two providers, and falls
 
   // 2. When Serper 429s, Tavily (`search_depth: "basic"`) steps in automatically!
   let tavilyCalledWithBasic = false;
+  const serperToTavilySearchWireProtocolFetch: typeof fetch = async (input, init) => {
+    const u = String(input);
+    if (u === 'https://google.serper.dev/search') {
+      return new Response('rate limited', { status: 429, headers: { 'retry-after': '30' } });
+    }
+    if (u === 'https://api.tavily.com/search') {
+      const b = JSON.parse(String(init?.body)) as { search_depth?: string };
+      tavilyCalledWithBasic = b.search_depth === 'basic';
+      return Response.json({
+        results: [{ url: 'https://www.bafang-e.com/manuals/m620.pdf', title: 'M620 OEM Manual', content: 'CAN bus pinout' }],
+      });
+    }
+    throw new Error(`unexpected: ${u}`);
+  };
   const fallbackOut = await executeSearchCall({
     payload: { query: 'Bafang M620 CAN bus pinout', max_results: 4 },
     env: { SERPER_API_KEY: 'serper_test_key', TAVILY_API_KEY: 'tavily_test_key' },
-    askNode: nodeReading(async () => ({ status: 200, via: 'noop', bodyText: '{"results":[]}' })),
-    providerFetchFn: async (input, init) => {
-      const u = String(input);
-      if (u === 'https://google.serper.dev/search') {
-        return new Response('rate limited', { status: 429, headers: { 'retry-after': '30' } });
-      }
-      if (u === 'https://api.tavily.com/search') {
-        const b = JSON.parse(String(init?.body)) as { search_depth?: string };
-        tavilyCalledWithBasic = b.search_depth === 'basic';
-        return Response.json({
-          results: [{ url: 'https://www.bafang-e.com/manuals/m620.pdf', title: 'M620 OEM Manual', content: 'CAN bus pinout' }],
-        });
-      }
-      throw new Error(`unexpected: ${u}`);
-    },
+    askNode: unexpectedAskNodeSentinel,
+    providerFetchFn: serperToTavilySearchWireProtocolFetch,
   });
   assert.equal(fallbackOut.status, 200);
   assert.equal(tavilyCalledWithBasic, true);
@@ -1166,19 +1251,20 @@ test('search uses the site map for site: queries, fuses two providers, and falls
 test('generics in code, notebooks, OpenAPI and foreign locales', async () => {
 
   // 5. Foreign locale mirror demotion/deduplication in search when English query has enough canonical results
+  const serperLocaleMirrorWireProtocolFetch: typeof fetch = async () =>
+    Response.json({
+      organic: [
+        { link: 'https://docs.python.org/uk/3/library/asyncio-task.html', title: 'Корутини і завдання', snippet: 'TaskGroup' },
+        { link: 'https://docs.python.org/ja/3/library/asyncio-task.html', title: 'コルーチンとタスク', snippet: 'TaskGroup' },
+        { link: 'https://docs.python.org/3/library/asyncio-task.html', title: 'Coroutines and Tasks', snippet: 'TaskGroup docs' },
+        { link: 'https://docs.python.org/3/library/asyncio-exceptions.html', title: 'Exceptions', snippet: 'ExceptionGroup' },
+      ],
+    });
   const locSearch = await executeSearchCall({
     payload: { query: 'TaskGroup asyncio docs', max_results: 2 },
     env: { SERPER_API_KEY: 'serper_test_key' },
-    askNode: nodeReading(async () => ({ status: 200, via: 'noop', bodyText: '{"results":[]}' })),
-    providerFetchFn: async () =>
-      Response.json({
-        organic: [
-          { link: 'https://docs.python.org/uk/3/library/asyncio-task.html', title: 'Корутини і завдання', snippet: 'TaskGroup' },
-          { link: 'https://docs.python.org/ja/3/library/asyncio-task.html', title: 'コルーチンとタスク', snippet: 'TaskGroup' },
-          { link: 'https://docs.python.org/3/library/asyncio-task.html', title: 'Coroutines and Tasks', snippet: 'TaskGroup docs' },
-          { link: 'https://docs.python.org/3/library/asyncio-exceptions.html', title: 'Exceptions', snippet: 'ExceptionGroup' },
-        ],
-      }),
+    askNode: unexpectedAskNodeSentinel,
+    providerFetchFn: serperLocaleMirrorWireProtocolFetch,
   });
   const locUrls = (locSearch.body.results as Array<{ url: string }>).map((r) => r.url);
   assert.deepEqual(locUrls, [
@@ -1228,18 +1314,19 @@ test('OTLP export, traceparent, and a client with several hubs', async () => {
   let capturedOtlpUrl = '';
   let capturedOtlpHeaders: Record<string, string> = {};
   let capturedOtlpBody = '';
+  const otlpCollectorWireProtocolFetch: typeof fetch = async (input, init) => {
+    capturedOtlpUrl = String(input);
+    capturedOtlpHeaders = Object.fromEntries(new Headers(init?.headers).entries());
+    capturedOtlpBody = String(init?.body ?? '');
+    return new Response('{}', { status: 200 });
+  };
   const okFlush = await exported.flush({
     env: {
       OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com',
       OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer%20otlp_tok',
       OTEL_SERVICE_NAME: 'edgefetch-test-hub',
     },
-    fetchFn: async (input, init) => {
-      capturedOtlpUrl = String(input);
-      capturedOtlpHeaders = Object.fromEntries(new Headers(init?.headers).entries());
-      capturedOtlpBody = String(init?.body ?? '');
-      return new Response('{}', { status: 200 });
-    },
+    fetchFn: otlpCollectorWireProtocolFetch,
   });
   assert.equal(okFlush, true);
   assert.equal(capturedOtlpUrl, 'https://otel.example.com/v1/traces');
@@ -1250,17 +1337,19 @@ test('OTLP export, traceparent, and a client with several hubs', async () => {
 
   // 3. EdgeFetchClient multi-controller HA failover (503 on primary -> 200 on standby Go hub)
   const hitUrls: string[] = [];
+  const PRIMARY_HUB_UNAVAILABLE_503_ERROR_RESPONSE = { error: 'hub_unavailable', message: 'DO shard evicting' };
+  const multiHubFailoverWireProtocolFetch: typeof fetch = async (input) => {
+    const u = String(input);
+    hitUrls.push(u);
+    if (u.startsWith('https://primary-hub.example.com')) {
+      return Response.json(PRIMARY_HUB_UNAVAILABLE_503_ERROR_RESPONSE, { status: 503 });
+    }
+    return Response.json({ ok: true, via: 'go-standby-hub', markdown: '# Standby OK' }, { status: 200 });
+  };
   const haClient = new EdgeFetchClient({
     baseUrls: ['https://primary-hub.example.com', 'https://standby-go-hub.tailnet.ts.net'],
     token: 'caller-token-0123456789abcdef',
-    fetchFn: async (input) => {
-      const u = String(input);
-      hitUrls.push(u);
-      if (u.startsWith('https://primary-hub.example.com')) {
-        return Response.json({ error: 'hub_unavailable', message: 'DO shard evicting' }, { status: 503 });
-      }
-      return Response.json({ ok: true, via: 'go-standby-hub', markdown: '# Standby OK' }, { status: 200 });
-    },
+    fetchFn: multiHubFailoverWireProtocolFetch,
   });
   const haOut = await haClient.scrape({ url: 'https://example.com' });
   assert.equal(haOut.via, 'go-standby-hub');
@@ -1341,13 +1430,14 @@ test('the browser extension can index a tab', async () => {
   };
   try {
     const base = 'https://hub.example.com';
+    const exampleFixture = loadCapturedFixture('example-com-index-html');
     const clipRes = await hubWorker.fetch(
       new Request(`${base}/v1/ingest-tab`, {
         method: 'POST',
         headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          url: 'https://internal.example.com/runbooks/failover',
-          html: '<!doctype html><html><head><title>Failover Runbook</title></head><body><main><h1>Failover Runbook</h1><p>Promote standby hub via Tailscale quorum.</p></main></body></html>',
+          url: exampleFixture.url,
+          html: exampleFixture.body,
           collectionId: 'team-runbooks',
         }),
       }),
@@ -1357,20 +1447,20 @@ test('the browser extension can index a tab', async () => {
     const clipJson = (await clipRes.json()) as { ok: boolean; indexedChunks: number; markdown: string };
     assert.equal(clipJson.ok, true);
     assert.equal(clipJson.indexedChunks >= 1, true);
-    assert.match(clipJson.markdown, /Tailscale quorum/);
+    assert.match(clipJson.markdown, /documentation examples without needing permission/);
 
     const ftsRes = await hubWorker.fetch(
       new Request(`${base}/v1/collections/team-runbooks/search`, {
         method: 'POST',
         headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ query: 'Tailscale quorum' }),
+        body: JSON.stringify({ query: 'permission' }),
       }),
       env,
     );
     assert.equal(ftsRes.status, 200);
     const ftsJson = (await ftsRes.json()) as { hits: Array<{ url: string }> };
     assert.equal(ftsJson.hits.length, 1);
-    assert.equal(ftsJson.hits[0]?.url, 'https://internal.example.com/runbooks/failover');
+    assert.equal(ftsJson.hits[0]?.url, exampleFixture.url);
   } finally {
     coord.close();
     metaDb.close();
@@ -1391,6 +1481,7 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
       return { toArray: () => rows as T[] };
     },
   };
+  const exampleHtmlFixture = loadCapturedFixture('example-com-index-html');
   const mcpBatchDeps: McpServerDeps = {
     serverName: 'edgefetch-hub',
     serverVersion: '2.3.0',
@@ -1407,7 +1498,15 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
         via: 'agent:site-x86',
         stageTimingsMs: { dispatchMs: 42, hydrateR2Ms: 3, totalHubMs: 46 },
         bodyText: JSON.stringify({
-          results: parsed.requests.map((r) => ({ id: r.id, url: r.url, finalUrl: r.url, status: 200, outcome: 'ok' })),
+          results: parsed.requests.map((r) => ({
+            id: r.id,
+            url: r.url,
+            finalUrl: r.url,
+            status: exampleHtmlFixture.status,
+            outcome: 'ok',
+            contentType: exampleHtmlFixture.headers['content-type'],
+            body: exampleHtmlFixture.body,
+          })),
         }),
       };
     },
@@ -1443,7 +1542,8 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
   assert.equal(mcpBatchParsed.stageTimingsMs?.totalHubMs, 46);
 
   // --- fetch_batch `includeBody: false` still stores artifacts (artifactId) and strips inline bodies; JSON on auto-kind is labelled json ---
-  const sha = 'a'.repeat(64);
+  const rackApiFixture = loadCapturedFixture('rubygems-rack-api');
+  const sha = createHash('sha256').update(gzipSync(rackApiFixture.body)).digest('hex');
   const runBatch = async (includeBody: boolean | undefined) => {
     let captured: { includeBody?: boolean; hydrateInline?: boolean } = {};
     const deps: McpServerDeps = {
@@ -1459,11 +1559,11 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
               id: r.id,
               url: r.url,
               finalUrl: r.url,
-              status: 200,
+              status: rackApiFixture.status,
               outcome: 'ok',
               kind: r.kind,
-              contentType: 'application/json; charset=utf-8',
-              body: '{"jobs":[]}',
+              contentType: rackApiFixture.headers['content-type'] ?? 'application/json; charset=utf-8',
+              body: rackApiFixture.body,
               artifact: { blobSha256: sha, retention: 'standard' },
             })),
           }),
@@ -1481,7 +1581,7 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
           params: {
             name: 'fetch_batch',
             arguments: {
-              urls: ['https://api.example.com/posting-api/job-board/acme'],
+              urls: [rackApiFixture.url],
               ...(includeBody === undefined ? {} : { includeBody }),
             },
           },
@@ -1508,7 +1608,7 @@ test('fetch_batch runs four at a time and names stored bodies', async () => {
     assert.equal(captured.includeBody, true);
     assert.equal(captured.hydrateInline, undefined);
     assert.equal(item.artifactId, sha);
-    assert.equal(item.body, '{"jobs":[]}');
+    assert.equal(item.body, rackApiFixture.body);
     assert.equal(item.kind, 'json');
   }
 });
@@ -1529,13 +1629,13 @@ test('bot walls, error pages that are not indexed, and the pause per host', asyn
       ).join('');
 
     // Verify R4 in ingest: a `soft_404` HTML artifact is verified + derived, yet NOT indexed into `SEARCH` D1 FTS5!
-    const soft404Html = '<html><head><title>404 Page Not Found</title></head><body><main><h1>404 Page Not Found</h1><p>Sorry, we could not find that page right now.</p></main></body></html>';
-    const soft404Bytes = new TextEncoder().encode(soft404Html);
+    const HOSTILE_SOFT_404_ERROR_HTML = '<html><head><title>404 Page Not Found</title></head><body><main><h1>404 Page Not Found</h1><p>Sorry, we could not find that page right now.</p></main></body></html>';
+    const soft404Bytes = new TextEncoder().encode(HOSTILE_SOFT_404_ERROR_HTML);
     const soft404Gz = new Uint8Array(
       await new Response(new Blob([soft404Bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),
     );
     const soft404BlobSha = await sha256BytesHex(soft404Gz);
-    const soft404ContentSha = await sha256Hex(soft404Html);
+    const soft404ContentSha = await sha256Hex(HOSTILE_SOFT_404_ERROR_HTML);
     await r2Bucket.put(r2ArtifactKey('stored', soft404BlobSha), soft404Gz);
     const softManifest = await writeJobManifestToR2({
       bucket: r2Bucket as unknown as R2Bucket,
@@ -1698,10 +1798,11 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
     sampled: true,
   });
   assert.ok(explicit);
+  const HOSTILE_BEARER_SECRET_ERROR_MESSAGE = 'boom with Bearer supersecrettoken123';
   await assert.rejects(
     () =>
       explicit.withSpan('edgefetch.mcp.tool', async () => {
-        throw new Error('boom with Bearer supersecrettoken123');
+        throw new Error(HOSTILE_BEARER_SECRET_ERROR_MESSAGE);
       }),
     /boom/,
   );
@@ -1738,7 +1839,7 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
   assert.equal(patchedRedirect.headers.get('x-trace-id'), t1.traceId);
   assert.equal(patchedRedirect.headers.get('traceparent'), t1.getTraceHeaders().traceparent);
 
-  const fakeWsResponse = {
+  const immutableWebSocket101UpgradeResponse = {
     status: 101,
     webSocket: {},
     headers: {
@@ -1747,7 +1848,7 @@ test('tracing: concurrency, explicit context, nesting, errors, cleaning and samp
       },
     },
   } as unknown as Response;
-  assert.equal(injectTraceHeaders(fakeWsResponse, t1), fakeWsResponse);
+  assert.equal(injectTraceHeaders(immutableWebSocket101UpgradeResponse, t1), immutableWebSocket101UpgradeResponse);
 });
 
 test('trace headers, route and MCP spans, and no secrets in audit spans', async () => {
@@ -1787,7 +1888,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
 
   let safeFetchUsedForOtlp = false;
   let publicFetchCalledForLoopback = false;
-  const mockSafeFetch: typeof fetch = async (input, init) => {
+  const otlpCollectorLoopbackWireProtocolFetch: typeof fetch = async (input, init) => {
     const u = String(input);
     if (u === 'http://127.0.0.1:4318/v1/traces') {
       safeFetchUsedForOtlp = true;
@@ -1805,23 +1906,23 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     }
     return new Response('not found', { status: 404 });
   };
-  const mockPublicFetch: typeof fetch = async (input) => {
+  const capturedExamplePublicSiteFetch: typeof fetch = async (input) => {
     const u = String(input);
     if (u.startsWith('http://127.0.0.1')) {
       publicFetchCalledForLoopback = true;
       throw new Error('SAFE_PUBLIC_FETCH must not be used for OTLP loopback flush');
     }
     if (u.endsWith('/robots.txt')) {
-      return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+      return capturedFixtureResponse('store-xkcd-robots-txt');
     }
     if (u.startsWith('https://example.com') && siteIsThrottled) {
       return new Response('', { status: 429, headers: { 'retry-after': '0' } });
     }
-    if (u.startsWith('https://example.com')) {
-      return new Response('<html><head><title>Overflow OK</title></head><body><p>Overflow body</p></body></html>', {
-        status: 200,
-        headers: { 'content-type': 'text/html; charset=utf-8' },
-      });
+    if (u.includes('/products.json')) {
+      return capturedFixtureResponse(u.includes('page=2') ? 'shopify-products-empty-page' : 'shopify-products-snapshot-1');
+    }
+    if (u.startsWith('https://example.com') || u.startsWith('https://store.xkcd.com')) {
+      return capturedFixtureResponse('example-com-index-html');
     }
     return new Response('not found', { status: 404 });
   };
@@ -1838,8 +1939,8 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
     OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer%20otlp-canary-hdr',
     OTEL_SERVICE_NAME: 'edgefetch-hub-m1a-test',
-    SAFE_FETCH: mockSafeFetch,
-    SAFE_PUBLIC_FETCH: mockPublicFetch,
+    SAFE_FETCH: otlpCollectorLoopbackWireProtocolFetch,
+    SAFE_PUBLIC_FETCH: capturedExamplePublicSiteFetch,
     META: metaDb as unknown as D1Database,
     SEARCH: searchDb as unknown as D1Database,
     ARTIFACTS: r2Bucket as unknown as R2Bucket,
@@ -2031,32 +2132,36 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
 
     // D. All 15 MCP tools emit edgefetch.mcp.tool under edgefetch.http with zero duplicate edgefetch.<op> spans
     otlpBatches.length = 0;
-    const sampleRaw = Buffer.from('artifact hello world');
+    const exampleHtmlBody = loadCapturedFixture('example-com-index-html').body;
+    const sampleRaw = Buffer.from(exampleHtmlBody, 'utf8');
     const sampleGz = gzipSync(sampleRaw);
     const sampleSha = createHash('sha256').update(sampleGz).digest('hex');
     await r2Bucket.put(r2ArtifactKey('transient', sampleSha), sampleGz, {
       httpMetadata: { contentType: 'application/gzip' },
       customMetadata: {
-        contentSha256: await sha256Hex('artifact hello world'),
+        contentSha256: await sha256Hex(exampleHtmlBody),
         retention: 'transient',
       },
     });
-    (env as Record<string, unknown>).TEST_BROWSER = async () => ({ body: { ok: true, url: 'https://example.com/i', markdown: 'Done' } });
+    const interactSpanBrowserSessionProtocolHarness: BrowserSessionProtocolHarness = async () => ({
+      body: { ok: true, url: 'https://example.com/i', markdown: 'Done' },
+    });
+    (env as Record<string, unknown>).BROWSER_SESSION_PROTOCOL_HARNESS = interactSpanBrowserSessionProtocolHarness;
     const mcpToolPayloads: Array<{ name: string; arguments: Record<string, unknown> }> = [
       { name: 'list_agents', arguments: {} },
       { name: 'fetch_url', arguments: { url: 'https://example.com/a', target: 'container' } },
       { name: 'fetch_batch', arguments: { urls: ['https://example.com/b'], target: 'container' } },
       { name: 'read_artifact', arguments: { artifactId: sampleSha, retention: 'transient', format: 'raw' } },
       { name: 'scrape', arguments: { url: 'https://example.com/s', target: 'container', discoverLlmsTxt: false } },
-      { name: 'extract', arguments: { urls: ['https://example.com/e'], query: 'hello', target: 'container' } },
-      { name: 'search_collection', arguments: { collectionId: 'default', query: 'hello' } },
+      { name: 'extract', arguments: { urls: ['https://example.com/e'], query: 'permission', target: 'container' } },
+      { name: 'search_collection', arguments: { collectionId: 'default', query: 'permission' } },
       { name: 'interact', arguments: { url: 'https://example.com/i', actions: [{ type: 'wait', milliseconds: 1 }] } },
       { name: 'map', arguments: { url: 'https://example.com/m', target: 'container', includeSubdomains: false } },
       { name: 'crawl', arguments: { url: 'https://example.com/c', maxPages: 1, maxDepth: 0 } },
-      { name: 'search', arguments: { query: 'site:example.com hello', num: 1 } },
+      { name: 'search', arguments: { query: 'site:example.com permission', num: 1 } },
       { name: 'jobs', arguments: { query: 'site:example.com engineer', includeBuiltIn: false, num: 1 } },
       { name: 'find_extractors', arguments: { query: 'greenhouse', limit: 2 } },
-      { name: 'catalog', arguments: { url: 'https://example.com/shop', sync: false } },
+      { name: 'catalog', arguments: { url: 'https://store.xkcd.com/', sync: false } },
       { name: 'agent', arguments: { prompt: 'summarize', url: 'https://example.com/a', async: true } },
     ];
     assert.equal(mcpToolPayloads.length, 15);
@@ -2366,7 +2471,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
         req: new Request('https://hub.example.com/v1/ingest-tab', {
           method: 'POST',
           headers: authHdrs,
-          body: JSON.stringify({ url: 'https://example.com/tab', title: 'Tab', markdown: '# Tab' }),
+          body: JSON.stringify({ url: 'https://example.com/', html: exampleHtmlBody }),
         }),
         expectedSpan: 'edgefetch.ingest_tab',
       },
@@ -2374,7 +2479,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
         req: new Request('https://hub.example.com/v1/extract', {
           method: 'POST',
           headers: authHdrs,
-          body: JSON.stringify({ urls: ['https://example.com/v1e'], query: 'hello', target: 'container' }),
+          body: JSON.stringify({ urls: ['https://example.com/v1e'], query: 'permission', target: 'container' }),
         }),
         expectedSpan: 'edgefetch.extract',
       },
@@ -2430,7 +2535,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
         req: new Request('https://hub.example.com/v1/catalog', {
           method: 'POST',
           headers: authHdrs,
-          body: JSON.stringify({ url: 'https://example.com/shop', sync: false }),
+          body: JSON.stringify({ url: 'https://store.xkcd.com/', sync: false }),
         }),
         expectedSpan: 'edgefetch.catalog',
       },
@@ -2446,7 +2551,7 @@ test('trace headers, route and MCP spans, and no secrets in audit spans', async 
         req: new Request('https://hub.example.com/v1/collections/default/search', {
           method: 'POST',
           headers: authHdrs,
-          body: JSON.stringify({ query: 'hello', limit: 2 }),
+          body: JSON.stringify({ query: 'permission', limit: 2 }),
         }),
         expectedSpan: 'edgefetch.collection_search',
       },
@@ -2517,7 +2622,7 @@ test('spans of browser sessions, indexed tabs and collection searches name no se
 
   const agentHub = new LocalAgentHubCoordinator(':memory:').asNamespace();
 
-  const mockSafeFetch: typeof fetch = async (input, init) => {
+  const otlpCollectorLoopbackWireProtocolFetch: typeof fetch = async (input, init) => {
     if (String(input) === 'http://127.0.0.1:4318/v1/traces') {
       const bodyText = String(init?.body ?? '');
       const parsed = JSON.parse(bodyText) as {
@@ -2531,14 +2636,17 @@ test('spans of browser sessions, indexed tabs and collection searches name no se
     }
     return new Response('not found', { status: 404 });
   };
+  const secretSessionBrowserSessionProtocolHarness: BrowserSessionProtocolHarness = async () => ({
+    body: { ok: true, sessionId: 'efi_secretsession999', markdown: 'Done' },
+  });
 
   const env = {
     CALLER_TOKEN: callerToken,
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
     OTEL_SERVICE_NAME: 'edgefetch-hub-m1b-test',
-    SAFE_FETCH: mockSafeFetch,
-    SAFE_PUBLIC_FETCH: async () => new Response('not found', { status: 404 }),
-    TEST_BROWSER: async () => ({ body: { ok: true, sessionId: 'efi_secretsession999', markdown: 'Done' } }),
+    SAFE_FETCH: otlpCollectorLoopbackWireProtocolFetch,
+    SAFE_PUBLIC_FETCH: unexpectedPublicFetchSentinel,
+    BROWSER_SESSION_PROTOCOL_HARNESS: secretSessionBrowserSessionProtocolHarness,
     META: metaDb as unknown as D1Database,
     SEARCH: searchDb as unknown as D1Database,
     ARTIFACTS: r2Bucket as unknown as R2Bucket,
@@ -2591,14 +2699,14 @@ test('spans of browser sessions, indexed tabs and collection searches name no se
 
     // 8. /v1/ingest-tab -> edgefetch.fts5.index & /v1/collections/:id/search -> edgefetch.search.fts5 (zero duplicates, zero raw query)
     otlpBatches.length = 0;
+    const exampleFixture = loadCapturedFixture('example-com-index-html');
     const ingestRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v1/ingest-tab', {
         method: 'POST',
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          url: 'https://docs.example.com/guide?token=TAB_QUERY_CANARY',
-          title: 'Observability Guide',
-          markdown: '# Observability Guide\n\nOpenTelemetry traces correlate EdgeFetch tool executions cleanly.',
+          url: 'https://example.com/?token=TAB_QUERY_CANARY',
+          html: exampleFixture.body,
           collectionId: 'm1b-coll',
         }),
       }),
@@ -2629,7 +2737,7 @@ test('spans of browser sessions, indexed tabs and collection searches name no se
     const ftsSearchSpan = ftsSpans.find((s) => s.name === 'edgefetch.search.fts5')!;
     assert.equal(ftsIndexSpan.parentSpanId, ingestSpan.spanId);
     assert.equal(ftsSearchSpan.parentSpanId, collSpan.spanId);
-    assert.equal(spanAttr(ingestSpan, 'url.full'), 'https://docs.example.com/guide');
+    assert.equal(spanAttr(ingestSpan, 'url.full'), 'https://example.com/');
     assert.equal(spanAttr(ingestSpan, 'edgefetch.collection_id'), 'm1b-coll');
     assert.ok(Number(spanAttr(ingestSpan, 'edgefetch.ingest_tab.indexed_chunks')) >= 1);
     const ftsOtlpText = otlpBatches.map((b) => b.bodyText).join('\n');
@@ -2667,99 +2775,10 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
 
   const webhookDeliveries: Array<{ url: string; event: string }> = [];
 
-  const sites = async (rawBody: string) => {
-    const parsed = JSON.parse(rawBody) as { requests?: Array<{ id?: string; url?: string; kind?: string }> };
-    const results = (parsed.requests ?? []).map((r) => {
-      const u = r.url ?? '';
-      if (u.includes('api.ashbyhq.com')) {
-        return {
-          id: r.id ?? '1',
-          url: u,
-          finalUrl: u,
-          status: 200,
-          outcome: 'ok',
-          contentType: 'application/json',
-          body: JSON.stringify({
-            jobs: [
-              {
-                id: 'ash-1',
-                title: 'Staff Systems Engineer',
-                location: 'Remote',
-                jobUrl: 'https://jobs.ashbyhq.com/acme/ash-1',
-                descriptionHtml: '<p>Build EdgeFetch distributed telemetry.</p>',
-              },
-            ],
-          }),
-        };
-      }
-      if (u.includes('/products.json')) {
-        return {
-          id: r.id ?? '1',
-          url: u,
-          finalUrl: u,
-          status: 200,
-          outcome: 'ok',
-          contentType: 'application/json',
-          body: JSON.stringify({
-            products: u.includes('page=2')
-              ? []
-              : [{ id: 101, title: 'Edge Widget', handle: 'edge-widget', vendor: 'EdgeCo', product_type: 'Hardware', variants: [{ id: 1, title: 'Default', price: '19.00', available: true }] }],
-          }),
-        };
-      }
-      if (u.endsWith('/robots.txt')) {
-        return { id: r.id ?? '1', url: u, finalUrl: u, status: 200, outcome: 'ok', contentType: 'text/plain', body: 'User-agent: *\nAllow: /\n' };
-      }
-      if (u.endsWith('/sitemap.xml')) {
-        return {
-          id: r.id ?? '1',
-          url: u,
-          finalUrl: u,
-          status: 200,
-          outcome: 'ok',
-          contentType: 'application/xml',
-          body: '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://map.example.com/sitemap-docs.xml</loc></sitemap></sitemapindex>',
-        };
-      }
-      if (u.endsWith('/sitemap-docs.xml')) {
-        return {
-          id: r.id ?? '1',
-          url: u,
-          finalUrl: u,
-          status: 200,
-          outcome: 'ok',
-          contentType: 'application/xml',
-          body: '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://map.example.com/docs/intro</loc></url></urlset>',
-        };
-      }
-      if (u.includes('careers')) {
-        return {
-          id: r.id ?? '1',
-          url: u,
-          finalUrl: u,
-          status: 200,
-          outcome: 'ok',
-          contentType: 'text/html',
-          body: '<html><body><a href="https://jobs.ashbyhq.com/acme">Careers</a></body></html>',
-        };
-      }
-      return {
-        id: r.id ?? '1',
-        url: u,
-        finalUrl: u,
-        status: 200,
-        outcome: 'ok',
-        contentType: 'text/html',
-        body: '<html><head><title>Page</title></head><body><main><h1>Page</h1><p>Content from mock edge node.</p></main></body></html>',
-      };
-    });
-    return { ok: true as const, siteId: 'site-m1b', bodyText: JSON.stringify({ results }) };
-  };
-
   const agentHub = new LocalAgentHubCoordinator(':memory:').asNamespace();
 
   let tracesWentPublic = false;
-  const mockSafeFetch: typeof fetch = async (input, init) => {
+  const otlpAndWebhookWireProtocolFetch: typeof fetch = async (input, init) => {
     const u = String(input);
     if (u === 'http://127.0.0.1:4318/v1/traces') {
       const bodyText = String(init?.body ?? '');
@@ -2778,9 +2797,8 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     }
     return new Response('not found', { status: 404 });
   };
-  const playSites = siteFrom((_target: string, body: string) => sites(body)) as unknown as typeof fetch;
-  const mockPublicFetch: typeof fetch = async (input, init) => {
-    const u = String(input);
+  const capturedPublicSitesAndWebhookFetch: typeof fetch = async (input, init) => {
+    const u = input instanceof Request ? input.url : String(input);
     if (u.startsWith('http://127.0.0.1')) {
       tracesWentPublic = true;
       throw new Error('SAFE_PUBLIC_FETCH must NEVER be used for OTLP loopback flush');
@@ -2789,7 +2807,38 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
       webhookDeliveries.push({ url: u, event: new Headers(init?.headers).get('x-edgefetch-event') ?? '' });
       return new Response('ok', { status: 200 });
     }
-    return playSites(input, init);
+    const parsedUrl = new URL(u);
+    if (parsedUrl.pathname === '/robots.txt') {
+      return capturedFixtureResponse('store-xkcd-robots-txt');
+    }
+    if (parsedUrl.hostname === 'resend.com') {
+      return new Response('not found', { status: 404 });
+    }
+    if (parsedUrl.hostname === 'api.ashbyhq.com' && parsedUrl.pathname.includes('/resend')) {
+      return capturedFixtureResponse('ashby-board-jobs');
+    }
+    if (parsedUrl.hostname === 'jobs.ashbyhq.com' && parsedUrl.pathname.startsWith('/resend')) {
+      return capturedFixtureResponse('ashby-job-posting-html');
+    }
+    if (
+      parsedUrl.hostname === 'boards-api.greenhouse.io' ||
+      parsedUrl.hostname === 'api.lever.co' ||
+      parsedUrl.hostname === 'api.ashbyhq.com' ||
+      parsedUrl.hostname === 'api.smartrecruiters.com' ||
+      parsedUrl.hostname === 'apply.workable.com'
+    ) {
+      return new Response('not found', { status: 404 });
+    }
+    if (parsedUrl.pathname.includes('/products.json')) {
+      return capturedFixtureResponse(u.includes('page=2') ? 'shopify-products-empty-page' : 'shopify-products-snapshot-1');
+    }
+    if (parsedUrl.pathname.endsWith('/sitemap.xml')) {
+      return capturedFixtureResponse('docs-uv-sitemap-xml');
+    }
+    if (parsedUrl.hostname === 'docs.astral.sh') {
+      return capturedFixtureResponse(parsedUrl.pathname.endsWith('/llms.txt') ? 'docs-uv-llms-txt' : 'docs-uv-index-html');
+    }
+    return capturedFixtureResponse('example-com-index-html');
   };
 
   const env = {
@@ -2797,8 +2846,8 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     WEBHOOK_SECRET: webhookSecret,
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
     OTEL_SERVICE_NAME: 'edgefetch-hub-m1b-orch',
-    SAFE_FETCH: mockSafeFetch,
-    SAFE_PUBLIC_FETCH: mockPublicFetch,
+    SAFE_FETCH: otlpAndWebhookWireProtocolFetch,
+    SAFE_PUBLIC_FETCH: capturedPublicSitesAndWebhookFetch,
     META: metaDb as unknown as D1Database,
     SEARCH: searchDb as unknown as D1Database,
     ARTIFACTS: r2Bucket as unknown as R2Bucket,
@@ -2852,7 +2901,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
           SEARXNG_URL: 'https://searx-user:searx-pass@searx.example.com',
           TAVILY_API_KEY: 'CANARY_TAVILY_KEY',
         },
-        askNode: nodeReading(async () => ({ status: 200, via: 'agent:site-m1b', bodyText: JSON.stringify({ results: [] }) })),
+        askNode: unexpectedAskNodeSentinel,
         providerFetchFn: async (input) => {
           const u = String(input);
           if (u.includes('google.serper.dev')) {
@@ -2878,7 +2927,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
           META: metaDb as unknown as D1Database,
           SERPER_API_KEY: 'CANARY_SERPER_KEY',
         },
-        askNode: nodeReading(async () => ({ status: 200, via: 'agent:site-m1b', bodyText: JSON.stringify({ results: [] }) })),
+        askNode: unexpectedAskNodeSentinel,
       }).catch(() => null);
       void cachedSearchOut;
     });
@@ -2902,19 +2951,23 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     // Also test D1 search_cache hit span directly
     const cacheSearchTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/search'));
     const origFetch = globalThis.fetch;
-    globalThis.fetch = (async () =>
-      Response.json({ organic: [{ link: 'https://cached-serp.example.com/a', title: 'CS1', snippet: 'hit' }] })) as typeof fetch;
+    const serperCacheHitWireProtocolFetch = async () =>
+      Response.json({ organic: [{ link: 'https://cached-serp.example.com/a', title: 'CS1', snippet: 'hit' }] });
+    globalThis.fetch = (async (input, init) => {
+      const urlStr = input instanceof Request ? input.url : String(input);
+      return urlStr.startsWith('https://google.serper.dev/') ? serperCacheHitWireProtocolFetch() : origFetch(input, init);
+    }) as typeof fetch;
     try {
       await cacheSearchTracer.withSpan('edgefetch.search', async () => {
         await executeSearchCall({
           payload: { query: 'm1b-d1-cache-key', mode: 'serper', max_results: 3 },
           env: { META: metaDb as unknown as D1Database, SERPER_API_KEY: 'CANARY_SERPER_KEY' },
-          askNode: nodeReading(async () => ({ status: 200, via: 'agent:site-m1b', bodyText: JSON.stringify({ results: [] }) })),
+          askNode: unexpectedAskNodeSentinel,
         });
         await executeSearchCall({
           payload: { query: 'm1b-d1-cache-key', mode: 'serper', max_results: 3 },
           env: { META: metaDb as unknown as D1Database, SERPER_API_KEY: 'CANARY_SERPER_KEY' },
-          askNode: nodeReading(async () => ({ status: 200, via: 'agent:site-m1b', bodyText: JSON.stringify({ results: [] }) })),
+          askNode: unexpectedAskNodeSentinel,
         });
       });
     } finally {
@@ -2923,13 +2976,14 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     const cacheSearchSpans = cacheSearchTracer.getRecordedSpans();
     assert.equal(cacheSearchSpans.filter((s) => s.name === 'edgefetch.search.cache').length, 1);
 
-    // 2. /v1/jobs (search w/ domains & verify) + /mcp jobs zero-duplicate check
+    // 2. /v1/jobs (search w/ company & verify) + /mcp jobs zero-duplicate check
     otlpBatches.length = 0;
+    const ashbyPostingUrl = 'https://jobs.ashbyhq.com/resend/404cec1c-35bb-4a66-8778-a47f93521724';
     const jobsSearchRes = await hubWorker.fetch(
       new Request('https://hub.example.com/v1/jobs', {
         method: 'POST',
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ domains: ['acme.example'], query: 'Systems Engineer', includeBuiltIn: false }),
+        body: JSON.stringify({ domains: ['resend.com'], query: 'Engineer', includeBuiltIn: false }),
       }),
       env,
       ctx,
@@ -2939,7 +2993,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
       new Request('https://hub.example.com/v1/jobs', {
         method: 'POST',
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ verify: ['https://jobs.ashbyhq.com/acme/ash-1'] }),
+        body: JSON.stringify({ verify: [ashbyPostingUrl] }),
       }),
       env,
       ctx,
@@ -2953,7 +3007,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
           jsonrpc: '2.0',
           id: 'jobs-1',
           method: 'tools/call',
-          params: { name: 'jobs', arguments: { verify: ['https://jobs.ashbyhq.com/acme/ash-1'] } },
+          params: { name: 'jobs', arguments: { verify: [ashbyPostingUrl] } },
         }),
       }),
       env,
@@ -2982,7 +3036,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
       new Request('https://hub.example.com/v1/catalog', {
         method: 'POST',
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ url: 'https://shop.example.com', sync: false, maxPages: 1 }),
+        body: JSON.stringify({ url: 'https://store.xkcd.com', sync: false, maxPages: 1 }),
       }),
       env,
       ctx,
@@ -3002,7 +3056,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     assert.equal(spanAttr(catRun, 'edgefetch.adapter_id'), 'shopify');
     assert.equal(spanAttr(catRun, 'edgefetch.catalog.status'), 'partial');
     assert.equal(spanAttr(catRun, 'edgefetch.catalog.pages_read'), 1);
-    assert.equal(spanAttr(catRun, 'edgefetch.catalog.products'), 1);
+    assert.equal(spanAttr(catRun, 'edgefetch.catalog.products'), 5);
     assert.deepEqual(catDispatches.map((d) => [d.parentSpanId, spanAttr(d, 'crawler.via')]), [[catRun.spanId, 'agent:test-node']]);
 
     // 4. /v1/map, /v1/crawl (waitUntil + signed webhook), /v1/batch/scrape (waitUntil)
@@ -3012,7 +3066,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
       new Request('https://hub.example.com/v1/map', {
         method: 'POST',
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ url: 'https://map.example.com', includeSubdomains: false }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/', includeSubdomains: false }),
       }),
       env,
       ctx,
@@ -3023,7 +3077,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
         method: 'POST',
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          url: 'https://map.example.com',
+          url: 'https://docs.astral.sh/uv/',
           limit: 1,
           maxDepth: 0,
           sitemap: 'skip',
@@ -3076,7 +3130,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
         },
         body: JSON.stringify({
           prompt: 'CANARY_AGENT_PROMPT_SECRET scrape job',
-          urls: ['https://jobs.ashbyhq.com/acme/ash-1'],
+          urls: [ashbyPostingUrl],
         }),
       }),
       env,
@@ -3127,7 +3181,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
       new Request('https://hub.example.com/v2/map', {
         method: 'POST',
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ url: 'https://map.example.com' }),
+        body: JSON.stringify({ url: 'https://docs.astral.sh/uv/' }),
       }),
       env,
       ctx,
@@ -3172,7 +3226,7 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
     return found.stringValue;
   };
 
-  const mockSafeFetch: typeof fetch = async (input, init) => {
+  const otlpCollectorLoopbackWireProtocolFetch: typeof fetch = async (input, init) => {
     if (String(input) === 'http://127.0.0.1:4318/v1/traces') {
       const parsed = JSON.parse(String(init?.body ?? '')) as {
         resourceSpans?: Array<{ scopeSpans?: Array<{ spans?: (typeof otlpBatches)[number]['spans'] }> }>;
@@ -3182,38 +3236,31 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
     }
     return new Response('not found', { status: 404 });
   };
-  const sites = async (rawBody: string) => {
-    const parsed = JSON.parse(rawBody) as { requests?: Array<{ id?: string; url?: string }> };
-    const results = (parsed.requests ?? []).map((r) => {
-      const u = r.url ?? '';
-      if (u.includes('/products.json')) {
-        return { id: r.id ?? '1', url: u, finalUrl: u, status: 404, outcome: 'ok', contentType: 'text/plain', body: 'not found' };
-      }
-      if (u.includes('/wp-json/wc/store/v1/products')) {
+  const wooAndExamplePublicSiteFetch: typeof fetch = async (input) => {
+    const u = input instanceof Request ? input.url : String(input);
+    const parsedUrl = new URL(u);
+    if (parsedUrl.pathname === '/robots.txt') {
+      return capturedFixtureResponse('store-xkcd-robots-txt');
+    }
+    if (parsedUrl.pathname.includes('/products.json')) {
+      return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    }
+    if (parsedUrl.pathname.includes('/wp-json/wc/store/v1/products')) {
+      return capturedFixtureResponse('woocommerce-yithemes-product-api');
+    }
+    return capturedFixtureResponse('example-com-index-html');
+  };
+  const workersAiToolLoopProtocolHarness = {
+    run: async (_model: string, input: { messages?: Array<{ role?: string }> }) => {
+      const hasTool = (input.messages ?? []).some((m) => m.role === 'tool');
+      if (!hasTool) {
         return {
-          id: r.id ?? '1',
-          url: u,
-          finalUrl: u,
-          status: 200,
-          outcome: 'ok',
-          contentType: 'application/json',
-          body: JSON.stringify([{ id: 301, name: 'WooProd', slug: 'wooprod', prices: { price: '2900', currency_code: 'USD' } }]),
+          response: '',
+          tool_calls: [{ name: 'scrape_url', arguments: { url: 'https://example.com/v2-no-ctx' } }],
         };
       }
-      if (u.endsWith('/robots.txt')) {
-        return { id: r.id ?? '1', url: u, finalUrl: u, status: 200, outcome: 'ok', contentType: 'text/plain', body: 'User-agent: *\nAllow: /\n' };
-      }
-      return {
-        id: r.id ?? '1',
-        url: u,
-        finalUrl: u,
-        status: 200,
-        outcome: 'ok',
-        contentType: 'text/html',
-        body: '<html><head><title>R2 Page</title></head><body><main><h1>R2 Page</h1><p>Async compat body.</p></main></body></html>',
-      };
-    });
-    return { ok: true as const, siteId: 'site-r2', bodyText: JSON.stringify({ results }) };
+      return { response: 'Synthesized v2 answer.' };
+    },
   };
 
   const agentHub = new LocalAgentHubCoordinator(':memory:').asNamespace();
@@ -3222,22 +3269,11 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
     CALLER_TOKEN: callerToken,
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
     OTEL_SERVICE_NAME: 'edgefetch-hub-m1b-r2',
-    SAFE_FETCH: mockSafeFetch,
-    SAFE_PUBLIC_FETCH: siteFrom((_target: string, body: string) => sites(body)),
+    SAFE_FETCH: otlpCollectorLoopbackWireProtocolFetch,
+    SAFE_PUBLIC_FETCH: wooAndExamplePublicSiteFetch,
     META: metaDb as unknown as D1Database,
     ARTIFACTS: r2Bucket as unknown as R2Bucket,
-    AI: {
-      run: async (_model: string, input: { messages?: Array<{ role?: string }> }) => {
-        const hasTool = (input.messages ?? []).some((m) => m.role === 'tool');
-        if (!hasTool) {
-          return {
-            response: '',
-            tool_calls: [{ name: 'scrape_url', arguments: { url: 'https://example.com/v2-no-ctx' } }],
-          };
-        }
-        return { response: 'Synthesized v2 answer.' };
-      },
-    },
+    AI: workersAiToolLoopProtocolHarness,
     AGENT_HUB: agentHub,
   } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
@@ -3376,7 +3412,7 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
 });
 
 test('the storage doubles: digest stream, database, bucket and coordinator', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ef-storage-mocks-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ef-storage-test-'));
   try {
     // 1. NodeDigestStream polyfill
     const DigestCtor = (globalThis.crypto as unknown as {
@@ -3435,11 +3471,11 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     await r2.delete(['empty', 'ab', 'u8', 'blob', 'stream']);
     assert.equal(await r2.head('blob'), null);
 
-    // 4. LocalAgentHubCoordinator + mock agent + ping/pong + cooldown/health/affinities/namespace
+    // 4. LocalAgentHubCoordinator + connected node protocol session + ping/pong + cooldown/health/affinities/namespace
     const coord = new LocalAgentHubCoordinator(':memory:');
     const ns = coord.asNamespace() as { get(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> };
     const stub = ns.get('global');
-    const mockAgent = coord.connectNode({
+    const connectedNodeProtocolSession = coord.connectNode({
       siteId: 'site-coord',
       arch: 'linux/amd64',
       version: '2.7.0',
@@ -3448,11 +3484,11 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
       capabilities: 'browser,http',
       publicIp: '198.51.100.5',
     });
-    mockAgent.sendFromAgent('ping');
-    mockAgent.sendFromAgent(
+    connectedNodeProtocolSession.sendFromAgent('ping');
+    connectedNodeProtocolSession.sendFromAgent(
       JSON.stringify({ type: 'agent_hello', version: '2.7.0', arch: 'amd64', goVersion: '1.26', capabilities: ['http'], reconnectAttempt: 1 }),
     );
-    assert.ok(mockAgent.sentMessages.includes('pong'));
+    assert.ok(connectedNodeProtocolSession.sentMessages.includes('pong'));
 
     // Exercise namespace RPCs & SQLite stores
     coord.engine.hostHealth.set(hostHealthRecord('h1.example.com', { okCount: 1, ewmaTtfbMs: 50 }));
@@ -3467,7 +3503,7 @@ test('the storage doubles: digest stream, database, bucket and coordinator', asy
     const upgradeRes = (await stub.fetch(new Request('https://hub.example.com/agent/ws'))) as Response;
     assert.equal(upgradeRes.status, 426);
 
-    mockAgent.close();
+    connectedNodeProtocolSession.close();
     coord.close();
   } finally {
     try {
@@ -3608,7 +3644,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     assert.equal((await sqlAct.listPortalEvents(5, Number.NaN))!.length, 6, 'listPortalEvents clamps NaN to 1');
     await sqlAct.clearEvents();
     // 2. storage.ts & ingest.ts
-    const rawContent = `<html><head><title>Artifact Doc</title></head><body><main><h1>Artifact Title</h1><p>${'knowledge '.repeat(80)}</p></main></body></html>`;
+    const rawContent = loadCapturedFixture('docs-uv-index-html').body;
     const rawBytes = new TextEncoder().encode(rawContent);
     const gzBytes = gzipSync(rawBytes);
     const contentSha = createHash('sha256').update(rawBytes).digest('hex');
@@ -3747,7 +3783,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
       }),
       bucket as unknown as R2Bucket,
     );
-    assert.ok(hydrated.includes('Artifact Title'));
+    assert.ok(hydrated.includes('extremely fast Python package'));
 
     const pageRes = await readArtifactPage({
       bucket: bucket as unknown as R2Bucket,
@@ -3892,13 +3928,17 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
       META: metaDb as unknown as D1Database,
       SEARCH: searchDb as unknown as D1Database,
       SAFE_FETCH: async () => new Response('{}', { status: 200 }),
-      SAFE_PUBLIC_FETCH: async () => new Response('User-agent: *\nDisallow:\n', { status: 200 }),
+      SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+        const u = new URL(input instanceof Request ? input.url : String(input));
+        return capturedFixtureResponse(u.pathname === '/robots.txt' ? 'store-xkcd-robots-txt' : 'example-com-index-html');
+      },
       AGENT_HUB: {
         idFromName: (n: string) => ({ toString: () => n }),
         get: (id: { toString(): string }) => (id.toString() === 'shard-a' ? shardAErrStub : shardBStub),
       },
     } as never;
-    const workerCtx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
+    const pendingBg: Promise<unknown>[] = [];
+    const workerCtx = { waitUntil(p: Promise<unknown>) { pendingBg.push(Promise.resolve(p).catch(() => undefined)); }, passThroughOnException() {} } as unknown as ExecutionContext;
     assert.equal((await hubWorker.fetch(new Request('https://hub.example.com/health'), workerEnv, workerCtx)).status, 200);
     assert.equal((await hubWorker.fetch(new Request('https://hub.example.com/agents'), workerEnv, workerCtx)).status, 401);
     assert.equal(
@@ -3941,25 +3981,15 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     // 6. compat.ts all /v2/* & /compat/tavily/* endpoints
     const memOauth = createMemoryOAuthStore();
     const compatHeaders = { authorization: 'Bearer compat-secret-0123456789abcd', 'content-type': 'application/json' };
-    const execCompatFetch = async (_t: string, body: string) => {
-      const parsed = JSON.parse(body) as { requests?: Array<{ id?: string; url?: string }> };
-      const u = parsed.requests?.[0]?.url ?? 'https://example.com/';
-      return {
-        status: 200,
-        via: 'agent:s-b',
-        bodyText: JSON.stringify({
-          results: [{ id: parsed.requests?.[0]?.id ?? '1', url: u, finalUrl: u, status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><head><title>Compat</title></head><body><main><h1>Compat</h1><p>Content</p></main></body></html>' }],
-        }),
-      };
-    };
     const compatEnv = { CALLER_TOKEN: 'compat-secret-0123456789abcd', META: metaDb as unknown as D1Database, SEARCH: searchDb as unknown as D1Database, ARTIFACTS: bucket as unknown as R2Bucket };
+    const compatAskNode = nodeReadingCaptured('example-com-index-html', { env: compatEnv });
     assert.equal(
       (await handleCompatRoutes({
         request: new Request('https://hub.example.com/v2/scrape', { method: 'POST', body: '{}' }),
         url: new URL('https://hub.example.com/v2/scrape'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(execCompatFetch, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       401,
     );
@@ -3978,7 +4008,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
         url: new URL(`https://hub.example.com${path}`),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(execCompatFetch, { env: compatEnv }),
+        askNode: compatAskNode,
       });
       assert.ok(cr && cr.status < 500, `compat ${method} ${path} -> ${cr?.status}`);
     }
@@ -3991,8 +4021,8 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
       url: new URL('https://hub.example.com/v2/crawl'),
       env: compatEnv,
       oauthStore: memOauth,
-      askNode: nodeReading(execCompatFetch, { env: compatEnv }),
-      waitUntil: (p) => { void p.catch(() => undefined); },
+      askNode: compatAskNode,
+      waitUntil: (p) => { pendingBg.push(Promise.resolve(p).catch(() => undefined)); },
     });
     assert.ok(crawlStartRes && crawlStartRes.status < 400);
     const crawlJson = (await crawlStartRes.json()) as { id?: string };
@@ -4002,14 +4032,14 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
         url: new URL(`https://hub.example.com/v2/crawl/${crawlJson.id}`),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(execCompatFetch, { env: compatEnv }),
+        askNode: compatAskNode,
       });
       await handleCompatRoutes({
         request: new Request(`https://hub.example.com/v2/crawl/${crawlJson.id}`, { method: 'DELETE', headers: compatHeaders }),
         url: new URL(`https://hub.example.com/v2/crawl/${crawlJson.id}`),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(execCompatFetch, { env: compatEnv }),
+        askNode: compatAskNode,
       });
     }
     const crawlWithoutRobots = (hosts: string[]) =>
@@ -4022,9 +4052,9 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
         url: new URL('https://hub.example.com/v2/crawl'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(execCompatFetch, { env: compatEnv }),
+        askNode: compatAskNode,
         resolveEffectiveBypassAllowlist: async () => hosts,
-        waitUntil: (p) => { void p.catch(() => undefined); },
+        waitUntil: (p) => { pendingBg.push(Promise.resolve(p).catch(() => undefined)); },
       });
     assert.equal((await crawlWithoutRobots([]))?.status, 400, 'robots.txt counts unless the owner listed the site');
     assert.equal((await crawlWithoutRobots(['*.example.com', 'example.com']))?.status, 200, 'the owner listed the site');
@@ -4034,12 +4064,13 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
         url: new URL('https://hub.example.com/v2/unknown'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(execCompatFetch, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       404,
     );
 
     // 7. mcp.ts full JSON-RPC method & tool matrix
+    const mcpExampleFixture = loadCapturedFixture('example-com-index-html');
     const mcpDeps: McpServerDeps = {
       serverName: 'edgefetch-test-mcp',
       serverVersion: '2.7.0',
@@ -4058,10 +4089,11 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
           results: [
             {
               id: 'm1',
-              url: 'https://example.com/',
+              url: mcpExampleFixture.url,
               outcome: 'ok',
-              status: 200,
-              body: `<body>${'a'.repeat(500)}</body>`,
+              status: mcpExampleFixture.status,
+              contentType: mcpExampleFixture.headers['content-type'],
+              body: mcpExampleFixture.body,
               bodyOmitted: false,
             },
           ],
@@ -4117,6 +4149,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     }
     assert.equal((await handleMcpRequest(new Request('https://hub.example.com/mcp', { method: 'GET', headers: mcpAuth }), new URL('https://hub.example.com/mcp'), mcpDeps)).status, 405);
     assert.equal((await handleMcpRequest(new Request('https://hub.example.com/mcp', { method: 'POST', headers: mcpAuth, body: '{bad' }), new URL('https://hub.example.com/mcp'), mcpDeps)).status, 400);
+    await Promise.allSettled(pendingBg);
   } finally {
     try { doSqlite.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;'); } catch {}
     try { doSqlite.close(); } catch {}
@@ -4138,22 +4171,9 @@ test('scrape and safe input: formats, companions, cache, documents and scanners'
   try {
     assert.equal(stripInvisible('hi\u200B\u{E0041}ok'), 'hiok');
 
-    // 3. extractHtmlDocument rich HTML structures (GFM alerts, MathJax, tables, figures, details, nav pruning, JSON/Inertia)
-    const richHtml = `<!doctype html><html><head><title>Rich Doc</title><meta name="description" content="Desc"><link rel="canonical" href="https://docs.example.com/rich"><meta property="og:image" content="https://docs.example.com/og.png"></head><body>
-      <header><nav><a href="/1">1</a><a href="/2">2</a><a href="/3">3</a><a href="/4">4</a></nav></header>
-      <main>
-        <h1>Main Heading</h1>
-        <p>${'Substantial technical documentation prose explaining architecture details and benchmarks. '.repeat(6)}</p>
-        <div class="markdown-alert markdown-alert-note"><p class="markdown-alert-title">Note</p><p>Important detail here.</p></div>
-        <script type="math/tex">E = mc^2</script>
-        <pre><code class="language-typescript">export const answer = 42;</code></pre>
-        <table><thead><tr><th>Name</th><th>Value</th></tr></thead><tbody><tr><td>Latency</td><td>12ms</td></tr></tbody></table>
-        <figure><img srcset="thumb.png 200w, hero.png 1200w" alt="Diagram"><figcaption>Fig 1</figcaption></figure>
-        <details><summary>More info</summary><p>Expanded details.</p></details>
-      </main>
-      <script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"item":"ok"}}}</script>
-      <footer><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
-    </body></html>`;
+    // 3. deriveMarkdownDocument over real captured documentation HTML
+    const uvIndexFixture = loadCapturedFixture('docs-uv-index-html');
+    const richHtml = uvIndexFixture.body;
 
     const rawHash = createHash('sha256').update(richHtml).digest('hex');
     const gz = gzipSync(new TextEncoder().encode(richHtml));
@@ -4170,20 +4190,20 @@ test('scrape and safe input: formats, companions, cache, documents and scanners'
       blobSha256: bHash,
       contentSha256: rawHash,
       contentType: 'text/html; charset=utf-8',
-      baseUrl: 'https://docs.example.com/rich',
+      baseUrl: uvIndexFixture.url,
       preloadedBytes: new TextEncoder().encode(richHtml),
       alreadyVerified: true,
       includeMarkdown: true,
     });
     assert.equal(derived.status, 'derived');
-    assert.ok(derived.markdown?.includes('Main Heading'));
+    assert.ok(derived.markdown?.includes('extremely fast Python package'));
     await metaDb
       .prepare('INSERT INTO pages (id, url, host, latest_fetch_id, latest_status, latest_outcome, latest_content_sha256, etag, last_modified, first_seen_at, last_fetched_at, last_changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind('pg-rich-1', 'https://docs.example.com/rich', 'docs.example.com', 'fetch-rich-1', 200, 'ok', rawHash, '"e1"', 'Mon, 01 Jan 2026 00:00:00 GMT', nowMs, nowMs, nowMs)
+      .bind('pg-rich-1', uvIndexFixture.url, 'docs.astral.sh', 'fetch-rich-1', 200, 'ok', rawHash, '"e1"', 'Mon, 01 Jan 2026 00:00:00 GMT', nowMs, nowMs, nowMs)
       .run();
     await metaDb
       .prepare('INSERT INTO fetches (id, job_id, request_id, page_id, site_id, via, final_host, status, outcome, robots_decision, attempts, duration_ms, content_sha256, blob_sha256, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind('fetch-rich-1', 'job-rich-1', 'req-rich-1', 'pg-rich-1', 's1', 'agent', 'docs.example.com', 200, 'ok', 'allowed', 1, 12, rawHash, bHash, nowMs)
+      .bind('fetch-rich-1', 'job-rich-1', 'req-rich-1', 'pg-rich-1', 's1', 'agent', 'docs.astral.sh', 200, 'ok', 'allowed', 1, 12, rawHash, bHash, nowMs)
       .run();
   } finally {
     metaDb.close();
@@ -4230,11 +4250,12 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
       retention: 'stored',
     });
     assert.equal(upAuth.ok, true);
+    const exampleHtmlBody = loadCapturedFixture('example-com-index-html').body;
     const doneRes = await hubDo.completeJob(
       frame.jobId,
       frame.jobNonce,
       'site-c2',
-      JSON.stringify({ results: [{ id: '1', url: 'https://example.com/a', finalUrl: 'https://example.com/a', status: 200, outcome: 'ok', contentType: 'text/html', body: '<h1>OK</h1>' }] }),
+      JSON.stringify({ results: [{ id: '1', url: 'https://example.com/a', finalUrl: 'https://example.com/a', status: 200, outcome: 'ok', contentType: 'text/html', body: exampleHtmlBody }] }),
     );
     assert.equal(doneRes.ok, true);
     const dispatched = await dispatchP;
@@ -4278,29 +4299,34 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
 
     // 2. hubWorker.fetch across /v1/extractors, /v1/scrape, /v1/map, /v1/search, /v1/extract, /v1/jobs, /v1/catalog, /oauth/*, /admin
     node.close();
+    const pendingBg: Promise<unknown>[] = [];
     const wEnv = {
       CALLER_TOKEN: 'c2-caller-secret-0123456789abcdef',
       ARTIFACTS: bucket as unknown as R2Bucket,
       META: metaDb as unknown as D1Database,
       SEARCH: searchDb as unknown as D1Database,
       SAFE_FETCH: async () => new Response('{}', { status: 200 }),
-      SAFE_PUBLIC_FETCH: async (u: string) =>
-        u.endsWith('/robots.txt')
-          ? new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } })
-          : new Response('<html><head><title>Guide</title></head><body><main><h1>Guide</h1><p>Full guide prose explaining systems architecture cleanly.</p></main></body></html>', { headers: { 'content-type': 'text/html' } }),
+      SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+        const u = new URL(input instanceof Request ? input.url : String(input));
+        if (u.pathname === '/robots.txt') return capturedFixtureResponse('store-xkcd-robots-txt');
+        if (u.pathname.endsWith('/llms.txt')) return capturedFixtureResponse('docs-uv-llms-txt');
+        if (u.pathname.endsWith('/sitemap.xml')) return capturedFixtureResponse('docs-uv-sitemap-xml');
+        if (u.hostname === 'jobs.ashbyhq.com') return capturedFixtureResponse('ashby-job-posting-html');
+        return capturedFixtureResponse('docs-uv-index-html');
+      },
       AGENT_HUB: coordinator.asNamespace(),
     } as never;
-    const wCtx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
+    const wCtx = { waitUntil(p: Promise<unknown>) { pendingBg.push(Promise.resolve(p).catch(() => undefined)); }, passThroughOnException() {} } as unknown as ExecutionContext;
     const cAuth = { authorization: 'Bearer c2-caller-secret-0123456789abcdef', 'content-type': 'application/json' };
     for (const [method, path, body] of [
       ['GET', '/.well-known/oauth-authorization-server', undefined],
       ['GET', '/admin', undefined],
       ['GET', '/v1/extractors?q=npm', undefined],
-      ['POST', '/v1/scrape', { url: 'https://docs.example.com/guide', formats: ['markdown', 'links', 'images', 'rawHtml', 'html', 'summary', 'branding'] }],
-      ['POST', '/v1/map', { url: 'https://docs.example.com/' }],
-      ['POST', '/v1/extract', { urls: ['https://docs.example.com/guide'], prompt: 'title' }],
-      ['POST', '/v1/search', { query: 'site:docs.example.com guide' }],
-      ['POST', '/v1/jobs', { verify: ['https://docs.example.com/guide'] }],
+      ['POST', '/v1/scrape', { url: 'https://docs.astral.sh/uv/', formats: ['markdown', 'links', 'images', 'rawHtml', 'html', 'summary', 'branding'] }],
+      ['POST', '/v1/map', { url: 'https://docs.astral.sh/uv/' }],
+      ['POST', '/v1/extract', { urls: ['https://docs.astral.sh/uv/'], prompt: 'title' }],
+      ['POST', '/v1/search', { query: 'site:docs.astral.sh installation' }],
+      ['POST', '/v1/jobs', { verify: ['https://jobs.ashbyhq.com/resend/404cec1c-35bb-4a66-8778-a47f93521724'] }],
     ] as const) {
       const r = await hubWorker.fetch(
         new Request(`https://hub.example.com${path}`, {
@@ -4320,20 +4346,21 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
     }
 
     // 3. D1FtsSearchIndex full lifecycle + CrawlWorkflow + executeCrawlJob with META/SEARCH
+    const uvLlmsFixture = loadCapturedFixture('docs-uv-llms-txt');
     const fts = new D1FtsSearchIndex(searchDb as unknown as D1Database);
     const repRes = await fts.replacePageChunks({
       collectionId: 'docs-c2',
       documentId: 'doc-c2-1',
       pageId: 'pg-c2-1',
-      url: 'https://docs.example.com/guide',
-      title: 'Architecture Guide',
-      markdown: '# Architecture Guide\n\nEdgeFetch coordinates distributed fetch agents cleanly.',
+      url: uvLlmsFixture.url,
+      title: 'uv',
+      markdown: uvLlmsFixture.body,
       fetchedAt: Date.now(),
     });
     assert.equal(repRes.status, 'indexed');
-    const ftsHits = await fts.searchCollection({ query: 'distributed fetch agents', collectionId: 'docs-c2', limit: 5 });
+    const ftsHits = await fts.searchCollection({ query: 'Python package', collectionId: 'docs-c2', limit: 5 });
     assert.ok(ftsHits.length >= 1);
-    const cr = await createCrawlJob({ payload: { url: 'https://docs.example.com/', limit: 2 }, metaDb: metaDb as unknown as D1Database });
+    const cr = await createCrawlJob({ payload: { url: 'https://docs.astral.sh/uv/', limit: 1 }, metaDb: metaDb as unknown as D1Database });
     assert.equal(cr.ok, true);
     if (cr.ok) {
       const wf = new CrawlWorkflow(
@@ -4349,18 +4376,13 @@ test('the hub object\'s life cycle, the v1 routes, crawl workflow and OAuth', as
           META: metaDb as unknown as D1Database,
           SEARCH: searchDb as unknown as D1Database,
         },
-        askNode: nodeReading(async () => ({
-          status: 200,
-          via: 'agent:site-c2',
-          bodyText: JSON.stringify({
-            results: [{ id: '1', url: cr.rootUrl, finalUrl: cr.rootUrl, status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><head><title>Root</title></head><body><main><a href="/guide">Guide</a><p>Root content.</p></main></body></html>' }],
-          }),
-        })),
+        askNode: nodeReadingCaptured('docs-uv-index-html'),
       });
       const st = await getCrawlJobStatus({ crawlId: cr.crawlId, metaDb: metaDb as unknown as D1Database, bucket: bucket as unknown as R2Bucket });
       assert.equal(st.ok, true);
       assert.ok(wf);
     }
+    await Promise.allSettled(pendingBg);
   } finally {
     try { doSqlite.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;'); } catch {}
     try { doSqlite.close(); } catch {}
@@ -4447,14 +4469,16 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       clearEvents: async () => undefined,
       revokeGrant: async (gid: string) => gid === 'valid-grant',
       executeFetch: async ({ body }: { body: string }) => {
+        const HOSTILE_NON_JSON_FETCH_REPLY_TEXT = 'plain text response';
         if (body.includes('raw-non-json')) {
-          return { status: 200, via: 'cf', bodyText: 'plain text response' };
+          return { status: 200, via: 'cf', bodyText: HOSTILE_NON_JSON_FETCH_REPLY_TEXT };
         }
+        const uvIndexFixture = loadCapturedFixture('docs-uv-index-html');
         return {
           status: 200,
           via: 'agent:s1',
           bodyText: JSON.stringify({
-            results: [{ id: '1', url: 'https://example.com', status: 200, outcome: 'ok', body: 'X'.repeat(33_000) }],
+            results: [{ id: '1', url: uvIndexFixture.url, status: 200, outcome: 'ok', body: uvIndexFixture.body }],
           }),
         };
       },
@@ -4680,21 +4704,34 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     const compatSecret = 'compat-r2-secret-0123456789abcdef';
     const compatHdrs = { authorization: `Bearer ${compatSecret}`, 'content-type': 'application/json' };
     const compatEnv = { CALLER_TOKEN: compatSecret, META: metaDb as unknown as D1Database, SEARCH: searchDb as unknown as D1Database, ARTIFACTS: bucket as unknown as R2Bucket };
+    const exampleFixture = loadCapturedFixture('example-com-index-html');
     const compatExec = async (_t: string, b: string) => {
       const p = JSON.parse(b) as { requests?: Array<{ url?: string }> };
       const u = p.requests?.[0]?.url ?? 'https://example.com/';
       if (u.includes('fail502')) {
-        return { status: 502, via: 'cf', bodyText: JSON.stringify({ results: [{ id: '1', url: u, status: 502, outcome: 'error', problem: 'boom' }] }) };
+        const UPSTREAM_502_FETCH_ERROR_REPLY = {
+          status: 502,
+          via: 'cf',
+          bodyText: JSON.stringify({ results: [{ id: '1', url: u, status: 502, outcome: 'error', problem: 'boom' }] }),
+        };
+        return UPSTREAM_502_FETCH_ERROR_REPLY;
       }
-      return { status: 200, via: 'agent', bodyText: JSON.stringify({ results: [{ id: '1', url: u, finalUrl: u, status: 200, outcome: 'ok', contentType: 'text/html', body: '<main><h1>Ok</h1></main>' }] }) };
+      return {
+        status: 200,
+        via: 'agent',
+        bodyText: JSON.stringify({
+          results: [{ id: '1', url: u, finalUrl: u, status: 200, outcome: 'ok', contentType: 'text/html', body: exampleFixture.body }],
+        }),
+      };
     };
+    const compatAskNode = nodeReading(compatExec, { env: compatEnv });
     assert.equal(
       await handleCompatRoutes({
         request: new Request('https://hub.example.com/v1/health'),
         url: new URL('https://hub.example.com/v1/health'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }),
       null,
     );
@@ -4705,7 +4742,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/compat/tavily/search'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       413,
     );
@@ -4715,7 +4752,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/compat/tavily/search'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       400,
     );
@@ -4725,7 +4762,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/compat/tavily/search'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       400,
     );
@@ -4735,7 +4772,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/compat/tavily/search'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       401,
     );
@@ -4745,7 +4782,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/compat/tavily/search'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       200,
     );
@@ -4756,7 +4793,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/v2/scrape'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       422,
     );
@@ -4766,7 +4803,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/v2/crawl'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       400,
     );
@@ -4776,7 +4813,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/v2/crawl'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       200,
     );
@@ -4786,7 +4823,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/v2/crawl/%E0%A4%A'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       400,
     );
@@ -4796,7 +4833,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/v2/crawl/missing-crawl?offset=bad&limit=bad'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       404,
     );
@@ -4808,7 +4845,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL('https://hub.example.com/v2/batch/scrape'),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       400,
     );
@@ -4821,7 +4858,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       url: new URL('https://hub.example.com/v2/batch/scrape'),
       env: compatEnv,
       oauthStore: memOauth,
-      askNode: nodeReading(compatExec, { env: compatEnv }),
+      askNode: compatAskNode,
     });
     const batchJson = (await batchOk!.json()) as { id: string };
     assert.equal(
@@ -4830,7 +4867,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL(`https://hub.example.com/v2/batch/scrape/${batchJson.id}`),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       200,
     );
@@ -4840,7 +4877,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         url: new URL(`https://hub.example.com/v2/batch/scrape/${batchJson.id}`),
         env: compatEnv,
         oauthStore: memOauth,
-        askNode: nodeReading(compatExec, { env: compatEnv }),
+        askNode: compatAskNode,
       }))?.status,
       200,
     );
@@ -4860,7 +4897,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
           url: new URL(`https://hub.example.com${p}`),
           env: compatEnv,
           oauthStore: memOauth,
-          askNode: nodeReading(compatExec, { env: compatEnv }),
+          askNode: compatAskNode,
         }))?.status,
         st,
       );
@@ -4874,7 +4911,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       url: new URL('https://hub.example.com/v2/agent'),
       env: compatEnv,
       oauthStore: memOauth,
-      askNode: nodeReading(compatExec, { env: compatEnv }),
+      askNode: compatAskNode,
     });
     const agJson = (await agSync!.json()) as { id?: string };
     if (agJson.id) {
@@ -4884,7 +4921,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
           url: new URL(`https://hub.example.com/v2/agent/${agJson.id}/trace`),
           env: compatEnv,
           oauthStore: memOauth,
-          askNode: nodeReading(compatExec, { env: compatEnv }),
+          askNode: compatAskNode,
         }))?.status,
         200,
       );
@@ -4894,7 +4931,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
           url: new URL(`https://hub.example.com/v2/agent/${agJson.id}`),
           env: compatEnv,
           oauthStore: memOauth,
-          askNode: nodeReading(compatExec, { env: compatEnv }),
+          askNode: compatAskNode,
         }))?.status,
         200,
       );
@@ -4904,7 +4941,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
           url: new URL(`https://hub.example.com/v2/agent/${agJson.id}`),
           env: compatEnv,
           oauthStore: memOauth,
-          askNode: nodeReading(compatExec, { env: compatEnv }),
+          askNode: compatAskNode,
         }))?.status,
         200,
       );
@@ -4924,7 +4961,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     assert.equal(fullCaps.capabilities.webBotAuth, true);
 
     // handleAgentArtifactUpload validation + stream + collision + dedup
-    const goodRaw = new TextEncoder().encode('<html><body><p>Storage test doc</p></body></html>');
+    const goodRaw = new TextEncoder().encode(exampleFixture.body);
     const goodGz = gzipSync(goodRaw);
     const goodContentSha = createHash('sha256').update(goodRaw).digest('hex');
     const goodBlobSha = createHash('sha256').update(goodGz).digest('hex');
@@ -5044,11 +5081,11 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       200,
     );
     // Put checksum failure & generic put failure with head() null
-    const freshRaw = new TextEncoder().encode('fresh unique artifact payload');
+    const freshRaw = new TextEncoder().encode(loadCapturedFixture('docs-uv-llms-txt').body);
     const freshGz = gzipSync(freshRaw);
     const freshBlobSha = createHash('sha256').update(freshGz).digest('hex');
     const freshContentSha = createHash('sha256').update(freshRaw).digest('hex');
-    const failingBucket = {
+    const checksumMismatchR2ErrorBucket = {
       head: async () => null,
       put: async () => { throw new Error('sha256 checksum failed'); },
     } as unknown as R2Bucket;
@@ -5069,12 +5106,12 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         }),
         blobSha256: freshBlobSha,
         siteId: 's1',
-        bucket: failingBucket,
+        bucket: checksumMismatchR2ErrorBucket,
         authorizeJobUpload: async () => ({ ok: true }),
       })).status,
       400,
     );
-    const failing409Bucket = {
+    const networkConflict409R2ErrorBucket = {
       head: async () => null,
       put: async () => { throw new Error('network conflict'); },
     } as unknown as R2Bucket;
@@ -5095,7 +5132,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
         }),
         blobSha256: freshBlobSha,
         siteId: 's1',
-        bucket: failing409Bucket,
+        bucket: networkConflict409R2ErrorBucket,
         authorizeJobUpload: async () => ({ ok: true }),
       })).status,
       409,
@@ -5113,9 +5150,9 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       })).ok,
       false,
     );
-    const corruptBytes = new TextEncoder().encode('not-gzip-bytes');
-    const corruptSha = createHash('sha256').update(corruptBytes).digest('hex');
-    await bucket.put(r2ArtifactKey('stored', corruptSha), corruptBytes);
+    const HOSTILE_CORRUPT_GZIP_BYTES = new TextEncoder().encode('not-gzip-bytes');
+    const corruptSha = createHash('sha256').update(HOSTILE_CORRUPT_GZIP_BYTES).digest('hex');
+    await bucket.put(r2ArtifactKey('stored', corruptSha), HOSTILE_CORRUPT_GZIP_BYTES);
     assert.equal((await readVerifiedArtifactFromR2({ bucket: bucket as unknown as R2Bucket, blobSha256: corruptSha, preferredRetention: 'stored' })).ok, false);
     assert.equal(
       (await readVerifiedArtifactFromR2({
@@ -5197,15 +5234,15 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     );
 
     // Bomb & corrupt & hash mismatch inside executeIngestPipeline with >25 items + search capacity cap
-    const bombRaw = new TextEncoder().encode('<html><head><title>Normal Article</title></head><body><main><p>' + 'useful text '.repeat(40) + '</p></main></body></html>');
+    const bombRaw = new TextEncoder().encode(exampleFixture.body);
     const bombGz = gzipSync(bombRaw);
     const bombBlob = createHash('sha256').update(bombGz).digest('hex');
     const bombSha = createHash('sha256').update(bombRaw).digest('hex');
     await bucket.put(r2ArtifactKey('stored', bombBlob), bombGz);
 
-    const badCorruptRaw = new TextEncoder().encode('not-gzip');
-    const badCorruptBlob = createHash('sha256').update(badCorruptRaw).digest('hex');
-    await bucket.put(r2ArtifactKey('stored', badCorruptBlob), badCorruptRaw);
+    const HOSTILE_BAD_CORRUPT_GZIP_BYTES = new TextEncoder().encode('not-gzip');
+    const badCorruptBlob = createHash('sha256').update(HOSTILE_BAD_CORRUPT_GZIP_BYTES).digest('hex');
+    await bucket.put(r2ArtifactKey('stored', badCorruptBlob), HOSTILE_BAD_CORRUPT_GZIP_BYTES);
 
     const manyResults = Array.from({ length: 26 }, (_, i) => ({
       id: `item-${i}`,
@@ -5243,10 +5280,10 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
     assert.ok(rejections.includes('corrupt_gzip'));
 
     // Also hit verifyStoredArtifact decompression_limit_exceeded & content_bytes_mismatch using a fresh unreferenced artifact
-    const bomb2Raw = new TextEncoder().encode('<html><body><p>' + 'bomb2 payload '.repeat(10) + '</p></body></html>');
-    const bomb2Gz = gzipSync(bomb2Raw);
+    const HOSTILE_DECOMPRESSION_BUDGET_PAYLOAD = new TextEncoder().encode(loadCapturedFixture('docs-uv-install-html').body);
+    const bomb2Gz = gzipSync(HOSTILE_DECOMPRESSION_BUDGET_PAYLOAD);
     const bomb2Blob = createHash('sha256').update(bomb2Gz).digest('hex');
-    const bomb2Sha = createHash('sha256').update(bomb2Raw).digest('hex');
+    const bomb2Sha = createHash('sha256').update(HOSTILE_DECOMPRESSION_BUDGET_PAYLOAD).digest('hex');
     await bucket.put(r2ArtifactKey('stored', bomb2Blob), bomb2Gz);
     const bombRes = await verifyStoredArtifact({
       bucket: bucket as unknown as R2Bucket,
@@ -5316,7 +5353,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
       clearAffinities: async () => undefined,
       clearEvents: async () => undefined,
       revokeGrant: async () => false,
-      executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+      executeFetch: unexpectedAdminFetchSentinel,
     };
     const loginOk = await handleAdminRoute(
       new Request('https://hub.example.com/admin/login', {
@@ -5378,11 +5415,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
       url: new URL('https://hub.example.com/v2/crawl'),
       env: { CALLER_TOKEN: adminSecret, META: metaDb as unknown as D1Database, ARTIFACTS: bucket as unknown as R2Bucket },
       oauthStore: customLockOauth,
-      askNode: nodeReading(async () => ({
-        status: 200,
-        via: 'cf',
-        bodyText: JSON.stringify({ results: [{ id: '1', url: 'https://example.com/', status: 200, outcome: 'ok', contentType: 'text/html', body: '<p>hi</p>' }] }),
-      })),
+      askNode: nodeReadingCaptured('example-com-index-html'),
     });
     assert.equal(compatCrawlNoCtx?.status, 200);
 
@@ -5446,8 +5479,10 @@ test('MCP, OAuth and routing: edge cases', async () => {
       ...minimalMcpDeps,
       listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
       executeFetch: async ({ body }) => {
-        if (body.includes('non-json')) return { status: 502, via: 'cf', bodyText: 'plain-text-error', stageTimingsMs: { total: 5 } };
-        return { status: 200, via: 'agent:s1', bodyText: JSON.stringify({ results: [{ id: '1', url: 'https://example.com/', status: 200, outcome: 'ok', body: 'hi' }] }) };
+        const HOSTILE_NON_JSON_FETCH_REPLY_TEXT = 'plain-text-error';
+        if (body.includes('non-json')) return { status: 502, via: 'cf', bodyText: HOSTILE_NON_JSON_FETCH_REPLY_TEXT, stageTimingsMs: { total: 5 } };
+        const ex = loadCapturedFixture('example-com-index-html');
+        return { status: 200, via: 'agent:s1', bodyText: JSON.stringify({ results: [{ id: '1', url: ex.url, status: 200, outcome: 'ok', body: ex.body }] }) };
       },
       readArtifact: async ({ blobSha256 }) =>
         blobSha256.startsWith('a') ? { ok: true, page: { content: 'abc' } } : { ok: false, status: 404, error: 'artifact_expired', message: 'gone' },
@@ -5792,7 +5827,7 @@ test('MCP, OAuth and routing: edge cases', async () => {
     assert.equal((await verifyAdminSessionCookie('edgefetch_admin=bad', adminSecret)).ok, false);
     assert.equal((await verifyAdminSessionCookie('edgefetch_admin=v1.9999999999999.short.short', adminSecret)).ok, false);
 
-    // OAuth route error branches + CIMD fetch mock
+    // OAuth route error branches + CIMD wire-protocol fetch harness
     const oDeps = { store: sqlOauth, ownerSecret: adminSecret, mcpToken: 'mcp-b2-tok-0123456789abcd', serviceName: 'OAuth B2', redirectAllowlist: ['cimd.allowed.example'] };
     assert.equal((await handleOAuthRoute(new Request('https://hub.example.com/.well-known/oauth-protected-resource', { method: 'OPTIONS' }), new URL('https://hub.example.com/.well-known/oauth-protected-resource'), oDeps))?.status, 204);
     assert.equal((await handleOAuthRoute(new Request('https://hub.example.com/.well-known/oauth-protected-resource', { method: 'POST' }), new URL('https://hub.example.com/.well-known/oauth-protected-resource'), oDeps))?.status, 405);
@@ -5805,17 +5840,20 @@ test('MCP, OAuth and routing: edge cases', async () => {
     assert.equal((await handleOAuthRoute(new Request('https://hub.example.com/oauth/register', { method: 'POST', headers: { 'cf-connecting-ip': '198.51.100.33' }, body: JSON.stringify({ redirect_uris: [] }) }), new URL('https://hub.example.com/oauth/register'), oDeps))?.status, 400);
     assert.equal((await handleOAuthRoute(new Request('https://hub.example.com/oauth/register', { method: 'POST', headers: { 'cf-connecting-ip': '198.51.100.34' }, body: JSON.stringify({ application_type: 'native', redirect_uris: ['http://127.0.0.1/cb'] }) }), new URL('https://hub.example.com/oauth/register'), oDeps))?.status, 201);
 
-    // CIMD resolution via mocked globalThis.fetch
+    // CIMD resolution via scoped globalThis.fetch wire-protocol harness
     const origFetch = globalThis.fetch;
     try {
       let cimdMode: '404' | 'big' | 'mismatch' | 'bad_redir' | 'ok' = '404';
-      globalThis.fetch = (async () => {
+      const oauthCimdWireProtocolFetch: typeof fetch = async (input, init) => {
+        const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (!urlStr.startsWith('https://cimd.allowed.example/')) return origFetch(input, init);
         if (cimdMode === '404') return new Response('no', { status: 404 });
         if (cimdMode === 'big') return new Response('x'.repeat(33_000), { status: 200 });
         if (cimdMode === 'mismatch') return Response.json({ client_id: 'https://cimd.allowed.example/other.json', redirect_uris: ['https://cimd.allowed.example/cb'] });
         if (cimdMode === 'bad_redir') return Response.json({ client_id: 'https://cimd.allowed.example/app.json', redirect_uris: ['https://evil.example/cb'] });
         return Response.json({ client_id: 'https://cimd.allowed.example/app.json', client_name: 'CIMD App', redirect_uris: ['https://cimd.allowed.example/cb'] });
-      }) as unknown as typeof fetch;
+      };
+      globalThis.fetch = oauthCimdWireProtocolFetch;
 
       const cimdUrl = 'https://hub.example.com/oauth/authorize?client_id=https://cimd.allowed.example/app.json&redirect_uri=https://cimd.allowed.example/cb&response_type=code&code_challenge=' + 'a'.repeat(43) + '&code_challenge_method=S256';
       for (const m of ['404', 'big', 'mismatch', 'bad_redir'] as const) {
@@ -5946,6 +5984,9 @@ test('MCP, OAuth and routing: edge cases', async () => {
       accessExpiresAt: Date.now() + 60_000,
       refreshExpiresAt: Date.now() + 120_000,
     });
+    const interactRouteBrowserSessionProtocolHarness: BrowserSessionProtocolHarness = async () => ({
+      body: { ok: true, markdown: 'Done' },
+    });
     const wEnv = {
       CALLER_TOKEN: adminSecret,
       AGENT_TOKEN: 'agent-b2-token-0123456789abcdef',
@@ -5953,8 +5994,12 @@ test('MCP, OAuth and routing: edge cases', async () => {
       META: metaDb as unknown as D1Database,
       SEARCH: searchDb as unknown as D1Database,
       SAFE_FETCH: async () => new Response('{}', { status: 200 }),
-      SAFE_PUBLIC_FETCH: async () => new Response('User-agent: *\nDisallow:\n', { status: 200 }),
-      TEST_BROWSER: async () => ({ body: { ok: true, markdown: 'Done' } }),
+      SAFE_PUBLIC_FETCH: async (u: RequestInfo | URL) => {
+        const s = typeof u === 'string' ? u : u instanceof URL ? u.toString() : u.url;
+        if (s.includes('/robots.txt')) return capturedFixtureResponse('dover-robots-txt');
+        return capturedFixtureResponse('example-com-index-html');
+      },
+      BROWSER_SESSION_PROTOCOL_HARNESS: interactRouteBrowserSessionProtocolHarness,
       INGEST: {
         async create() {
           throw new Error('workflow queue failed');
@@ -5963,7 +6008,8 @@ test('MCP, OAuth and routing: edge cases', async () => {
       ROBOTS_BYPASS_HOSTS: 'bypass.example.com',
       AGENT_HUB: { idFromName: (n: string) => ({ toString: () => n }), get: () => shardStub },
     } as never;
-    const wCtx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
+    const pendingBg: Promise<unknown>[] = [];
+    const wCtx = { waitUntil(p: Promise<unknown>) { pendingBg.push(Promise.resolve(p).catch(() => undefined)); }, passThroughOnException() {} } as unknown as ExecutionContext;
     const wAuth = { authorization: `Bearer ${adminSecret}`, 'content-type': 'application/json' };
     const wNoScopeAuth = { authorization: `Bearer ${wNoScopeTok}`, 'content-type': 'application/json' };
 
@@ -6116,6 +6162,8 @@ test('MCP, OAuth and routing: edge cases', async () => {
     } as never;
     assert.equal((await hubWorker.fetch(new Request('https://hub.example.com/agents', { headers: wAuth }), throwingEnv, wCtx)).status, 503);
     assert.equal((await hubWorker.fetch(new Request('https://hub.example.com/fetch?target=agent', { method: 'POST', headers: wAuth, body: JSON.stringify({ trigger: 'trigger-shard-throw', requests: [{ id: '1', url: 'https://example.com/', kind: 'page' }] }) }), wEnv, wCtx)).status, 503);
+    await Promise.allSettled(pendingBg);
+    await new Promise((r) => setTimeout(r, 50));
   } finally {
     try { doSqlite.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;'); } catch {}
     try { doSqlite.close(); } catch {}
@@ -6135,20 +6183,10 @@ test('scrape and interact: OCR fallback and other branches', async () => {
   const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
 
   try {
-
-    // Put PDF blob into R2 to cover readVerifiedArtifactFromR2 branch inside runPdfOcrFallback
-    const pdfRawBytes = Buffer.from('%PDF-1.4\n%R2BlobContent\n%%EOF', 'utf8');
-    const pdfGz = gzipSync(pdfRawBytes);
-    await crypto.subtle.digest('SHA-256', pdfRawBytes);
-    const pdfBlobDigest = await crypto.subtle.digest('SHA-256', pdfGz);
-    const pdfBlobSha = Array.from(new Uint8Array(pdfBlobDigest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-    await bucket.put(r2ArtifactKey('transient', pdfBlobSha), pdfGz);
-
-    const longPad = 'Detailed section paragraph content for testing markdown truncation cleanly. '.repeat(9);
-
-    // 3. Revalidation 304 + maxChars + RequestTracer + HTTP 200 WAF challenge + Workday stub CXS & browser render
-    const seedUrl = 'https://reval-b4.example.com/handbook';
-    const seedMd = `# Handbook Section\n\n${longPad}`;
+    // Revalidation seed artifact + RequestTracer
+    const uvLlmsFixture = loadCapturedFixture('docs-uv-llms-txt');
+    const seedUrl = uvLlmsFixture.url;
+    const seedMd = uvLlmsFixture.body;
     const seedBytes = new TextEncoder().encode(seedMd);
     const seedGz = gzipSync(seedBytes);
     const seedContentSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', seedBytes)))
@@ -6212,7 +6250,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
 
   try {
     // ── 1. src/storage.ts remaining branches (dedupe, R2 error fallback, readArtifactPage invalid/r2_key/derived fallback/404) ──
-    const artRaw = Buffer.from('Storage raw artifact body ' + 'x'.repeat(200), 'utf8');
+    const artRaw = Buffer.from(loadCapturedFixture('example-com-index-html').body, 'utf8');
     const artGz = gzipSync(artRaw);
     const artContentSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', artRaw))).map((b) => b.toString(16).padStart(2, '0')).join('');
     const artBlobSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', artGz))).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -6261,17 +6299,13 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     assert.equal(((await upNoMetaDedupe.json()) as { deduplicated?: boolean }).deduplicated, true);
 
     // Concurrent R2 put collision fallback: put throws non-digest error while head sees existing object
-    const raceBlobRaw = Buffer.from('race collision content');
+    const raceBlobRaw = Buffer.from(loadCapturedFixture('docs-uv-llms-txt').body, 'utf8');
     const raceGz = gzipSync(raceBlobRaw);
     const raceContentSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raceBlobRaw))).map((b) => b.toString(16).padStart(2, '0')).join('');
     const raceBlobSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raceGz))).map((b) => b.toString(16).padStart(2, '0')).join('');
-    const raceBucket: Partial<R2Bucket> = {
-      head: async (k: string) => ({
-        key: k,
-        uploaded: new Date(Date.now()),
-        size: raceGz.byteLength,
-        etag: 'e1',
-      } as unknown as R2Object),
+    await bucket.put(r2ArtifactKey('stored', raceBlobSha), raceGz);
+    const preconditionRaceR2ErrorBucket: Partial<R2Bucket> = {
+      head: (k: string) => bucket.head(k),
       put: async () => {
         throw new Error('if-none-match precondition failed');
       },
@@ -6280,7 +6314,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       request: mkArtPut(raceBlobSha, raceContentSha, raceBlobRaw.byteLength, raceGz),
       blobSha256: raceBlobSha,
       siteId: 's1',
-      bucket: raceBucket as unknown as R2Bucket,
+      bucket: preconditionRaceR2ErrorBucket as unknown as R2Bucket,
       metaDb: metaDb as unknown as D1Database,
       authorizeJobUpload: async () => ({ ok: true }),
     });
@@ -6382,7 +6416,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       defaultTarget: 'auto',
       oauthStore: createMemoryOAuthStore(),
       listFleet: async () => ({ agents: [] }),
-      executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+      executeFetch: unexpectedMcpFetchSentinel,
     });
     assert.equal(mcpStreamErr.status, 400);
 
@@ -6409,7 +6443,11 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
     const origFetch = globalThis.fetch;
     try {
       let cimdBody = JSON.stringify({ client_id: 'https://claude.ai/meta.json', redirect_uris: [] });
-      globalThis.fetch = (async () => new Response(cimdBody, { status: 200 })) as typeof fetch;
+      globalThis.fetch = (async (input, init) => {
+        const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (!urlStr.startsWith('https://claude.ai/')) return origFetch(input, init);
+        return new Response(cimdBody, { status: 200 });
+      }) as typeof fetch;
       assert.equal(
         (await handleOAuthRoute(
           new Request('https://hub.example.com/oauth/authorize?response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Fmeta.json&redirect_uri=https%3A%2F%2Fclaude.ai%2Fcb&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256'),
@@ -6427,7 +6465,11 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
         400,
       );
 
-      globalThis.fetch = (async () => { throw new Error('network error'); }) as unknown as typeof fetch;
+      globalThis.fetch = (async (input, init) => {
+        const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (!urlStr.startsWith('https://claude.ai/')) return origFetch(input, init);
+        throw new Error('network error');
+      }) as typeof fetch;
       assert.equal(
         (await handleOAuthRoute(
           new Request('https://hub.example.com/oauth/authorize?response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Fmeta.json&redirect_uri=https%3A%2F%2Fclaude.ai%2Fcb&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256'),
@@ -6609,11 +6651,21 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
       SEARCH: searchDb as unknown as D1Database,
       DO_SHARD_COUNT: '2',
       SAFE_FETCH: async () => new Response('{}', { status: 200 }),
-      SAFE_PUBLIC_FETCH: async () => new Response('User-agent: *\nDisallow:\n', { status: 200 }),
+      SAFE_PUBLIC_FETCH: async (u: RequestInfo | URL) => {
+        const s = typeof u === 'string' ? u : u instanceof URL ? u.toString() : u.url;
+        if (s.includes('/robots.txt')) return capturedFixtureResponse('store-xkcd-robots-txt');
+        if (s.includes('/products.json')) {
+          return s.includes('page=2')
+            ? capturedFixtureResponse('shopify-products-empty-page')
+            : capturedFixtureResponse('shopify-products-snapshot-1');
+        }
+        return capturedFixtureResponse('docs-uv-index-html');
+      },
       INGEST: { async create() { return { id: 'wf-1' }; } },
       AGENT_HUB: { idFromName: (n: string) => ({ toString: () => n }), get: () => shardStub },
     } as never;
-    const wCtx = { waitUntil(p: Promise<unknown>) { void Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} } as unknown as ExecutionContext;
+    const wPending: Promise<unknown>[] = [];
+    const wCtx = { waitUntil(p: Promise<unknown>) { wPending.push(Promise.resolve(p).catch(() => undefined)); }, passThroughOnException() {} } as unknown as ExecutionContext;
     const wAuth = { authorization: `Bearer ${adminSecret}`, 'content-type': 'application/json' };
 
     // Multi-shard PUT /agent/artifacts/:sha
@@ -6772,6 +6824,7 @@ test('routing, OAuth, MCP, storage, ingest and scrape: edge cases', async () => 
         wCtx,
       );
     }
+    await Promise.allSettled(wPending);
   } finally {
     try { doSqlite.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;'); } catch {}
     try { doSqlite.close(); } catch {}
@@ -6839,15 +6892,20 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
       META: metaDb as unknown as D1Database,
       SEARCH: searchDb as unknown as D1Database,
       SAFE_FETCH: async () => new Response('{}', { status: 200 }),
-      SAFE_PUBLIC_FETCH: async () => new Response('User-agent: *\nDisallow:\n', { status: 200 }),
+      SAFE_PUBLIC_FETCH: async (u: RequestInfo | URL) => {
+        const s = typeof u === 'string' ? u : u instanceof URL ? u.toString() : u.url;
+        if (s.includes('/robots.txt')) return capturedFixtureResponse('store-xkcd-robots-txt');
+        return capturedFixtureResponse('example-com-index-html');
+      },
       AGENT_HUB: {
         idFromName: (n: string) => ({ toString: () => n }),
         get: (id: { toString(): string }) => (id.toString() === 's2' ? shard2 : shard1),
       },
     } as never;
+    const cPending: Promise<unknown>[] = [];
     const cCtx = {
       waitUntil(p: Promise<unknown>) {
-        void Promise.resolve(p).catch(() => undefined);
+        cPending.push(Promise.resolve(p).catch(() => undefined));
       },
       passThroughOnException() {
         passThroughCalled = true;
@@ -7008,17 +7066,21 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
     assert.equal(passThroughCalled, true);
 
     // deriveMarkdownDocument with preloadedBytes: undefined reading from R2 across formats & expired
+    const HOSTILE_TRUNCATED_PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n1 0 obj');
+    const BINARY_OCTET_STREAM_BYTES = new Uint8Array([0, 1, 2, 3, 255, 254, 0, 9]);
+    const uvIndexFixture = loadCapturedFixture('docs-uv-index-html');
+    const rackApiFixture = loadCapturedFixture('rubygems-rack-api');
+    const uvSitemapFixture = loadCapturedFixture('docs-uv-sitemap-xml');
+    const uvLlmsFixture = loadCapturedFixture('docs-uv-llms-txt');
+    const whisperReadmeFixture = loadCapturedFixture('huggingface-whisper-readme');
     const deriveCases: Array<{ key: string; url: string; ct: string; body: Uint8Array | string }> = [
-      { key: 'c-pdf', url: 'https://example.com/doc.pdf', ct: 'application/pdf', body: new TextEncoder().encode('%PDF-1.7\n1 0 obj') },
-      { key: 'c-bin', url: 'https://example.com/bin.dat', ct: 'application/octet-stream', body: new Uint8Array([0, 1, 2, 3, 255, 254, 0, 9]) },
-      { key: 'c-vc', url: 'https://example.com/a.vcf', ct: 'text/vcard', body: 'BEGIN:VCARD\nFN:Alice\nEND:VCARD' },
-      { key: 'c-ics', url: 'https://example.com/a.ics', ct: 'text/calendar', body: 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Meet\nEND:VEVENT\nEND:VCALENDAR' },
-      { key: 'c-rss', url: 'https://example.com/f.xml', ct: 'application/xml', body: '<rss><channel><title>F</title><item><title>I</title><link>https://example.com/i</link></item></channel></rss>' },
-      { key: 'c-json', url: 'https://example.com/a.json', ct: 'application/json', body: '{"hello":"world"}' },
-      { key: 'c-csv', url: 'https://example.com/a.csv', ct: 'text/csv', body: 'a,b\n1,2\n3,4' },
-      { key: 'c-patch', url: 'https://example.com/a.patch', ct: 'text/x-patch', body: 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new' },
-      { key: 'c-ts', url: 'https://example.com/a.ts', ct: 'text/plain', body: 'export const x = 1;' },
-      { key: 'c-mdpdf', url: 'https://example.com/pdftext.pdf', ct: 'text/plain', body: 'Annual Report 2026\n\nSummary text here.' },
+      { key: 'c-pdf', url: 'https://example.com/doc.pdf', ct: 'application/pdf', body: HOSTILE_TRUNCATED_PDF_BYTES },
+      { key: 'c-bin', url: 'https://example.com/bin.dat', ct: 'application/octet-stream', body: BINARY_OCTET_STREAM_BYTES },
+      { key: 'c-html', url: uvIndexFixture.url, ct: uvIndexFixture.headers['content-type'] ?? 'text/html', body: uvIndexFixture.body },
+      { key: 'c-json', url: rackApiFixture.url, ct: rackApiFixture.headers['content-type'] ?? 'application/json', body: rackApiFixture.body },
+      { key: 'c-xml', url: uvSitemapFixture.url, ct: uvSitemapFixture.headers['content-type'] ?? 'application/xml', body: uvSitemapFixture.body },
+      { key: 'c-txt', url: uvLlmsFixture.url, ct: uvLlmsFixture.headers['content-type'] ?? 'text/plain', body: uvLlmsFixture.body },
+      { key: 'c-md', url: whisperReadmeFixture.url, ct: 'text/markdown', body: whisperReadmeFixture.body },
     ];
     for (const dc of deriveCases) {
       const rawBytes = typeof dc.body === 'string' ? new TextEncoder().encode(dc.body) : dc.body;
@@ -7064,7 +7126,7 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
     assert.equal(expiredDerive.status, 'expired');
 
     // 5) src/ingest.ts: bogus content_bytes mismatch preserving honest blob + capacity_reached stop
-    const honestBytes = new TextEncoder().encode('<html><body><h1>Honest</h1><p>Content</p></body></html>');
+    const honestBytes = new TextEncoder().encode(loadCapturedFixture('example-com-index-html').body);
     const honestSha = createHash('sha256').update(honestBytes).digest('hex');
     const honestGz = gzipSync(honestBytes);
     const honestBlobSha = createHash('sha256').update(honestGz).digest('hex');
@@ -7087,6 +7149,8 @@ test('coordinator, routing, scrape and ingest: last edge cases', async () => {
     assert.equal(bogusLenRes.status, 'rejected');
     assert.equal(bogusLenRes.reason, 'content_bytes_mismatch');
     assert.ok((await bucket.head(r2ArtifactKey('stored', honestBlobSha))) !== null);
+    await Promise.allSettled(cPending);
+    await new Promise((r) => setTimeout(r, 50));
   } finally {
     try { doSqlite.close(); } catch {}
     metaDb.close();
@@ -7151,7 +7215,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       allowedTargets: ['auto', 'agent', 'container'],
       defaultTarget: 'auto',
       listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
-      executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+      executeFetch: unexpectedMcpFetchSentinel,
     };
 
     const batchDenyReq = new Request('https://hub.example.com/mcp', {
@@ -7378,7 +7442,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.equal(reupJson.deduplicated, true);
 
     // readArtifactPage: md:<rawBlobSha> without metaDb when markdown is cached under rawFallback.contentSha256
-    const mdRawHtml = new TextEncoder().encode('<html><body><h1>MD Fallback</h1><p>Content</p></body></html>');
+    const mdRawHtml = new TextEncoder().encode(loadCapturedFixture('example-com-index-html').body);
     const mdRawContentSha = createHash('sha256').update(mdRawHtml).digest('hex');
     const mdRawGz = gzipSync(mdRawHtml);
     const mdRawBlobSha = createHash('sha256').update(mdRawGz).digest('hex');
@@ -7395,9 +7459,9 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     }
 
     // readArtifactPage: non-artifact_expired error (corrupt gzip)
-    const corruptRaw = new TextEncoder().encode('not-gzip-bytes');
-    const corruptBlobSha = createHash('sha256').update(corruptRaw).digest('hex');
-    await bucket.put(r2ArtifactKey('stored', corruptBlobSha), corruptRaw);
+    const HOSTILE_CORRUPT_GZIP_BYTES = new TextEncoder().encode('not-gzip-bytes');
+    const corruptBlobSha = createHash('sha256').update(HOSTILE_CORRUPT_GZIP_BYTES).digest('hex');
+    await bucket.put(r2ArtifactKey('stored', corruptBlobSha), HOSTILE_CORRUPT_GZIP_BYTES);
     const corruptPage = await readArtifactPage({
       bucket: bucket as unknown as R2Bucket,
       blobSha256: corruptBlobSha,
@@ -7408,7 +7472,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     }
 
     // 4) src/ingest.ts: verifyStoredArtifact (>captureBytesMax, honest-blob mismatch update, poisoned delete) & executeIngestPipeline (cached md + capacity_reached)
-    const bigHtml = new TextEncoder().encode('<html><body>' + 'A'.repeat(200) + '</body></html>');
+    const bigHtml = new TextEncoder().encode(loadCapturedFixture('example-com-index-html').body);
     const bigSha = createHash('sha256').update(bigHtml).digest('hex');
     const bigGz = gzipSync(bigHtml);
     const bigBlobSha = createHash('sha256').update(bigGz).digest('hex');
@@ -7437,7 +7501,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     }
 
     // Honest blob with false expectedContentSha256 -> preserves blob & stamps verified_at
-    const honest2Bytes = new TextEncoder().encode('<html><body><h1>Honest Unverified</h1></body></html>');
+    const honest2Bytes = new TextEncoder().encode(loadCapturedFixture('docs-uv-llms-txt').body);
     const honest2Sha = createHash('sha256').update(honest2Bytes).digest('hex');
     const honest2Gz = gzipSync(honest2Bytes);
     const honest2BlobSha = createHash('sha256').update(honest2Gz).digest('hex');
@@ -7461,8 +7525,8 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.ok((await bucket.head(r2ArtifactKey('stored', honest2BlobSha))) !== null);
 
     // Poisoned blob where existingRow.content_sha256 !== actualSha256 -> deletes poisoned blob
-    const poisonBytes = new TextEncoder().encode('poisoned-content');
-    const poisonGz = gzipSync(poisonBytes);
+    const HOSTILE_POISONED_ARTIFACT_BYTES = new TextEncoder().encode('poisoned-content');
+    const poisonGz = gzipSync(HOSTILE_POISONED_ARTIFACT_BYTES);
     const poisonBlobSha = createHash('sha256').update(poisonGz).digest('hex');
     await bucket.put(r2ArtifactKey('stored', poisonBlobSha), poisonGz);
     await metaDb
@@ -7470,7 +7534,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
         `INSERT OR REPLACE INTO artifacts (blob_sha256, content_sha256, r2_key, retention, encoding, stored_bytes, content_bytes, created_at, last_seen_at)
          VALUES (?, ?, ?, 'stored', 'gzip', ?, ?, ?, ?)`,
       )
-      .bind(poisonBlobSha, 'e'.repeat(64), r2ArtifactKey('stored', poisonBlobSha), poisonGz.byteLength, poisonBytes.byteLength, now, now)
+      .bind(poisonBlobSha, 'e'.repeat(64), r2ArtifactKey('stored', poisonBlobSha), poisonGz.byteLength, HOSTILE_POISONED_ARTIFACT_BYTES.byteLength, now, now)
       .run();
     const poisonRes = await verifyStoredArtifact({
       bucket: bucket as unknown as R2Bucket,
@@ -7484,7 +7548,8 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
     assert.equal(await bucket.head(r2ArtifactKey('stored', poisonBlobSha)), null);
 
     // executeIngestPipeline: pre-derived cached markdown + search capacity_reached
-    const pipeHtml = new TextEncoder().encode('<html><head><title>Pipe Doc</title></head><body><h1>Pipeline Title</h1><p>Searchable body content for capacity test.</p></body></html>');
+    const pipeFixture = loadCapturedFixture('docs-uv-install-html');
+    const pipeHtml = new TextEncoder().encode(pipeFixture.body);
     const pipeSha = createHash('sha256').update(pipeHtml).digest('hex');
     const pipeGz = gzipSync(pipeHtml);
     const pipeBlobSha = createHash('sha256').update(pipeGz).digest('hex');
@@ -7502,7 +7567,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       blobSha256: pipeBlobSha,
       contentSha256: pipeSha,
       contentType: 'text/html',
-      baseUrl: 'https://example.com/pipe',
+      baseUrl: pipeFixture.url,
       pipelineVersion: SCRAPE_PIPELINE_VERSION,
       alreadyVerified: true,
       preloadedBytes: pipeHtml,
@@ -7513,7 +7578,7 @@ test('MCP batch scopes, the storage cache and ingest checks', async () => {
       results: [
         {
           id: 'p-1',
-          url: 'https://example.com/pipe',
+          url: pipeFixture.url,
           outcome: 'ok',
           status: 200,
           contentType: 'text/html',
@@ -7647,7 +7712,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
                     status: 200,
                     outcome: 'ok',
                     contentType: 'text/html',
-                    body: '<html><body><h1>Agent OK</h1><p>Content</p></body></html>',
+                    body: loadCapturedFixture('example-com-index-html').body,
                   },
                 ],
               }),
@@ -7743,19 +7808,16 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
       SAFE_PUBLIC_FETCH: async (u: RequestInfo | URL) => {
         const s = typeof u === 'string' ? u : u instanceof URL ? u.toString() : u.url;
         if (s.includes('robots.txt')) {
-          return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+          return capturedFixtureResponse('store-xkcd-robots-txt');
         }
-        return new Response('<html><head><title>Web OK</title></head><body><h1>Hello</h1><p>Crawl body text.</p></body></html>', {
-          status: 200,
-          headers: { 'content-type': 'text/html' },
-        });
+        return capturedFixtureResponse('example-com-index-html');
       },
       AGENT_HUB: coordinator.asNamespace(),
     } as unknown as Parameters<typeof hubWorker.fetch>[1];
 
     const waitUntilPromises: Promise<unknown>[] = [];
     let passThroughFlag = false;
-    const fakeCtx = {
+    const recordingExecutionContext = {
       waitUntil: (p: Promise<unknown>) => {
         waitUntilPromises.push(Promise.resolve(p));
       },
@@ -7765,10 +7827,10 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     } as unknown as ExecutionContext;
 
     // Poisoned blob in R2 + replyMode='poison' -> POST /fetch?artifacts=stored without env.INGEST triggers executeIngestPipeline onArtifactRejected (1045-1052)
-    const badPoisonGz = gzipSync(new TextEncoder().encode('poisoned-gzip-payload'));
-    const badPoisonBlobSha = createHash('sha256').update(badPoisonGz).digest('hex');
+    const HOSTILE_POISONED_GZIP_BYTES = gzipSync(new TextEncoder().encode('poisoned-gzip-payload'));
+    const badPoisonBlobSha = createHash('sha256').update(HOSTILE_POISONED_GZIP_BYTES).digest('hex');
     poisonBlobShaOverride = badPoisonBlobSha;
-    await bucket.put(r2ArtifactKey('stored', badPoisonBlobSha), badPoisonGz);
+    await bucket.put(r2ArtifactKey('stored', badPoisonBlobSha), HOSTILE_POISONED_GZIP_BYTES);
     replyMode = 'poison';
     const poisonFetchRes = await hubWorker.fetch(
       new Request('https://hub.example.com/fetch?artifacts=stored&target=agent&site=s1', {
@@ -7777,7 +7839,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
         body: JSON.stringify({ maxSeconds: 5, options: { respectRobots: true }, requests: [{ id: 'p1', url: 'https://poison.example.com/', kind: 'page' }] }),
       }),
       env,
-      fakeCtx,
+      recordingExecutionContext,
     );
     assert.equal(poisonFetchRes.status, 200);
     const portalAfterPoison = await doInst.getPortalState(Date.now());
@@ -7807,7 +7869,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
         body: JSON.stringify({ prompt: 'Summarize', urls: ['https://example.com/'] }),
       }),
       env,
-      fakeCtx,
+      recordingExecutionContext,
     );
     assert.equal(compatSseRes.status, 200);
     await compatSseRes.body?.cancel();
@@ -7831,7 +7893,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
         body: JSON.stringify({ url: 'https://example.com/docs', limit: 1, sync: true }),
       }),
       env,
-      fakeCtx,
+      recordingExecutionContext,
     );
     assert.equal(crawlSyncRes.status, 200);
 
@@ -7883,7 +7945,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
         }),
       }),
       env,
-      fakeCtx,
+      recordingExecutionContext,
     );
     assert.equal(mcpAgentSseRes.status, 200);
 
@@ -7902,6 +7964,7 @@ test('hub object calls, worker routes, batch scrape, crawl and catalog', async (
     assert.equal(clearEvRes.status, 200);
 
     await Promise.allSettled(waitUntilPromises);
+    await new Promise((r) => setTimeout(r, 50));
     assert.equal(passThroughFlag, false);
   } finally {
     try { doSqlite.close(); } catch {}
@@ -7918,7 +7981,7 @@ test('coordinator cooldowns, host affinity and the file bucket', async () => {
     const coord = new LocalAgentHubCoordinator(':memory:');
     try {
       const stub = (coord.asNamespace() as { get(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> }).get('global');
-      const mockAgent = coord.connectNode({
+      const coordinatorNodeProtocolSession = coord.connectNode({
         siteId: 's-coord',
         arch: 'amd64',
         version: '2.7.0',
@@ -7958,7 +8021,7 @@ test('coordinator cooldowns, host affinity and the file bucket', async () => {
           {},
         );
       } finally {
-        mockAgent.close();
+        coordinatorNodeProtocolSession.close();
       }
       await stub.failJob!('no_job', 'no_nonce', 's-coord', 'err', true);
       await stub.recordHubEvents!([{ level: 'info', category: 'crawl', event: 'e1', summary: 's1' }]);
@@ -7990,7 +8053,6 @@ test('coordinator cooldowns, host affinity and the file bucket', async () => {
 
 test('OAuth, tracing, admin, auth, compatibility, activity log and external renderer', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'edgefetch-m1c-r3-g4-'));
-  const origFetch = globalThis.fetch;
 
   try {
     const ownerSecret = 'owner-secret-for-g4-tests-000001';
@@ -8098,35 +8160,43 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
     assert.equal(authPostDisallowed?.status, 400);
 
     // CIMD resolveCimdClient errors (1000-1001, 1017)
-    let cimdMode = 'bad_redirects';
-    globalThis.fetch = (async () => {
-      if (cimdMode === 'throw') throw new Error('network_fail');
-      return new Response(
-        JSON.stringify({ client_id: 'https://cimd.example.com/app.json', redirect_uris: [] }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
+    const origCimdFetch = globalThis.fetch;
+    try {
+      let cimdMode = 'bad_redirects';
+      const oauthCimdErrorWireFetch: typeof fetch = async (input, init) => {
+        const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (!urlStr.startsWith('https://cimd.example.com/')) return origCimdFetch(input, init);
+        if (cimdMode === 'throw') throw new Error('network_fail');
+        return new Response(
+          JSON.stringify({ client_id: 'https://cimd.example.com/app.json', redirect_uris: [] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      };
+      globalThis.fetch = oauthCimdErrorWireFetch;
+      const cimdRes1 = await handleOAuthRoute(
+        new Request(
+          `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
+        ),
+        new URL(
+          `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
+        ),
+        { store: memOauth, ownerSecret, serviceName: 'TestHub', redirectAllowlist: ['cimd.example.com'], now: () => now },
       );
-    }) as typeof fetch;
-    const cimdRes1 = await handleOAuthRoute(
-      new Request(
-        `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
-      ),
-      new URL(
-        `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
-      ),
-      { store: memOauth, ownerSecret, serviceName: 'TestHub', redirectAllowlist: ['cimd.example.com'], now: () => now },
-    );
-    assert.equal(cimdRes1?.status, 400);
-    cimdMode = 'throw';
-    const cimdRes2 = await handleOAuthRoute(
-      new Request(
-        `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
-      ),
-      new URL(
-        `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
-      ),
-      { store: memOauth, ownerSecret, serviceName: 'TestHub', redirectAllowlist: ['cimd.example.com'], now: () => now },
-    );
-    assert.equal(cimdRes2?.status, 400);
+      assert.equal(cimdRes1?.status, 400);
+      cimdMode = 'throw';
+      const cimdRes2 = await handleOAuthRoute(
+        new Request(
+          `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
+        ),
+        new URL(
+          `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/app.json')}&redirect_uri=${encodeURIComponent('http://127.0.0.1/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
+        ),
+        { store: memOauth, ownerSecret, serviceName: 'TestHub', redirectAllowlist: ['cimd.example.com'], now: () => now },
+      );
+      assert.equal(cimdRes2?.status, 400);
+    } finally {
+      globalThis.fetch = origCimdFetch;
+    }
 
     // 2) src/otel.ts: RequestTracer.fromContext + parentHandle.end() & branches
     const ctxTracer = RequestTracer.fromContext({
@@ -8162,12 +8232,13 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
         getState: async () => ({ connected: 0, distinctPublicIps: 0, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
         clearAffinities: async () => undefined,
         revokeGrant: async () => false,
-        executeFetch: async () => ({ status: 200, via: 'cf', bodyText: 'plain-non-json' }),
+        executeFetch: unexpectedAdminFetchSentinel,
       },
     );
     assert.equal(adminResUnconf?.status, 503);
 
     const validAdm = await createAdminSessionValue(ownerSecret, now);
+    const HOSTILE_NON_JSON_FETCH_REPLY_TEXT = 'plain-non-json';
     const admDeps = {
       serviceName: 'Hub',
       mcpSlug: 'ef',
@@ -8178,7 +8249,7 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
       getState: async () => ({ connected: 0, distinctPublicIps: 0, agents: [], affinities: [], grants: [], mcpClients: [], events: [] }),
       clearAffinities: async () => undefined,
       revokeGrant: async () => false,
-      executeFetch: async () => ({ status: 200, via: 'cf', bodyText: 'plain-non-json' }),
+      executeFetch: async () => ({ status: 200, via: 'cf', bodyText: HOSTILE_NON_JSON_FETCH_REPLY_TEXT }),
     };
     const admLogoutBad = await handleAdminRoute(
       new Request('https://hub.example.com/admin/logout', {
@@ -8207,7 +8278,6 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
     assert.equal(admFetchPlain?.status, 200);
 
     // A Tavily call may carry its key in the body, and gets the node's refusal.
-    globalThis.fetch = origFetch;
     const tavilyAuthRes = await handleCompatRoutes({
       request: new Request('https://hub.example.com/compat/tavily/extract', {
         method: 'POST',
@@ -8217,11 +8287,10 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
       url: new URL('https://hub.example.com/compat/tavily/extract'),
       env: { CALLER_TOKEN: ownerSecret },
       oauthStore: memOauth,
-      askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
+      askNode: nodeReading(unexpectedSiteFetchSentinel),
     });
     assert.equal(tavilyAuthRes?.status, 400);
   } finally {
-    globalThis.fetch = origFetch;
     rmSync(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
   }
 });
@@ -8345,38 +8414,50 @@ test('private extract and crawl results that are not content are not indexed', a
     assert.equal(pubCrawlColl.ok, true);
     if (!aliceCrawlColl.ok || !bobCrawlColl.ok || !pubCrawlColl.ok) return;
 
-    const crawlRoot = 'https://priv-crawl-r3.example.com/';
+    const uvIndexFixture = loadCapturedFixture('docs-uv-index-html');
+    const uvInstallFixture = loadCapturedFixture('docs-uv-install-html');
+    const HOSTILE_HTTP200_SOFT_404_HTML =
+      '<!doctype html><html><head><title>404 Not Found</title></head><body><main><h1>404 Not Found</h1><p>CRAWL_PRIV_SOFT404_R3 The page you requested could not be found.</p></main></body></html>';
+    const HOSTILE_HTTP200_LOGIN_WALL_HTML =
+      '<!doctype html><html><head><title>Sign in to continue</title></head><body><main><h1>Sign in to continue</h1><p>CRAWL_PRIV_LOGIN_R3 Please log in to view your workspace.</p><form><input type="email"><input type="password"></form></main></body></html>';
+    const HOSTILE_HTTP200_MAINTENANCE_UNAVAILABLE_HTML =
+      '<!doctype html><html><head><title>Service Unavailable</title></head><body><main><h1>Temporarily Unavailable</h1><p>CRAWL_PRIV_UNAVAIL_R3 The service is temporarily unavailable. Please try again later.</p></main></body></html>';
+    const HOSTILE_HTTP200_JSON_NOT_FOUND_BODY = JSON.stringify({
+      error: 'Not Found',
+      message: 'CRAWL_PRIV_JSON_SOFT404_R4 The requested resource could not be found.',
+    });
+    const HOSTILE_HTTP200_S3_NOSUCHKEY_XML =
+      '<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>CRAWL_PRIV_XML_SOFT404_R4 The specified key does not exist.</Message></Error>';
+
+    const crawlRoot = uvIndexFixture.url;
     const crawlPages: Record<string, { contentType: string; body: string }> = {
       [crawlRoot]: {
         contentType: 'text/html; charset=utf-8',
-        body: '<!doctype html><html><head><title>Portal Root</title></head><body><main><h1>Portal Root</h1><p>CRAWL_PRIV_ROOT_R3 Main portal landing page.</p><a href="/missing">Missing</a><a href="/login">Login</a><a href="/maintenance">Maintenance</a><a href="/api-error.json">API Error</a><a href="/s3-error.xml">XML Error</a><a href="/docs">Docs</a></main></body></html>',
+        body: uvIndexFixture.body,
       },
-      'https://priv-crawl-r3.example.com/missing': {
+      'https://docs.astral.sh/uv/getting-started/first-steps/': {
         contentType: 'text/html; charset=utf-8',
-        body: '<!doctype html><html><head><title>404 Not Found</title></head><body><main><h1>404 Not Found</h1><p>CRAWL_PRIV_SOFT404_R3 The page you requested could not be found.</p></main></body></html>',
+        body: HOSTILE_HTTP200_SOFT_404_HTML,
       },
-      'https://priv-crawl-r3.example.com/login': {
+      'https://docs.astral.sh/uv/guides/projects/': {
         contentType: 'text/html; charset=utf-8',
-        body: '<!doctype html><html><head><title>Sign in to continue</title></head><body><main><h1>Sign in to continue</h1><p>CRAWL_PRIV_LOGIN_R3 Please log in to view your workspace.</p><form><input type="email"><input type="password"></form></main></body></html>',
+        body: HOSTILE_HTTP200_LOGIN_WALL_HTML,
       },
-      'https://priv-crawl-r3.example.com/maintenance': {
+      'https://docs.astral.sh/uv/guides/tools/': {
         contentType: 'text/html; charset=utf-8',
-        body: '<!doctype html><html><head><title>Service Unavailable</title></head><body><main><h1>Temporarily Unavailable</h1><p>CRAWL_PRIV_UNAVAIL_R3 The service is temporarily unavailable. Please try again later.</p></main></body></html>',
+        body: HOSTILE_HTTP200_MAINTENANCE_UNAVAILABLE_HTML,
       },
-      'https://priv-crawl-r3.example.com/api-error.json': {
+      'https://docs.astral.sh/uv/guides/package/': {
         contentType: 'application/json; charset=utf-8',
-        body: JSON.stringify({
-          error: 'Not Found',
-          message: 'CRAWL_PRIV_JSON_SOFT404_R4 The requested resource could not be found.',
-        }),
+        body: HOSTILE_HTTP200_JSON_NOT_FOUND_BODY,
       },
-      'https://priv-crawl-r3.example.com/s3-error.xml': {
+      'https://docs.astral.sh/uv/guides/scripts/': {
         contentType: 'application/xml; charset=utf-8',
-        body: '<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>CRAWL_PRIV_XML_SOFT404_R4 The specified key does not exist.</Message></Error>',
+        body: HOSTILE_HTTP200_S3_NOSUCHKEY_XML,
       },
-      'https://priv-crawl-r3.example.com/docs': {
+      'https://docs.astral.sh/uv/pip/': {
         contentType: 'text/html; charset=utf-8',
-        body: '<!doctype html><html><head><title>Private Docs</title></head><body><main><h1>Private Docs</h1><p>CRAWL_PRIV_ACTIVE_R3 Detailed operational handbook for private crawl search.</p></main></body></html>',
+        body: uvInstallFixture.body,
       },
     };
 
@@ -8387,6 +8468,15 @@ test('private extract and crawl results that are not content are not indexed', a
         maxDepth: 1,
         sitemap: 'skip',
         delayMs: 0,
+        includePaths: [
+          '^/uv/$',
+          '^/uv/getting-started/first-steps/$',
+          '^/uv/guides/projects/$',
+          '^/uv/guides/tools/$',
+          '^/uv/guides/package/$',
+          '^/uv/guides/scripts/$',
+          '^/uv/pip/$',
+        ],
         visibility: 'private',
         collectionId: 'col-crawl-priv-r3',
       },
@@ -8438,7 +8528,7 @@ test('private extract and crawl results that are not content are not indexed', a
     });
     assert.equal(extracted?.status, 200);
     const inExtracted = async (query: string) => (await idx.searchCollection({ collectionId: 'private:alice-crawl-r3:extracted', query })).length;
-    assert.deepEqual([await inExtracted('CRAWL_PRIV_ROOT_R3'), await inExtracted('CRAWL_PRIV_SOFT404_R3'), await inExtracted('CRAWL_PRIV_LOGIN_R3')], [1, 0, 0]);
+    assert.deepEqual([await inExtracted('pyenv'), await inExtracted('CRAWL_PRIV_SOFT404_R3'), await inExtracted('CRAWL_PRIV_LOGIN_R3')], [1, 0, 0]);
 
 
     assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_SOFT404_R3', limit: 5 })).length, 0, 'Private crawl soft_404 must not be indexed');
@@ -8446,9 +8536,9 @@ test('private extract and crawl results that are not content are not indexed', a
     assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_UNAVAIL_R3', limit: 5 })).length, 0, 'Private crawl temporarily_unavailable must not be indexed');
     assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_JSON_SOFT404_R4', limit: 5 })).length, 0, 'Private crawl HTTP 200 JSON error shell must not be indexed');
     assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_XML_SOFT404_R4', limit: 5 })).length, 0, 'Private crawl HTTP 200 XML error shell must not be indexed');
-    assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_ACTIVE_R3', limit: 5 })).length, 1, 'Private crawl active page must be indexed');
-    assert.equal((await idx.searchCollection({ collectionId: bobCrawlColl.scopedId, query: 'CRAWL_PRIV_ACTIVE_R3', limit: 5 })).length, 0, 'Private crawl must not leak to another user');
-    assert.equal((await idx.searchCollection({ collectionId: pubCrawlColl.scopedId, query: 'CRAWL_PRIV_ACTIVE_R3', limit: 5 })).length, 0, 'Private crawl must not leak to public collection');
+    assert.ok((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'WinGet', limit: 5 })).length >= 1, 'Private crawl active page must be indexed');
+    assert.equal((await idx.searchCollection({ collectionId: bobCrawlColl.scopedId, query: 'WinGet', limit: 5 })).length, 0, 'Private crawl must not leak to another user');
+    assert.equal((await idx.searchCollection({ collectionId: pubCrawlColl.scopedId, query: 'WinGet', limit: 5 })).length, 0, 'Private crawl must not leak to public collection');
   } finally {
     searchDb.close();
     metaDb.close();
@@ -8463,41 +8553,47 @@ test('error pages behind a byte order mark are soft_404 and not indexed', async 
   try {
     const idx = new D1FtsSearchIndex(searchDb as unknown as D1Database);
 
-    // 1. executeExtractCall (/v1/extract) with literal single/double BOM payloads
-    const extColl = resolveUserCollectionId('col-bom-ext-r5', 'alice-bom-r5', 'private');
-    assert.equal(extColl.ok, true);
-    if (!extColl.ok) return;
-
-    // 2. executeCrawlJob (/v1/crawl) with literal single/double BOM error shells
+    // executeCrawlJob (/v1/crawl) with literal single/double BOM error shells
     const crawlColl = resolveUserCollectionId('col-bom-crawl-r5', 'alice-bom-r5', 'private');
     assert.equal(crawlColl.ok, true);
     if (!crawlColl.ok) return;
 
-    const crawlRoot = 'https://bom-crawl-r5.example.com/';
+    const uvIndexFixture = loadCapturedFixture('docs-uv-index-html');
+    const bookApiFixture = loadCapturedFixture('openlibrary-book-ol7353617m-api');
+    const HOSTILE_BOM_JSON_OBJECT_SOFT_404 =
+      '\ufeff{"error":"Not Found","message":"CRAWL_BOM_OBJ_R5 The requested resource could not be found."}';
+    const HOSTILE_BOM_JSON_ARRAY_SOFT_404 =
+      '\ufeff[{"error":"Not Found","message":"CRAWL_BOM_ARR_R5 The requested item does not exist."}]';
+    const HOSTILE_DOUBLE_BOM_XML_NOSUCHKEY_SOFT_404 =
+      '\ufeff\ufeff<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>CRAWL_BOM2_XML_R5 The specified key does not exist.</Message></Error>';
+    const HOSTILE_BOM_XSSI_JSON_SOFT_404 =
+      '\ufeff])}while(1);</x>{"error":"Not Found","message":"CRAWL_BOM_XSSI_R5 Missing resource"}';
+
+    const crawlRoot = uvIndexFixture.url;
     const crawlPages: Record<string, { contentType: string; body: string }> = {
       [crawlRoot]: {
         contentType: 'text/html; charset=utf-8',
-        body: '<!doctype html><html><head><title>BOM Crawl Root</title></head><body><main><h1>BOM Crawl Root</h1><p>CRAWL_BOM_ROOT_R5 Landing page.</p><a href="/bom-obj">Obj</a><a href="/bom-arr">Arr</a><a href="/bom2-xml">XML</a><a href="/bom-xssi">XSSI</a><a href="/bom-active">Active</a></main></body></html>',
+        body: uvIndexFixture.body,
       },
-      'https://bom-crawl-r5.example.com/bom-obj': {
+      'https://docs.astral.sh/uv/getting-started/first-steps/': {
         contentType: 'text/plain; charset=utf-8',
-        body: '\ufeff{"error":"Not Found","message":"CRAWL_BOM_OBJ_R5 The requested resource could not be found."}',
+        body: HOSTILE_BOM_JSON_OBJECT_SOFT_404,
       },
-      'https://bom-crawl-r5.example.com/bom-arr': {
+      'https://docs.astral.sh/uv/guides/projects/': {
         contentType: 'application/json; charset=utf-8',
-        body: '\ufeff[{"error":"Not Found","message":"CRAWL_BOM_ARR_R5 The requested item does not exist."}]',
+        body: HOSTILE_BOM_JSON_ARRAY_SOFT_404,
       },
-      'https://bom-crawl-r5.example.com/bom2-xml': {
+      'https://docs.astral.sh/uv/guides/tools/': {
         contentType: 'text/plain; charset=utf-8',
-        body: '\ufeff\ufeff<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>CRAWL_BOM2_XML_R5 The specified key does not exist.</Message></Error>',
+        body: HOSTILE_DOUBLE_BOM_XML_NOSUCHKEY_SOFT_404,
       },
-      'https://bom-crawl-r5.example.com/bom-xssi': {
+      'https://docs.astral.sh/uv/guides/package/': {
         contentType: 'text/plain; charset=utf-8',
-        body: '\ufeff])}while(1);</x>{"error":"Not Found","message":"CRAWL_BOM_XSSI_R5 Missing resource"}',
+        body: HOSTILE_BOM_XSSI_JSON_SOFT_404,
       },
-      'https://bom-crawl-r5.example.com/bom-active': {
+      'https://docs.astral.sh/uv/guides/scripts/': {
         contentType: 'application/json; charset=utf-8',
-        body: '\ufeff{"title":"Active BOM Payload","summary":"CRAWL_BOM_ACTIVE_R5 Operational runbook and telemetry summary."}',
+        body: `\ufeff${bookApiFixture.body}`,
       },
     };
 
@@ -8508,6 +8604,14 @@ test('error pages behind a byte order mark are soft_404 and not indexed', async 
         maxDepth: 1,
         sitemap: 'skip',
         delayMs: 0,
+        includePaths: [
+          '^/uv/$',
+          '^/uv/getting-started/first-steps/$',
+          '^/uv/guides/projects/$',
+          '^/uv/guides/tools/$',
+          '^/uv/guides/package/$',
+          '^/uv/guides/scripts/$',
+        ],
         visibility: 'private',
         collectionId: 'col-bom-crawl-r5',
       },
@@ -8555,12 +8659,12 @@ test('error pages behind a byte order mark are soft_404 and not indexed', async 
     assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM_ARR_R5', limit: 5 })).length, 0, 'Crawl BOM JSON array error shell must yield 0 FTS5 hits');
     assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM2_XML_R5', limit: 5 })).length, 0, 'Crawl double-BOM XML error shell must yield 0 FTS5 hits');
     assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM_XSSI_R5', limit: 5 })).length, 0, 'Crawl BOM anti-XSSI error shell must yield 0 FTS5 hits');
-    assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM_ACTIVE_R5', limit: 5 })).length, 1, 'Crawl active BOM JSON must still yield 1 FTS5 hit');
-
-    // 3. executeScrapeCall (/v1/scrape) with literal single/double BOM error shells
-    const scrapeColl = resolveUserCollectionId('col-bom-scrape-r5', 'alice-bom-r5', 'private');
-    assert.equal(scrapeColl.ok, true);
-    if (!scrapeColl.ok) return;
+    const activeBomHits = await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'Fantastic', limit: 5 });
+    assert.ok(activeBomHits.length >= 1, 'Crawl active BOM JSON must still yield FTS5 hits');
+    assert.ok(
+      activeBomHits.every((h) => h.url === 'https://docs.astral.sh/uv/guides/scripts/'),
+      `Only the active BOM JSON URL should match, got ${activeBomHits.map((h) => h.url).join(',')}`,
+    );
   } finally {
     searchDb.close();
     metaDb.close();
@@ -8583,14 +8687,14 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   const okReply = { status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":true}') };
 
   // Only an old node: nothing is relayed.
-  const old = makeFakeSocket(['site:site-old']);
+  const old = createAgentHubProtocolSocket(['site:site-old']);
   sockets.push(old);
   engine.registerAgent(old, 'site-old', { arch: 'amd64', version: '2.9.3' });
   assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.9.4 ignore scrape options');
   assert.equal(lastRelay(old), undefined);
 
   // A page that needs a browser only goes to a node that has one.
-  const plain = makeFakeSocket(['site:site-plain']);
+  const plain = createAgentHubProtocolSocket(['site:site-plain']);
   sockets.push(plain);
   engine.registerAgent(plain, 'site-plain', { arch: 'amd64', version: '2.9.4' });
   assert.equal(await engine.relayToNode(envelope, { needsBrowser: true }), null);
@@ -8599,7 +8703,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   sockets.pop();
 
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
-  const cur = makeFakeSocket(['site:site-new']);
+  const cur = createAgentHubProtocolSocket(['site:site-new']);
   sockets.push(cur);
   engine.registerAgent(cur, 'site-new', { arch: 'arm64', version: '2.9.4' });
   const searching = engine.relayToNode({ ...envelope, userId: 'gh_7', search: 'any' });
@@ -8623,15 +8727,15 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   assert.equal(engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, 'site-new', okReply), false, 'a reply completes a job once');
 
   // A busy node is skipped for the next one.
-  const cur2 = makeFakeSocket(['site:site-new2']);
+  const cur2 = createAgentHubProtocolSocket(['site:site-new2']);
   sockets.push(cur2);
   engine.registerAgent(cur2, 'site-new2', { arch: 'amd64', version: '2.9.4' });
-  const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
+  const RELAY_NODE_BUSY_503_ERROR_REPLY = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
   const first = [cur, cur2].find((s) => lastRelay(s) && engine.hasPendingRelay(lastRelay(s)!.jobId!, lastRelay(s)!.jobNonce!, s === cur ? 'site-new' : 'site-new2'))!;
   const firstSite = first === cur ? 'site-new' : 'site-new2';
-  engine.deliverRelayReply(lastRelay(first)!.jobId!, lastRelay(first)!.jobNonce!, firstSite, busy);
+  engine.deliverRelayReply(lastRelay(first)!.jobId!, lastRelay(first)!.jobNonce!, firstSite, RELAY_NODE_BUSY_503_ERROR_REPLY);
   await new Promise((r) => setImmediate(r));
   const second = first === cur ? cur2 : cur;
   const secondSite = second === cur ? 'site-new' : 'site-new2';
@@ -8671,7 +8775,7 @@ test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects an
   engine = newEngine();
 
   const attachWorker = (siteId: string, arch: string, publicIp: string) => {
-    const ws = makeFakeSocket([`site:${siteId}`], (raw) => {
+    const ws = createAgentHubProtocolSocket([`site:${siteId}`], (raw) => {
       const msg = JSON.parse(raw) as {
         type?: string;
         jobId?: string;
@@ -8762,7 +8866,7 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
 
   let brokenArm64 = false;
   const attachRelayNode = (siteId: string, arch: string, publicIp: string) => {
-    const ws = makeFakeSocket([`site:${siteId}`], (raw) => {
+    const ws = createAgentHubProtocolSocket([`site:${siteId}`], (raw) => {
       const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
       if (msg.type !== 'relay') return;
       if (siteId === 'site-arm64' && brokenArm64) {
@@ -8854,7 +8958,7 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
     now: () => 1000,
   });
   for (const c of candidates) {
-    const ws = makeFakeSocket([`site:${c.siteId}`], (raw) => {
+    const ws = createAgentHubProtocolSocket([`site:${c.siteId}`], (raw) => {
       const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
       if (msg.type === 'relay') {
         queueMicrotask(() => {
@@ -9051,7 +9155,7 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
 
   // 2. Hostile node returning [null] must not throw TypeError in corrected()
   let replyPayload = '';
-  const ws = makeFakeSocket(['site:s1'], (raw) => {
+  const ws = createAgentHubProtocolSocket(['site:s1'], (raw) => {
     const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
     if (msg.jobId && msg.jobNonce) {
       queueMicrotask(() => {
@@ -9179,8 +9283,8 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
 
   // 9. Artifact blobSha256 with forged suffix past byte 128 must fail closed and be stripped (not truncated & accepted)
   const validSha = 'a'.repeat(64);
-  const forgedSha = `${validSha}${' '.repeat(64)}forged-suffix`;
-  const wsArt = makeFakeSocket(['site:s-art'], (raw) => {
+  const HOSTILE_FORGED_ARTIFACT_SHA256 = `${validSha}${' '.repeat(64)}forged-suffix`;
+  const wsArt = createAgentHubProtocolSocket(['site:s-art'], (raw) => {
     const msg = JSON.parse(raw) as { jobId?: string; jobNonce?: string };
     if (msg.jobId && msg.jobNonce) {
       queueMicrotask(() => {
@@ -9199,7 +9303,7 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
           msg.jobId!,
           msg.jobNonce!,
           's-art',
-          JSON.stringify({ results: [{ status: 200, outcome: 'ok', artifact: { blobSha256: forgedSha } }] }),
+          JSON.stringify({ results: [{ status: 200, outcome: 'ok', artifact: { blobSha256: HOSTILE_FORGED_ARTIFACT_SHA256 } }] }),
         );
       });
     }

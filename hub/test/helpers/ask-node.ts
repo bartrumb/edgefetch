@@ -5,7 +5,7 @@
 import { type AskNode, createAskNode, type NodeDeps } from '../../src/node-processing';
 import type { RelayOptions, RelayReplyBody, RelayRequestBody } from '../../src/node-relay';
 import { connectTestNode } from './test-node.mjs';
-import { askBrowserSessionProtocolHarness, type BrowserSessionProtocolHarness, type TestBrowser } from './test-browser';
+import { askBrowserSessionProtocolHarness, type BrowserSessionProtocolHarness } from './test-browser';
 
 interface SiteReply {
   status?: number;
@@ -57,7 +57,6 @@ export function siteFrom(replies: SiteReplies) {
 
 type NodeOptions = Pick<NodeDeps, 'selfHost' | 'keys'> & {
   env?: object;
-  browser?: TestBrowser;
   browserSessionProtocolHarness?: BrowserSessionProtocolHarness;
 };
 const nodes = new WeakMap<object, AskNode>();
@@ -65,11 +64,11 @@ const nodes = new WeakMap<object, AskNode>();
 /** One node for each `replies` function, so that its caches last for the whole test. */
 export function nodeReading(
   replies: SiteReplies,
-  { env = {}, selfHost, keys, browser, browserSessionProtocolHarness }: NodeOptions = {},
+  { env = {}, selfHost, keys, browserSessionProtocolHarness }: NodeOptions = {},
 ): AskNode {
   const known = nodes.get(replies);
   if (known) return known;
-  const activeBrowserHarness = browserSessionProtocolHarness ?? browser;
+  const activeBrowserHarness = browserSessionProtocolHarness;
   const sites = { fetchSite: siteFrom(replies), search: async () => ({ status: 503, results: [], failedProviders: 0 }) };
   const ask = connectTestNode(sites);
   const shard = {

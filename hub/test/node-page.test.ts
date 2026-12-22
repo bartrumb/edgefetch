@@ -20,7 +20,7 @@ const DOCS_INSTALL = loadCapturedFixture('docs-uv-install-html');
 const DOCS_PROJECTS = loadCapturedFixture('docs-uv-projects-html');
 const CONGRESS_BILL_FIXTURE = loadCapturedFixture('congress-bill-118-hr815-api');
 const HOSTILE_LOGIN_WALL_HTML =
-  '<!doctype html><html><head><title>Sign in</title></head><body><main><h1>Sign in to continue</h1><form action="/login" method="post"><label>Email <input type="email" name="email"></label><label>Password <input type="password" name="password"></label><button type="submit">Log in</button></form></main></body></html>';
+  '<!doctype html><html><head><title>Sign in</title></head><body><main><h1>Sign in to view Rust documentation</h1><form action="/login" method="post"><label>Email <input type="email" name="email"></label><label>Password <input type="password" name="password"></label><button type="submit">Log in</button></form></main></body></html>';
 
 /** A hub that has one node. */
 const hubWith = (node: NodeRelayStub, env: OptionalStorageBindings = {} as OptionalStorageBindings): NodeDeps => ({
@@ -135,10 +135,12 @@ test('node page: a scrape into a collection is indexed from the whole page, unde
     assert.equal(h.asked.length, 2, 'no node is asked');
 
     h.setFixture('hostile-login-wall');
-    await h.ask({ collectionId: 'walls' });
+    const wallOut = await h.ask({ collectionId: 'walls' });
+    assert.equal(wallOut.contentState, 'login_wall', 'hostile login wall must be classified as login_wall');
     h.setFixture('index');
     await h.ask({ collectionId: 'temp', ephemeral: true });
     assert.deepEqual([...(await hits('walls')), ...(await hits('temp'))], []);
+    assert.deepEqual(await idx.searchCollection({ collectionId: 'walls', query: 'Sign', limit: 5 }), []);
 
     h.setOmitRelayPages(true);
     assert.match(String((await h.ask({ collectionId: 'docs' })).warnings), /too large to index/);
@@ -302,8 +304,12 @@ test('node page: an extract into a collection indexes each page that was read', 
     );
     const out = await h.ask({ path: '/v1/extract', payload: { urls: [URL_, wallUrl, hugeUrl], collectionId: 'docs' }, userId: 'gh_7', source: 'test', env });
     assert.equal(h.sent[0]!.envelope.wantPages, true);
-    const hits = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({ collectionId: String(out!.body.collectionId), query: 'Rust', limit: 5 });
+    const wallItem = ((out!.body.results ?? []) as Array<{ url?: string; contentState?: string }>).find((r) => r.url === wallUrl);
+    assert.equal(wallItem?.contentState, 'login_wall', 'extract must classify wallUrl as login_wall');
+    const idx = new D1FtsSearchIndex(env.SEARCH!);
+    const hits = await idx.searchCollection({ collectionId: String(out!.body.collectionId), query: 'Rust', limit: 5 });
     assert.deepEqual([...new Set(hits.map((x) => x.url))], [URL_]);
+    assert.deepEqual(await idx.searchCollection({ collectionId: String(out!.body.collectionId), query: 'Sign', limit: 5 }), []);
     assert.match(String(out!.body.warnings), /too large to index/);
   });
 });

@@ -222,7 +222,7 @@ test('the admin test call refuses a stored directory server before it reads the 
   const originalFetch = globalThis.fetch;
   const unexpectedOutboundFetchSentinel = (async (input: RequestInfo | URL) => {
     seenUrls.push(String(input));
-    return new Response('unexpected outbound fetch for refused community server', { status: 500 });
+    throw new Error(`unexpected outbound fetch for refused community server: ${String(input)}`);
   }) as typeof fetch;
   globalThis.fetch = unexpectedOutboundFetchSentinel;
 

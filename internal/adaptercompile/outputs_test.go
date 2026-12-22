@@ -258,13 +258,30 @@ func TestDescribeHost(t *testing.T) {
 	if got := extract.AdapterOfHost("boards.greenhouse.io"); got != "greenhouse-lever-boards" {
 		t.Errorf("AdapterOfHost(boards.greenhouse.io) = %q, want greenhouse-lever-boards", got)
 	}
+	// Use distinct initHost and finalHost so ValidateTwinRedirectFull exercises nonDeclarativeATSTrustedHostsGo.
 	if trusted, errPage := extract.ValidateTwinRedirectFull(
 		"greenhouse-job",
+		"https://boards.greenhouse.io/acme/jobs/1",
 		"https://boards-api.greenhouse.io/v1/boards/acme/jobs/1",
-		"https://boards-api.greenhouse.io/v1/boards/acme/jobs/1",
-		"boards.greenhouse.io",
+		"hub.example.com",
 	); !trusted || errPage {
 		t.Errorf("expected boards-api.greenhouse.io trusted for built-in greenhouse-job, got trusted=%v errPage=%v", trusted, errPage)
+	}
+	if trusted, _ := extract.ValidateTwinRedirectFull(
+		"greenhouse-job",
+		"https://boards.greenhouse.io/acme/jobs/1",
+		"https://evil.example.com/v1/boards/acme/jobs/1",
+		"hub.example.com",
+	); trusted {
+		t.Errorf("expected untrusted redirect host evil.example.com rejected for greenhouse-job")
+	}
+	if trusted, _ := extract.ValidateTwinRedirectFull(
+		"unapproved-claim-test",
+		"https://boards.greenhouse.io/acme/jobs/1",
+		"https://boards-api.greenhouse.io/v1/boards/acme/jobs/1",
+		"hub.example.com",
+	); trusted {
+		t.Errorf("expected unapproved twin id rejected for cross-host redirect to boards-api.greenhouse.io")
 	}
 	var atsClaims extract.ManifestClaims
 	if err := atsClaims.Add(&extract.DeclarativeAdapterManifest{

@@ -224,19 +224,53 @@ func TestDescribeHost(t *testing.T) {
 			t.Errorf("AdapterOfHost(%q) = %q, want %q", host, got, wantAdapter)
 		}
 	}
-	for _, host := range []string{"api.crossref.org", "hn.algolia.com", "registry.npmjs.org", "boards-api.greenhouse.io"} {
-		if got := extract.AdapterOfHost(host); got == "" && len(DescribeHost(host).Wildcards) == 0 {
-			// Cross-domain twin fetch hosts are validated against ManifestClaims when adapters compile.
-			m := &extract.DeclarativeAdapterManifest{
-				ID:      "unapproved-claim-test",
-				Domains: []string{"unclaimed.example.com"},
-				Match:   &extract.DeclarativeMatchSpec{},
-				Twin:    &extract.DeclarativeTwinSpec{FetchURL: "https://" + host + "/v1/item"},
-			}
-			var claims extract.ManifestClaims
-			if err := claims.Add(m); err == nil {
-				t.Errorf("expected ManifestClaims to reject unapproved cross-domain twin host %q", host)
-			}
+	for _, tc := range []struct {
+		id, domain, twinHost string
+	}{
+		{"doi-crossref", "doi.org", "api.crossref.org"},
+		{"hackernews", "news.ycombinator.com", "hn.algolia.com"},
+		{"npm-registry", "www.npmjs.com", "registry.npmjs.org"},
+		{"greenhouse-lever-boards", "boards.greenhouse.io", "boards-api.greenhouse.io"},
+	} {
+		var allow extract.ManifestClaims
+		legit := &extract.DeclarativeAdapterManifest{
+			ID:      tc.id,
+			Domains: []string{tc.domain},
+			Match:   &extract.DeclarativeMatchSpec{},
+			Twin:    &extract.DeclarativeTwinSpec{FetchURL: "https://" + tc.twinHost + "/v1/item"},
 		}
+		if err := allow.Add(legit); err != nil {
+			t.Errorf("expected approved twin host %q for %q, got %v", tc.twinHost, tc.id, err)
+		}
+		var deny extract.ManifestClaims
+		unapproved := &extract.DeclarativeAdapterManifest{
+			ID:      "unapproved-claim-test",
+			Domains: []string{"unclaimed.example.com"},
+			Match:   &extract.DeclarativeMatchSpec{},
+			Twin:    &extract.DeclarativeTwinSpec{FetchURL: "https://" + tc.twinHost + "/v1/item"},
+		}
+		if err := deny.Add(unapproved); err == nil || !strings.Contains(err.Error(), "cross-domain twin host") {
+			t.Errorf("expected ManifestClaims to reject unapproved cross-domain twin host %q, got %v", tc.twinHost, err)
+		}
+	}
+
+	// Built-in ATS adapters own boards.greenhouse.io / boards-api.greenhouse.io and reserve core ATS domains.
+	if got := extract.AdapterOfHost("boards.greenhouse.io"); got != "greenhouse-lever-boards" {
+		t.Errorf("AdapterOfHost(boards.greenhouse.io) = %q, want greenhouse-lever-boards", got)
+	}
+	if trusted, errPage := extract.ValidateTwinRedirectFull(
+		"greenhouse-job",
+		"https://boards-api.greenhouse.io/v1/boards/acme/jobs/1",
+		"https://boards-api.greenhouse.io/v1/boards/acme/jobs/1",
+		"boards.greenhouse.io",
+	); !trusted || errPage {
+		t.Errorf("expected boards-api.greenhouse.io trusted for built-in greenhouse-job, got trusted=%v errPage=%v", trusted, errPage)
+	}
+	var atsClaims extract.ManifestClaims
+	if err := atsClaims.Add(&extract.DeclarativeAdapterManifest{
+		ID:      "unapproved-ats-domain",
+		Domains: []string{"jobs.ashbyhq.com"},
+	}); err == nil || !strings.Contains(err.Error(), "reserved core ATS domain") {
+		t.Errorf("expected reserved core ATS domain rejection for jobs.ashbyhq.com, got %v", err)
 	}
 }

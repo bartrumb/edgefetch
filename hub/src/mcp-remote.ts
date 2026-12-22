@@ -226,9 +226,13 @@ async function sendOverHttp(
 
     const sessionId = response.headers.get('mcp-session-id')?.trim() || opts.sessionId;
     const session = sessionId ? { sessionId } : {};
-    if (rpc.id === undefined || status === 202 || status === 204) {
+    if (rpc.id === undefined) {
       await discard(response);
       return { ok: true, rpc: null, ...session };
+    }
+    if (status === 202 || status === 204) {
+      await discard(response);
+      return failed('no_reply', status);
     }
     const body = await readBody(x, response);
     if (!body.ok) return body;

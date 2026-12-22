@@ -13,8 +13,9 @@ export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAg
     if (runId) return existingRun(c, runId, args, userId);
 
     const isPrivate = isPrivateRequestPayload(args, userId);
+    const { stream: _stream, ...mcpArgs } = args;
     const out = await startOrExecuteAgentCall({
-      payload: markPrivate(args, isPrivate),
+      payload: markPrivate(mcpArgs, isPrivate),
       env,
       askNode,
       selfHost: url.hostname,
@@ -27,7 +28,7 @@ export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAg
         else void run.catch(() => undefined).finally(() => flushTracerWithTelemetry(rootTracer).catch(() => false));
       },
     });
-    if (out.kind === 'sse') return { status: 200, body: markPrivate({ ok: true, note: 'SSE stream completed' }, isPrivate) };
+    if (out.kind === 'sse') return { status: 500, body: markPrivate({ ok: false, error: 'internal_error' }, isPrivate) };
     return { status: out.status, body: markPrivate({ ...out.body }, isPrivate) };
   };
 }

@@ -128,6 +128,7 @@ const suiteSpecs = [
   ['test/session-cookie-rejection.test.ts', 'session-cookie-rejection.test.mjs'],
   ['test/twin-redirect-trust.test.ts', 'twin-redirect-trust.test.mjs'],
   ['test/unused-code.test.ts', 'unused-code.test.mjs'],
+  ['test/upstream-failure-honesty.test.ts', 'upstream-failure-honesty.test.mjs'],
 ];
 
 // A suite missing from the list above would silently never run, here or in CI.

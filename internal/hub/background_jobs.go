@@ -153,11 +153,10 @@ func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool
 			job.update(func(r *AsyncJobRecord) {
 				if jobIsActive(r.Status) {
 					r.Status = jobCompleted
-					if timedOut {
+					if r.Kind == "crawl" && (timedOut || r.Failed > 0) {
+						r.Status = crawljob.EndStatus(r.Completed)
+					} else if timedOut {
 						r.Status = jobFailed
-						if r.Kind == "crawl" {
-							r.Status = crawljob.EndStatus(r.Completed)
-						}
 					}
 				}
 			})

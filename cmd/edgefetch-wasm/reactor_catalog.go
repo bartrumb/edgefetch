@@ -125,6 +125,17 @@ func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return catalog.ResolveCatalogTenantBucket(p.CleanUserID, p.Principal, p.ActiveUserID, p.ActiveRole), true, nil
 
+	case "catalog_sync_status":
+		var in struct {
+			OK        bool   `json:"ok"`
+			PagesRead int    `json:"pagesRead"`
+			Reason    string `json:"reason"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"status": catalog.SyncHTTPStatus(in.OK, in.PagesRead, in.Reason)}, true, nil
+
 	default:
 		return nil, false, nil
 	}

@@ -79,7 +79,9 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 
 func TestExecuteCompanyUsesThePlacesKeyOnlyAtGoogle(t *testing.T) {
 	var calls [][]crawl.Request
-	h := mapTestSite{}.handler(t, &calls)
+	h := mapTestSite{
+		"https://examplecorp.com/": {ContentType: "text/html", Body: `<html><head><title>Examplecorp</title></head><body><h1>Examplecorp</h1></body></html>`},
+	}.handler(t, &calls)
 	apis := &fakeAPIs{replies: map[string]string{
 		"https://places.googleapis.com/v1/places:searchText": `{"places":[{"displayName":{"text":"Examplecorp"},"formattedAddress":"1 Example St, Austin, TX","websiteUri":"https://examplecorp.com/"}]}`,
 	}}
@@ -111,7 +113,9 @@ func TestRelayedCompanyUsesTheHubsMapsAnswer(t *testing.T) {
 	none := ""
 	for want, places := range map[string]*string{"used": &found, "no_result": &none, "not_connected": nil} {
 		var calls [][]crawl.Request
-		h := mapTestSite{}.handler(t, &calls)
+		h := mapTestSite{
+			"https://examplecorp.com/": {ContentType: "text/html", Body: `<html><head><title>Examplecorp</title></head><body><h1>Examplecorp</h1></body></html>`},
+		}.handler(t, &calls)
 		apis := &fakeAPIs{}
 		h.pubCli = &http.Client{Transport: apis}
 		h.deps.Getenv = func(k string) string { return map[string]string{"GOOGLE_MAPS_API_KEY": "node-key"}[k] }

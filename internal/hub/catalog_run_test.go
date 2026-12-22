@@ -123,7 +123,7 @@ func TestCatalogStopsAtItsDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), catalogFinishTime)
 	defer cancel()
 	out, status := h.ExecuteCatalog(ctx, map[string]any{"url": testShop}, http.Header{}, AuthPrincipal{Kind: "owner_token", Role: "owner"})
-	if status != http.StatusOK || out["status"] != "partial" || out["reason"] != "time_budget_exceeded" || out["truncated"] != true {
+	if status != http.StatusServiceUnavailable || out["status"] != "partial" || out["reason"] != "time_budget_exceeded" || out["truncated"] != true {
 		t.Errorf("%d %v", status, out)
 	}
 }

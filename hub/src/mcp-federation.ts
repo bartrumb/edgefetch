@@ -21,7 +21,7 @@ import {
   type RemoteMcpFailure,
   type RemoteMcpReply,
 } from './mcp-remote';
-import { sanitizeCallReply, slimRow, type QueryMcpCallOutput, type ToolCallContext } from './mcp-sanitize';
+import { slimRow, type QueryMcpCallOutput, type ToolCallContext } from './mcp-sanitize';
 import type { CachedMcpToolSchema, McpVaultStore, StoredMcpServerRow } from './mcp-vault';
 import { executeVirtualMcpRestCall, type VirtualRequest } from './mcp-virtual';
 import { mayCallServers } from './oauth';
@@ -294,8 +294,10 @@ function callTool(q: ServerQuery, x: RemoteMcpExchange, isReadOnly: boolean): Pr
     async () => {
       const reply = await withServerCredentials(row, x, q, (refreshed) => sendToolCall(x, query, context(refreshed)));
       if (!reply.ok) return failed(q, x, reply);
-      // A server may accept a call without answering it (202). That is an empty result.
-      return reply.call ?? sanitizeCallReply({}, context(false), x.secret);
+      if (!reply.call) {
+        return failed(q, x, { status: 502, error: 'remote_mcp_invalid_jsonrpc', message: 'Remote MCP server returned no JSON-RPC reply.' });
+      }
+      return reply.call;
     },
     queryResult,
   );

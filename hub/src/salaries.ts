@@ -140,8 +140,11 @@ export async function executeSalariesCall(params: {
   if (found.needsSearch && params.runJobsSearch) {
     const { title, location, company } = request;
     try {
-      await params.runJobsSearch({ query: title, ...(location ? { locations: [location] } : {}), ...(company ? { company } : {}) });
-      found = await answer(true);
+      const refreshed = await params.runJobsSearch({ query: title, ...(location ? { locations: [location] } : {}), ...(company ? { company } : {}) });
+      const reply = refreshed && typeof refreshed === 'object' ? (refreshed as { status?: unknown; body?: unknown }) : null;
+      const body = reply?.body && typeof reply.body === 'object' ? (reply.body as { ok?: unknown }) : null;
+      const succeeded = !reply || ((reply.status === undefined || reply.status === 200) && body?.ok !== false);
+      if (succeeded) found = await answer(true);
     } catch {
       // The report from what is stored stands.
     }

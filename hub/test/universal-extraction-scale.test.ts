@@ -201,7 +201,7 @@ test('llms.txt, button text, nested links, job locations, fast job domains and O
       };
     })),
   });
-  assert.equal(polymerCatalog.status, 200);
+  assert.equal(polymerCatalog.status, 502);
   assert.equal(polymerCatalog.body.ok, false);
   assert.equal(polymerCatalog.body.platform, 'unknown');
   assert.equal(polymerCatalog.body.status, 'partial');

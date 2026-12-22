@@ -170,7 +170,13 @@ interface CrawlRun {
 }
 
 /** No node could read the next pages now. */
-class CrawlStepFailed extends Error {}
+class CrawlStepFailed extends Error {
+  readonly httpStatus?: number;
+  constructor(message: string, httpStatus?: number) {
+    super(message);
+    this.httpStatus = httpStatus;
+  }
+}
 
 function userOf(run: CrawlRun): string {
   return sanitizeStorageUserId(run.userId ?? run.options.userId ?? 'owner');
@@ -226,7 +232,7 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
     progress: soFar,
     answer: { status: answer.status, pages: pages.length, reply },
   });
-  if (step.problem) throw step.mayRetry ? new CrawlStepFailed(step.problem) : new NonRetryableError(step.problem);
+  if (step.problem) throw step.mayRetry ? new CrawlStepFailed(step.problem, answer.status) : new NonRetryableError(step.problem);
 
   const next = { ...step.progress, state };
   for (const page of pages) await storeCrawledPage(run, userId, page);
@@ -299,11 +305,12 @@ async function insertCrawlPage(
     .run();
 }
 
-async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: string): Promise<CrawlOutcome> {
+async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: string, httpStatus?: number): Promise<CrawlOutcome> {
   const { options, crawlId, rootUrl } = run;
   const counts = { fetchedCount: progress.fetched, failedCount: progress.failed, discoveredCount: progress.discovered };
   if (await isCancelled(run)) return { status: 'cancelled', ...counts };
-  const status = problem === undefined ? 'completed' : 'failed';
+  const endProblem = problem ?? (progress.fetched === 0 && progress.failed > 0 ? 'All crawl targets failed.' : undefined);
+  const status = endProblem === undefined ? 'completed' : 'failed';
   const now = Date.now();
   await run.env
     .META!.prepare(
@@ -322,11 +329,17 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
   if (options.webhook) {
     const { collectionId } = options;
     const { event, data } = callCoreWasm<{ event: WebhookEventType; data: Record<string, unknown> }>('crawl_end', {
-      rootUrl, collectionId, userId: userOf(run), counts: progress, problem,
+      rootUrl, collectionId, userId: userOf(run), counts: progress, problem: endProblem,
     });
     await sendCrawlEvent(run, event, data);
   }
-  return { status, ...counts, ...(progress.trace.length > 0 ? { trace: progress.trace } : {}) };
+  return {
+    status,
+    ...counts,
+    ...(endProblem !== undefined ? { error: endProblem } : {}),
+    ...(httpStatus !== undefined ? { httpStatus } : {}),
+    ...(progress.trace.length > 0 ? { trace: progress.trace } : {}),
+  };
 }
 
 export interface CrawlOutcome {
@@ -334,6 +347,8 @@ export interface CrawlOutcome {
   fetchedCount: number;
   failedCount: number;
   discoveredCount: number;
+  error?: string;
+  httpStatus?: number;
   trace?: Array<Record<string, unknown>>;
 }
 
@@ -355,7 +370,8 @@ export async function executeCrawlJob(params: CrawlRun & { maxRuntimeMs?: number
     }
     return await finishCrawl(params, progress);
   } catch (err) {
-    return finishCrawl(params, progress, err instanceof Error ? err.message : String(err));
+    const httpStatus = err instanceof CrawlStepFailed ? err.httpStatus : undefined;
+    return finishCrawl(params, progress, err instanceof Error ? err.message : String(err), httpStatus);
   }
 }
 

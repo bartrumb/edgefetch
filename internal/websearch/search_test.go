@@ -449,3 +449,53 @@ func TestSearchPacingQueueLatencyAndTimeoutBounds(t *testing.T) {
 		t.Fatalf("rerank info = %+v, want Fallback=timeout", info)
 	}
 }
+
+func TestSearchReturnsErrorWhenAllAttemptedExternalProvidersFail(t *testing.T) {
+	// (a) Upstream HTTP 500 across all attempted providers -> 502, ok=false, retryable=false, preserving providerErrors.
+	hub500 := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 500, Body: "upstream exploded"}
+	}}
+	reply500 := hub500.run(searchFor(`{"query":"all fail","mode":"rrf"}`, "serper", "brave"))
+	if reply500.Status != 502 || reply500.Body["ok"] != false || reply500.Body["error"] != "search_providers_failed" || reply500.Body["retryable"] != false {
+		t.Fatalf("all 500 reply: status=%d body=%+v", reply500.Status, reply500.Body)
+	}
+	if len(errorsOf(reply500)) != 2 {
+		t.Fatalf("expected 2 providerErrors preserved, got %+v", errorsOf(reply500))
+	}
+
+	// (b) Transient failures only (timeout/rate_limited) -> 503, ok=false, retryable=true, preserving providerErrors.
+	hubTransient := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		if c.Provider != nil && c.Provider.Provider == "serper" {
+			return SearchEvent{Status: 429, RetryAfter: "3", Body: "rate limit"}
+		}
+		return SearchEvent{Failure: "TimeoutError"}
+	}}
+	reply503 := hubTransient.run(searchFor(`{"query":"transient fail","mode":"rrf"}`, "serper", "brave"))
+	if reply503.Status != 503 || reply503.Body["ok"] != false || reply503.Body["error"] != "search_providers_failed" || reply503.Body["retryable"] != true {
+		t.Fatalf("all transient reply: status=%d body=%+v", reply503.Status, reply503.Body)
+	}
+	if len(errorsOf(reply503)) != 2 {
+		t.Fatalf("expected 2 providerErrors preserved, got %+v", errorsOf(reply503))
+	}
+
+	// (c) A provider succeeding with zero organic hits is still a valid 200 ok=true search.
+	hubEmpty := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 200, Body: `{"organic":[]}`}
+	}}
+	replyEmpty := hubEmpty.run(searchFor(`{"query":"no matches"}`, "serper"))
+	if replyEmpty.Status != 200 || replyEmpty.Body["ok"] != true {
+		t.Fatalf("empty 200 reply: status=%d body=%+v", replyEmpty.Status, replyEmpty.Body)
+	}
+
+	// (d) Partial failure (one fails, one succeeds with hits) stays 200 ok=true with providerErrors.
+	hubPartial := &testHub{t: t, answer: func(h *testHub, c SearchCall) SearchEvent {
+		if c.Provider != nil && c.Provider.Provider == "serper" {
+			return SearchEvent{Status: 500, Body: "err"}
+		}
+		return hitsOf(h, c)
+	}}
+	replyPartial := hubPartial.run(searchFor(`{"query":"partial","mode":"rrf"}`, "serper", "brave"))
+	if replyPartial.Status != 200 || replyPartial.Body["ok"] != true || len(errorsOf(replyPartial)) != 1 || len(urlsOf(replyPartial)) == 0 {
+		t.Fatalf("partial reply: status=%d body=%+v", replyPartial.Status, replyPartial.Body)
+	}
+}

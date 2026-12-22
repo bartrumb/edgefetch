@@ -895,7 +895,37 @@ func (s *Search) reply(now int64) *SearchReply {
 	if failed := s.errors(); len(failed) > 0 {
 		body["providerErrors"] = failed
 	}
-	out := &SearchReply{Status: statusOK, Via: via, Body: body, Sources: names, Attributes: attributes}
+	status := statusOK
+	if s.Plan.HasExternal && len(s.Results) == 0 && !s.Want.CollectionsChosen {
+		attemptedExternal, succeededExternal := 0, 0
+		allTransient := true
+		for _, c := range s.Calls[len(s.Plan.Skipped):] {
+			switch {
+			case c.Cached:
+				attemptedExternal++
+				succeededExternal++
+			case c.Code != "":
+				attemptedExternal++
+				if !slices.Contains([]string{"rate_limited", "cooling_down", "pacing_timeout", "breaker_open", "timeout", "network_error"}, c.Code) {
+					allTransient = false
+				}
+			case !c.Skipped:
+				attemptedExternal++
+				succeededExternal++
+			}
+		}
+		if attemptedExternal > 0 && succeededExternal == 0 {
+			if allTransient {
+				status = 503
+			} else {
+				status = 502
+			}
+			body["ok"] = false
+			body["error"] = "search_providers_failed"
+			body["retryable"] = status == 503
+		}
+	}
+	out := &SearchReply{Status: status, Via: via, Body: body, Sources: names, Attributes: attributes}
 	if !s.Want.Private {
 		out.Telemetry, out.Query = &summary, s.Plan.Query
 	}

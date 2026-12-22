@@ -325,6 +325,7 @@ func TestFinish(t *testing.T) {
 		"a warning":            {State{Name: "map", Warning: "Warning: w", Unknown: "u"}, status(200), `{}`, `{"text":"Warning: w","type":"text"}]`, false},
 		"a tool of another server": {State{Name: "query_mcp", Action: "call_tool"}, status(200), `{"ok":true,"server":"docs","sanitized":true,"isError":true}`,
 			`action=\"call_tool\" server=\"docs\"`, true},
+		"a body with ok false": {State{Name: "catalog"}, status(200), `{"ok":false,"status":"partial","reason":"no_agents"}`, `"isError":true`, true},
 	} {
 		answer := Finish(c.state, c.outcome, json.RawMessage(c.body))
 		if got := string(JSON(answer)); !strings.Contains(got, c.want) || answer.Failed != c.failed {

@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -271,7 +272,7 @@ func executeMCPStdioToolCall(
 			isErr = true
 			errMsg = "doctor failed"
 		}
-		return stdioToolResult(id, strings.TrimSpace(docOut.String()), false)
+		return stdioToolResult(id, strings.TrimSpace(docOut.String()), isErr)
 
 	case "scrape":
 		var sp struct {
@@ -372,8 +373,18 @@ func executeMCPStdioToolCall(
 			return stdioToolResult(id, errMsg, true)
 		}
 		rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
+		isErr = len(rep.Results) == 0 || rep.Results[0].Outcome != classify.OutcomeOK
+		if isErr {
+			if len(rep.Results) == 0 {
+				errMsg = "empty_reply"
+			} else if rep.Results[0].Problem != "" {
+				errMsg = rep.Results[0].Problem
+			} else {
+				errMsg = string(rep.Results[0].Outcome)
+			}
+		}
 		txt := marshalJSONNoEscapeHTML(rep, "  ")
-		return stdioToolResult(id, txt, false)
+		return stdioToolResult(id, txt, isErr)
 
 	case "fetch_batch":
 		var bp struct {
@@ -417,8 +428,12 @@ func executeMCPStdioToolCall(
 				rep.Results[i].Body = truncateUTF8Safe(rep.Results[i].Body, 3072)
 			}
 		}
+		isErr = len(rep.Results) == 0 || !slices.ContainsFunc(rep.Results, func(r crawl.Result) bool { return r.Outcome == classify.OutcomeOK })
+		if isErr {
+			errMsg = "all_fetches_failed"
+		}
 		txt := marshalJSONNoEscapeHTML(rep, "  ")
-		return stdioToolResult(id, txt, false)
+		return stdioToolResult(id, txt, isErr)
 
 	case "map":
 		var mp struct {
@@ -456,7 +471,9 @@ func executeMCPStdioToolCall(
 		}
 		rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
 		seen := map[string]struct{}{}
-		var links []string
+		links := []string{}
+		anyOK := false
+		failures := make([]map[string]any, 0, len(rep.Results))
 		filterLower := strings.ToLower(strings.TrimSpace(mp.Search))
 		addCandidate := func(cand string) {
 			cand = strings.TrimSpace(cand)
@@ -472,6 +489,17 @@ func executeMCPStdioToolCall(
 			}
 		}
 		for _, r := range rep.Results {
+			if r.Outcome != classify.OutcomeOK {
+				failures = append(failures, map[string]any{
+					"id":      r.ID,
+					"url":     r.URL,
+					"status":  r.Status,
+					"outcome": r.Outcome,
+					"problem": r.Problem,
+				})
+				continue
+			}
+			anyOK = true
 			for _, l := range r.Links {
 				addCandidate(l)
 			}
@@ -485,6 +513,17 @@ func executeMCPStdioToolCall(
 					addCandidate(m[1])
 				}
 			}
+		}
+		if !anyOK {
+			isErr = true
+			errMsg = "map_failed"
+			out := map[string]any{
+				"ok":      false,
+				"error":   "map_failed",
+				"url":     origin,
+				"sources": failures,
+			}
+			return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), true)
 		}
 		out := map[string]any{
 			"ok":    true,

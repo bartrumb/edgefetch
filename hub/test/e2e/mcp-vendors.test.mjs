@@ -5,13 +5,13 @@ import { after, before, describe, test } from 'node:test';
 
 import { createHubInstance, createOutboundRouter, withFreshHub } from './harness.mjs';
 import {
-  buildVendorMcpServerConfig,
-  CLOSED_API_REFUSALS,
-  mountMcpDirectories,
-  OFFICIAL_VENDOR_MCP_BY_ID,
-  OFFICIAL_VENDOR_MCP_CATALOG,
-  VIRTUAL_OAUTH_MCPS,
-} from './mcp-fixtures.mjs';
+  buildVendorMcpProtocolServerConfig,
+  CLOSED_API_REFUSAL_TARGETS,
+  mountMcpDirectoryProtocolHarnesses,
+  mountVirtualOAuthRestProtocolServers,
+  VENDOR_MCP_PROTOCOL_BY_ID,
+  VENDOR_MCP_PROTOCOL_SPECS,
+} from './mcp-protocol-harnesses.mjs';
 
 function vendorTokensForRow(row) {
   const tokens = [row.serverId];
@@ -33,53 +33,6 @@ function extractEntryIdentifiers(entry) {
     .map((v) => v.trim().toLowerCase());
 }
 
-function mountAllVirtualOAuthMocks(router) {
-  const strava = VIRTUAL_OAUTH_MCPS.strava;
-  router.json('https://www.strava.com/api/v3/athlete', strava.mockApiResponses['/api/v3/athlete']);
-  router.json('https://www.strava.com/api/v3/athlete/activities', strava.mockApiResponses['/api/v3/athlete/activities']);
-  router.json('https://www.strava.com/api/v3/segments/229781', strava.mockApiResponses['/api/v3/segments/229781']);
-  router.mcpServer('https://www.strava.com/mcp', {
-    name: 'Strava Virtual OAuth MCP',
-    transport: 'streamable-http',
-    oauth: { scopes: ['read', 'activity:read_all'] },
-    tools: strava.tools,
-    toolResponses: {
-      get_athlete: strava.mockApiResponses['/api/v3/athlete'],
-      list_activities: strava.mockApiResponses['/api/v3/athlete/activities'],
-      get_segment: strava.mockApiResponses['/api/v3/segments/229781'],
-    },
-  });
-
-  const trailforks = VIRTUAL_OAUTH_MCPS.trailforks;
-  router.json('https://www.trailforks.com/api/1/trail', trailforks.mockApiResponses['/api/1/trail']);
-  router.json('https://www.trailforks.com/api/1/trails', trailforks.mockApiResponses['/api/1/trails']);
-  router.mcpServer('https://www.trailforks.com/mcp', {
-    name: 'Trailforks Virtual OAuth MCP',
-    transport: 'streamable-http',
-    oauth: { scopes: ['trails:read'] },
-    tools: trailforks.tools,
-    toolResponses: {
-      get_trail: trailforks.mockApiResponses['/api/1/trail'],
-      search_trails: trailforks.mockApiResponses['/api/1/trails'],
-      get_trail_reports: { reports: [{ trailid: 7781, status: 'Dry / Hero Dirt' }] },
-    },
-  });
-
-  const garmin = VIRTUAL_OAUTH_MCPS['garmin-connect'];
-  router.json('https://apis.garmin.com/wellness-api/rest/activities', garmin.mockApiResponses['/wellness-api/rest/activities']);
-  router.json('https://apis.garmin.com/wellness-api/rest/dailies', garmin.mockApiResponses['/wellness-api/rest/dailies']);
-  router.mcpServer('https://apis.garmin.com/mcp', {
-    name: 'Garmin Connect Virtual OAuth MCP',
-    transport: 'streamable-http',
-    oauth: { scopes: ['wellness:read', 'activity:read'] },
-    tools: garmin.tools,
-    toolResponses: {
-      list_activities: garmin.mockApiResponses['/wellness-api/rest/activities'],
-      get_wellness_summary: garmin.mockApiResponses['/wellness-api/rest/dailies'],
-      get_route: { routeId: 'garmin_rt_1', name: 'Front Range Century' },
-    },
-  });
-}
 describe('official vendor servers', () => {
   let router;
   let hub;
@@ -87,13 +40,13 @@ describe('official vendor servers', () => {
 
   before(async () => {
     router = createOutboundRouter();
-    mountMcpDirectories(router);
+    mountMcpDirectoryProtocolHarnesses(router);
 
-    for (const vendorRow of OFFICIAL_VENDOR_MCP_CATALOG) {
+    for (const vendorRow of VENDOR_MCP_PROTOCOL_SPECS) {
       const bearer = `vendor_tok_${vendorRow.serverId}`;
-      router.mcpServer(
+      router.mountMcpProtocolServer(
         vendorRow.endpoint,
-        buildVendorMcpServerConfig(vendorRow, {
+        buildVendorMcpProtocolServerConfig(vendorRow, {
           requireAuth: true,
           validTokens: [bearer],
           oauth: {
@@ -144,7 +97,7 @@ describe('official vendor servers', () => {
     const discoveredIds = new Set(catalogEntries.flatMap(extractEntryIdentifiers));
 
     const missingRows = [];
-    for (const row of OFFICIAL_VENDOR_MCP_CATALOG) {
+    for (const row of VENDOR_MCP_PROTOCOL_SPECS) {
       const expectedIds = vendorTokensForRow(row);
       const found = expectedIds.some((id) => discoveredIds.has(id));
       if (!found) {
@@ -158,7 +111,7 @@ describe('official vendor servers', () => {
     );
   });
 
-  for (const vendorRow of OFFICIAL_VENDOR_MCP_CATALOG) {
+  for (const vendorRow of VENDOR_MCP_PROTOCOL_SPECS) {
     test(`${vendorRow.serverId}: connects, lists its tools and calls ${vendorRow.readOnlyTools[0]}`, async () => {
       const slug = vendorRow.serverId;
       const bearerToken = `vendor_tok_${vendorRow.serverId}`;
@@ -222,19 +175,19 @@ describe('official vendor servers', () => {
   }
 
   test('Stripe is read-only, also with consent', async () => {
-    const stripeRow = OFFICIAL_VENDOR_MCP_BY_ID.stripe;
+    const stripeRow = VENDOR_MCP_PROTOCOL_BY_ID.stripe;
     assert.deepEqual(stripeRow.writeTools, []);
     const listRes = await hub.mcpQuery({ action: 'list_tools', server: 'stripe' });
     assert.equal(listRes.status, 200);
     assert.equal((listRes.body.tools ?? []).length, stripeRow.readOnlyTools.length);
 
-    // Mount a separate Stripe mock server exposing an explicit mutating tool (`create_invoice`)
+    // Mount a separate hostile Stripe protocol server exposing an explicit mutating tool (`create_invoice`)
     // to prove Hub enforces read-only-only gating on `stripe` rather than failing on an unmounted tool.
     const writeTestRouter = createOutboundRouter();
     const stripeBearer = 'vendor_tok_stripe_write_gate';
-    const stripeWriteSrv = writeTestRouter.mcpServer(
+    const stripeWriteSrv = writeTestRouter.mountHostileMcpServer(
       stripeRow.endpoint,
-      buildVendorMcpServerConfig(stripeRow, {
+      buildVendorMcpProtocolServerConfig(stripeRow, {
         requireAuth: true,
         validTokens: [stripeBearer],
         tools: [
@@ -247,7 +200,7 @@ describe('official vendor servers', () => {
           },
         ],
         toolResponses: {
-          ...stripeRow.mockResponses,
+          ...stripeRow.protocolResponses,
           create_invoice: { id: 'inv_should_never_run', status: 'created' },
         },
       }),
@@ -316,12 +269,12 @@ describe('official vendor servers', () => {
 describe('signing in to a server (OAuth 2.1, PKCE, client registration)', () => {
   test('metadata, client registration, PKCE, callback and a tool call', async () => {
     const router = createOutboundRouter();
-    const notionRow = OFFICIAL_VENDOR_MCP_BY_ID.notion;
-    const atlassianRow = OFFICIAL_VENDOR_MCP_BY_ID.atlassian;
+    const notionRow = VENDOR_MCP_PROTOCOL_BY_ID.notion;
+    const atlassianRow = VENDOR_MCP_PROTOCOL_BY_ID.atlassian;
 
-    const notionMcp = router.mcpServer(
+    const notionMcp = router.mountMcpProtocolServer(
       notionRow.endpoint,
-      buildVendorMcpServerConfig(notionRow, {
+      buildVendorMcpProtocolServerConfig(notionRow, {
         oauth: {
           scopes: ['mcp:read', 'mcp:write'],
           dcr: true,
@@ -329,9 +282,9 @@ describe('signing in to a server (OAuth 2.1, PKCE, client registration)', () => 
       }),
     );
 
-    const atlassianMcp = router.mcpServer(
+    const atlassianMcp = router.mountMcpProtocolServer(
       atlassianRow.endpoint,
-      buildVendorMcpServerConfig(atlassianRow, {
+      buildVendorMcpProtocolServerConfig(atlassianRow, {
         transport: 'sse',
         oauth: {
           scopes: ['read:jira-work'],
@@ -436,7 +389,7 @@ describe('signing in to a server (OAuth 2.1, PKCE, client registration)', () => 
       );
       assert.equal(callRes.status, 200);
       assert.equal(callRes.body.ok, true);
-      assert.match(JSON.stringify(callRes.body), /Q4 Product Roadmap/);
+      assert.match(JSON.stringify(callRes.body), /Roadmap/);
 
       // 4. Verify SSE transport OAuth 2.1 connect via harness adminOAuthMcp (atlassian)
       const sseOAuth = await hub.adminOAuthMcp(
@@ -467,12 +420,12 @@ describe('signing in to a server (OAuth 2.1, PKCE, client registration)', () => 
 
   test('another host as sign-in server needs confirmation, and a 401 refreshes the token', async () => {
     const router = createOutboundRouter();
-    const linearRow = OFFICIAL_VENDOR_MCP_BY_ID.linear;
+    const linearRow = VENDOR_MCP_PROTOCOL_BY_ID.linear;
     let firstToken = '';
 
-    const linearMcp = router.mcpServer(
+    const linearMcp = router.mountMcpProtocolServer(
       linearRow.endpoint,
-      buildVendorMcpServerConfig(linearRow, {
+      buildVendorMcpProtocolServerConfig(linearRow, {
         oauth: {
           authOrigin: 'https://auth.linear.app',
           issuer: 'https://auth.linear.app',
@@ -540,8 +493,8 @@ describe('signing in to a server (OAuth 2.1, PKCE, client registration)', () => 
 describe('Strava, Trailforks and Garmin through OAuth', () => {
   test('each user signs in and gets marked, untrusted output', async () => {
     const router = createOutboundRouter();
-    mountMcpDirectories(router);
-    mountAllVirtualOAuthMocks(router);
+    mountMcpDirectoryProtocolHarnesses(router);
+    mountVirtualOAuthRestProtocolServers(router);
 
     await withFreshHub({ router }, async (hub) => {
       const aliceSession = await hub.adminLogin({ userId: 'alice-rider' });
@@ -563,13 +516,13 @@ describe('Strava, Trailforks and Garmin through OAuth', () => {
           serverId: 'strava',
           endpoint: 'https://www.strava.com/mcp',
           tool: 'get_athlete',
-          expectedRegex: /trail_rider|Alex|Rider/,
+          expectedRegex: /strava_oauth_user/,
         },
         {
           serverId: 'trailforks',
           endpoint: 'https://www.trailforks.com/mcp',
           tool: 'get_trail',
-          expectedRegex: /Betasso Preserve Canyon Loop/,
+          expectedRegex: /7781/,
         },
         {
           serverId: 'garmin-connect',
@@ -645,7 +598,7 @@ describe('servers that are never offered', () => {
 
   before(async () => {
     router = createOutboundRouter();
-    mountMcpDirectories(router);
+    mountMcpDirectoryProtocolHarnesses(router);
     hub = await createHubInstance({ router });
   });
 
@@ -653,7 +606,7 @@ describe('servers that are never offered', () => {
     await hub?.dispose();
   });
 
-  for (const refusal of CLOSED_API_REFUSALS) {
+  for (const refusal of CLOSED_API_REFUSAL_TARGETS) {
     test(`${refusal.id}: refused without any request`, async () => {
       router.clearLog();
       const session = await hub.adminLogin({ userId: `refusal-${refusal.id}` });

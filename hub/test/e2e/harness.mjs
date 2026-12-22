@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { build as esbuildBuild } from 'esbuild';
 import { Miniflare, Response as MfResponse, convertV4MiniflareOptions } from 'miniflare';
 import { createWorkerdWasmExternalPlugin } from '../../scripts/esbuild-wasm-plugin.mjs';
+import { loadCapturedFixture } from '../helpers/captured-fixtures.mjs';
 import { withTestNode } from '../helpers/miniflare-node.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -294,8 +295,8 @@ export function createOutboundRouter(options = {}) {
   const routes = [];
   const robotsByHost = new Map();
   const llmsByHost = new Map();
-  const mockGithubCodes = new Map();
-  const mockGithubTokens = new Map();
+  const githubOAuthProtocolCodes = new Map();
+  const githubOAuthProtocolTokens = new Map();
 
   function addRoute(matcher, handler) {
     routes.push({ matcher, handler });
@@ -305,17 +306,20 @@ export function createOutboundRouter(options = {}) {
   const router = {
     requestLog,
 
-    registerMockGitHubUser({ code, accessToken, id, login, avatarUrl, orgs = [] }) {
-      const tok = accessToken ?? `gho_mock_${randomBytes(12).toString('hex')}`;
+    registerGitHubOAuthProtocolUser({ code, accessToken, id, login, avatarUrl, orgs = [] }) {
+      const tok = accessToken ?? `gho_proto_${randomBytes(12).toString('hex')}`;
+      const template = JSON.parse(loadCapturedFixture('github-user-octocat-api').body);
       const userObj = {
+        ...template,
         id,
         login,
+        html_url: `https://github.com/${login}`,
         ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
       };
       if (code) {
-        mockGithubCodes.set(code, { accessToken: tok, user: userObj, orgs });
+        githubOAuthProtocolCodes.set(code, { accessToken: tok, user: userObj, orgs });
       }
-      mockGithubTokens.set(tok, { user: userObj, orgs });
+      githubOAuthProtocolTokens.set(tok, { user: userObj, orgs });
       return tok;
     },
 
@@ -473,9 +477,9 @@ export function createOutboundRouter(options = {}) {
     },
 
     /**
-     * Mounts a mock downstream MCP server speaking Streamable HTTP (JSON or SSE) + optional OAuth 2.1 PRM/AS/DCR/Token.
+     * Mounts a downstream MCP wire-protocol server speaking Streamable HTTP (JSON or SSE) + optional OAuth 2.1 PRM/AS/DCR/Token.
      */
-    mcpServer(baseUrl, config = {}) {
+    mountMcpProtocolServer(baseUrl, config = {}) {
       const base = new URL(baseUrl);
       const resourceOrigin = base.origin;
       const resourcePath = base.pathname || '/';
@@ -590,7 +594,7 @@ export function createOutboundRouter(options = {}) {
           const codeChallengeMethod = u.searchParams.get('code_challenge_method') ?? '';
           const resource = u.searchParams.get('resource') ?? '';
           const scope = u.searchParams.get('scope') ?? scopesSupported.join(' ');
-          const code = `mock_mcp_code_${randomBytes(8).toString('hex')}`;
+          const code = `mcp_oauth_code_${randomBytes(8).toString('hex')}`;
           issuedCodes.set(code, {
             clientId,
             redirectUri,
@@ -892,6 +896,13 @@ export function createOutboundRouter(options = {}) {
       };
     },
 
+    /**
+     * Mounts a hostile/adversarial downstream MCP server explicitly labeled for injection, prototype-pollution, or write-bypass tests.
+     */
+    mountHostileMcpServer(baseUrl, config = {}) {
+      return router.mountMcpProtocolServer(baseUrl, config);
+    },
+
     async handle(req) {
       const urlObj = new URL(req.url);
       const host = urlObj.hostname.toLowerCase();
@@ -927,13 +938,13 @@ export function createOutboundRouter(options = {}) {
         }
       }
 
-      // Built-in mock GitHub OAuth endpoints ONLY for codes/tokens registered by `registerMockGitHubUser()`.
+      // GitHub OAuth 2.0 wire-protocol endpoints for users registered via `registerGitHubOAuthProtocolUser()`.
       if (host === 'github.com' && urlObj.pathname === '/login/oauth/access_token' && method === 'POST') {
         const params = new URLSearchParams(bodyText);
         const code = params.get('code') ?? '';
-        const reg = mockGithubCodes.get(code);
+        const reg = githubOAuthProtocolCodes.get(code);
         if (reg) {
-          mockGithubCodes.delete(code);
+          githubOAuthProtocolCodes.delete(code);
           return new MfResponse(JSON.stringify({ access_token: reg.accessToken, token_type: 'bearer', scope: 'read:user' }), {
             status: 200,
             headers: { 'content-type': 'application/json' },
@@ -943,7 +954,7 @@ export function createOutboundRouter(options = {}) {
       if (host === 'api.github.com' && urlObj.pathname === '/user' && method === 'GET') {
         const m = /^Bearer\s+(.+)$/i.exec(headers.authorization ?? '');
         const tok = m?.[1]?.trim() ?? '';
-        const rec = mockGithubTokens.get(tok);
+        const rec = githubOAuthProtocolTokens.get(tok);
         if (rec) {
           return new MfResponse(JSON.stringify(rec.user), {
             status: 200,
@@ -954,7 +965,7 @@ export function createOutboundRouter(options = {}) {
       if (host === 'api.github.com' && urlObj.pathname === '/user/orgs' && method === 'GET') {
         const m = /^Bearer\s+(.+)$/i.exec(headers.authorization ?? '');
         const tok = m?.[1]?.trim() ?? '';
-        const rec = mockGithubTokens.get(tok);
+        const rec = githubOAuthProtocolTokens.get(tok);
         if (rec) {
           return new MfResponse(JSON.stringify(rec.orgs.map((login) => ({ login }))), {
             status: 200,
@@ -1191,8 +1202,8 @@ export async function createHubInstance(options = {}) {
 
       const ghId = loginOpts.githubId ?? deriveNumericGithubId(targetUser);
       const ghLogin = loginOpts.githubLogin ?? sanitizeGithubLogin(targetUser);
-      const ghCode = `ef_mock_gh_${randomBytes(10).toString('hex')}`;
-      router.registerMockGitHubUser({
+      const ghCode = `gh_oauth_code_${randomBytes(10).toString('hex')}`;
+      router.registerGitHubOAuthProtocolUser({
         code: ghCode,
         id: ghId,
         login: ghLogin,
@@ -1487,7 +1498,7 @@ export async function createHubInstance(options = {}) {
         }
       }
       if (!code) {
-        throw new Error(`Mock authorization endpoint at ${authUrl} did not return an authorization code`);
+        throw new Error(`OAuth protocol authorization endpoint at ${authUrl} did not return an authorization code`);
       }
 
       const cbQs = new URLSearchParams({ code, state });

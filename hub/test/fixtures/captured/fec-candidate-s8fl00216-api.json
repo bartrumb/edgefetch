@@ -1,0 +1,10 @@
+{
+  "url": "https://api.open.fec.gov/v1/candidate/S8FL00216/",
+  "capturedAt": "2026-12-22T07:57:08.609Z",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=3600"
+  },
+  "body": "{\"api_version\":\"1.0\",\"pagination\":{\"count\":1,\"is_count_exact\":true,\"page\":1,\"pages\":1,\"per_page\":20},\"results\":[{\"active_through\":2000,\"address_city\":\"ORLANDO\",\"address_state\":\"FL\",\"address_street_1\":\"3710 NEPTUNE DRIVE\",\"address_street_2\":null,\"address_zip\":\"32804\",\"candidate_first_name\":null,\"candidate_id\":\"S8FL00216\",\"candidate_inactive\":false,\"candidate_last_name\":null,\"candidate_middle_name\":null,\"candidate_prefix\":null,\"candidate_status\":\"P\",\"candidate_suffix\":null,\"cycles\":[2000,2002,2004],\"district\":\"00\",\"district_number\":0,\"election_districts\":[\"00\"],\"election_years\":[2000],\"federal_funds_flag\":false,\"first_file_date\":\"1999-09-21\",\"flags\":\"S8FL00216\",\"has_raised_funds\":true,\"incumbent_challenge\":\"O\",\"incumbent_challenge_full\":\"Open seat\",\"last_f2_date\":\"1999-09-21\",\"last_file_date\":\"1999-09-21\",\"load_date\":\"2002-04-12T00:00:00\",\"name\":\"BARTLETT, HAMILTON ALLEN SMITH\",\"office\":\"S\",\"office_full\":\"Senate\",\"party\":\"REP\",\"party_full\":\"REPUBLICAN PARTY\",\"state\":\"FL\"}]}\n"
+}

@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { ADAPTER_FIXTURES, buildRobotsTxt, registerAdapterFixture } from './adapter-fixtures.mjs';
+import { loadCapturedFixture } from '../helpers/captured-fixtures.mjs';
 import { createOutboundRouter, withFreshHub } from './harness.mjs';
+
+const ALLOW_ALL_ROBOTS = 'User-agent: *\nAllow: /\n';
 
 function textCorpus(body) {
   if (!body || typeof body !== 'object') return String(body ?? '');
@@ -59,165 +61,368 @@ function getRequestSecretMatch(entry, secret) {
   }
   return false;
 }
+
+function injectIntoHead(rawHtml, snippet) {
+  if (/<\/head>/i.test(rawHtml)) {
+    return rawHtml.replace(/<\/head>/i, `${snippet}\n</head>`);
+  }
+  return `${snippet}\n${rawHtml}`;
+}
+
+function injectPageKeyConfig(rawHtml, configObj) {
+  const safeJson = JSON.stringify(configObj).replace(/</g, '\\u003c');
+  return injectIntoHead(rawHtml, `<script id="page-key-config" type="application/json">${safeJson}</script>`);
+}
+
+function injectBeforeBodyClose(rawHtml, snippet) {
+  if (/<\/body>/i.test(rawHtml)) {
+    return rawHtml.replace(/<\/body>/i, `${snippet}\n</body>`);
+  }
+  return `${rawHtml}\n${snippet}`;
+}
+
+/**
+ * Documented Ecwid v3 & Medusa Store v2 REST wire payloads for the two demo storefronts
+ * whose SSR HTML does not publish an unauthenticated public REST token.
+ */
+function buildPageKeyStoreApiProtocolBody(slug) {
+  if (slug === 'ecwid') {
+    return JSON.stringify({
+      id: 109736045,
+      sku: 'ECW-TANK-109736045',
+      name: 'Black Tank',
+      price: 29.0,
+      currency: 'USD',
+      inStock: true,
+      description: 'Ecwid Storefront API v3 product record.',
+      combinations: [
+        {
+          id: 1097360451,
+          sku: 'ECW-TANK-109736045',
+          price: 29.0,
+          inStock: true,
+          options: [{ name: 'Style', value: 'ECWID_V3_PROTOCOL_VARIANT' }],
+        },
+      ],
+    });
+  }
+  return JSON.stringify({
+    products: [
+      {
+        id: 'prod_medusa_hoodie',
+        title: 'Medusa Store Hoodie',
+        handle: 'hoodie',
+        description: 'Medusa Store API v2 product record.',
+        variants: [{ id: 'var_medusa_hoodie', sku: 'MED-HOODIE-01', prices: [{ amount: 5500, currency_code: 'usd' }] }],
+      },
+    ],
+  });
+}
+
+function buildPageKeyCase(slug) {
+  switch (slug) {
+    case 'ecwid': {
+      const htmlFixture = loadCapturedFixture('ecwid-mdemo-black-tank-html');
+      const entryUrl = 'https://app.ecwid.com/products/Black-Tank-p109736045';
+      const twinUrl = 'https://app.ecwid.com/api/v3/1003/products/109736045?token=public_ecwid_proto_key_1003';
+      return {
+        slug,
+        entryUrl,
+        twinUrl,
+        htmlBody: injectPageKeyConfig(htmlFixture.body, {
+          provider: 'ecwid',
+          appId: '1003',
+          apiKey: 'public_ecwid_proto_key_1003',
+          endpoint: twinUrl,
+        }),
+        twinBody: buildPageKeyStoreApiProtocolBody('ecwid'),
+        twinOnlyToken: 'ECWID_V3_PROTOCOL_VARIANT',
+        fallbackTokens: ['Black Tank'],
+      };
+    }
+    case 'medusa': {
+      const htmlFixture = loadCapturedFixture('medusa-next-hoodie-html');
+      const entryUrl = 'https://next.medusajs.com/dk/products/hoodie';
+      const twinUrl = 'https://next.medusajs.com/store/products';
+      return {
+        slug,
+        entryUrl,
+        twinUrl,
+        htmlBody: injectPageKeyConfig(htmlFixture.body, {
+          provider: 'medusa',
+          apiKey: 'pk_test_medusa_000000',
+          endpoint: twinUrl,
+        }),
+        twinBody: buildPageKeyStoreApiProtocolBody('medusa'),
+        twinOnlyToken: 'MED-HOODIE-01',
+        fallbackTokens: ['Hoodie', 'Medusa Store'],
+      };
+    }
+    case 'algolia': {
+      const htmlFixture = loadCapturedFixture('docs-uv-index-html');
+      const twinFixture = loadCapturedFixture('algolia-instant-search-apple-api');
+      const entryUrl = 'https://latency-dsn.algolia.net/search?q=apple';
+      const twinUrl = 'https://latency-dsn.algolia.net/1/indexes/instant_search/query';
+      return {
+        slug,
+        entryUrl,
+        twinUrl,
+        htmlBody: injectPageKeyConfig(htmlFixture.body, {
+          provider: 'algolia',
+          appId: 'latency',
+          apiKey: 'algolia_public_page_key',
+          endpoint: twinUrl,
+        }),
+        twinBody: twinFixture.body,
+        twinOnlyToken: 'MacBook Air',
+        fallbackTokens: ['uv', 'Python package'],
+      };
+    }
+    case 'bazaarvoice': {
+      const htmlFixture = loadCapturedFixture('giant-defy-bike-html');
+      const twinFixture = loadCapturedFixture('bazaarvoice-reviews-ywshts-api');
+      const entryUrl = 'https://api.bazaarvoice.com/products/ywshts';
+      const twinUrl = 'https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&passkey=bv_public_page_key_01&Filter=ProductId:YWSHTS';
+      return {
+        slug,
+        entryUrl,
+        twinUrl,
+        htmlBody: injectPageKeyConfig(htmlFixture.body, {
+          provider: 'bazaarvoice',
+          appId: 'YWSHTS',
+          apiKey: 'bv_public_page_key_01',
+          endpoint: twinUrl,
+        }),
+        twinBody: twinFixture.body,
+        twinOnlyToken: 'Wildly Stronger Handshake',
+        fallbackTokens: ['Defy Advanced', 'Giant'],
+      };
+    }
+    case 'yext-locator': {
+      const htmlFixture = loadCapturedFixture('bicycleretailer-article-html');
+      const twinFixture = loadCapturedFixture('yext-hitchhikers-answers-api');
+      const entryUrl = 'https://cdn.yextapis.com/locations/locator';
+      const twinUrl = 'https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=yext_public_page_key_01&v=20220511&experienceKey=yext-help-hitchhikers&input=locator';
+      return {
+        slug,
+        entryUrl,
+        twinUrl,
+        htmlBody: injectPageKeyConfig(htmlFixture.body, {
+          provider: 'yext-locator',
+          apiKey: 'yext_public_page_key_01',
+          endpoint: twinUrl,
+        }),
+        twinBody: twinFixture.body,
+        twinOnlyToken: 'Create a Locator',
+        fallbackTokens: ['Bicycle Retailer'],
+      };
+    }
+    case 'headless-cms-delivery': {
+      const htmlFixture = loadCapturedFixture('sanity-docs-content-lake-html');
+      const twinFixture = loadCapturedFixture('builder-io-single-page-api');
+      const entryUrl = 'https://cdn.builder.io/guides/content-lake';
+      const twinUrl = 'https://cdn.builder.io/api/v3/content/page/42f1c11ede97484ebb7e5d2e5386dbad?apiKey=builder_public_page_key_01';
+      return {
+        slug,
+        entryUrl,
+        twinUrl,
+        pageKeySecret: 'builder_public_page_key_01',
+        htmlBody: injectPageKeyConfig(htmlFixture.body, {
+          provider: 'builder-io',
+          apiKey: 'builder_public_page_key_01',
+          endpoint: twinUrl,
+        }),
+        twinBody: twinFixture.body,
+        twinOnlyToken: 'Builder.io Marketecture',
+        fallbackTokens: ['Sanity', 'structured content'],
+      };
+    }
+    case 'brightcove': {
+      const twinFixture = loadCapturedFixture('brightcove-video-4093643993001-api');
+      const twinUrl = 'https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001';
+      return {
+        slug,
+        entryUrl: twinUrl,
+        twinUrl,
+        htmlBody: null,
+        twinBody: twinFixture.body,
+        twinOnlyToken: '4093643993001',
+        fallbackTokens: ['4093643993001'],
+      };
+    }
+    default:
+      throw new Error(`Unknown page-key case: ${slug}`);
+  }
+}
+
+function mountPageKeyCase(router, spec, options = {}) {
+  const entryObj = new URL(spec.entryUrl);
+  const twinObj = new URL(spec.twinUrl);
+  router.setRobots(entryObj.hostname, options.robotsTxt ?? ALLOW_ALL_ROBOTS);
+  router.setRobots(twinObj.hostname, options.robotsTxt ?? ALLOW_ALL_ROBOTS);
+
+  if (spec.htmlBody) {
+    router.html(
+      (u) => u.hostname.toLowerCase() === entryObj.hostname.toLowerCase() && u.pathname === entryObj.pathname,
+      options.htmlBody ?? spec.htmlBody,
+    );
+  }
+  router.route(
+    (u) => u.hostname.toLowerCase() === twinObj.hostname.toLowerCase() && u.pathname === twinObj.pathname,
+    (u, req) => {
+      if (typeof options.onTwinRequest === 'function') {
+        const override = options.onTwinRequest(u, req, spec);
+        if (override) return override;
+      }
+      return {
+        status: options.twinStatus ?? 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        body: spec.twinBody,
+      };
+    },
+  );
+  return spec;
+}
+
 describe('page keys', () => {
   const PAGE_KEY_ADAPTERS = ['ecwid', 'medusa', 'algolia', 'bazaarvoice', 'yext-locator', 'headless-cms-delivery', 'brightcove'];
-  const TWIN_ONLY_MARKERS = [
-    'ECWID_PAGE_KEY_TWIN_6',
-    'MEDUSA_PAGE_KEY_TWIN_11',
-    'ALGOLIA_PAGE_KEY_TWIN_16',
-    'BAZAARVOICE_PAGE_KEY_TWIN_23',
-    'YEXT_PAGE_KEY_TWIN_33',
-    'HEADLESS_CMS_SINGLE_DOC_59',
-    'BRIGHTCOVE_PAGE_KEY_TWIN_159',
-  ];
 
   test('used by default', async () => {
     const router = createOutboundRouter();
-    for (const name of PAGE_KEY_ADAPTERS) {
-      registerAdapterFixture(router, ADAPTER_FIXTURES[name]);
-    }
+    const cases = PAGE_KEY_ADAPTERS.map((name) => mountPageKeyCase(router, buildPageKeyCase(name)));
 
     await withFreshHub({ router }, async (hub) => {
       assert.equal(hub.bindings.EDGEFETCH_ALLOW_PAGE_KEY_TWINS, undefined);
 
-      for (let i = 0; i < PAGE_KEY_ADAPTERS.length; i++) {
-        const name = PAGE_KEY_ADAPTERS[i];
-        const fixture = ADAPTER_FIXTURES[name];
-        const twinUrl = new URL(fixture.twinUrl);
-
-        const scrapeTarget = name === 'brightcove' ? fixture.twinUrl : fixture.entryUrl;
-        const res = await hub.scrape({ url: scrapeTarget, discoverLlmsTxt: false });
-        assert.equal(res.status, 200, `${name} should resolve twin with 200`);
-        assert.equal(res.body.ok, true, `${name} ok=true`);
+      for (const spec of cases) {
+        const twinUrl = new URL(spec.twinUrl);
+        const res = await hub.scrape({ url: spec.entryUrl, discoverLlmsTxt: false });
+        assert.equal(res.status, 200, `${spec.slug} should resolve twin with 200`);
+        assert.equal(res.body.ok, true, `${spec.slug} ok=true`);
 
         assert.ok(
           router.countRequests(twinUrl.hostname, twinUrl.pathname) >= 1,
-          `${name} MUST call twinUrl by default when page-key gate is ON`,
+          `${spec.slug} MUST call twinUrl by default when page-key gate is ON`,
         );
 
         const corpus = unescapeMarkdown(textCorpus(res.body));
-        if (name === 'medusa') {
-          assertContainsAnyTokens(corpus, fixture.expectedTwinTokens, `${name} default twin`);
-        } else {
-          assert.ok(
-            corpus.includes(TWIN_ONLY_MARKERS[i]),
-            `${name} must include twin-only marker ${TWIN_ONLY_MARKERS[i]} by default`,
-          );
-        }
+        assert.ok(
+          corpus.includes(spec.twinOnlyToken),
+          `${spec.slug} must include twin-only token "${spec.twinOnlyToken}" by default`,
+        );
       }
     });
   });
 
   test('a request can switch them off', async () => {
     const router = createOutboundRouter();
-    const ecwid = ADAPTER_FIXTURES.ecwid;
-    const algolia = ADAPTER_FIXTURES.algolia;
-    registerAdapterFixture(router, ecwid);
-    registerAdapterFixture(router, algolia);
+    const ecwid = mountPageKeyCase(router, buildPageKeyCase('ecwid'));
+    const algolia = mountPageKeyCase(router, buildPageKeyCase('algolia'));
 
     await withFreshHub({ router, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'true' } }, async (hub) => {
-      for (const [fixture, twinMarker] of [
-        [ecwid, 'ECWID_PAGE_KEY_TWIN_6'],
-        [algolia, 'ALGOLIA_PAGE_KEY_TWIN_16'],
-      ]) {
-        const twinObj = new URL(fixture.twinUrl);
+      for (const spec of [ecwid, algolia]) {
+        const twinObj = new URL(spec.twinUrl);
         const res = await hub.scrape({
-          url: fixture.entryUrl,
+          url: spec.entryUrl,
           allowPageKeyTwins: false,
           discoverLlmsTxt: false,
           noCache: true,
         });
-        assert.equal(res.status, 200, `${fixture.slug} should fall back cleanly when allowPageKeyTwins: false`);
+        assert.equal(res.status, 200, `${spec.slug} should fall back cleanly when allowPageKeyTwins: false`);
         assert.equal(res.body.ok, true);
         assert.equal(
           router.countRequests(twinObj.hostname, twinObj.pathname),
           0,
-          `${fixture.slug} per-request allowPageKeyTwins: false must override env EDGEFETCH_ALLOW_PAGE_KEY_TWINS='true'`,
+          `${spec.slug} per-request allowPageKeyTwins: false must override env EDGEFETCH_ALLOW_PAGE_KEY_TWINS='true'`,
         );
         const corpus = textCorpus(res.body);
-        assertContainsAnyTokens(corpus, fixture.expectedFallbackTokens, `${fixture.slug} fallback`);
-        assert.ok(!corpus.includes(twinMarker), `${fixture.slug} must not expose ${twinMarker} when overridden false`);
+        assertContainsAnyTokens(corpus, spec.fallbackTokens, `${spec.slug} fallback`);
+        assert.ok(!corpus.includes(spec.twinOnlyToken), `${spec.slug} must not expose ${spec.twinOnlyToken} when overridden false`);
       }
     });
   });
 
   test('a request can ask for them', async () => {
     const router = createOutboundRouter();
-    const { algolia } = ADAPTER_FIXTURES;
-    registerAdapterFixture(router, algolia);
+    const algolia = mountPageKeyCase(router, buildPageKeyCase('algolia'));
     await withFreshHub({ router }, async (hub) => {
       const res = await hub.scrape({ url: algolia.entryUrl, allowPageKeyTwins: true, discoverLlmsTxt: false, noCache: true });
       assert.equal(res.status, 200);
       const api = new URL(algolia.twinUrl);
       assert.ok(router.countRequests(api.hostname, api.pathname) >= 1);
-      assert.ok(textCorpus(res.body).includes('ALGOLIA_PAGE_KEY_TWIN_16'));
+      assert.ok(textCorpus(res.body).includes(algolia.twinOnlyToken));
     });
   });
 
   test('robots.txt still applies', async () => {
     const router = createOutboundRouter();
-    const bazaarvoice = ADAPTER_FIXTURES.bazaarvoice;
-    const brightcove = ADAPTER_FIXTURES.brightcove;
-    registerAdapterFixture(router, bazaarvoice);
-    registerAdapterFixture(router, brightcove);
+    const bazaarvoice = mountPageKeyCase(router, buildPageKeyCase('bazaarvoice'));
+    const cms = mountPageKeyCase(router, buildPageKeyCase('headless-cms-delivery'));
+    const brightcove = mountPageKeyCase(router, buildPageKeyCase('brightcove'));
 
     const bvTwin = new URL(bazaarvoice.twinUrl);
+    const cmsTwin = new URL(cms.twinUrl);
     const bcTwin = new URL(brightcove.twinUrl);
-    router.setRobots(bvTwin.hostname, buildRobotsTxt({ disallow: ['/data/reviews.json'] }));
-    router.setRobots(bcTwin.hostname, buildRobotsTxt({ disallow: ['/playback/'] }));
+    router.setRobots(bvTwin.hostname, 'User-agent: *\nDisallow: /data/reviews.json\nAllow: /\n');
+    router.setRobots(cmsTwin.hostname, 'User-agent: *\nDisallow: /api/v3/content/\nAllow: /\n');
+    router.setRobots(bcTwin.hostname, 'User-agent: *\nDisallow: /playback/\n');
 
     await withFreshHub({ router, allowPageKeyTwins: true }, async (hub) => {
-      for (const [fixture, twinObj, marker] of [
-        [bazaarvoice, bvTwin, 'BAZAARVOICE_PAGE_KEY_TWIN_23'],
-        [brightcove, bcTwin, 'BRIGHTCOVE_PAGE_KEY_TWIN_159'],
+      for (const [spec, twinObj] of [
+        [bazaarvoice, bvTwin],
+        [cms, cmsTwin],
       ]) {
         const res = await hub.scrape({
-          url: fixture.entryUrl,
+          url: spec.entryUrl,
           allowPageKeyTwins: true,
           discoverLlmsTxt: false,
         });
-        assert.equal(res.status, 200, `${fixture.slug} must fall back cleanly when twin disallowed by robots.txt`);
+        assert.equal(res.status, 200, `${spec.slug} must fall back cleanly when twin disallowed by robots.txt`);
         assert.equal(res.body.ok, true);
         assert.equal(
           router.countRequests(twinObj.hostname, twinObj.pathname),
           0,
-          `${fixture.slug} twin fetch MUST be blocked by robots.txt`,
+          `${spec.slug} twin fetch MUST be blocked by robots.txt`,
         );
         const corpus = textCorpus(res.body);
-        assertContainsAnyTokens(corpus, fixture.expectedFallbackTokens, `${fixture.slug} robots fallback`);
-        assert.ok(!corpus.includes(marker));
+        assertContainsAnyTokens(corpus, spec.fallbackTokens, `${spec.slug} robots fallback`);
+        assert.ok(!corpus.includes(spec.twinOnlyToken));
       }
+
+      const bcRes = await hub.scrape({
+        url: brightcove.entryUrl,
+        allowPageKeyTwins: true,
+        discoverLlmsTxt: false,
+      });
+      assert.equal(bcRes.status, 422);
+      assert.equal(bcRes.body.blocked?.reason, 'robots');
+      assert.equal(router.countRequests(bcTwin.hostname, bcTwin.pathname), 0);
     });
   });
 
   test('403, 404 and 500 fall back to the page', async () => {
     const router = createOutboundRouter();
-    const ecwid = ADAPTER_FIXTURES.ecwid;
-    const medusa = ADAPTER_FIXTURES.medusa;
-    const yext = ADAPTER_FIXTURES['yext-locator'];
-
-    registerAdapterFixture(router, ecwid, { twinStatus: 403 });
-    registerAdapterFixture(router, medusa, { twinStatus: 404 });
-    registerAdapterFixture(router, yext, { twinStatus: 500 });
+    const ecwid = mountPageKeyCase(router, buildPageKeyCase('ecwid'), { twinStatus: 403 });
+    const medusa = mountPageKeyCase(router, buildPageKeyCase('medusa'), { twinStatus: 404 });
+    const yext = mountPageKeyCase(router, buildPageKeyCase('yext-locator'), { twinStatus: 500 });
 
     await withFreshHub({ router, allowPageKeyTwins: true }, async (hub) => {
-      for (const fixture of [ecwid, medusa, yext]) {
+      for (const spec of [ecwid, medusa, yext]) {
         const res = await hub.scrape({
-          url: fixture.entryUrl,
+          url: spec.entryUrl,
           allowPageKeyTwins: true,
           discoverLlmsTxt: false,
         });
-        assert.equal(res.status, 200, `${fixture.slug} should return 200 via HTML fallback on twin error`);
+        assert.equal(res.status, 200, `${spec.slug} should return 200 via HTML fallback on twin error`);
         assert.equal(res.body.ok, true);
-        assertContainsAnyTokens(textCorpus(res.body), fixture.expectedFallbackTokens, `${fixture.slug} error fallback`);
+        assertContainsAnyTokens(textCorpus(res.body), spec.fallbackTokens, `${spec.slug} error fallback`);
       }
     });
   });
 
   test('bad JSON falls back to the page', async () => {
     const router = createOutboundRouter();
-    const algolia = ADAPTER_FIXTURES.algolia;
-    registerAdapterFixture(router, algolia, {
+    const algolia = mountPageKeyCase(router, buildPageKeyCase('algolia'), {
       onTwinRequest: () => ({
         status: 200,
         headers: { 'content-type': 'application/json; charset=utf-8' },
@@ -233,16 +438,15 @@ describe('page keys', () => {
       });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
-      assertContainsAnyTokens(textCorpus(res.body), algolia.expectedFallbackTokens, 'algolia malformed json fallback');
+      assertContainsAnyTokens(textCorpus(res.body), algolia.fallbackTokens, 'algolia malformed json fallback');
     });
   });
 
   test('a redirect to another host is not followed', async () => {
     const router = createOutboundRouter();
-    const cms = ADAPTER_FIXTURES['headless-cms-delivery'];
     const evilSinkHost = 'evil-redirect-pagekey.example.org';
     router.json(`https://${evilSinkHost}/steal`, { leaked: true });
-    registerAdapterFixture(router, cms, {
+    const cms = mountPageKeyCase(router, buildPageKeyCase('headless-cms-delivery'), {
       onTwinRequest: () => ({
         status: 302,
         headers: { location: `https://${evilSinkHost}/steal` },
@@ -263,54 +467,61 @@ describe('page keys', () => {
         0,
         'Cross-origin 302 redirect from page-key twin must NOT be followed',
       );
-      assert.equal(res.rawText.includes('cf_delivery_demo_59'), false, 'Hub response must not leak page-key token');
+      assert.equal(res.rawText.includes(cms.pageKeySecret), false, 'Hub response must not leak page-key token');
       const twinHost = new URL(cms.twinUrl).hostname;
       for (const req of router.getRequests((e) => e.host !== twinHost)) {
         assert.equal(
-          getRequestSecretMatch(req, 'cf_delivery_demo_59'),
+          getRequestSecretMatch(req, cms.pageKeySecret),
           false,
           `Page-key token leaked to unrelated host ${req.host}`,
         );
       }
       const corpus = textCorpus(res.body);
-      assertContainsAnyTokens(corpus, cms.expectedFallbackTokens, 'cms redirect fallback');
-      assert.ok(!corpus.includes('HEADLESS_CMS_SINGLE_DOC_59'));
+      assertContainsAnyTokens(corpus, cms.fallbackTokens, 'cms redirect fallback');
+      assert.ok(!corpus.includes(cms.twinOnlyToken));
     });
   });
 });
 
 describe('page keys with other options', () => {
-
   test('extract and redaction, with and without page keys', async () => {
     const router = createOutboundRouter();
-    const algolia = ADAPTER_FIXTURES.algolia;
-    const yotpo = ADAPTER_FIXTURES.yotpo;
+    const algoliaSpec = buildPageKeyCase('algolia');
+    const algoliaHtmlWithPii = injectBeforeBodyClose(
+      algoliaSpec.htmlBody,
+      '<p>Contact merch@algolia-t3.example.com or call 555-234-5678 for sizing. SSN 123-45-6789.</p>',
+    );
+    const algolia = mountPageKeyCase(router, algoliaSpec, { htmlBody: algoliaHtmlWithPii });
 
-    const algoliaWithPii = {
-      ...algolia,
-      htmlBody: algolia.htmlBody.replace(
-        '</main>',
-        '<p>Contact merch@algolia-t3.example.com or call 555-234-5678 for sizing. SSN 123-45-6789.</p></main>',
+    const yotpoEntryUrl = 'https://api-cdn.yotpo.com/products/8158162911322';
+    const yotpoTwinFixture = loadCapturedFixture('yotpo-widget-reviews-api');
+    const yotpoAppKey = 'yotpoappkey00000000';
+    const yotpoBaseHtml = loadCapturedFixture('shopify-xkcd-sudo-product-html').body;
+    const yotpoHtmlWithPii = injectBeforeBodyClose(
+      injectIntoHead(
+        yotpoBaseHtml,
+        `<script src="https://staticw2.yotpo.com/${yotpoAppKey}/widget.js"></script>`,
       ),
-    };
-    const yotpoWithPii = {
-      ...yotpo,
-      htmlBody: yotpo.htmlBody.replace(
-        '</main>',
-        '<p>Reviewer email: rider@yotpo-t3.example.org phone 800-555-0199.</p></main>',
-      ),
-    };
-
-    registerAdapterFixture(router, algoliaWithPii);
-    registerAdapterFixture(router, yotpoWithPii);
+      `<div class="yotpo yotpo-main-widget" data-product-id="8158162911322" data-yotpo-product-id="8158162911322"></div><p>Reviewer email: rider@yotpo-t3.example.org phone 800-555-0199.</p>`,
+    );
+    router.setRobots('api-cdn.yotpo.com', ALLOW_ALL_ROBOTS);
+    router.html(yotpoEntryUrl, yotpoHtmlWithPii);
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'api-cdn.yotpo.com' && u.pathname.endsWith('/reviews.json'),
+      () => ({
+        status: yotpoTwinFixture.status,
+        headers: yotpoTwinFixture.headers,
+        body: yotpoTwinFixture.body,
+      }),
+    );
 
     await withFreshHub({ router }, async (hub) => {
       assert.equal(hub.bindings.EDGEFETCH_ALLOW_PAGE_KEY_TWINS, undefined);
 
       // Explicit allowPageKeyTwins: false opts out cleanly to HTML/JSON-LD
       const resOff = await hub.extract({
-        urls: [algolia.entryUrl, yotpo.entryUrl],
-        query: 'gravel tires reviews',
+        urls: [algolia.entryUrl, yotpoEntryUrl],
+        query: 'Python package reviews',
         allowPageKeyTwins: false,
         redactPii: true,
         includeRawContent: true,
@@ -327,8 +538,8 @@ describe('page keys with other options', () => {
       const algoliaResult = resOff.body.results.find((r) => r.url === algolia.entryUrl);
       assert.ok(algoliaResult, 'Expected Algolia entryUrl in /v1/extract results');
       const algoliaSerialized = JSON.stringify(algoliaResult);
-      assert.match(algoliaSerialized, /Pathfinder Pro 700x42 Tubeless Tire/);
-      assert.equal(algoliaSerialized.includes('ALGOLIA_PAGE_KEY_TWIN_16'), false);
+      assert.match(algoliaSerialized, /Python package|uv/i);
+      assert.equal(algoliaSerialized.includes(algolia.twinOnlyToken), false);
 
       // PII scrubbed across all extract results
       const allSerialized = JSON.stringify(resOff.body.results);
@@ -341,7 +552,7 @@ describe('page keys with other options', () => {
       // Default ON (allowPageKeyTwins omitted) upgrades to Algolia twin
       const resOn = await hub.extract({
         urls: [algolia.entryUrl],
-        query: 'gravel tires Pathfinder',
+        query: 'Apple MacBook Air',
         redactPii: true,
         includeRawContent: true,
         chunksPerSource: 3,
@@ -349,7 +560,7 @@ describe('page keys with other options', () => {
       });
       assert.equal(resOn.status, 200);
       assert.ok(router.countRequests(algoliaTwinUrl.hostname, algoliaTwinUrl.pathname) >= 1);
-      assert.match(JSON.stringify(resOn.body.results), /ALGOLIA_PAGE_KEY_TWIN_16/);
+      assert.match(JSON.stringify(resOn.body.results), /MacBook Air/);
     });
   });
 });

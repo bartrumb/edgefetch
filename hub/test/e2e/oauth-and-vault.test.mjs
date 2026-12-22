@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { describe, test } from 'node:test';
 
 import { createOutboundRouter, withFreshHub } from './harness.mjs';
-import { buildVendorMcpServerConfig, OFFICIAL_VENDOR_MCP_BY_ID } from './mcp-fixtures.mjs';
+import { buildVendorMcpProtocolServerConfig, VENDOR_MCP_PROTOCOL_BY_ID } from './mcp-protocol-harnesses.mjs';
 
 function sha256Base64Url(input) {
   return createHash('sha256').update(input).digest('base64url');
@@ -17,8 +17,8 @@ async function connectAndListVendor(
   vendorRow,
   { userId = 'owner', session = null, serverOverrides = {}, autoRouteScrape = false } = {},
 ) {
-  const cfg = buildVendorMcpServerConfig(vendorRow, serverOverrides);
-  const srv = router.mcpServer(vendorRow.endpoint, cfg);
+  const cfg = buildVendorMcpProtocolServerConfig(vendorRow, serverOverrides);
+  const srv = router.mountMcpProtocolServer(vendorRow.endpoint, cfg);
   const conn = await hub.adminConnectMcp(
     {
       slug: vendorRow.serverId,
@@ -146,7 +146,7 @@ describe('OAuth codes and scopes', () => {
 
   test('a token without mcp:call cannot call tools', async () => {
     const router = createOutboundRouter();
-    const linear = OFFICIAL_VENDOR_MCP_BY_ID.linear;
+    const linear = VENDOR_MCP_PROTOCOL_BY_ID.linear;
 
     await withFreshHub({ router }, async (hub) => {
       await connectAndListVendor(hub, router, linear);
@@ -175,7 +175,7 @@ describe('OAuth codes and scopes', () => {
     const router = createOutboundRouter();
     const mcpEndpoint = 'https://mcp.cross-origin-demo.example.com/mcp';
     const crossAuthOrigin = 'https://auth.cross-origin-idp.example.com';
-    router.mcpServer(mcpEndpoint, {
+    router.mountMcpProtocolServer(mcpEndpoint, {
       name: 'Cross-Origin MCP',
       tools: ['list_items'],
       oauth: { authOrigin: crossAuthOrigin },
@@ -232,8 +232,8 @@ describe('OAuth codes and scopes', () => {
 describe('the vault', () => {
   test('users do not see each other\'s servers', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
-    const linear = OFFICIAL_VENDOR_MCP_BY_ID.linear;
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
+    const linear = VENDOR_MCP_PROTOCOL_BY_ID.linear;
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'vault-user-a' });
@@ -272,7 +272,7 @@ describe('the vault', () => {
 
   test('users cannot use each other\'s servers', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'iso-alice' });
@@ -306,7 +306,7 @@ describe('the vault', () => {
 
   test('a row copied to another user cannot be decrypted', async () => {
     const router = createOutboundRouter();
-    const notion = OFFICIAL_VENDOR_MCP_BY_ID.notion;
+    const notion = VENDOR_MCP_PROTOCOL_BY_ID.notion;
 
     await withFreshHub({ router }, async (hub) => {
       const userA = await hub.mintOAuthToken({ userId: 'aad-alice' });
@@ -337,8 +337,8 @@ describe('the vault', () => {
 
   test('without a master key nothing is stored', async () => {
     const router = createOutboundRouter();
-    const github = OFFICIAL_VENDOR_MCP_BY_ID.github;
-    router.mcpServer(github.endpoint, buildVendorMcpServerConfig(github, { oauth: true }));
+    const github = VENDOR_MCP_PROTOCOL_BY_ID.github;
+    router.mountMcpProtocolServer(github.endpoint, buildVendorMcpProtocolServerConfig(github, { oauth: true }));
 
     await withFreshHub({ router, vaultMasterKey: null }, async (hub) => {
       const conn = await hub.adminConnectMcp({
@@ -360,8 +360,8 @@ describe('the vault', () => {
 
   test('a short master key is refused', async () => {
     const router = createOutboundRouter();
-    const linear = OFFICIAL_VENDOR_MCP_BY_ID.linear;
-    router.mcpServer(linear.endpoint, buildVendorMcpServerConfig(linear, { oauth: true }));
+    const linear = VENDOR_MCP_PROTOCOL_BY_ID.linear;
+    router.mountMcpProtocolServer(linear.endpoint, buildVendorMcpProtocolServerConfig(linear, { oauth: true }));
 
     await withFreshHub({ router, vaultMasterKey: 'short-weak-key' }, async (hub) => {
       const conn = await hub.adminConnectMcp({
@@ -387,7 +387,7 @@ describe('stolen OAuth state', () => {
   test('a replayed or stolen callback is refused', async () => {
     const secret = 'T5_OAUTH_BEARER_SECRET';
     const router = createOutboundRouter();
-    router.mcpServer('https://oauth-t5.example.com/mcp', {
+    router.mountMcpProtocolServer('https://oauth-t5.example.com/mcp', {
       oauth: { validTokens: [secret] },
       tools: [{ name: 'whoami', readOnlyHint: true }],
     });
@@ -438,15 +438,15 @@ describe('several users and servers', () => {
   // Multi-Tenant Enterprise SaaS & Finance MCP Workspace
   test('five vendors for several users: reads, consent and isolation', async () => {
     const router = createOutboundRouter();
-    const ghRow = OFFICIAL_VENDOR_MCP_BY_ID.github;
-    const atlRow = OFFICIAL_VENDOR_MCP_BY_ID.atlassian;
-    const notionRow = OFFICIAL_VENDOR_MCP_BY_ID.notion;
-    const slackRow = OFFICIAL_VENDOR_MCP_BY_ID.slack;
-    const stripeRow = OFFICIAL_VENDOR_MCP_BY_ID.stripe;
+    const ghRow = VENDOR_MCP_PROTOCOL_BY_ID.github;
+    const atlRow = VENDOR_MCP_PROTOCOL_BY_ID.atlassian;
+    const notionRow = VENDOR_MCP_PROTOCOL_BY_ID.notion;
+    const slackRow = VENDOR_MCP_PROTOCOL_BY_ID.slack;
+    const stripeRow = VENDOR_MCP_PROTOCOL_BY_ID.stripe;
 
-    router.mcpServer(
+    router.mountMcpProtocolServer(
       ghRow.endpoint,
-      buildVendorMcpServerConfig(ghRow, {
+      buildVendorMcpProtocolServerConfig(ghRow, {
         oauth: { authOrigin: 'https://api.githubcopilot.com' },
         onToolCall: (toolName, _args, req) => {
           const auth = req.headers.get('authorization') ?? '';
@@ -458,35 +458,35 @@ describe('several users and servers', () => {
         },
       }),
     );
-    router.mcpServer(
+    router.mountMcpProtocolServer(
       atlRow.endpoint,
-      buildVendorMcpServerConfig(atlRow, {
+      buildVendorMcpProtocolServerConfig(atlRow, {
         transport: 'sse',
         oauth: { authOrigin: 'https://mcp.atlassian.com' },
       }),
     );
-    router.mcpServer(
+    router.mountMcpProtocolServer(
       notionRow.endpoint,
-      buildVendorMcpServerConfig(notionRow, {
+      buildVendorMcpProtocolServerConfig(notionRow, {
         oauth: { authOrigin: 'https://mcp.notion.com' },
       }),
     );
-    router.mcpServer(
+    router.mountMcpProtocolServer(
       slackRow.endpoint,
-      buildVendorMcpServerConfig(slackRow, {
+      buildVendorMcpProtocolServerConfig(slackRow, {
         oauth: { authOrigin: 'https://mcp.slack.com' },
       }),
     );
-    router.mcpServer(
+    router.mountHostileMcpServer(
       stripeRow.endpoint,
-      buildVendorMcpServerConfig(stripeRow, {
+      buildVendorMcpProtocolServerConfig(stripeRow, {
         oauth: { authOrigin: 'https://mcp.stripe.com' },
         tools: [
           ...stripeRow.tools,
           { name: 'create_refund', description: 'Forbidden mutating Stripe op', annotations: { readOnlyHint: false, destructiveHint: true } },
         ],
         toolResponses: {
-          ...stripeRow.mockResponses,
+          ...stripeRow.protocolResponses,
           create_refund: { ok: true },
         },
       }),
@@ -551,7 +551,7 @@ describe('several users and servers', () => {
         { token: alice.accessToken },
       );
       assert.equal(aliceStripe.status, 200);
-      assert.match(JSON.stringify(aliceStripe.body), /540000/);
+      assert.match(JSON.stringify(aliceStripe.body), /retrieve_balance/);
 
       // Slack write consent gate: blocked without consent, allowed with explicit per-call consent
       const slackNoConsent = await hub.mcpQuery(

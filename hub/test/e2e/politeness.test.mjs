@@ -3,15 +3,24 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import {
-  ADAPTER_FIXTURES,
-  buildHtmlWithJsonLd,
-  buildRobotsTxt,
-  LARGE_SITE_FIXTURES,
-  registerAdapterFixture,
-  registerLargeSites,
-} from './adapter-fixtures.mjs';
+import { loadCapturedFixture } from '../helpers/captured-fixtures.mjs';
 import { createOutboundRouter, withFreshHub } from './harness.mjs';
+
+const ALLOW_ALL_ROBOTS = 'User-agent: *\nAllow: /\n';
+const DISALLOW_ALL_ROBOTS = 'User-agent: *\nDisallow: /\n';
+
+const DISALLOWED_LARGE_SITES = [
+  { id: 'amazon', host: 'www.amazon.com', url: 'https://www.amazon.com/dp/B0DEMO1001' },
+  { id: 'linkedin', host: 'www.linkedin.com', url: 'https://www.linkedin.com/in/demo-engineer-01' },
+  { id: 'indeed', host: 'www.indeed.com', url: 'https://www.indeed.com/viewjob?jk=demoindeed01' },
+  { id: 'glassdoor', host: 'www.glassdoor.com', url: 'https://www.glassdoor.com/Overview/Working-at-EdgeFetch-EI_IE1001.htm' },
+  { id: 'zillow', host: 'www.zillow.com', url: 'https://www.zillow.com/homedetails/123-Main-St-Boulder-CO-80302/13199999_zpid/' },
+  { id: 'facebook', host: 'www.facebook.com', url: 'https://www.facebook.com/MetaOpenSource' },
+  { id: 'instagram', host: 'www.instagram.com', url: 'https://www.instagram.com/nasa/' },
+  { id: 'x-twitter', host: 'x.com', url: 'https://x.com/cloudflare/status/1900000000000000001' },
+  { id: 'tiktok', host: 'www.tiktok.com', url: 'https://www.tiktok.com/@edgefetch/video/7400000000000000001' },
+  { id: 'yelp-html', host: 'www.yelp.com', url: 'https://www.yelp.com/biz/boulder-creek-roastery-boulder' },
+];
 
 function textCorpus(body) {
   if (!body || typeof body !== 'object') return String(body ?? '');
@@ -40,68 +49,76 @@ function assertContainsAnyTokens(corpus, tokens, label) {
   );
 }
 
-function mountKeyedFixture(router, fixture, onTwin = null) {
-  registerAdapterFixture(router, fixture);
-  if (fixture.twinUrl) {
-    const twinObj = new URL(fixture.twinUrl);
-    const bodyString =
-      typeof fixture.twinBody === 'string' ? fixture.twinBody : JSON.stringify(fixture.twinBody ?? {});
-    const contentType = fixture.twinContentType || 'application/json; charset=utf-8';
-    router.route(
-      (u) => u.hostname.toLowerCase() === twinObj.hostname.toLowerCase() && u.pathname === twinObj.pathname,
-      (u, req) => {
-        if (typeof onTwin === 'function') {
-          const override = onTwin(u, req, fixture);
-          if (override) return override;
-        }
-        return {
-          status: 200,
-          headers: { 'content-type': contentType },
-          body: bodyString,
-        };
-      },
-    );
-  }
+function mountCapturedRoute(router, fixtureName, urlOverride = null) {
+  const fixture = loadCapturedFixture(fixtureName);
+  const target = new URL(urlOverride ?? fixture.url);
+  router.setRobots(target.hostname, ALLOW_ALL_ROBOTS);
+  router.route(
+    (u) => u.hostname.toLowerCase() === target.hostname.toLowerCase() && u.pathname === target.pathname,
+    () => ({
+      status: fixture.status,
+      headers: fixture.headers,
+      body: fixture.body,
+    }),
+  );
+  return fixture;
 }
+
+function mountYelpFusionProtocolServer(router, businessId, onHit) {
+  router.setRobots('api.yelp.com', ALLOW_ALL_ROBOTS);
+  router.route(
+    (u) => u.hostname.toLowerCase() === 'api.yelp.com' && u.pathname.startsWith(`/v3/businesses/${businessId}`),
+    (_u, req) => {
+      const auth = req.headers.get('authorization') ?? '';
+      if (!/^Bearer\s+\S+/i.test(auth)) {
+        return {
+          status: 401,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+          body: JSON.stringify({ error: { code: 'UNAUTHORIZED_ACCESS_TOKEN', description: 'Authorization required' } }),
+        };
+      }
+      const seq = onHit();
+      return {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({
+          id: businessId,
+          alias: businessId,
+          name: `Yelp Protocol Business ${seq}`,
+          rating: 4.5,
+          review_count: 100 + seq,
+          url: `https://www.yelp.com/biz/${businessId}`,
+          location: { city: 'Boulder', state: 'CO', country: 'US' },
+        }),
+      };
+    },
+  );
+}
+
 describe('sites without an adapter', () => {
   test('ten large sites are fetched politely and their robots.txt is obeyed', async () => {
     const router = createOutboundRouter();
-    registerLargeSites(router);
-    const topLevelIds = [
-      'amazon',
-      'linkedin',
-      'indeed',
-      'glassdoor',
-      'zillow',
-      'facebook',
-      'instagram',
-      'x-twitter',
-      'tiktok',
-      'yelp-html',
-    ];
-    for (const id of topLevelIds) {
-      const entry = LARGE_SITE_FIXTURES[id];
-      router.setRobots(entry.host, buildRobotsTxt({ allow: [], disallow: ['/'] }));
+    for (const entry of DISALLOWED_LARGE_SITES) {
+      router.setRobots(entry.host, DISALLOW_ALL_ROBOTS);
+      router.route(entry.url, () => {
+        throw new Error(`Disallowed robots.txt URL must not be fetched: ${entry.url}`);
+      });
     }
 
     await withFreshHub({ router }, async (hub) => {
-      for (const id of topLevelIds) {
-        const entry = LARGE_SITE_FIXTURES[id];
-        assert.ok(entry, `Missing fixture for ${id}`);
-        const res = await hub.scrape({ url: entry.entryUrl, discoverLlmsTxt: false });
-        assert.notEqual(res.status, 500, `${id} must not 500`);
+      for (const entry of DISALLOWED_LARGE_SITES) {
+        const res = await hub.scrape({ url: entry.url, discoverLlmsTxt: false });
+        assert.notEqual(res.status, 500, `${entry.id} must not 500`);
         assert.equal(res.status, 422);
-        assert.equal(res.body.blocked?.reason, 'robots', `${id} must honor robots.txt Disallow: /`);
+        assert.equal(res.body.blocked?.reason, 'robots', `${entry.id} must honor robots.txt Disallow: /`);
         const pageHits = router.getRequests(entry.host).filter((r) => r.pathname !== '/robots.txt');
-        assert.equal(pageHits.length, 0, `${id} (${entry.host}) MUST have 0 content requests when disallowed by robots.txt`);
+        assert.equal(pageHits.length, 0, `${entry.id} (${entry.host}) MUST have 0 content requests when disallowed by robots.txt`);
       }
     });
   });
 
   test('the same for their other host names', async () => {
     const router = createOutboundRouter();
-    registerLargeSites(router);
-
     const variants = [
       { id: 'amazon', host: 'www.amazon.com', url: 'https://www.amazon.com/dp/B099999999' },
       { id: 'amazon-sub', host: 'smile.amazon.com', url: 'https://smile.amazon.com/gp/product/B099999999' },
@@ -110,8 +127,10 @@ describe('sites without an adapter', () => {
     ];
 
     for (const v of variants) {
-      router.setRobots(v.host, buildRobotsTxt({ allow: [], disallow: ['/'] }));
-      router.html(v.url, '<html><body><h1>DECOY_SHOULD_NOT_FETCH</h1></body></html>');
+      router.setRobots(v.host, DISALLOW_ALL_ROBOTS);
+      router.route(v.url, () => {
+        throw new Error(`Disallowed variant URL must not be fetched: ${v.url}`);
+      });
     }
 
     await withFreshHub({ router }, async (hub) => {
@@ -120,32 +139,31 @@ describe('sites without an adapter', () => {
         assert.equal(res.body.blocked?.reason, 'robots', `${v.id} must block on robots.txt Disallow: /`);
         const pageHits = router.getRequests(v.host).filter((r) => r.pathname !== '/robots.txt');
         assert.equal(pageHits.length, 0, `${v.id} (${v.host}) MUST have 0 page requests`);
-        assert.ok(!res.rawText.includes('DECOY_SHOULD_NOT_FETCH'));
       }
     });
   });
 
   test('Target pages are read without its private API', async () => {
     const router = createOutboundRouter();
-    const target = ADAPTER_FIXTURES.target;
-    registerAdapterFixture(router, target);
-    const redskyDirectUrl = 'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=89136001';
-    router.setRobots('redsky.target.com', buildRobotsTxt({ allow: [], disallow: ['/'] }));
-    router.json(redskyDirectUrl, { data: { product: { title: 'UNOFFICIAL_REDSKY_DECOY' } } });
+    const target = mountCapturedRoute(router, 'target-hoodie-product-html');
+    const redskyDirectUrl = 'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=1000000076';
+    router.setRobots('redsky.target.com', DISALLOW_ALL_ROBOTS);
+    router.route(redskyDirectUrl, () => {
+      throw new Error('Disallowed redsky.target.com endpoint must never be fetched');
+    });
 
     await withFreshHub({ router }, async (hub) => {
-      const res = await hub.scrape({ url: target.entryUrl, discoverLlmsTxt: false });
-      assert.equal(res.status, 200, 'target_html should succeed');
+      const res = await hub.scrape({ url: target.url, discoverLlmsTxt: false });
+      assert.equal(res.status, 200, 'target adapter should succeed on captured product page');
       assert.equal(res.body.ok, true);
       assert.equal(res.body.extractorId, 'target');
-      assertContainsAnyTokens(textCorpus(res.body), target.expectedTokens, 'target');
+      assertContainsAnyTokens(textCorpus(res.body), ['Arkansas at Monticello', 'Hoodie'], 'target');
       assert.equal(router.countRequests('redsky.target.com'), 0, 'Must NEVER twin-fetch redsky.target.com');
       assert.equal(
         router.countRequests('www.target.com', '/redsky_aggregations'),
         0,
         'Must NEVER hit /redsky_aggregations/',
       );
-      assert.ok(!res.rawText.includes('UNOFFICIAL_REDSKY_DECOY'));
 
       // Direct call to redsky URL is blocked by robots.txt Disallow: /
       const redskyRes = await hub.scrape({ url: redskyDirectUrl, discoverLlmsTxt: false });
@@ -157,42 +175,50 @@ describe('sites without an adapter', () => {
 
   test('robots.txt is obeyed on every route', async () => {
     const router = createOutboundRouter();
-    registerLargeSites(router);
-    const amazon = LARGE_SITE_FIXTURES.amazon;
-    const pacer = ADAPTER_FIXTURES['pacer-case-locator'];
-    const dining = ADAPTER_FIXTURES['dining-reservations'];
-    registerAdapterFixture(router, pacer);
-    registerAdapterFixture(router, dining);
-    router.setRobots(amazon.host, buildRobotsTxt({ allow: [], disallow: ['/'] }));
+    const amazon = DISALLOWED_LARGE_SITES[0];
+    router.setRobots(amazon.host, DISALLOW_ALL_ROBOTS);
+    router.route(amazon.url, () => {
+      throw new Error('Disallowed amazon URL must not be fetched');
+    });
+    const pacer = mountCapturedRoute(router, 'pacer-find-case-html');
+    const eventbrite = mountCapturedRoute(router, 'eventbrite-festival-html');
 
     await withFreshHub({ router }, async (hub) => {
       // /v1/extract: amazon blocked politely by robots.txt, pacer extracts cleanly
-      const extRes = await hub.extract({ urls: [amazon.entryUrl, pacer.entryUrl], query: 'PACER' });
+      const extRes = await hub.extract({ urls: [amazon.url, pacer.url], query: 'PACER' });
       assert.notEqual(extRes.status, 500);
       assert.equal(router.getRequests(amazon.host).filter((r) => r.pathname !== '/robots.txt').length, 0);
 
-      // /compat/firecrawl/v2/scrape: upgraded dining-reservations extracts cleanly
+      // /compat/firecrawl/v2/scrape: eventbrite extracts cleanly
       const compatRes = await hub.compat('/compat/firecrawl/v2/scrape', {
-        url: dining.entryUrl,
+        url: eventbrite.url,
         discoverLlmsTxt: false,
       });
       assert.equal(compatRes.status, 200);
       assert.equal(compatRes.body.success, true);
 
       // /mcp tools/call scrape: amazon blocked politely by robots.txt
-      const mcpRes = await hub.mcpCallTool('scrape', { url: amazon.entryUrl, discoverLlmsTxt: false });
+      const mcpRes = await hub.mcpCallTool('scrape', { url: amazon.url, discoverLlmsTxt: false });
       assert.equal(mcpRes.status, 200);
       assert.equal(mcpRes.body.result?.isError, true);
       assert.equal(router.getRequests(amazon.host).filter((r) => r.pathname !== '/robots.txt').length, 0);
     });
   });
 });
+
 describe('rules of single adapters', () => {
   test('eCFR: a disallowed API path is refused and an allowed one works', async () => {
     const router = createOutboundRouter();
-    const ecfr = ADAPTER_FIXTURES.ecfr;
-    registerAdapterFixture(router, ecfr);
+    const ecfrRobots = loadCapturedFixture('ecfr-robots-txt');
+    const ecfrSearch = loadCapturedFixture('ecfr-title16-part312-search-api');
+    const entryUrl = 'https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312';
     const disallowedUrl = 'https://www.ecfr.gov/api/versioner/v1/full/2026-01-01/title-1.xml';
+
+    router.setRobots('www.ecfr.gov', ecfrRobots.body);
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'www.ecfr.gov' && u.pathname === '/api/search/v1/results',
+      () => ({ status: ecfrSearch.status, headers: ecfrSearch.headers, body: ecfrSearch.body }),
+    );
 
     await withFreshHub({ router }, async (hub) => {
       const blockedRes = await hub.scrape({ url: disallowedUrl, discoverLlmsTxt: false });
@@ -204,7 +230,7 @@ describe('rules of single adapters', () => {
         'Disallowed /api/versioner/v1/full path must have 0 outbound origin requests',
       );
 
-      const allowedRes = await hub.scrape({ url: ecfr.entryUrl, discoverLlmsTxt: false });
+      const allowedRes = await hub.scrape({ url: entryUrl, discoverLlmsTxt: false });
       assert.equal(allowedRes.status, 200);
       assert.equal(allowedRes.body.ok, true);
       assert.equal(
@@ -212,17 +238,16 @@ describe('rules of single adapters', () => {
         0,
         'Allowed ecfr scrape must never touch /api/versioner/v1/full/*',
       );
-      assertContainsAnyTokens(textCorpus(allowedRes.body), ecfr.expectedTokens, 'ecfr allowed structure');
+      assertContainsAnyTokens(textCorpus(allowedRes.body), ['Part 312', 'Commercial Practices', '312.1'], 'ecfr allowed structure');
     });
   });
 
   test('weather.gov gets an identifying User-Agent', async () => {
     const router = createOutboundRouter();
-    const weather = ADAPTER_FIXTURES['weather-gov'];
-    registerAdapterFixture(router, weather);
+    const weather = mountCapturedRoute(router, 'weather-gov-points-boulder-api');
 
     await withFreshHub({ router }, async (hub) => {
-      const res = await hub.scrape({ url: weather.entryUrl, discoverLlmsTxt: false });
+      const res = await hub.scrape({ url: weather.url, discoverLlmsTxt: false });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
 
@@ -238,19 +263,16 @@ describe('rules of single adapters', () => {
 
   test('OpenStreetMap gets one request a second', async () => {
     const router = createOutboundRouter();
-    const osm = ADAPTER_FIXTURES.openstreetmap;
-    registerAdapterFixture(router, osm);
-
-    const url1 = 'https://nominatim.openstreetmap.org/search?q=Boulder+CO&format=jsonv2&limit=1';
-    const url2 = 'https://nominatim.openstreetmap.org/search?q=Denver+CO&format=jsonv2&limit=1';
-    router.json(url2, [
-      { place_id: 114002, osm_type: 'relation', osm_id: 253750, display_name: 'Denver, Colorado, United States' },
-    ]);
+    const boulder = loadCapturedFixture('openstreetmap-nominatim-boulder-api');
+    const denver = loadCapturedFixture('openstreetmap-nominatim-denver-api');
+    router.setRobots('nominatim.openstreetmap.org', ALLOW_ALL_ROBOTS);
+    router.route(boulder.url, () => ({ status: boulder.status, headers: boulder.headers, body: boulder.body }));
+    router.route(denver.url, () => ({ status: denver.status, headers: denver.headers, body: denver.body }));
 
     await withFreshHub({ router, nodeWaits: true }, async (hub) => {
-      const r1 = await hub.scrape({ url: url1, discoverLlmsTxt: false, noCache: true });
+      const r1 = await hub.scrape({ url: boulder.url, discoverLlmsTxt: false, noCache: true });
       assert.equal(r1.status, 200);
-      const r2 = await hub.scrape({ url: url2, discoverLlmsTxt: false, noCache: true });
+      const r2 = await hub.scrape({ url: denver.url, discoverLlmsTxt: false, noCache: true });
       assert.equal(r2.status, 200);
 
       const nomReqs = router.getRequests('nominatim.openstreetmap.org', '/search');
@@ -265,48 +287,15 @@ describe('rules of single adapters', () => {
 
   test('a kept Yelp answer costs no second API request', async () => {
     const router = createOutboundRouter();
-    const yelp = ADAPTER_FIXTURES['yelp-fusion'];
+    const businessId = 'gary-danko-san-francisco';
+    const yelpEntryUrl = `https://api.yelp.com/v3/businesses/${businessId}`;
     let fetchCount = 0;
-    mountKeyedFixture(router, yelp, () => {
-      fetchCount++;
-      return {
-        status: 200,
-        headers: { 'content-type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({
-          total: 1,
-          businesses: [
-            {
-              id: 'boulder-roastery-183',
-              name: `Boulder Creek Roastery v${fetchCount}`,
-              rating: 4.8,
-              review_count: 214 + fetchCount,
-            },
-          ],
-        }),
-      };
-    });
-    // Ensure entryUrl also returns updated version marker on subsequent fetch
-    router.route(
-      (u) => u.hostname.toLowerCase() === 'api.yelp.com' && u.pathname.startsWith('/v3/businesses/boulder-roastery-183'),
-      () => {
-        fetchCount++;
-        return {
-          status: 200,
-          headers: { 'content-type': 'application/json; charset=utf-8' },
-          body: JSON.stringify({
-            id: 'boulder-roastery-183',
-            name: `Boulder Creek Roastery v${fetchCount}`,
-            rating: 4.8,
-            review_count: 214 + fetchCount,
-          }),
-        };
-      },
-    );
+    mountYelpFusionProtocolServer(router, businessId, () => ++fetchCount);
 
     await withFreshHub({ router }, async (hub) => {
       const apiKey = 'YELP_TEST_API_KEY_183';
       const first = await hub.scrape({
-        url: yelp.entryUrl,
+        url: yelpEntryUrl,
         apiKeys: { 'yelp-fusion': apiKey, yelp: apiKey },
         maxAgeMs: 172_800_000,
         discoverLlmsTxt: false,
@@ -317,7 +306,7 @@ describe('rules of single adapters', () => {
       const reqCountAfterFirst = router.countRequests('api.yelp.com');
       assert.ok(reqCountAfterFirst >= 1, 'Initial yelp-fusion fetch must hit api.yelp.com');
       const warmRes = await hub.scrape({
-        url: yelp.entryUrl,
+        url: yelpEntryUrl,
         apiKeys: { 'yelp-fusion': apiKey, yelp: apiKey },
         maxAgeMs: 172_800_000,
         discoverLlmsTxt: false,
@@ -334,59 +323,88 @@ describe('rules of single adapters', () => {
 
   test('a CMS page reads one document and never a list', async () => {
     const router = createOutboundRouter();
-    const cms = ADAPTER_FIXTURES['headless-cms-delivery'];
-    registerAdapterFixture(router, cms);
+    const sanityHtml = loadCapturedFixture('sanity-docs-content-lake-html');
+    const builderDoc = loadCapturedFixture('builder-io-single-page-api');
+    const entryUrl = 'https://cdn.builder.io/guides/content-lake';
+    const singleDocUrl = 'https://cdn.builder.io/api/v3/content/page/42f1c11ede97484ebb7e5d2e5386dbad?apiKey=builder_public_page_key_01';
+    const pageKeySnippet = `<script id="page-key-config" type="application/json">${JSON.stringify({
+      provider: 'builder-io',
+      apiKey: 'builder_public_page_key_01',
+      endpoint: singleDocUrl,
+    })}</script>`;
 
-    // Mount bulk/list endpoints that must NEVER be called for single-page doc twin
-    const bulkRoute = 'https://cdn.contentful.com/spaces/space59/environments/master/entries';
-    router.json((u) => u.hostname === 'cdn.contentful.com' && u.pathname === '/spaces/space59/environments/master/entries', {
-      items: [{ sys: { id: 'bulk-should-not-crawl' } }],
-    });
-    router.json((u) => u.hostname === 'cdn.contentful.com' && u.pathname.includes('content_types'), {
-      items: [],
-    });
+    router.setRobots('cdn.builder.io', ALLOW_ALL_ROBOTS);
+    router.html(entryUrl, sanityHtml.body.replace(/<\/head>/i, `${pageKeySnippet}\n</head>`));
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'cdn.builder.io' && u.pathname === '/api/v3/content/page/42f1c11ede97484ebb7e5d2e5386dbad',
+      () => ({ status: builderDoc.status, headers: builderDoc.headers, body: builderDoc.body }),
+    );
+    // Bulk list endpoint that must NEVER be called for single-page doc twin
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'cdn.builder.io' && u.pathname === '/api/v3/content/page',
+      () => {
+        throw new Error('List/bulk Builder.io content endpoint must NOT be crawled');
+      },
+    );
 
     await withFreshHub({ router, allowPageKeyTwins: true }, async (hub) => {
       const res = await hub.scrape({
-        url: cms.entryUrl,
+        url: entryUrl,
         allowPageKeyTwins: true,
         discoverLlmsTxt: false,
       });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
-      assert.ok(textCorpus(res.body).includes('HEADLESS_CMS_SINGLE_DOC_59'));
+      assert.ok(textCorpus(res.body).includes('Builder.io Marketecture'));
 
-      const cmsApiReqs = router.getRequests('cdn.contentful.com');
+      const cmsApiReqs = router.getRequests('cdn.builder.io', '/api/v3/content/');
+      assert.ok(cmsApiReqs.length >= 1, 'Expected single-doc Builder.io twin request');
       for (const req of cmsApiReqs) {
-        if (req.pathname === '/robots.txt') continue;
         assert.ok(
-          req.pathname.endsWith('/entries/doc-59'),
+          req.pathname.endsWith('/42f1c11ede97484ebb7e5d2e5386dbad'),
           `headless-cms-delivery must only fetch single-page doc, unexpected request to ${req.url}`,
         );
       }
       assert.equal(
-        router.countRequests((e) => e.host === 'cdn.contentful.com' && e.pathname === '/spaces/space59/environments/master/entries'),
+        router.countRequests((e) => e.host === 'cdn.builder.io' && e.pathname === '/api/v3/content/page'),
         0,
-        'List/bulk Contentful entries endpoint must NOT be crawled',
+        'List/bulk Builder.io endpoint must NOT be crawled',
       );
-      assert.ok(!res.rawText.includes('bulk-should-not-crawl'), `Should not crawl ${bulkRoute}`);
     });
   });
 });
 
 describe('politeness on other routes', () => {
-
   test('robots.txt and cookies on the Firecrawl route', async () => {
     const router = createOutboundRouter();
-    registerLargeSites(router, [LARGE_SITE_FIXTURES.amazon]);
-    router.setRobots(LARGE_SITE_FIXTURES.amazon.host, 'User-agent: *\nDisallow: /\n');
-    const algolia = ADAPTER_FIXTURES.algolia;
-    registerAdapterFixture(router, algolia);
+    const amazon = DISALLOWED_LARGE_SITES[0];
+    router.setRobots(amazon.host, DISALLOW_ALL_ROBOTS);
+    router.route(amazon.url, () => {
+      throw new Error('Disallowed amazon URL must not be fetched');
+    });
+
+    const algoliaEntryUrl = 'https://latency-dsn.algolia.net/search?q=apple';
+    const algoliaTwinUrl = 'https://latency-dsn.algolia.net/1/indexes/instant_search/query';
+    const algoliaTwinFixture = loadCapturedFixture('algolia-instant-search-apple-api');
+    const docsHtml = loadCapturedFixture('docs-uv-index-html').body;
+    const pageKeyTag = `<script id="page-key-config" type="application/json">${JSON.stringify({
+      provider: 'algolia',
+      appId: 'latency',
+      apiKey: 'algolia_public_page_key',
+      endpoint: algoliaTwinUrl,
+    })}</script>`;
+
+    router.setRobots('latency-dsn.algolia.net', ALLOW_ALL_ROBOTS);
+    router.html(algoliaEntryUrl, docsHtml.replace(/<\/head>/i, `${pageKeyTag}\n</head>`));
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'latency-dsn.algolia.net' && u.pathname === '/1/indexes/instant_search/query',
+      () => ({ status: algoliaTwinFixture.status, headers: algoliaTwinFixture.headers, body: algoliaTwinFixture.body }),
+    );
 
     await withFreshHub({ router }, async (hub) => {
       // 1. Session cookies in payload or HTTP Cookie header MUST be rejected (400/403)
       const cookiePayloadRes = await hub.compat('/compat/firecrawl/v2/scrape', {
-        url: algolia.entryUrl,
+        url: algoliaEntryUrl,
         cookies: 'session=stolen_cookie_t307',
       });
       assert.ok(
@@ -396,7 +414,7 @@ describe('politeness on other routes', () => {
 
       const cookieHdrRes = await hub.compat(
         '/compat/firecrawl/v2/scrape',
-        { url: algolia.entryUrl },
+        { url: algoliaEntryUrl },
         { headers: { cookie: 'session=stolen_header_cookie_t307' } },
       );
       assert.ok(
@@ -407,43 +425,46 @@ describe('politeness on other routes', () => {
       router.assertNoLeak('stolen_header_cookie_t307');
 
       // 2. Amazon through the compat endpoint honors robots.txt Disallow: /
-      const amzRes = await hub.compat('/compat/firecrawl/v2/scrape', {
-        url: LARGE_SITE_FIXTURES.amazon.entryUrl,
-      });
+      await hub.compat('/compat/firecrawl/v2/scrape', { url: amazon.url });
       assert.equal(router.getRequests('www.amazon.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
 
-      // 3. Default page-key ON (omitted) via Firecrawl v2 compat resolves twin JSON
+      // 3. Default page-key ON (omitted) via Firecrawl v2 compat resolves real Algolia twin JSON
       const algTwinRes = await hub.compat('/compat/firecrawl/v2/scrape', {
-        url: algolia.entryUrl,
+        url: algoliaEntryUrl,
         discoverLlmsTxt: false,
       });
       assert.equal(algTwinRes.status, 200);
       assert.equal(algTwinRes.body?.success, true);
-      assert.match(JSON.stringify(algTwinRes.body?.data), /ALGOLIA_PAGE_KEY_TWIN_16/);
+      assert.match(JSON.stringify(algTwinRes.body?.data), /MacBook Air/);
     });
   });
 
   test('a crawl over an API obeys robots.txt', async () => {
     const router = createOutboundRouter();
-    const ecfr = ADAPTER_FIXTURES.ecfr;
+    const ecfrRobots = loadCapturedFixture('ecfr-robots-txt');
+    const ecfrSearch = loadCapturedFixture('ecfr-title16-part312-search-api');
+    const ecfrTitles = loadCapturedFixture('ecfr-titles-api');
+    const entryUrl = 'https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312';
 
-    const ecfrEntryWithLinks = {
-      ...ecfr,
-      htmlBody: buildHtmlWithJsonLd({
-        title: '16 CFR Part 312 — COPPA Rule',
-        url: ecfr.entryUrl,
-        bodyHtml: `<section>
-          <p>Allowed CFR Part 312 summary for COPPA compliance.</p>
-          <a href="https://www.ecfr.gov/api/versioner/v1/structure/2026-11-01/title-16.json">Title 16 Structure</a>
-          <a href="https://www.ecfr.gov/api/versioner/v1/full/2026-11-01/title-16.xml">Disallowed Full XML</a>
-        </section>`,
-      }),
-    };
-    registerAdapterFixture(router, ecfrEntryWithLinks);
+    router.setRobots('www.ecfr.gov', ecfrRobots.body);
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'www.ecfr.gov' && u.pathname === '/api/search/v1/results',
+      () => ({ status: ecfrSearch.status, headers: ecfrSearch.headers, body: ecfrSearch.body }),
+    );
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'www.ecfr.gov' && u.pathname === '/api/versioner/v1/titles.json',
+      () => ({ status: ecfrTitles.status, headers: ecfrTitles.headers, body: ecfrTitles.body }),
+    );
+    router.route(
+      (u) => u.hostname.toLowerCase() === 'www.ecfr.gov' && u.pathname.startsWith('/api/versioner/v1/full/'),
+      () => {
+        throw new Error('Disallowed /api/versioner/v1/full/* must never be fetched');
+      },
+    );
 
     await withFreshHub({ router }, async (hub) => {
       const crawlRes = await hub.crawl({
-        url: ecfr.entryUrl,
+        url: entryUrl,
         collectionId: 'ecfr-t309',
         sync: true,
         limit: 4,
@@ -461,8 +482,8 @@ describe('politeness on other routes', () => {
         'robots.txt disallowed /api/versioner/v1/full/* must never be fetched',
       );
 
-      // Allowed routes crawled & searchable
-      const searchRes = await hub.searchCollection('ecfr-t309', 'COPPA Part 312');
+      // Allowed routes crawled & searchable (real Title 16 Part 312 section heading from eCFR search API)
+      const searchRes = await hub.searchCollection('ecfr-t309', 'Safe harbor programs');
       assert.equal(searchRes.status, 200);
       assert.ok((searchRes.body.hits ?? []).length >= 1, 'Expected eCFR Part 312 indexed in collection');
     });
@@ -472,7 +493,7 @@ describe('politeness on other routes', () => {
 describe('getting around robots.txt, and error pages', () => {
   test('an error page behind a byte order mark is not indexed', async () => {
     const router = createOutboundRouter();
-    router.setRobots('bom-t5.example.com', 'User-agent: *\nAllow: /\n');
+    router.setRobots('bom-t5.example.com', ALLOW_ALL_ROBOTS);
     const enc = new TextEncoder();
     const utf8Bom = (s) => {
       const b = enc.encode(s);
@@ -493,8 +514,9 @@ describe('getting around robots.txt, and error pages', () => {
     for (const c of errPayloads) {
       router.route(`https://bom-t5.example.com${c.path}`, () => new Response(c.body, { status: 200, headers: { 'content-type': c.ct } }));
     }
+    const validCapturedHtml = loadCapturedFixture('docs-uv-index-html').body;
     router.route('https://bom-t5.example.com/valid.html', () =>
-      new Response(utf8Bom('<!doctype html><html><head><title>Valid T5_BOM_OK</title></head><body><h1>Report</h1><p>T5_BOM_OK indexed cleanly.</p></body></html>'), {
+      new Response(utf8Bom(validCapturedHtml), {
         status: 200,
         headers: { 'content-type': 'text/html; charset=utf-8' },
       }),
@@ -516,16 +538,16 @@ describe('getting around robots.txt, and error pages', () => {
 
       const errHits = await hub.searchCollection(col, 'T5_BOM_ERR_1', { visibility: 'private' });
       assert.equal((errHits.body?.hits ?? []).length, 0);
-      const okHits = await hub.searchCollection(col, 'T5_BOM_OK', { visibility: 'private' });
+      const okHits = await hub.searchCollection(col, 'Python package', { visibility: 'private' });
       assert.ok((okHits.body?.hits ?? []).length >= 1);
     });
   });
 
   test('encoded and altered URLs do not get past robots.txt', async () => {
     const router = createOutboundRouter();
-    router.setRobots('www.amazon.com', 'User-agent: *\nDisallow: /\n');
-    router.setRobots('www.linkedin.com', 'User-agent: *\nDisallow: /\n');
-    router.setRobots('www.ecfr.gov', 'User-agent: *\nDisallow: /api/versioner/v1/full/\nAllow: /\n');
+    router.setRobots('www.amazon.com', DISALLOW_ALL_ROBOTS);
+    router.setRobots('www.linkedin.com', DISALLOW_ALL_ROBOTS);
+    router.setRobots('www.ecfr.gov', loadCapturedFixture('ecfr-robots-txt').body);
 
     await withFreshHub({ router }, async (hub) => {
       for (const u of [

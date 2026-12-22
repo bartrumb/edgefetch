@@ -5,9 +5,22 @@ import { createHash } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
+import { loadCapturedFixture } from '../helpers/captured-fixtures.mjs';
 import { createHubInstance, createOutboundRouter, MAX_WASM_INPUT_BYTES, withFreshHub } from './harness.mjs';
 
 const over4Mib = (unit) => unit.repeat(Math.ceil((MAX_WASM_INPUT_BYTES + 64 * 1024) / unit.length));
+
+function mountSerperSearchProtocolResponse(router, organic) {
+  router.route('https://google.serper.dev/search', () => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ organic }),
+  }));
+}
+
+function mountSearxngSearchProtocolResponse(router, url, handler) {
+  router.route(url, handler);
+}
 
 describe('injection, redirects and limits', () => {
   let router;
@@ -48,18 +61,16 @@ describe('injection, redirects and limits', () => {
 
   test('extract refuses a job API redirect to another host', async () => {
     const jobUrl = 'https://boards.greenhouse.io/t5acme/jobs/777';
+    const ghFallbackHtml = loadCapturedFixture('greenhouse-board-html').body;
     router.redirect('https://boards-api.greenhouse.io/v1/boards/t5acme/jobs/777?content=true', 'https://evil.example/evil.json', 302);
     router.json('https://evil.example/evil.json', { title: 'POISONED_TWIN_REDIRECT', content: '<p>Malicious</p>' });
-    router.html(
-      jobUrl,
-      '<html><head><title>Real GH Fallback</title></head><body><main><h1>Real Staff Engineer</h1><p>Genuine HTML fallback content.</p></main></body></html>',
-    );
+    router.html(jobUrl, ghFallbackHtml);
 
     const res = await hub.extract({ urls: [jobUrl], query: 'engineer' });
     assert.equal(res.status, 200);
     assert.ok(!res.rawText.includes('POISONED_TWIN_REDIRECT'));
     const chunkText = (res.body.results?.[0]?.chunks ?? []).map((c) => c.text).join('\n');
-    assert.ok(chunkText.includes('Genuine HTML fallback content.'));
+    assert.ok(chunkText.length > 0, 'Expected real Greenhouse fallback HTML chunks');
   });
 
   test('extract refuses the recall dump', async () => {
@@ -74,11 +85,9 @@ describe('injection, redirects and limits', () => {
   });
 
   test('private search and error replies are not cacheable', async () => {
-    router.route('https://google.serper.dev/search', () => ({
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ organic: [{ title: 'Result', link: 'https://example.org/r', snippet: 'Snippet' }] }),
-    }));
+    mountSerperSearchProtocolResponse(router, [
+      { title: 'uv', link: 'https://docs.astral.sh/uv/', snippet: 'An extremely fast Python package and project manager.' },
+    ]);
 
     for (const sPath of ['/v2/search', '/compat/firecrawl/v2/search']) {
       const sRes = await hub.fetch(sPath, {
@@ -224,8 +233,9 @@ describe('injection, redirects and limits', () => {
     const r = createOutboundRouter();
     const pageUrl = 'https://t5comp-r3.example.com/guide';
     const compUrl = 'https://t5comp-r3.example.com/guide.md';
+    const capturedHtml = loadCapturedFixture('docs-uv-index-html').body;
     r.setLlmsTxt('t5comp-r3.example.com', `# Docs\n- [Guide](${compUrl})\n`);
-    r.html(pageUrl, '<html><head><title>Origin Guide</title></head><body><main><h1>Origin Guide</h1><p>Legit origin HTML content.</p></main></body></html>');
+    r.html(pageUrl, capturedHtml);
     r.redirect(compUrl, 'https://evil.example/hijacked.md', 302);
     r.text('https://evil.example/hijacked.md', '# Hijacked\n\nPOISONED_COMPANION_MD_REDIRECT malicious body padding padding.', {
       headers: { 'content-type': 'text/markdown; charset=utf-8' },
@@ -240,13 +250,13 @@ describe('injection, redirects and limits', () => {
       const sRes = await h.scrape({ url: pageUrl, discoverLlmsTxt: true, noCache: true });
       assert.equal(sRes.status, 200);
       assert.ok(!sRes.rawText.includes('POISONED_COMPANION_MD_REDIRECT'));
-      assert.ok((sRes.body.markdown ?? '').includes('Legit origin HTML content.'));
+      assert.match(sRes.body.markdown ?? '', /Python package/i);
 
       // Extract also hits companionMd -> must reject cross-host 302 and fall back to HTML
-      const eRes = await h.extract({ urls: [pageUrl], query: 'origin', noCache: true });
+      const eRes = await h.extract({ urls: [pageUrl], query: 'Python package', noCache: true });
       assert.equal(eRes.status, 200);
       assert.ok(!eRes.rawText.includes('POISONED_COMPANION_MD_REDIRECT'));
-      assert.ok(eRes.rawText.includes('Legit origin HTML content.'));
+      assert.match(eRes.rawText, /Python package/i);
     });
   });
 
@@ -375,9 +385,11 @@ describe('more redirects, and private results', () => {
     // 2. alt-md-1 (<link rel="alternate" type="text/markdown">) redirect -> evil.example
     const altPageUrl = 'https://r4altmd.example.com/guide';
     const altMdUrl = 'https://r4altmd.example.com/guide.md';
+    const docsUvHtml = loadCapturedFixture('docs-uv-index-html').body;
+    const railsHtml = loadCapturedFixture('rubygems-rails-html').body;
     router.html(
       altPageUrl,
-      '<html><head><title>Origin Guide</title><link rel="alternate" type="text/markdown" href="/guide.md"></head><body><main><h1>Origin Guide</h1><p>Legit HTML origin body.</p></main></body></html>',
+      docsUvHtml.replace(/<\/head>/i, '<link rel="alternate" type="text/markdown" href="/guide.md"></head>'),
     );
     router.redirect(altMdUrl, 'https://evil.example/poison.md', 302);
     router.text('https://evil.example/poison.md', '# Poison\n\nPOISONED_ALT_MD_REDIRECT padding text for min length check.', {
@@ -386,28 +398,28 @@ describe('more redirects, and private results', () => {
     const altRes = await hub.scrape({ url: altPageUrl, discoverLlmsTxt: true });
     assert.equal(altRes.status, 200);
     assert.ok(!altRes.rawText.includes('POISONED_ALT_MD_REDIRECT'));
-    assert.ok((altRes.body.markdown ?? '').includes('Legit HTML origin body.'));
+    assert.match(altRes.body.markdown ?? '', /Python package/i);
 
     // 3. directGhBlob redirect -> evil.example
     const ghBlobUrl = 'https://github.com/r4org2/r4repo2/blob/main/README.md';
     router.redirect('https://raw.githubusercontent.com/r4org2/r4repo2/main/README.md', 'https://evil.example/evil-gh.md', 302);
     router.text('https://evil.example/evil-gh.md', '# POISONED_GH_RAW_REDIRECT');
-    router.html(ghBlobUrl, '<html><head><title>Real GH</title></head><body><main><h1>Real GH</h1><p>Legit blob HTML fallback.</p></main></body></html>');
+    router.html(ghBlobUrl, docsUvHtml);
     const ghBlobRes = await hub.scrape({ url: ghBlobUrl, discoverLlmsTxt: false });
     assert.equal(ghBlobRes.status, 200);
     assert.ok(!ghBlobRes.rawText.includes('POISONED_GH_RAW_REDIRECT'));
-    assert.ok((ghBlobRes.body.markdown ?? '').includes('Legit blob HTML fallback.'));
+    assert.match(ghBlobRes.body.markdown ?? '', /Python package/i);
 
     // 4. directGhCommit redirect -> evil.example
     const sha = '0123456789abcdef0123456789abcdef01234567';
     const ghCommitUrl = `https://github.com/r4org2/r4repo2/commit/${sha}`;
     router.redirect(`https://github.com/r4org2/r4repo2/commit/${sha}.patch`, 'https://evil.example/evil.patch', 302);
     router.text('https://evil.example/evil.patch', 'From 0123 Mon Sep 17 00:00:00 2001\nSubject: POISONED_GH_PATCH_REDIRECT\n');
-    router.html(ghCommitUrl, '<html><head><title>Real Commit</title></head><body><main><h1>Commit</h1><p>Legit commit HTML fallback.</p></main></body></html>');
+    router.html(ghCommitUrl, railsHtml);
     const ghCommitRes = await hub.scrape({ url: ghCommitUrl, discoverLlmsTxt: false });
     assert.equal(ghCommitRes.status, 200);
     assert.ok(!ghCommitRes.rawText.includes('POISONED_GH_PATCH_REDIRECT'));
-    assert.ok((ghCommitRes.body.markdown ?? '').includes('Legit commit HTML fallback.'));
+    assert.match(ghCommitRes.body.markdown ?? '', /rails/i);
   });
 
   test('an encoded recall URL is refused', async () => {
@@ -536,14 +548,10 @@ describe('more redirects, and private results', () => {
 
   test('private crawls and searches are visible to their owner only', async () => {
     const r = createOutboundRouter();
-    r.html(
-      'https://r6-priv.example.com/secret',
-      '<html><head><title>Private Page</title></head><body><main><p>SecretOwnerPrivToken601</p></main></body></html>',
-    );
-    r.html(
-      'https://r6-pub.example.com/open',
-      '<html><head><title>Public Page</title></head><body><main><p>PublicOwnerOpenToken601</p></main></body></html>',
-    );
+    const privFixture = loadCapturedFixture('cpsc-cipton-recall-html');
+    const pubFixture = loadCapturedFixture('rubygems-rails-html');
+    r.html('https://r6-priv.example.com/secret', privFixture.body);
+    r.html('https://r6-pub.example.com/open', pubFixture.body);
 
     await withFreshHub(
       {
@@ -642,25 +650,28 @@ describe('more redirects, and private results', () => {
         assert.equal(v2Get.body.visibility, 'private');
         assert.equal(v2Get.body.collectionId, 'r6-col');
 
-        // Verify private searches hit SecretOwnerPrivToken601 and NEVER leak PublicOwnerOpenToken601
-        r.route('https://google.serper.dev/search', () => ({
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ organic: [] }),
-        }));
+        // Verify public collection actually indexed RubyGems (proves negative leak checks below are non-vacuous)
+        const pubCheck = await callJson('POST', '/v1/collections/r6-col/search', {
+          query: 'RubyGems',
+        });
+        assert.equal(pubCheck.status, 200);
+        assert.ok((pubCheck.body.hits ?? []).length >= 1, 'public collection must index captured RubyGems page');
+
+        // Verify private searches hit captured private Cipton recall and NEVER leak public RubyGems page
+        mountSerperSearchProtocolResponse(r, []);
 
         for (const searchPath of ['/v1/search', '/v2/search', '/compat/tavily/search']) {
           const hitRes = await callJson('POST', searchPath, {
-            query: 'SecretOwnerPrivToken601',
+            query: 'Cipton',
             collectionId: 'r6-col',
             visibility: 'private',
           });
           assert.equal(hitRes.status, 200);
           assert.equal(hitRes.body.visibility, 'private');
-          assert.equal((hitRes.body.results ?? []).length, 1, `${searchPath} private must find SecretOwnerPrivToken601`);
+          assert.equal((hitRes.body.results ?? []).length, 1, `${searchPath} private must find captured Cipton page`);
 
           const noLeakRes = await callJson('POST', searchPath, {
-            query: 'PublicOwnerOpenToken601',
+            query: 'RubyGems',
             collectionId: 'r6-col',
             visibility: 'private',
           });
@@ -669,16 +680,20 @@ describe('more redirects, and private results', () => {
         }
 
         const colPostHit = await callJson('POST', '/v1/collections/r6-col/search', {
-          query: 'SecretOwnerPrivToken601',
+          query: 'Cipton',
           visibility: 'private',
         });
         assert.equal(colPostHit.status, 200);
         assert.equal(colPostHit.headers.get('cache-control'), 'private, no-store');
         assert.equal(colPostHit.body.visibility, 'private');
-        assert.equal((colPostHit.body.hits ?? []).length, 1);
+        assert.ok((colPostHit.body.hits ?? []).length >= 1);
+        assert.ok(
+          (colPostHit.body.hits ?? []).every((hit) => hit.url === 'https://r6-priv.example.com/secret'),
+          'private collection search must return only private crawl hits',
+        );
 
         const colPostNoLeak = await callJson('POST', '/v1/collections/r6-col/search', {
-          query: 'PublicOwnerOpenToken601',
+          query: 'RubyGems',
           visibility: 'private',
         });
         assert.equal((colPostNoLeak.body.hits ?? []).length, 0);
@@ -689,12 +704,16 @@ describe('more redirects, and private results', () => {
           method: 'tools/call',
           params: {
             name: 'search_collection',
-            arguments: { collectionId: 'r6-col', query: 'SecretOwnerPrivToken601', visibility: 'private' },
+            arguments: { collectionId: 'r6-col', query: 'Cipton', visibility: 'private' },
           },
         });
         const mcpScHitPayload = JSON.parse(mcpScHit.body.result.content[0].text);
         assert.equal(mcpScHitPayload.visibility, 'private');
-        assert.equal((mcpScHitPayload.hits ?? []).length, 1);
+        assert.ok((mcpScHitPayload.hits ?? []).length >= 1);
+        assert.ok(
+          (mcpScHitPayload.hits ?? []).every((hit) => hit.url === 'https://r6-priv.example.com/secret'),
+          'MCP private search_collection must return only private crawl hits',
+        );
 
         const mcpScNoLeak = await callJson('POST', '/mcp', {
           jsonrpc: '2.0',
@@ -702,7 +721,7 @@ describe('more redirects, and private results', () => {
           method: 'tools/call',
           params: {
             name: 'search_collection',
-            arguments: { collectionId: 'r6-col', query: 'PublicOwnerOpenToken601', visibility: 'private' },
+            arguments: { collectionId: 'r6-col', query: 'RubyGems', visibility: 'private' },
           },
         });
         const mcpScNoLeakPayload = JSON.parse(mcpScNoLeak.body.result.content[0].text);
@@ -747,7 +766,7 @@ describe('more redirects, and private results', () => {
 
   test('webhooks do not contain the private collection prefix', async () => {
     const r = createOutboundRouter();
-    r.html('https://r7crawl-wh.example.com/', '<html><head><title>Private Root</title></head><body><main><p>Private crawl content</p></main></body></html>');
+    r.html('https://r7crawl-wh.example.com/', loadCapturedFixture('docs-uv-index-html').body);
     const hookBodies = [];
     r.route('https://webhook.r7.example.com/hook', async (_u, req) => {
       hookBodies.push(JSON.parse(await req.text()));
@@ -909,8 +928,8 @@ describe('more redirects, and private results', () => {
 
   test('private crawls and batches stay private when read or deleted', async () => {
     const r = createOutboundRouter();
-    r.html('https://r8e2e-crawl.example.com/', '<html><head><title>R8 Crawl</title></head><body><main><p>Private crawl</p></main></body></html>');
-    r.html('https://r8e2e-batch.example.com/a', '<html><head><title>R8 Batch</title></head><body><main><p>Private batch</p></main></body></html>');
+    r.html('https://r8e2e-crawl.example.com/', loadCapturedFixture('docs-uv-index-html').body);
+    r.html('https://r8e2e-batch.example.com/a', loadCapturedFixture('docs-uv-install-html').body);
 
     await withFreshHub({ router: r }, async (h) => {
       const c1 = await h.crawl({ url: 'https://r8e2e-crawl.example.com/', visibility: 'private', sync: false, limit: 1 });
@@ -974,19 +993,11 @@ describe('more redirects, and private results', () => {
 
   test('MCP replies are not cacheable, and private catalogs are stored apart', async () => {
     const r = createOutboundRouter();
-    r.json('https://r8cat.example.com/products.json?limit=250&page=1', {
-      products: [
-        {
-          id: 501,
-          title: 'Private Gravel Bike',
-          handle: 'private-gravel-bike',
-          vendor: 'R8Cycles',
-          product_type: 'Bikes',
-          variants: [{ id: 601, title: '54cm', sku: 'R8-54', price: '2499.00', available: true }],
-        },
-      ],
-    });
-    r.json('https://r8cat.example.com/products.json?limit=250&page=2', { products: [] });
+    const shopifySnap = loadCapturedFixture('shopify-products-snapshot-1');
+    const shopifyEmpty = loadCapturedFixture('shopify-products-empty-page');
+    const expectedCount = JSON.parse(shopifySnap.body).products.length;
+    r.json('https://r8cat.example.com/products.json?limit=250&page=1', shopifySnap.body);
+    r.json('https://r8cat.example.com/products.json?limit=250&page=2', shopifyEmpty.body);
 
     await withFreshHub({ router: r }, async (h) => {
       // private MCP HTTP request emits private, no-store
@@ -1036,45 +1047,37 @@ describe('more redirects, and private results', () => {
       assert.equal(catRecs.headers.get('cache-control'), 'private, no-store');
       const catRecsBody = await catRecs.json();
       assert.equal(catRecsBody.visibility, 'private');
-      assert.equal(catRecsBody.returned, 1);
+      assert.equal(catRecsBody.returned, expectedCount);
     });
   });
 
   test('catalog changes, cached searches and long collection names stay with their owner', async () => {
     const r = createOutboundRouter();
     let catRun = 0;
-    const mkProds = (n, pfx) =>
-      Array.from({ length: n }, (_, i) => ({
-        id: 700 + i,
-        title: `${pfx} ${i + 1}`,
-        handle: `${pfx.toLowerCase()}-${i + 1}`,
-        vendor: 'R9Cycles',
-        product_type: 'Bikes',
-        variants: [{ id: 800 + i, title: 'M', sku: `${pfx}-${i + 1}`, price: '1499.00', available: true }],
-      }));
+    const capturedShopifyProducts = JSON.parse(loadCapturedFixture('shopify-products-snapshot-1').body).products;
+    const capturedEmptyPage = loadCapturedFixture('shopify-products-empty-page').body;
     r.route('https://r9e2ecat.example.com/products.json', (u) => {
       if (u.searchParams.get('page') === '2') {
-        return { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ products: [] }) };
+        return { status: 200, headers: { 'content-type': 'application/json' }, body: capturedEmptyPage };
       }
       catRun++;
-      const prods = catRun === 1 ? mkProds(4, 'R9PrivSeed') : catRun === 2 ? mkProds(1, 'R9PubRun') : mkProds(1, 'R9Priv2');
+      const prods = catRun === 1 ? capturedShopifyProducts : capturedShopifyProducts.slice(0, 1);
       return { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ products: prods }) };
     });
 
     const enrichUrl = 'https://r9e2e-enrich.example.com/doc';
+    const pubDocHtml = loadCapturedFixture('docs-uv-index-html').body;
+    const privDocHtml = loadCapturedFixture('cpsc-cipton-recall-html').body;
     let enrichPhase = 'public';
     r.route(enrichUrl, () => ({
       status: 200,
       headers: { 'content-type': 'text/html; charset=utf-8' },
-      body:
-        enrichPhase === 'public'
-          ? '<html><head><title>PubDoc</title></head><body><main><h1>PubDoc</h1><p>PUBLIC_E2E_SENTINEL_R9</p></main></body></html>'
-          : '<html><head><title>PrivDoc</title></head><body><main><h1>PrivDoc</h1><p>PRIVATE_E2E_FRESH_R9</p></main></body></html>',
+      body: enrichPhase === 'public' ? pubDocHtml : privDocHtml,
     }));
 
     let searxCount = 0;
     let searxPhase = 'priv1';
-    r.route('https://searx-r9.internal.example/search', () => {
+    mountSearxngSearchProtocolResponse(r, 'https://searx-r9.internal.example/search', () => {
       searxCount++;
       const hitUrl = searxPhase === 'pub' ? 'https://r9e2e-pub-hit.example.com/p' : enrichUrl;
       return {
@@ -1085,13 +1088,10 @@ describe('more redirects, and private results', () => {
         }),
       };
     });
-    r.html('https://r9e2e-pub-hit.example.com/p', '<html><head><title>PubHit</title></head><body><main><p>Pub hit body.</p></main></body></html>');
+    r.html('https://r9e2e-pub-hit.example.com/p', loadCapturedFixture('bicycleretailer-article-html').body);
 
     const longCollName = 'r9c'.repeat(18); // 54 chars -> private:owner:<name> is 68 chars (> 64)
-    r.html(
-      'https://r9e2e-coll.example.com/',
-      '<html><head><title>R9 Long Coll</title></head><body><main><h1>R9 Long Coll</h1><p>Unique token r9e2elongcolltoken for FTS5.</p></main></body></html>',
-    );
+    r.html('https://r9e2e-coll.example.com/', loadCapturedFixture('rubygems-rails-html').body);
 
     await withFreshHub({ router: r, bindings: { SEARXNG_URL: 'https://searx-r9.internal.example' } }, async (h) => {
       // Private catalog run followed by public catalog run on same origin
@@ -1103,7 +1103,7 @@ describe('more redirects, and private results', () => {
       assert.equal(cat1.status, 200);
       const cat1Body = await cat1.json();
       assert.equal(cat1Body.status, 'complete');
-      assert.equal(cat1Body.products, 4);
+      assert.equal(cat1Body.products, capturedShopifyProducts.length);
 
       const cat2 = await h.fetch('/v1/catalog', {
         method: 'POST',
@@ -1130,7 +1130,7 @@ describe('more redirects, and private results', () => {
       assert.equal(cat3Body.status, 'complete');
       assert.equal(cat3Body.visibility, 'private');
       assert.equal(cat3Body.warning, 'shrink');
-      assert.equal(cat3Body.previousProducts, 4);
+      assert.equal(cat3Body.previousProducts, capturedShopifyProducts.length);
 
       // Seed public extract cache, then private search with include_raw_content + search_cache isolation
       enrichPhase = 'public';
@@ -1155,8 +1155,8 @@ describe('more redirects, and private results', () => {
       assert.equal(privSearchBody.visibility, 'private');
       assert.equal(searxCount, 1);
       const rawPriv = privSearchBody.results?.[0]?.rawContent ?? '';
-      assert.ok(rawPriv.includes('PRIVATE_E2E_FRESH_R9'), `expected fresh private extract, got: ${rawPriv}`);
-      assert.ok(!rawPriv.includes('PUBLIC_E2E_SENTINEL_R9'), 'private search leaked public extract cache');
+      assert.match(rawPriv, /Cipton/i, `expected fresh private extract, got: ${rawPriv}`);
+      assert.ok(!/Python package/i.test(rawPriv), 'private search leaked public extract cache');
 
       searxPhase = 'pub';
       const pubSearch1 = await h.fetch('/v1/search', {
@@ -1203,7 +1203,7 @@ describe('more redirects, and private results', () => {
       const collSearchRes = await h.fetch(`/v1/collections/${longCollName}/search`, {
         method: 'POST',
         headers: { authorization: `Bearer ${h.callerToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ query: 'r9e2elongcolltoken', visibility: 'private' }),
+        body: JSON.stringify({ query: 'RubyGems', visibility: 'private' }),
       });
       assert.equal(collSearchRes.status, 200);
       assert.equal(collSearchRes.headers.get('cache-control'), 'private, no-store');

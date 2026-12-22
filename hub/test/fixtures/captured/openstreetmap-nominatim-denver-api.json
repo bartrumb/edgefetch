@@ -1,0 +1,9 @@
+{
+  "url": "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=jsonv2&limit=1",
+  "capturedAt": "2026-12-22T07:57:12.105Z",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": "[{\"place_id\":327382470,\"licence\":\"Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright\",\"osm_type\":\"node\",\"osm_id\":4427393624,\"lat\":\"39.7751680\",\"lon\":\"-105.0243870\",\"category\":\"amenity\",\"type\":\"place_of_worship\",\"place_rank\":30,\"importance\":6.954833295181229e-05,\"addresstype\":\"amenity\",\"name\":\"Community of the Beatitudes\",\"display_name\":\"Community of the Beatitudes, 2924, West 43rd Avenue, Sunnyside, Denver, Colorado, 80211, United States\",\"boundingbox\":[\"39.7751180\",\"39.7752180\",\"-105.0244370\",\"-105.0243370\"]}]"
+}

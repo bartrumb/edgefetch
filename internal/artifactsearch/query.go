@@ -38,6 +38,24 @@ type Error struct {
 	Message string `json:"message"`
 }
 
+// NotTextError is returned when search_artifact is called on a binary artifact.
+var NotTextError = &Error{
+	Status:  statusUnprocessable,
+	Code:    "artifact_not_text",
+	Message: "This artifact is binary; search works on text, Markdown and JSON artifacts.",
+}
+
+// Scope builds the cursor scope string for an artifact ID and optional format. A set has only one form so its cursors
+// ignore format.
+func Scope(rawID, format string) (id string, isSet bool, scope string) {
+	id = strings.ToLower(strings.TrimSpace(rawID))
+	isSet = strings.HasPrefix(id, "set:")
+	if isSet {
+		return id, true, id
+	}
+	return id, false, id + "|" + format
+}
+
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
 
 func badRequest(code, format string, a ...any) *Error {

@@ -10,7 +10,7 @@ import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import type { OtelEnvConfig } from './otlp-export';
 import { ensureTable } from './d1-schema';
-import { sanitizeStorageUserId, storageKey, type OptionalStorageBindings } from './storage';
+import { sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
 import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
 type Env = OptionalStorageBindings & Record<string, unknown>;
@@ -71,8 +71,12 @@ type ReadCall =
   | { ok: true; catalogId?: undefined; plan: { rawPlatform: string; initialPlatform: string }; run: Summary };
 
 /** `run` is for a call that starts one. */
-const readCall = (call: object, selfHost = '', run?: { catalogId: string; private: boolean; now: string }) =>
-  callCoreWasm<ReadCall>('catalog_read_call', { call, selfHost, run });
+const readCall = (
+  call: object,
+  selfHost = '',
+  run?: { catalogId: string; private: boolean; now: string },
+  requireId = false,
+) => callCoreWasm<ReadCall>('catalog_read_call', { call, selfHost, run, requireId });
 
 function tenantOf({ userId, principal }: Caller) {
   const active = getActiveCallerAuthContext();
@@ -165,7 +169,7 @@ async function findRun(env: Env | undefined, catalogId: string, userId: string):
 }
 
 const readText = async (env: Env | undefined, key: string) => (await (env?.ARTIFACTS as R2Bucket | undefined)?.get(key))?.text();
-const hashesKeyOf = (productsKey: string) => productsKey.replace(/\.ndjson$/, '.hashes.json');
+const hashesKeyOf = (productsKey: string) => callCoreWasm<{ key: string }>('catalog_hashes_key', { productsKey }).key;
 
 /** The caller's last complete run of the same shop. */
 async function runBefore(env: Env | undefined, { userId, summary }: Run): Promise<{ products: number; hashes?: string | undefined } | undefined> {
@@ -211,28 +215,35 @@ export function diffOf(before: string, now: string): Diff {
 
 // ── Looking at a run ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-const refusal = (status: number, error: string, message: string): Answer => ({ status, body: { ok: false, error, message } });
+const catalogRefusal = (kind: string, catalogId = ''): Answer => callCoreWasm<Answer>('catalog_refusal', { kind, catalogId });
 
 async function withRun(caller: Caller, call: object, answer: (run: Run, read: ReadCall & { catalogId: string }) => Promise<Answer>): Promise<Answer> {
-  const read = readCall(call);
-  if (!read.ok) return refusal(400, read.error, read.message);
-  if (read.catalogId === undefined) return refusal(400, 'missing_catalog_id', 'Provide `catalogId`.');
+  const read = readCall(call, '', undefined, true);
+  if (!read.ok) return { status: 400, body: { ok: false, error: read.error, message: read.message } };
+  if (read.catalogId === undefined) return catalogRefusal('missing_catalog_id');
   let run: Run | undefined;
   try {
     run = await findRun(caller.env, read.catalogId, tenantOf(caller).ownerKey);
   } catch {
-    return refusal(503, 'storage_unavailable', 'The stored catalog runs cannot be read at the moment. Try again later.');
+    return catalogRefusal('storage_unavailable');
   }
-  return run ? answer(run, read) : refusal(404, 'catalog_not_found', `No catalog run found with id "${read.catalogId}".`);
+  return run ? answer(run, read) : catalogRefusal('catalog_not_found', read.catalogId);
 }
 
-const isPrivateRun = ({ userId, summary }: Run) => userId !== 'owner' || summary.visibility === 'private';
+const runVisibility = ({ userId, summary }: Run) =>
+  callCoreWasm<{ isPrivate: boolean; visibility?: 'private' }>('catalog_status_reply', {
+    userId,
+    visibility: summary.visibility ?? '',
+  });
 
 export async function getCatalogStatus({ catalogId, ...caller }: Caller & { catalogId: string }): Promise<Answer> {
-  return withRun(caller, { catalogId }, async (run) => ({
-    status: 200,
-    body: { ...run.summary, ...(isPrivateRun(run) ? { visibility: 'private' } : {}) },
-  }));
+  return withRun(caller, { catalogId }, async (run) => {
+    const { visibility } = runVisibility(run);
+    return {
+      status: 200,
+      body: { ...run.summary, ...(visibility ? { visibility } : {}) },
+    };
+  });
 }
 
 /** Whole lines of a stored file, in pieces that fit one call to Go. */
@@ -258,11 +269,10 @@ export async function getCatalogRecords({ env, userId, principal, ...call }: Cal
   return withRun({ env, userId, principal }, call, async (run, read) => {
     const { summary } = run;
     const { artifactId, catalogId, status, platform, origin } = summary;
-    const unavailable = refusal(503, 'catalog_records_unavailable', 'The products of this run cannot be read. Try again later, or run the catalog again.');
     try {
       const stored = artifactId ? (await (env?.ARTIFACTS as R2Bucket | undefined)?.get(artifactId))?.body : undefined;
       const body = stored ?? (run.products !== undefined || summary.products === 0 ? new Blob([run.products ?? '']).stream() : undefined);
-      if (!body) return unavailable;
+      if (!body) return catalogRefusal('catalog_records_unavailable');
       let before: Omit<RecordsPage, 'records'> | undefined;
       const records: unknown[] = [];
       for await (const piece of piecesOf(body as ReadableStream<Uint8Array>)) {
@@ -271,48 +281,54 @@ export async function getCatalogRecords({ env, userId, principal, ...call }: Cal
         records.push(...found);
         before = page;
       }
-      const visibility = isPrivateRun(run) ? { visibility: 'private' } : {};
-      return { status: 200, body: { ok: true, ...visibility, catalogId, status, platform, origin, ...before, records } };
+      const { visibility } = runVisibility(run);
+      return {
+        status: 200,
+        body: { ok: true, ...(visibility ? { visibility } : {}), catalogId, status, platform, origin, ...before, records },
+      };
     } catch {
-      return unavailable;
+      return catalogRefusal('catalog_records_unavailable');
     }
   });
 }
 
 // ── Making a run ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** No node works on a catalog for this long. A run that is older was cut off before it could end. */
-const MAX_ACTIVE_MS = 5 * 60_000;
 const ACTIVE = new Set<{ bucket: string; isOwner: boolean; since: number }>();
 
-function hasRoomFor(next: { bucket: string; isOwner: boolean }): boolean {
-  const active = [...ACTIVE].filter((run) => Date.now() - run.since < MAX_ACTIVE_MS);
-  return active.length === 0 || callCoreWasm<{ hasRoom: boolean }>('catalog_has_room', { active, next }).hasRoom;
+function checkRoomFor(next: { bucket: string; isOwner: boolean }): { hasRoom: boolean; refusal?: Answer } {
+  const active = [...ACTIVE];
+  if (active.length === 0) return { hasRoom: true };
+  return callCoreWasm<{ hasRoom: boolean; refusal?: Answer }>('catalog_has_room', { active, next, now: Date.now() });
 }
 
 /** Keeps what a node answered, compared with the caller's last complete run. */
 async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): Promise<void> {
-  const { catalogId, createdAt, origin, collection, visibility } = run.summary;
-  if (answer.status !== 200 || !answer.catalog) {
-    const reason =
-      typeof answer.body.reason === 'string' && answer.body.reason
-        ? answer.body.reason
-        : typeof answer.body.error === 'string' && answer.body.error
-          ? answer.body.error
-          : `http_${answer.status}`;
-    const status = answer.body.status === 'challenged' ? 'challenged' : 'partial';
-    run.summary = { ...run.summary, ok: false, status, reason, updatedAt: new Date().toISOString() };
+  const hasCatalog = answer.status === 200 && Boolean(answer.catalog);
+  const before = hasCatalog ? await runBefore(env, run) : undefined;
+  const finished = callCoreWasm<{
+    failed: boolean;
+    shouldDiff: boolean;
+    summary: Summary;
+    productsKey?: string;
+    hashesKey?: string;
+  }>('catalog_finish_run', {
+    userId: run.userId,
+    runSummary: run.summary,
+    answerStatus: answer.status,
+    hasCatalog,
+    answerBody: answer.body,
+    beforeProducts: before ? before.products : null,
+    now: new Date().toISOString(),
+  });
+  if (finished.failed) {
+    run.summary = finished.summary;
     return saveRun(env, run);
   }
-  // What was asked for, and the run's name, are this hub's to say.
-  const asked = { catalogId, createdAt, origin, ...(collection ? { collection } : {}), ...(visibility ? { visibility } : {}) };
-  const summary = { ...(answer.body as unknown as Summary), ...asked };
-  const products = answer.catalog.products;
-  const hashes = JSON.stringify(answer.catalog.hashes);
-  const before = await runBefore(env, run);
-  if (before) Object.assign(summary, callCoreWasm('catalog_shrink_guard', { before: before.products, now: summary.products }));
-  summary.diff = null;
-  if (before?.hashes && summary.status === 'complete') {
+  const summary = finished.summary;
+  const products = answer.catalog!.products;
+  const hashes = JSON.stringify(answer.catalog!.hashes);
+  if (before?.hashes && finished.shouldDiff) {
     try {
       summary.diff = diffOf(before.hashes, hashes);
     } catch (err) {
@@ -321,12 +337,13 @@ async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): P
   }
 
   const bucket = env?.ARTIFACTS as R2Bucket | undefined;
-  const isShared = !visibility && (run.userId === 'owner' || run.userId === 'anonymous');
-  const key = storageKey({ kind: 'catalog', jobId: catalogId, userId: isShared ? undefined : run.userId });
   const put = async (name: string, text: string, type: string) =>
     Boolean(await bucket?.put(name, text, { httpMetadata: { contentType: `${type}; charset=utf-8` } }).then(() => true, () => false));
-  if (products && (await put(key, products, 'application/x-ndjson'))) summary.artifactId = key;
-  const hasHashesFile = summary.artifactId !== undefined && (await put(hashesKeyOf(key), hashes, 'application/json'));
+  if (products && finished.productsKey && (await put(finished.productsKey, products, 'application/x-ndjson'))) {
+    summary.artifactId = finished.productsKey;
+  }
+  const hasHashesFile =
+    summary.artifactId !== undefined && finished.hashesKey !== undefined && (await put(finished.hashesKey, hashes, 'application/json'));
   run.summary = summary;
   if (products && !summary.artifactId) run.products = products;
   if (products && !hasHashesFile) run.hashes = hashes;
@@ -354,16 +371,15 @@ export async function executeCatalogCall(params: Caller & {
     private: isPrivateRequestPayload(payload, ownerKey),
     now: new Date().toISOString(),
   });
-  if (!read.ok) return refusal(400, read.error, read.message);
+  if (!read.ok) return { status: 400, body: { ok: false, error: read.error, message: read.message } };
   if (read.catalogId !== undefined) {
     const { catalogId } = read;
     return read.wantsRecords ? getCatalogRecords({ ...payload, ...caller, catalogId }) : getCatalogStatus({ ...caller, catalogId });
   }
 
   const { plan } = read;
-  if (!hasRoomFor({ bucket, isOwner })) {
-    return refusal(429, 'catalog_busy', 'Too many concurrent catalog pulls are active. Wait for an active run to finish or poll its catalogId.');
-  }
+  const room = checkRoomFor({ bucket, isOwner });
+  if (!room.hasRoom) return room.refusal!;
   const slot = { bucket, isOwner, since: Date.now() };
   ACTIVE.add(slot);
 

@@ -15,21 +15,16 @@ import { type AskNode, createAskNode, type NodeRelayStub } from './node-processi
 import { getActiveCallerAuthContext } from './oauth';
 import { setActiveSpanAttribute } from './otel';
 import { normalizeAddress } from './public-url';
-import { bypassedHosts, getEffectiveRobotsBypassHosts, validateCallRobotsPolicy } from './robots-bypass';
+import { bypassedHosts, getEffectiveRobotsBypassHosts } from './robots-bypass';
 import { collectionKey } from './search-index';
 import {
   type ArtifactVisibility,
   type OptionalStorageBindings,
-  r2DerivedKey,
-  r2PrivateDerivedKey,
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { deliverSignedWebhook, type WebhookConfig, type WebhookEventType } from './webhook';
-
-/** A node reads pages for this long before it hands them over. */
-const STEP_SECONDS = 45;
 
 export interface CrawlJobOptions {
   userId?: string;
@@ -95,7 +90,6 @@ export async function createCrawlJob(params: {
   const { payload, metaDb, selfHost, robotsBypassHosts, now = Date.now() } = params;
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
   const isMemberCaller = isMember(effectiveUserId);
-  const crawlId = `crw_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
   if (metaDb) await crawlsTable(metaDb);
   const running = isMemberCaller && metaDb ? await memberRunningCrawls(metaDb, effectiveUserId) : 0;
   const overRate = isMemberCaller && Boolean(metaDb) && isMemberJobRateOver(`crawl:${effectiveUserId}`, now);
@@ -106,19 +100,27 @@ export async function createCrawlJob(params: {
     url: normalizeAddress(payload.url),
     ...(webhook && typeof webhook === 'object' && !Array.isArray(webhook) ? { webhook: { ...webhook, url: normalizeAddress(webhook.url) } } : {}),
   };
-  const { refusal, rootUrl, options, stored, collection } = callCoreWasm<{
+  const bypassHosts =
+    payload.respectRobots === false || payload.robots === false ? ((await robotsBypassHosts?.()) ?? []) : undefined;
+  const { refusal, crawlId, rootUrl, options, stored, collection } = callCoreWasm<{
     refusal?: Refusal;
+    crawlId: string;
     rootUrl: string;
     options: CrawlJobOptions;
     stored: unknown;
     collection: string;
-  }>('crawl_request', { payload: asked, selfHost, userId: effectiveUserId, crawlId, canStore: Boolean(metaDb), isMember: isMemberCaller, overRate, running });
+  }>('crawl_request', {
+    payload: asked,
+    selfHost,
+    userId: effectiveUserId,
+    rawUuid: crypto.randomUUID(),
+    canStore: Boolean(metaDb),
+    isMember: isMemberCaller,
+    overRate,
+    running,
+    ...(bypassHosts !== undefined ? { robotsBypassHosts: bypassHosts } : {}),
+  });
   if (refusal) return { ok: false, ...refusal };
-  if (options.respectRobots === false) {
-    const asksToIgnore = JSON.stringify({ options: { respectRobots: false }, requests: [{ url: rootUrl }] });
-    const robots = validateCallRobotsPolicy(asksToIgnore, (await robotsBypassHosts?.()) ?? []);
-    if (!robots.ok) return { ok: false, status: 400, error: 'robots_required', message: robots.message };
-  }
   if (isMemberCaller) recordMemberJobStart(`crawl:${effectiveUserId}`, now);
 
   await metaDb!
@@ -260,34 +262,55 @@ interface NodeCrawlPage {
 
 async function storeCrawledPage(run: CrawlRun, userId: string, page: NodeCrawlPage): Promise<void> {
   const { env, options } = run;
-  const isPrivate = userId !== 'owner' || options.visibility === 'private';
   const markdown = (page.markdown ?? '').trim();
-  const title = page.title ?? page.metadata?.title;
+  const sha = markdown ? await sha256Hex(markdown) : undefined;
+  const prep = callCoreWasm<{
+    isPrivate: boolean;
+    title?: string;
+    r2Key?: string;
+    inlineMaxChars: number;
+    previewMaxChars: number;
+    indexOwner: string;
+  }>('crawl_prepare_page', {
+    userId,
+    visibility: options.visibility ?? '',
+    pageTitle: page.title ?? '',
+    metaTitle: page.metadata?.title ?? '',
+    contentSha256: sha ?? '',
+    pipelineVersion: SCRAPE_PIPELINE_VERSION,
+  });
   let r2Key: string | undefined;
-  let sha: string | undefined;
-  if (markdown) {
-    sha = await sha256Hex(markdown);
-    if (env.ARTIFACTS) {
-      const key = isPrivate
-        ? r2PrivateDerivedKey(userId, SCRAPE_PIPELINE_VERSION, 'markdown', sha)
-        : r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha);
-      r2Key = await env.ARTIFACTS.put(key, markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).then(() => key, () => undefined);
-    }
+  if (markdown && prep.r2Key && env.ARTIFACTS) {
+    r2Key = await env.ARTIFACTS.put(prep.r2Key, markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).then(
+      () => prep.r2Key,
+      () => undefined,
+    );
   }
   await insertCrawlPage(env.META!, {
-    crawlId: run.crawlId, userId, url: page.url, status: page.status, outcome: 'ok',
+    crawlId: run.crawlId,
+    userId,
+    url: page.url,
+    status: page.status,
+    outcome: 'ok',
     ...(page.warnings?.length ? { warnings: page.warnings } : {}),
-    ...(title ? { title } : {}), ...(sha ? { sha } : {}), ...(r2Key ? { r2Key } : { inline: markdown.slice(0, 262_144) }),
+    ...(prep.title ? { title: prep.title } : {}),
+    ...(sha ? { sha } : {}),
+    ...(r2Key ? { r2Key } : { inline: markdown.slice(0, prep.inlineMaxChars) }),
   });
   if (env.SEARCH && options.collectionId) {
     await indexPage(env.SEARCH, {
-      collectionId: collectionKey(options.collectionId, userId, isPrivate),
-      page: { url: page.url, markdown, ...(title ? { title } : {}), ...(page.contentState ? { contentState: page.contentState } : {}) },
-      owner: isPrivate ? userId : '',
+      collectionId: collectionKey(options.collectionId, userId, prep.isPrivate),
+      page: { url: page.url, markdown, ...(prep.title ? { title: prep.title } : {}), ...(page.contentState ? { contentState: page.contentState } : {}) },
+      owner: prep.indexOwner,
       now: Date.now(),
     });
   }
-  await sendCrawlEvent(run, 'crawl.page', { url: page.url, status: page.status, title, markdownPreview: markdown.slice(0, 2_000) });
+  await sendCrawlEvent(run, 'crawl.page', {
+    url: page.url,
+    status: page.status,
+    title: prep.title,
+    markdownPreview: markdown.slice(0, prep.previewMaxChars),
+  });
 }
 
 /** A repeated step stores no page twice. */
@@ -365,14 +388,17 @@ export async function executeCrawlJob(params: CrawlRun & { maxRuntimeMs?: number
   if (!progress) return { status: 'cancelled', fetchedCount: 0, failedCount: 0, discoveredCount: 1 };
   try {
     while (!progress.done) {
-      const left = Math.floor((until - Date.now()) / 1_000);
       if (await isCancelled(params)) break;
-      if (left < 1 && progress.state !== undefined) {
-        // What it read is still a result.
-        if (progress.fetched > 0) break;
-        throw new Error('The crawl was stopped.');
+      const budget = callCoreWasm<{ stop: boolean; problem?: string; stepSeconds: number }>('crawl_step_budget', {
+        remainingMs: until - Date.now(),
+        hasState: progress.state !== undefined,
+        fetched: progress.fetched,
+      });
+      if (budget.stop) {
+        if (budget.problem) throw new Error(budget.problem);
+        break;
       }
-      progress = await crawlStep(params, progress, Math.min(STEP_SECONDS, Math.max(1, left)));
+      progress = await crawlStep(params, progress, budget.stepSeconds);
     }
     return await finishCrawl(params, progress);
   } catch (err) {
@@ -442,13 +468,18 @@ export class CrawlWorkflow extends WorkflowEntrypoint<CrawlWorkflowEnv, CrawlWor
     let progress = fromStep(await step.do('begin', async () => JSON.stringify(await beginCrawl(run))));
     if (!progress) return { crawlId, status: 'cancelled' };
     let problem: string | undefined;
+    const { stepSeconds } = callCoreWasm<{ stepSeconds: number }>('crawl_step_budget', {
+      remainingMs: 60_000,
+      hasState: false,
+      fetched: 0,
+    });
     try {
       for (let n = 1; !progress.done; n++) {
         const before: CrawlProgress = progress;
         const saved = await step.do(
           `read pages ${n}`,
           { retries: { limit: 6, delay: '10 seconds', backoff: 'exponential' }, timeout: '3 minutes' },
-          async () => JSON.stringify((await isCancelled(run)) ? { ...before, done: true } : await crawlStep(run, before, STEP_SECONDS)),
+          async () => JSON.stringify((await isCancelled(run)) ? { ...before, done: true } : await crawlStep(run, before, stepSeconds)),
         );
         progress = fromStep(saved) ?? before;
       }
@@ -474,12 +505,6 @@ interface CrawlWorkflowEnv extends OptionalStorageBindings {
   EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
 }
 
-/** Crawls with at most this many pages return their pages inline unless the caller sets `async: true`. */
-export const SMALL_CRAWL_SYNC_LIMIT = 5;
-/** How long a small crawl call waits for the crawl to finish before falling back to `{ status: 'queued', crawlId }`. */
-export const SMALL_CRAWL_SYNC_WAIT_MS = 25_000;
-const SMALL_CRAWL_TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
-
 /**
  * Polls a just-dispatched crawl until it reaches a terminal status or `waitMs` elapses. Returns the same body a
  * `{ crawlId }` poll returns (pages included) once the crawl is done, or `null` if it is still running, so the caller
@@ -496,8 +521,8 @@ export async function waitForSmallCrawl(params: {
 }): Promise<{ crawl: Record<string, unknown>; errorStatus?: number } | null> {
   const now = params.now ?? Date.now;
   const sleep = params.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const deadline = now() + (params.waitMs ?? SMALL_CRAWL_SYNC_WAIT_MS);
-  let delayMs = 250;
+  const startMs = now();
+  let delayMs = 0;
   for (;;) {
     const st = await getCrawlJobStatus({
       crawlId: params.crawlId,
@@ -506,13 +531,20 @@ export async function waitForSmallCrawl(params: {
       userId: params.userId,
     });
     if (!st.ok) return null;
-    if (SMALL_CRAWL_TERMINAL_STATUSES.has(String(st.crawl.status))) {
+    const waitLimit =
+      params.waitMs ??
+      callCoreWasm<{ defaultWaitMs: number }>('crawl_poll_step', { status: '', delayMs: 0, remainingMs: 1 }).defaultWaitMs;
+    const poll = callCoreWasm<{ terminal: boolean; giveUp: boolean; sleepMs: number; nextDelayMs: number }>('crawl_poll_step', {
+      status: String(st.crawl.status),
+      delayMs,
+      remainingMs: startMs + waitLimit - now(),
+    });
+    if (poll.terminal) {
       return { crawl: st.crawl, ...(st.errorStatus !== undefined ? { errorStatus: st.errorStatus } : {}) };
     }
-    const remaining = deadline - now();
-    if (remaining <= 0) return null;
-    await sleep(Math.min(delayMs, remaining));
-    delayMs = Math.min(delayMs * 2, 2_000);
+    if (poll.giveUp) return null;
+    await sleep(poll.sleepMs);
+    delayMs = poll.nextDelayMs;
   }
 }
 
@@ -523,9 +555,11 @@ export async function getCrawlJobStatus(params: {
   userId?: string;
   offset?: number;
   limit?: number;
+  offsetStr?: string;
+  limitStr?: string;
   now?: number;
 }): Promise<{ ok: true; crawl: Record<string, unknown>; errorStatus?: number } | { ok: false; status: number; error: string }> {
-  const { crawlId, metaDb, bucket, offset = 0, limit = 25, now = Date.now() } = params;
+  const { crawlId, metaDb, bucket, offset, limit, offsetStr, limitStr, now = Date.now() } = params;
   if (!metaDb) return { ok: false, status: 503, error: 'tracking_not_configured' };
   await crawlsTable(metaDb);
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
@@ -551,8 +585,6 @@ export async function getCrawlJobStatus(params: {
     }>();
   if (!row) return { ok: false, status: 404, error: 'crawl_not_found' };
 
-  const parsedOpts = parseOptions(row.options_json);
-  const isPrivateCrawl = effectiveUserId !== 'owner' || parsedOpts.visibility === 'private';
   await crawlPagesTable(metaDb);
 
   const crawlPagesAgg = await metaDb
@@ -568,16 +600,23 @@ export async function getCrawlJobStatus(params: {
     .first<{ ok_cnt: number | null; fail_cnt: number | null; last_fetched_at: number | null }>()
     .catch(() => null);
 
-  const asked = { offset: Math.floor(offset), limit: Math.floor(limit) };
-  const { record, ended, reply, ...range } = callCoreWasm<CrawlState>('crawl_status', {
+  const { record, ended, reply, isPrivate, allowedKeyPrefix, errorStatus, ...range } = callCoreWasm<CrawlState>('crawl_status', {
     record: {
-      id: row.id, userId: effectiveUserId, rootUrl: row.root_url, status: row.status, private: isPrivateCrawl,
-      collectionId: parsedOpts.collectionId, limit: Math.floor(Number(parsedOpts.limit)) || 0,
+      id: row.id,
+      userId: effectiveUserId,
+      rootUrl: row.root_url,
+      status: row.status,
       counts: { discovered: row.discovered_count, fetched: row.fetched_count, failed: row.failed_count },
-      createdAt: row.created_at, updatedAt: row.updated_at, finishedAt: row.finished_at,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      finishedAt: row.finished_at,
     },
+    optionsJson: row.options_json ?? '{}',
     stored: { fetched: crawlPagesAgg?.ok_cnt ?? 0, failed: crawlPagesAgg?.fail_cnt ?? 0, lastFetchedAt: crawlPagesAgg?.last_fetched_at ?? 0 },
-    ...asked,
+    ...(offset !== undefined ? { offset } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+    ...(offsetStr !== undefined ? { offsetStr } : {}),
+    ...(limitStr !== undefined ? { limitStr } : {}),
     now,
   });
   if (ended) {
@@ -615,16 +654,15 @@ export async function getCrawlJobStatus(params: {
           warnings_json: string | null;
         }>()
     ).results ?? [];
-  const keyPrefix = isPrivateCrawl ? `private/${effectiveUserId}/` : 'derived/';
   const data = await Promise.all(
     rows.map(async (p) => {
-      const stored = bucket && p.r2_key?.startsWith(keyPrefix) ? await bucket.get(p.r2_key) : null;
+      const stored = bucket && p.r2_key?.startsWith(allowedKeyPrefix) ? await bucket.get(p.r2_key) : null;
       const markdown = stored ? await stored.text() : p.markdown_inline;
       return {
         url: p.url,
         status: p.status,
         outcome: p.outcome,
-        ...(isPrivateCrawl ? { visibility: 'private' as const } : {}),
+        ...(isPrivate ? { visibility: 'private' as const } : {}),
         ...(p.title ? { title: p.title } : {}),
         ...(markdown !== null ? { markdown } : {}),
         ...(p.warnings_json ? { warnings: JSON.parse(p.warnings_json) as string[] } : {}),
@@ -633,9 +671,7 @@ export async function getCrawlJobStatus(params: {
     }),
   );
 
-  const trace = Array.isArray(parsedOpts.trace) && parsedOpts.trace.length > 0 ? { trace: parsedOpts.trace } : {};
-  const errorStatus = typeof parsedOpts.errorStatus === 'number' ? parsedOpts.errorStatus : undefined;
-  return { ok: true, crawl: { ...reply, ...trace, data }, ...(errorStatus !== undefined ? { errorStatus } : {}) };
+  return { ok: true, crawl: { ...reply, data }, ...(errorStatus !== undefined ? { errorStatus } : {}) };
 }
 
 /** A crawl as Go describes it (`internal/crawljob`): its record brought up to date, and the reply without the pages. */
@@ -646,14 +682,9 @@ interface CrawlState {
   reply: Record<string, unknown>;
   offset: number;
   limit: number;
-}
-
-function parseOptions(json: string | undefined): Record<string, unknown> {
-  try {
-    return (JSON.parse(json ?? '{}') as Record<string, unknown> | null) ?? {};
-  } catch {
-    return {};
-  }
+  isPrivate: boolean;
+  allowedKeyPrefix: string;
+  errorStatus?: number;
 }
 
 export async function cancelCrawlJob(
@@ -677,15 +708,11 @@ export async function cancelCrawlJob(
     .prepare('SELECT status, options_json FROM crawls WHERE id = ? AND user_id = ? LIMIT 1')
     .bind(crawlId, effectiveUserId)
     .first<{ status: string; options_json?: string }>();
-  if ((res.meta?.changes ?? 0) === 0 && !row) {
-    return { ok: false, status: 404 };
-  }
-  const isPrivateCrawl = effectiveUserId !== 'owner' || parseOptions(row?.options_json).visibility === 'private';
-  return {
-    ok: true,
-    status: 200,
-    ...(isPrivateCrawl ? { visibility: 'private' as const } : {}),
-  };
+  return callCoreWasm('crawl_cancel', {
+    userId: effectiveUserId,
+    optionsJson: row?.options_json ?? '{}',
+    found: (res.meta?.changes ?? 0) > 0 || Boolean(row),
+  });
 }
 
 /** Turns instructions in plain words (`prompt`) into the parameters of a crawl. */

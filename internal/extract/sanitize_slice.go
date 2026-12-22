@@ -713,6 +713,29 @@ func SanitizeFullMarkdownDocumentForArtifact(fullMD string) string {
 	return SanitizeMarkdownPageSlice(norm, 0, norm, false, nil)
 }
 
+// SanitizeStoredMarkdown cleans a stored Markdown document (taking the fast path when cleaned is true and no code
+// fences are present) and computes its slice checkpoints in one pass.
+func SanitizeStoredMarkdown(raw string, cleaned bool, stepChars int) (text string, byteLength int, checkpoints []MarkdownSliceCheckpoint) {
+	if cleaned {
+		text = strings.ReplaceAll(raw, "\x00", "")
+		text = StripInvisibleSmugglingChars(text)
+		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+		if strings.Contains(text, "```") || strings.Contains(text, "~~~") {
+			text = SanitizeFullMarkdownDocumentForArtifact(text)
+		}
+	} else {
+		text = SanitizeFullMarkdownDocumentForArtifact(raw)
+	}
+	if stepChars <= 0 {
+		stepChars = 16_384
+	}
+	checkpoints = ComputeMarkdownSliceCheckpoints(text, stepChars)
+	if checkpoints == nil {
+		checkpoints = []MarkdownSliceCheckpoint{}
+	}
+	return text, len(text), checkpoints
+}
+
 // StripMarkdownTableDividerLinesLinear replaces GFM table alignment divider lines (`/^\|?[ \t:-]+\|[ \t|:-]*$/gm`)
 // with `' '` in strictly linear O(N) time without regular-expression backtracking.
 func StripMarkdownTableDividerLinesLinear(s string) string {

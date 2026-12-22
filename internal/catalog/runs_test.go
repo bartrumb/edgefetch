@@ -82,3 +82,37 @@ func TestIsBaselineFor(t *testing.T) {
 		}
 	}
 }
+
+func TestHasRoomAtRefusalAndFinishRun(t *testing.T) {
+	stale := ActiveRun{Bucket: "u1", IsOwner: false, Since: 1000}
+	if !HasRoomAt([]ActiveRun{stale, stale}, ActiveRun{Bucket: "u1", IsOwner: false}, 1000+MaxActiveMs) {
+		t.Fatal("stale active runs past MaxActiveMs must be ignored")
+	}
+	if HasRoomAt([]ActiveRun{stale, stale}, ActiveRun{Bucket: "u1", IsOwner: false}, 1000+MaxActiveMs-1) {
+		t.Fatal("live active runs under MaxActiveMs must block caller")
+	}
+	if !IsPrivateRun("gh_1", "") || IsPrivateRun("owner", "") || !IsPrivateRun("owner", "private") {
+		t.Fatal("IsPrivateRun mismatch")
+	}
+	if ref := Refusal("catalog_busy", ""); ref.Status != 429 || ref.Body["error"] != "catalog_busy" {
+		t.Fatalf("ref=%+v", ref)
+	}
+	failOut, err := FinishRun(FinishRunInput{
+		UserID: "owner", RunSummary: map[string]any{"catalogId": "cat_1"}, AnswerStatus: 503, HasCatalog: false,
+		AnswerBody: map[string]any{"status": "challenged", "reason": "waf"}, Now: "2026-01-01T00:00:00Z",
+	})
+	if err != nil || !failOut.Failed || failOut.Summary["status"] != "challenged" || failOut.Summary["reason"] != "waf" {
+		t.Fatalf("failOut=%+v err=%v", failOut, err)
+	}
+	before := 100
+	okOut, err := FinishRun(FinishRunInput{
+		UserID:       "gh_2",
+		RunSummary:   map[string]any{"catalogId": "cat_1", "createdAt": "2026-01-01T00:00:00Z", "origin": "https://shop.test"},
+		AnswerStatus: 200, HasCatalog: true,
+		AnswerBody:     map[string]any{"ok": true, "status": "complete", "products": float64(5)},
+		BeforeProducts: &before, Now: "2026-01-01T00:01:00Z",
+	})
+	if err != nil || okOut.Failed || !okOut.ShouldDiff || okOut.Summary["warning"] != "shrink" || okOut.ProductsKey != "private/gh_2/catalog/cat_1.ndjson" || okOut.HashesKey != "private/gh_2/catalog/cat_1.hashes.json" {
+		t.Fatalf("okOut=%+v err=%v", okOut, err)
+	}
+}

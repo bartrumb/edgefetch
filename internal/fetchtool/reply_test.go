@@ -199,3 +199,15 @@ func TestRefusedPagesCount(t *testing.T) {
 		t.Errorf("%v", got.Summary)
 	}
 }
+
+func TestPlanRawFallback(t *testing.T) {
+	p := Plan{InlineChars: 5}
+	got := p.RawFallback(502, "agent:s1", "hello world")
+	if !got.IsError || got.Fields["via"] != "agent:s1" || got.Fields["httpStatus"] != 502 || got.Fields["raw"] != "hello" {
+		t.Fatalf("RawFallback=%+v", got)
+	}
+	ok := p.RawFallback(200, "agent:s1", "hi")
+	if ok.IsError || ok.Fields["raw"] != "hi" {
+		t.Fatalf("RawFallback ok=%+v", ok)
+	}
+}

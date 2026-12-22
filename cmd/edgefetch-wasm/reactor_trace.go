@@ -126,8 +126,6 @@ func handleTraceRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "redact_url":
 		return changeText(payload, otlp.URL)
-	case "redact_text":
-		return changeText(payload, otlp.ErrorText)
 
 	case "rate_limit_key": // what the attempts of this caller are counted under
 		return changeText(payload, publichost.ClientRateLimitKey)

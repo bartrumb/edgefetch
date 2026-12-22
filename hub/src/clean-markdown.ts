@@ -1,8 +1,9 @@
 /** Stored Markdown as it may be shown: cleaned by Go once, then kept in memory for the next page of the same document. */
 import { sha256Hex } from './bytes';
-import { type Checkpoint, checkpointsOf, cleanDocument, fitOneCall, stripInvisible } from './markdown-checks';
+import { type Checkpoint, fitOneCall } from './markdown-checks';
 import { SizeCappedCache } from './size-capped-cache';
 import { sanitizeStorageUserId } from './storage';
+import { callCoreWasmRaw } from './wasm-bridge';
 
 export interface CleanMarkdown {
   rawSha256: string;
@@ -39,13 +40,16 @@ export async function cleanMarkdown(
 
   const stored = new TextDecoder().decode(bytes);
   const raw = fitOneCall(stored);
-  let text = doc.cleaned ? stripInvisible(raw.replace(/\0/g, '')).replace(/\r\n?/g, '\n') : raw;
-  if (!doc.cleaned || text.includes('```') || text.includes('~~~')) text = cleanDocument(text);
+  const { text, byteLength, checkpoints } = callCoreWasmRaw<{ text: string; byteLength: number; checkpoints: Checkpoint[] }>(
+    'clean_stored_markdown',
+    { cleaned: doc.cleaned },
+    raw,
+  );
   const clean: CleanMarkdown = {
     rawSha256,
     text,
-    byteLength: new TextEncoder().encode(text).byteLength,
-    checkpoints: checkpointsOf(text),
+    byteLength,
+    checkpoints,
     sourceTruncated: raw.length < stored.length,
   };
   pool?.set(doc.key, clean, text.length);

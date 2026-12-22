@@ -34,7 +34,7 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 		if !ok {
 			return map[string]any{"refusal": artifactpage.InvalidID}, true, nil
 		}
-		out := map[string]any{"kind": kind, "sha": sha, "offset": 0, "limit": artifactpage.Limit(0)}
+		out := map[string]any{"kind": kind, "sha": sha, "offset": 0, "limit": artifactpage.Limit(0), "notFound": artifactpage.NotFound}
 		if p.Offset != nil {
 			out["offset"] = clampRangeInt(*p.Offset, 0, math.MaxInt32)
 		}
@@ -42,6 +42,20 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 			out["limit"] = artifactpage.Limit(clampRangeInt(*p.Limit, 1, math.MaxInt32))
 		}
 		return out, true, nil
+
+	case "artifact_http_open":
+		var p artifactpage.HTTPRequest
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return artifactpage.OpenHTTP(p), true, nil
+
+	case "artifact_http_headers":
+		var p artifactpage.DownloadHeadersInput
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"headers": artifactpage.DownloadHeaders(p)}, true, nil
 
 	case "artifact_page": // `splits` lists the units of the text that a cut must not stand before
 		var p struct {
@@ -57,17 +71,42 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 
 	case "artifact_search_start":
 		var p struct {
-			Args  map[string]any `json:"args"`
-			Scope string         `json:"scope"`
+			Args   map[string]any `json:"args"`
+			Scope  string         `json:"scope"`
+			ID     string         `json:"id"`
+			Format string         `json:"format"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		q, qErr := artifactsearch.ParseQuery(p.Args, p.Scope)
+		scope := p.Scope
+		var normID string
+		var isSet bool
+		if scope == "" && p.ID != "" {
+			normID, isSet, scope = artifactsearch.Scope(p.ID, p.Format)
+		}
+		q, qErr := artifactsearch.ParseQuery(p.Args, scope)
 		if qErr != nil {
 			return artifactSearchError(qErr), true, nil
 		}
-		return map[string]any{"ok": true, "state": artifactsearch.NewScanner(q, true)}, true, nil
+		out := map[string]any{
+			"ok":             true,
+			"state":          artifactsearch.NewScanner(q, true),
+			"scope":          scope,
+			"notTextRefusal": artifactSearchHubError(artifactsearch.NotTextError),
+		}
+		if p.ID != "" {
+			kind, sha, ok := artifactpage.ReadID(p.ID)
+			if !ok {
+				return map[string]any{"ok": false, "status": artifactpage.InvalidID.Status, "error": artifactpage.InvalidID.Code, "message": artifactpage.InvalidID.Message}, true, nil
+			}
+			out["id"] = normID
+			out["isSet"] = isSet
+			out["kind"] = kind
+			out["sha"] = sha
+			out["notFound"] = artifactpage.NotFound
+		}
+		return out, true, nil
 
 	case "artifact_search_finish":
 		var p struct {
@@ -128,6 +167,10 @@ func handleArtifactSearchRawRPC(op string, meta json.RawMessage, chunk string) (
 
 func artifactSearchError(e *artifactsearch.Error) map[string]any {
 	return map[string]any{"ok": false, "status": e.Status, "error": e.Code, "message": e.Message}
+}
+
+func artifactSearchHubError(e *artifactsearch.Error) map[string]any {
+	return map[string]any{"ok": false, "status": e.Status, "via": "hub", "error": e.Code, "message": e.Message}
 }
 
 func clampRangeInt(v float64, lo, hi int) int {

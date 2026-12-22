@@ -9,11 +9,8 @@
  */
 import type { ArtifactRetention } from './storage';
 import { readVerifiedObject, storageKey } from './storage';
-import { callCoreWasmRaw } from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-/** Most text in one set and in one block, and the index size cap (Go `artifactset.MaxBytes`, `MaxBlockBytes`, `MaxIndexBytes`). */
-export const MAX_ARTIFACT_SET_BYTES = 256 << 20;
-const MAX_ARTIFACT_SET_INDEX_BYTES = 128 << 10;
 /** Blocks fetched ahead of the one a search is reading. */
 const SEARCH_READ_AHEAD = 2;
 
@@ -40,14 +37,6 @@ export interface ArtifactSetSummary {
 
 type SetFailure = { ok: false; status: number; via?: 'hub'; error: string; message?: string };
 
-const NOT_FOUND: SetFailure = {
-  ok: false,
-  status: 404,
-  via: 'hub',
-  error: 'artifact_not_found',
-  message: 'Artifact was not found or has expired.',
-};
-
 /** R2 key of one part. `userId` is set for a private set. */
 export function r2SetPartKey(kind: ArtifactSetPartKind, retention: ArtifactRetention, blobSha256: string, userId?: string): string {
   return storageKey({ kind, retention, sha256: blobSha256, userId });
@@ -58,7 +47,7 @@ export function checkArtifactSetIndex(
   indexJson: string,
   sha: string,
   retention: ArtifactRetention,
-): { ok: true; summary: ArtifactSetSummary; blocks: ArtifactSetBlock[] } | SetFailure {
+): { ok: true; summary: ArtifactSetSummary; blocks: ArtifactSetBlock[]; blockTuples: Array<[string, string]> } | SetFailure {
   return callCoreWasmRaw('artifact_set_check', { sha, retention }, indexJson);
 }
 
@@ -80,33 +69,39 @@ interface FoundSet {
 }
 
 async function findSet(p: ArtifactSetLookup): Promise<FoundSet | SetFailure> {
-  const order: ArtifactRetention[] = p.retention === 'stored' ? ['stored', 'transient'] : ['transient', 'stored'];
-  const scopes: Array<string | undefined> = [...(p.userId ? [p.userId] : []), ...(p.privateOnly ? [] : [undefined])];
-  for (const owner of scopes) {
-    for (const retention of order) {
-      const obj = await p.bucket.get(r2SetPartKey('set-index', retention, p.sha, owner));
-      if (!obj) continue;
-      const index = await readVerifiedObject(obj, undefined, MAX_ARTIFACT_SET_INDEX_BYTES);
-      if (!index.ok) return { ...index, via: 'hub' };
-      return {
-        ok: true,
-        indexJson: new TextDecoder().decode(index.bytes),
-        retention,
-        readBlock: async (b) => {
-          const part = await p.bucket.get(r2SetPartKey('set-block', retention, b.blob, owner));
-          if (!part) return NOT_FOUND;
-          const read = await readVerifiedObject(part, b.content, b.bytes);
-          if (!read.ok) return { ...read, via: 'hub' };
-          // A leading byte order mark is part of the text; offsets count it.
-          const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(read.bytes);
-          return read.bytes.byteLength === b.bytes && text.length === b.chars
-            ? { ok: true, text }
-            : { ok: false, status: 422, via: 'hub', error: 'content_hash_mismatch' };
-        },
-      };
-    }
+  const plan = callCoreWasm<{
+    maxIndexBytes: number;
+    notFound: SetFailure;
+    lookups: Array<{ key: string; retention: ArtifactRetention; owner?: string }>;
+  }>('artifact_set_plan', {
+    sha: p.sha,
+    retention: p.retention ?? '',
+    userId: p.userId ?? '',
+    privateOnly: p.privateOnly,
+  });
+  for (const { key, retention, owner } of plan.lookups) {
+    const obj = await p.bucket.get(key);
+    if (!obj) continue;
+    const index = await readVerifiedObject(obj, undefined, plan.maxIndexBytes);
+    if (!index.ok) return { ...index, via: 'hub' };
+    return {
+      ok: true,
+      indexJson: new TextDecoder().decode(index.bytes),
+      retention,
+      readBlock: async (b) => {
+        const part = await p.bucket.get(r2SetPartKey('set-block', retention, b.blob, owner));
+        if (!part) return plan.notFound;
+        const read = await readVerifiedObject(part, b.content, b.bytes);
+        if (!read.ok) return { ...read, via: 'hub' };
+        // A leading byte order mark is part of the text; offsets count it.
+        const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(read.bytes);
+        return read.bytes.byteLength === b.bytes && text.length === b.chars
+          ? { ok: true, text }
+          : { ok: false, status: 422, via: 'hub', error: 'content_hash_mismatch' };
+      },
+    };
   }
-  return NOT_FOUND;
+  return plan.notFound;
 }
 
 /** The text around `[offset, offset + limit)`: whole blocks, starting at `base` in the document. */

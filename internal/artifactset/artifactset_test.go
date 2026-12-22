@@ -131,3 +131,14 @@ func TestSHAFromID(t *testing.T) {
 		}
 	}
 }
+
+func TestBlockTupleAndBlockTuples(t *testing.T) {
+	if got := BlockTuple(hash("a"), 42); got != hash("a")+":42" {
+		t.Fatalf("BlockTuple=%q", got)
+	}
+	idx := &Index{Blocks: []Block{{Blob: hash("1"), Content: hash("a"), Bytes: 123}}}
+	tuples := idx.BlockTuples()
+	if len(tuples) != 1 || tuples[0][0] != hash("1") || tuples[0][1] != hash("a")+":123" {
+		t.Fatalf("tuples=%+v", tuples)
+	}
+}

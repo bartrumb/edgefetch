@@ -3,6 +3,7 @@ package extract
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -80,5 +81,49 @@ func TestHasPageBesidesAPI(t *testing.T) {
 		if got := KeyedRefusalStatus(status); got != want {
 			t.Errorf("%d: %d", status, got)
 		}
+	}
+}
+
+func TestDecideOfficialAPIOutcomeFormatErrorAndSanitizeStoredMarkdown(t *testing.T) {
+	ve := DecideOfficialAPIOutcome(OfficialAPIDecisionInput{
+		Phase: "key", AdapterID: "fred", APIURL: "https://api.stlouisfed.org/x", PageURL: "https://fred.stlouisfed.org/x",
+		Outcome: "vault_error", Status: 503, Error: "vault_error", Provider: "fred", Message: "locked",
+	})
+	if !ve.Refuse || ve.Status != 503 || ve.Body["outcome"] != "vault_error" {
+		t.Fatalf("vault_error=%+v", ve)
+	}
+	fb := DecideOfficialAPIOutcome(OfficialAPIDecisionInput{
+		Phase: "key", AdapterID: "fred", APIURL: "https://api.stlouisfed.org/x", PageURL: "https://fred.stlouisfed.org/x",
+		Outcome: "missing_key", Status: 401,
+	})
+	if fb.Refuse || !fb.HasPage {
+		t.Fatalf("expected page fallback, got %+v", fb)
+	}
+	wm := DecideOfficialAPIOutcome(OfficialAPIDecisionInput{
+		Phase: "fetch", AdapterID: "walmart", APIURL: "https://api.walmart.com/x", PageURL: "https://www.walmart.com/ip/1",
+		Status: 500, Error: "upstream_http_500", Message: "bad",
+	})
+	if !wm.Refuse || wm.Status != 502 || wm.Body["adapter"] != "walmart" {
+		t.Fatalf("walmart=%+v", wm)
+	}
+	origErr := FormatKeyedFetchError("origin_pin_mismatch", 0, "", nil, nil)
+	if origErr.Status != 403 || origErr.Error != "origin_pin_mismatch" {
+		t.Fatalf("origErr=%+v", origErr)
+	}
+	httpErr := FormatKeyedFetchError("upstream_http", 429, "https://api.test/?k=secret1234", []string{"secret1234"}, strings.TrimSpace)
+	if httpErr.Status != 429 || httpErr.Error != "upstream_http_429" || strings.Contains(httpErr.Message, "secret1234") {
+		t.Fatalf("httpErr=%+v", httpErr)
+	}
+	scrubbed := ScrubSecretsFromText("err token=mysecret9999 Bearer abcdefghij", []string{"mysecret9999"}, strings.TrimSpace)
+	if strings.Contains(scrubbed, "mysecret9999") {
+		t.Fatalf("ScrubSecretsFromText leaked secret: %q", scrubbed)
+	}
+	md, n, cps := SanitizeStoredMarkdown("hi\x00\u200B\r\nthere", true, 64)
+	if md != "hi\nthere" || n != len("hi\nthere") || cps == nil {
+		t.Fatalf("SanitizeStoredMarkdown fast=%q n=%d cps=%v", md, n, cps)
+	}
+	md2, _, _ := SanitizeStoredMarkdown("```html\n<script>1</script>\n```\n<img onerror=1>", true, 64)
+	if strings.Contains(md2, "<img") {
+		t.Fatalf("SanitizeStoredMarkdown fenced must sanitize prose: %q", md2)
 	}
 }

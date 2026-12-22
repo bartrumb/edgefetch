@@ -4,7 +4,7 @@
  */
 
 import { isSafePublicHttpsUrl } from './mcp-registry';
-import { redactText, redactUrl } from './otlp-export';
+import { redactUrl } from './otlp-export';
 import { checkRobotsTxt } from './robots';
 import { callCoreWasm, callCoreWasmRawString } from './wasm-bridge';
 
@@ -66,7 +66,7 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
     const signal = AbortSignal.timeout(timeoutMs);
     try {
       const reply = await send(url, params, rules.userAgent, fetchFn, signal);
-      if (!reply) return refuse(403, 'origin_pin_mismatch', 'API key fetch origin mismatch');
+      if (!reply) return callCoreWasm<KeyedReply>('official_api_error', { kind: 'origin_pin_mismatch' });
       if (reply.status >= 300 && reply.status < 400) return await refuseRedirect(reply, url);
       return await readReply(reply, url, rules.maxBytes, signal, secrets);
     } catch (e) {
@@ -117,7 +117,7 @@ async function readReply(reply: Response, url: URL, maxBytes: number, signal: Ab
   const { text, truncated } = await readLimitedText(reply.body, maxBytes, signal);
   const { status } = reply;
   if (!reply.ok) {
-    return refuse(status, `upstream_http_${status}`, scrubSecretFromText(`Official API returned HTTP ${status} for ${finalUrl}`, secrets));
+    return callCoreWasm<KeyedReply>('official_api_error', { kind: 'upstream_http', status, finalUrl, secrets });
   }
   // Some APIs repeat the key in their reply, for example in the address of the next page.
   const body = redactSecretsInBody(text, secrets);
@@ -206,8 +206,8 @@ const REDACT_BOUNDARY_CHARS = 6_144;
  * a time, so a long body goes in chunks, and the text around each cut is checked for a secret that the cut would split.
  */
 export function redactSecretsInBody(body: string, secrets: readonly string[]): string {
-  const meta = { secrets: secrets.filter((s) => s && s.length >= 4) };
-  if (!body || meta.secrets.length === 0) return body;
+  if (!body || secrets.length === 0) return body;
+  const meta = { secrets };
   const redact = (text: string) => callCoreWasmRawString('redact_secrets_in_body', meta, text);
   let out = '';
   let pos = 0;
@@ -234,5 +234,6 @@ export function redactSecretsInBody(body: string, secrets: readonly string[]): s
 }
 
 export function scrubSecretFromText(text: string, secrets: readonly string[]): string {
-  return redactSecretsInBody(redactText(redactSecretsInBody(text, secrets)), secrets);
+  const input = text.length > REDACT_CHUNK_CHARS ? redactSecretsInBody(text, secrets).slice(0, REDACT_BOUNDARY_CHARS) : text;
+  return callCoreWasmRawString('scrub_secrets_from_text', { secrets }, input);
 }

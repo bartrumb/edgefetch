@@ -5,12 +5,16 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // maxRobotsRedirects is how many redirects of /robots.txt count (RFC 9309, 2.3.1.2).
-const maxRobotsRedirects = 5
+const (
+	maxRobotsRedirects  = 5
+	minRetryRemainingMs = 400
+)
 
 var redirectStatuses = []int{301, 302, 303, 307, 308}
 
@@ -30,9 +34,10 @@ type RobotsAnswer struct {
 	// Next is the address to ask, or where a redirect leads: "" when it leads nowhere.
 	Next string `json:"next"`
 	// Redirects and Retried say what was done so far.
-	Redirects int    `json:"redirects"`
-	Retried   bool   `json:"retried"`
-	SelfHost  string `json:"selfHost"`
+	Redirects   int    `json:"redirects"`
+	Retried     bool   `json:"retried"`
+	RemainingMs *int64 `json:"remainingMs,omitempty"`
+	SelfHost    string `json:"selfHost"`
 }
 
 // RobotsStep is what to do after it. One field is set.
@@ -50,8 +55,9 @@ type RobotsStep struct {
 // Step decides what to do after an answer. Only public https addresses are asked.
 func (a RobotsAnswer) Step() RobotsStep {
 	isRedirect := slices.Contains(redirectStatuses, a.Status)
+	noRetry := a.Retried || (a.RemainingMs != nil && *a.RemainingMs <= minRetryRemainingMs)
 	switch {
-	case a.Status >= 502 && a.Status <= 504 && !a.Retried:
+	case a.Status >= 502 && a.Status <= 504 && !noRetry:
 		return RobotsStep{Again: true}
 	case a.Status != 0 && RobotsUnreachable(a.Status) != "":
 		return RobotsStep{Refusal: RobotsUnreachable(a.Status)}
@@ -74,4 +80,34 @@ func (a RobotsAnswer) Step() RobotsStep {
 		return RobotsStep{Allowed: true}
 	}
 	return RobotsStep{Ask: true}
+}
+
+// RobotsCheckVerdict is the result of evaluating a robots.txt document for a user agent and path.
+type RobotsCheckVerdict struct {
+	Allowed        bool   `json:"allowed"`
+	AIInputBlocked bool   `json:"aiInputBlocked"`
+	Reason         string `json:"reason,omitempty"`
+}
+
+// CheckRobotsTxt evaluates robots.txt text (dropping any trailing partial line when truncated is true) and builds the
+// caller-facing refusal reason when disallowed.
+func CheckRobotsTxt(text, userAgent, path, pathname string, truncated bool) RobotsCheckVerdict {
+	if truncated {
+		if idx := strings.LastIndexByte(text, '\n'); idx >= 0 {
+			text = text[:idx+1]
+		} else {
+			text = ""
+		}
+	}
+	rules := ParseRobotsTxt(text, userAgent, time.Time{})
+	allowed := rules.Allowed(path)
+	aiBlocked := rules.ContentSignalBlocked()
+	if allowed {
+		return RobotsCheckVerdict{Allowed: true, AIInputBlocked: aiBlocked}
+	}
+	reason := "robots.txt disallowed " + pathname
+	if aiBlocked {
+		reason = "content-signal: ai-input=no in robots.txt"
+	}
+	return RobotsCheckVerdict{Allowed: false, AIInputBlocked: aiBlocked, Reason: reason}
 }

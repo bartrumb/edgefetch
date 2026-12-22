@@ -71,3 +71,30 @@ func TestCutOutsideTheText(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 }
+
+func TestOpenHTTPAndDownloadHeaders(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	if noBucket := OpenHTTP(HTTPRequest{BlobSHA256: sha, HasBucket: false, UserID: "gh_9"}); noBucket.OK || noBucket.Status != 503 || !noBucket.IsPrivate || noBucket.Body["visibility"] != "private" {
+		t.Fatalf("noBucket=%+v", noBucket)
+	}
+	if badID := OpenHTTP(HTTPRequest{BlobSHA256: "MD:" + sha, HasBucket: true}); badID.OK || badID.Status != 400 || badID.Body["error"] != "invalid_blob_sha256" {
+		t.Fatalf("badID=%+v", badID)
+	}
+	plan := OpenHTTP(HTTPRequest{
+		BlobSHA256: "md:" + sha,
+		Query:      map[string]string{"content": "markdown", "format": "json", "retention": "stored", "offset": "10", "limit": "50"},
+		Accept:     "text/plain",
+		UserID:     "owner",
+		HasBucket:  true,
+	})
+	if !plan.OK || plan.Format != "markdown" || plan.Retention != "stored" || !plan.WantsJSON || plan.Offset == nil || *plan.Offset != 10 || plan.Limit == nil || *plan.Limit != 50 {
+		t.Fatalf("plan=%+v", plan)
+	}
+	next := 60
+	hdrs := DownloadHeaders(DownloadHeadersInput{
+		BlobSHA256: "md:" + sha, CacheControl: "private, no-store", TotalBytes: 120, TotalChars: 100, HasMore: true, SourceTruncated: true, NextOffset: &next,
+	})
+	if hdrs["content-security-policy"] != "sandbox" || hdrs["x-artifact-next-offset"] != "60" || hdrs["x-artifact-source-truncated"] != "true" || !strings.Contains(hdrs["content-disposition"], `filename="md-`+sha[:13]+`.txt"`) {
+		t.Fatalf("hdrs=%+v", hdrs)
+	}
+}

@@ -465,3 +465,17 @@ func TestStateStaysSmallWithLargeMatches(t *testing.T) {
 		t.Fatalf("page 2 does not continue page 1: %+v", next)
 	}
 }
+
+func TestScopeAndNotTextError(t *testing.T) {
+	id, isSet, sc := Scope(" SET:aaaa ", "markdown")
+	if id != "set:aaaa" || !isSet || sc != "set:aaaa" {
+		t.Fatalf("set scope=%q %v %q", id, isSet, sc)
+	}
+	id2, isSet2, sc2 := Scope(" md:aaaa ", "markdown")
+	if id2 != "md:aaaa" || isSet2 || sc2 != "md:aaaa|markdown" {
+		t.Fatalf("md scope=%q %v %q", id2, isSet2, sc2)
+	}
+	if NotTextError.Status != 422 || NotTextError.Code != "artifact_not_text" {
+		t.Fatalf("NotTextError=%+v", NotTextError)
+	}
+}

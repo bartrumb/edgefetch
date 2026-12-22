@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 )
 
 func handleCatalogRawRPC(op string, meta json.RawMessage, body string) (any, bool, error) {
@@ -45,9 +46,10 @@ func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 	switch op {
 	case "catalog_read_call":
 		var in struct {
-			Call     map[string]any `json:"call"`
-			SelfHost string         `json:"selfHost"`
-			Run      struct {
+			Call      map[string]any `json:"call"`
+			SelfHost  string         `json:"selfHost"`
+			RequireID bool           `json:"requireId"`
+			Run       struct {
 				CatalogID string `json:"catalogId"`
 				Private   bool   `json:"private"`
 				Now       string `json:"now"`
@@ -63,6 +65,10 @@ func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 			}
 			return map[string]any{"ok": true, "catalogId": call.CatalogID, "wantsRecords": call.WantsRecords, "filter": call.Filter}, true, nil
 		}
+		if in.RequireID {
+			ref := catalog.Refusal("missing_catalog_id", "")
+			return map[string]any{"ok": false, "status": ref.Status, "error": ref.Body["error"], "message": ref.Body["message"]}, true, nil
+		}
 		call.Start.SelfHost = in.SelfHost
 		plan, invalid := catalog.InitCatalogPullPlan(call.Start)
 		if invalid != nil {
@@ -74,11 +80,17 @@ func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 		var in struct {
 			Active []catalog.ActiveRun `json:"active"`
 			Next   catalog.ActiveRun   `json:"next"`
+			Now    int64               `json:"now"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"hasRoom": catalog.HasRoom(in.Active, in.Next)}, true, nil
+		hasRoom := catalog.HasRoomAt(in.Active, in.Next, in.Now)
+		out := map[string]any{"hasRoom": hasRoom}
+		if !hasRoom {
+			out["refusal"] = catalog.Refusal("catalog_busy", "")
+		}
+		return out, true, nil
 
 	case "catalog_runs_to_forget":
 		var in struct {
@@ -100,18 +112,47 @@ func handleCatalogRPC(op string, payload json.RawMessage) (any, bool, error) {
 		at := slices.IndexFunc(in.Runs, func(r catalog.CatalogStatusSummary) bool { return r.IsBaselineFor(in.Run) })
 		return map[string]any{"at": at}, true, nil
 
-	case "catalog_shrink_guard":
+	case "catalog_finish_run":
+		var in catalog.FinishRunInput
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		out, err := catalog.FinishRun(in)
+		return out, true, err
+
+	case "catalog_hashes_key":
 		var in struct {
-			Before int `json:"before"`
-			Now    int `json:"now"`
+			ProductsKey string `json:"productsKey"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, err
 		}
-		if warning, before, shrunk := catalog.EvaluateShrinkGuard(in.Before, in.Now); shrunk {
-			return map[string]any{"warning": warning, "previousProducts": before}, true, nil
+		return map[string]any{"key": storagekeys.HashesKey(in.ProductsKey)}, true, nil
+
+	case "catalog_refusal":
+		var in struct {
+			Kind      string `json:"kind"`
+			CatalogID string `json:"catalogId"`
 		}
-		return map[string]any{}, true, nil
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		return catalog.Refusal(in.Kind, in.CatalogID), true, nil
+
+	case "catalog_status_reply":
+		var in struct {
+			UserID     string `json:"userId"`
+			Visibility string `json:"visibility"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		isPrivate := catalog.IsPrivateRun(in.UserID, in.Visibility)
+		out := map[string]any{"isPrivate": isPrivate}
+		if isPrivate {
+			out["visibility"] = "private"
+		}
+		return out, true, nil
 
 	case "catalog_resolve_tenant":
 		var p struct {

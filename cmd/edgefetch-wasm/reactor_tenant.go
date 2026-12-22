@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
@@ -23,6 +24,60 @@ func handleTenantRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		key, err := storagekeys.Key(object)
 		return map[string]any{"key": key}, true, err
+	case "storage_is_sha256":
+		var in struct {
+			SHA256 any `json:"sha256"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		s, ok := in.SHA256.(string)
+		return map[string]any{"valid": ok && artifactset.IsSHA256(s)}, true, nil
+	case "storage_place":
+		var in struct {
+			UserID      string             `json:"userId"`
+			PrivateOnly bool               `json:"privateOnly"`
+			Object      storagekeys.Object `json:"object"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		place, err := storagekeys.Place(in.UserID, in.PrivateOnly, in.Object)
+		return place, true, err
+	case "storage_read_plan":
+		var in struct {
+			BlobSHA256         string `json:"blobSha256"`
+			PreferredRetention string `json:"preferredRetention"`
+			UserID             string `json:"userId"`
+			Visibility         string `json:"visibility"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		plan, err := storagekeys.PlanArtifactRead(in.BlobSHA256, in.PreferredRetention, in.UserID, in.Visibility)
+		return plan, true, err
+	case "storage_recorded":
+		var in struct {
+			ContentSHA256 string `json:"contentSha256"`
+			Retention     string `json:"retention"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		return storagekeys.ValidateRecorded(in.ContentSHA256, in.Retention), true, nil
+	case "storage_derived_plan":
+		var in struct {
+			BlobSHA256    string `json:"blobSha256"`
+			ContentSHA256 string `json:"contentSha256"`
+			Format        string `json:"format"`
+			Version       int    `json:"version"`
+			DocKeySHA256  string `json:"docKeySha256"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		plan, err := storagekeys.PlanDerivedDocument(in.BlobSHA256, in.ContentSHA256, in.Format, in.Version, in.DocKeySHA256)
+		return plan, true, err
 	case "agent_run_access":
 		var run struct {
 			Owner      string  `json:"owner"`

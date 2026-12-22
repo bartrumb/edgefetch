@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/weburl"
@@ -138,4 +139,157 @@ func JobsToDrop(jobs []KeptJob, now int64) []string {
 		drop(slices.MaxFunc(users, func(a, b string) int { return cmp.Compare(len(byUser[a]), len(byUser[b])) }))
 	}
 	return dropped
+}
+
+// FormatBatchID formats a batch scrape job identifier from a raw UUID string.
+func FormatBatchID(rawUUID string) string {
+	clean := strings.ReplaceAll(strings.TrimSpace(rawUUID), "-", "")
+	if len(clean) > 24 {
+		clean = clean[:24]
+	}
+	return "bch_" + clean
+}
+
+// BatchRecord is the initial in-memory state of a batch scrape job.
+type BatchRecord struct {
+	ID         string           `json:"id"`
+	UserID     string           `json:"userId"`
+	Visibility string           `json:"visibility"`
+	Status     string           `json:"status"`
+	Total      int              `json:"total"`
+	Completed  int              `json:"completed"`
+	Failed     int              `json:"failed"`
+	Retryable  int              `json:"retryable"`
+	CreatedAt  int64            `json:"createdAt"`
+	UpdatedAt  int64            `json:"updatedAt"`
+	ExpiresAt  int64            `json:"expiresAt"`
+	Data       []map[string]any `json:"data"`
+	Errors     []map[string]any `json:"errors"`
+}
+
+// NewBatchRecord constructs the initial job record and decides whether the batch runs synchronously.
+func NewBatchRecord(batchID, userID string, b Batch, now int64) BatchRecord {
+	vis := "public"
+	if b.Private {
+		vis = "private"
+	}
+	errs := b.Invalid
+	if errs == nil {
+		errs = []map[string]any{}
+	}
+	return BatchRecord{
+		ID:         batchID,
+		UserID:     userID,
+		Visibility: vis,
+		Status:     "scraping",
+		Total:      len(b.URLs),
+		Completed:  0,
+		Failed:     len(errs),
+		Retryable:  0,
+		CreatedAt:  now,
+		UpdatedAt:  now,
+		ExpiresAt:  now + keepJobsMs,
+		Data:       []map[string]any{},
+		Errors:     errs,
+	}
+}
+
+// CancelBatchStatus returns the next status of a batch job when cancelled.
+func CancelBatchStatus(current string) string {
+	if current == "scraping" {
+		return "cancelled"
+	}
+	return current
+}
+
+// BatchReplyInput holds scalar metadata for shaping batch scrape HTTP responses (never large data/errors arrays).
+type BatchReplyInput struct {
+	Action     string `json:"action"` // "start", "status", "cancel"
+	Found      bool   `json:"found"`
+	Origin     string `json:"origin,omitempty"`
+	Sync       bool   `json:"sync,omitempty"`
+	ID         string `json:"id"`
+	UserID     string `json:"userId,omitempty"`
+	Visibility string `json:"visibility,omitempty"`
+	Status     string `json:"status,omitempty"`
+	Total      int    `json:"total"`
+	Completed  int    `json:"completed"`
+	Failed     int    `json:"failed"`
+	Retryable  int    `json:"retryable"`
+	CreatedAt  int64  `json:"createdAt"`
+	UpdatedAt  int64  `json:"updatedAt"`
+	ExpiresAt  int64  `json:"expiresAt"`
+}
+
+// BatchReplyOutput is the HTTP response shape for batch scrape start, status, and cancel endpoints.
+type BatchReplyOutput struct {
+	HTTPStatus    int            `json:"httpStatus"`
+	IsPrivate     bool           `json:"isPrivate"`
+	IncludeData   bool           `json:"includeData,omitempty"`
+	NextJobStatus string         `json:"nextJobStatus,omitempty"`
+	Body          map[string]any `json:"body"`
+}
+
+// FormatBatchReply shapes start, status, and cancel replies for /v1/batch/scrape endpoints.
+func FormatBatchReply(in BatchReplyInput) BatchReplyOutput {
+	isPrivate := in.Visibility == "private"
+	switch in.Action {
+	case "start":
+		return BatchReplyOutput{
+			HTTPStatus:  200,
+			IsPrivate:   isPrivate,
+			IncludeData: in.Sync,
+			Body: map[string]any{
+				"ok":        true,
+				"id":        in.ID,
+				"status":    in.Status,
+				"total":     in.Total,
+				"completed": in.Completed,
+				"failed":    in.Failed,
+				"retryable": in.Retryable,
+				"url":       in.Origin + "/v1/batch/scrape/" + in.ID,
+			},
+		}
+	case "cancel":
+		code := 404
+		if in.Found {
+			code = 200
+		}
+		return BatchReplyOutput{
+			HTTPStatus:    code,
+			IsPrivate:     isPrivate,
+			NextJobStatus: CancelBatchStatus(in.Status),
+			Body: map[string]any{
+				"ok":     in.Found,
+				"id":     in.ID,
+				"status": "cancelled",
+			},
+		}
+	default: // "status"
+		if !in.Found {
+			return BatchReplyOutput{
+				HTTPStatus: 404,
+				IsPrivate:  isPrivate,
+				Body:       map[string]any{"ok": false, "error": "batch_not_found"},
+			}
+		}
+		return BatchReplyOutput{
+			HTTPStatus:  200,
+			IsPrivate:   isPrivate,
+			IncludeData: true,
+			Body: map[string]any{
+				"ok":        true,
+				"id":        in.ID,
+				"userId":    in.UserID,
+				"status":    in.Status,
+				"total":     in.Total,
+				"completed": in.Completed,
+				"failed":    in.Failed,
+				"retryable": in.Retryable,
+				"createdAt": in.CreatedAt,
+				"updatedAt": in.UpdatedAt,
+				"expiresAt": in.ExpiresAt,
+			},
+		}
+	}
 }

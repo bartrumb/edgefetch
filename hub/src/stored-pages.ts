@@ -4,8 +4,8 @@
  */
 import { sha256Hex } from './bytes';
 import { isContentVerifiedInMetaD1 } from './ingest';
-import { isValidSha256Hex, r2DerivedKey, readVerifiedArtifactFromR2, SCRAPE_PIPELINE_VERSION } from './storage';
-import { callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
+import { readVerifiedArtifactFromR2, SCRAPE_PIPELINE_VERSION } from './storage';
+import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
 export interface StoredPage {
   title?: string;
@@ -57,12 +57,17 @@ export async function deriveMarkdownDocument(params: {
   includeMarkdown?: boolean;
 }): Promise<DeriveDocumentResult> {
   const { bucket, metaDb, blobSha256, contentSha256, contentType = 'text/html', baseUrl = '', now = Date.now() } = params;
-  if (!isValidSha256Hex(contentSha256) || !isValidSha256Hex(blobSha256)) return { status: 'unverified', contentSha256 };
+  const pipelineVersion = SCRAPE_PIPELINE_VERSION;
+  const derivedPlan = callCoreWasm<{ valid: boolean; r2Key?: string; docHashInput?: string }>('storage_derived_plan', {
+    blobSha256: typeof blobSha256 === 'string' ? blobSha256 : '',
+    contentSha256: typeof contentSha256 === 'string' ? contentSha256 : '',
+    format: 'markdown',
+    version: pipelineVersion,
+  });
+  if (!derivedPlan.valid) return { status: 'unverified', contentSha256 };
   if (!params.alreadyVerified && !(await isContentVerifiedInMetaD1(metaDb, contentSha256))) {
     return { status: 'unverified', contentSha256 };
   }
-
-  const pipelineVersion = SCRAPE_PIPELINE_VERSION;
   const known = await metaDb
     .prepare(
       `SELECT id, r2_key, bytes, title, language FROM documents
@@ -96,8 +101,13 @@ export async function deriveMarkdownDocument(params: {
   if (!page) return { status: 'unsupported', contentSha256 };
 
   const { title, language, markdown, state } = page;
-  const r2Key = r2DerivedKey(pipelineVersion, 'markdown', contentSha256);
-  const documentId = `doc_${(await sha256Hex(`${contentSha256}:markdown:${pipelineVersion}`)).slice(0, 32)}`;
+  const { r2Key, documentId } = callCoreWasm<{ r2Key: string; documentId: string }>('storage_derived_plan', {
+    blobSha256,
+    contentSha256,
+    format: 'markdown',
+    version: pipelineVersion,
+    docKeySha256: await sha256Hex(derivedPlan.docHashInput!),
+  });
   const out = new TextEncoder().encode(markdown);
   await bucket.put(r2Key, out, {
     httpMetadata: { contentType: 'text/markdown; charset=utf-8' },

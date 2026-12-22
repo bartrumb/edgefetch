@@ -37,6 +37,9 @@ interface BatchDecision {
   };
   /** The jobs that make room for this one. */
   drop: string[];
+  job: BatchScrapeJobRecord;
+  syncRequested: boolean;
+  runSync: boolean;
 }
 
 /** Starts a batch scrape. Go reads the request and decides which jobs to keep (`internal/crawljob`). */
@@ -47,46 +50,32 @@ export async function startOrExecuteBatchScrape(params: {
   executeScrape: (scrapePayload: Record<string, unknown>) => Promise<{ status: number; body: Record<string, unknown> }>;
   waitUntil?: (p: Promise<unknown>) => void;
   tracer?: RequestTracer | TraceContext;
-}): Promise<{ ok: true; status: number; job: BatchScrapeJobRecord } | { ok: false; status: number; error: string; message: string }> {
+}): Promise<{ ok: true; status: number; syncRequested: boolean; job: BatchScrapeJobRecord } | { ok: false; status: number; error: string; message: string }> {
   const { payload, selfHost, executeScrape, waitUntil } = params;
   const effectiveUserId = userOf(params.userId);
   const isMemberCaller = isMember(effectiveUserId);
   const activeTracer = getActiveRequestTracer(params.tracer);
 
   const now = Date.now();
-  const batchId = `bch_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
   const held = [...inMemoryBatchJobs.values()];
-  const { refusal, batch, drop } = callCoreWasm<BatchDecision>('batch_request', {
+  const { refusal, batch, drop, job, syncRequested, runSync } = callCoreWasm<BatchDecision>('batch_request', {
     payload: { ...payload, ...(Array.isArray(payload.urls) ? { urls: payload.urls.map(normalizeAddress) } : {}) },
     selfHost,
     userId: effectiveUserId,
+    rawUuid: crypto.randomUUID(),
+    hasWaitUntil: Boolean(waitUntil),
     isMember: isMemberCaller,
     overRate: isMemberCaller && isMemberJobRateOver(`batch:${effectiveUserId}`, now),
     running: held.filter((j) => j.userId === effectiveUserId && j.status === 'scraping').length,
-    kept: [...held.map(({ id, userId, createdAt }) => ({ id, user: userId, at: createdAt })), { id: batchId, user: effectiveUserId, at: now }],
+    kept: held.map(({ id, userId, createdAt }) => ({ id, user: userId, at: createdAt })),
     now,
   });
   if (refusal) return { ok: false, ...refusal };
   if (isMemberCaller) recordMemberJobStart(`batch:${effectiveUserId}`, now);
   for (const id of drop) inMemoryBatchJobs.delete(id);
 
-  const { urls, invalid, concurrency, item } = batch;
-  const job: BatchScrapeJobRecord = {
-    id: batchId,
-    userId: effectiveUserId,
-    visibility: batch.private ? 'private' : 'public',
-    status: 'scraping',
-    total: urls.length,
-    completed: 0,
-    failed: invalid.length,
-    retryable: 0,
-    createdAt: now,
-    updatedAt: now,
-    expiresAt: now + 24 * 60 * 60_000,
-    data: [],
-    errors: invalid,
-  };
-  inMemoryBatchJobs.set(batchId, job);
+  const { urls, concurrency, item } = batch;
+  inMemoryBatchJobs.set(job.id, job);
 
   const runBatchCore = async () => {
     for (let i = 0; i < urls.length && job.status !== 'cancelled'; i += concurrency) {
@@ -117,12 +106,12 @@ export async function startOrExecuteBatchScrape(params: {
   };
   const runBatch = () => (activeTracer ? activeTracer.run(runBatchCore) : runBatchCore());
 
-  if (payload.sync === true || !waitUntil) {
+  if (runSync) {
     await runBatch();
-    return { ok: true, status: 200, job };
+    return { ok: true, status: 200, syncRequested, job };
   }
-  waitUntil(runBatch());
-  return { ok: true, status: 202, job };
+  waitUntil!(runBatch());
+  return { ok: true, status: 202, syncRequested, job };
 }
 
 export function getBatchScrapeStatus(batchId: string, userId?: string): BatchScrapeJobRecord | null {
@@ -137,8 +126,14 @@ export function getBatchScrapeStatus(batchId: string, userId?: string): BatchScr
 export function cancelBatchScrape(batchId: string, userId?: string): boolean {
   const job = getBatchScrapeStatus(batchId, userId);
   if (!job) return false;
-  if (job.status === 'scraping') {
-    job.status = 'cancelled';
+  const { nextJobStatus } = callCoreWasm<{ nextJobStatus: BatchScrapeJobRecord['status'] }>('batch_reply', {
+    action: 'cancel',
+    found: true,
+    id: job.id,
+    status: job.status,
+  });
+  if (nextJobStatus !== job.status) {
+    job.status = nextJobStatus;
     job.updatedAt = Date.now();
   }
   return true;

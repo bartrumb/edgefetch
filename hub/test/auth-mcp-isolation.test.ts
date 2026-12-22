@@ -62,9 +62,9 @@ import {
 } from '../src/public-url.ts';
 import {
   detectPromptInjection,
-  cleanDocument,
   cleanPage,
 } from '../src/markdown-checks.ts';
+import { cleanDocument } from './support/markdown-checks.ts';
 import { callCoreWasm } from '../src/wasm-bridge.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import { LocalAgentHubCoordinator, NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';

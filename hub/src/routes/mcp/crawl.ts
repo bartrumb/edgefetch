@@ -3,31 +3,39 @@ import {
   cancelCrawlJob,
   createCrawlJob,
   getCrawlJobStatus,
-  SMALL_CRAWL_SYNC_LIMIT,
   startCrawl,
   waitForSmallCrawl,
 } from '../../crawl-job';
-import { markPrivate, type McpServerDeps } from '../../mcp-call';
-import { sanitizeStorageUserId } from '../../storage';
+import type { McpServerDeps } from '../../mcp-call';
+import { callCoreWasm } from '../../wasm-bridge';
 import type { RouteContext } from '../context';
 
 export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCrawl']> {
   const { env, url, resolveEffectiveBypassAllowlist, askNode, trackedCtx } = c;
 
   return async ({ args, userId }) => {
-    const existingId = typeof args.crawlId === 'string' ? args.crawlId.trim() : '';
-    if (existingId) {
-      if (args.cancel === true) {
-        const cRes = await cancelCrawlJob(existingId, env.META, userId);
-        const isPrivCancel = sanitizeStorageUserId(userId) !== 'owner' || cRes.visibility === 'private';
-        return { status: cRes.status, body: markPrivate({ ok: cRes.ok, crawlId: existingId, status: 'cancelled' }, isPrivCancel) };
+    const plan = callCoreWasm<{ existingId?: string; cancel: boolean; offset: number; limit?: number; async: boolean }>('crawl_mcp_plan', {
+      action: 'read',
+      args,
+    });
+    if (plan.existingId) {
+      if (plan.cancel) {
+        const cRes = await cancelCrawlJob(plan.existingId, env.META, userId);
+        return callCoreWasm<{ status: number; body: Record<string, unknown> }>('crawl_mcp_plan', {
+          action: 'cancel',
+          ok: cRes.ok,
+          status: cRes.status,
+          crawlId: plan.existingId,
+          userId: userId ?? '',
+          visibility: cRes.visibility ?? '',
+        });
       }
       const st = await getCrawlJobStatus({
-        crawlId: existingId,
+        crawlId: plan.existingId,
         metaDb: env.META,
         bucket: env.ARTIFACTS,
-        offset: typeof args.offset === 'number' ? args.offset : 0,
-        ...(typeof args.limit === 'number' && Number.isFinite(args.limit) ? { limit: args.limit } : {}),
+        offset: plan.offset,
+        ...(plan.limit !== undefined ? { limit: plan.limit } : {}),
         userId,
       });
       return st.ok ? { status: 200, body: st.crawl } : { status: st.status, body: { ok: false, error: st.error } };
@@ -52,7 +60,12 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
     });
     // Small crawls (the tool's documented contract): wait for the pages instead of returning a crawlId,
     // unless the caller asked for `async: true`. Past the wait, fall through to the usual queued response.
-    if (args.async !== true && created.options.limit <= SMALL_CRAWL_SYNC_LIMIT) {
+    const { wait } = callCoreWasm<{ wait: boolean }>('crawl_mcp_plan', {
+      action: 'should_wait',
+      async: plan.async,
+      limit: created.options.limit,
+    });
+    if (wait) {
       const done = await waitForSmallCrawl({
         crawlId: created.crawlId,
         metaDb: env.META,
@@ -60,24 +73,21 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
         userId,
       });
       if (done) {
-        if (done.crawl.status === 'failed' && (Number(done.crawl.fetchedCount) || 0) === 0) {
-          return { status: done.errorStatus === 503 ? 503 : 502, body: { ok: false, error: 'crawl_failed', ...done.crawl } };
-        }
-        return { status: 200, body: done.crawl };
+        const judged = callCoreWasm<{ status: number; isFailure: boolean }>('crawl_mcp_plan', {
+          action: 'sync_done',
+          crawlStatus: String(done.crawl.status ?? ''),
+          fetchedCount: Number(done.crawl.fetchedCount) || 0,
+          ...(done.errorStatus !== undefined ? { errorStatus: done.errorStatus } : {}),
+        });
+        if (judged.isFailure) return { status: judged.status, body: { ok: false, error: 'crawl_failed', ...done.crawl } };
+        return { status: judged.status, body: done.crawl };
       }
     }
-    return {
-      status: 202,
-      body: markPrivate(
-        {
-          ok: true,
-          crawlId: created.crawlId,
-          status: 'queued',
-          collectionId: created.collection,
-          pollHint: 'Call crawl with { crawlId } to poll progress',
-        },
-        created.options.visibility === 'private',
-      ),
-    };
+    return callCoreWasm<{ status: number; body: Record<string, unknown> }>('crawl_mcp_plan', {
+      action: 'queued',
+      crawlId: created.crawlId,
+      collection: created.collection,
+      visibility: created.options.visibility ?? '',
+    });
   };
 }

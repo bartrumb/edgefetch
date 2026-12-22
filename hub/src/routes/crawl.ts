@@ -1,5 +1,6 @@
 /** Crawl jobs: preview, start, status and cancel. */
 import { cancelCrawlJob, createCrawlJob, getCrawlJobStatus, previewCrawlParams, startCrawl } from '../crawl-job';
+import { callCoreWasm } from '../wasm-bridge';
 import { callerRoute, refusal } from './caller-route';
 
 export const handleCrawlPreview = callerRoute(
@@ -27,32 +28,12 @@ export const handleCrawlStart = callerRoute(
       sync: payload.sync === true,
       waitUntil: trackedCtx ? (work) => trackedCtx.waitUntil(work) : undefined,
     });
-    if (finished && finished.status === 'failed' && finished.fetchedCount === 0) {
-      return {
-        status: finished.httpStatus === 503 ? 503 : 502,
-        body: {
-          ok: false,
-          error: 'crawl_failed',
-          ...(finished.error ? { message: finished.error } : {}),
-          id: crawl.crawlId,
-          status: finished.status,
-          collectionId: crawl.collection,
-          url: `${url.origin}/v1/crawl/${crawl.crawlId}`,
-          ...(finished.trace?.length ? { trace: finished.trace } : {}),
-        },
-      };
-    }
-    return {
-      status: finished ? 200 : 202,
-      body: {
-        ok: true,
-        id: crawl.crawlId,
-        status: finished?.status ?? 'queued',
-        collectionId: crawl.collection,
-        url: `${url.origin}/v1/crawl/${crawl.crawlId}`,
-        ...(finished?.trace?.length ? { trace: finished.trace } : {}),
-      },
-    };
+    return callCoreWasm<{ status: number; body: Record<string, unknown> }>('crawl_start_reply', {
+      crawlId: crawl.crawlId,
+      origin: url.origin,
+      collection: crawl.collection,
+      ...(finished ? { finished } : {}),
+    });
   },
 );
 
@@ -63,12 +44,14 @@ export const handleCrawlJob = callerRoute(
       const { ok, status, visibility } = await cancelCrawlJob(id, env.META, userId);
       return { status, body: { ok, id, status: 'cancelled' }, isPrivate: visibility === 'private' };
     }
+    const offsetStr = url.searchParams.get('offset') ?? undefined;
+    const limitStr = url.searchParams.get('limit') ?? undefined;
     const found = await getCrawlJobStatus({
       crawlId: id,
       metaDb: env.META,
       bucket: env.ARTIFACTS,
-      offset: Number(url.searchParams.get('offset') ?? 0),
-      limit: Number(url.searchParams.get('limit') ?? 25),
+      ...(offsetStr !== undefined ? { offsetStr } : {}),
+      ...(limitStr !== undefined ? { limitStr } : {}),
       userId,
     });
     return found.ok ? { body: { ok: true, ...found.crawl } } : refusal(found.status, found.error);

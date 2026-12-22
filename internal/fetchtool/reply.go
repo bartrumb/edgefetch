@@ -105,6 +105,25 @@ func (p Plan) Finish(status int, results []Result, summary map[string]any, now t
 	return reply
 }
 
+// RawFallback formats a non-JSON reply from the fetch executor using the plan's inline character cap.
+func (p Plan) RawFallback(status int, via, rawPrefix string) Reply {
+	raw := rawPrefix
+	if p.InlineChars > 0 && len(raw) > p.InlineChars {
+		runes := []rune(raw)
+		if len(runes) > p.InlineChars {
+			raw = string(runes[:p.InlineChars])
+		}
+	}
+	return Reply{
+		IsError: status >= 400,
+		Fields: map[string]any{
+			"via":        via,
+			"httpStatus": status,
+			"raw":        raw,
+		},
+	}
+}
+
 // single repeats the outcome of the only page at the top of the reply.
 func (reply *Reply) single(r Result) {
 	c := reply.Changes[0]

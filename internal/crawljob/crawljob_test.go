@@ -331,3 +331,68 @@ func TestStatusReplyAvoidsSignedOverflow(t *testing.T) {
 		t.Fatalf("near-MaxInt offset wrapped: hasMore=%v nextOffset=%v", reply["hasMore"], reply["nextOffset"])
 	}
 }
+
+func TestCrawlJobHelpersAndBatchFormatting(t *testing.T) {
+	if got := FormatCrawlID("12345678-1234-1234-1234-1234567890ab"); got != "crw_123456781234123412341234" {
+		t.Fatalf("FormatCrawlID=%q", got)
+	}
+	sha := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	prep, err := PrepareStoredPage(StoredPageInput{UserID: "gh_1", MetaTitle: "Fallback", ContentSHA256: sha, PipelineVersion: 51})
+	if err != nil || !prep.IsPrivate || prep.Title != "Fallback" || prep.InlineMaxChars != InlineMarkdownMaxChars || prep.PreviewMaxChars != WebhookPreviewMaxChars || prep.IndexOwner != "gh_1" {
+		t.Fatalf("prep=%+v err=%v", prep, err)
+	}
+	if b := StepBudget(500, true, 0); !b.Stop || b.Error != "The crawl was stopped." {
+		t.Fatalf("StepBudget timeout 0 fetched=%+v", b)
+	}
+	if b := StepBudget(500, true, 2); !b.Stop || b.Error != "" {
+		t.Fatalf("StepBudget timeout 2 fetched=%+v", b)
+	}
+	if b := StepBudget(60_000, false, 0); b.Stop || b.StepSeconds != StepSeconds {
+		t.Fatalf("StepBudget full=%+v", b)
+	}
+	opts := ParseStoredOptions(`{"visibility":"private","collectionId":"c1","limit":10,"trace":[{"step":"a"}],"errorStatus":503}`, "owner")
+	if !opts.Private || opts.AllowedKeyPrefix != "private/owner/" || opts.Limit != 10 || len(opts.Trace) != 1 || opts.ErrorStatus == nil || *opts.ErrorStatus != 503 {
+		t.Fatalf("opts=%+v", opts)
+	}
+	if off, lim := ParseRangeQuery("5", "10", nil, nil); off != 5 || lim != 10 {
+		t.Fatalf("ParseRangeQuery=%d,%d", off, lim)
+	}
+	if p := SmallCrawlPollStep("completed", 250, 1000); !p.Terminal {
+		t.Fatalf("poll completed=%+v", p)
+	}
+	if p := SmallCrawlPollStep("running", 0, 5000); p.Terminal || p.GiveUp || p.SleepMs != 250 || p.NextDelayMs != 500 {
+		t.Fatalf("poll running=%+v", p)
+	}
+	st503 := 503
+	code, body := FormatStartReply("crw_1", "https://hub.test", "col", &FinishedOutcome{Status: "failed", FetchedCount: 0, HTTPStatus: &st503, Error: "down"})
+	if code != 503 || body["error"] != "crawl_failed" || body["url"] != "https://hub.test/v1/crawl/crw_1" {
+		t.Fatalf("start reply=%d %+v", code, body)
+	}
+	act := ReadMCPAction(map[string]any{"crawlId": " crw_9 ", "cancel": true, "offset": float64(4), "limit": float64(12)})
+	if act.ExistingID != "crw_9" || !act.Cancel || act.Offset != 4 || act.Limit == nil || *act.Limit != 12 {
+		t.Fatalf("act=%+v", act)
+	}
+	if !ShouldWaitSync(false, SmallCrawlSyncLimit) || ShouldWaitSync(true, 1) {
+		t.Fatalf("ShouldWaitSync mismatch")
+	}
+	if qCode, qBody := FormatMCPQueued("crw_1", "col", "private"); qCode != 202 || qBody["visibility"] != "private" || qBody["pollHint"] == nil {
+		t.Fatalf("queued=%d %+v", qCode, qBody)
+	}
+	if sCode, isFail := FormatMCPSyncStatus("failed", 0, &st503); sCode != 503 || !isFail {
+		t.Fatalf("syncStatus=%d %v", sCode, isFail)
+	}
+	if got := FormatBatchID("12345678-1234-1234-1234-1234567890ab"); got != "bch_123456781234123412341234" {
+		t.Fatalf("FormatBatchID=%q", got)
+	}
+	rec := NewBatchRecord("bch_1", "owner", Batch{URLs: []string{"https://a.test"}, Private: true}, 1000)
+	if rec.Visibility != "private" || rec.ExpiresAt != 1000+keepJobsMs || rec.Total != 1 {
+		t.Fatalf("rec=%+v", rec)
+	}
+	if CancelBatchStatus("scraping") != "cancelled" || CancelBatchStatus("completed") != "completed" {
+		t.Fatal("CancelBatchStatus mismatch")
+	}
+	stRep := FormatBatchReply(BatchReplyInput{Action: "status", Found: true, ID: "bch_1", Visibility: "private", Status: "completed"})
+	if stRep.HTTPStatus != 200 || !stRep.IsPrivate || !stRep.IncludeData || stRep.Body["visibility"] != nil {
+		t.Fatalf("stRep=%+v", stRep)
+	}
+}

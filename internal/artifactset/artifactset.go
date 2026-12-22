@@ -185,6 +185,20 @@ func (x *Index) Summary(sha, retention string) Summary {
 	}
 }
 
+// BlockTuple formats one confirmed block entry as "<contentSha256>:<bytes>".
+func BlockTuple(contentSHA256 string, byteLength int) string {
+	return fmt.Sprintf("%s:%d", contentSHA256, byteLength)
+}
+
+// BlockTuples returns the `[blob, "<contentSha256>:<bytes>"]` pairs used to confirm a set index against a job.
+func (x *Index) BlockTuples() [][2]string {
+	out := make([][2]string, len(x.Blocks))
+	for i, b := range x.Blocks {
+		out[i] = [2]string{b.Blob, BlockTuple(b.Content, b.Bytes)}
+	}
+	return out
+}
+
 // Measure counts the UTF-16 code units and newlines of text.
 func Measure(text []byte) (chars, lines int) {
 	for _, c := range text {

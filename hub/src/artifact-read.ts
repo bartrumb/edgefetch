@@ -1,7 +1,6 @@
 /** `read_artifact`, `search_artifact` and `GET /v1/artifacts/<id>`: stored bodies and Markdown, one page or match at a time. */
 import {
   type ArtifactSetLookup,
-  MAX_ARTIFACT_SET_BYTES,
   readArtifactSetText,
   scanArtifactSet,
 } from './artifact-set';
@@ -12,12 +11,9 @@ import { getActiveCallerAuthContext } from './oauth';
 import {
   type ArtifactRetention,
   type ArtifactVisibility,
-  isValidRetention,
-  isValidSha256Hex,
   r2DerivedKey,
   r2PrivateDerivedKey,
   readVerifiedArtifactFromR2,
-  sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
 } from './storage';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
@@ -33,14 +29,6 @@ interface ArtifactLookup {
 }
 
 type ReadFailure = { ok: false; status: number; via?: 'hub'; error: string; message?: string };
-
-const NOT_FOUND: ReadFailure = {
-  ok: false,
-  status: 404,
-  via: 'hub',
-  error: 'artifact_not_found',
-  message: 'Artifact was not found or has expired.',
-};
 
 /** A stored artifact as text. Offsets are UTF-16 units, as pages and search results count them. */
 interface ArtifactDocument {
@@ -83,6 +71,7 @@ interface ArtifactRequest {
   sha: string;
   offset: number;
   limit: number;
+  notFound: ReadFailure;
 }
 
 /** What an ID names, and the page asked for (`internal/artifactpage`). */
@@ -134,14 +123,11 @@ async function recordedArtifact(metaDb: D1Database, sha: string): Promise<{ cont
     .bind(sha)
     .first<{ content_sha256: string; retention?: string }>()
     .catch(() => null);
-  return {
-    ...(isValidSha256Hex(row?.content_sha256) ? { contentSha256: row.content_sha256 } : {}),
-    ...(isValidRetention(row?.retention) ? { retention: row.retention } : {}),
-  };
+  return callCoreWasm('storage_recorded', { contentSha256: row?.content_sha256 ?? '', retention: row?.retention ?? '' });
 }
 
 /** Resolves an ordinary artifact ID to its text for one caller. */
-async function loadDocument(params: ArtifactLookup, { kind, sha }: ArtifactRequest): Promise<{ ok: true; doc: ArtifactDocument } | ReadFailure> {
+async function loadDocument(params: ArtifactLookup, { kind, sha, notFound }: ArtifactRequest): Promise<{ ok: true; doc: ArtifactDocument } | ReadFailure> {
   const { bucket, metaDb } = params;
   const isMarkdownId = kind === 'markdown';
   const id = isMarkdownId ? `md:${sha}` : sha;
@@ -170,7 +156,7 @@ async function loadDocument(params: ArtifactLookup, { kind, sha }: ArtifactReque
     const doc = await findMarkdown(bucket, raw.contentSha256, access);
     if (doc) return { ok: true, doc: { blobSha256: id, ...doc } };
   }
-  if (isMarkdownId || (!raw.ok && raw.error === 'artifact_expired')) return NOT_FOUND;
+  if (isMarkdownId || (!raw.ok && raw.error === 'artifact_expired')) return notFound;
   if (!raw.ok) return { ok: false, status: raw.status, via: 'hub', error: raw.error };
 
   const { body: text, bodyEncoding } = encodeBodyForWire(raw.bytes);
@@ -201,7 +187,7 @@ export async function readArtifactPage(
   if ('ok' in asked) return asked;
   const { offset, limit } = asked;
   if (asked.kind === 'set') {
-    const set = await readArtifactSetText({ ...setLookupOf(params, asked.sha), offset: Math.min(offset, MAX_ARTIFACT_SET_BYTES), limit });
+    const set = await readArtifactSetText({ ...setLookupOf(params, asked.sha), offset, limit });
     if (!set.ok) return set;
     const { base, text, totalChars, totalBytes, contentSha256, retention } = set;
     const { start, end, ...place } = pageBounds(text, base, totalChars, offset, limit);
@@ -240,31 +226,20 @@ export async function searchArtifact(
   params: ArtifactLookup & { args: Record<string, unknown>; forAgent?: boolean },
 ): Promise<{ ok: true; result: Record<string, unknown> } | ReadFailure> {
   const { args, forAgent = false, ...lookup } = params;
-  const asked = readRequest(params.blobSha256);
-  const id = params.blobSha256.trim().toLowerCase();
-  const isSet = id.startsWith('set:');
-  // A set has one form, so its cursors work whatever `format` says.
-  const scope = isSet ? id : `${id}|${params.format ?? ''}`;
-  const start = callCoreWasm<{ ok: true; state: unknown } | ReadFailure>('artifact_search_start', { args, scope });
+  const start = callCoreWasm<
+    | { ok: true; state: unknown; id: string; isSet: boolean; kind: 'body' | 'markdown' | 'set'; sha: string; scope: string; notFound: ReadFailure; notTextRefusal: ReadFailure }
+    | ReadFailure
+  >('artifact_search_start', { args, id: params.blobSha256, format: params.format ?? '' });
   if (!start.ok) return start;
-  if ('ok' in asked) return asked;
-  if (isSet) {
-    const scan = await scanArtifactSet({ ...setLookupOf(lookup, asked.sha), args, scope });
+  if (start.isSet) {
+    const scan = await scanArtifactSet({ ...setLookupOf(lookup, start.sha), args, scope: start.scope });
     if (!scan.ok) return scan;
-    return finishSearch({ state: scan.state, artifactId: id, format: 'raw', totalChars: scan.totalChars, agent: forAgent });
+    return finishSearch({ state: scan.state, artifactId: start.id, format: 'raw', totalChars: scan.totalChars, agent: forAgent });
   }
-  const found = await loadDocument(lookup, asked);
+  const found = await loadDocument(lookup, { kind: start.kind, sha: start.sha, offset: 0, limit: 0, notFound: start.notFound });
   if (!found.ok) return found;
   const { doc } = found;
-  if (doc.bodyEncoding === 'base64') {
-    return {
-      ok: false,
-      status: 422,
-      via: 'hub',
-      error: 'artifact_not_text',
-      message: 'This artifact is binary; search works on text, Markdown and JSON artifacts.',
-    };
-  }
+  if (doc.bodyEncoding === 'base64') return start.notTextRefusal;
 
   type Fed = { ok: true; state: unknown; done: boolean; windows?: Array<{ offset: number; length: number }> };
   let { state } = start;
@@ -311,53 +286,66 @@ export async function handleArtifactGetRequest(params: {
   search?: boolean;
 }): Promise<Response> {
   const { request, url, blobSha256, bucket, metaDb, userId } = params;
-  const query = url.searchParams;
-  const oneOf = <T extends string>(name: string, ...values: T[]): T | undefined => values.find((v) => v === query.get(name));
-  const visibility = oneOf('visibility', 'private', 'public');
-  const isPrivate = Boolean((userId && sanitizeStorageUserId(userId) !== 'owner') || visibility === 'private');
-  const cacheControl = isPrivate ? 'private, no-store' : 'no-store';
+  const query: Record<string, string> = {};
+  for (const [k, v] of url.searchParams) {
+    if (!(k in query)) query[k] = v;
+  }
+  const opened = callCoreWasm<{
+    ok: boolean;
+    status?: number;
+    body?: Record<string, unknown>;
+    isPrivate: boolean;
+    cacheControl: string;
+    visibility?: ArtifactVisibility;
+    retention?: ArtifactRetention;
+    format?: 'markdown';
+    wantsJson: boolean;
+    offset?: number;
+    limit?: number;
+  }>('artifact_http_open', {
+    blobSha256,
+    query,
+    accept: request.headers.get('accept') ?? '',
+    userId: userId ?? '',
+    hasBucket: Boolean(bucket),
+  });
   const json = (status: number, body: object): Response =>
-    Response.json({ ...body, ...(isPrivate ? { visibility: 'private' } : {}) }, { status, headers: { 'cache-control': cacheControl } });
+    Response.json({ ...body, ...(opened.isPrivate ? { visibility: 'private' } : {}) }, { status, headers: { 'cache-control': opened.cacheControl } });
   const fail = ({ status, error, message }: ReadFailure): Response =>
     json(status, { ok: false, status, via: 'hub', error, ...(message ? { message } : {}) });
 
-  if (!bucket) return json(503, { error: 'artifacts_not_configured' });
-  if (!isValidSha256Hex(blobSha256.replace(/^(?:md|set):/, ''))) return json(400, { error: 'invalid_blob_sha256' });
+  if (!opened.ok) return Response.json(opened.body, { status: opened.status!, headers: { 'cache-control': opened.cacheControl } });
 
-  const retention = oneOf('retention', 'stored', 'transient');
-  const format = oneOf('content', 'markdown') ?? oneOf('format', 'markdown');
   const lookup: ArtifactLookup = {
-    bucket,
+    bucket: bucket!,
     ...(metaDb ? { metaDb } : {}),
     blobSha256,
-    ...(retention ? { retention } : {}),
-    ...(format ? { format } : {}),
+    ...(opened.retention ? { retention: opened.retention } : {}),
+    ...(opened.format ? { format: opened.format } : {}),
     ...(userId ? { userId } : {}),
-    ...(visibility ? { visibility } : {}),
+    ...(opened.visibility ? { visibility: opened.visibility } : {}),
   };
   if (params.search) {
-    const found = await searchArtifact({ ...lookup, args: Object.fromEntries(query) });
+    const found = await searchArtifact({ ...lookup, args: query });
     return found.ok ? json(200, found.result) : fail(found);
   }
 
-  const numberOf = (name: string): number | undefined => (query.has(name) ? Number(query.get(name)) : undefined);
-  const out = await readArtifactPage({ ...lookup, offset: numberOf('offset'), limit: numberOf('limit') });
+  const out = await readArtifactPage({
+    ...lookup,
+    ...(opened.offset !== undefined ? { offset: opened.offset } : {}),
+    ...(opened.limit !== undefined ? { limit: opened.limit } : {}),
+  });
   if (!out.ok) return fail(out);
   const { page } = out;
-  if (query.get('format') === 'json' || request.headers.get('accept')?.toLowerCase().includes('application/json')) return json(200, page);
-  return new Response(page.content, {
-    status: 200,
-    headers: {
-      'content-type': 'text/plain; charset=utf-8',
-      'cache-control': cacheControl,
-      'x-content-type-options': 'nosniff',
-      'content-security-policy': 'sandbox',
-      'content-disposition': `attachment; filename="${blobSha256.replace(':', '-').slice(0, 16)}.txt"`,
-      'x-artifact-total-bytes': String(page.totalBytes),
-      'x-artifact-total-chars': String(page.totalChars),
-      'x-artifact-has-more': String(page.hasMore),
-      ...(page.sourceTruncated ? { 'x-artifact-source-truncated': 'true' } : {}),
-      ...(page.nextOffset !== null ? { 'x-artifact-next-offset': String(page.nextOffset) } : {}),
-    },
+  if (opened.wantsJson) return json(200, page);
+  const { headers } = callCoreWasm<{ headers: Record<string, string> }>('artifact_http_headers', {
+    blobSha256,
+    cacheControl: opened.cacheControl,
+    totalBytes: page.totalBytes,
+    totalChars: page.totalChars,
+    hasMore: page.hasMore,
+    sourceTruncated: Boolean(page.sourceTruncated),
+    nextOffset: page.nextOffset,
   });
+  return new Response(page.content, { status: 200, headers });
 }

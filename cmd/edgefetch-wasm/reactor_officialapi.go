@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 )
 
 // handleOfficialAPIRPC serves the keys of official APIs: which one to use, where it goes, and keeping it out of sight.
@@ -54,25 +55,24 @@ func handleOfficialAPIRPC(op string, payload json.RawMessage) (any, bool, error)
 		}
 		return map[string]any{"secrets": extract.ExtractSensitiveHeaderSecrets(p.Headers)}, true, nil
 
-	case "official_api_has_page":
-		var p struct {
-			AdapterID string `json:"adapterId"`
-			APIURL    string `json:"apiUrl"`
-			PageURL   string `json:"pageUrl"`
-		}
+	case "official_api_decision":
+		var p extract.OfficialAPIDecisionInput
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"hasPage": extract.HasPageBesidesAPI(p.AdapterID, p.APIURL, p.PageURL)}, true, nil
+		return extract.DecideOfficialAPIOutcome(p), true, nil
 
-	case "official_api_refusal_status":
+	case "official_api_error":
 		var p struct {
-			Status int `json:"status"`
+			Kind     string   `json:"kind"`
+			Status   int      `json:"status"`
+			FinalURL string   `json:"finalUrl"`
+			Secrets  []string `json:"secrets"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"status": extract.KeyedRefusalStatus(p.Status)}, true, nil
+		return extract.FormatKeyedFetchError(p.Kind, p.Status, p.FinalURL, p.Secrets, otlp.ErrorText), true, nil
 
 	case "official_api_rules":
 		var p struct {

@@ -43,11 +43,8 @@ import {
   SECURITY_AUDIT_OTLP_CAPACITY,
   PUBLIC_UNAUTH_OTLP_CAPACITY,
 } from '../src/otlp-export.ts';
-import {
-  checkpointsOf,
-  cleanDocument,
-  cleanPage,
-} from '../src/markdown-checks.ts';
+import { cleanPage } from '../src/markdown-checks.ts';
+import { checkpointsOf, cleanDocument } from './support/markdown-checks.ts';
 
 import { ensureTable } from '../src/d1-schema.ts';
 import { USERS_LEGACY_COLUMN_MIGRATIONS } from '../src/github-auth.ts';

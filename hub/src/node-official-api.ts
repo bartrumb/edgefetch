@@ -59,15 +59,22 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
     ...(masterKey ? { vaultMasterKey: masterKey } : {}),
     caller: { apiKeys: payload.apiKeys, headers: payload.headers, env: envVars },
   });
-  const { hasPage } = callCoreWasm<{ hasPage: boolean }>('official_api_has_page', { adapterId: api.id, apiUrl: api.fetchUrl, pageUrl: url.normalized });
   if (!key.ok) {
-    if (key.outcome === 'vault_error') {
-      const { outcome, error, adapter: adapterId, provider, message } = key;
-      return { refused: { url: rawUrl, status: key.status, body: { ok: false, success: false, outcome, error, adapter: adapterId, provider, message } } };
-    }
-    if (hasPage) return {};
-    const { ok, status, ...missing } = key;
-    return { refused: { url: rawUrl, status, body: { ok, success: false, ...missing, ...(isPrivate ? { visibility: 'private' } : {}) } } };
+    const { ok: _ok, status, ...extra } = key;
+    const decided = callCoreWasm<{ refuse: boolean; status?: number; body?: Record<string, unknown> }>('official_api_decision', {
+      phase: 'key',
+      adapterId: key.outcome === 'vault_error' ? key.adapter : api.id,
+      apiUrl: api.fetchUrl,
+      pageUrl: url.normalized,
+      isPrivate,
+      status,
+      outcome: key.outcome,
+      error: key.error,
+      provider: key.provider,
+      message: key.message,
+      extra,
+    });
+    return decided.refuse ? { refused: { url: rawUrl, status: decided.status!, body: decided.body! } } : {};
   }
 
   const ask = async () => {
@@ -76,9 +83,17 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
       const { status, contentType, body, truncated } = answer;
       return { answer: { url: api.fetchUrl, status, contentType, body, ...(truncated ? { truncated: true } : {}) } };
     }
-    if (hasPage) return {};
-    const { status, error, message } = answer;
-    return { refused: { url: rawUrl, status, body: { ok: false, success: false, error, adapter: api.id, message } } };
+    const decided = callCoreWasm<{ refuse: boolean; status?: number; body?: Record<string, unknown> }>('official_api_decision', {
+      phase: 'fetch',
+      adapterId: api.id,
+      apiUrl: api.fetchUrl,
+      pageUrl: url.normalized,
+      isPrivate,
+      status: answer.status,
+      error: answer.error,
+      message: answer.message,
+    });
+    return decided.refuse ? { refused: { url: rawUrl, status: decided.status!, body: decided.body! } } : {};
   };
   return { ask, usesOwnKey: key.requiresPrivateVisibility };
 }
@@ -100,7 +115,7 @@ async function sendWithKey(
     ...(api.headers ? { baseHeaders: api.headers } : {}),
   });
   const fetchFn = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH;
-  const res = await fetchWithOfficialApiKey({
+  return fetchWithOfficialApiKey({
     url: api.fetchUrl,
     apiKey,
     injection,
@@ -115,7 +130,6 @@ async function sendWithKey(
     ...(selfHost ? { selfHost } : {}),
     maxBytes: api.maxBytes,
   });
-  return res.ok ? res : { ...res, status: callCoreWasm<{ status: number }>('official_api_refusal_status', { status: res.status }).status };
 }
 
 /**

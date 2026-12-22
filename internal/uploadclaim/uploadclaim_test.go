@@ -55,3 +55,30 @@ func TestRead(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 }
+
+func TestReadWithBlobPlanCopyAndClassifyPutError(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	if _, ref := ReadWithBlob("bad", func(string) string { return "" }); ref == nil || ref.Status != 400 || ref.Code != "invalid_blob_sha256" {
+		t.Fatalf("ref=%+v", ref)
+	}
+	p1, err := PlanCopy(CopyPlanInput{HasRow: false, BlobSHA256: sha, Retention: "transient"})
+	if err != nil || p1.Lookup || !p1.Overwrite {
+		t.Fatalf("p1=%+v err=%v", p1, err)
+	}
+	lastSeen := int64(1000)
+	upAt := int64(1500)
+	p2, err := PlanCopy(CopyPlanInput{
+		HasRow: true, RowRetention: "stored", RowLastSeenAt: &lastSeen, BlobSHA256: sha, Retention: "transient",
+		RewriteAfterMs: map[string]int64{"transient": 1000, "stored": 10000}, Now: 2000, UploadedAt: &upAt,
+	})
+	if err != nil || !p2.Lookup || p2.CopyRetention != "stored" || !p2.Fresh || p2.Overwrite {
+		t.Fatalf("p2=%+v err=%v", p2, err)
+	}
+	if cls := ClassifyPutError("SHA-256 digest mismatch"); !cls.ChecksumMismatch || cls.Status != 400 || cls.Error != "blob_sha256_mismatch" {
+		t.Fatalf("cls=%+v", cls)
+	}
+	longUTF8 := strings.Repeat("é", 200)
+	if cls := ClassifyPutError(longUTF8); cls.ChecksumMismatch || cls.Status != 409 || len([]rune(cls.Message)) != 180 {
+		t.Fatalf("longUTF8 cls=%+v runeLen=%d", cls, len([]rune(cls.Message)))
+	}
+}

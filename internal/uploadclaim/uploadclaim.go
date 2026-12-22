@@ -6,8 +6,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
+	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 )
 
 const (
@@ -31,6 +33,7 @@ type Claim struct {
 	StoredBytes   int    `json:"storedBytes"`
 	ContentBytes  int    `json:"contentBytes"`
 	SetPart       string `json:"setPart,omitempty"` // set-block, set-index or ""
+	SetContent    string `json:"setContent,omitempty"`
 	JobID         string `json:"jobId"`
 	JobNonce      string `json:"jobNonce"`
 	RequestID     string `json:"requestId"`
@@ -99,8 +102,108 @@ func Read(header func(name string) string) (Claim, *Refusal) {
 	}
 	if c.SetPart != "" {
 		c.RewriteAfterMs = map[string]int64{"transient": setPartRewriteMs, "stored": setPartRewriteMs}
+		if c.SetPart == "set-block" {
+			c.SetContent = artifactset.BlockTuple(c.ContentSHA256, c.ContentBytes)
+		}
 	}
 	return c, nil
+}
+
+// ReadWithBlob validates blobSha256 before reading the upload headers.
+func ReadWithBlob(blobSHA256 string, header func(name string) string) (Claim, *Refusal) {
+	if !artifactset.IsSHA256(blobSHA256) {
+		return Claim{}, &Refusal{Status: 400, Code: "invalid_blob_sha256"}
+	}
+	return Read(header)
+}
+
+// CopyPlanInput holds the META row and optional R2 head timestamp for deciding whether an artifact upload can be
+// deduplicated or must overwrite an existing aging copy.
+type CopyPlanInput struct {
+	HasRow         bool             `json:"hasRow"`
+	RowRetention   string           `json:"rowRetention"`
+	RowLastSeenAt  *int64           `json:"rowLastSeenAt"`
+	BlobSHA256     string           `json:"blobSha256"`
+	Retention      string           `json:"retention"`
+	RewriteAfterMs map[string]int64 `json:"rewriteAfterMs"`
+	Now            int64            `json:"now"`
+	UploadedAt     *int64           `json:"uploadedAt"`
+}
+
+// CopyPlan is the lookup/dedup/overwrite decision for one artifact upload.
+type CopyPlan struct {
+	Lookup        bool   `json:"lookup"`
+	CopyRetention string `json:"copyRetention,omitempty"`
+	Key           string `json:"key,omitempty"`
+	Fresh         bool   `json:"fresh"`
+	Overwrite     bool   `json:"overwrite"`
+}
+
+// PlanCopy decides which R2 key to check for an existing copy (phase 1, UploadedAt == nil) and whether an existing
+// object at UploadedAt is still fresh or should be overwritten (phase 2, UploadedAt != nil).
+func PlanCopy(in CopyPlanInput) (CopyPlan, error) {
+	if !in.HasRow {
+		return CopyPlan{Lookup: false, Overwrite: true}, nil
+	}
+	isAging := func(atMs int64, kept string) bool {
+		return in.Now-atMs >= in.RewriteAfterMs[kept]
+	}
+	rowRetention := in.Retention
+	if in.RowRetention == "stored" {
+		rowRetention = "stored"
+	}
+	rowServes := in.RowRetention == in.Retention || rowRetention != in.Retention
+	seenLately := rowServes && in.RowLastSeenAt != nil && *in.RowLastSeenAt != 0 && !isAging(*in.RowLastSeenAt, rowRetention)
+	copyRetention := in.Retention
+	if seenLately {
+		copyRetention = rowRetention
+	}
+	key, err := storagekeys.Key(storagekeys.Object{Kind: "artifact", Retention: copyRetention, SHA256: in.BlobSHA256})
+	if err != nil {
+		return CopyPlan{}, err
+	}
+	plan := CopyPlan{Lookup: true, CopyRetention: copyRetention, Key: key}
+	if in.UploadedAt != nil {
+		if !isAging(*in.UploadedAt, copyRetention) {
+			plan.Fresh = true
+			plan.Overwrite = false
+		} else {
+			plan.Overwrite = copyRetention == in.Retention
+		}
+	}
+	return plan, nil
+}
+
+var rePutChecksum = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`(?i)sha-?256|checksum|digest`) })
+
+// PutErrorClassification maps an R2 put error message to a checksum mismatch (400) or upload conflict (409).
+type PutErrorClassification struct {
+	ChecksumMismatch bool   `json:"checksumMismatch"`
+	Status           int    `json:"status"`
+	Error            string `json:"code"`
+	Message          string `json:"message"`
+}
+
+// ClassifyPutError bounds an R2 error message and classifies checksum/digest failures separately from race failures.
+func ClassifyPutError(raw string) PutErrorClassification {
+	msg := cutUTF16(raw, 180)
+	if rePutChecksum().MatchString(msg) {
+		return PutErrorClassification{ChecksumMismatch: true, Status: 400, Error: "blob_sha256_mismatch", Message: msg}
+	}
+	return PutErrorClassification{ChecksumMismatch: false, Status: 409, Error: "r2_upload_failed", Message: msg}
+}
+
+func cutUTF16(s string, maxUnits int) string {
+	if len(s) <= maxUnits {
+		return s
+	}
+	units := 0
+	for i, r := range s {
+		if units += utf16.RuneLen(r); units > maxUnits {
+			return s[:i]
+		}
+	}
+	return s
 }
 
 // count reads a number written in digits only. One that is too large to hold is as good as the largest.

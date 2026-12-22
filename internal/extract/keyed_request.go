@@ -1,6 +1,8 @@
 package extract
 
 import (
+	"fmt"
+	"maps"
 	"math"
 	"strings"
 
@@ -74,4 +76,100 @@ func KeyedRefusalStatus(status int) int {
 		return status
 	}
 	return 502
+}
+
+// OfficialAPIDecisionInput describes a failed official-API key lookup or upstream fetch.
+type OfficialAPIDecisionInput struct {
+	Phase     string         `json:"phase"` // "key" or "fetch"
+	AdapterID string         `json:"adapterId"`
+	APIURL    string         `json:"apiUrl"`
+	PageURL   string         `json:"pageUrl"`
+	IsPrivate bool           `json:"isPrivate"`
+	Status    int            `json:"status"`
+	Outcome   string         `json:"outcome"`
+	Error     string         `json:"error"`
+	Provider  string         `json:"provider"`
+	Message   string         `json:"message"`
+	Extra     map[string]any `json:"extra"`
+}
+
+// OfficialAPIDecision decides whether an official-API failure refuses the page or falls back to scraping the page.
+type OfficialAPIDecision struct {
+	HasPage bool           `json:"hasPage"`
+	Refuse  bool           `json:"refuse"`
+	Status  int            `json:"status,omitempty"`
+	Body    map[string]any `json:"body,omitempty"`
+}
+
+// DecideOfficialAPIOutcome unifies HasPageBesidesAPI, KeyedRefusalStatus, and refusal envelope formatting.
+func DecideOfficialAPIOutcome(in OfficialAPIDecisionInput) OfficialAPIDecision {
+	hasPage := HasPageBesidesAPI(in.AdapterID, in.APIURL, in.PageURL)
+	switch in.Phase {
+	case "key":
+		if in.Outcome == "vault_error" {
+			return OfficialAPIDecision{
+				HasPage: hasPage,
+				Refuse:  true,
+				Status:  in.Status,
+				Body: map[string]any{
+					"ok":       false,
+					"success":  false,
+					"outcome":  in.Outcome,
+					"error":    in.Error,
+					"adapter":  in.AdapterID,
+					"provider": in.Provider,
+					"message":  in.Message,
+				},
+			}
+		}
+		if hasPage {
+			return OfficialAPIDecision{HasPage: true, Refuse: false}
+		}
+		body := maps.Clone(in.Extra)
+		if body == nil {
+			body = map[string]any{}
+		}
+		body["ok"] = false
+		body["success"] = false
+		if in.IsPrivate {
+			body["visibility"] = "private"
+		}
+		return OfficialAPIDecision{HasPage: false, Refuse: true, Status: in.Status, Body: body}
+	case "fetch":
+		status := KeyedRefusalStatus(in.Status)
+		if hasPage {
+			return OfficialAPIDecision{HasPage: true, Refuse: false, Status: status}
+		}
+		return OfficialAPIDecision{
+			HasPage: false,
+			Refuse:  true,
+			Status:  status,
+			Body: map[string]any{
+				"ok":      false,
+				"success": false,
+				"error":   in.Error,
+				"adapter": in.AdapterID,
+				"message": in.Message,
+			},
+		}
+	default:
+		return OfficialAPIDecision{HasPage: hasPage}
+	}
+}
+
+// KeyedFetchError is a formatted error reply for origin-pinned official API fetches.
+type KeyedFetchError struct {
+	OK      bool   `json:"ok"`
+	Status  int    `json:"status"`
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+// FormatKeyedFetchError formats origin-mismatch and upstream-HTTP error responses, scrubbing secrets from the message.
+func FormatKeyedFetchError(kind string, status int, finalURL string, secrets []string, redactText func(string) string) KeyedFetchError {
+	if kind == "origin_pin_mismatch" {
+		return KeyedFetchError{OK: false, Status: 403, Error: "origin_pin_mismatch", Message: "API key fetch origin mismatch"}
+	}
+	msg := ScrubSecretsFromText(fmt.Sprintf("Official API returned HTTP %d for %s", status, finalURL), secrets, redactText)
+	return KeyedFetchError{OK: false, Status: status, Error: fmt.Sprintf("upstream_http_%d", status), Message: msg}
 }

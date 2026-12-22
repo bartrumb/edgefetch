@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 	"github.com/bartrumb/edgefetch/v2/internal/passages"
@@ -17,12 +16,17 @@ func handleHubTextRawRPC(op string, meta json.RawMessage, text string) (any, boo
 		var p struct {
 			UserAgent string `json:"userAgent"`
 			Path      string `json:"path"`
+			Pathname  string `json:"pathname"`
+			Truncated bool   `json:"truncated"`
 		}
 		if err := json.Unmarshal(meta, &p); err != nil {
 			return nil, true, err
 		}
-		rules := politeness.ParseRobotsTxt(text, p.UserAgent, time.Time{})
-		return map[string]any{"allowed": rules.Allowed(p.Path), "aiInputBlocked": rules.ContentSignalBlocked()}, true, nil
+		pathname := p.Pathname
+		if pathname == "" {
+			pathname = p.Path
+		}
+		return politeness.CheckRobotsTxt(text, p.UserAgent, p.Path, pathname, p.Truncated), true, nil
 
 	case "passages": // the passages of a Markdown page, and its title
 		var p struct {

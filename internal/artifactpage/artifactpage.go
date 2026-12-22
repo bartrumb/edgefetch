@@ -2,10 +2,13 @@
 package artifactpage
 
 import (
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
 const (
@@ -21,6 +24,24 @@ const (
 	Markdown Kind = "markdown" // Markdown stored under the hash of its text
 	Set      Kind = "set"      // a large download in parts
 )
+
+// Failure is a hub-level refusal returned by artifact reads and searches.
+type Failure struct {
+	OK      bool   `json:"ok"`
+	Status  int    `json:"status"`
+	Via     string `json:"via,omitempty"`
+	Error   string `json:"error"`
+	Message string `json:"message,omitempty"`
+}
+
+// NotFound is the standard 404 answer when an artifact or set is missing or expired.
+var NotFound = Failure{
+	OK:      false,
+	Status:  404,
+	Via:     "hub",
+	Error:   "artifact_not_found",
+	Message: "Artifact was not found or has expired.",
+}
 
 // InvalidID is the answer to an ID of another form.
 var InvalidID = callerinput.Refusal{
@@ -78,4 +99,135 @@ func Cut(total, offset, limit int, splits func(i int) bool) Page {
 		p.Next = &p.End
 	}
 	return p
+}
+
+// HTTPRequest holds the query parameters and caller metadata of GET /v1/artifacts/<id>.
+type HTTPRequest struct {
+	BlobSHA256 string            `json:"blobSha256"`
+	Query      map[string]string `json:"query"`
+	Accept     string            `json:"accept"`
+	UserID     string            `json:"userId"`
+	HasBucket  bool              `json:"hasBucket"`
+}
+
+// HTTPPlan is the validated plan or early refusal for GET /v1/artifacts/<id>.
+type HTTPPlan struct {
+	OK           bool           `json:"ok"`
+	Status       int            `json:"status,omitempty"`
+	Body         map[string]any `json:"body,omitempty"`
+	IsPrivate    bool           `json:"isPrivate"`
+	CacheControl string         `json:"cacheControl"`
+	Visibility   string         `json:"visibility,omitempty"`
+	Retention    string         `json:"retention,omitempty"`
+	Format       string         `json:"format,omitempty"`
+	WantsJSON    bool           `json:"wantsJson"`
+	Offset       *float64       `json:"offset,omitempty"`
+	Limit        *float64       `json:"limit,omitempty"`
+}
+
+// OpenHTTP parses query parameters, visibility/privacy policy, and ID validation for GET /v1/artifacts/<id>.
+func OpenHTTP(req HTTPRequest) HTTPPlan {
+	oneOf := func(name string, values ...string) string {
+		v := req.Query[name]
+		for _, want := range values {
+			if v == want {
+				return v
+			}
+		}
+		return ""
+	}
+	visibility := oneOf("visibility", "private", "public")
+	isPrivate := (req.UserID != "" && tenant.User(req.UserID) != "owner") || visibility == "private"
+	cacheControl := "no-store"
+	if isPrivate {
+		cacheControl = "private, no-store"
+	}
+	refuse := func(status int, code string) HTTPPlan {
+		body := map[string]any{"error": code}
+		if isPrivate {
+			body["visibility"] = "private"
+		}
+		return HTTPPlan{OK: false, Status: status, Body: body, IsPrivate: isPrivate, CacheControl: cacheControl}
+	}
+	if !req.HasBucket {
+		return refuse(503, "artifacts_not_configured")
+	}
+	stripped := req.BlobSHA256
+	if rest, ok := strings.CutPrefix(stripped, "md:"); ok {
+		stripped = rest
+	} else if rest, ok := strings.CutPrefix(stripped, artifactset.IDPrefix); ok {
+		stripped = rest
+	}
+	if !artifactset.IsSHA256(stripped) {
+		return refuse(400, "invalid_blob_sha256")
+	}
+	retention := oneOf("retention", "stored", "transient")
+	format := oneOf("content", "markdown")
+	if format == "" {
+		format = oneOf("format", "markdown")
+	}
+	wantsJSON := req.Query["format"] == "json" || strings.Contains(strings.ToLower(req.Accept), "application/json")
+	parseNum := func(name string) *float64 {
+		raw, present := req.Query[name]
+		if !present {
+			return nil
+		}
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			z := 0.0
+			return &z
+		}
+		f, err := strconv.ParseFloat(trimmed, 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil
+		}
+		return &f
+	}
+	return HTTPPlan{
+		OK:           true,
+		IsPrivate:    isPrivate,
+		CacheControl: cacheControl,
+		Visibility:   visibility,
+		Retention:    retention,
+		Format:       format,
+		WantsJSON:    wantsJSON,
+		Offset:       parseNum("offset"),
+		Limit:        parseNum("limit"),
+	}
+}
+
+// DownloadHeadersInput holds the page metadata needed to build sandboxed plain-text download headers.
+type DownloadHeadersInput struct {
+	BlobSHA256      string `json:"blobSha256"`
+	CacheControl    string `json:"cacheControl"`
+	TotalBytes      int    `json:"totalBytes"`
+	TotalChars      int    `json:"totalChars"`
+	HasMore         bool   `json:"hasMore"`
+	SourceTruncated bool   `json:"sourceTruncated"`
+	NextOffset      *int   `json:"nextOffset"`
+}
+
+// DownloadHeaders returns the sandboxed plain-text download headers for GET /v1/artifacts/<id>.
+func DownloadHeaders(in DownloadHeadersInput) map[string]string {
+	fname := strings.Replace(in.BlobSHA256, ":", "-", 1)
+	if len(fname) > 16 {
+		fname = fname[:16]
+	}
+	headers := map[string]string{
+		"content-type":            "text/plain; charset=utf-8",
+		"cache-control":           in.CacheControl,
+		"x-content-type-options":  "nosniff",
+		"content-security-policy": "sandbox",
+		"content-disposition":     `attachment; filename="` + fname + `.txt"`,
+		"x-artifact-total-bytes":  strconv.Itoa(in.TotalBytes),
+		"x-artifact-total-chars":  strconv.Itoa(in.TotalChars),
+		"x-artifact-has-more":     strconv.FormatBool(in.HasMore),
+	}
+	if in.SourceTruncated {
+		headers["x-artifact-source-truncated"] = "true"
+	}
+	if in.NextOffset != nil {
+		headers["x-artifact-next-offset"] = strconv.Itoa(*in.NextOffset)
+	}
+	return headers
 }

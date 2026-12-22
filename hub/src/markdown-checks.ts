@@ -1,5 +1,5 @@
 /** Cleans and checks Markdown that came from a site. Go has the rules; this file fits the text into one call. */
-import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawString, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
+import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
 /** The rest of the call needs some of the limit. */
 const MAX_TEXT_BYTES = MAX_WASM_INPUT_BYTES - 16_384;
@@ -16,24 +16,10 @@ export function fitOneCall(text: string): string {
   return text.slice(0, isNear ? lineBreak : read);
 }
 
-/** Removes characters that a reader cannot see but a model can. */
-export function stripInvisible(text: string): string {
-  return text && callCoreWasmRawString('strip_invisible', null, fitOneCall(text));
-}
-
-/** Makes a whole Markdown document safe to show: no HTML, no script links, and code fences that end. */
-export function cleanDocument(markdown: string): string {
-  return markdown && callCoreWasmRawString('full_artifact_markdown', null, fitOneCall(markdown));
-}
-
 /** What Go knew about the open fences and lists at one place in a document, so that a page need not start from the top. */
 export interface Checkpoint {
   /** Missing when the document holds line separators that Go counts differently. */
   utf16Pos?: number;
-}
-
-export function checkpointsOf(markdown: string, stepChars = 16_384): Checkpoint[] {
-  return callCoreWasmRaw<{ checkpoints: Checkpoint[] | null }>('slice_checkpoints', { stepChars }, markdown).checkpoints ?? [];
 }
 
 /** One page of a clean document. A page that starts inside a code fence opens the fence again. */

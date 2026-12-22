@@ -753,6 +753,26 @@ test('shops on their own domain, catalogs that shrink, and job verification', as
   assert.equal(diff2.changed, 0, 'updatedAt bumps alone must NOT count as changed');
   assert.equal(diff2.variantDiff.changed, 0);
 
+  // Run 2b: derive a single variant price update from the captured snapshot -> must report `changed: 1` and `variantDiff.changed: 1`
+  const priceUpdatedCatalog = JSON.parse(snapshot2Fixture.body) as {
+    products: Array<{ variants: Array<{ price: string }> }>;
+  };
+  const firstVariant = priceUpdatedCatalog.products[0]!.variants[0]!;
+  firstVariant.price = (Number(firstVariant.price) + 5).toFixed(2);
+  const snapshot2PriceUpdated = {
+    ...snapshot2Fixture,
+    body: JSON.stringify(priceUpdatedCatalog),
+  };
+  const catRun2b = await executeCatalogCall({
+    payload: { url: 'https://catalog-shop.example.com', pauseMs: 1 },
+    askNode: nodeReading(capturedShopifyCatalogReplies(snapshot2PriceUpdated, false)),
+  });
+  const diff2b = catRun2b.body.diff as { added: number; removed: number; changed: number; variantDiff: { changed: number } };
+  assert.equal(diff2b.added, 0);
+  assert.equal(diff2b.removed, 0);
+  assert.equal(diff2b.changed, 1, 'a real variant price change must count as changed');
+  assert.equal(diff2b.variantDiff.changed, 1);
+
   // Run 3: `< 50%` products (5 vs 21) -> triggers `warning: "shrink"` + `previousProducts: 21`
   const catRun3 = await executeCatalogCall({
     payload: { url: 'https://catalog-shop.example.com', pauseMs: 1 },

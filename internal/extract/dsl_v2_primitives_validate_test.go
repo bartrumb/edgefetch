@@ -10,19 +10,19 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-// TestDSLV2PrimitiveValidationCases runs the numbered case tables.
+// TestDSLV2PrimitiveValidationCases runs the DSL v2 validation case tables.
 func TestDSLV2PrimitiveValidationCases(t *testing.T) {
 	for _, table := range []struct {
 		file     string
 		minCases int
 	}{
-		{"batch36_validation_cases.json", 20}, // tuple rows, parsed JSON fields
-		{"batch37_validation_cases.json", 24}, // unnest, tree text, XML ancestors
-		{"batch38_validation_cases.json", 26}, // record origin, pagination
-		{"batch39_validation_cases.json", 26}, // URL queries, references, tree walk, joins
-		{"batch40_validation_cases.json", 10}, // page probes, title guards
-		{"batch41_validation_cases.json", 10}, // HTML table options
-		{"batch42_validation_cases.json", 12}, // single-object record types, scalar rows
+		{"tuple_and_json_fields_validation_cases.json", 20},
+		{"unnest_tree_and_xml_validation_cases.json", 24},
+		{"record_origin_and_pagination_validation_cases.json", 26},
+		{"url_query_refs_and_tree_walk_validation_cases.json", 26},
+		{"page_probes_and_title_guards_validation_cases.json", 10},
+		{"html_table_options_validation_cases.json", 10},
+		{"record_object_and_scalar_rows_validation_cases.json", 12},
 	} {
 		t.Run(table.file, func(t *testing.T) {
 			raw, err := os.ReadFile(filepath.Join("dsl", "testdata", table.file))

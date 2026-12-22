@@ -7,7 +7,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-// Regression tests for adapter bugs found by a sweep of production adapters. Each test drives the same two
+// Regression tests for JSON and API twin classification and formatting. Each test drives the same two
 // steps the crawler runs on a twin: the fetch-time classify.Classify gate on the resolved twin Kind, then Format.
 
 // mediumFormatJSONBody is a trimmed capture of https://medium.com/p/62edea66ffa4?format=json (HTTP 200,
@@ -21,7 +21,7 @@ const mediumFormatJSONBody = `])}while(1);</x>{"success":true,"payload":{"value"
 	`{"name":"8399","type":1,"text":"New changes to our rules include expanding and improving the language around how we define hateful conflict to include slurs, deadnaming, and intentional misgendering.","markups":[]}` +
 	`]}}}}}`
 
-func TestSweepMediumAntiXSSITwinPassesFetchClassification(t *testing.T) {
+func TestMediumAntiXSSITwinPassesFetchClassification(t *testing.T) {
 	hdr := map[string][]string{"Content-Type": {"application/json; charset=utf-8"}}
 	for _, rawURL := range []string{
 		"https://medium.com/p/62edea66ffa4?format=json",
@@ -63,7 +63,7 @@ const samhsaLocatorRowBody = `{"page":1,"totalPages":21,"recordCount":42,"rows":
 	`"phone":"212-576-4104","intake1":null,"hotline1":null,"website":"https://www.pgcmh.org","latitude":"40.7522262",` +
 	`"longitude":"-73.9913934","miles":0.3,"typeFacility":"SA","services":[{"f1":"Type of Care","f2":"TC","f3":"Substance use treatment"}]}]}`
 
-func TestSweepHRSASAMHSALocatorExampleURL(t *testing.T) {
+func TestHRSASAMHSALocatorExampleURL(t *testing.T) {
 	m := LookupBuiltInManifest("hrsa-samhsa-locator")
 	if m == nil || len(m.ExampleURLs) == 0 {
 		t.Fatal("hrsa-samhsa-locator manifest missing")
@@ -89,7 +89,7 @@ func TestSweepHRSASAMHSALocatorExampleURL(t *testing.T) {
 	}
 }
 
-func TestSweepHUDFHFAAuthModeIsHonest(t *testing.T) {
+func TestHUDFHFAAuthModeIsHonest(t *testing.T) {
 	var summaryAuth string
 	for _, s := range ListDeclarativeAdapters() {
 		if s.ID == "hud-fhfa" {
@@ -112,9 +112,9 @@ func TestSweepHUDFHFAAuthModeIsHonest(t *testing.T) {
 	}
 }
 
-// TestSweepKeyExampleURLsDeclareKeyAuth keeps adapter metadata honest across the registry: when an example URL
+// TestKeyExampleURLsDeclareKeyAuth keeps adapter metadata honest across the registry: when an example URL
 // resolves to a twin that needs an official API key, the manifest must not advertise itself as public.
-func TestSweepKeyExampleURLsDeclareKeyAuth(t *testing.T) {
+func TestKeyExampleURLsDeclareKeyAuth(t *testing.T) {
 	for _, s := range ListDeclarativeAdapters() {
 		if s.AuthMode == "key" {
 			continue
@@ -140,7 +140,7 @@ const nvdCVE20243094Body = `{"resultsPerPage":1,"startIndex":0,"totalResults":1,
 	`"source":"secalert@redhat.com","tags":["Vendor Advisory"]},{"url":"https://tukaani.org/xz-backdoor/","source":` +
 	`"af854a3a-2127-422b-91ae-364da2661108","tags":["Issue Tracking","Vendor Advisory"]}]}}]}`
 
-func TestSweepNISTNVDDetailPageSelectsAPITwin(t *testing.T) {
+func TestNISTNVDDetailPageSelectsAPITwin(t *testing.T) {
 	// nvd.nist.gov/vuln/detail/* is now an Angular SPA shell that redirects to the lowercase CVE path, so the
 	// keyless NVD REST twin is the only structured source. Both spellings must route to it.
 	for _, rawURL := range []string{

@@ -83,4 +83,17 @@ func TestRobotsBlankLinesInGroupAndCROnlyEndings(t *testing.T) {
 	if !entryCR.Allowed("/secret/open") {
 		t.Fatal("expected CR-only robots.txt to honor Allow: /secret/open")
 	}
+
+	// RFC 9309 `$`-anchor wildcard across blank lines and percent-encoded unreserved octets (`%61` -> `a`).
+	anchored := ParseRobotsTxt("User-agent: *\n\nDisallow: /*.json$\n", "edgefetch", exp)
+	if anchored.Allowed("/a.json/b.json") {
+		t.Fatal("expected /*.json$ to block /a.json/b.json across blank line in User-agent group")
+	}
+	if !anchored.Allowed("/a.json/b.html") {
+		t.Fatal("expected /*.json$ to allow /a.json/b.html")
+	}
+	pctEntry := ParseRobotsTxt("User-agent: *\nDisallow: /admin/\n", "edgefetch", exp)
+	if pctEntry.Allowed("/%61dmin/secret") {
+		t.Fatal("expected Disallow: /admin/ to block percent-encoded unreserved /%61dmin/secret")
+	}
 }

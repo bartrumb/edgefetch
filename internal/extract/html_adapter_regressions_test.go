@@ -153,7 +153,7 @@ func TestUniversalSchemaOrgKeepsVideoObjectOnItsOwnWatchPage(t *testing.T) {
 	}
 }
 
-// Regression (live sweep): tq-ebike markdown opened with the TYPO3 navbar (logo, dealer portal, language switch,
+// Regression: tq-ebike markdown opened with the TYPO3 navbar (logo, dealer portal, language switch,
 // mega menu) because the page has no <main>/<article> and the body selector fell through to <body>.
 func TestTQEbikeBodyStartsAtProductContentNotNavigation(t *testing.T) {
 	raw, err := os.ReadFile("testdata/tq_hpr50.html")

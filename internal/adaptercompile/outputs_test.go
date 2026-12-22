@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func TestReadme(t *testing.T) {
@@ -211,5 +213,30 @@ func TestDescribeHost(t *testing.T) {
 	}
 	if h := DescribeHost("acme.wd5.myworkdayjobs.com"); strings.Join(h.Wildcards, " ") != "*.myworkdayjobs.com" {
 		t.Errorf("acme.wd5.myworkdayjobs.com: %+v", h)
+	}
+	for host, wantAdapter := range map[string]string{
+		"rubygems.org":               "rubygems",
+		"en.wikipedia.org":           "mediawiki",
+		"jobs.ashbyhq.com":           "ashby",
+		"acme.wd5.myworkdayjobs.com": "workday-cxs",
+	} {
+		if got := extract.AdapterOfHost(host); got != wantAdapter {
+			t.Errorf("AdapterOfHost(%q) = %q, want %q", host, got, wantAdapter)
+		}
+	}
+	for _, host := range []string{"api.crossref.org", "hn.algolia.com", "registry.npmjs.org", "boards-api.greenhouse.io"} {
+		if got := extract.AdapterOfHost(host); got == "" && len(DescribeHost(host).Wildcards) == 0 {
+			// Cross-domain twin fetch hosts are validated against ManifestClaims when adapters compile.
+			m := &extract.DeclarativeAdapterManifest{
+				ID:      "unapproved-claim-test",
+				Domains: []string{"unclaimed.example.com"},
+				Match:   &extract.DeclarativeMatchSpec{},
+				Twin:    &extract.DeclarativeTwinSpec{FetchURL: "https://" + host + "/v1/item"},
+			}
+			var claims extract.ManifestClaims
+			if err := claims.Add(m); err == nil {
+				t.Errorf("expected ManifestClaims to reject unapproved cross-domain twin host %q", host)
+			}
+		}
 	}
 }

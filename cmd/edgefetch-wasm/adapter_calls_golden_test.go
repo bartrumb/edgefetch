@@ -58,7 +58,7 @@ func runAdapterCall(op string, c adapterCall) (json.RawMessage, error) {
 	}
 	var resp any
 	switch op {
-	case "commerce_format_wave2a_mode":
+	case "format_store_twin":
 		if a.Mode != "vtex_product" {
 			return nil, fmt.Errorf("no store adapter for %q", a.Mode)
 		}

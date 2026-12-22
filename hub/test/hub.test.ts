@@ -8394,7 +8394,7 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
   assert.equal(
     committedStaticJson,
     expectedStaticJson,
-    'docs/openapi.json is out of sync with buildOpenApiSpec() — run `npm run openapi:generate` in hub/',
+    'docs/openapi.json is out of sync with buildOpenApiSpec()',
   );
 });
 

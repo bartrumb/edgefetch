@@ -11,7 +11,7 @@ import (
 
 func livePageFixture(t *testing.T, name string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("testdata", "livecheck2857", name))
+	b, err := os.ReadFile(filepath.Join("testdata", "live_page_regressions", name))
 	if err != nil {
 		t.Fatal(err)
 	}

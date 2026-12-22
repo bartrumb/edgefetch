@@ -8,7 +8,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-func sweepHTMLToMD(frag, base string) (string, []string) {
+func fragmentHTMLToMD(frag, base string) (string, []string) {
 	doc := extract.ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", extract.FullExtractOptions{
 		BaseURL:       base,
 		IncludeImages: true,
@@ -17,7 +17,7 @@ func sweepHTMLToMD(frag, base string) (string, []string) {
 	return doc.Markdown, doc.Links
 }
 
-func readSweepFixture(t *testing.T, name string) string {
+func readCatalogFixture(t *testing.T, name string) string {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/" + name)
 	if err != nil {
@@ -26,13 +26,13 @@ func readSweepFixture(t *testing.T, name string) string {
 	return string(raw)
 }
 
-// Regression (live sweep, demo.spreecommerce.org): the Next.js App Router storefront's RSC Flight payload carries the
+// Regression (demo.spreecommerce.org): the Next.js App Router storefront's RSC Flight payload carries the
 // inline error-page CSS (`body{color:#000...}.next-error-h1{...}`), Tailwind `className` strings and JSON-LD `__html`
 // blobs as plain string leaves. SSR-hydration recovery surfaced them as page prose (contentSource ssr-hydration),
 // replacing the spree-solidus product. The adapter must keep emitting the product and hydration must never emit
 // style/class/JSON leaves.
 func TestSpreeNextjsProductAdapterAndHydrationIgnoreStyleTokens(t *testing.T) {
-	raw := readSweepFixture(t, "spree_nextjs_product.html")
+	raw := readCatalogFixture(t, "spree_nextjs_product.html")
 	const pageURL = "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit"
 
 	res, ok := applySiteAdapters(raw, pageURL, "", nil)
@@ -56,7 +56,7 @@ func TestSpreeNextjsProductAdapterAndHydrationIgnoreStyleTokens(t *testing.T) {
 		t.Fatalf("expected one product record, got %d", len(res.Records))
 	}
 
-	hyd := extract.RecoverSSRHydrationContent(raw, pageURL, sweepHTMLToMD)
+	hyd := extract.RecoverSSRHydrationContent(raw, pageURL, fragmentHTMLToMD)
 	if hyd == nil {
 		t.Fatal("expected RSC hydration result (storefront copy) on fixture")
 	}
@@ -76,13 +76,13 @@ func TestSpreeNextjsProductAdapterAndHydrationIgnoreStyleTokens(t *testing.T) {
 	}
 }
 
-// Regression (live sweep, trice-co.com): platform squarespace was detected but squarespace-commerce never fired.
+// Regression (trice-co.com): platform squarespace was detected but squarespace-commerce never fired.
 // The page's only early commerce markers (`ProductItem`, `"productType"`) live inside the 80 KB static-context
 // <script>, which the universal adapter scan strips, and ~700 KB of gallery markup pushes every DOM marker past the
 // 120 KB probe. The `?format=json-pretty` twin is Disallowed by this store's robots.txt, so the HTML/JSON-LD fallback
 // is the only honest path and must fire.
 func TestSquarespaceProductPageFiresBehindLargeGallery(t *testing.T) {
-	raw := readSweepFixture(t, "squarespace_product_page.html")
+	raw := readCatalogFixture(t, "squarespace_product_page.html")
 	start := strings.Index(raw, "<!--GALLERY-->")
 	end := strings.Index(raw, "<!--/GALLERY-->")
 	if start < 0 || end < start {

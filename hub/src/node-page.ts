@@ -77,7 +77,7 @@ export async function addHubPart(params: {
   now?: number;
 }): Promise<void> {
   const { part, payload, body, pages, env, isPrivate, now = Date.now() } = params;
-  const rawUrl = typeof body.url === 'string' ? body.url : String(payload.url);
+  const rawUrl = typeof body.url === 'string' && body.url ? body.url : String(payload.url);
   const urlSha256 = part.changes && env.ARTIFACTS ? await sha256Hex(rawUrl) : '';
   const plan = callCoreWasm<{
     active: boolean;

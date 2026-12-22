@@ -73,7 +73,7 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 		var p struct {
 			Args   map[string]any `json:"args"`
 			Scope  string         `json:"scope"`
-			ID     string         `json:"id"`
+			ID     *string        `json:"id"`
 			Format string         `json:"format"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
@@ -82,8 +82,8 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 		scope := p.Scope
 		var normID string
 		var isSet bool
-		if scope == "" && p.ID != "" {
-			normID, isSet, scope = artifactsearch.Scope(p.ID, p.Format)
+		if scope == "" && p.ID != nil {
+			normID, isSet, scope = artifactsearch.Scope(*p.ID, p.Format)
 		}
 		q, qErr := artifactsearch.ParseQuery(p.Args, scope)
 		if qErr != nil {
@@ -95,8 +95,8 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 			"scope":          scope,
 			"notTextRefusal": artifactSearchHubError(artifactsearch.NotTextError),
 		}
-		if p.ID != "" {
-			kind, sha, ok := artifactpage.ReadID(p.ID)
+		if p.ID != nil {
+			kind, sha, ok := artifactpage.ReadID(*p.ID)
 			if !ok {
 				return map[string]any{"ok": false, "status": artifactpage.InvalidID.Status, "error": artifactpage.InvalidID.Code, "message": artifactpage.InvalidID.Message}, true, nil
 			}

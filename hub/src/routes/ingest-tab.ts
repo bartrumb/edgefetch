@@ -47,13 +47,13 @@ const ingest = callerRoute(
   async ({ payload, userId, isPrivate }, { env }) => {
     const clipped = typeof payload.markdown === 'string' ? payload.markdown.trim() : '';
     const html = typeof payload.html === 'string' ? payload.html.trim() : '';
-    const capStr = (v: unknown, max: number) => (typeof v === 'string' && v.length > max ? v.slice(0, max) : v);
+    const capStr = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
     const plan = callCoreWasm<TabPlan>('ingest_tab_plan', {
       url: capStr(payload.url, 65_536),
       collectionId: capStr(payload.collectionId, 16_384),
       title: capStr(payload.title, 16_384),
       hasMarkdown: clipped.length > 0,
-      onlyMainContent: payload.onlyMainContent,
+      onlyMainContent: typeof payload.onlyMainContent === 'boolean' ? payload.onlyMainContent : undefined,
       userId,
       isPrivate,
     });

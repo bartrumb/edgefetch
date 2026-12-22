@@ -522,6 +522,9 @@ export async function waitForSmallCrawl(params: {
   const now = params.now ?? Date.now;
   const sleep = params.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const startMs = now();
+  const waitLimit =
+    params.waitMs ??
+    callCoreWasm<{ defaultWaitMs: number }>('crawl_poll_step', { status: '', delayMs: 0, remainingMs: 1 }).defaultWaitMs;
   let delayMs = 0;
   for (;;) {
     const st = await getCrawlJobStatus({
@@ -531,9 +534,6 @@ export async function waitForSmallCrawl(params: {
       userId: params.userId,
     });
     if (!st.ok) return null;
-    const waitLimit =
-      params.waitMs ??
-      callCoreWasm<{ defaultWaitMs: number }>('crawl_poll_step', { status: '', delayMs: 0, remainingMs: 1 }).defaultWaitMs;
     const poll = callCoreWasm<{ terminal: boolean; giveUp: boolean; sleepMs: number; nextDelayMs: number }>('crawl_poll_step', {
       status: String(st.crawl.status),
       delayMs,

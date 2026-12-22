@@ -40,7 +40,7 @@ export const SCRAPE_PIPELINE_VERSION = 51;
 export const MAX_ARTIFACT_CONTENT_BYTES = 16 << 20;
 
 export function isValidSha256Hex(raw: unknown): raw is string {
-  return typeof raw === 'string' && callCoreWasm<{ valid: boolean }>('storage_is_sha256', { sha256: raw }).valid;
+  return typeof raw === 'string' && raw.length === 64 && callCoreWasm<{ valid: boolean }>('storage_is_sha256', { sha256: raw }).valid;
 }
 
 /** The names of users seen lately, as storage keys have them: most requests ask for the same few. */

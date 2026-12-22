@@ -153,15 +153,26 @@ func ParseStoredOptions(rawJSON, userID string) StoredCrawlOptions {
 	return out
 }
 
-// ParseRangeQuery parses optional raw query-string offset/limit values before passing them to PageRange.
+// ParseRangeQuery parses optional raw query-string offset/limit values before passing them to PageRange, clamping
+// parsed floats to signed 32-bit int bounds so wasip1/wasm never overflows negative on large values.
 func ParseRangeQuery(offsetStr, limitStr string, offsetNum, limitNum *float64) (int, int) {
+	clamp32 := func(f float64) int {
+		f = math.Floor(f)
+		if f <= math.MinInt32 {
+			return math.MinInt32
+		}
+		if f >= math.MaxInt32 {
+			return math.MaxInt32
+		}
+		return int(f)
+	}
 	read := func(s string, n *float64, fallback int) int {
 		if n != nil && !math.IsNaN(*n) && !math.IsInf(*n, 0) {
-			return int(math.Floor(*n))
+			return clamp32(*n)
 		}
 		if strings.TrimSpace(s) != "" {
 			if f, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
-				return int(math.Floor(f))
+				return clamp32(f)
 			}
 		}
 		return fallback

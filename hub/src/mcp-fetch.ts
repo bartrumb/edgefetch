@@ -75,8 +75,8 @@ function fetchReply(plan: Plan, res: McpExecuteFetchResult): ToolOutcome {
     reply = JSON.parse(res.bodyText) as Item;
   } catch {
     const raw = res.bodyText.slice(0, plan.inlineChars);
-    const fallback = callCoreWasm<Finished>('fetch_finish', { plan, status: res.status, via: res.via, rawFallback: true, rawText: raw });
-    return { failed: fallback.isError, body: { ...fallback.fields, ...timings } };
+    const fallback = callCoreWasm<Finished>('fetch_finish', { plan, status: res.status, via: res.via, rawFallback: true });
+    return { failed: fallback.isError, body: { ...fallback.fields, ...timings, raw } };
   }
   const results = Array.isArray(reply.results) ? (reply.results as Item[]) : [];
   const shown = plan.errorPageChars;
@@ -99,10 +99,12 @@ function fetchReply(plan: Plan, res: McpExecuteFetchResult): ToolOutcome {
 /** A result with no more of its body than Go needs; a call into the engine takes 4 MiB at most. */
 function forGo({ trace: _, ...item }: Item, shown: number): Item {
   const body = typeof item.body === 'string' ? item.body : '';
+  // WASM 4 MiB boundary guard: Go only inspects `body` on non-ok or 403 items, so omit ok-page bodies on batches.
+  const needsBody = item.outcome !== 'ok' || item.status === 403;
   return {
     ...item,
     bodyLength: body.length,
-    body: item.bodyEncoding !== 'base64' ? body.slice(0, shown) : '',
+    body: needsBody && item.bodyEncoding !== 'base64' ? body.slice(0, shown) : '',
   };
 }
 

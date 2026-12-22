@@ -229,7 +229,7 @@ export async function searchArtifact(
   const start = callCoreWasm<
     | { ok: true; state: unknown; id: string; isSet: boolean; kind: 'body' | 'markdown' | 'set'; sha: string; scope: string; notFound: ReadFailure; notTextRefusal: ReadFailure }
     | ReadFailure
-  >('artifact_search_start', { args, id: params.blobSha256, format: params.format ?? '' });
+  >('artifact_search_start', { args, id: typeof params.blobSha256 === 'string' ? params.blobSha256 : '', format: params.format ?? '' });
   if (!start.ok) return start;
   if (start.isSet) {
     const scan = await scanArtifactSet({ ...setLookupOf(lookup, start.sha), args, scope: start.scope });
@@ -288,7 +288,7 @@ export async function handleArtifactGetRequest(params: {
   const { request, url, blobSha256, bucket, metaDb, userId } = params;
   const query: Record<string, string> = {};
   for (const [k, v] of url.searchParams) {
-    if (!(k in query)) query[k] = v;
+    if (!Object.hasOwn(query, k)) query[k] = v;
   }
   const opened = callCoreWasm<{
     ok: boolean;

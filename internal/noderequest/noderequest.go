@@ -362,9 +362,10 @@ func ResolveOfficialAPIRefusals(in OfficialAPIFilterInput) OfficialAPIFilterOutp
 	}
 	remaining := make([]any, 0, len(in.PayloadURLs))
 	for _, u := range in.PayloadURLs {
+		us, uok := u.(string)
 		skip := false
 		for _, r := range in.Refused {
-			if r.URL == u {
+			if rs, rok := r.URL.(string); rok && uok && rs == us {
 				skip = true
 				break
 			}

@@ -357,6 +357,16 @@ func TestCrawlJobHelpersAndBatchFormatting(t *testing.T) {
 	if off, lim := ParseRangeQuery("5", "10", nil, nil); off != 5 || lim != 10 {
 		t.Fatalf("ParseRangeQuery=%d,%d", off, lim)
 	}
+	if off, lim := ParseRangeQuery("3000000000", "3000000000", nil, nil); off != math.MaxInt32 || lim != maxStatusPages {
+		t.Fatalf("ParseRangeQuery 3e9=%d,%d", off, lim)
+	}
+	big := 1e20
+	if off, lim := ParseRangeQuery("", "", &big, &big); off != math.MaxInt32 || lim != maxStatusPages {
+		t.Fatalf("ParseRangeQuery 1e20=%d,%d", off, lim)
+	}
+	if off, lim := ParseRangeQuery("-3000000000", "-5", nil, nil); off != 0 || lim != 1 {
+		t.Fatalf("ParseRangeQuery negative=%d,%d", off, lim)
+	}
 	if p := SmallCrawlPollStep("completed", 250, 1000); !p.Terminal {
 		t.Fatalf("poll completed=%+v", p)
 	}

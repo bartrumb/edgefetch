@@ -86,3 +86,14 @@ func TestWasip1DepsExcludeStdlibCrypto(t *testing.T) {
 		t.Fatalf("GOOS=wasip1 GOARCH=wasm ./cmd/edgefetch-wasm must NOT import stdlib crypto/ (pulls in 32 MiB fips140/drbg.memory BSS): %v", forbidden)
 	}
 }
+
+func TestArtifactSearchStartRejectsEmptyID(t *testing.T) {
+	out, handled, err := handleArtifactSearchRPC("artifact_search_start", []byte(`{"id":"","format":"raw","args":{"text":"hello"}}`))
+	if err != nil || !handled {
+		t.Fatalf("artifact_search_start err=%v handled=%v", err, handled)
+	}
+	m, _ := out.(map[string]any)
+	if m["ok"] != false || m["status"] != 400 || m["error"] != "invalid_artifact_id" {
+		t.Fatalf("empty id must return 400 invalid_artifact_id, got %+v", m)
+	}
+}

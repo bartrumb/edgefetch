@@ -259,7 +259,7 @@ export async function handleAgentArtifactUpload(params: {
     return stored({ key, retention, ...(put ? { uploadedAt: now } : {}) }, 'r2', put !== null);
   } catch (e) {
     const putErr = callCoreWasm<{ checksumMismatch: boolean; status: number; code: string; message: string }>('upload_put_error', {
-      message: e instanceof Error ? e.message : String(e),
+      message: (e instanceof Error ? e.message : String(e)).slice(0, 1024),
     });
     if (putErr.checksumMismatch) return Response.json({ error: putErr.code, message: putErr.message }, { status: putErr.status });
     // Two nodes may write the same object at once. If one of them managed, both are done.

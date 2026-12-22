@@ -1,0 +1,10 @@
+{
+  "url": "https://app.dover.com/robots.txt",
+  "capturedAt": "2026-12-22T06:54:19.208Z",
+  "status": 200,
+  "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "public, max-age=3600"
+  },
+  "body": "User-agent: *\nDisallow: /.well-known/\nDisallow: /api/\nDisallow: /admin/django-admin/\nDisallow: /cal\nDisallow: /hooks/\nDisallow: /lever\nDisallow: /mcp\nDisallow: /oauth/\nDisallow: /utils/\n\nSitemap: https://jobs.dover.com/sitemap.xml\n"
+}

@@ -1,0 +1,12 @@
+{
+  "url": "https://openlibrary.org/robots.txt",
+  "capturedAt": "2026-12-22T06:54:16.291Z",
+  "status": 200,
+  "headers": {
+    "content-type": "text/plain",
+    "cache-control": "max-age=3600",
+    "etag": "W/\"6b2a059c-37a\"",
+    "last-modified": "Tue, 22 Dec 2026 05:07:40 GMT"
+  },
+  "body": "\nUser-agent: *\nDisallow: /api\nDisallow: /edit\nDisallow: /account\nDisallow: /merges\nDisallow: /search\nDisallow: /search/publishers\nDisallow: /search/authors\nDisallow: /search/inside\nDisallow: /search/subjects\nDisallow: /search/lists\nDisallow: /advancedsearch\nDisallow: /publishers\nDisallow: /books/add\nDisallow: /qrcode\nDisallow: /partials\nDisallow: */borrow*\nDisallow: /*.rdf$\n\nSitemap: https://openlibrary.org/static/sitemaps/siteindex.xml.gz\n\nUser-agent: Baiduspider\nCrawl-delay: 10\n\nUser-agent: Googlebot\nDisallow: /*.rdf$\nCrawl-delay: 10\n\nUser-agent: AhrefsBot\nCrawl-delay: 10\n\nUser-agent: meta-externalagent\nCrawl-delay: 10\n\nUser-agent: anthropic-ai\nCrawl-delay: 10\n\nUser-agent: ClaudeBot\nCrawl-delay: 10\n\nUser-agent: openai\nCrawl-delay: 10\n\nUser-agent: ChatGPT\nCrawl-delay: 10\n\nUser-agent: bingbot\nCrawl-delay: 10\n\nUser-agent: Yandex\nCrawl-delay: 10\n\nUser-agent: *bot\nCrawl-delay: 10\n"
+}

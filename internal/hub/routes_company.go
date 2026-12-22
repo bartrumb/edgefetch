@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -90,6 +91,15 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 			code, msg = "missing_company", "company requires `name` and/or `domain`."
 		}
 		return map[string]any{"ok": false, "error": code, "message": msg}, status
+	}
+	if !slices.ContainsFunc(profile.Sources, func(s string) bool { return s != "" && s != company.SourceInput }) {
+		status = http.StatusBadGateway
+		return map[string]any{
+			"ok":        false,
+			"error":     "company_sources_unavailable",
+			"message":   "No external company sources could be read for this request.",
+			"retryable": true,
+		}, status
 	}
 	out := map[string]any{}
 	raw, err := json.Marshal(profile)

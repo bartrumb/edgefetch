@@ -449,3 +449,95 @@ func TestSearchPacingQueueLatencyAndTimeoutBounds(t *testing.T) {
 		t.Fatalf("rerank info = %+v, want Fallback=timeout", info)
 	}
 }
+
+func TestSearchReturnsErrorWhenAllAttemptedExternalProvidersFail(t *testing.T) {
+	// (a) Upstream HTTP 500 across all attempted providers -> 502, ok=false, retryable=false, preserving providerErrors.
+	hub500 := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 500, Body: "upstream exploded"}
+	}}
+	reply500 := hub500.run(searchFor(`{"query":"all fail","mode":"rrf"}`, "serper", "brave"))
+	if reply500.Status != 502 || reply500.Body["ok"] != false || reply500.Body["error"] != "search_providers_failed" || reply500.Body["retryable"] != false {
+		t.Fatalf("all 500 reply: status=%d body=%+v", reply500.Status, reply500.Body)
+	}
+	if len(errorsOf(reply500)) != 2 {
+		t.Fatalf("expected 2 providerErrors preserved, got %+v", errorsOf(reply500))
+	}
+
+	// (b) Transient failures only (timeout/rate_limited) -> 503, ok=false, retryable=true, preserving providerErrors.
+	hubTransient := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		if c.Provider != nil && c.Provider.Provider == "serper" {
+			return SearchEvent{Status: 429, RetryAfter: "3", Body: "rate limit"}
+		}
+		return SearchEvent{Failure: "TimeoutError"}
+	}}
+	reply503 := hubTransient.run(searchFor(`{"query":"transient fail","mode":"rrf"}`, "serper", "brave"))
+	if reply503.Status != 503 || reply503.Body["ok"] != false || reply503.Body["error"] != "search_providers_failed" || reply503.Body["retryable"] != true {
+		t.Fatalf("all transient reply: status=%d body=%+v", reply503.Status, reply503.Body)
+	}
+	if len(errorsOf(reply503)) != 2 {
+		t.Fatalf("expected 2 providerErrors preserved, got %+v", errorsOf(reply503))
+	}
+
+	// (c) A provider succeeding with zero organic hits is still a valid 200 ok=true search.
+	hubEmpty := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 200, Body: `{"organic":[]}`}
+	}}
+	replyEmpty := hubEmpty.run(searchFor(`{"query":"no matches"}`, "serper"))
+	if replyEmpty.Status != 200 || replyEmpty.Body["ok"] != true {
+		t.Fatalf("empty 200 reply: status=%d body=%+v", replyEmpty.Status, replyEmpty.Body)
+	}
+
+	// (d) Partial failure (one fails, one succeeds with hits) stays 200 ok=true with providerErrors.
+	hubPartial := &testHub{t: t, answer: func(h *testHub, c SearchCall) SearchEvent {
+		if c.Provider != nil && c.Provider.Provider == "serper" {
+			return SearchEvent{Status: 500, Body: "err"}
+		}
+		return hitsOf(h, c)
+	}}
+	replyPartial := hubPartial.run(searchFor(`{"query":"partial","mode":"rrf"}`, "serper", "brave"))
+	if replyPartial.Status != 200 || replyPartial.Body["ok"] != true || len(errorsOf(replyPartial)) != 1 || len(urlsOf(replyPartial)) == 0 {
+		t.Fatalf("partial reply: status=%d body=%+v", replyPartial.Status, replyPartial.Body)
+	}
+
+	// (e) Once circuit breaker opens for every configured provider (dropped into Plan.Skipped),
+	// search still returns 503 search_providers_failed with providerErrors (never flipping back to 200 ok=true).
+	breakerHub := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 500, Body: "down"}
+	}}
+	for i := range BreakerThreshold {
+		r := breakerHub.run(searchFor(`{"query":"open breaker"}`, "serper"))
+		if r.Status != 502 {
+			t.Fatalf("failure %d: got status=%d, want 502", i+1, r.Status)
+		}
+	}
+	openReply := breakerHub.run(searchFor(`{"query":"after breaker opens"}`, "serper"))
+	if openReply.Status != 503 || openReply.Body["ok"] != false || openReply.Body["error"] != "search_providers_failed" || openReply.Body["retryable"] != true {
+		t.Fatalf("open breaker reply: status=%d body=%+v", openReply.Status, openReply.Body)
+	}
+	if errs := errorsOf(openReply); len(errs) != 1 || errs[0] != (ProviderError{"serper", "breaker_open"}) {
+		t.Fatalf("open breaker providerErrors = %+v, want [{serper breaker_open}]", errs)
+	}
+
+	// (f) Budget cap dropping every configured provider returns 502 search_providers_failed with budget_exceeded.
+	budgetHub := &testHub{t: t, answer: hitsOf}
+	budgetReply := budgetHub.run(searchFor(`{"query":"over budget","budgetUsd":0.0001}`, "serper"))
+	if budgetReply.Status != 502 || budgetReply.Body["ok"] != false || budgetReply.Body["error"] != "search_providers_failed" {
+		t.Fatalf("budget exceeded reply: status=%d body=%+v", budgetReply.Status, budgetReply.Body)
+	}
+	if errs := errorsOf(budgetReply); len(errs) != 1 || errs[0] != (ProviderError{"serper", "budget_exceeded"}) {
+		t.Fatalf("budget exceeded providerErrors = %+v, want [{serper budget_exceeded}]", errs)
+	}
+
+	// (g) Mixed failure: one provider fails with 500 while another is dropped by budget cap -> both preserved in providerErrors.
+	mixedHub := &testHub{t: t, answer: func(_ *testHub, c SearchCall) SearchEvent {
+		return SearchEvent{Status: 500, Body: "down"}
+	}}
+	mixedReply := mixedHub.run(searchFor(`{"query":"mixed fail","mode":"rrf","budgetUsd":0.002}`, "serper", "brave"))
+	if mixedReply.Status != 502 || mixedReply.Body["ok"] != false || mixedReply.Body["error"] != "search_providers_failed" {
+		t.Fatalf("mixed fail reply: status=%d body=%+v", mixedReply.Status, mixedReply.Body)
+	}
+	errs := errorsOf(mixedReply)
+	if !slices.Contains(errs, ProviderError{"serper", "upstream_error"}) || !slices.Contains(errs, ProviderError{"brave", "budget_exceeded"}) {
+		t.Fatalf("mixed fail providerErrors = %+v, want both serper upstream_error and brave budget_exceeded", errs)
+	}
+}

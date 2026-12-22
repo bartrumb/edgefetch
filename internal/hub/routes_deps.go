@@ -160,6 +160,8 @@ type WebSearchResponse struct {
 	Provider string         `json:"provider"`
 	Query    string         `json:"query"`
 	Results  []WebSearchHit `json:"results"`
+	// Status is the HTTP status returned by the search engine (0 or 200 on success; 502/503 when all external providers failed).
+	Status int `json:"-"`
 	// FailedProviders counts the search providers that were asked and failed.
 	FailedProviders int `json:"-"`
 	// Details are the other fields of the reply, such as `via`, `providerErrors` and `trace`.

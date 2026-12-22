@@ -270,7 +270,7 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 	if err != nil {
 		return nil, err
 	}
-	out := &WebSearchResponse{Provider: cmp.Or(strings.Join(found.Sources, ","), "collections"), Query: req.Query, Details: map[string]any{"via": found.Via}}
+	out := &WebSearchResponse{Provider: cmp.Or(strings.Join(found.Sources, ","), "collections"), Query: req.Query, Status: found.Status, Details: map[string]any{"via": found.Via}}
 	for field, v := range found.Body {
 		switch v := v.(type) {
 		case []websearch.Result:

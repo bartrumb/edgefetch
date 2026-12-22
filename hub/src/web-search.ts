@@ -166,7 +166,7 @@ async function search(host: SearchHost): Promise<SearchReply> {
     if (typeof rawContent === 'string') result.rawContent = rawContent;
     if (Array.isArray(chunks)) result.chunks = chunks;
   }
-  if (body.retryable) {
+  if (body.error === 'search_backend_unavailable') {
     // The hint is for the operator. The caller only gets the error code.
     const hint = 'web search has no provider: set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, or bind the SEARCH D1 index';
     console.warn(JSON.stringify({ event: body.error, hint }));

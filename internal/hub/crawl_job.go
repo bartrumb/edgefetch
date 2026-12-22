@@ -70,7 +70,23 @@ func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any,
 	out["status"], out["total"], out["completed"], out["failed"] = rec.Status, rec.Total, rec.Completed, rec.Failed
 	out["data"], out["errors"] = nonNilMaps(rec.Data), nonNilMaps(rec.Errors)
 	addJobTrace(span, out, rec.Trace)
+	if rec.Status == jobFailed && rec.Completed == 0 {
+		out["ok"], out["error"] = false, "crawl_failed"
+		return out, crawlSyncErrorStatus(rec)
+	}
 	return out, http.StatusOK
+}
+
+func crawlSyncErrorStatus(rec AsyncJobRecord) int {
+	for _, entry := range rec.Errors {
+		if st, ok := entry["status"].(int); ok && st == http.StatusServiceUnavailable {
+			return http.StatusServiceUnavailable
+		}
+		if errText := strings.ToLower(strField(entry["error"])); strings.Contains(errText, "no_agent") {
+			return http.StatusServiceUnavailable
+		}
+	}
+	return http.StatusBadGateway
 }
 
 // crawlForMCP starts a crawl for the MCP tool. Small crawls answer with their pages unless `async` is set.
@@ -82,7 +98,13 @@ func (h *RouteHandler) crawlForMCP(ctx context.Context, args map[string]any, hdr
 	if args["async"] != true && intField(args["limit"], crawljob.DefaultPages, 1, crawljob.MaxPages) <= smallCrawlPages {
 		select {
 		case <-job.done:
-			return asyncJobReply(job.snapshot(), 0, 0), http.StatusOK
+			snap := job.snapshot()
+			reply := asyncJobReply(snap, 0, 0)
+			if snap.Status == jobFailed && snap.Completed == 0 {
+				reply["ok"], reply["error"] = false, "crawl_failed"
+				return reply, crawlSyncErrorStatus(snap)
+			}
+			return reply, http.StatusOK
 		case <-time.After(smallCrawlWait):
 		case <-ctx.Done():
 		}
@@ -151,8 +173,12 @@ func (h *RouteHandler) crawlSite(ctx context.Context, job *liveJob, o crawlOptio
 	ctx = context.WithoutCancel(ctx)
 	rec := job.snapshot()
 	problem := ""
-	if cut && crawljob.EndStatus(rec.Completed) == jobFailed {
-		problem = "The crawl was stopped."
+	if crawljob.EndStatus(rec.Completed) == jobFailed {
+		if cut {
+			problem = "The crawl was stopped."
+		} else if rec.Failed > 0 {
+			problem = "All crawl targets failed."
+		}
 	}
 	counts := crawljob.Counts{Discovered: rec.Total, Fetched: rec.Completed, Failed: rec.Failed}
 	event, data := crawljob.EndEvent(o.root.String(), o.CollectionID, ownerID, counts, problem)

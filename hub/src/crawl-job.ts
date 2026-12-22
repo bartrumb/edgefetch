@@ -170,7 +170,13 @@ interface CrawlRun {
 }
 
 /** No node could read the next pages now. */
-class CrawlStepFailed extends Error {}
+class CrawlStepFailed extends Error {
+  readonly httpStatus?: number;
+  constructor(message: string, httpStatus?: number) {
+    super(message);
+    this.httpStatus = httpStatus;
+  }
+}
 
 function userOf(run: CrawlRun): string {
   return sanitizeStorageUserId(run.userId ?? run.options.userId ?? 'owner');
@@ -226,7 +232,7 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
     progress: soFar,
     answer: { status: answer.status, pages: pages.length, reply },
   });
-  if (step.problem) throw step.mayRetry ? new CrawlStepFailed(step.problem) : new NonRetryableError(step.problem);
+  if (step.problem) throw step.mayRetry ? new CrawlStepFailed(step.problem, answer.status) : new NonRetryableError(step.problem);
 
   const next = { ...step.progress, state };
   for (const page of pages) await storeCrawledPage(run, userId, page);
@@ -299,20 +305,27 @@ async function insertCrawlPage(
     .run();
 }
 
-async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: string): Promise<CrawlOutcome> {
+async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: string, httpStatus?: number): Promise<CrawlOutcome> {
   const { options, crawlId, rootUrl } = run;
   const counts = { fetchedCount: progress.fetched, failedCount: progress.failed, discoveredCount: progress.discovered };
   if (await isCancelled(run)) return { status: 'cancelled', ...counts };
-  const status = problem === undefined ? 'completed' : 'failed';
+  const endProblem = problem ?? (progress.fetched === 0 && progress.failed > 0 ? 'All crawl targets failed.' : undefined);
+  const status = endProblem === undefined ? 'completed' : 'failed';
   const now = Date.now();
   await run.env
     .META!.prepare(
       `UPDATE crawls
-       SET status = ?1, options_json = CASE WHEN ?2 IS NULL THEN options_json ELSE json_set(options_json, '$.trace', json(?2)) END,
+       SET status = ?1,
+           options_json = CASE
+             WHEN ?2 IS NULL AND ?8 IS NULL THEN options_json
+             WHEN ?2 IS NOT NULL AND ?8 IS NOT NULL THEN json_set(options_json, '$.trace', json(?2), '$.errorStatus', ?8)
+             WHEN ?2 IS NOT NULL THEN json_set(options_json, '$.trace', json(?2))
+             ELSE json_set(options_json, '$.errorStatus', ?8)
+           END,
            discovered_count = ?3, fetched_count = ?4, failed_count = ?5, updated_at = ?6, finished_at = ?6
        WHERE id = ?7 AND status != 'cancelled'`,
     )
-    .bind(status, progress.trace.length > 0 ? JSON.stringify(progress.trace) : null, progress.discovered, progress.fetched, progress.failed, now, crawlId)
+    .bind(status, progress.trace.length > 0 ? JSON.stringify(progress.trace) : null, progress.discovered, progress.fetched, progress.failed, now, crawlId, httpStatus ?? null)
     .run();
   const bypassed = bypassedHosts(progress.trace);
   if (bypassed.length > 0) {
@@ -322,11 +335,17 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
   if (options.webhook) {
     const { collectionId } = options;
     const { event, data } = callCoreWasm<{ event: WebhookEventType; data: Record<string, unknown> }>('crawl_end', {
-      rootUrl, collectionId, userId: userOf(run), counts: progress, problem,
+      rootUrl, collectionId, userId: userOf(run), counts: progress, problem: endProblem,
     });
     await sendCrawlEvent(run, event, data);
   }
-  return { status, ...counts, ...(progress.trace.length > 0 ? { trace: progress.trace } : {}) };
+  return {
+    status,
+    ...counts,
+    ...(endProblem !== undefined ? { error: endProblem } : {}),
+    ...(httpStatus !== undefined ? { httpStatus } : {}),
+    ...(progress.trace.length > 0 ? { trace: progress.trace } : {}),
+  };
 }
 
 export interface CrawlOutcome {
@@ -334,6 +353,8 @@ export interface CrawlOutcome {
   fetchedCount: number;
   failedCount: number;
   discoveredCount: number;
+  error?: string;
+  httpStatus?: number;
   trace?: Array<Record<string, unknown>>;
 }
 
@@ -355,7 +376,8 @@ export async function executeCrawlJob(params: CrawlRun & { maxRuntimeMs?: number
     }
     return await finishCrawl(params, progress);
   } catch (err) {
-    return finishCrawl(params, progress, err instanceof Error ? err.message : String(err));
+    const httpStatus = err instanceof CrawlStepFailed ? err.httpStatus : undefined;
+    return finishCrawl(params, progress, err instanceof Error ? err.message : String(err), httpStatus);
   }
 }
 
@@ -471,7 +493,7 @@ export async function waitForSmallCrawl(params: {
   waitMs?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
-}): Promise<Record<string, unknown> | null> {
+}): Promise<{ crawl: Record<string, unknown>; errorStatus?: number } | null> {
   const now = params.now ?? Date.now;
   const sleep = params.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const deadline = now() + (params.waitMs ?? SMALL_CRAWL_SYNC_WAIT_MS);
@@ -484,7 +506,9 @@ export async function waitForSmallCrawl(params: {
       userId: params.userId,
     });
     if (!st.ok) return null;
-    if (SMALL_CRAWL_TERMINAL_STATUSES.has(String(st.crawl.status))) return st.crawl;
+    if (SMALL_CRAWL_TERMINAL_STATUSES.has(String(st.crawl.status))) {
+      return { crawl: st.crawl, ...(st.errorStatus !== undefined ? { errorStatus: st.errorStatus } : {}) };
+    }
     const remaining = deadline - now();
     if (remaining <= 0) return null;
     await sleep(Math.min(delayMs, remaining));
@@ -500,7 +524,7 @@ export async function getCrawlJobStatus(params: {
   offset?: number;
   limit?: number;
   now?: number;
-}): Promise<{ ok: true; crawl: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+}): Promise<{ ok: true; crawl: Record<string, unknown>; errorStatus?: number } | { ok: false; status: number; error: string }> {
   const { crawlId, metaDb, bucket, offset = 0, limit = 25, now = Date.now() } = params;
   if (!metaDb) return { ok: false, status: 503, error: 'tracking_not_configured' };
   await crawlsTable(metaDb);
@@ -610,7 +634,8 @@ export async function getCrawlJobStatus(params: {
   );
 
   const trace = Array.isArray(parsedOpts.trace) && parsedOpts.trace.length > 0 ? { trace: parsedOpts.trace } : {};
-  return { ok: true, crawl: { ...reply, ...trace, data } };
+  const errorStatus = typeof parsedOpts.errorStatus === 'number' ? parsedOpts.errorStatus : undefined;
+  return { ok: true, crawl: { ...reply, ...trace, data }, ...(errorStatus !== undefined ? { errorStatus } : {}) };
 }
 
 /** A crawl as Go describes it (`internal/crawljob`): its record brought up to date, and the reply without the pages. */

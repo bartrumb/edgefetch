@@ -294,8 +294,14 @@ function hasRoomFor(next: { bucket: string; isOwner: boolean }): boolean {
 async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): Promise<void> {
   const { catalogId, createdAt, origin, collection, visibility } = run.summary;
   if (answer.status !== 200 || !answer.catalog) {
-    const reason = typeof answer.body.error === 'string' ? answer.body.error : `http_${answer.status}`;
-    run.summary = { ...run.summary, ok: false, status: 'partial', reason, updatedAt: new Date().toISOString() };
+    const reason =
+      typeof answer.body.reason === 'string' && answer.body.reason
+        ? answer.body.reason
+        : typeof answer.body.error === 'string' && answer.body.error
+          ? answer.body.error
+          : `http_${answer.status}`;
+    const status = answer.body.status === 'challenged' ? 'challenged' : 'partial';
+    run.summary = { ...run.summary, ok: false, status, reason, updatedAt: new Date().toISOString() };
     return saveRun(env, run);
   }
   // What was asked for, and the run's name, are this hub's to say.
@@ -388,7 +394,12 @@ export async function executeCatalogCall(params: Caller & {
   await saveRun(env, run);
   if (!waitUntil) {
     await (tracer ? tracer.run(() => pull(tracer)) : pull());
-    return { status: 200, body: { ...run.summary } };
+    const { status } = callCoreWasm<{ status: number }>('catalog_sync_status', {
+      ok: run.summary.ok,
+      pagesRead: run.summary.pagesRead ?? 0,
+      reason: run.summary.reason ?? '',
+    });
+    return { status, body: { ...run.summary } };
   }
   const started = { ...run.summary };
   const attributes = { 'edgefetch.adapter_id': plan.initialPlatform, 'edgefetch.catalog.sync': false };

@@ -124,6 +124,9 @@ func (f *finishing) replace(body object) {
 func (f *finishing) read(status int, raw json.RawMessage) {
 	f.body, f.set = object{}, object{}
 	_ = json.Unmarshal(raw, &f.body)
+	if okVal, hasOK := f.body["ok"].(bool); hasOK && !okVal {
+		f.failed = true
+	}
 	switch f.Name {
 	case "list_agents":
 		f.replace(publicFleet(f.body))

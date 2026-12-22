@@ -92,7 +92,11 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 	span.SetAttribute("edgefetch.catalog.status", string(run.sum.Status))
 	span.SetAttribute("edgefetch.catalog.pages_read", run.sum.PagesRead)
 	span.SetAttribute("edgefetch.catalog.products", run.sum.Products)
-	return structToMap(run.sum), http.StatusOK
+	status = http.StatusOK
+	if run.handOver == nil {
+		status = catalog.SyncHTTPStatus(run.sum.OK, run.sum.PagesRead, run.sum.Reason)
+	}
+	return structToMap(run.sum), status
 }
 
 func ptr[T any](v T) *T { return &v }

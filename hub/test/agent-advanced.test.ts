@@ -736,7 +736,7 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
   const catOut = await executeCatalogCall({
     payload: { url: 'https://shop.example.com/', maxPages: 1, limit: 10 },
     env: {},
-    askNode: nodeReading(pages(async (_t, body) => {
+    askNode: nodeReading(async (_t, body) => {
       const p = JSON.parse(body) as { requests?: Array<{ id?: string; url?: string }> };
       const u = p.requests?.[0]?.url ?? '';
       if (u.endsWith('/robots.txt')) return { status: 200, via: 'cf', bodyText: JSON.stringify({ results: [{ id: '1', url: u, status: 200, outcome: 'ok', body: 'User-agent: *\nAllow: /\n# /.well-known/ucp' }] }) };
@@ -760,7 +760,7 @@ test('agent, crawl, search, catalog and framework detection: main paths', async 
         };
       }
       return { status: 200, via: 'cf', bodyText: JSON.stringify({ results: [{ id: '1', url: u, status: 200, outcome: 'ok', body: '<html><script>var Shopify = {};</script></html>' }] }) };
-    })),
+    }),
   });
   assert.equal(catOut.status, 200);
 
@@ -1310,7 +1310,8 @@ test('web search: providers, cache, cooldown, time range, locales and the local 
       return new Response('err', { status: 500 });
     },
   });
-  assert.equal(errRes.status, 200);
+  assert.equal(errRes.status, 502);
+  assert.equal(errRes.body.ok, false);
   assert.ok(Array.isArray(errRes.body.providerErrors) && (errRes.body.providerErrors as unknown[]).length >= 4);
 
   // 4. D1 FTS5 collection search + time_range unhonored option
@@ -2699,7 +2700,8 @@ test('catalog: rare paths', async () => {
       body: '!!!not_base64!!!',
     }))),
   });
-  assert.equal(base64Bad.status, 200);
+  assert.equal(base64Bad.status, 502);
+  assert.equal(base64Bad.body.ok, false);
   assert.equal(base64Bad.body.status, 'challenged');
 
   const challenge403 = await executeCatalogCall({
@@ -2852,7 +2854,8 @@ test('web search: rare paths', async () => {
       },
       askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
     });
-    assert.equal(r429.status, 200);
+    assert.equal(r429.status, 502);
+    assert.equal(r429.body.ok, false);
 
     // Second call immediately hits cooldownUntil > nowCheck
     const rCooldown = await executeSearchCall({
@@ -2860,7 +2863,8 @@ test('web search: rare paths', async () => {
       env: { SERPER_API_KEY: 's-k' },
       askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
     });
-    assert.equal(rCooldown.status, 200);
+    assert.equal(rCooldown.status, 503);
+    assert.equal(rCooldown.body.ok, false);
     assert.ok(Array.isArray(rCooldown.body.providerErrors));
 
     resetSearchProviderPacingForTests();
@@ -2980,15 +2984,14 @@ test('search index and crawl: rare paths', async () => {
       metaDb: metaDb as unknown as D1Database,
     });
     if (c3.ok) {
-      let waveIdx = 0;
       const r3 = await executeCrawlJob({
         crawlId: c3.crawlId,
         rootUrl: c3.rootUrl,
         options: c3.options,
         env: { META: metaDb as unknown as D1Database },
-        askNode: nodeReading(async () => {
-          waveIdx++;
-          if (waveIdx === 1) {
+        askNode: nodeReading(async (_t, rawBody) => {
+          const reqUrl = (JSON.parse(String(rawBody)) as { requests?: Array<{ url?: string }> }).requests?.[0]?.url ?? '';
+          if (reqUrl === 'https://example.com/docs/') {
             return {
               status: 200,
               via: 'cf',
@@ -3273,8 +3276,10 @@ test('agent, search, crawl, catalog and language models: rare paths', async () =
           askNode: nodeReading(async () => ({ status: 200, via: 'cf', bodyText: '{}' })),
         }),
       ]);
-      assert.equal(race1.status, 200);
-      assert.equal(race2.status, 200);
+      assert.equal(race1.status, 503);
+      assert.equal(race1.body.ok, false);
+      assert.equal(race2.status, 503);
+      assert.equal(race2.body.ok, false);
     } finally {
       globalThis.fetch = origFetch;
       resetSearchProviderPacingForTests();

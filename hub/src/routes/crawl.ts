@@ -27,6 +27,21 @@ export const handleCrawlStart = callerRoute(
       sync: payload.sync === true,
       waitUntil: trackedCtx ? (work) => trackedCtx.waitUntil(work) : undefined,
     });
+    if (finished && finished.status === 'failed' && finished.fetchedCount === 0) {
+      return {
+        status: finished.httpStatus === 503 ? 503 : 502,
+        body: {
+          ok: false,
+          error: 'crawl_failed',
+          ...(finished.error ? { message: finished.error } : {}),
+          id: crawl.crawlId,
+          status: finished.status,
+          collectionId: crawl.collection,
+          url: `${url.origin}/v1/crawl/${crawl.crawlId}`,
+          ...(finished.trace?.length ? { trace: finished.trace } : {}),
+        },
+      };
+    }
     return {
       status: finished ? 200 : 202,
       body: {

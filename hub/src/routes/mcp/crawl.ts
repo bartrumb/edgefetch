@@ -60,7 +60,10 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
         userId,
       });
       if (done) {
-        return { status: 200, body: done };
+        if (done.crawl.status === 'failed' && (Number(done.crawl.fetchedCount) || 0) === 0) {
+          return { status: done.errorStatus === 503 ? 503 : 502, body: { ok: false, error: 'crawl_failed', ...done.crawl } };
+        }
+        return { status: 200, body: done.crawl };
       }
     }
     return {

@@ -81,6 +81,16 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- **Total upstream failures no longer return HTTP 200 or `ok: true` / `isError: false`.** On both hubs and stdio MCP:
+  - MCP `agent` strips `stream: true` and returns the real execution outcome instead of discarding the SSE stream and fabricating `"SSE stream completed"`.
+  - `/v1/salaries` checks that its live `/v1/jobs` refresh succeeded before setting `refreshed: true`.
+  - Stdio MCP `map`, `doctor`, `fetch_url`, and `fetch_batch` now report `isError: true` (and `ok: false` for `map`) when every source or check fails.
+  - Connected remote MCP `tools/call` rejects empty HTTP `202`/`204` responses to JSON-RPC requests (`502 remote_mcp_invalid_jsonrpc`) while continuing to accept them for notifications.
+  - `/v1/search` returns `502`/`503` with `ok: false` and `error: "search_providers_failed"` (preserving `providerErrors`) when external search providers are configured, every attempted provider fails, and zero local hits exist.
+  - Synchronous `POST /v1/crawl` (`sync: true`) and synchronous MCP `crawl` return `502`/`503` with `ok: false` and `error: "crawl_failed"` when zero pages are fetched.
+  - `POST /v1/company` returns `502` `company_sources_unavailable` when no external source succeeds, instead of echoing caller input as `ok: true`.
+  - Synchronous `POST /v1/catalog` (`sync !== false`) returns `502`/`503` when `ok: false` and `pagesRead === 0`, and MCP `tools/call` marks any tool reply with `ok: false` as `isError: true`.
+  - Closing an active `/v1/interact` session propagates 5xx backend node errors instead of reporting `closed: true`.
 - A Firecrawl-style crawl on the Cloudflare hub may ignore robots.txt on the sites that the owner listed in the dashboard, like any other crawl.
 - On the Cloudflare hub, the sign-in link of a connector keeps the older SSE transport. Signing in to a connector at another address drops the tools of the old one, and the server counts as checked only once its tools were listed.
 - When the Cloudflare hub cannot read the robots setting, it no longer uses an older copy of it. Only the hosts from the hub's configuration count then.

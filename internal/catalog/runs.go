@@ -1,5 +1,7 @@
 package catalog
 
+import "slices"
+
 // What both hubs do with the runs they keep. Where a run is kept is each hub's own matter.
 
 const (
@@ -115,4 +117,17 @@ func NewRun(plan *CatalogPullPlan, catalogID string, private bool, now string) C
 func (s CatalogStatusSummary) IsBaselineFor(later CatalogStatusSummary) bool {
 	return s.CatalogID != later.CatalogID && s.Visibility == later.Visibility && s.Origin == later.Origin &&
 		s.Collection == later.Collection && s.Status == StatusComplete && s.Warning != "shrink"
+}
+
+// SyncHTTPStatus returns the HTTP status code for a synchronous catalog pull result.
+// Any run that succeeded or read at least one page returns 200; a 0-page failure returns 503 for
+// transient availability errors and 502 for upstream/origin rejections.
+func SyncHTTPStatus(ok bool, pagesRead int, reason string) int {
+	if ok || pagesRead > 0 {
+		return 200
+	}
+	if slices.Contains([]string{"no_agents", "no_agent_connected", "time_budget_exceeded", "sleep_budget_exceeded", "rate_limited", "robots_unreachable"}, reason) {
+		return 503
+	}
+	return 502
 }

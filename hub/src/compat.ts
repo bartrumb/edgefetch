@@ -154,7 +154,20 @@ async function crawl(c: CompatCall): Promise<Answer> {
     ...(c.resolveEffectiveBypassAllowlist ? { robotsBypassHosts: c.resolveEffectiveBypassAllowlist } : {}),
   });
   if (!created.ok) return { status: created.status, body: { error: created.error, message: created.message } };
-  await startCrawl({ crawl: created, userId, env, askNode, selfHost, sync: payload.sync === true, waitUntil });
+  const finished = await startCrawl({ crawl: created, userId, env, askNode, selfHost, sync: payload.sync === true, waitUntil });
+  if (finished && finished.status === 'failed' && finished.fetchedCount === 0) {
+    return {
+      status: finished.httpStatus === 503 ? 503 : 502,
+      body: {
+        ok: false,
+        error: 'crawl_failed',
+        ...(finished.error ? { message: finished.error } : {}),
+        id: created.crawlId,
+        status: finished.status,
+        url: addressOf(c, created.crawlId),
+      },
+    };
+  }
   return { status: 200, body: { id: created.crawlId, url: addressOf(c, created.crawlId) } };
 }
 

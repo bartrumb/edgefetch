@@ -24,6 +24,12 @@ func isGoogleOAuthRelayHost(host string) bool {
 	return false
 }
 
+func isGoogleOAuthRelaySubdomain(host string) bool {
+	return strings.HasSuffix(host, ".oauth-redirect.googleusercontent.com") ||
+		strings.HasSuffix(host, ".oauth-redirect-sandbox.googleusercontent.com") ||
+		strings.HasSuffix(host, ".oauth-redirect-test.googleusercontent.com")
+}
+
 // ValidRedirectURI reports whether a client may ask for codes to be sent there: to a program on the same computer over
 // http, or over https to a host that the operator allowed. The hub itself is never one, because a page of it must not
 // receive codes. Google's oauth-redirect*.googleusercontent.com relay hosts are further restricted to Gemini's
@@ -40,8 +46,11 @@ func ValidRedirectURI(raw, self string, allowed []string) bool {
 	if originOf(u) == originOfAddress(self) || !hostAllowed(host, allowed) {
 		return false
 	}
+	if isGoogleOAuthRelaySubdomain(host) {
+		return false
+	}
 	if isGoogleOAuthRelayHost(host) {
-		if port := u.Port(); port != "" && port != "443" {
+		if strings.Contains(u.Host, ":") && u.Port() != "443" {
 			return false
 		}
 		if strings.Contains(raw, "?") || u.RawQuery != "" || u.ForceQuery || hasDotSegment(u.Path) {

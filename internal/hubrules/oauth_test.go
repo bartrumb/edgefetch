@@ -94,17 +94,22 @@ func TestGoogleOAuthRelayPathRestriction(t *testing.T) {
 		t.Fatalf("expected Gemini 6-URI registration accepted, got client=%+v refused=%+v", client, refused)
 	}
 
-	// Non-Gemini paths, dot segments, percent-encoded slashes, queries, fragments, and non-443 ports must be rejected on all 3 relay hosts.
+	// Non-Gemini paths, relay subdomains, dot segments, percent-encoded slashes/dots, queries, fragments, and non-443/empty ports must be rejected on all 3 relay hosts.
 	for _, bad := range []string{
 		"https://oauth-redirect.googleusercontent.com/r/my-gcp-project",
 		"https://oauth-redirect-sandbox.googleusercontent.com/r/my-gcp-project",
 		"https://oauth-redirect-test.googleusercontent.com/a/my-gcp-project",
+		"https://evil.oauth-redirect.googleusercontent.com/r/my-gcp-project?q=1",
+		"https://sub.oauth-redirect-sandbox.googleusercontent.com:8443/anything",
+		"https://sub.oauth-redirect-test.googleusercontent.com/r/user_bound_custom-mcp-abc",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-",
 		"https://oauth-redirect.googleusercontent.com/x/user_bound_custom-mcp-abc",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x/../evil",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x/./evil",
+		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x/%2e%2e/evil",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x%2Fevil",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x%2fevil",
+		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x%252fevil",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x%5Cevil",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x%5cevil",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x?q=1",
@@ -112,21 +117,27 @@ func TestGoogleOAuthRelayPathRestriction(t *testing.T) {
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x#frag",
 		"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-x#",
 		"https://oauth-redirect.googleusercontent.com:8443/r/user_bound_custom-mcp-x",
+		"https://oauth-redirect.googleusercontent.com:/r/user_bound_custom-mcp-x",
 		"https://oauth-redirect.googleusercontent.com//r/user_bound_custom-mcp-x",
 	} {
 		if ValidRedirectURI(bad, hubOrigin, allowed) {
 			t.Errorf("Google relay URI %q was accepted, want rejected", bad)
 		}
+		if ValidRedirectURI(bad, hubOrigin, []string{"*.googleusercontent.com", "googleusercontent.com"}) {
+			t.Errorf("Google relay URI %q was accepted under broad googleusercontent.com allowlist, want rejected", bad)
+		}
 	}
 
-	// Other allowed hosts keep whole-host matching (including queries and arbitrary paths).
+	// Uppercase relay host and explicit :443 on valid Gemini path still pass; other allowed hosts keep whole-host matching.
 	for _, good := range []string{
+		"https://OAUTH-REDIRECT.GOOGLEUSERCONTENT.COM/r/user_bound_custom-mcp-abc_123",
+		"https://oauth-redirect.googleusercontent.com:443/a/user_bound_custom-mcp-abc_123",
 		"https://claude.ai/api/mcp/auth_callback",
 		"https://chatgpt.com/connector_platform_oauth_redirect",
 		"https://chatgpt.com/connector/oauth/123?state=ok",
 	} {
 		if !ValidRedirectURI(good, hubOrigin, allowed) {
-			t.Errorf("non-relay allowed URI %q was rejected, want accepted", good)
+			t.Errorf("allowed URI %q was rejected, want accepted", good)
 		}
 	}
 }
@@ -146,12 +157,15 @@ func TestSummarizeRejectedRegistrationAndTruthySwitch(t *testing.T) {
 		"client_secret": "super-secret-value-never-log",
 		"initial_access_token": "iat-secret-never-log",
 		"software_statement": "eyJhbGciOiJSUzI1NiJ9.secret-jwt",
+		"jwks": {"keys":[{"kty":"oct","k":"jwks-secret-material"}]},
 		"token_endpoint_auth_method": "client_secret_post",
 		"grant_types": ["authorization_code", "refresh_token"],
 		"response_types": ["code"],
 		"redirect_uris": [
 			"https://user:pass@oauth-redirect.googleusercontent.com/r/my-gcp-project?code=leakme&state=s#frag",
 			"https://chatgpt.com/connector_platform_oauth_redirect?secret=nope",
+			"cursor://user:pass@anysphere.cursor-mcp/oauth/callback?code=cursorleak",
+			"javascript:alert(secret)",
 			"not a url",
 			123
 		]
@@ -170,6 +184,8 @@ func TestSummarizeRejectedRegistrationAndTruthySwitch(t *testing.T) {
 	wantURIs := []string{
 		"https://oauth-redirect.googleusercontent.com/r/my-gcp-project",
 		"https://chatgpt.com/connector_platform_oauth_redirect",
+		"cursor://anysphere.cursor-mcp/oauth/callback",
+		"(invalid)",
 		"(invalid)",
 		"(invalid)",
 	}
@@ -181,7 +197,7 @@ func TestSummarizeRejectedRegistrationAndTruthySwitch(t *testing.T) {
 	}
 	// Verify zero secrets, userinfo, query params, or fragments survive anywhere in the diagnostic fields.
 	joined := strings.Join(append([]string{diag.Reason, diag.Problem, diag.TokenEndpointAuthMethod, diag.UserAgent}, diag.RedirectURIs...), " ")
-	for _, secret := range []string{"super-secret", "iat-secret", "secret-jwt", "user:pass", "leakme", "frag", "secret=nope"} {
+	for _, secret := range []string{"super-secret", "iat-secret", "secret-jwt", "jwks-secret", "user:pass", "leakme", "cursorleak", "alert(secret)", "frag", "secret=nope"} {
 		if strings.Contains(joined, secret) {
 			t.Errorf("diagnostic leaked %q: %s", secret, joined)
 		}

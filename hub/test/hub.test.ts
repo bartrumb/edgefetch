@@ -617,7 +617,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   assert.equal(extRegRes.status, 201);
   const extClient = (await extRegRes.json()) as { client_id: string };
 
-  // ── 3.G: Google OAuth relay path restriction + EDGEFETCH_OAUTH_REGISTER_LOG off-by-default diagnostics ──
+  // ── Google OAuth relay path restriction + EDGEFETCH_OAUTH_REGISTER_LOG off-by-default diagnostics ──
   const googleRelayHosts = [
     'oauth-redirect.googleusercontent.com',
     'oauth-redirect-sandbox.googleusercontent.com',

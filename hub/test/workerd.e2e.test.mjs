@@ -753,6 +753,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(liveScrapeJson.llms?.found, true);
       assert.deepEqual(liveScrapeJson.json, { name: 'Astral Docs', url: 'https://docs.astral.sh' });
       assert.match(liveScrapeJson.markdown, /universal lockfile/i);
+      assert.doesNotMatch(liveScrapeJson.markdown, /Skip to content/i);
 
       // A second call within maxAgeMs is answered from the node's cache.
       const cachedScrapeRes = await mf.dispatchFetch(`${ORIGIN}/v1/scrape`, {
@@ -956,6 +957,12 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.ok(mapJson.links.includes('https://docs.astral.sh/uv/'));
       assert.ok(mapJson.links.includes('https://docs.astral.sh/uv/getting-started/installation/'));
       assert.ok(mapJson.links.includes('https://docs.astral.sh/uv/concepts/projects/'));
+      const llmsSource = mapJson.sources?.find((s) => (s.source === 'llms.txt' || s.source === 'subpath-llms.txt') && s.status === 200);
+      assert.ok(llmsSource && llmsSource.urlsFound > 0, 'expected /v1/map to discover URLs from llms.txt');
+      const sitemapSource = mapJson.sources?.find((s) => s.source === 'sitemap' && s.status === 200);
+      assert.ok(sitemapSource && sitemapSource.urlsFound > 0, 'expected /v1/map to discover URLs from sitemap.xml');
+      const authEntry = mapJson.entries?.find((e) => e.url === 'https://docs.astral.sh/uv/concepts/authentication/');
+      assert.ok(authEntry && Boolean(authEntry.title), 'expected /v1/map to merge llms.txt curated title onto sitemap entry');
 
       activeUvRootFixture = docsUvProjects;
       // 2) POST /v1/scrape with formats:["markdown","changes"] compares with the version of the last such request.
@@ -971,20 +978,21 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(diffRes.status, 200);
       const diffJson = await diffRes.json();
       assert.equal(diffJson.changes?.status, 'changed');
-      assert.match(diffJson.changes?.diffPreview ?? '', /^-/m);
-      assert.match(diffJson.changes?.diffPreview ?? '', /^\+/m);
+      assert.match(diffJson.changes?.diffPreview ?? '', /^- # Installing uv/m);
+      assert.match(diffJson.changes?.diffPreview ?? '', /^\+ Projects help manage Python code/m);
 
-      // 3) POST /v1/crawl (excludePaths: ['/uv/reference']) + GET /v1/crawl/:id!
+      // 3) POST /v1/crawl (excludePaths blocks both 200-served /uv/concepts/projects and /uv/reference) + GET /v1/crawl/:id!
       activeUvRootFixture = docsUvIndex;
+      const siteRequestsBeforeCrawl = siteRequests.length;
       const crawlRes = await mf.dispatchFetch(`${ORIGIN}/v1/crawl`, {
         method: 'POST',
         headers: authz,
         body: JSON.stringify({
           url: 'https://docs.astral.sh/uv/',
           maxDepth: 1,
-          limit: 3,
+          limit: 5,
           includePaths: ['^/uv/?$', '^/uv/getting-started/installation/?$', '^/uv/concepts/projects/?$', '/uv/reference'],
-          excludePaths: ['/uv/reference'],
+          excludePaths: ['/uv/concepts/projects', '/uv/reference'],
           sync: true,
         }),
       });
@@ -996,13 +1004,18 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(crawlStatusRes.status, 200);
       const crawlStatus = await crawlStatusRes.json();
       assert.equal(crawlStatus.status, 'completed');
-      assert.ok(crawlStatus.fetchedCount >= 2, `expected >= 2 crawled docs.astral.sh pages, got ${crawlStatus.fetchedCount}`);
-      assert.equal(
-        crawlStatus.data.some((d) => String(d.url).includes('/uv/reference')),
-        false,
-        'excludePaths must exclude /uv/reference',
+      assert.equal(crawlStatus.fetchedCount, 2);
+      assert.equal(crawlStatus.failedCount, 0);
+      assert.deepEqual(
+        crawlStatus.data.map((d) => d.url),
+        ['https://docs.astral.sh/uv/', 'https://docs.astral.sh/uv/getting-started/installation/'],
       );
-      assert.equal(crawlStatus.data[0].url, 'https://docs.astral.sh/uv/');
+      const crawlFetchedUrls = siteRequests.slice(siteRequestsBeforeCrawl);
+      assert.equal(
+        crawlFetchedUrls.some((u) => u.includes('/uv/concepts/projects') || u.includes('/uv/reference')),
+        false,
+        'excludePaths must prevent fetching excluded URLs',
+      );
 
       // 4) Compatibility routes: Firecrawl v2 (`/compat/firecrawl/v2/map`) & Tavily (`/compat/tavily/search` with body api_key)!
       const fcCompatRes = await mf.dispatchFetch(`${ORIGIN}/compat/firecrawl/v2/map`, {
@@ -1013,7 +1026,13 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(fcCompatRes.status, 200);
       const fcCompatJson = await fcCompatRes.json();
       assert.equal(fcCompatJson.success, true);
+      assert.ok(fcCompatJson.links.length >= 1);
       assert.ok(fcCompatJson.links.some((l) => l.includes('installation')));
+      assert.equal(
+        fcCompatJson.links.every((l) => l.toLowerCase().includes('installation')),
+        true,
+        'search filter must exclude non-matching URLs',
+      );
 
       const tvCompatRes = await mf.dispatchFetch(`${ORIGIN}/compat/tavily/search`, {
         method: 'POST',
@@ -1364,15 +1383,28 @@ test('extractors, jobs, catalog and batch scrape', async () => {
     assert.equal((await catStatusRes.json()).status, 'complete');
 
     const catRecsRes = await mf.dispatchFetch(
-      `${ORIGIN}/v1/catalog/${catJson.catalogId}/records?availableOnly=true&vendor=${encodeURIComponent('xkcd shop')}`,
+      `${ORIGIN}/v1/catalog/${catJson.catalogId}/records?availableOnly=true&vendor=${encodeURIComponent('xkcd shop')}&productType=Poster`,
       { headers: authz },
     );
     assert.equal(catRecsRes.status, 200);
     const catRecsJson = await catRecsRes.json();
     assert.equal(catRecsJson.ok, true);
     assert.equal(catRecsJson.totalProducts, 5);
-    assert.equal(catRecsJson.matchedProducts, 5);
-    assert.equal(catRecsJson.records[0].handle, 'xkc-tshirt-00073-sudo');
+    assert.equal(catRecsJson.matchedProducts, 2);
+    assert.deepEqual(
+      catRecsJson.records.map((r) => r.handle),
+      ['xkc-poster-0011-up-goer-five-poster', 'xkc-poster-0003-height-poster'],
+    );
+
+    const catMissRes = await mf.dispatchFetch(
+      `${ORIGIN}/v1/catalog/${catJson.catalogId}/records?vendor=${encodeURIComponent('NonExistentVendor')}`,
+      { headers: authz },
+    );
+    assert.equal(catMissRes.status, 200);
+    const catMissJson = await catMissRes.json();
+    assert.equal(catMissJson.totalProducts, 5);
+    assert.equal(catMissJson.matchedProducts, 0);
+    assert.equal(catMissJson.records.length, 0);
 
     // 4. POST /v1/batch/scrape multi-URL execution + GET status + DELETE cancel on real captured docs.astral.sh pages
     const batchRes = await mf.dispatchFetch(`${ORIGIN}/v1/batch/scrape`, {

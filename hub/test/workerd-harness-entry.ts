@@ -355,12 +355,15 @@ export default {
             },
           });
         }
-        return Response.json({
-          results: [
-            { url: 'https://docs.astral.sh/uv/', title: 'Installing uv (SearXNG)', content: 'Upgrading uv and uninstallation guide' },
-            { url: 'https://docs.astral.sh/uv/concepts/projects/', title: 'uv Projects', content: 'Project structure and lockfile management' },
-          ],
-        });
+        if (u.includes('searx.example.org')) {
+          return Response.json({
+            results: [
+              { url: 'https://docs.astral.sh/uv/', title: 'Installing uv (SearXNG)', content: 'Upgrading uv and uninstallation guide' },
+              { url: 'https://docs.astral.sh/uv/concepts/projects/', title: 'uv Projects', content: 'Project structure and lockfile management' },
+            ],
+          });
+        }
+        throw new Error(`unexpected search provider protocol request: ${u}`);
       };
       const searchOut = await executeSearchCall({
         payload: {

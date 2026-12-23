@@ -1700,7 +1700,7 @@ test('bot walls, error pages that are not indexed, and the pause per host', asyn
       fetchFn: v24Fetch,
     });
     const caps = await sdk.capabilities();
-    assert.equal(caps.version, '2.9.3');
+    assert.equal(caps.version, '2.9.4');
     assert.equal((caps.capabilities as { webBotAuth: boolean }).webBotAuth, true);
     const hostsOut = await sdk.hosts(25);
     assert.equal(hostsOut.ok, true);
@@ -8797,7 +8797,7 @@ test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects an
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.3', publicIp });
+    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.4', publicIp });
     return ws;
   };
 

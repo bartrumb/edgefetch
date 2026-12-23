@@ -586,8 +586,6 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 	var fallbackDomain *UniversalSchemaOrgResult
 	var fallbackArticle *UniversalSchemaOrgResult
 	var fallbackOrg *UniversalSchemaOrgResult
-	fallbackDomainIsVideo := false
-	videoIsPageEntity := false
 	sawEmbeddedVideo := false
 
 	var matched *UniversalSchemaOrgResult
@@ -661,23 +659,20 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 			if fallbackDomain == nil && lowerSet["course"] {
 				fallbackDomain = extractDomainEntitySchemaGo(entity, "Course", "course", baseURL)
 			}
-			if lowerSet["videoobject"] {
-				if schemaEntityDescribesPageSchemaGo(entity, baseURL) {
-					if fallbackDomain == nil {
-						fallbackDomain = extractDomainEntitySchemaGo(entity, "VideoObject", "video", baseURL)
-						if fallbackDomain != nil {
-							fallbackDomainIsVideo = true
-							videoIsPageEntity = true
-						}
-					}
-				} else {
-					sawEmbeddedVideo = true
-				}
-			}
 			if fallbackDomain == nil {
 				if lbType := findMatchingSchemaTypeSchemaGo(types, localBusinessTypesSchemaGo); lbType != "" {
 					fallbackDomain = extractDomainEntitySchemaGo(entity, lbType, "localbusiness", baseURL)
 				}
+			}
+		}
+
+		if lowerSet["videoobject"] {
+			if schemaEntityDescribesPageSchemaGo(entity, baseURL) {
+				if fallbackDomain == nil {
+					fallbackDomain = extractDomainEntitySchemaGo(entity, "VideoObject", "video", baseURL)
+				}
+			} else {
+				sawEmbeddedVideo = true
 			}
 		}
 
@@ -696,7 +691,7 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 
 	// An embedded player's VideoObject (ESPN / NCAA story pages, news sites) must not outrank the page's own
 	// NewsArticle/Article: only a VideoObject that describes this very page (watch pages) keeps precedence.
-	if matched == nil && fallbackItemList == nil && ((fallbackDomainIsVideo && !videoIsPageEntity) || sawEmbeddedVideo) && fallbackArticle != nil {
+	if matched == nil && fallbackItemList == nil && fallbackDomain == nil && sawEmbeddedVideo && fallbackArticle != nil {
 		if strings.TrimSpace(fallbackArticle.Markdown) == "" {
 			fallbackArticle.Markdown = articleTeaserMarkdownSchemaGo(fallbackArticle)
 		}

@@ -355,4 +355,36 @@ func TestEmbeddedMediaJSONLDScopedAwayFromPageMetadata(t *testing.T) {
 	if res := ExtractUniversalSchemaOrg(raw, pageURL, nil); res != nil && res.SchemaType == "VideoObject" {
 		t.Fatalf("embedded VideoObject must not become primary schema.org entity on non-watch page: %+v", res)
 	}
+
+	// An embedded VideoObject appearing BEFORE a domain entity (Recipe) in @graph must NOT let a teaser
+	// BlogPosting/Article override the Recipe.
+	recipeRaw := `<!doctype html><html><head><title>Cacio e Pepe</title>
+		<script type="application/ld+json">{
+			"@context": "https://schema.org",
+			"@graph": [
+				{
+					"@type": "VideoObject",
+					"@id": "https://kitchen.example.com/pasta#video",
+					"name": "Quick Clip",
+					"contentUrl": "https://cdn.example.com/clip.mp4"
+				},
+				{
+					"@type": "Recipe",
+					"name": "Cacio e Pepe",
+					"description": "Classic Roman pasta with Pecorino Romano and black pepper.",
+					"recipeIngredient": ["400g tonnarelli", "200g Pecorino Romano", "2 tsp black pepper"],
+					"recipeInstructions": [{"@type": "HowToStep", "text": "Toast pepper and toss pasta with cheese emulsion."}]
+				},
+				{
+					"@type": "BlogPosting",
+					"headline": "Cacio e Pepe",
+					"description": "Quick intro."
+				}
+			]
+		}</script>
+	</head><body><main><h1>Cacio e Pepe</h1></main></body></html>`
+	recipeRes := ExtractUniversalSchemaOrg(recipeRaw, "https://kitchen.example.com/pasta", nil)
+	if recipeRes == nil || recipeRes.SchemaType != "Recipe" {
+		t.Fatalf("embedded VideoObject before Recipe let teaser Article override Recipe: got %+v", recipeRes)
+	}
 }

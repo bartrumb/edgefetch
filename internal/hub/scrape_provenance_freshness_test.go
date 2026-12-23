@@ -607,8 +607,11 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 	}
 	multiEntItems, _ := outMultiEnt["results"].([]any)
 	multiEnt0, _ := multiEntItems[0].(map[string]any)
-	if strField(multiEnt0["text"]) != strField(outSingleEnt["text"]) || !strings.Contains(strField(multiEnt0["text"]), "&copy;") || strings.Contains(strField(multiEnt0["text"]), "©") {
-		t.Fatalf("multi-URL double-decoded text: single=%q multi=%q", strField(outSingleEnt["text"]), strField(multiEnt0["text"]))
+	multiEntText := strField(multiEnt0["text"])
+	if utf16Len(multiEntText) == 0 || utf16Len(multiEntText) > 500 ||
+		!strings.HasPrefix(strField(outSingleEnt["text"]), multiEntText) ||
+		!strings.Contains(multiEntText, "&copy;") || strings.Contains(multiEntText, "©") {
+		t.Fatalf("multi-URL formats:[markdown,text] bad projection/capping: len=%d single=%q multi=%q", utf16Len(multiEntText), strField(outSingleEnt["text"]), multiEntText)
 	}
 
 	recCTOnly, outCTOnly := doJSONReq(t, rteFmt.handler, "POST", "/v1/scrape", map[string]any{
@@ -778,5 +781,60 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 		if it["markdown"] != nil || it["truncated"] != true || n < 100 || n > 260 {
 			t.Fatalf("multi-URL mixed formats:[text] item[%d] bad budget/starvation: utf16Len=%d item=%+v", idx, n, it)
 		}
+	}
+
+	// 7a. When relayed StoreArtifact rejects oversized full markdown (>1500 B), cutMultiScrapeText must NOT
+	//     persist the already-truncated markdown prefix as markdownArtifactId.
+	relayCtx := WithRelayCaller(context.Background(), RelayCaller{
+		StoreArtifact: func(markdown, _ string) string {
+			if len(markdown) > 1500 {
+				return ""
+			}
+			return "corrupted-truncated-prefix"
+		},
+	})
+	relayURLs := []string{plainHTMLU}
+	outRelay, _, stRelay := rteMixed.handler.ExecuteScrape(relayCtx, ScrapeRequest{
+		URLs:     &relayURLs,
+		Formats:  []any{"text"},
+		MaxChars: 400,
+		NoCache:  true,
+	}, http.Header{}, "owner")
+	if stRelay != 200 {
+		t.Fatalf("relayed multi-URL formats:[text] status=%d body=%+v", stRelay, outRelay)
+	}
+	relayResults, _ := outRelay["results"].([]map[string]any)
+	if len(relayResults) != 1 || relayResults[0]["markdownArtifactId"] != nil {
+		t.Fatalf("cutMultiScrapeText persisted truncated markdown prefix when full artifact exceeded relay cap: %+v", relayResults)
+	}
+
+	// 7b. Surrogate-pair emoji right at itemCap-1 boundary must not push inlineCharsUsed past inlineCharsBudget.
+	const (
+		emojiU1 = "https://docs.example.com/emoji-1"
+		emojiU2 = "https://docs.example.com/emoji-2"
+	)
+	emojiBody := strings.Repeat("x", 249) + "😀" + strings.Repeat("y", 100)
+	rteEmoji := newRouteTestEnv(t, nil)
+	rteEmoji.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		return crawl.Result{
+			URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK,
+			ContentType: "text/plain; charset=utf-8", Body: emojiBody, Markdown: emojiBody, Text: emojiBody,
+		}
+	}
+	recEmoji, outEmoji := doJSONReq(t, rteEmoji.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{emojiU1, emojiU2}, "formats": []string{"text"}, "maxChars": 500, "noCache": true,
+	}, nil, nil)
+	if recEmoji.Code != 200 {
+		t.Fatalf("multi-URL surrogate-pair status=%d body=%+v", recEmoji.Code, outEmoji)
+	}
+	emojiUsed, _ := outEmoji["inlineCharsUsed"].(float64)
+	if emojiUsed <= 0 || emojiUsed > 500 {
+		t.Fatalf("surrogate-pair emoji exceeded inlineCharsBudget=500: inlineCharsUsed=%v results=%+v", emojiUsed, outEmoji["results"])
+	}
+	emojiItems := outEmoji["results"].([]any)
+	n0 := utf16Len(strField(emojiItems[0].(map[string]any)["text"]))
+	n1 := utf16Len(strField(emojiItems[1].(map[string]any)["text"]))
+	if n0 > 250 || n0+n1 > 500 {
+		t.Fatalf("surrogate-pair batch exceeded budget: n0=%d n1=%d total=%d", n0, n1, n0+n1)
 	}
 }

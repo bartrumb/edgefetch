@@ -2,7 +2,7 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.9.8] - 2026-12-23
+## [Unreleased]
 
 ### Added
 - **Provider-neutral MCP conformance and artifact-paging regression suites.** Added `internal/mcpserver/conformance_test.go`
@@ -23,8 +23,6 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   means when `browserSandbox: "off"` on container and Home Assistant OS nodes, covering non-root MAC/AppArmor confinement,
   pipe-only CDP without a TCP port, scrubbed token-free process environments, ephemeral temporary profiles, and post-DNS
   loopback SSRF proxy validation.
-
-## [2.9.8] - 2026-12-23
 
 ### Fixed
 - **MCP `read_artifact` no longer collides with `CallToolResult.content` in ChatGPT MCP clients.** MCP `read_artifact` now
@@ -50,6 +48,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   multi-step interactive browser calls across both REST and MCP.
 - **Compact search results (`detail: "compact"`) preserve `provider` provenance and omit `providers: null`.** Compact mode
   now trims snippet length without erasing which search provider produced the hit.
+
+## [2.9.8] - 2026-12-23
+
+### Fixed
 - **Long JSON results in `/admin` scroll inside their box.** A result in the fetch tester or the connector test used to make
   the whole page as wide as its longest line.
 - **A page that needs a browser reaches a node that has one (Cloudflare hub).** Such a page gave its real text or almost

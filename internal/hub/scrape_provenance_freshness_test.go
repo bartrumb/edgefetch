@@ -697,4 +697,86 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 	if stAltHdr != 200 || outAltHdr["sourceUsed"] != "companion_markdown" || metaAltHdr["cacheControl"] != "public, max-age=600" || metaAltHdr["upstreamCacheStatus"] != "MISS" || metaAltHdr["age"] != nil {
 		t.Fatalf("alternate companion freshness headers mismatch: st=%d meta=%+v", stAltHdr, metaAltHdr)
 	}
+
+	// 6a. Multi-byte UTF-8 + formats:["markdown","records"] with maxChars must persist the real Japanese
+	//     Markdown under markdownArtifactId (never dummy 'a' bytes) and slice item["markdown"] consistently.
+	const jpU = "https://shop.example.com/jp"
+	jpMarkdown := strings.Repeat("日本語テスト", 50) // 300 UTF-16 code units (<= 500), 900 UTF-8 bytes (> 500)
+	jpRecords := make([]map[string]any, 0, 12)
+	for i := 0; i < 12; i++ {
+		jpRecords = append(jpRecords, map[string]any{"title": "商品" + strings.Repeat("説明", 6), "url": "https://shop.example.com/jp/item"})
+	}
+	rteJP := newRouteTestEnv(t, nil)
+	rteJP.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		return crawl.Result{
+			URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK,
+			ContentType: "text/html; charset=utf-8",
+			Body:        `<!doctype html><html><head><title>JP</title></head><body><main><p>` + jpMarkdown + `</p></main></body></html>`,
+			Markdown:    jpMarkdown,
+			Records:     jpRecords,
+		}
+	}
+	recJP, outJP := doJSONReq(t, rteJP.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{jpU}, "formats": []string{"markdown", "records"}, "maxChars": 500, "noCache": true,
+	}, nil, nil)
+	if recJP.Code != 200 {
+		t.Fatalf("multi-URL jp markdown+records status=%d body=%+v", recJP.Code, outJP)
+	}
+	jp0, _ := outJP["results"].([]any)[0].(map[string]any)
+	jpArtID := strField(jp0["markdownArtifactId"])
+	if jp0["truncated"] != true || len(strField(jp0["markdown"])) > 250 || jpArtID == "" {
+		t.Fatalf("multi-URL jp markdown+records did not slice markdown consistently: len=%d artID=%q item=%+v", len(strField(jp0["markdown"])), jpArtID, jp0)
+	}
+	recJPArt, outJPArt := doJSONReq(t, rteJP.handler, "GET", "/v1/artifacts/"+jpArtID, nil, nil, nil)
+	artText := strField(outJPArt["content"])
+	if recJPArt.Code != 200 || !strings.Contains(artText, "日本語テスト") || strings.Contains(artText, strings.Repeat("a", 50)) {
+		t.Fatalf("stored jp markdownArtifactId corrupted: status=%d content=%q", recJPArt.Code, artText)
+	}
+
+	// 6b. Mixed plain HTML + companion/adapter batch under formats:["text"] must enforce maxChars on plain HTML
+	//     and not starve trailing URLs to 1 char.
+	const plainHTMLU = "https://docs.example.com/html-long"
+	plainHTML := `<!doctype html><html><head><title>Plain HTML</title></head><body><main><h1>Plain HTML</h1><p>` +
+		strings.Repeat("Plain HTML paragraph sentence with concrete details. ", 45) + `</p></main></body></html>`
+	rteMixed := newRouteTestEnv(t, nil)
+	rteMixed.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		switch rq.URL {
+		case plainHTMLU:
+			return crawl.Result{
+				URL: plainHTMLU, FinalURL: plainHTMLU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", Body: plainHTML,
+			}
+		case ocrU:
+			return crawl.Result{
+				URL: ocrU, FinalURL: ocrU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8",
+				Body:        `<!doctype html><html><head><title>OCR</title><link rel="alternate" type="text/markdown" href="/ocr-long.md"></head><body><main><h1>OCR</h1><p>Short HTML.</p></main></body></html>`,
+			}
+		case ocrAlt:
+			return crawl.Result{
+				URL: ocrAlt, FinalURL: ocrAlt, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8",
+				Body:        "# Structured Adapter\n\n" + strings.Repeat("Structured adapter markdown line with concrete data. ", 45),
+			}
+		default:
+			return crawl.Result{URL: rq.URL, Status: 404, Outcome: classify.OutcomeNotFound}
+		}
+	}
+	recMixed, outMixed := doJSONReq(t, rteMixed.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{plainHTMLU, ocrU}, "formats": []string{"text"}, "maxChars": 500, "noCache": true,
+	}, nil, nil)
+	if recMixed.Code != 200 {
+		t.Fatalf("multi-URL mixed formats:[text] status=%d body=%+v", recMixed.Code, outMixed)
+	}
+	mixedUsed, _ := outMixed["inlineCharsUsed"].(float64)
+	if mixedUsed <= 0 || mixedUsed > 500 {
+		t.Fatalf("multi-URL mixed formats:[text] exceeded budget: inlineCharsUsed=%v", mixedUsed)
+	}
+	for idx, rawIt := range outMixed["results"].([]any) {
+		it, _ := rawIt.(map[string]any)
+		n := utf16Len(strField(it["text"]))
+		if it["markdown"] != nil || it["truncated"] != true || n < 100 || n > 260 {
+			t.Fatalf("multi-URL mixed formats:[text] item[%d] bad budget/starvation: utf16Len=%d item=%+v", idx, n, it)
+		}
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 )
 
@@ -137,8 +138,10 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		if okVal, _ := item["ok"].(bool); okVal {
 			succeeded++
 			n := 0
-			if wantsInlineText {
+			if opts.wants("markdown") {
 				n = utf16Len(strField(item["markdown"]))
+			} else if wantsText {
+				n = max(utf16Len(strField(item["markdown"])), utf16Len(strField(item["text"])))
 			}
 			okItems = append(okItems, sizedItem{idx: i, len: n})
 		} else {
@@ -162,31 +165,35 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			cutReq.URL = strField(item["url"])
 			cutReq.URLs = nil
 			cutReq.DefaultMaxChars = 0
+			itemCap := max(1, share)
+			cutReq.MaxChars = itemCap
+			mdCap := itemCap
+			if opts.wants("markdown") {
+				mdCap = markdownShare(item, itemCap, opts)
+			}
 			hasListsOrJSON := item["records"] != nil || item["jobs"] != nil || item["chunks"] != nil || item["jsonText"] != nil
-			if it.len > share {
-				cutReq.MaxChars = max(1, share)
+			if wantsInlineText && it.len > mdCap {
 				h.cutToMaxChars(ctx, item, cutReq, ownerID)
-			} else if hasListsOrJSON {
-				cutReq.MaxChars = max(1, share)
-				if !wantsInlineText {
-					delete(item, "markdown")
-					h.cutToMaxChars(ctx, item, cutReq, ownerID)
-				} else if mdStr := strField(item["markdown"]); len(mdStr) > cutReq.MaxChars {
-					// Multi-byte UTF-8 fits share in UTF-16 units (it.len <= share) while exceeding share in bytes:
-					// keep markdown uncut while still budgeting records, jobs, chunks, and jsonText with exact room.
-					item["markdown"] = strings.Repeat("a", it.len)
-					h.cutToMaxChars(ctx, item, cutReq, ownerID)
-					item["markdown"] = mdStr
-					if fromAdapterAPI(item) || strings.HasSuffix(strField(item["via"]), ocrViaSuffix) {
-						item["text"] = mdStr
-					}
-				} else {
-					h.cutToMaxChars(ctx, item, cutReq, ownerID)
+				if !opts.wants("markdown") && wantsText {
+					h.cutMultiScrapeText(ctx, item, cutReq, itemCap, ownerID)
 				}
+			} else if hasListsOrJSON {
+				room := itemCap
+				if opts.wants("markdown") {
+					room -= utf16Len(strField(item["markdown"]))
+				}
+				h.cutListsAndJSON(ctx, item, cutReq, room, ownerID)
 			}
 			projectScrapeFormats(item, opts.formats)
 			if tracking != nil && !tracking.KeepsText {
 				delete(item, "text")
+			}
+			if !opts.wants("markdown") && wantsText {
+				if finalText := strField(item["text"]); utf16Len(finalText) > itemCap {
+					page, _ := extract.SliceMarkdown(finalText, 0, byteOffsetOfUTF16(finalText, itemCap))
+					item["text"] = page
+					item["truncated"] = true
+				}
 			}
 			used := 0
 			if opts.wants("markdown") {
@@ -225,5 +232,35 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		via:     "hub",
 		status:  http.StatusOK,
 		outcome: "ok",
+	}
+}
+
+func (h *RouteHandler) cutMultiScrapeText(ctx context.Context, item map[string]any, req ScrapeRequest, maxChars int, ownerID string) {
+	rawText := strField(item["text"])
+	if maxChars <= 0 || utf16Len(rawText) <= maxChars {
+		return
+	}
+	byteCap := byteOffsetOfUTF16(rawText, maxChars)
+	page, next := extract.SliceMarkdown(rawText, 0, byteCap)
+	item["text"] = page
+	if next == nil {
+		return
+	}
+	item["truncated"] = true
+	if item["totalChars"] == nil {
+		_, relayed := relayCallerOf(ctx)
+		count := func(i int) int { return i }
+		if relayed {
+			count = func(i int) int { return utf16Len(rawText[:i]) }
+		}
+		item["totalChars"] = count(len(rawText))
+		item["nextOffset"] = count(*next)
+		item["remainingChars"] = count(len(rawText)) - count(*next)
+	}
+	if item["markdownArtifactId"] == nil && !req.Ephemeral {
+		full := firstNonEmpty(strField(item["markdown"]), rawText)
+		if id := h.persistArtifact(ctx, full, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
+			item["markdownArtifactId"] = id
+		}
 	}
 }

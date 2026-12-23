@@ -131,7 +131,7 @@ func Endpoint(configured string) string {
 // MayReport reports whether any span in spans would be sent when opt-in error reporting is on.
 func MayReport(spans []Span) bool {
 	for _, span := range spans {
-		if _, ok := reportOf(span, Sender{}); ok {
+		if _, _, _, ok := classifySpan(span); ok {
 			return true
 		}
 	}
@@ -211,8 +211,14 @@ var knownAdapters = sync.OnceValue(func() map[string]bool {
 func adapterOf(attribute string) string {
 	id, _, _ := strings.Cut(attribute, ",")
 	id = strings.ToLower(strings.TrimSpace(id))
+	if id == "" {
+		return ""
+	}
 	if strings.HasPrefix(id, "mcp:") { // mcp:<server>:<tool>
 		return "mcp-federated"
+	}
+	if slices.Contains(otherAdapters, id) {
+		return id
 	}
 	if !knownAdapters()[id] {
 		return ""
@@ -236,20 +242,20 @@ func versionOf(raw string) string {
 	return version
 }
 
-// reportOf returns false for a span that did not fail, and for one that failed as it should: a missing page, a page that
-// robots.txt or the address rules keep EdgeFetch from.
-func reportOf(span Span, from Sender) (Report, bool) {
-	text := func(names ...string) string {
-		for _, name := range names {
-			if s, _ := span.Attributes[name].(string); strings.TrimSpace(s) != "" {
-				return strings.TrimSpace(s)
-			}
+func spanAttrText(attrs map[string]any, names ...string) string {
+	for _, name := range names {
+		if s, _ := attrs[name].(string); strings.TrimSpace(s) != "" {
+			return strings.TrimSpace(s)
 		}
-		return ""
 	}
-	vendor := oneOf(wafVendors, text("edgefetch.waf.vendor", "waf.vendor"), "")
-	outcome := strings.ToLower(text("crawler.outcome", "edgefetch.outcome"))
-	status := statusOf(span.Attributes)
+	return ""
+}
+
+// classifySpan decides whether a span should be reported without compiling report regexes or loading adapter manifests.
+func classifySpan(span Span) (vendor, outcome string, status int, ok bool) {
+	vendor = oneOf(wafVendors, spanAttrText(span.Attributes, "edgefetch.waf.vendor", "waf.vendor"), "")
+	outcome = strings.ToLower(spanAttrText(span.Attributes, "crawler.outcome", "edgefetch.outcome"))
+	status = statusOf(span.Attributes)
 
 	failed := !span.StatusOK || vendor != "" || slices.Contains([]string{"challenge", "rate_limited", "error"}, outcome)
 	isExpected := slices.Contains([]string{"not_found", "gone", "skip", "blocked"}, outcome) || status == 404 || status == 410
@@ -257,6 +263,16 @@ func reportOf(span Span, from Sender) (Report, bool) {
 	isBareToolError := span.Name == "edgefetch.mcp.tool" && span.ErrorMessage == "mcp_tool_error" && status < 500 &&
 		outcome != "error" && outcome != "rate_limited"
 	if !failed || (vendor == "" && (isExpected || isBareToolError)) {
+		return "", "", 0, false
+	}
+	return vendor, outcome, status, true
+}
+
+// reportOf returns false for a span that did not fail, and for one that failed as it should: a missing page, a page that
+// robots.txt or the address rules keep EdgeFetch from.
+func reportOf(span Span, from Sender) (Report, bool) {
+	vendor, outcome, status, ok := classifySpan(span)
+	if !ok {
 		return Report{}, false
 	}
 
@@ -272,7 +288,7 @@ func reportOf(span Span, from Sender) (Report, bool) {
 		Arch:          oneOf(architectures, from.Arch, "unknown"),
 		Mode:          oneOf(modes, from.Mode, "server"),
 		SpanName:      name,
-		AdapterID:     adapterOf(text("edgefetch.adapter_id", "adapter.id")),
+		AdapterID:     adapterOf(spanAttrText(span.Attributes, "edgefetch.adapter_id", "adapter.id")),
 		WAFVendor:     vendor,
 		HTTPStatus:    status,
 		ErrorClass:    errorClass(status, outcome, vendor, strings.ToLower(span.ErrorMessage)),

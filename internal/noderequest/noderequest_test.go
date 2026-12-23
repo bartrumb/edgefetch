@@ -223,4 +223,18 @@ func TestReadMultiURLScrapePlan(t *testing.T) {
 	if actRef.Refusal == nil || actRef.Refusal.Status != 400 || actRef.Refusal.Body["error"] != "actions_not_supported_for_multi_url" {
 		t.Fatalf("expected OpenScrape to refuse multi-URL actions with 400, got %+v", actRef.Refusal)
 	}
+	hpEph, err := PlanHubPage(HubPageInput{
+		BodyOK: true, HasCollectionID: true, HasSearch: true, Ephemeral: true, HasURLsArray: true,
+		PayloadURL: "https://docs.example.com/a",
+	})
+	if err != nil || hpEph.ShouldIndex {
+		t.Fatalf("ephemeral multi-URL scrape must not index into collections: hp=%+v err=%v", hpEph, err)
+	}
+	hpKeep, err := PlanHubPage(HubPageInput{
+		BodyOK: true, HasCollectionID: true, HasSearch: true, Ephemeral: false, HasURLsArray: true,
+		PayloadURL: "https://docs.example.com/a",
+	})
+	if err != nil || !hpKeep.ShouldIndex {
+		t.Fatalf("non-ephemeral multi-URL scrape with collectionId must index: hp=%+v err=%v", hpKeep, err)
+	}
 }

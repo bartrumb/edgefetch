@@ -291,13 +291,27 @@ func intFromAny(v any) (int, bool) {
 
 func trimMultiScrapeArtifactSet(item map[string]any, rawStart string, hasRawStart bool, mdCap int) {
 	if hasRawStart {
-		next := byteOffsetAtMostUTF16(rawStart, mdCap)
+		hiUnits := min(mdCap, utf16Len(rawStart))
+		next := byteOffsetAtMostUTF16(rawStart, hiUnits)
 		sanitized := extract.SanitizeScrapedMarkdown(rawStart[:next])
-		for next > 0 && utf16Len(sanitized) > mdCap {
-			excess := utf16Len(sanitized) - mdCap
-			targetUnits := max(0, utf16Len(rawStart[:next])-max(1, excess))
-			next = byteOffsetAtMostUTF16(rawStart[:next], targetUnits)
-			sanitized = extract.SanitizeScrapedMarkdown(rawStart[:next])
+		if utf16Len(sanitized) > mdCap {
+			lo, hi := 0, hiUnits
+			bestNext := 0
+			bestSanitized := ""
+			for lo+1 < hi {
+				mid := lo + (hi-lo)/2
+				midBytes := byteOffsetAtMostUTF16(rawStart[:next], mid)
+				cand := extract.SanitizeScrapedMarkdown(rawStart[:midBytes])
+				if utf16Len(cand) <= mdCap {
+					lo = mid
+					bestNext = midBytes
+					bestSanitized = cand
+				} else {
+					hi = mid
+				}
+			}
+			next = bestNext
+			sanitized = bestSanitized
 		}
 		item["markdown"] = sanitized
 		item["text"] = sanitized

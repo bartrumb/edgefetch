@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -911,5 +912,67 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 		lead0["truncated"] != true || strField(lead0["markdownArtifactId"]) == "" {
 		t.Fatalf("leading surrogate-pair bypassed maxChars=1: inlineUsed=%v textLen=%d item=%+v",
 			outLead["inlineCharsUsed"], len(strField(lead0["text"])), lead0)
+	}
+
+	// 9a. Hostile '<' + trailing whitespace ArtifactSet must trim in O(log N) binary search, not O(N^2).
+	// 9b. Dense '<a>' XML ArtifactSet must keep maximal sanitized prefix (~500 raw bytes) instead of overshooting to 0.
+	const (
+		hostileSetU  = "https://data.example.com/hostile-ws.txt"
+		denseXMLSetU = "https://data.example.com/dense.xml"
+	)
+	hostileRaw := strings.Repeat("<", 6_000) + "a" + strings.Repeat(" ", 17_999)
+	denseRaw := strings.Repeat("<a>", 1000)
+	rteSetEdge := newRouteTestEnv(t, nil)
+	rteSetEdge.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		switch rq.URL {
+		case hostileSetU:
+			return crawl.Result{
+				URL: hostileSetU, FinalURL: hostileSetU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/plain; charset=utf-8", Body: hostileRaw, Truncated: true,
+				ArtifactSet: &artifactset.Summary{
+					ID: "set:" + strings.Repeat("7", 64), ContentSHA256: strings.Repeat("6", 64),
+					Bytes: 2_000_000, Chars: 2_000_000, Lines: 10, Blocks: 2,
+				},
+			}
+		case denseXMLSetU:
+			return crawl.Result{
+				URL: denseXMLSetU, FinalURL: denseXMLSetU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "application/xml", Body: denseRaw, Truncated: true,
+				ArtifactSet: &artifactset.Summary{
+					ID: "set:" + strings.Repeat("5", 64), ContentSHA256: strings.Repeat("4", 64),
+					Bytes: 2_000_000, Chars: 2_000_000, Lines: 10, Blocks: 2,
+				},
+			}
+		default:
+			return crawl.Result{URL: rq.URL, Status: 404, Outcome: classify.OutcomeNotFound}
+		}
+	}
+	tStart := time.Now()
+	recHostile, outHostile := doJSONReq(t, rteSetEdge.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{hostileSetU}, "maxChars": 24000, "noCache": true,
+	}, nil, nil)
+	hostileElapsed := time.Since(tStart)
+	if recHostile.Code != 200 {
+		t.Fatalf("hostile artifactSet status=%d body=%+v", recHostile.Code, outHostile)
+	}
+	if hostileElapsed > 200*time.Millisecond {
+		t.Fatalf("trimMultiScrapeArtifactSet exhibited non-logarithmic scan on '<'+whitespace: elapsed=%v (want <= 200ms)", hostileElapsed)
+	}
+	hostile0, _ := outHostile["results"].([]any)[0].(map[string]any)
+	if hostile0["nextOffset"] != float64(6000) || utf16Len(strField(hostile0["markdown"])) != 24000 {
+		t.Fatalf("hostile artifactSet bad boundary: nextOffset=%v mdLen=%d", hostile0["nextOffset"], utf16Len(strField(hostile0["markdown"])))
+	}
+
+	recDense, outDense := doJSONReq(t, rteSetEdge.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{denseXMLSetU}, "maxChars": 1000, "noCache": true,
+	}, nil, nil)
+	if recDense.Code != 200 {
+		t.Fatalf("dense XML artifactSet status=%d body=%+v", recDense.Code, outDense)
+	}
+	dense0, _ := outDense["results"].([]any)[0].(map[string]any)
+	denseOff := int(dense0["nextOffset"].(float64))
+	denseMDLen := utf16Len(strField(dense0["markdown"]))
+	if denseOff < 450 || denseOff > 500 || denseMDLen < 900 || denseMDLen > 1000 {
+		t.Fatalf("dense XML artifactSet overshot instead of maximal prefix: nextOffset=%d mdLen=%d", denseOff, denseMDLen)
 	}
 }

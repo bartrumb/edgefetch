@@ -443,7 +443,7 @@ func PlanHubPage(in HubPageInput) (HubPagePlan, error) {
 		Active:               true,
 		DeleteText:           in.HasChanges && !in.KeepsText,
 		URL:                  pageURL,
-		ShouldIndex:          in.HasCollectionID && in.HasSearch && (kept || in.HasURLsArray),
+		ShouldIndex:          in.HasCollectionID && in.HasSearch && kept,
 		Comparable:           kept && !in.SendsHeaders,
 		CutComparisonWarning: "Only the start of the page was compared with its previous version.",
 		SummaryMaxChars:      SummaryMaxChars,

@@ -3,6 +3,8 @@ package errorreport
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -207,6 +209,69 @@ func TestMayReport(t *testing.T) {
 	for _, tc := range cases {
 		if got := MayReport(tc.spans); got != tc.want {
 			t.Errorf("%s: MayReport = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestMayReportAndBuiltinAdaptersAvoidColdManifestLoad(t *testing.T) {
+	if os.Getenv("ERRORREPORT_COLD_SUBPROC") != "1" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestMayReportAndBuiltinAdaptersAvoidColdManifestLoad$")
+		cmd.Env = append(os.Environ(), "ERRORREPORT_COLD_SUBPROC=1")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("cold subprocess failed: %v\n%s", err, out)
+		}
+		return
+	}
+
+	runtime.GC()
+	var m0, m1 runtime.MemStats
+	runtime.ReadMemStats(&m0)
+
+	if !MayReport([]Span{{Name: "edgefetch.fetch", StatusOK: false, Attributes: map[string]any{"edgefetch.adapter_id": "crates-io", "http.response.status_code": 502}}}) {
+		t.Fatal("expected MayReport=true for failed 502 span")
+	}
+	if MayReport([]Span{{Name: "edgefetch.fetch", StatusOK: false, Attributes: map[string]any{"http.response.status_code": 404}}}) {
+		t.Fatal("expected MayReport=false for expected-miss 404 span")
+	}
+	for _, tc := range []struct {
+		adapter string
+		want    string
+	}{
+		{"", ""},
+		{"Greenhouse,lever", "greenhouse"},
+		{"mcp:crm:lookup", "mcp-federated"},
+	} {
+		reports := reportsOf(t, Span{
+			Name:       "edgefetch.fetch",
+			StatusOK:   false,
+			Attributes: map[string]any{"edgefetch.adapter_id": tc.adapter, "http.response.status_code": 502},
+		})
+		if len(reports) != 1 || reports[0].AdapterID != tc.want {
+			t.Fatalf("adapter %q: got %+v, want AdapterID=%q", tc.adapter, reports, tc.want)
+		}
+	}
+
+	runtime.ReadMemStats(&m1)
+	if allocDelta := m1.TotalAlloc - m0.TotalAlloc; allocDelta >= 512*1024 {
+		t.Fatalf("cold MayReport + non-manifest Body allocated %d bytes (>= 512 KiB); embedded manifest bundle was loaded unnecessarily", allocDelta)
+	}
+
+	// Manifest-backed adapter allowlisting must still work end-to-end when an unknown/manifest adapter ID is checked.
+	for _, tc := range []struct {
+		adapter string
+		want    string
+	}{
+		{"crates-io", "crates-io"},
+		{"private.customer.example", ""},
+	} {
+		reports := reportsOf(t, Span{
+			Name:       "edgefetch.fetch",
+			StatusOK:   false,
+			Attributes: map[string]any{"edgefetch.adapter_id": tc.adapter, "http.response.status_code": 502},
+		})
+		if len(reports) != 1 || reports[0].AdapterID != tc.want {
+			t.Fatalf("manifest adapter %q: got %+v, want AdapterID=%q", tc.adapter, reports, tc.want)
 		}
 	}
 }

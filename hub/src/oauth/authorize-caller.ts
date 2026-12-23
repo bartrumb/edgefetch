@@ -1,23 +1,11 @@
 /** Authenticates callers of `/mcp`, `/v1/*` and the raw owner routes. */
 import { sha256Base64Url } from '../bytes';
-import { matchCallerToken, type PresentedToken } from '../auth';
-import {
-  type CallerKeyScope,
-  claimRequestUseCount,
-  type LegacyCallerTokenKind,
-  noteLegacyCallerTokenUse,
-} from '../caller-keys';
+import { inspectCallerToken, type PresentedToken } from '../auth';
+import { type CallerKeyScope, claimRequestUseCount, noteLegacyCallerTokenUse } from '../caller-keys';
 import { checkLiveUser, type GitHubAuthEnv, signInSettings } from '../github-auth';
 import { callerAuthAls, noteCallerAuthFailure, setActiveCallerAuthContext } from './caller-context';
 import { isTokenFor, oauthLimits } from './rules';
 import type { OAuthStore, UserRole } from './types';
-
-/** The shared tokens, in the order in which they are compared. All of them are the owner. */
-const SHARED_TOKENS: ReadonlyArray<{ kind: LegacyCallerTokenKind; principal: string }> = [
-  { kind: 'caller_token', principal: 'owner_token' },
-  { kind: 'caller_token_previous', principal: 'owner_token_previous' },
-  { kind: 'mcp_token', principal: 'mcp_token' },
-];
 
 export type McpAuthResult =
   | { ok: true; scopes: string[]; principal: string; userId: string; role: UserRole }
@@ -67,20 +55,20 @@ export async function authorizeRawCallerRequest(params: {
   scope: CallerKeyScope;
   now?: number;
 }): Promise<RawCallerAuthResult> {
-  const presented = matchCallerToken(params.request, params.callerToken, params.callerTokenPrevious);
-  const { token, match, route } = presented;
+  const presented = inspectCallerToken(params.request, [params.callerToken, params.callerTokenPrevious], {
+    scopeOverride: params.scope,
+  });
+  const { token, route, legacyKind, principal, previousUsed } = presented;
   if (!token) return { ok: false, status: 401, error: 'unauthorized' };
   const now = params.now ?? Date.now();
-  if (match >= 0) {
-    const previous = match === 1;
-    if (previous) {
+  if (legacyKind && principal) {
+    if (previousUsed) {
       console.warn(JSON.stringify({ event: 'caller_token_previous_used', route }));
     }
-    const kind = previous ? 'caller_token_previous' : 'caller_token';
-    await noteLegacyCallerTokenUse({ store: params.store, request: params.request, route, kind, now });
-    return { ok: true, principal: previous ? 'owner_token_previous' : 'owner_token' };
+    await noteLegacyCallerTokenUse({ store: params.store, request: params.request, route, kind: legacyKind, now });
+    return { ok: true, principal };
   }
-  const key = await resolveCallerKeyForRequest({ request: params.request, presented, store: params.store, scope: params.scope, now });
+  const key = await resolveCallerKeyForRequest({ request: params.request, presented, store: params.store, scope: presented.keyScope, now });
   if (key.status === 'ok') return { ok: true, principal: `key:${key.id}` };
   if (key.status === 'scope_denied') return { ok: false, status: 403, error: 'insufficient_scope' };
   return { ok: false, status: 401, error: 'unauthorized' };
@@ -120,29 +108,31 @@ export async function authorizeMcpRequest(params: {
   callerKeyScope?: CallerKeyScope;
 }): Promise<McpAuthResult> {
   const { request, store } = params;
-  const { supportedScopes, defaultScopes } = oauthLimits();
-  const wwwAuthenticate = `Bearer resource_metadata="${params.origin}/.well-known/oauth-protected-resource", scope="${defaultScopes.join(' ')}"`;
+  const { supportedScopes } = oauthLimits();
   const env = callerAuthAls.getStore()?.githubAuthEnv;
   const now = params.now ?? Date.now();
   // While CALLER_TOKEN_PREVIOUS is set, the old owner token works beside the new one, so callers can switch one by one.
   const previousSecret = params.ownerSecret ? (env as { CALLER_TOKEN_PREVIOUS?: string } | undefined)?.CALLER_TOKEN_PREVIOUS : undefined;
-  const presented = matchCallerToken(request, params.ownerSecret, previousSecret, params.mcpToken);
-  const { token, match, route } = presented;
+  const presented = inspectCallerToken(request, [params.ownerSecret, previousSecret, params.mcpToken], {
+    origin: params.origin,
+    ...(params.callerKeyScope ? { scopeOverride: params.callerKeyScope } : {}),
+  });
+  const { token, route, legacyKind, principal, previousUsed } = presented;
+  const wwwAuthenticate = presented.wwwAuthenticate ?? '';
   if (!token) {
     noteCallerAuthFailure('missing_token');
     return { ok: false, status: 401, wwwAuthenticate };
   }
-  const asOwner = (principal: string): McpAuthResult => {
-    const res: McpAuthResult = { ok: true, scopes: [...supportedScopes], principal, userId: 'owner', role: 'owner' };
+  const asOwner = (who: string): McpAuthResult => {
+    const res: McpAuthResult = { ok: true, scopes: [...supportedScopes], principal: who, userId: 'owner', role: 'owner' };
     setActiveCallerAuthContext(res);
     return res;
   };
   const tokenHash = await sha256Base64Url(token);
-  const shared = SHARED_TOKENS[match];
-  if (shared) {
-    if (match === 1) console.warn(JSON.stringify({ event: 'caller_token_previous_used', tokenFp: tokenHash.slice(0, 10) }));
-    const res = asOwner(shared.principal);
-    await noteLegacyCallerTokenUse({ store, request, route, kind: shared.kind, now });
+  if (legacyKind && principal) {
+    if (previousUsed) console.warn(JSON.stringify({ event: 'caller_token_previous_used', tokenFp: tokenHash.slice(0, 10) }));
+    const res = asOwner(principal);
+    await noteLegacyCallerTokenUse({ store, request, route, kind: legacyKind, now });
     return res;
   }
 
@@ -152,15 +142,14 @@ export async function authorizeMcpRequest(params: {
   };
   // What looks like a caller key is never tried as an OAuth token. A key without the scope gets 403.
   if (presented.keyPrefix) {
-    const scope = params.callerKeyScope ?? presented.keyScope;
-    const key = await resolveCallerKeyForRequest({ request, presented, store, scope, now });
+    const key = await resolveCallerKeyForRequest({ request, presented, store, scope: presented.keyScope, now });
     if (key.status === 'ok') return asOwner(`key:${key.id}`);
     if (key.status === 'invalid') return rejected('token_rejected');
     return {
       ok: false,
       status: 403,
       error: 'insufficient_scope',
-      wwwAuthenticate: `Bearer error="insufficient_scope", error_description="caller key lacks the ${scope} scope"`,
+      wwwAuthenticate: presented.scopeDeniedAuthenticate!,
     };
   }
 

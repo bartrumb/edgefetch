@@ -539,7 +539,7 @@ test('policy integration: members share their own MCP server; shared calls unsea
     assert.match(asked.company?.places ?? '', /Acme Widgets HQ/);
     for (const leaked of ['mapstools.example.com', ALICE_MAPS_KEY, h.env.SERPER_API_KEY]) assert.ok(!relayed[0]!.includes(leaked));
     h.mapsCalls.length = 0;
-    assert.equal((await profile({ includePlaces: false })).company?.places, '');
+    assert.equal((await profile({ includePlaces: false })).company?.places, undefined);
     assert.deepEqual(h.mapsCalls, [], 'includePlaces: false asks no map');
     node.close();
 

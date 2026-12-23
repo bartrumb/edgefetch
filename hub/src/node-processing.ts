@@ -212,6 +212,10 @@ export function createAskNode(deps: NodeDeps): AskNode {
         });
         if (shaped.appendedFailed?.length && Array.isArray(body.failedResults)) {
           body.failedResults.push(...shaped.appendedFailed);
+        } else if (shaped.appendedFailed?.length && path === '/v1/scrape' && Array.isArray(body.results)) {
+          for (const f of shaped.appendedFailed as Record<string, unknown>[]) body.results.push({ ok: false, ...f });
+          body.total = body.results.length;
+          body.failed = (typeof body.failed === 'number' ? body.failed : 0) + shaped.appendedFailed.length;
         }
         if (shaped.setSessionId) body.sessionId = shaped.setSessionId;
         else if (shaped.deleteSession) delete body.sessionId;

@@ -39,14 +39,17 @@ type pageReading struct {
 	doc   extract.ExtractedDocumentFull // what the page itself says
 	words int                           // the words in doc.Markdown as first read
 
-	shop, cms, recall, scripts *pageSource
-	captured                   *pageSource // the JSON the page loaded in a browser
-	schema                     *extract.UniversalSchemaOrgResult
-	schemaIsBody               bool // the structured data says more than the page
-	posting                    *jobs.StructuredJobPosting
-	postingIsBody              bool
-	video                      bool
-	altMarkdown, altURL        string
+	shop, cms, recall, scripts                          *pageSource
+	captured                                            *pageSource // the JSON the page loaded in a browser
+	schema                                              *extract.UniversalSchemaOrgResult
+	schemaIsBody                                        bool // the structured data says more than the page
+	posting                                             *jobs.StructuredJobPosting
+	postingIsBody                                       bool
+	video                                               bool
+	altMarkdown, altURL, altKind                        string
+	altContentType, altETag, altLastModified, altSHA256 string
+	altCacheControl, altUpstreamCacheStatus, altAge     string
+	staleAltSHA256                                      string
 
 	markdown, text, contentSource, renderedVia string
 	warnings                                   []string

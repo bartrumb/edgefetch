@@ -211,3 +211,56 @@ func TestPlanRawFallback(t *testing.T) {
 		t.Fatalf("RawFallback ok=%+v", ok)
 	}
 }
+
+func TestAutoKindSVGAndStructuredTextAssets(t *testing.T) {
+	for _, tc := range []struct {
+		u          string
+		wantKind   string
+		wantAccept string
+	}{
+		{"https://docs.example.com/diagrams/review.svg", "text", "image/svg+xml"},
+		{"https://docs.example.com/media/captions.vtt", "text", "text/vtt"},
+		{"https://docs.example.com/api/diagram.svg", "text", "image/svg+xml"},
+		{"https://docs.example.com/api/captions.vtt", "text", "text/vtt"},
+	} {
+		plan := NewPlan(Call{Args: map[string]any{"url": tc.u}}, now)
+		if plan.Problem != "" || len(plan.Requests) != 1 {
+			t.Fatalf("%s: unexpected plan: %+v", tc.u, plan)
+		}
+		req := plan.Requests[0]
+		if req.Kind != tc.wantKind || !req.KindAuto || req.Accept != tc.wantAccept {
+			t.Fatalf("%s: got kind=%q auto=%v accept=%q, want (%q, true, %q)", tc.u, req.Kind, req.KindAuto, req.Accept, tc.wantKind, tc.wantAccept)
+		}
+	}
+
+	// Extensionless URL returning image/svg+xml when kind was auto-detected promotes kind to "text".
+	got := finish(t, 100, nil,
+		`{"id":"1","url":"https://docs.example.com/diagram","status":200,"outcome":"ok","kind":"page","contentType":"image/svg+xml","body":"<svg/>"}`,
+		`{"id":"2","url":"https://docs.example.com/photo","status":200,"outcome":"skip","kind":"page","contentType":"image/png"}`,
+	)
+	if got.Changes[0]["kind"] != "text" {
+		t.Fatalf("expected autoKind image/svg+xml to promote kind to text, got %v", got.Changes[0])
+	}
+	if prob, _ := got.Changes[1]["problem"].(string); strings.Contains(prob, "omit kind to auto-detect") {
+		t.Fatalf("autoKind skip message must not tell caller to omit kind when already omitted: %q", prob)
+	}
+
+	// Explicit Accept overrides image/svg+xml and text/vtt, plus extensionless structured text promotion.
+	for _, wantAccept := range []string{"image/svg+xml", "text/vtt"} {
+		planAcc := NewPlan(Call{Args: map[string]any{"url": "https://docs.example.com/asset", "kind": "text", "accept": wantAccept}}, now)
+		if planAcc.Problem != "" || len(planAcc.Requests) != 1 || planAcc.Requests[0].Accept != wantAccept {
+			t.Fatalf("expected accept=%q allowed, got %+v", wantAccept, planAcc)
+		}
+	}
+	promo := finish(t, 100, nil,
+		`{"id":"1","url":"https://docs.example.com/a","status":200,"outcome":"ok","kind":"page","contentType":"application/toml","body":"a = 1"}`,
+		`{"id":"2","url":"https://docs.example.com/b","status":200,"outcome":"ok","kind":"page","contentType":"application/sql","body":"SELECT 1;"}`,
+		`{"id":"3","url":"https://docs.example.com/c","status":200,"outcome":"ok","kind":"page","contentType":"application/graphql","body":"query { ok }"}`,
+		`{"id":"4","url":"https://docs.example.com/d","status":200,"outcome":"ok","kind":"page","contentType":"application/x-javascript","body":"var x = 1;"}`,
+	)
+	for i := range 4 {
+		if promo.Changes[i]["kind"] != "text" {
+			t.Fatalf("expected extensionless autoKind item %d to promote kind to text, got %+v", i, promo.Changes[i])
+		}
+	}
+}

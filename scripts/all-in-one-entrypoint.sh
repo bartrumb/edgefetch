@@ -66,7 +66,7 @@ if [ -z "${CALLER_TOKEN:-}" ] && [ -n "${EDGEFETCH_CALLER_TOKEN:-}" ]; then
 fi
 
 # Generate an ephemeral internal loopback agent token when external AGENT_TOKEN is unset so the bundled Go worker
-# connects immediately out-of-the-box on Fly.io / Railway / Render / Docker!
+# connects immediately out-of-the-box in the all-in-one Docker container.
 if [ -z "${AGENT_TOKEN:-}" ]; then
   AGENT_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   export AGENT_TOKEN

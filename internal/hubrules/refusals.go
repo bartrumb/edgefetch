@@ -30,8 +30,14 @@ func OAuthRefused(outcome string) *OAuthError {
 	return refuse(400, "invalid_grant", "Refresh token is invalid, expired, or revoked")
 }
 
+// DefaultOverQuotaMessage is the default 429 description when OAuth token storage is full.
+const DefaultOverQuotaMessage = "OAuth token quota exceeded; revoke unused grants before minting new tokens"
+
 // OverQuota is the error reply when the storage for one user, or for all, is full.
 func OverQuota(description string) *OAuthError {
+	if strings.TrimSpace(description) == "" {
+		description = DefaultOverQuotaMessage
+	}
 	return &OAuthError{429, "quota_exceeded", "user_quota_exceeded", description}
 }
 
@@ -73,8 +79,9 @@ func ConsentRefused(outcome string, retryAfterSec int64) *Refusal {
 
 // CallbackRefused is why a sign-in ended before GitHub said who the person is.
 func CallbackRefused(outcome string, retryAfterSec int64) *SignInRefusal {
+	counts := outcome != "owner_id_required" && outcome != "rate_limited"
 	refuse := func(status int, title, message string) *SignInRefusal {
-		return &SignInRefusal{Status: status, Outcome: outcome, Title: title, Message: message}
+		return &SignInRefusal{Status: status, Outcome: outcome, Title: title, Message: message, CountsAsFailure: counts}
 	}
 	switch outcome {
 	case "owner_id_required":
@@ -92,7 +99,7 @@ func CallbackRefused(outcome string, retryAfterSec int64) *SignInRefusal {
 	case "token_exchange_failed":
 		return refuse(401, "GitHub Token Exchange Failed", "Could not exchange GitHub authorization code for an access token.")
 	}
-	return &SignInRefusal{Status: 400, Outcome: "state_mismatch", Title: "Invalid OAuth Callback", Message: "State parameter mismatch or malformed callback parameters."}
+	return &SignInRefusal{Status: 400, Outcome: "state_mismatch", Title: "Invalid OAuth Callback", Message: "State parameter mismatch or malformed callback parameters.", CountsAsFailure: counts}
 }
 
 // callerRefused are the reasons for a 401 on /v1. They let a caller tell "our token is wrong" from a failure of a site.

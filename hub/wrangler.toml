@@ -40,7 +40,7 @@ fallthrough = true
 #   npx wrangler secret put GITHUB_CLIENT_ID     # Optional GitHub OAuth App Client ID ("Sign in with GitHub")
 #   npx wrangler secret put GITHUB_CLIENT_SECRET # Optional GitHub OAuth App Client Secret
 #   npx wrangler secret put SESSION_SECRET       # Optional >= 24 char HS256 JWT signing secret (falls back to CALLER_TOKEN)
-#   # Optional GitHub access control vars: GITHUB_ALLOWED_USERS="alice,@my-org", GITHUB_OWNER_LOGIN="alice", SIGNUP_MODE="invite_only"
+#   # Optional GitHub access control vars: GITHUB_ALLOWED_USERS="alice,@my-org", GITHUB_OWNER_ID="12345678", SIGNUP_MODE="invite_only"
 #
 # Optional v2 storage, tracking & FTS5 search bindings (keep commented until resources & migrations are approved):
 # [[r2_buckets]]

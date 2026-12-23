@@ -1,7 +1,9 @@
 package hubrules
 
 import (
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
@@ -23,17 +25,18 @@ const (
 	AccessTokenTTLMs  = 60 * 60_000
 	RefreshTokenTTLMs = 90 * 24 * 60 * 60_000
 
-	AttemptWindowMs      = 10 * 60_000
-	MaxFailedLogins      = 5
-	MaxFailedCallbacks   = 10
-	MaxRegistrations     = 5
-	RotationWindowMs     = 60_000
-	MaxRotations         = 6
-	defaultClientName    = "MCP Client"
-	maxClientNameLength  = 80
-	maxClientRedirects   = 10
-	maxClientIDURLLength = 512
-	maxClientDocBytes    = 32 << 10
+	AttemptWindowMs          = 10 * 60_000
+	MaxFailedLogins          = 5
+	MaxFailedCallbacks       = 10
+	MaxRegistrations         = 5
+	MaxRegistrationBodyBytes = 16_384
+	RotationWindowMs         = 60_000
+	MaxRotations             = 6
+	defaultClientName        = "MCP Client"
+	maxClientNameLength      = 80
+	maxClientRedirects       = 10
+	maxClientIDURLLength     = 512
+	maxClientDocBytes        = 32 << 10
 )
 
 var (
@@ -373,6 +376,175 @@ func CheckConsent(form map[string]string, consent *Consent, cookieCSRF, origin s
 // may do so only for programs on the same computer, because it does not say which person is there.
 func SessionMayConsent(signedIn, withGitHub bool, redirectURI string) bool {
 	return signedIn && (withGitHub || IsLoopbackRedirect(redirectURI))
+}
+
+// BearerChallenge formats the RFC 9728 WWW-Authenticate discovery header for origin.
+func BearerChallenge(origin string) string {
+	return fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", strings.TrimRight(origin, "/")+"/.well-known/oauth-protected-resource", strings.Join(DefaultScopes, " "))
+}
+
+// encodeURIComponent matches JavaScript encodeURIComponent byte-for-byte.
+func encodeURIComponent(s string) string {
+	escaped := url.QueryEscape(s)
+	replacer := strings.NewReplacer(
+		"+", "%20",
+		"%21", "!",
+		"%27", "'",
+		"%28", "(",
+		"%29", ")",
+		"%2A", "*",
+	)
+	return replacer.Replace(escaped)
+}
+
+// AuthorizeViewInput holds request and session view attributes for rendering the OAuth consent page.
+type AuthorizeViewInput struct {
+	SignedIn          bool   `json:"signedIn"`
+	WithGitHub        bool   `json:"withGitHub"`
+	GitHubLogin       string `json:"githubLogin"`
+	Role              string `json:"role"`
+	Path              string `json:"path"`
+	GitHubAuthEnabled bool   `json:"githubAuthEnabled"`
+	CSRF              string `json:"csrf"`
+	NowMs             *int64 `json:"now,omitempty"`
+}
+
+// AuthorizeViewResult combines CheckAuthorize with consent cookie expiry, label, and GitHub login return URL.
+type AuthorizeViewResult struct {
+	Consent           Consent  `json:"consent"`
+	Refusal           *Refusal `json:"refusal,omitempty"`
+	TTLMs             int64    `json:"ttlMs"`
+	MaxAgeSec         int      `json:"maxAgeSec"`
+	External          bool     `json:"external"`
+	SessionMayConsent bool     `json:"sessionMayConsent"`
+	SignedInLabel     string   `json:"signedInLabel,omitempty"`
+	GitHubLoginURL    string   `json:"githubLoginUrl,omitempty"`
+}
+
+// AuthorizeView checks an authorization request and prepares all consent-page fields in Go.
+func AuthorizeView(query string, client *Client, origin string, allowed []string, in AuthorizeViewInput) AuthorizeViewResult {
+	consent, refusal := CheckAuthorize(query, client, origin, allowed)
+	if refusal == nil {
+		if in.CSRF != "" {
+			consent.CSRF = in.CSRF
+		}
+		if in.NowMs != nil {
+			consent.Exp = *in.NowMs + ConsentTTLMs
+		}
+	}
+	res := AuthorizeViewResult{
+		Consent:           consent,
+		Refusal:           refusal,
+		TTLMs:             ConsentTTLMs,
+		MaxAgeSec:         ConsentTTLMs / 1000,
+		External:          !IsLoopbackRedirect(consent.RedirectURI),
+		SessionMayConsent: SessionMayConsent(in.SignedIn, in.WithGitHub, consent.RedirectURI),
+	}
+	if in.SignedIn {
+		if in.GitHubLogin != "" {
+			res.SignedInLabel = fmt.Sprintf("GitHub @%s (%s)", in.GitHubLogin, in.Role)
+		} else {
+			res.SignedInLabel = "active Admin Portal session"
+		}
+	}
+	if in.GitHubAuthEnabled {
+		if in.Path != "" {
+			res.GitHubLoginURL = "/admin/auth/github?return_to=" + encodeURIComponent(in.Path)
+		} else {
+			res.GitHubLoginURL = "/admin/auth/github"
+		}
+	}
+	return res
+}
+
+// ConsentDecisionInput holds the form, sealed consent, session, and owner-secret candidates for POST /oauth/authorize.
+type ConsentDecisionInput struct {
+	Form              map[string]string `json:"form"`
+	Consent           *Consent          `json:"consent"`
+	CookieCSRF        string            `json:"cookieCsrf"`
+	NowMs             int64             `json:"now"`
+	Code              string            `json:"code"`
+	SignedIn          bool              `json:"signedIn"`
+	WithGitHub        bool              `json:"withGitHub"`
+	SessionUserID     string            `json:"sessionUserId"`
+	SessionRole       string            `json:"sessionRole"`
+	OwnerSecrets      []string          `json:"ownerSecrets"`
+	HasOwnerTokenAuth bool              `json:"hasOwnerTokenAuth"`
+	GitHubAuthEnabled bool              `json:"githubAuthEnabled"`
+}
+
+// ConsentDecision is the complete authorization outcome for POST /oauth/authorize.
+type ConsentDecision struct {
+	Refusal             *Refusal `json:"refusal,omitempty"`
+	Authorized          bool     `json:"authorized,omitempty"`
+	BySession           bool     `json:"bySession,omitempty"`
+	ClearFailures       bool     `json:"clearFailures,omitempty"`
+	RecordFailure       bool     `json:"recordFailure,omitempty"`
+	UnauthorizedRefusal *Refusal `json:"unauthorizedRefusal,omitempty"`
+	UserID              string   `json:"userId,omitempty"`
+	UserRole            string   `json:"userRole,omitempty"`
+	Location            string   `json:"location,omitempty"`
+	ExpiresAt           int64    `json:"expiresAt,omitempty"`
+	External            bool     `json:"external,omitempty"`
+	SessionMayConsent   bool     `json:"sessionMayConsent,omitempty"`
+	GitHubLoginURL      string   `json:"githubLoginUrl,omitempty"`
+}
+
+// DecideConsent validates CSRF/consent and evaluates whether the caller approves via admin session or owner token.
+func DecideConsent(origin string, allowed []string, in ConsentDecisionInput) ConsentDecision {
+	if refusal := CheckConsent(in.Form, in.Consent, in.CookieCSRF, origin, allowed, in.NowMs); refusal != nil {
+		return ConsentDecision{Refusal: refusal}
+	}
+	external := !IsLoopbackRedirect(in.Consent.RedirectURI)
+	sessionMay := SessionMayConsent(in.SignedIn, in.WithGitHub, in.Consent.RedirectURI)
+	location := CodeLocation(*in.Consent, in.Code, origin)
+	expiresAt := in.NowMs + CodeTTLMs
+	ghURL := ""
+	if in.GitHubAuthEnabled {
+		ghURL = "/admin/auth/github"
+	}
+	if in.SignedIn && sessionMay {
+		uid := cmp.Or(in.SessionUserID, TokenOwner)
+		return ConsentDecision{
+			Authorized:        true,
+			BySession:         true,
+			UserID:            uid,
+			UserRole:          NormalizeUserRole(uid, in.SessionRole),
+			Location:          location,
+			ExpiresAt:         expiresAt,
+			External:          external,
+			SessionMayConsent: true,
+			GitHubLoginURL:    ghURL,
+		}
+	}
+	presented := strings.TrimSpace(in.Form["owner_token"])
+	if presented != "" && slices.ContainsFunc(in.OwnerSecrets, func(secret string) bool { return MatchesSecret(presented, secret) }) {
+		return ConsentDecision{
+			Authorized:        true,
+			ClearFailures:     true,
+			UserID:            TokenOwner,
+			UserRole:          "owner",
+			Location:          location,
+			ExpiresAt:         expiresAt,
+			External:          external,
+			SessionMayConsent: sessionMay,
+			GitHubLoginURL:    ghURL,
+		}
+	}
+	outcome := "github_only"
+	if in.HasOwnerTokenAuth {
+		outcome = "unauthorized"
+	}
+	return ConsentDecision{
+		Authorized:          false,
+		RecordFailure:       true,
+		UnauthorizedRefusal: ConsentRefused(outcome, 0),
+		Location:            location,
+		ExpiresAt:           expiresAt,
+		External:            external,
+		SessionMayConsent:   sessionMay,
+		GitHubLoginURL:      ghURL,
+	}
 }
 
 // CodeLocation is where the browser takes the authorization code.

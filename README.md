@@ -88,9 +88,8 @@ The admin page is at `http://127.0.0.1:8787/admin`; sign in with `$CALLER_TOKEN`
 | Other ways to run it | |
 |---|---|
 | Without Docker | `edgefetch --mode=hub` ([settings](docs/USAGE.md)) |
-| Another node | `docker run ghcr.io/bartrumb/edgefetch-agent` with `EDGEFETCH_HUB_URL` and `EDGEFETCH_AGENT_TOKEN`; the `lite` tag has no browser ([details](docs/USAGE.md)) |
+| Another node | `docker run ghcr.io/bartrumb/edgefetch-agent` with `EDGEFETCH_HUB_URL`, `EDGEFETCH_AGENT_TOKEN` and `EDGEFETCH_SITE_ID`; the `lite` tag has no browser ([details](docs/USAGE.md)) |
 | Cloudflare Workers | [Deploy button](https://deploy.workers.cloudflare.com/?url=https://github.com/bartrumb/edgefetch/tree/main/hub), or [without connecting GitHub](docs/USAGE.md#cloudflare-without-connecting-github). Needs the paid Workers plan ($5 a month): the free plan's CPU limit is too low. |
-| Render | [Deploy](https://render.com/deploy?repo=https://github.com/bartrumb/edgefetch) |
 | Home Assistant | [Add-on and integration guide](https://edgefetch.dev/guides/home-assistant/) |
 
 <p align="center">
@@ -110,8 +109,9 @@ The admin page is at `http://127.0.0.1:8787/admin`; sign in with `$CALLER_TOKEN`
 
 EdgeFetch was written with AI coding agents and is maintained by one person. Agents also attacked it: several
 review rounds looked for exploits, and each bug they proved is described in the [security log](docs/SECURITY-LOG.md),
-with its fix. Adapters are data and cannot run code. Changes to the engine need a human merge, and releases need a human
-approval before they are signed.
+with its fix. Adapters are data and cannot run code. Most changes were written and merged by agents under the maintainer's
+CI gates; main now requires maintainer review of pull requests from an unprivileged agent account, and releases require
+human approval before they are signed.
 
 Bug reports and adapter requests are welcome. Code contributions are by invitation; [CONTRIBUTING.md](CONTRIBUTING.md)
 explains why.

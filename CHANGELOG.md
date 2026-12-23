@@ -4,6 +4,38 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.6] - 2026-12-23
+
+### Fixed
+- **Standalone Cloudflare Hub archives bundle `hub/openapi.json` directly (#668).** `hub/src/openapi.ts` now imports a lockstep
+  copy of `docs/openapi.json` stored at `hub/openapi.json`, so `edgefetch-hub.tar.gz` builds cleanly outside the monorepo.
+- **Company profiles report `googleMaps: "skipped"` when `includePlaces: false`.** Disabling Google Places now skips the
+  lookup on both the Go engine and Cloudflare hub without reporting `"no_result"` or `"not_connected"`.
+- **Adapter lookup uses whole-token matching for 3-character tokens.** Queries such as `"SEC 10-K"` no longer pad results
+  with substring matches like `"security"` or `"MenuSection"`.
+- **Passage chunking keeps short standalone bold metric lead-ins with the following block.** Values such as `**200 ms**` or
+  `**99.9%**` stay attached to the card text they introduce instead of being stranded at the tail of the previous chunk.
+- **Job snippets preserve normal parentheses and trim at word boundaries.** `sanitizeATSMarkdownText` keeps regular `(...)`
+  unescaped while still escaping `\](` against Markdown link injection, and `trimSnippetUTF16` stops mid-word clipping and
+  strips dangling trailing bullet labels.
+- **Salary aggregation filters `maxAgeDays` by `postedAt` when present and labels remote rows clearly.** Stale postings that
+  were freshly scraped no longer pass a 180-day window when `postedAt` is older, and remote-bucketed samples preserve remote
+  context (for example `"Remote (San Francisco)"` or `"Remote - US"`).
+
+## [2.9.5] - 2026-12-23
+
+### Fixed
+- **Opt-in error telemetry eligibility and built-in adapter-ID scrubbing avoid cold manifest bundle loading.**
+  `errorreport.MayReport` now checks only span status, outcome, WAF vendor, and HTTP status without compiling report
+  regular expressions or decompressing the embedded adapter manifest bundle, and `adapterOf` short-circuits empty and
+  built-in adapter IDs before loading manifest IDs. This avoids unnecessary cold-isolate WASM memory growth on the
+  Cloudflare hub and prevents cold-start shutdown flush timeouts in `internal/otel` under heavy concurrency.
+- **Release and Home Assistant add-on test workflows match pull-request CI's test split.** Both
+  `.github/workflows/release.yml` and `.github/workflows/addon-ghcr.yml` now run the same 16 single-threaded catalog
+  sweeps and 41 CPU-budget `-race` tests separately from the parallel race suite.
+
+## [2.9.4] - 2026-12-23
+
 ### Changed
 - **Google OAuth relay redirects are path-scoped, and rejected OAuth registrations can be logged on demand.** When
   `oauth-redirect*.googleusercontent.com` hosts are listed in `OAUTH_REDIRECT_ALLOWLIST`, EdgeFetch accepts only
@@ -70,6 +102,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   counts as one that failed.
 
 ### Added
+- **Multi-URL `scrape`, source provenance, and freshness headers.** `scrape` now accepts `urls` (up to 15 addresses in one call, with a shared inline character budget and per-URL `markdownArtifactId` spillover), reports top-level `sourceUsed` and `sourceUrl` (plus `originSha256`, `companionSha256`, and a warning in `warnings` when falling back to `origin_html` because an `.md` companion is older than the HTML page), and includes upstream `etag`, `lastModified`, and `upstreamCacheStatus` in `metadata`.
 - **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 - **Crawls, batches, searches, collections and salaries follow one set of rules on both hubs.** Numbers may be sent as text.
@@ -81,6 +114,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   collections and says in `unhonoredOptions` what it could not do.
 
 ### Fixed
+- **Scrape output, progressive disclosure, SVG auto-detection, and JSON-LD scoping:**
+  - `scrape` no longer duplicates `rawHtml` when `formats` only requests `html`, and sets `rawHtmlSameAsHtml: true` instead of serializing identical strings twice when both are requested.
+  - HTML-to-Markdown preserves `<details>` and `<summary>` progressive-disclosure state (`open` vs collapsed) instead of flattening hidden sections into prose.
+  - `fetch_url` auto-detects `.svg`, `.vtt`, `.txt`, `.md`, `.yaml`, and `image/svg+xml` / `text/*` responses as `kind: "text"` with accurate skip hints.
+  - Embedded `VideoObject`, `ImageObject`, and `AudioObject` JSON-LD entities no longer override page-level `metadata.publishedTime` or `siteName` on non-watch pages.
+- **Self-hosted Go hub waits for a busy node slot when `target` is `"agent"`**, even when the local fallback crawler is enabled, instead of immediately returning `503 no_agents`.
 - **Total upstream failures no longer return HTTP 200 or `ok: true` / `isError: false`.** On both hubs and stdio MCP:
   - MCP `agent` strips `stream: true` and returns the real execution outcome instead of discarding the SSE stream and fabricating `"SSE stream completed"`.
   - `/v1/salaries` checks that its live `/v1/jobs` refresh succeeded before setting `refreshed: true`.

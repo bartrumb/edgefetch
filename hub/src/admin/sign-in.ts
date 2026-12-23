@@ -1,13 +1,14 @@
 /** GitHub sign-in, owner-token login, logout, and the `/admin` page itself. */
 import { sha256Base64Url } from '../bytes';
-import { isValidSecretMatch, matchCallerToken, sameBytes } from '../auth';
+import { matchCallerToken } from '../auth';
 import { handleGitHubOAuthCallback, startGitHubOAuthFlow } from '../github-sign-in';
-import { ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, formatCookie } from '../oauth';
+import { createAdminSessionValue, formatCookie } from '../oauth';
 import { dashboardPage, loginPage } from '../pages';
 import { oauthLimits, pageRefusal } from '../oauth/rules';
 import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
+import { callCoreWasm } from '../wasm-bridge';
 import type { AdminOp, AdminRequestContext, AdminSignInContext } from './context';
-import { ADMIN_HTML_HEADERS, ADMIN_JSON_HEADERS, adminJson, withAdminAuditSpan } from './http';
+import { ADMIN_HTML_HEADERS, ADMIN_JSON_HEADERS, type AdminRefusal, adminJson, withAdminAuditSpan } from './http';
 import { refreshTrackerList } from './operations';
 
 /** GitHub OAuth start and callback. These run before the signing secret is required and before any session check. */
@@ -104,29 +105,39 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
 
   if (path === '/admin/login' && request.method === 'POST') {
     return withAdminAuditSpan('login', async (span) => {
-      const refuse = (reason: string, retryAfterSec = 0) => {
-        const { status, outcome, message } = pageRefusal('login', reason, retryAfterSec);
+      const renderRefusal = (refusal: { status: number; outcome: string; message: string }, retryAfterSec = 0) => {
         const headers: Record<string, string> = retryAfterSec ? { 'retry-after': String(retryAfterSec) } : {};
-        span.setAttributes({ 'admin.outcome': outcome, 'http.response.status_code': status });
-        span.setStatus(false, outcome);
-        const page = loginPage({ serviceName: deps.serviceName, error: message, github: githubEnabled, ownerToken: hasOwnerSecret });
-        return new Response(page, { status, headers: { ...ADMIN_HTML_HEADERS, ...headers } });
+        span.setAttributes({ 'admin.outcome': refusal.outcome, 'http.response.status_code': refusal.status });
+        span.setStatus(false, refusal.outcome);
+        const page = loginPage({ serviceName: deps.serviceName, error: refusal.message, github: githubEnabled, ownerToken: hasOwnerSecret });
+        return new Response(page, { status: refusal.status, headers: { ...ADMIN_HTML_HEADERS, ...headers } });
       };
-      if (!hasOwnerSecret) return refuse('owner_token_disabled');
       const now = Date.now();
       const clientIp = clientRateLimitKey(request.headers.get('cf-connecting-ip'));
-      const cappedForm = await readBodyTextCapped(request, 8_192);
-      if (!cappedForm.ok) return refuse('payload_too_large');
-      const supplied = (new URLSearchParams(cappedForm.text).get('token') ?? '').trim();
-      // The right token works from a locked address too, or an attacker who shares the address could lock the owner out.
-      if (!isValidSecretMatch(supplied, ownerSecret)) {
-        const bucket = `admin:${clientIp}`;
-        const { attemptWindowMs, maxFailedLogins } = oauthLimits();
-        const lock = await deps.oauthStore.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
-        return lock.allowed ? refuse('unauthorized') : refuse('rate_limited', lock.retryAfterSec);
+      const cappedForm = hasOwnerSecret ? await readBodyTextCapped(request, oauthLimits().adminPolicy.loginMaxBodyBytes) : { ok: true, text: '' };
+      const decision = callCoreWasm<{
+        ok: boolean;
+        bucket?: string;
+        windowMs?: number;
+        maxFailures?: number;
+        recordFailure?: boolean;
+        refusal?: { status: number; outcome: string; message: string };
+      }>('admin_owner_login', {
+        hasOwnerSecret,
+        bodyOk: cappedForm.ok,
+        formBody: cappedForm.ok ? cappedForm.text : '',
+        ownerSecret: ownerSecret ?? '',
+        clientIp,
+      });
+      if (!decision.ok) {
+        if (decision.recordFailure) {
+          const lock = await deps.oauthStore.recordAuthFailure(decision.bucket!, now, decision.windowMs!, decision.maxFailures!);
+          if (!lock.allowed) return renderRefusal(pageRefusal('login', 'rate_limited', lock.retryAfterSec), lock.retryAfterSec);
+        }
+        return renderRefusal(decision.refusal!);
       }
 
-      await deps.oauthStore.clearAuthFailures(`admin:${clientIp}`);
+      await deps.oauthStore.clearAuthFailures(decision.bucket!);
       const minted = await createAdminSessionValue(signingSecret);
       const headers = new Headers({
         location: '/admin',
@@ -154,34 +165,42 @@ export async function handleLogout(c: AdminSignInContext): Promise<Response | nu
 
   if (path === '/admin/logout' && request.method === 'POST') {
     return withAdminAuditSpan('logout', async (span) => {
-      const cappedLogout = await readBodyTextCapped(request, 4_096);
-      const formCsrf = cappedLogout.ok ? new URLSearchParams(cappedLogout.text).get('csrf') ?? '' : '';
-      if (!session.ok || !sameBytes(formCsrf, session.csrf)) {
-        span.setAttributes({ 'admin.outcome': 'invalid_csrf', 'http.response.status_code': 403 });
-        span.setStatus(false, 'invalid_csrf');
-        return adminJson({ error: 'invalid_csrf' }, 403);
+      const cappedLogout = await readBodyTextCapped(request, oauthLimits().adminPolicy.logoutMaxBodyBytes);
+      const plan = callCoreWasm<{
+        ok: boolean;
+        refusal?: AdminRefusal;
+        ttlMs?: number;
+        clearCookies?: string[];
+        location?: string;
+      }>('admin_logout', {
+        signedIn: session.ok,
+        bodyOk: cappedLogout.ok,
+        formBody: cappedLogout.ok ? cappedLogout.text : '',
+        sessionCsrf: session.ok ? session.csrf : '',
+        cookieName: cookieAttrs.name,
+      });
+      if (!plan.ok || !session.ok) {
+        const refusal = plan.refusal ?? { status: 403, error: 'invalid_csrf' };
+        span.setAttributes({ 'admin.outcome': refusal.error, 'http.response.status_code': refusal.status });
+        span.setStatus(false, refusal.error);
+        return adminJson({ error: refusal.error }, refusal.status);
       }
       // Server-side revocation of this exact admin session cookie: revoke both `csrf` AND JWT `jti`!
       const nowRevoke = Date.now();
-      const { sessionTtlMs } = oauthLimits();
       const csrfHash = await sha256Base64Url(session.csrf);
-      await deps.oauthStore.recordAuthFailure(`revoked_admin:${csrfHash}`, nowRevoke, sessionTtlMs, 1);
+      await deps.oauthStore.recordAuthFailure(`revoked_admin:${csrfHash}`, nowRevoke, plan.ttlMs!, 1);
       if (session.jti) {
         const jtiHash = await sha256Base64Url(session.jti);
-        await deps.oauthStore.recordAuthFailure(`revoked_admin:jti:${jtiHash}`, nowRevoke, sessionTtlMs, 1);
+        await deps.oauthStore.recordAuthFailure(`revoked_admin:jti:${jtiHash}`, nowRevoke, plan.ttlMs!, 1);
       }
       const headers = new Headers({
-        location: '/admin',
+        location: plan.location!,
         ...ADMIN_JSON_HEADERS,
       });
-      headers.append(
-        'set-cookie',
-        formatCookie(cookieAttrs.name, '', { maxAge: 0, path: '/', sameSite: 'Lax', secure: cookieAttrs.secure }),
-      );
-      if (cookieAttrs.name !== ADMIN_COOKIE_NAME_DEV) {
+      for (const name of plan.clearCookies ?? []) {
         headers.append(
           'set-cookie',
-          formatCookie(ADMIN_COOKIE_NAME_DEV, '', { maxAge: 0, path: '/', sameSite: 'Lax', secure: cookieAttrs.secure }),
+          formatCookie(name, '', { maxAge: 0, path: '/', sameSite: 'Lax', secure: cookieAttrs.secure }),
         );
       }
       span.setAttributes({
@@ -201,7 +220,7 @@ export async function handleSignedOut(c: AdminSignInContext, op: AdminOp): Promi
   const { request, ownerSecret, deps } = c;
 
   return withAdminAuditSpan(op.name, async (span) => {
-    if (op.name !== 'tracker_refresh' || request.method !== 'POST' || matchCallerToken(request, ownerSecret).match < 0) {
+    if (!op.allowsOwnerBearer || matchCallerToken(request, ownerSecret).match < 0) {
       span.setAttributes({ 'admin.outcome': 'unauthorized', 'http.response.status_code': 401 });
       span.setStatus(false, 'unauthorized');
       return adminJson({ error: 'unauthorized' }, 401);

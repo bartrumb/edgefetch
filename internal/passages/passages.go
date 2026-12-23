@@ -152,12 +152,24 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 			}
 			onlyHeading := len(cur) == 1 && reHeadingPrefix.MatchString(cur[0].text)
 			if len(cur) > 0 && !onlyHeading && curLen+added > safeTarget {
+				var carry []unit
+				for len(carry) < 2 && len(cur) > 1 && isLeadInUnit(cur[len(cur)-1]) {
+					if len(cur) == 2 && reHeadingPrefix.MatchString(cur[0].text) {
+						break
+					}
+					carry = append(carry, cur[len(cur)-1])
+					cur = cur[:len(cur)-1]
+				}
 				if r := renderUnits(cur); r != "" {
 					add(sec.heading, r)
 				}
-				// Carry trailing whole prose units (allowOverlap) into the next chunk, up to safeOverlap characters.
 				var seed []unit
-				if safeOverlap > 0 {
+				if len(carry) > 0 {
+					for i := len(carry) - 1; i >= 0; i-- {
+						seed = append(seed, carry[i])
+					}
+				} else if safeOverlap > 0 {
+					// Carry trailing whole prose units (allowOverlap) into the next chunk, up to safeOverlap characters.
 					ov := 0
 					for b := len(cur) - 1; b >= 0; b-- {
 						c := cur[b]
@@ -197,6 +209,45 @@ func Split(markdown string, targetChars, overlapChars int) []Chunk {
 type unit struct {
 	text, sep    string
 	allowOverlap bool
+}
+
+// isLeadInUnit reports whether u is a short standalone heading or strong-emphasis lead-in (such as a card metric
+// like "**200 ms**" or "**99.9%**") that should stay attached to the following block rather than tailing a chunk.
+func isLeadInUnit(u unit) bool {
+	t := strings.TrimSpace(u.text)
+	if t == "" || strings.Contains(t, "\n") || runeLen(t) > 80 {
+		return false
+	}
+	if reHeadingPrefix.MatchString(t) {
+		return true
+	}
+	if u.sep != "\n\n" || !u.allowOverlap || len(t) <= 4 {
+		return false
+	}
+	var inner string
+	switch {
+	case strings.HasPrefix(t, "**") && strings.HasSuffix(t, "**"):
+		inner = t[2 : len(t)-2]
+		if strings.Contains(inner, "**") {
+			return false
+		}
+	case strings.HasPrefix(t, "__") && strings.HasSuffix(t, "__"):
+		inner = t[2 : len(t)-2]
+		if strings.Contains(inner, "__") {
+			return false
+		}
+	default:
+		return false
+	}
+	inner = strings.TrimSpace(inner)
+	if inner == "" {
+		return false
+	}
+	switch inner[len(inner)-1] {
+	case '.', '?', '!':
+		return false
+	}
+	return true
 }
 
 func renderUnits(us []unit) string {

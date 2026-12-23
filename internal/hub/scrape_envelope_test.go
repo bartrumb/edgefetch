@@ -18,10 +18,11 @@ func TestProjectScrapeFormatsKeepsOnlyWhatWasAsked(t *testing.T) {
 		keep    []string
 		drop    []string
 	}{
-		{[]string{"markdown"}, []string{"markdown", "title"}, []string{"text", "links", "images", "branding", "html", "rawHtml"}},
-		{[]string{"markdown", "links"}, []string{"markdown", "links"}, []string{"text", "images", "html"}},
-		{[]string{"html"}, []string{"html", "rawHtml"}, []string{"markdown", "text"}},
-		{[]string{"rawHtml"}, []string{"html", "rawHtml"}, []string{"markdown"}},
+		{[]string{"markdown"}, []string{"markdown", "title"}, []string{"text", "links", "images", "branding", "html", "rawHtml", "rawHtmlSameAsHtml"}},
+		{[]string{"markdown", "links"}, []string{"markdown", "links"}, []string{"text", "images", "html", "rawHtml"}},
+		{[]string{"html"}, []string{"html"}, []string{"rawHtml", "rawHtmlSameAsHtml", "markdown", "text"}},
+		{[]string{"rawHtml"}, []string{"rawHtml"}, []string{"html", "rawHtmlSameAsHtml", "markdown"}},
+		{[]string{"html", "rawHtml"}, []string{"html", "rawHtmlSameAsHtml"}, []string{"rawHtml", "markdown"}},
 		{[]string{"text", "images"}, []string{"text", "images"}, []string{"markdown", "links"}},
 	} {
 		out := full()

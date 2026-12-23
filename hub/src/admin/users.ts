@@ -60,14 +60,16 @@ async function disableUser(c: AdminSessionContext, change: UserChange, user: Hub
 
 async function setRole(c: AdminSessionContext, span: AdminAuditSpan, change: UserChange, user: HubUserRecord): Promise<Response> {
   const { deps } = c;
-  const { userId, promotedBy } = change;
+  const { promotedBy } = change;
   const role = change.role!;
   const saved = await deps.oauthStore.upsertUser({ ...user, role, promotedByOwnerId: promotedBy, mutationKind: 'admin_role' });
-  const updated = !saved.mutationAborted && !saved.disabled && saved.role === role;
-  if (updated) await mirrorUserToD1(deps.metaDb, saved);
-  const status = updated ? 200 : 404;
-  span.setAttributes({ 'admin.target_role': role, 'admin.outcome': updated ? 'updated' : 'not_found', 'http.response.status_code': status });
-  return adminJson({ ok: updated, userId, role }, status);
+  const doneInfo = callCoreWasm<{ updated: boolean; status: number; outcome: string; body: Record<string, unknown> }>(
+    'check_user_change',
+    { change, user: saved, completed: true, mutationAborted: Boolean(saved.mutationAborted) },
+  );
+  if (doneInfo.updated) await mirrorUserToD1(deps.metaDb, saved);
+  span.setAttributes({ 'admin.target_role': role, 'admin.outcome': doneInfo.outcome, 'http.response.status_code': doneInfo.status });
+  return adminJson(doneInfo.body, doneInfo.status);
 }
 
 export async function changeUser(c: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {
@@ -78,6 +80,9 @@ export async function changeUser(c: AdminSessionContext, span: AdminAuditSpan): 
   if (!change.delete && !change.disable) return setRole(c, span, change, user);
   const failed = await disableUser(c, change, user);
   if (failed) return refuseAdmin(span, failed.refusal);
-  const outcome = change.delete ? 'deleted' : 'disabled';
-  return done(span, { ok: true, [outcome]: true, userId: change.userId }, outcome);
+  const doneInfo = callCoreWasm<{ outcome: string; body: Record<string, unknown> }>('check_user_change', {
+    change,
+    completed: true,
+  });
+  return done(span, doneInfo.body, doneInfo.outcome);
 }

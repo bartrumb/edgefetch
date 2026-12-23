@@ -223,7 +223,7 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 			desc := StripTagsPlain(extractLinearXMLSimpleTag(itemXML, "description"))
 			snippet := ""
 			if desc != "" {
-				snippet = sliceUTF16Max(desc, 220)
+				snippet = trimSnippetUTF16(desc, 220)
 			}
 			out = append(out, StructuredJobRecord{
 				Title:         role,
@@ -319,7 +319,7 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 			}
 			snippet := ""
 			if exc, okE := j["excerpt"].(string); okE && exc != "" {
-				snippet = sliceUTF16Max(StripTagsPlain(exc), 220)
+				snippet = trimSnippetUTF16(StripTagsPlain(exc), 220)
 			}
 			out = append(out, StructuredJobRecord{
 				Title:         title,
@@ -366,7 +366,7 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 			}
 			snippet := ""
 			if desc != "" {
-				snippet = sliceUTF16Max(desc, 220)
+				snippet = trimSnippetUTF16(desc, 220)
 			}
 			out = append(out, StructuredJobRecord{
 				Title:         title,
@@ -469,7 +469,7 @@ func ParseSmartRecruitersBoardScrape(origURL, markdown, rawHTML string, links []
 			}
 			snippet := ""
 			if tailCtx != "" {
-				snippet = sliceUTF16Max(tailCtx, 220)
+				snippet = trimSnippetUTF16(tailCtx, 220)
 			}
 			byURL[key] = StructuredJobRecord{
 				Title:         rawTitle,
@@ -605,7 +605,7 @@ func ParseBuiltInMarkdownCards(biMD string, maxCards int, wantRemoteFalse bool) 
 			Pay:           ParsePayFromText(cardCtx),
 			PostedAt:      nil,
 			Source:        "builtin",
-			Snippet:       sliceUTF16Max(StripTagsPlain(cardCtx), 200),
+			Snippet:       trimSnippetUTF16(StripTagsPlain(cardCtx), 200),
 		})
 	}
 	return out

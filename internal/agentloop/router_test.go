@@ -89,3 +89,38 @@ func TestFindRelevantAdaptersShortTokenBoundaryMatching(t *testing.T) {
 		t.Fatalf("expected 0 matches for unlisted 2-char token 'ab', got %+v", unlistedShort)
 	}
 }
+
+func TestFindRelevantAdaptersThreeCharTokenBoundaryMatching(t *testing.T) {
+	matches := FindRelevantAdapters(FindRelevantAdaptersInput{
+		Query: "SEC 10-K",
+		Limit: 10,
+	})
+	if len(matches) == 0 || !strings.HasPrefix(matches[0].ID, "sec-edgar") {
+		t.Fatalf("expected sec-edgar adapter first for 'SEC 10-K', got %+v", matches)
+	}
+	for _, m := range matches {
+		switch m.ID {
+		case "cisa-advisories", "osv-ghsa", "schema-org-restaurant-menu":
+			t.Fatalf("3-char query 'SEC 10-K' must not match substring %q (score=%.1f)", m.ID, m.Score)
+		}
+	}
+
+	for query, wantSub := range map[string]string{
+		"FDA": "fda",
+		"CVE": "nvd",
+		"NPM": "npm",
+		"8-K": "sec-edgar",
+	} {
+		ms := FindRelevantAdapters(FindRelevantAdaptersInput{Query: query, Limit: 10})
+		found := false
+		for _, m := range ms {
+			if strings.Contains(m.ID, wantSub) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("%q: expected an adapter containing %q in top 10, got %+v", query, wantSub, ms)
+		}
+	}
+}

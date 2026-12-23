@@ -533,9 +533,14 @@ func (m *Manager) HandleAdminAffinityClear(w http.ResponseWriter, r *http.Reques
 	}
 	// A broken request must not be read as "all sites".
 	fields, status, code := readJSONFields(w, r, 65536, true)
-	site, ok := hubrules.OptionalText(fields, "siteId")
-	if code == "" && !ok {
-		status, code = http.StatusBadRequest, "invalid_site"
+	site := ""
+	if code == "" {
+		plan := hubrules.ReadAffinityClear(fields)
+		if plan.Refusal != nil {
+			status, code = plan.Refusal.Status, plan.Refusal.Error
+		} else {
+			site = plan.SiteID
+		}
 	}
 	if code != "" {
 		finish(status)
@@ -581,9 +586,18 @@ func (m *Manager) HandleAdminGrantsRevoke(w http.ResponseWriter, r *http.Request
 		span.End(status >= 200 && status < 400, "")
 	}
 	fields, status, code := readJSONFields(w, r, 65536, true)
-	gid, _ := hubrules.OptionalText(fields, "grantId")
-	if code == "" && gid == "" {
-		status, code = http.StatusBadRequest, "missing_grant_id"
+	gid := ""
+	if code == "" {
+		role := "member"
+		if sess.IsOwner {
+			role = "owner"
+		}
+		plan := hubrules.ReadGrantRevoke(fields, sess.EffectiveOwnerID(), role)
+		if plan.Refusal != nil {
+			status, code = plan.Refusal.Status, plan.Refusal.Error
+		} else {
+			gid = plan.GrantID
+		}
 	}
 	if code != "" {
 		finish(status)

@@ -419,7 +419,7 @@ func (c *call) readBoardRecords(url string, r *PageReply, board *DiscoveredATSBo
 			Title: title, Company: firstNonEmpty(text("company"), InferCompanyFromATSURL(url)), URL: jobURL, ApplyURL: firstNonEmpty(text("applyUrl"), jobURL),
 			WorkplaceType: InferWorkdayWorkplaceType(description, location, title), Locations: []string{},
 			Pay:    payFromText(joinTerms(append(payParts, description, title)...)),
-			Source: firstNonEmpty(text("source"), source), Snippet: sliceUTF16Max(description, 240),
+			Source: firstNonEmpty(text("source"), source), Snippet: trimSnippetUTF16(description, 240),
 		}
 		if location != "" {
 			posting.Locations = []string{location}
@@ -461,7 +461,7 @@ func (c *call) readPostingPage(url string, r *PageReply) {
 	posting := StructuredJobRecord{
 		Title: title, Company: firstNonEmpty(jp.HiringOrganization, InferCompanyFromATSURL(url)), URL: postingURL(url, jp.URL),
 		WorkplaceType: jp.WorkplaceType, Locations: jp.JobLocation, Pay: jp.Pay, EmploymentType: jp.EmploymentType,
-		Snippet: sliceUTF16Max(r.Markdown, 240), Source: jp.Source,
+		Snippet: trimSnippetUTF16(r.Markdown, 240), Source: jp.Source,
 	}
 	if posting.Locations == nil {
 		posting.Locations = []string{}

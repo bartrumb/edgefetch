@@ -53,7 +53,9 @@
             "application/atom+xml",
             "application/json",
             "text/calendar",
-            "text/plain"
+            "text/plain",
+            "image/svg+xml",
+            "text/vtt"
           ],
           "description": "Optional Accept header media type override (defaults automatically based on the URL when omitted)."
         },
@@ -153,7 +155,9 @@
             "application/atom+xml",
             "application/json",
             "text/calendar",
-            "text/plain"
+            "text/plain",
+            "image/svg+xml",
+            "text/vtt"
           ],
           "description": "Optional Accept media type for text requests; omit to infer per URL."
         },
@@ -217,7 +221,7 @@
   },
   {
     "name": "scrape",
-    "description": "Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
+    "description": "Reads 1 public HTTPS URL (url) or a batch of 1 to 15 URLs (urls) — web pages, PDFs, RSS/Atom feeds, OpenAPI specs, or Jupyter notebooks — and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, freshness headers, links, and images). Prefer scrape for reading full documents, extract for query-focused passages across up to 20 URLs, and interact when clicking or typing in a browser is required. Inline text is capped at 40000 characters unless allowLarge:true (shared across items when urls is passed); when capped each truncated reply carries nextOffset and markdownArtifactId to page with read_artifact.",
     "annotations": {
       "title": "Scrape URL to Markdown & Metadata",
       "readOnlyHint": true,
@@ -230,7 +234,16 @@
       "properties": {
         "url": {
           "type": "string",
-          "description": "Public https:// URL to scrape."
+          "description": "Single public https:// URL to scrape (pass either url or urls, not both)."
+        },
+        "urls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 15,
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional list of 1 to 15 public https:// URLs to scrape in one call (pass either url or urls, not both). Inline Markdown shares the call's character budget across items, spilling larger items to per-item markdownArtifactId + nextOffset for read_artifact."
         },
         "formats": {
           "type": "array",
@@ -530,9 +543,6 @@
           "description": "Optional worker site ID when target=\"agent\"."
         }
       },
-      "required": [
-        "url"
-      ],
       "additionalProperties": false
     }
   },

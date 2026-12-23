@@ -53,6 +53,7 @@ func (w *htmlMarkdownWriter) write(html string) string {
 	md = w.writeInlineCode(md)
 	md = w.writeLinkedHeadings(md)
 	md = writeHeadings(md)
+	md = writeDetails(md)
 	md = writeSummaries(md)
 	md = w.writeInlineLinks(md)
 	for _, mark := range textMarks {
@@ -399,6 +400,95 @@ func writeHeadings(html string) string {
 		}
 		return "\n\n" + strings.Repeat("#", int(tag[1]-'0')) + " " + text + "\n\n"
 	}, maxHTMLScanCharsFullDocGo, 8192)
+}
+
+func writeDetails(html string) string {
+	if indexFoldASCIIExtract(html, "<details") < 0 {
+		return html
+	}
+	// Resolve innermost (leaf) <details>...</details> blocks first so nested <details> pair cleanly
+	// and a summary-less outer <details> never steals a nested child's <summary>.
+	for range 8 {
+		if indexFoldASCIIExtract(html, "<details") < 0 {
+			break
+		}
+		next, changed := replaceInnermostDetailsExtract(html, func(attrs, inner string) string {
+			parsed := parseTagAttrsFullDocGo(attrs)
+			_, isOpen := parsed["open"]
+
+			label := ""
+			bodyInner := inner
+			if indexFoldASCIIExtract(inner, "<summary") >= 0 {
+				took := false
+				bodyInner = replacePairedHTMLElementsLinearFullDocGo(inner, []string{"summary"}, func(full, _, _, sumInner string) string {
+					if took {
+						return full
+					}
+					took = true
+					text := reSummarySeeAllFullDocGo.ReplaceAllString(cleanInlineHTMLMarkdownProseFullDocGo(sumInner), "")
+					label = cleanHeadingPermalinksFullDocGo(text)
+					return ""
+				}, maxHTMLScanCharsFullDocGo, 4096)
+			}
+			kind := "Collapsed section"
+			if isOpen {
+				kind = "Expanded section"
+			}
+			header := "\n\n> [" + kind + "]\n\n"
+			if label != "" {
+				header = "\n\n> [" + kind + ": **" + label + "**]\n\n"
+			}
+			footer := "\n\n> [/" + kind + "]\n\n"
+			return header + strings.TrimSpace(bodyInner) + footer
+		})
+		if !changed {
+			break
+		}
+		html = next
+	}
+	return html
+}
+
+var detailsTagFirstByteMaskFullDocGo = buildTagFirstByteMaskFullDocGo("d")
+
+// replaceInnermostDetailsExtract replaces every innermost <details>...</details> block (containing no nested
+// <details> open tag) in a single O(N) linear scan using the shared quote- and dead-state-aware HTML tag scanner.
+func replaceInnermostDetailsExtract(html string, fn func(attrs, inner string) string) (string, bool) {
+	var out strings.Builder
+	emit := 0
+	openStart, openEnd := -1, -1
+	var openAttrs string
+	changed := false
+
+	scanHTMLTagsFilteredSkippingRawTextFullDocGo(html, &detailsTagFirstByteMaskFullDocGo, func(t scannedTagFullDocGo) bool {
+		if t.tagNameLower != "details" {
+			return true
+		}
+		if !t.isClosing {
+			// If we already had an unclosed outer <details>, defer it to the next pass and track this inner one.
+			openStart = t.index
+			openEnd = t.end
+			openAttrs = strings.TrimSpace(t.attrs)
+			return true
+		}
+		if openStart >= 0 {
+			if !changed {
+				out.Grow(len(html))
+			}
+			out.WriteString(html[emit:openStart])
+			out.WriteString(fn(openAttrs, html[openEnd:t.index]))
+			emit = t.end
+			openStart, openEnd = -1, -1
+			openAttrs = ""
+			changed = true
+		}
+		return true
+	}, maxHTMLScanCharsFullDocGo, true)
+	if !changed {
+		return html, false
+	}
+	out.WriteString(html[emit:])
+	return out.String(), true
 }
 
 func writeSummaries(html string) string {

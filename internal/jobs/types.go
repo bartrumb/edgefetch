@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -764,6 +765,90 @@ func sliceUTF16Max(s string, maxUnits int) string {
 		units += w
 	}
 	return s
+}
+
+func unescapeStandaloneParens(s string) string {
+	if !strings.Contains(s, `\(`) && !strings.Contains(s, `\)`) {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) {
+			if s[i+1] == '\\' {
+				b.WriteString(`\\`)
+				i++
+				continue
+			}
+			if s[i+1] == '(' && (i < 2 || s[i-2:i] != `\]`) {
+				b.WriteByte('(')
+				i++
+				continue
+			}
+			if s[i+1] == ')' {
+				b.WriteByte(')')
+				i++
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func isDanglingSnippetBulletLine(line string) bool {
+	t := strings.TrimSpace(line)
+	switch t {
+	case "-", "*", "- *", "- **", "- -":
+		return true
+	}
+	if strings.HasPrefix(t, "- **") && (!strings.Contains(t[4:], "**") || strings.HasSuffix(t, "**") || strings.HasSuffix(t, "**:")) {
+		return true
+	}
+	return false
+}
+
+func stripDanglingSnippetTail(s string) string {
+	out := strings.TrimRightFunc(s, unicode.IsSpace)
+	for {
+		idx := strings.LastIndexByte(out, '\n')
+		if idx < 0 {
+			break
+		}
+		if !isDanglingSnippetBulletLine(out[idx+1:]) {
+			break
+		}
+		out = strings.TrimRightFunc(out[:idx], unicode.IsSpace)
+	}
+	return out
+}
+
+// trimSnippetUTF16 unescapes legacy escaped parentheses (preserving link-injection escapes after `\]`) and
+// truncates a job snippet to at most maxUnits UTF-16 code units without clipping mid-word or leaving dangling
+// Markdown bullet labels when a whitespace boundary is reasonably close to the limit.
+func trimSnippetUTF16(s string, maxUnits int) string {
+	if maxUnits <= 0 || s == "" {
+		return ""
+	}
+	s = strings.TrimSpace(unescapeStandaloneParens(s))
+	if s == "" {
+		return ""
+	}
+	cut := sliceUTF16Max(s, maxUnits)
+	if len(cut) == len(s) {
+		return cut
+	}
+	if next, _ := utf8.DecodeRuneInString(s[len(cut):]); unicode.IsSpace(next) {
+		return stripDanglingSnippetTail(cut)
+	}
+	lastSpace := strings.LastIndexFunc(cut, unicode.IsSpace)
+	if lastSpace > 0 && (len(cut)-lastSpace <= 48 || lastSpace >= len(cut)/2) {
+		trimmed := stripDanglingSnippetTail(cut[:lastSpace])
+		if trimmed != "" {
+			return trimmed
+		}
+	}
+	return cut
 }
 
 func intPtr(v int) *int       { return &v }

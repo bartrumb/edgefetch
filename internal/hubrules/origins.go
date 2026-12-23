@@ -59,6 +59,53 @@ func originOfAddress(raw string) string {
 	return ""
 }
 
+// EffectiveOrigin resolves a configured public origin when valid, falling back to the request origin.
+func EffectiveOrigin(self, public string) string {
+	if o := originOfAddress(public); o != "" {
+		return o
+	}
+	if o := originOfAddress(self); o != "" {
+		return o
+	}
+	return strings.TrimRight(strings.TrimSpace(self), "/")
+}
+
+// OAuthBrowserOrigin checks whether origin is trusted for OAuth/MCP browser calls and builds the matching CORS headers.
+func OAuthBrowserOrigin(origin, self string, extra []string) (bool, map[string]string) {
+	trusted := TrustedBrowserOrigin(origin, self, extra)
+	trimmed := strings.TrimSpace(origin)
+	if !trusted || trimmed == "" {
+		return trusted, map[string]string{}
+	}
+	allowOrigin := trimmed
+	if !strings.HasPrefix(trimmed, "vscode-webview:") {
+		if u, ok := webURL(trimmed); ok {
+			allowOrigin = originOf(u)
+		}
+	}
+	return true, map[string]string{
+		"access-control-allow-origin":  allowOrigin,
+		"access-control-allow-methods": "GET, POST, OPTIONS",
+		"access-control-allow-headers": "authorization, x-api-key, content-type, accept, mcp-protocol-version",
+		"vary":                         "Origin",
+	}
+}
+
+// FormatCookie serializes an HttpOnly Set-Cookie header value.
+func FormatCookie(name, value string, maxAge int, path, sameSite string, secure bool) string {
+	if sameSite == "" {
+		sameSite = "Lax"
+	}
+	if path == "" {
+		path = "/"
+	}
+	out := name + "=" + value + "; HttpOnly; SameSite=" + sameSite + "; Path=" + path + "; Max-Age=" + strconv.Itoa(maxAge)
+	if secure {
+		out += "; Secure"
+	}
+	return out
+}
+
 // ParsePublicOrigin reads a configured public origin (such as EDGEFETCH_PUBLIC_ORIGIN) and returns its canonical
 // origin, scheme with trailing colon (protocol), and host[:port]. Returns empty strings if invalid.
 func ParsePublicOrigin(raw string) (origin, protocol, host string) {

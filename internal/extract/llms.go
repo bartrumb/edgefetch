@@ -25,15 +25,23 @@ type LlmsDocument struct {
 
 // LlmsDiscovery reports `llms.txt` / companion `.md` enrichment attached to a crawled page Result.
 type LlmsDiscovery struct {
-	Found           bool       `json:"found"`
-	LlmsTxtURL      string     `json:"llmsTxtUrl,omitempty"`
-	LlmsFullTxtURL  string     `json:"llmsFullTxtUrl,omitempty"`
-	CompanionMdURL  string     `json:"companionMdUrl,omitempty"`
-	UsedCompanionMd bool       `json:"usedCompanionMd,omitempty"`
-	SiteTitle       string     `json:"siteTitle,omitempty"`
-	SiteSummary     string     `json:"siteSummary,omitempty"`
-	MatchedEntry    *LlmsLink  `json:"matchedEntry,omitempty"`
-	RelatedLinks    []LlmsLink `json:"relatedLinks,omitempty"`
+	Found                 bool       `json:"found"`
+	LlmsTxtURL            string     `json:"llmsTxtUrl,omitempty"`
+	LlmsFullTxtURL        string     `json:"llmsFullTxtUrl,omitempty"`
+	CompanionMdURL        string     `json:"companionMdUrl,omitempty"`
+	UsedCompanionMd       bool       `json:"usedCompanionMd,omitempty"`
+	CompanionContentType  string     `json:"companionContentType,omitempty"`
+	CompanionETag         string     `json:"companionEtag,omitempty"`
+	CompanionLastModified string     `json:"companionLastModified,omitempty"`
+	CompanionCacheControl string     `json:"companionCacheControl,omitempty"`
+	CompanionCacheStatus  string     `json:"companionCacheStatus,omitempty"`
+	CompanionAge          string     `json:"companionAge,omitempty"`
+	CompanionSHA256       string     `json:"companionSha256,omitempty"`
+	CompanionStale        bool       `json:"companionStale,omitempty"`
+	SiteTitle             string     `json:"siteTitle,omitempty"`
+	SiteSummary           string     `json:"siteSummary,omitempty"`
+	MatchedEntry          *LlmsLink  `json:"matchedEntry,omitempty"`
+	RelatedLinks          []LlmsLink `json:"relatedLinks,omitempty"`
 }
 
 var reLlmsItem = newLazyRegexp(`^[-*]\s+\[([^\]]+)\]\(([^)]+)\)(?:\s*:\s*(.*))?$`)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
@@ -24,14 +25,28 @@ func handleUserRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return answer(payload, func(s hubrules.Settings) any {
 			secret, err := s.SigningSecret()
 			out := map[string]any{
-				"signingSecret": secret, "gitHub": s.GitHubConfigured(), "ownerId": s.OwnerID(), "mode": s.Mode(),
-				"sealingSecrets": s.SealingSecrets(""), "asksOrgs": len(s.Allowlist().Orgs) > 0,
+				"signingSecret":         secret,
+				"gitHub":                s.GitHubConfigured(),
+				"ownerId":               s.OwnerID(),
+				"mode":                  s.Mode(),
+				"asksOrgs":              len(s.Allowlist().Orgs) > 0,
+				"clientId":              strings.TrimSpace(s.GitHubClientID),
+				"gitHubStartRefusal":    s.CheckGitHubStart(false),
+				"gitHubCallbackRefusal": s.CheckGitHubStart(true),
 			}
 			if s.OwnerIDMissing() {
 				out["ownerIdProblem"] = hubrules.OwnerIDMessage
 			}
 			if err != nil {
 				out["secretProblem"] = err.Error()
+			}
+			if _, signInErr := s.SignInSecret(); signInErr != nil {
+				out["oauthSecretRefusal"] = &hubrules.OAuthError{
+					Status:      503,
+					Outcome:     "unconfigured",
+					Code:        "server_error",
+					Description: signInErr.Error(),
+				}
 			}
 			return out
 		})
@@ -84,22 +99,76 @@ func handleUserRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Settings  hubrules.Settings      `json:"settings"`
 			Profile   hubrules.GitHubProfile `json:"profile"`
 			Users     []hubrules.User        `json:"users"`
+			Existing  *hubrules.User         `json:"existing"`
 			OrgsAsked bool                   `json:"orgsAsked"`
 		}
 		return answer(payload, func(in input) any {
-			return in.Settings.CheckSignIn(in.Profile, in.Users, in.OrgsAsked)
+			users := hubrules.MergeSignInUsers(in.Users, in.Existing)
+			return in.Settings.CheckSignIn(in.Profile, users, in.OrgsAsked)
 		})
 
 	case "complete_sign_in":
 		type input struct {
-			Settings hubrules.Settings      `json:"settings"`
-			Profile  hubrules.GitHubProfile `json:"profile"`
-			User     *hubrules.User         `json:"user"`
-			Existed  bool                   `json:"existed"`
+			Settings   hubrules.Settings      `json:"settings"`
+			Profile    hubrules.GitHubProfile `json:"profile"`
+			User       *hubrules.User         `json:"user"`
+			Existed    bool                   `json:"existed"`
+			WithUpsert bool                   `json:"withUpsert"`
+			Admission  hubrules.User          `json:"admission"`
+			Now        int64                  `json:"now"`
 		}
 		return answer(payload, func(in input) any {
 			kind, refusal := in.Settings.CompleteSignIn(in.Profile, in.User, in.Existed)
-			return map[string]any{"kind": kind, "refusal": refusal}
+			out := map[string]any{"kind": kind, "refusal": refusal}
+			if refusal == nil && in.WithUpsert {
+				out["upsert"] = in.Settings.BuildSignInUpsert(in.Profile, kind, in.Admission, in.Now)
+				if ownerID := in.Settings.OwnerID(); ownerID != "" {
+					out["reconcilePinnedOwnerId"] = ownerID
+				}
+			}
+			return out
+		})
+
+	case "github_oauth_start":
+		type input struct {
+			Settings hubrules.Settings `json:"settings"`
+			hubrules.GitHubStartInput
+		}
+		return answer(payload, func(in input) any {
+			return in.Settings.PlanGitHubStart(in.GitHubStartInput)
+		})
+
+	case "github_token_envelope":
+		type input struct {
+			Mode          string            `json:"mode"` // "seal", "unseal", "verify"
+			Settings      hubrules.Settings `json:"settings"`
+			Secret        string            `json:"secret"`
+			SigningSecret string            `json:"signingSecret"`
+			UserID        string            `json:"userId"`
+			Ciphertext    string            `json:"ciphertext"`
+			Plaintext     string            `json:"plaintext"`
+		}
+		return answer(payload, func(in input) any {
+			switch in.Mode {
+			case "seal":
+				return hubrules.PrepareGitHubTokenSeal(in.Secret, in.UserID)
+			case "unseal":
+				return hubrules.PrepareGitHubTokenUnseal(in.Settings, in.SigningSecret, in.UserID, in.Ciphertext)
+			case "verify":
+				tok, ok := hubrules.VerifyGitHubTokenPlaintext(in.Plaintext)
+				return map[string]any{"ok": ok, "token": tok}
+			default:
+				return map[string]any{"ok": false}
+			}
+		})
+
+	case "demote_unapproved_owners":
+		type input struct {
+			PinnedOwnerID string          `json:"pinnedOwnerId"`
+			Owners        []hubrules.User `json:"owners"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"demoted": hubrules.DemoteUnapprovedOwners(in.PinnedOwnerID, in.Owners)}
 		})
 
 	case "user_quota":
@@ -144,22 +213,59 @@ func handleBrowserRPC(op string, payload json.RawMessage) (any, bool, error) {
 				"name":        hubrules.CookieName(in.Name, secure),
 				"secure":      secure,
 				"mcpBindName": hubrules.CookieName(hubrules.MCPOAuthBindCookie, secure),
+				"callbackUrl": hubrules.EffectiveOrigin(in.Self, in.Public) + "/admin/auth/github/callback",
 			}
 		})
 
 	case "read_cookie": // host asks for the cookie that the hub set, which has the __Host- prefix over HTTPS
 		type input struct {
-			Header string `json:"header"`
-			Name   string `json:"name"`
-			Host   bool   `json:"host"`
-			Secure bool   `json:"secure"`
+			Header       string `json:"header"`
+			Name         string `json:"name"`
+			Host         bool   `json:"host"`
+			Secure       bool   `json:"secure"`
+			AdminSession bool   `json:"adminSession"`
+			Token        string `json:"token"`
+			Now          int64  `json:"now"`
+			SecretLen    int    `json:"secretLen"`
 		}
 		return answer(payload, func(in input) any {
+			if in.AdminSession {
+				raw := in.Token
+				if raw == "" {
+					raw = hubrules.HostCookie(in.Header, in.Name, in.Secure)
+				}
+				return hubrules.ParseAdminSessionToken(raw, in.Now, in.SecretLen)
+			}
 			if in.Host {
 				return map[string]any{"value": hubrules.HostCookie(in.Header, in.Name, in.Secure)}
 			}
 			value, found := hubrules.ReadCookie(in.Header, in.Name)
 			return map[string]any{"value": value, "found": found}
+		})
+
+	case "format_cookie":
+		type input struct {
+			Name     string `json:"name"`
+			Value    string `json:"value"`
+			MaxAge   int    `json:"maxAge"`
+			Path     string `json:"path"`
+			SameSite string `json:"sameSite"`
+			Secure   bool   `json:"secure"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"cookie": hubrules.FormatCookie(in.Name, in.Value, in.MaxAge, in.Path, in.SameSite, in.Secure)}
+		})
+
+	case "prepare_session_token":
+		type input struct {
+			Kind string `json:"kind"` // "admin_cookie" or "jwt"
+			hubrules.SessionJWTMintInput
+		}
+		return answer(payload, func(in input) any {
+			if in.Kind == "admin_cookie" {
+				return hubrules.PrepareAdminCookie(in.NowMs, in.TTLMs, in.CSRF)
+			}
+			return hubrules.PrepareSessionJWT(in.SessionJWTMintInput)
 		})
 
 	case "same_origin":
@@ -179,7 +285,8 @@ func handleBrowserRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Allowed []string `json:"allowed"`
 		}
 		return answer(payload, func(in input) any {
-			return map[string]any{"trusted": hubrules.TrustedBrowserOrigin(in.Origin, in.Self, in.Allowed)}
+			trusted, cors := hubrules.OAuthBrowserOrigin(in.Origin, in.Self, in.Allowed)
+			return map[string]any{"trusted": trusted, "oauthCors": cors}
 		})
 	}
 	return nil, false, nil
@@ -199,11 +306,17 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"refreshTokenTtlMs": int64(hubrules.RefreshTokenTTLMs), "sessionTtlMs": hubrules.SessionTTLMs,
 			"attemptWindowMs": hubrules.AttemptWindowMs, "maxFailedLogins": hubrules.MaxFailedLogins,
 			"maxFailedCallbacks": hubrules.MaxFailedCallbacks, "maxRegistrations": hubrules.MaxRegistrations,
-			"rotationWindowMs":    hubrules.RotationWindowMs,
-			"routeScopes":         hubrules.RouteScopes,
-			"callerLimits":        hubrules.CallerConcurrencyLimits(),
-			"defaultDevTelemetry": errorreport.ResolveState("", "", "", "", ""),
-			"mcpHttp":             mcpserver.HTTPPolicy(),
+			"maxRegistrationBodyBytes": hubrules.MaxRegistrationBodyBytes,
+			"gitHubStateTtlMs":         hubrules.GitHubStateTTLMs,
+			"gitHubStateReplayTtlMs":   hubrules.GitHubStateReplayTTLMs,
+			"rotationWindowMs":         hubrules.RotationWindowMs,
+			"routeScopes":              hubrules.RouteScopes,
+			"callerLimits":             hubrules.CallerConcurrencyLimits(),
+			"defaultDevTelemetry":      errorreport.ResolveState("", "", "", "", ""),
+			"mcpHttp":                  mcpserver.HTTPPolicy(),
+			"admissionMethods":         hubrules.AdmissionMethods,
+			"adminPolicy":              hubrules.AdminPolicy(),
+			"callerKeys":               hubrules.CallerKeysPolicy(),
 		}, true, nil
 
 	case "extract_slot_cost":
@@ -261,10 +374,18 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Body        string `json:"body"`
 			LogRejected bool   `json:"logRejected"`
 			UserAgent   string `json:"userAgent"`
+			ClientID    string `json:"clientId"`
+			Now         int64  `json:"now"`
 		}
 		return answer(payload, func(in input) any {
 			client, refusal := hubrules.ReadRegistration(in.Body, in.Origin, in.Allowed)
+			if refusal == nil && in.ClientID != "" {
+				client.ClientID = in.ClientID
+			}
 			out := map[string]any{"client": client, "refusal": refusal}
+			if refusal == nil && in.ClientID != "" {
+				out["reply"] = client.RegistrationReply(in.Now)
+			}
 			if refusal != nil && in.LogRejected {
 				out["diagnostic"] = hubrules.SummarizeRejectedRegistration(in.Body, in.UserAgent, refusal)
 			}
@@ -304,41 +425,21 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 	case "oauth_authorize":
 		type input struct {
 			site
-			Query      string           `json:"query"`
-			Client     *hubrules.Client `json:"client"`
-			SignedIn   bool             `json:"signedIn"`
-			WithGitHub bool             `json:"withGitHub"`
+			Query  string           `json:"query"`
+			Client *hubrules.Client `json:"client"`
+			hubrules.AuthorizeViewInput
 		}
 		return answer(payload, func(in input) any {
-			consent, refusal := hubrules.CheckAuthorize(in.Query, in.Client, in.Origin, in.Allowed)
-			return map[string]any{
-				"consent": consent, "refusal": refusal, "ttlMs": hubrules.ConsentTTLMs,
-				"external":          !hubrules.IsLoopbackRedirect(consent.RedirectURI),
-				"sessionMayConsent": hubrules.SessionMayConsent(in.SignedIn, in.WithGitHub, consent.RedirectURI),
-			}
+			return hubrules.AuthorizeView(in.Query, in.Client, in.Origin, in.Allowed, in.AuthorizeViewInput)
 		})
 
 	case "oauth_consent":
 		type input struct {
 			site
-			Form       map[string]string `json:"form"`
-			Consent    *hubrules.Consent `json:"consent"`
-			CookieCSRF string            `json:"cookieCsrf"`
-			Now        int64             `json:"now"`
-			Code       string            `json:"code"`
-			SignedIn   bool              `json:"signedIn"`
-			WithGitHub bool              `json:"withGitHub"`
+			hubrules.ConsentDecisionInput
 		}
 		return answer(payload, func(in input) any {
-			if refusal := hubrules.CheckConsent(in.Form, in.Consent, in.CookieCSRF, in.Origin, in.Allowed, in.Now); refusal != nil {
-				return map[string]any{"refusal": refusal}
-			}
-			return map[string]any{
-				"location":          hubrules.CodeLocation(*in.Consent, in.Code, in.Origin),
-				"expiresAt":         in.Now + hubrules.CodeTTLMs,
-				"external":          !hubrules.IsLoopbackRedirect(in.Consent.RedirectURI),
-				"sessionMayConsent": hubrules.SessionMayConsent(in.SignedIn, in.WithGitHub, in.Consent.RedirectURI),
-			}
+			return hubrules.DecideConsent(in.Origin, in.Allowed, in.ConsentDecisionInput)
 		})
 
 	case "oauth_code_request":
@@ -362,14 +463,101 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 		})
 
 	case "oauth_refresh_lineage":
-		type input struct {
-			Token    string `json:"token"`
-			ClientID string `json:"clientId"`
+		type mintInput struct {
+			GrantID    string `json:"grantId"`
+			Generation int64  `json:"generation"`
+			ClientID   string `json:"clientId"`
+			Random     string `json:"random"`
 		}
-		return answer(payload, func(in input) any { return hubrules.ReadLineage(in.Token, in.ClientID) })
+		type input struct {
+			Token    string                             `json:"token"`
+			ClientID string                             `json:"clientId"`
+			Mint     *mintInput                         `json:"mint,omitempty"`
+			Plan     *hubrules.RefreshRotationPlanInput `json:"plan,omitempty"`
+		}
+		return answer(payload, func(in input) any {
+			if in.Mint != nil {
+				return hubrules.FormatRefreshMint(in.Mint.GrantID, in.Mint.Generation, in.Mint.ClientID, in.Mint.Random)
+			}
+			if in.Plan != nil {
+				return hubrules.PlanRefreshRotation(*in.Plan)
+			}
+			return hubrules.ReadLineage(in.Token, in.ClientID)
+		})
 
-	case "oauth_rotation":
-		return answer(payload, func(in hubrules.RotationRequest) any { return hubrules.CheckRotation(in) })
+	case "oauth_active_refresh":
+		type input struct {
+			Row         *hubrules.StoredRefreshRow `json:"row"`
+			Now         int64                      `json:"now"`
+			WindowCount int                        `json:"windowCount"`
+			WindowEnd   int64                      `json:"windowEnd"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"active": hubrules.CheckActiveRefresh(in.Row, in.Now, in.WindowCount, in.WindowEnd)}
+		})
+
+	case "oauth_prepare_rotation":
+		return answer(payload, func(in hubrules.PrepareRotationInput) any {
+			return hubrules.PrepareRefreshRotation(in)
+		})
+
+	case "oauth_rotation_room":
+		return answer(payload, func(in hubrules.RotationRoomInput) any {
+			return hubrules.PlanRefreshRotationRoom(in)
+		})
+
+	case "oauth_prepare_token_pair":
+		return answer(payload, func(in hubrules.PrepareTokenPairInput) any {
+			return hubrules.PrepareTokenPair(in)
+		})
+
+	case "oauth_token_pair_room":
+		return answer(payload, func(in hubrules.TokenPairRoomInput) any {
+			return hubrules.PlanTokenPairRoom(in)
+		})
+
+	case "oauth_prepare_code":
+		return answer(payload, func(in hubrules.PrepareCodeInput) any {
+			return hubrules.PrepareAuthCode(in)
+		})
+
+	case "oauth_code_room":
+		return answer(payload, func(in hubrules.CodeRoomInput) any {
+			return hubrules.PlanAuthCodeRoom(in)
+		})
+
+	case "oauth_consume_code":
+		type input struct {
+			Row *hubrules.StoredCodeRow `json:"row"`
+			Now int64                   `json:"now"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"code": hubrules.ConsumeAuthCode(in.Row, in.Now)}
+		})
+
+	case "oauth_lockout_check":
+		type input struct {
+			Revocation  bool  `json:"revocation"`
+			Count       int   `json:"count"`
+			ExpiresAt   int64 `json:"expiresAt"`
+			Now         int64 `json:"now"`
+			MaxFailures int   `json:"maxFailures"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.CheckAuthLockoutRow(in.Revocation, in.Count, in.ExpiresAt, in.Now, in.MaxFailures)
+		})
+
+	case "oauth_lockout_record":
+		type input struct {
+			Bucket      string               `json:"bucket"`
+			Now         int64                `json:"now"`
+			WindowMs    int64                `json:"windowMs"`
+			MaxFailures int                  `json:"maxFailures"`
+			Existing    *hubrules.LockoutRow `json:"existing"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.PlanAuthFailureRecord(in.Bucket, in.Now, in.WindowMs, in.MaxFailures, in.Existing)
+		})
 	}
 	return nil, false, nil
 }

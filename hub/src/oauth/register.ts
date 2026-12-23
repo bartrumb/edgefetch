@@ -1,5 +1,4 @@
 import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
-import { callCoreWasm } from '../wasm-bridge';
 import { type OAuthEndpointContext, oauthJson, oauthRefuse, withOAuthAuditSpan } from './context';
 import { randomUrlToken } from './encoding';
 import { oauthLimits, oauthRefusal, readRegistration, rejectedRegistrationDiag } from './rules';
@@ -22,7 +21,7 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       return oauthRefuse(span, refusal, cors);
     }
     const bucket = `reg:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
-    const { attemptWindowMs, maxRegistrations } = oauthLimits();
+    const { attemptWindowMs, maxRegistrations, maxRegistrationBodyBytes } = oauthLimits();
     const lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxRegistrations);
     if (!lock.allowed) {
       await request.body?.cancel().catch(() => undefined);
@@ -30,13 +29,14 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       logRejection(refusal);
       return oauthRefuse(span, refusal, { ...cors, 'retry-after': String(lock.retryAfterSec) });
     }
-    const body = await readBodyTextCapped(request, 16_384);
+    const body = await readBodyTextCapped(request, maxRegistrationBodyBytes);
     if (!body.ok) {
       const refusal = oauthRefusal('registration_too_large');
       logRejection(refusal);
       return oauthRefuse(span, refusal, cors);
     }
-    const { client, refusal, diagnostic } = readRegistration(site, body.text, { logRejected, userAgent });
+    const clientId = `mcp_${randomUrlToken(18)}`;
+    const { client, refusal, reply, diagnostic } = readRegistration(site, body.text, { logRejected, userAgent, clientId, now });
     if (refusal) {
       if (logRejected && diagnostic) {
         console.warn(JSON.stringify({ msg: 'edgefetch.oauth_register_rejected', ...diagnostic }));
@@ -45,7 +45,6 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
     }
 
     const { clientName, redirectUris, applicationType } = client;
-    const clientId = `mcp_${randomUrlToken(18)}`;
     // Anyone can get here, so this writes no hub event: it could push out all others.
     await deps.store.putClient({ clientId, clientName, redirectUris, createdAt: now });
     span.setAttributes({
@@ -55,7 +54,6 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       'oauth.outcome': 'registered',
       'http.response.status_code': 201,
     });
-    const reply = callCoreWasm('oauth_registration_reply', { client: { ...client, clientId }, now });
-    return oauthJson(reply, 201, cors);
+    return oauthJson(reply!, 201, cors);
   });
 }

@@ -32,7 +32,7 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
         userId: callerUserId,
         source: `${sourceLabel}-company`,
         company: async () => ({
-          ...(hasMaps ? { places: await findCompanyPlaces(args, { askConnected, apiKey, fetchFn: safePublicFetch }) } : {}),
+          ...(hasMaps && args.includePlaces !== false ? { places: await findCompanyPlaces(args, { askConnected, apiKey, fetchFn: safePublicFetch }) } : {}),
           ...(secContact ? { secContact } : {}),
         }),
       }),

@@ -14,8 +14,8 @@ EdgeFetch is one program with several roles:
 |---|---|---|
 | Fetches pages itself | Yes, when no node is available. Can be turned off. | No. Without a node, requests return `503`. |
 | Storage | A data directory | Durable Object; R2 and D1 are optional |
-| MCP tools | 18 | 20 (adds `company` and `salaries`) |
-| Separate keys per caller, node tokens in the dashboard | No | Yes |
+| MCP tools | 20 | 20 |
+| Named per-caller keys (`ef_`), dashboard node tokens (`efn_`), `/admin` provider-secret overrides, and MCP connector sharing UI | No (uses `CALLER_TOKEN`/`MCP_TOKEN`, `AGENT_TOKEN`/`AGENT_TOKENS`, and environment variables) | Yes |
 
 ## Command line
 
@@ -47,7 +47,7 @@ edgefetch crawl --limit=50 --out=./site https://example.com
 | `keygen-bot-auth` | Creates a key for [signed requests](#signed-requests). |
 | `version` | Prints the version and what this build can do. |
 
-`edgefetch help` lists every flag. Write a value as `--name=value` or `--name value`. The common ones:
+`edgefetch help` lists every flag. `scrape`, `map` and `crawl` flags accept `--name=value` or `--name value`; `--browser=<name>`, `--proxy=<url>`, `--agent=<name>`, `--config=<file>`, `--port=<n>`, `--addr=<addr>` and `--max-jobs=<n>` require `=`. The common ones:
 
 | Flag | Commands | Meaning |
 |---|---|---|
@@ -152,12 +152,6 @@ CALLER_TOKEN=... AGENT_TOKEN=... EDGEFETCH_DATA_DIR=./data edgefetch --mode=hub 
 
 `--mode=hub,agent` also connects the same process to another hub as a node. Without `EDGEFETCH_DATA_DIR`, nothing
 survives a restart. A server that has no token refuses to listen on anything but loopback.
-
-### Render
-
-[Deploy the blueprint](https://render.com/deploy?repo=https://github.com/bartrumb/edgefetch). It creates both tokens and a
-5 GB disk. The hub takes its public address from Render. If you use a domain of your own, set `EDGEFETCH_PUBLIC_ORIGIN` to
-it, or OAuth sign-in fails.
 
 ### Cloudflare
 
@@ -373,11 +367,11 @@ both.
 | `MCP_TOKEN` | none | A token that works only for `/mcp`. | both |
 | `AGENT_TOKENS` | none | Token per node: `{"home-1":"...","desk-1":"..."}`. | both |
 | `AGENT_TOKEN` | none | One token for all nodes that have none of their own. | both |
-| `SESSION_SECRET` | from the caller token | Signs `/admin` sessions, which last 8 hours. | both |
+| `SESSION_SECRET` | from the caller token | Signs `/admin` sessions, which last 8 hours (at least 24 characters when set). | both |
 | `VAULT_MASTER_KEY` | none | Encrypts stored credentials. On CF, needed to enter provider keys in `/admin`. | both |
 | `OAUTH_REDIRECT_ALLOWLIST` | localhost only | Hosts that OAuth clients may return to (see [AI-app OAuth callback hosts](#ai-app-oauth-callback-hosts)). | both |
 | `ROBOTS_BYPASS_HOSTS` | none | Your own sites, where `robots.txt` may be skipped. | both |
-| `WEBHOOK_SECRET` | none | Signs webhooks (HMAC-SHA256). | CF |
+| `WEBHOOK_SECRET` | none | Signs webhooks (HMAC-SHA256). | both |
 | `BOT_CONTACT_URL` | this project | Contact for site owners, shown in `/.well-known/edgefetch-bot.json`. | both |
 | `EDGEFETCH_DATA_DIR` | none; `/data/hub` in images | Where the hub keeps its data. Empty means memory only. | Go |
 | `EDGEFETCH_BIND_ADDR`, `PORT` | `:8080` | Listen address, or only the port. `--addr=` wins over both. | Go |
@@ -390,14 +384,14 @@ both.
 | `EDGEFETCH_MAX_TOTAL_SOCKETS` | `512` | Open connections in total. | Go |
 | `EDGEFETCH_MAX_ESTABLISHED_SOCKETS_PER_IP` | `64` | Open connections per client address. | Go |
 | `HUB_SHARDS` | `global` | Names of several Durable Objects, for nodes that connect with `?shard=<name>`. | CF |
-| `SEC_CONTACT` | none | Your email address, for the public APIs that `company` calls. | CF |
-| `GOOGLE_MAPS_API_KEY` | none | Business locations in `company`. | CF |
+| `SEC_CONTACT` | none | Your email address, for the public APIs that `company` calls. | both |
+| `GOOGLE_MAPS_API_KEY` | none | Business locations in `company`. | both |
 | `GLAMA_API_KEY` | none | Adds the Glama directory to `discover_mcps`. | both |
 
 To let several people sign in with GitHub, create a GitHub OAuth app and set `GITHUB_CLIENT_ID` and
 `GITHUB_CLIENT_SECRET`. Set `GITHUB_OWNER_ID` to your numeric GitHub user ID, and list others in `GITHUB_ALLOWED_USERS`
-(`alice,@my-org`). `SIGNUP_MODE=open` admits anyone with a GitHub account. Otherwise only the owner and the listed users
-get in.
+(`alice,@my-org`). `SIGNUP_MODE=open` admits anyone with a GitHub account; `SIGNUP_MODE=closed` admits only the owner even
+when `GITHUB_ALLOWED_USERS` is set. Otherwise only the owner and the listed users get in.
 
 #### AI-app OAuth callback hosts
 
@@ -424,7 +418,7 @@ List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST
 | `EDGEFETCH_HUB_URLS` | none | Several hubs, separated by commas. |
 | `EDGEFETCH_AGENT_TOKEN` | none | The node's token, at least 24 characters. Add-on: `agent_token`. |
 | `EDGEFETCH_SITE_ID` | none | The node's name. Add-on: `site_id`, default `site-ha-1`. |
-| `EDGEFETCH_USER_AGENT` | `EdgeFetch (bot@edgefetch.dev)` | How the node names itself to sites. `serve` and `desktop` ignore it. Add-on: `user_agent`. |
+| `EDGEFETCH_USER_AGENT` | `EdgeFetch (bot@edgefetch.dev)` | How the node names itself to sites. Add-on: `user_agent`. |
 | `EDGEFETCH_PAUSE_MS` | `1000` | Shortest delay between requests to one host, 1000 to 60000 ms. Add-on: `pause_ms`. |
 | `EDGEFETCH_PAUSE_JITTER_MS` | `400` | Random extra delay, up to 30000 ms. Add-on: `pause_jitter_ms`. |
 | `EDGEFETCH_MAX_JOBS` | `3`, or fewer with little memory | Jobs at the same time, 1 to 4. Add-on: `max_jobs`. |
@@ -444,7 +438,10 @@ and `HTTP_PROXY` are not supported. The connection to the hub, traces and update
 
 ### Rendering
 
-These apply wherever pages are read: nodes, the Go hub and the command line. A node that answers for a Cloudflare hub uses
+Browser settings (`EDGEFETCH_BROWSER`, `EDGEFETCH_CHROME_BIN`, sandbox and banner options) apply wherever pages are rendered:
+nodes, the Go hub and the command line. External renderer, OCR and page-key settings (`CRAWL4AI_*`, `FIRECRAWL_*`,
+`PDF_OCR_*`, `EDGEFETCH_ALLOW_PAGE_KEY_TWINS`) apply to hubs (`--mode=hub`, `serve`, `desktop`) and to nodes answering
+relayed hub requests, not standalone `edgefetch scrape` or `edgefetch mcp`. A node that answers for a Cloudflare hub uses
 its own settings, so set them there.
 
 | Setting | Default | Meaning |
@@ -502,9 +499,9 @@ request.
 Error reports contain the version, platform, mode, adapter name, HTTP status and kind of error. They contain no URLs,
 host names or page content. `EDGEFETCH_DEV_TELEMETRY_URL` sends them to a server of yours instead.
 
-`DO_NOT_TRACK=1` overrides the error reports and the `edgefetch mcp` update check, even if they are turned on. Any
-value but `0`, `false`, `no` or `off` counts. It does not affect the check in `/admin` or the tracker list; use the
-settings in the table for those.
+`DO_NOT_TRACK=1` overrides the error reports, the `edgefetch mcp` update check, and the `/admin` release check, even if
+they are turned on. Any value except `0`, `false`, `no`, `off` or `unset` counts. It does not affect the tracker list;
+use `EDGEFETCH_TRACKER_LIST=off` for that.
 
 ### Tracing and logs
 
@@ -520,8 +517,8 @@ Both hubs and the nodes send OpenTelemetry traces over HTTP as JSON. A request h
 | `EDGEFETCH_AGENT_AUTH_LOG` | off | Logs why a node was refused (Cloudflare hub). |
 | `EDGEFETCH_OAUTH_REGISTER_LOG` | off | Logs why `/oauth/register` refused a client, without secrets or the request body (both hubs). |
 
-The binary logs JSON lines to stderr. The Cloudflare hub's logs and traces are also in the Cloudflare dashboard under
-**Observability**.
+The binary logs JSON lines to stdout (and `--adapter-diagnostics`, `OTEL_EXPORTER_OTLP_ENDPOINT=stderr` traces, and CLI
+errors to stderr). The Cloudflare hub's logs and traces are also in the Cloudflare dashboard under **Observability**.
 
 ### Signing
 

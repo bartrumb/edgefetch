@@ -337,7 +337,7 @@ The all-in-one container runs the hub and the node under different UIDs and star
 data. A new setting for the bundled node has to be added to the list in that script.
 
 Release archives are verified against an Ed25519 public key before they are installed. The key is pinned in
-more places than `keys/`: `internal/release/release.go`, the installers in `deploy/` and
+more places than `keys/`: `internal/release/release.go`, `hub/keys/release-signing-pub.pem` and
 `.github/workflows/upstream-sync.yml`.
 Replace it in all of them at once.
 

@@ -8,7 +8,7 @@ FSL-1.1-MIT
 
 Copyright 2026 Brett Bartrum
 
-Scope note: The site adapters (`internal/extract/manifests/`) are open source under the MIT License (see `LICENSE` at the top of the repository). All files in `hub/` are governed by `FSL-1.1-MIT` below.
+Scope note: The site adapters (`internal/extract/adapters/`) are open source under the MIT License (see `LICENSE` at the top of the repository). All files in `hub/` are governed by `FSL-1.1-MIT` below.
 
 ## Terms and Conditions
 

@@ -1,4 +1,4 @@
-# All-in-One Self-Hosted EdgeFetch Container (Fly.io, Railway, Render, Coolify, or standalone Docker).
+# All-in-One Self-Hosted EdgeFetch Container (Docker, VPS, or homelab).
 # Packages the full Go-First Self-Hosted Hub (`edgefetch --mode=hub`: `/admin`, OAuth 2.1, `/mcp`, pure-Go BM25,
 # `/data/hub` artifacts, OTLP) together with a local Go `edgefetch --mode=agent` worker + Headless Chromium + Poppler PDF
 # — zero Node.js, zero Postgres, zero Redis!

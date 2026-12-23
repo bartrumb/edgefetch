@@ -37,13 +37,13 @@ connection.
 
 The command line and the MCP server make no calls except the ones you ask for, plus `robots.txt`. Error telemetry
 (`EDGEFETCH_DEV_TELEMETRY`) and update checks (`EDGEFETCH_CHECK_UPDATES`) are off until you turn them on, and
-`DO_NOT_TRACK=1` overrides both. A running hub downloads a public
+`DO_NOT_TRACK=1` overrides those as well as the `/admin` release check. A running hub downloads a public
 tracker blocklist once a day, which nodes use in the pages a browser opens; `EDGEFETCH_TRACKER_LIST=off` stops it.
 
 ## Do nearly 500 adapters not break all the time?
 
 Some do. An adapter that finds nothing it recognizes returns nothing, and the page goes through the general converter
-instead. Each adapter has a recorded response and a recorded result that the tests compare, which catches changes in our
+instead. Nearly every adapter has a recorded response and a recorded result that the tests compare, which catches changes in our
 code. Nothing watches the live sites yet, so a change in theirs is found when someone reports it. Adapters are YAML and
 cannot run code.
 

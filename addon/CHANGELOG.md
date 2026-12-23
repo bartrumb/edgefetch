@@ -4,6 +4,18 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.5] - 2026-12-23
+
+### Fixed
+- **Opt-in error telemetry eligibility and built-in adapter-ID scrubbing avoid cold manifest bundle loading.**
+  `errorreport.MayReport` now checks only span status, outcome, WAF vendor, and HTTP status without compiling report
+  regular expressions or decompressing the embedded adapter manifest bundle, and `adapterOf` short-circuits empty and
+  built-in adapter IDs before loading manifest IDs. This avoids unnecessary cold-isolate WASM memory growth on the
+  Cloudflare hub and prevents cold-start shutdown flush timeouts in `internal/otel` under heavy concurrency.
+- **Release and Home Assistant add-on test workflows match pull-request CI's test split.** Both
+  `.github/workflows/release.yml` and `.github/workflows/addon-ghcr.yml` now run the same 16 single-threaded catalog
+  sweeps and 41 CPU-budget `-race` tests separately from the parallel race suite.
+
 ## [2.9.4] - 2026-12-23
 
 ### Changed

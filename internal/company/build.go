@@ -85,11 +85,11 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 
 	out := BuiltProfile{GoogleMaps: "not_connected"}
 	placesQuery := ""
-	if fetch.Places != nil {
+	if req.IncludePlaces != nil && !*req.IncludePlaces {
+		out.GoogleMaps = "skipped"
+	} else if fetch.Places != nil {
 		out.GoogleMaps = "no_result"
-		if req.IncludePlaces == nil || *req.IncludePlaces {
-			placesQuery = PlacesQuery(PlacesQueryInput{Name: plan.Name, Domain: plan.Domain})
-		}
+		placesQuery = PlacesQuery(PlacesQueryInput{Name: plan.Name, Domain: plan.Domain})
 	}
 	parallel(
 		func() { in.SECSubmissionsJSON = fetch.json(ctx, next.SECSubmissionsURL) },

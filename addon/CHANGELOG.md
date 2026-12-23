@@ -4,6 +4,24 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.6] - 2026-12-23
+
+### Fixed
+- **Standalone Cloudflare Hub archives bundle `hub/openapi.json` directly (#668).** `hub/src/openapi.ts` now imports a lockstep
+  copy of `docs/openapi.json` stored at `hub/openapi.json`, so `edgefetch-hub.tar.gz` builds cleanly outside the monorepo.
+- **Company profiles report `googleMaps: "skipped"` when `includePlaces: false`.** Disabling Google Places now skips the
+  lookup on both the Go engine and Cloudflare hub without reporting `"no_result"` or `"not_connected"`.
+- **Adapter lookup uses whole-token matching for 3-character tokens.** Queries such as `"SEC 10-K"` no longer pad results
+  with substring matches like `"security"` or `"MenuSection"`.
+- **Passage chunking keeps short standalone bold metric lead-ins with the following block.** Values such as `**200 ms**` or
+  `**99.9%**` stay attached to the card text they introduce instead of being stranded at the tail of the previous chunk.
+- **Job snippets preserve normal parentheses and trim at word boundaries.** `sanitizeATSMarkdownText` keeps regular `(...)`
+  unescaped while still escaping `\](` against Markdown link injection, and `trimSnippetUTF16` stops mid-word clipping and
+  strips dangling trailing bullet labels.
+- **Salary aggregation filters `maxAgeDays` by `postedAt` when present and labels remote rows clearly.** Stale postings that
+  were freshly scraped no longer pass a 180-day window when `postedAt` is older, and remote-bucketed samples preserve remote
+  context (for example `"Remote (San Francisco)"` or `"Remote - US"`).
+
 ## [2.9.5] - 2026-12-23
 
 ### Fixed

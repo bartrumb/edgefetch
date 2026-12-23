@@ -489,6 +489,9 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("payload_too_large"))
 		return
 	}
+	if err == nil {
+		err = hubrules.ApplyBasicClientAuth(params, r.Header.Get("Authorization"))
+	}
 	if err != nil {
 		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "invalid_request", Code: "invalid_request", Description: err.Error()})
 		return

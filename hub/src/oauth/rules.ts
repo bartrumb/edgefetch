@@ -213,8 +213,12 @@ export function isTokenFor(resource: string, origin: string): boolean {
   return askOnce<{ same: boolean }>('oauth_token_is_for', { resource, origin }).same;
 }
 
-export function readOAuthForm(contentType: string, body: string): { params?: Record<string, string>; problem?: string } {
-  return callCoreWasm('oauth_form', { contentType, body });
+export function readOAuthForm(
+  contentType: string,
+  body: string,
+  authorization?: string,
+): { params?: Record<string, string>; problem?: string } {
+  return callCoreWasm('oauth_form', { contentType, body, ...(authorization ? { authorization } : {}) });
 }
 
 export interface RegistrationRejectionDiag {

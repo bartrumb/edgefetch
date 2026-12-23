@@ -796,3 +796,97 @@ func TestOAuthRegisterDiagnosticsStartupSwitch(t *testing.T) {
 		}
 	}
 }
+
+func TestOAuthTokenAcceptsBasicAuthClientIDAndRejectsConflict(t *testing.T) {
+	callerTok := "ef_caller_secret_token_basic_12345678"
+	_, srv := newTestServer(t, Config{DataDir: t.TempDir(), CallerToken: callerTok})
+
+	regRes, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(`{"client_name":"Basic Client","redirect_uris":["http://127.0.0.1/cb"]}`))
+	if err != nil || regRes.StatusCode != http.StatusCreated {
+		t.Fatalf("register failed: %v %v", regRes, err)
+	}
+	var reg map[string]any
+	_ = json.NewDecoder(regRes.Body).Decode(&reg)
+	_ = regRes.Body.Close()
+	clientID := reg["client_id"].(string)
+	redirectURI := "http://127.0.0.1:41234/cb"
+
+	issueCode := func() (string, string) {
+		verifier, challenge := pkcePair("basic-verifier-abcdefghijklmnopqrstuvwxyz-0123456789")
+		q := url.Values{
+			"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {redirectURI},
+			"code_challenge": {challenge}, "code_challenge_method": {"S256"}, "scope": {"openid offline_access crawl:read"},
+			"state": {"st_basic"}, "resource": {srv.URL + "/mcp"},
+		}
+		getRes, err := http.Get(srv.URL + "/oauth/authorize?" + q.Encode())
+		if err != nil || getRes.StatusCode != http.StatusOK {
+			t.Fatalf("GET authorize: %v %v", getRes, err)
+		}
+		htmlBytes, _ := io.ReadAll(getRes.Body)
+		_ = getRes.Body.Close()
+		csrfCookie := regexp.MustCompile(`ef_oauth_csrf=([^;]+)`).FindStringSubmatch(getRes.Header.Get("Set-Cookie"))
+		sealedMatch := regexp.MustCompile(`name="sealed"\s+value="([^"]+)"`).FindStringSubmatch(string(htmlBytes))
+		csrfMatch := regexp.MustCompile(`name="csrf"\s+value="([^"]+)"`).FindStringSubmatch(string(htmlBytes))
+		noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		form := url.Values{"sealed": {sealedMatch[1]}, "csrf": {csrfMatch[1]}, "owner_token": {callerTok}, "decision": {"approve"}}
+		postReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/authorize", strings.NewReader(form.Encode()))
+		postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		postReq.Header.Set("Cookie", "ef_oauth_csrf="+csrfCookie[1])
+		postRes, err := noRedir.Do(postReq)
+		if err != nil || postRes.StatusCode != http.StatusFound {
+			t.Fatalf("POST authorize: %v %v", postRes, err)
+		}
+		_ = postRes.Body.Close()
+		loc, _ := url.Parse(postRes.Header.Get("Location"))
+		return loc.Query().Get("code"), verifier
+	}
+
+	// 1. authorization_code exchange with client_id ONLY in HTTP Basic header.
+	code1, verifier1 := issueCode()
+	tokForm := url.Values{
+		"grant_type": {"authorization_code"}, "code": {code1}, "code_verifier": {verifier1},
+		"redirect_uri": {redirectURI}, "resource": {srv.URL + "/mcp"},
+	}
+	tokReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/token", strings.NewReader(tokForm.Encode()))
+	tokReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	tokReq.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(url.QueryEscape(clientID)+":")))
+	tokRes, err := http.DefaultClient.Do(tokReq)
+	if err != nil || tokRes.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(tokRes.Body)
+		t.Fatalf("POST /oauth/token with HTTP Basic client_id failed: status=%d err=%v body=%s", tokRes.StatusCode, err, string(body))
+	}
+	var tokResp map[string]any
+	_ = json.NewDecoder(tokRes.Body).Decode(&tokResp)
+	_ = tokRes.Body.Close()
+	refreshTok, _ := tokResp["refresh_token"].(string)
+	if !strings.HasPrefix(refreshTok, "efr_") {
+		t.Fatalf("expected refresh_token, got %+v", tokResp)
+	}
+
+	// 2. refresh_token rotation with client_id ONLY in HTTP Basic header.
+	refForm := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTok}}
+	refReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/token", strings.NewReader(refForm.Encode()))
+	refReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	refReq.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(url.QueryEscape(clientID)+":ignored")))
+	refRes, err := http.DefaultClient.Do(refReq)
+	if err != nil || refRes.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(refRes.Body)
+		t.Fatalf("refresh with HTTP Basic client_id failed: status=%d err=%v body=%s", refRes.StatusCode, err, string(body))
+	}
+	_ = refRes.Body.Close()
+
+	// 3. Conflicting Basic client_id vs body client_id must be rejected 400 invalid_request.
+	code2, verifier2 := issueCode()
+	badForm := url.Values{
+		"grant_type": {"authorization_code"}, "code": {code2}, "code_verifier": {verifier2},
+		"client_id": {"mcp_other_client"}, "redirect_uri": {redirectURI},
+	}
+	badReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/token", strings.NewReader(badForm.Encode()))
+	badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	badReq.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(url.QueryEscape(clientID)+":")))
+	badRes, err := http.DefaultClient.Do(badReq)
+	if err != nil || badRes.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for conflicting Basic/body client_id, got %v %v", badRes, err)
+	}
+	_ = badRes.Body.Close()
+}

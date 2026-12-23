@@ -1414,3 +1414,99 @@ test('the hub never requests a site itself: without a connected node every fetch
   }
   assert.deepEqual(requested, []);
 });
+
+test('multi-client MCP/OAuth parity: Worker /mcp trusts OAUTH_REDIRECT_ALLOWLIST + Grok/Gemini origins and /oauth/token accepts Basic client_id', async () => {
+  const coord = new LocalAgentHubCoordinator(':memory:');
+  const env = {
+    AGENT_HUB: coord.asNamespace() as never,
+    CALLER_TOKEN: OWNER_SECRET,
+    OAUTH_REDIRECT_ALLOWLIST: 'custom-mcp.partner.example',
+  };
+  try {
+    for (const origin of ['https://custom-mcp.partner.example', 'https://grok.com', 'https://x.ai', 'https://gemini.google.com', 'https://aistudio.google.com']) {
+      const pre = await prodWorker.fetch(
+        new Request(`${ORIGIN}/mcp`, {
+          method: 'OPTIONS',
+          headers: { origin },
+        }),
+        env as never,
+      );
+      assert.equal(pre.status, 204, `OPTIONS /mcp for ${origin}`);
+      assert.equal(pre.headers.get('access-control-allow-origin'), origin);
+    }
+
+    const evil = await prodWorker.fetch(
+      new Request(`${ORIGIN}/mcp`, {
+        method: 'OPTIONS',
+        headers: { origin: 'https://evil.example.com' },
+      }),
+      env as never,
+    );
+    assert.equal(evil.status, 403);
+
+    // Register a loopback client, authorize with OIDC scopes (openid profile email), and exchange code via HTTP Basic client_id.
+    const regRes = await prodWorker.fetch(
+      new Request(`${ORIGIN}/oauth/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ client_name: 'MultiClient', redirect_uris: ['http://127.0.0.1/cb'] }),
+      }),
+      env as never,
+    );
+    assert.equal(regRes.status, 201);
+    const { client_id: clientId } = (await regRes.json()) as { client_id: string };
+    const verifier = 'multi-client-verifier-0123456789abcdefghijklmnopqrstuvwxyz';
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const challenge = Buffer.from(digest).toString('base64url');
+    const redirectUri = 'http://127.0.0.1:42424/cb';
+    const authUrl = `${ORIGIN}/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      scope: 'openid profile email offline_access crawl:read',
+      state: 'st_mc',
+      resource: `${ORIGIN}/mcp`,
+    }).toString()}`;
+    const getAuth = await prodWorker.fetch(new Request(authUrl), env as never);
+    assert.equal(getAuth.status, 200, 'GET /oauth/authorize with OIDC scopes must render consent');
+    const html = await getAuth.text();
+    const cookie = (getAuth.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    const sealed = html.match(/name="sealed"\s+value="([^"]+)"/)?.[1] ?? '';
+    const csrf = html.match(/name="csrf"\s+value="([^"]+)"/)?.[1] ?? '';
+    const postAuth = await prodWorker.fetch(
+      new Request(`${ORIGIN}/oauth/authorize`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN, cookie },
+        body: new URLSearchParams({ sealed, csrf, owner_token: OWNER_SECRET, decision: 'approve' }).toString(),
+      }),
+      env as never,
+    );
+    assert.equal(postAuth.status, 302);
+    const code = new URL(postAuth.headers.get('location')!).searchParams.get('code') ?? '';
+    assert.ok(code.startsWith('efc_'));
+
+    const basicHeader = `Basic ${Buffer.from(`${encodeURIComponent(clientId)}:`).toString('base64')}`;
+    const tokRes = await prodWorker.fetch(
+      new Request(`${ORIGIN}/oauth/token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: basicHeader },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          code_verifier: verifier,
+          redirect_uri: redirectUri,
+          resource: `${ORIGIN}/mcp`,
+        }).toString(),
+      }),
+      env as never,
+    );
+    assert.equal(tokRes.status, 200, `POST /oauth/token with HTTP Basic client_id failed: ${await tokRes.clone().text()}`);
+    const tokBody = (await tokRes.json()) as { access_token?: string; scope?: string };
+    assert.ok(tokBody.access_token?.startsWith('efa_'));
+    assert.equal(tokBody.scope, 'crawl:read');
+  } finally {
+    coord.close();
+  }
+});

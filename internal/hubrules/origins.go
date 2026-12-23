@@ -13,8 +13,10 @@ const MCPOAuthBindCookie = "ef_mcp_oauth_bind"
 
 // trustedMCPHosts are the web apps that run MCP clients in the browser. Their subdomains count too.
 var trustedMCPHosts = []string{
-	"claude.ai", "claude.com", "antigravity.google", "chatgpt.com", "openai.com", "platform.openai.com", "cursor.sh",
-	"cursor.com", "vscode.dev", "insiders.vscode.dev", "windsurf.com", "codeium.com", "modelcontextprotocol.io", "smithery.ai",
+	"claude.ai", "claude.com", "antigravity.google", "gemini.google.com", "aistudio.google.com",
+	"chatgpt.com", "openai.com", "platform.openai.com", "grok.com", "x.ai",
+	"perplexity.ai", "mistral.ai", "cursor.sh", "cursor.com", "vscode.dev", "insiders.vscode.dev",
+	"windsurf.com", "codeium.com", "modelcontextprotocol.io", "smithery.ai",
 }
 
 var hostName = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+)*$`) })
@@ -86,7 +88,7 @@ func OAuthBrowserOrigin(origin, self string, extra []string) (bool, map[string]s
 	return true, map[string]string{
 		"access-control-allow-origin":  allowOrigin,
 		"access-control-allow-methods": "GET, POST, OPTIONS",
-		"access-control-allow-headers": "authorization, x-api-key, content-type, accept, mcp-protocol-version",
+		"access-control-allow-headers": "authorization, x-api-key, content-type, accept, mcp-protocol-version, mcp-session-id, traceparent",
 		"vary":                         "Origin",
 	}
 }

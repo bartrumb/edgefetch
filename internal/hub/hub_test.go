@@ -918,3 +918,30 @@ func TestGoHubSiteStatsPrunesOnlyAboveCapAndProtectsConnectedSites(t *testing.T)
 			hasConnectedZero, hasEvictedOne, hasNewest)
 	}
 }
+
+func TestGoHubMCPUnauthorizedIncludesRFC9728ResourceMetadata(t *testing.T) {
+	srv := NewServer(Config{
+		CallerToken:  "caller-secret-token-0123456789ab",
+		PublicOrigin: "https://hub.example.com",
+		Logger:       slog.New(slog.NewJSONHandler(io.Discard, nil)),
+	})
+	defer srv.Close()
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST /mcp failed: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", res.StatusCode)
+	}
+	www := res.Header.Get("WWW-Authenticate")
+	wantSub := `resource_metadata="https://hub.example.com/.well-known/oauth-protected-resource"`
+	if !strings.Contains(www, wantSub) {
+		t.Fatalf("expected WWW-Authenticate to contain %s, got %q", wantSub, www)
+	}
+}

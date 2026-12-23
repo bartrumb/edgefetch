@@ -45,7 +45,11 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 	origin := h.publicOriginOf(r)
 	p := h.principalOf(r)
 	if !p.Authenticated {
-		w.Header().Set("WWW-Authenticate", "Bearer")
+		challenge := "Bearer"
+		if origin != "" {
+			challenge = hubrules.BearerChallenge(origin)
+		}
+		w.Header().Set("WWW-Authenticate", challenge)
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": policy.AuthRefusals["unauthorized"].Error})
 		return
 	}

@@ -16,7 +16,8 @@ import { OAuthQuotaExceededError, type UserRole } from './types';
 export async function handleToken(c: OAuthEndpointContext): Promise<Response> {
   const { request, cors } = c;
 
-  const form = request.method === 'POST' ? await readForm(request) : { refusal: oauthRefusal('method_not_allowed') };
+  const form =
+    request.method === 'POST' ? await readForm(request, { acceptBasicAuth: true }) : { refusal: oauthRefusal('method_not_allowed') };
   if (form.refusal) return withOAuthAuditSpan('token', async (span) => oauthRefuse(span, form.refusal, cors));
   const grantType = form.params.grant_type ?? '';
   if (grantType === 'authorization_code') return exchangeAuthorizationCode(c, form.params);

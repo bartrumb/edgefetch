@@ -423,7 +423,7 @@
           "type": "integer",
           "minimum": 0,
           "default": 0,
-          "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds."
+          "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is 0 (default) and a stored ETag or Last-Modified validator exists, conditionally revalidates against the origin (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
         },
         "redactPii": {
           "type": "boolean",
@@ -603,7 +603,7 @@
           "type": "integer",
           "minimum": 0,
           "default": 0,
-          "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds."
+          "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds (0 conditionally revalidates against the origin when a stored validator exists)."
         },
         "redactPii": {
           "type": "boolean",
@@ -909,9 +909,13 @@
           "description": "Optional allowlist of search providers to use."
         },
         "rerank": {
-          "type": [
-            "boolean",
-            "string"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            }
           ],
           "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."
         },

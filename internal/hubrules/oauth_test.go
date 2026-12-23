@@ -1,6 +1,7 @@
 package hubrules
 
 import (
+	"encoding/base64"
 	"net/url"
 	"reflect"
 	"strings"
@@ -14,16 +15,21 @@ const (
 
 func TestParseScopesAndResource(t *testing.T) {
 	for raw, want := range map[string][]string{
-		"":                             DefaultScopes,
-		"offline_access":               DefaultScopes,
-		"mcp:call mcp:call crawl:read": {"mcp:call", "crawl:read"},
+		"":                                DefaultScopes,
+		"offline_access":                  DefaultScopes,
+		"openid":                          DefaultScopes,
+		"openid offline_access":           DefaultScopes,
+		"openid profile email crawl:read": {"crawl:read"},
+		"mcp:call mcp:call crawl:read":    {"mcp:call", "crawl:read"},
 	} {
 		if got, ok := ParseScopes(raw); !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: %v %v", raw, got, ok)
 		}
 	}
-	if _, ok := ParseScopes("crawl:read admin"); ok {
-		t.Error("an unknown scope was accepted")
+	for _, bad := range []string{"crawl:read admin", "openid root", "crawl:admin"} {
+		if _, ok := ParseScopes(bad); ok {
+			t.Errorf("unknown scope %q was accepted", bad)
+		}
 	}
 	for raw, want := range map[string]bool{
 		"": true, hubOrigin: true, hubOrigin + "/": true, hubOrigin + "/mcp": true, "https://HUB.example.com:443/mcp": true,
@@ -405,6 +411,45 @@ func TestReadLineage(t *testing.T) {
 		"efr_grant_12345678.7." + rand + "." + sig + "\n", "efr_grant_x.7." + rand + "." + sig} {
 		if got := ReadLineage(token, "mcp_1"); got != (Lineage{}) {
 			t.Errorf("%q: %+v", token, got)
+		}
+	}
+}
+
+func TestApplyBasicClientAuth(t *testing.T) {
+	b64 := func(s string) string { return "Basic " + base64.StdEncoding.EncodeToString([]byte(s)) }
+
+	for _, tc := range []struct {
+		name    string
+		init    map[string]string
+		auth    string
+		wantID  string
+		wantErr bool
+	}{
+		{"empty header", map[string]string{}, "", "", false},
+		{"bearer ignored", map[string]string{"client_id": "mcp_1"}, "Bearer tok", "mcp_1", false},
+		{"basic-like prefix ignored", map[string]string{"client_id": "mcp_1"}, "BasicAuth tok", "mcp_1", false},
+		{"bare basic rejected", map[string]string{}, "Basic", "", true},
+		{"basic tab separator", map[string]string{}, "Basic\t" + base64.StdEncoding.EncodeToString([]byte("mcp_tab:")), "mcp_tab", false},
+		{"basic empty secret", map[string]string{}, b64("mcp_abc123:"), "mcp_abc123", false},
+		{"basic with secret", map[string]string{}, "basic " + base64.StdEncoding.EncodeToString([]byte("mcp_abc123:ignored")), "mcp_abc123", false},
+		{"basic RFC6749 url-encoded CIMD", map[string]string{}, b64(url.QueryEscape("https://claude.ai/oauth/client.json") + ":"), "https://claude.ai/oauth/client.json", false},
+		{"matching body and basic", map[string]string{"client_id": "mcp_abc123"}, b64("mcp_abc123:"), "mcp_abc123", false},
+		{"conflicting body and basic", map[string]string{"client_id": "mcp_other"}, b64("mcp_abc123:"), "mcp_other", true},
+		{"nil params with basic rejected", nil, b64("mcp_abc123:"), "", true},
+		{"bad base64", map[string]string{}, "Basic !!!not-base64!!!", "", true},
+		{"missing colon", map[string]string{}, b64("mcp_abc123"), "", true},
+		{"empty client_id", map[string]string{}, b64(":secret"), "", true},
+		{"bad percent escape", map[string]string{}, b64("mcp_%ZZ:"), "", true},
+		{"invalid utf8 in id", map[string]string{}, b64("mcp_%FF:"), "", true},
+		{"control char in id", map[string]string{}, b64("mcp_a%0Ab:"), "", true},
+	} {
+		err := ApplyBasicClientAuth(tc.init, tc.auth)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%s: err=%v, wantErr=%v", tc.name, err, tc.wantErr)
+			continue
+		}
+		if !tc.wantErr && tc.init["client_id"] != tc.wantID {
+			t.Errorf("%s: client_id=%q, want %q", tc.name, tc.init["client_id"], tc.wantID)
 		}
 	}
 }

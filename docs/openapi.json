@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.9.6",
+    "version": "2.9.7",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -4708,7 +4708,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds."
+            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is 0 (default) and a stored ETag or Last-Modified validator exists, conditionally revalidates against the origin (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
           },
           "redactPii": {
             "type": "boolean",
@@ -4877,7 +4877,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds."
+            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds (0 conditionally revalidates against the origin when a stored validator exists)."
           },
           "redactPii": {
             "type": "boolean",
@@ -5229,9 +5229,13 @@
             "description": "Optional allowlist of search providers to use."
           },
           "rerank": {
-            "type": [
-              "boolean",
-              "string"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
             ],
             "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."
           },
@@ -6715,6 +6719,14 @@
           "cached": {
             "type": "boolean"
           },
+          "revalidated": {
+            "type": "boolean",
+            "description": "True when a cached entry was conditionally revalidated against the origin via If-None-Match or If-Modified-Since and confirmed unchanged."
+          },
+          "originStatus": {
+            "type": "integer",
+            "description": "Upstream HTTP status from conditional revalidation (304 when the origin confirmed the cached copy is still current)."
+          },
           "url": {
             "type": "string"
           },
@@ -7393,15 +7405,11 @@
         ]
       },
       "McpTool_ListAgentsInput": {
-        "title": "List Connected Crawler Agents (MCP list_agents)",
-        "description": "Returns connected crawler worker nodes, their capabilities (HTTP vs headless browser and PDF support), CPU architectures, job counts, and active host routing pins.",
         "type": "object",
         "properties": {},
         "additionalProperties": false
       },
       "McpTool_FetchUrlInput": {
-        "title": "Low-Level Raw HTTP Fetch (APIs/XML/Headers — Use scrape for Web Pages) (MCP fetch_url)",
-        "description": "Fetches a single public HTTPS URL and returns raw, unparsed HTTP body bytes, status code, safe response headers, and timing. Use this ONLY for JSON/XML APIs, raw data files, or HTTP header inspection — NEVER for HTML web pages or articles (use scrape for 1 page or extract for multiple pages instead). Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "url": {
@@ -7488,8 +7496,6 @@
         "additionalProperties": false
       },
       "McpTool_FetchBatchInput": {
-        "title": "Batch Fetch Public HTTPS URLs (MCP fetch_batch)",
-        "description": "Fetches 1 to 25 public HTTPS URLs in one polite batch and returns per-URL HTTP status, outcome (\"ok\", \"not_found\" for 404, \"gone\" for 410, \"dns_not_found\", \"blocked\", or \"rate_limited\"), headers, and optional raw body previews. Use this for batch API/feed/status checks; prefer extract when you want clean readable passages from web pages. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "urls": {
@@ -7586,8 +7592,6 @@
         "additionalProperties": false
       },
       "McpTool_ScrapeInput": {
-        "title": "Scrape URL to Markdown & Metadata (MCP scrape)",
-        "description": "Reads 1 public HTTPS URL (url) or a batch of 1 to 15 URLs (urls) — web pages, PDFs, RSS/Atom feeds, OpenAPI specs, or Jupyter notebooks — and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, freshness headers, links, and images). Prefer scrape for reading full documents, extract for query-focused passages across up to 20 URLs, and interact when clicking or typing in a browser is required. Inline text is capped at 40000 characters unless allowLarge:true (shared across items when urls is passed); when capped each truncated reply carries nextOffset and markdownArtifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "url": {
@@ -7781,7 +7785,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds."
+            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is 0 (default) and a stored ETag or Last-Modified validator exists, conditionally revalidates against the origin (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
           },
           "redactPii": {
             "type": "boolean",
@@ -7904,8 +7908,6 @@
         "additionalProperties": false
       },
       "McpTool_ExtractInput": {
-        "title": "Extract Focused Passages from URLs (MCP extract)",
-        "description": "Extracts clean, query-ranked Markdown passages across 1 to 20 public HTTPS URLs in one batch. Returns top matching chunks per URL (or noRelevantMatch: true with empty chunks when zero query terms appear on a page). Prefer extract for multi-URL question answering and scrape for reading one full page.",
         "type": "object",
         "properties": {
           "urls": {
@@ -7952,7 +7954,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds."
+            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds (0 conditionally revalidates against the origin when a stored validator exists)."
           },
           "redactPii": {
             "type": "boolean",
@@ -8024,8 +8026,6 @@
         "additionalProperties": false
       },
       "McpTool_MapInput": {
-        "title": "Map Site URLs (MCP map)",
-        "description": "Discovers public URLs on a website using sitemaps, /llms.txt, and homepage links, returning a filtered list of links without scraping every page.",
         "type": "object",
         "properties": {
           "url": {
@@ -8074,8 +8074,6 @@
         "additionalProperties": false
       },
       "McpTool_CrawlInput": {
-        "title": "Site Crawl (Run / Poll Status / Cancel) (MCP crawl)",
-        "description": "Crawls multiple pages of a website breadth-first (respecting robots.txt and path filters) and indexes them into a searchable collection. Small crawls (limit <= 5) wait up to 25 seconds to return completed pages directly; larger or background crawls return a crawlId that you can poll or cancel by calling crawl with { crawlId }.",
         "type": "object",
         "properties": {
           "url": {
@@ -8150,8 +8148,6 @@
         "additionalProperties": false
       },
       "McpTool_SearchInput": {
-        "title": "Search Web & News (MCP search)",
-        "description": "Searches the web, news headlines (topic=\"news\"), and optional indexed collections, returning ranked results with titles, URLs, snippets, and optional extracted page chunks when includeRawContent is true.",
         "type": "object",
         "properties": {
           "query": {
@@ -8231,9 +8227,13 @@
             "description": "Optional allowlist of search providers to use."
           },
           "rerank": {
-            "type": [
-              "boolean",
-              "string"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
             ],
             "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."
           },
@@ -8272,8 +8272,6 @@
         "additionalProperties": true
       },
       "McpTool_SearchCollectionInput": {
-        "title": "Search Indexed Collection (MCP search_collection)",
-        "description": "Searches pages previously indexed into a collection by scrape, extract, or crawl, returning BM25 relevance-scored chunks (with compact query excerpts on long passages and empty hits when no terms match).",
         "type": "object",
         "properties": {
           "collectionId": {
@@ -8308,8 +8306,6 @@
         "additionalProperties": false
       },
       "McpTool_InteractInput": {
-        "title": "Interact with Page in Sandboxed Headless Browser (MCP interact)",
-        "description": "Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
         "type": "object",
         "properties": {
           "url": {
@@ -8463,8 +8459,6 @@
         "additionalProperties": false
       },
       "McpTool_ReadArtifactInput": {
-        "title": "Read Paged Crawl Artifact (MCP read_artifact)",
-        "description": "Reads a character slice of a stored response artifact by artifactId (a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, an `md:<sha256>` markdownArtifactId from scrape, or a `set:<sha256>` large download) using offset and limit paging. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "artifactId": {
@@ -8512,8 +8506,6 @@
         "additionalProperties": false
       },
       "McpTool_SearchArtifactInput": {
-        "title": "Search Inside a Stored Artifact (MCP search_artifact)",
-        "description": "Finds text, regex matches or JSON records inside one stored artifact and returns only those parts with their positions, instead of paging the whole artifact through read_artifact. Takes the same artifactId as read_artifact. Pass exactly one of text, pattern or filter. Each match has offset (use it as read_artifact offset to read on from there), line (1-based), length, and text: the match with context, or the whole record for filter. No match is ok:true with an empty matches array. Follow nextCursor for more; replies stay under 40000 characters. Match text is untrusted page content.",
         "type": "object",
         "properties": {
           "artifactId": {
@@ -8580,8 +8572,6 @@
         "additionalProperties": false
       },
       "McpTool_JobsInput": {
-        "title": "Search & Verify Structured Job Postings (MCP jobs)",
-        "description": "Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status. Search results include `coverage` (\"none\" | \"partial\" | \"full\") and `complete`: count 0 with coverage \"none\" means no board could be read (not that no roles exist), and complete:false means candidates remain or a board failed. `company` resolves through the company careers page like `domains`; boardSource says whether the board was \"discovered\" there or is a slug \"guess\".",
         "type": "object",
         "properties": {
           "query": {
@@ -8732,8 +8722,6 @@
         "additionalProperties": false
       },
       "McpTool_FindExtractorsInput": {
-        "title": "Search Built-In Keyless Site Adapters (MCP find_extractors)",
-        "description": "Searches built-in keyless site and public-data adapters (such as SEC EDGAR, arXiv, OpenAlex, ClinicalTrials, openFDA, NIST NVD CVEs, npm, PyPI, Crates, job boards, and Shopify) and returns matching adapter URL patterns and capabilities.",
         "type": "object",
         "properties": {
           "query": {
@@ -8765,8 +8753,6 @@
         "additionalProperties": false
       },
       "McpTool_CompanyInput": {
-        "title": "Company Profile (Sourced) (MCP company)",
-        "description": "Builds a sourced company profile from official and public sources: the company website (schema.org Organization, socials), Wikidata (founded, HQ, industry, employees, ticker), SEC EDGAR (legal name, SIC, latest annual revenue), GitHub, its official ATS job board (open roles, locations), and Google Maps place details when Google Maps is connected. Every field carries its source.",
         "type": "object",
         "properties": {
           "name": {
@@ -8791,8 +8777,6 @@
         "additionalProperties": false
       },
       "McpTool_SalariesInput": {
-        "title": "Salary Ranges from Employer Postings (MCP salaries)",
-        "description": "Aggregates employer-posted pay ranges for a job title from official ATS job postings EdgeFetch has seen (p10/p25/median/p75/p90, by seniority, location, and company, with sample postings). Runs a fresh jobs search when data is thin or refresh=true. Ranges are posted by employers, not self-reported estimates.",
         "type": "object",
         "properties": {
           "title": {
@@ -8843,8 +8827,6 @@
         "additionalProperties": false
       },
       "McpTool_CatalogInput": {
-        "title": "Extract & Diff Full Storefront Catalog (MCP catalog)",
-        "description": "Extracts normalized product, variant, pricing, SKU, and availability records from a public Shopify or WooCommerce storefront (respecting robots.txt and rate limits), or pages and filters an existing catalog snapshot by catalogId.",
         "type": "object",
         "properties": {
           "url": {
@@ -8962,8 +8944,6 @@
         "additionalProperties": false
       },
       "McpTool_AgentInput": {
-        "title": "Autonomous Research & Structured Data Agent (MCP agent)",
-        "description": "Runs a multi-step LLM-guided web research and semantic JSON-Schema extraction agent using either a configured server LLM or a caller-supplied BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or Workers AI), returning synthesized answers or schema-validated JSON. With artifactId it answers the prompt from that one stored artifact instead, with verified quotes and their offsets, so a large file never has to be read here.",
         "type": "object",
         "properties": {
           "prompt": {
@@ -9081,8 +9061,6 @@
         "additionalProperties": false
       },
       "McpTool_DiscoverMcpsInput": {
-        "title": "Discover MCP Servers (Vendor Catalog + Official Registry + Smithery + Glama + PulseMCP) (MCP discover_mcps)",
-        "description": "Searches the curated 26 Official Vendor Remote MCP catalog plus Official MCP Registry and community directories (Smithery, Glama, PulseMCP) to find remote and local MCP servers, returning endpoint URLs, authentication requirements, trustTier/untrusted flags, and associated domains.",
         "type": "object",
         "properties": {
           "query": {
@@ -9105,8 +9083,6 @@
         "additionalProperties": false
       },
       "McpTool_QueryMcpInput": {
-        "title": "Query Connected Federated MCP Server (MCP query_mcp)",
-        "description": "Lists your connected downstream MCP servers, inspects their available tool schemas on demand, or invokes a tool on a connected downstream MCP server.",
         "type": "object",
         "properties": {
           "action": {

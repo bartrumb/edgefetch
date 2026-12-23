@@ -182,3 +182,23 @@ test('interact actionScreenshots: MCP keeps inline screenshots when R2 storage w
   const parsed = JSON.parse(mcpJson.result.content[0]!.text) as Record<string, unknown>;
   assert.deepEqual(parsed.actionScreenshots, inline.actionScreenshots, 'without refs the screenshots must not be silently dropped');
 });
+
+test('MCP schema portability: no JSON Schema type arrays in tool input properties and search.rerank uses anyOf', () => {
+  const canonical = buildCanonicalMcpToolSchemas();
+  for (const tool of canonical) {
+    const check = (node: unknown, path: string): void => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        node.forEach((item, i) => check(item, `${path}[${i}]`));
+        return;
+      }
+      const obj = node as Record<string, unknown>;
+      assert.equal(Array.isArray(obj.type), false, `${path}.type must not be a JSON Schema type array (use anyOf for multi-client portability)`);
+      for (const [k, v] of Object.entries(obj)) check(v, `${path}.${k}`);
+    };
+    check(tool.inputSchema, tool.name);
+  }
+  const rerank = (MCP_TOOL_SCHEMAS.search as JsonSchemaish).properties?.rerank as { anyOf?: Array<{ type?: string }>; type?: unknown } | undefined;
+  assert.deepEqual(rerank?.anyOf, [{ type: 'boolean' }, { type: 'string' }]);
+  assert.equal(rerank?.type, undefined);
+});

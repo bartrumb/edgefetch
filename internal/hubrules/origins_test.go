@@ -12,6 +12,13 @@ func TestTrustedBrowserOrigin(t *testing.T) {
 		{"", true},
 		{"https://claude.ai", true},
 		{"https://app.claude.ai", true},
+		{"https://grok.com", true},
+		{"https://x.ai", true},
+		{"https://console.x.ai", true},
+		{"https://gemini.google.com", true},
+		{"https://aistudio.google.com", true},
+		{"https://www.perplexity.ai", true},
+		{"https://chat.mistral.ai", true},
 		{"https://smithery.ai", true},
 		{"https://HUB.example.com:8443", true},
 		{"https://tools.partner.org", true},
@@ -21,6 +28,8 @@ func TestTrustedBrowserOrigin(t *testing.T) {
 		{"vscode-webview://", false},
 		{"vscode-webview://a.evil.com/x", false},
 		{"http://claude.ai", false},
+		{"http://grok.com", false},
+		{"https://grok.com.evil.com", false},
 		{"https://claude.ai.evil.com", false},
 		{"https://notclaude.ai", false},
 		{"https://evil.com#https://claude.ai", false},
@@ -35,6 +44,38 @@ func TestTrustedBrowserOrigin(t *testing.T) {
 			t.Errorf("%q: %v, want %v", tc.origin, got, tc.want)
 		}
 	}
+
+	trusted, cors := OAuthBrowserOrigin("https://grok.com", hubOrigin, nil)
+	if !trusted || cors["access-control-allow-origin"] != "https://grok.com" {
+		t.Fatalf("expected https://grok.com trusted with matching CORS origin, got trusted=%v cors=%+v", trusted, cors)
+	}
+	allowHeaders := cors["access-control-allow-headers"]
+	for _, h := range []string{"mcp-session-id", "traceparent", "mcp-protocol-version"} {
+		if !containsFoldToken(allowHeaders, h) {
+			t.Errorf("OAuthBrowserOrigin access-control-allow-headers %q missing %q", allowHeaders, h)
+		}
+	}
+}
+
+func containsFoldToken(csv, want string) bool {
+	for start := 0; start < len(csv); {
+		end := start
+		for end < len(csv) && csv[end] != ',' {
+			end++
+		}
+		tok := csv[start:end]
+		for len(tok) > 0 && tok[0] == ' ' {
+			tok = tok[1:]
+		}
+		for len(tok) > 0 && tok[len(tok)-1] == ' ' {
+			tok = tok[:len(tok)-1]
+		}
+		if tok == want {
+			return true
+		}
+		start = end + 1
+	}
+	return false
 }
 
 func TestSameOrigin(t *testing.T) {

@@ -107,8 +107,8 @@ export async function handleOAuthRoute(request: Request, url: URL, deps: OAuthHa
   const settings = signInSettings({ ...deps.githubAuthEnv, CALLER_TOKEN });
   const signingSecret = deps.sessionSecret || settings.signingSecret;
   if (!signingSecret) {
-    const problem = settings.secretProblem ?? 'Owner token secret is not configured on hub';
-    return oauthJson({ error: 'server_error', error_description: problem }, 503, cors);
+    const refusal = settings.oauthSecretRefusal!;
+    return oauthJson({ error: refusal.code, error_description: refusal.description }, refusal.status, cors);
   }
   const c: OAuthEndpointContext = {
     ...base,

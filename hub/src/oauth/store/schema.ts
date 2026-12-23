@@ -1,8 +1,7 @@
-/** The OAuth tables, their column upgrades, and the two user checks that the store's parts share. */
-import { settingsForRules, signInSettings } from '../../github-auth';
+/** The OAuth tables, their column upgrades, and the user checks that the store's parts share. */
+import { signInSettings } from '../../github-auth';
 import { callCoreWasm } from '../../wasm-bridge';
 import { callerAuthAls } from '../caller-context';
-import type { UserQuota } from '../rules';
 import type { SqlStorageLike, UserRole } from '../types';
 
 export const OAUTH_SQLITE_SCHEMA = `
@@ -77,13 +76,54 @@ export function normalizeRoleForUser(userId: string, rawRole?: string | null): U
   return userId === 'owner' ? 'owner' : 'member';
 }
 
+/** Coerces a dynamically-typed SQLite cell into a strict string for Go WASM JSON unmarshaling. */
+export function sqlStr(v: unknown): string {
+  return v == null ? '' : String(v);
+}
+
+/** Coerces a dynamically-typed SQLite numeric cell or JS timestamp into a finite integer for Go int64 fields. */
+export function sqlInt(v: unknown, fallback = 0): number {
+  if (typeof v === 'number' && Number.isFinite(v)) return Math.trunc(v);
+  if (typeof v === 'bigint') return Number(v);
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v);
+    if (Number.isFinite(n)) return Math.trunc(n);
+  }
+  return fallback;
+}
+
+/** Coerces a nullable SQLite integer column into an integer or null for Go *int64 fields. */
+export function sqlOptInt(v: unknown): number | null {
+  return v == null || v === '' ? null : sqlInt(v, 0);
+}
+
+export interface LiveUserSqlRow {
+  role?: unknown;
+  admitted_via?: unknown;
+  github_id?: unknown;
+  github_login?: unknown;
+  promoted_by_owner_id?: unknown;
+}
+
+/** Normalizes a partial users SQLite row into the exact camelCase/typed shape expected by Go hubrules.User. */
+export function normalizeLiveUserRow(userId: string, r: LiveUserSqlRow | undefined) {
+  if (!r) return null;
+  const promotedBy = sqlStr(r.promoted_by_owner_id);
+  return {
+    userId,
+    role: sqlStr(r.role),
+    admittedVia: sqlStr(r.admitted_via),
+    githubId: sqlStr(r.github_id),
+    githubLogin: sqlStr(r.github_login),
+    ...(promotedBy ? { promotedByOwnerId: promotedBy } : {}),
+  };
+}
+
 /** What every part of the store works with. */
 export interface OAuthDb {
   sql: SqlStorageLike;
   /** Creates the tables and adds missing columns, once; a no-op after it has succeeded. */
   ensureMultiUserColumns: () => void;
-  /** How much of the storage the user may fill. */
-  quotaFor: (userId: string) => UserQuota;
   /** Turns owners that the pinned founder did not approve back into members; returns how many. */
   demoteUnapprovedOwnersSqlite: (explicitPinnedOwnerId?: string | null) => number;
 }
@@ -142,24 +182,14 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
       // Schema not yet initialized; will run on first query
     }
   };
-  const quotaFor = (userId: string): UserQuota => {
-    const row = sql
-      .exec<{ role?: string | null; admitted_via?: string | null; github_id?: string | null; github_login?: string | null }>(
-        'SELECT role, admitted_via, github_id, github_login FROM users WHERE user_id = ? AND COALESCE(disabled, 0) = 0 LIMIT 1',
-        userId,
-      )
-      .toArray()[0];
-    const user = row && { userId, role: row.role, admittedVia: row.admitted_via, githubId: row.github_id, githubLogin: row.github_login };
-    return callCoreWasm('user_quota', { settings: settingsForRules(callerAuthAls.getStore()?.githubAuthEnv), userId, user });
-  };
   const demoteUnapprovedOwnersSqlite = (explicitPinnedOwnerId?: string | null): number => {
     ensureMultiUserColumns();
     const env = callerAuthAls.getStore()?.githubAuthEnv;
     const pinnedOwnerId = explicitPinnedOwnerId?.trim() || (env?.GITHUB_OWNER_ID ? signInSettings(env).ownerId : '');
     if (!pinnedOwnerId) return 0;
     const staleOwners = sql
-      .exec<{ user_id: string }>(
-        `SELECT user_id FROM users
+      .exec<{ user_id: string; github_id: string | null; role: string; promoted_by_owner_id?: string | null; session_epoch?: number }>(
+        `SELECT user_id, github_id, role, promoted_by_owner_id, session_epoch FROM users
           WHERE user_id != 'owner'
             AND role = 'owner'
             AND COALESCE(github_id, '') != ?
@@ -169,26 +199,28 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
       )
       .toArray();
     if (staleOwners.length === 0) return 0;
-    sql.exec(
-      `UPDATE users
-          SET role = 'member',
-              promoted_by_owner_id = NULL,
-              session_epoch = COALESCE(session_epoch, 1) + 1
-        WHERE user_id != 'owner'
-          AND role = 'owner'
-          AND COALESCE(github_id, '') != ?
-          AND COALESCE(promoted_by_owner_id, '') NOT IN (?, 'owner')`,
-      pinnedOwnerId,
-      pinnedOwnerId,
+    const { demoted } = callCoreWasm<{ demoted: Array<{ userId: string; role: string; sessionEpoch: number }> }>(
+      'demote_unapproved_owners',
+      {
+        pinnedOwnerId,
+        owners: staleOwners.map((r) => ({
+          userId: sqlStr(r.user_id),
+          githubId: sqlStr(r.github_id),
+          role: sqlStr(r.role),
+          promotedByOwnerId: sqlStr(r.promoted_by_owner_id),
+          sessionEpoch: sqlInt(r.session_epoch, 1),
+        })),
+      },
     );
-    for (const row of staleOwners) {
-      sql.exec("UPDATE oauth_tokens SET user_role = 'member' WHERE user_id = ?", row.user_id);
-      sql.exec("UPDATE oauth_codes SET user_role = 'member' WHERE user_id = ?", row.user_id);
+    for (const u of demoted ?? []) {
+      sql.exec('UPDATE users SET role = ?, promoted_by_owner_id = NULL, session_epoch = ? WHERE user_id = ?', u.role, u.sessionEpoch, u.userId);
+      sql.exec('UPDATE oauth_tokens SET user_role = ? WHERE user_id = ?', u.role, u.userId);
+      sql.exec('UPDATE oauth_codes SET user_role = ? WHERE user_id = ?', u.role, u.userId);
     }
-    return staleOwners.length;
+    return demoted?.length ?? 0;
   };
   ensureMultiUserColumns();
   demoteUnapprovedOwnersSqlite();
 
-  return { sql, ensureMultiUserColumns, quotaFor, demoteUnapprovedOwnersSqlite };
+  return { sql, ensureMultiUserColumns, demoteUnapprovedOwnersSqlite };
 }

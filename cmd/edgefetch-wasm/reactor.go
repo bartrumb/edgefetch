@@ -151,6 +151,7 @@ var rawHandlers = []func(op string, meta json.RawMessage, text string) (any, boo
 	handleArtifactSetRawRPC,
 	handleHubTextRawRPC,
 	handleTrackerListRawRPC,
+	handleAdminRawRPC,
 }
 
 type wasmRPCEnvelope struct {

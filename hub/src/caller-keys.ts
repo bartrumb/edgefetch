@@ -16,12 +16,13 @@
 import { bytesToBase64Url, sha256Base64Url } from './bytes';
 import { sameBytes } from './auth';
 import type { SqlStorageLike } from './oauth';
+import { oauthLimits } from './oauth/rules';
+import { callCoreWasm } from './wasm-bridge';
 
 export type CallerKeyScope = 'fetch' | 'mcp' | 'admin-read';
 
 /** Writes of a key's last-used time (and its buffered use count) are throttled to one per this interval. */
 export const CALLER_KEY_LAST_USED_WRITE_MS = 60_000;
-const CALLER_KEY_EVENTS_MAX_READ = 500;
 
 /** A named caller key as stored: the key itself is never stored, only its SHA-256 (base64url). */
 export interface CallerKeyRow {
@@ -77,7 +78,6 @@ export interface ResolveCallerKeyParams {
 }
 
 export type LegacyCallerTokenKind = 'caller_token' | 'caller_token_previous' | 'mcp_token';
-const LEGACY_CALLER_TOKEN_KINDS: readonly LegacyCallerTokenKind[] = ['caller_token', 'caller_token_previous', 'mcp_token'];
 
 export interface LegacyCallerTokenUsage {
   kind: LegacyCallerTokenKind;
@@ -109,28 +109,20 @@ export interface CallerKeyStoreMethods {
 // ---------------------------------------------------------------------------------------------------------------
 // Key format
 
-const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
-function randomAlnum(len: number): string {
-  let out = '';
-  const buf = new Uint8Array(len * 2);
-  while (out.length < len) {
-    crypto.getRandomValues(buf);
-    for (const b of buf) {
-      // 248 = 4 * 62: rejection sampling keeps every character equally likely.
-      if (b < 248 && out.length < len) out += ALNUM[b % 62];
-    }
-  }
-  return out;
-}
-
 /** Generates a named caller key `ef_<prefix>_<secret>`, shown to the owner once. */
 export async function generateCallerKey(): Promise<{ id: string; prefix: string; key: string; keyHash: string }> {
-  const prefix = randomAlnum(12);
   const secret = new Uint8Array(32);
   crypto.getRandomValues(secret);
-  const key = `ef_${prefix}_${bytesToBase64Url(secret)}`;
-  return { id: randomAlnum(10), prefix, key, keyHash: await sha256Base64Url(key) };
+  const secretB64 = bytesToBase64Url(secret);
+  for (;;) {
+    const pool = new Uint8Array(96);
+    crypto.getRandomValues(pool);
+    const out = callCoreWasm<{ ok: boolean; id: string; prefix: string; key: string }>('format_caller_key', {
+      randomPoolB64: bytesToBase64Url(pool),
+      secretB64,
+    });
+    if (out.ok) return { id: out.id, prefix: out.prefix, key: out.key, keyHash: await sha256Base64Url(out.key) };
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -405,7 +397,8 @@ export function createSqliteCallerKeyMethods(sql: SqlStorageLike): CallerKeyStor
     },
     listCallerKeyEvents(limit) {
       ensure();
-      const n = Math.max(1, Math.min(CALLER_KEY_EVENTS_MAX_READ, Math.floor(limit) || 100));
+      const { eventsMaxRead, eventsDefaultLimit } = oauthLimits().callerKeys;
+      const n = Math.max(1, Math.min(eventsMaxRead, Math.floor(limit) || eventsDefaultLimit));
       return sql
         .exec<{ id: number; key_id: string; prefix: string; event: string; at: number; actor: string | null; detail: string | null }>(
           'SELECT id, key_id, prefix, event, at, actor, detail FROM caller_key_events ORDER BY id DESC LIMIT ?',
@@ -441,7 +434,7 @@ export function createSqliteCallerKeyMethods(sql: SqlStorageLike): CallerKeyStor
           'SELECT kind, last_used_at, last_used_route, use_count FROM caller_token_usage',
         )
         .toArray();
-      return LEGACY_CALLER_TOKEN_KINDS.map((kind) => {
+      return oauthLimits().callerKeys.legacyKinds.map((kind) => {
         const r = rows.find((x) => x.kind === kind);
         return {
           kind,

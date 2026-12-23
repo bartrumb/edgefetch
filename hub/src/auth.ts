@@ -2,7 +2,7 @@
  * Who may call this hub: callers by `CALLER_TOKEN` / `MCP_TOKEN`, and nodes by a token of their own or the shared one.
  * The rules are in Go (`internal/hubrules`); this file hands them the request.
  */
-import type { CallerKeyScope } from './caller-keys';
+import type { CallerKeyScope, LegacyCallerTokenKind } from './caller-keys';
 import type { NodeTokenLookup } from './node-tokens';
 import { askOnce } from './oauth/rules';
 import { callCoreWasm } from './wasm-bridge';
@@ -28,15 +28,33 @@ export interface PresentedToken {
   keyScope: CallerKeyScope;
   /** Names the request in the record of uses. */
   route: string;
+  legacyKind?: LegacyCallerTokenKind;
+  principal?: string;
+  previousUsed?: boolean;
+  wwwAuthenticate?: string;
+  scopeDeniedAuthenticate?: string;
 }
 
 /** The token a caller presents, compared with the secrets of the hub. */
-export function matchCallerToken(request: Request, ...secrets: Array<string | undefined>): PresentedToken {
+export function matchCallerToken(
+  request: Request,
+  ...secrets: Array<string | undefined>
+): PresentedToken {
+  return inspectCallerToken(request, secrets);
+}
+
+export function inspectCallerToken(
+  request: Request,
+  secrets: ReadonlyArray<string | undefined>,
+  opts?: { origin?: string; scopeOverride?: CallerKeyScope },
+): PresentedToken {
   return callCoreWasm<PresentedToken>('caller_token', {
     method: request.method,
     path: URL.canParse(request.url) ? new URL(request.url).pathname : '',
     authorization: request.headers.get('authorization') ?? '',
     apiKey: request.headers.get('x-api-key') ?? '',
+    ...(opts?.origin ? { origin: opts.origin } : {}),
+    ...(opts?.scopeOverride ? { scopeOverride: opts.scopeOverride } : {}),
     secrets: secrets.map((s) => s ?? ''),
   });
 }

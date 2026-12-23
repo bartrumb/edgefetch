@@ -2,6 +2,7 @@
 import { queryHostGapRadar } from '../gap-radar';
 import { type PublicMcpServerSummary, toPublicMcpServerSummary, validateVaultMasterKey } from '../mcp-vault';
 import type { HubUserRecord } from '../oauth';
+import { oauthLimits } from '../oauth/rules';
 import type { AdminSessionContext } from './context';
 import { adminJson } from './http';
 
@@ -43,11 +44,12 @@ export async function readState({ deps, session, userId }: AdminSessionContext):
       200,
     );
   }
+  const { gapRadarDays, gapRadarLimit } = oauthLimits().adminPolicy;
   const [rawUsers, updateStatus, devTelemetry, gapRadar, trackerList] = await Promise.all([
     state.users ? Promise.resolve(state.users) : deps.oauthStore.listUsers(),
     deps.getUpdateStatus ? deps.getUpdateStatus(state.agents).catch(() => undefined) : Promise.resolve(undefined),
     deps.getTelemetrySettings ? deps.getTelemetrySettings().catch(() => undefined) : Promise.resolve(undefined),
-    deps.metaDb ? queryHostGapRadar({ metaDb: deps.metaDb, days: 7, limit: 10 }).catch(() => undefined) : Promise.resolve(undefined),
+    deps.metaDb ? queryHostGapRadar({ metaDb: deps.metaDb, days: gapRadarDays, limit: gapRadarLimit }).catch(() => undefined) : Promise.resolve(undefined),
     deps.getTrackerListStatus ? deps.getTrackerListStatus().catch(() => undefined) : Promise.resolve(undefined),
   ]);
   return adminJson(

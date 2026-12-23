@@ -50,6 +50,24 @@ export interface McpHttpPolicy {
   defaultMethod: McpMethodPolicy;
 }
 
+interface AdminPolicyConfig {
+  mutatingMethods: string[];
+  ownerOnlyRefusal: { status: number; error: string; message?: string };
+  csrfRefusal: { status: number; error: string; message?: string };
+  originRefusal: { status: number; error: string; message?: string };
+  loginMaxBodyBytes: number;
+  logoutMaxBodyBytes: number;
+  gapRadarDays: number;
+  gapRadarLimit: number;
+}
+
+interface CallerKeysPolicyConfig {
+  lastUsedWriteMs: number;
+  eventsMaxRead: number;
+  eventsDefaultLimit: number;
+  legacyKinds: Array<'caller_token' | 'caller_token_previous' | 'mcp_token'>;
+}
+
 interface OAuthLimits {
   supportedScopes: string[];
   defaultScopes: string[];
@@ -62,6 +80,9 @@ interface OAuthLimits {
   maxFailedLogins: number;
   maxFailedCallbacks: number;
   maxRegistrations: number;
+  maxRegistrationBodyBytes: number;
+  gitHubStateTtlMs: number;
+  gitHubStateReplayTtlMs: number;
   rotationWindowMs: number;
   routeScopes: Record<'fetch' | 'read' | 'connector', string[]>;
   callerLimits: CallerLimitsConfig;
@@ -72,6 +93,9 @@ interface OAuthLimits {
     endpoint: string;
   };
   mcpHttp: McpHttpPolicy;
+  admissionMethods: string[];
+  adminPolicy: AdminPolicyConfig;
+  callerKeys: CallerKeysPolicyConfig;
 }
 
 /** A registered client, or what a client says about itself. */
@@ -165,7 +189,11 @@ export function oauthLimits(): OAuthLimits {
 }
 
 /** The name of a cookie of the hub: with the `__Host-` prefix if browsers reach it over HTTPS. */
-export function cookieName(name: string, url: URL, publicOrigin?: string): { name: string; secure: boolean; mcpBindName: string } {
+export function cookieName(
+  name: string,
+  url: URL,
+  publicOrigin?: string,
+): { name: string; secure: boolean; mcpBindName: string; callbackUrl: string } {
   return askOnce('cookie_name', { name, self: url.origin, public: publicOrigin });
 }
 
@@ -202,12 +230,13 @@ export interface RegistrationRejectionDiag {
 export function readRegistration(
   site: OAuthSite,
   body: string,
-  opts?: { logRejected?: boolean; userAgent?: string },
-): { client: OAuthClient; refusal?: OAuthRefusal; diagnostic?: RegistrationRejectionDiag } {
+  opts?: { logRejected?: boolean; userAgent?: string; clientId?: string; now?: number },
+): { client: OAuthClient; refusal?: OAuthRefusal; reply?: object; diagnostic?: RegistrationRejectionDiag } {
   return callCoreWasm('oauth_register', {
     ...site,
     body,
     ...(opts?.logRejected ? { logRejected: true, userAgent: opts.userAgent ?? '' } : {}),
+    ...(opts?.clientId ? { clientId: opts.clientId, now: opts.now ?? 0 } : {}),
   });
 }
 
@@ -235,8 +264,28 @@ export function readClientDocument(site: OAuthSite, clientId: string, status: nu
 
 export function checkAuthorize(
   site: OAuthSite,
-  input: { query: string; client: OAuthClient | null; signedIn: boolean; withGitHub: boolean },
-): { consent: Consent; refusal?: PageRefusal; ttlMs: number; external: boolean; sessionMayConsent: boolean } {
+  input: {
+    query: string;
+    client: OAuthClient | null;
+    signedIn: boolean;
+    withGitHub: boolean;
+    githubLogin?: string;
+    role?: string;
+    path?: string;
+    githubAuthEnabled?: boolean;
+    csrf?: string;
+    now?: number;
+  },
+): {
+  consent: Consent;
+  refusal?: PageRefusal;
+  ttlMs: number;
+  maxAgeSec: number;
+  external: boolean;
+  sessionMayConsent: boolean;
+  signedInLabel?: string;
+  githubLoginUrl?: string;
+} {
   return callCoreWasm('oauth_authorize', { ...site, ...input });
 }
 
@@ -250,10 +299,27 @@ export function checkConsent(
     code: string;
     signedIn: boolean;
     withGitHub: boolean;
+    sessionUserId?: string;
+    sessionRole?: string;
+    ownerSecrets?: string[];
+    hasOwnerTokenAuth?: boolean;
+    githubAuthEnabled?: boolean;
   },
-):
-  | { refusal: PageRefusal }
-  | { refusal?: undefined; location: string; expiresAt: number; external: boolean; sessionMayConsent: boolean } {
+): {
+  refusal?: PageRefusal;
+  authorized?: boolean;
+  bySession?: boolean;
+  clearFailures?: boolean;
+  recordFailure?: boolean;
+  unauthorizedRefusal?: Required<Omit<PageRefusal, 'location'>>;
+  userId?: string;
+  userRole?: 'owner' | 'member';
+  location?: string;
+  expiresAt?: number;
+  external?: boolean;
+  sessionMayConsent?: boolean;
+  githubLoginUrl?: string;
+} {
   return callCoreWasm('oauth_consent', { ...site, ...input });
 }
 
@@ -273,31 +339,39 @@ export function checkCode(
   return callCoreWasm<{ refusal?: OAuthRefusal }>('oauth_code', { params, issued, challenge, origin }).refusal;
 }
 
-/** What a refresh token says about itself. Nothing of it counts before the signature is checked over `signed`. */
-export function readLineage(
-  token: string,
-  clientId: string,
-): { signed?: string; grantId?: string; generation: number; signature?: string } {
-  return callCoreWasm('oauth_refresh_lineage', { token, clientId });
+export function formatRefreshMint(input: {
+  grantId: string;
+  generation: number;
+  clientId: string;
+  random: string;
+}): { signed: string; prefix: string; sigLen: number } {
+  return callCoreWasm('oauth_refresh_lineage', { mint: input });
+}
+
+export function planRefreshRotation(input: {
+  presented: string;
+  clientId: string;
+  active?: { grantId: string; rotationCounter: number; clientId: string; userId: string; limited: boolean } | null;
+  randomGrant: string;
+  randomRefresh: string;
+  now: number;
+}): {
+  clientId?: string;
+  refusal?: OAuthRefusal;
+  checkLiveUser?: boolean;
+  nextGrantId?: string;
+  nextGeneration?: number;
+  mint?: { signed: string; prefix: string; sigLen: number };
+  accessExpiresAt?: number;
+  refreshExpiresAt?: number;
+  expectedRotationCounter?: number;
+  upgradeLegacyGrantId?: string;
+  lineage?: { signed?: string; grantId?: string; generation: number; signature?: string };
+} {
+  return callCoreWasm('oauth_refresh_lineage', { plan: input });
 }
 
 /** The answer with a new pair of tokens. */
 export function tokenReply(access: string, refresh: string, scopes: string[], resource: string): object {
   return callCoreWasm('oauth_token_reply', { access, refresh, scopes, resource });
-}
-
-export interface RotationDecision {
-  action: 'rotate' | 'refuse' | 'revoke' | 'expire' | 'slow_down';
-  retryAfterSec?: number;
-}
-
-/** `token` is null unless the hub issued the presented refresh token. */
-export function checkRotation(input: {
-  clientId: string;
-  now: number;
-  token: { clientId: string; expiresAt: number; used: boolean } | null;
-  windowCount: number;
-  windowEnd: number;
-}): RotationDecision {
-  return callCoreWasm('oauth_rotation', input);
 }

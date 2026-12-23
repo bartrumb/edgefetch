@@ -1,5 +1,6 @@
 /** The records and the store interface shared by the OAuth server, the admin sessions and the caller authorizer. */
 import type { CallerKeyStoreMethods } from '../caller-keys';
+import { quotaRefusal } from './rules';
 
 export type UserRole = 'owner' | 'member';
 
@@ -51,10 +52,13 @@ export interface HubUserRecord {
 export type OAuthAdmissionQuotaTier = 'owner' | 'allowlist' | 'open';
 
 export class OAuthQuotaExceededError extends Error {
-  readonly status = 429;
-  readonly code = 'user_quota_exceeded';
-  constructor(message = 'OAuth token quota exceeded; revoke unused grants before minting new tokens') {
-    super(message);
+  readonly status: number;
+  readonly code: string;
+  constructor(message = '') {
+    const refusal = quotaRefusal(message);
+    super(refusal.description ?? message);
+    this.status = refusal.status;
+    this.code = refusal.code;
     this.name = 'OAuthQuotaExceededError';
   }
 }

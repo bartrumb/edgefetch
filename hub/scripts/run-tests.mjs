@@ -126,6 +126,7 @@ const suiteSpecs = [
   ['test/request-guards.test.ts', 'request-guards.test.mjs'],
   ['test/response-privacy-headers.test.ts', 'response-privacy-headers.test.mjs'],
   ['test/session-cookie-rejection.test.ts', 'session-cookie-rejection.test.mjs'],
+  ['test/oauth-wasm-db-contracts.test.ts', 'oauth-wasm-db-contracts.test.mjs'],
   ['test/twin-redirect-trust.test.ts', 'twin-redirect-trust.test.mjs'],
   ['test/unused-code.test.ts', 'unused-code.test.mjs'],
   ['test/upstream-failure-honesty.test.ts', 'upstream-failure-honesty.test.mjs'],

@@ -47,58 +47,46 @@ import { sameBytes } from './auth';
 import { signInSettings } from './github-auth';
 import { resolveCallerUserId } from './mcp-vault';
 import { isSameOriginFormPost, verifyLiveAdminSession } from './oauth';
-import { writeAudit } from './oauth/rules';
+import { oauthLimits, writeAudit } from './oauth/rules';
 
 export type { AdminPortalDeps } from './admin/deps';
 
-type Read = (c: AdminSessionContext) => Promise<Response>;
+type Read = (c: AdminSessionContext) => Promise<Response | null>;
 type Change = (c: AdminSessionContext, span: AdminAuditSpan) => Promise<Response>;
-/** Looks at the path itself, and returns null if it is not its own. */
 type ConnectorRoute = (c: AdminSessionContext) => Promise<Response | null>;
 
-const MEMBER_READS = new Map<string, Read>([
-  ['/admin/api/state', readState],
-  ['/admin/api/api-keys', listApiKeys],
-  ['/admin/api/mcp/shares', listShares],
+/** Route handlers keyed by the canonical name assigned by Go (`internal/hubrules/adminops.go`). */
+const READ_HANDLERS = new Map<string, Read>([
+  ['state', readState],
+  ['api_keys', listApiKeys],
+  ['shares', listShares],
+  ['users', listUsers],
+  ['caller_keys', listCallerKeys],
+  ['caller_key_events', listCallerKeyEvents],
+  ['node_tokens', listNodeTokens],
+  ['secrets', listSecrets],
+  ['robots_bypass', readRobotsBypass],
+  ['policies', listPolicies],
+  ['mcp_registry', handleConnectorRegistry],
+  ['mcp_servers', handleConnectorList],
+  ['mcp_oauth_start_link', handleConnectorOAuthStartLink],
+  ['mcp_oauth_callback', handleConnectorOAuthCallback],
 ]);
 
-const OWNER_READS = new Map<string, Read>([
-  ['/admin/api/users', listUsers],
-  ['/admin/api/caller-keys', listCallerKeys],
-  ['/admin/api/caller-keys/events', listCallerKeyEvents],
-  ['/admin/api/node-tokens', listNodeTokens],
-  ['/admin/api/secrets', listSecrets],
-  ['/admin/settings/robots-bypass', readRobotsBypass],
-  ['/admin/api/settings/robots-bypass', readRobotsBypass],
-  ['/admin/api/policies', listPolicies],
+const CONNECTOR_CHANGE_HANDLERS = new Map<string, ConnectorRoute>([
+  ['mcp_probe', handleConnectorProbe],
+  ['mcp_oauth', handleConnectorOAuthStart],
+  ['mcp_test', handleConnectorTest],
+  ['mcp_connect', handleConnectorConnect],
+  ['mcp_disconnect', handleConnectorDisconnect],
 ]);
 
-/** The OAuth start checks the CSRF token itself. */
-const CONNECTOR_READS: ConnectorRoute[] = [
-  handleConnectorRegistry,
-  handleConnectorList,
-  handleConnectorOAuthStartLink,
-  handleConnectorOAuthCallback,
-];
-
-/** Changes that members make to their own data, by the name that Go gives them (`internal/hubrules/adminops.go`). */
-const MEMBER_CHANGES = new Map<string, Change>([
+const CHANGE_HANDLERS = new Map<string, Change>([
   ['grant_revoke', revokeGrant],
   ['api_keys_set', changeApiKey],
   ['api_keys_delete', changeApiKey],
   ['share_set', changeShare],
   ['share_delete', changeShare],
-]);
-
-const CONNECTOR_CHANGES: ConnectorRoute[] = [
-  handleConnectorProbe,
-  handleConnectorOAuthStart,
-  handleConnectorTest,
-  handleConnectorConnect,
-  handleConnectorDisconnect,
-];
-
-const OWNER_CHANGES = new Map<string, Change>([
   ['node_token_create', changeNodeToken],
   ['node_token_revoke', changeNodeToken],
   ['caller_key_create', changeCallerKey],
@@ -118,30 +106,21 @@ const OWNER_CHANGES = new Map<string, Change>([
   ['fetch', testFetch],
 ]);
 
-const OWNER_ONLY = { status: 403, error: 'forbidden_role', message: 'Owner role required' };
-
-const isMutating = (method: string) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-
-async function firstResponse(routes: ConnectorRoute[], c: AdminSessionContext): Promise<Response | null> {
-  for (const handle of routes) {
-    const response = await handle(c);
-    if (response) return response;
-  }
-  return null;
-}
-
 async function answerRead(c: AdminSessionContext): Promise<Response | null> {
-  const read = MEMBER_READS.get(c.path);
-  if (read) return read(c);
-  const ownerRead = OWNER_READS.get(c.path);
-  if (!ownerRead) return firstResponse(CONNECTOR_READS, c);
-  const { status, ...refusal } = OWNER_ONLY;
-  return c.session.role === 'owner' ? ownerRead(c) : adminJson(refusal, status);
+  const { op } = c;
+  if (!op.handler) return null;
+  if (op.ownerOnly && c.session.role !== 'owner') {
+    const { status, ...refusal } = oauthLimits().adminPolicy.ownerOnlyRefusal;
+    return adminJson(refusal, status);
+  }
+  const read = READ_HANDLERS.get(op.handler);
+  return read ? read(c) : null;
 }
 
 /** Checks the CSRF token, then makes the change; changes that are not for members need the owner role first. */
 async function makeChange(c: AdminSessionContext): Promise<Response | null> {
   const { request, session, op } = c;
+  const { csrfRefusal, ownerOnlyRefusal } = oauthLimits().adminPolicy;
 
   const inSpan = (change: (span: AdminAuditSpan) => Promise<Response>) =>
     withAdminAuditSpan(op.name, (span) => {
@@ -150,16 +129,16 @@ async function makeChange(c: AdminSessionContext): Promise<Response | null> {
     });
 
   const csrf = request.headers.get('x-csrf-token');
-  if (!csrf || !sameBytes(csrf, session.csrf)) return inSpan(async (span) => refuseAdmin(span, { status: 403, error: 'invalid_csrf' }));
+  if (!csrf || !sameBytes(csrf, session.csrf)) return inSpan(async (span) => refuseAdmin(span, csrfRefusal));
 
-  const memberChange = MEMBER_CHANGES.get(op.name);
-  if (memberChange) return inSpan((span) => memberChange(c, span));
-  const connector = await firstResponse(CONNECTOR_CHANGES, c);
-  if (connector) return connector;
+  if (op.handler && !op.auditSpan) {
+    const connector = CONNECTOR_CHANGE_HANDLERS.get(op.handler);
+    if (connector) return connector(c);
+  }
 
-  if (session.role !== 'owner') return inSpan(async (span) => refuseAdmin(span, OWNER_ONLY));
-  const ownerChange = OWNER_CHANGES.get(op.name);
-  return ownerChange ? inSpan((span) => ownerChange(c, span)) : null;
+  if (op.ownerOnly && session.role !== 'owner') return inSpan(async (span) => refuseAdmin(span, ownerOnlyRefusal));
+  const change = op.handler ? CHANGE_HANDLERS.get(op.handler) : undefined;
+  return change ? inSpan((span) => change(c, span)) : null;
 }
 
 /** Answers every `/admin` request; null for any other path. */
@@ -188,8 +167,11 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     githubAuthEnv: ghEnv,
   });
 
-  if (isMutating(request.method) && !isSameOriginFormPost(request, url, deps.publicOrigin)) {
-    return adminJson({ error: 'invalid_origin' }, 403);
+  const { mutatingMethods, originRefusal } = oauthLimits().adminPolicy;
+  const isMutating = mutatingMethods.includes(request.method);
+  if (isMutating && !isSameOriginFormPost(request, url, deps.publicOrigin)) {
+    const { status, ...body } = originRefusal;
+    return adminJson(body, status);
   }
 
   const signIn: AdminSignInContext = { ...base, signingSecret, session };
@@ -208,6 +190,6 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     op,
     audit: (name, details) => writeAudit(deps.onEvent, name, details),
   };
-  const answer = request.method === 'GET' ? await answerRead(c) : isMutating(request.method) ? await makeChange(c) : null;
+  const answer = request.method === 'GET' ? await answerRead(c) : op.mutating ? await makeChange(c) : null;
   return answer ?? adminJson({ error: 'not_found' }, 404);
 }

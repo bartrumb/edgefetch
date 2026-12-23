@@ -68,6 +68,11 @@ export interface AdminOp {
   name: string;
   /** The last part of the path, for a request about one item. */
   id: string;
+  mutating?: boolean;
+  handler?: string;
+  ownerOnly?: boolean;
+  auditSpan?: boolean;
+  allowsOwnerBearer?: boolean;
 }
 
 export function readAdminOp(request: Request, path: string): AdminOp {

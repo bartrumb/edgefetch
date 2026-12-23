@@ -889,4 +889,15 @@ func TestOAuthTokenAcceptsBasicAuthClientIDAndRejectsConflict(t *testing.T) {
 		t.Fatalf("expected 400 for conflicting Basic/body client_id, got %v %v", badRes, err)
 	}
 	_ = badRes.Body.Close()
+
+	// 4. Duplicate Authorization headers must be rejected 400 invalid_request.
+	dupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/token", strings.NewReader(tokForm.Encode()))
+	dupReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	dupReq.Header.Add("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(url.QueryEscape(clientID)+":")))
+	dupReq.Header.Add("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("mcp_other:")))
+	dupRes, err := http.DefaultClient.Do(dupReq)
+	if err != nil || dupRes.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 for duplicate Authorization headers, got %v %v", dupRes, err)
+	}
+	_ = dupRes.Body.Close()
 }

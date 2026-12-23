@@ -423,7 +423,7 @@
           "type": "integer",
           "minimum": 0,
           "default": 0,
-          "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is 0 (default) and a stored ETag or Last-Modified validator exists, conditionally revalidates against the origin (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
+          "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is explicitly set to 0 and a stored ETag validator exists, conditionally revalidates against the origin via If-None-Match (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
         },
         "redactPii": {
           "type": "boolean",
@@ -603,7 +603,7 @@
           "type": "integer",
           "minimum": 0,
           "default": 0,
-          "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds (0 conditionally revalidates against the origin when a stored validator exists)."
+          "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds (explicitly setting 0 conditionally revalidates via If-None-Match when a stored ETag exists)."
         },
         "redactPii": {
           "type": "boolean",

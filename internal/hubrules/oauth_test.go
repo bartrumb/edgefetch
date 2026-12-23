@@ -436,6 +436,7 @@ func TestApplyBasicClientAuth(t *testing.T) {
 		{"matching body and basic", map[string]string{"client_id": "mcp_abc123"}, b64("mcp_abc123:"), "mcp_abc123", false},
 		{"conflicting body and basic", map[string]string{"client_id": "mcp_other"}, b64("mcp_abc123:"), "mcp_other", true},
 		{"nil params with basic rejected", nil, b64("mcp_abc123:"), "", true},
+		{"oversized basic rejected", map[string]string{}, "Basic " + strings.Repeat("A", maxBasicAuthEncodedBytes+4), "", true},
 		{"bad base64", map[string]string{}, "Basic !!!not-base64!!!", "", true},
 		{"missing colon", map[string]string{}, b64("mcp_abc123"), "", true},
 		{"empty client_id", map[string]string{}, b64(":secret"), "", true},

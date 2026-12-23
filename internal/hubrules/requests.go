@@ -22,6 +22,8 @@ const (
 	errInvalidBasicAuth = callerError("Invalid HTTP Basic credentials")
 	errConflictClientID = callerError("Conflicting client_id in Authorization header and request body")
 	errNoSecret         = callerError("Owner token secret is not configured on hub")
+
+	maxBasicAuthEncodedBytes = 4096
 )
 
 // ReadJSONObject reads a JSON object. An empty body is an error unless emptyOK is set.
@@ -101,7 +103,7 @@ func ApplyBasicClientAuth(params map[string]string, authorization string) error 
 		return errInvalidForm
 	}
 	encoded := strings.TrimSpace(header[5:])
-	if encoded == "" {
+	if encoded == "" || len(encoded) > maxBasicAuthEncodedBytes {
 		return errInvalidBasicAuth
 	}
 	raw, err := base64.StdEncoding.DecodeString(encoded)

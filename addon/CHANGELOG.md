@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.8] - 2026-12-23
+
 ### Fixed
 - **Long JSON results in `/admin` scroll inside their box.** A result in the fetch tester or the connector test used to make
   the whole page as wide as its longest line.

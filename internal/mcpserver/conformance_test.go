@@ -333,4 +333,16 @@ func TestMCPCompanyAndSalariesOmitMarkdownUnlessRequested(t *testing.T) {
 			t.Fatalf("%s includeMarkdown=true should keep markdown %q, got %#v", tc.tool, tc.body["markdown"], out2["markdown"])
 		}
 	}
+
+	// Rename ("content" -> "text") must stay deterministic even when body also has "text": nil.
+	pRead := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("read_artifact", `{"artifactId":"`+strings.Repeat("a", 64)+`"}`)))
+	bodyWithNilText := map[string]any{"blobSha256": strings.Repeat("a", 64), "format": "raw", "content": "slice-data", "text": nil}
+	for range 20 {
+		ans := Finish(pRead.Steps[0].Call.State, Outcome{Status: 200}, pRead.Steps[0].Call.Body(bodyWithNilText))
+		ans.FillIn(bodyWithNilText)
+		out := simulateChatGPTMCPBridge(ans.Reply)
+		if out["text"] != "slice-data" {
+			t.Fatalf("expected rename content->text to win over nil text, got %#v", out)
+		}
+	}
 }

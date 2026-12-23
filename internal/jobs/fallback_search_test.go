@@ -79,3 +79,24 @@ func TestBuildUnverifiedLeadsUnwrapsRedirectsAndDropsOffCompanyNoise(t *testing.
 		t.Fatalf("expected empty non-nil leads for off-company noise, got %#v", noiseOnly)
 	}
 }
+
+func TestBuildUnverifiedLeadsPreservesSearchCompanyCareersAndWorkdaySubdomains(t *testing.T) {
+	hits := []FallbackSearchHit{
+		{Title: "Google Careers", URL: "https://www.google.com/about/careers/applications/jobs/results", Snippet: "Explore engineering roles at Google"},
+		{Title: "Google Careers Portal", URL: "https://careers.google.com/jobs/", Snippet: "Open roles at Google"},
+		{Title: "Google Workday Board", URL: "https://google.wd1.myworkdayjobs.com/en-US/careers", Snippet: "Google careers"},
+		{Title: "Google SERP", URL: "https://www.google.com/search?q=google+careers", Snippet: "Google careers"},
+		{Title: "Google Opaque Goto", URL: "https://www.google.com/goto?id=xyz", Snippet: "Google careers"},
+	}
+	leads := BuildUnverifiedLeadsForCompany(hits, 10, "Google", nil)
+	if len(leads) != 3 {
+		t.Fatalf("expected 3 legitimate Google career URLs preserved (SERP & opaque goto dropped), got %d: %+v", len(leads), leads)
+	}
+	ddg := BuildUnverifiedLeadsForCompany([]FallbackSearchHit{
+		{Title: "DuckDuckGo Hiring", URL: "https://duckduckgo.com/hiring", Snippet: "Open positions at DuckDuckGo"},
+		{Title: "DDG SERP", URL: "https://duckduckgo.com/?q=duckduckgo+hiring", Snippet: "DuckDuckGo hiring"},
+	}, 10, "DuckDuckGo", nil)
+	if len(ddg) != 1 || ddg[0].URL != "https://duckduckgo.com/hiring" {
+		t.Fatalf("expected duckduckgo.com/hiring preserved and SERP dropped, got %+v", ddg)
+	}
+}

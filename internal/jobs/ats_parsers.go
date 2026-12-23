@@ -93,7 +93,7 @@ func (s *ATSPreFetchSpec) FormatReader(r io.Reader, size int64, origURL string, 
 		htmlToMD = DefaultHTMLToMD
 	}
 	if s.ID == "ashby-board" || s.ID == "ashby-job" {
-		return s.formatAshbyFeed(r, "", origURL, htmlToMD)
+		return finalizeATSFormattedResult(s.formatAshbyFeed(r, "", origURL, htmlToMD))
 	}
 	if size > maxBufferedFeedBytes {
 		return nil
@@ -114,40 +114,42 @@ func (s *ATSPreFetchSpec) formatWithNow(rawBody, origURL string, htmlToMD HTMLTo
 		now = time.Now()
 	}
 
+	var res *ATSFormattedResult
 	switch s.ID {
 	case "ashby-job", "ashby-board":
-		return s.formatAshby(rawBody, origURL, htmlToMD)
+		res = s.formatAshby(rawBody, origURL, htmlToMD)
 	case "workday-job":
-		return s.formatWorkdayJob(rawBody, origURL, htmlToMD, now)
+		res = s.formatWorkdayJob(rawBody, origURL, htmlToMD, now)
 	case "workday-board":
-		return s.formatWorkdayBoard(rawBody, now)
+		res = s.formatWorkdayBoard(rawBody, now)
 	case "greenhouse-board", "greenhouse-eu-board":
-		return s.formatGreenhouseBoard(rawBody)
+		res = s.formatGreenhouseBoard(rawBody)
 	case "greenhouse-job":
-		return s.formatGreenhouseJob(rawBody, origURL, htmlToMD)
+		res = s.formatGreenhouseJob(rawBody, origURL, htmlToMD)
 	case "lever-board", "lever-eu-board":
-		return s.formatLeverBoard(rawBody)
+		res = s.formatLeverBoard(rawBody)
 	case "lever-job":
-		return s.formatLeverJob(rawBody, origURL, htmlToMD)
+		res = s.formatLeverJob(rawBody, origURL, htmlToMD)
 	case "workable-board":
-		return s.formatWorkableBoard(rawBody)
+		res = s.formatWorkableBoard(rawBody)
 	case "workable-job":
-		return s.formatWorkableJob(rawBody, origURL, htmlToMD)
+		res = s.formatWorkableJob(rawBody, origURL, htmlToMD)
 	case "gem-board":
-		return s.formatGemBoard(rawBody)
+		res = s.formatGemBoard(rawBody)
 	case "rippling-board":
-		return s.formatRipplingBoard(rawBody)
+		res = s.formatRipplingBoard(rawBody)
 	case "rippling-job":
-		return s.formatRipplingJob(rawBody, origURL, htmlToMD)
+		res = s.formatRipplingJob(rawBody, origURL, htmlToMD)
 	case "weworkremotely-feed":
-		return s.formatWWRFeed(rawBody)
+		res = s.formatWWRFeed(rawBody)
 	case "himalayas-feed":
-		return s.formatHimalayasFeed(rawBody)
+		res = s.formatHimalayasFeed(rawBody)
 	case "workingnomads-feed":
-		return s.formatWorkingNomadsFeed(rawBody)
+		res = s.formatWorkingNomadsFeed(rawBody)
 	default:
 		return nil
 	}
+	return finalizeATSFormattedResult(res)
 }
 
 // streamAshbyBoardJSON decodes a board one posting at a time, so memory stays flat however long the feed is.

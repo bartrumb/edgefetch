@@ -424,6 +424,7 @@ func (c *call) readBoardRecords(url string, r *PageReply, board *DiscoveredATSBo
 		if location != "" {
 			posting.Locations = []string{location}
 		}
+		posting.Pay = finalizeAssumedPayForLocations(posting.Pay, posting.Locations)
 		if at, ok := rec["postedAt"].(string); ok {
 			posting.PostedAt = &at
 		}
@@ -469,6 +470,7 @@ func (c *call) readPostingPage(url string, r *PageReply) {
 	if posting.Pay == nil {
 		posting.Pay = payFromText(r.Markdown)
 	}
+	posting.Pay = finalizeAssumedPayForLocations(posting.Pay, posting.Locations)
 	if posting.WorkplaceType == "" || posting.WorkplaceType == WorkplaceUnknown {
 		posting.WorkplaceType = InferWorkplaceType(strings.Join(posting.Locations, " ") + " " + sliceUTF16Max(r.Markdown, 400))
 	}

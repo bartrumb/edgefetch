@@ -149,7 +149,7 @@ func SalaryObservationFromJob(rec StructuredJobRecord, seenAtMs int64) (SalaryOb
 	if !isISO4217Shape(cur) {
 		return zero, false
 	}
-	if cur == "USD" && rec.Pay.currencyAssumed && hasOnlyNonUSLocations(rec.Locations) {
+	if cur == "USD" && (rec.Pay.currencyAssumed || rec.Pay.CurrencyAssumed) && hasOnlyNonUSLocations(rec.Locations) {
 		return zero, false
 	}
 	period := PayPeriod(strings.ToLower(strings.TrimSpace(string(rec.Pay.Period))))
@@ -206,6 +206,40 @@ func SalaryObservationFromJob(rec StructuredJobRecord, seenAtMs int64) (SalaryOb
 		Source:         strings.ToLower(SanitizeJobFieldPlain(rec.Source, 64)),
 		SeenAt:         seenAtMs,
 	}, true
+}
+
+// finalizeAssumedPayForLocations promotes an internal currencyAssumed flag to the JSON-serialized
+// CurrencyAssumed field when an exclusively non-US job posting defaulted to USD, so the guard survives
+// JSON round-trips between nodes, scrape replies, and salary ingestion without changing US pay payloads.
+func finalizeAssumedPayForLocations(pay *NormalizedPay, locations []string) *NormalizedPay {
+	if pay == nil {
+		return nil
+	}
+	if strings.EqualFold(strings.TrimSpace(pay.Currency), "USD") && pay.currencyAssumed && hasOnlyNonUSLocations(locations) {
+		copied := *pay
+		copied.CurrencyAssumed = true
+		return &copied
+	}
+	return pay
+}
+
+func finalizeStructuredJobRecords(recs []StructuredJobRecord) []StructuredJobRecord {
+	for i := range recs {
+		recs[i].Pay = finalizeAssumedPayForLocations(recs[i].Pay, recs[i].Locations)
+	}
+	return recs
+}
+
+func finalizeATSFormattedResult(res *ATSFormattedResult) *ATSFormattedResult {
+	if res == nil {
+		return nil
+	}
+	finalizeStructuredJobRecords(res.Jobs)
+	if res.JobPosting != nil {
+		res.JobPosting.Pay = finalizeAssumedPayForLocations(res.JobPosting.Pay, res.JobPosting.JobLocation)
+		res.JobPosting.BaseSalary = finalizeAssumedPayForLocations(res.JobPosting.BaseSalary, res.JobPosting.JobLocation)
+	}
+	return res
 }
 
 // SalaryObservationsFromJobs maps SalaryObservationFromJob over recs, returning accepted observations
@@ -681,6 +715,10 @@ func NormalizeLocationBucket(loc string) (bucket, country string) {
 	for i := len(cleaned) - 1; i >= 0; i-- {
 		if i == metroIdx {
 			continue
+		}
+		if cleaned[i] == "ca" && metroIdx >= 0 && metro.country == "CA" {
+			explicit = "CA"
+			break
 		}
 		if c := salaryRegionCountry(cleaned[i]); c != "" {
 			explicit = c
@@ -1858,7 +1896,7 @@ func FormatSalaryReportMarkdown(rep SalaryReport) string {
 		sb.WriteString(" at " + salaryMDText(rep.Query.Company, 120))
 	}
 	sb.WriteString("\n\n")
-	if rep.Matched == 0 {
+	if rep.Matched == 0 || rep.Midpoint == nil || rep.Min == nil || rep.Max == nil {
 		sb.WriteString("No employer-posted pay ranges matched.\n")
 	} else {
 		sb.WriteString(strconv.Itoa(rep.Matched) + " observations (" + strconv.Itoa(rep.Postings) +

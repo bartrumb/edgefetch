@@ -180,43 +180,63 @@ func isSearchEngineHost(host string) bool {
 	if h == "" {
 		return false
 	}
-	if h == "bing.com" || strings.HasSuffix(h, ".bing.com") ||
-		h == "duckduckgo.com" || strings.HasSuffix(h, ".duckduckgo.com") ||
-		h == "search.yahoo.com" || strings.HasSuffix(h, ".search.yahoo.com") ||
-		h == "baidu.com" || strings.HasSuffix(h, ".baidu.com") {
+	if h == "bing.com" || h == "duckduckgo.com" || h == "baidu.com" ||
+		h == "search.yahoo.com" || strings.HasSuffix(h, ".search.yahoo.com") {
 		return true
 	}
-	// Match google.* (google.com, google.co.uk, etc.) and yandex.* without catching unrelated hosts.
+	// Match registrable google.* / yandex.* roots (google.com, google.co.uk, yandex.ru, etc.)
+	// without matching unrelated subdomains like careers.google.com or google.wd1.myworkdayjobs.com.
 	labels := strings.Split(h, ".")
-	for _, lbl := range labels[:max(0, len(labels)-1)] {
-		if lbl == "google" || lbl == "yandex" {
-			return true
-		}
+	if len(labels) == 2 && (labels[0] == "google" || labels[0] == "yandex") && len(labels[1]) >= 2 {
+		return true
+	}
+	if len(labels) == 3 && (labels[0] == "google" || labels[0] == "yandex") &&
+		(labels[1] == "co" || labels[1] == "com") && len(labels[2]) == 2 {
+		return true
 	}
 	return false
 }
 
-// unwrapSearchRedirectURL resolves search-engine redirect wrappers (google.com/goto?url=..., google.com/url?q=...,
-// duckduckgo.com/l/?uddg=..., bing.com/ck/a?u=..., search.yahoo.com/RU=...) to their real public https:// destination,
-// and drops opaque or non-destination search-engine URLs.
-func unwrapSearchRedirectURL(u *url.URL) (*url.URL, bool) {
+func isSearchRedirectOrSERPURL(u *url.URL) (isRedirect bool, isSERP bool) {
 	if !isSearchEngineHost(u.Hostname()) {
-		return u, true
+		return false, false
 	}
 	pathLower := strings.ToLower(u.Path)
-	var candidate string
 	if strings.HasPrefix(pathLower, "/goto") || strings.HasPrefix(pathLower, "/url") ||
 		strings.HasPrefix(pathLower, "/aclk") || strings.HasPrefix(pathLower, "/l/") ||
-		strings.HasPrefix(pathLower, "/ck/a") || strings.HasPrefix(pathLower, "/aclick") {
-		q := u.Query()
-		for _, param := range []string{"url", "q", "uddg", "u"} {
-			if val := strings.TrimSpace(q.Get(param)); strings.HasPrefix(strings.ToLower(val), "https://") {
-				candidate = val
-				break
-			}
+		strings.HasPrefix(pathLower, "/ck/a") || strings.HasPrefix(pathLower, "/aclick") ||
+		strings.HasPrefix(pathLower, "/link") || strings.HasPrefix(pathLower, "/clck/") ||
+		(strings.Contains(strings.ToLower(u.Hostname()), "yahoo.") && strings.Contains(u.Path, "/RU=")) {
+		return true, false
+	}
+	if strings.HasPrefix(pathLower, "/search") || strings.HasPrefix(pathLower, "/web") ||
+		((pathLower == "" || pathLower == "/") && u.RawQuery != "") {
+		return false, true
+	}
+	return false, false
+}
+
+// unwrapSearchRedirectURL resolves search-engine redirect wrappers (google.com/goto?url=..., google.com/url?q=...,
+// duckduckgo.com/l/?uddg=..., bing.com/ck/a?u=..., search.yahoo.com/RU=...) to their real public https:// destination,
+// drops opaque redirects and SERP pages, and preserves legitimate employer career pages hosted on search-engine domains
+// (such as google.com/about/careers/... or duckduckgo.com/hiring).
+func unwrapSearchRedirectURL(u *url.URL) (*url.URL, bool) {
+	isRedirect, isSERP := isSearchRedirectOrSERPURL(u)
+	if isSERP {
+		return nil, false
+	}
+	if !isRedirect {
+		return u, true
+	}
+	var candidate string
+	q := u.Query()
+	for _, param := range []string{"url", "q", "uddg", "u"} {
+		if val := strings.TrimSpace(q.Get(param)); strings.HasPrefix(strings.ToLower(val), "https://") {
+			candidate = val
+			break
 		}
 	}
-	if candidate == "" && strings.Contains(u.Hostname(), "yahoo.") {
+	if candidate == "" && strings.Contains(strings.ToLower(u.Hostname()), "yahoo.") {
 		if idx := strings.Index(u.Path, "/RU="); idx >= 0 {
 			rest := u.Path[idx+4:]
 			if end := strings.IndexByte(rest, '/'); end >= 0 {
@@ -234,7 +254,7 @@ func unwrapSearchRedirectURL(u *url.URL) (*url.URL, bool) {
 	if err != nil || target.Scheme != "https" || target.Host == "" || target.User != nil {
 		return nil, false
 	}
-	if isSearchEngineHost(target.Hostname()) {
+	if redir, serp := isSearchRedirectOrSERPURL(target); redir || serp {
 		return nil, false
 	}
 	return target, true

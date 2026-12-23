@@ -414,14 +414,20 @@ func (a *Answer) FillIn(body map[string]any) {
 	}
 	shown := object{}
 	for name, value := range body {
-		if target, ok := a.Rename[name]; ok {
-			if existing, has := body[target]; !has || existing == nil {
-				shown[target] = value
-			}
+		if _, renamed := a.Rename[name]; renamed {
 			continue
 		}
 		if !slices.Contains(a.Remove, name) {
 			shown[name] = value
+		}
+	}
+	for name, target := range a.Rename {
+		value, ok := body[name]
+		if !ok {
+			continue
+		}
+		if existing, has := body[target]; !has || existing == nil {
+			shown[target] = value
 		}
 	}
 	for name, value := range a.Set {

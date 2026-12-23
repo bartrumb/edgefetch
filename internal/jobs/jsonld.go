@@ -433,11 +433,12 @@ func ExtractJobPostingJSONLD(rawHTML, baseURL, fallbackProse string) *Structured
 		if !math.IsNaN(sal) && !math.IsInf(sal, 0) && sal > 0 {
 			if scaled := ScaleShorthandAnnualAmount(&sal, PayPeriodYear); scaled != nil {
 				structuredPay = &NormalizedPay{
-					Min:      scaled,
-					Max:      scaled,
-					Currency: "USD",
-					Period:   PayPeriodYear,
-					Basis:    PayBasisBase,
+					Min:             scaled,
+					Max:             scaled,
+					Currency:        "USD",
+					currencyAssumed: true,
+					Period:          PayPeriodYear,
+					Basis:           PayBasisBase,
 				}
 			}
 		}
@@ -447,6 +448,7 @@ func ExtractJobPostingJSONLD(rawHTML, baseURL, fallbackProse string) *Structured
 			curRaw, _ = sal["priceCurrency"].(string)
 		}
 		currency := SanitizeISOCurrencyCode(curRaw, "USD")
+		assumedCur := strings.TrimSpace(curRaw) == ""
 		var minVal, maxVal *float64
 		unitText := ""
 		switch vo := sal["value"].(type) {
@@ -455,7 +457,12 @@ func ExtractJobPostingJSONLD(rawHTML, baseURL, fallbackProse string) *Structured
 			maxVal = &vo
 		case string:
 			parsedRange := ParsePayFromText(vo)
-			if parsedRange == nil {
+			if parsedRange != nil {
+				if assumedCur && parsedRange.Currency != "" {
+					currency = parsedRange.Currency
+					assumedCur = parsedRange.currencyAssumed
+				}
+			} else {
 				parsedRange = ParsePayFromText(currency + " " + vo)
 			}
 			if parsedRange != nil {
@@ -500,11 +507,12 @@ func ExtractJobPostingJSONLD(rawHTML, baseURL, fallbackProse string) *Structured
 				effMax = minVal
 			}
 			structuredPay = &NormalizedPay{
-				Min:      effMin,
-				Max:      effMax,
-				Currency: currency,
-				Period:   period,
-				Basis:    PayBasisBase,
+				Min:             effMin,
+				Max:             effMax,
+				Currency:        currency,
+				currencyAssumed: assumedCur && currency == "USD",
+				Period:          period,
+				Basis:           PayBasisBase,
 			}
 		}
 	}
@@ -580,6 +588,9 @@ func ExtractJobPostingJSONLD(rawHTML, baseURL, fallbackProse string) *Structured
 	} else {
 		baseSalary = structuredPay
 	}
+
+	finalPay = finalizeAssumedPayForLocations(finalPay, locations)
+	baseSalary = finalizeAssumedPayForLocations(baseSalary, locations)
 
 	return &StructuredJobPosting{
 		Title:              title,

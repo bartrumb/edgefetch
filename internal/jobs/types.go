@@ -99,6 +99,7 @@ type NormalizedPay struct {
 	Interval        string    `json:"interval,omitempty"`
 	Basis           PayBasis  `json:"basis"`
 	Raw             string    `json:"raw,omitempty"`
+	CurrencyAssumed bool      `json:"currencyAssumed,omitempty"`
 	currencyAssumed bool
 }
 

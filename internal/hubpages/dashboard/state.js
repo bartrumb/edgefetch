@@ -33,7 +33,7 @@ function renderLogs() {
   }).join('');
 }
 
-function renderState(data) {
+function renderState(data, keepPollTs) {
   lastStateData = data;
   const agents = data.agents || [];
   const affinities = data.affinities || [];
@@ -41,7 +41,7 @@ function renderState(data) {
   const mcpClients = data.mcpClients || [];
   latestEvents = data.events || [];
 
-  lastPollTs = Date.now();
+  if (!keepPollTs || !lastPollTs) lastPollTs = Date.now();
   el('last-poll').textContent = 'Updated ' + fmtClockShort(lastPollTs);
   el('site-count').textContent = data.connected;
   el('conn-pill').textContent = data.connected + ' site' + (data.connected === 1 ? '' : 's') + ' online';

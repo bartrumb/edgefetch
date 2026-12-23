@@ -533,5 +533,30 @@ test('MCP provider conformance (pass 2): crawl echoes limit/maxDepth, salaries n
   const salWithMd = await callMcp(leanDeps, 'salaries', { title: 'Engineer', includeMarkdown: true });
   assert.equal(salWithMd.unwrapped.markdown, '## Engineer');
 
+  // 7. Rename content -> text stays deterministic even when body also has text: null.
+  const renameDeps: McpServerDeps = {
+    serverName: 'edgefetch-hub',
+    serverVersion: HUB_VERSION,
+    ownerSecret: OWNER_SECRET,
+    oauthStore: createMemoryOAuthStore(),
+    listFleet: async () => ({ connected: 1, agents: [], affinities: [] }),
+    readArtifact: async () => ({
+      ok: true,
+      page: {
+        blobSha256: 'a'.repeat(64),
+        format: 'raw',
+        offset: 0,
+        limit: 100,
+        nextOffset: null,
+        hasMore: false,
+        totalChars: 5,
+        content: 'slice',
+        text: null,
+      },
+    }),
+  };
+  const renamed = await callMcp(renameDeps, 'read_artifact', { artifactId: 'a'.repeat(64) });
+  assert.equal(renamed.unwrapped.text, 'slice');
+
   db.close();
 });

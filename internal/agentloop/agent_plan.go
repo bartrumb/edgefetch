@@ -465,24 +465,13 @@ func stepsSummaryFromRecord(rec AgentRunRecord) []string {
 		if sp.Kind == "tool_call" && sp.Input != nil {
 			if rawURL, ok := sp.Input["url"].(string); ok && strings.TrimSpace(rawURL) != "" {
 				if u, err := url.Parse(strings.TrimSpace(rawURL)); err == nil && u.Host != "" {
-					p := u.Path
-					if len(p) > 64 {
-						p = p[:64] + "..."
-					}
-					label += " " + u.Host + p
+					label += " " + u.Host + truncateAgentSummaryRunes(u.Path, 64)
 				}
 			} else if q, ok := sp.Input["query"].(string); ok && strings.TrimSpace(q) != "" {
 				q = strings.Join(strings.Fields(q), " ")
-				if len(q) > 48 {
-					q = q[:48] + "..."
-				}
-				label += " " + q
+				label += " " + truncateAgentSummaryRunes(q, 48)
 			} else if id, ok := sp.Input["artifactId"].(string); ok && strings.TrimSpace(id) != "" {
-				id = strings.TrimSpace(id)
-				if len(id) > 24 {
-					id = id[:24] + "..."
-				}
-				label += " " + id
+				label += " " + truncateAgentSummaryRunes(strings.TrimSpace(id), 24)
 			}
 		}
 		if sp.Status != "" && sp.Status != "ok" {
@@ -498,6 +487,14 @@ func stepsSummaryFromRecord(rec AgentRunRecord) []string {
 
 // FormatPublicAgentResponse converts an internal AgentRunRecord into its public API JSON shape,
 // stripping internal fields (userId, prompt, urls, threadMemory) and scrubbing trace unless includeTrace is true.
+func truncateAgentSummaryRunes(s string, maxRunes int) string {
+	r := []rune(s)
+	if len(r) <= maxRunes {
+		return s
+	}
+	return string(r[:maxRunes]) + "..."
+}
+
 func FormatPublicAgentResponse(rec AgentRunRecord, includeTrace bool) map[string]any {
 	isOK := rec.Status != StatusFailed
 	routedAdapters := rec.RoutedAdapters

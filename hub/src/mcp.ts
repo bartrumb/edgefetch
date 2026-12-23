@@ -120,12 +120,14 @@ async function callTool(call: NonNullable<Step['call']>, caller: Caller, deps: M
     const src = body ?? {};
     const shown: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(src)) {
-      const renamed = answer.rename?.[field];
-      if (renamed) {
-        if (src[renamed] === undefined || src[renamed] === null) shown[renamed] = value;
-        continue;
-      }
+      if (answer.rename?.[field]) continue;
       if (!answer.remove?.includes(field)) shown[field] = value;
+    }
+    if (answer.rename) {
+      for (const [field, target] of Object.entries(answer.rename)) {
+        if (!(field in src)) continue;
+        if (src[target] === undefined || src[target] === null) shown[target] = src[field];
+      }
     }
     (answer.reply.result as { content: Array<{ text: string }> }).content[0]!.text = JSON.stringify({ ...shown, ...answer.set }, null, 2);
   }

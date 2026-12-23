@@ -122,7 +122,9 @@ func (r mapRanking) searchEntries(items []*mapEntry) []*mapEntry {
 	})
 	out := make([]*mapEntry, 0, len(all))
 	for _, x := range all {
-		out = append(out, x.entry)
+		cp := *x.entry
+		cp.Score = x.score
+		out = append(out, &cp)
 	}
 	return out
 }

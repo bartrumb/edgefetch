@@ -33,6 +33,7 @@ type Record struct {
 	Private      bool   `json:"private"`
 	CollectionID string `json:"collectionId"`
 	Limit        int    `json:"limit"`
+	MaxDepth     *int   `json:"maxDepth,omitempty"`
 	Counts       Counts `json:"counts"`
 	CreatedAt    int64  `json:"createdAt"`
 	UpdatedAt    int64  `json:"updatedAt"`
@@ -88,15 +89,23 @@ func PageRange(offset, limit int) (from, count int) {
 }
 
 // StatusReply describes a crawl and the pages from offset on, out of those a hub has stored.
-func StatusReply(r Record, offset, limit, stored int) map[string]any {
+// "limit" echoes the crawl's configured max-pages budget (r.Limit); "pageLimit" is the pagination slice size.
+func StatusReply(r Record, offset, pageLimit, stored int) map[string]any {
+	crawlLimit := r.Limit
+	if crawlLimit < 1 {
+		crawlLimit = DefaultPages
+	}
 	out := map[string]any{
 		"id": r.ID, "rootUrl": r.RootURL, "status": r.Status,
 		"discoveredCount": r.Counts.Discovered, "fetchedCount": r.Counts.Fetched, "failedCount": r.Counts.Failed,
 		"createdAt": r.CreatedAt, "updatedAt": r.UpdatedAt, "finishedAt": r.FinishedAt,
-		"offset": offset, "limit": limit, "hasMore": false, "nextOffset": nil,
+		"offset": offset, "limit": crawlLimit, "pageLimit": pageLimit, "hasMore": false, "nextOffset": nil,
 	}
-	if offset >= 0 && limit >= 0 && offset < stored && limit < stored-offset {
-		out["hasMore"], out["nextOffset"] = true, offset+limit
+	if r.MaxDepth != nil {
+		out["maxDepth"] = *r.MaxDepth
+	}
+	if offset >= 0 && pageLimit >= 0 && offset < stored && pageLimit < stored-offset {
+		out["hasMore"], out["nextOffset"] = true, offset+pageLimit
 	}
 	if r.CollectionID != "" {
 		out["collectionId"] = tenant.CollectionName(r.CollectionID, r.UserID)
@@ -112,6 +121,7 @@ type StoredCrawlOptions struct {
 	Visibility       string           `json:"visibility,omitempty"`
 	CollectionID     string           `json:"collectionId,omitempty"`
 	Limit            int              `json:"limit"`
+	MaxDepth         *int             `json:"maxDepth,omitempty"`
 	Private          bool             `json:"private"`
 	AllowedKeyPrefix string           `json:"allowedKeyPrefix"`
 	Trace            []map[string]any `json:"trace,omitempty"`
@@ -131,6 +141,10 @@ func ParseStoredOptions(rawJSON, userID string) StoredCrawlOptions {
 		out.CollectionID, _ = raw["collectionId"].(string)
 		if n, ok := callerinput.Number(raw["limit"]); ok && !math.IsNaN(n) && !math.IsInf(n, 0) {
 			out.Limit = int(math.Floor(n))
+		}
+		if n, ok := callerinput.Number(raw["maxDepth"]); ok && !math.IsNaN(n) && !math.IsInf(n, 0) {
+			d := int(math.Floor(n))
+			out.MaxDepth = &d
 		}
 		if tr, ok := raw["trace"].([]any); ok && len(tr) > 0 {
 			for _, item := range tr {

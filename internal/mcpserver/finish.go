@@ -31,20 +31,22 @@ type Answer struct {
 	Status  int      `json:"status,omitempty"`  // when it is not 200
 	Leading []object `json:"leading,omitempty"` // messages that a stream sends before the reply
 	Reply   object   `json:"reply"`
-	// Fill: the first text of the reply is the body as JSON, without the fields in Remove and with the ones in Set.
-	Fill    bool     `json:"fill,omitempty"`
-	Remove  []string `json:"remove,omitempty"`
-	Set     object   `json:"set,omitempty"`
-	Private bool     `json:"private,omitempty"`
-	Event   *Event   `json:"event,omitempty"`
-	Trace   object   `json:"trace,omitempty"` // attributes for the span of the call
-	Failed  bool     `json:"failed,omitempty"`
+	// Fill: the first text of the reply is the body as JSON, without the fields in Remove, with Rename applied, and with the ones in Set.
+	Fill    bool              `json:"fill,omitempty"`
+	Remove  []string          `json:"remove,omitempty"`
+	Rename  map[string]string `json:"rename,omitempty"`
+	Set     object            `json:"set,omitempty"`
+	Private bool              `json:"private,omitempty"`
+	Event   *Event            `json:"event,omitempty"`
+	Trace   object            `json:"trace,omitempty"` // attributes for the span of the call
+	Failed  bool              `json:"failed,omitempty"`
 }
 
 // viewedFields are the fields of a body that Finish looks at.
 var viewedFields = []string{
 	"ok", "status", "outcome", "error", "message", "visibility", "nextOffset", "matches",
 	"screenshotArtifactId", "screenshotNote", "actionScreenshots", "actionScreenshotArtifacts",
+	"coverage", "unverifiedLeads", "truncated", "markdownArtifactId",
 }
 
 // viewOf names the fields of a tool's body that Finish needs, or is nil for all of it. Pages can be larger than a
@@ -112,6 +114,7 @@ type finishing struct {
 	structured any
 	set        object
 	remove     []string
+	rename     map[string]string
 }
 
 // replace answers with another body than the tool's.
@@ -130,9 +133,49 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 	switch f.Name {
 	case "list_agents":
 		f.replace(publicFleet(f.body))
-	case "scrape", "interact":
+	case "scrape":
 		f.dropStoredScreenshots()
-	case "read_artifact", "search_artifact":
+		if !f.failed && f.body["truncated"] == true {
+			if id, _ := f.body["markdownArtifactId"].(string); id != "" && f.body["nextOffset"] != nil {
+				f.set["nextCall"] = object{
+					"tool":      "read_artifact",
+					"arguments": object{"artifactId": id, "offset": f.body["nextOffset"]},
+				}
+			}
+		}
+	case "jobs":
+		if !f.failed && f.body["coverage"] == "none" {
+			hasLeads := false
+			if n, ok := f.body["unverifiedLeads"].(float64); ok && n > 0 {
+				hasLeads = true
+			}
+			if !hasLeads {
+				f.set["suggestion"] = `No ATS board postings could be read (coverage="none"); retry with fallbackSearch:true for web-search career leads, or pass boardUrl / urls / domains if you know the company's job board.`
+			}
+		}
+	case "interact":
+		f.dropStoredScreenshots()
+		f.remove = append(f.remove, "actionResults")
+	case "read_artifact":
+		if f.failed {
+			f.artifactFailure(status)
+		} else {
+			// MCP CallToolResult reserves top-level "content"; some MCP client bridges collide on an inner JSON
+			// "content" string and collapse the reply to {}. Project "content" -> "text" (matching search_artifact).
+			f.rename = map[string]string{"content": "text"}
+			f.remove = append(f.remove, "content", "markdown")
+			f.set["ok"] = true
+			if id := f.ArtifactID; id != "" {
+				f.set["artifactId"] = id
+			} else if f.PagedArtifact != "" {
+				f.set["artifactId"] = f.PagedArtifact
+			}
+			if f.PagedArtifact != "" && f.body["nextOffset"] != nil {
+				f.set["limitClamped"] = true
+				f.set["hint"] = inlineCapHint
+			}
+		}
+	case "search_artifact":
 		if f.failed {
 			f.artifactFailure(status)
 		} else if f.PagedArtifact != "" && f.body["nextOffset"] != nil {
@@ -350,7 +393,7 @@ func (f *finishing) answer(durationMs int64) Answer {
 		}
 	}
 	return Answer{
-		Reply: resultReply(f.ID, result), Fill: f.text == nil, Remove: f.remove, Set: f.set,
+		Reply: resultReply(f.ID, result), Fill: f.text == nil, Remove: f.remove, Rename: f.rename, Set: f.set,
 		Private: f.body["visibility"] == "private" || f.set["visibility"] == "private",
 		Trace:   trace, Failed: f.failed,
 		Event: logged(Event{
@@ -367,6 +410,12 @@ func (a *Answer) FillIn(body map[string]any) {
 	}
 	shown := object{}
 	for name, value := range body {
+		if target, ok := a.Rename[name]; ok {
+			if existing, has := body[target]; !has || existing == nil {
+				shown[target] = value
+			}
+			continue
+		}
 		if !slices.Contains(a.Remove, name) {
 			shown[name] = value
 		}

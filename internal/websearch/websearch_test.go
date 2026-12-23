@@ -551,8 +551,15 @@ func TestSearxngReplicasHTMLFallbackAndDetail(t *testing.T) {
 	}
 	pool := []Entry{{URL: "https://a.com/", Title: "A", Content: strings.Repeat("word ", 100), RRFScore: 1, Providers: []string{"p"}, Breakdown: []Contribution{{Provider: "p", Score: 1}}}}
 	c := Finalize(pool, 1, nil, nil, FinalizeOptions{Detail: DetailCompact})[0]
-	if c.Providers != nil || c.ScoreBreakdown != nil || len([]rune(c.Content)) > CompactSnippetChars {
+	if c.Provider != "p" || c.Providers != nil || c.ScoreBreakdown != nil || len([]rune(c.Content)) > CompactSnippetChars {
 		t.Fatalf("compact = %+v", c)
+	}
+	rawCompact, err := json.Marshal(c)
+	if err != nil {
+		t.Fatalf("marshal compact result: %v", err)
+	}
+	if !strings.Contains(string(rawCompact), `"provider":"p"`) || strings.Contains(string(rawCompact), `"providers"`) {
+		t.Fatalf("compact JSON must keep provider and omit null providers: %s", rawCompact)
 	}
 	if s := Finalize(pool, 1, nil, nil, FinalizeOptions{})[0]; s.ScoreBreakdown != nil || s.Providers == nil {
 		t.Fatalf("standard = %+v", s)

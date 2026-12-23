@@ -436,6 +436,66 @@ func formatEpochMillisISO(ms int64) string {
 	return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
+// usedAdaptersFromRecord returns the distinct adapter / connected-MCP IDs that actually extracted at least one source.
+func usedAdaptersFromRecord(rec AgentRunRecord) []string {
+	used := []string{}
+	seen := map[string]bool{}
+	for _, s := range rec.Sources {
+		id := strings.TrimSpace(s.ExtractorID)
+		if id != "" && !seen[id] {
+			seen[id] = true
+			used = append(used, id)
+		}
+	}
+	return used
+}
+
+// stepsSummaryFromRecord builds a compact, secret-free list of executed tool calls and synthesis steps so callers
+// can inspect what a multi-step agent run did without setting trace:true.
+func stepsSummaryFromRecord(rec AgentRunRecord) []string {
+	out := make([]string, 0, min(len(rec.Trace), 16))
+	for _, sp := range rec.Trace {
+		if sp.Kind != "tool_call" && sp.Kind != "synthesis" {
+			continue
+		}
+		label := strings.TrimSpace(sp.Name)
+		if label == "" {
+			label = sp.Kind
+		}
+		if sp.Kind == "tool_call" && sp.Input != nil {
+			if rawURL, ok := sp.Input["url"].(string); ok && strings.TrimSpace(rawURL) != "" {
+				if u, err := url.Parse(strings.TrimSpace(rawURL)); err == nil && u.Host != "" {
+					p := u.Path
+					if len(p) > 64 {
+						p = p[:64] + "..."
+					}
+					label += " " + u.Host + p
+				}
+			} else if q, ok := sp.Input["query"].(string); ok && strings.TrimSpace(q) != "" {
+				q = strings.Join(strings.Fields(q), " ")
+				if len(q) > 48 {
+					q = q[:48] + "..."
+				}
+				label += " " + q
+			} else if id, ok := sp.Input["artifactId"].(string); ok && strings.TrimSpace(id) != "" {
+				id = strings.TrimSpace(id)
+				if len(id) > 24 {
+					id = id[:24] + "..."
+				}
+				label += " " + id
+			}
+		}
+		if sp.Status != "" && sp.Status != "ok" {
+			label += " (" + sp.Status + ")"
+		}
+		out = append(out, label)
+		if len(out) == 16 {
+			break
+		}
+	}
+	return out
+}
+
 // FormatPublicAgentResponse converts an internal AgentRunRecord into its public API JSON shape,
 // stripping internal fields (userId, prompt, urls, threadMemory) and scrubbing trace unless includeTrace is true.
 func FormatPublicAgentResponse(rec AgentRunRecord, includeTrace bool) map[string]any {
@@ -444,6 +504,11 @@ func FormatPublicAgentResponse(rec AgentRunRecord, includeTrace bool) map[string
 	if routedAdapters == nil {
 		routedAdapters = []string{}
 	}
+	candidateAdapters := rec.CandidateAdapters
+	if candidateAdapters == nil {
+		candidateAdapters = []string{}
+	}
+	usedAdapters := usedAdaptersFromRecord(rec)
 	sources := rec.Sources
 	if sources == nil {
 		sources = []AgentSourceRef{}
@@ -463,6 +528,9 @@ func FormatPublicAgentResponse(rec AgentRunRecord, includeTrace bool) map[string
 		"zeroDataRetention": rec.ZeroDataRetention,
 		"llmUsed":           rec.LLMUsed,
 		"routedAdapters":    routedAdapters,
+		"candidateAdapters": candidateAdapters,
+		"usedAdapters":      usedAdapters,
+		"stepsSummary":      stepsSummaryFromRecord(rec),
 		"sources":           sources,
 		"createdAt":         formatEpochMillisISO(rec.CreatedAt),
 		"updatedAt":         formatEpochMillisISO(rec.UpdatedAt),

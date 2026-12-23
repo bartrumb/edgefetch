@@ -1352,12 +1352,14 @@ type SalaryReport struct {
 	Query        SalaryQuery       `json:"query"`
 	Matched      int               `json:"matched"`
 	Postings     int               `json:"postings"`
+	DedupedFrom  int               `json:"dedupedFrom,omitempty"`
 	Currency     string            `json:"currency"`
-	Basis        string            `json:"basis"`
+	CurrencyNote string            `json:"currencyNote,omitempty"`
+	Basis        string            `json:"basis,omitempty"`
 	Currencies   map[string]int    `json:"currencies"`
-	Midpoint     SalaryStats       `json:"midpoint"`
-	Min          SalaryStats       `json:"min"`
-	Max          SalaryStats       `json:"max"`
+	Midpoint     *SalaryStats      `json:"midpoint"`
+	Min          *SalaryStats      `json:"min"`
+	Max          *SalaryStats      `json:"max"`
 	BySeniority  []SalaryBreakdown `json:"bySeniority"`
 	ByLocation   []SalaryBreakdown `json:"byLocation"`
 	TopCompanies []SalaryBreakdown `json:"topCompanies"`
@@ -1622,7 +1624,9 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 	}
 	sort.Strings(others)
 	if len(others) > 0 {
-		notes = append(notes, "excluded postings in other currencies ("+strings.Join(others, ", ")+"); pass currency to view them")
+		msg := "excluded postings in other currencies (" + strings.Join(others, ", ") + "); pass currency to view them"
+		rep.CurrencyNote = msg
+		notes = append(notes, msg)
 	}
 
 	// 5. Basis.
@@ -1645,6 +1649,9 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 		}
 	}
 	rep.Postings = len(sel)
+	if rep.Postings > 0 {
+		rep.DedupedFrom = rep.Postings
+	}
 
 	// 6. Cluster collapse.
 	clusters := map[string]*salaryCluster{}
@@ -1704,9 +1711,16 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 			coLabel[ck] = c.rep.Company
 		}
 	}
-	rep.Midpoint = ComputeSalaryStats(mids)
-	rep.Min = ComputeSalaryStats(mins)
-	rep.Max = ComputeSalaryStats(maxs)
+	if rep.Matched > 0 {
+		mid := ComputeSalaryStats(mids)
+		minS := ComputeSalaryStats(mins)
+		maxS := ComputeSalaryStats(maxs)
+		rep.Midpoint = &mid
+		rep.Min = &minS
+		rep.Max = &maxS
+	} else {
+		rep.Basis = ""
+	}
 	rep.BySeniority = buildSalaryBreakdown(bySen, nil, 0)
 	rep.ByLocation = buildSalaryBreakdown(byLoc, nil, salaryTopN)
 	rep.TopCompanies = buildSalaryBreakdown(byCo, coLabel, salaryTopN)
@@ -1823,9 +1837,9 @@ func FormatSalaryReportMarkdown(rep SalaryReport) string {
 			" postings) from official ATS boards; annualized " + rep.Currency + ", basis " + rep.Basis + ".\n\n")
 		sb.WriteString("| " + rep.Currency + " / year | P10 | P25 | Median | P75 | P90 | Mean |\n")
 		sb.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
-		sb.WriteString(salaryStatsRow("Midpoint", rep.Midpoint))
-		sb.WriteString(salaryStatsRow("Range min", rep.Min))
-		sb.WriteString(salaryStatsRow("Range max", rep.Max))
+		sb.WriteString(salaryStatsRow("Midpoint", *rep.Midpoint))
+		sb.WriteString(salaryStatsRow("Range min", *rep.Min))
+		sb.WriteString(salaryStatsRow("Range max", *rep.Max))
 		writeGroup := func(heading string, rows []SalaryBreakdown) {
 			if len(rows) == 0 {
 				return

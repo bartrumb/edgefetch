@@ -338,9 +338,16 @@ func TestExecuteMapDiscoversMergesAndOrders(t *testing.T) {
 	if sm := srcs[3].(map[string]any); sm["source"] != "sitemap" || sm["cached"] != true || sm["outcome"] != "skip" || sm["status"] != 404.0 {
 		t.Fatalf("cached sitemap source = %v", sm)
 	}
-	// search=voice: /voice-agents ranks first; /billing/invoices never matches.
+	// search=voice: /voice-agents ranks first; /billing/invoices never matches; entries carry positive score.
 	if !reflect.DeepEqual(got["links"], []any{o + "/voice-agents"}) {
 		t.Fatalf("search links = %v", got["links"])
+	}
+	entries := got["entries"].([]any)
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 filtered entry, got %v", entries)
+	}
+	if sc, ok := entries[0].(map[string]any)["score"].(float64); !ok || sc <= 0 {
+		t.Fatalf("expected positive relevance score on search-filtered map entry, got %v", entries[0])
 	}
 }
 

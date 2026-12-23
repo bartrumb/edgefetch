@@ -98,6 +98,8 @@ type AsyncJobRecord struct {
 	RootURL      string            `json:"rootUrl,omitempty"`
 	Visibility   string            `json:"visibility,omitempty"`
 	CollectionID string            `json:"collectionId,omitempty"`
+	Limit        int               `json:"limit,omitempty"`
+	MaxDepth     *int              `json:"maxDepth,omitempty"`
 	Data         []map[string]any  `json:"data,omitempty"`
 	Errors       []map[string]any  `json:"errors,omitempty"`
 	Trace        []crawl.TraceStep `json:"trace,omitempty"`

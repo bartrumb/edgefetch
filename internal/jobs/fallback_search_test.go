@@ -9,7 +9,7 @@ func TestPlanFallbackSearchIsOptIn(t *testing.T) {
 	}
 	base.Enabled = true
 	p := PlanFallbackSearch(base)
-	if !p.Run || p.Query != "Examplecorp Platform Engineer careers" || p.Limit != FallbackSearchMaxLeads {
+	if !p.Run || p.Query != `"Examplecorp" Platform Engineer careers` || p.Limit != FallbackSearchMaxLeads {
 		t.Fatalf("opted-in coverage none: got %+v", p)
 	}
 	for _, cov := range []JobsCoverage{CoveragePartial, CoverageFull} {
@@ -23,7 +23,7 @@ func TestPlanFallbackSearchIsOptIn(t *testing.T) {
 
 func TestPlanFallbackSearchUsesDomainWhenNoCompany(t *testing.T) {
 	p := PlanFallbackSearch(FallbackSearchPlanInput{Enabled: true, Coverage: CoverageNone, Query: "  data   engineer ", Domains: []string{"https://www.example.com/careers"}})
-	if !p.Run || p.Query != "example.com data engineer careers" {
+	if !p.Run || p.Query != `"example.com" data engineer careers` {
 		t.Fatalf("got %+v", p)
 	}
 	if PlanFallbackSearch(FallbackSearchPlanInput{Enabled: true, Coverage: CoverageNone}).Run {
@@ -32,14 +32,14 @@ func TestPlanFallbackSearchUsesDomainWhenNoCompany(t *testing.T) {
 }
 
 func TestBuildUnverifiedLeadsFlagsAndFilters(t *testing.T) {
-	leads := BuildUnverifiedLeads([]FallbackSearchHit{
+	leads := BuildUnverifiedLeadsForCompany([]FallbackSearchHit{
 		{Title: "Careers at Examplecorp", URL: "https://careers.example.com/jobs#top", Snippet: "Open roles"},
 		{Title: "dup", URL: "https://careers.example.com/jobs"},
 		{Title: "insecure", URL: "http://careers.example.com/other"},
 		{Title: "creds", URL: "https://user:pw@example.com/x"},
 		{Title: "", URL: "https://jobs.example.org/role/1", Description: "  Role   description "},
 		{Title: "bad", URL: "::not a url"},
-	}, 0)
+	}, 0, "", nil)
 	if len(leads) != 2 {
 		t.Fatalf("want 2 leads, got %d: %+v", len(leads), leads)
 	}
@@ -51,7 +51,31 @@ func TestBuildUnverifiedLeadsFlagsAndFilters(t *testing.T) {
 	if leads[0].URL != "https://careers.example.com/jobs" || leads[1].Title != "jobs.example.org" || leads[1].Snippet != "Role description" {
 		t.Fatalf("unexpected leads: %+v", leads)
 	}
-	if got := BuildUnverifiedLeads(nil, 5); got == nil || len(got) != 0 {
+	if got := BuildUnverifiedLeadsForCompany(nil, 5, "", nil); got == nil || len(got) != 0 {
 		t.Fatalf("no hits must give an empty, non-nil slice, got %#v", got)
+	}
+}
+
+func TestBuildUnverifiedLeadsUnwrapsRedirectsAndDropsOffCompanyNoise(t *testing.T) {
+	hits := []FallbackSearchHit{
+		// Opaque google.com/goto wrapper without destination URL -> must drop.
+		{Title: "Google Goto", URL: "https://www.google.com/goto?id=abc123", Snippet: "NotARealCompanyXYZ123"},
+		// Valid google.com/goto?url= wrapper to real company careers page -> unwrap and keep.
+		{Title: "NotARealCompanyXYZ123 Careers", URL: "https://www.google.com/goto?url=https%3A%2F%2Fnotarealcompanyxyz123.example%2Fcareers", Snippet: "Join our engineering team"},
+		// Valid google.com/url?q= wrapper to private IP -> must drop (SSRF guard).
+		{Title: "NotARealCompanyXYZ123 Internal", URL: "https://www.google.com/url?q=https%3A%2F%2F127.0.0.1%2Fcareers"},
+		// Generic off-company engineering career directories -> must drop.
+		{Title: "Engineering Jobs in Columbus, OH", URL: "https://www.indeed.com/q-engineering-l-columbus-oh-jobs.html", Snippet: "Find engineering careers near you"},
+		{Title: "NSPE Job Board", URL: "https://www.nspe.org/resources/career-center", Snippet: "Professional engineers careers"},
+		{Title: "O*NET OnLine Engineering", URL: "https://www.onetonline.org/find/career?c=15", Snippet: "Occupational engineering overview"},
+	}
+	leads := BuildUnverifiedLeadsForCompany(hits, 10, "NotARealCompanyXYZ123", nil)
+	if len(leads) != 1 || leads[0].URL != "https://notarealcompanyxyz123.example/careers" || leads[0].Verified {
+		t.Fatalf("expected only unwrapped company lead, got %+v", leads)
+	}
+	// When all hits are opaque wrappers or generic directories, result is empty non-nil slice.
+	noiseOnly := BuildUnverifiedLeadsForCompany(hits[3:], 10, "NotARealCompanyXYZ123", nil)
+	if noiseOnly == nil || len(noiseOnly) != 0 {
+		t.Fatalf("expected empty non-nil leads for off-company noise, got %#v", noiseOnly)
 	}
 }

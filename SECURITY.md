@@ -42,6 +42,18 @@ same address rules. If the sandbox is not available, as in a container without t
 overrides that; `EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1` forbids the override. Chromium and `pdftotext` start with a
 minimal environment, so they do not see your tokens.
 
+When a container or Home Assistant OS node runs with Chromium's inner user-namespace sandbox disabled (`browserSandbox: "off"`),
+`list_agents` reports `browserConfinement: "container-mac+loopback-proxy"`. The compensating isolation layers enforced on those
+nodes are:
+
+- **Process & MAC confinement:** the add-on drops from root to an unprivileged user before opening network connections, runs
+  under its container MAC / AppArmor profile, and controls Chromium over an unnamed stdio pipe with no remote-debugging TCP port.
+- **Credential isolation:** Chromium starts with a scrubbed minimal environment containing zero Hub, OAuth, vault, or API tokens.
+- **Filesystem & session isolation:** each browser instance uses a fresh ephemeral temporary profile directory (no host cookies
+  or saved logins) that is removed on exit.
+- **Local-network / SSRF isolation:** Chromium has no direct DNS or egress; every navigation, redirect, and subresource request
+  transits the node's loopback proxy, which re-validates post-DNS resolved IPs to allow public `https` on port 443 only.
+
 **The local API** (`edgefetch serve`, `desktop`) works without a token on loopback only. It rejects requests with a
 foreign `Host` or `Origin`, so a web page in your browser cannot use it.
 

@@ -62,7 +62,7 @@ func TestExecuteJobsFallbackSearchReturnsUnverifiedLeads(t *testing.T) {
 	if st != http.StatusOK || out["coverage"] != "none" {
 		t.Fatalf("status=%d coverage=%v", st, out["coverage"])
 	}
-	if got.Query != "Examplecorp Engineer careers" {
+	if got.Query != `"Examplecorp" Engineer careers` {
 		t.Fatalf("search query = %q", got.Query)
 	}
 	leads, _ := out["unverifiedLeads"].([]jobs.UnverifiedLead)

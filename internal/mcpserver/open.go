@@ -124,6 +124,7 @@ type State struct {
 	Action        string          `json:"action,omitempty"`
 	Fields        object          `json:"fields,omitempty"` // of every result in this version
 	Echo          object          `json:"echo,omitempty"`   // fields of the call that the reply repeats
+	ArtifactID    string          `json:"artifactId,omitempty"`
 	PagedArtifact string          `json:"pagedArtifact,omitempty"`
 	Warning       string          `json:"warning,omitempty"`
 	Unknown       string          `json:"unknown,omitempty"` // names of arguments that the tool does not have

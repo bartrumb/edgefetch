@@ -115,11 +115,48 @@ var (
 		"retrieve": true, "look": true, "using": true, "use": true, "official": true, "info": true,
 		"information": true, "details": true, "data": true, "json": true, "url": true, "urls": true, "link": true,
 		"links": true, "web": true, "online": true, "open": true,
+		"only": true, "read-only": true, "readonly": true, "without": true, "strictly": true,
+		"extractor": true, "extractors": true, "metadata": true, "onsite": true, "form": true, "forms": true,
+		"signup": true, "tag": true, "tags": true, "yields": true, "article": true, "articles": true,
+		"client": true, "clients": true, "server": true, "servers": true, "local": true, "remote": true,
+		"stdio": true, "http": true, "https": true, "transport": true, "schema": true, "tool": true, "tools": true,
+		"config": true, "configuration": true, "doc": true, "docs": true, "documentation": true, "guide": true,
+		"guides": true, "quickstart": true, "support": true, "supported": true, "connection": true, "connections": true,
+		"mode": true, "modes": true, "type": true, "types": true, "name": true, "names": true, "field": true,
+		"fields": true, "value": true, "values": true, "object": true, "array": true, "string": true, "boolean": true,
+		"table": true, "section": true, "sections": true, "format": true, "formats": true, "source": true,
+		"sources": true, "option": true, "options": true,
 	}
 
 	defaultCatalogOnce   sync.Once
 	cachedIndexedCatalog []indexedAdapterEntry
 )
+
+func isASCIIAlphaNum(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+}
+
+// hasBoundedPhrase reports whether phrase occurs in haystack with non-alphanumeric boundaries on both sides.
+func hasBoundedPhrase(haystack, phrase string) bool {
+	if phrase == "" || len(phrase) > len(haystack) {
+		return false
+	}
+	for start := 0; start <= len(haystack)-len(phrase); {
+		idx := strings.Index(haystack[start:], phrase)
+		if idx < 0 {
+			return false
+		}
+		pos := start + idx
+		leftOK := pos == 0 || !isASCIIAlphaNum(haystack[pos-1])
+		rightPos := pos + len(phrase)
+		rightOK := rightPos == len(haystack) || !isASCIIAlphaNum(haystack[rightPos])
+		if leftOK && rightOK {
+			return true
+		}
+		start = pos + 1
+	}
+	return false
+}
 
 func buildBoundaryTokenSet(s string) map[string]bool {
 	parts := reBoundarySplit.Split(strings.ToLower(s), -1)
@@ -254,6 +291,7 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 		}
 		score := 0.0
 		hostMatched := false
+		domainInPrompt := false
 		for _, cleanDom := range entry.cleanDomains {
 			for _, uh := range urlHosts {
 				if uh == cleanDom || strings.HasSuffix(uh, "."+cleanDom) {
@@ -261,12 +299,15 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 					hostMatched = true
 				}
 			}
-			if strings.Contains(qLower, cleanDom) {
+			if hasBoundedPhrase(qLower, cleanDom) {
 				score += 18
+				domainInPrompt = true
 			}
 		}
 
-		if strings.Contains(qLower, entry.idSpaced) || qTokenSet[entry.idLower] {
+		explicitIDMatch := (len(entry.idLower) >= 4 && qTokenSet[entry.idLower]) ||
+			(len(entry.idSpaced) >= 4 && hasBoundedPhrase(qLower, entry.idSpaced))
+		if explicitIDMatch || qTokenSet[entry.idLower] {
 			score += 14
 		}
 
@@ -294,6 +335,22 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 				}
 				continue
 			}
+			if input.Routing {
+				if !strings.ContainsAny(tok, "._-") {
+					if entry.idNameTokens[tok] {
+						score += 6
+					} else if entry.searchableTokens[tok] {
+						score += 2.5
+					}
+				} else {
+					if hasBoundedPhrase(entry.idLower, tok) || hasBoundedPhrase(entry.nameLower, tok) {
+						score += 6
+					} else if hasBoundedPhrase(entry.searchable, tok) {
+						score += 2.5
+					}
+				}
+				continue
+			}
 			if strings.Contains(entry.idLower, tok) || strings.Contains(entry.nameLower, tok) {
 				score += 6
 			} else if strings.Contains(entry.searchable, tok) {
@@ -303,6 +360,9 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 
 		if score > 0 && boostedCategories[adapter.Category] {
 			score += 3
+		}
+		if input.Routing && len(urlHosts) > 0 && !hostMatched && !domainInPrompt && !explicitIDMatch {
+			continue
 		}
 		if input.Routing && !hostMatched && score < RoutingMinKeywordScore {
 			continue

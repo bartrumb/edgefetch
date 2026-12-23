@@ -45,3 +45,31 @@ func TestSalaryAnswerAsksForASearchOnce(t *testing.T) {
 		t.Errorf("after the search: %+v, search again %v", a, search)
 	}
 }
+
+func TestSalaryAnswerExposesParsedDecisionsAndNullStatsWhenEmpty(t *testing.T) {
+	const now = int64(1_800_000_000_000)
+	req, refusal := ReadSalaryRequest(map[string]any{"title": "Chief Mushroom Officer"}, now)
+	if refusal != nil {
+		t.Fatalf("unexpected refusal: %+v", refusal)
+	}
+	ans, needs := req.Answer(nil, true)
+	if needs {
+		t.Fatalf("should not request another search when already refreshed")
+	}
+	if ans.Matched != 0 || ans.Midpoint != nil || ans.Min != nil || ans.Max != nil || ans.Basis != "" {
+		t.Fatalf("empty salary answer must null out percentile blocks and omit basis: %+v", ans)
+	}
+	if ans.Parsed.RawTitle != "Chief Mushroom Officer" ||
+		ans.Parsed.TitleFamily != "mushroom officer" ||
+		ans.Parsed.Seniority != "executive" ||
+		ans.Parsed.SenioritySource != "title" ||
+		ans.Parsed.RefreshedBecause != "thin" {
+		t.Fatalf("unexpected parsed metadata: %+v", ans.Parsed)
+	}
+
+	reqExplicit, _ := ReadSalaryRequest(map[string]any{"title": "Chief Mushroom Officer", "seniority": "director", "refresh": true}, now)
+	ansExplicit, _ := reqExplicit.Answer(nil, true)
+	if ansExplicit.Parsed.SenioritySource != "explicit" || ansExplicit.Parsed.RefreshedBecause != "requested" {
+		t.Fatalf("expected explicit seniority and requested refresh reason, got %+v", ansExplicit.Parsed)
+	}
+}

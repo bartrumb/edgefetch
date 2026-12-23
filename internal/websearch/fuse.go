@@ -444,7 +444,7 @@ type Result struct {
 	Content        string   `json:"content"`
 	Score          float64  `json:"score"`
 	Provider       string   `json:"provider"`
-	Providers      []string `json:"providers"`
+	Providers      []string `json:"providers,omitempty"`
 	CanonicalTitle string   `json:"canonicalTitle,omitempty"`
 	Lang           string   `json:"lang,omitempty"`
 	// RRFScore is the fused score and ScoreBreakdown its per-source parts (they sum to it); Score is RRFScore
@@ -531,7 +531,7 @@ func Finalize(pool []Entry, maxResults int, order []int, blended []float64, opts
 
 // Detail levels for search results.
 const (
-	// DetailCompact returns title, URL, a short snippet and the score only.
+	// DetailCompact returns title, URL, a short snippet, score and primary provider only.
 	DetailCompact = "compact"
 	// DetailStandard (the default) adds the full snippet, providers, canonical title and language.
 	DetailStandard = "standard"
@@ -565,7 +565,13 @@ func applyDetail(rs []Result, detail string) []Result {
 		return rs
 	case DetailCompact:
 		for i := range rs {
-			rs[i] = Result{Title: rs[i].Title, URL: rs[i].URL, Content: capRunes(rs[i].Content, CompactSnippetChars), Score: rs[i].Score}
+			rs[i] = Result{
+				Title:    rs[i].Title,
+				URL:      rs[i].URL,
+				Content:  capRunes(rs[i].Content, CompactSnippetChars),
+				Score:    rs[i].Score,
+				Provider: rs[i].Provider,
+			}
 		}
 		return rs
 	}

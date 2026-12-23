@@ -118,7 +118,7 @@ func jobsPayload(payload map[string]any) (map[string]any, []string) {
 		fill("minBase", f)
 	}
 	var pages []string
-	for _, u := range append([]string{strField(payload["url"])}, stringSliceField(payload["urls"])...) {
+	for _, u := range append([]string{strField(payload["boardUrl"]), strField(payload["url"])}, stringSliceField(payload["urls"])...) {
 		if u = strings.TrimSpace(u); u == "" {
 			continue
 		}

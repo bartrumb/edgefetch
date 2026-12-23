@@ -14,6 +14,7 @@ type mapEntry struct {
 	Title       string `json:"title,omitempty"`
 	Description string `json:"description,omitempty"`
 	Source      string `json:"source"`
+	Score       int    `json:"score,omitempty"`
 }
 
 // orderedMapEntries keeps discovered entries in insertion order, like a JavaScript Map.

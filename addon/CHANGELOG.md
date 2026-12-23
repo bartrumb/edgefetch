@@ -2,9 +2,52 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.9.8] - 2026-12-23
+
+### Added
+- **Provider-neutral MCP conformance and artifact-paging regression suites.** Added `internal/mcpserver/conformance_test.go`
+  and `hub/test/mcp-provider-conformance.test.ts` validating output serialization invariants across all 20 canonical MCP tools
+  and all supported protocol versions, including simulated ChatGPT MCP bridge unwrapping, `scrape(maxChars)` to `read_artifact`
+  paging, `search_artifact` offset handoff, and `fetch_batch` raw JSON artifact retrieval.
+- **Explicit `usedAdapters`, `candidateAdapters`, and `stepsSummary` diagnostics on `agent` responses.** `FormatPublicAgentResponse`
+  now separates adapters/connectors that actually extracted cited sources (`usedAdapters`) from pre-fetch router candidates
+  (`candidateAdapters`) alongside backward-compatible `routedAdapters`, and emits a concise secret-free `stepsSummary` even
+  when `trace: true` is not requested.
+- **Agent ergonomics across `scrape`, `jobs`, `salaries`, `map`, and `fetch_url`.** Truncated MCP `scrape` replies include a
+  ready-to-use `nextCall` (`{ tool: "read_artifact", arguments: { artifactId, offset } }`); `jobs` accepts an explicit
+  `boardUrl` override and adds a recovery `suggestion` when `coverage: "none"`; `salaries` exposes top-level `dedupedFrom`
+  and `currencyNote` when multiple currencies appeared in raw postings; filtered `map` calls (`search` set) include per-entry
+  relevance `score`; `fetch_url` adds a `hint` on `200 OK` HTML reminding callers to prefer `scrape`/`extract`; and `agent.llm`
+  schemas include concrete OpenAI, Anthropic, and Ollama JSON examples.
+- **Browser confinement documentation in `SECURITY.md`.** Documented what `browserConfinement: "container-mac+loopback-proxy"`
+  means when `browserSandbox: "off"` on container and Home Assistant OS nodes, covering non-root MAC/AppArmor confinement,
+  pipe-only CDP without a TCP port, scrubbed token-free process environments, ephemeral temporary profiles, and post-DNS
+  loopback SSRF proxy validation.
 
 ### Fixed
+- **MCP `read_artifact` no longer collides with `CallToolResult.content` in ChatGPT MCP clients.** MCP `read_artifact` now
+  projects the slice payload from top-level `"content"` to `"text"` (matching `search_artifact`), always echoes `"ok": true`
+  and `"artifactId"`, and omits top-level `"content"` and `"markdown"` keys on MCP while keeping REST `GET /v1/artifacts/{id}`
+  and SDK contracts unchanged.
+- **Stricter agent adapter routing eliminates false-positive keyword matches.** `FindRelevantAdapters` in `Routing` mode now
+  uses whole-token and bounded-phrase matching, ignores generic documentation/extraction modifier words, and does not
+  pre-route off-host site adapters (such as `klaviyo-attentive-forms`) when explicit seed URLs are provided on an unindexed
+  host.
+- **`crawl` status replies now echo the crawl's configured `limit` and `maxDepth`.** Previously `StatusReply` wrote the
+  status pagination slice default (`25`) into `"limit"` and omitted `maxDepth`; responses now report the crawl's actual
+  configured `limit` and `maxDepth` alongside `pageLimit` for status pagination.
+- **`jobs` `fallbackSearch` quotes the company phrase, unwraps/drops search redirect wrappers, and drops off-company leads.**
+  `PlanFallbackSearch` now builds `"<company>" <query> careers`, and `unverifiedLeads` unwraps valid public `https://`
+  targets from search redirect wrappers (`google.com/goto`, `google.com/url`, `bing.com/ck/a`, `duckduckgo.com/l/`) while
+  dropping opaque wrappers and unrelated generic job-directory hits.
+- **`salaries` returns `null` percentile blocks when `matched` is 0 and exposes top-level `parsed` metadata.** Empty salary
+  reports no longer emit zero-filled `p10`..`mean` objects or `basis: "all"`, and every `salaries` reply includes `parsed`
+  (`rawTitle`, `titleFamily`, `seniority`, `senioritySource`, `refreshedBecause`) documenting title normalization and why a
+  live jobs refresh ran.
+- **`interact` returns `actions` only without duplicating `actionResults`.** Eliminates redundant payload doubling on
+  multi-step interactive browser calls across both REST and MCP.
+- **Compact search results (`detail: "compact"`) preserve `provider` provenance and omit `providers: null`.** Compact mode
+  now trims snippet length without erasing which search provider produced the hit.
 - **Long JSON results in `/admin` scroll inside their box.** A result in the fetch tester or the connector test used to make
   the whole page as wide as its longest line.
 - **A page that needs a browser reaches a node that has one (Cloudflare hub).** Such a page gave its real text or almost

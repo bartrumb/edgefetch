@@ -16,6 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/inlinebody"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
@@ -293,23 +294,30 @@ type RefusedPage struct {
 
 // ShapeReplyInput holds lightweight metadata from a node's HTTP reply (never large page bodies).
 type ShapeReplyInput struct {
-	Path             string        `json:"path"`
-	SiteID           string        `json:"siteId"`
-	HeaderVia        string        `json:"headerVia"`
-	BodyVia          string        `json:"bodyVia"`
-	SessionID        string        `json:"sessionId"`
-	KeepSession      bool          `json:"keepSession"`
-	HasFailedResults bool          `json:"hasFailedResults"`
-	Refused          []RefusedPage `json:"refused"`
+	Path             string           `json:"path"`
+	SiteID           string           `json:"siteId"`
+	HeaderVia        string           `json:"headerVia"`
+	BodyVia          string           `json:"bodyVia"`
+	SessionID        string           `json:"sessionId"`
+	KeepSession      bool             `json:"keepSession"`
+	HasFailedResults bool             `json:"hasFailedResults"`
+	HasActions       bool             `json:"hasActions,omitempty"`
+	UnverifiedLeads  []map[string]any `json:"unverifiedLeads,omitempty"`
+	Company          string           `json:"company,omitempty"`
+	Domains          []string         `json:"domains,omitempty"`
+	Refused          []RefusedPage    `json:"refused"`
 }
 
 // ShapeReplyOutput describes the small field updates the Worker applies to a node reply.
 type ShapeReplyOutput struct {
-	Via            string           `json:"via"`
-	SetBodyVia     string           `json:"setBodyVia,omitempty"`
-	SetSessionID   string           `json:"setSessionId,omitempty"`
-	DeleteSession  bool             `json:"deleteSession,omitempty"`
-	AppendedFailed []map[string]any `json:"appendedFailed,omitempty"`
+	Via                    string                `json:"via"`
+	SetBodyVia             string                `json:"setBodyVia,omitempty"`
+	SetSessionID           string                `json:"setSessionId,omitempty"`
+	DeleteSession          bool                  `json:"deleteSession,omitempty"`
+	DeleteActionResults    bool                  `json:"deleteActionResults,omitempty"`
+	ReplaceUnverifiedLeads bool                  `json:"replaceUnverifiedLeads,omitempty"`
+	UnverifiedLeads        []jobs.UnverifiedLead `json:"unverifiedLeads,omitempty"`
+	AppendedFailed         []map[string]any      `json:"appendedFailed,omitempty"`
 }
 
 // ShapeReply computes caller-facing via, interact sessionId prefixing/stripping, and merged failedResults entries.
@@ -328,6 +336,13 @@ func ShapeReply(in ShapeReplyInput) ShapeReplyOutput {
 		} else {
 			out.DeleteSession = true
 		}
+		if in.HasActions {
+			out.DeleteActionResults = true
+		}
+	}
+	if in.Path == "/v1/jobs" && len(in.UnverifiedLeads) > 0 {
+		out.ReplaceUnverifiedLeads = true
+		out.UnverifiedLeads = jobs.CleanUnverifiedLeadMaps(in.UnverifiedLeads, in.Company, in.Domains)
 	}
 	if (in.HasFailedResults || in.Path == "/v1/scrape") && len(in.Refused) > 0 {
 		out.AppendedFailed = make([]map[string]any, 0, len(in.Refused))

@@ -256,4 +256,23 @@ func TestReadMultiURLScrapePlan(t *testing.T) {
 	if err != nil || !hpKeep.ShouldIndex {
 		t.Fatalf("non-ephemeral multi-URL scrape with collectionId must index: hp=%+v err=%v", hpKeep, err)
 	}
+
+	// ShapeReply strips duplicate actionResults on /v1/interact and cleans google.com/goto & off-company leads on /v1/jobs.
+	intShaped := ShapeReply(ShapeReplyInput{Path: "/v1/interact", SiteID: "s1", HasActions: true})
+	if !intShaped.DeleteActionResults {
+		t.Fatalf("expected ShapeReply DeleteActionResults on /v1/interact with actions, got %+v", intShaped)
+	}
+	jobsShaped := ShapeReply(ShapeReplyInput{
+		Path:    "/v1/jobs",
+		SiteID:  "s1",
+		Company: "NotARealCompanyXYZ123",
+		UnverifiedLeads: []map[string]any{
+			{"title": "Wrapper", "url": "https://www.google.com/goto?id=999", "snippet": "NotARealCompanyXYZ123"},
+			{"title": "Indeed Generic", "url": "https://www.indeed.com/q-engineering-jobs.html", "snippet": "Engineering jobs"},
+			{"title": "Unwrapped Real", "url": "https://www.google.com/goto?url=https%3A%2F%2Fnotarealcompanyxyz123.example%2Fcareers", "snippet": "Careers"},
+		},
+	})
+	if !jobsShaped.ReplaceUnverifiedLeads || len(jobsShaped.UnverifiedLeads) != 1 || jobsShaped.UnverifiedLeads[0].URL != "https://notarealcompanyxyz123.example/careers" {
+		t.Fatalf("expected ShapeReply to unwrap valid lead and drop goto/generic leads, got %+v", jobsShaped)
+	}
 }

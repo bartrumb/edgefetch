@@ -138,6 +138,9 @@ func (reply *Reply) single(r Result) {
 			reply.Fields["outcome"] = outcome
 		}
 	}
+	if !reply.IsError && outcome == "ok" && (mediaType(r.ContentType) == "text/html" || mediaType(r.ContentType) == "application/xhtml+xml") {
+		reply.Fields["hint"] = "Raw HTML returned; prefer scrape (1-15 URLs) or extract (query-ranked passages) for clean main-content Markdown and metadata."
+	}
 }
 
 func refusedOutcomes(refused []Refusal) map[string]int {

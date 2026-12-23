@@ -379,8 +379,21 @@ func TestAggregateSalariesFiltersAndBasis(t *testing.T) {
 		t.Fatalf("company filter: %d", rep5.Matched)
 	}
 	empty := AggregateSalaries(nil, SalaryQuery{TitleFamily: "astronaut"})
-	if empty.Matched != 0 || empty.Sample == nil || empty.BySeniority == nil || !strings.Contains(empty.Markdown, "No employer-posted") {
-		t.Fatalf("empty report: %+v", empty)
+	if empty.Matched != 0 || empty.Midpoint != nil || empty.Min != nil || empty.Max != nil || empty.Basis != "" || empty.Sample == nil || empty.BySeniority == nil || !strings.Contains(empty.Markdown, "No employer-posted") {
+		t.Fatalf("empty report must have nil stats and empty basis: %+v", empty)
+	}
+	rawEmpty, err := json.Marshal(empty)
+	if err != nil {
+		t.Fatalf("marshal empty salary report: %v", err)
+	}
+	sEmpty := string(rawEmpty)
+	for _, want := range []string{`"midpoint":null`, `"min":null`, `"max":null`} {
+		if !strings.Contains(sEmpty, want) {
+			t.Fatalf("expected %s in empty salary JSON, got %s", want, sEmpty)
+		}
+	}
+	if strings.Contains(sEmpty, `"basis":`) {
+		t.Fatalf("empty salary JSON must omit basis, got %s", sEmpty)
 	}
 }
 
@@ -468,5 +481,21 @@ func TestSalaryRemoteLocationLabelPreservesRemoteContext(t *testing.T) {
 	rep := AggregateSalaries([]SalaryObservation{legacy}, SalaryQuery{TitleFamily: "forward deployed engineer", LocationBucket: "remote", NowMs: nowMs})
 	if rep.Matched != 1 || rep.Sample[0].Location != "Remote (San Francisco)" {
 		t.Fatalf("expected legacy remote sample location 'Remote (San Francisco)', got %+v", rep.Sample)
+	}
+}
+
+func TestAggregateSalariesDedupedFromAndCurrencyNote(t *testing.T) {
+	nowMs := parseSalaryTimeMs("2026-12-23")
+	obs := []SalaryObservation{
+		obsFixture("https://x.example/1", "Acme", "software engineer", "senior", "metro:new-york", "US", "USD", 180000, 220000, nowMs),
+		obsFixture("https://x.example/2", "Acme", "software engineer", "senior", "metro:austin", "US", "USD", 180000, 220000, nowMs),
+		obsFixture("https://x.example/3", "Acme", "software engineer", "senior", "metro:london", "GB", "GBP", 110000, 130000, nowMs),
+	}
+	rep := AggregateSalaries(obs, SalaryQuery{TitleFamily: "software engineer", NowMs: nowMs})
+	if rep.Matched != 1 || rep.Postings != 2 || rep.DedupedFrom != 2 {
+		t.Fatalf("expected matched=1 postings=2 dedupedFrom=2, got matched=%d postings=%d dedupedFrom=%d", rep.Matched, rep.Postings, rep.DedupedFrom)
+	}
+	if !strings.Contains(rep.CurrencyNote, "GBP 1") {
+		t.Fatalf("expected currencyNote mentioning GBP 1, got %q", rep.CurrencyNote)
 	}
 }

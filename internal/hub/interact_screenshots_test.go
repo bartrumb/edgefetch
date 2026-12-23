@@ -37,6 +37,12 @@ func TestInteractActionScreenshotsForwardedOnlyBehindFlag(t *testing.T) {
 	if recOff.Code != http.StatusOK || bOff["actionScreenshots"] != nil {
 		t.Fatalf("expected actionScreenshots omitted when includeScreenshots=false, got code=%d body=%+v", recOff.Code, bOff)
 	}
+	if _, dup := bOff["actionResults"]; dup {
+		t.Fatalf("expected /v1/interact to return actions only (no duplicate actionResults), got %+v", bOff)
+	}
+	if acts, _ := bOff["actions"].([]any); len(acts) != 1 {
+		t.Fatalf("expected 1 action in /v1/interact actions, got %+v", bOff["actions"])
+	}
 
 	recOn, bOn := doJSONReq(t, rte.handler, "POST", "/v1/interact", map[string]any{
 		"url":                "https://example.com/",

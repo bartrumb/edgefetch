@@ -99,6 +99,7 @@ type AgentRunRecord struct {
 	LLMUsed               bool             `json:"llmUsed"`
 	LLMInfo               map[string]any   `json:"llmInfo,omitempty"`
 	RoutedAdapters        []string         `json:"routedAdapters"`
+	CandidateAdapters     []string         `json:"candidateAdapters,omitempty"`
 	Sources               []AgentSourceRef `json:"sources"`
 	Data                  any              `json:"data,omitempty"`
 	HasData               bool             `json:"hasData,omitempty"`

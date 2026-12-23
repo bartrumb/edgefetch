@@ -1,0 +1,294 @@
+package mcpserver
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// simulateChatGPTMCPBridge models the ChatGPT MCP connector result unwrapper:
+// it reads result.content[0].text, parses JSON when the text is a JSON object,
+// and if that parsed object itself contains a top-level "content" key (colliding
+// with MCP CallToolResult.content: ContentBlock[]), attempts to unwrap it as an
+// inner CallToolResult — dropping non-array "content" and returning {}.
+func simulateChatGPTMCPBridge(reply object) map[string]any {
+	result, _ := reply["result"].(object)
+	if result == nil {
+		return map[string]any{}
+	}
+	blocks, _ := result["content"].([]object)
+	if len(blocks) == 0 {
+		return map[string]any{}
+	}
+	text, _ := blocks[0]["text"].(string)
+	if text == "" {
+		return map[string]any{}
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(text), &parsed); err != nil || parsed == nil {
+		if sc, ok := result["structuredContent"]; ok {
+			raw, _ := json.Marshal(sc)
+			var out map[string]any
+			if json.Unmarshal(raw, &out) == nil && out != nil {
+				return out
+			}
+		}
+		return map[string]any{"_rawText": text}
+	}
+	if innerContent, hasContent := parsed["content"]; hasContent {
+		if sc, ok := parsed["structuredContent"].(map[string]any); ok {
+			return sc
+		}
+		if innerBlocks, ok := innerContent.([]any); ok {
+			for _, b := range innerBlocks {
+				if m, ok := b.(map[string]any); ok && m["type"] == "text" {
+					if s, ok := m["text"].(string); ok {
+						return map[string]any{"_rawText": s}
+					}
+				}
+			}
+		}
+		return map[string]any{}
+	}
+	return parsed
+}
+
+// TestMCPReadArtifactAvoidsContentKeyCollisionAndEchoesMetadata proves that
+// read_artifact MCP replies rename "content" -> "text", omit reserved
+// CallToolResult envelope keys ("content", "structuredContent", "isError", "_meta"),
+// always echo ok:true + artifactId, and survive ChatGPT's MCP bridge unwrapper.
+func TestMCPReadArtifactAvoidsContentKeyCollisionAndEchoesMetadata(t *testing.T) {
+	cases := []struct {
+		name       string
+		artifactID string
+		argsJSON   string
+		body       map[string]any
+		wantClamp  bool
+	}{
+		{
+			name:       "markdown artifact unclamped",
+			artifactID: "md:fb34aa0b133b302b5fc57acafab9bb5d0cbc630e76c71d38e38c8baa427581de",
+			argsJSON:   `{"artifactId":"md:fb34aa0b133b302b5fc57acafab9bb5d0cbc630e76c71d38e38c8baa427581de","offset":422,"limit":1000}`,
+			body: map[string]any{
+				"blobSha256":    "md:fb34aa0b133b302b5fc57acafab9bb5d0cbc630e76c71d38e38c8baa427581de",
+				"contentSha256": "fb34aa0b133b302b5fc57acafab9bb5d0cbc630e76c71d38e38c8baa427581de",
+				"retention":     "stored",
+				"format":        "markdown",
+				"totalChars":    4441,
+				"totalBytes":    4447,
+				"offset":        422,
+				"limit":         1000,
+				"nextOffset":    1422,
+				"hasMore":       true,
+				"bodyEncoding":  "utf-8",
+				"content":       "## Read pages\n\nFull paged markdown slice.",
+			},
+		},
+		{
+			name:       "raw JSON artifact from fetch_batch",
+			artifactID: "e72ff4400b09d3118bc094ea94cadc2e865041e00de2b46d0e818c14e9fd2538",
+			argsJSON:   `{"artifactId":"e72ff4400b09d3118bc094ea94cadc2e865041e00de2b46d0e818c14e9fd2538"}`,
+			body: map[string]any{
+				"blobSha256":    "e72ff4400b09d3118bc094ea94cadc2e865041e00de2b46d0e818c14e9fd2538",
+				"contentSha256": "bab3dfd2a6c992e4bf589eee05fc9650cc9d6988660b947a7a87b99420d108f9",
+				"retention":     "transient",
+				"format":        "raw",
+				"totalChars":    42,
+				"totalBytes":    42,
+				"offset":        0,
+				"limit":         40000,
+				"nextOffset":    nil,
+				"hasMore":       false,
+				"bodyEncoding":  "utf-8",
+				"content":       `{"slideshow":{"title":"Sample Slide Show"}}`,
+			},
+		},
+		{
+			name:       "artifact set clamped above 40000 chars",
+			artifactID: "set:1111111111111111111111111111111111111111111111111111111111111111",
+			argsJSON:   `{"artifactId":"set:1111111111111111111111111111111111111111111111111111111111111111","limit":262144}`,
+			body: map[string]any{
+				"blobSha256":   "set:1111111111111111111111111111111111111111111111111111111111111111",
+				"format":       "raw",
+				"totalChars":   100000,
+				"offset":       0,
+				"limit":        40000,
+				"nextOffset":   40000,
+				"hasMore":      true,
+				"bodyEncoding": "utf-8",
+				"content":      "first 40000 chars of set",
+				"markdown":     "duplicate markdown field from store",
+			},
+			wantClamp: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("read_artifact", tc.argsJSON)))
+			if len(plan.Steps) != 1 || plan.Steps[0].Call == nil {
+				t.Fatalf("expected runnable read_artifact call, got %+v", plan)
+			}
+			call := plan.Steps[0].Call
+			answer := Finish(call.State, Outcome{Status: 200}, call.Body(tc.body))
+			answer.FillIn(tc.body)
+
+			unwrapped := simulateChatGPTMCPBridge(answer.Reply)
+			if len(unwrapped) == 0 {
+				t.Fatalf("ChatGPT MCP bridge collapsed read_artifact output to {}; raw text=%s", textIn(answer.Reply))
+			}
+			if unwrapped["ok"] != true {
+				t.Errorf("expected ok=true, got %v", unwrapped["ok"])
+			}
+			if unwrapped["artifactId"] != tc.artifactID {
+				t.Errorf("expected artifactId=%q, got %v", tc.artifactID, unwrapped["artifactId"])
+			}
+			if unwrapped["text"] != tc.body["content"] {
+				t.Errorf("expected text=%q, got %v", tc.body["content"], unwrapped["text"])
+			}
+			for _, forbidden := range []string{"content", "markdown", "structuredContent", "isError", "_meta"} {
+				if _, exists := unwrapped[forbidden]; exists {
+					t.Errorf("forbidden top-level key %q present in MCP read_artifact output: %v", forbidden, unwrapped)
+				}
+			}
+			if tc.wantClamp && unwrapped["limitClamped"] != true {
+				t.Errorf("expected limitClamped=true on clamped slice, got %v", unwrapped["limitClamped"])
+			}
+		})
+	}
+}
+
+// TestMCPAll20ToolsOutputSerializationInvariants verifies every MCP tool across
+// all supported protocol versions emits non-empty text blocks and never leaks
+// reserved MCP CallToolResult top-level keys inside its serialized JSON payload.
+func TestMCPAll20ToolsOutputSerializationInvariants(t *testing.T) {
+	sampleBodies := map[string]map[string]any{
+		"scrape":            {"ok": true, "url": "https://example.com/", "status": 200, "markdown": "# Example", "sourceUsed": "origin_html"},
+		"extract":           {"ok": true, "query": "install", "results": []any{map[string]any{"url": "https://example.com/", "chunks": []any{"step 1"}}}},
+		"map":               {"ok": true, "baseUrl": "https://example.com/", "links": []any{"https://example.com/docs"}},
+		"crawl":             {"ok": true, "crawlId": "crw_1", "status": "completed", "pages": []any{}},
+		"interact":          {"ok": true, "url": "https://example.com/", "finalUrl": "https://example.com/2", "markdown": "Page 2", "actions": []any{}},
+		"fetch_url":         {"ok": true, "httpStatus": 200, "results": []any{map[string]any{"url": "https://httpbin.org/json", "status": 200, "outcome": "ok"}}},
+		"fetch_batch":       {"ok": true, "httpStatus": 200, "results": []any{map[string]any{"url": "https://httpbin.org/json", "status": 200, "outcome": "ok"}}},
+		"search":            {"ok": true, "query": "edgefetch", "results": []any{map[string]any{"url": "https://edgefetch.dev/", "content": "nested snippet"}}},
+		"jobs":              {"ok": true, "jobs": []any{}, "total": 0},
+		"catalog":           {"ok": true, "products": []any{}, "total": 0},
+		"agent":             {"ok": true, "id": "agt_1", "status": "completed", "routedAdapters": []any{}, "candidateAdapters": []any{}, "usedAdapters": []any{}, "sources": []any{}},
+		"company":           {"ok": true, "domain": "example.com", "name": "Example Inc"},
+		"salaries":          {"ok": true, "role": "Engineer", "observations": []any{}},
+		"list_agents":       {"connected": 1, "agents": []any{map[string]any{"siteId": "node-1", "browserSandbox": "off", "capabilities": []any{"browser-v1"}}}, "affinities": []any{}},
+		"read_artifact":     {"blobSha256": "a" + strings.Repeat("0", 63), "format": "raw", "offset": 0, "limit": 100, "nextOffset": nil, "hasMore": false, "totalChars": 5, "content": "hello"},
+		"search_artifact":   {"ok": true, "artifactId": "a" + strings.Repeat("0", 63), "format": "raw", "matches": []any{map[string]any{"offset": 0, "line": 1, "length": 5, "text": "hello"}}},
+		"search_collection": {"hits": []any{map[string]any{"url": "https://example.com/", "snippet": "hello"}}},
+		"find_extractors":   {"matches": []any{map[string]any{"id": "github", "name": "GitHub"}}},
+		"discover_mcps":     {"ok": true, "servers": []any{map[string]any{"name": "docs", "description": "Docs server"}}},
+		"query_mcp":         {"ok": true, "server": "docs", "sanitized": true, "data": map[string]any{"answer": "ok"}},
+	}
+
+	allNames := ToolNames()
+	if len(allNames) != 20 {
+		t.Fatalf("expected 20 canonical MCP tools, got %d (%v)", len(allNames), allNames)
+	}
+	for _, version := range supportedVersions {
+		for _, toolName := range allNames {
+			body, ok := sampleBodies[toolName]
+			if !ok {
+				t.Fatalf("missing sample body for canonical tool %q", toolName)
+			}
+			headers := map[string]string{"version": version}
+			if version == modernVersion {
+				headers["method"] = "tools/call"
+				headers["name"] = toolName
+			}
+			argsJSON := `{}`
+			switch toolName {
+			case "scrape":
+				argsJSON = `{"url":"https://example.com/"}`
+			case "read_artifact":
+				argsJSON = `{"artifactId":"` + strings.Repeat("a", 64) + `"}`
+			case "search_artifact":
+				argsJSON = `{"artifactId":"` + strings.Repeat("a", 64) + `","text":"hello"}`
+			case "search_collection":
+				argsJSON = `{"query":"hello"}`
+			case "find_extractors":
+				argsJSON = `{"query":"github"}`
+			}
+			plan := Open(requestFrom(fullScopes, headers), []byte(callOf(toolName, argsJSON)))
+			if plan.Problem != nil || len(plan.Steps) != 1 || plan.Steps[0].Call == nil {
+				t.Fatalf("version=%s tool=%s failed to open: %+v", version, toolName, plan)
+			}
+			call := plan.Steps[0].Call
+			answer := Finish(call.State, Outcome{Status: 200}, call.Body(body))
+			answer.FillIn(body)
+
+			text := textIn(answer.Reply)
+			if strings.TrimSpace(text) == "" {
+				t.Fatalf("version=%s tool=%s emitted empty content[0].text", version, toolName)
+			}
+			unwrapped := simulateChatGPTMCPBridge(answer.Reply)
+			if len(unwrapped) == 0 {
+				t.Fatalf("version=%s tool=%s collapsed to {} under ChatGPT MCP bridge; text=%s", version, toolName, text)
+			}
+			if toolName == "discover_mcps" || toolName == "query_mcp" {
+				if !strings.HasPrefix(text, "<untrusted_mcp_output ") {
+					t.Errorf("version=%s tool=%s expected untrusted envelope, got %q", version, toolName, text[:min(40, len(text))])
+				}
+				continue
+			}
+			var parsed map[string]any
+			if err := json.Unmarshal([]byte(text), &parsed); err != nil || len(parsed) == 0 {
+				t.Fatalf("version=%s tool=%s did not emit a non-empty JSON object: err=%v text=%s", version, toolName, err, text)
+			}
+			for _, reserved := range []string{"content", "structuredContent", "isError", "_meta"} {
+				if _, exists := parsed[reserved]; exists {
+					t.Errorf("version=%s tool=%s emitted reserved CallToolResult key %q at top level: %s", version, toolName, reserved, text)
+				}
+			}
+		}
+	}
+}
+
+func TestMCPPass3ErgonomicsScrapeNextCallAndJobsSuggestionAndBoardURL(t *testing.T) {
+	// 1. Truncated scrape emits ready-to-use nextCall for read_artifact.
+	scrapePlan := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("scrape", `{"url":"https://example.com/","maxChars":500}`)))
+	if len(scrapePlan.Steps) != 1 || scrapePlan.Steps[0].Call == nil {
+		t.Fatalf("expected scrape call, got %+v", scrapePlan)
+	}
+	scrapeBody := map[string]any{
+		"ok": true, "url": "https://example.com/", "status": 200, "markdown": "partial",
+		"truncated": true, "markdownArtifactId": "md:" + strings.Repeat("a", 64), "nextOffset": 500,
+	}
+	scrapeCall := scrapePlan.Steps[0].Call
+	scrapeAns := Finish(scrapeCall.State, Outcome{Status: 200}, scrapeCall.Body(scrapeBody))
+	scrapeAns.FillIn(scrapeBody)
+	scrapeOut := simulateChatGPTMCPBridge(scrapeAns.Reply)
+	nextCall, _ := scrapeOut["nextCall"].(map[string]any)
+	nextArgs, _ := nextCall["arguments"].(map[string]any)
+	if nextCall["tool"] != "read_artifact" || nextArgs["artifactId"] != "md:"+strings.Repeat("a", 64) || nextArgs["offset"] != float64(500) {
+		t.Fatalf("expected scrape nextCall for read_artifact, got %#v", scrapeOut["nextCall"])
+	}
+
+	// 2. jobs with coverage="none" and no unverifiedLeads emits an actionable suggestion.
+	jobsPlan := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("jobs", `{"company":"NoBoardCo","boardUrl":"https://boards.greenhouse.io/noboardco"}`)))
+	if len(jobsPlan.Steps) != 1 || jobsPlan.Steps[0].Call == nil {
+		t.Fatalf("expected jobs call, got %+v", jobsPlan)
+	}
+	jobsCall := jobsPlan.Steps[0].Call
+	if jobsCall.State.Warning != "" {
+		t.Fatalf("boardUrl must be accepted without unknown-argument warning, got %q", jobsCall.State.Warning)
+	}
+	if _, hasBoardURL := jobsCall.Args["boardUrl"]; hasBoardURL {
+		t.Fatalf("boardUrl should be mapped into urls for older node compatibility, got args=%v", jobsCall.Args)
+	}
+	var forwardedURLs []string
+	if err := json.Unmarshal(jobsCall.Args["urls"], &forwardedURLs); err != nil || len(forwardedURLs) != 1 || forwardedURLs[0] != "https://boards.greenhouse.io/noboardco" {
+		t.Fatalf("expected boardUrl mapped to urls, got %s (%v)", string(jobsCall.Args["urls"]), err)
+	}
+	jobsBody := map[string]any{"ok": true, "coverage": "none", "count": 0, "jobs": []any{}}
+	jobsAns := Finish(jobsCall.State, Outcome{Status: 200}, jobsCall.Body(jobsBody))
+	jobsAns.FillIn(jobsBody)
+	jobsOut := simulateChatGPTMCPBridge(jobsAns.Reply)
+	if s, _ := jobsOut["suggestion"].(string); !strings.Contains(s, "fallbackSearch:true") || !strings.Contains(s, "boardUrl") {
+		t.Fatalf("expected recovery suggestion when coverage=none, got %#v", jobsOut["suggestion"])
+	}
+}

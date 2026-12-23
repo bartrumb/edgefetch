@@ -49,7 +49,7 @@ var tools = map[string]tool{
 	"fetch_url":         {scope: scopeFetch, readsPages: true, sites: theURL},
 	"fetch_batch":       {scope: scopeFetch, readsPages: true, sites: allURLs},
 	"search":            {scope: scopeRead, readsPages: true},
-	"jobs":              {scope: scopeFetch, readsPages: true},
+	"jobs":              {scope: scopeFetch, readsPages: true, args: jobsArgs},
 	"catalog":           {scope: scopeFetch, readsPages: true},
 	"agent":             {scope: scopeFetch, readsPages: true},
 	"company":           {scope: scopeFetch, readsPages: true},
@@ -138,6 +138,24 @@ func raws(fields object) map[string]json.RawMessage {
 	return out
 }
 
+func jobsArgs(args map[string]json.RawMessage, _ *State) map[string]json.RawMessage {
+	boardURL := strings.TrimSpace(textOf(args["boardUrl"]))
+	if boardURL == "" {
+		return args
+	}
+	out := maps.Clone(args)
+	delete(out, "boardUrl")
+	var urls []string
+	if raw := out["urls"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &urls)
+	}
+	if !slices.Contains(urls, boardURL) {
+		urls = append([]string{boardURL}, urls...)
+	}
+	out["urls"] = rawOf(urls)
+	return out
+}
+
 func scrapeArgs(args map[string]json.RawMessage, _ *State) map[string]json.RawMessage {
 	chars, _ := extract.ClampMCPInlineChars(wholeOf(args["maxChars"]), defaultScrapeChars, maxScrapeChars, isTrue(args["allowLarge"]))
 	name := "maxChars"
@@ -169,13 +187,15 @@ func lookup(args map[string]json.RawMessage) object {
 
 func readArtifactArgs(args map[string]json.RawMessage, call *State) map[string]json.RawMessage {
 	limit, clamped := extract.ClampMCPInlineChars(wholeOf(args["limit"]), defaultArtifactChars, maxArtifactChars, isTrue(args["allowLarge"]))
-	if clamped {
-		call.PagedArtifact = strings.TrimSpace(textOf(args["artifactId"]))
-		if call.PagedArtifact == "" {
-			call.PagedArtifact = lookup(args)["blobSha256"].(string)
-		}
-	}
 	out := lookup(args)
+	requested := strings.TrimSpace(textOf(args["artifactId"]))
+	if requested == "" {
+		requested, _ = out["blobSha256"].(string)
+	}
+	call.ArtifactID = requested
+	if clamped {
+		call.PagedArtifact = requested
+	}
 	out["offset"], out["limit"] = max(0, wholeOf(args["offset"])), limit
 	return raws(out)
 }

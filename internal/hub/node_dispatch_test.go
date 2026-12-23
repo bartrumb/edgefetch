@@ -1233,22 +1233,25 @@ func TestTargetAgentWaitsForBusyNodeWhenFallbackCrawlerConfigured(t *testing.T) 
 		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/agent-wait", Kind: classify.KindPage}},
 	}, "agent", "", nil)
 	<-released
-	if err != nil || status != http.StatusOK || via != "agent:one" || len(reply.Results) != 1 || fallbackHits.Load() != 0 {
+	if err != nil || status != http.StatusOK || via != "agent:one" || len(reply.Results) != 1 || reply.Results[0].Outcome != classify.OutcomeOK || fallbackHits.Load() != 0 {
 		t.Fatalf("target=agent with FallbackCrawler: status=%d via=%q fallbackHits=%d err=%v reply=%+v", status, via, fallbackHits.Load(), err, reply)
 	}
 
 	// Sub-case B: target="auto" with FallbackCrawler configured still spills over immediately to local-hub when all nodes are busy.
+	// A 1s context timeout with MaxSeconds=10 ensures any accidental 10s busy-wait expires autoCtx before local runs.
 	sess1.mu.Lock()
 	sess1.running = append(sess1.running, busy1)
 	sess1.mu.Unlock()
 	defer sess1.release(busy1)
 
-	replyAuto, viaAuto, statusAuto, errAuto := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+	autoCtx, cancelAuto := context.WithTimeout(context.Background(), time.Second)
+	defer cancelAuto()
+	replyAuto, viaAuto, statusAuto, errAuto := h.DispatchOrFallback(autoCtx, crawl.FetchCall{
 		MaxSeconds: 10,
 		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
 		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/auto-spill", Kind: classify.KindPage}},
 	}, "auto", "", nil)
-	if errAuto != nil || statusAuto != http.StatusOK || viaAuto != "local-hub" || len(replyAuto.Results) != 1 || fallbackHits.Load() != 1 {
+	if errAuto != nil || statusAuto != http.StatusOK || viaAuto != "local-hub" || len(replyAuto.Results) != 1 || replyAuto.Results[0].Outcome != classify.OutcomeOK || fallbackHits.Load() != 1 {
 		t.Fatalf("target=auto with busy nodes and FallbackCrawler: status=%d via=%q fallbackHits=%d err=%v reply=%+v", statusAuto, viaAuto, fallbackHits.Load(), errAuto, replyAuto)
 	}
 }

@@ -29,6 +29,7 @@ export interface NodeRequestPlan {
   site: string;
   keepsSession: boolean;
   needsBrowser: boolean;
+  browserIfProblem?: string;
   takesCached: boolean;
   readsPages: boolean;
   pageUrls?: unknown[];

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 )
 
 func read(t *testing.T, raw string, c Caller) Plan {
@@ -88,6 +90,23 @@ func TestWhichNode(t *testing.T) {
 		if got := read(t, payload, Caller{}).TakesCached; got != want {
 			t.Errorf("%s takes a cached answer: %v", payload, got)
 		}
+	}
+}
+
+func TestWhenABrowserNodeIsAskedNext(t *testing.T) {
+	const url = `"url":"https://app.example.com/"`
+	for payload, want := range map[string]string{
+		`{` + url + `}`: fleet.NoBrowserProblem, `{` + url + `,"renderMode":"auto"}`: fleet.NoBrowserProblem,
+		`{"urls":["https://app.example.com/"]}`: fleet.NoBrowserProblem,
+		`{` + url + `,"renderMode":"off"}`:      "", `{` + url + `,"renderMode":"always"}`: "",
+		`{` + url + `,"site":"home"}`: "", `{"urls":["https://a.example.com/","https://b.example.com/"]}`: "",
+	} {
+		if got := read(t, payload, Caller{Path: "/v1/scrape"}).BrowserIfProblem; got != want {
+			t.Errorf("%s: %q, want %q", payload, got, want)
+		}
+	}
+	if got := read(t, `{`+url+`}`, Caller{Path: "/v1/crawl"}).BrowserIfProblem; got != "" {
+		t.Errorf("a crawl is not repeated: %q", got)
 	}
 }
 

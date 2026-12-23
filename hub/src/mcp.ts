@@ -24,7 +24,7 @@ interface Plan {
   version?: string;
   batch: boolean;
   private: boolean;
-  authType: 'bearer_token' | 'oauth';
+  authType: 'bearer_token' | 'caller_key' | 'oauth';
   callerRole?: string;
   boundedPrincipal?: string;
   boundedUserAgent?: string;

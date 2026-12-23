@@ -34,7 +34,7 @@ export interface HubEventRecord {
 
 export interface McpClientActivity {
   principal: string;
-  authType: 'oauth' | 'bearer_token';
+  authType: 'oauth' | 'bearer_token' | 'caller_key';
   userAgent: string;
   calls: number;
   lastMethod: string;
@@ -43,7 +43,7 @@ export interface McpClientActivity {
 
 export interface McpTurnRecordInput {
   principal: string;
-  authType: 'oauth' | 'bearer_token';
+  authType: 'oauth' | 'bearer_token' | 'caller_key';
   userAgent: string;
   method: string;
   now?: number;
@@ -59,7 +59,7 @@ export interface ActivityStore {
   clearEvents(): Promise<void> | void;
   recordMcpCall(params: {
     principal: string;
-    authType: 'oauth' | 'bearer_token';
+    authType: 'oauth' | 'bearer_token' | 'caller_key';
     userAgent: string;
     method: string;
     now?: number;
@@ -88,6 +88,8 @@ export const ACTIVITY_SQLITE_SCHEMA = `
     last_method TEXT NOT NULL,
     last_seen_at INTEGER NOT NULL
   );
+  -- Hubs up to 2.9.7 stored caller keys as OAuth clients.
+  UPDATE mcp_activity SET auth_type = 'caller_key' WHERE auth_type = 'oauth' AND principal LIKE 'key:%';
 `;
 
 interface EventRow extends Record<string, unknown> {
@@ -223,7 +225,7 @@ export function createSqliteActivityStore(sql: SqlStorageLike): ActivityStore {
       return sql
         .exec<{
           principal: string;
-          auth_type: 'oauth' | 'bearer_token';
+          auth_type: 'oauth' | 'bearer_token' | 'caller_key';
           user_agent: string;
           calls: number;
           last_method: string;

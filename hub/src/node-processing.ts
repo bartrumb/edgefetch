@@ -98,8 +98,8 @@ const NODE_TRACE_ATTRIBUTES = [
   'edgefetch.jobs.jobs_returned',
 ];
 
-/** Times one node's work in the trace, and lets the node's own spans hang below it. */
-async function relayTraced(shard: NodeRelayStub, envelope: RelayRequestBody, options: RelayOptions, source: string | undefined) {
+/** Times one node's work in the trace, and lets the node's own spans hang below it. `optional`: no node may be able to. */
+async function relayTraced(shard: NodeRelayStub, envelope: RelayRequestBody, options: RelayOptions, source: string | undefined, optional = false) {
   const tracer = getActiveRequestTracer();
   if (!tracer) return shard.relayToNode(envelope, options);
   return tracer.withSpan('edgefetch.dispatch', { kind: 2, attributes: { 'crawler.source': source ?? '', 'url.path': envelope.path } }, async (span, child) => {
@@ -108,6 +108,8 @@ async function relayTraced(shard: NodeRelayStub, envelope: RelayRequestBody, opt
     if (result) {
       span.setAttribute('crawler.via', `agent:${result.siteId}`);
       span.setAttribute('http.response.status_code', result.reply.status);
+    } else if (optional) {
+      span.discard();
     }
     span.setStatus(result !== null && result.reply.status < 500);
     return result;
@@ -170,14 +172,37 @@ export function createAskNode(deps: NodeDeps): AskNode {
       ...(largeFilesOf ? { largeFilesOf } : {}),
     };
 
+    type NodeResult = { siteId: string; reply: RelayReplyBody };
+    const logFetches = async ({ siteId, reply }: NodeResult): Promise<void> => {
+      if (call.keepNothing || !Array.isArray(reply.fetches)) return;
+      const logged = recordNodeFetches(
+        { env, recordEvents: deps.recordEvents },
+        { fetches: reply.fetches, via: `agent:${siteId}`, siteId, source: call.source, isPrivate: isPrivate || plan.privateFetches },
+      );
+      if (deps.waitUntil) deps.waitUntil(logged);
+      else await logged;
+    };
+    /** The answer of a node with a browser, when `first` came from a node that lacked the one it needed. */
+    const fromBrowserNode = async (first: NodeResult): Promise<NodeResult | null> => {
+      if (!plan.browserIfProblem || !first.reply.fetches?.some((f) => f.problem === plan.browserIfProblem)) return null;
+      for (const shard of deps.shardsFor(payload.url)) {
+        const result = await relayTraced(shard, envelope, { ...options, needsBrowser: true }, call.source, true).catch(() => null);
+        if (result?.reply.status !== 200) continue;
+        await logFetches(first);
+        return result;
+      }
+      return null;
+    };
+
     let problem = '';
     const relay = async (): Promise<NodeAnswer | 'not_cached' | null> => {
       for (const shard of deps.shardsFor(payload.url)) {
-        const result = await relayTraced(shard, envelope, options, call.source).catch((err: unknown) => {
+        const first = await relayTraced(shard, envelope, options, call.source).catch((err: unknown) => {
           problem = err instanceof Error ? err.message : String(err);
           return null;
         });
-        if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
+        if (!first || relayReplyError(first.reply) === 'relay_node_busy') continue;
+        const result = (await fromBrowserNode(first)) ?? first;
         const { reply, siteId } = result;
         const res = relayReplyToResponse(reply);
         const parsed = (await res.json().catch(() => null)) as unknown;
@@ -221,14 +246,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
         else if (shaped.deleteSession) delete body.sessionId;
         const { via } = shaped;
         if (shaped.setBodyVia) body.via = shaped.setBodyVia;
-        if (!call.keepNothing && Array.isArray(reply.fetches)) {
-          const logged = recordNodeFetches(
-            { env, recordEvents: deps.recordEvents },
-            { fetches: reply.fetches, via: `agent:${siteId}`, siteId, source: call.source, isPrivate: isPrivate || plan.privateFetches },
-          );
-          if (deps.waitUntil) deps.waitUntil(logged);
-          else await logged;
-        }
+        await logFetches(result);
         const retryAfter = res.headers.get('retry-after');
         return {
           status: res.status,

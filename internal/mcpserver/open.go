@@ -42,6 +42,9 @@ func (c Caller) authType() string {
 	if c.Principal == "owner_token" || c.Principal == "mcp_token" {
 		return "bearer_token"
 	}
+	if strings.HasPrefix(c.Principal, "key:") {
+		return "caller_key"
+	}
 	return "oauth"
 }
 

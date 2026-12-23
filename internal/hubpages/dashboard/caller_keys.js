@@ -23,7 +23,7 @@ async function loadCallerKeysCard() {
       ? esc(relTime(k.lastUsedAt)) + (k.lastUsedRoute ? ' <code class="muted">' + esc(k.lastUsedRoute) + '</code>' : '')
       : '<span class="muted">never</span>';
     return '<tr>' +
-      '<td>' + esc(k.name) + '</td>' +
+      '<td>' + esc(k.name) + '<div class="muted" title="The name of this key in the activity log"><code>key:' + esc(k.id) + '</code></div></td>' +
       '<td><code>ef_' + esc(k.prefix) + '_…</code></td>' +
       '<td>' + (k.scopes || []).map((sc) => '<code>' + esc(sc) + '</code>').join(' ') + '</td>' +
       '<td>' + esc(relTime(k.createdAt)) + ' <span class="muted">by ' + esc(k.createdBy) + '</span></td>' +

@@ -4,6 +4,18 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **Long JSON results in `/admin` scroll inside their box.** A result in the fetch tester or the connector test used to make
+  the whole page as wide as its longest line.
+- **A page that needs a browser reaches a node that has one (Cloudflare hub).** Such a page gave its real text or almost
+  none, depending on which node was next in line, and a node without a browser wrongly said that no connected node has
+  one. The hub now asks a node with a browser when the first one lacks it. This covers a scrape of one page; nodes of
+  older versions work too. A scrape of several pages still returns what the first node read, with a warning that says so.
+- **MCP Server Sharing in `/admin` follows the connectors.** A server is listed as soon as it is saved, and leaves the
+  list when it is disconnected, without a reload.
+- **Caller keys in `/admin` are labeled as caller keys.** The list of MCP clients called them "OAuth 2.1". The Caller API
+  Keys table now also shows the `key:…` name that the activity log uses for each key.
+
 ## [2.9.7] - 2026-12-23
 
 ### Added

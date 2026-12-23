@@ -8,6 +8,7 @@ import search0001Sql from '../migrations/search/0001_fts.sql';
 import { createAskNode, type NodeCall, type NodeDeps, type NodeRelayStub } from '../src/node-processing.ts';
 import { addHubPart, splitPayload } from '../src/node-page.ts';
 import type { NodePage, RelayOptions, RelayReplyBody, RelayRequestBody } from '../src/node-relay.ts';
+import { RequestTracer } from '../src/otel.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import type { OptionalStorageBindings } from '../src/storage.ts';
 import { capturedFixtureResponse, loadCapturedFixture } from './helpers/captured-fixtures.ts';
@@ -384,4 +385,46 @@ test('node page: the hub keeps the screenshots a node took, unless the scrape ke
     const dropped = (await askScreenshot({ path: '/v1/scrape', payload: { url: URL_, formats: ['screenshot'], ephemeral: true }, userId: 'owner', source: 'test' })).body;
     assert.deepEqual([dropped.screenshotArtifactId, dropped.actionScreenshotArtifacts], [undefined, undefined]);
   });
+});
+
+test('node page: a page that needs a browser goes on to a node that has one', async () => {
+  const APP = 'https://app.example.com/guide';
+  const thin = '<!doctype html><html><head><title>App</title><script src="/app.js"></script></head><body><div id="root"></div></body></html>';
+  const site = () => new Response(thin, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  // Both run the real Go node. The test node never has a browser, so what counts here is which one is asked, and for what.
+  const lite = createRecordingGoNode(site, { siteId: 'lite' });
+  const full = createRecordingGoNode(site, { siteId: 'full' });
+  let fullIsConnected = true;
+  const logged: string[] = [];
+  const ask = createAskNode({
+    ...hubWith({
+      relayToNode: async (envelope, options) => {
+        if (options?.needsBrowser) return fullIsConnected ? full.node.relayToNode(envelope, options) : null;
+        return lite.node.relayToNode(envelope, options);
+      },
+    }),
+    recordEvents: async (events) => void logged.push(JSON.stringify(events)),
+  });
+  let dispatches: unknown[] = [];
+  const scrape = async (payload: Record<string, unknown>) => {
+    const tracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+    const answer = await tracer.run(() => ask({ path: '/v1/scrape', payload, userId: 'owner', source: 'test' }));
+    dispatches = tracer.getRecordedSpans().filter((s) => s.name === 'edgefetch.dispatch').map((s) => s.attributes?.['crawler.via']);
+    return answer!;
+  };
+
+  assert.equal((await scrape({ url: APP })).via, 'agent:full');
+  assert.deepEqual([lite.sent.length, full.sent.length], [1, 1], 'each node is asked once');
+  assert.deepEqual(dispatches, ['agent:lite', 'agent:full']);
+  assert.ok(logged.some((l) => l.includes('agent:lite')) && logged.some((l) => l.includes('agent:full')), 'the log has the requests of both');
+
+  assert.equal((await scrape({ url: APP, renderMode: 'off' })).via, 'agent:lite');
+  assert.equal((await scrape({ url: APP, site: 'lite' })).via, 'agent:lite', 'a named node is the only one that may answer');
+  assert.equal(full.sent.length, 1);
+
+  fullIsConnected = false;
+  const alone = await scrape({ url: APP });
+  assert.deepEqual([alone.status, alone.via], [200, 'agent:lite'], 'without such a node, the first answer stands');
+  assert.match(JSON.stringify(alone.body.warnings), /the node that read it has no browser/);
+  assert.deepEqual(dispatches, ['agent:lite'], 'the trace has no request that no node took');
 });

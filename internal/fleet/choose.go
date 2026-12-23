@@ -9,6 +9,10 @@ import (
 // BrowserCapability is announced by nodes that can render a page.
 const BrowserCapability = "browser-v1"
 
+// NoBrowserProblem is what a node without a browser reports for a page it had to render. Hubs compare it with what
+// nodes of other versions send, so it must not change.
+const NoBrowserProblem = "headless Chromium is not available on this node (connect a browser-capable worker node)"
+
 // Node is a connected node with the jobs it holds, running or waiting.
 type Node struct {
 	Candidate

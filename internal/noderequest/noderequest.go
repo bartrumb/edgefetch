@@ -14,6 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/inlinebody"
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
@@ -63,6 +64,9 @@ type Plan struct {
 	// KeepsSession is set when the request goes on in a browser session of that node.
 	KeepsSession bool `json:"keepsSession"`
 	NeedsBrowser bool `json:"needsBrowser"`
+	// BrowserIfProblem is the problem of a fetch that sends the request on to a node with a browser, or "". Only reading
+	// a page shows that it needs one, and any node may be the first to read it.
+	BrowserIfProblem string `json:"browserIfProblem,omitempty"`
 	// TakesCached is set when the caller takes an answer that was kept for a while.
 	TakesCached bool `json:"takesCached"`
 
@@ -164,6 +168,10 @@ func Read(payload map[string]any, caller Caller) Plan {
 			}
 			p.Site, p.ForNode["sessionId"], p.KeepsSession = strings.ToLower(m[1]), m[2], true
 		}
+	}
+	mode := strings.ToLower(callerinput.Text(payload["renderMode"]))
+	if caller.Path == "/v1/scrape" && len(p.PageURLs) == 1 && p.Site == "" && !p.NeedsBrowser && (mode == "" || mode == "auto") {
+		p.BrowserIfProblem = fleet.NoBrowserProblem
 	}
 	return p
 }

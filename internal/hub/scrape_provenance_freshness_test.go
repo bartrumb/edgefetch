@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -836,5 +837,79 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 	n1 := utf16Len(strField(emojiItems[1].(map[string]any)["text"]))
 	if n0 > 250 || n0+n1 > 500 {
 		t.Fatalf("surrogate-pair batch exceeded budget: n0=%d n1=%d total=%d", n0, n1, n0+n1)
+	}
+
+	// 8a. Large ArtifactSet item in multi-URL scrape must preserve totalChars (set.Bytes), artifactId,
+	//     artifactSet, exact byte nextOffset into the stored set (even with < -> &lt; sanitization), and
+	//     must NOT create a truncated markdownArtifactId or leak _rawStart.
+	const (
+		hugeJSONU  = "https://data.example.com/huge.json"
+		shortPeerU = "https://data.example.com/short"
+	)
+	hugeSetID := "set:" + strings.Repeat("9", 64)
+	rawBlock0 := strings.Repeat("{\"html\":\"<div>item</div>\",\"n\":1},\n", 600)
+	rteSet := newRouteTestEnv(t, nil)
+	rteSet.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		switch rq.URL {
+		case hugeJSONU:
+			return crawl.Result{
+				URL: hugeJSONU, FinalURL: hugeJSONU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "application/json", Body: rawBlock0, Truncated: true,
+				ArtifactSet: &artifactset.Summary{
+					ID: hugeSetID, ContentSHA256: strings.Repeat("8", 64),
+					Bytes: 5_000_000, Chars: 5_000_000, Lines: 50_000, Blocks: 5,
+				},
+			}
+		case shortPeerU:
+			return crawl.Result{
+				URL: shortPeerU, FinalURL: shortPeerU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/plain; charset=utf-8", Body: "Short peer document.", Markdown: "Short peer document.", Text: "Short peer document.",
+			}
+		default:
+			return crawl.Result{URL: rq.URL, Status: 404, Outcome: classify.OutcomeNotFound}
+		}
+	}
+	recSet, outSet := doJSONReq(t, rteSet.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{hugeJSONU, shortPeerU}, "maxChars": 1000, "noCache": true,
+	}, nil, nil)
+	if recSet.Code != 200 {
+		t.Fatalf("multi-URL artifactSet status=%d body=%+v", recSet.Code, outSet)
+	}
+	setItems, _ := outSet["results"].([]any)
+	set0, _ := setItems[0].(map[string]any)
+	nextOffF, _ := set0["nextOffset"].(float64)
+	nextOff := int(nextOffF)
+	if set0["artifactId"] != hugeSetID || set0["artifactSet"] == nil ||
+		set0["markdownArtifactId"] != nil || set0["_rawStart"] != nil ||
+		set0["totalChars"] != float64(5_000_000) ||
+		nextOff <= 0 || nextOff > 1000 ||
+		set0["remainingChars"] != float64(5_000_000-nextOff) ||
+		strField(set0["markdown"]) != extract.SanitizeScrapedMarkdown(rawBlock0[:nextOff]) ||
+		utf16Len(strField(set0["markdown"])) > 1000 ||
+		outSet["inlineCharsUsed"].(float64) > 1000 {
+		t.Fatalf("multi-URL artifactSet metadata/offset clobbered: nextOff=%d inlineUsed=%v item=%+v", nextOff, outSet["inlineCharsUsed"], set0)
+	}
+
+	// 8b. Leading surrogate-pair emoji with maxChars:1 under formats:["text"] must return "" (not bypass cap).
+	const leadEmojiU = "https://docs.example.com/emoji-start"
+	leadEmojiBody := "😀" + strings.Repeat("y", 50_000)
+	rteLead := newRouteTestEnv(t, nil)
+	rteLead.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		return crawl.Result{
+			URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK,
+			ContentType: "text/plain; charset=utf-8", Body: leadEmojiBody, Markdown: leadEmojiBody, Text: leadEmojiBody,
+		}
+	}
+	recLead, outLead := doJSONReq(t, rteLead.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{leadEmojiU}, "formats": []string{"text"}, "maxChars": 1, "noCache": true,
+	}, nil, nil)
+	if recLead.Code != 200 {
+		t.Fatalf("multi-URL leading surrogate-pair status=%d body=%+v", recLead.Code, outLead)
+	}
+	lead0, _ := outLead["results"].([]any)[0].(map[string]any)
+	if outLead["inlineCharsUsed"].(float64) != 0 || strField(lead0["text"]) != "" ||
+		lead0["truncated"] != true || strField(lead0["markdownArtifactId"]) == "" {
+		t.Fatalf("leading surrogate-pair bypassed maxChars=1: inlineUsed=%v textLen=%d item=%+v",
+			outLead["inlineCharsUsed"], len(strField(lead0["text"])), lead0)
 	}
 }

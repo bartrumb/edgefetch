@@ -89,6 +89,8 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 	}
 
 	results := make([]map[string]any, len(urls))
+	rawStarts := make([]string, len(urls))
+	hasRawStarts := make([]bool, len(urls))
 	sem := make(chan struct{}, multiScrapeConcurrency)
 	var wg sync.WaitGroup
 	for i, rawURL := range urls {
@@ -112,6 +114,11 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 				body = map[string]any{"ok": false, "url": sub.URL, "status": ans.status, "error": "scrape_failed"}
 			}
 			delete(body, "_etag")
+			if raw, ok := body["_rawStart"].(string); ok {
+				rawStarts[idx] = raw
+				hasRawStarts[idx] = true
+			}
+			delete(body, "_rawStart")
 			results[idx] = body
 		}(i, rawURL)
 	}
@@ -175,9 +182,13 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			}
 			hasListsOrJSON := item["records"] != nil || item["jobs"] != nil || item["chunks"] != nil || item["jsonText"] != nil
 			if wantsInlineText && it.len > mdCap {
-				h.cutToMaxChars(ctx, item, cutReq, ownerID)
-				if wantsText {
-					h.cutMultiScrapeText(ctx, item, cutReq, mdCap, ownerID)
+				if isArtifactSetScrapeItem(item) {
+					trimMultiScrapeArtifactSet(item, rawStarts[it.idx], hasRawStarts[it.idx], mdCap)
+				} else {
+					h.cutToMaxChars(ctx, item, cutReq, ownerID)
+					if wantsText {
+						h.cutMultiScrapeText(ctx, item, cutReq, mdCap, ownerID)
+					}
 				}
 			} else if hasListsOrJSON {
 				room := itemCap
@@ -192,7 +203,7 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			}
 			if wantsText {
 				if finalText := strField(item["text"]); utf16Len(finalText) > mdCap {
-					page, _ := extract.SliceMarkdown(finalText, 0, byteOffsetAtMostUTF16(finalText, mdCap))
+					page, _ := sliceUTF16(finalText, mdCap)
 					item["text"] = page
 					item["truncated"] = true
 				}
@@ -249,13 +260,76 @@ func byteOffsetAtMostUTF16(s string, maxUnits int) int {
 	return len(s)
 }
 
+func sliceUTF16(s string, maxUnits int) (string, *int) {
+	if maxUnits <= 0 || utf16Len(s) <= maxUnits {
+		return s, nil
+	}
+	byteCap := byteOffsetAtMostUTF16(s, maxUnits)
+	if byteCap <= 0 {
+		zero := 0
+		return "", &zero
+	}
+	return extract.SliceMarkdown(s, 0, byteCap)
+}
+
+func isArtifactSetScrapeItem(item map[string]any) bool {
+	return item["artifactSet"] != nil && item["artifactId"] != nil && item["totalChars"] != nil
+}
+
+func intFromAny(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case float64:
+		return int(n), true
+	default:
+		return 0, false
+	}
+}
+
+func trimMultiScrapeArtifactSet(item map[string]any, rawStart string, hasRawStart bool, mdCap int) {
+	if hasRawStart {
+		next := byteOffsetAtMostUTF16(rawStart, mdCap)
+		sanitized := extract.SanitizeScrapedMarkdown(rawStart[:next])
+		for next > 0 && utf16Len(sanitized) > mdCap {
+			excess := utf16Len(sanitized) - mdCap
+			targetUnits := max(0, utf16Len(rawStart[:next])-max(1, excess))
+			next = byteOffsetAtMostUTF16(rawStart[:next], targetUnits)
+			sanitized = extract.SanitizeScrapedMarkdown(rawStart[:next])
+		}
+		item["markdown"] = sanitized
+		item["text"] = sanitized
+		item["truncated"] = true
+		if total, ok := intFromAny(item["totalChars"]); ok {
+			nextOff := min(total, next)
+			item["nextOffset"] = nextOff
+			item["remainingChars"] = total - nextOff
+		}
+		return
+	}
+	md := strField(item["markdown"])
+	page, next := sliceUTF16(md, mdCap)
+	if next == nil {
+		return
+	}
+	item["markdown"] = page
+	item["text"] = page
+	item["truncated"] = true
+	if total, ok := intFromAny(item["totalChars"]); ok {
+		nextOff := min(total, *next)
+		item["nextOffset"] = nextOff
+		item["remainingChars"] = total - nextOff
+	}
+}
+
 func (h *RouteHandler) cutMultiScrapeText(ctx context.Context, item map[string]any, req ScrapeRequest, maxChars int, ownerID string) {
 	rawText := strField(item["text"])
 	if maxChars <= 0 || utf16Len(rawText) <= maxChars {
 		return
 	}
-	byteCap := byteOffsetAtMostUTF16(rawText, maxChars)
-	page, next := extract.SliceMarkdown(rawText, 0, byteCap)
+	page, next := sliceUTF16(rawText, maxChars)
 	item["text"] = page
 	if next == nil {
 		return

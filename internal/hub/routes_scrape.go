@@ -509,7 +509,11 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 			return &scrapeAnswer{body: skippedPDFAnswer(u, finalURL, via, res, relayed), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
 		}
 		if res.ArtifactSet != nil && res.Truncated {
-			return &scrapeAnswer{body: largeTextScrapeOutput(u, res, rawBody, via, r.req.MaxChars), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
+			out := largeTextScrapeOutput(u, res, rawBody, via, r.req.MaxChars)
+			if r.req.skipFormatProjection {
+				out["_rawStart"] = rawBody
+			}
+			return &scrapeAnswer{body: out, via: via, status: http.StatusOK, outcome: string(res.Outcome)}
 		}
 		if refused := unsupportedFileAnswer(r, res, rawBody, finalURL, via); refused != nil {
 			return refused

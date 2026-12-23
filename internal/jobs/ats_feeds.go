@@ -292,15 +292,18 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 					effMax = minSal
 				}
 				cur := "USD"
+				currencyAssumed := true
 				if cs, okC := j["currency"].(string); okC && strings.TrimSpace(cs) != "" {
 					cur = strings.ToUpper(strings.TrimSpace(cs))
+					currencyAssumed = false
 				}
 				pay = &NormalizedPay{
-					Min:      minSal,
-					Max:      effMax,
-					Currency: cur,
-					Period:   PayPeriodYear,
-					Basis:    PayBasisBase,
+					Min:             minSal,
+					Max:             effMax,
+					Currency:        cur,
+					Period:          PayPeriodYear,
+					Basis:           PayBasisBase,
+					currencyAssumed: currencyAssumed,
 				}
 			}
 			var postedAt *string

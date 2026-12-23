@@ -17,10 +17,11 @@ const (
 
 // Request is the caller's input for Build. The Include fields default to true.
 type Request struct {
-	Name          string
-	Domain        string
-	IncludeHiring *bool
-	IncludePlaces *bool
+	Name              string
+	Domain            string
+	IncludeHiring     *bool
+	IncludePlaces     *bool
+	SECDisabledReason string
 }
 
 // Fetchers are the network calls Build makes. Each returns nothing on failure: every source is optional.
@@ -91,9 +92,14 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 		out.GoogleMaps = "no_result"
 		placesQuery = PlacesQuery(PlacesQueryInput{Name: plan.Name, Domain: plan.Domain})
 	}
+	secSubURL, secFactsURL := next.SECSubmissionsURL, next.SECCompanyFactsURL
+	if req.SECDisabledReason != "" && (secSubURL != "" || secFactsURL != "") {
+		in.SECSkippedReason = req.SECDisabledReason
+		secSubURL, secFactsURL = "", ""
+	}
 	parallel(
-		func() { in.SECSubmissionsJSON = fetch.json(ctx, next.SECSubmissionsURL) },
-		func() { in.SECCompanyFactsJSON = fetch.json(ctx, next.SECCompanyFactsURL) },
+		func() { in.SECSubmissionsJSON = fetch.json(ctx, secSubURL) },
+		func() { in.SECCompanyFactsJSON = fetch.json(ctx, secFactsURL) },
 		func() { in.WikidataLabelsJSON = fetch.json(ctx, next.LabelsURL) },
 		func() {
 			if in.GitHubOrgJSON == "" {
@@ -106,6 +112,9 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 			}
 		},
 	)
+	if in.SECSkippedReason == "" && secSubURL != "" && in.SECSubmissionsJSON == "" {
+		in.SECSkippedReason = "upstream_unavailable"
+	}
 	if in.PlacesJSON != "" {
 		out.GoogleMaps = "used"
 	}

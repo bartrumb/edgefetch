@@ -149,6 +149,9 @@ func SalaryObservationFromJob(rec StructuredJobRecord, seenAtMs int64) (SalaryOb
 	if !isISO4217Shape(cur) {
 		return zero, false
 	}
+	if cur == "USD" && rec.Pay.currencyAssumed && hasOnlyNonUSLocations(rec.Locations) {
+		return zero, false
+	}
 	period := PayPeriod(strings.ToLower(strings.TrimSpace(string(rec.Pay.Period))))
 	factor := AnnualizationFactor(period)
 	if factor == 0 {
@@ -741,6 +744,31 @@ func formatRemoteLocationRaw(raw string) string {
 		return trimmed
 	}
 	return SanitizeJobFieldPlain("Remote ("+trimmed+")", 200)
+}
+
+// hasOnlyNonUSLocations reports whether a posting lists at least one recognized non-US country and no US location.
+// Used to avoid attributing unlabelled "$" or omitted-currency ranges (e.g. Ashby "Canada - Remote") to USD.
+func hasOnlyNonUSLocations(locations []string) bool {
+	sawUS, sawNonUS := false, false
+	seen := 0
+	for _, l := range locations {
+		for _, part := range salaryLocationListSep.Split(l, -1) {
+			if seen >= 25 {
+				return sawNonUS && !sawUS
+			}
+			if strings.TrimSpace(part) == "" {
+				continue
+			}
+			seen++
+			_, c := NormalizeLocationBucket(part)
+			if c == "US" {
+				sawUS = true
+			} else if c != "" {
+				sawNonUS = true
+			}
+		}
+	}
+	return sawNonUS && !sawUS
 }
 
 func locationBucketForRecord(rec StructuredJobRecord, cur string) (bucket, country, raw string) {

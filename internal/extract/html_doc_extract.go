@@ -2851,7 +2851,7 @@ func shouldStripSubtreeOpenTagFullDocGo(tagLower, attrStr string) bool {
 	if roleVal := strings.ToLower(strings.TrimSpace(attrs["role"])); nonContentRolesFullDocGo[roleVal] {
 		return true
 	}
-	if (tagLower == "span" || tagLower == "i" || tagLower == "bdi") && strings.EqualFold(strings.TrimSpace(attrs["aria-hidden"]), "true") {
+	if (tagLower == "span" || tagLower == "i" || tagLower == "bdi" || tagLower == "p") && strings.EqualFold(strings.TrimSpace(attrs["aria-hidden"]), "true") {
 		return true
 	}
 	if classVal := strings.TrimSpace(attrs["class"]); classVal != "" {

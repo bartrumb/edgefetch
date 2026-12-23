@@ -292,3 +292,45 @@ func TestMCPPass3ErgonomicsScrapeNextCallAndJobsSuggestionAndBoardURL(t *testing
 		t.Fatalf("expected recovery suggestion when coverage=none, got %#v", jobsOut["suggestion"])
 	}
 }
+
+func TestMCPCompanyAndSalariesOmitMarkdownUnlessRequested(t *testing.T) {
+	for _, tc := range []struct {
+		tool string
+		args string
+		body map[string]any
+	}{
+		{"company", `{"domain":"example.com"}`, map[string]any{"ok": true, "domain": "example.com", "name": "Example", "markdown": "# Example"}},
+		{"salaries", `{"title":"Software Engineer"}`, map[string]any{"ok": true, "matched": 1, "markdown": "## Software Engineer"}},
+	} {
+		// Default omits markdown.
+		p1 := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf(tc.tool, tc.args)))
+		if len(p1.Steps) != 1 || p1.Steps[0].Call == nil {
+			t.Fatalf("%s default open failed: %+v", tc.tool, p1)
+		}
+		a1 := Finish(p1.Steps[0].Call.State, Outcome{Status: 200}, p1.Steps[0].Call.Body(tc.body))
+		a1.FillIn(tc.body)
+		out1 := simulateChatGPTMCPBridge(a1.Reply)
+		if _, hasMD := out1["markdown"]; hasMD {
+			t.Fatalf("%s default MCP response should omit duplicate markdown, got %#v", tc.tool, out1)
+		}
+
+		// Opt-in includeMarkdown: true keeps markdown and does not forward includeMarkdown to backend args.
+		withMD := strings.TrimSuffix(tc.args, "}") + `,"includeMarkdown":true}`
+		p2 := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf(tc.tool, withMD)))
+		if len(p2.Steps) != 1 || p2.Steps[0].Call == nil {
+			t.Fatalf("%s includeMarkdown open failed: %+v", tc.tool, p2)
+		}
+		if p2.Steps[0].Call.State.Warning != "" {
+			t.Fatalf("%s includeMarkdown should not warn as unknown arg: %q", tc.tool, p2.Steps[0].Call.State.Warning)
+		}
+		if _, forwarded := p2.Steps[0].Call.Args["includeMarkdown"]; forwarded {
+			t.Fatalf("%s should strip includeMarkdown before forwarding backend args", tc.tool)
+		}
+		a2 := Finish(p2.Steps[0].Call.State, Outcome{Status: 200}, p2.Steps[0].Call.Body(tc.body))
+		a2.FillIn(tc.body)
+		out2 := simulateChatGPTMCPBridge(a2.Reply)
+		if out2["markdown"] != tc.body["markdown"] {
+			t.Fatalf("%s includeMarkdown=true should keep markdown %q, got %#v", tc.tool, tc.body["markdown"], out2["markdown"])
+		}
+	}
+}

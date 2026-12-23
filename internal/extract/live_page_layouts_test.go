@@ -262,3 +262,19 @@ func TestSchemaHeaderMerge(t *testing.T) {
 		}
 	}
 }
+
+func TestResponsiveSVGDiagramCaptionAndAriaHiddenParagraph(t *testing.T) {
+	body := `<html><body><main><h1>How it works</h1><p>One node sits on your network and fetches public pages cleanly.</p>` +
+		`<figure class="diagram">` +
+		`<svg class="wide" role="img" aria-label="AI client calls the hub, which forwards over an outbound socket to your node and returns Markdown."><text>AI client</text><text>Hub</text></svg>` +
+		`<svg class="tall" role="img" aria-label="AI client calls the hub, which forwards over an outbound socket to your node and returns Markdown."><text>AI client</text><text>Hub</text></svg>` +
+		`<svg class="icon" aria-hidden="true"><title>Arrow</title><path d="M0 0h10"/></svg>` +
+		`<p class="key" aria-hidden="true"><span><i class="ask"></i>request</span><span><i class="answer"></i>answer</span><span><i class="sock"></i>connection the node opens</span></p>` +
+		`</figure></main></body></html>`
+	md := extractMain(body, "https://docs.example.com/")
+	const caption = "AI client calls the hub, which forwards over an outbound socket to your node and returns Markdown."
+	checkText(t, "svg diagram", md, []string{"How it works", caption}, []string{"connection the node opens", "requestanswer", "Arrow"})
+	if count := strings.Count(md, caption); count != 1 {
+		t.Errorf("expected responsive duplicate svg caption once, got %d in:\n%s", count, md)
+	}
+}

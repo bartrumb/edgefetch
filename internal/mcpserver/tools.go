@@ -52,8 +52,8 @@ var tools = map[string]tool{
 	"jobs":              {scope: scopeFetch, readsPages: true, args: jobsArgs},
 	"catalog":           {scope: scopeFetch, readsPages: true},
 	"agent":             {scope: scopeFetch, readsPages: true},
-	"company":           {scope: scopeFetch, readsPages: true},
-	"salaries":          {scope: scopeFetch, readsPages: true},
+	"company":           {scope: scopeFetch, readsPages: true, args: includeMarkdownArgs},
+	"salaries":          {scope: scopeFetch, readsPages: true, args: includeMarkdownArgs},
 	"list_agents":       {scope: scopeRead},
 	"read_artifact":     {scope: scopeRead, args: readArtifactArgs},
 	"search_artifact":   {scope: scopeRead, args: searchArtifactArgs},
@@ -135,6 +135,16 @@ func raws(fields object) map[string]json.RawMessage {
 	for name, value := range fields {
 		out[name] = rawOf(value)
 	}
+	return out
+}
+
+func includeMarkdownArgs(args map[string]json.RawMessage, call *State) map[string]json.RawMessage {
+	call.IncludeMarkdown = isTrue(args["includeMarkdown"])
+	if args["includeMarkdown"] == nil {
+		return args
+	}
+	out := maps.Clone(args)
+	delete(out, "includeMarkdown")
 	return out
 }
 

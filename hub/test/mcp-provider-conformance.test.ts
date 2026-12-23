@@ -9,6 +9,7 @@ import { r2DerivedKey, SCRAPE_PIPELINE_VERSION, writeArtifactToR2 } from '../src
 import { HUB_VERSION } from '../src/update-check.ts';
 import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job.ts';
 import { executeSalariesCall } from '../src/salaries.ts';
+import { executeSearchCall } from '../src/web-search.ts';
 import { callCoreWasm } from '../src/wasm-bridge.ts';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import { NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
@@ -66,7 +67,9 @@ function createMemoryR2Bucket(): R2Bucket {
             ? new Uint8Array(value)
             : value instanceof ArrayBuffer
               ? new Uint8Array(value)
-              : new Uint8Array(0);
+              : value instanceof ReadableStream
+                ? new Uint8Array(await new Response(value).arrayBuffer())
+                : new Uint8Array(0);
       store.set(key, { bytes, ...(options?.customMetadata ? { customMetadata: options.customMetadata } : {}), uploaded: new Date() });
       return { key, size: bytes.byteLength } as unknown as R2Object;
     },
@@ -78,6 +81,9 @@ function createMemoryR2Bucket(): R2Bucket {
         size: hit.bytes.byteLength,
         uploaded: hit.uploaded,
         customMetadata: hit.customMetadata ?? {},
+        get body() {
+          return new Response(hit.bytes).body;
+        },
         async arrayBuffer() {
           return hit.bytes.buffer.slice(hit.bytes.byteOffset, hit.bytes.byteOffset + hit.bytes.byteLength);
         },
@@ -455,15 +461,29 @@ test('MCP provider conformance (pass 2): crawl echoes limit/maxDepth, salaries n
   assert.equal(Array.isArray(intOut.unwrapped.actions), true);
   assert.equal('actionResults' in intOut.unwrapped, false, 'MCP interact must not duplicate actionResults alongside actions');
 
-  // 4. Compact search (detail: "compact") preserves provider and omits null providers.
-  const compact = callCoreWasm<{ results: Array<Record<string, unknown>> }>('search_finalize', {
-    pool: [{ url: 'https://edgefetch.dev/', title: 'EdgeFetch', content: 'Clean web extraction.', rrfScore: 1, providers: ['serper', 'brave'] }],
-    maxResults: 5,
-    opts: { detail: 'compact' },
+  // 4. Compact search (detail: "compact") preserves provider, omits null providers, echoes mode, and serializes hits:0 for zero-hit trace steps.
+  const searchOut = await executeSearchCall({
+    payload: { query: 'edgefetch', mode: 'rrf', detail: 'compact', trace: true },
+    env: { SERPER_API_KEY: 'test-serper', BRAVE_API_KEY: 'test-brave' },
+    providerFetchFn: (async (input: RequestInfo | URL) => {
+      const u = String(input);
+      if (u.includes('brave.com')) {
+        return Response.json({ web: { results: [] } });
+      }
+      return Response.json({
+        organic: [{ title: 'EdgeFetch', link: 'https://edgefetch.dev/', snippet: 'Clean web extraction.' }],
+      });
+    }) as unknown as typeof fetch,
   });
-  assert.equal(compact.results.length, 1);
-  assert.equal(compact.results[0]!.provider, 'serper');
-  assert.equal('providers' in compact.results[0]!, false);
+  assert.equal(searchOut.status, 200);
+  assert.equal(searchOut.body.mode, 'rrf');
+  const compactResults = searchOut.body.results as Array<Record<string, unknown>>;
+  assert.equal(compactResults.length, 1);
+  assert.equal(compactResults[0]!.provider, 'serper');
+  assert.equal('providers' in compactResults[0]!, false);
+  const traceSteps = searchOut.body.trace as Array<Record<string, unknown>>;
+  const braveStep = traceSteps.find((s) => s.step === 'brave');
+  assert.equal(braveStep?.hits, 0, 'zero-hit provider step must serialize hits: 0');
 
   // 5. node_shape_reply cleans google.com/goto wrappers and off-company leads on /v1/jobs.
   const shapedJobs = callCoreWasm<{ replaceUnverifiedLeads?: boolean; unverifiedLeads?: Array<{ url: string }> }>('node_shape_reply', {
@@ -487,5 +507,31 @@ test('MCP provider conformance (pass 2): crawl echoes limit/maxDepth, salaries n
     shapedJobs.unverifiedLeads?.map((l) => l.url),
     ['https://notarealcompanyxyz123.example/jobs'],
   );
+
+  // 6. MCP company and salaries omit duplicate markdown by default and include it when includeMarkdown: true.
+  const leanDeps: McpServerDeps = {
+    serverName: 'edgefetch-hub',
+    serverVersion: HUB_VERSION,
+    ownerSecret: OWNER_SECRET,
+    oauthStore: createMemoryOAuthStore(),
+    listFleet: async () => ({ connected: 1, agents: [], affinities: [] }),
+    executeCompany: async () => ({
+      status: 200,
+      body: { ok: true, domain: 'example.com', name: 'Example', markdown: '# Example' },
+    }),
+    executeSalaries: async () => ({
+      status: 200,
+      body: { ok: true, matched: 1, currency: 'USD', markdown: '## Engineer' },
+    }),
+  };
+  const compDefault = await callMcp(leanDeps, 'company', { domain: 'example.com' });
+  assert.equal('markdown' in compDefault.unwrapped, false, 'MCP company omits markdown by default');
+  const compWithMd = await callMcp(leanDeps, 'company', { domain: 'example.com', includeMarkdown: true });
+  assert.equal(compWithMd.unwrapped.markdown, '# Example');
+  const salDefault = await callMcp(leanDeps, 'salaries', { title: 'Engineer' });
+  assert.equal('markdown' in salDefault.unwrapped, false, 'MCP salaries omits markdown by default');
+  const salWithMd = await callMcp(leanDeps, 'salaries', { title: 'Engineer', includeMarkdown: true });
+  assert.equal(salWithMd.unwrapped.markdown, '## Engineer');
+
   db.close();
 });

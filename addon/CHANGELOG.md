@@ -23,8 +23,25 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   means when `browserSandbox: "off"` on container and Home Assistant OS nodes, covering non-root MAC/AppArmor confinement,
   pipe-only CDP without a TCP port, scrubbed token-free process environments, ephemeral temporary profiles, and post-DNS
   loopback SSRF proxy validation.
+- **`/admin` 12-hour AM/PM vs 24-hour clock toggle.** Added a persistent `Time: 24h` / `Time: 12h AM/PM` chip in the
+  dashboard header (`ef_admin_clock` in `localStorage`) that switches poll timestamps, activity-log timestamps, and
+  hover tooltips between 24-hour and 12-hour AM/PM formats.
+- **Explicit `skippedSources` diagnostics on `company` and top-level `mode` on `search`.** When Wikidata resolves an SEC
+  CIK but `SEC_CONTACT` is not configured (or an upstream SEC fetch fails), `company` now records `skippedSources`
+  (`[{ source: "sec_edgar", reason: "sec_contact_not_configured" | "upstream_unavailable" }]`) and a matching warning;
+  `search` responses now echo the resolved `mode` (`"rrf"`, `"fallback"`, etc.) at the top level and serialize
+  `"hits": 0` in `trace` for zero-hit provider calls.
+- **Lean MCP payloads for `company` and `salaries` with opt-in `includeMarkdown`.** MCP `company` and `salaries` now omit
+  the duplicate rendered `markdown` summary by default while keeping all structured fields intact, and accept
+  `includeMarkdown: true` when callers want the formatted Markdown included.
 
 ### Fixed
+- **Responsive `<svg role="img">` diagrams and `aria-hidden="true"` paragraphs in HTML extraction.** Stripped
+  `<p aria-hidden="true">` legend/decorative blocks so visual diagram legends no longer leak into Markdown prose, and
+  preserved deduplicated accessible `role="img"` `<svg>` captions (`aria-label`) as plain descriptions.
+- **`salaries` no longer tags unlabelled `$` ranges on exclusively non-US postings as `USD`.** When an ATS or free-text
+  pay range lacks an explicit currency code and every job location is outside the United States (such as `"Canada - Remote"`),
+  `SalaryObservationFromJob` skips the ambiguous assumed-`USD` observation rather than polluting USD percentiles.
 - **MCP `read_artifact` no longer collides with `CallToolResult.content` in ChatGPT MCP clients.** MCP `read_artifact` now
   projects the slice payload from top-level `"content"` to `"text"` (matching `search_artifact`), always echoes `"ok": true`
   and `"artifactId"`, and omits top-level `"content"` and `"markdown"` keys on MCP while keeping REST `GET /v1/artifacts/{id}`

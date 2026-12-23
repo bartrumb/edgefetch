@@ -219,8 +219,10 @@ func parseAshbyPay(job map[string]any, descText string) *NormalizedPay {
 		}
 		if salaryComp != nil {
 			currency := "USD"
-			if cc, okC := salaryComp["currencyCode"].(string); okC && cc != "" {
-				currency = strings.ToUpper(cc)
+			currencyAssumed := true
+			if cc, okC := salaryComp["currencyCode"].(string); okC && strings.TrimSpace(cc) != "" {
+				currency = strings.ToUpper(strings.TrimSpace(cc))
+				currencyAssumed = false
 			}
 			period := NormalizePeriod(firstNonEmpty(anyString(salaryComp["interval"]), anyString(salaryComp["period"]), "year"))
 			var rawMin, rawMax *float64
@@ -240,12 +242,13 @@ func parseAshbyPay(job map[string]any, descText string) *NormalizedPay {
 				tierSum, _ := comp["compensationTierSummary"].(string)
 				summaryLabel := anyString(salaryComp["compensationType"]) + " " + tierSum
 				return &NormalizedPay{
-					Min:      minVal,
-					Max:      effMax,
-					Currency: currency,
-					Period:   period,
-					Basis:    InferPayBasis(summaryLabel),
-					Raw:      tierSum,
+					Min:             minVal,
+					Max:             effMax,
+					Currency:        currency,
+					Period:          period,
+					Basis:           InferPayBasis(summaryLabel),
+					Raw:             tierSum,
+					currencyAssumed: currencyAssumed,
 				}
 			}
 		}
@@ -409,8 +412,10 @@ func parseGreenhousePay(job map[string]any, extraProse string) *NormalizedPay {
 	if payRanges, ok := job["pay_input_ranges"].([]any); ok && len(payRanges) > 0 {
 		if pr, okP := payRanges[0].(map[string]any); okP && pr != nil {
 			cur := "USD"
+			currencyAssumed := true
 			if ct, okC := pr["currency_type"].(string); okC && strings.TrimSpace(ct) != "" {
 				cur = strings.ToUpper(strings.TrimSpace(ct))
+				currencyAssumed = false
 			}
 			minCents := parseCentsValue(pr["min_cents"])
 			maxCents := parseCentsValue(pr["max_cents"])
@@ -424,11 +429,12 @@ func parseGreenhousePay(job map[string]any, extraProse string) *NormalizedPay {
 					effMax = minCents
 				}
 				return &NormalizedPay{
-					Min:      effMin,
-					Max:      effMax,
-					Currency: cur,
-					Period:   PayPeriodYear,
-					Basis:    InferPayBasis(anyString(pr["title"]) + " " + anyString(pr["blurb"])),
+					Min:             effMin,
+					Max:             effMax,
+					Currency:        cur,
+					Period:          PayPeriodYear,
+					Basis:           InferPayBasis(anyString(pr["title"]) + " " + anyString(pr["blurb"])),
+					currencyAssumed: currencyAssumed,
 				}
 			}
 		}
@@ -496,16 +502,19 @@ func parseLeverPay(job map[string]any, extraProse string) *NormalizedPay {
 				effMax = minVal
 			}
 			cur := "USD"
+			currencyAssumed := true
 			if cStr, okC := salObj["currency"].(string); okC && strings.TrimSpace(cStr) != "" {
 				cur = strings.ToUpper(strings.TrimSpace(cStr))
+				currencyAssumed = false
 			}
 			salDesc := firstNonEmpty(anyString(job["salaryDescriptionPlain"]), anyString(job["salaryDescription"]))
 			return &NormalizedPay{
-				Min:      effMin,
-				Max:      effMax,
-				Currency: cur,
-				Period:   period,
-				Basis:    InferPayBasis(salDesc),
+				Min:             effMin,
+				Max:             effMax,
+				Currency:        cur,
+				Period:          period,
+				Basis:           InferPayBasis(salDesc),
+				currencyAssumed: currencyAssumed,
 			}
 		}
 	}
@@ -583,17 +592,21 @@ func parseRipplingPay(item map[string]any, extraProse string) *NormalizedPay {
 				effMax = minVal
 			}
 			cur := "USD"
+			currencyAssumed := true
 			if c1, ok := candidate["currency"].(string); ok && strings.TrimSpace(c1) != "" {
 				cur = strings.ToUpper(strings.TrimSpace(c1))
+				currencyAssumed = false
 			} else if c2, ok := candidate["currencyCode"].(string); ok && strings.TrimSpace(c2) != "" {
 				cur = strings.ToUpper(strings.TrimSpace(c2))
+				currencyAssumed = false
 			}
 			return &NormalizedPay{
-				Min:      effMin,
-				Max:      effMax,
-				Currency: cur,
-				Period:   period,
-				Basis:    PayBasisBase,
+				Min:             effMin,
+				Max:             effMax,
+				Currency:        cur,
+				Period:          period,
+				Basis:           PayBasisBase,
+				currencyAssumed: currencyAssumed,
 			}
 		}
 	}

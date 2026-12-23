@@ -31,6 +31,7 @@ var (
 	reHourlyFormatted   = newLazyRegexp(`^\d{2,3}(?:\.\d{2})?$`)
 	reFundingValuation  = newLazyRegexp(`(?i)\b(?:arr|mrr|funding|raised|valuation|series\s+[a-f]|revenue)\b`)
 
+	reCtxUSD = newLazyRegexp(`(?i)(?:\busd\b|\bu\.?s\.?\s*dollars?\b|\bus\s*\$)`)
 	reCtxGBP = newLazyRegexp(`(?i)\b(?:gbp|pounds?\s+sterling)\b`)
 	reCtxEUR = newLazyRegexp(`(?i)\beuros?\b`)
 	reCtxCAD = newLazyRegexp(`(?i)\bcad\b`)
@@ -393,12 +394,13 @@ func ParsePayFromText(text string) *NormalizedPay {
 			rMin := math.Round(minVal)
 			rMax := math.Round(maxVal)
 			return &NormalizedPay{
-				Min:      &rMin,
-				Max:      &rMax,
-				Currency: currency,
-				Period:   period,
-				Basis:    InferPayBasis(ctxWindow),
-				Raw:      SanitizeJobFieldPlain(normalized[mStart:mEnd], 160),
+				Min:             &rMin,
+				Max:             &rMax,
+				Currency:        currency,
+				currencyAssumed: explicitCur == "" && currency == "USD" && !reCtxUSD.MatchString(ctxWindow),
+				Period:          period,
+				Basis:           InferPayBasis(ctxWindow),
+				Raw:             SanitizeJobFieldPlain(normalized[mStart:mEnd], 160),
 			}
 		}
 	}

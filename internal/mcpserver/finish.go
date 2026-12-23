@@ -156,6 +156,10 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 	case "interact":
 		f.dropStoredScreenshots()
 		f.remove = append(f.remove, "actionResults")
+	case "company", "salaries":
+		if !f.IncludeMarkdown {
+			f.remove = append(f.remove, "markdown")
+		}
 	case "read_artifact":
 		if f.failed {
 			f.artifactFailure(status)

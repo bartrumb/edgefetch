@@ -499,3 +499,55 @@ func TestAggregateSalariesDedupedFromAndCurrencyNote(t *testing.T) {
 		t.Fatalf("expected currencyNote mentioning GBP 1, got %q", rep.CurrencyNote)
 	}
 }
+
+func TestSalaryRejectsAssumedUSDOnExclusivelyNonUSLocation(t *testing.T) {
+	spec := &ATSPreFetchSpec{ID: "ashby", org: "example"}
+	// 1. Ashby job in Canada with empty currencyCode defaults to assumed USD -> must be rejected.
+	ashbyCanada := `{"jobs":[{"id":"ca1","title":"Senior Software Engineer","jobUrl":"https://jobs.ashbyhq.com/example/ca1","location":"Canada - Remote","isListed":true,` +
+		`"compensation":{"summaryComponents":[{"compensationType":"Salary","interval":"1 YEAR","currencyCode":"","minValue":150000,"maxValue":180000}]}}]}`
+	parsed := spec.formatAshby(ashbyCanada, "https://jobs.ashbyhq.com/example", nil)
+	if parsed == nil || len(parsed.Jobs) != 1 || parsed.Jobs[0].Pay == nil {
+		t.Fatalf("expected 1 parsed Ashby job with pay, got %+v", parsed)
+	}
+	if _, ok := SalaryObservationFromJob(parsed.Jobs[0], 100); ok {
+		t.Fatalf("expected assumed USD on Canada-only Ashby posting to be rejected")
+	}
+
+	// 2. Explicit USD on Canada-only posting is accepted.
+	ashbyCanadaExplicitUSD := strings.Replace(ashbyCanada, `"currencyCode":""`, `"currencyCode":"USD"`, 1)
+	parsedUSD := spec.formatAshby(ashbyCanadaExplicitUSD, "https://jobs.ashbyhq.com/example", nil)
+	if parsedUSD == nil || len(parsedUSD.Jobs) != 1 {
+		t.Fatalf("expected 1 parsed explicit-USD Ashby job, got %+v", parsedUSD)
+	}
+	if o, ok := SalaryObservationFromJob(parsedUSD.Jobs[0], 100); !ok || o.Currency != "USD" {
+		t.Fatalf("expected explicit USD on Canada posting to be accepted, got ok=%v %+v", ok, o)
+	}
+
+	// 3. Explicit CAD on Canada-only posting is accepted.
+	ashbyCanadaCAD := strings.Replace(ashbyCanada, `"currencyCode":""`, `"currencyCode":"CAD"`, 1)
+	parsedCAD := spec.formatAshby(ashbyCanadaCAD, "https://jobs.ashbyhq.com/example", nil)
+	if parsedCAD == nil || len(parsedCAD.Jobs) != 1 {
+		t.Fatalf("expected 1 parsed CAD Ashby job, got %+v", parsedCAD)
+	}
+	if o, ok := SalaryObservationFromJob(parsedCAD.Jobs[0], 100); !ok || o.Currency != "CAD" {
+		t.Fatalf("expected explicit CAD on Canada posting to be accepted, got ok=%v %+v", ok, o)
+	}
+
+	// 4. Free-text unlabelled "$" range on Toronto-only job is rejected, while "USD" in context is accepted.
+	textUnlabelled := ParsePayFromText("Annual base salary: $140,000 - $170,000 per year.")
+	if textUnlabelled == nil || !textUnlabelled.currencyAssumed {
+		t.Fatalf("expected unlabelled $ prose pay to mark currencyAssumed=true, got %+v", textUnlabelled)
+	}
+	rec := StructuredJobRecord{URL: "https://boards.example.com/acme/jobs/ca2", Title: "Senior Software Engineer", Company: "Acme", Source: "greenhouse", Locations: []string{"Toronto, Canada"}, Pay: textUnlabelled}
+	if _, ok := SalaryObservationFromJob(rec, 100); ok {
+		t.Fatalf("expected unlabelled $ prose pay on Toronto-only posting to be rejected")
+	}
+	textExplicitUSD := ParsePayFromText("Annual base salary: $140,000 - $170,000 USD per year.")
+	if textExplicitUSD == nil || textExplicitUSD.currencyAssumed {
+		t.Fatalf("expected explicit USD prose pay to mark currencyAssumed=false, got %+v", textExplicitUSD)
+	}
+	rec.Pay = textExplicitUSD
+	if o, ok := SalaryObservationFromJob(rec, 100); !ok || o.Currency != "USD" {
+		t.Fatalf("expected explicit USD prose pay on Toronto posting to be accepted, got ok=%v %+v", ok, o)
+	}
+}

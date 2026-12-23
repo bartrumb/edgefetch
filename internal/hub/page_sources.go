@@ -428,6 +428,7 @@ func (p *pageReading) readAlternate() {
 		p.altMarkdown, p.altURL, p.altKind = strings.TrimSpace(p.res.Markdown), firstNonEmpty(llms.CompanionMdURL, p.doc.MarkdownAlternateURL), "companion_markdown"
 		p.altContentType = firstNonEmpty(llms.CompanionContentType, "text/markdown; charset=utf-8")
 		p.altETag, p.altLastModified, p.altSHA256 = llms.CompanionETag, llms.CompanionLastModified, llms.CompanionSHA256
+		p.altCacheControl, p.altUpstreamCacheStatus, p.altAge = llms.CompanionCacheControl, llms.CompanionCacheStatus, llms.CompanionAge
 		return
 	}
 	if file := gitHubFileOf(p.finalURL); file != nil {
@@ -457,8 +458,12 @@ func (p *pageReading) readAlternate() {
 		}
 		p.altMarkdown, p.altURL, p.altKind = text, alt.String(), "companion_markdown"
 		p.altContentType = firstNonEmpty(resAlt.ContentType, "text/markdown; charset=utf-8")
-		p.altETag = firstNonEmpty(resAlt.ETag, lowerHeadersMap(resAlt.ResponseHeaders)["etag"])
-		p.altLastModified = altLastMod
+		altFresh := freshnessFromHeaders(resAlt.ETag, resAlt.LastModified, resAlt.ResponseHeaders)
+		p.altETag = altFresh.etag
+		p.altLastModified = altFresh.lastModified
+		p.altCacheControl = altFresh.cacheControl
+		p.altUpstreamCacheStatus = altFresh.upstreamCacheStatus
+		p.altAge = altFresh.age
 		p.altSHA256 = sha256HexStr(body)
 	}
 }

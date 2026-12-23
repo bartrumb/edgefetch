@@ -33,6 +33,9 @@ type LlmsDiscovery struct {
 	CompanionContentType  string     `json:"companionContentType,omitempty"`
 	CompanionETag         string     `json:"companionEtag,omitempty"`
 	CompanionLastModified string     `json:"companionLastModified,omitempty"`
+	CompanionCacheControl string     `json:"companionCacheControl,omitempty"`
+	CompanionCacheStatus  string     `json:"companionCacheStatus,omitempty"`
+	CompanionAge          string     `json:"companionAge,omitempty"`
 	CompanionSHA256       string     `json:"companionSha256,omitempty"`
 	CompanionStale        bool       `json:"companionStale,omitempty"`
 	SiteTitle             string     `json:"siteTitle,omitempty"`

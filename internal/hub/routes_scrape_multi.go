@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 )
 
 const (
@@ -101,6 +102,7 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			sub.MaxChars = 0
 			sub.DefaultMaxChars = 0
 			sub.skipRouteSpan = true
+			sub.skipFormatProjection = true
 
 			ans := h.executeScrapeAnswer(ctx, sub, subHdr, ownerID)
 			body := ans.body
@@ -115,6 +117,13 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 
 	// Allocate shared inline Markdown budget via pure water-filling so short pages keep 100% of their text
 	// and oversized pages divide the remaining budget equally without starving trailing URLs.
+	tracking, cleanFormats := pagechange.Asked(req.Formats)
+	cleanReq := req
+	cleanReq.Formats = cleanFormats
+	opts := cleanReq.options()
+	wantsText := (tracking == nil || tracking.KeepsText) && opts.wants("text")
+	wantsInlineText := opts.wants("markdown") || wantsText
+
 	type sizedItem struct {
 		idx int
 		len int
@@ -127,7 +136,10 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		}
 		if okVal, _ := item["ok"].(bool); okVal {
 			succeeded++
-			n := utf16Len(strField(item["markdown"]))
+			n := 0
+			if wantsInlineText {
+				n = utf16Len(strField(item["markdown"]))
+			}
 			okItems = append(okItems, sizedItem{idx: i, len: n})
 		} else {
 			failed++
@@ -141,28 +153,47 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			}
 			return okItems[i].idx < okItems[j].idx
 		})
-		opts := req.options()
 		remaining := totalBudget
 		for pos, it := range okItems {
 			left := len(okItems) - pos
 			share := remaining / left
 			item := results[it.idx]
-			cutReq := req
+			cutReq := cleanReq
 			cutReq.URL = strField(item["url"])
 			cutReq.URLs = nil
 			cutReq.DefaultMaxChars = 0
+			hasListsOrJSON := item["records"] != nil || item["jobs"] != nil || item["chunks"] != nil || item["jsonText"] != nil
 			if it.len > share {
 				cutReq.MaxChars = max(1, share)
 				h.cutToMaxChars(ctx, item, cutReq, ownerID)
-				projectScrapeFormats(item, opts.formats)
-			} else if item["records"] != nil || item["jobs"] != nil || item["chunks"] != nil || item["jsonText"] != nil {
-				// Keep markdown intact (even for multi-byte UTF-8 where len(md) > utf16Len(md)) while still
-				// enforcing maxChars budgets on records, chunks, and jsonText.
-				cutReq.MaxChars = max(len(strField(item["markdown"])), max(1, share))
-				h.cutToMaxChars(ctx, item, cutReq, ownerID)
-				projectScrapeFormats(item, opts.formats)
+			} else if hasListsOrJSON {
+				cutReq.MaxChars = max(1, share)
+				if !wantsInlineText {
+					delete(item, "markdown")
+					h.cutToMaxChars(ctx, item, cutReq, ownerID)
+				} else if mdStr := strField(item["markdown"]); len(mdStr) > cutReq.MaxChars {
+					// Multi-byte UTF-8 fits share in UTF-16 units (it.len <= share) while exceeding share in bytes:
+					// keep markdown uncut while still budgeting records, jobs, chunks, and jsonText with exact room.
+					item["markdown"] = strings.Repeat("a", it.len)
+					h.cutToMaxChars(ctx, item, cutReq, ownerID)
+					item["markdown"] = mdStr
+					if fromAdapterAPI(item) || strings.HasSuffix(strField(item["via"]), ocrViaSuffix) {
+						item["text"] = mdStr
+					}
+				} else {
+					h.cutToMaxChars(ctx, item, cutReq, ownerID)
+				}
 			}
-			used := utf16Len(strField(item["markdown"]))
+			projectScrapeFormats(item, opts.formats)
+			if tracking != nil && !tracking.KeepsText {
+				delete(item, "text")
+			}
+			used := 0
+			if opts.wants("markdown") {
+				used = utf16Len(strField(item["markdown"]))
+			} else if wantsText {
+				used = utf16Len(strField(item["text"]))
+			}
 			remaining -= min(remaining, used)
 		}
 	}
@@ -170,7 +201,11 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 	inlineUsed := 0
 	for _, item := range results {
 		if okVal, _ := item["ok"].(bool); okVal {
-			inlineUsed += utf16Len(strField(item["markdown"]))
+			if opts.wants("markdown") {
+				inlineUsed += utf16Len(strField(item["markdown"]))
+			} else if wantsText {
+				inlineUsed += utf16Len(strField(item["text"]))
+			}
 		}
 	}
 	outBody := map[string]any{

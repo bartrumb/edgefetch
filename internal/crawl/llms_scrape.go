@@ -315,6 +315,9 @@ type companionMarkdownFetch struct {
 	contentType  string
 	etag         string
 	lastModified string
+	cacheControl string
+	cacheStatus  string
+	age          string
 	sha256       string
 }
 
@@ -381,11 +384,23 @@ func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, o
 	if compCT == "" {
 		compCT = "text/markdown; charset=utf-8"
 	}
+	cacheControl := headerFoldValue(res.ResponseHeaders, "cache-control")
+	cacheStatus := ""
+	for _, h := range []string{"cf-cache-status", "x-vercel-cache", "x-nextjs-cache", "x-fastly-cache-status", "x-cache", "x-cache-status"} {
+		if v := headerFoldValue(res.ResponseHeaders, h); v != "" {
+			cacheStatus = v
+			break
+		}
+	}
+	age := headerFoldValue(res.ResponseHeaders, "age")
 	return companionMarkdownFetch{
 		body:         text,
 		contentType:  compCT,
 		etag:         etag,
 		lastModified: lastMod,
+		cacheControl: cacheControl,
+		cacheStatus:  cacheStatus,
+		age:          age,
 		sha256:       hex.EncodeToString(sum[:]),
 	}, true
 }
@@ -436,6 +451,9 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 					disc.CompanionContentType = comp.contentType
 					disc.CompanionETag = comp.etag
 					disc.CompanionLastModified = comp.lastModified
+					disc.CompanionCacheControl = comp.cacheControl
+					disc.CompanionCacheStatus = comp.cacheStatus
+					disc.CompanionAge = comp.age
 					disc.CompanionSHA256 = comp.sha256
 					originLastMod := res.LastModified
 					if originLastMod == "" {

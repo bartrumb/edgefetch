@@ -82,10 +82,11 @@ type ScrapeRequest struct {
 	NoCache   bool `json:"noCache,omitempty"`
 	Ephemeral bool `json:"ephemeral,omitempty"`
 
-	skipRouteSpan bool
-	forJobs       bool // adds the job posting found in the page, and reads a large job board whole
-	interactSpec  *crawl.InteractSpec
-	offset        int // where in the Markdown the answer starts
+	skipRouteSpan        bool
+	skipFormatProjection bool // multi-URL scrape cuts to its shared budget before projecting formats once
+	forJobs              bool // adds the job posting found in the page, and reads a large job board whole
+	interactSpec         *crawl.InteractSpec
+	offset               int // where in the Markdown the answer starts
 }
 
 func (h *RouteHandler) requireScope(w http.ResponseWriter, r *http.Request, scope string) (AuthPrincipal, bool) {
@@ -368,7 +369,9 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 			if hit != nil && status == http.StatusOK {
 				keepPage(ctx, hit, false)
 				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
-				projectScrapeFormats(hit, r.opts.formats)
+				if !r.req.skipFormatProjection {
+					projectScrapeFormats(hit, r.opts.formats)
+				}
 			}
 			return &scrapeAnswer{body: hit, via: via, status: status}
 		}
@@ -394,7 +397,9 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 	if ans == nil {
 		ans = h.scrapePage(ctx, r, known, knownETag, span)
 	}
-	projectScrapeFormats(ans.body, r.opts.formats)
+	if !r.req.skipFormatProjection {
+		projectScrapeFormats(ans.body, r.opts.formats)
+	}
 	return ans
 }
 
@@ -733,12 +738,18 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 			in.CompanionSHA256 = firstNonEmpty(page.altSHA256, sha256HexStr(in.Markdown))
 			in.ETag = extract.SanitizeScrapedMetadataField(page.altETag, 256)
 			in.LastModified = extract.SanitizeScrapedMetadataField(page.altLastModified, 256)
+			in.CacheControl = extract.SanitizeScrapedMetadataField(page.altCacheControl, 256)
+			in.UpstreamCacheStatus = extract.SanitizeScrapedMetadataField(page.altUpstreamCacheStatus, 256)
+			in.Age = extract.SanitizeScrapedMetadataField(page.altAge, 64)
 		} else {
 			in.SourceURL = res.Llms.CompanionMdURL
 			in.ContentType = firstNonEmpty(res.Llms.CompanionContentType, "text/markdown; charset=utf-8")
 			in.CompanionSHA256 = firstNonEmpty(res.Llms.CompanionSHA256, sha256HexStr(in.Markdown))
 			in.ETag = extract.SanitizeScrapedMetadataField(res.Llms.CompanionETag, 256)
 			in.LastModified = extract.SanitizeScrapedMetadataField(res.Llms.CompanionLastModified, 256)
+			in.CacheControl = extract.SanitizeScrapedMetadataField(res.Llms.CompanionCacheControl, 256)
+			in.UpstreamCacheStatus = extract.SanitizeScrapedMetadataField(res.Llms.CompanionCacheStatus, 256)
+			in.Age = extract.SanitizeScrapedMetadataField(res.Llms.CompanionAge, 64)
 		}
 		contentSHA = in.CompanionSHA256
 	case res.ContentSource == "origin-markdown":

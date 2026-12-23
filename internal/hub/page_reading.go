@@ -48,6 +48,7 @@ type pageReading struct {
 	video                                               bool
 	altMarkdown, altURL, altKind                        string
 	altContentType, altETag, altLastModified, altSHA256 string
+	altCacheControl, altUpstreamCacheStatus, altAge     string
 	staleAltSHA256                                      string
 
 	markdown, text, contentSource, renderedVia string

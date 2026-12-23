@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Regression: help.salesforce.com renders the Knowledge article inside <c-hc-knowledge-article>'s open shadow root
@@ -274,6 +275,23 @@ func TestDetailsDisclosureStatePreservedInMarkdown(t *testing.T) {
 		if !strings.Contains(uniMD, want) {
 			t.Fatalf("unicode/apostrophe <details> missing %q:\n%s", want, uniMD)
 		}
+	}
+
+	// Unclosed <details> tags must scan in linear time (no O(N^2) rescanning) and HTML comments
+	// containing <details> must not hijack outer <details>...</details> pairing.
+	commentHTML := `<details><summary>Outer</summary><!-- <details> --><p>Body inside outer.</p></details>`
+	commentMD := ExtractHTMLDocumentFull(commentHTML, FullExtractOptions{BaseURL: "https://docs.example.com/details", OnlyMainContent: false}).Markdown
+	for _, want := range []string{"> [Collapsed section: **Outer**]", "Body inside outer.", "> [/Collapsed section]"} {
+		if !strings.Contains(commentMD, want) {
+			t.Fatalf("commented <details> broke outer pairing, missing %q:\n%s", want, commentMD)
+		}
+	}
+	start := time.Now()
+	_ = writeDetails(strings.Repeat("<details ", 40_000))
+	_ = writeDetails("<p>intro</p>" + strings.Repeat("<details ", 40_000))
+	_ = writeDetails(strings.Repeat(`<details title="unclosed`, 40_000) + "<p>tail</p>")
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Fatalf("writeDetails exhibited non-linear scan on unclosed <details>: elapsed=%v (want <= 500ms)", elapsed)
 	}
 }
 

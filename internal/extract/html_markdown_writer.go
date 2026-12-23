@@ -3,8 +3,6 @@ package extract
 import (
 	"strconv"
 	"strings"
-
-	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // htmlMarkdownWriter turns HTML into Markdown, one kind of element after the other, inner elements before outer ones.
@@ -451,82 +449,46 @@ func writeDetails(html string) string {
 	return html
 }
 
+var detailsTagFirstByteMaskFullDocGo = buildTagFirstByteMaskFullDocGo("d")
+
 // replaceInnermostDetailsExtract replaces every innermost <details>...</details> block (containing no nested
-// <details> open tag) in a single O(N) linear scan.
+// <details> open tag) in a single O(N) linear scan using the shared quote- and dead-state-aware HTML tag scanner.
 func replaceInnermostDetailsExtract(html string, fn func(attrs, inner string) string) (string, bool) {
-	lower := asciiLowerExtractString(html)
-	n := len(html)
 	var out strings.Builder
-	out.Grow(n)
 	emit := 0
 	openStart, openEnd := -1, -1
 	var openAttrs string
 	changed := false
 
-	for i := 0; i < n; {
-		lt := strings.IndexByte(lower[i:], '<')
-		if lt < 0 {
-			break
+	scanHTMLTagsFilteredSkippingRawTextFullDocGo(html, &detailsTagFirstByteMaskFullDocGo, func(t scannedTagFullDocGo) bool {
+		if t.tagNameLower != "details" {
+			return true
 		}
-		pos := i + lt
-		if strings.HasPrefix(lower[pos:], "<details") {
-			after := pos + len("<details")
-			if after < n && (lower[after] == '>' || lower[after] == '/' || lower[after] == ' ' || lower[after] == '\t' || lower[after] == '\n' || lower[after] == '\r') {
-				gt := findTagEndQuotedExtract(html, after)
-				if gt >= 0 {
-					// If we already had an unclosed outer <details>, defer it to the next pass and track this inner one.
-					openStart = pos
-					openEnd = gt + 1
-					openAttrs = strings.TrimSuffix(strings.TrimSpace(html[after:gt]), "/")
-					i = openEnd
-					continue
-				}
-			}
-		} else if openStart >= 0 && strings.HasPrefix(lower[pos:], "</details") {
-			after := pos + len("</details")
-			j := after
-			for j < n && (lower[j] == ' ' || lower[j] == '\t' || lower[j] == '\n' || lower[j] == '\r') {
-				j++
-			}
-			if j < n && lower[j] == '>' {
-				out.WriteString(html[emit:openStart])
-				out.WriteString(fn(openAttrs, html[openEnd:pos]))
-				emit = j + 1
-				openStart, openEnd = -1, -1
-				openAttrs = ""
-				changed = true
-				i = emit
-				continue
-			}
+		if !t.isClosing {
+			// If we already had an unclosed outer <details>, defer it to the next pass and track this inner one.
+			openStart = t.index
+			openEnd = t.end
+			openAttrs = strings.TrimSpace(t.attrs)
+			return true
 		}
-		i = pos + 1
-	}
+		if openStart >= 0 {
+			if !changed {
+				out.Grow(len(html))
+			}
+			out.WriteString(html[emit:openStart])
+			out.WriteString(fn(openAttrs, html[openEnd:t.index]))
+			emit = t.end
+			openStart, openEnd = -1, -1
+			openAttrs = ""
+			changed = true
+		}
+		return true
+	}, maxHTMLScanCharsFullDocGo, true)
 	if !changed {
 		return html, false
 	}
 	out.WriteString(html[emit:])
 	return out.String(), true
-}
-
-func findTagEndQuotedExtract(s string, start int) int {
-	var quote byte
-	for i := start; i < len(s); i++ {
-		c := s[i]
-		if quote != 0 {
-			if c == quote {
-				quote = 0
-			}
-			continue
-		}
-		if (c == '"' || c == '\'') && htmlquote.OpensValue(s, i) {
-			quote = c
-			continue
-		}
-		if c == '>' {
-			return i
-		}
-	}
-	return -1
 }
 
 func writeSummaries(html string) string {

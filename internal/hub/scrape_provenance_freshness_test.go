@@ -476,14 +476,24 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 		t.Fatalf("blank element in urls[] expected 400 invalid_urls, got %d %+v", recBlank.Code, outBlank)
 	}
 
-	// Truncated adapter/OCR item under default formats:["markdown"] must not re-inject unrequested "text".
+	// Truncated adapter/alternate item under default formats:["markdown"] must not re-inject unrequested "text".
 	rteProj := newRouteTestEnv(t, nil)
-	const ocrU = "https://docs.example.com/ocr-long"
+	const (
+		ocrU   = "https://docs.example.com/ocr-long"
+		ocrAlt = "https://docs.example.com/ocr-long.md"
+	)
 	rteProj.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		if rq.URL == ocrAlt {
+			return crawl.Result{
+				URL: ocrAlt, FinalURL: ocrAlt, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8",
+				Body:        "# Structured Adapter\n\n" + strings.Repeat("Structured adapter markdown line with concrete data. ", 120),
+			}
+		}
 		return crawl.Result{
 			URL: rq.URL, FinalURL: rq.URL, Status: 200, Outcome: classify.OutcomeOK,
-			ContentType: "text/plain", ExtractorID: "demo-adapter",
-			Body: strings.Repeat("Structured adapter markdown line with concrete data. ", 120),
+			ContentType: "text/html; charset=utf-8",
+			Body:        `<!doctype html><html><head><title>OCR</title><link rel="alternate" type="text/markdown" href="/ocr-long.md"></head><body><main><h1>OCR</h1><p>Short HTML.</p></main></body></html>`,
 		}
 	}
 	recProj, outProj := doJSONReq(t, rteProj.handler, "POST", "/v1/scrape", map[string]any{
@@ -556,5 +566,135 @@ func TestPR658ReviewV2FreshnessProvenanceAndMultiURLHardening(t *testing.T) {
 	outWin, _, stWin := rteDup.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: altWinU}, http.Header{}, "owner")
 	if stWin != 200 || outWin["sourceUsed"] != "companion_markdown" || strings.Contains(strings.Join(stringSliceField(outWin["warnings"]), " "), "served live origin HTML instead") {
 		t.Fatalf("fresh <link alternate> winning over stale llms must not warn 'served live origin HTML instead': st=%d sourceUsed=%v warnings=%+v", stWin, outWin["sourceUsed"], outWin["warnings"])
+	}
+
+	// 4. Multi-URL single format projection:
+	//    (a) formats:["markdown","text"] with maxChars must decode HTML entities once (matching single-URL scrape),
+	//    (b) formats:["changeTracking"] must omit text/markdown while ["changeTracking","text"] preserves text,
+	//    (c) formats:["text"] (without "markdown") on an adapter item must still enforce maxChars and report inlineCharsUsed.
+	const (
+		entU  = "https://docs.example.com/entities-long"
+		jsonU = "https://docs.example.com/records-change.json"
+	)
+	entMD := "# Entities\n\n```txt\n&amp;copy;\n```\n\n" +
+		strings.Repeat("Padding text for budget truncation across multi-url scrape. ", 25)
+	bigJSON := `{"items":[` + strings.Repeat(`{"name":"widget","detail":"structured payload item"},`, 40) + `{"name":"last","detail":"end"}]}`
+	rteFmt := newRouteTestEnv(t, nil)
+	rteFmt.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		switch rq.URL {
+		case entU:
+			return crawl.Result{
+				URL: entU, FinalURL: entU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8", Body: entMD, Markdown: entMD, Text: entMD,
+			}
+		case jsonU:
+			return crawl.Result{
+				URL: jsonU, FinalURL: jsonU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "application/json", Body: bigJSON,
+			}
+		default:
+			return crawl.Result{URL: rq.URL, Status: 404, Outcome: classify.OutcomeNotFound}
+		}
+	}
+	recSingleEnt, outSingleEnt := doJSONReq(t, rteFmt.handler, "POST", "/v1/scrape", map[string]any{
+		"url": entU, "formats": []string{"markdown", "text"}, "maxChars": 500, "noCache": true,
+	}, nil, nil)
+	recMultiEnt, outMultiEnt := doJSONReq(t, rteFmt.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{entU}, "formats": []string{"markdown", "text"}, "maxChars": 500, "noCache": true,
+	}, nil, nil)
+	if recSingleEnt.Code != 200 || recMultiEnt.Code != 200 {
+		t.Fatalf("entity parity status single=%d multi=%d", recSingleEnt.Code, recMultiEnt.Code)
+	}
+	multiEntItems, _ := outMultiEnt["results"].([]any)
+	multiEnt0, _ := multiEntItems[0].(map[string]any)
+	if strField(multiEnt0["text"]) != strField(outSingleEnt["text"]) || !strings.Contains(strField(multiEnt0["text"]), "&copy;") || strings.Contains(strField(multiEnt0["text"]), "©") {
+		t.Fatalf("multi-URL double-decoded text: single=%q multi=%q", strField(outSingleEnt["text"]), strField(multiEnt0["text"]))
+	}
+
+	recCTOnly, outCTOnly := doJSONReq(t, rteFmt.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{jsonU}, "formats": []string{"changeTracking", "json"}, "maxChars": 600, "noCache": true,
+	}, nil, nil)
+	if recCTOnly.Code != 200 {
+		t.Fatalf("multi-URL changeTracking+json status=%d body=%+v", recCTOnly.Code, outCTOnly)
+	}
+	ctOnly0, _ := outCTOnly["results"].([]any)[0].(map[string]any)
+	if ctOnly0["changeTracking"] == nil || ctOnly0["changes"] == nil || ctOnly0["text"] != nil || ctOnly0["markdown"] != nil || ctOnly0["jsonTruncated"] != true {
+		t.Fatalf("multi-URL changeTracking+json mismatch: %+v", ctOnly0)
+	}
+
+	recCTText, outCTText := doJSONReq(t, rteFmt.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{jsonU}, "formats": []string{"changeTracking", "text", "json"}, "maxChars": 600, "noCache": true,
+	}, nil, nil)
+	if recCTText.Code != 200 {
+		t.Fatalf("multi-URL changeTracking+text status=%d body=%+v", recCTText.Code, outCTText)
+	}
+	ctText0, _ := outCTText["results"].([]any)[0].(map[string]any)
+	if ctText0["changeTracking"] == nil || strField(ctText0["text"]) == "" {
+		t.Fatalf("multi-URL changeTracking+text dropped text: %+v", ctText0)
+	}
+
+	recTextOnly, outTextOnly := doJSONReq(t, rteProj.handler, "POST", "/v1/scrape", map[string]any{
+		"urls": []string{ocrU}, "formats": []string{"text"}, "maxChars": 500, "noCache": true,
+	}, nil, nil)
+	if recTextOnly.Code != 200 {
+		t.Fatalf("multi-URL text-only adapter status=%d body=%+v", recTextOnly.Code, outTextOnly)
+	}
+	textOnly0, _ := outTextOnly["results"].([]any)[0].(map[string]any)
+	textLen := len(strField(textOnly0["text"]))
+	inlineUsed, _ := outTextOnly["inlineCharsUsed"].(float64)
+	if textOnly0["markdown"] != nil || textOnly0["truncated"] != true || textLen == 0 || textLen > 500 || inlineUsed <= 0 || inlineUsed > 500 {
+		t.Fatalf("multi-URL formats:[text] bypassed maxChars or inlineCharsUsed: textLen=%d inlineUsed=%v item=%+v", textLen, inlineUsed, textOnly0)
+	}
+
+	// 5. Companion Markdown must not inherit origin HTML cacheControl/upstreamCacheStatus/age.
+	const (
+		compCleanU   = "https://docs.example.com/comp-clean/"
+		compCleanMD  = "https://docs.example.com/comp-clean/index.md"
+		compAltHdrU  = "https://docs.example.com/comp-althdr/"
+		compAltHdrMD = "https://docs.example.com/comp-althdr/index.md"
+	)
+	rteFresh := newRouteTestEnv(t, nil)
+	rteFresh.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		switch rq.URL {
+		case compCleanU:
+			return crawl.Result{
+				URL: compCleanU, FinalURL: compCleanU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", ETag: `"orig-html-1"`, LastModified: "Wed, 22 Apr 2026 12:00:00 GMT",
+				ResponseHeaders: map[string]string{"cache-control": "public, max-age=60", "cf-cache-status": "HIT", "age": "42"},
+				Body:            `<!doctype html><html><head><title>Clean</title></head><body><main><h1>Clean</h1><p>Origin HTML.</p></main></body></html>`,
+				Markdown:        "# Clean Companion\n\nCompanion Markdown body served from llms.txt discovery with enough prose.",
+				Llms: &extract.LlmsDiscovery{
+					Found: true, UsedCompanionMd: true, CompanionMdURL: compCleanMD,
+					CompanionContentType: "text/markdown; charset=utf-8", CompanionETag: `"comp-md-1"`,
+					CompanionLastModified: "Thu, 23 Apr 2026 12:00:00 GMT", CompanionSHA256: strings.Repeat("a", 64),
+				},
+			}
+		case compAltHdrU:
+			return crawl.Result{
+				URL: compAltHdrU, FinalURL: compAltHdrU, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/html; charset=utf-8", ETag: `"orig-html-2"`, LastModified: "Wed, 22 Apr 2026 12:00:00 GMT",
+				ResponseHeaders: map[string]string{"cache-control": "public, max-age=60", "cf-cache-status": "HIT", "age": "42"},
+				Body:            `<!doctype html><html><head><title>AltHdr</title><link rel="alternate" type="text/markdown" href="/comp-althdr/index.md"></head><body><main><h1>AltHdr</h1><p>Origin HTML.</p></main></body></html>`,
+			}
+		case compAltHdrMD:
+			return crawl.Result{
+				URL: compAltHdrMD, FinalURL: compAltHdrMD, Status: 200, Outcome: classify.OutcomeOK,
+				ContentType: "text/markdown; charset=utf-8", ETag: `"alt-md-2"`, LastModified: "Thu, 23 Apr 2026 12:00:00 GMT",
+				ResponseHeaders: map[string]string{"cache-control": "public, max-age=600", "x-cache": "MISS"},
+				Body:            "# AltHdr Companion\n\nAlternate markdown body with its own freshness headers and plenty of content.",
+			}
+		default:
+			return crawl.Result{URL: rq.URL, Status: 404, Outcome: classify.OutcomeNotFound}
+		}
+	}
+	outClean, _, stClean := rteFresh.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: compCleanU}, http.Header{}, "owner")
+	metaClean, _ := outClean["metadata"].(map[string]any)
+	if stClean != 200 || outClean["sourceUsed"] != "companion_markdown" || metaClean["cacheControl"] != nil || metaClean["upstreamCacheStatus"] != nil || metaClean["age"] != nil {
+		t.Fatalf("llms companion leaked origin cache headers: st=%d meta=%+v", stClean, metaClean)
+	}
+	outAltHdr, _, stAltHdr := rteFresh.handler.ExecuteScrape(context.Background(), ScrapeRequest{URL: compAltHdrU}, http.Header{}, "owner")
+	metaAltHdr, _ := outAltHdr["metadata"].(map[string]any)
+	if stAltHdr != 200 || outAltHdr["sourceUsed"] != "companion_markdown" || metaAltHdr["cacheControl"] != "public, max-age=600" || metaAltHdr["upstreamCacheStatus"] != "MISS" || metaAltHdr["age"] != nil {
+		t.Fatalf("alternate companion freshness headers mismatch: st=%d meta=%+v", stAltHdr, metaAltHdr)
 	}
 }

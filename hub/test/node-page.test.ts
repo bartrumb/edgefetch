@@ -8,6 +8,7 @@ import search0001Sql from '../migrations/search/0001_fts.sql';
 import { createAskNode, type NodeCall, type NodeDeps, type NodeRelayStub } from '../src/node-processing.ts';
 import { addHubPart, splitPayload } from '../src/node-page.ts';
 import type { NodePage, RelayOptions, RelayReplyBody, RelayRequestBody } from '../src/node-relay.ts';
+import { RequestTracer } from '../src/otel.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import type { OptionalStorageBindings } from '../src/storage.ts';
 import { capturedFixtureResponse, loadCapturedFixture } from './helpers/captured-fixtures.ts';
@@ -404,10 +405,17 @@ test('node page: a page that needs a browser goes on to a node that has one', as
     }),
     recordEvents: async (events) => void logged.push(JSON.stringify(events)),
   });
-  const scrape = async (payload: Record<string, unknown>) => (await ask({ path: '/v1/scrape', payload, userId: 'owner', source: 'test' }))!;
+  let dispatches: unknown[] = [];
+  const scrape = async (payload: Record<string, unknown>) => {
+    const tracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+    const answer = await tracer.run(() => ask({ path: '/v1/scrape', payload, userId: 'owner', source: 'test' }));
+    dispatches = tracer.getRecordedSpans().filter((s) => s.name === 'edgefetch.dispatch').map((s) => s.attributes?.['crawler.via']);
+    return answer!;
+  };
 
   assert.equal((await scrape({ url: APP })).via, 'agent:full');
   assert.deepEqual([lite.sent.length, full.sent.length], [1, 1], 'each node is asked once');
+  assert.deepEqual(dispatches, ['agent:lite', 'agent:full']);
   assert.ok(logged.some((l) => l.includes('agent:lite')) && logged.some((l) => l.includes('agent:full')), 'the log has the requests of both');
 
   assert.equal((await scrape({ url: APP, renderMode: 'off' })).via, 'agent:lite');
@@ -418,4 +426,5 @@ test('node page: a page that needs a browser goes on to a node that has one', as
   const alone = await scrape({ url: APP });
   assert.deepEqual([alone.status, alone.via], [200, 'agent:lite'], 'without such a node, the first answer stands');
   assert.match(JSON.stringify(alone.body.warnings), /the node that read it has no browser/);
+  assert.deepEqual(dispatches, ['agent:lite'], 'the trace has no request that no node took');
 });

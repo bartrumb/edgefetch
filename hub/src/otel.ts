@@ -45,6 +45,8 @@ export interface ActiveSpanHandle {
   setAttributes(attrs: SpanAttributes): void;
   setStatus(ok: boolean, errorMessage?: string): void;
   end(endTimeMs?: number): void;
+  /** Drops the span: what it stood for did not happen. */
+  discard(): void;
 }
 
 const TRACEPARENT_RE = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/i;
@@ -210,6 +212,7 @@ export class RequestTracer {
       setAttribute() {},
       setAttributes() {},
       setStatus() {},
+      discard() {},
       end() {},
     };
     return new RequestTracer(
@@ -315,6 +318,10 @@ export class RequestTracer {
         if (ended) return;
         statusOk = ok;
         errorMessage = ok ? undefined : errMsg?.trim() || errorMessage;
+      },
+      discard() {
+        ended = true;
+        state.openSpans.delete(handle);
       },
       end(endTimeMs = Date.now()) {
         if (ended) return;

@@ -98,8 +98,8 @@ const NODE_TRACE_ATTRIBUTES = [
   'edgefetch.jobs.jobs_returned',
 ];
 
-/** Times one node's work in the trace, and lets the node's own spans hang below it. */
-async function relayTraced(shard: NodeRelayStub, envelope: RelayRequestBody, options: RelayOptions, source: string | undefined) {
+/** Times one node's work in the trace, and lets the node's own spans hang below it. `optional`: no node may be able to. */
+async function relayTraced(shard: NodeRelayStub, envelope: RelayRequestBody, options: RelayOptions, source: string | undefined, optional = false) {
   const tracer = getActiveRequestTracer();
   if (!tracer) return shard.relayToNode(envelope, options);
   return tracer.withSpan('edgefetch.dispatch', { kind: 2, attributes: { 'crawler.source': source ?? '', 'url.path': envelope.path } }, async (span, child) => {
@@ -108,6 +108,8 @@ async function relayTraced(shard: NodeRelayStub, envelope: RelayRequestBody, opt
     if (result) {
       span.setAttribute('crawler.via', `agent:${result.siteId}`);
       span.setAttribute('http.response.status_code', result.reply.status);
+    } else if (optional) {
+      span.discard();
     }
     span.setStatus(result !== null && result.reply.status < 500);
     return result;
@@ -184,7 +186,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
     const fromBrowserNode = async (first: NodeResult): Promise<NodeResult | null> => {
       if (!plan.browserIfProblem || !first.reply.fetches?.some((f) => f.problem === plan.browserIfProblem)) return null;
       for (const shard of deps.shardsFor(payload.url)) {
-        const result = await relayTraced(shard, envelope, { ...options, needsBrowser: true }, call.source).catch(() => null);
+        const result = await relayTraced(shard, envelope, { ...options, needsBrowser: true }, call.source, true).catch(() => null);
         if (result?.reply.status !== 200) continue;
         await logFetches(first);
         return result;

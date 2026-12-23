@@ -357,11 +357,15 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "oauth_form":
 		type input struct {
-			ContentType string `json:"contentType"`
-			Body        string `json:"body"`
+			ContentType   string `json:"contentType"`
+			Body          string `json:"body"`
+			Authorization string `json:"authorization"`
 		}
 		return answer(payload, func(in input) any {
 			params, err := hubrules.ReadForm(in.ContentType, in.Body)
+			if err == nil && in.Authorization != "" {
+				err = hubrules.ApplyBasicClientAuth(params, in.Authorization)
+			}
 			if err != nil {
 				return map[string]any{"problem": err.Error()}
 			}

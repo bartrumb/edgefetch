@@ -56,3 +56,42 @@ func TestOnlyCachedNeverAsksTheSite(t *testing.T) {
 		t.Errorf("a kept answer: %d %v", status, out)
 	}
 }
+
+func TestConditionalRevalidationSetsOriginStatus304(t *testing.T) {
+	kept := map[string]any{
+		"ok":          true,
+		"url":         "https://docs.example.com/guide",
+		"markdown":    "# Guide",
+		"_originEtag": `"v1-etag"`,
+	}
+	var sentIfNoneMatch string
+	h := NewRouteHandler(RouteDeps{
+		LookupScrapeCache: func(_ context.Context, _, _ string, maxAgeMs int64, _ string) (ScrapeCacheLookup, error) {
+			return ScrapeCacheLookup{Hit: true, Payload: kept, ETag: `"v1-etag"`}, nil
+		},
+		DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			sentIfNoneMatch = call.Requests[0].IfNoneMatch
+			return crawl.FetchReply{
+				Results: []crawl.Result{{
+					ID:     call.Requests[0].ID,
+					URL:    call.Requests[0].URL,
+					Status: http.StatusNotModified,
+				}},
+			}, "agent:site-1", http.StatusOK, nil
+		},
+	})
+	maxAge := int64(0)
+	out, via, status := h.ExecuteScrape(context.Background(), ScrapeRequest{URL: "https://docs.example.com/guide", MaxAgeMs: &maxAge}, http.Header{}, "owner")
+	if sentIfNoneMatch != `"v1-etag"` {
+		t.Fatalf("expected If-None-Match to be forwarded, got %q", sentIfNoneMatch)
+	}
+	if status != http.StatusOK || via != "cache:r2-d1" {
+		t.Fatalf("unexpected status/via: %d %q %v", status, via, out)
+	}
+	if out["ok"] != true || out["cached"] != true || out["revalidated"] != true || out["originStatus"] != http.StatusNotModified {
+		t.Fatalf("expected cached=true, revalidated=true, originStatus=304, got %+v", out)
+	}
+	if _, leaked := out["_originEtag"]; leaked {
+		t.Fatalf("_originEtag must not leak in revalidated response: %+v", out)
+	}
+}

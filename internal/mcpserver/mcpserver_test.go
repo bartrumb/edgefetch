@@ -416,3 +416,20 @@ func TestOpenBoundsMcpActivityFields(t *testing.T) {
 		t.Fatalf("Open bounded step method = %+v", plan.Steps)
 	}
 }
+
+func TestInitializeInstructionsCoverAllToolsAndRevalidation(t *testing.T) {
+	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"client"}}}`
+	step := Open(requestFrom(fullScopes, nil), []byte(body)).Steps[0]
+	result := step.Answer.Reply["result"].(object)
+	got, _ := result["instructions"].(string)
+	for _, name := range ToolNames() {
+		if !strings.Contains(got, name) {
+			t.Errorf("initialize instructions missing tool %q: %s", name, got)
+		}
+	}
+	for _, phrase := range []string{"urls", "revalidated", "originStatus"} {
+		if !strings.Contains(got, phrase) {
+			t.Errorf("initialize instructions missing %q: %s", phrase, got)
+		}
+	}
+}

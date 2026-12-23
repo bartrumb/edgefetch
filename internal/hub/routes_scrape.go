@@ -493,6 +493,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 		body := cloneMap(known)
 		delete(body, "_originEtag")
 		body["ok"], body["cached"], body["revalidated"] = true, true, true
+		body["originStatus"] = http.StatusNotModified
 		body["status"], body["via"] = http.StatusOK, "cache:r2-d1"
 		keepPage(ctx, body, false)
 		h.cutToMaxChars(ctx, body, r.req, r.ownerID)

@@ -489,6 +489,13 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("payload_too_large"))
 		return
 	}
+	if err == nil {
+		if authValues := r.Header.Values("Authorization"); len(authValues) > 1 {
+			err = fmt.Errorf("multiple Authorization headers are not allowed")
+		} else if len(authValues) == 1 {
+			err = hubrules.ApplyBasicClientAuth(params, authValues[0])
+		}
+	}
 	if err != nil {
 		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "invalid_request", Code: "invalid_request", Description: err.Error()})
 		return

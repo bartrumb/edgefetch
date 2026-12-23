@@ -398,6 +398,17 @@ func TestIsRootRequest(t *testing.T) {
 	}
 }
 
+func TestOpenSaysHowTheCallerSignedIn(t *testing.T) {
+	for principal, want := range map[string]string{
+		"owner_token": "bearer_token", "mcp_token": "bearer_token", "key:X4bfUN6mZX": "caller_key", "oauth:client": "oauth",
+	} {
+		req := Request{Caller: Caller{UserID: "owner", Role: "owner", Principal: principal}, Hub: Hub{Name: "edgefetch", Origin: "https://hub.example"}}
+		if got := Open(req, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)).AuthType; got != want {
+			t.Errorf("%s: %q, want %q", principal, got, want)
+		}
+	}
+}
+
 func TestOpenBoundsMcpActivityFields(t *testing.T) {
 	req := Request{
 		Caller: Caller{

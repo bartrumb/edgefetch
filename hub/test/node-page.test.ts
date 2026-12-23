@@ -385,3 +385,37 @@ test('node page: the hub keeps the screenshots a node took, unless the scrape ke
     assert.deepEqual([dropped.screenshotArtifactId, dropped.actionScreenshotArtifacts], [undefined, undefined]);
   });
 });
+
+test('node page: a page that needs a browser goes on to a node that has one', async () => {
+  const APP = 'https://app.example.com/guide';
+  const thin = '<!doctype html><html><head><title>App</title><script src="/app.js"></script></head><body><div id="root"></div></body></html>';
+  const site = () => new Response(thin, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  // Both run the real Go node. The test node never has a browser, so what counts here is which one is asked, and for what.
+  const lite = createRecordingGoNode(site, { siteId: 'lite' });
+  const full = createRecordingGoNode(site, { siteId: 'full' });
+  let fullIsConnected = true;
+  const logged: string[] = [];
+  const ask = createAskNode({
+    ...hubWith({
+      relayToNode: async (envelope, options) => {
+        if (options?.needsBrowser) return fullIsConnected ? full.node.relayToNode(envelope, options) : null;
+        return lite.node.relayToNode(envelope, options);
+      },
+    }),
+    recordEvents: async (events) => void logged.push(JSON.stringify(events)),
+  });
+  const scrape = async (payload: Record<string, unknown>) => (await ask({ path: '/v1/scrape', payload, userId: 'owner', source: 'test' }))!;
+
+  assert.equal((await scrape({ url: APP })).via, 'agent:full');
+  assert.deepEqual([lite.sent.length, full.sent.length], [1, 1], 'each node is asked once');
+  assert.ok(logged.some((l) => l.includes('agent:lite')) && logged.some((l) => l.includes('agent:full')), 'the log has the requests of both');
+
+  assert.equal((await scrape({ url: APP, renderMode: 'off' })).via, 'agent:lite');
+  assert.equal((await scrape({ url: APP, site: 'lite' })).via, 'agent:lite', 'a named node is the only one that may answer');
+  assert.equal(full.sent.length, 1);
+
+  fullIsConnected = false;
+  const alone = await scrape({ url: APP });
+  assert.deepEqual([alone.status, alone.via], [200, 'agent:lite'], 'without such a node, the first answer stands');
+  assert.match(JSON.stringify(alone.body.warnings), /the node that read it has no browser/);
+});

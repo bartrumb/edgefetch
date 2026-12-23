@@ -23,6 +23,7 @@ const (
 	maxSettleMs         = 15_000
 	pageTextHeading     = "\n\n## Page Text\n"
 	noBrowserForThin    = "Page appears to require JavaScript rendering, but no connected worker advertises browser-v1. Enable allow_no_sandbox_browser in the Home Assistant add-on configuration or run a Docker worker with --security-opt seccomp=./deploy/seccomp/chromium-sandbox.json."
+	noBrowserHere       = "Page appears to require JavaScript rendering, but the node that read it has no browser. Ask again with renderMode \"always\" to use a node that has one."
 	sourceScripts       = "ssr-hydration"
 	sourceDescription   = "meta-description"
 )
@@ -196,7 +197,11 @@ func (p *pageReading) render() {
 	res, _, ok := p.h.fetchForScrape(p.ctx, p.run, p.run.browserCall("render-1", p.finalURL, settle))
 	if !ok {
 		if res.Problem == browser.ErrBrowserUnavailable.Error() && p.words < thinPageWords {
-			p.warnings = append(p.warnings, noBrowserForThin)
+			warning := noBrowserForThin
+			if _, relayed := relayCallerOf(p.ctx); relayed {
+				warning = noBrowserHere // only the hub that sent the request knows the other nodes
+			}
+			p.warnings = append(p.warnings, warning)
 		}
 		return
 	}

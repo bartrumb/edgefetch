@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -164,4 +165,4 @@ func (p *SSRFProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // ErrBrowserUnavailable indicates no headless Chromium binary is available in the current runtime (e.g. distroless Lite).
-var ErrBrowserUnavailable = errors.New("headless Chromium is not available on this node (connect a browser-capable worker node)")
+var ErrBrowserUnavailable = errors.New(fleet.NoBrowserProblem)

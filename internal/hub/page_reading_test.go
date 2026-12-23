@@ -75,6 +75,18 @@ func TestThinPageWithoutABrowserSaysSo(t *testing.T) {
 	}
 }
 
+func TestRelayedThinPageBlamesOnlyTheNodeThatReadIt(t *testing.T) {
+	const u = "https://app.example.com/guide"
+	h, _ := pageSite(t, mapTestSite{u: {Body: thinAppPage, ContentType: "text/html"}}, mapTestSite{u: {
+		Status: 0, Outcome: classify.OutcomeError, Problem: browser.ErrBrowserUnavailable.Error(),
+	}})
+	ctx := WithRelayCaller(context.Background(), RelayCaller{UserID: "owner"})
+	out, _, _ := h.ExecuteScrape(ctx, ScrapeRequest{URL: u}, http.Header{}, "owner")
+	if text := toJSONText(t, out["warnings"]); strings.Contains(text, "no connected worker") || !strings.Contains(text, "the node that read it has no browser") {
+		t.Fatalf("a node cannot say what other nodes have: %s", text)
+	}
+}
+
 func TestWorkdayRedirectIsFollowed(t *testing.T) {
 	const u, target = "https://jobs.example.com/old-link", "https://jobs.example.com/Workday"
 	page := `<html><head><title>Engineer</title></head><body><main><h1>Engineer</h1><p>` + strings.Repeat("Design and test the widgets. ", 20) + `</p></main></body></html>`

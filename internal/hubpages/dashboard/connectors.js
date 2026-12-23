@@ -32,6 +32,12 @@ function renderMcpConnectors(servers, vaultConfigured) {
   }).join('');
 }
 
+// The sharing card lists the connected servers too.
+async function connectorsChanged() {
+  await loadState();
+  if (el('sharing-card')) await loadSharingCard();
+}
+
 function openConnectPanel(opts) {
   el('mcp-connect-panel').style.display = 'block';
   el('mcp-form-title').textContent = opts.rotate ? ('Rotate Auth — ' + (opts.title || opts.slug)) : ('Connect / Add Auth — ' + (opts.title || 'Custom HTTPS MCP'));
@@ -130,7 +136,7 @@ el('mcp-connect-form').addEventListener('submit', async (ev) => {
     el('mc-bearer').value = '';
     el('mc-hdr-val').value = '';
     el('mcp-connect-panel').style.display = 'none';
-    await loadState();
+    await connectorsChanged();
   } else {
     el('mc-status').textContent = out.message || out.error || 'Failed to save connector';
   }
@@ -144,7 +150,7 @@ el('mcp-conn-tbody').addEventListener('click', async (ev) => {
       headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
       body: JSON.stringify({ slug: disc.getAttribute('data-mcp-disconnect') }),
     });
-    await loadState();
+    await connectorsChanged();
     return;
   }
   const retest = ev.target.closest('[data-mcp-retest]');

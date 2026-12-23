@@ -324,7 +324,7 @@ export class AgentHubDO extends DurableObject<Env> {
 
   async recordMcpCall(params: {
     principal: string;
-    authType: 'oauth' | 'bearer_token';
+    authType: 'oauth' | 'bearer_token' | 'caller_key';
     userAgent: string;
     method: string;
     now?: number;

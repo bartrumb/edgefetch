@@ -1,3 +1,5 @@
+const CLIENT_AUTH_LABELS = { oauth: 'OAuth 2.1', caller_key: 'Caller key', bearer_token: 'Owner token' };
+
 function renderLogs() {
   const q = (el('log-search').value || '').trim().toLowerCase();
   const filtered = latestEvents.filter((ev) => {
@@ -217,7 +219,7 @@ function renderState(data) {
     el('mcp-clients-tbody').innerHTML = mcpClients.length
       ? mcpClients.map((c) =>
           '<tr><td><strong>' + esc(c.principal) + '</strong></td>' +
-          '<td><span class="badge ' + (c.authType === 'oauth' ? 'lvl-info' : 'cat') + '">' + esc(c.authType === 'oauth' ? 'OAuth 2.1' : 'Owner Token') + '</span></td>' +
+          '<td><span class="badge ' + (c.authType === 'oauth' ? 'lvl-info' : 'cat') + '">' + esc(CLIENT_AUTH_LABELS[c.authType] || c.authType) + '</span></td>' +
           '<td>' + Number(c.calls) + '</td>' +
           '<td><code>' + esc(c.lastMethod) + '</code></td>' +
           '<td>' + esc(relTime(c.lastSeenAt)) + '</td></tr>'

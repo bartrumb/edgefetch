@@ -35,6 +35,7 @@ export const LOCKSTEP_FILES = [
   'docs/openapi.json',
   'extensions/browser-clipper/manifest.json',
   'extensions/browser-clipper/offscreen.js',
+  'hub/openapi.json',
   'hub/package.json',
   'hub/test/hub.test.ts',
   'hub/test/live-mcp-audit.test.ts',
@@ -95,6 +96,7 @@ function lockstepProblems(version) {
   if (image !== `ghcr.io/bartrumb/edgefetch-agent:${version}`) {
     problems.push(`server.json: packages[0].identifier is ${image}, expected ghcr.io/bartrumb/edgefetch-agent:${version}`);
   }
+  if (read('docs/openapi.json') !== read('hub/openapi.json')) problems.push('hub/openapi.json is out of sync with docs/openapi.json');
   const changelog = read('CHANGELOG.md');
   if (changelog !== read('addon/CHANGELOG.md')) problems.push('addon/CHANGELOG.md is out of sync with CHANGELOG.md');
   if (!changelog.includes(`## [${version}]`)) problems.push(`CHANGELOG.md: missing release heading "## [${version}]"`);

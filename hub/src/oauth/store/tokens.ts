@@ -1,10 +1,31 @@
 /** Access and refresh tokens: issuing a pair and looking tokens up. Rotation is in `token-rotation.ts`. */
+import { settingsForRules } from '../../github-auth';
+import { callCoreWasm } from '../../wasm-bridge';
+import { callerAuthAls } from '../caller-context';
+import type { UserQuota } from '../rules';
 import { OAuthQuotaExceededError, type OAuthStore, type OAuthTokenRecord } from '../types';
-import { normalizeRoleForUser, type OAuthDb } from './schema';
+import { type LiveUserSqlRow, normalizeLiveUserRow, normalizeRoleForUser, type OAuthDb } from './schema';
 import { findActiveRefreshToken, insertTokenPair, rotateRefreshToken } from './token-rotation';
 
 export interface AccessTokenLookup {
   getAccessToken(tokenHash: string, now: number): OAuthTokenRecord | null;
+}
+
+interface PrepareTokenPairPlan {
+  userId: string;
+  userRole: 'owner' | 'member';
+  scopesJson: string;
+  quota: UserQuota;
+  userGrantOffset: number;
+  userTokenOffset: number;
+}
+
+interface TokenPairRoomPlan {
+  trimUserUsed?: number;
+  trimGlobalScope?: '' | 'open' | 'non_owner';
+  trimGlobalLimit?: number;
+  evictOwnerOldestGrant?: boolean;
+  quotaError?: string;
 }
 
 export function tokenMethods(db: OAuthDb): Pick<
@@ -14,14 +35,26 @@ export function tokenMethods(db: OAuthDb): Pick<
   | 'rotateRefreshToken'
 > &
   AccessTokenLookup {
-  const { ensureMultiUserColumns, quotaFor, sql } = db;
+  const { ensureMultiUserColumns, sql } = db;
 
   return {
     putTokenPair(p) {
       ensureMultiUserColumns();
-      const userId = p.userId ?? 'owner';
-      const userRole = normalizeRoleForUser(userId, p.userRole);
-      const { tier, grants: userGrantCap, tokens: userTokenCap, globalTokens: effectiveGlobalCap } = quotaFor(userId);
+      const lookupUserId = p.userId ?? 'owner';
+      const userRow = sql
+        .exec<LiveUserSqlRow>(
+          'SELECT role, admitted_via, github_id, github_login, promoted_by_owner_id FROM users WHERE user_id = ? AND COALESCE(disabled, 0) = 0 LIMIT 1',
+          lookupUserId,
+        )
+        .toArray()[0];
+      const prep = callCoreWasm<PrepareTokenPairPlan>('oauth_prepare_token_pair', {
+        settings: settingsForRules(callerAuthAls.getStore()?.githubAuthEnv),
+        userId: p.userId ?? '',
+        userRole: p.userRole ?? '',
+        scopes: p.scopes,
+        user: normalizeLiveUserRow(lookupUserId, userRow),
+      });
+      const { userId, userRole, scopesJson, quota, userGrantOffset, userTokenOffset } = prep;
       sql.exec('DELETE FROM oauth_tokens WHERE expires_at <= ?', p.createdAt);
       sql.exec('DELETE FROM oauth_grant_rate_limits WHERE reset_at <= ?', p.createdAt);
       // Ensure at most 1 used marker per grant for this user before checking caps
@@ -49,13 +82,13 @@ export function tokenMethods(db: OAuthDb): Pick<
            )`,
         userId,
         userId,
-        userGrantCap - 1,
+        userGrantOffset,
       );
       // If still above userTokenCap - 2, evict oldest used markers for THIS user first
       const curUserTokens =
         sql.exec<{ c: number }>('SELECT COUNT(*) AS c FROM oauth_tokens WHERE user_id = ?', userId).toArray()[0]?.c ?? 0;
-      if (curUserTokens + 2 > userTokenCap) {
-        const excess = curUserTokens + 2 - userTokenCap;
+      const userRoom = callCoreWasm<TokenPairRoomPlan>('oauth_token_pair_room', { phase: 'user', quota, curUserTokens });
+      if (userRoom.trimUserUsed) {
         sql.exec(
           `DELETE FROM oauth_tokens
            WHERE user_id = ?
@@ -67,7 +100,7 @@ export function tokenMethods(db: OAuthDb): Pick<
              )`,
           userId,
           userId,
-          excess,
+          userRoom.trimUserUsed,
         );
       }
       sql.exec(
@@ -81,12 +114,12 @@ export function tokenMethods(db: OAuthDb): Pick<
            )`,
         userId,
         userId,
-        userTokenCap - 2,
+        userTokenOffset,
       );
       const totalTokens = sql.exec<{ c: number }>('SELECT COUNT(*) AS c FROM oauth_tokens').toArray()[0]?.c ?? 0;
-      if (totalTokens + 2 > effectiveGlobalCap) {
-        const needed = totalTokens + 2 - effectiveGlobalCap;
-        if (tier === 'open') {
+      const globalRoom = callCoreWasm<TokenPairRoomPlan>('oauth_token_pair_room', { phase: 'global', quota, totalTokens });
+      if (globalRoom.trimGlobalLimit) {
+        if (globalRoom.trimGlobalScope === 'open') {
           // Open-admission accounts may ONLY trim stale used markers from open-admission accounts — NEVER touching owner/allowlist tokens!
           sql.exec(
             `DELETE FROM oauth_tokens
@@ -100,7 +133,7 @@ export function tokenMethods(db: OAuthDb): Pick<
                 ORDER BY COALESCE(ot.used_at, ot.created_at) ASC, ot.ROWID ASC
                 LIMIT ?
              )`,
-            needed,
+            globalRoom.trimGlobalLimit,
           );
         } else {
           // Evict stale used refresh markers from open/non-owner users first so used markers never block vetted grants
@@ -117,14 +150,17 @@ export function tokenMethods(db: OAuthDb): Pick<
                          ot.ROWID ASC
                 LIMIT ?
              )`,
-            needed,
+            globalRoom.trimGlobalLimit,
           );
         }
         const afterTrimTotal = sql.exec<{ c: number }>('SELECT COUNT(*) AS c FROM oauth_tokens').toArray()[0]?.c ?? 0;
-        if (afterTrimTotal + 2 > effectiveGlobalCap) {
-          if (tier !== 'owner') {
-            throw new OAuthQuotaExceededError();
-          }
+        const afterRoom = callCoreWasm<TokenPairRoomPlan>('oauth_token_pair_room', {
+          phase: 'global_after',
+          quota,
+          totalTokens: afterTrimTotal,
+        });
+        if (afterRoom.quotaError) throw new OAuthQuotaExceededError(afterRoom.quotaError);
+        if (afterRoom.evictOwnerOldestGrant) {
           sql.exec(
             `DELETE FROM oauth_tokens
              WHERE user_id = ?
@@ -141,7 +177,7 @@ export function tokenMethods(db: OAuthDb): Pick<
         }
       }
       sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', p.grantId);
-      insertTokenPair(sql, { ...p, userId, userRole, scopesJson: JSON.stringify(p.scopes), counter: 0 });
+      insertTokenPair(sql, { ...p, userId, userRole, scopesJson, counter: 0 });
     },
     getAccessToken(tokenHash, now) {
       ensureMultiUserColumns();

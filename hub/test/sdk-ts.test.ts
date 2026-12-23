@@ -527,3 +527,50 @@ test('all 21 public SDK methods build expected routes, bodies, query params, and
     }
   }
 });
+
+test('EdgeFetchClient scrape and extract serialize current v2.9.4 schema options (ocr mode, agent target, preferOriginMarkdown, multi-URL urls[])', async () => {
+  const { calls, fetchFn } = makeSdkWireProtocolRecorder();
+  const client = new EdgeFetchClient({
+    token: 'tok-v294',
+    baseUrl: 'https://hub.example.com',
+    fetchFn,
+  });
+
+  await client.scrape({
+    url: 'https://example.com/page',
+    formats: ['markdown', 'json'],
+    ocr: 'auto',
+    target: 'agent',
+    preferOriginMarkdown: false,
+    visibility: 'private',
+    blockTrackers: true,
+    allowPageKeyTwins: false,
+  });
+  await client.scrape({
+    urls: ['https://a.example/one', 'https://b.example/two'],
+    formats: ['markdown'],
+    maxChars: 20_000,
+  });
+  await client.extract({
+    urls: ['https://example.com/page'],
+    includeRawContent: true,
+    visibility: 'private',
+    target: 'agent',
+  });
+
+  assert.equal(calls.length, 3);
+  const single = JSON.parse(calls[0]!.body!) as Record<string, unknown>;
+  assert.equal(single.ocr, 'auto');
+  assert.equal(single.target, 'agent');
+  assert.equal(single.preferOriginMarkdown, false);
+  assert.deepEqual(single.formats, ['markdown', 'json']);
+
+  const multi = JSON.parse(calls[1]!.body!) as Record<string, unknown>;
+  assert.deepEqual(multi.urls, ['https://a.example/one', 'https://b.example/two']);
+  assert.equal(multi.url, undefined);
+
+  const ext = JSON.parse(calls[2]!.body!) as Record<string, unknown>;
+  assert.equal(ext.includeRawContent, true);
+  assert.equal(ext.target, 'agent');
+  assert.equal(ext.visibility, 'private');
+});

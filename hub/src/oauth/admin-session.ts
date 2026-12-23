@@ -1,10 +1,10 @@
 /** The `/admin` browser session: its cookie, its signature, and the live checks against revocations and the user row. */
 import { sameBytes } from '../auth';
 import { sha256Base64Url } from '../bytes';
-import { checkLiveUser, type GitHubAuthEnv, verifySessionJwt } from '../github-auth';
+import { checkLiveUser, type GitHubAuthEnv, type VerifiedSessionJwt, verifySessionJwt } from '../github-auth';
 import { callCoreWasm } from '../wasm-bridge';
 import { hmacSha256Base64Url, randomUrlToken } from './encoding';
-import { cookieName, oauthLimits, readHostCookie } from './rules';
+import { cookieName, oauthLimits } from './rules';
 import type { AdminPrincipal, OAuthStore } from './types';
 
 export const ADMIN_COOKIE_NAME_DEV = 'ef_admin_session';
@@ -36,15 +36,14 @@ export function formatCookie(
   value: string,
   opts: { maxAge: number; path?: string; sameSite?: 'Strict' | 'Lax'; secure?: boolean },
 ): string {
-  const parts = [
-    `${name}=${value}`,
-    'HttpOnly',
-    `SameSite=${opts.sameSite ?? 'Lax'}`,
-    `Path=${opts.path ?? '/'}`,
-    `Max-Age=${opts.maxAge}`,
-  ];
-  if (opts.secure !== false) parts.push('Secure');
-  return parts.join('; ');
+  return callCoreWasm<{ cookie: string }>('format_cookie', {
+    name,
+    value,
+    maxAge: opts.maxAge,
+    path: opts.path ?? '',
+    sameSite: opts.sameSite ?? '',
+    secure: opts.secure !== false,
+  }).cookie;
 }
 
 /** Signs an 8-hour browser session cookie (`v1.<expiresAt>.<csrf>.<hmac>`) bound to the hub's secret token. */
@@ -54,13 +53,28 @@ export async function createAdminSessionValue(
   ttlMs = oauthLimits().sessionTtlMs,
 ): Promise<{ value: string; csrf: string; maxAgeSec: number }> {
   const csrf = randomUrlToken(24);
-  const payload = `v1.${now + ttlMs}.${csrf}`;
-  const sig = await hmacSha256Base64Url(`admin-cookie:${secret}`, payload);
-  return { value: `${payload}.${sig}`, csrf, maxAgeSec: Math.floor(ttlMs / 1_000) };
+  const { signed, maxAgeSec } = callCoreWasm<{ signed: string; expiresAt: number; maxAgeSec: number }>('prepare_session_token', {
+    kind: 'admin_cookie',
+    now,
+    ttlMs,
+    csrf,
+  });
+  const sig = await hmacSha256Base64Url(`admin-cookie:${secret}`, signed);
+  return { value: `${signed}.${sig}`, csrf, maxAgeSec };
 }
 
 export function resolveAdminCookieAttrs(url: URL, publicOrigin?: string): { name: string; secure: boolean; mcpBindName: string } {
   return cookieName(ADMIN_COOKIE_NAME_DEV, url, publicOrigin);
+}
+
+interface ParsedAdminSession {
+  kind: 'invalid' | 'v1_hmac' | 'jwt';
+  raw?: string;
+  signed?: string;
+  signature?: string;
+  issuer?: string;
+  audience?: string;
+  principal?: { ok: true } & AdminPrincipal;
 }
 
 /** `secure`: browsers reach the hub over HTTPS, so only the cookie with the `__Host-` prefix counts. */
@@ -70,15 +84,26 @@ export async function verifyAdminSessionCookie(
   now = Date.now(),
   secure = false,
 ): Promise<({ ok: true } & AdminPrincipal) | { ok: false }> {
-  const raw = secret ? readHostCookie(cookieHeader, ADMIN_COOKIE_NAME_DEV, secure) : '';
-  if (!secret || !raw) return { ok: false };
-  const parts = raw.split('.');
-  if (parts.length === 3) return verifySessionJwt(raw, secret, now);
-  const [version, expires, csrf = '', sig = ''] = parts;
-  const expiresAt = Number(expires);
-  if (parts.length !== 4 || version !== 'v1' || !(expiresAt > now) || csrf.length < 16) return { ok: false };
-  if (!sameBytes(sig, await hmacSha256Base64Url(`admin-cookie:${secret}`, `v1.${expires}.${csrf}`))) return { ok: false };
-  return { ok: true, userId: 'owner', role: 'owner', authMethod: 'owner_token', csrf, expiresAt };
+  if (!secret || !cookieHeader) return { ok: false };
+  const parsed = callCoreWasm<ParsedAdminSession>('read_cookie', {
+    header: cookieHeader,
+    name: ADMIN_COOKIE_NAME_DEV,
+    host: true,
+    secure,
+    adminSession: true,
+    now,
+    secretLen: secret.length,
+  });
+  if (parsed.kind === 'jwt' && parsed.raw && parsed.principal) {
+    return verifySessionJwt(parsed.raw, secret, now, {
+      principal: parsed.principal as VerifiedSessionJwt,
+      issuer: parsed.issuer!,
+      audience: parsed.audience!,
+    });
+  }
+  if (parsed.kind !== 'v1_hmac' || !parsed.signed || !parsed.signature || !parsed.principal) return { ok: false };
+  if (!sameBytes(parsed.signature, await hmacSha256Base64Url(`admin-cookie:${secret}`, parsed.signed))) return { ok: false };
+  return parsed.principal;
 }
 
 /** Verifies the cookie, that nobody signed the session out, and that its user may still use the hub. */

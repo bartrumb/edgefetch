@@ -24,6 +24,8 @@ import (
 const (
 	// MaxExtractURLs caps how many URLs /v1/extract inspects for official APIs.
 	MaxExtractURLs = 20
+	// MaxScrapeURLs caps how many URLs multi-URL /v1/scrape inspects for official APIs.
+	MaxScrapeURLs = 15
 	// SummaryMaxChars caps the Markdown prefix passed to the summary LLM.
 	SummaryMaxChars = 32_768
 )
@@ -123,12 +125,12 @@ func Read(payload map[string]any, caller Caller) Plan {
 		if refusal := p.takeHubParts(payload, caller); refusal != nil {
 			return refuse(refusal.Status, refusal.Code, refusal.Message)
 		}
-		if caller.Path == "/v1/extract" {
-			if urls, ok := payload["urls"].([]any); ok {
-				p.PageURLs = urls[:min(len(urls), MaxExtractURLs)]
-			} else {
-				p.PageURLs = []any{payload["url"]}
+		if urls, ok := payload["urls"].([]any); ok {
+			limit := MaxExtractURLs
+			if caller.Path == "/v1/scrape" {
+				limit = MaxScrapeURLs
 			}
+			p.PageURLs = urls[:min(len(urls), limit)]
 		} else {
 			p.PageURLs = []any{payload["url"]}
 		}
@@ -181,6 +183,9 @@ func (p *Plan) takeHubParts(payload map[string]any, caller Caller) *callerinput.
 		}
 		p.CollectionID = c.Key
 	}
+	if _, hasURLs := payload["urls"].([]any); hasURLs {
+		return nil
+	}
 	formats, _ := payload["formats"].([]any)
 	if tracking, rest := pagechange.Asked(formats); tracking != nil {
 		p.Changes, p.ForNode["formats"] = tracking, rest
@@ -230,6 +235,9 @@ func needsBrowser(payload map[string]any) bool {
 }
 
 func takesCached(payload map[string]any) bool {
+	if payload["urls"] != nil {
+		return false
+	}
 	age := payload["maxAgeMs"]
 	if age == nil {
 		age = payload["maxAge"]
@@ -313,7 +321,7 @@ func ShapeReply(in ShapeReplyInput) ShapeReplyOutput {
 			out.DeleteSession = true
 		}
 	}
-	if in.HasFailedResults && len(in.Refused) > 0 {
+	if (in.HasFailedResults || in.Path == "/v1/scrape") && len(in.Refused) > 0 {
 		out.AppendedFailed = make([]map[string]any, 0, len(in.Refused))
 		for _, r := range in.Refused {
 			out.AppendedFailed = append(out.AppendedFailed, map[string]any{
@@ -435,7 +443,7 @@ func PlanHubPage(in HubPageInput) (HubPagePlan, error) {
 		Active:               true,
 		DeleteText:           in.HasChanges && !in.KeepsText,
 		URL:                  pageURL,
-		ShouldIndex:          in.HasCollectionID && in.HasSearch && (kept || in.HasURLsArray),
+		ShouldIndex:          in.HasCollectionID && in.HasSearch && kept,
 		Comparable:           kept && !in.SendsHeaders,
 		CutComparisonWarning: "Only the start of the page was compared with its previous version.",
 		SummaryMaxChars:      SummaryMaxChars,

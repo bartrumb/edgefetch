@@ -1,13 +1,32 @@
 package hubrules
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 )
+
+// AdmissionMethods lists the canonical user admission methods persisted on hub users.
+var AdmissionMethods = []string{"owner", "allowlist_id", "allowlist_login", "org", "open"}
+
+// NormalizeUserRole normalizes a stored or requested user role, always keeping TokenOwner as "owner".
+func NormalizeUserRole(userID, rawRole string) string {
+	if rawRole == "owner" {
+		return "owner"
+	}
+	if rawRole == "member" {
+		return "member"
+	}
+	if userID == TokenOwner {
+		return "owner"
+	}
+	return "member"
+}
 
 // OrgCheckTTLMs is how long a check of a GitHub organization counts.
 const OrgCheckTTLMs = 5 * 60_000
@@ -189,11 +208,12 @@ type GitHubProfile struct {
 
 // SignInRefusal ends a sign-in with a page. Log is the entry for the activity log, if there is one.
 type SignInRefusal struct {
-	Status  int             `json:"status"`
-	Outcome string          `json:"outcome"`
-	Title   string          `json:"title"`
-	Message string          `json:"message"`
-	Log     *hubevent.Event `json:"log,omitempty"`
+	Status          int             `json:"status"`
+	Outcome         string          `json:"outcome"`
+	Title           string          `json:"title"`
+	Message         string          `json:"message"`
+	CountsAsFailure bool            `json:"countsAsFailure,omitempty"`
+	Log             *hubevent.Event `json:"log,omitempty"`
 }
 
 // ReadProfile reads the reply to /user. httpStatus is 0 if no reply came.
@@ -327,4 +347,151 @@ func (s Settings) CompleteSignIn(p GitHubProfile, latest *User, existed bool) (s
 		return "oauth_login_existing", nil
 	}
 	return "oauth_login_new", nil
+}
+
+// MergeSignInUsers appends existing to listed if it is not already present (listUsers omits disabled rows).
+func MergeSignInUsers(listed []User, existing *User) []User {
+	if existing == nil {
+		return listed
+	}
+	for _, u := range listed {
+		if u.UserID == existing.UserID {
+			return listed
+		}
+	}
+	out := make([]User, len(listed)+1)
+	copy(out, listed)
+	out[len(listed)] = *existing
+	return out
+}
+
+// BuildSignInUpsert constructs the UserWrite payload for storing a completed GitHub sign-in.
+func (s Settings) BuildSignInUpsert(p GitHubProfile, kind string, admission User, nowMs int64) UserWrite {
+	return UserWrite{
+		Kind: kind,
+		User: User{
+			UserID:        p.UserID,
+			GitHubID:      p.ID,
+			GitHubLogin:   p.Login,
+			AvatarURL:     p.AvatarURL,
+			Role:          "member",
+			AdmittedVia:   admission.AdmittedVia,
+			AdmittedOrg:   admission.AdmittedOrg,
+			SealedToken:   admission.SealedToken,
+			OrgVerifiedAt: admission.OrgVerifiedAt,
+			CreatedAt:     nowMs,
+			LastLoginAt:   nowMs,
+		},
+	}
+}
+
+// DemoteUnapprovedOwners returns the updated member records for stored owners not approved by pinnedOwnerID.
+func DemoteUnapprovedOwners(pinnedOwnerID string, owners []User) []User {
+	pinnedOwnerID = strings.TrimSpace(pinnedOwnerID)
+	if pinnedOwnerID == "" {
+		return nil
+	}
+	var demoted []User
+	for _, u := range owners {
+		if u.UserID == TokenOwner || u.Role != "owner" || u.GitHubID == pinnedOwnerID || u.PromotedBy == pinnedOwnerID || u.PromotedBy == TokenOwner {
+			continue
+		}
+		next := u.endSessions()
+		next.Role = "member"
+		next.PromotedBy = ""
+		demoted = append(demoted, next)
+	}
+	return demoted
+}
+
+func utf16Len(s string) int {
+	n := 0
+	for _, r := range s {
+		n += utf16.RuneLen(r)
+	}
+	return n
+}
+
+// GitHubTokenHKDFInfo returns the HKDF info string binding a sealed GitHub org token to userID.
+func GitHubTokenHKDFInfo(userID string) string {
+	return fmt.Sprintf("edgefetch-gh-org-token-v1:%d:%s", utf16Len(userID), userID)
+}
+
+// GitHubTokenAAD returns the AES-GCM AAD string binding a sealed GitHub org token to userID.
+func GitHubTokenAAD(userID string) string {
+	return fmt.Sprintf("gh-org-token:%d:%s", utf16Len(userID), userID)
+}
+
+// GitHubTokenEnvelopePlan holds the non-secret KDF/AAD/envelope parameters for sealing or unsealing a GitHub org token.
+type GitHubTokenEnvelopePlan struct {
+	OK       bool     `json:"ok"`
+	Prefix   string   `json:"prefix,omitempty"`
+	HKDFInfo string   `json:"hkdfInfo,omitempty"`
+	AAD      string   `json:"aad,omitempty"`
+	SaltB64  string   `json:"saltB64,omitempty"`
+	IVB64    string   `json:"ivB64,omitempty"`
+	CTB64    string   `json:"ctB64,omitempty"`
+	Secrets  []string `json:"secrets,omitempty"`
+}
+
+// PrepareGitHubTokenSeal validates inputs and returns the envelope prefix, HKDF info, and AAD for sealing.
+func PrepareGitHubTokenSeal(secret, userID string) GitHubTokenEnvelopePlan {
+	if secret == "" || userID == "" {
+		return GitHubTokenEnvelopePlan{}
+	}
+	return GitHubTokenEnvelopePlan{
+		OK:       true,
+		Prefix:   "ght1.",
+		HKDFInfo: GitHubTokenHKDFInfo(userID),
+		AAD:      GitHubTokenAAD(userID),
+	}
+}
+
+func decodeBase64Flexible(raw string) ([]byte, error) {
+	if b, err := base64.RawURLEncoding.DecodeString(raw); err == nil {
+		return b, nil
+	}
+	if b, err := base64.URLEncoding.DecodeString(raw); err == nil {
+		return b, nil
+	}
+	if b, err := base64.RawStdEncoding.DecodeString(raw); err == nil {
+		return b, nil
+	}
+	return base64.StdEncoding.DecodeString(raw)
+}
+
+// PrepareGitHubTokenUnseal validates a ght1.<salt>.<iv>.<ct> envelope and returns its decoded parts and candidate secrets.
+func PrepareGitHubTokenUnseal(s Settings, signingSecret, userID, ciphertext string) GitHubTokenEnvelopePlan {
+	parts := strings.Split(ciphertext, ".")
+	if len(parts) != 4 || parts[0] != "ght1" || userID == "" {
+		return GitHubTokenEnvelopePlan{}
+	}
+	salt, err1 := decodeBase64Flexible(parts[1])
+	iv, err2 := decodeBase64Flexible(parts[2])
+	ct, err3 := decodeBase64Flexible(parts[3])
+	if err1 != nil || err2 != nil || err3 != nil || len(salt) != 16 || len(iv) != 12 || len(ct) < 17 {
+		return GitHubTokenEnvelopePlan{}
+	}
+	return GitHubTokenEnvelopePlan{
+		OK:       true,
+		Prefix:   "ght1.",
+		HKDFInfo: GitHubTokenHKDFInfo(userID),
+		AAD:      GitHubTokenAAD(userID),
+		SaltB64:  parts[1],
+		IVB64:    parts[2],
+		CTB64:    parts[3],
+		Secrets:  s.SealingSecrets(signingSecret),
+	}
+}
+
+// VerifyGitHubTokenPlaintext trims and validates a decrypted GitHub access token.
+func VerifyGitHubTokenPlaintext(plain string) (string, bool) {
+	if strings.ContainsAny(plain, "\r\n\x00") {
+		return "", false
+	}
+	tok := strings.TrimSpace(plain)
+	if tok == "" {
+		return "", false
+	}
+	return tok, true
 }

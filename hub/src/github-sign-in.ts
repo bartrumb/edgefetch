@@ -36,7 +36,6 @@ import { clientRateLimitKey } from './safe-input';
 import { callCoreWasm } from './wasm-bridge';
 
 const GITHUB_STATE_COOKIE = 'ef_gh_oauth';
-const GITHUB_STATE_TTL_MS = 10 * 60_000; // 10m PKCE + state flow window
 
 // `issuer` must equal the RFC 9207 `iss` value GitHub appends to authorization callbacks (`https://github.com/login/oauth`,
 // since April 2026): oauth4webapi's validateAuthResponse rejects any `iss` that differs from it. Callbacks without `iss`
@@ -80,16 +79,6 @@ function safeReturnTo(raw: unknown): string {
   return callCoreWasm<{ text: string }>('sign_in_return_to', { text: typeof raw === 'string' ? raw : '' }).text;
 }
 
-function callbackUrl(url: URL, publicOrigin?: string): string {
-  const own = publicOrigin?.trim() ?? '';
-  return `${URL.canParse(own) ? new URL(own).origin : url.origin}/admin/auth/github/callback`;
-}
-
-function notConfigured(message?: string): { response: Response; outcome: string } {
-  const response = Response.json({ error: 'github_oauth_not_configured', ...(message ? { message } : {}) }, { status: 503, headers: GITHUB_REDIRECT_HEADERS });
-  return { outcome: 'github_unconfigured', response };
-}
-
 export async function startGitHubOAuthFlow(params: {
   request: Request;
   url: URL;
@@ -98,57 +87,47 @@ export async function startGitHubOAuthFlow(params: {
   now?: number;
 }): Promise<{ response: Response; outcome: string }> {
   const { url, env, publicOrigin, now = Date.now() } = params;
-  const { gitHub, signingSecret, secretProblem, ownerIdProblem, asksOrgs } = signInSettings(env);
-  if (!gitHub || !signingSecret) return notConfigured(secretProblem);
-  if (ownerIdProblem) {
-    return {
-      outcome: 'owner_id_required',
-      response: Response.json(
-        { error: 'owner_id_required', message: ownerIdProblem },
-        { status: 503, headers: GITHUB_REDIRECT_HEADERS },
-      ),
-    };
+  const settings = signInSettings(env);
+  if (settings.gitHubStartRefusal) {
+    const { status, outcome, body } = settings.gitHubStartRefusal;
+    return { outcome, response: Response.json(body, { status, headers: GITHUB_REDIRECT_HEADERS }) };
   }
-
-  const clientId = env.GITHUB_CLIENT_ID!.trim();
-  const stateCookieAttrs = cookieName(GITHUB_STATE_COOKIE, url, publicOrigin);
-  const returnTo = safeReturnTo(url.searchParams.get('return_to'));
 
   const codeVerifier = oauth.generateRandomCodeVerifier();
   const codeChallenge = await oauth.calculatePKCECodeChallenge(codeVerifier);
   const state = oauth.generateRandomState();
   const nonce = randomUrlToken(24);
-
-  const sealedCookie = await seal(stateKey(signingSecret), {
+  const plan = callCoreWasm<{
+    authorizeUrl: string;
+    cookieName: string;
+    secure: boolean;
+    maxAgeSec: number;
+    sealedState: SealedGitHubState;
+  }>('github_oauth_start', {
+    settings: settingsForRules(env),
+    selfOrigin: url.origin,
+    publicOrigin: publicOrigin ?? '',
+    returnTo: url.searchParams.get('return_to') ?? '',
     state,
     nonce,
     codeVerifier,
-    returnTo,
-    exp: now + GITHUB_STATE_TTL_MS,
-  } satisfies SealedGitHubState);
+    codeChallenge,
+    now,
+  });
 
-  const ghScope = asksOrgs ? 'read:user read:org' : 'read:user';
-
-  const authorizeUrl = new URL(GITHUB_AS.authorization_endpoint!);
-  authorizeUrl.searchParams.set('client_id', clientId);
-  authorizeUrl.searchParams.set('redirect_uri', callbackUrl(url, publicOrigin));
-  authorizeUrl.searchParams.set('response_type', 'code');
-  authorizeUrl.searchParams.set('scope', ghScope);
-  authorizeUrl.searchParams.set('state', state);
-  authorizeUrl.searchParams.set('code_challenge', codeChallenge);
-  authorizeUrl.searchParams.set('code_challenge_method', 'S256');
+  const sealedCookie = await seal(stateKey(settings.signingSecret), plan.sealedState);
 
   const headers = new Headers({
-    location: authorizeUrl.toString(),
+    location: plan.authorizeUrl,
     ...GITHUB_REDIRECT_HEADERS,
   });
   headers.append(
     'set-cookie',
-    formatCookie(stateCookieAttrs.name, sealedCookie, {
-      maxAge: Math.floor(GITHUB_STATE_TTL_MS / 1_000),
+    formatCookie(plan.cookieName, sealedCookie, {
+      maxAge: plan.maxAgeSec,
       path: '/',
       sameSite: 'Lax',
-      secure: stateCookieAttrs.secure,
+      secure: plan.secure,
     }),
   );
   return {
@@ -197,6 +176,7 @@ interface SignInRefusal {
   outcome: string;
   title: string;
   message: string;
+  countsAsFailure?: boolean;
   log?: HubEventInput;
 }
 
@@ -223,15 +203,19 @@ class SignInRefused extends Error {
 /** Ends a sign-in before GitHub said who the person is. */
 function endedBy(outcome: string, retryAfterSec = 0): SignInRefused {
   const { refusal } = askOnce<{ refusal: SignInRefusal }>('refusal', { where: 'callback', outcome, retryAfterSec });
-  return new SignInRefused(refusal, retryAfterSec, outcome !== 'owner_id_required' && outcome !== 'rate_limited');
+  return new SignInRefused(refusal, retryAfterSec, Boolean(refusal.countsAsFailure));
 }
 
 export async function handleGitHubOAuthCallback(
   params: CallbackParams,
 ): Promise<{ response: Response; outcome: string; userId?: string; role?: UserRole }> {
   const { request, url, env, oauthStore, serviceName, publicOrigin, now = Date.now() } = params;
-  const { gitHub, signingSecret, secretProblem } = signInSettings(env);
-  if (!gitHub || !signingSecret) return notConfigured(secretProblem);
+  const settings = signInSettings(env);
+  if (settings.gitHubCallbackRefusal) {
+    const { status, outcome, body } = settings.gitHubCallbackRefusal;
+    return { outcome, response: Response.json(body, { status, headers: GITHUB_REDIRECT_HEADERS }) };
+  }
+  const { signingSecret } = settings;
   const attemptsKey = `gh_cb:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
   const { name, secure } = cookieName(GITHUB_STATE_COOKIE, url, publicOrigin);
   const clearState = formatCookie(name, '', { maxAge: 0, path: '/', sameSite: 'Lax', secure });
@@ -307,19 +291,19 @@ async function checkState(s: SignIn): Promise<{ sealed: SealedGitHubState; callb
   // Used up before the code is exchanged, so that a second request with the same cookie cannot get that far.
   const usedKey = `revoked_admin:gh_state:${await sha256Base64Url(`${sealed.state}:${sealed.nonce}`)}`;
   if (!(await oauthStore.checkAuthLockout(usedKey, now, 1)).allowed) throw endedBy('replayed_state_cookie');
-  await oauthStore.recordAuthFailure(usedKey, now, GITHUB_STATE_TTL_MS + 60_000, 1);
+  await oauthStore.recordAuthFailure(usedKey, now, oauthLimits().gitHubStateReplayTtlMs, 1);
   return { sealed, callback };
 }
 
 async function exchangeCode(s: SignIn, sealed: SealedGitHubState, callback: URLSearchParams): Promise<string> {
-  const client: oauth.Client = { client_id: s.env.GITHUB_CLIENT_ID!.trim() };
+  const client: oauth.Client = { client_id: signInSettings(s.env).clientId };
   try {
     const reply = await oauth.authorizationCodeGrantRequest(
       GITHUB_AS,
       client,
       oauth.ClientSecretPost(s.env.GITHUB_CLIENT_SECRET!.trim()),
       callback,
-      callbackUrl(s.url, s.publicOrigin),
+      cookieName(GITHUB_STATE_COOKIE, s.url, s.publicOrigin).callbackUrl,
       sealed.codeVerifier,
       {
         headers: { accept: 'application/json', 'user-agent': 'EdgeFetch-Hub' },
@@ -369,10 +353,9 @@ async function readProfile(s: SignIn, accessToken: string): Promise<GitHubProfil
 async function admit(s: SignIn, profile: GitHubProfile, accessToken: string, existing: HubUserRecord | null): Promise<Admission> {
   const settings = settingsForRules(s.env);
   const listed = await s.oauthStore.listUsers();
-  // The list leaves out disabled users.
-  const users = existing && !listed.some((u) => u.userId === existing.userId) ? [...listed, existing] : listed;
-  let check = callCoreWasm<SignInCheck>('check_sign_in', { settings, profile, users });
-  for (const u of users) {
+  let check = callCoreWasm<SignInCheck>('check_sign_in', { settings, profile, users: listed, existing });
+  const candidates = existing && !listed.some((u) => u.userId === existing.userId) ? [...listed, existing] : listed;
+  for (const u of candidates) {
     if (check.demote?.includes(u.userId)) await s.oauthStore.upsertUser({ ...u, mutationKind: 'demote_unapproved_owner' });
   }
   if (check.askOrgs) {
@@ -383,7 +366,7 @@ async function admit(s: SignIn, profile: GitHubProfile, accessToken: string, exi
       const sealed = await sealGitHubUserAccessToken({ secret: s.signingSecret, userId: profile.userId, accessToken }).catch(() => null);
       if (sealed) return { admittedVia: 'org', admittedOrg: org, encryptedGhToken: sealed, orgVerifiedAt: s.now };
     }
-    check = callCoreWasm<SignInCheck>('check_sign_in', { settings, profile, users, orgsAsked: true });
+    check = callCoreWasm<SignInCheck>('check_sign_in', { settings, profile, users: listed, existing, orgsAsked: true });
   }
   const { refusal, admittedVia } = check;
   if (refusal) {
@@ -404,29 +387,26 @@ async function saveUser(
   existing: HubUserRecord | null,
 ): Promise<HubUserRecord> {
   const { oauthStore, now } = s;
-  const { userId, login } = profile;
+  const { userId } = profile;
   const latest = await oauthStore.getUser(userId);
-  const decide = (user: HubUserRecord | null) =>
-    callCoreWasm<{ kind: UserMutationKind; refusal?: SignInRefusal }>('complete_sign_in', {
+  const decide = (user: HubUserRecord | null, withUpsert = false) =>
+    callCoreWasm<{
+      kind: UserMutationKind;
+      refusal?: SignInRefusal;
+      upsert?: HubUserRecord;
+      reconcilePinnedOwnerId?: string;
+    }>('complete_sign_in', {
       settings: settingsForRules(s.env),
       profile,
       user,
       existed: Boolean(existing),
+      ...(withUpsert ? { withUpsert: true, admission, now } : {}),
     });
-  const { kind, refusal } = decide(latest);
+  const { kind, refusal, upsert, reconcilePinnedOwnerId } = decide(latest, true);
   if (refusal) throw new SignInRefused(refusal);
-  const { ownerId } = signInSettings(s.env);
   const saved = await oauthStore.upsertUser({
-    userId,
-    githubId: profile.id,
-    githubLogin: login,
-    ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
-    role: 'member',
-    ...admission,
-    createdAt: now,
-    lastLoginAt: now,
-    mutationKind: kind,
-    ...(ownerId ? { reconcilePinnedOwnerId: ownerId } : {}),
+    ...upsert!,
+    ...(reconcilePinnedOwnerId ? { reconcilePinnedOwnerId } : {}),
   });
   if (saved.mutationAborted || saved.disabled) throw new SignInRefused(decide({ ...saved, disabled: true }).refusal!);
   if (kind === 'founder_heal') await evictFromD1(s, profile);

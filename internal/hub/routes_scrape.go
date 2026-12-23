@@ -32,6 +32,7 @@ const (
 // ScrapeRequest models `POST /v1/scrape` parameters.
 type ScrapeRequest struct {
 	URL             string                   `json:"url"`
+	URLs            *[]string                `json:"urls,omitempty"`
 	Formats         []any                    `json:"formats,omitempty"`
 	OnlyMainContent *bool                    `json:"onlyMainContent,omitempty"`
 	IncludeImages   *bool                    `json:"includeImages,omitempty"`
@@ -81,10 +82,11 @@ type ScrapeRequest struct {
 	NoCache   bool `json:"noCache,omitempty"`
 	Ephemeral bool `json:"ephemeral,omitempty"`
 
-	skipRouteSpan bool
-	forJobs       bool // adds the job posting found in the page, and reads a large job board whole
-	interactSpec  *crawl.InteractSpec
-	offset        int // where in the Markdown the answer starts
+	skipRouteSpan        bool
+	skipFormatProjection bool // multi-URL scrape cuts to its shared budget before projecting formats once
+	forJobs              bool // adds the job posting found in the page, and reads a large job board whole
+	interactSpec         *crawl.InteractSpec
+	offset               int // where in the Markdown the answer starts
 }
 
 func (h *RouteHandler) requireScope(w http.ResponseWriter, r *http.Request, scope string) (AuthPrincipal, bool) {
@@ -215,6 +217,17 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 
 func (h *RouteHandler) executeScrapeAnswer(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) *scrapeAnswer {
 	u := strings.TrimSpace(req.URL)
+	if req.URLs != nil {
+		if u != "" {
+			return &scrapeAnswer{
+				body:    map[string]any{"ok": false, "error": "invalid_input", "message": "pass either url or urls, not both"},
+				via:     "hub",
+				status:  http.StatusBadRequest,
+				problem: "invalid_input",
+			}
+		}
+		return h.executeMultiScrapeAnswer(ctx, req, hdr, ownerID)
+	}
 	// Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
 	if raw, ok := extract.WaybackRawSnapshotURL(u); ok {
 		u = raw
@@ -356,7 +369,9 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 			if hit != nil && status == http.StatusOK {
 				keepPage(ctx, hit, false)
 				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
-				projectScrapeFormats(hit, r.opts.formats)
+				if !r.req.skipFormatProjection {
+					projectScrapeFormats(hit, r.opts.formats)
+				}
 			}
 			return &scrapeAnswer{body: hit, via: via, status: status}
 		}
@@ -382,7 +397,9 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 	if ans == nil {
 		ans = h.scrapePage(ctx, r, known, knownETag, span)
 	}
-	projectScrapeFormats(ans.body, r.opts.formats)
+	if !r.req.skipFormatProjection {
+		projectScrapeFormats(ans.body, r.opts.formats)
+	}
 	return ans
 }
 
@@ -492,7 +509,11 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 			return &scrapeAnswer{body: skippedPDFAnswer(u, finalURL, via, res, relayed), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
 		}
 		if res.ArtifactSet != nil && res.Truncated {
-			return &scrapeAnswer{body: largeTextScrapeOutput(u, res, rawBody, via, r.req.MaxChars), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
+			out := largeTextScrapeOutput(u, res, rawBody, via, r.req.MaxChars)
+			if r.req.skipFormatProjection {
+				out["_rawStart"] = rawBody
+			}
+			return &scrapeAnswer{body: out, via: via, status: http.StatusOK, outcome: string(res.Outcome)}
 		}
 		if refused := unsupportedFileAnswer(r, res, rawBody, finalURL, via); refused != nil {
 			return refused
@@ -704,12 +725,72 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 
 	in.FinalURL, in.Status, in.RawBody, in.ContentType, in.Rendered = finalURL, res.Status, rawBody, res.ContentType, res.Rendered
+	originFresh := freshnessFromHeaders(res.ETag, res.LastModified, res.ResponseHeaders)
+	in.ETag, in.LastModified, in.CacheControl, in.UpstreamCacheStatus, in.Age =
+		originFresh.etag, originFresh.lastModified, originFresh.cacheControl, originFresh.upstreamCacheStatus, originFresh.age
+	usedCompanion := (page == nil && companion) || (page != nil && page.altKind == "companion_markdown" && page.altMarkdown != "")
+	switch {
+	case usedCompanion:
+		in.SourceUsed = "companion_markdown"
+		in.OriginContentType = res.ContentType
+		in.OriginSHA256 = contentSHA
+		in.OriginETag = originFresh.etag
+		in.OriginLastModified = originFresh.lastModified
+		if page != nil {
+			in.SourceURL = page.altURL
+			in.ContentType = firstNonEmpty(page.altContentType, "text/markdown; charset=utf-8")
+			in.CompanionSHA256 = firstNonEmpty(page.altSHA256, sha256HexStr(in.Markdown))
+			in.ETag = extract.SanitizeScrapedMetadataField(page.altETag, 256)
+			in.LastModified = extract.SanitizeScrapedMetadataField(page.altLastModified, 256)
+			in.CacheControl = extract.SanitizeScrapedMetadataField(page.altCacheControl, 256)
+			in.UpstreamCacheStatus = extract.SanitizeScrapedMetadataField(page.altUpstreamCacheStatus, 256)
+			in.Age = extract.SanitizeScrapedMetadataField(page.altAge, 64)
+		} else {
+			in.SourceURL = res.Llms.CompanionMdURL
+			in.ContentType = firstNonEmpty(res.Llms.CompanionContentType, "text/markdown; charset=utf-8")
+			in.CompanionSHA256 = firstNonEmpty(res.Llms.CompanionSHA256, sha256HexStr(in.Markdown))
+			in.ETag = extract.SanitizeScrapedMetadataField(res.Llms.CompanionETag, 256)
+			in.LastModified = extract.SanitizeScrapedMetadataField(res.Llms.CompanionLastModified, 256)
+			in.CacheControl = extract.SanitizeScrapedMetadataField(res.Llms.CompanionCacheControl, 256)
+			in.UpstreamCacheStatus = extract.SanitizeScrapedMetadataField(res.Llms.CompanionCacheStatus, 256)
+			in.Age = extract.SanitizeScrapedMetadataField(res.Llms.CompanionAge, 64)
+		}
+		contentSHA = in.CompanionSHA256
+	case res.ContentSource == "origin-markdown":
+		in.SourceUsed = "negotiated_markdown"
+		in.SourceURL = finalURL
+	case in.AlternateURL != "":
+		in.SourceUsed = "adapter_twin"
+		in.SourceURL = in.AlternateURL
+	case isHTML:
+		in.SourceUsed = "origin_html"
+		in.SourceURL = finalURL
+	default:
+		in.SourceUsed = "origin_document"
+		in.SourceURL = finalURL
+	}
+	if !usedCompanion {
+		staleCompSHA := ""
+		if page != nil && page.staleAltSHA256 != "" {
+			staleCompSHA = page.staleAltSHA256
+		} else if res.Llms != nil && res.Llms.CompanionStale {
+			staleCompSHA = res.Llms.CompanionSHA256
+		}
+		if staleCompSHA != "" {
+			in.OriginSHA256 = contentSHA
+			in.CompanionSHA256 = staleCompSHA
+		}
+	}
 	if isPDF { // a node names the Markdown it made of the file
 		in.ContentType = "application/pdf"
 		in.Title = firstNonEmpty(in.Title, extract.ExtractPDFTitle(in.Markdown, finalURL))
 	}
 	in.Text = firstNonEmpty(in.Text, in.Markdown)
 	out := h.scrapeEnvelope(in)
+	if !usedCompanion && res.Llms != nil && res.Llms.CompanionStale && (page == nil || page.staleAltSHA256 == "") {
+		addScrapeWarnings(out, fmt.Sprintf("companion Markdown (%s, Last-Modified %s) is older than origin HTML (Last-Modified %s); served live origin HTML instead",
+			res.Llms.CompanionMdURL, res.Llms.CompanionLastModified, originFresh.lastModified))
+	}
 	if contentSHA != "" {
 		out["contentSha256"] = contentSHA
 	}

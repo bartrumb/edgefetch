@@ -1,6 +1,6 @@
-/** Serves docs/openapi.json, the API description both hubs share, with this hub's address and version. */
+/** Serves hub/openapi.json (kept in lockstep with docs/openapi.json), with this hub's address and version. */
 
-import document from '../../docs/openapi.json';
+import document from '../openapi.json';
 
 const DEFAULT_OPENAPI_ORIGIN = 'https://edgefetch.dev';
 

@@ -20,7 +20,7 @@ func handleAccountRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Stored  *hubrules.User     `json:"stored"`
 			Holders []hubrules.User    `json:"holders"`
 		}
-		return answer(payload, func(in input) any { return in.Change.Apply(in.Stored, in.Holders) })
+		return answer(payload, func(in input) any { return in.Change.ApplyForStore(in.Stored, in.Holders) })
 
 	case "audit_event":
 		type input struct {
@@ -61,13 +61,6 @@ func handleAccountRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Reason string `json:"reason"`
 		}
 		return answer(payload, func(in input) any { return map[string]any{"message": hubrules.CallerRefused(in.Reason)} })
-
-	case "oauth_registration_reply":
-		type input struct {
-			Client hubrules.Client `json:"client"`
-			Now    int64           `json:"now"`
-		}
-		return answer(payload, func(in input) any { return in.Client.RegistrationReply(in.Now) })
 
 	case "oauth_token_reply":
 		type input struct {

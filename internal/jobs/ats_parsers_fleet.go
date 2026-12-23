@@ -101,7 +101,7 @@ func (s *ATSPreFetchSpec) formatLeverBoard(rawBody string) *ATSFormattedResult {
 		pay := parseLeverPay(j, "")
 		snippet := ""
 		if dp, okD := j["descriptionPlain"].(string); okD && strings.TrimSpace(dp) != "" {
-			snippet = sliceUTF16Max(strings.TrimSpace(dp), 240)
+			snippet = trimSnippetUTF16(strings.TrimSpace(dp), 240)
 		}
 		records = append(records, StructuredJobRecord{
 			Title:         jTitle,

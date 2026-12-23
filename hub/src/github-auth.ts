@@ -23,9 +23,6 @@ export const USERS_LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ column: string; alt
 ];
 const USERS_PROMOTED_BY_MIGRATION = USERS_LEGACY_COLUMN_MIGRATIONS.slice(0, 1);
 
-const JWT_ISSUER = 'urn:edgefetch:hub';
-const JWT_AUDIENCE = 'urn:edgefetch:admin';
-
 export interface GitHubAuthEnv {
   SESSION_SECRET?: string;
   CALLER_TOKEN?: string;
@@ -63,7 +60,10 @@ export interface SignInSettings {
   ownerId: string;
   ownerIdProblem?: string;
   asksOrgs: boolean;
-  sealingSecrets: string[];
+  clientId: string;
+  gitHubStartRefusal?: { status: number; outcome: string; body: Record<string, string> } | null;
+  gitHubCallbackRefusal?: { status: number; outcome: string; body: Record<string, string> } | null;
+  oauthSecretRefusal?: OAuthRefusal | null;
 }
 
 /** The settings as the rules read them, without the bindings in the same object. */
@@ -192,36 +192,50 @@ export async function mintSessionJwt(params: {
 }): Promise<{ token: string; jti: string; csrf: string; epoch: number; maxAgeSec: number; expiresAt: number }> {
   const now = params.now ?? Date.now();
   const ttlMs = params.ttlMs ?? oauthLimits().sessionTtlMs;
-  const expiresAt = now + ttlMs;
-  const epoch = typeof params.epoch === 'number' && Number.isInteger(params.epoch) && params.epoch >= 1 ? params.epoch : 1;
-  const jti = `jti_${randomUrlToken(18)}`;
-  const csrf = randomUrlToken(24);
+  const plan = callCoreWasm<{
+    issuer: string;
+    audience: string;
+    subject: string;
+    jti: string;
+    csrf: string;
+    epoch: number;
+    iatSec: number;
+    expSec: number;
+    maxAgeSec: number;
+    expiresAt: number;
+    claims: Record<string, unknown>;
+  }>('prepare_session_token', {
+    kind: 'jwt',
+    userId: params.userId,
+    role: params.role,
+    ...(params.epoch !== undefined ? { epoch: params.epoch } : {}),
+    ...(params.authMethod ? { authMethod: params.authMethod } : {}),
+    ...(params.githubLogin ? { githubLogin: params.githubLogin } : {}),
+    ...(params.avatarUrl ? { avatarUrl: params.avatarUrl } : {}),
+    csrf: randomUrlToken(24),
+    randomJti: randomUrlToken(18),
+    now,
+    ttlMs,
+  });
   const key = await deriveAdminJwtKey(params.secret);
 
-  const token = await new SignJWT({
-    csrf,
-    role: params.role,
-    ep: epoch,
-    auth: params.authMethod ?? 'github',
-    ...(params.githubLogin ? { login: params.githubLogin } : {}),
-    ...(params.avatarUrl ? { avatar: params.avatarUrl } : {}),
-  })
+  const token = await new SignJWT(plan.claims)
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-    .setSubject(params.userId)
-    .setJti(jti)
-    .setIssuer(JWT_ISSUER)
-    .setAudience(JWT_AUDIENCE)
-    .setIssuedAt(Math.floor(now / 1_000))
-    .setExpirationTime(Math.floor(expiresAt / 1_000))
+    .setSubject(plan.subject)
+    .setJti(plan.jti)
+    .setIssuer(plan.issuer)
+    .setAudience(plan.audience)
+    .setIssuedAt(plan.iatSec)
+    .setExpirationTime(plan.expSec)
     .sign(key);
 
   return {
     token,
-    jti,
-    csrf,
-    epoch,
-    maxAgeSec: Math.floor(ttlMs / 1_000),
-    expiresAt,
+    jti: plan.jti,
+    csrf: plan.csrf,
+    epoch: plan.epoch,
+    maxAgeSec: plan.maxAgeSec,
+    expiresAt: plan.expiresAt,
   };
 }
 
@@ -229,42 +243,34 @@ export async function verifySessionJwt(
   token: string,
   secret: string | undefined,
   now = Date.now(),
+  preParsed?: { principal: VerifiedSessionJwt; issuer: string; audience: string },
 ): Promise<VerifiedSessionJwt | { ok: false }> {
-  if (!secret || secret.length < 16 || !token) return { ok: false };
-  const segs = token.split('.');
-  if (segs.length !== 3) return { ok: false };
+  if (!secret || !token) return { ok: false };
+  let parsed = preParsed;
+  if (!parsed) {
+    const res = callCoreWasm<{
+      kind: 'invalid' | 'v1_hmac' | 'jwt';
+      issuer?: string;
+      audience?: string;
+      principal?: VerifiedSessionJwt;
+    }>('read_cookie', {
+      token,
+      adminSession: true,
+      now,
+      secretLen: secret.length,
+    });
+    if (res.kind !== 'jwt' || !res.principal || !res.issuer || !res.audience) return { ok: false };
+    parsed = { principal: res.principal, issuer: res.issuer, audience: res.audience };
+  }
   try {
     const key = await deriveAdminJwtKey(secret);
-    const { payload, protectedHeader } = await jwtVerify(token, key, {
+    await jwtVerify(token, key, {
       algorithms: ['HS256'],
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
+      issuer: parsed.issuer,
+      audience: parsed.audience,
       currentDate: new Date(now),
     });
-    if (protectedHeader.alg !== 'HS256') return { ok: false };
-    const sub = typeof payload.sub === 'string' ? payload.sub.trim() : '';
-    const jti = typeof payload.jti === 'string' ? payload.jti.trim() : '';
-    const csrf = typeof payload.csrf === 'string' ? payload.csrf.trim() : '';
-    const role: UserRole | null = payload.role === 'owner' ? 'owner' : payload.role === 'member' ? 'member' : null;
-    const epoch = payload.ep ?? 1;
-    if (typeof epoch !== 'number' || !Number.isInteger(epoch)) return { ok: false };
-    const expSec = typeof payload.exp === 'number' ? payload.exp : 0;
-    if (!sub || !jti || csrf.length < 16 || !role || !Number.isFinite(expSec) || expSec * 1_000 <= now) {
-      return { ok: false };
-    }
-    const authMethod = payload.auth === 'owner_token' ? 'owner_token' : 'github';
-    return {
-      ok: true,
-      userId: sub,
-      role,
-      authMethod,
-      epoch: Math.max(epoch, 1),
-      jti,
-      csrf,
-      ...(typeof payload.login === 'string' && payload.login ? { githubLogin: payload.login } : {}),
-      ...(typeof payload.avatar === 'string' && payload.avatar ? { avatarUrl: payload.avatar } : {}),
-      expiresAt: expSec * 1_000,
-    };
+    return parsed.principal;
   } catch {
     return { ok: false };
   }
@@ -274,7 +280,7 @@ export function resolveGitHubSafeFetch(env: Pick<GitHubAuthEnv, 'SAFE_PUBLIC_FET
   return env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch;
 }
 
-async function deriveGhTokenAesKey(secret: string, salt: Uint8Array, userId: string): Promise<CryptoKey> {
+async function deriveGhTokenAesKey(secret: string, salt: Uint8Array, hkdfInfo: string): Promise<CryptoKey> {
   const enc = new TextEncoder();
   const baseKey = await crypto.subtle.importKey('raw', enc.encode(secret), 'HKDF', false, ['deriveKey']);
   return await crypto.subtle.deriveKey(
@@ -282,7 +288,7 @@ async function deriveGhTokenAesKey(secret: string, salt: Uint8Array, userId: str
       name: 'HKDF',
       hash: 'SHA-256',
       salt: salt as BufferSource,
-      info: enc.encode(`edgefetch-gh-org-token-v1:${userId.length}:${userId}`),
+      info: enc.encode(hkdfInfo),
     },
     baseKey,
     { name: 'AES-GCM', length: 256 },
@@ -296,45 +302,64 @@ export async function sealGitHubUserAccessToken(params: {
   userId: string;
   accessToken: string;
 }): Promise<string> {
+  const plan = callCoreWasm<{ ok: boolean; prefix?: string; hkdfInfo?: string; aad?: string }>('github_token_envelope', {
+    mode: 'seal',
+    secret: params.secret,
+    userId: params.userId,
+  });
+  if (!plan.ok || !plan.prefix || !plan.hkdfInfo || !plan.aad) {
+    throw new Error('Invalid GitHub token sealing parameters');
+  }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const aesKey = await deriveGhTokenAesKey(params.secret, salt, params.userId);
-  const aad = new TextEncoder().encode(`gh-org-token:${params.userId.length}:${params.userId}`);
+  const aesKey = await deriveGhTokenAesKey(params.secret, salt, plan.hkdfInfo);
+  const aad = new TextEncoder().encode(plan.aad);
   const ct = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad, tagLength: 128 },
     aesKey,
     new TextEncoder().encode(params.accessToken),
   );
-  return `ght1.${bytesToBase64Url(salt)}.${bytesToBase64Url(iv)}.${bytesToBase64Url(new Uint8Array(ct))}`;
+  return `${plan.prefix}${bytesToBase64Url(salt)}.${bytesToBase64Url(iv)}.${bytesToBase64Url(new Uint8Array(ct))}`;
 }
 
-export async function unsealGitHubUserAccessToken(params: {
-  secrets: readonly string[];
+async function unsealGitHubUserAccessToken(params: {
+  env?: GitHubAuthEnv;
+  signingSecret?: string;
   userId: string;
   ciphertext: string;
 }): Promise<string | null> {
-  const parts = params.ciphertext.split('.');
-  if (parts.length !== 4 || parts[0] !== 'ght1') return null;
-  let salt: Uint8Array;
-  let iv: Uint8Array;
-  let ct: Uint8Array;
-  try {
-    [salt, iv, ct] = [base64ToBytes(parts[1]!), base64ToBytes(parts[2]!), base64ToBytes(parts[3]!)];
-  } catch {
-    return null;
-  }
-  if (salt.byteLength !== 16 || iv.byteLength !== 12 || ct.byteLength < 17) return null;
-  const aad = new TextEncoder().encode(`gh-org-token:${params.userId.length}:${params.userId}`);
-  for (const secret of params.secrets) {
+  const plan = callCoreWasm<{
+    ok: boolean;
+    saltB64?: string;
+    ivB64?: string;
+    ctB64?: string;
+    hkdfInfo?: string;
+    aad?: string;
+    secrets?: string[];
+  }>('github_token_envelope', {
+    mode: 'unseal',
+    settings: settingsForRules(params.env),
+    signingSecret: params.signingSecret ?? '',
+    userId: params.userId,
+    ciphertext: params.ciphertext,
+  });
+  if (!plan.ok || !plan.saltB64 || !plan.ivB64 || !plan.ctB64 || !plan.hkdfInfo || !plan.aad) return null;
+  const [salt, iv, ct] = [base64ToBytes(plan.saltB64), base64ToBytes(plan.ivB64), base64ToBytes(plan.ctB64)];
+  const aad = new TextEncoder().encode(plan.aad);
+  for (const secret of plan.secrets ?? []) {
     try {
-      const aesKey = await deriveGhTokenAesKey(secret, salt, params.userId);
+      const aesKey = await deriveGhTokenAesKey(secret, salt, plan.hkdfInfo);
       const plain = await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad, tagLength: 128 },
         aesKey,
         ct as BufferSource,
       );
-      const tok = new TextDecoder('utf-8', { fatal: true }).decode(plain).trim();
-      if (tok && !/[\r\n\0]/.test(tok)) return tok;
+      const decoded = new TextDecoder('utf-8', { fatal: true }).decode(plain);
+      const verified = callCoreWasm<{ ok: boolean; token?: string }>('github_token_envelope', {
+        mode: 'verify',
+        plaintext: decoded,
+      });
+      if (verified.ok && verified.token) return verified.token;
     } catch {
       // try next candidate secret
     }
@@ -415,8 +440,7 @@ export async function checkLiveUser(params: {
 
 /** The reply of GitHub about the organizations of the user. Status 0: no reply. 401: the stored token is of no use. */
 async function askForOrgs(user: HubUserRecord, env?: GitHubAuthEnv, signingSecret?: string): Promise<{ status: number; body: string }> {
-  const secrets = [...signInSettings(env).sealingSecrets, ...(signingSecret ? [signingSecret] : [])];
-  const token = await unsealGitHubUserAccessToken({ secrets, userId: user.userId, ciphertext: user.encryptedGhToken ?? '' });
+  const token = await unsealGitHubUserAccessToken({ env, signingSecret, userId: user.userId, ciphertext: user.encryptedGhToken ?? '' });
   if (!token) return { status: 401, body: '' };
   try {
     const reply = await resolveGitHubSafeFetch(env ?? {})('https://api.github.com/user/orgs?per_page=100', {

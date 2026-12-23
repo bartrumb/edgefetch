@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -53,16 +54,30 @@ func handleSignInRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Path          string   `json:"path"`
 			Authorization string   `json:"authorization"`
 			APIKey        string   `json:"apiKey"`
+			Origin        string   `json:"origin"`
+			ScopeOverride string   `json:"scopeOverride"`
 			Secrets       []string `json:"secrets"`
 		}
 		if err := json.Unmarshal(payload, &in); err != nil {
 			return nil, true, err
 		}
-		token := hubrules.PresentedToken(in.Authorization, in.APIKey)
-		return map[string]any{
-			"token": token, "match": matchingSecret(token, in.Secrets), "route": hubrules.RouteLabel(in.Method, in.Path),
-			"keyPrefix": hubrules.CallerKeyPrefix(token), "keyScope": hubrules.CallerKeyScope(in.Path),
-		}, true, nil
+		return hubrules.InspectCallerToken(in.Method, in.Path, in.Authorization, in.APIKey, in.Origin, in.ScopeOverride, in.Secrets), true, nil
+
+	case "format_caller_key":
+		var in struct {
+			RandomPoolB64 string `json:"randomPoolB64"`
+			SecretB64     string `json:"secretB64"`
+		}
+		if err := json.Unmarshal(payload, &in); err != nil {
+			return nil, true, err
+		}
+		pool, err1 := base64.RawURLEncoding.DecodeString(in.RandomPoolB64)
+		secret, err2 := base64.RawURLEncoding.DecodeString(in.SecretB64)
+		if err1 != nil || err2 != nil {
+			return map[string]any{"ok": false}, true, nil
+		}
+		id, prefix, key, ok := hubrules.FormatCallerKey(pool, secret)
+		return map[string]any{"ok": ok, "id": id, "prefix": prefix, "key": key}, true, nil
 
 	case "usable_secret": // is one of them long enough to let somebody in
 		return answer(payload, func(secrets []string) any {

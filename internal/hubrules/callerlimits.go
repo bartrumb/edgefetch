@@ -3,6 +3,8 @@ package hubrules
 import (
 	"cmp"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
@@ -128,7 +130,47 @@ func ReadInfoQuery(route, role string, hasMeta bool, rawDays, rawLimit any) Info
 			return InfoQueryDecision{OK: false, Status: 503, Code: "meta_not_bound"}
 		}
 		return InfoQueryDecision{OK: true, Days: callerinput.Int(rawDays, 30, 1, 400)}
+	case "caller_key_events":
+		return InfoQueryDecision{OK: true, Limit: callerKeyEventsLimit(rawLimit)}
 	default:
 		return InfoQueryDecision{OK: false, Status: 400, Code: "invalid_route"}
 	}
+}
+
+func callerKeyEventsLimit(raw any) int {
+	var f float64
+	switch v := raw.(type) {
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return 100
+		}
+		f = v
+	case int:
+		f = float64(v)
+	case int64:
+		f = float64(v)
+	case string:
+		s := strings.TrimSpace(v)
+		if s == "" {
+			return 100
+		}
+		parsed, err := strconv.ParseFloat(s, 64)
+		if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
+			return 100
+		}
+		f = parsed
+	default:
+		return 100
+	}
+	fl := math.Floor(f)
+	if fl == 0 {
+		return 100
+	}
+	if fl < 1 {
+		return 1
+	}
+	if fl >= 500 {
+		return 500
+	}
+	return int(fl)
 }

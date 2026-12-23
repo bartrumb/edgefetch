@@ -88,6 +88,6 @@ func (c *call) applyDetails(url string, r *PageReply) {
 		row.PostedAt, row.PostedLabel = strPtr(jp.DatePosted), ""
 	}
 	if row.Snippet == "" {
-		row.Snippet = sliceUTF16Max(r.Markdown, 240)
+		row.Snippet = trimSnippetUTF16(r.Markdown, 240)
 	}
 }

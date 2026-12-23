@@ -65,7 +65,9 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
 		Status: doc.Result.Status, URL: r.u, FinalURL: doc.FinalURL, Title: doc.Title, Markdown: doc.Markdown, RawHTML: doc.Body, NowMs: time.Now().UnixMilli(),
 	})
-	meta := map[string]any{"title": doc.Title, "sourceURL": r.u, "alternateMarkdownUrl": extract.ScrubTwinURLSecrets(doc.FetchURL)}
+	scrubbedFetch := extract.ScrubTwinURLSecrets(doc.FetchURL)
+	meta := map[string]any{"title": doc.Title, "sourceURL": r.u, "alternateMarkdownUrl": scrubbedFetch}
+	applyFreshnessMeta(meta, freshnessFromHeaders(doc.Result.ETag, doc.Result.LastModified, doc.Result.ResponseHeaders))
 	for name, text := range map[string]string{
 		"description": doc.Description, "author": doc.Author, "publishedTime": doc.PublishedTime, "contentType": doc.Result.ContentType,
 	} {
@@ -75,6 +77,7 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 	}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u,
+		"sourceUsed": "adapter_twin", "sourceUrl": scrubbedFetch,
 		"status": doc.Result.Status, "via": doc.Via, "extractorId": doc.AdapterID, "contentSource": twinSourcePrefix + doc.AdapterID,
 		"detected": detectedSite(extract.DetectSiteFrameworkParams{URL: r.u, Headers: doc.Result.ResponseHeaders}, doc.AdapterID, true),
 		"rendered": false, "contentState": state.State, "metadata": meta, "markdown": doc.Markdown, "text": doc.Markdown, "links": doc.Links,
@@ -270,6 +273,7 @@ func (h *RouteHandler) atsDocumentAnswer(ctx context.Context, r scrapeRun, spec 
 		"title": extract.SanitizeScrapedMeta(title), "wordCount": countWords(md), "alternateMarkdownUrl": spec.FetchURL,
 		"contentType": firstNonEmpty(res.ContentType, spec.Accept),
 	}
+	applyFreshnessMeta(meta, freshnessFromHeaders(res.ETag, res.LastModified, res.ResponseHeaders))
 	if doc.Description != "" {
 		meta["description"] = extract.SanitizeScrapedMeta(doc.Description)
 	}
@@ -278,6 +282,7 @@ func (h *RouteHandler) atsDocumentAnswer(ctx context.Context, r scrapeRun, spec 
 	}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u, "status": res.Status, "via": via,
+		"sourceUsed": "adapter_twin", "sourceUrl": spec.FetchURL,
 		"extractorId": spec.ID, "detected": map[string]any{"generators": []string{}, "adapter": spec.ID}, "rendered": false, "contentState": "active",
 		"markdown": md, "text": md, "metadata": meta,
 	}

@@ -16,7 +16,7 @@ import (
 var (
 	reWorkdaySafeExtPath = newLazyRegexp(`^/?job/(?:[A-Za-z0-9._~%-]+/)*[A-Za-z0-9._~%-]+$`)
 	reWorkdayBadPct      = newLazyRegexp(`(?i)%2e|%2f|%5c|%25`)
-	reMarkdownLinkChars  = newLazyRegexp(`([\\\[\]()])`)
+	reMarkdownLinkChars  = newLazyRegexp(`([\\\[\]])`)
 	reBracketParenStrip  = newLazyRegexp(`[\[\]()]`)
 
 	reSRNumericPrefix = newLazyRegexp(`^\d{6,}-`)
@@ -40,7 +40,8 @@ func sanitizeATSMarkdownText(raw string, maxLen int) string {
 	if clean == "" {
 		return ""
 	}
-	return reMarkdownLinkChars.ReplaceAllString(clean, `\$1`)
+	escaped := reMarkdownLinkChars.ReplaceAllString(clean, `\$1`)
+	return strings.ReplaceAll(escaped, `\](`, `\]\(`)
 }
 
 func sanitizeATSHttpsURL(raw, fallback string) string {
@@ -375,7 +376,7 @@ func (s *ATSPreFetchSpec) formatAshbyFeed(feed io.Reader, rawBody, origURL strin
 		empType, _ := j["employmentType"].(string)
 		snippet := ""
 		if descPlain != "" {
-			snippet = sliceUTF16Max(descPlain, 240)
+			snippet = trimSnippetUTF16(descPlain, 240)
 		}
 		records = append(records, StructuredJobRecord{
 			Title:          jTitle,
@@ -879,7 +880,7 @@ func (s *ATSPreFetchSpec) formatGreenhouseBoard(rawBody string) *ATSFormattedRes
 		}
 		snippet := ""
 		if plainPreview != "" {
-			snippet = sliceUTF16Max(plainPreview, 240)
+			snippet = trimSnippetUTF16(plainPreview, 240)
 		}
 		records = append(records, StructuredJobRecord{
 			Title:         jTitle,

@@ -1,7 +1,8 @@
 /** Hub user accounts. What a change makes of a stored user is in Go (`internal/hubrules/userwrite.go`). */
 import { callCoreWasm } from '../../wasm-bridge';
+import { oauthLimits } from '../rules';
 import type { HubUserRecord, OAuthStore, UserAdmissionMethod } from '../types';
-import { normalizeRoleForUser, type OAuthDb } from './schema';
+import { normalizeRoleForUser, type OAuthDb, sqlInt, sqlOptInt, sqlStr } from './schema';
 
 interface UserRow {
   user_id: string;
@@ -27,25 +28,32 @@ interface TokenCounts {
   grant_count: number;
 }
 
-const ADMISSIONS: readonly string[] = ['owner', 'allowlist_id', 'allowlist_login', 'org', 'open'] satisfies UserAdmissionMethod[];
-
 function userFromRow(r: UserRow, counts?: TokenCounts): HubUserRecord {
   const stored = Number(counts?.total_rows ?? 0);
+  const admissions = oauthLimits().admissionMethods;
+  const userId = sqlStr(r.user_id);
+  const githubId = sqlStr(r.github_id);
+  const avatarUrl = sqlStr(r.avatar_url);
+  const promotedBy = sqlStr(r.promoted_by_owner_id);
+  const admittedVia = sqlStr(r.admitted_via);
+  const admittedOrg = sqlStr(r.admitted_org);
+  const encryptedGhToken = sqlStr(r.encrypted_gh_token);
+  const orgVerifiedAt = sqlOptInt(r.org_verified_at);
   return {
-    userId: r.user_id,
-    ...(r.github_id ? { githubId: r.github_id } : {}),
-    githubLogin: r.github_login,
-    ...(r.avatar_url ? { avatarUrl: r.avatar_url } : {}),
-    role: normalizeRoleForUser(r.user_id, r.role),
-    ...(r.promoted_by_owner_id ? { promotedByOwnerId: r.promoted_by_owner_id } : {}),
-    sessionEpoch: Math.max(r.session_epoch ?? 1, 1),
-    disabled: Number(r.disabled ?? 0) !== 0,
-    ...(r.admitted_via && ADMISSIONS.includes(r.admitted_via) ? { admittedVia: r.admitted_via as UserAdmissionMethod } : {}),
-    ...(r.admitted_org ? { admittedOrg: r.admitted_org } : {}),
-    ...(r.encrypted_gh_token ? { encryptedGhToken: r.encrypted_gh_token } : {}),
-    ...(typeof r.org_verified_at === 'number' ? { orgVerifiedAt: r.org_verified_at } : {}),
-    createdAt: r.created_at,
-    lastLoginAt: r.last_login_at,
+    userId,
+    ...(githubId ? { githubId } : {}),
+    githubLogin: sqlStr(r.github_login),
+    ...(avatarUrl ? { avatarUrl } : {}),
+    role: normalizeRoleForUser(userId, sqlStr(r.role)),
+    ...(promotedBy ? { promotedByOwnerId: promotedBy } : {}),
+    sessionEpoch: Math.max(sqlInt(r.session_epoch, 1), 1),
+    disabled: sqlInt(r.disabled, 0) !== 0,
+    ...(admittedVia && admissions.includes(admittedVia) ? { admittedVia: admittedVia as UserAdmissionMethod } : {}),
+    ...(admittedOrg ? { admittedOrg } : {}),
+    ...(encryptedGhToken ? { encryptedGhToken } : {}),
+    ...(orgVerifiedAt !== null ? { orgVerifiedAt } : {}),
+    createdAt: sqlInt(r.created_at),
+    lastLoginAt: sqlInt(r.last_login_at),
     tokenCount: stored,
     storedTokenCount: stored,
     activeTokenCount: Number(counts?.active_rows ?? 0),
@@ -89,6 +97,8 @@ interface WrittenUser {
   user: HubUserRecord | null;
   reason?: HubUserRecord['disableFailedReason'];
   endAccess?: boolean;
+  syncRole?: boolean;
+  aborted?: HubUserRecord;
   evicted?: HubUserRecord[];
 }
 
@@ -130,8 +140,7 @@ export function userMethods(db: OAuthDb): Pick<
           : [];
       const written = callCoreWasm<WrittenUser>('write_user', { change, stored, holders });
       if (!written.user) {
-        const { reason } = written;
-        return { ...(stored ?? { ...change, disabled: true }), mutationAborted: true, ...(reason ? { disableFailedReason: reason } : {}) };
+        return written.aborted!;
       }
       for (const u of written.evicted ?? []) {
         sql.exec(USER_UPSERT_SQL, ...userValues(u));
@@ -139,7 +148,7 @@ export function userMethods(db: OAuthDb): Pick<
       }
       sql.exec(USER_UPSERT_SQL, ...userValues(written.user));
       if (written.endAccess) endAccess(userId);
-      else if (written.user.role !== stored?.role) {
+      else if (written.syncRole) {
         sql.exec('UPDATE oauth_tokens SET user_role = ? WHERE user_id = ?', written.user.role, userId);
         sql.exec('UPDATE oauth_codes SET user_role = ? WHERE user_id = ?', written.user.role, userId);
       }

@@ -13,7 +13,7 @@ import (
 
 // scrapePipelineVersion must equal SCRAPE_PIPELINE_VERSION in hub/src/storage.ts
 // (TestPipelineVersionIsTheHubs).
-const scrapePipelineVersion = 51
+const scrapePipelineVersion = 52
 
 var reWord = regexp.MustCompile(`[\p{L}\p{N}_'-]+`)
 
@@ -33,8 +33,58 @@ type scrapeEnvelopeInput struct {
 	PublishedTime              string
 	ModifiedTime, ValidThrough string
 	AlternateURL               string // where the content was read, when that was not the page
+	SourceUsed, SourceURL      string
+	OriginSHA256               string
+	CompanionSHA256            string
+	OriginContentType          string
+	ETag, LastModified         string
+	CacheControl               string
+	UpstreamCacheStatus        string
+	Age                        string
+	OriginETag                 string
+	OriginLastModified         string
 	Links                      []string
 	Images                     []extract.ImageInfo
+}
+
+type scrapeFreshness struct {
+	etag                string
+	lastModified        string
+	cacheControl        string
+	upstreamCacheStatus string
+	age                 string
+}
+
+func freshnessFromHeaders(etag, lastModified string, headers map[string]string) scrapeFreshness {
+	hdrs := lowerHeadersMap(headers)
+	return scrapeFreshness{
+		etag:         extract.SanitizeScrapedMetadataField(firstNonEmpty(etag, hdrs["etag"]), 256),
+		lastModified: extract.SanitizeScrapedMetadataField(firstNonEmpty(lastModified, hdrs["last-modified"]), 256),
+		cacheControl: extract.SanitizeScrapedMetadataField(hdrs["cache-control"], 256),
+		upstreamCacheStatus: extract.SanitizeScrapedMetadataField(firstNonEmpty(
+			hdrs["cf-cache-status"],
+			hdrs["x-vercel-cache"],
+			hdrs["x-nextjs-cache"],
+			hdrs["x-fastly-cache-status"],
+			hdrs["x-cache"],
+			hdrs["x-cache-status"],
+		), 256),
+		age: extract.SanitizeScrapedMetadataField(hdrs["age"], 64),
+	}
+}
+
+func applyFreshnessMeta(meta map[string]any, f scrapeFreshness) {
+	for name, val := range map[string]string{
+		"etag":                f.etag,
+		"lastModified":        f.lastModified,
+		"cacheControl":        f.cacheControl,
+		"upstreamCacheStatus": f.upstreamCacheStatus,
+		"age":                 f.age,
+	} {
+		if val != "" {
+			meta[name] = val
+		}
+	}
 }
 
 // scrapeEnvelope builds a successful scrape answer with every content field. projectScrapeFormats later keeps only
@@ -64,10 +114,30 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 		"author": extract.SanitizeScrapedMetadataField(in.Author, 256), "siteName": extract.SanitizeScrapedMetadataField(in.SiteName, 256),
 		"publishedTime": extract.SanitizeScrapedTimestampField(in.PublishedTime, 128), "modifiedTime": extract.SanitizeScrapedTimestampField(in.ModifiedTime, 128),
 		"alternateMarkdownUrl": in.AlternateURL,
+		"originContentType":    extract.SanitizeScrapedMetadataField(in.OriginContentType, 128),
+		"etag":                 extract.SanitizeScrapedMetadataField(in.ETag, 256),
+		"lastModified":         extract.SanitizeScrapedMetadataField(in.LastModified, 256),
+		"cacheControl":         extract.SanitizeScrapedMetadataField(in.CacheControl, 256),
+		"upstreamCacheStatus":  extract.SanitizeScrapedMetadataField(in.UpstreamCacheStatus, 256),
+		"age":                  extract.SanitizeScrapedMetadataField(in.Age, 64),
+		"originEtag":           extract.SanitizeScrapedMetadataField(in.OriginETag, 256),
+		"originLastModified":   extract.SanitizeScrapedMetadataField(in.OriginLastModified, 256),
 	} {
 		if text != "" {
 			meta[name] = text
 		}
+	}
+	if in.SourceUsed != "" {
+		out["sourceUsed"] = in.SourceUsed
+	}
+	if in.SourceURL != "" {
+		out["sourceUrl"] = in.SourceURL
+	}
+	if in.OriginSHA256 != "" {
+		out["originSha256"] = in.OriginSHA256
+	}
+	if in.CompanionSHA256 != "" {
+		out["companionSha256"] = in.CompanionSHA256
 	}
 	addRedirect(out, in.URL, in.FinalURL)
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
@@ -168,8 +238,9 @@ func plainText(md string) string {
 	return reOpensMarkup.ReplaceAllString(extract.NeutralizeAllUnsafeMarkdownLinks(decoded), "&lt;$1")
 }
 
-// projectScrapeFormats keeps only the content the caller asked for, as the hub does: markdown, text, links, images
-// and branding each need their format, and html or rawHtml returns both.
+// projectScrapeFormats keeps only the content the caller asked for: markdown, text, links, images, branding, html and
+// rawHtml each require their own format. When both html and rawHtml are asked for and are byte-identical, rawHtml is
+// omitted and rawHtmlSameAsHtml is set to avoid serializing the same payload twice.
 func projectScrapeFormats(out map[string]any, formats []string) {
 	if ok, _ := out["ok"].(bool); !ok {
 		return
@@ -186,8 +257,18 @@ func projectScrapeFormats(out map[string]any, formats []string) {
 	if text, ok := out["text"].(string); ok {
 		out["text"] = plainText(text)
 	}
-	if !want["html"] && !want["rawHtml"] {
+	if !want["html"] {
 		delete(out, "html")
+	}
+	if !want["rawHtml"] {
 		delete(out, "rawHtml")
+	}
+	if want["html"] && want["rawHtml"] {
+		hStr, okH := out["html"].(string)
+		rStr, okR := out["rawHtml"].(string)
+		if okH && okR && hStr != "" && hStr == rStr {
+			delete(out, "rawHtml")
+			out["rawHtmlSameAsHtml"] = true
+		}
 	}
 }

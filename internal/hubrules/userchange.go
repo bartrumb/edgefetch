@@ -81,6 +81,41 @@ func (c UserChange) Check(u *User, storeReason string) *AdminRefusal {
 	return nil
 }
 
+// UserChangeCompletion is the final HTTP status, audit outcome, and JSON body after saving a user change.
+type UserChangeCompletion struct {
+	Updated bool           `json:"updated"`
+	Status  int            `json:"status"`
+	Outcome string         `json:"outcome"`
+	Body    map[string]any `json:"body"`
+}
+
+// Complete evaluates the saved user record after a role or disable/delete mutation.
+func (c UserChange) Complete(saved *User, mutationAborted bool) UserChangeCompletion {
+	if c.Delete || c.Disable {
+		outcome := "disabled"
+		if c.Delete {
+			outcome = "deleted"
+		}
+		return UserChangeCompletion{
+			Updated: true,
+			Status:  200,
+			Outcome: outcome,
+			Body:    map[string]any{"ok": true, outcome: true, "userId": c.UserID},
+		}
+	}
+	updated := saved != nil && !mutationAborted && !saved.Disabled && saved.Role == c.Role
+	status, outcome := 404, "not_found"
+	if updated {
+		status, outcome = 200, "updated"
+	}
+	return UserChangeCompletion{
+		Updated: updated,
+		Status:  status,
+		Outcome: outcome,
+		Body:    map[string]any{"ok": updated, "userId": c.UserID, "role": c.Role},
+	}
+}
+
 func (c UserChange) failure(reason string) *AdminRefusal {
 	switch {
 	case reason == "founder_protected" && c.Delete:

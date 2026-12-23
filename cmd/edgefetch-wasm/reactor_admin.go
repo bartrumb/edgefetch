@@ -16,7 +16,7 @@ func handleAdminRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Method string `json:"method"`
 			Path   string `json:"path"`
 		}
-		return answer(payload, func(in input) any { return hubrules.ReadAdminOp(in.Method, in.Path) })
+		return answer(payload, func(in input) any { return hubrules.ClassifyAdminRoute(in.Method, in.Path) })
 
 	case "read_json_object": // the fields of a JSON body
 		type input struct {
@@ -29,16 +29,6 @@ func handleAdminRPC(op string, payload json.RawMessage) (any, bool, error) {
 				return map[string]any{"problem": hubrules.JSONProblem(err)}
 			}
 			return map[string]any{"value": fields}
-		})
-
-	case "optional_text": // a field that must be text if it is there
-		type input struct {
-			Fields jsonFields `json:"fields"`
-			Name   string     `json:"name"`
-		}
-		return answer(payload, func(in input) any {
-			text, ok := hubrules.OptionalText(in.Fields, in.Name)
-			return map[string]any{"text": text, "ok": ok}
 		})
 
 	case "read_user_change":
@@ -56,21 +46,33 @@ func handleAdminRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "check_user_change":
 		type input struct {
-			Change      hubrules.UserChange `json:"change"`
-			User        *hubrules.User      `json:"user"`
-			StoreReason string              `json:"storeReason"`
+			Change          hubrules.UserChange `json:"change"`
+			User            *hubrules.User      `json:"user"`
+			StoreReason     string              `json:"storeReason"`
+			Completed       bool                `json:"completed"`
+			MutationAborted bool                `json:"mutationAborted"`
 		}
 		return answer(payload, func(in input) any {
+			if in.Completed {
+				return in.Change.Complete(in.User, in.MutationAborted)
+			}
 			return map[string]any{"refusal": in.Change.Check(in.User, in.StoreReason)}
 		})
 
 	case "read_caller_key":
 		type input struct {
-			Fields jsonFields `json:"fields"`
-			Rename bool       `json:"rename"`
-			Live   int        `json:"live"`
+			Op     string                          `json:"op"`
+			ID     string                          `json:"id"`
+			Actor  string                          `json:"actor"`
+			Keys   []hubrules.CallerKeySummaryInfo `json:"keys"`
+			Fields jsonFields                      `json:"fields"`
+			Rename bool                            `json:"rename"`
+			Live   int                             `json:"live"`
 		}
 		return answer(payload, func(in input) any {
+			if in.Op != "" {
+				return hubrules.PlanCallerKeyChange(in.Op, in.ID, in.Actor, in.Keys, in.Fields)
+			}
 			key, refusal := hubrules.ReadCallerKey(in.Fields, in.Rename, in.Live)
 			return map[string]any{"key": key, "refusal": refusal}
 		})
@@ -94,7 +96,73 @@ func handleAdminRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return answer(payload, func(in input) any {
 			request, problem := hubrules.ReadTestFetch(in.Fields, in.DefaultTarget, in.Targets)
-			return map[string]any{"request": request, "problem": problem}
+			out := map[string]any{"request": request, "problem": problem}
+			if problem == "" {
+				out["callBody"] = hubrules.BuildTestFetchCall(request)
+			}
+			return out
+		})
+
+	case "admin_owner_login":
+		type input struct {
+			HasOwnerSecret bool   `json:"hasOwnerSecret"`
+			BodyOK         bool   `json:"bodyOk"`
+			FormBody       string `json:"formBody"`
+			OwnerSecret    string `json:"ownerSecret"`
+			ClientIP       string `json:"clientIp"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.CheckAdminOwnerLogin(in.HasOwnerSecret, in.BodyOK, in.FormBody, in.OwnerSecret, in.ClientIP)
+		})
+
+	case "admin_logout":
+		type input struct {
+			SignedIn    bool   `json:"signedIn"`
+			BodyOK      bool   `json:"bodyOk"`
+			FormBody    string `json:"formBody"`
+			SessionCSRF string `json:"sessionCsrf"`
+			CookieName  string `json:"cookieName"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.PlanAdminLogout(in.SignedIn, in.BodyOK, in.FormBody, in.SessionCSRF, in.CookieName)
+		})
+
+	case "read_affinity_clear":
+		type input struct {
+			Fields jsonFields `json:"fields"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.ReadAffinityClear(in.Fields)
+		})
+
+	case "read_telemetry_toggle":
+		type input struct {
+			Available bool       `json:"available"`
+			Fields    jsonFields `json:"fields"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.ReadTelemetryToggle(in.Available, in.Fields)
+		})
+
+	case "tracker_refresh_outcome":
+		type input struct {
+			Available bool   `json:"available"`
+			OK        bool   `json:"ok"`
+			Updated   bool   `json:"updated"`
+			Reason    string `json:"reason"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.TrackerRefreshOutcome(in.Available, in.OK, in.Updated, in.Reason)
+		})
+
+	case "read_grant_revoke":
+		type input struct {
+			Fields   jsonFields `json:"fields"`
+			CallerID string     `json:"callerId"`
+			Role     string     `json:"role"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.ReadGrantRevoke(in.Fields, in.CallerID, in.Role)
 		})
 
 	case "caller_body_too_large":
@@ -123,4 +191,18 @@ func handleAdminRPC(op string, payload json.RawMessage) (any, bool, error) {
 		})
 	}
 	return nil, false, nil
+}
+
+func handleAdminRawRPC(op string, meta json.RawMessage, text string) (any, bool, error) {
+	if op != "preview_test_fetch" {
+		return nil, false, nil
+	}
+	var in struct {
+		Status int    `json:"status"`
+		Via    string `json:"via"`
+	}
+	if err := json.Unmarshal(meta, &in); err != nil {
+		return nil, true, err
+	}
+	return hubrules.FetchPreview(in.Status, in.Via, []byte(text)), true, nil
 }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -108,5 +109,61 @@ test('prepare-deploy fetches hub release assets only when signature and SHA-256 
   // standalone runs on Node 24; never with --liftoff-only or --no-liftoff, never after a 100 ms pause). Give it time.
   if (process.platform === 'win32') {
     await new Promise((r) => setTimeout(r, 250));
+  }
+});
+
+test('standalone hub/ directory bundles src/index.ts with no parent repo files and hub/openapi.json stays in lockstep with docs/openapi.json', async () => {
+  const hubOpenApiPath = join(hubRoot, 'openapi.json');
+  const docsOpenApiPath = resolve(hubRoot, '..', 'docs', 'openapi.json');
+  assert.ok(existsSync(hubOpenApiPath), 'hub/openapi.json must exist for standalone hub/ deploys');
+  assert.equal(
+    readFileSync(hubOpenApiPath, 'utf8'),
+    readFileSync(docsOpenApiPath, 'utf8'),
+    'hub/openapi.json must match docs/openapi.json byte-for-byte',
+  );
+
+  const work = mkdtempSync(join(tmpdir(), 'ef-standalone-hub-'));
+  const isolated = join(work, 'isolated-hub');
+  try {
+    cpSync(hubRoot, isolated, {
+      recursive: true,
+      filter: (src) => {
+        const norm = src.replace(/\\/g, '/');
+        return (
+          !norm.includes('/node_modules') &&
+          !norm.includes('/test') &&
+          !norm.includes('/.wrangler') &&
+          !norm.includes('/dist')
+        );
+      },
+    });
+    const compiledPath = join(isolated, 'src', 'generated', 'compiled.json');
+    if (!existsSync(compiledPath)) {
+      writeFileSync(compiledPath, '{"version":2,"manifests":[]}\n');
+    }
+    const esbuildBin = join(hubRoot, 'node_modules', 'esbuild', 'bin', 'esbuild');
+    const outFile = join(work, 'worker.mjs');
+    execFileSync(
+      process.execPath,
+      [
+        esbuildBin,
+        join(isolated, 'src', 'index.ts'),
+        '--bundle',
+        '--format=esm',
+        '--platform=browser',
+        '--conditions=workerd,worker,browser',
+        '--external:cloudflare:*',
+        '--external:node:*',
+        '--external:*.wasm',
+        '--external:*.wasm?module',
+        '--external:jose',
+        '--external:oauth4webapi',
+        `--outfile=${outFile}`,
+      ],
+      { cwd: isolated, stdio: 'pipe' },
+    );
+    assert.ok(existsSync(outFile) && readFileSync(outFile).byteLength > 0);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
   }
 });

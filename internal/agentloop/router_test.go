@@ -109,6 +109,7 @@ func TestFindRelevantAdaptersThreeCharTokenBoundaryMatching(t *testing.T) {
 		"FDA": "fda",
 		"CVE": "nvd",
 		"NPM": "npm",
+		"8-K": "sec-edgar",
 	} {
 		ms := FindRelevantAdapters(FindRelevantAdaptersInput{Query: query, Limit: 10})
 		found := false

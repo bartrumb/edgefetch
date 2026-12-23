@@ -775,6 +775,11 @@ func unescapeStandaloneParens(s string) string {
 	b.Grow(len(s))
 	for i := 0; i < len(s); i++ {
 		if s[i] == '\\' && i+1 < len(s) {
+			if s[i+1] == '\\' {
+				b.WriteString(`\\`)
+				i++
+				continue
+			}
 			if s[i+1] == '(' && (i < 2 || s[i-2:i] != `\]`) {
 				b.WriteByte('(')
 				i++
@@ -797,7 +802,7 @@ func isDanglingSnippetBulletLine(line string) bool {
 	case "-", "*", "- *", "- **", "- -":
 		return true
 	}
-	if strings.HasPrefix(t, "- **") && (!strings.Contains(t[4:], "**") || strings.HasSuffix(t, "**:")) {
+	if strings.HasPrefix(t, "- **") && (!strings.Contains(t[4:], "**") || strings.HasSuffix(t, "**") || strings.HasSuffix(t, "**:")) {
 		return true
 	}
 	return false

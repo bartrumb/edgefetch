@@ -42,6 +42,10 @@ func TestTrimSnippetUTF16WordBoundaryAndUnescapeParens(t *testing.T) {
 	if strings.Contains(keepInj, "](https://evil.com/phish)") {
 		t.Fatalf("unescapeStandaloneParens broke link-injection escape: %q", keepInj)
 	}
+	keepDoubleBS := trimSnippetUTF16(`\\(literal\\)`, 240)
+	if keepDoubleBS != `\\(literal\\)` {
+		t.Fatalf("expected double-backslash pair preserved, got %q", keepDoubleBS)
+	}
 
 	dangling := "# Role\n\n- **Company**: Acme\n- **Posted**: 2026-12-16\n- **Apply URL**: https://acme.example/very-long-url"
 	if d := trimSnippetUTF16(dangling, 68); d != "# Role\n\n- **Company**: Acme\n- **Posted**: 2026-12-16" {

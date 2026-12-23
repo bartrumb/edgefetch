@@ -414,7 +414,6 @@ func TestSalaryJSONShape(t *testing.T) {
 }
 
 func TestAggregateSalariesMaxAgeUsesPostedAtOverSeenAt(t *testing.T) {
-	now := int64(2026 * 365 * dayMs)
 	nowMs := parseSalaryTimeMs("2026-12-23")
 	old := obsFixture("https://x.example/old", "OldCo", "software engineer", "senior", "remote", "US", "USD", 150000, 180000, nowMs)
 	old.PostedAt = "2025-11-15"
@@ -423,7 +422,6 @@ func TestAggregateSalariesMaxAgeUsesPostedAtOverSeenAt(t *testing.T) {
 	undated := obsFixture("https://x.example/undated", "UndatedCo", "software engineer", "senior", "remote", "US", "USD", 170000, 200000, nowMs)
 	recent := obsFixture("https://x.example/recent", "RecentCo", "software engineer", "senior", "remote", "US", "USD", 180000, 210000, nowMs)
 	recent.PostedAt = "2026-11-01"
-	_ = now
 
 	obs := []SalaryObservation{old, march, undated, recent}
 	rep := AggregateSalaries(obs, SalaryQuery{TitleFamily: "software engineer", NowMs: nowMs})
@@ -454,6 +452,14 @@ func TestSalaryRemoteLocationLabelPreservesRemoteContext(t *testing.T) {
 	o2, ok := SalaryObservationFromJob(rec2, 100)
 	if !ok || o2.LocationBucket != "remote" || o2.LocationRaw != "Remote (Mountain View)" {
 		t.Fatalf("expected remote raw 'Remote (Mountain View)', got ok=%v %+v", ok, o2)
+	}
+
+	rec3 := payJob("https://x.example/r3", "Forward Deployed Engineer", fp(150000), fp(200000), "USD", PayPeriodYear)
+	rec3.WorkplaceType = WorkplaceRemote
+	rec3.Locations = []string{"Remote - London", "San Francisco"}
+	o3, ok := SalaryObservationFromJob(rec3, 100)
+	if !ok || o3.LocationBucket != "remote" || o3.Country != "US" || o3.LocationRaw != "Remote (San Francisco)" {
+		t.Fatalf("expected currency-fitting remote raw 'Remote (San Francisco)', got ok=%v %+v", ok, o3)
 	}
 
 	nowMs := parseSalaryTimeMs("2026-12-23")

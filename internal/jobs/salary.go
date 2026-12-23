@@ -750,6 +750,7 @@ func locationBucketForRecord(rec StructuredJobRecord, cur string) (bucket, count
 	bucket = LocationUnknown
 	remote := rec.WorkplaceType == WorkplaceRemote
 	remoteRaw := ""
+	fitRaw := ""
 	seen := 0
 places:
 	for _, l := range rec.Locations {
@@ -766,6 +767,9 @@ places:
 				continue
 			}
 			if remote {
+				if fitRaw == "" {
+					fitRaw = SanitizeJobFieldPlain(part, 200)
+				}
 				if b == "remote" && remoteRaw == "" {
 					remoteRaw = SanitizeJobFieldPlain(part, 200)
 				}
@@ -786,9 +790,12 @@ places:
 	}
 	if remote {
 		bucket = "remote"
-		if remoteRaw != "" {
+		switch {
+		case remoteRaw != "":
 			raw = remoteRaw
-		} else {
+		case fitRaw != "":
+			raw = formatRemoteLocationRaw(fitRaw)
+		default:
 			raw = formatRemoteLocationRaw(raw)
 		}
 	}

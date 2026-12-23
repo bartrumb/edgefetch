@@ -286,7 +286,7 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 				}
 				continue
 			}
-			if len(tok) == 3 {
+			if len(tok) == 3 && !strings.ContainsAny(tok, "._-") {
 				if entry.idNameTokens[tok] {
 					score += 6
 				} else if entry.searchableTokens[tok] {

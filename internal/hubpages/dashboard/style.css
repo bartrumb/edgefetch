@@ -18,7 +18,8 @@ header h1 { font-size: 1.1rem; margin: 0; display: flex; align-items: center; ga
 .pane-count { font-size: 0.72rem; font-weight: 700; color: #cbd5e1; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 0 6px; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
 .pane-count:empty { display: none; }
 .pane-tab[aria-selected="true"] .pane-count { color: #0b1120; background: #38bdf8; border-color: #38bdf8; }
-.pane { display: grid; gap: 18px; }
+/* minmax(0, ...) keeps a long line in a <pre> from widening the whole page. */
+.pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .pane[hidden] { display: none; }
 .pane:focus { outline: none; }
 @media (max-width: 720px) {

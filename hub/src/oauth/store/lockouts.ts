@@ -1,57 +1,93 @@
 /** Failed-sign-in counters, and the revocations of admin sessions that are kept beside them. */
+import { callCoreWasm } from '../../wasm-bridge';
 import { oauthLimits } from '../rules';
 import type { OAuthStore } from '../types';
-import type { OAuthDb } from './schema';
+import { type OAuthDb, sqlInt } from './schema';
 
-const MAX_AUTH_FAILURE_BUCKETS = 100; // bounds the table against a flood of made-up addresses
+interface LockoutCheckResult {
+  allowed: boolean;
+  retryAfterSec: number;
+  prune?: boolean;
+}
+
+interface LockoutRecordPlan {
+  kind: 'revocation' | 'insert_failure' | 'increment_failure' | 'locked';
+  revocationOffset?: number;
+  failureOffset?: number;
+  expiresAt?: number;
+  resetAt?: number;
+  decision: { allowed: boolean; retryAfterSec: number };
+}
 
 export function lockoutMethods(db: OAuthDb): Pick<OAuthStore, 'checkAuthLockout' | 'recordAuthFailure' | 'clearAuthFailures'> {
   const { sql } = db;
 
   return {
     checkAuthLockout(bucket, now, maxFailures = oauthLimits().maxFailedLogins) {
+      const nowInt = sqlInt(now);
+      const maxInt = sqlInt(maxFailures);
       if (bucket.startsWith('revoked_admin:')) {
         const revRow = sql
           .exec<{ expires_at: number }>('SELECT expires_at FROM admin_revocations WHERE key = ?', bucket)
           .toArray()[0];
-        if (!revRow || revRow.expires_at <= now) {
-          if (revRow) sql.exec('DELETE FROM admin_revocations WHERE key = ?', bucket);
-          return { allowed: true, retryAfterSec: 0 };
-        }
-        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((revRow.expires_at - now) / 1_000)) };
+        if (!revRow) return { allowed: true, retryAfterSec: 0 };
+        const res = callCoreWasm<LockoutCheckResult>('oauth_lockout_check', {
+          revocation: true,
+          expiresAt: sqlInt(revRow.expires_at),
+          now: nowInt,
+          maxFailures: maxInt,
+        });
+        if (res.prune) sql.exec('DELETE FROM admin_revocations WHERE key = ?', bucket);
+        return { allowed: res.allowed, retryAfterSec: res.retryAfterSec };
       }
       const row = sql
         .exec<{ count: number; reset_at: number }>('SELECT count, reset_at FROM auth_failures WHERE bucket = ?', bucket)
         .toArray()[0];
-      if (!row || row.reset_at <= now) {
-        if (row) sql.exec('DELETE FROM auth_failures WHERE bucket = ?', bucket);
-        return { allowed: true, retryAfterSec: 0 };
-      }
-      if (row.count >= maxFailures) {
-        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((row.reset_at - now) / 1_000)) };
-      }
-      return { allowed: true, retryAfterSec: 0 };
+      if (!row) return { allowed: true, retryAfterSec: 0 };
+      const res = callCoreWasm<LockoutCheckResult>('oauth_lockout_check', {
+        revocation: false,
+        count: sqlInt(row.count),
+        expiresAt: sqlInt(row.reset_at),
+        now: nowInt,
+        maxFailures: maxInt,
+      });
+      if (res.prune) sql.exec('DELETE FROM auth_failures WHERE bucket = ?', bucket);
+      return { allowed: res.allowed, retryAfterSec: res.retryAfterSec };
     },
     recordAuthFailure(bucket, now, windowMs, maxFailures) {
-      if (bucket.startsWith('revoked_admin:')) {
-        // Dedicated `admin_revocations` table pruned ONLY by `expires_at <= now` (bounded to 4096 entries) so brute-force
+      const nowInt = sqlInt(now);
+      const windowInt = sqlInt(windowMs);
+      const maxInt = sqlInt(maxFailures);
+      const isRevocation = bucket.startsWith('revoked_admin:');
+      if (!isRevocation) sql.exec('DELETE FROM auth_failures WHERE reset_at <= ?', nowInt);
+      const existingRow = isRevocation
+        ? null
+        : (sql
+            .exec<{ count: number; reset_at: number }>('SELECT count, reset_at FROM auth_failures WHERE bucket = ?', bucket)
+            .toArray()[0] ?? null);
+      const existing = existingRow ? { count: sqlInt(existingRow.count), reset_at: sqlInt(existingRow.reset_at) } : null;
+      const plan = callCoreWasm<LockoutRecordPlan>('oauth_lockout_record', {
+        bucket,
+        now: nowInt,
+        windowMs: windowInt,
+        maxFailures: maxInt,
+        existing,
+      });
+      if (plan.kind === 'revocation') {
+        // Dedicated `admin_revocations` table pruned ONLY by `expires_at <= now` so brute-force
         // `auth_failures` buckets can NEVER evict a logged-out admin session revocation!
         sql.exec('DELETE FROM admin_revocations WHERE expires_at <= ?', now);
         sql.exec(
           `DELETE FROM admin_revocations
            WHERE key IN (
-             SELECT key FROM admin_revocations ORDER BY expires_at DESC LIMIT -1 OFFSET 4095
+             SELECT key FROM admin_revocations ORDER BY expires_at DESC LIMIT -1 OFFSET ?
            )`,
+          plan.revocationOffset!,
         );
-        const expiresAt = now + windowMs;
-        sql.exec('INSERT OR REPLACE INTO admin_revocations (key, expires_at) VALUES (?, ?)', bucket, expiresAt);
-        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(windowMs / 1_000)) };
+        sql.exec('INSERT OR REPLACE INTO admin_revocations (key, expires_at) VALUES (?, ?)', bucket, plan.expiresAt!);
+        return plan.decision;
       }
-      sql.exec('DELETE FROM auth_failures WHERE reset_at <= ?', now);
-      const row = sql
-        .exec<{ count: number; reset_at: number }>('SELECT count, reset_at FROM auth_failures WHERE bucket = ?', bucket)
-        .toArray()[0];
-      if (!row) {
+      if (plan.kind === 'insert_failure') {
         // Evict non-locked single-attempt buckets first so IPv6 sprays cannot displace active lockouts.
         sql.exec(
           `DELETE FROM auth_failures
@@ -61,16 +97,15 @@ export function lockoutMethods(db: OAuthDb): Pick<OAuthStore, 'checkAuthLockout'
              LIMIT -1 OFFSET ?
            )`,
           maxFailures,
-          MAX_AUTH_FAILURE_BUCKETS - 1,
+          plan.failureOffset!,
         );
-        sql.exec('INSERT OR REPLACE INTO auth_failures (bucket, count, reset_at) VALUES (?, 1, ?)', bucket, now + windowMs);
-        return { allowed: true, retryAfterSec: 0 };
+        sql.exec('INSERT OR REPLACE INTO auth_failures (bucket, count, reset_at) VALUES (?, 1, ?)', bucket, plan.resetAt!);
+        return plan.decision;
       }
-      if (row.count >= maxFailures) {
-        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((row.reset_at - now) / 1_000)) };
+      if (plan.kind === 'increment_failure') {
+        sql.exec('UPDATE auth_failures SET count = count + 1 WHERE bucket = ?', bucket);
       }
-      sql.exec('UPDATE auth_failures SET count = count + 1 WHERE bucket = ?', bucket);
-      return { allowed: true, retryAfterSec: 0 };
+      return plan.decision;
     },
     clearAuthFailures(bucket) {
       if (bucket.startsWith('revoked_admin:')) {

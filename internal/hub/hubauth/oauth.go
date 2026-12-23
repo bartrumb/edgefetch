@@ -52,11 +52,12 @@ func serveDiscoveryJSON(w http.ResponseWriter, r *http.Request, origin string, b
 // HandleOAuthOrWellKnown dispatches OAuth 2.1 and RFC 9728/8414 discovery routes, returning true if handled.
 func (m *Manager) HandleOAuthOrWellKnown(w http.ResponseWriter, r *http.Request, origin string) bool {
 	if strings.HasPrefix(r.URL.Path, "/.well-known/") || strings.HasPrefix(r.URL.Path, "/oauth/") {
-		if from := strings.TrimSpace(r.Header.Get("Origin")); from != "" && hubrules.TrustedBrowserOrigin(from, origin, m.cfg.RedirectAllowlist) {
-			w.Header().Set("Access-Control-Allow-Origin", from)
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "authorization, x-api-key, content-type, accept, mcp-protocol-version")
-			w.Header().Set("Vary", "Origin")
+		if from := strings.TrimSpace(r.Header.Get("Origin")); from != "" {
+			if trusted, cors := hubrules.OAuthBrowserOrigin(from, origin, m.cfg.RedirectAllowlist); trusted {
+				for k, v := range cors {
+					w.Header().Set(k, v)
+				}
+			}
 		}
 		if r.Method == http.MethodOptions && strings.HasPrefix(r.URL.Path, "/oauth/") {
 			ApplySecurityHeaders(w, isHTTPSOrigin(origin))

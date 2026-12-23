@@ -1,4 +1,3 @@
-import { isValidSecretMatch } from '../auth';
 import { sha256Base64Url } from '../bytes';
 import { clientRateLimitKey } from '../safe-input';
 import { formatCookie, isSameOriginFormPost, verifyLiveAdminSession } from './admin-session';
@@ -77,16 +76,22 @@ async function showConsent(a: AuthorizeContext): Promise<Response> {
       (clientId.startsWith('https://') ? await resolveCimdClient({ clientId, site, store: deps.store, now }) : null))
     : null;
   if (client) span.setAttribute('oauth.client_id', client.clientId);
-  const { consent, refusal, ttlMs, external, sessionMayConsent } = checkAuthorize(site, {
+  const csrf = randomUrlToken(24);
+  const { consent, refusal, maxAgeSec, external, sessionMayConsent, signedInLabel, githubLoginUrl } = checkAuthorize(site, {
     query: url.search.slice(1),
     client,
     signedIn: adminSession.ok,
     withGitHub: adminSession.ok && adminSession.authMethod === 'github',
+    ...(adminSession.ok && adminSession.githubLogin ? { githubLogin: adminSession.githubLogin } : {}),
+    ...(adminSession.ok ? { role: adminSession.role } : {}),
+    path: `${url.pathname}${url.search}`,
+    githubAuthEnabled: Boolean(deps.githubAuthEnabled),
+    csrf,
+    now,
   });
   if (refusal) return refuse(a, refusal);
 
-  const csrf = randomUrlToken(24);
-  const sealedState = await sealConsent(signingSecret, { ...consent, csrf, exp: now + ttlMs });
+  const sealedState = await sealConsent(signingSecret, consent);
   span.setAttributes({
     'oauth.phase': 'consent_render',
     'oauth.scopes': consent.scopes.join(' '),
@@ -96,17 +101,12 @@ async function showConsent(a: AuthorizeContext): Promise<Response> {
     'http.response.status_code': 200,
   });
   const headers = new Headers(CONSENT_PAGE_HEADERS);
-  headers.append('set-cookie', csrfCookie(a, csrf, Math.floor(ttlMs / 1_000)));
-  const signedInLabel = !adminSession.ok
-    ? undefined
-    : adminSession.githubLogin
-      ? `GitHub @${adminSession.githubLogin} (${adminSession.role})`
-      : 'active Admin Portal session';
+  headers.append('set-cookie', csrfCookie(a, csrf, maxAgeSec));
   return new Response(
     renderConsent(a, consent, sealedState, csrf, {
       signedIn: sessionMayConsent,
       ...(signedInLabel ? { signedInLabel } : {}),
-      githubReturnTo: `?return_to=${encodeURIComponent(`${url.pathname}${url.search}`)}`,
+      ...(githubLoginUrl ? { githubLoginUrl } : {}),
     }),
     { status: 200, headers },
   );
@@ -117,9 +117,8 @@ function renderConsent(
   consent: Consent,
   sealedState: string,
   csrf: string,
-  view: { signedIn: boolean; signedInLabel?: string; githubReturnTo?: string; error?: string },
+  view: { signedIn: boolean; signedInLabel?: string; githubLoginUrl?: string; error?: string },
 ): string {
-  const { githubReturnTo = '', ...rest } = view;
   return consentPage({
     serviceName: a.deps.serviceName,
     clientName: consent.clientName,
@@ -127,8 +126,7 @@ function renderConsent(
     scopes: consent.scopes,
     sealed: sealedState,
     csrf,
-    ...rest,
-    ...(a.deps.githubAuthEnabled ? { githubLoginUrl: `/admin/auth/github${githubReturnTo}` } : {}),
+    ...view,
     ownerToken: a.hasOwnerTokenAuth,
   });
 }
@@ -152,15 +150,37 @@ async function answerConsent(a: AuthorizeContext): Promise<Response> {
     code,
     signedIn: adminSession.ok,
     withGitHub: adminSession.ok && adminSession.authMethod === 'github',
+    ...(adminSession.ok ? { sessionUserId: adminSession.userId, sessionRole: adminSession.role } : {}),
+    ownerSecrets: [deps.ownerSecret ?? '', deps.mcpToken ?? ''],
+    hasOwnerTokenAuth: a.hasOwnerTokenAuth,
+    githubAuthEnabled: Boolean(deps.githubAuthEnabled),
   });
   if (checked.refusal || !consent) return refuse(a, checked.refusal!, csrfCookie(a, '', 0));
 
-  const bySession = adminSession.ok && checked.sessionMayConsent;
-  if (!bySession) {
-    const refused = await checkOwnerToken(a, form, consent);
-    if (refused) return refused;
+  const bucket = `oauth:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
+  if (checked.clearFailures) {
+    await deps.store.clearAuthFailures(bucket);
+  } else if (checked.recordFailure) {
+    const { attemptWindowMs, maxFailedLogins } = oauthLimits();
+    const lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
+    if (!lock.allowed) {
+      const response = refuse(a, pageRefusal('consent', 'rate_limited', lock.retryAfterSec));
+      response.headers.set('retry-after', String(lock.retryAfterSec));
+      return response;
+    }
+    a.span.setAttribute('oauth.phase', 'error');
+    const refusal = checked.unauthorizedRefusal!;
+    noteRefusal(a.span, refusal);
+    return new Response(
+      renderConsent(a, consent, form.sealed ?? '', consent.csrf, {
+        signedIn: false,
+        ...(checked.githubLoginUrl ? { githubLoginUrl: checked.githubLoginUrl } : {}),
+        error: refusal.message,
+      }),
+      { status: refusal.status, headers: CONSENT_PAGE_HEADERS },
+    );
   }
-  const userId = bySession ? adminSession.userId : 'owner';
+  const userId = checked.userId!;
   try {
     await deps.store.putCode({
       codeHash: await sha256Base64Url(code),
@@ -171,46 +191,22 @@ async function answerConsent(a: AuthorizeContext): Promise<Response> {
       scopes: consent.scopes,
       resource: consent.resource,
       userId,
-      userRole: bySession ? adminSession.role : 'owner',
-      expiresAt: checked.expiresAt,
+      userRole: checked.userRole!,
+      expiresAt: checked.expiresAt!,
     });
   } catch (err) {
     if (!(err instanceof OAuthQuotaExceededError)) throw err;
     span.setAttribute('oauth.phase', 'error');
-    return oauthRefuse(span, quotaRefusal(err.message), { ...cors, 'retry-after': '2' });
+    return oauthRefuse(span, quotaRefusal(err.message), { ...cors, 'retry-after': oauthLimits().callerLimits.defaultRetryAfterSec });
   }
   span.setAttributes({
     'oauth.phase': 'code_issued',
     'oauth.scopes': consent.scopes.join(' '),
     'oauth.user_id': userId,
-    'oauth.external_redirect': checked.external,
+    'oauth.external_redirect': checked.external!,
     'oauth.admin_session': adminSession.ok,
     'oauth.outcome': 'approved',
     'http.response.status_code': 302,
   });
-  return oauthRedirect(checked.location, csrfCookie(a, '', 0));
-}
-
-/** The right token works from a locked address too, and opens it again: other people may share the address. */
-async function checkOwnerToken(a: AuthorizeContext, form: Record<string, string>, consent: Consent): Promise<Response | null> {
-  const { request, deps, now, hasOwnerTokenAuth } = a;
-  const bucket = `oauth:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
-  if (isValidSecretMatch((form.owner_token ?? '').trim(), deps.ownerSecret, deps.mcpToken)) {
-    await deps.store.clearAuthFailures(bucket);
-    return null;
-  }
-  const { attemptWindowMs, maxFailedLogins } = oauthLimits();
-  const lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
-  if (!lock.allowed) {
-    const response = refuse(a, pageRefusal('consent', 'rate_limited', lock.retryAfterSec));
-    response.headers.set('retry-after', String(lock.retryAfterSec));
-    return response;
-  }
-  a.span.setAttribute('oauth.phase', 'error');
-  const refusal = pageRefusal('consent', hasOwnerTokenAuth ? 'unauthorized' : 'github_only');
-  noteRefusal(a.span, refusal);
-  return new Response(renderConsent(a, consent, form.sealed ?? '', consent.csrf, { signedIn: false, error: refusal.message }), {
-    status: refusal.status,
-    headers: CONSENT_PAGE_HEADERS,
-  });
+  return oauthRedirect(checked.location!, csrfCookie(a, '', 0));
 }

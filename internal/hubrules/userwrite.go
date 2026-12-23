@@ -26,6 +26,13 @@ type UserWrite struct {
 	Again bool `json:"allowAlreadyDisabled"`
 }
 
+// AbortedUser is the fallback record returned when a conditional user write does not apply.
+type AbortedUser struct {
+	User
+	MutationAborted     bool   `json:"mutationAborted"`
+	DisableFailedReason string `json:"disableFailedReason,omitempty"`
+}
+
 // WrittenUser is what a change comes to.
 type WrittenUser struct {
 	// User is the record to store, nil if the change does not apply to the user as they are now.
@@ -36,6 +43,36 @@ type WrittenUser struct {
 	EndAccess bool `json:"endAccess,omitempty"`
 	// Evicted are the changed records of others who hold the login or the GitHub ID of the founder. Their access ends.
 	Evicted []User `json:"evicted,omitempty"`
+}
+
+// StoreUserWrite extends WrittenUser with role-sync and aborted-fallback guidance for the SQLite user store.
+type StoreUserWrite struct {
+	WrittenUser
+	SyncRole bool         `json:"syncRole,omitempty"`
+	Aborted  *AbortedUser `json:"aborted,omitempty"`
+}
+
+// ApplyForStore runs Apply and attaches SQLite role-propagation and aborted-mutation fallback fields.
+func (w UserWrite) ApplyForStore(stored *User, holders []User) StoreUserWrite {
+	out := w.Apply(stored, holders)
+	res := StoreUserWrite{WrittenUser: out}
+	if out.User == nil {
+		base := w.User
+		base.Disabled = true
+		if stored != nil {
+			base = *stored
+		}
+		res.Aborted = &AbortedUser{
+			User:                base,
+			MutationAborted:     true,
+			DisableFailedReason: out.Reason,
+		}
+		return res
+	}
+	if !out.EndAccess && (stored == nil || out.User.Role != stored.Role) {
+		res.SyncRole = true
+	}
+	return res
 }
 
 // Apply decides about the change. stored is the user as they are now, nil if there is none, so that somebody who was

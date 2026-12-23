@@ -2,6 +2,7 @@ package hubrules
 
 import (
 	"errors"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -10,7 +11,13 @@ import (
 // MinSessionSecretLength is the shortest SESSION_SECRET.
 const MinSessionSecretLength = MinTokenLength
 
-const minGitHubSecretLength = 16
+const (
+	minGitHubSecretLength       = 16
+	GitHubStateCookie           = "ef_gh_oauth"
+	GitHubStateTTLMs            = 10 * 60_000
+	GitHubStateReplayTTLMs      = GitHubStateTTLMs + 60_000
+	GitHubAuthorizationEndpoint = "https://github.com/login/oauth/authorize"
+)
 
 var (
 	gitHubLogin = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`(?i)^[a-z0-9][a-z0-9-]{0,38}$`) })
@@ -151,6 +158,98 @@ func SafeReturnTo(raw string) string {
 		return "/admin"
 	}
 	return cutText(path, 1024)
+}
+
+// GitHubScope returns the OAuth scope requested from GitHub based on whether org allowlist entries exist.
+func (s Settings) GitHubScope() string {
+	if len(s.Allowlist().Orgs) > 0 {
+		return "read:user read:org"
+	}
+	return "read:user"
+}
+
+// GitHubStartRefusal is a pre-flight 503 refusal when GitHub OAuth sign-in is not ready.
+type GitHubStartRefusal struct {
+	Status  int               `json:"status"`
+	Outcome string            `json:"outcome"`
+	Body    map[string]string `json:"body"`
+}
+
+// CheckGitHubStart checks whether the GitHub sign-in start or callback route may proceed.
+func (s Settings) CheckGitHubStart(callback bool) *GitHubStartRefusal {
+	secret, err := s.SigningSecret()
+	if !s.GitHubConfigured() || secret == "" {
+		body := map[string]string{"error": "github_oauth_not_configured"}
+		if err != nil {
+			body["message"] = err.Error()
+		}
+		return &GitHubStartRefusal{Status: 503, Outcome: "github_unconfigured", Body: body}
+	}
+	if !callback && s.OwnerIDMissing() {
+		return &GitHubStartRefusal{
+			Status:  503,
+			Outcome: "owner_id_required",
+			Body:    map[string]string{"error": "owner_id_required", "message": OwnerIDMessage},
+		}
+	}
+	return nil
+}
+
+// GitHubStartInput holds request and cryptographic randomness parameters for starting a GitHub OAuth flow.
+type GitHubStartInput struct {
+	SelfOrigin    string `json:"selfOrigin"`
+	PublicOrigin  string `json:"publicOrigin"`
+	ReturnTo      string `json:"returnTo"`
+	State         string `json:"state"`
+	Nonce         string `json:"nonce"`
+	CodeVerifier  string `json:"codeVerifier"`
+	CodeChallenge string `json:"codeChallenge"`
+	NowMs         int64  `json:"now"`
+}
+
+// SealedGitHubStatePayload is the state object sealed into the one-time GitHub OAuth cookie.
+type SealedGitHubStatePayload struct {
+	State        string `json:"state"`
+	Nonce        string `json:"nonce"`
+	CodeVerifier string `json:"codeVerifier"`
+	ReturnTo     string `json:"returnTo"`
+	Exp          int64  `json:"exp"`
+}
+
+// GitHubStartPlan is the authorize URL, state cookie attributes, and sealed state payload for starting GitHub sign-in.
+type GitHubStartPlan struct {
+	AuthorizeURL string                   `json:"authorizeUrl"`
+	CookieName   string                   `json:"cookieName"`
+	Secure       bool                     `json:"secure"`
+	MaxAgeSec    int                      `json:"maxAgeSec"`
+	SealedState  SealedGitHubStatePayload `json:"sealedState"`
+}
+
+// PlanGitHubStart computes the GitHub OAuth authorize URL and one-time state cookie details.
+func (s Settings) PlanGitHubStart(in GitHubStartInput) GitHubStartPlan {
+	secure := SecureCookies(in.SelfOrigin, in.PublicOrigin)
+	callbackURL := EffectiveOrigin(in.SelfOrigin, in.PublicOrigin) + "/admin/auth/github/callback"
+	q := url.Values{}
+	q.Set("client_id", strings.TrimSpace(s.GitHubClientID))
+	q.Set("redirect_uri", callbackURL)
+	q.Set("response_type", "code")
+	q.Set("scope", s.GitHubScope())
+	q.Set("state", in.State)
+	q.Set("code_challenge", in.CodeChallenge)
+	q.Set("code_challenge_method", "S256")
+	return GitHubStartPlan{
+		AuthorizeURL: GitHubAuthorizationEndpoint + "?" + q.Encode(),
+		CookieName:   CookieName(GitHubStateCookie, secure),
+		Secure:       secure,
+		MaxAgeSec:    GitHubStateTTLMs / 1000,
+		SealedState: SealedGitHubStatePayload{
+			State:        in.State,
+			Nonce:        in.Nonce,
+			CodeVerifier: in.CodeVerifier,
+			ReturnTo:     SafeReturnTo(in.ReturnTo),
+			Exp:          in.NowMs + GitHubStateTTLMs,
+		},
+	}
 }
 
 // cutText shortens s to at most n bytes without splitting a character.

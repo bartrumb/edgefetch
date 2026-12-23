@@ -2,12 +2,12 @@ package hubauth
 
 import (
 	"cmp"
-	"encoding/json"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -75,25 +75,11 @@ func (m *Manager) HandleAdminUsers(w http.ResponseWriter, sess verifiedSession, 
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "users": users, "totalStoredTokens": total})
 }
 
-// adminPreviewChars is how much of a fetched body the dashboard gets to see.
-const adminPreviewChars = 32_768
+const adminPreviewChars = hubrules.AdminPreviewChars
 
 // fetchPreview is the fetch tester's reply for the dashboard: long bodies are cut.
 func fetchPreview(status int, via string, body []byte) map[string]any {
-	var reply any
-	if json.Unmarshal(body, &reply) != nil {
-		reply = string(body)
-	}
-	fields, _ := reply.(map[string]any)
-	results, _ := fields["results"].([]any)
-	for _, result := range results {
-		row, _ := result.(map[string]any)
-		text, _ := row["body"].(string)
-		if chars := []rune(text); len(chars) > adminPreviewChars {
-			row["body"] = string(chars[:adminPreviewChars]) + "\n... [truncated in Admin UI preview]"
-		}
-	}
-	return map[string]any{"status": status, "via": via, "reply": reply}
+	return hubrules.FetchPreview(status, via, body)
 }
 
 // HandleAdminMcpRegistry serves GET /admin/api/mcp/registry: a search of the public MCP directories.

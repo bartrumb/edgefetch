@@ -97,7 +97,7 @@ func TestExecuteCompanyUsesThePlacesKeyOnlyAtGoogle(t *testing.T) {
 		}
 	}
 	apis.asked = nil
-	if out, _ := h.ExecuteCompany(context.Background(), map[string]any{"domain": "examplecorp.com", "includePlaces": false}, http.Header{}, "owner"); out["googleMaps"] != "no_result" {
+	if out, _ := h.ExecuteCompany(context.Background(), map[string]any{"domain": "examplecorp.com", "includePlaces": false}, http.Header{}, "owner"); out["googleMaps"] != "skipped" {
 		t.Errorf("includePlaces=false: googleMaps = %v", out["googleMaps"])
 	}
 	for _, r := range apis.asked {
@@ -123,6 +123,10 @@ func TestRelayedCompanyUsesTheHubsMapsAnswer(t *testing.T) {
 		out, status := h.ExecuteCompany(ctx, map[string]any{"domain": "examplecorp.com", "includeHiring": false}, http.Header{}, "gh_7")
 		if status != http.StatusOK || out["googleMaps"] != want {
 			t.Errorf("status=%d googleMaps=%v, want %s", status, out["googleMaps"], want)
+		}
+		skippedOut, skippedStatus := h.ExecuteCompany(ctx, map[string]any{"domain": "examplecorp.com", "includeHiring": false, "includePlaces": false}, http.Header{}, "gh_7")
+		if skippedStatus != http.StatusOK || skippedOut["googleMaps"] != "skipped" {
+			t.Errorf("includePlaces=false (maps=%s): status=%d googleMaps=%v, want skipped", want, skippedStatus, skippedOut["googleMaps"])
 		}
 		for _, r := range apis.asked {
 			if r.URL.Host == "places.googleapis.com" || !strings.Contains(r.Header.Get("User-Agent"), "ops@example.com") {

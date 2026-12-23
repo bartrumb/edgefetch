@@ -286,6 +286,14 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 				}
 				continue
 			}
+			if len(tok) == 3 {
+				if entry.idNameTokens[tok] {
+					score += 6
+				} else if entry.searchableTokens[tok] {
+					score += 2.5
+				}
+				continue
+			}
 			if strings.Contains(entry.idLower, tok) || strings.Contains(entry.nameLower, tok) {
 				score += 6
 			} else if strings.Contains(entry.searchable, tok) {

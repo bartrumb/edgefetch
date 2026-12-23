@@ -116,3 +116,48 @@ func TestTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitKeepsBoldMetricLeadInWithFollowingCard(t *testing.T) {
+	md := strings.Join([]string{
+		"## Platform",
+		"",
+		"Edge nodes run extraction close to the caller with bounded latency and strict resource limits across every region deployed worldwide.",
+		"",
+		"**200 ms**",
+		"",
+		"Global edge latency description covering median round-trip extraction time for cached and uncached HTML documents across active regions.",
+		"",
+		"**99.9%**",
+		"",
+		"Uptime guarantee description detailing automatic failover, health checks, and worker draining during scheduled rolling deployments.",
+	}, "\n")
+	chunks := Split(md, 175, 40)
+	if len(chunks) < 2 {
+		t.Fatalf("expected multiple chunks, got %d: %+v", len(chunks), chunks)
+	}
+	if strings.HasSuffix(chunks[0].Text, "**200 ms**") || strings.HasSuffix(chunks[0].Text, "**99.9%**") {
+		t.Fatalf("chunk 0 stranded a trailing metric lead-in: %q", chunks[0].Text)
+	}
+	foundLatency := false
+	foundUptime := false
+	for _, c := range chunks {
+		if strings.Contains(c.Text, "Global edge latency description") {
+			foundLatency = true
+			if !strings.Contains(c.Text, "**200 ms**") {
+				t.Errorf("chunk with latency description lost its **200 ms** lead-in: %q", c.Text)
+			}
+			if !strings.HasPrefix(strings.TrimSpace(c.Text), "**200 ms**") {
+				t.Errorf("expected latency chunk to start with **200 ms**, got: %q", c.Text)
+			}
+		}
+		if strings.Contains(c.Text, "Uptime guarantee description") {
+			foundUptime = true
+			if !strings.Contains(c.Text, "**99.9%**") {
+				t.Errorf("chunk with uptime description lost its **99.9%%** lead-in: %q", c.Text)
+			}
+		}
+	}
+	if !foundLatency || !foundUptime {
+		t.Fatalf("lost card content: foundLatency=%v foundUptime=%v chunks=%+v", foundLatency, foundUptime, chunks)
+	}
+}

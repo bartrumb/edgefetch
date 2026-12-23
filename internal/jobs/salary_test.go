@@ -412,3 +412,55 @@ func TestSalaryJSONShape(t *testing.T) {
 		}
 	}
 }
+
+func TestAggregateSalariesMaxAgeUsesPostedAtOverSeenAt(t *testing.T) {
+	now := int64(2026 * 365 * dayMs)
+	nowMs := parseSalaryTimeMs("2026-12-23")
+	old := obsFixture("https://x.example/old", "OldCo", "software engineer", "senior", "remote", "US", "USD", 150000, 180000, nowMs)
+	old.PostedAt = "2025-11-15"
+	march := obsFixture("https://x.example/march", "MarchCo", "software engineer", "senior", "remote", "US", "USD", 160000, 190000, nowMs)
+	march.PostedAt = "2026-03-01"
+	undated := obsFixture("https://x.example/undated", "UndatedCo", "software engineer", "senior", "remote", "US", "USD", 170000, 200000, nowMs)
+	recent := obsFixture("https://x.example/recent", "RecentCo", "software engineer", "senior", "remote", "US", "USD", 180000, 210000, nowMs)
+	recent.PostedAt = "2026-11-01"
+	_ = now
+
+	obs := []SalaryObservation{old, march, undated, recent}
+	rep := AggregateSalaries(obs, SalaryQuery{TitleFamily: "software engineer", NowMs: nowMs})
+	if rep.Matched != 2 {
+		t.Fatalf("expected only recent + undated rows within 180d, got matched=%d sample=%+v notes=%v", rep.Matched, rep.Sample, rep.Notes)
+	}
+	if !strings.Contains(strings.Join(rep.Notes, "\n"), "2 observations older than 180 days ignored") {
+		t.Fatalf("expected stale note for 2 old postedAt rows, got notes=%v", rep.Notes)
+	}
+	all := AggregateSalaries(obs, SalaryQuery{TitleFamily: "software engineer", MaxAgeDays: -1, NowMs: nowMs})
+	if all.Matched != 4 {
+		t.Fatalf("expected MaxAgeDays=-1 to keep all 4 rows, got %d", all.Matched)
+	}
+}
+
+func TestSalaryRemoteLocationLabelPreservesRemoteContext(t *testing.T) {
+	rec1 := payJob("https://x.example/r1", "Forward Deployed Engineer", fp(150000), fp(200000), "USD", PayPeriodYear)
+	rec1.WorkplaceType = WorkplaceRemote
+	rec1.Locations = []string{"San Francisco", "Remote - US"}
+	o1, ok := SalaryObservationFromJob(rec1, 100)
+	if !ok || o1.LocationBucket != "remote" || o1.Country != "US" || o1.LocationRaw != "Remote - US" {
+		t.Fatalf("expected remote raw 'Remote - US' and country US, got ok=%v %+v", ok, o1)
+	}
+
+	rec2 := payJob("https://x.example/r2", "Forward Deployed Engineer", fp(150000), fp(200000), "USD", PayPeriodYear)
+	rec2.WorkplaceType = WorkplaceRemote
+	rec2.Locations = []string{"Mountain View"}
+	o2, ok := SalaryObservationFromJob(rec2, 100)
+	if !ok || o2.LocationBucket != "remote" || o2.LocationRaw != "Remote (Mountain View)" {
+		t.Fatalf("expected remote raw 'Remote (Mountain View)', got ok=%v %+v", ok, o2)
+	}
+
+	nowMs := parseSalaryTimeMs("2026-12-23")
+	legacy := obsFixture("https://x.example/legacy", "LegacyCo", "forward deployed engineer", "senior", "remote", "US", "USD", 150000, 190000, nowMs)
+	legacy.LocationRaw = "San Francisco"
+	rep := AggregateSalaries([]SalaryObservation{legacy}, SalaryQuery{TitleFamily: "forward deployed engineer", LocationBucket: "remote", NowMs: nowMs})
+	if rep.Matched != 1 || rep.Sample[0].Location != "Remote (San Francisco)" {
+		t.Fatalf("expected legacy remote sample location 'Remote (San Francisco)', got %+v", rep.Sample)
+	}
+}

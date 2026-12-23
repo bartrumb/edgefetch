@@ -350,6 +350,16 @@ func observationRecencyMs(o SalaryObservation) int64 {
 	return p
 }
 
+// observationAgeMs returns postedAt when present and valid, falling back to seenAt when the ATS did not
+// expose a post date. Used for MaxAgeDays filtering and recency sorting so stale postings freshly scraped
+// do not pass a 180-day window.
+func observationAgeMs(o SalaryObservation) int64 {
+	if p := parseSalaryTimeMs(o.PostedAt); p > 0 {
+		return p
+	}
+	return o.SeenAt
+}
+
 // ---------------------------------------------------------------------------------------------
 // Percentiles
 // ---------------------------------------------------------------------------------------------
@@ -722,12 +732,24 @@ var salaryLocationListSep = regexp.MustCompile(`(?i)\s*(?:;|\n| or | and | & )\s
 // salaryCurrencyFitsCountry), so a single EUR band on a posting listed in Atlanta and Lisbon is attributed to Lisbon,
 // never Atlanta. Remote postings (WorkplaceType remote) get bucket remote with the first fitting country named. When
 // no place fits, the attribution is dropped (unknown, no country) rather than guessed.
+func formatRemoteLocationRaw(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "Remote"
+	}
+	if b, _ := NormalizeLocationBucket(trimmed); b == "remote" {
+		return trimmed
+	}
+	return SanitizeJobFieldPlain("Remote ("+trimmed+")", 200)
+}
+
 func locationBucketForRecord(rec StructuredJobRecord, cur string) (bucket, country, raw string) {
 	if len(rec.Locations) > 0 {
 		raw = SanitizeJobFieldPlain(rec.Locations[0], 200)
 	}
 	bucket = LocationUnknown
 	remote := rec.WorkplaceType == WorkplaceRemote
+	remoteRaw := ""
 	seen := 0
 places:
 	for _, l := range rec.Locations {
@@ -744,8 +766,16 @@ places:
 				continue
 			}
 			if remote {
-				if c != "" {
+				if b == "remote" && remoteRaw == "" {
+					remoteRaw = SanitizeJobFieldPlain(part, 200)
+				}
+				if c != "" && country == "" {
 					country = c
+					if b == "remote" {
+						remoteRaw = SanitizeJobFieldPlain(part, 200)
+					}
+				}
+				if country != "" && remoteRaw != "" {
 					break places
 				}
 				continue
@@ -756,6 +786,11 @@ places:
 	}
 	if remote {
 		bucket = "remote"
+		if remoteRaw != "" {
+			raw = remoteRaw
+		} else {
+			raw = formatRemoteLocationRaw(raw)
+		}
 	}
 	return bucket, country, raw
 }
@@ -1443,7 +1478,7 @@ func buildSalaryBreakdown(groups map[string][]float64, labels map[string]string,
 // AggregateSalaries computes a single-currency salary report. Order of operations:
 //
 //  1. Re-validate observations; dedupe by canonical URL keeping the most recently seen.
-//  2. Age filter: keep observations whose max(postedAt, seenAt) is within maxAgeDays (default 180; < 0 disables)
+//  2. Age filter: keep observations whose postedAt (else seenAt) is within maxAgeDays (default 180; < 0 disables)
 //     of nowMs (default: the newest observation's recency, so results are deterministic).
 //  3. Filter by titleFamily (normalized via NormalizeTitleFamily), seniority, locationBucket ("remote" matches
 //     remote; "country:XX" matches country:XX, metros in XX and remote postings tagged XX; "metro:x" exact),
@@ -1529,7 +1564,7 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 	for _, o := range uniq {
 		if eq.MaxAgeDays > 0 && eq.NowMs > 0 {
 			cutoff := eq.NowMs - int64(eq.MaxAgeDays)*86_400_000
-			if observationRecencyMs(o) < cutoff {
+			if observationAgeMs(o) < cutoff {
 				stale++
 				continue
 			}
@@ -1615,7 +1650,7 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 		}
 		key := strings.Join([]string{o.CompanyKey, o.TitleFamily, o.Seniority, o.Currency, string(o.Basis),
 			strconv.FormatFloat(math.Round(o.MinAnnual), 'f', 0, 64), strconv.FormatFloat(math.Round(o.MaxAnnual), 'f', 0, 64)}, "\x00")
-		r := observationRecencyMs(o)
+		r := observationAgeMs(o)
 		c, ok := clusters[key]
 		if !ok {
 			c = &salaryCluster{rep: o, recency: r, buckets: map[string]bool{}}
@@ -1682,8 +1717,12 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 			break
 		}
 		o := c.rep
+		sampleLoc := o.LocationRaw
+		if o.LocationBucket == "remote" {
+			sampleLoc = formatRemoteLocationRaw(sampleLoc)
+		}
 		rep.Sample = append(rep.Sample, SalarySample{
-			Title: o.TitleRaw, Company: o.Company, Location: o.LocationRaw, LocationBucket: o.LocationBucket,
+			Title: o.TitleRaw, Company: o.Company, Location: sampleLoc, LocationBucket: o.LocationBucket,
 			Seniority: o.Seniority, Currency: o.Currency, Period: o.Period, Basis: o.Basis,
 			Min: o.Min, Max: o.Max, MinAnnual: o.MinAnnual, MaxAnnual: o.MaxAnnual,
 			URL: o.URL, PostedAt: o.PostedAt, Source: o.Source, Postings: c.postings,

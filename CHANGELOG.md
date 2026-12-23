@@ -72,7 +72,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   counts as one that failed.
 
 ### Added
-- **Multi-URL `scrape`, source provenance, and freshness headers.** `scrape` now accepts `urls` (up to 15 addresses in one call, with a shared inline character budget and per-URL `markdownArtifactId` spillover), reports top-level `sourceUsed` and `sourceUrl` (plus `companionStaleWarning` when an `.md` companion is older than the HTML page), and includes upstream `etag`, `lastModified`, and `upstreamCacheStatus` in `metadata`.
+- **Multi-URL `scrape`, source provenance, and freshness headers.** `scrape` now accepts `urls` (up to 15 addresses in one call, with a shared inline character budget and per-URL `markdownArtifactId` spillover), reports top-level `sourceUsed` and `sourceUrl` (plus `originSha256`, `companionSha256`, and a warning in `warnings` when falling back to `origin_html` because an `.md` companion is older than the HTML page), and includes upstream `etag`, `lastModified`, and `upstreamCacheStatus` in `metadata`.
 - **`company` and `salaries` on the self-hosted hub and in `edgefetch serve`.** They were only on the Cloudflare hub.
   Pay ranges come from the job boards that `jobs` searches read, and are kept in the data directory.
 - **Crawls, batches, searches, collections and salaries follow one set of rules on both hubs.** Numbers may be sent as text.

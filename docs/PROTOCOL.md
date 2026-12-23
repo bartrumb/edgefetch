@@ -179,7 +179,7 @@ Once the batch completes (or drains under `SIGTERM`), the Go agent uploads the g
   * `X-Agent-Site: <site_id>`
   * `X-Job-Id: <jobId>`
   * `X-Job-Nonce: <jobNonce>`
-* **Cooldown Propagation:** If any `Result` in `FetchReply.Results` reports `outcome: "stop"` or `outcome: "challenge"` (or `retryAfterMs > 0`), `AgentHubDO` marks `(site, hostname)` cooled down so subsequent requests for that origin automatically fail over to a healthy node on a different residential/VPS egress IP.
+* **Cooldown Propagation:** If any `Result` in `FetchReply.Results` reports HTTP `429` (or `retryAfterMs > 0` on a rate-limit response), `AgentHubDO` marks `(site, hostname)` cooled down so subsequent requests for that origin fail over to another healthy node. Bot challenges (`outcome: "challenge"`) and `robots.txt` / policy blocks (`outcome: "stop"`) are final and never retried on another node or IP.
 
 ---
 

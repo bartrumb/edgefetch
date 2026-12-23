@@ -19,6 +19,7 @@ export type ScrapeFormat =
   | 'screenshot'
   | 'changes'
   | 'changeTracking'
+  | 'json'
   | { type: 'json'; prompt?: string; schema?: Record<string, unknown> }
   | { type: 'attributes'; selectors: Array<{ selector: string; attribute: string }> }
   | { type: 'screenshot'; fullPage?: boolean; quality?: number; viewport?: { width?: number; height?: number } }
@@ -43,17 +44,19 @@ export interface EdgeFetchClientOptions {
 }
 
 export interface ScrapeParams {
-  url: string;
+  url?: string;
+  urls?: string[];
   formats?: ScrapeFormat[];
   onlyMainContent?: boolean;
   includeTags?: string[];
   excludeTags?: string[];
   discoverLlmsTxt?: boolean;
+  preferOriginMarkdown?: boolean;
   maxAgeMs?: number;
   noCache?: boolean;
   ephemeral?: boolean;
   maxChars?: number;
-  ocr?: boolean;
+  ocr?: 'auto' | 'always' | 'off';
   renderMode?: 'off' | 'auto' | 'always' | 'browser';
   waitForMs?: number;
   waitSelector?: string;
@@ -62,9 +65,13 @@ export interface ScrapeParams {
   query?: string;
   jsonFilter?: string;
   collectionId?: string;
+  visibility?: 'public' | 'private';
   waybackFallback?: boolean;
   spaFallback?: 'auto' | 'off' | 'crawl4ai' | 'firecrawl';
-  target?: 'auto' | 'agent' | 'container';
+  blockTrackers?: boolean;
+  allowPageKeyTwins?: boolean;
+  apiKeys?: Record<string, string>;
+  target?: 'auto' | 'agent';
   site?: string;
 }
 
@@ -75,16 +82,20 @@ export interface ExtractParams {
   renderMode?: 'off' | 'auto' | 'always' | 'browser';
   mode?: 'chunks' | 'full';
   chunksPerSource?: number;
+  includeRawContent?: boolean;
   maxChars?: number;
   maxAgeMs?: number;
   noCache?: boolean;
   ephemeral?: boolean;
-  ocr?: boolean;
   redactPii?: boolean;
   collectionId?: string;
+  visibility?: 'public' | 'private';
   waybackFallback?: boolean;
   spaFallback?: 'auto' | 'off' | 'crawl4ai' | 'firecrawl';
-  target?: 'auto' | 'agent' | 'container';
+  blockTrackers?: boolean;
+  allowPageKeyTwins?: boolean;
+  apiKeys?: Record<string, string>;
+  target?: 'auto' | 'agent';
   site?: string;
 }
 

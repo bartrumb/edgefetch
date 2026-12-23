@@ -88,8 +88,8 @@ Set it on each node (the add-on option is `user_agent`).
 | OpenAlex, Crossref | Optional. A `mailto:` address puts you in the "polite pool", which usually responds more steadily. |
 | NCBI (PubMed) | A tool name and an email address. |
 
-On the Cloudflare hub, the `company` tool calls some of these APIs from the Worker itself. Set the Worker variable
-`SEC_CONTACT` to your email address, and it is added to the User-Agent of those calls.
+Both hubs call some of these public APIs directly for the `company` tool. Set `SEC_CONTACT` on the hub to your email
+address, and it is added to the User-Agent of those calls.
 
 ## Check a release
 

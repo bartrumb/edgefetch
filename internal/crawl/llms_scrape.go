@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -309,28 +310,99 @@ func (c *Crawler) fetchLlmsIndex(ctx context.Context, target *url.URL, opts Opti
 	return nil
 }
 
-func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, opts Options) (string, bool) {
+type companionMarkdownFetch struct {
+	body         string
+	contentType  string
+	etag         string
+	lastModified string
+	cacheControl string
+	cacheStatus  string
+	age          string
+	sha256       string
+}
+
+// ParseHTTPOrRFC3339Time parses an HTTP-date (RFC 1123/850/ANSIC) or RFC 3339 timestamp.
+func ParseHTTPOrRFC3339Time(raw string) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}, false
+	}
+	if t, err := http.ParseTime(s); err == nil {
+		return t, true
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, true
+	}
+	return time.Time{}, false
+}
+
+func headerFoldValue(hdrs map[string]string, name string) string {
+	for k, v := range hdrs {
+		if strings.EqualFold(strings.TrimSpace(k), name) {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, opts Options) (companionMarkdownFetch, bool) {
 	if mdURL == "" {
-		return "", false
+		return companionMarkdownFetch{}, false
 	}
 	res, raw, ok := c.runAuxiliaryFetch(ctx, mdURL, "text/markdown", opts.MaxBytes, opts)
 	if !ok || res.Status != 200 {
-		return "", false
+		return companionMarkdownFetch{}, false
 	}
 	ct := strings.ToLower(res.ContentType)
 	text := strings.TrimSpace(string(raw))
-	if len(text) < 24 {
-		return "", false
+	if len(text) < 32 {
+		return companionMarkdownFetch{}, false
 	}
 	prefixLen := len(text)
 	if prefixLen > 256 {
 		prefixLen = 256
 	}
 	lowerPrefix := strings.ToLower(text[:prefixLen])
-	if strings.Contains(ct, "text/html") || strings.HasPrefix(lowerPrefix, "<!doctype") || strings.HasPrefix(lowerPrefix, "<html") {
-		return "", false
+	if strings.Contains(ct, "text/html") || strings.HasPrefix(lowerPrefix, "<!doctype") ||
+		strings.HasPrefix(lowerPrefix, "<html") || strings.HasPrefix(lowerPrefix, "<head") ||
+		strings.HasPrefix(lowerPrefix, "<body") || strings.HasPrefix(lowerPrefix, "<div") ||
+		strings.HasPrefix(lowerPrefix, "<script") || strings.HasPrefix(lowerPrefix, "<style") ||
+		strings.HasPrefix(lowerPrefix, "<meta") || strings.HasPrefix(lowerPrefix, "<title") ||
+		strings.HasPrefix(lowerPrefix, "<link") {
+		return companionMarkdownFetch{}, false
 	}
-	return text, true
+	sum := sha256.Sum256(raw)
+	etag := res.ETag
+	if etag == "" {
+		etag = headerFoldValue(res.ResponseHeaders, "etag")
+	}
+	lastMod := res.LastModified
+	if lastMod == "" {
+		lastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
+	}
+	compCT := strings.TrimSpace(res.ContentType)
+	if compCT == "" {
+		compCT = "text/markdown; charset=utf-8"
+	}
+	cacheControl := headerFoldValue(res.ResponseHeaders, "cache-control")
+	cacheStatus := ""
+	for _, h := range []string{"cf-cache-status", "x-vercel-cache", "x-nextjs-cache", "x-fastly-cache-status", "x-cache", "x-cache-status"} {
+		if v := headerFoldValue(res.ResponseHeaders, h); v != "" {
+			cacheStatus = v
+			break
+		}
+	}
+	age := headerFoldValue(res.ResponseHeaders, "age")
+	return companionMarkdownFetch{
+		body:         text,
+		contentType:  compCT,
+		etag:         etag,
+		lastModified: lastMod,
+		cacheControl: cacheControl,
+		cacheStatus:  cacheStatus,
+		age:          age,
+		sha256:       hex.EncodeToString(sum[:]),
+	}, true
 }
 
 func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, rawBody []byte, res *Result) {
@@ -374,16 +446,34 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 				candidate = extract.CandidateCompanionMarkdownURL(targetForLlms)
 			}
 			if preferMd && candidate != "" {
-				if mdBody, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
+				if comp, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
 					disc.CompanionMdURL = candidate
-					disc.UsedCompanionMd = true
-					if r.Query != "" {
-						mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
+					disc.CompanionContentType = comp.contentType
+					disc.CompanionETag = comp.etag
+					disc.CompanionLastModified = comp.lastModified
+					disc.CompanionCacheControl = comp.cacheControl
+					disc.CompanionCacheStatus = comp.cacheStatus
+					disc.CompanionAge = comp.age
+					disc.CompanionSHA256 = comp.sha256
+					originLastMod := res.LastModified
+					if originLastMod == "" {
+						originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
 					}
-					if r.RedactPII {
-						mdBody = extract.RedactPII(mdBody)
+					originT, okOrigin := ParseHTTPOrRFC3339Time(originLastMod)
+					compT, okComp := ParseHTTPOrRFC3339Time(comp.lastModified)
+					if okOrigin && okComp && originT.After(compT) {
+						disc.CompanionStale = true
+					} else {
+						disc.UsedCompanionMd = true
+						mdBody := comp.body
+						if r.Query != "" {
+							mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
+						}
+						if r.RedactPII {
+							mdBody = extract.RedactPII(mdBody)
+						}
+						res.Markdown = mdBody
 					}
-					res.Markdown = mdBody
 				}
 			}
 			res.Llms = disc

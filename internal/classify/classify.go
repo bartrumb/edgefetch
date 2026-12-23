@@ -221,20 +221,25 @@ func IsAutoPageContentType(contentType string) bool {
 	if semi := strings.IndexByte(mediaType, ';'); semi >= 0 {
 		mediaType = strings.TrimSpace(mediaType[:semi])
 	}
-	switch mediaType {
-	case "text/html",
-		"application/xhtml+xml",
-		"text/markdown",
-		"text/x-markdown",
-		"application/json",
-		"application/rss+xml",
-		"application/atom+xml",
-		"application/xml",
-		"text/xml",
-		"text/plain":
+	if mediaType == "" {
+		return false
+	}
+	if strings.HasPrefix(mediaType, "text/") && !strings.HasSuffix(mediaType, "+json") {
 		return true
 	}
-	return strings.HasPrefix(mediaType, "application/") && strings.HasSuffix(mediaType, "+json")
+	if mediaType == "image/svg+xml" {
+		return true
+	}
+	if sub, ok := strings.CutPrefix(mediaType, "application/"); ok {
+		if strings.HasSuffix(sub, "+json") || strings.HasSuffix(sub, "+xml") {
+			return true
+		}
+		switch sub {
+		case "json", "xml", "yaml", "x-yaml", "csv", "javascript", "x-javascript", "ecmascript", "x-ndjson", "jsonl", "toml", "sql", "graphql":
+			return true
+		}
+	}
+	return false
 }
 
 // ClassifyAuto evaluates `Classify` and promotes structured/text 2xx responses (`application/json`, `application/*+json`,
@@ -360,7 +365,7 @@ func AcceptFor(kind Kind, requested string) (string, error) {
 		return "*/*", nil
 	case KindText:
 		switch requested {
-		case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
+		case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain", "image/svg+xml", "text/vtt":
 			return requested, nil
 		}
 		return "", fmt.Errorf("unsupported KindText accept %q", requested)

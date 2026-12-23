@@ -24,6 +24,10 @@ var SafeResponseHeaderAllowlist = []string{
 	"x-drupal-cache",
 	"x-drupal-dynamic-cache",
 	"x-nextjs-cache",
+	"x-vercel-cache",
+	"x-fastly-cache-status",
+	"x-cache",
+	"x-cache-status",
 	"x-remix-response",
 	"x-vercel-id",
 	"x-nf-request-id",
@@ -40,6 +44,7 @@ var SafeResponseHeaderAllowlist = []string{
 	"content-signal",
 	"x-markdown-tokens",
 	"cache-control",
+	"age",
 	"content-language",
 }
 

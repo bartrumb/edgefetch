@@ -4519,7 +4519,16 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "Public https:// URL to scrape."
+            "description": "Single public https:// URL to scrape (pass either url or urls, not both)."
+          },
+          "urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 15,
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional list of 1 to 15 public https:// URLs to scrape in one call (pass either url or urls, not both). Inline Markdown shares the call's character budget across items, spilling larger items to per-item markdownArtifactId + nextOffset for read_artifact."
           },
           "formats": {
             "type": "array",
@@ -4819,9 +4828,6 @@
             "description": "Optional worker site ID when target=\"agent\"."
           }
         },
-        "required": [
-          "url"
-        ],
         "additionalProperties": false
       },
       "ExtractRequest": {
@@ -6154,7 +6160,9 @@
                     "application/atom+xml",
                     "application/json",
                     "text/calendar",
-                    "text/plain"
+                    "text/plain",
+                    "image/svg+xml",
+                    "text/vtt"
                   ]
                 },
                 "ifNoneMatch": {
@@ -6808,6 +6816,57 @@
             "items": {
               "$ref": "#/components/schemas/TraceStep"
             }
+          },
+          "sourceUsed": {
+            "type": "string",
+            "description": "Where the returned text came from (origin_html, origin_document, negotiated_markdown, companion_markdown, or adapter_twin)."
+          },
+          "sourceUrl": {
+            "type": "string",
+            "description": "Actual URL read to produce the returned content (e.g. the companion .md URL when preferOriginMarkdown swapped sources)."
+          },
+          "originSha256": {
+            "type": "string",
+            "description": "SHA-256 hex digest of the fetched origin body when companion Markdown was evaluated."
+          },
+          "companionSha256": {
+            "type": "string",
+            "description": "SHA-256 hex digest of the fetched companion Markdown file."
+          },
+          "rawHtmlSameAsHtml": {
+            "type": "boolean",
+            "description": "True when both html and rawHtml formats were requested and byte-identical; rawHtml is omitted to avoid duplicating the payload."
+          },
+          "markdownArtifactId": {
+            "type": "string",
+            "description": "Stored full Markdown artifact ID when inline markdown was truncated; page with read_artifact."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total URLs requested in a multi-URL scrape (urls[])."
+          },
+          "succeeded": {
+            "type": "integer",
+            "description": "Number of URLs that succeeded in a multi-URL scrape (urls[])."
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Number of URLs that failed in a multi-URL scrape (urls[])."
+          },
+          "inlineCharsUsed": {
+            "type": "integer",
+            "description": "Total inline Markdown characters returned across all items in a multi-URL scrape."
+          },
+          "inlineCharsBudget": {
+            "type": "integer",
+            "description": "Shared inline Markdown character budget applied to a multi-URL scrape."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Per-URL scrape envelopes returned when urls[] is passed."
           }
         }
       },
@@ -7370,7 +7429,9 @@
               "application/atom+xml",
               "application/json",
               "text/calendar",
-              "text/plain"
+              "text/plain",
+              "image/svg+xml",
+              "text/vtt"
             ],
             "description": "Optional Accept header media type override (defaults automatically based on the URL when omitted)."
           },
@@ -7461,7 +7522,9 @@
               "application/atom+xml",
               "application/json",
               "text/calendar",
-              "text/plain"
+              "text/plain",
+              "image/svg+xml",
+              "text/vtt"
             ],
             "description": "Optional Accept media type for text requests; omit to infer per URL."
           },
@@ -7524,12 +7587,21 @@
       },
       "McpTool_ScrapeInput": {
         "title": "Scrape URL to Markdown & Metadata (MCP scrape)",
-        "description": "Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
+        "description": "Reads 1 public HTTPS URL (url) or a batch of 1 to 15 URLs (urls) — web pages, PDFs, RSS/Atom feeds, OpenAPI specs, or Jupyter notebooks — and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, freshness headers, links, and images). Prefer scrape for reading full documents, extract for query-focused passages across up to 20 URLs, and interact when clicking or typing in a browser is required. Inline text is capped at 40000 characters unless allowLarge:true (shared across items when urls is passed); when capped each truncated reply carries nextOffset and markdownArtifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "url": {
             "type": "string",
-            "description": "Public https:// URL to scrape."
+            "description": "Single public https:// URL to scrape (pass either url or urls, not both)."
+          },
+          "urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 15,
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional list of 1 to 15 public https:// URLs to scrape in one call (pass either url or urls, not both). Inline Markdown shares the call's character budget across items, spilling larger items to per-item markdownArtifactId + nextOffset for read_artifact."
           },
           "formats": {
             "type": "array",
@@ -7829,9 +7901,6 @@
             "description": "Optional worker site ID when target=\"agent\"."
           }
         },
-        "required": [
-          "url"
-        ],
         "additionalProperties": false
       },
       "McpTool_ExtractInput": {

@@ -2523,7 +2523,7 @@ type schemaMetaResultFullDocGo struct {
 	articleBody   string
 }
 
-func extractSchemaMetadataAndBodyFullDocGo(entities []map[string]any) schemaMetaResultFullDocGo {
+func extractSchemaMetadataAndBodyFullDocGo(entities []map[string]any, baseURL string) schemaMetaResultFullDocGo {
 	var res schemaMetaResultFullDocGo
 	var extractAuthors func(raw any) []string
 	extractAuthors = func(raw any) []string {
@@ -2551,6 +2551,9 @@ func extractSchemaMetadataAndBodyFullDocGo(entities []map[string]any) schemaMeta
 	}
 
 	for _, ent := range entities {
+		if isEmbeddedMediaSchemaEntityGo(ent, baseURL) {
+			continue
+		}
 		if res.author == "" && ent["author"] != nil {
 			rawNames := extractAuthors(ent["author"])
 			seen := make(map[string]bool)

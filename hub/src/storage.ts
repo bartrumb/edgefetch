@@ -35,7 +35,7 @@ export interface OptionalStorageBindings extends LlmEnvBindings {
 
 // Equal to scrapePipelineVersion in internal/hub/scrape_envelope.go, which a Go test checks. Raise both when the same page gives
 // other Markdown.
-export const SCRAPE_PIPELINE_VERSION = 51;
+export const SCRAPE_PIPELINE_VERSION = 52;
 /** How long the bucket's lifecycle rules keep what is under `tmp/` and `raw/`. */
 export const MAX_ARTIFACT_CONTENT_BYTES = 16 << 20;
 

@@ -477,8 +477,34 @@ func (o *opening) checkQuery(call *Call, args object) object {
 	return nil
 }
 
-// checkScrape checks a scrape that asks for the caller's connected servers.
+// checkScrape checks scrape url/urls shape and connected-server permissions.
 func (o *opening) checkScrape(_ *Call, args object) object {
+	hasURL := trimmed(args["url"]) != ""
+	rawURLs, hasURLsKey := args["urls"]
+	if hasURLsKey && rawURLs != nil {
+		if hasURL {
+			return object{"ok": false, "error": "invalid_input", "message": "pass either url or urls, not both"}
+		}
+		entries, ok := rawURLs.([]any)
+		if !ok || len(entries) == 0 || len(entries) > 15 {
+			return object{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 non-empty https:// URL strings"}
+		}
+		for _, entry := range entries {
+			if trimmed(entry) == "" {
+				return object{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 15 non-empty https:// URL strings"}
+			}
+		}
+		if actions, ok := args["actions"].([]any); ok && len(actions) > 0 {
+			return object{"ok": false, "error": "actions_not_supported_for_multi_url", "message": "use single-URL scrape or interact when running browser actions"}
+		}
+		if formats, ok := args["formats"].([]any); ok {
+			for _, f := range formats {
+				if spec, _ := f.(map[string]any); f == any("screenshot") || spec["type"] == "screenshot" {
+					return object{"ok": false, "error": "screenshot_not_supported_for_multi_url", "message": "use single-URL scrape or interact when capturing screenshots"}
+				}
+			}
+		}
+	}
 	if _, problem := mcpfed.CheckScrape(args, slices.Contains(o.Caller.Scopes, scopeMCP)); problem != nil {
 		return object{"ok": false, "error": problem.Code, "message": problem.Message}
 	}

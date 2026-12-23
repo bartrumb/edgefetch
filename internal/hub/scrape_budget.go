@@ -29,6 +29,10 @@ func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, re
 	if opts.wants("markdown") {
 		room -= utf16Len(strField(out["markdown"]))
 	}
+	h.cutListsAndJSON(ctx, out, req, room, ownerID)
+}
+
+func (h *RouteHandler) cutListsAndJSON(ctx context.Context, out map[string]any, req ScrapeRequest, room int, ownerID string) {
 	cutRecords(out, "records", room)
 	cutRecords(out, "jobs", room)
 	budget := min(maxListBudget, max(minListBudget, req.MaxChars))

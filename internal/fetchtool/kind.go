@@ -11,7 +11,7 @@ var (
 	kinds   = []string{"page", "text", "json", "feed"}
 	accepts = []string{
 		"text/html", "text/markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml",
-		"application/json", "text/calendar", "text/plain",
+		"application/json", "text/calendar", "text/plain", "image/svg+xml", "text/vtt",
 	}
 )
 
@@ -47,7 +47,9 @@ func (l location) isJSON() bool {
 
 func (l location) isTextFile() bool {
 	switch l.ext {
-	case "txt", "md", "markdown", "mdx", "vcf", "vcard", "csv", "tsv", "yaml", "yml", "toml", "patch", "diff",
+	case "txt", "md", "markdown", "mdx", "svg", "vtt", "srt", "ass", "ssa", "cue",
+		"xsl", "xslt", "xsd", "dtd", "wsdl", "kml", "gpx", "rst", "adoc", "org", "tex", "bib",
+		"vcf", "vcard", "csv", "tsv", "yaml", "yml", "toml", "patch", "diff",
 		"py", "rs", "go", "ts", "tsx", "js", "jsx", "mjs", "cjs", "rb", "java", "kt", "swift", "c", "h", "cpp", "hpp", "cs",
 		"php", "sh", "bash", "zsh", "ps1", "sql", "proto", "graphql", "gql", "lua", "zig", "tf", "hcl", "nix", "prisma",
 		"css", "scss", "ini", "conf", "env":
@@ -122,10 +124,14 @@ func acceptFor(kind, address string, asked any) (accept string, ok bool) {
 		return "application/rss+xml", true
 	case l.isAtom():
 		return "application/atom+xml", true
-	case l.isJSON(), l.has("api"):
-		return "application/json", true
 	case l.ext == "ics":
 		return "text/calendar", true
+	case l.ext == "svg":
+		return "image/svg+xml", true
+	case l.ext == "vtt":
+		return "text/vtt", true
+	case l.isJSON(), l.has("api"):
+		return "application/json", true
 	case l.isTextFile(), l.isRawFile():
 		return "text/plain", true
 	}

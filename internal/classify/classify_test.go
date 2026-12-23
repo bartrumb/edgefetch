@@ -185,6 +185,11 @@ func TestAcceptForAndStopsHost(t *testing.T) {
 		"text/xml; charset=utf-8",
 		"text/plain; charset=utf-8",
 		"text/markdown",
+		"image/svg+xml",
+		"image/svg+xml; charset=utf-8",
+		"text/vtt; charset=utf-8",
+		"text/csv",
+		"application/yaml",
 	}
 	for _, ct := range autoOKTypes {
 		h := http.Header{"Content-Type": []string{ct}}
@@ -193,6 +198,11 @@ func TestAcceptForAndStopsHost(t *testing.T) {
 		}
 		if got, _ := ClassifyAuto("", false, 200, h, []byte("{}")); got != OutcomeOK {
 			t.Fatalf("ClassifyAuto(\"\", false, 200, %q) = %q, want %q", ct, got, OutcomeOK)
+		}
+	}
+	for _, accept := range []string{"image/svg+xml", "text/vtt"} {
+		if got, err := AcceptFor(KindText, accept); err != nil || got != accept {
+			t.Fatalf("AcceptFor(KindText, %q) = (%q, %v), want (%q, nil)", accept, got, err, accept)
 		}
 	}
 	imgH := http.Header{"Content-Type": []string{"image/png"}}

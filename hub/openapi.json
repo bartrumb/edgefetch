@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.9.6",
+    "version": "2.9.7",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -4708,7 +4708,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds."
+            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is explicitly set to 0 and a stored ETag validator exists, conditionally revalidates against the origin via If-None-Match (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
           },
           "redactPii": {
             "type": "boolean",
@@ -4877,7 +4877,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds."
+            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds (explicitly setting 0 conditionally revalidates via If-None-Match when a stored ETag exists)."
           },
           "redactPii": {
             "type": "boolean",
@@ -5229,9 +5229,13 @@
             "description": "Optional allowlist of search providers to use."
           },
           "rerank": {
-            "type": [
-              "boolean",
-              "string"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
             ],
             "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."
           },
@@ -6715,6 +6719,14 @@
           "cached": {
             "type": "boolean"
           },
+          "revalidated": {
+            "type": "boolean",
+            "description": "True when a cached entry was conditionally revalidated against the origin via If-None-Match and confirmed unchanged."
+          },
+          "originStatus": {
+            "type": "integer",
+            "description": "Upstream HTTP status from conditional revalidation (304 when the origin confirmed the cached copy is still current)."
+          },
           "url": {
             "type": "string"
           },
@@ -7781,7 +7793,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds."
+            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is explicitly set to 0 and a stored ETag validator exists, conditionally revalidates against the origin via If-None-Match (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
           },
           "redactPii": {
             "type": "boolean",
@@ -7952,7 +7964,7 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds."
+            "description": "Reuse cached Markdown if fetched within maxAgeMs milliseconds (explicitly setting 0 conditionally revalidates via If-None-Match when a stored ETag exists)."
           },
           "redactPii": {
             "type": "boolean",
@@ -8231,9 +8243,13 @@
             "description": "Optional allowlist of search providers to use."
           },
           "rerank": {
-            "type": [
-              "boolean",
-              "string"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
             ],
             "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."
           },

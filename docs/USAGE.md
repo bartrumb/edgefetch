@@ -401,11 +401,11 @@ List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST
 | App | Callback host(s) & notes |
 |---|---|
 | Claude | `claude.ai` (and `claude.com` if used) |
-| ChatGPT | `chatgpt.com` (`/connector_platform_oauth_redirect`, and `/connector/oauth/{id}` when `iss` is omitted) |
+| ChatGPT / OpenAI | `chatgpt.com` (`/connector_platform_oauth_redirect`, and `/connector/oauth/{id}` when `iss` is omitted), `platform.openai.com` |
 | Gemini | `oauth-redirect.googleusercontent.com`, `oauth-redirect-sandbox.googleusercontent.com`, `oauth-redirect-test.googleusercontent.com` — EdgeFetch restricts these three Google relay hosts to Gemini's `/(r\|a)/user_bound_custom-mcp-<id>` paths |
 | Perplexity | `www.perplexity.ai`, `enterprise.perplexity.ai` (`/rest/connections/oauth_callback`) |
 | Mistral Le Chat | `callback.mistral.ai` (`/v1/integrations_auth/oauth2_callback`) |
-| Grok | `grok.com` (`/connectors-oauth-exchange-code/`, per community reports) |
+| Grok / xAI | `grok.com` (`/connectors-oauth-exchange-code/`, per community reports), `x.ai`, `console.x.ai` |
 | VS Code | `vscode.dev` (`/redirect`, plus loopback port `33418`) |
 | Cursor | Newer versions use loopback port `8787` (no allowlist entry needed); older `cursor://` custom-scheme callbacks are rejected |
 | Microsoft Copilot Studio | `global.consent.azure-apim.net` (`/redirect/<connector>`); not allowed unless you add it |

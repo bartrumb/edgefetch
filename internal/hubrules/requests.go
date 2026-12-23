@@ -1,10 +1,12 @@
 package hubrules
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 )
 
 // callerError is an error whose text is shown to the caller as it is.
@@ -13,11 +15,15 @@ type callerError string
 func (e callerError) Error() string { return string(e) }
 
 const (
-	errNotJSONObject = callerError("Request body must be a JSON object")
-	errInvalidJSON   = callerError("Invalid JSON")
-	errRepeated      = callerError("A parameter is given more than once")
-	errInvalidForm   = callerError("Invalid form")
-	errNoSecret      = callerError("Owner token secret is not configured on hub")
+	errNotJSONObject    = callerError("Request body must be a JSON object")
+	errInvalidJSON      = callerError("Invalid JSON")
+	errRepeated         = callerError("A parameter is given more than once")
+	errInvalidForm      = callerError("Invalid form")
+	errInvalidBasicAuth = callerError("Invalid HTTP Basic credentials")
+	errConflictClientID = callerError("Conflicting client_id in Authorization header and request body")
+	errNoSecret         = callerError("Owner token secret is not configured on hub")
+
+	maxBasicAuthEncodedBytes = 4096
 )
 
 // ReadJSONObject reads a JSON object. An empty body is an error unless emptyOK is set.
@@ -83,6 +89,45 @@ func ReadForm(contentType, body string) (map[string]string, error) {
 		out[name] = all[0]
 	}
 	return out, nil
+}
+
+// ApplyBasicClientAuth extracts client_id from an RFC 6749 section 2.3.1 HTTP Basic Authorization header for token
+// requests when a client authenticates via client_secret_basic or sends Basic base64(client_id:). If client_id is
+// also present in params, the two values must match.
+func ApplyBasicClientAuth(params map[string]string, authorization string) error {
+	header := strings.TrimSpace(authorization)
+	if len(header) < 5 || !strings.EqualFold(header[:5], "basic") || (len(header) > 5 && header[5] != ' ' && header[5] != '\t') {
+		return nil
+	}
+	if params == nil {
+		return errInvalidForm
+	}
+	encoded := strings.TrimSpace(header[5:])
+	if encoded == "" || len(encoded) > maxBasicAuthEncodedBytes {
+		return errInvalidBasicAuth
+	}
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return errInvalidBasicAuth
+	}
+	rawID, _, ok := strings.Cut(string(raw), ":")
+	if !ok {
+		return errInvalidBasicAuth
+	}
+	unescaped, err := url.QueryUnescape(rawID)
+	if err != nil {
+		return errInvalidBasicAuth
+	}
+	clientID := strings.TrimSpace(unescaped)
+	if clientID == "" || !utf8.ValidString(clientID) || strings.ContainsFunc(clientID, func(r rune) bool { return r < 0x20 || r == 0x7F }) {
+		return errInvalidBasicAuth
+	}
+	if existing := strings.TrimSpace(params["client_id"]); existing != "" && existing != clientID {
+		return errConflictClientID
+	} else if existing == "" {
+		params["client_id"] = clientID
+	}
+	return nil
 }
 
 // OptionalText reads a text field of an admin request, "" if it is missing or null. Any other kind of value is an error.

@@ -641,8 +641,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.authMgr != nil {
 		dec := s.authMgr.AuthorizeCaller(r, reqScope, allowMcpTok, ownerOnly)
 		if !dec.Allowed {
-			if dec.WWWAuthenticate != "" {
-				w.Header().Set("WWW-Authenticate", dec.WWWAuthenticate)
+			challenge := dec.WWWAuthenticate
+			if dec.Status == http.StatusUnauthorized && !s.cfg.DisableOAuth && !ownerOnly && (challenge == "" || challenge == "Bearer") && origin != "" {
+				challenge = hubrules.BearerChallenge(origin)
+			}
+			if challenge != "" {
+				w.Header().Set("WWW-Authenticate", challenge)
 			} else if dec.Status == http.StatusUnauthorized {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 			}

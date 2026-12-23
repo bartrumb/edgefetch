@@ -918,3 +918,65 @@ func TestGoHubSiteStatsPrunesOnlyAboveCapAndProtectsConnectedSites(t *testing.T)
 			hasConnectedZero, hasEvictedOne, hasNewest)
 	}
 }
+
+func TestGoHubMCPUnauthorizedIncludesRFC9728ResourceMetadata(t *testing.T) {
+	srv := NewServer(Config{
+		CallerToken:  "caller-secret-token-0123456789ab",
+		PublicOrigin: "https://hub.example.com",
+		Logger:       slog.New(slog.NewJSONHandler(io.Discard, nil)),
+	})
+	defer srv.Close()
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST /mcp failed: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", res.StatusCode)
+	}
+	www := res.Header.Get("WWW-Authenticate")
+	wantSub := `resource_metadata="https://hub.example.com/.well-known/oauth-protected-resource"`
+	if !strings.Contains(www, wantSub) {
+		t.Fatalf("expected WWW-Authenticate to contain %s, got %q", wantSub, www)
+	}
+
+	// ownerOnly routes (/agents, /fetch) must return plain Bearer without OAuth resource_metadata.
+	for _, ep := range [][2]string{{http.MethodGet, "/agents"}, {http.MethodPost, "/fetch"}} {
+		oReq, _ := http.NewRequest(ep[0], ts.URL+ep[1], strings.NewReader(`{}`))
+		oRes, err := http.DefaultClient.Do(oReq)
+		if err != nil {
+			t.Fatalf("%s %s failed: %v", ep[0], ep[1], err)
+		}
+		_ = oRes.Body.Close()
+		if oRes.StatusCode != http.StatusUnauthorized || oRes.Header.Get("WWW-Authenticate") != "Bearer" {
+			t.Fatalf("%s %s: expected 401 WWW-Authenticate=Bearer, got %d %q", ep[0], ep[1], oRes.StatusCode, oRes.Header.Get("WWW-Authenticate"))
+		}
+	}
+
+	// DisableOAuth: true must also return plain Bearer without resource_metadata.
+	noOAuthSrv := NewServer(Config{
+		CallerToken:  "caller-secret-token-0123456789ab",
+		PublicOrigin: "https://hub.example.com",
+		DisableOAuth: true,
+		Logger:       slog.New(slog.NewJSONHandler(io.Discard, nil)),
+	})
+	defer noOAuthSrv.Close()
+	noOAuthTS := httptest.NewServer(noOAuthSrv)
+	defer noOAuthTS.Close()
+
+	noOAuthReq, _ := http.NewRequest(http.MethodPost, noOAuthTS.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	noOAuthReq.Header.Set("Content-Type", "application/json")
+	noOAuthRes, err := http.DefaultClient.Do(noOAuthReq)
+	if err != nil {
+		t.Fatalf("DisableOAuth POST /mcp failed: %v", err)
+	}
+	_ = noOAuthRes.Body.Close()
+	if noOAuthRes.StatusCode != http.StatusUnauthorized || noOAuthRes.Header.Get("WWW-Authenticate") != "Bearer" {
+		t.Fatalf("DisableOAuth POST /mcp: expected 401 WWW-Authenticate=Bearer, got %d %q", noOAuthRes.StatusCode, noOAuthRes.Header.Get("WWW-Authenticate"))
+	}
+}

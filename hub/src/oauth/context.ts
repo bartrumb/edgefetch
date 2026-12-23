@@ -70,10 +70,12 @@ const MAX_OAUTH_FORM_BYTES = 32 * 1024; // anyone can send these bodies
 /** Reads the parameters of a form or JSON body. */
 export async function readForm(
   request: Request,
+  opts?: { acceptBasicAuth?: boolean },
 ): Promise<{ params: Record<string, string>; refusal?: undefined } | { refusal: OAuthRefusal }> {
   const body = await readBodyTextCapped(request, MAX_OAUTH_FORM_BYTES);
   if (!body.ok) return { refusal: oauthRefusal('payload_too_large') };
-  const { params, problem } = readOAuthForm(request.headers.get('content-type') ?? '', body.text);
+  const authorization = opts?.acceptBasicAuth ? (request.headers.get('authorization') ?? undefined) : undefined;
+  const { params, problem } = readOAuthForm(request.headers.get('content-type') ?? '', body.text, authorization);
   if (!params) return { refusal: { status: 400, outcome: 'invalid_request', code: 'invalid_request', description: problem } };
   return { params };
 }

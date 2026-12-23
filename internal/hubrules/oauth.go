@@ -52,11 +52,12 @@ type OAuthError struct {
 	Description string `json:"description,omitempty"`
 }
 
-// ParseScopes reads the scope parameter. offline_access is accepted and does nothing.
+// ParseScopes reads the scope parameter. offline_access and standard OIDC discovery scopes (openid, profile, email)
+// are accepted and ignored so OIDC-aware MCP clients that read /.well-known/openid-configuration do not fail with invalid_scope.
 func ParseScopes(raw string) (scopes []string, ok bool) {
 	for _, scope := range strings.Fields(raw) {
 		switch {
-		case scope == "offline_access" || slices.Contains(scopes, scope):
+		case scope == "offline_access" || scope == "openid" || scope == "profile" || scope == "email" || slices.Contains(scopes, scope):
 		case !slices.Contains(SupportedScopes, scope):
 			return nil, false
 		default:

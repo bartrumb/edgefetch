@@ -16,6 +16,30 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Caller keys in `/admin` are labeled as caller keys.** The list of MCP clients called them "OAuth 2.1". The Caller API
   Keys table now also shows the `key:…` name that the activity log uses for each key.
 
+## [2.9.7] - 2026-12-23
+
+### Added
+- **Conditional scrape revalidation reports `originStatus: 304`.** When `scrape` with `maxAgeMs: 0` revalidates a cached
+  entry against the origin and receives `304 Not Modified`, the response now includes `"originStatus": 304` alongside
+  `"cached": true` and `"revalidated": true`. Both `docs/mcp-tools.json` and `openapi.json` document conditional
+  revalidation on `maxAgeMs` and `ScrapeResponse`.
+- **RFC 6749 section 2.3.1 HTTP Basic `client_id` support on `POST /oauth/token`.** OAuth clients that send `client_id`
+  via `Authorization: Basic` (including URL-encoded Client ID Metadata Document URLs) now exchange codes and rotate
+  refresh tokens on both the Go hub and Cloudflare hub, while conflicting header/body `client_id` values are rejected.
+
+### Changed
+- **Multi-client MCP and OAuth browser compatibility for Claude, Gemini, OpenAI, and Grok.** Added `grok.com`, `x.ai`,
+  `gemini.google.com`, `aistudio.google.com`, `perplexity.ai`, and `mistral.ai` to `trustedMCPHosts`, added
+  `mcp-session-id` and `traceparent` to OAuth CORS allowed headers, forwarded `OAUTH_REDIRECT_ALLOWLIST` into Cloudflare
+  `/mcp` origin checks to match the Go hub, and updated `docs/USAGE.md` with OpenAI Platform and xAI callback hosts.
+- **OIDC discovery scopes tolerated during OAuth authorization.** `ParseScopes` now accepts and ignores standard OIDC
+  discovery scopes (`openid`, `profile`, `email`) alongside `offline_access` so OIDC-aware MCP clients reading
+  `/.well-known/openid-configuration` do not fail with `invalid_scope`, while unknown scopes remain rejected.
+- **Portable tool schema and complete MCP `initialize` instructions.** Replaced the JSON Schema type array on
+  `search.rerank` with `anyOf` (`boolean` or `string`) for broader client schema compatibility, updated MCP `initialize`
+  instructions to cover all 20 tools (including `company`, `salaries`, multi-URL `scrape`, and conditional revalidation),
+  and aligned Go hub `401 WWW-Authenticate` replies with RFC 9728 `resource_metadata` discovery.
+
 ## [2.9.6] - 2026-12-23
 
 ### Fixed

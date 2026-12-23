@@ -24,6 +24,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   pipe-only CDP without a TCP port, scrubbed token-free process environments, ephemeral temporary profiles, and post-DNS
   loopback SSRF proxy validation.
 
+## [2.9.8] - 2026-12-23
+
 ### Fixed
 - **MCP `read_artifact` no longer collides with `CallToolResult.content` in ChatGPT MCP clients.** MCP `read_artifact` now
   projects the slice payload from top-level `"content"` to `"text"` (matching `search_artifact`), always echoes `"ok": true`

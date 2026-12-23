@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1178,5 +1179,76 @@ func TestHandleCallerFetchReadRaw429SendsRetryAfterAndSubMsCooling(t *testing.T)
 	var refusal *nodecall.Refusal
 	if status != http.StatusTooManyRequests || !errors.As(err, &refusal) || refusal.RetryAfterSec < 1 {
 		t.Fatalf("sub-ms cooling noNode() = status %d err %v refusal %+v, want 429 with RetryAfterSec >= 1", status, err, refusal)
+	}
+}
+
+func TestTargetAgentWaitsForBusyNodeWhenFallbackCrawlerConfigured(t *testing.T) {
+	silent := slog.New(slog.NewTextHandler(io.Discard, nil))
+	var fallbackHits atomic.Int32
+	local := crawl.NewCrawler(hubRTFunc(func(r *http.Request) (*http.Response, error) {
+		w := httptest.NewRecorder()
+		if strings.HasSuffix(r.URL.Path, ".txt") {
+			http.NotFound(w, r)
+			return w.Result(), nil
+		}
+		fallbackHits.Add(1)
+		_ = bikeShop(w)
+		return w.Result(), nil
+	}), crawl.PublicHTTPS, crawl.DefaultUserAgent, silent)
+	local.Sleep = func(context.Context, time.Duration) error { return nil }
+
+	h := startTwoNodes(t, func(_ string, _ *http.Request, w http.ResponseWriter) error {
+		return bikeShop(w)
+	})
+	h.Server.cfg.FallbackCrawler = local
+	h.Server.sleep = sleepFor
+	h.Server.now = nil
+
+	// Occupy both nodes for shop.example.com (overlapping site key makes both nodes busy regardless of maxJobs).
+	busy1 := &agent.JobShape{Keys: []string{"site:shop.example.com"}}
+	busy2 := &agent.JobShape{Keys: []string{"site:shop.example.com"}}
+	h.Server.mu.Lock()
+	sess1, sess2 := h.agents["one"], h.agents["two"]
+	sess1.mu.Lock()
+	sess1.running = append(sess1.running, busy1)
+	sess1.mu.Unlock()
+	sess2.mu.Lock()
+	sess2.running = append(sess2.running, busy2)
+	sess2.mu.Unlock()
+	h.Server.mu.Unlock()
+	defer sess2.release(busy2)
+
+	// Sub-case A: target="agent" must wait for a busy node to free up even when FallbackCrawler is configured,
+	// and must never invoke FallbackCrawler.
+	released := make(chan struct{})
+	go func() {
+		defer close(released)
+		time.Sleep(60 * time.Millisecond)
+		sess1.release(busy1)
+	}()
+
+	reply, via, status, err := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 10,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/agent-wait", Kind: classify.KindPage}},
+	}, "agent", "", nil)
+	<-released
+	if err != nil || status != http.StatusOK || via != "agent:one" || len(reply.Results) != 1 || fallbackHits.Load() != 0 {
+		t.Fatalf("target=agent with FallbackCrawler: status=%d via=%q fallbackHits=%d err=%v reply=%+v", status, via, fallbackHits.Load(), err, reply)
+	}
+
+	// Sub-case B: target="auto" with FallbackCrawler configured still spills over immediately to local-hub when all nodes are busy.
+	sess1.mu.Lock()
+	sess1.running = append(sess1.running, busy1)
+	sess1.mu.Unlock()
+	defer sess1.release(busy1)
+
+	replyAuto, viaAuto, statusAuto, errAuto := h.DispatchOrFallback(context.Background(), crawl.FetchCall{
+		MaxSeconds: 10,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/auto-spill", Kind: classify.KindPage}},
+	}, "auto", "", nil)
+	if errAuto != nil || statusAuto != http.StatusOK || viaAuto != "local-hub" || len(replyAuto.Results) != 1 || fallbackHits.Load() != 1 {
+		t.Fatalf("target=auto with busy nodes and FallbackCrawler: status=%d via=%q fallbackHits=%d err=%v reply=%+v", statusAuto, viaAuto, fallbackHits.Load(), errAuto, replyAuto)
 	}
 }

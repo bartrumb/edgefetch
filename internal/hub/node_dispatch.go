@@ -92,7 +92,7 @@ func newNodeDispatch(ctx context.Context, s *Server, call crawl.FetchCall, site 
 
 func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, string, int, error) {
 	if target == "auto" || target == "agent" {
-		d.askNodes()
+		d.askNodes(target == "agent" || d.s.cfg.FallbackCrawler == nil)
 		if target == "agent" && !d.allAnswered() {
 			return d.noNode()
 		}
@@ -189,7 +189,7 @@ func dispatchErrorBody(err error) map[string]string {
 }
 
 // askNodes assigns pending requests via nodecall.Assign and dispatches claimed batches concurrently.
-func (d *nodeDispatch) askNodes() {
+func (d *nodeDispatch) askNodes(waitWhenBusy bool) {
 	d.askedNodes = true
 	var effectiveNow time.Time
 	rounds := 0
@@ -210,7 +210,7 @@ func (d *nodeDispatch) askNodes() {
 				d.allCooling = true
 				d.coolingUntil = plan.coolingUntil
 			}
-			if plan.anyBusy && !d.anyUnansweredTried() && d.s.cfg.FallbackCrawler == nil {
+			if plan.anyBusy && !d.anyUnansweredTried() && waitWhenBusy {
 				plan = d.waitForIdleRound(effectiveNow)
 				if len(plan.claimed) == 0 && !plan.waitUntil.IsZero() {
 					if !d.sleepHostWait(plan.waitUntil, &effectiveNow) {

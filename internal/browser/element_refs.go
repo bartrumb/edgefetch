@@ -118,6 +118,11 @@ func resolveActionTarget(ctx context.Context, cdp *cdpConn, sess *retainedSessio
 	}
 	sel := strings.TrimSpace(act.Selector)
 	if sel == "" {
+		kind := strings.ToLower(strings.TrimSpace(act.Type))
+		wantText := strings.TrimSpace(act.Text)
+		if (kind == "click" || kind == "hover") && wantText != "" {
+			return resolveActionTargetByText(ctx, cdp, sid, wantText)
+		}
 		return resolvedActionTarget{}, errNoTarget
 	}
 	var doc struct {
@@ -459,5 +464,74 @@ func targetLabel(act InteractAction) string {
 	if act.Ref > 0 {
 		return fmt.Sprintf("ref %d", act.Ref)
 	}
+	if strings.TrimSpace(act.Selector) == "" && strings.TrimSpace(act.Text) != "" {
+		return fmt.Sprintf("text %q", strings.TrimSpace(act.Text))
+	}
 	return act.Selector
+}
+
+// resolveActionTargetByText finds the first visible interactive element matching wantText
+// (exact case-insensitive match first, then shortest normalized substring match).
+func resolveActionTargetByText(ctx context.Context, cdp *cdpConn, sid, wantText string) (resolvedActionTarget, error) {
+	const findByTextExpr = `((needle) => {
+		const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+		const target = norm(needle);
+		if (!target) return null;
+		const isVisible = (el) => {
+			if (!el || !el.getBoundingClientRect) return false;
+			const cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+			if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none")) return false;
+			const rects = el.getClientRects ? el.getClientRects() : [];
+			return rects.length > 0 || el.offsetWidth > 0 || el.offsetHeight > 0;
+		};
+		const selector = 'a[href],button,summary,input[type="submit"],input[type="button"],input[type="reset"],[role="button"],[role="link"],[role="tab"],[role="menuitem"],[onclick]';
+		const els = document.querySelectorAll ? document.querySelectorAll(selector) : [];
+		let bestPartial = null;
+		let bestPartialLen = Infinity;
+		for (const el of els) {
+			if (!isVisible(el)) continue;
+			const labels = [
+				el.innerText,
+				el.textContent,
+				el.getAttribute ? el.getAttribute("aria-label") : "",
+				el.getAttribute ? el.getAttribute("title") : "",
+				el.tagName === "INPUT" ? el.value : ""
+			];
+			for (const raw of labels) {
+				const txt = norm(raw);
+				if (!txt) continue;
+				if (txt === target) return el;
+				if (txt.includes(target) && txt.length < bestPartialLen) {
+					bestPartial = el;
+					bestPartialLen = txt.length;
+				}
+			}
+		}
+		return bestPartial;
+	})(%s)`
+	var evalRes struct {
+		Result struct {
+			Type     string `json:"type"`
+			Subtype  string `json:"subtype"`
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+		ExceptionDetails *struct {
+			Text string `json:"text"`
+		} `json:"exceptionDetails,omitempty"`
+	}
+	if err := cdp.call(ctx, sid, "Runtime.evaluate", map[string]any{
+		"expression":    fmt.Sprintf(findByTextExpr, jsString(wantText)),
+		"objectGroup":   actionObjectGroup,
+		"returnByValue": false,
+		"awaitPromise":  false,
+	}, &evalRes); err != nil {
+		return resolvedActionTarget{}, err
+	}
+	if evalRes.ExceptionDetails != nil {
+		return resolvedActionTarget{}, errors.New("js exception: " + evalRes.ExceptionDetails.Text)
+	}
+	if evalRes.Result.ObjectID == "" || evalRes.Result.Subtype == "null" {
+		return resolvedActionTarget{}, errors.New("text_not_found")
+	}
+	return resolvedActionTarget{objectID: evalRes.Result.ObjectID, cdpSessionID: sid}, nil
 }

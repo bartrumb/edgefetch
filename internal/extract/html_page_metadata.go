@@ -42,6 +42,27 @@ func readHTMLPageMetadata(html, baseURL string) htmlPageMetadata {
 	return r.htmlPageMetadata
 }
 
+// ExtractHTMLMarkdownAlternateURL scans the HTML <head> (or first 64 KiB) for a
+// `<link rel="alternate" type="text/markdown|application/markdown" href="...">` or
+// companion comment and resolves it against baseURL as an HTTPS URL.
+func ExtractHTMLMarkdownAlternateURL(html, baseURL string) string {
+	head := html
+	if idx := indexFoldASCIIExtract(head, "</head>"); idx >= 0 {
+		head = head[:idx+len("</head>")]
+	}
+	if len(head) > 64<<10 {
+		head = head[:64<<10]
+	}
+	r := pageMetadataReader{baseURL: baseURL, faviconRank: 2}
+	r.scan(head)
+	if r.markdownAlternateURL == "" && strings.Contains(head, "available as Markdown at") {
+		if m := reCommentCompanion.FindStringSubmatch(head); len(m) >= 2 {
+			r.markdownAlternateURL = resolveHTTPSHref(m[1], baseURL, false)
+		}
+	}
+	return r.markdownAlternateURL
+}
+
 func hasJSONLDScript(html string) bool {
 	if indexFoldASCIIExtract(html, "ld+json") >= 0 {
 		return true

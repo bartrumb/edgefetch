@@ -854,6 +854,12 @@
           "default": 5,
           "description": "Maximum search results to return (1..20)."
         },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Alias for maxResults: maximum search results to return (1..20)."
+        },
         "timeRange": {
           "type": "string",
           "enum": [
@@ -1080,6 +1086,10 @@
               },
               "value": {
                 "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "description": "Visible text/label of a link, button, or interactive control to click or hover when selector and ref are omitted (also accepted as an alias for value on fill/type)."
               },
               "key": {
                 "type": "string"

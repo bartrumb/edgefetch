@@ -309,15 +309,17 @@ test('v2.9.14 fused search cache skips live edge-map node and OpenRouter rerank 
   };
 
   try {
+    const searchDb = new NodeSqliteD1Database(':memory:');
     const env = {
       META: db as unknown as D1Database,
+      SEARCH: searchDb as unknown as D1Database,
       SERPER_API_KEY: 'test-serper-key',
       BRAVE_API_KEY: 'test-brave-key',
       OPENROUTER_API_KEY: 'test-openrouter-key',
       SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast',
     };
     const r1 = await executeSearchCall({
-      payload: { query: 'search site:edgefetch.dev', maxResults: 5 },
+      payload: { query: 'search site:edgefetch.dev', limit: 5 },
       env,
       askNode,
       userId: 'gh_alice',
@@ -330,7 +332,7 @@ test('v2.9.14 fused search cache skips live edge-map node and OpenRouter rerank 
     assert.equal(providerCalls, 2);
 
     const r2 = await executeSearchCall({
-      payload: { query: 'search site:edgefetch.dev', maxResults: 5 },
+      payload: { query: 'search site:edgefetch.dev', limit: 5 },
       env,
       askNode,
       userId: 'gh_alice',

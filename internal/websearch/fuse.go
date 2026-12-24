@@ -252,6 +252,48 @@ var (
 	reNonASCII         = lazyRegexp(`[^\x00-\x7f]`)
 )
 
+func isCompanionMarkdownURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	p := strings.ToLower(u.Path)
+	return strings.HasSuffix(p, "/index.md") || (strings.HasSuffix(p, ".md") && !strings.HasSuffix(p, "/readme.md"))
+}
+
+// docTwinDedupeKey maps `/path/index.md` and `/path.md` companion Markdown URLs to the same dedupe key as `/path/`
+// so search results do not list both the HTML page and its Markdown twin.
+func docTwinDedupeKey(rawURL string) (string, bool) {
+	key := DedupeKey(rawURL)
+	if key == "" {
+		return "", false
+	}
+	if !isCompanionMarkdownURL(rawURL) {
+		return key, false
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || u.RawQuery != "" {
+		return key, false
+	}
+	p := u.Path
+	lp := strings.ToLower(p)
+	switch {
+	case strings.HasSuffix(lp, "/index.md"):
+		u.Path = p[:len(p)-len("/index.md")]
+		if u.Path == "" {
+			u.Path = "/"
+		}
+	case strings.HasSuffix(lp, ".md"):
+		u.Path = p[:len(p)-len(".md")]
+	default:
+		return key, false
+	}
+	if twin := DedupeKey(u.String()); twin != "" {
+		return twin, true
+	}
+	return key, false
+}
+
 // Fuse merges source lists with reciprocal-rank fusion (each list's weight / (k + rank)), drops hits outside the
 // filters (and non-article Wikipedia pages), merges snippets when engines agree, demotes foreign-locale mirrors of
 // English pages for English queries, and returns the candidate pool best-first: non-filler hits when there are enough
@@ -293,7 +335,7 @@ func Fuse(in FuseInput) []Entry {
 			if weight == 0 {
 				weight = 1
 			}
-			key := DedupeKey(itemURL)
+			key, isCompanionMD := docTwinDedupeKey(itemURL)
 			if key == "" || seenInList[key] {
 				continue
 			}
@@ -303,7 +345,12 @@ func Fuse(in FuseInput) []Entry {
 			if e, ok := fused[key]; ok {
 				e.RRFScore += add
 				e.Breakdown = append(e.Breakdown, part)
-				if e.FetchURL == "" && it.FetchURL != "" && itemURL == it.URL {
+				if !isCompanionMD && isCompanionMarkdownURL(e.URL) {
+					e.URL = itemURL
+					if it.FetchURL != "" && itemURL == it.URL {
+						e.FetchURL = it.FetchURL
+					}
+				} else if e.FetchURL == "" && it.FetchURL != "" && itemURL == it.URL {
 					e.FetchURL = it.FetchURL
 				}
 				if !slices.Contains(e.Providers, l.Provider) {

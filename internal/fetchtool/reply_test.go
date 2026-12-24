@@ -178,7 +178,7 @@ func TestReplyForOnePage(t *testing.T) {
 		{200, Result{Status: 503, Outcome: "stop"}, false, 200, nil},
 		{503, Result{Outcome: "error"}, true, 503, nil},
 		{200, Result{Outcome: "stop", Problem: "no such host"}, true, 422, map[string]any{"error": "dns_not_found", "retryable": false}},
-		{200, Result{Outcome: "blocked_ssrf"}, true, 200, map[string]any{"outcome": "blocked"}},
+		{200, Result{Outcome: "blocked_ssrf"}, true, 403, map[string]any{"outcome": "blocked", "error": "ssrf", "retryable": false}},
 	} {
 		got := Plan{IncludeBody: true, InlineChars: 100, Notes: map[string]any{"note": 1}}.Finish(tc.status, []Result{tc.result}, nil, now)
 		if got.IsError != tc.failed || got.Fields["ok"] != !tc.failed || got.Fields["httpStatus"] != tc.http || got.Fields["note"] != 1 {

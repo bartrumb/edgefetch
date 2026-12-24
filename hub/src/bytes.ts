@@ -44,7 +44,8 @@ export function base64ToBytes(text: string): Uint8Array<ArrayBuffer> {
 /** A stored body as JSON can carry it: text when it is UTF-8, base64 otherwise. */
 export function encodeBodyForWire(bytes: Uint8Array): { body: string; bodyEncoding: 'utf-8' | 'base64' } {
   try {
-    return { body: new TextDecoder('utf-8', { fatal: true }).decode(bytes), bodyEncoding: 'utf-8' };
+    // A leading UTF-8 BOM is part of the text; offsets in fetch_url and artifact sets count it.
+    return { body: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), bodyEncoding: 'utf-8' };
   } catch {
     return { body: bytesToBase64(bytes), bodyEncoding: 'base64' };
   }

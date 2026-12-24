@@ -375,8 +375,8 @@ test('read_artifact gives the same 404 for a missing artifact everywhere', async
   });
 });
 
-test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.9.10, subscriptions/listen ends gracefully, all 20 tool descriptions are jargon-free, and search inputSchema is deduplicated', async () => {
-  assert.equal(HUB_VERSION, '2.9.10');
+test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.9.11, subscriptions/listen ends gracefully, all 20 tool descriptions are jargon-free, and search inputSchema is deduplicated', async () => {
+  assert.equal(HUB_VERSION, '2.9.11');
   const mcpDeps: McpServerDeps = {
     serverName: 'edgefetch-mcp',
     serverVersion: HUB_VERSION,

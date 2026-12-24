@@ -184,13 +184,13 @@ func TestSummarizeHiring(t *testing.T) {
 	total := 40
 	got := summarizeHiring(map[string]any{
 		"jobs": []jobs.StructuredJobRecord{
-			{Title: "A", URL: "https://jobs.example.com/acme/1", Source: "ashby", Locations: []string{"Remote", "London"}},
+			{Title: "A", URL: "https://jobs.example.com/acme/1", Source: "ashby", Locations: []string{"Remote", "Hybrid", "London"}},
 			{Title: "B", URL: "https://jobs.example.com/acme/2", Source: "ashby", Locations: []string{"London"}},
 		},
 		"discoveredBoards": []jobs.DiscoveredATSBoard{{Total: &total}}, "postingsEvaluated": 2,
 	})
 	if got.OpenRoles != 40 || got.Platform != "ashby" || strings.Join(got.BoardURLs, " ") != "https://jobs.example.com/acme" ||
-		strings.Join(got.Locations, ",") != "London,Remote" || strings.Join(got.SampleRoles, ",") != "A,B" {
+		strings.Join(got.Locations, ",") != "London" || strings.Join(got.SampleRoles, ",") != "A,B" {
 		t.Errorf("got %+v", got)
 	}
 	if summarizeHiring(map[string]any{}) != nil {

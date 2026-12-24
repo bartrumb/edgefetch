@@ -10,7 +10,7 @@ import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import type { OtelEnvConfig } from './otlp-export';
 import { ensureTable } from './d1-schema';
-import { sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
+import { sanitizeStorageUserId, writeArtifactToR2, type OptionalStorageBindings } from './storage';
 import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
 type Env = OptionalStorageBindings & Record<string, unknown>;
@@ -35,6 +35,8 @@ interface Summary {
   pauseMs: number;
   durationMs: number;
   reason?: string;
+  emptyReason?: string;
+  note?: string;
   warning?: string;
   previousProducts?: number;
   artifactId?: string;
@@ -53,6 +55,8 @@ type Diff = Counts & { variantDiff: Counts };
 interface Run {
   userId: string;
   summary: Summary;
+  /** Internal R2 object key (`catalog/cat_...ndjson` or `private/...`); never returned as caller-facing `artifactId`. */
+  storageRef?: string;
   /** The products, one JSON document per line. Only set when no file holds them. */
   products?: string;
   /** The hashes as JSON. Only set when no file holds them. */
@@ -140,7 +144,7 @@ async function saveRun(env: Env | undefined, run: Run): Promise<void> {
         )
         .bind(
           s.catalogId, run.userId, s.origin, s.platform, s.collection ?? '', s.status, s.products, s.variants, s.pagesRead,
-          s.artifactId ?? null, hashes, JSON.stringify({ ...s, _ownerUserId: run.userId }), s.createdAt, s.updatedAt,
+          run.storageRef ?? s.artifactId ?? null, hashes, JSON.stringify({ ...s, _ownerUserId: run.userId, ...(run.storageRef ? { _storageRef: run.storageRef } : {}) }), s.createdAt, s.updatedAt,
         )
         .run(),
     )
@@ -164,8 +168,8 @@ async function findRun(env: Env | undefined, catalogId: string, userId: string):
     .bind(catalogId, userId)
     .first<{ summary_json: string }>();
   if (!row) return undefined;
-  const { _ownerUserId, ...summary } = JSON.parse(row.summary_json) as Summary & { _ownerUserId?: string };
-  return { userId, summary };
+  const { _ownerUserId, _storageRef, ...summary } = JSON.parse(row.summary_json) as Summary & { _ownerUserId?: string; _storageRef?: string };
+  return { userId, summary, ...(typeof _storageRef === 'string' && _storageRef ? { storageRef: _storageRef } : {}) };
 }
 
 const readText = async (env: Env | undefined, key: string) => (await (env?.ARTIFACTS as R2Bucket | undefined)?.get(key))?.text();
@@ -191,7 +195,8 @@ async function runBefore(env: Env | undefined, { userId, summary }: Run): Promis
   if (runs.length === 0) return undefined;
   const { at } = callCoreWasm<{ at: number }>('catalog_baseline', { runs: runs.map((r) => r.summary), run: summary });
   const run = runs[at];
-  return run && { products: run.summary.products, hashes: run.hashes ?? (await hashesIn(run.summary.artifactId)) };
+  const ref = run?.storageRef ?? (run?.summary.artifactId?.includes('/') ? run.summary.artifactId : undefined);
+  return run && { products: run.summary.products, hashes: run.hashes ?? (await hashesIn(ref)) };
 }
 
 /** Compares the hashes of two runs, in as many calls as Go's input limit needs. */
@@ -269,8 +274,9 @@ export async function getCatalogRecords({ env, userId, principal, ...call }: Cal
   return withRun({ env, userId, principal }, call, async (run, read) => {
     const { summary } = run;
     const { artifactId, catalogId, status, platform, origin } = summary;
+    const storageKey = run.storageRef ?? (artifactId && artifactId.includes('/') ? artifactId : undefined);
     try {
-      const stored = artifactId ? (await (env?.ARTIFACTS as R2Bucket | undefined)?.get(artifactId))?.body : undefined;
+      const stored = storageKey ? (await (env?.ARTIFACTS as R2Bucket | undefined)?.get(storageKey))?.body : undefined;
       const body = stored ?? (run.products !== undefined || summary.products === 0 ? new Blob([run.products ?? '']).stream() : undefined);
       if (!body) return catalogRefusal('catalog_records_unavailable');
       let before: Omit<RecordsPage, 'records'> | undefined;
@@ -340,12 +346,25 @@ async function keepAnswer(env: Env | undefined, run: Run, answer: NodeAnswer): P
   const put = async (name: string, text: string, type: string) =>
     Boolean(await bucket?.put(name, text, { httpMetadata: { contentType: `${type}; charset=utf-8` } }).then(() => true, () => false));
   if (products && finished.productsKey && (await put(finished.productsKey, products, 'application/x-ndjson'))) {
-    summary.artifactId = finished.productsKey;
+    run.storageRef = finished.productsKey;
+  }
+  if (products && bucket) {
+    const rawBytes = new TextEncoder().encode(products);
+    const storedArt = await writeArtifactToR2({
+      bucket,
+      rawBytes,
+      retention: 'transient',
+      userId: run.userId,
+      privateOnly: run.userId !== 'owner' || summary.visibility === 'private',
+    }).catch(() => undefined);
+    if (storedArt) {
+      summary.artifactId = storedArt.blobSha256;
+    }
   }
   const hasHashesFile =
-    summary.artifactId !== undefined && finished.hashesKey !== undefined && (await put(finished.hashesKey, hashes, 'application/json'));
+    run.storageRef !== undefined && finished.hashesKey !== undefined && (await put(finished.hashesKey, hashes, 'application/json'));
   run.summary = summary;
-  if (products && !summary.artifactId) run.products = products;
+  if (products && !run.storageRef) run.products = products;
   if (products && !hasHashesFile) run.hashes = hashes;
   await saveRun(env, run);
 }
@@ -415,7 +434,31 @@ export async function executeCatalogCall(params: Caller & {
       pagesRead: run.summary.pagesRead ?? 0,
       reason: run.summary.reason ?? '',
     });
-    return { status, body: { ...run.summary } };
+    const outBody: Record<string, unknown> = { ...run.summary };
+    if (run.summary.ok && run.summary.products > 0) {
+      const inlineLimit = 25;
+      const pageRes = await getCatalogRecords({
+        ...caller,
+        catalogId: run.summary.catalogId,
+        offset: 0,
+        limit: inlineLimit,
+        ...(run.summary.fields ? { fields: run.summary.fields } : typeof payload.fields === 'string' ? { fields: payload.fields } : {}),
+      });
+      if (pageRes.status === 200 && Array.isArray(pageRes.body.records)) {
+        const returned = typeof pageRes.body.returned === 'number' ? pageRes.body.returned : pageRes.body.records.length;
+        const hasMore = pageRes.body.hasMore === true;
+        outBody.records = pageRes.body.records;
+        outBody.returned = returned;
+        outBody.hasMore = hasMore;
+        if (hasMore) {
+          outBody.nextCall = {
+            tool: 'catalog',
+            arguments: { catalogId: run.summary.catalogId, offset: returned, limit: inlineLimit },
+          };
+        }
+      }
+    }
+    return { status, body: outBody };
   }
   const started = { ...run.summary };
   const attributes = { 'edgefetch.adapter_id': plan.initialPlatform, 'edgefetch.catalog.sync': false };

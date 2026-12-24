@@ -629,6 +629,16 @@ export class AgentHubEngine {
         stats,
       }).order ?? [];
     if (order.length === 0) return null;
+    if (opts.stickyHost && !opts.site) {
+      const sticky = this.affinities.getStickySite(opts.stickyHost, this.now());
+      if (sticky && !busy.has(sticky)) {
+        const idx = order.indexOf(sticky);
+        if (idx > 0) {
+          order.splice(idx, 1);
+          order.unshift(sticky);
+        }
+      }
+    }
 
     for (let attempt = 0; attempt < order.length; attempt++) {
       const { ws, att } = bySite.get(order[attempt]!)!;
@@ -640,6 +650,9 @@ export class AgentHubEngine {
       });
       if (record) this.recordSocketJob(ws, att, record);
       if (action === 'retry') continue;
+      if (opts.stickyHost && reply.status >= 200 && reply.status < 400) {
+        this.affinities.setStickyHost(opts.stickyHost, att.siteId, this.now() + 10 * 60_000);
+      }
       return { siteId: att.siteId, reply };
     }
     return null;

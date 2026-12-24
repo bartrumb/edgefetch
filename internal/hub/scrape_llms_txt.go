@@ -16,6 +16,9 @@ const maxLlmsLinks = 25
 // did not and the caller asked for the file, the hub fetches it, with robots.txt respected.
 func (h *RouteHandler) addLlmsTxt(ctx context.Context, out map[string]any, res crawl.Result, r scrapeRun) {
 	asked := r.opts.wants("llmsTxt")
+	if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !asked {
+		return
+	}
 	var found any
 	switch {
 	case res.Llms != nil && (res.Llms.Found || asked):
@@ -27,6 +30,23 @@ func (h *RouteHandler) addLlmsTxt(ctx context.Context, out map[string]any, res c
 	}
 	if found == nil {
 		return
+	}
+	if r.req.MaxChars > 0 && r.req.MaxChars <= 2000 {
+		const tightLinksCap = 5
+		switch v := found.(type) {
+		case *extract.LlmsDiscovery:
+			if len(v.RelatedLinks) > tightLinksCap {
+				cp := *v
+				cp.RelatedLinks = append([]extract.LlmsLink(nil), v.RelatedLinks[:tightLinksCap]...)
+				found = &cp
+			}
+		case map[string]any:
+			if links, ok := v["relatedLinks"].([]extract.LlmsLink); ok && len(links) > tightLinksCap {
+				cp := cloneMap(v)
+				cp["relatedLinks"] = links[:tightLinksCap]
+				found = cp
+			}
+		}
 	}
 	out["llms"] = found
 	if asked {

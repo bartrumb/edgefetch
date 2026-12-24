@@ -4,6 +4,59 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.11] - 2026-12-24
+
+### Added
+- **Native MCP image content blocks and explicit fallback/clamp telemetry on `read_artifact`.** `read_artifact` now
+  accepts `format: "image"` (up to 4 MiB) and auto-returns native MCP `{ type: "image", data, mimeType }` content blocks
+  for PNG, JPEG, GIF, and WebP artifacts up to 2 MiB at offset 0 (without leaking base64 blobs across the WASM boundary
+  or into the companion JSON metadata block), reports `requestedFormat` / `formatFallback: "raw_no_derived_markdown"` when
+  markdown lookup falls back to raw bytes, and surfaces `requestedOffset` / `offsetClamped: true` when `offset > totalChars`.
+- **Safe SSRF phase and RFC address-class diagnostics.** SSRF refusals in `crawl`, `fetch_url`, `fetch_batch`, and
+  `scrape` now include safe `blocked.phase` (`"robots" | "redirect" | "target"`) and `blocked.addressClass`
+  (`"private_rfc1918" | "cgnat" | "link_local" | "loopback" | "unspecified" | "unique_local_ipv6" | "multicast" | "non_public"`)
+  with zero raw IP digits, and single `fetch_url` blocks return `httpStatus: 403` with machine-readable `error` and `retryable`.
+- **Tenant-scoped search caching, sticky host affinity, and doc-twin deduplication.** Non-owner OAuth callers without
+  explicit `visibility: "private"` now cache search results under isolated `private:<userId>:` keys (never reading or
+  polluting the shared cache or other tenants); `Fuse` collapses `/path/` and `/path/index.md` / `/path.md` companion
+  twins into the canonical HTML URL; `search` exposes top-level `durationMs` and `providerTimings`; and the Worker Hub
+  pins single-host `/v1/scrape` and `/v1/extract` calls to warm nodes via 10-minute sticky host affinity.
+- **Content-addressed `catalog` `artifactId`, inline sync page, `sku`, `matchedIn`, `queryFields`, and `emptyReason`.**
+  `catalog` now stores NDJSON snapshots via the content-addressed artifact store and emits a 64-hex SHA-256 `artifactId`
+  readable by `read_artifact` and `search_artifact` (never exposing internal R2 paths or caller IDs), returns the first
+  25 projected `records` inline on synchronous runs with `hasMore` + `nextCall`, includes `sku` on `fields: "lean"`,
+  ranks primary visible matches ahead of tag-only matches with `matchedIn` + optional `queryFields`, and reports
+  `emptyReason` + `note` on empty 200 or unsupported storefronts.
+- **Identifier-aware `extract` tokenization and `salaries`/`jobs` completeness telemetry.** `internal/passages` now
+  splits camelCase, PascalCase, acronym boundaries, and `snake_case` before lowercasing and filters English filler
+  stopwords before the 12-term cap (with all-stopword fallback); `extract` exposes top-level and per-item `durationMs`
+  plus provenance (`sourceUsed`, `sourceUrl`, `originStatus`, `revalidated`, `etag`); `salaries` disambiguates bare
+  `"Engineer, <specialty>"` titles (`qa engineer`, `mechanical engineer`, `machine learning engineer`, etc.) and emits a
+  `counts` breakdown; and MCP `jobs` replies set `complete: false`, `payEnrichmentIncomplete: true`, and
+  `coverage: "partial"` when `strictPay` encounters unverified postings (`payUnverifiedCount > 0`).
+
+### Fixed
+- **UTF-8 BOM offset seam between `fetch_url` and `read_artifact`.** Enabled `ignoreBOM: true` on `TextDecoder('utf-8')`
+  in `hub/src/bytes.ts` so leading BOM characters are counted consistently across `fetch_url` inline previews and
+  `read_artifact` paging, and ensured `fetch_url` with `kind: "feed"` on RSS/Atom/XML URLs routes to XML text decoding
+  while `includeBody: false` emits `bodyOmitted: true`, `hasMore: false`, and `nextCall`.
+- **`scrape` conditional revalidation, `discoverLlmsTxt: false`, multi-URL `via`, PDF `contentSha256`, and HTML `maxChars`.**
+  Default `maxAgeMs == 0` now triggers `If-None-Match` conditional revalidation even when `maxAgeMs` is omitted;
+  `discoverLlmsTxt: false` skips `/llms.txt` discovery and strips `llms`/`llmsTxt` from cached/revalidated hits; tight
+  `maxChars <= 2000` caps `llms.relatedLinks`; explicit `maxChars` caps `html`/`rawHtml` with `htmlTruncated` +
+  `htmlArtifactId`; PDF scrapes populate `contentSha256`; multi-URL `scrape` rewrites per-item `results[i].via` from
+  `"local-hub"` to `"agent:<siteId>"`; and `focusOnQuery` drops zero-score chunks.
+- **`interact` session persistence, failed action telemetry, live `.checked` sync, and CSS-styled checkboxes.**
+  Recoverable in-page action failures now append error `ActionResult` entries and keep `keepSession: true` tabs alive;
+  resuming a closed/expired `sessionId` without `url` returns HTTP 404 `session_not_found`; `readDocumentHTML` syncs
+  live `.checked` and `.selected` properties onto cloned DOM nodes; and `observe` keeps `opacity: 0` checkboxes/radios
+  visible and resolves associated `<label>` text and bounds.
+- **SEC EDGAR `User-Agent`, `company` `googleMaps` status, and `hiring.locations` cleanliness.** Formatted `*.sec.gov`
+  requests with `"EdgeFetch <SEC_CONTACT>"` (avoiding SEC Akamai WAF 403s on parenthesized URLs), gated `googleMaps: "used"`
+  on an accepted `Profile.Place` after `Merge`, and filtered workplace-mode tokens (`Hybrid`, `Remote`, `On-site`) out
+  of `hiring.locations`.
+- **Uniform machine-readable `error` and `retryable` fields on failed MCP JSON tool responses.**
+
 ## [2.9.10] - 2026-12-23
 
 ### Added

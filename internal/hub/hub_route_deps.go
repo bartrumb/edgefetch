@@ -253,6 +253,7 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 	params := hubstore.SearchParams{
 		Query: req.Query, Limit: req.Limit, Sources: req.Sources, CollectionsChosen: req.CollectionsChosen,
 		Private: req.Private || callerinput.IsPrivate(req.Payload, req.OwnerID),
+		UserID:  req.OwnerID,
 	}
 	for _, name := range req.Collections {
 		key, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, name)

@@ -437,6 +437,7 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 	hidden := make([]bool, n)
 	inStrong := make([]bool, n)
 	strong := make([]bool, n)
+	labelByFor := map[string]int{}
 	var inScope []bool
 	if isMain && b.hasScope {
 		inScope = make([]bool, n)
@@ -452,12 +453,29 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 		if inScope != nil && b.scopeNodes[i] {
 			inScope[i] = true
 		}
-		if li := layoutOf[i]; li >= 0 && b.style(d, li, styOpacity) == "0" {
-			hidden[i] = true
-		}
+		var tag string
+		var nodeAttrs map[string]string
 		if d.Nodes.NodeType[i] == 1 {
-			tag := strings.ToLower(b.str(d.Nodes.NodeName[i]))
-			strong[i] = strongInteractive(tag, b.attrs(d, i), b.ax[d.Nodes.BackendNodeID[i]].role)
+			tag = strings.ToLower(b.str(d.Nodes.NodeName[i]))
+			nodeAttrs = b.attrs(d, i)
+			strong[i] = strongInteractive(tag, nodeAttrs, b.ax[d.Nodes.BackendNodeID[i]].role)
+			if tag == "label" {
+				if f := strings.TrimSpace(nodeAttrs["for"]); f != "" {
+					if _, exists := labelByFor[f]; !exists {
+						labelByFor[f] = i
+					}
+				}
+			}
+		}
+		if li := layoutOf[i]; li >= 0 && b.style(d, li, styOpacity) == "0" {
+			isToggleInput := false
+			if tag == "input" {
+				itype := strings.ToLower(strings.TrimSpace(nodeAttrs["type"]))
+				isToggleInput = itype == "checkbox" || itype == "radio"
+			}
+			if !isToggleInput {
+				hidden[i] = true
+			}
 		}
 	}
 	if isMain {
@@ -481,29 +499,42 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 			continue
 		}
 		li := layoutOf[i]
-		if li < 0 || hidden[i] || li >= len(d.Layout.Bounds) || len(d.Layout.Bounds[li]) < 4 {
+		tag := strings.ToLower(b.str(d.Nodes.NodeName[i]))
+		a := b.attrs(d, i)
+		assocLabel := -1
+		if tag == "input" {
+			itype := strings.ToLower(strings.TrimSpace(a["type"]))
+			if itype == "checkbox" || itype == "radio" {
+				assocLabel = b.findAssociatedLabel(d, i, a, labelByFor)
+			}
+		}
+		boxLI := li
+		if (boxLI < 0 || boxLI >= len(d.Layout.Bounds) || len(d.Layout.Bounds[boxLI]) < 4 || d.Layout.Bounds[boxLI][2] < 1 || d.Layout.Bounds[boxLI][3] < 1) && assocLabel >= 0 && !hidden[assocLabel] {
+			if lli := layoutOf[assocLabel]; lli >= 0 && lli < len(d.Layout.Bounds) && len(d.Layout.Bounds[lli]) >= 4 {
+				boxLI = lli
+			}
+		}
+		if boxLI < 0 || hidden[i] || boxLI >= len(d.Layout.Bounds) || len(d.Layout.Bounds[boxLI]) < 4 {
 			continue
 		}
-		bd := d.Layout.Bounds[li]
+		bd := d.Layout.Bounds[boxLI]
 		x, y, w, h := bd[0]+ox, bd[1]+oy, bd[2], bd[3]
 		paint := anchorPaint
 		elAnchor := anchor
 		if isMain {
 			elAnchor = i
-			if li < len(d.Layout.PaintOrders) {
-				paint = d.Layout.PaintOrders[li]
+			if boxLI < len(d.Layout.PaintOrders) {
+				paint = d.Layout.PaintOrders[boxLI]
 			}
 		}
-		visible := b.style(d, li, styVisibility) == "visible" && w >= 1 && h >= 1 && x+w > 0 && y+h > 0
+		visible := b.style(d, boxLI, styVisibility) == "visible" && w >= 1 && h >= 1 && x+w > 0 && y+h > 0
 		if visible && isMain && d.ContentWidth > 0 && d.ContentHeight > 0 && (x >= d.ContentWidth || y >= d.ContentHeight) {
 			visible = false
 		}
-		tag := strings.ToLower(b.str(d.Nodes.NodeName[i]))
-		a := b.attrs(d, i)
-		weak := !strong[i] && clickable[i] && !inStrong[i] && b.style(d, li, styCursor) == "pointer"
+		weak := !strong[i] && clickable[i] && !inStrong[i] && li >= 0 && b.style(d, li, styCursor) == "pointer"
 		if visible && (strong[i] || weak) {
 			isField := tag == "input" || tag == "textarea" || tag == "select"
-			if b.style(d, li, styPointer) == "none" && !isField {
+			if b.style(d, boxLI, styPointer) == "none" && !isField {
 				visible = false
 			}
 			if visible && b.occluded(elAnchor, paint, x, y, w, h) {
@@ -512,11 +543,11 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 			if visible {
 				b.total++
 				if len(b.all) < observeMaxScanElements {
-					b.all = append(b.all, b.describe(d, i, tag, a, end, docURL, frameID, inputValue, checked, weak, x, y, w, h))
+					b.all = append(b.all, b.describe(d, i, tag, a, assocLabel, end, docURL, frameID, inputValue, checked, weak, x, y, w, h))
 				}
 			}
 		}
-		if cd, ok := contentDoc[i]; ok && depth+1 < observeMaxFrameDepth && w >= 1 && h >= 1 && b.style(d, li, styVisibility) == "visible" {
+		if cd, ok := contentDoc[i]; ok && li >= 0 && depth+1 < observeMaxFrameDepth && w >= 1 && h >= 1 && b.style(d, li, styVisibility) == "visible" {
 			if cd >= 0 && cd < len(b.snap.Documents) {
 				child := &b.snap.Documents[cd]
 				childAnchor, childPaint := anchor, anchorPaint
@@ -525,7 +556,7 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 				}
 				b.walk(cd, depth+1, x-child.ScrollOffsetX, y-child.ScrollOffsetY, childAnchor, childPaint, seen)
 			}
-		} else if tag == "iframe" && len(b.oopifs) > 0 && depth+1 < observeMaxFrameDepth && w >= 1 && h >= 1 && b.style(d, li, styVisibility) == "visible" {
+		} else if li >= 0 && tag == "iframe" && len(b.oopifs) > 0 && depth+1 < observeMaxFrameDepth && w >= 1 && h >= 1 && b.style(d, li, styVisibility) == "visible" {
 			bid := d.Nodes.BackendNodeID[i]
 			if oopif := b.oopifs[bid]; oopif != nil && oopif.snap != nil && len(oopif.snap.Documents) > 0 {
 				childDoc := &oopif.snap.Documents[0]
@@ -560,7 +591,38 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 	}
 }
 
-func (b *observeBuilder) describe(d *snapDocument, i int, tag string, a map[string]string, end []int, docURL *url.URL, frameID string,
+func (b *observeBuilder) findAssociatedLabel(d *snapDocument, i int, a map[string]string, labelByFor map[string]int) int {
+	if id := strings.TrimSpace(a["id"]); id != "" {
+		if li, ok := labelByFor[id]; ok {
+			return li
+		}
+	}
+	for p := d.Nodes.ParentIndex[i]; p >= 0 && p < len(d.Nodes.NodeType); p = d.Nodes.ParentIndex[p] {
+		if d.Nodes.NodeType[p] == 1 && strings.EqualFold(b.str(d.Nodes.NodeName[p]), "label") {
+			return p
+		}
+	}
+	parent := d.Nodes.ParentIndex[i]
+	if parent >= 0 {
+		for j := i + 1; j < len(d.Nodes.ParentIndex); j++ {
+			if d.Nodes.ParentIndex[j] != parent {
+				if d.Nodes.ParentIndex[j] < parent {
+					break
+				}
+				continue
+			}
+			if d.Nodes.NodeType[j] == 1 {
+				if strings.EqualFold(b.str(d.Nodes.NodeName[j]), "label") && strings.TrimSpace(b.attrs(d, j)["for"]) == "" {
+					return j
+				}
+				break
+			}
+		}
+	}
+	return -1
+}
+
+func (b *observeBuilder) describe(d *snapDocument, i int, tag string, a map[string]string, assocLabel int, end []int, docURL *url.URL, frameID string,
 	inputValue map[int]int, checked map[int]bool, weak bool, x, y, w, h float64,
 ) observedElement {
 	bid := d.Nodes.BackendNodeID[i]
@@ -591,7 +653,12 @@ func (b *observeBuilder) describe(d *snapDocument, i int, tag string, a map[stri
 		name = b.subtreeText(d, i, end)
 	}
 	if strings.TrimSpace(name) == "" && tag == "input" {
-		name = a["value"]
+		if assocLabel >= 0 {
+			name = b.subtreeText(d, assocLabel, end)
+		}
+		if strings.TrimSpace(name) == "" {
+			name = a["value"]
+		}
 	}
 	el.name = cleanObserveText(name, observeNameRunes)
 	el.disabled = ax.disabled

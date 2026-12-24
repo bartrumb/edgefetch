@@ -88,6 +88,7 @@ type CatalogRecord struct {
 	Images          *[]string              `json:"images,omitempty"`
 	Options         []CatalogOption        `json:"options"`
 	Variants        []CatalogVariantRecord `json:"variants"`
+	MatchedIn       []string               `json:"matchedIn,omitempty"`
 }
 
 // UnmarshalJSON accepts both canonical CatalogRecord JSON and partial records (e.g. `id` fallback).
@@ -131,6 +132,7 @@ type LeanCatalogRecord struct {
 	Title        string   `json:"title"`
 	Vendor       *string  `json:"vendor"`
 	ProductType  *string  `json:"productType"`
+	SKU          *string  `json:"sku"`
 	Available    bool     `json:"available"`
 	PriceMin     *float64 `json:"priceMin"`
 	PriceMax     *float64 `json:"priceMax"`
@@ -139,6 +141,7 @@ type LeanCatalogRecord struct {
 	VariantCount int      `json:"variantCount"`
 	PublishedAt  *string  `json:"publishedAt"`
 	UpdatedAt    *string  `json:"updatedAt"`
+	MatchedIn    []string `json:"matchedIn,omitempty"`
 }
 
 // DeclarativeCatalogConfig configures polite full-store catalog pagination for Shopify or WooCommerce.
@@ -251,6 +254,8 @@ type CatalogStatusSummary struct {
 	DurationMs       int64                `json:"durationMs"`
 	Truncated        bool                 `json:"truncated,omitempty"`
 	Reason           string               `json:"reason,omitempty"`
+	EmptyReason      string               `json:"emptyReason,omitempty"`
+	Note             string               `json:"note,omitempty"`
 	ResumeAt         string               `json:"resumeAt,omitempty"`
 	Warning          string               `json:"warning,omitempty"`
 	PreviousProducts *int                 `json:"previousProducts,omitempty"`

@@ -18,6 +18,7 @@ type CatalogRecordFilter struct {
 	MinPrice      *float64 `json:"minPrice,omitempty"`
 	MaxPrice      *float64 `json:"maxPrice,omitempty"`
 	Query         string   `json:"query,omitempty"`
+	QueryFields   []string `json:"queryFields,omitempty"`
 	// Fields is "lean" for a short form of each product. Empty means the form that the run was asked for.
 	Fields string `json:"fields,omitempty"`
 }
@@ -42,27 +43,71 @@ func (f CatalogRecordFilter) PageOf(records []CatalogRecord, run CatalogStatusSu
 	}
 	page.Records = []any{}
 	lean := f.Fields == "lean" || (f.Fields == "" && run.Fields == "lean")
-	matches := f.matcher()
+	query := strings.ToLower(strings.TrimSpace(f.Query))
+	allowedFields := normalizedQueryFields(f.QueryFields)
+	matchesNonQuery := f.nonQueryMatcher()
+
+	project := func(rec CatalogRecord) any {
+		if run.Platform == "shopify" && run.Currency != "" {
+			rec.Variants = slices.Clone(rec.Variants) // the stored run stays as it is
+			rec = ApplyShopifyCurrencyBackfill([]CatalogRecord{rec}, run.Currency)[0]
+		}
+		if lean {
+			return ProjectLeanCatalogRecord(rec)
+		}
+		return rec
+	}
+
+	// Single-pass ranking when query is active and all records are evaluated together (before == nil):
+	// rank primary visible field matches (title, handle, sku, productType, vendor) ahead of tag/variantTitle-only matches.
+	if query != "" && before == nil {
+		var primary, secondary []CatalogRecord
+		for _, rec := range records {
+			page.TotalProducts++
+			rec = decodeRecordAmpersands(rec)
+			if !matchesNonQuery(rec) {
+				continue
+			}
+			hits := matchedQueryFields(rec, query, allowedFields)
+			if len(hits) == 0 {
+				continue
+			}
+			rec.MatchedIn = hits
+			if hasPrimaryQueryMatch(hits) {
+				primary = append(primary, rec)
+			} else {
+				secondary = append(secondary, rec)
+			}
+		}
+		ranked := append(primary, secondary...)
+		page.MatchedProducts = len(ranked)
+		for idx := page.Offset; idx < len(ranked) && page.Returned < page.Limit; idx++ {
+			page.Returned++
+			page.Records = append(page.Records, project(ranked[idx]))
+		}
+		page.HasMore = page.Offset+page.Returned < page.MatchedProducts
+		return page
+	}
+
 	for _, rec := range records {
 		page.TotalProducts++
 		rec = decodeRecordAmpersands(rec)
-		if !matches(rec) {
+		if !matchesNonQuery(rec) {
 			continue
+		}
+		if query != "" {
+			hits := matchedQueryFields(rec, query, allowedFields)
+			if len(hits) == 0 {
+				continue
+			}
+			rec.MatchedIn = hits
 		}
 		page.MatchedProducts++
 		if page.MatchedProducts <= page.Offset || page.Returned >= page.Limit {
 			continue
 		}
 		page.Returned++
-		if run.Platform == "shopify" && run.Currency != "" {
-			rec.Variants = slices.Clone(rec.Variants) // the stored run stays as it is
-			rec = ApplyShopifyCurrencyBackfill([]CatalogRecord{rec}, run.Currency)[0]
-		}
-		if lean {
-			page.Records = append(page.Records, ProjectLeanCatalogRecord(rec))
-		} else {
-			page.Records = append(page.Records, rec)
-		}
+		page.Records = append(page.Records, project(rec))
 	}
 	page.HasMore = page.Offset+page.Returned < page.MatchedProducts
 	return page
@@ -84,16 +129,86 @@ func (f CatalogRecordFilter) limit() int {
 	return min(f.Limit, 250)
 }
 
-// matcher returns the test that a product must pass. Text matches when it contains what was asked for, in any case.
-func (f CatalogRecordFilter) matcher() func(CatalogRecord) bool {
+// nonQueryMatcher returns the non-query predicates that a product must pass.
+func (f CatalogRecordFilter) nonQueryMatcher() func(CatalogRecord) bool {
 	vendors, types, tags := lowered(f.Vendors), lowered(f.ProductTypes), lowered(f.Tags)
-	query := strings.ToLower(strings.TrimSpace(f.Query))
 	return func(r CatalogRecord) bool {
 		return containsAny(vendors, deref(r.Vendor)) && containsAny(types, deref(r.ProductType)) && containsAny(tags, r.Tags...) &&
 			(!f.AvailableOnly || slices.ContainsFunc(r.Variants, isAvailable)) &&
-			((f.MinPrice == nil && f.MaxPrice == nil) || slices.ContainsFunc(r.Variants, f.isPriced)) &&
-			(query == "" || strings.Contains(searchText(r), query))
+			((f.MinPrice == nil && f.MaxPrice == nil) || slices.ContainsFunc(r.Variants, f.isPriced))
 	}
+}
+
+func normalizedQueryFields(fields []string) map[string]bool {
+	if len(fields) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		switch strings.ToLower(strings.TrimSpace(f)) {
+		case "title":
+			out["title"] = true
+		case "handle":
+			out["handle"] = true
+		case "sku":
+			out["sku"] = true
+		case "producttype", "product_type", "type":
+			out["productType"] = true
+		case "vendor":
+			out["vendor"] = true
+		case "varianttitle", "variant_title", "variant":
+			out["variantTitle"] = true
+		case "tags", "tag":
+			out["tags"] = true
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func matchedQueryFields(r CatalogRecord, query string, allowed map[string]bool) []string {
+	want := func(name string) bool { return len(allowed) == 0 || allowed[name] }
+	var hits []string
+	if want("title") && strings.Contains(strings.ToLower(r.Title), query) {
+		hits = append(hits, "title")
+	}
+	if want("handle") && strings.Contains(strings.ToLower(r.Handle), query) {
+		hits = append(hits, "handle")
+	}
+	if want("sku") && slices.ContainsFunc(r.Variants, func(v CatalogVariantRecord) bool {
+		return strings.Contains(strings.ToLower(deref(v.SKU)), query)
+	}) {
+		hits = append(hits, "sku")
+	}
+	if want("productType") && strings.Contains(strings.ToLower(deref(r.ProductType)), query) {
+		hits = append(hits, "productType")
+	}
+	if want("vendor") && strings.Contains(strings.ToLower(deref(r.Vendor)), query) {
+		hits = append(hits, "vendor")
+	}
+	if want("variantTitle") && slices.ContainsFunc(r.Variants, func(v CatalogVariantRecord) bool {
+		return strings.Contains(strings.ToLower(deref(v.Title)), query)
+	}) {
+		hits = append(hits, "variantTitle")
+	}
+	if want("tags") && slices.ContainsFunc(r.Tags, func(t string) bool {
+		return strings.Contains(strings.ToLower(t), query)
+	}) {
+		hits = append(hits, "tags")
+	}
+	return hits
+}
+
+func hasPrimaryQueryMatch(hits []string) bool {
+	for _, h := range hits {
+		switch h {
+		case "title", "handle", "sku", "productType", "vendor":
+			return true
+		}
+	}
+	return false
 }
 
 func lowered(list []string) []string {
@@ -125,12 +240,4 @@ func isAvailable(v CatalogVariantRecord) bool { return v.Available != nil && *v.
 
 func (f CatalogRecordFilter) isPriced(v CatalogVariantRecord) bool {
 	return v.Price != nil && (f.MinPrice == nil || *v.Price >= *f.MinPrice) && (f.MaxPrice == nil || *v.Price <= *f.MaxPrice)
-}
-
-func searchText(r CatalogRecord) string {
-	words := append([]string{r.Title, r.Handle, deref(r.Vendor), deref(r.ProductType)}, r.Tags...)
-	for _, v := range r.Variants {
-		words = append(words, deref(v.SKU), deref(v.Title))
-	}
-	return strings.ToLower(strings.Join(words, " "))
 }

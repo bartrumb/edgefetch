@@ -230,6 +230,12 @@ func (c Call) page(entry any, now time.Time) (request Request, refusal map[strin
 	} else {
 		request.Kind, request.KindAuto = kindFor(raw), true
 	}
+	if request.Kind == "feed" {
+		askedAccept, _ := accept.(string)
+		if isXMLAccept(askedAccept) || (strings.TrimSpace(askedAccept) == "" && isXMLFeedURL(raw)) {
+			request.Kind = "text"
+		}
+	}
 	var ok bool
 	if request.Accept, ok = acceptFor(request.Kind, raw, accept); !ok {
 		return request, nil, "accept must be one of " + strings.Join(accepts, ", ")

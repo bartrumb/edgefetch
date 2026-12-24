@@ -115,9 +115,6 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 	if in.SECSkippedReason == "" && secSubURL != "" && in.SECSubmissionsJSON == "" {
 		in.SECSkippedReason = "upstream_unavailable"
 	}
-	if in.PlacesJSON != "" {
-		out.GoogleMaps = "used"
-	}
 	if hiring != nil {
 		select {
 		case in.ATS = <-hiring:
@@ -125,6 +122,9 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 		}
 	}
 	out.Profile = Merge(in)
+	if out.Profile.Place != nil {
+		out.GoogleMaps = "used"
+	}
 	return out, nil
 }
 

@@ -132,6 +132,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 
 	closeReq := boolField(payload["close"]) || boolField(payload["closeSession"])
 	keepReq := boolField(payload["keepSession"])
+	if rawSess != "" && !closeReq && payload["keepSession"] == nil {
+		keepReq = true
+	}
 	includeShots := boolField(payload["includeScreenshots"])
 	rawURL := strings.TrimSpace(strField(payload["url"]))
 	now := time.Now()
@@ -147,6 +150,17 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 			}
 		}
 		h.mem.mu.Unlock()
+		if !closeReq && existing.backendSessionID == "" && existing.url == "" && rawURL == "" {
+			statusOut = http.StatusNotFound
+			return map[string]any{
+				"ok":        false,
+				"sessionId": sessionID,
+				"closed":    true,
+				"error":     "session_not_found",
+				"retryable": false,
+				"message":   "Interact session is closed or expired; pass url to start a new session.",
+			}, "hub", statusOut
+		}
 	}
 
 	// Never let caller payload["site"] override an established session's pinned worker site (prevents stranding close on wrong worker).
@@ -223,8 +237,17 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		actualSite = parts[len(parts)-1]
 	}
 
-	// If ExecuteScrape returned non-200 (e.g. 402/451/422/502) after a new backend session was minted, close it immediately!
-	if st != http.StatusOK && !closeReq && retBackendSID != "" && existing.backendSessionID == "" {
+	// If ExecuteScrape returned a policy/challenge/fatal non-200 (or keepSession is false) after a new backend session was minted, close it immediately.
+	hasActionFailure := strField(scOut["outcome"]) == "error" &&
+		(scOut["actionResults"] != nil || scOut["actions"] != nil) &&
+		strings.HasPrefix(strField(scOut["problem"]), "interact action ")
+	fatalInitialErr := !keepReq ||
+		st == http.StatusPaymentRequired ||
+		st == http.StatusUnavailableForLegalReasons ||
+		st == http.StatusForbidden ||
+		(st == http.StatusUnprocessableEntity && !hasActionFailure) ||
+		strField(scOut["outcome"]) == "challenge"
+	if st != http.StatusOK && !closeReq && retBackendSID != "" && existing.backendSessionID == "" && fatalInitialErr {
 		closeCtx, cancelClose := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		_, _, _ = h.ExecuteScrape(closeCtx, ScrapeRequest{
 			URL: "", RenderMode: "always", Target: strField(payload["target"]), Site: actualSite,
@@ -242,8 +265,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	if strField(scOut["url"]) == "" && effURL != "" {
 		scOut["url"] = effURL
 	}
+	sessionAlive := false
 	h.mem.mu.Lock()
-	if closeReq || (st != http.StatusOK && existing.backendSessionID == "") {
+	if closeReq || (st != http.StatusOK && existing.backendSessionID == "" && retBackendSID == "") {
 		delete(h.mem.interactSessions, sessionID)
 	} else if keepReq && (effURL != "" || retBackendSID != "" || backendSID != "") {
 		const maxMemInteractSessions = 1024
@@ -270,6 +294,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 			siteID:           actualSite,
 			expiresAt:        now.Add(interactSessionTTL),
 		}
+		sessionAlive = true
+	} else {
+		delete(h.mem.interactSessions, sessionID)
 	}
 	h.mem.mu.Unlock()
 
@@ -279,8 +306,10 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		}
 		delete(scOut, "actionResults")
 	}
-	scOut["sessionId"] = sessionID
-	scOut["closed"] = closeReq
+	if st == http.StatusOK || sessionAlive || closeReq || rawSess != "" {
+		scOut["sessionId"] = sessionID
+	}
+	scOut["closed"] = closeReq || !sessionAlive
 	delete(scOut, "_etag") // for the scrape cache, not the caller
 	return scOut, via, st
 }

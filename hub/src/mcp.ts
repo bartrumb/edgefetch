@@ -120,6 +120,7 @@ async function callTool(call: NonNullable<Step['call']>, caller: Caller, deps: M
     const src = body ?? {};
     const shown: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(src)) {
+      if (field === '_mcpImageData' || field === '_mcpImageMimeType') continue;
       if (answer.rename?.[field]) continue;
       if (!answer.remove?.includes(field)) shown[field] = value;
     }
@@ -129,7 +130,11 @@ async function callTool(call: NonNullable<Step['call']>, caller: Caller, deps: M
         if (src[target] === undefined || src[target] === null) shown[target] = src[field];
       }
     }
-    (answer.reply.result as { content: Array<{ text: string }> }).content[0]!.text = JSON.stringify({ ...shown, ...answer.set }, null, 2);
+    const content = (answer.reply.result as { content: Array<Record<string, unknown>> }).content;
+    content[0]!.text = JSON.stringify({ ...shown, ...answer.set }, null, 2);
+    if (typeof src._mcpImageData === 'string' && src._mcpImageData.length > 0 && typeof src._mcpImageMimeType === 'string' && src._mcpImageMimeType.length > 0) {
+      content.push({ type: 'image', data: src._mcpImageData, mimeType: src._mcpImageMimeType });
+    }
   }
   return answer;
 }

@@ -33,6 +33,7 @@ export function readArtifactTool(c: RouteContext): NonNullable<McpServerDeps['re
       ...(format ? { format } : {}),
       ...(userId ? { userId } : {}),
       ...(visibility ? { visibility } : {}),
+      allowImageBlock: true,
       offset,
       limit,
     });

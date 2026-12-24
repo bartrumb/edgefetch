@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -133,7 +134,67 @@ func (h *RouteHandler) artifactForMCP(ctx context.Context, name string, args map
 	if page == nil || status != http.StatusOK {
 		return mcpReply(max(status, http.StatusBadRequest), map[string]any{"error": firstNonEmpty(code, "artifact_not_found")})
 	}
+	if req.Format == "image" || (req.Format == "" && req.Offset == 0) {
+		if mime, rawBytes, ok := sniffImageBase64(page.Content); ok {
+			maxBytes := 2 * 1024 * 1024
+			if req.Format == "image" {
+				maxBytes = 4 * 1024 * 1024
+			}
+			if rawBytes <= maxBytes {
+				out := map[string]any{
+					"artifactId":        page.ArtifactID,
+					"format":            "image",
+					"mimeType":          mime,
+					"totalChars":        page.TotalChars,
+					"offset":            0,
+					"hasMore":           false,
+					"nextOffset":        nil,
+					"note":              `Returned as a native MCP image content block; pass format:"raw" to inspect raw base64 text.`,
+					"_mcpImageData":     strings.TrimSpace(page.Content),
+					"_mcpImageMimeType": mime,
+				}
+				return mcpReply(http.StatusOK, out)
+			}
+		}
+		if req.Format == "image" {
+			return mcpReply(http.StatusBadRequest, map[string]any{
+				"ok":        false,
+				"error":     "not_an_image",
+				"retryable": false,
+				"message":   "Artifact is not a supported image (PNG, JPEG, GIF, WebP) or exceeds the 4 MiB inline image limit.",
+			})
+		}
+	}
 	return mcpReply(status, page)
+}
+
+func sniffImageBase64(s string) (mime string, rawBytes int, ok bool) {
+	trimmed := strings.TrimSpace(s)
+	if len(trimmed) < 16 {
+		return "", 0, false
+	}
+	headLen := min(len(trimmed), 24)
+	headLen -= headLen % 4
+	if headLen < 16 {
+		return "", 0, false
+	}
+	head, err := base64.StdEncoding.DecodeString(trimmed[:headLen])
+	if err != nil || len(head) < 12 {
+		return "", 0, false
+	}
+	switch {
+	case len(head) >= 8 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4e && head[3] == 0x47 && head[4] == 0x0d && head[5] == 0x0a && head[6] == 0x1a && head[7] == 0x0a:
+		mime = "image/png"
+	case head[0] == 0xff && head[1] == 0xd8 && head[2] == 0xff:
+		mime = "image/jpeg"
+	case head[0] == 0x47 && head[1] == 0x49 && head[2] == 0x46 && head[3] == 0x38 && (head[4] == 0x37 || head[4] == 0x39) && head[5] == 0x61:
+		mime = "image/gif"
+	case head[0] == 0x52 && head[1] == 0x49 && head[2] == 0x46 && head[3] == 0x46 && head[8] == 0x57 && head[9] == 0x45 && head[10] == 0x42 && head[11] == 0x50:
+		mime = "image/webp"
+	default:
+		return "", 0, false
+	}
+	return mime, base64.StdEncoding.DecodedLen(len(trimmed)), true
 }
 
 func (h *RouteHandler) crawlToolForMCP(ctx context.Context, args map[string]any, hdr http.Header, owner string) (map[string]any, int) {

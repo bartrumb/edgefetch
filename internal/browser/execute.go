@@ -64,7 +64,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	}
 
 	defer func() {
-		failed := retErr != nil && !resumed
+		failed := retErr != nil && out.SessionID == "" && !resumed
 		// A challenge always ends the session: an open tab would keep running the challenge script until the next turn.
 		challenged := errors.Is(retErr, ErrChallengeDetected)
 		r.leaveSession(cdp, sess, !task.KeepSession || task.CloseSession || failed || challenged)
@@ -112,8 +112,17 @@ func (r *Renderer) runTask(ctx context.Context, cdp *cdpConn, sess *retainedSess
 		}
 		ar, err := r.runActionStep(ctx, cdp, sess, events, i, act, &out.ActionScreenshots, &out.ActionScrapes, &out.JavascriptReturns, &out.PDFBase64)
 		if err != nil {
+			out.ActionResults = append(out.ActionResults, ActionResult{
+				Index:   i,
+				Type:    strings.TrimSpace(act.Type),
+				Status:  "error",
+				Warning: err.Error(),
+			})
 			res := failed()
 			res.Status, res.Headers = sess.snapshotResponseMeta()
+			if task.KeepSession && !task.CloseSession && !errors.Is(err, ErrChallengeDetected) && sess.blockedByChallenge() == nil {
+				res.SessionID = sess.id
+			}
 			return res, fmt.Errorf("interact action %d (%s): %w", i, act.Type, err)
 		}
 		out.ActionResults = append(out.ActionResults, ar)

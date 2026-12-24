@@ -45,10 +45,10 @@ type Answer struct {
 
 // viewedFields are the fields of a body that Finish looks at.
 var viewedFields = []string{
-	"ok", "status", "outcome", "error", "message", "visibility", "nextOffset", "matches",
+	"ok", "status", "outcome", "error", "message", "problem", "blocked", "retryable", "visibility", "nextOffset", "matches",
 	"screenshotArtifactId", "screenshotNote", "actionScreenshots", "actionScreenshotArtifacts",
 	"coverage", "unverifiedLeads", "fallbackSearch", "fallbackRan", "leadsDropped", "leadsDroppedReasons",
-	"strictPay", "payUnknownExcludedCount", "truncated", "markdownArtifactId", "url", "finalUrl",
+	"strictPay", "payUnknownExcludedCount", "payUnverifiedCount", "truncated", "markdownArtifactId", "url", "finalUrl",
 }
 
 // viewOf names the fields of a tool's body that Finish needs, or is nil for all of it. Pages can be larger than a
@@ -157,8 +157,17 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 				f.set["fallbackRan"] = true
 			}
 		}
-		if !f.failed && f.body["strictPay"] == true && f.body["payUnknownExcludedCount"] == nil {
-			f.set["payUnknownExcludedCount"] = 0
+		if !f.failed && f.body["strictPay"] == true {
+			if f.body["payUnknownExcludedCount"] == nil {
+				f.set["payUnknownExcludedCount"] = 0
+			}
+			if unv, ok := f.body["payUnverifiedCount"].(float64); ok && unv > 0 {
+				f.set["payEnrichmentIncomplete"] = true
+				f.set["complete"] = false
+				if f.body["coverage"] == "full" {
+					f.set["coverage"] = "partial"
+				}
+			}
 		}
 		if !f.failed && f.body["coverage"] == "none" {
 			hasLeads := false
@@ -228,6 +237,33 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 	case "discover_mcps", "query_mcp":
 		f.untrusted(raw)
 	}
+	if f.failed && f.text == nil {
+		if f.body["error"] == nil && f.set["error"] == nil {
+			code := "request_failed"
+			if blocked, ok := f.body["blocked"].(map[string]any); ok {
+				if reason, _ := blocked["reason"].(string); strings.TrimSpace(reason) != "" {
+					code = reason
+				}
+			}
+			if code == "request_failed" {
+				if outcome, _ := f.body["outcome"].(string); strings.TrimSpace(outcome) != "" && outcome != "ok" {
+					code = outcome
+				} else if status >= 400 {
+					code = fmt.Sprintf("http_%d", status)
+				}
+			}
+			f.set["error"] = code
+		}
+		if f.body["retryable"] == nil && f.set["retryable"] == nil {
+			retryable := status == 429 || status == 502 || status == 503 || status == 504
+			if blocked, ok := f.body["blocked"].(map[string]any); ok {
+				if r, ok := blocked["retryable"].(bool); ok {
+					retryable = r
+				}
+			}
+			f.set["retryable"] = retryable
+		}
+	}
 }
 
 const inlineCapHint = "Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true."
@@ -237,14 +273,14 @@ func (f *finishing) dropStoredScreenshots() {
 	if id, _ := f.body["screenshotArtifactId"].(string); id != "" {
 		f.remove = append(f.remove, "screenshotBase64", "screenshot")
 		if note, _ := f.body["screenshotNote"].(string); note == "" {
-			f.set["screenshotNote"] = `PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId, format: "raw" }) on demand.`
+			f.set["screenshotNote"] = `PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId, format: "image" }) to inspect as a native MCP image block (or format: "raw" for base64).`
 		}
 	}
 	// Screenshots of single steps are left out only when each one was stored, in the same order.
 	taken, isList := f.body["actionScreenshots"].(float64)
 	if stored, _ := f.body["actionScreenshotArtifacts"].(float64); isList && taken > 0 && taken == stored {
 		f.remove = append(f.remove, "actionScreenshots")
-		f.set["actionScreenshotsNote"] = `Per-action screenshots stored as artifacts; call read_artifact({ artifactId: actionScreenshotArtifacts[i].artifactId, format: "raw" }) on demand.`
+		f.set["actionScreenshotsNote"] = `Per-action screenshots stored as artifacts; call read_artifact({ artifactId: actionScreenshotArtifacts[i].artifactId, format: "image" }) to inspect as native MCP image blocks (or format: "raw" for base64).`
 	}
 }
 
@@ -255,7 +291,7 @@ func (f *finishing) artifactFailure(status int) {
 	if code == "artifact_not_found" || code == "artifact_expired" || status == 404 || status == 410 {
 		status, code, message = 404, "artifact_not_found", "Artifact was not found or has expired."
 	}
-	out := object{"ok": false, "status": status, "via": "hub", "error": code}
+	out := object{"ok": false, "status": status, "via": "hub", "error": code, "retryable": false}
 	if message != "" {
 		out["message"] = message
 	}
@@ -446,6 +482,9 @@ func (a *Answer) FillIn(body map[string]any) {
 	}
 	shown := object{}
 	for name, value := range body {
+		if name == "_mcpImageData" || name == "_mcpImageMimeType" {
+			continue
+		}
 		if _, renamed := a.Rename[name]; renamed {
 			continue
 		}
@@ -465,6 +504,14 @@ func (a *Answer) FillIn(body map[string]any) {
 	for name, value := range a.Set {
 		shown[name] = value
 	}
-	a.Reply["result"].(object)["content"].([]object)[0]["text"] = indented(shown)
+	res := a.Reply["result"].(object)
+	content := res["content"].([]object)
+	content[0]["text"] = indented(shown)
+	if imgData, ok := body["_mcpImageData"].(string); ok && imgData != "" {
+		if mime, ok := body["_mcpImageMimeType"].(string); ok && mime != "" {
+			content = append(content, object{"type": "image", "data": imgData, "mimeType": mime})
+			res["content"] = content
+		}
+	}
 	a.Fill = false
 }

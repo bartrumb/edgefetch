@@ -40,6 +40,8 @@ type SearchInput struct {
 	CollectionsChosen bool               `json:"collectionsChosen,omitempty"`
 	// Private keeps the search out of the cache and the statistics that all users share.
 	Private bool `json:"private,omitempty"`
+	// UserID scopes per-user cache keys for non-owner callers when they did not explicitly ask for visibility:"private".
+	UserID string `json:"userId,omitempty"`
 	// CacheName is what replies call the hub's cache of provider lists. Empty: the hub has none for this search.
 	CacheName string `json:"cacheName,omitempty"`
 	// IsUnpaced is for a caller that answers the provider requests itself.
@@ -96,6 +98,7 @@ type Search struct {
 type wanted struct {
 	StartedAt         int64             `json:"startedAt"`
 	Private           bool              `json:"private,omitempty"`
+	TenantCache       bool              `json:"tenantCache,omitempty"`
 	CacheName         string            `json:"cacheName,omitempty"`
 	IsUnpaced         bool              `json:"isUnpaced,omitempty"`
 	Vars              map[string]string `json:"vars,omitempty"`
@@ -290,10 +293,19 @@ func StartSearch(h *Health, in SearchInput) (*Search, SearchAction) {
 	if !plan.OK {
 		return &Search{Phase: isDone}, SearchAction{Reply: refusal(plan, in.Private)}
 	}
+	want := readWanted(in)
+	if want.TenantCache {
+		uid := strings.TrimSpace(in.UserID)
+		for id, key := range plan.CacheKeys {
+			if key != "" {
+				plan.CacheKeys[id] = "private:" + uid + ":" + key
+			}
+		}
+	}
 	s := &Search{
 		Plan:    plan,
 		Filters: Filters{IncludeDomains: plan.EffectiveIncludeDomains, ExcludeDomains: plan.ExcludeDomains, SitePrefixes: plan.EdgeMap.SitePrefixes},
-		Want:    readWanted(in),
+		Want:    want,
 		Phase:   asksSources,
 		Open:    map[int]*openCall{},
 		Calls:   slices.Clone(plan.Skipped),
@@ -337,10 +349,14 @@ func readWanted(in SearchInput) wanted {
 		Chunks           any             `json:"chunksPerSource"`
 		ChunksSnake      any             `json:"chunks_per_source"`
 		CheckForInjected any             `json:"checkPromptInjection"`
+		Visibility       string          `json:"visibility"`
 	}
 	_ = json.Unmarshal(in.Payload, &p) // MakePlan has read it
+	explicitPrivate := strings.EqualFold(strings.TrimSpace(p.Visibility), "private")
+	uid := strings.TrimSpace(in.UserID)
+	tenantCache := in.Private && !explicitPrivate && uid != "" && uid != "owner"
 	w := wanted{
-		StartedAt: in.NowMs, Private: in.Private, CacheName: in.CacheName, IsUnpaced: in.IsUnpaced, Vars: in.Vars, HasBinding: in.HasBinding,
+		StartedAt: in.NowMs, Private: in.Private, TenantCache: tenantCache, CacheName: in.CacheName, IsUnpaced: in.IsUnpaced, Vars: in.Vars, HasBinding: in.HasBinding,
 		RerankModel: in.RerankModel, HasRerankKey: in.HasRerankKey, CollectionsChosen: in.CollectionsChosen,
 		LiveFetch: in.AllowLiveFetch, Rerank: p.Rerank, Target: firstNonNil(p.Target, "auto"), Site: p.Site, Chunks: 3,
 		PageText: in.AllowLiveFetch && truthy(firstNonNil(p.RawContentSnake, p.RawContent)), DropFlagged: p.CheckForInjected == true,
@@ -443,7 +459,7 @@ func (s *Search) until() int64 {
 }
 
 func (s *Search) isCaching() bool {
-	return s.Want.CacheName != "" && !s.Want.Private && s.Plan.HasExternal && s.Plan.CacheMaxAgeMs > 0
+	return s.Want.CacheName != "" && (!s.Want.Private || s.Want.TenantCache) && s.Plan.HasExternal && s.Plan.CacheMaxAgeMs > 0
 }
 
 func (s *Search) isAsking() bool { return s.isWaitingFor(toCache) || s.isWaitingFor(toProvider) }
@@ -871,7 +887,17 @@ func (s *Search) reply(now int64) *SearchReply {
 	}
 
 	sum := SummaryInput{Mode: s.Plan.Mode, Class: s.Plan.Class, Cache: s.Sources.Cache, Calls: s.Calls, TotalMs: now - s.Want.StartedAt, ResultCount: len(results)}
-	body := map[string]any{"ok": true, "query": s.Plan.Query, "mode": s.Plan.Mode, "cached": s.Sources.Cached, "results": results, "class": s.Plan.Class}
+	durationMs := max(int64(0), now-s.Want.StartedAt)
+	body := map[string]any{"ok": true, "query": s.Plan.Query, "mode": s.Plan.Mode, "cached": s.Sources.Cached, "results": results, "class": s.Plan.Class, "durationMs": durationMs}
+	providerTimings := map[string]int64{}
+	for _, c := range s.Calls {
+		if !c.Skipped && c.Provider != "" {
+			providerTimings[c.Provider] = max(int64(0), c.Ms)
+		}
+	}
+	if len(providerTimings) > 0 {
+		body["providerTimings"] = providerTimings
+	}
 	attributes := map[string]any{
 		"search.prompt_injection_flagged": flagged, "search.mode": s.Plan.Mode, "search.query_length": len([]rune(s.Plan.Query)),
 		"search.cached": s.Sources.Cached, "search.result_count": len(s.Results),

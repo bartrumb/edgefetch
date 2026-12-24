@@ -378,7 +378,7 @@ func NewStandbyDevTelemetryExporter(getenv func(string) string, defaultService, 
 		svc = "edgefetch-go-hub"
 	}
 	if version == "" {
-		version = "2.9.10"
+		version = "2.9.11"
 	}
 	e := &Exporter{
 		serviceName:    svc,
@@ -425,7 +425,7 @@ func newExporterFromEnv(
 		svc = "edgefetch-go"
 	}
 	if version == "" {
-		version = "2.9.10"
+		version = "2.9.11"
 	}
 	client := &http.Client{
 		Transport: transport,

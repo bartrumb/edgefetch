@@ -96,7 +96,21 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 	if run.handOver == nil {
 		status = catalog.SyncHTTPStatus(run.sum.OK, run.sum.PagesRead, run.sum.Reason)
 	}
-	return structToMap(run.sum), status
+	body := structToMap(run.sum)
+	if run.handOver == nil && run.sum.OK && len(run.records) > 0 {
+		const inlineLimit = 25
+		page := (catalog.CatalogRecordFilter{Limit: inlineLimit, Fields: run.sum.Fields}).PageOf(run.records, run.sum, nil)
+		body["records"] = page.Records
+		body["returned"] = page.Returned
+		body["hasMore"] = page.HasMore
+		if page.HasMore {
+			body["nextCall"] = map[string]any{
+				"tool":      "catalog",
+				"arguments": map[string]any{"catalogId": run.sum.CatalogID, "offset": page.Returned, "limit": inlineLimit},
+			}
+		}
+	}
+	return body, status
 }
 
 func ptr[T any](v T) *T { return &v }

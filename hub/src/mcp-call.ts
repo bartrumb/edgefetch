@@ -32,7 +32,7 @@ export type ArtifactFailure = { ok: false; status: number; via?: string; error: 
 export interface ArtifactLookup {
   blobSha256: string;
   retention?: 'transient' | 'stored';
-  format?: 'raw' | 'markdown';
+  format?: 'raw' | 'markdown' | 'image';
   visibility?: 'public' | 'private';
   userId?: string;
 }

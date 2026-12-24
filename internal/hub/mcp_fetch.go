@@ -99,6 +99,9 @@ func fetchAnswer(plan fetchtool.Plan, rep crawl.FetchReply, status int, stored m
 	for i, changes := range reply.Changes {
 		applyFetchChanges(results[i], changes, len(views[i].Body))
 	}
+	if !plan.Batch && len(results) == 1 && results[0]["nextCall"] != nil {
+		reply.Fields["nextCall"] = results[0]["nextCall"]
+	}
 	for _, refused := range plan.Refused { // in ascending order
 		at := min(refused.Index, len(results))
 		results = append(results[:at], append([]map[string]any{refused.Result}, results[at:]...)...)
@@ -128,6 +131,11 @@ func applyFetchChanges(result, changes map[string]any, seen int) {
 	if next, ok := changes["nextOffset"].(int); ok && shown {
 		body = truncateUTF8(body, next)
 		result["body"], result["nextOffset"] = body, len(body)
+		if nc, ok := result["nextCall"].(map[string]any); ok {
+			if ncArgs, ok := nc["arguments"].(map[string]any); ok {
+				ncArgs["offset"] = len(body)
+			}
+		}
 	}
 }
 

@@ -41,6 +41,16 @@ func (l location) isXML() bool {
 func (l location) isRSS() bool  { return l.ext == "rss" || l.has("rss", "feed", "feeds") }
 func (l location) isAtom() bool { return l.ext == "atom" || l.has("atom") }
 
+func isXMLFeedURL(address string) bool {
+	l := locate(address)
+	return l.isXML() || l.isRSS() || l.isAtom()
+}
+
+func isXMLAccept(accept string) bool {
+	a := mediaType(accept)
+	return a == "application/xml" || a == "text/xml" || a == "application/rss+xml" || a == "application/atom+xml" || strings.HasSuffix(a, "+xml")
+}
+
 func (l location) isJSON() bool {
 	return slices.Contains([]string{"json", "webmanifest", "jsonl", "ndjson", "ipynb"}, l.ext)
 }

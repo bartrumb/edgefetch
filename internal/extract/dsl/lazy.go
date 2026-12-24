@@ -43,7 +43,7 @@ var sharedRaw atomic.Pointer[[]byte]
 // data instead of copying its JSON. The embedded bundle is almost all specs, so copies would hold it in memory twice.
 func UnmarshalSharingRaw(data []byte, v any) error {
 	sharedRaw.Store(&data)
-	defer sharedRaw.Store(nil)
+	defer sharedRaw.CompareAndSwap(&data, nil)
 	return json.Unmarshal(data, v)
 }
 

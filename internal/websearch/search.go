@@ -260,11 +260,12 @@ type FusedProviderHit struct {
 // FusedCacheSnapshot is the complete post-fusion, post-rerank search output stored in search_cache so warm repeat
 // queries skip live edge-map discovery and live reranker API calls.
 type FusedCacheSnapshot struct {
-	Results   []Result           `json:"results"`
-	Providers []FusedProviderHit `json:"providers,omitempty"`
-	Maps      []string           `json:"maps,omitempty"`
-	WikiVia   string             `json:"wikiVia,omitempty"`
-	Rerank    *rerank.Info       `json:"rerank,omitempty"`
+	Results         []Result           `json:"results"`
+	Providers       []FusedProviderHit `json:"providers,omitempty"`
+	Maps            []string           `json:"maps,omitempty"`
+	WikiVia         string             `json:"wikiVia,omitempty"`
+	Rerank          *rerank.Info       `json:"rerank,omitempty"`
+	RerankUnhonored bool               `json:"rerankUnhonored,omitempty"`
 }
 
 // StoredFused is a post-rerank fused search snapshot for the cache.
@@ -380,6 +381,9 @@ func buildFusedCacheKey(plan Plan, want wanted, uid string) string {
 		RerankMod  string           `json:"rerankMod"`
 		RerankOpt  string           `json:"rerankOpt"`
 		Budget     float64          `json:"budget"`
+		Target     any              `json:"target"`
+		Site       any              `json:"site"`
+		LiveFetch  bool             `json:"liveFetch"`
 	}{
 		Q: NormalizeQuery(plan.Query), Mode: plan.Mode, Class: plan.Class, Max: plan.MaxResults,
 		Div: plan.Diversity, Detail: plan.Detail, Phases: plan.Phases, Fallback: plan.Fallback,
@@ -387,6 +391,7 @@ func buildFusedCacheKey(plan Plan, want wanted, uid string) string {
 		CanEdgeMap: plan.CanEdgeMap, Wiki: plan.Wikipedia.Resolver, WikiGuess: plan.Wikipedia.GuessURL,
 		Inputs: plan.Inputs, RerankKey: want.HasRerankKey, RerankMod: want.RerankModel,
 		RerankOpt: string(want.Rerank), Budget: plan.BudgetUSD,
+		Target: want.Target, Site: want.Site, LiveFetch: want.LiveFetch,
 	})
 	prefix := "fused:v1:"
 	if want.TenantCache {
@@ -599,6 +604,9 @@ func (s *Search) fusedCacheReplied(ev SearchEvent, act *SearchAction) {
 		r.LatencyMs = 0
 		s.Rerank = &r
 	}
+	if snap.RerankUnhonored && !slices.Contains(s.Plan.Unhonored, "rerank") {
+		s.Plan.Unhonored = append(s.Plan.Unhonored, "rerank")
+	}
 	s.Phase = readsPages
 	s.readPages(act)
 }
@@ -639,11 +647,12 @@ func (s *Search) maybeStoreFused(act *SearchAction) {
 	act.StoreFused = &StoredFused{
 		Key: s.FusedCacheKey,
 		Snapshot: FusedCacheSnapshot{
-			Results:   slices.Clone(s.Results),
-			Providers: providers,
-			Maps:      mapLabels,
-			WikiVia:   wikiVia,
-			Rerank:    s.Rerank,
+			Results:         slices.Clone(s.Results),
+			Providers:       providers,
+			Maps:            mapLabels,
+			WikiVia:         wikiVia,
+			Rerank:          s.Rerank,
+			RerankUnhonored: slices.Contains(s.Plan.Unhonored, "rerank"),
 		},
 		TTLMs: ttl,
 	}

@@ -752,14 +752,20 @@ func (m *DeclarativeAdapterManifest) hasTwinRoutes() bool {
 	if m == nil {
 		return false
 	}
-	return len(m.Routes) > 0 || (m.lazy != nil && m.lazy.rawRoutes.HasArrayElements())
+	if m.lazy != nil {
+		return m.lazy.rawRoutes.HasArrayElements()
+	}
+	return len(m.Routes) > 0
 }
 
 func (m *DeclarativeAdapterManifest) hasHTMLRoutes() bool {
 	if m == nil {
 		return false
 	}
-	return len(m.HTMLRoutes) > 0 || (m.lazy != nil && m.lazy.rawHTMLRoutes.HasArrayElements())
+	if m.lazy != nil {
+		return m.lazy.rawHTMLRoutes.HasArrayElements()
+	}
+	return len(m.HTMLRoutes) > 0
 }
 
 // ensureRoutes decodes lazy raw route slices on first access. Safe for concurrent callers.
@@ -1905,6 +1911,7 @@ func loadRegistry() *declarativeRegistry {
 					bytes.Contains(hdr.Routes, []byte("requiresPageKeyOptIn")) ||
 					bytes.Contains(hdr.Routes, []byte("requires_page_key_opt_in")) {
 					m.ensureRoutes()
+					m.lazy = nil
 				}
 			}
 			if regErr := registerManifestInRegistry(reg, m, seenIDs, twinOwners); regErr != nil {

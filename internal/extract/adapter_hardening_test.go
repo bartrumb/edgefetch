@@ -380,6 +380,7 @@ func TestDoverLocationsAndCompensation(t *testing.T) {
 	reg := loadRegistry()
 	var giantMatchSpec DeclarativeMatchSpec
 	for _, a := range reg.byHost["www.giant-bicycles.com"] {
+		a.ensureRoutes()
 		if a.ID == "giant-liv-bikes" && len(a.HTMLRoutes) > 0 {
 			giantMatchSpec = a.HTMLRoutes[0].Match
 			break

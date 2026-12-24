@@ -132,6 +132,7 @@ const suiteSpecs = [
   ['test/unused-code.test.ts', 'unused-code.test.mjs'],
   ['test/upstream-failure-honesty.test.ts', 'upstream-failure-honesty.test.mjs'],
   ['test/v2911-contracts.test.ts', 'v2911-contracts.test.mjs'],
+  ['test/v2912-contracts.test.ts', 'v2912-contracts.test.mjs'],
 ];
 
 // A suite missing from the list above would silently never run, here or in CI.

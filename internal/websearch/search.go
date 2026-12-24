@@ -20,8 +20,9 @@ const (
 	pageTextBudgetMs = 15_000
 	// maxPagesPerHost bounds the pages read of one host for include_raw_content. A node reads them one after the other,
 	// so more would use up the time of the other hosts.
-	maxPagesPerHost  = 2
-	pageTextMaxAgeMs = 3_600_000
+	maxPagesPerHost         = 2
+	pageTextMaxAgeMs        = 3_600_000
+	emptyProviderCacheTTLMs = 10 * 60 * 1000
 )
 
 // net/http would add megabytes to the WASM engine.
@@ -218,7 +219,8 @@ type SearchEvent struct {
 	RetryAfter string `json:"retryAfter,omitempty"`
 	Body       string `json:"body,omitempty"`
 
-	Stored []Item `json:"stored,omitempty"` // from the cache
+	Stored   []Item `json:"stored,omitempty"`   // from the cache
+	CacheHit bool   `json:"cacheHit,omitempty"` // true when the cache held an entry (even an empty 0-hit list)
 
 	Hits []CollectionHit `json:"hits,omitempty"` // of a collection
 
@@ -487,12 +489,16 @@ func (s *Search) askProviders(now int64, act *SearchAction) {
 }
 
 func (s *Search) cacheReplied(c *openCall, ev SearchEvent, act *SearchAction) {
-	if len(ev.Stored) == 0 {
+	if !ev.CacheHit && len(ev.Stored) == 0 {
 		s.askProvider(c.Provider, c.Slot, ev.NowMs, act)
 		return
 	}
-	s.Answers[c.Slot] = Answer{Provider: c.Provider, Items: ev.Stored, Cached: true}
-	*s.record(c.Slot) = CallRecord{Provider: c.Provider, Hits: len(ev.Stored), Cached: true}
+	items := ev.Stored
+	if items == nil {
+		items = []Item{}
+	}
+	s.Answers[c.Slot] = Answer{Provider: c.Provider, Items: items, Cached: true}
+	*s.record(c.Slot) = CallRecord{Provider: c.Provider, Hits: len(items), Cached: true}
 }
 
 func (s *Search) askProvider(id string, slot int, now int64, act *SearchAction) {
@@ -620,8 +626,14 @@ func (s *Search) finishProvider(c *openCall, reply Reply, now int64, act *Search
 		items[i] = Item{URL: h.URL, FetchURL: h.FetchURL, Title: h.Title, Snippet: h.Snippet}
 	}
 	s.Answers[c.Slot] = Answer{Provider: c.Provider, Items: items}
-	if key := s.Plan.CacheKeys[c.Provider]; key != "" && len(items) > 0 && s.isCaching() {
-		act.Store = &StoredList{Key: key, Items: items, TTLMs: s.Plan.CacheTTLMs}
+	if key := s.Plan.CacheKeys[c.Provider]; key != "" && s.isCaching() {
+		ttl := s.Plan.CacheTTLMs
+		if len(items) == 0 {
+			ttl = min(ttl, emptyProviderCacheTTLMs)
+		}
+		if ttl > 0 {
+			act.Store = &StoredList{Key: key, Items: items, TTLMs: ttl}
+		}
 	}
 }
 

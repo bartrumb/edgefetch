@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -59,6 +60,7 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		caller := hub.RelayCaller{UserID: req.UserID, Principal: req.Principal, OfficialAPIs: officialAPIResults(req.OfficialAPIs), OnlyCached: req.OnlyCached}
 		if !req.KeepNothing {
 			caller.StoreArtifact = pages.add
+			caller.StoreRawArtifact = pages.addRaw
 		}
 		if req.WantPages {
 			caller.KeepPage = pages.keep
@@ -196,6 +198,48 @@ func (p *relayPages) add(markdown, visibility string) string {
 	p.seen[id] = len(p.pages)
 	p.size += len(markdown)
 	p.pages = append(p.pages, agent.RelayArtifact{Markdown: markdown, Private: visibility == "private"})
+	return id
+}
+
+// addRaw gzips raw UTF-8 text (HTML/JSON) and records it as a 64-hex raw artifact so the forwarding hub serves it
+// verbatim without Markdown sanitization.
+func (p *relayPages) addRaw(raw, visibility string) string {
+	rawBytes := []byte(raw)
+	var gzBuf bytes.Buffer
+	zw := gzip.NewWriter(&gzBuf)
+	if _, err := zw.Write(rawBytes); err != nil {
+		return ""
+	}
+	if err := zw.Close(); err != nil {
+		return ""
+	}
+	gzBytes := gzBuf.Bytes()
+	blobSum := sha256.Sum256(gzBytes)
+	id := hex.EncodeToString(blobSum[:])
+	contentSum := sha256.Sum256(rawBytes)
+	contentSHA := hex.EncodeToString(contentSum[:])
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i, ok := p.seen[id]; ok {
+		p.pages[i].Private = p.pages[i].Private || visibility == "private"
+		return id
+	}
+	if p.size+len(gzBytes) > agent.MaxRelayArtifactBytes {
+		return ""
+	}
+	if p.seen == nil {
+		p.seen = map[string]int{}
+	}
+	p.seen[id] = len(p.pages)
+	p.size += len(gzBytes)
+	p.pages = append(p.pages, agent.RelayArtifact{
+		RawGzipB64:    base64.StdEncoding.EncodeToString(gzBytes),
+		BlobSHA256:    id,
+		ContentSHA256: contentSHA,
+		ContentBytes:  len(rawBytes),
+		Private:       visibility == "private",
+	})
 	return id
 }
 

@@ -97,3 +97,25 @@ func TestArtifactSearchStartRejectsEmptyID(t *testing.T) {
 		t.Fatalf("empty id must return 400 invalid_artifact_id, got %+v", m)
 	}
 }
+
+func TestSearchStepPreservesUserIDForOAuthTenantCache(t *testing.T) {
+	req := `{
+		"start": {
+			"payload": {"query": "EdgeFetch guide site:edgefetch.dev", "maxResults": 5},
+			"userId": "gh_42",
+			"private": true,
+			"nowMs": 1700000000000,
+			"configured": {"serper": true, "brave": true},
+			"directSurface": true,
+			"cacheName": "cache:d1"
+		}
+	}`
+	rpcReq := `{"op":"search_step","payload":` + req + `}`
+	_ = efInPtr(uint32(len(rpcReq)))
+	copy(wasmInBuf, rpcReq)
+	n := efCall(uint32(len(rpcReq)))
+	raw := string(wasmOutBuf[:n])
+	if !strings.Contains(raw, `"cache":{`) || !strings.Contains(raw, `"private:gh_42:`) {
+		t.Fatalf("expected private:gh_42: cache lookup calls in search_step output (not bypass), got: %s", raw)
+	}
+}

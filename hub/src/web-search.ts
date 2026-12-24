@@ -260,7 +260,7 @@ async function perform(call: Call, host: SearchHost): Promise<Json> {
 async function readCache({ provider, key, maxAgeMs }: NonNullable<Call['cache']>, { env, span }: SearchHost): Promise<Json> {
   const startTimeMs = Date.now();
   const stored = await readCachedList(env.META!, await sha256Hex(key), startTimeMs, maxAgeMs);
-  if (!stored?.length) return {};
+  if (stored === null) return {};
   const attributes = {
     'db.system': 'sqlite',
     'cache.hit': true,
@@ -271,7 +271,7 @@ async function readCache({ provider, key, maxAgeMs }: NonNullable<Call['cache']>
   const hit = span?.startSpan('edgefetch.search.cache', { kind: 1, startTimeMs, attributes });
   hit?.setStatus(true);
   hit?.end();
-  return { stored };
+  return { cacheHit: true, stored };
 }
 
 /** Sends one request with the provider's secret. */

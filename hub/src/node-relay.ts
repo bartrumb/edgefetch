@@ -61,8 +61,15 @@ export interface RelayReplyBody {
   status: number;
   headers?: Record<string, string>;
   bodyB64?: string;
-  /** Pages this hub must store, so that it can serve the `md:<sha256>` IDs named in the body. */
-  artifacts?: Array<{ markdown: string; private?: boolean }>;
+  /** Artifacts this hub must store (`md:<sha256>` Markdown pages or 64-hex pre-gzipped raw text artifacts). */
+  artifacts?: Array<{
+    markdown?: string;
+    rawGzipB64?: string;
+    blobSha256?: string;
+    contentSha256?: string;
+    contentBytes?: number;
+    private?: boolean;
+  }>;
   /** The whole pages, when the request asked for them and they fit. */
   pages?: NodePage[];
   /** Pay ranges a jobs search read. */

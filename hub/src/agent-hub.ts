@@ -603,7 +603,11 @@ export class AgentHubEngine {
     if (active.length === 0) return null;
     const bySite = new Map(active.map((e) => [e.att.siteId, e]));
     const busy = new Set<string>();
-    for (const p of this.pendingRelays.values()) busy.add(p.siteId);
+    const relaysBySite = new Map<string, number>();
+    for (const p of this.pendingRelays.values()) {
+      busy.add(p.siteId);
+      relaysBySite.set(p.siteId, (relaysBySite.get(p.siteId) ?? 0) + 1);
+    }
     for (const { att } of active) if (this.nodeSlots.isBusy(att.siteId)) busy.add(att.siteId);
     const stats: Record<string, SiteStatsRecord[]> = {};
     for (const { att } of active) {
@@ -631,7 +635,10 @@ export class AgentHubEngine {
     if (order.length === 0) return null;
     if (opts.stickyHost && !opts.site) {
       const sticky = this.affinities.getStickySite(opts.stickyHost, this.now());
-      if (sticky && !busy.has(sticky)) {
+      const stickyEntry = sticky ? bySite.get(sticky) : undefined;
+      const cap = Math.max(1, stickyEntry?.att.maxJobs ?? 1);
+      const load = (relaysBySite.get(sticky ?? '') ?? 0) + (sticky ? this.nodeSlots.claimed(sticky).length : 0);
+      if (sticky && stickyEntry && load < cap) {
         const idx = order.indexOf(sticky);
         if (idx > 0) {
           order.splice(idx, 1);

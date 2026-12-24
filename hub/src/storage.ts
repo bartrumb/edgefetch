@@ -2,7 +2,7 @@
  * The hub's optional storage: the `ARTIFACTS`, `META` and `SEARCH` bindings, where each stored object lives in R2, and
  * writing and reading them back with their hashes checked. A hub without these bindings works, it only keeps nothing.
  */
-import { gunzip, gzip, readCapped, sha256Hex, TooLarge } from './bytes';
+import { base64ToBytes, gunzip, gzip, readCapped, sha256Hex, TooLarge } from './bytes';
 import type { LlmEnvBindings } from './llm';
 import { SizeCappedCache } from './size-capped-cache';
 import { callCoreWasm } from './wasm-bridge';
@@ -119,6 +119,47 @@ export async function storeMarkdown(params: { bucket: R2Bucket; userId: string; 
     customMetadata: { pipelineVersion: String(SCRAPE_PIPELINE_VERSION), ...owner },
   });
   return id!;
+}
+
+/** Verifies and stores a node-gzipped raw artifact (HTML/JSON) under its 64-hex blob SHA-256 without Markdown sanitization. */
+export async function storeRawRelayArtifact(params: {
+  bucket: R2Bucket;
+  userId: string;
+  privateOnly: boolean;
+  rawGzipB64: string;
+  blobSha256: string;
+  contentSha256: string;
+  contentBytes: number;
+}): Promise<string> {
+  const { bucket, userId, privateOnly, rawGzipB64, blobSha256, contentSha256, contentBytes } = params;
+  if (!isValidSha256Hex(blobSha256) || !isValidSha256Hex(contentSha256)) {
+    throw new Error('invalid_raw_artifact_hash');
+  }
+  if (!Number.isSafeInteger(contentBytes) || contentBytes < 0 || contentBytes > MAX_ARTIFACT_CONTENT_BYTES) {
+    throw new Error('raw_artifact_size_invalid');
+  }
+  const maxB64Len = Math.ceil((MAX_ARTIFACT_CONTENT_BYTES / 3) * 4) + 8;
+  if (rawGzipB64.length === 0 || rawGzipB64.length > maxB64Len) {
+    throw new Error('raw_artifact_size_invalid');
+  }
+  const packed = base64ToBytes(rawGzipB64);
+  if (packed.byteLength === 0 || packed.byteLength > MAX_ARTIFACT_CONTENT_BYTES) {
+    throw new Error('raw_artifact_size_invalid');
+  }
+  if ((await sha256Hex(packed)) !== blobSha256) {
+    throw new Error('raw_artifact_blob_hash_mismatch');
+  }
+  const unpacked = await readCapped(gunzip(new Response(packed).body!), MAX_ARTIFACT_CONTENT_BYTES);
+  if (unpacked.byteLength !== contentBytes || (await sha256Hex(unpacked)) !== contentSha256) {
+    throw new Error('raw_artifact_content_hash_mismatch');
+  }
+  const { key, owner } = placeFor(userId, privateOnly, { kind: 'artifact', retention: 'transient', sha256: blobSha256 });
+  await bucket.put(key, packed, {
+    sha256: blobSha256,
+    httpMetadata: { contentType: 'application/gzip' },
+    customMetadata: { contentSha256, contentBytes: String(unpacked.byteLength), retention: 'transient', ...owner },
+  });
+  return blobSha256;
 }
 
 type ReadArtifactResult =

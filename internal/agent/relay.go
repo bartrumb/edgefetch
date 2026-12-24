@@ -156,10 +156,17 @@ type RelayPage struct {
 	ContentState string `json:"contentState,omitempty"`
 }
 
-// RelayArtifact is one stored page. Its ID is "md:" and the SHA-256 of Markdown. The hub decides who owns it.
+// RelayArtifact is one stored artifact returned by a node for the forwarding hub to persist.
+// Markdown artifacts carry Markdown (ID = "md:" + SHA-256 of Markdown); raw artifacts (e.g. truncated HTML or JSON)
+// carry RawGzipB64 + BlobSHA256 + ContentSHA256 + ContentBytes (ID = 64-hex BlobSHA256, stored verbatim without Markdown
+// sanitization). The hub decides who owns it.
 type RelayArtifact struct {
-	Markdown string `json:"markdown"`
-	Private  bool   `json:"private,omitempty"`
+	Markdown      string `json:"markdown,omitempty"`
+	RawGzipB64    string `json:"rawGzipB64,omitempty"`
+	BlobSHA256    string `json:"blobSha256,omitempty"`
+	ContentSHA256 string `json:"contentSha256,omitempty"`
+	ContentBytes  int    `json:"contentBytes,omitempty"`
+	Private       bool   `json:"private,omitempty"`
 }
 
 // HubRelayFunc answers a validated RelayRequest (cmd/edgefetch wires it to an in-process Go hub).

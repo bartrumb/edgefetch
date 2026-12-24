@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { type HubSocketLike } from '../src/agent-hub';
+import { readArtifactPage } from '../src/artifact-read';
+import { bytesToBase64, gzip, sha256Hex } from '../src/bytes';
+import { storeRawRelayArtifact } from '../src/storage';
+import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search';
+import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { createTestHubEngine } from './support/stores.ts';
+
+async function withBucket(fn: (bucket: R2Bucket) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'ef-v2912-'));
+  try {
+    await fn(new NodeFsR2Bucket(dir) as unknown as R2Bucket);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('storeRawRelayArtifact persists unescaped HTML verbatim, enforces tenant privacy, and rejects hash mismatches', async () => {
+  await withBucket(async (bucket) => {
+    const html = `<html lang="en"><body><p lang="fr">Il ne s’agit pas d’un service ; à éviter.</p><p lang="ru">Пример.</p></body></html>`;
+    const rawBytes = new TextEncoder().encode(html);
+    const packed = await gzip(rawBytes);
+    const blobSha256 = await sha256Hex(packed);
+    const contentSha256 = await sha256Hex(rawBytes);
+    const rawGzipB64 = bytesToBase64(packed);
+
+    await storeRawRelayArtifact({
+      bucket,
+      userId: 'gh_42',
+      privateOnly: true,
+      rawGzipB64,
+      blobSha256,
+      contentSha256,
+      contentBytes: rawBytes.byteLength,
+    });
+
+    // Reading with format omitted AND format:'raw' returns exact unescaped HTML (zero &lt; escaping).
+    for (const fmt of [undefined, 'raw'] as const) {
+      const page = await readArtifactPage({
+        bucket,
+        blobSha256,
+        userId: 'gh_42',
+        ...(fmt ? { format: fmt } : {}),
+        offset: 50,
+        limit: 500,
+      });
+      assert.equal(page.ok, true);
+      if (!page.ok) return;
+      assert.equal(page.page.format, 'raw');
+      assert.equal(page.page.content, html.slice(50));
+      assert.equal(page.page.content?.includes('&lt;'), false);
+    }
+
+    // Another user cannot read gh_42's private raw HTML artifact.
+    const denied = await readArtifactPage({ bucket, blobSha256, userId: 'gh_other', offset: 0, limit: 100 });
+    assert.equal(denied.ok, false);
+    if (!denied.ok) assert.equal(denied.status, 404);
+
+    // Tampered blobSha256 or contentSha256 is rejected before writing to R2.
+    await assert.rejects(
+      storeRawRelayArtifact({
+        bucket,
+        userId: 'owner',
+        privateOnly: false,
+        rawGzipB64,
+        blobSha256: '0'.repeat(64),
+        contentSha256,
+        contentBytes: rawBytes.byteLength,
+      }),
+      /raw_artifact_blob_hash_mismatch/,
+    );
+    await assert.rejects(
+      storeRawRelayArtifact({
+        bucket,
+        userId: 'owner',
+        privateOnly: false,
+        rawGzipB64,
+        blobSha256,
+        contentSha256: 'f'.repeat(64),
+        contentBytes: rawBytes.byteLength,
+      }),
+      /raw_artifact_content_hash_mismatch/,
+    );
+  });
+});
+
+test('AgentHubEngine.relayToNode preserves stickyHost while sticky node has spare maxJobs capacity and fails over at capacity', async () => {
+  let now = 1_796_200_000_000;
+  let seq = 0;
+  const dispatches: Array<{ siteId: string; jobId: string; jobNonce: string; hold: boolean }> = [];
+  let holdHost = '';
+
+  const makeSocket = (siteId: string, maxJobs: number, connectedAt: number): HubSocketLike => {
+    let att: unknown = {
+      siteId,
+      arch: 'arm64',
+      version: '2.9.12',
+      capabilities: ['artifacts-v1'],
+      maxJobs,
+      connectedAt,
+      lastJobAt: 0,
+      jobsOk: 0,
+      jobsErr: 0,
+    };
+    return {
+      readyState: 1,
+      send(raw: string) {
+        const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string; relay?: { bodyB64?: string } };
+        if (msg.type !== 'relay' || !msg.jobId || !msg.jobNonce) return;
+        const bodyText = msg.relay?.bodyB64 ? atob(msg.relay.bodyB64) : '';
+        const shouldHold = Boolean(holdHost && bodyText.includes(holdHost));
+        dispatches.push({ siteId, jobId: msg.jobId, jobNonce: msg.jobNonce, hold: shouldHold });
+        if (!shouldHold) {
+          queueMicrotask(() => {
+            engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, siteId, {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+              bodyB64: btoa('{"ok":true}'),
+            });
+          });
+        }
+      },
+      close() {},
+      deserializeAttachment: () => att,
+      serializeAttachment: (v) => {
+        att = v;
+      },
+    };
+  };
+
+  const socks = [makeSocket('site-arm64', 3, now - 2000), makeSocket('site-x86', 3, now - 1000)];
+  const engine = createTestHubEngine({
+    getSockets: () => socks,
+    now: () => now,
+    uuid: () => `00000000-0000-0000-0000-${String(++seq).padStart(12, '0')}`,
+  });
+
+  const makeEnv = (url: string) => ({
+    method: 'POST',
+    path: '/v1/scrape',
+    headers: { 'content-type': 'application/json' },
+    bodyB64: btoa(JSON.stringify({ url })),
+  });
+
+  // 1. Warm sticky affinity for example.org on the first node (site-arm64).
+  const warm = await engine.relayToNode(makeEnv('https://example.org/'), { stickyHost: 'example.org' });
+  assert.ok(warm);
+  const stickySite = warm!.siteId;
+  assert.equal(stickySite, 'site-arm64');
+
+  // 2. Start 1 unrelated in-flight relay on site-arm64 (load = 1 < maxJobs 3).
+  holdHost = 'other.example';
+  const held1 = engine.relayToNode(makeEnv('https://other.example/1'), { site: stickySite });
+  await Promise.resolve();
+
+  // Sticky request to example.org must STILL route to site-arm64 while load < maxJobs!
+  const stickyHit = await engine.relayToNode(makeEnv('https://example.org/'), { stickyHost: 'example.org' });
+  assert.equal(stickyHit?.siteId, stickySite, 'sticky host must stay on warm node while load < maxJobs');
+
+  // 3. Fill remaining capacity on site-arm64 (load = 3 === maxJobs 3) -> sticky request must fail over to site-x86.
+  const held2 = engine.relayToNode(makeEnv('https://other.example/2'), { site: stickySite });
+  const held3 = engine.relayToNode(makeEnv('https://other.example/3'), { site: stickySite });
+  await Promise.resolve();
+
+  const overflow = await engine.relayToNode(makeEnv('https://example.org/'), { stickyHost: 'example.org' });
+  assert.equal(overflow?.siteId, 'site-x86', 'sticky host must fail over when sticky node reaches maxJobs');
+
+  // Release held relays cleanly so timers don't linger.
+  for (const d of dispatches.filter((x) => x.hold)) {
+    engine.deliverRelayReply(d.jobId, d.jobNonce, d.siteId, {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      bodyB64: btoa('{"ok":true}'),
+    });
+  }
+  await Promise.all([held1, held2, held3]);
+});
+
+test('executeSearchCall caches OAuth member RRF queries (including 0-hit Brave) via WASM search_step and D1', async () => {
+  resetSearchProviderPacingForTests();
+  const db = new NodeSqliteD1Database(':memory:');
+  const calls: string[] = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    calls.push(u);
+    if (u.includes('serper.dev')) {
+      return new Response(
+        JSON.stringify({
+          organic: [{ title: 'EdgeFetch Guide', link: 'https://edgefetch.dev/guide/', snippet: 'Self-hosted guide' }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (u.includes('api.search.brave.com')) {
+      return new Response(JSON.stringify({ web: { results: [] } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`unexpected fetch: ${u}`);
+  }) as typeof fetch;
+
+  try {
+    const env = {
+      META: db as unknown as D1Database,
+      SERPER_API_KEY: 'test-serper-key',
+      BRAVE_API_KEY: 'test-brave-key',
+    };
+    const r1 = await executeSearchCall({
+      payload: { query: 'EdgeFetch guide site:edgefetch.dev', maxResults: 5 },
+      env,
+      userId: 'gh_42',
+      directSurface: true,
+    });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.body.cached, false);
+    assert.equal(r1.body.visibility, 'private');
+    assert.equal(calls.length, 2, 'first call queries Serper and Brave');
+
+    const r2 = await executeSearchCall({
+      payload: { query: 'EdgeFetch guide site:edgefetch.dev', maxResults: 5 },
+      env,
+      userId: 'gh_42',
+      directSurface: true,
+    });
+    assert.equal(r2.status, 200);
+    assert.equal(r2.body.cached, true, 'second identical OAuth call must hit D1 tenant cache');
+    assert.equal(r2.body.costUsd, 0, 'cached RRF call including 0-hit Brave must incur $0 cost');
+    const trace = r2.body.trace as Array<{ step: string; code?: string }>;
+    assert.equal(trace[0]?.step, 'cache');
+    assert.equal(trace[0]?.code, 'hit');
+    assert.equal(calls.length, 2, 'zero upstream fetches on second identical call');
+
+    // Different OAuth user stays isolated and misses gh_42's private cache.
+    const rOther = await executeSearchCall({
+      payload: { query: 'EdgeFetch guide site:edgefetch.dev', maxResults: 5 },
+      env,
+      userId: 'gh_99',
+      directSurface: true,
+    });
+    assert.equal(rOther.status, 200);
+    assert.equal(rOther.body.cached, false);
+    assert.equal(calls.length, 4);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

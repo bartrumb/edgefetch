@@ -74,3 +74,58 @@ func TestV2911PrivateTenantCacheAndDocTwinDedup(t *testing.T) {
 		t.Fatalf("expected both providers merged, got %v", fused[0].Providers)
 	}
 }
+
+func TestV2912OAuthRRFZeroHitProviderCachesCleanly(t *testing.T) {
+	type cachedEntry struct {
+		items []Item
+		ttlMs int64
+	}
+	cacheStore := map[string]cachedEntry{}
+	providerCalls := map[string]int{}
+	runRRF := func(userID string) *SearchReply {
+		t.Helper()
+		hub := &testHub{t: t, answer: func(h *testHub, c SearchCall) SearchEvent {
+			if c.Cache != nil {
+				if e, ok := cacheStore[c.Cache.Key]; ok {
+					return SearchEvent{Stored: e.items, CacheHit: true}
+				}
+				return SearchEvent{}
+			}
+			if c.Provider != nil {
+				if c.Provider.Provider == "brave" {
+					return SearchEvent{Status: 200, Body: `{"web":{"results":[]}}`}
+				}
+				return SearchEvent{Status: 200, Body: `{"organic":[{"title":"EdgeFetch Guide","link":"https://edgefetch.dev/guide/","snippet":"Guide"}]}`}
+			}
+			return hitsOf(h, c)
+		}}
+		in := searchFor(`{"query":"EdgeFetch guide site:edgefetch.dev","maxResults":5,"mode":"rrf"}`, "serper", "brave")
+		in.CacheName = "cache:d1"
+		in.Private = true
+		in.UserID = userID
+		reply := hub.run(in)
+		for _, p := range hub.providersAsked() {
+			providerCalls[p]++
+		}
+		for _, st := range hub.stored {
+			cacheStore[st.Key] = cachedEntry{items: st.Items, ttlMs: st.TTLMs}
+		}
+		return reply
+	}
+
+	r1 := runRRF("gh_42")
+	if r1.Body["cached"] != false || providerCalls["serper"] != 1 || providerCalls["brave"] != 1 {
+		t.Fatalf("call 1 expected miss with both providers called once: cached=%v calls=%v", r1.Body["cached"], providerCalls)
+	}
+	r2 := runRRF("gh_42")
+	if r2.Body["cached"] != true || providerCalls["serper"] != 1 || providerCalls["brave"] != 1 {
+		t.Fatalf("call 2 expected full cache hit (0 repeat provider calls): cached=%v calls=%v", r2.Body["cached"], providerCalls)
+	}
+	if cost, _ := r2.Body["costUsd"].(float64); cost != 0 {
+		t.Fatalf("call 2 expected costUsd=0, got %v", r2.Body["costUsd"])
+	}
+	trace, _ := r2.Body["trace"].([]TraceStep)
+	if len(trace) == 0 || trace[0].Step != "cache" || trace[0].Code != "hit" {
+		t.Fatalf("call 2 expected trace[0]={cache, hit}, got %+v", r2.Body["trace"])
+	}
+}

@@ -681,10 +681,6 @@ func indexAXNodes(nodes []axNode, into map[int64]axInfo) {
 	}
 }
 
-func buildObservationWithOOPIFs(snap *domSnapshot, ax map[int64]axInfo, oopifs map[int64]*oopifSnapshot, vpW, vpH float64) (lines string, refs map[int]elementRef, boxes []observeBadgeBox, total int) {
-	return buildObservationWithOptions(snap, ax, oopifs, vpW, vpH, "", nil, false)
-}
-
 func selectObservedElements(all []observedElement, rootScrollY, vpH float64, limit int, scoped bool) []observedElement {
 	if len(all) <= limit {
 		return all

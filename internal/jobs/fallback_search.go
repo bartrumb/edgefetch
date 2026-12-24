@@ -93,14 +93,9 @@ type FallbackLeadsReport struct {
 	DroppedReasons map[string]int   `json:"droppedReasons,omitempty"`
 }
 
-// BuildUnverifiedLeadsForCompany keeps HTTPS hits with a host (unwrapping/dropping search-engine redirect wrappers),
+// BuildUnverifiedLeadsReport keeps HTTPS hits with a host (unwrapping/dropping search-engine redirect wrappers),
 // filters hits for company relevance when company or domains are given, de-duplicates them by URL, trims their text,
-// and flags each lead `verified: false`.
-func BuildUnverifiedLeadsForCompany(hits []FallbackSearchHit, limit int, company string, domains []string) []UnverifiedLead {
-	return BuildUnverifiedLeadsReport(hits, limit, company, domains).Leads
-}
-
-// BuildUnverifiedLeadsReport runs the same filtering as BuildUnverifiedLeadsForCompany and also counts why hits were dropped.
+// flags each lead `verified: false`, and counts why hits were dropped.
 func BuildUnverifiedLeadsReport(hits []FallbackSearchHit, limit int, company string, domains []string) FallbackLeadsReport {
 	if limit <= 0 || limit > FallbackSearchMaxLeads {
 		limit = FallbackSearchMaxLeads
@@ -184,12 +179,6 @@ func BuildUnverifiedLeadsReport(hits []FallbackSearchHit, limit int, company str
 		reasons = nil
 	}
 	return FallbackLeadsReport{Leads: out, Dropped: dropped, DroppedReasons: reasons}
-}
-
-// CleanUnverifiedLeadMaps re-filters raw unverifiedLeads maps (for example from a relayed node reply)
-// using the same redirect-wrapper stripping and company-relevance checks as BuildUnverifiedLeadsForCompany.
-func CleanUnverifiedLeadMaps(rawLeads []map[string]any, company string, domains []string) []UnverifiedLead {
-	return CleanUnverifiedLeadMapsReport(rawLeads, company, domains).Leads
 }
 
 // CleanUnverifiedLeadMapsReport re-filters raw unverifiedLeads maps and reports how many were dropped and why.
